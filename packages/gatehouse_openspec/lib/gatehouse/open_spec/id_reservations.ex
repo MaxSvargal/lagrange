@@ -105,22 +105,11 @@ defmodule Gatehouse.OpenSpec.IdReservations do
     end
   end
 
-  # Written whole through a rename, so a reader without the lock never
-  # sees half a file.
   defp write(path, rows) do
     text =
       for r <- rows, into: "", do: Enum.join([r.id, r.branch, r.worktree, r.time], "\t") <> "\n"
 
-    tmp = "#{path}.#{System.pid()}.tmp"
-
-    with :ok <- File.write(tmp, text) |> posix(tmp),
-         :ok <- File.rename(tmp, path) |> posix(path) do
-      :ok
-    else
-      error ->
-        File.rm(tmp)
-        error
-    end
+    path |> Gatehouse.AtomicFile.write(text) |> posix(path)
   end
 
   defp standing([], _root, _declared), do: []

@@ -17,4 +17,16 @@ defmodule Ops.Gates.PresetCoverageTest do
       end
     end
   end
+
+  test "Lagrange's openspec.check runs every product OpenSpec check or names why not" do
+    checks = for %{check: check} <- Ops.Gates.list(:openspec_check), do: check
+
+    missing =
+      for check <- Gatehouse.OpenSpec.checks(),
+          check not in checks,
+          not Map.has_key?(Ops.Gates.preset_skips(), inspect(check)),
+          do: inspect(check)
+
+    assert missing == [], "openspec.check lacks #{Enum.join(missing, ", ")} and names no reason"
+  end
 end

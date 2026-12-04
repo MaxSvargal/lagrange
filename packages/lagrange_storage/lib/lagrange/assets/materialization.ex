@@ -23,11 +23,10 @@ defmodule Lagrange.Assets.Materialization do
   require Logger
 
   alias Lagrange.Assets
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Filesystem
   alias Lagrange.Storage.Objects
 
-  # Types `Lagrange.Storage.Content` can return. An unlisted type gets no
-  # extension rather than a guessed one.
   @extensions %{
     "image/png" => ".png",
     "image/jpeg" => ".jpg",
@@ -70,7 +69,7 @@ defmodule Lagrange.Assets.Materialization do
 
     with {:ok, directory} <- directory(attribution),
          {:ok, assets} <- Assets.list_assets_for_project(project_id, scope: scope),
-         :ok <- File.mkdir_p(directory) do
+         :ok <- Backend.mkdir_p(directory) do
       write_each(assets, directory, object_opts)
     end
   end
@@ -87,14 +86,14 @@ defmodule Lagrange.Assets.Materialization do
   end
 
   defp ensure_file(%{byte_size: size} = asset, path, object_opts) do
-    case File.stat(path) do
+    case Backend.lstat(path) do
       {:ok, %{size: ^size}} -> :ok
       _absent_or_short -> download(asset.key, path, object_opts)
     end
   end
 
-  # Through a sibling name, so a stream that breaks leaves no short file for an
-  # agent to read as the asset.
+  # ⚠️ Through a sibling name, so a stream that breaks leaves no short file for
+  # an agent to read as the asset.
   defp download(key, path, object_opts) do
     part = path <> ".part"
 
@@ -103,27 +102,26 @@ defmodule Lagrange.Assets.Materialization do
       :ok
     else
       {:error, reason} ->
-        File.rm(part)
+        Backend.rm(part)
         {:error, reason}
     end
   end
 
   defp stream_part(key, part, object_opts) do
-    Objects.stream_to(key, File.stream!(part), object_opts)
+    Objects.stream_to(key, Backend.into(part), object_opts)
   rescue
     error in File.Error -> {:error, {:asset_not_written, error.reason}}
   end
 
   defp renamed(part, path) do
-    with {:error, reason} <- File.rename(part, path), do: {:error, {:asset_not_written, reason}}
+    with {:error, reason} <- Backend.rename(part, path),
+         do: {:error, {:asset_not_written, reason}}
   end
 
   defp filename(%{id: id, media_type: media_type}) do
     id <> Map.get(@extensions, media_type, "")
   end
 
-  # A captured page keeps more types than an upload: fonts, vectors, scripts.
-  # An unknown type keeps no extension, as above.
   @linked_extensions Map.merge(@extensions, %{
                        "image/svg+xml" => ".svg",
                        "image/avif" => ".avif",
@@ -139,8 +137,6 @@ defmodule Lagrange.Assets.Materialization do
                        "application/javascript" => ".js"
                      })
 
-  # A platform asset path in a document, as a captured design
-  # leaves it: `/assets/<uuid>`, not followed by more of a path.
   @linked_path ~r"/assets/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![0-9a-zA-Z._/-])"
 
   @typedoc "One asset a design's documents link, copied into its application."

@@ -4,7 +4,7 @@
 starts nothing when every lane-gate seat of the repository is held, or
 when the five-minute load is at or over the ceiling (`deployment/FR-482`,
 `deployment/FR-449`;
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:584`).
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:743`).
 The refused client gets no place in any line. Each
 agent that needs a gate on the check host then retries by hand, in its own
 `until` or `for` loop with `sleep 30` to `sleep 60`. Each retry sends the
@@ -60,7 +60,7 @@ MEASURED 2026-11-22 in the orchestrator's session transcripts on the Mac:
 - The client address that the seats name is the Mac's.
 - None of the Mac's heavy queue tickets names the check host. No run came
   through the heavy queue's router, whose refused route backs off 60 s in
-  `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1003`.
+  `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1016`.
 
 MEASURED 2026-11-22 01:20 UTC on the check host, read only (`ps`,
 `/proc/PID`, `loginctl`): a `beam.smp` running `mix precommit` under the

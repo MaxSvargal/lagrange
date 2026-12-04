@@ -83,7 +83,7 @@ defmodule Lagrange.Billing.Conversion do
     }
   end
 
-  # A converted row without a method renews as a failed payment, never cancelled.
+  # ⚠️ A converted row without a method renews as a failed payment, never cancelled.
   defp method(sub) do
     customer = sub["customer"]
     customer_id = if is_map(customer), do: customer["id"], else: customer

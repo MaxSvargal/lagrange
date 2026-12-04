@@ -108,8 +108,6 @@ defmodule Lagrange.Accounts.Event do
       # this key fails to match instead of failing the whole read.
       filter(expr(fragment("? ->> 'tenant_id'", metadata) == type(^arg(:tenant_id), :string)))
 
-      # `id` is UUIDv7, so it breaks ties in the order the acts happened rather
-      # than arbitrarily — see `primary_key_type` above.
       prepare(build(sort: [occurred_at: :desc, id: :desc]))
 
       pagination(keyset?: true, default_limit: 50, required?: false)

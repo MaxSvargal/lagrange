@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1525/S1
+    test: test/host_loop_molecule_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1525/S2
+    test: test/pg_upgrade_scenario_test.exs
+    app: lagrange_host

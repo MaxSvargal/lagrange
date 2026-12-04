@@ -31,6 +31,25 @@ defmodule LagrangeConsoleWeb.ChartTest do
 
   defp points(list), do: :persistent_term.put({LagrangeConsoleWeb.Test.ChartLive, self()}, list)
 
+  defp plot(view) do
+    [json] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#cpu")
+      |> LazyHTML.attribute("data-plot")
+
+    JSON.decode!(json)
+  end
+
+  defp resolution(view),
+    do:
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-resolution]")
+      |> LazyHTML.attribute("data-resolution")
+
   @tag scenario: "monitoring-console/FR-006/S1"
   test "a new batch reaches an open chart", %{view: view} do
     [shown] = :persistent_term.get({LagrangeConsoleWeb.Test.ChartLive, self()})
@@ -38,50 +57,69 @@ defmodule LagrangeConsoleWeb.ChartTest do
     points([shown, fresh])
 
     send(view.pid, {:batch, "dev1", 2})
+    render(view)
 
-    assert_push_event(view, "chart-append", %{id: "cpu", points: [[at, 0.4]]}, 5_000)
+    assert %{"series" => [%{"data" => [_, [at, 0.4]]}]} = plot(view)
     assert at == DateTime.to_unix(fresh.at, :millisecond)
-    assert_receive {:read, from, _to}
-    assert DateTime.compare(from, shown.at) == :eq
-    refute_receive {:read, _, _}
-    assert view |> element(".resolution") |> render() =~ "raw"
+    assert_receive {:read, from, to}
+    assert DateTime.diff(to, from) == 3600
+    assert resolution(view) == ["raw"]
   end
 
   @tag scenario: "monitoring-console/FR-006/S2"
-  test "a long range names a coarser resolution", %{view: view} do
-    view |> element(~s(button[phx-value-range="30d"])) |> render_click()
+  test "a long range names a coarser resolution" do
+    {:ok, view, _html} =
+      live_isolated(build_conn(), LagrangeConsoleWeb.Test.ChartLive,
+        session: %{"test" => self(), "range" => 2_592_000}
+      )
 
     assert_receive {:read, from, to}
     assert DateTime.diff(to, from) == 2_592_000
-    assert view |> element(".resolution") |> render() =~ "hour"
-    assert_push_event(view, "chart-load", %{id: "cpu", resolution: :hour})
+    assert resolution(view) == ["hour"]
   end
 
-  test "a share is charted in percent and bytes in GB" do
-    for {unit, value, shown} <- [{"%", 0.25, 25.0}, {"GB", 2.8e10, 28.0}, {nil, 3, 3}] do
-      shown_first = point(-60, value)
-      points([shown_first])
+  test "a series is charted at its scale" do
+    points([point(-60, 2.8e10)])
 
-      {:ok, view, _html} =
-        live_isolated(build_conn(), LagrangeConsoleWeb.Test.ChartLive,
-          session: %{"test" => self(), "unit" => unit}
-        )
+    {:ok, view, _html} =
+      live_isolated(build_conn(), LagrangeConsoleWeb.Test.ChartLive,
+        session: %{"test" => self(), "scale" => 1.0e-9}
+      )
 
-      assert_push_event(view, "chart-load", %{unit: ^unit, points: [[_at, ^shown]]})
-
-      points([shown_first, point(0, value)])
-      send(view.pid, {:batch, "dev1", 2})
-      assert_push_event(view, "chart-append", %{points: appended}, 5_000)
-      assert [_at, ^shown] = List.last(appended)
-    end
+    assert %{"series" => [%{"data" => [[_at, shown]]}]} = plot(view)
+    assert_in_delta shown, 28.0, 1.0e-9
   end
 
-  test "a chart with no data says so" do
+  test "a chart with no data hands the script its empty word" do
     points([])
 
     {:ok, view, _html} =
       live_isolated(build_conn(), LagrangeConsoleWeb.Test.ChartLive, session: %{"test" => self()})
 
-    assert has_element?(view, ".empty")
+    assert %{"series" => [%{"data" => []}], "words" => %{"empty" => "no data in this range"}} =
+             plot(view)
+  end
+
+  @script Path.expand("../../priv/static/assets/console.js", __DIR__)
+  @status_keys ~w(done running approved draft)
+
+  @tag scenario: "monitoring-console/FR-030/S3"
+  test "the chart script holds no English word and no browser locale" do
+    script = File.read!(@script)
+
+    words =
+      Gettext.with_locale(LagrangeConsoleWeb.Gettext, "en", fn ->
+        LagrangeConsoleWeb.Chart.words()
+      end)
+
+    for {key, word} <- words, key not in @status_keys, not String.starts_with?(key, "view_") do
+      refute String.contains?(script, ~s("#{word}")), "the script holds \"#{word}\""
+
+      if String.contains?(word, " "),
+        do: refute(String.contains?(script, word), "the script holds #{word}")
+    end
+
+    refute script =~ "toLocaleString(undefined"
+    assert script =~ "document.documentElement.lang"
   end
 end

@@ -95,6 +95,7 @@ role :write, module: MyApp.Roles.Write, label: "Writing"
 | [`run_kind`](#roles-role-run_kind){: #roles-role-run_kind } | `atom` |  | The kind of a run that reached a stage of this role. |
 | [`subjects`](#roles-role-subjects){: #roles-role-subjects } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`grants`](#roles-role-grants){: #roles-role-grants } | `any` |  | Refused: declared in `model`'s `role_options`. |
+| [`mcp_servers`](#roles-role-mcp_servers){: #roles-role-mcp_servers } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`measured_by`](#roles-role-measured_by){: #roles-role-measured_by } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`judges`](#roles-role-judges){: #roles-role-judges } | `any` |  | Refused: declared in `model`'s `role_options`. |
 | [`escalates_to`](#roles-role-escalates_to){: #roles-role-escalates_to } | `any` |  | Refused: declared in `model`'s `role_options`. |

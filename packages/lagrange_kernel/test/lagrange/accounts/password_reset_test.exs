@@ -15,6 +15,7 @@ defmodule Lagrange.Accounts.PasswordResetTest do
     for job <- all_enqueued(worker: PasswordReset), do: perform_job(PasswordReset, job.args)
   end
 
+  @tag scenario: "accounts/FR-079/S1"
   @tag subject: "Lagrange.Accounts.PasswordReset/unregistered-address-reported-such"
   test "🔒 an unregistered address gets the same answer and no mail" do
     assert :ok =
@@ -30,6 +31,7 @@ defmodule Lagrange.Accounts.PasswordResetTest do
     assert [] = all_enqueued(worker: PasswordReset)
   end
 
+  @tag scenario: "accounts/FR-079/S2"
   @tag subject: "Lagrange.Accounts.PasswordReset/registered-address-sent-reset-link"
   test "🔒 a registered address is queued the reset link in the account's language" do
     {user, _password} = Generators.Accounts.user()

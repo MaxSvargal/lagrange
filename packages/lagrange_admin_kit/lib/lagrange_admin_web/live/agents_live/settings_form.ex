@@ -78,7 +78,6 @@ defmodule LagrangeAdminWeb.AgentsLive.SettingsForm do
     end
   end
 
-  # Not a number is passed on as typed, for the publish to refuse by name.
   defp turns(nil), do: nil
 
   defp turns(text) do

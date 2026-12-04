@@ -2,21 +2,8 @@ defmodule Lagrange.Hosting.Routing.Release do
   @moduledoc """
   Releases every registration for an environment.
 
-  Derived and custom alike: releasing only derived addresses on destroy
-  would leave a tenant's custom domain pointing at an environment that
-  does not exist -- and, once the hostname is reattached elsewhere, at
-  whatever takes its place.
-
-  The row is deleted, and the history lives elsewhere. A released
-  hostname must be immediately re-attachable, and the unique index on
-  `hostname` cannot distinguish a live registration from a tombstoned
-  one, so a retained row would block the re-attach and "release" would
-  mean "unusable until someone prunes it". Soft-deleting with a nullable
-  hostname was the alternative, but it would add a branch to the one
-  query that runs mid-handshake just to preserve history
-  `AuthorizationRecord` already holds: every decision for the hostname
-  is recorded there with its tenant and environment, and outlives the
-  registration by design.
+  Derived and custom alike. The row is deleted, so a released hostname is immediately
+  re-attachable; `AuthorizationRecord` holds the history.
   """
   require Logger
 
@@ -36,12 +23,6 @@ defmodule Lagrange.Hosting.Routing.Release do
           {:ok, non_neg_integer()}
           | {:error, {:domains_not_released, [String.t()], [term()]}}
   def release_environment_domains(environment_id, _opts \\ []) do
-    # `DomainRegistration.destroy` has no changes or hooks, so this is
-    # one atomic `DELETE ... WHERE environment_id = $1`.
-    #
-    # `return_records?: true` because an atomic bulk destroy returns no
-    # count; `RETURNING` gives the rows actually deleted, with no extra
-    # round-trip.
     result =
       environment_id
       |> for_environment()

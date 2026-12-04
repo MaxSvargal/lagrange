@@ -228,13 +228,10 @@ defmodule Gatehouse.SourceRules do
 
   defp list_dir(dir), do: for(rel <- dir_files(dir), do: {rel, dotted?(rel)})
 
-  # A directory takes its files by its prefix from the run's one listing of
-  # the repository git finds from it (`testing/FR-1055`). It lists itself, as
-  # every directory did before, inside a nested repository or under a
-  # directory git ignores, or when the prefix holds no file, which a link and
-  # an ignored directory give. Outside a run each walk would list the whole
-  # repository again, so it lists itself there too. A directory no repository
-  # holds is listed by `find`, as git would fail there.
+  # A directory takes its files by its prefix from the run's one listing of the repository
+  # git finds from it (`testing/FR-1055`). It lists itself inside a nested repository,
+  # under a directory git ignores, when the prefix holds no file, and outside a run; a
+  # directory no repository holds is listed by `find`.
   defp dir_files(dir) do
     top = System.get_env("GIT_DIR") == nil and top(dir)
 
@@ -245,8 +242,7 @@ defmodule Gatehouse.SourceRules do
     end
   end
 
-  # The directory holding the `.git` git finds from `dir`, without a process:
-  # git stops below a `GIT_CEILING_DIRECTORIES` entry.
+  # ⚠️ Without a process: git stops below a `GIT_CEILING_DIRECTORIES` entry.
   defp top(dir) do
     ceilings =
       for dir <- String.split(System.get_env("GIT_CEILING_DIRECTORIES", ""), ":", trim: true),
@@ -294,11 +290,6 @@ defmodule Gatehouse.SourceRules do
       else: list(top, false)
   end
 
-  # One `git ls-files` for the tracked, modified and untracked entries, and one
-  # `git check-ignore` for whether `dir` is ignored, which lists it by `find`.
-  # A shared listing also asks it for every directory holding a tracked file,
-  # and names in `own` those it ignores and the nested repositories, whose
-  # directories list themselves.
   defp list(dir, shared?) do
     with true <- File.dir?(dir),
          {out, 0} <-
@@ -326,7 +317,7 @@ defmodule Gatehouse.SourceRules do
     if match?({_, 0}, git(dir, ~w(check-ignore -q .))), do: ["."], else: []
   end
 
-  # The paths go through a file: an argument cannot hold the NUL that ends each.
+  # ⚠️ The paths go through a file: an argument cannot hold the NUL that ends each.
   defp ignored(dir, true, tracked) do
     input =
       Path.join(System.tmp_dir!(), "gatehouse-ignored-#{System.unique_integer([:positive])}")
@@ -347,13 +338,11 @@ defmodule Gatehouse.SourceRules do
     end
   end
 
-  # `ls-files -t` tags an index entry `H` (or `S`, `M`, `R`, `K`), a modified
-  # one `C` and an untracked one `?`. A tracked entry git does not report as
-  # modified has its index mode on disk; only links, modified (or deleted) and
-  # untracked paths take a `stat`, a call to the VM's one file server that
-  # stalled the tree tests of a loaded suite when made per path (MEASURED
-  # 2026-11-15, docs/measurements/2026.md). An untracked path ending in `/` is
-  # a nested repository, as is a gitlink.
+  # `ls-files -t` tags an index entry `H` (or `S`, `M`, `R`, `K`), a modified one `C` and
+  # an untracked one `?`; an untracked path ending in `/` is a nested repository, as is a
+  # gitlink.
+  # ⚠️ Only links, modified and untracked paths take a `stat`: a call per path to the VM's
+  # one file server stalls a loaded suite.
   defp git_files(dir, out) do
     rows =
       for row <- String.split(out, <<0>>, trim: true),
@@ -387,7 +376,6 @@ defmodule Gatehouse.SourceRules do
     }
   end
 
-  # The untracked paths and the modified ones, whose index entry is not on disk.
   defp changed(rows) do
     Enum.reduce(rows, MapSet.new(), fn
       {"?", path}, acc -> MapSet.put(acc, path)

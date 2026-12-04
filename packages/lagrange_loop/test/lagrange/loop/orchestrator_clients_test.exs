@@ -174,7 +174,12 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
     for n <- 1..50 do
       kind = Enum.at(["lane", "merge", "plan", "decision"], rem(n, 4))
       text = "c#{4 - rem(n, 3)} first, then the rest"
-      {:ok, _} = Orchestrator.put(noted, kind, "k#{n}", text, person: "ann")
+
+      {:ok, _} =
+        Orchestrator.put(noted, kind, "k#{n}", text,
+          person: "ann",
+          data: %{"what" => "w", "why" => "y", "evidence" => ["a.ex"], "undo" => "none"}
+        )
     end
 
     b = tick(noted)

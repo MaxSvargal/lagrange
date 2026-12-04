@@ -62,18 +62,41 @@ defmodule LagrangeHost.LoopHostCase do
   @doc """
   Runs the loop_host task `files` on localhost from `dir` with `vars`.
   `env` is added to the play's environment and `args` to `ansible-playbook`.
+  Flunks before the play when it would write a default under a real host
+  path that `vars` leave set (`real_paths/2`).
   """
   def play(dir, vars, files, env, args \\ []) do
+    case real_paths(files, vars) do
+      [] ->
+        :ok
+
+      unset ->
+        ExUnit.Assertions.flunk(
+          "the play would write the host's own #{Enum.join(unset, ", ")}: " <>
+            "override each into the test's tmp_dir"
+        )
+    end
+
     include = fn file ->
       %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
 
-    File.write!(
-      Path.join(dir, "play.yml"),
-      JSON.encode!([
-        %{hosts: "localhost", gather_facts: false, vars: vars, tasks: Enum.map(files, include)}
-      ])
-    )
+    run_play(dir, vars, Enum.map(files, include), env, args)
+  end
+
+  @doc """
+  Runs `tasks` with `vars` in one play on localhost from `dir` under the pinned
+  `ansible-core`. An `ANSIBLE_ROLES_PATH` in `env` is searched before the package's roles.
+  """
+  def run_play(dir, vars, tasks, env, args \\ []) do
+    plays = [%{hosts: "localhost", gather_facts: false, vars: vars, tasks: tasks}]
+    File.write!(Path.join(dir, "play.yml"), JSON.encode!(plays))
+
+    {roles, env} =
+      case List.keytake(env, "ANSIBLE_ROLES_PATH", 0) do
+        {{_, path}, rest} -> {path <> ":" <> LagrangeHost.package_roles(), rest}
+        nil -> {LagrangeHost.package_roles(), env}
+      end
 
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
@@ -85,12 +108,58 @@ defmodule LagrangeHost.LoopHostCase do
         [
           {"ANSIBLE_NOCOLOR", "1"},
           {"PYTHONDONTWRITEBYTECODE", "1"},
-          {"ANSIBLE_ROLES_PATH", LagrangeHost.package_roles()},
+          {"ANSIBLE_ROLES_PATH", roles},
           {"GIT_CONFIG_SYSTEM", Path.join(dir, "gitconfig")},
           {"GIT_CONFIG_GLOBAL", Path.join(dir, "gitconfig.global")},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
         ] ++ env ++ [{"CLAUDE_CONFIG_DIR", nil}]
     )
+  end
+
+  @real_root ~r{^/(etc|usr/local|srv|home|root)(/|$)}
+
+  @doc """
+  The loop_host defaults under `/etc`, `/usr/local`, `/srv` or a home that a
+  task of `files`, or a task file they include, writes as its `dest` or
+  `path`, and that `vars` do not override.
+  """
+  def real_paths(files, vars) do
+    set = MapSet.new(Map.keys(vars), &to_string/1)
+
+    files
+    |> Enum.reduce(MapSet.new(), &closure/2)
+    |> Enum.flat_map(&written/1)
+    |> Enum.filter(&Map.has_key?(real_defaults(), &1))
+    |> Enum.reject(&MapSet.member?(set, &1))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
+  @doc "Each loop_host default whose value is a path under a real host root, with that path."
+  def real_defaults do
+    {:ok, defaults} = YamlElixir.read_from_file(Path.join(role_dir(), "defaults/main.yml"))
+    for {k, v} <- defaults, is_binary(v), v =~ @real_root, into: %{}, do: {k, v}
+  end
+
+  defp role_dir, do: Path.join(LagrangeHost.package_roles(), "loop_host")
+
+  defp closure(file, seen) do
+    path = Path.join([role_dir(), "tasks", file])
+
+    if MapSet.member?(seen, file) or not File.exists?(path) do
+      seen
+    else
+      ~r/(?:include|import)_tasks:\s*([\w.]+\.yml)/
+      |> Regex.scan(File.read!(path), capture: :all_but_first)
+      |> List.flatten()
+      |> Enum.reduce(MapSet.put(seen, file), &closure/2)
+    end
+  end
+
+  defp written(file) do
+    ~r/^\s*(?:dest|path):\s*"\{\{\s*(\w+)/m
+    |> Regex.scan(File.read!(Path.join([role_dir(), "tasks", file])), capture: :all_but_first)
+    |> List.flatten()
   end
 
   @doc """
@@ -304,6 +373,10 @@ done
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_repos" => opts[:repos] || [%{"name" => "demo", "branch" => "develop"}],

@@ -1,0 +1,62 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Its owner is still building it. Come back once it is published."
+msgstr "Владелец ещё работает над ним. Загляните, когда он будет опубликован."
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Not published yet"
+msgstr "Ещё не опубликован"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Saved copy, the live site opens in a moment"
+msgstr "Сохранённая копия, сайт откроется через мгновение"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr "Запуск…"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This environment is not currently serving. The operator has been notified."
+msgstr "Сайт сейчас не работает. Оператор уже получил уведомление."
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This site is not published yet"
+msgstr "Этот сайт ещё не опубликован"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This site was resting while nobody visited. It opens here in a few seconds, with no need to reload."
+msgstr "Сайт был неактивен, пока его никто не посещал. Он откроется через несколько секунд. Обновлять страницу не нужно."
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Unavailable"
+msgstr "Недоступен"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Waking up"
+msgstr "Сайт запускается"
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Waking up, your form is sent as soon as the site answers"
+msgstr "Сайт запускается, форма отправится, как только он ответит"

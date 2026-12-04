@@ -1,7 +1,7 @@
 ## Context
 
 The watch builds wait lines from each change's `open` and `dangling`
-dependencies (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:686-733`); a cycle ends where the `seen` set stops
+dependencies (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:741-788`); a cycle ends where the `seen` set stops
 it, and a dependency with no open task reads "which has no open task and
 is not archived". All of this is text only. The graph check of
 `verification/FR-1343` runs at approval, and `coding-loop/FR-566` reruns it
@@ -113,5 +113,5 @@ A permanent wait could suggest its own SCR draft; not now.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:686-733`,
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:741-788`,
 `openspec/changes/check-a-draft-against-the-spec-graph-before-approval/specs/coding-loop/spec.md`.

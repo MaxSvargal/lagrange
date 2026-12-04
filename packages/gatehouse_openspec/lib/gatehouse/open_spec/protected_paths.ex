@@ -12,6 +12,8 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   text: denied when the text names a read-only path, else allowed. A command
   that cannot be split is judged the same way as a whole. A write by a
   program the command starts is left to the commit-time `readonly` step.
+  A refused write to a registered store names the command its row gives
+  (`coding-loop/FR-712`).
   """
 
   alias Gatehouse.OpenSpec.ProtectedPaths.{Words, Writers}
@@ -35,7 +37,7 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
          globs when globs != [] <- globs(root) do
       case judge(command, cwd, root, globs) do
         :allow -> {0, ""}
-        {:deny, target, glob} -> {2, message(target, glob)}
+        {:deny, target, glob} -> {2, message(target, glob, writer(root, glob))}
       end
     else
       _ -> {0, ""}
@@ -63,9 +65,24 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     end
   end
 
-  defp message(target, glob) do
+  defp message(target, glob, writer) when is_binary(writer) do
+    "#{target} is a store under the read-only path #{inspect(glob)} of .gatehouse.exs; " <>
+      "an agent writes it only through `#{writer}`."
+  end
+
+  defp message(target, glob, nil) do
     "#{target} is under the read-only path #{inspect(glob)} of .gatehouse.exs, which an agent does not write. " <>
       "When the change needs it, write a Spec Change Request or ask a person."
+  end
+
+  # The writer of the store registered at `glob` (`coding-loop/FR-712`).
+  defp writer(root, glob) do
+    case Gatehouse.Store.rows(root) do
+      {:ok, rows} -> Enum.find_value(rows, &(Gatehouse.Glob.match?(glob, &1.path) && &1.writer))
+      _ -> nil
+    end
+  rescue
+    _ -> nil
   end
 
   defp safe_decode(input) do
@@ -93,8 +110,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
 
   # --- the walk over tokens --------------------------------------------
 
-  # Segments are runs of words between control operators; `(` and `)` save
-  # and restore the working directory.
   defp walk(tokens, cwd, root, globs, depth) do
     {segments, _} = segments(tokens)
 
@@ -149,7 +164,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   defp flush(segs, []), do: segs
   defp flush(segs, cur), do: [{:seg, Enum.reverse(cur)} | segs]
 
-  # Splits a segment into words and redirection targets.
   defp split(items) do
     {words, redirs, _} =
       Enum.reduce(items, {[], [], nil}, fn
@@ -163,8 +177,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     {Enum.reverse(words), Enum.reverse(redirs)}
   end
 
-  # The write targets of one segment as `{text, expandable, kind}` and the
-  # working directory after it.
   defp analyse(items, cwd, _root, _globs, _depth) do
     {words, redirs} = split(items)
     redir_targets = for {t, e} <- redirs, do: {t, e, :write}
@@ -195,7 +207,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     end
   end
 
-  # Returns the command name, its argument words and the cwd it runs in.
   defp command([], _cwd), do: nil
 
   defp command([{first, _} | rest] = words, cwd) do
@@ -232,7 +243,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
   defp cd([], cwd), do: cwd
   defp cd(_, _), do: :unknown
 
-  # `sh -c 'code'` and `eval code` are judged as commands themselves.
   defp nested(_items, _cwd, _root, _globs, 0), do: :allow
 
   defp nested(items, cwd, root, globs, depth) do
@@ -299,7 +309,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
       (kind == :tree and holds?(glob, rel))
   end
 
-  # A removed or moved directory that holds read-only paths.
   defp holds?(glob, rel) do
     prefix = prefix(glob)
     rel == "" or String.starts_with?(prefix, rel <> "/")
@@ -319,7 +328,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths do
     deny_literal(command, globs) || :allow
   end
 
-  # The literal head of a glob, up to its first wildcard.
   defp prefix(glob) do
     glob |> String.split(["*", "?", "[", "{"], parts: 2) |> hd()
   end

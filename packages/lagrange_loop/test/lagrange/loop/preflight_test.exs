@@ -4,6 +4,7 @@ defmodule Lagrange.Loop.PreflightTest do
   # reason to refuse.
   # protects: coding-loop/FR-315 the preflight validates the change at the start commit.
   # protects: coding-loop/FR-386 the extract resolves in-repository links, never outside ones, and a refusal names its first finding on line one.
+  # protects: coding-loop/FR-1951 a change on a shipped schema validates when the product's schemas link is untracked.
   # protects: a schema `openspec/schemas` links to elsewhere in the base resolves in the extract.
   # protects: coding-loop/FR-471/S3 to S5 the start checks the agent's sign-in for each account.
   use Lagrange.Loop.Case, async: true
@@ -86,8 +87,11 @@ defmodule Lagrange.Loop.PreflightTest do
     )
   end
 
-  defp leftovers,
-    do: Path.wildcard(Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-*"))
+  defp leftovers(root),
+    do:
+      Path.wildcard(
+        Path.join(System.tmp_dir!(), "loop-preflight-#{System.pid()}-#{:erlang.phash2(root)}-*")
+      )
 
   @tag scenario: "coding-loop/FR-315/S1"
   @tag skip: @openspec_cli
@@ -124,11 +128,11 @@ defmodule Lagrange.Loop.PreflightTest do
 
     git!(root, ["commit", "-q", "-am", "c: break"])
     git!(root, ["checkout", "-q", "--detach", good])
-    before = leftovers()
+    before = leftovers(root)
 
     assert [reason] = preflight(root)
     assert reason =~ "c fails openspec validate --strict"
-    assert leftovers() -- before == []
+    assert leftovers(root) -- before == []
   end
 
   @schema "name: linked-flow\nversion: 1\ndescription: A flow behind a link.\nartifacts:\n  - id: proposal\n    generates: proposal.md\n    description: Why\n    template: proposal.md\n    instruction: Write it.\n    requires: []\n"
@@ -157,6 +161,24 @@ defmodule Lagrange.Loop.PreflightTest do
   @tag skip: @openspec_cli
   test "a schema behind a link inside the repository validates in the extract", %{dir: dir} do
     root = linked_repo(dir, "../tools/schemas", "tools/schemas")
+
+    assert preflight(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-1951/S1"
+  @tag skip: @openspec_cli
+  test "a change on a shipped schema validates with no schemas in the repository", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    write!(
+      root,
+      "openspec/changes/c/.openspec.yaml",
+      "schema: lagrange-minimal\nskip_specs: true\n"
+    )
+
+    write!(root, "openspec/changes/c/proposal.md", @proposal)
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "c"])
 
     assert preflight(root) == []
   end

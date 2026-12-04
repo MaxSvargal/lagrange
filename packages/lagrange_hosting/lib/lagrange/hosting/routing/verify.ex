@@ -3,14 +3,8 @@ defmodule Lagrange.Hosting.Routing.Verify do
   Observes whether an attached hostname is directed at this registration's
   own environment.
 
-  "Does it resolve to the platform?" is not a proof — it is the premise of
-  the attack this module exists to defeat. A custom domain is released when
-  its environment is destroyed and the row is deleted, while the customer's
-  DNS goes on pointing here. A check for "resolves to the platform" would
-  pass for whoever attaches that hostname next, which is the takeover. Every
-  proof below is therefore per registration: an observation only somebody
-  with control of the hostname's DNS could arrange for this particular
-  registration.
+  Every proof is per registration: "resolves to the platform" would pass for whoever
+  attaches a released hostname next, which is the takeover.
 
   Two proofs, either sufficient:
 
@@ -21,14 +15,9 @@ defmodule Lagrange.Hosting.Routing.Verify do
       token — the fallback for apex domains and anyone whose provider gives
       them an A record instead of a CNAME.
 
-  CNAME is tried first, since it is the record the customer needed anyway.
-  Neither succeeding leaves the registration `:pending` and returns the
-  reasons, which the Studio page shows so the customer can fix their zone.
-  Nothing here writes; promotion is `mark_verified`'s, keeping observation
-  and write apart so a resolver can't authorize anything on its own.
-
-  Not on the handshake path: this is called from a worker.
-  `Authorize.decide/1` reads persisted state and performs no resolution.
+  CNAME is tried first. Neither succeeding leaves the registration `:pending` and
+  returns the reasons. Nothing here writes; promotion is `mark_verified`'s. Not on
+  the handshake path: a worker calls this.
   """
   @moduledoc tier: :public
   alias Lagrange.Hosting.Routing.DomainRegistration
@@ -153,10 +142,7 @@ defmodule Lagrange.Hosting.Routing.Verify do
         if Enum.any?(values, &constant_time_equal?(&1, token)) do
           :ok
         else
-          # The observed values are deliberately NOT returned. They are
-          # attacker-influenced strings from a zone the platform does not
-          # control, and the count is enough for a customer to tell "I published
-          # nothing" from "I published the wrong thing".
+          # ⚠️ The observed values are attacker-influenced strings and are never returned.
           {:error, {:txt_mismatch, published: length(values)}}
         end
 
@@ -165,11 +151,6 @@ defmodule Lagrange.Hosting.Routing.Verify do
     end
   end
 
-  # The token is a 256-bit CSPRNG value compared against records the customer
-  # publishes, so there is no realistic timing oracle here -- the comparison
-  # happens in a background sweep whose duration nobody observes. Constant-time
-  # anyway, because the cheap habit is the one that survives this function being
-  # called from somewhere that IS observable.
   defp constant_time_equal?(left, right) when is_binary(left) and is_binary(right) do
     byte_size(left) == byte_size(right) and :crypto.hash_equals(left, right)
   end

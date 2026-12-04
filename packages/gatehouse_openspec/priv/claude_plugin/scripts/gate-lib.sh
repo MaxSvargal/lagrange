@@ -175,11 +175,15 @@ verdict_record() {
 }
 
 # The last `gate` verdict on `tree` in `record`, as one JSON line, or nothing.
+# An `inconclusive` row, a run only the environment failed, is no verdict
+# (Gatehouse.Verdicts) unless $4 is `any`.
 last_verdict() {
-  local record=$1 tree=$2 gate=$3
+  local record=$1 tree=$2 gate=$3 any=${4:-}
   [ -f "$record" ] || return 0
-  jq -cnR --arg tree "$tree" --arg gate "$gate" \
-    '[inputs | fromjson? // empty | select(.tree == $tree and .gate == $gate)] | last // empty' "$record"
+  jq -cnR --arg tree "$tree" --arg gate "$gate" --arg any "$any" \
+    '[inputs | fromjson? // empty
+      | select(.tree == $tree and .gate == $gate and ($any == "any" or .status != "inconclusive"))]
+      | last // empty' "$record"
 }
 
 # Whether `tree` holds a verdict the commit gate need not earn again: a red

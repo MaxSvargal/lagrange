@@ -1,0 +1,72 @@
+- name: The agent CLI directory
+  ansible.builtin.file:
+    path: "{{ lagrange_agent_cli_prefix }}/bin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Whether the host has a Codex CLI
+  ansible.builtin.stat:
+    path: "{{ lagrange_agent_cli_prefix }}/bin/codex"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  register: lagrange_codex_present
+
+- name: The Codex CLI at its pin when the host has none
+  when:
+    - not lagrange_codex_present.stat.exists
+    - not ansible_check_mode
+    - ansible_facts.architecture in lagrange_codex_cli_sha256
+  vars:
+    lagrange_codex_asset: codex-{{ ansible_facts.architecture }}-unknown-linux-musl
+  block:
+    - name: A scratch directory for the release archive
+      ansible.builtin.tempfile:
+        state: directory
+      register: lagrange_codex_tmp
+
+    - name: The release archive, checked against its pinned sha256
+      ansible.builtin.get_url:
+        url: https://github.com/openai/codex/releases/download/rust-v{{ lagrange_codex_cli_version }}/{{ lagrange_codex_asset }}.tar.gz
+        dest: "{{ lagrange_codex_tmp.path }}/codex.tar.gz"
+        checksum: sha256:{{ lagrange_codex_cli_sha256[ansible_facts.architecture] }}
+        mode: "0600"
+
+    - name: The archive unpacked
+      ansible.builtin.unarchive:
+        src: "{{ lagrange_codex_tmp.path }}/codex.tar.gz"
+        dest: "{{ lagrange_codex_tmp.path }}"
+        remote_src: true
+
+    - name: The binary in the agent CLI directory
+      ansible.builtin.copy:
+        src: "{{ lagrange_codex_tmp.path }}/{{ lagrange_codex_asset }}"
+        dest: "{{ lagrange_agent_cli_prefix }}/bin/codex"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0755"
+  rescue:
+    - name: Warn, the Codex CLI was not installed
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: codex {{ lagrange_codex_cli_version }} was not installed on {{ inventory_hostname }}
+          ({{ ansible_failed_result.msg | default('') }}); the platform boots, and a tier bound to an
+          OpenAI model waits or runs on its Claude fallback
+  always:
+    - name: The scratch directory removed
+      ansible.builtin.file:
+        path: "{{ lagrange_codex_tmp.path }}"
+        state: absent
+      when: lagrange_codex_tmp.path is defined
+
+- name: Warn, no pinned Codex CLI for this architecture
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: no pinned codex release for {{ ansible_facts.architecture }} on {{ inventory_hostname }};
+      place one in {{ lagrange_agent_cli_prefix }}/bin, or a tier bound to an OpenAI model waits or runs on its Claude fallback
+  when:
+    - not lagrange_codex_present.stat.exists
+    - ansible_facts.architecture not in lagrange_codex_cli_sha256

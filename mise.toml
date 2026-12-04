@@ -11,3 +11,9 @@ sops = "3.13.3"
 age = "1.3.2"
 uv = "0.10.9"
 "npm:@fission-ai/openspec" = "1.11.0"
+"aqua:jqlang/jq" = "1.8.1"
+
+# The seat's door loads from an archive before any project compiles
+# (`gates/FR-058`); this installs the build of this checkout's version.
+[hooks]
+postinstall = "cd packages/gatehouse_seat && MIX_ENV=prod mix do archive.build + archive.install --force"

@@ -25,7 +25,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
     }
   end
 
-  # Each attempt as `%{lane, change, first?, adjusted?, extra}`.
   defp attempts_of(runs, marks) do
     runs
     |> Enum.group_by(&{&1["lane"], &1["data"]["gate"]})
@@ -85,8 +84,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
     end
   end
 
-  # From the lane's `lane_started` event, else its first commit, to its
-  # last landing in the window.
   defp lane_lead(_ctx, _lane, []), do: nil
 
   defp lane_lead(ctx, lane, landings) do
@@ -126,7 +123,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Outcomes do
     end
   end
 
-  # From the commit that approved the change to its last landing in the window.
   defp change_lead(_ctx, _change, []), do: nil
 
   defp change_lead(ctx, change, landings) do

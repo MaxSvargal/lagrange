@@ -1,6 +1,1 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-test-only LiveOptimistic.flip/3
-test-only LiveOptimistic.pick/4
-test-only LiveOptimistic.remove/3
-test-only LiveOptimistic.shows/2
-test-only LiveOptimistic.submit/4

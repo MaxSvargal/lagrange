@@ -2,7 +2,7 @@
 
 A product served on several domains loses its live pages on every domain but one. The host's tenant row lists the domains: Axonn's inventory gives Reelsberry three (`axonn@9db29dbe7:ops/ansible/inventory/group_vars/all/products.yml:8-11`). The platform role renders all of them into the tenant's Caddy site (`packages/lagrange_host/priv/ansible/roles/platform/templates/tenant-site.caddy.j2:2`), so each one serves pages. The release, though, never learns the list:
 
-- The endpoint's `url.host` comes from `PHX_HOST` alone (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:247`).
+- The endpoint's `url.host` comes from `PHX_HOST` alone (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:282`).
 - LiveView's default `check_origin` accepts only that host. A page served at `www.reelsberry.com` or `reelsberry.axonn.io` renders, then its socket is refused, and the page never comes alive.
 
 Today the only fix is for each product to restate its domains in `check_origin` or in `LAGRANGE_PLATFORM_ORIGINS`. That duplicates the inventory, and the two drift as soon as a domain is added to the row. The shortcut some products reach for, `check_origin: false`, opens every tenant's socket to cross-site use.
@@ -61,9 +61,9 @@ None.
   - `packages/lagrange_host/priv/ansible/roles/platform/templates/tenant-site.caddy.j2:2` serves every domain in the row.
   - `packages/lagrange_host/priv/ansible/roles/platform/tasks/host_ledger.yml:50-53` sets `lagrange_phx_host_default` from the row's first domain and nothing else.
   - `packages/lagrange_host/priv/ansible/roles/platform/templates/slot.env.j2:1-15` is the platform's per-slot environment, and `packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2:12` loads it.
-  - `packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:247` and `:264` write `url: [host: PHX_HOST, port: 443, scheme: "https"]` and nothing about origins.
+  - `packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:282` and `:264` write `url: [host: PHX_HOST, port: 443, scheme: "https"]` and nothing about origins.
   - `packages/lagrange_web_kit/lib/lagrange_web_kit/origin.ex:64-67`: `same_origin?/2` compares against the endpoint's one URL.
-  - `packages/lagrange_hosting/lib/lagrange/hosting/routing/origin.ex:44-47` checks the configured platform origins, then `DomainRegistration`.
+  - `packages/lagrange_hosting/lib/lagrange/hosting/routing/origin.ex:31-34` checks the configured platform origins, then `DomainRegistration`.
 - **Axonn**
   - `axonn@9db29dbe7:ops/ansible/inventory/group_vars/all/products.yml:1-11` declares the two rows.
   - `axonn@9db29dbe7:config/config.exs:409` uses hosting's MFA.

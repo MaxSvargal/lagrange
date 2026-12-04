@@ -12,15 +12,15 @@ run figures have no writer or reach it from one place only:
   runner, the orchestrator hooks, the heavy-run seat and the deployer
   report their runs" unticked, with no task in any change. A deploy
   writes a log file only (`packages/lagrange_host/lib/lagrange_host/deploy.ex:11`).
-  The model reads both kinds (`apps/lagrange_console/lib/lagrange_console/work.ex:12`,
-  `apps/lagrange_console/lib/lagrange_console/work.ex:14`), so a running gate
+  The model reads both kinds (`apps/lagrange_console/lib/lagrange_console/work.ex:15`,
+  `apps/lagrange_console/lib/lagrange_console/work.ex:17`), so a running gate
   of the loop and every deploy are absent from Overview and Machines.
 - The Overview's Deploys panel is a fixed `not collected`
   (`apps/lagrange_console/lib/lagrange_console_web/live/overview_live.ex:214`).
 - `agent.run` is written by the loop's state reporter from files the
   plugin's subagent hook keeps
   (`packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:319`,
-  `packages/gatehouse_openspec/priv/claude_plugin/scripts/agent-run.sh:15`).
+  `packages/gatehouse_openspec/priv/claude_plugin/scripts/agent-run.sh:18`).
   On the loop host on 2026-11-24 neither loop checkout had that
   directory and no `agent.run` subject was reported. An orchestrator
   machine runs no state reporter, so its subagents can never show.
@@ -32,7 +32,7 @@ run figures have no writer or reach it from one place only:
 - The catalog marks `agent.run` and `seat.run` "not reported yet"
   (`apps/lagrange_console/lib/lagrange_console/catalog.ex:18`,
   `apps/lagrange_console/lib/lagrange_console/catalog.ex:19`) although
-  the reporter writes both (`packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:336`).
+  the reporter writes both (`packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex:402`).
   It leaves out `lane.run`, `gate.median`, `task_landed`, `agent_usage`
   and `lane_setup`, which the pages read, and it counts a state figure
   from the subjects that exist now

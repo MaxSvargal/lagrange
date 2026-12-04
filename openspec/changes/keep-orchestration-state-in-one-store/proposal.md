@@ -82,6 +82,88 @@ Added, closing rules review F15 (change C12):
 - New dependency: `declare-every-rule-in-one-registry`, which owns the
   rule shape and `mix gatehouse.rules`.
 
+## Amendment 2026-11-21 (agent stores review)
+
+The owner asked on 2026-11-21 to "unify and standardize how and where
+orchestrator agent and other agents store their data", "closer to
+openspec", reusing what exists, and to apply it to this change. A review
+of the tree that day found the class table of `coding-loop/FR-228`
+right but too narrow: it covers the orchestrator, while the gate tooling,
+the steward and the loop's agents write about a dozen other stores.
+
+- **Decisions have four homes.** The ledger `decision` (FR-196, FR-229),
+  `~/.claude/orchestrator/decisions.tsv` (imported by FR-232), the
+  steward's audit at `/var/lib/lagrange/steward/decisions.tsv`
+  (`packages/lagrange_loop/lib/lagrange/loop/steward/audit.ex:1`), and
+  `split-the-platform-and-product-orchestrators`, whose proposal has both
+  orchestrators "append to the same `decisions.tsv`", the file FR-230
+  makes a view nobody edits.
+- **Telemetry is kept twice.** `record-agent-work-in-one-event-shape`
+  adds `.git/gatehouse/events.jsonl` and keeps `ledger.tsv`,
+  `friction.tsv`, `review.tsv` and `seat-history.tsv` with their own
+  readers (`packages/gatehouse/lib/gatehouse/events/import.ex:1`).
+- **Change folders hold undeclared files.** Open changes hold `scr/`
+  (133 files), `person/` (74) and `proposed/` (16), and also `residue/`,
+  `upstream/`, `spike/`, `patches/`, `check`, `sort.tsv` and `named.tsv`,
+  which no schema names.
+- **Local state has no root.** Stamps sit loose in `_build/`
+  (`_build/gatehouse_prepared`, `_build/prepush.passed`), and state-home
+  files use a different path each.
+- **No record shape is shared.** The ledger, the events file, the
+  lessons file and the steward audit each name the change, the task and
+  the actor in their own way, or not at all.
+
+Added:
+
+- **One register of stores for every package** (`coding-loop/FR-705`).
+  The class table becomes a register in `gatehouse`, the lowest layer,
+  that each package adds its stores to through the `extensions:` modules,
+  as the rule registry of `declare-every-rule-in-one-registry` does.
+  Each row names the path or table, the class, the schema, the writer,
+  the reader, how long it is kept and its merge mode. Two classes join
+  the four: `telemetry` (per-checkout event files with no free text) and
+  `local` (one person on one machine, never tracked). `mix
+  gatehouse.stores` lists the rows and `--check` fails a writer with no
+  row; `state classes|check` of FR-228 read the same register.
+- **One record identity, keyed by OpenSpec ids** (`coding-loop/FR-706`).
+  Every row of a `run`, `telemetry` or tracked journal store carries
+  `at`, `repo`, `change`, `task`, `requirement`, `actor`, `session`,
+  `kind` and `source`, with an unknown value null. The actors are
+  `person`, `orchestrator`, `steward`, `loop`, `runner`, `subagent` and
+  `unknown`.
+- **A decision has one home** (`coding-loop/FR-707`): the ledger. The
+  steward and both kinds of orchestrator write `decision` entries with
+  their actor and repo; the steward's audit file and every
+  `decisions.tsv` become views of FR-230.
+- **A change folder holds only declared entries** (`coding-loop/FR-708`).
+  The `lagrange` schema lists them: the artifacts, `rehearsal.txt`,
+  `scr/`, `person/`, `proposed/` and `evidence/`. Anything else goes in
+  `evidence/`. `mix openspec.check` refuses another entry in a change
+  created after this change archives, and lists the older ones.
+- **Tracked journals declare their columns** (`coding-loop/FR-709`).
+  Every tracked append-only file begins with a header line naming its
+  schema and columns, is declared `append_only:` (`verification/FR-1292`)
+  and is written only by its command.
+- **A store that repeats another is marked** (`coding-loop/FR-710`). A
+  register row names `duplicate_of:` the store that holds the same
+  facts, and `--check` lists every duplicate with its readers. Moving
+  their readers is a later change.
+- **Local state has one root per package** (`coding-loop/FR-711`):
+  `$XDG_STATE_HOME/<package>/<repo-key>/` for a person's state on a
+  machine (hosts, keys, queues) and `_build/<package>/` for a checkout's
+  derived files. A new writer elsewhere fails the check; an existing path
+  stays as a listed row.
+- **Agents write stores through commands** (`coding-loop/FR-712`). A
+  tracked journal and a view are `readonly:` paths for agent sessions
+  (`verification/FR-1209`); an agent appends through the store's command
+  (`ledger put`, `lagrange.lessons add`, the event writer).
+
+Not changed: the four classes' meaning, the ledger, FR-229's decision
+schema, FR-231's memory rule, FR-546 and FR-547. Not done here: moving the
+gatehouse TSV readers onto the events file (FR-710 lists them first), and
+editing `split-the-platform-and-product-orchestrators` while its loop
+runs (task 8.6 does it after).
+
 ## Already Covered, Not Repeated
 
 - `hand-the-orchestrator-to-a-fresh-session` (`coding-loop/FR-196` to
@@ -155,7 +237,8 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: adds `coding-loop/FR-228`, `FR-229`, `FR-230`, `FR-231`,
-  `FR-232`, `FR-546` and `FR-547`.
+  `FR-232`, `FR-546`, `FR-547` and, by the amendment of 2026-11-21,
+  `FR-705` to `FR-712`.
 
 ## Impact
 
@@ -170,12 +253,30 @@ None.
 - Files outside the repository: `~/.claude/orchestrator/decisions.tsv` and
   `merge-queue.md` become rendered views after the import; nothing in this
   change deletes or edits them.
+- Amendment 2026-11-21: `packages/gatehouse` gains `Gatehouse.Store`, the
+  register, and `mix gatehouse.stores [--check]`; `priv/state_classes.tsv`
+  becomes the loop package's contribution to it. `packages/gatehouse_openspec`:
+  the `lagrange` schema lists a change folder's entries, and `mix
+  openspec.check` gains the folder and journal-header checks.
+  `Lagrange.Loop.Steward.Audit` writes ledger `decision` entries. The
+  `readonly:` defaults of `packages/lagrange_gen/priv/base/.gatehouse.exs`
+  gain the tracked journals and views.
 
 ## Depends on
 
 - `declare-every-rule-in-one-registry` (amendment): a standing entry is
   one of its rules, listed by its `mix gatehouse.rules`.
-- The dependencies already in `.openspec.yaml` stay as they are.
+- `union-merge-append-only-logs` (amendment 2026-11-21): the `append_only:`
+  declaration a tracked journal uses.
+- `declare-every-rule-in-one-registry` is needed only by task 7.1; the
+  store register of `coding-loop/FR-705` refuses a duplicate id itself
+  and joins the rule registry when that lands.
+- Amendment 2026-11-22: `keep-loop-agents-silent-until-the-handoff` and
+  `learn-agent-practices-from-run-metrics` are no longer dependencies.
+  Each gives this change one row of the class table, which names its
+  record before the record is built; the first only measures the Metric
+  below, after the tasks land. The other dependencies in
+  `.openspec.yaml` stay as they are.
 
 ## Consumers
 

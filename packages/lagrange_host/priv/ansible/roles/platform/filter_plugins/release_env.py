@@ -77,6 +77,22 @@ def lagrange_env_overlap(rendered, renames, current, release):
     return "\n".join(kept) + "\n"
 
 
+def lagrange_env_last(text):
+    """The text with each name assigned once, at its last line (deployment/FR-279)."""
+    lines = text.splitlines()
+    last = {}
+    for index, line in enumerate(lines):
+        match = ASSIGNMENT.match(line)
+        if match:
+            last[match.group(1)] = index
+    kept = [
+        line
+        for index, line in enumerate(lines)
+        if not (match := ASSIGNMENT.match(line)) or last[match.group(1)] == index
+    ]
+    return "\n".join(kept) + "\n"
+
+
 def lagrange_env_overlap_open(current):
     """Whether the host's file holds a rename's overlap."""
     return any(line.startswith(MARKER) for line in current.splitlines())
@@ -122,4 +138,5 @@ class FilterModule:
             "lagrange_env_overlap": lagrange_env_overlap,
             "lagrange_env_overlap_open": lagrange_env_overlap_open,
             "lagrange_env_differences": lagrange_env_differences,
+            "lagrange_env_last": lagrange_env_last,
         }

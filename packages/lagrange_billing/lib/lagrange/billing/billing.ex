@@ -210,7 +210,7 @@ defmodule Lagrange.Billing do
     |> Ash.Query.sort(inserted_at: :asc)
     |> Ash.Query.select([:tenant_id, :current_period_start, :current_period_end])
     |> Ash.read!(authorize?: false)
-    # Bounded by the ids asked for (a page of tenants); sorted oldest first
+    # ⚠️ Bounded by the ids asked for (a page of tenants); sorted oldest first
     # so the newest live subscription of a tenant is the one `Map.new` keeps,
     # as `current_subscription/2` would pick it.
     |> Map.new(&{&1.tenant_id, {&1.current_period_start, &1.current_period_end}})
@@ -501,9 +501,9 @@ defmodule Lagrange.Billing do
   defp provider_name(nil), do: nil
 
   defp provider_name(id) do
-    case Lagrange.Billing.Payments.offered_provider(id) do
-      nil -> id
-      provider -> provider.name()
+    case Lagrange.Billing.Payments.resolve(id, []) do
+      {:ok, provider} -> provider.name()
+      :none -> id
     end
   end
 

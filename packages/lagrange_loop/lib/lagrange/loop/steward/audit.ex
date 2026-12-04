@@ -1,22 +1,23 @@
 defmodule Lagrange.Loop.Steward.Audit do
   @moduledoc """
   The steward's audit trail, written by its runner and never by the model
-  (`coding-loop/FR-365`, design D7): one decision-log row before an action
-  and one after, in the columns of the orchestrator's `decisions.tsv`
-  (date, session, repo, what, why, evidence, undo), and the same two as
+  (`coding-loop/FR-365`, design D7): one ledger `decision` of actor
+  `steward` before an action and one after (`coding-loop/FR-707`), with
+  `what`, `why`, `evidence`, `undo` and `repo`, and the same two as
   `steward` rows of the verdict stream. Every row carries `Acted-By:
-  steward` (`coding-loop/FR-366`).
+  steward` (`coding-loop/FR-366`). The file at `path/1` is the view
+  `view decisions --actor steward` renders.
   """
   @moduledoc tier: :internal
 
+  alias Lagrange.Loop.Store.LedgerEntry
   alias Lagrange.Loop.Verdicts
 
   @default "/var/lib/lagrange/steward/decisions.tsv"
-  @header ~w(date session repo what why evidence undo)
   @mark "Acted-By: steward"
   @cut 300
 
-  @doc "The decision log: `opts[:log]`, else the host's default."
+  @doc "The decision view's path: `opts[:log]`, else the host's default."
   @spec path(keyword()) :: Path.t()
   def path(opts), do: opts[:log] || @default
 
@@ -25,8 +26,8 @@ defmodule Lagrange.Loop.Steward.Audit do
   def mark, do: @mark
 
   @doc """
-  Appends the row of `phase` (`start` or `result`) for `entry` acting on
-  `trigger` to the decision log and the stream of `ctx`.
+  Writes the decision of `phase` (`start` or `result`) for `entry` acting
+  on `trigger` to the ledger and the stream of `ctx`.
   """
   @spec row(map(), String.t(), map(), map(), map()) :: :ok
   def row(ctx, phase, entry, trigger, fields) do
@@ -34,15 +35,14 @@ defmodule Lagrange.Loop.Steward.Audit do
     why = "trigger #{trigger["id"]}; policy entry #{entry.id}"
     evidence = "#{fields[:evidence]}; #{@mark}"
 
-    append_log(ctx.log, [
-      DateTime.to_iso8601(ctx.now),
-      "steward",
-      ctx.repo,
+    decide(
+      ctx,
+      "steward:#{entry.id}:#{trigger["id"]}:#{fields[:attempt]}/#{phase}",
       what,
       why,
       evidence,
       fields[:undo] || undo(entry.action)
-    ])
+    )
 
     Verdicts.append(ctx.stream, %{
       "row" => "steward",
@@ -61,27 +61,26 @@ defmodule Lagrange.Loop.Steward.Audit do
   end
 
   @doc """
-  Appends a decision-log row `what` of the run itself for the repository of
+  Writes a ledger decision `what` of the run itself for the repository of
   `ctx`, one no policy entry or trigger takes, such as a missing checkout
   (`coding-loop/FR-620`).
   """
-  @spec note(map(), String.t()) :: :ok
+  @spec note(map(), String.t()) :: :ok | {:error, String.t()}
   def note(ctx, what) do
-    append_log(ctx.log, [
-      DateTime.to_iso8601(ctx.now),
-      "steward",
-      ctx.repo,
+    decide(
+      ctx,
+      "steward:note:#{ctx.repo}:#{System.unique_integer([:positive])}",
       what,
       "the steward's run over the policy #{ctx.policy_path}",
       @mark,
       "nothing to undo"
-    ])
+    )
   end
 
   @doc """
-  Appends the decision-log row of a shadow pass's `record`
-  (`coding-loop/FR-497`, design D4); a shadow writes no stream row. A log
-  it cannot write is `{:error, reason}`, so the records still print; a pass
+  Writes the ledger decision of a shadow pass's `record`
+  (`coding-loop/FR-497`); a shadow writes no stream row. A decision it
+  cannot write is `{:error, reason}`, so the records still print; a pass
   with no log (`coding-loop/FR-1883`) is `:none`.
   """
   @spec shadow(map(), map()) :: :ok | :none | {:error, String.t()}
@@ -93,24 +92,45 @@ defmodule Lagrange.Loop.Steward.Audit do
         do: "trigger #{record.trigger}; policy entry #{record.entry}; #{record.why}",
         else: record.why
 
-    append_log(ctx.log, [
-      DateTime.to_iso8601(ctx.now),
-      "steward",
-      ctx.repo,
+    decide(
+      ctx,
+      "steward:shadow:#{record.entry}:#{record.trigger}:#{System.unique_integer([:positive])}",
       "shadow #{record.action}: #{record.outcome}",
       why,
       "shadow: true; nothing ran; command: #{record.command}; main #{record.main || "none"}; #{@mark}",
       "nothing ran"
-    ])
-  rescue
-    error in File.Error -> {:error, Exception.message(error)}
+    )
   end
 
-  defp append_log(path, columns) do
-    File.mkdir_p!(Path.dirname(path))
-    if not File.exists?(path), do: File.write!(path, Enum.join(@header, "\t") <> "\n")
-    line = Enum.map_join(columns, "\t", &clean/1) <> "\n"
-    File.write!(path, line, [:append])
+  defp decide(ctx, key, what, why, evidence, undo) do
+    data =
+      Map.new(
+        [what: what, why: why, evidence: evidence, undo: undo],
+        fn {k, v} -> {to_string(k), clean(v)} end
+      )
+      |> Map.merge(%{
+        "actor" => "steward",
+        "repo" => ctx.repo,
+        "change" => nil,
+        "task" => nil,
+        "requirement" => nil
+      })
+
+    LedgerEntry
+    |> Ash.Changeset.for_create(:write, %{
+      repo_root: ctx.root,
+      kind: "decision",
+      key: key,
+      text: String.slice(data["what"], 0, 280),
+      data: data,
+      person: "steward",
+      surface: "steward"
+    })
+    |> Ash.create()
+    |> case do
+      {:ok, _} -> :ok
+      {:error, error} -> {:error, Exception.message(error)}
+    end
   end
 
   defp clean(value), do: value |> to_string() |> String.replace(~r/[\t\r\n]+/, " ") |> cut()

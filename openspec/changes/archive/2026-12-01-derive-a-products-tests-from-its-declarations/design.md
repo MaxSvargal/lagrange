@@ -13,7 +13,7 @@ See proposal.md, Why. Facts read on `origin/main` `0d7a4bad5`:
 - `Lagrange.Examples.Sequence.resource/2` (`verification/FR-018`) compares each step with the transition model. It does not check that every state is reached.
 - `Lagrange.Examples.Properties.runs/0` reads one `:stream_data, :max_runs` for the whole run (`verification/FR-019`).
 - `LagrangeTestKit` has no assertion helper for Ash errors (`git grep "def assert_forbidden\|def assert_invalid" packages` is empty).
-- `Gatehouse.Bookkeeping` already merges and ratchets keyed ceilings by first word (`bookkeeping.ex:58-82`). `Gatehouse.Bookkeeping.Raises` refuses a raised row without a `# change:` tail.
+- `Gatehouse.Bookkeeping` already merges and ratchets keyed ceilings by first word (`bookkeeping.ex:62-86`). `Gatehouse.Bookkeeping.Raises` refuses a raised row without a `# change:` tail.
 - `LagrangeWeb.Surface.Test` derives suites only for the generic renderers (`verification/FR-029`). The `:screen` kind (`testing/FR-1013`) has no product user and is being removed (`remove-the-record-screen`).
 
 RESHER at `cd334711`, counted 2026-11-14 by splitting each test file into blocks at its `describe`, `test`, `setup` and helper headers and classifying each test body by the errors and words it asserts (method and per-file table: RESHER change 190, design):

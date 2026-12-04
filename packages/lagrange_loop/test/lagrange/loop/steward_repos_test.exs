@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.StewardReposTest do
   # or foreign checkout in that repository's digest and as a result row of the
   # decision log the health pass alerts on, and shares one state, with each
   # repository's rule answers counted against its own daily cap.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   import Lagrange.Loop.Test.StewardCase
 

@@ -131,8 +131,6 @@ defmodule Lagrange.ModelAccess.Seed do
   defp replaceable?(_plan, nil), do: true
   defp replaceable?(_plan, %{author_id: @shipped, note: @no_clamp}), do: true
 
-  # The shipped depth from before plans carried a run budget or fast output
-  # gains them.
   defp replaceable?(plan, %{author_id: @shipped, note: @note} = cap) do
     shipped = caps(plan)
 

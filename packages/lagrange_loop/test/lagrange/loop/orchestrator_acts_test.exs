@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.OrchestratorActsTest do
 
   @tag scenario: "coding-loop/FR-197/S4"
   test "who did what is recorded per person", %{dir: dir} do
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => nil})
     root = fixture(dir)
     q1 = question!(root, "which table holds the rows?")
     q2 = question!(root, "which lane lands first?")
@@ -44,13 +45,25 @@ defmodule Lagrange.Loop.OrchestratorActsTest do
     {:ok, _} = Priority.set(root, "c1", 2, actor: :person)
 
     {:ok, _} =
-      Orchestrator.put(root, "decision", "d1", "c1 first", person: "ann", surface: "mcp")
+      Orchestrator.put(root, "decision", "d1", "c1 first",
+        person: "ann",
+        surface: "mcp",
+        data: %{"what" => "w", "why" => "y", "evidence" => ["a.ex"], "undo" => "none"}
+      )
 
     # bo through the command line.
-    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PERSON" => "bo", "LAGRANGE_SESSION_ID" => nil})
+    LagrangeTestKit.Env.with_env(%{"LAGRANGE_PERSON" => "bo"})
     loop!(root, "decide", [short(q2), "lane x"])
     loop!(root, "priority", ["c2", "3"])
-    loop!(root, "ledger", ["put", "decision", "d2", "c2 next"])
+
+    loop!(root, "ledger", [
+      "put",
+      "decision",
+      "d2",
+      "c2 next",
+      "--data",
+      ~s({"what":"w","why":"y","evidence":["a.ex"],"undo":"none"})
+    ])
 
     ann = lines(loop!(root, "log", ["--person", "ann"]))
     bo = lines(loop!(root, "log", ["--person", "bo"]))

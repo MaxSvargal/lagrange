@@ -1,18 +1,4 @@
 # The test kit of this package (testing/FR-928): `mix gatehouse.api --write` rewrites it.
-fun Lagrange.Examples.Flows.flow?/1
-fun Lagrange.Examples.Flows.impl!/1
-fun Lagrange.Examples.Flows.impl/0
-fun Lagrange.Examples.Product.actor!/3
-fun Lagrange.Examples.Product.bound_kind/1
-fun Lagrange.Examples.Product.check!/1
-fun Lagrange.Examples.Product.impl/0
-fun Lagrange.Examples.Product.impl/1
-fun Lagrange.Examples.Product.kind_actor!/3
-fun Lagrange.Examples.Product.listed/2
-fun Lagrange.Examples.Product.sandbox/2
-fun Lagrange.Examples.Product.scope/3
-fun Lagrange.Examples.Product.tenant_state!/3
-fun Lagrange.Examples.build_given/2
 fun Lagrange.Resource.Test.Isolation.cases/1
 fun Lagrange.Resource.Test.Isolation.check/3
 fun Lagrange.Resource.Test.Isolation.generated_cases/1
@@ -31,15 +17,6 @@ fun Lagrange.TestKit.PoolSize.reserve/0
 fun Lagrange.TestKit.PoolSize.size/0
 fun Lagrange.TestKit.PoolSize.size/1
 fun Lagrange.TestKit.PoolSize.size/2
-fun Lagrange.TestKit.Scope.as/2
-fun Lagrange.TestKit.Scope.build/3
-fun Lagrange.TestKit.Scope.context/1
-fun Lagrange.TestKit.Scope.context/2
-fun Lagrange.TestKit.Scope.elsewhere/1
-module Lagrange.Examples
-module Lagrange.Examples.Flows
-module Lagrange.Examples.Product
 module Lagrange.Resource.Test.Isolation
 module Lagrange.Resource.Test.Transitions
 module Lagrange.TestKit.PoolSize
-module Lagrange.TestKit.Scope

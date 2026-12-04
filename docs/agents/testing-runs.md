@@ -70,6 +70,16 @@ holding, exits 143, never 0; a stopped hand-back also writes a `crashed`
 report.
 (check: packages/gatehouse/test/gatehouse/gate_slot_test.exs)
 
+**A push gate's first failure is said at once and stops the heavy work that
+has not started** (`testing/FR-1123`). A failed lane prints `red: STEP: lane
+LANE failed, first in FILE:LINE` and appends a `lane_red` event as it ends, a
+failed step prints `red: STEP failed` and appends `step_red`. From then on no
+heavy-tier lane starts in any step, and a container scenario waiting for its
+turn leaves the queue and is named as not run; what runs finishes and records.
+`GATEHOUSE_KEEP_GOING=1` (`lagrange-prepush --keep-going`) runs every lane and
+turn, except after a red of the prepush's cheap stage (`testing/FR-1308`).
+(check: packages/gatehouse/test/gatehouse/tests/fail_fast_test.exs)
+
 ## What reruns
 
 **A test file runs when what it loads changed** (`testing/FR-001` to
@@ -82,7 +92,7 @@ names. A pass is recorded under the closure's hash in
 worktree, and skips the file next time. A `tests: [store:]` starting with
 `/` or `~` is that directory itself, so every clone of one user on a host
 shares it, e.g. `"~/.cache/gatehouse/axonn-test-passes"`
-(`testing/FR-1505`); `mix gatehouse.durations --store` prints the one in
+(`testing/FR-1533`); `mix gatehouse.durations --store` prints the one in
 use. A failure is never recorded; a file
 mixing `machine_global` and plain tests is recorded once both lanes pass; an
 all-excluded file is recorded as a skip. A module named only at run time is outside the closure
@@ -90,6 +100,20 @@ all-excluded file is recorded as a skip. A module named only at run time is outs
 grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
+
+**A static step skips a project whose inputs passed** (`testing/FR-1125`,
+`FR-1289`, `FR-1290`, `FR-1306`). `boundary.packages`, `sobelow`,
+`packages compile alone` and `gettext` record each project's pass in the
+pass store under a hash of its inputs: its files outside `test/`, `deps/` and
+`_build/`, the step's configuration and tool version, and for
+`boundary.packages` the lock and its in-repo runtime path dependencies. A
+path dependency declared `only:` within `[:dev, :test]` enters only through
+the files its `mix.exs` evaluates from it and the modules its `lib` names.
+A project whose inputs cannot be hashed always runs, a failure records no
+pass, and a step whose every project passed ends before its tool starts,
+counted as passed earlier. `mix prepush --all` ignores the skip and runs
+every project.
+(check: ops/test/gates/static_skip_test.exs)
 
 **`mix precommit` runs the whole-tree guards a diff can break**
 (`testing/FR-1119`): an `ops/test` file declaring `@moduletag closure: :tree`
@@ -105,7 +129,8 @@ installs them. Nothing runs the suite at commit time or on a merge.
 
 **Every run clones its own database on the one tuned server**
 (`testing/FR-019`, `FR-020`, `FR-063`): `lagrange-test-pg`, data on tmpfs,
-durability off, idle-stopped after 30 minutes, run for every suite by
+durability off, idle-stopped after `LAGRANGE_TEST_PG_IDLE_MINUTES` (30 when
+unset; a loop account sets `0`, which keeps it up, `testing/FR-1498`), run for every suite by
 `LagrangeTestKit.Database`. The migrations name a template, built once under
 a lock; each run clones it, runs on the clone through
 `LAGRANGE_TEST_DB_NAME` and drops it; stale databases and templates
@@ -113,7 +138,10 @@ idle for three days are reaped.
 
 **A run gets its own server only when it reaches the cluster**:
 `:machine_global` files not excluded, or `LAGRANGE_MACHINE_GLOBAL=1` or
-`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`).
+`LAGRANGE_TEST_FRESH_SERVER=1` (`run_mode/3`). It claims a free pooled server
+of its size before it starts one and hands it back with its templates at its
+end; a pooled server idle for 30 minutes stops, and the account keeps at most
+`LAGRANGE_TEST_SERVER_POOL` of them, 2 when unset (`testing/FR-1498`).
 
 **Concurrent runs do not collide**: no two share a database, so the
 `:real_schemas` sweep truncates only its own. Setting `LAGRANGE_DB_HOST`, to
@@ -175,12 +203,16 @@ the same lane at once takes a throwaway path. Deleting
 `_build/gatehouse_handback` frees the disk and costs one full compile.
 (check: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs)
 
-⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
-its build lock on the path string, symlinks unresolved, so checkouts sharing
-one `_build` write the same beams. `mkdir _build
-&& cp -Rc <main>/_build/test _build/test` is copy-on-write on APFS. A
-symlinked `_build` also serves the main checkout's `priv`, so asset and
-browser tests see its JS.
+⚠️ **A worktree needs its own `deps` and `_build`, cloned, not symlinked.**
+Mix keys its build lock on the path string, symlinks unresolved, so
+checkouts sharing one `_build` write the same beams, and a `mix deps.get`
+in one rewrites a shared `deps` under the others. `mix gatehouse.worktree
+add PATH BRANCH` clones both from the main checkout (copy-on-write on APFS)
+and runs `mix deps.get` in the worktree; precommit's first step,
+`deps_own`, refuses a linked `deps` or one behind `mix.lock`
+(`testing/FR-1024`). A symlinked `_build` also serves the main checkout's
+`priv`, so asset and browser tests see its JS.
+(check: ops/test/gates/deps_own_test.exs)
 
 ⚠️ Write `--exclude machine_global:true`, with the value. A bare `--exclude
 machine_global` matches tag presence, so a test tagged `machine_global:
@@ -198,11 +230,22 @@ false` would run in no shard at all.
   `max_cases: 6` (11 failures at 28, none at 6). A partition is safe only as
   its own `mix test` with its own database (`mix test.lanes`).
 
+* **A recorded time carries the load it ran under.** The duration store keeps each
+  file, test, lane and prediction time with the host's load factor at its end
+  (the one-minute load over the seat's CPUs, at least 1) and reads it divided by
+  that factor, so a file timed on a busy host is remembered at its work.
+  `mix gatehouse.durations` prints each file's typical time, its raw median and
+  the median factor of its samples; `mix gatehouse.durations --loaded` lists the
+  rows whose every sample ran above a factor of 2. A step's start line gives
+  its wall time at the current factor and names it. (unenforced)
+
 ## What bounds a hung test
 
-* **The default ceiling is 60 000 ms and nothing here changes it.** No
-  `test_helper.exs` passes `timeout:`. MEASURED 2026-09-15 in Axonn: the
-  headroom is a ceiling working as intended ([`2026.md`](../measurements/2026.md)).
+* **The ceiling is 180 000 ms.** `LagrangeTestKit.start/1` sets it, with
+  `assert_receive_timeout: 3_000`, and the helpers of `gatehouse`,
+  `gatehouse_openspec`, `ops` and `lagrange_host` pass it, so a test slowed
+  by a loaded machine still finishes (the owner's decision of 2026-11-28).
+  A suite's `exunit:` option overrides either.
 * **The tag bounds the test body only**, not `setup_all`.
 * **`trace: true` sets the timeout to `:infinity`**, and `--slowest N`
   implies `--trace`. Profile with an external wall clock.

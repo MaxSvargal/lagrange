@@ -16,17 +16,25 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
   `--reapprove` approves an `in-progress` change on the same conditions
   and keeps its status, moving its amended proposed contract into
   `contract.yaml` (`verification/FR-1103`); without it an in-progress
-  change is refused.
+  change is refused. A change that already holds a `contract.yaml` is
+  amended only when its proposed contract widens the approved one
+  (`verification/FR-1212`): each approved scenario keeps its id, test and
+  app, and the comparator `openspec: [contract_comparator:]` names judges
+  each other key and each replaced `contract/` file additive; else
+  `approve.narrows`. The commit carries `Approval-Kind: amendment` and
+  `Amends: CHANGE`. `openspec: [reapprove_statuses:]` lists the statuses
+  `--reapprove` takes (default `in-progress`), and the files under
+  `openspec: [proposed_contract_dir:]` move beside `contract.yaml`
+  (`verification/FR-1211`).
 
-  A proposed file the approval would not move refuses the change
-  (`verification/FR-1210`); `openspec: [proposed_contract_dir:]` moves the
-  proposed contract's tests with it (`verification/FR-1211`). A change that
-  holds a `contract.yaml` is approved again only when the proposed contract
-  widens it (`verification/FR-1212`), and the commit carries
-  `Approval-Kind: amendment` and `Amends: CHANGE`. `--narrow` lets a person
-  approve a narrower contract of one change when an accepted SCR in its
-  `scr/` covers each narrowed scenario, key and file; the commit carries
-  `Approval-Kind: narrowing` (`verification/FR-1213`).
+  `--narrow` lets a person approve a narrowing of one change
+  (`verification/FR-1213`) when an accepted SCR in its `scr/` names each
+  narrowed element on a `Covers:` line: `contract.yaml#<scenario id>`,
+  `contract.yaml#<key>` or `contract/<path>`. Covered `contract/` files the
+  proposed directory lacks are removed, and the commit carries
+  `Approval-Kind: narrowing`. It is refused with `approve.narrow_actor` for
+  `--by orchestrator`, an `agent` or `runner` actor, or more than one
+  change, and with `approve.narrow_scr` naming each uncovered element.
 
   A change whose spec delta modifies or removes a requirement listed in
   `openspec/guards.txt` is printed as `guards CHANGE: IDS` and recorded in
@@ -53,7 +61,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
       mix gatehouse.openspec.approve CHANGE... --commit   # one commit, with Approved-By: trailers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --commit
       mix gatehouse.openspec.approve CHANGE --reapprove --commit   # an amended in-progress change
-      mix gatehouse.openspec.approve CHANGE --narrow --reapprove --commit   # a person narrows by an SCR
+      mix gatehouse.openspec.approve CHANGE --narrow --reapprove --commit   # a narrowing an SCR covers
       mix gatehouse.openspec.approve CHANGE... --by orchestrator --check   # dry run, any actor
   """
   use Mix.Task
@@ -75,19 +83,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
 
     actor = Gatehouse.Actor.current()
     check? = opts[:check] || false
-
-    if opts[:narrow] &&
-         (actor in [:agent, :runner] or (opts[:by] || "person") != "person" or length(names) != 1),
-       do:
-         refuse(
-           "--narrow is a person's approval of one change; GATEHOUSE_ACTOR is #{actor}",
-           "approve.narrow_actor"
-         )
+    narrow? = opts[:narrow] || false
 
     if check? and opts[:commit],
       do: refuse("--check writes nothing, so it takes no --commit", "approve.usage")
 
-    if actor in [:agent, :runner] and not check?,
+    if actor in [:agent, :runner] and not check? and not narrow?,
       do: refuse("GATEHOUSE_ACTOR is #{actor}; only a person approves here", "approve.actor")
 
     if names == [], do: refuse("name the changes to approve", "approve.usage")
@@ -105,7 +106,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Approve do
            commit: opts[:commit] || false,
            check: check?,
            reapprove: opts[:reapprove] || false,
-           narrow: opts[:narrow] || false
+           narrow: narrow?
          ) do
       {:ok, result} -> report(result, check?)
       {:error, reason} -> refuse(reason, "approve.usage")

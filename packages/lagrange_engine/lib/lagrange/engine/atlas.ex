@@ -8,19 +8,20 @@ defmodule Lagrange.Engine.Atlas do
   @moduledoc tier: :public
 
   alias Lagrange.Engine.Atlas.Artifacts
+  alias Lagrange.Engine.Grants
+  alias Lagrange.Engine.Observer
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipeline.Stage
+  alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles
   alias Lagrange.Engine.Profiles.Context
   alias Lagrange.Engine.Profiles.Defaults
   alias Lagrange.Engine.Profiles.Source
   alias Lagrange.Engine.Profiles.Subjects
   alias Lagrange.Engine.Prompt.Subject, as: PromptSubject
-  alias Lagrange.Engine.Pipelines
-  alias Lagrange.Engine.Roles.OutputContract
   alias Lagrange.Engine.Roles.Base
+  alias Lagrange.Engine.Roles.OutputContract
   alias Lagrange.Engine.StageTools
-  alias Lagrange.Engine.Grants
 
   @map_node %{id: "map", label: "Map", title: "Map", job: nil}
 
@@ -253,7 +254,7 @@ defmodule Lagrange.Engine.Atlas do
   end
 
   defp map_node,
-    do: Map.merge(@map_node, Pipelines.call(Pipelines.observer(), :map_node, [], %{}))
+    do: Map.merge(@map_node, Observer.map_node(Pipelines.observer()))
 
   defp artifacts(pipeline, declarations, nodes) do
     ids = MapSet.new(nodes, & &1.id)
@@ -344,8 +345,8 @@ defmodule Lagrange.Engine.Atlas do
       reads: [],
       profile: profile(subject, resolved),
       tools: Grants.ceilings(:variant),
-      queue: worker_queue(Pipelines.call(Pipelines.observer(), :method_worker, [], nil)),
-      skills: Pipelines.call(Pipelines.observer(), :methods, [], [])
+      queue: worker_queue(Observer.method_worker(Pipelines.observer())),
+      skills: Observer.methods(Pipelines.observer())
     }
   end
 

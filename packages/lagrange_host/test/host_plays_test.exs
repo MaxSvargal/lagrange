@@ -15,6 +15,7 @@ defmodule LagrangeHost.HostPlaysTest do
   @single Path.expand("fixtures/host_plays/single_play.tsv", __DIR__)
   @gate "lagrange_host_tenant | bool"
   @loop_gate "lagrange_db_loop | default(false) | bool"
+  @guest_gate "lagrange_backup_guest | bool"
 
   # Both plays write these. The helpers each play writes under its own name
   # (`deployment/FR-209/S7`), and the product's accounts and secrets, which the machine's
@@ -92,11 +93,13 @@ defmodule LagrangeHost.HostPlaysTest do
   defp uncited(nil), do: nil
   defp uncited(name), do: String.replace(name, ~r/ \([a-z-]+\/FR-[^)]*\)$/, "")
 
-  # The `when:` conditions false in a play with `vars`: the other play's tenant gate, and the
-  # loop host's gate in every play but the loop play, the only one that sets it.
+  # The `when:` conditions false in a play with `vars`: the other play's tenant gate, a guest's
+  # own backups, as no fixture here is a guest, and the loop host's gate in every play but the
+  # loop play, the only one that sets it.
   defp off_conditions(vars) do
     tenant = if vars["lagrange_host_tenant"], do: "not " <> @gate, else: @gate
-    if vars["lagrange_db_loop"] == true, do: [tenant], else: [tenant, @loop_gate]
+    off = [tenant, @guest_gate]
+    if vars["lagrange_db_loop"] == true, do: off, else: off ++ [@loop_gate]
   end
 
   defp off?(nil, _off), do: false
@@ -185,7 +188,8 @@ defmodule LagrangeHost.HostPlaysTest do
                {"databases", nil},
                {"confinement", "kernel_facilities"},
                {"confinement", "swap"},
-               {"loop_host", nil}
+               {"loop_host", nil},
+               {"observe", nil}
              ]
 
       refute Enum.any?(loop_roles(play), &(elem(&1, 0) in ~w(firewall platform accounts)))
@@ -276,6 +280,7 @@ defmodule LagrangeHost.HostPlaysLoopTenantTest do
         assert_raise ArgumentError, fn ->
           File.cd!(root, fn ->
             Mix.Tasks.Host.Converge.run(["--dry-run"],
+              tools: fn _, _ -> :ok end,
               runner: runner,
               dirs: [LagrangeHost.package_roles()]
             )

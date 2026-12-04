@@ -5,3 +5,4 @@ docker/sandbox-prewarm	image build helper, no lib of its own
 spikes/native-clients/*	throwaway spikes, not part of the product
 spikes/native-clients/server/vendor/axonn_kit	vendored copy inside a spike
 packages/lagrange_app/test_fixtures/second_product	test fixture product, compiled only by the tests that use it
+packages/gatehouse_seat	a Mix archive that loads before any compile, so it has no dependencies (gates/FR-058)

@@ -32,8 +32,12 @@ fun LagrangeGen.Forms.call/2
 fun LagrangeGen.Forms.call/3
 fun LagrangeGen.Forms.component/3
 fun LagrangeGen.Forms.module/2
+fun LagrangeGen.Forms.style/1
+fun LagrangeGen.Forms.style_module/1
 fun LagrangeGen.Forms.toggle?/1
 fun LagrangeGen.Forms.uploads/1
+fun LagrangeGen.GateDefaults.defaults/0
+fun LagrangeGen.GateDefaults.rows/2
 fun LagrangeGen.Lists.attribute/1
 fun LagrangeGen.Lists.controls/2
 fun LagrangeGen.Lists.files/3
@@ -42,6 +46,8 @@ fun LagrangeGen.Lists.path/1
 fun LagrangeGen.Lists.source/1
 fun LagrangeGen.Lists.test_path/2
 fun LagrangeGen.Lists.test_source/3
+fun LagrangeGen.MiseToml.framework_path/0
+fun LagrangeGen.MiseToml.merge/2
 fun LagrangeGen.Mounts.lists?/2
 fun LagrangeGen.Mounts.mounted?/3
 fun LagrangeGen.Mounts.place/4
@@ -154,6 +160,7 @@ fun LagrangeGen.sample/1
 fun LagrangeGen.spell/2
 fun LagrangeGen.web/1
 fun LagrangeGen.web_dir/1
+fun LagrangeGen.with_siblings/1
 module LagrangeGen
 module LagrangeGen.Accounts
 module LagrangeGen.Backend
@@ -164,8 +171,11 @@ module LagrangeGen.Build
 module LagrangeGen.Encapsulated.Check
 module LagrangeGen.Extensions
 module LagrangeGen.Forms
+module LagrangeGen.FrameworkPin.Check
+module LagrangeGen.GateDefaults
 module LagrangeGen.Lanes
 module LagrangeGen.Lists
+module LagrangeGen.MiseToml
 module LagrangeGen.Mounts
 module LagrangeGen.Plan
 module LagrangeGen.Recipes
@@ -175,7 +185,9 @@ module LagrangeGen.Seeds
 module LagrangeGen.TestHygiene
 module LagrangeGen.TestHygiene.Check
 module LagrangeGen.Traits
+module Mix.Tasks.Lagrange.Setup
 module Mix.Tasks.Lagrange.Upgrade
 module Mix.Tasks.LagrangeGen.CheckComments
+task lagrange.setup
 task lagrange.upgrade
 task lagrange_gen.check_comments

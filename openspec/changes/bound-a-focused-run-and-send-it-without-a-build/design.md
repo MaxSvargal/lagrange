@@ -102,7 +102,7 @@ refuses a busy seat after its wait, exit 75, and never runs the gate here.
 - A focused seat on a busy host is refused. The lane then waits, as it waits
   for its precommit now; it does not run the test on 130.
 - The seat compiles whatever differs from the last lane's tree. Own clones
-  make the cost repeat per lane switch, not per run. `deployment/FR-552` is
+  make the cost repeat per lane switch, not per run. `deployment/FR-1523` is
   the answer to that cost and is not built.
 
 ## Open Questions

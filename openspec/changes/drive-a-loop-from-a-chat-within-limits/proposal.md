@@ -7,7 +7,7 @@ stay within the owner's agent subscription.
 `run-a-change-through-a-coding-loop` runs a change from the terminal that
 started it: a dropped SSH connection ends it, nobody hears that a task
 waits, and a spent subscription reads as a success
-(`cli/events.ex:724`), so the next check fails on an unchanged diff and
+(`cli/events.ex:713`), so the next check fails on an unchanged diff and
 spends a repair. This change comes after the core because every command
 here acts on the core's runs, and before the drafts that add targets to
 its holds, such as the change-request breaker.

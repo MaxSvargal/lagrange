@@ -2,20 +2,11 @@ defmodule Lagrange.Hosting.Project do
   @moduledoc """
   the product's binding of `AshSandbox.ProjectTemplate`.
 
-  The host declares data layer, repo, table, and domain; the library owns the
-  attributes and semantics.
+  The tenant link is declared here, not in the library: `owner_ref` is an opaque
+  value in `ash_sandbox`, not a foreign key.
 
-  The tenant link is declared here, not in the library: `owner_ref` is an
-  opaque **value** in `ash_sandbox`, not a foreign key. The host is what knows
-  the value is a tenant id, so the host is what declares the relationship. That
-  split is why `ash_sandbox` compiles with no tenant concept present.
-
-  Placement, and what it costs: these rows live in the platform database, not
-  a tenant schema, so capacity and orphan queries enumerate projects across
-  all tenants, and reconciliation has no tenant context until after a record
-  is found. The consequence is that these rows are **not schema-isolated**,
-  so tenant isolation for them rests on policy rather than on placement,
-  which is why the policies here are load-bearing rather than defensive.
+  ⚠️ These rows live in the platform database, not a tenant schema, so tenant
+  isolation for them rests on the policies here.
   """
   @moduledoc tier: :public
   use AshSandbox.ProjectTemplate,

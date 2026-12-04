@@ -81,6 +81,11 @@
   post_tasks:
     - name: What the host carries after the roles
       block:
+        - name: The units of a product the inventory retires stop, and its data stays
+          ansible.builtin.include_role:
+            name: platform
+            tasks_from: removed
+
         - name: The marker
           ansible.builtin.include_role:
             name: platform

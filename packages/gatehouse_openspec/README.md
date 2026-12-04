@@ -48,6 +48,7 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.locks [CHANGE...] [--json]` | prints the shape and `writes:` locks each open contract implies, and each shape lock beside an unordered write lock |
 | `mix gatehouse.openspec.id_next CAPABILITY` | prints the next free requirement id |
 | `mix gatehouse.openspec.cited [--write]` | counts, or writes as `cited:` rows, the ids source cites and no spec holds |
+| `mix gatehouse.openspec.records` | prints each ticked task's record, across the archive, whose path no longer exists; exits 1 on any |
 | `mix gatehouse.openspec.ash_sync [--check] [--capability NAME]` | regenerates each capability's `contract.md` from the project apps' Ash domains (`ash_sync: [capabilities:, ceiling:]`) |
 | `mix gatehouse.openspec.evidence [--check]` | replaces a dated incident paragraph the archive holds with an `Evidence:` line; names unanchored ones and broken links |
 | `mix gatehouse.openspec.hygiene [--check]` | gives each living requirement an id and each scenario an anchor; reports requirements over five normative sentences |
@@ -57,6 +58,9 @@ The package claims `openspec:` in `.gatehouse.exs`:
 | `mix gatehouse.openspec.ash_verify CHANGE [--snapshot\|--strict\|--format json]` | grades the change's `contract.yaml` against the Ash DSL and its scenario tests: exit 0 satisfied, 1 remaining work, 2 scope creep, 3 cannot grade; settings under `openspec: [ash_verify:]` |
 
 ## Skills for agent harnesses
+
+To run the orchestrator from a product, from a fresh clone to the first
+chat in Claude Code or Codex, follow [the operator's guide](guides/orchestrator.md).
 
 The plugin carries its skills under `priv/claude_plugin/skills/`, the one
 source. `mix gatehouse.openspec.skills` copies them where each agent

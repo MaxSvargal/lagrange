@@ -52,9 +52,10 @@ defmodule Lagrange.ModelAccess.Cli do
   """
   @impl Lagrange.ModelAccess.Cli.Driver
   def invoke(prompt, %{storage_path: storage_path} = paths, opts) when is_binary(prompt) do
-    # Filled first so a platform credential is among the redacted secrets.
+    # ⚠️ Filled first so a platform credential is among the redacted secrets.
     opts =
       opts
+      |> Keyword.put_new(:kind, Lagrange.ModelAccess.Cli.Codex.kind(Keyword.get(opts, :provider)))
       |> Lagrange.ModelAccess.Cli.References.put()
       |> Invoke.with_provider()
       |> Invoke.opts(Invoke.credential_sources())
@@ -68,17 +69,40 @@ defmodule Lagrange.ModelAccess.Cli do
   end
 
   def invoke(prompt, _paths, _opts) when is_list(prompt) do
-    # The CLI takes one `-p <prompt>`; rendering a message list into it would
-    # invent a transcript format.
     {:error, {:unsupported_prompt_shape, :message_list}}
   end
 
   @doc """
-  Whether a launch begun now would find a credential among the platform's
-  own sources (`Invoke.credential_sources/0`).
+  Whether a launch begun now would find a credential: either kind's, since a
+  tier may fall back across kinds (`model-access/FR-080`). Neither names both.
   """
   @impl Lagrange.ModelAccess.Cli.Driver
   def availability do
+    case {availability(:claude_cli), availability(:codex_cli)} do
+      {%{available?: true} = claude, _codex} ->
+        claude
+
+      {_claude, %{available?: true} = codex} ->
+        codex
+
+      {claude, codex} ->
+        Lagrange.ModelAccess.Backend.unavailable(
+          __MODULE__,
+          :unauthenticated,
+          "claude_cli: #{claude.detail}; codex_cli: #{codex.detail}"
+        )
+    end
+  end
+
+  @doc """
+  Whether a launch of `kind` begun now would find its credential: the
+  platform's own sources (`Invoke.credential_sources/0`) for `:claude_cli`,
+  the host's sign-in file for `:codex_cli`.
+  """
+  @impl Lagrange.ModelAccess.Cli.Driver
+  def availability(:codex_cli), do: Lagrange.ModelAccess.Cli.CodexAuth.availability()
+
+  def availability(_claude) do
     []
     |> Invoke.opts(Invoke.credential_sources())
     |> Lagrange.ModelAccess.Backend.invocation_availability()
@@ -143,7 +167,6 @@ defmodule Lagrange.ModelAccess.Cli do
     end
   end
 
-  # Checked before anything is launched.
   defp refuse_supplied_cd(opts) do
     if Keyword.has_key?(opts, :cd) do
       {:error, {:working_directory_not_caller_supplied, Filesystem}}
@@ -159,7 +182,7 @@ defmodule Lagrange.ModelAccess.Cli do
     :storage_unavailable,
     :launch_refused,
     :storage_path_not_caller_supplied,
-    # `:environment_missing` is raised by the caller before `invoke/3` runs.
+    # ⚠️ `:environment_missing` is raised by the caller before `invoke/3` runs.
     :working_directory_not_caller_supplied,
     :environment_missing,
     :unsupported_prompt_shape

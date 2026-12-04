@@ -10,9 +10,7 @@ defmodule Lagrange.Storage.Repository.Availability do
 
   alias Lagrange.Storage.Repository
 
-  # Probed as absolute paths rather than through `System.find_executable/1`:
-  # see the moduledoc. Order is most-specific-first, so a Homebrew macOS host
-  # is told about `brew` rather than about the Xcode command line tools.
+  # ⚠️ Most specific first, so a Homebrew macOS host is told about `brew`.
   @package_managers [
     {["/opt/homebrew/bin/brew", "/usr/local/bin/brew"], "brew install git"},
     {["/usr/bin/apt-get", "/bin/apt-get"], "apt-get update && apt-get install -y git"},
@@ -101,8 +99,6 @@ defmodule Lagrange.Storage.Repository.Availability do
     end
   end
 
-  # `/etc/os-release` is a file, so it answers on a host whose `PATH` is empty
-  # and whose package manager sits somewhere `@package_managers` does not list.
   defp os_release_remedy do
     with {:ok, contents} <- File.read("/etc/os-release"),
          {:ok, command} <- match_os_release(contents) do

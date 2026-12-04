@@ -1,0 +1,63 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-1175/S1
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S2
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S3
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S4
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1175/S5
+    test: test/gates/gate_freeze_test.exs
+    app: ops
+  - id: verification/FR-1176/S1
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S2
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S3
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S4
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S5
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: verification/FR-1176/S6
+    test: test/gatehouse/step_warns_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S1
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S2
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S3
+    test: test/gatehouse/doc_rules_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S4
+    test: test/gatehouse/reported_overflow_test.exs
+    app: gatehouse
+  - id: testing/FR-059/S5
+    test: test/gatehouse/bookkeeping_raise_test.exs
+    app: gatehouse
+  - id: testing/FR-085/S1
+    test: test/gatehouse/tests/rule_tests_test.exs
+    app: gatehouse
+  - id: testing/FR-085/S2
+    test: test/gatehouse/tests/rule_tests_test.exs
+    app: gatehouse

@@ -4,10 +4,10 @@ defmodule Ops.Gates.BesideSuitesTest do
 
   alias Gatehouse.Gates
 
-  # The build writers the suites step waits for whole. `boundary.packages`
-  # reports each package, so the lanes wait only for the packages they read
-  # (`testing/FR-1124`, `test/gates/suites_wait_test.exs`), not for the step.
-  @writers ["packages compile alone", "gettext", "ash_codegen"]
+  # The build writers the suites step waits for whole. `boundary.packages` and
+  # `gettext` report each package, so the lanes wait only for the packages they
+  # read (`testing/FR-1124`, `testing/FR-1426`), not for the step.
+  @writers ["ash_codegen"]
 
   setup do
     test = self()
@@ -85,7 +85,7 @@ defmodule Ops.Gates.BesideSuitesTest do
     slotted = for step <- Ops.Gates.list(:prepush), step.slot == "step", do: step.name
 
     for name <- [
-          "packages compile alone",
+          "starter",
           "gettext",
           "ash_codegen",
           "ansible_lint",

@@ -516,13 +516,11 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
   end
 
   describe "the digest is cached, and the cache cannot outlive the file's content" do
-    setup do
-      path =
-        Path.join(System.tmp_dir!(), "delegated-cli-digest-#{System.unique_integer([:positive])}")
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+    setup %{tmp_dir: tmp_dir} do
+      path = Path.join(tmp_dir, "delegated-cli-digest")
       File.write!(path, "first")
-      on_exit(fn -> File.rm(path) end)
-
       %{path: path}
     end
 
@@ -552,16 +550,14 @@ defmodule Lagrange.ModelAccess.DelegatedLaunchTest do
     end
 
     @tag subject: "Lagrange.ModelAccess.Cli.Provenance/unreadable-path-cached-unreadable"
-    test "an unreadable path is not cached as unreadable" do
-      absent =
-        Path.join(System.tmp_dir!(), "delegated-cli-absent-#{System.unique_integer([:positive])}")
+    test "an unreadable path is not cached as unreadable", %{tmp_dir: tmp_dir} do
+      absent = Path.join(tmp_dir, "delegated-cli-absent")
 
       assert Provenance.executable_evidence(absent).digest == :unavailable
 
       # A missing binary is a condition that clears -- somebody installs it.
       # Caching the refusal would keep answering about a host that has changed.
       File.write!(absent, "installed")
-      on_exit(fn -> File.rm(absent) end)
 
       assert "sha256:" <> _hex = Provenance.executable_evidence(absent).digest
     end

@@ -13,25 +13,25 @@ Read on `origin/main` at `526adf831`. `git grep` of `System.cmd("mix"`,
 
 | Site | `MIX_ENV` | unsets | sets |
 |---|---|---|---|
-| `packages/gatehouse/lib/gatehouse/commit_gate.ex:141` | inherited | `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE`, `MIX_EXS`, git env | `MIX_DEPS_PATH` (root `deps` when present), `LAGRANGE_PATH` |
+| `packages/gatehouse/lib/gatehouse/commit_gate.ex:135` | inherited | `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE`, `MIX_EXS`, git env | `MIX_DEPS_PATH` (root `deps` when present), `LAGRANGE_PATH` |
 | `packages/gatehouse/lib/gatehouse/mutation/runner.ex:232` | `test` | same four, as `false`; `GATEHOUSE_TEST_PASSES` | `MIX_DEPS_PATH`, `MUTATION_PIDFILE` |
-| `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:375` | `test` | same as the mutation runner | same |
-| `packages/gatehouse/lib/gatehouse/handback.ex:230` | inherited | the four and `MIX_DEPS_PATH` | `GATEHOUSE_HANDBACK` |
-| `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:245` | `test` | the four and `MIX_DEPS_PATH` | none |
+| `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:363` | `test` | same as the mutation runner | same |
+| `packages/gatehouse/lib/gatehouse/handback.ex:229` | inherited | the four and `MIX_DEPS_PATH` | `GATEHOUSE_HANDBACK` |
+| `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:242` | `test` | the four and `MIX_DEPS_PATH` | none |
 | `packages/gatehouse/lib/gatehouse/usage_rules.ex:12` | `dev` | `MIX_BUILD_PATH` only | none |
 | `packages/gatehouse/lib/gatehouse/compile_connected.ex:32` | inherited | none | `MIX_BUILD_PATH` root `_build/<env>`, `MIX_DEPS_PATH` root `deps` |
 | `packages/gatehouse/lib/gatehouse/tests/load.ex:109` | `test` | none | `MIX_DEPS_PATH` when the dir is not the root |
-| `packages/gatehouse/lib/gatehouse/tests/time_budget.ex:185` | `test` | none | none |
-| `packages/gatehouse/lib/gatehouse/gates.ex:1729`, `:1791`; `packages/gatehouse/lib/gatehouse/steps.ex:440` | the gate env or `Mix.env()` | none | none |
-| `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1950` | `test` | `GATEHOUSE_ACTOR`, `MIX_TEST_PARTITION` | the lane's env |
-| `tests/quarantine.ex:379`, `tests/suite_checks.ex:270`, `:397`, `tests/repeat.ex:199`, `boundary_adopt.ex:438`, `open_spec/ash_verify/scenarios.ex:139`, `:227`, `open_spec/ash_verify/solo.ex:45`, `open_spec/land/steps.ex:116` | `test` or given | none | caller's list |
+| `packages/gatehouse/lib/gatehouse/tests/time_budget.ex:183` | `test` | none | none |
+| `packages/gatehouse/lib/gatehouse/gates.ex:1724`, `:1791`; `packages/gatehouse/lib/gatehouse/steps.ex:440` | the gate env or `Mix.env()` | none | none |
+| `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1908` | `test` | `GATEHOUSE_ACTOR`, `MIX_TEST_PARTITION` | the lane's env |
+| `tests/quarantine.ex:379`, `tests/suite_checks.ex:270`, `:397`, `tests/repeat.ex:197`, `boundary_adopt.ex:438`, `open_spec/ash_verify/scenarios.ex:139`, `:227`, `open_spec/ash_verify/solo.ex:45`, `open_spec/land/steps.ex:116` | `test` or given | none | caller's list |
 
 The executable: bare `"mix"` at 16 sites; `System.find_executable("mix") ||
 "mix"` at `packages/gatehouse/lib/gatehouse/base_refresh.ex:73` and
-`packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:230`; `|| raise` at
+`packages/gatehouse/lib/gatehouse/heavy_run/pull.ex:228`; `|| raise` at
 `packages/gatehouse/lib/gatehouse/mutation/runner.ex:259`; a shell `exec`
 so the lane's own `PATH` decides at `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1957`;
-a setting at `packages/gatehouse/lib/gatehouse/seat.ex:233` and an option at
+a setting at `lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/seat.ex:233` and an option at
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:175`.
 
 Three spellings of the same isolation (`commit_gate.ex`, `mutation/runner.ex`

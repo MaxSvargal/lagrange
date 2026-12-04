@@ -1,5 +1,6 @@
 # protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4), and a green refreshed run names and publishes its merge, leased on its commit (deployment/FR-417/S1 to S3)
 # protects: a prepush unit keeps going past a red unless its settings say 0, which a run started with --keep-going, kept through the queue, or --nightly overrides, and a settings file without the key keeps going too (deployment/FR-257/S2 to S4, testing/FR-1832)
+# protects: a declared `lagrange_loop_canary_products` reaches the prepush run as LAGRANGE_CANARY_PRODUCTS, none is set without it, and a value that is not a list of names is refused (deployment/FR-413/S1 to S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
 
@@ -31,6 +32,7 @@ exec "$@"
     "mix" => ~S|#!/bin/sh
 echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) docker=$DOCKER_HOST keep=$GATEHOUSE_KEEP_GOING mirrors=$LAGRANGE_CANARY_MIRRORS heavy=$GATEHOUSE_HEAVY_RUNS" >> "$STUB_LOG"
 if [ -n "$GATEHOUSE_BASE_REFRESH" ]; then echo "refresh-env $GATEHOUSE_BASE_REFRESH" >> "$STUB_LOG"; fi
+if [ -n "${LAGRANGE_CANARY_PRODUCTS+x}" ]; then echo "canary-products $LAGRANGE_CANARY_PRODUCTS" >> "$STUB_LOG"; fi
 if [ "$1" = lagrange.loop ] && [ -n "$STUB_REHEARSAL" ]; then echo derived > rehearsal.txt; fi
 gate=""
 case "$1" in prepush) gate=1 ;; gatehouse.run) gate=1 ;; esac
@@ -81,11 +83,15 @@ esac
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => repos,
         "lagrange_loop_owner" => @owner
@@ -247,6 +253,43 @@ esac
 
       {_, 0} = helper(dir, ["develop"])
       assert Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix prepush .* mirrors=#{mirrors} heavy=2$/))
+    end
+  end
+
+  describe "deployment/FR-413/S1" do
+    @describetag scenario: "deployment/FR-413/S1"
+
+    test "a declared list reaches the settings and the prepush run", %{tmp_dir: dir} do
+      seed_mirror(dir)
+      {out, 0} = converge(dir, @marked, %{"lagrange_loop_canary_products" => ["reelsberry"]})
+
+      assert File.read!(settings(dir)) =~ "PREPUSH_CANARY_PRODUCTS=reelsberry\n", out
+      {_, 0} = helper(dir, ["develop"])
+      assert "canary-products reelsberry" in log_lines(dir)
+    end
+  end
+
+  describe "deployment/FR-413/S2" do
+    @describetag scenario: "deployment/FR-413/S2"
+    setup :ready
+
+    test "no declaration writes no line and sets no variable", %{tmp_dir: dir} do
+      refute File.read!(settings(dir)) =~ "PREPUSH_CANARY_PRODUCTS"
+      {_, 0} = helper(dir, ["develop"])
+      lines = log_lines(dir)
+      assert Enum.any?(lines, &String.starts_with?(&1, "mix prepush "))
+      refute Enum.any?(lines, &String.starts_with?(&1, "canary-products"))
+    end
+  end
+
+  describe "deployment/FR-413/S3" do
+    @describetag scenario: "deployment/FR-413/S3"
+
+    test "a list that is not names is refused, naming the variable" do
+      assert {:error, message} = LagrangeHost.LoopRows.canary_products("reelsberry", "loop.yml")
+      assert message =~ "lagrange_loop_canary_products"
+      assert :ok = LagrangeHost.LoopRows.canary_products(["reelsberry"], "loop.yml")
+      assert :ok = LagrangeHost.LoopRows.canary_products(nil, "loop.yml")
     end
   end
 

@@ -39,12 +39,8 @@ defmodule LagrangeWeb.Interaction.Telemetry do
 
   @prefix [:lagrange, :web, :interaction]
 
-  # The four resolution cases, and nothing finer. A fifth value, or a string,
-  # is where the refused value would eventually leak in.
   @outcomes [:confirmed_as_sent, :confirmed_different, :refused, :failed]
 
-  # Bounded atoms, not messages. A free-text reason is an unbounded field that
-  # will eventually carry a value someone interpolated into it.
   @decline_reasons [:disconnected, :reconnecting, :revoked]
 
   @paint_kinds [:view, :conversation]
@@ -119,8 +115,6 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   end
 
   defp emit(event, key, measurements, extra, context) do
-    # `fetch!/1`: an unregistered key raises rather than hiding an
-    # unclassified interaction inside a metric.
     entry = Interaction.fetch!(key)
 
     if emit?(entry) do
@@ -139,7 +133,6 @@ defmodule LagrangeWeb.Interaction.Telemetry do
   defp emit?(%{tier: :local}), do: :rand.uniform() <= sample_rate()
   defp emit?(_entry), do: true
 
-  # Absent, never defaulted; see the moduledoc.
   defp context_metadata(nil), do: %{}
 
   defp context_metadata(context) do

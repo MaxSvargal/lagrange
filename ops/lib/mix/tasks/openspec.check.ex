@@ -98,11 +98,13 @@ defmodule Mix.Tasks.Openspec.Check do
         }
       end)
       |> Gates.run(
-        budget_s: Ops.Gates.run_budget_s(:openspec_check),
-        gate: @gate,
-        max_parallel: @max_parallel,
-        passed: passed,
-        on_result: on_result
+        [
+          budget_s: Ops.Gates.run_budget_s(:openspec_check),
+          gate: @gate,
+          max_parallel: @max_parallel,
+          passed: passed,
+          on_result: on_result
+        ] ++ Gatehouse.Warns.option(:openspec_check, root, opts[:today])
       )
     end)
   end

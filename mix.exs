@@ -1,6 +1,7 @@
 # `mix gatehouse.step NAME --format json` keeps the dependency compile off stdout.
 Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
 Code.require_file("packages/gatehouse/priv/mix/gate_slot.exs", __DIR__)
+Code.require_file("ops/scripts/prepare_deps.exs", __DIR__)
 
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
@@ -65,26 +66,29 @@ defmodule Lagrange.Workspace.MixProject do
     [
       setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get"],
       "deps.loadpaths": &keep_consolidated/1,
-      precommit: GateSlot.alias("gatehouse.run precommit"),
-      prepush: GateSlot.alias("gatehouse.run prepush", heavy: true),
-      "gates.check": ["gatehouse.table"],
+      precommit: [&prepare_deps/1, GateSlot.alias("gatehouse.run precommit")],
+      prepush: [&prepare_deps/1, GateSlot.alias("gatehouse.run prepush", heavy: true)],
+      "gates.check": ["gatehouse.table", "ops.gate_freeze"],
       "docs.rules": ["gatehouse.doc_rules"],
       fix: ["gatehouse.fix"],
       "test.lanes": GateSlot.alias("gatehouse.lanes", heavy: true),
-      "test.affected": GateSlot.alias("gatehouse.affected"),
+      "test.affected": ["gatehouse.door test.affected", "gatehouse.affected"],
       "test.quarantine": ["gatehouse.quarantine"],
       "test.durations": ["gatehouse.durations"],
-      "test.contracts": GateSlot.alias("gatehouse.lanes --set contracts"),
-      "test.tiers": GateSlot.alias("gatehouse.lanes --set tiers"),
-      "test.live": GateSlot.alias("gatehouse.lanes --set live"),
-      "openspec.check": GateSlot.alias("openspec.check", light: true),
+      "test.contracts": ["gatehouse.door test.contracts", "gatehouse.lanes --set contracts"],
+      "test.tiers": ["gatehouse.door test.tiers", "gatehouse.lanes --set tiers"],
+      "test.live": ["gatehouse.door test.live", "gatehouse.lanes --set live"],
+      "openspec.check": ["gatehouse.door openspec.check --kind light", "openspec.check"],
       "gatehouse.handback": GateSlot.alias("gatehouse.handback", heavy: true),
       mutate: ["gatehouse.mutate"],
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ] ++ Gatehouse.StepAlias.aliases()
+    ] ++ for({name, step} <- Gatehouse.StepAlias.aliases(), do: {name, [&prepare_deps/1, step]})
   end
+
+  # testing/FR-1068: a linked worktree's deps/ is brought to the lock before Mix loads it.
+  defp prepare_deps(_args), do: Ops.PrepareDeps.run(__DIR__)
 
   # testing/FR-1053: compiling a path dependency deletes the root's consolidated
   # protocols (Mix 1.20.4), so every root command consolidated them all again.

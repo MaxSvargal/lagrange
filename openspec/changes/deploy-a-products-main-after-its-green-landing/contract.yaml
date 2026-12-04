@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1496/S1
+    test: test/loop_host_deploy_after_landing_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1496/S2
+    test: test/loop_host_deploy_after_landing_test.exs
+    app: lagrange_host

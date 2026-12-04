@@ -43,6 +43,48 @@ defmodule Gatehouse.OpenSpec.Metadata do
   end
 
   @doc """
+  The `gate_incident:` entries of change `change` (`verification/FR-1175`),
+  each a `step:` and a `log:`, or `{:error, reason}` naming the change and
+  the key.
+  """
+  @spec gate_incidents(t(), String.t()) ::
+          {:ok, [%{step: String.t(), log: String.t()}]} | {:error, String.t()}
+  def gate_incidents(metadata, change) do
+    case Map.get(metadata, "gate_incident") do
+      nil ->
+        {:ok, []}
+
+      entries when is_list(entries) ->
+        case Enum.find(entries, &(incident(&1) == :error)) do
+          nil ->
+            {:ok, Enum.map(entries, &(&1 |> incident() |> elem(1)))}
+
+          entry ->
+            {:error, "#{change}: `gate_incident:` entry #{inspect(entry)} #{missing(entry)}"}
+        end
+
+      other ->
+        {:error,
+         "#{change}: `gate_incident:` holds #{inspect(other)}, not a list of `step:` and `log:` entries"}
+    end
+  end
+
+  defp incident(%{"step" => step, "log" => log})
+       when is_binary(step) and step != "" and is_binary(log) and log != "",
+       do: {:ok, %{step: step, log: log}}
+
+  defp incident(_entry), do: :error
+
+  defp missing(entry) when is_map(entry) do
+    case for key <- ~w(step log), not is_binary(entry[key]) or entry[key] == "", do: "`#{key}:`" do
+      [] -> "is malformed"
+      keys -> "is missing " <> Enum.join(keys, " and ")
+    end
+  end
+
+  defp missing(_entry), do: "is no mapping of `step:` and `log:`"
+
+  @doc """
   `text` with the top-level `key` set to `value`: its line, and the
   indented or `- ` lines under it, replaced in place, or a line appended
   when the key is absent. Every other line is left byte for byte.

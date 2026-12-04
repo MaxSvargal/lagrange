@@ -11,10 +11,8 @@ defmodule Lagrange.ModelAccess.Pins do
   """
   @moduledoc tier: :public
 
-  # A full model id is `claude-` followed by a family and a version, so it
-  # carries a digit; every alias the CLI accepts carries none. A cloud
-  # provider's id for a catalog model (`Catalog.provider_ids/0`, such as
-  # bedrock's `anthropic.claude-...-v1:0`) is pinned too.
+  # ⚠️ A cloud provider's id for a catalog model (bedrock's
+  # `anthropic.claude-...-v1:0`, from `Catalog.provider_ids/0`) is pinned too.
   @model_id ~r/\Aclaude-[a-z0-9.-]*[0-9][a-z0-9.-]*\z/
 
   @type selection :: %{

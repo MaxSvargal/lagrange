@@ -1,0 +1,123 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Hosting.Beam.WorkspaceHome
+    domain: Lagrange.Hosting
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A home is platform placement state, like Lagrange.Hosting.Beam.Placement
+        and Gateway: the platform reads it for every tenant's workspace before it
+        places a sandbox, and no tenant actor reads or writes it.
+    attributes:
+      - name: workspace
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: gateway_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: state
+        operation: added
+        type: :atom
+        allow_nil?: false
+        default: ":home"
+        constraints:
+          one_of: [":home", ":moving"]
+      - name: moved_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    identities:
+      - name: one_home_per_workspace
+        keys: [workspace]
+    actions:
+      - name: claim
+        operation: added
+        type: create
+        accept: [workspace, gateway_id]
+      - name: begin_move
+        operation: added
+        type: update
+      - name: finish_move
+        operation: added
+        type: update
+        arguments:
+          - name: to_gateway_id
+            operation: added
+            type: :uuid
+            allow_nil?: false
+      - name: abort_move
+        operation: added
+        type: update
+      - name: for_workspace
+        operation: added
+        type: read
+
+scenarios:
+  - id: sandbox/FR-1558/S1
+    test: test/lagrange/storage/backend_parity_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1558/S2
+    test: test/lagrange/storage/backend_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1558/S3
+    test: test/lagrange/hosting/beam/workspace_home_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1559/S1
+    test: test/lagrange/storage/backend_parity_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1559/S2
+    test: test/lagrange/storage/backend_parity_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1559/S3
+    test: test/lagrange/hosting/beam/workspace_service_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1560/S1
+    test: test/lagrange/model_access/cli/remote_launch_test.exs
+    app: lagrange_model_access
+  - id: sandbox/FR-1560/S2
+    test: test/lagrange/model_access/cli/remote_launch_test.exs
+    app: lagrange_model_access
+  - id: sandbox/FR-1561/S1
+    test: test/lagrange/hosting/beam/workspace_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1561/S2
+    test: test/lagrange/hosting/beam/workspace_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1561/S3
+    test: test/lagrange/hosting/beam/workspace_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1561/S4
+    test: test/lagrange/hosting/beam/workspace_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1562/S1
+    test: test/backups_gateway_snapshot_test.exs
+    app: lagrange_host
+  - id: sandbox/FR-1563/S1
+    test: test/lagrange/hosting/beam/workspace_watch_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1564/S1
+    test: test/lagrange/hosting/gateway_fresh_host_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-337/S1
+    test: test/lagrange/hosting/beam/gateway_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-337/S2
+    test: test/lagrange/hosting/beam/gateway_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-337/S3
+    test: test/lagrange/hosting/beam/gateway_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-337/S4
+    test: test/lagrange/hosting/beam/gateway_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-339/S1
+    test: test/lagrange/hosting/gateway_unit_test.exs
+    app: lagrange_hosting

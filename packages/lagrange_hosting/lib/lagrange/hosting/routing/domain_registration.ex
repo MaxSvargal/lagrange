@@ -12,16 +12,8 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   the only question ever asked of it. `Lagrange.Hosting.Routing`'s moduledoc states
   the exception this creates and its bounds.
 
-  `tenant_id` is denormalised from `environment → project → tenant`,
-  because the `ask` endpoint answers mid-TLS-handshake in single-digit
-  milliseconds and a two-join traversal is too slow for that budget. The
-  column cannot go stale because projects belong to one tenant for life,
-  so an environment never moves between tenants.
-
-  Three states, not a boolean: authorization must refuse when a
-  registration is in an uncertain or mid-change state, and a boolean
-  cannot express mid-change. A domain being detached is neither cleanly
-  active nor cleanly absent.
+  `tenant_id` is denormalised from `environment → project → tenant` for the `ask`
+  endpoint's latency budget; a project belongs to one tenant for life.
 
   | Status | Routes | Authorizes certificates |
   |---|---|---|
@@ -55,42 +47,25 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   end
 
   policies do
-    # Platform work reaches these rows with `authorize?: false` -- notably the
-    # `ask` endpoint's lookup, which runs with no actor at all because the
-    # hostname is what will *produce* the scope.
     policy action_type(:read) do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
 
-    # Derived registrations are created by provisioning, never by a
-    # tenant.
-    #
-    # On a create, `expr(kind == :derived)` never yields (there is no
-    # persisted row), so `changing_attributes/1` reads the changeset
-    # instead.
-    #
-    # On a create, `tenant_id` is caller input, so comparing it would
-    # let tenant A route a hostname to tenant B's environment.
-    # `OwnsEnvironment` checks the persisted environment's owner.
+    # ⚠️ On a create `tenant_id` is caller input: comparing it would let tenant A route a
+    # hostname to tenant B's environment. `OwnsEnvironment` checks the persisted owner.
     policy action_type(:create) do
       forbid_if(changing_attributes(kind: [to: :derived]))
       authorize_if(Lagrange.Hosting.Routing.Checks.OwnsEnvironment)
     end
 
-    # Update and destroy act on a persisted row, so a filter expression is
-    # correct here -- and `kind` comes from the row rather than from input.
     policy action_type([:update, :destroy]) do
       forbid_if(expr(kind == :derived))
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
   end
 
-  # `state_attribute :status`: the extension's default is `:state`, and
-  # omitting it would give this resource two lifecycle columns.
-  #
-  # `:pending` is an `extra_state` so it is a declared member of the
-  # closed set. Only `attach` (a `create`) writes it, via
-  # `SetStatusFromKind`; no transition targets it.
+  # ⚠️ `state_attribute :status`: the default `:state` would give this resource two
+  # lifecycle columns.
   state_machine do
     initial_states([:pending])
     default_initial_state(:pending)
@@ -98,8 +73,6 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
     state_attribute(:status)
 
     transitions do
-      # `:pending` is a real source: `detach` runs on a `:custom` row
-      # that is still `:pending`.
       transition(:detach, from: [:pending, :active], to: :releasing)
       transition(:mark_verified, from: :pending, to: :active)
     end
@@ -143,9 +116,6 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # Normalised by `NormalizeHostname` *before* the unique index sees it, so
-    # `Example.COM` and `example.com` collide rather than becoming two routes to
-    # two tenants.
     attribute :hostname, :string do
       allow_nil?(false)
       public?(true)
@@ -164,7 +134,6 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
       constraints(one_of: [:active, :pending, :releasing])
     end
 
-    # Denormalised from the environment -- see the moduledoc.
     attribute :tenant_id, :uuid do
       allow_nil?(false)
       public?(true)
@@ -173,21 +142,10 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
     attribute(:attached_at, :utc_datetime_usec, public?: true)
     attribute(:released_at, :utc_datetime_usec, public?: true)
 
-    # `status` cannot answer when: the expiry sweep, an operator asking
-    # why a certificate was authorized, and `kind: :derived` (`:active`,
-    # never verified) all need the observation's date.
-    #
-    # Nil means unverified: "no evidence" is the honest value for every derived
-    # registration and every custom one before its first check.
     attribute(:verified_at, :utc_datetime_usec, public?: true)
 
-    # The apex/TXT fallback's challenge secret. Minted per REGISTRATION by
-    # `Lagrange.Hosting.Routing.Changes.MintVerificationToken`, which states why that is
-    # the unit rather than the tenant or the hostname.
-    #
-    # Not `sensitive?`: the customer has to publish this value in their own
-    # public DNS for it to do anything, and redacting it would hide it from the
-    # Studio page whose whole job is to show it to them.
+    # ⚠️ Not `sensitive?`: the customer publishes it in public DNS, and redacting it would
+    # hide it from the Studio page that shows it.
     attribute(:verification_token, :string, public?: true)
 
     create_timestamp(:inserted_at)
@@ -203,9 +161,7 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   end
 
   actions do
-    # Written out rather than `defaults([:read])` only to carry a
-    # description; drop the pagination block and it silently stops
-    # paginating.
+    # ⚠️ Written out to carry a description: without its pagination block it stops paginating.
     read :read do
       primary?(true)
 
@@ -224,10 +180,8 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
       )
     end
 
-    # Written out for the same reason as `:read` above. Both flags below
-    # are what the `defaults` expansion sets and a hand-written destroy
-    # does not: Ash 3 defaults `require_atomic?` and `atomic_upgrade?`
-    # to `true`.
+    # ⚠️ Both flags below are what `defaults` sets and a hand-written destroy does not:
+    # Ash 3 defaults `require_atomic?` and `atomic_upgrade?` to `true`.
     destroy :destroy do
       primary?(true)
       description("Removes a hostname registration, and with it the route it named.")
@@ -388,11 +342,8 @@ defmodule Lagrange.Hosting.Routing.DomainRegistration do
   end
 
   identities do
-    # This enforcement must be at the database: two concurrent attach
-    # requests for the same hostname both pass a check-then-act in
-    # application code and both commit. The result is one public
-    # hostname with two registrations pointing at two environments --
-    # a cross-tenant routing breach, not a duplicate-row annoyance.
+    # ⚠️ Only the database stops two concurrent attaches of one hostname: a check in code
+    # lets both commit, a cross-tenant routing breach.
     identity(:unique_hostname, [:hostname])
   end
 end

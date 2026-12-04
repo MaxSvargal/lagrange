@@ -135,6 +135,7 @@ touch "$STUB_DIR/append_only"
     refute log(dir) =~ "chattr"
   end
 
+  @tag scenario: "deployment/FR-1525/S1"
   test "a root refused the flag, as in a rootless container, keeps the stream at 0660, names it and converges again to no change",
        %{tmp_dir: dir} do
     File.touch!(Path.join(dir, "eperm"))

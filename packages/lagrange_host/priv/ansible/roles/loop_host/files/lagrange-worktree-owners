@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-551).
+# Managed by ops/ansible (role loop_host, deployment/FR-1522).
 #
 # Give every path under a loop root's worktree build and deps back to the worktree's owner:
 #   lagrange-worktree-owners LOOP_ROOT
@@ -22,9 +22,9 @@ for wt in "$root"/worktrees/*/*; do
   uid=$(stat -c %u "$wt")
   dirs=()
   for d in _build deps; do
-    if [ -e "$wt/$d" ] || [ -L "$wt/$d" ]; then dirs+=("$wt/$d"); fi
+    if [ -e "$wt/$d" ] || [ -L "$wt/$d" ]; then dirs+=("$d"); fi
   done
   [ ${#dirs[@]} -gt 0 ] || continue
-  n=$(find "${dirs[@]}" -xdev ! -uid "$uid" -print -execdir chown -h "$uid" {} + | wc -l)
+  n=$(cd "$wt" && find "${dirs[@]}" -xdev ! -uid "$uid" -print -execdir chown -h "$uid" -- {} + | wc -l)
   [ "$n" -eq 0 ] || echo "changed: $n paths under $wt given to uid $uid"
 done

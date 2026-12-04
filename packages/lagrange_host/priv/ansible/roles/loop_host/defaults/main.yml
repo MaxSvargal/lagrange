@@ -9,17 +9,20 @@ lagrange_loop_group: loopers
 lagrange_loop_repos: []
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
+# Each checkout's gate events file, which the machine's observe agent forwards (`observability/FR-029`).
+lagrange_loop_observe_events_files: >-
+  [{% for row in lagrange_loop_checkout_repos %}"{{ (row.path | default('~/loops/' ~ row.name)) | regex_replace('^~', '/home/' ~ lagrange_loop_owner.name) }}/.git/gatehouse/events.jsonl",{% endfor %}]
 # The agent CLI accounts every loop on the host shares (`deployment/FR-264`): rows of `name`, optionally `dir`, or `user` with `as_user`.
 lagrange_loop_claude_accounts: []
 # The users whose default sign-ins a row names, run as through lagrange-as, and the sudoers file that allows it (design D8).
 lagrange_loop_pool_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
 lagrange_loop_pool_sudoers: /etc/sudoers.d/lagrange-loop-pool
 # The users a row's turns run as: only a row with `as_user: true`. Any other row naming a user runs its turns as the
-# loop owner with its own sign-in dir under the owner's home, so one account writes each worktree (deployment/FR-549).
+# loop owner with its own sign-in dir under the owner's home, so one account writes each worktree (deployment/FR-1520).
 lagrange_loop_turn_users: "{{ lagrange_loop_claude_accounts | selectattr('user', 'defined') | selectattr('as_user', 'defined') | selectattr('as_user') | map(attribute='user') | reject('equalto', lagrange_loop_owner.name) | unique | list }}"
-# The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-551).
+# The helper that gives the worktrees' build and deps under the owner's loop roots back to each worktree's owner (deployment/FR-1522).
 lagrange_loop_worktree_owners: /usr/local/bin/lagrange-worktree-owners
-# The loop operator for the orchestrator's delegated agents (deployment/FR-550): an account name, or empty for none.
+# The loop operator for the orchestrator's delegated agents (deployment/FR-1521): an account name, or empty for none.
 # It may run lagrange-as as every account of lagrange_loop_operator_targets and the loop command wrapper, nothing else.
 # Its authorized_keys holds lagrange_loop_operator_keys (public keys); an empty list leaves the file as it is.
 lagrange_loop_operator: ""
@@ -31,10 +34,28 @@ lagrange_loop_operator_sudoers: /etc/sudoers.d/lagrange-loop-operator
 lagrange_loop_operator_wrapper: /usr/local/bin/lagrange-loopops
 lagrange_loop_operator_conf: /etc/lagrange/loopops.conf
 lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | list) + (lagrange_loop_claude_accounts | selectattr('name', 'defined') | map(attribute='name') | list) + lagrange_loop_pool_users) | unique | list }}"
-# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`).
+# The read-only loop database role (deployment/FR-570): a role name, or empty for none, which drops
+# lagrange_loop_reader_former. Its members are the loop operator and each pool user that exists here.
+lagrange_loop_reader: ""
+lagrange_loop_reader_former: lagrange_loop_reader
+lagrange_loop_reader_members: "{{ (([lagrange_loop_operator] if lagrange_loop_operator | length > 0 else []) + lagrange_loop_pool_users) | unique | list }}"
+lagrange_loop_reader_grants:
+  - { type: database, objs: "lagrange_loop_{{ lagrange_loop_owner.name }}", privs: CONNECT }
+  - { type: schema, objs: public, privs: USAGE }
+  - { type: table, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT }
+  - { type: default_privs, objs: TABLES, schema: public, privs: SELECT, target_roles: "{{ lagrange_loop_owner.name }}" }
+# A pool user's own sudoers file (deployment/FR-571): lagrange-as as each target here that exists, and nothing
+# else; with no target the file is absent. Files of /etc/sudoers.d it does not own are read and reported only.
+lagrange_loop_pool_sudo_targets: []
+lagrange_loop_pool_sudoers_dir: /etc/sudoers.d
+lagrange_loop_pool_sudoers_prefix: lagrange-loop-turn-
+# Former loop accounts whose loops the converge stops, and how long it waits for their running work (`deployment/FR-265`),
+# and for a loop account's heavy runs before it restarts the user manager (`deployment/FR-1495`).
 lagrange_loop_retired: []
 lagrange_loop_retire_wait: 3600
 lagrange_loop_mirror_root: /srv/git
+# The canary products this host builds (`deployment/FR-413`): a list of names, or null to build every product.
+lagrange_loop_canary_products: null
 # The client hosts that run gates here: rows of `name` and a public `key`, the loop owner's authorized keys (`deployment/FR-454`).
 lagrange_loop_gate_clients: []
 # The hosts this host runs its gates on: rows of `host` (`user@address`) and `repos`. The converge makes one client key,
@@ -51,10 +72,17 @@ lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
 lagrange_loop_mix_conf: /etc/lagrange/mix.env
 lagrange_loop_mix_link: /usr/local/sbin/mix
 lagrange_loop_mix_real: /usr/local/bin/mix
+# The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
+lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
 lagrange_loop_insteadof_file: /etc/lagrange-loop.gitconfig
 # The file that marks a host this role converged; `LagrangeHost.LocalPlay` refuses to run there (`deployment/FR-304`).
 lagrange_loop_converged_marker: /etc/lagrange/host-converged
+# Who owns the marker, and the repository and ref the host takes Lagrange from, which the marker names (`deployment/FR-442`).
+lagrange_loop_marker_owner: root
+lagrange_loop_marker_group: root
+lagrange_source_repo: "{{ lagrange_loop_mirror_root }}/lagrange.git"
+lagrange_source_ref: main
 # The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
 lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root
@@ -110,10 +138,18 @@ lagrange_loop_browser_packages:
   - fonts-liberation
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+# Opens a lane for each dependency bump the mirror's main needs, nightly (`deployment/FR-431`); beside lagrange-green.
+lagrange_loop_deps_drift: "{{ lagrange_loop_green | dirname }}/lagrange-deps-drift"
+# Moves the mirror's locks forward within their ranges each week and lands them on green (`deployment/FR-1498`).
+lagrange_loop_deps_refresh: /usr/local/bin/lagrange-deps-refresh
 # Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
 lagrange_loop_stable_tag: /usr/local/bin/lagrange-stable-tag
 # Builds the landed commit's non-blocking products after a push to a row marked `canary: true` (`deployment/FR-418`, `deployment/FR-419`).
 lagrange_loop_canary: /usr/local/bin/lagrange-canary
+# Deploys a green landed main of a row marked `prepush: true` whose `.gatehouse.exs` sets `land: [deploy: [host: ALIAS]]`, and the
+# command each deploy result is passed to as one argument, empty for the journal (`deployment/FR-1496`).
+lagrange_loop_deploy: /usr/local/bin/lagrange-deploy
+lagrange_loop_deploy_notice: ""
 # The host's verdict stream (`deployment/FR-359`, design D1 to D3): the writer every host gate calls as its run starts
 # and ends, the reader, the stream in a directory of the loop group, and the unit that writes `lost` at boot.
 # Off, the writer, the reader and the boot unit are removed, so the gates record nothing, and the stream is kept.
@@ -125,6 +161,10 @@ lagrange_verdicts_stream: /var/lib/lagrange/verdicts/stream.jsonl
 lagrange_verdicts_units: /etc/systemd/system
 # When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`).
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
+# When each account's lagrange-deps-drift.timer checks the dependency drift of main (`deployment/FR-431`).
+lagrange_loop_deps_drift_schedule: "*-*-* 02:00:00"
+# When each account's lagrange-deps-refresh.timer refreshes the locks of every prepush repository (`deployment/FR-1498`).
+lagrange_loop_deps_refresh_schedule: "Sun *-*-* 03:30:00"
 # When the owner's lagrange-seat-prune.timer removes the lane worktrees main already holds (`testing/FR-1342`),
 # and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
 lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
@@ -138,6 +178,11 @@ lagrange_loop_worktree_sweep_quiet_hours: 3
 lagrange_loop_prepush_dir: "~/prepush"
 # How many prepush runs an account holds at once, each in its own clone: `<repo>`, `<repo>-2` and so on (`deployment/FR-259`).
 lagrange_loop_prepush_seats: 2
+# A prepush unit waits, before its first step, while the host's 5-minute load is over this; empty reads the core
+# count, as `lagrange-lane-gate` does (`deployment/FR-395`).
+lagrange_loop_prepush_start_load: ""
+# The longest that wait lasts, in minutes; the run then starts with `started over load L` (`deployment/FR-395`).
+lagrange_loop_prepush_start_wait: 20
 # The command that enqueues a heavy run and waits for it by id, e.g. `mix gatehouse.heavy` run in a checkout (`deployment/FR-361`).
 # Set, `lagrange-prepush` enqueues each run, runs the alias of the product through `mix gatehouse.run prepush` and writes a verdict row;
 # empty, it enqueues through `mix gatehouse.heavy` in the first seat clone, so a run may go to a seat of the host's
@@ -162,6 +207,11 @@ lagrange_loop_lane_gate_seats: 2
 lagrange_loop_lane_gate_floor: 4
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2022).
 lagrange_loop_lane_gate_land_floor: 2
+# The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
+# `GATEHOUSE_LOAD_PER_CPU`), and the cores the load rules count, a whole number: 0 measures them as nproc less the stolen
+# share, more sets them and is the heavy seat's `GATEHOUSE_SEAT_CPUS` too (`deployment/FR-538`, `deployment/FR-539`).
+lagrange_loop_load_per_cpu: 1.5
+lagrange_loop_effective_cores: 0
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:
@@ -190,9 +240,21 @@ lagrange_loop_lane_gate_db_share: >-
   {%- endif -%}
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
+# The core budget the runs of a host share and the weight of a heavy and a light run in it (`testing/FR-1478`): a run's
+# schedulers are the CPUs over cores / weight. An empty `cores` falls back to `lagrange_loop_heavy_runs` seats.
+lagrange_loop_lane_gate_budget:
+  cores: ""
+  heavy_weight: 13
+  light_weight: 4
 # How many heavy runs the host holds at once across every product (`GATEHOUSE_HOST_HEAVY_RUNS`, `testing/FR-1231`):
-# 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
-lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
+# 1 on a host under 32 GB, otherwise empty, which takes no host seat; MemTotal under 30 GB, since a 32 GB machine
+# reports less than 32768 MB once the kernel holds its share. Each account's user units read it.
+lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 30720) else '' }}"
+# The shared test server's idle stop in minutes, 0 keeps it and its templates up (`LAGRANGE_TEST_PG_IDLE_MINUTES`,
+# `testing/FR-1498`), and the own test servers an account's pool keeps: the heavy runs times a run's two
+# machine-global lanes (`LAGRANGE_TEST_SERVER_POOL`). Each account's user units read both.
+lagrange_loop_test_pg_idle_minutes: 0
+lagrange_loop_test_server_pool: "{{ (lagrange_loop_heavy_runs | int) * 2 }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
 # 1 runs every step and lane past a red (`testing/FR-1832`); 0 stops a red proof at its first failure (`testing/FR-1302`).
 lagrange_loop_keep_going: 1
@@ -204,14 +266,23 @@ lagrange_loop_proof_memory_max: "18G"
 # (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
 lagrange_loop_container_cpu_weight: 2000
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
-lagrange_loop_heavy_memory_high: "{{ lagrange_loop_proof_memory_high }}"
-lagrange_loop_heavy_memory_max: "{{ lagrange_loop_proof_memory_max }}"
+# Sized from physical memory: 35% a run up to 70%, and 10% more as the hard ceiling (`deployment/FR-1493`).
+lagrange_loop_heavy_memory_high: "{{ [35 * (lagrange_loop_heavy_runs | int), 70] | min }}%"
+lagrange_loop_heavy_memory_max: "{{ ([35 * (lagrange_loop_heavy_runs | int), 70] | min) + 10 }}%"
 lagrange_loop_work_memory_high: "50%"
 lagrange_loop_work_memory_max: "60%"
 # The ceilings of lagrange-runs.slice, where the watch starts run and gate units; below app.slice's, so memory
 # pressure throttles or kills a run before a watch (`deployment/FR-349`).
 lagrange_loop_runs_memory_high: "40%"
 lagrange_loop_runs_memory_max: "45%"
+# A check host's idle work (`deployment/FR-1589`): the ceilings of lagrange-filler.slice, the seconds no lane-gate claim
+# may have waited before a job starts or a frozen slice thaws (`deployment/FR-1590`), the repeat count of a changed test
+# file's flake run, and the entry the timer runs. A host whose `lagrange_loop_host_kind` is not `check` gets none of it.
+lagrange_loop_filler_memory_high: "25%"
+lagrange_loop_filler_memory_max: "30%"
+lagrange_loop_filler_calm_s: 300
+lagrange_loop_filler_repeat: 5
+lagrange_loop_filler: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-filler"
 # The docker-buildx-plugin package version; empty installs the newest and holds nothing.
 lagrange_docker_buildx_apt: ""
 
@@ -269,10 +340,13 @@ lagrange_steward_repo: lagrange
 lagrange_steward_branch: main
 lagrange_steward_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_steward_repo }}.git"
 lagrange_steward_stamp: "{{ lagrange_steward_home }}/.local/state/lagrange/steward_setup"
+# The policy file's text: the owner's, with the entries the estate gives (`lagrange_platform_steward`,
+# deployment/FR-459) put first in its `allow:` list.
+lagrange_steward_policy_text: "{{ ((lagrange_steward_policy | default('[allow: []]\n')) | regex_replace('allow:\\s*\\[', 'allow: [' ~ lagrange_platform_steward, count=1)) if (lagrange_platform_steward | default('') | length > 0) else (lagrange_steward_policy | default('')) }}"
 # The other repositories the policy names (`coding-loop/FR-620`): each gets the steward's clone of
 # `<mirror root>/NAME.git` beside its own checkout, where the pass looks for it, kept on the branch and never compiled.
 lagrange_steward_repos: >-
-  {{ (lagrange_steward_policy | default('')) | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
+  {{ lagrange_steward_policy_text | regex_findall('repo:[ ]*"([A-Za-z0-9_.-]+)"')
      | unique | reject('equalto', lagrange_steward_repo) | list }}
 # The fast-forward of one steward checkout ($1) onto the mirror's branch ($2): `moved`, nothing, or one `warn:` line.
 lagrange_steward_ff_script: |

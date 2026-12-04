@@ -12,7 +12,7 @@ such unanswered question:
   211 on 14 CPUs.
 - **Observability.** dev1 built 0 of 75 checkouts from the warm seed (median
   1323 s per checkout) because the host profile template had no `slots` key,
-  so `pool/1` at `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:203`
+  so `pool/1` at `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:294`
   returned no pool. No metric showed the 0% hit rate.
 - **Complexity and load budget.** `mix gatehouse.openspec.check` took 228 s,
   78 s of it in disk globs run once per ref through a nested 754 MB worktree.
@@ -33,7 +33,7 @@ The same week, three drafts turned red only at push: the citations check
 runs in `mix openspec.check`, not in `mix precommit`. Its pattern at
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/citations.ex:17` needs an
 extension, so a citation of an extensionless script line, such as
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:501`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:546`,
 is never resolved.
 
 ## What Changes

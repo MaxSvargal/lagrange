@@ -54,7 +54,8 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   The CLI's `apiKeySource` says where it got its credential.
   `"ANTHROPIC_API_KEY"` is the platform's key channel and is attributed to
-  whichever of platform or tenant `injected_as` names. `"none"` is a present
+  whichever of platform or tenant `injected_as` names, and so is
+  `"CODEX_AUTH_FILE"`, the platform's ChatGPT sign-in on a `codex_cli` launch. `"none"` is a present
   string meaning no API key was used: subscription auth, unless `injected`
   shows the platform put its OAuth token into this launch, in which case that
   token funded the run and it is attributed like the key (`metering/FR-030`).
@@ -69,8 +70,9 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   def funding_source(%{"type" => "system", "subtype" => "init"} = event, injected_as, injected) do
     case Map.get(event, "apiKeySource") do
       "ANTHROPIC_API_KEY" -> injected_as
+      "CODEX_AUTH_FILE" -> injected_as
       "none" -> none_source(injected_as, injected)
-      # A credential the harness held itself; billing a tenant for it would be wrong.
+      # ⚠️ A credential the harness held itself; billing a tenant for it would be wrong.
       source when is_binary(source) -> :harness_supplied
       _absent -> Funding.unknown()
     end
@@ -158,9 +160,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
         "unacknowledged -- the wrapper stopped polling because this platform " <>
         "did not acknowledge received bytes, not because the harness went quiet"
 
-  # Names for the signals a confined harness actually dies of, so exit status
-  # 137 is not misread as an application exit code. Not exhaustive: an unknown
-  # number reads "signal 31".
+  # ⚠️ Not exhaustive: an unknown number reads "signal 31".
   @signal_names %{
     1 => "SIGHUP",
     2 => "SIGINT",
@@ -174,12 +174,12 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     25 => "SIGXFSZ"
   }
 
-  # What an unauthenticated harness prints; unclassified it would surface as a
+  # ⚠️ What an unauthenticated harness prints; unclassified it would surface as a
   # JSON decode error. Matched on the harness's own phrases, never a word like
   # "auth", so a model writing the word cannot fail a run.
   @unauthenticated_markers ["Not logged in", "Please run /login", "Invalid API key"]
 
-  # `E2BIG`: `execve` refused the argument list, so the child never ran and
+  # ⚠️ `E2BIG`: `execve` refused the argument list, so the child never ran and
   # wrote nothing. Exit 7 alone is ambiguous, so the clause also requires empty
   # output.
   @argument_list_too_long 7
@@ -211,9 +211,6 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     end
   end
 
-  # Named so an empty run is not reported as a child that stopped talking.
-  # `Cli.Args.invocation_args/2` normally refuses an oversized invocation
-  # first; this names an `E2BIG` that arrived another way.
   defp oversized_invocation?(@argument_list_too_long, output), do: output in [nil, ""]
   defp oversized_invocation?(_status, _output), do: false
 
@@ -242,15 +239,9 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     }
   end
 
-  # The path is captured so an operator knows which rule to look at.
   @denial ~r/EPERM: operation not permitted(?:, (?<op>\w+) '(?<path>[^']*)')?/
 
-  # The shapes a shell reports a denied path in (no `EPERM:` prefix):
-  #
-  #   zsh:     `(eval):1: operation not permitted: /tmp/check1.txt`
-  #   /bin/sh: `/bin/sh: /tmp/check1.txt: Operation not permitted`
-  #
-  # A bare "permission denied" is not matched: a chmod refusal is not a
+  # ⚠️ A bare "permission denied" is not matched: a chmod refusal is not a
   # confinement denial.
   @shell_denials [
     ~r/operation not permitted: (?<path>[^\s]+)/i,
@@ -280,8 +271,6 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     end
   end
 
-  # A tool result's content: a list of blocks, a bare string, or an unknown
-  # shape, which answers "no denial" rather than raising.
   defp denied_path(blocks) when is_list(blocks) do
     blocks
     |> Enum.flat_map(fn
@@ -318,8 +307,6 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(value), do: value
 
-  # 128 + N is the shell's convention for a signalled child; the upper bound
-  # keeps larger exit codes from reading as signals that do not exist.
   defp signal_number(status) when is_integer(status) and status > 128 and status <= 128 + 64,
     do: status - 128
 
@@ -420,7 +407,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     Enum.flat_map(content, &resolved/1)
   end
 
-  # The announcement. `input` is absent rather than `nil`, so merging it with
+  # ⚠️ The announcement. `input` is absent rather than `nil`, so merging it with
   # the completion under one `tool_use_id` cannot blank the input.
   defp tool_facts(%{
          "type" => "stream_event",
@@ -435,7 +422,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   defp tool_facts(_event), do: []
 
-  # `TranscriptPayload` refuses a `:tool_call` row without both, so drop it here.
+  # ⚠️ `TranscriptPayload` refuses a `:tool_call` row without both, so drop it here.
   defp invoked(%{"type" => "tool_use", "id" => id, "name" => name} = block)
        when is_binary(id) and id != "" and is_binary(name) and name != "" do
     [%{tool_use_id: id, name: name, status: "invoked", input: Map.get(block, "input")}]
@@ -471,7 +458,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     end
   end
 
-  # `result` is kept even when `nil` (`TranscriptPayload` requires the key), and
+  # ⚠️ `result` is kept even when `nil` (`TranscriptPayload` requires the key), and
   # `denial` sits beside it so the raw text stays as the harness sent it.
   defp resolved(%{"type" => "tool_result", "tool_use_id" => id} = block)
        when is_binary(id) and id != "" do
@@ -489,7 +476,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   defp outcome(%{"is_error" => true}), do: "error"
   defp outcome(_block), do: "ok"
 
-  # Stands in for a `redacted_thinking` block's withheld text, so a reader can
+  # ⚠️ Stands in for a `redacted_thinking` block's withheld text, so a reader can
   # tell withheld reasoning from none; the store refuses an empty
   # `:model_output`, so it must be a fixed, non-empty string.
   @redacted_thinking_marker "[reasoning withheld: the provider redacted this block]"
@@ -529,9 +516,8 @@ defmodule Lagrange.ModelAccess.Cli.Events do
        when is_binary(text) and text != "",
        do: [{"text", text}]
 
-  # The CLI currently ships every `thinking_delta` with `"thinking" => ""`, so
-  # this does not match today; it is ready for a build that ships the text.
-  # Liveness comes from `deliberating?/1`.
+  # ⚠️ The CLI ships every `thinking_delta` with `"thinking" => ""` today;
+  # liveness comes from `deliberating?/1`.
   defp block_output(%{
          "type" => "content_block_delta",
          "delta" => %{"type" => "thinking_delta", "thinking" => thinking}
@@ -539,16 +525,12 @@ defmodule Lagrange.ModelAccess.Cli.Events do
        when is_binary(thinking) and thinking != "",
        do: [{"thinking", thinking}]
 
-  # Redacted reasoning is an opaque blob: yielded once as the marker, never stored.
   defp block_output(%{
          "type" => "content_block_start",
          "content_block" => %{"type" => "redacted_thinking"}
        }),
        do: [{"redacted_thinking", @redacted_thinking_marker}]
 
-  # `content_block_start` for other block types, `content_block_stop`,
-  # `message_start`, `message_delta`, `message_stop`, `signature_delta` and
-  # `input_json_delta` all land here; none is a defect.
   defp block_output(_event), do: []
 
   @doc """
@@ -571,10 +553,9 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   def deliberating?(%{"type" => "system", "subtype" => "thinking_tokens"}), do: true
   def deliberating?(_event), do: false
 
-  # The harness lifecycle subtypes the transcript carries. `api_error` is
-  # absent because `classify_result/1` already records that refusal.
-  # `thinking_tokens` is high-rate; `Lagrange.Engine.Roles.Model.Harness`
-  # throttles it.
+  # ⚠️ `api_error` is absent because `classify_result/1` already records that
+  # refusal. `thinking_tokens` is high-rate;
+  # `Lagrange.Engine.Roles.Model.Harness` throttles it.
   @harness_subtypes ~w(init api_retry compact_boundary thinking_tokens)
 
   @doc """
@@ -609,7 +590,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   @spec harness_subtypes() :: [binary()]
   def harness_subtypes, do: @harness_subtypes
 
-  # Both names the harness gives the delegating tool are live: the tool-use
+  # ⚠️ Both names the harness gives the delegating tool are live: the tool-use
   # block says `Agent` on current versions, while the session's opening tool
   # list still says `Task`.
   @spawning_tools ~w(Agent Task)
@@ -647,7 +628,6 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   def sub_agent_turns(_event), do: []
 
-  # `content` may be a bare string; the Anthropic message format allows it.
   defp turn_text(content) when is_binary(content), do: content
 
   defp turn_text(content) when is_list(content) do
@@ -692,8 +672,15 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   def classify_result(%{"type" => "result"} = event),
     do: {terminal_cause(event), harness_account(event)}
 
+  defp terminal_cause(%{"harness_kind" => "codex_cli", "is_error" => true} = event) do
+    case Lagrange.ModelAccess.Cli.Codex.refusal(Map.get(event, "result") || "") do
+      {:refused, _refusal} = refused -> refused
+      :not_a_refusal -> {:failed, Map.get(event, "subtype", "missing_subtype")}
+    end
+  end
+
   defp terminal_cause(%{"subtype" => "success"} = event) do
-    # A refusal arrives as `subtype: "success"`, so check for it first.
+    # ⚠️ A refusal arrives as `subtype: "success"`, so check for it first.
     case result_refusal(event) do
       {:refused, _refusal} = refused -> refused
       :not_a_refusal -> {:ok, :success}
@@ -730,7 +717,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
     }
   end
 
-  # A refusal that reached the terminal event. The HTTP status is only in the
+  # ⚠️ A refusal that reached the terminal event. The HTTP status is only in the
   # `result` text. Requires both `is_error` and a status: either alone would
   # misclassify ordinary failures or output that mentions a 429.
   defp result_refusal(%{"is_error" => true, "result" => result}) when is_binary(result) do
@@ -775,7 +762,7 @@ defmodule Lagrange.ModelAccess.Cli.Events do
 
   def extract_usage(_event), do: Usage.unmeterable()
 
-  # `usage` keys match `Usage.token_fields/0` letter for letter.
+  # ⚠️ `usage` keys match `Usage.token_fields/0` letter for letter.
   defp harness_token_fields do
     Enum.map(Usage.token_fields(), &Atom.to_string/1)
   end

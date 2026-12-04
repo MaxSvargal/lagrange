@@ -37,7 +37,6 @@ defmodule Gatehouse.OpenSpec.GraphCheck.StaleDelta do
         do: finding
   end
 
-  # The RENAMED pairs of a delta, by the normalized new title: the old one.
   defp renames(body) do
     body
     |> then(&Regex.scan(@renamed, &1))
@@ -120,8 +119,8 @@ defmodule Gatehouse.OpenSpec.GraphCheck.StaleDelta do
         do: {id, {other.id, title}}
   end
 
-  # Design D2: the commit that last touched the delta, then the commits after
-  # it on the base that changed the living block.
+  # The commit that last touched the delta, then the commits after it on the base that
+  # changed the living block.
   defp landed(ctx, living_path, delta_path, verb, id) do
     with written when is_binary(written) <- delta_commit(ctx.root, delta_path),
          then_text when then_text != nil <- block_at(ctx.root, written, living_path, id),

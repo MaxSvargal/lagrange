@@ -23,8 +23,8 @@ defmodule Gatehouse.Graph.References do
   def walk(path, namespaces) when is_list(namespaces) do
     heads = Enum.map(namespaces, &head/1)
 
-    # One read and one parse for every namespace: a repository-wide check walks
-    # each file under every top namespace the repository defines.
+    # ⚠️ One read and one parse for every namespace: a repository-wide check walks each file
+    # under every top namespace the repository defines.
     SourceCache.fetch(__MODULE__, {:walk, heads}, path, fn source ->
       ast = Code.string_to_quoted!(source)
       Enum.flat_map(heads, &walk_ast(ast, &1))
@@ -208,6 +208,52 @@ defmodule Gatehouse.Graph.References do
 
   @doc false
   def untagged(path), do: for({module, {_, _, false}} <- moduledocs(path), do: module)
+
+  @doc """
+  The extension points (`platform/FR-265`) the compiled `beam` declares: each
+  callback, function or macro whose `@doc` carries `extension_point:`, as a map
+  of `module`, `module_tier`, `kind`, `name`, `arity` and `declaration`. A
+  function reading several settings or manifest keys carries a list of
+  declarations, each naming its `key`, and gives one point per key.
+  """
+  @spec extension_points(Path.t()) :: [map()]
+  def extension_points(beam) do
+    case docs(beam) do
+      {:docs_v1, _, _, _, moduledoc, module_meta, docs} ->
+        module = beam |> Path.basename(".beam") |> String.to_atom()
+
+        for {{kind, name, arity}, _, _, _, %{extension_point: declared}} <- docs,
+            declaration <- declarations(declared) do
+          %{
+            module: module,
+            module_tier: beam_tier(moduledoc, module_meta),
+            kind: kind,
+            name: name,
+            arity: arity,
+            declaration: declaration
+          }
+        end
+
+      _ ->
+        []
+    end
+  end
+
+  defp docs(beam) do
+    with {:ok, binary} <- File.read(beam),
+         {:ok, {_module, [{~c"Docs", chunk}]}} <- :beam_lib.chunks(binary, [~c"Docs"]) do
+      :erlang.binary_to_term(chunk)
+    else
+      _ -> nil
+    end
+  end
+
+  defp declarations([first | _] = list) when is_list(first) or is_map(first), do: list
+  defp declarations(declaration), do: [declaration]
+
+  defp beam_tier(:hidden, _meta), do: :internal
+  defp beam_tier(_doc, %{tier: tier}) when tier in [:internal, :extension, :public], do: tier
+  defp beam_tier(_doc, _meta), do: :untagged
 
   defp moduledocs(path) do
     SourceCache.fetch(

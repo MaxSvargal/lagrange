@@ -9,12 +9,15 @@ defmodule Gatehouse.Tests.Recorder do
   A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
-  never a closure miss. A file some of whose derived tests the run left out (`testing/FR-1271`) records neither a pass
-  nor a time. Every file whose tests ran and none failed, `machine_global` ones too, has
+  never a closure miss, and so is a file whose modules ran and define no test (`testing/FR-1510`).
+  A file some of whose derived tests the run left out (`testing/FR-1271`) records neither a pass
+  nor a time. A duration is stored under the tier of the parts that passed (`testing/FR-1511`).
+  Every file whose tests ran and none failed, `machine_global` ones too, has
   its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
+  @moduledoc tier: :extension
   use GenServer
 
   alias Gatehouse.Tests.Derived
@@ -25,9 +28,11 @@ defmodule Gatehouse.Tests.Recorder do
   when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
   run (`testing/FR-935`). Every `git` the VM starts reads, in place of the
   host's user, XDG and system config, only `priv/test_gitconfig`, a fixed
-  identity (`testing/FR-1443`).
+  identity (`testing/FR-1443`). First it clears the caller's gate and loop
+  variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
   """
   def attach do
+    Gatehouse.Tests.CallerEnv.clear()
     Gatehouse.Ceiling.start(heap: true)
 
     System.put_env(%{
@@ -35,7 +40,7 @@ defmodule Gatehouse.Tests.Recorder do
       "GIT_CONFIG_NOSYSTEM" => "1"
     })
 
-    if path = System.get_env("GATEHOUSE_TEST_PASSES") do
+    if path = Gatehouse.Config.env("GATEHOUSE_TEST_PASSES") do
       configuration = ExUnit.configuration()
       formatters = configuration[:formatters] || [ExUnit.CLIFormatter]
       run = path |> File.read!() |> :erlang.binary_to_term()
@@ -52,7 +57,7 @@ defmodule Gatehouse.Tests.Recorder do
   @impl GenServer
   def init(opts) do
     run =
-      (opts[:run] || System.fetch_env!("GATEHOUSE_TEST_PASSES"))
+      (opts[:run] || Gatehouse.Config.env("GATEHOUSE_TEST_PASSES"))
       |> File.read!()
       |> :erlang.binary_to_term()
 
@@ -62,6 +67,7 @@ defmodule Gatehouse.Tests.Recorder do
        files: %{},
        started: %{},
        times: %{},
+       loads: %{},
        tests: %{},
        failed: %{},
        interrupted?: false
@@ -85,14 +91,16 @@ defmodule Gatehouse.Tests.Recorder do
   end
 
   def handle_cast(
-        {:module_finished, %ExUnit.TestModule{name: name, file: file, state: state}},
+        {:module_finished,
+         %ExUnit.TestModule{name: name, file: file, state: state, tests: tests}},
         acc
       ) do
     {started, acc} = pop_in(acc.started[name])
     acc = time(acc, file, started)
 
-    case state do
-      {:failed, _} -> {:noreply, note(acc, file, :failed, false)}
+    case {state, tests} do
+      {{:failed, _}, _} -> {:noreply, note(acc, file, :failed, false)}
+      {nil, []} -> {:noreply, note(acc, file, :skipped, false)}
       _ -> {:noreply, acc}
     end
   end
@@ -134,7 +142,14 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp time(acc, file, started) do
     elapsed = System.monotonic_time(:millisecond) - started
-    %{acc | times: Map.update(acc.times, Path.expand(file), elapsed, &(&1 + elapsed))}
+    file = Path.expand(file)
+    load = Gatehouse.Tests.Store.load_factor()
+
+    %{
+      acc
+      | times: Map.update(acc.times, file, elapsed, &(&1 + elapsed)),
+        loads: Map.update(acc.loads, file, load, &max(&1, load))
+    }
   end
 
   # A file with a derived test left out proves only a part of itself.
@@ -173,7 +188,7 @@ defmodule Gatehouse.Tests.Recorder do
   end
 
   defp finish(%{run: run, files: files} = acc) do
-    record_times(run, files, acc.times, acc.tests)
+    record_times(run, files, acc, acc.tests)
     record_failures(run.store, run.root, files)
 
     failed_keys =
@@ -187,7 +202,6 @@ defmodule Gatehouse.Tests.Recorder do
     record_passes(run, files)
   end
 
-  # One run of each test that passed or failed, for the flake rate.
   defp record_runs(run, tests) do
     counts =
       for {file, named} <- tests,
@@ -198,12 +212,13 @@ defmodule Gatehouse.Tests.Recorder do
     Gatehouse.Tests.FlakeRate.record_runs(run.store, counts, Date.utc_today())
   end
 
-  defp record_times(run, files, times, tests) do
+  defp record_times(run, files, %{times: times, loads: loads}, tests) do
     for {file, named} <- tests do
       Gatehouse.Tests.Store.record_test_durations(
         run.store,
         Path.relative_to(file, run.root),
-        Map.new(named, fn {name, ms} -> {to_string(name), ms} end)
+        Map.new(named, fn {name, ms} -> {to_string(name), ms} end),
+        Map.get(loads, file, 1.0)
       )
     end
 
@@ -211,8 +226,15 @@ defmodule Gatehouse.Tests.Recorder do
         not narrowed?(entry),
         entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
-      tier = if "global" in entry.parts, do: :machine_global, else: :plain
-      Gatehouse.Tests.Store.record_duration(run.store, Path.relative_to(file, run.root), tier, ms)
+      tier = if "global" in entry.passed_parts, do: :machine_global, else: :plain
+
+      Gatehouse.Tests.Store.record_duration(
+        run.store,
+        Path.relative_to(file, run.root),
+        tier,
+        ms,
+        Map.get(loads, file, 1.0)
+      )
     end
   end
 
@@ -228,8 +250,8 @@ defmodule Gatehouse.Tests.Recorder do
     )
   end
 
-  # A test failing in a file whose closure key has a recorded pass flipped
-  # with nothing it depends on changed: a `recorder` flake (design D2).
+  # A test failing in a file whose closure key has a recorded pass, with nothing it depends
+  # on changed: a `recorder` flake.
   defp record_flakes(run, missed, failed) do
     flakes =
       for {file, key} <- missed,
@@ -241,12 +263,15 @@ defmodule Gatehouse.Tests.Recorder do
 
   defp record_passes(run, files) do
     store = run.store
+    env = Gatehouse.Tests.HostEnvironment.capture(run.root)
 
     for {file, entry} <- files,
         not narrowed?(entry),
         entry.failed == 0,
         entry.passed > 0,
         key = run.keys[file] do
+      Gatehouse.Tests.Store.record_environment(store, Path.relative_to(file, run.root), env)
+
       if MapSet.equal?(entry.parts, entry.passed_parts),
         do: Gatehouse.Tests.Store.record(store, key),
         else: record_parts(store, key, entry)

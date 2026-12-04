@@ -21,14 +21,14 @@ defmodule Gatehouse.HeavyRun.Records do
   end
 
   defp env_host_seats do
-    case Integer.parse(System.get_env(@host_runs_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@host_runs_env) || "") do
       {count, ""} when count > 0 -> for index <- 0..(count - 1), do: host_port() - 2 * index
       _ -> []
     end
   end
 
   defp host_port do
-    case Integer.parse(System.get_env(@host_port_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@host_port_env) || "") do
       {port, ""} when port > 0 -> port
       _ -> @host_port
     end
@@ -39,22 +39,24 @@ defmodule Gatehouse.HeavyRun.Records do
   record names the holder's account and repo (`testing/FR-1417`); a reader
   accepts a record without them, as an older holder writes.
   """
-  @spec write(pos_integer(), String.t()) :: String.t()
-  def write(port, label) do
+  @spec write(pos_integer(), String.t(), map()) :: String.t()
+  def write(port, label, extra \\ %{}) do
+    if port not in host_seats(), do: Gatehouse.HeavyRun.Board.clear(port)
     token = "#{System.pid()}-#{System.os_time()}"
     path = path(port)
     File.mkdir_p!(Path.dirname(path))
     dir = File.cwd!()
 
-    record = %{
-      token: token,
-      label: label,
-      pid: System.pid(),
-      dir: dir,
-      account: account(),
-      repo: repo(dir),
-      since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    }
+    record =
+      Map.merge(extra, %{
+        token: token,
+        label: label,
+        pid: System.pid(),
+        dir: dir,
+        account: account(),
+        repo: repo(dir),
+        since: DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+      })
 
     temporary = "#{path}.#{token}"
     File.write!(temporary, JSON.encode!(record))
@@ -62,7 +64,6 @@ defmodule Gatehouse.HeavyRun.Records do
     token
   end
 
-  # The user name: `USER`, else `whoami`.
   defp account do
     with nil <- System.get_env("USER"),
          {name, 0} <- System.cmd("whoami", [], stderr_to_stdout: true) do
@@ -73,9 +74,7 @@ defmodule Gatehouse.HeavyRun.Records do
     end
   end
 
-  # The top level of the git work tree of `dir`, else `dir`: the nearest
-  # directory with a `.git` entry, a worktree's file included. It runs no
-  # command: the seat is held while the record is unwritten, and a waiter
+  # ⚠️ It runs no command: the seat is held while the record is unwritten, and a waiter
   # would name a holder with no record for as long as a `git` took.
   defp repo(dir), do: top(Path.expand(dir)) || dir
 
@@ -116,14 +115,16 @@ defmodule Gatehouse.HeavyRun.Records do
   end
 
   @doc """
-  Every held seat of the account and every held host seat, each with the
+  Every held seat of the account, its guest port among them, and every held host seat, each with the
   record of its live holder or nil (`testing/FR-1415`). A seat is held when
   its port does not bind; a free port is bound for a moment and released at
   once, as `Gatehouse.HeavyRun.waits?/0` probes.
   """
   @spec held() :: [{pos_integer(), map() | nil}]
   def held do
-    for port <- Gatehouse.HeavyRun.seats() ++ host_seats(), held?(port), do: {port, live(port)}
+    for port <- Gatehouse.HeavyRun.seats() ++ guest_seat() ++ host_seats(),
+        held?(port),
+        do: {port, live(port)}
   end
 
   @doc """
@@ -139,6 +140,12 @@ defmodule Gatehouse.HeavyRun.Records do
     else
       _ -> "seat #{port}  held, no record"
     end
+  end
+
+  # The guest port while a guest of this account has its record there.
+  defp guest_seat do
+    port = Gatehouse.HeavyRun.guest_port()
+    if match?(%{"guest" => true}, read(port)), do: [port], else: []
   end
 
   defp held?(port) do
@@ -179,9 +186,8 @@ defmodule Gatehouse.HeavyRun.Records do
   def alive?(pid),
     do: match?({_, 0}, System.cmd("ps", ["-p", to_string(pid)], stderr_to_stdout: true))
 
-  # A host seat's record left by another account's dead holder cannot be
-  # replaced in `/tmp`; the seat is still this run's, and a waiter names the
-  # port instead.
+  # ⚠️ A host seat's record left by another account's dead holder cannot be replaced in
+  # `/tmp`; the seat is still this run's, and a waiter names the port instead.
   defp rename(temporary, path, host?) do
     case File.rename(temporary, path) do
       :ok ->

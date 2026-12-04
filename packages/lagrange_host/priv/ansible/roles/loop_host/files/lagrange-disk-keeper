@@ -64,11 +64,15 @@ old_files() {
 held_entries() {
   local p
   mkdir -p -- "$(dirname -- "$held")" || return 1
-  for p in /proc/[0-9]*; do
-    readlink "$p/cwd"
-    ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
-    :
-  done 2>/dev/null | awk -v t="$tmp/" 'index($0, t) == 1 { split(substr($0, length(t) + 1), a, "/"); if (a[1] != "" && a[1] !~ /[[:space:]%\\]/) print "x " t a[1] }' | sort -u > "$held.new" &&
+  {
+    if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; fi
+    for p in /proc/[0-9]*; do
+      [ -d "$p" ] || continue
+      readlink "$p/cwd"
+      ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
+      :
+    done
+  } 2>/dev/null | awk -v t="$tmp/" 'index($0, t) == 1 { split(substr($0, length(t) + 1), a, "/"); if (a[1] != "" && a[1] !~ /[[:space:]%\\]/) print "x " t a[1] }' | sort -u > "$held.new" &&
     mv -f -- "$held.new" "$held"
 }
 

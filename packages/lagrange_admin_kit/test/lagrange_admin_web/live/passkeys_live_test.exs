@@ -139,4 +139,25 @@ defmodule LagrangeAdminWeb.PasskeysLiveTest do
     assert html =~ ~s(id="step-up-passkey")
     refute html =~ ~s(id="step-up-form")
   end
+
+  @tag subject: "LagrangeAdminWeb.PasskeysLive/a-failed-ceremony-names-the-browser-s-reason"
+  test "a failed ceremony names the browser's reason", ctx do
+    {:ok, view, _html} = live(ctx.conn, "/passkeys")
+
+    render_hook(view, "passkey:failed", %{"name" => "InvalidStateError"})
+
+    assert has_element?(
+             view,
+             "#operator-passkeys-status",
+             "No passkey was added: this device already has one here."
+           )
+
+    render_hook(view, "passkey:failed", %{"name" => "NotAllowedError"})
+
+    assert has_element?(
+             view,
+             "#operator-passkeys-status",
+             "No passkey was added: the prompt was closed."
+           )
+  end
 end

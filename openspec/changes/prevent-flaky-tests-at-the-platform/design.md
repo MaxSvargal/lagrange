@@ -5,7 +5,7 @@ the approach depends on, as of 52c82093.
 
 - **Retries.**
   - `Gatehouse.Tests.Lanes.retry_failures/6`
-    (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:381-424`) parses
+    (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:405-448`) parses
     `file:line` locations and setup_all modules from the lane log, then
     reruns up to 10 of them in one `mix test`.
   - When the rerun exits 0, it prints `flaky, passed on retry` (line 414)
@@ -18,8 +18,8 @@ the approach depends on, as of 52c82093.
   worktree shares. `Store.prune/2` (`store.ex:114`) deletes key files by
   mtime and has no row pruning.
 - **Quarantine step.** `gatehouse.quarantine --check` runs in both gates
-  (`packages/gatehouse/lib/gatehouse/steps.ex:56-61`,
-  `ops/lib/gates.ex:301-306`). Neither caller passes the gate's name.
+  (`packages/gatehouse/lib/gatehouse/steps.ex:60-65`,
+  `ops/lib/gates.ex:391-396`). Neither caller passes the gate's name.
 - **Oban drains.**
   - The drainer sets `:oban_draining` for the duration of a drain
     (`deps/oban/lib/oban/queues/drainer.ex:12,25`, Oban 2.24.1) and fetches
@@ -27,7 +27,7 @@ the approach depends on, as of 52c82093.
   - With `with_scheduled`, it first runs `update_all` over every scheduled
     and retryable job in the queue (`stage_scheduled`, `:27-40`).
 - **FairEngine fetch.**
-  - `fetch_jobs/3` (`packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex:58-100`)
+  - `fetch_jobs/3` (`packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex:57-99`)
     picks tenants in a recursive `keys` CTE, then the jobs in a locking
     `LATERAL`, each bounded by `demand`.
   - In `:test`, inserts stamp `meta["axonn_owner"]`
@@ -53,7 +53,7 @@ the approach depends on, as of 52c82093.
     the caller under the owner it finds.
   - `value/2` (`owner.ex:122`) reads a key along `chain/0`.
 - **Pacing.**
-  - `@table __MODULE__.Table` is created at `pacing.ex:194`.
+  - `@table __MODULE__.Table` is created at `pacing.ex:172`.
   - `reset/0` is at `:109` and is marked `test-only` at
     `surface.baseline:544`.
   - The GenServer writes the table from `handle_cast({:confirm, ...})`, a
@@ -258,7 +258,7 @@ order in tasks.md follows it, with `written_here` first because D1 uses it.
   - It counts rows whose blob equals the file's blob in the current tree.
     That needs no history, so it works in shallow CI clones.
   - Gates pass `--gate precommit|prepush` to `gatehouse.quarantine --check`
-    in `steps.ex:56-61` and `ops/lib/gates.ex:301-306`.
+    in `steps.ex:56-61` and `ops/lib/gates.ex:391-396`.
 - **When prepush fails.** It fails on an over-budget test only when the test
   file, or a file in its closure, is in the push's diff, or when a row's
   branch is the pushing branch. The closure comes from `Affected.graph/2`,
@@ -509,12 +509,12 @@ interferes with, that work.
 | `Gatehouse.Tests.Store.prune/2` | `store.ex:114` | No | It prunes key files by mtime, not rows. The ledger rewrites itself on read. |
 | `Gatehouse.Tests.Quarantine` / `quarantine` step | `quarantine.ex`, `steps.ex:56` | Yes | Carries the budget, so no new step is added. |
 | `Affected.graph/2`, `Closure` | `affected.ex`, `closure.ex` | Yes | The closure test for blocking a push. |
-| `Repeat.selection/4`, steady store, `SuiteChecks.settle/3` | `repeat.ex:74,103`, `suite_checks.ex:371` | Yes | File selection and the load-versus-seed report for the repeat. |
+| `Repeat.selection/4`, steady store, `SuiteChecks.settle/3` | `repeat.ex:74,103`, `suite_checks.ex:386` | Yes | File selection and the load-versus-seed report for the repeat. |
 | `ExUnit --repeat-until-failure` | Elixir 1.17+ | Yes | Already named in `docs/agents/testing-practices.md:21` (P13). |
 | `LagrangeGen.TestHygiene` rows, `except:`, tag exemption | `test_hygiene.ex:22,355` | Yes | All five rows go here. The new forms are `async_only`, an `except:` list and a body-scoped call. |
 | `Lagrange.Owner` / `LagrangeTestKit.Owner.value/2`, `carry/0`, `adopt/2` | `owner.ex:122` | Yes | Table lookup and Pacing's task. A side-effect-free `peek/0` is added. |
 | `LagrangeTestKit.Config.with_config/2` | `config.ex:19` | Yes | The fix the reset row names for `:persistent_term`. |
-| FairEngine `carry_owner/1` and Oban's `:oban_draining` flag | `fair_engine.ex:150`, `drainer.ex:12` | Yes | Owner meta and the drain gate already exist. |
+| FairEngine `carry_owner/1` and Oban's `:oban_draining` flag | `fair_engine.ex:149`, `drainer.ex:12` | Yes | Owner meta and the drain gate already exist. |
 | LiveView `handle_event` telemetry | `channel.ex:569,858` | Yes | Covers components, unlike `on_mount`. |
 | `LagrangeWeb.Hooks` `:sandbox` stage | `hooks.ex:22` | No | An `on_mount` hook misses components. |
 | `PhoenixTest.Playwright.evaluate/2`, `assert_has` | deps 0.17.0 | Yes | Listener install and the page wait. |

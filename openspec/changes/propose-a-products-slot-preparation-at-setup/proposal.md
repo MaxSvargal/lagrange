@@ -10,7 +10,7 @@ and the archive commit's pre-commit hook failed `assets.stale`.
 person still has to know that the product needs them and write them.
 `mix lagrange.loop setup`, the one command run when a product joins a
 loop host, says nothing about it
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1317`).
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1490`).
 
 ## What Changes
 

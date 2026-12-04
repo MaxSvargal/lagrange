@@ -1,6 +1,6 @@
 ## Why
 
-A loop run learns that a task cannot be done on its host only when the agent reaches it and parks it, and it asks the owner its questions one at a time as it reaches them (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:76`). On host 217 two of three test runs ended `waiting` on a task whose definition of done the host could never meet (MEASURED, 2026-11-20).
+A loop run learns that a task cannot be done on its host only when the agent reaches it and parks it, and it asks the owner its questions one at a time as it reaches them (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:80`). On host 217 two of three test runs ended `waiting` on a task whose definition of done the host could never meet (MEASURED, 2026-11-20).
 
 ## Evidence
 

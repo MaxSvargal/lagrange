@@ -1,7 +1,7 @@
-defmodule Gatehouse.CommitGateFixture do
+defmodule Gatehouse.Tests.CommitGateFixture do
   @moduledoc """
-  The gated Mix project and the commit of the `githooks_commit_gate_*`
-  test parts (`testing/FR-1344`).
+  The gated Mix project and the commit helpers of the commit gate's parts
+  (`testing/FR-1344`, `testing/FR-1365`).
   """
 
   import ExUnit.Assertions

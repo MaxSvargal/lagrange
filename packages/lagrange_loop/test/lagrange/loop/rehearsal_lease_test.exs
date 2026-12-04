@@ -2,7 +2,9 @@
 # coding-loop/FR-378 a rehearsal's keys live only in the sandbox transaction,
 # where no keeper runs, while a loop outside it still starts its keeper.
 defmodule Lagrange.Loop.RehearsalLeaseTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case,
+    async: false,
+    reason: "a renewal on another connection must find no key of the sandbox transaction"
 
   alias Lagrange.Loop.Lease.Keeper
   alias Lagrange.Loop.Rehearsal

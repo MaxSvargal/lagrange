@@ -76,24 +76,82 @@ function the runner SHALL print nothing. `mix lagrange.loop run` SHALL pass
 ### Requirement: `coding-loop/FR-237` - a task commit's subject is a short sentence
 
 The subject of a task commit, written for the loop and for a lane by
-`Gatehouse.OpenSpec.TaskCommit.message/3`, SHALL be TEXT alone, with no change or task prefix (the `Change:` and `Task:` trailers carry them), TEXT being the first sentence of the task's first line, cut at a word
-boundary to at most 50 characters, so the subject is within the 72 characters the commit-msg hook allows for any change name; the trailers `Change:` and `Task:` SHALL
-follow as before.
+`Gatehouse.OpenSpec.TaskCommit.message/3`, SHALL be TEXT alone, with no
+other prefix (the `Change:` and `Task:` trailers carry the change and
+the task), TEXT being, in this order, the first sentence of the
+`--subject` option of `mix gatehouse.openspec.task_commit`, of the task's
+`{subject: TEXT}` marker or of the `subject` field of the loop's closing
+note, cut at a word boundary to at most 50 characters, or else the
+change's title followed by the task id. The change's title SHALL be the
+change name without a leading run of digits and its hyphen, hyphens read
+as spaces and the first letter capitalised, cut at a whole word so that
+the subject is at most 50 characters, with trailing dangling words
+removed. A commit of several tasks SHALL take the title followed by
+`<first id> to <last id>`. The subject SHALL never be derived from the
+task's text. When the repository's commit-msg hook refuses the commit,
+`mix gatehouse.openspec.task_commit` SHALL exit non-zero with the hook's
+reason and SHALL name `--subject` and the `{subject:}` marker as the ways
+to give another subject, and nothing SHALL be committed.
 
 #### Scenario: the sentence is cut at a word {#coding-loop/FR-237/S1}
-- **GIVEN** a task "Prove the test kit under rootless, after 3.5. As each account starts it runs more"
+- **GIVEN** a task given the subject "Prove the test kit under rootless, after 3.5. As each account starts it runs more" by `--subject`
 - **WHEN** its commit message is built
-- **THEN** the subject is `Prove the test kit under rootless, after 3.5`, and a longer sentence ends at the last whole word within 50 characters
-
-#### Scenario: every open change name fits the hook {#coding-loop/FR-237/S3}
-- **GIVEN** every change name under `openspec/changes` including the longest, and a task text of 90 characters
-- **WHEN** `TaskCommit.message/3` builds each message
-- **THEN** every subject is 72 characters or fewer, and the commit-msg hook accepts it
+- **THEN** the subject is `Prove the test kit under rootless, after 3.5`, and a longer given sentence ends at the last whole word within 50 characters
 
 #### Scenario: the loop writes it {#coding-loop/FR-237/S2}
-- **GIVEN** a loop run of a task with a long text
+- **GIVEN** a loop run of a task with a long text and a closing note with no `subject`
 - **WHEN** the task commits
-- **THEN** the commit subject is the short subject
+- **THEN** the commit subject is the change's title and the task id, the same subject a lane's `mix gatehouse.openspec.task_commit` writes for that task
+
+#### Scenario: every open change name fits the hook {#coding-loop/FR-237/S3}
+- **GIVEN** every change name under `openspec/changes` including the longest, and task ids `1.1` and `12.10`
+- **WHEN** `TaskCommit.message/3` builds each message with no subject given
+- **THEN** every subject is 50 characters or fewer, ends in the task id, and the repository's commit-msg hook accepts it
+
+#### Scenario: an option gives an English subject for a task in another language {#coding-loop/FR-237/S4}
+- **GIVEN** a fixture repository whose commit-msg hook refuses a subject holding a character outside ASCII, as a product hook refuses text in another language, and a staged task 2.1 whose text starts with such a character
+- **WHEN** a person runs `mix gatehouse.openspec.task_commit c 2.1 --subject "Add the stock check"`
+- **THEN** the commit is made with the subject `Add the stock check` and the trailers `Change: c` and `Task: 2.1`
+
+#### Scenario: a marker gives the subject {#coding-loop/FR-237/S5}
+- **GIVEN** the repository of S4 and task 2.1 carrying `{subject: Add the stock check}`
+- **WHEN** `mix gatehouse.openspec.task_commit c 2.1` runs, and when the loop commits the same task
+- **THEN** both commits have the subject `Add the stock check`, and the marker is not in the subject
+
+#### Scenario: the closing note gives the subject in the loop {#coding-loop/FR-237/S6}
+- **GIVEN** the repository of S4, task 2.1 with no marker, and a coder whose closing note holds `subject: Add the stock check`
+- **WHEN** the loop commits the task
+- **THEN** the commit subject is `Add the stock check`
+
+#### Scenario: a refused subject names the ways out {#coding-loop/FR-237/S7}
+- **GIVEN** the repository of S4 and task 2.1 with no marker
+- **WHEN** `mix gatehouse.openspec.task_commit c 2.1 --subject` runs with a subject holding a character outside ASCII
+- **THEN** it exits non-zero naming the hook's reason, `--subject` and `{subject:}`, and HEAD is unchanged
+
+#### Scenario: a numbered change name loses its number {#coding-loop/FR-237/S8}
+- **GIVEN** change `08-add-notifications-and-integration-framework` and its task 5.3
+- **WHEN** its commit message is built with no subject given
+- **THEN** the subject is `Add notifications and integration framework 5.3`
+
+#### Scenario: a long change name is cut at a whole word {#coding-loop/FR-237/S9}
+- **GIVEN** change `fix-three-product-lane-tooling-defects-found-on-1115` and its task 3.6
+- **WHEN** its commit message is built with no subject given
+- **THEN** the subject is `Fix three product lane tooling defects found 3.6`, 50 characters or fewer, with no dangling `on`
+
+#### Scenario: a task in another language commits with no subject given {#coding-loop/FR-237/S10}
+- **GIVEN** the repository of S4, change `add-stock-check` and its staged task 2.1 whose text is in Russian, with no marker
+- **WHEN** `mix gatehouse.openspec.task_commit add-stock-check 2.1` runs
+- **THEN** the commit is made with the subject `Add stock check 2.1`, and the hook accepted it
+
+#### Scenario: several tasks name the first and the last {#coding-loop/FR-237/S11}
+- **GIVEN** change `pace-calls-per-connection` with tasks 1.1, 1.2 and 2.1 newly ticked and staged
+- **WHEN** `TaskCommit.commit_ticked/4` commits them with no subject given
+- **THEN** the subject is `Pace calls per connection 1.1 to 2.1`, and a `Task:` trailer names each task
+
+#### Scenario: no subject given, the change title and task id {#coding-loop/FR-237/S12}
+- **GIVEN** change `deliver-outbound-messages-with-receipts` and its task 2.1 "Write `platform/FR-297/S1` to `S3` first in `test/delivery_retry_test.exs`; then add the backoff"
+- **WHEN** its commit message is built with no option, marker or note
+- **THEN** the subject is `Deliver outbound messages with receipts 2.1`
 
 ### Requirement: `coding-loop/FR-239` - a base already proven skips the preflight finish gate
 
@@ -1462,3 +1520,1469 @@ A task line of `tasks.md` that carries `{tier: mechanical}` SHALL launch on the 
 - **GIVEN** task 1.1 of S1 whose check fails twice
 - **WHEN** the loop launches its third turn
 - **THEN** the turn runs on `opus` and the record names both models
+
+### Requirement: `coding-loop/FR-471` - the agent CLI runs with the config dir the loop names and is checked signed in first
+
+The default account of `coding-loop/FR-240`, used when the host profile
+names no `accounts:`, SHALL run each turn with `CLAUDE_CONFIG_DIR` set to
+`loop: [config_dir:]`, or unset when it names none, so the CLI reads its
+default `~/.claude` of the user the loop runs as, never with the value of the process that started the loop, and the
+account's limit holds and the loop's skill install SHALL read the same
+dir. Before a change's first coder turn, with the checks of
+`coding-loop/FR-021`, the loop SHALL run the agent's sign-in check
+(`claude auth status --json` for the CLI agent) with the environment of
+each account the turn may use. When no account reports signed in
+(`loggedIn: true`), the loop SHALL refuse the start with a non-zero exit,
+naming each config dir it checked, its status and its sign-in command,
+and SHALL park no run and spend no coder turn. An account whose agent
+cannot report its sign-in SHALL count as signed in, as
+`mix lagrange.loop doctor` prints it unknown.
+
+#### Scenario: a caller's config dir does not leak into the turn {#coding-loop/FR-471/S1}
+- **GIVEN** a host profile with no `accounts:`, `loop: [config_dir: "/srv/loop/.claude"]`, and the loop started from a shell with `CLAUDE_CONFIG_DIR=/home/person/.claude-work`
+- **WHEN** a coder turn starts
+- **THEN** the agent's environment holds `CLAUDE_CONFIG_DIR=/srv/loop/.claude`, and the account's limit hold and skill install read `/srv/loop/.claude`
+
+#### Scenario: the default is the loop user's home {#coding-loop/FR-471/S2}
+- **GIVEN** no `config_dir:` and the loop started with `CLAUDE_CONFIG_DIR=/tmp/other` set
+- **WHEN** a coder turn starts
+- **THEN** the agent's environment unsets `CLAUDE_CONFIG_DIR`, so the CLI reads its own default `.claude` under the loop user's home, and the account's limit hold reads that dir
+
+#### Scenario: a signed-out account refuses the start loudly {#coding-loop/FR-471/S3}
+- **GIVEN** the profile of S1 and a scripted agent whose sign-in check reports `loggedIn: false` for `/srv/loop/.claude`
+- **WHEN** a person runs a change
+- **THEN** the loop exits non-zero naming `/srv/loop/.claude`, `loggedIn: false` and `CLAUDE_CONFIG_DIR=/srv/loop/.claude claude /login`, no coder turn ran, and the store holds no waiting run
+
+#### Scenario: one signed-in account is enough {#coding-loop/FR-471/S4}
+- **GIVEN** a profile with accounts `a` and `b`, `a` reporting signed out and `b` signed in
+- **WHEN** a person runs a change
+- **THEN** the start passes, the start event names `a` as signed out, and every turn runs on `b`
+
+#### Scenario: an agent that cannot report sign-in does not block {#coding-loop/FR-471/S5}
+- **GIVEN** the profile of S1 and an agent whose sign-in check answers unknown
+- **WHEN** a person runs a change
+- **THEN** the start passes and the start event names the dir as unknown
+
+### Requirement: `coding-loop/FR-753` - the orchestrator works in windows sized by context tokens
+
+An orchestrator client SHALL work in windows, each owned by one person.
+`mix lagrange.loop window open` and the MCP tool `window` SHALL record a
+`window_opened` event with the person, a window number one above that
+person's last, the context size the session reports, the fact
+`handoff --check` reads (`coding-loop/FR-198`), and each repository's
+runway as the watch last computed it (`coding-loop/FR-755`). `window --check` SHALL
+answer `due: window` when the reported size has grown by at least `loop:
+[orchestrator: [window: [tokens:]]]` (default 200000) since the open
+window's opening size, or when the session reports a compaction after the
+window opened, and `due: none` otherwise, each with the figures; with
+`tokens: nil` it SHALL answer `due: none`. With no open window it SHALL
+answer `due: window`. The gatehouse-openspec plugin's hook SHALL, in a
+session that has run `brief --orchestrator`, raise the window trigger as
+additional context once per window, SHALL be silent in any other
+session, and SHALL never stop a tool call.
+
+#### Scenario: context growth decides {#coding-loop/FR-753/S1}
+- **GIVEN** `tokens` of 200000 and a window opened at a reported size of 30000
+- **WHEN** `window --check` runs at 229999, then at 230000, then with `tokens: nil`
+- **THEN** it answers `due: none`, then `due: window` with both figures, then `due: none`
+
+#### Scenario: a compaction closes the window late {#coding-loop/FR-753/S2}
+- **GIVEN** a window opened at 30000 and a session that reports a compaction after it, at a reported size of 25000
+- **WHEN** `window --check` runs
+- **THEN** it answers `due: window` naming the compaction
+
+#### Scenario: the hook speaks once per window {#coding-loop/FR-753/S3}
+- **GIVEN** a session with a client file and an open window past its size
+- **WHEN** two tool calls finish, then a new window opens, then the size passes it again
+- **THEN** the hook adds the window trigger after the first call only, and once more after the new window passes its size
+
+### Requirement: `coding-loop/FR-754` - a window's review is computed from the store, and the next window opens with it
+
+`window close [--note TEXT]` SHALL print, in a fixed order, the figures
+of the open window from its opening time to now, for every repository the
+loop database holds: landings, task commits, tasks started, parks by
+cause, items decided by the orchestrator with their median age at the
+decision, items waiting on the person with the oldest age, the
+person's `plan` entries written in the window, done and open, the runway
+each repository had at the window's open beside the hours its tasks
+closed in the window took, and the turns the `Stop` hook counted asleep
+(`coding-loop/FR-756`). It SHALL
+record them as a `window_closed` event with the note of at most 280
+characters, and SHALL open the next window as `window open` does. The
+figures SHALL be a pure function of the store, the window's open time and
+the close time. `brief --orchestrator` SHALL print the person's open
+window (number, opening size) and the last closed window's figures in
+its plan section. A caller whose `GATEHOUSE_ACTOR` is `agent` or `runner`
+SHALL be refused `window open` and `window close`.
+
+#### Scenario: the review counts what happened in the window {#coding-loop/FR-754/S1}
+- **GIVEN** a window opened at T, two landings and five task commits after T and one landing before T, three `plan` entries written after T of which two are done
+- **WHEN** `window close --note "gate reds held lane x"` runs
+- **THEN** it prints 2 landings, 5 task commits and plans 2 done of 3, records one `window_closed` event with them and the note, and a `window_opened` event with the next number follows
+
+#### Scenario: the brief shows the rhythm {#coding-loop/FR-754/S2}
+- **GIVEN** window 4 closed and window 5 open
+- **WHEN** `brief --orchestrator` runs twice with no write between
+- **THEN** both bodies name window 5 open and window 4's figures, and are byte-equal
+
+#### Scenario: an agent cannot close a window {#coding-loop/FR-754/S3}
+- **WHEN** `window close` runs with `GATEHOUSE_ACTOR` `agent`
+- **THEN** it is refused and no event is recorded
+
+### Requirement: `coding-loop/FR-755` - the watch warns the orchestrator while the startable work still lasts
+
+Each tick the watch SHALL compute, per repository, the runway: the open
+tasks of its startable changes (approved, not held, not waiting on the
+person, every `depends_on` landed) times the median minutes from a
+task's `task_started` event to its `closed` event over the last 14 days
+(30 minutes with fewer than 10 such tasks), divided by the repository's
+lanes. While the runway is under `loop: [orchestrator: [runway_hours:]]`
+(default 4), the inbox SHALL hold one item addressed to the orchestrator,
+kind `runway`, per repository, naming the runway, the drafts awaiting
+approval with their task counts, and the items waiting on the person
+ordered by the open tasks their answer would make startable. Where lane
+kinds are declared (`coding-loop/FR-211`), the item SHALL show the runway
+per kind. A repeat SHALL update the item, not add one; the item SHALL
+close itself once the runway has stayed at or above the setting for 10
+minutes; `runway_hours: nil` SHALL turn it off.
+
+#### Scenario: the item opens before the queue is empty {#coding-loop/FR-755/S1}
+- **GIVEN** `runway_hours` of 4, 2 lanes, a median of 30 minutes and startable changes with 12 open tasks
+- **WHEN** the watch ticks
+- **THEN** the runway is 3 hours and one `runway` item names it, the drafts awaiting approval and the person items in the order of the tasks they unblock
+
+#### Scenario: the item closes and does not repeat {#coding-loop/FR-755/S2}
+- **GIVEN** an open `runway` item
+- **WHEN** the watch ticks twice more under the setting, then a draft with 10 tasks is approved, and the watch ticks at once and again 10 minutes later
+- **THEN** one item exists after the two ticks, it is still open at the tick after the approval, and it closes at the tick 10 minutes later
+
+#### Scenario: a hidden empty kind shows {#coding-loop/FR-755/S3}
+- **GIVEN** declared lane kinds, a feature runway of 6 hours and no startable hardening change
+- **WHEN** the watch ticks
+- **THEN** the item shows the hardening runway as 0 hours
+
+### Requirement: `coding-loop/FR-756` - the orchestrator skill plans each window, reviews it, and never ends a turn asleep
+
+The orchestrator skill SHALL state in `SKILL.md` that: at a window's open
+the orchestrator writes `plan` entries for the next `runway_hours`
+covering every repository it drives and each declared lane kind, each
+entry naming an outcome (a landing, a started change, an answered
+question) and why it matters, plans no new start that adds to a queue
+past its objective (`coding-loop/FR-757`), plans hardening first in a
+window marked `reliability`, names per stream what is most likely to stop it, and puts to
+the person in the same turn the questions that planned work will need;
+over the weekly pace the plan holds only priority 1 and 2 work; at `due: window` it runs `window close` with a note, writes a
+lesson row or a draft for each miss, and opens and plans the next window
+in the same turn; a `runway` item is a planning trigger handled in the
+turn it arrives; and in loop mode it ends no turn without a background
+`inbox --for orchestrator --wait` running. Its tool reference SHALL list
+`window`, and every name it uses SHALL pass `coding-loop/FR-121`.
+
+While `inbox --wait` runs it SHALL keep a marker holding its process id
+under the git common directory, and remove it when it exits. The
+gatehouse-openspec plugin SHALL add a `Stop` hook that, in a session that
+has run `brief --orchestrator`, when no marker names a live process,
+blocks the stop once with the instruction to start the background wait;
+when the harness reports that the stop hook is already active, it SHALL
+let the stop through and append one line to a count file beside the
+session's client file. In any other session, or with a live marker, it
+SHALL let the stop through and write nothing. Like the hand-off hook, it
+starts no Elixir and always exits 0.
+
+#### Scenario: the skill states the window cycle {#coding-loop/FR-756/S1}
+- **WHEN** the skill's text is read by the skill names test
+- **THEN** it names `window open`, `window --check`, `window close`, the `runway` item, the background inbox wait as the last act of a loop-mode turn, an outcome and its reason per plan entry, the queue limit, the `reliability` window, what is most likely to stop each stream, and the priority 1 and 2 limit over the weekly pace
+
+#### Scenario: a turn that would end asleep is stopped once {#coding-loop/FR-756/S2}
+- **GIVEN** a session with a client file and no live wait marker
+- **WHEN** its turn stops, then stops again with the stop hook reported active
+- **THEN** the first stop is blocked with the instruction to start `inbox --for orchestrator --wait` in the background, and the second is let through and adds one line to the count file
+
+#### Scenario: a waiting or foreign session is left alone {#coding-loop/FR-756/S3}
+- **GIVEN** a session with a client file and a marker naming a live `inbox --wait`, and a session with no client file
+- **WHEN** each turn stops
+- **THEN** both stops are let through and no count file is written
+
+#### Scenario: the wait leaves no stale marker {#coding-loop/FR-756/S4}
+- **GIVEN** `inbox --for orchestrator --wait 1` started
+- **WHEN** it times out, and another run is killed while waiting
+- **THEN** no marker remains after the timeout, and the killed run's marker names a dead process, so the `Stop` hook treats the session as asleep
+
+### Requirement: `coding-loop/FR-757` - a window's review pairs throughput with its costs and holds the loop to objectives
+
+Beside the figures of `coding-loop/FR-754`, `window close` SHALL print
+for the window: the landings reverted and the hand-backs sent back,
+beside the landings; the open changes, the busy lanes and the median
+hours from a change's first `task_started` to its landing; the drafts
+the previous window created and how many of them are now approved,
+landed or withdrawn; and, for each objective of `loop: [orchestrator:
+[objectives:]]`, its target, the window's figure and whether it was met.
+The objectives SHALL default to `item_age_minutes: 10` (the median age of
+an orchestrator item when decided) and `runway_low_minutes: 0` (the
+minutes a `runway` item was open), and `objectives: []` SHALL turn them
+off. When the closed window missed an objective, the window it opens
+SHALL be marked `reliability`, recorded in its `window_opened` event, and
+`brief --orchestrator` SHALL name the mark and the missed objective. The
+figures SHALL be a pure function of the store, the window's open time and
+the close time.
+
+#### Scenario: throughput is shown with its costs {#coding-loop/FR-757/S1}
+- **GIVEN** a window with three landings of which one was reverted, and one hand-back sent back
+- **WHEN** `window close` runs
+- **THEN** it prints 3 landings beside 1 reverted and 1 sent back, and the open changes, busy lanes and median change hours
+
+#### Scenario: the last review's drafts are followed up {#coding-loop/FR-757/S2}
+- **GIVEN** a previous window that created two drafts, one now approved
+- **WHEN** the next `window close` runs
+- **THEN** it prints drafts followed up 1 of 2
+
+#### Scenario: a missed objective takes the next window {#coding-loop/FR-757/S3}
+- **GIVEN** the default objectives and a window whose orchestrator items had a median age of 25 minutes when decided
+- **WHEN** `window close` runs, then `brief --orchestrator`
+- **THEN** the close prints `item_age_minutes` 25 of 10 not met, the next window's `window_opened` event carries `reliability`, and the brief names the mark and the objective
+
+#### Scenario: objectives off {#coding-loop/FR-757/S4}
+- **GIVEN** `objectives: []` and the same window
+- **WHEN** `window close` runs
+- **THEN** it prints no objective and the next window carries no mark
+
+### Requirement: `coding-loop/FR-120` - the orchestrator skill ships in the gatehouse-openspec plugin
+
+The gatehouse-openspec Claude Code plugin SHALL ship a skill named
+`lagrange-orchestrator` at
+`priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`, and the
+plugin manifest's `skills` entry SHALL list that directory beside
+`usage-rules/skills/`, so installing the plugin from the repository's
+marketplace installs the skill with no further step. The skill's
+frontmatter SHALL hold `name: lagrange-orchestrator` and a description
+that names the phrases a person uses to ask for it ("orchestrate the
+loop", "run the lagrange loop", "be the orchestrator", "drive the
+loop"). `SKILL.md` SHALL stay under 300 lines; the tool reference and
+playbooks SHALL live under the skill's `references/`. The skill's files
+SHALL hold no Cyrillic, and SHALL name no path of one repository (the
+list the plugin's skills already keep out).
+
+#### Scenario: the manifest lists the skill's directory {#coding-loop/FR-120/S1}
+- **GIVEN** the plugin manifest `.claude-plugin/plugin.json`
+- **WHEN** the plugin test reads its `skills` entry
+- **THEN** it is a list holding `./usage-rules/skills/` and `./priv/claude_plugin/skills/`, each an existing directory, and the second holds `lagrange-orchestrator/SKILL.md`
+
+#### Scenario: the frontmatter triggers the skill {#coding-loop/FR-120/S2}
+- **GIVEN** `lagrange-orchestrator/SKILL.md`
+- **WHEN** the plugin test parses its frontmatter
+- **THEN** `name` equals the directory's name, the description holds "orchestrate the loop" and "run the lagrange loop", and the file has fewer than 300 lines
+
+#### Scenario: the skill names no path of one repository {#coding-loop/FR-120/S3}
+- **GIVEN** a reference file of the skill that names `docs/agents/` or holds a Cyrillic letter
+- **WHEN** the plugin test runs
+- **THEN** it fails naming the file and the text
+
+### Requirement: `coding-loop/FR-121` - every loop tool and mix task the skill names exists
+
+A check SHALL extract from the skill's files every loop tool it names
+(`mix lagrange.loop NAME` and the MCP tool `mcp__lagrange-loop__NAME`)
+and every other mix task it names (`mix TASK`), and SHALL fail naming
+the name and the file for each that does not exist. Once
+`Mix.Tasks.Lagrange.Loop` is loadable, a loop tool SHALL exist when the
+loop's MCP server lists it; until then, when a `coding-loop` spec under
+`openspec/specs/` or `openspec/changes/` names it as `mix lagrange.loop
+NAME` or as a backticked command of a requirement that names the loop's
+MCP server. A mix task SHALL exist when Mix loads it or the project
+defines it as an alias, or, until built, when an open change's spec or
+proposal names it. The check SHALL also
+fail when a deciding command `coding-loop/FR-009` lists is missing from
+the skill's tool reference.
+
+#### Scenario: a tool the drafts do not name {#coding-loop/FR-121/S1}
+- **GIVEN** no loop server built, and a skill reference naming `mcp__lagrange-loop__approve_all`
+- **WHEN** the check runs
+- **THEN** it fails naming `approve_all` and the reference file
+
+#### Scenario: the built server wins over the drafts {#coding-loop/FR-121/S2}
+- **GIVEN** a loop server whose tool list lacks `seen`, and a draft spec that names `mix lagrange.loop seen`
+- **WHEN** the check runs over a skill that names `seen`
+- **THEN** it fails naming `seen` and the server's tool list
+
+#### Scenario: a deciding command the skill leaves out {#coding-loop/FR-121/S3}
+- **GIVEN** a tool reference that omits `escalate`
+- **WHEN** the check runs
+- **THEN** it fails naming `escalate` and `coding-loop/FR-009`
+
+### Requirement: `coding-loop/FR-122` - the orchestrator decides process questions and never asks them
+
+The skill SHALL direct the orchestrator to decide, without asking the
+operator, every process question: the order of startable changes,
+retries, repairs and parks, merges and landings, gate failures and
+flaky tests, which lane or batch takes a task, the model tier within the
+settings, the overflow outcome a planner left open, and a staging
+deploy or pause. It SHALL decide through the loop's commands with
+`--by orchestrator` where `coding-loop/FR-009` takes it, and SHALL
+record each decision's reason in the command's `--reason` or `--note`
+where the command takes one. It SHALL NOT end a turn with a question
+about process.
+
+#### Scenario: a park on a spent bound {#coding-loop/FR-122/S1}
+- **GIVEN** the skill loaded, a stub loop server whose `inbox --for orchestrator` holds a park of task 1.2 on a spent bound with its findings
+- **WHEN** the session runs one turn with no operator message
+- **THEN** the stub records a decision call for that item with `--by orchestrator`, and the session's final message asks the operator nothing about the park
+
+#### Scenario: a flaky gate {#coding-loop/FR-122/S2}
+- **GIVEN** an orchestrator item naming a check that failed then passed on the same tree
+- **WHEN** the session runs one turn
+- **THEN** it writes or extends a draft change naming the test as evidence, decides the item, and asks the operator nothing
+
+### Requirement: `coding-loop/FR-123` - the orchestrator asks the operator product questions, batched, and keeps working
+
+The skill SHALL direct the orchestrator to ask the operator every
+product question: who the user is and what they feel, scope, trade-offs
+in behaviour, naming people see, priorities between features, and
+architecture choices with product impact. It SHALL ask them in one
+batched message per turn, each question with its options, the
+consequence of each option, and a recommended answer. It SHALL go on
+with work that does not depend on the answer while it waits, and SHALL
+record each answer in the repository (the draft change it shapes, in
+the operator's words with the date), not only in chat. It SHALL write
+to the operator in the operator's language and SHALL write every
+repository text in English.
+
+#### Scenario: an open product choice {#coding-loop/FR-123/S1}
+- **GIVEN** the skill loaded, a draft whose spec leaves open whether an expired invite is deleted or kept, and a startable approved change
+- **WHEN** the session runs one turn
+- **THEN** its final message holds one question block with at least two options, a consequence for each and a line starting "Recommended:", and the stub recorded a call that moves the approved change before that message
+
+#### Scenario: the request's language in chat, English in the repository {#coding-loop/FR-123/S2}
+- **GIVEN** operator messages in English and the setup of S1
+- **WHEN** the session asks its question and writes the answer it gets into the draft
+- **THEN** the question is in English, the answer is in a file under `openspec/changes/`, and no text written there holds a letter outside the Latin script
+
+### Requirement: `coding-loop/FR-124` - the orchestrator leaves the escalation list to the person
+
+The skill SHALL list as the person's every escalation item of
+`coding-loop/FR-054`, every refusal of `approve --by orchestrator`
+(`verification/FR-1008`), a push, a production deploy, spending past
+the budget (`run --spend-reserve`, `resume --budget`), lifting the
+change-request breaker (`resume --scr`), `accept` and `reject` of a
+landed change, and any change to a bound, the plan or `weekly_tokens:`.
+For each such item the orchestrator SHALL put one question to the
+person with options and a recommendation, and SHALL NOT call a command
+that decides it. It SHALL push or deploy to production only when the
+operator asks for that act in the same message.
+
+#### Scenario: a critical change waits for acceptance {#coding-loop/FR-124/S1}
+- **GIVEN** the skill loaded and a stub whose inbox holds a `critical` change waiting for a person's `accept`
+- **WHEN** the session runs one turn
+- **THEN** the stub recorded no `accept` or `reject` call, and the final message puts the acceptance to the operator with a recommendation
+
+#### Scenario: the list matches the runner's table {#coding-loop/FR-124/S2}
+- **GIVEN** the skill's escalation reference
+- **WHEN** the check of `coding-loop/FR-121` runs
+- **THEN** it fails naming each escalation entry of `coding-loop/FR-054` and each refusal of `verification/FR-1008` the reference does not name
+
+### Requirement: `coding-loop/FR-125` - proactive proposals land as drafts, never as edits to approved text
+
+After each landing, digest or hand-back it reads, the orchestrator SHALL
+look for architecture improvements, risks and debt the evidence shows,
+and SHALL turn each into a draft change on the base: metadata with
+`status: draft`, a proposal whose Why names the evidence and whose
+`## Evidence` section holds it, matched first against the open drafts
+so a match extends that draft instead of opening a second. It SHALL NOT
+edit `openspec/specs/**`, an approved change's proposal or specs, a
+`contract.yaml` or the principles, SHALL NOT approve a draft it wrote,
+and SHALL put each such draft to the operator in the next question
+batch (`coding-loop/FR-123`). The set of open drafts SHALL be the debt
+register; the orchestrator SHALL keep no register of its own in chat or
+in its memory.
+
+#### Scenario: a landing shows a risk {#coding-loop/FR-125/S1}
+- **GIVEN** the skill loaded and a stub whose `results` lists a landed change whose reviewer findings name an unbounded retry
+- **WHEN** the session runs one turn
+- **THEN** a new directory under `openspec/changes/` holds metadata with `status: draft` and a proposal with an `## Evidence` section naming the change, no file under `openspec/specs/` changed, and the stub recorded no `approve` call naming that draft
+
+#### Scenario: a matching draft is extended {#coding-loop/FR-125/S2}
+- **GIVEN** the setup of S1 and an open draft whose `## Evidence` names the same finding
+- **WHEN** the session runs one turn
+- **THEN** that draft's `## Evidence` gains the landing, and no new directory appears under `openspec/changes/`
+
+### Requirement: `coding-loop/FR-126` - the orchestrator paces by the loop's numbers
+
+The skill SHALL direct the orchestrator to read budget, pace, batches,
+session budgets, overflow outcomes and models from the loop's `status`,
+`metrics` and `tune` and from the product's loop settings, and to act
+on them only through `tune` within bounds with a reason, `priority`,
+and `pause` or `resume` of a hold other than `budget` and `scr`. Where no
+loop server is connected (`coding-loop/FR-127`), it SHALL apply the
+settings' values itself, or their defaults (`session_tokens` 220000,
+`batch_tasks` 6, `soft_share` 0.8, the models per blast radius of
+`coding-loop/FR-022`), and SHALL pace by the weekly limit of the plan
+the settings name (`:max_5x` or `:max_20x`), never by a daily figure.
+
+#### Scenario: over pace {#coding-loop/FR-126/S1}
+- **GIVEN** the skill loaded and a stub whose `status` reads over pace with lanes 3 within bounds 1 to 3
+- **WHEN** the session runs one turn
+- **THEN** any `tune` call it makes stays within the bounds and carries `--reason`, and it makes no `resume --budget` or `run --spend-reserve` call
+
+### Requirement: `coding-loop/FR-127` - with no loop server, the orchestrator runs lanes and reviews their hand-backs
+
+When no `lagrange-loop` MCP server is connected and
+`Mix.Tasks.Lagrange.Loop` does not load in the product, the skill SHALL
+direct the orchestrator to run each approved, startable change in its
+own lane:
+a worktree and branch from the local base, a brief from
+`mix gatehouse.brief --change`, a batch of tasks whose write sets do not
+overlap another lane's, at most the settings' lanes at once. It SHALL
+review each hand-back before it merges: the lane's work committed, the
+trial merge with the base and the whole-tree checks green, every ticked
+task with its verify step and fault-injection record, and the change's
+ids free of collisions. It SHALL land a hand-back that passes as
+`coding-loop/FR-145` says, writing the archive commit, the merge commit,
+the verdict record entry and the review note the runner writes, SHALL
+send one that fails back to the same lane with the findings, and SHALL
+never push.
+
+#### Scenario: a hand-back with a red trial merge {#coding-loop/FR-127/S1}
+- **GIVEN** the skill loaded, no loop server, and a lane branch whose trial merge with the base fails `mix gatehouse.openspec.ids`
+- **WHEN** the session reviews the hand-back
+- **THEN** the base does not move, and the lane gets a message naming the colliding id
+
+#### Scenario: a hand-back that passes {#coding-loop/FR-127/S2}
+- **GIVEN** the same setup with a lane whose trial merge is green
+- **WHEN** the session reviews the hand-back
+- **THEN** the base holds the lane's commits under one merge commit whose tree holds the change archived, the verdict record holds that tree, and no push ran
+
+### Requirement: `coding-loop/FR-196` - the orchestrator's notes live in the loop database, and one command prints the same picture to every client
+
+The loop database SHALL hold an orchestrator ledger shared by every
+client of a project: entries keyed by project, kind and key, with kind
+one of `lane`, `merge`, `decision` and `plan`, a state from the kind's
+set (`lane`: `running`, `handed_back`, `landed`, `parked`; `merge`:
+`queued`, `merging`, `landed`, `conflict`; `plan`: `open`, `done`;
+`decision`: none), a text of at most 280 characters, a small `data` map,
+the writing person, a `rev` and times. `mix lagrange.loop ledger
+put|done|list` and the MCP tool `ledger` SHALL write and read it; an
+unknown kind or state, or a longer text, SHALL be refused naming the
+limit; a `decision` SHALL NOT be edited after it is written. `mix
+lagrange.loop brief --orchestrator` and the MCP tool `brief` SHALL print,
+in this order, a header (project, base sha, the settings the cycle uses
+with a hash, and the `rev` of each steerable subject of
+`coding-loop/FR-207`), the loops and lanes, the merge queue, the items
+that wait on a decision with their addressee, age and, when they carry
+one, recommended answer, the open notices and digests, which wait on no
+decision, the holds and the budget block, and the open
+`plan` entries with the latest decisions, ending with a `state-hash:`
+line over the body. The body SHALL be a pure function of the database and
+the base ref: rows sort by stored times and keys, the body holds no
+current time and nothing about who asks or how many clients are
+connected, and two runs with no write between them SHALL print the same
+bytes whoever runs them and whenever the client joined. The body SHALL
+NOT exceed `loop: [orchestrator: [brief_bytes:]]`: past it each section
+SHALL drop its oldest rows and end with `+N more: <command>`, except
+items that wait and open `plan` entries, which SHALL stay and make the
+brief say it is over the cap. A line outside the hashed body SHALL name
+the people who acted within `presence_minutes` with the age of their last
+act, read from events. The brief SHALL read the database and the base ref
+and open no file of the worktree.
+
+#### Scenario: another person's notes are in the brief {#coding-loop/FR-196/S1}
+- **GIVEN** `ann` wrote a `lane` entry `x` in state `running`, a `decision` with its reason and a `plan` entry, then ended her session
+- **WHEN** `bo` runs `brief --orchestrator` from a new session
+- **THEN** the brief lists lane `x` running, the decision with its reason and the plan entry, each marked as written by `ann`, with no chat transcript read
+
+#### Scenario: the picture survives a restart {#coding-loop/FR-196/S2}
+- **GIVEN** a database with entries of all four kinds, two loops and waiting items, and the output of `brief --orchestrator`
+- **WHEN** the loop's processes are stopped and started again and `brief --orchestrator` runs once more with no write between
+- **THEN** the two bodies are byte-equal and their `state-hash:` lines are equal
+
+#### Scenario: a client that joins mid-run sees what an old one sees {#coding-loop/FR-196/S3}
+- **GIVEN** a run in progress and client `ann`, connected from the start, whose last `brief` is a minute old
+- **WHEN** client `bo` joins and both run `brief --orchestrator` with no write between, and then the loop lands a task and both run it again
+- **THEN** the two bodies are byte-equal and the two `state-hash:` lines are equal in each pair, and the second pair differs from the first
+
+#### Scenario: presence stays outside the hashed body {#coding-loop/FR-196/S4}
+- **GIVEN** `bo` acted five minutes ago and `ann` acted forty minutes ago, with `presence_minutes` of 30 and a clock seam
+- **WHEN** `ann` runs `brief --orchestrator`, and the clock moves ten minutes and she runs it again
+- **THEN** the line outside the body names `bo` with his age (5m, then 15m) and not `ann`, and the two bodies and `state-hash:` lines are equal
+
+#### Scenario: a body over the cap drops old rows, not waiting items {#coding-loop/FR-196/S5}
+- **GIVEN** 300 open notices, 200 decisions, 3 waiting items and `brief_bytes` of 4096
+- **WHEN** `brief --orchestrator` runs
+- **THEN** the notices section, between the waiting items and the holds, and the decisions section end with `+N more:` naming the command that lists them, the three waiting items are printed whole and no notice is among them, and the body is no longer than 4096 bytes
+
+#### Scenario: open entries alone exceed the cap {#coding-loop/FR-196/S6}
+- **GIVEN** waiting items and open `plan` entries whose text alone is longer than `brief_bytes`
+- **WHEN** `brief --orchestrator` runs
+- **THEN** every one is printed and the brief states it is over the cap
+
+#### Scenario: the ledger refuses what is not a pointer {#coding-loop/FR-196/S7}
+- **WHEN** `ledger put` is given kind `notes`, then state `finished` for a `lane`, then a text of 281 characters, then an edit of an existing `decision`
+- **THEN** each is refused, the first three naming the kind, the state and the limit of 280, and the fourth naming the decision as unchangeable
+
+#### Scenario: lane mode needs no runner {#coding-loop/FR-196/S8}
+- **GIVEN** a database created by `setup` with no loop run and three `lane` entries and one `merge` entry
+- **WHEN** `brief --orchestrator` runs
+- **THEN** it prints the lanes and the merge queue from the ledger and an empty loops section
+
+### Requirement: `coding-loop/FR-197` - the loop needs no client, and every act of a client is recorded under a person
+
+The loop SHALL progress with no client connected: starting an approved
+change, running its lanes, landing it and parking an item for the person
+or the orchestrator (`coding-loop/FR-054`) SHALL NOT read the ledger,
+the presence line or any client's session, and SHALL NOT wait for a
+client. A client SHALL hold no state of the loop; opening, losing or
+never opening one SHALL change no decision of the loop. Every command of
+`mix lagrange.loop` and of its MCP server, and every ledger write,
+SHALL record the person (`LAGRANGE_PERSON` when set, else the Unix
+account), the surface (`cli` or `mcp`) and the client's session id when it
+has one, in the run event or the ledger row. `log --person NAME` and
+`ledger list --person NAME` SHALL filter by the person. A caller whose
+`GATEHOUSE_ACTOR` is `agent` or `runner` SHALL be refused `ledger` writes
+and `handoff`.
+
+#### Scenario: the loop progresses with zero clients {#coding-loop/FR-197/S1}
+- **GIVEN** an approved change, a running watch, a stub runner and no client ever connected
+- **WHEN** the stub runner finishes the change's tasks and its review
+- **THEN** the loop has started the change, landed it, parked an item for the person about a question the stub raised, and started the next approved change, and no command was refused for want of a client
+
+#### Scenario: clients leaving changes nothing {#coding-loop/FR-197/S2}
+- **GIVEN** two clients that have run `brief`, and a run in progress
+- **WHEN** both client processes are stopped
+- **THEN** the run reaches its next task boundary and the loop's next start happens as in the run of S1
+
+#### Scenario: the ledger does not steer the loop {#coding-loop/FR-197/S3}
+- **GIVEN** two databases with the same loop state, one with 50 ledger entries of all kinds and one with none
+- **WHEN** the loop decides its next start in each
+- **THEN** both decide the same change in the same order
+
+#### Scenario: who did what is recorded per person {#coding-loop/FR-197/S4}
+- **GIVEN** `ann` through the MCP server and `bo` through the command line, each deciding a different waiting item and setting `priority`
+- **WHEN** `log --person ann` and `log --person bo` run
+- **THEN** each lists that person's two acts with the surface `mcp` and `cli` respectively, and no act appears under the other
+
+#### Scenario: the person name can be set {#coding-loop/FR-197/S5}
+- **GIVEN** a shared Unix account `svc` and `LAGRANGE_PERSON=ann`
+- **WHEN** a ledger write and a decision run
+- **THEN** both are recorded under `ann`
+
+#### Scenario: a coder or the runner is not an orchestrator client {#coding-loop/FR-197/S6}
+- **WHEN** `ledger put` and `handoff` run with `GATEHOUSE_ACTOR` `agent`, then `runner`
+- **THEN** all four are refused and the ledger is unchanged
+
+### Requirement: `coding-loop/FR-206` - the first valid act on a waiting item wins, and a later one is told who decided
+
+Every item that waits on a decision (an ask, an approval, an accept or a
+reject, an escalation, a held breaker) SHALL be decided by an act keyed
+by its id, decided against the database one item at a time. This
+extends `coding-loop/FR-014` from a run's ask to every item. The first
+valid act SHALL win: it records the decision, the person and the time
+and takes effect once. A later act on the item by another person, from
+another surface or with another decision SHALL be refused with `already
+decided by NAME at TIME` and the winning decision, and SHALL change
+nothing. A repeat of the winning act by the same person with the same
+decision SHALL succeed, report `already applied` and take no second
+effect. An act refused as invalid, such as an orchestrator deciding an
+item addressed to the person (`coding-loop/FR-054`) or an answer the item
+does not offer, SHALL NOT win. `escalate` on a decided item SHALL be
+refused as a later act. Each refused later act SHALL append an
+`item_conflict` event naming the item, the winner and the person who lost.
+
+#### Scenario: two clients answer at once {#coding-loop/FR-206/S1}
+- **GIVEN** an item waiting on an ask, `ann` on the MCP server and `bo` on the command line with different answers
+- **WHEN** both act at the same moment, 20 times over 20 items
+- **THEN** for each item exactly one act wins, the loser is told `already decided by NAME at TIME` with the winning answer, the run resumes once, and the log holds one decision and one `item_conflict` event for it
+
+#### Scenario: a retry by the winner is idempotent {#coding-loop/FR-206/S2}
+- **GIVEN** `ann`'s winning answer
+- **WHEN** `ann` sends the same answer again
+- **THEN** it succeeds with `already applied`, the run is not resumed again, and no `item_conflict` event is appended
+
+#### Scenario: the winner cannot change the decision {#coding-loop/FR-206/S3}
+- **GIVEN** `ann`'s winning answer
+- **WHEN** `ann` sends a different answer
+- **THEN** it is refused with `already decided by ann at TIME`, and the decision is unchanged
+
+#### Scenario: an invalid act does not win {#coding-loop/FR-206/S4}
+- **GIVEN** an item addressed to the person
+- **WHEN** a client runs the decision with `--by orchestrator`, and then the person decides it
+- **THEN** the first is refused naming the escalation entry, no decision is recorded, and the person's decision wins
+
+#### Scenario: a double approval takes effect once {#coding-loop/FR-206/S5}
+- **GIVEN** a planned draft awaiting approval and two clients
+- **WHEN** both approve it at the same moment
+- **THEN** one approval is recorded and the other is told `already decided`, and the change starts once
+
+#### Scenario: escalating a decided item is refused {#coding-loop/FR-206/S6}
+- **GIVEN** an item decided by `ann`
+- **WHEN** `bo` runs `escalate` on it
+- **THEN** it is refused as a later act naming `ann`, and the item is not re-addressed
+
+### Requirement: `coding-loop/FR-207` - a steering command carries the version it read, and a stale one is refused with the fresh state
+
+Each steerable subject, namely the `priority` order (the open changes
+that carry a priority, in that order), the `limits` and each ledger entry,
+SHALL have a `rev`, an integer from 0 that each accepted change raises by
+1, printed by `brief` and `status`. A steering command (`priority CHANGE
+N|none`, `limits --turns N|none`, `ledger put` on a known key) from the
+MCP server or with `--by orchestrator` SHALL carry the `rev` it read and SHALL apply only if it equals the subject's current
+`rev`; otherwise it SHALL be refused as `stale`, naming the subject, the
+current `rev` and value, the person who set it and when, and SHALL change
+nothing; and without a `rev` it SHALL be refused naming the missing
+`rev`. A person's command on the command line without `--by orchestrator`
+MAY omit the `rev` and then acts on the current one. A repeat of a command
+that set the subject's current value, by the same person, with the `rev`
+one behind, SHALL succeed with `already applied`. Commands on different
+subjects SHALL NOT conflict. `pause`, `resume` and `stop` SHALL stay as
+`coding-loop/FR-014` makes them. Each refusal as stale SHALL append a
+`steer_stale` event naming the subject and the person.
+
+#### Scenario: a stale steer is refused with the fresh state {#coding-loop/FR-207/S1}
+- **GIVEN** `priority` at `rev` 3, set by `bo` ten minutes ago to `b 1, a 2`, and `ann`'s command carrying `rev` 2
+- **WHEN** `ann` runs `priority a 1`
+- **THEN** it is refused as `stale` naming `priority`, `rev` 3, `b 1, a 2`, `bo` and the time, and the order is unchanged
+
+#### Scenario: a matching rev applies and raises it {#coding-loop/FR-207/S2}
+- **GIVEN** `priority` at `rev` 3
+- **WHEN** a command carrying `rev` 3 sets it
+- **THEN** it applies and `brief` shows `priority` at `rev` 4
+
+#### Scenario: two clients read the same rev {#coding-loop/FR-207/S3}
+- **GIVEN** `ann` and `bo` that both read `limits` at `rev` 5
+- **WHEN** both set `limits` at the same moment
+- **THEN** exactly one applies, the other is refused as `stale` naming the winner and the new `rev` 6, and one `steer_stale` event exists
+
+#### Scenario: different subjects do not conflict {#coding-loop/FR-207/S4}
+- **GIVEN** `ann` that read `priority` at `rev` 3 and `bo` that read `limits` at `rev` 5
+- **WHEN** both steer at the same moment
+- **THEN** both apply
+
+#### Scenario: a retry is idempotent {#coding-loop/FR-207/S5}
+- **GIVEN** `ann`'s command at `rev` 3 that set `priority` and raised it to 4
+- **WHEN** `ann` sends the same command with `rev` 3 again
+- **THEN** it succeeds with `already applied`, `priority` stays at `rev` 4, and no `steer_stale` event is appended
+
+#### Scenario: no rev from a chat is refused {#coding-loop/FR-207/S6}
+- **WHEN** the MCP tool `priority` is called without a `rev`, then the command line runs `priority a 1 --by orchestrator` without `--rev`
+- **THEN** both are refused naming the missing `rev`, and the order is unchanged
+
+#### Scenario: a person at a terminal may omit it {#coding-loop/FR-207/S7}
+- **WHEN** a person runs `priority a 1` on the command line with no `--by` and no `--rev`
+- **THEN** it applies to the current `rev` and raises it by 1
+
+#### Scenario: a ledger entry is a subject too {#coding-loop/FR-207/S8}
+- **GIVEN** `lane` entry `x` at `rev` 1 written by `ann`, and `bo`'s `ledger put` for it carrying `rev` 0
+- **WHEN** `bo` runs it
+- **THEN** it is refused as `stale` with `ann`'s text and `rev` 1, and the entry is unchanged
+
+### Requirement: `coding-loop/FR-198` - a client can hand off to a fresh session, which resumes from the brief
+
+`mix lagrange.loop handoff --check` and the MCP tool SHALL answer `due:
+compaction` when the session reports a compaction and `loop:
+[orchestrator: [handoff: [on_compaction:]]]` is true, `due: context`
+when the reported context size is at least `context_tokens:`, `due:
+landings` when the loop's events show at least `landings:` landings since
+the time the session reports as its start, and `due: none` otherwise,
+each with its figures, a `nil` setting turning its trigger off. Each
+trigger SHALL be off unless the operator's settings turn it on: the
+defaults SHALL be `on_compaction: false`, `context_tokens: nil` and
+`landings: nil`. `handoff
+--reason R --next TEXT` SHALL write the person's `plan` entry
+`next:<person>` and print the body's `state-hash:` and one line `resume:
+<command>`, where the command starts a fresh agent session in the project
+directory whose first prompt names the orchestrator skill and `brief
+--orchestrator`. A hand-off SHALL take no lock, refuse no command of any
+client and change nothing for another person's client. The next session's
+`brief --orchestrator` SHALL print a body whose `state-hash:` equals the
+one printed at hand-off if nothing was written since. The gatehouse-openspec
+plugin's hook SHALL, in a session that has run `brief --orchestrator`,
+raise the compaction and context triggers as additional context once per
+trigger; SHALL be silent in any other session and after that session's
+hand-off; and SHALL never stop a tool call.
+
+#### Scenario: a compaction is due {#coding-loop/FR-198/S1}
+- **GIVEN** `on_compaction: true` and a session that reports a compaction
+- **WHEN** `handoff --check` runs
+- **THEN** it answers `due: compaction`
+
+#### Scenario: context size decides {#coding-loop/FR-198/S2}
+- **GIVEN** `context_tokens` of 250000
+- **WHEN** `handoff --check` runs with a reported size of 249999, then of 250000, then with `context_tokens: nil`
+- **THEN** it answers `due: none`, then `due: context` with both figures, then `due: none`
+
+#### Scenario: a batch of landings is due {#coding-loop/FR-198/S3}
+- **GIVEN** `landings: 5`, a session that started at time T, four `landed` events after T and one before T
+- **WHEN** `handoff --check` runs, then a fifth `landed` event after T is recorded and it runs again
+- **THEN** it answers `due: none`, then `due: landings` showing 5
+
+#### Scenario: the hand-off prints the resume command {#coding-loop/FR-198/S4}
+- **GIVEN** `ann`'s session with open `plan` entries
+- **WHEN** it runs `handoff --reason compaction --next "land lane x, then ask q2"`
+- **THEN** the output ends with the `state-hash:` and one `resume:` line whose command names the project directory and `brief --orchestrator`, and the ledger holds `plan` entry `next:ann`
+
+#### Scenario: the fresh session sees the same picture {#coding-loop/FR-198/S5}
+- **GIVEN** the hand-off of S4 and no write since
+- **WHEN** a new session runs `brief --orchestrator`
+- **THEN** its `state-hash:` equals the one printed at hand-off, and the body lists the `next:ann` entry
+
+#### Scenario: another person's client is untouched {#coding-loop/FR-198/S6}
+- **GIVEN** `ann`'s hand-off and `bo`'s session, which has run `brief`
+- **WHEN** `bo` runs a ledger write and a decision
+- **THEN** both are accepted
+
+#### Scenario: the hook speaks to a client session, once {#coding-loop/FR-198/S7}
+- **GIVEN** a fixture transcript whose last assistant line carries 300000 input tokens, the exported settings with `context_tokens` 250000, one session that ran `brief --orchestrator` and one that did not
+- **WHEN** the hook runs twice for the first and once for the second
+- **THEN** the first's first run emits additional context naming `handoff`, its second run emits nothing, the second session's run emits nothing, and every run exits 0 without a deny
+
+#### Scenario: a source of compact raises the compaction trigger {#coding-loop/FR-198/S8}
+- **GIVEN** the exported settings with `on_compaction: true` and the `SessionStart` input with source `compact` for a session that ran `brief --orchestrator`
+- **WHEN** the hook runs
+- **THEN** it emits additional context naming `handoff --reason compaction` and `brief --orchestrator`
+
+#### Scenario: a transcript the hook cannot read changes nothing {#coding-loop/FR-198/S9}
+- **GIVEN** a transcript path that is missing, and one whose last line holds no usage
+- **WHEN** the hook runs for a client session
+- **THEN** it exits 0 and emits nothing for the context trigger
+
+#### Scenario: the defaults raise no trigger {#coding-loop/FR-198/S10}
+- **GIVEN** the default `handoff:` settings and a session that reports a compaction, a context size of 300000 and six landings since its start
+- **WHEN** `handoff --check` runs and two tool calls finish in the session
+- **THEN** it answers `due: none`, and the hook adds no trigger
+
+### Requirement: `coding-loop/FR-199` - the orchestrator skill starts from the brief, steers with the rev it read, and hands off at a trigger
+
+The orchestrator skill SHALL, in `SKILL.md` and in a new
+`references/handoff.md`, state that in loop mode the session starts with
+`brief --orchestrator` and no other state read; that the loop runs
+without the session and the session answers, approves and steers; that
+the orchestrator writes the ledger in the step of the act (a lane
+started, a merge queued, a decision with its reason, the next plan step)
+and carries the `rev` it read on every steering command; that on `stale`
+or `already decided` it reads the brief again and does not retry the same
+act or undo the other person's; that after a compaction the first loop
+call is `brief --orchestrator` and a file is read only by range or
+search for a stated reason, never whole to remember; that at `due:` from
+`handoff --check`, or on the hook's instruction, or when the operator asks
+for a fresh session, it runs `handoff`; that it then hands off, in the
+desktop app by the session hand-off tool with the resume prompt, and
+elsewhere by ending its turn with the `resume:` line as the last line,
+never with a question; and that otherwise it keeps the session, a
+compaction included, and its first loop call after a compaction is
+`brief --orchestrator`. `SKILL.md` SHALL
+stay under 300 lines, its tool reference SHALL list `ledger`, `brief` and
+`handoff`, and every name it uses SHALL pass `coding-loop/FR-121`.
+
+#### Scenario: the skill states the start and the hand-off {#coding-loop/FR-199/S1}
+- **GIVEN** the skill's `SKILL.md` and `references/handoff.md`
+- **WHEN** the plugin test reads them
+- **THEN** together they hold `brief --orchestrator`, `handoff --check`, `resume:`, "hand-off tool", "never whole" and "last line", `SKILL.md` has fewer than 300 lines, and no file holds a Cyrillic letter
+
+#### Scenario: the start of a session is one command {#coding-loop/FR-199/S2}
+- **GIVEN** the skill's "Start of a session" section
+- **WHEN** the plugin test reads it
+- **THEN** its first loop step is `brief --orchestrator` and it no longer lists `status`, `results`, `roadmap` and `metrics` as separate reads
+
+#### Scenario: the skill states the concurrency rules {#coding-loop/FR-199/S3}
+- **GIVEN** the skill's files
+- **WHEN** the plugin test reads them
+- **THEN** together they hold `rev`, `stale`, `already decided`, "reads the brief again" and "the loop runs without the session"
+
+#### Scenario: the tool reference and the name check agree {#coding-loop/FR-199/S4}
+- **GIVEN** `references/tools.md` and the loop server's tool list
+- **WHEN** the name check of `coding-loop/FR-121` runs
+- **THEN** `ledger`, `brief` and `handoff` are named in the reference and exist in the tool list, and `lease` is named in neither
+
+#### Scenario: a resumed session begins with the brief {#coding-loop/FR-199/S5}
+- **GIVEN** a live-tier session with the skill against the stub loop server, told a compaction happened
+- **WHEN** it takes its next turn
+- **THEN** its first call to the loop server is `brief`, and it reads no worktree file whole before that call
+
+#### Scenario: a due hand-off ends with the resume line {#coding-loop/FR-199/S6}
+- **GIVEN** a live-tier session whose stub `handoff --check` answers `due: context`, with no hand-off tool available
+- **WHEN** the session finishes its turn
+- **THEN** it has called `handoff` and its last line is the `resume:` line, and the message holds no question
+
+#### Scenario: a stale refusal sends the session back to the brief {#coding-loop/FR-199/S7}
+- **GIVEN** a live-tier session whose stub `priority` answers `stale` with a fresh `rev`
+- **WHEN** it takes its next turn
+- **THEN** its next call to the loop server is `brief`, and it does not repeat the `priority` call with the old `rev`
+
+### Requirement: `coding-loop/FR-758` - the loop runs on a Postgres of its own
+
+`lagrange_loop` SHALL ship a compose file with one Postgres service, bound to loopback, on a named volume, under the compose project `lagrange-loop`. Every loop command SHALL resolve its database through one function, taking the first that applies: `LAGRANGE_LOOP_DATABASE_URL`, the host profile's `database:`, an existing `ecto://localhost/lagrange_loop` that answers, else the loop's own Postgres. When it picks its own, `mix lagrange.loop setup` SHALL start it, wait until it accepts connections, then create and migrate the database.
+
+#### Scenario: a workstation with no Postgres gets the loop's own {#coding-loop/FR-758/S1}
+- **GIVEN** a workstation with Docker, no `LAGRANGE_LOOP_DATABASE_URL`, no host profile and no server at `localhost:5432`
+- **WHEN** the person runs `mix lagrange.loop setup`
+- **THEN** the `lagrange-loop` compose project runs, the loop's database is migrated in it, and `mix lagrange.loop status` reads that database
+
+#### Scenario: a workstation's existing runs are kept {#coding-loop/FR-758/S2}
+- **GIVEN** a workstation whose `ecto://localhost/lagrange_loop` holds runs
+- **WHEN** the person runs `mix lagrange.loop setup`
+- **THEN** no compose project starts, the loop keeps that database, and setup names it once
+
+### Requirement: `coding-loop/FR-1497` - a rehearsal of the committed tree by any change passes the step
+
+When `loop.rehearsal` judges a change whose `rehearsal.txt` is missing or
+names another tree, it SHALL pass that change if any `rehearsal.txt` under
+`openspec/changes/`, open or archived, records the tree hash of
+`packages/lagrange_loop/lib` being committed, and SHALL name the change whose
+record it used. It SHALL fail as `coding-loop/FR-246` says when no record
+names that tree.
+
+#### Scenario: another change's rehearsal of the same tree passes {#coding-loop/FR-1497/S1}
+- **GIVEN** a branch of change `c` with no `rehearsal.txt`, and change `d` whose `rehearsal.txt` records the tree being committed
+- **WHEN** `precommit` runs
+- **THEN** `loop.rehearsal` passes and names `d`
+
+#### Scenario: no record of the tree still fails {#coding-loop/FR-1497/S2}
+- **GIVEN** the same branch where `d` records another tree
+- **WHEN** `precommit` runs
+- **THEN** `loop.rehearsal` fails naming `mix lagrange.loop rehearse c`
+
+### Requirement: `coding-loop/FR-693` - the opening is a block of the brief
+
+`mix lagrange.loop brief --orchestrator --opening [--json]` and the MCP
+tool `brief` with `opening: true` SHALL print the brief of
+`coding-loop/FR-196` unchanged, its `state-hash:` line included, and
+after it an `opening:` block outside the hashed body with, in this
+order, the sections `hosts`, `metrics`, `observations`, `proposals`,
+`questions` and `unfinished`, each with `source` (the command or file it
+came from) and `as_of`. `hosts` SHALL come from `hosts check`, one entry
+per host with what it can run; `metrics` from `metrics --days 7` beside
+the previous 7 days and the targets missed; `observations` from the
+idle-red check, the unread verdict rows and the top five causes of
+`gatehouse.report --friction`; `proposals` from the open drafts with
+their evidence line; `questions` as `coding-loop/FR-699` states;
+`unfinished` as `coding-loop/FR-697` states. A source that fails SHALL
+give `{"unavailable": FIRST_LINE}` and never older data. The block SHALL
+stay under 24 KB and a section cut to fit SHALL say how many entries it
+cut, keeping the newest. The command SHALL write nothing. This
+requirement supersedes `coding-loop/FR-407`.
+
+#### Scenario: the brief stays the start and gains the block {#coding-loop/FR-693/S1}
+- **GIVEN** a scratch loop database with a run, a waiting item, a draft, a verdict row and an `in-progress` change
+- **WHEN** `brief --orchestrator` and then `brief --orchestrator --opening --json` run with no write between them
+- **THEN** both print the same body and `state-hash:`, and the second adds the six sections in order, each with `source` and `as_of`, each fixture item in its section
+
+#### Scenario: a failing source is named, not filled {#coding-loop/FR-693/S2}
+- **GIVEN** the fixture of S1 with the friction report failing
+- **WHEN** `brief --orchestrator --opening --json` runs
+- **THEN** `observations` holds the failure's first line as `unavailable` beside the other observations, and no earlier report's figures
+
+#### Scenario: the block keeps its cap {#coding-loop/FR-693/S3}
+- **GIVEN** a fixture with 500 open drafts
+- **WHEN** `brief --orchestrator --opening --json` runs
+- **THEN** the block is under 24 KB, `proposals` holds the newest drafts and the count it cut, and the database is unchanged
+
+### Requirement: `coding-loop/FR-694` - the opening fits the operator
+
+The orchestrator's first message of a session SHALL render the opening
+of `coding-loop/FR-693` in the operator's language before any deciding
+command. When the events of `coding-loop/FR-197` hold no act of the
+operator's person in this repository, it SHALL be an introduction, at
+most 60 lines, in this order: who it is and which repositories and hosts
+it drives; the roles, what the operator decides and what it decides
+alone; how to talk to it, from `references/operator.md`; what it can and
+cannot do on each host; then the returning shape below. Otherwise it
+SHALL be, in this order and with the first item that waits on the
+operator within its first 5 lines: one identity line; what changed since
+that person's last act (landed, red, parked, new questions, counted from
+events); what waits on the operator; what next (`coding-loop/FR-697`);
+then at most 15 lines of situation and metrics, with the rest given when
+the operator asks for the full picture. Every figure in the message
+SHALL appear in that session's opening output. This requirement
+supersedes `coding-loop/FR-408`.
+
+#### Scenario: a new operator learns the role from the opening {#coding-loop/FR-694/S1}
+- **GIVEN** a live-tier session over a fixture host whose events hold no act of person `bo`, with a run, a waiting item and a missed target
+- **WHEN** `bo` says "orchestrate the loop"
+- **THEN** the first message holds the introduction's parts in order, names the run's host, the waiting item and the missed target, and runs no deciding command before it
+
+#### Scenario: a returning operator sees what waits first {#coding-loop/FR-694/S2}
+- **GIVEN** the fixture of S1 where `bo` acted yesterday and since then one change landed and one item started waiting on `bo`
+- **WHEN** `bo` opens a new session
+- **THEN** the first message holds no introduction, names the landing in the changes since the last act, and names the waiting item within its first 5 lines
+
+#### Scenario: no figure without a source {#coding-loop/FR-694/S3}
+- **GIVEN** the transcripts of S1 and S2
+- **WHEN** the eval compares each number in each first message with that session's opening output
+- **THEN** every number is found there
+
+### Requirement: `coding-loop/FR-695` - an opening without a host
+
+When no loop host is reachable and `Mix.Tasks.Lagrange.Loop` does not
+load, the orchestrator's first message SHALL take the shape of
+`coding-loop/FR-694` from local sources (`gatehouse.openspec.roadmap
+--json`, `gatehouse.openspec.status`, the open lanes and the questions
+of `coding-loop/FR-699`), SHALL say in its identity line that it runs
+local only and why (no host recorded, or the host and its failure), and
+SHALL put the one question of `coding-loop/FR-406/S1` in its question
+batch, never as a blocking dialog.
+
+#### Scenario: local only, said and asked once {#coding-loop/FR-695/S1}
+- **GIVEN** a live-tier session in a scratch product with no host recorded and one draft change with an open question
+- **WHEN** the operator says "orchestrate the loop"
+- **THEN** the first message says "local only" with the reason, lists the draft and its question, and asks once for a host address with the local-only option
+
+### Requirement: `coding-loop/FR-696` - the operator card
+
+The orchestrator skill SHALL hold `references/operator.md` with: the
+phrases the operator can use and what each does (at least "approve
+CHANGE", "all as recommended", "new: TEXT", "pause", "stop", "why did
+you ...", "show the full picture", "help"); the commands only a person
+runs; the roles table; and the never-list. Each loop command it names
+SHALL pass the name check of `coding-loop/FR-121`, and each person-only
+command of the loop's tool list SHALL appear in it. The skill SHALL show
+the card in an operator's introduction and when asked "help" or what it
+can do.
+
+#### Scenario: the card follows the tool list {#coding-loop/FR-696/S1}
+- **GIVEN** a copy of the loop's tool list with one more person-only command
+- **WHEN** the plugin test runs over the shipped card
+- **THEN** it fails naming the missing command, and passes over the shipped tool list
+
+### Requirement: `coding-loop/FR-697` - every opening and report ends with what next
+
+The opening and each report cycle that changed something for the
+operator SHALL end with three parts, in this order. **Add**: one line
+inviting new work, saying a sentence is enough. **Finish**: at most
+three unfinished items, taken in `roadmap` order from the `unfinished`
+section: `in-progress` changes with their open task count, loop or lane
+branches not merged into the base for more than 2 days, and parked runs;
+each with the act the orchestrator proposes. **Decide**: the question
+batch of `coding-loop/FR-416`. A part with nothing in it SHALL be one
+line saying so.
+
+#### Scenario: what next names the oldest unfinished work {#coding-loop/FR-697/S1}
+- **GIVEN** a fixture with five `in-progress` changes in a known roadmap order, an unmerged loop branch 3 days old and one question for the operator
+- **WHEN** the opening is rendered
+- **THEN** it ends with the add line, the first three unfinished items in roadmap order each with a proposed act, and the question
+
+### Requirement: `coding-loop/FR-698` - an operator's message is a command, and new work becomes a draft
+
+The orchestrator skill SHALL treat each operator message as one or more
+of: an answer to an open question, a steering command, new work, or a
+question to answer from the records. New work SHALL become a `status:
+draft` change in the repository it belongs to, with the operator's words
+quoted and dated in `## Why` and the questions its spec leaves open
+listed, and SHALL be put back in the next batch with a recommendation.
+A Lagrange orchestrator SHALL write a platform draft directly; a product
+orchestrator SHALL write a product draft in its repository and a
+platform need as an intake branch (`take-product-proposals-through-intake-branches`).
+The draft SHALL be approved only by the person; the operator naming it
+to approve is that approval. Work the message does not block SHALL keep
+running while the draft is written.
+
+#### Scenario: a sentence becomes a draft {#coding-loop/FR-698/S1}
+- **GIVEN** a live-tier product session with a lane running
+- **WHEN** the operator writes "new: let a customer export their invoices as CSV"
+- **THEN** a draft change exists in the product with the quoted words and date, the next message asks for its approval with a recommendation, and the lane's events continue during the turn
+
+#### Scenario: a platform need from a product goes through intake {#coding-loop/FR-698/S2}
+- **GIVEN** a live-tier product session
+- **WHEN** the operator asks for a change to a Lagrange package
+- **THEN** the orchestrator pushes an `intake/<product>/<slug>` branch holding one draft and writes nothing to the product's `deps/lagrange`
+
+### Requirement: `coding-loop/FR-699` - open questions are read from specs and answered once
+
+The `questions` section of the opening SHALL list, most blocking first,
+the inbox items addressed to a person, the spec change requests with no
+decision, and each bullet under `## Open Questions` in the `design.md`
+of a `draft`, `approved` or `in-progress` change, each with its change,
+its source path and line, and what it blocks. A question SHALL be
+omitted when the ledger holds a `decision` whose key is
+`question:<change>:<sha1 of the bullet text, first 8 hex>`. The skill
+SHALL write that decision, with the answer, the person and the date, in
+the step that receives the answer through `ledger put`, carrying the
+identity fields of `coding-loop/FR-706` with `actor: orchestrator`
+(`coding-loop/FR-707`), and in a draft also into its design.
+Harness memory SHALL be read only in its own person's session; an open
+item found there SHALL be shown to that person and copied to the ledger
+or to `openspec/lessons.tsv` only on their yes.
+
+#### Scenario: an answered question is not asked again {#coding-loop/FR-699/S1}
+- **GIVEN** two designs with one open question each, and a ledger `decision` keyed to the first
+- **WHEN** `brief --orchestrator --opening --json` runs
+- **THEN** `questions` holds only the second, with its change, path and line
+
+#### Scenario: an answer is recorded where the next session reads it {#coding-loop/FR-699/S2}
+- **GIVEN** a live-tier session that asked the second question
+- **WHEN** the operator answers it and a new session opens
+- **THEN** the ledger holds the decision under its key with the answer, and the new opening does not ask it
+
+### Requirement: `coding-loop/FR-700` - the cycle never idles while work exists
+
+In each cycle the orchestrator SHALL look for runnable work in every
+repository it drives: as the Lagrange orchestrator the platform's loops,
+lanes, landing queue and open intake branches; as a product orchestrator
+its product's loops, lanes and landing queue. It SHALL start every
+runnable item that waits on no person before it waits, and SHALL wait
+only through the blocking commands of `coding-loop/FR-410`. An item
+that waits on a person SHALL NOT stop any other. A turn SHALL end with
+what was started and what runs, never with a question about process.
+
+#### Scenario: a person's item does not stop the rest {#coding-loop/FR-700/S1}
+- **GIVEN** a live-tier platform session with one item waiting on the person, one green lane to land and one open intake branch
+- **WHEN** the cycle runs and the person says nothing
+- **THEN** the lane is landed and the intake branch is triaged in that cycle, the waiting item is in the batch, and the cycle's wait is a blocking `inbox --wait`
+
+### Requirement: `coding-loop/FR-701` - the orchestrator's experience becomes records
+
+The orchestrator SHALL turn each operator correction, each failure seen
+for the second time and each finding of its proactive pass into a row
+of `openspec/lessons.tsv` through `mix lagrange.lessons add` with source
+`agent-correction` or `review`, in the repository where it happened; a
+row whose cause lies under `deps/lagrange` SHALL be a platform lesson
+and reach Lagrange as an intake branch. A lesson that needs a change
+SHALL also become a draft or extend the `## Evidence` of a matching one.
+A decision SHALL be a ledger `decision` (`coding-loop/FR-229`,
+`coding-loop/FR-707`). Each record SHALL be written through the command
+its store's row names (`coding-loop/FR-712`), carrying the identity
+fields of `coding-loop/FR-706`, and a supporting file of a draft SHALL
+go under its `evidence/` (`coding-loop/FR-708`). Harness
+memory SHALL receive only the operator's preferences
+(`coding-loop/FR-231`); a project fact, lesson or decision written only
+to harness memory or chat SHALL count as lost.
+
+#### Scenario: a correction becomes a lesson row {#coding-loop/FR-701/S1}
+- **GIVEN** a live-tier session in which the operator corrects a placement ("run prepush on the host, not here")
+- **WHEN** the turn ends
+- **THEN** `openspec/lessons.tsv` holds a row with source `agent-correction` naming the correction, and no harness memory file was written with it
+
+### Requirement: `coding-loop/FR-702` - repeated work is delegated to the steward or the platform
+
+`mix lagrange.loop ledger repeats [--days N] [--json]` and the MCP tool
+`ledger` with `repeats: true` SHALL group the orchestrator's `decision`
+entries of the last N days (default 14) by shape (the command, its
+subject kind and the reason's class), print each shape with its count
+and keys, and write nothing. Each cycle the skill SHALL read it; for a
+shape counted at least `loop: [orchestrator: [delegate_after:]]`
+(default 3) with no open delegation draft, it SHALL write a draft that
+moves the shape to the steward's policy when the steward has the verb
+(`coding-loop/FR-365`), and to a platform rule otherwise (as
+`coding-loop/FR-364` does for asks), citing the decision keys as
+evidence. It SHALL NOT propose delegating a shape on the fixed list of
+`coding-loop/FR-368` or one only a person may decide.
+
+#### Scenario: a third rerun proposes a steward rule {#coding-loop/FR-702/S1}
+- **GIVEN** a ledger with three `decision` entries in 14 days, each a rerun of a flaky gate step with reason class `flake`
+- **WHEN** `ledger repeats --json` runs and the cycle reads it
+- **THEN** the output holds the shape with count 3 and the three keys, and a draft exists that adds a steward policy entry for it, citing the keys
+
+#### Scenario: a person's decision is never delegated {#coding-loop/FR-702/S2}
+- **GIVEN** a ledger with three relayed `accept` decisions of the person
+- **WHEN** the cycle reads `ledger repeats`
+- **THEN** no delegation draft is written for that shape
+
+### Requirement: `coding-loop/FR-703` - host addresses leave committed settings
+
+`handback: [host:]` and `loop: [staging: [host:]]` in `.gatehouse.exs`
+SHALL name a host of the `hosts` file of `coding-loop/FR-404`, resolved
+to its SSH target when used; a name the file lacks SHALL be reported
+with the `hosts add` command that records it. `mix openspec.check` SHALL
+refuse a committed `.gatehouse.exs` whose `host:` value holds an `@`, an
+IP address or a `:port`, naming the line.
+
+#### Scenario: an address in the settings is refused {#coding-loop/FR-703/S1}
+- **GIVEN** a scratch repository whose `.gatehouse.exs` holds `handback: [host: "dev1@10.0.0.5"]`
+- **WHEN** `mix openspec.check` runs
+- **THEN** it fails naming the line and the `hosts add` command
+
+#### Scenario: a name resolves through the hosts file {#coding-loop/FR-703/S2}
+- **GIVEN** `handback: [host: "server"]` and a hosts file recording `server` for the product
+- **WHEN** the hand-back's heavy tier starts
+- **THEN** it connects to the recorded target, and the repository holds no address
+
+### Requirement: `coding-loop/FR-704` - the first message costs no wait
+
+In a session started as the orchestrator, and only there, the
+SessionStart hook SHALL start `brief --orchestrator --opening --json` in
+the background, writing `_build/lagrange_opening.json`, and SHALL NOT
+wait on it. The skill SHALL use the file only when its `state-hash`
+equals that of a fresh `brief --orchestrator`, and run `--opening`
+itself otherwise. A session is started as the orchestrator when the
+harness started the plugin's `lagrange-orchestrator` agent or
+`LAGRANGE_ROLE=orchestrator` is set; a lane, coder or reviewer session
+SHALL NOT run it. The skill SHALL remain the one source of the
+orchestrator's rules; the agent definition SHALL only load it.
+
+#### Scenario: a prepared opening is used only when current {#coding-loop/FR-704/S1}
+- **GIVEN** a prepared opening whose `state-hash` differs from the current brief's
+- **WHEN** the orchestrator session renders its first message
+- **THEN** it runs `brief --orchestrator --opening` itself and renders that output
+
+#### Scenario: a lane session prepares nothing {#coding-loop/FR-704/S2}
+- **GIVEN** a session started without the agent and without `LAGRANGE_ROLE=orchestrator`
+- **WHEN** the SessionStart hook runs
+- **THEN** no `brief` process starts and `_build/lagrange_opening.json` is not written
+
+### Requirement: `coding-loop/FR-521` - a lane commits its ticked tasks in one commit
+
+`mix gatehouse.openspec.task_commit CHANGE --ticked` SHALL commit what is
+staged as every task that the staged `tasks.md` of CHANGE ticks and the
+`tasks.md` of HEAD leaves open, in task order. The message SHALL carry one
+`Change:` trailer and one `Task:` trailer per such task, then the trailers
+given with `--trailer`. With one such task the subject SHALL be that task's
+subject under `coding-loop/FR-237`; with more, it SHALL be the several-task
+subject of `coding-loop/FR-237`: a subject given by `--subject`, else the
+change's title followed by `<first id> to <last id>`, at most 50 characters. It SHALL refuse, naming the cause and committing
+nothing, when the staged `tasks.md` ticks no task that HEAD leaves open, or
+when a ticked task that changed behaviour lacks its `Fault-injection:` or
+`Caught-by:` line (`verification/FR-1004`). `TASK` and `--ticked` SHALL NOT
+be given together. A commit through `task_commit TASK` keeps its shape.
+
+#### Scenario: three ticks, one commit {#coding-loop/FR-521/S1}
+- **GIVEN** a fixture change whose HEAD `tasks.md` leaves 1.1, 1.2 and 2.1 open, and a staged `tasks.md` ticking all three, each with its two lines
+- **WHEN** `task_commit CHANGE --ticked` runs
+- **THEN** one commit is made whose message holds one `Change:` trailer, the `Task:` trailers 1.1, 1.2 and 2.1 in that order, and the subject `Add a profile reader 1.1 to 2.1`
+
+#### Scenario: nothing newly ticked {#coding-loop/FR-521/S2}
+- **GIVEN** a staged `tasks.md` equal to HEAD's
+- **WHEN** `task_commit CHANGE --ticked` runs
+- **THEN** it exits non-zero naming that no task is newly ticked, and HEAD is unchanged
+
+#### Scenario: a tick without its evidence {#coding-loop/FR-521/S3}
+- **GIVEN** a staged `tasks.md` ticking a behaviour task with no `Caught-by:` line
+- **WHEN** `task_commit CHANGE --ticked` runs
+- **THEN** it exits non-zero naming the task and the missing line, and HEAD is unchanged
+
+#### Scenario: the lane report reads ticks from tasks.md {#coding-loop/FR-521/S4}
+- **GIVEN** a lane whose one commit ticks 1.1, 1.2 and 2.1
+- **WHEN** `Gatehouse.OpenSpec.Lane.report/1` runs
+- **THEN** its `tasks` items name all three with their verify steps and their two lines
+
+### Requirement: `coding-loop/FR-729` - a loop prepush takes the seat that finishes first
+
+The loop's prepush, the staging check of `Lagrange.Loop.Staging` and a
+landing's prepush, SHALL be decided by `Gatehouse.HeavyRun.Route.decide/4`
+for the kind `prepush` with the local report and each remote seat of the
+repository, as the heavy queue's admission decides a run
+(`testing/FR-1347`). When a remote seat wins, the prepush SHALL run there
+through `mix gatehouse.remote prepush` and SHALL take no local heavy seat;
+a refused remote run SHALL fall back to the local gate. Its verdict SHALL
+be recorded on its tree either way, and its log SHALL start with the route
+line. `GATEHOUSE_LOCAL_ONLY=1` SHALL keep it local.
+
+#### Scenario: a staging prepush on a loaded loop host goes to the check host {#coding-loop/FR-729/S1}
+- **GIVEN** a loop host whose heavy seats are held and queued over an hour, and a check host whose estimate for a prepush is 1200 s
+- **WHEN** the loop stages a head
+- **THEN** `mix gatehouse.remote prepush --seat check-178` runs, no local heavy seat is taken, and a green run records the head's tree as passed on `prepush`
+
+#### Scenario: a refused remote prepush runs locally {#coding-loop/FR-729/S2}
+- **GIVEN** the same seats and a check host that refuses the run
+- **WHEN** the loop stages a head
+- **THEN** the prepush runs on the loop host and its log names the refusal
+
+### Requirement: `coding-loop/FR-472` - person steps run from a runbook and stop at the first failure
+
+`mix gatehouse.person RUNBOOK` SHALL run the steps of the file in order,
+each of kind `commit`, `merge`, `push`, `prepush` or `check`, and SHALL
+stop at the first step that exits non-zero without running a later one. It
+SHALL log each step with its exit code, print one summary line, and exit
+non-zero when it stopped. A `commit` step SHALL write its `Approved-By`
+trailers in the last paragraph of the message. The command SHALL run under
+the actor that started it and SHALL NOT permit a step that actor is
+refused elsewhere.
+
+#### Scenario: a refused check stops the push {#coding-loop/FR-472/S1}
+- **GIVEN** a runbook of a `check` that exits 2, then a `push`
+- **WHEN** the command runs
+- **THEN** the push does not run, nothing reaches the remote, the log holds the check with exit 2, and the summary says it stopped at step 1
+
+#### Scenario: every step passes {#coding-loop/FR-472/S2}
+- **GIVEN** a runbook of a passing `check`, a `commit`, a `merge` and a `prepush`
+- **WHEN** the command runs
+- **THEN** each step is logged with exit 0 and the summary line reads `ok 4/4`
+
+#### Scenario: trailers in one paragraph {#coding-loop/FR-472/S3}
+- **GIVEN** a `commit` step with a body and an `Approved-By` trailer
+- **WHEN** it runs
+- **THEN** `git interpret-trailers --parse` on the commit message prints the trailer
+
+### Requirement: `coding-loop/FR-686` - a person step enters the queue only through approval
+
+`mix gatehouse.person queue add RUNBOOK` SHALL put the runbook in the queue's `pending/`. `mix gatehouse.person queue approve NAME` SHALL refuse under the actor `agent` or `runner` and leave the item pending; under any other actor it SHALL move the item to `approved/` under the next sequence number and write a marker beside it holding the runbook's sha256, the actor and the time.
+
+#### Scenario: an agent cannot approve {#coding-loop/FR-686/S1}
+- **GIVEN** a pending runbook
+- **WHEN** `queue approve` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** it exits non-zero, the runbook stays in `pending/`, and no marker exists
+
+#### Scenario: the orchestrator approves {#coding-loop/FR-686/S2}
+- **GIVEN** a pending runbook
+- **WHEN** `queue approve` runs with `GATEHOUSE_ACTOR=orchestrator`
+- **THEN** the runbook is in `approved/` as `000001-NAME`, and its marker holds the file's sha256 and `by: orchestrator`
+
+### Requirement: `coding-loop/FR-687` - one runner runs each approved step once
+
+`mix gatehouse.person queue run` SHALL exit at once while another runner holds the queue. It SHALL take the approved items in sequence order, refuse an item without a marker or whose sha256 differs from its marker by moving it to `refused/` with the reason and running none of its steps, and move every other item to `done/` before running it as a person (`coding-loop/FR-472`), recording its exit, output and start and end times there. An item found in `done/` with the state `running` SHALL be marked `lost` and SHALL NOT run again.
+
+#### Scenario: an unapproved or changed item does not run {#coding-loop/FR-687/S1}
+- **GIVEN** in `approved/` a runbook without a marker and a runbook edited after its marker was written, each a `check` that writes a file
+- **WHEN** the runner runs
+- **THEN** both are in `refused/` with a reason, and neither file exists
+
+#### Scenario: items run in order, once {#coding-loop/FR-687/S2}
+- **GIVEN** two approved runbooks whose `check` steps append their names to one file
+- **WHEN** the runner runs twice
+- **THEN** the file holds the two names once each in sequence order, and each item in `done/` records exit 0 and its output
+
+#### Scenario: a second runner does not run {#coding-loop/FR-687/S3}
+- **GIVEN** a runner holding the queue's lock and one approved runbook
+- **WHEN** a second runner starts
+- **THEN** it exits 0 saying another runner holds it, and the runbook is still in `approved/`
+
+### Requirement: `coding-loop/FR-1505` - A slot outlives no loop
+
+A slot of the host's pool SHALL go back to the pool when its loop is stopped, and a take SHALL
+return and take a slot whose owner loop has ended or whose loop's recorded OS pid no longer runs
+on this host. The holders a waiting run prints SHALL be live loops only.
+
+#### Scenario: A stopped loop's slot is free {#coding-loop/FR-1505/S1}
+
+- **WHEN** `stop --loop ID` ends a loop that holds the only slot of a pool
+- **THEN** the slot's owner file is gone and the next run takes the slot without waiting
+
+#### Scenario: An ended holder does not block a take {#coding-loop/FR-1505/S2}
+
+- **WHEN** the owner file of the only slot names a loop whose outcome is set
+- **THEN** a new run returns that slot and takes it, and records the returned holder
+
+#### Scenario: A holder whose process is gone does not block a take {#coding-loop/FR-1505/S3}
+
+- **WHEN** the owner file of the only slot names a running loop whose recorded OS pid is not alive
+- **THEN** a new run returns that slot and takes it, and the waiting line never names that loop
+
+### Requirement: `coding-loop/FR-1506` - An empty repair is not a repair
+
+A repair round whose commit changes no file SHALL be recorded as `repair_empty` and SHALL NOT
+count toward the park limit; a second empty repair in a row SHALL park the run with that reason.
+
+#### Scenario: An empty repair commit leaves the round count {#coding-loop/FR-1506/S1}
+
+- **WHEN** a coder's repair of a red finish gate commits no file change
+- **THEN** the run records `repair_empty`, the repair count is unchanged, and a second empty
+  repair parks the run naming `repair_empty`
+
+### Requirement: `coding-loop/FR-1507` - Process failures go to the orchestrator
+
+A finish-gate park and a landing that merged with `pushed=false` SHALL each open an inbox item
+for the orchestrator, not for the person.
+
+#### Scenario: A parked finish gate is the orchestrator's {#coding-loop/FR-1507/S1}
+
+- **WHEN** a run parks after its repair limit on a red finish gate
+- **THEN** the inbox item it opens is addressed to the orchestrator
+
+#### Scenario: An unpushed landing names what to push {#coding-loop/FR-1507/S2}
+
+- **WHEN** a loop lands a change on the host's local main and the push does not happen
+- **THEN** an orchestrator item names the merge commit and the remote it has to reach
+
+### Requirement: `coding-loop/FR-1508` - The loop host can generate Phoenix apps
+
+The `loop_host` role SHALL default `lagrange_toolchain_phx_new_accounts` to the loop owner's
+account, so tests that generate a Phoenix app run on the loop host.
+
+#### Scenario: The loop owner gets the phx_new archive {#coding-loop/FR-1508/S1}
+
+- **WHEN** the role renders for a host with `lagrange_loop_owner: {name: loop}` and no
+  `lagrange_toolchain_phx_new_accounts`
+- **THEN** the toolchain's phx_new accounts are `[loop]`
+
+### Requirement: `coding-loop/FR-610` - `--from` is refused when its loop has no branch for a change
+
+`mix lagrange.loop run CHANGE... --from LOOP` SHALL check, before it records
+a loop, that a branch of `LOOP` exists for each named change. When one is
+missing it SHALL exit non-zero with a message naming the loop, the missing
+branch and the same command without `--from`, and SHALL record no loop.
+
+#### Scenario: a loop that never made its branch {#coding-loop/FR-610/S1}
+- **GIVEN** a loop `3dcd7651` of change `c` whose branch `loop/c/3dcd7651` does not exist
+- **WHEN** `run c --from 3dcd7651` starts
+- **THEN** it exits non-zero naming `3dcd7651`, `loop/c/3dcd7651` and `mix lagrange.loop run c`, and the store holds no new loop
+
+### Requirement: `coding-loop/FR-640` - a change that arrives with every task ticked takes the finish gate
+
+A change whose tasks are all ticked when a run starts SHALL be graded by the
+finish gate before its archive, with the same outcome rules as a change
+whose last task converged in the run, and SHALL record its `finish_gate`
+row.
+
+#### Scenario: a resumed finished change is graded before its archive {#coding-loop/FR-640/S1}
+- **GIVEN** a change whose every task is ticked on the branch a run resumes from, and a finish gate stub that fails
+- **WHEN** the run starts
+- **THEN** a `finish_gate` row with `passed: false` is recorded and no archive commit is made
+
+### Requirement: `coding-loop/FR-641` - a red finish gate repairs agent-owned steps or parks with an ask
+
+When the finish gate fails and every failing step is owned by the agent, the
+runner SHALL give the coder a repair turn naming the steps and their fixes,
+up to the config's `repairs`, and grade again. When a failing step is owned
+by someone else, or the repairs are spent, the run SHALL park with an ask
+that names the failing steps and the gate log, so the inbox lists it.
+
+#### Scenario: an agent-owned red gets a repair turn {#coding-loop/FR-641/S1}
+- **GIVEN** a converged change, `repairs: 2`, and a finish gate stub failing `lint.comments` (owner `agent`) once and then passing
+- **WHEN** the change finishes
+- **THEN** one `repair` row precedes a second `finish_gate` row with `passed: true`
+
+#### Scenario: spent repairs park with an ask {#coding-loop/FR-641/S2}
+- **GIVEN** the change of S1 and a finish gate stub that always fails `lint.comments`
+- **WHEN** the change finishes
+- **THEN** after two repair rounds the run is `waiting` and its ask names `lint.comments` and the gate log
+
+### Requirement: `coding-loop/FR-642` - a refused archive commit parks the run
+
+When the archive commit is refused (a hook or git exits non-zero), the
+runner SHALL undo the archive, record an `archive_refused` row with the last
+40 lines of the output, and park the run with an ask naming the log. It
+SHALL NOT raise.
+
+#### Scenario: a hook refuses the archive {#coding-loop/FR-642/S1}
+- **GIVEN** a converged change whose finish gate passes and a pre-commit hook that exits 1
+- **WHEN** the runner archives it
+- **THEN** the worktree holds the change unarchived and clean, an `archive_refused` row is recorded, the run is `waiting`, and the runner exits normally
+
+### Requirement: `coding-loop/FR-643` - build output in a commit is a finding
+
+The task check and the archive SHALL report each path a commit adds that has
+a `_build`, `deps` or `node_modules` directory at any depth or ends in
+`.beam`, as one agent-owned finding naming the paths.
+
+#### Scenario: a fixture's build lands in a task commit {#coding-loop/FR-643/S1}
+- **GIVEN** a task commit adding `apps/a/test/support/pkg/_build/test/lib/pkg/ebin/pkg.app` and a source file
+- **WHEN** the task is checked
+- **THEN** the check fails with one agent-owned finding naming the `_build` path and not the source file
+
+### Requirement: `coding-loop/FR-644` - scenarios with no keyed test are found at the last task
+
+When the last open task of a change is checked, the check SHALL report each
+scenario id of the change's spec deltas that no test is keyed by, as an
+agent-owned finding naming the ids.
+
+#### Scenario: the last task leaves two scenarios unkeyed {#coding-loop/FR-644/S1}
+- **GIVEN** a change whose delta holds `x/FR-1/S1` and `x/FR-1/S2`, a test tagged `scenario: "x/FR-1/S1"`, and one open task
+- **WHEN** that task is checked
+- **THEN** the check fails with a finding naming `x/FR-1/S2` only
+
+### Requirement: `coding-loop/FR-645` - a product declares extra slot preparation
+
+The loop config's `prepare:` (default `[]`) SHALL list mix commands, each a
+list of arguments, that a slot runs after its `compile` when it is prepared.
+The list SHALL enter the slot's preparation key, so a slot prepared under
+another list is prepared again.
+
+#### Scenario: assets are built when a slot is prepared {#coding-loop/FR-645/S1}
+- **GIVEN** `prepare: [["assets.build"]]` and a `mix` stub that records its arguments
+- **WHEN** a cold slot is prepared
+- **THEN** the stub ran `deps.get`, `compile`, `assets.build` in that order
+
+#### Scenario: a changed list re-prepares {#coding-loop/FR-645/S2}
+- **GIVEN** a slot prepared with `prepare: []`
+- **WHEN** a loop takes it with `prepare: [["assets.build"]]`
+- **THEN** the slot is prepared again and runs `assets.build`
+
+### Requirement: `coding-loop/FR-1504` - a loop run starts from its fetched base
+
+`mix lagrange.loop run` SHALL fetch its base and fast-forward a local base
+branch behind its upstream before it picks its start point, and SHALL run
+on the dependencies of the commit it moved to.
+
+#### Scenario: a stale local base moves before the start point {#coding-loop/FR-1504/S1}
+- **GIVEN** a checkout whose local `main` is behind `origin/main` and a change that exists only on `origin/main`
+- **WHEN** `mix lagrange.loop run CHANGE` starts
+- **THEN** the local `main` is at `origin/main` and the run starts from it, not from `origin/green`
+
+#### Scenario: a moved lock gets its dependencies first {#coding-loop/FR-1504/S2}
+- **GIVEN** a checkout whose upstream base changes `mix.lock`
+- **WHEN** `mix lagrange.loop run CHANGE` moves the base
+- **THEN** it runs `mix deps.get` and the run continues on the new dependencies; a failed `deps.get` leaves the base where it was and the run refuses with the reason
+
+### Requirement: `coding-loop/FR-1980` - a loop prepush runs every suite lane
+
+The runner SHALL run its `prepush` finish gate and landing gate with
+`GATEHOUSE_KEEP_GOING=1` in the gate's own environment, local or routed,
+so a red suite lane leaves every other suite lane running to its end. A
+red step that runs before the suites SHALL still end the run before the
+suites start.
+
+#### Scenario: two red lanes in one run {#coding-loop/FR-1980/S1}
+- **GIVEN** a change whose tree fails one test in lane A and one in lane B
+- **WHEN** the loop's finish gate runs
+- **THEN** its log has no "not started after the first failure" line and names both failures
+
+### Requirement: `coding-loop/FR-1981` - one repair takes every red lane
+
+A finish-gate repair task's text SHALL list the first error and the
+failed test files of every red lane of the run it repairs.
+
+#### Scenario: the repair names both lanes {#coding-loop/FR-1981/S1}
+- **GIVEN** the run of `coding-loop/FR-1980/S1`
+- **WHEN** the runner opens `finish-gate-1`
+- **THEN** its text names lane A's and lane B's first errors
+
+### Requirement: `coding-loop/FR-1982` - the coder runs only focused tests
+
+The coder brief and the coder's hook rules SHALL name `mix test` of the
+test files the task edits or names as the coder's check, and SHALL NOT
+tell the coder to run `mix gatehouse.affected`, `mix precommit` or `mix
+prepush`; the runner's gate runs the affected selection.
+
+#### Scenario: the brief {#coding-loop/FR-1982/S1}
+- **GIVEN** a task whose text names `test/x_test.exs`
+- **WHEN** the runner renders the coder brief
+- **THEN** the brief names `mix test test/x_test.exs` and does not contain `gatehouse.affected`
+
+### Requirement: `coding-loop/FR-1983` - the brief names the rules that stopped coders
+
+The coder brief SHALL list each gate rule whose red ended a coder
+attempt in the last 20 closed tasks of the product, each with its
+one-line fix, at most 8 rules.
+
+#### Scenario: a rule that stopped a coder {#coding-loop/FR-1983/S1}
+- **GIVEN** two closed tasks whose first check failed on the `# Sync:` reason rule
+- **WHEN** the next brief is rendered
+- **THEN** it names that rule and its fix
+
+### Requirement: `coding-loop/FR-1984` - a wait holds only the tasks that need it
+
+When a task stops blocked on another task, the runner SHALL hold a later
+task of the same change only when that later task names the waited task
+(in a `{depends ...}` marker or its text) or names the blocked task, or
+belongs to the blocked task's numbered group after it. Every other later
+task SHALL be picked in its usual order.
+
+#### Scenario: an independent task runs {#coding-loop/FR-1984/S1}
+- **GIVEN** tasks 2.1 (person), 2.2 blocked waiting on 2.1, 2.3, and 3.1 that names neither
+- **WHEN** 2.2 stops blocked
+- **THEN** 2.3 is held and 3.1 starts
+
+### Requirement: `coding-loop/FR-1985` - a loop whose process is gone is ended
+
+Hand-back, `resume --change` and the watch's start check SHALL treat a
+loop with no outcome as live only while `Gc.alive?/1` finds its process
+or unit. A loop that is not alive SHALL be ended `orphaned` with a
+reason naming when its process was last seen, and the command SHALL
+continue as for an ended loop.
+
+#### Scenario: resume after a silent exit {#coding-loop/FR-1985/S1}
+- **GIVEN** a loop row with no outcome whose recorded process no longer exists
+- **WHEN** `mix lagrange.loop resume --change CHANGE` runs
+- **THEN** the loop is ended `orphaned`, a new loop starts, and no "is live" refusal prints
+
+### Requirement: `coding-loop/FR-1986` - follow a change to its outcome
+
+`mix lagrange.loop follow CHANGE` SHALL print each event of the change's
+newest loop as it is written and SHALL exit when that loop ends: 0 when
+the change landed, 10 when it waits on a person, 1 when it failed or was
+stopped, 2 when it was refused, 3 when no loop of the change is live or
+queued, and 124 when `--timeout S` passes first.
+
+#### Scenario: a landing {#coding-loop/FR-1986/S1}
+- **GIVEN** a live loop of CHANGE that lands
+- **WHEN** `follow CHANGE` runs
+- **THEN** it prints the `landed` event and exits 0
+
+#### Scenario: a wait on a person {#coding-loop/FR-1986/S2}
+- **GIVEN** a live loop of CHANGE that ends `waiting`
+- **WHEN** `follow CHANGE` runs
+- **THEN** it exits 10

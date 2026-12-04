@@ -2,6 +2,52 @@
 
 ## Unreleased
 
+- The shipped `lagrange-orchestrator` skill runs `mix gatehouse.heavy room --running N` before each local spawn or local loop, spawns none while it exits 75, asks again when an agent hands back or after ten minutes, and never stops, pauses or renices a running agent for load (`coding-loop/FR-619`).
+- `Gatehouse.OpenSpec.ContractComparator` judges an amended contract's
+  top-level key and contract test file as `:additive` or `{:narrower, reason}`
+  (`verification/FR-1212`); its default `Gatehouse.OpenSpec.ContractComparator.Lines`
+  keeps list elements, mapping keys, a `version:` that does not shrink and a
+  test file's approved lines in order.
+- A queued entry that supersedes others carries their `approve` names after
+  its own, less the changes `main` already carries as approved, and the
+  supersede record names them as `carried`; `--no-carry` keeps only the
+  entry's own names and records the rest as `dropped`
+  (`coding-loop/FR-1573`).
+- `mix gatehouse.land enqueue --from-handback PATH` queues a lane from its
+  hand-back record's `landing` section: it refuses a failed status, naming
+  its cause, and a tip the remote does not hold, naming both shas, and
+  supersedes the entries the record names. `mix gatehouse.lane.push` records
+  the tip (`coding-loop/FR-955`).
+- A promotion ledger row may name a scenario id in its live column
+  (`testing/FR-943`). The archived-scenarios check passes an id row when a
+  test here or under an `upstream:` root keys it by `subject:` or
+  `scenario:`, and fails a path into an upstream whose test keys an id,
+  naming the id.
+  `mix gatehouse.openspec.promoted --rekey` rewrites such paths to the id
+  (`PromotedPointers.rekey/3`); `stale/2` and `fix/2` skip id rows.
+- `mix gatehouse.metrics` lists the ten test files with the largest run time
+  in the reported week, each with its median, budget, runs and share of the
+  week, from the durations store or `--store PATH`, and under each
+  repository's `slow` in `--json` (`verification/FR-1150`).
+  A file over its budget in every run of a week with at least five runs, or
+  in the week before and this one, gets one `slow:<path>` row in the lesson
+  journal a week, its cost the median's excess times the runs in minutes.
+- Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+
+- `mix gatehouse.openspec.records` reads every `tasks.md` under `changes/`,
+  archive included, and prints each ticked task's `tick_requires:` note
+  whose path no longer exists, looking a change's path up under its
+  archived folder and accepting the paths the `openspec: [removed_files:]`
+  file lists; any dead record exits 1 (`verification/FR-1398`).
+- `mix gatehouse.openspec.citations --remap [--write]` maps each line
+  citation of an open change's `proposal.md` and `design.md` through
+  `git diff -U0` from the document's last commit to the working tree, and
+  prints a citation inside a changed hunk as needing a reader.
+- The plugin's `SessionStart` hook seeds a linked worktree that lacks `deps/`,
+  `_build/` or the `node_modules/` beside a tracked `package.json` with a clone
+  of the main checkout's, copy-on-write on macOS (`cp -c`) and on Linux
+  (`cp --reflink=auto`), a cloned `_build` dropping the prepare stamp and the
+  `compile.erlang` manifests (`testing/FR-1507`).
 - `Gatehouse.OpenSpec.Land.Train` forms a repository's next train
   (`coding-loop/FR-849`): `due?/3` once the newest entry settled
   `land: [settle_s:]` (300) or the oldest waited `max_wait_s:` (1200),

@@ -40,9 +40,10 @@ defmodule Gatehouse.Events do
 
   @doc """
   The context of an event recorded at `root`: `repo`, `sha`, `ctx` and the
-  keys lane, change, task, actor, model and effort, each from `env`
-  (`GATEHOUSE_<KEY>`), then the lane context file, then git (lane is the
-  branch); actor last from `CLAUDECODE`. The diff checks' actors
+  keys lane, change, task, requirement, actor, model, effort and session,
+  each from `env` (`GATEHOUSE_<KEY>`; session also `LAGRANGE_SESSION_ID`),
+  then the lane context file, then git (lane is the branch); actor last
+  from `CLAUDECODE`. The diff checks' actors
   (`Gatehouse.Actor`) map: `agent` is `loop` under `GATEHOUSE_LOOP=1`, else
   `subagent`, and `runner` is `loop`. `ctx` is `env` when a variable set a
   value, else `lane` when the lane file did, else `inferred`.
@@ -149,7 +150,9 @@ defmodule Gatehouse.Events do
   @doc false
   @spec line(event()) :: String.t()
   def line(event) do
-    order = ~w(v id at repo lane change task actor model effort sha kind source ctx)
+    order =
+      ~w(v id at repo lane change task requirement actor model effort session sha kind source ctx)
+
     rest = event |> Map.drop(order ++ ["data"]) |> Enum.sort()
     pairs = Enum.map(order, &{&1, event[&1]}) ++ rest ++ [{"data", event["data"]}]
 
@@ -288,8 +291,8 @@ defmodule Gatehouse.Events do
     end
   end
 
-  # A test run is ExUnit running in this VM, not `Mix.env() == :test`: a
-  # gate's preferred environment is `:test`, and its events are live.
+  # ⚠️ A test run is ExUnit running in this VM, not `Mix.env() == :test`: a gate's preferred
+  # environment is `:test`, and its events are live.
   @doc false
   @spec test_run?() :: boolean()
   def test_run?, do: List.keymember?(Application.started_applications(), :ex_unit, 0)

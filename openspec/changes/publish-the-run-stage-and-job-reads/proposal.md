@@ -61,9 +61,9 @@ None.
   - `axonn@3c750c545:ops/seams.exs:18-51` records the four queries as `raw_ecto` seams.
 - **Lagrange**
   - `packages/lagrange_engine/lib/lagrange/engine/workers/stage_worker.ex:41` is `@moduledoc tier: :internal`, and `:448-460` writes `run_id`, `role`, `attempt` and `input` into the args.
-  - `packages/lagrange_engine/lib/lagrange/engine/stage.ex:182-183` holds `started_at` and `finished_at`, and `:292-303` reads a run's stages, but only once begun.
+  - `packages/lagrange_engine/lib/lagrange/engine/stage.ex:180-181` holds `started_at` and `finished_at`, and `:292-303` reads a run's stages, but only once begun.
   - `packages/lagrange_engine/lib/lagrange/engine/teardown.ex:28` is internal, and `:182-200` cancels a run's jobs by state.
-  - `packages/lagrange_resource/lib/lagrange/extension.ex:75` declares `renamed_workers/0`.
+  - `packages/lagrange_resource/lib/lagrange/extension.ex:77` declares `renamed_workers/0`.
 
 ## Consumers
 

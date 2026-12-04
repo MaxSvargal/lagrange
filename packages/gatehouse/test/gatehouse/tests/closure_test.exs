@@ -46,10 +46,12 @@ defmodule Gatehouse.Tests.ClosureTest do
       File.write!(Path.join(root, "mix.exs"), "defmodule Shop.MixProject do\nend\n")
       closure = closure(root, "test/shop/hosting/c_test.exs")
 
-      for global <- ~w(mix.lock config/config.exs config/test.exs
+      for global <- ~w(config/config.exs config/test.exs
                        priv/repo/migrations/20260101000000_init.exs mix.exs) do
         assert global in closure, "#{global} is missing from the closure"
       end
+
+      refute "mix.lock" in closure
     end
 
     test "a literal naming a project file or a glob of them is an edge to those files",

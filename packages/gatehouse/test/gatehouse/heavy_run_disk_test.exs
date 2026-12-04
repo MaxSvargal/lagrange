@@ -34,10 +34,15 @@ defmodule Gatehouse.HeavyRunDiskTest do
     {:ok, env: env, dir: dir}
   end
 
-  defp prepush(context, probe) do
+  # Each prune the reclaim runs is appended to `pruned`, answered by `freed`.
+  defp prepush(context, probe, freed \\ "0B") do
     script = """
     Application.ensure_all_started(:mix)
     Gatehouse.Config.put_override(:docker_free_bytes, #{probe})
+    Gatehouse.Config.put_override(:docker_reclaim, fn args ->
+      File.write!("pruned", Enum.join(args, " ") <> "\\n", [:append])
+      "Deleted build cache objects:\\nTotal reclaimed space: #{freed}\\n"
+    end)
     # The volume's room is the disk floor's (testing/FR-1057), not this test's:
     # the reading stands in, so a host's own free space never refuses the run.
     Gatehouse.Config.put_override(:disk_free_bytes, 1_000_000_000_000)
@@ -56,6 +61,13 @@ defmodule Gatehouse.HeavyRunDiskTest do
   end
 
   defp ran?(context), do: File.exists?(Path.join(context.dir, "ran"))
+
+  defp pruned(context) do
+    case File.read(Path.join(context.dir, "pruned")) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      {:error, :enoent} -> []
+    end
+  end
 
   @tag subject: "testing/FR-945/S1"
   test "testing/FR-945/S1 a full disk refuses before any step", context do
@@ -99,6 +111,53 @@ defmodule Gatehouse.HeavyRunDiskTest do
     File.write!(Path.join(context.dir, ".gatehouse.exs"), "[heavy_run: [docker_free_floor: 0]]")
     assert {_, 0} = prepush(context, "{:ok, 0}")
     assert ran?(context)
+  end
+
+  @prunes ["container prune -f", "builder prune -f", "image prune -f"]
+
+  @tag scenario: "testing/FR-1377/S1"
+  test "testing/FR-1377/S1 reclaiming lifts the disk above the floor", context do
+    {output, 0} =
+      prepush(context, "[{:ok, 1_900_000_000}, {:ok, 8_800_000_000}]", "6.9GB")
+
+    assert output =~
+             "heavy run: the Docker VM has 1.9 GB free, below the 3 GB floor; " <>
+               "reclaimed containers 6.9GB, build cache 6.9GB, images 6.9GB"
+
+    assert pruned(context) == @prunes
+    refute output =~ "docker system df"
+    assert ran?(context)
+  end
+
+  @tag scenario: "testing/FR-1377/S2"
+  test "testing/FR-1377/S2 still below the floor after the reclaim", context do
+    {output, status} = prepush(context, "[{:ok, 807_000_000}, {:ok, 807_000_000}]")
+
+    assert status != 0
+    assert output =~ "below the 3 GB floor; reclaimed containers 0B, build cache 0B, images 0B"
+
+    assert output =~
+             "the Docker VM has 807 MB free, below the 3 GB floor after reclaiming " <>
+               "stopped containers, the build cache and dangling images."
+
+    assert output =~ "`heavy_run: [docker_reclaim: false]` the reclaim"
+    assert output =~ "docker system df"
+    assert pruned(context) == @prunes
+    refute ran?(context)
+  end
+
+  @tag scenario: "testing/FR-1377/S3"
+  test "testing/FR-1377/S3 reclaiming turned off", context do
+    File.write!(Path.join(context.dir, ".gatehouse.exs"), "[heavy_run: [docker_reclaim: false]]")
+
+    {output, status} = prepush(context, "{:ok, 807_000_000}")
+
+    assert status != 0
+    assert output =~ "807 MB free, below the 3 GB floor, with the reclaim off"
+    assert output =~ "docker system df"
+    refute output =~ "reclaimed"
+    assert pruned(context) == []
+    refute ran?(context)
   end
 
   describe "df output captured from Docker Desktop" do

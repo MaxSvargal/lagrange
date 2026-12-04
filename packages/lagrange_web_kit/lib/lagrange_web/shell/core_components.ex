@@ -2,47 +2,25 @@ defmodule LagrangeWeb.Shell.CoreComponents do
   @moduledoc """
   Provides core UI components.
 
-  These are the application-level components every surface shares: `flash/1`
-  and `icon/1`, plus `translate_error/1`. Buttons and
-  fields come from `LagrangeWeb.Shell.UI` (`Button`, `Input`, `Form`) and
-  nowhere else. The generator's `header/1`, `table/1` and `list/1` had no caller
-  and were removed; `LagrangeWeb.Shell.UI.Table`
-  is the table the Studio uses.
+  The application-level components every surface shares: `flash/1` and
+  `icon/1`, plus `translate_error/1`. Buttons and fields come from
+  `LagrangeWeb.Shell.UI` (`Button`, `Input`, `Form`) and nowhere else;
+  `LagrangeWeb.Shell.UI.Table` is the table the Studio uses.
 
-  ## Where the styling comes from (016 FR-005)
+  Styling (016 FR-005): the token sheet (`assets/css/tokens/theme.css`) governs
+  colour, contrast, focus, radius, elevation and type scale, reaching this
+  module as the shadcn role names bridged in `assets/css/app.css`
+  (`bg-background`, `text-muted-foreground`, `border-input`, `ring-ring`), each
+  an `--ax-*` role. The kit governs arrangement, density and choreography; the
+  flash's markup is written here against the same roles.
 
-  Two layers, and the split is not negotiable per screen:
+  ⚠️ A colour literal anywhere in this file is a defect.
 
-    * **The token sheet** (`assets/css/tokens/theme.css`) governs colour,
-      contrast, focus treatment, corner radius, elevation and type scale. It
-      reaches this module as the shadcn role
-      names bridged in `assets/css/app.css` -- `bg-background`,
-      `text-muted-foreground`, `border-input`, `ring-ring`. Every one of those
-      resolves to an `--ax-*` role and to nothing else.
-
-    * **The kit** (`LagrangeWeb.Shell.UI`, owned here and built on native
-      elements) governs arrangement, density and choreography.
-      Where its API fits, this module delegates rather than restating; where it
-      does not -- the flash is a LiveView-positioned toast with dismissal
-      semantics no library component has -- the markup is written here against
-      the same role vocabulary.
-
-  A colour literal anywhere in this file would be a defect, not a shortcut.
-
-  References:
-
-    * `LagrangeWeb.Shell.UI` - the vendored component set, and its
-      module doc for the precedence rule above in full.
-
-    * [Tailwind CSS](https://tailwindcss.com) - layout, sizing, flexbox, grid
-      and spacing. Its spacing utilities are Tailwind's linear ramp, not
-      `--ax-space-*` (see `app.css` for why).
-
-    * [Lucide](https://lucide.dev) - see `icon/1` for usage.
-
-    * [Phoenix.Component](https://hexdocs.pm/phoenix_live_view/Phoenix.Component.html) -
-      the component system used by Phoenix. Some components, such as `<.link>`
-      and `<.form>`, are defined there.
+  References: `LagrangeWeb.Shell.UI` for the precedence rule in full,
+  [Tailwind CSS](https://tailwindcss.com) for layout and spacing (its linear
+  ramp, not `--ax-space-*`), [Lucide](https://lucide.dev) via `icon/1`, and
+  [Phoenix.Component](https://hexdocs.pm/phoenix_live_view/Phoenix.Component.html)
+  for `<.link>` and `<.form>`.
   """
   @moduledoc tier: :public
   use Phoenix.Component
@@ -106,9 +84,8 @@ defmodule LagrangeWeb.Shell.CoreComponents do
       |> assign_new(:id, fn -> "flash-#{assigns.kind}" end)
       |> assign_new(:timeout, fn -> default_timeout(assigns.kind) end)
 
-    # A toast with its own slot content is not a flash entry (the connection
-    # toasts in `flash_group/1`), so closing it must not clear a real flash
-    # of the same kind.
+    # ⚠️ A toast with its own slot content is not a flash entry, so closing it must
+    # not clear a real flash of the same kind.
     assigns =
       assign(
         assigns,
@@ -162,8 +139,8 @@ defmodule LagrangeWeb.Shell.CoreComponents do
   defp kind_label(:info), do: gettext("Notification")
   defp kind_label(:error), do: gettext("Error")
 
-  # Hide first, then clear: the hide is client-side and works on a controller
-  # rendered page too, where there is no LiveView to receive the push.
+  # ⚠️ Hide first, then clear: the hide is client-side and works on a controller
+  # rendered page, where no LiveView receives the push.
   defp dismiss_flash(id, kind, clear_flash?) do
     js =
       JS.hide(
@@ -265,16 +242,6 @@ defmodule LagrangeWeb.Shell.CoreComponents do
   Translates an error message using gettext.
   """
   def translate_error({msg, opts}) do
-    # When using gettext, we typically pass the strings we want
-    # to translate as a static argument:
-    #
-    # # Translate the number of files with plural rules
-    # dngettext("errors", "1 file", "%{count} files", count)
-    #
-    # However the error messages in our forms and APIs are generated
-    # dynamically, so we need to translate them by calling Gettext
-    # with our gettext backend as first argument. Translations are
-    # available in the errors.po file (as we use the "errors" domain).
     if count = opts[:count] do
       Gettext.dngettext(LagrangeWeb.Gettext, "errors", msg, msg, count, opts)
     else

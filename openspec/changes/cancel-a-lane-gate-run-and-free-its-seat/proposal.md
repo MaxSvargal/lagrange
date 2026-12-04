@@ -5,7 +5,7 @@ person or an agent has decided to drop. On 2026-11-22 a run unit was stopped
 by hand with `systemctl --user stop`. Two things were left behind:
 
 - The unit's heavy run. The run was `mix gatehouse.heavy -- mix prepush`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:729`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:739`),
   and its ticket in the heavy queue stayed, so it kept holding a heavy seat
   and its VM kept working.
 - The seat's unit. The seat's lock, its holder and the unit

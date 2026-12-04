@@ -1,0 +1,36 @@
+# The machine's one observe agent (`observability/FR-029`): one unit, one env file, one source named
+# after the inventory host, and an `--events` per gate events file the loop and product roles declare.
+# An empty URL installs nothing.
+lagrange_observe_url: ""
+lagrange_observe_owner: ops
+lagrange_observe_kind: server
+lagrange_observe_user: lagrange-observe
+lagrange_observe_unit: lagrange-observe.service
+lagrange_observe_etc: /etc/lagrange-observe
+lagrange_observe_env_file: "{{ lagrange_observe_etc }}/observe.env"
+lagrange_observe_state_dir: /var/lib/lagrange-observe
+lagrange_observe_product: "{{ lagrange_product | default('lagrange') }}"
+lagrange_observe_enroll_dir: /var/lib/{{ lagrange_observe_product }}/observe-enroll
+lagrange_observe_enroll_host: "{{ inventory_hostname }}"
+lagrange_observe_release_bin: "{{ lagrange_release_bin | default('/opt/' ~ lagrange_observe_product ~ '/current/bin/' ~ lagrange_observe_product) }}"
+lagrange_observe_workdir: "{{ lagrange_repo_root | default('/opt/' ~ lagrange_observe_product ~ '/current') }}"
+lagrange_observe_hosts: "{{ ansible_play_hosts_all | map('regex_replace', '$', ':' ~ lagrange_observe_kind ~ ':' ~ lagrange_observe_owner) | join(',') }}"
+
+# The events files: each loop checkout's (`lagrange_loop_observe_events_files`, the loop_host role), each
+# product checkout's (`lagrange_product_observe_events_files`) and any the inventory adds.
+lagrange_observe_extra_events_files: []
+lagrange_observe_events_files: >-
+  {{ ((lagrange_loop_observe_events_files | default([])) + (lagrange_product_observe_events_files | default([]))
+  + lagrange_observe_extra_events_files) | unique | list }}
+# The groups that let the agent read those files: the loop accounts' shared group on a loop host.
+lagrange_observe_groups: "{{ [lagrange_loop_group] if lagrange_loop_group is defined else [] }}"
+
+# The token the machine's source already holds, kept from the product's agent this one replaces, so an
+# enrolled host keeps its source and its rows.
+lagrange_observe_seed_env_file: /etc/{{ lagrange_observe_product }}/observe.env
+# The products whose own agent this one replaces: each one's unit `NAME-observe.service` and env file
+# `/etc/NAME/observe.env` are removed, and its source `HOST-NAME` is merged into this host's once.
+lagrange_observe_replaced_products: >-
+  {{ ((lagrange_host_products | default([]) | map(attribute='name') | list)
+  + [lagrange_observe_product]
+  + (lagrange_loop_checkout_repos | default([]) | map(attribute='name') | list)) | unique | list }}

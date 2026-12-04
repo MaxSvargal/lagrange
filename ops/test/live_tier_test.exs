@@ -5,7 +5,8 @@ defmodule Ops.LiveTierTest do
   @root Path.expand("../..", __DIR__)
   @live_tests [
     "packages/lagrange_model_access/test/lagrange/model_access/delegated_live_launch_test.exs",
-    "packages/lagrange_model_access/test/promoted/stop_a_run_at_once/cli_interrupt_live_test.exs"
+    "packages/lagrange_model_access/test/promoted/stop_a_run_at_once/cli_interrupt_live_test.exs",
+    "ops/test/orchestrator_skill_live_test.exs"
   ]
 
   defp cli_tier, do: Enum.find(LagrangeTestKit.Tiers.all(), &(&1[:tag] == :integration_cli))
@@ -25,13 +26,15 @@ defmodule Ops.LiveTierTest do
     end
 
     @tag subject: "testing/FR-052/S5"
-    test "mix test.live runs the tool-boundary and interrupt live tests" do
+    test "mix test.live runs the tool-boundary, interrupt and orchestrator skill live tests" do
       lanes = for {:integration_cli, lane} <- LagrangeTestKit.Lanes.live([]), do: lane
 
-      assert [{_name, "packages/lagrange_model_access", ["--only", "integration_cli"], env}] =
-               lanes
+      assert ["packages/lagrange_model_access", "ops"] = for({_, suite, _, _} <- lanes, do: suite)
 
-      assert {"LAGRANGE_INTEGRATION_CLI", "1"} in env
+      for {_name, _suite, args, env} <- lanes do
+        assert args == ["--only", "integration_cli"]
+        assert {"LAGRANGE_INTEGRATION_CLI", "1"} in env
+      end
 
       for test <- @live_tests do
         source = File.read!(Path.join(@root, test))

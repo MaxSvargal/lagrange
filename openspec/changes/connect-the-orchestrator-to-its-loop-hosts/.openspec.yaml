@@ -2,6 +2,6 @@ schema: lagrange
 created: 2026-11-14
 status: approved
 level: platform
-depends_on: [ship-the-orchestrator-skill, drive-a-loop-from-a-chat-within-limits, hand-the-orchestrator-to-a-fresh-session]
+depends_on: [ship-the-orchestrator-skill, drive-a-loop-from-a-chat-within-limits, hand-the-orchestrator-to-a-fresh-session, keep-the-orchestrator-working-beside-its-operator]
 blast_radius: coupled
 stream: coding-loop

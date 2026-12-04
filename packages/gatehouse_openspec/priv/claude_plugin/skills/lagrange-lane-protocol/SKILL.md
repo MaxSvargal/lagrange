@@ -49,7 +49,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
   ids (`<first id> to <last id>` for several), never the task's text. When
   the commit-msg hook refuses the subject, give one with `--subject`.
   Add trailers only with `--trailer`, and only `Test-Rewrite:` or
-  `Co-Authored-By:`. (advisory: the commit is the gate, run by the commit hook; the call shape is not scanned)
+  `Co-Authored-By:`. For an approved change it takes the change's claim
+  for your branch first; when it refuses naming another holder, stop and
+  name the holder in the hand-back. (advisory: the commit is the gate, run by the commit hook; the call shape is not scanned)
 - **A mid-lane commit only as a checkpoint** before a risky step or a
   handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
   The step cache makes it cost the changed steps only.
@@ -86,6 +88,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
   (no collision) and `mix gatehouse.openspec.check`.
 - A finding that also fails on the base alone is not yours: name it in
   the hand-back, do not fix it unless your task says so.
+  The step reruns a `package_repeat` failure in a file you did not touch at the base; red there is a `base-finding` note.
 - Never weaken a check, an assertion or a gate's configuration to pass. (advisory: a weakened check shows in review; ceilings alone are ratcheted)
 - **Run gates with `MIX_ENV=test`.** A fresh worktree first needs `mix deps.get`
   and, where the product has Playwright assets, `npm ci` in `assets`; without
@@ -160,6 +163,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
+- Before writing product code that bridges a platform seam, run
+  `mix gatehouse.tier --points` (with `--search <word>`) and contribute
+  to the point it lists instead of copying the platform module.
 - Before drafting a change, run `mix gatehouse.openspec.related "<topic
   words>"`; extend or supersede an open change that covers the topic
   instead of writing a parallel one. Read `mix gatehouse.brief --codemap`
@@ -178,6 +184,8 @@ These rules hold for every task, on every host. Your product's own skills and pr
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
   `base-finding` or `blocker`. It lands at once in the lane's report,
   outside git, so a refused last call loses nothing.
+- A lesson goes through `mix lagrange.lessons add`, never an edit of
+  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer.
 
 ## Hand-back
 

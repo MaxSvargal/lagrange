@@ -1,4 +1,4 @@
-# protects: deployment/FR-568/S1, the converge makes the six recorded-pass stores in each `<repo>.passes`
+# protects: deployment/FR-545/S1, the converge makes the six recorded-pass stores in each `<repo>.passes`
 defmodule LagrangeHost.LoopHostLaneGateStoresTest do
   use ExUnit.Case, async: true
 
@@ -46,11 +46,14 @@ exit 0
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [
@@ -82,7 +85,7 @@ exit 0
 
   setup context, do: copy(context)
 
-  @tag scenario: "deployment/FR-568/S1"
+  @tag scenario: "deployment/FR-545/S1"
   test "the converge makes the six stores of a bare passes directory, twice", %{tmp_dir: dir} do
     assert {out, 0} = converge(dir)
 

@@ -4,7 +4,7 @@ Lagrange holds the process checks around a contract: scenario links, the
 obligation lock, a grader's location and its pending tag
 (`packages/gatehouse_openspec/lib/gatehouse/open_spec/scenario_links.ex:1`,
 `obligation_lock.ex:1`, `contract_test_location.ex:1`, `pending_graders.ex:1`).
-It runs graders per app in `ops/lib/lanes.ex:225`. It does not grade a
+It runs graders per app in `ops/lib/lanes.ex:400`. It does not grade a
 contract's `resources:` against the product's DSL. Lagrange's own contracts
 declare `resources: []`.
 

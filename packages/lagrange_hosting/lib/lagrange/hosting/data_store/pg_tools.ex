@@ -2,19 +2,13 @@ defmodule Lagrange.Hosting.DataStore.PgTools do
   @moduledoc """
   Finds a `pg_dump`/`pg_restore`/`psql` able to talk to a given server.
 
-  `pg_dump` refuses a server whose major version is newer than its own
-  ("aborting because of server version mismatch"), and nothing guarantees the
-  one first on `PATH` is new enough: a developer host can have PostgreSQL 14
-  client tools on `PATH` and 18 under `/opt/homebrew/opt/postgresql@18/bin`,
-  against a 17 test server. So the tools are chosen, not assumed.
+  `pg_dump` refuses a server whose major version is newer than its own, so the tools
+  are chosen, not assumed.
 
   ## Resolution
 
   1. `config :lagrange_hosting, Lagrange.Hosting.DataStore, pg_bin_dir: "/path/to/bin"` --
-     taken as-is, and refused with a message if its `pg_dump` is too old. The
-     production host sets it (the `platform` role) to the server's own
-     `/usr/lib/postgresql/<PG_VERSION>/bin`, so the version check is a formality
-     there.
+     taken as-is, and refused with a message if its `pg_dump` is too old.
   2. Otherwise the well-known install directories and `PATH`, keeping the
      highest major version that is at least the server's.
   """
@@ -79,7 +73,6 @@ defmodule Lagrange.Hosting.DataStore.PgTools do
         end
       end)
 
-    # A handful of directories at most -- bounded by what is installed.
     case found
          |> Enum.filter(&(&1.major >= server_major))
          |> Enum.max_by(& &1.major, fn -> nil end) do

@@ -3,7 +3,9 @@
 # queued for the checkout $1 and appends its verdict, keyed by the commit's
 # tree, to the verdict record (testing/FR-1033). One worker per checkout
 # holds a lock; a commit queued meanwhile replaces the one waiting, so only
-# the newest waiting commit is judged next. The gate runs in a shadow
+# the newest waiting commit is judged next. A run only the environment
+# failed (a step ended `environment`, or exit 75) records `inconclusive`,
+# which no reader takes for a verdict. The gate runs in a shadow
 # worktree at the commit, with the checkout's deps/ and a copy-on-write
 # clone of its _build/, so the agent's edits after the commit do not reach it.
 # Each run keeps its whole output in gate.<key>.log beside the queue files and a failed
@@ -53,6 +55,8 @@ checkout() {
         cp -R "$dir/_build" "$shadow/_build"
     fi
   fi
+  # A project that names its deps by path from its root (`deps/lagrange`) finds them in the shadow too.
+  if [ -d "$dir/deps" ] && [ ! -e "$shadow/deps" ]; then ln -s "$dir/deps" "$shadow/deps"; fi
   relink
 }
 
@@ -69,7 +73,7 @@ relink() {
 }
 
 judge() {
-  local commit=$1 tree out status failed
+  local commit=$1 tree out status failed steps environment verdict
   tree=$(git -C "$dir" rev-parse "$commit^{tree}") || return 0
   ! verdict_stands "$dir" "$record" "$tree" >/dev/null || return 0
   checkout "$commit" || return 0
@@ -84,24 +88,40 @@ judge() {
   status=$?
   printf '%s\n' "$out" >"$gate_log"
 
-  failed=$(jq -cnR '[inputs | fromjson? // empty | objects
-    | select(.status == "failed" or .status == "blocked")
-    | {step: .name,
-       finding: ((.findings // [])[0]
-         | if . == null then "no finding printed"
-           else ([.file, .line] | map(select(. != null) | tostring) | join(":")) as $at
-             | (if $at == "" then "" else $at + ": " end) + (.message | split("\n")[0])
-           end)}]' <<<"$out")
+  steps='def first: (.findings // [])[0]
+      | if . == null then "no finding printed"
+        else ([.file, .line] | map(select(. != null) | tostring) | join(":")) as $at
+          | (if $at == "" then "" else $at + ": " end) + (.message | split("\n")[0])
+        end;
+    [inputs | fromjson? // empty | objects | select(.status == "failed" or .status == "blocked"
+      or .status == "environment")]'
+  failed=$(jq -cnR "$steps"' | map(select(.status != "environment" and .kind != "environment")
+    | {step: .name, finding: first})' <<<"$out")
+  environment=$(jq -cnR "$steps"' | map(select(.status == "environment" or .kind == "environment")
+    | {step: .name, finding: ((if .status == "environment" then .kind + ": " else "" end) + first)})' <<<"$out")
 
-  if [ "$status" -ne 0 ] && [ "$failed" = "[]" ]; then
-    failed=$(jq -cn --arg log "$gate_log" --arg line "$(grep -v '^[[:space:]]*$' <<<"$out" | tail -n 1)" \
-      '[{step: "mix gatehouse.run precommit", finding: ($line + " (log " + $log + ")")}]')
+  verdict=ok
+  if [ "$failed" != "[]" ]; then
+    verdict=failed
+  elif [ "$status" -ne 0 ]; then
+    # testing/FR-1059: a run only the environment failed (exit 75) judged
+    # the shadow's machine, not the tree; it is no verdict.
+    if [ "$environment" != "[]" ] || [ "$status" -eq 75 ]; then
+      verdict=inconclusive
+      failed=$environment
+    else
+      verdict=failed
+    fi
+    if [ "$failed" = "[]" ]; then
+      failed=$(jq -cn --arg log "$gate_log" --arg line "$(grep -v '^[[:space:]]*$' <<<"$out" | tail -n 1)" \
+        '[{step: "mix gatehouse.run precommit", finding: ($line + " (log " + $log + ")")}]')
+    fi
   fi
 
   logname=""
-  { [ "$status" -eq 0 ] && [ "$failed" = "[]" ]; } || { logname="$gate_log"; rm -rf "$shadow/_build"; }
-  jq -cn --arg tree "$tree" --arg commit "$commit" --argjson failed "$failed" \
-    --arg log "$logname" '{tree: $tree, gate: "precommit", status: (if $failed == [] then "ok" else "failed" end),
+  [ "$verdict" = ok ] || { logname="$gate_log"; rm -rf "$shadow/_build"; }
+  jq -cn --arg tree "$tree" --arg commit "$commit" --argjson failed "$failed" --arg status "$verdict" \
+    --arg log "$logname" '{tree: $tree, gate: "precommit", status: $status,
       commit: $commit, at: (now | todate), failed: $failed}
     + (if $log == "" then {} else {log: $log} end)' >>"$record"
 }

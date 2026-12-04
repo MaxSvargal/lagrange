@@ -15,6 +15,8 @@ Read on 130 on 2026-11-29 at about 07:30Z, read-only, as dev2:
 - `packages/lagrange_loop/lib/lagrange/loop/crashes.ex:80` hashes the loaded code only when a run crashes; nothing compares a live run's code with the installed build. Run `44e51be2` (brief of 2026-11-29) ran 12 h on the code and pool of its start.
 - `packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:129`: the steward's `converge` action is a stub that returns an error; nothing starts a converge after green.
 
+- 2026-12-01, the orchestrator: the `start-work-by-server-load-only` code landed on Lagrange main without the converge of person task 2.2 on 217; the host profile there still named `turns: 8`, so every loop command on the new code refused to start, and tests that read the host profile red. The profile was hand-edited; the inventory that renders it is in neither repository, so the next converge can restore the key. A landed change that alters the host profile's keys needs its converge in the same bound as a fix.
+
 ## Goals / Non-Goals
 
 Goals: one alert per deployed commit past the bound; no run on old code past one task; a design for closing the loop automatically. Non-goals: the proposal's.

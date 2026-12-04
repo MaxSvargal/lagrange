@@ -45,8 +45,7 @@ defmodule LagrangeFonts.FontLicence do
 
   @wanted ["name", "OS/2"]
 
-  # A declared length is as untrusted as the bytes it describes. No real font
-  # decompresses past this, and a stream that claims to is not one to follow.
+  # ⚠️ A declared length is as untrusted as the bytes it describes.
   @max_plain 16 * 1024 * 1024
 
   @doc """
@@ -80,8 +79,6 @@ defmodule LagrangeFonts.FontLicence do
   end
 
   def read(_), do: {:error, :malformed}
-
-  # ── the container ────────────────────────────────────────────────────────
 
   defp tables(<<flavor::binary-4, _::binary>> = bytes)
        when flavor in [<<0x00010000::32>>, "true", "OTTO"],
@@ -182,9 +179,8 @@ defmodule LagrangeFonts.FontLicence do
   defp woff2_tag(63, _), do: :error
   defp woff2_tag(index, rest), do: {:ok, Enum.at(@woff2_tags, index), rest}
 
-  # A transformed table carries its transformed length; the stream holds that
-  # many bytes of it. For glyf and loca, version 0 IS the transform; for every
-  # other table version 0 is the null transform.
+  # ⚠️ For glyf and loca version 0 IS the transform; for every other table
+  # version 0 is the null transform.
   defp woff2_length(tag, 0, _original, rest) when tag in ["glyf", "loca"], do: base128(rest)
 
   defp woff2_length(tag, _version, original, rest) when tag in ["glyf", "loca"],
@@ -205,8 +201,6 @@ defmodule LagrangeFonts.FontLicence do
     value = value <<< 7 ||| (byte &&& 0x7F)
     if (byte &&& 0x80) == 0, do: {:ok, value, rest}, else: base128(rest, value, read + 1)
   end
-
-  # ── the two tables ───────────────────────────────────────────────────────
 
   defp fs_type(<<_version::16, _avg::16, _weight::16, _width::16, fs_type::16, _::binary>>),
     do: {:ok, fs_type}
@@ -246,8 +240,8 @@ defmodule LagrangeFonts.FontLicence do
   defp decode(_platform, nil), do: nil
 
   defp decode(1, bytes) do
-    # Mac Roman agrees with Latin-1 below 0x80, which covers every licence string
-    # and URL; above it the character may be wrong but is never a raise.
+    # ⚠️ Mac Roman agrees with Latin-1 below 0x80 only; above it a character may
+    # be wrong but never raises.
     bytes |> :unicode.characters_to_binary(:latin1) |> present()
   end
 
@@ -264,8 +258,6 @@ defmodule LagrangeFonts.FontLicence do
       trimmed -> trimmed
     end
   end
-
-  # ── the licence ──────────────────────────────────────────────────────────
 
   defp licence(nil, nil), do: :unstated
   defp licence(text, url), do: from_text(text) || from_url(url) || :not_open
@@ -306,8 +298,6 @@ defmodule LagrangeFonts.FontLicence do
   end
 
   defp from_host(_host, _path), do: nil
-
-  # ── bounds ───────────────────────────────────────────────────────────────
 
   defp slice(bytes, offset, length)
        when offset >= 0 and length >= 0 and offset + length <= byte_size(bytes),

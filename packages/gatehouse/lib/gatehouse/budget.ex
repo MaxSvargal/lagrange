@@ -164,15 +164,14 @@ defmodule Gatehouse.Budget do
   def export_child_env(units \\ nil),
     do: System.put_env(started_child_env(System.get_env(), units))
 
-  # `child_env/3` over `env` with the `ERL_AFLAGS` this VM started with
-  # (`testing/FR-1284`, design D3).
+  # `child_env/3` over `env` with the `ERL_AFLAGS` this VM started with (`testing/FR-1284`).
   @doc false
   def started_child_env(env, units),
     do: child_env(Map.put(env, "ERL_AFLAGS", Gatehouse.Budget.Schedulers.started(env)), units)
 
   @doc "The memory kept free: `GATEHOUSE_MEM_RESERVE` (MB), else a tenth of the machine, at least 2 GB."
   def reserve(inputs) do
-    case Integer.parse(System.get_env("GATEHOUSE_MEM_RESERVE", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_MEM_RESERVE") || "") do
       {mb, ""} when mb >= 0 -> mb * @mb
       _ -> max(div(inputs[:total] || 0, 10), 2 * @gb)
     end
@@ -203,19 +202,13 @@ defmodule Gatehouse.Budget do
     end
   end
 
-  # Linux free memory read under `root` (`/` on the machine): the least of
-  # `MemAvailable` and, for the run's own control group (`proc/self/cgroup`)
-  # and each ancestor up to the root, each numeric `memory.high` or
-  # `memory.max` less that group's `memory.current` (`testing/FR-1242`,
-  # design D2), where `memory.current` is taken less the group's
-  # `inactive_file` from `memory.stat`: page cache is reclaimable, so it is
-  # not use (measured 2026-11-15: current 9.99 GB, anon 1.04 GB,
-  # inactive_file 6.77 GB planned one lane on 14 idle cores). `active_file`
-  # stays counted, to be conservative; a missing `memory.stat` or
-  # `inactive_file` line leaves `memory.current` whole. `memory.high`
-  # counts because the kernel throttles there. A
-  # host without the unified hierarchy reads the root group alone. Public
-  # for its test, which reads a fake root.
+  # Linux free memory read under `root` (`/` on the machine): the least of `MemAvailable`
+  # and, for the run's own control group (`proc/self/cgroup`) and each ancestor, each
+  # numeric `memory.high` or `memory.max` less that group's `memory.current` less its
+  # `inactive_file` from `memory.stat` (`testing/FR-1242`). Without the unified hierarchy
+  # it reads the root group alone. Public for its test, which reads a fake root.
+  # ⚠️ Page cache is reclaimable, so `inactive_file` is not use; `active_file` stays
+  # counted, and `memory.high` counts because the kernel throttles there.
   @doc false
   @spec available(Path.t()) :: non_neg_integer() | nil
   def available(root) do
@@ -227,7 +220,7 @@ defmodule Gatehouse.Budget do
   @doc """
   The CPU microseconds the run's own control group has used (`cpu.stat`
   `usage_usec` under `root`), nil off Linux or without the unified
-  hierarchy (`testing/FR-1242`, design D6).
+  hierarchy (`testing/FR-1242`).
   """
   @spec cpu_usage(Path.t()) :: non_neg_integer() | nil
   def cpu_usage(root \\ "/") do
@@ -241,7 +234,7 @@ defmodule Gatehouse.Budget do
 
   @doc """
   Microseconds of CPU the rootless container engine's containers have used
-  (`testing/FR-1246`, design D6): `usage_usec` of `user.slice` under the
+  (`testing/FR-1246`): `usage_usec` of `user.slice` under the
   user manager the run's own group sits in, where the engine puts each
   container's scope, so a container that ended still counts. Nil off Linux
   or outside a user manager. Other units the user manager starts in its
@@ -265,11 +258,10 @@ defmodule Gatehouse.Budget do
   @typedoc "A sampler's reading: the host's idle cores, with the cores a weighted group is owed when it is (`testing/FR-1312`)."
   @type reading :: non_neg_integer() | {non_neg_integer(), non_neg_integer()}
 
-  # The CPU weights and use from the root's child down to the run's own
-  # control group under `root` (`testing/FR-1312`, design D1): each level's
-  # `cpu.weight` and its siblings' weights and `usage_usec`, with the run's
-  # own `usage_usec`. Nil when no such level carries a `cpu.weight`. Public
-  # for its test, which reads a fake root.
+  # The CPU weights and use from the root's child down to the run's own control group
+  # under `root` (`testing/FR-1312`): each level's `cpu.weight` and its siblings' weights
+  # and `usage_usec`, with the run's own `usage_usec`. Nil when no such level carries a
+  # `cpu.weight`. Public for its test, which reads a fake root.
   @doc false
   @spec cpu_sample(Path.t()) :: map() | nil
   def cpu_sample(root \\ "/") do
@@ -318,12 +310,11 @@ defmodule Gatehouse.Budget do
          else: (_ -> 0)
   end
 
-  # The reading of `idle` host cores beside the samples `before` and `now`,
-  # `wall` microseconds apart, on `cpus` cores (`testing/FR-1312`): `idle`
-  # alone without a weight, else `{idle, owed}`, `owed` the run's share less
-  # the cores its own group used, rounded down. Down each level the share
-  # is split by weight among the group and its siblings that used CPU, a
-  # sibling below its weighted part keeping only what it used (scr/001).
+  # The reading of `idle` host cores beside the samples `before` and `now`, `wall`
+  # microseconds apart, on `cpus` cores (`testing/FR-1312`): `idle` alone without a weight,
+  # else `{idle, owed}`, `owed` the run's share less the cores its own group used, rounded
+  # down. Down each level the share is split by weight among the group and its siblings
+  # that used CPU, a sibling below its weighted part keeping only what it used.
   @doc false
   @spec reading(non_neg_integer(), map() | nil, map() | nil, pos_integer(), pos_integer()) ::
           reading()
@@ -367,8 +358,6 @@ defmodule Gatehouse.Budget do
 
   defp fill(cores, weight, total, _busy), do: cores * weight / total
 
-  # The run's group and each ancestor, the run's own first, as paths
-  # relative to the cgroup mount; the root group alone without a v2 line.
   defp cgroup_chain(root) do
     group =
       with {:ok, text} <- File.read(Path.join(root, "proc/self/cgroup")),
@@ -392,8 +381,6 @@ defmodule Gatehouse.Budget do
          else: (_ -> nil)
   end
 
-  # The reclaimable file cache of the group in `dir`: `inactive_file` of
-  # its `memory.stat`, 0 when the file or the line is missing.
   defp inactive_file(dir) do
     with {:ok, text} <- File.read(Path.join(dir, "memory.stat")),
          [_, value] <- Regex.run(~r/^inactive_file (\d+)$/m, text),
@@ -401,7 +388,6 @@ defmodule Gatehouse.Budget do
          else: (_ -> 0)
   end
 
-  # A numeric value of `file` in `dir`, `[]` for "max" or a missing file.
   defp bytes(dir, file) do
     with {:ok, text} <- File.read(Path.join(dir, file)),
          {value, ""} <- Integer.parse(String.trim(text)),
@@ -429,11 +415,11 @@ defmodule Gatehouse.Budget do
   @doc """
   Starts a sampler of this machine's idle cores, linked to the caller, and
   returns a reader of the mean of its last `window:` readings (5), rounded,
-  nil before the first (`testing/FR-1242` design D1, `testing/FR-1305`
-  design D4). Linux reads `/proc/stat` twice 1 s apart, again and again,
-  with the run's control group share over the same second, which the
-  reader returns as `{idle, owed}` from the latest reading that carried
-  one (`testing/FR-1312` design D4); macOS the `top -l 2` reading every
+  nil before the first (`testing/FR-1242`, `testing/FR-1305`). Linux reads
+  `/proc/stat` twice 1 s apart, again and again, with the run's control
+  group share over the same second, which the reader returns as
+  `{idle, owed}` from the latest reading that carried one
+  (`testing/FR-1312`); macOS the `top -l 2` reading every
   5 s. `sample:` (a function giving the idle share, 0.0 to 1.0, a
   `{share, owed}` pair, or nil) and `cadence:` (ms) stand in for them in
   tests. No reader call waits on a reading.
@@ -492,8 +478,8 @@ defmodule Gatehouse.Budget do
     sample(ring, window, cpus, sample, cadence)
   end
 
-  # The owed cores go in before the count moves, so a reader that sees the
-  # new reading sees its share too.
+  # ⚠️ The owed cores go in before the count moves, so a reader that sees the new reading
+  # sees its share too.
   defp put_reading(ring, window, cpus, idle, owed) do
     count = :atomics.get(ring, 1)
     :atomics.put(ring, 2, owed)
@@ -501,8 +487,6 @@ defmodule Gatehouse.Budget do
     :atomics.add(ring, 1, 1)
   end
 
-  # The idle share of one `/proc/stat` second, paired with the cores the
-  # run's group is owed over that second when a level carries a weight.
   defp linux_sample(cpus) do
     before = cpu_sample()
     began = System.monotonic_time(:microsecond)
@@ -569,7 +553,7 @@ defmodule Gatehouse.Budget do
   @doc """
   The peak resident bytes of OS process `pid`, its `VmHWM` read under `root`
   (`/` on the machine), nil off Linux or once it has exited
-  (`testing/FR-1305`, design D4).
+  (`testing/FR-1305`).
   """
   @spec peak_rss(pos_integer(), Path.t()) :: pos_integer() | nil
   def peak_rss(pid, root \\ "/") do

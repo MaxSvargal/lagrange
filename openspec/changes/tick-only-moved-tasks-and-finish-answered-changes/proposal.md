@@ -8,35 +8,35 @@ runner rules stopped them; each is on `main` today.
 
 1. **A turn that changed nothing closes its task.** After a check passes
    and the closing note validates, the runner closes and ticks the task
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2093`, the tick at
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2252`). The turn's
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2214`, the tick at
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2383`). The turn's
    `edited` figure is computed
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2001`) and not read
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2122`) and not read
    there. On 2026-11-13 loop 68d496e0 ran tasks 2.1 to 5.1 of
    `declare-invariants-once` on a tree without task 1.1's code; each coder
    wrote "I changed nothing", the unchanged tree passed, and seven commits
    ticked seven tasks with no code and no test.
 2. **One timeout counts as one repeated finding.** The repair ladder keys
    a finding by file and message
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2135`) and stalls a
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2256`) and stalls a
    task whose key failed three times
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2140`). An ExUnit
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2261`). An ExUnit
    timeout has an empty message, so three `tree_guards` timeouts at load 50
    in a file the change does not touch stalled tasks 1.1 and 1.2 of
    `make-the-test-kits-catch-a-products-faults` as
    `{"test/gates/group_kill_test.exs", ""}`.
 3. **An answer that converges the last task never lands the change.**
    `Runner.answer/4` closes the answered task and returns
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2918`,
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2989`); the finish
-   gate and landing (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:557`)
-   run only from a run (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:418`).
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3049`,
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3121`); the finish
+   gate and landing (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:582`)
+   run only from a run (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:443`).
    Loop 68d496e0 has read `waiting` since its last task converged on
    2026-11-14, and its branch never left dev1's clone.
 4. **A blocked ask that names earlier tasks of its change holds them
    forever.** `coding-loop/FR-363` holds a whole change while any run of it
-   waits (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:495`,
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:504`). Task 3.2 of
+   waits (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:520`,
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:529`). Task 3.2 of
    `make-the-test-kits-catch-a-products-faults` parked
    `blocked: ... needs seed!/3 (task 3.1) and assert_tenant_required/2
    (task 1.3)`; loop 5f397e87 then held the change on that run and ended

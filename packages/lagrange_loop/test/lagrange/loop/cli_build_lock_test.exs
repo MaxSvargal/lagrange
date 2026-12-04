@@ -11,6 +11,12 @@ defmodule Lagrange.Loop.CliBuildLockTest do
 
   @claims 30
 
+  # An in-process `compile` under the pushed product prunes the code paths it does not name.
+  setup do
+    paths = :code.get_path()
+    on_exit(fn -> :code.set_path(paths) end)
+  end
+
   defp shared!(dir, root) do
     remote = Path.join(dir, "shared.git")
     git!(dir, ["init", "-b", "main", "-q", "--bare", remote])

@@ -3,58 +3,42 @@ defmodule LagrangeCanvas.Fold do
   A design document with a person's edits applied, in `seq` order; the last
   `kind: :document` edit is the new base.
 
-  The frame applies the same edits live. This is that operation without a DOM,
-  for every reader that needs the design as bytes: materialization, page sets,
-  a revision's base document.
-
-  With no edits left once reversals cancel, the base comes back unparsed.
+  The frame applies the same edits live; this is that operation without a DOM,
+  for every reader that needs the design as bytes. With no edits left once
+  reversals cancel, the base comes back unparsed.
 
   ## Finding the element the frame meant
 
   The frame's identity is `"<variantId>:<n>"`, the n-th element (from 0) that
-  `stack.js` handed to `identity.js`' `stamp`, counted in **token** order. A
-  spec tree builder reorders nodes (implied end tags, foster parenting, head
-  relocation), so counting elements of LazyHTML's tree would name the wrong
-  one. `Scanner` walks the source as `parse5`'s tokenizer and `stack.js` do, and
-  marks each counted start tag with `data-lagrange-fold="#<n>"` before the parse.
-  An element that already carried `data-lagrange-element` keeps that identity and
-  does not advance the count, as in `stamp`.
-
-  An edit that finds no element is skipped and logged.
+  `identity.js`' `stamp` counted in **token** order. A spec tree builder
+  reorders nodes, so counting LazyHTML's elements would name the wrong one:
+  `Scanner` walks the source as `parse5`'s tokenizer does and marks each counted
+  start tag `data-lagrange-fold="#<n>"` before the parse. An element already
+  carrying `data-lagrange-element` keeps that identity and does not advance the
+  count. An edit that finds no element is skipped and logged.
 
   ## Classes, inline style and theme values
 
   A `class` or `style` edit sets that attribute. A `token` edit
-  (`--name: value`) is a declaration in the editor's own theme block, the
+  (`--name: value`) is a declaration in the editor's theme block, the
   `<style data-lagrange-theme>` that `port.js` writes, appended to the body when
   absent. An earlier edit of one of the twelve style ids is written as the class
-  `Fold.ClassExpression` finds for it, and only the last such edit of a property
-  on an element is folded, since it overrode the ones before.
+  `Fold.ClassExpression` finds for it; only the last such edit of a property on
+  an element is folded.
 
   ## Structure, rich content and reversals
 
-  Reversals are resolved first: newest to oldest, a reversal that is itself
-  reversed does nothing, and any other reversal cancels the row it names. The
-  surviving rows are applied in `seq` order. A `move` lands its element among
-  the element children of `to` at `index`, clamped to that list; a `remove`
+  Reversals resolve first, newest to oldest: a reversed reversal does nothing,
+  any other cancels the row it names. Surviving rows apply in `seq` order. A
+  `move` lands among `to`'s element children at `index`, clamped; a `remove`
   drops it; a `duplicate` inserts a copy after it whose elements are
-  identified `"<variantId>:d<seq>.<k>"`, `k` counting them in document order,
-  so a later row can address them and every fold names them alike. `content`
-  replaces the children with the recorded markup, which `Vocabulary` already
-  reduced to the allowlist; an `insert` lands `"<variantId>:d<seq>.0"`.
+  `"<variantId>:d<seq>.<k>"` in document order; `content` replaces the children
+  with markup `Vocabulary` already reduced; an `insert` lands
+  `"<variantId>:d<seq>.0"`.
 
-  ## Theme binding, simplified
-
-  The frame binds a typed value to a `:root` variable (`theme.js` `bind`). Here:
-  a `var(--x)` value is kept, a value equal to a declared `:root` variable
-  becomes that variable, and anything else is written as a literal. The
-  rendering is the same.
-
-  ## Attribute names
-
-  The marks are `<prefix>-fold`, `<prefix>-element` and `<prefix>-theme`, the
-  prefix `config :lagrange_canvas, attribute_prefix:` sets, `data-lagrange` when
-  unset. The examples above use the default.
+  A theme value that is a `var(--x)` is kept, one equal to a declared `:root`
+  variable becomes that variable, anything else is a literal. The marks'
+  prefix is `config :lagrange_canvas, attribute_prefix:`, `data-lagrange` when unset.
   """
   @moduledoc tier: :public
   require Logger
@@ -197,8 +181,6 @@ defmodule LagrangeCanvas.Fold do
     {:skipped, tree}
   end
 
-  # The rows left once every reversal has cancelled the row it names, newest
-  # first, so a reversed reversal cancels nothing. Reversals themselves go.
   defp surviving(edits) do
     cancelled =
       edits
@@ -215,8 +197,6 @@ defmodule LagrangeCanvas.Fold do
     Enum.reject(edits, &(&1.property == "reverse" or MapSet.member?(cancelled, &1.seq)))
   end
 
-  # `"<variant_id>:<n>"` is the n-th stamped element; anything else is a
-  # `data-lagrange-element` value the document already carried.
   defp key(identity, variant_id) do
     prefix = variant_id <> ":"
 
@@ -291,8 +271,6 @@ defmodule LagrangeCanvas.Fold do
     end
   end
 
-  # `node` placed among `to`'s children before its `index`-th element child,
-  # or after the last when `index` runs past them.
   defp land(node, index) do
     fn nodes, at ->
       {tag, attrs, children} = Enum.at(nodes, at)
@@ -310,8 +288,6 @@ defmodule LagrangeCanvas.Fold do
       {"img", [{"src", src}, {"alt", alt}, {"loading", "lazy"}, {attribute("element"), identity}],
        []}
 
-  # The copy's elements, in document order, take `prefix <> k`; the fold
-  # marker stays with the original.
   defp identified(node, prefix) do
     {[copy], _count} = number([node], prefix, 0)
     copy
@@ -333,7 +309,6 @@ defmodule LagrangeCanvas.Fold do
     end)
   end
 
-  # The element `key` names, and the tree without it.
   defp take(tree, key) do
     with {:ok, node} <- find(tree, key),
          {:ok, rest} <-
@@ -360,7 +335,7 @@ defmodule LagrangeCanvas.Fold do
     fn nodes, index -> {:ok, List.update_at(nodes, index, fun)} end
   end
 
-  # `port.reorder`: `up` is `insertBefore(element, previousElementSibling)`,
+  # ⚠️ `port.reorder`: `up` is `insertBefore(element, previousElementSibling)`,
   # `down` is `insertBefore(nextElementSibling, element)`. Both move the node at
   # `from` to sit immediately before the node at `to`.
   defp move(nodes, from, to) do
@@ -389,9 +364,6 @@ defmodule LagrangeCanvas.Fold do
 
   # ── finding the target ──────────────────────────────────────────────────────
 
-  # The first sibling list holding a matching element, depth first in document
-  # order, gets `op`. `:miss` when none does, or when `op` itself cannot apply
-  # (an `up` on a first child), which is the frame's refusal too.
   defp edit_list(nodes, key, op) do
     case Enum.find_index(nodes, &matches?(&1, key)) do
       nil -> descend(nodes, key, op, [])
@@ -430,10 +402,9 @@ defmodule LagrangeCanvas.Fold do
     end
   end
 
-  # Of the edits to one style id on one element between two duplicates, only
-  # the last is kept: it overrode the earlier ones whole, and expressing each
-  # as a class in turn would see the class an earlier one placed as the
-  # element's own. A duplicate copies what the element carries then.
+  # ⚠️ Only the last edit to one style id on one element between two duplicates
+  # is kept: folding each as a class in turn would see the class an earlier one
+  # placed as the element's own.
   defp last_style_edits(edits) do
     writes = Vocabulary.writes()
 
@@ -515,8 +486,6 @@ defmodule LagrangeCanvas.Fold do
     end
   end
 
-  # `:root` custom properties declared in the document's stylesheets, keyed by
-  # normalized value; the first declaration of a value wins, as `bind`'s `find`.
   defp tokens(tree) do
     tree
     |> style_texts()
@@ -534,7 +503,6 @@ defmodule LagrangeCanvas.Fold do
   defp normal(value),
     do: value |> String.trim() |> String.replace(~r/\s+/, " ") |> String.downcase()
 
-  # The variables a design's own stylesheets declare, without the leading `--`.
   defp theme(tree) do
     tree
     |> style_texts()
@@ -599,7 +567,7 @@ defmodule LagrangeCanvas.Fold do
     {Map.new(pairs), pairs |> Enum.map(&elem(&1, 0)) |> Enum.uniq()}
   end
 
-  # `port.js`' `documentTheme` `write`, byte for byte.
+  # ⚠️ `port.js`' `documentTheme` `write`, byte for byte.
   defp theme_css(declared, order),
     do: ":root { " <> Enum.map_join(order, " ", &"#{&1}: #{declared[&1]};") <> " }"
 
@@ -638,7 +606,7 @@ defmodule LagrangeCanvas.Fold do
     end)
   end
 
-  # LazyHTML's tree has no doctype node, and a document without one renders in
+  # ⚠️ LazyHTML's tree has no doctype node, and a document without one renders in
   # quirks mode. The original's own doctype is carried over verbatim.
   defp with_doctype(html, document) do
     case Regex.run(@doctype, document, capture: :all_but_first) do

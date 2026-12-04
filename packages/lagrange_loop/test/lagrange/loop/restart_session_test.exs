@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.RestartSessionTest do
       wip? = File.read(Path.join(wt, "lib/a.ex")) == {:ok, "wip"}
 
       if wip? and Agent.get_and_update(once, &{&1, false}),
-        do: %{passed: false, findings: [], failing: [], environment: :heavy_run},
+        do: exit({:shutdown, 75}),
         else: check(wt)
     end
 

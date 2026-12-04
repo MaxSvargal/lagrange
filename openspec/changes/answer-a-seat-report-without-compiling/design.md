@@ -14,7 +14,7 @@ Pins read: Lagrange main `c75688f9c`. `lagrange-lane-gate REPO heavy VERB` runs 
 
 The report needs only `Gatehouse.HeavyRun.Seat` and its modules: it reads ticket files, the duration history and the load, and it reads no lock. `elixir -pa EBIN -e EXPR` loads them without Mix. EBIN is `$LANE_GATE_CLONE/_build/test/lib/gatehouse/ebin`. The entry runs it from the clone, so `Gatehouse.Config.root/0` finds the clone, and exports the row's environment as the `mix` path does.
 
-- **Rejected: precompile in the role.** The converge already compiles once per lock stamp (`lane_gate.yml:56-81`). The next gate run checks the clone out at another sha and leaves the build stale, which is how this happened. A cron or a post-run compile would add a second writer of `_build` beside the runs.
+- **Rejected: precompile in the role.** The converge already compiles once per lock stamp (`lane_gate.yml:65-90`). The next gate run checks the clone out at another sha and leaves the build stale, which is how this happened. A cron or a post-run compile would add a second writer of `_build` beside the runs.
 - **Rejected: a new Mix-free escript.** More code than one `elixir -e` line over a function that already exists and is already tested.
 - **Rejected: parsing ticket files in shell.** It would restate `Seat.report/2`, which the router parses.
 
@@ -43,7 +43,7 @@ A loop over `passes skipped failed durations steady steps` after each of the two
 
 ## Enforcement
 
-- `loop_host_lane_gate_warm_test.exs` grades `deployment/FR-567`, `loop_host_lane_gate_stores_test.exs` `deployment/FR-568`, `heavy_route_test.exs` `testing/FR-1516`. All run in `mix precommit` of their packages.
+- `loop_host_lane_gate_warm_test.exs` grades `deployment/FR-544`, `loop_host_lane_gate_stores_test.exs` `deployment/FR-545`, `heavy_route_test.exs` `testing/FR-1488`. All run in `mix precommit` of their packages.
 
 ## Risks / Trade-offs
 

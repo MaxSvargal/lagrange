@@ -195,7 +195,6 @@ defmodule Lagrange.Integrations.ExchangeLogEntry do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The prune runs over every organization.
     global?(true)
   end
 

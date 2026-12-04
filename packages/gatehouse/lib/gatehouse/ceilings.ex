@@ -106,7 +106,6 @@ defmodule Gatehouse.Ceilings do
     for person <- List.wrap(held), is_binary(person), do: String.downcase(person)
   end
 
-  # The base's `persons:`; none when its `.gatehouse.exs` does not evaluate.
   defp held(text) do
     case Code.eval_string(text) do
       {config, _binding} when is_list(config) -> Keyword.get(config, :persons, [])

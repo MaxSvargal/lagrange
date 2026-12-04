@@ -4,6 +4,7 @@ defmodule Lagrange.Operators.Permissions do
   and revoke it (`operators/FR-012`). The admin's permissions panel renders
   this list.
   """
+  @moduledoc tier: :extension
 
   alias Lagrange.Operators
   alias Lagrange.Operators.Operator

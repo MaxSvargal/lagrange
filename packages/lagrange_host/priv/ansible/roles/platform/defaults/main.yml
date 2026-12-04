@@ -5,11 +5,21 @@ lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_tenant | bool else 'lagrange-status' }}"
 lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 or lagrange_host_allocation | default([]) | length > 1 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
-lagrange_host_contract: 2
 lagrange_host_subuid: /etc/subuid
 lagrange_host_name: "{{ inventory_hostname }}"
 lagrange_host_named: "{{ (lagrange_host_ledger_held.tenants | default({}) | list) if lagrange_host is defined else lagrange_host_allocation | default([]) | map(attribute='name') | list }}"
 lagrange_ledger_row: "{{ (lagrange_host_ledger_held.tenants | default({}))[lagrange_product] | default({}) }}"
+# deployment/FR-205/S4: a product's database takes its row's connections, from the ledger on a tenant.
+lagrange_platform_db_connection_limit: "{{ (lagrange_ledger_row if lagrange_host_tenant | bool else (lagrange_host_rows | selectattr('name', 'equalto', lagrange_product) | first | default({}))).db_connections | default(lagrange_host_db_connections) }}"
+# The product's routes the edge serves and its release reads (deployment/FR-1940): its allocated
+# row's, else web on the PHX_HOST and admin on admin. and it, at port_base and port_base + 5.
+lagrange_routes_host: "{{ lagrange_env_existing.PHX_HOST | default('') or lagrange_phx_host_default | default('') }}"
+lagrange_routes: >-
+  {{ (lagrange_ledger_row if lagrange_host is defined
+      else lagrange_host_allocation | default([]) | selectattr('name', 'equalto', lagrange_product) | first | default({})).routes
+     | default([{'name': 'web', 'hosts': [lagrange_routes_host], 'port_offset': 0},
+                {'name': 'admin', 'hosts': ['admin.' ~ lagrange_routes_host], 'port_offset': 5}]
+               if lagrange_routes_host else []) }}
 lagrange_host_reserved_ports:
   - {port: 80, claimant: "Caddy"}
   - {port: 443, claimant: "Caddy"}
@@ -32,7 +42,7 @@ lagrange_slots: "{{ lagrange_slot_table | list }}"
 lagrange_slot_stop_timeout: 720
 lagrange_generated_env_secrets: []
 lagrange_operator_secrets_fatal: [EXA_API_KEY, UNSPLASH_ACCESS_KEY, UNISENDER_GO_API_KEY]
-lagrange_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
+lagrange_operator_secrets_degraded: [CLAUDE_CODE_OAUTH_TOKEN, CODEX_AUTH_FILE, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS]
 
 lagrange_platform_db_name: "{{ lagrange_product }}_prod"
 lagrange_platform_db_user: "{{ lagrange_product }}_app"
@@ -43,6 +53,8 @@ lagrange_platform_migrator_on: "{{ lagrange_secret_values.PLATFORM_DB_MIGRATOR_P
 lagrange_platform_statement_timeout: 60s
 lagrange_platform_pg_port: 5432
 lagrange_caddy_reconciler: ""
+# Commands, each an argv, run after each reload of Caddy the host makes (deployment/FR-203/S6).
+lagrange_caddy_after_reload: []
 lagrange_admin_password_auth: ""
 
 lagrange_release_env_template: ""
@@ -51,8 +63,16 @@ lagrange_env_current_release: "/opt/{{ lagrange_product }}/deployed/current"
 lagrange_env_variables: []
 lagrange_env_required_variables: []
 lagrange_env_extra_variables: [LAGRANGE_DB_SUPERUSER, LAGRANGE_DB_SUPERPASS]
-lagrange_env_stamp_paths: []
+lagrange_env_stamp_paths: "{{ ([lagrange_prewarm_dir ~ '/.inputs'] if lagrange_prewarm_dir is defined else []) + ([lagrange_browser_dir ~ '/.inputs'] if lagrange_browser_dir is defined else []) + ([lagrange_objects_stamp] if lagrange_objects_stamp is defined else []) }}"
+lagrange_release_env_fragments: []
 lagrange_env_extra_secrets: []
+# deployment/FR-364: the relay login of a product the host's `mail` role serves.
+lagrange_mail_env_on: >-
+  {{ (lagrange_mail | default(false) | bool) and
+  ((lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | selectattr('mail_domain', 'defined') | list | length > 0)
+  or ((lagrange_mail_domain | default('')) | length > 0 and lagrange_host_products | selectattr('mail_domain', 'defined') | list | length == 0)) }}
+lagrange_mail_env_secrets: "{{ ['LAGRANGE_MAIL_RELAY_PASSWORD'] if lagrange_mail_env_on | bool else [] }}"
+lagrange_mail_env_login: "{{ lagrange_product }}@{{ lagrange_mail_hostname | default(ansible_fqdn) }}"
 
 lagrange_platform_hardening:
   - "User={{ lagrange_product }}"
@@ -108,4 +128,8 @@ lagrange_marker_root: /etc
 lagrange_marker_dir: "/etc/{{ lagrange_product }}"
 lagrange_marker: "/etc/{{ lagrange_product }}/production-host"
 lagrange_host_marker: /etc/lagrange/production-host
-lagrange_product_units: ["{{ lagrange_product }}.service", "{{ lagrange_product }}@*.service", "{{ lagrange_product }}-setup.service", "{{ lagrange_product }}-setup@*.service", "{{ lagrange_product }}-ready.service"]
+
+lagrange_codex_cli_version: "0.172.0"
+lagrange_codex_cli_sha256:
+  x86_64: a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392
+  aarch64: 0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e

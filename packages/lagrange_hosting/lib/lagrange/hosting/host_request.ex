@@ -19,16 +19,9 @@ defmodule Lagrange.Hosting.HostRequest do
 
   ## At most 100 rows per project not revoked
 
-  A tenant's app chooses the names it looks up, so without a cap one app could
-  write a row and a grant per random subdomain. `Changes.Record` counts the
-  rows not `:dismissed` under the project's advisory lock
-  (`Lagrange.Hosting.AdvisoryLock.with_project/2`), so two concurrent records
-  cannot both take the hundredth slot. Only a person dismisses, so revoking a
-  host frees its slot. Over the cap a new host is refused with an error its
-  caller logs, and the settings section says the limit is reached.
-
-  `:allow` and `:dismiss` take the same lock, so a decision and a sighting of
-  one project never interleave.
+  `Changes.Record` counts the rows not `:dismissed` under the project's advisory
+  lock (`Lagrange.Hosting.AdvisoryLock.with_project/2`), which `:allow` and
+  `:dismiss` take too. Over the cap a new host is refused.
 
   ## Allowing again grants, in the same transaction
 
@@ -70,7 +63,6 @@ defmodule Lagrange.Hosting.HostRequest do
       authorize_if(Lagrange.Hosting.OwnerCheck)
     end
 
-    # The platform records, with `authorize?: false`. A surface never does.
     policy action(:record) do
       forbid_if(always())
     end
@@ -84,13 +76,12 @@ defmodule Lagrange.Hosting.HostRequest do
     key(:owner_ref)
   end
 
-  # `"host_requests:<project_ref>"`, which the settings section subscribes to.
   pub_sub do
     module(Lagrange.Hosting.PubSubBroadcast)
     prefix("host_requests")
 
-    publish_all(:create, [:project_ref])
-    publish_all(:update, [:project_ref])
+    publish_all(:create, [:owner_ref, :project_ref])
+    publish_all(:update, [:owner_ref, :project_ref])
   end
 
   attributes do
@@ -106,13 +97,11 @@ defmodule Lagrange.Hosting.HostRequest do
       public?(true)
     end
 
-    # The name the app looked up, or the address when it looked none up.
     attribute :host, :string do
       allow_nil?(false)
       public?(true)
     end
 
-    # nil only on a dismissed row: a revoked every-port grant.
     attribute :port, :integer do
       public?(true)
       constraints(min: 1, max: 65_535)
@@ -124,7 +113,6 @@ defmodule Lagrange.Hosting.HostRequest do
       constraints(one_of: [:refused, :declared, :revoked])
     end
 
-    # The coder's reason, for a declared host.
     attribute :reason, :string do
       public?(true)
     end
@@ -155,7 +143,6 @@ defmodule Lagrange.Hosting.HostRequest do
       public?(true)
     end
 
-    # The run whose agent declared the host; nil for a refusal of the running app.
     attribute :run_ref, :uuid do
       public?(true)
     end
@@ -201,8 +188,6 @@ defmodule Lagrange.Hosting.HostRequest do
         constraints(min: 1)
       end
 
-      # When the sightings happened; now when not given. A refusal flush
-      # records the time it aggregated to.
       argument(:seen_at, :utc_datetime_usec)
 
       change(set_attribute(:project_ref, arg(:project_ref)))

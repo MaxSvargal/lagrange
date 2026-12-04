@@ -14,9 +14,12 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
       mix lagrange_test_kit.hand_lines
       mix lagrange_test_kit.hand_lines --write
 
-  `--domains A,B` names the domains (default: every Ash domain of the app),
-  `--file` the ceiling (default `hand_lines.ceiling`) and `--tests` the glob
-  of test files (default `test/**/*_test.exs`).
+  `--domains A,B` (or `--domain A` once per domain) names the domains
+  (default: every Ash domain of the app), `--file` or `--ceiling` the ceiling
+  (default `hand_lines.ceiling`) and `--tests` the glob of test files, or a
+  directory whose `.ex` and `.exs` files count, once per glob or directory
+  (default `test/**/*_test.exs`). Each resource and `(none)` has a row, `0`
+  where no file counts toward it.
   """
   @moduledoc tier: :public
 
@@ -29,33 +32,58 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
   def run(args) do
     {opts, _rest} =
       OptionParser.parse!(args,
-        strict: [write: :boolean, domains: :string, file: :string, tests: :string]
+        strict: [
+          write: :boolean,
+          domains: :string,
+          domain: :keep,
+          file: :string,
+          ceiling: :string,
+          tests: :keep
+        ]
       )
 
     Mix.Task.run("compile")
-    resources = Enum.flat_map(domains(opts[:domains]), &Ash.Domain.Info.resources/1)
-    tests = Path.wildcard(opts[:tests] || "test/**/*_test.exs")
+    resources = Enum.flat_map(domains(opts), &Ash.Domain.Info.resources/1)
+    tests = Enum.flat_map(test_globs(opts), &Path.wildcard/1)
+    zeros = Map.new(["(none)" | Enum.map(resources, &inspect/1)], &{&1, 0})
     lines = HandLines.count(resources, for(path <- tests, do: {path, File.read!(path)}))
     kits = LagrangeTestKit.Kit.all()
     entries = Enum.map(resources, &Mix.Tasks.LagrangeTestKit.Inventory.entry(&1, kits))
-    counts = Map.merge(lines, HandLines.escapes(entries))
-    file = opts[:file] || "hand_lines.ceiling"
+    counts = zeros |> Map.merge(lines) |> Map.merge(HandLines.escapes(entries))
+    file = opts[:file] || opts[:ceiling] || "hand_lines.ceiling"
     ceiling = if File.regular?(file), do: File.read!(file), else: ""
 
     if opts[:write],
       do: write(file, counts, ceiling),
       else: check(file, counts, ceiling)
+
+    :ok
   end
 
-  defp domains(nil) do
-    app = Mix.Project.config()[:app]
-    Application.load(app)
-    {:ok, modules} = :application.get_key(app, :modules)
-    Enum.filter(modules, &Spark.Dsl.is?(&1, Ash.Domain))
+  defp domains(opts) do
+    case {opts[:domains], Keyword.get_values(opts, :domain)} do
+      {nil, []} ->
+        app = Mix.Project.config()[:app]
+        Application.load(app)
+        {:ok, modules} = :application.get_key(app, :modules)
+        Enum.filter(modules, &Spark.Dsl.is?(&1, Ash.Domain))
+
+      {names, named} ->
+        (String.split(names || "", ",", trim: true) ++ named)
+        |> Enum.map(&Module.concat([&1]))
+    end
   end
 
-  defp domains(names),
-    do: names |> String.split(",", trim: true) |> Enum.map(&Module.concat([&1]))
+  defp test_globs(opts) do
+    case Keyword.get_values(opts, :tests) do
+      [] ->
+        ["test/**/*_test.exs"]
+
+      given ->
+        for glob <- given,
+            do: if(File.dir?(glob), do: Path.join(glob, "**/*.{ex,exs}"), else: glob)
+    end
+  end
 
   defp write(file, counts, ceiling) do
     File.write!(file, HandLines.write(counts, ceiling))
@@ -72,7 +100,9 @@ defmodule Mix.Tasks.LagrangeTestKit.HandLines do
       over ->
         Mix.raise(
           Enum.map_join(over, "\n", fn {key, count, row} ->
-            "#{key}: #{count}, above its row `#{row}` in #{file}; replace hand-written tests " <>
+            [_key, limit | _rest] = String.split(row)
+
+            "#{key} #{count}: above the row #{limit} (`#{row}` in #{file}); replace hand-written tests " <>
               "with derived examples, or end the row with `# change: <why>`"
           end)
         )

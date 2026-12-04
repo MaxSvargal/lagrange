@@ -97,14 +97,20 @@ defmodule Lagrange.Loop.ClientHandoff do
   its client file `gatehouse/orchestrator-client-<session>` under the git
   common directory, holding the time of its first brief, and beside it
   `gatehouse/orchestrator-handoff.json`, the exported `handoff:` settings
-  the hook reads without Elixir. Nothing for a session with no id.
+  and `window_tokens`, the window size (`coding-loop/FR-753`), the hook
+  reads without Elixir. Nothing for a session with no id.
   """
   @spec register(Path.t(), String.t() | nil, keyword()) :: :ok
   def register(root, session, opts \\ []) do
     with path when is_binary(path) <- client_file(root, session) do
       File.mkdir_p!(Path.dirname(path))
       if not File.exists?(path), do: File.write!(path, DateTime.to_iso8601(now()) <> "\n")
-      settings = Map.new(Orchestrator.config(root, opts)[:orchestrator][:handoff])
+      orchestrator = Orchestrator.config(root, opts)[:orchestrator]
+
+      settings =
+        orchestrator[:handoff]
+        |> Map.new()
+        |> Map.put(:window_tokens, orchestrator[:window][:tokens])
 
       File.write!(
         Path.join(Path.dirname(path), "orchestrator-handoff.json"),
@@ -135,9 +141,11 @@ defmodule Lagrange.Loop.ClientHandoff do
     end
   end
 
-  defp client_file(_root, session) when session in [nil, ""], do: nil
+  @doc "The client file of `session` under `root`'s git common directory, or nil."
+  @spec client_file(Path.t(), String.t() | nil) :: Path.t() | nil
+  def client_file(_root, session) when session in [nil, ""], do: nil
 
-  defp client_file(root, session) do
+  def client_file(root, session) do
     if session =~ ~r/^[A-Za-z0-9_-]+$/ do
       case Lagrange.Loop.Git.run(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) do
         {:ok, common} ->

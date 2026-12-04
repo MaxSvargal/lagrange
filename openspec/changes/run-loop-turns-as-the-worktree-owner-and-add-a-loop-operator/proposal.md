@@ -16,9 +16,9 @@ The owner asked on 2026-11-22: "sort out the builds made under two accounts; mak
 
 ## What Changes
 
-- **`deployment/FR-549`**: a Claude account row naming another `user` runs its turns as the loop owner with its own sign-in dir; only `as_user: true` keeps a turn as that user. New var `lagrange_loop_turn_users`; `lagrange_loop_pool_users` is unchanged, so group, docker, browser, scratch and the pool sudoers stay as they are.
-- **`deployment/FR-550`**: `lagrange_loop_operator` (suggested `loopops`) makes a loop operator account: loop group, `authorized_keys` from `lagrange_loop_operator_keys`, sudoers lines for `lagrange-as` per account of `lagrange_loop_operator_targets` and for the new wrapper `lagrange-loopops`, which runs `status`, `inbox`, `answer`, `priority` and `decide` as the owner with `GATEHOUSE_ACTOR=orchestrator` and refuses the rest. No production key, no deploy rights.
-- **`deployment/FR-551`**: the new helper `lagrange-worktree-owners` and the task `worktree_owners.yml` give foreign `_build` and `deps` paths back to the worktree's owner on each converge.
+- **`deployment/FR-1520`**: a Claude account row naming another `user` runs its turns as the loop owner with its own sign-in dir; only `as_user: true` keeps a turn as that user. New var `lagrange_loop_turn_users`; `lagrange_loop_pool_users` is unchanged, so group, docker, browser, scratch and the pool sudoers stay as they are.
+- **`deployment/FR-1521`**: `lagrange_loop_operator` (suggested `loopops`) makes a loop operator account: loop group, `authorized_keys` from `lagrange_loop_operator_keys`, sudoers lines for `lagrange-as` per account of `lagrange_loop_operator_targets` and for the new wrapper `lagrange-loopops`, which runs `status`, `inbox`, `answer`, `priority` and `decide` as the owner with `GATEHOUSE_ACTOR=orchestrator` and refuses the rest. No production key, no deploy rights.
+- **`deployment/FR-1522`**: the new helper `lagrange-worktree-owners` and the task `worktree_owners.yml` give foreign `_build` and `deps` paths back to the worktree's owner on each converge.
 
 ## Impact
 
@@ -29,4 +29,4 @@ The owner asked on 2026-11-22: "sort out the builds made under two accounts; mak
 
 ## Consumers
 
-- None in code: the change is inside the lagrange_host `loop_host` role and its scripts. A product's loop host converged by this role gets FR-549 on its next converge (a row naming another `user` runs as the owner unless it adds `as_user: true`) and FR-550 only when its inventory names `lagrange_loop_operator`.
+- None in code: the change is inside the lagrange_host `loop_host` role and its scripts. A product's loop host converged by this role gets FR-1520 on its next converge (a row naming another `user` runs as the owner unless it adds `as_user: true`) and FR-1521 only when its inventory names `lagrange_loop_operator`.

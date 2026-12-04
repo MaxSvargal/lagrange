@@ -6,7 +6,8 @@ defmodule Gatehouse.Bookkeeping.Raises do
   matrix row turning from `refuse` to `allow` is a raise too
   (`verification/FR-1234`). A new row, a
   new file, a debt file and a row whose value is not a number need no
-  tail. A run with no base to diff against reads no raise.
+  tail. A run with no base to diff against reads no raise. An access matrix
+  row that turns from `refuse` to `allow` is raised (`verification/FR-1234`).
 
   `gatehouse_openspec` checks that the named change exists and that its
   design names the row's file or key.
@@ -84,13 +85,17 @@ defmodule Gatehouse.Bookkeeping.Raises do
   defp above?(["refuse" | _], ["allow" | _]), do: true
 
   defp above?([old | _], [new | _]) do
-    case {Integer.parse(old), Integer.parse(new)} do
+    case {rank(old), rank(new)} do
       {{o, ""}, {n, ""}} -> n > o
       _ -> false
     end
   end
 
   defp above?(_old, _new), do: false
+
+  defp rank("refuse"), do: {0, ""}
+  defp rank("allow"), do: {1, ""}
+  defp rank(value), do: Integer.parse(value)
 
   defp name(%{key: ""}), do: ""
   defp name(%{key: key}), do: "`#{String.replace(key, "\t", " ")}` "

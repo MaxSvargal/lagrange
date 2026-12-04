@@ -12,10 +12,10 @@ Two verdict stores use two words for a pass. The checkout's store
 `Staging.from_verdict/3` (`coding-loop/FR-361`, approved change
 `prove-and-stage-a-products-main-on-the-platform`) is called only by the
 steward's `deploy` action (`host_actions.ex:46`), which hands it the host row.
-Its guard `row["status"] != "ok"` (`staging.ex:125`) therefore refuses every
+Its guard `row["status"] != "ok"` (`staging.ex:126`) therefore refuses every
 row it is given on a host. Three other readers of the same stream already
 take both words, each with its own list: `steward.ex:371`,
-`steward/chain_waiter.ex:136`, `steward/metrics.ex:110`.
+`steward/chain_waiter.ex:134`, `steward/metrics.ex:110`.
 
 ## Goals / Non-Goals
 
@@ -121,6 +121,6 @@ place to narrow.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/staging.ex:116-132`,
+`packages/lagrange_loop/lib/lagrange/loop/staging.ex:117-133`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:43-53`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-verdict:136-145`.

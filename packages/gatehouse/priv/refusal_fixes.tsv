@@ -21,12 +21,13 @@ approve.not_draft	a verified or archived change is not approved again; open a ne
 approve.invalid	run `openspec validate CHANGE --strict` and repair what it names
 approve.proposed_contract	repair what the refusal names in the proposed contract, then run `mix gatehouse.openspec.approve CHANGE --check`
 approve.no_contract	write the proposed contract the refusal names (status draft, level, version, requires, resources, scenarios), then approve again
+approve.proposed_unmoved	set `openspec: [proposed_contract:]` (and `proposed_contract_dir:` for a test directory) in `.gatehouse.exs` to the path the refusal names, or move the file out of the proposed folder
+approve.contract_dir_exists	move the files of the existing contract/ folder into the proposed test directory, or remove the folder, then approve again
+approve.narrows	keep each approved scenario, key and contract test in the proposed contract, or record the narrowing in an accepted SCR whose `Covers:` lines name each element and have a person run `mix gatehouse.openspec.approve CHANGE --narrow`
+approve.narrow_actor	ask the person to run `mix gatehouse.openspec.approve CHANGE --narrow` for that one change, without `--by orchestrator` and with GATEHOUSE_ACTOR unset
+approve.narrow_scr	add to the change's scr/ an SCR with `Decision: accepted` and one `Covers:` line per element the refusal names (`contract.yaml#<scenario id>`, `contract.yaml#<key>` or `contract/<path>`), then run --narrow again
 approve.escalation	ask the person to approve it by name: `mix gatehouse.openspec.approve CHANGE`, without `--by orchestrator`
-approve.proposed_unmoved	set the setting the refusal names in `.gatehouse.exs` (`openspec: [proposed_contract:]` or `[proposed_contract_dir:]`), or move the named file out of the proposed directory, then approve again
-approve.contract_dir_exists	move the change's existing `contract/` folder into the proposed directory, or remove it, then approve again
-approve.narrows	keep each approved scenario, key and test line the refusal names in the proposed contract; to drop one, write an SCR in the change's `scr/` whose `Covers:` lines name it and ask the person to run `mix gatehouse.openspec.approve CHANGE --narrow --reapprove`
-approve.narrow_actor	only a person narrows a contract, one change at a time: ask the person to run `mix gatehouse.openspec.approve CHANGE --narrow --reapprove` with no `--by` and no `GATEHOUSE_ACTOR`
-approve.narrow_scr	write, or get accepted, an SCR in the change's `scr/` whose `Covers:` lines name each element the refusal lists (`contract.yaml#ID`, `contract.yaml#KEY`, `contract/PATH`)
+approve.no_metric	add one line `metric: NAME lower|higher` to the change's `.openspec.yaml`, NAME matching `[a-z][a-z0-9_]*` (for example `metric: gate_wall_seconds lower`), then approve again
 status.missing	set `status:` in the named `.openspec.yaml` by hand; `--fix` never invents one (docs/agents/conventions.md#change-metadata)
 status.unreadable	repair the YAML of the named `.openspec.yaml` (docs/agents/conventions.md#change-metadata)
 status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the configured renames

@@ -61,7 +61,8 @@ defmodule LagrangeHost.HostLoopMoleculeTest do
            "deployment/FR-404/S2",
            "deployment/FR-404/S3",
            "deployment/FR-404/S5",
-           "deployment/FR-415/S2"
+           "deployment/FR-415/S2",
+           "deployment/FR-1525/S1"
          ]
     test "a clean host converges, then to no change, and every account works", %{tmp_dir: root} do
       run(root, "loop_host")

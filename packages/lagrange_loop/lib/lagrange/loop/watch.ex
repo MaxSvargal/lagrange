@@ -25,9 +25,12 @@ defmodule Lagrange.Loop.Watch do
   radius is in it only for a finished `critical` change, which waits on a person.
   It starts first, after priority, the changes the most open changes wait
   on, and a change takes the lowest priority of what waits on it
-  (`rank/1`, `coding-loop/FR-492`).
+  (`rank/1`, `coding-loop/FR-492`). It starts up to the seat's target of running loops,
+  which narrows under load and never stops a running loop (`coding-loop/FR-561`).
   """
   @moduledoc tier: :internal
+
+  @answer_unit "lagrange-answer-"
 
   require Ash.Query
   require Logger
@@ -38,7 +41,8 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Inbox, Locks}
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
-  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
+  alias Lagrange.Loop.Units
 
   @type row :: %{
           id: String.t(),
@@ -50,6 +54,7 @@ defmodule Lagrange.Loop.Watch do
           dangling: [String.t()],
           priority: integer() | nil,
           stream: String.t() | nil,
+          lane_kind: String.t() | nil,
           locks: [String.t()],
           claim: [String.t()],
           apps: [String.t()],
@@ -60,7 +65,10 @@ defmodule Lagrange.Loop.Watch do
           state: atom(),
           person: [String.t()],
           radius: String.t() | nil,
-          finished: boolean()
+          finished: boolean(),
+          hold: String.t() | nil,
+          hold_by: String.t() | nil,
+          metadata: String.t() | nil
         }
 
   @doc """
@@ -77,7 +85,11 @@ defmodule Lagrange.Loop.Watch do
   `:worktrees`, `:now` (the clock of the health items, default the
   time), `:load` and `:cores` (the host's 5-minute load, `nil` for an unread one,
   and its cores, `coding-loop/FR-431`; default the host's), `:unit` (the watch's own unit, whose journal is read for an OOM
-  kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`),
+  kill, `coding-loop/FR-322`; default the unit in `/proc/self/cgroup`), `:load_reader`
+  (the host's reading the seat's target narrows on, `coding-loop/FR-561`; default
+  `Lagrange.Loop.HostProfile.reading/0`), `:verdicts` (the stream a seat below its
+  target writes its `seat_below_target` rows to, `coding-loop/FR-563`; default
+  `Lagrange.Loop.AskStream.path/0`),
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
@@ -88,6 +100,11 @@ defmodule Lagrange.Loop.Watch do
   """
   @spec tick(Path.t(), keyword()) :: map()
   def tick(root, opts \\ []) do
+    # coding-loop/FR-1645: the watch's own commits (PinBump and others) carry `Loop-Run: watch`.
+    Git.with_run("watch", fn -> watch_tick(root, opts) end)
+  end
+
+  defp watch_tick(root, opts) do
     root = Path.expand(root)
     first = opts[:base] || "main"
 
@@ -96,11 +113,13 @@ defmodule Lagrange.Loop.Watch do
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
       diverged(root, config, base, fetched, opts)
+      public_ahead(root, config, base)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
       train(root, config, opts)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
+      _ = Lagrange.Loop.EffectCheck.tick(root, config, effect_opts(opts))
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
       checkout_lag(root, config, base, opts)
@@ -140,9 +159,13 @@ defmodule Lagrange.Loop.Watch do
       end
   end
 
+  defp effect_opts(opts),
+    do: [now: opts[:now], commands: (opts[:profile] && opts[:profile].effect_commands) || []]
+
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
+    :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     LoopMove.adopt(root)
     duplicates(root, path(opts))
@@ -154,6 +177,7 @@ defmodule Lagrange.Loop.Watch do
     # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
+    Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
     Inbox.withdraw(root, view)
 
@@ -162,6 +186,8 @@ defmodule Lagrange.Loop.Watch do
       probe: probe(root, config, opts)
     )
 
+    Inbox.withdraw_done(root, commit)
+    Inbox.close_ended(root)
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
@@ -171,7 +197,12 @@ defmodule Lagrange.Loop.Watch do
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
+    # After `orphans/3`, which reads the units it orphans.
+    if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1))
+    if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
+    # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
+    Lagrange.Loop.SeatWait.answer(root)
 
     limit =
       Lagrange.Loop.Limits.limit(
@@ -179,13 +210,16 @@ defmodule Lagrange.Loop.Watch do
         run_memory: opts[:profile] && opts[:profile].run_memory
       )
 
-    flight = in_flight(live, host)
+    kinds = in_flight(live, host)
+    flight = Enum.sum(Map.values(kinds))
     delivering = deliveries(root, max(limit - flight, 0), opts, config)
 
     crash = %{
       now: opts[:now] || DateTime.utc_now(),
       identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
     }
+
+    silent(root, live, config[:silent_after], crash.now)
 
     {ran, resume, exhausted, ended, newest} =
       ran(root, config[:health][:unit_retries], crash)
@@ -205,7 +239,9 @@ defmodule Lagrange.Loop.Watch do
         health: config[:health]
       })
 
-    Failures.alert(root, config, failures)
+    dependants = Map.new(rows, fn row -> {row.id, for(r <- rows, row.id in r.open, do: r.id)} end)
+    failures = Failures.alert(root, config, failures, dependants)
+
     {ran, resume, ended} = failed(root, failures, {ran, resume, ended})
     {ran, resume} = person_reds(root, commit, {ran, resume}, newest)
 
@@ -227,13 +263,25 @@ defmodule Lagrange.Loop.Watch do
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
     others = Lagrange.Loop.Limits.holders(root)
+    seat = Lagrange.Loop.Seat.settings(opts[:profile], config)
+
+    target =
+      Lagrange.Loop.Seat.target(
+        root,
+        seat,
+        crash.now,
+        opts[:load_reader] || (&Lagrange.Loop.HostProfile.reading/0)
+      )
 
     ctx = %{
+      target: target["target"],
+      lanes: seat.lanes,
       paused: paused(root),
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
       limit: limit,
+      kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
       in_flight:
         flight + delivering +
           if(host, do: 0, else: Enum.sum(for {_, h} <- others, do: h.running)),
@@ -295,9 +343,41 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.reject(&is_nil/1)
 
     Inbox.waits(root, decision.waiting)
+    running = holding(live) + length(started) + length(planned)
+
+    if seat.lanes,
+      do:
+        Lagrange.Loop.Seat.record(
+          root,
+          Map.merge(target, %{
+            "seat" => seat.name,
+            "at" => DateTime.to_iso8601(crash.now),
+            "lanes" => seat.lanes,
+            "running" => running,
+            "idle" =>
+              Lagrange.Loop.Seat.idle(%{
+                lanes: seat.lanes,
+                running: running,
+                parked: length((ctx.slots || %{parked: []}).parked),
+                waiting: Enum.map(decision.waiting, &elem(&1, 1))
+              })
+          })
+        )
+
+    if seat.lanes do
+      Lagrange.Loop.Seat.refill(
+        root,
+        crash.now,
+        config,
+        Keyword.get_lazy(opts, :verdicts, &Lagrange.Loop.AskStream.path/0)
+      )
+
+      Lagrange.Loop.Seat.item(root, crash.now, config, rows, decision.waiting)
+    end
 
     decision =
       Map.merge(decision, %{
+        target: target["target"],
         commit: commit,
         loops: started ++ planned,
         rows: rows,
@@ -311,6 +391,19 @@ defmodule Lagrange.Loop.Watch do
     tick = Map.merge(decision, %{live: live, now: opts[:now] || DateTime.utc_now()})
     red = Lagrange.Loop.Health.red(root, tick, config)
     Lagrange.Loop.Health.stall(root, Map.put(tick, :red, red), config)
+    Lagrange.Loop.Silences.slot_wait(root, tick, config)
+
+    Lagrange.Loop.Silences.steward_silent(root, tick, config,
+      profile: opts[:profile],
+      path: path(opts)
+    )
+
+    # The marker of `deployment/FR-442` stands only on a host with a profile.
+    Lagrange.Loop.Silences.host_behind(root, tick, config,
+      marker: opts[:marker] || (opts[:profile] && "/etc/lagrange/host-converged")
+    )
+
+    Lagrange.Loop.NoOutput.check(root, config, tick.now)
     idle = Keyword.take(opts, [:load, :cores])
 
     _ =
@@ -325,11 +418,23 @@ defmodule Lagrange.Loop.Watch do
     gate_spend(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config)
 
+    Lagrange.Loop.Runway.tick(root, rows, config, %{
+      lanes: limit,
+      held: ctx.changes,
+      person_items: ctx.person_items,
+      now: tick.now
+    })
+
     scope = if host, do: [scope: find("systemd-run", host)], else: []
 
     staging_opts =
       Keyword.merge(
-        [base: base, worktrees: opts[:worktrees], warm: pool(opts)[:warm]] ++ scope,
+        [
+          base: base,
+          worktrees: opts[:worktrees],
+          warm: pool(opts)[:warm],
+          profile: opts[:profile]
+        ] ++ scope,
         opts[:staging] || []
       )
 
@@ -474,7 +579,8 @@ defmodule Lagrange.Loop.Watch do
   `coding-loop/FR-312` holds it, `:tried`, the changes a code loop started
   at this base commit, `:person_items`, the reason of an open person
   item by change, and `:slots`, the pool's room as `slots/1` gives it, under
-  which no code loop starts (`coding-loop/FR-588`)). Toward `:limit` count
+  which no code loop starts (`coding-loop/FR-588`), and `:target` with `:lanes`, the seat's
+  target of running loops, `Lagrange.Loop.Seat`, `coding-loop/FR-561`). Toward `:limit` count
   only the live loops that hold a worktree (`holds`).
   Returns `%{start: [line], plan: [change], waiting: [{change, reason}]}`,
   each line a list of changes in run order.
@@ -543,6 +649,9 @@ defmodule Lagrange.Loop.Watch do
           reason = slot_full(ctx[:slots], length(starts)) ->
             {starts, [{r.id, reason} | waiting], held}
 
+          reason = target_full(ctx, length(starts)) ->
+            {starts, [{r.id, reason} | waiting], held}
+
           length(starts) >= room ->
             {starts, [{r.id, limit_wait(share, length(starts), ctx)} | waiting], held}
 
@@ -608,17 +717,19 @@ defmodule Lagrange.Loop.Watch do
 
   @doc """
   The changes of `decision` whose blockers are gone that it did not start, as
-  `"ready"`, and the reason most of them wait, as `"cause"` (`coding-loop/FR-1947`).
+  `"ready"` and by id as `"changes"` (`coding-loop/FR-1960` I5), and the reason
+  most of them wait, as `"cause"` (`coding-loop/FR-1947`).
   """
   @spec startable(map()) :: map()
   def startable(%{ready: ready, start: start, waiting: waiting}) do
     started = List.flatten(start)
-    reasons = for {id, reason} <- waiting, id in ready, id not in started, do: reason
+    left = for {id, reason} <- waiting, id in ready, id not in started, do: {id, reason}
+    reasons = Enum.map(left, &elem(&1, 1))
 
     cause =
       reasons |> Enum.frequencies() |> Enum.max_by(&elem(&1, 1), fn -> {nil, 0} end) |> elem(0)
 
-    %{"ready" => length(reasons), "cause" => cause}
+    %{"ready" => length(reasons), "cause" => cause, "changes" => Enum.map(left, &elem(&1, 0))}
   end
 
   def startable(_decision), do: %{}
@@ -640,8 +751,13 @@ defmodule Lagrange.Loop.Watch do
   defp limit_wait(share, started, ctx) do
     if share && holding(ctx.live) + started < share,
       do: Lagrange.Loop.Limits.share_wait(share, ctx.limit, ctx.others),
-      else: Lagrange.Loop.Limits.limit_wait(ctx.limit)
+      else: Lagrange.Loop.Limits.limit_wait(ctx.limit, started_kinds(ctx[:kinds], started))
   end
+
+  defp started_kinds(kinds, started) when map_size(kinds) > 0 and started > 0,
+    do: Map.update(kinds, "loop", started, &(&1 + started))
+
+  defp started_kinds(kinds, _started), do: kinds || %{}
 
   # At or over its share, a repository leaves a free slot to another that waits under its share.
   defp over_share(nil, _started, _ctx), do: nil
@@ -658,36 +774,52 @@ defmodule Lagrange.Loop.Watch do
       do: Lagrange.Loop.Limits.over_share_wait(share, ctx.limit, starved)
   end
 
-  defp room(%{limit: nil}), do: :infinity
+  defp room(ctx), do: ctx |> limit_room() |> under_target(ctx)
 
-  defp room(%{limit: n, live: live} = ctx),
+  defp limit_room(%{limit: nil}), do: :infinity
+
+  defp limit_room(%{limit: n, live: live} = ctx),
     do: max(n - Map.get(ctx, :in_flight, holding(live)), 0)
 
-  # The runs in flight on the host: every run unit the user manager lists, of any watch
-  # (`coding-loop/FR-321`), and this watch's live loops that run outside one. A loop
-  # that waits for a slot holds no worktree and counts for none (`coding-loop/FR-588`).
-  defp in_flight(live, nil), do: holding(live)
+  # The seat's target (`coding-loop/FR-561`) caps the loops it holds; a running one never stops.
+  defp under_target(room, %{target: t, live: live}) when is_integer(t),
+    do: min(room, max(t - holding(live), 0))
+
+  defp under_target(room, _ctx), do: room
+
+  defp target_full(%{target: t, live: live} = ctx, started) when is_integer(t) do
+    if holding(live) + started >= t, do: target_wait(t, ctx[:lanes])
+  end
+
+  defp target_full(_ctx, _started), do: nil
+
+  defp target_wait(t, lanes) when is_integer(lanes) and lanes > t,
+    do: "waiting: the seat's target of #{t} loops, narrowed from #{lanes} under load"
+
+  defp target_wait(t, _lanes), do: "waiting: the seat's target of #{t} loops"
+
+  # The runs in flight on the host by kind: the run units of `Limits.in_flight/1`
+  # (`coding-loop/FR-552`) but the deliveries, which the delivery pass counts, and this
+  # watch's live loops that run outside one. A loop that waits for a slot holds no
+  # worktree and counts for none (`coding-loop/FR-588`).
+  defp in_flight(live, nil), do: %{"loop" => holding(live)}
 
   defp in_flight(live, path) do
+    waiters = for l <- live, not Map.get(l, :holds, true), do: l.loop.owner
+
     units =
-      case systemd(path, "systemctl", run_units()) do
-        {:ok, out} ->
-          for line <- String.split(out, "\n"),
-              [_, unit] <- [Regex.run(~r/^(lagrange-loop-[0-9a-f]{8})\.service\s/, line)],
-              into: MapSet.new(),
-              do: unit
+      path
+      |> Lagrange.Loop.Limits.in_flight()
+      |> Map.reject(fn {name, _kind} -> String.starts_with?(name, @answer_unit) end)
+      |> Map.drop(waiters)
 
-        {:error, _} ->
-          MapSet.new()
-      end
+    outside =
+      Enum.count(live, &(Map.get(&1, :holds, true) and not Map.has_key?(units, &1.loop.owner)))
 
-    waiters = for l <- live, not Map.get(l, :holds, true), into: MapSet.new(), do: l.loop.owner
-
-    MapSet.size(MapSet.difference(units, waiters)) +
-      Enum.count(
-        live,
-        &(Map.get(&1, :holds, true) and not MapSet.member?(units, &1.loop.owner))
-      )
+    units
+    |> Map.values()
+    |> Enum.frequencies()
+    |> Map.update("loop", outside, &(&1 + outside))
   end
 
   defp run_units do
@@ -739,11 +871,62 @@ defmodule Lagrange.Loop.Watch do
   @spec approved(Path.t()) :: [String.t()]
   def approved(view) do
     view
+    |> approved_rows()
+    |> Enum.map(fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end)
+  end
+
+  defp approved_rows(view) do
+    view
     |> read(Gatehouse.OpenSpec.settings(view))
     |> rank()
     |> Enum.filter(&(&1.status == "approved"))
     |> Enum.sort_by(&order/1)
-    |> Enum.map(fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end)
+  end
+
+  @doc """
+  The approved lists of `coding-loop/FR-731`: `{approved, here}`, `approved`
+  as `approved/1` prints them for the commit the local ref `base` names, read
+  in the `status` view without a fetch, and `here` a line
+  `NAME: approved here at SHA8, not on BASE` for each change the checkout's
+  tree holds approved and the base does not. With no base commit it is the
+  checkout's list and no `here` lines.
+  """
+  @spec approved_on_base(Path.t(), String.t()) :: {[String.t()], [String.t()]}
+  def approved_on_base(root, base) do
+    case Git.commit(root, base) do
+      nil ->
+        {approved(root), []}
+
+      sha ->
+        rows = approved_rows(view(root, sha, name: "status"))
+        on_base = MapSet.new(rows, & &1.id)
+
+        here =
+          if Git.commit(root, "HEAD") == sha,
+            do: [],
+            else:
+              for(
+                r <- approved_rows(root),
+                not MapSet.member?(on_base, r.id),
+                do: "#{r.id}: approved here at #{approving(root, sha, r.id)}, not on #{base}"
+              )
+
+        {Enum.map(rows, fn r -> "#{r.id}: #{r.waiting} waiting" <> priority_from(r) end), here}
+    end
+  end
+
+  defp approving(root, base, change) do
+    case Git.run(root, [
+           "log",
+           "-1",
+           "--format=%H",
+           base <> "..HEAD",
+           "--",
+           "openspec/changes/#{change}/.openspec.yaml"
+         ]) do
+      {:ok, sha} when sha != "" -> String.slice(sha, 0, 8)
+      _ -> root |> Git.run!(["rev-parse", "HEAD"]) |> String.slice(0, 8)
+    end
   end
 
   defp priority_from(%{inherited: {p, from}}), do: ", priority #{p} from #{from}"
@@ -838,6 +1021,52 @@ defmodule Lagrange.Loop.Watch do
     })
 
     key
+  end
+
+  # `coding-loop/FR-886`: one notice per live loop whose last event is older than
+  # `silent_after` seconds, closed once the loop records an event again.
+  defp silent(root, live, silent_after, now) do
+    keys =
+      for %{loop: loop} <- live,
+          event <- List.wrap(last_event(root, loop)),
+          age = DateTime.diff(now, event.inserted_at),
+          age > silent_after do
+        key = "silent:#{loop.id}"
+        holds = Enum.map_join(silent_holds(loop), ", ", &"#{&1.target} (#{&1.reason})")
+
+        Inbox.open(root, %{
+          kind: "silent",
+          addressee: "orchestrator",
+          change: Enum.join(loop.changes, "+"),
+          key: key,
+          reason:
+            "loop #{String.slice(loop.id, 0, 8)} recorded no event for #{div(age, 60)} min; " <>
+              "last #{event.kind}; holds: #{if holds == "", do: "none", else: holds}",
+          evidence: "mix lagrange.loop log #{String.slice(loop.id, 0, 8)}"
+        })
+
+        key
+      end
+
+    Inbox.close(root, "silent:", keys)
+  end
+
+  defp last_event(root, loop) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(loop_id == ^loop.id)
+    |> Ash.Query.sort(inserted_at: :desc, seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  defp silent_holds(loop) do
+    targets = ["all", "loop:" <> loop.id | Enum.map(loop.changes, &("change:" <> &1))]
+
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(target in ^targets or like(target, "load:%"))
+    |> Ash.read!()
   end
 
   # The wait line of a change the tick does not start for its finished loop:
@@ -1050,6 +1279,7 @@ defmodule Lagrange.Loop.Watch do
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),
         stream: Metadata.text(change.metadata, "stream"),
+        lane_kind: Metadata.text(change.metadata, "lane_kind"),
         locks: Locks.of(keys, row.exclusive),
         claim: Locks.claim(view, row.id),
         apps: apps(keys),
@@ -1061,8 +1291,19 @@ defmodule Lagrange.Loop.Watch do
         person: Escalation.reasons(view, settings, change),
         radius: row.radius,
         origin: row.origin,
-        finished: all != [] and Enum.all?(all, &(&1.box == :ticked))
+        finished: all != [] and Enum.all?(all, &(&1.box == :ticked)),
+        hold: Metadata.text(change.metadata, "hold"),
+        hold_by: Metadata.text(change.metadata, "hold_by"),
+        metadata: metadata_finding(change, settings)
       }
+    end
+  end
+
+  # verification/FR-1271: the first metadata finding of `change`, or `nil`.
+  defp metadata_finding(change, settings) do
+    case Gatehouse.OpenSpec.Status.metadata_findings(%Tree{changes: [change]}, settings) do
+      [finding | _] -> finding.message
+      [] -> nil
     end
   end
 
@@ -1089,14 +1330,15 @@ defmodule Lagrange.Loop.Watch do
 
   @doc """
   A detached checkout of `commit` beside the loop's worktrees, made once
-  and moved on each read, where the dialect reads the base.
+  and moved on each read, where the dialect reads the base. `:name` names
+  the worktree, `watch` by default.
   """
   @spec view(Path.t(), String.t(), keyword()) :: Path.t()
   def view(root, commit, opts) do
     dir =
       Path.join(
         opts[:worktrees] || worktrees_dir(root, opts[:profile]),
-        "watch"
+        opts[:name] || "watch"
       )
 
     if File.dir?(Path.join(dir, ".git")) or File.regular?(Path.join(dir, ".git")) do
@@ -1277,8 +1519,8 @@ defmodule Lagrange.Loop.Watch do
   @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
-  @answer_unit "lagrange-answer-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
+  @no_units "no systemd-run on PATH; --unit needs the systemd user manager"
   @passed ~w(PATH HOME MIX_ENV LAGRANGE_LOOP_HOST LAGRANGE_LOOP_DATABASE_URL GATEHOUSE_ACTOR)
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
@@ -1747,9 +1989,14 @@ defmodule Lagrange.Loop.Watch do
 
     case heal(root, config, branch, {local, up, commits}, opts) do
       :healed ->
+        Inbox.close(root, "heal_unpushed:")
         Inbox.close(root, "diverged:")
 
+      :unpushed ->
+        unpushed(root, config, branch, commits)
+
       {:kept, why} ->
+        Inbox.close(root, "heal_unpushed:")
         now = opts[:now] || DateTime.utc_now()
         hours = div(max(DateTime.to_unix(now) - Git.diverged_since(root, local, up), 0), 3600)
         addressee = if config[:heal_diverged] == false, do: "orchestrator", else: "person"
@@ -1775,7 +2022,120 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp diverged(root, _config, _branch, _, _opts), do: Inbox.close(root, "diverged:")
+  defp diverged(root, _config, _branch, _, _opts) do
+    Inbox.close(root, "heal_unpushed:")
+    Inbox.close(root, "diverged:")
+  end
+
+  # `deployment/FR-1936`: the public `main`, fetched read only into
+  # `refs/public/main`; commits the mirror's `main` lacks keep one item and are
+  # pushed once as `train/public-SHA12` for the train to merge through its gates.
+  defp public_ahead(root, config, base) do
+    case config[:public] do
+      url when is_binary(url) -> public_check(root, config, base, url)
+      _ -> :ok
+    end
+  end
+
+  defp public_check(root, config, base, url) do
+    repo = repo_name(root)
+    key = "public-ahead:" <> repo
+
+    case Git.run(root, ["fetch", "-q", "--no-tags", url, "+refs/heads/main:refs/public/main"]) do
+      {:ok, _} ->
+        public = Git.run!(root, ["rev-parse", "refs/public/main"])
+        mirror = Git.run!(root, ["rev-parse", "refs/remotes/origin/#{base}"])
+
+        if Git.ancestor?(root, public, mirror),
+          do: Inbox.close(root, key),
+          else: public_ahead_item(root, config, key, {repo, public, mirror})
+
+      {:error, {_status, reason}} ->
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            kind: "public_check",
+            data: %{"repo" => repo, "reason" => String.trim(reason)}
+          },
+          action: :record
+        )
+
+        :ok
+    end
+  end
+
+  defp public_ahead_item(root, config, key, {repo, public, mirror}) do
+    fork =
+      case Git.run(root, ["merge-base", public, mirror]) do
+        {:ok, sha} -> sha
+        {:error, _} -> "none"
+      end
+
+    count = fn range -> String.to_integer(Git.run!(root, ["rev-list", "--count", range])) end
+    public_only = count.("#{mirror}..#{public}")
+    mirror_only = count.("#{public}..#{mirror}")
+    branch = "train/public-" <> String.slice(public, 0, 12)
+
+    reason =
+      "the public main of #{repo} at #{public} holds #{public_only} commits the mirror's main " <>
+        "#{mirror} lacks, and the mirror holds #{mirror_only} the public lacks; merge base #{fork}; " <>
+        "#{branch} brings them in through the train"
+
+    data = %{
+      "public" => public,
+      "mirror" => mirror,
+      "base" => fork,
+      "public_only" => public_only,
+      "mirror_only" => mirror_only
+    }
+
+    Inbox.alert(root, config, %{
+      kind: "public_ahead",
+      addressee: "orchestrator",
+      reason: reason,
+      evidence: "git log --oneline #{mirror}..#{public}",
+      key: key,
+      data: data
+    })
+
+    Inbox.revise(root, key, reason, data)
+    train_public(root, repo, public, branch)
+  end
+
+  defp train_public(root, repo, public, branch) do
+    pushed =
+      Event
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(kind == "public_train" and fragment("?->>'public' = ?", data, ^public))
+      |> Ash.Query.limit(1)
+      |> Ash.read!()
+
+    pushed? = pushed != []
+
+    if not pushed? do
+      Git.run!(root, ["push", "-q", "origin", "#{public}:refs/heads/#{branch}"])
+
+      Ash.create!(
+        Event,
+        %{
+          repo_root: root,
+          kind: "public_train",
+          data: %{"repo" => repo, "public" => public, "branch" => branch}
+        },
+        action: :record
+      )
+    end
+
+    :ok
+  end
+
+  defp repo_name(root) do
+    case Git.run(root, ["remote", "get-url", "origin"]) do
+      {:ok, url} -> url |> String.trim_trailing("/") |> Path.basename() |> Path.rootname(".git")
+      {:error, _} -> Path.basename(root)
+    end
+  end
 
   # `coding-loop/FR-967`: a `checkout_lag` event each time the lag changes, and one
   # item while commits of loop code have been missing for more than 6 hours.
@@ -1843,14 +2203,44 @@ defmodule Lagrange.Loop.Watch do
       not Enum.all?(commits, &runner_commit?(&1, email)) ->
         {:kept, "a local-only commit is not the runner's, so the local base is kept"}
 
+      config[:push] != true ->
+        :unpushed
+
       true ->
         rebuild(root, branch, {local, up, commits}, opts)
     end
   end
 
+  # coding-loop/FR-1645: a non-merge commit is the runner's only with its
+  # `Loop-Run:` trailer, a task commit with its `Change:` as well, a watch
+  # commit (`Loop-Run: watch`) without; a merge's local-only parents are
+  # listed and tested on their own.
   defp runner_commit?(commit, email) do
     is_binary(email) and String.ends_with?(commit.author, "<#{email}>") and
-      commit.approved -- ["runner"] == [] and (commit.merge or commit.change != [])
+      commit.approved -- ["runner"] == [] and
+      (commit.merge or commit.run == ["watch"] or (commit.change != [] and commit.run != []))
+  end
+
+  # coding-loop/FR-1644: a heal on a host whose landings do not push would
+  # rebuild again on every upstream move, so the base is kept and the person
+  # gets one item naming the setting and the commits.
+  defp unpushed(root, config, branch, commits) do
+    key = "heal_unpushed:#{branch}"
+    Inbox.close(root, "diverged:")
+
+    Inbox.alert(root, config, %{
+      kind: "heal_unpushed",
+      addressee: "person",
+      reason:
+        "base #{branch} diverged from its upstream only by the runner's commits, but the " <>
+          "loop settings do not set `loop: [push: true]` (coding-loop/FR-892), so a heal " <>
+          "would land on the local #{branch} alone and diverge again; set push: or rebuild " <>
+          "by hand; local only: #{listed(commits)}",
+      evidence: "git log --format='%h %an <%ae> %s' #{branch}@{upstream}..#{branch}",
+      key: key
+    })
+
+    Inbox.close(root, "heal_unpushed:", [key])
   end
 
   defp rebuild(root, branch, {local, up, commits}, opts) do
@@ -2125,13 +2515,26 @@ defmodule Lagrange.Loop.Watch do
       procs
       |> String.split()
       |> Enum.any?(fn pid ->
-        case File.read("/proc/#{pid}/comm") do
-          {:ok, comm} -> String.trim(comm) not in @vm
-          _ -> false
+        case comm(pid) do
+          "" -> false
+          comm -> comm not in @vm
         end
       end)
     else
       _ -> true
+    end
+  end
+
+  defp comm(pid) do
+    case File.read("/proc/#{pid}/comm") do
+      {:ok, comm} ->
+        String.trim(comm)
+
+      _ ->
+        case System.cmd("ps", ["-o", "comm=", "-p", pid], stderr_to_stdout: true) do
+          {out, 0} -> out |> String.trim() |> Path.basename()
+          _ -> ""
+        end
     end
   end
 
@@ -2168,7 +2571,9 @@ defmodule Lagrange.Loop.Watch do
 
       pool ->
         returned =
-          for {:slot, _, _} = a <- Gc.plan(root, commit, slots: pool.dir, worktrees: false), do: a
+          for {:slot, _, _, _} = a <-
+                Gc.plan(root, commit, slots: pool.dir, worktrees: false),
+              do: a
 
         Gc.apply(root, returned)
         if pool[:warm], do: Lagrange.Loop.Warm.refresh(root, commit, pool, opts[:warm] || [])
@@ -2487,17 +2892,7 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp unit?(path) do
-    systemctl = find("systemctl", path)
-
-    find("systemd-run", path) != nil and systemctl != nil and
-      match?(
-        {_, 0},
-        System.cmd(systemctl, ["--user", "show", "-p", "Version", "--value"],
-          stderr_to_stdout: true
-        )
-      )
-  end
+  defp unit?(path), do: Lagrange.Loop.Limits.managed?(path)
 
   defp start_mode(opts), do: if(unit?(path(opts)), do: :unit, else: :task)
 
@@ -2549,14 +2944,40 @@ defmodule Lagrange.Loop.Watch do
   defp unit(root, loop, base, opts) do
     run = String.slice(loop.id, 0, 8)
     name = @unit <> run
-    command = ["run" | loop.changes] ++ ["--loop", run, "--base", base] ++ cli(opts)
+    model = if m = opts[:model], do: ["--model", m], else: []
+    command = ["run" | loop.changes] ++ ["--loop", run, "--base", base] ++ model ++ cli(opts)
 
     case systemd_run(root, {name, run}, @restart, command, opts) do
       {_, 0} ->
         Ash.update!(loop, %{owner: name}, action: :place)
+        {:ok, name}
 
       {out, code} ->
         crashed(root, loop, "systemd-run exited #{code}: #{out}")
+        {:error, "systemd-run exited #{code}: #{String.trim(out)}"}
+    end
+  end
+
+  @doc """
+  `coding-loop/FR-662`: the loop of `mix lagrange.loop run CHANGE... --unit`,
+  started the watch's way in its transient unit. Options: `:base`, `:from`,
+  `:model`, `:agent_opts` and `:path` (where `systemd-run` is found). Returns
+  the unit's name.
+  """
+  @spec run_unit(Path.t(), [String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  def run_unit(root, changes, opts) do
+    root = Path.expand(root)
+    base = opts[:base] || Gatehouse.Base.ref(root)
+
+    with :ok <- if(find("systemd-run", path(opts)), do: :ok, else: {:error, @no_units}),
+         {:ok, commit} <- Git.run(root, ["rev-parse", base <> "^{commit}"]) do
+      resume = Lagrange.Loop.Runner.from(root, opts[:from], changes)
+      held = [start: fn _kind, _changes, _opts -> :ok end, resume: resume]
+
+      case launch(root, "code", changes, [], String.trim(commit), base, held) do
+        nil -> {:error, "another live loop holds #{Enum.join(changes, ", ")}"}
+        loop -> unit(root, loop, base, opts)
+      end
     end
   end
 
@@ -2576,7 +2997,8 @@ defmodule Lagrange.Loop.Watch do
       ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice(), "--collect"] ++
         ["--working-directory", root] ++
         Enum.flat_map(
-          props ++ ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
+          [Units.success_property() | props] ++
+            ["EnvironmentFile=-" <> env_file, "ExecStopPost=-" <> reap],
           &["-p", &1]
         ) ++
         Enum.flat_map(@passed ++ ["LAGRANGE_LOOP_RUN=" <> run], &["--setenv", &1]) ++
@@ -2630,12 +3052,12 @@ defmodule Lagrange.Loop.Watch do
     live + length(started)
   end
 
-  defp delivery(root, {_run, item} = rec, opts, config) do
+  defp delivery(root, {run, item} = rec, opts, config) do
     bounds = opts[:delivery_bounds]
 
     case standing(root, rec, path(opts)) do
       :left ->
-        Ash.update!(item, %{}, action: :close)
+        Inbox.close_held(item, run)
         :none
 
       {:ended, owner} ->
@@ -2657,6 +3079,13 @@ defmodule Lagrange.Loop.Watch do
 
       :running ->
         :busy
+
+      :asked_again ->
+        Delivery.ask_again(root, rec)
+        :none
+
+      {:orphaned, owner} ->
+        orphaned(root, rec, owner)
 
       standing ->
         standing
@@ -2716,8 +3145,24 @@ defmodule Lagrange.Loop.Watch do
 
   defp stop_answer_unit(_owner, _path), do: :ok
 
+  # `coding-loop/FR-736`: a run its dead delivery left `running` fails that delivery;
+  # after the last try the run ends `failed` and its item closes.
+  defp orphaned(root, {run, item} = rec, owner) do
+    reason = "its run was left running by delivery #{owner}"
+
+    if Delivery.failed(root, rec, reason) == :reopened do
+      run = Ash.update!(Ash.get!(TaskRun, run.id), %{ask: reason}, action: :fault)
+      LoopMove.settle_loop(run.loop_id)
+      Inbox.close_held(Ash.get!(Item, item.id), run)
+    end
+
+    :none
+  end
+
   # Where the recorded answer of `run` stands: `:left` its ask, `{:live, owner}`,
-  # `:running` with no live delivery, `{:ended, owner}` with no result, or `:ready`.
+  # `{:orphaned, owner}` running with neither its delivery nor its loop alive,
+  # `:running` with no live delivery, `:asked_again` parked on a newer ask,
+  # `{:ended, owner}` with no result, or `:ready`.
   defp standing(root, {run, _item} = rec, path) do
     last = Delivery.last(root, rec)
     started = match?(%{kind: "delivery_started"}, last)
@@ -2725,10 +3170,21 @@ defmodule Lagrange.Loop.Watch do
     cond do
       run.state not in [:waiting, :running] -> :left
       started and alive?(last.data["owner"], path) -> {:live, last.data["owner"]}
-      run.state == :running -> :running
+      run.state == :running -> running(root, rec, path)
+      Delivery.asked_again?(root, rec) -> :asked_again
       started -> {:ended, last.data["owner"]}
       true -> :ready
     end
+  end
+
+  defp running(root, {run, _item} = rec, path) do
+    owner = Delivery.owner(root, rec)
+    loop = Ash.get!(Loop, run.loop_id)
+
+    if owner && not alive?(owner, path) &&
+         not (is_binary(loop.owner) and alive?(loop.owner, path)),
+       do: {:orphaned, owner},
+       else: :running
   end
 
   # `coding-loop/FR-733`: the live deliveries of `root`: those of the open asks under

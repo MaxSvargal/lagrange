@@ -2,12 +2,8 @@ defmodule Lagrange.Hosting.Slots do
   @moduledoc """
   The two places a published application runs from inside one sandbox.
 
-  A publish that stops the only running copy of an application and starts
-  the new one in its place leaves the address answering nothing for as long
-  as the new build takes: minutes, for a restart-tier publish on production.
-  Two slots let the candidate
-  build and start beside the version that serves, and the switch is one file
-  write plus one route.
+  Two slots let a candidate build and start beside the version that serves; the
+  switch is one file write plus one route.
 
   | slot    | directory in the sandbox | port  |
   |---------|--------------------------|-------|
@@ -19,10 +15,8 @@ defmodule Lagrange.Hosting.Slots do
   slot. A sandbox whose root serves is adopted into `"b"` by its first
   publish. P is the sandbox's `service_port`.
 
-  The serving slot is the file `.slots/serving` under the workspace, written
-  by the platform on the host. No file means the root serves, which is true
-  of a development sandbox and of any environment never published through
-  this mechanism.
+  The serving slot is the file `.slots/serving` under the workspace, written by
+  the platform on the host. No file means the root serves.
   """
   @moduledoc tier: :public
 

@@ -132,6 +132,11 @@ Archive a completed change in the experimental workflow.
      reword the moduledoc to say it was promoted out of this change. Then make it
      pass: a test frozen months ago often no longer compiles against the
      resources it was written for, and that drift is the reason this step exists.
+   - A key (`@tag subject:`, else `@tag scenario:`) belongs to one test
+     module of a suite (`verification/FR-010`). A copy keyed by the scenario
+     takes that key: every other test of the suite tagged with it gets
+     `@tag subject: "<Module>/<slug of its test name>"` in the same commit,
+     or moves into the copy.
    - Either way, **append one row to `<root>/promoted.tsv`** (`root` from `openspec: [root:]` in `.gatehouse.exs`) for the file,
      tab-separated: the archive target name (step 6), the test's path inside
      the change (`contract/<name>_test.exs`), and the path of the test that
@@ -144,8 +149,9 @@ Archive a completed change in the experimental workflow.
 
    `Gatehouse.OpenSpec.ArchivedScenarios` holds every `test:` under
    `contract/` in an archived `contract.yaml` to having a row, every row to
-   naming a live test that exists, and every archived change to having no
-   `contract/` directory, so a skipped step fails the push rather than going
+   naming a live test that exists, every archived change to having no
+   `contract/` directory, and every key a promoted test holds to no other
+   test file of its suite, naming both, so a skipped step fails the push rather than going
    unnoticed.
 
 6. **Perform the archive**
@@ -163,6 +169,12 @@ Archive a completed change in the experimental workflow.
 
    ```bash
    mv "<changeRoot>" "<planningHome.changesDir>/archive/<target-name>"
+   ```
+
+   Then write the archive index, so the commit that adds the archived
+   directory holds its `INDEX.tsv` row:
+   ```bash
+   mix gatehouse.openspec.archive_index --write
    ```
 
 7. **Display summary**

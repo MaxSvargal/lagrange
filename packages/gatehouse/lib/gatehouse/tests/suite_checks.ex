@@ -251,7 +251,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   schedulers as `--max-cases`, or `:max_cases`, from partition `:first_partition`
   (1 by default). `:slot`, `(kind, fun -> result)`, holds a budget slot
   around the compile and each seed; `compile: false` skips the compile a
-  caller already ran; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
+  caller already ran and gives each seed `--no-compile`, so no seed rewrites the
+  build's colocated assets; `:mix` names the executable. `:tmp_dir` tests run too: one tagged
   `tmp_dir: Gatehouse.Tests.TmpDir.run()` gets a folder of its own run. `:env` is added to each run's environment, and
   `:progress` receives a line as each seed finishes. `:deadline`, in
   milliseconds, stops a seed's run past it, killing its process tree; a seed
@@ -278,7 +279,9 @@ defmodule Gatehouse.Tests.SuiteChecks do
     deadline = Keyword.get(opts, :deadline, :infinity)
 
     if opts[:side_by_side] do
-      if Keyword.get(opts, :compile, true), do: compile!(dir, env, slot, mix)
+      compile? = Keyword.get(opts, :compile, true)
+      if compile?, do: compile!(dir, env, slot, mix)
+      no_compile = if compile?, do: [], else: ["--no-compile"]
 
       cases = to_string(opts[:max_cases] || max(div(System.schedulers_online(), runs), 1))
       first = Keyword.get(opts, :first_partition, 1)
@@ -293,7 +296,7 @@ defmodule Gatehouse.Tests.SuiteChecks do
           # stays one too. Under `--no-compile` that call compiles for real
           # from the test's working directory and drops the build from the
           # code path the seed's `elixir` children inherit.
-          args = ["--no-deps-check", "--max-cases", cases | files]
+          args = no_compile ++ ["--no-deps-check", "--max-cases", cases | files]
           tmp = Path.join(System.tmp_dir!(), "gatehouse-seed-#{System.pid()}-#{index}-#{seed}")
           File.mkdir_p!(tmp)
 
@@ -340,19 +343,25 @@ defmodule Gatehouse.Tests.SuiteChecks do
     end
   end
 
-  @doc false
-  def free_ports(names) do
-    sockets =
-      for name <- names do
-        {:ok, socket} = :gen_tcp.listen(0, [])
-        {:ok, port} = :inet.port(socket)
-        {name, to_string(port), socket}
-      end
+  # Below Linux's ephemeral range (32768-60999).
+  @lane_ports 20_000..32_767
 
-    Enum.map(sockets, fn {name, port, socket} ->
-      :gen_tcp.close(socket)
-      {name, port}
-    end)
+  @doc false
+  def free_ports(names), do: Enum.map(names, &{&1, to_string(free_port())})
+
+  defp free_port do
+    size = Range.size(@lane_ports)
+    step = :erlang.phash2(System.pid(), size) + System.unique_integer([:positive, :monotonic])
+    port = @lane_ports.first + rem(step, size)
+
+    case :gen_tcp.listen(port, reuseaddr: true) do
+      {:ok, socket} ->
+        :gen_tcp.close(socket)
+        port
+
+      {:error, _taken} ->
+        free_port()
+    end
   end
 
   defp seed_done(seed, result, started) do
@@ -450,7 +459,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
     |> Enum.map_join("\n", &("    " <> String.trim(&1)))
   end
 
-  defp run_once(mix, dir, seed, args, deadline, env) do
+  @doc false
+  def run_once(mix, dir, seed, args, deadline, env) do
     case cmd(mix, ["test", "--seed", to_string(seed) | args], dir, env, deadline) do
       {:stopped, out} ->
         {:stopped,
@@ -468,8 +478,6 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
 
-  # Runs `program`; past `deadline` milliseconds its process tree is killed,
-  # so no `mix test` of a stopped seed lives on.
   @doc false
   def cmd(program, args, dir, env, :infinity) do
     {out, _status} = System.cmd(program, args, cd: dir, env: env, stderr_to_stdout: true)
@@ -492,9 +500,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
 
   @doc false
   def await(port, deadline) do
-    # A command that exits before this line closes its port: `Port.info/2`
-    # answers nil, so there is no pid to kill, but its output and exit status
-    # are already in the mailbox.
+    # ⚠️ A command that exits before this line closes its port: `Port.info/2` answers nil,
+    # so there is no pid to kill, but its output and exit status are in the mailbox.
     pid =
       case Port.info(port, :os_pid) do
         {:os_pid, pid} -> pid
@@ -550,8 +557,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def ran?(out),
     do: Regex.match?(~r/\d+ (tests?|propert(y|ies)|doctests?)\b|Result: (\d+\/)?\d+ passed/, out)
 
-  # A failed property or doctest is a failure as a failed test is: ExUnit
-  # heads each with its kind, `property` or `doctest`, where a test has `test`.
+  # ⚠️ ExUnit heads a failed property or doctest with its kind, `property` or `doctest`,
+  # where a test has `test`.
   @doc false
   @spec failures(String.t()) :: [%{test: String.t(), file: String.t(), detail: String.t()}]
   def failures(out) do

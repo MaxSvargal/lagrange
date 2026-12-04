@@ -1,5 +1,5 @@
 status: draft
-level: platform
+level: process
 version: 1
 
 requires: []
@@ -7,51 +7,36 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-756/S1
+  - id: coding-loop/FR-1498/S1
     test: test/lagrange/loop/load_red_rerun_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-756/S2
+  - id: coding-loop/FR-1498/S2
     test: test/lagrange/loop/load_red_rerun_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-756/S3
+  - id: coding-loop/FR-1498/S3
     test: test/lagrange/loop/load_red_rerun_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-757/S1
+  - id: coding-loop/FR-1499/S1
     test: test/lagrange/loop/served_commands_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-757/S2
+  - id: coding-loop/FR-1499/S2
     test: test/lagrange/loop/served_commands_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-758/S1
+  - id: coding-loop/FR-1500/S1
     test: test/lagrange/loop/remote_client_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-758/S2
+  - id: coding-loop/FR-1500/S2
     test: test/lagrange/loop/remote_client_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-759/S1
+  - id: coding-loop/FR-1501/S1
     test: test/mix/tasks/lagrange_loop_flags_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-759/S2
+  - id: coding-loop/FR-1501/S2
     test: test/mix/tasks/lagrange_loop_flags_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-759/S3
+  - id: coding-loop/FR-1501/S3
     test: test/mix/tasks/lagrange_loop_flags_test.exs
     app: lagrange_loop
-  - id: testing/FR-1488/S1
-    test: test/gatehouse/heavy_run_join_test.exs
-    app: gatehouse
-  - id: testing/FR-1488/S2
-    test: test/gatehouse/hooks/heavy_route_test.exs
-    app: gatehouse
-  - id: testing/FR-1488/S3
-    test: test/gatehouse/heavy_run_join_test.exs
-    app: gatehouse
-  - id: deployment/FR-546/S1
-    test: test/lane_gate_refresh_test.exs
-    app: lagrange_host
-  - id: deployment/FR-546/S2
-    test: test/lane_gate_refresh_test.exs
-    app: lagrange_host
   - id: coding-loop/FR-760/S1
     test: test/lagrange/loop/watch_batch_test.exs
     app: lagrange_loop
@@ -63,30 +48,6 @@ scenarios:
     app: gatehouse_openspec
   - id: coding-loop/FR-761/S2
     test: test/gatehouse/open_spec/lane_push_remote_test.exs
-    app: gatehouse_openspec
-  - id: testing/FR-1489/S1
-    test: test/gatehouse/hooks/pre_push_deps_test.exs
-    app: gatehouse
-  - id: testing/FR-1489/S2
-    test: test/gatehouse/hooks/pre_push_deps_test.exs
-    app: gatehouse
-  - id: verification/FR-1394/S1
-    test: test/gatehouse/open_spec/approve_labels_test.exs
-    app: gatehouse_openspec
-  - id: verification/FR-1394/S2
-    test: test/gatehouse/open_spec/approve_labels_test.exs
-    app: gatehouse_openspec
-  - id: deployment/FR-547/S1
-    test: test/loop_host_delegates_test.exs
-    app: lagrange_host
-  - id: deployment/FR-547/S2
-    test: test/loop_host_delegates_test.exs
-    app: lagrange_host
-  - id: deployment/FR-548/S1
-    test: test/gatehouse/open_spec/lane_new_warm_test.exs
-    app: gatehouse_openspec
-  - id: deployment/FR-548/S2
-    test: test/gatehouse/open_spec/lane_new_warm_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-762/S1
     test: test/gatehouse/person_lane_test.exs
@@ -100,3 +61,42 @@ scenarios:
   - id: coding-loop/FR-763/S1
     test: test/lagrange/loop/hand_back_waiters_test.exs
     app: lagrange_loop
+  - id: deployment/FR-549/S1
+    test: test/lane_gate_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-549/S2
+    test: test/lane_gate_refresh_test.exs
+    app: lagrange_host
+  - id: deployment/FR-547/S1
+    test: test/loop_host_delegates_test.exs
+    app: lagrange_host
+  - id: deployment/FR-547/S2
+    test: test/loop_host_delegates_test.exs
+    app: lagrange_host
+  - id: deployment/FR-548/S1
+    test: test/gatehouse/open_spec/lane_new_warm_test.exs
+    app: gatehouse_openspec
+  - id: deployment/FR-548/S2
+    test: test/gatehouse/open_spec/lane_new_warm_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-1490/S1
+    test: test/gatehouse/heavy_run_join_test.exs
+    app: gatehouse
+  - id: testing/FR-1490/S2
+    test: test/gatehouse/heavy_run_join_test.exs
+    app: gatehouse
+  - id: testing/FR-1490/S3
+    test: test/gatehouse/heavy_run_join_test.exs
+    app: gatehouse
+  - id: testing/FR-1489/S1
+    test: test/gatehouse/hooks/pre_push_deps_test.exs
+    app: gatehouse
+  - id: testing/FR-1489/S2
+    test: test/gatehouse/hooks/pre_push_deps_test.exs
+    app: gatehouse
+  - id: verification/FR-1394/S1
+    test: test/gatehouse/open_spec/approve_labels_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-1394/S2
+    test: test/gatehouse/open_spec/approve_labels_test.exs
+    app: gatehouse_openspec

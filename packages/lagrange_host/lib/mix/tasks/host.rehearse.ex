@@ -26,8 +26,6 @@ defmodule Mix.Tasks.Host.Rehearse do
   def run(argv), do: run(argv, [])
 
   @doc false
-  # `deps`: `:root` (default: the working directory), `:fixture` (rehearses a fixture by
-  # name), and `:runner`, `:state`, `:port`, `:image_dir` for `LagrangeHost.Molecule.run/4`.
   def run(argv, deps) do
     case OptionParser.parse(argv, strict: [json: :boolean]) do
       {opts, [name], []} -> rehearse(name, opts, deps)
@@ -51,7 +49,6 @@ defmodule Mix.Tasks.Host.Rehearse do
     Report.finish("host.rehearse", [item], opts)
   end
 
-  # The working directory's own root when it keeps `ops/host.exs`, else the package's demo root.
   defp product_root(cwd) do
     root =
       if File.regular?(Path.join(cwd, "ops/host.exs")), do: cwd, else: LagrangeHost.demo_root()

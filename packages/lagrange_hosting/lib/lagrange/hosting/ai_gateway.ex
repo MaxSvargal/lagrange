@@ -45,6 +45,9 @@ defmodule Lagrange.Hosting.AiGateway do
   @doc "The models an application may ask for, the default first."
   def models, do: @models
 
+  @doc "The model `embeddings/2` answers with."
+  def embedding_model, do: @embedding_model
+
   @doc "The default monthly cap, in chat tokens."
   def default_cap, do: @default_cap
 

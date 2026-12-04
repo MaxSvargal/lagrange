@@ -4,7 +4,7 @@ On 2026-11-24 `mix host.converge --host dev-server` of the loop host 130.17.17.6
 
 Measured read-only (design.md, `## Evidence`): one pass over that tree reads 7,517,889 entries and took 1508 s on 2026-11-24 at load 53 to 79. Six such passes are 9,048 s, which is more than the 5,400 s the caller allowed. 64.4% of the entries (4,841,253) sit under a directory named `_build`, `deps` or `node_modules`, which the loop rebuilds from the lock and the source. Of the 7.5 M entries, only 248,609 are source and other files of the two checkouts, outside the caches and outside `_loop`.
 
-Nothing named the slow task while the converge ran. The only record is Ansible's own output after a task ends, so a task that does not end leaves the caller with a timeout and no name. The callback of a converge exists only for `--check` (`packages/lagrange_host/lib/lagrange_host.ex:295-301`, `packages/lagrange_host/priv/ansible/callback_plugins/lagrange_check.py:30-34`).
+Nothing named the slow task while the converge ran. The only record is Ansible's own output after a task ends, so a task that does not end leaves the caller with a timeout and no name. The callback of a converge exists only for `--check` (`packages/lagrange_host/lib/lagrange_host.ex:293-299`, `packages/lagrange_host/priv/ansible/callback_plugins/lagrange_check.py:30-34`).
 
 ### Open drafts and approved changes matched
 
@@ -13,7 +13,7 @@ Searched on 2026-11-24: 98 `origin/draft/*`, `origin/land/*` and rescue branches
 - `share-only-what-drifted-in-a-loop-host-converge` (approved, `deployment/FR-524` to `FR-526`, nothing ticked): runs the share once per account, walks the loop's own trees (`_loop`, `<checkout>.loop`) two levels deep only, and moves it after the restart. It keeps every `_build`, `deps` and `node_modules` inside the checkouts in the walk. This change `depends_on` it and does not edit it.
 - `repair-a-shared-tree-in-one-walk-and-write-it-shared` (approved, `deployment/FR-564`, `FR-565`, nothing ticked): one walk finds and repairs, so the guard pass and the five repair passes become one; writers get umask `0002`. It is the "guard in one pass" this change needs, so it is cited and not specified again. This change `depends_on` it.
 - `draft/share-only-what-drifted-1122` is merged (no commits ahead of main); no other open draft touches the share, a converge's time or its tasks. `draft/lgleak-1124` (lane gate leaks) holds `deployment/FR-575` and `FR-576` and is another session's.
-- A grep of `profile_tasks`, `callbacks_enabled`, `callback_whitelist` and per-task time over `packages/lagrange_host` and the non-archived changes found one callback only, `lagrange_check`, enabled for `--check` runs alone (`packages/lagrange_host/lib/lagrange_host.ex:300`).
+- A grep of `profile_tasks`, `callbacks_enabled`, `callback_whitelist` and per-task time over `packages/lagrange_host` and the non-archived changes found one callback only, `lagrange_check`, enabled for `--check` runs alone (`packages/lagrange_host/lib/lagrange_host.ex:298`).
 - Not found anywhere: a walk that skips rebuildable caches, a time bound on the share, or a record of each converge task's wall time. Those three are this change.
 
 Both approved changes are unbuilt, so main's converge still runs the guard plus five passes over all 7.5 M entries. Landing them is the larger part of the cure (they cut the walk from 7.5 M to about 486 k entries and 6 passes to 1). This change adds what they lack, and the bound that keeps a converge from running past its caller's limit when they are built and the tree still grows.

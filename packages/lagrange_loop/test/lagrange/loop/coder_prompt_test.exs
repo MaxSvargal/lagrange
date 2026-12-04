@@ -143,7 +143,8 @@ defmodule Lagrange.Loop.CoderPromptTest do
 
     for {sha, task} <- Enum.zip(shas, [%{id: "1.1", text: "One"}, %{id: "1.2", text: "Two"}]) do
       body = git!(root, ["log", "-1", "--format=%B", sha])
-      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, []))
+      run = "Loop-Run: " <> String.slice(loop.id, 0, 8)
+      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, [run]))
     end
 
     assert File.read!(actors) == "runner\nrunner\n"
@@ -170,7 +171,8 @@ defmodule Lagrange.Loop.CoderPromptTest do
       # A `Bad:` line is a counter-example (FR-483), not an instruction.
       told = text |> String.split("\n") |> Enum.reject(&String.starts_with?(&1, "Bad:"))
       told = Enum.join(told, "\n")
-      assert told =~ "mix gatehouse.affected --since HEAD"
+      assert told =~ "mix lagrange.focus"
+      refute told =~ "gatehouse.affected"
       assert told =~ "the runner's check after the turn is the task's proof"
       refute told =~ "mix precommit"
       refute told =~ "mix prepush"
@@ -201,7 +203,10 @@ defmodule Lagrange.Loop.CoderPromptTest do
 
     body = Map.new(blocks, fn [name, body] -> {name, body} end)
     assert body["use_parallel_tool_calls"] =~ "do not depend on each other"
-    assert body["finish_the_turn"] =~ ~r/Good: mix gatehouse\.affected --since HEAD.*closing note/
+
+    assert body["finish_the_turn"] =~
+             ~r/Good: mix lagrange\.focus test\/a_test\.exs.*closing note/
+
     assert body["finish_the_turn"] =~ ~r/Bad: mix precommit; sleep/
     assert body["long_jobs"] =~ ~r/Good: .*with timeout \d+/
     assert body["long_jobs"] =~ ~r/Bad: .*run_in_background.*until .*sleep/

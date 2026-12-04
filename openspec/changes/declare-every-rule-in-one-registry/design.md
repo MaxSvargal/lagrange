@@ -20,7 +20,7 @@ plugin hook scripts registered in `hooks.json`, the refusal strings of
 
 Extensions already declare themselves through `Gatehouse.Config.Section`
 (`key/0`, `validate/1`, optional `paths/0`, `handback/3`), listed under
-`extensions:` (`./.gatehouse.exs:280`: `Gatehouse.OpenSpec`,
+`extensions:` (`./.gatehouse.exs:450`: `Gatehouse.OpenSpec`,
 `Lagrange.Loop.Config`).
 
 ## Goals / Non-Goals
@@ -341,7 +341,7 @@ Checked on `draft/rules-gates` at `56e74905a`:
   tasks".
 - `packages/gatehouse_openspec/priv/claude_plugin/scripts/stop-on-running-job.sh:36`
   "Wait for each with a Monitor until-loop".
-- `packages/gatehouse/lib/gatehouse/base.ex:414-415` the approval
+- `packages/gatehouse/lib/gatehouse/base.ex:412-413` the approval
   trailers `Approved-By: person`, `Approval-Rule: by-name`, `Person:`.
 - `packages/gatehouse/lib/gatehouse/doc_rules.ex:32` the citation regex;
   `./.gatehouse.exs:25-31` the `docs:` section with
@@ -351,7 +351,7 @@ Checked on `draft/rules-gates` at `56e74905a`:
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:38`
   `tick_requires: []`; Lagrange `.gatehouse.exs` sets no `readonly:`
   (rules review F2).
-- `packages/lagrange_loop/lib/lagrange/loop/config.ex:100`
+- `packages/lagrange_loop/lib/lagrange/loop/config.ex:62`
   `batch_tasks: 6`.
 - `CLAUDE.md` 4732 bytes against its row of 4750 in
   `docs/agents/bytes.ceiling`.

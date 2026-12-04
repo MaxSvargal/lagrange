@@ -10,12 +10,12 @@ Read at `origin/main` 526adf831 with `git grep` and `sed`.
 |---|---|---|
 | Inventory entry points that parse the file and glob `group_vars` | `inventory.ex:18,88,142,193,290,296` through `read/1` (`:30`) and `inventory_vars/1` (`:301-322`) | 6 |
 | Two names for one lookup | `loop_var/3` (`:290-292`), `value/3` (`:296-297`) | 2 |
-| Callers of those two | `loop_probe.ex:68,70,71,72,76`, `mix/tasks/host.converge.ex:271`, `fleet.ex:37` | 7 |
+| Callers of those two | `loop_probe.ex:68,70,71,72,76`, `mix/tasks/host.converge.ex:275`, `fleet.ex:37` | 7 |
 | `Inventory.resolve/3` call sites in `lib/` | 13 tasks and modules, for example `packages/lagrange_host/lib/lagrange_host/remote.ex:27`, `host.deploy.ex:47,161`, `host.converge.ex:267,298,304` | 13 |
-| Private readers of a role's `defaults/main.yml` | `inventory.ex:160-164`, `inventory.ex:282-286`, `loop_connections.ex:116-120`, `loop_probe.ex:97`, `loop_probe.ex:99-101` | 5 |
+| Private readers of a role's `defaults/main.yml` | `inventory.ex:160-164`, `inventory.ex:282-286`, `loop_connections.ex:116-120`, `loop_probe.ex:94`, `loop_probe.ex:96-98` | 5 |
 | Parses of a defaults file in one `LoopConnections.budget/2` | 7 figures (`loop_connections.ex:17-25`, read at `:55`) plus `lagrange_loop_heavy_runs` (`:63-64`) | up to 8 |
-| Role values copied as literals | `loop_probe.ex:71` and `fleet.ex:12` ("/srv/git", held at `roles/loop_host/defaults/main.yml:36`), `loop_probe.ex:28` (the source file, held at `:49`) | 3 |
-| Inventory parses in one `mix host.probe`, one account | `host!/3` (`loop_probe.ex:60`), `loop_rows/2` (`:45`), five `loop_var/3`, one `resolve/3` per account (`packages/lagrange_host/lib/lagrange_host/remote.ex:27`) | at least 8 |
+| Role values copied as literals | `loop_probe.ex:68` and `fleet.ex:12` ("/srv/git", held at `roles/loop_host/defaults/main.yml:37`), `loop_probe.ex:28` (the source file, held at `:49`) | 3 |
+| Inventory parses in one `mix host.probe`, one account | `host!/3` (`loop_probe.ex:58`), `loop_rows/2` (`:45`), five `loop_var/3`, one `resolve/3` per account (`packages/lagrange_host/lib/lagrange_host/remote.ex:27`) | at least 8 |
 
 The lookup order `var/2` implements (`inventory.ex:299`, first match wins over `[all.vars, loop.vars, group_vars/all/*, group_vars/loop/*]`) is the reverse of Ansible's. This change keeps it on purpose: it is a pure refactor, and a test pins the order as it is (task 1.1), so the fix can land later as its own change, with that test changed in the open.
 
@@ -81,4 +81,4 @@ end
 ## Risks
 
 - A caller that relied on a second read seeing a file written in between. `git grep -n 'File.write' packages/lagrange_host/lib` names the playbook, `allocation.yml` and `extensions.yml`. The last two sit under `group_vars/all` and can be inventory sources, so see the next point.
-- `Playbook` writes `extensions.yml` and `allocation.yml` beside the playbook (`playbook.ex:206`, `:357`). When the inventory sits in the same directory, `inventory_vars/1` reads those files today. In `mix host.converge` every inventory read (`limit`, `allocation`, `fleet_args`, `admin_verified`, `plays`; `host.converge.ex:84-128`) happens before `LagrangeHost.converge/3` derives and writes. So one struct loaded at `:84` sees what the reads see today. Task 2.2's oracle checks this.
+- `Playbook` writes `extensions.yml` and `allocation.yml` beside the playbook (`playbook.ex:208`, `:357`). When the inventory sits in the same directory, `inventory_vars/1` reads those files today. In `mix host.converge` every inventory read (`limit`, `allocation`, `fleet_args`, `admin_verified`, `plays`; `host.converge.ex:84-128`) happens before `LagrangeHost.converge/3` derives and writes. So one struct loaded at `:84` sees what the reads see today. Task 2.2's oracle checks this.

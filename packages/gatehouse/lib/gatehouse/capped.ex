@@ -148,7 +148,7 @@ defmodule Gatehouse.Capped do
 
   @doc "The heap cap of a `:rule` or a `:step`: `GATEHOUSE_HEAP_CAP` (MB) for both, else 1 GB and 4 GB."
   def cap(kind) do
-    case Integer.parse(System.get_env("GATEHOUSE_HEAP_CAP", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_HEAP_CAP") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
       _ -> Map.fetch!(@caps, kind)
     end

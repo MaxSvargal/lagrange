@@ -1,6 +1,14 @@
 # deployment/FR-017. Managed by ops/ansible (role confinement, swap_and_oom).
 # Both release slots share it (design D7). Sized against this host's MemTotal ({{ lagrange_total_mb }}MB).
+{% set lagrange_slice_row = lagrange_host_rows | selectattr('name', 'equalto', lagrange_product) | first | default({}) %}
+{% set lagrange_slice_shared = lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 %}
 [Slice]
 MemoryMin={{ lagrange_platform_min_mb }}M
 MemoryLow={{ lagrange_platform_low_mb }}M
 MemorySwapMax={{ lagrange_platform_swap_max_mb }}M
+{% if lagrange_slice_shared and lagrange_slice_row.memory_high is defined %}
+MemoryHigh={{ lagrange_slice_row.memory_high }}M
+{% endif %}
+{% if lagrange_slice_shared and lagrange_slice_row.memory_max is defined %}
+MemoryMax={{ lagrange_slice_row.memory_max }}M
+{% endif %}

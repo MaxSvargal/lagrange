@@ -1,0 +1,42 @@
+# The account's weekly refresh of every prepush repository's locks, landed on green (`deployment/FR-1498`).
+- name: The account's user unit directories
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+
+- name: The account's weekly refresh timer and service, written from every prepush row
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-deps-refresh.timer, lagrange-deps-refresh.service]
+  register: lagrange_acct_refresh_units
+
+- name: The refresh timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-deps-refresh.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-deps-refresh.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_refresh_wants
+
+- name: The user manager reads the units and runs the refresh timer
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-deps-refresh.timer
+  when: lagrange_acct_refresh_units is changed or lagrange_acct_refresh_wants is changed
+  changed_when: true

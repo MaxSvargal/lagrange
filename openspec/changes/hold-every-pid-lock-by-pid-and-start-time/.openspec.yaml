@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-11-27
+status: approved
+level: platform
+skip_specs: true
+depends_on: [hold-a-slot-by-its-live-taker-and-return-it-only-by-its-owner, admit-a-starved-heavy-run-within-a-bound]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

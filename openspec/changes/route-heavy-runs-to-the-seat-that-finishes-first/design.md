@@ -100,7 +100,7 @@ dependency.
   seat counts, if it has calmed), runs `mix gatehouse.step NAME --all` there
   (locally, or through `lagrange-lane-gate REPO step:NAME`), and returns the
   final result. Green is `%Result{status: :environment, kind: :overload}`
-  with both readings in its message; the verdict rule at `packages/gatehouse/lib/gatehouse/gates.ex:827`
+  with both readings in its message; the verdict rule at `packages/gatehouse/lib/gatehouse/gates.ex:1140`
   treats that kind as passed, so the pass is recorded. The owner asked for
   "environment, never hidden": the report line, the `step_overload` event
   and the verdict's note all carry it. Other steps keep running meanwhile.

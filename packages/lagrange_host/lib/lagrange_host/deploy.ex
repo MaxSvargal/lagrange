@@ -19,7 +19,7 @@ defmodule LagrangeHost.Deploy do
   def tee(exe, args, log, opts \\ []) do
     File.mkdir_p!(Path.dirname(log))
     path = System.find_executable(exe) || exe
-    # A port takes its environment as charlists only, so a string pair raises.
+    # ⚠️ A port takes its environment as charlists only, so a string pair raises.
     env = for {k, v} <- Keyword.get(opts, :env, []), do: {to_charlist(k), to_charlist(v)}
 
     port =

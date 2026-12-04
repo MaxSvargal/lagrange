@@ -38,9 +38,13 @@ defmodule Lagrange.Loop.Status do
 
     text =
       red_main_line(root) <>
+        untriaged_lines(root) <>
+        output_line(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>
+        Lagrange.Loop.Seat.line(root) <>
         diverged_lines(root) <>
+        Lagrange.Loop.PoolFiles.lines(root) <>
         holds(root) <>
         held_runs(root) <>
         backoff(root) <>
@@ -100,6 +104,35 @@ defmodule Lagrange.Loop.Status do
     hours = lag_hours(lag.oldest, System.os_time(:second))
 
     "checkout: #{lag.commits} commits, #{hours} h behind #{lag.branch} (#{lag.loop} of loop code)\n\n"
+  end
+
+  # `coding-loop/FR-579`: the repository's task commits over its output window.
+  defp output(root) do
+    case Config.load(root)[:health][:output_minutes] do
+      nil -> nil
+      minutes -> Lagrange.Loop.NoOutput.summary(Path.expand(root), minutes, DateTime.utc_now())
+    end
+  end
+
+  defp output_line(root) do
+    case output(root) do
+      nil -> ""
+      summary -> Lagrange.Loop.NoOutput.line(summary) <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-571`: a failed loop with neither a pending retry nor an
+  # open item is an alarm.
+  defp untriaged_lines(root) do
+    case Lagrange.Loop.Failures.untriaged(root) do
+      [] ->
+        ""
+
+      loops ->
+        Enum.map_join(loops, "", fn {change, loop} ->
+          "warning: #{change}: loop #{String.slice(loop.id, 0, 8)} failed with neither a pending retry nor an open item\n"
+        end) <> "\n"
+    end
   end
 
   defp red_main_line(root) do
@@ -222,7 +255,8 @@ defmodule Lagrange.Loop.Status do
   What `mix lagrange.loop metrics` prints: `health_metrics/3` with the
   steward's figures of `Lagrange.Loop.Steward.Metrics` (`coding-loop/FR-369`)
   and the orchestrator's wakes of `Lagrange.Loop.Steward.Wakes` merged into
-  each day and the total, from the verdict stream at `opts[:stream]`
+  each day and the total, with the seat's coding share and idle minutes by
+  cause of `Lagrange.Loop.Seat.days/3` (`coding-loop/FR-562`), from the verdict stream at `opts[:stream]`
   (default `Lagrange.Loop.Verdicts.path/0`) and the policy at
   `opts[:policy]` (default the host's).
   """
@@ -247,8 +281,10 @@ defmodule Lagrange.Loop.Status do
       Lagrange.Loop.Steward.Wakes.days(dates, Lagrange.Loop.Steward.Wakes.wakes(root, sessions))
 
     blocked = Lagrange.Loop.Blocked.days(dates, events)
+    seat = Lagrange.Loop.Seat.days(root, dates, now)
+    failed = Lagrange.Loop.Failures.days(root, dates)
 
-    [health_metrics(root, days, now), figures, wakes, blocked]
+    [health_metrics(root, days, now), figures, wakes, blocked, seat, failed]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 
@@ -261,6 +297,7 @@ defmodule Lagrange.Loop.Status do
           "base_red",
           "base_green",
           "orphaned",
+          "unit_ended",
           "intervention",
           "finish_parked",
           "oom_killed",
@@ -321,10 +358,7 @@ defmodule Lagrange.Loop.Status do
           hours(stalls, from, to),
           minutes(parked_idle, from, to),
           hours(reds, from, to),
-          Enum.count(
-            events,
-            &((&1.kind == "orphaned" and &1.data["unit"]) && on.(&1.inserted_at))
-          ),
+          failed_units(Enum.filter(events, &on.(&1.inserted_at))),
           for({c, at} <- parked, on.(at), uniq: true, do: c),
           Enum.count(events, &(&1.kind == "intervention" and on.(&1.inserted_at))),
           Enum.count(events, &(&1.kind == "oom_killed" and on.(&1.inserted_at))),
@@ -488,6 +522,26 @@ defmodule Lagrange.Loop.Status do
       else: nil
   end
 
+  # `coding-loop/FR-662`: the units of one day that failed, each once: an
+  # orphaned or a collected one whose exit is not an outcome code.
+  defp failed_units(events) do
+    units =
+      for e <- events,
+          e.kind in ["orphaned", "unit_ended"],
+          unit = e.data["unit"],
+          failed_unit?(e),
+          uniq: true,
+          do: unit
+
+    length(units)
+  end
+
+  # A unit already unloaded reads exit 0, and a loop that ended 0 is no orphan.
+  defp failed_unit?(%{kind: "orphaned", data: %{"status" => "0"}}), do: true
+
+  defp failed_unit?(%{data: data}),
+    do: Lagrange.Loop.Units.failure?(data["status"] || data["code"])
+
   defp day(day, idle, parked_idle, red, failed, parked, interventions, oom, refused, crashed) do
     %{
       "day" => day,
@@ -617,13 +671,18 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
-  # The approved changes of the checkout in the watch's start order, each
+  # The changes the base holds approved in the watch's start order, each
   # with the changes waiting on it and an inherited priority's source
-  # (`coding-loop/FR-492`).
+  # (`coding-loop/FR-492`), then those only the checkout holds approved
+  # (`coding-loop/FR-731`).
   defp approved(root) do
-    case Lagrange.Loop.Watch.approved(root) do
-      [] -> ""
-      lines -> Enum.join(["Approved:" | Enum.map(lines, &("  " <> &1))], "\n") <> "\n\n"
+    case Lagrange.Loop.Watch.approved_on_base(root, Gatehouse.Base.ref(root)) do
+      {[], []} ->
+        ""
+
+      {lines, here} ->
+        rows = if lines == [], do: [], else: ["Approved:" | Enum.map(lines, &("  " <> &1))]
+        Enum.join(rows ++ here, "\n") <> "\n\n"
     end
   end
 
@@ -664,7 +723,8 @@ defmodule Lagrange.Loop.Status do
             "ask" => &1.ask
           }
         ),
-      "metrics" => metrics(events)
+      "metrics" => metrics(events),
+      "output" => output(root)
     }
   end
 

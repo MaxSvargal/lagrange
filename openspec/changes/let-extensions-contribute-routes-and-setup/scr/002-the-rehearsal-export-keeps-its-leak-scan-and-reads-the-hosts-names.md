@@ -1,8 +1,6 @@
 # SCR-002: task 5.1 does not say what of Axonn's export is product-specific beyond the repo
 
-Status: superseded
-
-Superseded 2026-11-24 by person (owner: apply all proposals)
+Status: accepted
 
 Recommended: accept: task 5.1 keeps the leak scan, reads `LAGRANGE_REHEARSAL_RECIPIENT` and `/etc/<product>` paths, and takes a product's rewrites through `rehearsal_rewrites/0`; behaviour NO.
 
@@ -67,7 +65,6 @@ Capabilities affected: platform
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: superseded; task 5.1 is ticked and commit ea99e5a7c4 (2026-11-21) put Lagrange.Platform.Release.RehearsalExport on main with the leak scan, the /etc/<product> secrets and env file paths, the app's Ash domains from configuration, LAGRANGE_REHEARSAL_RECIPIENT and the extensions' rehearsal_rewrites/0, which is the replacement this request asked for.
-Superseded-by: commit ea99e5a7c4 (Move the rehearsal export into the kernel)
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed. A rehearsal copy leaves the production host, so the leak scan stays; the recipient name is the one the host template exports. Task 5.1 was implemented this way (`Lagrange.Platform.Release.RehearsalExport`, `rehearsal_rewrite_test.exs`), so this records the reading it was built to. Applied to `tasks.md` task 5.1 (its tick and records kept) and `design.md` line 18 and D9.

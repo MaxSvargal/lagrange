@@ -127,21 +127,11 @@ defmodule LagrangeWeb.Auth.ResetForm do
 
   defp form(socket, params), do: to_form(params, as: :user, id: socket.assigns.form.id)
 
-  # The sign-in page renders this component alongside the sign-in and register
-  # forms, so the default `id` of `"user"` -- taken from the `as:` -- would not
-  # be the unique DOM id LiveView needs.
+  # ⚠️ The sign-in page renders this beside the sign-in and register forms, so
+  # the default `id` of `"user"` would not be a unique DOM id.
   defp form_id(nil), do: "user-password-reset"
   defp form_id(id), do: "#{id}-form"
 
-  # `Overridable.override_for/3` is a macro that keys on the *calling* module,
-  # so it cannot be used to read another component's settings. This reads the
-  # same maps it would, under the library component's key -- the overrides for
-  # the reset form stay where an operator expects to find them, in
-  # `LagrangeWeb.AuthOverrides`, next to every other auth override.
-  #
-  # The field wrapper and the submit are read under `Password.Input`'s key, the
-  # same key the sign-in and register forms read theirs under, so one override
-  # module styles all three forms' fields and buttons alike.
   defp translate(text) when is_binary(text), do: Gettext.gettext(LagrangeWeb.Gettext, text)
   defp translate(text), do: text
 

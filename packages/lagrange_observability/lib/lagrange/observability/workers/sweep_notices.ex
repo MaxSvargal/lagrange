@@ -13,7 +13,6 @@ defmodule Lagrange.Observability.Workers.SweepNotices do
   def perform(_job), do: sweep(DateTime.utc_now())
 
   @doc false
-  # Resolves at `now` every notice whose notification has gone out.
   @spec sweep(DateTime.t()) :: :ok
   def sweep(now) do
     notices = Lagrange.Observability.firing_notices!(authorize?: false)

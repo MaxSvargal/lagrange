@@ -37,7 +37,7 @@ without stopping the containers; they are named, not removed (D6).
 
 MEASURED 2026-11-23, read on `origin/main` (`c75688f9c`) of this repository:
 - the floor check and its refusal: `docker_disk.ex:20-26`, `:44-50`; called
-  from `heavy_run.ex:49`, `:74`, `:80` and `queue.ex:1033`;
+  from `heavy_run.ex:49`, `:74`, `:80` and `lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1033`;
 - the probe's bound, 30 s: `docker_disk.ex:16`, `:61-67`;
 - no code removes an image: `git grep` for `image rm`, `image prune`, `system
   prune` and `builder prune` over `packages` finds `lagrange-scratch:66-70`
@@ -54,7 +54,7 @@ tiers of `testing/FR-1377`, volumes, untagged images, the loop host's disk
 
 ## Decisions
 
-### D1. A second tier inside `check!/1`, after the first (`testing/FR-1502`)
+### D1. A second tier inside `check!/1`, after the first (`testing/FR-1531`)
 
 `check!/1` today reads the free disk and raises below the floor. The order
 becomes: read; below the floor, the pass of `testing/FR-1377` and a new read;
@@ -66,7 +66,7 @@ check does: a hold, a turn, and the queue's admission. Several turns of one
 run may enter at once; a second `docker image rm` of an image already gone
 fails and counts as kept, so no lock is needed.
 
-### D2. What qualifies, and why each rule (`testing/FR-1502`)
+### D2. What qualifies, and why each rule (`testing/FR-1531`)
 
 - *The tag is a full git object id.* It is the one thing that says "per tree"
   without knowing the other repository. Moving or named tags (`latest`,
@@ -93,7 +93,7 @@ the reason `testing/FR-1377` spares tagged images). Alternative: remove by
 size, largest first (rejected: the largest image is the one a build takes
 longest to regenerate).
 
-### D3. Oldest first, one at a time, stop at twice the floor (`testing/FR-1502`)
+### D3. Oldest first, one at a time, stop at twice the floor (`testing/FR-1531`)
 
 Oldest first removes what is least likely to be wanted. The free disk is read
 again after each removal because layers shared between trees make an image's
@@ -104,7 +104,7 @@ the target is twice the floor, 6 GB at the default, which is also the free
 space the measurement reached by hand. `max` bounds the pass: 6 images at the
 measured size is about 12 GB, more than the whole reclaimable total there.
 
-### D4. `roots` names the other repositories' checkouts (`testing/FR-1502`)
+### D4. `roots` names the other repositories' checkouts (`testing/FR-1531`)
 
 The seat knows its own run's repository. The other repository's checkouts
 come from `roots`, a list the person writes once in `.gatehouse.exs` (an
@@ -112,7 +112,7 @@ absolute path each; a path that is not a git checkout is named in the reclaim
 line and skipped). Without `roots` the age and `keep` rules still stand, so
 an unlisted repository loses only trees that are old and not its newest two.
 Alternative: read the roots of the seat's recent queue tickets
-(`"root"`, `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:233`, kept 7
+(`"root"`, `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:231`, kept 7
 days), which needs no setting where runs go through the queue (not decided:
 the workstation's `mix prepush` holds its seat directly, so its other
 repository may leave no ticket; second step).

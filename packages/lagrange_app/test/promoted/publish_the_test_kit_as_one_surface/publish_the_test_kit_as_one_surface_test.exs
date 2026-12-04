@@ -205,6 +205,8 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
 
       refute mix =~ ~r/path: "[^"]*packages\//
 
+      Enum.each(Path.wildcard(Path.join(@kit, "_build/test/lib/lagrange*")), &File.rm_rf!/1)
+
       {output, status} =
         System.cmd("mix", ["test", "--color"],
           cd: @kit,
@@ -222,8 +224,17 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
       assert status == 0, output
       assert output =~ ~r/\d+ tests?, 0 failures|Result: [1-9]\d* passed\b/, output
 
+      gatehouse_own =
+        ~r/\{:(lagrange_\w+), path:/
+        |> Regex.scan(File.read!(Path.join(@root, "packages/gatehouse/mix.exs")),
+          capture: :all_but_first
+        )
+        |> List.flatten()
+
       built = File.ls!(Path.join(@kit, "_build/test/lib"))
-      assert Enum.filter(built, &String.starts_with?(&1, "lagrange")) == ["lagrange_test_kit"]
+
+      assert Enum.filter(built, &String.starts_with?(&1, "lagrange")) -- gatehouse_own ==
+               ["lagrange_test_kit"]
     end
   end
 end

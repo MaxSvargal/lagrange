@@ -16,7 +16,7 @@ The repository already knows when such a task is met:
   approval would, for any actor, and writes nothing
   (`packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.approve.ex:34-37`);
   an `approved` change passes it
-  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:158-161`).
+  (`packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex:161-164`).
 - `Gatehouse.OpenSpec.PersonQueue` already treats a person patch as done
   when `git apply --reverse --check` passes on it, and drops it from the
   person's queue

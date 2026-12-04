@@ -33,7 +33,6 @@ defmodule Gatehouse.Budget.Schedulers do
   @spec flags(keyword()) :: String.t()
   def flags(opts \\ []), do: String.trim("#{schedulers(opts) || ""} #{@quiet}")
 
-  # The `+S N:N` word of `opts`, nil when the setting is `:off`.
   defp schedulers(opts) do
     case Keyword.get(opts, :setting, :share) do
       :off ->
@@ -144,10 +143,31 @@ defmodule Gatehouse.Budget.Schedulers do
     end
   end
 
-  defp seats(current) do
-    case Integer.parse(Map.get(current, "GATEHOUSE_SEATS", "")) do
+  @doc """
+  The seats a run's cores are shared over (`testing/FR-1478`): `GATEHOUSE_SEATS`,
+  else `GATEHOUSE_BUDGET_CORES` over `GATEHOUSE_RUN_WEIGHT` (rounded down, at
+  least 1), else `GATEHOUSE_HEAVY_RUNS` when above 1, else 1.
+  """
+  @spec seats(map()) :: pos_integer()
+  def seats(current) do
+    with nil <- positive(current, "GATEHOUSE_SEATS"),
+         nil <- budget_seats(current),
+         nil <- positive(current, "GATEHOUSE_HEAVY_RUNS") do
+      1
+    end
+  end
+
+  defp budget_seats(current) do
+    with cores when is_integer(cores) <- positive(current, "GATEHOUSE_BUDGET_CORES"),
+         weight when is_integer(weight) <- positive(current, "GATEHOUSE_RUN_WEIGHT") do
+      max(div(cores, weight), 1)
+    end
+  end
+
+  defp positive(current, key) do
+    case Integer.parse(Map.get(current, key, "")) do
       {n, ""} when n > 0 -> n
-      _ -> 1
+      _ -> nil
     end
   end
 end

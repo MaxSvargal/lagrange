@@ -105,6 +105,25 @@ end
 - `removed_with: relationship` deletes these rows with that parent.
   `kept: "reason"` instead keeps them. Never both.
 - A nullable key needs `unowned_rows: "reason"`.
+- Declaring `tenant_content` commits the resource to the platform's
+  export and removal of a leaving organization (`tenancy/FR-035`).
+  Attribute multitenancy alone gives only the row policy below: the
+  platform neither exports nor removes those rows.
+- Content the product offboards itself declares `offboarding :product`
+  with an `offboarding_reason`. The platform's export and removal skip it,
+  the row policy stays, and a lifecycle participant's `purge/1` removes
+  the rows.
+- A product holds its resources to this from its own suite:
+
+  ```elixir
+  test "every tenant resource declares its offboarding" do
+    LagrangeTestKit.TenantContent.assert_declared(Application.fetch_env!(:my_app, :ash_domains))
+  end
+  ```
+
+  It names each resource with an organization column and no
+  `tenant_content`, and each `offboarding :product` resource when no
+  participant implements `purge/1` (`tenancy/FR-036`).
 
 ## Row-level security
 

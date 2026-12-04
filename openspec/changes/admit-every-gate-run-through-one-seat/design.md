@@ -132,6 +132,81 @@ command, so `Gatehouse.Seat` names admission only.
 
 Enforcement: the compile; the prune's existing tests move with it.
 
+### D7 - Choices the decisions left open, as built
+
+- The seat's ports sit at 46800 and below (a lock port, 32 share ports,
+  then 2 light ports), clear of GateSlot's 47047 range and the host
+  seats' 47000, so the old and new mechanisms do not collide during the
+  one landing both exist. The settings may move the range (`port:`).
+- A share's CPU is a quarter of the seat's CPUs for a gate run and the
+  rest for a heavy run; a light run takes a light port and no capacity.
+- The ledger is the file GateSlot.Peak writes (`gate-peaks` under
+  `$XDG_STATE_HOME/gatehouse`), so the measurements of past runs size the
+  first shares. Each row now also names its run. `GateSlot.Peak` stays
+  beside the copy until task 5.1 deletes `gate_slot.exs`, since the
+  aliases still run through it until then.
+- A held port whose record is missing counts as a gate share of the
+  default size; a record whose port is free is removed by its reader.
+- One run per worktree counts gate and heavy runs, not light ones, so a
+  light rung inside a worktree with a waiting prepush still runs.
+- The wait list is the seat's `waiters/` directory, ordered by arrival;
+  a waiter whose process is gone is removed by the next reader. Task 3.1
+  makes `HeavyRun.Queue` tickets this list, so the seat's package needs no
+  dependency on `gatehouse`.
+- Until `declare-gatehouse-settings-in-one-schema` lands, the door reads
+  the `seat` object (and its `rungs` map of rung to kind) of
+  `<git common dir>/gatehouse/config.json`, else the defaults.
+- The archive pin sits in the door, not in `Gatehouse.Preflight`: a
+  preflight check would refuse every gate, the commit hook's precommit
+  included, on a machine that has not run `mise install` yet.
+- Decided by the orchestrator, process, 2026-11-24: a machine without
+  the installed archive never fails a push or a gate. The door prints one
+  warning naming `mise install` and the command runs unseated in-process;
+  a version mismatch does the same (SCR-001).
+- Decided by the orchestrator, process, 2026-11-24: task 3.1 folds
+  `HeavyRun.Arrival` into the seat's order and leaves `GateSlot.Arrival`
+  to task 5.1, which deletes it with `gate_slot.exs`; the `gate_slot.exs`
+  copy loads before any compile, and `precommit` and `prepush` run through
+  it until tasks 3.2 and 4.1. The source test that bans a second `Arrival`
+  module exempts `gate_slot.exs` by path until 5.1 removes the exemption.
+- Decided by the orchestrator, process, 2026-11-24: `gatehouse` depends on
+  `gatehouse_seat`, which has no dependencies, so `mix gatehouse.heavy
+  status` reads the seat through its records API rather than reading its
+  files a second time.
+- Until task 5.1 deletes the heavy-run port seats, a `HeavyRun.hold` that
+  waits for its product's ports lists itself in the seat's `waiters/`
+  with a `scope` naming those ports (`Gatehouse.Seat.Records.join/3`). It
+  is ordered among the waiters of its scope, as `HeavyRun.Arrival`
+  ordered one product's waiters, and the seat's own admission (its
+  blocker and one run per worktree) passes over it, so two products'
+  prepushes keep running side by side (`testing/FR-1231/S1`) and a door
+  run in a worktree whose prepush waits is not refused. `mix
+  gatehouse.heavy status` lists it in the one list as waiting for its
+  scope. The scoped waiters go with the port seats in task 5.1.
+- A heavy rung's door enqueues through `mix gatehouse.heavy -- mix
+  <rung>` and ends the alias with the run's status; the queued `mix
+  <rung>` runs inside the heavy run, where the door takes nothing. The
+  enqueue sits in the door, not in `Gatehouse.Gates.main/2`, so its
+  in-process callers and the hand-back's `mix gatehouse.run prepush
+  --json` keep running locally. The door loads the dependencies' paths
+  first when `gatehouse.heavy` is not loaded, so a heavy rung's enqueuer
+  compiles its dependencies, as `GateSlot.alias(..., heavy: true)` does
+  today; a heavy rung skips the archive check, which guards only a
+  pre-compile share. A ticket a stopped waiter left stays queued for
+  `heavy: [abandon_after_s:]` (300 s, `testing/FR-1410`) with no waiter.
+- `gates/FR-059/S3` passed before task 3.2's code: the door of task 2.1
+  already takes a light share beside a heavy holder without a ticket.
+- `mix gatehouse.install` writes the door form only for a rung the
+  settings seat, and no settings file seats one yet, so it writes the
+  plain aliases as before. `mix gatehouse.ladder` has only `--check`
+  until `give-every-repository-one-gate-ladder-and-lane-worker` adds
+  `--write`.
+- Lagrange's `test.affected`, `test.contracts`, `test.tiers`, `test.live`
+  and `openspec.check` take the door form now. `precommit` keeps
+  `GateSlot` for its offload (task 4.1) and `prepush`, `test.lanes` and
+  `gatehouse.handback` keep it for the heavy queue (task 3.2). A door run
+  inside a `GateSlot` or heavy-run holder takes no second share.
+
 ## Reuse record
 
 Checked and reused: `Gatehouse.HeavyRun.Queue` (tickets, enqueue, wait,
@@ -149,11 +224,11 @@ archive pin of `gates/FR-055`). Checked and not reused:
 ## Risks / Trade-offs
 
 - [Two copies of `Gatehouse.Seat` on the code path] -> the preflight
-  pins the archive to the dependency's version; a mismatch stops the run
-  with exit 75.
-- [A person without the archive cannot run a gate] -> the alias exits
-  75 naming `mise install`; plain `mix gatehouse.run <rung>` still runs
-  unadmitted for debugging.
+  pins the archive to the dependency's version; a mismatch warns and the
+  run goes on unseated.
+- [A machine without the archive runs its gates unseated] -> the door
+  prints one warning naming `mise install` and the alias goes on
+  (SCR-001); the run is not admitted, so it can overload the machine.
 - [Folding the host queue loses a supersede rule a lane relies on] ->
   task 4.1 lists each rule of `lagrange-prepush` and maps it to a queue
   behaviour or drops it with a reason.
@@ -230,7 +305,8 @@ queued run never waits on its own ticket.
 
 ### Failure and degraded mode
 
-A missing archive exits 75 naming `mise install`. A target that does not
+A missing archive warns once naming `mise install` and the run goes on
+unseated (SCR-001). A target that does not
 answer is passed over and named. A corrupt record is ignored with a
 warning and the port decides.
 

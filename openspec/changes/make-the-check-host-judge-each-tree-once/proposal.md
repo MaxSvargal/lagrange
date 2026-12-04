@@ -14,7 +14,7 @@ A 48 h measurement of the check host (64 cores, all gate units 1237 core-h, abou
 ## Non-Goals
 
 - Changing the alone rerun count of `testing/FR-1006`: the reruns stop at a time, not after fewer tries.
-- Dropping recorded passes from every diff selection: `testing/FR-1375/S1` keeps the whole suite when the base is missing. A product that wants it passes `--unpassed` (`testing/FR-1504`).
+- Dropping recorded passes from every diff selection: `testing/FR-1375/S1` keeps the whole suite when the base is missing. A product that wants it passes `--unpassed` (`testing/FR-1532`).
 - The queue's train speculation (`~/orch/trainq.sh`), which is outside this repository.
 
 ## Capabilities

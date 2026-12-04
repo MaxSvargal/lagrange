@@ -12,14 +12,15 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
 
   @doc """
   The queue's tickets in admission order: enqueued first, then by id. The
-  aged run's publication `aged.json` (`testing/FR-1408`) is not a ticket.
+  aged run's publication `aged.json` (`testing/FR-1408`) and the seat record
+  `seats.json` (`testing/FR-1526`) are not tickets.
   """
   @spec all(Path.t()) :: [map()]
   def all(queue) do
     queue
     |> Path.join("*.json")
     |> Path.wildcard()
-    |> Enum.reject(&(Path.basename(&1) == "aged.json"))
+    |> Enum.reject(&(Path.basename(&1) in ["aged.json", "seats.json"]))
     |> Enum.flat_map(&List.wrap(decode(&1)))
     |> Enum.sort_by(&{&1["enqueued"], &1["id"]})
   end
@@ -40,10 +41,27 @@ defmodule Gatehouse.HeavyRun.Queue.Tickets do
   @doc "Writes `ticket` whole, so a reader never sees half of it."
   @spec write(Path.t(), map()) :: :ok
   def write(queue, ticket) do
-    path = path(queue, ticket["id"])
-    temporary = "#{path}.#{System.pid()}"
-    File.write!(temporary, JSON.encode!(ticket))
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(path(queue, ticket["id"]), JSON.encode!(ticket))
+  end
+
+  @doc """
+  The seat count every runner of `queue` admits on (`testing/FR-1526`): a
+  runner whose environment names `count` records it in `seats.json` with the
+  queue's first port; one that names none (nil) reads the record, 1 without
+  one. Call it under the queue lock.
+  """
+  @spec seats(Path.t(), pos_integer() | nil) :: pos_integer()
+  def seats(queue, count) when is_integer(count) and count > 0 do
+    record = %{"port" => port_of(queue), "count" => count}
+    Gatehouse.AtomicFile.write!(Path.join(queue, "seats.json"), JSON.encode!(record))
+    count
+  end
+
+  def seats(queue, nil) do
+    case decode(Path.join(queue, "seats.json")) do
+      %{"count" => count} when is_integer(count) and count > 0 -> count
+      _ -> 1
+    end
   end
 
   @doc "Removes ticket `id`, its log and its guard's signal record."

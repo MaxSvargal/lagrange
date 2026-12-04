@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.StewardRepoFlagTest do
   # protects: coding-loop/FR-622 a person holds, lifts and reads the steward's
   # pass and the staging of one repository by its name from another checkout,
   # and a staging form that finds no checkout of it changes nothing.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   import Lagrange.Loop.Test.StewardCase
 

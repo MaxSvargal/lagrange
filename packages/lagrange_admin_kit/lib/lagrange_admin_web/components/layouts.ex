@@ -12,6 +12,36 @@ defmodule LagrangeAdminWeb.Layouts do
   defdelegate admin(assigns), to: LagrangeAdminWeb.AdminLayout
 
   @doc """
+  The signed-in shell for a hand-written admin page: `admin/1` without a
+  Backpex resource, showing the step-up prompt when the page passes one.
+  """
+  attr :socket, :any, required: true
+  attr :flash, :map, required: true
+  attr :sidebar_open, :boolean, required: true
+  attr :preferences_manifest, :any, required: true
+  attr :current_url, :string, required: true
+  attr :fluid?, :boolean, default: false
+  attr :step_up, :map, default: nil
+  slot :inner_block, required: true
+
+  def admin_page(assigns) do
+    ~H"""
+    <.admin
+      socket={@socket}
+      flash={@flash}
+      fluid?={@fluid?}
+      live_resource={nil}
+      sidebar_open={@sidebar_open}
+      preferences_manifest={@preferences_manifest}
+      current_url={@current_url}
+      step_up={@step_up}
+    >
+      {render_slot(@inner_block)}
+    </.admin>
+    """
+  end
+
+  @doc """
   The signed-out layout: sign-in and enrollment, a single centered card.
   Signed-in screens use `admin.html.heex`, Backpex's app shell.
   """

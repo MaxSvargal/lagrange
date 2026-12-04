@@ -3,9 +3,9 @@
 Added by the loop architecture review of 2026-11-24 (`draft/rv-loop-1124`).
 The tick also pays for the staging stability rule before any grade, on
 every tick of a repository with `staging: [host:]` set. Both loop
-repositories on 130.17.17.61 set it (`./.gatehouse.exs:185` here, line 41
+repositories on 130.17.17.61 set it (`./.gatehouse.exs:190` here, line 41
 of RESHER's), and the watch ticks every 60 s (`interval: 60`,
-`packages/lagrange_loop/lib/lagrange/loop/config.ex:123`).
+`packages/lagrange_loop/lib/lagrange/loop/config.ex:68`).
 
 - `Staging.tick/4` runs `stable/5` first
   (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:79`). It reads
@@ -33,5 +33,5 @@ of RESHER's), and the watch ticks every 60 s (`interval: 60`,
 What this change could add, for its design: read `revert_started`,
 `revert_landed`, `landed` and `staging_not_graded` with a kind filter in
 the query (the `:in_repo` read already takes `Ash.Query.filter`, as
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:275` does), and the
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:284` does), and the
 live loops' `archived` and `landed` events in one query.

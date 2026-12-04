@@ -45,7 +45,7 @@ Four links are missing, read on the base at `37a4ef76f`:
    and `mix gatehouse.land status` prints none.
 4. **A landing push trusts whatever `origin` is.** `Lagrange.Loop.Land`
    pushes `main` and `green` to `origin` whenever `push: true`
-   (`packages/lagrange_loop/lib/lagrange/loop/land.ex:146-153`); the train's
+   (`packages/lagrange_loop/lib/lagrange/loop/land.ex:175-182`); the train's
    push does the same. Pushing beyond the dev mirror is the owner's act,
    kept today only by how the host's clones are made.
 

@@ -89,5 +89,12 @@ defmodule Lagrange.ModelAccess.Cli.Driver do
   """
   @callback availability() :: Lagrange.ModelAccess.Backend.Availability.t()
 
-  @optional_callbacks pre_launch_refusal?: 1, availability: 0
+  @doc """
+  `availability/0` for one harness kind, `:claude_cli` or `:codex_cli`, which
+  `Lagrange.ModelAccess.Cli.Invoke.invoke_metered/5` asks before choosing a
+  tier's fallback. Optional; without it `availability/0` answers for both.
+  """
+  @callback availability(kind :: atom()) :: Lagrange.ModelAccess.Backend.Availability.t()
+
+  @optional_callbacks pre_launch_refusal?: 1, availability: 0, availability: 1
 end

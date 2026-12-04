@@ -17,9 +17,9 @@ missing. Read on 2026-11-21:
   8 times.
 - `axonn@3c750c545:apps/axonn/mix.exs:64-65` declares `igniter` with the comment "Lagrange
   declares it `optional:`; without it `gatehouse` fails to compile under
-  `:test`" (`packages/gatehouse/mix.exs:46`). Reelsberry carries the same
+  `:test`" (`packages/gatehouse/mix.exs:47`). Reelsberry carries the same
   line (`reelsberry@9cc7d9279:apps/reelsberry/mix.exs:37`).
-- `packages/lagrange_test_kit_web/mix.exs:52-69` marks its own stack
+- `packages/lagrange_test_kit_web/mix.exs:60-77` marks its own stack
   `only: :test` (gatehouse, lagrange_test_kit, ash_authentication_phoenix,
   assent, phoenix_test, phoenix_test_playwright). A product loads the kit
   with `env: Mix.env()` (`axonn@3c750c545:apps/axonn_web/mix.exs:64-65`,

@@ -7,7 +7,7 @@ its own entry point and its own home:
   (`packages/lagrange_resource/test/support/lagrange/resource/test/transitions.ex:1-17`,
   `testing/FR-038`). It sits in `test/support`, so a package reaches it only
   by depending on `lagrange_resource` with `env: Mix.env()`
-  (`lagrange_engine/mix.exs:81`); a product has no documented way in;
+  (`lagrange_engine/mix.exs:95`); a product has no documented way in;
 - port conformance per adapter (`lagrange_engine/lib/lagrange/test_kit/conformance/ports.ex`,
   `verification/FR-037`), compiled only when the dependency is built in
   test;

@@ -7,8 +7,8 @@ step needs a person, or a machine is missing, set `blocked` to that
 blocker and change nothing." `blocked` is a free string in the closing
 note's schema (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:52`),
 and the runner parks any non-empty string as an ask
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2406`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2499`). The prompt
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2537`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2630`). The prompt
 names what is a blocker but not what is not, so on 2026-11-23 coders of
 both loops set `blocked` for:
 

@@ -51,45 +51,45 @@ defmodule LagrangeAdminWeb.ReplayLive do
 
   @impl true
   def handle_event("new-golden-set", _params, socket) do
-    form = to_form(%{"name" => "", "items" => "[]", "note" => ""}, as: :golden_set)
-    {:noreply, assign(socket, golden_form: form, golden_error: nil)}
+    params = %{"name" => "", "items" => "[]", "note" => ""}
+
+    {:noreply,
+     assign(socket,
+       golden_form: golden_form(params, socket.assigns.current_user),
+       golden_error: nil
+     )}
   end
 
   def handle_event("publish", %{"golden_set" => params}, socket) do
-    with {:ok, items} <- items(params["items"]),
-         {:ok, set} <-
-           Engine.publish_golden_set(
-             %{name: params["name"], items: items, note: params["note"]},
-             actor: socket.assigns.current_user
-           ) do
-      {:noreply,
-       socket
-       |> assign(golden_form: nil)
-       |> load()
-       |> put_flash(:info, "Published #{set.name} v#{set.version}.")}
-    else
-      {:error, error} ->
+    case AshPhoenix.Form.submit(socket.assigns.golden_form, params: params) do
+      {:ok, set} ->
+        {:noreply,
+         socket
+         |> assign(golden_form: nil)
+         |> load()
+         |> put_flash(:info, "Published #{set.name} v#{set.version}.")}
+
+      {:error, form} ->
         {:noreply,
          assign(socket,
-           golden_form: to_form(params, as: :golden_set),
-           golden_error: Format.error(error)
+           golden_form: form,
+           golden_error: Format.form_error(form, [:name, :items, :note, :reason])
          )}
     end
   end
 
   def handle_event("new-replay", _params, socket) do
-    form = to_form(%{"experiment_id" => "", "golden_set_id" => "", "reason" => ""}, as: :replay)
-    {:noreply, assign(socket, prepare_form: form, prepare_error: nil)}
+    params = %{"experiment_id" => "", "golden_set_id" => "", "reason" => ""}
+
+    {:noreply,
+     assign(socket,
+       prepare_form: prepare_form(params, socket.assigns.current_user),
+       prepare_error: nil
+     )}
   end
 
   def handle_event("prepare", %{"replay" => params}, socket) do
-    attrs = %{
-      experiment_id: params["experiment_id"],
-      golden_set_id: params["golden_set_id"],
-      reason: params["reason"]
-    }
-
-    case Engine.prepare_replay(attrs, actor: socket.assigns.current_user) do
+    case AshPhoenix.Form.submit(socket.assigns.prepare_form, params: params) do
       {:ok, replay} ->
         {:noreply,
          socket
@@ -99,11 +99,11 @@ defmodule LagrangeAdminWeb.ReplayLive do
          )
          |> push_navigate(to: ~p"/agents/replays/#{replay.id}")}
 
-      {:error, error} ->
+      {:error, form} ->
         {:noreply,
          assign(socket,
-           prepare_form: to_form(params, as: :replay),
-           prepare_error: Format.error(error)
+           prepare_form: form,
+           prepare_error: Format.form_error(form, [:experiment_id, :golden_set_id, :reason])
          )}
     end
   end
@@ -111,21 +111,36 @@ defmodule LagrangeAdminWeb.ReplayLive do
   def handle_event("cancel", _params, socket),
     do: {:noreply, assign(socket, golden_form: nil, prepare_form: nil)}
 
+  defp golden_form(params, operator) do
+    Lagrange.Engine.Evals.GoldenSet
+    |> AshPhoenix.Form.for_create(:publish,
+      as: "golden_set",
+      actor: operator,
+      params: params,
+      transform_params: fn params, _type -> Map.replace_lazy(params, "items", &items/1) end
+    )
+    |> to_form()
+  end
+
+  defp prepare_form(params, operator) do
+    Lagrange.Engine.Evals.Replay
+    |> AshPhoenix.Form.for_create(:prepare, as: "replay", actor: operator, params: params)
+    |> to_form()
+  end
+
   defp items(text) do
     case Jason.decode(text || "") do
-      {:ok, items} when is_list(items) -> {:ok, items}
-      _not_a_list -> {:error, "The items are a JSON list of objects."}
+      {:ok, items} when is_list(items) -> items
+      _not_a_list -> text
     end
   end
 
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -253,7 +268,7 @@ defmodule LagrangeAdminWeb.ReplayLive do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

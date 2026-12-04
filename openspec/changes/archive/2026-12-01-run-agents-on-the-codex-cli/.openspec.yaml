@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-12-01
+status: approved
+level: platform
+blast_radius: coupled
+stream: model-access

@@ -8,7 +8,7 @@ failure catalog of 2026-11-13 counts 55 batch merge conflicts from 11-04 to
 `measurements.md` (3 each). On 2026-11-13 a conflict over the `oom_killed`
 metric rows was resolved by hand by a sonnet agent, by union (decision rows
 732 and 733). Importing the host's pass needs a clean checkout at the
-commit (`pass_import.ex:40`, `check_clean/3`, kind 16): 18 landings needed
+commit (`pass_import.ex:78`, `check_clean/3`, kind 16): 18 landings needed
 48 `git worktree add` calls, 1 refusal and 2 hand `record_commit` runs.
 Rehearsals that were stale or missing turned 6 prepush or land runs red
 (kind 3), and the git sequence by hand met the one-HEAD-change-per-call

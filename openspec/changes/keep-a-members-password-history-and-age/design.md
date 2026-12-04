@@ -4,7 +4,7 @@
 
 Facts read on `main` (c30956dd0):
 
-- `Lagrange.Accounts.Authority`: `judge_password(password, organization)` at `authority.ex:62`; `@optional_callbacks admit: 2, judge_password: 2, idle_after: 1` at `:67`.
+- `Lagrange.Accounts.Authority`: `judge_password(password, organization)` at `authority.ex:61`; `@optional_callbacks admit: 2, judge_password: 2, idle_after: 1` at `:67`.
 - `Lagrange.Accounts.User.Changes.JudgePassword` sits on `:change_password` (`user.ex:379`) and `:reset_password_with_token` (`user.ex:738`), asks each membership's organization, and turns the first refusal into a password field error.
 - `:register_with_password` (`user.ex:563`) and `:sign_in_with_password` (`user.ex:482`) have no judge. `hashed_password` (`user.ex:208`) is the only password state; there is no set time.
 - `Lagrange.Accounts.Binding.admitted/2` maps `admit/2`'s `:change_password` to `:password_change_required`.

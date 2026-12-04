@@ -19,6 +19,34 @@ engine reaches a model only through them.
 - An organization's own key always runs on `:api`. A CLI child never holds
   an API key: `ANTHROPIC_API_KEY` is dropped from its environment.
 
+## Two harness kinds
+
+- `Lagrange.ModelAccess.Cli` launches either CLI. The catalog's `kind`
+  picks it per launch: `:claude_cli` (the Claude CLI) for an `:anthropic`
+  model, `:codex_cli` (`codex exec`, `Lagrange.ModelAccess.Cli.Codex`) for
+  an `:openai` one. Codex lines are read into the Claude CLI's event shapes;
+  readers and metering see one stream.
+- A `:codex_cli` launch runs on the host's ChatGPT sign-in: the file
+  `CODEX_AUTH_FILE` names, copied into each launch's `CODEX_HOME` and written
+  back when the CLI refreshed it (`Lagrange.ModelAccess.Cli.CodexAuth`).
+  Unset or unreadable, the kind answers `availability/0` with
+  `:unauthenticated` and `:openai` counts as not configured. The child's
+  environment drops `OPENAI_API_KEY` and every Claude credential, and gets
+  its own `CODEX_HOME` inside the agent home.
+- A tier may name a fallback binding on the other kind; it serves when the
+  tier's kind is unavailable, or refuses for `:quota` or `:rate_limit`
+  before its first tool call (`Lagrange.ModelAccess.Cli.Fallback`):
+
+  ```elixir
+  config :lagrange_model_access, Lagrange.ModelAccess.Cli.Args,
+    fallbacks: [balanced: [provider: :openai, model: "gpt-6-sol", effort: "medium"]]
+  ```
+
+  A fallback on the tier's own kind is refused (`{:fallback_same_kind, kind}`),
+  and a fallback carries no fallback of its own. `opts[:fallback]` on
+  `Cli.Invoke.invoke_metered/5` overrides the tier's. The invocation records
+  `:kind_asked`, `:kind_served` and `:fallback_reason`.
+
 ## Bind the drivers
 
 ```elixir

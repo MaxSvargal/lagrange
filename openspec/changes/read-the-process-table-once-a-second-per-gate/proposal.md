@@ -15,8 +15,8 @@ host's whole process table on their own clock:
 - each test lane's `Gatehouse.Tests.Watch` runs its own `ps -A` every
   second (`packages/gatehouse/lib/gatehouse/tests/watch.ex:11`,
   `packages/gatehouse/lib/gatehouse/tests/watch.ex:82`,
-  `packages/gatehouse/lib/gatehouse/tests/watch.ex:118-119`), one per lane
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:605`).
+  `packages/gatehouse/lib/gatehouse/tests/watch.ex:116-117`), one per lane
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:632`).
 
 So a gate with four lanes reads the table about seven times a second, and
 every read walks all of the host's 860 processes. One read costs about 55 ms
@@ -27,7 +27,7 @@ The figures are in design.md, Evidence.
 
 ## What Changes
 
-- **`testing/FR-1510`: one process-table read a second per gate VM.** A
+- **`testing/FR-1538`: one process-table read a second per gate VM.** A
   sampler in the gate VM reads `/proc/<pid>/stat` for every process at most
   once a second while any of its subscribers is live, and hands the same
   reading, with parent, CPU milliseconds, RSS and niceness, to
@@ -60,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: FR-1510 is added.
+- `testing`: FR-1538 is added.
 
 ## Impact
 

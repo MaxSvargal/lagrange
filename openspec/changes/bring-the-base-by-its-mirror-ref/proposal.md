@@ -1,6 +1,6 @@
 ## Why
 
-An answer that says "bring main into the branch" did nothing on a checkout that has `origin/main` but no local `main`. The loop's merge step looks the base up by its branch name, finds no commit, and goes on as if the branch were current. The coder then reads a tree without the work it builds on and parks as blocked, and an answer and an opus turn are spent on a block that `main` had already cleared. The merge step is `Runner.bring_base/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1074` on current main); see `## Evidence`.
+An answer that says "bring main into the branch" did nothing on a checkout that has `origin/main` but no local `main`. The loop's merge step looks the base up by its branch name, finds no commit, and goes on as if the branch were current. The coder then reads a tree without the work it builds on and parks as blocked, and an answer and an opus turn are spent on a block that `main` had already cleared. The merge step is `Runner.bring_base/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1099` on current main); see `## Evidence`.
 
 ## Evidence
 

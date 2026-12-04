@@ -5,6 +5,7 @@
 # protects: coding-loop/FR-399 a failed build or install holds staging without a rollback
 # protects: coding-loop/FR-400 the release setting refuses what cannot deploy
 # protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
+# protects: coding-loop/FR-1987 a staging release is skipped where the host has no lagrange-serve
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
 
@@ -68,14 +69,70 @@ defmodule Lagrange.Loop.StagingTest do
     end
   end
 
+  # One watch tick; when it started the prepush of a head, the grade is
+  # awaited and the verdict read by the tick after it.
   defp staging_tick(root, answers, opts \\ []) do
+    first = watch_tick(root, answers, opts)
+
+    case first.staging do
+      {:waiting, "prepush runs on " <> _} ->
+        graded!(root)
+        watch_tick(root, answers, opts)
+
+      _ ->
+        first
+    end
+  end
+
+  defp watch_tick(root, answers, opts) do
     tick(
       root,
       Keyword.merge(
-        [staging: Keyword.merge([now: later(31), cmd: host(answers)], opts)],
+        [staging: Keyword.merge([now: later(31), cmd: host(answers), served?: true], opts)],
         Keyword.take(opts, [:start])
       )
     )
+  end
+
+  defp graders(root),
+    do:
+      for(
+        {Staging, ^root, head} = name <- :global.registered_names(),
+        pid <- [:global.whereis_name(name)],
+        is_pid(pid),
+        do: {head, pid}
+      )
+
+  defp graded!(root) do
+    for {_head, pid} <- graders(root) do
+      ref = Process.monitor(pid)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _}, 60_000
+    end
+
+    :ok
+  end
+
+  # A grade that reports its start and passes once the test releases it.
+  defp held_grade do
+    test = self()
+
+    fn dir ->
+      send(test, {:grading, git!(dir, ["rev-parse", "HEAD"]), self()})
+
+      receive do
+        :release -> %{passed: true, failing: [], findings: []}
+      end
+    end
+  end
+
+  def count_query(_event, _measurements, _meta, test), do: send(test, :query)
+
+  defp queries do
+    receive do
+      :query -> 1 + queries()
+    after
+      0 -> 0
+    end
   end
 
   defp ran do
@@ -231,6 +288,16 @@ defmodule Lagrange.Loop.StagingTest do
                )
 
       assert reason =~ "prepush"
+      graded!(root)
+
+      assert {:waiting, reason} =
+               Staging.call(root, "orchestrator",
+                 now: later(10),
+                 cmd: host(@deployed),
+                 grade: grader(false)
+               )
+
+      assert reason =~ "prepush failed"
       assert deploys(ran()) == []
       assert ref(root) == nil
     end
@@ -366,10 +433,11 @@ defmodule Lagrange.Loop.StagingTest do
 
     test "coding-loop/FR-320/S3 a gate run that ends before any step records no verdict",
          %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
+      root = product!(dir, "[host: :staging, quiet_minutes: 0]")
       h = head(root)
+      now = DateTime.add(DateTime.utc_now(), 60)
 
-      assert {:waiting, reason} = staging_tick(root, [], grade: mix_gate(dir)).staging
+      assert {:waiting, reason} = staging_tick(root, [], now: now, grade: mix_gate(dir)).staging
 
       assert_received {:graded, ^h}
       assert reason =~ "before any step"
@@ -711,6 +779,17 @@ defmodule Lagrange.Loop.StagingTest do
       refute Enum.any?(runs, &match?({["mix", "release", "--overwrite"], _, _}, &1))
     end
 
+    @tag scenario: "coding-loop/FR-1987/S1"
+    test "coding-loop/FR-1987/S1 a host without lagrange-serve skips the release", %{dir: dir} do
+      root = product!(dir, @release)
+      releasing(root)
+
+      assert :off = staging_tick(root, [], served?: false).staging
+      assert ran() == []
+      assert Staging.held(root) == nil
+      assert ref(root) == nil
+    end
+
     test "coding-loop/FR-399/S1 a failing build never installs", %{dir: dir} do
       root = product!(dir, @release)
       releasing(root)
@@ -782,6 +861,153 @@ defmodule Lagrange.Loop.StagingTest do
       assert {:waiting, reason} = staging_tick(root, []).staging
       assert reason =~ "person"
       assert deploys(ran()) == []
+    end
+  end
+
+  defp direct(root, head, opts) do
+    Staging.tick(
+      root,
+      head,
+      Lagrange.Loop.Config.load(root),
+      Keyword.merge(
+        [now: later(31), cmd: host(@deployed), base: "main", served?: true, profile: nil],
+        opts
+      )
+    )
+  end
+
+  defp short_sha(sha), do: String.slice(sha, 0, 12)
+
+  describe "the grade apart from the tick" do
+    test "the tick returns while the prepush runs and the tick after it deploys", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      grade = held_grade()
+
+      assert {:waiting, reason} = direct(root, h, grade: grade)
+      assert reason == "prepush runs on #{short_sha(h)}"
+      assert_receive {:grading, ^h, pid}, 30_000
+      assert deploys(ran()) == []
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+
+      send(pid, :release)
+      graded!(root)
+
+      assert {:deployed, %{commit: ^h}} = direct(root, h, grade: grade)
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
+      assert length(deploys(ran())) == 1
+    end
+
+    test "a second tick on one candidate starts no second grade", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      grade = held_grade()
+
+      assert {:waiting, _} = direct(root, h, grade: grade)
+      assert_receive {:grading, ^h, pid}, 30_000
+
+      assert {:waiting, reason} = direct(root, h, grade: grade)
+      assert reason == "prepush runs on #{short_sha(h)}"
+      refute_receive {:grading, _, _}, 200
+      assert [{^h, _}] = graders(root)
+
+      send(pid, :release)
+      graded!(root)
+    end
+
+    test "a newer stable head stops the older candidate's grade", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      old = head(root)
+      grade = held_grade()
+
+      assert {:waiting, _} = direct(root, old, grade: grade)
+      assert_receive {:grading, ^old, old_pid}, 30_000
+      ref = Process.monitor(old_pid)
+
+      git!(root, ["commit", "--allow-empty", "-m", "two"])
+      new = head(root)
+
+      assert {:waiting, reason} = direct(root, new, grade: grade)
+      assert reason == "prepush runs on #{short_sha(new)}"
+      assert_receive {:DOWN, ^ref, :process, _, :killed}, 5_000
+      assert_receive {:grading, ^new, new_pid}, 30_000
+      assert Staging.grader(root, old) == nil
+      assert [{^new, _}] = graders(root)
+      assert Gatehouse.Verdicts.fetch(root, tree(root, old), "prepush") == nil
+
+      send(new_pid, :release)
+      graded!(root)
+    end
+
+    test "a profile naming a verify host runs the prepush there", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      test = self()
+
+      check = fn _dir, gate, _base, opts ->
+        send(test, {:checked, gate, opts[:host], opts[:route]})
+        %{passed: true, failing: [], findings: []}
+      end
+
+      profile = %Lagrange.Loop.HostProfile{verify_host: "gate@check.example"}
+
+      assert {:waiting, _} = direct(root, h, check: check, profile: profile)
+      graded!(root)
+      assert_receive {:checked, "prepush", "gate@check.example", true}
+      assert {:deployed, %{commit: ^h}} = direct(root, h, check: check, profile: profile)
+    end
+
+    test "a profile with no verify host runs the prepush locally", %{dir: dir} do
+      root = product!(dir, "[host: :staging]")
+      h = head(root)
+      test = self()
+
+      check = fn _dir, gate, _base, opts ->
+        send(test, {:checked, gate, Keyword.has_key?(opts, :host)})
+        %{passed: true, failing: [], findings: []}
+      end
+
+      assert {:waiting, _} = direct(root, h, check: check, profile: nil)
+      graded!(root)
+      assert_receive {:checked, "prepush", false}
+    end
+
+    test "the reads of one tick do not grow with the live loops", %{dir: dir} do
+      root = product!(dir, "[host: :staging, quiet_minutes: 30]")
+      h = head(root)
+      landed!(root, h)
+      green!(root, h)
+
+      handler = "staging-reads-#{System.unique_integer([:positive])}"
+
+      :ok =
+        :telemetry.attach(
+          handler,
+          [:lagrange, :loop, :repo, :query],
+          &__MODULE__.count_query/4,
+          self()
+        )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      reads = fn live ->
+        for n <- 1..live do
+          Ash.create!(
+            Lagrange.Loop.Store.Loop,
+            %{repo_root: root, changes: ["c#{live}-#{n}"], base: "main", kind: "code"},
+            action: :start
+          )
+        end
+
+        queries()
+        assert {:waiting, reason} = direct(root, h, now: later(10))
+        assert reason =~ "quiet"
+        queries()
+      end
+
+      one = reads.(1)
+      assert one > 0
+      assert reads.(4) == one
     end
   end
 end

@@ -26,6 +26,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
   `Application.ensure_all_started(:lagrange_hosting)`, or use `bin/<product> rpc` against the
   running node, which is the intended form.
   """
+  @moduledoc tier: :public
 
   require Logger
 
@@ -165,9 +166,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
     end
   end
 
-  # `:credential` is for a store the platform holds no sandbox row for any
-  # more -- an operator restoring into a store they provisioned by hand -- and
-  # for the tests, which provision stores without sandboxes.
+  # `:credential` serves a store with no sandbox row: one provisioned by hand, or a test's.
   defp credential(sandbox_ref, opts) do
     case Keyword.fetch(opts, :credential) do
       {:ok, credential} -> {:ok, credential}

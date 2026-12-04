@@ -1,6 +1,6 @@
 defmodule Lagrange.OperatorCommandsTest do
   @moduledoc "Declared operator commands, run by `Lagrange.Platform.Release.op/2` and `mix lagrange.op` (`platform/FR-225`)."
-  use ExUnit.Case, async: true
+  use Lagrange.Platform.DataCase, async: true
 
   import ExUnit.CaptureIO
   import LagrangeTestKit.Config, only: [with_config: 2]
@@ -51,5 +51,34 @@ defmodule Lagrange.OperatorCommandsTest do
 
     assert listing =~ "telegram.register"
     assert listing =~ "operators.create"
+  end
+
+  @tag scenario: "platform/FR-323/S1"
+  @tag subject: "platform/FR-323/S1/backfill-gives-an-operator-its-account"
+  test "operators.backfill_studio_accounts gives an operator without one its account" do
+    {:ok, house} = Lagrange.Tenancy.provision_house_tenant(authorize?: false)
+
+    operator =
+      Ash.Seed.seed!(Lagrange.Operators.Operator, %{
+        email: "backfill-#{System.unique_integer([:positive])}@example.test",
+        house_tenant_id: house.id
+      })
+
+    assert {:ok, nil} =
+             Lagrange.Accounts.operator_account(operator.id,
+               authorize?: false,
+               not_found_error?: false
+             )
+
+    LagrangeTestKit.Shell.capture()
+    Mix.Tasks.Lagrange.Op.run(["operators.backfill_studio_accounts"])
+
+    assert_received {:mix_shell, :info, [line]}
+    assert line =~ "each have a studio account"
+
+    assert {:ok, account} = Lagrange.Accounts.operator_account(operator.id, authorize?: false)
+
+    assert {:ok, %{}} =
+             Lagrange.Accounts.membership_for(account.id, house.id, authorize?: false)
   end
 end

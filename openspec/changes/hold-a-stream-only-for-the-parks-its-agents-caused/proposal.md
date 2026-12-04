@@ -4,7 +4,7 @@ The stream breaker (`Lagrange.Loop.StreamCost`,
 `packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex:107`) holds a
 whole stream when the share of runs ended by a verdict or a harness
 fault passes `park_ceiling` (default 0.3,
-`packages/lagrange_loop/lib/lagrange/loop/config.ex:140`), whatever
+`packages/lagrange_loop/lib/lagrange/loop/config.ex:88`), whatever
 caused the park. An overloaded host, a missing tool, a dependency or a
 person then stops every change of a stream that did nothing wrong, and
 only `resume --stream` lifts it.
@@ -69,7 +69,7 @@ Measured 2026-11-21 on dev1 from the loop database `lagrange_loop_dev1`
   `dependency`, `person` or `machine`, and withdrawals of
   `coding-loop/FR-714`, are out of both the count and the window. A park
   recorded while the host's 5-minute load per core was over
-  `load_per_core` (default 2.0, `packages/lagrange_loop/lib/lagrange/loop/config.ex:109`) is cause `host` with class `load` even with no verdict
+  `load_per_core` (default 2.0, `packages/lagrange_loop/lib/lagrange/loop/config.ex:56`) is cause `host` with class `load` even with no verdict
   row. No share is read until the window holds `park_min` own parks
   (default 3). A held stream whose window no longer breaches under this
   reading is lifted at the next tick with a `hold_lifted` row that names

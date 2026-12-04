@@ -24,7 +24,7 @@ below are the same on both:
   Axonn plugs it with no options (`apps/axonn_web/lib/axonn_web/endpoint.ex:83`);
   Reelsberry does not plug it (`apps/reelsberry_web/lib/reelsberry_web/endpoint.ex:58-59`).
 - Only the admin console sends a real policy, from its own endpoint
-  (`packages/lagrange_admin_kit/lib/lagrange_admin_kit/endpoint.ex:120-121`,
+  (`packages/lagrange_admin_kit/lib/lagrange_admin_kit/endpoint.ex:112-113`,
   `admin-console/FR-013`).
 
 ## What Changes

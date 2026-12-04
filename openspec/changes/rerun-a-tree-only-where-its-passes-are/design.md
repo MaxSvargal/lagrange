@@ -7,8 +7,8 @@ that passed. On main only the mode with no diff reads the store
 (`packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`); `--since-base`
 returns the diff selection from the fork as it is
 (`packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`). The approved
-`testing/FR-1504` adds `--unpassed` to the diff modes; the approved
-`testing/FR-1505` and `deployment/FR-568` give the seats of one host one store.
+`testing/FR-1532` adds `--unpassed` to the diff modes; the approved
+`testing/FR-1533` and `deployment/FR-568` give the seats of one host one store.
 This change adds the product setting, the empty-selection verdict and the
 loop's use of the store in its route.
 
@@ -22,7 +22,7 @@ MEASURED 2026-11-24, read only, on 130.17.17.61 (dev2):
   load 46.83 for 571 s (line 1076). The rerun's plan, at line 1195, was `57
   items, 7037 s predicted`: 89% of the items and 73% of the work, while line
   1065 names the failing tests of a few lanes. The selection is by the diff,
-  which does not subtract passes (`packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`).
+  which does not subtract passes (`packages/gatehouse/lib/gatehouse/tests/affected.ex:327-339`).
 - Gate logs of this account, `~/orch/*prepush*.log` and `*gate*.log`: 16
   distinct trees named on their first lines (`runs tree <sha>`), of which 2
   were run twice. A small sample; RESHER's own count is much larger and is
@@ -34,7 +34,7 @@ MEASURED 2026-11-24, read only, on 130.17.17.61 (dev2):
   clone (the same file, D4).
 - Code read: `packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:38-50`
   takes a seat's duration for the gate kind from its history, and
-  `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:267` is keyed by kind and
+  `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:263` is keyed by kind and
   root; neither holds a tree.
 
 ## Goals / Non-Goals
@@ -53,7 +53,7 @@ Non-goals: the ones in proposal.md.
 schema, `packages/gatehouse/lib/gatehouse/tests/settings.ex`) makes
 `choose/3` filter `--since` and `--since-base` as `--unpassed` does.
 `--no-unpassed` overrides it for one run, for a person who wants the full diff
-selection. Default false, so `testing/FR-1504`'s "without the flag every
+selection. Default false, so `testing/FR-1532`'s "without the flag every
 selection stays as it is" holds. Rejected: making it the default; a product
 opts in, as FR-1504 states.
 
@@ -63,7 +63,7 @@ Selecting 0 of N files is a legal result when the flag reduced it. The step
 exits 0 with the line, runs no lanes and records no pass (nothing ran). A
 selection that is empty because the diff reaches no test, with no flag, keeps
 today's line. The two are told apart by the count the flag dropped, which
-`testing/FR-1504` already prints. Risk: a pass recorded by a run that was
+`testing/FR-1532` already prints. Risk: a pass recorded by a run that was
 later invalidated by an input outside the closure. The key holds the
 environment fingerprint
 (`tie-a-recorded-test-pass-to-the-lane-environment`) and `mix prepush` still
@@ -103,9 +103,9 @@ approved FR-1505 non-goal says a pin fights the finish-time choice.
 
 ### Related changes
 - Approved `select-diff-tests-that-have-no-recorded-pass`
-  (`testing/FR-1504`): extended; this change never repeats its flag.
+  (`testing/FR-1532`): extended; this change never repeats its flag.
 - Approved `share-the-test-pass-store-across-a-hosts-seats`
-  (`testing/FR-1505`) and `answer-a-seat-report-without-compiling`
+  (`testing/FR-1533`) and `answer-a-seat-report-without-compiling`
   (`deployment/FR-567`, `FR-568`): the store and the report this change reads.
 - Approved `route-heavy-gates-by-their-duration-at-the-seats-load`
   (`testing/FR-1347`): the finish-time rule D4 feeds.

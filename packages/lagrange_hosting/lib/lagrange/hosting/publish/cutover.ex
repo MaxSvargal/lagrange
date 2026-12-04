@@ -52,16 +52,8 @@ defmodule Lagrange.Hosting.Publish.Cutover do
     )
   end
 
-  # ⚠️ Tier 3 only, and explicitly rather than on a timer: only a replacement
-  # changes a route, and only once the deployment is live, since the route
-  # source withholds an in-place replacement until then.
-  #
-  # ⚠️ Its absence, its failure and its silence are all tolerated: waiting
-  # on it could cost the person's publish.
-  #
-  # The reconciler only runs where Caddy does, so a staging publish on a
-  # developer's machine has none. Every pass repeats the route change, so a
-  # router that fails or is slow costs a route that moves one pass later.
+  # ⚠️ Tier 3 only, once the deployment is live: only a replacement changes a route. Its
+  # absence, failure and silence are tolerated, since waiting could cost the publish.
   defp reconcile(%{plan: %{tier: :replace}} = run) do
     case CaddyReconciler.confirm() do
       {:unconfirmed, reason} ->
@@ -112,10 +104,8 @@ defmodule Lagrange.Hosting.Publish.Cutover do
     restored(%{run | deployment: deployment})
   end
 
-  # The pin goes back to what the environment served before this deployment,
-  # nil included: a failed FIRST publish has no previous artifact, and
-  # leaving the pin on the artifact that just failed is the one outcome a
-  # rollback exists to prevent.
+  # ⚠️ The pin goes back to what the environment served before, nil included: a failed
+  # first publish must not stay pinned to the artifact that failed.
   @doc "Stops the candidate and re-pins the previous artifact. Repeating it changes nothing."
   @spec restored(map()) :: map()
   def restored(run) do
@@ -195,10 +185,6 @@ defmodule Lagrange.Hosting.Publish.Cutover do
   @spec switch_over(map(), :passed | :failed) :: :ok | {:error, term()}
   def switch_over(%{slot: nil}, _outcome), do: :ok
 
-  # The accumulator carries what the router said about the move to
-  # `:stop_previous`: it starts `:no_router` only so a step list without a
-  # move has a value, and `:move_serving_address` always replaces it before
-  # `:stop_previous` reads it.
   def switch_over(run, outcome) do
     cutover(outcome)
     |> Enum.reduce_while({:ok, :no_router}, fn step, {:ok, confirmation} ->

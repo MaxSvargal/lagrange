@@ -12,7 +12,7 @@ breaks at the first move, and no check sees it:
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/contract_test_location.ex:1-7`).
 - `Gatehouse.OpenSpec.ArchivedScenarios` checks the promotion ledger rows
   (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archived_scenarios.ex:1-7`,
-  default list at `open_spec.ex:181`), not what the promoted file reads.
+  default list at `open_spec.ex:189`), not what the promoted file reads.
 
 RESHER change `202-finish-retiring-gate-tests`, task 2.1, asks for Lagrange
 drafts for the items of D6 of its archived change 192
@@ -26,7 +26,7 @@ survive the move to `archive/`). RESHER enforces it with its own
 - `mix gatehouse.openspec.check` reports a finding for each line of an open
   change's `contract/*.exs` that builds a path from `__DIR__` or
   `__ENV__.file` and climbs with `..`, naming file and line
-  (`testing/FR-1507`).
+  (`testing/FR-1535`).
 - `openspec: [tolerated_contract_paths: [...]]` lists existing findings as
   `path:line`; an entry with no finding at that place is itself a finding,
   so the list only shrinks.
@@ -47,7 +47,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1507`, contract tests do not climb from their
+- `testing`: adds `testing/FR-1535`, contract tests do not climb from their
   own file.
 
 ## Impact

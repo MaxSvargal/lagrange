@@ -82,7 +82,6 @@ defmodule Mix.Tasks.LagrangeGen.CheckComments do
     end
   end
 
-  # The accumulator is whether a `<%!--` block is open at the line's start.
   defp comment({text, line}, true = _in_block, _ext) do
     case String.split(text, "--%>", parts: 2) do
       [inside, _after] -> {{line, String.trim(inside)}, false}

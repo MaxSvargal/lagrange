@@ -1,0 +1,60 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-753/S1
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-753/S2
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-753/S3
+    test: test/claude_plugin_orchestrator_handoff_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-754/S1
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-754/S2
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-754/S3
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S1
+    test: test/lagrange/loop/runway_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S2
+    test: test/lagrange/loop/runway_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-755/S3
+    test: test/lagrange/loop/runway_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-756/S1
+    test: test/orchestrator_skill_names_test.exs
+    app: lagrange_ops
+  - id: coding-loop/FR-756/S2
+    test: test/claude_plugin_orchestrator_stop_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-756/S3
+    test: test/claude_plugin_orchestrator_stop_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-756/S4
+    test: test/lagrange/loop/inbox_wait_marker_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-757/S1
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-757/S2
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-757/S3
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-757/S4
+    test: test/lagrange/loop/orchestrator_window_test.exs
+    app: lagrange_loop

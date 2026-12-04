@@ -55,13 +55,15 @@ echo "$2:x:$(id -u):$(id -g):$2:$STUB_HOMES/$2:/bin/sh"
     assert File.stat!(keys).mode |> Bitwise.band(0o777) == 0o600
   end
 
-  test "an owner with no client and no authorized keys converges and gets no file", %{
+  @tag scenario: "deployment/FR-1525/S1"
+  test "with no client and no authorized keys the converge passes and writes none", %{
     tmp_dir: dir
   } do
-    File.mkdir_p!(Path.join(dir, "homes/gate"))
+    keys = Path.join(dir, "homes/gate/.ssh/authorized_keys")
+    File.mkdir_p!(Path.dirname(keys))
 
     assert {out, 0} = converge(dir, [])
-    refute File.exists?(Path.join(dir, "homes/gate/.ssh/authorized_keys")), out
+    refute File.exists?(keys), out
   end
 
   test "the last client dropped empties the block and keeps the person's key", %{tmp_dir: dir} do

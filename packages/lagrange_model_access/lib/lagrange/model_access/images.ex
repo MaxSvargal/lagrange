@@ -64,15 +64,16 @@ defmodule Lagrange.ModelAccess.Images do
   @spec running_batches(Ash.UUID.t()) :: [Lagrange.ModelAccess.Images.Batch.t()]
   defdelegate running_batches(project_id), to: Lagrange.ModelAccess.Images.Batch, as: :running
 
-  @doc "Where a project's batch results are broadcast."
-  @spec topic(Ash.UUID.t()) :: String.t()
-  defdelegate topic(project_id), to: Lagrange.ModelAccess.Images.Batch
+  @doc "Where a project's batch results are broadcast, under its tenant."
+  @spec topic(Ash.UUID.t(), Ash.UUID.t()) :: String.t()
+  defdelegate topic(tenant_id, project_id), to: Lagrange.ModelAccess.Images.Batch
 
   @doc """
   What a person may ask of the image model for `tenant_id`: the model, the
   aspects it makes and the sizes the profile allows, with the defaults.
+  The tenant may be given as its id or as the loaded tenant, which is read no more.
   """
-  @spec choices(Ash.UUID.t()) :: %{
+  @spec choices(Ash.UUID.t() | struct()) :: %{
           configured?: boolean(),
           model: String.t() | nil,
           aspects: [String.t()],
@@ -80,8 +81,8 @@ defmodule Lagrange.ModelAccess.Images do
           aspect: String.t(),
           size: String.t() | nil
         }
-  def choices(tenant_id) do
-    settings = settings(tenant_id)
+  def choices(tenant) do
+    settings = settings(tenant)
 
     sizes =
       case model(settings["model"]) do
@@ -104,7 +105,11 @@ defmodule Lagrange.ModelAccess.Images do
   end
 
   @doc "The `image.generate` settings in force for `tenant_id`."
-  @spec settings(Ash.UUID.t() | nil) :: map()
+  @spec settings(Ash.UUID.t() | struct() | nil) :: map()
+  def settings(%{__struct__: _, id: id, plan: plan}) do
+    Profiles.resolve(@subject, Loader.context(%{tenant_id: id, plan: plan}, @subject)).profile.image
+  end
+
   def settings(tenant_id) do
     Profiles.resolve(@subject, Loader.context(%{tenant_id: tenant_id}, @subject)).profile.image
   end

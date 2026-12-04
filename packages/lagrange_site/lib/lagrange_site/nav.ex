@@ -3,43 +3,15 @@ defmodule LagrangeSite.Nav do
   The pages a reference's own navigation declares, read off the capture
   already recorded.
 
-  A candidate is a link the reference itself put in a navigation landmark: a
-  label the reference wrote, the URL it points at, and the path this
-  platform would serve the generated page at.
+  A candidate is a link the reference put in a navigation landmark: its label,
+  the URL it points at, and the path this platform would serve the generated
+  page at. Nothing here fetches anything: the input is the markup on the
+  reference row.
 
-  ## Nothing here fetches anything
-
-  The input is the markup on the reference row. A fresh crawl would produce
-  pages belonging to a different snapshot than the page they extend,
-  invisibly. Asking the designer agent instead would be a model call to
-  produce a list already written in the markup, with no chance to confirm
-  the answer before it was paid for.
-
-  ## Why navigation landmarks and not every link
-
-  A page's `<a>` elements include its footer boilerplate, its cookie
-  policy, its social profiles and every product it happens to list. The
-  navigation is the reference's own answer to "what are the pages of this
-  site", written by the people who built it -- short enough for a person
-  to read and answer once.
-
-  ## Same host, decided here rather than at fetch time
-
-  An off-host link in a reference's navigation is a partner site, a
-  marketplace listing or a payment provider, and generating a design "from"
-  it would be deriving from a reference nobody screened. A URL a *person*
-  types is refused by the same rule at the surface, and is then subject to
-  `LagrangeSite.Fetch`'s robots, size and address rules on top.
-
-  A leading `www.` is stripped from both sides before comparing -- the one
-  normalization applied, so a site whose navigation links `example.com/menu`
-  from `www.example.com` has not linked off its own host.
-
-  ## A link with no text keeps a `nil` label
-
-  The label is what the reference called the page. An icon-only link has
-  no such name, and deriving one from the path would be a plausible-looking
-  wrong value. The surface shows the path for those.
+  Only same-host links count, with a leading `www.` stripped from both sides;
+  a URL a person types is refused by the same rule at the surface and then
+  meets `LagrangeSite.Fetch`'s robots, size and address rules. An icon-only
+  link keeps a `nil` label, and the surface shows its path.
   """
   @moduledoc tier: :public
 
@@ -51,21 +23,13 @@ defmodule LagrangeSite.Nav do
           path: String.t()
         }
 
-  # The longest slug body a path may carry, before the leading `/`. A
-  # navigation link to a deep, generated URL can be arbitrarily long, and the
-  # path becomes a route, a directory of components and a card's caption.
   #
-  # Truncation can make two paths equal, which is why de-duplication happens
-  # AFTER slugging rather than on the source URL: two candidates that would
-  # be served at one path are one candidate.
+  # ⚠️ Truncation can make two paths equal, so de-duplication runs after
+  # slugging, not on the source URL.
   @path_bound 48
 
-  # The elements that are navigation. `<nav>` is the landmark; `role` is how a
-  # page that predates it, or builds its menu from `<div>`s, still declares one.
   @landmarks ["nav", "[role=\"navigation\"]"]
 
-  # Not pages. `mailto:`/`tel:` are actions, and a fragment is a place on the
-  # page the capture already is.
   @schemes ~w(http https)
 
   @doc """
@@ -164,8 +128,6 @@ defmodule LagrangeSite.Nav do
     end
   end
 
-  # --- reading the capture ---------------------------------------------------
-
   defp links(base, document) do
     @landmarks
     |> Enum.map_join(", ", & &1)
@@ -190,9 +152,6 @@ defmodule LagrangeSite.Nav do
   defp candidate({url, label}, host) do
     path = path_for(url)
 
-    # `/` is excluded rather than de-duplicated away: it is the design that
-    # was chosen, and offering it as a page to collect would offer a person
-    # the page they already have.
     if on_host?(url, host) and path != "/" do
       [%{label: label, url: url, path: path}]
     else
@@ -200,9 +159,6 @@ defmodule LagrangeSite.Nav do
     end
   end
 
-  # The scheme is part of "same host". `mailto:` and `tel:` carry no host at
-  # all and fall out here; a `javascript:` link in a navigation bar is not a
-  # page, and admitting it would put it in front of a person as one.
   defp on_host?(url, host) do
     case URI.parse(url) do
       %URI{scheme: scheme, host: found} when is_binary(found) ->
@@ -230,9 +186,7 @@ defmodule LagrangeSite.Nav do
   defp strings({tag, _attrs, children}) when is_binary(tag), do: strings(children)
   defp strings(_comment), do: []
 
-  # A path is percent-encoded in the markup and read by a person on a card.
-  # Decoding before slugging keeps `/our%20story` from being served at
-  # `/our-20story`.
+  # ⚠️ Decoded before slugging, so `/our%20story` is not served at `/our-20story`.
   defp decode(path) do
     URI.decode(path)
   rescue
@@ -257,9 +211,6 @@ defmodule LagrangeSite.Nav do
   defp absolute(href, base) do
     base |> URI.merge(href) |> URI.to_string()
   rescue
-    # A `href` that is not a URI at all. It becomes a string the host filter
-    # refuses by name, rather than an exception that takes the candidate list
-    # -- and with it the whole question -- down with it.
     _error -> href
   end
 

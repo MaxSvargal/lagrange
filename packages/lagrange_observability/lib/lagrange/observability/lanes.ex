@@ -45,7 +45,7 @@ defmodule Lagrange.Observability.Lanes do
     key = "#{source.name}/#{repo}/#{lane}"
     prior = stored("lane.run", key) || %{}
     value = Enum.reduce(events, prior, &step/2)
-    put(source, "lane.run", key, value, List.last(events)["at"])
+    put_state(source, "lane.run", key, value, List.last(events)["at"])
   end
 
   defp step(%{"kind" => "gate_step", "data" => data} = e, value) do
@@ -102,20 +102,28 @@ defmodule Lagrange.Observability.Lanes do
         do: Enum.at(sorted, div(n, 2)),
         else: (Enum.at(sorted, div(n, 2) - 1) + Enum.at(sorted, div(n, 2))) / 2
 
-    put(source, "gate.median", key, %{"seconds" => middle, "recent" => recent}, nil)
+    put_state(source, "gate.median", key, %{"seconds" => middle, "recent" => recent}, nil)
   end
 
-  defp stored(kind, key) do
+  @doc false
+  def stored(kind, key) do
     State
     |> Ash.Query.filter(subject_kind == ^kind and subject_key == ^key)
-    |> Ash.read_one!(authorize?: false)
+    |> read()
     |> case do
-      nil -> nil
-      state -> state.value
+      [] -> nil
+      [state | _] -> state.value
     end
   end
 
-  defp put(source, kind, key, value, at) do
+  @doc false
+  def states(kind, source_id),
+    do: State |> Ash.Query.filter(subject_kind == ^kind and source_id == ^source_id) |> read()
+
+  defp read(query), do: Ash.read!(query, authorize?: false)
+
+  @doc false
+  def put_state(source, kind, key, value, at) do
     State
     |> Ash.Changeset.for_create(
       :put,

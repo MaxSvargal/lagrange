@@ -8,20 +8,40 @@ defmodule LagrangeGen do
 
   @doc """
   The `mix.exs` entries of a generated application: `lagrange_app` in every
-  environment, `lagrange_gen` in dev and test (`platform/FR-014`) and
-  `lagrange_test_kit` in test (`testing/FR-057`) and `gatehouse` in dev and
-  test (`verification/FR-066`), each by relative path to its copy under
-  `vendor/` (`platform/FR-015`).
+  environment, `lagrange_resource` in every environment for the
+  `Lagrange.Resource` extension (`platform/FR-251`), `lagrange_gen` in dev
+  and test (`platform/FR-014`) and `lagrange_test_kit` in test
+  (`testing/FR-057`) and `gatehouse` in dev and test (`verification/FR-066`),
+  each by relative path to its copy under `vendor/` (`platform/FR-015`).
   """
   @spec dependencies() :: [String.t()]
   def dependencies,
     do: [
       ~s({:lagrange_app, path: "vendor/lagrange_app"}),
+      ~s({:lagrange_resource, path: "vendor/lagrange_resource"}),
       ~s({:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false}),
       ~s({:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test}),
       ~s({:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false}),
       ~s({:sobelow, "~> 0.15", only: [:dev, :test], runtime: false})
     ]
+
+  @doc """
+  `packages`, each a name and its root, with every package their `mix.exs`
+  files name by a sibling path, at any depth: the set an application's
+  `vendor/` holds for its path entries to resolve (`platform/FR-015`).
+  """
+  @spec with_siblings([{String.t(), Path.t()}]) :: [{String.t(), Path.t()}]
+  def with_siblings(packages) do
+    siblings =
+      for {_package, root} <- packages,
+          [_, name] <-
+            Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(Path.join(root, "mix.exs"))),
+          name not in Enum.map(packages, &elem(&1, 0)),
+          uniq: true,
+          do: {name, Path.expand(Path.join("..", name), root)}
+
+    if siblings == [], do: packages, else: with_siblings(packages ++ siblings)
+  end
 
   @reserved ~w(do end fn true false nil when and or not in catch rescue after else)
 

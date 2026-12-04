@@ -176,6 +176,7 @@ defmodule Lagrange.Loop.PlanApprovalTest do
 
     assert git!(root, ["rev-list", "#{before}..HEAD"]) == sha
     git!(root, ["update-ref", "refs/remotes/origin/green", "main"])
+    Lagrange.Loop.Limits.set_turns(3)
     assert tick(root).start == [["a"], ["b"], ["c"]]
   end
 end

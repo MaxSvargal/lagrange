@@ -5,13 +5,7 @@ defmodule LagrangeWeb.Shell.UI.Button do
   @moduledoc tier: :internal, facade: LagrangeWeb.Shell.UI
   use LagrangeWeb.Shell.UI, :component
 
-  # `ax-control` in `assets/css/app.css` draws the button face; each variant
-  # is a modifier naming its `--ax-btn-*` tokens. `link` has no face.
-  #
-  # Every size states its own corner: labelled buttons are pills, icon-only
-  # ones circles. `--_hit` widens a small control's hit area.
-  #
-  # A size is never a class at the call site: TwMerge 0.1.1 does not know
+  # ⚠️ A size is never a class at the call site: TwMerge 0.1.1 does not know
   # `h-control-*`, so an override adds a second height instead of replacing.
   @variants %{
     "default" => "ax-control ax-control-accent",

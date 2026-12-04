@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-443, deployment/FR-487).
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-443,
+# deployment/FR-487, deployment/FR-1495).
 #
 # Prove the mirror's main whole with every tier and move green forward on a pass:
 #   lagrange-green MIRROR PREPUSH_HELPER [REPO]
@@ -10,11 +11,13 @@
 # names is not proved again. Each proof writes SHA and `passed` or `failed LOG` there; a failure, a
 # refused start or a green that is not an ancestor of SHA leaves green and writes SHA and the log path
 # or reason to MIRROR/lagrange-green-failed. A start refused because every seat is busy waits for a
-# running proof and starts again.
+# running proof and starts again. Every other exit before the proof, but a running proof of the mirror, is a
+# failure too: a mirror with no main, or a lock that cannot be taken. When the mirror is not writable the reason
+# goes to $XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed instead.
 #
 # The proof unit records the `green-full` row of the verdict stream itself (lagrange-prepush, deployment/FR-359);
-# this script adds a row only for what the unit cannot see: a refused start (`green-full`, red) and a green that
-# could not move (`green-move`, red).
+# this script adds a row only for what the unit cannot see: a start refused or never made (`green-full`, red) and a
+# green that could not move (`green-move`, red).
 #
 # After green moves, the mirror's post-receive hook forwards again, so a main it held reaches the forward URL
 # (deployment/FR-443); the forward never fails the proof.
@@ -25,7 +28,26 @@ mirror="$1" helper="$2" repo="${3:-}"
 marker="$mirror/lagrange-green-failed"
 full="$mirror/lagrange-green-full"
 lock="$mirror/lagrange-green.lock.d"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange-green/${repo:-$(basename "$mirror" .git)}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
+stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
+sha=""
+
+write() { { printf '%s\t%s\n' "$sha" "$2" > "$1.$$"; } 2>/dev/null && mv "$1.$$" "$1"; }
+fail() {
+  write "$marker" "$1" || { mkdir -p "$state" && write "$state/lagrange-green-failed" "$1"; }
+  exit 1
+}
+# A red row of gate $1 for the tip, naming step $2, when the writer is installed.
+red_row() {
+  [ -z "$verdict" ] || [ -z "$sha" ] || "$verdict" end "$1" "$sha" "${INVOCATION_ID:-$$}" 1 failed="$2" || true
+}
+oneline() { printf '%s' "$1" | tr '\n\t' '  '; }
+
+sha="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main 2>/dev/null)" || { sha=""; fail "$mirror has no main"; }
+[ "$(cut -f1 "$full" 2>/dev/null)" = "$sha" ] && exit 0
+short="${sha:0:8}"
 
 if ! mkdir "$lock" 2>/dev/null; then
   holder="$(cat "$lock/pid" 2>/dev/null || true)"
@@ -33,24 +55,11 @@ if ! mkdir "$lock" 2>/dev/null; then
     printf 'lagrange-green: %s already proves %s\n' "$holder" "$mirror" >&2
     exit 0
   fi
-  rm -rf "$lock"
-  mkdir "$lock" || exit 1
+  rm -rf "$lock" 2>/dev/null
+  err="$(mkdir "$lock" 2>&1)" || { red_row green-full lock; fail "lock: $(oneline "$err")"; }
 fi
 echo "$$" > "$lock/pid"
 trap 'rm -rf "$lock"' EXIT
-
-sha="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main)" || exit 0
-[ "$(cut -f1 "$full" 2>/dev/null)" = "$sha" ] && exit 0
-short="${sha:0:8}"
-
-write() { printf '%s\t%s\n' "$sha" "$2" > "$1.$$" && mv "$1.$$" "$1"; }
-fail() { write "$marker" "$1"; exit 1; }
-verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
-stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
-# A red row of gate $1 for the tip, naming step $2, when the writer is installed.
-red_row() {
-  [ -z "$verdict" ] || "$verdict" end "$1" "$sha" "${INVOCATION_ID:-$$}" 1 failed="$2" || true
-}
 
 attempts=0
 until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
@@ -58,7 +67,7 @@ until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
   attempts=$((attempts + 1))
   if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
     red_row green-full start
-    fail "start refused: $(printf '%s' "$started" | tr '\n\t' '  ')"
+    fail "start refused: $(oneline "$started")"
   fi
   "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
 done
@@ -78,7 +87,7 @@ if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$
   fail "green $old is not an ancestor of $sha; green stays"
 fi
 git --git-dir="$mirror" update-ref refs/heads/green "$sha" ${old:+"$old"} || { red_row green-move update-ref; fail "green could not move to $sha"; }
-rm -f "$marker"
+rm -f "$marker" "$state/lagrange-green-failed"
 [ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
 hook="$mirror/hooks/post-receive"
 if [ -x "$hook" ]; then

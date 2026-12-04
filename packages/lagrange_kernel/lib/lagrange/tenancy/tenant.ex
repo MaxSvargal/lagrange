@@ -310,7 +310,6 @@ defmodule Lagrange.Tenancy.Tenant do
       work learn about it, not only subsequent requests (FR-005b).
       """)
 
-      # The platform cannot turn its own tenant off.
       validate(Lagrange.Tenancy.Validations.NotHouse)
 
       accept([])
@@ -334,7 +333,6 @@ defmodule Lagrange.Tenancy.Tenant do
       the audit records; the system actor needs none (`tenancy/FR-011`).
       """)
 
-      # The house tenant is never suspended, so there is nothing to resume.
       validate(Lagrange.Tenancy.Validations.NotHouse)
 
       accept([])
@@ -367,8 +365,6 @@ defmodule Lagrange.Tenancy.Tenant do
       ordinary terms.
       """)
 
-      # Admin-only through the resource's update policy. The platform cannot
-      # turn its own tenant off.
       validate(Lagrange.Tenancy.Validations.NotHouse)
 
       accept([])
@@ -454,7 +450,6 @@ defmodule Lagrange.Tenancy.Tenant do
       needs neither (`admin-console/FR-008`).
       """)
 
-      # The platform cannot turn its own tenant off.
       validate(Lagrange.Tenancy.Validations.NotHouse)
 
       accept([])

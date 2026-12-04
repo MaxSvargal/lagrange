@@ -17,7 +17,7 @@ designed, is ignored by Ansible, and the converge reports success.
   `packages/lagrange_host/priv/ansible/roles` name 1018 distinct
   `lagrange_` tokens, 96 of them `lagrange_loop_`; the lane gate's are
   `lagrange_loop_lane_gate`, `_dir`, `_seats` and `_floor`
-  (`roles/loop_host/defaults/main.yml:116` to `:125`).
+  (`roles/loop_host/defaults/main.yml:142` to `:151`).
 - MEASURED 2026-11-23: the only dynamic variable read in the roles is
   `query('ansible.builtin.varnames', '^axonn_')`
   (`roles/base/tasks/old_names.yml:5`); `hostvars[x].lagrange_wg_*` reads
@@ -42,7 +42,7 @@ each top-level `lagrange_` name with its file and line. Variables the
 converge itself passes (`-e @FILE` of the fleet, `LagrangeHost.Source`'s
 extra vars) are skipped: they are derived, not set by a person.
 
-The check joins the `with` chain at `host.converge.ex:88` to `:95`, after
+The check joins the `with` chain at `host.converge.ex:93` to `:100`, after
 `LoopPins.check`. A refusal reads:
 
 ```

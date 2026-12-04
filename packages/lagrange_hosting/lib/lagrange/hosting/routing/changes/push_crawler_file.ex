@@ -3,9 +3,6 @@ defmodule Lagrange.Hosting.Routing.Changes.PushCrawlerFile do
   Asks for a route pass once an environment's crawler file is saved or cleared,
   so the edge carries the new text without waiting for the reconciler's timer.
 
-  The text travels inside the route object, which is what keeps a database
-  read off the request path, and what makes this push necessary at all.
-
   This only requests a pass; it never writes the route set itself, since that
   set is written whole by `Lagrange.Hosting.Routing.CaddyReconciler` and a write from here
   would race it.

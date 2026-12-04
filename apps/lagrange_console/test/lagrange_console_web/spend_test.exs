@@ -13,11 +13,11 @@ defmodule LagrangeConsoleWeb.SpendTest do
 
     turn(dev1, days_ago(1), "lagrange", "c1", 1000, %{"usd" => 0.5})
 
-    html = conn |> operator_conn() |> get(~p"/spend") |> html_response(200)
+    html = conn |> get(~p"/spend") |> html_response(200)
 
-    assert count(html, ~s([data-account="team-2"].near)) == 1
-    assert text(html, ~s([data-account="team-2"] .used)) == "92 %"
-    assert count(html, ~s([data-account="team-1"].near)) == 0
+    assert count(html, "#kpi-fullest.crit") == 1
+    assert text(html, ~s(#kpi-fullest [data-fullest="team-2"])) == "92%"
+    assert %{"names" => ["team-2", "team-1"], "vals" => [92, 40]} = plot(html, "limits")
   end
 
   test "an archived change's dollars come from its state once its turns expired", %{conn: conn} do
@@ -29,8 +29,17 @@ defmodule LagrangeConsoleWeb.SpendTest do
       "spent_usd" => 2.5
     })
 
-    html = conn |> operator_conn() |> get(~p"/spend") |> html_response(200)
+    html = conn |> get(~p"/spend") |> html_response(200)
 
-    assert text(html, ~s([data-archived="old"])) =~ "2.5"
+    assert %{"bar" => %{"names" => ["old"], "vals" => [2.5]}} = plot(html, "perChange")
+  end
+
+  defp plot(html, id) do
+    html
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("#" <> id)
+    |> LazyHTML.attribute("data-plot")
+    |> hd()
+    |> JSON.decode!()
   end
 end

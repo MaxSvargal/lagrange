@@ -44,6 +44,7 @@ defmodule LagrangeHost.HostConvergeLoopProbeTest do
           result =
             try do
               Mix.Tasks.Host.Converge.run(argv,
+                tools: fn _, _ -> :ok end,
                 runner: fn _exe, _args, _opts -> {"", status} end,
                 remote_runner: remote(test),
                 dirs: [LagrangeHost.package_roles()]

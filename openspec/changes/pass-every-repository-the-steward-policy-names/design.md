@@ -275,8 +275,8 @@ sets `staging` and whose repository the policy names, with no code change.
 
 `packages/lagrange_loop/lib/lagrange/loop/steward.ex:54-124`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:42-52`,
-`packages/lagrange_loop/lib/lagrange/loop/staging.ex:116-160` and `:441-445`,
+`packages/lagrange_loop/lib/lagrange/loop/staging.ex:117-161` and `:441-445`,
 `packages/lagrange_loop/lib/lagrange/loop/steward/pause.ex:45-64`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/steward_checkout.yml`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-steward.service.j2`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:158-178`.
+`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:236-256`.

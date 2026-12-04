@@ -7,20 +7,20 @@ the loop or the host can make from facts it already holds.
 
 1. **A routed lane gate compiles on the loop host first.** `on_seat/5`
    starts `mix gatehouse.remote` inside the run's worktree
-   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:220`) with
-   `MIX_ENV=test` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:98`),
+   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:257`) with
+   `MIX_ENV=test` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:107`),
    so Mix compiles the dependencies and the project on the loop host before
    the task reaches the check host. A compile failure there prints no seat
    line and is reported as `refused the run`
-   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:227`), and the gate
+   (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:264`), and the gate
    then runs locally, compiling again.
 2. **A base-moved conflict is an orchestrator ask by default.** The runner
    resets the branch and asks a person to "merge the base into the branch
    resolving these paths, then answer"
-   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1153`,
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1165`).
+   (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1154`,
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1166`).
 3. **Waits become asks.** A gate that waited out its heavy seat ends the
-   loop with exit 75 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1561`),
+   loop with exit 75 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1562`),
    and a task whose earlier task has converged in another run but is not on
    this run's branch parks with a coder's ask.
 4. **Disk is freed by a daily timer or by hand.** `mix lagrange.loop gc`
@@ -84,7 +84,7 @@ exited, so a log poll could not tell a finished agent from a running one.
   --account NAME` runs a brief as an agent on a named account of the loop,
   knows the end by the process exit, and puts the result in the
   orchestrator's inbox.
-- **`verification/FR-1395`: a draft branch may not edit an approved change.**
+- **`verification/FR-1429`: a draft branch may not edit an approved change.**
   Pre-push of a `draft/*` branch refuses a diff to an approved change's
   proposal, specs or design and names the change.
 - **`coding-loop/FR-769`: load-driven concurrency.** The watch raises its
@@ -98,10 +98,10 @@ it and builds on it.
 
 - Waiting for a lighter check host after a refusal, and the refusal's exit
   status: draft `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`, branch `draft/route-178-1122`). FR-764 changes
+  (`coding-loop/FR-1503`, branch `draft/route-178-1122`). FR-764 changes
   where the compile runs, not what happens after a refusal.
 - One seat count for every ticket of a heavy queue: draft
-  `admit-every-heavy-ticket-on-the-recorded-seat-count` (`testing/FR-1490`,
+  `admit-every-heavy-ticket-on-the-recorded-seat-count` (`testing/FR-1526`,
   being written in the `draft/route-178-1122` rework, not yet on origin).
 - The check host's effective cores: draft
   `count-a-hosts-effective-cores-in-its-load-rules` (branch
@@ -129,7 +129,7 @@ it and builds on it.
   `deployment/FR-547`; it does not grant the row.
 - Orchestrator drafts never edit approved text: approved
   `ship-the-orchestrator-skill` (`coding-loop/FR-125`), a rule for the
-  orchestrator. FR-1395 makes the push itself refuse.
+  orchestrator. FR-1429 makes the push itself refuse.
 - Waiting while the load is high: approved
   `admit-coders-and-agents-by-measured-load` (`coding-loop/FR-618`) and
   `coding-loop/FR-412`. Counting every unit against the limit: approved
@@ -148,7 +148,7 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: `coding-loop/FR-764` to `coding-loop/FR-769` (added).
-- `verification`: `verification/FR-1395` (added).
+- `verification`: `verification/FR-1429` (added).
 
 ## Assumptions
 

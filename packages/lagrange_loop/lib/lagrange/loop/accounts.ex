@@ -32,6 +32,8 @@ defmodule Lagrange.Loop.Accounts do
 
   @poll 250
   @load_poll 5_000
+  @load_report :timer.minutes(30)
+  @load_wait 7200
   @slot_wait :timer.minutes(60)
   @pick_takeover 10
   @unset ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"]
@@ -132,7 +134,11 @@ defmodule Lagrange.Loop.Accounts do
   :turn_slot, ms}` and the process exits 75 (`coding-loop/FR-012`).
   A turn also waits while the servers have no room
   (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`,
-  `:ci_reader` and `:root` go to `Lagrange.Loop.Room.check/1`.
+  `:ci_reader` and `:root` go to `Lagrange.Loop.Room.check/1`. `:notify`
+  is told `{:load_waiting, reason}` when that wait starts and each 30
+  minutes of it (`coding-loop/FR-884`); past `:load_wait` seconds (7200)
+  it is told `{:ran_out, :load, ms}` and the turn answers
+  `{:error, :load_wait}` (`coding-loop/FR-885`).
   A turn whose every account is held for a usage limit starts no session
   and never waits in the turn: it answers `{:error, {:limited, text}}` at
   once, so its caller frees the slot (`coding-loop/FR-013`).
@@ -202,6 +208,10 @@ defmodule Lagrange.Loop.Accounts do
       {:ran_out, ms} ->
         opts[:notify].({:ran_out, :turn_slot, ms})
         exit({:shutdown, 75})
+
+      {:load_ran_out, ms} ->
+        opts[:notify].({:ran_out, :load, ms})
+        {nil, {:error, :load_wait}}
 
       :signed_out ->
         signed_out(candidates, opts)
@@ -330,26 +340,52 @@ defmodule Lagrange.Loop.Accounts do
           else: {:held, holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)}
 
       free ->
-        if LoadAdmission.admit?(opts[:machine], opts) do
-          case slots(free, opts) do
-            nil ->
-              since = since || waiting(opts)
-              waited = now(opts) - since
-
-              if waited >= Keyword.get(opts, :slot_wait, @slot_wait) do
-                {:ran_out, waited}
-              else
-                Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
-                take(candidates, opts, since)
-              end
-
-            taken ->
-              taken
-          end
-        else
-          Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
-          take(candidates, opts, nil)
+        case LoadAdmission.check(opts[:machine], opts) do
+          :ok -> take_slot(candidates, free, opts, since)
+          {:wait, reason} -> load_wait(candidates, opts, reason)
         end
+    end
+  end
+
+  defp take_slot(candidates, free, opts, since) do
+    opts = Keyword.delete(opts, :load_since)
+
+    case slots(free, opts) do
+      nil ->
+        since = since || waiting(opts)
+        waited = now(opts) - since
+
+        if waited >= Keyword.get(opts, :slot_wait, @slot_wait) do
+          {:ran_out, waited}
+        else
+          Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
+          take(candidates, opts, since)
+        end
+
+      taken ->
+        taken
+    end
+  end
+
+  # coding-loop/FR-884, coding-loop/FR-885: a turn held for load says so when the
+  # wait starts and each half hour, and ends past `:load_wait` seconds.
+  defp load_wait(candidates, opts, reason) do
+    at = now(opts)
+    {since, told} = opts[:load_since] || {at, nil}
+
+    told =
+      if told == nil or at - told >= @load_report do
+        opts[:notify].({:load_waiting, reason})
+        at
+      else
+        told
+      end
+
+    if at - since >= (opts[:load_wait] || @load_wait) * 1000 do
+      {:load_ran_out, at - since}
+    else
+      Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
+      take(candidates, Keyword.put(opts, :load_since, {since, told}), nil)
     end
   end
 

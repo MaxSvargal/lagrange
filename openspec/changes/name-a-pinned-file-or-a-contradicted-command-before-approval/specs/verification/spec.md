@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `verification/FR-1429` - a draft that names a file an approved contract test pins must name that change
+### Requirement: `verification/FR-9106` - a draft that names a file an approved contract test pins must name that change
 
 `mix gatehouse.openspec.graph_check CHANGE` SHALL read, at the base, every
 test file that an approved or archived change's `contract.yaml` lists and
@@ -12,17 +12,17 @@ kind `pinned` naming the path, the test and its change, unless the draft
 holds a MODIFIED requirement of that change or an `scr/` file that names
 it, in which case the finding SHALL be advisory.
 
-#### Scenario: a draft task on a pinned script blocks {#verification/FR-1429/S1}
+#### Scenario: a draft task on a pinned script blocks {#verification/FR-9106/S1}
 - **GIVEN** an archived fixture change whose contract test reads `"scripts/release-smoke.sh"`, a tracked file, and a draft whose task 1.1 names `scripts/release-smoke.sh`
 - **WHEN** the graph check runs on the draft
 - **THEN** it reports one blocking `pinned` finding naming the script, the test and the archived change, and exits 1
 
-#### Scenario: naming the change by an SCR clears the block {#verification/FR-1429/S2}
+#### Scenario: naming the change by an SCR clears the block {#verification/FR-9106/S2}
 - **GIVEN** the same draft with an `scr/001-*.md` file that names the archived change
 - **WHEN** the graph check runs
 - **THEN** the `pinned` finding is advisory and the check exits 0
 
-#### Scenario: a literal that is no tracked path pins nothing {#verification/FR-1429/S3}
+#### Scenario: a literal that is no tracked path pins nothing {#verification/FR-9106/S3}
 - **GIVEN** a contract test whose only literal is `"deploy window"` and a draft whose task names `deploy window`
 - **WHEN** the graph check runs
 - **THEN** it reports no `pinned` finding

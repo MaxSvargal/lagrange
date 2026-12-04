@@ -22,10 +22,11 @@ deletes them, so no host has a `PathChanged` to check.
   Verified: the five new tests red first (no `proof` spec, no `systemctl` call), then `host_converge_loop_probe_test.exs` 8 passed; `shellcheck priv/bin/probe-loop.sh` clean. A row with `prepush: true` sends `proof|REPO|MIRROR`; the script reads `lagrange-green-full.service` and `timers.target` in one `systemctl --user show`.
   Fault-injection: the mirror comparison in the `proof)` case of `probe-loop.sh` never fails.
   Caught-by: `host_converge_loop_probe_test.exs` "a service on another mirror fails naming both mirrors".
-- [ ] 1.2 Verify with a `mix host.probe --loop` test over the same
+- [x] 1.2 Verify with a `mix host.probe --loop` test over the same
   fixture (a `lagrange-green-full.service` naming another mirror) that
   the `fail` row is printed and the task exits 1, as a failing probe row
   does elsewhere (SCR-001).
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 2. Role tests off the real host
 
@@ -53,10 +54,11 @@ deletes them, so no host has a `PathChanged` to check.
   - toolchain: `lagrange_toolchain_link_dir`, `lagrange_toolchain_locale_file`, `lagrange_mise_keyring`, `lagrange_mise_list`, `lagrange_mise_config`
   - wireguard: `lagrange_wg_dir`, `lagrange_wg_nft_dir`
   - `lib`: `LagrangeHost.Config` `@converged_marker` (/etc/lagrange/host-converged), `LagrangeHost.Fleet` `@mirror_root` and `@key`, `LagrangeHost.LoopProbe` `@source_file`, `@lagrange_as` and the mirror root, `LagrangeHost.Playbook` `lagrange_mise_config`, `lagrange_mise_keyring` and `lagrange_mise_list`, the status reader of `LagrangeHost`, `LagrangeHost.Deploy` and `LagrangeHost.Molecule` state dirs and `LagrangeHost.Proxy` control path under the home, `mix host.fleet` config home and key, `mix host.probe` sandbox and descriptor tools, `mix host.serve_link` script.
-- [ ] 2.2 For each default found, override it into the test's
+- [x] 2.2 For each default found, override it into the test's
   `tmp_dir` in every test that renders or runs it, starting with
   `lagrange_loop_pool_sudoers`. Verify with the guard of 2.3.
-- [ ] 2.3 Add a guard test that runs the role tests with
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
+- [x] 2.3 Add a guard test that runs the role tests with
   the real paths made unwritable (or watched) and fails when one is
   touched. In `packages/lagrange_host/test/local_play_test.exs` and
   the guard, write no application environment (the `put_env` source
@@ -71,6 +73,7 @@ deletes them, so no host has a `PathChanged` to check.
   `LagrangeTestKit.Config.with_config(:lagrange_host, converged_marker: marker)`.
   Oracle: reverting the override of `lagrange_loop_pool_sudoers`
   fails the guard.
+  Verified: not run in this lane (operator mode, no-check); the orchestrator runs the verify step
 
 ## 3. Gates
 

@@ -113,7 +113,7 @@ defmodule Gatehouse.Tests.Reach do
 
     literals =
       for [_, literal] <- Regex.scan(~r/"([^"\s]+)"/, source),
-          path_literal?(literal),
+          path_literal?(literal) or dir_literal?(literal),
           uniq: true,
           do: {:lit, literal}
 
@@ -145,9 +145,8 @@ defmodule Gatehouse.Tests.Reach do
     |> Map.new(fn {local, asts} -> {local, node_hash(Enum.reverse(asts))} end)
   end
 
-  # The hash of a node's code `asts`: sha256 of the terms with every
-  # metadata list emptied, except `:line` and `:column` when the code names
-  # `__ENV__`, `__CALLER__`, `__STACKTRACE__` or `Macro.Env`.
+  # ⚠️ `:line` and `:column` stay in the hash when the code names `__ENV__`, `__CALLER__`,
+  # `__STACKTRACE__` or `Macro.Env`, which read them.
   defp node_hash(asts) do
     keep = if positional?(asts), do: [:line, :column], else: []
 
@@ -223,8 +222,6 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
-  # All of a module; each function to its body; a body to its protocol
-  # implementations, its wired modules and its template.
   defp module_edges(edges, ctx) do
     impls =
       for {_path, scan} <- ctx.scans, {target, impl} <- scan.impls, reduce: %{} do
@@ -391,7 +388,6 @@ defmodule Gatehouse.Tests.Reach do
   defp all_of(m, mod),
     do: Enum.flat_map(mod.paths, fn {path, entry} -> all_in(m, path, entry) end)
 
-  # All of the part of `m` that `path` defines.
   defp all_in(m, path, entry) do
     cond do
       entry.unparsed ->
@@ -427,8 +423,8 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
-  # A module-level `use` drives its module unless the settings name the
-  # used module in `inert_uses:` (SCR-005): such a `use` only annotates.
+  # A module-level `use` drives its module unless `inert_uses:` names the used module:
+  # such a `use` only annotates.
   defp driven_by?(drivers, inert), do: Enum.any?(drivers, &(not MapSet.member?(inert, &1)))
 
   defp inert(names),
@@ -528,9 +524,8 @@ defmodule Gatehouse.Tests.Reach do
     |> Enum.map(&{Path.relative_to(&1, ctx.root), :file})
   end
 
-  # Whether code that evaluates the file of `scan` runs code: an evaluated
-  # file that defines no module and makes no call is data, a leaf as in the
-  # module closure, and its literals and module names are values (SCR-001).
+  # An evaluated file that defines no module and makes no call is data, a leaf as in the
+  # module closure, and its literals and module names are values.
   defp code?(nil), do: false
   defp code?(scan), do: scan.unparsed or scan.evals or scan.calls or scan.mods != %{}
 
@@ -545,10 +540,8 @@ defmodule Gatehouse.Tests.Reach do
 
   defp prefixes(parts), do: for(l <- (length(parts) - 1)..2//-1, l >= 2, do: Enum.take(parts, l))
 
-  # The listed files `literal` names, relative to the file's directory first,
-  # then to the root. A listed file is a regular file, so the file system is
-  # asked only for a glob, or when an unlisted file near the code could
-  # shadow a listed one at the root.
+  # ⚠️ A listed file is a regular file, so the file system is asked only for a glob, or when
+  # an unlisted file near the code could shadow a listed one at the root.
   defp literal_files(ctx, path, literal) do
     dir = Path.dirname(Path.join(ctx.root, path))
     [near, far] = [Path.expand(literal, dir), Path.expand(literal, ctx.root)]
@@ -567,6 +560,7 @@ defmodule Gatehouse.Tests.Reach do
       [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
 
       cond do
+        dir_literal?(literal) -> dir_files(ctx.listed, [rel_near, rel_far])
         MapSet.member?(ctx.listed, rel_near) -> [rel_near]
         near == far or not MapSet.member?(ctx.listed, rel_far) -> []
         File.regular?(near) -> []
@@ -575,14 +569,31 @@ defmodule Gatehouse.Tests.Reach do
     end
   end
 
+  defp dir_files(listed, rels) do
+    Enum.find_value(rels, [], fn rel ->
+      case Enum.filter(listed, &String.starts_with?(&1, rel <> "/")) do
+        [] -> nil
+        files -> Enum.sort(files)
+      end
+    end)
+  end
+
+  # Whether `binary` names a directory under a `config` directory: a path a test
+  # joins a run-time name to reads any file under it (`testing/FR-1592`).
+  @doc false
+  def dir_literal?(binary) do
+    byte_size(binary) < 200 and Path.extname(binary) == "" and
+      String.contains?(binary, "/") and
+      not String.contains?(binary, ["\n", " ", "://", "*"]) and
+      "config" in Path.split(binary)
+  end
+
   defp wildcard(pattern) do
     Path.wildcard(pattern)
   rescue
     ErlangError -> []
   end
 
-  # Files that evaluating code names are code: parse each listed `.ex` or
-  # `.exs` one the scans lack, until none is left.
   defp with_evaluated(root, scans, listed, fresh \\ nil) do
     ctx = %{root: Path.expand(root), listed: listed}
 
@@ -624,12 +635,8 @@ defmodule Gatehouse.Tests.Reach do
 
   defp ref(st, r), do: %{st | refs: Map.update(st.refs, st.node, [r], &[r | &1])}
 
-  # The code of `node`, kept for its hash.
   defp keep(st, node, ast), do: %{st | asts: Map.update(st.asts, node, [ast], &[ast | &1])}
 
-  # A file's or a module body's statements: a definition, an attribute or a
-  # nested module keeps its own code; any other statement is code of the
-  # node at hand (the body, or the file's top).
   defp stmts({:__block__, _, exprs}, env, st) when is_list(exprs),
     do: Enum.reduce(exprs, {env, st}, fn e, {env, st} -> stmt(e, env, st) end)
 
@@ -964,7 +971,7 @@ defmodule Gatehouse.Tests.Reach do
 
   defp w(bin, env, st) when is_binary(bin) do
     cond do
-      path_literal?(bin) -> {env, ref(st, {:lit, bin})}
+      path_literal?(bin) or dir_literal?(bin) -> {env, ref(st, {:lit, bin})}
       task_name?(bin) -> {env, ref(st, {:task, bin})}
       true -> {env, st}
     end
@@ -972,8 +979,8 @@ defmodule Gatehouse.Tests.Reach do
 
   defp w(_other, env, st), do: {env, st}
 
-  # Outside a module an `import` or a `use` can bring any function into
-  # scope, so it reaches all of the module.
+  # ⚠️ Outside a module an `import` or a `use` can bring any function into scope, so it
+  # reaches all of the module.
   defp directive(st, d, _full, %{module: nil}) when d in [:alias, :require], do: st
 
   defp directive(st, d, full, %{module: nil}) when d in [:import, :use],
@@ -1011,13 +1018,11 @@ defmodule Gatehouse.Tests.Reach do
   defp head_args({_name, _, args}) when is_list(args), do: args
   defp head_args(other), do: other
 
-  # A string that can name a Mix task: dot-separated lowercase words.
   defp task_name?(binary),
     do:
       byte_size(binary) < 100 and
         Regex.match?(~r/\A[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*\z/, binary)
 
-  # The name Mix runs the task module `m` by (`Mix.Tasks.A.Bc` is `a.bc`).
   defp task_names(mods) do
     for [:Mix, :Tasks | [_ | _] = rest] = m <- Map.keys(mods),
         into: %{},

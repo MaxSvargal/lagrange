@@ -167,8 +167,6 @@ defmodule LagrangeCanvas.Fold.ClassExpression do
 
   # ── the classes the new one replaces ───────────────────────────────────────
 
-  # `{before, owned, after}` around the first owned class, so the new class
-  # takes its place; `:inline` when any class is a conflict.
   defp without_owned(property, classes, theme) do
     classes
     |> Enum.reduce_while({[], [], []}, fn class, {before, owned, rest} ->
@@ -185,7 +183,7 @@ defmodule LagrangeCanvas.Fold.ClassExpression do
     end
   end
 
-  # A class under a variant or marked important that the edit's utility would
+  # ⚠️ A class under a variant or marked important that the edit's utility would
   # own is a conflict: the inline style beat it, and a base class would not.
   defp classify(property, class, theme) do
     {variants?, base} = base(class)

@@ -5,7 +5,6 @@ fun Lagrange.Loop.Config.idle_rounds/1
 fun Lagrange.Loop.Config.load/1
 fun Lagrange.Loop.Config.model/3
 fun Lagrange.Loop.Config.named_model?/2
-fun Lagrange.Loop.Config.silent_stop_after/1
 module Lagrange.Loop
 module Lagrange.Loop.Agent
 module Lagrange.Loop.Config

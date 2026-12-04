@@ -4,7 +4,7 @@ See proposal.md, Why. `Gatehouse.Gates.run/2` schedules steps by `needs`
 and `after` and runs ready steps side by side; a failed step only skips
 the steps that `need` it. `GATEHOUSE_KEEP_GOING` is read in
 `Gatehouse.Tests.Lanes` and stops lanes inside `affected` only
-(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:498`, `packages/gatehouse/lib/gatehouse/tests/lanes.ex:559`). `Gatehouse.Catches` appends a
+(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:498`, `packages/gatehouse/lib/gatehouse/tests/lanes.ex:703`). `Gatehouse.Catches` appends a
 `gate_step` event with status, seconds and tree for each step that ran
 (`catches.ex:121`).
 

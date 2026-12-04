@@ -1,0 +1,3 @@
+{% for row in lagrange_mail_rows %}
+{{ lagrange_mail_dkim_selector }}._domainkey.{{ row.mail_domain }} {{ row.mail_domain }}:{{ lagrange_mail_dkim_selector }}:/etc/opendkim/keys/{{ row.mail_domain }}/{{ lagrange_mail_dkim_selector }}.private
+{% endfor %}

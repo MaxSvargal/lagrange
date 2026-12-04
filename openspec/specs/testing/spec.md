@@ -1636,12 +1636,12 @@ A second failure SHALL be reported as the step's failure.
 
 ### Requirement: `testing/FR-1186` - a step's pass is reused on the content of the paths it reads
 
-A gate step that declares `paths:` SHALL have a content key: a hash over the sorted relative paths and contents of the tracked and untracked files its globs match and of `.gatehouse.exs` and the `tests:` globals, the step's name, its `inputs` string (`nil` gives no key), and the build of its check. When such a step passes or warns, its key SHALL be recorded in the pass store under the repository's git common directory, with the warning text if there is one. A run in any worktree of the repository SHALL report the step as passed earlier, keeping that warning, when its key has a recorded entry and the worktree ledger of `verification/FR-069` does not already skip it. A failure, an `:environment` end and an interrupted run SHALL record no key. `--all` SHALL neither read nor skip on a key.
+A gate step that declares `paths:` SHALL have a content key: a hash over the sorted relative paths and blob ids of the files its globs match in the tree being judged (`testing/FR-1343`) and of `.gatehouse.exs` and the `tests:` globals, the step's name, its `inputs` string (`nil` gives no key), and the build of its check. When such a step passes or warns, its key SHALL be recorded in the pass store under the repository's git common directory, with the warning text if there is one. A run in any worktree of the repository SHALL report the step as `cached` (`testing/FR-1343`), keeping that warning, when its key has a recorded entry and the worktree ledger of `verification/FR-069` does not already skip it. A failure, an `:environment` end and an interrupted run SHALL record no key. `--all` SHALL neither read nor skip on a key.
 
 #### Scenario: a land tree reuses a lane's pass {#testing/FR-1186/S1}
 - **GIVEN** two worktrees of one fixture repository, and a step with `paths: ["docs/**/*.md"]` that passed in the first
 - **WHEN** the second worktree holds the same `docs/` contents and a different `lib/`, and the gate runs there
-- **THEN** the step is reported as passed earlier on its key and its check does not run
+- **THEN** the step is reported `cached` and its check does not run
 
 #### Scenario: a changed matched file reruns the step {#testing/FR-1186/S2}
 - **GIVEN** the state of S1
@@ -1661,7 +1661,7 @@ A gate step that declares `paths:` SHALL have a content key: a hash over the sor
 #### Scenario: a precommit reuses a key {#testing/FR-1186/S5}
 - **GIVEN** a lane whose diff against the base reaches a step with `paths: ["docs/**/*.md"]`, and a key recorded for the current `docs/` contents
 - **WHEN** a commit changes only `lib/` and `mix precommit` runs
-- **THEN** the step is reported as passed earlier on its inputs and its check does not run, and a precommit that runs it records its key
+- **THEN** the step is reported `cached` and its check does not run, and a precommit that runs it records its key
 
 ### Requirement: `testing/FR-1187` - a full run that contradicts a recorded key drops it
 
@@ -2206,6 +2206,423 @@ both flags and says to pass one, and SHALL run no test.
 - **WHEN** `mix gatehouse.affected --since main --since-base` runs
 - **THEN** it raises a Mix error naming `--since` and `--since-base`, and no test runs
 
+### Requirement: `testing/FR-1317` - a gate run waiting for a gate slot before compiling is served in arrival order
+
+A gate run that finds every gate slot of `testing/FR-1181` held SHALL take a ticket before its first bind, a file named for its arrival time and OS pid in a directory beside the slot records of its pool. It SHALL bind a free port only while no older ticket of a live process could bind that same port. A ticket SHALL be removed when its run holds a slot, runs on the loop host (`testing/FR-1247`) or stops. A ticket whose process is gone SHALL be removed by the next waiter that reads it. When the directory cannot be written, the run SHALL print one line naming the directory and SHALL retry unordered. A run inside a holder or a heavy run SHALL take no ticket, as it takes no slot.
+
+#### Scenario: arrival order {#testing/FR-1317/S1}
+- **GIVEN** `GATEHOUSE_GATE_SLOTS=1`, the slot held, and gate runs A, B and C that began to wait in that order, C retrying every 10 ms and A every 500 ms
+- **WHEN** the slot frees three times
+- **THEN** A, B and C take it in that order
+
+#### Scenario: a dead waiter leaves the line {#testing/FR-1317/S2}
+- **GIVEN** the slot of S1 held, waiters A then B, and A killed with SIGKILL while it waits
+- **WHEN** the slot frees
+- **THEN** B takes it within 2 s and A's ticket is gone
+
+#### Scenario: a heavy waiter does not block a port it cannot use {#testing/FR-1317/S3}
+- **GIVEN** `GATEHOUSE_GATE_SLOTS=2`, both ports held, a heavy waiter H (which may use one port), then a gate waiter G
+- **WHEN** the port that H may not use frees
+- **THEN** G takes it, and H goes on waiting
+
+#### Scenario: the directory cannot be written {#testing/FR-1317/S4}
+- **GIVEN** the slot of S1 held, and `XDG_STATE_HOME` pointing at a read-only directory
+- **WHEN** a gate run waits and the slot frees
+- **THEN** the run prints one line naming the directory, takes the slot, and runs
+
+#### Scenario: offload leaves the line {#testing/FR-1317/S5}
+- **GIVEN** the slot of S1 held, a waiter A with a loop host offer that fires after 1 s, and a later waiter B
+- **WHEN** A runs on the loop host, and the slot frees
+- **THEN** A's ticket is gone and B takes the slot
+
+### Requirement: `testing/FR-1502` - a remote run is cancelled with its heavy run, and an attach outlives a dropped connection
+
+`mix gatehouse.remote cancel ID` SHALL stop the remote run ID and every
+process of its heavy run, remove its ticket and free its seat, so the next
+ticket is admitted. `mix gatehouse.remote attach ID` SHALL reconnect after a
+dropped connection, for up to ten minutes, and SHALL exit with the run's exit
+code when the run ends, or with a distinct code when the run cannot be found.
+
+#### Scenario: a cancelled run frees its seat {#testing/FR-1502/S1}
+- **GIVEN** a heavy queue with a running ticket whose command started a child process, and a second ticket waiting
+- **WHEN** the first run is cancelled
+- **THEN** no process of the first run is left, its ticket is gone, and the second ticket is admitted
+
+#### Scenario: an attach reconnects after a drop {#testing/FR-1502/S2}
+- **GIVEN** an attach whose connection drops once while the run goes on
+- **WHEN** the run later ends with exit code 1
+- **THEN** the attach reconnects and exits 1
+
+### Requirement: `testing/FR-1492` - a starting lane holds its granted cores through its start overhead
+
+A lane in the settle window SHALL count, for admission, the larger of the cores its processes used since it started and the cores its granted cases were computed from. A lane's settle window SHALL be the longest start overhead recorded for its directory, or the configured window before any is recorded.
+
+#### Scenario: the first pass admits within the idle cores {#testing/FR-1492/S1}
+- **GIVEN** 16 idle cores, a headroom of 2, memory to spare, and seven sized lanes waiting with no recorded start overhead
+- **WHEN** the pool admits
+- **THEN** the lanes it starts together hold no more cores than 16 less the headroom
+
+#### Scenario: a quiet start keeps its cores until its overhead passes {#testing/FR-1492/S2}
+- **GIVEN** a directory whose recorded start overhead is 90 s, and one of its lanes that has used 0.2 cores for 40 s
+- **WHEN** a further lane waits
+- **THEN** the starting lane still counts its granted cores
+
+### Requirement: `testing/FR-1452` - a seat on this machine is not asked over ssh
+
+The remote seats of a checkout (`testing/FR-1347`, `testing/FR-1437`) SHALL
+leave out every seat whose host, after any `user@`, names the machine the
+gate runs on: its hostname or the hostname's first label, `localhost`, or
+an address of one of its interfaces. That machine is already the local seat,
+so it SHALL NOT be asked over ssh as a remote one. A seat on another host
+SHALL stay.
+
+#### Scenario: the handback seat on this machine is dropped {#testing/FR-1452/S1}
+- **GIVEN** a `handback:` host `dev1@HOST`, where HOST is this machine's hostname, and a host-file seat on another host
+- **WHEN** the gate reads the remote seats
+- **THEN** only the other host's seat is listed, and with a `handback:` host on another machine both are
+
+#### Scenario: an address of this machine is dropped {#testing/FR-1452/S2}
+- **GIVEN** seats at `dev1@127.0.0.1`, `dev1@localhost`, `gate@[::1]` and one on another host
+- **WHEN** the gate reads the remote seats
+- **THEN** only the seat on the other host is listed
+
+### Requirement: `testing/FR-1498` - test database servers stay warm on a gate host
+
+The shared test server SHALL stop itself after `LAGRANGE_TEST_PG_IDLE_MINUTES`
+minutes with no client, 30 when unset, and SHALL NOT stop itself when it is
+`0`; the `loop_host` role SHALL set `0` for loop accounts. A run that ends
+with a server of its own SHALL drop its run databases and return the server
+to the account's pool with its templates kept, and a run that needs a server
+of its own SHALL take a free pooled server of the same size before starting
+one. Two runs SHALL NOT hold one pooled server at once. A pooled server
+unused for 30 minutes SHALL be removed.
+
+#### Scenario: the next own-server run reuses the pooled server and its template {#testing/FR-1498/S1}
+- **GIVEN** a run with `own: true` that ended and returned its server to the pool
+- **WHEN** a second run with `own: true` and the same template starts
+- **THEN** it connects to the same server, starts no container, and builds no template
+
+#### Scenario: idle minutes of 0 keep the shared server up {#testing/FR-1498/S2}
+- **GIVEN** `LAGRANGE_TEST_PG_IDLE_MINUTES=0`
+- **WHEN** the shared server starts
+- **THEN** its entrypoint runs no idle watch
+
+### Requirement: `testing/FR-1501` - a test's key holds the dependency files its closure loads
+
+The root `mix.lock` SHALL NOT be part of a test's closure key. A test's key
+SHALL hold, for each module of a dependency its closure references, the
+content hash of the file that defines that module at the locked revision,
+and the lock entry of each Hex dependency that an app of the test reaches. A
+`.heex` or `.eex` file of a dependency SHALL count as part of the module
+whose `.ex` file sits beside it or embeds it. A pass recorded under one key
+SHALL NOT count for another.
+
+#### Scenario: a pin bump re-runs only the tests that load a changed file {#testing/FR-1501/S1}
+- **GIVEN** a product with recorded passes for two test files, where one references a module of a git dependency and the other references none of it, and a pin bump that changes the file defining that module
+- **WHEN** `mix test.affected` runs in its unpassed mode
+- **THEN** the first test file runs and the second keeps its recorded pass
+
+#### Scenario: a changed template reaches the tests that render its module {#testing/FR-1501/S2}
+- **GIVEN** the same product where the pin bump changes only a `.heex` file beside the dependency module's `.ex` file
+- **WHEN** `mix test.affected` runs in its unpassed mode
+- **THEN** the test file that references the module runs
+
+### Requirement: `testing/FR-1343` - every precommit step is reused on its input key
+
+Each step of `precommit` other than `compile` SHALL have an input key:
+a hash over the step's name, the build of its check (as in
+`testing/FR-1186`), the project's `.gatehouse.exs` and `tests:` globals,
+`GATEHOUSE_ACTOR` when the step declares `actor: true`, the step's
+`inputs` string, the base commit when the step is scoped by the diff
+(`scope:` or `plan:`), and the sorted paths and blob ids, read from the tree
+being judged, of the files its `paths:` globs match. A step that declares no
+`paths:` SHALL be keyed on every path of that tree. A step whose `inputs`
+function returns `nil` SHALL have no key. When a step's key holds a recorded
+pass in the store of `testing/FR-1186`, the run SHALL report the step as
+`cached`, keeping the recorded warning, and SHALL NOT run its check; the
+summary SHALL print `cached` and the first 12 characters of the key, and the
+catch ledger SHALL get a row with status `cached` and 0 seconds. A step that
+passes or warns SHALL record its key; a failure, an `environment` end and an
+interrupted run SHALL record none. A key store or entry that cannot be read
+SHALL count as no entry. `compile` SHALL run when a step that needs it runs,
+and SHALL NOT run when every step that needs it is cached or unaffected.
+`--all` SHALL neither read nor skip on a key. `mix gates.check` SHALL fail
+on a step whose check module or run function's module calls
+`Gatehouse.Actor` and that does not declare `actor: true`.
+
+#### Scenario: a tasks.md tick runs only the steps that read it {#testing/FR-1343/S1}
+- **GIVEN** a fixture repository whose precommit has `compile`, a step with `paths: ["lib/**"]` that needs `compile`, a step with `paths: ["openspec/**"]`, and a step with no `paths:`, and a green run on its tree
+- **WHEN** one line of `openspec/changes/a/tasks.md` changes and precommit runs
+- **THEN** the `openspec/**` step and the step with no `paths:` run, the `lib/**` step is reported `cached`, and `compile` does not run
+
+#### Scenario: a rerun with nothing changed runs no check {#testing/FR-1343/S2}
+- **GIVEN** the green run of S1
+- **WHEN** precommit runs again, with no `--all`, in a second worktree of the same repository at the same tree
+- **THEN** every step is reported `cached` or skipped by `testing/FR-1113`, and no step's check runs
+
+#### Scenario: a changed input reruns the step {#testing/FR-1343/S3}
+- **GIVEN** the green run of S1
+- **WHEN** a file under `lib/` changes, or the step's check module is rebuilt with other code, or the base commit of a step with `scope:` moves, and precommit runs
+- **THEN** that step runs
+
+#### Scenario: an unreadable store runs every step {#testing/FR-1343/S4}
+- **GIVEN** the green run of S1
+- **WHEN** the key store directory is made unreadable and precommit runs
+- **THEN** every step runs and the run passes
+
+#### Scenario: a cached step is a ledger row {#testing/FR-1343/S5}
+- **GIVEN** the run of S1 after the tick
+- **WHEN** the catch ledger is read
+- **THEN** it holds a `cached` row with 0 seconds for the `lib/**` step and no row for it with any other status from that run
+
+#### Scenario: a failure records no key {#testing/FR-1343/S6}
+- **GIVEN** a step with no `paths:` that fails
+- **WHEN** precommit runs twice on the same tree
+- **THEN** the step runs both times and the store holds no key for it
+
+#### Scenario: an actor-judged step is keyed per actor {#testing/FR-1343/S7}
+- **GIVEN** a step declaring `actor: true` that passed with no `GATEHOUSE_ACTOR`, and a step whose check module calls `Gatehouse.Actor` with no `actor: true`
+- **WHEN** precommit runs with `GATEHOUSE_ACTOR=agent` on the same tree, and `mix gates.check` runs
+- **THEN** the first step runs, and `mix gates.check` fails naming the second
+
+### Requirement: `testing/FR-1345` - prepush and the hand-back reuse step passes
+
+`mix prepush` and the whole-tree checks of `mix gatehouse.handback` SHALL
+look up the input key of `testing/FR-1343` for each of their steps, computed
+from the tree they judge and their own scope, and SHALL report a step whose
+key holds a pass as `cached`, as precommit does. A step whose scope differs
+between the gates (a diff-scoped precommit step and its whole-tree prepush
+twin) SHALL have a different key in each, so a pass under one scope is never
+reused under the other. A step that runs records its key as in precommit.
+
+#### Scenario: prepush reuses a precommit pass {#testing/FR-1345/S1}
+- **GIVEN** a fixture repository whose precommit and prepush both list a step with `paths: ["docs/**"]` and no `scope:`, and a green precommit on its tree
+- **WHEN** `mix prepush` runs on the same tree
+- **THEN** the step is reported `cached` and its check does not run
+
+#### Scenario: a diff-scoped pass is not a whole-tree pass {#testing/FR-1345/S2}
+- **GIVEN** a step with `scope:` that passed in precommit on the diff, while a file outside the diff breaks it
+- **WHEN** `mix prepush` runs the step's whole-tree twin
+- **THEN** the step runs and fails
+
+#### Scenario: the hand-back's merge tree reuses the lane's pass {#testing/FR-1345/S3}
+- **GIVEN** a lane whose precommit passed a step with `paths: ["docs/**"]`, and a base that gained commits outside `docs/`
+- **WHEN** `mix gatehouse.handback` judges the merged tree
+- **THEN** the step is reported `cached` there
+
+### Requirement: `testing/FR-1500` - a test that fails alone names how its host differs
+
+Each gate run SHALL record its environment: OS and architecture, scheduler
+count, Elixir and OTP versions, the names of the environment variables set,
+the executables found on `PATH` from a configured list, and whether Docker is
+rootless. It SHALL NOT record or print any variable's value. When a test
+fails alone and a recorded pass of the same test file exists from another
+environment, the `fails alone` report SHALL list each field that differs
+between the two records, a variable name present in only one of them
+included.
+
+#### Scenario: the report names a variable set only on the passing machine {#testing/FR-1500/S1}
+- **GIVEN** a recorded pass of a test file from an environment that set `DEMO_MODE`, and a run where it is unset in which that test fails alone
+- **WHEN** the run reports the failure
+- **THEN** the `fails alone` report names `DEMO_MODE` as set only on the passing machine, and prints no value
+
+#### Scenario: no pass on record, no difference line {#testing/FR-1500/S2}
+- **GIVEN** a test that fails alone with no recorded pass of its file
+- **WHEN** the run reports the failure
+- **THEN** the report is as today, with no difference line
+
+### Requirement: `testing/FR-1496` - a red the newest nightly proof of main shares is a base finding
+
+When a suite step of a branch's `prepush` fails a test file, the newest
+`green-full` record of the base's mirror failed the same file, and the
+branch's diff from the base changes no file of that test file's closure, the
+step SHALL report the file under base findings with the nightly's tip and
+log, and SHALL NOT fail for it. A failure in a file whose closure the diff
+changes SHALL fail the step. A record older than the base's tip by more than
+one day, or one the step cannot read, SHALL name no base finding.
+
+#### Scenario: main's own red does not fail a hotfix {#testing/FR-1496/S1}
+- **GIVEN** a nightly record of main that failed test file `t`, and a branch whose diff touches no file of `t`'s closure and whose prepush fails `t`
+- **WHEN** the suite step ends
+- **THEN** it passes, and its report lists `t` under base findings with the nightly's tip
+
+#### Scenario: a red in a touched closure is the branch's {#testing/FR-1496/S2}
+- **GIVEN** the same record, and a branch whose diff changes a file in `t`'s closure
+- **WHEN** the suite step fails `t`
+- **THEN** the step fails
+
+### Requirement: `testing/FR-1499` - a hotfix ticket is admitted first
+
+A prepush run with `--hotfix`, local or remote, SHALL mark its heavy ticket
+as a hotfix. When a seat is free, the heavy queue SHALL admit the oldest
+admissible hotfix ticket before any ticket that is not one, and SHALL NOT
+stop a running run for it. Among tickets that are not hotfixes the order
+SHALL stay oldest first. The queue status SHALL mark each hotfix ticket.
+
+#### Scenario: a hotfix overtakes older tickets {#testing/FR-1499/S1}
+- **GIVEN** a queue with one busy seat and two queued tickets, then a hotfix ticket queued after them
+- **WHEN** the seat frees
+- **THEN** the hotfix ticket is admitted, and the two older tickets keep their order behind it
+
+#### Scenario: a running run is not stopped {#testing/FR-1499/S2}
+- **GIVEN** a queue whose only seat runs a ticket
+- **WHEN** a hotfix ticket is queued
+- **THEN** the running ticket runs to its end and the hotfix ticket waits for the seat
+
+### Requirement: `testing/FR-1388` - a gate step records the CPU seconds it used
+
+Each `gate_step` event SHALL hold `cpu_s`, the CPU seconds the step used: the user and system time of every OS process the step started, counted to each process's last reading, plus the BEAM's own CPU time while the step ran, shared among the steps running at the same time in proportion to their reductions. A step whose CPU could not be read SHALL write no `cpu_s`, not 0.
+
+#### Scenario: a step that starts busy children counts their CPU {#testing/FR-1388/S1}
+- **GIVEN** a fixture step that starts two OS processes, each busy on one core for 3 s, and waits for both
+- **WHEN** the gate runs it
+- **THEN** its `gate_step` event holds a `cpu_s` of at least 5 and a `seconds` of under 5
+
+#### Scenario: a step that only waits uses almost none {#testing/FR-1388/S2}
+- **GIVEN** a fixture step that sleeps 3 s
+- **WHEN** the gate runs it
+- **THEN** its `gate_step` event holds a `cpu_s` under 0.5
+
+### Requirement: `testing/FR-1386` - every step of a gate run is one event, with the time it waited
+
+A gate run SHALL append one `gate_step` event for every step of its plan, whether or not the step ran. A step that did not run SHALL write its status (`cached`, `unaffected`, `earlier` or `environment`) and `seconds` 0. A step that ran SHALL also write `queued_ms`, the milliseconds from the moment it could start, when the run began and every step it waits on had ended, to the moment it started.
+
+#### Scenario: a cached step is counted per step {#testing/FR-1386/S1}
+- **GIVEN** a gate of three steps where `format` is cached and `credo` and `compile` run
+- **WHEN** the gate runs
+- **THEN** three `gate_step` events are appended, `format` with status `cached` and seconds 0
+
+#### Scenario: a step that waits for a slot records the wait {#testing/FR-1386/S2}
+- **GIVEN** a gate with one slot and two independent steps of 2 s each
+- **WHEN** the gate runs
+- **THEN** the step that started second holds a `queued_ms` of at least 1900 and the first one under 200
+
+### Requirement: `testing/FR-1387` - a gate run records the environment it ran in
+
+Each `gate_run` event SHALL hold `env`, a hash over the Elixir, Erlang/OTP and Node versions the run used, the dependency lock files of the checkout, and the digest of the container image when the run was in one. Two runs in the same environment SHALL write the same `env`.
+
+#### Scenario: a changed toolchain changes the fingerprint {#testing/FR-1387/S1}
+- **GIVEN** two runs of one gate on one tree, the second with a different OTP version
+- **WHEN** both runs end
+- **THEN** their `gate_run` events hold different `env` values, and a third run like the first holds the first one's value
+
+### Requirement: `testing/FR-1476` - the overload rerun of a light gate's step stays light
+
+When an overload rerun (`testing/FR-1349`) of a step of a light gate
+(`testing/FR-935`, `mix precommit`) runs on a remote seat, it SHALL be sent
+as the gate `precommit-step:NAME`. `lagrange-lane-gate` SHALL run that gate
+as `mix gatehouse.step NAME --all` in a lane-gate seat, with the
+precommit's idle-core floor and `LANE_GATE_MAX_S_PRECOMMIT`, and SHALL NOT
+run it inside `mix gatehouse.heavy`. The rerun of a heavy gate's step SHALL
+stay `step:NAME` (`deployment/FR-422`).
+
+#### Scenario: a precommit step reruns on a busy check host at once {#testing/FR-1476/S1}
+- **GIVEN** a precommit whose step `test` failed over the ceiling, and a check host whose heavy queue holds two prepushes and queues three
+- **WHEN** the rerun goes to the check host
+- **THEN** the entry is asked for `precommit-step:test`, the rerun's log has no `queued` line of a heavy run, and the step's result names the check host
+
+#### Scenario: a prepush step reruns in the heavy queue {#testing/FR-1476/S2}
+- **GIVEN** a prepush whose step `test` failed over the ceiling
+- **WHEN** the rerun goes to the check host
+- **THEN** the entry is asked for `step:test` and runs it inside `mix gatehouse.heavy`
+
+### Requirement: `testing/FR-1477` - a heavy run's own wait notes are not activity
+
+The bound of a holder (`testing/FR-1416`) SHALL NOT count the heavy run's
+own wait notes, `heavy run: LABEL is waiting for HOLDER` and `machine
+slots: LABEL waits, ...`, as output. A holder that printed only those
+notes and used under 1% of one core for `hang_minutes` SHALL end as hung,
+and its line SHALL name what it last waited for.
+
+#### Scenario: a holder that only waits on another seat ends {#testing/FR-1477/S1}
+- **GIVEN** `hang_minutes` of a few seconds and a holder whose run waits on a machine slot another process holds, printing its wait note each second
+- **WHEN** `hang_minutes` pass
+- **THEN** the holder exits 124, its last line names the machine slot it waited for, its seat is free and a `heavy_end` of `end: hung` is written
+
+#### Scenario: a holder that prints its own work holds on {#testing/FR-1477/S2}
+- **GIVEN** `hang_minutes` of a few seconds and a holder that prints a line of its own each second
+- **WHEN** twice `hang_minutes` pass
+- **THEN** the holder still holds its seat
+
+### Requirement: `testing/FR-1455` - a remote run waits out a busy seat within a bound
+
+`Gatehouse.HeavyRun.Remote.submit/4` SHALL ask the given seats in order to run the gate on the tree, ending at the first seat that starts it. A seat that answers exit 75 before it starts the run SHALL be asked again every `ci: [retry_s:]` seconds (30) until `ci: [busy_s:]` seconds (600) have passed since the first ask, with one line per wait naming the seat, its reason and the seconds waited. A seat that does not answer or refuses otherwise SHALL be passed over. When no seat started the run, the result SHALL name each seat with its last reason.
+
+#### Scenario: a busy seat is asked again until it starts the run {#testing/FR-1455/S1}
+- **GIVEN** one seat whose entry exits 75 twice, then starts the run and exits 0
+- **WHEN** a precommit is submitted with a retry of 0 s and a bound of 60 s
+- **THEN** the seat is asked three times, two wait lines name it as busy, and the result is a run with status 0 on that seat
+
+#### Scenario: a seat busy past the bound gives no run {#testing/FR-1455/S2}
+- **GIVEN** one seat whose entry always exits 75
+- **WHEN** a precommit is submitted with a bound of 0 s
+- **THEN** the result is unavailable and names the seat with its busy reason
+
+#### Scenario: an unreachable seat is passed over {#testing/FR-1455/S3}
+- **GIVEN** a first seat whose `ssh` exits 255 before any seat line, and a second seat that starts the run
+- **WHEN** a precommit is submitted
+- **THEN** the second seat runs it, with no wait line
+
+### Requirement: `testing/FR-1456` - the commit gate runs on a check host first
+
+With `ci: [first: true]` in `.gatehouse.exs`, `Gatehouse.CommitGate` SHALL, when no verdict stands on the staged tree, the run is not in its shadow worktree and the `ci:` seats are not empty, submit the tree as a commit on HEAD to those seats (`testing/FR-1455`) before running any step. A run the host ends with 0 SHALL record the tree's precommit pass naming the seat, and the commit SHALL go on without a local step. A run the host ends with another status but 255 SHALL record a red precommit verdict naming the seat and refuse the commit. When no seat started the run, or the connection was lost after the start (255), the gate SHALL print one line naming the reasons and run the steps locally as without the setting. Under `GATEHOUSE_LOCAL_ONLY=1` the `ci:` seats SHALL be empty.
+
+#### Scenario: a green host run passes the commit without a local step {#testing/FR-1456/S1}
+- **GIVEN** `ci: [first: true]`, a `ci:` seat that starts the run on the staged tree and exits 0, and a precommit step that would fail if it ran locally
+- **WHEN** the commit gate judges the staged tree
+- **THEN** it passes, the step does not run, and the tree's precommit verdict is green with the seat's name
+
+#### Scenario: a red host run refuses the commit {#testing/FR-1456/S2}
+- **GIVEN** `ci: [first: true]` and a `ci:` seat that starts the run and exits 1
+- **WHEN** the commit gate judges the staged tree
+- **THEN** it raises, and the tree's precommit verdict is red naming the seat
+
+#### Scenario: an unreachable host leaves the gate local {#testing/FR-1456/S3}
+- **GIVEN** `ci: [first: true]` and a `ci:` seat whose `ssh` exits 255 before any seat line
+- **WHEN** the commit gate judges the staged tree
+- **THEN** one line names the seat as not running it, the steps run locally, and their verdict has no seat
+
+### Requirement: `testing/FR-1457` - one command sends a gate to a check host
+
+`lagrange-ci DIR GATE [REF]` SHALL refuse with exit 2, contacting no host, a call with another argument count, a GATE other than `precommit`, `prepush` or `step:NAME`, a REF that starts with `-`, or a DIR that holds no `mix.exs` and `.gatehouse.exs`. Otherwise it SHALL run `mix gatehouse.remote GATE [REF] --wait` in DIR, which SHALL submit the tree to the `ci:` seats (`testing/FR-1455`), stream the host's output, exit with the gate's status, and exit 75 naming each seat's reason when no seat started the run. `mix gatehouse.ci.install` SHALL link `lagrange-ci` into `~/.local/bin` (or the `--bin` directory) to the script of its checkout, and SHALL NOT replace a file there that is not a link.
+
+#### Scenario: a busy then free seat runs the gate and gives its status {#testing/FR-1457/S1}
+- **GIVEN** a checkout whose `ci:` seat exits 75 once, then starts the run and exits 3
+- **WHEN** `mix gatehouse.remote precommit --wait` runs there
+- **THEN** it exits 3 after one wait line and the host's output
+
+#### Scenario: a bad call contacts no host {#testing/FR-1457/S2}
+- **GIVEN** the script with a stub `ssh` that records any call
+- **WHEN** it runs with the gate `deploy`, then with a REF `--upload-pack=x`, then with a DIR that is not a checkout
+- **THEN** each exits 2 and the stub records nothing
+
+#### Scenario: the install links the script and keeps a foreign file {#testing/FR-1457/S3}
+- **GIVEN** an empty bin directory, then one holding a plain file `lagrange-ci`
+- **WHEN** `mix gatehouse.ci.install --bin DIR` runs in each
+- **THEN** the first holds a link to the checkout's script, and the second keeps its file and the task exits non-zero naming it
+
+### Requirement: `testing/FR-1494` - a lock change selects by the dependencies it changed
+
+`mix.lock` SHALL NOT be a global of the affected run. When `mix.lock` changed
+between the base and the working tree, the affected run SHALL compare the two
+locks and, for each entry that changed, SHALL select the test files whose
+closure references a module of that dependency. For a git or path dependency
+whose old and new revisions are both readable, it SHALL select only the test
+files whose closure references a module defined in a file that differs
+between the two revisions. For a Hex entry, or a revision it cannot read, it
+SHALL select every test file of each app that depends on that dependency.
+With `--explain`, each such file SHALL name the dependency and, when known,
+the changed file of that dependency that selected it.
+
+#### Scenario: a pin bump selects what loads the changed modules {#testing/FR-1494/S1}
+- **GIVEN** a product whose only change is the `mix.lock` revision of a git dependency, where one file of the dependency changed between the two revisions, and two test files of which one references a module defined in that file
+- **WHEN** `mix test.affected --since BASE` runs
+- **THEN** the first test file is selected and the second is not, and `--explain` names the dependency and its changed file
+
+#### Scenario: an unreadable revision selects the apps that depend on it {#testing/FR-1494/S2}
+- **GIVEN** the same change where the old revision of the dependency cannot be read, or a Hex entry changed
+- **WHEN** `mix test.affected --since BASE` runs
+- **THEN** every test file of each app that depends on that dependency is selected, and no test file of an app that does not
 ### Requirement: `testing/FR-1086` - a tenant resource refuses every read without a tenant
 
 The test kit SHALL provide a helper that, for every resource the isolation helper of `testing/FR-296` selects, runs each read the resource offers with no tenant: every read action, with generated arguments when it takes any, and a count, an existence check and a get by primary key through its primary read. Each SHALL end in an error that names the missing tenant. Any other outcome, an empty result included, SHALL fail the helper, naming the resource and the read. A resource whose multitenancy is declared global SHALL be listed by name as readable without a tenant and SHALL NOT fail. A read the helper cannot generate arguments for SHALL be reported as skipped, by name, and a run that checks no read SHALL fail.
@@ -2558,3 +2975,29 @@ derives today.
 - **GIVEN** a fixture domain whose only resource is `Memo` of S1
 - **WHEN** a module with `use LagrangeTestKit.Laws` over that domain runs
 - **THEN** it holds exactly one test, and that test fails naming the domain and the uncovered extension
+
+### Requirement: `testing/FR-1650` - a ci seat on this machine is the local seat
+
+`Gatehouse.HeavyRun.Remote.ci_seats/1` SHALL leave out a configured ci
+seat whose host, after any `user@`, is this machine by the test of
+`testing/FR-1452` (hostname, its first label, `localhost`, or an
+interface address), so the run is admitted by the local seat without an
+ssh ask.
+
+#### Scenario: the check host runs its own gate {#testing/FR-1650/S1}
+- **GIVEN** `ci: [seats: [check: [host: "loop@127.0.0.1"]]]`
+- **WHEN** `ci_seats/1` is read
+- **THEN** it returns no seat and a gate run's route names no `check not answering`
+
+### Requirement: `testing/FR-1651` - an unresolvable seat is dropped once
+
+A configured ci or heavy seat whose host resolves through neither the
+hosts file nor DNS SHALL be left out of the seats, and the gate run SHALL
+print one line naming the seat, the name that did not resolve and the
+fix (name it in the hosts file or in `.gatehouse.exs`), instead of
+asking it over ssh.
+
+#### Scenario: an alias that resolves nowhere {#testing/FR-1651/S1}
+- **GIVEN** a ci seat `check` with host `check` that neither the hosts file nor DNS resolves
+- **WHEN** a gate run routes
+- **THEN** no ssh to `check` starts and the output has one line `ci seat check: host check does not resolve`

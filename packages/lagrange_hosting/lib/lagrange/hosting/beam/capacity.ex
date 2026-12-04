@@ -77,8 +77,6 @@ defmodule Lagrange.Hosting.Beam.Capacity do
     %{gateway: gateway, p95_bytes: p95, cap_bytes: cap, ratio: ratio(p95, cap)}
   end
 
-  # `percentile_disc`: the smallest reading whose cumulative share reaches the
-  # percentile, read by offset from the database's own sort.
   defp percentile(samples) do
     case Ash.count!(samples, authorize?: false) do
       0 ->
@@ -122,7 +120,6 @@ defmodule Lagrange.Hosting.Beam.Capacity do
     count / @window_days
   end
 
-  # One `exists` per day of the window, so the database does the grouping.
   defp wait_days(now) do
     today = DateTime.to_date(now)
 

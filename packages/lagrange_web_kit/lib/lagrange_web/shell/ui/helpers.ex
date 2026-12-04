@@ -28,7 +28,6 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
     |> prepare_assign()
   end
 
-  # use default value if value is not provided or empty
   def prepare_assign(assigns) do
     value =
       if assigns[:value] in [nil, "", []] do
@@ -86,8 +85,6 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
       field_geometry(size) <> "file:border-0 file:bg-transparent file:text-sm file:font-medium"
   end
 
-  # `"sm"` is the studio's dense control step: the type stays `text-sm` and only
-  # the box tightens, for panels that stack many fields.
   defp field_geometry("sm"), do: "h-control-85 px-ax-100 "
   defp field_geometry(_default), do: "h-control-100 px-ax-200 "
 
@@ -109,9 +106,8 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
     "#{@field_face} min-h-control-500 px-ax-200 py-ax-100 #{field_type(type)}"
   end
 
-  # The type is an argument, not a call-site class: TwMerge 0.1.1 does not
-  # know `text-body`, so a class would add a second size instead of replacing
-  # `text-sm`. `"body"` is the composer's 16px prose step.
+  # ⚠️ The type is an argument, not a call-site class: TwMerge 0.1.1 does not
+  # know `text-body`, so a class would add a second size.
   defp field_type("body"), do: "text-body"
   defp field_type("prompt"), do: "text-prompt"
   defp field_type(_sm), do: "text-sm"
@@ -147,7 +143,6 @@ defmodule LagrangeWeb.Shell.UI.Helpers do
     dynamic_tag(assigns)
   end
 
-  # Translate error message
   # borrowed from https://github.com/petalframework/petal_components/blob/main/lib/petal_components/field.ex#L414
   defp translate_error({msg, opts}) do
     config_translator = get_translator_from_config() || (&fallback_translate_error/1)

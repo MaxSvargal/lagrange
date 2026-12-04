@@ -2,14 +2,12 @@ defmodule Lagrange.Hosting.Credentials do
   @moduledoc """
   The credential the sandbox already holds, handed to the application inside it.
 
-  ## Issuing stays in provisioning
+  It reads the `Lagrange.Hosting.SandboxCredential` row provisioning wrote; when it
+  is missing, `ensure/1` asks `Provision.reissue/1` for it.
 
-  `Lagrange.Hosting.Provision`'s saga created one database and one least-privilege
-  role at provision time and persisted the secret as
-  `Lagrange.Hosting.SandboxCredential`. This module reads that row. When a
-  sandbox's application reads `LAGRANGE_DB_` and the row is missing, `ensure/1`
-  asks `Provision.reissue/1` for it: a second provisioning path is a second
-  place tenancy can be wrong.
+  The host checks reachability over `config :lagrange_hosting, :sandbox_database`'s
+  own hostname; the sandbox reaches the server over `:host_from_sandbox`, since a
+  container on Docker's bridge network resolves `localhost` to itself.
 
   ## Two hostnames, deliberately
 
@@ -24,6 +22,11 @@ defmodule Lagrange.Hosting.Credentials do
       on Docker's bridge network resolves `localhost` to itself.
       `Lagrange.Hosting.Routing.RouteSource`'s `:sandbox_host` is the same deployment fact
       pointed the other way, and it is named the same way here.
+
+  `:port_from_sandbox` is the sandbox's port when it differs from the host's:
+  a server in a container published on the host's loopback, reached from a
+  sandbox on the same bridge at the container's own address and port. Rootless
+  Docker gives a bridge container no route to the host's loopback.
 
   ## The credential is written into the workspace
 
@@ -50,14 +53,16 @@ defmodule Lagrange.Hosting.Credentials do
     reason `Lagrange.Hosting.CredentialProbe.Credential` gives: the failure paths
     are where credentials leak.
     """
+    @moduledoc tier: :public
 
     @enforce_keys [:host, :host_from_sandbox, :port, :database, :role, :secret]
-    defstruct [:host, :host_from_sandbox, :port, :database, :role, :secret]
+    defstruct [:host, :host_from_sandbox, :port, :port_from_sandbox, :database, :role, :secret]
 
     @type t :: %__MODULE__{
             host: String.t(),
             host_from_sandbox: String.t(),
             port: pos_integer(),
+            port_from_sandbox: pos_integer() | nil,
             database: String.t(),
             role: String.t(),
             secret: String.t()
@@ -266,15 +271,17 @@ defmodule Lagrange.Hosting.Credentials do
   end
 
   defp env(%Credential{} = credential) do
+    port = credential.port_from_sandbox || credential.port
+
     """
     LAGRANGE_DB_HOST=#{credential.host_from_sandbox}
-    LAGRANGE_DB_PORT=#{credential.port}
+    LAGRANGE_DB_PORT=#{port}
     LAGRANGE_DB_NAME=#{credential.database}
     LAGRANGE_DB_USER=#{credential.role}
     LAGRANGE_DB_PASSWORD=#{credential.secret}
     LAGRANGE_SECRET_KEY_BASE=#{secret_key_base(credential)}
     AXONN_DB_HOST=#{credential.host_from_sandbox}
-    AXONN_DB_PORT=#{credential.port}
+    AXONN_DB_PORT=#{port}
     AXONN_DB_NAME=#{credential.database}
     AXONN_DB_USER=#{credential.role}
     AXONN_DB_PASSWORD=#{credential.secret}
@@ -301,23 +308,21 @@ defmodule Lagrange.Hosting.Credentials do
       # both (an absolute `LAGRANGE_DB_HOST` is a pgbouncer socket directory), so
       # `fetch!(:hostname)` raises on the production host.
       host: Keyword.get(config, :hostname) || Keyword.fetch!(config, :socket_dir),
-      host_from_sandbox: host_from_sandbox(),
+      host_from_sandbox: own_setting(:host_from_sandbox, "host.docker.internal"),
       port: Keyword.fetch!(config, :port),
+      port_from_sandbox: own_setting(:port_from_sandbox, nil),
       database: credential.data_store_ref,
       role: credential.role_name,
       secret: to_string(credential.secret)
     }
   end
 
-  defp host_from_sandbox do
+  defp own_setting(key, default) do
     :lagrange_hosting
     |> Lagrange.Config.get_env(__MODULE__, [])
-    |> Keyword.get(:host_from_sandbox, "host.docker.internal")
+    |> Keyword.get(key, default)
   end
 
-  # Postgrex errors carry the server's own message, which is the part worth
-  # showing a person: "role does not exist" and "connection refused" call for
-  # different acts.
   defp describe(%Postgrex.Error{postgres: %{message: message}}), do: message
   defp describe(%DBConnection.ConnectionError{message: message}), do: message
   defp describe(reason) when is_binary(reason), do: reason

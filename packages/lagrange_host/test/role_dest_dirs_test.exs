@@ -5,6 +5,7 @@ defmodule LagrangeHost.RoleDestDirsTest do
   @roles Path.join(LagrangeHost.priv(), "ansible/roles")
 
   @always ~w(
+    /etc
     /etc/apparmor.d
     /etc/apt/apt.conf.d
     /etc/apt/sources.list.d

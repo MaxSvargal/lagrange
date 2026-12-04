@@ -554,4 +554,39 @@ defmodule Gatehouse.GatesTest do
     assert [%{status: :failed}] = Gates.run([step])
     assert next.() == 2
   end
+
+  test "a raced step runs its Mix task again and takes the second run's outcome" do
+    runs = :counters.new(1, [])
+    :persistent_term.put(Mix.Tasks.Gatehouse.GatesTest.Raced, runs)
+    step = pass("raced", run: Gatehouse.Steps.task("gatehouse.gates_test.raced"))
+
+    assert [%{status: :failed, message: message}] = Gates.run([step])
+    assert message =~ "second run"
+    assert :counters.get(runs, 1) == 2
+  end
+
+  test "a step that ran nothing fails, saying so" do
+    assert [%{status: :failed, message: "the step ran nothing"}] =
+             Gates.run([pass("idle", run: fn _ -> :noop end)])
+  end
+end
+
+defmodule Mix.Tasks.Gatehouse.GatesTest.Raced do
+  @moduledoc "Fails its first run with a build race and its second with its own fault."
+  use Mix.Task
+
+  @impl true
+  def run(_argv) do
+    runs = :persistent_term.get(__MODULE__)
+    :counters.add(runs, 1, 1)
+
+    if :counters.get(runs, 1) == 1,
+      do:
+        raise(File.Error,
+          reason: :enoent,
+          action: "write to file",
+          path: "/w/_build/dev/lib/app/consolidated/Elixir.Enumerable.beam.1"
+        ),
+      else: Mix.raise("the second run failed")
+  end
 end

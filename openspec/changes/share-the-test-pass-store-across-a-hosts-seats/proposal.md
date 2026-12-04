@@ -9,7 +9,7 @@ send a rerun back to the seat of the first run:
   `tests: [store:]` (`packages/gatehouse/lib/gatehouse/tests/store.ex:14-18`).
   `Path.join/2` drops the leading slash of an absolute right side, so even
   `store: "/srv/passes"` lands at `<common dir>/srv/passes`. The setting is
-  read as given (`packages/gatehouse/lib/gatehouse/tests/settings.ex:148`,
+  read as given (`packages/gatehouse/lib/gatehouse/tests/settings.ex:139`,
   default `"gatehouse-test-passes"` at `:67`).
 - `Lagrange.Loop.Gate.Route.choose/2` picks the seat by the expected finish
   time of the run (`packages/lagrange_loop/lib/lagrange/loop/gate/route.ex:22-35`,
@@ -26,7 +26,7 @@ the same tree in five days cost 42.2 h of ExUnit (220, design.md, Context).
 
 - `tests: [store:]` that is an absolute path or starts with `~` names the
   store directory itself, expanded, outside any git directory
-  (`testing/FR-1505`). A relative name keeps today's place under the git
+  (`testing/FR-1533`). A relative name keeps today's place under the git
   common directory. The files beside the store (skips, failures, durations,
   steady files, step keys) follow it, as `Store.beside/2` already places
   them.
@@ -54,7 +54,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1505`, a store path outside the git directory.
+- `testing`: adds `testing/FR-1533`, a store path outside the git directory.
 
 ## Impact
 

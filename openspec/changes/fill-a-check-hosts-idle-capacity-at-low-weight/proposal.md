@@ -15,8 +15,8 @@ that find flaky tests before a train meets them.
 - On 178 the gates come in waves, idle hours at night and 0 to 8 seats held (the orchestrator's account of
   2026-11-27, from the seat logs).
 - What exists, matched first:
-  - Approved, not built (0 of 2 tasks): `deployment/FR-552` keeps a warm build of each repository's `main` on the check
-    host and seeds stale seats from it; `deployment/FR-553` fetches deps only when the lock moved
+  - Approved, not built (0 of 2 tasks): `deployment/FR-1523` keeps a warm build of each repository's `main` on the check
+    host and seeds stale seats from it; `deployment/FR-1524` fetches deps only when the lock moved
     (`seed-each-lane-gate-seat-from-a-warm-build-of-main`). It names no priority or slice for the warm fill.
   - Draft, not on main: land-on-affected-tests-and-prove-main-after, pushed as lane/affgate-1127 (a0fee3987) and being
     reworked on lane/affgate2-1127 (2026-11-27 13:15Z, uncommitted, read only here). Its deployment/FR-1530 starts a

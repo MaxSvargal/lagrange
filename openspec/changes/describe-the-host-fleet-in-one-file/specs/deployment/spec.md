@@ -51,7 +51,7 @@ When `lagrange_fleet` is set, the `loop_host` role SHALL keep `/etc/lagrange/fle
 
 ### Requirement: `deployment/FR-481` - one command adds a host to the fleet
 
-`mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH`, run in a host repository that names a fleet or with `--fleet FILE`, SHALL scan the host's ed25519 key, add the row to the fleet file, add `fleet:` to the new host repository's `ops/host.exs` when it names none, converge the new host, record the public half of its `/etc/lagrange/fleet.key` as the row's `fleet_key`, and then converge every other host in the fleet that shares a product with it, reporting one row per step. A name already in the fleet SHALL be refused before anything is written or run.
+`mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH`, run in a host repository that names a fleet or with `--fleet FILE`, SHALL scan the host's ed25519 key, add the row to the fleet file, add `fleet:` to the new host repository's `ops/host.exs` when it names none, converge the new host, record the public half of its `/etc/lagrange/fleet.key` as the row's `fleet_key`, and then converge every other host in the fleet that shares a product with it, reporting one row per step. A name already in the fleet SHALL be refused before anything is written or run. A name that is not a host of the new host repository's inventory SHALL be refused the same way, naming the inventory's hosts.
 
 #### Scenario: a check host joins two loop hosts {#deployment/FR-481/S1}
 - **GIVEN** a fleet with loop hosts `dev` (lagrange) and `other` (axonn)
@@ -62,3 +62,8 @@ When `lagrange_fleet` is set, the `loop_host` role SHALL keep `/etc/lagrange/fle
 - **GIVEN** a fleet holding `dev`
 - **WHEN** `mix host.fleet add dev ...` runs
 - **THEN** it exits non-zero naming `dev`, and the fleet file is unchanged and nothing is scanned or converged
+
+#### Scenario: a name the inventory does not hold is refused {#deployment/FR-481/S3}
+- **GIVEN** a fleet and a new host repository whose inventory lists the loop host `check-9`
+- **WHEN** `mix host.fleet add check ...` runs for that repository
+- **THEN** it exits non-zero naming `check` and `check-9`, and the fleet file is unchanged and nothing is scanned or converged

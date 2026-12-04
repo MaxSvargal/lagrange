@@ -81,8 +81,6 @@ defmodule LagrangeAdminWeb.RunLive.Index do
 
   defp of_pipeline(query, _params), do: query
 
-  # Only a known code, role and period narrow the list; anything else in the
-  # URL is ignored rather than refused.
   defp filter(%{"wall" => _wall} = params), do: wall_filter(params)
 
   defp filter(%{"digest" => digest}) when is_binary(digest) and digest != "",
@@ -117,8 +115,6 @@ defmodule LagrangeAdminWeb.RunLive.Index do
   defp narrow(query, {:digest, digest}),
     do: Ash.Query.filter(query, exists(stages, manifest_digest == ^digest))
 
-  # The runs with a stage that hit the wall in the period: of the role and
-  # under the digest when the link names them.
   defp narrow(query, {:wall, %{code: code, from: from, to: to} = wall}) do
     stage =
       expr(started_at >= ^from and started_at < ^to and exists(walls, code == ^code))
@@ -136,11 +132,9 @@ defmodule LagrangeAdminWeb.RunLive.Index do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -200,7 +194,7 @@ defmodule LagrangeAdminWeb.RunLive.Index do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

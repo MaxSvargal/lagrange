@@ -112,6 +112,7 @@
 
 - name: The helper that runs a command as an account under the pinned toolchain
   ansible.builtin.import_tasks: as.yml
+  tags: [accounts_env, runtime]
 
 - name: Hex and rebar in the pinned Elixir's MIX_HOME, which every account's mix reads
   ansible.builtin.command:
@@ -143,7 +144,10 @@
     path: "{{ lagrange_toolchain_locale_file }}"
     follow: false
     get_checksum: false
+    get_mime: false
+    get_attributes: false
   register: lagrange_toolchain_locale_stat
+  check_mode: false
 
 - name: The host's locale is UTF-8 for every account
   ansible.builtin.lineinfile:

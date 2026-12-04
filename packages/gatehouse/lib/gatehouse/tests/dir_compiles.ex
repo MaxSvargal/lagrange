@@ -1,8 +1,8 @@
 defmodule Gatehouse.Tests.DirCompiles do
   @moduledoc """
   The compiles of one lane run's directories (`testing/FR-1229`,
-  `testing/FR-1330`), each once its builds are ready (`testing/FR-1124`,
-  design D10a of `spend-the-prepush-on-what-changed`). The directories of a
+  `testing/FR-1330`), each once its builds are ready (`testing/FR-1124`).
+  The directories of a
   group share a build path and compile in turn; at most `jobs` compiles run
   at once, and a directory still waiting for its builds holds none. A
   directory's result is its failures, `[]` when it compiled, or `:stopped`
@@ -109,7 +109,6 @@ defmodule Gatehouse.Tests.DirCompiles do
 
   defp running(stop), do: if(:atomics.get(stop, 1) == 0, do: :ok, else: :stopped)
 
-  # At most `free` compiles at once, the waiting ones in turn.
   defp slots(free, queue) do
     receive do
       {:take, pid} when free > 0 ->

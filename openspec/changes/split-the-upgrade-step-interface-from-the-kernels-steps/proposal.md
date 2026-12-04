@@ -6,7 +6,7 @@
 lines and its last 97 (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:32-459`, `:1106-1202`) are a generic
 step interface: `run/5` keys each step to a framework commit, and the
 `rename*`, `notice_*` and `*_config` functions rewrite a product's source.
-Its middle 646 lines (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:460-1105`) are the kernel's own dated
+Its middle 646 lines (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:456-1101`) are the kernel's own dated
 steps, and they alone name kernel modules (`Lagrange.Accounts.Gettext` at
 `:11` and `:984`, `Lagrange.Product` at `:1020`, `Lagrange.Platform.Config`
 at `:1062`).
@@ -19,7 +19,7 @@ whole of `Lagrange.Product.Upgrade.*` into a new dev-only package above the
 kernel (its design D1). Those three upgraders sit below that package (web
 kit in `framework`, storage and billing in `platform`, `ops/layers.exs`),
 and `mix lagrange.upgrade` finds each upgrader by its path in its own
-package (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:432`,
+package (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:435`,
 `:758`). Moving the module as one piece would turn three downward calls
 into upward ones, which that change's own edge rule (`platform/FR-155`)
 refuses. Its proposal, design and tasks name none of the three.
@@ -75,5 +75,5 @@ must land before that change's task 3.2. It touches no file of
 `upgrade-a-product-that-does-not-compile-yet` (approved, which edits
 `lagrange.upgrade.ex`). `expire-compat-packages-in-one-change` (in
 progress) already added its step (`replace_removed_packages/1`,
-`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:688`); its remaining tasks 2.1 and 3.3 do not edit
+`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:684`); its remaining tasks 2.1 and 3.3 do not edit
 `upgrade.ex`.

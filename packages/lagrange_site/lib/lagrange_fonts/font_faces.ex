@@ -4,33 +4,17 @@ defmodule LagrangeFonts.FontFaces do
 
   Pure: CSS text and the URL it resolves against in, faces out. The base is the
   sheet's own final address for a linked sheet (`Capture`'s `style_sources`) and
-  the page's base for an inline `<style>` (`Capture`'s `base`) -- a sheet at
-  `/css/site.css` saying `url(../fonts/x.woff)` means `/fonts/x.woff`.
+  the page's base for an inline `<style>` (`Capture`'s `base`).
 
   Each face is `%{family, weight, style, sources: [%{url, format}]}`, in the
-  sheet's order, and each face's sources in the `src` list's order, so the
-  first source in a readable format is the one picked, the way a browser
-  would.
+  sheet's order, and each face's sources in the `src` list's order. Dropped:
+  `local()`, `data:`, any source not resolving to an `http`/`https` URL, and a
+  rule with no `font-family` or no source left.
 
-  What is dropped, and why:
-
-    * `local()` -- names a font on the visitor's machine. There is nothing to
-      fetch, and a local name is not a file whose licence can be read.
-    * `data:` -- the bytes are already in the sheet; a face carried that way is
-      not self-hosted, and licence bounds are checked against fetched sizes.
-    * anything that does not resolve to an `http`/`https` URL.
-    * a rule with no `font-family`, or with no source left after the above.
-
-  `format()` keeps its first hint, lowercased and with a `-variations` suffix
-  dropped (`woff2-variations` is still WOFF2 to `FontLicence`), or `nil` when
-  the entry gave none. `tech()` is read past and not kept: it names what the
-  font needs from the renderer, which says nothing about whether its licence
-  can be read.
-
-  `font-weight` keeps its value as written, with `normal` as `"400"` and `bold`
-  as `"700"`; a variable range such as `100 900` stays a range. `font-style`
-  is `"normal"` or `"italic"`, with `oblique` read as italic. Both default the
-  way CSS defaults them.
+  `format()` keeps its first hint, lowercased, a `-variations` suffix dropped,
+  or `nil`; `tech()` is not kept. `font-weight` keeps its value as written, with
+  `normal` as `"400"` and `bold` as `"700"`, a range such as `100 900` a range.
+  `font-style` is `"normal"` or `"italic"`, `oblique` read as italic.
   """
 
   @type source :: %{url: String.t(), format: String.t() | nil}
@@ -121,8 +105,6 @@ defmodule LagrangeFonts.FontFaces do
     |> Enum.flat_map(&source(&1, base))
   end
 
-  # One entry of a `src` list: `url(<u>) format(<f>)? tech(<t>)?`, or
-  # `local(<name>)`.
   @entry ~r/^\s*(url|local)\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)(.*)$/is
 
   defp source(entry, base) do
@@ -186,9 +168,8 @@ defmodule LagrangeFonts.FontFaces do
     |> String.trim()
   end
 
-  # Splits on `separator` where it is outside quotes and parentheses, so a
-  # `;` inside `url("a;b.woff")` or a `,` inside `format("woff2", "woff")`
-  # does not cut an entry in two.
+  # ⚠️ Splits outside quotes and parentheses only: `url("a;b.woff")` and
+  # `format("woff2", "woff")` hold the separators too.
   defp split_top(text, separator) do
     {parts, current, _depth, _quote} =
       for <<char::utf8 <- text>>, reduce: {[], [], 0, nil} do

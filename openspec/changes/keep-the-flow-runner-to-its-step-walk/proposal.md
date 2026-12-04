@@ -11,22 +11,22 @@ task makes the runner smaller by itself.
 One module holds six jobs, each a contiguous block:
 
 - the step walk: `perform/1`, `dispatch`, `stride`, `run_step`, `finish!`
-  (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:167-560`);
+  (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:167` to `:560`);
 - provider jobs a step submitted: `submitted`, `check_job`, `polled`,
-  `cancel_job`, `cost` (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:562-650`, 89 lines);
+  `cancel_job`, `cost` (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:562` to `:650`, 89 lines);
 - compensation: `compensable/1`, `compensate_as/4`, `compensate`
-  (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:793-871`, 79 lines);
+  (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:793` to `:871`, 79 lines);
 - `map` steps: `start_map`, `items`, `run_child`, `join`, `children`,
-  `standings` (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:873-1007`, 135 lines);
+  `standings` (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:873` to `:1007`, 135 lines);
 - waits and their deadlines: `check`, `watch`, `deadline`, `condition`,
   `pend`, `next_check`, `settle_wait!`, `wake!`
-  (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1009-1192`, 184 lines);
+  (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1009` to `:1192`, 184 lines);
 - detached children: `start_child`, `join_detached`, `start_detached/4`,
-  `join/2`, `cancel_child` (`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1194-1330`, 137 lines);
+  `join/2`, `cancel_child` (`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1194` to `:1330`, 137 lines);
 
 with the row and transaction helpers they share at the end
 (`record!`, `row`, `flush`, `enqueue!`, `transact`, `stage`, `state`,
-`packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1332-1469`, 138 lines).
+`lagrange@6345534da1:packages/lagrange_engine/lib/lagrange/engine/flow/runner.ex:1332` to `:1469`, 138 lines).
 
 Every flow change edits this one file, so lanes on waits, maps and
 compensation collide in it, and a reader holds 1,469 lines to follow one

@@ -53,7 +53,7 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
   # Every take of the first `count` lanes, as {pid, message}, in arrival order.
   defp takes(count) do
     for _ <- 1..count do
-      assert_receive {:take, pid, _cost, :sized, _scenarios} = message, 20_000
+      assert_receive {:take, pid, _cost, :sized, _scenarios, _settle} = message, 20_000
       {pid, message}
     end
   end
@@ -93,12 +93,12 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
     predecessor = spawn(fn -> receive do: (:end -> :ok) end)
 
     pool = self()
-    waiting = Task.async(fn -> Lanes.await_slot(predecessor, pool, 1, stop) end)
+    waiting = Task.async(fn -> Lanes.await_slot(predecessor, pool, {1, nil, nil}, stop) end)
     :atomics.put(stop, 1, 1)
     send(predecessor, :end)
 
     assert :stopped == Task.await(waiting, 1_000)
-    refute_received {:take, _, _, _}
+    refute_received {:take, _, _, _, _, _}
   end
 
   @tag scenario: "testing/FR-1328/S3"
@@ -114,7 +114,7 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
     # The held-back lanes start again as a new run, with a flag of its own.
     for _ <- 1..6 do
-      assert_receive {:take, pid, _, :sized, _}, 5_000
+      assert_receive {:take, pid, _, :sized, _, _}, 5_000
       send(pid, {:slot, nil})
     end
 

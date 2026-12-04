@@ -30,8 +30,8 @@ defmodule Gatehouse.OpenSpec.Warm do
     Enum.sort_by(dangling ++ unbuilt, &{&1.dep, &1.kind})
   end
 
-  # Each link under `_build/<env>/lib/<dep>/` whose target is missing. One listing per build directory
-  # and one `readlink` per entry; only a link into `deps/` costs a `stat`.
+  # ⚠️ One listing per build directory and one `readlink` per entry; only a link into
+  # `deps/` costs a `stat`.
   defp dangling(dir) do
     for lib <- Path.wildcard(Path.join(dir, "_build/*/lib/*")),
         {:ok, names} <- [File.ls(lib)],
@@ -49,14 +49,12 @@ defmodule Gatehouse.OpenSpec.Warm do
         }
   end
 
-  # A link whose target is a dependency's directory, the class a fresh `deps/` leaves dangling. A path
-  # dependency's `priv/` that its package never made is Mix's own and is not a finding.
+  # ⚠️ A path dependency's `priv/` that its package never made is Mix's own, no finding.
   defp into_deps?(link, target) do
     "deps" in Path.split(Path.expand(to_string(target), Path.dirname(link)))
   end
 
-  # Each native dependency (`c_src`, a `Makefile` or `priv/native`) whose `priv/` exists and holds no
-  # file at all, here or in a build's `priv/`. A dependency with a port executable in `priv/` is built.
+  # ⚠️ A dependency with a port executable in `priv/` is built.
   defp unbuilt(dir, ls) do
     for dep_dir <- Path.wildcard(Path.join(dir, "deps/*")),
         dep = Path.basename(dep_dir),
@@ -67,7 +65,6 @@ defmodule Gatehouse.OpenSpec.Warm do
         do: %{dep: dep, kind: :no_shared_object, fix: "mix deps.compile #{dep} --force"}
   end
 
-  # One listing of the dependency's directory; a `stat` only for a name it holds.
   defp native?(dep_dir) do
     case File.ls(dep_dir) do
       {:ok, names} ->
@@ -79,8 +76,8 @@ defmodule Gatehouse.OpenSpec.Warm do
     end
   end
 
-  # The dependency's own `priv/` first, then each build's, each walked depth first until its first
-  # regular file: a built dependency costs a listing or two, not a walk of every file it ships.
+  # ⚠️ Each `priv/` is walked depth first until its first regular file: a built dependency
+  # costs a listing or two, not a walk of every file it ships.
   defp built?(dir, dep_dir, dep, ls) do
     [Path.join(dep_dir, "priv") | Path.wildcard(Path.join(dir, "_build/*/lib/#{dep}/priv"))]
     |> Enum.any?(&any_file?(&1, ls, @walk_depth))
@@ -91,7 +88,7 @@ defmodule Gatehouse.OpenSpec.Warm do
   defp any_file?(path, ls, depth) do
     case ls.(path) do
       {:ok, names} ->
-        # A dot file (a `.gitkeep`) is no artifact, as `Path.wildcard/1` never matched one.
+        # ⚠️ A dot file (a `.gitkeep`) is no artifact, as `Path.wildcard/1` never matched one.
         paths = for name <- names, not String.starts_with?(name, "."), do: Path.join(path, name)
 
         Enum.any?(paths, &File.regular?/1) or
@@ -163,13 +160,13 @@ defmodule Gatehouse.OpenSpec.Warm do
     end
   end
 
-  # Warm already: the stamp holds this lock, `deps/` is a directory of its own and the check passes.
   defp warm?(dir) do
-    File.read(Path.join(dir, "_build/gatehouse_prepared")) == {:ok, stamp(dir)} and
+    prepared?(dir) and
       match?({:ok, %{type: :directory}}, File.lstat(Path.join(dir, "deps"))) and check(dir) == []
   end
 
-  # D4: a different lock copies no build; the worktree fetches and compiles as a cold preparation does.
+  # A different lock copies no build; the worktree fetches and compiles as a cold
+  # preparation does.
   defp cold(from, dir, opts) do
     IO.puts(:stderr, "mix.lock differs between #{from} and #{dir}; preparing #{dir} cold")
     mix = opts[:mix] || System.find_executable("mix")
@@ -204,7 +201,7 @@ defmodule Gatehouse.OpenSpec.Warm do
     {:ok, %{copied: true, compiled: []}}
   end
 
-  # Only a dependency the check names is built; one the copy brought whole is not touched (design D2).
+  # Only a dependency the check names is built; one the copy brought whole is not touched.
   defp build_gaps(dir, done, opts) do
     case Enum.uniq(for finding <- check(dir), do: finding.dep) do
       [] -> {:ok, done}
@@ -249,9 +246,27 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
 
-  defp stamp(dir) do
+  # testing/FR-1069: `<lock hash> <env> <step>,...`; a copied or cold-built
+  # worktree has passed deps.get and compile.
+  defp stamp(dir), do: key(dir) <> " deps.get,compile\n"
+
+  # A one-line stamp for this lock naming deps.get and compile; a stamp with
+  # deps or build path lines was prepared for another deps/.
+  defp prepared?(dir) do
+    key = key(dir)
+
+    with {:ok, text} <- File.read(Path.join(dir, "_build/gatehouse_prepared")),
+         [line] <- String.split(text, "\n", trim: true),
+         ^key <> " " <> steps <- line do
+      ~w(deps.get compile) -- String.split(steps, ",") == []
+    else
+      _ -> false
+    end
+  end
+
+  defp key(dir) do
     lock = Path.join(dir, "mix.lock") |> File.read() |> elem(1)
-    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test"
   end
 
   defp physical(dir) do

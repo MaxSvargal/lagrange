@@ -8,14 +8,14 @@ is overwritten there by the loop host's.
 ## Decisions
 
 - D0. The forced `+refs/heads/*` of `post-receive.j2:53` is not changed
-  here: `deployment/FR-1524` (approved) removes `main` and `green` from it.
+  here: `deployment/FR-1935` (approved) removes `main` and `green` from it.
   After it lands, a check-host copy ahead of the mirror's green is refused
   by the forward, which logs it, and does not lose it. Nothing in the
   forward moves the mirror's green forward, which is what `deployment/FR-1527` adds.
 - D1. One writer of green per repository: the loop host's mirror. The
   check host proves and pushes, and the mirror stays the one truth that
   the forward copies out. Alternative rejected: exclude `green` from the
-  check-host forward (`deployment/FR-1524` makes it fast-forward only instead). Two greens would then diverge, and the canary and
+  check-host forward (`deployment/FR-1935` makes it fast-forward only instead). Two greens would then diverge, and the canary and
   the stable tag (`deployment/FR-487`) read 130's.
 - D2. Fetch right before the proof, not at the timer: the proof proves
   the main the mirror holds at that minute, and the lease refuses a

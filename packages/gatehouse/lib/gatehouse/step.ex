@@ -40,6 +40,13 @@ defmodule Gatehouse.Step do
   `npm` lists the package directories (each holding a `package.json`) whose
   `node_modules` the step runs; the preflight of a run requires an unlocked
   package only when a step of that run lists its directory (`testing/FR-1236`).
+
+  `load` is `:steady` for a step load cannot fail and `:sensitive` for one it
+  can; `load/1` answers for a step that declares none (`testing/FR-1378`).
+
+  `warns` names the change that ends the step's warning and its date, as
+  `[change: "id", until: ~D[...]]`; `Gatehouse.Warns` judges it
+  (`verification/FR-1176`).
   """
   @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
@@ -65,7 +72,9 @@ defmodule Gatehouse.Step do
     budget_s: nil,
     actor: false,
     npm: [],
-    tier: nil
+    tier: nil,
+    load: nil,
+    warns: nil
   ]
 
   @type fix ::
@@ -96,6 +105,17 @@ defmodule Gatehouse.Step do
           budget_s: number() | nil,
           actor: boolean(),
           npm: [String.t()],
-          tier: :cheap | nil
+          tier: :cheap | nil,
+          load: :sensitive | :steady | nil,
+          warns: [change: String.t(), until: Date.t()] | nil
         }
+
+  @doc """
+  Whether load can fail `step`: its declared `load`, else `:steady` for a
+  step that runs a `Gatehouse.Check`, else `:sensitive`.
+  """
+  @spec load(t()) :: :sensitive | :steady
+  def load(%__MODULE__{load: load}) when load in [:sensitive, :steady], do: load
+  def load(%__MODULE__{check: check}) when check != nil, do: :steady
+  def load(%__MODULE__{}), do: :sensitive
 end

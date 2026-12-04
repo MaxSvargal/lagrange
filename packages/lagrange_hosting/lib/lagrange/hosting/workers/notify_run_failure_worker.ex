@@ -10,12 +10,7 @@ defmodule Lagrange.Hosting.Workers.NotifyRunFailureWorker do
   sit in the job table. A job that carries only a run id is logged and
   discarded.
 
-  No `unique`: the enqueue rides the terminal transition's transaction, which
-  cannot commit twice. (`NotifyEnvironmentStoppedWorker` needs one because its
-  transition is reachable from any state.)
-
-  One attempt: a retry cannot know which recipients were already reached, and
-  losing one mail is better than sending some twice.
+  One attempt: a retry cannot know which recipients were already reached.
   """
   @moduledoc tier: :public
   use Lagrange.Tenancy.Workers.TenantWorker,
@@ -82,8 +77,6 @@ defmodule Lagrange.Hosting.Workers.NotifyRunFailureWorker do
     :ok
   end
 
-  # `nil` rather than a raise: the mail falls back to the project's id, and a
-  # deleted project is no reason to withhold it.
   defp project_name(project_ref) do
     case Ash.get(Project, project_ref, authorize?: false) do
       {:ok, %Project{name: name}} -> name

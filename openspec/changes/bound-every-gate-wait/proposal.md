@@ -6,29 +6,29 @@ person killed it (design.md, Evidence). The step `affected_platform` had
 failed at load 33.69 over the ceiling 21, and the overload rerun
 (`testing/FR-1349`) ran it again on the local seat through
 `System.cmd("mix", ["gatehouse.step", name, "--all"], ...)`
-(`packages/gatehouse/lib/gatehouse/gates/overload.ex:235`). That child
+(`packages/gatehouse/lib/gatehouse/gates/overload.ex:399`). That child
 exited, but a process it had started kept the port's output pipe open. An
 Erlang port reports `exit_status` only after its output reaches end of
 file, so `System.cmd` waited for a pipe nobody would close. No wait on that
 path has a bound:
 
-- the rerun's local run is a bare `System.cmd` (`overload.ex:237`), and its
+- the rerun's local run is a bare `System.cmd` (`overload.ex:277`), and its
   remote run streams through `Gatehouse.HeavyRun.Remote.listen/5`, a
-  `receive` with no `after` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:238`);
+  `receive` with no `after` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:656`);
   the offload stream of a precommit has the same loop
-  (`packages/gatehouse/priv/mix/gate_slot.exs:1005`);
+  (`packages/gatehouse/priv/mix/gate_slot.exs:1188`);
 - the gate itself waits on its running steps in a `receive` with no
-  `after` (`packages/gatehouse/lib/gatehouse/gates.ex:205`), and prints
+  `after` (`packages/gatehouse/lib/gatehouse/gates.ex:210`), and prints
   nothing while it waits, so a hang and a long step look the same;
 - `packages/gatehouse/lib` starts children at 191 places through
   `System.cmd`, `Port.open` or `Mix.shell().cmd`, and `ops/lib` at 40; only
   the queue runner (`testing/FR-1356`), the mutation runner and the remote
-  report (`heavy_run/remote.ex:140`) bound theirs, and only the queue runner's guard
+  report (`heavy_run/remote.ex:350`) bound theirs, and only the queue runner's guard
   puts the child in a process group of its own.
 
 The queue's hang watch (`testing/FR-1356`) does not reach this case: a bare
 `mix prepush` holds its seat in its own process through
-`Gatehouse.HeavyRun.hold/3` (`gatehouse/gates.ex:884`), with no runner beside it, which
+`Gatehouse.HeavyRun.hold/3` (`gatehouse/gates.ex:943`), with no runner beside it, which
 that change names as a non-goal.
 
 Two more faults of the same Axonn prepush (design.md, Evidence): at load
@@ -36,12 +36,12 @@ Two more faults of the same Axonn prepush (design.md, Evidence): at load
 relative `openspec/unrecorded-faults.ceiling` although the file was there,
 because the VM's working directory, one per VM, was not the root while
 steps ran beside it; gatehouse itself moves it in `Remote.run/2`
-(`heavy_run/remote.ex:184` to `:186`), and Mix moves it for each umbrella child of a
+(`heavy_run/remote.ex:317` to `:319`), and Mix moves it for each umbrella child of a
 task it runs recursively. The overload rerun of that step then passed, yet
 its dependents stayed `skipped` and the prepush ended red with "0 failed, 6
 skipped": a step's dependents are settled as blocked while the run goes on
-(`gatehouse/gates.ex:229`), the rerun happens only after every step ended
-(`Overload.apply/4` at `gatehouse/gates.ex:1060`), and nothing runs the blocked
+(`gatehouse/gates.ex:239`), the rerun happens only after every step ended
+(`Overload.apply/4` at `gatehouse/gates.ex:1134`), and nothing runs the blocked
 dependents again.
 
 ## What Changes

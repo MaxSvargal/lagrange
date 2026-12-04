@@ -1,6 +1,6 @@
 ## Why
 
-A loop worktree is admitted to a gate seat (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:75`) before anyone checks that it can run. Many RESHER precommits then fail after a long seat wait on unfetched dependencies, compile errors or a full disk, and the seat is lost. `start-loop-worktrees-from-a-warm-build` (approved) warms the build; this change amends it with an admission check. It does not edit it.
+A loop worktree is admitted to a gate seat (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:105`) before anyone checks that it can run. Many RESHER precommits then fail after a long seat wait on unfetched dependencies, compile errors or a full disk, and the seat is lost. `start-loop-worktrees-from-a-warm-build` (approved) warms the build; this change amends it with an admission check. It does not edit it.
 
 ## Evidence
 

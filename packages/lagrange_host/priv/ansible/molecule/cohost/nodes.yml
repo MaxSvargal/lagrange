@@ -31,6 +31,32 @@
     lagrange_erlang_version: apt
     lagrange_epmd_port: "{{ lagrange_node.epmd_port | default(4369) }}"
 
+- name: The node's runtime drop-in directory
+  ansible.builtin.file:
+    path: "/run/systemd/system/cohost-node@{{ lagrange_node.name }}.service.d"
+    state: directory
+    mode: "0755"
+
+# Under /run, so the guest's snapshot of /etc does not see the owner's or the guest's node.
+- name: The release slot unit's limits, as the role renders them, on the node
+  ansible.builtin.copy:
+    dest: "/run/systemd/system/cohost-node@{{ lagrange_node.name }}.service.d/10-limits.conf"
+    content: |
+      [Service]
+      {{ lagrange_slot_unit.splitlines() | select('match', '^Limit') | join('\n') }}
+    mode: "0644"
+  vars:
+    lagrange_slot_unit: >-
+      {{ lookup('ansible.builtin.template',
+                lookup('env', 'MOLECULE_PROJECT_DIRECTORY') ~ '/roles/platform/templates/product@.service.j2',
+                template_vars=lagrange_slot_unit_vars) }}
+    lagrange_slot_unit_vars:
+      lagrange_product: "{{ lagrange_node.name }}"
+      lagrange_platform_hardening: []
+      lagrange_uid: 0
+      lagrange_slot_bin: /bin/true
+      lagrange_slot_stop_timeout: 0
+
 - name: The port mapper and the node run
   ansible.builtin.systemd_service:
     name: "{{ item }}"

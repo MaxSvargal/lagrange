@@ -27,7 +27,7 @@ suite nobody runs before a commit, so a lane's commit is green and
   `verification/FR-061` grades smoke files under `apps/axonn_web`, a
   product that left this repository, and its scenario names
   `PhoenixTest.Playwright`, which `Gatehouse.OpenSpec.SpecRefs` reports
-  on `main` (`openspec/specs/verification/spec.md:1028`).
+  on `main` (`openspec/specs/verification/spec.md:375`).
 - **An approval refusal reads wrong.** The approve command's
   orchestrator mode joins its reasons after "it", and the contract
   reasons start with "its", so the person reads "it its proposed

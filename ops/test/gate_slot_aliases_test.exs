@@ -1,10 +1,10 @@
 defmodule Ops.GateSlotAliasesTest do
-  @moduledoc "The root `mix.exs` wraps its gate commands in a gate slot (`testing/FR-1181`)."
+  @moduledoc "The root `mix.exs` seats its gate commands (`testing/FR-1181`, `gates/FR-058`)."
   use ExUnit.Case, async: true
 
   @mix_exs Path.expand("../../mix.exs", __DIR__)
-  @light ~w(precommit test.affected test.contracts test.tiers test.live)
-  @heavy ~w(prepush test.lanes gatehouse.handback)
+  @door ~w(test.affected test.contracts test.tiers test.live)
+  @heavy ~w(test.lanes gatehouse.handback)
 
   defp aliases do
     {:ok, ast} = @mix_exs |> File.read!() |> Code.string_to_quoted()
@@ -20,6 +20,7 @@ defmodule Ops.GateSlotAliasesTest do
   end
 
   defp plain({:++, _, [rows, _]}), do: rows
+  defp plain({:&, _, [{:/, _, [{name, _, _}, _arity]}]}) when is_atom(name), do: name
   defp plain({:&, _, _}), do: :function
   defp plain({{:., _, [{:__aliases__, _, [:GateSlot]}, :alias]}, _, args}), do: {:slot, args}
   defp plain(node), do: node
@@ -29,17 +30,21 @@ defmodule Ops.GateSlotAliasesTest do
     test "testing/FR-1181/S8 the gate commands take a slot, the heavy ones as heavy" do
       rows = aliases()
 
-      for name <- @light do
-        assert {:slot, [_command]} = rows[name], "#{name} takes no light gate slot"
+      for name <- @door do
+        assert ["gatehouse.door " <> ^name, _command] = rows[name], "#{name} takes no seat"
       end
 
       for name <- @heavy do
         assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
       end
 
-      assert {:slot, ["openspec.check", [light: true]]} = rows["openspec.check"]
-      assert {:slot, ["gatehouse.run precommit"]} = rows["precommit"]
-      assert {:slot, ["gatehouse.lanes --set contracts"]} = rows["test.contracts"]
+      assert [:prepare_deps, {:slot, ["gatehouse.run prepush", [heavy: true]]}] = rows["prepush"]
+
+      assert ["gatehouse.door openspec.check --kind light", "openspec.check"] =
+               rows["openspec.check"]
+
+      assert [:prepare_deps, {:slot, ["gatehouse.run precommit"]}] = rows["precommit"]
+      assert [_door, "gatehouse.lanes --set contracts"] = rows["test.contracts"]
     end
   end
 end

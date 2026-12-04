@@ -8,7 +8,7 @@ See proposal.md, Why. The code paths as they stand at `016a3c9a7`:
   the step: `run(:local, ...)` (`:235`) is `System.cmd("mix",
   ["gatehouse.step", name, "--all"], ...)` (`:237`) with no bound; a remote
   seat goes through `Remote.run/2` (`:253`).
-- `Gatehouse.HeavyRun.Remote.stream/4` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:219`)
+- `Gatehouse.HeavyRun.Remote.stream/4` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:227`)
   opens `sh -c 'exec ssh ...'` and `listen/5` (`:238`) receives lines and
   `exit_status` with no `after`. The `ssh` options are `BatchMode` and
   `ConnectTimeout` only (`:19`), so a dead connection is not noticed.
@@ -18,11 +18,11 @@ See proposal.md, Why. The code paths as they stand at `016a3c9a7`:
   (`packages/gatehouse/priv/mix/gate_slot.exs:1005`) is the same unbounded
   loop for a precommit offload.
 - `Gatehouse.Gates` waits on its step tasks in a `receive` with no `after`
-  (`packages/gatehouse/lib/gatehouse/gates.ex:205`). The gate prints when a
+  (`packages/gatehouse/lib/gatehouse/gates.ex:204`). The gate prints when a
   step lands; nothing between. The heavy seat's waiter prints a line every
-  60 s (`packages/gatehouse/lib/gatehouse/heavy_run.ex:339`) and the test
-  lanes print a progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:471`).
-- The queue runner (`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:113`)
+  60 s (`packages/gatehouse/lib/gatehouse/heavy_run.ex:337`) and the test
+  lanes print a progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:467`).
+- The queue runner (`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:112`)
   starts a ticket's command under `priv/heavy_guard.pl`, which puts it in a
   process group of its own and records a signal's sender; its hang watch
   (`Gatehouse.HeavyRun.Queue.Watch`, `testing/FR-1356`) calls a run hung when
@@ -64,7 +64,7 @@ steps that need `openspec.check` (`test_build`, `test_system`, the
 and the prepush ended red with "0 failed, 6 skipped".
 
 The working directory is one per VM. In the gate's VM, gatehouse changes
-it only in `Remote.run/2` (`heavy_run/remote.ex:184` to `:186`, `File.cd!` around the
+it only in `Remote.run/2` (`heavy_run/remote.ex:192` to `:194`, `File.cd!` around the
 offload's tree, base and bundle); `git grep` finds no other `File.cd` or
 `:file.set_cwd` in `packages/gatehouse/lib`, `packages/gatehouse_openspec/lib`
 or `ops/lib`, and `ops/lib/lanes.ex:296`'s `Mix.Project.in_project` runs in
@@ -74,10 +74,10 @@ a recursive task once per child app through `Mix.Project.in_project/4`,
 which wraps it in `File.cd!`. Which of these moved it during that run is
 not recorded; the requirement removes both and names any other.
 
-The block: `settle/3` (`gatehouse/gates.ex:226`) blocks a step whose need ended
+The block: `settle/3` (`gatehouse/gates.ex:225`) blocks a step whose need ended
 `:failed` (`:229` to `:233`), during the run. `Overload.apply/4` reruns
-the overload reds only after the run returns (`gatehouse/gates.ex:1060`), and
-`green_result?/1` (`gatehouse/gates.ex:1085`) counts a green rerun as passed, but the
+the overload reds only after the run returns (`gatehouse/gates.ex:1062`), and
+`green_result?/1` (`gatehouse/gates.ex:1087`) counts a green rerun as passed, but the
 `:blocked` results of its dependents are left as they were.
 
 ## Evidence
@@ -118,7 +118,7 @@ of packages other than gatehouse and of `ops/lib` outside the gates.
 `Gatehouse.Child.cmd/3` takes `System.cmd/3`'s arguments and options and
 returns its `{output, status}`, plus `:deadline_ms`, `:hang_ms` (default:
 `heavy_run: [hang_minutes:]` of the root, else 30 min, the value
-`Gatehouse.HeavyRun.Queue.hang_ms/1` reads, `queue.ex:119`) and
+`Gatehouse.HeavyRun.Queue.hang_ms/1` reads, `heavy_run/queue.ex:119`) and
 `:into`/`:on_line` for the streaming callers. `Gatehouse.Child.open/3`
 returns a handle for the callers that stream (`Remote.stream/4`, the
 queue runner, the mutation runner). Both run the port loop that the queue
@@ -156,8 +156,8 @@ returns 1 with `exited; a process it started kept its output open`.
 
 ### D3. Words and exit codes the queue already uses
 
-A hang ends 124 (the queue's `@timeout_exit`, `queue.ex:30`) with the
-words of `Queue.quiet/1` (`queue.ex:390`): `hung: printed nothing and used
+A hang ends 124 (the queue's `@timeout_exit`, `heavy_run/queue.ex:30`) with the
+words of `Queue.quiet/1` (`heavy_run/queue.ex:390`): `hung: printed nothing and used
 no CPU for N minutes`, followed by `: COMMAND in DIR`. The request said
 "no output for N min"; the queue's words are kept so one grep finds every
 hang.
@@ -178,7 +178,7 @@ call `Gatehouse.Child`; it gets an `after` of the quiet bound and the same
 
 ### D5. The heartbeat
 
-`Gatehouse.Gates`' step wait (`gatehouse/gates.ex:205`) gets `after` 60 s
+`Gatehouse.Gates`' step wait (`gatehouse/gates.ex:204`) gets `after` 60 s
 (`:heartbeat_ms` override, for the test). The gate's output process
 already timestamps each step's lines; on the `after` branch, when no line
 went out in the last 60 s, the gate prints
@@ -225,7 +225,7 @@ running other steps then.
 ## Reuse
 
 - `Gatehouse.HeavyRun.Queue.Runner.execute/3` and `Queue.Watch`
-  (`queue/runner.ex:113`, `queue/watch.ex:3`): adopted; their loop becomes
+  (`queue/runner.ex:112`, `queue/watch.ex:3`): adopted; their loop becomes
   `Gatehouse.Child`.
 - `priv/heavy_guard.pl`: adopted and extended (D2).
 - `Gatehouse.Signal.group/2` (`signal.ex:31`): adopted for every group
@@ -236,9 +236,9 @@ running other steps then.
   planned to lift this wrapper for the canary; it can take
   `Gatehouse.Child` instead.
 - `MuonTrap` (vendored): not adopted (D1).
-- `Gatehouse.HeavyRun.hold/3` waiting note (`heavy_run.ex:339`): kept; the
+- `Gatehouse.HeavyRun.hold/3` waiting note (`heavy_run.ex:337`): kept; the
   seat wait already prints.
-- `gatehouse_lane_slots` (`tests/lanes.ex:1280`) and `Gatehouse.Ceiling`
+- `gatehouse_lane_slots` (`tests/lanes.ex:1290`) and `Gatehouse.Ceiling`
   (`ceiling.ex:3`): checked and not relevant here. The first is one VM's
   lane pool, the second one VM's memory ceiling; neither queues across
   sessions (proposal.md, Non-Goals).

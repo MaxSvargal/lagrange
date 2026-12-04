@@ -1,21 +1,15 @@
 defmodule LagrangeConsoleWeb.Router do
-  @moduledoc "The console's routes: the sign-in page, then every page behind the operator check."
+  @moduledoc "The console's routes (`monitoring-console/FR-032`): every page open, the host's basic auth in front; the ingest under its source token."
   use LagrangeConsoleWeb, :router
-
-  alias LagrangeConsoleWeb.OperatorAuth
 
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
+    plug LagrangeConsoleWeb.Locale
     plug :fetch_live_flash
     plug :put_root_layout, html: {LagrangeConsoleWeb.Layouts, :root}
     plug :protect_from_forgery
     plug :put_secure_browser_headers
-    plug OperatorAuth, :fetch_actor
-  end
-
-  pipeline :operator do
-    plug OperatorAuth, :require_operator
   end
 
   forward "/observe/v1", Lagrange.Observability.Ingest
@@ -23,22 +17,11 @@ defmodule LagrangeConsoleWeb.Router do
   scope "/", LagrangeConsoleWeb do
     pipe_through :browser
 
-    get "/sign-in", SessionController, :new
-    post "/sign-in", SessionController, :create
-    delete "/sign-out", SessionController, :delete
-
-    live_session :enroll do
-      live "/enroll", EnrollLive, :new
-    end
-  end
-
-  scope "/", LagrangeConsoleWeb do
-    pipe_through [:browser, :operator]
-
     post "/project", Scope, :pick
+    post "/range", Scope, :pick_range
 
-    live_session :operator,
-      on_mount: [{OperatorAuth, :require_operator}, {LagrangeConsoleWeb.Scope, :default}] do
+    live_session :console,
+      on_mount: [LagrangeConsoleWeb.Locale, {LagrangeConsoleWeb.Scope, :default}] do
       live "/", OverviewLive, :index
       live "/machines", MachinesLive, :index
       live "/machines/:name", MachinesLive, :show

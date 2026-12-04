@@ -2,8 +2,9 @@ defmodule Ops.KitSurface do
   @moduledoc """
   The test kit's declared surface (`testing/FR-055`): each `@surface` row of
   `LagrangeTestKit` and of each package's `Lagrange.TestKit.Test` has a doc, an
-  example and a practice anchor, the hygiene rules name only surface
-  entries, and the kit's README table is generated from the rows.
+  example and a practice anchor, each name it replaces is a hygiene rule
+  (`testing/FR-1537`), the hygiene rules name only surface entries, and
+  the kit's README table is generated from the rows.
   """
 
   alias Gatehouse.PackageSurface

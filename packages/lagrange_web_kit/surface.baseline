@@ -2,13 +2,8 @@
 dead LagrangeWeb.Auth.MethodGate.call/2
 dead LagrangeWeb.Auth.MethodGate.init/1
 dead LagrangeWeb.Live.LocaleHook.on_mount/4
-dead LagrangeWeb.Live.MembershipHook.on_mount/4
 dead LagrangeWeb.Live.NewVersionHook.on_mount/4
-dead LagrangeWeb.Live.SandboxHook.allow/3
-dead LagrangeWeb.Live.SandboxHook.on_mount/4
-dead LagrangeWeb.Live.ScopeHook.on_mount/4
 dead LagrangeWeb.Live.SessionHook.on_mount/4
-dead LagrangeWeb.LiveUserAuth.on_mount/4
 dead LagrangeWeb.Plugs.TakePasskeyOffer.init/1
 dead LagrangeWeb.Plugs.UnchangedSession.call/2
 dead LagrangeWeb.Plugs.UnchangedSession.init/1
@@ -17,7 +12,6 @@ dead LagrangeWeb.Shell.UI.Form.form_control/1
 dead LagrangeWeb.Shell.UI.Helpers.command/1
 dead LagrangeWeb.Shell.UI.Helpers.dynamic/1
 dead LagrangeWeb.Shell.UI.Helpers.textarea_class/2
-dead LagrangeWebKit.Routes.verify!/1
 test-only LagrangeWeb.Plugs.TakePasskeyOffer.call/2
 env lib/lagrange_web.ex 3
 env lib/lagrange_web/controllers/asset_controller.ex 1

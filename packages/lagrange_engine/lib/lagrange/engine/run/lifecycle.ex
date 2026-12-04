@@ -10,12 +10,12 @@ defmodule Lagrange.Engine.Run.Lifecycle do
 
   alias Lagrange.Engine.Run.Effects
 
+  # At most one actively executing run **per thread**. A run parked at a gate
+  # still owns its thread's slot, so `awaiting_input` is in this list, the list
+  # the partial unique index names.
+  #
   # ⚠️ Two questions, two lists: the thread slot and the tenant cap count
   # different states.
-  #
-  # At most one actively executing run **per thread**. A run parked at a
-  # gate still owns its thread's slot, so `awaiting_input` is in this list, and this
-  # is the list the partial unique index names.
   @thread_slot_states [:running, :awaiting_input]
 
   # A suspended run "consumes no execution capacity and does not count
@@ -27,7 +27,6 @@ defmodule Lagrange.Engine.Run.Lifecycle do
   # functions exist, and each must be the list its reader names.
   @executing_states [:running]
 
-  # The five actions that end a run, which share the terminal tail below.
   @terminal_actions [:complete, :fail, :cancel, :reroute, :strand, :expire]
 
   # Four ends, never collapsed. Named as a list because the reconciler,
@@ -56,7 +55,6 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       # a run tries to start, so the loser was never `:running`. A closed cause set
       # with a member no transition can write would read as covered.
       transition(:fail, from: [:admitted, :running, :awaiting_input, :waiting], to: :failed)
-      # Cancellable before it has ever executed.
       transition(:cancel, from: [:admitted, :running, :awaiting_input, :waiting], to: :cancelled)
       transition(:reroute, from: [:admitted, :running, :awaiting_input, :waiting], to: :cancelled)
       # The sweep's ending, from the same sources as `:fail`, but its own
@@ -74,10 +72,8 @@ defmodule Lagrange.Engine.Run.Lifecycle do
     end
   end
 
-  # The per-record sweeps over this resource. No trigger sets `where:`: each read
-  # action already states its whole filter, and restating it here could drift.
-  #
-  # ⚠️ Every trigger's queue is `trigger_convergence`, configured in
+  # No trigger sets `where:`: each read action already states its whole filter.
+  # Every trigger's queue is `trigger_convergence`, configured in
   # `config/config.exs`: `AshOban.config/2` refuses to boot with a trigger whose
   # queue is unconfigured.
   #
@@ -122,7 +118,6 @@ defmodule Lagrange.Engine.Run.Lifecycle do
         # bypass above keeps this from filtering every run to nothing.
         actor_persister(:none)
 
-        # The shared queue, for the same reason as the others.
         queue(:trigger_convergence)
 
         worker_module_name(Lagrange.Engine.Run.AshOban.Worker.Stranded)
@@ -173,12 +168,12 @@ defmodule Lagrange.Engine.Run.Lifecycle do
     )
   end
 
-  # ⚠️ **Every state transition below carries `Lagrange.Resource.Changes.RequireState`
-  # alongside `transition_state/1`, and none of them may drop it.**
-  #
   # `AshStateMachine`'s guard does not settle a race (see `RequireState`): two
   # concurrent cancellations would both pass `transition_state` and each run a
   # full teardown.
+  #
+  # ⚠️ Every state transition below carries `Lagrange.Resource.Changes.RequireState`
+  # alongside `transition_state/1`, and none of them may drop it.
   actions do
     # Admitted and waiting for capacity. Holds no queue slot, which is
     # why `:admitted` is outside the partial index above.
@@ -577,9 +572,6 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_cancelled})
     end
 
-    # The sweep's write, paired with the read above: `:stranded` says which rows,
-    # this says what happens to them.
-    #
     # ⚠️ `RequireState` settles the window between the sweep's read and this
     # update, in which a gate is answered, a stage ends or a cancel arrives.
     update :strand do
@@ -632,9 +624,7 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change({Lagrange.Engine.Run.Changes.EmitEnd, signal: :run_expired})
     end
 
-    # The run moves to the next role. Not a state-machine
-    # transition -- the run was `:running` before the handoff and is `:running`
-    # after it, and a state per role would make `state` answer two questions.
+    # The run moves to the next role; not a state-machine transition.
     #
     # ⚠️ `RequireState` even though nothing transitions: a run cancelled after
     # its stage closed must not be advanced into a stage it will never run.
@@ -661,13 +651,9 @@ defmodule Lagrange.Engine.Run.Lifecycle do
       change(atomic_update(:stage_resumes, expr(0)))
     end
 
-    # Records that everything this run held has been let go.
-    #
-    # ⚠️ Not a transition: the state is terminal already, and release is
-    # bookkeeping alongside the end, not a fifth end.
-    #
-    # ⚠️ No guard against a second call: every release step tolerates absence,
-    # and a guard would give the release retry a way to fail.
+    # ⚠️ Not a transition, and no guard against a second call: the state is
+    # terminal already, and every release step tolerates absence, so a guard
+    # would give the release retry a way to fail.
     update :release do
       description("""
       Records that everything the run held has been let go. Not a state
@@ -706,16 +692,13 @@ defmodule Lagrange.Engine.Run.Lifecycle do
   end
 
   # The terminal tail: what every ending does, stated once, so a new ending
-  # cannot forget a line and leak a slot or a lease.
+  # cannot forget a line and leak a slot or a lease. After each action's own
+  # changes, in this order: the terminal event, the slot, the invocation, the
+  # directives; then `ReleaseHeldResources`, `after_transaction`, for
+  # `:cancel`, `:reroute` and `:strand` only. `tail_of:` keeps every other
+  # update atomic; see `TerminalTail`.
   #
-  # ⚠️ Order is behaviour: after each action's own changes, in this order,
-  # the terminal event, the slot, the invocation, the directives.
-  #
-  # ⚠️ `ReleaseHeldResources` runs last, for `:cancel`, `:reroute` and
-  # `:strand` only, `after_transaction`: it lets go of queued jobs, agent
-  # processes, the open gate and the sandbox, and cannot fail the transition.
-  #
-  # ⚠️ `tail_of:` keeps every other update atomic; see `TerminalTail`.
+  # ⚠️ Order is behaviour, and `ReleaseHeldResources` cannot fail the transition.
   changes do
     change({Lagrange.Engine.Changes.EmitTerminalEvent, tail_of: @terminal_actions},
       where: [action_is(@terminal_actions)]

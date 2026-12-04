@@ -90,7 +90,7 @@ defmodule Ops.TierScenarioItemsTest do
 
     pid =
       spawn_link(fn ->
-        send(pool, {:take, self(), cost, :sized, scenarios})
+        send(pool, {:take, self(), cost, :sized, scenarios, nil})
         send(me, {:asked, self()})
         receive do: ({:slot, _cases} -> send(me, {:started, name, self()}))
         receive do: (:never -> :ok)

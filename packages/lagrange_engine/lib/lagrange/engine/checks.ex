@@ -17,6 +17,7 @@ defmodule Lagrange.Engine.Checks do
   require Logger
 
   alias Lagrange.Engine
+  alias Lagrange.Engine.Check
   alias Lagrange.Engine.Check.Context
   alias Lagrange.Engine.Check.Verdict
   alias Lagrange.Engine.Pipeline.Info
@@ -133,8 +134,8 @@ defmodule Lagrange.Engine.Checks do
        blocking: verdict.blocking,
        artifact_id: verdict.artifact_id,
        duration_ms: verdict.duration_ms,
-       report: jsonable(verdict.report),
-       reason: jsonable(verdict.reason)
+       report: Check.jsonable(verdict.report),
+       reason: Check.jsonable(verdict.reason)
      }}
   end
 
@@ -143,7 +144,7 @@ defmodule Lagrange.Engine.Checks do
   def recorded(module, %Verdict{} = verdict) do
     case implementation(module, verdict.check) do
       nil -> []
-      impl -> optional(impl, :recorded, [Verdict.to_tuple(verdict)], [])
+      impl -> Check.recorded(impl, Verdict.to_tuple(verdict))
     end
   end
 
@@ -152,7 +153,7 @@ defmodule Lagrange.Engine.Checks do
   def failures(module, verdicts) do
     for %Verdict{verdict: :failed} = verdict <- verdicts,
         impl = implementation(module, verdict.check),
-        failure <- optional(impl, :failures, [Verdict.to_tuple(verdict)], [verdict.report]),
+        failure <- Check.failures(impl, Verdict.to_tuple(verdict)),
         do: failure
   end
 
@@ -355,23 +356,6 @@ defmodule Lagrange.Engine.Checks do
   defp carried_value(check, verdict) do
     {kind, report} = Verdict.to_tuple(verdict)
 
-    optional(check.implementation, :carried, [{kind, report}], %{
-      "verdict" => Atom.to_string(kind),
-      "report" => jsonable(report)
-    })
+    Check.carried(check.implementation, {kind, report})
   end
-
-  defp optional(module, function, args, default) do
-    if Code.ensure_loaded?(module) and function_exported?(module, function, length(args)),
-      do: apply(module, function, args),
-      else: default
-  end
-
-  defp jsonable(term)
-       when is_map(term) or is_list(term) or is_binary(term) or is_number(term) or
-              is_boolean(term) or is_nil(term),
-       do: term
-
-  defp jsonable(term) when is_atom(term), do: Atom.to_string(term)
-  defp jsonable(term), do: inspect(term, limit: 20, printable_limit: 400)
 end

@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.Staging do
   require Ash.Query
 
   alias Gatehouse.Verdicts
-  alias Lagrange.Loop.{Gate, Git, Inbox, Worktree}
+  alias Lagrange.Loop.{Gate, Git, HostProfile, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @ref "refs/deploy/staging"
@@ -61,19 +61,31 @@ defmodule Lagrange.Loop.Staging do
   the commands the deploy and the scratch worktree's preparation run),
   `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
   verdict record does not hold; by default routed to the seat that finishes
-  first, `coding-loop/FR-729`), `:scope` (the `systemd-run` that runs that
-  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base` and
-  `:worktrees`.
+  first, `coding-loop/FR-729`, and to the host profile's `verify_host`). That
+  `prepush` runs in a process of its own, one per candidate: the tick
+  returns `{:waiting, "prepush runs on SHORTSHA"}` and a later tick reads its
+  verdict. `:check` (the 4-arity gate check, default `Gate.check/4`) and
+  `:profile` (the host profile, default `HostProfile.load/1` of `root`) shape
+  the default grade. `:scope` (the `systemd-run` that runs that
+  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base`,
+  `:worktrees` and `:served?` (a boolean or a 0-arity function: whether
+  this machine has `lagrange-serve`; with `release:` set and none, the
+  tick is `:off`, `coding-loop/FR-1987`).
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
   def tick(root, head, config, opts \\ []) do
     staging = config[:staging] || []
 
-    case staging[:host] do
-      nil ->
+    host = staging[:host]
+
+    cond do
+      is_nil(host) ->
         :off
 
-      host ->
+      staging[:release] && not served?(opts) ->
+        :off
+
+      true ->
         now = opts[:now] || DateTime.utc_now()
 
         with :ok <- stable(root, head, staging, now, opts[:out_of_turn] == true),
@@ -82,6 +94,14 @@ defmodule Lagrange.Loop.Staging do
         else
           {:wait, reason} -> {:waiting, reason}
         end
+    end
+  end
+
+  defp served?(opts) do
+    case Keyword.get(opts, :served?) do
+      nil -> File.exists?(List.last(@serve))
+      fun when is_function(fun, 0) -> fun.()
+      bool -> bool
     end
   end
 
@@ -228,20 +248,33 @@ defmodule Lagrange.Loop.Staging do
   # A revert (`coding-loop/FR-044`) is in progress from its `revert_started`
   # event until a `revert_landed` event of the same change follows.
   defp reverting(root),
-    do: open_step(events(root), "revert_started", "revert_landed")
+    do:
+      open_step(
+        events(root, ["revert_started", "revert_landed"]),
+        "revert_started",
+        "revert_landed"
+      )
 
   # A loop lands from its `archived` event until its `landed` event; a loop
   # that parks instead gets an outcome and stops being live.
   defp landing(root) do
-    Loop
-    |> Ash.Query.for_read(:live, %{repo_root: root})
-    |> Ash.read!()
-    |> Enum.find_value(fn loop ->
-      Event
-      |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
-      |> Ash.read!()
-      |> open_step("archived", "landed")
-    end)
+    case Loop
+         |> Ash.Query.for_read(:live, %{repo_root: root})
+         |> Ash.read!()
+         |> Enum.map(& &1.id) do
+      [] ->
+        nil
+
+      ids ->
+        steps =
+          Event
+          |> Ash.Query.filter(loop_id in ^ids and kind in ["archived", "landed"])
+          |> Ash.Query.sort(seq: :asc)
+          |> Ash.read!()
+          |> Enum.group_by(& &1.loop_id)
+
+        Enum.find_value(ids, &open_step(Map.get(steps, &1, []), "archived", "landed"))
+    end
   end
 
   defp open_step(events, open, close) do
@@ -264,8 +297,7 @@ defmodule Lagrange.Loop.Staging do
 
     last =
       root
-      |> events()
-      |> Enum.filter(&(&1.kind == "landed"))
+      |> events(["landed"])
       |> Enum.map(& &1.inserted_at)
       |> Enum.concat([committed])
       |> Enum.max(DateTime)
@@ -277,9 +309,9 @@ defmodule Lagrange.Loop.Staging do
   end
 
   # The `prepush` verdict on the head's tree; with none recorded, `prepush`
-  # runs in the prepared scratch worktree at the head and its verdict is
-  # recorded (`coding-loop/FR-320`). A `precommit` or `handback` verdict on
-  # the same tree does not count.
+  # runs in the prepared scratch worktree at the head, apart from the tick,
+  # and a later tick reads the verdict it recorded (`coding-loop/FR-320`). A
+  # `precommit` or `handback` verdict on the same tree does not count.
   defp prepush(root, head, opts) do
     tree = Git.run!(root, ["rev-parse", head <> "^{tree}"])
 
@@ -293,12 +325,57 @@ defmodule Lagrange.Loop.Staging do
   defp red(head),
     do: "#{@gate} failed on #{short(head)}'s tree; mix gatehouse.run #{@gate} names the findings"
 
-  defp grade(root, head, tree, opts) do
-    with :ok <- backoff(root, head, opts[:now]),
-         {:ok, dir} <- prepare(root, head, opts),
-         {:ok, check} <- graded(dir, head, opts) do
-      status = if check.passed, do: "ok", else: "failed"
+  defp running(head), do: {:wait, "#{@gate} runs on #{short(head)}"}
 
+  # One grade per candidate: a grade of this head still running is waited on,
+  # and a grade of an older head of the same root is stopped.
+  defp grade(root, head, tree, opts) do
+    cond do
+      grading?(root, head) ->
+        running(head)
+
+      (wait = backoff(root, head, opts[:now])) != :ok ->
+        wait
+
+      true ->
+        cancel_older(root, head, opts)
+        start_grade(root, head, tree, opts)
+        running(head)
+    end
+  end
+
+  @doc false
+  @spec grader(Path.t(), String.t()) :: pid() | nil
+  def grader(root, head) do
+    case :global.whereis_name({__MODULE__, root, head}) do
+      :undefined -> nil
+      pid -> pid
+    end
+  end
+
+  defp grading?(root, head), do: grader(root, head) != nil
+
+  defp start_grade(root, head, tree, opts) do
+    name = {__MODULE__, root, head}
+    started = self()
+
+    {:ok, pid} =
+      Task.start(fn ->
+        registered = :global.register_name(name, self())
+        send(started, {:grade_registered, self()})
+        if registered == :yes, do: run_grade(root, head, tree, opts)
+      end)
+
+    receive do
+      {:grade_registered, ^pid} -> :ok
+    after
+      5_000 -> :ok
+    end
+  end
+
+  defp run_grade(root, head, tree, opts) do
+    with {:ok, dir} <- prepare(root, head, opts),
+         {:ok, check} <- graded(root, dir, head, opts) do
       failed =
         for f <- Map.get(check, :findings, []), do: %{"step" => f.step, "finding" => f.message}
 
@@ -306,16 +383,40 @@ defmodule Lagrange.Loop.Staging do
         Verdicts.record(root, %{
           tree: tree,
           gate: @gate,
-          status: status,
+          status: if(check.passed, do: "ok", else: "failed"),
           commit: head,
           failed: failed
         })
-
-      if status == "ok", do: :ok, else: {:wait, red(head)}
     else
       {:ungraded, reason, output} -> ungraded(root, head, reason, output)
-      {:wait, reason} -> {:wait, reason}
     end
+  rescue
+    error -> ungraded(root, head, "#{@gate} stopped", Exception.message(error))
+  end
+
+  defp cancel_older(root, head, opts) do
+    for {__MODULE__, ^root, older} = name <- :global.registered_names(), older != head do
+      with pid when is_pid(pid) <- :global.whereis_name(name), do: Process.exit(pid, :kill)
+      :global.unregister_name(name)
+      stop_unit(older, opts[:scope])
+    end
+
+    :ok
+  end
+
+  # The scope unit of a stopped grade (`deployment/FR-349`) outlives its caller.
+  defp stop_unit(_head, nil), do: :ok
+
+  defp stop_unit(head, systemd_run) do
+    systemctl = Path.join(Path.dirname(systemd_run), "systemctl")
+
+    System.cmd(systemctl, ["--user", "stop", "lagrange-gate-#{short(head)}-*"],
+      stderr_to_stdout: true
+    )
+
+    :ok
+  rescue
+    _ -> :ok
   end
 
   # The scratch worktree at its fixed path, prepared as a warm slot is: from the seed of
@@ -335,15 +436,20 @@ defmodule Lagrange.Loop.Staging do
 
   # A run that names no failing step, or ended `environment`, graded nothing. With
   # `:scope` the run is a scope unit of its own in the run slice (`deployment/FR-349`).
-  defp graded(dir, head, opts) do
+  defp graded(root, dir, head, opts) do
     scope =
       if exe = opts[:scope],
         do: [scope: {exe, "lagrange-gate-#{short(head)}-#{System.os_time(:second)}"}],
         else: []
 
-    # coding-loop/FR-729: the prepush runs on the seat that finishes first.
+    # coding-loop/FR-729: the prepush runs on the seat that finishes first, and on the
+    # profile's verify host when it names one.
     grade =
-      opts[:grade] || (&Gate.check(&1, @gate, opts[:base] || "main", [route: true] ++ scope))
+      opts[:grade] ||
+        fn dir ->
+          check = Gate.on_host(opts[:check] || (&Gate.check/4), profile(root, opts))
+          check.(dir, @gate, opts[:base] || "main", [route: true] ++ scope)
+        end
 
     check = grade.(dir)
 
@@ -366,6 +472,16 @@ defmodule Lagrange.Loop.Staging do
     end
   end
 
+  defp profile(root, opts) do
+    with :error <- Keyword.fetch(opts, :profile),
+         {:ok, profile} <- HostProfile.load(root) do
+      profile
+    else
+      {:ok, profile} -> profile
+      {:error, _} -> nil
+    end
+  end
+
   defp ungraded(root, head, reason, output) do
     said = output |> String.split("\n", trim: true) |> List.last()
     reason = if said, do: "#{reason}: #{String.trim(said)}", else: reason
@@ -384,7 +500,7 @@ defmodule Lagrange.Loop.Staging do
   # one, doubling with each further one up to an hour.
   defp backoff(root, head, now) do
     tries =
-      for e <- events(root), e.kind == "staging_not_graded", e.data["commit"] == head, do: e
+      for e <- events(root, ["staging_not_graded"]), e.data["commit"] == head, do: e
 
     if tries == [] do
       :ok
@@ -453,8 +569,12 @@ defmodule Lagrange.Loop.Staging do
     |> Ash.read!()
   end
 
-  defp events(root),
-    do: Event |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+  defp events(root, kinds) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind in ^kinds)
+    |> Ash.read!()
+  end
 
   defp deploy(root, head, host, staging, opts) do
     dir = scratch(root, head, opts)
@@ -563,8 +683,8 @@ defmodule Lagrange.Loop.Staging do
     commits = root |> Git.run!(["rev-list", range]) |> String.split("\n", trim: true)
 
     changes =
-      for e <- events(root),
-          e.kind == "landed" and e.data["merge"] in commits,
+      for e <- events(root, ["landed"]),
+          e.data["merge"] in commits,
           uniq: true,
           do: e.change
 

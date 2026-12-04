@@ -17,7 +17,7 @@ plurals follow the locale; every visible string goes through gettext.
 The sign-in, sign-out and operator enrollment pages are left out: the
 sibling draft `drop-the-console-accounts-behind-the-host-basic-auth`
 removes them, and `/enroll` sets an operator's password and TOTP secret
-(`apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`),
+(`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`),
 so it is operator enrollment, not machine enrollment.
 
 ## Decisions
@@ -59,7 +59,7 @@ The same module is an `on_mount` hook, added to every `live_session`
 of the router. It reads the session's `"locale"` with the same closed
 match, puts the Gettext locale into the LiveView process (Gettext's locale
 is per process, as the web kit's hook notes at
-`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:59`),
+`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:38`),
 assigns `:locale`, and attaches a `handle_params` hook that keeps the
 current path and query as `:locale_address`.
 
@@ -132,18 +132,21 @@ reader who is not technical gains the same explanation; and the English
 version stays correct by construction, because it says what the Russian
 says.
 
-Where they appear:
+Where they appear (amended by section 7 of the tasks):
 
-- **Lead paragraph**: `Layouts.app` gains a `lead` slot drawn as
-  `<p class="lead">` above the page's first panel; each page fills it
-  with two to four sentences on what the page shows and why it matters.
-- **Hint**: each KPI tile, figure tile, catalogue row and chart panel has
-  one sentence, drawn as a visible `<p class="hint">` under its label or
-  heading (small, muted, in `console.css`) and repeated as `title`. A
-  visible line, not a tooltip only, because a tooltip does not exist on a
-  phone.
-- **Empty state**: each says why there is nothing, and whether that is
-  good, bad or normal, in plain words.
+- **Labels**: the prototype's own labels, blocks and figures, as short in
+  English as the prototype's; the Russian about as short, in literary
+  Russian. Rejected: a lead paragraph above each page and a visible hint
+  under each label. Reason: in Russian they doubled each tile's height
+  and made labels overlap; the operator asked for the prototype's
+  layout.
+- **Tooltip**: each KPI tile, figure tile, catalogue figure and chart
+  heading has a `?` mark (`Parts.tip/1`, `<span class="tip" tabindex="0"
+  data-tip>`) whose bubble shows the extended text on hover and on
+  keyboard focus. A focusable mark rather than a `title`, so a phone
+  shows it on tap.
+- **Empty state**: a few words that there is nothing, as in the
+  prototype.
 
 The existing panel subtitles (`span.sub`) stay as they are in English and
 are translated plainly.
@@ -187,7 +190,7 @@ short script run once and not committed.
 ### D9. The catalogue is checked by the console's own test
 
 The repository's `gettext` step checks `packages/*` only
-(`ops/lib/gates.ex:827`). Widening it would touch `ops/` for one app; a
+(`ops/lib/gates.ex:828`). Widening it would touch `ops/` for one app; a
 console test does the same work inside the console's suite: it runs
 `mix gettext.extract --check-up-to-date` in `apps/lagrange_console`,
 and reads `ru/LC_MESSAGES/default.po` with `Expo.PO` to fail on an empty
@@ -270,7 +273,7 @@ Other measurements:
 - `mix.lock` holds gettext 1.0.2 and expo 1.1.1.
 - `./.gatehouse.exs:231` to `:241` set `cyrillic: :forbid` with four allow
   entries; none covers `apps/`.
-- `ops/lib/gates.ex:827` limits the `gettext` step to
+- `ops/lib/gates.ex:828` limits the `gettext` step to
   `packages/*/{lib,priv/gettext}/**`.
 - At 11:20 `git ls-remote origin 'refs/ids/monitoring-console/*'` named
   no id and the highest `monitoring-console/FR-` id on any origin branch
@@ -278,7 +281,7 @@ Other measurements:
   monitoring-console --count 4`, 11:50) sibling drafts held `FR-021` to
   `FR-027`, and this change claimed `FR-028` to `FR-031`.
 - The router mounts every page in one `live_session :operator`
-  (`apps/lagrange_console/lib/lagrange_console_web/router.ex:40`).
+  (`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/router.ex:40`).
 
 ## Glossary
 

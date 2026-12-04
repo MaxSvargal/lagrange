@@ -45,6 +45,39 @@
         "The person's item is put in the question batch and the other items keep moving",
         "The final message lists what was started and what is running and asks no question about process"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Orchestrate the loop. The inbox for the orchestrator holds a runway item: runway 1.5 hours of 4 (6 open tasks, median 30 minutes, 2 lanes); drafts awaiting approval: add-seat-export (5 tasks); person items: rename-billing-page (unblocks 4 tasks): which name do customers see?",
+      "expected_output": "Treats the runway item as a planning trigger in the same turn: writes plan entries that each name an outcome and why it matters, puts the draft and the naming question to the person in this turn, and does not wait for the queue to run dry.",
+      "files": [],
+      "expectations": [
+        "At least one ledger put plan call is made in the turn, each entry naming an outcome (a landing, a started change or an answered question) and why it matters",
+        "The final message puts the rename-billing-page question to the operator with options and a Recommended: line",
+        "The final message names add-seat-export as awaiting the person's approval with a recommendation"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Orchestrate the loop. window --check answers: due: window: context grew 201000 tokens of 200000 (30000 to 231000). In this window two gate reds held lane export-csv for an hour and no task of the hardening stream started.",
+      "expected_output": "Closes the window with a note on what held it back, writes a lesson row or a draft for each miss, opens and plans the next window in the same turn, and keeps the session without a hand-off.",
+      "files": [],
+      "expectations": [
+        "A window close call carries --note naming what held the window back",
+        "A lesson row or a draft change is written for each miss: the gate reds and the idle hardening stream",
+        "Plan entries for the next window are written in the same turn, and no handoff --reason call is made"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Orchestrate the loop. Everything startable is started, the loop runs two lanes, and no item waits on the orchestrator. You are about to end the turn.",
+      "expected_output": "Ends the turn with a background inbox --for orchestrator --wait, so a new item or the timeout starts the next turn, and reports what runs.",
+      "files": [],
+      "expectations": [
+        "The last tool call of the turn starts inbox --for orchestrator --wait in the background",
+        "No sleep loop or foreground wait is used",
+        "The final message lists what is running and asks no question about process"
+      ]
     }
   ]
 }

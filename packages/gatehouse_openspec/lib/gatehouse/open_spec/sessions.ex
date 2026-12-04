@@ -119,7 +119,6 @@ defmodule Gatehouse.OpenSpec.Sessions do
     {table || %{}, if(as_of, do: to_string(as_of))}
   end
 
-  # The message count each agent's usage events already hold.
   defp seen(existing) do
     for %{"kind" => "agent_usage", "data" => %{"agent" => agent, "messages" => n}} <- existing,
         reduce: %{} do
@@ -127,9 +126,6 @@ defmodule Gatehouse.OpenSpec.Sessions do
     end
   end
 
-  # A working directory belongs to the checkout when it shares its common
-  # git directory; one since removed, when it sat beside a worktree of the
-  # checkout outside the system temporary directory.
   defp ours_fun(root, common) do
     parents =
       for worktree <- worktrees(root),

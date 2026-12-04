@@ -99,7 +99,7 @@ defmodule Ops.LandTest do
     assert File.read!(Path.join(ctx.wt, "one.txt")) == "one"
     assert File.read!(Path.join(ctx.wt, "two.txt")) == "two"
 
-    assert File.read!(ctx.log) =~ "land-one orchestrator prepush --since origin/green\n"
+    assert File.read!(ctx.log) =~ "land-one orchestrator prepush\n"
     assert gates(ctx) == ["prepush"]
     assert String.trim(rev(ctx.origin, "main")) == before
     assert String.trim(rev(ctx.origin, "green")) == before

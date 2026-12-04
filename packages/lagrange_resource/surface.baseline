@@ -11,3 +11,6 @@ env lib/lagrange/resource/row_level_security.ex 1
 env lib/lagrange/resource/transformers/row_level_security.ex 1
 env lib/lagrange/verification/runtime.ex 1
 dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1
+data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
+env test_kit/lagrange/test_kit/examples/fakes.ex 1
+env test_kit/lagrange/test_kit/examples/properties.ex 4

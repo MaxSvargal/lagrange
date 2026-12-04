@@ -7,7 +7,7 @@ converge removes the forward hook without saying so. Read on 2026-11-20
 - No `lagrange_loop_repos` row declares `forward:`. The `loop_host` role
   writes `post-receive` only for a row with `forward:` or `canary:` and
   deletes it from every other row
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/mirrors.yml:165-168`). The converge prints nothing about it, and no mirror has a
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/mirrors.yml:166-169`). The converge prints nothing about it, and no mirror has a
   `forward.log`.
 - The workstation stands in for the forward by hand: Lagrange's `origin`
   holds two push URLs, the public repository and the mirror, so a push
@@ -18,7 +18,7 @@ converge removes the forward hook without saying so. Read on 2026-11-20
   nothing says so; the silence of a deliberate `never` and of a forgotten
   row look the same.
 - The role reads a row's `forward_key`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:7`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:8`),
   and `LagrangeHost.LoopRows` refuses any row key named like a credential,
   `forward_key` included (`packages/lagrange_host/lib/lagrange_host/loop_rows.ex:23`). A per-repository key can be named nowhere, and
   one shared default key cannot be a GitHub deploy key, which opens one

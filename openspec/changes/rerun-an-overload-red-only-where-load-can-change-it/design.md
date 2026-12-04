@@ -7,7 +7,7 @@ runs `mix gatehouse.step NAME --all` locally (line 237) or the request
 the step and the steps it needs first, and `--all` turns the suites step's
 selection into every test file.
 
-The suites step (`suites: true`, `affected` in `ops/lib/gates.ex:220`) runs
+The suites step (`suites: true`, `affected` in `ops/lib/gates.ex:224`) runs
 `Gatehouse.Tests.Lanes`. A failed lane's tests are rerun alone up to three
 times (`retry_failures/5`, `testing/FR-1006`); a test that fails in a rerun
 is `{:fails_alone, _, _}` and stops the reruns (`testing/FR-1302`). A lane
@@ -42,6 +42,37 @@ reads the step summary table and the overload lines):
 18 reruns, about 8000 s in all, at loads 26 to 138 against ceiling 24; 14
 red again. Empty cells were not read for this table. Task 1.1 recounts
 every row from the logs before any code changes.
+
+MEASURED 2026-11-24 by task 1.1, in place of dev1 (off limits to the
+lane): the prepush logs of the current CI host, host 217, as kept on the
+owner's Mac in `~/.claude/orchestrator/prepush-lagrange-gates-*.log` (9)
+and `prepush-axonn-*.log` (20), all of 2026-11-22 and 23, read only. A
+"fails alone" cell counts the step's own `fails alone:` summary line
+before its red, which is what `"fails_alone"` (D1) carries; lane lines of
+tests that the main-failures ledger or a base finding takes out do not
+reach it.
+
+| log | step | seat, load/ceiling | first run | rerun | rerun result | fails alone in first run |
+|---|---|---|---|---|---|---|
+| lagrange-gates-1123k | affected | 397393.fornex.cloud, 33.5/24 | 404 s | 239 s | red | `lanes_stop_queue_test.exs:72`, `:91`, `:105`, `:125`, `:141` |
+| lagrange-gates-1123l | affected | 397393.fornex.cloud, 26.85/24 | 247 s | 907 s | red | none; `ops-r0+1` failed, 41 items not started |
+| lagrange-gates-1123r | affected | 397393.fornex.cloud, 32.41/24 | 407 s | 915 s | red | none; `ops-r1` failed, 35 items not started |
+| axonn-1123e | affected_platform | 192.168.0.152, 27.78/14 | 2691 s | 1159 s | green | none; red on a stale main-failures row |
+| axonn-1123f | affected_platform | 192.168.0.152, 29.85/14 | 2668 s | 1145 s | green | none |
+| axonn-1123f | affected_product | 192.168.0.152, 29.85/14 | 2296 s | 280 s | green | none |
+| axonn-pin-1123f | affected_platform | 397393.fornex.cloud, 29.23/24 | 4050 s | 795 s | red | none; 4+ machine-global items failed |
+| axonn-pin-1123f | affected_product | 397393.fornex.cloud, 29.23/24 | 3214 s | 774 s | red | Axonn tests (beam_prewarm_config_test line 42, composed_method_test line 72 and more) |
+| axonn-gw-local-1123 | affected_platform | 192.168.0.152, 39.18/14 | 3347 s | stopped (SIGTERM) | none | Axonn tests (storefront_journey_docker_test line 67 and more) |
+| axonn-pin-1123g | affected_product | 397393.fornex.cloud | 1293 s | not reached (exit 143) | none | Axonn tests (client_reporters_test line 80 and more) |
+
+8 suites-step reruns ran to their end, 6214 s in all: 5 red again (3770 s),
+3 green (2584 s). The 2 with a `fails alone:` line in the first run were
+both red again and cost 1013 s, which `testing/FR-1422` saves; 2 more such
+reds were cut off before their rerun ended. Every green rerun had no
+`fails alone:` line, so no green flip of these logs is lost to the change.
+The other overload reruns were of steps that are not the suites step:
+`source_rules` (lagrange-gates-1123r, 280 s, rerun 181 s red; load-steady
+under `testing/FR-1378`) and Axonn's `test_system` (axonn-pin-1123g).
 
 ## Goals / Non-Goals
 

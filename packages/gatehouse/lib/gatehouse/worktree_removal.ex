@@ -76,8 +76,6 @@ defmodule Gatehouse.WorktreeRemoval do
     match?({_, 0}, System.cmd(cmd, argv, stderr_to_stdout: true))
   end
 
-  # The paths under `path` its own account cannot remove: owned by another
-  # uid, or inside a directory it cannot write, with their owners.
   defp foreign_files(path, cfg) do
     me = my_uid()
     walk(path, me, cfg, true) |> Enum.reverse()

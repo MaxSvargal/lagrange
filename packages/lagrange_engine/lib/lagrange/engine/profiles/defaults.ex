@@ -31,13 +31,14 @@ defmodule Lagrange.Engine.Profiles.Defaults do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.Engine.Grants
+  alias Lagrange.Engine.Models
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.ProfileSource
   alias Lagrange.Engine.Profiles.Profile
   alias Lagrange.Engine.Profiles.Subjects
   alias Lagrange.Engine.RunWorkspace
   alias Lagrange.Engine.StageTools
-  alias Lagrange.Engine.Grants
-  alias Lagrange.Engine.Models
 
   @role_turn_ceiling 200
   @run_budget_usd 40
@@ -80,7 +81,7 @@ defmodule Lagrange.Engine.Profiles.Defaults do
           base
           | ladder: ladder(:designer),
             max_turns: item_turns(),
-            tools: Pipelines.call(Pipelines.profile_source(), :tools, [], :default),
+            tools: ProfileSource.tools(Pipelines.profile_source()),
             platform_tools: Grants.ceilings(:variant) |> Map.keys() |> Enum.sort()
         }
 
@@ -175,10 +176,10 @@ defmodule Lagrange.Engine.Profiles.Defaults do
 
   defp build_tools(step), do: step |> StageTools.granted() |> Map.keys() |> Enum.sort()
 
-  defp item_turns, do: Pipelines.call(Pipelines.profile_source(), :max_turns, [], nil)
+  defp item_turns, do: ProfileSource.max_turns(Pipelines.profile_source())
 
   defp declared(base, subject) do
-    config = Pipelines.call(Pipelines.profile_source(), :effort, [subject], [])
+    config = ProfileSource.effort(Pipelines.profile_source(), subject)
     effort = Keyword.get(config, :effort)
 
     %{

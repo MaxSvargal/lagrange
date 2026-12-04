@@ -8,22 +8,20 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   """
   @moduledoc tier: :internal
 
-  # Runtime calls only (`Launch` aliases this module): asked for the host
-  # toolchain so the confinement profile and `PATH` agree.
   alias Lagrange.ModelAccess.Cli.Launch
 
   require Logger
 
-  # Operators configure `dev_credential_env:` under this key; config is public.
+  # ⚠️ Operators configure `dev_credential_env:` under this key; config is public.
   @config_module Lagrange.ModelAccess.Backend.DelegatedCli
 
-  # Order is preference; read through `credential_env_names/0`.
+  # ⚠️ Order is preference; read through `credential_env_names/0`.
   @credential_env_names ~w(CLAUDE_CODE_OAUTH_TOKEN)
 
   # An API key is spent by `Lagrange.ModelAccess.Api` only (`model-access/FR-039`).
   @api_key_env_name "ANTHROPIC_API_KEY"
 
-  # Compile-time names, `[]` unless `config/dev.exs` sets them, so a production
+  # ⚠️ Compile-time names, `[]` unless `config/dev.exs` sets them, so a production
   # build has no credential channel. Values are read at invocation.
   @dev_credential_env_names Application.compile_env(
                               :lagrange_model_access,
@@ -47,7 +45,6 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   failing credential, not "no credential", and the remedies differ.
   """
   @spec dev_credential_env() :: [{String.t(), String.t()}]
-  # On non-dev builds the names are `[]`, so no environment is read at all.
   def dev_credential_env, do: dev_credential_env(@dev_credential_env_names)
 
   @doc """
@@ -156,13 +153,9 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   @spec scratch_env_vars() :: [String.t()]
   def scratch_env_vars, do: ["CLAUDE_CODE_TMPDIR", "TMPPREFIX"]
 
-  # The CLI's own memory, off. Its path is keyed by the git root of the child's
-  # directory, not the directory itself, so where tenant storage sits inside a
-  # checkout (dev: `<repo>/tmp/tenant-storage`) the seeded `MEMORY.md`
-  # (`Launch.prepare_agent_home!/2`) is not the file the CLI names, and the
-  # child's first turn is a failed read the admin feed shows as an error. The
-  # home is wiped per launch, so memory carries nothing; off, the prompt never
-  # names the file at all.
+  # ⚠️ Memory off: the CLI keys its path by the git root, not the directory, so
+  # inside a checkout the seeded `MEMORY.md` is not the file it names and its
+  # first turn is a failed read.
   @no_memory_env_name "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
 
   @bubblewrap_env_name "CLAUDE_CODE_BUBBLEWRAP"
@@ -192,7 +185,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   """
   @spec invocation_env(keyword() | map(), keyword()) :: [{String.t(), String.t() | nil}]
   def invocation_env(credentials \\ [], opts \\ []) do
-    # Dropped rather than relying on ordering, which a reorder would break.
+    # ⚠️ Dropped rather than relying on ordering, which a reorder would break.
     platform_names =
       scrubbed_env_vars() ++
         Enum.map(fan_out_env(), &elem(&1, 0)) ++
@@ -221,7 +214,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
     cleared ++ pinned ++ supplied ++ Enum.map(scrubbed_env_vars(), &{&1, nil})
   end
 
-  # The credential-shape guard for `invocation_env/2`. Never interpolate a
+  # ⚠️ The credential-shape guard for `invocation_env/2`. Never interpolate a
   # value or `inspect/1` a caller-supplied term here: that restores the leak.
   defp checked_env_pair!({name, value})
        when (is_binary(name) or is_atom(name)) and is_binary(value),
@@ -242,11 +235,11 @@ defmodule Lagrange.ModelAccess.Cli.Env do
             "deliberately -- it may be a credential."
   end
 
-  # A name is printed only once confirmed to look like one.
+  # ⚠️ A name is printed only once confirmed to look like one.
   defp env_name_label(name) when is_atom(name), do: env_name_label(Atom.to_string(name))
   defp env_name_label(name) when is_binary(name), do: sanitised_env_name(name)
 
-  # A non-pair entry yields a key only if it is a real assignment. Containing
+  # ⚠️ A non-pair entry yields a key only if it is a real assignment. Containing
   # `=` is not enough: base32 padding (`"MZXW6YTB======"`) would print the
   # secret, so the value must have a non-`=` character.
   defp env_entry_label(entry) when is_binary(entry) do
@@ -258,7 +251,6 @@ defmodule Lagrange.ModelAccess.Cli.Env do
 
   defp env_entry_label(_entry), do: "an entry"
 
-  # Resolved from the child's home via `Launch.host_toolchain/2`. No home, no prepend.
   defp prepend_toolchain(path, opts) do
     case Keyword.get(opts, :toolchain, :resolve) do
       :resolve -> prepend(path, resolved_toolchain(opts))
@@ -284,7 +276,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
 
   defp padding_only?(value), do: value == String.duplicate("=", String.length(value))
 
-  # A security bound alongside `padding_only?/1`; each alone leaves a hole.
+  # ⚠️ A security bound alongside `padding_only?/1`; each alone leaves a hole.
   # 40 sits above every real variable name and below credential shapes; do not
   # raise it past 48.
   @max_printable_env_name 40
@@ -296,7 +288,7 @@ defmodule Lagrange.ModelAccess.Cli.Env do
        else: "an entry"
   end
 
-  # Below the harness defaults (depth 3, 20 concurrent) on purpose: every
+  # ⚠️ Below the harness defaults (depth 3, 20 concurrent) on purpose: every
   # sub-agent turn reaches the transcript, so fan-out is also the row rate.
   @fan_out_env [
     {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH", "2"},
@@ -310,7 +302,6 @@ defmodule Lagrange.ModelAccess.Cli.Env do
   @spec fan_out_env() :: [{String.t(), String.t()}]
   def fan_out_env, do: @fan_out_env
 
-  # Pinned rather than inherited from the control plane's `PATH`.
   @pinned_path "/usr/bin:/bin:/usr/sbin:/sbin"
 
   @doc """
@@ -356,10 +347,9 @@ defmodule Lagrange.ModelAccess.Cli.Env do
     end
   end
 
-  # Tells the CLI it is already inside bubblewrap. Without it the CLI refuses
-  # `bypassPermissions` at uid 0, which every child sees under
-  # `unshare --map-root-user` in production. Set only when the confiner really
-  # is bwrap; elsewhere it would wrongly skip the CLI's own sandboxing.
+  # ⚠️ Without it the CLI refuses `bypassPermissions` at uid 0, which every child
+  # is under `unshare --map-root-user`. Set only when the confiner is bwrap:
+  # elsewhere it would skip the CLI's own sandboxing.
   defp bubblewrap_env(opts) do
     if Keyword.get(opts, :bubblewrap?, false) do
       [{@bubblewrap_env_name, "1"}]

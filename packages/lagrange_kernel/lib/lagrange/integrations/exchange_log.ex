@@ -17,11 +17,13 @@ defmodule Lagrange.Integrations.ExchangeLog do
 
   @typedoc """
   What `Lagrange.Http.request/3` knows about one call: the request as sent
-  and the response or the exception that ended it.
+  and the response or the exception that ended it. A call of another
+  protocol (`Lagrange.Integrations.Context.record/4`) gives both as plain
+  summary maps.
   """
   @type call :: %{
-          request: struct(),
-          answer: Lagrange.Http.response() | Exception.t(),
+          request: struct() | map(),
+          answer: Lagrange.Http.response() | Exception.t() | map(),
           outcome: :ok | Lagrange.Http.kind(),
           duration_ms: non_neg_integer()
         }
@@ -77,6 +79,8 @@ defmodule Lagrange.Integrations.ExchangeLog do
     }
   end
 
+  defp request(%{} = summary) when not is_struct(summary), do: summary
+
   defp response(%Req.Response{} = response) do
     %{
       "status" => response.status,
@@ -87,6 +91,8 @@ defmodule Lagrange.Integrations.ExchangeLog do
 
   defp response(%{__exception__: true} = exception),
     do: %{"error" => excerpt(Exception.message(exception))}
+
+  defp response(%{} = summary) when not is_struct(summary), do: summary
 
   # Read with room past the cap, so a secret straddling it is still whole
   # when it is masked; cut to the cap after redaction.

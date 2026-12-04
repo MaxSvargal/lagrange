@@ -5,7 +5,7 @@ Three gates report a fault and let it through. The gate-limits audit of
 
 - **A data file edit selects no test.** 360e6dc89 took the shipped
   `lagrange-lane-protocol` SKILL.md from 198 to 201 lines; the 200-line check
-  (`packages/gatehouse_openspec/test/claude_plugin_test.exs:318`) went red on
+  (`packages/gatehouse_openspec/test/claude_plugin_test.exs:397`) went red on
   main 73c149197 and stayed red, because `tests.sources`
   (`./.gatehouse.exs:42-47`) lists no `priv` file and the test builds the
   path at run time, so `Gatehouse.Tests.Closure` has no edge to it. 1201

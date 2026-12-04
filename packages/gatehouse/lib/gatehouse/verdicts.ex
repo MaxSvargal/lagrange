@@ -5,14 +5,17 @@ defmodule Gatehouse.Verdicts do
   `gatehouse/verdicts.jsonl` under the checkout's common git directory, which
   every worktree shares and nothing commits. A row holds `tree`, `gate`
   (`precommit`, `handback` or `openspec.check`), `status` (`ok`,
-  `failed` or, for a hand-back, `pending-heavy` with its `pending`
-  commands), `commit`, `at` and `failed`, each failed step with its first
+  `failed`, `inconclusive` when only the environment failed, or, for a
+  hand-back, `pending-heavy` with its `pending` commands), `commit`, `at` and `failed`, each failed step with its first
   finding; an `openspec.check` row adds `base`, the fork commit it read
   the diff from, `actor` and `source`, the check build
   (`testing/FR-1172`); a `precommit` row adds `base`, the ref it compared
-  against, and `base_source`, where that ref came from (`testing/FR-1215`).
+  against, `base_source`, where that ref came from (`testing/FR-1215`), and
+  `selected`, the test files it selected over all of them, `N/M`
+  (`testing/FR-1594`).
   The last row of a tree and gate is its verdict,
-  so a rebase or an amend that keeps the tree keeps it.
+  so a rebase or an amend that keeps the tree keeps it; an `inconclusive`
+  row is no verdict, and the one before it stands.
   """
   @moduledoc tier: :public
 
@@ -61,12 +64,15 @@ defmodule Gatehouse.Verdicts do
     end
   end
 
-  @doc "The last verdict on `tree`, of `gate` when given; nil when none is recorded."
+  @doc "The last verdict on `tree`, of `gate` when given, skipping `inconclusive` rows; nil when none is recorded."
   @spec fetch(Path.t(), String.t(), String.t() | nil) :: verdict() | nil
   def fetch(root, tree, gate \\ nil) do
     root
     |> all()
-    |> Enum.filter(&(&1["tree"] == tree and (gate == nil or &1["gate"] == gate)))
+    |> Enum.filter(
+      &(&1["tree"] == tree and (gate == nil or &1["gate"] == gate) and
+          &1["status"] != "inconclusive")
+    )
     |> List.last()
   end
 

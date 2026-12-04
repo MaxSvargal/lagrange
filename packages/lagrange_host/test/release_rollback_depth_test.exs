@@ -8,6 +8,8 @@ defmodule LagrangeHost.ReleaseRollbackDepthTest do
   @a String.duplicate("a", 40)
   @b String.duplicate("b", 40)
   @c String.duplicate("c", 40)
+  @d String.duplicate("d", 40)
+  @e String.duplicate("e", 40)
 
   setup %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")
@@ -47,9 +49,9 @@ defmodule LagrangeHost.ReleaseRollbackDepthTest do
     )
   end
 
-  defp deploy(ctx, sha) do
+  defp deploy(ctx, sha, env \\ [{"LAGRANGE_KEEP_RELEASES", "5"}]) do
     {digest, 0} = run(ctx, ["digest", Path.join(ctx.deployed, sha)])
-    run(ctx, ["activate", sha, String.trim(digest)])
+    run(ctx, ["activate", sha, String.trim(digest)], env)
   end
 
   defp link(ctx, name) do
@@ -73,6 +75,23 @@ defmodule LagrangeHost.ReleaseRollbackDepthTest do
 
       assert {_, 0} = run(ctx, ["prune"], [{"LAGRANGE_KEEP_RELEASES", "0"}])
       assert Enum.all?([@a, @b, @c], &File.dir?(Path.join(ctx.deployed, &1)))
+    end
+  end
+
+  describe "prune" do
+    test "a deploy removes the deployed and staged releases no link names", ctx do
+      for sha <- [@c, @d, @e] do
+        File.mkdir_p!(Path.join(ctx.deployed, sha))
+        File.mkdir_p!(Path.join([ctx.dir, "opt", "releases", sha]))
+      end
+
+      assert {_, 0} = deploy(ctx, @b, [])
+      assert {_, 0} = run(ctx, ["prune"])
+
+      assert ctx.deployed |> File.ls!() |> Enum.filter(&(String.length(&1) == 40)) |> Enum.sort() ==
+               [@a, @b]
+
+      assert [] == File.ls!(Path.join([ctx.dir, "opt", "releases"]))
     end
   end
 

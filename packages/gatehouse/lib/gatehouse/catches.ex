@@ -33,7 +33,9 @@ defmodule Gatehouse.Catches do
   ran), and one `gate_run` event; a failed write is printed and changes
   nothing. `env:` the environment the events' context is read from;
   `seconds:` the run's wall time, else the sum of its steps'; `toolchain:` the
-  versions the run's `env` hash reads (`testing/FR-1387`), else this node's.
+  versions the run's `env` hash reads (`testing/FR-1387`), else this node's;
+  `tree:` the working-tree hash the run's steps ran on, written on each
+  `gate_step` event (`verification/FR-1184`), else one read here.
   """
   @spec record(Path.t(), String.t(), [Result.t()], keyword()) :: :ok
   def record(root, gate, results, opts \\ []) do
@@ -63,8 +65,10 @@ defmodule Gatehouse.Catches do
     ran = Enum.filter(results, &ran?/1)
     seconds = Keyword.get_lazy(opts, :seconds, fn -> Enum.sum_by(ran, & &1.seconds) end)
     env = run_env(root, Keyword.get_lazy(opts, :toolchain, &toolchain/0))
+    tree = Keyword.get_lazy(opts, :tree, fn -> tree(root) end)
+    selected = opts[:selected]
     opts = [source: gate] ++ Keyword.take(opts, [:env, :at])
-    steps = write_steps(root, gate, results, ran, opts)
+    steps = write_steps(root, gate, results, ran, tree, opts)
 
     failed =
       for %Result{status: status} = r <- results,
@@ -82,7 +86,8 @@ defmodule Gatehouse.Catches do
           "steps" => length(results),
           "failed" => failed,
           "env" => env
-        },
+        }
+        |> then(&if(selected, do: Map.put(&1, "selected", selected), else: &1)),
         opts
       )
 
@@ -230,12 +235,9 @@ defmodule Gatehouse.Catches do
     do: if(Enum.any?(results, &(&1.status == :environment)), do: "environment", else: "passed")
 
   defp ran?(%Result{status: status, kind: kind}),
-    do: status not in [:earlier, :cached, :environment] or kind == :overload
+    do: status not in [:earlier, :cached, :environment] or kind in [:overload, :load_red]
 
-  # A `gate_step` per step, then a `step_flake` per step that failed in the
-  # previous run of the gate on the same tree and passed now.
-  defp write_steps(root, gate, results, ran, opts) do
-    tree = tree(root)
+  defp write_steps(root, gate, results, ran, tree, opts) do
     flaked = flaked(root, gate, ran, tree)
 
     steps =
@@ -272,10 +274,9 @@ defmodule Gatehouse.Catches do
       else: data
   end
 
-  # The steps that passed now and failed in the previous run of `gate` on
-  # the same tree: `step_flake`s (`testing/FR-1083`, design D2). Only the
-  # lines naming the tree are decoded, so the event file's size costs a
-  # scan, not a parse.
+  # The steps that passed now and failed in the previous run of `gate` on the same tree:
+  # `step_flake`s (`testing/FR-1083`).
+  # ⚠️ Only the lines naming the tree are decoded, so the event file's size costs a scan.
   defp flaked(_root, _gate, _ran, nil), do: []
 
   defp flaked(root, gate, ran, tree) do
@@ -304,8 +305,6 @@ defmodule Gatehouse.Catches do
     end
   end
 
-  # The checkout's tracked content: HEAD's tree and the diff from it,
-  # untracked files left out; nil outside git or with no HEAD yet.
   defp tree(root) do
     with {head, 0} <- git(root, ~w(rev-parse -q --verify HEAD^{tree})),
          {diff, 0} <- git(root, ~w(diff HEAD --binary --no-ext-diff --no-color)) do

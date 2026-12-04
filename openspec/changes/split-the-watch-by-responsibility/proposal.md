@@ -3,13 +3,13 @@
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex` is 2054 lines on
 `main` at `526adf831` (2026-11-24), the second largest module of the
 package after the runner. In one module it drives the tick
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:74`), runs two daily
-passes (`gate_spend/2` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:266`,
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:75`), runs two daily
+passes (`gate_spend/2` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:275`,
 `prompt_adherence/2` at `:314`), holds the start rule, a pure function of
-rows and context (`decide/2` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:389`,
+rows and context (`decide/2` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:398`,
 `rank/1` at `:584`, about 500 lines with their helpers), reads the base
 and its view (`read/2` at `:910`, `view/3` at `:971`), reconciles ended
-and orphaned loops (`ran/...` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1113`
+and orphaned loops (`ran/...` at `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1123`
 to `unit_failure/...` at `:1589`, about 480 lines), and launches loops and
 answer deliveries (`launch/...` at `:1704` to `start_delivery/3` at `:1916`).
 

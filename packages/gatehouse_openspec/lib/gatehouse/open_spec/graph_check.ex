@@ -108,7 +108,7 @@ defmodule Gatehouse.OpenSpec.GraphCheck do
     }
   end
 
-  # Failure mode of design D1: a crashed check is one blocking finding naming it.
+  # A crashed check is one blocking finding naming it.
   defp guarded(name, fun) do
     fun.()
   rescue

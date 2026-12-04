@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: accounts/FR-095/S1
+    test: test/lagrange_web/auth/throttle_clock_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-095/S2
+    test: test/lagrange_web/auth/throttle_clock_test.exs
+    app: lagrange_web_kit
+  - id: accounts/FR-095/S3
+    test: test/lagrange_web/auth/throttle_clock_test.exs
+    app: lagrange_web_kit

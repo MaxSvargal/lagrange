@@ -36,7 +36,7 @@ Landing showed two costs:
 
 Closes rules review C7: F9 and the landing half of F17. Every shipped
 landing skill (`lagrange-lane-protocol/SKILL.md:79`,
-`lagrange-orchestrator/references/tools.md:80` and `lanes.md:83`,
+`lagrange-orchestrator/references/tools.md:105` and `lanes.md:83`,
 `lagrange-reviewer/SKILL.md:38` and `references/landing.md:46`) tells an
 orchestrator to run `mix lagrange.land`, a task that lives only in
 Lagrange's private `ops/` (`ops/lib/mix/tasks/lagrange.land.ex`,

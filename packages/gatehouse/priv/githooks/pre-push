@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` needs a recorded `mix prepush` pass on its head, any other push `mix openspec.check`. Bypass: --no-verify.
+# A push to `main` needs a recorded `mix prepush` pass on its head and a clean id and status check of its own tree, any other push `mix openspec.check`. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
@@ -34,9 +34,12 @@ if [ -n "$trunk_heads" ]; then
   for head in $trunk_heads; do
     echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
     mix gatehouse.passed prepush "$head"
+    # testing/FR-1403: the pushed commit's own ids and statuses, whatever pass is recorded or imported.
+    echo "pre-push: mix gatehouse.openspec.tree_check $head"
+    mix gatehouse.openspec.tree_check "$head"
   done
 else
-  # verification/FR-1395: the check reads each pushed draft head against the remote's main.
+  # verification/FR-1429: the check reads each pushed draft head against the remote's main.
   GATEHOUSE_PUSH_DRAFT="${draft_heads# }" GATEHOUSE_PUSH_REMOTE="$1"
   export GATEHOUSE_PUSH_DRAFT GATEHOUSE_PUSH_REMOTE
   echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"

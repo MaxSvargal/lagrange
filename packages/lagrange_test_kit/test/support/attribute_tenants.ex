@@ -104,6 +104,7 @@ defmodule KitTest.GlobalReads do
   resources do
     resource(KitTest.Attachment)
     resource(KitTest.StrangersOrder)
+    resource(KitTest.LookedUpOrder)
   end
 end
 
@@ -150,6 +151,50 @@ defmodule KitTest.StrangersOrder do
 
     policy action_type(:read) do
       authorize_if(expr(tenant_id != ^context(:tenant_id)))
+    end
+  end
+end
+
+defmodule KitTest.LookedUpOrder do
+  @moduledoc "An order read by its reference, with a read no actor may run."
+  use Ash.Resource,
+    domain: KitTest.GlobalReads,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer]
+
+  ets do
+    private?(true)
+  end
+
+  multitenancy do
+    strategy(:attribute)
+    attribute(:tenant_id)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:tenant_id, :uuid, public?: true)
+    attribute(:ref, :string, allow_nil?: false, public?: true)
+  end
+
+  actions do
+    defaults([:read, create: [:ref]])
+
+    read :by_ref do
+      argument(:ref, :string, allow_nil?: false)
+      filter(expr(ref == ^arg(:ref)))
+    end
+
+    read(:sealed)
+  end
+
+  policies do
+    policy action(:sealed) do
+      forbid_if(always())
+    end
+
+    policy always() do
+      authorize_if(always())
     end
   end
 end

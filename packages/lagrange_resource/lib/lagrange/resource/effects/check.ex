@@ -132,8 +132,6 @@ defmodule Lagrange.Resource.Effects.Check do
   defp name({name, _meta, _args}) when is_atom(name), do: name
   defp name(_head), do: nil
 
-  # Local functions that run after the commit: captured or called from an
-  # `after_transaction` callback, or called from one that is.
   defp late_functions(body, defs, aliases) do
     names = defs |> Enum.map(&elem(&1, 0)) |> MapSet.new()
 

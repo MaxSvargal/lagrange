@@ -270,10 +270,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  # The lane's `deps/` and `_build/` from the checkout's (`testing/FR-1339`): warmed when the lane's `mix.lock`
-  # equals the checkout's, cloned as before (`testing/FR-1109`) when it differs, for `deps.get` to bring to the
-  # lock. A refusal of the warm step is a note on stderr and the lane is still made, as `node_modules/3` does,
-  # since a lane without a warm build still works.
+  # The lane's `deps/` and `_build/` from the checkout's (`testing/FR-1339`): warmed when
+  # the lane's `mix.lock` equals the checkout's, cloned (`testing/FR-1109`) when it differs,
+  # for `deps.get` to bring to the lock. A refused warm step is a note on stderr; the lane
+  # is still made.
   defp warm?(root, dir),
     do:
       File.dir?(Path.join(root, "_build")) and
@@ -292,7 +292,6 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     :ok
   end
 
-  # The `mix` first on the `PATH` the caller gave, when it gave one.
   defp mix_in(env) do
     with {_, path} <- List.keyfind(env, "PATH", 0) do
       path |> String.split(":") |> Enum.map(&Path.join(&1, "mix")) |> Enum.find(&File.regular?/1)

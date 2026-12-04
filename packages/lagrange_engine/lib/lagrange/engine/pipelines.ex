@@ -9,6 +9,7 @@ defmodule Lagrange.Engine.Pipelines do
 
   alias Lagrange.Engine.Pipeline.Info
   alias Lagrange.Engine.Pipelines.Read
+  alias Lagrange.Engine.PromptSource
 
   @engine Lagrange.Engine.Declaration
 
@@ -371,13 +372,13 @@ defmodule Lagrange.Engine.Pipelines do
   """
   @spec declared_inputs(module() | nil, atom(), map()) :: %{String.t() => term()}
   def declared_inputs(source, role, given) do
-    case call(source, :declared, [role], []) do
+    case PromptSource.declared(source, role) do
       [] ->
         %{}
 
       names ->
         source
-        |> call(:inputs, [role, given], %{})
+        |> PromptSource.inputs(role, given)
         |> Map.take(names)
         |> Map.reject(fn {_name, value} -> value in [nil, "", [], %{}] end)
     end

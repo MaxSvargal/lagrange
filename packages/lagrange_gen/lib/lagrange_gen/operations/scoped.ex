@@ -31,7 +31,7 @@ defmodule LagrangeGen.Operations.Scoped do
   def clause(%{scope: scope} = operation) when scope in ["account", "organization"] do
     as = if scope == "account", do: "as_person", else: "as_member"
     resource = inspect(operation.resource)
-    inputs = LagrangeGen.Operations.sent(operation)
+    inputs = "inputs(:#{operation.slug})"
 
     case operation.kind do
       :create ->
@@ -88,7 +88,7 @@ defmodule LagrangeGen.Operations.Scoped do
         adopt(#{inspect(operation.resource)}, %{visitor_id: who.visitor_id, user_id: user_id(who)})
 
         with {:ok, input} <-
-               input(params, #{inspect(operation.resource)}, #{LagrangeGen.Operations.sent(operation)}, :create, {:owners, owners(who)}) do
+               input(params, #{inspect(operation.resource)}, inputs(:#{operation.slug}), :create, {:owners, owners(who)}) do
           #{inspect(operation.resource)}
           |> Ash.Changeset.for_create(:create, input)
           |> Ash.Changeset.force_change_attribute(:visitor_id, who.visitor_id)
@@ -110,7 +110,7 @@ defmodule LagrangeGen.Operations.Scoped do
 
           record ->
             with {:ok, input} <-
-                   input(params, #{inspect(operation.resource)}, #{LagrangeGen.Operations.sent(operation)}, :update, {:owners, owners(who)}) do
+                   input(params, #{inspect(operation.resource)}, inputs(:#{operation.slug}), :update, {:owners, owners(who)}) do
               record
               |> Ash.Changeset.for_update(:update, input)
               |> Ash.update()

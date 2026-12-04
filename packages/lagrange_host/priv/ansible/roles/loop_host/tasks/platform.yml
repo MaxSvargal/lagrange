@@ -1,0 +1,14 @@
+# The estate's host copy (deployment/FR-459): the host repository's `ops/platform.exs`, read by
+# every gate and command on this host, with a first line naming the commit it came from.
+- name: The commit of the host repository the estate comes from
+  ansible.builtin.set_fact:
+    lagrange_platform_commit: "{{ lookup('ansible.builtin.pipe', 'git -C ' ~ (lagrange_repo_root | default(lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT'))) ~ ' rev-parse HEAD') }}"
+
+- name: The estate's host copy
+  ansible.builtin.copy:
+    content: |
+      # From the host repository at {{ lagrange_platform_commit }}; written by mix host.converge.
+      {{ lookup('ansible.builtin.file', (lagrange_repo_root | default(lookup('ansible.builtin.env', 'LAGRANGE_REPO_ROOT'))) ~ '/' ~ lagrange_platform_estate) }}
+    dest: /etc/lagrange/platform.exs
+    owner: root
+    mode: "0644"

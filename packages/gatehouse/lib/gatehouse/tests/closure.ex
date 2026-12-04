@@ -13,7 +13,10 @@ defmodule Gatehouse.Tests.Closure do
   A `# guards: PATH` line naming a project file or directory, relative to
   the test's directory or one above it, is an edge to the files under it.
   Which files are sources, tests and globals comes from `tests:` in
-  `.gatehouse.exs` (`Gatehouse.Tests.Settings`).
+  `.gatehouse.exs` (`Gatehouse.Tests.Settings`). A config data file or a
+  `test/support` module that only a glob of `globals` matches is no global
+  once a scanned file names it, and a literal naming a directory under
+  `config` is an edge to its files (`testing/FR-1592`).
 
   Every function taking `opts` accepts `ports: %{port => implementation}` in
   place of reading the ports file and the test configuration, and
@@ -25,8 +28,9 @@ defmodule Gatehouse.Tests.Closure do
   alias Gatehouse.Tests.Reach
   alias Gatehouse.Tests.Settings
 
-  @scan 4
-  @reach_scan 6
+  @scan 6
+  @dep_scan {@scan, :refs}
+  @reach_scan 7
 
   defmodule Graph do
     @moduledoc "The reference graph of one tree, built once per invocation."
@@ -39,6 +43,7 @@ defmodule Gatehouse.Tests.Closure do
       names: %{},
       defs: %{},
       hashes: %{},
+      deps: %{files: %{}, apps: %{}},
       mode: :module,
       reach: nil,
       tree: [],
@@ -127,16 +132,71 @@ defmodule Gatehouse.Tests.Closure do
       walkers: walkers
     }
 
-    case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
-      :module -> build_modules(graph, files, sources, scanned, hashes, opts)
-      :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
-    end
+    graph =
+      case Keyword.get_lazy(opts, :mode, fn -> mode() end) do
+        :module -> build_modules(graph, files, sources, scanned, hashes, opts)
+        :node -> build_nodes(graph, files, sources, scanned, hashes, opts)
+      end
+      |> narrow_globals()
+
+    {dep_hashes, deps} = graph |> Gatehouse.Tests.Locks.keys(opts[:cache]) |> Map.pop!(:hashes)
+    %Graph{graph | hashes: Map.merge(graph.hashes, dep_hashes), deps: deps}
+  end
+
+  # `testing/FR-1592`: a config data file or a test support module that only a
+  # glob of `globals` matches, and that a scanned file names, is a global no
+  # more: it selects and keys the tests that reach it. One that a kept global
+  # names stays global, since every test reaches that global.
+  defp narrow_globals(%Graph{} = graph) do
+    named = for {_from, tos} <- graph.edges, to <- tos, into: MapSet.new(), do: to
+
+    {narrowed, kept} =
+      Enum.split_with(
+        graph.globals,
+        &(MapSet.member?(named, &1) and narrowable?(graph.settings, &1))
+      )
+
+    wide = named_by(graph.root, kept)
+    dropped = MapSet.new(Enum.reject(narrowed, &named_in?(&1, wide)))
+    %Graph{graph | globals: Enum.reject(graph.globals, &MapSet.member?(dropped, &1))}
+  end
+
+  defp narrowable?(settings, path) do
+    parts = Path.split(path)
+
+    path not in settings.declared_globals and
+      (("config" in parts and Path.extname(path) not in [".ex", ".exs"]) or
+         (["test", "support"] in Enum.chunk_every(parts, 2, 1) and
+            Settings.source?(settings, path)))
+  end
+
+  defp named_by(root, globals) do
+    for global <- globals,
+        Path.extname(global) in [".ex", ".exs"],
+        {:ok, source} <- [RawFile.read(Path.join(root, global))],
+        [_, literal] <- Regex.scan(~r/"([^"\s]+)"/, source),
+        String.contains?(literal, "/") or Path.extname(literal) != "",
+        base <- [Path.dirname(Path.join(root, global)), root],
+        rel = Path.relative_to(Path.expand(literal, base), Path.expand(root)),
+        not String.starts_with?(rel, ["/", ".."]),
+        into: MapSet.new(),
+        do: rel
+  end
+
+  defp named_in?(path, wide),
+    do: Enum.any?(wide, &(&1 == path or String.starts_with?(path, &1 <> "/")))
+
+  # The dependency entries of the key of `test` whose closure holds `files`
+  # (`testing/FR-1501`).
+  defp dep_paths(%Graph{deps: deps, settings: settings}, test, files) do
+    Map.get(deps.apps, Settings.app_dir(settings, test), []) ++
+      Enum.flat_map(files, &Map.get(deps.files, &1, []))
   end
 
   # The closure mode `GATEHOUSE_CLOSURE` names (`testing/FR-1298`): `:node`
   # for `node`, `:module` for `module` or when unset. Public for its test.
   @doc false
-  def mode(value \\ System.get_env("GATEHOUSE_CLOSURE")) do
+  def mode(value \\ Gatehouse.Config.env("GATEHOUSE_CLOSURE")) do
     case value do
       v when v in [nil, "", "module"] -> :module
       "node" -> :node
@@ -296,8 +356,7 @@ defmodule Gatehouse.Tests.Closure do
         MapSet.new(graph.globals ++ local_globals(graph, test) ++ listing(graph, test))
       )
 
-  # The test file and its app's helper as code; the app's `mix.exs` is a
-  # leaf, its bytes in the key (Decision 5).
+  # The app's `mix.exs` is a leaf, its bytes in the key.
   defp node_starts(graph, test) do
     helper = helper(graph.settings, test)
     for path <- [test | local_globals(graph, test)], path in [test, helper], do: {:source, path}
@@ -329,7 +388,9 @@ defmodule Gatehouse.Tests.Closure do
   a test's key covers each node it reaches with the node's hash, and the
   bytes of its leaf files, the globals, its app's `mix.exs` and helper and
   the test file (`testing/FR-1297`); a test whose closure is the whole tree
-  is keyed over its files.
+  is keyed over its files. In either mode the key holds no `mix.lock`, but
+  the dependency files and lock entries `Gatehouse.Tests.Locks.keys/2`
+  names for its closure and app (`testing/FR-1501`).
   """
   def keys_in(graph, tests, keep \\ fn _path -> true end)
 
@@ -349,16 +410,13 @@ defmodule Gatehouse.Tests.Closure do
   def keys_in(%Graph{} = graph, tests, keep),
     do: file_keys(for_keys(graph), Enum.map(tests, &{&1, nil}), keep)
 
-  # What a key task reads. Each task gets a copy of the graph it is given,
-  # and the parsed sources and name tables, which no key reads, made that
-  # copy seconds long and a copy of the graph per scheduler.
+  # ⚠️ Each key task gets a copy of what it is given: pass only what a key reads, never the
+  # parsed sources and name tables.
   defp for_keys(%Graph{reach: reach} = graph),
     do: %Graph{graph | names: %{}, defs: %{}, reach: reach && %Reach{edges: reach.edges}}
 
   defp chunk(tests), do: max(div(length(tests), System.schedulers_online()), 1)
 
-  # Each code node's key entry, built once for every test: building it per
-  # reached node per test was most of the cost of the node keys.
   defp node_entries(%Reach{scans: scans}) do
     for {path, %{hashes: hashes}} <- scans, {local, hash} <- hashes, into: %{} do
       {{path, local}, node_entry(path, local, hash)}
@@ -380,9 +438,12 @@ defmodule Gatehouse.Tests.Closure do
             _join, acc -> acc
           end)
 
+        deps = dep_paths(graph, test, leaves ++ Enum.map(code, &elem(&1, 0)))
+
         files =
           Enum.uniq(
-            leaves ++ graph.globals ++ local_globals(graph, test) ++ [test | listing(graph, test)]
+            leaves ++
+              graph.globals ++ local_globals(graph, test) ++ [test | listing(graph, test) ++ deps]
           )
 
         {test, Enum.filter(code, &keep.(elem(&1, 0))), Enum.filter(files, keep)}
@@ -418,7 +479,9 @@ defmodule Gatehouse.Tests.Closure do
       fn pairs ->
         closures =
           Map.new(pairs, fn {test, closure} ->
-            {test, MapSet.filter(closure || closure_in(graph, test), keep)}
+            closure = closure || closure_in(graph, test)
+            deps = dep_paths(graph, test, closure)
+            {test, closure |> MapSet.union(MapSet.new(deps)) |> MapSet.filter(keep)}
           end)
 
         missing =
@@ -458,11 +521,21 @@ defmodule Gatehouse.Tests.Closure do
   files give the base hashes (`testing/FR-1297`): a test is selected by a
   node it reaches whose hash differs or that the base lacks, named
   `<path>: <Module>.<name>`, `<path>: @<name>` or `<path>: body`; by any
-  node of a file that lost one; and by a changed file it reads.
+  node of a file that lost one; and by a changed file it reads. A changed
+  `mix.lock` selects by the dependencies it changed, its old version read at
+  `base:` (`Gatehouse.Tests.Locks`, `testing/FR-1494`).
   """
-  def affected_in(graph, changed, opts \\ [])
+  def affected_in(graph, changed, opts \\ []) do
+    {locks, changed} = graph |> relative(changed) |> Enum.split_with(&Settings.lock?/1)
+    {named, selected} = Gatehouse.Tests.Locks.seeds(graph, locks, opts[:base])
+    opts = Keyword.update(opts, :removed, named, &(&1 ++ named))
 
-  def affected_in(%Graph{mode: :node} = graph, changed, opts) do
+    (select(graph, changed, opts) ++ selected)
+    |> Enum.reduce(%{}, fn {test, cause}, acc -> Map.put_new(acc, test, cause) end)
+    |> Enum.sort()
+  end
+
+  defp select(%Graph{mode: :node} = graph, changed, opts) do
     changed = relative(graph, changed)
     globals = MapSet.new(graph.globals)
     {wide, files} = Enum.split_with(changed, &(MapSet.member?(globals, &1) or local_global?(&1)))
@@ -499,7 +572,7 @@ defmodule Gatehouse.Tests.Closure do
     |> Enum.sort()
   end
 
-  def affected_in(%Graph{} = graph, changed, opts) do
+  defp select(%Graph{} = graph, changed, opts) do
     globals = MapSet.new(graph.globals)
     reverse = reverse(graph.edges)
 
@@ -575,7 +648,6 @@ defmodule Gatehouse.Tests.Closure do
 
   defp app_tests(graph, cause), do: Enum.filter(graph.tests, &(cause in local_globals(graph, &1)))
 
-  # Each removed path with the files that name one of its modules.
   defp removed_seeds(graph, opts) do
     for {path, modules} <- Keyword.get(opts, :removed, []) do
       {path,
@@ -583,9 +655,6 @@ defmodule Gatehouse.Tests.Closure do
     end
   end
 
-  # The `{node, cause}` seeds a changed `path` starts: its changed and new
-  # nodes when the base is known and nothing was lost, else every node of
-  # the file; and the file itself as data.
   defp node_seeds(graph, index, path, base) do
     scan = graph.reach.scans[path]
 
@@ -683,8 +752,6 @@ defmodule Gatehouse.Tests.Closure do
     |> Map.new(fn {file, nodes} -> {file, MapSet.to_list(nodes)} end)
   end
 
-  # Each node that reaches a seed, with the cause of the first seed found
-  # to reach it.
   defp labeled(reverse, seeds) do
     seen = Enum.reduce(seeds, %{}, fn {node, cause}, seen -> Map.put_new(seen, node, cause) end)
     walk_labels(reverse, seeds, seen)
@@ -916,23 +983,57 @@ defmodule Gatehouse.Tests.Closure do
   defp write_cache(nil, _scans, _cached), do: :ok
   defp write_cache(_cache, scans, scans), do: :ok
 
-  defp write_cache(cache, scans, _cached) do
-    File.mkdir_p!(Path.dirname(cache))
-    tmp = cache <> ".#{System.unique_integer([:positive])}"
-    File.write!(tmp, :erlang.term_to_binary(scans))
-    File.rename!(tmp, cache)
+  defp write_cache(cache, scans, _cached),
+    do: Gatehouse.AtomicFile.write!(cache, :erlang.term_to_binary(scans))
+
+  # `%{hash => %{defs:, refs:, embeds:, strings:}}` for each `{hash, read}` of
+  # `items`, `read` giving the source; kept by hash in `cache` `<> ".deps"`,
+  # for `Gatehouse.Tests.Locks.keys/2`.
+  @doc false
+  def source_scans(items, cache) do
+    cache = cache && cache <> ".deps"
+    cached = read_cache(cache)
+
+    {hits, misses} =
+      Enum.split_with(items, fn {hash, _read} -> is_map_key(cached, {@dep_scan, hash}) end)
+
+    scans =
+      misses
+      |> Task.async_stream(
+        fn {hash, read} ->
+          {{@dep_scan, hash},
+           read.() |> parse_source() |> Map.take([:defs, :refs, :embeds, :strings])}
+        end,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Map.new(fn {:ok, pair} -> pair end)
+      |> Map.merge(
+        Map.new(hits, fn {hash, _read} -> {{@dep_scan, hash}, cached[{@dep_scan, hash}]} end)
+      )
+
+    write_cache(cache, scans, cached)
+    Map.new(scans, fn {{@dep_scan, hash}, scan} -> {hash, scan} end)
   end
 
   defp parse(full) do
-    with {:ok, source} <- RawFile.read(full),
-         {:ok, ast} <- Code.string_to_quoted(source, emit_warnings: false) do
-      {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
-
-      acc
-      |> Map.new(fn {field, values} -> {field, Enum.uniq(values)} end)
-      |> Map.put(:guards, guards(source))
-    else
+    case RawFile.read(full) do
+      {:ok, source} -> parse_source(source)
       _ -> empty()
+    end
+  end
+
+  defp parse_source(source) do
+    case Code.string_to_quoted(source, emit_warnings: false) do
+      {:ok, ast} ->
+        {_env, acc} = walk(ast, %{module: nil, aliases: %{}, scope: []}, empty())
+
+        acc
+        |> Map.new(fn {field, values} -> {field, Enum.uniq(values)} end)
+        |> Map.put(:guards, guards(source))
+
+      _ ->
+        empty()
     end
   end
 
@@ -944,7 +1045,7 @@ defmodule Gatehouse.Tests.Closure do
     files =
       Enum.flat_map(raw.strings, fn literal ->
         [Path.expand(literal, dir), Path.expand(literal, root)]
-        |> Enum.map(&regular_files/1)
+        |> Enum.map(&regular_files(&1, root))
         |> Enum.find([], &(&1 != []))
       end) ++
         Enum.flat_map(raw.embeds, &RawFile.wildcard(Path.join(dir, &1 <> ".heex"))) ++
@@ -986,10 +1087,26 @@ defmodule Gatehouse.Tests.Closure do
     end)
   end
 
-  defp regular_files(full) do
-    if String.contains?(full, "*"),
-      do: full |> wildcard() |> Enum.filter(&RawFile.regular?/1),
-      else: Enum.filter([full], &RawFile.regular?/1)
+  defp regular_files(full, root) do
+    cond do
+      String.contains?(full, "*") ->
+        full |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+
+      config_dir?(full, root) ->
+        full |> Path.join("**") |> wildcard() |> Enum.filter(&RawFile.regular?/1)
+
+      true ->
+        Enum.filter([full], &RawFile.regular?/1)
+    end
+  end
+
+  # Only a directory under a `config` directory of the project stands for its
+  # files (`testing/FR-1592`): any other directory a literal names is no edge.
+  defp config_dir?(full, root) do
+    rel = Path.relative_to(full, root)
+
+    not String.starts_with?(rel, ["/", ".."]) and "config" in Path.split(rel) and
+      RawFile.dir?(full)
   end
 
   defp wildcard(pattern) do
@@ -1149,7 +1266,9 @@ defmodule Gatehouse.Tests.Closure do
   end
 
   defp walk(binary, env, acc) when is_binary(binary) do
-    if path_literal?(binary), do: {env, add(acc, :strings, binary)}, else: {env, acc}
+    if path_literal?(binary) or Reach.dir_literal?(binary),
+      do: {env, add(acc, :strings, binary)},
+      else: {env, acc}
   end
 
   defp walk(_other, env, acc), do: {env, acc}

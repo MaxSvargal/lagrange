@@ -11,7 +11,7 @@ The processes still ran after that (design.md, Evidence).
 
 They are copiers, not entries. An entry names its incoming bundle by its
 own pid (`incoming=...-incoming-$$.bundle`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:458`),
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:567`),
 and the two bundles left on 178 are `lane-gate-resher-incoming-1316486.bundle`
 and `-1794067.bundle`: the entries were 1316486 and 1794067, both gone.
 The entry's `cleanup` removes that bundle and stops the copier on every

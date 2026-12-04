@@ -88,6 +88,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
   end
 
   @tag scenario: "deployment/FR-1616/S1"
+  @tag :linux_host
   test "the collector writes each scope's failed units and timers, in UTC", %{tmp_dir: dir} do
     {0, out} = collect(dir, ["dev1"])
 
@@ -248,6 +249,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
+        "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
         "lagrange_health_accounts" => ["dev1", "dev2"],
         "lagrange_agent_share_accounts" => ["dev1", "dev2"]
       },

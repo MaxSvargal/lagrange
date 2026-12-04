@@ -14,7 +14,7 @@ defmodule LagrangeTestKit.ScenarioReport do
 
   With `tests: [scenario_results: PATH]` in `.gatehouse.exs` it also merges
   each run into `PATH`, a JSON map of scenario id to `{"result", "at"}`
-  (`testing/FR-1508`); `tests: [scenario_tags:]` names the tags that carry
+  (`testing/FR-1536`); `tests: [scenario_tags:]` names the tags that carry
   the ids, `[:scenario]` by default.
   """
   @moduledoc tier: :internal
@@ -202,7 +202,7 @@ defmodule LagrangeTestKit.ScenarioReport do
     IO.write(device, Enum.map_join(fields, "\t", &escape/1) <> "\n")
   end
 
-  # A tab or newline in a test name would change the row's field count.
+  # ⚠️ A tab or newline in a test name would change the row's field count.
   defp escape(field) do
     field
     |> String.replace("\t", "\\t")

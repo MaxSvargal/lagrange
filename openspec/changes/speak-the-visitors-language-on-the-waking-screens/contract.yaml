@@ -1,0 +1,11 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: web-shell/FR-1949/S1
+    test: test/lagrange/hosting/web/cold_start_test.exs
+    app: lagrange_hosting
+  - id: web-shell/FR-1949/S2
+    test: test/lagrange/hosting/web/cold_start_test.exs
+    app: lagrange_hosting

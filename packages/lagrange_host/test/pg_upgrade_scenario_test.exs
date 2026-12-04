@@ -163,7 +163,14 @@ defmodule LagrangeHost.PgUpgradeScenarioTest do
     assert facts["check_dumps"] == "0"
   end
 
-  @tag subject: "deployment/FR-031/S2"
+  @tag subject: "deployment/FR-204/S5"
+  test "the restart order reads the ledger's other products, before Caddy", %{facts: facts} do
+    assert facts["restart_order"] ==
+             "pgbouncer.service demo@a.service demo@b.service demo-ready.service " <>
+               "shop@a.service shop@b.service shop-ready.service caddy.service"
+  end
+
+  @tag subject: ["deployment/FR-031/S2", "deployment/FR-1525/S2"]
   test "an upgrade keeps the data and the ports, and converges the host with the release's playbook",
        %{facts: facts, log: log} do
     assert facts["apply_exit"] == "0", log

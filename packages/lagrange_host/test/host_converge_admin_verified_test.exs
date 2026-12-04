@@ -35,6 +35,7 @@ defmodule LagrangeHost.HostConvergeAdminVerifiedTest do
     File.cd!(root, fn ->
       capture_io(fn ->
         Mix.Tasks.Host.Converge.run(["--dry-run"],
+          tools: fn _, _ -> :ok end,
           runner: fn _exe, args, _opts ->
             send(test, {:args, args})
             {"", 0}

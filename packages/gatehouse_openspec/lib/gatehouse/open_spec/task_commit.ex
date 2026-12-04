@@ -57,8 +57,6 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   def message(change, task, trailers, opts \\ []),
     do: change |> compose(task, trailers, opts) |> elem(0)
 
-  # The message of `message/4` and the given subjects it dropped, in the
-  # order tried.
   defp compose(change, %{id: id} = task, trailers, opts) do
     {subject, dropped} = subject_of(change, task, id, opts, @text_limit)
 
@@ -112,7 +110,6 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  # The longest leading run of `words` whose join fits `limit`, last word first.
   defp fit(words, limit) do
     Enum.reduce_while(words, [], fn word, kept ->
       if String.length(Enum.join(Enum.reverse([word | kept]), " ")) <= limit,
@@ -149,7 +146,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   Commits what is staged in `root` as `task` of `change`. `openspec:` is
   the OpenSpec root relative to `root`, `"openspec"` by default; `env:`
   is the environment the commit runs under, so its hooks see the actor,
-  as the loop's runner passes `GATEHOUSE_ACTOR=runner`; `subject:` and
+  as the loop's runner passes `GATEHOUSE_ACTOR=runner`, and its
+  `GATEHOUSE_LOOP_RUN` adds the `Loop-Run:` trailer (`coding-loop/FR-1645`); `subject:` and
   `note:` are the given subjects of `message/4`. Returns the new commit's
   sha, or the reason nothing was committed. With `ascii:` (`message/4`)
   the result is `{:ok, sha, dropped}`, the given subjects skipped.
@@ -164,25 +162,31 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
-      {message, dropped} =
-        compose(change, found, trailers, Keyword.take(opts, [:subject, :note, :ascii]))
+      env = Keyword.get(opts, :env, [])
 
-      with {:ok, sha} <- run(root, message, Keyword.get(opts, :env, [])) do
+      run_trailer =
+        for {"GATEHOUSE_LOOP_RUN", run} <- env, do: "Loop-Run: " <> run
+
+      {message, dropped} =
+        compose(
+          change,
+          found,
+          trailers ++ run_trailer,
+          Keyword.take(opts, [:subject, :note, :ascii])
+        )
+
+      with {:ok, sha} <- run(root, message, env) do
         if opts[:ascii], do: {:ok, sha, dropped}, else: {:ok, sha}
       end
     end
   end
 
-  # The message of one commit of `tasks` (each as for `message/4`, in task
-  # order) in `change`, with `trailers` after the `Change:` and `Task:` ones.
   defp ticked_message(change, [task], trailers, opts), do: message(change, task, trailers, opts)
 
+  # Several tasks: a given subject as for one task, else the change's title
+  # and `<first id> to <last id>` (`coding-loop/FR-237`).
   defp ticked_message(change, [first | _] = tasks, trailers, opts) do
-    prefix = "#{length(tasks)} tasks: "
-
-    subject =
-      prefix <> subject(change, first, first.id, opts, @text_limit - String.length(prefix))
-
+    subject = subject(change, first, "#{first.id} to #{List.last(tasks).id}", opts, @text_limit)
     ids = Enum.map(tasks, &"Task: #{&1.id}")
 
     Enum.join([subject, "", "Change: #{change}" | ids] ++ trailers, "\n") <> "\n"
@@ -240,7 +244,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   defp evidence(tasks) do
     missing =
       for task <- tasks,
-          not Regex.match?(@no_behavior, task.text),
+          not Enum.any?([task.text | task.notes], &Regex.match?(@no_behavior, &1)),
           line <- @lines,
           not Enum.any?(task.notes, &String.starts_with?(&1, line)),
           do: "task #{task.key} has no `#{line}` line"
@@ -308,8 +312,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
     end
   end
 
-  # The message goes through a file under the git directory, so no shell
-  # or argument quoting changes it, and the commit runs the hooks.
+  # ⚠️ The message goes through a file under the git directory, so no shell or argument
+  # quoting changes it, and the commit runs the hooks.
   defp run(root, message, env) do
     with {:ok, path} <- git(root, ~w(rev-parse --git-path TASK_COMMIT_MSG)) do
       file = Path.expand(path, root)

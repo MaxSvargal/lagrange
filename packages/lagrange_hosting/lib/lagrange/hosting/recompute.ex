@@ -3,46 +3,21 @@ defmodule Lagrange.Hosting.Recompute do
   Starts a sandbox, and recovers one opened without the service port its stack
   now publishes.
 
-  ## Why
+  A Docker sandbox opened while `:sandbox_service_ports` was empty records
+  `service_port: nil` and can never have an address, and `:provision` is an upsert
+  that returns the old row untouched.
 
-  A Docker sandbox provisioned while `:sandbox_service_ports` is empty records
-  `service_port: nil`, runs under `--network none`, and can never have an
-  address. Once the stack publishes a
-  port new sandboxes are fine -- but an existing record is not,
-  because `:provision` is an upsert that returns the old row untouched. Without
-  this, the person's project stays broken until someone deletes a row by hand.
+  When a start fails and the record carries no service port while its stack now
+  publishes one, it rebuilds the **compute only**: destroys the old mechanism
+  sandbox, opens a new one through `Lagrange.Hosting.Provision.provision_compute/3`
+  with the stack's current port and image, writes both onto the same record, and
+  starts once more. The repair ladder reaches the same rebuild through
+  `rebuild_compute/1` for a mechanism reporting `:absent`.
 
-  ## What it does
-
-  Start first. Only when that fails, and the record carries no service port while
-  its stack now publishes one, it rebuilds the **compute only**: destroys the old
-  mechanism sandbox (idempotent), opens a new one through
-  `Lagrange.Hosting.Provision.provision_compute/3` with the stack's current port and
-  image, writes both onto the same record, and starts once more.
-
-  ⚠️ Compute only, never `Lagrange.Hosting.Destroy` plus a fresh provision: a full
-  destroy drops the database and releases the domains to repair a port.
-
-  The record id, data store, workspace and addresses all survive; the workspace
-  is keyed by owner and environment, so the new container mounts the same files.
-
-  ⚠️ Once. A second failure is returned as it is: a rebuild that still cannot
-  start is a different fault, and a loop would hide it.
-
-  ## The second way in: a mechanism that reports the sandbox absent
-
-  The repair ladder fixes a sandbox at the point someone uses it, and the rung
-  it takes for a mechanism reporting `:absent` is this same compute rebuild,
-  reached through `rebuild_compute/1` rather than through a failed start. The
-  two callers differ only in what told them the compute is gone -- a start that
-  failed on a stale port here, a status read there -- and the rebuild they need
-  is identical, which is why it is one function and not two.
-
-  ⚠️ Both warnings hold for that caller too: it takes this rung once per call
-  and reports a second failure as it is.
-
-  `Lagrange.Hosting.AdvisoryLock` stops two callers taking it at once, because
-  destroy-then-provision twice over one record is not idempotent.
+  ⚠️ Compute only, never `Lagrange.Hosting.Destroy` plus a fresh provision, and once
+  per call: a second failure is returned as it is. The record id, data store,
+  workspace and addresses survive. `Lagrange.Hosting.AdvisoryLock` stops two
+  callers taking it at once.
   """
 
   alias Lagrange.Hosting.Lifecycle
@@ -137,9 +112,7 @@ defmodule Lagrange.Hosting.Recompute do
     end
   end
 
-  # The environment the sandbox was opened for, read for its allowlist, limits
-  # and template name. The record's own facts stand in when the row is gone, so
-  # a sandbox whose environment was reshaped can still be repaired.
+  # The record's own facts stand in when the environment row is gone.
   defp environment(record) do
     from_record = %{
       id: record.environment_ref,

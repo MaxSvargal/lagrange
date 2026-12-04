@@ -20,6 +20,7 @@ defmodule Lagrange.Engine.Executors.Tool do
   alias Lagrange.Engine.TerminalCause
   alias Lagrange.Engine.Tool.Context, as: ToolContext
   alias Lagrange.Engine.StageProducts
+  alias Lagrange.Engine.Tool
 
   @type result :: {:ok, %{atom() => term()}} | {:failed, atom(), term()}
 
@@ -49,12 +50,7 @@ defmodule Lagrange.Engine.Executors.Tool do
 
   @impl true
   def estimate(pipeline, decl, inputs) do
-    tool = tool!(pipeline, decl)
-    Code.ensure_loaded(tool)
-
-    if function_exported?(tool, :estimate, 2),
-      do: tool.estimate(inputs, struct!(ToolContext, run_id: nil)),
-      else: :unknown
+    Tool.estimate(tool!(pipeline, decl), inputs, struct!(ToolContext, run_id: nil))
   end
 
   @impl true

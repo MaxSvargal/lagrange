@@ -5,7 +5,7 @@ checkout. Read on `server/main` at `56e74905a` (design.md, Grounding):
 
 - **Two installers.** Lagrange's `mix.exs` sets `core.hooksPath` and the
   `bookkeeping`, `tasks` and `regenerate` merge drivers inline
-  (`./mix.exs:64`, `:102-134`), and its comment says the values repeat
+  (`./mix.exs:65`, `:102-134`), and its comment says the values repeat
   `Gatehouse.MergeDrivers.config/1`, which `mix.exs` cannot load.
   `Gatehouse.Githooks.install/2` and `merge_driver/2` do the same job.
   `ops/scripts/bookkeeping_merge.exs` and

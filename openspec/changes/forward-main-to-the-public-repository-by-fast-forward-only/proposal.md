@@ -26,13 +26,13 @@ them all").
 ## What Changes
 
 - **The forward moves public `main` and `green` by fast-forward only
-  (`deployment/FR-1524`).** The `post-receive` hook pushes
+  (`deployment/FR-1935`).** The `post-receive` hook pushes
   `refs/heads/main` and `refs/heads/green` without `+`; other heads and
   tags keep today's refspec. A refused update of `main` is recorded in
   `forward.state` as `refused: public moved` with the public commit, and
   the hook writes `forward-diverged` in the mirror. It never forces.
 - **Public commits come into the trunk through the mirror
-  (`deployment/FR-1525`).** Each watch tick fetches the public `main` of
+  (`deployment/FR-1936`).** Each watch tick fetches the public `main` of
   every repository row with a forward URL (read only). When it holds
   commits the mirror's `main` lacks, the watch keeps one inbox item keyed
   `public-ahead:REPO`, addressed to the orchestrator, naming both commits,
@@ -60,7 +60,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: ADDED `deployment/FR-1524` and `deployment/FR-1525`.
+- `deployment`: ADDED `deployment/FR-1935` and `deployment/FR-1936`.
 
 ## Impact
 

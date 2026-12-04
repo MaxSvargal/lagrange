@@ -14,19 +14,20 @@ defmodule Lagrange.Engine.Retry do
 
   require Ash.Query
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Artifact
   alias Lagrange.Engine.Artifacts
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Gate
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.StageProducts
   alias Lagrange.Engine.Successor
   alias Lagrange.Engine.Workers.StageWorker
-  alias Lagrange.AshOpts
 
   @spec retry(String.t(), keyword()) :: {:ok, %{from: Run.t(), run: Run.t()}} | {:error, term()}
   def retry(run_id, opts) when is_binary(run_id) do
@@ -166,7 +167,7 @@ defmodule Lagrange.Engine.Retry do
   end
 
   defp on_fork(run, successor, opts) do
-    case Pipelines.call(Pipelines.lifecycle(run), :on_fork, [run.id, successor.id, opts], :ok) do
+    case Lifecycle.on_fork(Pipelines.lifecycle(run), run.id, successor.id, opts) do
       :ok -> :ok
       {:error, reason} -> {:error, {:not_linked, run.id, reason}}
     end

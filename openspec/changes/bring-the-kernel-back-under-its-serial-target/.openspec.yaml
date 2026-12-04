@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-04
+status: approved
+level: process
+skip_specs: true
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: testing
+metric: kernel_serial_test_modules lower

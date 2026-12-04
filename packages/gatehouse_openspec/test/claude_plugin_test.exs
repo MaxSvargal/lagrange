@@ -131,6 +131,26 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     refute File.exists?(ctx.log)
   end
 
+  test "a subagent's start and stop are agent_run events", ctx do
+    {_, 0} = System.cmd("git", ["init", "-q", ctx.project])
+    input = %{session_id: "s1", agent_id: "a1", agent_type: "Explore", cwd: ctx.project}
+
+    assert {_, 0} = hook("agent-run.sh", Map.put(input, :hook_event_name, "SubagentStart"), ctx)
+    assert {_, 0} = hook("agent-run.sh", Map.put(input, :hook_event_name, "SubagentStop"), ctx)
+
+    events = Gatehouse.Events.read(ctx.project, with_test: true)
+
+    assert [
+             %{"kind" => "agent_run", "data" => %{"phase" => "start"} = start} = first,
+             %{"kind" => "agent_run", "data" => %{"phase" => "stop", "agent" => "a1"}}
+           ] = events
+
+    assert %{"agent" => "a1", "agent_type" => "Explore", "session" => "s1"} = start
+    assert {:ok, _at, 0} = DateTime.from_iso8601(first["at"])
+    assert first["actor"] == "person"
+    assert is_binary(first["id"])
+  end
+
   test "the skills name no path of one repository" do
     files =
       Path.wildcard(Path.join(@package, "usage-rules/skills/*/SKILL.md")) ++
@@ -180,6 +200,65 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert description =~ "be the orchestrator"
       assert description =~ "drive the loop"
       assert length(String.split(text, "\n")) < 300
+    end
+
+    @lessons Path.expand("../../../openspec/lessons.tsv", __DIR__)
+
+    @tag scenario: "coding-loop/FR-411/S1"
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+    test "a practice without its evidence fails naming it", %{tmp_dir: dir} do
+      text = File.read!(Path.join(@orchestrator, "references/practices.md"))
+      copy = Path.join(dir, "practices.md")
+
+      without = Regex.replace(~r/^Evidence: MEASURED 659 commits.*\n/m, text, "")
+      refute without == text
+      File.write!(copy, without)
+
+      assert practice_failures(copy, @lessons) == [
+               "8. Brief from an exact commit: no Evidence line"
+             ]
+
+      File.write!(
+        copy,
+        String.replace(text, "Evidence: MEASURED 659", "Evidence: lessons.tsv row 9999, 659")
+      )
+
+      assert practice_failures(copy, @lessons) == [
+               "8. Brief from an exact commit: lessons.tsv row 9999 does not exist"
+             ]
+    end
+
+    @tag scenario: "coding-loop/FR-411/S2"
+    test "the shipped practices carry their evidence and SKILL.md points at them" do
+      skill = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      practices = Path.join(@orchestrator, "references/practices.md")
+
+      assert practice_failures(practices, @lessons) == []
+      assert length(Regex.scan(~r/^### /m, File.read!(practices))) == 19
+      assert skill =~ "references/practices.md"
+      assert length(String.split(skill, "\n")) < 300
+    end
+
+    @tag scenario: "coding-loop/FR-696/S1"
+    test "the operator card follows the tool list" do
+      card = File.read!(Path.join(@orchestrator, "references/operator.md"))
+      tools = File.read!(Path.join(@orchestrator, "references/tools.md"))
+
+      [person, _] =
+        String.split(tools, "## The person's", parts: 2)
+        |> List.last()
+        |> String.split("\n## ", parts: 2)
+
+      more =
+        String.replace(
+          tools,
+          person,
+          String.replace(person, "`seen`,", "`seen`, `release --force`,")
+        )
+
+      assert card_failures(card, more) == ["release --force is missing from the card"]
+      assert card_failures(card, tools) == []
+      assert File.read!(Path.join(@orchestrator, "SKILL.md")) =~ "references/operator.md"
     end
 
     @tag scenario: "coding-loop/FR-120/S3"
@@ -299,6 +378,45 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
   # shared with the test kit skill's (`Gatehouse.OpenSpec.SkillChecks`).
   defp skill_failures(skills, skill, opts),
     do: Gatehouse.OpenSpec.SkillChecks.failures(skills, skill, opts)
+
+  defp card_failures(card, tools) do
+    [_, person] = String.split(tools, "## The person's", parts: 2)
+    [person | _] = String.split(person, ".", parts: 2)
+    commands = &(Regex.scan(~r/`([a-z][^`]*)`/, &1, capture: :all_but_first) |> List.flatten())
+    known = MapSet.new(commands.(tools), &hd(String.split(&1)))
+    [_, named] = String.split(card, "## Commands only you run", parts: 2)
+
+    missing =
+      for command <- commands.(person),
+          not String.contains?(card, "`#{command}`"),
+          do: "#{command} is missing from the card"
+
+    unknown =
+      for command <- commands.(named),
+          word = hd(String.split(command)),
+          not MapSet.member?(known, word),
+          do: "#{word} is not a loop command"
+
+    missing ++ unknown
+  end
+
+  defp practice_failures(file, lessons) do
+    rows =
+      lessons |> File.read!() |> String.split("\n", trim: true) |> Enum.reject(&(&1 =~ ~r/^#/))
+
+    for "### " <> section <- String.split(File.read!(file), ~r/^(?=### )/m),
+        [name | body] = String.split(section, "\n"),
+        failure <- evidence_failures(Enum.find(body, &String.starts_with?(&1, "Evidence:")), rows),
+        do: "#{name}: #{failure}"
+  end
+
+  defp evidence_failures(nil, _rows), do: ["no Evidence line"]
+
+  defp evidence_failures(line, rows) do
+    for [n] <- Regex.scan(~r/lessons\.tsv row (\d+)/, line, capture: :all_but_first),
+        String.to_integer(n) > length(rows),
+        do: "lessons.tsv row #{n} does not exist"
+  end
 
   # `verification/FR-1061`: each `lagrange-*` skill holds at least three
   # graded prompts, each with a prompt, an expected output and expectations.

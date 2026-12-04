@@ -127,7 +127,6 @@ defmodule Lagrange.Operators.Changes.Audit do
 
   # A tenant is its own tenant; every other adopter carries `tenant_id`.
   defp tenant_id(Lagrange.Tenancy.Tenant, tenant), do: tenant.id
-  #
   # A screen that selects only the fields it shows (Backpex) hands over a row
   # whose `tenant_id` was never read; the entry still names its tenant.
   defp tenant_id(_resource, record) do

@@ -9,7 +9,7 @@ Each of those steps has fixed rules and needs no model.
 Most of the train is already approved and partly built:
 
 - One land queue per repository and one lander (`coding-loop/FR-155`,
-  `Gatehouse.OpenSpec.Land`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:113`);
+  `Gatehouse.OpenSpec.Land`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:120`);
   batches proven on the merge tree under a host seat with bisection
   (`coding-loop/FR-454` to `FR-459`, approved, not built); a converged
   loop enqueues and ends (`coding-loop/FR-556`, approved, not built); the
@@ -20,31 +20,31 @@ Most of the train is already approved and partly built:
   (`packages/lagrange_loop/lib/lagrange/loop/steward/host_actions.ex:108-117`,
   `packages/lagrange_loop/lib/lagrange/loop/steward.ex:199-209`).
 - The mirror forwards every pushed head to GitHub (`deployment/FR-303`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:33`).
+  `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:39`).
 
 Four gaps are left, read on the base at `b335cd8f8`:
 
 1. **Nothing starts the lander.** `Gatehouse.OpenSpec.Land.run/2` runs only
    when a person calls `mix gatehouse.land run`, or inside a loop that lands
-   its own entry as owner (`packages/lagrange_loop/lib/lagrange/loop/land.ex:52-58`,
-   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:587`). `Lagrange.Loop.Watch.tick/2` never calls it
+   its own entry as owner (`packages/lagrange_loop/lib/lagrange/loop/land.ex:80-86`,
+   `packages/lagrange_loop/lib/lagrange/loop/runner.ex:806`). `Lagrange.Loop.Watch.tick/2` never calls it
    (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:72-100`). Once `coding-loop/FR-556` makes a loop enqueue and
    end, its entry waits for a person.
 2. **A lane cut on the Mac cannot join the host's train.** The queue lives
-   under the checkout's common git directory (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:39-55`), so the host
+   under the checkout's common git directory (`packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:43-59`), so the host
    sees only its own loops' branches. A lane reaches the host only by a
    push to the mirror, which nothing reads as a request to land.
 3. **`green` moves with `main` whatever the finish gate was.** The runner
    lands with `push: true` whenever the repository pushes and the base is
-   `main` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:584-589`), and the push sends the merge to both `main`
-   and `green` (`packages/lagrange_loop/lib/lagrange/loop/land.ex:146-153`). A loop whose `finish_gate` is
+   `main` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:803-808`), and the push sends the merge to both `main`
+   and `green` (`packages/lagrange_loop/lib/lagrange/loop/land.ex:175-182`). A loop whose `finish_gate` is
    `precommit` (allowed by `Lagrange.Loop.Config`, default `prepush`,
-   `packages/lagrange_loop/lib/lagrange/loop/config.ex:89`) thus moves `green` on a tree no prepush proved.
+   `packages/lagrange_loop/lib/lagrange/loop/config.ex:51`) thus moves `green` on a tree no prepush proved.
 4. **The forward sends `main` to GitHub before any proof.** The hook pushes
    `+refs/heads/*` as soon as the mirror receives a push
-   (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:30-35`), and `lagrange-green` moves `green` with
+   (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:36-41`), and `lagrange-green` moves `green` with
    `update-ref` in the mirror, which runs no hook
-   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:76`).
+   (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:86`).
    The owner's rule, that Lagrange `main` reaches origin only after a green
    prepush on that exact tree, is kept today only by the orchestrator.
 

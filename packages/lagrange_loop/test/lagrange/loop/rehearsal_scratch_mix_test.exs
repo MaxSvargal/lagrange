@@ -49,7 +49,7 @@ defmodule Lagrange.Loop.RehearsalScratchMixTest do
       |> Enum.uniq()
 
     assert "format" in ordered
-    assert "gatehouse.affected --since HEAD" in ordered
+    assert "test" in ordered
     test = self()
 
     result =

@@ -1,0 +1,1 @@
+{"cli": "codex-cli 0.172.0", "auth_json_keys": ["OPENAI_API_KEY", "auth_mode", "last_refresh", "tokens"], "tokens_keys": ["access_token", "account_id", "id_token", "refresh_token"]}

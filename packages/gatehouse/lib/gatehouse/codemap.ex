@@ -177,7 +177,6 @@ defmodule Gatehouse.Codemap do
   @spec text(Path.t()) :: String.t()
   def text(root \\ Config.root()), do: root |> rows() |> table()
 
-  # Where `mix gatehouse.codemap` writes the tables under `root`: the build directory.
   defp generated(root) do
     doc = Config.section(:codemap, root)[:doc] || "codemap.md"
     Path.join([root, "_build", "docs", Path.basename(doc)])

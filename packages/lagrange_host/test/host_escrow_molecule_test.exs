@@ -50,6 +50,10 @@ defmodule LagrangeHost.HostEscrowMoleculeTest do
         LagrangeHost.Molecule.run(config, root, "escrow", runner: runner)
       end)
 
-    with {:error, step, out} <- result, do: flunk("#{step} failed:\n#{out}")
+    case result do
+      :ok -> :ok
+      :cancelled -> flunk("not run: the push gate it runs in is already red")
+      {:error, step, out} -> flunk("#{step} failed:\n#{out}")
+    end
   end
 end

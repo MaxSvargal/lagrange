@@ -128,11 +128,15 @@ exit 0
             "lagrange_loop_mirror_root_group" => group(),
             "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
             "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+            "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
+            "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
             "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
             "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
             "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
             "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+            "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+            "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => repos,
             "lagrange_loop_owner" => @owner
@@ -237,7 +241,7 @@ exit 0
       {out, 0} = converge(dir, @marked)
 
       assert File.exists?(Path.join(dir, "bin/lagrange-green")), out
-      refute File.exists?(hook), out
+      refute File.read!(hook) =~ "lagrange-green-request", out
       for unit <- @old_units, do: refute(File.exists?(Path.join(units(dir), unit)), unit)
 
       refute File.exists?(Path.join(units(dir), "paths.target.wants/lagrange-green.path"))

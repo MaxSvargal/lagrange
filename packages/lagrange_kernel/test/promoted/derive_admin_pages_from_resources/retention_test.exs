@@ -39,13 +39,14 @@ defmodule Lagrange.Promoted.DeriveAdminFromResources.RetentionTest do
     |> Ash.exists?(authorize?: false)
   end
 
-  defp effect_run(state, completed_at) do
+  # A discarded receipt is one never done; with no job left it reads `:discarded`.
+  defp effect_run(state, at) do
     Ash.Seed.seed!(Run, %{
       effect: "retention",
       key: "k-#{System.unique_integer([:positive])}",
       resource: "Lagrange.Test",
-      state: state,
-      completed_at: completed_at
+      inserted_at: at,
+      done_at: if(state == :done, do: at)
     })
   end
 

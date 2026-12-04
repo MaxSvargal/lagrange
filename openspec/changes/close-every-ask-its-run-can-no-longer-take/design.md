@@ -1,7 +1,7 @@
 ## Context
 
 A decided ask is delivered by the watch (`Watch.deliveries/3`,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1873`) through
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1883`) through
 `Lagrange.Loop.Delivery`, which closes the item when `Runner.answer/4`
 returns and records `delivery_failed` on an error or a dead owner
 while the run waits; three failures clear the decision
@@ -10,7 +10,7 @@ count as nothing, so an item can stay decided forever.
 `Decide.find_item/2` reads only items without a target
 (`packages/lagrange_loop/lib/lagrange/loop/decide.ex:313`), so an ask
 item cannot be found by its id. `Inbox.withdraw/2`
-(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:300`) withdraws a
+(`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:351`) withdraws a
 run whose task the picker skips in the tree it is given; a withdrawn
 run is a `failed` run with the ask `withdrawn: REASON`.
 
@@ -144,8 +144,8 @@ becomes rare; its count is a metric to watch.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1890-1910`,
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1900-1920`,
 `packages/lagrange_loop/lib/lagrange/loop/delivery.ex:80`,
 `packages/lagrange_loop/lib/lagrange/loop/decide.ex:313`,
-`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:300-347`,
-`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1396`.
+`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:351-398`,
+`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1547`.

@@ -2,9 +2,9 @@ defmodule Lagrange.Billing.Payments do
   @moduledoc """
   Platform billing's payments through `LagrangePayments.Provider`
   (`billing/FR-001`): a hosted checkout that saves a payment method, a
-  charge of a saved method, a payment read, a refund and the provider's
-  notification. Amounts are minor units; nothing here marks anything paid
-  except through `LagrangePayments.Notification`, from the fetched payment.
+  payment read, a refund and the provider's notification. Amounts are
+  minor units; nothing here marks anything paid except through
+  `LagrangePayments.Notification`, from the fetched payment.
 
   The provider is `config :lagrange_billing, Lagrange.Billing.Payments, provider:` when
   set, else the product declaration's `payments` when it is a payments
@@ -62,6 +62,35 @@ defmodule Lagrange.Billing.Payments do
   @doc "The offered provider whose id is `id`, or nil once it is no longer configured."
   @spec offered_provider(String.t() | nil) :: module() | nil
   def offered_provider(id), do: Enum.find(offered(), &(&1.id() == id))
+
+  @type fallback :: :default | :listed
+
+  @doc """
+  The provider for `id`: the offered one with that id, else the first
+  fallback that answers, in order. `:default` is `provider/0`, the release's
+  provider. `:listed` is `LagrangePayments.Provider.fetch/1`, a listed
+  provider even when it is not configured. A nil or empty id skips the
+  offered lookup.
+  """
+  @spec resolve(String.t() | atom() | nil, [fallback()]) :: {:ok, module()} | :none
+  def resolve(id, fallbacks) do
+    id = if is_nil(id), do: "", else: to_string(id)
+    offered = if id == "", do: nil, else: offered_provider(id)
+
+    case offered || Enum.find_value(fallbacks, &fallback(&1, id)) do
+      nil -> :none
+      provider -> {:ok, provider}
+    end
+  end
+
+  defp fallback(:default, _id), do: provider()
+
+  defp fallback(:listed, id) do
+    case Provider.fetch(id) do
+      {:ok, provider} -> provider
+      :error -> nil
+    end
+  end
 
   @doc "Whether `provider` takes `currency`, or a currency the operator has a rate to (`billing/FR-020`)."
   @spec sells?(module(), String.t()) :: boolean()
@@ -140,20 +169,6 @@ defmodule Lagrange.Billing.Payments do
         true ->
           provider.start(order, return_url, Provider.key(order))
       end
-    end
-  end
-
-  @doc "Charges saved `method` off-session under idempotency key `key`."
-  @spec charge(String.t(), Provider.charge(), String.t(), keyword()) ::
-          {:ok, String.t()}
-          | {:requires_action, String.t() | nil, String.t() | nil}
-          | {:declined, String.t()}
-          | {:error, term()}
-  def charge(method, charge, key, opts \\ []) do
-    with {:ok, provider} <- configured(opts) do
-      if Provider.recurring?(provider),
-        do: provider.charge(method, charge, key),
-        else: {:error, :not_recurring}
     end
   end
 

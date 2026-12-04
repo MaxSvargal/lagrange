@@ -272,14 +272,13 @@ defmodule LagrangeAdminWeb.PromptLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="prompt" class="space-y-6" data-subject={@subject}>
         <.link navigate={~p"/agents"} class="link link-hover text-sm text-base-content/70">
@@ -474,7 +473,7 @@ defmodule LagrangeAdminWeb.PromptLive do
           </div>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

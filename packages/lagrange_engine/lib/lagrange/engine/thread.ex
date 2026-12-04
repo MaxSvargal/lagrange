@@ -65,12 +65,12 @@ defmodule Lagrange.Engine.Thread do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
 
-    # ⚠️ NOT `authorize_if(expr(tenant_id == ^context(:tenant_id)))`.
-    #
     # On a create, `tenant_id` is caller input; comparing it with the scope says
-    # nothing about the **project**, and a thread on another tenant's project is
-    # a cross-tenant read of everything its runs produce. The project's owner is
-    # persisted, so a check reads it.
+    # nothing about the **project**. The project's owner is persisted, so a
+    # check reads it.
+    #
+    # ⚠️ NOT `authorize_if(expr(tenant_id == ^context(:tenant_id)))`: a thread on
+    # another tenant's project is a cross-tenant read of everything its runs produce.
     policy action_type(:create) do
       authorize_if(
         {Lagrange.Scope.Checks.OwnsParent,
@@ -220,18 +220,14 @@ defmodule Lagrange.Engine.Thread do
       change(Lagrange.Engine.Changes.ForkFrom)
     end
 
-    # A rename refuses a blank title, and the rule is scoped to `:rename` alone.
+    # `present/1` refuses `nil`, and Ash's `:string` casts `""` to `nil`, so both
+    # are one field-scoped refusal on `:title`. No identity on
+    # `[:project_id, :title]`: Ash would report a duplicate against `project_id`;
+    # duplicate titles stay allowed.
     #
-    # ⚠️ **`:open` must keep accepting an untitled conversation**:
-    # the studio's `create_conversation(scope, project_id, nil)` is supported,
-    # so a resource-level validation would refuse conversations it creates.
-    #
-    # ⚠️ **No identity on `[:project_id, :title]`**: Ash reports a composite
-    # identity's violation against its first field, so a duplicate would be
-    # refused naming `project_id`. Duplicate titles stay allowed.
-    #
-    # `present/1` refuses `nil`, and Ash's `:string` casts `""` to `nil`, so
-    # both are one field-scoped refusal on `:title`.
+    # ⚠️ **`:open` must keep accepting an untitled conversation**: the studio's
+    # `create_conversation(scope, project_id, nil)` is supported, so a
+    # resource-level validation would refuse conversations it creates.
     update :rename do
       description("""
       Sets the title and refuses a blank one. The rule is scoped to this action

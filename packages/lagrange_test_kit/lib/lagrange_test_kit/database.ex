@@ -4,14 +4,20 @@ defmodule LagrangeTestKit.Database do
 
   With no server named, one tuned PostgreSQL per machine runs as the
   `lagrange-test-pg` container: data on tmpfs, durability off, and it stops
-  itself after 30 minutes with no client. A template, named by
+  itself after `LAGRANGE_TEST_PG_IDLE_MINUTES` minutes with no client, 30 when
+  unset and never at `0` (`testing/FR-1498`). A template, named by
   `template_name/1` over the files that define it, is built once under an
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
   process is gone and templates unused for three days.
   `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own, at a sixth
   of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
-  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). Role
+  the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A run
+  claims a free pooled server of the account (`USER`) of its size before it
+  starts one, holds it under an advisory lock, and at its end drops its
+  databases and returns the server with its templates; a pooled server idle for
+  30 minutes stops, and one returned to a pool over `LAGRANGE_TEST_SERVER_POOL`
+  servers, 2 when unset, is removed (`testing/FR-1498`). Role
   setup holds the role lock (`testing/FR-292`). The role a suite connects as is part of
   its template's name (`testing/FR-921`), so two roles on one server get two templates.
   With `roles: [owner: o, app: a]` the migrations run as the owner, which keeps every
@@ -23,6 +29,10 @@ defmodule LagrangeTestKit.Database do
   @shared_name "lagrange-test-pg"
   @server_label "lagrange.test.server"
   @owner_label "lagrange.test.owner"
+  @pool_label "lagrange.test.pool"
+  @account_label "lagrange.test.account"
+  @pool_lock "lagrange_test_pool"
+  @pool_size 2
   @old_server_label "axonn.test.server"
   @old_owner_label "axonn.test.owner"
   @old_worktree_label "axonn.worktree"
@@ -140,19 +150,28 @@ defmodule LagrangeTestKit.Database do
         build = opts[:build] && two_roles(opts[:build], roles, opts[:grants])
         reap(Keyword.get(opts, :live, fn -> MapSet.new([template]) end))
         own? = Keyword.get(opts, :own, env["LAGRANGE_TEST_FRESH_SERVER"] == "1")
-        server = if own?, do: own_server(), else: shared_server()
-        restart = if not own?, do: &shared_server/0
+        restart = if own?, do: fn -> own_server(env) end, else: fn -> shared_server(env) end
+        server = restart.()
         {server, database} = clone_with_retry(server, template, build, name, restart, roles)
         {:run, %{url: url(server.port, database), database: database, server: server}}
     end
   end
 
-  @doc "Drops a run's database, and removes its server when it had one of its own."
+  @doc """
+  Drops a run's database. A server of its own goes back to the pool with its templates, or
+  is removed when the account's pool holds more than its size.
+  """
   @spec close(run()) :: :ok
+  def close(%{server: %{pool: pool} = server}) do
+    clear(server)
+    stop_conn(server)
+    if length(pooled(pool.account)) > pool.size, do: remove_server(server.id)
+    :ok
+  end
+
   def close(%{server: server, database: database}) do
     drop_run_database(server, database)
     stop_conn(server)
-    if server[:own], do: remove_server(server.id)
     :ok
   end
 
@@ -500,10 +519,9 @@ defmodule LagrangeTestKit.Database do
     delete_in_order!(repo, blocked)
   end
 
-  # ⚠️ No query deadline: a committed row another test's open sandbox
-  # transaction has locked (a row it wrote that refers to this tenant) frees
-  # only when that test ends, and the repo's 15 s deadline failed the cleanup
-  # under load (`tcp recv: closed`, 2026-11-05) though nothing was wrong.
+  # ⚠️ No query deadline: a row another test's open sandbox transaction locked
+  # frees only when that test ends, and the repo's 15 s deadline failed the
+  # cleanup under load though nothing was wrong.
   defp deleted?(repo, {sql, params}) do
     case Ecto.Adapters.SQL.query(repo, sql, params, timeout: :infinity) do
       {:ok, _} -> true
@@ -581,37 +599,117 @@ defmodule LagrangeTestKit.Database do
     database
   end
 
-  defp shared_server do
+  defp shared_server(env) do
     case server_state(@shared_name) do
       :running ->
         await_server(@shared_name)
 
       {:exited, _} ->
         docker(["rm", "-f", "-v", @shared_name], &System.cmd/3)
-        start_server_container(@shared_name, [{@server_label, "1"}])
+        start_shared(env)
 
       :unknown ->
-        start_server_container(@shared_name, [{@server_label, "1"}])
+        start_shared(env)
     end
   end
 
-  defp own_server do
-    name = "#{@shared_name}-#{System.pid()}-#{random_suffix()}"
-
-    name
-    |> start_server_container([{@server_label, "own"}, {@owner_label, System.pid()}])
-    |> Map.put(:own, true)
+  defp start_shared(env) do
+    sizes = sizes(false, docker_memory())
+    start_server_container(@shared_name, [{@server_label, "1"}], sizes, env)
   end
 
-  defp start_server_container(name, labels, attempts \\ 3) do
-    case docker(server_args(name, labels, free_port()), &System.cmd/3) do
+  defp own_server(env) do
+    sizes = sizes(true, docker_memory())
+    key = "#{sizes.tmpfs}-#{sizes.shm}-" <> binary_part(sha256(image()), 0, 12)
+    pool = %{account: setting(env, "USER") || "", key: key, size: pool_size(env)}
+    server = Enum.find_value(pooled(pool.account, key), &claim/1) || start_own(pool, sizes, env)
+    Map.put(server, :pool, pool)
+  end
+
+  defp start_own(pool, sizes, env) do
+    name = "#{@shared_name}-#{System.pid()}-#{random_suffix()}"
+    labels = [{@server_label, "pool"}, {@pool_label, pool.key}, {@account_label, pool.account}]
+    server = start_server_container(name, labels, sizes, env)
+    take(server) || own_server(env)
+  end
+
+  defp pool_size(env) do
+    case Integer.parse(setting(env, "LAGRANGE_TEST_SERVER_POOL") || "") do
+      {size, ""} when size >= 0 -> size
+      _ -> @pool_size
+    end
+  end
+
+  defp pooled(account, key \\ nil) do
+    filters =
+      ["label=#{@server_label}=pool", "label=#{@account_label}=#{account}"] ++
+        if(key, do: ["label=#{@pool_label}=#{key}"], else: [])
+
+    case docker(
+           ["ps" | Enum.flat_map(filters, &["--filter", &1])] ++ ["--format", "{{.Names}}"],
+           &System.cmd/3
+         ) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      :error -> []
+    end
+  end
+
+  defp claim(name) do
+    with {:ok, server} <- probe(name, &System.cmd/3) do
+      try do
+        take(server)
+      rescue
+        _ -> release(server)
+      catch
+        :exit, _ -> release(server)
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  defp take(server) do
+    case query!(server, "SELECT pg_try_advisory_lock(hashtext($1))", [@pool_lock]) do
+      %{rows: [[true]]} ->
+        clear(server)
+        server
+
+      _ ->
+        release(server)
+    end
+  end
+
+  defp release(server) do
+    stop_conn(server)
+    nil
+  end
+
+  defp clear(server) do
+    %{rows: rows} =
+      query!(
+        server,
+        "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'"
+      )
+
+    for [name] <- rows, do: query!(server, ~s(DROP DATABASE IF EXISTS "#{name}" WITH \(FORCE\)))
+    :ok
+  rescue
+    _ -> :ok
+  catch
+    :exit, _ -> :ok
+  end
+
+  defp setting(env, key), do: Map.get_lazy(env, key, fn -> System.get_env(key) end)
+
+  defp start_server_container(name, labels, sizes, env, attempts \\ 3) do
+    case docker(server_args(name, labels, free_port(), sizes, env), &System.cmd/3) do
       {:ok, _} ->
         await_server(name)
 
       :error ->
         cond do
           server_state(name) == :running -> await_server(name)
-          attempts > 1 -> start_server_container(name, labels, attempts - 1)
+          attempts > 1 -> start_server_container(name, labels, sizes, env, attempts - 1)
           true -> Mix.raise("`docker run` could not start the test server #{name}")
         end
     end
@@ -624,13 +722,8 @@ defmodule LagrangeTestKit.Database do
     port
   end
 
-  defp server_args(name, labels, port) do
-    own? = Enum.any?(labels, &(&1 == {@server_label, "own"}))
-    server_args(name, labels, port, sizes(own?, docker_memory()))
-  end
-
   @doc false
-  def server_args(name, labels, port, %{tmpfs: tmpfs, shm: shm}) do
+  def server_args(name, labels, port, %{tmpfs: tmpfs, shm: shm}, env \\ %{}) do
     label_args = Enum.flat_map(labels, fn {key, value} -> ["--label", "#{key}=#{value}"] end)
     settings = Enum.flat_map(@settings, &["-c", &1])
 
@@ -649,17 +742,29 @@ defmodule LagrangeTestKit.Database do
         "sh",
         image(),
         "-c",
-        idle_watch() <> "exec docker-entrypoint.sh postgres \"$@\"",
+        idle_watch(idle_minutes(labels, env)) <> "exec docker-entrypoint.sh postgres \"$@\"",
         name
       ] ++ settings
   end
 
-  defp idle_watch do
+  defp idle_minutes(labels, env) do
+    with false <- {@server_label, "pool"} in labels,
+         {minutes, ""} when minutes >= 0 <-
+           Integer.parse(setting(env, "LAGRANGE_TEST_PG_IDLE_MINUTES") || "") do
+      minutes
+    else
+      _ -> @idle_minutes
+    end
+  end
+
+  defp idle_watch(0), do: ""
+
+  defp idle_watch(minutes) do
     """
     (idle=0; while sleep 60; do
       n=$(psql -U postgres -tAc "SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()" 2>/dev/null) || continue
       if [ "$n" = 0 ]; then idle=$((idle + 1)); else idle=0; fi
-      if [ "$idle" -ge #{@idle_minutes} ]; then kill -INT 1; fi
+      if [ "$idle" -ge #{minutes} ]; then kill -INT 1; fi
     done) &
     """
   end
@@ -701,7 +806,7 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  # The entrypoint's init server listens on no TCP address, so only the
+  # ⚠️ The entrypoint's init server listens on no TCP address, so only the
   # final server answers `pg_isready -h 127.0.0.1`.
   defp probe(name, run) do
     with {:ok, _} <- docker(["exec", name, "pg_isready", "-q", "-h", "127.0.0.1"], run),
@@ -1045,7 +1150,7 @@ defmodule LagrangeTestKit.Database do
     end
   end
 
-  # Never raises: it runs in the `after` that holds the suite's exit status.
+  # ⚠️ Never raises: it runs in the `after` that holds the suite's exit status.
   defp docker(args, run) do
     case run.("docker", args, stderr_to_stdout: true) do
       {output, 0} -> {:ok, output}

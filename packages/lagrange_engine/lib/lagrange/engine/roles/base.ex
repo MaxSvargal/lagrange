@@ -330,9 +330,6 @@ defmodule Lagrange.Engine.Roles.Base do
     )
   end
 
-  # The roles declared unimplemented, each with its reason, from the pipeline
-  # declaration, whose verifiers refuse a role with neither a module nor a reason.
-  #
   # ⚠️ Empty is a valid state, not a sign the mechanism is unused.
   @doc "The roles declared unimplemented, mapped to why."
   @spec not_implemented() :: %{optional(atom()) => String.t()}
@@ -462,8 +459,6 @@ defmodule Lagrange.Engine.Roles.Base do
 
   # ⚠️ Ahead of the preconditions: a failed self-check may finish only as
   # `:self_check_failed`, or the stage could never close.
-  #
-  # The role read its plan and declined, so no execution is left to guard.
   defp execute_checked(%Context{stage: %Stage{self_check: :failed}}),
     do: {:refused, :self_check_failed}
 
@@ -474,10 +469,6 @@ defmodule Lagrange.Engine.Roles.Base do
   # --- the two idempotent steps ---------------------------------------------
 
   # ⚠️ A closed stage re-emits nothing, so this clause comes first.
-  #
-  # A stage still advancing re-emits its `:plan`, keyed `{run_id, stage_id}`
-  # and merged by replacement, so the reader sees the current plan and the
-  # stage row is untouched.
   defp ensure_plan(%Context{stage: %Stage{outcome: outcome}} = context)
        when not is_nil(outcome) do
     {:ok, context}
@@ -516,14 +507,10 @@ defmodule Lagrange.Engine.Roles.Base do
     end
   end
 
-  # The plan itself, and nothing said about it.
-  #
   # ⚠️ No summary here: `ensure_plan/1` emits it as the run's own prose, and the
   # run's words stay distinct from the platform's.
   defp plan_payload(plan), do: %{plan: plan}
 
-  # A stage says what it is about to do and what it did, as prose.
-  #
   # ⚠️ The statement, not the reply: the decoded map is serialization, not a
   # thing the run said. Absent rather than empty when the role wrote none.
   defp emit_statement(%Context{} = context, statement, phase)

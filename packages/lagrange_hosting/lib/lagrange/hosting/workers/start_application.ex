@@ -16,10 +16,14 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
 
   alias Lagrange.Hosting.ApplicationLiveness
   alias Lagrange.Hosting.SandboxRecord
+  alias Lagrange.Hosting.Wakes
 
-  @spec request(String.t(), non_neg_integer()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def request(sandbox_id, priority) do
-    %{"sandbox_id" => sandbox_id}
+  @doc "Queues the start; `wake` is the `Lagrange.Hosting.Wakes` a request's cold start carries."
+  @spec request(String.t(), non_neg_integer(), Wakes.wake() | nil) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
+  def request(sandbox_id, priority, wake \\ nil) do
+    %{"sandbox_id" => sandbox_id, "wake" => wake}
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
     |> new(priority: priority)
     |> Oban.insert()
   end
@@ -28,16 +32,23 @@ defmodule Lagrange.Hosting.Workers.StartApplication do
   def perform(%Oban.Job{args: %{"sandbox_id" => sandbox_id}} = job) do
     case Ash.get(SandboxRecord, sandbox_id, authorize?: false) do
       {:ok, %{state: :running} = record} ->
-        Lagrange.Hosting.StartGate.run(job, :application, fn -> start(record) end)
+        Lagrange.Hosting.StartGate.run(job, :application, fn -> start(record, job) end)
 
       _stopped_or_gone ->
         :ok
     end
   end
 
-  defp start(record) do
-    with {:error, reason} <- ApplicationLiveness.start(record) do
-      Logger.warning("sandbox #{record.id}: the application start failed: #{inspect(reason)}")
+  defp start(record, job) do
+    case ApplicationLiveness.start(record) do
+      :ok ->
+        Wakes.ready(record, job.args["wake"], job.attempt)
+
+      {:error, reason} ->
+        Logger.warning("sandbox #{record.id}: the application start failed: #{inspect(reason)}")
+
+      _nothing_built ->
+        :ok
     end
 
     :ok

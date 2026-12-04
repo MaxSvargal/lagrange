@@ -2,36 +2,12 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   @moduledoc """
   Writes the platform's runtime routes to the edge proxy's admin API.
 
-  Both of the failures this module exists to avoid are silent: the admin
-  API returns `200`, the route is present and correct, and the request
-  still goes somewhere else.
+  The admin API is reached over a unix socket, never a TCP port: a tenant reaching a
+  TCP admin bind could point another tenant's hostname at itself.
 
-  The admin API is reached over a unix socket, never a TCP port. Not a
-  hardening preference -- a TCP admin bind is a cross-tenant compromise
-  path, since the proxy must attach to a sandbox's network to reach its
-  server, making any TCP listener it holds reachable from tenant code.
-  The admin API is a full configuration-rewrite capability, so a tenant
-  reaching it could point another tenant's hostname at itself.
-
-  Caddy matches routes in order and stops at the first match, and the
-  Caddyfile's catch-all is already in that list, so an appended route is
-  never reached -- it would answer `200 OK` while the request still gets
-  the catch-all's response. That is why the whole route set is replaced
-  in one write: every platform route is a top-level route, `@id`
-  `<product>-route-<host>`, and `replace_routes/2` writes the server back
-  with the new set at the front in place of the old, so there is no
-  instant in which a hostname kept across the write is unrouted.
-
-  Routes stay top-level, never nested inside one subroute: Caddy's
-  per-host metrics would count such a host as `_other`, so
-  `Lagrange.Hosting.Routing.CaddyMetrics` would see no app's activity and idle-stop
-  would stop apps in use.
-
-  The set is replaced, never inserted beside the existing one: inserting
-  at an index while a route with that `@id` already exists leaves two
-  routes with one `@id`, and Caddy rejects the entire configuration with
-  `400`, taking down routing for every tenant. The same rule is why
-  `route_set/1` keeps every `@id` distinct.
+  Every platform route is a top-level route, `@id` `<product>-route-<host>`, and
+  `replace_routes/2` writes the whole set in one write, at the front of the server's
+  routes in place of the old; `route_set/1` keeps every `@id` distinct.
   """
   @moduledoc tier: :public
   require Logger
@@ -114,6 +90,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
           is_binary(Map.get(route, :upstream)),
           do: hostname
 
+    hosts = Enum.sort(hosts)
+
     fallback =
       if hosts != [] and upstreams != [], do: [fallback_route(hosts, upstreams)], else: []
 
@@ -169,12 +147,14 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   reached. Every `@id` must be distinct, or Caddy rejects the whole
   write: one entry per hostname (the first kept), and a numeric suffix
   where two hostnames map to one `route_id/1` (`a-b.example` and
-  `a.b.example`).
+  `a.b.example`). Hostnames are written in order, so a source read in
+  another order writes nothing new (`routing/FR-060/S4`).
   """
   @spec route_set([map()]) :: [map()]
   def route_set(routes) do
     routes
     |> Enum.uniq_by(& &1.hostname)
+    |> Enum.sort_by(& &1.hostname)
     |> Enum.flat_map(&legs/1)
     |> Enum.map_reduce(MapSet.new(), fn {base, hostname, upstream, crawler_file}, taken ->
       id = distinct_id(base, taken, 1)
@@ -310,7 +290,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
       "@id" => id,
       "match" => [%{"host" => [hostname]}],
       "handle" => [proxy_handler(upstream)],
-      # Stop after this route. Without it a later matching route could also run.
       "terminal" => true
     }
   end
@@ -338,9 +317,8 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
     }
   end
 
-  # `static_response` is also the handler label `Lagrange.Hosting.Routing.CaddyMetrics`
-  # excludes from a host's activity: a request the edge answered from this text
-  # reached no sandbox and must not keep one running.
+  # ⚠️ `static_response` is the handler label `Lagrange.Hosting.Routing.CaddyMetrics`
+  # excludes from activity: a request answered here must not keep a sandbox running.
   defp crawler_handler(crawler_file) do
     %{
       "handler" => "static_response",
@@ -356,9 +334,6 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
 
     # ⚠️ `:unix_socket` is a `Finch.build/5` option, not a URL scheme:
     # `http+unix://` is valid only as a pool key and raises in `build/5`.
-    #
-    # The host in the URL is never resolved: the socket path is the
-    # transport, which keeps the admin API off the network entirely.
     method
     |> Finch.build("http://caddy-admin" <> path, headers, encoded, unix_socket: socket_path(opts))
     |> Finch.request(finch_name(opts), receive_timeout: timeout(opts))

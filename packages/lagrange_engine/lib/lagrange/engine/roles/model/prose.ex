@@ -1,59 +1,44 @@
 defmodule Lagrange.Engine.Roles.Model.Prose do
   @moduledoc """
   The chat's half of the delta source: `stream_event` text deltas in,
-  `:model_output` rows out.
-
-  `Lagrange.Engine.Harness.block_deltas/1` also feeds
-  a product's fan-out port. The transcript is built from the deltas, never from
-  a whole-message reply.
+  `:model_output` rows out. The transcript is built from the deltas, never
+  from a whole-message reply; `Lagrange.Engine.Harness.block_deltas/1` also
+  feeds a product's fan-out port.
 
   ## Buffered, because a row per delta is a row per token
 
   Deltas accumulate in the port-driving process and flush on whichever comes
   first: `flush_bytes/0` bytes buffered, or `flush_after_ms/0` milliseconds
-  since the last flush. The clock is `Lagrange.Engine.Clock.monotonic_time/1` compared
-  inline, so there is no timer to leak.
-
-  ## Every streaming producer writes through this buffer (`agents/FR-432`)
-
+  since the last flush, compared inline on
+  `Lagrange.Engine.Clock.monotonic_time/1`, so there is no timer to leak.
+  Every streaming producer writes through this buffer (`agents/FR-432`):
   `buffer_text/5` holds another producer's text under its own key, on the same
   flush rule, and `flush/4` writes its tail with the rest.
 
-  ## The tail is flushed when the invocation ends
+  ## ⚠️ The tail flush must not raise, and whitespace is not empty
 
-  ⚠️ `flush/3` runs from `Lagrange.Engine.Roles.Model.Transcript.streaming/3`'s
-  `after`, and nothing else completes a row, so it runs on the crash-unwind
-  path too and must not raise.
-
-  ## ⚠️ An empty buffer emits nothing, and whitespace is not empty
-
-  `Lagrange.Engine.RunEvent.Validations.TranscriptPayload` refuses an empty
-  `text`, so the producer emits nothing for an empty buffer.
-  The test is `buffer != ""`, never a trim: a newline is content.
+  `flush/3` runs from `Lagrange.Engine.Roles.Model.Transcript.streaming/3`'s
+  `after`, on the crash-unwind path too. An empty buffer emits nothing
+  (`Lagrange.Engine.RunEvent.Validations.TranscriptPayload` refuses an empty
+  `text`); the test is `buffer != ""`, never a trim: a newline is content.
 
   ## A label line is held until the next block says what it is
 
-  A `"text"` block's unfinished last line, when it starts `"» "`, is held back. If the next
-  block is a `tool_use`, the line is that call's label (`agents/FR-308`): it is
-  dropped from the prose and left as `:pending_label` for
-  `Lagrange.Engine.Roles.Model.ToolCalls`. Any other next block, or the end of the
-  invocation, releases it as prose. Text is followed even when the call carries
-  no `"text"` block, so a structured call's labels are read too. Every block
-  start, and every whole `assistant` message, flushes every block's buffer
-  before the rows that event writes: a backend that streams no block starts
-  still ends its prose before its tool calls. For such a backend a delta whose
-  `index` differs from the last one's starts a block, as a block start would.
+  A `"text"` block's unfinished last line starting `"» "` is held back, and
+  text is followed even in a call with no `"text"` block, so a structured
+  call's labels are read too. If the next block is a `tool_use`, it is
+  that call's label (`agents/FR-308`), left as `:pending_label` for
+  `Lagrange.Engine.Roles.Model.ToolCalls`; any other next block, or the end
+  of the invocation, releases it as prose. Every block start and every whole
+  `assistant` message flushes every block's buffer first; for a backend that
+  streams no block starts, a delta whose `index` differs from the last one's
+  starts a block.
 
-  ## ⚠️ This accumulates no usage, and reads nothing but the deltas
+  ## ⚠️ This accumulates no usage, and cannot fail the run it describes
 
-  `message_delta` usage is a running total, so a callback summing it
-  double-counts; usage stays `Lagrange.ModelAccess.Cli`'s to read.
-
-  ## ⚠️ It cannot fail the run it is describing
-
-  `Lagrange.ModelAccess.Cli.Stream.emit/2` reaps the child of a raising callback,
-  so every path here ends `:ok` and logs, as
-  `Lagrange.Engine.Roles.Model.ToolCalls.absorb/3` does.
+  `message_delta` usage is a running total, so usage stays
+  `Lagrange.ModelAccess.Cli`'s to read. `Lagrange.ModelAccess.Cli.Stream.emit/2`
+  reaps the child of a raising callback, so every path here ends `:ok` and logs.
   """
   @moduledoc tier: :internal
 

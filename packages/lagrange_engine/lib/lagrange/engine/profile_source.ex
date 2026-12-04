@@ -8,6 +8,8 @@ defmodule Lagrange.Engine.ProfileSource do
   """
   @moduledoc tier: :extension
 
+  alias Lagrange.Engine.Pipelines
+
   @doc "The turns a method stage may take, which is also the ceiling any layer may give it."
   @callback max_turns() :: pos_integer()
 
@@ -18,4 +20,15 @@ defmodule Lagrange.Engine.ProfileSource do
   @callback effort(subject :: String.t()) :: keyword()
 
   @optional_callbacks max_turns: 0, tools: 0, effort: 1
+  @doc false
+  @spec max_turns(module() | nil) :: pos_integer() | nil
+  def max_turns(seam), do: Pipelines.call(seam, :max_turns, [], nil)
+
+  @doc false
+  @spec tools(module() | nil) :: [String.t()] | :default
+  def tools(seam), do: Pipelines.call(seam, :tools, [], :default)
+
+  @doc false
+  @spec effort(module() | nil, String.t()) :: keyword()
+  def effort(seam, subject), do: Pipelines.call(seam, :effort, [subject], [])
 end

@@ -2,13 +2,24 @@ defmodule Gatehouse.EventsTest do
   use ExUnit.Case, async: true
 
   # protects: verification/FR-1127, every recorded gate outcome carries the
-  # lane's context in one event envelope beside the catch ledger
+  # lane's context in one event envelope beside the catch ledger;
+  # verification/FR-1184, a step event carries the tree its run's ledger records
 
   import Gatehouse.GitFixture
 
-  alias Gatehouse.{Catches, Events, Gates, Step}
+  alias Gatehouse.{Catches, Config, Events, Gates, Step}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  defmodule TreeGate do
+    @moduledoc false
+    def steps(_gate) do
+      [
+        %Gatehouse.Step{name: "format", run: fn _ -> :ok end, fix: {:edit, "x"}},
+        %Gatehouse.Step{name: "credo", run: fn _ -> Mix.raise("bad") end, fix: {:edit, "x"}}
+      ]
+    end
+  end
 
   @lane_file %{
     "change" => "x",
@@ -124,6 +135,28 @@ defmodule Gatehouse.EventsTest do
            }
 
     assert length(events(lane, "gate_step")) == 2
+  end
+
+  @tag subject: "verification/FR-1184/S4"
+  test "a gate step carries the tree its run's ledger records", %{lane: lane} do
+    Config.put_scoped(:root, lane)
+
+    assert_raise Mix.Error, fn ->
+      Gates.main(:nightly, [gates: TreeGate], free: 40 * 1024 * 1024 * 1024)
+    end
+
+    assert [["format", tree | _]] =
+             Gates.ledger(:nightly, lane)
+             |> File.read!()
+             |> String.split("\n", trim: true)
+             |> Enum.map(&String.split(&1, "\t"))
+
+    assert tree =~ ~r/\A[0-9a-f]{40,64}\z/
+
+    steps =
+      for %{"data" => data} <- events(lane, "gate_step"), into: %{}, do: {data["step"], data}
+
+    assert %{"format" => %{"tree" => ^tree}, "credo" => %{"tree" => ^tree}} = steps
   end
 
   @tag subject: "verification/FR-1127/context-command"

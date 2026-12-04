@@ -6,7 +6,7 @@ Three gaps on the dev server loop host went unseen for days on
 - `Lagrange.Loop.Slot.wait/3` recurses with the `pool` map it was given
   (`packages/lagrange_loop/lib/lagrange/loop/slot.ex`), and the runner
   builds that map once from `HostProfile.pool/1` at loop start
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:224`). A `slots:` raised by a converge reaches only loops
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:231`). A `slots:` raised by a converge reaches only loops
   that start after it. `Worktree.slotted/5` passes no `:waiting`
   callback from the runner, so a waiting loop records no event and the
   stall item of `coding-loop/FR-272` does not fire, because the loop is
@@ -104,10 +104,11 @@ commit, and `git diff --name-only` for the roles.
 ### D6: thresholds sit in the health keyword
 
 `Lagrange.Loop.Config`'s `@health` list gains `slot_wait_minutes: 30`,
-`steward_silent_minutes: nil` (nil means six times the profile's period)
-and `converge_hours: 24`. `nil` given by the operator turns an item off,
-the same as `stall_minutes: nil`; the steward default is resolved before
-that check.
+`steward_silent_minutes: nil` and `converge_hours: 24`. For
+`steward_silent_minutes`, `nil`, given by the operator or left as the
+default, means six times the profile's period; the item is off only
+while the profile names no steward. For the other two, `nil` given by
+the operator turns the item off, the same as `stall_minutes: nil`.
 
 ## Risks / Trade-offs
 
@@ -229,7 +230,7 @@ Third: the `slot_wait` item suggests the size the host profile allows.
 ### Grounding
 
 Read on `origin/main` at `b335cd8f8`: `slot.ex`, `worktree.ex:68`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:215-230`, `host_profile.ex:253`, `inbox.ex:300`,
-`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:135`,
-`roles/loop_host/tasks/main.yml:80-86`, `tasks/steward_checkout.yml`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:222-237`, `host_profile.ex:290`, `inbox.ex:351`,
+`packages/lagrange_loop/lib/lagrange/loop/tasks.ex:61`, `steward.ex:40-110`, `packages/lagrange_loop/lib/lagrange/loop/config.ex:104`,
+`roles/loop_host/tasks/main.yml:116-122`, `tasks/steward_checkout.yml`,
 `templates/lagrange-steward.service.j2`, `templates/host_profile.exs.j2`.

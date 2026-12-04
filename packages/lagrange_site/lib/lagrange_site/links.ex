@@ -86,8 +86,6 @@ defmodule LagrangeSite.Links do
       else: name
   end
 
-  # --- fetching ----------------------------------------------------------------
-
   defp normalise(url) when is_binary(url), do: normalise(%{url: url})
 
   defp normalise(link) when is_map(link) do
@@ -150,8 +148,6 @@ defmodule LagrangeSite.Links do
   defp title("# " <> rest), do: rest |> String.split("\n", parts: 2) |> hd()
   defp title(_text), do: nil
 
-  # --- writing -----------------------------------------------------------------
-
   defp write({link, {:ok, {text, title}}}, taken, into) do
     name = file_name(link.url, taken)
     path = Path.join("source", name)
@@ -192,8 +188,6 @@ defmodule LagrangeSite.Links do
       {:ok, file}
     end
   end
-
-  # --- names -------------------------------------------------------------------
 
   # The base cut so that base <> suffix <> ".md" is at most @max_name.
   defp fit(base, suffix) do

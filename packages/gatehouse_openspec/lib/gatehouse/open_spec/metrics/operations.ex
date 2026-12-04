@@ -38,8 +38,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Operations do
     end)
   end
 
-  # Each item's last state up to the window's end; open ones aged from
-  # their last `opened`.
   defp person_items(ctx) do
     open =
       for %{"kind" => "person_item", "data" => %{"item" => item, "state" => state}} = e <-
@@ -110,8 +108,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Operations do
     }
   end
 
-  # A lane whose review blocked nothing and whose next gate run failed or
-  # whose next landing came back.
   defp missed?(events, reviews, lane) do
     mine = Enum.filter(reviews, &(&1["lane"] == lane))
     last = List.last(mine)["id"]
@@ -124,7 +120,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Operations do
   defp next_outcome(events, lane),
     do: Enum.find(events, &(&1["lane"] == lane and &1["kind"] in ~w(gate_run land)))
 
-  # A blocking `review_finding`, or a `review` that counted blocking ones.
   defp blocking?(%{"data" => %{"blocking" => true}}), do: true
   defp blocking?(%{"data" => %{"blocking" => n}}) when is_integer(n), do: n > 0
   defp blocking?(_event), do: false

@@ -11,7 +11,8 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
       %{resolution: resolution, points: :persistent_term.get({__MODULE__, test}, [])}
     end
 
-    {:ok, assign(socket, reader: reader, unit: session["unit"])}
+    {:ok,
+     assign(socket, reader: reader, scale: session["scale"], range: session["range"] || 3600)}
   end
 
   @impl Phoenix.LiveView
@@ -27,8 +28,8 @@ defmodule LagrangeConsoleWeb.Test.ChartLive do
       module={LagrangeConsoleWeb.Chart}
       id="cpu"
       title="dev1 CPU"
-      reader={@reader}
-      unit={@unit}
+      range={@range}
+      series={[%{name: "cpu", reader: @reader, scale: @scale}]}
     />
     """
   end

@@ -110,3 +110,53 @@ The checker SHALL raise an alert and run its heal when:
 - **GIVEN** a week of fake events with one bridge run and 95 % of incidents healed without a person
 - **WHEN** `vitals --week` runs
 - **THEN** the output names the clause "no bridge script ran" as not met with the count 1, and the clause "90 % healed without a person" as met with 95 %
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-031` — a stream that spends without converging is paused
+
+Over the last `cost_window` (default 10) task runs of a stream that converged or parked for their own cause (`coding-loop/FR-442`), the loop SHALL hold the stream when the median tokens per converged task exceeds `cost_ceiling`; a park on a dependency, a person, a machine, the host (`coding-loop/FR-499`) or the base (`coding-loop/FR-629`) and a task skipped by `coding-loop/FR-235` or `coding-loop/FR-443` SHALL take no place in the window. A change with no `stream:` SHALL be a stream of its own, and `cost_ceiling` SHALL have no default; unset, nothing is held. When the share of own parks exceeds `park_ceiling` (default 0.3), the loop SHALL open one fix item `stream:park:<name>` for the stream naming the share and its ceiling (`coding-loop/FR-1958`), SHALL place no hold and SHALL keep starting every change of the stream. A cost breach SHALL place `stream:<name>`; the hold (`coding-loop/FR-011`) SHALL name the number and its ceiling, and the watch SHALL start nothing it holds except the probe of `coding-loop/FR-498`. Only a converged probe, a reread under `coding-loop/FR-499`, `resume --stream NAME` or `resume --change NAME` SHALL lift the hold, and a lift SHALL start the window afresh. The placing and the lift SHALL be seen as `coding-loop/FR-445` and `coding-loop/FR-500` state.
+
+#### Scenario: an expensive stream {#coding-loop/FR-031/S1}
+- **GIVEN** `cost_ceiling: 400000` and a stream whose last ten converged tasks have a median of 520000 tokens
+- **WHEN** the watch reads the base
+- **THEN** the stream is held naming 520000 and 400000, and other streams still start
+
+#### Scenario: a stream that parks {#coding-loop/FR-031/S2}
+- **GIVEN** a stream of changes A, B and C whose last ten task runs hold four own parks, two of A, one of B and one of C
+- **WHEN** the watch reads the base
+- **THEN** no hold is placed, one fix item `stream:park:<name>` names 0.4 and 0.3, and A, B and C still start
+
+#### Scenario: no ceiling {#coding-loop/FR-031/S3}
+- **GIVEN** no `cost_ceiling` and a change with no `stream:` whose last ten converged tasks used 900000 tokens each
+- **WHEN** the watch reads the base
+- **THEN** nothing is held
+
+#### Scenario: parks on a machine and a dependency are not counted {#coding-loop/FR-031/S4}
+- **GIVEN** a stream whose last 14 ended task runs are 8 converged runs, 4 parks with cause `machine` and 2 parks with cause `dependency`
+- **WHEN** the watch reads the base
+- **THEN** nothing is held and no fix item is opened, because the window holds 8 runs, fewer than `cost_window`
+
+#### Scenario: one change at fault holds nothing {#coding-loop/FR-031/S5}
+- **GIVEN** a stream of changes A and B whose last ten task runs hold four own parks, all of A
+- **WHEN** the watch reads the base
+- **THEN** no hold `breaker:A` or `stream:<name>` is placed, one fix item `stream:park:<name>` names 0.4 and 0.3, and A and B still start
+
+#### Scenario: a cooled-off hold is probed, not lifted {#coding-loop/FR-031/S6}
+- **GIVEN** a hold `stream:core` placed by the cost ceiling with `breaker_hold: 2h` and a clock moved 2 hours and 1 minute on
+- **WHEN** the watch ticks
+- **THEN** the hold is still active, and exactly one task run of `core` starts, as its probe
+
+### Requirement: `coding-loop/FR-1944` - only a coder's park counts toward a stream's park share
+
+The stream breaker (`coding-loop/FR-031`) SHALL count in its window only converged tasks and the parks a coder caused. A harness fault, and a verdict whose run kind is other than `agent`, whose data names `environment`, `blocked_kind` or `hold`, whose verdict is `held`, or whose ask is the runner's `the base ...` or `the machine ...` ask, SHALL leave the window and its size.
+
+#### Scenario: machine parks never count {#coding-loop/FR-1944/S1}
+- **GIVEN** a stream with 6 converged tasks, a harness fault and six machine or wait parks
+- **WHEN** the watch ticks
+- **THEN** the stream is not held, no fix item is opened, and its change starts
+
+#### Scenario: four coder parks of ten open a fix item {#coding-loop/FR-1944/S2}
+- **GIVEN** a stream with 6 converged tasks, a harness fault and 4 coder parks
+- **WHEN** the watch ticks
+- **THEN** the stream is not held, its change starts, and one fix item `stream:park:<name>` names 0.4 of its last 10 tasks

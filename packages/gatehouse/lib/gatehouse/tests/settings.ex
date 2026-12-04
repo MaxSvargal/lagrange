@@ -1,4 +1,5 @@
 defmodule Gatehouse.Tests.Settings do
+  # lint.comments:long
   @moduledoc """
   The `tests:` section of `.gatehouse.exs`, compiled: which files are
   sources, tests and globals, how deep a test's own app directory sits, the
@@ -14,47 +15,39 @@ defmodule Gatehouse.Tests.Settings do
   item a step's cut makes, its seconds the smallest lane prediction a
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
   `merge_floor:` (seconds, none) replaces the measured floor of
-  `testing/FR-1331`; `admission_window:` (5) is how many idle readings the
+  `testing/FR-1331`; `long_pole:` (0.5, 0 off) is the share of a step's
+  predicted wall time from which an item starts first (`testing/FR-1360`);
+  `admission_window:` (5) is how many idle readings the
   lane pool averages (`testing/FR-1305`). `fixture_builders:`
   (`[{module, function}]`, none) names the builders a `setup` that ignores
   its context may not call, read by `LagrangeGen.TestHygiene`'s
   `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
-  reach (`testing/FR-1296`, SCR-005 of `select-tests-by-the-functions-they-reach`).
+  reach (`testing/FR-1296`).
 
   `scenario_tags:` (`[:scenario]`) names the tags that carry a test's scenario ids
   and `scenario_results:` (none) the JSON file `LagrangeTestKit.ScenarioReport`
-  merges each run's latest result per scenario into (`testing/FR-1508`); neither
+  merges each run's latest result per scenario into (`testing/FR-1536`); neither
   changes a test's key.
 
-  `partitions:` (`:auto`) is how many partitions a full run (`mix
-  gatehouse.lanes` with no arguments) splits each `:partitioned` lane into,
-  a positive integer or `:auto` (`testing/FR-1418`). The lane table's
-  `partitions/0` and then `GATEHOUSE_TEST_PARTITIONS` come before it; `:auto`
-  is the seat's CPUs (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy
-  seats (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2
-  and 8. The count is fixed when the lanes are built; how many run at once
-  stays the lane pool's. `1` runs the lane unsplit. It keys no test.
+  `partitions:` (`:auto`, or a positive integer; `1` runs unsplit) is how
+  many partitions a full run (`mix gatehouse.lanes` with no arguments) splits
+  each `:partitioned` lane into (`testing/FR-1418`), after the lane table's
+  `partitions/0` and `GATEHOUSE_TEST_PARTITIONS`. `:auto` is the seat's CPUs
+  (`Gatehouse.HeavyRun.Seat.cpus/0`) over the host's heavy seats
+  (`GATEHOUSE_HOST_HEAVY_RUNS`, else the product's), held between 2 and 8.
+  It keys no test. Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` the lane
+  pool resized it to (`testing/FR-1419`); a pinned `cases/0` total is spread
+  over a full run's partitions. The pool holds a further lane while the
+  seat's five-minute load is at or over its ceiling (`testing/FR-1420`). A
+  full run prints each lane's and partition's totals and a red partition's
+  rerun command (`testing/FR-1421`).
 
-  Every lane starts with `GATEHOUSE_LANE_CASES`, the `--max-cases` it runs
-  after the lane pool admitted and resized it (`testing/FR-1419`); a pinned
-  `cases/0` total is spread over a full run's partitions. The pool holds a
-  further lane while the seat's five-minute load is at or over its ceiling
-  and always starts the first (`testing/FR-1420`). A full run prints each
-  lane's totals, a partition's own, one line per partitioned lane and a red
-  partition's rerun command (`testing/FR-1421`).
-
-  A product that splits its suite this way:
-
-  1. Sizes its test database pool from `GATEHOUSE_LANE_CASES` (falling back
-     to its own figure outside Gatehouse), then drops `cases/0` from its lane
-     table, so the live pool sizes each partition.
-  2. Declares `partitions: N` here when `:auto` does not fit its host.
-  3. Keeps one test database per partition (`MIX_TEST_PARTITION` in its
-     name), created and migrated by its `mix test` alias.
-  4. Keeps moving `async: false` files to async: the slowest partition is
-     bounded by its share of the sync files.
+  A product that splits its suite this way sizes its test database pool from
+  `GATEHOUSE_LANE_CASES`, drops `cases/0` from its lane table, and keeps one
+  test database per partition (`MIX_TEST_PARTITION` in its name).
   """
+  @moduledoc tier: :extension
 
   defstruct [
     :root,
@@ -67,6 +60,7 @@ defmodule Gatehouse.Tests.Settings do
     :tree,
     :walk,
     :digest,
+    declared_globals: [],
     app_depth: 0,
     serial_tags: [],
     ports: nil,
@@ -80,6 +74,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
     partitions: :auto,
@@ -97,7 +92,7 @@ defmodule Gatehouse.Tests.Settings do
     sources: ["{lib,test}/**/*.ex", "test/support/**/*.exs"],
     tests: ["test/**/*_test.exs"],
     exclude: [],
-    globals: ["mix.lock", "config/**"],
+    globals: ["config/**"],
     app_depth: 0,
     serial_tags: [],
     shared_tags: [],
@@ -115,6 +110,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
     fixture_builders: [],
@@ -152,6 +148,8 @@ defmodule Gatehouse.Tests.Settings do
       test: Gatehouse.Glob.to_regex(section[:tests]),
       exclude: Gatehouse.Glob.to_regex(section[:exclude]),
       global: Gatehouse.Glob.to_regex(section[:globals]),
+      declared_globals:
+        Enum.reject(section[:globals], &String.contains?(&1, ["*", "?", "{", "["])),
       serial: tag_regex(section[:serial_tags], :exact),
       shared: shared_regex(section[:shared_tags], section[:machine_shared]),
       tree: ~r/@moduletag\s*\(?\s*closure:\s*:tree\b/,
@@ -170,6 +168,7 @@ defmodule Gatehouse.Tests.Settings do
       targets: section[:targets],
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
       merge_floor: section[:merge_floor],
+      long_pole: long_pole!(section[:long_pole]),
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
       partitions: partitions!(section[:partitions]),
@@ -184,11 +183,17 @@ defmodule Gatehouse.Tests.Settings do
   @doc "Whether `path` is a test file."
   def test?(s, path), do: Regex.match?(s.test, path) and not Regex.match?(s.exclude, path)
 
-  @doc "Whether `path` is a global: its change selects every test."
-  def global?(s, path), do: Regex.match?(s.global, path)
+  @doc """
+  Whether `path` is a global: its change selects every test and its bytes
+  are in every key. A lock file never is (`testing/FR-1501`).
+  """
+  def global?(s, path), do: Regex.match?(s.global, path) and not lock?(path)
 
-  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs` or a global."
-  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path)
+  @doc "Whether `path` is a `mix.lock`: its change selects by the dependencies it changed (`testing/FR-1494`)."
+  def lock?(path), do: Path.basename(path) == "mix.lock"
+
+  @doc "Whether a change to `path` runs every gate step whole: `.gatehouse.exs`, a global or a lock."
+  def whole?(s, path), do: path == ".gatehouse.exs" or global?(s, path) or lock?(path)
 
   @doc "The app directory a test file runs in, `\"\"` for a single project."
   def app_dir(s, test), do: s |> app_parts(test) |> join()
@@ -217,13 +222,21 @@ defmodule Gatehouse.Tests.Settings do
           "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
   end
 
-  # The queue's sizing settings, a full run's partition count and the hygiene
+  defp long_pole!(share) when is_number(share) and share >= 0, do: share / 1
+
+  defp long_pole!(other) do
+    raise ArgumentError,
+          "tests: [long_pole:] must be a number of at least 0, got: #{inspect(other)}"
+  end
+
+  # The queue's sizing and order settings, a full run's partition count and the hygiene
   # builders run the same tests, so they leave every key as it was: they are
   # dropped before the defaults fill in, since `Keyword.validate!/2` orders
   # the section by which keys were given.
   @unkeyed [
     :item_floor,
     :merge_floor,
+    :long_pole,
     :admission_window,
     :fixture_builders,
     :partitions,

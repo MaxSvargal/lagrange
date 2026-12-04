@@ -533,11 +533,125 @@ Each reconciliation SHALL set a gateway's reserved memory to the sum of its acti
 - **WHEN** reconciliation runs
 - **THEN** the gateway reserves 1536 MB and a warning names the 2292 MB corrected
 
+### Requirement: `sandbox/FR-337` — a gateway-client sandbox is placed on a remote gateway first
+
+A sandbox launched through a host's gateway SHALL be placed on an available
+remote gateway whose link has answered, the one with the most free memory,
+and on the platform host's own gateway only when no remote gateway has room
+for it. When no gateway has room, idle sandboxes SHALL be stopped on the
+remote gateways first, as `sandbox/FR-325` orders them, and on the platform
+host only when that freed no room. A remote gateway whose link has not
+answered SHALL take no placement. A sandbox running in the platform node's
+own host SHALL be placed on the platform host's gateway only. Every request
+about a sandbox SHALL reach the gateway its placement names.
+
+#### Scenario: remote while it has room, then local {#sandbox/FR-337/S1}
+- **GIVEN** a remote gateway with room for two sandboxes, its link answered, and a platform gateway with room for three
+- **WHEN** three gateway-client sandboxes start
+- **THEN** the first two are placed on the remote gateway and the third on the platform gateway
+
+#### Scenario: eviction follows the same order {#sandbox/FR-337/S2}
+- **GIVEN** both gateways full, the remote one of idle previews or of busy ones, the platform one of idle previews
+- **WHEN** a gateway-client sandbox starts
+- **THEN** with idle previews on the remote gateway, one of them is stopped and the start is placed there, and nothing on the platform gateway is stopped
+- **AND** with only busy sandboxes on the remote gateway, an idle preview on the platform gateway is stopped and the start is placed there
+
+#### Scenario: no placement before the link answers {#sandbox/FR-337/S3}
+- **GIVEN** a remote gateway with room whose link has not answered
+- **WHEN** a gateway-client sandbox starts
+- **THEN** it is placed on the platform gateway
+
+### Requirement: `sandbox/FR-338` — a remote sandbox's service answers at its gateway's link address
+
+The address the platform records and routes to for a sandbox placed on a
+remote gateway SHALL name that gateway's address on the private link in
+place of loopback, with the same port. The gateway host SHALL forward those
+ports from the link to its loopback, for the platform's link addresses only.
+
+#### Scenario: the address names the link {#sandbox/FR-338/S1}
+- **GIVEN** a sandbox placed on the remote gateway reached at `acme-gw@10.77.0.2`, and one on the platform gateway
+- **WHEN** each one's service address is answered as `127.0.0.1:41000`
+- **THEN** the remote one is recorded as `10.77.0.2:41000` and the local one as `127.0.0.1:41000`
+
+### Requirement: `sandbox/FR-339` — a remote gateway runs its own gateway over the platform's workspace
+
+A remote gateway host SHALL run the ex_sandbox gateway release the platform
+locks, as its gateway account, with the platform's workspace root bound at
+the same path into that unit alone. The workspace SHALL reach it over the
+private link only, exported to that host's link address alone, every request
+acting as the platform account. The gateway account's subordinate id range
+SHALL equal the platform account's, and no other account on the gateway host
+SHALL hold ids in it. The platform host's own gateway unit SHALL bind nothing.
+
+#### Scenario: the remote unit binds the workspace, the platform's binds nothing {#sandbox/FR-339/S1}
+- **GIVEN** the gateway unit rendered for the platform host and for a remote gateway account `acme-gw`
+- **WHEN** each unit is read
+- **THEN** the remote one runs as `acme-gw`, binds the mounted export at `/var/lib/acme/tenants` and requires that mount
+- **AND** the platform one runs as `acme` and binds nothing
+
+### Requirement: `sandbox/FR-340` — a remote sandbox reaches its database at the platform's socket path
+
+A remote gateway host SHALL serve the platform's sandbox pooler at the same
+socket path the platform host serves it, relayed over the private link to the
+pooler's link address, so a sandbox reads the same database address wherever
+it is placed and moves between hosts with its workspace unchanged.
+
+#### Scenario: the relay listens at the platform's socket path and forwards over the link {#sandbox/FR-340/S1}
+- **GIVEN** the relay unit rendered for a remote gateway of product `acme` whose platform link address is `10.77.0.1`
+- **WHEN** the unit is read
+- **THEN** it listens at `/run/acme-db/.s.PGSQL.6432` and forwards to `10.77.0.1:6432`
+- **AND** it keeps its socket directory across restarts, so a running sandbox's bind still holds the socket
+
+### Requirement: `sandbox/FR-343` - a gateway runs a few launches at once
+
+A gateway SHALL run at most a configured number of sandbox launches at once, each counted from its placement until the sandbox answers or its launch fails. A launch that answers SHALL be counted for no less than the pressure window (ten seconds) from its placement; a failed launch SHALL free its slot at once. A launch past the limit SHALL wait in the capacity queue in arrival order and the person SHALL see their preview as starting, never as a failure. A launch that ends SHALL wake the next waiting one.
+
+#### Scenario: a burst of launches is spread out {#sandbox/FR-343/S1}
+- **GIVEN** a limit of two and a gateway with room for five
+- **WHEN** five launches start within one second
+- **THEN** no more than two are launching at any moment, and all five end up running
+
+#### Scenario: an ended launch lets the next one in {#sandbox/FR-343/S2}
+- **GIVEN** a limit of one, one launching and one waiting
+- **WHEN** the launching one answers twelve seconds after its placement
+- **THEN** the waiting one is placed without waiting for the queue's next poll
+
+#### Scenario: a failed launch frees its slot {#sandbox/FR-343/S3}
+- **GIVEN** a limit of one, one launching and one waiting
+- **WHEN** the launching one fails
+- **THEN** the waiting one launches, and the failed one's preview shows its failure
+
+#### Scenario: a fast launch holds its slot for the pressure window {#sandbox/FR-343/S4}
+- **GIVEN** a limit of one, one launching and one waiting
+- **WHEN** the launching one answers at 2 seconds
+- **THEN** at 4 seconds the waiting one still waits, and it is placed once 10 seconds have passed
+
+### Requirement: `sandbox/FR-342` — a workspace is the platform account's again before a remote start
+
+Before a sandbox starts on a remote gateway, the platform host SHALL give the
+entries of its workspace that a local start handed to the sandbox uid back to
+the platform account, which the gateway acts as over NFS. A host without the
+helper, or a helper that refuses, SHALL NOT stop the start: the platform logs
+it and starts the sandbox. A local start SHALL keep handing the entries to the
+sandbox uid.
+
+#### Scenario: a workspace handed off locally starts remotely {#sandbox/FR-342/S1}
+
+- **WHEN** a sandbox whose workspace entries belong to its sandbox uid is
+  launched on a remote gateway
+- **THEN** the platform runs the gateway role's helper on that workspace
+  through `sudo -n` before the launch
+
+#### Scenario: no helper, no change {#sandbox/FR-342/S2}
+
+- **WHEN** the helper is absent or the sandbox has no workspace
+- **THEN** the start goes on as before
+
 ### Requirement: `sandbox/FR-321` — a publish that finds no room waits for it
 
 When a deployment's build phase cannot get a sandbox because the host has no room (`no_capacity`), the deployment SHALL enter the `awaiting_capacity` phase, record when it entered it (`sandbox/FR-257`), and retry until room appears or a configured deadline passes (30 minutes by default). When room appears, it SHALL go on from its build phase. When the deadline passes, it SHALL fail with `no_capacity`. A cancel SHALL end it with `cancelled`. In every case the version that was serving SHALL keep serving. Any other reason a sandbox is unavailable SHALL fail the deployment as before.
 
-Axonn production deployment `01a1f330`, 2026-11-19, rolled back in its build phase with `sandbox_unavailable no_capacity`.
+Evidence: [2026-11-30-take-the-waits-off-the-build-path](../../changes/archive/2026-11-30-take-the-waits-off-the-build-path/specs/hosting/spec.md). Axonn production deployment `01a1f330`, 2026-11-19, rolled back in its build phase with `sandbox_unavailable no_capacity`.
 
 #### Scenario: room appears, the publish goes on {#sandbox/FR-321/S1}
 
@@ -558,7 +672,7 @@ Axonn production deployment `01a1f330`, 2026-11-19, rolled back in its build pha
 
 A sandbox with no environment, such as a browser, SHALL reserve its measured amount by the same rule as every sandbox: the p95 of its readings ×1.25, with the floor and its cap. With no readings, it SHALL reserve its cap.
 
-Axonn production, 2026-11-19. A capture asked for its cap of 3072 MB on a gateway with 185 MB free, and waited 15 minutes.
+Evidence: [2026-11-30-take-the-waits-off-the-build-path](../../changes/archive/2026-11-30-take-the-waits-off-the-build-path/specs/hosting/spec.md). Axonn production, 2026-11-19. A capture asked for its cap of 3072 MB on a gateway with 185 MB free, and waited 15 minutes.
 
 #### Scenario: a browser with readings reserves its p95 {#sandbox/FR-322/S1}
 
@@ -574,7 +688,7 @@ Axonn production, 2026-11-19. A capture asked for its cap of 3072 MB on a gatewa
 
 A record that has been `starting` for longer than a configured bound (15 minutes by default) SHALL be set `stopped` with the reason `start_withdrawn`, and its `AwaitCapacity` job, if any, SHALL be cancelled, when no request reached the record within that bound or no start job is queued, scheduled, running or retrying for it. `start_withdrawn` is not a failure and never the tenant's: a visitor's next request starts the record again (`sandbox/FR-313`). A record that a request reached within the bound keeps its place in the queue.
 
-Axonn production, 2026-11-19 10:37 UTC. 33 records were `starting`, each with a scheduled `AwaitCapacity` job and no placement: 27 development previews and 6 on-demand production applications, created between 2026-09-21 and 2026-11-17. Each wake rechecks all of them while 16 running applications hold the gateway.
+Evidence: [2026-11-30-take-the-waits-off-the-build-path](../../changes/archive/2026-11-30-take-the-waits-off-the-build-path/specs/hosting/spec.md). Axonn production, 2026-11-19 10:37 UTC. 33 records were `starting`, each with a scheduled `AwaitCapacity` job and no placement: 27 development previews and 6 on-demand production applications, created between 2026-09-21 and 2026-11-17. Each wake rechecks all of them while 16 running applications hold the gateway.
 
 #### Scenario: a start nobody waits for is withdrawn {#sandbox/FR-323/S1}
 
@@ -590,3 +704,21 @@ Axonn production, 2026-11-19 10:37 UTC. 33 records were `starting`, each with a 
 
 - **WHEN** a record has been `starting` for 20 minutes and no job exists for it
 - **THEN** it reads `stopped` with `start_withdrawn`
+
+### Requirement: `sandbox/FR-346` — a proof over a resolved merge records its version
+
+When a proof passes while the workspace is in the middle of a merge, and
+no conflicted file holds a conflict marker, the platform SHALL conclude
+the merge with a commit and record that commit and its tree as the
+environment's proven version. When a conflicted file still holds a
+marker, the merge SHALL stay in progress and no version SHALL be recorded.
+
+#### Scenario: a resolved merge is concluded and recorded {#sandbox/FR-346/S1}
+- **GIVEN** a workspace in a merge whose conflicted file has been resolved
+- **WHEN** a proof passes
+- **THEN** the merge is concluded by a two-parent commit and the environment's proven commit and tree are that commit's
+
+#### Scenario: a marker left keeps the merge {#sandbox/FR-346/S2}
+- **GIVEN** a workspace in a merge whose conflicted file still holds its markers
+- **WHEN** a proof passes
+- **THEN** the merge is still in progress and the environment has no proven commit

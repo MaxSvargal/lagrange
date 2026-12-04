@@ -67,11 +67,14 @@ exit 0
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [@demo],
@@ -84,6 +87,15 @@ exit 0
   end
 
   defp home(dir), do: Path.join([dir, "homes", "dev1"])
+
+  defp db_line(dir, repo) do
+    settings = File.read!(Path.join(home(dir), ".config/lagrange/lane-gate-#{repo}.env"))
+
+    case Regex.run(~r/^GATEHOUSE_DB_CONNECTIONS="?([^"\n]*)"?$/m, settings) do
+      [_, value] -> value
+      nil -> nil
+    end
+  end
 
   defp bundle(dir) do
     lane = Path.join(dir, "lane")
@@ -212,5 +224,39 @@ exit 0
     assert File.read!(Path.join(dir, "log")) =~
              "mix gatehouse.heavy seat --json pg=container runs=3",
            out
+  end
+
+  @tag scenario: "deployment/FR-581/S1"
+  test "the settings line reads 66 and the unit runs with db=66", %{
+    tmp_dir: dir,
+    first_converge: first
+  } do
+    assert db_line(dir, "demo") == "66", first
+
+    File.write!(Path.join(dir, "log"), "")
+    assert {out, 0} = entry(dir, bundle(dir))
+    assert File.read!(Path.join(dir, "log")) =~ "db=66", out
+  end
+
+  @tag scenario: "deployment/FR-581/S2"
+  test "a reconverge with a second mirror gives each row 33, and the inventory 12", %{
+    tmp_dir: dir
+  } do
+    mirrors = Path.join(dir, "srv/git")
+    File.cp_r!(Path.join(mirrors, "demo.git"), Path.join(mirrors, "second.git"))
+    repos = [@demo, %{"name" => "second", "branch" => "develop", "prepush" => true}]
+
+    assert {out, 0} = converge(dir, %{"lagrange_loop_repos" => repos})
+    assert db_line(dir, "demo") == "33", out
+    assert db_line(dir, "second") == "33", out
+
+    assert {out, 0} =
+             converge(dir, %{
+               "lagrange_loop_repos" => repos,
+               "lagrange_loop_lane_gate_db_connections" => 12
+             })
+
+    assert db_line(dir, "demo") == "12", out
+    assert db_line(dir, "second") == "12", out
   end
 end

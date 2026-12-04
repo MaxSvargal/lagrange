@@ -2,13 +2,28 @@ defmodule Lagrange.Observability.AgentTest do
   @moduledoc "One agent per machine samples the host and forwards the gate events (`observability/FR-016`, `FR-023/S3`)."
   use Lagrange.Observability.DataCase, async: true
 
+  @compile {:no_warn_undefined, [:memsup]}
+
   alias Lagrange.Observability
   alias Lagrange.Observability.Agent
   alias Lagrange.Observability.Batch
   alias Lagrange.Observability.Test.Otlp
 
+  defmodule GzipRefused do
+    @moduledoc "An ingest adapter that refuses a gzip body with 415 and serves a plain one."
+
+    def run(request) do
+      encoding = Req.Request.get_header(request, "content-encoding")
+      send(self(), {:encoding, encoding})
+
+      if encoding == ["gzip"],
+        do: {request, Req.Response.new(status: 415, body: "{}")},
+        else: Req.Plug.run(Req.Request.put_option(request, :plug, Lagrange.Observability.Ingest))
+    end
+  end
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-  @compile {:no_warn_undefined, [:cpu_sup]}
+  @compile {:no_warn_undefined, [:cpu_sup, :memsup]}
 
   setup_all do
     Mix.ensure_application!(:os_mon)
@@ -61,7 +76,7 @@ defmodule Lagrange.Observability.AgentTest do
         "kind" => "gate_step",
         "source" => "precommit",
         "ctx" => "inferred",
-        "data" => %{"seconds" => 1.5, "status" => "ok", "steps" => [1, 2]}
+        "data" => %{"seconds" => 1.5, "status" => "failed", "steps" => [1, 2]}
       },
       extra
     )
@@ -105,6 +120,95 @@ defmodule Lagrange.Observability.AgentTest do
       Agent.Sampler.sample(DateTime.utc_now())
 
     assert %{"key" => "host.name", "value" => %{"stringValue" => to_string(full)}} in attributes
+  end
+
+  @net_dev """
+  Inter-|   Receive                                                |  Transmit
+   face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+      lo: 9999999     100    0    0    0     0          0         0  9999999     100    0    0    0     0       0          0
+    eth0: 1000       10    0    0    0     0          0         0     2000      20    0    0    0     0       0          0
+    wlan0:  500        5    0    0    0     0          0         0      700       7    0    0    0     0       0          0
+  """
+
+  defp points(body) do
+    %{"resourceMetrics" => [%{"scopeMetrics" => [%{"metrics" => metrics}]}]} = body
+
+    for %{"name" => name, "unit" => unit, "gauge" => %{"dataPoints" => [point]}} <- metrics do
+      attrs = Map.new(point["attributes"], &{&1["key"], &1["value"]["stringValue"]})
+      value = point["asDouble"] || String.to_integer(point["asInt"])
+      {name, unit, value, attrs}
+    end
+  end
+
+  @tag scenario: "observability/FR-016/S4"
+  test "the agent reports load, CPU modes, memory, processes, network and uptime" do
+    body =
+      Agent.Sampler.sample(DateTime.utc_now(),
+        proc: %{net_dev: @net_dev, uptime: "12345.67 54321.00\n"}
+      )
+
+    points = points(body)
+    by_name = Enum.group_by(points, &elem(&1, 0))
+    cores = :erlang.system_info(:logical_processors_available)
+
+    for {name, avg} <- [
+          {"system.cpu.load_average.5m", :cpu_sup.avg5()},
+          {"system.cpu.load_average.15m", :cpu_sup.avg15()}
+        ] do
+      assert [{^name, "{thread}", load, %{}}] = by_name[name]
+      assert_in_delta load, avg / 256 / cores, 1.0
+    end
+
+    modes = by_name["system.cpu.mode.utilization"]
+    assert modes != []
+
+    for {_, "1", share, %{"cpu.mode" => mode}} <- modes do
+      assert mode in ~w(user nice system wait irq softirq steal idle)
+      assert share >= 0 and share <= 1
+    end
+
+    assert [{_, "By", total, %{}}] = by_name["system.memory.limit"]
+    assert total > 0
+
+    assert [{_, "{process}", processes, %{}}] = by_name["lagrange.beam.processes"]
+    assert processes > 0
+
+    assert [
+             {"system.network.io", "By", 1500, %{"network.io.direction" => "receive"}},
+             {"system.network.io", "By", 2700, %{"network.io.direction" => "transmit"}}
+           ] = by_name["system.network.io"]
+
+    assert [{"system.uptime", "s", 12_345.67, %{}}] = by_name["system.uptime"]
+
+    %{"resourceMetrics" => [%{"resource" => %{"attributes" => attributes}}]} = body
+    version = to_string(Application.spec(:lagrange_observability, :vsn))
+    assert %{"key" => "service.version", "value" => %{"stringValue" => version}} in attributes
+  end
+
+  test "a host with no /proc files sends no network or uptime" do
+    names =
+      DateTime.utc_now()
+      |> Agent.Sampler.sample(proc: %{net_dev: nil, uptime: nil})
+      |> points()
+      |> MapSet.new(&elem(&1, 0))
+
+    refute "system.network.io" in names
+    refute "system.uptime" in names
+    assert "system.cpu.utilization" in names
+  end
+
+  test "the page cache is sent only when the system gives cached or buffered memory" do
+    data = :memsup.get_system_memory_data()
+
+    cache =
+      DateTime.utc_now()
+      |> Agent.Sampler.sample()
+      |> points()
+      |> Enum.filter(&(elem(&1, 0) == "system.memory.page_cache"))
+
+    given? = is_integer(data[:cached_memory]) or is_integer(data[:buffered_memory])
+    assert length(cache) == if(given?, do: 1, else: 0)
+    assert Enum.all?(cache, fn {_, unit, bytes, _} -> unit == "By" and bytes >= 0 end)
   end
 
   @tag scenario: "observability/FR-016/S2"
@@ -251,6 +355,29 @@ defmodule Lagrange.Observability.AgentTest do
     assert record["subject"] == "openspec.change/lagrange/c1"
     assert record["value"] == %{"status" => "approved", "ticked" => 0}
     assert record["repo"] == "lagrange"
+  end
+
+  @tag scenario: "observability/FR-030/S3"
+  test "an ingest without gzip still gets the batch", %{
+    source: source,
+    events: events,
+    dir: dir
+  } do
+    token = source.__metadata__.token
+    sender = Agent.http("http://ingest.test", token, dir: dir, req: [adapter: GzipRefused])
+
+    config = Agent.config(dir: dir, send: sender, events: events)
+
+    append(events, [row("g1", %{"kind" => "verdict", "data" => %{"gate" => "precommit"}})])
+    Agent.forward(config)
+    Agent.flush(config)
+
+    assert [event] = records(source, "event")
+    assert event["envelope"]["id"] == "g1"
+    assert_received {:encoding, ["gzip"]}
+    assert_received {:encoding, []}
+    assert Agent.buffered(config) == []
+    assert File.read(Path.join(dir, "dropped")) in [{:error, :enoent}, {:ok, "0"}]
   end
 
   defp collect do

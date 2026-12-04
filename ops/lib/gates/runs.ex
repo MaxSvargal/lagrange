@@ -1,6 +1,7 @@
 defmodule Ops.Gates.Runs do
   @moduledoc "The step and fix bodies `Ops.Gates` names that are not a single Mix task (`verification/FR-044`)."
 
+  alias Gatehouse.BoundaryOptOuts
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DepBuilds
 
@@ -9,6 +10,10 @@ defmodule Ops.Gates.Runs do
   @test_warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:).*$)*?\n\s*(?:└─|\\x\{2514\}\\x\{2500\}) test\/\S+/mu
   @compile_tail 15
   @boundary "boundary.packages"
+  @gettext "gettext"
+  @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
+  @warning ~r/^\s*warning: .*$(?:\n(?!\s*warning:)\s+\S.*$)*/m
+  @error ~r/^\s*(?:error: |\*\* \()/m
 
   def lower_hygiene do
     Ops.Gates.SourceRules.load()
@@ -37,11 +42,14 @@ defmodule Ops.Gates.Runs do
   them (`testing/FR-1054`). With `dirs` given, it also loads each package's
   test files with warnings as errors and runs no test (`verification/FR-1173`).
 
+  A kernel package compiles with warnings as errors, and a warning there is
+  that package failing to compile alone (`testing/FR-1363`).
+
   With `dirs` empty, a package whose input hash holds a pass is printed as
   passed on it and not compiled, and each package that compiled clean
   records its hash (`testing/FR-1125`, `Gatehouse.ProjectKey`). `opts`:
   `compile:` compiles one package, `(project, root, env -> {project, status,
-  output})`. `mix:` names the `mix` executable to run (a stub in tests).
+  output})`; `mix:` names the `mix` executable to run (a stub in tests).
   """
   def boundary_packages(dirs, root \\ @root, opts \\ []) do
     env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
@@ -87,7 +95,13 @@ defmodule Ops.Gates.Runs do
   The build writers of a push gate that report per package, each with the
   projects it may build, for `Gatehouse.Tests.BuildRegistry` (`testing/FR-1124`).
   """
-  def build_writers(root \\ @root), do: %{@boundary => boundary_projects(root, [])}
+  def build_writers(root \\ @root),
+    do: %{@boundary => boundary_projects(root, []), @gettext => catalogue_projects(root)}
+
+  defp catalogue_projects(root) do
+    for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
+        do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
+  end
 
   defp boundary_projects(root, dirs) do
     for project <- Gatehouse.BoundaryCoverage.covered(root),
@@ -109,12 +123,12 @@ defmodule Ops.Gates.Runs do
   defp compile_package(project, root, env, mix) do
     marked = DepBuilds.mark_stale(Path.join(root, project), env)
 
+    args =
+      ["compile", "--no-protocol-consolidation"] ++
+        strict(project) ++ force(root, project, marked)
+
     {output, status} =
-      System.cmd(mix, ["compile", "--no-protocol-consolidation" | force(root, project, marked)],
-        cd: Path.join(root, project),
-        env: env,
-        stderr_to_stdout: true
-      )
+      System.cmd(mix, args, cd: Path.join(root, project), env: env, stderr_to_stdout: true)
 
     {project, status, output}
   end
@@ -136,6 +150,10 @@ defmodule Ops.Gates.Runs do
   end
 
   defp boundary_split(_dirs, _root, projects), do: {projects, %{}}
+
+  defp strict(project), do: if(kernel?(project), do: ["--warnings-as-errors"], else: [])
+
+  defp kernel?(project), do: Path.basename(project) in @alone
 
   defp force(root, project, marked) do
     manifest = Path.join([root, project, "_build/test/lib", Path.basename(project), ".mix"])
@@ -168,11 +186,19 @@ defmodule Ops.Gates.Runs do
         []
 
       {[], _failed} ->
-        ["#{project}: does not compile, so its boundaries were not checked\n" <> tail(output)]
+        [alone_failure(project, output)]
 
       {warnings, _status} ->
         ["#{project}:\n" <> Enum.map_join(warnings, "\n", &warning/1)]
     end
+  end
+
+  defp alone_failure(project, output) do
+    warnings = if kernel?(project) and not (output =~ @error), do: Regex.scan(@warning, output)
+
+    if warnings in [nil, []],
+      do: "#{project}: does not compile, so its boundaries were not checked\n" <> tail(output),
+      else: "#{project}: does not compile alone\n" <> Enum.map_join(warnings, "\n", &warning/1)
   end
 
   defp test_loads([], _results, _root, _env), do: []
@@ -233,16 +259,15 @@ defmodule Ops.Gates.Runs do
   A package whose project hash holds a pass is printed passed on its hash
   and not extracted, and a fresh package records its hash
   (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
-  every one. `opts`: `check:` judges one package, `(root, project ->
+  every one. Each package is reported to the build registry, a skipped one at
+  once (`testing/FR-1426`). `opts`: `check:` judges one package, `(root, project ->
   [problem])`, and replaces the build seeding and the extract. `mix:` names the `mix` executable of the extract.
   """
   def catalogues(root \\ @root, opts \\ []) do
-    projects =
-      for dir <- Path.wildcard(Path.join(root, "packages/*/priv/gettext")),
-          do: Path.relative_to(Path.dirname(Path.dirname(dir)), root)
+    projects = catalogue_projects(root)
 
     {due, keys} =
-      Gatehouse.ProjectKey.split(root, "gettext", projects,
+      Gatehouse.ProjectKey.split(root, @gettext, projects,
         deps: :runtime,
         globs: ["mix.lock"],
         salt: [
@@ -252,19 +277,27 @@ defmodule Ops.Gates.Runs do
         ]
       )
 
+    Enum.each(projects -- due, &BuildRegistry.mark(@gettext, &1, :done))
+
     check =
       Keyword.get_lazy(opts, :check, fn ->
         Ops.Lanes.seed_builds(root, due)
         &stale_catalogue(&1, &2, Keyword.get(opts, :mix, "mix"))
       end)
 
-    results = for project <- due, do: {project, check.(root, project)}
+    results = for project <- due, do: {project, catalogue(check, root, project)}
     Gatehouse.ProjectKey.record(root, for({project, []} <- results, do: project), keys)
 
     case Enum.flat_map(results, &elem(&1, 1)) do
       [] -> Mix.shell().info("gettext: #{length(due)} catalogues fresh")
       problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
     end
+  end
+
+  defp catalogue(check, root, project) do
+    problems = check.(root, project)
+    BuildRegistry.mark(@gettext, project, if(problems == [], do: :done, else: :failed))
+    problems
   end
 
   defp stale_catalogue(root, project, mix) do
@@ -304,73 +337,40 @@ defmodule Ops.Gates.Runs do
         do: "#{project}: #{Path.relative_to(committed, dir)} is unmerged"
   end
 
-  @alone ~w(lagrange_engine lagrange_kernel lagrange_billing lagrange_storage lagrange_model_access lagrange_resource)
-
   @doc """
-  Compiles each kernel package alone, then installs, boots and runs the
-  starter product (`Ops.Starter.check/1`).
-
-  A package whose project hash holds a pass is printed passed on its hash
-  and not compiled, and each package that compiles records its hash; the
-  starter runs unless the hashes of all its packages together hold a pass,
-  and records them when it passes (`testing/FR-1289`). When nothing is left
-  to compile or run it returns `:earlier`, counted with the steps passed
-  earlier (`testing/FR-1306`). `mix prepush --all` compiles and runs
-  everything. `opts`: `packages:` and `starter_packages:`
-  (names under `packages/`), `compile:` `(package, root, env -> {package,
-  status, output})` and `starter:` `(root -> :ok)`. `mix:` names the `mix` executable.
+  Installs, boots and runs the starter product (`Ops.Starter.check/1`),
+  unless the hashes of all its packages together hold a pass: then it
+  returns `:earlier`, counted with the steps passed earlier
+  (`testing/FR-1289`, `testing/FR-1306`). A pass records them; `mix prepush
+  --all` always runs it. `opts`: `packages:` (names under `packages/`) and
+  `check:` `(root -> :ok)`.
   """
-  def packages_compile_alone(root \\ @root, opts \\ []) do
-    env = [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]
-    mix = Keyword.get(opts, :mix, "mix")
-    compile = Keyword.get(opts, :compile, &compile_alone(&1, &2, &3, mix))
-    projects = for name <- Keyword.get(opts, :packages, @alone), do: "packages/" <> name
-    key_opts = alone_key_opts()
-    {due, keys} = Gatehouse.ProjectKey.split(root, "packages compile alone", projects, key_opts)
+  def starter(root \\ @root, opts \\ []) do
+    packages =
+      for name <- Keyword.get(opts, :packages, Ops.Starter.packages()), do: "packages/" <> name
 
-    Enum.reduce(due, [], fn project, passed ->
-      case compile.(project, root, env) do
-        {_project, 0, _output} ->
-          Mix.shell().info("#{Path.basename(project)}: compiles alone")
-          [project | passed]
+    key = starter_key(root, packages)
 
-        {_project, _status, output} ->
-          Gatehouse.ProjectKey.record(root, passed, keys)
-          Mix.raise("#{Path.basename(project)}: compile failed\n" <> output)
-      end
-    end)
-    |> then(&Gatehouse.ProjectKey.record(root, &1, keys))
-
-    starter =
-      for name <- Keyword.get(opts, :starter_packages, Ops.Starter.packages()),
-          do: "packages/" <> name
-
-    starter_key = starter_key(root, starter, key_opts)
-
-    if starter_key &&
-         Gatehouse.StepKey.recorded(Gatehouse.StepKey.store(root), starter_key) != :none do
-      Mix.shell().info("starter: passed on its hash #{String.slice(starter_key, 0, 12)}")
-      if due == [], do: :earlier, else: :ok
+    if key && Gatehouse.StepKey.recorded(Gatehouse.StepKey.store(root), key) != :none do
+      Mix.shell().info("starter: passed on its hash #{String.slice(key, 0, 12)}")
+      :earlier
     else
-      Keyword.get(opts, :starter, &Ops.Starter.check/1).(root)
-      Gatehouse.ProjectKey.record(root, ["starter"], %{"starter" => starter_key})
+      Keyword.get(opts, :check, &Ops.Starter.check/1).(root)
+      Gatehouse.ProjectKey.record(root, ["starter"], %{"starter" => key})
     end
   end
 
-  defp alone_key_opts do
-    [
-      deps: :runtime,
-      globs: ["mix.lock", "config/**"],
-      salt: [
-        inspect(__MODULE__.module_info(:md5)),
-        inspect(Gatehouse.ProjectKey.module_info(:md5))
-      ]
-    ]
-  end
-
   # One key over every starter package's hash, nil unless each has one.
-  defp starter_key(root, packages, key_opts) do
-    keys = Gatehouse.ProjectKey.keys(root, "starter", packages, key_opts)
+  defp starter_key(root, packages) do
+    keys =
+      Gatehouse.ProjectKey.keys(root, "starter", packages,
+        deps: :runtime,
+        globs: ["mix.lock", "config/**"],
+        salt: [
+          inspect(__MODULE__.module_info(:md5)),
+          inspect(Gatehouse.ProjectKey.module_info(:md5))
+        ]
+      )
 
     if packages != [] and map_size(keys) == length(packages) do
       salt = inspect(Ops.Starter.module_info(:md5))
@@ -379,26 +379,32 @@ defmodule Ops.Gates.Runs do
     end
   end
 
-  defp compile_alone(project, root, env, mix) do
-    marked = DepBuilds.mark_stale(Path.join(root, project), env)
-    force = if marked?(marked), do: ["--force"], else: []
-
-    {output, status} =
-      System.cmd(mix, ["compile", "--warnings-as-errors" | force],
-        cd: Path.join(root, project),
-        env: env,
-        stderr_to_stdout: true
-      )
-
-    {project, status, output}
-  end
-
   def package_surface do
+    switched_off_boundaries()
     Mix.Task.rerun("gatehouse.api", [])
     cheat_sheets()
+    Gatehouse.ExtensionPoints.main(@root)
     outcome = Gatehouse.PackageSurface.main([], @root)
     Ops.KitSurface.main()
     outcome
+  end
+
+  @doc """
+  Raises naming each package with more boundaries that set `check: [in: false` or `out: false` than
+  its row of the `boundary:` baseline, and each such file `HEAD` does not hold (`platform/FR-144`).
+  """
+  def switched_off_boundaries(root \\ @root) do
+    relative = BoundaryOptOuts.baseline_path(root)
+    path = Path.join(root, relative)
+    baseline = if File.regular?(path), do: BoundaryOptOuts.read(File.read!(path)), else: %{}
+    opt_outs = BoundaryOptOuts.measure(root)
+    previous = BoundaryOptOuts.measure_at(root, "HEAD")
+    counts = BoundaryOptOuts.counts(root, opt_outs)
+
+    case BoundaryOptOuts.verdict(baseline, opt_outs, previous, counts, relative) do
+      {:ok, _report} -> :ok
+      {:error, report} -> Mix.raise(report)
+    end
   end
 
   defp cheat_sheets do
@@ -499,21 +505,21 @@ defmodule Ops.Gates.Runs do
     Mix.shell().info("platform_inventory: #{length(packages)} packages hold")
   end
 
-  def package_tests(argv) do
-    framework = Ops.PackageTests.packages(@root)
+  def package_tests(argv, root \\ @root) do
+    framework = Ops.PackageTests.packages(root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))
 
-    touched = Gatehouse.Touched.files(@root)
+    touched = Gatehouse.Touched.files(root)
 
     all =
       for dir <- dirs,
           touched? = Gatehouse.Touched.under?(touched, [dir]),
-          {check, finding} <- Gatehouse.Tests.SuiteChecks.report(Path.join(@root, dir), touched?),
-          do: {check, dir, finding}
+          {check, verdict, finding} <- Ops.PackageTests.report(Path.join(root, dir), touched?),
+          do: {verdict, check, dir, finding}
 
-    {hard, reported} = Enum.split_with(all, fn {_, _, finding} -> !finding[:report] end)
+    {hard, reported} = Enum.split_with(all, &(elem(&1, 0) == :blocking))
 
-    for {check, dir, finding} <- reported,
+    for {_, check, dir, finding} <- reported,
         do:
           Mix.shell().info([
             :yellow,
@@ -521,7 +527,7 @@ defmodule Ops.Gates.Runs do
           ])
 
     findings =
-      for {check, dir, finding} <- hard,
+      for {_, check, dir, finding} <- hard,
           do: "  #{where(dir, finding)} #{check}: #{finding.detail}"
 
     if findings != [], do: Mix.raise("package tests report:\n" <> Enum.join(findings, "\n"))
@@ -529,7 +535,7 @@ defmodule Ops.Gates.Runs do
     Mix.shell().info("package_tests: #{length(dirs)} packages clean")
 
     Gatehouse.Gates.reported(
-      for {check, dir, finding} <- reported,
+      for {_, check, dir, finding} <- reported,
           do: "#{where(dir, finding)} #{check}: #{finding.detail}"
     )
   end

@@ -2,7 +2,7 @@
 
 A loop task gate or staging prepush that the check host refuses runs on the
 loop host instead (`coding-loop/FR-723/S3`, `coding-loop/FR-729/S2`). The
-route (`on_seat/5`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-230`)
+route (`on_seat/5`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-267`)
 never asks whether the loop host can take it. The two hosts are not
 the same size: the check host has 32 vCPUs of which about half do work under
 load, and the loop host has 16.
@@ -37,13 +37,13 @@ load 66 to 106 on 16 cores) and the check host (load 2 to 5 on 32):
   ("below the floor of 19", "all 8 lane-gate seats of lagrange are busy"),
   but `mix gatehouse.remote` exits 1 for every refusal
   (`packages/gatehouse/lib/mix/tasks/gatehouse.remote.ex:47-49`). The
-  "exit 75 with no seat line" FR-755 keys on never reaches the check.
+  "exit 75 with no seat line" FR-1503 keys on never reaches the check.
 - The two since the converge never reached the check host. In
   `327036e3-precommit-0eade5e.log` line 163 is
   `could not touch ".../worktrees/lagrange/327036e3/_build/test/lib/ecto/ebin": not owner`
   from `Mix.Tasks.Compile.App` on a path of `dev1`'s worktree, and
   `1da55353-precommit-e3e882a.log` line 605 is a `File.CopyError` in
-  `deps/phoenix`. `on_seat/5` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:216-230`)
+  `deps/phoenix`. `on_seat/5` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-267`)
   starts `mix gatehouse.remote` in the worktree with `MIX_ENV=test`, so Mix
   compiles the deps and the project here before the task runs; the compile
   failed, no `lane-gate: seat` line came back, and line 227 reported it as
@@ -55,7 +55,7 @@ load 66 to 106 on 16 cores) and the check host (load 2 to 5 on 32):
 
 ## What Changes
 
-- **`coding-loop/FR-755`: a refused remote gate does not fall back to a
+- **`coding-loop/FR-1503`: a refused remote gate does not fall back to a
   busier host.** After a remote seat refuses a run (exit 75 with no seat
   line), the check SHALL compare the five-minute load per core of the
   local seat and the refusing seat, each from its seat report (`load`
@@ -64,7 +64,7 @@ load 66 to 106 on 16 cores) and the check host (load 2 to 5 on 32):
   (`route_wait`, default 900 s). It then runs locally with the wait in the
   log. When the local figure is at or under the seat's, it falls back at
   once as today.
-- **`coding-loop/FR-755`: a refusal is one the seat said.** `mix
+- **`coding-loop/FR-1503`: a refusal is one the seat said.** `mix
   gatehouse.remote` exits with the seat's own status on a refusal (75 for a
   busy seat), not 1. A remote command that ends with no `gatehouse.remote:`
   line from the seat failed here before it sent anything: the log says
@@ -95,7 +95,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: FR-755 is added.
+- `coding-loop`: FR-1503 is added.
 
 ## Consumers
 

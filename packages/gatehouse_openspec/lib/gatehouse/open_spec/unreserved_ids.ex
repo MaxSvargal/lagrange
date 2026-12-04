@@ -89,7 +89,6 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
     end
   end
 
-  # A lane this branch was cut from or merged: its ids are its own.
   defp merged?(_root, nil), do: false
 
   defp merged?(root, holder),
@@ -122,7 +121,6 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
     }
   end
 
-  # Ids on `### Requirement:` lines the work adds under the open changes.
   defp added(root, ref, dir) do
     paths = ["#{dir}/changes/*/specs/*", ":(exclude)#{dir}/changes/archive/*"]
 
@@ -168,7 +166,7 @@ defmodule Gatehouse.OpenSpec.UnreservedIds do
     |> Enum.map_join("\n", &File.read!(Path.join(root, &1)))
   end
 
-  # The ids the open changes hold now, so an id renumbered away is not reported.
+  # ⚠️ The ids the open changes hold now, so an id renumbered away is not reported.
   defp tree_ids(root, dir) do
     out =
       root

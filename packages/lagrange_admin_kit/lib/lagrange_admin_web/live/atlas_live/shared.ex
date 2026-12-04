@@ -3,6 +3,8 @@ defmodule LagrangeAdminWeb.AtlasLive.Shared do
   @moduledoc tier: :internal
   use LagrangeAdminWeb, :html
 
+  require Phoenix.LiveView
+
   alias Lagrange.Engine.Atlas
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Profiles.Loader
@@ -43,6 +45,35 @@ defmodule LagrangeAdminWeb.AtlasLive.Shared do
 
     {context,
      Atlas.build(plan: plan, context: context, pipeline: String.to_existing_atom(pipeline))}
+  end
+
+  @doc """
+  Builds `build` (a function of no arguments) on the connected socket and
+  assigns it to `:view`, after the first HTML shows `view_result/1`'s loading text.
+  """
+  @spec assign_view(Phoenix.LiveView.Socket.t(), (-> term())) :: Phoenix.LiveView.Socket.t()
+  def assign_view(socket, build),
+    do:
+      Phoenix.LiveView.assign_async(socket, :view, fn -> {:ok, %{view: build.()}} end,
+        reset: true
+      )
+
+  attr :result, Phoenix.LiveView.AsyncResult, required: true
+  slot :inner_block, required: true
+
+  @doc "The atlas view while it builds, when it fails, and once built."
+  def view_result(assigns) do
+    ~H"""
+    <.async_result :let={view} assign={@result}>
+      <:loading>
+        <p id="atlas-loading" class="text-sm">Building the atlas…</p>
+      </:loading>
+      <:failed>
+        <p id="atlas-failed" class="text-error">The atlas could not be built.</p>
+      </:failed>
+      {render_slot(@inner_block, view)}
+    </.async_result>
+    """
   end
 
   attr :current, :atom, required: true

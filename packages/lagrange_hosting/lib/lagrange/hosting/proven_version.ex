@@ -10,7 +10,8 @@ defmodule Lagrange.Hosting.ProvenVersion do
 
   @doc """
   Returns `outcome` unchanged; on `{:passed, _}` first commits the workspace
-  and records its head and tree on the environment.
+  and records its head and tree on the environment. A merge in progress whose
+  conflicted files hold no marker is concluded first.
   """
   @spec recorded(outcome, String.t() | nil, String.t()) :: outcome when outcome: tuple()
   def recorded({:passed, _report} = outcome, environment_id, workspace)
@@ -43,7 +44,25 @@ defmodule Lagrange.Hosting.ProvenVersion do
     case Session.checkpoint(workspace, Repository.platform_author()) do
       {:ok, sha} -> {:ok, sha}
       :unchanged -> {:ok, :unchanged}
+      {:merge_in_progress, paths} -> conclude(workspace, paths)
       other -> other
+    end
+  end
+
+  # A passed proof over a merge whose conflicted files hold no marker is the
+  # resolution, so it concludes the merge (`sandbox/FR-346`).
+  defp conclude(workspace, paths) do
+    if Enum.any?(paths, &marked?(Path.join(workspace, &1))) do
+      {:merge_in_progress, paths}
+    else
+      Session.commit(workspace, "Conclude the merge", Repository.platform_author())
+    end
+  end
+
+  defp marked?(path) do
+    case Lagrange.Storage.Backend.read(path) do
+      {:ok, source} -> Regex.match?(~r/^(<{7}|>{7})( |$)|^={7}$/m, source)
+      {:error, _} -> false
     end
   end
 end

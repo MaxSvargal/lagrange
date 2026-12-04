@@ -69,8 +69,6 @@ defmodule Gatehouse.OpenSpec.ProtectedPaths.Writers do
     end)
   end
 
-  # Every argument but the script is a file; the script is the first
-  # non-option argument unless `-e` or `-f` gave it.
   defp sed_files(plain) do
     scripted? =
       Enum.any?(plain, fn {t, _} ->

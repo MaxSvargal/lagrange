@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
   # protects: a claim whose holder stopped refreshing it stops keeping the
   # loop off its change on every host, the orchestrator hears of it once,
   # and a freeze holds whatever its age.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.{Claims, Inbox}
 

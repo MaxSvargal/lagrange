@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       exit 0 ;;
     *)
       echo "gatehouse.remote: check-178 refused the run (exit 75: every seat is held)" >&2
-      exit 1 ;;
+      exit 75 ;;
   esac
   """
 
@@ -116,6 +116,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       command: [script!(dir, "gate.sh", @gate)],
       remote_command: [script!(dir, "remote.sh", @remote)],
       route: true,
+      route_sleep: fn _ms -> :ok end,
       env: env
     ]
   end
@@ -204,6 +205,24 @@ defmodule Lagrange.Loop.GateRouteTest do
 
     assert %{"status" => "ok", "seat" => "check-178"} =
              Gatehouse.Verdicts.fetch(root, tree, "precommit")
+  end
+
+  @tag scenario: "coding-loop/FR-673/S4"
+  test "a precommit routed to a remote seat never waits, one run here does", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    seats!(dir, Keyword.put(@overloaded, :remote, report(14, 48)))
+    test = self()
+    yield = fn -> send(test, :yielded) end
+
+    remote = opts(dir, [{"REMOTE_MODE", "green"}]) ++ [yield: yield]
+    assert %{seat: "check-178"} = Gate.check(root, "precommit", "main", remote)
+    refute_received :yielded
+
+    Process.delete({Gatehouse.HeavyRun.Remote, :report, "check-178"})
+    refused = opts(dir, [{"REMOTE_MODE", "refuse"}]) ++ [yield: yield]
+    assert %{passed: true} = check = Gate.check(root, "precommit", "main", refused)
+    refute Map.has_key?(check, :seat)
+    assert_received :yielded
   end
 
   # coding-loop/FR-1891 replaces the finish-time rule of FR-723/S5.
@@ -390,7 +409,7 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert first =~ ~r/^route prepush: .*-> check-178$/, first
     rest = Enum.join(rest, "\n")
     assert rest =~ "check-178 refused the run"
-    assert rest =~ "route: check-178 refused the run (exit 1); running here"
+    assert rest =~ "route: check-178 refused the run (exit 75); running here"
     # A local prepush's time includes its heavy-seat wait: not a duration.
     assert length(Seat.history()) == 6
   end
@@ -412,8 +431,8 @@ defmodule Lagrange.Loop.GateRouteTest do
       echo "lock mismatch: the dependency is out of date"
       exit 1 ;;
     floor)
-      echo "lagrange-lane-gate: 8 idle cores of 32, below the floor of 10"
-      exit 1 ;;
+      echo "gatehouse.remote: check-178 refused the run (exit 75: lagrange-lane-gate: 8 idle cores of 32, below the floor of 10)"
+      exit 75 ;;
     lost)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       exit 255 ;;

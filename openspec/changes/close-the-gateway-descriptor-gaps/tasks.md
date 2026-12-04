@@ -6,7 +6,8 @@
 - [x] 1.2 Give the egress resolver's receive loop the accept loop's `AcceptBackoff` (`deployment/FR-214` S4). Done in ex_sandbox 827dbad.
       Fault-injection: none recorded; no ex_sandbox test grades the resolver at `:emfile`, and 1.3 adds one
 - [ ] 1.3 Add an ex_sandbox test that exhausts the gateway's descriptors, sends a name query, and asserts the resolver stays alive and answers once a descriptor frees (`deployment/FR-214` S4). Done when the test fails with 827dbad's backoff removed from the resolver loop and passes with it.
-- [ ] 1.4 Pin ex_sandbox 827dbad, or the ref that carries 1.3, in every Lagrange package that declares it. Verify that `mix precommit` passes and that `packages/lagrange_hosting/mix.exs` names the ref.
+- [x] 1.4 Pin ex_sandbox 827dbad, or the ref that carries 1.3, in every Lagrange package that declares it. Verify that `mix precommit` passes and that `packages/lagrange_hosting/mix.exs` names the ref.
+      Already met on the base: `lagrange_browser`, `lagrange_hosting` and `lagrange_model_access` pin tag `v1.14.1` (51e8f92 in `mix.lock`), and `git merge-base --is-ancestor 827dbad 51e8f92` holds in ex_sandbox. No pin moved; `mix precommit` is left to the orchestrator's run.
 
 ## 2. Descriptor headroom (in its own change, `watch-the-gateways-descriptors`, on Lagrange `lane/gw-headroom`)
 
@@ -29,7 +30,10 @@
 - [x] 5.1 Set `LimitNOFILE=65536` in `lagrange_host`'s `roles/platform/templates/product@.service.j2` (`deployment/FR-216` S1). Verify with a new `packages/lagrange_host/test/slot_unit_limits_test.exs` that renders the unit.
       Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line, as before this change
       Caught-by: packages/lagrange_host/test/slot_unit_limits_test.exs:33 -- "the slot unit's service section sets a descriptor limit of 65536"
-- [ ] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
+- [x] 5.2 Read a running slot's limits in the cohost Molecule verify (`deployment/FR-216` S2). Verify that the scenario's verify step passes and fails when the line is removed.
+      The cohost nodes run with the `Limit` lines of the role's rendered `product@.service.j2` as a runtime drop-in, and the verify reads `/proc/<pid>/limits` of each. Not yet run: the orchestrator runs the scenario and the injection below.
+      Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/product@.service.j2 -- the unit without its `LimitNOFILE=65536` line
+      Caught-by: packages/lagrange_host/priv/ansible/molecule/cohost/verify.yml -- "A running slot has the unit's descriptor limit, soft and hard", through packages/lagrange_host/test/host_cohost_molecule_test.exs
 
 ## 6. Stale epmd names
 

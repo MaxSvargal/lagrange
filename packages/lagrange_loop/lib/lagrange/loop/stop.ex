@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Stop do
   `mix lagrange.loop stop --loop ID` (`coding-loop/FR-395` to
   `coding-loop/FR-397`): stops the unit of one live loop, keeps the run's
   worktree and commits, finishes the open run `parked` and the loop
-  `stopped`, and records the `intervention`. `--hold CHANGE` then places
+  `stopped`, returns its slot to the pool (`coding-loop/FR-1505`), and
+  records the `intervention`. `--hold CHANGE` then places
   the `change:` hold, and `--release` drops the loop host's claim, in that
   order, so the watch never sees a free, unheld change. Nothing is written
   before the unit is confirmed inactive.
@@ -12,7 +13,7 @@ defmodule Lagrange.Loop.Stop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Claims, Orchestrator, Watch}
+  alias Lagrange.Loop.{Claims, Gc, Orchestrator, Slot, Watch}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
 
   @poll 100
@@ -56,7 +57,7 @@ defmodule Lagrange.Loop.Stop do
         target: "change:#{change}",
         reason: "paused: " <> (opts[:reason] || "paused"),
         by: by,
-        lifts: "resume --change #{change}"
+        lifts: opts[:lifts] || "resume --change #{change}"
       },
       action: :place
     )
@@ -190,6 +191,9 @@ defmodule Lagrange.Loop.Stop do
     end
 
     loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stopped)
+
+    if Slot.slot?(loop.worktree),
+      do: Gc.return_slot(root, loop.worktree, loop.base, loop.id)
 
     event(root, loop, "loop_ended", %{
       "outcome" => "stopped",

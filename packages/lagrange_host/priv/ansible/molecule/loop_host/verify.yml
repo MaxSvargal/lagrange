@@ -391,6 +391,17 @@
           ! grep -rls LAGRANGE_TEST_DATABASE_URL /etc/ssh/sshd_config.d /home/dev1/.config/environment.d /home/dev2/.config/environment.d 2>/dev/null
       changed_when: false
 
+    # testing/FR-1498: the owner's user units keep the shared test server up
+    - name: A user unit of the owner runs with the shared test server's idle stop off
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
+            systemd-run --user --wait --pipe --quiet printenv LAGRANGE_TEST_PG_IDLE_MINUTES || true)"
+          [ "$got" = 0 ] || { echo "LAGRANGE_TEST_PG_IDLE_MINUTES in a user unit: want '0', got '$got'"; exit 1; }
+      changed_when: false
+
     # testing/FR-1231: a host under 32 GB bounds every product's heavy runs to one, and the owner's user units carry it
     - name: The host's memory, which sets the host bound
       ansible.builtin.command: awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo
@@ -402,7 +413,7 @@
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          want="{{ '1' if (loop_memtotal.stdout | int) < 32768 else '' }}"
+          want="{{ '1' if (loop_memtotal.stdout | int) < 30720 else '' }}"
           got="$(sudo -u dev1 env HOME=/home/dev1 XDG_RUNTIME_DIR=/run/user/{{ loop_dev1_uid.stdout }} \
             systemd-run --user --wait --pipe --quiet printenv GATEHOUSE_HOST_HEAVY_RUNS || true)"
           [ "$got" = "$want" ] || { echo "GATEHOUSE_HOST_HEAVY_RUNS in a user unit: want '$want', got '$got'"; exit 1; }
@@ -577,6 +588,19 @@
           [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: true
 
+    # deployment/FR-1498 : the refresh helper is installed, and a host with no row marked prepush has no refresh timer
+    - name: The lock refresh helper and no refresh units without a prepush row
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -euo pipefail
+          test -x /usr/local/bin/lagrange-deps-refresh
+          grep -q 'deployment/FR-1498' /usr/local/bin/lagrange-deps-refresh
+          for u in lagrange-deps-refresh.timer lagrange-deps-refresh.service timers.target.wants/lagrange-deps-refresh.timer; do
+            test ! -e "/home/dev1/.config/systemd/user/$u"
+          done
+      changed_when: false
+
     # deployment/FR-357/S1 : the rules on a converged host
     - name: The tmpfiles rules, the sweep timer per loop account and the journal limit
       ansible.builtin.shell:
@@ -597,7 +621,8 @@
       changed_when: false
 
     # deployment/FR-357/S2 : the clean removes an old directory and keeps a new one
-    - name: A directory 2 days old and one 1 hour old under /tmp
+    # The clean ages by ctime and birth time too, which touch cannot set back, so it runs two days ahead.
+    - name: A directory 2 days old and one 1 hour old under /tmp, at the clean's clock
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
@@ -605,20 +630,19 @@
           rm -rf /tmp/gl-old /tmp/gl-new
           mkdir -p /tmp/gl-old/_build /tmp/gl-new/_build
           touch /tmp/gl-old/_build/x /tmp/gl-new/_build/x
-          touch -d '2 days ago' /tmp/gl-old/_build/x /tmp/gl-old/_build /tmp/gl-old
-          touch -d '1 hour ago' /tmp/gl-new/_build/x /tmp/gl-new/_build /tmp/gl-new
+          touch -d '+2 days -1 hour' /tmp/gl-new/_build/x /tmp/gl-new/_build /tmp/gl-new
       changed_when: true
 
-    - name: The tmpfiles clean runs
-      ansible.builtin.command: systemd-tmpfiles --clean
+    - name: The tmpfiles clean runs, two days ahead
+      ansible.builtin.command: faketime '+2 days' systemd-tmpfiles --clean
       changed_when: true
 
-    - name: The old directory is gone and the new one stays
+    - name: The old directory's entries are gone and the new one stays
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          test ! -e /tmp/gl-old
+          test ! -e /tmp/gl-old/_build
           test -e /tmp/gl-new/_build/x
       changed_when: false
 
@@ -655,12 +679,11 @@
           rm -rf /tmp/dev2-build-x /tmp/dev2-build-y /tmp/systemd-private-x
           mkdir -p /tmp/dev2-build-x/obj /tmp/dev2-build-y/obj /tmp/systemd-private-x/obj
           touch /tmp/dev2-build-x/obj/f /tmp/dev2-build-y/obj/f /tmp/systemd-private-x/obj/f
-          touch -d '4 days ago' /tmp/dev2-build-x/obj/f /tmp/dev2-build-x/obj /tmp/dev2-build-x \
-            /tmp/systemd-private-x/obj/f /tmp/systemd-private-x/obj /tmp/systemd-private-x
+          touch -d '+4 days -1 hour' /tmp/dev2-build-y/obj/f /tmp/dev2-build-y/obj /tmp/dev2-build-y
       changed_when: true
 
-    - name: The tmpfiles clean runs
-      ansible.builtin.command: systemd-tmpfiles --clean
+    - name: The tmpfiles clean runs, four days ahead
+      ansible.builtin.command: faketime '+4 days' systemd-tmpfiles --clean
       changed_when: true
 
     - name: The old build directory is gone, the fresh one and the private directory stay

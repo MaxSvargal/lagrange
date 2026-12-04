@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # SessionStart: prepares the checkout holding the input's cwd once per
 # mix.lock (testing/FR-1003). deps.get, compile and gatehouse.githooks run in
-# the gates' env in a background subshell logging to _build/; the stamp
-# _build/gatehouse_prepared holds the lock's hash and the env, then the deps
-# and build paths set, once all three pass, and a matching stamp runs only
-# gatehouse.githooks. A deps/ or _build/ that links elsewhere is first replaced
-# by a clone of its own, copy-on-write where the disk allows, with no stamp,
-# so this lock's fetch and build never reach a checkout on another; a
-# dangling link is removed, and each is named (testing/FR-1307). The hook waits
+# the gates' env in a background session of their own logging to _build/; the stamp
+# _build/gatehouse_prepared holds the lock's hash, the env and the steps that
+# passed (testing/FR-1069), then the deps and build paths set. A matching
+# stamp skips the steps it names; gatehouse.githooks always runs, and once a
+# step runs every later one does. A deps/ or _build/ that links elsewhere is
+# first replaced by a clone of its own, copy-on-write where the disk allows,
+# with no stamp, so this lock's fetch and build never reach a checkout on
+# another; a dangling link is removed, and each is named (testing/FR-1307). A
+# linked worktree lacking deps/, _build/ or a node_modules/ beside a tracked
+# package.json clones the main checkout's first (testing/FR-1507). The hook waits
 # GATEHOUSE_PREPARE_WAIT seconds (240, inside hooks.json's 300) and never
 # blocks the session: a failed or still-running step goes to the agent as
 # context. A session whose project directory is another repository than the
@@ -17,7 +20,12 @@
 # client's acts and its hand-off client file carry (coding-loop/FR-197,
 # coding-loop/FR-198). A kit checkout the checkout's own `lagrange-path`
 # file names is the steps' LAGRANGE_PATH and is exported to the session the
-# same way (verification/FR-1300).
+# same way (verification/FR-1300). A session started as the orchestrator
+# (the plugin's lagrange-orchestrator agent, or LAGRANGE_ROLE=orchestrator)
+# also starts `brief --orchestrator --opening --json --read-only` in the
+# background into _build/lagrange_opening.json, never waited on, under the
+# session's own MIX_ENV (dev when unset), never the gates' test store
+# (coding-loop/FR-704).
 set -u
 
 input=$(cat)
@@ -41,12 +49,15 @@ while [ "$dir" != / ] && [ ! -f "$dir/.gatehouse.exs" ]; do dir=$(dirname "$dir"
 [ -f "$dir/.gatehouse.exs" ] || exit 0
 cd "$dir" || exit 0
 
+loop_env=${MIX_ENV:-dev}
 export MIX_ENV=${MIX_ENV:-test}
 stamp=_build/gatehouse_prepared
 log=_build/gatehouse_prepare.log
 step_file=_build/gatehouse_prepare.step
 lock=$({ cat mix.lock 2>/dev/null || true; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -d' ' -f1)
-want="$lock $MIX_ENV"
+key="$lock $MIX_ENV"
+all=deps.get,compile,gatehouse.githooks
+vars=""
 # Then each of MIX_DEPS_PATH and MIX_BUILD_PATH the steps run with, made
 # absolute, one `NAME=path` line each; no line records that none was set
 # (verification/FR-1051). scoped-tests.sh runs an edited test with them.
@@ -54,9 +65,10 @@ for var in MIX_DEPS_PATH MIX_BUILD_PATH; do
   value=${!var:-}
   [ -n "$value" ] || continue
   case "$value" in /*) ;; *) value="$PWD/$value" ;; esac
-  want="$want
+  vars="$vars
 $var=$value"
 done
+want="$key $all$vars"
 
 notes=""
 context() {
@@ -101,6 +113,16 @@ elif [ $? -eq 2 ]; then
   context "$(kit_file "$dir") names $(head -n 1 "$(kit_file "$dir")"), which is not a directory, so this session keeps LAGRANGE_PATH=${LAGRANGE_PATH:-(unset)}. Write the kit checkout's absolute path there, or remove the file."
 fi
 
+# Copy-on-write where the disk allows: clonefile on macOS, a reflink on Linux.
+clone() {
+  if [ "$(uname -s)" = Darwin ]; then
+    cp -c -R "$1" "$2" 2>/dev/null && return 0
+  else
+    cp --reflink=auto -R "$1" "$2" 2>/dev/null && return 0
+  fi
+  rm -rf "$2" && cp -R "$1" "$2"
+}
+
 # testing/FR-1307: _build first, so the stamp removed is this checkout's
 # own and never the link target's.
 for link in _build deps; do
@@ -109,9 +131,7 @@ for link in _build deps; do
   shared=$(cd -P "$link" 2>/dev/null && pwd) || shared=""
   rm -f "$link"
   if [ -n "$shared" ]; then
-    cp -c -R "$shared" "$link" 2>/dev/null ||
-      { rm -rf "$link" && cp --reflink=auto -R "$shared" "$link" 2>/dev/null; } ||
-      { rm -rf "$link" && cp -R "$shared" "$link"; }
+    clone "$shared" "$link"
     context "$dir/$link linked to $shared; this session builds in a copy of its own there, and $shared is left as it was."
   else
     context "$dir/$link linked to $target, which does not exist; the link is removed and $link starts empty."
@@ -119,23 +139,82 @@ for link in _build deps; do
   rm -f "$stamp"
 done
 
-if [ -f "$stamp" ] && [ -d deps ] && [ "$(cat "$stamp")" = "$want" ]; then
+# testing/FR-1507: a linked worktree lacking deps, _build or the
+# node_modules beside a tracked package.json starts from the main
+# checkout's, the parent of a non-bare common dir.
+common=$(common_dir "$dir")
+if [ -n "$common" ] && [ "$(basename "$common")" = .git ] &&
+  [ "$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" != "$common" ]; then
+  main=$(dirname "$common")
+  modules=$(git ls-files -- '*package.json' 2>/dev/null | while read -r file; do
+    case "$file" in (package.json) echo node_modules ;; (*/package.json) echo "${file%/package.json}/node_modules" ;; esac
+  done)
+  for seed in _build deps $modules; do
+    [ -e "$seed" ] || [ -L "$seed" ] || [ ! -d "$main/$seed" ] && continue
+    mkdir -p "$(dirname "$seed")"
+    clone "$main/$seed" "$seed" || continue
+    if [ "$seed" = _build ]; then
+      rm -f "$stamp"
+      find _build -path '*/.mix/compile.erlang' -type f -delete 2>/dev/null
+    fi
+    context "$dir/$seed was missing; this session starts from a clone of $main/$seed, which is left as it was."
+  done
+fi
+
+agent=$(jq -r '.agent_type // .agent // ""' <<<"$input" 2>/dev/null || true)
+case "$agent" in *lagrange-orchestrator) role=orchestrator ;; *) role=${LAGRANGE_ROLE:-} ;; esac
+if [ "$role" = orchestrator ]; then
+  mkdir -p _build
+  (
+    trap - EXIT
+    trap '' HUP
+    MIX_ENV=$loop_env mix lagrange.loop brief --orchestrator --opening --json --read-only >_build/lagrange_opening.json.tmp 2>/dev/null &&
+      mv _build/lagrange_opening.json.tmp _build/lagrange_opening.json
+  ) </dev/null >/dev/null 2>&1 &
+fi
+
+passed=""
+if [ -f "$stamp" ]; then
+  first=$(head -n 1 "$stamp")
+  case "$first" in
+  "$key "*) [ "$(tail -n +2 "$stamp")" != "${vars#?}" ] || passed=${first#"$key "} ;;
+  esac
+fi
+run=()
+for step in deps.get compile gatehouse.githooks; do
+  if [ ${#run[@]} -eq 0 ] && [ "$step" != gatehouse.githooks ] && [ -d deps ]; then
+    case ",$passed," in *",$step,"*) continue ;; esac
+  fi
+  run+=("$step")
+done
+
+if [ "${run[*]}" = gatehouse.githooks ]; then
   output=$(mix gatehouse.githooks 2>&1) || failed gatehouse.githooks "$output"
   exit 0
 fi
 
 mkdir -p _build
 : >"$log"
-(
-  trap - EXIT
-  trap '' HUP
-  for step in deps.get compile gatehouse.githooks; do
-    echo "$step" >"$step_file"
-    echo "== mix $step" >>"$log"
-    mix "$step" >>"$log" 2>&1 || exit 1
-  done
-  echo "$want" >"$stamp"
-) </dev/null >/dev/null 2>&1 &
+# The steps run in a session and process group of their own, so a hang-up or
+# a termination sent to the hook's group leaves them running (testing/FR-1067).
+if command -v setsid >/dev/null; then
+  detach=(setsid)
+elif command -v perl >/dev/null; then
+  detach=(perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV')
+else
+  detach=()
+  context "gatehouse could not detach the preparation of $dir from this session: neither setsid nor perl is on the PATH, so ending the session's process group stops it."
+fi
+steps='trap "" HUP
+log=$1 step_file=$2 want=$3 stamp=$4
+shift 4
+for step in "$@"; do
+  echo "$step" >"$step_file"
+  echo "== mix $step" >>"$log"
+  mix "$step" >>"$log" 2>&1 || exit 1
+done
+printf "%s\n" "$want" >"$stamp"'
+${detach[@]+"${detach[@]}"} bash -c "$steps" steps "$log" "$step_file" "$want" "$stamp" "${run[@]}" </dev/null >/dev/null 2>&1 &
 pid=$!
 
 deadline=$((SECONDS + ${GATEHOUSE_PREPARE_WAIT:-240}))

@@ -5,20 +5,14 @@ defmodule Lagrange.Hosting.NetworkGrant do
 
   ## The environment row keeps the defaults; grants live here
 
-  `Environment.network_allowlist` is written once, at creation, and
-  `AshSandbox` refuses to change it while a sandbox is live. Grants are a
-  separate row per destination, and `Lagrange.Hosting.Egress.allowed_for/1`
-  composes the two at every start. Nothing here writes the environment row, so
-  the library's live-row refusal stays intact.
+  Grants are a row per destination; `Lagrange.Hosting.Egress.allowed_for/1`
+  composes them with `Environment.network_allowlist` at every start. Nothing here
+  writes the environment row, which `AshSandbox` refuses to change while a sandbox
+  is live.
 
-  ## Validated by the library's own parser
-
-  `:grant` runs `ExSandbox.Egress.Allowlist.parse/2` on the one entry it is
-  creating, with the host's aliases from `HostAliases.detect/0`, the same call
-  `Lagrange.Hosting.Provision` makes at start. The two cannot disagree about a
-  destination, and a refused one comes back with the library's class and
-  sentence ("names the cloud instance-metadata endpoint ... (:cloud_metadata)")
-  rather than being accepted here and failing the next provision.
+  `:grant` validates its entry with `ExSandbox.Egress.Allowlist.parse/2` and
+  `HostAliases.detect/0`, the call `Lagrange.Hosting.Provision` makes at start, so
+  a refused destination comes back with the library's class and sentence.
 
   ## Who may create and remove which grant
 

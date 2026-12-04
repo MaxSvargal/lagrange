@@ -12,7 +12,8 @@
 # `key` and `tier` are one of `Lagrange.Tenancy.Plans.keys/0`. `included_tokens`
 # is the allowance per billing period; the settings page shows it in credits
 # of 50 000 tokens. `prices` is the monthly price per ISO 4217 currency in its
-# minor unit (2000 is 20.00 USD); a plan with no `prices` is sold by contact.
+# minor unit (2000 is 20.00 USD); a plan with no `prices` is sold by contact,
+# and one with a null `included_tokens` has no allowance cap.
 # `overage_prices` is the price of one credit past the allowance, in the same
 # unit, added to the next renewal charge; a currency it lacks bills no overage.
 #
@@ -54,7 +55,7 @@ plans:
 
   - key: enterprise
     tier: enterprise
-    included_tokens: 1000000000
+    included_tokens: null
     features:
       - Everything in Business
       - Custom allowance and pricing

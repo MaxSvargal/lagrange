@@ -5,7 +5,7 @@ days on a dependency that could never land: a `depends_on` naming a change
 that had been withdrawn, and a chain whose head waited on its own tail.
 The watch printed each as an ordinary wait line ("waiting on X, which
 names no change", or a chain that stops where it loops,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:686-733`), next to
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:741-788`), next to
 waits that clear on their own, and raised nothing. Observed by the
 orchestrator, not a timed measurement.
 

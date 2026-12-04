@@ -93,6 +93,23 @@ uncommitted path it keeps, and never forces), then run
 `mix gatehouse.lanes.prune` to free the other finished ones. Never remove a
 worktree with git directly. Never a plain merge of the lane branch.
 
+Batches stay small and separable (operator, 2026-12-03, translated: "I
+approve, apply everything now", on landing lanes one at a time instead
+of through big integration branches):
+
+- A batch holds at most four lanes, each with its own green `precommit`
+  and `openspec.check`. Never merge a lane that is itself an
+  accumulation of other branches (hundreds of commits off main) into a
+  batch: land it alone first, or split it.
+- A red batch prepush is bisected at once: land the lanes the red does
+  not touch, send the red lane back. Never fix reds of several lanes
+  inside one integration branch.
+- Before any remote run (`mix gatehouse.remote`, a lane gate, a train),
+  run the precommit gate and `openspec.check` locally on the same tree.
+  A one-second red never costs a twenty-minute round on the check host.
+- A hotfix or integration prepush runs with keep-going, so one run names
+  every red.
+
 Fail: send the findings back to the same lane (resume the same
 sub-agent so it keeps its context); spawn a fresh lane only when the
 resume fails. A finding that is a product question goes to the operator.

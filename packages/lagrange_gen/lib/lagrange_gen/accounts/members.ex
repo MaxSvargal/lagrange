@@ -44,7 +44,7 @@ defmodule LagrangeGen.Accounts.Members do
   @doc "The router `source` of `app` with the routes of `paths` behind sign-in."
   @spec router(String.t(), String.t(), [String.t()]) :: String.t()
   def router(source, app, paths) do
-    web = Macro.camelize(app) <> "Web"
+    web = inspect(LagrangeApp.Naming.names(app).web)
     {kept, open} = split(source, web)
     {moved, open} = take(open, paths)
 
@@ -62,7 +62,6 @@ defmodule LagrangeGen.Accounts.Members do
 
   defp head(web), do: ~s(  scope "/", #{web} do\n    pipe_through [:browser, :members]\n)
 
-  # The members' scope, as the routes it holds, and the source without it.
   defp split(source, web) do
     case Regex.run(~r/\n#{Regex.escape(head(web))}.*?\n  end\n/s, source, return: :index) do
       [{at, length}] ->
@@ -125,7 +124,7 @@ defmodule LagrangeGen.Accounts.Members do
     )
   end
 
-  # After the sign-in routes' scope, so `/sign-in` is never behind sign-in;
+  # ⚠️ After the sign-in routes' scope, so `/sign-in` is never behind sign-in;
   # nil without one, so no route moved out is lost.
   defp place(source, scope, web) do
     auth =

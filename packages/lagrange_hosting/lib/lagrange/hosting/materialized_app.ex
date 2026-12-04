@@ -3,40 +3,21 @@ defmodule Lagrange.Hosting.MaterializedApp do
   Running the materialized application inside its sandbox, and reading whether
   it is currently building.
 
-  ## Where the build state is read from, and why it is the process output
+  ## The build state is read from the process output
 
-  Two sources could tell it: the sandbox process's output stream, or a status
-  file the application writes. It is the output, because the second source asks the broken thing to report its own
-  breakage. A compile failure is a failure of the application's *own code*; an
-  application that cannot compile cannot be relied on to write a file saying
-  so. Its output is produced by `mix` itself, one layer below whatever failed.
+  A compile failure is the application's own code failing, so it cannot be relied
+  on to write a status file; `mix`'s output comes from one layer below. A `500` is
+  also what a runtime error produces, so the HTTP response cannot tell.
 
-  Against a materialized application in the fullstack image with one template
-  made unparseable, the server's output carries
-
-      == Compilation error in file lib/storefront_web/components/design.ex ==
-      ** (Phoenix.LiveView.TagEngine.Tokenizer.ParseError) ... unmatched closing tag
-
-  and the same request answers `500` with `<title>CompileError</title>`. The
-  HTTP response was the third candidate and is rejected: a `500` is also what a
-  runtime error in a page produces, so reading it would report "not building"
-  for an application that builds perfectly and raises at request time.
-
-  ## Why the last marker wins
-
-  The log accumulates, so a failure that has since been fixed is still in it.
-  Classification walks the tail in order and keeps the **last** of the two
-  markers `mix` emits -- a compile pass beginning, and a compile pass failing --
-  which is the only reading in which fixing a file returns the state to `:ok`
-  without the log being truncated between reads.
+  The log accumulates: classification keeps the **last** of the two markers `mix`
+  emits (a compile pass beginning, a compile pass failing), so fixing a file
+  returns the state to `:ok`.
 
   ## ⚠️ `:unknown` is not `:ok`
 
-  A sandbox that cannot be reached, a log that does not exist yet, and a
-  mechanism with no `execute/3` all answer `:unknown`. `studio/FR-008/S2`
-  forbids presenting the last working output as current *without disclosure*,
-  and "nobody knows" is a disclosure -- so a surface must not fold it into
-  "building".
+  An unreachable sandbox, a missing log and a mechanism with no `execute/3` all
+  answer `:unknown`. `studio/FR-008/S2` makes "nobody knows" a disclosure, so a
+  surface must not fold it into "building".
   """
   @moduledoc tier: :public
 
@@ -72,35 +53,20 @@ defmodule Lagrange.Hosting.MaterializedApp do
   alias Lagrange.Hosting.Schema
   alias Lagrange.Hosting.Slots
 
-  # The workspace is bind-mounted at this path by every mechanism that offers
-  # one; `ExSandbox.Sandbox`'s `workspace_path` is the host side of the same
-  # mount.
   @workspace "/workspace"
 
-  # ⚠️ A shell expression, not a path: the first writable directory of the two.
-  # A Beam sandbox has no `/tmp`, so a fixed path there would stop the server.
-  #
-  # Its mount view holds only the runtime, its storage (`HOME`), the workspace,
-  # `/proc` and `/dev`. There `: > /tmp/lagrange-app.log` fails, `sh` exits on the
-  # redirect error, and every publish would smoke-test a port nothing listens on.
+  # ⚠️ A shell expression, not a path: a Beam sandbox has no `/tmp`, and a fixed
+  # path there makes `sh` exit on the redirect, so nothing listens on the port.
   @log_path ~S|$(for d in /tmp "$HOME"; do [ -d "$d" ] && [ -w "$d" ] && { echo "$d"; break; }; done)/lagrange-app.log|
 
-  # Tailwind and esbuild are Bun binaries that unpack native addons into the
-  # temporary directory; with no `/tmp` and no `TMPDIR` the watcher dies and the
-  # application serves no CSS.
+  # ⚠️ Tailwind and esbuild unpack native addons into the temporary directory;
+  # without `/tmp` or `TMPDIR` the watcher dies and no CSS is served.
   @tmpdir ~S'[ -d /tmp ] && [ -w /tmp ] || { export TMPDIR="$HOME/.tmp"; mkdir -p "$TMPDIR"; }'
 
-  # Enough to hold a compile failure's diagnostic and the pass that preceded
-  # it, bounded so a long-lived server's request log is not shipped every read.
   @tail_lines 200
 
-  # A read on the status cadence, not a build: `tail` returns immediately or
-  # the sandbox is not answering, and either way waiting longer tells a surface
-  # nothing it can use.
   @read_timeout_ms 10_000
 
-  # The two words `ensure_started/1`'s probe answers with. Constants because the
-  # script writes one and the caller reads the other.
   @start "start-it"
   @skip "leave-it"
   @reboot "reboot-it"
@@ -120,9 +86,8 @@ defmodule Lagrange.Hosting.MaterializedApp do
   def release, do: @release
 
   @compile_failed "== Compilation error in file"
-  # A recompile of a file that already failed prints the exception alone, at
-  # the start of the line, before any `Generated` line; a boot error comes
-  # after one, and a request's runtime error comes through Logger.
+  # A recompile of an already-failed file prints the exception alone, before any
+  # `Generated` line.
   @compile_raised "** ("
   @compile_started "Compiling "
   @compile_done "Generated "
@@ -168,9 +133,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
     script = start_script(@workspace, migrate: StartRepair.migrate(record))
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0}} ->
+        :ok
+
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -207,9 +177,14 @@ defmodule Lagrange.Hosting.MaterializedApp do
       )
 
     case Lagrange.Hosting.execute_in_sandbox(record, {"sh", ["-c", script]}, timeout: 600_000) do
-      {:ok, %{exit_status: 0}} -> :ok
-      {:ok, %{exit_status: status}} -> {:error, {:app_would_not_start, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, %{exit_status: 0}} ->
+        :ok
+
+      {:ok, %{exit_status: status} = done} ->
+        {:error, Lagrange.Hosting.EnvFile.would_not_start(status, done[:stderr])}
+
+      {:error, reason} ->
+        {:error, reason}
     end
   end
 
@@ -358,7 +333,7 @@ defmodule Lagrange.Hosting.MaterializedApp do
         String.ends_with?(Atom.to_string(key), "Endpoint") do
       http = Keyword.put(Keyword.get(conf, :http, []), :port, port)
       secret = System.get_env("LAGRANGE_SECRET_KEY_BASE") || System.get_env("AXONN_SECRET_KEY_BASE") || Base.url_encode64(:crypto.strong_rand_bytes(64), padding: false)
-      published = [http: http, server: true, debug_errors: false, code_reloader: false, reloadable_apps: [], live_reload: [], secret_key_base: secret]
+      published = [http: http, server: true, debug_errors: false, code_reloader: false, reloadable_apps: [], live_reload: [], watchers: [], secret_key_base: secret]
       Application.put_env(app, key, Keyword.merge(conf, published), persistent: true)
     end
     Application.put_env(app, #{inspect(Lagrange.Hosting.Schema.inspector_flag())}, false, persistent: true)
@@ -550,17 +525,12 @@ defmodule Lagrange.Hosting.MaterializedApp do
   """
   @spec build_state(struct()) :: t()
   def build_state(record) do
-    # The preview panel polls it through
-    # `Lagrange.Hosting.environment_sandbox_build_reading/2`. A log nobody can tail
-    # reads `:unknown`, which the surface already renders for a sandbox that is down.
     case log_tail(record, @tail_lines) do
       nil -> :unknown
       output -> classify(output)
     end
   end
 
-  # The last `lines` lines of the serving slot's log, or `nil` when the
-  # sandbox cannot be read.
   @doc false
   @spec log_tail(struct(), pos_integer()) :: String.t() | nil
   def log_tail(record, lines) do
@@ -577,8 +547,6 @@ defmodule Lagrange.Hosting.MaterializedApp do
       _unreadable -> nil
     end
   catch
-    # A mechanism that raises rather than answering is still just a sandbox
-    # nobody can read.
     _kind, _reason -> nil
   end
 

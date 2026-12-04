@@ -11,8 +11,6 @@ defmodule Lagrange.ModelAccess.Cli.Egress do
 
   @server __MODULE__
 
-  # The CLI's own telemetry and update checks have nowhere to go through the
-  # proxy that a launch needs, so they are not attempted.
   @quiet_traffic [{"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"}]
 
   @doc "The name the platform's egress proxy registers under."

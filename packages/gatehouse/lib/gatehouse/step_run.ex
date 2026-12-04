@@ -19,16 +19,19 @@ defmodule Gatehouse.StepRun do
         }
 
   @doc """
-  Runs the step `argv` names (`<name> [--format text|json] [--all]`) and returns the exit
-  status. A step that reads a check's findings reads the whole tree, so `--all` only says so.
+  Runs the step `argv` names (`<name> [--format text|json] [--all] [--files F1,F2]`) and
+  returns the exit status. A step that reads a check's findings reads the whole tree, so
+  `--all` only says so. `--files` runs a suites step over exactly those test files and is
+  refused for any other step (`testing/FR-1422`).
   """
   @spec main([String.t()], Path.t()) :: 0 | 1
   def main(argv, root \\ Config.root()) do
-    {name, format, args} = parse(argv)
+    {name, format, args, files} = parse(argv)
     config = Config.read(root)
     steps = all_steps(config)
     step = fetch!(steps, name, root)
     step = if args == [], do: step, else: %{step | args: args}
+    step = with_files(step, files)
 
     rows =
       if format == "json",
@@ -46,11 +49,14 @@ defmodule Gatehouse.StepRun do
       [name | rest] when binary_part(name, 0, 1) != "-" ->
         {opts, args} = own(rest, [], [])
         format = Keyword.get(opts, :format, "text")
-        if format in ["text", "json"], do: {name, format, args}, else: usage()
+
+        if format in ["text", "json"],
+          do: {name, format, args, opts[:files]},
+          else: usage()
 
       _other ->
-        case OptionParser.parse!(argv, strict: [format: :string, all: :boolean]) do
-          {opts, [name]} -> {name, Keyword.get(opts, :format, "text"), []}
+        case OptionParser.parse!(argv, strict: [format: :string, all: :boolean, files: :string]) do
+          {opts, [name]} -> {name, Keyword.get(opts, :format, "text"), [], opts[:files]}
           _other -> usage()
         end
     end
@@ -59,10 +65,23 @@ defmodule Gatehouse.StepRun do
   defp own([], opts, args), do: {Enum.reverse(opts), Enum.reverse(args)}
   defp own(["--all" | rest], opts, args), do: own(rest, [{:all, true} | opts], args)
   defp own(["--format", value | rest], opts, args), do: own(rest, [{:format, value} | opts], args)
+  defp own(["--files", value | rest], opts, args), do: own(rest, [{:files, value} | opts], args)
   defp own([arg | rest], opts, args), do: own(rest, opts, [arg | args])
 
   defp usage,
-    do: Mix.raise("usage: mix gatehouse.step NAME [ARGS...] [--format text|json] [--all]")
+    do:
+      Mix.raise(
+        "usage: mix gatehouse.step NAME [ARGS...] [--format text|json] [--all] [--files F1,F2]"
+      )
+
+  defp with_files(step, nil), do: step
+  defp with_files(%Step{suites: true} = step, files), do: %{step | args: ["--files", files]}
+
+  defp with_files(step, _files),
+    do:
+      Mix.raise(
+        "gatehouse.step: --files runs a suites step over its files; #{step.name} is not a suites step"
+      )
 
   defp all_steps(config) do
     config

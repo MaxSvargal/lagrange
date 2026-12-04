@@ -16,7 +16,7 @@ When the loop settings do not set `push: true`, the watch SHALL NOT rebuild a di
 
 ### Requirement: `coding-loop/FR-1645` - the runner's commits carry a run trailer and the heal requires it
 
-Every commit the runner makes with `Git.runner_env/0` SHALL carry the trailer `Loop-Run: RUN_ID`. The heal SHALL count a local-only non-merge commit as the runner's only when it carries that trailer as well as meeting `coding-loop/FR-881`'s tests.
+Every commit the runner makes with `Git.runner_env/0` SHALL carry the trailer `Loop-Run: RUN_ID`. The heal SHALL count a local-only non-merge commit as the runner's only when it carries that trailer as well as meeting `coding-loop/FR-881`'s tests. Every commit the watch makes itself outside a run (the pin bump and any other) SHALL carry `Loop-Run: watch`, and the heal SHALL count such a commit as the runner's without a `Change:` trailer.
 
 #### Scenario: a person commit as the runner's git user is not healed {#coding-loop/FR-1645/S1}
 - **GIVEN** a local main ahead of a moved upstream by one commit with the checkout's `user.email`, a `Change:` trailer and no `Loop-Run:` trailer
@@ -27,3 +27,8 @@ Every commit the runner makes with `Git.runner_env/0` SHALL carry the trailer `L
 - **GIVEN** a run with id R that closes a task
 - **WHEN** the runner commits the task
 - **THEN** the commit's trailers hold `Loop-Run: R`
+
+#### Scenario: a watch commit is the runner's own {#coding-loop/FR-1645/S3}
+- **GIVEN** a local main ahead of a moved upstream by a task commit with `Loop-Run: R` and a pin bump the watch committed, which carries `Loop-Run: watch` and no `Change:`
+- **WHEN** the watch ticks with `push: true`
+- **THEN** the base is healed onto the upstream and no `diverged:main` item is open

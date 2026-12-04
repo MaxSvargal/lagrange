@@ -5,7 +5,7 @@ defmodule Lagrange.Billing.Plan do
   `tier` is what `Lagrange.Tenancy.Tenant.plan` becomes while a subscription to
   this plan is active or past due. `included_tokens` is the platform-funded
   allowance per billing period, shown in credits (`Lagrange.Tenancy.Plans`);
-  tokens above it are overage. `prices` maps an ISO 4217 code to the monthly
+  tokens above it are overage, and a plan with none has no allowance cap. `prices` maps an ISO 4217 code to the monthly
   price in that currency's minor unit, `%{"USD" => 2500, "RUB" => 250000}`
   (`billing/FR-020`); a plan with no prices is sold by contact.
   `overage_prices` maps a code to the price of one credit past the allowance
@@ -29,7 +29,7 @@ defmodule Lagrange.Billing.Plan do
   end
 
   policies do
-    # The price list is public to every signed-in caller: the settings page
+    # ⚠️ The price list is public to every signed-in caller: the settings page
     # offers its plans to a free tenant.
     policy action_type(:read) do
       authorize_if(always())
@@ -62,7 +62,7 @@ defmodule Lagrange.Billing.Plan do
     end
 
     attribute :included_tokens, :integer do
-      allow_nil?(false)
+      allow_nil?(true)
       public?(true)
       constraints(min: 0)
     end

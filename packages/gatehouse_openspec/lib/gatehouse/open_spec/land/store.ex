@@ -69,10 +69,7 @@ defmodule Gatehouse.OpenSpec.Land.Store do
 
   defp write(dir, file, entry) do
     entry = Map.delete(entry, "file")
-    path = Path.join(queue_dir(dir), file)
-    temporary = path <> ".#{System.pid()}.tmp"
-    File.write!(temporary, JSON.encode!(entry))
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(Path.join(queue_dir(dir), file), JSON.encode!(entry))
     Map.put(entry, "file", file)
   end
 

@@ -66,7 +66,7 @@ defmodule Lagrange.Scope do
   def for_tenant(tenant_or_id, opts \\ [])
 
   def for_tenant(%_{id: _} = tenant, opts) do
-    # Re-read: the struct handed in may predate a suspension.
+    # ⚠️ Re-read: the struct handed in may predate a suspension.
     for_tenant(tenant.id, opts)
   end
 
@@ -177,7 +177,7 @@ defmodule Lagrange.Scope do
       iex> Lagrange.Scope.system_opts("t-1")
       [tenant: "t-1", context: %{tenant_id: "t-1"}, authorize?: false]
   """
-  @spec system_opts(Ash.UUID.t() | String.t()) :: keyword()
+  @spec system_opts(Ash.UUID.t() | String.t() | nil) :: keyword()
   def system_opts(tenant_id),
     do: [tenant: tenant_id, context: %{tenant_id: tenant_id}, authorize?: false]
 
@@ -211,7 +211,6 @@ defmodule Lagrange.Scope do
 
   defp put_actor(opts, _conn), do: opts
 
-  # Telemetry for each success and each distinct refusal reason.
   defp emit(event, metadata) do
     :telemetry.execute([:lagrange, :tenancy, :scope, event], %{count: 1}, metadata)
   end
@@ -219,9 +218,8 @@ defmodule Lagrange.Scope do
   defimpl Ash.Scope.ToOpts do
     def get_actor(%{actor: actor}), do: {:ok, actor}
 
-    # The tenant struct: its `Ash.ToTenant` reduces it to the bare id every
-    # `strategy :attribute` resource compares against. There are no
-    # per-tenant schemas, so `tenant.schema_name` would fail to cast.
+    # ⚠️ The tenant struct: its `Ash.ToTenant` reduces it to the bare id; there are
+    # no per-tenant schemas, so `tenant.schema_name` would fail to cast.
     def get_tenant(%{tenant: tenant}), do: {:ok, tenant}
 
     def get_context(%{tenant: tenant, context: context} = scope) do
@@ -233,7 +231,7 @@ defmodule Lagrange.Scope do
        })}
     end
 
-    # `:error` on purpose: the tracer is application env, so background work
+    # ⚠️ `:error` on purpose: the tracer is application env, so background work
     # without a scope is traced too.
     def get_tracer(_), do: :error
     def get_authorize?(_), do: :error

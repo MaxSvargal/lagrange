@@ -52,7 +52,7 @@ defmodule Gatehouse.Base do
   def env do
     value =
       case Config.override(:base_env) do
-        nil -> System.get_env(@env)
+        nil -> Gatehouse.Config.env(@env)
         :unset -> nil
         set -> to_string(set)
       end
@@ -160,8 +160,6 @@ defmodule Gatehouse.Base do
     end
   end
 
-  # Fetches unless the last fetch is fresh. A failed fetch is forgiven only
-  # while the last one is recent enough.
   defp refresh(_root, _remote, age) when is_integer(age) and age < @fetch_ttl, do: {:ok, age}
 
   defp refresh(root, remote, age) do
@@ -201,7 +199,7 @@ defmodule Gatehouse.Base do
 
     ok? =
       Keyword.get_lazy(opts, :ahead_ok, fn ->
-        System.get_env("GATEHOUSE_MIRROR_AHEAD_OK") == "1"
+        Gatehouse.Config.env("GATEHOUSE_MIRROR_AHEAD_OK") == "1"
       end)
 
     cond do
@@ -237,9 +235,8 @@ defmodule Gatehouse.Base do
       "if #{remote} is not where the landing pushes, or fetch and move #{branch} to #{ref}"
   end
 
-  # The commands that bring the local base branch up to its upstream ref: a
-  # branch checked out in a worktree moves there by a fast-forward merge, any
-  # other by a fetch into the branch.
+  # ⚠️ A branch checked out in a worktree moves by a fast-forward merge there, any other
+  # by a fetch into the branch.
   defp update_command(root, branch, remote) do
     fetch = "`git -C #{root} fetch #{remote}`"
 
@@ -271,8 +268,6 @@ defmodule Gatehouse.Base do
     end
   end
 
-  # `{remote, upstream_ref}` of the local branch `branch`, or `nil` for a ref
-  # that is no local branch with a remote upstream.
   defp upstream(root, branch) do
     with {:ok, line} <-
            git(root, [
@@ -335,9 +330,8 @@ defmodule Gatehouse.Base do
       else: "not a git checkout"
   end
 
-  # Why the checkout is the base itself: the current branch is `ref`, or a
-  # detached HEAD is its commit. A named branch cut from the base and not
-  # yet committed to is not the base: its first commit is checked.
+  # ⚠️ A named branch cut from the base and not yet committed to is not the base: its first
+  # commit is checked.
   defp on_base(root, ref) do
     case git(root, ["rev-parse", "--abbrev-ref", "HEAD"]) do
       {:ok, ^ref} -> "the branch is the base #{ref}"
@@ -439,14 +433,94 @@ defmodule Gatehouse.Base do
     end
   end
 
+  @doc """
+  The last commit between where HEAD left `ref` and HEAD that touched
+  `path` and has one parent, as `{sha, trailers}` with each trailer's key
+  in lower case, or `nil` (`verification/FR-1423`).
+  """
+  @spec last_commit_trailers(Path.t(), String.t(), String.t()) ::
+          {String.t(), %{String.t() => String.t()}} | nil
+  def last_commit_trailers(root, ref, path) do
+    with {:ok, fork} <- fork(root, ref),
+         {:ok, log} <-
+           git(root, [
+             "log",
+             "--no-merges",
+             "-1",
+             "--format=%H%x1f%(trailers:only,unfold)",
+             fork <> "..HEAD",
+             "--",
+             path
+           ]),
+         [sha, trailers] <- String.split(String.trim(log), "\x1f", parts: 2) do
+      {sha, trailer_fields(trailers)}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The person `trailers` name when they hold the full person set of
+  `verification/FR-1302` (`Approved-By: person`, `Approval-Rule: by-name`,
+  a non-empty `Person:`), else `nil`.
+  """
+  @spec person_trailers(%{String.t() => String.t()}) :: String.t() | nil
+  def person_trailers(%{"approved-by" => "person", "approval-rule" => "by-name"} = fields) do
+    case fields["person"] do
+      person when person not in [nil, ""] -> person
+      _ -> nil
+    end
+  end
+
+  def person_trailers(_fields), do: nil
+
   defp person(entry) do
+    with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
+         [_one] <- String.split(parents),
+         person when person != nil <- person_trailers(trailer_fields(trailers)) do
+      {sha, person}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The last instruction commit between where HEAD left `ref` and HEAD whose
+  `Covers:` names `path`, as `{sha, person, words}`, or `nil`. An
+  instruction commit has one parent and the trailers `Approved-By: person`,
+  `Approval-Rule: instruction`, a non-empty `Person:`, `Instruction:` with
+  the person's words, and `Covers:` with comma-separated globs.
+  """
+  @spec instruction(Path.t(), String.t(), String.t()) ::
+          {String.t(), String.t(), String.t()} | nil
+  def instruction(root, ref, path) do
+    with {:ok, fork} <- fork(root, ref),
+         {:ok, log} <-
+           git(root, [
+             "log",
+             "--no-merges",
+             "--format=%H%x1f%P%x1f%(trailers:only,unfold)%x1e",
+             fork <> "..HEAD"
+           ]) do
+      log
+      |> String.split("\x1e", trim: true)
+      |> Enum.find_value(&instructed(&1, path))
+    else
+      _ -> nil
+    end
+  end
+
+  defp instructed(entry, path) do
     with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
          [_one] <- String.split(parents),
          fields = trailer_fields(trailers),
          "person" <- fields["approved-by"],
-         "by-name" <- fields["approval-rule"],
-         person when person not in [nil, ""] <- fields["person"] do
-      {sha, person}
+         "instruction" <- fields["approval-rule"],
+         person when person not in [nil, ""] <- fields["person"],
+         words when words not in [nil, ""] <- fields["instruction"],
+         globs = String.split(fields["covers"] || "", ",", trim: true) |> Enum.map(&String.trim/1),
+         true <- Gatehouse.Glob.match?(globs, path) do
+      {sha, person, words}
     else
       _ -> nil
     end

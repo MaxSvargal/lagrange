@@ -4,13 +4,14 @@ defmodule LagrangeConsole.Delivery do
   cause, first pass, lane setup, tokens by model and the landed tasks
   (`verification/FR-1354`) of `Gatehouse.OpenSpec.Metrics` over the
   range's gate, agent and `task_landed` events, in all and per day, and
-  the compile step's time from its `gate_step` events. A figure with no
+  the compile step's time from its `gate_step` events and `gate_steps`
+  summary entries (`monitoring-console/FR-012`). A figure with no
   events is `:not_collected`.
   """
   alias Gatehouse.OpenSpec.Metrics
   alias LagrangeConsole.Waits
 
-  @kinds ~w(gate_run gate_step step_flake lane_setup lane_started agent_usage land loop_repair task_landed)
+  @kinds ~w(gate_run gate_step gate_steps step_flake lane_setup lane_started agent_usage land loop_repair task_landed)
   @causes ~w(defect flaky overload environment drift lost)
   @ran ~w(ok warned failed)
 
@@ -93,17 +94,30 @@ defmodule LagrangeConsole.Delivery do
 
   defp compile(rows, window) do
     seconds =
-      for %{"kind" => "gate_step", "data" => %{"step" => "compile"} = data} = row <- rows,
-          data["status"] in @ran,
-          is_number(data["seconds"]),
+      for row <- rows,
           Metrics.within?(Metrics.at(row), window),
-          do: data["seconds"]
+          %{"step" => "compile", "seconds" => s} = data <- steps(row),
+          data["status"] in @ran,
+          is_number(s),
+          n = count(data),
+          _ <- 1..n//1,
+          do: s / n
 
     case seconds do
       [] -> :not_collected
       _ -> %{p50: Waits.quantile(seconds, 0.5), p90: Waits.quantile(seconds, 0.9)}
     end
   end
+
+  defp steps(%{"kind" => "gate_step", "data" => %{} = data}), do: [data]
+
+  defp steps(%{"kind" => "gate_steps", "data" => %{"steps" => entries}}) when is_list(entries),
+    do: Enum.filter(entries, &is_map/1)
+
+  defp steps(_row), do: []
+
+  defp count(%{"count" => n}) when is_integer(n) and n > 0, do: n
+  defp count(_data), do: 1
 
   @doc "The share of `reds` put down to `cause`, or `nil` with no red."
   @spec share(map(), String.t()) :: float() | nil

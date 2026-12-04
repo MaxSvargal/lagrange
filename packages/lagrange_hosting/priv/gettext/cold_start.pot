@@ -1,0 +1,61 @@
+## This file is a PO Template file.
+##
+## "msgid"s here are often extracted from source code.
+## Add new translations manually only if they're dynamic
+## translations that can't be statically extracted.
+##
+## Run "mix gettext.extract" to bring this file up to
+## date. Leave "msgstr"s empty as changing them here has no
+## effect: edit them in PO (.po) files instead.
+msgid ""
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Its owner is still building it. Come back once it is published."
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Not published yet"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Saved copy, the live site opens in a moment"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Starting…"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This environment is not currently serving. The operator has been notified."
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This site is not published yet"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "This site was resting while nobody visited. It opens here in a few seconds, with no need to reload."
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Unavailable"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Waking up"
+msgstr ""
+
+#: lib/lagrange/hosting/web/cold_start.ex
+#, elixir-autogen, elixir-format
+msgid "Waking up, your form is sent as soon as the site answers"
+msgstr ""

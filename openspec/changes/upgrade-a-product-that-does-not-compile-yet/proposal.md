@@ -1,6 +1,6 @@
 ## Why
 
-`mix lagrange.upgrade` (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:755`) cannot move a product across a rename that breaks its compile, which is the case its upgraders exist for (MEASURED on Reelsberry, 2026-11-19, de1debdb → 5b8ad9c).
+`mix lagrange.upgrade` (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:760`) cannot move a product across a rename that breaks its compile, which is the case its upgraders exist for (MEASURED on Reelsberry, 2026-11-19, de1debdb → 5b8ad9c).
 
 ## Evidence
 

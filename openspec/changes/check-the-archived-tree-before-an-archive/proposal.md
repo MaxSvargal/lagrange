@@ -7,10 +7,10 @@ their scenario only in the test title, with no `@tag scenario:`, and seven
 requirements had no row in `openspec/specs/obligations.lock`; commit
 7ae68a9fe fixed both after the fact. `archive_ready` cannot see either:
 its reasons are tasks, validity, deltas, SCRs, the task ledger and the
-grader (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:37`),
+grader (`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:38`),
 while the scenario-link check reads only living scenarios, which a change
 joins only when it is archived. The lock write is a separate step each
-archiver must remember (`packages/lagrange_loop/lib/lagrange/loop/finish.ex:71`,
+archiver must remember (`packages/lagrange_loop/lib/lagrange/loop/finish.ex:74`,
 `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-reviewer/references/landing.md:21`,
 `ops/scripts/archive-ready.sh:373`), and the hand archive of 5691c4b1b
 skipped it. See design, Evidence.

@@ -29,6 +29,20 @@ defmodule Gatehouse.Tests.AffectedTest do
     assert Path.basename(Path.dirname(selection.run)) =~ ~r/^shop-test-run-\d+-\d+$/
   end
 
+  @tag scenario: "testing/FR-1422/S2"
+  test "--files selects exactly the named files, passed or not", ctx do
+    key = ctx.graph |> Closure.keys_in([@a]) |> Map.fetch!(@a)
+    Store.record(ctx.store, key)
+
+    assert {:run, %{tests: tests}} =
+             Affected.select(ctx.root, ["--files", "#{@a},#{@c},test/gone_test.exs"],
+               graph: ctx.graph,
+               store: ctx.store
+             )
+
+    assert Enum.sort(tests) == [@a, @c]
+  end
+
   test "--dry-run lists the selection and runs nothing", ctx do
     assert :none = Affected.select(ctx.root, ["--dry-run"], graph: ctx.graph, store: ctx.store)
     assert_received {:mix_shell, :info, ["3 of 3 test files selected"]}

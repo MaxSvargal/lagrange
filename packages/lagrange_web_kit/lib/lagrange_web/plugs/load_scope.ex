@@ -35,7 +35,6 @@ defmodule LagrangeWeb.Plugs.LoadScope do
     end
   end
 
-  # Distinguishable outcomes, not a single 403 for everything.
   defp status_for(:tenant_not_determinable), do: 400
   defp status_for(:tenant_not_found), do: 404
   defp status_for(:tenant_provisioning), do: 503

@@ -8,7 +8,7 @@ The console was built operator-only (`watch-the-platform-from-a-console-app`, de
 
 The console keeps no notion of a person:
 
-- `LagrangeConsoleWeb.OperatorAuth` (`apps/lagrange_console/lib/lagrange_console_web/operator_auth.ex:1-63`) goes. So do `SessionController` and `SessionHTML` (sign-in and sign-out) and `EnrollLive` (an operator sets a password and TOTP secret from an invite link).
+- `LagrangeConsoleWeb.OperatorAuth` (`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/operator_auth.ex:1-63`) goes. So do `SessionController` and `SessionHTML` (sign-in and sign-out) and `EnrollLive` (an operator sets a password and TOTP secret from an invite link).
 - In the router: the `plug OperatorAuth, :fetch_actor` line goes, along with the `:operator` pipeline, the routes `get`/`post "/sign-in"`, `delete "/sign-out"` and `live "/enroll"`, and `{OperatorAuth, :require_operator}` in the live session's `on_mount`. The live session keeps `{LagrangeConsoleWeb.Scope, :default}` and is renamed `:console`.
 - `socket.assigns.current_user` goes from the eight live pages, and the actor argument goes from `LagrangeConsole.Reads.sources/1`, `states/2` and `changes/3`.
 - In the tests: `operator_conn/1` and `user_conn/1` in `test/support/conn_case.ex` go, and every page test opens with the plain `conn`. `enroll_test.exs` goes. `access_test.exs` is rewritten for `FR-032`.
@@ -29,7 +29,7 @@ A migration that drops the tables was considered and rejected:
 
 - The kernel owns the five tables for every product's admin. `lagrange_admin_kit` reads them in 30 files.
 - Kernel migrations still change them after they were created: `packages/lagrange_kernel/priv/repo/migrations/20261023125354_add_platform_hot_path_indexes.exs:14`, `packages/lagrange_kernel/priv/repo/migrations/20261028214908_add_platform_tenant_policies.exs:16` and `packages/lagrange_kernel/priv/repo/migrations/20261114053123_restrictive_tenant_policy_kernel.exs:124`. The next such migration would fail `migrate` on the console's database, and `lagrange-serve` would roll the install back.
-- The kernel's crontab runs `PasskeyChallengeExpiryWorker` over `operator_passkey_challenges` every 15 minutes in every product that boots the platform (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:35`, `packages/lagrange_kernel/lib/lagrange/operators/operators.ex:396`). Without the table it would fail every 15 minutes in the console.
+- The kernel's crontab runs `PasskeyChallengeExpiryWorker` over `operator_passkey_challenges` every 15 minutes in every product that boots the platform (`packages/lagrange_kernel/lib/lagrange/platform_kernel.ex:35`, `packages/lagrange_kernel/lib/lagrange/operators/operators.ex:394`). Without the table it would fail every 15 minutes in the console.
 
 Dropping the schema for one product would need a kernel switch to leave the operators layer out. That is a kernel change nobody asked for, so it is not made. Empty tables carry no account. With no route that reads them, no person can sign in with one.
 
@@ -37,7 +37,7 @@ Dropping the schema for one product would need a kernel switch to leave the oper
 
 ### D3. Pages read without an actor
 
-Observability's `Source`, `State` and `StateEvent` forbid every read (`packages/lagrange_observability/lib/lagrange/observability/source.ex:23-27`). Only the operator bypass that `Lagrange.Resource` prepends lets a read through (`packages/lagrange_resource/lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex:34`). With no operator, `Reads.sources/1`, `states/2` and `changes/3` (`apps/lagrange_console/lib/lagrange_console/reads.ex:17-40`) would raise `Forbidden`.
+Observability's `Source`, `State` and `StateEvent` forbid every read (`packages/lagrange_observability/lib/lagrange/observability/source.ex:23-27`). Only the operator bypass that `Lagrange.Resource` prepends lets a read through (`packages/lagrange_resource/lib/lagrange/resource/operator_access/transformers/prepend_bypass.ex:31`). With no operator, `Reads.sources/1`, `states/2` and `changes/3` (`apps/lagrange_console/lib/lagrange_console/reads.ex:17-40`) would raise `Forbidden`.
 
 They read with `authorize?: false` instead. This is how the domain's own event, count and record-source reads already work (`packages/lagrange_observability/lib/lagrange/observability/observability.ex:102`, `:198`, `:226`). The resources and their policies do not change. Tenants and product users never reach these resources, because the console's endpoint is their only route and basic auth guards it.
 
@@ -60,7 +60,7 @@ The dev server's `lagrange_observe_url` lives in its inventory, outside this rep
 
 ### D5. The `console` role goes
 
-`packages/lagrange_host/priv/ansible/roles/console/` serves the console at `console.<host>` with a Caddy site that has no basic auth (`packages/lagrange_host/priv/ansible/roles/console/templates/console.caddy.j2:1-3`). Its read-back asserts that `/machines` answers 302 or 403 without a session (`packages/lagrange_host/priv/ansible/roles/console/tasks/main.yml:70-79`). After D1 that page answers 200. The role would then fail its own read-back, or, with the assertion relaxed, publish the console with no authentication at all.
+`packages/lagrange_host/priv/ansible/roles/console/` serves the console at `console.<host>` with a Caddy site that has no basic auth (`lagrange@aacd5e92a:packages/lagrange_host/priv/ansible/roles/console/templates/console.caddy.j2:1-3`). Its read-back asserts that `/machines` answers 302 or 403 without a session (`lagrange@aacd5e92a:packages/lagrange_host/priv/ansible/roles/console/tasks/main.yml:70-79`). After D1 that page answers 200. The role would then fail its own read-back, or, with the assertion relaxed, publish the console with no authentication at all.
 
 The server serves the console as the `lagrange` row's `serve:` staging (`./.gatehouse.exs:188`, `packages/lagrange_host/usage-rules/hosts.md:55`). Only the role's own Molecule scenario names `role: console`. So the role, its Molecule scenario and its row in `packages/lagrange_host/priv/ansible/roles/roles.exs:18` are deleted.
 
@@ -85,7 +85,7 @@ The console's own `admin_base_url` line (D1) goes, but the variable stays requir
 
 MEASURED 2026-11-24 on `origin/main` at `526adf831`:
 
-- **Routes that go** (`apps/lagrange_console/lib/lagrange_console_web/router.ex:26-32`): `GET /sign-in`, `POST /sign-in`, `DELETE /sign-out`, `live /enroll`.
+- **Routes that go** (`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/router.ex:26-32`): `GET /sign-in`, `POST /sign-in`, `DELETE /sign-out`, `live /enroll`.
 - **Routes that stay:** `forward /observe/v1` (`:21`), `POST /project` (`:38`), and the nine live routes (`:42-50`).
 - **Files that go, 314 lines plus about 40 lines of the conn case:**
   - `operator_auth.ex` (63 lines);
@@ -98,7 +98,7 @@ MEASURED 2026-11-24 on `origin/main` at `526adf831`:
 - **Tables emptied, not dropped:** `operators`, `operator_tokens`, `operator_passkeys`, `operator_passkey_challenges`, `operator_audit_events` (kernel snapshots under `packages/lagrange_kernel/priv/resource_snapshots/repo/`). Their only foreign keys point inside the set (`packages/lagrange_kernel/priv/repo/migrations/20260929154214_add_operators.exs:69-77`, `packages/lagrange_kernel/priv/repo/migrations/20261012111250_add_passkeys.exs:56-63`).
 - **Dev config:** `Config.Reader.read!("config/config.exs", env: :dev)` gives the endpoint `render_errors`, `adapter` and `live_view` only: no `:http`, no `:secret_key_base`, no `:server`. The repo has no URL. `:lagrange_kernel` keys: `Lagrange.Tenancy.Tenant`, `operator_password_auth?`, `product`, `repo`.
 - **The header** (`apps/lagrange_console/lib/lagrange_console_web/components/layouts.ex:23-61`) holds the brand, the page links, the project switch and the live mark. No operator name and no sign-out link, so nothing there changes.
-- **The `console` role** is named by no inventory in this repository and by no generated playbook. `git grep "role: console"` finds only `packages/lagrange_host/priv/ansible/molecule/console/converge.yml:21`.
+- **The `console` role** is named by no inventory in this repository and by no generated playbook. `git grep "role: console"` finds only `lagrange@aacd5e92a:packages/lagrange_host/priv/ansible/molecule/console/converge.yml:21`.
 - **The live Caddy files** under `/etc/caddy` are not readable by dev2. The proof in D4 is from the template, not from the live host.
 
 ## Risks

@@ -8,11 +8,12 @@ defmodule Lagrange.Observability.RollupReporter do
   @moduledoc tier: :internal
   use GenServer
 
-  require Ash.Query
   require Logger
 
-  alias Lagrange.Observability.FunnelEvent
+  import Ecto.Query, only: [from: 2]
+
   alias Lagrange.Observability.Metrics
+  alias Lagrange.Observability.Rollup
   alias Telemetry.Metrics.Counter
   alias Telemetry.Metrics.Distribution
   alias Telemetry.Metrics.LastValue
@@ -20,6 +21,7 @@ defmodule Lagrange.Observability.RollupReporter do
 
   @micro 1_000_000
   @funnel_node "*"
+  @entry {{{:_, :"$1", :_}, :_}, :_}
 
   @type option ::
           {:name, atom()}
@@ -43,13 +45,11 @@ defmodule Lagrange.Observability.RollupReporter do
     before = Keyword.get_lazy(opts, :before, fn -> minute(System.system_time(:second)) - 60 end)
     %{specs: specs, funnels?: funnels?} = :persistent_term.get({__MODULE__, name})
 
-    rows =
-      name
-      |> take_before(before)
-      |> rows(specs)
-
+    rows = name |> entries_before(before) |> rows(specs)
     rows = if funnels?, do: rows ++ funnel_rows(name, before), else: rows
-    Enum.each(rows, &write/1)
+    write(rows)
+    delete_before(name, before)
+    if funnels?, do: :ets.insert(name, {:funnels_since, before})
     length(rows)
   end
 
@@ -64,8 +64,7 @@ defmodule Lagrange.Observability.RollupReporter do
 
     :persistent_term.put({__MODULE__, name}, %{
       specs: specs,
-      funnels?: Keyword.get(opts, :funnels?, false),
-      funnels_since: nil
+      funnels?: Keyword.get(opts, :funnels?, false)
     })
 
     handlers =
@@ -179,14 +178,13 @@ defmodule Lagrange.Observability.RollupReporter do
 
   defp minute(seconds), do: seconds - rem(seconds, 60)
 
-  defp take_before(table, before) do
-    pattern = {{{:_, :"$1", :_}, :_}, :_}
-    guard = [{:<, :"$1", before}]
-
+  defp entries_before(table, before) do
     table
-    |> :ets.select([{pattern, guard, [{:element, 1, :"$_"}]}])
-    |> Enum.flat_map(&:ets.take(table, &1))
+    |> :ets.select([{@entry, [{:<, :"$1", before}], [:"$_"]}])
   end
+
+  defp delete_before(table, before),
+    do: :ets.select_delete(table, [{@entry, [{:<, :"$1", before}], [true]}])
 
   defp rows(entries, specs) do
     entries
@@ -225,22 +223,18 @@ defmodule Lagrange.Observability.RollupReporter do
   defp row_value(_kind, fields), do: Map.get(fields, :sum, 0) / @micro
 
   defp funnel_rows(name, before) do
-    state = :persistent_term.get({__MODULE__, name})
-    since = state.funnels_since || before - 60
-    :persistent_term.put({__MODULE__, name}, %{state | funnels_since: before})
+    since =
+      case :ets.lookup(name, :funnels_since) do
+        [{:funnels_since, since}] -> since
+        [] -> before - 60
+      end
 
     if since >= before do
       []
     else
-      from = DateTime.from_unix!(since)
-      to = DateTime.from_unix!(before)
-
-      FunnelEvent
-      |> Ash.Query.filter(inserted_at >= ^from and inserted_at < ^to)
-      |> Ash.Query.select([:funnel, :step, :inserted_at])
-      |> Ash.read!(authorize?: false)
-      |> Enum.group_by(&{&1.funnel, &1.step, minute(DateTime.to_unix(&1.inserted_at))})
-      |> Enum.map(fn {{funnel, step, minute}, events} ->
+      since
+      |> funnel_counts(before)
+      |> Enum.map(fn {funnel, step, minute, count} ->
         %{
           metric: "#{Lagrange.Observability.Names.namespace()}.funnel.#{funnel}.#{step}.count",
           minute: DateTime.from_unix!(minute),
@@ -248,8 +242,8 @@ defmodule Lagrange.Observability.RollupReporter do
           tags: %{},
           tags_key: "",
           kind: :counter,
-          count: length(events),
-          value: length(events) / 1,
+          count: count,
+          value: count / 1,
           bounds: [],
           buckets: []
         }
@@ -257,14 +251,40 @@ defmodule Lagrange.Observability.RollupReporter do
     end
   end
 
-  defp write(row) do
-    case Lagrange.Observability.record_rollup(row, authorize?: false) do
-      {:ok, _row} ->
-        :ok
+  defp funnel_counts(since, before) do
+    from = DateTime.from_unix!(since)
+    to = DateTime.from_unix!(before)
 
-      {:error, error} ->
-        :telemetry.execute([:lagrange, :observability, :reporter], %{count: 1}, %{})
-        Logger.warning("rollup #{row.metric} was not written: #{Exception.message(error)}")
-    end
+    from(event in "observability_funnel_events",
+      where:
+        event.inserted_at >= type(^from, :utc_datetime_usec) and
+          event.inserted_at < type(^to, :utc_datetime_usec),
+      group_by: [
+        event.funnel,
+        event.step,
+        fragment("extract(epoch FROM ?)::bigint / 60", event.inserted_at)
+      ],
+      select:
+        {event.funnel, event.step,
+         fragment("(extract(epoch FROM ?)::bigint / 60) * 60", event.inserted_at),
+         count(event.id)}
+    )
+    |> Lagrange.Resource.repo().all()
+  end
+
+  defp write([]), do: :ok
+
+  defp write(rows) do
+    result =
+      Ash.bulk_create(rows, Rollup, :record,
+        authorize?: false,
+        return_errors?: true,
+        stop_on_error?: false
+      )
+
+    Enum.each(result.errors || [], fn error ->
+      :telemetry.execute([:lagrange, :observability, :reporter], %{count: 1}, %{})
+      Logger.warning("a rollup was not written: #{Exception.message(error)}")
+    end)
   end
 end

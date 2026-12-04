@@ -9,6 +9,7 @@ defmodule Mix.Tasks.Gatehouse.Step do
       mix gatehouse.step format
       mix gatehouse.step complexity --format json   # one JSON object on stdout
       mix gatehouse.step doc_links --all            # every doc, as a whole run reads it
+      mix gatehouse.step affected --files test/a_test.exs,test/b_test.exs   # a suites step over these files only
 
   The JSON is `{"step", "status", "findings"}`: `status` is `passed`,
   `reported` or `blocked`, and each finding has `rule`, `file`, `line`,

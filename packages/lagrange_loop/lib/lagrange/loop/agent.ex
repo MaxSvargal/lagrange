@@ -10,7 +10,9 @@ defmodule Lagrange.Loop.Agent do
   the context and the call key (`Lagrange.Loop.Agent.Stream.call/1`) of
   each `assistant` event that answers `:halt` to stop the session at the
   hard limit (`coding-loop/FR-053`). One call streams several events with
-  one key; the caller counts each key once (`coding-loop/FR-376`).
+  one key; the caller counts each key once (`coding-loop/FR-376`). The
+  optional `on_event` is called with every event as it streams
+  (`observability/FR-040`).
 
   The optional `auth_status/1` answers whether the agent is signed in:
   `:ok`, `{:error, reason}` or `:unknown` when it cannot tell
@@ -20,6 +22,7 @@ defmodule Lagrange.Loop.Agent do
   @moduledoc tier: :extension
 
   @type request :: %{
+          optional(:on_event) => (map() -> term()),
           prompt: String.t(),
           system: String.t(),
           settings: String.t(),
@@ -39,6 +42,16 @@ defmodule Lagrange.Loop.Agent do
           wall_ms: non_neg_integer(),
           halted: boolean()
         }
+
+  @doc """
+  The options of one turn: `agent_opts`, with `:silent_ms` from the loop's
+  `silent_minutes:` unless they set it.
+  """
+  @spec opts(keyword(), keyword()) :: keyword()
+  def opts(agent_opts, config) do
+    silent = if m = config[:silent_minutes], do: m * 60_000
+    Keyword.put_new(agent_opts, :silent_ms, silent)
+  end
 
   @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
   @callback auth_status(opts :: keyword()) :: :ok | {:error, String.t()} | :unknown

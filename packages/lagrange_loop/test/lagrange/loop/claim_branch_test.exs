@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.ClaimBranchTest do
   # protects: an orchestrator keeps the server loop off a change a lane works
   # on with one command from any checkout, the loop's detached clone
   # included, and the lane drops that claim from its own host.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.Claims
 

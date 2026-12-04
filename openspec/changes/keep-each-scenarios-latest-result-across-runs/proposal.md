@@ -24,7 +24,7 @@ worst result per scenario and every scenario the run did not touch
 ## What Changes
 
 - `tests: [scenario_tags: [:scenario]]` names the tags that carry scenario
-  ids; a list value counts as one id per element (`testing/FR-1508`).
+  ids; a list value counts as one id per element (`testing/FR-1536`).
 - With `tests: [scenario_results: PATH]`, the report merges each run into
   `PATH`, a JSON map of scenario id to `{result, at}`: the worst result of
   this run for each scenario it ran, the earlier entry for each it did not.
@@ -45,7 +45,7 @@ None.
 
 ### Modified Capabilities
 
-- `test-kit`: adds `testing/FR-1508`, configurable scenario tags and the
+- `test-kit`: adds `testing/FR-1536`, configurable scenario tags and the
   merged latest-result file.
 
 ## Impact

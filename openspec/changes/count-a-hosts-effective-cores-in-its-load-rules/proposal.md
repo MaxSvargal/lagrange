@@ -3,7 +3,7 @@
 The lane gate sizes its load rules from `nproc`. Its prepush ceiling is
 `LANE_GATE_LOAD_PER_CPU` times `nproc`, and a precommit's idle cores are
 `nproc` minus the one-minute load
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:616`,
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:726`,
 `:620`, `:621`). On a virtual host whose hypervisor takes part of the CPU,
 `nproc` counts vCPUs the host does not get. The check host has 32 vCPUs.
 Under load only about 15 to 17 of them do work, so a ceiling of 48 admits

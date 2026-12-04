@@ -1,5 +1,8 @@
 defmodule Gatehouse.Config.Section do
-  @moduledoc "A package that claims a key of `.gatehouse.exs` and validates its section."
+  @moduledoc """
+  A package that claims a key of `.gatehouse.exs` and validates its section,
+  or supplies defaults for other sections.
+  """
 
   @callback key() :: atom()
   @callback validate(keyword()) :: keyword()
@@ -24,5 +27,11 @@ defmodule Gatehouse.Config.Section do
   @callback lane_claim(root :: Path.t(), change :: String.t(), branch :: String.t()) ::
               :ok | {:error, String.t()}
 
-  @optional_callbacks paths: 0, handback: 3, lane_claim: 3
+  @doc """
+  Sections of other keys this package supplies as defaults beneath
+  `.gatehouse.exs`, merged key by key (`gates/FR-067`).
+  """
+  @callback defaults() :: keyword()
+
+  @optional_callbacks key: 0, validate: 1, paths: 0, handback: 3, lane_claim: 3, defaults: 0
 end

@@ -4,9 +4,11 @@ defmodule Lagrange.Loop.StateReporter do
   `state` event per subject whose value changed since the last report, in
   the events file the observe agent forwards, and one `closed` event for a
   subject gone since. Subjects: the open changes, the open holds, the
-  parked asks, the open inbox items, the running task runs, subagents and
-  seat runs, the land queue entries, the loop's slots and the seat's median
-  per run kind under its host, and each account's use of its limit window.
+  parked asks, the open inbox items, the running task runs, subagents,
+  seat runs and gate runs (`observability/FR-039`), the land queue
+  entries, the loop's slots and the seat's median per run kind under its
+  host, and each account's use of its limit window. A land entry that
+  leaves the queue closes with its outcome (`observability/FR-042`).
   """
   @moduledoc tier: :internal
   use GenServer
@@ -25,7 +27,9 @@ defmodule Lagrange.Loop.StateReporter do
   @median_of 5
   @file_name "state-reported.json"
   @agent_runs "agent-runs"
+  @gate_runs "gate-runs"
   @stale_s 86_400
+  @outcomes_read 200
 
   @doc "Starts the reporter for the checkout at `root:`, reporting every minute."
   @spec start_link(keyword()) :: GenServer.on_start()
@@ -73,7 +77,7 @@ defmodule Lagrange.Loop.StateReporter do
 
       unclosed =
         for {subject, value} <- gone,
-            closed(root, subject) != :ok,
+            append(root, subject, closing(root, subject, value)) != :ok,
             into: %{},
             do: {subject, value}
 
@@ -86,7 +90,46 @@ defmodule Lagrange.Loop.StateReporter do
   defp append(root, subject, value),
     do: Events.append(root, "state", value, source: "loop.state", extra: %{"subject" => subject})
 
-  defp closed(root, subject), do: append(root, subject, %{"status" => "closed"})
+  # `observability/FR-042`: a land entry closes with the outcome the land log
+  # recorded for its branch since it was queued; any other subject as `closed`.
+  defp closing(root, "land.entry/" <> _, %{"branch" => branch, "queued" => queued} = value)
+       when is_binary(queued) do
+    case own_outcome(root, branch, queued) do
+      nil ->
+        %{"status" => "closed"}
+
+      outcome ->
+        %{
+          "status" => key(outcome["outcome"]),
+          "branch" => key(branch),
+          "change" => value["change"],
+          "step" => key(outcome["step"]),
+          "finding" => key(outcome["finding"])
+        }
+        |> Map.reject(fn {_k, v} -> is_nil(v) end)
+    end
+  end
+
+  defp closing(_root, _subject, _value), do: %{"status" => "closed"}
+
+  defp own_outcome(root, branch, queued) do
+    with {:ok, since, _} <- DateTime.from_iso8601(queued) do
+      root
+      |> Land.Store.dir()
+      |> Land.Store.outcomes(@outcomes_read)
+      |> Enum.filter(&(&1["branch"] == branch and not before?(&1["time"], since)))
+      |> List.last()
+    else
+      _ -> nil
+    end
+  end
+
+  defp before?(time, since) do
+    case DateTime.from_iso8601(to_string(time)) do
+      {:ok, at, _} -> DateTime.before?(at, since)
+      _ -> true
+    end
+  end
 
   defp subjects(root, dir, last, opts) do
     repo = repo(root)
@@ -100,6 +143,7 @@ defmodule Lagrange.Loop.StateReporter do
         items(root, repo) ++
         task_runs(root, repo) ++
         agent_runs(dir, repo) ++
+        gate_runs(dir, repo) ++
         seat_runs(tickets.(), repo) ++
         slots(host, repo, opts) ++
         land(root, repo) ++
@@ -268,6 +312,8 @@ defmodule Lagrange.Loop.StateReporter do
          "status" => if(landing, do: "landing", else: "queued"),
          "position" => position,
          "change" => key(entry["change"]),
+         "branch" => key(entry["branch"]),
+         "queued" => entry["queued"],
          "step" => if(landing, do: key(lander["step"])),
          "step_at" => if(landing, do: lander["heartbeat"])
        }}
@@ -309,14 +355,8 @@ defmodule Lagrange.Loop.StateReporter do
   defp number(_other), do: 0
 
   defp agent_runs(dir, repo) do
-    now = DateTime.utc_now()
-
-    for file <- Path.wildcard(Path.join([dir, @agent_runs, "*.json"])),
-        {:ok, text} <- [File.read(file)],
-        {:ok, %{"since" => since} = run} <- [JSON.decode(text)],
-        {:ok, at, _offset} <- [DateTime.from_iso8601(to_string(since))],
-        DateTime.diff(now, at) < @stale_s do
-      {"agent.run/#{key(Path.basename(file, ".json"))}",
+    for {id, since, run} <- fresh_runs(Path.join(dir, @agent_runs)) do
+      {"agent.run/#{id}",
        %{
          "status" => "running",
          "repo" => repo,
@@ -325,6 +365,32 @@ defmodule Lagrange.Loop.StateReporter do
          "since" => since
        }}
     end
+  end
+
+  defp gate_runs(dir, repo) do
+    for {id, since, run} <- fresh_runs(Path.join(dir, @gate_runs)) do
+      {"gate.run/#{id}",
+       %{
+         "status" => "running",
+         "repo" => repo,
+         "gate" => key(run["gate"]),
+         "change" => key(run["change"]),
+         "lane" => key(run["lane"]),
+         "since" => since
+       }}
+    end
+  end
+
+  # The run files under `runs` younger than a day, as `{id, since, record}`.
+  defp fresh_runs(runs) do
+    now = DateTime.utc_now()
+
+    for file <- Path.wildcard(Path.join(runs, "*.json")),
+        {:ok, text} <- [File.read(file)],
+        {:ok, %{"since" => since} = run} <- [JSON.decode(text)],
+        {:ok, at, _offset} <- [DateTime.from_iso8601(to_string(since))],
+        DateTime.diff(now, at) < @stale_s,
+        do: {key(Path.basename(file, ".json")), since, run}
   end
 
   defp seat_runs(tickets, repo) do
@@ -365,9 +431,5 @@ defmodule Lagrange.Loop.StateReporter do
     end
   end
 
-  defp write(path, map) do
-    temporary = "#{path}.#{System.pid()}.tmp"
-    File.write!(temporary, JSON.encode!(map))
-    File.rename!(temporary, path)
-  end
+  defp write(path, map), do: Gatehouse.AtomicFile.write!(path, JSON.encode!(map))
 end

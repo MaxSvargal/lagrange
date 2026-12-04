@@ -73,7 +73,7 @@ defmodule Lagrange.Loop.Steward.Digest do
     end
   end
 
-  # D8: one alert an hour at most, its time kept in the digest item.
+  # One alert an hour at most, its time kept in the digest item.
   defp alert(root, name, key, now, notify) do
     item = Enum.find(Inbox.rows(name), &(&1.key == key))
 

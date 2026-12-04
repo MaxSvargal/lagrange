@@ -72,12 +72,17 @@ defmodule Lagrange.Hosting.Beam.Admission do
     Logger.error("hosting: gateway #{gateway.node_name} not admitted: #{inspect(refusal)}")
 
     with {:ok, gateway} <- record(gateway, false),
-         {:ok, _gateway} <-
-           gateway
-           |> Ash.Changeset.for_update(:mark_unavailable, %{reason: reason}, authorize?: false)
-           |> Ash.update() do
+         {:ok, _gateway} <- take_out(gateway, reason) do
       {:error, refusal}
     end
+  end
+
+  @doc "Marks `gateway` unavailable for `reason`."
+  @spec take_out(Gateway.t(), atom()) :: {:ok, Gateway.t()} | {:error, term()}
+  def take_out(gateway, reason) do
+    gateway
+    |> Ash.Changeset.for_update(:mark_unavailable, %{reason: reason}, authorize?: false)
+    |> Ash.update()
   end
 
   defp record(gateway, hardening_available) do

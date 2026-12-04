@@ -102,7 +102,7 @@ defmodule LagrangeHost.HostDeployDigestTest do
   test "the host half prints the build's digest before the cutover" do
     script = File.read!(Path.join(LagrangeHost.priv(), "bin/deploy.sh"))
     [_, after_build] = String.split(script, ~s("$BIN/release.sh" build "$HOST_SHA"), parts: 2)
-    [before_activate, _] = String.split(after_build, ~s("$BIN/release.sh" activate), parts: 2)
+    [before_activate, _] = String.split(after_build, ~s(release.sh" activate), parts: 2)
     assert before_activate =~ ~s(printf 'digest: %s\\n')
   end
 end

@@ -66,6 +66,18 @@ defmodule LagrangeGen.ScopedBuildTest do
              "aimed at another account's row, it changes nothing"
   end
 
+  @tag scenario: "platform/FR-250/S4"
+  test "an account-scoped resource carries no tenant isolation extension or policy" do
+    resource = render(plan("account"))["lib/tasks/content/deal.ex"]
+
+    refute resource =~ "Lagrange.Resource"
+    refute resource =~ "tenant_isolation"
+    refute resource =~ "isolated?"
+    refute resource =~ "multitenancy"
+    refute resource =~ "lagrange_tenant"
+    assert resource =~ "uuid_primary_key :id"
+  end
+
   test "a visitor entity that follows the account is read for the person once signed in" do
     files = render(plan("visitor", %{"follows" => "account"}))
 

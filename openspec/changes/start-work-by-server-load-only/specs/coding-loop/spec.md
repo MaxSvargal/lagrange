@@ -16,12 +16,12 @@ Before it takes a turn slot, every loop turn (coder, reviewer and planner) SHALL
 
 ### Requirement: `coding-loop/FR-1923` - the number of accounts never changes how many turns start
 
-An account of the pool (`coding-loop/FR-240`) SHALL only be the sign-in a turn runs on: the turn SHALL take the signed-in, unheld account with the fewest running turns. No account SHALL cap its turns, and no count of accounts SHALL enter any limit; an account row of the host profile naming `turns:` SHALL be refused as an unknown key, and the `loop_host` role SHALL neither write such a key nor set a turn limit from the rows. A held, limited or signed-out account SHALL be skipped and SHALL NOT lower the number of turns that start. When no account may take the turn, the turn SHALL wait and say so once (`coding-loop/FR-013`).
+An account of the pool (`coding-loop/FR-240`) SHALL only be the sign-in a turn runs on: the turn SHALL take the signed-in, unheld account with the fewest running turns. No account SHALL cap its turns, and no count of accounts SHALL enter any limit; an account row of the host profile naming `turns:` SHALL load with the key ignored and a warning naming its row, and the `loop_host` role SHALL neither write such a key nor set a turn limit from the rows. A held, limited or signed-out account SHALL be skipped and SHALL NOT lower the number of turns that start. When no account may take the turn, the turn SHALL wait and say so once (`coding-loop/FR-013`).
 
 #### Scenario: one account or two start alike {#coding-loop/FR-1923/S1}
 - **GIVEN** a pool of one account and a pool of two on an idle machine, and a host profile whose row names `turns: 1`
 - **WHEN** five turns ask to start on each pool, and then three more on each with the load at the cores
-- **THEN** the profile naming `turns` is refused naming its row, and the role renders rows without `turns`; five turns run on each pool, the two-account pool on both accounts; then none starts on either
+- **THEN** the profile naming `turns` loads with a warning naming its row, and the role renders rows without `turns`; five turns run on each pool, the two-account pool on both accounts; then none starts on either
 
 #### Scenario: a held account is skipped and the count holds {#coding-loop/FR-1923/S2}
 - **GIVEN** a pool of two accounts, the first held for quota

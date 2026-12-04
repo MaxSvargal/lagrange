@@ -80,7 +80,7 @@ defmodule Lagrange.Loop.Steward.Shadow do
     {key, {:shadow, Map.put(record, :log, Audit.shadow(ctx, record))}}
   end
 
-  @doc "The standard-output line of `record` (design D6)."
+  @doc "The standard-output line of `record`."
   @spec line(t()) :: String.t()
   def line(%{entry: nil} = record),
     do: "shadow: #{record.outcome}; why: #{record.why}; #{read(record)}"
@@ -96,7 +96,7 @@ defmodule Lagrange.Loop.Steward.Shadow do
   defp main(root), do: if(File.dir?(root), do: Git.commit(root, Repository.main(root)))
 
   @doc """
-  The closing line of a shadow pass over `records` (design D6), counted by
+  The closing line of a shadow pass over `records`, counted by
   their kind.
   """
   @spec summary([t()]) :: String.t()
@@ -107,7 +107,7 @@ defmodule Lagrange.Loop.Steward.Shadow do
       "#{n[:fail] || 0} would fail, #{n[:skip] || 0} skipped; nothing ran"
   end
 
-  @doc "The hold's record before the pass's own (design D5), none when not held."
+  @doc "The hold's record before the pass's own, none when not held."
   @spec held(map(), String.t() | nil) :: [{String.t(), {:shadow, t()}}]
   def held(_ctx, nil), do: []
 
@@ -145,9 +145,8 @@ defmodule Lagrange.Loop.Steward.Shadow do
   end
 
   @doc """
-  The pass's in-memory `state` after the would-be action under `key`
-  (design D3): done and its model usage spent, or one more try. It is
-  never saved.
+  The pass's in-memory `state` after the would-be action under `key`: done
+  and its model usage spent, or one more try. It is never saved.
   """
   @spec remember(map(), String.t(), {:ok, map()} | {:error, term()}, map(), map()) :: map()
   def remember(state, key, {:ok, done}, _trigger, ctx),

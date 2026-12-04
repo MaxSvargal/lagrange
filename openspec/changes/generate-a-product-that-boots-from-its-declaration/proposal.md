@@ -30,8 +30,8 @@ while `Lagrange.Platform.tree/3` already gathers extension children
 
 Wiring is stated twice. The product name goes in `config :lagrange_kernel,
 product:` and in the platform child, and `same_product!/1` raises when
-they differ (`platform.ex:39-48`), a rule that can only fail. The domain
-list is config and a child option (`platform.ex:34`). Reelsberry merges
+they differ (`platform.ex:41-50`), a rule that can only fail. The domain
+list is config and a child option (`platform.ex:36`). Reelsberry merges
 its Oban queues through `Lagrange.Platform.oban_config/2` in its
 `application.ex:23`. Its `connection.ceiling` holds 10 framework keys
 against a design target of 8.

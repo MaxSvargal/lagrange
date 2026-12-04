@@ -34,15 +34,20 @@ defmodule Lagrange.Loop.Tasks do
 
   @doc """
   Splits `change`'s open tasks into those the loop runs and those it skips with
-  the reason (`coding-loop/FR-235`): an attended task, one that waits for
-  another change to land while that change is still under `openspec/changes/`,
-  or one whose Verify names a Mix task the checkout does not define
-  (`verification/FR-1178`). A task with open subtasks closes with its last
-  one and gets no run of its own (`coding-loop/FR-469`).
+  the reason (`coding-loop/FR-235`): an attended task, one carrying one of
+  the product's `openspec: [person_markers:]` (`coding-loop/FR-891`), one
+  that waits for another change to land while that change is still under
+  `openspec/changes/`, or one whose Verify names a Mix task the checkout
+  does not define (`verification/FR-1178`). A task with open subtasks
+  closes with its last one and gets no run of its own (`coding-loop/FR-469`).
+  A task marked `{hold: R}` in the tree or in the `tasks.md` of the ref
+  `:base` is skipped with every open task after it, one marked `{skip: R}`
+  alone (`coding-loop/FR-430`).
   """
-  @spec pick(Path.t(), String.t()) :: {[map()], [{map(), String.t()}]}
-  def pick(root, change) do
+  @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
+  def pick(root, change, opts \\ []) do
     all = all(root, change)
+    markers = Gatehouse.OpenSpec.settings(root)[:person_markers]
 
     unready =
       for %{level: :error, kind: kind} = f <- Ready.tasks(root, change, all),
@@ -55,8 +60,46 @@ defmodule Lagrange.Loop.Tasks do
     tasks =
       Enum.reject(tasks, fn t -> Enum.any?(tasks, &String.starts_with?(&1.id, t.id <> ".")) end)
 
-    skipped = for t <- tasks, reason = attended(t) || unready[t.id], do: {t, reason}
+    base = marks(base_tasks(root, change, opts[:base]), " on the base")
+    marked = marked(tasks, Map.merge(marks(all, ""), base))
+
+    skipped =
+      for t <- tasks,
+          reason = marked[t.id] || attended(t, markers) || unready[t.id],
+          do: {t, reason}
+
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
+  end
+
+  defp marked(tasks, marks) do
+    {reasons, _behind} =
+      Enum.flat_map_reduce(tasks, nil, fn t, behind ->
+        case {behind, marks[t.id]} do
+          {nil, {"hold", reason, at}} -> {[{t.id, "held by its marker#{at}: #{reason}"}], t.id}
+          {nil, {"skip", reason, at}} -> {[{t.id, "skipped by its marker#{at}: #{reason}"}], nil}
+          {nil, nil} -> {[], nil}
+          {hold, _} -> {[{t.id, "behind the hold of #{hold}"}], hold}
+        end
+      end)
+
+    Map.new(reasons)
+  end
+
+  defp marks(tasks, at) do
+    for t <- tasks,
+        is_binary(t.id),
+        kind = Enum.find(["hold", "skip"], &Map.has_key?(t.markers, &1)),
+        into: %{},
+        do: {t.id, {kind, t.markers[kind], at}}
+  end
+
+  defp base_tasks(_root, _change, nil), do: []
+
+  defp base_tasks(root, change, base) do
+    case Lagrange.Loop.Git.run(root, ["show", "#{base}:openspec/changes/#{change}/tasks.md"]) do
+      {:ok, text} -> Parser.parse(text)
+      {:error, _} -> []
+    end
   end
 
   @doc "Whether the loop starts a run for `task`."
@@ -112,9 +155,10 @@ defmodule Lagrange.Loop.Tasks do
     end
   end
 
-  defp attended(task) do
-    if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended"),
-      do: "attended: a person does this task, not the unattended loop"
+  defp attended(task, markers) do
+    if Map.has_key?(task.markers, "person") or String.contains?(task.text, "(attended") or
+         Enum.any?(markers, &String.contains?(task.text, &1)),
+       do: "attended: a person does this task, not the unattended loop"
   end
 
   defp read(path) do
@@ -148,6 +192,48 @@ defmodule Lagrange.Loop.Tasks do
     do: scenario == id or String.starts_with?(scenario, id <> "/")
 
   defp covers?(_id, _scenario), do: false
+
+  @doc """
+  Whether `change` has a contract (`coding-loop/FR-807`): `:present` when
+  its `contract.yaml` exists, else `:none_skip_specs` when its metadata
+  sets `skip_specs: true`, else `:none`.
+  """
+  @spec contract_state(Path.t(), String.t()) :: :present | :none | :none_skip_specs
+  def contract_state(root, change) do
+    dir = Path.join([root, "openspec", "changes", change])
+
+    cond do
+      File.regular?(Path.join(dir, "contract.yaml")) ->
+        :present
+
+      skip_specs?(Path.join(dir, ".openspec.yaml")) ->
+        :none_skip_specs
+
+      true ->
+        :none
+    end
+  end
+
+  defp skip_specs?(path) do
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"skip_specs" => skip}} <- YamlElixir.read_from_string(body),
+         do: skip in [true, "true"],
+         else: (_ -> false)
+  end
+
+  @doc "The resources `change`'s contract declares; none without a contract."
+  @spec resources(Path.t(), String.t()) :: [term()]
+  def resources(root, change) do
+    path = Path.join([root, "openspec", "changes", change, "contract.yaml"])
+
+    with {:ok, body} <- File.read(path),
+         {:ok, %{"resources" => resources}} when is_list(resources) <-
+           Gatehouse.OpenSpec.Contract.yaml(body) do
+      resources
+    else
+      _ -> []
+    end
+  end
 
   defp contract(root, change) do
     path = Path.join([root, "openspec", "changes", change, "contract.yaml"])

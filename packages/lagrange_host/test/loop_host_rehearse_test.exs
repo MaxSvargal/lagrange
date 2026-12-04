@@ -207,6 +207,7 @@ defmodule LagrangeHost.LoopHostRehearseTest do
   # protects: coding-loop/FR-1912/S1
   # guards: two runs started a second apart checked out their lanes in the one clone, the second
   # switching the tree under the first, and both failed "no change directory"
+  @tag :flock
   test "two rehearsals of one clone run one after the other", %{tmp_dir: dir} do
     host = host!(dir)
     work = Path.join(dir, "work")

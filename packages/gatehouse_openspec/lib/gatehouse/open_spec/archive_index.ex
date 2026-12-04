@@ -19,6 +19,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     "REMOVED" => :removed,
     "RENAMED" => :renamed
   }
+  @dated ~r/^(\d{4}-\d{2}-\d{2})-(.+)$/
   @fix "run `mix gatehouse.openspec.archive_index --write`"
 
   @impl true
@@ -75,17 +76,30 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     ])
   end
 
-  # The names of the archived changes: the `change` column of the index,
-  # or, with no index, the archive's folder names less their date prefix.
+  # The names of the archived changes (`coding-loop/FR-464`): the `change`
+  # column of the index together with the archive's folder names less their
+  # date prefix, so a folder whose row is not written yet still counts.
   @doc false
   @spec changes(Path.t()) :: [String.t()]
   def changes(root) do
     full = Path.join(root, path(root))
+    archive = Path.dirname(full)
 
-    cond do
-      File.exists?(full) -> full |> File.read!() |> names()
-      File.dir?(Path.dirname(full)) -> root |> render() |> names()
-      true -> []
+    rows = if File.exists?(full), do: full |> File.read!() |> names(), else: []
+
+    dirs =
+      for {:ok, names} <- [File.ls(archive)],
+          name <- names,
+          File.dir?(Path.join(archive, name)),
+          do: undated(name)
+
+    Enum.uniq(rows ++ dirs)
+  end
+
+  defp undated(name) do
+    case Regex.run(@dated, name) do
+      [_, _date, change] -> change
+      nil -> name
     end
   end
 
@@ -111,7 +125,6 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
     |> render_changes()
   end
 
-  # The files a row reads, by their path under the change's directory.
   defp files(dir) do
     specs =
       for spec <- dir |> Path.join("specs/**/spec.md") |> Path.wildcard(),
@@ -124,9 +137,8 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
         do: {name, text}
   end
 
-  # `render/1` over changes already read: `{directory name, files}`, where
-  # `files` maps a path under the change's directory to its text. It reads
-  # no disk, so a property can run it many times within its test's timeout.
+  # `render/1` over changes already read: `{directory name, files}`, where `files` maps a
+  # path under the change's directory to its text. It reads no disk.
   @doc false
   @spec render_changes([{String.t(), %{Path.t() => String.t()}}]) :: String.t()
   def render_changes(changes) do
@@ -140,7 +152,7 @@ defmodule Gatehouse.OpenSpec.ArchiveIndex do
 
   defp row(name, files) do
     {date, change} =
-      case Regex.run(~r/^(\d{4}-\d{2}-\d{2})-(.+)$/, name) do
+      case Regex.run(@dated, name) do
         [_, date, change] -> {date, change}
         nil -> {"", name}
       end

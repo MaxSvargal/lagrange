@@ -2,10 +2,8 @@ defmodule Lagrange.Hosting.SandboxRecord do
   @moduledoc """
   the product's binding of `AshSandbox.RegistryTemplate`.
 
-  The registry row — **not** the running thing itself, which is exactly why
-  reconciliation exists. The mechanism reports actual state through
-  `status/1`; this records what the platform believes. When the two disagree,
-  reconciliation is what notices.
+  The registry row: what the platform believes. The mechanism reports actual
+  state through `status/1`, and reconciliation notices when they disagree.
   """
   @moduledoc tier: :public
   use AshSandbox.RegistryTemplate,

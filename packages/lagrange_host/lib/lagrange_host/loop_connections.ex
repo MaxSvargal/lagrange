@@ -12,7 +12,11 @@ defmodule LagrangeHost.LoopConnections do
   answer units are each watching repository's share of deliveries (`coding-loop/FR-733`): the
   owner row's `answers`, else `lagrange_loop_db_answer_units`. A staging without `POOL_SIZE`
   in its `env` counts Ecto's default pool of ten.
+
+  What is left of the cluster is shared over the host's lane-gate seats (`deployment/FR-581`).
   """
+
+  alias LagrangeHost.RoleDefaults
 
   @figures [
     :max_connections,
@@ -53,14 +57,19 @@ defmodule LagrangeHost.LoopConnections do
   """
   @spec budget((String.t() -> term()), non_neg_integer()) :: budget()
   def budget(var, live \\ 0) do
+    databases = RoleDefaults.read("databases")
+
     figures =
       Map.new(@figures, fn name ->
         key = "lagrange_loop_db_#{name}"
-        {name, int(var.(key) || default("databases", key))}
+        {name, int(var.(key) || Map.fetch!(databases, key))}
       end)
 
     heavy =
-      int(var.("lagrange_loop_heavy_runs") || default("loop_host", "lagrange_loop_heavy_runs"))
+      int(
+        var.("lagrange_loop_heavy_runs") ||
+          RoleDefaults.fetch!("loop_host", "lagrange_loop_heavy_runs")
+      )
 
     repos = List.wrap(var.("lagrange_loop_repos"))
     turns = turns(List.wrap(var.("lagrange_loop_claude_accounts")), figures.account_turns)
@@ -114,7 +123,7 @@ defmodule LagrangeHost.LoopConnections do
     per_row =
       int(
         var.("lagrange_loop_lane_gate_seats") ||
-          default("loop_host", "lagrange_loop_lane_gate_seats")
+          RoleDefaults.fetch!("loop_host", "lagrange_loop_lane_gate_seats")
       )
 
     rows = var.("lagrange_loop_repos") |> List.wrap() |> Enum.count(&lane_gate?/1)
@@ -178,12 +187,6 @@ defmodule LagrangeHost.LoopConnections do
     for %{"serve" => serve} <- repos, reduce: 0 do
       sum -> sum + int(get_in(serve, ["env", "POOL_SIZE"]) || @ecto_pool)
     end
-  end
-
-  defp default(role, name) do
-    Path.join(LagrangeHost.package_roles(), role <> "/defaults/main.yml")
-    |> YamlElixir.read_from_file!()
-    |> Map.fetch!(name)
   end
 
   defp int(n) when is_integer(n), do: n

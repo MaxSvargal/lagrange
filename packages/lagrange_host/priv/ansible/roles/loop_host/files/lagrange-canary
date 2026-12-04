@@ -117,9 +117,9 @@ build() {
   note=()
   [ -z "$drifted" ] || note=(note="drift:$drifted")
   if [ -n "$failed" ]; then
-    row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned "${note[@]}"
+    row end canary "$sha" "$run" 1 repo="$name" log="$log" failed="$failed" status=warned ${note[@]+"${note[@]}"}
   else
-    row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok "${note[@]}"
+    row end canary "$sha" "$run" 0 repo="$name" log="$log" status=ok ${note[@]+"${note[@]}"}
     [ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
   fi
 }

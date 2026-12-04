@@ -146,8 +146,6 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
     if role == :loop, do: declared, else: shipped -- declared
   end
 
-  # Targets: {kind, key, wanted content}. A file's key is its path under
-  # the root; a JSON MCP entry's is `<file>#lagrange-loop`.
   defp targets(agents, skills, role, opts) do
     source = Keyword.fetch!(opts, :source)
 
@@ -178,9 +176,8 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
   defp mcp_target({:toml, file}), do: [{:file, file, @toml}]
   defp mcp_target(nil), do: []
 
-  # The regular files under `source`, relative to it; a symlink is not
-  # followed, so a link inside the shipped tree cannot pull in files from
-  # elsewhere.
+  # ⚠️ A symlink is not followed, so a link inside the shipped tree cannot pull in files
+  # from elsewhere.
   defp shipped(source, rel) do
     path = Path.join(source, rel)
 
@@ -252,8 +249,6 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
     end
   end
 
-  # A target without a row of its own that the other role's record holds
-  # unchanged is adopted rather than reported foreign.
   defp recorded(mode, kind, key, current, state) do
     case {state.record[key], current && state.other[key]} do
       {nil, other} when other != nil ->
@@ -278,8 +273,7 @@ defmodule Gatehouse.OpenSpec.SkillsInstall do
   defp stale(:check, _root, key, state), do: report(state, :stale, key)
   defp stale(:install, root, key, state), do: drop(root, key, state)
 
-  # Removes a recorded target and its row while it matches the row; keeps
-  # the file when the other role's record also holds it.
+  # ⚠️ Keeps the file when the other role's record also holds it.
   defp drop(root, key, state) do
     kind = if String.contains?(key, "#"), do: :mcp, else: :file
     current = Store.current(root, kind, key)

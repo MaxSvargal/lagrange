@@ -12,10 +12,10 @@ converge output hunts for a defect that is not there.
 
 Cause, read on `origin/main`:
 
-1. `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:117` builds the
+1. `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:114` builds the
    specs for every repository row. For each row it emits four specs at
-   `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:124` to
-   `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:127`: `mirror`,
+   `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:121` to
+   `packages/lagrange_host/lib/lagrange_host/loop_probe.ex:124`: `mirror`,
    `clone`, `skill` and `unit`. It never reads the row's `checkout` key.
 2. `packages/lagrange_host/priv/bin/probe-loop.sh:91` treats a `clone` spec
    whose path has no `.git` as `fail ... is not a checkout`
@@ -33,7 +33,7 @@ Cause, read on `origin/main`:
    The probe is the one reader that does not.
 
 The converge prints the probe's rows with `Report.print`, which raises
-nothing (`packages/lagrange_host/lib/mix/tasks/host.converge.ex:188`), so the
+nothing (`packages/lagrange_host/lib/mix/tasks/host.converge.ex:192`), so the
 converge exit status is not changed by the clone row today. `mix host.probe
 --loop` ends with `Report.finish`, which does fail on any `fail` row
 (`packages/lagrange_host/lib/mix/tasks/host.probe.ex:48`), so the same

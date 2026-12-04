@@ -36,8 +36,8 @@ lines for the package. Three of the probe's eleven finding kinds (`empty`,
   and the public `plan` map gets a named type, `LagrangeApp.Probe.plan()`.
 - Characterization tests are written first for the three finding kinds no
   test names.
-- The two seam rows that name `probe.ex` (`ops/seams.exs:225`
-  `read_then_filter`, `ops/seams.exs:308` `no_runtime_atoms`) move to the
+- The two seam rows that name `probe.ex` (`ops/seams.exs:236`
+  `read_then_filter`, `ops/seams.exs:320` `no_runtime_atoms`) move to the
   files that hold the code after the split.
 
 ## Capabilities

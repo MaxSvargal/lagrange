@@ -24,7 +24,7 @@ defmodule LagrangeAdminWeb.Routes do
         plug :put_root_layout, html: {LagrangeAdminWeb.Layouts, :root}
         plug :protect_from_forgery
         plug :put_secure_browser_headers
-        # The operator from the admin session's own token, never a customer's.
+        # ⚠️ The operator from the admin session's own token, never a customer's.
         plug LagrangeAdminWeb.OperatorAuth, :fetch_operator
       end
 
@@ -33,13 +33,11 @@ defmodule LagrangeAdminWeb.Routes do
         plug LagrangeAdminWeb.Plugs.IdleTimeout
       end
 
-      # Signed out: sign-in, enrollment and the strategy routes they post to.
       scope "/", LagrangeAdminWeb do
         pipe_through :browser
 
         get "/sign-in", SessionController, :new
         delete "/sign-out", AuthController, :sign_out
-        # `/auth/operator/password/sign_in`, the sign-in form's action.
         auth_routes(AuthController, Lagrange.Operators.Operator, path: "/auth")
 
         live_session :enroll, layout: false do

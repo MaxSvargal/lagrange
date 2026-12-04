@@ -30,10 +30,10 @@ Nothing in the gate sees a leftover. `Gatehouse.Tests.Watch.cmd/3`
 (`packages/gatehouse/lib/gatehouse/tests/watch.ex:33`) waits for the lane
 VM's exit status only (`packages/gatehouse/lib/gatehouse/tests/watch.ex:78`),
 and its tree is walked by parent pid
-(`packages/gatehouse/lib/gatehouse/tests/watch.ex:118`), so a reparented
+(`packages/gatehouse/lib/gatehouse/tests/watch.ex:116`), so a reparented
 process drops out of it. The lanes' unclean report
-(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:777`,
-`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1120`) checks files and
+(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:863`,
+`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1443`) checks files and
 links, not processes. So the next test that opens a port the same way
 leaks again, silently, on every host that runs the suite.
 

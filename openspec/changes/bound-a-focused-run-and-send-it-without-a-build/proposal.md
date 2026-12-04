@@ -39,7 +39,7 @@ measurements and the four gaps:
 
 - A second placement queue: `testing/FR-1533` keeps the Mix client. The
   script is the form for a worktree with no build.
-- The warm build of a seat (`deployment/FR-552`) and the per-seat test
+- The warm build of a seat (`deployment/FR-1523`) and the per-seat test
   databases (`deployment/FR-540`), both approved and not built.
 - The precommit floor on 178, which stays the owner's setting.
 - Moving the commit hook's gate: `judge-an-agents-commit-on-the-check-host`.

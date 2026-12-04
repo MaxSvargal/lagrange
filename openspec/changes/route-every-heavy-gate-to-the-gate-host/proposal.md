@@ -9,17 +9,17 @@ move it to the check host 178.172.172.255 wherever 178 has room. In the 24 h to
 - **The host prepush helper never asks a remote seat.** A main or branch
   prepush unit is `lagrange-prepush` under `lagrange-green`. With
   `PREPUSH_QUEUE` empty, as on 130 (`lagrange_loop_prepush_queue: ""`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:129`),
+  `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:138`),
   the unit runs `mix gatehouse.run prepush` in its clone
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:492-495`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:537-540`),
   which waits for a local heavy seat and never routes. With a queue set, the
   ticket it enqueues runs the helper itself
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:382`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush:417`),
   so its kind is the helper's command
   (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:175-188`), which
   `Gatehouse.HeavyRun.Remote.gate/1` does not know
-  (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:129-133`), and the
-  queue's router skips it (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:934-948`).
+  (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:267-271`), and the
+  queue's router skips it (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:947-961`).
   No setting changes this. The Lagrange main prepush `91b86aa6` held the only
   host heavy seat of 130 for 180 min, ended at its bound with exit 124 at load
   up to 160 on 16 cores, and nine tests "passed alone 3 times, failed under
@@ -28,16 +28,16 @@ move it to the check host 178.172.172.255 wherever 178 has room. In the 24 h to
 - **A consumer's loop runs the platform it pins.** RESHER pins Lagrange
   `6c7f0bad` (`resher@e9ea2753ae24:mix.exs:149`). There `Lagrange.Loop.Gate`
   routes a precommit only and has no `Lagrange.Loop.Ready`; the prepush
-  routing of `coding-loop/FR-729` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:185-189`,
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:834`,
+  routing of `coding-loop/FR-729` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:255-259`,
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:835`,
   `packages/lagrange_loop/lib/lagrange/loop/staging.ex:346`) and the ready
-  check of `coding-loop/FR-691` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:119-127`)
+  check of `coding-loop/FR-691` (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:126-134`)
   are on Lagrange main since `a654218c0`. So every RESHER landing prepush
   (4 of 4 in 24 h, 17,443 s, none green) took no route line and ran on 130.
   The pin bump is a person's or the pin-raise loop's step, not this change.
 - **A refusal the asking host made is read as the seat's.** The route runs
   `mix gatehouse.remote GATE --seat NAME` in the worktree
-  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:253-266`) and reads any
+  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:324-337`) and reads any
   exit without the seat line as "check-178 refused the run". Of 45 RESHER
   precommit fallbacks in 24 h, 24 never reached 178: the worktree answered
   `The task "gatehouse.remote" could not be found` (62,234 s run on 130), and
@@ -45,7 +45,7 @@ move it to the check host 178.172.172.255 wherever 178 has room. In the 24 h to
   Nothing retries them once the worktree is made ready.
 - **The place and the reason are text in a log only.** The `gate_run` event
   holds no seat, place or fallback reason
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2830-2854`); the numbers
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2961-2985`); the numbers
   above had to be read back by grepping 217 logs.
 
 This change extends, and does not edit, `route-heavy-runs-to-the-seat-that-finishes-first`

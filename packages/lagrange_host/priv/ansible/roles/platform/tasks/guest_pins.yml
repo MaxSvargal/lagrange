@@ -1,0 +1,24 @@
+- name: The Postgres and Caddy the host owner installed
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, "--showformat=${Version}", "{{ item.package }}"]
+  loop:
+    - {package: "postgresql-{{ lagrange_pg_version }}", pin: LAGRANGE_POSTGRES_APT, want: "{{ lagrange_postgres_apt | default('') }}"}
+    - {package: caddy, pin: LAGRANGE_CADDY_APT, want: "{{ lagrange_caddy_apt | default('') }}"}
+  loop_control:
+    label: "{{ item.package }}"
+  register: lagrange_guest_services
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A guest's Postgres or Caddy pin that differs from the installed one is a notice
+  ansible.builtin.debug:
+    msg: >-
+      NOTICE: {{ item.item.package }} {{ item.stdout | default('', true) or 'absent' }} is installed by
+      {{ lagrange_host_installer }}; this product pins {{ item.item.pin }}={{ item.item.want }} and installs nothing
+  loop: "{{ lagrange_guest_services.results }}"
+  loop_control:
+    label: "{{ item.item.package }}"
+  when:
+    - item.item.want | length > 0
+    - item.stdout | default('') != item.item.want

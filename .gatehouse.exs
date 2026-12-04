@@ -83,7 +83,8 @@
         "**/time.ceiling",
         "**/complexity.ceiling",
         "**/hand_lines.ceiling",
-        "**/unchecked_rules.ceiling"
+        "**/unchecked_rules.ceiling",
+        "ops/baselines/unauthorized_calls.ceiling"
       ],
       package_surface: ["packages/*/surface.baseline"],
       scalar: ["**/*.ceiling"],
@@ -133,7 +134,12 @@
   package_surface: [
     packages: "packages/*",
     consumers: ["packages/*", "ops"],
-    products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    # Each product of ops/canary.exs read at this commit (testing/FR-1022);
+    # `mix gatehouse.surface --bump <product>` moves one to its main head.
+    products: [
+      axonn: "ea417e561a545cee9f6ab0ecef09c6ddce23a998",
+      reelsberry: "96387c49ffa9619492e1cc0756bcf88859da1ff8"
+    ],
     product_lock: :lagrange,
     callbacks: [AshAuthentication.Secret],
     os_env_exempt: [
@@ -193,7 +199,7 @@
     # Back to the default when hold-a-stream-only-for-the-parks-its-agents-caused lands.
     park_ceiling: 0.8,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
-    finish: [critical: ["mix gatehouse.mutate"]],
+    finish: [critical: ["mix gatehouse.mutate"], merged: ["mix lagrange.loop rehearse --stale"]],
     read_only: ["openspec_check"],
     after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [
@@ -252,11 +258,15 @@
   # verification/FR-1250: the usage rules' part written from those extensions.
   dsl_rules: [projects: ["packages/*"]],
   heavy_run: [docker_free_floor: 3_000_000_000],
-  # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348). dev1 keeps its host name.
+  # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348).
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],
   # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
   # delete this to run the whole prepush gate on this machine again.
-  handback: [host: "dev1@130.17.17.61", path: "/home/dev1/prepush/lagrange", remote: "server"],
+  handback: [host: "check", path: "/home/loop/prepush/lagrange", remote: "server"],
+  # The commit gate and `lagrange-ci` run on the check host first and fall
+  # back here when it is unreachable or busy past the bound (testing/FR-1456,
+  # testing/FR-1457); GATEHOUSE_LOCAL_ONLY=1 keeps a run here.
+  ci: [first: true, seats: [check: [host: "check"]]],
   # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
   # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
   land: [proof: :remote, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
@@ -265,6 +275,8 @@
     allow: [
       {"packages/*/priv/gettext/ru/LC_MESSAGES/*.po",
        "Russian translations; move out by ship-russian-translations-as-a-locale-package"},
+      {"apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/*.po",
+       "the console's Russian version, ordered by the owner on 2026-11-24 (show-the-console-in-english-or-russian)"},
       {"packages/lagrange_engine/lib/lagrange/engine/prompt/shipped/reader.progress.md",
        "Russian example phrases; move into translation data by ship-russian-translations-as-a-locale-package"},
       {"openspec/specs/{agents,assets}/spec.md",
@@ -284,13 +296,16 @@
       Gatehouse.SourceRules.TestHygiene,
       Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
+      Gatehouse.SourceRules.ClaimFetch,
       Gatehouse.SourceRules.NewExports,
+      Ops.Gates.SourceRules.CommentBudget,
       Gatehouse.SourceRules.Templates,
       Gatehouse.SourceRules.TestCodeInLib,
       Ops.Gates.SourceRules.HostPackage,
       Ops.Gates.SourceRules.WebKitDrawsNothing,
       Ops.Gates.SourceRules.IdentityOptions,
       Ops.Gates.SourceRules.OldNames,
+      Ops.Gates.SourceRules.UnauthorizedCalls,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
       Ops.Gates.SourceRules.ChildRunEnv,
@@ -300,6 +315,7 @@
       Ops.Gates.SourceRules.UnlistedSandbox,
       Ops.Gates.SourceRules.ServicePins,
       Ops.Gates.SourceRules.PlatformLaws,
+      LagrangeTestKit.SourceRules.WorkspaceIo,
       Gatehouse.SourceRules.Declared
     ],
     exclude: [
@@ -320,6 +336,19 @@
       runner: Lagrange.Engine.StageRunner,
       supervisor: Lagrange.Engine.StageSupervisor,
       stop: "Lagrange.Engine.Test.stop_started_by"
+    ],
+    workspace_io: [
+      lib: "packages/*/lib/**/*.ex",
+      allowed: %{
+        "packages/lagrange_model_access/lib/lagrange/model_access/api.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/input.ex" =>
+          "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex" =>
+          "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex" =>
+          "harness, task 4.1"
+      }
     ],
     hygiene: [
       rows: LagrangeGen.TestHygiene,
@@ -342,9 +371,147 @@
       {"dead functions", keep: :deletions}
     ]
   ],
+  stores: [
+    %{
+      id: "browser-options",
+      path: "<render-dir>/options.json",
+      class: "local",
+      schema: "render options",
+      writer: "LagrangeBrowser.Render.Browser",
+      readers: "LagrangeBrowser.Render.Browser",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "browser-render",
+      path: "<render-dir>/render.json",
+      class: "local",
+      schema: "render result",
+      writer: "the render script",
+      readers: "LagrangeBrowser.Render.Browser",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "browser-resources",
+      path: "<render-dir>/resources.json",
+      class: "local",
+      schema: "render resources",
+      writer: "LagrangeBrowser.Render.Resources",
+      readers: "the render script",
+      retention: "the render",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "upgrade-message",
+      path: "tmp/lagrange_upgrade_message.txt",
+      class: "local",
+      schema: "commit message",
+      writer: "mix lagrange.upgrade",
+      readers: "mix lagrange.upgrade",
+      retention: "the upgrade",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "dep-changelog",
+      path: "<dep>/CHANGELOG.md",
+      class: "truth",
+      schema: "changelog",
+      writer: "a person",
+      readers: "mix lagrange.upgrade",
+      retention: "the package",
+      merge: "rewrite"
+    },
+    %{
+      id: "product-readme",
+      path: "README.md",
+      class: "truth",
+      schema: "readme",
+      writer: "mix lagrange_gen.new, then a person",
+      readers: "every agent and person",
+      retention: "the project",
+      merge: "rewrite"
+    },
+    %{
+      id: "usage-rules",
+      path: "usage-rules.md",
+      class: "truth",
+      schema: "usage rules",
+      writer: "mix lagrange_gen.new, then a person",
+      readers: "every agent",
+      retention: "the project",
+      merge: "rewrite"
+    },
+    %{
+      id: "tenancy-export",
+      path: "<export-dir>/manifest.json",
+      class: "local",
+      schema: "tenant export manifest",
+      writer: "Lagrange.Tenancy.Export",
+      readers: "the tenant import",
+      retention: "the export",
+      merge: "none",
+      legacy: true
+    },
+    %{
+      id: "cli-memory",
+      path: "<session-home>/memory/MEMORY.md",
+      class: "preference",
+      schema: "memory index",
+      writer: "Lagrange.ModelAccess.Cli.Launch",
+      readers: "the CLI session",
+      retention: "the session",
+      merge: "none"
+    },
+    %{
+      id: "idle-db",
+      path: "_build/test/idle_db.tsv",
+      class: "local",
+      schema: "idle database",
+      writer: "LagrangeTestKit.IdleDb",
+      readers: "LagrangeTestKit.IdleDb",
+      retention: "the checkout",
+      merge: "none"
+    },
+    %{
+      id: "network-guard",
+      path: "_build/test/network_guard.log",
+      class: "local",
+      schema: "refused connections",
+      writer: "LagrangeTestKit.NetworkGuard",
+      readers: "a person",
+      retention: "the checkout",
+      merge: "none"
+    },
+    %{
+      id: "testing-doc",
+      path: "docs/agents/testing.md",
+      class: "truth",
+      schema: "tier table",
+      writer: "mix lagrange_test_kit.tier_table",
+      readers: "every agent and person",
+      retention: "the project",
+      merge: "rewrite"
+    }
+  ],
+  append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
+  # The intent files an agent does not edit (verification/FR-1337).
+  readonly: [
+    "openspec/lessons.tsv",
+    "openspec/specs/**",
+    "openspec/changes/*/contract.yaml",
+    "openspec/principles.md",
+    "packages/gatehouse_openspec/priv/openspec/principles.md"
+  ],
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
+    # The notes a ticked behaviour task carries (verification/FR-1337).
+    tick_requires: ["Fault-injection:", "Caught-by:"],
     trees: ["packages", "ops"],
     source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
@@ -361,6 +528,9 @@
     # checkout, so every linked worktree looks in the same place; a root
     # not on disk, as in CI, is reported `not checked: <root>`.
     consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
+    # A draft created on or after this date declares `metric: NAME
+    # lower|higher` (`verification/FR-1380`); older drafts keep their prose.
+    metric_from: "2026-12-04",
     # Files an open change keeps on purpose (`verification/FR-1070`):
     # patches a person applies, probe scripts and a back-translation check.
     change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],

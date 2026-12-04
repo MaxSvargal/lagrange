@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
   @doc "Per change, active or archived: `blast_radius` and the `classes` of its tasks."
   @spec changes(Path.t()) :: %{String.t() => map()}
   def changes(root) do
-    # Erlang's wildcard takes no `/` inside braces.
+    # ⚠️ Erlang's wildcard takes no `/` inside braces.
     dirs =
       Enum.flat_map(["*", "archive/*"], fn dir ->
         Path.wildcard(Path.join([root, "openspec/changes", dir, ".openspec.yaml"]))
@@ -125,9 +125,6 @@ defmodule Gatehouse.OpenSpec.Metrics.History do
         do: {String.trim(sha), lines}
   end
 
-  # Ticks: a task line `[ ]` or `[~]` removed and the same id added `[x]`.
-  # Rewrites: a task line removed and the same id added with other text.
-  # Approvals: a `status: approved` line added to `.openspec.yaml`.
   defp diff(lines) do
     files =
       lines

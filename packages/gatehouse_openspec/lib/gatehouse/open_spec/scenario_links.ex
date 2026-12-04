@@ -138,7 +138,6 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
       {:finding,
        finding(:coverage, file, line, "a row holds two tab-separated columns: product, platform")}
 
-  # An unlinked finding already says no test keys its scenario, and fails.
   defp read_none(settings, known, tests, unlinked) do
     trees = Enum.join(settings[:trees], ", ")
 
@@ -362,8 +361,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   defp listed(root, glob),
     do: for(file <- Gatehouse.SourceRules.listed(root, glob), do: Path.join(root, file))
 
-  # The test files of the project `dir` from the run's listing; nil, a walk,
-  # when git lists none there, as under an ignored tree.
+  # ⚠️ nil, a walk, when git lists no test file there, as under an ignored tree.
   defp test_files(root, dir) do
     prefix = if dir == ".", do: "", else: dir <> "/"
 

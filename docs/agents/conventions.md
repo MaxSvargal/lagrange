@@ -99,7 +99,15 @@ exclusive: true            # a person's override: this change runs alone
 milestone: m1              # a name from `openspec: [milestones:]`
 plan: ready                # asks the loop to plan the draft again
 origin: agent              # set when an agent proposed the change
+hold: waiting for review   # keeps the loop off the change; a commit removing it lifts it
+hold_by: person            # person | orchestrator; absent counts as the person
 ```
+
+Beside these and `created`, `guards`, `skip_specs`, `version`, `goal` and
+`metric`, any top-level key is a check finding naming the nearest known key
+(`verification/FR-1271`); a product adds its own through `openspec:
+[metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
+`hold_by:`; the orchestrator lifts only its own holds.
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
 `mix gatehouse.openspec.roadmap` derives waves, states and milestones from
@@ -111,6 +119,33 @@ holds `tasks.md`, and does not read `plan: ready`
 A spec lane runs `mix gatehouse.openspec.approve CHANGE --by orchestrator
 --check` before hand-back and fixes what it names: a dry run, for any actor,
 non-zero on what the approval would leave to the person.
+
+### Stated rules the gate holds
+
+An agent does not edit `openspec/lessons.tsv`, `openspec/specs/**`, a
+change's `contract.yaml`, `openspec/principles.md` or
+`packages/gatehouse_openspec/priv/openspec/principles.md`: the `readonly:`
+globs of `.gatehouse.exs` name them, an agent's diff is refused and a
+person's is reported. (check: readonly)
+
+A ticked task carries a `Fault-injection:` and a `Caught-by:` line under
+it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked
+`{no-behavior: ...}`. (check: task_ledger)
+
+A new field of the gate step struct, a new read of a `GATEHOUSE_` or
+`LAGRANGE_` environment variable, or a new file under `ops/baselines/`
+belongs to its owner change: a commit of the range names one of the
+owners in `ops/lib/gates.ex` (`declare-gatehouse-settings-in-one-schema`,
+`rebuild-the-gates-on-one-check-kernel`,
+`declare-every-rule-in-one-registry`,
+`guard-an-agents-writes-from-the-readonly-setting`,
+`know-who-drives-the-loop`, `install-git-hooks-from-gatehouse-only`,
+`run-every-agent-guard-from-one-hook-entry`,
+`give-every-repository-one-gate-ladder-and-lane-worker`,
+`run-lagrange-on-the-framework-preset`,
+`admit-every-gate-run-through-one-seat`, `record-one-verdict-per-tree`,
+`declare-the-blast-radius-policy`) in its `Change:` trailer, or the diff
+edits that owner's change directory. (check: mechanism_freeze)
 
 ### Package code is extracted, not invented
 
@@ -251,7 +286,7 @@ A product's web app is no shared home: web code two apps share goes to a package
   present trap the code cannot show. Budget: a moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
   only. A block that must stay long (a state table) carries
-  `lint.comments:long`. (unenforced)
+  `lint.comments:long`. (check: source_rules)
 
 ## Web layer
 
@@ -301,3 +336,22 @@ Mix project under `packages/`, listed under `incubating:` in the
 product's `ops/layers.exs`, names no product module (`platform/FR-255`),
 writes English text through gettext and has its own tests and
 conformance kit. Gettext and the kit are unenforced.
+
+## The eleven rules of the core
+
+Decided in `keep-the-core-compact` (D2). A row marked (unenforced) is held
+by review until the gate it names lands.
+
+| Rule | Convention | Held by |
+|---|---|---|
+| 1 End-to-end | A package depends only on what its `lib` uses at runtime | `ops/layers.exs`; a `reaches` ceiling (unenforced) |
+| 2 Mechanism, not policy | No product word, route or list in a package | `old_names`, `engine_names_no_product_word`; `product_names` (unenforced) |
+| 3 A narrow waist | An extension point is a behaviour with a callback ceiling | `extension_points` (unenforced) |
+| 4 Scoped to one tenant | An extension-tier handle takes a tenant scope, not a tenant id | the suites of rule 5 (unenforced) |
+| 5 A contract suite | Each extension-tier behaviour has a conformance kit a product can run | `extension_points` (unenforced) |
+| 6 The second user | A package with one product user is incubating or moves out | `consumer_roots`; `package_budget` report (unenforced) |
+| 7 Hyrum's law | Every module declares a tier | `api.snapshot` |
+| 8 Written once | A fact is written once | `duplicates` (unenforced) |
+| 9 Fitness functions | Every rule names its gate | this table |
+| 10 Bulkheads | An extension's children run under its own supervisor | `extension_points` (unenforced) |
+| 11 Versions and windows | An extension point declares `version/0`; a removal names a window | `extension_points` (unenforced) |

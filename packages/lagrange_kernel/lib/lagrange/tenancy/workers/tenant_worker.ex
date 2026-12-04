@@ -2,13 +2,11 @@ defmodule Lagrange.Tenancy.Workers.TenantWorker do
   @moduledoc """
   Base for every worker that touches tenant-scoped data.
 
-  Tenant context does not survive a hop to another process, so the callback a
-  worker implements receives a scope and cannot run without one.
+  The callback a worker implements receives a scope and cannot run without one.
 
     * Scope is built from `args` on every attempt, so a retry never inherits
       the failed attempt's context.
-    * A job whose args name no tenant, or an unresolvable one, fails without
-      executing and without falling back to any default.
+    * A job whose args name no tenant, or an unresolvable one, fails unrun.
     * Tenant state is re-read before doing work, so a job enqueued while a
       tenant was `active` does not proceed after suspension.
 
@@ -32,8 +30,8 @@ defmodule Lagrange.Tenancy.Workers.TenantWorker do
   A job that keeps work a person already has, or tells them about it, must
   still run for a suspended tenant. `use ..., mode: :system` runs it for an
   `active` or `suspended` tenant, passing `Lagrange.Scope.system_opts/1` in
-  place of a scope, since a scope always names an active tenant. A missing,
-  provisioning or offboarding tenant is still cancelled.
+  place of a scope. A missing, provisioning or offboarding tenant is still
+  cancelled.
 
   ## `resume:`
 
@@ -41,8 +39,7 @@ defmodule Lagrange.Tenancy.Workers.TenantWorker do
   :tenant_suspended}`, runs again when the tenant is resumed
   (`Lagrange.Tenancy.Workers.ResumeSuspendedJobs`, `tenancy/FR-019`). It
   defaults to `true` in the default mode and `false` under `mode: :system`,
-  which suspension does not cancel. A periodic sweep whose next pass covers
-  the missed one takes `resume: false`.
+  which suspension does not cancel.
   """
   @moduledoc tier: :extension
 

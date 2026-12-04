@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: operators/FR-020/S4
+    test: test/lagrange_admin_web/live/audit_read_test.exs
+    app: lagrange_admin_kit
+  - id: operators/FR-020/S5
+    test: test/lagrange_admin_web/live/audit_read_test.exs
+    app: lagrange_admin_kit

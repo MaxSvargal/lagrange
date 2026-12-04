@@ -26,8 +26,8 @@ defmodule Gatehouse.Touched do
     end
   end
 
-  # A diff is read only at a checkout's top: a directory inside another
-  # repository's tree is not its own work.
+  # ⚠️ A diff is read only at a checkout's top: a directory inside another repository's
+  # tree is not its own work.
   defp top?(root) do
     match?(
       {"\n", 0},

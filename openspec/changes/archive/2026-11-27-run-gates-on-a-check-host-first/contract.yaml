@@ -1,0 +1,37 @@
+origin: agent
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1455/S1
+    test: test/gatehouse/heavy_run/remote_submit_test.exs
+    app: gatehouse
+  - id: testing/FR-1455/S2
+    test: test/gatehouse/heavy_run/remote_submit_test.exs
+    app: gatehouse
+  - id: testing/FR-1455/S3
+    test: test/gatehouse/heavy_run/remote_submit_test.exs
+    app: gatehouse
+  - id: testing/FR-1456/S1
+    test: test/gatehouse/commit_gate_ci_test.exs
+    app: gatehouse
+  - id: testing/FR-1456/S2
+    test: test/gatehouse/commit_gate_ci_test.exs
+    app: gatehouse
+  - id: testing/FR-1456/S3
+    test: test/gatehouse/commit_gate_ci_test.exs
+    app: gatehouse
+  - id: testing/FR-1457/S1
+    test: test/mix/tasks/gatehouse_remote_test.exs
+    app: gatehouse
+  - id: testing/FR-1457/S2
+    test: test/gatehouse/lagrange_ci_test.exs
+    app: gatehouse
+  - id: testing/FR-1457/S3
+    test: test/gatehouse/lagrange_ci_test.exs
+    app: gatehouse

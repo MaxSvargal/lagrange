@@ -63,13 +63,8 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   def with_voice(prompt, %Context{profiles: profiles}), do: prompt <> "\n\n" <> voice(profiles)
 
   # The resume notes (`fragment.resume.out_of_room`, `fragment.resume.paused`,
-  # `fragment.resume.sent_back`)
-  # are kept beside `preset_session/2` and asked of the same fact -- with one
-  # deliberate narrowing: the `:execute` phase, where the launch's session
-  # resumes on any. The out-of-room wording is about running out of room
-  # mid-build, and a planning call that a person stopped did not. A turn a
-  # person stopped did not run out of room, and being told it did sends the
-  # model looking for a limit it never hit.
+  # `fragment.resume.sent_back`) ask the same fact as `preset_session/2`, on the
+  # `:execute` phase only: a planning call a person stopped did not run out of room.
 
   # In the order they are appended; the directives come last, so the
   # person's own words close the prompt.
@@ -260,9 +255,6 @@ defmodule Lagrange.Engine.Roles.PromptSections do
   # ⚠️ Appended to every prompt of the stage, continuations included: delivery
   # is the stamp on the row, taken once, and a sentence stands for as long as
   # its stage runs.
-  #
-  # The addressed role is stated rather than filtered on; see
-  # `Lagrange.Engine.Directives.fold/2`.
   @doc false
   def with_directives(prompt, %Context{} = context),
     do: prompt <> directives_text(directives(context), context)

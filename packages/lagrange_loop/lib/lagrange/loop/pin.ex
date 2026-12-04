@@ -207,7 +207,9 @@ defmodule Lagrange.Loop.Pin do
     ArgumentError -> []
   end
 
-  defp deps_get(root) do
+  @doc "Runs `mix deps.get` in `root`: `:ok`, or `{:error, output}`."
+  @spec deps_get(Path.t()) :: :ok | {:error, String.t()}
+  def deps_get(root) do
     case System.cmd("mix", ["deps.get"], cd: root, stderr_to_stdout: true) do
       {_, 0} -> :ok
       {out, _} -> {:error, out}
@@ -216,5 +218,7 @@ defmodule Lagrange.Loop.Pin do
     e in ErlangError -> {:error, Exception.message(e)}
   end
 
-  defp tail(out), do: out |> String.split("\n", trim: true) |> Enum.take(-10) |> Enum.join("\n")
+  @doc "The last ten lines of a command's output."
+  @spec tail(String.t()) :: String.t()
+  def tail(out), do: out |> String.split("\n", trim: true) |> Enum.take(-10) |> Enum.join("\n")
 end

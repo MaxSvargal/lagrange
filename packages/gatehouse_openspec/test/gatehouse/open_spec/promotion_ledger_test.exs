@@ -118,4 +118,90 @@ defmodule Gatehouse.OpenSpec.PromotionLedgerTest do
     message = failure(root)
     assert message =~ "#{@change} contract/a_test.exs has more than one row"
   end
+
+  @promoted """
+  defmodule Acme.Promoted.CacheTest do
+    use ExUnit.Case
+
+    @tag subject: "fixture-acme/FR-014/S1"
+    test "a new record appears on the next load" do
+      assert true
+    end
+  end
+  """
+
+  defp daily(tags) do
+    """
+    defmodule Acme.CacheTest do
+      use ExUnit.Case
+
+    #{Enum.map_join(tags, "\n", &"  #{&1}")}
+      test "Pages refresh, on write" do
+        assert true
+      end
+    end
+    """
+  end
+
+  defp promote(root, daily_tags) do
+    write(root, "apps/acme/test/promoted/old/cache_test.exs", @promoted)
+    write(root, "apps/acme/test/acme/cache_test.exs", daily(daily_tags))
+    ledger(root, [[@change, "contract/a_test.exs", "apps/acme/test/promoted/old/cache_test.exs"]])
+  end
+
+  @tag scenario: "testing/FR-080/S1"
+  @tag subject: "testing/FR-080/S1/promoted-key-held-elsewhere-fails"
+  test "a promoted key another module of the suite holds fails, naming both and the retag", %{
+    root: root
+  } do
+    promote(root, [~s(@tag scenario: "fixture-acme/FR-014/S1")])
+
+    message = failure(root)
+    assert message =~ "apps/acme/test/acme/cache_test.exs"
+    assert message =~ "apps/acme/test/promoted/old/cache_test.exs"
+    assert message =~ "fixture-acme/FR-014/S1"
+    assert message =~ ~s(@tag subject: "Acme.CacheTest/pages-refresh-on-write")
+  end
+
+  @tag scenario: "testing/FR-080/S1"
+  @tag subject: "testing/FR-080/S1/retagged-original-passes"
+  test "an original whose subject replaces the scenario key, or a pending one, passes", %{
+    root: root
+  } do
+    promote(root, [
+      ~s(@tag scenario: "fixture-acme/FR-014/S1"),
+      ~s(@tag subject: "Acme.CacheTest/pages-refresh-on-write")
+    ])
+
+    assert ArchivedScenarios.findings(root) == []
+
+    promote(root, [~s(@tag scenario: "fixture-acme/FR-014/S1"), "@tag :pending"])
+    assert ArchivedScenarios.findings(root) == []
+  end
+
+  @tag scenario: "testing/FR-080/S1"
+  @tag subject: "testing/FR-080/S1/keyed-reads-overlap-keys"
+  test "keyed/1 reads a list of scenarios and a subject over a scenario" do
+    body = """
+    defmodule M do
+      @tag scenario: ["fixture-a/FR-1/S1", "fixture-a/FR-1/S2"]
+      test "two" do
+      end
+
+      @tag scenario: "fixture-a/FR-2/S1"
+      @tag subject: "M/one"
+      test "one", %{x: x} do
+      end
+
+      test "none" do
+      end
+    end
+    """
+
+    assert ArchivedScenarios.keyed(body) == [
+             {"fixture-a/FR-1/S1", "M", "two"},
+             {"fixture-a/FR-1/S2", "M", "two"},
+             {"M/one", "M", "one"}
+           ]
+  end
 end

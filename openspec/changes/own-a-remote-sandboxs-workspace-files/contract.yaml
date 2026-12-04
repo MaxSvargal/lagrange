@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-345/S1
+    test: test/lagrange/hosting/gateway_unit_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-345/S2
+    test: test/lagrange/hosting/beam/links_test.exs
+    app: lagrange_hosting

@@ -67,6 +67,7 @@ When the user is ready to implement, they must start the apply workflow explicit
    openspec new change "<name>" --schema "<schema-name>"
    ```
    This creates a scaffolded change in the planning home resolved by the CLI with `.openspec.yaml`.
+   Add the metric the change moves to `.openspec.yaml` as one line, `metric: NAME lower|higher`, NAME matching `[a-z][a-z0-9_]*` (for example `metric: gate_wall_seconds lower`). From the date in `openspec: [metric_from:]`, `mix gatehouse.openspec.check` fails a draft without it and approval refuses it (`approve.no_metric`, `verification/FR-1380`). The proposal's `## Metric` section still explains the number.
 
 4. **Get the artifact build order**
    ```bash

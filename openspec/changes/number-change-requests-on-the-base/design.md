@@ -2,7 +2,7 @@
 
 An SCR's number is written by its author from what the worktree shows;
 the runner lists the worktree's `scr/*.md` only
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2701`), so two runs
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2833`), so two runs
 of one change in two slots give two SCRs one number. Requirement ids
 had the same fault and now have `mix gatehouse.openspec.id_next` over
 `Gatehouse.OpenSpec.IdReservations`
@@ -127,6 +127,6 @@ same allocator when a collision is seen there.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2701`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2833`,
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/id_reservations.ex:60`,
 `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.renumber.ex:1`.

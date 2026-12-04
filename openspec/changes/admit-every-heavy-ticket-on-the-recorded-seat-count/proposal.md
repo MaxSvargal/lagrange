@@ -1,9 +1,9 @@
 ## Why
 
 A heavy-run queue admits its tickets in strict order, the oldest first
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:756`, `next/1` at 1274),
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:747`, `next/1` at 1274),
 and each ticket's runner counts the host's seats from its own environment
-(`GATEHOUSE_HEAVY_RUNS`, `packages/gatehouse/lib/gatehouse/heavy_run.ex:423`).
+(`GATEHOUSE_HEAVY_RUNS`, `packages/gatehouse/lib/gatehouse/heavy_run.ex:421`).
 A runner started before a converge changed the count keeps the old one, so one
 head with the old count holds every later ticket on one seat while another
 seat is free.
@@ -41,7 +41,7 @@ change makes the seat count one figure for the queue.
 
 ## What Changes
 
-- **The queue's seats are one figure for every ticket** (`testing/FR-1490`).
+- **The queue's seats are one figure for every ticket** (`testing/FR-1526`).
   A runner takes the seat count and first port the queue recorded, not its
   own environment's, so a ticket started under another `GATEHOUSE_HEAVY_RUNS`
   neither blocks a free seat at the head nor overfills the host. The count is
@@ -57,7 +57,7 @@ change makes the seat count one figure for the queue.
 
 ## Capabilities
 
-- `testing`: `FR-1490` added.
+- `testing`: `FR-1526` added.
 
 ## Impact
 

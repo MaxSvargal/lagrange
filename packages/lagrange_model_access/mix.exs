@@ -110,7 +110,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:ash_postgres, "~> 2.0"},
       {:ash_state_machine, "~> 0.2"},
       {:ash_sandbox, github: "FoundryStack/ash_sandbox", tag: "v0.2.1"},
-      {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.13.0", override: true},
+      {:ex_sandbox, github: "FoundryStack/ex_sandbox", tag: "v1.14.1", override: true},
       {:phoenix_pubsub, "~> 2.1"},
       {:jason, "~> 1.2"},
       {:muontrap, path: "../vendor/muontrap", override: true},

@@ -137,7 +137,7 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
     )
   end
 
-  describe "a burst of launches is spread out" do
+  describe "sandbox/FR-343/S1: a burst of launches is spread out" do
     test "a gateway with two starts under way has no room for a third", %{gateway: gateway} do
       launching(2)
 
@@ -174,7 +174,7 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
     end
   end
 
-  describe "an ended launch lets the next one in" do
+  describe "sandbox/FR-343/S2: an ended launch lets the next one in" do
     test "a launch answered past its window frees its slot and wakes the wait at once" do
       [first, _second] = launching(2)
       waiting = record(:starting)
@@ -189,7 +189,7 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
     end
   end
 
-  describe "a failed launch frees its slot" do
+  describe "sandbox/FR-343/S3: a failed launch frees its slot" do
     test "a launch released and failed no longer counts" do
       [first, _second] = launching(2)
       waiting = record(:starting)
@@ -202,7 +202,7 @@ defmodule Lagrange.Hosting.Beam.LaunchLimitTest do
     end
   end
 
-  describe "a fast launch holds its slot for the pressure window" do
+  describe "sandbox/FR-343/S4: a fast launch holds its slot for the pressure window" do
     test "an answer two seconds in holds the slot until ten seconds" do
       [first, _second] = launching(2)
       waiting = record(:starting)

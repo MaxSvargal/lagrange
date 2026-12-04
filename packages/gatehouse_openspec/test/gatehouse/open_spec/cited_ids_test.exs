@@ -11,6 +11,7 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
   @deployment "deployment"
   @api "api"
   @ghost "ghost"
+  @sandbox "sandbox"
 
   setup %{tmp_dir: root} do
     git_init(root)
@@ -124,5 +125,41 @@ defmodule Gatehouse.OpenSpec.CitedIdsTest do
   @tag scenario: "testing/FR-298/S2"
   test "testing/FR-298/S2 allocation skips a number the source cites", %{tmp_dir: root} do
     assert IdNext.next("deployment", 1, root) == {:ok, ["deployment/FR-076"]}
+  end
+
+  describe "an adopted namespace" do
+    setup %{tmp_dir: root} do
+      put(root, "openspec/changes/adopt/specs/hosting/spec.md", """
+      ## ADDED Requirements
+
+      ### Requirement: `#{@sandbox}/FR-001` — a failed step releases what it acquired
+
+      The platform SHALL release it.
+
+      #### Scenario: it releases {##{@sandbox}/FR-001/S1}
+      """)
+
+      put(root, "lib/probe.ex", "# Every route answers (`#{@sandbox}/FR-001`).\n")
+      commit(root, "adopt sandbox")
+      :ok
+    end
+
+    @tag scenario: "testing/FR-944/S1"
+    test "testing/FR-944/S1 with its requirements in a hosting delta it needs no row",
+         %{tmp_dir: root} do
+      refute Map.has_key?(CitedIds.read(root, @ceiling), "sandbox")
+      refute Map.has_key?(CitedIds.counts(root), "sandbox")
+      assert CitedIds.findings(root) == []
+    end
+
+    @tag scenario: "testing/FR-944/S2"
+    test "testing/FR-944/S2 a citation no spec holds fails at a ceiling of zero",
+         %{tmp_dir: root} do
+      put(root, "lib/gateway.ex", "\n# Routes (`#{@sandbox}/FR-999`).\n")
+
+      assert messages(CitedIds.findings(root)) == [
+               "lib/gateway.ex:2: cited ids: #{@sandbox}/FR-999 is held by no spec; sandbox cites 1, over its row of 0 in #{@ceiling}"
+             ]
+    end
   end
 end

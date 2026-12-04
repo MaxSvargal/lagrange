@@ -89,4 +89,37 @@ defmodule Gatehouse.OpenSpec.MetadataTest do
       assert message =~ "does not parse as YAML"
     end
   end
+
+  describe "gate incidents" do
+    @tag subject: "Gatehouse.OpenSpec.Metadata.gate_incidents/2#entries"
+    test "each entry reads as its step and log" do
+      {:ok, metadata} =
+        Metadata.parse(
+          "gate_incident:\n  - step: dialyzer_beside\n    log: evidence/prepush.log\n"
+        )
+
+      assert Metadata.gate_incidents(metadata, "add-c") ==
+               {:ok, [%{step: "dialyzer_beside", log: "evidence/prepush.log"}]}
+
+      assert Metadata.gate_incidents(%{}, "add-c") == {:ok, []}
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Metadata.gate_incidents/2#no-log"
+    test "an entry with no log is reported with its change and key" do
+      {:ok, metadata} = Metadata.parse("gate_incident: [{step: c}]\n")
+
+      assert {:error, reason} = Metadata.gate_incidents(metadata, "add-c")
+      assert reason =~ "add-c"
+      assert reason =~ "gate_incident:"
+      assert reason =~ "missing `log:`"
+    end
+
+    @tag subject: "Gatehouse.OpenSpec.Metadata.gate_incidents/2#no-list"
+    test "a value that is no list is reported with its change and key" do
+      {:ok, metadata} = Metadata.parse("gate_incident: c\n")
+
+      assert {:error, reason} = Metadata.gate_incidents(metadata, "add-c")
+      assert reason =~ "add-c: `gate_incident:` holds"
+    end
+  end
 end

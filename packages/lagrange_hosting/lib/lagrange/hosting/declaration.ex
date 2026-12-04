@@ -85,8 +85,8 @@ defmodule Lagrange.Hosting.Declaration do
   @spec reconcile_workspace(%{id: String.t()}, String.t(), keyword()) ::
           {:ok, %{findings: [finding()], next_steps: [map()]}}
   def reconcile_workspace(project, workspace, opts \\ []) do
-    case {File.read(Path.join(workspace, @file_name)),
-          File.read(Path.join(workspace, @old_file_name))} do
+    case {Lagrange.Storage.Backend.read(Path.join(workspace, @file_name)),
+          Lagrange.Storage.Backend.read(Path.join(workspace, @old_file_name))} do
       {{:ok, yaml}, {:ok, old}} -> reconcile(project, merge(yaml, old), opts)
       {{:ok, yaml}, _absent} -> reconcile(project, yaml, opts)
       {_absent, {:ok, old}} -> reconcile(project, old, opts)

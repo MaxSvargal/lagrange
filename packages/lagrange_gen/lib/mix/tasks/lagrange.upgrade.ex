@@ -17,7 +17,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   (`deployment/FR-095`), then `mix usage_rules.sync --yes` in `dev` when `mix.exs` holds a
   `usage_rules:` config (`platform/FR-075`), then, for a product with `docker/sandbox-prewarm`,
   carries the product lock's newer versions into that prebuilt lock and runs
-  `mix lagrange_gen.prewarm.lock --write` (`platform/FR-108`), then `mix precommit`, and writes the commit message to
+  `mix lagrange_gen.prewarm.lock --write` (`platform/FR-108`), then moves the pins of the
+  product's `mise.toml` to the new ref's, keeping the product's own tools
+  (`platform/FR-335`), then `mix precommit`, and writes the commit message to
   `tmp/lagrange_upgrade_message.txt`: the new ref, `git log --oneline` between
   the refs over the product's packages and the CHANGELOG lines they added.
   It does not commit, and exits non-zero when a step fails. Before the pin it reads the new
@@ -40,7 +42,9 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `mix.lock` records (`platform/FR-271`). Before it
   writes anything, it refuses a ref that no branch or tag of the pin's URL holds,
   read with `git ls-remote` and never through that redirect, naming the push to
-  make, and refuses when the URL cannot be read (`platform/FR-272`). Before the
+  make, and refuses when the URL cannot be read (`platform/FR-272`). A ref that the
+  framework checkout's `origin/main` does not hold is reported as a warning naming the
+  branches that hold it, and the bump goes on (`platform/FR-277`). Before the
   first fetch, a `deps` or `_build` that links elsewhere is replaced by a copy.
   Once the pin has moved and `deps.get` has fetched the new ref, the task hands
   off when the new ref's task accepts
@@ -53,7 +57,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `api.snapshot` files drop between the refs that a product file names, with
   those files and whether an upgrader's `covers:` lists it (`platform/FR-100`),
   the upgraders it would run and the message. `--json` prints the steps and their results as JSON, a failed
-  step with the output it would otherwise have printed.
+  step with the output it would otherwise have printed. Across a raise of the
+  extension contract's major version, both print each `Breaking` entry with an
+  `Affects:` line that lagrange_resource's changelog adds between the refs and
+  that names a callback the product implements (`platform/FR-269`).
 
   ```bash
   #{@example}
@@ -64,7 +71,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   use Mix.Task
 
-  alias LagrangeGen.{RestatedDeps, UpgradeImpact}
+  alias LagrangeGen.{FrameworkPin, RestatedDeps, UpgradeImpact}
 
   @message "tmp/lagrange_upgrade_message.txt"
   @width 68
@@ -163,9 +170,28 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       end
 
     steps = if restated.result == "reported", do: [restated | steps], else: steps
+    steps = if opts[:handed_off], do: steps, else: framework_pin(ref) ++ steps
 
     report(steps, opts[:json])
     if Enum.any?(steps, &(&1.result == "failed")), do: exit({:shutdown, 1})
+  end
+
+  # platform/FR-277: a ref the framework's origin/main does not hold is reported, and the
+  # bump goes on.
+  defp framework_pin(ref) do
+    case FrameworkPin.check(checkout(), ref) do
+      {:ok, _note} ->
+        []
+
+      {:off_main, branches, note} ->
+        [
+          %{
+            step: "framework pin",
+            result: "reported",
+            output: "warning: " <> FrameworkPin.message(ref, branches, note)
+          }
+        ]
+    end
   end
 
   defp upgrade(mix_exs, old, from, new, opts) do
@@ -247,7 +273,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # The `cp` sequence of the plugin's session-start.sh: copy-on-write where the disk allows.
   defp copy(from, to) do
     copied? =
       Enum.any?([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
@@ -263,7 +288,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   # The new ref's task accepts `--handed-off` (`platform/FR-130`).
   defp hands_off?(ref), do: knows?(ref, "handed_off")
 
-  # The new ref's task declares `option`; a ref older than the option would refuse the flag.
+  # ⚠️ The new ref's task declares `option`; a ref older than the option would refuse the flag.
   defp knows?(ref, option),
     do:
       match?(
@@ -316,7 +341,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # A key the child's report adds that this task does not know stays a string.
+  # ⚠️ A key the child's report adds that this task does not know stays a string.
   defp known(key) do
     String.to_existing_atom(key)
   rescue
@@ -391,15 +416,18 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           do: step(name, [name, "--yes"], quiet?, @skills_env)
 
     prebuilt = prebuilt(quiet?)
+    mise = mise_toml(new)
     precommit = step("precommit", ["precommit"], quiet?)
     message = message(from, new)
     File.mkdir_p!(Path.dirname(at(@message)))
     File.write!(at(@message), message)
 
     steps ++
+      points(from, new, "ok") ++
       playbook ++
       skills ++
       prebuilt ++
+      mise ++
       [precommit, %{step: "message", path: @message, result: "ok", message: message}]
   end
 
@@ -415,6 +443,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
         }
       ] ++
       impact(from, new) ++
+      points(from, new, "planned") ++
       for(package <- upgraders(new), do: %{step: "#{package}.upgrade", result: "planned"}) ++
       for(task <- playbook() ++ skills(), do: %{step: task, result: "planned"}) ++
       [%{step: "message", path: @message, result: "planned", message: message(from, new)}]
@@ -449,9 +478,61 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # The rows read under the root, their files relative to it. The loaded
-  # project's apps are the product's only when the root is that project; no
-  # product an in-process test upgrades is an umbrella.
+  @extension "packages/lagrange_resource/lib/lagrange/extension.ex"
+  @extension_changelog "packages/lagrange_resource/CHANGELOG.md"
+  @point_label ~r/([A-Z][\w.]*)\.([a-z_][\w?!]*)\/\d+/
+
+  defp points(from, new, result) do
+    if contract_major(new) > contract_major(from) do
+      entries = breaking(new) -- breaking(from)
+
+      case Enum.filter(entries, &contributed?/1) do
+        [] -> []
+        found -> [%{step: "points", result: result, output: Enum.join(found, "\n")}]
+      end
+    else
+      []
+    end
+  end
+
+  defp contract_major(ref) do
+    with {:ok, text} <- git(["show", "#{ref}:#{@extension}"]),
+         [_, major] <- Regex.run(~r/@contract_version "(\d+)\.\d+"/, text) do
+      String.to_integer(major)
+    else
+      _ -> 0
+    end
+  end
+
+  defp breaking(ref) do
+    case git(["show", "#{ref}:#{@extension_changelog}"]) do
+      {:ok, text} ->
+        for section <- text |> String.split(~r/^### Breaking\s*$/m) |> tl(),
+            entry <- section |> String.split(~r/^#/m, parts: 2) |> hd() |> String.split(~r/^- /m),
+            String.contains?(entry, "Affects:"),
+            do: "- " <> String.trim(entry)
+
+      :error ->
+        []
+    end
+  end
+
+  defp contributed?(entry) do
+    sources =
+      for dir <- ["lib", Path.join(["apps", "*", "lib"])],
+          path <- Path.wildcard(at(dir <> "/**/*.ex")),
+          do: File.read!(path)
+
+    Enum.any?(Regex.scan(@point_label, entry), fn [_, module, fun] ->
+      Enum.any?(
+        sources,
+        &(Regex.match?(~r/@behaviour\s+#{Regex.escape(module)}\b(?!\.)/, &1) and
+            Regex.match?(~r/\bdef #{Regex.escape(fun)}\b/, &1))
+      )
+    end)
+  end
+
+  # ⚠️ The loaded project's apps are the product's only when the root is that project.
   defp impact_rows(dropped, upgraders) do
     apps =
       if root() == File.cwd!(),
@@ -503,6 +584,16 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     if generated?, do: ["lagrange.host.playbook"], else: []
   end
 
+  defp mise_toml(ref) do
+    with {:ok, product} <- File.read(at("mise.toml")),
+         {:ok, framework} <- git(["show", "#{ref}:mise.toml"]) do
+      File.write!(at("mise.toml"), LagrangeGen.MiseToml.merge(product, framework))
+      [%{step: "mise.toml", result: "ok"}]
+    else
+      _none -> []
+    end
+  end
+
   defp skills do
     if File.read!(at("mix.exs")) =~ @skills_config, do: ["usage_rules.sync"], else: []
   end
@@ -544,7 +635,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # Runs `command` under `sh`, ending it and all its descendants at `limit` seconds (0: no limit).
   defp shell(command, quiet?, env, limit) do
     pidfile =
       Path.join(System.tmp_dir!(), "lagrange_step_#{System.unique_integer([:positive])}.pid")
@@ -601,8 +691,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  # Mix.Shell.IO prints the step's bytes as they come; any other shell (a test's
-  # Mix.Shell.Process, a caller's) receives them as info, as `mix_shell().cmd/2` did.
   defp print(data) do
     if mix_shell() == Mix.Shell.IO, do: IO.binwrite(data), else: mix_shell().info(data)
   end
@@ -672,7 +760,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp ancestor?(sha, tip), do: match?({:ok, _}, git(["merge-base", "--is-ancestor", sha, tip]))
 
-  # The tips the checkout lacks, fetched by sha into FETCH_HEAD, then checked again.
   defp fetched?(url, tips, sha) do
     case Enum.reject(tips, &commit?/1) do
       [] ->
@@ -712,7 +799,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp at(path), do: Path.join(root(), path)
   defp mix_shell, do: Process.get({__MODULE__, :shell}) || Mix.shell()
 
-  # `name` on the PATH the calling test declares, else the node's.
   defp executable(name) do
     path = LagrangeApp.Env.get("PATH", "")
 
@@ -746,7 +832,6 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           "\nmix.exs is back at #{old}; fix the failed step and run this task again."
         )
 
-      # The handed-off run printed the message, or leaves the restore to its parent.
       _handed_off ->
         :ok
     end

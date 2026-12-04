@@ -12,8 +12,9 @@ defmodule Lagrange.Engine.Changes.TellPhaseOfExpiry do
   use Ash.Resource.Change
 
   alias Lagrange.Engine.Changes.Release
-  alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Events
+  alias Lagrange.Engine.Gate
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipelines
 
   @impl true
@@ -30,7 +31,7 @@ defmodule Lagrange.Engine.Changes.TellPhaseOfExpiry do
 
   defp tell(%Gate{} = gate) do
     Events.after_commit(fn ->
-      Pipelines.call(Pipelines.lifecycle(), :on_decision_expired, [gate], :ok)
+      Lifecycle.on_decision_expired(Pipelines.lifecycle(), gate)
     end)
   end
 end

@@ -202,3 +202,104 @@ it is unbuilt, and when built its rules are `standing:` entries of kind
 - A person moves each standing permission into a `standing:` entry once;
   until then no `decision` can cite it, so the orchestrator stops using
   an undeclared permission at once.
+
+## Amendment 2026-11-21 (agent stores review)
+
+A review of where agents and tools write on 2026-11-21 found four homes
+for a decision (the ledger, the orchestrator's `decisions.tsv`, the
+steward audit at `packages/lagrange_loop/lib/lagrange/loop/steward/audit.ex:1`
+and the split change's per-kind file), gate telemetry written twice (the
+events envelope and the tsv files `packages/gatehouse/lib/gatehouse/events/import.ex:1`
+imports), loose entries in change folders, no root for local state, and
+no shared record shape. The classes of D1 stand; this amendment makes
+them a register every package fills.
+
+### D9. The register lives in gatehouse, the loop contributes
+
+Every package writes stores, so the register belongs to the package all
+of them depend on. It reuses the rule registry's shape (rows contributed
+by modules under `extensions:`, duplicate ids refused by the register
+itself, so it does not wait for the registry, which it joins once built);
+the loop's
+`priv/state_classes.tsv` becomes its contribution and `state classes`
+reads the register. Two classes are added because D1's four do not fit
+them: `telemetry` (no free text, one per checkout, under the git common
+dir) and `local` (one person, one machine, never tracked).
+
+| Class | Home | Merge |
+|---|---|---|
+| truth | the tree, under `openspec/` or a package | union for journals, rewrite for artifacts |
+| run | the loop store | database |
+| preference | harness memory | none |
+| view | a rendered file | rewrite, never read |
+| telemetry | `<git-common-dir>/<package>/` | none |
+| local | `$XDG_STATE_HOME/<package>/<repo-key>/`, `_build/<package>/` | none |
+
+Alternative rejected: a register per package. Two packages then claim
+one path without either noticing, which is how `friction.tsv` came to
+repeat the events store.
+
+### D10. One identity, OpenSpec ids as the keys
+
+Every store answers "which change, task and requirement, who, in which
+session". The nine fields are the join keys; a row's schema maps them to
+its own columns, so no file is rewritten to adopt them. A dangling id is
+reported, not refused, by the user rule: the act already happened.
+
+### D11. Decisions have one home
+
+The steward's audit and the orchestrators' tsv files become views of
+ledger `decision` entries filtered by `actor` and `repo`. This settles
+the split change's per-kind file: task 8.6 amends it after its loop
+lands, so its running work is not reopened.
+
+### D12. Change folders declare their entries
+
+The schema lists the entries; anything else goes under `evidence/`. The
+check refuses only changes created after this change's archive day:
+older open changes are listed, archived ones never touched, so no
+history is rewritten.
+
+### D13. Journals carry a header and one writer
+
+A union-merged journal is safe only if every writer agrees on its
+columns. The header names the schema version, `append_only:` keeps
+rewrites out, and the one command is the only writer. Agents reach it
+through `readonly:` paths (`verification/FR-1209`), so a direct append is
+refused with the command's name; a person is never blocked.
+
+### D14. Duplicates are marked, not moved
+
+Moving the readers of `friction.tsv` and the other tsv files onto the
+events store touches several packages' reports; this amendment only
+marks each with `duplicate_of:` and lists its readers. Moving them is a
+later change sized by that list.
+
+### Reuse record (amendment 2026-11-21)
+
+Checked: the rule registry of `declare-every-rule-in-one-registry`
+(shape reused), `priv/state_classes.tsv` (becomes a contribution),
+`Gatehouse.Events` (the telemetry store, unchanged),
+`append_only:` and the union driver of `union-merge-append-only-logs`
+(reused), `readonly:` of `verification/FR-1209` (reused),
+`Lagrange.Loop.Steward.Audit` (writes the ledger), `mix lagrange.lessons`
+(writes the header once). No new database, file format or daemon.
+
+### Forward review (amendment 2026-11-21)
+
+- Deletes: three decision files as inputs, and free-form files in new
+  change folders.
+- Two-way door: the register is data, the checks are warnings or
+  refusals of new paths only; dropping a row restores the old state.
+- Load: `--check` reads the register and greps the packages' sources for
+  path literals, O(source files); it runs in `precommit` only when a
+  register row or a writer module changed.
+- Failure: a missing register row fails the check, never a write at run
+  time; a dangling id is a warning.
+- Security: `local` and `telemetry` paths are refused in git, so a
+  person's state never reaches a commit.
+- Public interface: `mix gatehouse.stores [--check] [--json]`, `stores:`
+  in `.gatehouse.exs`, `view decisions --repo --actor`, the `# schema:`
+  header line.
+- Second step: move the readers of each `duplicate_of:` store, then drop
+  the duplicate.

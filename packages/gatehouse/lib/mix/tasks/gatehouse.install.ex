@@ -88,7 +88,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         tests: [
           sources: ["lib/**/*.ex"],
           tests: ["test/**/*_test.exs"],
-          globals: ["config/*.exs", "mix.lock"]
+          globals: ["config/*.exs"]
         ],
         bookkeeping: [kinds: #{inspect(Bookkeeping.default_kinds())}]
       ]
@@ -135,8 +135,6 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       end
     end
 
-    # The elixir plugin's own pre-commit hook runs beside this plugin's gate; the
-    # report names it and leaves the choice to the owner.
     defp name_overlapping_plugins(igniter) do
       {:ok, source} = Rewrite.source(igniter.rewrite, @settings)
       enabled = Jason.decode!(Rewrite.Source.get(source, :content))["enabledPlugins"] || %{}

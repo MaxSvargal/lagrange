@@ -4,52 +4,17 @@ defmodule Lagrange.Storage.Content do
   @moduledoc """
   What the platform will accept, decided from the bytes (`assets/FR-002`).
 
-  ## ⚠️ The name reaches this module at no point
+  ⚠️ No parameter takes a filename or a declared content type: a PNG named
+  `notes.txt` is stored as an image, a Mach-O binary named `logo.png` refused.
 
-  There is no filename parameter and no declared-content-type parameter, and
-  that is the requirement rather than a simplification. `assets/FR-002` says
-  the decision is made from the bytes; a function that *could* see the name is
-  a function some later caller passes the name to.
+  SVG is a script-bearing format and is refused first, by its own name, before
+  the text check would accept it as UTF-8. Text has no magic number: it is
+  valid UTF-8 with no NUL and no C0 control but tab, newline and carriage
+  return; anything else is refused.
 
-  The consequence is the useful one: a PNG named `notes.txt` is stored as an
-  image, and a Mach-O binary named `logo.png` is refused. Neither outcome is
-  reachable by a check that trusts what the client said.
-
-  ## ⚠️ SVG is refused first, and by its own name
-
-  An SVG is a script-bearing document — `<script>` and event handlers are part
-  of the format — so it is refused whatever it is called. It is checked
-  **before** anything else so that the answer a person sees says SVG rather
-  than "unrecognised": a refusal that cannot say what it refused is a support
-  ticket.
-
-  It would otherwise be caught by the text check below and accepted, since an
-  SVG is valid UTF-8. That is exactly why the order is stated here rather than
-  left to whichever clause happens to come first.
-
-  ## Text has no magic number, and is still decided from the bytes
-
-  The six binary formats are ordinary pattern matches on a header. Text is
-  not; it is decided by the bytes being valid UTF-8 with no NUL and no C0
-  control character other than tab, newline and carriage return. A file that
-  fails that is **refused**, not stored as "probably text".
-
-  ## ⚠️ An accepted text file may still be source code, and that is not this
-  ## module's hole to close
-
-  A JavaScript file is valid UTF-8 and is accepted here as `text/plain`. What
-  stops it from ever executing is `assets/FR-008` — the derived `Content-Type`,
-  `X-Content-Type-Options: nosniff`, and `Content-Disposition: attachment` for
-  everything outside a small render-inline set — enforced where the bytes are
-  served. Refusing text here instead would forbid the Markdown brief the
-  `assets` capability exists to carry, and would still not make serving safe.
-
-  ## ⚠️ Metadata is retained, and that is a recorded limitation
-
-  An accepted image keeps whatever it arrived with, EXIF and GPS included.
-  Stripping it needs an image library this change deliberately does not adopt
-  (`assets/FR-002`, Principle XII). Stated so that it is a decision on the
-  record rather than something a reader discovers.
+  An accepted text file may be source code: what keeps it from executing is
+  `assets/FR-008`, enforced where the bytes are served. An accepted image keeps
+  its metadata, EXIF and GPS included (`assets/FR-002`, Principle XII).
   """
   @moduledoc tier: :public
 
@@ -133,24 +98,15 @@ defmodule Lagrange.Storage.Content do
     String.valid?(bytes) and not String.contains?(bytes, <<0>>) and no_control_bytes?(bytes)
   end
 
-  # Tab, newline and carriage return are the three C0 characters that occur in
-  # real text. Everything else in the range is a terminal control sequence or a
-  # binary artefact.
   defp no_control_bytes?(bytes) do
     not Enum.any?(:binary.bin_to_list(bytes), fn byte ->
       (byte < 0x20 and byte not in [0x09, 0x0A, 0x0D]) or byte == 0x7F
     end)
   end
 
-  # ⚠️ Skips leading whitespace and a BOM, compares case-insensitively, and
-  # accepts an XML declaration or DOCTYPE first: a check anchored at byte zero
-  # misses `<SVG`, BOM-prefixed and declared documents.
-  #
-  # Only the opening 512 bytes are examined, so a Markdown note that merely
-  # quotes an `<svg` element further down is not refused.
-  #
-  # ⚠️ Byte operations only, never `String`: this runs before the UTF-8 check,
-  # and `String.downcase/1` crashes on arbitrary binary such as a Mach-O header.
+  # ⚠️ Byte operations only, never `String`: this runs before the UTF-8 check and
+  # `String.downcase/1` crashes on arbitrary binary. A check anchored at byte
+  # zero would miss `<SVG`, a BOM or an XML declaration first.
   defp svg?(bytes) do
     head =
       bytes

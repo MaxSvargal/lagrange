@@ -5,7 +5,7 @@ floor, 3 GB by default (`packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.
 `:44-50`, `testing/FR-945`). The check runs when a run takes its seat
 (`packages/gatehouse/lib/gatehouse/heavy_run.ex:49`), before each turn
 (`packages/gatehouse/lib/gatehouse/heavy_run.ex:74`, `:80`) and when the queue
-admits a run (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1033`). Its
+admits a run (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1015`). Its
 message names the free space, the floor and `docker system df`, and stops. It
 never reclaims anything, so a person reads `docker system df` and cleans by
 hand.
@@ -31,7 +31,7 @@ worktree is on any more, and that is regenerable by a build.
 
 ## What Changes
 
-- **`testing/FR-1502`: below the floor, after the reclaim of `testing/FR-1377`,
+- **`testing/FR-1531`: below the floor, after the reclaim of `testing/FR-1377`,
   the seat removes per-tree images it can regenerate.** An image qualifies
   when its tag is a full git object id, no container uses it, it is older than
   `min_age_h` (default 24), it is not among the newest `keep` (default 2) of
@@ -82,7 +82,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1502` and `testing/FR-1503` (added). They extend
+- `testing`: `testing/FR-1531` and `testing/FR-1503` (added). They extend
   `testing/FR-945` and `testing/FR-1377` without modifying them.
 
 ## Impact

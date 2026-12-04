@@ -8,9 +8,9 @@ On 2026-11-22 a Mac `mix prepush` ran on the Mac at load 34 over a ceiling of 14
 
 ## What Changes
 
-- **The seat report answers without a project compile** (`deployment/FR-567`). For `heavy seat` and `heavy seat --json`, the entry runs `elixir -pa <clone>/_build/test/lib/gatehouse/ebin -e ...` in the clone and prints `Gatehouse.HeavyRun.Seat.report/0` as `mix gatehouse.heavy seat` does (`packages/gatehouse/lib/mix/tasks/gatehouse.heavy.ex:100-115`). The report reads the queue and the load and changes nothing (`Seat.report/2` doc), so the beams the last run left answer it: about 1.5 s measured on the Mac, no `mix`, no dependency check. Without that ebin directory, or for `--install` and the other verbs, the entry keeps today's `mix` path.
-- **The role creates the stores** (`deployment/FR-568`). Both tasks that create `<repo>.passes` (`roles/loop_host/tasks/lane_gate.yml:35-41` and `prepush.yml:37-43`) also create its six subdirectories with the same owner, group and mode.
-- **A tie picks the remote seat** (`testing/FR-1516`). `Route.decide/4` orders equal finish times with the remote seat first, then the most free cores. With no known duration anywhere, the local seat still wins.
+- **The seat report answers without a project compile** (`deployment/FR-544`). For `heavy seat` and `heavy seat --json`, the entry runs `elixir -pa <clone>/_build/test/lib/gatehouse/ebin -e ...` in the clone and prints `Gatehouse.HeavyRun.Seat.report/0` as `mix gatehouse.heavy seat` does (`packages/gatehouse/lib/mix/tasks/gatehouse.heavy.ex:100-115`). The report reads the queue and the load and changes nothing (`Seat.report/2` doc), so the beams the last run left answer it: about 1.5 s measured on the Mac, no `mix`, no dependency check. Without that ebin directory, or for `--install` and the other verbs, the entry keeps today's `mix` path.
+- **The role creates the stores** (`deployment/FR-545`). Both tasks that create `<repo>.passes` (`roles/loop_host/tasks/lane_gate.yml:35-41` and `prepush.yml:37-43`) also create its six subdirectories with the same owner, group and mode.
+- **A tie picks the remote seat** (`testing/FR-1488`). `Route.decide/4` orders equal finish times with the remote seat first, then the most free cores. With no known duration anywhere, the local seat still wins.
 
 ## Capabilities
 
@@ -39,7 +39,7 @@ None.
 
 - Observed 2026-11-22 on host 217: the 90 s report, the 20 s refusal line, the `.passes` mkdir refusal and the tie line quoted above.
 - `elixir -pa _build/test/lib/gatehouse/ebin -e 'IO.puts(Gatehouse.HeavyRun.Seat.text(Gatehouse.HeavyRun.Seat.report()))'` in the main checkout of this repository on 2026-11-22 printed the report in 1.4 s with no compile.
-- `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs:138` asserts today's `mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat` path.
+- `packages/lagrange_host/test/loop_host_lane_gate_warm_test.exs:144` asserts today's `mix do deps.loadpaths --no-deps-check + gatehouse.heavy seat` path.
 
 ## Consumers
 

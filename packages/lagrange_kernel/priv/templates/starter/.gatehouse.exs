@@ -14,7 +14,7 @@
   tests: [
     sources: ["lib/**/*.ex"],
     tests: ["test/**/*_test.exs"],
-    globals: ["config/*.exs", "mix.lock"]
+    globals: ["config/*.exs"]
   ],
   brief: [trees: [{".", "lib/my_app"}], tests: "test/my_app"],
   graph: [

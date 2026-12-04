@@ -5,25 +5,21 @@ defmodule LagrangeBrowser.EgressProxy do
   `priv/template-recorder/relay.mjs` on a Unix socket that belongs to one
   capture.
 
-  Every request, redirect hops included, is a new request here. It is
-  decided by `LagrangeSite.Address.resolve/2` under the caller's `:destination`
-  and dialled at the **resolved address**, never the name, so DNS rebinding
-  dials the checked answer. A refused class is answered `403` with
+  Every request, redirect hops included, is decided by
+  `LagrangeSite.Address.resolve/2` under the caller's `:destination` and
+  dialled at the **resolved address**, never the name, so DNS rebinding dials
+  the checked answer. A refused class is answered `403` with
   `x-lagrange-refused: <class>`, undialled.
 
   ## Both proxy forms
 
   * `CONNECT host:port`: answered `200` and spliced. HTTPS stays end to end;
     the proxy sees only the name.
-  * `GET http://host/...`: absolute form. One request per client
-    connection: the request is forwarded with `connection: close`, the
-    response's head is rewritten to say `connection: close`, and bytes the
-    client sends past the request's body are dropped. A client that would
-    keep the connection alive for a second request, to any host, opens a new
-    one instead and meets the check again.
+  * `GET http://host/...`: absolute form, one request per client connection:
+    forwarded and answered with `connection: close`, and bytes past the
+    request's body dropped, so a second request meets the check again.
 
-  ⚠️ No client-side read timeout: a model's event stream runs one way for
-  minutes, and a timeout on the silent direction would cut it short.
+  ⚠️ No client-side read timeout: a model's event stream runs one way for minutes.
 
   ## Options
 
@@ -42,8 +38,9 @@ defmodule LagrangeBrowser.EgressProxy do
     Every other destination is refused before anything is dialled
     (`agents/FR-232`).
   * `:tools`: `(method, token, body) -> {status, answer | nil}`. Given, a
-    request for `/mcp/<token>` on the proxy's own port is answered by it
-    before the address check, which would refuse it as loopback.
+    request for `/mcp/<token>` or `/mcp/<token>/<server>` on the proxy's own
+    port is answered by it before the address check, which would refuse it as
+    loopback.
   """
   @moduledoc tier: :public
 
@@ -80,7 +77,7 @@ defmodule LagrangeBrowser.EgressProxy do
                read_timeout: :infinity
              ] ++ supervisor
            ) do
-      # The sandbox's user is not this process's (the image runs as `pwuser`).
+      # ⚠️ The sandbox's user is not this process's (the image runs as `pwuser`).
       if path, do: File.chmod!(path, 0o777)
       {:ok, pid}
     end
@@ -95,7 +92,6 @@ defmodule LagrangeBrowser.EgressProxy do
     try do
       if Process.alive?(pid), do: ThousandIsland.stop(pid)
     catch
-      # Already stopping with its linked owner.
       :exit, _reason -> :ok
     end
 
@@ -112,13 +108,8 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
 
   alias LagrangeSite.Address
 
-  # A request line and headers. A client that sends more before its blank
-  # line is not a proxy client.
   @max_head 16_384
-  # A response head longer than this is passed on unrewritten.
   @max_response_head 65_536
-  # A JSON-RPC request from the designer's MCP client: a tool's arguments, which
-  # are a query or a path. Nothing legitimate comes near this.
   @max_tools_body 1_000_000
   @dial_timeout 10_000
 
@@ -146,7 +137,7 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
   def handle_data(data, _socket, %{mode: :tunnel} = state),
     do: forward(data, state.upstream, state)
 
-  # The rest of the one request's body; anything past it is a second request
+  # ⚠️ The rest of the one request's body; anything past it is a second request
   # this connection does not carry.
   def handle_data(data, _socket, state) do
     {body, state} = body(data, state)
@@ -196,14 +187,23 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
            request |> String.split("\r\n", parts: 2) |> hd() |> String.split(" "),
          {:ok, {_ip, own_port}} <- ThousandIsland.Socket.sockname(socket),
          {:ok, "/mcp/" <> token} <- own_path(target, own_port),
-         true <- token != "" and not String.contains?(token, "/") do
+         true <- route?(token) do
       {:ok, method, token}
     else
       _ -> :error
     end
   end
 
-  # Absolute form, which is how the CLI's MCP client asks through a proxy, and
+  # A grant's token, or `<token>/<server>` for a stage's declared server.
+  defp route?(token) do
+    case String.split(token, "/") do
+      [grant] -> grant != ""
+      [grant, server] -> grant != "" and server != ""
+      _deeper -> false
+    end
+  end
+
+  # ⚠️ Absolute form, which is how the CLI's MCP client asks through a proxy, and
   # origin form, which is how it would ask were loopback ever exempted.
   defp own_path("/" <> _ = path, _own_port), do: {:ok, path}
 
@@ -310,7 +310,7 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
     end
   end
 
-  # `CONNECT host:port` becomes the URL `Address` reads, so its port rule (80
+  # ⚠️ `CONNECT host:port` becomes the URL `Address` reads, so its port rule (80
   # and 443 only) holds for tunnels too.
   defp target(request) do
     case request |> String.split("\r\n", parts: 2) |> hd() |> String.split(" ") do
@@ -383,8 +383,6 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
   defp phrase(502), do: "Bad Gateway"
   defp phrase(status), do: Integer.to_string(status)
 
-  # One request per connection, both ways: the connection headers are dropped
-  # and `connection: close` is added.
   defp close_after(head) do
     [line | headers] = String.split(head, "\r\n")
     Enum.join([line | Enum.reject(headers, &hop_header?/1)] ++ ["connection: close"], "\r\n")
@@ -396,8 +394,6 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
 
   defp header_name(header), do: header |> String.split(":", parts: 2) |> hd() |> String.downcase()
 
-  # How much of what follows the request head is its body: `content-length`,
-  # the rest of the stream when chunked, else nothing.
   defp body_length(request) do
     headers = request |> String.split("\r\n") |> tl()
 
@@ -427,7 +423,7 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
   defp body(data, %{remaining: remaining} = state),
     do: {binary_part(data, 0, remaining), %{state | remaining: 0}}
 
-  # The response's head is rewritten to close the connection after it, so
+  # ⚠️ The response's head is rewritten to close the connection after it, so
   # the client does not send a second request down this one.
   defp response(data, %{mode: :http, response: {:head, buffered}} = state) do
     buffered = buffered <> data

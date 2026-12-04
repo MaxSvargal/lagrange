@@ -21,8 +21,8 @@ defmodule Gatehouse.Tests.Prediction do
            actual_ms :: non_neg_integer()}
 
   @doc "Records a lane of directory `dir`: its files' prediction, its scaled prediction and its actual time."
-  def record(store, dir, base_ms, predicted_ms, actual_ms),
-    do: Store.record_duration(store, dir, :prediction, {base_ms, predicted_ms, actual_ms})
+  def record(store, dir, base_ms, predicted_ms, actual_ms, factor \\ :load),
+    do: Store.record_duration(store, dir, :prediction, {base_ms, predicted_ms, actual_ms}, factor)
 
   @doc "`%{dir => [row]}`, each directory's last recorded lanes, newest first."
   @spec rows(Path.t()) :: %{String.t() => [row()]}
@@ -70,11 +70,12 @@ defmodule Gatehouse.Tests.Prediction do
 
   @doc """
   `durations` (`%{file => ms}`, by path under `app_root`) with each of
-  `files` that has no entry at its test count times `per_test`.
+  `files` that has no entry at the sum of its own recorded test times, `own`
+  (`%{file => ms}`), else at its test count times `per_test` (`testing/FR-1511`).
   """
-  def fill(durations, files, app_root, per_test) do
+  def fill(durations, files, app_root, per_test, own \\ %{}) do
     for file <- files, not is_map_key(durations, file), into: durations do
-      {file, test_count(Path.join(app_root, file)) * per_test}
+      {file, Map.get(own, file) || test_count(Path.join(app_root, file)) * per_test}
     end
   end
 

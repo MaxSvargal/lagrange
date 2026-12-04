@@ -50,8 +50,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Cost do
 
   defp overhead?(e), do: e["actor"] == "orchestrator" or e["change"] in [nil, ""]
 
-  # Each task a landing in the window ticked, as "change/task", with its
-  # spend up to the window's end, class, and whether it is accepted.
   defp tasks(ctx, usage) do
     spent = Enum.filter(usage, &(not overhead?(&1) and before?(&1, ctx.window.to)))
 
@@ -74,7 +72,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Cost do
     end
   end
 
-  # Landed, not reverted within 14 days, and accepted by a person when critical.
   defp accepted?(ctx, change, landing) do
     reverted =
       Enum.any?(ctx.history, fn c ->

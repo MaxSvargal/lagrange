@@ -25,12 +25,21 @@ defmodule Lagrange.Loop.HostProfile do
   `route_floor` is the load per core over which a routed gate sends its tree
   to the seat and compiles nothing here (`coding-loop/FR-764`, default
   `load_per_core`; 0 keeps the route through `mix gatehouse.remote`).
+  `route_wait` is how many seconds a gate a remote seat refused waits for
+  that seat while this host is the busier per core (`coding-loop/FR-1503`,
+  default 900; 0 runs it here at once).
   `order` lists the repositories of the loop database by name (the base
   name of each checkout), first served first: a repository's watch starts
   no code loop while one listed before it waits for a slot
   (`coding-loop/FR-1918`).
+  `effect_commands` names the read-only commands a change's `effect:` may
+  read as `command:NAME`, name to argv (`coding-loop/FR-1625`).
+  `lanes_min` is the floor the watch narrows its target of running loops to
+  while the load is over the bound, default `lanes` (`coding-loop/FR-561`).
   """
   @moduledoc tier: :internal
+
+  require Logger
 
   @keys [
     :name,
@@ -40,6 +49,7 @@ defmodule Lagrange.Loop.HostProfile do
     :docker_host,
     :verify_host,
     :lanes,
+    :lanes_min,
     :plan,
     :weekly_tokens,
     :reserve,
@@ -50,12 +60,14 @@ defmodule Lagrange.Loop.HostProfile do
     :load_per_core,
     :steward,
     :route_floor,
-    :order
+    :route_wait,
+    :order,
+    :effect_commands
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
-  @default_database "ecto://localhost/lagrange_loop"
   @run_memory 2 * 1024 * 1024 * 1024
+  @cgroup "/sys/fs/cgroup"
   @answers 4
 
   defstruct [:file, :path, :checkout, given: %{}] ++ @keys
@@ -160,6 +172,11 @@ defmodule Lagrange.Loop.HostProfile do
   def export(%__MODULE__{docker_host: nil}), do: :ok
   def export(%__MODULE__{docker_host: host}), do: System.put_env("DOCKER_HOST", host)
 
+  @doc "Puts `DOCKER_HOST` back to `previous`, the value read before `export/1`; nil unsets it."
+  @spec restore(String.t() | nil) :: :ok
+  def restore(nil), do: System.delete_env("DOCKER_HOST")
+  def restore(previous), do: System.put_env("DOCKER_HOST", previous)
+
   @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
@@ -168,7 +185,8 @@ defmodule Lagrange.Loop.HostProfile do
   The machine's one-minute load, its cores, whether a proof runs and the
   share of CPU time stolen by the hypervisor (`coding-loop/FR-412`,
   `coding-loop/FR-413`, `coding-loop/FR-523`): on Linux `/proc/loadavg`, an
-  active `lagrange-prepush-*` user unit and `steal/2` of `/proc/stat` since
+  active `prepush.slice` unit of any account (`proof_unit?/1`, else this
+  account's `lagrange-prepush-*` user unit) and `steal/2` of `/proc/stat` since
   this process's previous reading, elsewhere `sysctl -n vm.loadavg`, a live
   heavy-run record and steal 0. A load that does not read is 0. `aged` is
   the aged heavy run of `aged/1` (`coding-loop/FR-605`), or nil.
@@ -201,6 +219,18 @@ defmodule Lagrange.Loop.HostProfile do
   @spec aged(Path.t()) :: map() | nil
   def aged(state_dir \\ Gatehouse.HeavyRun.Records.state_dir()),
     do: Gatehouse.HeavyRun.Queue.aged(state_dir)
+
+  @doc """
+  Whether a `prepush.slice` unit of any account runs under the cgroup tree
+  at `root` (`coding-loop/FR-413`): a user manager's slice directory there
+  names each of its active units, and every account may read it.
+  """
+  @spec proof_unit?(Path.t()) :: boolean()
+  def proof_unit?(root),
+    do:
+      [root, "user.slice/user-*.slice/user@*.service/prepush.slice/*.service"]
+      |> Path.join()
+      |> Path.wildcard() != []
 
   @doc """
   The share of CPU time in the steal column of the `cpu` line of `/proc/stat`
@@ -269,6 +299,19 @@ defmodule Lagrange.Loop.HostProfile do
   end
 
   defp proof?(true) do
+    if File.dir?(Path.join(@cgroup, "user.slice")),
+      do: proof_unit?(@cgroup),
+      else: own_proof_unit?()
+  end
+
+  defp proof?(false) do
+    case Gatehouse.HeavyRun.Records.read(Gatehouse.HeavyRun.port()) do
+      %{"pid" => pid} -> Lagrange.Loop.TurnSlots.os_alive?(to_string(pid))
+      _ -> false
+    end
+  end
+
+  defp own_proof_unit? do
     args =
       ~w(--user list-units --plain --no-legend --state=active,activating lagrange-prepush-*)
 
@@ -278,13 +321,6 @@ defmodule Lagrange.Loop.HostProfile do
 
       exe ->
         match?({out, 0} when byte_size(out) > 0, System.cmd(exe, args, stderr_to_stdout: true))
-    end
-  end
-
-  defp proof?(false) do
-    case Gatehouse.HeavyRun.Records.read(Gatehouse.HeavyRun.port()) do
-      %{"pid" => pid} -> Lagrange.Loop.TurnSlots.os_alive?(to_string(pid))
-      _ -> false
     end
   end
 
@@ -318,6 +354,27 @@ defmodule Lagrange.Loop.HostProfile do
           size: size,
           warm: warm_dir(profile)
         }
+    end
+  end
+
+  @doc """
+  The pool of `profile` with `slots` and `lanes` as its file holds them now
+  (`coding-loop/FR-589`), or `{:error, reason}` naming the file when it no
+  longer reads or gives no pool.
+  """
+  @spec current_pool(t()) :: map() | {:error, String.t()}
+  def current_pool(%__MODULE__{file: nil} = profile),
+    do: pool(profile) || {:error, "the host profile gives no pool"}
+
+  def current_pool(%__MODULE__{file: file} = profile) do
+    with {:ok, terms} when is_list(terms) <- read(file),
+         {:ok, given} <- values(terms, file),
+         %{} = pool <- pool(%{profile | slots: given[:slots], lanes: given[:lanes]}) do
+      pool
+    else
+      {:ok, :none} -> {:error, "the host profile #{file} is gone"}
+      {:error, _} = error -> error
+      nil -> {:error, "the host profile #{file} gives no pool"}
     end
   end
 
@@ -433,11 +490,11 @@ defmodule Lagrange.Loop.HostProfile do
       defaults = %{
         name: hostname(),
         root: Path.join(Path.dirname(checkout), "_loop"),
-        database: env["LAGRANGE_LOOP_DATABASE_URL"] || @default_database,
         service: :none,
         docker_host: nil,
         verify_host: nil,
         lanes: nil,
+        lanes_min: nil,
         plan: nil,
         weekly_tokens: nil,
         reserve: nil,
@@ -448,10 +505,13 @@ defmodule Lagrange.Loop.HostProfile do
         load_per_core: nil,
         steward: nil,
         route_floor: nil,
-        order: []
+        route_wait: nil,
+        order: [],
+        effect_commands: []
       }
 
-      fields = Map.merge(defaults, supplied)
+      {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
+      fields = defaults |> Map.merge(supplied) |> Map.put(:database, database)
 
       {:ok,
        struct!(
@@ -507,8 +567,9 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
   defp value(:service, v) when v in @services, do: {:ok, v}
 
-  defp value(key, v) when key in [:lanes, :weekly_tokens, :answers] and is_integer(v) and v > 0,
-    do: {:ok, v}
+  defp value(key, v)
+       when key in [:lanes, :lanes_min, :weekly_tokens, :answers] and is_integer(v) and v > 0,
+       do: {:ok, v}
 
   defp value(:plan, v) when is_atom(v) and not is_nil(v), do: {:ok, v}
   defp value(:run_memory, v) when is_integer(v) and v > 0, do: {:ok, v}
@@ -516,12 +577,17 @@ defmodule Lagrange.Loop.HostProfile do
   defp value(:reserve, v) when is_number(v) and v >= 0 and v < 1, do: {:ok, v}
   defp value(:load_per_core, v) when is_number(v) and v > 0, do: {:ok, v}
   defp value(:route_floor, v) when is_number(v) and v >= 0, do: {:ok, v}
+  defp value(:route_wait, v) when is_integer(v) and v >= 0, do: {:ok, v}
   defp value(:accounts, v) when is_list(v), do: accounts(v, [])
 
   defp value(:order, v) when is_list(v) do
     if Enum.all?(v, &(is_binary(&1) and &1 != "")) and Enum.uniq(v) == v,
       do: {:ok, v},
       else: :error
+  end
+
+  defp value(:effect_commands, v) when is_list(v) do
+    if Keyword.keyword?(v) and Enum.all?(v, &argv?/1), do: {:ok, v}, else: :error
   end
 
   defp value(:steward, [_ | _] = v) do
@@ -534,16 +600,26 @@ defmodule Lagrange.Loop.HostProfile do
   defp steward?({:checkouts, dir}), do: is_binary(dir) and Path.type(dir) == :absolute
   defp steward?(_other), do: false
 
+  defp argv?({_name, [_ | _] = argv}), do: Enum.all?(argv, &(is_binary(&1) and &1 != ""))
+  defp argv?(_other), do: false
+
   defp accounts([], acc), do: {:ok, Enum.reverse(acc)}
 
   defp accounts([entry | rest], acc) do
     with true <- Keyword.keyword?(entry),
-         [] <- Keyword.keys(entry) -- [:name, :dir, :user],
+         [] <- Keyword.keys(entry) -- [:name, :dir, :user, :turns],
          name when is_binary(name) and name != "" <- entry[:name],
          {:ok, dir} <- account_dir(entry[:dir]),
          {:ok, user} <- account_user(entry[:user], dir),
          account = %{name: name, dir: dir, user: user},
          false <- Enum.any?(acc, &(&1.name == name or sign_in(&1) == sign_in(account))) do
+      if Keyword.has_key?(entry, :turns),
+        do:
+          Logger.warning(
+            "the host profile's `accounts` entry `#{name}` names `turns`, which no longer limits starts; " <>
+              "the key is ignored, converge the host to drop it"
+          )
+
       accounts(rest, [account | acc])
     else
       _ ->
@@ -574,7 +650,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:accounts), do: "expected a list of accounts"
   defp expected(:service), do: "expected one of #{inspect(@services)}"
 
-  defp expected(key) when key in [:lanes, :weekly_tokens, :answers],
+  defp expected(key) when key in [:lanes, :lanes_min, :weekly_tokens, :answers],
     do: "expected a positive integer"
 
   defp expected(:plan), do: "expected an atom such as :max_5x"
@@ -588,7 +664,12 @@ defmodule Lagrange.Loop.HostProfile do
       "expected [every_minutes: N] and [checkouts: DIR], one or both, N positive and DIR absolute"
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
+  defp expected(:route_wait), do: "expected a number of seconds, 0 or more"
   defp expected(:order), do: "expected a list of distinct repository names"
+
+  defp expected(:effect_commands),
+    do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"
+
   defp expected(_key), do: "expected a non-empty string"
 
   defp hostname do

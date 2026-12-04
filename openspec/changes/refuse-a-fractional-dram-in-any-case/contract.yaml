@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-1954/S1
+    test: test/providers/ameriabank_test.exs
+    app: lagrange_payments

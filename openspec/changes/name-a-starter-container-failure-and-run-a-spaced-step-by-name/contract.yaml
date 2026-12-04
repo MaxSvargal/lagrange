@@ -7,13 +7,13 @@ requires: []
 resources: []
 
 scenarios:
-  - id: platform/FR-337/S1
+  - id: platform/FR-342/S1
     test: test/starter_docker_test.exs
     app: ops
-  - id: platform/FR-338/S1
+  - id: platform/FR-343/S1
     test: test/starter_docker_test.exs
     app: ops
-  - id: platform/FR-338/S2
+  - id: platform/FR-343/S2
     test: test/starter_docker_test.exs
     app: ops
   - id: deployment/FR-1615/S1

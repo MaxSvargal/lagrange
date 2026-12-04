@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1650/S1
+    test: test/gatehouse/ci_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-1651/S1
+    test: test/gatehouse/ci_seat_test.exs
+    app: gatehouse

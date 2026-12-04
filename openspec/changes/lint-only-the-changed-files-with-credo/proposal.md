@@ -19,7 +19,7 @@ change 212 moves its precommit onto the preset's steps, so a planned
 
 ## What Changes
 
-- **`testing/FR-1511`: a `credo` step the preset's planner narrows.** A
+- **`testing/FR-1539`: a `credo` step the preset's planner narrows.** A
   gate that names `:credo` gets a step that runs `mix credo --strict` on the
   paths the planner gives it. `Gatehouse.Planner.Diff` gives it the changed
   `.ex` and `.exs` files that still exist outside `deps/` and `_build/`,
@@ -56,7 +56,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: FR-1511 is added.
+- `testing`: FR-1539 is added.
 
 ## Impact
 

@@ -61,6 +61,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> LagrangeGen.PageData.ensure_records(operation)
       |> serve(base, dir, operation)
       |> LagrangeGen.create_module(
+        LagrangeGen.Forms.style_module(web),
+        LagrangeGen.Forms.style(web)
+      )
+      |> LagrangeGen.create_module(
         LagrangeGen.Forms.module(web, operation),
         LagrangeGen.Forms.component(web, base, operation)
       )
@@ -100,7 +104,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       end
     end
 
-    # Igniter's test mode matches a glob against expanded paths.
+    # ⚠️ Igniter's test mode matches a glob against expanded paths.
     defp glob(igniter, pattern),
       do: if(igniter.assigns[:test_mode?], do: Path.expand(pattern), else: pattern)
 

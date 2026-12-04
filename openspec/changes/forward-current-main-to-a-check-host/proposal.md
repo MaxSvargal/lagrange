@@ -27,7 +27,7 @@ change makes that unnecessary.
 ## Non-Goals
 
 - Moving 130's `green`. Why green stays at d0d9980c1 is a separate fault (`prove-green-only-on-the-check-host`).
-- The forced `+refs/heads/*` push of the forward: `deployment/FR-1524` (approved) makes `main` and `green`
+- The forced `+refs/heads/*` push of the forward: `deployment/FR-1935` (approved) makes `main` and `green`
   fast-forward only.
 - The key path and `forward.state` of `forward-each-mirror-as-declared` (`deployment/FR-468`, approved, not built);
   its template rewrite keeps the hold field this change adds.

@@ -2,7 +2,7 @@
 
 The lane gate entry on the check host checks the load twice for a heavy
 gate: once at the door, before it takes a seat
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:671-674`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:678-681`),
 and again inside `mix gatehouse.heavy`, whose queue admits the run only under
 the ceiling (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:14-19`). The
 door check came with `testing/FR-1348` and `deployment/FR-449`. For the
@@ -13,16 +13,16 @@ refusal the caller must repeat.
 
 A lane-gate heavy gate runs in two units, not one. The entry starts the seat
 unit `lagrange-lane-gate-REPO-N` in `lagrange-runs.slice`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:746-756`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:756-766`),
 whose `mix gatehouse.heavy -- mix prepush` enqueues the run and waits on it.
 The queue's runner starts the run itself as `gatehouse-heavy-ID` in
 `heavy.slice`
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:37-58`), with the
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:36-57`), with the
 waiter's environment, so the heavy unit carries `LANE_GATE_EXIT`, the path of
 the seat lock's exit file
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:751`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:761`).
 Every end of the entry goes through `cleanup`, which stops the seat unit only
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:469-473`)
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:476-480`)
 and removes the seat lock (`:491`).
 
 ## Evidence
@@ -180,9 +180,9 @@ ended.
   D5 and D6 use the same `mix gatehouse.heavy cancel`. If both land, the
   claim-time reap of D6 and FR-543 can share one function.
 - Approved `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`).
+  (`coding-loop/FR-1503`).
 - Approved `admit-every-heavy-ticket-on-the-recorded-seat-count`
-  (`testing/FR-1490`): the queue this change relies on admits by one seat
+  (`testing/FR-1526`): the queue this change relies on admits by one seat
   count.
 - Approved `bound-every-gate-wait` (`testing/FR-1397`): every wait has a
   bound; D3 is that bound for this wait, and D5 bounds the cancel.

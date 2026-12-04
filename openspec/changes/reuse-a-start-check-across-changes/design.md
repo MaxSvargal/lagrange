@@ -13,18 +13,18 @@ MEASURED 2026-11-18 on the dev1 loop host (16 cores), loop database
    `gate_run` events with the same `tree`, `base` and `env`, about 58
    minutes each (`duration_ms` 3516350), all red. The code says why the
    second to the fifth ran: `reused/3` of `Lagrange.Loop.Runner`
-   (`loop/runner.ex:1247-1265`) filters `change == ^task.change`, so the red
+   (`loop/runner.ex:1474-1492`) filters `change == ^task.change`, so the red
    recorded by change A is invisible to change B.
 2. **Lagrange tree `408b570a`.** Seven start checks on one tree for
-   seven changes, all green. `recorded_red/1` (`loop/runner.ex:1267-1287`)
+   seven changes, all green. `recorded_red/1` (`loop/runner.ex:1494-1514`)
    matches only `red_agent` and `red_person`, so even the same change
    would have run its green again after a park.
-3. **The change does not reach the gate.** `env/5` (`loop/runner.ex:2511-2523`)
+3. **The change does not reach the gate.** `env/5` (`loop/runner.ex:3013-3025`)
    passes `GATEHOUSE_LANE`, `GATEHOUSE_CHANGE`, `GATEHOUSE_TASK`, the model
    and the effort. In `packages/` only `Gatehouse.Events.Context`
-   (`events/context.ex:46`) reads them, to label events.
+   (`events/context.ex:54`) reads them, to label events.
    `Gatehouse.Environment.fingerprint/1` drops all of them (`@per_run`,
-   `gatehouse/environment.ex:126`). The gate's verdict on a tree, base and
+   `gatehouse/environment.ex:141`). The gate's verdict on a tree, base and
    environment is the same for every change.
 4. **The machine is implicit.** The key has no machine field. The
    fingerprint holds the architecture, PATH and PATH directory times,

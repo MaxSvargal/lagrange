@@ -21,8 +21,7 @@ None.
 
 - `platform`: where a git-pinned dependency's ref must live, on a branch and in a release tag.
 - `testing`: changelog merges, promotion ledger references and the cited-ids ceiling.
-
-Task 3.1 adds a `hosting` delta holding the adopted requirements, and lists `hosting` here when it does.
+- `hosting`: adopts, unchanged and with their ids, the 46 `sandbox` requirements Lagrange code cites from Axonn's `sandbox` (29) and `sandbox-deployments` (17) specs at `13b01a9ef`. The one id only Axonn's derived contract held, `sandbox/FR-232`, is no requirement anywhere; its citation leaves `Lagrange.Hosting.ApplicationSecret`'s `declare` description, whose text stays.
 
 ## Impact
 
@@ -37,7 +36,7 @@ Task 3.1 adds a `hosting` delta holding the adopted requirements, and lists `hos
 - Changing what any adopted requirement says. Adoption copies; amendments are their own changes.
 - Collapsing the three package `mix.exs` files' restated ex_sandbox ref into one. Named here, not done.
 - Other orphan namespaces in `cited_ids.tsv` (`agents` 704, `routing` 107, `studio` 96). Each gets its own adoption.
-- Changelog fragments. Task 5.2 adds them only if the merge driver fails the scenarios.
+- Changelog fragments. Task 5.1's replay of 13 merges under the union driver found no duplicated or misplaced line, so none are added.
 
 ## Assumptions
 

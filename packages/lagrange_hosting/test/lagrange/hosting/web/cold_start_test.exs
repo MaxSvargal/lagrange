@@ -81,6 +81,52 @@ defmodule Lagrange.Hosting.Web.ColdStartTest do
     assert all_enqueued(worker: ColdStartWorker) == []
   end
 
+  @tag scenario: "web-shell/FR-1949/S1"
+  @tag subject: "web-shell/FR-1949/S1/a-russian-browser-gets-the-russian"
+  test "a Russian browser gets the Russian starting screen", ctx do
+    %{hostname: hostname} = stopped(ctx)
+
+    conn =
+      conn(:get, "http://#{hostname}/")
+      |> Plug.Conn.put_req_header("accept-language", "ru-RU,ru;q=0.9,en;q=0.8")
+      |> request()
+
+    assert conn.status == 503
+    assert conn.resp_body =~ ~s(<html lang="ru">)
+
+    for msgid <- ["Starting…", "Waking up"] do
+      translated = russian(msgid)
+      refute translated == msgid
+      assert conn.resp_body =~ translated
+    end
+
+    assert ["accept-language"] = Plug.Conn.get_resp_header(conn, "vary")
+  end
+
+  @tag scenario: "web-shell/FR-1949/S2"
+  @tag subject: "web-shell/FR-1949/S2/an-unsupported-or-missing-language"
+  test "an unsupported or missing language gets the English screen", ctx do
+    %{hostname: hostname} = stopped(ctx)
+
+    for header <- [["de"], []] do
+      conn =
+        Enum.reduce(header, conn(:get, "http://#{hostname}/"), fn value, conn ->
+          Plug.Conn.put_req_header(conn, "accept-language", value)
+        end)
+        |> request()
+
+      assert conn.resp_body =~ ~s(<html lang="en">)
+      assert conn.resp_body =~ "<title>Starting…</title>"
+      assert conn.resp_body =~ "<h1>Waking up</h1>"
+    end
+  end
+
+  defp russian(msgid) do
+    Gettext.with_locale(Lagrange.Hosting.Gettext, "ru", fn ->
+      Gettext.dgettext(Lagrange.Hosting.Gettext, "cold_start", msgid)
+    end)
+  end
+
   defp stopped(%{stack: stack, tenant: tenant}) do
     project =
       Ash.create!(Project, %{owner_ref: tenant.id, name: "cold"},

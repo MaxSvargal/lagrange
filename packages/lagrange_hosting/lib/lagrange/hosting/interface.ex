@@ -3,15 +3,8 @@ defmodule Lagrange.Hosting.Interface do
   The implementations behind `Lagrange.Hosting`'s lifecycle interface
   (contracts/mechanism.md §Domain code interface).
 
-  ## Why these are here rather than in the domain
-
-  `Lagrange.Hosting` is an `Ash.Domain`, and its `resources` block declares code
-  interfaces for *resource actions*. The lifecycle calls are sagas spanning
-  several resources plus a mechanism, so they are ordinary functions delegated
-  to from the domain — which keeps the domain the single place a caller looks
-  without pretending a multi-resource saga is a resource action.
-
-  Callers use `Lagrange.Hosting`, never this module directly.
+  The lifecycle calls are sagas over several resources and a mechanism, delegated to
+  from the `Lagrange.Hosting` domain; callers use `Lagrange.Hosting`, never this module.
   """
 
   require Ash.Query
@@ -118,12 +111,6 @@ defmodule Lagrange.Hosting.Interface do
       {:error, reason} ->
         {:error, {:sandbox_unavailable, reason}}
     end
-  end
-
-  @doc "Reconciles recorded state against what mechanisms actually report (FR-015)."
-  @spec reconcile_sandboxes(keyword()) :: {:ok, map()} | {:error, term()}
-  def reconcile_sandboxes(opts \\ []) do
-    Lagrange.Hosting.Reconcile.reconcile_sandboxes(opts)
   end
 
   @doc """
@@ -356,10 +343,6 @@ defmodule Lagrange.Hosting.Interface do
     with {:ok, _rung, record} <- repair(record, opts), do: {:ok, record}
   end
 
-  # The same ladder, answering *which* rung it took as well as the record.
-  # `execute_in_sandbox/3` needs the distinction and cannot recover it from the
-  # record: a repair that started a sandbox and a no-op both hand back
-  # something shaped like a sandbox record.
   @spec repair(struct(), keyword()) ::
           {:ok, :none | :started | :rebuilt, struct()} | {:error, term()}
   defp repair(record, opts) do
@@ -371,12 +354,8 @@ defmodule Lagrange.Hosting.Interface do
         {:ok, :none, record}
 
       {:ok, status} when status in [:stopped, :provisioned, :absent] ->
-        # Serialized per sandbox, and the status re-read inside the lock rather
-        # than reused from above. `Lagrange.Hosting.Lifecycle` has no transition
-        # guard, so two callers arriving on one drifted record would both climb
-        # the `:absent` rung and run destroy-then-provision twice over it — the
-        # one step here that is not idempotent. The loser re-reads, finds
-        # `:running`, and takes the no-op rung.
+        # ⚠️ Serialized per sandbox, with the status re-read inside the lock: two callers on
+        # one drifted record would otherwise both destroy-then-provision.
         Lagrange.Hosting.AdvisoryLock.with_sandbox(record.id, fn ->
           case sandbox_status(record, opts) do
             {:ok, again} when again in [:running, :starting, :stopping] ->
@@ -406,11 +385,6 @@ defmodule Lagrange.Hosting.Interface do
     end
   end
 
-  # The rung is carried into the operation record rather than inferred from it
-  # A record saying only "this sandbox was started" reads
-  # the same whether the platform woke an idle sandbox on purpose or repaired
-  # one the infrastructure took away, and the second is the one an operator has
-  # to be able to count.
   defp start(record, reported, opts) do
     Lagrange.Hosting.Lifecycle.start_sandbox(
       record,
@@ -422,16 +396,8 @@ defmodule Lagrange.Hosting.Interface do
     )
   end
 
-  # A repair the platform refused to attempt. Nothing ran, so
-  # `Lagrange.Hosting.Lifecycle` never writes a record for it; without this one
-  # the refusal would repeat forever without anyone seeing it.
-  #
-  # ⚠️ `failure_reason` tells this apart from a repair attempted and failed
-  # (`:mechanism_error`, via `Provision.classify/1`), so the two refusals differ.
-  #
-  # `:resource_cap` is the sandbox declining to answer for the tenant's reasons
-  # (an OOM-killed process reports `:unknown`); `:host_unreachable` is the
-  # platform unable to ask at all.
+  # ⚠️ A repair the platform refused writes this record, or the refusal repeats unseen;
+  # `failure_reason` tells it apart from a repair attempted and failed.
   defp registered?(%{state: :running, address: address}), do: address not in [nil, ""]
   defp registered?(_record), do: false
 
@@ -484,10 +450,6 @@ defmodule Lagrange.Hosting.Interface do
     )
   end
 
-  # `repair: false` is for the one kind of caller that must not heal: a *read*
-  # taken on a schedule. `Lagrange.Hosting.MaterializedApp.build_state/1` is the
-  # only one, and its own comment says why. Everything else is a point of use,
-  # and a point of use repairs.
   defp maybe_repair(record, false, _opts), do: {:ok, :none, record}
   defp maybe_repair(record, true, opts), do: repair(record, opts)
 
@@ -531,14 +493,8 @@ defmodule Lagrange.Hosting.Interface do
           # `{:could_not_run, _}` covers both a slow tenant command and a gone
           # sandbox, so never retry on the tag without the second status read.
           case maybe_repair(record, repair?, repair_opts) do
-            # Nothing was repaired: the mechanism still reports the sandbox
-            # usable, so the failure belongs to the command and is returned as
-            # it came back.
             {:ok, :none, _record} -> {:error, reason}
             {:ok, _rung, repaired} -> execute(repaired, command, exec_opts)
-            # A repair that itself failed says nothing the caller did not
-            # already learn from the command; the command's own error is the
-            # one that names what it was trying to do.
             {:error, _repair_failed} -> {:error, reason}
           end
       end

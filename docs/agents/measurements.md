@@ -46,6 +46,12 @@ MEASURED 2026-11-14: no default timeout needed. Record: `2026.md`.
 
 MEASURED 2026-11-16: 156 tests, not 1612. Record: `select-tests-by-the-functions-they-reach`.
 
+### What a test lane leaves running (`testing/FR-1522`)
+
+MEASURED 2026-11-24: two `sh` tick loops of a test port, 3 and 4 days old,
+each its own session leader. Record: `end-what-a-test-lane-leaves-running`,
+design.md, Evidence.
+
 ## From [`gates.md`](gates.md)
 
 ### A step's peak (`verification/FR-905`)
@@ -327,6 +333,34 @@ MEASURED 2026-11-23 19:27 UTC on dev1, read only (`lagrange_loop_dev1`, `prepare
 | cold wall median (p90) | 1163.3 s (2008.8 s) | 526.4 s (1630.3 s) | |
 
 Lagrange misses the slot wall median and 90th percentile and the hit rate; RESHER misses the hit rate. Half of Lagrange's preparations are still cold. Disk bound: `_loop/warm` holds 6 keys (bound 4), the pools `slots/lagrange-8671cc63` and `slots/resher-95382337` hold 16 and 13 slots, and `_loop/worktrees/*` still lists 117 entries. Record: this change's tasks.md, task 7.1.
+## From the overload reruns of the suites step (`rerun-an-overload-red-only-where-load-can-change-it`)
+
+MEASURED 2026-11-24 on the prepush logs of host 217 as kept on the owner's Mac (`~/.claude/orchestrator/prepush-lagrange-gates-*.log` and `prepush-axonn-*.log`, 29 runs of 2026-11-22 and 23, read only; dev1's logs were not read): 8 overload reruns of a suites step (`affected`, `affected_platform`, `affected_product`) ran to their end, 6214 s in all, at loads 26.85 to 33.5 over ceiling 24 on `397393.fornex.cloud` and 27.78 to 29.85 over 14 on `192.168.0.152`; 5 were red again (3770 s) and 3 green (2584 s). The 2 whose first run printed a `fails alone:` line were both red again, 1013 s; 2 more such reds were stopped before their rerun ended. No green rerun followed a `fails alone:` line. Record: the change's design, Evidence.
+## From the seat's door (`admit-every-gate-run-through-one-seat`)
+
+MEASURED 2026-11-24 on the owner's Mac, 5 runs each, a light admission with nothing after it: `mix gatehouse.door probe --kind light` from the installed archive in a directory without a project took 0.275 to 0.280 s, admission included; `GateSlot.hold/3` behind the two `Code.require_file` lines of `mix.exs`, run through `elixir -e` (so without the `mix` command's own start), took 0.466 to 0.473 s. Record: the change's design, D4.
+## From the core's inventory (`keep-the-core-compact`, task 2.1)
+
+MEASURED 2026-11-24 at `5c71a6149`, read only, shell and `git grep` (counts of D1, taken at 4ed134ad5, beside them):
+
+| Count | D1 | Now | Command |
+|---|---|---|---|
+| `lib` lines, engine, kernel, hosting, gen, admin_kit, web_kit, storage, resource | 55,675, 37,841, 33,151, 13,515, 13,235, 9,653, 6,679, 6,477 | 55,717, 37,879, 33,487, 13,772, 13,393, 9,716, 6,679, 6,477 | `git ls-files packages/lagrange_P/lib \| grep -E '\.(ex\|heex)$' \| xargs cat \| wc -l` |
+| lines naming `studio`, web_kit, kernel, engine, hosting, admin_kit, storage | 159, 73, 36, 21, 16, 9 | 159, 73, 36, 21, 16, 9 | `git grep -ic studio -- ':(glob)packages/*/lib/**'`, summed per package |
+| extension-tier modules | 95 | 95 | `git grep -lE '@moduledoc tier: :extension' -- ':(glob)packages/*/lib/**' \| wc -l` |
+| extension-tier files with a callback, callbacks | 54, 355 | 61, 381 | the files above through `xargs grep -cE '^\s*@callback '`, sum of the counts over 0 |
+| behaviours with a `version` callback | 3 | 3 | `git grep -lE '@callback version\(' -- ':(glob)packages/*/lib/**'` (`Flow.Step`, `Harness`, `Tool`) |
+| `reaches` exceptions | 9 | 10 | `grep -cE '^    "packages/.*=>' ops/layers.exs` |
+
+The extension figures differ by what is counted, a file against a behaviour. The tenth `reaches` row is `platform_release_template.ex`, added by fc034b173 on 2026-11-24. The ceiling of `cap-the-reaches-exceptions` starts at 10, not 9. `lagrange_hosting` gained 336 lines in a day.
+
+## From the audit of the architecture (`audit-the-architecture`, task 2.5)
+
+MEASURED 2026-11-24 at `5c71a6149`, read only: `authorize?: false` in `packages/*/lib`. By line, `git grep -c 'authorize?: false' -- ':(glob)packages/*/lib/**'`, summed: 936, against 932 in D2 (hosting 298 against 296, and test_kit 2, which D2 left out). By AST, the keyword pair `authorize?: false` in the parsed source, so a doc or a comment does not count: 858 (hosting 266, engine 235, kernel 170, billing 84, observability 39, model_access 31, app 12, resource 8, storage 5, admin_kit 3, web_kit 3, test_kit 2), and 8 more as `Keyword.put(_, :authorize?, false)` or `authorize?(false)`. `cap-the-unauthorized-calls` counts the AST, both forms.
+
+## From the tenant-level metrics table (`measure-product-and-tenant-outcomes`, task 2.1)
+
+MEASURED 2026-11-24 on dev1 (16 cores, load 78 to 102, Postgres 18.7, synchronous commit on), `ops/scripts/tenant-metrics-write-cost.sh DATABASES 500 4`: 5 databases, 690 single-row commits a second over 4 jobs, 5.80 ms each, 6,919 rows a second batched, 395 ms a rollup; 20 databases, 820 a second, 4.88 ms, 7,770 batched, 208 ms a rollup; 229 to 237 bytes a row with its indexes; an empty project database is 8 MB, and 0.40 to 0.55 s to make. The rollup figure holds the start of `psql`. The host was overloaded, so the rates are a floor. 500 databases and the page views per site are not measured here: the Mac orchestrator runs `MTR_LARGE=1 ops/scripts/tenant-metrics-write-cost.sh 500 500 16` on host 217 and reads production.
 
 ## From the loop database's connection limit (`size-the-loop-database-by-its-run-units`)
 
@@ -388,3 +422,10 @@ MEASURED 2026-11-24 on 130 as dev2, reading check host 178 only through `psql` s
 ## From a base advisory at the lane gate (`report-a-base-advisory-as-a-base-finding`)
 
 MEASURED 2026-11-25 on loop host dev1, read only, the baseline of task 2.1: the 2026-11-19 verdict stream of `~/loops/lagrange` (42 rows, all `precommit` or `openspec.check`, 6 failed) names no `deps.audit` finding, so the count comes from the loop's prepush logs of that day (`~/loops/logs/prepush-*.log.gz` with mtime 2026-11-19): 20 Lagrange prepush runs, 1 failed at `deps.audit` on a diff that changes no lock row (`prepush-e1796667`, branch `land/1118g`, `idna 6.1.1 - EEF-CVE-2026-117678`; no commit from 2026-11-18 to its tip `e1796667018b` touches a `mix.lock`), 12 ran it clean (after `3ee1828ea` raised swoosh for the advisory), the others did not reach it. Command: `zgrep -n 'deps.audit' prepush-*.log.gz` over those files, then `git log --since=2026-11-18 e1796667018b -- '*mix.lock'`.
+
+## From RESHER runs parked on an approval (`answer-a-parked-run-when-the-base-changes-its-change`)
+
+MEASURED 2026-11-23, read only, from the loop database `lagrange_loop_dev1` (`task_runs`, `events`) and the RESHER loop root's `main` reflog on dev1, times UTC: RESHER runs of change 203 (tasks 1.1 and 6.1, run 9a72bf2c), 217 (task 4.1) and 220 (tasks 1.1 and 2.1) parked asking for an approved contract, and the orchestrator answered each by hand that main held the approval; run 9a72bf2c alone needed five answers. The two answers of 2026-11-22 22:00 and 22:01 came while main stood at a5c0ed02, before the approved `contract.yaml` landed in 6c442acb at 04:10: no `base_merged` followed, and the run parked again with the same ask a second later. Once main held the approval the answers merged it: `base_merged` a5c0ed02 to d76cfa2a for 203 at 05:00 and for 217 at 05:13, d76cfa2a to 47455a80 for 220 at 06:07. Seven hand answers in all whose only content was "the base has it, merge it". Orchestrator units on dev1 that day: record-only commands 4 to 26 s, `status` 57 to 149 s, answers that ran the coder's turn in the unit 302 to 2021 s (`orch-rs-*` units).
+## From the asks of a change with no contract (`ask-no-contract-approval-without-a-contract`)
+
+MEASURED 2026-11-22 on change 217, which has `skip_specs: true` and no `contract.yaml`: its coder for gate tasks 2.2 and 4.1 asked twice for an orchestrator reapproval of a `contract.yaml` that does not exist. The two asks cost two orchestrator answers and two full opus turns, all spent on an approval that had nothing to approve. Record: the change's task 3.1.

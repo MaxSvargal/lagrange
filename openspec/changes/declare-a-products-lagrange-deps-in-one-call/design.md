@@ -13,7 +13,7 @@ path string, so `env:` is still the author's to remember.
 | `@lagrange` attribute | Axonn `axonn@3c750c545:apps/axonn/mix.exs:4` and three more |
 | `env: Mix.env()` by hand | Axonn 22 lines, Reelsberry 8 |
 | igniter glue | Axonn `axonn@3c750c545:apps/axonn/mix.exs:64-65`, Reelsberry `reelsberry@9cc7d9279:apps/reelsberry/mix.exs:37` |
-| test stack hidden in dev | `packages/lagrange_test_kit_web/mix.exs:52-69` |
+| test stack hidden in dev | `packages/lagrange_test_kit_web/mix.exs:60-77` |
 | template against the framework lock | `packages/lagrange_kernel/mix.exs:100` |
 
 ## Goals / Non-Goals

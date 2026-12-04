@@ -20,7 +20,7 @@ succeeds on the wrong mirror too.
 
 **A coder turn that edits nothing runs to its wall.** The runner records
 whether a turn edited (`packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:122`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2037`) and the daily
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2158`) and the daily
 figure counts turns with no edit
 (`packages/lagrange_loop/lib/lagrange/loop/status.ex:79`), but nothing
 ends such a turn early or says why it made no edit. The status of

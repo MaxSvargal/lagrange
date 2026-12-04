@@ -54,7 +54,7 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
 
     Task.run([], ctx.opts)
 
-    assert File.read!(Lessons.ledger(ctx.root)) == ""
+    assert Lessons.read(Lessons.ledger(ctx.root)) == []
   end
 
   @tag subject: "verification/FR-1015/S3"
@@ -79,9 +79,12 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
 
   @tag subject: "verification/FR-1015/S4"
   test "the weekly cap prints two drafts and names the third", ctx do
+    slow = "slow:packages/p/test/a_test.exs"
+
     File.write!(
       Lessons.ledger(ctx.root),
-      for(s <- ~w(a b c), do: row("2026-11-0#{1}T00:00:00Z", "#{s}: x", 1, "-", "open"))
+      for(s <- ~w(a b c), do: row("2026-11-0#{1}T00:00:00Z", "#{s}: x", 1, "-", "open")) ++
+        [Enum.join(["2026-11-02T00:00:00Z", slow, "slow", 3, "-", "open"], "\t") <> "\n"]
     )
 
     Task.run([], ctx.opts)
@@ -89,6 +92,7 @@ defmodule Mix.Tasks.Lagrange.LessonsTest do
     lines = infos()
     assert [_, _] = drafts(lines)
     assert "no draft this week (cap 2): c: x" in lines
+    assert "no draft this week (cap 2): #{slow}" in lines
   end
 
   @tag subject: "verification/FR-1015/S5"

@@ -26,18 +26,43 @@ the branch ..., then answer", 29 name a dependency that has not landed, and
 5 a refused task commit. The status lists 65 runs stalled as "the turn
 moved no line".
 
+The host side shows the same: the lane gate's floor at
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:128`
+counts cores without steal, so checks fell back to the busier host. The
+`## Evidence` section lists the files behind each lesson.
+
 Most of the fixes are already approved and wait behind other work; this
 change names them as covering, adds an Evidence paragraph to the open
 drafts among them, and specifies only the gaps nothing covers.
 
-The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:234`.
+## Evidence
+
+- `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`: every command
+  boots Mix; MEASURED 2026-11-22 one `priority` call took about 12 minutes
+  on dev1 behind the build lock of `~/loops/lagrange/_build/dev`, and the
+  command refused `--reason` and any inbox switch.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`:
+  the floor counts cores without steal; MEASURED 2026-11-22 it refused at
+  load 13 to 22 on 178 (32 vCPU, 30 to 46% steal) while dev1 sat at 88 to
+  116 on 16 cores, and a prepush that waited proved its head on the base it
+  was sent with.
+- `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.approve.ex`:
+  on 2026-11-22 it printed `error:` lines for unlanded dependencies and
+  still committed, twice.
+- `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.ids.ex`:
+  on 2026-11-22 it looked for claims only on a remote named `server`; in a
+  clone with only `origin` it reserved `testing/FR-1480` and `FR-1481`
+  locally, which another lane had already claimed.
+- 2026-11-22: a pre-push hook refusal of two person branches hid behind a
+  pipe into `tail` with exit code 0, and the hook failed in a fresh
+  worktree until `MIX_DEPS_PATH` named a built `deps`.
 
 ## What Changes
 
 ### 1. Asks the runner can settle itself
 
 - **A stall on a red that only load made is rerun unchanged**
-  (`coding-loop/FR-756`). Today a gate red that failed only by ExUnit
+  (`coding-loop/FR-1498`). Today a gate red that failed only by ExUnit
   timeouts on an overloaded host stops the task as "the turn moved no
   line" (`coding-loop/FR-526` reuses that red), and a person answers
   "rerun unchanged". Example: run of loop `765c2128`, precommit `7181ec3`,
@@ -53,14 +78,14 @@ The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/l
 
 ### 2. Loop commands without a build, one client, one vocabulary
 
-- **Commands served by the running watch** (`coding-loop/FR-757`). Today
+- **Commands served by the running watch** (`coding-loop/FR-1499`). Today
   every `mix lagrange.loop` command boots Mix and waits on the build lock
   of the loop's checkout (`Lagrange.Loop.BuildLock`, `coding-loop/FR-509`).
   MEASURED 2026-11-22 on dev1: one `priority` call took about 12 minutes
   under load waiting on `~/loops/lagrange/_build/dev`; setting 12
   priorities took hours. The watch answers the read and decide commands
   over a local socket, so they need no compile.
-- **A remote orchestrator client** (`coding-loop/FR-758`). Today the
+- **A remote orchestrator client** (`coding-loop/FR-1500`). Today the
   orchestrator drives the server loop through hand-made wrappers
   (`/tmp/rs-asks/unit-lg.sh`, a `systemd-run` with the watch's
   environment). The runner wrapper sets `GATEHOUSE_ACTOR=runner`, so
@@ -70,7 +95,7 @@ The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/l
   reads and retries the revision itself, and names the loop it reached.
   Builds on `coding-loop/FR-404` to `FR-407` of approved
   `connect-the-orchestrator-to-its-loop-hosts`.
-- **One flag vocabulary** (`coding-loop/FR-759`). Today `--reason` is
+- **One flag vocabulary** (`coding-loop/FR-1501`). Today `--reason` is
   refused by `priority` and `inbox` takes no switch at all
   (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:234-235`). Every
   command takes the same `--by`, `--reason`, `--json` and `--host`, and
@@ -79,7 +104,7 @@ The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/l
 ### 3. Agent-launched heavy work goes through the host's admission
 
 - **An agent's heavy test command runs through the heavy queue, one run
-  per tree and command** (`testing/FR-1488`). MEASURED 2026-11-22 on dev1:
+  per tree and command** (`testing/FR-1490`). MEASURED 2026-11-22 on dev1:
   one loop lane ran two identical molecule containers
   (`mix test --only local_play`, about 170 ansible plays) in one worktree
   at load 220 on 16 cores, and other lanes' gates timed out.
@@ -91,7 +116,7 @@ The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/l
 ### 4. The check host routes and refreshes its work
 
 - **A lane-gate prepush that waited proves its head on the current base**
-  (`deployment/FR-546`). The 178 lane gate proves the head as sent, so a
+  (`deployment/FR-549`). The 178 lane gate proves the head as sent, so a
   train that waited hours lands stale (44 stale rows in 3 days).
   Approved `keep-a-run-whose-base-moved` (`deployment/FR-409`) does this
   for the loop host's `lagrange-prepush`, not for `lagrange-lane-gate`.
@@ -141,7 +166,7 @@ The commands it uses are the switches of `packages/lagrange_loop/lib/mix/tasks/l
   (`deployment/FR-547`). dev2 could not read the fleet key until fixed,
   and cannot read the loop's env, so it cannot answer or set a priority.
   A delegate row grants loop commands through the served socket of
-  `coding-loop/FR-757`, as actor `delegate`, with no secret readable.
+  `coding-loop/FR-1499`, as actor `delegate`, with no secret readable.
 - **Agent worktrees come from a warm clone per host**
   (`deployment/FR-548`). MEASURED 2026-11-22 15:45 on 379867: four
   delegated agents, each cloning and compiling from scratch, took about 6
@@ -190,10 +215,10 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-756`, `FR-757`, `FR-758`, `FR-759`,
+- `coding-loop`: `coding-loop/FR-1498`, `FR-1499`, `FR-1500`, `FR-1501`,
   `FR-760`, `FR-761`, `FR-762`, `FR-763` (added).
-- `testing`: `testing/FR-1488`, `testing/FR-1489` (added).
-- `deployment`: `deployment/FR-546`, `deployment/FR-547`,
+- `testing`: `testing/FR-1490`, `testing/FR-1489` (added).
+- `deployment`: `deployment/FR-549`, `deployment/FR-547`,
   `deployment/FR-548` (added).
 - `verification`: `verification/FR-1394` (added).
 

@@ -1,0 +1,11 @@
+# Managed by Ansible (role ci).
+listen_addresses = 'localhost'
+port = {{ lagrange_ci_port }}
+unix_socket_directories = '{{ lagrange_ci_socket_dir }}'
+shared_buffers = 128MB
+max_connections = {{ lagrange_ci_max_connections }}
+fsync = off
+synchronous_commit = off
+full_page_writes = off
+cluster_name = '{{ lagrange_pg_version }}/{{ lagrange_ci_cluster }}'
+logging_collector = off

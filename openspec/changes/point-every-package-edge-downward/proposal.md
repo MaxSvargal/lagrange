@@ -2,15 +2,15 @@
 
 Three package edges point up the layers, and the runtime kernel carries
 development tools. `lagrange_kernel` depends on `lagrange_host`, the deploy
-tooling with 264 Ansible files (`packages/lagrange_kernel/mix.exs:117`,
+tooling with 264 Ansible files (`packages/lagrange_kernel/mix.exs:125`,
 `runtime: false`), for two things a release never runs: the
 `mix lagrange.host.playbook` task
 (`lib/mix/tasks/lagrange.host.playbook.ex`, which calls
 `LagrangeHost.Playbook` at :27-82) and a pin check in the upgrader
-(`lib/lagrange/product/upgrade.ex:519`). `lagrange_payments` and
+(`lib/lagrange/product/upgrade.ex:924`). `lagrange_payments` and
 `lagrange_ai` (layer `library` and `platform_client`) depend on
 `lagrange_gen` (layer `tenant_runtime`), optionally, for their
-installers (`lagrange_payments/mix.exs:79`, `lagrange_ai/mix.exs:46`):
+installers (`lagrange_payments/mix.exs:80`, `lagrange_ai/mix.exs:47`):
 about 90 `LagrangeGen.*` calls in
 `lib/mix/tasks/lagrange_payments.install.ex` and the two
 `lagrange_ai.install.*` tasks.
@@ -27,7 +27,7 @@ compiles 10 files that name Igniter or Sourceror.
 The layers file also disagrees with the graph: `lagrange_engine` sits in
 `framework` (`ops/layers.exs`, `framework:` list) while at runtime it
 depends only on `lagrange_resource`, and needs kernel, billing and
-storage only in its tests (`packages/lagrange_engine/mix.exs:79-85`). The
+storage only in its tests (`packages/lagrange_engine/mix.exs:93-99`). The
 layers check counts source references, not `mix.exs` edges, so none of
 the wrong-way edges above fails it.
 

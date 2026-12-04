@@ -6,7 +6,9 @@ defmodule Lagrange.Loop.IdleRedAlarm do
   nothing works on the repository (no run in flight, no queued heavy run,
   no open fix lane) raises an alert through the host's alert channel: once,
   then once an hour while it stands. A row stops standing when a later
-  green row of the same gate lands; an item, when it is answered.
+  green row of the same gate lands; an item, when it is answered. An open
+  `no_output` item (`coding-loop/FR-580`) stands busy or not: it is sent
+  when first seen, then once an hour while it stays open.
 
   Each check also pings the dead-man check at most every five minutes, so
   a reactor that stops is reported by the check's own grace, not by the
@@ -49,7 +51,7 @@ defmodule Lagrange.Loop.IdleRedAlarm do
         last = get_in(state, ["alarms", key])
 
         cond do
-          not idle? or DateTime.diff(now, since) < @idle ->
+          a[:always] != true and (not idle? or DateTime.diff(now, since) < @idle) ->
             {keep(alarms, key, last), sent}
 
           last && DateTime.diff(now, parse(last)) < @repeat ->
@@ -67,6 +69,15 @@ defmodule Lagrange.Loop.IdleRedAlarm do
     state = ping(opts, state, now)
     VerdictReact.save!(state_path, state)
     Enum.reverse(sent)
+  end
+
+  @doc "What stands for the repository at `root` over the stream at `path`, read-only."
+  @spec standing(Path.t(), Path.t()) :: [alert()]
+  def standing(root, path) do
+    rows = Verdicts.read(path)
+
+    for a <- standing(rows) ++ items(root, rows),
+        do: %{key: a.key, since: iso(a.since), text: a.text}
   end
 
   defp keep(alarms, _key, nil), do: alarms
@@ -106,7 +117,8 @@ defmodule Lagrange.Loop.IdleRedAlarm do
         do: %{
           key: "item:" <> item.id,
           since: item.inserted_at,
-          text: "#{root}: an item for the orchestrator waits unanswered: #{item.reason}"
+          text: "#{root}: an item for the orchestrator waits unanswered: #{item.reason}",
+          always: item.kind == "no_output"
         }
   end
 

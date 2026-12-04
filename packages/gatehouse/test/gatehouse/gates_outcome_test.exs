@@ -55,12 +55,22 @@ defmodule Gatehouse.GatesOutcomeTest do
              String.split(row, "\t")
   end
 
+  @tag subject: "Gatehouse.Gates/report-prints-invalid-bytes"
+  test "a failed step whose output holds invalid UTF-8 is reported, not crashed on" do
+    results = Gates.run([step("bytes", fn _ -> {:error, "boom \xff\xfe here"} end)])
+
+    assert_raise Mix.Error, fn -> Gates.report("gate", results) end
+    assert_received {:mix_shell, :error, ["\nbytes failed:\n" <> message]}
+    assert String.valid?(message)
+    assert message =~ "boom"
+  end
+
   @tag subject: "Gatehouse.Gates/outcome-values"
   test "a step's return is its outcome, and only failed and blocked stop the gate" do
     results =
       Gates.run([
         step("clean", fn _ -> :ok end),
-        step("anything", fn _ -> :noop end),
+        step("anything", fn _ -> :done end),
         step("found", fn _ -> {:warned, "one finding"} end),
         step("off", fn _ -> {:skipped, "LAGRANGE_CANARY=0"} end, needs: ["found"]),
         step("error", fn _ -> {:error, "broke"} end),

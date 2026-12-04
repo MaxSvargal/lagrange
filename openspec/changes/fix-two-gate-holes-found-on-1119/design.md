@@ -18,7 +18,7 @@
   `GATEHOUSE_HOST_HEAVY_RUNS` and `GATEHOUSE_HOST_HEAVY_PORT` one by one.
   Every package's helper reaches `Gatehouse.Tests.Recorder.attach/0`,
   directly or through `LagrangeTestKit.start_platform`
-  (`lagrange_test_kit.ex:606`). `Gatehouse.Base` reads `GATEHOUSE_BASE`
+  (`lagrange_test_kit.ex:616`). `Gatehouse.Base` reads `GATEHOUSE_BASE`
   at call time, so a test that builds its own repository sees the
   caller's base.
 
@@ -190,5 +190,5 @@ Read on `origin/main` at `b335cd8f8`:
 `packages/gatehouse/priv/githooks/pre-push`,
 `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.ids.ex`,
 `gatehouse.openspec.status.ex`, `packages/gatehouse/test/test_helper.exs`,
-`packages/gatehouse/lib/gatehouse/tests/recorder.ex:25`,
-`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:606`, `ops/lib/gates.ex`.
+`packages/gatehouse/lib/gatehouse/tests/recorder.ex:28`,
+`packages/lagrange_test_kit/lib/lagrange_test_kit.ex:632`, `ops/lib/gates.ex`.

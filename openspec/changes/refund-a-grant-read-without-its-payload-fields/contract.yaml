@@ -1,0 +1,8 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-1953/S1
+    test: test/lagrange/billing/paying_provider_test.exs
+    app: lagrange_billing

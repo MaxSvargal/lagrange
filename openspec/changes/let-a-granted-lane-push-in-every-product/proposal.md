@@ -10,7 +10,7 @@ The shipped skill was fixed for Lagrange lanes
 but it names only `mix gatehouse.lane.push`, which a product pinned to an
 older Lagrange does not have, and nothing reinstalls a product's skills
 when its pin moves: `mix lagrange.upgrade` runs `usage_rules.sync` only
-(`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:477`). See
+(`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:517`). See
 design, Evidence.
 
 ## What Changes

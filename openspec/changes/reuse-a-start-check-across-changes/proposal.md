@@ -14,7 +14,7 @@ from the loop database's `gate_run` events and the gate logs of the day:
 - Lagrange tree `408b570a` got the start check 7 times for different
   changes, all green. Six of them repeated a verdict the database held.
 
-`Lagrange.Loop.Runner.reused/3` (`loop/runner.ex:1247-1265`) filters `gate_run` events by
+`Lagrange.Loop.Runner.reused/3` (`loop/runner.ex:1474-1492`) filters `gate_run` events by
 `change == task.change`, and `recorded_red/1` takes only `red_agent` or
 `red_person`. Design D5 of `stop-spending-gates-on-reds-a-turn-cannot-move`
 left greens out on purpose ("green skips stay with `testing/FR-1113`").

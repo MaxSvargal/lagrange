@@ -19,7 +19,7 @@ defmodule Gatehouse.SplitPartsTest do
       parts: [
         "packages/gatehouse/test/gatehouse/githooks_commit_gate_record_test.exs",
         "packages/gatehouse/test/gatehouse/githooks_commit_gate_standing_test.exs",
-        "packages/gatehouse/test/gatehouse/githooks_commit_gate_shadow_test.exs"
+        "packages/gatehouse/test/gatehouse/githooks_commit_gate_tree_test.exs"
       ],
       async: true,
       sync: nil,
@@ -30,15 +30,16 @@ defmodule Gatehouse.SplitPartsTest do
         {nil, "a verdict that stands on the staged tree runs no step"},
         {nil, "a red verdict that stands on the staged tree refuses the commit"},
         {nil, "an unstaged edit does not reach the verdict"},
-        {nil, "a commit with no actor runs no step"}
+        {nil, "a commit with no actor runs the steps and a red one is refused"},
+        {nil, "a person's commit passes a run that ends environment"}
       ]
     },
     %{
       original: "packages/lagrange_host/test/host_probe_loop_test.exs",
       parts: [
-        "packages/lagrange_host/test/host_probe_loop_ready_test.exs",
-        "packages/lagrange_host/test/host_probe_loop_facilities_test.exs",
-        "packages/lagrange_host/test/host_probe_loop_items_test.exs"
+        "packages/lagrange_host/test/host_probe_loop_rows_test.exs",
+        "packages/lagrange_host/test/host_probe_loop_accounts_test.exs",
+        "packages/lagrange_host/test/host_probe_loop_units_test.exs"
       ],
       async: false,
       sync: "# Sync: cwd -- the task reads the declaration from the working directory",
@@ -76,7 +77,9 @@ defmodule Gatehouse.SplitPartsTest do
         {"deployment/FR-499",
          "a row with assets starts the installed browser once, and a host without one is not asked"},
         {"deployment/FR-499",
-         "a browser that lacks a shared library fails naming it, with the converge as the next step"}
+         "a browser that lacks a shared library fails naming it, with the converge as the next step"},
+        {"the nightly proof's row",
+         "a proof service on another mirror prints a fail row and the probe exits 1"}
       ]
     },
     %{

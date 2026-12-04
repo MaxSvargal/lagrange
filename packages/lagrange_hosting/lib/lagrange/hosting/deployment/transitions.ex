@@ -12,14 +12,8 @@ defmodule Lagrange.Hosting.Deployment.Transitions do
 
   require Logger
 
-  # Written first, broadcast second, every time. A broadcast that preceded
-  # the write is a monitor re-reading a row that still holds the state before
-  # the one it was told about.
-  #
-  # A refused move is answered, never walked past. Into a working phase it is
-  # that phase failing, `{:error, {phase, output}}`, so the walk rolls back.
-  # Into `:rolling_back` or a terminal state it ends the deployment
-  # `:failed`, which every in-flight state accepts.
+  # ⚠️ Written first, broadcast second: a broadcast before the write sends a monitor to
+  # a row still holding the previous state.
   @doc false
   def transition(deployment, world, state) do
     case {advance(deployment, world, state), List.keyfind(Steps.phases(), state, 0)} do

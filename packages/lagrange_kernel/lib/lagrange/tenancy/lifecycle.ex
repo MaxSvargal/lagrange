@@ -96,6 +96,15 @@ defmodule Lagrange.Tenancy.Lifecycle do
                       purge: 1
 
   @doc "The participants, in order: the product's list, or those the packages name."
+  @doc extension_point: [
+         id: "platform/FR-013",
+         contributors: [:package, :product],
+         merge: :single,
+         override: [:product],
+         tier: :extension,
+         contract_test: LagrangeTestKit.ExtensionPointCase,
+         since: "1.0"
+       ]
   @spec participants() :: [module()]
   def participants do
     Lagrange.Config.get_env(:lagrange_kernel, __MODULE__, [])[:participants] ||

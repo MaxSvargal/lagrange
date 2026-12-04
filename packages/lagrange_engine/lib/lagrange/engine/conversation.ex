@@ -226,5 +226,5 @@ defmodule Lagrange.Engine.Conversation do
   defp brief_values(_turn), do: ""
 
   defp answer_fields,
-    do: Lagrange.Engine.Pipelines.call(Lagrange.Engine.Pipelines.prompt_source(), :fields, [], [])
+    do: Lagrange.Engine.PromptSource.fields(Lagrange.Engine.Pipelines.prompt_source())
 end

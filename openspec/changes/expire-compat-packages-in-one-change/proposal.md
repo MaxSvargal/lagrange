@@ -17,7 +17,7 @@ re-exports. See axonn `apps/axonn/mix.exs:72` and reelsberry
 `apps/reelsberry/mix.exs:40`. reelsberry does not list `lagrange_billing`.
 Lagrange already ships upgraders that `mix lagrange.upgrade` runs
 (`platform/FR-075`), and the canary builds both products at HEAD
-(`ops/canary.exs:2`, `testing/FR-295`). Everything needed to remove a
+(`ops/canary.exs:3`, `testing/FR-295`). Everything needed to remove a
 package in one change already exists. Nothing joins it up.
 
 Depends on: none.
@@ -39,7 +39,7 @@ Depends on: none.
   step for `lagrange_fonts` (design.md, Deferred).
 - Removing the other 2026-12-31 deprecations, such as
   `lagrange_gen/lib/mix/tasks/lagrange.install.ex:6` and
-  `lagrange_kernel/lib/lagrange/platform_config.ex:98`. The existing report
+  `lagrange_kernel/lib/lagrange/platform_config.ex:102`. The existing report
   already covers them.
 - Making the canary block a push (`testing/FR-295`).
 
@@ -59,7 +59,7 @@ None.
 
 - `packages/lagrange_kernel`: its upgrader gains a dependency rewrite.
 - `packages/lagrange_platform` and `packages/lagrange_fonts` are deleted,
-  with their rows in `ops/layers.exs:66` and `:86`.
+  with their rows in `ops/layers.exs:148` and `:86`.
 - Products: the next `mix lagrange.upgrade` edits `mix.exs`. **BREAKING**
   for a product that bumps its pin by hand without the upgrade task.
 

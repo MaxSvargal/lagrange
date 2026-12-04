@@ -2,30 +2,12 @@ defmodule Lagrange.Assets.Tag do
   @moduledoc """
   A word a person applies to their own assets.
 
-  ## ⚠️ Nothing in the platform reads this to decide anything
+  ⚠️ Nothing in the platform reads this to decide anything: not storage,
+  access, agent input or billing (`assets/FR-007/S2`).
 
-  Not what may be stored, not who may read it, not what an agent is given, not
-  how anything is billed. That is the requirement, and it is stated as a
-  prohibition because the failure it forbids is attractive: a tag named
-  `uploaded` sitting beside an `origin` of `:uploaded` invites exactly one
-  clever query, and the moment one exists the person's vocabulary has become a
-  control surface they did not agree to operate. `assets/FR-007/S2` is the
-  oracle for that sentence -- an asset carrying a tag whose name matches a
-  provenance value behaves identically to the untagged case.
-
-  ## The scope is the tenant, not the project
-
-  So one word can be applied across a tenant's projects, which is
-  `assets/FR-007` in as many words. The identity is therefore on
-  `(tenant_id, name)` and not on anything narrower.
-
-  ## No ownership check on create
-
-  Unlike `Lagrange.Assets.Asset`, whose create reads the project's owner. A tag
-  points at nothing, so there is no second row whose owner could disagree with
-  the caller's claim -- the tenant is the whole scope, and the equality check
-  is the whole answer. The place both sides must be checked is the join; see
-  `Lagrange.Assets.AssetTag`.
+  The scope is the tenant (`assets/FR-007`): the identity is on
+  `(tenant_id, name)`. No ownership check on create: a tag points at nothing,
+  so the place both sides are checked is `Lagrange.Assets.AssetTag`.
   """
   @moduledoc tier: :internal
   use Ash.Resource,
@@ -108,11 +90,8 @@ defmodule Lagrange.Assets.Tag do
   end
 
   identities do
-    # One word means one row per tenant. ⚠️ Not `all_tenants?: true`: unlike a
-    # `run_id`, a tag *name* is a word two tenants will both use.
-    #
-    # ⚠️ No `pre_check_with`: it breaks atomic
-    # updates, and a check-then-act races where the database cannot.
+    # ⚠️ Not `all_tenants?: true`: two tenants will both use a tag name. No
+    # `pre_check_with`: it breaks atomic updates.
     identity(:one_row_per_word, [:tenant_id, :name])
   end
 end

@@ -12,8 +12,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
      within a plan the least recently visited first.
 
   A candidate served no request and changed no state within its idle window
-  (`:evict_idle_ms`, `:evict_production_idle_ms`); one never visited counts as
-  the oldest. Nothing is stopped while the request-activity signal is stale
+  (`:evict_idle_ms`, `:evict_production_idle_ms`), and never within the floor
+  (`:evict_floor_ms`, 5 minutes) whatever the window; one never visited counts
+  as the oldest. Nothing is stopped while the request-activity signal is stale
   (`IdleSandboxSweepWorker.activity_signal/0`), and the sandbox being placed is
   never a candidate.
 
@@ -45,7 +46,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @evicted_detail "evicted"
   @idle_ms :timer.minutes(10)
   @production_idle_ms :timer.hours(24)
+  @floor_ms :timer.minutes(5)
   @rewarm_spare_mb 1024
+  @rewarm_visited_within_ms :timer.hours(24)
 
   @type evicted :: %{sandbox_id: String.t(), environment_ref: String.t(), freed_mb: integer()}
 
@@ -58,7 +61,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   room for `memory_mb`, never `keep`. Answers what it stopped, `[]` when there
   was room already or nothing to stop.
   """
-  @spec make_room(non_neg_integer(), :any | :local | :remote, String.t()) :: [evicted()]
+  @spec make_room(non_neg_integer(), Placements.scope(), String.t()) :: [evicted()]
   def make_room(memory_mb, scope, keep) do
     if fits?(memory_mb, scope) or IdleSandboxSweepWorker.activity_signal() != :fresh do
       []
@@ -81,9 +84,8 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   @spec evicted([String.t()]) :: MapSet.t(String.t())
   def evicted([]), do: MapSet.new()
 
-  # The latest stop is the one no later stop of the same sandbox follows; an
-  # eviction condition beside `distinct` would apply first and keep the latest
-  # eviction instead.
+  # ⚠️ An eviction condition beside `distinct` would apply first and keep the latest
+  # eviction instead of the latest stop.
   def evicted(sandbox_ids) do
     evicted_prefix = @evicted_detail <> "%"
 
@@ -106,8 +108,10 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   Queues an owed start for each evicted always-running sandbox a gateway has
   room for, the highest plan first and the most recently visited first within
   a plan, counting the room the earlier ones take (`sandbox/FR-336`), and
-  leaving `:rewarm_spare_mb` free for a start someone is waiting on. Answers
-  the environment ids it queued.
+  leaving `:rewarm_spare_mb` free for a start someone is waiting on. Only a
+  sandbox with a request within `:rewarm_visited_within_ms` (24 hours; `0`
+  takes every one) is queued; any other waits for its next request
+  (`sandbox/FR-347`). Answers the environment ids it queued.
   """
   @spec rewarm() :: [String.t()]
   def rewarm do
@@ -122,7 +126,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     plans = plans(Enum.map(kept_up, & &1.owner_ref))
 
     kept_up
-    |> Enum.filter(&MapSet.member?(evicted, &1.id))
+    |> Enum.filter(&(MapSet.member?(evicted, &1.id) and visited_lately?(&1)))
     |> Enum.sort_by(&{-rank(plans[&1.owner_ref]), -visited(&1)})
     |> Enum.reduce({0, []}, fn record, {reserved, queued} ->
       needed = reserved + (record.memory_limit_mb || 0)
@@ -184,7 +188,7 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   end
 
   @doc "Whether a gateway in `scope` has room for `memory_mb`."
-  @spec fits?(non_neg_integer(), :any | :local | :remote) :: boolean()
+  @spec fits?(non_neg_integer(), Placements.scope()) :: boolean()
   def fits?(memory_mb, scope) do
     Gateway
     |> Ash.Query.for_read(:with_capacity_for, %{memory_mb: memory_mb}, authorize?: false)
@@ -192,7 +196,6 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Ash.exists?()
   end
 
-  # Bounded by the sandboxes placed on the fleet's gateways, a few dozen.
   defp candidates(scope, keep) do
     placements =
       Placement
@@ -233,9 +236,9 @@ defmodule Lagrange.Hosting.Beam.Eviction do
     |> Enum.sort_by(&order/1)
   end
 
-  # Every placement has its gateway (`allow_nil?: false`, restricted delete).
   defp placed_in(query, :local), do: Ash.Query.filter(query, is_nil(gateway.launch_target))
   defp placed_in(query, :remote), do: Ash.Query.filter(query, not is_nil(gateway.launch_target))
+  defp placed_in(query, {:gateway, id}), do: Ash.Query.filter(query, gateway_id == ^id)
   defp placed_in(query, :any), do: query
 
   defp idle_records([]), do: []
@@ -287,12 +290,27 @@ defmodule Lagrange.Hosting.Beam.Eviction do
   defp visited(%{last_request_at: nil}), do: 0
   defp visited(%{last_request_at: at}), do: DateTime.to_unix(at, :microsecond)
 
+  defp visited_lately?(record) do
+    case Keyword.get(config(), :rewarm_visited_within_ms, @rewarm_visited_within_ms) do
+      0 ->
+        true
+
+      window_ms ->
+        not before?(
+          record.last_request_at,
+          DateTime.add(DateTime.utc_now(), -window_ms, :millisecond)
+        )
+    end
+  end
+
   defp rewarm_spare_mb, do: Keyword.get(config(), :rewarm_spare_mb, @rewarm_spare_mb)
 
-  defp idle_ms, do: Keyword.get(config(), :evict_idle_ms, @idle_ms)
+  defp idle_ms, do: max(Keyword.get(config(), :evict_idle_ms, @idle_ms), floor_ms())
 
   defp production_idle_ms,
-    do: Keyword.get(config(), :evict_production_idle_ms, @production_idle_ms)
+    do: max(Keyword.get(config(), :evict_production_idle_ms, @production_idle_ms), floor_ms())
+
+  defp floor_ms, do: Keyword.get(config(), :evict_floor_ms, @floor_ms)
 
   defp config, do: Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
 end

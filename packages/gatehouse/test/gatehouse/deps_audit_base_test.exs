@@ -105,7 +105,7 @@ defmodule Gatehouse.DepsAuditBaseTest do
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "testing/FR-1402/S2"
-  test "a lane that locks the vulnerable version fails naming the package and advisory", %{
+  test "a lane that locks the vulnerable version reports it as an advisory, no base finding", %{
     tmp_dir: root
   } do
     repo!(root, [{"idna", "6.1.2"}, {"jason", "1.4.4"}])
@@ -114,30 +114,31 @@ defmodule Gatehouse.DepsAuditBaseTest do
 
     report = check(root, @hex_clean, audit([{"idna", "6.1.1"}]))
 
-    assert [failing] = report.failing
-    assert failing =~ "idna 6.1.1: #{@advisory}"
+    assert [advisory] = report.advisories
+    assert advisory =~ "idna 6.1.1: #{@advisory}"
     assert report.base == []
     assert findings(root) == []
   end
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "testing/FR-1402/S2"
-  test "the run on the base itself fails on every finding", %{tmp_dir: root} do
+  test "the run on the base itself names every finding as an advisory", %{tmp_dir: root} do
     repo!(root, [{"idna", "6.1.1"}])
     git!(root, ["checkout", "-q", "main"])
 
     report = check(root, @hex_clean, audit([{"idna", "6.1.1"}]))
 
-    assert [failing] = report.failing
-    assert failing =~ "idna 6.1.1: #{@advisory}"
-    assert report.base == []
+    assert [advisory] = report.advisories
+    assert advisory =~ "idna 6.1.1: #{@advisory}"
+    refute Map.has_key?(report, :base)
   end
 
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "testing/FR-1402/S1"
-  test "a package retired in an untouched row is a base finding, one the lane locks fails", %{
-    tmp_dir: root
-  } do
+  test "a package retired in an untouched row is a base finding, one the lane locks an advisory",
+       %{
+         tmp_dir: root
+       } do
     repo!(root, [{"decimal", "1.0.0"}, {"jason", "1.4.4"}])
     File.write!(Path.join(root, "README.md"), "lane\n")
     commit!(root, "lane")
@@ -164,7 +165,9 @@ defmodule Gatehouse.DepsAuditBaseTest do
       {"Dependency  Version  Retirement reason\ndecimal     1.0.0    (security) use 2.0\nplug        1.0.0    (invalid)\nFound retired packages\n",
        1}
 
-    assert [failing] = check(root, retired_plug, audit([])).failing
-    assert failing =~ "Found retired packages"
+    report = check(root, retired_plug, audit([]))
+    assert report.failing == []
+    assert [advisory] = report.advisories
+    assert advisory =~ "Found retired packages"
   end
 end

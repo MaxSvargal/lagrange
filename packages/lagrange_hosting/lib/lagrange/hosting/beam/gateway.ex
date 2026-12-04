@@ -3,26 +3,12 @@ defmodule Lagrange.Hosting.Beam.Gateway do
   A host instance that runs tenant sandboxes and no platform code
   (FR-012, `SC-010`).
 
-  ## `hardening_available` is an admission gate
+  `mark_available` refuses a gateway whose kernel cannot enforce cgroups, privilege
+  separation and namespaces (`FR-007` – `FR-011`): such a host runs sandboxes but
+  cannot confine them.
 
-  A gateway whose kernel cannot enforce cgroups, privilege separation, and
-  namespaces cannot satisfy `FR-007` – `FR-011`. It can still run Elixir
-  perfectly well — sandboxes launch, they serve requests, nothing looks wrong.
-  What it cannot do is confine them, which makes a misconfigured host
-  indistinguishable from a healthy one until an isolation test fails.
-
-  So `mark_available` **rejects** when the flag is false, rather than warning.
-  A warning is read after an incident; this has to prevent one
-  (Principle II).
-
-  ## Public schema, not tenant-scoped
-
-  Placement surveys every gateway across all tenants to answer "where is there
-  room", which a tenant-scoped table cannot do. The rows are platform
-  infrastructure rather than tenant data — and per `data-model.md`
-  §Authorization they are **never tenant-readable**, because `003` guarantees
-  callers cannot determine which mechanism served them and gateway topology
-  leaks exactly that.
+  Public schema, platform-only and never tenant-readable: placement surveys every
+  gateway across all tenants.
 
   ## Memory is the placement currency
 
@@ -37,7 +23,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshStateMachine, Lagrange.Resource]
+    extensions: [AshStateMachine, Lagrange.Resource.OperatorAccess, Lagrange.Resource]
 
   require Ash.Sort
 
@@ -50,18 +36,13 @@ defmodule Lagrange.Hosting.Beam.Gateway do
       authorize_if(Lagrange.Operators.Checks.ActorIsOperator)
     end
 
-    # Platform-admin only, never tenant-readable (data-model.md §Authorization).
-    # This is a contract requirement rather than caution: `003` guarantees a
-    # caller cannot determine which mechanism served it, and gateway topology
-    # names the mechanism outright.
     policy always() do
       forbid_if(always())
     end
   end
 
-  # `state_attribute :status` -- the extension's default is `:state`, and
-  # omitting the option here is the one way this resource ends up with two
-  # lifecycle columns (contract S8); the migration this produces is empty.
+  # ⚠️ `state_attribute :status`: the default `:state` would give this resource two
+  # lifecycle columns.
   state_machine do
     initial_states([:joining])
     default_initial_state(:joining)
@@ -69,32 +50,25 @@ defmodule Lagrange.Hosting.Beam.Gateway do
 
     transitions do
       transition(:mark_available, from: [:joining, :unavailable], to: :available)
-      # `mark_unavailable`'s own description: "Reachable from any state."
       transition(:mark_unavailable, from: :*, to: :unavailable)
       transition(:drain, from: :available, to: :draining)
       transition(:readmit, from: :draining, to: :available)
     end
   end
 
-  # `Lagrange.Hosting` does not isolate on a
-  # tenant. No resource in this domain carries a `tenant_id`; ownership is the
-  # opaque `owner_ref` that the sandbox library defines and
-  # `Lagrange.Hosting.Actor` supplies. This particular resource is not even owner-scoped -- it is
-  # platform-only, `forbid_if(always())`, reached with `authorize?: false`.
   tenant_isolation do
     isolated?(false)
 
     reason(
       "platform-only sandbox bookkeeping: no tenant column, no owner_ref " <>
-        "scoping, and every action forbidden to every actor -- reached only " <>
-        "with authorize?: false"
+        "scoping, and every action forbidden to every tenant actor -- reached " <>
+        "only by the platform actor and operators through OperatorAccess"
     )
   end
 
   attributes do
     uuid_v7_primary_key(:id)
 
-    # The Erlang node of the *host*, distinct from a sandbox's own node name.
     attribute :node_name, :string do
       allow_nil?(false)
       public?(true)
@@ -132,18 +106,11 @@ defmodule Lagrange.Hosting.Beam.Gateway do
       default(0)
     end
 
-    # The `ExSandbox.Hardening` capability probe's result, taken once at gateway
-    # startup. Deliberately not naming an implementation: which one answers is
-    # the gateway host's business, and a gateway that named one would have to
-    # change to admit a host running another.
     attribute :hardening_available, :boolean do
       allow_nil?(false)
       public?(true)
     end
 
-    # Why this gateway is unavailable, when it is. Recorded rather than
-    # inferred: "hardening absent" and "heartbeat lost" need different
-    # operator responses, and a bare status cannot distinguish them.
     attribute :unavailable_reason, :atom do
       public?(true)
       constraints(one_of: [:hardening_absent, :heartbeat_lost, :probe_failed, :crashed, :manual])
@@ -151,9 +118,6 @@ defmodule Lagrange.Hosting.Beam.Gateway do
 
     # ⚠️ No heartbeat column: it goes stale the moment a node stops writing.
     # Node liveness comes from `:net_kernel.monitor_nodes/1` instead.
-    #
-    # `:heartbeat_lost` in `unavailable_reason` above is an operator's word for
-    # why a gateway was marked unavailable, not a reading this row takes.
     attribute(:joined_at, :utc_datetime_usec, public?: true)
     attribute(:drained_at, :utc_datetime_usec, public?: true)
 
@@ -166,11 +130,7 @@ defmodule Lagrange.Hosting.Beam.Gateway do
   end
 
   actions do
-    # Written out rather than `defaults([:read])` only so it can carry a
-    # description.
-    #
-    # ⚠️ The pagination block is what the default expansion sets: drop it and
-    # this action silently stops paginating.
+    # ⚠️ Written out to carry a description: without its pagination block it stops paginating.
     read :read do
       primary?(true)
 
@@ -206,14 +166,8 @@ defmodule Lagrange.Hosting.Beam.Gateway do
 
       accept([:node_name, :launch_target, :max_sandboxes, :memory_total_mb, :hardening_available])
 
-      # Platform isolation is a claim about every moment, not boot, so the check
-      # lives here rather than in a startup script -- a gateway registered later
-      # by a rejoining node would bypass one.
       validate(Lagrange.Hosting.Beam.Gateway.Validations.NotPlatformInstance)
 
-      # Registration is discovery, not admission. A gateway arriving as
-      # `available` would receive placements before anything had checked
-      # whether it can confine them.
       change(set_attribute(:status, :joining))
     end
 
@@ -227,9 +181,6 @@ defmodule Lagrange.Hosting.Beam.Gateway do
       require_atomic?(false)
       accept([])
 
-      # The admission gate. Expressed as a validation rather than a check in
-      # calling code so that every path to `available` passes through it --
-      # including one written later by someone who has not read this.
       validate attribute_equals(:hardening_available, true) do
         message("cannot admit a gateway that cannot enforce confinement (005 R9)")
       end
@@ -268,13 +219,6 @@ defmodule Lagrange.Hosting.Beam.Gateway do
       require_atomic?(false)
       accept([])
 
-      # `validate attribute_equals(:status, :available)` -- the from-state
-      # guard -- is deleted here: the `drain` transition below (`from:
-      # :available`) is the same guard, declared rather than written out
-      # (`contract.yaml`). Distinct from `mark_unavailable` on purpose: a
-      # draining gateway's sandboxes are healthy and must not be marked
-      # failed.
-
       change(transition_state(:draining))
       change(set_attribute(:drained_at, &DateTime.utc_now/0))
     end
@@ -311,17 +255,8 @@ defmodule Lagrange.Hosting.Beam.Gateway do
         allow_nil?(false)
       end
 
-      # Every clause is load-bearing:
-      #
-      #   * `hardening_available` -- R9. A gateway that cannot confine must
-      #     never receive tenant code, and `status` alone does not imply this:
-      #     a gateway admitted while capable could have been marked unavailable
-      #     and back without the flag being rechecked.
-      #   * `status == :available` -- excludes `:draining` (running sandboxes
-      #     finish, no new ones arrive) and `:joining` (not yet admitted).
-      #   * the memory clause compares the requested reservation against what
-      #     is already reserved, so a gateway whose reservations passed its
-      #     total after a `grow` receives no further sandbox.
+      # ⚠️ `hardening_available` is checked here too: a gateway marked unavailable and back
+      # keeps its `status` without the flag being rechecked.
       filter(
         expr(
           hardening_available == true and
@@ -330,8 +265,6 @@ defmodule Lagrange.Hosting.Beam.Gateway do
         )
       )
 
-      # Most free memory first (design D4): spreading keeps one gateway's loss
-      # from taking most of the fleet's sandboxes with it.
       prepare(
         build(sort: [{Ash.Sort.expr_sort(memory_total_mb - memory_reserved_mb, :integer), :desc}])
       )

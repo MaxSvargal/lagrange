@@ -72,7 +72,9 @@ defmodule LagrangeHost.BackupsResticLocksTest do
 
     shared = [
       "lagrange_backup_state_dir=#{ctx.tmp_dir}/state",
-      "lagrange_backup_unlock=#{ctx.tmp_dir}/#{unlock}"
+      "lagrange_backup_unlock=#{ctx.tmp_dir}/#{unlock}",
+      # An existing root whose path, unlike tmp_dir's, holds no restic verb.
+      "lagrange_backup_tenant_root=#{System.tmp_dir!()}"
     ]
 
     if template != unlock and File.exists?(Path.join(@backups, "templates/#{unlock}")),
@@ -151,16 +153,25 @@ defmodule LagrangeHost.BackupsResticLocksTest do
        ctx do
     one = render(ctx, "product-files-snapshot.j2")
 
-    assert {0, ["restic --retry-lock 6h backup --one-file-system /var/lib/demo/tenants"], _} =
-             run(ctx, one, "shared stale")
+    backup = "restic --retry-lock 6h backup --one-file-system #{System.tmp_dir!()}"
+    assert {0, [^backup], _} = run(ctx, one, "shared stale")
 
     two =
       render(ctx, "product-files-snapshot.j2", [
         ~s({"lagrange_products": [{"name": "demo"}, {"name": "shop"}]})
       ])
 
-    assert {0, ["restic --retry-lock 6h backup --one-file-system"], _} =
-             run(ctx, two, "shared stale")
+    assert {0, [], out} = run(ctx, two, "shared stale")
+    assert out =~ "files-snapshot: no tenant root, nothing to snapshot"
+  end
+
+  @tag subject: "deployment/FR-207/S9"
+  test "a product with no tenant root snapshots nothing, exits 0 and says so", ctx do
+    missing = Path.join(ctx.tmp_dir, "none")
+    script = render(ctx, "product-files-snapshot.j2", ["lagrange_backup_tenant_root=#{missing}"])
+
+    assert {0, [], out} = run(ctx, script, "none released")
+    assert out =~ "files-snapshot: no tenant root at #{missing}, nothing to snapshot"
   end
 
   @tag subject: "LagrangeHost/files-snapshot-waits-out-a-prune"
@@ -228,7 +239,7 @@ defmodule LagrangeHost.BackupsResticLocksTest do
         String.trim(line)
       end
 
-    assert length(steps) == 10, inspect(steps)
+    assert length(steps) == 11, inspect(steps)
 
     # The unlock helper reads lock files without taking a lock, so it cannot wait for one.
     reads = &(&1 =~ ~r/^restic cat lock .* --no-lock/)

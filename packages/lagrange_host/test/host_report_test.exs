@@ -89,11 +89,11 @@ defmodule LagrangeHost.HostReportTest do
                ~r"env LAGRANGE_PRODUCT=demo [^\n]*#{Regex.escape(script)} --push max@10.0.0.1"
 
       assert out =~
-               "ssh max@10.0.0.1 'sudo -n env LAGRANGE_PRODUCT=demo " <>
-                 "/opt/demo/build/deps/lagrange/packages/lagrange_host/priv/bin/deploy.sh --host #{sha}'"
+               "ssh max@10.0.0.1 'sudo -n -u demo-deploy env LAGRANGE_PRODUCT=demo " <>
+                 "/usr/local/lib/lagrange/demo/bin/deploy.sh --host #{sha}'"
 
       rollback = capture_io(fn -> task(root, Mix.Tasks.Host.Rollback, ["--dry-run"], deps) end)
-      assert rollback =~ "env LAGRANGE_PRODUCT=demo /opt/demo/build/deps/lagrange"
+      assert rollback =~ "env LAGRANGE_PRODUCT=demo /usr/local/lib/lagrange/demo/bin/deploy.sh"
       refute_received {:remote, _, _}
     end
   end
@@ -273,6 +273,7 @@ defmodule LagrangeHost.HostReportTest do
       refute out =~ "warn redeploy"
       assert error.message =~ "the cutover failed"
       assert error.mix == 1
+      assert_received {:remote, "ssh", [_, "sudo /usr/local/bin/lagrange-status"]}
       refute_received {:remote, _, _}
     end
   end

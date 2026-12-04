@@ -17,7 +17,7 @@ those rounds; none is yet a `MEASURED` row (task 6.1 records them).
     `lagrange_loop` and `lagrange_resource` test configs build their
     repo URL from `localhost:5432` and that login
     (`packages/lagrange_loop/config/config.exs:9`,
-    `packages/lagrange_resource/config/config.exs:24`).
+    `packages/lagrange_resource/config/config.exs:28`).
   - Test databases that were already migrated. A database that exists
     never compiles its migrations again, so a migration that warns on
     compile was silent on the Mac and loud on the server.

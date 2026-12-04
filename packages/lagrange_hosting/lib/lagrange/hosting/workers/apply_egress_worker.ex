@@ -3,16 +3,9 @@ defmodule Lagrange.Hosting.Workers.ApplyEgressWorker do
   Pushes one environment's allowlist to its running sandboxes after a grant
   or a revoke.
 
-  The job carries the environment, not the list: `Lagrange.Hosting.Egress.apply/1`
-  reads the project's grants when the job runs, so a job enqueued by a
-  grant and run after a later revoke pushes the list as it is now. That is
-  also why a pending job absorbs the next enqueue: one waiting job per
-  environment already covers every change made before it starts.
-
-  Uniqueness stops at `:executing`. A job that has started may already
-  have read the grants. Counting it (or a `:completed` one, Oban's default)
-  as a duplicate would drop the push for a change made after that read: a
-  revoke seconds after a grant would never reach the app.
+  The job carries the environment, not the list: the grants are read when it runs,
+  so one pending job covers every change made before it starts. Uniqueness stops at
+  `:executing`, so a change after a started job's read gets its own push.
 
   A mechanism without a live policy (`:egress_not_enforced`, Docker) is
   logged and the job ends: the grant is kept and applies at the next start.

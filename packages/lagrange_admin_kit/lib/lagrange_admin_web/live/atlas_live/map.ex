@@ -20,20 +20,21 @@ defmodule LagrangeAdminWeb.AtlasLive.Map do
     plan = Shared.plan(params)
     pipeline = Shared.pipeline(params)
     layers = layers(params)
-    {_context, atlas} = Shared.load(plan, pipeline)
-
-    since = DateTime.add(DateTime.utc_now(), -30, :day)
-    rates = Suggestions.take_rates(since, actor: socket.assigns.current_user)
+    operator = socket.assigns.current_user
 
     {:noreply,
-     assign(socket,
-       plan: plan,
-       pipeline: pipeline,
-       layers: layers,
-       atlas: atlas,
-       detailed: Atlas.Mermaid.render(atlas, view: :detailed, layers: layers),
-       take_rates: rates
-     )}
+     socket
+     |> assign(plan: plan, pipeline: pipeline, layers: layers)
+     |> Shared.assign_view(fn ->
+       {_context, atlas} = Shared.load(plan, pipeline)
+       since = DateTime.add(DateTime.utc_now(), -30, :day)
+
+       %{
+         atlas: atlas,
+         detailed: Atlas.Mermaid.render(atlas, view: :detailed, layers: layers),
+         take_rates: Suggestions.take_rates(since, actor: operator)
+       }
+     end)}
   end
 
   @impl true
@@ -52,7 +53,7 @@ defmodule LagrangeAdminWeb.AtlasLive.Map do
   end
 
   def handle_event("inspect", %{"id" => id}, socket) do
-    case Atlas.node(socket.assigns.atlas, id) do
+    case socket.assigns.view.result && Atlas.node(socket.assigns.view.result.atlas, id) do
       nil ->
         {:noreply, socket}
 
@@ -299,14 +300,14 @@ defmodule LagrangeAdminWeb.AtlasLive.Map do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
       fluid?={true}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="atlas-map" class="space-y-4">
         <Shared.header current={:map} plan={@plan} pipeline={@pipeline} title="System map" />
@@ -314,127 +315,129 @@ defmodule LagrangeAdminWeb.AtlasLive.Map do
           The stages, gates and design lanes as the code declares them, with what each runs on the {@plan} plan.
         </p>
 
-        <.findings findings={@atlas.findings} />
+        <Shared.view_result :let={view} result={@view}>
+          <.findings findings={view.atlas.findings} />
 
-        <.diagram id="atlas-detailed" title="Every pass and gate" source={@detailed}>
-          <form id="layer-switcher" phx-change="layers" class="flex flex-wrap gap-4 text-sm">
-            <label :for={layer <- Atlas.Mermaid.layers()} class="flex items-center gap-1">
-              <input
-                type="checkbox"
-                name="layers[]"
-                value={layer}
-                checked={layer in @layers}
-                class="checkbox checkbox-xs"
-              />
-              {layer_label(layer)}
-            </label>
-          </form>
-        </.diagram>
+          <.diagram id="atlas-detailed" title="Every pass and gate" source={view.detailed}>
+            <form id="layer-switcher" phx-change="layers" class="flex flex-wrap gap-4 text-sm">
+              <label :for={layer <- Atlas.Mermaid.layers()} class="flex items-center gap-1">
+                <input
+                  type="checkbox"
+                  name="layers[]"
+                  value={layer}
+                  checked={layer in @layers}
+                  class="checkbox checkbox-xs"
+                />
+                {layer_label(layer)}
+              </label>
+            </form>
+          </.diagram>
 
-        <.card
-          id="atlas-artifacts"
-          title="Shared artifacts"
-          title_class="text-base"
-          body_class="text-sm"
-        >
-          <.table
-            id="atlas-artifacts-rows"
-            rows={@atlas.artifacts}
-            class="table table-sm"
-            row_attrs={fn artifact -> %{"data-artifact" => artifact.id} end}
+          <.card
+            id="atlas-artifacts"
+            title="Shared artifacts"
+            title_class="text-base"
+            body_class="text-sm"
           >
-            <:col :let={artifact} label="Artifact">{artifact.label}</:col>
-            <:col :let={artifact} label="Author">
-              <span data-author={artifact.author}>{artifact.author || "none"}</span>
-              <span :if={artifact.revised_by} data-revised-by={artifact.revised_by}>
-                (revisions written by the {artifact.revised_by}, by rule)
-              </span>
-            </:col>
-            <:col :let={artifact} label="Proposes changes">
-              <span :for={owner <- artifact.proposers} data-proposer={owner} class="mr-2">
-                {owner}
-              </span>
-            </:col>
-            <:col :let={artifact} label="Reads">
-              <span :for={owner <- artifact.readers} data-reader={owner} class="mr-2">
-                {owner}
-              </span>
-            </:col>
-          </.table>
-        </.card>
+            <.table
+              id="atlas-artifacts-rows"
+              rows={view.atlas.artifacts}
+              class="table table-sm"
+              row_attrs={fn artifact -> %{"data-artifact" => artifact.id} end}
+            >
+              <:col :let={artifact} label="Artifact">{artifact.label}</:col>
+              <:col :let={artifact} label="Author">
+                <span data-author={artifact.author}>{artifact.author || "none"}</span>
+                <span :if={artifact.revised_by} data-revised-by={artifact.revised_by}>
+                  (revisions written by the {artifact.revised_by}, by rule)
+                </span>
+              </:col>
+              <:col :let={artifact} label="Proposes changes">
+                <span :for={owner <- artifact.proposers} data-proposer={owner} class="mr-2">
+                  {owner}
+                </span>
+              </:col>
+              <:col :let={artifact} label="Reads">
+                <span :for={owner <- artifact.readers} data-reader={owner} class="mr-2">
+                  {owner}
+                </span>
+              </:col>
+            </.table>
+          </.card>
 
-        <div id="atlas-nodes" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <article
-            :for={node <- @atlas.nodes}
-            id={"node-#{node.id}"}
-            data-node={node.id}
-            data-kind={node.kind}
-            class="card bg-base-100 shadow-sm"
-          >
-            <div class="card-body gap-2 text-sm">
-              <h2 class="card-title text-base">
-                {node.label}
-              </h2>
-              <p :if={node.job} data-field="job" class="text-base-content/70">{node.job}</p>
-              <ul :if={length(node.passes) > 1} class="flex gap-2" aria-label="Passes">
-                <li :for={pass <- node.passes} data-pass={pass.pass} class="badge badge-ghost">
-                  {pass.pass}
-                </li>
-              </ul>
-              <ul :if={node.skills != []} class="flex flex-wrap gap-2" aria-label="Lane skills">
-                <li :for={skill <- node.skills} data-skill={skill.name} class="badge badge-ghost">
-                  {skill.label}
-                </li>
-              </ul>
-              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                <dt class="font-semibold">Tier</dt>
-                <dd data-field="tier">{node.profile.tier} ({node.profile.model || "unbound"})</dd>
-                <dt class="font-semibold">Efforts</dt>
-                <dd data-field="ladder">{Shared.ladder(node.profile.ladder)}</dd>
-                <dt class="font-semibold">Tools</dt>
-                <dd data-field="tools">{Shared.tools(node.profile.tools)}</dd>
-                <dt class="font-semibold">Platform tools</dt>
-                <dd data-field="platform-tools">{Shared.tools(Map.keys(node.tools))}</dd>
-                <dt class="font-semibold">Prompt</dt>
-                <dd data-field="prompt">{node.profile.prompt}</dd>
-                <dt class="font-semibold">Queue</dt>
-                <dd data-field="queue">{node.queue}</dd>
-                <%= if rate = take_rate(@take_rates, node.role) do %>
-                  <dt class="font-semibold">Suggestions taken</dt>
-                  <dd data-field="suggestions-taken">{rate}</dd>
-                <% end %>
-              </dl>
-              <div class="card-actions text-sm">
-                <.link navigate={inspector(node.id, @plan, @pipeline)} class="link">Inspect</.link>
-                <.link
-                  navigate={~p"/agents/profiles/#{node.profile.subject}"}
-                  class="link"
-                  data-profile
-                >
-                  Profile
-                </.link>
-                <.link
-                  :if={node.profile.prompt_subject}
-                  navigate={~p"/agents/prompts/#{node.profile.prompt_subject}"}
-                  class="link"
-                  data-prompt
-                >
-                  Prompt
-                </.link>
-                <.link
-                  :if={node.role}
-                  navigate={~p"/performance" <> "#role-#{node.role}"}
-                  class="link"
-                  data-performance
-                >
-                  Performance
-                </.link>
+          <div id="atlas-nodes" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <article
+              :for={node <- view.atlas.nodes}
+              id={"node-#{node.id}"}
+              data-node={node.id}
+              data-kind={node.kind}
+              class="card bg-base-100 shadow-sm"
+            >
+              <div class="card-body gap-2 text-sm">
+                <h2 class="card-title text-base">
+                  {node.label}
+                </h2>
+                <p :if={node.job} data-field="job" class="text-base-content/70">{node.job}</p>
+                <ul :if={length(node.passes) > 1} class="flex gap-2" aria-label="Passes">
+                  <li :for={pass <- node.passes} data-pass={pass.pass} class="badge badge-ghost">
+                    {pass.pass}
+                  </li>
+                </ul>
+                <ul :if={node.skills != []} class="flex flex-wrap gap-2" aria-label="Lane skills">
+                  <li :for={skill <- node.skills} data-skill={skill.name} class="badge badge-ghost">
+                    {skill.label}
+                  </li>
+                </ul>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                  <dt class="font-semibold">Tier</dt>
+                  <dd data-field="tier">{node.profile.tier} ({node.profile.model || "unbound"})</dd>
+                  <dt class="font-semibold">Efforts</dt>
+                  <dd data-field="ladder">{Shared.ladder(node.profile.ladder)}</dd>
+                  <dt class="font-semibold">Tools</dt>
+                  <dd data-field="tools">{Shared.tools(node.profile.tools)}</dd>
+                  <dt class="font-semibold">Platform tools</dt>
+                  <dd data-field="platform-tools">{Shared.tools(Map.keys(node.tools))}</dd>
+                  <dt class="font-semibold">Prompt</dt>
+                  <dd data-field="prompt">{node.profile.prompt}</dd>
+                  <dt class="font-semibold">Queue</dt>
+                  <dd data-field="queue">{node.queue}</dd>
+                  <%= if rate = take_rate(view.take_rates, node.role) do %>
+                    <dt class="font-semibold">Suggestions taken</dt>
+                    <dd data-field="suggestions-taken">{rate}</dd>
+                  <% end %>
+                </dl>
+                <div class="card-actions text-sm">
+                  <.link navigate={inspector(node.id, @plan, @pipeline)} class="link">Inspect</.link>
+                  <.link
+                    navigate={~p"/agents/profiles/#{node.profile.subject}"}
+                    class="link"
+                    data-profile
+                  >
+                    Profile
+                  </.link>
+                  <.link
+                    :if={node.profile.prompt_subject}
+                    navigate={~p"/agents/prompts/#{node.profile.prompt_subject}"}
+                    class="link"
+                    data-prompt
+                  >
+                    Prompt
+                  </.link>
+                  <.link
+                    :if={node.role}
+                    navigate={~p"/performance" <> "#role-#{node.role}"}
+                    class="link"
+                    data-performance
+                  >
+                    Performance
+                  </.link>
+                </div>
               </div>
-            </div>
-          </article>
-        </div>
+            </article>
+          </div>
+        </Shared.view_result>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

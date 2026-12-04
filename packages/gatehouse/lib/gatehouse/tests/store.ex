@@ -3,8 +3,10 @@ defmodule Gatehouse.Tests.Store do
   Recorded passes: one empty file per passing key, under the git common
   directory so every worktree shares it. The directory is `tests: [store:]`
   in `.gatehouse.exs`, used as given when it starts with `/` or `~` so
-  clones of one user share it (`testing/FR-1505`); skips, durations, steady
-  files and the scan cache sit beside it under the same name prefix.
+  clones of one user share it (`testing/FR-1533`); a relative name lives
+  under `GATEHOUSE_PASS_STORE` when set, so the seat clones of a repository
+  share it (`deployment/FR-410`). Skips, durations, steady files and the
+  scan cache sit beside it under the same name prefix.
   """
   @moduledoc tier: :public
 
@@ -24,8 +26,18 @@ defmodule Gatehouse.Tests.Store do
         Path.expand(rest, home())
 
       store ->
+        root |> store_root() |> Path.join(store)
+    end
+  end
+
+  defp store_root(root) do
+    case Gatehouse.Config.env("GATEHOUSE_PASS_STORE") do
+      dir when is_binary(dir) and dir != "" ->
+        Path.expand(dir)
+
+      _unset ->
         {dir, 0} = System.cmd("git", ["rev-parse", "--git-common-dir"], cd: root)
-        dir |> String.trim() |> Path.expand(root) |> Path.join(store)
+        dir |> String.trim() |> Path.expand(root)
     end
   end
 
@@ -43,6 +55,26 @@ defmodule Gatehouse.Tests.Store do
   end
 
   def passed?(store, key), do: File.regular?(Path.join(store, key))
+
+  @doc "Records `env` as the environment of the last pass of the test file at `path`, beside `store` (`testing/FR-1500`)."
+  def record_environment(store, path, env) do
+    dir = beside(store, "environments")
+    File.mkdir_p!(dir)
+    name = environment_name(path)
+    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
+    File.write!(tmp, :erlang.term_to_binary(env))
+    File.rename!(tmp, Path.join(dir, name))
+  end
+
+  @doc "The environment recorded with the last pass of the test file at `path`, or `nil`."
+  def environment(store, path) do
+    case File.read(Path.join(beside(store, "environments"), environment_name(path))) do
+      {:ok, binary} -> :erlang.binary_to_term(binary, [:safe])
+      {:error, _} -> nil
+    end
+  end
+
+  defp environment_name(path), do: Base.encode16(:crypto.hash(:sha256, path), case: :lower)
 
   @doc """
   Records `key` as a file every test of which the run excluded or skipped,
@@ -78,6 +110,8 @@ defmodule Gatehouse.Tests.Store do
   defp failure(path, part),
     do: Base.encode16(:crypto.hash(:sha256, path), case: :lower) <> "." <> part
 
+  @timed [:plain, :machine_global, :lane, :tests, :prediction]
+
   @doc """
   Records `test`'s wall time under `tier` (`:machine_global`, `:lane` or
   `:plain`), keeping its last #{@samples}, one file per test and tier beside
@@ -85,22 +119,40 @@ defmodule Gatehouse.Tests.Store do
   sample (a `:prediction` row, `Gatehouse.Tests.Prediction`) is kept the same way.
   A sample of no known shape for `tier` is not recorded: `:skipped`.
   """
-  def record_duration(store, test, tier, ms) do
-    if known_value?(tier, ms), do: write_duration(store, test, tier, ms), else: :skipped
+  def record_duration(store, test, tier, ms, factor \\ :load) do
+    if known_value?(tier, ms), do: write_duration(store, test, tier, ms, factor), else: :skipped
   end
 
-  defp write_duration(store, test, tier, ms) do
+  defp write_duration(store, test, tier, ms, factor) do
     dir = durations_dir(store)
+    factor = if tier in @timed, do: factor_of(factor)
+    sample = if factor, do: {:at_load, ms, factor}, else: ms
     File.mkdir_p!(dir)
-    name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
-    path = Path.join(dir, name)
+    path = Path.join(dir, row_name(test, tier))
 
     kept =
-      if is_integer(ms) or is_tuple(ms), do: Enum.take([ms | samples(path)], @samples), else: ms
+      if is_integer(ms) or is_tuple(ms),
+        do: [sample | samples(path)] |> Enum.take(@samples) |> retire(),
+        else: sample
 
-    tmp = Path.join(dir, ".#{name}.#{System.unique_integer([:positive])}")
-    File.write!(tmp, :erlang.term_to_binary({test, tier, kept}))
-    File.rename!(tmp, path)
+    Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({test, tier, kept}))
+  end
+
+  defp row_name(test, tier),
+    do: :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
+
+  @doc """
+  `%{test => DateTime}`, when each row under `tier` last took a sample: the
+  time of its newest sample, which the rows do not carry themselves.
+  """
+  @spec written(Path.t(), atom()) :: %{String.t() => DateTime.t()}
+  def written(store, tier) do
+    dir = durations_dir(store)
+
+    for {test, _kept} <- rows(store, tier),
+        {:ok, %{mtime: mtime}} <- [File.stat(Path.join(dir, row_name(test, tier)), time: :posix)],
+        into: %{},
+        do: {test, DateTime.from_unix!(mtime)}
   end
 
   defp samples(path) do
@@ -123,7 +175,22 @@ defmodule Gatehouse.Tests.Store do
 
   defp median(values), do: values |> Enum.sort() |> Enum.at(div(length(values), 2))
 
-  # A row that holds a factored sample ignores its unfactored ones (D4).
+  defp factor_of(:load), do: load_factor()
+  defp factor_of(factor), do: factor
+
+  @doc """
+  The load factor now: the one-minute load over the seat's CPUs, at least 1,
+  and 1 where the load cannot be read (`testing/FR-1361`).
+  """
+  @spec load_factor() :: float()
+  def load_factor do
+    case Gatehouse.HeavyRun.Seat.one_minute() do
+      nil -> 1.0
+      load -> max(load / Gatehouse.HeavyRun.Seat.cpus(), 1.0)
+    end
+  end
+
+  # A row that holds a factored sample ignores its unfactored ones.
   defp retire(kept) do
     case Enum.filter(kept, &match?({:at_load, _, _}, &1)) do
       [] -> kept
@@ -143,6 +210,22 @@ defmodule Gatehouse.Tests.Store do
   @doc "`%{test => ms}`, the median of each file's recorded wall times, each divided by its load factor, under `tier`."
   def durations(store, tier),
     do: store |> samples(tier) |> Map.new(fn {test, kept} -> {test, typical(kept)} end)
+
+  @doc """
+  `%{test => [{raw, factor}]}`, each row's kept times as recorded with the
+  factor each ran under (1.0 for one recorded without), newest first.
+  """
+  def raw(store, tier) do
+    for {test, kept} <- rows(store, tier), into: %{} do
+      {test,
+       for sample <- retire(List.wrap(kept)) do
+         case sample do
+           {:at_load, value, factor} -> {value, factor}
+           value -> {value, 1.0}
+         end
+       end}
+    end
+  end
 
   @doc """
   `%{test => samples}`, each row's kept samples under `tier`, newest first,
@@ -198,8 +281,8 @@ defmodule Gatehouse.Tests.Store do
   defp known_value?(_tier, _other), do: false
 
   @doc "Records the wall time of each of `file`'s tests, `%{name => ms}`, beside its file time."
-  def record_test_durations(store, file, times) when is_map(times),
-    do: record_duration(store, file, :tests, times)
+  def record_test_durations(store, file, times, factor \\ :load) when is_map(times),
+    do: record_duration(store, file, :tests, times, factor)
 
   @doc "`%{\"file name\" => ms}`, the last recorded wall time of each test."
   def test_durations(store) do

@@ -95,8 +95,7 @@ defmodule Lagrange.Assets.AssetTag do
   end
 
   identities do
-    # The same word twice on the same asset is one fact, not two.
-    # No `pre_check_with`: it breaks atomic updates.
+    # ⚠️ No `pre_check_with`: it breaks atomic updates.
     identity(:one_attachment_per_pair, [:asset_id, :tag_id])
   end
 end

@@ -1,6 +1,6 @@
 ## Why
 
-A product with browser tests cannot pass its prepush on a check host. On 2026-11-21 RESHER's `mix prepush` through `lagrange-lane-gate resher prepush` on the check host 178.172.172.255 failed with `playwright: no Playwright package in ./assets/node_modules/playwright (npm ci in assets)`. The lane gate cleans the seat clone with `git clean -fdxq -e deps -e _build` and runs only `mix deps.get` before the gate (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:664`). Once `npm ci` ran by hand, Playwright's `chrome-headless-shell` exited 127 because the host lacked libnspr4, libnss3, libatk-1.0, libatk-bridge-2.0, libXcomposite, libXdamage, libXfixes, libXrandr and libasound. `lagrange-browser` only warns about those libraries, and the sandbox read-back in `apparmor_browser.yml` passes a browser that fails to load them.
+A product with browser tests cannot pass its prepush on a check host. On 2026-11-21 RESHER's `mix prepush` through `lagrange-lane-gate resher prepush` on the check host 178.172.172.255 failed with `playwright: no Playwright package in ./assets/node_modules/playwright (npm ci in assets)`. The lane gate cleans the seat clone with `git clean -fdxq -e deps -e _build` and runs only `mix deps.get` before the gate (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:723`). Once `npm ci` ran by hand, Playwright's `chrome-headless-shell` exited 127 because the host lacked libnspr4, libnss3, libatk-1.0, libatk-bridge-2.0, libXcomposite, libXdamage, libXfixes, libXrandr and libasound. `lagrange-browser` only warns about those libraries, and the sandbox read-back in `apparmor_browser.yml` passes a browser that fails to load them.
 
 ## Evidence
 
@@ -24,7 +24,7 @@ A product with browser tests cannot pass its prepush on a check host. On 2026-11
 
 ## Consumers
 
-- RESHER, prepush on the check host through `lagrange-lane-gate` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:664`): its row's `assets: assets` now prepares the browser in each seat clone, and the converge installs the libraries.
+- RESHER, prepush on the check host through `lagrange-lane-gate` (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:723`): its row's `assets: assets` now prepares the browser in each seat clone, and the converge installs the libraries.
   Cost: the first run per seat and lock file runs `npm ci` and the Playwright install, minutes once.
   Escape hatch: drop `assets` from the row, and the gate prepares nothing, as before.
 - Every loop or check host whose rows name `assets` (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/browser_deps.yml`): one converge installs about 25 apt packages.

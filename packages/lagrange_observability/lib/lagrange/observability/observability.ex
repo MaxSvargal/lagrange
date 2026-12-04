@@ -40,6 +40,7 @@ defmodule Lagrange.Observability do
     end
 
     resource Lagrange.Observability.Batch
+    resource Lagrange.Observability.Event
     resource Lagrange.Observability.HourRollup
 
     resource Lagrange.Observability.State do
@@ -52,6 +53,9 @@ defmodule Lagrange.Observability do
       define(:state_changes, action: :since, args: [:kinds, :from])
     end
   end
+
+  @doc "The resolution `series/4` reads `seconds` at, sampled every `interval` seconds."
+  defdelegate resolution(seconds, interval), to: Lagrange.Observability.Series
 
   @doc """
   Calls `function` with `args` on the engine's observed side, the module
@@ -151,7 +155,7 @@ defmodule Lagrange.Observability do
   defdelegate events(kinds, range, opts \\ []), to: Lagrange.Observability.Records
 
   @doc "Per source and step, the `gate_step` records' outcomes, times and figures between `from` and `to` (kept to `repo` when set), and the failed ones newest first."
-  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil) :: %{
+  @spec gate_steps({DateTime.t(), DateTime.t()}, String.t() | nil | {:except, [String.t()]}) :: %{
           steps: [map()],
           failed: [map()]
         }
@@ -244,6 +248,59 @@ defmodule Lagrange.Observability do
 
     %{enrolled: enrolled, kept: Enum.map(kept, & &1.name), revoked: Enum.sort(revoked)}
   end
+
+  @doc """
+  Merges the source named `from` into the one named `to`
+  (`observability/FR-029`): its event rows move to `to`, skipping those
+  `to` already holds, and `from` is revoked; its batches and rollups stay
+  under it until they expire. A second run moves nothing and answers ok.
+  """
+  @spec merge_source(String.t(), String.t()) ::
+          {:ok, %{moved: non_neg_integer(), skipped: non_neg_integer()}} | {:error, String.t()}
+  def merge_source(from, to) when from == to, do: {:error, "a source cannot merge into itself"}
+
+  def merge_source(from, to) do
+    with {:ok, source} <- source_named(from),
+         {:ok, target} <- source_named(to) do
+      repo = Lagrange.Resource.repo()
+      ids = [Ecto.UUID.dump!(source.id), Ecto.UUID.dump!(target.id)]
+
+      repo.transaction(fn ->
+        %{num_rows: moved} =
+          repo.query!(
+            """
+            INSERT INTO observability_events
+              (source_id, seq, event_id, kind, at, estimated, repo, change, task, lane, account,
+               data, envelope)
+            SELECT $2::uuid, seq, event_id, kind, at, estimated, repo, change, task, lane,
+              account, data, envelope
+            FROM observability_events WHERE source_id = $1::uuid
+            ON CONFLICT (source_id, event_id) DO NOTHING
+            """,
+            ids,
+            log: false
+          )
+
+        %{num_rows: held} =
+          repo.query!("DELETE FROM observability_events WHERE source_id = $1::uuid", [hd(ids)],
+            log: false
+          )
+
+        if is_nil(source.revoked_at), do: revoke_source!(source, actor: merge_actor())
+        %{moved: moved, skipped: held - moved}
+      end)
+    end
+  end
+
+  defp source_named(name) do
+    case Source |> Ash.Query.filter(name == ^name) |> Ash.read!(actor: merge_actor()) do
+      [source] -> {:ok, source}
+      [] -> {:error, "no source named #{name}"}
+      _many -> {:error, "more than one source named #{name}"}
+    end
+  end
+
+  defp merge_actor, do: %{id: :observability_merge, platform_admin?: true}
 
   @doc "`:online` or `:offline` for `source` at `now`."
   @spec source_status(Source.t(), DateTime.t()) :: :online | :offline

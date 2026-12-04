@@ -7,11 +7,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-1003, testing/FR-1307
+  # protects: testing/FR-1003, testing/FR-1307, testing/FR-1507
 
   @package Path.expand("..", __DIR__)
   @plugin Path.join(@package, "priv/claude_plugin")
   @script Path.join(@plugin, "scripts/session-start.sh")
+  @steps "deps.get,compile,gatehouse.githooks"
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -59,7 +60,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     input = Path.join(ctx.tmp_dir, "input.json")
     File.write!(input, JSON.encode!(%{hook_event_name: "SessionStart", cwd: cwd}))
 
-    System.shell("#{@script} < #{input}",
+    System.shell(~s(ps -o pgid= -p $$ > "#{ctx.tmp_dir}/hook_pgid"; exec #{@script} < #{input}),
       env:
         [
           {"PATH", ctx.bin <> ":" <> System.get_env("PATH")},
@@ -146,7 +147,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     shared = Path.join(ctx.tmp_dir, "shared")
     File.mkdir_p!(Path.join(shared, "dep_old"))
     File.ln_s!(shared, Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
 
     assert {_, 0} = session(ctx, ctx.worktree)
 
@@ -204,14 +205,14 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     # The stamp is a pipe, so the read below waits for the background step's write.
     stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
     Port.command(holder, "go\n")
-    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test\n", 0}
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test #{@steps}\n", 0}
     assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
   end
 
   @tag scenario: "testing/FR-1003/S5"
   test "testing/FR-1003/S5 a prepared checkout runs only gatehouse.githooks", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
 
     assert {"", 0} = session(ctx, ctx.worktree)
     assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
@@ -220,7 +221,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
   @tag scenario: "testing/FR-1003/S6"
   test "testing/FR-1003/S6 a changed lock prepares again and stamps the new lock", ctx do
     File.mkdir_p!(Path.join(ctx.worktree, "deps"))
-    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
     File.write!(Path.join(ctx.worktree, "mix.lock"), ~s(%{"oban": {:hex, :oban, "2.20.1"}}\n))
 
     assert {"", 0} = session(ctx, ctx.worktree)
@@ -229,7 +230,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
              "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
 
     assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
-             lock_hash(ctx.worktree) <> " test\n"
+             lock_hash(ctx.worktree) <> " test #{@steps}\n"
   end
 
   @tag scenario: "testing/FR-1003/S7"
@@ -274,5 +275,99 @@ defmodule Gatehouse.OpenSpec.ClaudePluginSessionStartTest do
     refute File.exists?(missing)
     assert File.read!(ctx.log) =~ "wt test compile\n"
     assert context(out) =~ "#{link} linked to #{missing}"
+  end
+
+  @tag scenario: "testing/FR-1507/S1"
+  test "testing/FR-1507/S1 a bare worktree is seeded from the main checkout", ctx do
+    main = ctx.main
+    File.mkdir_p!(Path.join(main, "deps/dep_main"))
+    File.mkdir_p!(Path.join(main, "_build/test/lib/dep_main/.mix"))
+    File.write!(Path.join(main, "_build/test/lib/dep_main/.mix/compile.erlang"), "main sources")
+    File.write!(Path.join(main, "_build/gatehouse_prepared"), "main stamp")
+    File.mkdir_p!(Path.join(main, "assets/node_modules/pkg"))
+    File.write!(Path.join(main, "assets/package.json"), "{}")
+    git(main, ["add", "assets/package.json"])
+    git(main, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "assets"])
+    git(ctx.worktree, ["merge", "-q", "--ff-only", "main"])
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    wt = ctx.worktree
+    assert File.dir?(Path.join(wt, "deps/dep_main"))
+    assert File.dir?(Path.join(wt, "assets/node_modules/pkg"))
+    assert File.dir?(Path.join(wt, "_build/test/lib/dep_main"))
+    refute File.exists?(Path.join(wt, "_build/test/lib/dep_main/.mix/compile.erlang"))
+    refute File.read!(Path.join(wt, "_build/gatehouse_prepared")) =~ "main stamp"
+    assert File.read!(Path.join(main, "_build/gatehouse_prepared")) == "main stamp"
+    assert File.exists?(Path.join(main, "_build/test/lib/dep_main/.mix/compile.erlang"))
+    refute File.exists?(Path.join(main, "_build/stub_compiled"))
+
+    for seed <- ["_build", "deps", "assets/node_modules"],
+        do: assert(context(out) =~ "#{wt}/#{seed} was missing", out)
+  end
+
+  @tag scenario: "testing/FR-1507/S2"
+  test "testing/FR-1507/S2 a directory the worktree holds is kept", ctx do
+    File.mkdir_p!(Path.join(ctx.main, "deps/dep_main"))
+    File.mkdir_p!(Path.join(ctx.worktree, "deps/dep_own"))
+
+    assert {out, 0} = session(ctx, ctx.worktree)
+
+    assert File.ls!(Path.join(ctx.worktree, "deps")) |> Enum.sort() == ["dep_a", "dep_own"]
+    refute (context(out) || "") =~ "deps was missing"
+  end
+
+  @tag scenario: "testing/FR-1067/S1"
+  test "testing/FR-1067/S1 the steps outlive a hang-up and a termination of the hook group",
+       ctx do
+    on_exit(fn -> end_groups(ctx.tmp_dir) end)
+    hold = fifo!(Path.join(ctx.tmp_dir, "hold"))
+    holder = hold_open!(hold)
+    env = [{"GATEHOUSE_PREPARE_WAIT", "5"}, {"STUB_HOLD", hold}]
+
+    assert {out, 0} = session(ctx, ctx.worktree, env)
+    assert context(out) =~ "mix compile"
+
+    hook_group = File.read!(Path.join(ctx.tmp_dir, "hook_pgid"))
+    for signal <- ["HUP", "TERM"], do: Gatehouse.Signal.group(hook_group, signal)
+
+    stamp = fifo!(Path.join(ctx.worktree, "_build/gatehouse_prepared"))
+    Port.command(holder, "go\n")
+    assert receive_line(stamp) == {lock_hash(ctx.worktree) <> " test #{@steps}\n", 0}
+    assert File.read!(ctx.log) =~ "wt test gatehouse.githooks\n"
+  end
+
+  @tag scenario: "testing/FR-1069/S1"
+  test "testing/FR-1069/S1 a stamp from the lane preparation runs the steps it does not name",
+       ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test deps.get\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) == "wt test compile\nwt test gatehouse.githooks\n"
+
+    assert File.read!(Path.join(ctx.worktree, "_build/gatehouse_prepared")) ==
+             lock_hash(ctx.worktree) <> " test #{@steps}\n"
+  end
+
+  @tag scenario: "testing/FR-1069/S2"
+  test "testing/FR-1069/S2 a full stamp runs only gatehouse.githooks", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test #{@steps}\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+    assert File.read!(ctx.log) == "wt test gatehouse.githooks\n"
+  end
+
+  @tag subject: "testing/FR-1069"
+  test "a stamp in the old two-field form names no step, so the checkout prepares fully", ctx do
+    File.mkdir_p!(Path.join(ctx.worktree, "deps"))
+    stamp!(ctx.worktree, lock_hash(ctx.worktree) <> " test\n")
+
+    assert {"", 0} = session(ctx, ctx.worktree)
+
+    assert File.read!(ctx.log) ==
+             "wt test deps.get\nwt test compile\nwt test gatehouse.githooks\n"
   end
 end

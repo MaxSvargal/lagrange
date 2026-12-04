@@ -89,7 +89,6 @@ defmodule Lagrange.Http.Redact do
     Enum.reduce(rules.needles, text, &String.replace(&2, &1, @marker))
   end
 
-  # Form, query and JSON pairs whose key is sensitive, and header lines.
   defp pairs(keys) do
     alternation = keys |> Enum.uniq() |> Enum.map_join("|", &Regex.escape/1)
 

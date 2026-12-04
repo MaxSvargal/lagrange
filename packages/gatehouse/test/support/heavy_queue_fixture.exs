@@ -23,6 +23,8 @@ defmodule Gatehouse.HeavyQueueFixture do
       {"GATEHOUSE_HEAVY_PORT", Integer.to_string(port)},
       {"XDG_STATE_HOME", dir},
       {"GATEHOUSE_HEAVY_RUN", nil},
+      {"GATEHOUSE_GATE_SLOT", nil},
+      {"GATEHOUSE_SEAT_HELD", nil},
       {"GATEHOUSE_HEAVY_RUNS", Integer.to_string(runs)},
       {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
       # A load the test sets, so a busy machine admits as an idle one (`testing/FR-1348`).
@@ -192,8 +194,13 @@ defmodule Gatehouse.HeavyQueueFixture do
   def history(context, rows) do
     File.mkdir_p!(Path.join(context.dir, "gatehouse"))
 
+    project = Gatehouse.HeavyRun.Seat.project(context.dir)
+
     text =
-      Enum.map_join(rows, fn {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\n" end)
+      Enum.map_join(rows, fn
+        {kind, seconds, exit} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\t#{project}\n"
+        {kind, seconds, exit, other} -> "#{kind}\t#{seconds}\t#{exit}\t\t0\t#{other}\n"
+      end)
 
     File.write!(Path.join(context.dir, "gatehouse/seat-history.tsv"), text)
   end

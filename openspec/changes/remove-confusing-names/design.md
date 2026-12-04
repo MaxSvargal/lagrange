@@ -1,6 +1,6 @@
 ## Context
 
-`lagrange_platform` has 126 references in 61 files, and dependents at `apps/axonn/mix.exs:72` and `apps/reelsberry/mix.exs:40`. `Lagrange.Product.Upgrade.run` takes `{commit, step}`, `rename/2` is at `upgrade.ex:39`, `move_config` at `:433`, and `rename_old_names` at `:67` is Axonn only. A dep swap precedent is at `lagrange_gen.upgrade.ex:298`. No generic package rename step exists. The old-names gate is an Axonn allowlist.
+`lagrange_platform` has 126 references in 61 files, and dependents at `apps/axonn/mix.exs:72` and `apps/reelsberry/mix.exs:40`. `Lagrange.Product.Upgrade.run` takes `{commit, step}`, `rename/2` is at `upgrade.ex:47`, `move_config` at `:433`, and `rename_old_names` at `:67` is Axonn only. A dep swap precedent is at `lagrange_gen.upgrade.ex:298`. No generic package rename step exists. The old-names gate is an Axonn allowlist.
 
 ## Goals / Non-Goals
 

@@ -2,7 +2,7 @@
 
 Landing a train the host proved is still five hand steps for the
 orchestrator: copy the records patch from the loop host (the hand-back does it for a lane,
-`packages/gatehouse/lib/gatehouse/handback/host.ex:107`), check out the
+`packages/gatehouse/lib/gatehouse/handback/host.ex:106`), check out the
 merged train commit, run `mix gatehouse.passed.import prepush MERGED --from
 dev1@130.17.17.61:/home/dev1/prepush/lagrange --patch PATCH`, push the
 mirror's `main` and `green` with leases, and push the origin's `main` with

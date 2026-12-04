@@ -13,8 +13,8 @@ dependencies updated automatically through the normal gates
 (`refresh-each-lock-within-its-requirements-weekly`), but a git pin of
 Lagrange is not a hex dependency and nothing moves it. The watch only
 follows a pin that a landed commit already moved (`Lagrange.Loop.Pin.advance/4`,
-`packages/lagrange_loop/lib/lagrange/loop/pin.ex:58`), and `mix lagrange.upgrade`
-(`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:88`) runs only when a
+`packages/lagrange_loop/lib/lagrange/loop/pin.ex:67`), and `mix lagrange.upgrade`
+(`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:90`) runs only when a
 person starts it.
 
 Where a product's pin may point is already decided:

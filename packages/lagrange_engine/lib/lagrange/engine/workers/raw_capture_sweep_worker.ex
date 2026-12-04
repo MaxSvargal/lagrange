@@ -101,13 +101,12 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
     count
   end
 
-  # ⚠️ Answers only whether this pass removed something. A record already gone,
-  # or a run with no derivable path, is not a failure worth a log line every
-  # pass.
-  #
   # `agents/FR-264`: a run's records are the `streams/` directory, one file per
   # invocation, and, for a run kept before records were divided, the single
   # legacy file. Both go.
+  #
+  # ⚠️ Answers only whether this pass removed something: a record already gone,
+  # or a run with no derivable path, is not a failure worth a log line.
   defp sweep(run) do
     case Workspace.run_path(%{tenant_ref: run.tenant_id, run_ref: run.id}) do
       {:ok, run_path} ->
@@ -121,8 +120,8 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
   end
 
   defp remove_streams(run, dir) do
-    if File.exists?(dir) do
-      case File.rm_rf(dir) do
+    if Workspace.exists?(dir) do
+      case Workspace.rm_rf(dir) do
         {:ok, _removed} ->
           true
 
@@ -136,7 +135,7 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
   end
 
   defp remove_legacy(run, file) do
-    case File.rm(file) do
+    case Workspace.rm(file) do
       :ok ->
         true
 

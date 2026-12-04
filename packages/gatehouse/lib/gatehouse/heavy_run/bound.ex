@@ -158,8 +158,6 @@ defmodule Gatehouse.HeavyRun.Bound do
   defp output?({:requests, requests}), do: Enum.any?(requests, &output?/1)
   defp output?(_request), do: false
 
-  # A span is active when the run printed, the tree's pid set changed, or the
-  # tree's CPU, the BEAM's runtime less the sampling's, rose by 1% of it.
   defp tick(run) do
     now = System.monotonic_time(:millisecond)
     next = sample(run)
@@ -186,8 +184,6 @@ defmodule Gatehouse.HeavyRun.Bound do
     end
   end
 
-  # The tree under the BEAM, the CPU of its OS children, and the BEAM's own
-  # runtime less what sampling took, all in ms.
   defp sample(previous) do
     {before, _} = :erlang.statistics(:runtime)
     beam = System.pid()
@@ -203,7 +199,7 @@ defmodule Gatehouse.HeavyRun.Bound do
   defp minutes(ms) when rem(ms, 60_000) == 0, do: div(ms, 60_000)
   defp minutes(ms), do: Float.round(ms / 60_000, 2)
 
-  # The holder is suspended first: a run whose command ends would otherwise
+  # ⚠️ The holder is suspended first: a run whose command ends would otherwise
   # return and let the VM exit 0 before the halt.
   defp stop_run(run, why, data) do
     :erlang.suspend_process(run.holder)
@@ -225,8 +221,6 @@ defmodule Gatehouse.HeavyRun.Bound do
     System.halt(@exit)
   end
 
-  # Every OS process under the BEAM but its port helper: TERM, then KILL
-  # what is left after the grace.
   defp stop_children do
     pids = children()
     signal("TERM", pids)
@@ -252,8 +246,7 @@ defmodule Gatehouse.HeavyRun.Bound do
     end
   end
 
-  # The BEAM's OS descendants below its direct children: those children are
-  # its port helper (`erl_child_setup`), which ends with it.
+  # ⚠️ The BEAM's direct children are its port helper (`erl_child_setup`), which ends with it.
   defp children do
     children = Enum.group_by(Watch.table(), &elem(&1, 1), &elem(&1, 0))
     helpers = Map.get(children, System.pid(), [])

@@ -11,6 +11,8 @@ defmodule Gatehouse.GatesOverloadTest do
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
   # protects: testing/FR-1349, an overload red whose green rerun leaves the steps that need it skipped, which fails the gate
   # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
+  # protects: testing/FR-1378, a load-steady red that reruns or waits, or a load-sensitive red that does not
+  # protects: testing/FR-1379, overload reds that each wait their own bound, or a seat that does not answer read as under its ceiling
   use ExUnit.Case, async: true
 
   import Gatehouse.HeavySeatsFixture
@@ -27,7 +29,7 @@ defmodule Gatehouse.GatesOverloadTest do
     def steps(_gate), do: :persistent_term.get(__MODULE__)
   end
 
-  setup %{tmp_dir: dir} do
+  setup %{tmp_dir: dir} = context do
     seats = two_seats(dir, remote_env: [{"GATEHOUSE_SEAT_CPUS", "16"}])
     File.write!(Path.join(seats.remote.dir, "loadavg"), "6 6 6\n")
     root = seats.local.dir
@@ -45,7 +47,7 @@ defmodule Gatehouse.GatesOverloadTest do
       "PATH" => seats.bin <> ":" <> System.get_env("PATH", ""),
       "XDG_STATE_HOME" => root,
       "GATEHOUSE_SEAT_CPUS" => "14",
-      "GATEHOUSE_OVERLOAD_WAIT_MS" => "0",
+      "GATEHOUSE_OVERLOAD_WAIT_MS" => Integer.to_string(Map.get(context, :wait_ms, 0)),
       "GATEHOUSE_LOAD_PER_CPU" => nil,
       "GATEHOUSE_LOCAL_ONLY" => nil
     })
@@ -57,17 +59,24 @@ defmodule Gatehouse.GatesOverloadTest do
 
   # A `sobelow` that runs at `load` and fails: the load the gate reads as
   # the step ends, and the one this seat shows the rerun.
-  defp sobelow(root, load) do
+  defp sobelow(root, load), do: failing(root, "sobelow", load)
+
+  # A step `name` with `fields` that runs at `load` and fails.
+  defp failing(root, name, load, fields \\ []) do
     run = fn _argv ->
       File.write!(Path.join(root, "loadavg"), "#{load} #{load} #{load}\n")
-      {:error, "sobelow finding"}
+      {:error, "#{name} finding"}
     end
 
-    %Gatehouse.Step{name: "sobelow", run: run, fix: nil, after: [], needs: []}
+    struct!(%Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: []}, fields)
   end
 
-  # A stub step `name` that runs at `load` and fails, as `sobelow/2`.
-  defp failing(root, name, load), do: %{sobelow(root, load) | name: name}
+  defmodule Probe do
+    @moduledoc false
+    @behaviour Gatehouse.Check
+    @impl true
+    def findings(_root), do: []
+  end
 
   defp prepush(steps), do: gate(:prepush, steps)
 
@@ -274,6 +283,190 @@ defmodule Gatehouse.GatesOverloadTest do
       assert raised, out
       assert ran(root) == []
       assert out =~ ~r/affected\s+skipped, sobelow failed/, out
+    end
+  end
+
+  describe "testing/FR-1378/S1" do
+    @describetag scenario: "testing/FR-1378/S1"
+
+    test "a steady step's overload red fails at once", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([failing(root, "format", 52, load: :steady)])
+
+      assert raised, out
+      assert out =~ ~r/format\s+FAILED/, out
+      assert out =~ "failed at load 52 over ceiling 21 on mac; load-steady, not rerun", out
+      refute out =~ "rerunning", out
+      refute out =~ "an overload red", out
+      refute ssh_calls(seats.dir) =~ "step:format"
+      assert overload_events(root) == []
+
+      [step] =
+        Gatehouse.Events.read(root, kind: "gate_step", with_test: true)
+        |> Enum.filter(&(&1["data"]["step"] == "format"))
+
+      assert step["data"]["load_max"] == 52.0
+      assert step["data"]["ceiling"] == 21.0
+    end
+  end
+
+  describe "testing/FR-1378/S2" do
+    @describetag scenario: "testing/FR-1378/S2"
+
+    test "an undeclared step keeps the rerun", %{seats: seats, root: root} do
+      %{raised: raised, out: out} = prepush([failing(root, "affected", 52)])
+
+      refute raised, out
+      assert out =~ ~r/affected\s+ENVIRONMENT \(overload\)/, out
+      assert ssh_calls(seats.dir) =~ "step:affected", ssh_calls(seats.dir)
+      assert [%{"data" => %{"step" => "affected"}}] = overload_events(root)
+    end
+  end
+
+  describe "testing/FR-1378/S3" do
+    @describetag scenario: "testing/FR-1378/S3"
+
+    # `doc_links` starts after `probe` ends: its steady red is a fast cheap red (`testing/FR-1321`).
+    test "a check is steady unless it declares otherwise", %{seats: seats, root: root} do
+      %{raised: raised, out: out} =
+        prepush([
+          failing(root, "probe", 52, check: Probe, load: :sensitive),
+          failing(root, "doc_links", 52, check: Probe, after: ["probe"])
+        ])
+
+      assert raised, out
+      assert out =~ ~r/doc_links\s+FAILED/, out
+      assert out =~ "doc_links: failed at load 52 over ceiling 21 on mac; load-steady", out
+      assert out =~ ~r/probe\s+ENVIRONMENT \(overload\)/, out
+      refute ssh_calls(seats.dir) =~ "step:doc_links"
+      assert ssh_calls(seats.dir) =~ "step:probe", ssh_calls(seats.dir)
+      assert [%{"data" => %{"step" => "probe"}}] = overload_events(root)
+    end
+  end
+
+  describe "testing/FR-1378/S4" do
+    @describetag scenario: "testing/FR-1378/S4"
+
+    test "a steady overload red in the cheap tier stops the run", %{seats: seats, root: root} do
+      ran = Path.join(root, "later-ran")
+
+      later = %Gatehouse.Step{
+        name: "later",
+        run: fn _argv -> File.write!(ran, "") end,
+        fix: nil,
+        needs: []
+      }
+
+      %{raised: raised, out: out} =
+        gate(:precommit, [failing(root, "format", 52, load: :steady, tier: :cheap), later])
+
+      assert raised, out
+      assert out =~ ~r/format\s+FAILED/, out
+      assert out =~ "load-steady, not rerun", out
+      refute File.exists?(ran)
+      refute ssh_calls(seats.dir) =~ "step:format"
+    end
+  end
+
+  test "a load: other than :sensitive or :steady is refused naming the step", %{root: root} do
+    :persistent_term.put(Gate, [failing(root, "format", 1, load: :calm)])
+
+    assert_raise ArgumentError, ~r/step format: load: :calm/, fn ->
+      Gates.steps(:prepush, gates: Gate)
+    end
+  end
+
+  describe "testing/FR-1379/S1" do
+    @describetag scenario: "testing/FR-1379/S1"
+    @describetag wait_ms: 2000
+
+    test "two overload reds wait once", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.remote.dir, "loadavg"), "30 30 30\n")
+
+      {micros, %{raised: raised, out: out}} =
+        :timer.tc(fn -> prepush([failing(root, "affected", 52), sobelow(root, 52)]) end)
+
+      assert raised, out
+      assert out =~ ~r/affected\s+FAILED/, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+
+      for step <- ["affected", "sobelow"] do
+        assert out =~
+                 ~r/#{step} finding\n\s*no seat came under its ceiling[^\n]*mac load 52 over ceiling 21, dev1 load 30 over ceiling 24/,
+               out
+      end
+
+      assert length(Regex.scan(~r/waited [\d.]+ minutes for a seat under its ceiling/, out)) == 1,
+             out
+
+      refute ssh_calls(seats.dir) =~ "step:"
+      # The whole gate, so the rerun phase within it, ends before two waits of 2 s.
+      assert micros < 4_000_000, "the gate took #{div(micros, 1000)} ms:\n" <> out
+    end
+  end
+
+  describe "testing/FR-1379/S2" do
+    @describetag scenario: "testing/FR-1379/S2"
+    @describetag wait_ms: 2000
+
+    test "a seat that does not answer counts as over", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.bin, "ssh"), """
+      #!/bin/bash
+      echo "$*" >> #{seats.dir}/ssh-calls
+      echo "Host key verification failed." >&2
+      exit 255
+      """)
+
+      {micros, %{raised: raised, out: out}} = :timer.tc(fn -> prepush([sobelow(root, 52)]) end)
+
+      assert raised, out
+      assert out =~ ~r/sobelow\s+FAILED/, out
+
+      assert out =~
+               ~r/no seat came under its ceiling[^\n]*mac load 52 over ceiling 21, dev1 not answering \([^\n]*255/,
+             out
+
+      assert micros >= 2_000_000, out
+      assert ssh_calls(seats.dir) =~ "seat", ssh_calls(seats.dir)
+      refute ssh_calls(seats.dir) =~ "step:sobelow"
+    end
+  end
+
+  describe "testing/FR-1379/S3" do
+    @describetag scenario: "testing/FR-1379/S3"
+    @describetag wait_ms: 60_000
+
+    # The seat report is cached 30 s (`Gatehouse.HeavyRun.Remote`), so the poll that sees the drop comes at about 30 s.
+    test "a seat that comes under its ceiling serves every waiting red", %{
+      seats: seats,
+      root: root
+    } do
+      loadavg = Path.join(seats.remote.dir, "loadavg")
+      File.write!(loadavg, "30 30 30\n")
+      ssh = Path.join(seats.bin, "ssh")
+      File.rename!(ssh, ssh <> ".seat")
+
+      # The first seat report reads 30; the seat comes down to 6 right after it.
+      File.write!(ssh, """
+      #!/bin/bash
+      #{ssh}.seat "$@"
+      status=$?
+      case "$*" in *seat*) echo "6 6 6" > #{loadavg} ;; esac
+      exit $status
+      """)
+
+      File.chmod!(ssh, 0o755)
+
+      {micros, %{raised: raised, out: out}} =
+        :timer.tc(fn -> prepush([failing(root, "affected", 52), sobelow(root, 52)]) end)
+
+      refute raised, out
+      assert out =~ ~r/affected\s+ENVIRONMENT \(overload\)/, out
+      assert out =~ ~r/sobelow\s+ENVIRONMENT \(overload\)/, out
+      assert ssh_calls(seats.dir) =~ "step:affected", ssh_calls(seats.dir)
+      assert ssh_calls(seats.dir) =~ "step:sobelow", ssh_calls(seats.dir)
+      refute out =~ "no seat came under its ceiling", out
+      assert micros < 60_000_000, out
+      assert [_, _] = overload_events(root)
     end
   end
 end

@@ -209,7 +209,7 @@ defmodule Lagrange.Loop.HandBackTest do
 
   @tag scenario: "coding-loop/FR-609/S4"
   test "one hand-back counts for one start", %{dir: dir} do
-    root = repo!(dir, Map.take(@changes, ["c"]))
+    root = repo!(dir, Map.take(@changes, ["c"]), config: "[health: [failed_retries: 1]]")
     _c = loop!(root, "c", :failed)
     resume!(root, ["c", "--by", "orchestrator"])
 

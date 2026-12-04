@@ -9,12 +9,12 @@ never read it:
   `--since` nor `--since-base` is given
   (`packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`). The
   `--since-base` branch returns the diff selection from the fork as it is
-  (`packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`), and so does `--since` (`packages/gatehouse/lib/gatehouse/tests/affected.ex:302-319`).
+  (`packages/gatehouse/lib/gatehouse/tests/affected.ex:327-339`), and so does `--since` (`packages/gatehouse/lib/gatehouse/tests/affected.ex:342-359`).
 - The recorder writes a pass for every file of a diff run too: the lanes set
   `GATEHOUSE_TEST_PASSES` for any selection
   (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`), and
   `Closure.unpassed_in/3` already drops the files whose key has a pass
-  (`packages/gatehouse/lib/gatehouse/tests/closure.ex:635-641`).
+  (`packages/gatehouse/lib/gatehouse/tests/closure.ex:625-631`).
 
 RESHER change `220-rerun-only-unpassed-test-files-on-the-same-tree`,
 design.md D3 (request P1), needs exactly this: after RESHER change 203 its
@@ -26,7 +26,7 @@ failed tests before the rerun.
 
 ## What Changes
 
-- `mix gatehouse.affected --unpassed` (`testing/FR-1504`): with `--since REF`
+- `mix gatehouse.affected --unpassed` (`testing/FR-1532`): with `--since REF`
   or `--since-base`, the diff selection keeps only the files whose current
   key has neither a recorded pass nor a recorded whole-file skip. With no
   fork, the every-test selection of `testing/FR-1375` is reduced the same
@@ -49,7 +49,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1504`, the diff selection minus recorded
+- `testing`: adds `testing/FR-1532`, the diff selection minus recorded
   passes.
 
 ## Impact

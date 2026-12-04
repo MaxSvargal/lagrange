@@ -5,26 +5,14 @@ defmodule Lagrange.Hosting.Environment do
   `target_stack` here selects the mechanism through
   `Lagrange.Hosting.Registry`, keyed off the `:sandbox_mechanisms` configuration.
 
-  `registry_resource` names the product's binding of the sandbox registry, which the
-  template reads to decide whether this environment has a live sandbox before
-  letting `network_allowlist` change. It is the product's module named at
-  the product's call site: `ash_sandbox` compiles knowing nothing about it.
+  `registry_resource` names the product's binding of the sandbox registry.
 
   ## ⚠️ `availability_mode` is derived here, and therefore not caller input
 
-  Naming `availability_derivation:` is what takes the choice away: it removes
-  `:availability_mode` from the accept lists of `:create` and `:update`, runs
-  `Lagrange.Hosting.Changes.DeriveAvailability` on both, and adds
-  `:rederive_availability`.
-
-  ⚠️ A caller that passes `availability_mode:` is **refused** with
-  `Ash.Error.Invalid.NoSuchInput`, not silently ignored, so it learns why.
-
-  The library's own ETS fixtures, which name no derivation, still accept the
-  field.
-
-  `:idle_timeout_seconds` stays accepted. *How long* an on-demand environment
-  waits is still the operator's choice; *whether it is on-demand at all* is not.
+  `availability_derivation:` removes `:availability_mode` from the accept lists of
+  `:create` and `:update`, runs `Lagrange.Hosting.Changes.DeriveAvailability` on
+  both, and adds `:rederive_availability`. A caller that passes it is refused with
+  `Ash.Error.Invalid.NoSuchInput`. `:idle_timeout_seconds` stays accepted.
   """
   @moduledoc tier: :public
   use AshSandbox.EnvironmentTemplate,
@@ -59,15 +47,8 @@ defmodule Lagrange.Hosting.Environment do
   # what `AshSandbox.EnvironmentTemplate` declared, which keeps the pin out of
   # `ash_sandbox`, a library that knows nothing about artifacts.
   attributes do
-    # The pin. One artifact, current, per environment.
-    #
-    # ⚠️ A stored column, not an aggregate over deployments: deriving it would
-    # make a rollback write a fake deployment row to move the pin, and put an
-    # aggregate over a growing table on the crash-restart boot path.
-    #
-    # Nullable, because an environment that has never been published to has no
-    # pin. That is the fact the publish control renders as "never published"
-    # rather than as "0 changes", and the three answers are not two.
+    # ⚠️ A stored column, not an aggregate over deployments: deriving it would make a
+    # rollback write a fake deployment row. Nil means never published.
     attribute :current_artifact_ref, :uuid do
       public?(true)
     end

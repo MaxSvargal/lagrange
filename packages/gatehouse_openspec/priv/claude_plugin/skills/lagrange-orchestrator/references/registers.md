@@ -2,8 +2,8 @@
 
 An orchestrator that keeps its state only in chat loses it at the next
 session. Four records survive a session: decisions, holds, plan items and
-standing grants. Use the loop's record where it exists; keep a file outside
-the repository only as a bridge until the loop carries it.
+standing grants. Use the loop's record where it exists; keep a file in your home directory,
+never in the repository, only as a bridge until the loop carries it.
 
 ## Decision log
 
@@ -11,7 +11,7 @@ the repository only as a bridge until the loop carries it.
   `ledger`), at most 280 characters, never edited once written
   (`coding-loop/FR-196`). `ledger list` and `brief --orchestrator` show it
   to the next session. (advisory: the orchestrator's use of a loop tool is not scanned)
-- **Lane mode bridge:** a tab-separated file outside the repository, one
+- **Lane mode bridge:** a tab-separated file in your home directory, one
   row per decision: UTC time, key, what was decided with its evidence, the
   source (best practice, a grant number, the person's answer).
 - Write a row for every decision a person might question later: a grant
@@ -20,10 +20,9 @@ the repository only as a bridge until the loop carries it.
 
 ## Holds
 
-Every hold, pause, claim or deferral gets a row with its lift condition;
-each cycle read the rows and lift what is due. Rules and why:
-`references/holds.md`. In loop mode the hold itself carries the reason
-(`pause --change C --by orchestrator --reason TEXT`).
+Every hold, pause, claim or deferral is a loop record that carries its lift
+condition (`pause --change NAME --lifts COND`, `claim CHANGE`); each cycle
+lift what is due. Rules and why: `references/holds.md`.
 
 ## Plan items
 
@@ -33,7 +32,7 @@ each cycle read the rows and lift what is due. Rules and why:
   `coding-loop/FR-876` lands (`plan add`, `plan done`, `plan list`, an
   overdue warning in the brief). Until then: `ledger put plan KEY TEXT`
   with the due time in the text, `ledger done plan KEY` when it is done.
-- **Lane mode bridge:** a tab-separated file outside the repository with
+- **Lane mode bridge:** a tab-separated file in your home directory with
   id, due UTC, kind (lane, bridge, draft, check), where it runs, status and
   what. Each wait loop of yours checks it and exits with an overdue marker
   when a due item has no started lane or a due bridge is not done; react by

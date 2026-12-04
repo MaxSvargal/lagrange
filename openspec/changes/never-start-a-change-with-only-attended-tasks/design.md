@@ -16,14 +16,14 @@ task, not the unattended loop", and ended `waiting`. What the code says:
    `attended/1` (`loop/tasks.ex:111-114`) or a Ready finding of kind
    `:mix_task` or `:waits` gives a reason.
 2. **The watch reads the first.** `read/2` of the watch's rows builds `tasks:
-   Enum.count(all, &Tasks.runnable?/1)` (`loop/watch.ex:876`). The start pass
+   Enum.count(all, &Tasks.runnable?/1)` (`loop/watch.ex:942`). The start pass
    of `decide/2` (`loop/watch.ex:373-420`) has no test of the count; the count
-   appears only in the line packing (`loop/watch.ex:774`, `:804`) and in a
-   dependent's blocker text for `tasks == 0` (`loop/watch.ex:725`).
+   appears only in the line packing (`loop/watch.ex:829`, `:804`) and in a
+   dependent's blocker text for `tasks == 0` (`loop/watch.ex:780`).
 3. **A waiting end leaves no trace in the watch.** `ended/3`
-   (`loop/watch.ex:1061-1082`) keeps a change's newest loop only when its
+   (`loop/watch.ex:1245-1266`) keeps a change's newest loop only when its
    outcome is `failed` or `stalled`; `ran_reason(_id, nil)`
-   (`loop/watch.ex:685`) then gives no waiting line, and a new base commit
+   (`loop/watch.ex:740`) then gives no waiting line, and a new base commit
    makes the change a candidate again.
 
 ## Existing requirements this change extends

@@ -67,7 +67,6 @@ defmodule LagrangeHost.Molecule do
         do: {config, root},
         else: {LagrangeHost.load(LagrangeHost.demo_root()), LagrangeHost.demo_root()}
 
-    # The environment `run/4` gives Molecule, which the scenarios read through `lookup('env')`.
     env = [
       {"LAGRANGE_ROLES_PATH", LagrangeHost.roles_path(product, product_root)},
       {"LAGRANGE_HOST_ANSIBLE", LagrangeHost.Playbook.dir(product, product_root)},
@@ -156,7 +155,6 @@ defmodule LagrangeHost.Molecule do
 
   defp harness(root), do: Enum.map(@harness, &Path.join(root, &1))
 
-  # The files and directories of an Ansible tree that are neither a role nor a scenario.
   defp outside_roles(home) do
     for entry <- File.ls!(home), entry not in ["roles", "molecule"] do
       path = Path.join(home, entry)
@@ -164,7 +162,6 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  # The kernel's package first, as `LagrangeHost.Playbook.package_dirs/0` orders them.
   defp package_manifests(root) do
     kernel = "packages/lagrange_host"
 
@@ -194,7 +191,6 @@ defmodule LagrangeHost.Molecule do
     end
   end
 
-  # `path` with its symlinks resolved, as far as it exists.
   defp real(path), do: path |> Path.expand() |> Path.split() |> resolve("/", 0)
 
   defp resolve([], acc, _depth), do: acc
@@ -231,7 +227,10 @@ defmodule LagrangeHost.Molecule do
     if Keyword.has_key?(opts, :runner) do
       converge(config, root, name, project, opts)
     else
-      in_turn("molecule " <> name, fn -> converge(config, root, name, project, opts) end)
+      case in_turn("molecule " <> name, fn -> converge(config, root, name, project, opts) end) do
+        :cancelled -> {:error, "turn", "not run: the push gate it runs in is already red"}
+        result -> result
+      end
     end
   end
 

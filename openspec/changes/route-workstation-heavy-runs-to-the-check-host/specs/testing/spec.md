@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1512` - install lists the fleet's check hosts
+### Requirement: `testing/FR-1540` - install lists the fleet's check hosts
 
 `mix gatehouse.seat.install` SHALL ask the fleet for its check hosts through `mix host.fleet seats` when the repository has that task and add each seat to the user's seats file (`testing/FR-1444`) by name, keeping every seat already there. Where it cannot, it SHALL say why in one line and exit 0.
 
-#### Scenario: a fresh workstation gets the check hosts {#testing/FR-1512/S1}
+#### Scenario: a fresh workstation gets the check hosts {#testing/FR-1540/S1}
 - **GIVEN** a workstation with no seats file and a fleet naming check host `check` for `lagrange`
 - **WHEN** `mix gatehouse.seat.install` runs
 - **THEN** the user's seats file names `check` for `lagrange`
 
-#### Scenario: no fleet task leaves the install green {#testing/FR-1512/S2}
+#### Scenario: no fleet task leaves the install green {#testing/FR-1540/S2}
 - **GIVEN** a repository with no `host.fleet` task and a seats file naming `mine`
 - **WHEN** `mix gatehouse.seat.install` runs
 - **THEN** it exits 0, names why no seat was added, and the file still names `mine`

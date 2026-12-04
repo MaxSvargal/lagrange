@@ -1,0 +1,28 @@
+[Unit]
+Description=Report this machine's load and gate events to the platform
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ lagrange_observe_user }}
+Group={{ lagrange_observe_user }}
+{% if lagrange_observe_groups | length > 0 %}
+SupplementaryGroups={{ lagrange_observe_groups | join(' ') }}
+{% endif %}
+EnvironmentFile={{ lagrange_observe_env_file }}
+Environment=XDG_STATE_HOME={{ lagrange_observe_state_dir }}
+Environment="LAGRANGE_OBSERVE_URL={{ lagrange_observe_url }}"
+Environment=LAGRANGE_OBSERVE_STATE={{ lagrange_observe_state_dir }}
+StateDirectory={{ lagrange_observe_state_dir | basename }}
+WorkingDirectory={{ lagrange_observe_workdir }}
+SyslogIdentifier=lagrange-observe
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=read-only
+ProtectSystem=strict
+ExecStart={{ lagrange_observe_release_bin }} eval 'with {:error, _} <- Lagrange.Observability.Agent.main([{% for file in lagrange_observe_events_files %}"--events", "{{ file }}"{{ ", " if not loop.last else "" }}{% endfor %}]), do: System.halt(1)'
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

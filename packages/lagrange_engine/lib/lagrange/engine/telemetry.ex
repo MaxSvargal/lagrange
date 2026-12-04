@@ -18,6 +18,7 @@ defmodule Lagrange.Engine.Telemetry do
   | `[:lagrange, :engine, :raw_capture, :swept]` | the raw-capture retention sweep completes | `Lagrange.Engine.Workers.RawCaptureSweepWorker` | `count`, `cutoff`, `retention_days` |
   | `[:lagrange, :engine, :reconciled]` | the run-reconcile sweep completes a pass | `Lagrange.Engine.Workers.RunReconcileWorker` | `inactive`, `slots` |
   | `[:lagrange, :engine, :run_history, :compacted]` | a compaction pass over idle runs completes | `Lagrange.Engine.Workers.CompactRunHistoryWorker` | `idle_since`; measurements `count`, `events` |
+  | `[:lagrange, :engine, :signal, :refused]` | a run refuses a signal for a reason other than having finished | `Lagrange.Engine.Flow.Signals` | `sender`, `run_id`, `reason`; measurements `count` |
   | `[:lagrange, :engine, :stage_leases, :renewed]` | a lease keeper renews the leases of the stages its node runs | `Lagrange.Engine.StageLeases` | `holder`; measurements `duration`, `running`, `renewed` |
   | `[:lagrange, :executor, :call]` | an executor call returns | `Lagrange.Engine.Executor` | `run_id`, `stage_id`, `tenant_id`, `flow`, `step`, `model` or `tool`; measurements `duration` |
   """
@@ -37,6 +38,7 @@ defmodule Lagrange.Engine.Telemetry do
       [:lagrange, :engine, :recording, :served],
       [:lagrange, :engine, :reconciled],
       [:lagrange, :engine, :run_history, :compacted],
+      [:lagrange, :engine, :signal, :refused],
       [:lagrange, :engine, :stage_leases, :renewed],
       [:lagrange, :executor, :call]
     ]

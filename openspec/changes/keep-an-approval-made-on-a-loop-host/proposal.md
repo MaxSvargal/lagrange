@@ -2,7 +2,7 @@
 
 `mix lagrange.loop approve CHANGE` commits the approval on whatever `HEAD`
 the checkout has and pushes nothing
-(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1517`). A loop
+(`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1703`). A loop
 host keeps each loop checkout detached at the mirror's row branch
 (`deployment/FR-253`, `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml:69`),
 so an approval made there lands on a detached `HEAD` that no ref holds,
@@ -12,9 +12,9 @@ is then gone without a word, after the person waited for it.
 The same checkout also lies about it in the meantime. `mix lagrange.loop
 status` and the orchestrator's digest list approved changes from the
 checkout's own tree (`packages/lagrange_loop/lib/lagrange/loop/status.ex:491`,
-`packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex:285`, both through
+`packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex:358`, both through
 `Lagrange.Loop.Watch.approved/1` at
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:612`), while the watch starts
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:626`), while the watch starts
 loops only from the base commit. So the person sees `Approved:` for a
 change that no loop will ever start. The measurements are under
 `## Evidence`.

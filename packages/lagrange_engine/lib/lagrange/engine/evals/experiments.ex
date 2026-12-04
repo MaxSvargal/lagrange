@@ -22,6 +22,10 @@ defmodule Lagrange.Engine.Evals.Experiments do
   @spec topic() :: String.t()
   def topic, do: "agents:experiments"
 
+  @doc "Subscribe the calling process to the operators' experiments topic."
+  @spec subscribe() :: :ok | {:error, term()}
+  def subscribe, do: Phoenix.PubSub.subscribe(Lagrange.Engine.Config.pubsub(), topic())
+
   @doc "The arm `run`'s project is on in the experiment running on its route, or `nil` for control."
   @spec arm_for(Run.t(), keyword()) :: Ash.UUID.t() | nil
   def arm_for(run, opts \\ [])

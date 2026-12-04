@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+requires: [docker]
+resources: []
+scenarios:
+  - id: platform/FR-335/S1
+    test: test/mix/tasks/lagrange_gen_mise_toml_test.exs
+    app: lagrange_gen
+  - id: platform/FR-335/S2
+    test: test/mix/tasks/lagrange_gen_mise_toml_test.exs
+    app: lagrange_gen
+  - id: platform/FR-336/S1
+    test: test/mix/tasks/lagrange_gen_setup_test.exs
+    app: lagrange_gen
+  - id: platform/FR-336/S2
+    test: test/mix/tasks/lagrange_gen_setup_test.exs
+    app: lagrange_gen
+  - id: coding-loop/FR-758/S1
+    test: test/lagrange/loop/own_database_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-758/S2
+    test: test/lagrange/loop/own_database_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-759/S1
+    test: test/gatehouse/open_spec/setup_harnesses_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-759/S2
+    test: test/gatehouse/open_spec/setup_harnesses_test.exs
+    app: gatehouse_openspec

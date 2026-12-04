@@ -108,6 +108,7 @@ defmodule Lagrange.Hosting.MaterializedAppSlotsTest do
       assert launcher =~ "code_reloader: false"
       assert launcher =~ "reloadable_apps: []"
       assert launcher =~ "live_reload: []"
+      assert launcher =~ "watchers: []"
       assert launcher =~ ":debug_heex_annotations, false"
       assert launcher =~ ":debug_attributes, false"
       assert launcher =~ "#{inspect(Lagrange.Hosting.Schema.inspector_flag())}, false"

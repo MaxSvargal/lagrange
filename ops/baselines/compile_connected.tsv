@@ -95,6 +95,9 @@ packages/lagrange_engine	lib/lagrange/engine/declaration.ex	lib/lagrange/engine/
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/artifact.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/experiment.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/evals/replay.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): an Ash domain's `resources` section is a
+# compile-time reference, as for the other engine resources. From main.
+packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/flow_settings.ex  # owner: @maxsvargal forced: resources
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/gate.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/message.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/engine.ex	lib/lagrange/engine/profiles/layer.ex  # owner: @maxsvargal until: 2027-01-27
@@ -115,9 +118,15 @@ packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/flow/ds
 packages/lagrange_engine	lib/lagrange/engine/flow.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/build_steps.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/check.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): `use Spark.Dsl.Extension, transformers:`
+# names each transformer at compile time, as for build_steps.ex and check.ex.
+packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/transformers/process_defaults.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/dsl/verifiers/steps_resolve.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/flow/step.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/flow/dsl/extension.ex	lib/lagrange/engine/pipeline/dsl/extension.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): an Ash `policies` check is a compile-time
+# reference, as for the kernel resources naming ProductAllows. From main.
+packages/lagrange_engine	lib/lagrange/engine/flow_settings.ex	lib/lagrange/engine/flow_settings/checks/flow_policy.ex  # owner: @maxsvargal forced: policies
 packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/gate_kind.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/gate.ex	lib/lagrange/engine/tenants.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/host.ex	lib/lagrange/engine/meter.ex  # owner: @maxsvargal until: 2027-01-27
@@ -160,6 +169,9 @@ packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/run/read
 packages/lagrange_engine	lib/lagrange/engine/run.ex	lib/lagrange/engine/terminal_cause.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/run/lease.ex	lib/lagrange/engine/run.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/clock.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (pay-down-the-ratchet-rows D4): a generic action's `run` module is a
+# compile-time reference, as for run/reads.ex -> performance/runs.ex. From main.
+packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/flow/left_work.ex  # owner: @maxsvargal forced: actions
 packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/role.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/run.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_engine	lib/lagrange/engine/run/lifecycle.ex	lib/lagrange/engine/tenants.ex  # owner: @maxsvargal until: 2027-01-27
@@ -256,6 +268,18 @@ packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/endpoint
 packages/lagrange_kernel	lib/lagrange/webhooks.ex	lib/lagrange/webhooks/inbound_receipt.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/webhooks/delivery.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_kernel	lib/lagrange/webhooks/endpoint.ex	lib/lagrange/webhooks/checks/member.ex  # owner: @maxsvargal until: 2027-01-27
+# Kept (end-every-gate-warning 3.3): an Ash domain's `resources` section is a
+# compile-time reference, as for the kernel domains above.
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/event.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/hold.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/item.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/lease.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/ledger_entry.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/loop.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/presence.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/setting.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/subject.ex  # owner: @maxsvargal forced: resources
+packages/lagrange_loop	lib/lagrange/loop/store.ex	lib/lagrange/loop/store/task_run.ex  # owner: @maxsvargal forced: resources
 packages/lagrange_model_access	lib/lagrange/model_access/cli/invoke.ex	lib/lagrange/model_access/cli/env.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_model_access	lib/lagrange/model_access/media/inbound/fake.ex	lib/lagrange/model_access/media/inbound.ex  # owner: @maxsvargal until: 2027-01-27
 packages/lagrange_model_access	lib/lagrange/model_access/model_access.ex	lib/lagrange/model_access/media_job.ex  # owner: @maxsvargal until: 2027-01-27

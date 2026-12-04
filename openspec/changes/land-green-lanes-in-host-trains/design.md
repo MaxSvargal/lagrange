@@ -1,13 +1,13 @@
 ## Context
 
 The host has every piece of a train except the hand that starts it. The
-queue and its lock are built (`Gatehouse.OpenSpec.Land`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:39-55`
+queue and its lock are built (`Gatehouse.OpenSpec.Land`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:43-59`
 and `:113-160`): `run/2` returns `{:busy, ...}` at once while a live lander
 holds the lock and otherwise drains the queue. The batch proof on the
 merge tree is approved (`coding-loop/FR-454`, `FR-456`). A loop on the
 host lands its own entry as its owner (`Lagrange.Loop.Land.queued/5`,
-`packages/lagrange_loop/lib/lagrange/loop/land.ex:52-58`), and with `push: true` sends the merge to the mirror's
-`main` and `green` in one leased atomic push (`packages/lagrange_loop/lib/lagrange/loop/land.ex:146-153`). The
+`packages/lagrange_loop/lib/lagrange/loop/land.ex:80-86`), and with `push: true` sends the merge to the mirror's
+`main` and `green` in one leased atomic push (`packages/lagrange_loop/lib/lagrange/loop/land.ex:175-182`). The
 mirror forwards every head to the `forward:` URL (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:24-36`).
 The watch ticks every `interval` seconds (`packages/lagrange_loop/lib/lagrange/loop/config.ex`, default 60) and
 already runs side work per tick: the staging step, the pin, the reap.
@@ -52,7 +52,7 @@ elsewhere); new credentials; product repositories' remotes.
   `push: :main` otherwise; `Land.publish/5` pushes the refspecs the mode
   names and, before the push, checks that the merge's tree is the graded
   head's tree (as `Gatehouse.OpenSpec.Land.Steps.merge/4` already does,
-  `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:107-129`). With `push: :main`, `green` waits for the proof of
+  `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:194-216`). With `push: :main`, `green` waits for the proof of
   `deployment/FR-258` or `FR-359`.
 - **D4. The forward holds `main` until `green` holds it.** The hook reads
   `refs/heads/green` after the push; when it names the commit `main` names,
@@ -66,7 +66,7 @@ elsewhere); new credentials; product repositories' remotes.
 
 - [A lander started for an entry whose lane is gone] -> the lander already
   fails it with "no worktree" (`Gatehouse.OpenSpec.Land.Steps.ready/2`,
-  `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:46-61`), and the watch's next tick
+  `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:128-143`), and the watch's next tick
   sees an empty queue.
 - [A `train/` push by mistake] -> it lands only through the same proof; a
   red batch returns it. The push itself is the request, so a person who
@@ -167,7 +167,7 @@ steward's `land` verb could then enqueue instead of landing.
 
 `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex:39-160`,
 `packages/lagrange_loop/lib/lagrange/loop/land.ex:52-58,146-153`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:580-590`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:799-809`,
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex:72-100`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:71-77`.
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:72-78`.

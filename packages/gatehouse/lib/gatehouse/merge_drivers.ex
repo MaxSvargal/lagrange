@@ -207,8 +207,6 @@ defmodule Gatehouse.MergeDrivers do
       not String.starts_with?(line, String.duplicate(char, marker + 1))
   end
 
-  # A hunk resolves only when the three sides hold the same tasks in the same
-  # order and each task is resolved by `block/3`.
   defp pick(sides) do
     [base, ours, theirs] = Enum.map(sides, &blocks/1)
     keys = Enum.map(base, &key/1)
@@ -235,7 +233,6 @@ defmodule Gatehouse.MergeDrivers do
   defp block(b, o, b), do: if(ticked?(b, o), do: o)
   defp block(_b, _o, _t), do: nil
 
-  # `side` is task `base` with its box ticked and, at most, lines added under it.
   defp ticked?([first | notes], [line | more]) do
     with %{"box" => " "} = was <- Regex.named_captures(@box, first),
          %{"box" => box} = now when box != " " <- Regex.named_captures(@box, line) do
@@ -247,7 +244,6 @@ defmodule Gatehouse.MergeDrivers do
 
   defp ticked?(_base, _side), do: false
 
-  # A task line with the indented lines under it, or any other single line.
   defp blocks(lines) do
     lines
     |> Enum.reduce([], fn line, acc ->

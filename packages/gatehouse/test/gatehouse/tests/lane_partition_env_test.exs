@@ -55,7 +55,7 @@ defmodule Gatehouse.Tests.LanePartitionEnvTest do
     spawn(fn ->
       Stream.repeatedly(fn ->
         receive do
-          {:take, lane, _cost, :sized, _scenarios} -> send(lane, {:slot, 2})
+          {:take, lane, _cost, :sized, _scenarios, _settle} -> send(lane, {:slot, 2})
           {:take, lane, _cost, :sized} -> send(lane, {:slot, 2})
           {:status, from, ref} -> send(from, {ref, %{}})
           _other -> :ok

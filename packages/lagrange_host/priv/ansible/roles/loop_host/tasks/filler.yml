@@ -1,0 +1,70 @@
+# A check host's idle work in a low-weight slice, started by a timer every 5 minutes (`deployment/FR-1589`); a loop
+# host gets neither, and the files a former check host left are removed.
+- name: Whether this host fills its idle capacity
+  ansible.builtin.set_fact:
+    lagrange_acct_filler: "{{ (lagrange_loop_host_kind | default('loop')) == 'check' }}"
+
+- name: The account's user unit directories for the filler
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config, .config/lagrange, .config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+  when: lagrange_acct_filler | bool
+
+- name: The filler's slice, service, timer and settings, written from the role
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ lagrange_acct_home }}/{{ item.dest }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop:
+    - {src: lagrange-filler.slice.j2, dest: .config/systemd/user/lagrange-filler.slice}
+    - {src: lagrange-filler.service.j2, dest: .config/systemd/user/lagrange-filler.service}
+    - {src: lagrange-filler.timer.j2, dest: .config/systemd/user/lagrange-filler.timer}
+    - {src: filler.env.j2, dest: .config/lagrange/filler.env}
+  loop_control:
+    label: "{{ item.dest }}"
+  when: lagrange_acct_filler | bool
+  register: lagrange_acct_filler_units
+
+- name: The filler's timer is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-filler.timer
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-filler.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+    follow: false
+  when: lagrange_acct_filler | bool
+  register: lagrange_acct_filler_wants
+
+- name: On a host that is not a check host, the filler's units and settings are gone
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: absent
+  loop:
+    - .config/systemd/user/timers.target.wants/lagrange-filler.timer
+    - .config/systemd/user/lagrange-filler.timer
+    - .config/systemd/user/lagrange-filler.service
+    - .config/systemd/user/lagrange-filler.slice
+    - .config/lagrange/filler.env
+  when: not (lagrange_acct_filler | bool)
+  register: lagrange_acct_filler_gone
+
+- name: The user manager reads the filler's units and runs its timer, or stops it on a host that is not a check host
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - "{{ 'systemctl --user daemon-reload && systemctl --user enable --now lagrange-filler.timer' if (lagrange_acct_filler | bool) else 'systemctl --user stop lagrange-filler.timer 2>/dev/null; systemctl --user daemon-reload' }}"
+  when: lagrange_acct_filler_units is changed or lagrange_acct_filler_wants is changed or lagrange_acct_filler_gone is changed
+  changed_when: true

@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-881 the watch rebuilds the runner's own local-only commits on the mirror and keeps the old tip; coding-loop/FR-882 a run started during a divergence takes the upstream; coding-loop/FR-883 a divergence the watch cannot heal is one person item with its age, closed once healed
 defmodule Lagrange.Loop.HealDivergedBaseTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
   import ExUnit.CaptureIO
 
@@ -12,10 +12,11 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
 
   def valid(_root, _change), do: :ok
 
-  # The loop's checkout `root` on `main`, tracking `origin/main` of a bare
-  # mirror, and a person's clone of the mirror that lands upstream commits.
+  # The loop's checkout `root` on `main` with `push: true` (`coding-loop/FR-1644`),
+  # tracking `origin/main` of a bare mirror, and a person's clone of the
+  # mirror that lands upstream commits.
   defp world(dir) do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}}, config: "[push: true]")
     mirror = Path.join(dir, "mirror.git")
     person = Path.join(dir, "person")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
@@ -40,7 +41,7 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
     git!(dir, ["rev-parse", "HEAD"])
   end
 
-  defp runner!(w, path), do: commit!(w.root, path, "work on #{path}\n\nChange: c")
+  defp runner!(w, path), do: commit!(w.root, path, "work on #{path}\n\nChange: c\nLoop-Run: r1")
 
   defp person_local!(w, path),
     do:
@@ -178,7 +179,7 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
   test "coding-loop/FR-883/S1 a runner commit that conflicts keeps the base and asks the person",
        %{dir: dir} do
     w = world(dir)
-    local = commit!(w.root, "lib/same.ex", "work on lib/same.ex\n\nChange: c")
+    local = runner!(w, "lib/same.ex")
     git!(w.person, ["pull", "-q", "--ff-only"])
     write!(w.person, "lib/same.ex", "other\n")
     git!(w.person, ["add", "-A"])

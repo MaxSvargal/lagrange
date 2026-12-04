@@ -133,8 +133,6 @@ defmodule Lagrange.Mailer.UnisenderGo do
   defp maybe_put(map, _key, ""), do: map
   defp maybe_put(map, key, value), do: Map.put(map, key, value)
 
-  # --- the response, which is where the requirement lives ---------------------
-
   defp interpret({:ok, 200, _headers, payload}, %Email{} = email) do
     case Json.decode_object(payload) do
       {:ok, %{"status" => "error"} = decoded} ->

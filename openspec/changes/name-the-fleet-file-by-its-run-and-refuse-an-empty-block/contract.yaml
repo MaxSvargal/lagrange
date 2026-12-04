@@ -7,18 +7,18 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-544/S1
+  - id: deployment/FR-1518/S1
     test: test/host_fleet_vars_file_test.exs
     app: lagrange_host
-  - id: deployment/FR-544/S2
+  - id: deployment/FR-1518/S2
     test: test/host_fleet_vars_file_test.exs
     app: lagrange_host
-  - id: deployment/FR-544/S3
+  - id: deployment/FR-1518/S3
     test: test/host_fleet_vars_file_test.exs
     app: lagrange_host
-  - id: deployment/FR-545/S1
+  - id: deployment/FR-1519/S1
     test: test/host_fleet_vars_file_test.exs
     app: lagrange_host
-  - id: deployment/FR-545/S2
+  - id: deployment/FR-1519/S2
     test: test/host_fleet_vars_file_test.exs
     app: lagrange_host

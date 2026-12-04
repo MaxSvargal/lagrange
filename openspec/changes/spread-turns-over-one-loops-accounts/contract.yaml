@@ -80,19 +80,19 @@ scenarios:
     test: test/loop_host_pool_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S1
-    test: test/host_probe_loop_ready_test.exs
+    test: test/host_probe_loop_rows_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S2
-    test: test/host_probe_loop_ready_test.exs
+    test: test/host_probe_loop_rows_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S3
-    test: test/host_probe_loop_ready_test.exs
+    test: test/host_probe_loop_rows_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S4
-    test: test/host_probe_loop_facilities_test.exs
+    test: test/host_probe_loop_accounts_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S5
-    test: test/host_probe_loop_facilities_test.exs
+    test: test/host_probe_loop_accounts_test.exs
     app: lagrange_host
   - id: deployment/FR-262/S3
     test: test/loop_host_prepush_test.exs
@@ -116,7 +116,7 @@ scenarios:
     test: test/loop_host_pool_test.exs
     app: lagrange_host
   - id: deployment/FR-251/S6
-    test: test/host_probe_loop_facilities_test.exs
+    test: test/host_probe_loop_accounts_test.exs
     app: lagrange_host
   - id: coding-loop/FR-140/S6
     test: test/host_profile_test.exs

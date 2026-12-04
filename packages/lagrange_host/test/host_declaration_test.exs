@@ -117,6 +117,7 @@ defmodule LagrangeHost.HostDeclarationTest do
 
     File.cd!(root, fn ->
       Mix.Tasks.Host.Converge.run(argv,
+        tools: fn _, _ -> :ok end,
         runner: runner,
         dirs: [LagrangeHost.package_roles() | dirs]
       )
@@ -193,8 +194,19 @@ defmodule LagrangeHost.HostDeclarationTest do
       assert post_tasks(play) == ["marker"]
       assert looped(play) == ~w(accounts storage platform escrow)
 
-      for role <- ~w(base access firewall databases backups),
+      for role <- ~w(base access firewall databases),
           do: refute(role in imported(play), role)
+
+      %{"tasks" => [roles]} = play
+
+      assert [backups] =
+               for(
+                 %{"ansible.builtin.import_role" => %{"name" => "backups"} = role} <-
+                   roles["block"],
+                 do: role
+               )
+
+      refute Map.has_key?(backups, "tasks_from")
 
       refute Map.has_key?(derive(root), "group_vars/all/allocation.yml")
     end

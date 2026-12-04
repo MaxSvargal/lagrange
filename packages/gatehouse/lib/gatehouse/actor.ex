@@ -12,7 +12,7 @@ defmodule Gatehouse.Actor do
 
   @doc "The actor `GATEHOUSE_ACTOR` names."
   @spec current() :: t()
-  def current, do: parse(System.get_env("GATEHOUSE_ACTOR"))
+  def current, do: parse(Gatehouse.Config.env("GATEHOUSE_ACTOR"))
 
   @doc false
   @spec parse(String.t() | nil) :: t()
@@ -34,8 +34,6 @@ defmodule Gatehouse.Actor do
     |> Enum.find(&(__MODULE__ in referenced(functions(&1))))
   end
 
-  # The modules a run function calls: a capture's own module, or an
-  # anonymous function's module and each module its compiled body names.
   defp callees(run) when is_function(run) do
     info = Function.info(run)
 
@@ -47,8 +45,6 @@ defmodule Gatehouse.Actor do
 
   defp callees(_run), do: []
 
-  # The compiled functions of `module` (named `name` when given), as
-  # `:beam_disasm` lists them; none when its code cannot be read.
   defp functions(module, name \\ nil) do
     with {:module, _} <- Code.ensure_loaded(module),
          path when is_list(path) <- :code.which(module),
@@ -59,7 +55,6 @@ defmodule Gatehouse.Actor do
     end
   end
 
-  # Each module the code calls or captures a function of.
   defp referenced(code), do: code |> refs([]) |> Enum.uniq()
 
   defp refs({:extfunc, module, _fun, _arity}, acc), do: [module | acc]

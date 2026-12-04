@@ -2,10 +2,12 @@
 [Unit]
 Description=Garage object store (loopback only)
 After=network.target
+RequiresMountsFor={{ lagrange_garage_home }}
 
 [Service]
 User=garage
 Group=garage
+Environment=RUST_LOG=warn
 ExecStart={{ lagrange_garage_bin }} -c {{ lagrange_garage_conf }} server
 Restart=on-failure
 NoNewPrivileges=true

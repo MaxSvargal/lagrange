@@ -1,0 +1,53 @@
+- name: Keyring directory
+  ansible.builtin.file:
+    path: "{{ lagrange_runner_keyring | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: The gitlab-runner signing key
+  ansible.builtin.shell:
+    cmd: set -o pipefail && curl -fsSL https://packages.gitlab.com/runner/gitlab-runner/gpgkey | gpg --dearmor > {{ lagrange_runner_keyring }} && chmod 0644 {{ lagrange_runner_keyring }}
+    creates: "{{ lagrange_runner_keyring }}"
+    executable: /bin/bash
+
+- name: The gitlab-runner apt source
+  ansible.builtin.copy:
+    dest: "{{ lagrange_runner_list }}"
+    content: "deb [signed-by={{ lagrange_runner_keyring }}] https://packages.gitlab.com/runner/gitlab-runner/ubuntu/ {{ ansible_facts['distribution_release'] }} main\n"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_runner_source
+
+- name: The apt index reflects the gitlab-runner source
+  ansible.builtin.apt:
+    update_cache: true
+  register: lagrange_runner_refresh
+  ignore_errors: true
+  when: lagrange_runner_source is changed
+
+- name: Warn, the package index of the gitlab-runner source was not refreshed
+  ansible.builtin.debug:
+    msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_runner_refresh.msg | default('') }}"
+  when: lagrange_runner_refresh is failed
+
+- name: Install gitlab-runner
+  ansible.builtin.apt:
+    name: gitlab-runner
+    state: present
+
+- name: The package's own gitlab-runner service is disabled
+  ansible.builtin.systemd_service:
+    name: gitlab-runner.service
+    enabled: false
+    state: stopped
+
+- name: Each runner, converged
+  ansible.builtin.include_tasks:
+    file: runner.yml
+    apply:
+      tags: [ci]
+  loop: "{{ lagrange_runners }}"
+  loop_control:
+    loop_var: lagrange_runner
+    label: "{{ lagrange_runner.name }}"

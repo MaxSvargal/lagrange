@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: approved
 level: process
-depends_on: [hand-the-orchestrator-to-a-fresh-session, record-agent-work-in-one-event-shape, learn-from-each-incident, learn-agent-practices-from-run-metrics, keep-loop-agents-silent-until-the-handoff, declare-every-rule-in-one-registry]
+depends_on: [hand-the-orchestrator-to-a-fresh-session, record-agent-work-in-one-event-shape, learn-from-each-incident, declare-every-rule-in-one-registry, union-merge-append-only-logs]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop

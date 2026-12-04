@@ -10,13 +10,13 @@ measurement; task 3.1 records the figures as `MEASURED`.
   files, and each task commit was refused by RESHER's commit-msg hook,
   which rejects Cyrillic subjects. The runner records a `task_started`
   event for each start
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1018`) and a
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1242`) and a
   `closed` event with the commit for each committed task
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2041`), so the gap
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2490`), so the gap
   was in the store all along. No rule reads it.
 - **Twelve Lagrange loops waited a day for a warm slot.** They sat in
   `Lagrange.Loop.Slot.wait/3`
-  (`packages/lagrange_loop/lib/lagrange/loop/slot.ex:96`) behind a pool
+  (`packages/lagrange_loop/lib/lagrange/loop/slot.ex:121`) behind a pool
   of 4 slots, at load 8 on 16 cores. Each loop's unit was alive.
 
 Every health rule the loop has reads activity, not output. The stall item

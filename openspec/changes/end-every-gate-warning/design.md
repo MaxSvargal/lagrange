@@ -103,8 +103,8 @@ The counts behind the rows:
 - `deprecations`: the three `@deprecated` delegates of
   `Lagrange.Hosting.Publish.MigrationClassifier`; Axonn still calls the
   module.
-- `registries`: queues 3 (`teardown.ex:161`, `:169`,
-  `tenant_worker.ex:64`), config 53.
+- `registries`: queues 3 (`teardown.ex:162`, `:169`,
+  `tenant_worker.ex:61`), config 53.
 - `person files`: 40 legacy markers, 10 files outside `person/`, 14
   `{person: machine}` with no file, in 33 changes.
 - `scr status`:

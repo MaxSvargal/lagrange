@@ -163,7 +163,6 @@ defmodule Lagrange.Config do
   @spec product_slug() :: String.t()
   def product_slug do
     product = get_env(:lagrange_kernel, :product)
-    # Keyed by what it derives from, since a test configures per process.
     key = {__MODULE__, :product_slug, product}
 
     case :persistent_term.get(key, nil) do
@@ -255,9 +254,6 @@ defmodule Lagrange.Config do
   defp application_of(nil), do: nil
   defp application_of(product), do: Application.get_application(product)
 
-  # An application stays out when it lists extensions a product chooses and the
-  # product registers none of them. With no `extensions` section, `nil` here, a
-  # product registers the `default:` ones, as `Lagrange.Platform.Application` runs them.
   defp participating?(app, registered) do
     listed = get_env(app, :lagrange_extensions, [])
     default = Keyword.get(listed, :default, [])

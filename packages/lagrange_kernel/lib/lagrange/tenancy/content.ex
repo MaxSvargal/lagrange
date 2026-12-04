@@ -31,6 +31,20 @@ defmodule Lagrange.Tenancy.Content do
   end
 
   @doc """
+  Tables the product offboards itself (`offboarding :product`,
+  `tenancy/FR-035`) among `entries`, with the reason their resource declared.
+  The removal and the export leave them out.
+  """
+  @spec product_offboarded([entry()]) :: %{String.t() => String.t()}
+  def product_offboarded(entries \\ resources()) do
+    for {resource, _key} <- entries,
+        {:ok, :product} <- [Lagrange.Resource.Info.tenant_content_offboarding(resource)],
+        {:ok, reason} <- [Lagrange.Resource.Info.tenant_content_offboarding_reason(resource)],
+        into: %{},
+        do: {table(resource), reason}
+  end
+
+  @doc """
   The removal's steps, leaf-first: `{resource, key, children}`, where
   `children` lists `{child, source_attribute}` for each resource removed with
   that one, leaf-first among themselves.
@@ -40,7 +54,14 @@ defmodule Lagrange.Tenancy.Content do
   """
   @spec order([entry()]) :: [step()]
   def order(entries) do
-    removed = for {resource, key} <- entries, not kept?(resource), do: {resource, key}
+    offboarded = product_offboarded(entries)
+
+    removed =
+      for {resource, key} <- entries,
+          not kept?(resource),
+          not Map.has_key?(offboarded, table(resource)),
+          do: {resource, key}
+
     keys = Map.new(removed)
     parents = Map.new(removed, fn {resource, _key} -> {resource, parent_link(resource, keys)} end)
 

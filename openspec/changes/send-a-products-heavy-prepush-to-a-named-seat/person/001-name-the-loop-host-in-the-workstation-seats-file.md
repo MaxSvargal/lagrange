@@ -1,3 +1,7 @@
+Recommended: yes, write the loop host's row as the seat `loop`
+Blast-radius: contained
+Command: none, then add a `Done: <YYYY-MM-DD> <who>` line here
+
 # Name the loop host in the workstation's seats file
 
 Only the owner holds the loop host's account and address, so only the owner

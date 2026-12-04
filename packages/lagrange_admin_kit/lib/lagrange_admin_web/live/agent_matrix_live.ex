@@ -38,7 +38,6 @@ defmodule LagrangeAdminWeb.AgentMatrixLive do
 
   defp plan_column(plan), do: %{id: "plan:#{plan}", label: "#{plan} plan", scope: %{plan: plan}}
 
-  # The tenants that have a current layer, by name; one column each.
   defp tenant_columns(operator) do
     ids =
       Lagrange.Engine.current_profile_layers!(
@@ -62,8 +61,6 @@ defmodule LagrangeAdminWeb.AgentMatrixLive do
     end
   end
 
-  # One context per column, every subject's layers read at once; then each
-  # cell is the pure resolve of its subject in that context.
   defp cells(subjects, columns) do
     for column <- columns,
         context = Loader.context(column.scope, nil),
@@ -81,14 +78,14 @@ defmodule LagrangeAdminWeb.AgentMatrixLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
       fluid?={true}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="agent-matrix" class="space-y-4">
         <.page_header title="Agents">
@@ -146,7 +143,7 @@ defmodule LagrangeAdminWeb.AgentMatrixLive do
           </table>
         </div>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

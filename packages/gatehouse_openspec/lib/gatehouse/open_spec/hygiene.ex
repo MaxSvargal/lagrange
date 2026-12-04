@@ -190,8 +190,6 @@ defmodule Gatehouse.OpenSpec.Hygiene do
     |> Enum.map(fn {at, n} -> {at, :anchor, "#{id}/S#{n}"} end)
   end
 
-  # Each requirement as `{heading_line, id_or_nil, scenario_heading_lines}`,
-  # outside fenced code.
   defp requirements(lines) do
     lines
     |> Enum.with_index()

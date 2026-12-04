@@ -31,6 +31,7 @@ defmodule LagrangeHost.HostConvergeLagrangeRefTest do
     File.cd!(root, fn ->
       try do
         Mix.Tasks.Host.Converge.run(argv,
+          tools: fn _, _ -> :ok end,
           runner: fn exe, args, opts ->
             send(test, {:ran, exe, args, opts})
             {"", 0}

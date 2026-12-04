@@ -1,12 +1,12 @@
 ## Context
 
 See proposal.md, Why. `Worktree.restore/2` is `cherry-pick --no-commit REF`
-then `reset -q` (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:233`).
+then `reset -q` (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:259`).
 `Worktree.keep/2` ends with `clean -fd`, so a file untracked at restore time
 was written after the keep: by a later task's session in the same worktree
 (stream worktrees are shared), or by a crashed turn. Two callers: the answer
-path `restore_kept/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:875`, a refusal there parks the run again
-with a `restore ...` reason) and the overflow continue path (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1861`,
+path `restore_kept/4` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1137`, a refusal there parks the run again
+with a `restore ...` reason) and the overflow continue path (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2607`,
 `:ok =` crashes the run on a refusal).
 
 ## Goals / Non-Goals

@@ -17,7 +17,7 @@ read only, 19:00 to 21:20 MSK; records in
   staging `mix gatehouse.run prepush --base main --json`, started by
   `Lagrange.Loop.Staging` in the scope unit
   `lagrange-gate-baf578f040ae-1795089938`
-  (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:340`). It was alive
+  (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:341`). It was alive
   6 h 15 min with 5 min 48 s of CPU, reparented to `systemd --user`. A green
   prepush takes about 13 minutes.
 
@@ -27,7 +27,7 @@ without a word:
 1. On `:busy` the queue keeps the ticket's last `waiting` text
    (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:585`, `admit_local/3`).
    The text named a load from an earlier pass, so the reader chased the load.
-2. `status/0` (`queue.ex:457`) lists only tickets as holders. A seat taken by
+2. `status/0` (`heavy_run/queue.ex:457`) lists only tickets as holders. A seat taken by
    `Gatehouse.HeavyRun.hold/3` (`packages/gatehouse/lib/gatehouse/heavy_run.ex:41`),
    the door of `mix gatehouse.run prepush`, `mix test.lanes` and Molecule
    (`testing/FR-935/S6`), is invisible there.

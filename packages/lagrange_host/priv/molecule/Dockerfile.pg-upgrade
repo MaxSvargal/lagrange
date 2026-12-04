@@ -11,7 +11,7 @@ ARG PGVECTOR_APT
 COPY tools.pin requirements.yml /tmp/ansible/
 RUN test -n "$POSTGRES_APT" && test -n "$PGVECTOR_APT" \
  && apt-get update -qq \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg pipx postgresql-common >/dev/null \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg jq pipx python3-apt postgresql-common >/dev/null \
  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql-17 postgresql-17-pgvector >/dev/null \
  && printf 'Package: /^postgresql-(client-)?18$/\nPin: version %s\nPin-Priority: 990\n\nPackage: postgresql-18-pgvector\nPin: version %s\nPin-Priority: 990\n' \

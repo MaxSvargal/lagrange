@@ -7,13 +7,13 @@ orchestrator). Two causes:
 
 - The workstation never saw 178. Its seats are the ones Lagrange's
   committed `.gatehouse.exs` names (`handback: [host: "dev1@130.17.17.61"]`,
-  `./.gatehouse.exs:229`). `run-loop-checks-on-a-check-host` adds a host seats
+  `./.gatehouse.exs:234`). `run-loop-checks-on-a-check-host` adds a host seats
   file, `/etc/lagrange/heavy-seats.exs` (`testing/FR-1437`), which a
   converge writes on a loop host, but nothing writes one on a workstation,
   and a workstation account cannot write under `/etc`.
 - On equal expected finish times `Gatehouse.HeavyRun.Route.decide/4` takes
   the local seat, then the first remote seat in the list
-  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:41`). A new seat
+  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:53`). A new seat
   estimated from the local duration (`testing/FR-1438`) ties with every
   other idle remote, so the first one listed, 130, wins over an idle 178.
 

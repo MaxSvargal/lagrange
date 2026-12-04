@@ -1,6 +1,5 @@
 {
   "name": "gatehouse-openspec",
-  "version": "0.2.0",
   "description": "Gates every commit with mix precommit, runs a test file after it is edited, and ships the OpenSpec workflow skills and the Lagrange loop orchestrator skill.",
   "license": "MIT",
   "keywords": [
@@ -10,6 +9,7 @@
   ],
   "skills": ["./usage-rules/skills/", "./priv/claude_plugin/skills/"],
   "hooks": "./priv/claude_plugin/hooks/hooks.json",
+  "agents": ["./priv/claude_plugin/agents/lagrange-orchestrator.md"],
   "author": {
     "name": "Gatehouse"
   }

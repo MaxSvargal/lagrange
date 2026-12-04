@@ -72,6 +72,30 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.RunPageTest do
   end
 
   @tag scenario: "admin-console/FR-010/S3"
+  test "a run with exactly 200 events shows all of them and no more button", ctx do
+    admitted = length(Lagrange.Engine.list_events_for_run!(ctx.run.id, scope: ctx.scope))
+
+    Ash.Seed.seed!(
+      Lagrange.Engine.RunEvent,
+      for(
+        seq <- (admitted + 1)..200//1,
+        do: %{
+          run_id: ctx.run.id,
+          tenant_id: ctx.run.tenant_id,
+          seq: seq,
+          kind: :plan,
+          payload: %{"n" => seq}
+        }
+      )
+    )
+
+    {:ok, view, _html} = live(ctx.conn, "/runs/#{ctx.run.id}")
+    render_async(view)
+    assert shown(view) == Enum.to_list(1..200)
+    refute has_element?(view, "#more-events")
+  end
+
+  @tag scenario: "admin-console/FR-010/S3"
   test "a long run's events come a page at a time", ctx do
     # Two full pages and one more: a page that re-read the last event shown
     # would come up one short, and the rest one page later. The run's

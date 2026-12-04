@@ -67,10 +67,22 @@ defmodule Gatehouse.StepOwnerTest do
 
   @tag scenario: "gates/FR-035/S1"
   test "the memory hold prints its red as a JSON line owned by a person" do
-    steps([{"registries", {:edit, "the registry above"}, :ok}])
+    runs = :atomics.new(1, [])
+
+    grows = fn _ ->
+      if :atomics.add_get(runs, 1, 1) > 1, do: Enum.sum(Enum.to_list(1..10_000_000))
+      :ok
+    end
+
+    Config.put_scoped(:step_owner_test_steps, [
+      %Step{name: "registries", fix: {:edit, "the registry above"}, run: grows}
+    ])
+
     Config.put_scoped(:step_owner_test_peaks, %{"registries" => 197 * @mib})
 
-    {rows, _output} = run_json()
+    {rows, output} = run_json()
+
+    assert output =~ "registries: over its memory bound; running it once alone"
 
     assert %{"status" => "failed", "owner" => "person", "fix" => fix, "findings" => findings} =
              last(rows, "registries")
@@ -79,6 +91,7 @@ defmodule Gatehouse.StepOwnerTest do
     message = Enum.map_join(findings, "\n", & &1["message"])
     assert message =~ "197 MB"
     assert message =~ "17 MB"
+    assert message =~ "run alone it peaked at"
   end
 
   @tag scenario: "gates/FR-035/S2"

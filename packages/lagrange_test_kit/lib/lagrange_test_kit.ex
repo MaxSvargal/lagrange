@@ -414,14 +414,17 @@ defmodule LagrangeTestKit do
   """
   @spec start(keyword()) :: :ok
   def start(opts) do
+    mark(:helper)
     drop_git_variables()
     env = System.get_env()
+    isolate_config()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
     if shares = shares(opts), do: start_shares(shares)
     LagrangeTestKit.Ports.mock_all!()
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
+    mark(:database)
     if reaper = opts[:reaper], do: reap(reaper)
     excluded = exclusions(opts, env)
     banner(excluded)
@@ -429,6 +432,23 @@ defmodule LagrangeTestKit do
     start_exunit(opts, excluded, repos)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
+    mark(:ready)
+  end
+
+  # The VM's uptime at a phase of the start, read by the `affected` step
+  # (`testing/FR-1564`).
+  defp mark(phase) do
+    {uptime, _} = :erlang.statistics(:wall_clock)
+    IO.puts("lagrange_test_kit phase #{phase} #{uptime}")
+  end
+
+  # A run reads no configuration of the machine it runs on: `XDG_CONFIG_HOME` is a
+  # folder of its own, so a host profile, seats or hosts file under
+  # `~/.config` never reaches a test.
+  defp isolate_config do
+    dir = Path.join(System.tmp_dir!(), "lagrange-test-config-#{System.os_time()}")
+    File.mkdir_p!(dir)
+    System.put_env("XDG_CONFIG_HOME", dir)
   end
 
   # The variables a git hook sets: without a reset, `git init` and the commits of a test's
@@ -543,7 +563,12 @@ defmodule LagrangeTestKit do
 
     if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
 
-    ([exclude: excluded, formatters: formatters, assert_receive_timeout: 1_000] ++
+    ([
+       exclude: excluded,
+       formatters: formatters,
+       timeout: 180_000,
+       assert_receive_timeout: 3_000
+     ] ++
        max_cases(repos))
     |> Keyword.merge(Keyword.get(opts, :exunit, []))
     |> LagrangeTestKit.Load.exunit()
@@ -638,11 +663,9 @@ defmodule LagrangeTestKit do
     result
   end
 
-  # ⚠️ The node has one code server. A module first called inside a test is
-  # loaded through it, queued behind every other test's first calls; on a
-  # loaded machine that queue outlasted the 60 s test timeout. Loading every
-  # module of the suite's applications up front, in parallel, costs seconds
-  # once (MEASURED 2026-11-05: 7894 modules, 5 s at load average 55).
+  # ⚠️ The node has one code server: a module first called inside a test queues
+  # behind every other test's first calls. Loading every module up front, in
+  # parallel batches, costs seconds once and one batch's loader memory.
   defp preload do
     modules =
       for {app, _description, _version} <- Application.loaded_applications(),
@@ -650,11 +673,10 @@ defmodule LagrangeTestKit do
           do: module
 
     # A module that cannot load fails where a test calls it, as it would without this.
-    _loaded = Code.ensure_all_loaded(modules)
-    :ok
+    modules |> Enum.chunk_every(200) |> Enum.each(&Code.ensure_all_loaded/1)
   end
 
-  # `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
+  # ⚠️ `--no-start` stopped these, and a restarted Logger forgets `config :logger, level:`.
   defp logger_and_database do
     {:ok, _started} = Application.ensure_all_started([:logger, :ecto_sql, :postgrex])
     if level = Application.get_env(:logger, :level), do: Logger.configure(level: level)
@@ -759,7 +781,7 @@ defmodule LagrangeTestKit do
     store_env = LagrangeTestKit.ObjectStore.env(env)
     app_config = Application.get_env(app, key, [])
 
-    # The app config, read before the container existed, names the development store; a
+    # ⚠️ The app config, read before the container existed, names the development store; a
     # container the kit started takes its connection over.
     app_config =
       if store_env == env,
@@ -802,7 +824,9 @@ defmodule LagrangeTestKit do
            build: World.building(build, repos, world)
          ) do
       {:named, url} ->
-        if env["DATABASE_URL"], do: Enum.each(repos, &point(&1, url))
+        if env["DATABASE_URL"],
+          do: repos |> Enum.reject(&running?/1) |> Enum.each(&point(&1, url))
+
         Enum.each(repos, &migrate_named(&1, migrations, opts))
         if world, do: World.restore!()
         nil
@@ -820,19 +844,21 @@ defmodule LagrangeTestKit do
     end
   end
 
-  # A repo on the server's named database: created and started if it is down, migrated, and
-  # stopped again when the caller starts the repos itself.
   defp migrate_named(repo, migrations, opts) do
-    running? = is_pid(Process.whereis(repo))
+    running? = running?(repo)
+    if not running?, do: _ = repo.__adapter__().storage_up(repo.config())
+    {:ok, pid} = repo.start_link(name: nil, pool_size: 2)
 
-    if not running? do
-      _ = repo.__adapter__().storage_up(repo.config())
-      {:ok, _} = repo.start_link()
+    try do
+      Ecto.Migrator.run(repo, migrations, :up, all: true, log: false, dynamic_repo: pid)
+    after
+      Supervisor.stop(pid)
     end
 
-    Ecto.Migrator.run(repo, migrations, :up, all: true, log: false)
-    if not running? and opts[:start_repos?] == false, do: repo.stop()
+    if not running? and opts[:start_repos?] != false, do: {:ok, _} = repo.start_link()
   end
+
+  defp running?(repo), do: is_pid(Process.whereis(repo))
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil

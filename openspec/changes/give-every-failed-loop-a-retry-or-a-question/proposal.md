@@ -21,8 +21,8 @@ Each path to a `failed` loop has its own rule, and the rules leave gaps:
 A crash classed `change`, a harness fault with no hold to lift (a turn
 timeout, a network error), and a loop whose retries ran out all end
 `failed` with no item and no retry. `Runner` returns `:failed` after a
-harness fault (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1555-1558`); the watch then counts the change as
-run for good (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1094`). A failed loop is the one outcome that can
+harness fault (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1853-1856`); the watch then counts the change as
+run for good (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1249`). A failed loop is the one outcome that can
 be silent forever.
 
 ## Evidence

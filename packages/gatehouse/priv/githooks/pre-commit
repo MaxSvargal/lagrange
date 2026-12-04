@@ -116,28 +116,38 @@ format_staged
 IFS=' 	
 '
 
-# testing/FR-1344: an agent's, runner's or orchestrator's commit is the gate.
-# The precommit steps judge the staged tree, the one this commit records,
-# with the actor; `mix gatehouse.run precommit --tree` runs them in this
-# checkout when its working tree is that tree, else in a shadow worktree at
-# it, and records the verdict. A red or `environment` end refuses the commit.
-# A person's commit runs no step. The gate runs in the commit's own top
+# testing/FR-1344: every commit is the gate. The precommit steps judge the
+# staged tree, the one this commit records; `mix gatehouse.run precommit
+# --tree` runs them in this checkout when its working tree is that tree,
+# else in a shadow worktree at it, and records the verdict. A red end
+# refuses the commit. An unjudged end refuses an actor's commit and lets a
+# person's through with a warning. The gate runs in the commit's own top
 # level, whatever repository the caller's session is in.
 # A commit made while a gate runs (GATEHOUSE_IN_HOOK set) runs no gate: a
 # step or a shadow that commits must never start another gate.
 [ -z "${GATEHOUSE_IN_HOOK:-}" ] || exit 0
 case "${GATEHOUSE_ACTOR:-}" in
-  agent | runner | orchestrator) ;;
-  *) exit 0 ;;
+  agent | runner | orchestrator) person="" ;;
+  *) person=1 ;;
 esac
 [ -f mix.exs ] && [ -f .gatehouse.exs ] || exit 0
+
+unjudged() {
+  if [ -n "$person" ]; then
+    printf '  pre-commit  the gate on tree %s %s; no verdict is recorded and the commit goes on, the push gate judges it (log %s)\n' "$short" "$1" "$log" >&2
+    exit 0
+  fi
+  printf '  pre-commit  the gate on tree %s %s; no verdict is recorded and the commit is refused (log %s)\n' "$short" "$1" "$log" >&2
+  "$fixes" pre_commit.gate_environment >&2
+  exit 75
+}
 
 tree=$(git write-tree)
 log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
 status=0
 (
   unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY
-  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS
+  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS MIX_ENV
   export GATEHOUSE_IN_HOOK=1
   exec mix gatehouse.run precommit --tree "$tree"
 ) >"$log" 2>&1 || status=$?
@@ -149,25 +159,15 @@ cat "$log" >&2
 short=$(printf '%s' "$tree" | cut -c1-12)
 record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
 if [ "$status" -eq 0 ] && ! elixir "$(dirname "$0")/verdict-green.exs" "$record" "$tree" >/dev/null 2>&1; then
-  printf '  pre-commit  the gate on tree %s exited 0 but recorded no green verdict (stopped by a signal?); the commit is refused (log %s)\n' "$short" "$log" >&2
-  "$fixes" pre_commit.gate_environment >&2
-  exit 75
+  unjudged "exited 0 but recorded no green verdict (stopped by a signal?)"
 fi
 
-if [ "$status" -eq 124 ] || [ "$status" -gt 128 ]; then
-  if [ "$status" -eq 124 ]; then why="timed out"; else why="was killed by signal $((status - 128))"; fi
-  printf '  pre-commit  the gate on tree %s %s; no verdict is recorded and the commit is refused (log %s)\n' "$short" "$why" "$log" >&2
-  "$fixes" pre_commit.gate_environment >&2
-  exit 75
-fi
+if [ "$status" -eq 124 ]; then unjudged "timed out"; fi
+if [ "$status" -gt 128 ]; then unjudged "was killed by signal $((status - 128))"; fi
 
 case $status in
   0) exit 0 ;;
-  75)
-    printf '  pre-commit  the gate on tree %s ended environment; no verdict is recorded (log %s)\n' "$short" "$log" >&2
-    "$fixes" pre_commit.gate_environment >&2
-    exit 75
-    ;;
+  75) unjudged "ended environment" ;;
   *)
     printf '  pre-commit  the gate on tree %s is red (exit %s); the commit is refused (log %s)\n' "$short" "$status" "$log" >&2
     "$fixes" pre_commit.gate_red >&2

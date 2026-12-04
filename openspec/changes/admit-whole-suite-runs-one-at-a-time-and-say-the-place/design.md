@@ -2,13 +2,13 @@
 
 Admission today has three doors. The lane-gate entry compares the five-minute
 load with a ceiling and answers 75
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:666-679`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:673-686`).
 `mix gatehouse.heavy` queues a heavy run and admits it first come, first
 served under the seat's ceiling
 (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex`, moduledoc). A light
 gate, `mix precommit`, takes a machine slot from the pool of
 `packages/gatehouse/priv/mix/gate_slot.exs` and no heavy seat. The approved
-changes `deployment/FR-533`, `deployment/FR-560` and `testing/FR-1490` move the
+changes `deployment/FR-533`, `deployment/FR-560` and `testing/FR-1526` move the
 first door's wait into the queue; none is built. This change adds what they
 leave out: the unit of admission is a whole-suite run, not a gate kind, and the
 client is told where it stands.
@@ -100,7 +100,7 @@ share, a selection is light as today.
 Place is the ticket's index among the queued tickets of its seat, plus one.
 The estimate is `Gatehouse.HeavyRun.Route.finish/4` for the local report, the
 same figure the router uses
-(`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:72`); with no duration
+(`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:73`); with no duration
 for the kind the line reads `estimate unknown`, never a number made up. The
 line is written to stderr, so a client that reads stdout is unchanged.
 
@@ -142,7 +142,7 @@ not the factor. Rejected: depending on `lagrange_test_kit`, because
   (`deployment/FR-533` to `FR-535`): the detached queue; this change adds the
   place line to its `queued N`.
 - Approved `admit-every-heavy-ticket-on-the-recorded-seat-count`
-  (`testing/FR-1490`): the seat count a ticket reads; this change sets it.
+  (`testing/FR-1526`): the seat count a ticket reads; this change sets it.
 - Approved `admit-every-gate-run-through-one-seat` (`gates/FR-056`, `FR-057`):
   the later single seat; unbuilt.
 - Approved `scale-test-waits-by-the-host-load` (`testing/FR-1484` to

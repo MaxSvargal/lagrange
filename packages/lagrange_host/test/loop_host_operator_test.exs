@@ -1,6 +1,6 @@
 defmodule LagrangeHost.LoopHostOperatorTest do
   @moduledoc """
-  `deployment/FR-550`: a loop operator account acts for the orchestrator's delegated
+  `deployment/FR-1521`: a loop operator account acts for the orchestrator's delegated
   agents through `lagrange-loopops` and `lagrange-as` only.
   """
   use ExUnit.Case, async: true
@@ -65,8 +65,8 @@ defmodule LagrangeHost.LoopHostOperatorTest do
     end
   end
 
-  describe "the loop command wrapper (deployment/FR-550)" do
-    @tag scenario: "deployment/FR-550/S2"
+  describe "the loop command wrapper (deployment/FR-1521)" do
+    @tag scenario: "deployment/FR-1521/S2"
     test "an allowed verb runs as the owner in its checkout with actor orchestrator", %{
       tmp_dir: dir
     } do
@@ -82,14 +82,14 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert rest == ~w(priority add-thing 4 --by orchestrator)
     end
 
-    @tag scenario: "deployment/FR-550/S2"
+    @tag scenario: "deployment/FR-1521/S2"
     test "status and inbox take no actor switch", %{tmp_dir: dir} do
       host = operator_host(dir)
       assert {_, 0} = loopops(host, ~w(lagrange status --json))
       assert Enum.take(called(host), -2) == ~w(status --json)
     end
 
-    @tag scenario: "deployment/FR-550/S2"
+    @tag scenario: "deployment/FR-1521/S2"
     test "a person-only command is refused, naming it and the actor, and nothing runs", %{
       tmp_dir: dir
     } do
@@ -104,7 +104,7 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert called(host) == []
     end
 
-    @tag scenario: "deployment/FR-550/S2"
+    @tag scenario: "deployment/FR-1521/S2"
     test "a caller's own --by is refused", %{tmp_dir: dir} do
       host = operator_host(dir)
       assert {out, 1} = loopops(host, ~w(lagrange answer 12 yes --by person))
@@ -146,7 +146,7 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert called(host) == []
     end
 
-    @tag scenario: "deployment/FR-550/S2"
+    @tag scenario: "deployment/FR-1521/S2"
     test "repair runs the owners helper over each loop root of the owner", %{tmp_dir: dir} do
       host = operator_host(dir)
       assert {_, 0} = loopops(host, ~w(repair))
@@ -154,11 +154,11 @@ defmodule LagrangeHost.LoopHostOperatorTest do
     end
   end
 
-  describe "the role's operator files (deployment/FR-550)" do
+  describe "the role's operator files (deployment/FR-1521)" do
     defp tasks(file), do: YamlElixir.read_from_file!(Path.join([@role, "tasks", file]))
     defp task(file, module), do: Enum.find(tasks(file), &is_map(&1[module]))
 
-    @tag scenario: "deployment/FR-550/S1"
+    @tag scenario: "deployment/FR-1521/S1"
     test "the sudoers lines are lagrange-as per listed account and the wrapper, never ALL" do
       lines =
         @role
@@ -179,7 +179,7 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert template =~ "{% for account in lagrange_loop_operator_as %}"
     end
 
-    @tag scenario: "deployment/FR-550/S1"
+    @tag scenario: "deployment/FR-1521/S1"
     test "the accounts it acts as come from the owner, the Claude account rows and the pool" do
       defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
       targets = defaults["lagrange_loop_operator_targets"]
@@ -198,7 +198,7 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert check["loop"] == "{{ lagrange_loop_operator_targets }}"
     end
 
-    @tag scenario: "deployment/FR-550/S3"
+    @tag scenario: "deployment/FR-1521/S3"
     test "the account joins the loop group with no key made, and authorized_keys comes from the var" do
       user = task("operator.yml", "ansible.builtin.user")["ansible.builtin.user"]
       assert user["groups"] == "{{ lagrange_loop_group }}"
@@ -216,10 +216,16 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert sudoers["ansible.builtin.template"]["validate"] =~ "visudo -cf"
     end
 
-    @tag scenario: "deployment/FR-550/S1"
+    @tag scenario: "deployment/FR-1521/S1"
     test "the role makes the operator only when named and removes its sudoers otherwise" do
       main = tasks("main.yml")
-      inc = Enum.find(main, &(&1["ansible.builtin.include_tasks"] == "operator.yml"))
+
+      inc =
+        Enum.find(
+          main,
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "operator.yml")
+        )
+
       assert inc["when"] =~ "lagrange_loop_operator | length > 0"
 
       off =

@@ -11,9 +11,9 @@ held-back lanes run in a second, recursive pass
 false, compile_lanes: :built`). A lane with no named failed tests, or with
 more than 10, is not rerun alone.
 
-The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:470`) prints "running: ...; waiting: ...; N
+The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:499`) prints "running: ...; waiting: ...; N
 idle cores (M owed)". It does not say why a lane waits. The pool's
-`room/3` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1526`) admits the first lane at once when none is
+`room/3` (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2106`) admits the first lane at once when none is
 held, so a wait with "running: none" comes from before admission: the
 selection, the shared build compile, a lane directory compile
 (`stop-unstartable-test-lanes-and-compile-each-directory-once`) or a build
@@ -30,7 +30,7 @@ MEASURED 2026-11-20, dev1 `~/loops/logs/prepush-*.log`, the 60 newest
 | cc96d169 | `operator_permissions_test.exs:67` | 242 s | 9 at 244 s, 14 at 182 s of the second pass |
 | b3ea9d09 | `package_test_loads_test.exs:55` (in 3 logs) | 423 s | not read |
 | da3592af | 5 `ops` tests of one lane | 681 s | not read |
-| f5bd96f0 | `suites_wait_test.exs:194` | 302 s | not read |
+| f5bd96f0 | `suites_wait_test.exs:202` | 302 s | not read |
 
 The second pass ran its held lanes with a "CPU over wall 6.4 cores, 254 s
 of idle cores beside waiting lanes" (`cc96d169`). The wall of the held
@@ -110,7 +110,7 @@ fix is a follow-up change, named in task 3.2.
 - `Gatehouse.Tests.StartOverhead`: considered for D5's phases. It measures
   a lane's own start, after admission, so it does not cover the time
   before the first lane; D5 adds marks before it and leaves it as is.
-- The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:470`): D5 extends its "waiting" part, the
+- The progress line (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:499`): D5 extends its "waiting" part, the
   rest stays.
 
 ## Enforcement

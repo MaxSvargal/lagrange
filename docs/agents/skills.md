@@ -117,7 +117,7 @@ only, not loop-engineering claims.
 | A loop incident | `agent-loop-safety` — did a control exist and fail, or not exist? |
 | A loop stalls repeatedly | `lagrange-orchestrator` playbooks, and the SCR route above |
 | Model or agent-tool upgrade | `agent-loop-safety` cost and runaway thresholds |
-| Provider pricing change | `lagrange-orchestrator` "Budget and pacing"; `loop:` in `.gatehouse.exs` |
+| Provider pricing change | `lagrange-orchestrator` `references/pacing.md`; `loop:` in `.gatehouse.exs` |
 | Quarterly | `ai-delivery-management/references/evidence-base.md` — newer editions of annual reports |
 
 **Known debt:** the skills have no evals; their triggering is untested. These

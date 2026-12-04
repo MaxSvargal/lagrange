@@ -37,13 +37,18 @@
        "a real scenario takes its turn where Gatehouse is loaded; a product has Gatehouse only " <>
          "in dev and test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_host/lib/mix/tasks/host.deploy.ex" =>
-      {[Gatehouse.Lessons],
-       "a deploy's outcome reaches the lessons journal where Gatehouse is loaded; a product " <>
-         "has Gatehouse only in dev and test, so a dependency here would diverge from its `only:`"},
+      {[Gatehouse.Events, Gatehouse.Lessons],
+       "a deploy's outcome reaches the lessons journal and its `deploy_run` events where " <>
+         "Gatehouse is loaded; a product has Gatehouse only in dev and test, so a dependency " <>
+         "here would diverge from its `only:`"},
     "packages/lagrange_host/lib/mix/tasks/host.rehearse.ex" =>
       {[Gatehouse.HeavyRun],
        "a fixture rehearsal takes its turn where Gatehouse is loaded, as a scenario does; " <>
          "a product has Gatehouse only in dev and test, so a dependency here would diverge"},
+    "packages/lagrange_kernel/lib/lagrange/platform_release_template.ex" =>
+      {[Gatehouse.StaleDependents],
+       "the test template marks its stale dependency builds where Gatehouse is loaded; the " <>
+         "kernel has Gatehouse only in test, so a dependency here would diverge from its `only:`"},
     "packages/lagrange_test_kit/lib/lagrange_test_kit.ex" =>
       {[Lagrange.Platform.Standalone, Lagrange.Platform.Suite],
        "start_platform/1 and migration_paths/0 run in a suite on the kernel; the kernel's " <>
@@ -64,6 +69,7 @@
          Lagrange.Engine.Run.Request.Refused,
          Lagrange.Engine.RunWorkspace,
          Lagrange.Engine.StageProducts,
+         Lagrange.Engine.Workers.RunReconcileWorker,
          Lagrange.Engine.Workers.StageWorker,
          LagrangeWeb.Hooks,
          LagrangeWeb.Router,
@@ -133,10 +139,64 @@
          Lagrange.Storage.Filesystem
        ],
        "an upgrader's table of config keys a product held; nothing calls these, and the " <>
-         "kernel sits below the packages that define them"}
+         "kernel sits below the packages that define them"},
+    "packages/gatehouse/lib/gatehouse/config.ex" =>
+      {[LagrangeTestKit.ExtensionPointCase],
+       "a settings point's `contract_test:` names the case a contributor runs " <>
+         "(`platform/FR-267`); nothing here calls it, and the test kit depends on Gatehouse, " <>
+         "so a dependency here would be a cycle"},
+    "packages/gatehouse/lib/gatehouse/tier.ex" =>
+      {[Lagrange.Extension],
+       "the contract version is read where `lagrange_resource` is loaded; Gatehouse runs in " <>
+         "products without Lagrange packages, so a dependency here would add one to each"},
+    "packages/lagrange_gen/lib/lagrange_gen/gate_defaults.ex" =>
+      {[
+         Lagrange.Engine.StageRunner,
+         Lagrange.Engine.StageSupervisor,
+         Lagrange.Http,
+         Lagrange.Owner
+       ],
+       "a product's gate rows name the modules its source rules check, each only when its " <>
+         "dependencies hold the package that defines it (`gates/FR-067`); nothing here calls " <>
+         "them, and the generator sits below the kernel and engine that define most of them"},
+    "packages/lagrange_host/lib/lagrange_host/platform.ex" =>
+      {[Gatehouse.Estate],
+       "the estate is read where Gatehouse is loaded, through `apply/3` as " <>
+         "`Gatehouse.HeavyRun` is; a product has Gatehouse only in dev and test, so a " <>
+         "dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/mix/tasks/lagrange.platform.ex" =>
+      {[Gatehouse.Estate],
+       "the estate is located where Gatehouse is loaded, through `apply/3` as " <>
+         "`Gatehouse.HeavyRun` is; a product has Gatehouse only in dev and test, so a " <>
+         "dependency here would diverge from its `only:`"},
+    "packages/lagrange_host/lib/lagrange_host/playbook.ex" =>
+      {[LagrangeTestKit.ExtensionPointCase],
+       "a manifest point's `contract_test:` names the case a contributor runs " <>
+         "(`platform/FR-267`); nothing here calls it, and `lagrange_host` has the test kit " <>
+         "only in test"},
+    "packages/lagrange_kernel/lib/lagrange/tenancy/lifecycle.ex" =>
+      {[LagrangeTestKit.ExtensionPointCase],
+       "the participants point's `contract_test:` names the case a contributor runs " <>
+         "(`platform/FR-267`); nothing here calls it, and the kernel has the test kit only " <>
+         "in test"},
+    "packages/lagrange_resource/lib/lagrange/extension.ex" =>
+      {[LagrangeTestKit.ExtensionPointCase],
+       "each callback point's `contract_test:` names the case a contributor runs " <>
+         "(`platform/FR-267`); nothing here calls it, and this package has the test kit " <>
+         "only in test"},
+    "packages/lagrange_test_kit/lib/lagrange_test_kit/extension_point_case.ex" =>
+      {[Lagrange.Extension.Points],
+       "the case gathers a contribution in the owning package's suite, where " <>
+         "`lagrange_resource` is loaded; that package's tests depend on this one, so a " <>
+         "dependency back would be a cycle"},
+    "packages/lagrange_test_kit/lib/lagrange_test_kit/tenant_content.ex" =>
+      {[Lagrange.Config, Lagrange.Tenancy.Lifecycle],
+       "assert_declared/1 runs in a suite on the kernel; the kernel's tests depend on this " <>
+         "package, so a dependency back would be a cycle"}
   },
   layers: [
     library: [
+      "packages/lagrange_boundary/",
       "packages/lagrange_resource/",
       "packages/live_optimistic/",
       "packages/lagrange_site/",
@@ -146,6 +206,7 @@
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",
+      "packages/gatehouse_seat/",
       "packages/gatehouse_openspec/",
       "packages/lagrange_loop/"
     ],

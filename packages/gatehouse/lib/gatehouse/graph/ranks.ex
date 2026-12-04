@@ -94,8 +94,6 @@ defmodule Gatehouse.Graph.Ranks do
     end
   end
 
-  # Each component one above the highest rank among the contexts it names
-  # outside itself, a hand-ranked context counting at its own rank.
   defp rank_components(components, names_of, hand) do
     Enum.reduce(components, %{}, fn component, ranks ->
       named =

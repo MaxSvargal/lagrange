@@ -6,7 +6,7 @@ RESHER's tenant isolation tests run several named reads per resource (`resher@57
 
 ## What Changes
 
-- `skip:` also takes `{{resource, action}, reason}`: that action is listed as skipped with the reason, and every other action of the resource is still proven (`testing/FR-1538`).
+- `skip:` also takes `{{resource, action}, reason}`: that action is listed as skipped with the reason, and every other action of the resource is still proven (`testing/FR-1638`).
 - A `{resource, reason}` entry keeps its meaning.
 
 ## Non-Goals
@@ -22,7 +22,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1538` added.
+- `testing`: `testing/FR-1638` added.
 
 ## Impact
 

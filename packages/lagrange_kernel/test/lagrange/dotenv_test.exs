@@ -1,10 +1,11 @@
 defmodule Lagrange.DotenvTest do
-  @moduledoc "The development variables-file loader a product's `config.exs` imports (`platform/FR-227`)."
+  @moduledoc "The development variables-file loader a product's `config.exs` imports (`platform/FR-227`, `platform/FR-337`)."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @dotenv Path.expand("../../priv/config/dotenv.exs", __DIR__)
+  @loader Path.expand("../../priv/config/dotenv_load.exs", __DIR__)
   @key "LAGRANGE_AI_ANTHROPIC_KEY"
   @env_file "." <> "env"
 
@@ -26,6 +27,22 @@ defmodule Lagrange.DotenvTest do
     assert read(worktree, :dev, nil) == "own"
   end
 
+  @tag scenario: "platform/FR-337/S1"
+  @tag subject: "platform/FR-337/S1/a-test-run-does-not-see-the-env-file"
+  test "a test run reads no variable from the file and keeps a shell-set one", %{tmp_dir: tmp} do
+    worktree = checkout(tmp, "from-main")
+    assert read(worktree, :test, nil) == ""
+    assert read(worktree, :test, "exported") == "exported"
+  end
+
+  @tag scenario: "platform/FR-337/S2"
+  @tag subject: "platform/FR-337/S2/a-live-run-loads-the-file-itself"
+  test "the loader sets the file's variables and keeps a set one", %{tmp_dir: tmp} do
+    worktree = checkout(tmp, "from-main")
+    assert load(worktree, nil) == "from-main"
+    assert load(worktree, "exported") == "exported"
+  end
+
   defp checkout(tmp, value) do
     main = Path.join(tmp, "main")
     worktree = Path.join([main, "trees", "wt", "apps", "one"])
@@ -35,6 +52,17 @@ defmodule Lagrange.DotenvTest do
     File.write!(Path.join(main, @env_file), "# comment\n\n#{@key}=\"#{value}\"\n")
     File.write!(Path.join([main, "trees", "wt", ".git"]), "gitdir: #{gitdir}\n")
     worktree
+  end
+
+  defp load(dir, set) do
+    script =
+      "{load, _} = Code.eval_file(#{inspect(@loader)}); load.(); " <>
+        "IO.write(System.get_env(#{inspect(@key)}, \"\"))"
+
+    {out, 0} =
+      System.cmd("elixir", ["-e", script], cd: dir, env: [{@key, set}], stderr_to_stdout: true)
+
+    out
   end
 
   defp read(dir, env, set) do

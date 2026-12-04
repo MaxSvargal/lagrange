@@ -2,7 +2,7 @@
 
 The owner asked on 2026-11-24 for "proposals to automate platform processes, make work with the platform faster and more efficient". The orchestrator met this by hand: a landing train copied `deps/` from a warm checkout, merged a branch that raised ash in `mix.lock` (3.37.2 to 3.38.0, the advisory bump of `ashcve-lg-1124`), and the train's `mix gatehouse.openspec.check` died with `Unchecked dependencies for environment test: * ash (Hex package) lock mismatch: the dependency is out of date. To fetch locked version run "mix deps.get"` and `** (Mix) Can't continue due to errors on dependencies` (the output file `~/orch/train11-1124-check.log`, written 2026-11-24 08:44). The fix was one `mix deps.get`; finding out cost a failed run and a person's read of its log.
 
-`admit-only-ready-worktrees` (`coding-loop/FR-691`) is approved, its task 1.1 ticked, and built as `Lagrange.Loop.Ready` (`lagrange@61469e52a:packages/lagrange_loop/lib/lagrange/loop/ready.ex:28-34`). Its only caller is the gate run: `Gate.check/4` calls `Ready.check/2` for a local run (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:163-164`). A worktree that a train or a lane makes, or that a merge changes after it was made, never meets it.
+`admit-only-ready-worktrees` (`coding-loop/FR-691`) is approved, its task 1.1 ticked, and built as `Lagrange.Loop.Ready` (`lagrange@61469e52a:packages/lagrange_loop/lib/lagrange/loop/ready.ex:28-34`). Its only caller is the gate run: `Gate.check/4` calls `Ready.check/2` for a local run (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:172-173`). A worktree that a train or a lane makes, or that a merge changes after it was made, never meets it.
 
 ### Open changes matched
 

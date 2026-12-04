@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-451 each preparation of a checkout records one `prepared` event with its wall and CPU time, source and seed hit, written once its last step ended, and the CLI prints the median, 90th percentile and hit rate
 defmodule Lagrange.Loop.PreparedEventTest do
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   import ExUnit.CaptureIO
 
@@ -114,8 +114,8 @@ defmodule Lagrange.Loop.PreparedEventTest do
            } = report
 
     out =
-      File.cd!(root, fn ->
-        capture_io(fn -> Mix.Tasks.Lagrange.Loop.run(["prepared", "--days", "1"]) end)
+      capture_io(fn ->
+        Mix.Tasks.Lagrange.Loop.command(["prepared", "--days", "1"], root: root)
       end)
 
     assert out =~ "prepared: 10 in 1 days (cold 1, slot 9)"

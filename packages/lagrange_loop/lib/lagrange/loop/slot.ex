@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Slot do
   build's path and a build copied to a new path compiles again. A slot is
   held while `<n>.owner` names its holder, a loop's id, until the loop ends;
   a parked run's changes then stay under its kept ref, not in the slot
-  (`coding-loop/FR-587`). Takes are one at a
+  (`coding-loop/FR-587`), and `<n>.hold` names the process that took it
+  (`coding-loop/FR-836`). Takes and owner-checked returns are one at a
   time under `<pool>/take.lock`, a file holding the taker's OS pid. The file
   `<pool>/POOL` marks the directory as a pool, so `Gc` never removes a slot
   as a worktree.
@@ -84,9 +85,45 @@ defmodule Lagrange.Loop.Slot do
         do: String.trim(key)
   end
 
-  @doc "Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`."
-  @spec take(pool(), String.t()) :: {:ok, Path.t()} | :full
-  def take(pool, owner) do
+  @doc """
+  Runs `fun` under the take lock of the pool the slot at `path` belongs to,
+  so no take falls between what `fun` reads and what it changes
+  (`coding-loop/FR-835`): its result, or `{:error, :busy}` when the lock
+  stayed held through `:tries` waits of `:every_ms`.
+  """
+  @spec locked(Path.t(), (-> result), keyword()) :: result | {:error, :busy} when result: term()
+  def locked(path, fun, opts \\ []) do
+    lock = Path.join(Path.dirname(path), "take.lock")
+    locked(lock, fun, opts[:tries] || 300, opts[:every_ms] || 100)
+  end
+
+  defp locked(lock, fun, tries, every_ms) do
+    case Warm.take_lock(lock) do
+      :ok ->
+        try do
+          fun.()
+        after
+          File.rm(lock)
+        end
+
+      :busy when tries > 0 ->
+        Process.sleep(every_ms)
+        locked(lock, fun, tries - 1, every_ms)
+
+      :busy ->
+        {:error, :busy}
+    end
+  end
+
+  @doc """
+  Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`. With
+  `:reclaim`, `fn path, holder -> boolean end`, a held slot is taken when the
+  function returned it to the pool (`coding-loop/FR-1505`).
+  """
+  @spec take(pool(), String.t(), keyword()) :: {:ok, Path.t()} | :full
+  def take(pool, owner, opts \\ []) do
+    reclaim = opts[:reclaim] || fn _path, _holder -> false end
+
     File.mkdir_p!(pool.dir)
     File.write!(Path.join(pool.dir, @marker), "")
     lock = Path.join(pool.dir, "take.lock")
@@ -97,8 +134,11 @@ defmodule Lagrange.Loop.Slot do
           Enum.find_value(1..pool.size, :full, fn n ->
             path = path(pool, n)
 
-            if owner(path) == nil do
+            holder = owner(path)
+
+            if holder == nil or reclaim.(path, holder) do
               File.write!(path <> ".owner", owner)
+              hold(path)
               {:ok, path}
             end
           end)
@@ -112,35 +152,100 @@ defmodule Lagrange.Loop.Slot do
   end
 
   @doc """
+  Writes the hold file of the slot at `path` (`coding-loop/FR-836`): the OS
+  pid `pid`, this process's by default, and its start time as `ps` prints it.
+  """
+  @spec hold(Path.t(), String.t()) :: :ok
+  def hold(path, pid \\ System.pid()), do: File.write!(path <> ".hold", "#{pid} #{started(pid)}")
+
+  @doc """
+  Whether the slot at `path` is held by a live taker (`coding-loop/FR-837`):
+  the pid its hold file names exists and started at the recorded time, read
+  with `ps -p`, which sees every account's processes, never from a
+  process's cwd.
+  """
+  @spec live?(Path.t()) :: boolean()
+  def live?(path) do
+    with {:ok, text} <- File.read(path <> ".hold"),
+         [pid | start] <- String.split(text),
+         [_ | _] <- start,
+         now when is_binary(now) <- started(pid) do
+      now == Enum.join(start, " ")
+    else
+      _ -> false
+    end
+  end
+
+  defp started(pid) do
+    with {_, ""} <- Integer.parse(pid),
+         {out, 0} <-
+           System.cmd("ps", ["-o", "lstart=", "-p", pid],
+             env: [{"LC_ALL", "C"}, {"TZ", "UTC"}],
+             stderr_to_stdout: true
+           ),
+         [_ | _] = words <- String.split(out) do
+      Enum.join(words, " ")
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
   Takes a slot of `pool` for `owner`, waiting while the pool is full: the
   loop waits in line and adds no worktree of its own (`coding-loop/FR-586`).
   `:waiting` runs when it first waits and again each time the holders
   change: `fn holders -> any end` gets `held/1` of the pool, `fn -> any end`
-  nothing. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
+  nothing. `:started`, `fn holders -> any end`, runs once when it first
+  waits, and `:taken`, `fn waited_ms -> any end`, when it takes a slot after
+  waiting. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
+  `:pool_now`, `fn -> pool | {:error, reason} end`, reads the pool again
+  before each try (`coding-loop/FR-589`); on an error the wait keeps the
+  last pool and writes one `warning:` line. `:reclaim` is `take/3`'s.
   `:sleep`, `:every_ms` and `:clock` (milliseconds) pace the wait.
   """
   @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, :timeout}
   def wait(pool, owner, opts \\ []) do
     clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
-    deadline = if ms = opts[:deadline_ms], do: clock.() + ms
-    wait(pool, owner, Keyword.put(opts, :clock, clock), deadline, nil)
+    start = clock.()
+    deadline = if ms = opts[:deadline_ms], do: start + ms
+    w = %{deadline: deadline, start: start, seen: nil, warned: false}
+    wait(pool, owner, Keyword.put(opts, :clock, clock), w)
   end
 
-  defp wait(pool, owner, opts, deadline, seen) do
-    case take(pool, owner) do
+  defp wait(pool, owner, opts, w) do
+    {pool, w} = current(pool, opts[:pool_now], w)
+
+    case take(pool, owner, Keyword.take(opts, [:reclaim])) do
       {:ok, path} ->
+        if w.seen && opts[:taken], do: opts[:taken].(opts[:clock].() - w.start)
         {:ok, path}
 
       :full ->
         holders = held(pool.dir)
-        if holders != seen, do: tell(opts[:waiting], holders)
+        if w.seen == nil && opts[:started], do: opts[:started].(holders)
+        if holders != w.seen, do: tell(opts[:waiting], holders)
 
-        if deadline && opts[:clock].() >= deadline do
+        if w.deadline && opts[:clock].() >= w.deadline do
           {:error, :timeout}
         else
           (opts[:sleep] || (&Process.sleep/1)).(opts[:every_ms] || @every_ms)
-          wait(pool, owner, opts, deadline, holders)
+          wait(pool, owner, opts, %{w | seen: holders})
         end
+    end
+  end
+
+  defp current(pool, nil, w), do: {pool, w}
+
+  defp current(pool, reader, w) do
+    case reader.() do
+      %{dir: _, size: _} = now ->
+        {now, w}
+
+      {:error, reason} ->
+        if not w.warned,
+          do: IO.puts(:stderr, "warning: the slot wait keeps #{pool.size} slots: #{reason}")
+
+        {pool, %{w | warned: true}}
     end
   end
 
@@ -157,21 +262,85 @@ defmodule Lagrange.Loop.Slot do
   removed too (`own_build/2`): `:ok`, or `{:error, {:dirty, status}}` when
   `git status` is not clean. Option `:uid` is the account the trees must be
   owned by (this process's).
+
+  First every process whose working directory lies inside the slot, left
+  by a loop that ended, is stopped: TERM, then KILL 2 s on
+  (`coding-loop/FR-1952`). A host without `/proc` skips the stop. A clean
+  that still fails stops them again and cleans once more.
   """
   @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}
   def switch(repo, path, how, opts \\ []) do
     from = from(how)
+    stop_inside(path)
 
     with :ok <- place(repo, path, from),
          {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
          {:ok, _} <- Git.run(path, switch_args(how)),
-         {:ok, _} <- Git.run(path, ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]),
+         {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
       own_build(path, Keyword.get_lazy(opts, :uid, &uid/0))
       :ok
     else
       {:ok, status} -> {:error, {:dirty, status}}
       {:error, _} = error -> error
+    end
+  end
+
+  @clean ["clean", "-q", "-ffdx", "-e", "deps/", "-e", "_build/"]
+
+  defp clean(path) do
+    with {:error, _} <- Git.run(path, @clean) do
+      stop_inside(path)
+      Git.run(path, @clean)
+    end
+  end
+
+  @stop_grace_ms 2_000
+  @stop_poll_ms 100
+
+  defp stop_inside(path) do
+    case inside(Path.expand(path)) do
+      [] ->
+        :ok
+
+      pids ->
+        System.cmd("kill", ["-s", "TERM" | pids], stderr_to_stdout: true)
+        left = await_gone(pids, @stop_grace_ms)
+        if left != [], do: System.cmd("kill", ["-s", "KILL" | left], stderr_to_stdout: true)
+
+        Logger.info(
+          "slot #{path}: stopped #{length(pids)} process(es) a loop left in it, #{length(left)} by KILL"
+        )
+    end
+  end
+
+  # ⚠️ A process whose directory was removed reads as `DIR (deleted)`.
+  defp inside(root) do
+    own = System.pid()
+
+    case File.ls("/proc") do
+      {:ok, names} ->
+        for name <- names,
+            name =~ ~r/^\d+$/,
+            name not in [own, "1"],
+            {:ok, cwd} <- [File.read_link("/proc/#{name}/cwd")],
+            cwd == root or String.starts_with?(cwd, root <> "/") or
+              String.starts_with?(cwd, root <> " "),
+            do: name
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp await_gone(pids, left_ms) do
+    alive = Enum.filter(pids, &match?({:ok, _}, File.read_link("/proc/#{&1}/cwd")))
+
+    if alive == [] or left_ms <= 0 do
+      alive
+    else
+      Process.sleep(@stop_poll_ms)
+      await_gone(alive, left_ms - @stop_poll_ms)
     end
   end
 
@@ -212,11 +381,14 @@ defmodule Lagrange.Loop.Slot do
 
   @doc """
   Holds the slot at `path` as broken, so no loop takes it until `Gc`
-  returns it: `switch/4` left it dirty with `status`.
+  returns it: `switch/4` left it dirty with `status`. Its branch is let go,
+  so another slot can take it.
   """
   @spec broken(Path.t(), String.t()) :: :ok
   def broken(path, status) do
     Logger.warning("slot #{path} released as broken, dirty after its clean:\n#{status}")
+    Git.run(path, ["switch", "-q", "--detach"])
+    File.rm(path <> ".hold")
     File.write!(path <> ".owner", "broken")
   end
 
@@ -356,6 +528,7 @@ defmodule Lagrange.Loop.Slot do
     if File.exists?(Path.join(path, ".git")),
       do: _ = Git.run(path, ["switch", "-q", "--discard-changes", "--detach", base])
 
+    File.rm(path <> ".hold")
     File.rm(path <> ".owner")
     :ok
   end

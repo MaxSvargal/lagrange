@@ -8,6 +8,7 @@
   ansible.builtin.apt:
     update_cache: true
     cache_valid_time: 3600
+  changed_when: false
   register: lagrange_wg_refresh
   ignore_errors: true
 

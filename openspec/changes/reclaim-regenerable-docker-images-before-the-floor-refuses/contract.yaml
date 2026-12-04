@@ -7,25 +7,25 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1502/S1
+  - id: testing/FR-1531/S1
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S2
+  - id: testing/FR-1531/S2
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S3
+  - id: testing/FR-1531/S3
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S4
+  - id: testing/FR-1531/S4
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S5
+  - id: testing/FR-1531/S5
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S6
+  - id: testing/FR-1531/S6
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
-  - id: testing/FR-1502/S7
+  - id: testing/FR-1531/S7
     test: packages/gatehouse/test/gatehouse/docker_reclaim_images_test.exs
     app: gatehouse
   - id: testing/FR-1503/S1

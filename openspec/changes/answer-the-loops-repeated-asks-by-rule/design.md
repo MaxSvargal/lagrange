@@ -4,7 +4,7 @@ See proposal.md, Why. The runner parks a task through `park_kept/6`
 (`runner.ex:1696`), which records a `waiting` verdict and the ask. Holds of
 a run live in `st.held` (`runner.ex:330-358`) and die with the run. The
 inbox groups waiting runs by change, task and `Spend.shape(ask)`
-(`inbox.ex:200`, `coding-loop/FR-313`) and withdraws the group's other runs
+(`inbox.ex:274`, `coding-loop/FR-313`) and withdraws the group's other runs
 when one is answered. `base_conflict/3` (`runner.ex:733-745`) already lists
 the conflicted paths and records them in a `base_conflict` event.
 `.gitattributes` declares `merge=bookkeeping` (`verification/FR-050`) and

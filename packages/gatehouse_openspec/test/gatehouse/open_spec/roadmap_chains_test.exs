@@ -101,16 +101,6 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
 
   @tag scenario: "verification/FR-1295/S3"
   test "verification/FR-1295/S3 a diff that raises a figure above its ceiling", %{tmp_dir: root} do
-    # The status task reads the person's actor from the OS environment.
-    actor = System.get_env("GATEHOUSE_ACTOR")
-    System.put_env("GATEHOUSE_ACTOR", "person")
-
-    on_exit(fn ->
-      if actor,
-        do: System.put_env("GATEHOUSE_ACTOR", actor),
-        else: System.delete_env("GATEHOUSE_ACTOR")
-    end)
-
     put(root, "ops/baselines/longest_chain.ceiling", "2\n")
     git_init(root)
     commit(root, "base")
@@ -130,8 +120,10 @@ defmodule Gatehouse.OpenSpec.RoadmapChainsTest do
     assert person.advisory
 
     output =
-      Gatehouse.Base.with_ref("main", fn ->
-        capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.Status.run([]) end)
+      Gatehouse.Config.with_scoped(:env, %{"GATEHOUSE_ACTOR" => "person"}, fn ->
+        Gatehouse.Base.with_ref("main", fn ->
+          capture_io(fn -> Mix.Tasks.Gatehouse.Openspec.Status.run([]) end)
+        end)
       end)
 
     assert output =~ "warning: " <> person.message

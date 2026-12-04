@@ -39,7 +39,7 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
                "quarantine"
              ]
 
-    assert names.(prepush) == names.(precommit) ++ ["test.affected"]
+    assert names.(prepush) == names.(precommit) ++ ["framework_pin", "test.affected"]
     assert section(config, "sobelow") =~ ~s(projects: ".")
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
@@ -71,5 +71,21 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
 
     assert {:ok, output} = Gatehouse.Gates.run_check(LagrangeGen.TestHygiene.Check, dir)
     assert output =~ "test/sleep_test.exs:3"
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Mix.Tasks.LagrangeGen.New/vendors-sibling-path-deps"
+  test "every package a vendored package names by a sibling path is vendored", %{tmp_dir: tmp} do
+    dir = Path.join(tmp, "shop")
+    Mix.Tasks.LagrangeGen.New.run([dir, "--render", "plain", "--app", "shop"])
+
+    named =
+      for mix <- Path.wildcard(Path.join(dir, "vendor/*/mix.exs")),
+          [_, name] <- Regex.scan(~r{path: "\.\./([a-z_]+)"}, File.read!(mix)),
+          uniq: true,
+          do: name
+
+    assert "gatehouse_seat" in named
+    assert Enum.reject(named, &File.regular?(Path.join([dir, "vendor", &1, "mix.exs"]))) == []
   end
 end

@@ -1,12 +1,32 @@
 - name: The memory floors fit in half of MemTotal
+  vars:
+    lagrange_floor_names: "{{ (lagrange_host_rows or [{'name': lagrange_product}]) | map(attribute='name') | list }}"
+    lagrange_floors: "{{ (lagrange_host_rows or [{'name': lagrange_product}]) | map(attribute='memory_min', default=lagrange_platform_min_mb) | map('int') | list }}"
   ansible.builtin.assert:
     that:
-      - (2 * ((lagrange_platform_min_mb | int) + (lagrange_platform_db_min_mb | int))) <= (lagrange_total_mb | int)
+      - (2 * ((lagrange_floors | sum) + (lagrange_platform_db_min_mb | int))) <= (lagrange_total_mb | int)
     fail_msg: >-
-      memory budget does not fit: floors platform_min={{ lagrange_platform_min_mb }}
-      + platform_db_min={{ lagrange_platform_db_min_mb }} exceed half of MemTotal {{ lagrange_total_mb }}MB
+      memory budget does not fit: 2 x ({{ lagrange_floor_names | zip(lagrange_floors) | map('join', '=') | join(' + ') }}
+      + database={{ lagrange_platform_db_min_mb }}) = {{ 2 * ((lagrange_floors | sum) + (lagrange_platform_db_min_mb | int)) }}MB
+      exceeds MemTotal {{ lagrange_total_mb }}MB
     quiet: true
   when: lagrange_total_mb is defined
+  ignore_errors: false
+  tags: [always]
+
+- name: Every product's database connections fit the platform cluster
+  vars:
+    lagrange_connection_names: "{{ (lagrange_host_rows or [{'name': lagrange_product}]) | map(attribute='name') | list }}"
+    lagrange_connections: "{{ (lagrange_host_rows or [{'name': lagrange_product}]) | map(attribute='db_connections', default=lagrange_host_db_connections) | map('int') | list }}"
+  ansible.builtin.assert:
+    that:
+      - (lagrange_connections | sum) + (lagrange_platform_reserved_connections | int) <= (lagrange_platform_max_connections | int)
+    fail_msg: >-
+      platform cluster connections do not fit: {{ lagrange_connection_names | zip(lagrange_connections) | map('join', '=') | join(' + ') }}
+      + reserved={{ lagrange_platform_reserved_connections }} = {{ (lagrange_connections | sum) + (lagrange_platform_reserved_connections | int) }}
+      exceeds max_connections {{ lagrange_platform_max_connections }}
+    quiet: true
+  when: lagrange_host_rows | length > 1
   ignore_errors: false
   tags: [always]
 
@@ -38,5 +58,7 @@
   ansible.builtin.include_role:
     name: "{{ item }}"
     tasks_from: preflight
+    apply:
+      tags: [databases, always]
   loop: "{{ lagrange_role_parts.databases | default([]) }}"
   tags: [always]

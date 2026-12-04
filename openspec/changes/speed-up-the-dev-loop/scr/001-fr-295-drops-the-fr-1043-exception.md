@@ -3,8 +3,6 @@
 
 Status: accepted
 
-Accepted 2026-11-24 by person (owner: apply all proposals)
-
 ## Trigger
 
 Signature: contradiction
@@ -110,6 +108,6 @@ Capabilities affected: testing
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: accept the request, not its stale block; accepted SCR-003 already rewrote FR-295 to build non-blocking products on a host after the landing, so only the testing/FR-1043 clause is added to that text and SCR-003's text stays.
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted with an amendment. The proposed block predates SCR-003 (accepted 2026-11-17), which withdrew the hook-started run, the printed last result and scenarios S5 to S7; restoring that block would undo SCR-003. Only the missing clause is applied: the current `testing/FR-295` block of `specs/testing/spec.md` now ends its non-blocking sentence with "except for a removed package that a product still names (`testing/FR-1043`)". Scenarios, contract and tasks are unchanged.

@@ -4,7 +4,7 @@
 files without a recorded pass (no flag), the files whose closure a diff
 reaches (`--since REF`), and the same from the base's fork (`--since-base`,
 `testing/FR-1374`, `testing/FR-1375`). Passes are recorded for every run
-the lanes start, whatever the selection (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`), keyed by the hash
+the lanes start, whatever the selection (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:251`), keyed by the hash
 of the test's closure and the environment fingerprint
 (`tie-a-recorded-test-pass-to-the-lane-environment`, approved). On the same
 tree the key is the same, so a pass from the first gate run is valid for the
@@ -50,10 +50,10 @@ pass)`.
 - `packages/gatehouse/lib/gatehouse/tests/affected.ex:22-29`: the switches;
   no flag combines a diff with the store.
 - `packages/gatehouse/lib/gatehouse/tests/affected.ex:263-282`: `choose/3`; only `{nil, _}` reads the store.
-- `packages/gatehouse/lib/gatehouse/tests/affected.ex:287-299`: `since_base/1` returns the fork diff or every test.
-- `packages/gatehouse/lib/gatehouse/tests/closure.ex:635-641`:
+- `packages/gatehouse/lib/gatehouse/tests/affected.ex:339-351`: `since_base/1` returns the fork diff or every test.
+- `packages/gatehouse/lib/gatehouse/tests/closure.ex:654-660`:
   `unpassed_in/3`, the filter to reuse.
-- `packages/gatehouse/lib/gatehouse/tests/lanes.ex:235`: every lane run gets
+- `packages/gatehouse/lib/gatehouse/tests/lanes.ex:251`: every lane run gets
   `GATEHOUSE_TEST_PASSES`, so diff runs record passes.
 - RESHER `220-rerun-only-unpassed-test-files-on-the-same-tree`, design.md
   Context and D3, MEASURED 2026-11-23 from

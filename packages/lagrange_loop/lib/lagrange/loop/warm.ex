@@ -282,9 +282,10 @@ defmodule Lagrange.Loop.Warm do
         "#{size} #{rel}\n"
       end
 
-    tmp = Path.join(seed, @complete <> ".tmp")
-    File.write!(tmp, ["key #{key}\nsource #{source}\n" | manifest])
-    File.rename!(tmp, Path.join(seed, @complete))
+    Gatehouse.AtomicFile.write!(
+      Path.join(seed, @complete),
+      ["key #{key}\nsource #{source}\n" | manifest]
+    )
   end
 
   # Every regular file and link under `dir`, relative, not following links.

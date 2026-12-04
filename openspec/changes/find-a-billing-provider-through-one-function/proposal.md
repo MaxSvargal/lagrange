@@ -6,12 +6,12 @@ Billing finds the payments provider for an id in six hand-written ways, and thei
 |---|---|---|
 | `chosen_provider/1` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:64-76` | nil id: the release default (`Payments.provider/0`); an id: `{:error, :payments_disabled}` |
 | `paying_provider/2` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:408-413` | the subscription's provider, else `chosen_provider(opts[:provider])` |
-| `charging_provider/1` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:588-594` | `LagrangePayments.Provider.fetch/1`, a listed provider even when not configured, else nil |
-| `provider_for/1` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:667-674` | `{:error, "the saved payment method is at ..., which is not set up"}` |
+| `charging_provider/1` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:582-588` | `LagrangePayments.Provider.fetch/1`, a listed provider even when not configured, else nil |
+| `provider_for/1` | `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:659-666` | `{:error, "the saved payment method is at ..., which is not set up"}` |
 | inline in `buy/4` | `credit_packs.ex:71-73` | the release default, even when an id was given |
 | `provider_name/1` | `billing.ex:501-508` | the id itself |
 
-So a credit-pack purchase with a provider id that is no longer offered goes to the release default, while a plan checkout with the same id is refused. Nothing in the code says whether that difference is meant. `offered_provider/1` has 10 call sites. `Payments.charge/4` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:146-160`) has none: `git grep -F 'Payments.charge('` over `*.ex` and `*.exs` finds nothing, and `packages/lagrange_billing/surface.baseline:4` already lists it as `dead`. Renewals call `provider.charge` through `LagrangePayments.Renewal.step` instead (`packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:650-665`).
+So a credit-pack purchase with a provider id that is no longer offered goes to the release default, while a plan checkout with the same id is refused. Nothing in the code says whether that difference is meant. `offered_provider/1` has 10 call sites. `Payments.charge/4` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:146-160`) has none: `git grep -F 'Payments.charge('` over `*.ex` and `*.exs` finds nothing, and `packages/lagrange_billing/surface.baseline:3` already lists it as `dead`. Renewals call `provider.charge` through `LagrangePayments.Renewal.step` instead (`packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:642-657`).
 
 ## What Changes
 

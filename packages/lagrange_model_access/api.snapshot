@@ -1,7 +1,9 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.ModelAccess.Cli.Driver.availability/0
+callback Lagrange.ModelAccess.Cli.Driver.availability/1
 callback Lagrange.ModelAccess.Cli.Driver.invoke/3
 callback Lagrange.ModelAccess.Cli.Driver.pre_launch_refusal?/1
+callback Lagrange.ModelAccess.Media.Filter.permit?/2
 callback Lagrange.Platform.Ports.Hosting.attach_holder/3
 callback Lagrange.Platform.Ports.Hosting.backfill_holders/2
 callback Lagrange.Platform.Ports.Hosting.create_environment/2
@@ -35,6 +37,7 @@ callback LagrangeMedia.Provider.parse_webhook/2
 callback LagrangeMedia.Provider.status/2
 callback LagrangeMedia.Provider.submit/2
 callback LagrangeMedia.Provider.verify_webhook/3
+event [:lagrange, :model_access, :media, :provider_left_out]
 fun Lagrange.ModelAccess.Api.prompt_version/1
 fun Lagrange.ModelAccess.Backend.availability/0
 fun Lagrange.ModelAccess.Backend.available/1
@@ -107,7 +110,9 @@ fun Lagrange.ModelAccess.Cli.Grants.mcp_config/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke_run/1
 fun Lagrange.ModelAccess.Cli.Grants.revoke_variant/1
+fun Lagrange.ModelAccess.Cli.Grants.serve/3
 fun Lagrange.ModelAccess.Cli.Grants.spend/2
+fun Lagrange.ModelAccess.Cli.Grants.token/0
 fun Lagrange.ModelAccess.Cli.Invoke.config/0
 fun Lagrange.ModelAccess.Cli.Invoke.credential_sources/0
 fun Lagrange.ModelAccess.Cli.Invoke.credentials_from_env/1
@@ -139,10 +144,12 @@ fun Lagrange.ModelAccess.Images.edit/3
 fun Lagrange.ModelAccess.Images.generate/2
 fun Lagrange.ModelAccess.Images.running_batches/1
 fun Lagrange.ModelAccess.Images.settings/1
-fun Lagrange.ModelAccess.Images.topic/1
+fun Lagrange.ModelAccess.Images.topic/2
 fun Lagrange.ModelAccess.Media.availability/1
 fun Lagrange.ModelAccess.Media.available?/1
 fun Lagrange.ModelAccess.Media.backend/1
+fun Lagrange.ModelAccess.Media.check_filter/0
+fun Lagrange.ModelAccess.Media.events/0
 fun Lagrange.ModelAccess.Media.finish/2
 fun Lagrange.ModelAccess.Media.poll/1
 fun Lagrange.ModelAccess.Media.poll_overdue/0
@@ -193,6 +200,7 @@ module Lagrange.ModelAccess.ImageModel
 module Lagrange.ModelAccess.Images
 module Lagrange.ModelAccess.Images.Gemini
 module Lagrange.ModelAccess.Media
+module Lagrange.ModelAccess.Media.Filter
 module Lagrange.ModelAccess.Pins
 module Lagrange.ModelAccess.Seed
 module Lagrange.ModelAccess.Tier

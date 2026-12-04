@@ -4,50 +4,19 @@ defmodule Lagrange.Storage.Filesystem do
   @moduledoc """
   Where one run's files live on this host (`022` FR-005).
 
-  ## What this is, and what it deliberately is not
+  It derives paths only: the signed-URL upload, the download and the
+  offboarding delete of FR-005 are not here. The delegated CLI's per-run home
+  is `<configured root>/<tenant_id>/<run_id>`.
 
-  The object store waits; `022`-FR-005's interface is implemented over the
-  local filesystem. This module is the **first slice of that
-  adapter and only the first slice**: it derives paths. The signed-URL upload,
-  the download and the offboarding delete that FR-005 also names are **not**
-  here, and nothing in this file should be read as claiming them.
+  ⚠️ The tenant is a path segment derived from the metering attribution; a
+  caller cannot hand in a path of its own.
 
-  The delegated CLI's per-run home is `<configured root>/<tenant_id>/<run_id>`,
-  and this adapter owns the derivation. The delegated CLI launch is its first caller.
-
-  ## ⚠️ The tenant is a path segment, not an argument
-
-  `Cli.Launch.port_options/3` raises without a
-  `:storage_path` because a call with no options would otherwise **read another
-  tenant's file** (see `require_storage_path!/1` there). A convention that
-  every caller passes the right tenant is the same defect with a comment on it.
-  So the path is *derived* from the attribution the metering seam already
-  carries, and a caller has no way to hand in a path of its own — the driver
-  refuses one outright.
-
-  ## ⚠️ Absent by default, and the refusal is the feature
-
-  The root is unset unless a deployment says otherwise, exactly like
-  `sandbox_mechanisms`. A default of
-  `System.tmp_dir!()` would make `028`-FR-011 appear to work on a host that is
-  segmenting nothing, which is the shape `015`'s refusals exist to prevent: the
-  boundary looks present at every layer that does not attempt a breach.
-
-  A relative root is refused for the same reason. It would resolve against the
-  BEAM's own working directory — the deployment root holding the database,
-  billing and model credentials that `013` describes — which is precisely the
-  directory the child is confined away from.
-
-  ## Cleanup is not decided here
-
-  Nothing removes a run's files. When they are removed is an open retention
-  question; this module does not answer it.
+  The root is unset unless a deployment sets it, and a relative root is
+  refused: a `System.tmp_dir!()` default would make `028`-FR-011 appear to hold
+  on a host that segments nothing. Nothing here removes a run's files.
   """
   @moduledoc tier: :public
 
-  # `nil` is the honest answer on a host that has not been told where tenant
-  # files live, and `run_path/1` turns it into a named refusal rather than a
-  # guess.
   @doc false
   @spec root() :: String.t() | nil
   def root do
@@ -231,14 +200,24 @@ defmodule Lagrange.Storage.Filesystem do
   def ensure_workspace_for(tenant_id, environment_id),
     do: ensure_workspace(%{tenant_ref: tenant_id, environment_ref: environment_id})
 
-  # ⚠️ `mkdir_p!` and a rescue rather than `mkdir_p`: the bang form's message
-  # names *which* path and *why*, and a bare `{:error, :eacces}` names neither,
-  # leaving an operator nothing to act on.
+  # ⚠️ `mkdir_p!` and a rescue, not `mkdir_p`: the bang form's message names the
+  # path and the cause, which a bare `{:error, :eacces}` does not.
   defp create(path) do
-    File.mkdir_p!(path)
-    :ok
+    if Lagrange.Storage.Backend.remote?(path) do
+      remote_create(path)
+    else
+      File.mkdir_p!(path)
+      :ok
+    end
   rescue
     error in File.Error -> {:error, {:storage_unavailable, Exception.message(error)}}
+  end
+
+  defp remote_create(path) do
+    case Lagrange.Storage.Backend.mkdir_p(path) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:storage_unavailable, "#{path}: #{inspect(reason)}"}}
+    end
   end
 
   @doc """

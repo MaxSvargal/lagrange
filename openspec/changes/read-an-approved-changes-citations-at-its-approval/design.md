@@ -6,7 +6,7 @@
 
 MEASURED 2026-11-25 on 130.17.17.61, read only.
 
-- train23-1124 (`/home/dev2/orch/train23-1124.out`, formed 19:22Z, red 21:05Z) failed on two findings, `proposal.md` and `design.md` of `start-every-child-mix-of-the-gates-from-one-environment`: `packages/gatehouse/lib/gatehouse/seat.ex:233`: no file. Cause: `lane/lggq-1124` commit 2fc0ae5c3 moved the file; the cited change was approved on main in 8849aaa1e (`git log --oneline` of `origin/main`), after the lane forked. `~/lanes/t23fix-1125.md:3` to `:12`: "the lane forked from 8712d72ee ... alone it was green", and the fix commit f444edc5f kept the file at its old path.
+- train23-1124 (`/home/dev2/orch/train23-1124.out`, formed 19:22Z, red 21:05Z) failed on two findings, `proposal.md` and `design.md` of `start-every-child-mix-of-the-gates-from-one-environment`: `lagrange@8849aaa1e:packages/gatehouse/lib/gatehouse/seat.ex:233`: no file. Cause: `lane/lggq-1124` commit 2fc0ae5c3 moved the file; the cited change was approved on main in 8849aaa1e (`git log --oneline` of `origin/main`), after the lane forked. `~/lanes/t23fix-1125.md:3` to `:12`: "the lane forked from 8712d72ee ... alone it was green", and the fix commit f444edc5f kept the file at its old path.
 - `~/lanes/t31fix-1125.md:27`: "178 gate 1: red, only proposal_checks: draft ship-the-invariants-kit-with-the-test-kit cited line 89 of `laws.ex`, two files after derive2". Two gates instead of one for the lane.
 - Nothing of this class in the other train logs of 2026-11-23 to 2026-11-25.
 

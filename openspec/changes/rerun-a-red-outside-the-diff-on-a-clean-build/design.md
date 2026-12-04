@@ -243,7 +243,7 @@ then ignored by the old `take/2` and the slot is used as before.
     `:expo_po_parser.parse/1 is undefined`, `could not compile dependency
     :lagrange_kernel`; 936.8 s at load 42.24 over a ceiling of 24, the
     load rerun failed the same way.
-  - `source_rules`: `packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex:87`
+  - `source_rules`: `packages/lagrange_hosting/lib/lagrange/hosting/beam/eviction.ex:93`
     `read_then_filter`; 683 s at load 34.44, rerun 229 s at load 21.9,
     exit 1.
 - None of `lagrange_hosting`, `lagrange_billing` or `lagrange_kernel`

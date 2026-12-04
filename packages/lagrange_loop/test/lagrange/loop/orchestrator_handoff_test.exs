@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
 
     # The defaults, and a setting that is not a count.
     assert Enum.sort(Lagrange.Loop.Config.validate([])[:orchestrator][:handoff]) ==
-             [context_tokens: 250_000, landings: 5, on_compaction: true]
+             [context_tokens: nil, landings: nil, on_compaction: false]
 
     for bad <- [[context_tokens: 0], [landings: "5"], [on_compaction: 1]] do
       assert_raise ArgumentError, ~r/handoff: \[\w+: .*\]\]\] is not/, fn ->
@@ -96,6 +96,26 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     assert_raise Mix.Error, ~r/--since .* is not an ISO 8601 time/, fn ->
       loop!(root, ["handoff", "--check", "--since", "yesterday"])
     end
+  end
+
+  @tag scenario: "coding-loop/FR-198/S10"
+  test "the defaults raise no trigger", %{dir: dir} do
+    root = fixture(dir)
+    t = ~U[2026-11-07 10:00:00.000000Z]
+    for n <- 1..6, do: landed!(root, DateTime.add(t, n * 60))
+
+    out =
+      loop!(root, [
+        "handoff",
+        "--check",
+        "--compacted",
+        "--context-tokens",
+        "300000",
+        "--since",
+        DateTime.to_iso8601(t)
+      ])
+
+    assert out =~ ~r/^due: none\b/m
   end
 
   @tag scenario: "coding-loop/FR-198/S4"
@@ -160,7 +180,7 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     assert DateTime.to_unix(at) in briefed..read
     assert ClientHandoff.started_at(root, "fresh") == at
 
-    assert %{"on_compaction" => true, "context_tokens" => 250_000, "landings" => 5} =
+    assert %{"on_compaction" => false, "context_tokens" => nil, "landings" => nil} =
              JSON.decode!(File.read!(Path.join(root, ".git/gatehouse/orchestrator-handoff.json")))
 
     LagrangeTestKit.Env.with_env(%{"LAGRANGE_SESSION_ID" => "reader"})
@@ -199,7 +219,16 @@ defmodule Lagrange.Loop.OrchestratorHandoffTest do
     end)
 
     as("bo", fn ->
-      assert loop!(root, ["ledger", "put", "decision", "d1", "x before y"]) =~ "decision d1"
+      assert loop!(root, [
+               "ledger",
+               "put",
+               "decision",
+               "d1",
+               "x before y",
+               "--data",
+               ~s({"what":"w","why":"y","evidence":["a.ex"],"undo":"none"})
+             ]) =~ "decision d1"
+
       assert loop!(root, ["decide", String.slice(item.id, 0, 8), "x"]) =~ "decided x"
       loop!(root, ["handoff", "--reason", "context", "--next", "bo's next step"])
     end)

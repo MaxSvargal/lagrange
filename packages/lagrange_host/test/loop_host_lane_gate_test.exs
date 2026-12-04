@@ -78,11 +78,14 @@ exit 0
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @marked,
@@ -274,7 +277,7 @@ exit 0
 
       {out, 75} = entry(dir, bundle)
 
-      assert out =~ "2 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.50)", out
+      assert out =~ "2 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.50;", out
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-2.lock"))
     end
@@ -344,7 +347,10 @@ exit 0
 
       {out, 75} = entry(dir, bundle, [], ["prepush"])
 
-      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      assert out =~
+               "load 24.00 at or over the ceiling 24 of 16 effective cores (16 vCPUs, 0% stolen)",
+             out
+
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
     end
 
@@ -682,7 +688,7 @@ exit 0
       File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
 
       {out, 75} = entry(dir, bundle, [], ["precommit"])
-      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.00)", out
+      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.00;", out
       refute started?(dir), out
 
       {out, 75} = entry(dir, bundle, [], ["precommit", "--class", "lane"])
@@ -707,7 +713,7 @@ exit 0
 
       {out, 75} = entry(dir, bundle, [], ["precommit-step:credo", "--class", "land", "--urgent"])
 
-      assert out =~ "1 idle cores of 16, below the floor of 2 (LANE_GATE_LAND_FLOOR, load 15.00)",
+      assert out =~ "1 idle cores of 16, below the floor of 2 (LANE_GATE_LAND_FLOOR, load 15.00;",
              out
 
       refute started?(dir), out
@@ -723,7 +729,7 @@ exit 0
 
       {out, 75} = entry(dir, bundle, [], ["prepush", "--class", "land"])
 
-      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      assert out =~ "load 24.00 at or over the ceiling 24 of 16 effective cores", out
       refute out =~ "idle cores", out
       refute started?(dir), out
     end

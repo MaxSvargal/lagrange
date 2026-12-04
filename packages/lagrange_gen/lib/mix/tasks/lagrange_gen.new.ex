@@ -2,9 +2,10 @@ defmodule Mix.Tasks.LagrangeGen.New do
   use Boundary, classify_to: LagrangeGen
   @example "mix lagrange_gen.new shop --render live --app shop"
   @moduledoc """
-  Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_gen`,
-  `lagrange_test_kit` and `gatehouse` under `vendor/`, which its `mix.exs` names by path
-  (`platform/FR-015`, `testing/FR-057`).
+  Writes a new application from the base template, with one home page. It carries copies of `lagrange_app`, `lagrange_resource`, `lagrange_gen`,
+  `lagrange_test_kit` and `gatehouse` under `vendor/`, with each package they name by a sibling path, which its `mix.exs` names by path
+  (`platform/FR-015`, `testing/FR-057`), and a `mise.toml` with the pins of the
+  Lagrange it came from and the `setup` task (`platform/FR-335`).
 
   `--render plain` serves pages from a controller and loads no client;
   `--render live` serves them as LiveViews. `--app` names the OTP
@@ -42,13 +43,14 @@ defmodule Mix.Tasks.LagrangeGen.New do
             "use lowercase letters, digits and underscores"
         )
 
-    web = Macro.camelize(app) <> "Web"
+    web = inspect(LagrangeApp.Naming.names(app).web)
 
     app
     |> LagrangeGen.Base.files(render, routes: route(render), paths: ~s(["/"]))
     |> Map.merge(home(app, web, render))
     |> Map.put("priv/static/assets/app.css", "")
     |> Map.merge(vendored())
+    |> Map.merge(mise_toml())
     |> Enum.each(fn {path, contents} ->
       target = Path.join(dir, path)
       File.mkdir_p!(Path.dirname(target))
@@ -58,21 +60,33 @@ defmodule Mix.Tasks.LagrangeGen.New do
     Mix.shell().info("Wrote a #{render} application, #{app}, to #{dir}")
   end
 
+  defp mise_toml do
+    case LagrangeGen.MiseToml.framework_path() do
+      nil -> %{}
+      path -> %{"mise.toml" => LagrangeGen.MiseToml.merge(nil, File.read!(path))}
+    end
+  end
+
   @top ["mix.exs", ".formatter.exs", "LICENSE", "README.md", "usage-rules.md"]
 
   defp vendored do
     gen = Path.expand("../../..", __DIR__)
     deps = Mix.Project.deps_paths()
     app = deps[:lagrange_app] || Path.expand("../lagrange_app", gen)
+    resource = deps[:lagrange_resource] || Path.expand("../lagrange_resource", gen)
     kit = deps[:lagrange_test_kit] || Path.expand("../lagrange_test_kit", gen)
     gates = deps[:gatehouse] || Path.expand("../gatehouse", gen)
 
-    for {package, root} <- [
-          lagrange_app: app,
-          lagrange_gen: gen,
-          lagrange_test_kit: kit,
-          gatehouse: gates
-        ],
+    packages =
+      LagrangeGen.with_siblings([
+        {"lagrange_app", app},
+        {"lagrange_resource", resource},
+        {"lagrange_gen", gen},
+        {"lagrange_test_kit", kit},
+        {"gatehouse", gates}
+      ])
+
+    for {package, root} <- packages,
         relative <-
           @top ++
             Enum.map(
@@ -82,7 +96,7 @@ defmodule Mix.Tasks.LagrangeGen.New do
         source = Path.join(root, relative),
         File.regular?(source),
         into: %{},
-        do: {Path.join(["vendor", to_string(package), relative]), File.read!(source)}
+        do: {Path.join(["vendor", package, relative]), File.read!(source)}
   end
 
   defp route("plain"), do: ~s(    get "/", PageController, :home)

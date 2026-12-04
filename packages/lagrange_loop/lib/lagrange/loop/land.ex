@@ -22,6 +22,9 @@ defmodule Lagrange.Loop.Land do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Git
+  alias Lagrange.Loop.Store.Hold
+
+  require Ash.Query
 
   @attempts 5
   @queue_poll_ms 1_000
@@ -34,7 +37,9 @@ defmodule Lagrange.Loop.Land do
   Lands `branch`, checked out in `worktree` of `root`, on the local
   branch `base`. Options: `:subject` (the merge's subject), `:body`,
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
-  `:findings`; default passes), `:attempts`, `:push`. `{:ok, m}`, or
+  `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
+  findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
+  `:attempts`, `:push`. `{:ok, m}`, or
   `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
@@ -46,6 +51,40 @@ defmodule Lagrange.Loop.Land do
     with :ok <- if(opts[:push] in @pushing, do: mirror(root), else: :ok),
          :ok <- merge_message(opts) do
       attempt(root, worktree, branch, base, grade, opts, Keyword.get(opts, :attempts, @attempts))
+    end
+  end
+
+  @doc """
+  `:ok`, or `{:error, :hold, detail}` naming the active hold `landing:REPO`
+  that a red main placed on `root`'s repository (`coding-loop/FR-1959`).
+  REPO is the name of `origin`'s mirror without `.git`, else of `root`. A
+  hotfix whose `hotfix` names that hold lands past it.
+  """
+  @spec held(Path.t(), String.t() | nil) :: :ok | {:error, :hold, String.t()}
+  def held(root, hotfix \\ nil) do
+    target = "landing:" <> repo_name(root)
+
+    case Hold
+         |> Ash.Query.for_read(:active)
+         |> Ash.Query.filter(target == ^target)
+         |> Ash.read!() do
+      [] ->
+        :ok
+
+      _ when hotfix == target ->
+        :ok
+
+      [hold | _] ->
+        {:error, :hold,
+         "landings on #{target} are held by #{hold.by}: #{hold.reason}; " <>
+           "it lifts on #{hold.lifts}, or a hotfix names #{target}"}
+    end
+  end
+
+  defp repo_name(root) do
+    case Git.run(root, ["remote", "get-url", "origin"]) do
+      {:ok, url} when url != "" -> url |> Path.basename() |> Path.rootname(".git")
+      _ -> Path.basename(root)
     end
   end
 
@@ -77,17 +116,20 @@ defmodule Lagrange.Loop.Land do
   lands the entries queued before it by the lander's steps (option
   `:steps`, the step runner of `Gatehouse.OpenSpec.Land.run/2`), then lands
   `branch` by `land/5` with `opts` under the same lock. `land/5`'s result,
-  or `{:error, :queue, detail}` when the branch could not be queued or an
-  entry before it stopped the queue.
+  `{:error, :queue, detail}` when the branch could not be queued or an
+  entry before it stopped the queue, or `held/2`'s error before it queues,
+  past which only `opts[:hotfix]` naming the hold lands.
   """
   @spec queued(Path.t(), Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t()} | {:error, atom(), term()}
   def queued(root, worktree, branch, base, opts \\ []) do
-    with {:ok, _entry} <-
+    with :ok <- held(root, opts[:hotfix]),
+         {:ok, _entry} <-
            Queue.enqueue(worktree, branch, change: opts[:subject], lane: worktree, owner: true) do
       own = %{branch => fn _entry -> land(root, worktree, branch, base, opts) end}
       turn(root, branch, own: own, wait: true, base: base, steps: opts[:steps])
     else
+      {:error, :hold, _} = held -> held
       {:error, message} -> {:error, :queue, message}
     end
   end
@@ -114,20 +156,28 @@ defmodule Lagrange.Loop.Land do
     end
   end
 
-  @doc "The local branch a base ref names: `origin/main` gives `main`, `develop` gives `develop`."
+  @doc """
+  The local branch a base ref names: `origin/main` gives `main`, `develop`
+  gives `develop`. A remote base with no local branch gets one at its head.
+  """
   @spec branch_of(Path.t(), String.t()) :: String.t()
   def branch_of(root, base) do
-    case Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> base]) do
-      {:ok, _} ->
-        base
+    if local?(root, base) do
+      base
+    else
+      case String.split(base, "/", parts: 2) do
+        [_remote, name] ->
+          _ = local?(root, name) or Git.run(root, ["branch", "-q", name, base])
+          name
 
-      _ ->
-        case String.split(base, "/", parts: 2) do
-          [_remote, name] -> name
-          [name] -> name
-        end
+        [name] ->
+          name
+      end
     end
   end
+
+  defp local?(root, name),
+    do: match?({:ok, _}, Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/" <> name]))
 
   defp attempt(_root, _worktree, _branch, base, _grade, _opts, 0),
     do: {:error, :conflict, "the base #{base} kept moving; no swap held"}
@@ -137,6 +187,7 @@ defmodule Lagrange.Loop.Land do
          old = Git.run!(root, ["rev-parse", "refs/heads/" <> base]),
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
+         :ok <- merged(worktree, opts[:merged]),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(worktree, branch, m, opts[:push]) do
@@ -275,6 +326,9 @@ defmodule Lagrange.Loop.Land do
 
   defp message_finding(line, message) when is_binary(message),
     do: %{step: "messages", file: nil, line: line, message: message, fix: nil, blocking: true}
+
+  defp merged(_worktree, nil), do: :ok
+  defp merged(worktree, merged), do: merged.(worktree)
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

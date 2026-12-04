@@ -61,9 +61,8 @@ defmodule Lagrange.ModelAccess do
     end
   end
 
-  # Only `provider` and `status` are read; the record (and its secret) is
-  # never returned or inspected. Retired rows stay beside the credential that
-  # replaced them, so the latest one is the one that names the cause.
+  # ⚠️ Only `provider` and `status` are read; the record and its secret are
+  # never returned or inspected.
   defp latest_retired_problem(tenant_ref, provider) do
     case any_status_credentials(tenant_ref, provider,
            authorize?: false,
@@ -83,11 +82,6 @@ defmodule Lagrange.ModelAccess do
     end
   end
 
-  # A revoked row here does not stop a launch: the harness authenticates
-  # itself, and probing would spend capacity, so an unauthenticated harness
-  # surfaces mid-run as a provider refusal.
-
-  # Names the provider and the cause, since the remedies differ.
   defp problem_detail(provider, :revoked) do
     "the credential for `#{provider}` was revoked; the tenant must supply a new one"
   end
@@ -107,7 +101,6 @@ defmodule Lagrange.ModelAccess do
 
       define(:funding_credentials, action: :funding_for, args: [:tenant_ref, :provider])
 
-      # Any status, unlike `funding_for`.
       define(:any_status_credentials, action: :any_status_for, args: [:tenant_ref, :provider])
     end
 

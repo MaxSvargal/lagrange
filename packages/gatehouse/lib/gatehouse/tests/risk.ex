@@ -38,15 +38,13 @@ defmodule Gatehouse.Tests.Risk do
     end)
   end
 
-  # Through the test helper, a test sits one reference past it.
+  # ⚠️ Through the test helper, a test sits one reference past it.
   defp nearest(graph, distance, test) do
     helper = Settings.in_app(Settings.app_dir(graph.settings, test), "test/test_helper.exs")
     by_helper = distance[helper] && distance[helper] + 1
     [distance[test], by_helper] |> Enum.reject(&is_nil/1) |> Enum.min(fn -> nil end)
   end
 
-  # Breadth first from the changed files along the reversed references: a
-  # file's distance is the fewest references from it to a changed file.
   defp distances(graph, changed) do
     reverse =
       for {from, tos} <- graph.edges, to <- tos, reduce: %{} do
@@ -71,13 +69,14 @@ defmodule Gatehouse.Tests.Risk do
   end
 
   @doc """
-  The absolute paths changed since the merge base of `HEAD` and
-  `origin/main` in the repository holding `root`; none when there is no
-  such base, so every file but a recorded failure ranks last.
+  The absolute paths changed since the merge base of `HEAD` and the
+  project's base (`Gatehouse.Base.ref/1`) in the repository holding `root`;
+  none when there is no such base, so every file but a recorded failure
+  ranks last.
   """
   @spec changed(Path.t()) :: [Path.t()]
   def changed(root) do
-    with {:ok, base} <- git(root, ["merge-base", "HEAD", "origin/main"]),
+    with {:ok, base} <- git(root, ["merge-base", "HEAD", Gatehouse.Base.ref(root)]),
          {:ok, top} <- git(root, ["rev-parse", "--show-toplevel"]),
          {:ok, paths} <- Gatehouse.ChangedFiles.list(String.trim(base), root) do
       Enum.map(paths, &Path.join(String.trim(top), &1))
@@ -105,18 +104,28 @@ defmodule Gatehouse.Tests.Risk do
   def named(name, rank), do: "#{name}-r#{rank}"
 
   @doc """
-  `plain` and `gate` lanes in start order: by the lowest rank of a lane's
-  files, a gate lane split into one lane per rank it holds and started
-  after the plain lanes of its rank. The sort keeps each rank's order, so
-  `plain` stays longest first within a rank. A lane's ranks come from its
+  `plain` in its own order, the queue's, with the `gate` lanes among them: a
+  gate lane split into one lane per rank it holds, each started after the
+  last plain lane of its rank or a lower one. A lane's ranks come from its
   run file; a lane with none ranks last.
   """
   def order(plain, gate) do
     runs = runs(plain ++ gate)
 
-    (Enum.map(plain, &{&1, 0}) ++ for(lane <- gate, part <- split(lane, runs), do: {part, 1}))
-    |> Enum.sort_by(fn {lane, side} -> {rank(lane, runs), side} end)
-    |> Enum.map(&elem(&1, 0))
+    ranks =
+      for {{_name, _dir, _args, env} = lane, place} <- Enum.with_index(plain, 1),
+          machine_global(env) == nil,
+          do: {rank(lane, runs), place}
+
+    plain = for {lane, place} <- Enum.with_index(plain, 1), do: {lane, {place, 0, 0}}
+
+    parts =
+      for lane <- gate, part <- split(lane, runs) do
+        rank = rank(part, runs)
+        {part, {for({at, place} <- ranks, at <= rank, reduce: 0, do: (_ -> place)), 1, rank}}
+      end
+
+    (plain ++ parts) |> Enum.sort_by(&elem(&1, 1)) |> Enum.map(&elem(&1, 0))
   end
 
   defp split({name, dir, args, env} = lane, runs) when is_list(args) do
@@ -174,16 +183,27 @@ defmodule Gatehouse.Tests.Risk do
 
   @doc """
   The `MIX_TEST_PARTITION` of a queue item whose partition is handed out
-  when it starts (`testing/FR-1243`, design D3).
+  when it starts (`testing/FR-1243`).
   """
   @pooled "pool"
   def pooled, do: @pooled
+
+  @machine_global "GATEHOUSE_MACHINE_GLOBAL_AT_ONCE"
+
+  @doc "The env entry of a machine-global item of which at most `at_once` run at once (`testing/FR-1508`)."
+  def machine_global_env(at_once), do: {@machine_global, "#{at_once}"}
+
+  @doc "How many machine-global items run at once beside the item of `env`, nil for any other item."
+  def machine_global(env) do
+    with {_, at_once} <- List.keyfind(env, @machine_global, 0), do: String.to_integer(at_once)
+  end
 
   @doc """
   For each of `lanes`, the index of the lane before it that shares its
   directory, `MIX_TEST_PARTITION` and arguments other than test files, or
   `nil`: such a lane starts once that one has finished. An item whose
-  partition is handed out (`pooled/0`) waits for none (`testing/FR-1243`).
+  partition is handed out (`pooled/0`) waits for none (`testing/FR-1243`), nor
+  does a machine-global item, which the pool bounds (`testing/FR-1508`).
   """
   def after_lanes(lanes) do
     {indexes, _last} =
@@ -201,8 +221,12 @@ defmodule Gatehouse.Tests.Risk do
 
   defp chain({_name, dir, args, env}) when is_list(args) do
     case List.keyfind(env, "MIX_TEST_PARTITION", 0) do
-      {_, @pooled} -> nil
-      found -> {dir, found && elem(found, 1), Enum.reject(args, &test_file?/1)}
+      {_, @pooled} ->
+        nil
+
+      found ->
+        if machine_global(env) == nil,
+          do: {dir, found && elem(found, 1), Enum.reject(args, &test_file?/1)}
     end
   end
 

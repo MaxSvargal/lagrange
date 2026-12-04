@@ -56,10 +56,8 @@ defmodule LagrangeAdminWeb.ThreadLive.Page do
     |> Ash.Query.load(:kind)
   end
 
-  # One page of messages before the oldest one shown, read newest first. One
-  # row past the page says whether more remain, so a chat of exactly one page
-  # offers nothing earlier. `id` breaks ties between messages written at one
-  # instant, so a page edge repeats none and skips none.
+  # ⚠️ `id` breaks ties between messages written at one instant, so a page edge
+  # repeats none and skips none.
   defp earlier_messages(socket) do
     %{thread: thread, messages: shown, current_user: operator} = socket.assigns
 
@@ -105,11 +103,9 @@ defmodule LagrangeAdminWeb.ThreadLive.Page do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -184,7 +180,7 @@ defmodule LagrangeAdminWeb.ThreadLive.Page do
           </ol>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

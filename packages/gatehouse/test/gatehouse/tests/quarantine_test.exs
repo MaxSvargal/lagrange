@@ -335,3 +335,34 @@ defmodule Gatehouse.Tests.QuarantineTest do
     end
   end
 end
+
+defmodule Gatehouse.Tests.QuarantineBaseTest do
+  use ExUnit.Case, async: true
+
+  alias Gatehouse.Tests.Quarantine
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  defp git(dir, args), do: {_, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+
+  defp commit(dir, message),
+    do: git(dir, ~w(-c user.email=t@t -c user.name=t commit -q -am) ++ [message])
+
+  test "the added test lines are taken against the base the project names", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, ".gatehouse.exs"), "[base: \"trunk\", tests: [app_depth: 1]]\n")
+    File.mkdir_p!(Path.join(dir, "p/test"))
+    File.write!(Path.join(dir, "p/test.ceiling"), "")
+    test_file = Path.join(dir, "p/test/a_test.exs")
+    File.write!(test_file, "one\n")
+    git(dir, ~w(init -q -b main))
+    git(dir, ~w(add -A))
+    commit(dir, "base")
+    git(dir, ~w(update-ref refs/remotes/origin/main HEAD))
+    File.write!(test_file, "one\ntwo\n")
+    commit(dir, "trunk")
+    git(dir, ~w(branch trunk))
+    File.write!(test_file, "one\ntwo\nthree\n")
+
+    assert Quarantine.changed_lines(dir, nil) == %{"p" => %{"test/a_test.exs" => MapSet.new([3])}}
+  end
+end

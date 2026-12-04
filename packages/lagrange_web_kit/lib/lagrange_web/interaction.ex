@@ -42,19 +42,10 @@ defmodule LagrangeWeb.Interaction do
 
   @tiers [:local, :optimistic, :acknowledged, :confirmed]
 
-  # What holds before the socket connects: `:operable` for native elements and
-  # listeners delegated at bundle load, `:inert` for anything a hook or a `JS`
-  # command drives.
-  # `:operable` is about response, not persistence: pre-connect state lives
-  # only in the DOM and the connected render can reset it.
   @first_render_states [:operable, :inert]
 
-  # What an interaction does to the address bar. `:local` entries must record
-  # `:none`: an address change is a round trip.
   @address_effects [:none, :replace, :push]
 
-  # Effects that force `tier: :confirmed` regardless of the author's
-  # judgement. Data, so the check covers every entry the moment it is added.
   @forced_confirmed_effects [
     :destroys_data,
     :rebinds_organization,
@@ -62,15 +53,9 @@ defmodule LagrangeWeb.Interaction do
     :crosses_revocation_boundary
   ]
 
-  # Slowness is not a reason for a tier. A false positive is fixed by writing
-  # a better reason.
   @slowness_vocabulary ~w(slow slower slowness expensive costly takes latency laggy)
 
   @interactions [
-    # ---------------------------------------------------------------------
-    # :local — the kit's interactive components, driven by the browser's own
-    # element state. They must never reach the server.
-    # ---------------------------------------------------------------------
     %{
       key: :collapsible_collapse,
       tier: :local,
@@ -121,13 +106,9 @@ defmodule LagrangeWeb.Interaction do
       state: :tabs_active_value,
       effects: []
     },
-    # No tooltip entry: its authored 150 ms open delay exceeds the 100 ms
+    # ⚠️ No tooltip entry: its authored 150 ms open delay exceeds the 100 ms
     # budget, and the registry cannot record an authored delay.
 
-    # ---------------------------------------------------------------------
-    # Probe stubs, so every tier has at least one interaction for the
-    # cross-tier checks.
-    # ---------------------------------------------------------------------
     %{
       key: :probe_address_discrete,
       tier: :optimistic,
@@ -180,11 +161,8 @@ defmodule LagrangeWeb.Interaction do
       state: :probe_acknowledged_status,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # Studio's own interactions. `selector` is the stand-in on
-    # `/probe/interaction`, which the conformance suite always visits;
-    # `surface_selector` is the control on `/workspace/studio`. Each key needs
-    # a matching `[data-probe='<key>']` section on the probe.
+    # ⚠️ `selector` is the stand-in on `/probe/interaction`; `surface_selector` is
+    # the control on `/workspace/studio`. Each key needs a `[data-probe='<key>']`.
     %{
       key: :studio_rail_selection,
       tier: :optimistic,
@@ -192,8 +170,6 @@ defmodule LagrangeWeb.Interaction do
         "the panel it selects is already rendered by the platform's last confirmed state, so showing the choice before the address settles misrepresents nothing (018-FR-065)",
       selector: "#probe-studio-rail-trigger",
       surface: :studio,
-      # Selecting a session in the `UI.SideNav` rail; the sweep presses the
-      # first one rendered.
       surface_selector: "#studio-session-history [data-part='session-option']",
       owner: :server,
       first_render: :inert,
@@ -222,8 +198,8 @@ defmodule LagrangeWeb.Interaction do
         "reversing a rename loses no builder-authored information, so the displayed name may update before the platform confirms it (018-FR-060)",
       selector: "#probe-studio-rename-trigger",
       surface: :studio,
-      # The key says project, but the control is the session rename. Renaming
-      # the key means changing the probe's `data-probe` too.
+      # ⚠️ The key says project, but the control is the session rename; renaming the
+      # key means changing the probe's `data-probe` too.
       surface_selector: "#studio-rename-conversation-submit",
       owner: :server,
       first_render: :inert,
@@ -231,10 +207,6 @@ defmodule LagrangeWeb.Interaction do
       state: :studio_conversation_rename_state,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # The publish split button, as two entries: pressing publish reaches the
-    # server, opening the target menu does not.
-    # ---------------------------------------------------------------------
     %{
       key: :studio_publish,
       tier: :acknowledged,
@@ -263,10 +235,6 @@ defmodule LagrangeWeb.Interaction do
       state: :studio_publish_target_menu_open,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # The preview status check, not the poll's timer: the panel polls with no
-    # control, so the probe section stands in as a pressable one.
-    # ---------------------------------------------------------------------
     %{
       key: :studio_preview_status_check,
       tier: :confirmed,
@@ -281,12 +249,8 @@ defmodule LagrangeWeb.Interaction do
       state: :studio_preview_status_state,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # The canvas pan and zoom. `:optimistic`, not `:local`: the viewport lives
-    # in the address and `StudioLive.handle_params/3` reads it back. The
-    # display moves every frame; the address write is a trailing debounce, and
-    # `:replace` keeps a gesture to one history entry. The probe stub pushes
-    # on press, since the registry cannot record a delay.
+    # ⚠️ `:optimistic`, not `:local`: the viewport lives in the address and
+    # `StudioLive.handle_params/3` reads it back.
     %{
       key: :studio_canvas_viewport,
       tier: :optimistic,
@@ -294,7 +258,6 @@ defmodule LagrangeWeb.Interaction do
         "a pan or zoom is presentation of where the builder already is; reversing a wrong value costs one more gesture, not a lost authored value (019-FR-021, 019/contracts/canvas-viewport.md)",
       selector: "#probe-studio-canvas-trigger",
       surface: :studio,
-      # `:none`: a wheel turn or a drag has no control to press.
       surface_selector: :none,
       owner: :server,
       first_render: :inert,
@@ -302,13 +265,6 @@ defmodule LagrangeWeb.Interaction do
       state: :studio_canvas_viewport_state,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # Studio presses answered in the browser. The chosen
-    # value lives in `.ClientState`'s store. Those driven by the hook or a
-    # `JS` command are `:inert` until the socket mounts them; the kit's own
-    # controls are `:operable`. `surface_selector: :none` marks a control the
-    # sweep's chat arrangement does not render.
-    # ---------------------------------------------------------------------
     %{
       key: :studio_transcript_call_fold,
       tier: :local,
@@ -448,11 +404,6 @@ defmodule LagrangeWeb.Interaction do
       state: :studio_rail_pins,
       effects: []
     },
-    # ---------------------------------------------------------------------
-    # Studio presses drawn at once and settled on the server's reply.
-    # `LiveOptimistic` puts the shown state back when the
-    # reply refuses or never comes.
-    # ---------------------------------------------------------------------
     %{
       key: :studio_canvas_item_select,
       tier: :optimistic,
@@ -632,11 +583,6 @@ defmodule LagrangeWeb.Interaction do
     }
   ]
 
-  # =====================================================================
-  # Compile-time validation: a malformed entry fails the build, before it can
-  # shadow a real misclassification.
-  # =====================================================================
-
   for %{key: key} = entry <- @interactions do
     missing =
       Enum.reject(
@@ -679,7 +625,6 @@ defmodule LagrangeWeb.Interaction do
             "which is not one of #{inspect(@tiers)}"
     end
 
-    # Required for every tier, not only `:optimistic`.
     if !(is_binary(entry.reason) and String.trim(entry.reason) != "") do
       raise CompileError,
         description:
@@ -688,7 +633,6 @@ defmodule LagrangeWeb.Interaction do
             "recorded reason is indistinguishable from a reasoned one, and it just feels slow forever."
     end
 
-    # Slowness is not a reason for a tier.
     cited =
       entry.reason
       |> String.downcase()
@@ -709,8 +653,6 @@ defmodule LagrangeWeb.Interaction do
         """
     end
 
-    # An optional `surface_selector` must be a usable selector or `:none`. An
-    # empty string would match every element, which reads as coverage.
     case Map.get(entry, :surface_selector, :absent) do
       :absent ->
         :ok
@@ -744,8 +686,6 @@ defmodule LagrangeWeb.Interaction do
     end
   end
 
-  # Duplicate keys fail the build: a second entry would silently shadow the
-  # first.
   duplicate_keys =
     @interactions
     |> Enum.frequencies_by(& &1.key)
@@ -757,9 +697,6 @@ defmodule LagrangeWeb.Interaction do
       description: "LagrangeWeb.Interaction has duplicate keys: #{inspect(duplicate_keys)}"
   end
 
-  # One value, one owner. Two entries owning the same `state` from different
-  # sides agree until they do not, and then a control snaps back for no
-  # visible reason.
   contested_state =
     @interactions
     |> Enum.group_by(& &1.state)

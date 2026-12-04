@@ -1,16 +1,19 @@
 defmodule Lagrange.ModelAccess.Catalog do
   @moduledoc """
-  The Claude models the platform may bind a tier to (`model-access/FR-028`).
-  Adding a model is a reviewed change to `@models`.
+  The models the platform may bind a tier to (`model-access/FR-028`): the
+  Claude models, and the OpenAI models the Codex CLI serves under a ChatGPT
+  sign-in. Adding a model is a reviewed change to `@models`.
 
   For each model it records:
 
     * `providers` -- the model's full id at each provider that carries it;
+    * `kind` -- the harness that runs it, `:claude_cli` or `:codex_cli`;
     * `efforts` -- the effort levels it accepts, a subset of `efforts/0`;
     * `tools?` -- whether it supports tool use. A model that does not can
       never run a stage, every one of which calls tools;
     * `usd_per_mtok` -- its list price per million input and output tokens,
       which prices each call the `:api` kind makes (`model-access/FR-050`);
+      absent on a model the catalog does not price;
     * `fast_usd_per_mtok` -- present only on a model that offers fast output
       on the Anthropic API, its price there (`model-access/FR-077`).
 
@@ -28,7 +31,7 @@ defmodule Lagrange.ModelAccess.Catalog do
 
   @efforts ~w(low medium high xhigh max)
   @tiers [:fast, :balanced, :reasoning]
-  @providers [:anthropic, :bedrock, :vertex]
+  @providers [:anthropic, :bedrock, :vertex, :openai]
   @adapter_model "openai-compatible"
 
   @models %{
@@ -38,6 +41,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         bedrock: "anthropic.claude-opus-5-5-v1:0",
         vertex: "claude-opus-5-5"
       },
+      kind: :claude_cli,
       efforts: ~w(low medium high xhigh max),
       tools?: true,
       usd_per_mtok: %{input: 4, output: 20},
@@ -49,6 +53,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         bedrock: "anthropic.claude-sonnet-5-5-v1:0",
         vertex: "claude-sonnet-5-5"
       },
+      kind: :claude_cli,
       efforts: ~w(low medium high xhigh max),
       tools?: true,
       usd_per_mtok: %{input: 2, output: 10}
@@ -59,6 +64,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         bedrock: "anthropic.claude-sonnet-5-v1:0",
         vertex: "claude-sonnet-5"
       },
+      kind: :claude_cli,
       efforts: ~w(low medium high),
       tools?: true,
       usd_per_mtok: %{input: 2, output: 10}
@@ -69,9 +75,34 @@ defmodule Lagrange.ModelAccess.Catalog do
         bedrock: "anthropic.claude-haiku-4-5-20251001-v1:0",
         vertex: "claude-haiku-4-5@20251001"
       },
+      kind: :claude_cli,
       efforts: ~w(low medium high),
       tools?: true,
       usd_per_mtok: %{input: 1, output: 5}
+    },
+    "gpt-6-sol" => %{
+      providers: %{openai: "gpt-6-sol"},
+      kind: :codex_cli,
+      efforts: ~w(low medium high xhigh),
+      tools?: true
+    },
+    "gpt-6-luna" => %{
+      providers: %{openai: "gpt-6-luna"},
+      kind: :codex_cli,
+      efforts: ~w(low medium high xhigh),
+      tools?: true
+    },
+    "gpt-5.5" => %{
+      providers: %{openai: "gpt-5.5"},
+      kind: :codex_cli,
+      efforts: ~w(low medium high xhigh),
+      tools?: true
+    },
+    "gpt-5.2-codex" => %{
+      providers: %{openai: "gpt-5.2-codex"},
+      kind: :codex_cli,
+      efforts: ~w(low medium high xhigh),
+      tools?: true
     }
   }
 
@@ -83,20 +114,22 @@ defmodule Lagrange.ModelAccess.Catalog do
     }
   }
 
-  # The CLI's built-in tools a profile may name. `--tools default` is not one
-  # of them: it survives only as a role's shipped default
-  # (`model-access/FR-027`).
+  # ⚠️ `--tools default` is not one of them: it survives only as a role's
+  # shipped default (`model-access/FR-027`).
   @builtin_tools ~w(Agent Bash Edit Glob Grep LS MultiEdit NotebookEdit NotebookRead Read
                     Task TodoWrite WebFetch WebSearch Write)
 
   @type model :: String.t()
-  @type provider :: :anthropic | :bedrock | :vertex
+  @type provider :: :anthropic | :bedrock | :vertex | :openai
+  @type kind :: :claude_cli | :codex_cli
   @type tier :: :fast | :balanced | :reasoning
   @type refusal ::
-          :unknown_model | :provider_does_not_carry | :no_tools | :provider_not_configured
+          :unknown_model
+          | :provider_does_not_carry
+          | :no_tools
+          | :provider_not_configured
+          | {:fallback_same_kind, kind()}
 
-  # Output tokens one turn may produce, and the list price per token of the
-  # tier's dearest model; together they bound what one turn can cost.
   @max_tokens_per_turn 64_000
   @usd_per_mtok %{fast: 5, balanced: 15, reasoning: 25}
 
@@ -112,9 +145,10 @@ defmodule Lagrange.ModelAccess.Catalog do
   # The dearest input and output prices in the catalog: what a call to a
   # model it does not price costs when the deployment sets no price
   # (`model-access/FR-070`).
+  @priced for %{usd_per_mtok: rates} <- Map.values(@models), do: rates
   @highest_usd_per_mtok %{
-    input: @models |> Map.values() |> Enum.map(& &1.usd_per_mtok.input) |> Enum.max(),
-    output: @models |> Map.values() |> Enum.map(& &1.usd_per_mtok.output) |> Enum.max()
+    input: @priced |> Enum.map(& &1.input) |> Enum.max(),
+    output: @priced |> Enum.map(& &1.output) |> Enum.max()
   }
 
   @doc """
@@ -137,7 +171,7 @@ defmodule Lagrange.ModelAccess.Catalog do
       {_id, %{usd_per_mtok: rates}} ->
         {:ok, priced(usage, rates)}
 
-      nil ->
+      _unpriced ->
         case Lagrange.ModelAccess.Config.unpriced_usd_per_mtok() do
           nil -> {:estimated, priced(usage, @highest_usd_per_mtok)}
           rates -> {:ok, priced(usage, rates)}
@@ -217,8 +251,9 @@ defmodule Lagrange.ModelAccess.Catalog do
   Whether `model` on `provider` can run a stage: `:ok`, or the first reason
   it cannot, in the order the spec lists them.
 
-  Options: `:models` replaces the catalog (tests), `:configured?` replaces
-  `Providers.configured?/1`.
+  Options: `:fallback` is a `{model, provider}` fallback binding, refused
+  when it runs on the same harness kind as `model`; `:models` replaces the
+  catalog (tests), `:configured?` replaces `Providers.configured?/1`.
   """
   @spec check(model(), provider(), keyword()) :: :ok | {:error, refusal()}
   def check(model, provider, opts \\ []) do
@@ -226,8 +261,21 @@ defmodule Lagrange.ModelAccess.Catalog do
 
     with {:ok, entry} <- fetch_or(model, opts),
          :ok <- carried(entry, provider),
-         :ok <- tools(entry) do
-      if configured?.(provider), do: :ok, else: {:error, :provider_not_configured}
+         :ok <- tools(entry),
+         :ok <- if(configured?.(provider), do: :ok, else: {:error, :provider_not_configured}) do
+      fallback(entry, Keyword.get(opts, :fallback), opts)
+    end
+  end
+
+  defp fallback(_entry, nil, _opts), do: :ok
+
+  defp fallback(%{kind: kind}, {model, provider}, opts) do
+    with :ok <- check(model, provider, Keyword.delete(opts, :fallback)),
+         {:ok, %{kind: ^kind}} <- fetch(model, opts) do
+      {:error, {:fallback_same_kind, kind}}
+    else
+      {:ok, _other_kind} -> :ok
+      refused -> refused
     end
   end
 

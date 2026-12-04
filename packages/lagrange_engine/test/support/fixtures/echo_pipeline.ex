@@ -96,14 +96,38 @@ defmodule Lagrange.Engine.Test.EchoRoles do
 end
 
 defmodule Lagrange.Engine.Test.EchoRoles.Heard do
-  @moduledoc "Passes on the `:shouted` artifact it is handed; without one it was not run."
+  @moduledoc """
+  Passes on the `:shouted` artifact it is handed; without one it was not run.
+  A run named by `hold/2` blocks in the check, after telling the holder.
+  """
   @behaviour Lagrange.Engine.Check
 
+  @doc false
+  def hold(run_id, holder), do: :persistent_term.put({__MODULE__, run_id}, holder)
+
+  @doc false
+  def release(run_id), do: :persistent_term.erase({__MODULE__, run_id})
+
   @impl true
-  def judge(%{id: id, content: content}, _context),
+  def judge(artifact, %{run: %{id: run_id}} = context) do
+    case :persistent_term.get({__MODULE__, run_id}, nil) do
+      nil ->
+        heard(artifact, context)
+
+      holder ->
+        send(holder, {__MODULE__, :judging, self()})
+        parked = make_ref()
+
+        receive do
+          ^parked -> :ok
+        end
+    end
+  end
+
+  defp heard(%{id: id, content: content}, _context),
     do: {:passed, %{"heard" => id, "said" => content["said"]}}
 
-  def judge(nil, _context), do: {:not_run, :nothing_heard}
+  defp heard(nil, _context), do: {:not_run, :nothing_heard}
 end
 
 defmodule Lagrange.Engine.Test.EchoRoles.Shout do

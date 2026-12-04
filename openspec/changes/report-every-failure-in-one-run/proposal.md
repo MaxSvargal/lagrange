@@ -9,22 +9,22 @@ reported, and remain after it:
 - **`affected` stops at the first failing lane, so each round showed one
   failure and hid the rest.** `testing/FR-1073` stops new lanes once one has
   failed; `GATEHOUSE_KEEP_GOING=1` starts them all, but it is off by default
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:268`) and nothing sets it
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:284`) and nothing sets it
   for a loop or for the server. One migration's
   unregistered `@contraction` was fixed in one round; two more failed the
   next run, and the next.
 - **Races showed only on a 16-cpu box with a slower database.** `Port.info`
   returned `nil` on a fast exit; `OrganizationCreationTest` failed with seed
   458601; `SignInMethodsTest` flaked once. The seed-repeat check
-  (`packages/gatehouse/lib/gatehouse/tests/repeat.ex:24`) varies the seed and
+  (`packages/gatehouse/lib/gatehouse/tests/repeat.ex:27`) varies the seed and
   nothing else, so
   a suite that is steady on 8 schedulers and racy on 16 passes it.
 - **Fixes went file by file.** The loop's repair prompt carries the
   findings of the steps that failed
-  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:70`); when the gate
+  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:351`); when the gate
   stopped after one lane, that was one finding, and the repair that fixed it
   spent one of the lane's repairs
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:933`).
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2143`).
 - **No one place held what a failing run knew.** A person read the seed from
   a log, the cpu count from the machine, the database settings from the
   container. The next reader had to ask.

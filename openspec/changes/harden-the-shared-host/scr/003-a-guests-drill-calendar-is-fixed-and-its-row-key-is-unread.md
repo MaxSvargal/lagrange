@@ -2,8 +2,6 @@
 
 Status: accepted
 
-Accepted 2026-11-24 by person (owner: apply all proposals)
-
 Recommended: task 5.5 reads the guest row's `backup_drill_calendar` and keeps its own different-weeks check, which refuses a pair of calendars that share a day.
 
 ## Trigger
@@ -98,6 +96,6 @@ and the key makes it easier to cause.
 
 ## Decision
 
-By: person (owner)
-Date: 2026-11-24
-Rationale: accept as recommended; let-a-product-set-its-backup-retention-and-drill (approved) still adds backup_drill_calendar to a row and task 5.5 is open, so FR-207 reads the guest row's calendar with the second Sunday as default and refuses a shared day, S5 gains the refusal, and task 5.5 its oracle.
+By: person (owner), through the orchestrator under standing permissions 1, 12 and 13
+Date: 2026-11-22
+Rationale: Accepted as proposed (standing permission 12: blast radius contained). A product that sets `backup_drill_calendar` on its row sees it take effect, and two scratch clusters on one host in one night stay refused. The default stays the second Sunday, so a guest that sets nothing is unchanged. Applied to `specs/deployment/spec.md` (`FR-207` and `S5`) and `tasks.md` task 5.5.

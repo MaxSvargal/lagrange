@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opening the audit log, its list or the page of one entry, leaves a `read`
+  entry for the operator, once an hour (`operators/FR-020`).
 - `use LagrangeAdminKit.Endpoint` answers `GET /health` ahead of the session and
   router (`admin-console/FR-061`).
 - The endpoint's `:session_options` config is optional, and the kit holds the
@@ -12,6 +14,9 @@
   `<Prefix>AdminWeb` router, product admin and endpoint when absent, `config
   :lagrange_admin_kit, endpoint:` and the endpoint's session, PubSub and
   secret keys the product does not set (`platform/FR-074`).
+- `LagrangeAdminWeb.Format.form_error/2` takes the fields a dialog draws an
+  input for and also returns the refusals on every other field, each named by
+  its field; `form_error/1` returns every refusal.
 
 ### Breaking
 

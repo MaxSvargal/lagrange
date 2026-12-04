@@ -19,8 +19,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   use LagrangeAdminWeb, :live_view
 
   require Ash.Query
-  require Logger
-
   alias Lagrange.Accounts
   alias Lagrange.Accounts.Membership
   alias Lagrange.Operators.Audit
@@ -28,6 +26,7 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   alias Lagrange.Tenancy.Tenant
   alias LagrangeAdminWeb.Format
   alias LagrangeAdminWeb.ItemAction
+  alias LagrangeAdminWeb.Pager
   alias LagrangeAdminWeb.ProductAdmin.Info
   alias LagrangeAdminWeb.StepUp
   alias LagrangeAdminWeb.TenantLive
@@ -76,8 +75,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # Everything the page shows, read afresh: after an action the state, the
-  # offered actions, the invitations and the audit events have all moved.
   defp load(socket, tenant) do
     operator = socket.assigns.current_user
     invitations = invitations(tenant, operator)
@@ -90,8 +87,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     |> then(fn socket -> Enum.reduce(sections(socket), socket, &first_page(&2, &1)) end)
   end
 
-  # A section is a stream of rows and an assign of what the page knows about
-  # it: the cursor for the next page, a read error, and whether it is empty.
   defp first_page(socket, section) do
     %{rows: rows} = page = page(socket, section, nil)
 
@@ -128,22 +123,7 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   defp page(socket, section, after_cursor) do
     %{tenant: tenant, current_user: operator} = socket.assigns
     {query, actor} = query(socket, section, tenant, operator)
-    options = if after_cursor, do: [limit: @page, after: after_cursor], else: [limit: @page]
-
-    case Ash.read(query, actor: actor, page: options) do
-      {:ok, %{results: rows, more?: more?}} ->
-        %{rows: rows, next: more? && List.last(rows).__metadata__.keyset, error: nil}
-
-      {:error, error} ->
-        %{rows: [], next: nil, error: ItemAction.message(error)}
-    end
-  rescue
-    error ->
-      Logger.error(
-        "tenant page section #{section} failed: #{Exception.format(:error, error, __STACKTRACE__)}"
-      )
-
-      %{rows: [], next: nil, error: Exception.message(error)}
+    Pager.read(query, actor, @page, after_cursor)
   end
 
   defp query(socket, section, tenant, operator) do
@@ -180,8 +160,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # This period comes from `Lagrange.Billing.current_periods/1`; the previous
-  # one is the month before.
   defp consumption(tenant, operator) do
     {from, to} = Map.fetch!(Lagrange.Billing.current_periods([tenant.id]), tenant.id)
 
@@ -209,7 +187,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
 
   @impl true
   def handle_event("more", %{"section" => name}, socket) do
-    # An unknown section, or one read to its end, has nothing more to read.
     with section when not is_nil(section) <-
            Enum.find(sections(socket), &(Atom.to_string(&1) == name)),
          %{next: next} = meta when not is_nil(next) <- meta(socket, section) do
@@ -278,8 +255,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # From the dialog, or from the guard hook retrying it after a code; the hook
-  # refuses a key this page does not offer.
   def handle_event("item-action", %{"action-key" => key} = params, socket) do
     item = Map.get(params, "item", %{})
     reason = item |> Map.get("reason", "") |> String.trim()
@@ -298,7 +273,6 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
     end
   end
 
-  # A refused resend means the page's list is older than the invitations.
   defp refresh_invitations(socket, :resend) do
     case Ash.get(Tenant, socket.assigns.tenant.id, actor: socket.assigns.current_user) do
       {:ok, tenant} -> load(socket, tenant)
@@ -384,11 +358,9 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -537,7 +509,7 @@ defmodule LagrangeAdminWeb.TenantLive.Page do
         tenant={@tenant}
         invitations={@invitations}
       />
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

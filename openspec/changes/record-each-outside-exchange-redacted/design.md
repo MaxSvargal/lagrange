@@ -11,7 +11,7 @@ See proposal.md - Why. What exists:
 - `Lagrange.Http.Destination` (`http/destination.ex`) checks where a call
   may go; unchanged here.
 - Redactors: `UnisenderGo.Credential.redact/1`
-  (`mailer/unisender_go/credential.ex:86-94`, one value, inspected term),
+  (`mailer/unisender_go/credential.ex:85-93`, one value, inspected term),
   `Lagrange.Engine.Executor.Recording.Secrets`
   (`lagrange_engine/lib/lagrange/engine/executor/recording/secrets.ex:1-25`, patterns and exact
   values), `Lagrange.ModelAccess.Cli.Redact` (exact values over bytes),
@@ -21,7 +21,7 @@ See proposal.md - Why. What exists:
   (`lagrange_resource/lib/lagrange/resource/actions/prune.ex`), scheduled as
   in `outbox/signal_receipt.ex:44`.
 - Webhook endpoints admit members by `Lagrange.Webhooks.Checks.Member`
-  (`webhooks/endpoint.ex:32-37`); `Lagrange.Accounts.Checks.ProductAllows`
+  (`webhooks/endpoint.ex:39-44`); `Lagrange.Accounts.Checks.ProductAllows`
   (`accounts/checks/product_allows.ex`) adds the product's authority
   (`accounts/FR-056`) to a member check.
 
@@ -254,8 +254,8 @@ the step after.
 
 ### Grounding
 
-`lagrange_kernel/lib/lagrange/http.ex:13-67`, `mailer/unisender_go/credential.ex:86-94`,
+`lagrange_kernel/lib/lagrange/http.ex:13-67`, `mailer/unisender_go/credential.ex:85-93`,
 `lagrange_engine/lib/lagrange/engine/executor/recording/secrets.ex:1-25`,
 `lagrange_model_access/lib/lagrange/model_access/cli/redact.ex:1-20`,
 `lagrange_resource/.../actions/prune.ex`, `outbox/signal_receipt.ex:44`,
-`webhooks/endpoint.ex:32-37`, `openspec/specs/platform/spec.md:428`.
+`webhooks/endpoint.ex:39-44`, `openspec/specs/platform/spec.md:428`.

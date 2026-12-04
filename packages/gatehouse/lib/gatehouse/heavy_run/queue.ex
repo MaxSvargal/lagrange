@@ -1,7 +1,8 @@
 defmodule Gatehouse.HeavyRun.Queue do
   @moduledoc """
   Heavy runs queued first come, first served (`testing/FR-1239` to
-  `testing/FR-1241`). A run is a ticket, `ID.json` in the queue directory
+  `testing/FR-1241`), hotfixes first, then re-proofs with a bound of two in
+  a row ahead of a waiting whole run (`testing/FR-1299`). A run is a ticket, `ID.json` in the queue directory
   beside the seat records (`Gatehouse.HeavyRun.Queue.Tickets`), and a runner
   started at enqueue (`Gatehouse.HeavyRun.Queue.Runner`): it waits until its
   ticket is the oldest admissible one and a seat is free, takes the seat as
@@ -16,12 +17,13 @@ defmodule Gatehouse.HeavyRun.Queue do
   (`Gatehouse.HeavyRun.Seat`). A head the ceiling keeps back with a seat
   free is aged after `heavy: [starve_after_s:]`, published as `aged.json`
   so light work holds, and admitted over the ceiling at twice that
-  (`testing/FR-1408`).
+  (`testing/FR-1408`). The head a busy seat keeps back starts as the guest of
+  a holder that left its seat idle (`testing/FR-1512`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.HeavyRun
-  alias Gatehouse.HeavyRun.{DockerDisk, Records, Remote, Route, Seat}
+  alias Gatehouse.HeavyRun.{DockerDisk, RawIO, Records, Remote, Route, Seat}
   alias Gatehouse.HeavyRun.Seat.Sampler
   alias Gatehouse.HeavyRun.Queue.{Runner, Tickets}
 
@@ -46,6 +48,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   @aged_refresh_ms 15_000
   @aged_fresh_s 60
   @abandon_after_s 300
+  @reproof_streak 2
 
   @doc "This machine's queue directory, one per first seat port."
   @spec dir() :: Path.t()
@@ -58,7 +61,11 @@ defmodule Gatehouse.HeavyRun.Queue do
   `cwd:` the directory it runs in, the working directory by default; `pulled:`
   the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
-  sha of that branch but `main`, read in the repository `repo:` (or the cwd).
+  sha of that branch but `main`, read in the repository `repo:` (or the cwd),
+  but never the run named by `after:`, whose base refresh this one is
+  (`deployment/FR-408`).
+  `hotfix: true` marks the ticket, admitted before any ticket that is not one
+  (`testing/FR-1499`).
   With `supersede: true` each queued or running run of the same command and the same `root:` or `branch:`
   but `main` is cancelled first (`testing/FR-1325`).
   An enqueuer whose toolchain differs from the pins of `root:`'s `mise.toml`
@@ -85,15 +92,14 @@ defmodule Gatehouse.HeavyRun.Queue do
           if opts[:after] && !Tickets.read(queue, opts[:after]) do
             {{:error, "no run with id #{opts[:after]}"}, []}
           else
-            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!())
+            supersede(queue, opts[:branch], opts[:sha], opts[:repo] || File.cwd!(), opts[:after])
             id = new_id()
             stops = if opts[:supersede], do: supersede_key(queue, command, opts, id), else: []
             {{:ok, record(queue, id, command, path, opts)}, stops}
           end
         end)
 
-      # A running run got a cancel request; its runner stops it and ends the
-      # ticket under the lock, so the wait is outside it.
+      # ⚠️ The runner stops the run and ends the ticket under the lock, so the wait is outside it.
       for id <- stops, do: stopped(queue, id, now_ms() + @cancel_wait_ms)
       result
     else
@@ -164,13 +170,13 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # Under the queue lock: each queued run of `branch` at an ancestor of `sha` ends `superseded`, its log
-  # naming the newer sha; its runner finds the ticket no longer queued and leaves.
-  defp supersede(_queue, branch, sha, _repo) when branch in [nil, "main"] or sha == nil, do: :ok
+  # ⚠️ Under the queue lock.
+  defp supersede(_queue, branch, sha, _repo, _kept) when branch in [nil, "main"] or sha == nil,
+    do: :ok
 
-  defp supersede(queue, branch, sha, repo) do
+  defp supersede(queue, branch, sha, repo, kept) do
     for %{"state" => "queued", "branch" => ^branch, "sha" => older} = ticket <- Tickets.all(queue),
-        is_binary(older) and older != sha,
+        is_binary(older) and older != sha and ticket["id"] != kept,
         ancestor?(repo, older, sha) do
       note = "superseded by #{String.slice(sha, 0, 8)}\n"
       File.write!(Tickets.log_path(queue, ticket["id"]), note, [:append])
@@ -236,6 +242,8 @@ defmodule Gatehouse.HeavyRun.Queue do
       "after" => opts[:after],
       "branch" => opts[:branch],
       "sha" => opts[:sha],
+      "hotfix" => opts[:hotfix] == true,
+      "class" => if(opts[:class] == "reproof", do: "reproof", else: "whole"),
       "repo" => opts[:repo],
       "end_hook" => opts[:end_hook],
       "timeout_ms" => opts[:timeout_ms],
@@ -297,8 +305,7 @@ defmodule Gatehouse.HeavyRun.Queue do
       else: result
   end
 
-  # Under the queue lock: a queued run ends at once; a running one gets the
-  # request, `:running` for the caller to wait on.
+  # ⚠️ Under the queue lock; `:running` is for the caller to wait on outside it.
   defp cancel_locked(queue, %{"state" => "queued"} = ticket, request),
     do: end_queued(queue, ticket, request)
 
@@ -312,7 +319,6 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp cancel_locked(_queue, %{"id" => id, "state" => state}, _request),
     do: {:error, "run #{id} is #{state}; only a queued or running run can be cancelled"}
 
-  # A queued run ends at once, the note in its log, and is no longer published as aged.
   defp end_queued(queue, ticket, request) do
     withdraw(queue, ticket["id"])
 
@@ -347,8 +353,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # This process as a cancel's record names it: its pid, command line and
-  # working directory.
   defp caller do
     pid = System.pid()
 
@@ -404,7 +408,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     cond do
       ticket["state"] in @final ->
-        if offset == nil, do: IO.write(tail(queue, id))
+        if offset == nil, do: RawIO.write(tail(queue, id))
         IO.puts(:stderr, "heavy run #{id}: #{ending(ticket)}")
         code(ticket)
 
@@ -430,8 +434,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # Under the queue lock: `waiter` in the waiters of a queued or running
-  # `ticket`, added again should a pass have taken it for gone.
+  # ⚠️ Under the queue lock; `waiter` is added again should a pass have taken it for gone.
   defp join(%{"state" => state} = ticket, queue, waiter) when state in ["queued", "running"] do
     waiters = ticket["waiters"] || []
 
@@ -541,7 +544,7 @@ defmodule Gatehouse.HeavyRun.Queue do
   defp ending(ticket), do: "exit #{ticket["exit"]}"
 
   @doc false
-  # The words of a hang, shared with the runner that stops the run.
+  # ⚠️ Shared with the runner that stops the run.
   @spec quiet(non_neg_integer()) :: String.t()
   def quiet(hang_ms) do
     minutes = hang_ms / 60_000
@@ -550,17 +553,15 @@ defmodule Gatehouse.HeavyRun.Queue do
   end
 
   @doc false
-  # The log line of a cancel request, shared with the runner that stops the run.
+  # ⚠️ Shared with the runner that stops the run.
   @spec cancelled(map()) :: String.t()
   def cancelled(request) do
     note = if request["note"], do: ": #{request["note"]}", else: ""
     "cancelled by #{sender(request)}#{note}"
   end
 
-  # A process as a signal's or a cancel's record names it. A BEAM's command
-  # line keeps what follows its `-extra`, and its last 200 bytes. Its
-  # whitespace runs become one space, so the record stays on one log line:
-  # Linux reads the arguments of `elixir -e` with their newlines.
+  # ⚠️ Linux reads the arguments of `elixir -e` with their newlines: whitespace runs become
+  # one space, so the record stays on one log line.
   defp sender(%{"pid" => pid} = record) when is_binary(pid) or is_integer(pid) do
     "pid #{pid} (#{shown(record["args"])}) in #{record["cwd"] || "gone"}"
   end
@@ -586,7 +587,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
         case text do
           text when is_binary(text) ->
-            IO.write(text)
+            RawIO.write(text)
             offset + byte_size(text)
 
           _ ->
@@ -615,29 +616,36 @@ defmodule Gatehouse.HeavyRun.Queue do
     tickets = Tickets.locked(queue, fn -> tend(queue, false) end)
     now = System.os_time(:microsecond)
     running = Enum.filter(tickets, &(&1["state"] in ["running", "routed", "claimed"]))
-    queued = Enum.filter(tickets, &(&1["state"] == "queued"))
+
+    queued = queued(tickets)
+
+    held = Records.held()
 
     holders =
       for(
         ticket <- running,
         do:
-          "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{Tickets.label(ticket)}"
-      ) ++ seat_lines(running)
+          "  #{ticket["id"]}  #{where(ticket)} #{since(now, ticket["admitted"] || ticket["enqueued"])}  #{class(ticket)}  #{Tickets.label(ticket)}#{guest(ticket, held)}"
+      ) ++ seat_lines(running, held)
 
     waiting =
       for {ticket, index} <- Enum.with_index(queued, 1) do
         after_id = if ticket["after"], do: "  after #{ticket["after"]}", else: ""
 
         line =
-          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{Tickets.label(ticket)}  #{waiters(ticket, now)}"
+          "  #{index}. #{ticket["id"]}  waiting #{since(now, ticket["enqueued"])}#{after_id}  #{class(ticket)}  #{Tickets.label(ticket)}#{if ticket["hotfix"], do: "  hotfix", else: ""}  #{waiters(ticket, now)}"
 
         if ticket["waiting"],
           do: line <> "\n     waiting: #{ticket["waiting"]}#{aging(ticket, now)}",
           else: line
       end
 
-    Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)], "\n")
+    seat = Gatehouse.Seat.status(HeavyRun.seat_opts())
+    Enum.join(["holders:" | none(holders)] ++ ["queue:" | none(waiting)] ++ seat, "\n")
   end
+
+  # A ticket written before classes is a whole run (`testing/FR-1299`).
+  defp class(ticket), do: ticket["class"] || "whole"
 
   # A queued ticket's waiters as `status` names them (`testing/FR-1410`).
   defp waiters(%{"waiters" => [_ | _] = waiters}, _now),
@@ -665,13 +673,21 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   # Every held seat but those a running ticket's runner holds, which keep the
   # ticket's line (`testing/FR-1415`).
-  defp seat_lines(running) do
+  defp seat_lines(running, held) do
     runners = for ticket <- running, ticket["state"] == "running", do: to_string(ticket["pid"])
 
-    for {_port, record} = seat <- Records.held(),
+    for {_port, record} = seat <- held,
         to_string((record || %{})["pid"]) not in runners,
         do: "  " <> Records.line(seat)
   end
+
+  defp guest(%{"guest_of" => %{"label" => label, "pid" => pid}}, held) do
+    if Enum.any?(held, fn {_port, record} -> record["pid"] == pid end),
+      do: "  guest of #{label}, pid #{pid}",
+      else: ""
+  end
+
+  defp guest(_ticket, _held), do: ""
 
   defp where(%{"state" => "routed"} = ticket), do: "routed to #{ticket["seat"]}"
   defp where(%{"state" => "claimed"} = ticket), do: "claimed by #{ticket["claimed_by"]}"
@@ -705,6 +721,9 @@ defmodule Gatehouse.HeavyRun.Queue do
     id = Path.basename(path, ".json")
     Runner.adopt_env(Tickets.read(queue, id))
     System.put_env("GATEHOUSE_HEAVY_PORT", Integer.to_string(Tickets.port_of(queue)))
+    # testing/FR-1526: every runner of the queue admits on the seats the queue records.
+    count = Tickets.locked(queue, fn -> Tickets.seats(queue, HeavyRun.named_runs()) end)
+    Gatehouse.Config.put_scoped(:heavy_runs, count)
     ticket = Tickets.read(queue, id) || %{}
     Process.put(:heavy_ceiling, Seat.ceiling(ticket["root"] || ticket["cwd"] || File.cwd!()))
 
@@ -802,30 +821,47 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`),
+  # A busy seat names its holder in the ticket's `waiting` (`testing/FR-1414`) and how many
+  # seats are held (`testing/FR-1526`),
   # a gate run that began to wait first its label (`testing/FR-1449`).
   defp take(queue, mine, note) do
-    case HeavyRun.admit(Tickets.label(mine), since: mine["enqueued"]) do
-      {:busy, port} ->
-        mark(queue, mine, "waiting", Records.held_by(port))
-        :wait
+    label = Tickets.label(mine)
 
-      {:behind, label} ->
-        mark(queue, mine, "waiting", "behind #{label}, which began to wait first")
+    case HeavyRun.admit(label, since: mine["enqueued"]) do
+      {:behind, behind} ->
+        mark(queue, mine, "waiting", "behind #{behind}, which began to wait first")
         :wait
 
       {:ok, token, release} ->
-        withdraw(queue, mine["id"])
-        if note, do: IO.puts("heavy run #{mine["id"]}: #{note}")
+        {:ok, admitted(queue, mine, note, %{}), token, release}
 
-        ticket =
-          mine
-          |> Map.put("admitted", System.os_time(:microsecond))
-          |> Map.drop(["waiting", "load_wait_since"])
+      {:busy, port} ->
+        # A run the bound admits over the ceiling is no guest: a guest stays under it.
+        case if(note, do: :none, else: HeavyRun.admit_guest(label)) do
+          {:ok, token, release, holder} ->
+            guest = %{"guest_of" => Map.take(holder, ["label", "pid"])}
+            {:ok, admitted(queue, mine, note, guest), token, release}
 
-        :ok = Tickets.write(queue, Map.put(ticket, "state", "running"))
-        {:ok, ticket, token, release}
+          :none ->
+            held = "#{HeavyRun.seats_held()} of #{HeavyRun.count()} seats held"
+            mark(queue, mine, "waiting", "#{Records.held_by(port)}, #{held}")
+            :wait
+        end
     end
+  end
+
+  defp admitted(queue, mine, note, extra) do
+    withdraw(queue, mine["id"])
+    if note, do: IO.puts("heavy run #{mine["id"]}: #{note}")
+
+    ticket =
+      mine
+      |> Map.merge(extra)
+      |> Map.merge(%{"admitted" => System.os_time(:microsecond), "state" => "running"})
+      |> Map.drop(["waiting", "load_wait_since"])
+
+    :ok = Tickets.write(queue, ticket)
+    ticket
   end
 
   # The head the ceiling keeps back (`testing/FR-1408`): a wait on a busy seat
@@ -858,7 +894,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A ticket that is no longer the head loses its time kept back.
   defp unhead(queue, %{"load_wait_since" => since} = mine) when since != nil do
     withdraw(queue, mine["id"])
     :ok = Tickets.write(queue, Map.delete(mine, "load_wait_since"))
@@ -866,7 +901,7 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp unhead(_queue, _mine), do: :ok
 
-  # A ticket written before `starve_after_s` existed ages at the default.
+  # ⚠️ A ticket written before `starve_after_s` existed ages at the default.
   defp starve_after(ticket), do: Map.get(ticket, "starve_after_s", @starve_after_s)
 
   # The aged run's publication (`testing/FR-1408`), refreshed at most every
@@ -880,23 +915,18 @@ defmodule Gatehouse.HeavyRun.Queue do
         :ok
 
       _ ->
-        path = aged_path(queue)
-        temporary = "#{path}.#{System.pid()}"
-
         aged = %{
           "id" => ticket["id"],
           "load_wait_since" => div(ticket["load_wait_since"], 1_000_000),
           "refreshed" => System.os_time(:second)
         }
 
-        File.write!(temporary, JSON.encode!(aged))
-        File.rename!(temporary, path)
+        Gatehouse.AtomicFile.write!(aged_path(queue), JSON.encode!(aged))
         Process.put(:heavy_aged_at, now)
         :ok
     end
   end
 
-  # Removes the publication when it names run `id`.
   defp withdraw(queue, id) do
     Process.delete(:heavy_aged_at)
 
@@ -938,7 +968,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     |> then(&(&1 && Map.put(&1, "waited", now - &1["load_wait_since"])))
   end
 
-  # Under the queue lock: `ticket` with `key` set to `value`, written when it changes.
+  # ⚠️ Under the queue lock.
   defp mark(queue, ticket, key, value) do
     if ticket[key] == value do
       ticket
@@ -949,7 +979,6 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  # A run may go to another seat once each queued run before it stays here.
   defp routable?(tickets, mine) do
     tickets
     |> queued()
@@ -957,9 +986,7 @@ defmodule Gatehouse.HeavyRun.Queue do
     |> Enum.all?(&(&1["route"] == "local"))
   end
 
-  # Outside the queue lock, since it may ask other seats: where the run would
-  # finish first, nil when no other seat is named or may take it now. The
-  # decision holds 30 s, and its line goes to the run's log when it changes.
+  # ⚠️ Outside the queue lock, since it may ask other seats.
   defp route(queue, id) do
     tickets = Tickets.all(queue)
     mine = Enum.find(tickets, &(&1["id"] == id))
@@ -1093,7 +1120,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
     final =
       Tickets.locked(queue, fn ->
-        Seat.record(Seat.ticket_kind(ticket), seconds, code, load_max)
+        project = Seat.project(ticket["root"] || ticket["cwd"] || File.cwd!())
+        Seat.record(Seat.ticket_kind(ticket), seconds, code, load_max, project)
 
         final =
           queue |> Tickets.read(ticket["id"]) |> Map.merge(ended) |> Map.put("state", "ended")
@@ -1151,11 +1179,8 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp record_end(_ticket), do: :ok
 
-  # Under the queue lock: a running ticket whose runner is gone is `lost`,
-  # tickets ended a week ago go, and the first admissible ticket gets its
-  # runner back if it has none; on `boot?` every queued ticket does, one
-  # launched just before the reboot too. A second runner of a ticket finds
-  # the first's pid when it claims and leaves.
+  # ⚠️ Under the queue lock. A second runner of a ticket finds the first's pid when it
+  # claims, and leaves.
   defp tend(queue, boot?) do
     now = System.os_time(:second)
 
@@ -1212,8 +1237,6 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   defp kept?(_queue, _ticket, _now), do: true
 
-  # A claim whose puller stopped renewing: the run is queued again in its
-  # first place, its enqueue time unchanged, and the puller's settle is refused.
   defp lapsed(queue, ticket) do
     note =
       "heavy run #{ticket["id"]}: the lease of #{ticket["claimed_by"]} lapsed; queued again\n"
@@ -1351,9 +1374,36 @@ defmodule Gatehouse.HeavyRun.Queue do
     end
   end
 
-  defp queued(tickets), do: Enum.filter(tickets, &(&1["state"] == "queued"))
+  # The queued tickets in admission order: hotfix tickets first (`testing/FR-1499`), then re-proofs
+  # (`testing/FR-1299`), each group oldest first. Once two re-proofs in a row were admitted while a
+  # whole run waited, the rest go oldest first, so that run is next.
+  defp queued(tickets) do
+    waiting = Enum.filter(tickets, &(&1["state"] == "queued"))
+    first? = streak(tickets, waiting) < @reproof_streak
+    Enum.sort_by(waiting, &{&1["hotfix"] != true, first? and not reproof?(&1)})
+  end
 
-  # The oldest queued ticket whose `after` run has ended, is lost or is gone.
+  defp reproof?(ticket), do: ticket["class"] == "reproof"
+
+  # The re-proofs admitted since the oldest waiting whole run was enqueued and no whole run was admitted.
+  defp streak(tickets, waiting) do
+    case Enum.find(waiting, &(not reproof?(&1))) do
+      nil ->
+        0
+
+      whole ->
+        since =
+          for(t <- tickets, not reproof?(t), is_integer(t["admitted"]), do: t["admitted"])
+          |> Enum.max(fn -> 0 end)
+          |> max(whole["enqueued"] || 0)
+
+        Enum.count(
+          tickets,
+          &(reproof?(&1) and is_integer(&1["admitted"]) and &1["admitted"] > since)
+        )
+    end
+  end
+
   defp next(tickets) do
     states = Map.new(tickets, &{&1["id"], &1["state"]})
 

@@ -23,8 +23,6 @@ defmodule LagrangeSite.Discovery do
 
   alias LagrangeSite.Fetch
 
-  # Fifteen: enough that ten survive a capture check on an ordinary
-  # category, in one parallel round of captures.
   @results 15
   @base_url "https://api.exa.ai"
 
@@ -79,7 +77,6 @@ defmodule LagrangeSite.Discovery do
   defp post(query, key, opts) do
     url = Keyword.get(opts, :base_url, @base_url) <> "/search"
 
-    # `query/1` and nothing else: no brief is in scope here.
     body = %{"query" => query, "numResults" => @results, "type" => "auto"}
 
     Fetch.post(url, body, Keyword.put(opts, :headers, [{"x-api-key", key}]))
@@ -94,8 +91,7 @@ defmodule LagrangeSite.Discovery do
       {:ok, %{"results" => results}} when is_list(results) ->
         results |> Enum.flat_map(&candidate/1) |> chosen(category)
 
-      # A body that is not the shape agreed on is not "no results". Reporting
-      # it as one would hide that the search itself broke.
+      # ⚠️ A body not of the agreed shape is not "no results": the search broke.
       _other ->
         {:error, %{kind: :search_unreadable, status: 200}}
     end

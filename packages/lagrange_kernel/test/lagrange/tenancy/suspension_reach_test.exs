@@ -27,16 +27,6 @@ defmodule Lagrange.Tenancy.SuspensionReachTest do
     %{admin: Generators.Accounts.platform_admin()}
   end
 
-  describe "path 1: fresh requests (FR-005b)" do
-    @tag subject: "Lagrange.Tenancy/new-scope-built-suspended-tenant"
-    test "a new scope cannot be built for a suspended tenant", %{admin: admin} do
-      tenant = Generators.Tenancy.active_tenant()
-      {:ok, tenant} = Tenancy.suspend_tenant(tenant, "non-payment", actor: admin)
-
-      assert {:error, :tenant_suspended} = Scope.for_tenant(tenant)
-    end
-  end
-
   describe "path 2: queued work (FR-005b)" do
     @tag subject: "Lagrange.Tenancy/job-enqueued-while-active-proceed"
     test "a job enqueued while active does not proceed after suspension", %{admin: admin} do

@@ -77,7 +77,6 @@ defmodule Lagrange.Engine.Changes.ReleaseTenantSlot do
   # row as it was, and an atomic update has no `data` to read.
   @impl true
   def atomic(changeset, opts, _context) do
-    # In `Run`'s terminal tail, see `Lagrange.Engine.Changes.TerminalTail`.
     Lagrange.Engine.Changes.TerminalTail.atomic(
       changeset,
       opts,

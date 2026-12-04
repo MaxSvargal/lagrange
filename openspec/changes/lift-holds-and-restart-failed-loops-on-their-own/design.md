@@ -105,4 +105,4 @@ Once `coding-loop/FR-570` lands, its time backoff reads this health gate.
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/spend.ex:40-100`,
-`packages/lagrange_loop/lib/lagrange/loop/watch.ex:117`.
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:119`.

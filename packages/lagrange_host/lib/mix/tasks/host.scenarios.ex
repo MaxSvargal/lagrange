@@ -25,7 +25,6 @@ defmodule Mix.Tasks.Host.Scenarios do
   def run(argv), do: run(argv, [])
 
   @doc false
-  # `deps`: `:root` (default the working directory); the rest go to `Molecule.render/4`.
   def run(argv, deps) do
     root = Keyword.get_lazy(deps, :root, &File.cwd!/0)
     config = if File.regular?(Path.join(root, "ops/host.exs")), do: LagrangeHost.load(root)
@@ -39,6 +38,10 @@ defmodule Mix.Tasks.Host.Scenarios do
   end
 
   defp command(["render" | names], config, root, opts) when length(names) <= 1 do
+    with {:error, message} <-
+           LagrangeHost.RoleRenames.check(root, System.get_env("GATEHOUSE_BASE") || "main"),
+         do: Mix.raise("host.scenarios render: " <> message)
+
     names = if names == [], do: Molecule.scenarios(config, root), else: names
     undefined = Enum.flat_map(names, &render(config, root, &1, opts))
 
@@ -80,7 +83,7 @@ defmodule Mix.Tasks.Host.Scenarios do
     |> Enum.reverse()
   end
 
-  # macOS gives `/tmp` and `/var` as links into `/private`, and Python resolves them.
+  # ⚠️ macOS gives `/tmp` and `/var` as links into `/private`, and Python resolves them.
   defp relative(file, root), do: Path.relative_to(unlinked(file), unlinked(root))
 
   defp unlinked(path), do: path |> Path.expand() |> String.replace_prefix("/private/", "/")

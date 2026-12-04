@@ -6,7 +6,7 @@ Three samplers in one gate VM walk the whole process table:
 |---|---|---|---|
 | `Gatehouse.StepCpu` (`testing/FR-1388`) | 500 ms (`packages/gatehouse/lib/gatehouse/step_cpu.ex:15`) | every `/proc/<pid>/stat` in a spawned process (`packages/gatehouse/lib/gatehouse/step_cpu.ex:213-217`, `packages/gatehouse/lib/gatehouse/step_cpu.ex:273-282`) | while any step runs |
 | `Gatehouse.Gates.Yield` (`testing/FR-1313`) | 1 s cadence (`packages/gatehouse/lib/gatehouse/gates/yield.ex:23`) | `ps -A -o pid=,ppid=,ni=` (`packages/gatehouse/lib/gatehouse/gates/yield.ex:157-158`) | while the lane pool holds or queues a lane |
-| `Gatehouse.Tests.Watch`, one per lane (`testing/FR-904`, `testing/FR-1242`) | 1 s (`packages/gatehouse/lib/gatehouse/tests/watch.ex:11`) | `ps -A -o pid=,ppid=,rss=,time=` (`packages/gatehouse/lib/gatehouse/tests/watch.ex:118-119`) | while its lane runs |
+| `Gatehouse.Tests.Watch`, one per lane (`testing/FR-904`, `testing/FR-1242`) | 1 s (`packages/gatehouse/lib/gatehouse/tests/watch.ex:11`) | `ps -A -o pid=,ppid=,rss=,time=` (`packages/gatehouse/lib/gatehouse/tests/watch.ex:116-117`) | while its lane runs |
 
 Each then descends from its own roots through the parent links. The
 kernel offers no cheaper way to find a tree's members here: there is no
@@ -42,7 +42,7 @@ for the measured cost.
 A lane's `Watch` loop wakes each second as today and reads the shared
 reading, which is at most 1 s old, so a lane past its cap is killed at most
 about 2 s after the allocation instead of about 1 s. `testing/FR-904` names
-no latency; `testing/FR-1510/S2` bounds it at 3 s.
+no latency; `testing/FR-1538/S2` bounds it at 3 s.
 
 ## Evidence
 
@@ -84,7 +84,7 @@ times its cores, where CPU time is other runs' wall time.
 
 ## Enforcement
 
-- `testing/FR-1510/S1` to `S3` in
+- `testing/FR-1538/S1` to `S3` in
   `packages/gatehouse/test/gatehouse/proc_table_test.exs`.
 - `step_cpu_test.exs`, `gates_yield_test.exs` and the `Watch` tests in
   `lanes_test.exs` stay green.

@@ -1,0 +1,33 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: routing/FR-067/S1
+    test: test/lagrange/hosting/site/actions_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-067/S2
+    test: test/lagrange/hosting/site/actions_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-068/S1
+    test: test/lagrange/hosting/site/hooks_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-068/S2
+    test: test/lagrange/hosting/site/hooks_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-069/S1
+    test: test/lagrange/hosting/site/events_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-069/S2
+    test: test/lagrange/hosting/site/events_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-070/S1
+    test: test/lagrange/hosting/site/points_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-070/S2
+    test: test/lagrange/hosting/site/points_test.exs
+    app: lagrange_hosting
+  - id: routing/FR-070/S3
+    test: test/lagrange/hosting/site/points_test.exs
+    app: lagrange_hosting

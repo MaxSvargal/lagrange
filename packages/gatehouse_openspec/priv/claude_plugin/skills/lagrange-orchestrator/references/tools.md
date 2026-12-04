@@ -8,6 +8,17 @@ loop's machine:
 claude mcp add lagrange-loop -- ssh HOST 'cd /srv/PRODUCT && mix lagrange.loop mcp'
 ```
 
+Outside the plugin, `mix gatehouse.openspec.skills --role operator
+--agents claude,codex` installs this skill and each host's MCP entry,
+git-ignored, in this checkout only.
+
+Start a session as the orchestrator: in Claude Code, `claude --agent
+gatehouse-openspec:lagrange-orchestrator`, the plugin's agent, which only
+loads this skill; in Codex or Cursor, which run no plugin agent, set
+`LAGRANGE_ROLE=orchestrator` and ask for this skill by name in the first
+message. Where the plugin's SessionStart hook runs, it then prepares the
+opening block.
+
 Each tool is one `mix lagrange.loop` command, named `mcp__lagrange-loop__<command>`,
 taking the command line's arguments. Below, calls are written in command
 line form. While a chat is connected the loop counts an orchestrator as
@@ -28,8 +39,15 @@ even then: relay them only with the operator's explicit words.
 
 | Command | Use it for |
 |---|---|
+| `brief --orchestrator` (`--opening`, `--json`, `--read-only`) | the first loop call of a session and its only state read: loops, lanes, merge queue, waiting items, holds, plan, decisions, settings, `rev:`, `state-hash:`, presence; `--opening` adds hosts, metrics, observations, proposals, questions and unfinished work, a failed section saying unavailable |
+| `hosts` / `hosts check [NAME] --json` | the person's loop hosts of this product, and what each can do: ready, no_loop, unreachable or denied |
+| `ledger list` | the open lane, merge and plan entries and the decisions |
+| `ledger repeats [--days N] [--json]` | your decision shapes of the last 14 days with count and keys, marked delegate from `delegate_after:` (default 3) on, read in the proactive pass |
+| `view decisions`, `view queue`, `view --check` | the decision log and the merge queue rendered for a person, and the check that reports a hand edit; never read back |
+| `handoff --check [--compacted] [--context-tokens N] [--since TIME]` | whether a hand-off is due: `due: compaction`, `due: context`, `due: landings` or `due: none` |
 | `status` | loops, runs, holds, inbox, budget and pace, knobs, live sessions' peak context and budget left, orchestrator presence |
-| `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens |
+| `inbox --for orchestrator` / `inbox --for person` / `inbox --wait SECONDS` | items waiting on a decision, with reason and evidence path; `--wait` returns when one opens or at the timeout; run it in the background as the last act of a loop-mode turn |
+| `window open` / `window close --note TEXT` / `window --check [--compacted] [--context-tokens N]` | the orchestrator's window: open one and its plan, review it and open the next, or whether one is due: `due: window` or `due: none` (`references/handoff.md`, "Windows") |
 | `log` | run events, each with its actor |
 | `results` | landed changes and their review state |
 | `roadmap` | waves and order, from `mix gatehouse.openspec.roadmap --json` |
@@ -62,11 +80,16 @@ for a moved base, the paths an agent resolved and the merge commit.
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
 | `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
 | `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
+| `hold CHANGE --reason TEXT --by orchestrator` | hold a change in git (`hold:` in its `.openspec.yaml`, one commit): every host that reads the base keeps off it, and a loop running it stops before its next turn; use `pause --change` when it must stop on this machine now |
+| `unhold CHANGE --by orchestrator` | lift a `hold:` you set; one whose hold_by field is person or absent is the person's to lift, and `resume --change` never lifts a file hold |
+| `{hold: R}` / `{skip: R}` on a task line | a person's marker: a hold keeps that task and every later one from running, a skip passes over that task alone; the change ends waiting. Never add or remove one in a lane or a loop diff |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
 | `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |
 | `plan CHANGE --note TEXT` | send a running change back to its planner at the next task boundary |
 | `tune KNOB VALUE --reason TEXT` | move a knob within its bounds |
+| `ledger put KIND KEY TEXT [--rev R]` / `ledger done KIND KEY` | record a lane, merge, decision or plan step in the step of the act; `--rev` on a key that exists |
+| `handoff --reason R --next TEXT` | write your `next:` plan entry and print the `state-hash:` and the `resume:` line (`references/handoff.md`) |
 | `gc` (after `gc --dry-run`) | remove worktrees and branches of ended runs |
 | `stop --loop RUN [--reason TEXT]` | stop one live loop's unit now, never by hand with systemctl or kill; its worktree and commits stay, it ends stopped, not orphaned, and the loop host keeps its claim on the change |
 | `stop --loop RUN --release` | the same, and the claim is dropped so the watch may start the change again from the run's branch |
@@ -105,3 +128,15 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 
 `mix host.deploy` and `mix host.rollback` are the runner's for staging and
 the person's for production. You never run them against production.
+
+## Person steps
+
+- A step only a person runs (a protected path's commit, a granted push)
+  is a runbook, not a shell script: one check, commit, merge, push
+  or prepush step per line. `mix gatehouse.person RUNBOOK` runs it
+  and stops at the first failure.
+- With the seat's runner (`mix gatehouse.person queue install`, once):
+  `mix gatehouse.person queue add RUNBOOK`, then
+  `mix gatehouse.person queue approve NAME` when a standing grant covers
+  it. The runner runs it once; read `mix gatehouse.person queue status`
+  and `done/SEQ-NAME/output.log`. An agent or runner cannot approve.

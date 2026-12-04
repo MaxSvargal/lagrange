@@ -5,6 +5,8 @@ defmodule Lagrange.Engine.Restorable do
   callback is optional. `run` is the engine's run row.
   """
   @moduledoc tier: :extension
+
+  alias Lagrange.Engine.Pipelines
   @doc "The migration versions the run's backend has applied."
   @callback applied(run :: struct()) :: [String.t()]
 
@@ -15,4 +17,15 @@ defmodule Lagrange.Engine.Restorable do
   @callback failures(run :: struct()) :: String.t()
 
   @optional_callbacks applied: 1, unwind: 2, failures: 1
+  @doc false
+  @spec applied(module() | nil, struct()) :: [String.t()]
+  def applied(seam, run), do: Pipelines.call(seam, :applied, [run], [])
+
+  @doc false
+  @spec unwind(module() | nil, struct(), [String.t()]) :: :ok | {:error, String.t()}
+  def unwind(seam, run, versions), do: Pipelines.call(seam, :unwind, [run, versions], :ok)
+
+  @doc false
+  @spec failures(module() | nil, struct()) :: String.t()
+  def failures(seam, run), do: Pipelines.call(seam, :failures, [run], "(none recorded)")
 end

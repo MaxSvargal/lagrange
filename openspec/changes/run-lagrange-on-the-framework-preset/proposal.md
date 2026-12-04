@@ -8,7 +8,7 @@ products get `Gatehouse.Preset` (`packages/gatehouse/lib/gatehouse/preset.ex:5-3
 `@preset_skips` table of preset steps it runs under other names
 (`:87-93`) that only the gate table reads, and hand-lists its OpenSpec
 checks (`:241-402`), a list that differs from the extension's
-`Gatehouse.OpenSpec.checks/0` (`packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:150`):
+`Gatehouse.OpenSpec.checks/0` (`packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:161`):
 Lagrange runs `Lessons`, `Citations` and `ForwardReview`, which products
 never get, and products run `Freeze`, `DesignBytes` and `GraderRefs`,
 which Lagrange's list lacks. The writers produce three more step sets:
@@ -16,16 +16,16 @@ which Lagrange's list lacks. The writers produce three more step sets:
 [:graph, :readonly]` (`packages/gatehouse/lib/mix/tasks/gatehouse.install.ex:82-85`),
 and `lagrange_gen`'s base template and `mix lagrange_gen.install` each
 write their own hand list (`packages/lagrange_gen/priv/base/.gatehouse.exs:2-20`,
-`packages/lagrange_gen/lib/mix/tasks/lagrange_gen.install.ex:36`). A fix
+`packages/lagrange_gen/lib/mix/tasks/lagrange_gen.install.ex:37`). A fix
 in one set does not reach the others, and an agent moving between
 repositories sees different names for the same check (gates review F1).
 
 Skips and report-only levels are encoded four ways, none with an end
 (gates review F18): a keyword `gates:` has `skip:` but a module gate
-cannot use it (`packages/gatehouse/lib/gatehouse/gates.ex:687-705`);
+cannot use it (`packages/gatehouse/lib/gatehouse/gates.ex:818-836`);
 Lagrange's skips sit in `@preset_skips`; `LAGRANGE_CANARY=0` skips from
 the environment (`ops/lib/canary.ex:110-122`); and `prompt_names`
-"reports, not blocks" inside its run function (`ops/lib/gates.ex:435-464`).
+"reports, not blocks" inside its run function (`ops/lib/gates.ex:506-535`).
 
 ## What Changes
 

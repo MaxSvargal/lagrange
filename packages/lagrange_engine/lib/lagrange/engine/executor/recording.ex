@@ -144,25 +144,25 @@ defmodule Lagrange.Engine.Executor.Recording do
   def apply_effects(%__MODULE__{effects: %{workspace_patch: patch}} = recording, workspace)
       when is_binary(patch) and patch != "" and is_binary(workspace) do
     file =
-      Path.join(
-        System.tmp_dir!(),
+      Path.join([
+        workspace,
+        ".git",
         "lagrange-recording-#{recording.id}-#{System.unique_integer([:positive])}.patch"
-      )
+      ])
 
     try do
-      File.write!(file, patch)
-
-      case git(workspace, ["apply", "--binary", file]) do
-        {:ok, _out} ->
-          :ok
-
+      with true <- Workspace.exists?(Path.dirname(file)) || {:error, :no_repository},
+           :ok <- Workspace.write(file, patch, []),
+           {:ok, _out} <- git(workspace, ["apply", "--binary", file]) do
+        :ok
+      else
         {:error, reason} ->
           Logger.warning(
             "agents: recording #{recording.id} patch did not apply: #{inspect(reason)}"
           )
       end
     after
-      File.rm(file)
+      Workspace.rm(file)
     end
 
     :ok
@@ -173,7 +173,7 @@ defmodule Lagrange.Engine.Executor.Recording do
   @doc "A tree snapshot of `workspace` for a later `patch/3`, or `nil` when it is not a git tree."
   @spec snapshot(String.t() | nil) :: String.t() | nil
   def snapshot(workspace) when is_binary(workspace) do
-    if File.dir?(Path.join(workspace, ".git")), do: snapshot_tree(workspace)
+    if Workspace.exists?(Path.join(workspace, ".git")), do: snapshot_tree(workspace)
   end
 
   def snapshot(_workspace), do: nil
@@ -260,6 +260,18 @@ defmodule Lagrange.Engine.Executor.Recording do
     |> Enum.map(&from_artifact/1)
   end
 
+  @doc "The version `executor_id`'s recordings imported for the run were made under, or `nil`."
+  @spec imported_version(Ash.UUID.t(), Ash.UUID.t(), atom()) :: String.t() | nil
+  def imported_version(tenant_id, run_id, executor_id) do
+    executor = to_string(executor_id)
+
+    tenant_id
+    |> for_run(run_id)
+    |> Enum.find_value(fn %{header: header} ->
+      header["executor"] == executor && header["version"]
+    end)
+  end
+
   defp recording_type, do: @type_name
 
   defp git(workspace, args, env \\ []),
@@ -267,7 +279,7 @@ defmodule Lagrange.Engine.Executor.Recording do
 
   defp snapshot_tree(workspace) do
     index =
-      Path.join(System.tmp_dir!(), "lagrange-snapshot-#{System.unique_integer([:positive])}")
+      Path.join([workspace, ".git", "lagrange-snapshot-#{System.unique_integer([:positive])}"])
 
     env = [{"GIT_INDEX_FILE", index}]
 
@@ -279,7 +291,7 @@ defmodule Lagrange.Engine.Executor.Recording do
         {:error, _reason} -> nil
       end
     after
-      File.rm(index)
+      Workspace.rm(index)
     end
   end
 

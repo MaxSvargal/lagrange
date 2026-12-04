@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-10
-status: draft
+status: approved
 level: process
 depends_on: [ship-a-product-gate-preset]
 blast_radius: contained

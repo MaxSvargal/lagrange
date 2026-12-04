@@ -6,19 +6,13 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   the AI gateway's token and address (`Lagrange.Hosting.AiToken`) come next, and
   every file ends with the origins that may frame the application.
 
-  Modelled on `Lagrange.Hosting.Credentials`: one file at the workspace
-  root, owner-only, sourced by `Lagrange.Hosting.MaterializedApp.start/1` with
-  `set -a`.
+  One file at the workspace root, owner-only, sourced by
+  `Lagrange.Hosting.MaterializedApp.start/1` with `set -a`.
 
   ⚠️ Sourced **before** the platform's own `.lagrange-db.env`, so a name that
   slipped past the `LAGRANGE_` refusal is overwritten by the platform's value.
 
-  ## ⚠️ No value on a command line, none in a log
-
-  The values travel through this file and nothing else: no `env` prefix on a
-  command, no argument to `sh -c`. An inline assignment lands in `sh`'s
-  world-readable argv, where a transcript can capture it. Every log line below
-  names the project or the environment, never a secret.
+  ⚠️ The values travel through this file only, never a command line or a log line.
   """
   @moduledoc tier: :public
   require Ash.Query
@@ -146,7 +140,9 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   defp write_existing(environment, secrets) do
     case Filesystem.workspace_for(environment.owner_ref, environment.id) do
       {:ok, path} when is_binary(path) ->
-        if File.dir?(path), do: written(install(path, secrets), environment), else: :ok
+        if Lagrange.Storage.Backend.dir?(path),
+          do: written(install(path, secrets), environment),
+          else: :ok
 
       _no_workspace ->
         :ok
@@ -204,10 +200,6 @@ defmodule Lagrange.Hosting.ApplicationEnv do
 
   # ⚠️ `authorize?: false` is what admits this read at all: `for_install`
   # refuses every caller holding an actor.
-  #
-  # A declared row with no value takes its platform default, when there is
-  # one tenant code may see, and is left out otherwise: an unset name in the
-  # file would read as an empty value.
   defp secrets(project_ref) do
     with {:ok, rows} <-
            ApplicationSecret
@@ -258,7 +250,6 @@ defmodule Lagrange.Hosting.ApplicationEnv do
 
   defp live?(value), do: LagrangePayments.Key.mode(value) == :live
 
-  # The record names the secret and the project, never the value.
   defp refused(row) do
     :telemetry.execute(
       [:lagrange, :hosting, :default_secret_refused],

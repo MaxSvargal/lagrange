@@ -106,6 +106,7 @@ defmodule LagrangeHost.LoopHostTrainqTest do
   end
 
   @tag scenario: "deployment/FR-1624/S2"
+  @tag :flock
   test "priority rewrites only the entry's PRIORITY line and keeps its mtime", %{tmp_dir: dir} do
     sandbox(dir)
     {_, 0} = trainq(dir, ["add", "lane/a", "--priority", "loop"])
@@ -190,6 +191,7 @@ defmodule LagrangeHost.LoopHostTrainqTest do
   end
 
   @tag scenario: "deployment/FR-1625/S1"
+  @tag :flock
   test "the collector writes the unit, each repository's queue and the events' tail", %{
     tmp_dir: dir
   } do

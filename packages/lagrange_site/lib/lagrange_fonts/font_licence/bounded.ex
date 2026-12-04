@@ -3,9 +3,6 @@ defmodule LagrangeFonts.FontLicence.Bounded do
   # The decompression `LagrangeFonts.FontLicence` reads a WOFF or WOFF2 table
   # through, each capped at the length the table's directory declared.
 
-  # Inflates to at most `limit` bytes. A stream that wants more is not the table
-  # its directory declared, and a caller that trusted the declaration would be
-  # the one a small file exhausts.
   @doc false
   @spec inflate(binary(), non_neg_integer()) :: binary() | nil
   def inflate(data, limit) do
@@ -35,8 +32,8 @@ defmodule LagrangeFonts.FontLicence.Bounded do
 
   defp inflate_loop(_z, _other, _acc, _size, _limit), do: nil
 
-  # The same cap for Brotli, driven through the NIF so output is taken a chunk at
-  # a time: `:brotli.decode/1` buffers the whole result before anyone can look.
+  # ⚠️ Driven through the NIF a chunk at a time: `:brotli.decode/1` buffers the
+  # whole result before anyone can look.
   @doc false
   @spec unbrotli(binary(), non_neg_integer()) :: {:ok, binary()} | :error
   def unbrotli(data, limit) do

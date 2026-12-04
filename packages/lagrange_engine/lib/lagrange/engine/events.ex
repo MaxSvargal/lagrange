@@ -2,26 +2,24 @@ defmodule Lagrange.Engine.Events do
   @moduledoc """
   Live fan-out for run events, over the engine's PubSub (`Lagrange.Engine.Config.pubsub/0`).
 
-  One topic per run. History comes from `Lagrange.Engine.RunEvent`; this carries
+  One topic per run, which names the run's tenant (`engine/FR-618`). History comes from `Lagrange.Engine.RunEvent`; this carries
   only what is happening now, so nothing here replays or persists.
   """
   @moduledoc tier: :public
 
   require Logger
 
-  # The queue `transact/2` fills and drains. In the process dictionary because
-  # the boundary it belongs to is a transaction, which is a property of a
-  # process and of nothing else -- passing it through `Lagrange.Engine.Gates`,
-  # `Lagrange.Engine.Transitions` and three `Ash.Changeset` hooks would thread a
-  # value that every one of them ignores.
+  # The queue `transact/2` fills and drains, in the process dictionary: the
+  # boundary it belongs to is a transaction, a property of the process.
   @deferred {__MODULE__, :deferred}
 
   # The rollback reason, kept out of Ash's error wrapping. See `remember/1`.
   @reason {__MODULE__, :rollback_reason}
 
-  @doc "The PubSub topic carrying one run's live events."
-  @spec topic(Ash.UUID.t()) :: String.t()
-  def topic(run_id) when is_binary(run_id), do: "run:#{run_id}"
+  @doc "The PubSub topic carrying one run's live events, under the run's tenant."
+  @spec topic(Ash.UUID.t(), Ash.UUID.t()) :: String.t()
+  def topic(tenant_id, run_id) when is_binary(tenant_id) and is_binary(run_id),
+    do: "run:#{tenant_id}:#{run_id}"
 
   @doc """
   Subscribe the calling process to one run's live events.
@@ -38,16 +36,21 @@ defmodule Lagrange.Engine.Events do
   Messages arrive as `{:run_event, data}`.
   """
   @spec subscribe(Lagrange.Engine.Run.t()) :: {:ok, String.t()} | {:error, term()}
-  def subscribe(%Lagrange.Engine.Run{id: run_id}) do
-    topic = topic(run_id)
+  def subscribe(%Lagrange.Engine.Run{tenant_id: tenant_id, id: run_id}) do
+    topic = topic(tenant_id, run_id)
 
     with :ok <- Phoenix.PubSub.subscribe(Lagrange.Engine.Config.pubsub(), topic), do: {:ok, topic}
   end
 
-  @doc "Subscribe the calling process to a notification `topic` on the engine's PubSub."
-  @spec join(String.t()) :: :ok | {:error, term()}
-  def join(topic) when is_binary(topic),
-    do: Phoenix.PubSub.subscribe(Lagrange.Engine.Config.pubsub(), topic)
+  @doc false
+  @spec join(Ash.UUID.t(), String.t()) :: :ok | {:error, :not_this_tenants | term()}
+  def join(tenant_id, topic) when is_binary(tenant_id) and is_binary(topic) do
+    if tenant_id in String.split(topic, ":") do
+      Phoenix.PubSub.subscribe(Lagrange.Engine.Config.pubsub(), topic)
+    else
+      {:error, :not_this_tenants}
+    end
+  end
 
   @doc "Stop the calling process receiving the run's live events behind `topic`."
   @spec unsubscribe(String.t()) :: :ok
@@ -197,7 +200,7 @@ defmodule Lagrange.Engine.Events do
   defp do_publish(%{run_id: run_id, kind: kind} = event) do
     Lagrange.Engine.Config.pubsub()
     |> Phoenix.PubSub.broadcast(
-      topic(run_id),
+      topic(tenant_of(event), run_id),
       {:run_event,
        %{
          id: event.id,
@@ -214,4 +217,9 @@ defmodule Lagrange.Engine.Events do
       {:error, _reason} = error -> error
     end
   end
+
+  defp tenant_of(%{tenant_id: tenant_id}) when is_binary(tenant_id), do: tenant_id
+
+  defp tenant_of(%{run_id: run_id}),
+    do: Ash.get!(Lagrange.Engine.Run, run_id, authorize?: false).tenant_id
 end

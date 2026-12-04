@@ -14,7 +14,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
   and outlives a platform restart: `register_local/0` keeps its placement and
   places a running one that has none. It goes to a remote gateway whose link
   is ready first and to the local gateway only when no remote one has room
-  (`sandbox/FR-337`, `Lagrange.Hosting.Beam.Links`); an eviction for it stops
+  (`sandbox/FR-337`, `Lagrange.Hosting.Beam.Links`); a start that a remote
+  gateway has memory for waits out its launch limit there; an eviction for it stops
   sandboxes on a remote gateway first and on the local one only when that
   freed no room. An in-process sandbox runs in this node's host, so it is
   placed on the local gateway only.
@@ -43,6 +44,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Beam.Eviction
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Links
@@ -50,6 +52,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
   alias Lagrange.Hosting.Beam.Reservation
   alias Lagrange.Hosting.Beam.SandboxSample
   alias Lagrange.Hosting.Beam.Slice
+  alias Lagrange.Hosting.Beam.WorkspaceHome
+  alias Lagrange.Hosting.Beam.WorkspaceHomes
   alias Lagrange.Hosting.OperationRecord
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Workers.AwaitCapacity
@@ -57,8 +61,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
   @wait_detail "waiting_for_capacity"
   @cookie_ref "peer:stdio"
   @default_mechanisms [ExSandbox.Mechanism.Beam, ExSandbox.Mechanism.Gateway]
-  # Mechanisms whose sandboxes run under a host's gateway and outlive a restart
-  # of the platform node.
   @outliving [ExSandbox.Mechanism.Gateway]
   @admission_wait_ms :timer.minutes(15)
   @first_backoff_ms 500
@@ -174,10 +176,11 @@ defmodule Lagrange.Hosting.Beam.Placements do
       |> Ash.Query.load(:gateway)
       |> Ash.read!(authorize?: false)
 
-    caps = caps(Enum.map(placements, & &1.sandbox_id))
+    records = records(Enum.map(placements, & &1.sandbox_id))
 
     for placement <- placements do
-      release_placement(placement, placement.memory_mb || Map.get(caps, placement.sandbox_id, 0))
+      cap = memory_mb(get_in(records, [placement.sandbox_id, :cap]))
+      release_placement(placement, placement.memory_mb || cap)
       placement.sandbox_id
     end
   end
@@ -403,7 +406,8 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
   @doc """
   Whether an available gateway has room for `memory_mb`, or for what a sandbox
-  record's placement would reserve, and is below its launch limit.
+  record's placement would reserve (`sandbox/FR-320`), and is below its launch
+  limit.
   """
   @spec room_for?(SandboxRecord.t() | non_neg_integer() | nil) :: boolean()
   def room_for?(%SandboxRecord{id: id, memory_limit_mb: limit}),
@@ -504,6 +508,66 @@ defmodule Lagrange.Hosting.Beam.Placements do
   defdelegate waiting?(sandbox_id), to: AwaitCapacity
   defdelegate waiting_ids(), to: AwaitCapacity
 
+  @doc """
+  The capacity reading the host status prints (`deployment/FR-429`): each
+  gateway's status, total and reserved memory, the starts waiting for room,
+  the age of the oldest wait in seconds, and the hold in seconds.
+  """
+  @spec capacity() :: %{
+          gateways: [map()],
+          waiting: non_neg_integer(),
+          oldest_wait_s: non_neg_integer() | nil,
+          hold_s: non_neg_integer()
+        }
+  def capacity do
+    gateways =
+      Gateway
+      |> Ash.Query.sort(node_name: :asc)
+      |> Ash.read!(authorize?: false)
+      |> Enum.map(
+        &%{
+          node_name: &1.node_name,
+          status: &1.status,
+          memory_total_mb: &1.memory_total_mb,
+          memory_reserved_mb: &1.memory_reserved_mb
+        }
+      )
+
+    {waiting, since} = AwaitCapacity.waits_since()
+
+    %{
+      gateways: gateways,
+      waiting: waiting,
+      oldest_wait_s: since && max(DateTime.diff(DateTime.utc_now(), since), 0),
+      hold_s: div(admission_wait_ms(), 1000)
+    }
+  end
+
+  @doc """
+  `capacity/0` as tab-separated lines: `gateway NAME STATUS TOTAL RESERVED`
+  per gateway, then `waiting COUNT OLDEST_S HOLD_S` (`-` for no wait).
+  """
+  @spec capacity_lines() :: String.t()
+  def capacity_lines do
+    %{gateways: gateways, waiting: waiting, oldest_wait_s: oldest, hold_s: hold} = capacity()
+
+    gateway_lines =
+      Enum.map(gateways, fn gateway ->
+        Enum.join(
+          [
+            "gateway",
+            gateway.node_name,
+            gateway.status,
+            gateway.memory_total_mb || 0,
+            gateway.memory_reserved_mb || 0
+          ],
+          "\t"
+        )
+      end)
+
+    Enum.join(gateway_lines ++ [Enum.join(["waiting", waiting, oldest || "-", hold], "\t")], "\n")
+  end
+
   @doc "Whether any start waited for capacity on `day` (UTC)."
   @spec waited_on?(Date.t()) :: boolean()
   def waited_on?(%Date{} = day) do
@@ -518,18 +582,25 @@ defmodule Lagrange.Hosting.Beam.Placements do
     |> Ash.exists?(authorize?: false)
   end
 
-  # A start, whose record reads `:starting`, waits at the launch limit; a
-  # provision launches before its record starts, and a refusal there fails it.
   defp reserve(mechanism, sandbox) do
-    gate =
+    record =
       case Ash.get(SandboxRecord, sandbox.id, authorize?: false) do
-        {:ok, %{state: :starting}} -> :launch
-        _ -> :none
+        {:ok, record} -> record
+        _ -> nil
       end
 
-    case reserve_or_evict(sandbox.id, reservation_mb(sandbox), scopes(mechanism), gate) do
-      {:ok, _gateway} -> {:ok, sandbox}
-      {:error, reason} -> {:error, reason}
+    gate = if match?(%{state: :starting}, record), do: :launch, else: :none
+    key = if mechanism in @outliving, do: workspace_key(sandbox, record)
+
+    case home_scopes(key, scopes(mechanism)) do
+      :moving ->
+        {:error, :no_capacity}
+
+      {claim, scopes} ->
+        case reserve_or_evict(sandbox.id, reservation_mb(sandbox), scopes, gate, claim) do
+          {:ok, _gateway} -> {:ok, sandbox}
+          {:error, reason} -> {:error, reason}
+        end
     end
   end
 
@@ -538,31 +609,66 @@ defmodule Lagrange.Hosting.Beam.Placements do
     if mechanism in @outliving and Links.routing?(), do: [:remote, :local], else: [:local]
   end
 
-  # The first scope with room takes the start. With none, idle sandboxes are
-  # stopped in each scope in turn and the start tried there once more
-  # (`sandbox/FR-325`).
-  defp reserve_or_evict(sandbox_id, memory_mb, scopes, gate) do
-    scopes
-    |> Enum.reduce_while({:error, :no_capacity}, fn scope, refused ->
-      case reserve(sandbox_id, memory_mb, scope, gate) do
-        {:error, :no_capacity} -> {:cont, refused}
-        answer -> {:halt, answer}
-      end
-    end)
-    |> case do
-      {:error, :no_capacity} = refused -> evict_in(sandbox_id, memory_mb, scopes, gate, refused)
-      answer -> answer
+  # A workspace with a home starts only there and waits while it moves; one
+  # without a home claims the gateway it starts on (`sandbox/FR-1558`).
+  defp home_scopes(nil, scopes), do: {nil, scopes}
+
+  defp home_scopes(key, scopes) do
+    case WorkspaceHomes.home_row(key) do
+      nil -> {key, scopes}
+      %WorkspaceHome{state: :moving} -> :moving
+      %WorkspaceHome{gateway_id: gateway_id} -> {nil, [{:gateway, gateway_id}]}
     end
   end
 
-  defp evict_in(_sandbox_id, _memory_mb, [], _gate, refused), do: refused
+  # `<tenant>/workspaces/<environment>` of the sandbox's workspace path, else
+  # of its record's owner and environment.
+  defp workspace_key(%ExSandbox.Sandbox{workspace_path: path}, _record) when is_binary(path),
+    do: Lagrange.Storage.Backend.workspace_key(path)
 
-  defp evict_in(sandbox_id, memory_mb, [scope | rest], gate, refused) do
+  defp workspace_key(_sandbox, %SandboxRecord{owner_ref: owner, environment_ref: environment})
+       when is_binary(owner) and owner != "" and is_binary(environment) and environment != "",
+       do: Path.join([owner, "workspaces", environment])
+
+  defp workspace_key(_sandbox, _record), do: nil
+
+  # The first scope with room takes the start. A remote gateway with memory
+  # for it but at its launch limit keeps it waiting (`sandbox/FR-343`). With
+  # no room, idle sandboxes are stopped in each scope in turn and the start
+  # tried there once more (`sandbox/FR-325`).
+  defp reserve_or_evict(sandbox_id, memory_mb, scopes, gate, claim) do
+    scopes
+    |> Enum.reduce_while({:error, :no_capacity}, fn scope, refused ->
+      case reserve(sandbox_id, memory_mb, scope, gate, claim) do
+        {:error, :no_capacity} ->
+          if scope != :local and Eviction.fits?(memory_mb, scope),
+            do: {:halt, {:error, :launching}},
+            else: {:cont, refused}
+
+        answer ->
+          {:halt, answer}
+      end
+    end)
+    |> case do
+      {:error, :no_capacity} = refused ->
+        evict_in(sandbox_id, memory_mb, scopes, gate, claim, refused)
+
+      {:error, :launching} ->
+        {:error, :no_capacity}
+
+      answer ->
+        answer
+    end
+  end
+
+  defp evict_in(_sandbox_id, _memory_mb, [], _gate, _claim, refused), do: refused
+
+  defp evict_in(sandbox_id, memory_mb, [scope | rest], gate, claim, refused) do
     with [_ | _] <- Eviction.make_room(memory_mb, scope, sandbox_id),
-         {:ok, _gateway} = placed <- reserve(sandbox_id, memory_mb, scope, gate) do
+         {:ok, _gateway} = placed <- reserve(sandbox_id, memory_mb, scope, gate, claim) do
       placed
     else
-      _no_room -> evict_in(sandbox_id, memory_mb, rest, gate, refused)
+      _no_room -> evict_in(sandbox_id, memory_mb, rest, gate, claim, refused)
     end
   end
 
@@ -754,16 +860,16 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  defp reserve(sandbox_id, memory_mb, scope, gate \\ :launch) do
+  defp reserve(sandbox_id, memory_mb, scope, gate \\ :launch, claim \\ nil) do
     case past_local_pressure(scope) do
       :none ->
         {:error, :no_capacity}
 
       scope ->
-        Ash.transact([Gateway, Placement], fn ->
+        Ash.transact([Gateway, Placement, WorkspaceHome], fn ->
           case candidate(memory_mb, scope, gate) do
             nil -> nil
-            gateway -> place_on(gateway, sandbox_id, memory_mb)
+            gateway -> gateway |> place_on(sandbox_id, memory_mb) |> claim_home(claim)
           end
         end)
         |> case do
@@ -773,7 +879,20 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
+  defp claim_home(gateway, nil), do: gateway
+
+  defp claim_home(gateway, key) do
+    WorkspaceHome
+    |> Ash.Changeset.for_create(:claim, %{workspace: key, gateway_id: gateway.id},
+      authorize?: false
+    )
+    |> Ash.create!()
+
+    gateway
+  end
+
   defp past_local_pressure(:remote), do: :remote
+  defp past_local_pressure({:gateway, _id} = scope), do: scope
 
   defp past_local_pressure(scope) do
     with limit when is_number(limit) <- Keyword.get(config(), :pressure_limit, @pressure_limit),
@@ -964,14 +1083,21 @@ defmodule Lagrange.Hosting.Beam.Placements do
     |> Ash.read_one!(authorize?: false)
   end
 
+  @type scope :: :any | :local | :remote | {:gateway, Ash.UUID.t()}
+
   @doc false
-  # The gateways of `scope`: the local one, the remote ones whose link is
-  # ready, or both.
-  @spec scoped(Ash.Query.t(), :any | :local | :remote) :: Ash.Query.t()
+  @spec scoped(Ash.Query.t(), scope()) :: Ash.Query.t()
   def scoped(query, :local), do: Ash.Query.filter(query, is_nil(launch_target))
 
   def scoped(query, :remote),
     do: Ash.Query.filter(query, not is_nil(launch_target) and id in ^Links.ready_ids())
+
+  def scoped(query, {:gateway, id}),
+    do:
+      Ash.Query.filter(
+        query,
+        id == ^id and (is_nil(launch_target) or id in ^Links.ready_ids())
+      )
 
   def scoped(query, :any),
     do: Ash.Query.filter(query, is_nil(launch_target) or id in ^Links.ready_ids())
@@ -1028,7 +1154,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
     |> Enum.each(&release_gateway(&1.id))
   end
 
-  # The stacks whose sandboxes outlive a restart of the platform node.
   defp outliving_stacks do
     for {stack, mechanism} <- Lagrange.Hosting.Registry.mechanisms(),
         mechanism in @outliving and placed?(mechanism),
@@ -1064,7 +1189,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
   defp adopt_running(_gateway, []), do: :ok
 
   defp adopt_running(gateway, kept) do
-    # A browser run's placement names no sandbox record, so only uuids count.
     placed =
       for %{sandbox_id: id} <-
             Placement
@@ -1094,7 +1218,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
           cookie_ref: @cookie_ref,
           memory_mb: memory_mb
         },
-        authorize?: false
+        actor: Actor.platform()
       )
       |> Ash.create!()
 
@@ -1107,16 +1231,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
       "hosting: placed running sandbox #{record.id} (#{memory_mb}MB), which had no placement, " <>
         "on gateway #{gateway.node_name}"
     )
-  end
-
-  defp caps([]), do: %{}
-
-  defp caps(sandbox_ids) do
-    Lagrange.Hosting.SandboxRecord
-    |> Ash.Query.filter(id in ^sandbox_ids)
-    |> Ash.Query.select([:id, :memory_limit_mb])
-    |> Ash.read!(authorize?: false)
-    |> Map.new(&{&1.id, memory_mb(&1.memory_limit_mb)})
   end
 
   defp memory_mb(nil), do: 0
@@ -1158,8 +1272,6 @@ defmodule Lagrange.Hosting.Beam.Placements do
     end
   end
 
-  # The slice's throttle line or limit (`Slice.total_bytes/1`); MemTotal * 5/16, the share
-  # `ops/host` first capped it at, when unreadable.
   defp local_memory_mb do
     with {:ok, reading} <- Slice.read(%{launch_target: nil, memory_total_mb: 0}),
          total when total > 0 <- Slice.total_bytes(reading) do

@@ -1,4 +1,4 @@
-# protects: every repository row marked prepush gets its own settings file and seat clones, `lagrange-prepush REPO BRANCH SHA` runs in that repository's clone with its settings while the one-argument form keeps the first row (deployment/FR-360/S1), and a seat's `assets:` steps run before `mix prepush`, once per lock file (deployment/FR-360/S2)
+# protects: every repository row marked prepush gets its own settings file and seat clones, `lagrange-prepush REPO BRANCH SHA` runs in that repository's clone with its settings while the one-argument form keeps the first row (deployment/FR-360/S1), and a seat's `assets:` steps run before `mix prepush`, once per lock file (deployment/FR-360/S2), and a row without `assets` installs and keeps every tracked lock's directory (deployment/FR-546/S4)
 defmodule LagrangeHost.LoopHostPrepushReposTest do
   use ExUnit.Case, async: true
 
@@ -47,7 +47,8 @@ esac
 
   @rows [
     %{"name" => "demo", "branch" => "develop", "prepush" => true},
-    %{"name" => "other", "branch" => "develop", "prepush" => true, "assets" => "assets"}
+    %{"name" => "other", "branch" => "develop", "prepush" => true, "assets" => "assets"},
+    %{"name" => "multi", "branch" => "develop", "prepush" => true}
   ]
 
   defp seed_other(dir) do
@@ -57,6 +58,26 @@ esac
     git(~w(init --initial-branch=develop #{work}))
     File.mkdir_p!(Path.join(work, "assets"))
     File.write!(Path.join(work, "assets/package-lock.json"), "{}\n")
+    File.write!(Path.join(work, "mix.lock"), "%{}\n")
+    git(~w(add .), cd: work)
+    git(~w(commit -m first), cd: work)
+    git(~w(push #{mirror} develop), cd: work)
+  end
+
+  defp seed_multi(dir) do
+    mirror = Path.join(dir, "srv/git/multi.git")
+    work = Path.join(dir, "work-multi")
+    git(~w(init --bare --initial-branch=develop #{mirror}))
+    git(~w(init --initial-branch=develop #{work}))
+
+    for {app, lock} <- [
+          {"a", ~s({"packages": {"node_modules/playwright-core": {}}}\n)},
+          {"b", "{}\n"}
+        ] do
+      File.mkdir_p!(Path.join(work, "apps/#{app}/assets"))
+      File.write!(Path.join(work, "apps/#{app}/assets/package-lock.json"), lock)
+    end
+
     File.write!(Path.join(work, "mix.lock"), "%{}\n")
     git(~w(add .), cd: work)
     git(~w(commit -m first), cd: work)
@@ -75,11 +96,15 @@ esac
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
+        "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
+        "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => @rows,
         "lagrange_loop_owner" => %{"name" => "dev1"}
@@ -119,6 +144,7 @@ esac
     once(__MODULE__, fn dir ->
       seed_mirror(dir)
       seed_other(dir)
+      seed_multi(dir)
       {out, 0} = converge(dir)
       %{converge_out: out}
     end)
@@ -199,6 +225,30 @@ esac
 
       # The converge prepares the loop checkout of a row with assets (`deployment/FR-358`); only the demo row is asked about.
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^np[mx] .* in .*\/(loops|prepush)\/demo\b/))
+    end
+  end
+
+  describe "deployment/FR-546/S4" do
+    @describetag scenario: "deployment/FR-546/S4"
+
+    test "a repository without assets installs every tracked lock's directory and keeps its node_modules",
+         %{tmp_dir: dir} do
+      multi = git(~w(rev-parse develop), cd: Path.join(dir, "srv/git/multi.git"))
+      a = Path.join(clone(dir, "multi"), "apps/a/assets")
+      b = Path.join(clone(dir, "multi"), "apps/b/assets")
+
+      {_, 0} = helper(dir, ["multi", "develop", multi])
+      lines = log_lines(dir)
+      assert "npm ci in #{a}" in lines, Enum.join(lines, "\n")
+      assert "npm ci in #{b}" in lines, Enum.join(lines, "\n")
+
+      File.rm!(wait_exit(dir, multi))
+      File.write!(Path.join(dir, "log"), "")
+      {_, 0} = helper(dir, ["multi", "develop", multi])
+
+      assert File.dir?(Path.join(a, "node_modules"))
+      assert File.dir?(Path.join(b, "node_modules"))
+      refute Enum.any?(log_lines(dir), &(&1 =~ "npm ci")), Enum.join(log_lines(dir), "\n")
     end
   end
 end

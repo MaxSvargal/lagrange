@@ -9,6 +9,9 @@ defmodule Lagrange.Resource.PubSub.Check do
   :pubsub_check, helpers: [{module, function}]`. A module is a view when it
   uses `Phoenix.LiveView`, `Phoenix.LiveComponent`, or its web module with
   `:live_view` or `:live_component`.
+
+  `scan_topics/1` and `check_topics/2` report the other half: a topic that
+  names no tenant (`platform/FR-340`).
   """
   @moduledoc tier: :internal
 
@@ -19,7 +22,17 @@ defmodule Lagrange.Resource.PubSub.Check do
           topic: String.t()
         }
 
+  @type topic_finding :: %{
+          file: String.t(),
+          line: pos_integer(),
+          module: String.t(),
+          topic: String.t(),
+          kind: :publication | :function
+        }
+
   @views [[:Phoenix, :LiveView], [:Phoenix, :LiveComponent]]
+  @tenant_names [:tenant_id, :tenant, :scope, :run]
+  @tenant_structs [:Run, :Scope, :Tenant]
 
   @doc """
   The findings in `sources`, a list of `{file, source}`, sorted by file and
@@ -58,6 +71,155 @@ defmodule Lagrange.Resource.PubSub.Check do
     if new == [] and stale == [], do: :ok, else: {:error, new ++ stale}
   end
 
+  @doc """
+  The topics in `sources` that name no tenant, sorted by file and line: a
+  publication of an isolated resource without the resource's tenant
+  attribute, and a `topic` or `*_topic` function with no tenant in its
+  arguments (`platform/FR-340`).
+  """
+  @spec scan_topics([{String.t(), String.t()}]) :: [topic_finding()]
+  def scan_topics(sources) do
+    for {file, source} <- Enum.sort_by(sources, &elem(&1, 0)),
+        {:ok, ast} <- [parse(source, file)],
+        {name, body} <- modules(ast),
+        finding <- topic_findings(body),
+        do: Map.merge(finding, %{file: file, module: name})
+  end
+
+  @doc """
+  `:ok` when every topic finding is in `allowed`, a set of `{file, module}`,
+  and every allowed pair is still found; otherwise the lines to report.
+  """
+  @spec check_topics([topic_finding()], MapSet.t({String.t(), String.t()})) ::
+          :ok | {:error, [String.t()]}
+  def check_topics(findings, allowed) do
+    new =
+      for finding <- findings, not MapSet.member?(allowed, {finding.file, finding.module}) do
+        "#{finding.file}:#{finding.line}: #{finding.module} #{topic_message(finding)}"
+      end
+
+    found = MapSet.new(findings, &{&1.file, &1.module})
+
+    stale =
+      for {file, module} <- Enum.sort(MapSet.difference(allowed, found)) do
+        "no longer found, drop the line: #{file}\t#{module}"
+      end
+
+    if new == [] and stale == [], do: :ok, else: {:error, new ++ stale}
+  end
+
+  defp topic_message(%{kind: :publication, topic: topic}),
+    do: "publishes `#{topic}`, which names no tenant"
+
+  defp topic_message(%{kind: :function, topic: topic}),
+    do: "defines `#{topic}`, which takes no tenant"
+
+  defp topic_findings(body) do
+    case publications(body) do
+      nil -> topic_functions(body)
+      publications -> unscoped_publications(body, publications)
+    end
+  end
+
+  defp publications(body) do
+    case for({:pub_sub, _meta, [[do: section]]} <- statements(body), do: statements(section)) do
+      [] -> nil
+      sections -> Enum.concat(sections)
+    end
+  end
+
+  defp unscoped_publications(body, publications) do
+    tenant = tenant_attribute(body)
+
+    prefix =
+      Enum.find_value(publications, fn
+        {:prefix, _meta, [p]} -> p
+        _other -> nil
+      end)
+
+    if isolated?(body) do
+      for {publish, meta, [_action, parts | _opts]} <- publications,
+          publish in [:publish, :publish_all],
+          tenant not in List.flatten(List.wrap(parts)) do
+        %{
+          kind: :publication,
+          line: meta[:line],
+          topic: Enum.join([prefix, Macro.to_string(parts)], " ")
+        }
+      end
+    else
+      []
+    end
+  end
+
+  defp isolated?(body) do
+    not Enum.any?(statements(body), &match?({:isolated?, _meta, [false]}, &1))
+  end
+
+  defp tenant_attribute(body) do
+    Enum.find_value(statements(body), :tenant_id, fn
+      {:tenant_content, _meta, [[do: section]]} ->
+        Enum.find_value(statements(section), fn
+          {:key, _meta, [key]} when is_atom(key) -> key
+          _other -> nil
+        end)
+
+      _other ->
+        nil
+    end)
+  end
+
+  defp topic_functions(body) do
+    {_ast, found} =
+      Macro.prewalk(body, [], fn
+        {:def, meta, [head | _rest]} = node, acc ->
+          {node, topic_function(head, meta, acc)}
+
+        node, acc ->
+          {node, acc}
+      end)
+
+    found |> Enum.reverse() |> Enum.uniq_by(& &1.line)
+  end
+
+  defp topic_function({:when, _meta, [head | _guard]}, meta, acc),
+    do: topic_function(head, meta, acc)
+
+  defp topic_function({name, _call_meta, args}, meta, acc) when is_atom(name) do
+    args = if is_list(args), do: args, else: []
+
+    if topic_name?(name) and not Enum.any?(args, &tenant_argument?/1),
+      do: [
+        %{
+          kind: :function,
+          line: meta[:line],
+          topic: "#{name}(#{Enum.map_join(args, ", ", &Macro.to_string/1)})"
+        }
+        | acc
+      ],
+      else: acc
+  end
+
+  defp topic_function(_head, _meta, acc), do: acc
+
+  defp topic_name?(name) do
+    name = Atom.to_string(name)
+    name == "topic" or String.ends_with?(name, "_topic")
+  end
+
+  defp tenant_argument?({:\\, _meta, [argument, _default]}), do: tenant_argument?(argument)
+
+  defp tenant_argument?({:=, _meta, [left, right]}),
+    do: tenant_argument?(left) or tenant_argument?(right)
+
+  defp tenant_argument?({:%, _meta, [{:__aliases__, _, parts}, _fields]}),
+    do: List.last(parts) in @tenant_structs
+
+  defp tenant_argument?({name, _meta, context}) when is_atom(name) and is_atom(context),
+    do: name in @tenant_names
+
+  defp tenant_argument?(_argument), do: false
+
   defp parse(source, file), do: Code.string_to_quoted(source, file: file)
 
   defp rules(opts) do
@@ -82,8 +244,6 @@ defmodule Lagrange.Resource.PubSub.Check do
     |> Enum.sort_by(& &1.line)
   end
 
-  # Each module in `ast` as `{name, body}`, nested ones named in full; a
-  # body stops at the modules nested in it.
   defp modules(ast, parent \\ nil) do
     ast
     |> nested()

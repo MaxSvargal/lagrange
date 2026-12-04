@@ -51,6 +51,8 @@ defmodule Lagrange.Platform.Kernel do
       {"operators.enable", {commands, :enable},
        "re-enables an operator with a new enrollment link"},
       {"operators.disable", {commands, :disable}, "disables an operator and revokes its tokens"},
+      {"operators.backfill_studio_accounts", {commands, :backfill_studio_accounts},
+       "gives each operator without a studio account one in the house tenant"},
       {"operators.grant_agent_configuration", {commands, :grant_agent_configuration},
        "lets an operator publish agent profiles, tier bindings and plan caps"},
       {"operators.revoke_agent_configuration", {commands, :revoke_agent_configuration},
@@ -110,6 +112,9 @@ defmodule Lagrange.Platform.Kernel do
 
         adapter == Lagrange.Mailer.UnisenderGo and credential.key() == :error ->
           "#{credential.key_variable()} is unset; #{inspect(adapter)} cannot send mail"
+
+        adapter == Lagrange.Mailer.Relay and not Lagrange.Mailer.Relay.configured?() ->
+          "#{Lagrange.Mailer.Relay.password_variable()} is unset; #{inspect(adapter)} cannot send mail"
 
         true ->
           nil
@@ -187,6 +192,7 @@ defmodule Lagrange.Platform.Kernel do
        ]},
       {:lagrange_kernel, Lagrange.Platform.Release.RehearsalExport,
        [recipient: [type: {:or, [:string, nil]}, variable: "LAGRANGE_REHEARSAL_RECIPIENT"]]},
+      {:lagrange_kernel, Lagrange.Platform, [max_heap_mb: [type: :non_neg_integer]]},
       {:lagrange_kernel, Lagrange.Platform.Drain,
        [
          start_paused: [
@@ -215,7 +221,8 @@ defmodule Lagrange.Platform.Kernel do
          ],
          previous_key: [type: :string, variable: "LAGRANGE_SECRET_PREVIOUS_KEY"]
        ]},
-      Lagrange.Mailer.UnisenderGo.Credential.config_keys()
+      Lagrange.Mailer.UnisenderGo.Credential.config_keys(),
+      Lagrange.Mailer.Relay.config_keys()
     ] ++ repo_rows() ++ endpoint_rows()
   end
 

@@ -25,31 +25,20 @@ defmodule Lagrange.Hosting.Publish.Phases do
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Slots
   alias Lagrange.Hosting.Workers.AwaitCapacity
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
   require Logger
 
-  # The branch a published artifact is checked out on in the target workspace.
-  # A named ref rather than a detached `HEAD`, for the reason
-  # `Repository.publish_ref/3` states at length.
   @published_ref "refs/heads/published"
 
-  # The smoke gate's route. `/` and nothing more: this gate asks whether the
-  # deployed application answers at all, and a per-design route list belongs to
-  # the generation gate that has the page set in front of it.
   @smoke_routes ["/"]
   @assets_command "if mix help assets.deploy >/dev/null 2>&1; then mix assets.deploy; fi"
+  @seeds_command "if [ -f priv/repo/seeds.exs ]; then mix run priv/repo/seeds.exs; fi"
 
-  # Build: move the tree the artifact names into the target workspace, then
-  # ask `Probe.compiles/2` whether the application builds.
-  #
-  # ⚠️ The credential is installed here, before `mix deps.get`:
-  # `Schema.step/4` sources the credential file unguarded, and a
-  # never-migrated target has none.
-  #
-  # ⚠️ The serving instance is never built into: every `mix` command runs in
-  # the free slot. `slot: nil` is a one-port mechanism that publishes in place.
+  # ⚠️ The credential is installed before `mix deps.get`: `Schema.step/4` sources it
+  # unguarded. Every `mix` command runs in the free slot, never the serving instance.
   @doc """
   Proves the source workspace unless the plan's tree is the source
   environment's proven tree (`sandbox/FR-248`). A proof that committed files
@@ -180,14 +169,14 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   defp released(run) do
     release = host_dir(run) |> Path.join("_release")
-    File.rm_rf(release)
+    Backend.rm_rf(release)
 
     case Schema.step(run.record, release_command(), :release, in_slot(run)) do
       :ok ->
         :ok
 
       {:error, reason} ->
-        File.rm_rf(release)
+        Backend.rm_rf(release)
 
         Logger.warning(
           "deployment #{run.deployment.id} will start from source: " <>
@@ -205,6 +194,23 @@ defmodule Lagrange.Hosting.Publish.Phases do
   end
 
   @doc """
+  Runs the application's `priv/repo/seeds.exs`, when it has one, against the
+  store the run just migrated, so a published site holds the rows its design
+  showed. Always `:ok`: a seed that fails is logged and the site serves what
+  the store holds.
+  """
+  @spec store_seeded(map()) :: :ok
+  def store_seeded(run) do
+    with {:error, reason} <- Schema.step(run.record, @seeds_command, :seed, in_slot(run)) do
+      Logger.warning(
+        "deployment #{run.deployment.id} serves an unseeded store: #{Transitions.describe(reason)}"
+      )
+    end
+
+    :ok
+  end
+
+  @doc """
   Copies the development workspace's `deps/` and `_build/dev` dependency
   builds into the candidate, without overwriting, when its `mix.lock` equals
   the candidate's (`sandbox/FR-253`). The application's own build and
@@ -216,15 +222,17 @@ defmodule Lagrange.Hosting.Publish.Phases do
     source = run.world.source_workspace
     target = host_dir(run)
 
-    if same_lock?(source, target) do
+    if same_home?(source, target) and same_lock?(source, target) do
       own = own_app(source)
 
       copies = [
         {Path.join(source, "deps"), Path.join(target, "deps")}
         | for(
-            lib <- Path.wildcard(Path.join(source, "_build/dev/lib/*")),
-            Path.basename(lib) != own,
-            do: {lib, Path.join(target, "_build/dev/lib/" <> Path.basename(lib))}
+            name <- built_libs(source),
+            name != own,
+            do:
+              {Path.join(source, "_build/dev/lib/" <> name),
+               Path.join(target, "_build/dev/lib/" <> name)}
           )
       ]
 
@@ -237,15 +245,27 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp host_dir(%{slot: nil} = run), do: run.world.target_workspace
   defp host_dir(run), do: Path.join(run.world.target_workspace, ".slots/#{run.slot}")
 
+  defp same_home?(source, target) do
+    {mod, at, _root, _rel} = Backend.resolve(source)
+    match?({^mod, ^at, _root, _rel}, Backend.resolve(target))
+  end
+
+  defp built_libs(source) do
+    case Backend.ls(Path.join(source, "_build/dev/lib")) do
+      {:ok, names} -> names |> Enum.reject(&String.starts_with?(&1, ".")) |> Enum.sort()
+      {:error, _none} -> []
+    end
+  end
+
   defp same_lock?(source, target) do
-    with {:ok, lock} <- File.read(Path.join(source, "mix.lock")),
-         {:ok, ^lock} <- File.read(Path.join(target, "mix.lock")),
+    with {:ok, lock} <- Backend.read(Path.join(source, "mix.lock")),
+         {:ok, ^lock} <- Backend.read(Path.join(target, "mix.lock")),
          do: true,
          else: (_ -> false)
   end
 
   defp own_app(source) do
-    with {:ok, mix} <- File.read(Path.join(source, "mix.exs")),
+    with {:ok, mix} <- Backend.read(Path.join(source, "mix.exs")),
          [_, app] <- Regex.run(~r/app:\s*:(\w+)/, mix),
          do: app,
          else: (_ -> nil)
@@ -253,9 +273,10 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   # The exit status is not read: BSD `cp -n` exits 1 for every file it keeps.
   defp copy(run, {from, into}) do
-    with true <- File.dir?(from),
-         :ok <- File.mkdir_p(into) do
-      System.cmd("cp", ["-an", from <> "/.", into], stderr_to_stdout: true)
+    with true <- Backend.dir?(from),
+         :ok <- Backend.mkdir_p(into),
+         {:ok, _ran} <- Backend.run(into, ["cp", "-an", from <> "/.", into]) do
+      :ok
     else
       false ->
         :ok
@@ -292,12 +313,8 @@ defmodule Lagrange.Hosting.Publish.Phases do
       "else echo differs; fi"
   end
 
-  # ⚠️ A lock check that could not be run is a failure, not an answer: the
-  # phase that failed is the phase that is named.
-  #
-  # An answer this does not recognise is still only an answer, and still
-  # takes the slow path: the lock is the tenant's, a person cannot see it,
-  # and a publish is never refused over one.
+  # ⚠️ A lock check that could not be run is a failure, not an answer; an answer this
+  # does not recognise takes the slow path.
   defp prebuilt(run, record) do
     with {:ok, answer} <- lock_check(record, in_slot(run)),
          do: prebuilt(run, record, answer)
@@ -478,10 +495,8 @@ defmodule Lagrange.Hosting.Publish.Phases do
     :ok
   end
 
-  # ⚠️ A sandbox that is not running is started rather than refused.
-  #
-  # ⚠️ "Not running" is the mechanism's answer, never the column's:
-  # `repair_sandbox/2` asks and repairs only what it names.
+  # ⚠️ A sandbox the mechanism, never the column, says is not running is started rather
+  # than refused.
   @doc """
   The target's sandbox, made usable before anything is run in it.
 
@@ -562,7 +577,6 @@ defmodule Lagrange.Hosting.Publish.Phases do
     end
   end
 
-  # Apply: the tier the classifier chose, and nothing above it.
   @doc """
   The apply phase of one run. Public so the deployment tests
   can exercise it directly.
@@ -575,14 +589,8 @@ defmodule Lagrange.Hosting.Publish.Phases do
     end
   end
 
-  # Reload tier. `:c.lm/0` reloads every module whose beam on disk is newer,
-  # which is why the classifier's mechanism floor is read off `call/5`.
-  #
-  # ⚠️ A reload assumes a running server; a target with none would smoke-test
-  # for three minutes against a port nothing listens on.
-  #
-  # Every tier, in a slotted sandbox: the candidate starts in its own slot and
-  # the serving one is not touched.
+  # ⚠️ A reload assumes a running server; a target with none would smoke-test for three
+  # minutes against a port nothing listens on.
   defp tier_action(%{slot: slot} = run) when is_binary(slot) do
     with :ok <- MaterializedApp.stop(run.record, slot),
          do: MaterializedApp.start(run.record, slot)
@@ -595,15 +603,9 @@ defmodule Lagrange.Hosting.Publish.Phases do
     end
   end
 
-  # Restart tier. The node goes away and comes back on the new code. The
-  # workspace is the same one, so nothing is transferred a second time.
   defp tier_action(%{plan: %{tier: :restart}} = run),
     do: MaterializedApp.restart(run.record)
 
-  # Replace tier. The sandbox's compute is replaced on the same record, the
-  # rebuild `repair_sandbox/2` takes. The workspace is environment-scoped,
-  # so the new compute comes up on the tree this deployment published.
-  #
   # ⚠️ Compute only, never `Hosting.destroy_sandbox/1`: a destroy drops the
   # environment's database and releases its custom domains.
   defp tier_action(%{plan: %{tier: :replace}} = run) do
@@ -663,11 +665,8 @@ defmodule Lagrange.Hosting.Publish.Phases do
     end
   end
 
-  # Smoke: the platform's one definition of "serving", asked of the
-  # deployment rather than of a generation.
-  # The candidate's own port, never the recorded address: that is the
-  # version still serving, and asking it would pass a candidate that never
-  # started.
+  # ⚠️ The candidate's own port, never the recorded address, which is the version still
+  # serving.
   @doc """
   The smoke phase of one run. Public so the deployment tests
   can exercise it directly.

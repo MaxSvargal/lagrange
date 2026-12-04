@@ -9,7 +9,9 @@ defmodule Gatehouse.Tier do
   new when the files at `HEAD` do not name it.
   """
 
+  alias Gatehouse.ExtensionPoints
   alias Gatehouse.Graph.{References, Surface}
+  alias Gatehouse.PackageSurface.Callers
 
   @published [:public, :extension]
 
@@ -61,6 +63,108 @@ defmodule Gatehouse.Tier do
       end
 
     Enum.join(lines ++ ["#{map_size(by_module)} untagged framework modules named"], "\n")
+  end
+
+  @doc """
+  One row for each extension point the compiled `packages` declare
+  (`platform/FR-268`), read from their beams' doc metadata.
+  """
+  @spec points([Path.t()]) :: [map()]
+  def points(packages \\ Surface.packages()) do
+    ebins = for package <- packages, ebin = Callers.ebin(package), do: {package, ebin}
+
+    for point <- ExtensionPoints.read(ebins) do
+      declaration = Map.new(point.declaration)
+
+      %{
+        package: point.package,
+        point: ExtensionPoints.label(point),
+        id: declaration[:id],
+        contributors: declaration[:contributors],
+        merge: declaration[:merge],
+        override: declaration[:override],
+        tier: declaration[:tier],
+        contract_test: declaration[:contract_test] && inspect(declaration[:contract_test]),
+        since: declaration[:since],
+        deprecated: deprecated(declaration[:deprecated])
+      }
+    end
+  end
+
+  defp deprecated(nil), do: nil
+  defp deprecated(list) when is_list(list), do: Map.new(list, fn {k, v} -> {k, text(v)} end)
+  defp deprecated(other), do: %{replacement: text(other)}
+
+  defp text(value) when is_binary(value), do: value
+  defp text(value), do: inspect(value)
+
+  @doc false
+  @spec points_report(Path.t(), keyword()) :: {String.t(), String.t()}
+  def points_report(root, opts \\ []) do
+    titles = titles(root)
+
+    rows =
+      opts
+      |> Keyword.get_lazy(:packages, &Surface.packages/0)
+      |> points()
+      |> Enum.filter(&holds?(&1, titles, opts[:search]))
+
+    version = "extension contract #{Keyword.get_lazy(opts, :version, &contract_version/0)}"
+
+    body =
+      if opts[:json],
+        do: JSON.encode!(Enum.map(rows, &Map.put(&1, :title, titles[&1.id]))),
+        else: Enum.map_join(rows, "\n", &row(&1, titles))
+
+    {version, body}
+  end
+
+  defp holds?(_row, _titles, nil), do: true
+
+  defp holds?(row, titles, text) do
+    Enum.any?(
+      [row.point, row.id, titles[row.id]],
+      &(is_binary(&1) and String.contains?(&1, text))
+    )
+  end
+
+  defp row(row, titles) do
+    fields =
+      [
+        "contributors #{inspect(row.contributors)}",
+        "merge #{row.merge}",
+        row.override && "override #{inspect(row.override)}",
+        "tier #{row.tier}",
+        "contract test #{row.contract_test}",
+        "since #{row.since}",
+        row.deprecated && "deprecated #{inspect(row.deprecated)}"
+      ]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.join(", ")
+
+    "#{row.package}  #{row.point}  #{row.id}  #{titles[row.id]}\n  #{fields}"
+  end
+
+  @requirement ~r/^###\s+Requirement:\s+`([a-z0-9-]+\/FR-\d+)`\s*-\s*(.+)$/m
+
+  defp titles(root) do
+    for rel <-
+          Gatehouse.SourceRules.listed(
+            root,
+            ["openspec/specs/**/spec.md", "openspec/changes/*/specs/**/spec.md"],
+            excluded: true
+          ),
+        [_, id, title] <- Regex.scan(@requirement, File.read!(Path.join(root, rel))),
+        into: %{},
+        do: {id, String.trim(title)}
+  end
+
+  defp contract_version do
+    module = Lagrange.Extension
+
+    if Code.ensure_loaded?(module) and function_exported?(module, :contract_version, 0),
+      do: apply(module, :contract_version, []),
+      else: "unknown"
   end
 
   defp consumers(root, packages) do
@@ -192,7 +296,10 @@ defmodule Gatehouse.Tier do
     |> Enum.uniq()
   end
 
-  defp source_files(package), do: Path.wildcard(Path.join(package, "{lib,test_kit}/**/*.ex"))
+  defp source_files(package) do
+    for rel <- Gatehouse.SourceRules.listed(package, "{lib,test_kit}/**/*.ex", excluded: true),
+        do: Path.join(package, rel)
+  end
 
   defp files(root) do
     case git(root, ~w(ls-files --cached --others --exclude-standard -- *.ex *.exs)) do

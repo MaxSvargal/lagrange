@@ -1,0 +1,215 @@
+- name: Postfix installs with no configuration of its own
+  ansible.builtin.debconf:
+    name: postfix
+    question: postfix/main_mailer_type
+    value: No configuration
+    vtype: select
+
+- name: Postfix, OpenDKIM and the SASL database tools
+  ansible.builtin.apt:
+    name: "{{ lagrange_mail_debs }}"
+    state: present
+    install_recommends: false
+
+- name: Each sending product's secrets directory
+  ansible.builtin.command:
+    cmd: install -d -o root -g root -m 0750 /etc/{{ item.name }}/secrets
+    creates: /etc/{{ item.name }}/secrets
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Each sending product's relay password, generated once (deployment/FR-364)
+  ansible.builtin.shell:
+    cmd: set -o pipefail && umask 077 && openssl rand -hex 24 | tr -d '\n' > /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+    executable: /bin/bash
+    creates: /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mail_password_new
+  no_log: true
+
+- name: The logins the SASL database holds
+  ansible.builtin.command: sasldblistusers2
+  register: lagrange_mail_sasl_users
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Each sending product's relay password, read
+  ansible.builtin.slurp:
+    src: /etc/{{ item.name }}/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mail_passwords
+  no_log: true
+  check_mode: false
+
+- name: Each sending product's login in the SASL database
+  ansible.builtin.command:
+    argv: [saslpasswd2, -p, -c, -u, "{{ lagrange_mail_hostname }}", "{{ item.item.name }}"]
+    stdin: "{{ item.content | b64decode | trim }}"
+    stdin_add_newline: false
+  changed_when: true
+  loop: "{{ lagrange_mail_passwords.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  when: >-
+    item.item.name in (lagrange_mail_password_new.results | selectattr('changed') | map(attribute='item.name') | list)
+    or (item.item.name ~ '@' ~ lagrange_mail_hostname) not in lagrange_mail_sasl_users.stdout
+  no_log: true
+  notify: Restart postfix
+
+- name: The SASL database, readable by Postfix only
+  ansible.builtin.file:
+    path: /etc/sasldb2
+    owner: root
+    group: postfix
+    mode: "0640"
+  when: not ansible_check_mode
+
+- name: The SASL configuration directory
+  ansible.builtin.file:
+    path: /etc/postfix/sasl
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The SASL configuration of the submission service
+  ansible.builtin.copy:
+    dest: /etc/postfix/sasl/smtpd.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      pwcheck_method: auxprop
+      auxprop_plugin: sasldb
+      mech_list: PLAIN LOGIN
+  notify: Restart postfix
+
+- name: Each product's DKIM key, generated once into its secrets directory
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      work="$(mktemp -d)"
+      trap 'rm -rf "$work"' EXIT
+      opendkim-genkey -b 2048 -s {{ lagrange_mail_dkim_selector }} -d {{ item.mail_domain }} -D "$work"
+      install -m 0600 "$work/{{ lagrange_mail_dkim_selector }}.txt" /etc/{{ item.name }}/secrets/dkim-{{ lagrange_mail_dkim_selector }}.txt
+      install -m 0600 "$work/{{ lagrange_mail_dkim_selector }}.private" /etc/{{ item.name }}/secrets/dkim-{{ lagrange_mail_dkim_selector }}.private
+    creates: /etc/{{ item.name }}/secrets/dkim-{{ lagrange_mail_dkim_selector }}.private
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.mail_domain }}"
+  no_log: true
+
+- name: Each domain's key directory
+  ansible.builtin.file:
+    path: /etc/opendkim/keys/{{ item.mail_domain }}
+    state: directory
+    owner: opendkim
+    group: opendkim
+    mode: "0750"
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.mail_domain }}"
+
+- name: Each domain's private key, for the signer
+  ansible.builtin.copy:
+    src: /etc/{{ item.name }}/secrets/dkim-{{ lagrange_mail_dkim_selector }}.private
+    dest: /etc/opendkim/keys/{{ item.mail_domain }}/{{ lagrange_mail_dkim_selector }}.private
+    remote_src: true
+    owner: opendkim
+    group: opendkim
+    mode: "0600"
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.mail_domain }}"
+  no_log: true
+  notify: Restart opendkim
+
+- name: Each domain's public key record, beside it
+  ansible.builtin.copy:
+    src: /etc/{{ item.name }}/secrets/dkim-{{ lagrange_mail_dkim_selector }}.txt
+    dest: /etc/opendkim/keys/{{ item.mail_domain }}/{{ lagrange_mail_dkim_selector }}.txt
+    remote_src: true
+    owner: opendkim
+    group: opendkim
+    mode: "0644"
+  loop: "{{ lagrange_mail_rows }}"
+  loop_control:
+    label: "{{ item.mail_domain }}"
+
+- name: The signer's tables
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/opendkim/{{ item }}
+    owner: root
+    group: opendkim
+    mode: "0644"
+  loop: [KeyTable, SigningTable, TrustedHosts]
+  notify: Restart opendkim
+
+- name: The signer's configuration
+  ansible.builtin.template:
+    src: opendkim.conf.j2
+    dest: /etc/opendkim.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart opendkim
+
+- name: The signer's unit drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/opendkim.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The signer listens on loopback, whatever /etc/default/opendkim says
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/opendkim.service.d/zz-lagrange.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Service]
+      RuntimeDirectory=opendkim
+      ExecStart=
+      ExecStart=/usr/sbin/opendkim -P /run/opendkim/opendkim.pid -x /etc/opendkim.conf -p inet:{{ lagrange_mail_milter_port }}@127.0.0.1
+  notify:
+    - Reload systemd for opendkim
+    - Restart opendkim
+
+- name: Which login may send from which domain
+  ansible.builtin.template:
+    src: sender_logins.j2
+    dest: /etc/postfix/sender_logins
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart postfix
+
+- name: Postfix as a send-only relay on loopback submission
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/postfix/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [main.cf, master.cf]
+  notify: Restart postfix
+
+- name: Pending restarts, before the services start
+  ansible.builtin.meta: flush_handlers
+
+- name: The signer and the relay run and start at boot
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop: [opendkim, postfix]

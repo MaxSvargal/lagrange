@@ -43,6 +43,17 @@
       trigger: [row: "ask", addressee: "orchestrator"],
       limits: [options: ["continue", "split", "rewrite"]]
     ]
+    # coding-loop/FR-594: approve a process draft that passes the fixed rule;
+    # any other draft goes to the orchestrator with the test that failed.
+    # Add it on a host only after a shadow pass over its open drafts:
+    #
+    # [
+    #   id: "approve-tooling",
+    #   action: :approve,
+    #   repo: "lagrange",
+    #   trigger: [row: "draft"],
+    #   limits: [duplicate_ratio: 0.6]
+    # ]
   ],
   # coding-loop/FR-369: the sessions that are the orchestrator, whose turns
   # a host event started are wakes, and the floors the weekly metrics item

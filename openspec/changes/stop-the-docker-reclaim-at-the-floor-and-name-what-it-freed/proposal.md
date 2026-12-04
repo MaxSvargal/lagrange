@@ -6,7 +6,7 @@ floor, 3 GB by default (`packages/gatehouse/lib/gatehouse/heavy_run/docker_disk.
 The check runs when a run takes its seat and before each turn
 (`packages/gatehouse/lib/gatehouse/heavy_run.ex:49`, `packages/gatehouse/lib/gatehouse/heavy_run.ex:74`,
 `packages/gatehouse/lib/gatehouse/heavy_run.ex:80`) and when the queue admits a run
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1033`). It never reclaims
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:1015`). It never reclaims
 anything: the message names `docker system df` and stops.
 
 MEASURED 2026-11-23 on the Mac workstation: `mix prepush` refused with
@@ -50,7 +50,7 @@ measurement shows:
 
 - The per-tree tagged images tier: approved
   `reclaim-regenerable-docker-images-before-the-floor-refuses`
-  (`testing/FR-1502`, `testing/FR-1503`), which runs after this pass and is
+  (`testing/FR-1531`, `testing/FR-1503`), which runs after this pass and is
   off with `docker_reclaim: false` as before.
 - Volumes, tagged images, `docker system prune`, growing the Docker VM disk.
 - The floor's default and the probe (`testing/FR-945`).

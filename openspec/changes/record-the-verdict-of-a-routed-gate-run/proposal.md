@@ -3,14 +3,14 @@
 A gate the heavy queue routes to a check seat runs attached:
 `Gatehouse.HeavyRun.Remote.run/2` streams it, and on a green prepush of a
 clean HEAD it calls only `Gatehouse.Gates.record_commit/3`
-(`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:267`), which appends
+(`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:275`), which appends
 to the `_build/prepush.passed` ledger
-(`packages/gatehouse/lib/gatehouse/gates.ex:1312`). No row reaches
+(`packages/gatehouse/lib/gatehouse/gates.ex:1352`). No row reaches
 `Gatehouse.Verdicts`. A detached run does record one: `Remote.settle/3`
 calls `Gatehouse.Verdicts.record/2` on the ended run's tree
-(`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:414`), and
+(`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:578`), and
 `Lagrange.Loop.Gate` records one for a precommit it routes itself
-(`packages/lagrange_loop/lib/lagrange/loop/gate.ex:162`).
+(`packages/lagrange_loop/lib/lagrange/loop/gate.ex:199`).
 
 The loop's staging check reads only `Gatehouse.Verdicts.fetch(root, tree,
 "prepush")` (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:285`). So a

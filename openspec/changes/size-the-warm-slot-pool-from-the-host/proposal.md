@@ -2,13 +2,13 @@
 
 On 2026-11-19 twelve Lagrange loops on the loop host (16 cores, 32 GB)
 waited about a day in `Lagrange.Loop.Slot.wait/3`
-(`packages/lagrange_loop/lib/lagrange/loop/slot.ex:96`) at load 8, half
+(`packages/lagrange_loop/lib/lagrange/loop/slot.ex:121`) at load 8, half
 the cores idle. Observed by the orchestrator, not a timed measurement;
 task 4.1 records it as `MEASURED`.
 
 The pool held 4 warm slots because the host profile said `slots: 4`. The
 pool's size is the profile's `slots`, else its `lanes`, a constant either
-way (`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:256`). The
+way (`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:293`). The
 loop host role writes that value from the account's inventory row
 (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/host_profile.exs.j2:7`),
 so a hand edit on the host is reverted by the next converge.

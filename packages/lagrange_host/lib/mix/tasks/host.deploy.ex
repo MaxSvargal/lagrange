@@ -5,9 +5,19 @@ defmodule Mix.Tasks.Host.Deploy do
   Sends this checkout's commit to the host and runs the product's `ops/host/deploy.sh`
   there, or Lagrange's when the product ships none (`deployment/FR-098/S3`), keeps the full output in `~/.local/state/lagrange/deploys/`, then runs `host.status`.
   Lagrange's converges the roles tagged `runtime`, or the `push_tags` of `ops/host.exs`, on
-  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy.
+  that host before the push (`deployment/FR-267`), and a failed converge stops the deploy. When
+  the ssh user has no root there it names the converge the host admin runs and deploys on: the
+  build runs as the build account and the cutover as the cutover account, from the scripts
+  converge installs in `/usr/local/lib/lagrange/<release>/bin` (`deployment/FR-1499`, `FR-1500`).
+  It appends a `deploy_run` event at its start and one at its end with the outcome `ok` or
+  `failed`, whatever the outcome (`observability/FR-041`).
 
-      mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--dry-run] [--json]
+      mix host.deploy [--host NAME] [--no-start] [--allow-unmerged] [--replaces SHA] [--dry-run] [--json]
+
+  Before the push it merges the commit the host serves into HEAD when HEAD lacks it
+  (`deployment/FR-1942`), after the cutover it pushes the deployed commit to
+  `refs/deployed/<host>` on the deploy remote (`deployment/FR-1943`), and it ends naming the
+  live commits that remote's default branch lacks (`deployment/FR-1944`).
 
   The checks after the cutover, the branch check, the lock, the flags and the exit codes: the
   package README, `mix host.deploy`.
@@ -17,6 +27,7 @@ defmodule Mix.Tasks.Host.Deploy do
   alias LagrangeHost.Report
 
   @lessons Gatehouse.Lessons
+  @events Gatehouse.Events
   @after_cutover "the cutover succeeded and a later check failed"
   @do_not_redeploy "deploy at most once more before mix host.rollback: the release before " <>
                      "this deploy stays a rollback target, as previous-2, through one more " <>
@@ -31,7 +42,9 @@ defmodule Mix.Tasks.Host.Deploy do
 
     {opts, _, _} =
       OptionParser.parse(argv,
-        strict: [host: :string, no_start: :boolean, allow_unmerged: :boolean] ++ Report.switches()
+        strict:
+          [host: :string, no_start: :boolean, allow_unmerged: :boolean, replaces: :string] ++
+            Report.switches()
       )
 
     root = File.cwd!()
@@ -49,9 +62,8 @@ defmodule Mix.Tasks.Host.Deploy do
         {:error, message} -> Mix.raise("host.deploy: #{message}")
       end
 
-    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
-    sha = String.trim(sha)
-    unless opts[:allow_unmerged] || opts[:dry_run], do: merged!(root, sha)
+    sha = head(root)
+    sha = if opts[:dry_run], do: sha, else: live!(config, root, opts, deps, host.name, sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
     {script, env} = LagrangeHost.workstation_script(config, root, "deploy.sh")
 
@@ -79,8 +91,44 @@ defmodule Mix.Tasks.Host.Deploy do
         opts
       )
     else
-      deploy(config, root, opts, Keyword.put(deps, :accepted, accepted), sha, {script, args, env})
+      recorded(root, host.name, sha, fn ->
+        deploy(
+          config,
+          root,
+          opts,
+          Keyword.merge(deps, accepted: accepted, host: host.name),
+          sha,
+          {script, args, env}
+        )
+      end)
     end
+  end
+
+  # `observability/FR-041`: a `deploy_run` event at the start and one at the end,
+  # `ok` when the deploy returns and `failed` when it raises or exits.
+  defp recorded(root, target, sha, fun) do
+    deploy_run(root, %{"phase" => "start", "target" => target, "sha" => sha})
+
+    try do
+      result = fun.()
+      deploy_run(root, %{"phase" => "end", "target" => target, "sha" => sha, "outcome" => "ok"})
+      result
+    catch
+      kind, reason ->
+        deploy_run(root, %{
+          "phase" => "end",
+          "target" => target,
+          "sha" => sha,
+          "outcome" => "failed"
+        })
+
+        :erlang.raise(kind, reason, __STACKTRACE__)
+    end
+  end
+
+  defp deploy_run(root, data) do
+    if Code.ensure_loaded?(@events),
+      do: apply(@events, :append, [root, "deploy_run", data, [source: "host.deploy"]])
   end
 
   defp deploy(config, root, opts, deps, sha, {script, args, env}) do
@@ -97,17 +145,20 @@ defmodule Mix.Tasks.Host.Deploy do
     case {LagrangeHost.Deploy.tee(script, args, log, cd: root, env: env, device: device),
           opts[:no_start]} do
       {0, true} ->
-        items = digest(log) ++ Report.status(config, root, opts[:host], deps)
+        items =
+          digest(log) ++
+            Report.read(config, root, opts[:host], deps) ++ live(config, root, deps[:host], sha)
+
         with %{} = item <- failing(items), do: lesson.("deploy: failed #{unit(item)}")
         Report.finish("host.deploy", items, opts)
 
       {0, _} ->
         from = DateTime.utc_now()
-        status = Report.status(config, root, opts[:host], deps)
+        status = Report.read(config, root, opts[:host], deps)
         logs = settled(config, root, opts, deps, from)
         {health, published} = health(config, root, opts, deps)
         health = health ++ published(config, published, deps)
-        items = digest(log) ++ logs ++ health ++ status
+        items = digest(log) ++ logs ++ health ++ status ++ live(config, root, deps[:host], sha)
 
         case {failing(health), failing(items)} do
           {%{} = item, _} -> lesson.("deploy-health: #{item.item}")
@@ -195,57 +246,46 @@ defmodule Mix.Tasks.Host.Deploy do
         "mix host.sites"
       )
 
-  defp merged!(root, sha) do
-    git =
-      &System.cmd("git", &1,
-        cd: root,
-        stderr_to_stdout: true,
-        env: [{"GIT_TERMINAL_PROMPT", "0"}]
-      )
-
-    with {_url, 0} <- git.(["remote", "get-url", "origin"]) do
-      branch = default_branch(git)
-
-      with {output, status} when status != 0 <- git.(["fetch", "--quiet", "origin", branch]),
-           do: Mix.raise("host.deploy: fetching origin/#{branch} failed: #{String.trim(output)}")
-
-      case git.(["merge-base", "--is-ancestor", sha, "origin/#{branch}"]) do
-        {_, 0} ->
-          :ok
-
-        _not_merged ->
-          Mix.raise(
-            "host.deploy: HEAD #{String.slice(sha, 0, 12)} is not on origin/#{branch}, so the " <>
-              "host would serve a commit #{branch} lacks; merge it into #{branch}, push and " <>
-              "deploy from there, or pass --allow-unmerged to deploy it anyway"
-          )
-      end
-    end
+  defp head(root) do
+    {sha, 0} = System.cmd("git", ["rev-parse", "HEAD"], cd: root)
+    String.trim(sha)
   end
 
-  defp default_branch(git) do
-    with {_, status} when status != 0 <-
-           git.(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]),
-         {output, 0} <- git.(["ls-remote", "--symref", "origin", "HEAD"]),
-         [_, branch] <- Regex.run(~r{^ref: refs/heads/(\S+)\s+HEAD$}m, output) do
-      branch
-    else
-      {"origin/" <> branch, 0} ->
-        String.trim(branch)
+  defp live!(config, root, opts, deps, host, head) do
+    remote = config.deploy_remote
+    serving = Report.serving(Report.read(config, root, opts[:host], deps))
+    plan = LagrangeHost.Trunk.serving!(root, remote, host, serving, opts[:replaces])
+    unless opts[:allow_unmerged], do: LagrangeHost.Trunk.merged!(root, remote, head, serving)
 
-      failed ->
-        reason =
-          case failed do
-            {output, _status} -> String.trim(output)
-            nil -> "origin names no HEAD branch"
-          end
+    case plan do
+      {:merge, serving} ->
+        commits = LagrangeHost.Trunk.merge!(root, serving)
 
-        Mix.raise(
-          "host.deploy: origin's default branch is unknown: #{reason}; run " <>
-            "`git remote set-head origin --auto`, or pass --allow-unmerged"
+        say(
+          opts,
+          "host.deploy: merged the serving commit #{serving} into HEAD: " <>
+            Enum.join(commits, "; ")
         )
+
+        head(root)
+
+      _kept ->
+        head
     end
   end
+
+  defp live(config, root, host, sha) do
+    Enum.reject(
+      [
+        LagrangeHost.Trunk.publish(root, config.deploy_remote, host, sha),
+        LagrangeHost.Trunk.lacking(root, config.deploy_remote, host, sha)
+      ],
+      &is_nil/1
+    )
+  end
+
+  defp say(opts, line),
+    do: if(opts[:json], do: IO.puts(:stderr, line), else: Mix.shell().info(line))
 
   defp logs(output, accepted, window, since) do
     case LagrangeHost.Logs.unaccepted(LagrangeHost.Logs.flagged(output), accepted) do
@@ -272,7 +312,7 @@ defmodule Mix.Tasks.Host.Deploy do
     )
   end
 
-  # The content digest the build printed as `digest: VALUE` in the deploy's own
+  # ⚠️ The content digest the build printed as `digest: VALUE` in the deploy's own
   # output; never `host.status`, which names the release serving, the previous
   # one after a failed cutover.
   defp digest(log) do

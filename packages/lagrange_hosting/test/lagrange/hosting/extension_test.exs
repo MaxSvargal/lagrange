@@ -4,6 +4,7 @@ defmodule Lagrange.Hosting.ExtensionTest do
 
   alias Lagrange.Hosting.Extension
   alias Lagrange.Platform.Application, as: Platform
+  alias Lagrange.Platform.Bulkhead
   alias Lagrange.Platform.TestRepo
   alias Lagrange.Product.Declaration
 
@@ -80,7 +81,12 @@ defmodule Lagrange.Hosting.ExtensionTest do
 
   defp oban, do: Lagrange.Platform.oban_config(TestRepo, queues: [commands: 1])
 
-  defp children, do: Enum.map(Lagrange.Platform.tree(TestRepo, [], oban: oban()), &module/1)
+  defp children do
+    TestRepo
+    |> Lagrange.Platform.tree([], oban: oban())
+    |> Enum.flat_map(&Bulkhead.children/1)
+    |> Enum.map(&module/1)
+  end
 
   defp module(%{start: {module, _fun, _args}}), do: module
   defp module(%{id: id}), do: id
@@ -197,6 +203,7 @@ defmodule Lagrange.Hosting.ExtensionTest do
       Lagrange.Engine.Run.AshOban.Scheduler.Abandoned,
       Lagrange.Engine.Run.AshOban.Scheduler.LapsedStage,
       Lagrange.Engine.Run.AshOban.Scheduler.Stranded,
+      Lagrange.Observability.Event.AshOban.ActionWorker.Prune,
       Lagrange.Observability.Rollup.AshOban.ActionWorker.Prune
     ]
 
@@ -243,7 +250,7 @@ defmodule Lagrange.Hosting.ExtensionTest do
   test "registering the extension without a product port stops the boot" do
     registering(Portless)
 
-    message = assert_raise(ArgumentError, &Platform.verify!/0).message
+    message = assert_raise(ArgumentError, &Platform.check_boot!/0).message
     assert message =~ "Lagrange.Hosting.Extension product_port"
     assert message =~ "`:product` option"
   end

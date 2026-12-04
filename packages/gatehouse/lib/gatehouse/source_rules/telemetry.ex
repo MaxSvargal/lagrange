@@ -144,13 +144,8 @@ defmodule Gatehouse.SourceRules.Telemetry do
 
   defp shape_match?(_name, _candidate), do: false
 
-  # Every `@name [ ... atoms ... ]` module-attribute assignment in the file,
-  # resolved to its list of atoms -- so `@prefix ++ [...]` can be read as the
-  # concrete prefix it is at compile time, not treated as unparseable.
-  # Anything that is not a flat list of atom literals (a value built from
-  # another attribute, a function call, string interpolation) is left out of
-  # the map rather than guessed at, and a call site referencing it falls
-  # through to being skipped.
+  # ⚠️ Only a flat list of atom literals resolves; any other attribute is left out of the
+  # map rather than guessed at, and a call site referencing it is skipped.
   defp resolve_attrs(source) do
     ~r/^\s*@([a-z_][a-zA-Z0-9_]*)\s+(\[[^\]\n]*\])\s*$/m
     |> Regex.scan(source, capture: :all_but_first)
@@ -162,10 +157,6 @@ defmodule Gatehouse.SourceRules.Telemetry do
     end)
   end
 
-  # Every byte offset immediately after "telemetry.execute(", paired with the
-  # raw text of the whole argument list (up to the call's matching closing
-  # paren, exclusive) so the first argument -- the event-name expression --
-  # can be split off below regardless of its shape.
   defp find_call_offsets(source) do
     ~r/:telemetry\.execute\(/
     |> Regex.scan(source, return: :index)
@@ -175,8 +166,6 @@ defmodule Gatehouse.SourceRules.Telemetry do
     end)
   end
 
-  # `offset` points just past the call's opening "(", already at depth 1.
-  # Reads forward to the matching close and returns everything in between.
   defp matching_parens(source, offset) do
     scan_delims(source, offset, byte_size(source), 1, offset, ?(, ?))
   end
@@ -193,8 +182,6 @@ defmodule Gatehouse.SourceRules.Telemetry do
     end
   end
 
-  # Splits the argument-list text on its first top-level comma to isolate the
-  # event-name expression (the first argument), then classifies its shape.
   defp first_argument(args_text) do
     case split_top_level(args_text, ",") do
       [first | _rest] -> String.trim(first)
@@ -202,8 +189,6 @@ defmodule Gatehouse.SourceRules.Telemetry do
     end
   end
 
-  # Classifies the event-name expression's raw source text into a name
-  # shape. See the moduledoc for the four recognised shapes.
   defp parse_name(args_text, attrs) when is_binary(args_text) and is_map(attrs) do
     args_text |> first_argument() |> parse_expr(attrs)
   end
@@ -259,9 +244,6 @@ defmodule Gatehouse.SourceRules.Telemetry do
     end
   end
 
-  # Splits on `sep` (any length -- "," or "++") at paren/bracket depth 0, so
-  # a nested call like `Keyword.get(opts, :tenant_ref)` inside the list, or
-  # a `++` inside a nested list, does not fracture mid-argument.
   defp split_top_level(text, sep) do
     sep_len = byte_size(sep)
 

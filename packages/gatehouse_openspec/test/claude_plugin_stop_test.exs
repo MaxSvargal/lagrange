@@ -116,7 +116,11 @@ defmodule Gatehouse.OpenSpec.ClaudePluginStopTest do
                "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/agent-run.sh"
              ]
 
-    refute Map.has_key?(JSON.decode!(File.read!(@hooks))["hooks"], "Stop")
+    stop = JSON.decode!(File.read!(@hooks))["hooks"] |> Map.get("Stop", [])
+
+    refute Enum.any?(stop, fn %{"hooks" => hooks} ->
+             Enum.any?(hooks, &(&1["command"] =~ "stop-on-running-job"))
+           end)
   end
 
   describe "verification/FR-1104/S1" do

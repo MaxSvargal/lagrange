@@ -10,6 +10,8 @@ if Mix.env() == :test do
 
     import Ecto.Query, only: [from: 2]
 
+    require Logger
+
     alias Lagrange.Engine
     alias Lagrange.Engine.Check
     alias Lagrange.Engine.Checks
@@ -688,8 +690,61 @@ if Mix.env() == :test do
 
       case stop(report.run, report.gate, jobs_left(run_id)) do
         nil -> stuck!(run_id, scope, :nothing_to_run)
+        :ended -> %{report | stop: :ended, listeners: listened(run_id)}
         stop -> %{report | stop: stop}
       end
+    end
+
+    @doc """
+    Whether each later drive in this test runs the listener jobs its run's
+    terminal signals queued (`engine/FR-595`); on by default.
+    """
+    @spec listeners(boolean()) :: :ok
+    def listeners(on?) when is_boolean(on?) do
+      Process.put({__MODULE__, :listeners}, on?)
+      :ok
+    end
+
+    @listener_queue :test_kit_listeners
+
+    defp listened(run_id) do
+      jobs = signal_jobs(run_id)
+
+      cond do
+        jobs == [] ->
+          []
+
+        Process.get({__MODULE__, :listeners}, true) ->
+          ids = Enum.map(jobs, & &1.id)
+
+          Oban.Repo.update_all(
+            Oban.config(),
+            from(j in Oban.Job, where: j.id in ^ids),
+            set: [queue: Atom.to_string(@listener_queue)]
+          )
+
+          Oban.drain_queue(queue: @listener_queue, with_recursion: true, with_scheduled: true)
+          Enum.map(jobs, &(&1.args["listener"] || &1.worker))
+
+        true ->
+          Logger.info(
+            "the kit left #{length(jobs)} listener job(s) of run #{run_id} queued (listeners: false)"
+          )
+
+          []
+      end
+    end
+
+    defp signal_jobs(run_id) do
+      Oban.Repo.all(
+        Oban.config(),
+        from(j in Oban.Job,
+          where:
+            j.state in ["available", "scheduled", "retryable"] and
+              fragment("?->'payload'->>'run_id' = ?", j.args, ^run_id),
+          order_by: j.id
+        )
+      )
     end
 
     defp stop(%Run{state: state}, gate, jobs) do
@@ -772,13 +827,48 @@ if Mix.env() == :test do
     Kills the stage processes `test_pid` started, directly or through its
     tasks, and waits until they are down. `on_exit` callbacks run in another
     process, so capture `test = self()` in the test and pass it here.
+
+    Each is killed while it holds no database connection: one killed holding
+    a connection it checked out ends the test's sandbox ownership.
+    A stage that calls this is killed last, at the call.
     """
     @spec stop_started_by(pid()) :: :ok
     def stop_started_by(test_pid) do
-      pids = started_by(test_pid)
-      Enum.each(pids, &Process.exit(&1, :kill))
+      {caller, pids} = test_pid |> started_by() |> Enum.split_with(&(&1 == self()))
+      deadline = System.monotonic_time(:millisecond) + @waiter_timeout_ms
+      Enum.each(pids, &kill_between_queries(&1, deadline))
       Enum.each(pids, &await_down/1)
+      if caller != [], do: Process.exit(self(), :kill)
+      :ok
     end
+
+    defp kill_between_queries(pid, deadline) do
+      cond do
+        not suspend(pid) ->
+          :ok
+
+        holds_connection?(pid) and System.monotonic_time(:millisecond) < deadline ->
+          :erlang.resume_process(pid)
+          Process.sleep(5)
+          kill_between_queries(pid, deadline)
+
+        true ->
+          Process.exit(pid, :kill)
+      end
+    end
+
+    defp suspend(pid) do
+      :erlang.suspend_process(pid)
+    rescue
+      ArgumentError -> false
+    end
+
+    defp holds_connection?(pid),
+      do:
+        Enum.any?(
+          :ets.all(),
+          &(:ets.info(&1, :owner) == pid and :ets.info(&1, :name) == DBConnection.Holder)
+        )
 
     defp started_by(test_pid) do
       for pid <- Lagrange.Engine.StageRunner.processes(),

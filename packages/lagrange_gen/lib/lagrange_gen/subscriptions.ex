@@ -10,7 +10,7 @@ defmodule LagrangeGen.Subscriptions do
 
   defp template(path, flags \\ []), do: Template.read(:lagrange_gen, path, flags)
 
-  # An application holding its plan under the old name compiles against that file.
+  # ⚠️ An application holding its plan under the old name compiles against that file.
   defp plans(files) do
     if Map.has_key?(files, Plan.path()) or not Map.has_key?(files, Plan.old_path()),
       do: template("subscriptions/plans.ex"),

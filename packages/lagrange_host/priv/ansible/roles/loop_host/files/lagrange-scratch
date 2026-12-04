@@ -57,6 +57,7 @@ old_entries() {
 # (deployment/FR-1682). /tmp/mix_lock_* matches no pattern here and is kept by the tmpfiles rules.
 held_paths() {
   local p
+  if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; return 0; fi
   for p in /proc/[0-9]*; do
     readlink "$p/cwd"
     ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'

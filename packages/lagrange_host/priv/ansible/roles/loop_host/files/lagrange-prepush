@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-416, deployment/FR-417, deployment/FR-423, coding-loop/FR-389, testing/FR-1231).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-295, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
 #
 # Run `mix prepush` for a branch in a free seat's prepush clone, detached:
-#   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]]  start; print the unit, log and exit file,
+#   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]]  start; print the unit, log and exit file,
 #                                         return at once;
 #                                         REPO names a repository marked prepush (settings in
 #                                         prepush-REPO.env); without it the first one is used (deployment/FR-360);
@@ -13,6 +13,11 @@
 #                                         hold none, so the proof runs past a red (testing/FR-1832); 0 stops it there.
 #                                         --keep-going, and every --nightly run, sets 1; a queued run keeps --keep-going
 #                                         until its unit starts (deployment/FR-257, testing/FR-1302)
+#                                         --deps-drift runs `mix lagrange.loop deps_drift --remote origin` instead of
+#                                         `mix prepush` (deployment/FR-431, coding-loop/FR-804): keyed by the first 8 hex
+#                                         of the hash of `deps-drift SHA`, never by SHORTSHA, so it neither attaches to nor
+#                                         is taken for a proof of the same sha; it runs here, never on a remote seat, and
+#                                         records no verdict row
 #   lagrange-prepush --supersede [REPO] BRANCH [SHA]  cancel the live run of the same repository and branch whose sha is
 #                                         not an ancestor (exit 130, "superseded by SHORTSHA" in its log) and start this one
 #   lagrange-prepush --attach [REPO] BRANCH  print the handle of the branch's newest run and wait on it as --wait does
@@ -30,6 +35,13 @@
 #   `attached to SHORTSHA` and the run's handle, waits on it and exits as it exits, whatever the branch, and touches no file of
 #   the run. A start of a branch other than main first cancels (exit 130,
 #   "superseded by SHORTSHA" in its log) the active run of the same branch whose sha is an ancestor of the new one.
+#   The unit waits before its first step while the 5-minute load (the second field of /proc/loadavg, or of
+#   $LAGRANGE_PREPUSH_LOADAVG) is over $PREPUSH_START_LOAD (the core count when empty), polling every
+#   $LAGRANGE_PREPUSH_POLL seconds with a `waiting: load L over T` line a minute, for at most $PREPUSH_START_WAIT minutes
+#   (20; then `started over load L`); a load it cannot read starts it at once. Its log holds `load start L` before the
+#   first step and `load end L` after the last (deployment/FR-395).
+#   A start whose sha adds to a live run of its branch only merges of main is that run's base refresh (deployment/FR-408):
+#   the run is kept, the start prints `kept SHORTSHA, refresh ID queued`, and the refresh starts after the run ends.
 #   With a queue set ($PREPUSH_QUEUE, e.g. `mix gatehouse.heavy`), a start is never refused: it enqueues the run with
 #   its branch and sha, prints `queued ID` and exits 0; the queue ends a queued run of the same branch whose sha is an
 #   ancestor (exit 130, never on main), and admits the run, which then waits for a seat (deployment/FR-361, FR-386).
@@ -82,6 +94,8 @@ fi
 [ -r "$conf" ] || die "no $conf; this account has no repository marked prepush, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+# The load rules of the heavy seat the queue asks (deployment/FR-539).
+export GATEHOUSE_LOAD_PER_CPU GATEHOUSE_SEAT_CPUS
 queue="${PREPUSH_QUEUE:-}"
 # An empty PREPUSH_QUEUE is the heavy queue of the gatehouse the first seat clone builds, asked there, so a run may go to
 # a remote seat (deployment/FR-580); GATEHOUSE_LOCAL_ONLY=1 keeps a start here at once, as before.
@@ -137,6 +151,42 @@ derive() {
   rm -f "$index"
   [ -s "$records" ] || rm -f "$records" "$proved"
   [ ! -s "$proved" ] || echo "derive: records patch $records proves tree $(cat "$proved")"
+}
+
+# The asset directories of the checked-out tree (deployment/FR-546): the directory of every tracked package-lock.json and
+# the row's assets, one per line, safe names only.
+asset_dirs() {
+  { git ls-files -- package-lock.json '*/package-lock.json' | sed 's|/\{0,1\}package-lock.json$||; s|^$|.|'
+    [ -z "${PREPUSH_ASSETS:-}" ] || printf '%s\n' "$PREPUSH_ASSETS"; } | grep -v -e '\.\.' -e '[^A-Za-z0-9._/-]' | sort -u || true
+}
+
+# Cleans the clone of everything untracked but deps, _build and each asset directory's node_modules.
+clean_clone() {
+  local d ex=()
+  while IFS= read -r d; do
+    if [ "$d" = . ]; then ex+=(-e /node_modules); elif [ -n "$d" ]; then ex+=(-e "$d/node_modules"); fi
+  done < <(asset_dirs)
+  git clean -fdxq -e deps -e _build ${ex[@]+"${ex[@]}"}
+}
+
+# npm ci in each asset directory when its lock moved, the browser once: in the row's assets, else in the first
+# directory whose lock names playwright-core (deployment/FR-546). A failed step is named in the log and the gate runs on.
+prepare_assets() {
+  local d browser_dir="${PREPUSH_ASSETS:-}"
+  if [ -z "$browser_dir" ]; then
+    while IFS= read -r d; do
+      if grep -q '"node_modules/playwright-core"' "$d/package-lock.json" 2>/dev/null; then browser_dir="$d"; break; fi
+    done < <(asset_dirs)
+  fi
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    if [ "$d" = "$browser_dir" ]; then
+      "${PREPUSH_BROWSER:-}" "$PWD/$d" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME" || true
+    else
+      "${PREPUSH_BROWSER:-}" "$PWD/$d" "$HOME/.local/state/lagrange" "${PWD##*/}-$(printf %s "$d" | tr / _)" "$HOME" \
+        --npm-only || true
+    fi
+  done < <(asset_dirs)
 }
 
 # The merge of the mirror's main M into the run's commit S, for a run of a branch other than main (deployment/FR-416):
@@ -196,18 +246,17 @@ if [ "${1:-}" = "--refresh" ]; then
   [ -s "$stem.run" ] && [ -s "$stem.branch" ] || die "no run of $s is recorded in $PREPUSH_LOGS"
   read -r gate sha _run < "$stem.run"
   branch="$(cat "$stem.branch")"
-  assets="${PREPUSH_ASSETS:-}"
   # Every branch of the mirror, the base included: the gates diff against the local base branch, and a base older
   # than the mirrors names changes this branch never made. The checkout is forced and the clone cleaned first, so
   # what an earlier derive left neither reaches this proof nor blocks the merge.
   git fetch -q --update-head-ok origin "$branch" "+refs/heads/*:refs/heads/*"
   git checkout -q -f --detach "$sha"
-  git clean -fdxq -e deps -e _build ${assets:+-e "$assets/node_modules"}
+  clean_clone
   merge_main "$stem" "$branch" "$sha" "$gate" || exit 1
   mix deps.get
   # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
   # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
-  [ -z "$assets" ] || "${PREPUSH_BROWSER:-}" "$PWD/$assets" "$HOME/.local/state/lagrange" "${PWD##*/}" "$HOME" || true
+  prepare_assets
   derive "$stem" "$gate"
   exit 0
 fi
@@ -299,6 +348,29 @@ siblings() {
   done
 }
 
+# Whether $sha adds to the run of short sha $1 only merges of main, read in repository $2 (deployment/FR-408): such a
+# start is the base refresh of that run, which is kept, never cancelled or superseded.
+refresh_of() {
+  local o="$1" m="$2" main added
+  main="$(git -C "$m" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null)" || return 1
+  [ -n "$main" ] || return 1
+  added="$(git -C "$m" rev-list --no-merges "$o..$sha" --not "$main" 2>/dev/null)" || return 1
+  [ -z "$added" ]
+}
+
+# The live run of this repository and branch that this start refreshes, a short sha, or nothing.
+kept_run() {
+  [ "$branch" != main ] && [ -z "$nightly" ] || return 0
+  local o m
+  m="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+  [ -d "$m" ] || m="$(seat_clone 1)"
+  for o in $(live_runs "${PREPUSH_REPO:-}" "$branch"); do
+    [ "$o" != "$s" ] || continue
+    git -C "$m" merge-base --is-ancestor "$o" "$sha" 2>/dev/null || continue
+    if refresh_of "$o" "$m"; then printf '%s' "$o"; return 0; fi
+  done
+}
+
 # A start of a sha whose run is queued or running is a caller trying again: it prints the run's handle, waits on the run
 # as --wait does and exits as the run exits, before it touches any file of the run (deployment/FR-393).
 attach_same() {
@@ -387,9 +459,10 @@ if [ "${1:-}" = "--cancel" ]; then
   exit 0
 fi
 
-[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly]] | --wait SHORTSHA | --cancel SHORTSHA"
-branch="$1" since="${3:-}" nightly=""
+[ $# -ge 1 ] && [ $# -le 3 ] || die "usage: lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]] | --wait SHORTSHA | --cancel SHORTSHA"
+branch="$1" since="${3:-}" nightly="" drift=""
 [ "$since" = --nightly ] && since="" nightly=1 keep=1
+[ "$since" != --deps-drift ] || since="" drift=1
 
 if [ $# -ge 2 ]; then
   sha="$2"
@@ -398,6 +471,8 @@ else
   [ -n "$sha" ] || die "the mirror holds no branch $branch"
 fi
 s="$(short "$sha")"
+# A dependency drift run of SHA is not a proof of SHA: its own key keeps the two apart (deployment/FR-431).
+[ -z "$drift" ] || s="$(printf "deps-drift %s" "$sha" | git hash-object --stdin | cut -c1-8)"
 
 # With a queue set, a start enqueues the run and returns its id; the queue starts this helper again with --admitted
 # when a seat is free (deployment/FR-361).
@@ -406,6 +481,15 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   attach_same
   siblings
   rm -f "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
+  # A start that only merges main into a live run of the branch is that run's base refresh: the run is kept and the
+  # refresh is admitted after it ends (deployment/FR-408).
+  kept="$(kept_run)"
+  after_args=()
+  rm -f "$PREPUSH_LOGS/prepush-$s.after"
+  if [ -n "$kept" ]; then
+    echo "$kept" > "$PREPUSH_LOGS/prepush-$s.after"
+    [ ! -s "$PREPUSH_LOGS/prepush-$kept.queue" ] || after_args=(--after "$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$kept.queue")")
+  fi
   echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
   echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
   # The queue counts the same heavy seats as the run, so the seat it admits on is one the gate in the unit knows.
@@ -421,13 +505,16 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   rm -f "$PREPUSH_LOGS/prepush-$s.route" "$PREPUSH_LOGS/prepush-$s.route-reason"
   route_args=()
   main_sha="$(git -C "$mirror" rev-parse -q --verify 'refs/heads/main^{commit}' 2>/dev/null || true)"
-  if [ "$branch" = main ] || [ -z "$main_sha" ] || git -C "$mirror" merge-base --is-ancestor "$main_sha" "$sha" 2>/dev/null; then
+  if [ -n "$drift" ]; then
+    # A dependency drift run pushes its lanes with this host's key, so it never goes to a remote seat (deployment/FR-431).
+    echo "route: local (a dependency drift run pushes its lanes from here)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
+  elif [ "$branch" = main ] || [ -z "$main_sha" ] || git -C "$mirror" merge-base --is-ancestor "$main_sha" "$sha" 2>/dev/null; then
     echo "$rgate $sha $branch" > "$PREPUSH_LOGS/prepush-$s.route"
     route_args=(--kind prepush --end-hook "$(printf %q "$self") --routed ${repo_arg:+$(printf %q "$repo_arg") }$s")
   else
     echo "route: local (the branch is behind main; the merge runs here)" > "$PREPUSH_LOGS/prepush-$s.route-reason"
   fi
-  id="$(cd "$qdir" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue --branch "$branch" --sha "$sha" --repo "$mirror" ${route_args[@]+"${route_args[@]}"} -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')" || true
+  id="$(cd "$qdir" && GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" $queue enqueue ${after_args[@]+"${after_args[@]}"} --branch "$branch" --sha "$sha" --repo "$mirror" ${route_args[@]+"${route_args[@]}"} -- "$0" --admitted ${keep:+--keep-going} ${repo_arg:+"$repo_arg"} "$branch" "$sha" ${3:+"$3"} | tail -n 1 | tr -d '[:space:]')" || true
   case "$id" in '' | *[!A-Za-z0-9-]*) id="" ;; esac
   if [ -z "$id" ] && [ -n "$default_queue" ]; then
     # The default queue did not answer: the run starts here, as without a queue, and says why (deployment/FR-580).
@@ -438,6 +525,7 @@ if [ -n "$queue" ] && [ -z "$admitted" ]; then
   else
     [ -n "$id" ] || die "the queue gave no id for $s"
     echo "$id" > "$PREPUSH_LOGS/prepush-$s.queue"
+    [ -z "$kept" ] || printf 'kept %s, refresh %s queued\n' "$kept" "$id"
     printf 'queued %s\nunit lagrange-prepush-%s\nlog %s\nexit %s\nverdict %s\n' "$id" "$s" "$PREPUSH_LOGS/prepush-$s.log" "$PREPUSH_LOGS/prepush-$s.exit" "$PREPUSH_LOGS/prepush-$s.verdict"
     exit 0
   fi
@@ -445,6 +533,17 @@ fi
 
 acquire
 if [ -z "$admitted" ]; then attach_same; siblings; fi
+
+# A base refresh starts no earlier than the end of the run it refreshes, which it never cancels (deployment/FR-408).
+kept=""
+[ -n "$admitted" ] || kept="$(kept_run)"
+[ -z "$admitted" ] || [ ! -s "$PREPUSH_LOGS/prepush-$s.after" ] || kept="$(tr -d '[:space:]' < "$PREPUSH_LOGS/prepush-$s.after")"
+if [ -n "$kept" ] && systemctl --user is-active --quiet "lagrange-prepush-$kept"; then
+  [ -n "$admitted" ] || printf 'kept %s, refresh %s queued\n' "$kept" "$s"
+  rm -rf "$lock"; trap - EXIT
+  while systemctl --user is-active --quiet "lagrange-prepush-$kept"; do sleep "${LAGRANGE_PREPUSH_POLL:-2}"; done
+  acquire
+fi
 
 if [ "$branch" != main ]; then
   for u in $(active_units); do
@@ -454,6 +553,9 @@ if [ "$branch" != main ]; then
     oclone="$(seat_clone "$(unit_seat "$u")")"
     git -C "$oclone" fetch -q origin "$branch" 2>/dev/null || true
     git -C "$oclone" merge-base --is-ancestor "$os" "$sha" 2>/dev/null || continue
+    omirror="${PREPUSH_MIRRORS:-}/${PREPUSH_REPO:-}.git"
+    [ -d "$omirror" ] || omirror="$oclone"
+    if [ -z "$nightly" ] && refresh_of "$os" "$omirror"; then continue; fi
     cancel_unit "$os" "superseded by $s"
   done
 fi
@@ -509,6 +611,9 @@ echo "$branch" > "$PREPUSH_LOGS/prepush-$s.branch"
 echo "${PREPUSH_REPO:-}" > "$PREPUSH_LOGS/prepush-$s.repo"
 gate=prepush
 [ -z "$nightly" ] || gate=green-full
+# A drift run records no verdict row and writes no gate verdict file: it proves nothing (deployment/FR-431).
+wrap="${queue:+1}"
+if [ -n "$drift" ]; then gate=deps-drift verdict="" wrap=""; fi
 
 # An admitted run already holds the queue's heavy seat: its token (and the seat port, when moved) goes into the unit,
 # so the gate runs inside that seat instead of taking a second one (deployment/FR-361).
@@ -522,7 +627,18 @@ fi
 if [ "$branch" != main ] && [ -z "$nightly" ]; then
   unit_env+=(--setenv=GATEHOUSE_BASE_REFRESH="LAGRANGE_PREPUSH_CONF=$(printf %q "$conf") $(printf %q "$self") --refresh $s")
 fi
+# The canary builds only the products the host declares, when it declares them (deployment/FR-413).
+[ -z "${PREPUSH_CANARY_PRODUCTS+x}" ] || unit_env+=(--setenv=LAGRANGE_CANARY_PRODUCTS="$PREPUSH_CANARY_PRODUCTS")
 
+# The gate VM's own schedulers follow its share of the host's core budget (testing/FR-1478): the rule lives in
+# `mix gatehouse.vm_flags`; a clone that cannot print it leaves the VM unbounded, as before.
+budget_env=()
+if [ -n "${PREPUSH_BUDGET_CORES:-}" ] && [ -n "${PREPUSH_HEAVY_WEIGHT:-}" ]; then
+  unit_env+=(--setenv=GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" --setenv=GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
+  budget_env=(GATEHOUSE_BUDGET_CORES="$PREPUSH_BUDGET_CORES" GATEHOUSE_RUN_WEIGHT="$PREPUSH_HEAVY_WEIGHT")
+fi
+vm_flags="$(cd "$clone" && env GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" ${budget_env[@]+"${budget_env[@]}"} mix gatehouse.vm_flags 2>/dev/null | tail -n 1)" || vm_flags=""
+case "$vm_flags" in *"+S "*) unit_env+=(--setenv=ERL_AFLAGS="$vm_flags") ;; esac
 # Why a run runs here, the log's first line (deployment/FR-580): the start's own reason, else the one the queue gave
 # the run it kept here or took back from a seat that refused it.
 route_line=""
@@ -535,6 +651,12 @@ if [ -z "$route_line" ] && [ -n "$admitted" ] && [ -n "${GATEHOUSE_HEAVY_ROUTE:-
   esac
 fi
 
+# The start wait inside the unit reads its threshold, bound and reader there, since a unit gets no caller environment
+# (deployment/FR-395).
+unit_env+=(--setenv=PREPUSH_START_LOAD="${PREPUSH_START_LOAD:-}" --setenv=PREPUSH_START_WAIT="${PREPUSH_START_WAIT:-20}")
+[ -z "${LAGRANGE_PREPUSH_LOADAVG:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_LOADAVG="$LAGRANGE_PREPUSH_LOADAVG")
+[ -z "${LAGRANGE_PREPUSH_POLL:-}" ] || unit_env+=(--setenv=LAGRANGE_PREPUSH_POLL="$LAGRANGE_PREPUSH_POLL")
+
 # --expand-environment=no: systemd >= 254 expands ${...} in the arguments by default, which empties every braced expansion of the inline script.
 systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --slice=prepush.slice \
   --working-directory="$clone" \
@@ -543,12 +665,13 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
   --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-1}}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
+  --setenv=GATEHOUSE_PASS_STORE="${GATEHOUSE_PASS_STORE:-}" \
   ${unit_env[@]+"${unit_env[@]}"} \
   --setenv=PREPUSH_DERIVE="${PREPUSH_DERIVE:-1}" \
   "$PREPUSH_AS" -e -s sh -c '
     umask 002
     branch=$1 sha=$2 log=$3 done_file=$4 since=$5 nightly=$6 wrap=$7 repo=$8 vfile=$9 verdict=${10} gate=${11}
-    self=${13} conf=${14} s=${15} route_line=${16}
+    self=${13} conf=${14} s=${15} route_line=${16} drift=${17}
     [ -z "${12}" ] || export LAGRANGE_VERDICTS="${12}"
     stem="${done_file%.exit}"
     run="${INVOCATION_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
@@ -559,18 +682,51 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     # Under a host bound it runs through the wrapper too, which holds the product seat and then the host seat for the
     # life of the unit, so a product alias that takes no seat of its own takes its turn on the host (`testing/FR-1231`).
     run_gate() {
-      if [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
+      if [ -n "$drift" ]; then mix lagrange.loop deps_drift --remote origin
+      elif [ -n "$wrap" ]; then mix gatehouse.run prepush --json ${since:+--since "$since"}
       elif [ -n "${GATEHOUSE_HOST_HEAVY_RUNS:-}" ]; then mix gatehouse.run prepush ${since:+--since "$since"}
       else mix prepush ${since:+--since "$since"}; fi
+    }
+    # The 5-minute load, the second field of the reader; empty when it cannot be read (deployment/FR-395).
+    load_now() {
+      five=""
+      [ -r "${LAGRANGE_PREPUSH_LOADAVG:-/proc/loadavg}" ] && read -r _ five _ < "${LAGRANGE_PREPUSH_LOADAVG:-/proc/loadavg}"
+      case "$five" in [0-9]*) printf "%s" "$five" ;; esac
+    }
+    # The run starts once the load is at or under PREPUSH_START_LOAD (the core count when unset), after
+    # PREPUSH_START_WAIT minutes, or at once on a load it cannot read; one waiting line a minute (deployment/FR-395).
+    start_wait() {
+      limit="${PREPUSH_START_LOAD:-}"
+      [ -n "$limit" ] || limit="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+      poll="${LAGRANGE_PREPUSH_POLL:-2}"
+      bound="$(awk -v m="${PREPUSH_START_WAIT:-20}" "BEGIN { print m * 60 }")"
+      waited=0 said=-60
+      while :; do
+        load="$(load_now)"
+        if [ -z "$load" ]; then echo "load start unknown"; return 0; fi
+        if awk -v l="$load" -v t="$limit" "BEGIN { exit !(l <= t) }"; then echo "load start $load"; return 0; fi
+        if awk -v w="$waited" -v b="$bound" "BEGIN { exit !(w >= b) }"; then
+          echo "started over load $load"; echo "load start $load"; return 0
+        fi
+        if awk -v w="$waited" -v s="$said" "BEGIN { exit !(w - s >= 60) }"; then
+          echo "waiting: load $load over $limit"; said="$waited"
+        fi
+        sleep "$poll"
+        waited="$(awk -v w="$waited" -v p="$poll" "BEGIN { print w + p }")"
+      done
     }
     # The fetch, the forced checkout, the clean, the merge with main (deployment/FR-416), the installs and the derive
     # phase (coding-loop/FR-389) are the --refresh entry of this helper, which the gate runs again when it finds its
     # base moved after its wait (testing/FR-1316).
     { [ -z "$route_line" ] || printf "%s\n" "$route_line"
+    start_wait
     ( LAGRANGE_PREPUSH_CONF="$conf" "$self" --refresh "$s" \
       && run_gate \
-      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } ); } > "$log" 2>&1
-    code=$?
+      && { [ -z "$nightly" ] || if mix help test.tiers >/dev/null 2>&1; then LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers; else echo "tiers: none defined"; fi; } )
+    rc=$?
+    end_load="$(load_now)"
+    echo "load end ${end_load:-unknown}"; } > "$log" 2>&1
+    code=$rc
     # A nightly of a product that defines no tiers task ends with the exit of its prepush and says so (deployment/FR-423).
     note=""
     if [ -n "$nightly" ] && grep -qx "tiers: none defined" "$log"; then note="tiers: none defined"; fi
@@ -600,7 +756,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
         "$repo" "$sha" "$branch" "$st" "$failed" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$vfile.tmp" && mv "$vfile.tmp" "$vfile"
     fi
     echo $code > "$done_file.tmp" && mv "$done_file.tmp" "$done_file"
-    base="$(git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+    # The base a run proved: the newest main commit its proved commit contains, however main moved since (deployment/FR-408).
+    base="$(git merge-base refs/heads/main "$proved_commit" 2>/dev/null || git rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
     set -- repo="$repo" log="$log" steps_from="$log" started_at="$started_at"
     # A merge with main that conflicted ends the run as a stale base, naming that main and the paths (deployment/FR-416).
     if [ -s "$stem.stale" ]; then
@@ -611,8 +768,8 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     [ "$proved_commit" = "$sha" ] || set -- "$@" refreshed_from="$sha"
     [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
-  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "${queue:+1}" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
-  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line"
+  ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "$wrap" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
+  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift"
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
 

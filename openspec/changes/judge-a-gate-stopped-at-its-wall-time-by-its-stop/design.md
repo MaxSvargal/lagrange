@@ -4,7 +4,7 @@ The loop judges a gate by `Gate.parse/2`: step lines, then the gatehouse
 summary line, then a compile failure, else `:harness`. A product's
 `precommit` that runs on a check seat prints ExUnit's own lines, and the lane
 gate prints its stop line last. Exit 124 is the lane gate's wall time
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:500`)
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:610`)
 and nothing in the loop reads it.
 
 ## Evidence
@@ -43,18 +43,18 @@ logs under `/home/dev1/loops/_loop/gates/`.
     loop's outcome was `refused` since 09:47, so
     `packages/lagrange_loop/lib/lagrange/loop/gc.ex:375` `answering?/1` never
     counted it a holder), and loop da8e0e04 seeded slot 6
-    (`packages/lagrange_loop/lib/lagrange/loop/warm.ex:267` removes `deps/`).
+    (`packages/lagrange_loop/lib/lagrange/loop/warm.ex:268` removes `deps/`).
     Covered by `coding-loop/FR-746` and `coding-loop/FR-796/S2`.
   - Run edcc6d7e (task 10.3): answers of loops 6518486f and da8e0e04 both
     restored into slot 6 (`worktree_restored` 2026-11-22 18:22:48 and
-    18:23:06 UTC), then `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2992`
+    18:23:06 UTC), then `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3124`
     returned slot 6 at the end of da8e0e04's turn (18:23:59) with no owner
     check, and da8e0e04's next answer switched it to
     `loop/193-translate-code-and-docs-to-english/da8e0e04` at 18:31:15 while
     edcc6d7e's turn ran. Its ask: "Slot 6 was switched to another loop's
     branch partway through this turn". Covered by `coding-loop/FR-746`
     ("gc and the slot's return SHALL leave such a slot held").
-- `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:268`: `green = for
+- `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:285`: `green = for
   %{"kind" => ^kind, "exit" => 0, ...}`, so the 3600 s stop is not a sample.
 
 ## Decisions

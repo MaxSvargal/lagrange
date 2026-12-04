@@ -117,13 +117,12 @@ defmodule LagrangePayments.Stripe do
   end
 
   @doc """
-  Refunds `amount` minor units of the payment behind Checkout Session
-  `session_id`, once per `key`. Returns the refund's id.
+  Refunds `amount` minor units of PaymentIntent `ref`, or of the payment
+  behind Checkout Session `ref`, once per `key`. Returns the refund's id.
   """
   @spec refund(String.t(), pos_integer(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  def refund(session_id, amount, key) when is_integer(amount) and amount > 0 do
-    with {:ok, %{"payment_intent" => intent} = session} when is_binary(intent) <-
-           retrieve_session(session_id),
+  def refund(ref, amount, key) when is_integer(amount) and amount > 0 do
+    with {:ok, %{"payment_intent" => intent} = session} when is_binary(intent) <- paid(ref),
          {:ok, base} <- request(),
          {:ok, %{"id" => id}} <-
            Http.request(:stripe, base,
@@ -141,6 +140,12 @@ defmodule LagrangePayments.Stripe do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  defp paid("pi_" <> _id = ref) do
+    with {:ok, intent} <- retrieve_intent(ref), do: {:ok, Map.put(intent, "payment_intent", ref)}
+  end
+
+  defp paid(session_id), do: retrieve_session(session_id)
 
   @doc "The refund `id`, as Stripe has it now."
   @spec retrieve_refund(String.t()) :: {:ok, map()} | {:error, term()}

@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
   # protects: a pushed draft branch may not edit the proposal, design or
   # specs of a change the remote's main holds as anything but a draft, for
   # every actor; its own new change and another change's tasks pass
-  # (verification/FR-1395).
+  # (verification/FR-1429).
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -84,7 +84,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
     {draft, ApprovedEdits.findings(clone)}
   end
 
-  @tag scenario: "verification/FR-1395/S1"
+  @tag scenario: "verification/FR-1429/S1"
   test "a draft branch that edits an approved proposal is refused", %{tmp_dir: dir} do
     clone = remote!(dir)
 
@@ -105,7 +105,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
     assert Gatehouse.Check.blocking?(ApprovedEdits)
   end
 
-  @tag scenario: "verification/FR-1395/S2"
+  @tag scenario: "verification/FR-1429/S2"
   test "specs and design are covered", %{tmp_dir: dir} do
     clone = remote!(dir)
 
@@ -121,7 +121,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
     assert message =~ "openspec/changes/a/design.md"
   end
 
-  @tag scenario: "verification/FR-1395/S3"
+  @tag scenario: "verification/FR-1429/S3"
   test "a draft's own files and an approved change's tasks pass", %{tmp_dir: dir} do
     clone = remote!(dir)
 
@@ -134,7 +134,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
     assert {_draft, []} = push!(dir, clone, "draft/z")
   end
 
-  @tag scenario: "verification/FR-1395/S1"
+  @tag scenario: "verification/FR-1429/S1"
   test "a branch that flips the status to draft is still refused", %{tmp_dir: dir} do
     clone = remote!(dir)
 

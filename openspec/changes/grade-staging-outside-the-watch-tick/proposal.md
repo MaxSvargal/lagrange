@@ -1,6 +1,6 @@
 ## Why
 
-The watch grades a staging candidate inside its own tick. `Lagrange.Loop.Watch.tick` calls `Lagrange.Loop.Staging.tick/4` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:241`), which, for a head the verdict record does not hold, prepares a scratch worktree and runs the whole `prepush` through `Gate.check` before it returns (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:295`, `graded/3` at line 337). Until that prepush ends the watch starts no run, answers no item and logs nothing, so the loop looks silent and its base looks stale.
+The watch grades a staging candidate inside its own tick. `Lagrange.Loop.Watch.tick` calls `Lagrange.Loop.Staging.tick/4` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:255`), which, for a head the verdict record does not hold, prepares a scratch worktree and runs the whole `prepush` through `Gate.check` before it returns (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:296`, `graded/3` at line 337). Until that prepush ends the watch starts no run, answers no item and logs nothing, so the loop looks silent and its base looks stale.
 
 ## Evidence
 
@@ -26,9 +26,9 @@ The watch grades a staging candidate inside its own tick. `Lagrange.Loop.Watch.t
 
 ## Consumers
 
-- The RESHER loop on dev1, whose watch stood 2 h 14 min in one staging prepush on 2026-11-21: it keeps starting runs while staging grades a head (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:241`).
+- The RESHER loop on dev1, whose watch stood 2 h 14 min in one staging prepush on 2026-11-21: it keeps starting runs while staging grades a head (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:255`).
   Cost: one more tick between a green prepush and the deploy.
   Escape hatch: `mix lagrange.loop pause --staging`, as now.
-- The Lagrange loop on dev1, which deploys its own staging through the same tick (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:68`): its answers and runs stop waiting on that grade.
+- The Lagrange loop on dev1, which deploys its own staging through the same tick (`packages/lagrange_loop/lib/lagrange/loop/staging.ex:69`): its answers and runs stop waiting on that grade.
   Cost: the same extra tick.
   Escape hatch: the same pause.

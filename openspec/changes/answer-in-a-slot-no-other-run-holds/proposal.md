@@ -12,7 +12,7 @@ stash that diff by hand on dev1 before the answers could run.
 
 The code that does this:
 
-- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3122-3127`,
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:3254-3259`,
   `restore_worktree/4`: the recorded slot is reused when
   `Slot.owner(path) == loop.id`, with no look at the loop's other runs.
 

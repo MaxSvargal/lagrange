@@ -26,8 +26,6 @@ defmodule Lagrange.Accounts.Checks.ActorIsMemberOfMembershipsOrganization do
   @impl true
   def match?(%User{} = actor, %{subject: %Ash.Changeset{data: data}}, _opts) do
     with %Membership{tenant_id: tenant_id} when is_binary(tenant_id) <- data do
-      # One question on purpose: true only if the actor holds a grant in this
-      # row's organization.
       Binding.member?(actor, tenant_id)
     else
       _ -> false

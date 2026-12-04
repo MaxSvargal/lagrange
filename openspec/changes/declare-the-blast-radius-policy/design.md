@@ -8,12 +8,12 @@ literal:
 
 | Reader | Today |
 |---|---|
-| `Lagrange.Loop.Preflight.mutants/1` (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:58-67`) | `critical` and no command of `finish: [critical:]` matching `=~ "gatehouse.mutate"` refuses |
-| `Lagrange.Loop.Finish.commands/3` (`finish.ex:19-27`), called by `Runner.settle/3` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:493`) | runs `config[:finish][radius]` strings through `sh -c` |
-| `Lagrange.Loop.Config` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:84`, `:168`, `:462-470`) | `@radii`; merges `[shape: [], critical: []]` into `finish:`; reviewer and fallback models differ from the coder's for every radius |
+| `Lagrange.Loop.Preflight.mutants/1` (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:115-124`) | `critical` and no command of `finish: [critical:]` matching `=~ "gatehouse.mutate"` refuses |
+| `Lagrange.Loop.Finish.commands/3` (`finish.ex:19-27`), called by `Runner.settle/3` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:704`) | runs `config[:finish][radius]` strings through `sh -c` |
+| `Lagrange.Loop.Config` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:46`, `:168`, `:462-470`) | `@radii`; merges `[shape: [], critical: []]` into `finish:`; reviewer and fallback models differ from the coder's for every radius |
 | `Gatehouse.OpenSpec.Escalation.critical/1` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex:55-57`) | `blast_radius == "critical"` escalates to the person |
 | `Lagrange.Loop.Steward.Deny` (`deny.ex:90-91`) | the same, for the steward |
-| `Lagrange.Loop.Watch.critical/2` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:595-613`, `:1178-1196`) | a finished `critical` change opens `archive:critical:<id>` |
+| `Lagrange.Loop.Watch.critical/2` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:646-664`, `:1178-1196`) | a finished `critical` change opens `archive:critical:<id>` |
 
 `openspec: [mutate: "mix gatehouse.mutate"]` (`open_spec.ex:33`) already
 names the mutation command once. The kernel of
@@ -84,7 +84,7 @@ the id, and fails the load otherwise (`coding-loop/FR-538/S4`).
 command and naming the radius and id in a failure.
 
 `loop: [finish: [shape:]]` is not a radius key: it is the shape check of
-locked changes (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:736`) and stays a command list under `loop:`.
+locked changes (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:963`) and stays a command list under `loop:`.
 
 ### D4. The readers
 
@@ -249,22 +249,22 @@ may start a radius.
 
 Checked on `draft/rules-gates` at `56e74905a`:
 
-- `packages/lagrange_loop/lib/lagrange/loop/preflight.ex:58-67`:
+- `packages/lagrange_loop/lib/lagrange/loop/preflight.ex:115-124`:
   `Enum.any?(List.wrap((start.config[:finish] || [])[:critical]), &(&1
   =~ "gatehouse.mutate"))`.
 - `packages/lagrange_loop/lib/lagrange/loop/finish.ex:19-27`:
   `commands/3` runs `config[:finish][radius]` with `sh -c`.
-- `packages/lagrange_loop/lib/lagrange/loop/config.ex:84` `@radii
+- `packages/lagrange_loop/lib/lagrange/loop/config.ex:46` `@radii
   [:contained, :coupled, :critical]`; `:168` `Keyword.merge([shape: [],
   critical: []], &1)`; `:462-470` `independent!/2`.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex:55-57`
   and `packages/lagrange_loop/lib/lagrange/loop/steward/deny.ex:90-91`:
   `blast_radius == "critical"` means the person approves.
-- `packages/lagrange_loop/lib/lagrange/loop/watch.ex:595-613`,
+- `packages/lagrange_loop/lib/lagrange/loop/watch.ex:646-664`,
   `:1178-1196`: `archive:critical:` inbox item.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:33`:
   `mutate: "mix gatehouse.mutate"`.
-- `./.gatehouse.exs:176`: `finish: [critical: ["mix gatehouse.mutate"]]`;
+- `./.gatehouse.exs:181`: `finish: [critical: ["mix gatehouse.mutate"]]`;
   RESHER `.gatehouse.exs` line 20: the same.
 - `openspec/changes/review-and-land-a-finished-change/specs/coding-loop/spec.md:54-68`
   (`FR-020`) and `:317-340` (`FR-021`, S3).

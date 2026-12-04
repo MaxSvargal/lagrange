@@ -2,51 +2,22 @@ defmodule Lagrange.Hosting.DataStore.Dump do
   @moduledoc """
   The logical capture of one tenant store, and the restore from one.
 
-  Reached through `Lagrange.Hosting.DataStore.capture/2` and `restore/3`. It knows
-  nothing about rows, environments or retention -- that is
-  `Lagrange.Hosting.StoreSnapshot`, which gates a restore. This module only moves
-  bytes between a database and a file, and says truthfully whether it finished.
+  Reached through `Lagrange.Hosting.DataStore.capture/2` and `restore/3`;
+  `Lagrange.Hosting.StoreSnapshot` gates a restore. This module only moves bytes
+  between a database and a file, and says truthfully whether it finished.
 
-  ## As the store's own role, not the provisioner
+  Both halves connect as the sandbox's own role, which reads exactly one tenant's data.
 
-  Both halves connect with the sandbox's credential. That role owns every
-  object its migrations made and holds `CONNECT` on its own database and no
-  other, so the capture reads exactly one tenant's data and cannot read a
-  neighbour's even if a name were wrong.
+  Capture is `pg_dump -Fc --no-owner --no-acl --lock-wait-timeout` into
+  `<path>.partial`, synced and renamed on exit 0; the row, not the file name, is what
+  a restore trusts.
 
-  ## Capture: `pg_dump -Fc`, into `<path>.partial`, renamed on exit 0
+  Restore wipes every object the role owns in `public` and replays the dump in one
+  `psql --single-transaction`, so a failed restore leaves the store as it was.
+  Extensions are left out of the replay: the platform creates them in every store
+  (`sandbox/FR-247`).
 
-  `pg_dump` runs in one `REPEATABLE READ` transaction and takes `ACCESS SHARE`
-  locks only, so the store keeps serving reads and writes while it runs. The
-  file is written under a `.partial` name and renamed only after `pg_dump`
-  exits 0 and the bytes are synced -- but the ROW, not the file name, is what
-  a restore trusts, because a rename is not a record anyone reads.
-
-  `--no-owner --no-acl`: ownership and grants are the platform's, made by
-  `DataStore.create/2` on the database, not the tenant's to carry in a dump.
-  `--lock-wait-timeout`: a migration already holding an `ACCESS EXCLUSIVE`
-  lock would otherwise park the capture -- and the publish behind it --
-  indefinitely.
-
-  ## Restore: one transaction, or nothing
-
-  `pg_restore --clean` drops only what the dump contains, so a table a bad
-  migration created would survive and the store would hold the capture plus
-  the migration's leftovers. So the restore instead wipes every object the
-  role owns in `public` and then replays the dump, both in ONE
-  `psql --single-transaction`: a restore that fails half-way rolls back to the
-  store as it was, never to an empty one.
-
-  Extensions and their comments are left out of the replay: the platform
-  creates them in every store (`sandbox/FR-247`) and owns them, so the store's
-  role could not comment on or create them.
-
-  ## Which `pg_dump`
-
-  See `Lagrange.Hosting.DataStore.PgTools`. `pg_dump` refuses a server newer than
-  itself, and the one on a developer's `PATH` is routinely older than the
-  server -- for example `pg_dump` 14 on `PATH` against a PostgreSQL 17 test
-  container.
+  The tools are chosen by `Lagrange.Hosting.DataStore.PgTools`.
   """
 
   alias Lagrange.Hosting.DataStore.PgTools
@@ -140,8 +111,6 @@ defmodule Lagrange.Hosting.DataStore.Dump do
     end
   end
 
-  # -- internals --------------------------------------------------------------
-
   @platform_entry ~r/^\d+; \d+ \d+ (EXTENSION|COMMENT - EXTENSION) /
 
   defp tenant_entries(tools, path, list) do
@@ -177,10 +146,6 @@ defmodule Lagrange.Hosting.DataStore.Dump do
           Lagrange.Hosting.DataStore.close(conn)
         end
 
-      # `connect_as/3` stops a refused handshake rather than retrying it, so
-      # the server's own words are already gone by here -- say what was
-      # attempted instead, which is what the operator reading the failed row
-      # can act on.
       {:error, {:refused, _}} ->
         {:error,
          {:unreachable,
@@ -225,12 +190,8 @@ defmodule Lagrange.Hosting.DataStore.Dump do
   defp or_error({output, status}, tool),
     do: {:error, {:tool_failed, "#{tool} exited #{status}: #{String.trim(output)}"}}
 
-  # The address the tools reach the store at. Configurable apart from
-  # `:sandbox_database` because on the production host that is pgbouncer in
-  # TRANSACTION pooling, and `pg_dump` sets session state before it opens its
-  # snapshot transaction -- state a transaction pooler is free to hand to a
-  # different backend. the `platform` role points this at the tenant
-  # cluster itself.
+  # ⚠️ Configurable apart from `:sandbox_database`: on the production host that is
+  # pgbouncer in transaction pooling, which `pg_dump`'s session state does not survive.
   defp address do
     sandbox = Lagrange.Config.fetch_env!(:lagrange_hosting, :sandbox_database)
     own = Lagrange.Config.get_env(:lagrange_hosting, Lagrange.Hosting.DataStore, [])
@@ -265,8 +226,6 @@ defmodule Lagrange.Hosting.DataStore.Dump do
     |> Base.encode16(case: :lower)
   end
 
-  # The bytes, not only the rename, have to survive a crash: a row that says
-  # `completed` over a file the kernel never wrote is a lie.
   defp sync(path) do
     with {:ok, io} <- :file.open(String.to_charlist(path), [:read, :raw, :binary]) do
       try do
@@ -279,11 +238,6 @@ defmodule Lagrange.Hosting.DataStore.Dump do
 
   defp chmod_dir(dir), do: File.chmod(dir, 0o700)
 
-  # Everything the role owns in `public`, dropped by name. Names are collected
-  # as TEXT when the loop opens, so an object a previous CASCADE already took is
-  # skipped by `IF EXISTS` rather than rendered as a bare oid. Objects that
-  # belong to an extension are left alone: the role could not drop them, and
-  # the dump does not recreate them.
   defp wipe_sql do
     """
     DO $wipe$

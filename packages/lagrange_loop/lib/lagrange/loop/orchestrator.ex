@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Orchestrator do
   require Ash.Query
   import Ash.Expr, only: [expr: 1]
 
-  alias Lagrange.Loop.{Config, Decide, Git, Steer}
+  alias Lagrange.Loop.{Config, Decide, Decision, Git, Steer}
   alias Lagrange.Loop.Store.{Event, Hold, Item, LedgerEntry, LedgerRule, Loop, TaskRun}
 
   @decisions 10
@@ -37,15 +37,28 @@ defmodule Lagrange.Loop.Orchestrator do
   on a known key it applies only at that `rev`, else it is refused as
   `stale` with the entry's state. A command from the MCP server or with
   `by: :orchestrator` must carry it on a known key; `rev: :current` acts
-  on the current one.
+  on the current one. `:at` writes a new entry at that time, for an
+  imported decision whose data is kept as its source gave it. A new
+  entry's data also holds `change`, `task`, `requirement` and `actor` of
+  `Gatehouse.Events.context/2` (`coding-loop/FR-706`), nil when unknown;
+  `:env` overrides the environment read.
   """
   @spec put(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
   def put(root, kind, key, text, opts \\ []) do
     with :ok <- client("ledger put"),
          :ok <- known_rev(root, kind, key, opts),
+         :ok <- decision_data(root, kind, key, opts),
          do: write(root, kind, key, text, opts)
   end
+
+  defp decision_data(root, "decision", key, opts) do
+    if opts[:at] || entry(root, "decision", key),
+      do: :ok,
+      else: Decision.validate(Keyword.get(opts, :data, %{}))
+  end
+
+  defp decision_data(_root, _kind, _key, _opts), do: :ok
 
   defp known_rev(root, kind, key, opts) do
     if entry(root, kind, key), do: Steer.required("ledger put #{kind} #{key}", opts), else: :ok
@@ -60,31 +73,47 @@ defmodule Lagrange.Loop.Orchestrator do
           state =
             Keyword.get_lazy(opts, :state, fn -> List.first(LedgerRule.states()[kind] || []) end)
 
-          LedgerEntry
-          |> Ash.Changeset.for_create(
-            :write,
+          attrs =
             Map.merge(by, %{
               repo_root: root,
               kind: kind,
               key: key,
               state: state,
               text: text,
-              data: Keyword.get(opts, :data, %{})
+              data: Map.merge(identity(root, opts), Keyword.get(opts, :data, %{}))
             })
-          )
-          |> Ash.create()
+
+          {action, attrs} =
+            if at = opts[:at], do: {:import, Map.put(attrs, :at, at)}, else: {:write, attrs}
+
+          LedgerEntry |> Ash.Changeset.for_create(action, attrs) |> Ash.create()
 
         entry ->
           attrs =
             by
             |> Map.put(:text, text)
             |> Map.put(:state, Keyword.get(opts, :state, entry.state))
-            |> Map.put(:data, Keyword.get(opts, :data, entry.data))
+            |> Map.put(:data, revised(entry.data, opts))
 
           revise(root, entry, attrs, by, opts[:rev])
       end
 
     recorded(root, result, by, "put")
+  end
+
+  @identity ~w(change task requirement actor)
+
+  defp identity(root, opts) do
+    root
+    |> Gatehouse.Events.context(Keyword.get_lazy(opts, :env, &System.get_env/0))
+    |> Map.take(@identity)
+  end
+
+  defp revised(data, opts) do
+    case Keyword.fetch(opts, :data) do
+      {:ok, new} -> Map.merge(Map.take(data, @identity), new)
+      :error -> data
+    end
   end
 
   defp revise(_root, entry, attrs, _by, rev) when not is_integer(rev),
@@ -209,10 +238,47 @@ defmodule Lagrange.Loop.Orchestrator do
   defp actor(nil), do: ""
   defp actor(actor), do: ", actor #{actor}"
 
-  @doc "The ledger of `root` oldest first, narrowed by `:kind` and `:person`."
-  @spec list(Path.t(), keyword()) :: [struct()]
+  @doc """
+  The orchestrator's `decision` entries of `root` from the last `days`
+  days before `now`, grouped by shape (`coding-loop/FR-702`): the command
+  (`command` of the data, else the first word of `what`), the subject
+  kind (the key up to its first `:`) and the reason's class (`class`,
+  else `unclassified`); each with its count and keys, the largest first.
+  """
+  @spec repeats(Path.t(), pos_integer(), DateTime.t()) :: [map()]
+  def repeats(root, days, now \\ DateTime.utc_now()) do
+    since = DateTime.add(now, -days * 86_400, :second)
+
+    for entry <- list(root, kind: "decision"),
+        data = entry.data || %{},
+        data["actor"] == "orchestrator",
+        DateTime.compare(entry.inserted_at, since) != :lt do
+      {shape(entry.key, data), entry.key}
+    end
+    |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+    |> Enum.map(fn {{command, subject, class}, keys} ->
+      %{command: command, subject: subject, class: class, count: length(keys), keys: keys}
+    end)
+    |> Enum.sort_by(&{-&1.count, &1.command, &1.subject, &1.class})
+  end
+
+  defp shape(key, data) do
+    command = data["command"] || (data["what"] || "") |> String.split(" ", parts: 2) |> hd()
+    subject = key |> String.split(":", parts: 2) |> hd()
+    {command, subject, data["class"] || "unclassified"}
+  end
+
+  @doc "The ledger of `root`, or of every repository when nil, oldest first, narrowed by `:kind` and `:person`."
+  @spec list(Path.t() | nil, keyword()) :: [struct()]
   def list(root, opts \\ []) do
-    query = Ash.Query.for_read(LedgerEntry, :in_repo, %{repo_root: root})
+    query =
+      if root,
+        do: Ash.Query.for_read(LedgerEntry, :in_repo, %{repo_root: root}),
+        else:
+          LedgerEntry
+          |> Ash.Query.for_read(:read)
+          |> Ash.Query.sort(inserted_at: :asc, kind: :asc, key: :asc)
+
     query = if k = opts[:kind], do: Ash.Query.filter(query, kind == ^k), else: query
     query = if p = opts[:person], do: Ash.Query.filter(query, person == ^p), else: query
     Ash.read!(query)
@@ -222,7 +288,9 @@ defmodule Lagrange.Loop.Orchestrator do
   @spec line(struct()) :: String.t()
   def line(entry) do
     state = if entry.state, do: " #{entry.state}", else: ""
-    "#{entry.kind} #{entry.key}#{state} rev #{entry.rev} by #{entry.person}: #{entry.text}"
+
+    "#{entry.kind} #{entry.key}#{state} rev #{entry.rev} by #{entry.person}: #{entry.text}" <>
+      if(entry.kind == "decision", do: Decision.fields(entry.data || %{}), else: "")
   end
 
   @doc """
@@ -232,7 +300,7 @@ defmodule Lagrange.Loop.Orchestrator do
   `state-hash:`; `presence` names who acted within `presence_minutes` and
   stays outside the hash; `text` is the three as printed. Options:
   `:base` (default the gatehouse base), `:now` (the presence line's clock,
-  default the current time).
+  default the current time), `:person` (default `person/0`).
   """
   @spec brief(Path.t(), keyword()) :: %{
           body: String.t(),
@@ -255,10 +323,15 @@ defmodule Lagrange.Loop.Orchestrator do
         "mix lagrange.loop ledger list --kind merge"
       ),
       waiting(root),
-      approved(root),
+      approved(root, base),
       part("notices", notices(root), "mix lagrange.loop inbox"),
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
-      part("plan", open_entries(root, "plan"), nil),
+      part(
+        "plan",
+        open_entries(root, "plan"),
+        nil,
+        Lagrange.Loop.Window.brief_lines(opts[:person] || person())
+      ),
       decisions(root)
     ]
 
@@ -280,11 +353,14 @@ defmodule Lagrange.Loop.Orchestrator do
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
 
-  # The approved changes in the watch's start order with their waiting
-  # counts (`coding-loop/FR-492`); over the cap the last ones go first.
-  defp approved(root) do
+  # The changes the base holds approved in the watch's start order with
+  # their waiting counts (`coding-loop/FR-492`), then those only the checkout
+  # holds (`coding-loop/FR-731`); over the cap the last ones go first.
+  defp approved(root, base) do
+    {lines, here} = Lagrange.Loop.Watch.approved_on_base(root, base)
+
     "approved"
-    |> part(Lagrange.Loop.Watch.approved(root), "mix lagrange.loop status")
+    |> part(lines, "mix lagrange.loop status", here)
     |> Map.put(:drop, :last)
   end
 
@@ -440,16 +516,25 @@ defmodule Lagrange.Loop.Orchestrator do
       |> Ash.Query.filter(repo_root == ^root)
       |> Ash.Query.filter(kind == "decision")
 
+    reversed = query |> Ash.read!() |> Decision.reversed_by()
+
     rows =
       query
       |> Ash.Query.sort(inserted_at: :desc, key: :desc)
       |> Ash.Query.limit(@decisions)
       |> Ash.read!()
       |> Enum.reverse()
-      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})")
+      |> Enum.map(&"#{line(&1)} (at #{at(&1.inserted_at)})#{reversed_mark(reversed, &1.key)}")
 
     section = part("decisions", rows, "mix lagrange.loop ledger list --kind decision")
     %{section | hidden: Ash.count!(query) - length(rows)}
+  end
+
+  defp reversed_mark(reversed, key) do
+    case reversed[key] do
+      nil -> ""
+      by -> " reversed by #{by}"
+    end
   end
 
   # Oldest first by stored time, then key: two entries of one instant keep

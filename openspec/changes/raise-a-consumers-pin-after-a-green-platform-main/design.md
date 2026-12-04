@@ -20,7 +20,7 @@ What exists today, on Lagrange `main` 73c149197:
 - The mirror's `green` moves only after a full proof of `main`
   (`deployment/FR-258`, `deployment/FR-262`, `files/lagrange-green` of the
   `loop_host` role).
-- The watch (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:72`)
+- The watch (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:73`)
   holds a tick whose base pins other Lagrange code than it runs, fetches
   and restarts on the new pin (`coding-loop/FR-319`, `Lagrange.Loop.Pin`),
   and does the same for a moved lock (`coding-loop/FR-569`). It reacts to a

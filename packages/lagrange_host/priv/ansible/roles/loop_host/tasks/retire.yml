@@ -35,7 +35,7 @@
           [ -e "$f" ] && loops="$loops ${f##*/}"
         done
         on=""
-        for u in lagrange-green.path lagrange-green.service lagrange-green.timer lagrange-green-full.timer $engine $loops; do
+        for u in lagrange-green.path lagrange-green.service lagrange-green.timer lagrange-green-full.timer lagrange-deps-drift.timer lagrange-deps-refresh.timer $engine $loops; do
           # A static or indirect unit exits 0 from is-enabled but cannot be disabled: only a link or a running unit counts.
           case "$(systemctl --user is-enabled "$u" 2>/dev/null)" in
             enabled*|linked*|alias) ;;

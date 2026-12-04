@@ -13,9 +13,9 @@ On 2026-11-21 dev1 held ten failed `lagrange-*` units, the oldest from
 
 Every one has `CollectMode=inactive`: they were started by hand with
 `systemd-run` and no `--collect`, unlike the watch's own units
-(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1809`). Seven of ten
+(`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1819`). Seven of ten
 ended with an ordinary outcome code
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:75`), which systemd
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:77`), which systemd
 counts as failed, and the daily status counts them as failed units
 (`packages/lagrange_loop/lib/lagrange/loop/status.ex:153`). So the figure
 mixes normal parks with real crashes, and nothing clears them.

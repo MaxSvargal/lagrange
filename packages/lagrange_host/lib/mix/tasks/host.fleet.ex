@@ -49,6 +49,14 @@ defmodule Mix.Tasks.Host.Fleet do
 
     unless File.regular?(host_exs), do: Mix.raise("host.fleet: no host repository at #{dir}")
 
+    case LagrangeHost.Inventory.resolve(LagrangeHost.load(dir), dir, name) do
+      {:ok, _host} ->
+        :ok
+
+      {:error, message} ->
+        Mix.raise("host.fleet: #{inspect(name)} is no host of #{dir}: #{message}")
+    end
+
     address = ssh |> String.split("@") |> List.last()
     host_key = ok(Keyword.get(deps, :scan, &scan/1).(address))
     step("scanned", "#{address} #{host_key}")

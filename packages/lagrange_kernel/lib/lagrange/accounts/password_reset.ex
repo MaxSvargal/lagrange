@@ -7,6 +7,7 @@ defmodule Lagrange.Accounts.PasswordReset do
   when it belongs to someone, hands the reset mail to `IdentityMail`, which
   holds it through the provider's daily limit (`accounts/FR-036`).
   """
+  @moduledoc tier: :extension
 
   use Oban.Worker, queue: :identity_mail, max_attempts: 5
 

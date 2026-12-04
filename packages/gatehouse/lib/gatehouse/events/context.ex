@@ -6,8 +6,8 @@ defmodule Gatehouse.Events.Context do
   @moduledoc tier: :internal
 
   @lane_file "gatehouse-lane.json"
-  @keys ~w(lane change task actor model effort)
-  @actors ~w(person orchestrator subagent loop unknown)
+  @keys ~w(lane change task requirement actor model effort session)
+  @actors ~w(person orchestrator steward subagent loop unknown)
 
   @doc false
   @spec lane_file(Path.t()) :: Path.t() | nil
@@ -21,7 +21,15 @@ defmodule Gatehouse.Events.Context do
   @doc false
   @spec write_context(Path.t(), [String.t()]) :: Path.t()
   def write_context(root, args) do
-    strict = [change: :string, task: :string, actor: :string, model: :string, effort: :string]
+    strict = [
+      change: :string,
+      task: :string,
+      requirement: :string,
+      actor: :string,
+      model: :string,
+      effort: :string,
+      session: :string
+    ]
 
     opts =
       case OptionParser.parse(args, strict: strict) do
@@ -71,6 +79,7 @@ defmodule Gatehouse.Events.Context do
     @keys
     |> Map.new(&{&1, merged[&1]})
     |> Map.merge(%{"actor" => actor, "ctx" => ctx, "repo" => repo(root), "sha" => head(root)})
+    |> Map.update!("session", &(&1 || present(env["LAGRANGE_SESSION_ID"])))
   end
 
   defp read_lane_file(root) do

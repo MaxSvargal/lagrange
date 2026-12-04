@@ -6,34 +6,25 @@ defmodule Lagrange.Hosting.OrphanedStore do
   ## The row is what makes the grace period real
 
   `Lagrange.Hosting.ReapStorage` never drops anything on the pass that finds it, so
-  the delay before the drop has to outlive the process that saw it. In memory it
-  resets on every deploy; in job args it dies with a failed job. `pg_database`
-  records no creation time, and a relfilenode's mtime is not a fact the platform
-  should destroy tenant data on.
+  the delay before the drop outlives the process that saw it; `pg_database` records
+  no creation time.
 
   ## A settled row is never re-armed by `:observe`
 
-  `:observe` writes only `last_seen_at` on conflict. A row that reached
-  `:released` stays released even if the store loses its registry row again,
-  until `Lagrange.Hosting.ReapStorage.prune/1` removes it and a later pass opens a
-  fresh one with a fresh `first_seen_at`.
-
-  Re-arming while keeping `first_seen_at` would make a released store
-  immediately due; re-arming with a new `first_seen_at` would reset the clock on
-  every pass. Ash has no expression-valued `upsert_fields`, so the branch that
-  never destroys early wins. The cost is one retention window unreclaimed.
+  `:observe` writes only `last_seen_at` on conflict. A `:released` row stays
+  released until `Lagrange.Hosting.ReapStorage.prune/1` removes it and a later pass
+  opens a fresh one; the cost is one retention window unreclaimed.
 
   ## No tenant, and no adoption
 
-  The row names a database the registry cannot attribute. Like
-  `Lagrange.Hosting.Reconcile`, it never invents an owner, so there is no tenant
+  The row names a database the registry cannot attribute, so there is no tenant
   scope and no relationship to a sandbox.
 
   ## Only the six actions the contract names
 
   No `defaults([:read])` and no destroy action: every reader goes through
-  `:outstanding` or `:due`, so "which rows may be dropped" has one definition.
-  The prune, `Lagrange.Hosting.ReapStorage.prune/1`, deletes through `Lagrange.Resource.repo/0`.
+  `:outstanding` or `:due`. The prune, `Lagrange.Hosting.ReapStorage.prune/1`,
+  deletes through `Lagrange.Resource.repo/0`.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -48,20 +39,11 @@ defmodule Lagrange.Hosting.OrphanedStore do
   end
 
   policies do
-    # No tenant may read or write these rows, and there is no actor that may.
-    # An orphan is by definition unattributable, so any policy that let some
-    # tenant see one would be attributing it — the thing this whole change
-    # refuses to do. The pass runs with `authorize?: false`.
     policy always() do
       forbid_if(always())
     end
   end
 
-  # `Lagrange.Hosting` does not isolate on a
-  # tenant. No resource in this domain carries a `tenant_id`; ownership is the
-  # opaque `owner_ref` that the sandbox library defines and
-  # `Lagrange.Hosting.Actor` supplies. This particular resource is not even owner-scoped -- it is
-  # platform-only, `forbid_if(always())`, reached with `authorize?: false`.
   tenant_isolation do
     isolated?(false)
 
@@ -75,10 +57,8 @@ defmodule Lagrange.Hosting.OrphanedStore do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # The database/role name as the cluster holds it, never a sandbox id.
-    # `Lagrange.Hosting.DataStore.identifier/1` is lossy — a uuid's dashes become
-    # underscores and cannot be told from an id that contained them — so the
-    # name is what is stored and what the drop is issued against.
+    # ⚠️ The name as the cluster holds it: `DataStore.identifier/1` is lossy, so the
+    # name, never a sandbox id, is what the drop is issued against.
     attribute :identifier, :string do
       allow_nil?(false)
       public?(true)
@@ -88,13 +68,8 @@ defmodule Lagrange.Hosting.OrphanedStore do
       allow_nil?(false)
       public?(true)
 
-      # `:database` is the usual pair — `do_create/1` makes a database and a
-      # role together. `:role` is a login role with no database of its own: the
-      # residue of a half-failed create or drop, and still a credential.
-      #
-      # A database with no role is deliberately absent. It grants nobody
-      # anything, and it is reported by the inventory rather than ledgered, so
-      # the set this table holds is exactly the set that may be dropped.
+      # `:database` is a database with its role; `:role` a login role with none.
+      # A database with no role is reported by the inventory, never ledgered.
       constraints(one_of: [:database, :role])
     end
 
@@ -119,8 +94,6 @@ defmodule Lagrange.Hosting.OrphanedStore do
 
     attribute(:reclaimed_at, :utc_datetime_usec, public?: true)
 
-    # The last drop failure, kept on the row rather than only in the log so the
-    # next operator to read the ledger learns why an orphan is still standing.
     attribute(:failure, :map, public?: true)
   end
 
@@ -167,12 +140,8 @@ defmodule Lagrange.Hosting.OrphanedStore do
       how that stays unnoticed.
       """)
 
-      # ⚠️ Not atomic: this resource has no primary read action, which Ash's
-      # atomic upgrade needs, so an atomic update fails with `MustBeAtomic` and
-      # the drop succeeds while the ledger write does not.
-      #
-      # `defaults([:read])` would give "which rows may be dropped" a second,
-      # unfiltered definition. The caller already holds the record it read.
+      # ⚠️ No primary read action, so an atomic update fails with `MustBeAtomic`
+      # and the drop succeeds while the ledger write does not.
       require_atomic?(false)
 
       accept([])

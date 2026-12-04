@@ -1,4 +1,5 @@
 defmodule Lagrange.Hosting.Web.ColdStart do
+  # lint.comments:long
   @moduledoc """
   Answers a request for a tenant hostname whose sandbox is not running.
 
@@ -6,12 +7,12 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   sandbox, so a stopped sandbox's hostname falls through Caddy's catch-all to
   here and the warm path has nothing added. Hosting's `endpoint_plugs/0`
   puts it in the product's endpoint before `Plug.Parsers` (`web-shell/FR-433`):
-  tenant hostnames have no prefix for `host:` to match, and this never reads
-  the body. An unresolvable hostname passes through to the
-  router's not-found, keeping "unknown" distinct from "starting".
+  tenant hostnames have no prefix for `host:` to match, and only a held
+  request it forwards has its body read. An unresolvable hostname passes
+  through to the router's not-found, keeping "unknown" distinct from
+  "starting".
 
-  Every row reads the mechanism's report, not the registry's belief
-  (`Lagrange.Hosting.GatewayBackend` carries both as `reported` and `recorded`).
+  Every row reads the mechanism's report (`reported`), not the registry's (`recorded`).
 
   | Sandbox | Answer |
   |---|---|
@@ -27,9 +28,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   | `:running`, the edge's dial failed | `503` + `Retry-After`, one application check queued |
   | `:running` | `503` + `Retry-After` -- the route is missing; a `Lagrange.Hosting.Routing.CaddyReconciler` pass is requested |
 
-  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row
-  above says the `503` for a waking sandbox (`:stopped`, `:starting`,
-  `:provisioning`, or a repair just enqueued):
+  The start runs as `Lagrange.Hosting.Workers.ColdStartWorker`. Where a row above
+  says the `503` for a waking sandbox:
 
   * a cookie-less `GET` or `HEAD` with no `Authorization`, for a path the
     environment's `Lagrange.Hosting.Routing.PageSnapshot` holds, gets the
@@ -37,35 +37,46 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     with the capture time, and, on HTML, a saved-copy banner and a script that
     probes the page with `HEAD` and `X-Lagrange-Snapshot-Probe` until it stops
     getting `503`, then reloads it or sends the form it held (`sandbox/FR-331`);
-  * any other request is held up to `hold_ms` while the start runs, then gets a
-    `307` to the same URL if the sandbox runs, else the `503`. At most 32 are
-    held per environment, in the `Holds` registry; one over the bound, and the
-    probe, are answered at once (`sandbox/FR-332`).
+  * a request whose `Accept` names `text/html` is held up to `hold_ms` while
+    the start runs, then gets a `307` to the same URL if the sandbox runs,
+    else the `503` (`sandbox/FR-332`);
+  * any other request (a webhook, an API call) is held up to
+    `webhook_hold_ms` and, once the sandbox has an address, forwarded to it
+    with its method, headers and body (up to 8 MB); the sender gets the
+    application's own status, headers and body, or the `503` at the bound
+    (`sandbox/FR-348`).
+
+  At most 32 are held per environment, in the `Holds` registry; one over the
+  bound, and the probe, are answered at once.
 
   Configured under `config :lagrange_hosting, Lagrange.Hosting.Web.ColdStart`:
   `platform_hosts:`, more hostnames that skip the lookup,
-  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns the hold off) and
-  `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
+  `retry_after_seconds:`, `hold_ms:` (8000; `0` turns every hold off),
+  `webhook_hold_ms:` (25000; `0` holds a webhook `hold_ms` and redirects it
+  as a page) and `snapshot_max_bytes:` (5 MB; `0` turns the capture off).
   """
   @moduledoc tier: :public
   @behaviour Plug
+  use Gettext, backend: Lagrange.Hosting.Gettext
 
   import Plug.Conn
 
+  alias Lagrange.Accounts.Locale
   alias Lagrange.Hosting.GatewayBackend
   alias Lagrange.Hosting.Routing
   alias Lagrange.Hosting.Routing.CaddyClient
   alias Lagrange.Hosting.Routing.CaddyReconciler
   alias Lagrange.Hosting.Routing.HostResolution
   alias Lagrange.Hosting.Routing.PageSnapshot
+  alias Lagrange.Hosting.Web.ColdStart.Forward
   alias Lagrange.Hosting.Workers.ColdStartWorker
 
   require Logger
 
-  # Seconds. Short: the page's refresh interval is what the requester feels.
   @default_retry_after 5
 
   @default_hold_ms 8_000
+  @default_webhook_hold_ms 25_000
   @hold_bound 32
   @default_snapshot_max_bytes 5_000_000
   @hold_poll_ms 250
@@ -80,7 +91,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
       event.preventDefault();
       event.stopImmediatePropagation();
       held = { form: event.target, submitter: event.submitter || null };
-      if (banner) banner.textContent = "Waking up, your form is sent as soon as the site answers";
+      if (banner) banner.textContent = __LAGRANGE_HELD__;
     }, true);
     function token(html) {
       var doc = new DOMParser().parseFromString(html, "text/html");
@@ -123,8 +134,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # Spares the platform's own traffic a database read per request. Unknown
-  # hostnames pass through either way.
   defp platform_host?(host) do
     host in platform_hosts()
   end
@@ -144,13 +153,10 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   defp dispatch(conn, host) do
     case HostResolution.resolve(host) do
       {:ok, %{environment_id: environment_id}} -> decide(conn, host, environment_id)
-      # Unknown host, inactive tenant, unknown environment: the router answers,
-      # so an inactive tenant's hostname does not reveal it is known.
       _not_ours -> conn
     end
   end
 
-  # The crawler file is decided before any start decision, so a crawler asking for `/robots.txt` never boots a stopped on-demand container.
   defp decide(conn, host, environment_id) do
     case crawler_file(conn, environment_id) do
       content when is_binary(content) -> serve_crawler_file(conn, content)
@@ -162,13 +168,11 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     if path == CaddyClient.crawler_path() do
       case Lagrange.Hosting.Routing.crawler_file(environment_id, authorize?: false) do
         {:ok, %{content: content}} -> content
-        # A failed read leaves the request to the start decision.
         _none_or_failed -> nil
       end
     end
   end
 
-  # The builder's stored text; nothing is read from the sandbox.
   defp serve_crawler_file(conn, content) do
     conn
     |> put_resp_content_type("text/plain")
@@ -177,8 +181,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp decide_start(conn, host, environment_id) do
-    # The report, not the state table: repair depends on what the mechanism
-    # reported against what the row believes, which the state table collapses.
     case GatewayBackend.sandbox_report(environment_id) do
       {:ok, state} -> answer(conn, host, environment_id, state)
       _not_ours -> conn
@@ -211,8 +213,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp answer(conn, _host, environment_id, %{state: :stopped}), do: wake(conn, environment_id)
 
-  # A stopped sandbox whose compute left with a previous release: the same
-  # wake, which the repair climbs from `:absent`.
   defp answer(conn, host, environment_id, %{recorded: :stopped, reported: :absent}) do
     Logger.warning(
       "cold start: #{host}'s stopped sandbox is absent. Rebuilding its compute from the request path."
@@ -233,10 +233,8 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # `:failed` collapses two cases; `report.reported` tells them apart. Compute
-  # taken away is repairable; a mechanism that could not answer, or an
-  # environment that never had a sandbox, is not -- a request must never
-  # provision one.
+  # ⚠️ Compute taken away is repairable; a mechanism that could not answer, or an
+  # environment that never had a sandbox, is not: a request must never provision one.
   defp answer(conn, host, environment_id, %{state: :failed} = report) do
     if drifted?(report) do
       Logger.warning(
@@ -246,8 +244,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
       wake(conn, environment_id)
     else
-      # Debug: a known state, logged where it was recorded, and served on
-      # every request a crawler makes.
       Logger.debug(
         "cold start: #{host}'s sandbox is in the failed state. Not started from the request path."
       )
@@ -273,8 +269,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
-  # `state` is the mechanism's report, so `:running` with no mark from the
-  # edge means a missing route: the reconciler owns it.
   defp route_missing(conn, host) do
     Logger.warning(
       "cold start: #{host} reached the platform while its sandbox is running, " <>
@@ -286,9 +280,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     starting(conn)
   end
 
-  # Drift: the registry believes the sandbox is up, or provisioned and never
-  # started, and the mechanism says it is stopped or gone. A `:stopped` row is
-  # somebody's decision and is not drift.
   defp drifted?(%{reported: reported, recorded: recorded})
        when reported in [:stopped, :provisioned, :absent] and
               recorded in [:running, :starting, :provisioned],
@@ -304,8 +295,6 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp owed_start?(_report), do: false
 
-  # Every request in a herd calls this; `ColdStartWorker`'s unique index makes
-  # it one job.
   defp wake(conn, environment_id) do
     case ColdStartWorker.request(environment_id, visitor: true) do
       {:ok, _job} ->
@@ -344,12 +333,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
       {:ok, _owner} = Registry.register(__MODULE__.Holds, environment_id, nil)
 
       try do
-        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound and
-             awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms) do
-          again(conn)
-        else
-          starting(conn)
-        end
+        if Registry.count_match(__MODULE__.Holds, environment_id, :_) <= @hold_bound,
+          do: hold(conn, environment_id, hold_ms),
+          else: starting(conn)
       after
         Registry.unregister(__MODULE__.Holds, environment_id)
       end
@@ -358,31 +344,59 @@ defmodule Lagrange.Hosting.Web.ColdStart do
     end
   end
 
+  defp hold(conn, environment_id, hold_ms) do
+    webhook_hold_ms = Keyword.get(config(), :webhook_hold_ms, @default_webhook_hold_ms)
+
+    with true <- webhook_hold_ms > 0 and not Forward.page?(conn),
+         {:ok, body, conn} <- Forward.read(conn) do
+      deadline = System.monotonic_time(:millisecond) + webhook_hold_ms
+      forward(conn, body, environment_id, deadline)
+    else
+      _page ->
+        if awake?(environment_id, System.monotonic_time(:millisecond) + hold_ms),
+          do: again(conn),
+          else: starting(conn)
+    end
+  end
+
   defp awake?(environment_id, deadline) do
     case GatewayBackend.sandbox_report(environment_id) do
-      {:ok, %{state: :running}} ->
-        true
+      {:ok, %{state: :running}} -> true
+      _not_yet -> later(deadline, fn -> awake?(environment_id, deadline) end, fn -> false end)
+    end
+  end
 
-      _not_yet ->
-        remaining = deadline - System.monotonic_time(:millisecond)
+  defp forward(conn, body, environment_id, deadline) do
+    case Forward.attempt(conn, body, environment_id, deadline) do
+      {:ok, conn} ->
+        conn
 
-        if remaining > 0 do
-          Process.sleep(min(@hold_poll_ms, remaining))
-          awake?(environment_id, deadline)
-        else
-          false
-        end
+      :failed ->
+        starting(conn)
+
+      :not_yet ->
+        later(
+          deadline,
+          fn -> forward(conn, body, environment_id, deadline) end,
+          fn -> starting(conn) end
+        )
+    end
+  end
+
+  defp later(deadline, again, otherwise) do
+    remaining = deadline - System.monotonic_time(:millisecond)
+
+    if remaining > 0 do
+      Process.sleep(min(@hold_poll_ms, remaining))
+      again.()
+    else
+      otherwise.()
     end
   end
 
   defp again(conn) do
-    location =
-      if conn.query_string == "",
-        do: conn.request_path,
-        else: conn.request_path <> "?" <> conn.query_string
-
     conn
-    |> put_resp_header("location", location)
+    |> put_resp_header("location", Forward.target(conn))
     |> put_resp_header("cache-control", "no-store")
     |> send_resp(307, "")
     |> halt()
@@ -406,9 +420,12 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
   defp serve_snapshot(conn, %PageSnapshot{} = page) do
     body =
-      if page.content_type =~ ~r/html/i, do: marked(page.body), else: page.body
+      if page.content_type =~ ~r/html/i,
+        do: translated(conn, fn _language -> marked(page.body) end),
+        else: page.body
 
     conn
+    |> put_resp_header("vary", "accept-language")
     |> put_resp_header("content-type", page.content_type)
     |> put_resp_header("cache-control", "no-store")
     |> put_resp_header("x-lagrange-snapshot", DateTime.to_iso8601(page.captured_at))
@@ -428,31 +445,72 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp snapshot_mark do
+    saved = dgettext("cold_start", "Saved copy, the live site opens in a moment")
+    held = dgettext("cold_start", "Waking up, your form is sent as soon as the site answers")
+    script = String.replace(@swap_script, "__LAGRANGE_HELD__", Jason.encode!(held))
+
     """
-    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">Saved copy, the live site opens in a moment</div>
-    <script>#{@swap_script}</script>
+    <div id="lagrange-snapshot" role="status" style="position:fixed;inset:auto 0 0 0;z-index:2147483647;padding:.5rem 1rem;font:14px/1.4 ui-sans-serif,system-ui,sans-serif;text-align:center;background:#18181b;color:#fafafa">#{saved}</div>
+    <script>#{script}</script>
     """
   end
 
   defp starting(conn) do
+    body =
+      translated(conn, fn language ->
+        page(dgettext("cold_start", "Starting…"), starting_body(), lang: language)
+      end)
+
     conn
     |> put_resp_header("retry-after", Integer.to_string(retry_after()))
-    |> respond(503, page("Starting…", starting_body()))
+    |> respond(503, body)
   end
 
-  defp unavailable(conn), do: respond(conn, 503, page("Unavailable", unavailable_body()))
+  defp translated(conn, render) do
+    language = request_language(conn)
+    Gettext.with_locale(Lagrange.Hosting.Gettext, language, fn -> render.(language) end)
+  end
+
+  defp request_language(conn) do
+    conn
+    |> get_req_header("accept-language")
+    |> Enum.join(",")
+    |> Locale.from_accept_language()
+    |> page_language()
+  end
+
+  defp page_language(locale) do
+    code = Atom.to_string(locale)
+    if code in Gettext.known_locales(Lagrange.Hosting.Gettext), do: code, else: "en"
+  end
+
+  defp unavailable(conn) do
+    body =
+      translated(conn, fn language ->
+        page(dgettext("cold_start", "Unavailable"), unavailable_body(), lang: language)
+      end)
+
+    respond(conn, 503, body)
+  end
 
   defp not_published(conn) do
+    body =
+      translated(conn, fn language ->
+        page(dgettext("cold_start", "Not published yet"), not_published_body(),
+          refresh: false,
+          lang: language
+        )
+      end)
+
     conn
     |> put_resp_header("x-robots-tag", "noindex")
-    |> respond(503, page("Not published yet", not_published_body(), refresh: false))
+    |> respond(503, body)
   end
 
   defp respond(conn, status, body) do
     conn
-    # Nothing in the response comes from the sandbox: the platform is on the
-    # cold path and is never a proxy.
     |> put_resp_content_type("text/html")
+    |> put_resp_header("vary", "accept-language")
     |> send_resp(status, body)
     |> halt()
   end
@@ -462,7 +520,9 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   # A meta refresh, not a script: `app.js` is not served on a tenant hostname.
-  defp page(title, body, opts \\ []) do
+  defp page(title, body, opts) do
+    lang = Keyword.get(opts, :lang, "en")
+
     refresh =
       if Keyword.get(opts, :refresh, true),
         do: ~s(<meta http-equiv="refresh" content="#{retry_after()}">),
@@ -470,7 +530,7 @@ defmodule Lagrange.Hosting.Web.ColdStart do
 
     """
     <!DOCTYPE html>
-    <html lang="en">
+    <html lang="#{lang}">
     <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -493,23 +553,44 @@ defmodule Lagrange.Hosting.Web.ColdStart do
   end
 
   defp starting_body do
+    heading = dgettext("cold_start", "Waking up")
+
+    message =
+      dgettext(
+        "cold_start",
+        "This site was resting while nobody visited. It opens here in a few seconds, with no need to reload."
+      )
+
     """
-    <h1>Waking up</h1>
-    <p>This site was resting while nobody visited. It opens here in a few seconds, with no need to reload.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 
   defp not_published_body do
+    heading = dgettext("cold_start", "This site is not published yet")
+
+    message =
+      dgettext("cold_start", "Its owner is still building it. Come back once it is published.")
+
     """
-    <h1>This site is not published yet</h1>
-    <p>Its owner is still building it. Come back once it is published.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 
   defp unavailable_body do
+    heading = dgettext("cold_start", "Unavailable")
+
+    message =
+      dgettext(
+        "cold_start",
+        "This environment is not currently serving. The operator has been notified."
+      )
+
     """
-    <h1>Unavailable</h1>
-    <p>This environment is not currently serving. The operator has been notified.</p>
+    <h1>#{heading}</h1>
+    <p>#{message}</p>
     """
   end
 end

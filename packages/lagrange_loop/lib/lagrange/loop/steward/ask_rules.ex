@@ -6,20 +6,25 @@ defmodule Lagrange.Loop.Steward.AskRules do
   at its main, and gives the answer text, the reason to close the ask, or nil
   when its trigger does not hold.
 
-  Answer rules: `base_conflict`, `waits_on_task`, `harness_fixed` and
-  `overflow`. Close rule: `no_answer`.
+  Answer rules: `base_conflict`, `waits_on_task`, `harness_fixed`,
+  `overflow` and `waits_on_change`, whose answer holds the run until another
+  change lands (`coding-loop/FR-1879`). Close rule: `no_answer`.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Tasks, as: TaskLine
+  require Ash.Query
+
   alias Lagrange.Loop.{Git, Verdicts}
   alias Lagrange.Loop.Steward.Repository
+  alias Lagrange.Loop.Store.Event
 
-  @answers ~w(base_conflict waits_on_task harness_fixed overflow)
+  @answers ~w(base_conflict waits_on_task harness_fixed overflow waits_on_change)
   @closes ~w(no_answer)
   @harness ["the gate failed and named no step, a harness fault", "the machine failed the gate ("]
 
-  @type outcome :: {:answer, String.t()} | {:close, String.t()} | nil
+  @type outcome ::
+          {:answer, String.t()} | {:hold, String.t(), String.t()} | {:close, String.t()} | nil
 
   @doc "The rules an `answer` entry may name."
   @spec answers() :: [String.t()]
@@ -123,6 +128,20 @@ defmodule Lagrange.Loop.Steward.AskRules do
     end
   end
 
+  defp rule("waits_on_change", "blocked: " <> rest, ask, _rows, root) do
+    main = Repository.main(root)
+
+    with sha when is_binary(sha) <- Git.commit(root, main),
+         change when is_binary(change) <- blocker(root, sha, rest, ask["change"]),
+         false <- landed?(root, change, ask["root"]) do
+      {:hold, change,
+       "hold: #{change} has not landed on main #{String.slice(sha, 0, 12)}; make no edit and end " <>
+         "the turn: the steward resumes this run when it lands (steward rule waits_on_change)"}
+    else
+      _ -> nil
+    end
+  end
+
   defp rule("no_answer", _text, ask, _rows, root) do
     change = ask["change"]
     main = Repository.main(root)
@@ -148,6 +167,49 @@ defmodule Lagrange.Loop.Steward.AskRules do
   end
 
   defp rule(_rule, _text, _ask, _rows, _root), do: nil
+
+  @doc """
+  Whether `change` has landed (`coding-loop/FR-1879`): archived on the main
+  of the steward's checkout `root`, or named by a `landed` event of the run
+  store of the loop repository `repo_root`.
+  """
+  @spec landed?(Path.t(), String.t(), Path.t() | nil) :: boolean()
+  def landed?(root, change, repo_root) do
+    archived?(root, Repository.main(root), change) or landed_event?(repo_root, change)
+  end
+
+  defp landed_event?(repo_root, change) when is_binary(repo_root) do
+    Event
+    |> Ash.Query.filter(repo_root == ^repo_root and kind == "landed" and change == ^change)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> Kernel.!=([])
+  end
+
+  defp landed_event?(_repo_root, _change), do: false
+
+  @doc "The text of the answer that resumes a run held on `change`."
+  @spec resumed(String.t()) :: String.t()
+  def resumed(change),
+    do: "#{change} landed: merge main and go on with the task (steward rule waits_on_change)"
+
+  # The first change the ask names, other than the run's own, that exists on
+  # main at `sha`, open or archived.
+  defp blocker(root, sha, text, own) do
+    ~r/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/
+    |> Regex.scan(text)
+    |> List.flatten()
+    |> Enum.uniq()
+    |> Enum.reject(&(&1 == own))
+    |> Enum.find(&(open?(root, sha, &1) or archived?(root, sha, &1)))
+  end
+
+  defp open?(root, sha, change),
+    do:
+      match?(
+        {:ok, _},
+        Git.run(root, ["rev-parse", "--verify", "-q", "#{sha}:openspec/changes/#{change}"])
+      )
 
   defp continue(task),
     do:

@@ -14,8 +14,6 @@ defmodule Gatehouse.Bookkeeping do
   @history [:register, :ledger]
   @defaults [
     kinds: [
-      register: ["**/derived.lock"],
-      lock: ["**/access.matrix"],
       keyed: [
         "**/test.ceiling",
         "**/time.ceiling",
@@ -26,11 +24,14 @@ defmodule Gatehouse.Bookkeeping do
       scalar: ["**/*.ceiling"]
     ],
     hints: %{},
-    ratchets: [
-      {["**/hand_lines.ceiling", "**/unchecked_rules.ceiling", "**/access.matrix"],
-       ratchet: :down}
-    ]
+    ratchets: []
   ]
+  @default_ratchets [
+    {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down},
+    {["**/access.matrix"], owner: "lagrange_resource", ratchet: :down},
+    {["**/unchecked_rules.ceiling"], ratchet: :down}
+  ]
+  @default_kinds [lock: ["**/access.matrix"], register: ["**/derived.lock"]]
 
   @type kind ::
           :surface
@@ -47,7 +48,8 @@ defmodule Gatehouse.Bookkeeping do
           kinds: [{kind(), Regex.t()}],
           globs: [String.t()],
           hints: map(),
-          ratchets: [{Regex.t(), [String.t()], keyword()}]
+          ratchets: [{Regex.t(), [String.t()], keyword()}],
+          ratchet_table: boolean()
         }
   @type band :: {non_neg_integer(), non_neg_integer()}
   @type row :: %{
@@ -92,7 +94,12 @@ defmodule Gatehouse.Bookkeeping do
   and a debt row in `# owner: <handle or change id> until: <date>`
   (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
   wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
-  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). The merge
+  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). After the
+  project's entries, `**/hand_lines.ceiling` and `**/unchecked_rules.ceiling` are always
+  `ratchet: :down` limits (`testing/FR-1263`), and after the project's `kinds:`,
+  `**/access.matrix` is a `:lock` that only tightens without a change
+  (`verification/FR-1234`) and `**/derived.lock` a `:register`
+  (`verification/FR-1236`). The merge
   driver runs under plain `elixir`, so the section is read from the file
   without validating the rest of it.
   """
@@ -122,14 +129,15 @@ defmodule Gatehouse.Bookkeeping do
   @spec build(keyword()) :: settings()
   def build(section) do
     section = Keyword.validate!(section, @defaults)
-    kinds = Keyword.fetch!(section, :kinds)
+    kinds = Keyword.fetch!(section, :kinds) ++ @default_kinds
 
     %{
       kinds: Enum.map(kinds, fn {kind, globs} -> {kind, Gatehouse.Glob.to_regex(globs)} end),
       globs: kinds |> Enum.flat_map(&List.wrap(elem(&1, 1))) |> Enum.filter(&is_binary/1),
       hints: Keyword.fetch!(section, :hints),
+      ratchet_table: Keyword.fetch!(section, :ratchets) != [],
       ratchets:
-        Enum.map(Keyword.fetch!(section, :ratchets), fn {globs, options} ->
+        Enum.map(Keyword.fetch!(section, :ratchets) ++ @default_ratchets, fn {globs, options} ->
           {Gatehouse.Glob.to_regex(globs), List.wrap(globs), options}
         end)
     }
@@ -346,7 +354,6 @@ defmodule Gatehouse.Bookkeeping do
   defp count_at(:baseline), do: ~r/^(.*\t)-?\d+(?=\s*(?:#.*)?$)/
   defp count_at(_kind), do: ~r/^(\s*\S+\s+)-?\d+(?:\.\d+)?/
 
-  # Each data row of `text`, a file of `kind`, with its line number.
   @doc false
   @spec numbered(kind(), String.t()) :: [{pos_integer(), row()}]
   def numbered(kind, text) do

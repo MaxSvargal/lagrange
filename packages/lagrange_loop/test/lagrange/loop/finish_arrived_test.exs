@@ -17,6 +17,15 @@ defmodule Lagrange.Loop.FinishArrivedTest do
   - **THEN** its level is kept
   """
 
+  @keyed """
+  defmodule CTest do
+    use ExUnit.Case
+
+    @tag scenario: "#{@req}/S1"
+    test "kept", do: assert(true)
+  end
+  """
+
   defp fixture(dir, files \\ %{}) do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
 
@@ -25,7 +34,7 @@ defmodule Lagrange.Loop.FinishArrivedTest do
 
     repo!(dir, %{"c" => change},
       config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
-      files: %{"lib/c1.ex" => "ok\n"}
+      files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
     )
   end
 

@@ -27,7 +27,8 @@ defmodule Lagrange.Engine.GateAnswers do
   ]
   @gate_tests [
     "packages/lagrange_engine/test/lagrange/engine/gates_test.exs",
-    "packages/lagrange_engine/test/lagrange/engine/scheduling/expiry_and_a_concurrent_decision_still_have_one_winner_test.exs"
+    "packages/lagrange_engine/test/lagrange/engine/scheduling/expiry_and_a_concurrent_decision_still_have_one_winner_test.exs",
+    "packages/lagrange_engine/test/lagrange/engine/pause_while_checked_test.exs"
   ]
   @units [:test, :setup, :setup_all, :def, :defp]
   @ref_keys [:route, :pipeline]

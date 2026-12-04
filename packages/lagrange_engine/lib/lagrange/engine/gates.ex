@@ -28,23 +28,24 @@ defmodule Lagrange.Engine.Gates do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
   alias Lagrange.Engine.Cancellation
-  alias Lagrange.Engine.Run
+  alias Lagrange.Engine.Events
+  alias Lagrange.Engine.Flow.Asks
   alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Gate.Answer
   alias Lagrange.Engine.Gate.Ask
   alias Lagrange.Engine.Gate.InvalidAnswer
-  alias Lagrange.Engine.Events
-  alias Lagrange.Engine.Flow.Asks
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Run
   alias Lagrange.Engine.Stage
   alias Lagrange.Engine.TenantAdmission
   alias Lagrange.Engine.Transitions
   alias Lagrange.Engine.Workers.StageWorker
-  alias Lagrange.AshOpts
 
   @default_wait_seconds 24 * 60 * 60
 
@@ -483,14 +484,12 @@ defmodule Lagrange.Engine.Gates do
     end
   end
 
+  # Mapping every error would report a cast failure as a race refusal. A stale
+  # record is the same refusal, caught one layer down in
+  # `Lagrange.Engine.Transitions`.
+  #
   # ⚠️ Only a **refused transition** becomes `{:gate_not_open, ...}`; every other
   # error is returned as it came.
-  #
-  # Mapping every error would report a cast failure as a race refusal, a
-  # correct-looking message about the wrong thing.
-  #
-  # ⚠️ A stale record is the same refusal, caught one layer down in
-  # `Lagrange.Engine.Transitions`.
   defp classify(gate, reason, opts) do
     if Transitions.refused?(reason) do
       refuse(gate, opts)
@@ -578,13 +577,11 @@ defmodule Lagrange.Engine.Gates do
 
   # Parking released the tenant slot, so resuming takes one back. `:resume`
   # sets `holds_tenant_slot?` and the counter moves in the same transaction.
+  # `Lagrange.Engine.Admission.occupy/2` does not consult the cap; see it for why.
   #
   # ⚠️ The run row is written before the counter row: every transition that
   # releases a slot locks them in that order, so a decision racing a
   # cancellation waits on it instead of deadlocking with it.
-  #
-  # ⚠️ `Lagrange.Engine.Admission.occupy/2` does not consult the cap. See it for
-  # why a person's decision is not queued behind another thread's volume.
   @doc false
   @spec resumed(Run.t(), map(), keyword()) :: {:ok, Run.t()} | {:error, term()}
   def resumed(run, params, opts) do
@@ -624,5 +621,5 @@ defmodule Lagrange.Engine.Gates do
   end
 
   defp resumed_input(input, run, decision),
-    do: Pipelines.call(Pipelines.lifecycle(run), :resumed_input, [input, run, decision], input)
+    do: Lifecycle.resumed_input(Pipelines.lifecycle(run), input, run, decision)
 end

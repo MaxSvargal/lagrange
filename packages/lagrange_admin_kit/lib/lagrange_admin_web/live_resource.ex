@@ -24,7 +24,7 @@ defmodule LagrangeAdminWeb.LiveResource do
     quote do
       use AshBackpex.LiveResource
 
-      # Runs after ash_backpex's `__before_compile__`, overriding via `super`.
+      # ⚠️ Runs after ash_backpex's `__before_compile__`, overriding via `super`.
       @before_compile LagrangeAdminWeb.LiveResource
       @after_verify LagrangeAdminWeb.LiveResource
       @behaviour LagrangeAdminWeb.LiveResource
@@ -72,7 +72,6 @@ defmodule LagrangeAdminWeb.LiveResource do
       def can?(assigns, action, item) when action in [:index, :show],
         do: super(assigns, action, item)
 
-      # Step-up is asked for on click, so a stale one must not hide the button.
       def can?(assigns, var!(action), var!(item)),
         do:
           unquote(offered) and

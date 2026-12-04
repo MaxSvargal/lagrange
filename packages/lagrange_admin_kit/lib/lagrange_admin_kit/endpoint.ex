@@ -79,12 +79,10 @@ defmodule LagrangeAdminKit.Endpoint do
         Application.compile_env(unquote(otp_app), [__MODULE__, :check_origin], true)
       )
 
-      # WebSocket only: the origin check guards it.
       socket "/live", Phoenix.LiveView.Socket,
         websocket: [connect_info: [session: @session_options]],
         longpoll: false
 
-      # Gzipped `phx.digest` output when code reloading is off.
       plug Plug.Static,
         at: "/",
         from: unquote(otp_app),
@@ -102,6 +100,8 @@ defmodule LagrangeAdminKit.Endpoint do
       plug Plug.RequestId
       plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+      plug Lagrange.Observability.Ingest.RawBody
+
       plug Plug.Parsers,
         parsers: [:urlencoded, :multipart, :json],
         pass: ["*/*"],
@@ -110,8 +110,7 @@ defmodule LagrangeAdminKit.Endpoint do
       plug Plug.MethodOverride
       plug Plug.Head
       plug Plug.Session, @session_options
-      # Ahead of the router, so a 404 and an error page carry the headers too.
-      # The admin cannot be cached or leaked as a referrer.
+      # ⚠️ Ahead of the router, so a 404 and an error page carry the headers too.
       plug LagrangeWebKit.SecurityHeaders,
         csp: {LagrangeAdminWeb.ContentSecurityPolicy, :policy, []},
         headers: [

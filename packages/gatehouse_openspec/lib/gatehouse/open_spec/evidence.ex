@@ -188,7 +188,6 @@ defmodule Gatehouse.OpenSpec.Evidence do
         do: name
   end
 
-  # The line each paragraph starts on, by index.
   defp lines(paragraphs, {separators, _}) do
     {starts, _} =
       paragraphs
@@ -212,8 +211,6 @@ defmodule Gatehouse.OpenSpec.Evidence do
     %{acc | links: links}
   end
 
-  # One pointer per requirement, at its first moved or existing pointer
-  # paragraph; every other moved paragraph is dropped with its separator.
   defp place_pointers(kept, links) do
     Enum.map(kept, fn
       {i, {kind, req}} when kind in [:pointer, :moved] ->
@@ -250,8 +247,8 @@ defmodule Gatehouse.OpenSpec.Evidence do
 
   defp normalize(text), do: text |> String.split() |> Enum.join(" ")
 
-  # Each paragraph is paired with the separator before it, and trailing
-  # whitespace is held aside, so a dropped paragraph takes its gap with it.
+  # ⚠️ Each paragraph is paired with the separator before it, and trailing whitespace is
+  # held aside, so a dropped paragraph takes its gap with it.
   defp split(text) do
     body = String.trim_trailing(text)
     trail = binary_part(text, byte_size(body), byte_size(text) - byte_size(body))
@@ -267,9 +264,8 @@ defmodule Gatehouse.OpenSpec.Evidence do
     |> Kernel.<>(trail)
   end
 
-  # `{:body, requirement_heading}` for prose in a requirement's body, `:other`
-  # otherwise. Fences and derived regions span blank lines, so the state
-  # carries across paragraphs.
+  # `{:body, requirement_heading}` for prose in a requirement's body, `:other` otherwise.
+  # ⚠️ Fences and derived regions span blank lines, so the state carries across paragraphs.
   defp contexts(paragraphs) do
     {contexts, _} =
       Enum.map_reduce(

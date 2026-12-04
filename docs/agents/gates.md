@@ -37,6 +37,14 @@ from them; `mix gates.check` fails on a step with no fix.
 - **Steps marked `diff` read only the diff** (`Ops.DiffScope`,
   `verification/FR-069`), whole when it cannot be read; how `prepush`
   skips a passed step: Gatehouse's usage rules.
+- **A proposed contract is checked on the commit that changes it**
+  (`verification/FR-1046`): the `proposed_contract` step, which the
+  `Gatehouse.OpenSpec` extension adds while `openspec: [proposed_contract:]`
+  names a path, runs the proposed contract check on each open change whose
+  proposed contract, `specs/` or `tasks.md` the diff changes. Its fix: edit
+  each entry it prints. The whole tree is still checked at push, by
+  `openspec.check`.
+  (check: ops/test/proposed_contract_step_test.exs)
 - **The commit is the gate** (`testing/FR-1344`): with `GATEHOUSE_ACTOR`
   `agent`, `runner` or `orchestrator`, the git `pre-commit` hook runs
   `mix gatehouse.run precommit --tree <staged tree>` in the commit's own
@@ -93,12 +101,24 @@ from them; `mix gates.check` fails on a step with no fix.
   It replaces about 25 of the 82 lines of RESHER's `tools/gates/readonly.ex`
   (`approved_only?/3`, counted 2026-11-14).
   (check: packages/gatehouse/test/gatehouse/ceiling_raise_test.exs)
+- **A task text changes only by an SCR or a person's commit**
+  (`verification/FR-1004`, `FR-1423`): `task_ledger` accepts a rewritten
+  task when the last one-parent commit on that `tasks.md` since the base
+  carries the full person trailer set of `verification/FR-1302`
+  (`Approved-By: person`, `Approval-Rule: by-name`, a non-empty `Person:`)
+  and `Change:` naming the change, and the working tree holds its text; the
+  pass line names that commit. A lost task stays a finding.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
 ### Push
 
 - **`mix openspec.check --all` runs once per push**: `pre-push` on every
-  branch, `main` included, `prepush`, and `verify`. Without `--all` it
+  branch, `main` included, and `verify`. Without `--all` it
   returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
+  `mix prepush` runs it without `--all`: a check that declares `paths:` and
+  passed on its content key is reported as passed earlier, and a check that
+  reads the whole tree runs; `mix prepush --all` passes `--all` through
+  (`testing/FR-1290`).
   A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
   returns at once on a tree that already passed (`testing/FR-1113`).
   `pre-push` reads no `prepush` pass.
@@ -118,6 +138,10 @@ from them; `mix gates.check` fails on a step with no fix.
   60 of `lib/resher/platform/health.ex`, 24 of
   `lib/resher_web/controllers/health_controller.ex`, counted 2026-11-14).
   (check: packages/lagrange_app/test/lagrange_app/health_test.exs)
+- **`boundary.packages` and `gettext` report each package** to the build
+  registry (`testing/FR-1124`, `testing/FR-1426`): a suite lane waits for the
+  packages its directory reads, not for either whole step.
+  (check: ops/test/gates/gettext_per_package_test.exs)
 - **`prepush` runs affected tests** (`testing/FR-003`, `FR-072`, `FR-073`) on
   one key snapshot ([`testing-runs.md`](testing-runs.md)), then seed repeats of
   the push's changed files (`testing/FR-079`).
@@ -185,6 +209,19 @@ from them; `mix gates.check` fails on a step with no fix.
   starts no step (`GATEHOUSE_DISK_FLOOR`, MB). `mix gatehouse.disk` asks the
   floor's question; `mix gatehouse.lanes.prune` frees space.
   (check: packages/gatehouse/test/gatehouse/environment_test.exs)
+- **Every `GATEHOUSE_*` knob is one table**, `Gatehouse.Config.knobs/0`;
+  `mix gatehouse.config` prints each with the value in force and its source.
+- **`mix gatehouse.heavy room --running N` asks whether new work may
+  start** (`testing/FR-1433`): exit 75 while N pieces of work run and the
+  five-minute load is at the seat's ceiling, 0 otherwise; it takes
+  nothing. The orchestrator asks it before each local spawn
+  (`coding-loop/FR-619`).
+  (check: packages/gatehouse/test/mix/tasks/gatehouse_heavy_room_test.exs)
+- **An overload red of `affected` reruns only what load can change**
+  (`testing/FR-1422`): a red with a test that failed alone is not rerun,
+  and any other reruns once with `mix gatehouse.step affected --files` over
+  the files its first run did not pass, `--all` when it named none.
+  (check: packages/gatehouse/test/gatehouse/gates_overload_scope_test.exs)
 
 ### Lanes
 
@@ -204,6 +241,12 @@ from them; `mix gates.check` fails on a step with no fix.
   fails an agent with the `--claim` command; it is advisory for a person or
   a clone with no remote (`verification/FR-1160`).
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/unreserved_ids_test.exs)
+- **A claim is read, never fetched into a local ref** (`coding-loop/FR-939`):
+  `git ls-remote REMOTE refs/claims/C`, then `git cat-file -p SHA`, with
+  `git fetch REMOTE SHA` when the blob is not local. A refspec from
+  `refs/claims/` or `refs/ids/` to a local ref stores a blob that breaks
+  every gc of the clone; the `claim_fetch` rule names it in code, skills
+  and these docs. (check: source_rules)
 
 ### Loop
 

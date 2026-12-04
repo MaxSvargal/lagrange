@@ -88,8 +88,6 @@ defmodule LagrangeWeb.IdentityAnnouncement do
 
   defp topic(visit), do: "identity:visit:" <> visit
 
-  # -- the per-node listener ------------------------------------------------
-
   def child_spec(_arg) do
     %{
       id: __MODULE__,
@@ -113,7 +111,6 @@ defmodule LagrangeWeb.IdentityAnnouncement do
   end
 
   @impl true
-  # The announcing node has already answered its own registry.
   def handle_info({:admitted, origin, _address}, state) when origin == node(),
     do: {:noreply, state}
 

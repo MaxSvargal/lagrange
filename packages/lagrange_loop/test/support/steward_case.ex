@@ -122,31 +122,34 @@ defmodule Lagrange.Loop.Test.StewardCase do
     )
   end
 
-  @doc "The decision-log rows at `path` as maps of its own header's columns, oldest first."
-  def log_rows(path) do
-    case File.read(path) do
-      {:ok, text} ->
-        [header | lines] = String.split(text, "\n", trim: true)
-        columns = String.split(header, "\t")
-        Enum.map(lines, &(columns |> Enum.zip(String.split(&1, "\t")) |> Map.new()))
+  @doc """
+  The steward's ledger decisions as maps of their data, oldest first: of
+  `ctx.root`, or, given the decision view's path, of every repository.
+  """
+  def log_rows(path) when is_binary(path), do: steward_decisions(nil)
+  def log_rows(ctx), do: steward_decisions(ctx.root)
 
-      {:error, _} ->
-        []
-    end
+  defp steward_decisions(root) do
+    for entry <- Lagrange.Loop.Orchestrator.list(root, kind: "decision"),
+        entry.data["actor"] == "steward",
+        do: entry.data
   end
 
   @doc "One steward pass over `ctx` with the fake actions, replying `replies`."
   def pass(ctx, extra \\ []) do
     Steward.pass(
-      [
-        root: ctx.root,
-        stream: ctx.stream,
-        policy: ctx.policy,
-        log: ctx.log,
-        state: ctx.state,
-        actions: Lagrange.Loop.Test.StewardFake,
-        test: self()
-      ] ++ extra
+      Keyword.merge(
+        [
+          root: ctx.root,
+          stream: ctx.stream,
+          policy: ctx.policy,
+          log: ctx.log,
+          state: ctx.state,
+          actions: Lagrange.Loop.Test.StewardFake,
+          test: self()
+        ],
+        extra
+      )
     )
   end
 end

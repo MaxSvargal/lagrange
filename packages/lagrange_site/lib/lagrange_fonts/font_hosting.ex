@@ -32,8 +32,6 @@ defmodule LagrangeFonts.FontHosting do
   alias LagrangeFonts.FontLicence
   alias LagrangeFonts.Fonts
 
-  # Bounds, checked against the fetched size before anything is stored; a
-  # face past them is `oversize`, never truncated.
   @families 2
   @faces 4
   @face_bytes 1_048_576
@@ -41,10 +39,6 @@ defmodule LagrangeFonts.FontHosting do
 
   @reasons ~w(licence_unstated licence_not_open licence_restricted unfetchable oversize malformed)
 
-  # Formats a `format()` hint may name for a file `FontLicence` reads. A source
-  # with no hint is tried too -- the bytes decide -- and anything else
-  # (`embedded-opentype`, `svg`, `collection`) is passed over, as a browser
-  # passes over a format it cannot render.
   @readable ["woff2", "woff", "truetype", "opentype", nil]
 
   @type face :: %{
@@ -112,8 +106,6 @@ defmodule LagrangeFonts.FontHosting do
     |> elem(0)
   end
 
-  # ── faces the page declares ────────────────────────────────────────────
-
   defp declared_faces(page) do
     base = Map.get(page, :base) || page.source_url
     linked = Enum.zip(page.styles, Map.get(page, :style_sources, []))
@@ -133,8 +125,6 @@ defmodule LagrangeFonts.FontHosting do
 
   defp inline_styles(_markup), do: []
 
-  # ── one family ─────────────────────────────────────────────────────────
-
   defp host_family(family, declared, used, opts) do
     with {:ok, fetched} <- fetch_all(kept(declared), opts),
          :ok <- within_budget(fetched, used),
@@ -147,8 +137,6 @@ defmodule LagrangeFonts.FontHosting do
     end
   end
 
-  # One face per weight and style, at most four, weights nearest the body
-  # and bold weights first, upright before italic, then the page's order.
   defp kept(declared) do
     declared
     |> Enum.uniq_by(&{&1.weight, &1.style})
@@ -168,7 +156,6 @@ defmodule LagrangeFonts.FontHosting do
     end
   end
 
-  # A variable range that spans 400 or 700 is as near as a face can be.
   defp nearest(low, high) do
     [400, 700]
     |> Enum.map(fn target ->
@@ -216,8 +203,7 @@ defmodule LagrangeFonts.FontHosting do
   defp total_bytes(fetched),
     do: Enum.reduce(fetched, 0, fn {_face, bytes}, sum -> sum + byte_size(bytes) end)
 
-  # Every face read, then the first that does not qualify names the reason.
-  # Restricted is checked first: an `fsType` that forbids embedding forbids it
+  # ⚠️ Restricted is checked first: an `fsType` that forbids embedding forbids it
   # whatever the licence text says.
   defp licensed(fetched) do
     fetched
@@ -230,8 +216,6 @@ defmodule LagrangeFonts.FontHosting do
       {:ok, %{licence: licence}}, {:ok, first} -> {:cont, {:ok, first || licence}}
     end)
   end
-
-  # ── keeping the files ──────────────────────────────────────────────────
 
   defp store_all(_family, _fetched, nil), do: {:error, "unfetchable"}
 
@@ -260,9 +244,8 @@ defmodule LagrangeFonts.FontHosting do
     end
   end
 
-  # Rescued: nothing on this path should cost the reference, and a store is
-  # the one step here that crosses into another domain, whose failures this
-  # module does not get to enumerate.
+  # ⚠️ Rescued: a store crosses into another domain whose failures this module
+  # cannot enumerate, and nothing here may cost the reference.
   defp put(store, filename, media_type, bytes) do
     case store.put.(filename, media_type, bytes) do
       {:ok, asset} -> {:ok, asset}
@@ -289,15 +272,13 @@ defmodule LagrangeFonts.FontHosting do
     }
   end
 
-  # The extension and media type come from the bytes `FontLicence` read,
-  # not from the URL or the page's `format()` hint.
+  # ⚠️ The extension and media type come from the bytes `FontLicence` read, not
+  # from the URL or the page's `format()` hint.
   defp container(:woff2, _bytes), do: {"woff2", "font/woff2"}
   defp container(:woff, _bytes), do: {"woff", "font/woff"}
   defp container(:sfnt, <<"OTTO", _rest::binary>>), do: {"otf", "font/otf"}
   defp container(:sfnt, _bytes), do: {"ttf", "font/ttf"}
 
-  # `<family-slug>-<weight>-<style>.<ext>`; a variable range keeps both
-  # ends, `100-900`.
   defp filename(family, face, extension) do
     "#{FontSlug.file(family)}-#{FontSlug.file(face.weight)}-#{face.style}.#{extension}"
   end

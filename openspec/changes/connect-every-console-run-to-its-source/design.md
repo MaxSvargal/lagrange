@@ -80,6 +80,14 @@ Loop events since 2026-11-17 in the Lagrange loop checkout: 38309
 512 `loop.item`, 157 `loop.ask`, 29 `loop.hold`, 5 `seat.median`, 1
 `loop.slots`; RESHER's loop adds 6 `loop.task_run`.
 
+Subagents started by loop turns, MEASURED 2026-11-24 on the loop host
+(130.17.17.61) for task 1.2, read-only: the agent CLI session files of
+the last 7 days under the loop worktrees and slots, 324 on seat dev2 and
+317 under dev1, 641 in all, hold 0 `tool_use` calls of `Agent` or `Task`.
+The coder's `--tools` list (`Lagrange.Loop.RolePrompt`) holds no subagent
+tool, so today the count is 0; the runner's records cover a role or a
+list that allows one.
+
 ## Risks / Trade-offs
 
 - A gate run killed hard leaves its file; the one-day skip ends it in

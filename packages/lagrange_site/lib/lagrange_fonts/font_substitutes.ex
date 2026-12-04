@@ -2,9 +2,6 @@ defmodule LagrangeFonts.FontSubstitutes do
   @moduledoc false
 
   # A proprietary or system face, and the open one chosen to stand in for it.
-  # Closeness here means the metrics and the voice, not the outlines: a
-  # substitute is a different typeface, and pretending otherwise is how a
-  # layout that fit stops fitting.
   @substitutes %{
     "helvetica" => "Inter",
     "helvetica-neue" => "Inter",

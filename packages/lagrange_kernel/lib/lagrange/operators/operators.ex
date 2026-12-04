@@ -378,9 +378,7 @@ defmodule Lagrange.Operators do
         args: [:token, :challenge_id, :response]
       )
 
-      # Read by `Lagrange.Operators.Commands.backfill_studio_accounts/0`.
       define(:list_operators, action: :read)
-      # Read by the template save and the handoff for a studio account's operator.
       define(:get_operator, action: :read, get_by: [:id])
     end
 

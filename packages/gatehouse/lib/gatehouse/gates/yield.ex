@@ -125,7 +125,6 @@ defmodule Gatehouse.Gates.Yield do
     if roots != [], do: roots |> under() |> renice()
   end
 
-  # The OS processes the ports of the leaders' processes opened.
   defp os_roots(leaders) do
     for port <- Port.list(),
         {:connected, owner} <- [Port.info(port, :connected)],
@@ -134,7 +133,6 @@ defmodule Gatehouse.Gates.Yield do
         do: pid
   end
 
-  # A process whose group leader, or a leader up its chain, is a step's.
   defp stepped?(_pid, _leaders, 0), do: false
 
   defp stepped?(pid, leaders, hops) do
@@ -148,13 +146,11 @@ defmodule Gatehouse.Gates.Yield do
     end
   end
 
-  # The processes `roots` and their descendants below the niceness.
   defp under(roots) do
     {pids, nice} = tree(roots)
     Enum.filter(pids, &(Map.get(nice, &1, @niceness) < @niceness))
   end
 
-  # The processes `roots` and their descendants, and each one's niceness, from `ps`.
   defp tree(roots) do
     {out, _} = System.cmd("ps", ["-A", "-o", "pid=,ppid=,ni="], stderr_to_stdout: true)
 

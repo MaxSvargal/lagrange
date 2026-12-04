@@ -3,7 +3,8 @@ defmodule Lagrange.Observability.Commands do
   The operator command converge runs (`observability/FR-024`):
   `observe.converge DIR HOSTS` enrolls the inventory's hosts and revokes the
   ones gone, writing each new token to `DIR/<name>.token` (mode 0600) and
-  printing only names.
+  printing only names. `observe.merge FROM TO` merges source `FROM` into
+  `TO` (`observability/FR-029`).
   """
   @moduledoc tier: :internal
 
@@ -23,6 +24,18 @@ defmodule Lagrange.Observability.Commands do
       {:ok,
        "observe -- enrolled #{names(Enum.map(result.enrolled, &elem(&1, 0)))}; " <>
          "kept #{names(result.kept)}; revoked #{names(result.revoked)}"}
+    end
+  end
+
+  @doc "Merges the source named `from` into the one named `to`; a second run answers ok."
+  @spec merge(String.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
+  def merge(from, to) do
+    case Lagrange.Observability.merge_source(from, to) do
+      {:ok, %{moved: moved, skipped: skipped}} ->
+        {:ok, "observe -- merged #{from} into #{to}: moved #{moved}, already held #{skipped}"}
+
+      {:error, message} ->
+        {:error, "observe -- #{message}"}
     end
   end
 

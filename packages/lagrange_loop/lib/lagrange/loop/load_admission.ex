@@ -16,22 +16,43 @@ defmodule Lagrange.Loop.LoadAdmission do
   @refresh_s 60
 
   @doc """
-  Whether a turn may take a slot of `machine` (`{dir, lanes}` or `nil`);
-  `opts` go to `Room.check/1`.
+  `:ok` when a turn may take a slot of `machine` (`{dir, lanes}` or `nil`),
+  else `{:wait, reason}` naming the load and its bound; `opts` go to
+  `Room.check/1`.
   """
-  @spec admit?({Path.t(), pos_integer() | nil} | nil, keyword()) :: boolean()
-  def admit?(nil, _opts), do: true
+  @spec check({Path.t(), pos_integer() | nil} | nil, keyword()) :: :ok | {:wait, String.t()}
+  def check(nil, _opts), do: :ok
 
-  def admit?({dir, _lanes}, opts) do
+  def check({dir, _lanes}, opts) do
     case Room.check(opts) do
       :ok ->
         lift(dir)
-        true
+        :ok
 
       {:wait, reason} ->
         hold(dir, reason)
-        false
+        {:wait, reason}
     end
+  end
+
+  @doc """
+  Whether the hold `load:<dir>` stands no more (`coding-loop/FR-885`): none
+  is active, or the servers have room now, which lifts it.
+  """
+  @spec lifted?(Path.t(), keyword()) :: boolean()
+  def lifted?(dir, opts \\ []), do: active(@prefix <> dir) == [] or check({dir, nil}, opts) == :ok
+
+  @doc """
+  The load of `reading` net of steal against the bound `per_core` gives
+  (halved while a proof runs or a heavy run is aged): `%{load, bound, over}`.
+  A light gate check waits on the same `over` (`coding-loop/FR-673`).
+  """
+  @spec measure(number(), map()) :: %{load: float(), bound: float(), over: boolean()}
+  def measure(per_core, reading) do
+    aged = Map.get(reading, :aged)
+    bound = per_core * reading.cores / if(reading.proof or aged != nil, do: 2, else: 1)
+    load = reading.load * (1 - Map.get(reading, :steal, 0))
+    %{load: load, bound: bound, over: load > bound}
   end
 
   defp hold(dir, reason) do

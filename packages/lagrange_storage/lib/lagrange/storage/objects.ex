@@ -4,43 +4,19 @@ defmodule Lagrange.Storage.Objects do
   @moduledoc """
   Where one asset's bytes live in the object store.
 
-  `Lagrange.Storage.Filesystem` is this module's sibling and its model: that one
-  derives a run's directory on this host, this one derives an asset's key in
-  a bucket. The vocabulary is deliberately the same, because the failure
-  being prevented is the same one.
+  The sibling of `Lagrange.Storage.Filesystem`: that one derives a run's
+  directory on this host, this one an asset's key in a bucket.
 
-  ## ⚠️ The key is derived, never supplied
+  ⚠️ The key is derived, never supplied: a caller hands over the tenant and the
+  asset and gets back the one key, `<tenant_id>/assets/<asset_id>`.
 
-  No function here takes a key. A caller hands over the tenant and the asset
-  and gets back the one key they imply, so no writer can put one tenant's
-  material under another's prefix.
-
-  ## Refuses rather than repairs
-
-  ⚠️ A segment that would escape its prefix is refused, not sanitised: a
-  repaired key is a working write to the wrong place.
-
-  ## The error names the field and never the value
-
-  `{:unsafe_object_segment, :tenant_id}` carries no part of what failed, as
-  `segment/2` in `Lagrange.Storage.Filesystem` does.
-
-  ## `assets/` is an interposed literal
-
-  A key is `<tenant_id>/assets/<asset_id>`, so a second kind of object in the
-  bucket cannot collide with an asset.
-
-  ## Configuration is absent by default and the refusal is the feature
-
-  `config/config.exs` supplies no endpoint, bucket or credential — the same
-  shape as the storage root. A default of
-  the development stack's `127.0.0.1:9002` would let a node whose operator
-  forgot the variable write tenant material to whatever answers on that port,
-  succeeding on a laptop and failing — or worse, succeeding — on a server.
+  A segment that would escape its prefix is refused, not sanitised, and the
+  error names the field, never the value: `{:unsafe_object_segment, :tenant_id}`.
+  `config/config.exs` supplies no endpoint, bucket or credential.
   """
   @moduledoc tier: :public
 
-  # The whole-binary paths, `put/4` and `get/2`, hold the body in memory.
+  # ⚠️ `put/4` and `get/2` hold the whole body in memory.
   @max_bytes 25_000_000
   @part_bytes 16 * 1024 * 1024
   @kinds [:asset, :artifact, :transcript, :run_archive]
@@ -271,6 +247,24 @@ defmodule Lagrange.Storage.Objects do
       |> case do
         {:ok, %{status: status}} when status in 200..299 -> :ok
         other -> refuse(other, key)
+      end
+    end
+  end
+
+  @doc """
+  Copies the object under `source` to `target` inside the store, without
+  the bytes passing through the node (`model-access/FR-058`).
+  """
+  @spec copy(String.t(), String.t(), keyword()) :: :ok | {:error, refusal()}
+  def copy(source, target, opts \\ []) when is_binary(source) and is_binary(target) do
+    with {:ok, store} <- configuration() do
+      request(:put, target, opts,
+        body: "",
+        headers: [{"x-amz-copy-source", "/#{store.bucket}/#{URI.encode(source)}"}]
+      )
+      |> case do
+        {:ok, %{status: status}} when status in 200..299 -> :ok
+        other -> refuse(other, target)
       end
     end
   end
@@ -834,11 +828,8 @@ defmodule Lagrange.Storage.Objects do
   defp present?(_), do: false
 
   # ⚠️ Endpoint and credentials are passed as options: otherwise
-  # `ReqS3.handle_s3_url/1` reads stray `AWS_*` variables and signs for a real
-  # account nobody chose.
-  #
-  # `redirect: false`, so the configuration and not a `3xx` picks the
-  # destination; `decode_body: false`, so stored JSON comes back as bytes.
+  # `ReqS3.handle_s3_url/1` signs with stray `AWS_*` variables for an account
+  # nobody chose.
   defp default_transport(
          %{method: method, key: key, store: store, body: body, headers: headers} = request
        ) do
@@ -931,12 +922,8 @@ defmodule Lagrange.Storage.Objects do
   defp type_of(value) when is_nil(value), do: nil
   defp type_of(_value), do: :other
 
-  # ⚠️ Checked as bytes, not as a path: a store keeps `a/../b` literally and a
-  # later consumer resolves it. Separator, traversal and empty segment refused.
-  #
-  # ⚠️ `%2F` and `%2E%2E` are refused too. The key travels in a URL path on the
-  # way to the store, so a segment carrying its own escaping decides where it
-  # lands after this check has already approved it.
+  # ⚠️ Checked as bytes, not as a path: a store keeps `a/../b` literally, and the
+  # key travels in a URL path, so `%2F` and `%2E%2E` are refused too.
   defp segment(value, field) when is_binary(value) do
     cond do
       value == "" ->

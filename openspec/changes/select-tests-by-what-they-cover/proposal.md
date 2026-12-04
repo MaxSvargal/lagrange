@@ -2,7 +2,7 @@
 
 The affected selection reads only what a test could reach by its source.
 `mix gatehouse.affected --since-base` (`testing/FR-1374`,
-`packages/gatehouse/lib/gatehouse/tests/affected.ex:287`) selects every
+`packages/gatehouse/lib/gatehouse/tests/affected.ex:339`) selects every
 test whose closure (`testing/FR-001`) holds a file the diff from the fork
 changed, and `select-tests-by-the-functions-they-reach` narrows that closure
 to functions (`testing/FR-1296`). Both are static: a test that names a

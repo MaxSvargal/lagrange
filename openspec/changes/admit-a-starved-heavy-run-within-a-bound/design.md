@@ -50,8 +50,8 @@ runner for the head when it has none.
   (`/home/dev1/loops/resher.loop/staging`, scope
   `lagrange-gate-baf578f040ae-1795089938`), alive 6 h 15 min with 5 min 48 s
   of CPU and reparented to `systemd --user`. Every pass got `:busy`, which
-  keeps the ticket's last `waiting` text (`queue.ex:585` at `de523b3bd`), and
-  `status` lists only ticket holders (`queue.ex:457-467`), so a seat taken
+  keeps the ticket's last `waiting` text (`heavy_run/queue.ex:585` at `de523b3bd`), and
+  `status` lists only ticket holders (`heavy_run/queue.ex:457-467`), so a seat taken
   through `HeavyRun.hold/3` outside the queue shows as "no holders". The
   51-minute wait was a busy seat, outside `testing/FR-1408` (D1 counts no
   busy-seat wait); no dead runner, so D3 gains no finding. Follow-ups go to
@@ -212,7 +212,7 @@ Enforcement: `test/loop_host_lane_gate_aged_test.exs`
 - `Gatehouse.HeavyRun.Queue.Tickets.alive?/1`: the cmdline match stays for
   runners; waiters use the start time, since their cmdline need not name
   the id.
-- `Gatehouse.GateSlot` hold reason (`priv/mix/gate_slot.exs:1138`): one
+- `Gatehouse.GateSlot` hold reason (`priv/mix/gate_slot.exs:1313`): one
   more reason beside the load one.
 - `Lagrange.Loop.LoadAdmission` and `HostProfile.reading/0`: one more field.
 - `lagrange-lane-gate`'s busy exit 75 and its `awk` load read.

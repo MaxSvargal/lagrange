@@ -1,0 +1,13 @@
+# Calls in a package's lib that turn Ash authorization off (`platform/FR-341`), by parsed source. A row only falls.
+lagrange_admin_kit 3
+lagrange_app 12
+lagrange_billing 84
+lagrange_engine 238
+lagrange_hosting 270
+lagrange_kernel 171
+lagrange_model_access 31
+lagrange_observability 38
+lagrange_resource 8
+lagrange_storage 5
+lagrange_test_kit 1
+lagrange_web_kit 3

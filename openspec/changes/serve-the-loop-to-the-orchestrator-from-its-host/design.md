@@ -22,7 +22,7 @@ moves the harness entries onto it.
   a loop with no run.
 - MEASURED 2026-11-23 from `origin/main`: the MCP server is started only
   by `mix lagrange.loop mcp`
-  (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:308`), and the
+  (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:197`), and the
   orchestrator skill documents only that entry
   (`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/tools.md:8`).
 - MEASURED 2026-11-23 from `person/approve-lessons-1122`: the approved

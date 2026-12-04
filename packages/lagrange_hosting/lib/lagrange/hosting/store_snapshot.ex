@@ -4,40 +4,28 @@ defmodule Lagrange.Hosting.StoreSnapshot do
 
   ## The row, not the file, is what a restore trusts
 
-  A restore overwrites a live store, so it is permitted only against a row
-  that says `:completed` -- written after `pg_dump` exited 0, the bytes were
-  synced and the file renamed into place, and carrying the size and SHA-256
-  the restore checks the file against before it writes anything. A capture
-  that died leaves a `:capturing` row (or a `:failed` one, when the process
-  lived long enough to say why), and neither is restorable. This is
-  `Lagrange.Hosting.OrphanedStore`'s argument turned around: there a ledger gates
-  a `DROP DATABASE`, here it gates the overwrite.
+  A restore is permitted only against a `:completed` row, written after `pg_dump`
+  exited 0 and the file was synced and renamed, carrying the size and SHA-256 the
+  restore checks the file against. A `:capturing` or `:failed` row is never
+  restorable.
 
   ## Retention is a query, not a loop
 
-  `:beyond_depth` is every completed capture with at least `depth` newer
-  completed captures in the same environment -- the `newer_completed` aggregate,
-  counted by the database. `Lagrange.Hosting.ReapStorage` reaps those and the
-  `:stale` ones, deletes their files, and marks them `:reaped` rather than
-  deleting the rows: a snapshot that existed and was reaped is history an
-  operator investigating a bad publish needs, and the row is a few hundred
-  bytes.
+  `:beyond_depth` is every completed capture with at least `depth` newer completed
+  captures in the same environment, counted by the `newer_completed` aggregate.
+  `Lagrange.Hosting.ReapStorage` reaps those and the `:stale` ones, deletes their
+  files, and marks the rows `:reaped`.
 
   ## No tenant, and no code interface
 
   Platform-only, like `OrphanedStore`: every action is forbidden to every actor
   and reached with `authorize?: false` from `Lagrange.Hosting.StoreSnapshots`,
-  `Lagrange.Hosting.ReapStorage` and `Lagrange.Hosting.Workers.DeploymentWorker`. A tenant
-  that could read these rows could learn the storage path of its own and other
-  tenants' dumps; a tenant that could write one could mark a truncated dump
-  restorable.
+  `Lagrange.Hosting.ReapStorage` and `Lagrange.Hosting.Workers.DeploymentWorker`.
 
   ## Where the files are
 
-  `root/0`, one directory per environment. On the production host that is its
-  own loopback filesystem (the `storage` role), so a
-  runaway capture fills the snapshot volume rather than the one the platform,
-  the databases or the sandboxes write to.
+  `root/0`, one directory per environment, on its own filesystem in production
+  (the `storage` role).
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -54,14 +42,11 @@ defmodule Lagrange.Hosting.StoreSnapshot do
     table("hosting_store_snapshots")
 
     custom_indexes do
-      # What `newer_completed` and `:for_environment` scan: one environment's
-      # captures by state and age.
       index([:environment_ref, :state, :started_at])
     end
   end
 
   policies do
-    # See the moduledoc: no actor may read or write a snapshot row.
     policy always() do
       forbid_if(always())
     end
@@ -79,17 +64,13 @@ defmodule Lagrange.Hosting.StoreSnapshot do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # The environment the store serves. Retention is counted per environment,
-    # because that is the unit a publish targets and the unit whose history an
-    # operator reads after a bad one.
     attribute :environment_ref, :uuid do
       allow_nil?(false)
       public?(true)
     end
 
-    # The sandbox whose credential the capture used, and the database it read.
-    # Both kept: the sandbox can be replaced by a tier-3 publish, and the store
-    # name is what the restore compares against before it writes.
+    # Both kept: a tier-3 publish can replace the sandbox, and the restore compares
+    # the store name before it writes.
     attribute :sandbox_ref, :string do
       allow_nil?(false)
       public?(true)
@@ -100,7 +81,6 @@ defmodule Lagrange.Hosting.StoreSnapshot do
       public?(true)
     end
 
-    # The publish that asked for it, when one did.
     attribute(:deployment_ref, :uuid, public?: true)
 
     attribute :reason, :atom do

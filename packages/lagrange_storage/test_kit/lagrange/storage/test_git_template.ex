@@ -70,7 +70,7 @@ if Mix.env() == :test do
     defp cp_args(template, dest) do
       case :os.type() do
         {:unix, :darwin} -> ["-Rc", template, dest]
-        _ -> ["-R", "--reflink=auto", template, dest]
+        _ -> ["-Rf", "--reflink=auto", template, dest]
       end
     end
   end

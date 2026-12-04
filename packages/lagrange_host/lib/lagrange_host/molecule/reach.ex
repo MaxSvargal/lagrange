@@ -28,7 +28,6 @@ defmodule LagrangeHost.Molecule.Reach do
     end
   end
 
-  # Every role directory under `role_roots`, a name found in an earlier directory shadowing a later one.
   defp all(role_roots) do
     role_roots
     |> Enum.flat_map(fn root ->
@@ -38,7 +37,6 @@ defmodule LagrangeHost.Molecule.Reach do
     |> Enum.sort()
   end
 
-  # The files to read, the role directories reached so far; each reached role adds its own files.
   defp walk([], _role_roots, seen), do: {:ok, seen}
 
   defp walk(files, role_roots, seen) do
@@ -54,7 +52,6 @@ defmodule LagrangeHost.Molecule.Reach do
     end
   end
 
-  # `{:part, kind}` becomes the role names `roles.exs` registers as parts of `kind`.
   defp expand_parts(names, role_roots) do
     Enum.reduce_while(names, {:ok, []}, fn
       {:part, kind}, {:ok, acc} ->

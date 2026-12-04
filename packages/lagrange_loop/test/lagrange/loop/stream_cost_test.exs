@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.StreamCostTest do
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.Store.{Event, Hold}
+  alias Lagrange.Loop.Store.{Event, Hold, Item}
 
   defp event!(root, change, kind, data) do
     data = Map.put_new(data, "stream", change)
@@ -48,6 +48,12 @@ defmodule Lagrange.Loop.StreamCostTest do
     Hold |> Ash.read!() |> Enum.filter(&(&1.repo_root == root and is_nil(&1.lifted_at)))
   end
 
+  defp fix_items(root),
+    do:
+      Item
+      |> Ash.read!()
+      |> Enum.filter(&(&1.repo_root == root and &1.kind == "fix" and is_nil(&1.closed_at)))
+
   @tag scenario: "coding-loop/FR-031/S1"
   test "an expensive stream is held naming the median and the ceiling, other streams still start",
        %{dir: dir} do
@@ -71,17 +77,20 @@ defmodule Lagrange.Loop.StreamCostTest do
   end
 
   @tag scenario: "coding-loop/FR-031/S2"
-  test "a stream that parks four of its last ten tasks is held naming 0.4 and 0.3", %{dir: dir} do
+  test "a stream that parks four of its last ten tasks opens a fix item naming 0.4 and 0.3", %{
+    dir: dir
+  } do
     root =
       repo!(dir, %{"next" => planned("status: approved\nstream: parky\n")})
 
     closed!(root, "gone", 6, 1000, %{"stream" => "parky"})
     parked!(root, "gone", 4, %{"stream" => "parky"})
-    held = tick(root)
 
-    assert held.start == []
-    assert [{"next", reason}] = held.waiting
-    assert reason =~ "0.4" and reason =~ "0.3"
+    assert tick(root).start == [["next"]]
+    assert active(root) == []
+    assert [item] = fix_items(root)
+    assert item.key == "stream:park:parky"
+    assert item.reason =~ "0.4" and item.reason =~ "0.3"
   end
 
   @tag scenario: "coding-loop/FR-031/S3"
@@ -98,9 +107,11 @@ defmodule Lagrange.Loop.StreamCostTest do
   @tag scenario: "coding-loop/FR-031/S1"
   test "only resume --stream lifts the hold, and the window starts again after it", %{dir: dir} do
     root =
-      repo!(dir, %{"next" => planned("status: approved\nstream: parky\n")})
+      repo!(dir, %{"next" => planned("status: approved\nstream: parky\n")},
+        config: "[cost_ceiling: 400_000]"
+      )
 
-    parked!(root, "next", 10, %{"stream" => "parky"})
+    closed!(root, "next", 10, 520_000, %{"stream" => "parky"})
     assert tick(root).start == []
     assert tick(root).start == []
     assert loop!(root, ["resume"]) =~ "lifted 0"

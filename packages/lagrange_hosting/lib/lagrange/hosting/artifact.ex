@@ -2,11 +2,7 @@ defmodule Lagrange.Hosting.Artifact do
   @moduledoc """
   One built application at one commit of one environment's workspace.
 
-  The artifact IS the commit: not a tarball, release, or image. The
-  workspace's `HEAD` after committing any uncommitted generation is the
-  artifact's identity, so moving it is a local object transfer between two
-  workspaces under the same tenant root. `source_commit_sha` is the whole
-  payload reference.
+  The artifact is the commit: `source_commit_sha` is the whole payload reference.
 
   There is no update or destroy action: immutability here is the absence of a
   write path rather than a policy that could be widened or bypassed.
@@ -15,9 +11,7 @@ defmodule Lagrange.Hosting.Artifact do
   "no migrations" and "unrecorded" cannot be confused; rollback reads it to
   decide how many steps to unwind.
 
-  Owner-scoped, not schema-isolated: as with every sibling in `Lagrange.Hosting`,
-  the boundary is `Lagrange.Hosting.OwnerCheck` comparing `owner_ref` to the
-  actor's, which `Lagrange.Hosting.Actor` builds.
+  Owner-scoped through `Lagrange.Hosting.OwnerCheck`, like every sibling.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -36,9 +30,8 @@ defmodule Lagrange.Hosting.Artifact do
   end
 
   policies do
-    # Load-bearing, exactly as the `ash_sandbox` templates' own policy block is:
-    # these rows are not schema-isolated, so this filter is the only boundary
-    # between two owners. Platform work reaches them with `authorize?: false`.
+    # ⚠️ These rows are not schema-isolated, so this filter is the only boundary between
+    # two owners.
     policy always() do
       authorize_if(Lagrange.Hosting.OwnerCheck)
     end
@@ -65,9 +58,6 @@ defmodule Lagrange.Hosting.Artifact do
       public?(true)
     end
 
-    # Which environment's workspace this was built FROM. An artifact is
-    # per-environment-lineage rather than shared: workspaces are keyed by
-    # environment id, so two environments' trees share no history.
     attribute :source_environment_ref, :uuid do
       allow_nil?(false)
       public?(true)
@@ -95,9 +85,6 @@ defmodule Lagrange.Hosting.Artifact do
       default(&DateTime.utc_now/0)
     end
 
-    # Nullable: a publish the platform started — a retry, a reconciliation —
-    # has no person behind it, and inventing one would attribute a deploy to
-    # somebody who did not press anything.
     attribute :built_by_ref, :uuid do
       public?(true)
     end

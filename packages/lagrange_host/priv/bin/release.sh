@@ -60,8 +60,8 @@ CURRENT="$DEPLOYED/current"
 PREVIOUS="$DEPLOYED/previous"
 PREVIOUS2="$DEPLOYED/previous-2"
 MARKER="${LAGRANGE_DEPLOY_MARKER:-/run/$PRODUCT-deploy/$PRODUCT/active}"
-KEEP="${LAGRANGE_KEEP_RELEASES:-5}"
-KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-5}"
+KEEP="${LAGRANGE_KEEP_RELEASES:-0}"
+KEEP_STAGED="${LAGRANGE_KEEP_STAGED:-0}"
 UNITS=("$PRODUCT-setup.service" "$PRODUCT.service" "$PRODUCT-ready.service")
 LEGACY="$PRODUCT.service"
 SLOTS=(a b)
@@ -253,7 +253,7 @@ cmd_build() {
 
 	rm -rf -- "$staged"
 	mv -- "$tmp" "$staged"
-	cmd_prune_staged
+	PINNED_EXTRA="$sha" cmd_prune_staged
 	tree_digest "$staged"
 }
 
@@ -374,7 +374,7 @@ probe_sandbox() {
 		systemctl_as_deploy start "$PRODUCT-probe@$idle.service" && return 0
 		die "$sha cannot launch a sandbox and $old can; not switching (journalctl -u $PRODUCT-probe@$idle.service)"
 	fi
-	printf 'degraded\n' >"${LAGRANGE_DEPLOY_OUTCOME:-/run/$RELEASE_NAME/deploy.outcome}" 2>/dev/null || true
+	printf 'degraded\n' >"${LAGRANGE_DEPLOY_OUTCOME:-/var/lib/lagrange/$RELEASE_NAME/deploy/deploy.outcome}" 2>/dev/null || true
 	say "WARNING: no release launches a sandbox on this host, so tenant sandboxes are down; the host is at fault, not this release (journalctl -u $PRODUCT-probe@$idle.service); switching anyway"
 }
 
@@ -533,7 +533,7 @@ cmd_internal_port() {
 }
 
 prune_dir() {
-	local dir="$1" keep="$2" pinned=" " link entry
+	local dir="$1" keep="$2" pinned=" ${PINNED_EXTRA:+$PINNED_EXTRA }" link entry
 	[ -d "$dir" ] || return 0
 	for link in "$CURRENT" "$PREVIOUS" "$PREVIOUS2" "$DEPLOYED"/slot-*; do
 		[ -L "$link" ] && pinned+="$(basename -- "$(readlink -f "$link")") "

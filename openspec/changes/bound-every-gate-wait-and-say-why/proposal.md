@@ -7,7 +7,7 @@ gate-limits audit of 2026-11-20 (design.md, Evidence) found:
 - **No client deadline.** `Gatehouse.HeavyRun.Remote` reads the host in
   `listen/5` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:253-282`)
   and the precommit offload in `listen/4`
-  (`packages/gatehouse/priv/mix/gate_slot.exs:1022-1048`) until the ssh
+  (`packages/gatehouse/priv/mix/gate_slot.exs:1188-1214`) until the ssh
   exits. `ServerAliveInterval=15` with `ServerAliveCountMax=4`
   (`testing/FR-1405`) keeps a live host's session open, so nothing ends the
   wait. The host unit `lagrange-lane-gate-lagrange-1` queued at 10:08:50 MSK
@@ -16,9 +16,9 @@ gate-limits audit of 2026-11-20 (design.md, Evidence) found:
   behind two prepushes that held both host seats for 108 and 122 min.
 - **One host wall time for a step and a prepush.** The lane-gate entry reads
   `LANE_GATE_MAX_S_HEAVY` for both `prepush` and `step:NAME`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:89-90`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:110-111`),
   14400 s by default
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:89-91`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:143-145`).
   Steps run 19-474 s; green prepush walls run 2-83 min, median 39 (MEASURED
   2026-11-20).
 - **A silent overload rerun.** The remote rerun of an overload red prints

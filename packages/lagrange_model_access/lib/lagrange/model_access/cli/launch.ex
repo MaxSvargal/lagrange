@@ -15,10 +15,9 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   alias Lagrange.ModelAccess.Backend
   alias Lagrange.ModelAccess.Cli.Env
 
-  # The configuration key operators write `cgroup_base:` under.
   @config_module Lagrange.ModelAccess.Backend.DelegatedCli
 
-  # Compile-time on purpose: a production build has no runtime path or
+  # ⚠️ Compile-time on purpose: a production build has no runtime path or
   # environment variable that widens the profile. Defaults to `[]`.
   @permit_extra_subpath_templates Application.compile_env(
                                     :lagrange_model_access,
@@ -26,20 +25,15 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
                                     []
                                   )
 
-  # Substituted with the owner of `permit_path`. See `permit_extra_subpaths/1`.
   @uid_placeholder "{uid}"
 
-  # Candidates only; `host_toolchain/2` decides. Both are absent on Linux.
   @toolchain_candidates ["/var/db/xcode_select_link", "/Library/Developer/CommandLineTools"]
 
-  # The child's stdin, redirected before the confinement wrapper runs. The argv
+  # ⚠️ The child's stdin, redirected before the confinement wrapper runs. The argv
   # travels as positional parameters, so nothing in it is read as shell syntax,
   # and `exec` adds no process level, so reaping is untouched.
   @stdin_detach_script ~S(exec "$@" </dev/null)
 
-  # The same when there is input: `$1` is a prompt file or input FIFO. The shell
-  # opens it as stdin, unlinks it and execs the command, so the instruction
-  # never touches argv and nothing stays on disk.
   @stdin_prompt_script ~S(exec <"$1"; rm -f -- "$1"; shift; exec "$@")
 
   @doc """
@@ -71,17 +65,22 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
       argv would hit the per-argument `E2BIG` limit for large prompts
     * `:input`: a FIFO from `Lagrange.ModelAccess.Cli.Input`, the live channel
       `Lagrange.ModelAccess.Cli.Stream` launches every child with
+
+  `:home_files` is `{relative_path, content}` pairs written (`0600`) into the
+  agent home after it is emptied.
   """
   @spec port_options(String.t(), [String.t()], keyword()) :: keyword()
   def port_options(command, args, opts \\ []) do
     storage_path = require_storage_path!(opts)
     workspace_path = Keyword.get(opts, :workspace_path)
     home = prepare_agent_home!(storage_path, workspace_path || storage_path)
+    write_home_files!(home, Keyword.get(opts, :home_files, []))
+    if Keyword.get(opts, :egress), do: sweep_bridge_dirs(System.tmp_dir())
 
     {command, args} =
       confine(command, args, storage_path, workspace_path, Keyword.get(opts, :egress))
 
-    # Anywhere in the argv: a narrowed egress wraps `bwrap` in a bridge shell.
+    # ⚠️ Anywhere in the argv: a narrowed egress wraps `bwrap` in a bridge shell.
     bubblewrap? = Enum.any?([command | args], &(Path.basename(&1) == "bwrap"))
     {command, args} = redirect_stdin(command, args, storage_path, stdin_source(opts))
 
@@ -91,6 +90,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     |> Keyword.delete(:prompt)
     |> Keyword.delete(:input)
     |> Keyword.delete(:egress)
+    |> Keyword.delete(:home_files)
     |> Keyword.put_new(:cd, workspace_path || storage_path)
     |> put_cgroup_base()
     |> put_env(home, bubblewrap?)
@@ -148,9 +148,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     home
   end
 
-  # Moves `projects/` out of the home before the wipe and returns where it went,
-  # or `nil`. A rename, so large transcripts never pass through the BEAM; the
-  # stash is cleared first so a dead launch's leftovers are not carried.
   defp stash_transcripts!(home, storage_path) do
     stash = Path.join(storage_path, ".agent-home-transcripts")
     File.rm_rf!(stash)
@@ -161,7 +158,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
-  # Puts back only the `*.jsonl` transcripts, after `seed_memory!/2`, so the
+  # ⚠️ Puts back only the `*.jsonl` transcripts, after `seed_memory!/2`, so the
   # seeded `MEMORY.md` stays empty.
   defp restore_transcripts!(_home, nil), do: :ok
 
@@ -181,17 +178,42 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     :ok
   end
 
-  # The CLI's slug for a working directory (separators become dashes), taken
-  # from the child's `:cd`, never the BEAM's own cwd.
+  # ⚠️ The CLI's project slug of the child's `:cd`, never the BEAM's cwd: non-alphanumerics
+  # become dashes; past 200 it is cut and suffixed with the base-36 of the path's string hash.
   defp seed_memory!(home, cwd) do
-    slug = String.replace(cwd, ~r"[/.]", "-")
-    memory = Path.join([home, ".claude", "projects", slug, "memory"])
+    memory = Path.join([home, ".claude", "projects", project_slug(cwd), "memory"])
 
     File.mkdir_p!(memory)
     File.write!(Path.join(memory, "MEMORY.md"), "")
   end
 
-  # `:storage_path` is required and its absence raises: without it the launch
+  @slug_limit 200
+
+  defp project_slug(cwd) do
+    units =
+      for <<unit::16 <- :unicode.characters_to_binary(cwd, :utf8, {:utf16, :big})>>, do: unit
+
+    slug = for unit <- units, into: "", do: if(alnum?(unit), do: <<unit>>, else: "-")
+
+    if byte_size(slug) <= @slug_limit,
+      do: slug,
+      else: binary_part(slug, 0, @slug_limit) <> "-" <> string_hash(units)
+  end
+
+  defp alnum?(unit), do: unit in ?a..?z or unit in ?A..?Z or unit in ?0..?9
+
+  defp string_hash(units) do
+    units
+    |> Enum.reduce(0, fn unit, hash ->
+      <<signed::signed-32>> = <<hash * 31 + unit::32>>
+      signed
+    end)
+    |> abs()
+    |> Integer.to_string(36)
+    |> String.downcase()
+  end
+
+  # ⚠️ `:storage_path` is required and its absence raises: without it the launch
   # would be unconfined, silently.
   defp require_storage_path!(opts) do
     storage_path = Keyword.get(opts, :storage_path)
@@ -240,8 +262,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   with any template list, independent of the build's.
   """
   @spec expand_permit_subpaths([String.t()], String.t()) :: [String.t()]
-  # The empty case never stats anything, so the default build has no failure
-  # mode here.
   def expand_permit_subpaths([], _permit_path), do: []
 
   def expand_permit_subpaths(templates, permit_path)
@@ -318,7 +338,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
-  # The first candidate that survives both tests.
   defp choose_toolchain(candidates, uid) do
     usable =
       candidates
@@ -331,12 +350,10 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
-  # A toolchain that failed the ownership test is named, not reported as absent.
   defp refusal([refused | _rest]), do: {:error, {:writable, refused}}
   defp refusal([]), do: {:error, :no_toolchain}
 
-  # Same resolver as the grant, so both name the same directory.
-  # `resolve_executable/1` does not re-resolve a link's absolute target, so a
+  # ⚠️ `resolve_executable/1` does not re-resolve a link's absolute target, so a
   # link into `/var` or `/tmp` stays unresolved after one pass.
   defp real_path(path, hops \\ 32)
   defp real_path(path, 0), do: path
@@ -405,8 +422,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
 
     [
       permit_path: permit_path,
-      # Appended to, never replacing, the permit path (the run's own `HOME`).
-      # Each entry widens the profile by exactly itself.
       permit_extra_subpaths:
         permit_extra_subpaths(permit_path) ++
           Enum.map(extra_paths, &real_path/1) ++ toolchain_grants(permit_path, candidates)
@@ -424,7 +439,35 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   def egress_opts(nil), do: []
   def egress_opts(egress), do: [egress: egress]
 
-  # The command is already resolved and absolute here, so `exec "$@"` does no
+  # A bridge shell killed by SIGTERM skips its EXIT trap, so a cancelled narrowed
+  # launch leaves its empty socket directory. A live bridge has its socket in
+  # the directory within 2 s of making it; past this age an empty one has none.
+  @stale_bridge_dir_seconds 60
+
+  @doc """
+  Removes each empty `ex_sandbox-*` directory under `tmp_dir` older than a
+  minute: what cancelled narrowed launches left. A non-empty one, a recent one
+  or one this account may not remove is kept.
+  """
+  @spec sweep_bridge_dirs(String.t() | nil, integer()) :: :ok
+  def sweep_bridge_dirs(tmp_dir, now \\ System.os_time(:second))
+  def sweep_bridge_dirs(nil, _now), do: :ok
+
+  def sweep_bridge_dirs(tmp_dir, now) do
+    cutoff = now - @stale_bridge_dir_seconds
+
+    for dir <- Path.wildcard(Path.join(tmp_dir, "ex_sandbox-*")),
+        match?(
+          {:ok, %File.Stat{type: :directory, mtime: mtime}} when mtime < cutoff,
+          File.lstat(dir, time: :posix)
+        ) do
+      File.rmdir(dir)
+    end
+
+    :ok
+  end
+
+  # ⚠️ The command is already resolved and absolute here, so `exec "$@"` does no
   # PATH lookup the child's environment could influence.
   defp stdin_source(opts) do
     case Keyword.get(opts, :input) do
@@ -450,8 +493,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   end
 
   defp confine(command, args, storage_path, workspace_path, egress) do
-    # Resolved before the profile wraps it; afterwards the CLI is only an
-    # argument to `bwrap`/`sandbox-exec`.
     command = resolve_command(command)
 
     case ExSandbox.Hardening.Confinement.confine(
@@ -486,10 +527,8 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   `ExSandbox.Capability.check(:resource_limits)` rather than inferred from the
   OS, so this and the sandbox agree.
   """
-  # The wrapper refuses `--group` without `--controller`, and MuonTrap derives
-  # controllers from the limits, so one limit must be set for the group to
-  # exist. `pids.max` 4096 is far above any CLI tree and below a fork bomb. Not
-  # a resource policy.
+  # ⚠️ The wrapper refuses `--group` without `--controller`, and MuonTrap derives
+  # controllers from the limits, so one limit must be set for the group to exist.
   @cgroup_config %{pids_max: 4096}
 
   @spec cgroup_base() :: String.t() | nil
@@ -505,10 +544,9 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
-  # A base is usable only if its parent delegates the controllers (cgroup v2
-  # enables them per level). Answers false rather than raising: the launch
-  # proceeds without reaping, reported by `unmet_guarantees/0`, instead of
-  # failing outright.
+  # ⚠️ Usable only if the parent delegates the controllers (cgroup v2 enables
+  # them per level). Answers false rather than raising, so the launch proceeds
+  # without reaping, reported by `unmet_guarantees/0`.
   defp controllers_delegated?(base) do
     required = @cgroup_config |> Map.keys() |> Enum.map(&controller_for/1) |> Enum.uniq()
 
@@ -523,8 +561,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     Enum.all?(required, &(&1 in available))
   end
 
-  # The base directory may not exist yet; what decides the outcome is whether
-  # the parent has delegated, since that is what the leaf will inherit.
   defp parent_controllers(base) do
     Path.join(["/sys/fs/cgroup", base])
     |> Path.dirname()
@@ -560,8 +596,17 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     end
   end
 
-  # The scrub always applies; `:env` carries the caller's credentials through
+  # ⚠️ The scrub always applies; `:env` carries the caller's credentials through
   # `invocation_env/1`, which appends the scrub last so it cannot be overridden.
+  defp write_home_files!(home, files) do
+    Enum.each(files, fn {relative, content} ->
+      path = Path.join(home, relative)
+      File.mkdir_p!(Path.dirname(path))
+      File.write!(path, content)
+      File.chmod!(path, 0o600)
+    end)
+  end
+
   defp put_env(opts, home, bubblewrap?) do
     Keyword.put(
       opts,
@@ -570,7 +615,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     )
   end
 
-  # Omitted rather than nil: MuonTrap's validation raises on a nil path.
+  # ⚠️ Omitted rather than nil: MuonTrap's validation raises on a nil path.
   defp put_cgroup_base(opts) do
     case cgroup_base() do
       nil ->
@@ -612,8 +657,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     )
   end
 
-  # `nil` when a toolchain is reachable. The two failures read differently: a
-  # writable toolchain is a host to fix, not an absence.
   defp toolchain_gap({:ok, _dir}), do: nil
 
   defp toolchain_gap({:error, {:writable, dir}}) do
@@ -647,11 +690,20 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
         "descendant reaping requires cgroups and this host has none " <>
           "(`cleanup_all_children()` runs only with a cgroup path, muontrap.c). " <>
           "The wrapper signals its child's process group, so the child and " <>
-          "everything it left in that group are reaped, but a process that " <>
-          "started a session or group of its own (`setsid`, a daemon) survives " <>
-          "cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
-          "rather than a backstop (FR-011, R18)"
+          "everything it left in that group are reaped. " <> leaver_gap(:os.type())
     }
+  end
+
+  defp leaver_gap({:unix, :linux}) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "is adopted by the wrapper, a child subreaper, and reaped on cancellation; " <>
+      "one that outlives a child which exited on its own is not swept (FR-011, R18)"
+  end
+
+  defp leaver_gap(_os) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "survives cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
+      "rather than a backstop (FR-011, R18)"
   end
 
   @doc """
@@ -671,14 +723,13 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     with {:connected, _pid} <- Port.info(port, :connected) do
       os_pid = os_pid(port)
 
-      # `Port.close/1` can block, so it runs in an abandonable task: a wedged
+      # ⚠️ `Port.close/1` can block, so it runs in an abandonable task: a wedged
       # wrapper must not hang the cancellation.
       closer =
         Task.async(fn ->
           try do
             Port.close(port)
           rescue
-            # Already closed is already the state we wanted.
             ArgumentError -> :ok
           end
         end)
@@ -696,7 +747,6 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     :ok
   end
 
-  # The wrapper's OS pid, taken before the close; `nil` if the port is gone.
   defp os_pid(port) do
     case Port.info(port, :os_pid) do
       {:os_pid, pid} -> pid
@@ -707,12 +757,11 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   defp kill_os_process(nil), do: :ok
 
   defp kill_os_process(os_pid) do
-    # Last resort. Without cgroups the harness's children survive this; see
+    # ⚠️ Last resort. Without cgroups the harness's children survive this; see
     # `unmet_guarantees/0`.
     System.cmd("kill", ["-KILL", to_string(os_pid)], stderr_to_stdout: true)
     :ok
   rescue
-    # A pid that exited between the lookup and the signal is success.
     _ -> :ok
   end
 end

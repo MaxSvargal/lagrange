@@ -4,8 +4,9 @@ defmodule Lagrange.Tenancy.TelemetryTest do
   the tenant it acted on, and every scope refusal names its reason (002 T028,
   SC-009, FR-024, Principle VII).
   """
-  # Sync: node_global -- attaches telemetry handlers that see every process's events.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
+
+  import LagrangeTestKit.Events, only: [listen: 1, assert_event: 2]
 
   alias Lagrange.Scope
   alias Lagrange.Tenancy
@@ -17,19 +18,7 @@ defmodule Lagrange.Tenancy.TelemetryTest do
   @events Telemetry.events()
 
   setup do
-    test_pid = self()
-    handler_id = "telemetry-test-#{System.unique_integer([:positive])}"
-
-    :telemetry.attach_many(
-      handler_id,
-      @events,
-      fn event, measurements, metadata, _ ->
-        send(test_pid, {:telemetry, event, measurements, metadata})
-      end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach(handler_id) end)
+    listen(@events)
 
     %{admin: Generators.Accounts.platform_admin()}
   end
@@ -40,8 +29,8 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       {:ok, tenant} =
         Tenancy.provision_tenant("tel-#{System.unique_integer([:positive])}", actor: admin)
 
-      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _,
-                      %{event: :provisioned, tenant_id: tenant_id}}
+      {_measurements, %{tenant_id: tenant_id}} =
+        assert_event([:lagrange, :tenancy, :transitioned], %{event: :provisioned, tenant_id: _})
 
       assert tenant_id == tenant.id
     end
@@ -50,16 +39,16 @@ defmodule Lagrange.Tenancy.TelemetryTest do
     test "each transition emits its own event", %{admin: admin} do
       tenant = Ash.Generator.generate(Generators.Tenancy.tenant())
       {:ok, tenant} = Tenancy.activate_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :activated}}
+      assert_event([:lagrange, :tenancy, :transitioned], %{event: :activated})
 
       {:ok, tenant} = Tenancy.suspend_tenant(tenant, "reason", actor: admin)
-      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :suspended}}
+      assert_event([:lagrange, :tenancy, :transitioned], %{event: :suspended})
 
       {:ok, tenant} = Tenancy.resume_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :resumed}}
+      assert_event([:lagrange, :tenancy, :transitioned], %{event: :resumed})
 
       {:ok, _} = Tenancy.offboard_tenant(tenant, actor: admin)
-      assert_receive {:telemetry, [:lagrange, :tenancy, :transitioned], _, %{event: :offboarding}}
+      assert_event([:lagrange, :tenancy, :transitioned], %{event: :offboarding})
     end
   end
 
@@ -69,8 +58,8 @@ defmodule Lagrange.Tenancy.TelemetryTest do
       tenant = Generators.Tenancy.active_tenant()
       {:ok, _scope} = Scope.for_tenant(tenant)
 
-      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :built], _,
-                      %{tenant_id: tenant_id}}
+      {_measurements, %{tenant_id: tenant_id}} =
+        assert_event([:lagrange, :tenancy, :scope, :built], %{tenant_id: _})
 
       assert tenant_id == tenant.id
     end
@@ -82,16 +71,18 @@ defmodule Lagrange.Tenancy.TelemetryTest do
 
       {:error, :tenant_suspended} = Scope.for_tenant(tenant)
 
-      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :refused], _,
-                      %{reason: :tenant_suspended, tenant_id: tenant_id}}
+      {_measurements, %{tenant_id: tenant_id}} =
+        assert_event([:lagrange, :tenancy, :scope, :refused], %{
+          reason: :tenant_suspended,
+          tenant_id: _
+        })
 
       assert tenant_id == tenant.id
 
       unknown = Ash.UUID.generate()
       {:error, :tenant_not_found} = Scope.for_tenant(unknown)
 
-      assert_receive {:telemetry, [:lagrange, :tenancy, :scope, :refused], _,
-                      %{reason: :tenant_not_found}}
+      assert_event([:lagrange, :tenancy, :scope, :refused], %{reason: :tenant_not_found})
     end
   end
 end

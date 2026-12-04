@@ -168,8 +168,8 @@ defmodule Gatehouse.Tests.RiskOrderTest do
     graph = Closure.build(root, ports: %{})
     store = Store.default(root)
 
-    # Longest first alone would start them the other way round.
-    for {test, ms} <- [{"direct", 30_000}, {"near", 50_000}, {"far", 90_000}],
+    # Longest first alone would start them the other way round; none is a long pole (`testing/FR-1360`).
+    for {test, ms} <- [{"direct", 40_000}, {"near", 50_000}, {"far", 60_000}],
         do: Store.record_duration(store, "test/#{test}_test.exs", :plain, ms)
 
     selection = Affected.selection(graph, store, graph.tests)
@@ -182,6 +182,24 @@ defmodule Gatehouse.Tests.RiskOrderTest do
 
     assert root |> started(selection) |> Enum.map(&Enum.at(elem(&1, 2), -1)) ==
              ~w(test/direct_test.exs test/near_test.exs test/far_test.exs)
+  end
+
+  test "the changed files are taken against the base the project names", %{tmp_dir: dir} do
+    root = project!(dir, %{"lib/a.ex" => module("A"), "lib/b.ex" => module("B")})
+    File.write!(Path.join(root, "lib/a.ex"), module("A", ":changed"))
+    settings = String.replace_prefix(@settings, "[", "[base: \"trunk\", ")
+    File.write!(Path.join(root, ".gatehouse.exs"), settings)
+
+    for args <- [
+          ~w(add -A),
+          ~w(-c user.email=t@t -c user.name=t commit -q -m trunk),
+          ~w(branch trunk)
+        ],
+        do: {_, 0} = System.cmd("git", args, cd: root)
+
+    File.write!(Path.join(root, "lib/b.ex"), module("B", ":changed"))
+
+    assert root |> Risk.changed() |> Enum.map(&Path.basename/1) == ["b.ex"]
   end
 
   # A lane runner in its own BEAM at one lane at a time, one script lane per

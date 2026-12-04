@@ -16,7 +16,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
   REF (`verification/FR-1180`). Each `--json` line holds the step's `name`, its `status`, its
   `findings` (`file`, `line`, `message`, read from the step's message), the step's `fix` and its
   `owner`, `agent` or `person`, who clears its red (`gates/FR-035`); a step the memory hold turns
-  red prints a second line. A step that ended `environment` adds its `kind` (`disk`, `read-only`, `docker` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
+  red prints a second line. A step that ended `environment` adds its `kind` (`disk`, `read-only`, `docker`, `deps` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
 
   `--tree SHA` judges the staged tree SHA for the `pre-commit` hook (`testing/FR-1344`,
   `Gatehouse.CommitGate`): a verdict that stands on it decides, else the steps run in the checkout
@@ -116,7 +116,6 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  # The captures of `regex` on `line` when the file they name can be a path.
   defp located(regex, line) do
     case Regex.named_captures(regex, line) do
       %{"file" => file} = captures -> if path?(file), do: captures
@@ -124,8 +123,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
     end
   end
 
-  # A path holds a letter, and leading dots only as `./` or `../`: a log
-  # timestamp (`07:55:11.819`) holds no letter, and ExUnit's progress dots
-  # glued to test output (`...environment: broken`) are no path.
+  # ⚠️ A log timestamp (`07:55:11.819`) holds no letter, and ExUnit's progress dots glued
+  # to test output (`...environment: broken`) are no path.
   defp path?(file), do: file =~ ~r/[A-Za-z]/ and not (file =~ ~r/\A\.\.(?!\/)/)
 end

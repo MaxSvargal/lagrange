@@ -31,7 +31,6 @@ defmodule Gatehouse.OpenSpec.IdNext do
     end
   end
 
-  # Read-only: the ids the remote holds, none when there is no remote or it does not answer.
   defp listed(root) do
     with remote when remote != nil <- IdClaims.remote(root),
          {:ok, ids} <- IdClaims.list(root, remote) do
@@ -49,8 +48,8 @@ defmodule Gatehouse.OpenSpec.IdNext do
   @spec reserve(String.t(), pos_integer(), Path.t(), String.t()) ::
           {:ok, [String.t()]} | {:error, String.t()}
   def reserve(capability, count, root \\ File.cwd!(), dir \\ "openspec") do
-    # The tree is read before the lock, so the lock is held only for the
-    # reservation file and the remote claims.
+    # ⚠️ The tree is read before the lock, so the lock is held only for the reservation file
+    # and the remote claims.
     with {:ok, taken} <- taken(capability, root, dir) do
       remote = IdClaims.remote(root)
       branch = IdReservations.branch(root)
@@ -92,8 +91,6 @@ defmodule Gatehouse.OpenSpec.IdNext do
     end
   end
 
-  # The claims on the remote as rows, after releasing those the base
-  # declares; `:local` when there is no remote or it does not answer.
   defp remote_claims(nil, _root, _dir), do: :local
 
   defp remote_claims(remote, root, dir) do

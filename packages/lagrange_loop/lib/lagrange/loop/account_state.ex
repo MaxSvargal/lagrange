@@ -22,15 +22,19 @@ defmodule Lagrange.Loop.AccountState do
   @doc """
   The sign-in of a pool account read from its directory: `:ok`,
   `{:no_sign_in, why}`, or `:unknown` for a directory the CLI never ran in,
-  the default account, and an account whose turns run as another Unix user,
+  the default account or a profile row that runs the default sign-in
+  (no `dir:`), and an account whose turns run as another Unix user,
   whose directory this account cannot read.
   """
   @spec sign_in(map()) :: :ok | {:no_sign_in, String.t()} | :unknown
   def sign_in(%{user: user}) when is_binary(user), do: :unknown
   def sign_in(%{slots: nil}), do: :unknown
 
-  def sign_in(%{dir: dir}) do
+  def sign_in(%{dir: dir} = account) do
     cond do
+      {"CLAUDE_CONFIG_DIR", false} in Map.get(account, :env, []) ->
+        :unknown
+
       File.exists?(Path.join(dir, @credentials)) ->
         :ok
 

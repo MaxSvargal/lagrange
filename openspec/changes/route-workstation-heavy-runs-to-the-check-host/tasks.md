@@ -1,6 +1,6 @@
 ## 1. Install
 
-- [ ] 1.1 Write `testing/FR-1512/S1` and `S2` first in `packages/gatehouse/test/gatehouse/seat_fleet_test.exs` with the seat runner override; red on the base, which writes no seats. Then add the fleet step of design D1 to `Gatehouse.Seat.install/2` and its line to `mix gatehouse.seat.install`. Oracle: replacing the file instead of merging drops `mine` and fails S2. {tokens: 30000}
+- [ ] 1.1 Write `testing/FR-1540/S1` and `S2` first in `packages/gatehouse/test/gatehouse/seat_fleet_test.exs` with the seat runner override; red on the base, which writes no seats. Then add the fleet step of design D1 to `Gatehouse.Seat.install/2` and its line to `mix gatehouse.seat.install`. Oracle: replacing the file instead of merging drops `mine` and fails S2. {tokens: 30000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/seat_fleet_test.exs` green.
 
 ## 2. Route and verdict
@@ -13,4 +13,4 @@
 ## 3. Gates and the real host
 
 - [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-workstation-heavy-runs-to-the-check-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
-- [ ] 3.2 {person: a run on the workstation} After 3.1, run `mix gatehouse.seat.install`, then a prepush while the Mac is loaded; record MEASURED in `docs/agents/measurements.md`: route line, seat, wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 to 2.2}
+- [ ] 3.2 {person: person/001-after-3-1-run-mix-gatehouse.md} After 3.1, run `mix gatehouse.seat.install`, then a prepush while the Mac is loaded; record MEASURED in `docs/agents/measurements.md`: route line, seat, wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 to 2.2}

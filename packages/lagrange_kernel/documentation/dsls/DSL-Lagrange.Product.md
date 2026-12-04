@@ -95,6 +95,7 @@ end
 |------|------|---------|------|
 | [`methods`](#sign_in-methods){: #sign_in-methods } | `list(:password \| :passkey \| :magic_link)` | `[:password, :passkey]` | The sign-in methods offered; the rest answer as unknown paths and refuse. `:magic_link` is accepted and ignored: the platform has no magic-link sign-in. |
 | [`registration`](#sign_in-registration){: #sign_in-registration } | `:open \| :invitation` | `:open` | `:invitation` admits only a person a pending invitation names. |
+| [`address_limit`](#sign_in-address_limit){: #sign_in-address_limit } | `keyword` |  | Sign-in attempts one address takes within `minutes` (at most 60), in place of the platform's 50 an hour (`accounts/FR-082`). |
 
 
 

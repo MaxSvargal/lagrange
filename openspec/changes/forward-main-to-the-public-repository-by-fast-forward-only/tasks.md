@@ -1,6 +1,8 @@
 ## 1. The forward (target: no forced update of public main)
 
-- [ ] 1.1 Write first `packages/lagrange_host/test/loop_host_forward_fast_forward_test.exs` for `deployment/FR-1524/S1`, `S2` and `S3`, rendering `templates/post-receive.j2` for a Lagrange and a RESHER row and running it against two bare repositories; S2 and S3 are red on the base, whose refspec forces every head. Then change the push refspec and the porcelain read in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2` (design D1). Verify `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_forward_fast_forward_test.exs` passes and `shellcheck` on the rendered script is green. {tokens: 30000}
+- [x] 1.1 Write first `packages/lagrange_host/test/loop_host_forward_fast_forward_test.exs` for `deployment/FR-1935/S1`, `S2` and `S3`, rendering `templates/post-receive.j2` for a Lagrange and a RESHER row and running it against two bare repositories; S2 and S3 are red on the base, whose refspec forces every head. Then change the push refspec and the porcelain read in `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2` (design D1). Verify `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_forward_fast_forward_test.exs` passes and `shellcheck` on the rendered script is green. {tokens: 30000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2:83 -- treat a refusal as ok, writing nothing refused (planned; not run)
+  Caught-by: packages/lagrange_host/test/loop_host_forward_fast_forward_test.exs deployment/FR-1935/S2 (written, not run; shellcheck not run)
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2 -- keep `+refs/heads/*` without the two exclusions
   Caught-by plan: packages/lagrange_host/test/loop_host_forward_fast_forward_test.exs -- "a public main that moved is never overwritten"
   Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2 -- a refused update writes nothing to `forward.state`
@@ -8,7 +10,11 @@
 
 ## 2. Public commits into the trunk (target: public_only_commits 0 within 24 hours)
 
-- [ ] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs` for `deployment/FR-1525/S1` to `S3` with a fixture mirror, a fixture public repository and the inbox of the loop store; red on the base, whose watch reads no public ref. Then add the public check to the watch tick through `Lagrange.Loop.Git` and `Lagrange.Loop.Inbox` (design D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/public_ahead_test.exs` passes. {after: 1.1} {tokens: 40000}
+- [x] 2.1 Write first `packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs` for `deployment/FR-1936/S1` to `S3` with a fixture mirror, a fixture public repository and the inbox of the loop store; red on the base, whose watch reads no public ref. Then add the public check to the watch tick through `Lagrange.Loop.Git` and `Lagrange.Loop.Inbox` (design D2). Verify `cd packages/lagrange_loop && mix test test/lagrange/loop/public_ahead_test.exs` passes. {after: 1.1} {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:1831 -- push the train branch at every tick (not run: operator mode)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "public commits open one item and one train branch"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex:1772 -- a failed fetch opens an item (not run: operator mode)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "a failed public fetch is recorded, not an item"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- push the train branch at every tick
   Caught-by plan: packages/lagrange_loop/test/lagrange/loop/public_ahead_test.exs -- "public commits open one item and one train branch"
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- a failed fetch opens an item

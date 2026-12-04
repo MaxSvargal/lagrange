@@ -1,5 +1,6 @@
-# protects: testing/FR-1306 - sobelow and packages compile alone end at
-# once and count as passed earlier when every project passed on its hash.
+# protects: testing/FR-1306 - sobelow and the starter end at once and count
+# as passed earlier when every project passed on its hash; the compile alone
+# is boundary.packages' (testing/FR-1363), which then starts no process.
 defmodule Ops.Gates.StaticPassedEarlierTest do
   # The pass store and `GATEHOUSE_ALL` are shared by the VM.
   use ExUnit.Case, async: false
@@ -26,7 +27,7 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
     write(root, "packages/#{name}/mix.exs", """
     defmodule #{Macro.camelize(name)}.MixProject do
       use Mix.Project
-      def project, do: [app: :#{name}, version: "0.0.0", deps: [#{deps}]]
+      def project, do: [app: :#{name}, version: "0.0.0", compilers: [:boundary | Mix.compilers()], deps: [#{deps}]]
     end
     """)
 
@@ -38,7 +39,7 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
     File.write!(Path.join(root, path), text)
   end
 
-  # The two steps as the prepush runs them, over fake tools that report
+  # The steps as the prepush runs them, over fake tools that report
   # each process they would start.
   defp steps(root) do
     test = self()
@@ -61,15 +62,14 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
     [
       %{Gatehouse.Steps.step(:sobelow) | run: &Gatehouse.Sobelow.run(&1, root, scan)},
       %Gatehouse.Step{
-        name: "packages compile alone",
-        run: fn _argv ->
-          Runs.packages_compile_alone(root,
-            packages: ~w(r k s),
-            starter_packages: ~w(r k),
-            compile: compile,
-            starter: starter
-          )
-        end,
+        name: "boundary.packages",
+        run: fn argv -> Runs.boundary_packages(argv, root, compile: compile) end,
+        fix: nil
+      },
+      %Gatehouse.Step{
+        name: "starter",
+        run: fn _argv -> Runs.starter(root, packages: ~w(r k), check: starter) end,
+        needs: ["boundary.packages"],
         fix: nil
       }
     ]
@@ -92,10 +92,11 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
     do: summary |> String.split("\n") |> Enum.find(&String.starts_with?(String.trim(&1), name))
 
   @tag scenario: "testing/FR-1306/S1"
-  test "an unchanged package tree passes both steps earlier", %{tmp_dir: root} do
+  test "an unchanged package tree passes sobelow and the starter earlier", %{tmp_dir: root} do
     {first, _summary, started} = gate(root)
     assert first["sobelow"].status == :ok
-    assert first["packages compile alone"].status == :ok
+    assert first["boundary.packages"].status == :ok
+    assert first["starter"].status == :ok
     assert "starter" in started
 
     write(root, "README.md", "# fixture, edited\n")
@@ -103,7 +104,7 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
 
     assert started == []
 
-    for name <- ["sobelow", "packages compile alone"] do
+    for name <- ["sobelow", "starter"] do
       assert results[name].status == :earlier
       assert results[name].seconds < 5
       assert row(summary, name) =~ "passed earlier"
@@ -111,15 +112,20 @@ defmodule Ops.Gates.StaticPassedEarlierTest do
   end
 
   @tag scenario: "testing/FR-1306/S2"
-  test "a changed package runs in both steps, neither passed earlier", %{tmp_dir: root} do
+  test "a changed package runs in every step, none passed earlier", %{tmp_dir: root} do
     gate(root)
 
-    write(root, "packages/s/lib/s.ex", "defmodule S do\n  def changed, do: 1\nend\n")
+    write(root, "packages/r/lib/r.ex", "defmodule R do\n  def changed, do: 1\nend\n")
     {results, summary, started} = gate(root)
 
-    assert started == ["mix compile packages/s", "sobelow packages/s"]
+    assert started == [
+             "mix compile packages/k",
+             "mix compile packages/r",
+             "sobelow packages/r",
+             "starter"
+           ]
 
-    for name <- ["sobelow", "packages compile alone"] do
+    for name <- ["sobelow", "boundary.packages", "starter"] do
       assert results[name].status == :ok
       refute row(summary, name) =~ "earlier"
     end

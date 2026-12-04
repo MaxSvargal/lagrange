@@ -15,9 +15,8 @@ defmodule Lagrange.Engine.Pipeline do
   forward from the predecessor's input), and `"handoff"` (`"from"`,
   `"stage_id"`, `"output"`).
 
-  ⚠️ `constraints` and `plan` are carried, never dropped: a repairing role's
-  turn may be briefed by the judging role a hop after its own steps, and
-  needs both.
+  ⚠️ `constraints` and `plan` are carried, never dropped: a repairing role may
+  be briefed by the judging role a hop after its own steps, and needs both.
 
   ⚠️ A role reads its predecessor's work through `"handoff"`, never by querying
   for the predecessor's stage, so a replayed stage sees what its attempt saw.
@@ -26,10 +25,8 @@ defmodule Lagrange.Engine.Pipeline do
 
   A blocking `after` check that failed is a repair (`Lagrange.Engine.Checks`):
   the stage the check names goes again, handed what the check carried. The
-  loop ends `:verification_exhausted`.
-
-  ⚠️ `verification_bound/0` refuses a bound that is not a positive integer,
-  ending the run `:unexpected_fault`.
+  loop ends `:verification_exhausted`; `verification_bound/0` refuses a bound
+  that is not a positive integer, ending the run `:unexpected_fault`.
 
   ⚠️ `repair_input/2` adds `"prior"`, the repairing role's previous output read
   off the failed stage's recorded input; without it the repair works on code it
@@ -388,10 +385,8 @@ defmodule Lagrange.Engine.Pipeline do
   failure is one edit away from continuing past one.
   """
   @spec after_stage(Run.t(), Engine.Stage.t()) :: next()
-  # A role does what its row in the run's pipeline says, and there is no
-  # per-role clause left down here to disagree with it. A declared gate wins
-  # over a handoff -- the two stages that park on one say so in the table, with
-  # the reasons -- and a stage whose `next:` is not another role ends the run.
+  # A role does what its row in the run's pipeline says. A declared gate wins
+  # over a handoff, and a stage whose `next:` is not another role ends the run.
   def after_stage(%Run{} = run, %Engine.Stage{} = finished) do
     case stage_at(run, finished) do
       %Stage{asks: asks} = row when not is_nil(asks) ->
@@ -628,6 +623,50 @@ defmodule Lagrange.Engine.Pipeline do
     end
   end
 
+  @doc """
+  Whether the configured `continuation_probe` reports `run`'s application
+  down (`agents/FR-1950`):
+
+      config :lagrange_engine, Lagrange.Engine.Pipeline, continuation_probe: MyApp.Probe
+
+  names a module implementing `Lagrange.Engine.ContinuationProbe`. `false`
+  with no probe, and when the probe raises or answers anything but `true`.
+  """
+  @spec app_down?(term()) :: boolean()
+  def app_down?(run) do
+    case Keyword.get(settings(), :continuation_probe) do
+      nil -> false
+      probe -> probe.app_down?(run) == true
+    end
+  rescue
+    _ -> false
+  end
+
+  @doc """
+  The delay in ms before continuation `n` (1 for the first): the
+  `continuation_delay_ms` setting doubled per earlier continuation and capped
+  by `continuation_delay_cap_ms`; 0 when no delay is set (`agents/FR-1950`).
+  """
+  @spec continuation_delay_ms(pos_integer()) :: non_neg_integer()
+  def continuation_delay_ms(n) do
+    env = settings()
+
+    case Keyword.get(env, :continuation_delay_ms, 0) do
+      first when is_integer(first) and first > 0 ->
+        delay = first * Integer.pow(2, max(n - 1, 0))
+
+        case Keyword.get(env, :continuation_delay_cap_ms) do
+          cap when is_integer(cap) and cap >= 0 -> min(delay, cap)
+          _ -> delay
+        end
+
+      _ ->
+        0
+    end
+  end
+
+  defp settings, do: Lagrange.Config.get_env(:lagrange_engine, __MODULE__, [])
+
   # --- internals -------------------------------------------------------------
 
   # The round trip is counted on the failed stage's attempt, which is the same
@@ -720,6 +759,20 @@ defmodule Lagrange.Engine.Pipeline do
 
   def fresh_bound(input, _gate), do: input
 
+  # `input` of `stage`, relaunched by a person resuming it, with every round
+  # counted before it forgiven, so the step starts a fresh bound
+  # (`engine/FR-561`).
+  @doc false
+  @spec resumed_bound(map(), Engine.Stage.t()) :: map()
+  def resumed_bound(input, %Engine.Stage{attempt: attempt} = stage) do
+    healed = Map.get(healed_round_trips(stage), "healed_round_trips", 0)
+
+    case attempt - 1 - healed - escalated_rounds(stage) do
+      rounds when rounds > 0 -> Map.put(input, "forgiven_rounds", rounds)
+      _none -> input
+    end
+  end
+
   defp forgiven_rounds(%Engine.Stage{input: %{"forgiven_rounds" => rounds}})
        when is_integer(rounds),
        do: rounds
@@ -801,15 +854,13 @@ defmodule Lagrange.Engine.Pipeline do
   defp escalated_rounds(%Engine.Stage{}), do: 0
 
   # `004-FR-069`: a round trip spent healing a failure a PERSON's edit caused is
-  # given back by lowering the number the bound is measured against. `attempt`
-  # still increments, since `Engine.Stage`'s `:one_attempt_per_role` identity would
+  # given back by lowering the number the bound is measured against, at most
+  # once per run, or healing every failure would remove the bound. `attempt`
+  # still increments: `Engine.Stage`'s `:one_attempt_per_role` identity would
   # reject a repair on the same number.
   #
   # ⚠️ Attribution reads the workspace history (`Workspace.person_ranges/2`),
   # never the verifier's prose, which the model could word either way.
-  #
-  # ⚠️ At most once per run: a person's edit stays for the whole run, so healing
-  # every failure would remove the Coder-Verifier loop's bound entirely.
   defp healed(run, %Engine.Stage{} = stage) do
     already = Map.get(healed_round_trips(stage), "healed_round_trips", 0)
 
@@ -831,7 +882,7 @@ defmodule Lagrange.Engine.Pipeline do
 
   defp person_lines?(root, path) do
     match?({:ok, [_ | _]}, Workspace.person_ranges(root, path)) and
-      match?({:ok, _contents}, File.read(Path.join(root, path)))
+      match?({:ok, _contents}, Workspace.read(Path.join(root, path)))
   end
 
   defp put_healed(input, 0), do: input

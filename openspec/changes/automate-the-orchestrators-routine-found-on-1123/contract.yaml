@@ -70,12 +70,12 @@ scenarios:
   - id: coding-loop/FR-769/S4
     test: test/lagrange/loop/turn_limit_step_test.exs
     app: lagrange_loop
-  - id: verification/FR-1395/S1
+  - id: verification/FR-1429/S1
     test: test/gatehouse/open_spec/approved_edit_guard_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1395/S2
+  - id: verification/FR-1429/S2
     test: test/gatehouse/open_spec/approved_edit_guard_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-1395/S3
+  - id: verification/FR-1429/S3
     test: test/gatehouse/open_spec/approved_edit_guard_test.exs
     app: gatehouse_openspec

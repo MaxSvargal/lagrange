@@ -20,7 +20,7 @@ defmodule Gatehouse.Handback do
   """
   @moduledoc tier: :public
 
-  alias Gatehouse.{Base, Config, Gates, PackageSurface, Verdicts}
+  alias Gatehouse.{Base, Config, Gates, LaneReport, PackageSurface, Verdicts}
   alias Gatehouse.Handback.{Checks, Host, Report, Slot}
   alias Gatehouse.HeavyRun.Remote
   alias Gatehouse.Tests.{Lanes, Repeat}
@@ -33,7 +33,7 @@ defmodule Gatehouse.Handback do
   Hands back the lane at `root`. `base:` the ref to merge (`Gatehouse.Base`
   by default), `command:` the checks' argv, `renumber:` a
   `(merged, root, base -> :ok | {:renumbered, text} | {:error, text})`,
-  `repeat:` a `(merged, dirs, base -> :ok | {:error, text})` run over the
+  `repeat:` a `(merged, dirs, base -> :ok | {:ok, base_flakes} | {:error, text})` run over the
   packages whose test files the lane changed, `cmd:` an
   `(argv, dir, env -> {output, status})` that runs the checks.
 
@@ -98,9 +98,8 @@ defmodule Gatehouse.Handback do
     end
   end
 
-  # A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`);
-  # without it the trial's checks fail later on a missing directory. Any
-  # other `package.json` may have nothing to install.
+  # ⚠️ A lane's setup installs `assets/node_modules` (`mix gatehouse.lane.new`); without it
+  # the trial's checks fail later on a missing directory.
   @installed ["assets"]
 
   defp installed(root) do
@@ -285,8 +284,15 @@ defmodule Gatehouse.Handback do
     run = Keyword.get(opts, :repeat, &repeat_packages/3)
 
     case run.(dir, tested(root, head, base), base) do
-      :ok -> {"", []}
-      {:error, text} -> {text, [%{"step" => "package_repeat", "finding" => first_line(text)}]}
+      :ok ->
+        {"", []}
+
+      {:ok, flakes} ->
+        for flake <- flakes, do: LaneReport.note(root, "base-finding", Repeat.base_line(flake))
+        {"", []}
+
+      {:error, text} ->
+        {text, [%{"step" => "package_repeat", "finding" => first_line(text)}]}
     end
   end
 
@@ -314,9 +320,14 @@ defmodule Gatehouse.Handback do
       if function_exported?(table, :suite_env, 1), do: table.suite_env(package), else: []
     end
 
-    dirs
-    |> Enum.group_by(env)
-    |> Enum.each(fn {env, group} -> Repeat.packages(dir, group, @seeds, base: base, env: env) end)
+    flakes =
+      dirs
+      |> Enum.group_by(env)
+      |> Enum.flat_map(fn {env, group} ->
+        Repeat.packages(dir, group, @seeds, base: base, env: env)
+      end)
+
+    if flakes == [], do: :ok, else: {:ok, flakes}
   rescue
     error in Mix.Error -> {:error, error.message}
   end
@@ -337,11 +348,23 @@ defmodule Gatehouse.Handback do
 
       {host, path} when is_binary(host) and is_binary(path) ->
         remote = Keyword.get(section, :remote, "server")
-        {:ok, %{host: host, path: path, remote: remote, fast: Keyword.get(section, :fast, @fast)}}
+        fast = Keyword.get(section, :fast, @fast)
+        {:ok, %{host: ssh_target(root, host), path: path, remote: remote, fast: fast}}
 
       _other ->
         {:error,
          "hand-back: `handback: [host:]` in .gatehouse.exs needs `path:`, the host's prepush checkout"}
+    end
+  end
+
+  defp ssh_target(root, host) do
+    case Gatehouse.Hosts.target(root, host) do
+      {:ok, ssh} ->
+        ssh
+
+      {:unknown, line} ->
+        unless Gatehouse.Hosts.address?(host), do: Mix.shell().info("hand-back: " <> line)
+        host
     end
   end
 
@@ -363,15 +386,12 @@ defmodule Gatehouse.Handback do
     Mix.shell().info("hand-back: heavy tiers left to #{host.host}: #{named}")
   end
 
-  # The prepush steps the precommit gate does not run.
   defp heavy_tiers(root) do
     config = Config.read(root)
     fast = MapSet.new(Gates.steps(:precommit, config), & &1.name)
     for step <- Gates.steps(:prepush, config), step.name not in fast, do: step.name
   end
 
-  # Each failed step of a `--json` run with its first finding; else the
-  # command's first line that reads as a failure.
   defp failed(out, command) do
     steps =
       for line <- String.split(out, "\n"),
@@ -397,7 +417,6 @@ defmodule Gatehouse.Handback do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-@tail) |> Enum.join("\n")
 
-  # The lane's build but the hand-back's own slot in it.
   defp clone_build(from, to) do
     File.mkdir_p!(to)
 

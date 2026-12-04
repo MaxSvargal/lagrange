@@ -4,7 +4,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   design D2 of `keep-one-train-in-flight`): `due?/3` is the settle window and
   the maximum wait, `pick/2` takes at most `land: [max_lanes:]` entries,
   approvals first, `form/3` merges them in queue order onto the base in a
-  throwaway worktree, and `drain/3` proves and lands a queue train by train.
+  throwaway worktree, `drain/3` proves and lands a queue train by train, and
+  `keep/4` keeps a flight whose base moved by paths it does not touch
+  (`coding-loop/FR-1890`).
 
   An entry whose `"priority"` is `"urgent"` (`coding-loop/FR-1966`) is due at
   once, and while one is queued a train holds urgent entries only. The check
@@ -16,7 +18,7 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.Land.{Split, Steps}
+  alias Gatehouse.OpenSpec.Land.{Split, Steps, Store}
 
   @defaults %{
     settle_s: 300,
@@ -25,7 +27,8 @@ defmodule Gatehouse.OpenSpec.Land.Train do
     train_refs: ["land/", "train/"],
     check: :full,
     prove: :before,
-    base_red: :rerun
+    base_red: :rerun,
+    keep_flight: true
   }
 
   @choices %{check: [:full, :affected], prove: [:before, :after], base_red: [:rerun, :land]}
@@ -37,7 +40,8 @@ defmodule Gatehouse.OpenSpec.Land.Train do
           train_refs: [String.t()],
           check: :full | :affected,
           prove: :before | :after,
-          base_red: :rerun | :land
+          base_red: :rerun | :land,
+          keep_flight: boolean()
         }
 
   @doc """
@@ -74,8 +78,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
         )
   end
 
+  defp check(:keep_flight, value) when is_boolean(value), do: value
+  defp check(:keep_flight, value), do: refuse(:keep_flight, value)
+
   defp check(_key, value) when is_integer(value) and value > 0, do: value
   defp check(key, value), do: refuse(key, value)
+
+  defp refuse(:keep_flight, value),
+    do: raise(ArgumentError, "land: [keep_flight:] must be true or false, got #{inspect(value)}")
 
   defp refuse(:train_refs, value),
     do:
@@ -208,6 +218,73 @@ defmodule Gatehouse.OpenSpec.Land.Train do
         {:ok, out} = Steps.git(path, ["diff", "--name-only", "--diff-filter=U"])
         Steps.git(path, ["merge", "--abort"])
         {merged, [%{entry: entry, paths: String.split(out, "\n", trim: true)} | held]}
+    end
+  end
+
+  @doc """
+  Decides a train in flight whose base moved from `old` to `new`
+  (`coding-loop/FR-1890`). When the paths `old..new` changed meet no path an
+  entry of `train.merged` changed since `old` (a rename counts by both
+  names), `new` is merged into the train's worktree and one `flight_kept`
+  row is written to the land log (`opts[:log]`, default the queue of
+  `root`): `{:kept, row}`. A shared path, a failed path read, a failed merge
+  (aborted) or `keep_flight: false` (`opts[:settings]`) give
+  `{:requeue, "base moved"}`.
+  """
+  @spec keep(Path.t(), map(), {String.t(), String.t()}, keyword()) ::
+          {:kept, map()} | {:requeue, String.t()}
+  def keep(root, %{worktree: path, branch: branch, merged: merged}, {old, new}, opts \\ []) do
+    settings = opts[:settings] || settings(root)
+
+    with true <- settings.keep_flight,
+         {:ok, hotfix} <- changed(root, [old, new]),
+         {:ok, train} <- entry_paths(root, old, merged),
+         true <- MapSet.disjoint?(hotfix, train),
+         :ok <- merge_base(path, branch, new) do
+      row = %{
+        "outcome" => "flight_kept",
+        "branch" => branch,
+        "old_base" => old,
+        "new_base" => new,
+        "entries" => Enum.map(merged, & &1["branch"]),
+        "time" =>
+          (opts[:now] || DateTime.utc_now())
+          |> DateTime.truncate(:second)
+          |> DateTime.to_iso8601()
+      }
+
+      Store.log(opts[:log] || Store.dir(root), row)
+      {:kept, row}
+    else
+      _ -> {:requeue, "base moved"}
+    end
+  end
+
+  defp entry_paths(root, old, merged) do
+    Enum.reduce_while(merged, {:ok, MapSet.new()}, fn entry, {:ok, acc} ->
+      case changed(root, [old <> "..." <> entry["head"]]) do
+        {:ok, paths} -> {:cont, {:ok, MapSet.union(acc, paths)}}
+        error -> {:halt, error}
+      end
+    end)
+  end
+
+  defp changed(root, range) do
+    with {:ok, out} <- Steps.git(root, ["diff", "--name-only", "--no-renames" | range]) do
+      {:ok, out |> String.split("\n", trim: true) |> MapSet.new()}
+    end
+  end
+
+  defp merge_base(path, branch, new) do
+    message = "Merge the moved base #{String.slice(new, 0, 12)} into #{branch}"
+
+    case Steps.git(path, ["merge", "-q", "--no-ff", "--no-edit", "-m", message, new]) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _} ->
+        Steps.git(path, ["merge", "--abort"])
+        :failed
     end
   end
 

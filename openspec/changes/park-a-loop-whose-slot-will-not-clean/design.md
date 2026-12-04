@@ -1,6 +1,6 @@
 ## Context
 
-A loop on a pooled host takes a warm slot at its start (`coding-loop/FR-447`). `Slot.switch/3` resets, switches, cleans and checks the slot (`packages/lagrange_loop/lib/lagrange/loop/slot.ex:156-168`); any failed git step comes back as `{:error, {STATUS, OUTPUT}}`, and a slot whose status is not clean as `{:error, {:dirty, STATUS}}`. `Runner.place/6` handles `:ok`, `{:ok, slot}` and `{:error, :slot_timeout}`, and reads every other result as `{:ok, slot}` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:285`).
+A loop on a pooled host takes a warm slot at its start (`coding-loop/FR-447`). `Slot.switch/3` resets, switches, cleans and checks the slot (`packages/lagrange_loop/lib/lagrange/loop/slot.ex:156-168`); any failed git step comes back as `{:error, {STATUS, OUTPUT}}`, and a slot whose status is not clean as `{:error, {:dirty, STATUS}}`. `Runner.place/6` handles `:ok`, `{:ok, slot}` and `{:error, :slot_timeout}`, and reads every other result as `{:ok, slot}` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:286`).
 
 ## Evidence
 
@@ -11,13 +11,13 @@ MEASURED 2026-11-24 on 130.17.17.61, as dev2, on Lagrange main 526adf831:
 - 58 logs under `/home/dev1/loops/logs` and `/home/dev1/loops/_loop/gates` name an `.collections` path of a loop checkout, for example lines 86 and 95 of /home/dev1/loops/logs/prepush-a1962e3d.log (`Installing 'community.general:10.7.0' to '/home/dev1/loops/_loop/worktrees/lagrange/54dd31de/packages/lagrange_host/priv/ansible/.collections.2523261-21906/...'`).
 - On 2026-11-22 the evidence of `run-loop-turns-as-the-worktree-owner-and-add-a-loop-operator` counted 227 896 files under loop worktrees owned by `dev2` in directories `dev1` owns.
 - Every result of `Worktree.create/5` that is neither `:ok` nor `{:ok, path}` crashes `place/6`: `{:error, {1, _}}` from `git clean`, `git reset`, `git switch` or `git worktree add`, `{:error, {:dirty, _}}` from a dirty status, and `{:error, {:prepare, _, _}}` from a failed preparation (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:197`).
-- Four more reset and clean pairs raise through `Git.run!/3` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1788-1789`, `:2308-2309`, `:2673-2674`, `:3350-3351`).
+- Four more reset and clean pairs raise through `Git.run!/3` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1789-1790`, `:2308-2309`, `:2673-2674`, `:3350-3351`).
 
 ## Goals / Non-Goals
 
 **Goals:** a slot the runner cannot switch or clean ends the loop or the run as `waiting` with the git output in an event and an inbox item, and no later loop takes that slot until it switches again.
 
-**Non-Goals:** who owns the files (`deployment/FR-549` to `deployment/FR-551`); retrying a switch.
+**Non-Goals:** who owns the files (`deployment/FR-1520` to `deployment/FR-1522`); retrying a switch.
 
 ## Decisions
 

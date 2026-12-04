@@ -174,3 +174,11 @@ same share can split a pole file's tests across items
 `risk.ex`, `prediction.ex`, `settings.ex`;
 `packages/gatehouse/test/gatehouse/tests/step_queue_test.exs` and
 `risk_order_test.exs`; dev1 log `prepush-7ae68a9f.log`.
+
+Axonn on the 217 check host (tests-research-1126, axonn report, finding
+5): `affected_product` and `affected_platform` share one slot pool
+(`with_slot` in `Gatehouse.Tests.Lanes`), and the product's short items
+take it first, so the platform's machine-global items start at 541 to
+662 s in 8 of 9 runs (hosting-1125d: `[541s] affected_platform running:
+none`). pin-1124s, whose product selection was tiny, started them at 61 s.
+The cross-step pick (S6, task 2.3) is worth 540 to 600 s there (E).

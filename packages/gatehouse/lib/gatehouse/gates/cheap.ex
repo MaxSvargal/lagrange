@@ -86,8 +86,6 @@ defmodule Gatehouse.Gates.Cheap do
     end
   end
 
-  # The setting `name` (`Gatehouse.Config.env/1`), or its value in the
-  # `:cheap_env` seam a test sets, a map in which a missing name reads unset.
   defp env(name) do
     case Config.override(:cheap_env) do
       nil -> Config.env(name)

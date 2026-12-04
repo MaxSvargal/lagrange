@@ -59,7 +59,13 @@ defmodule Lagrange.Billing.CreditGrant do
       on: [:refund],
       run: Lagrange.Billing.Effects.RefundCreditPayment,
       key: &"refund-grant-#{&1.id}",
-      payload: &%{payment_ref: &1.payment_ref, amount: &1.amount, currency: &1.currency},
+      payload:
+        &%{
+          provider: &1.provider,
+          payment_ref: &1.payment_ref,
+          amount: &1.amount,
+          currency: &1.currency
+        },
       retry: 8
     )
   end
@@ -216,7 +222,6 @@ defmodule Lagrange.Billing.CreditGrant do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The admin lists and refunds every tenant's grants.
     global?(true)
   end
 end

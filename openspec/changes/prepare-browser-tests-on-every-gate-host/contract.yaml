@@ -23,8 +23,8 @@ scenarios:
     test: test/loop_host_browser_deps_test.exs
     app: lagrange_host
   - id: deployment/FR-499/S1
-    test: test/host_probe_loop_items_test.exs
+    test: test/host_probe_loop_units_test.exs
     app: lagrange_host
   - id: deployment/FR-499/S2
-    test: test/host_probe_loop_items_test.exs
+    test: test/host_probe_loop_units_test.exs
     app: lagrange_host

@@ -77,10 +77,10 @@
   Fault-injection: the repair path always resumes the session.
   Caught-by: `packages/lagrange_loop/test/lagrange/loop/repair_fresh_test.exs`.
   Blocked: the sentence of `coding-loop/FR-004` that says a repair resumes the coder's session is amended by this change; approval of this draft accepts it.
-- [ ] 7.5 Write `coding-loop/FR-226/S8` first as a plugin text test and a `handoff --check` test, then lower `context_tokens:` in the orchestrator's settings below the client's compaction size, and add the hand-off, subagent and clearing rules to the orchestrator skill. Verify S8 and `coding-loop/FR-199/S1`. Oracle: skill text that says "compact then hand off" fails the text check.
-  Fault-injection: the skill says to hand off after the compaction.
+- [x] 7.5 Write `coding-loop/FR-226/S8` first as a plugin text test, then add the subagent and clearing rules to the orchestrator skill. Verify S8 and `coding-loop/FR-199/S1`. Oracle: skill text without the subagent rule, or saying to hand off before a compaction, fails the text check.
+  Fault-injection: the skill says to hand off before a compaction.
   Caught-by: `packages/gatehouse_openspec/test/claude_plugin_compaction_test.exs`.
-  Blocked: needs `hand-the-orchestrator-to-a-fresh-session` on the tree and its SCR `001-hand-off-before-compaction-not-after` accepted.
+  Blocked: needs `hand-the-orchestrator-to-a-fresh-session` on the tree with its SCR `004-a-hand-off-replaces-the-operators-only-window` applied (this change's SCR-001).
 
 ## 8. The subagent policy
 

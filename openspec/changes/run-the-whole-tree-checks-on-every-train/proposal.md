@@ -25,7 +25,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1611`, beside `testing/FR-1374` and `testing/FR-1504`.
+- `testing`: adds `testing/FR-1611`, beside `testing/FR-1374` and `testing/FR-1532`.
 
 ## Consumers
 

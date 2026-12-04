@@ -1,0 +1,55 @@
+- name: The backup secrets
+  ansible.builtin.import_tasks: secrets.yml
+  when: lagrange_backups_enabled | bool
+  tags: [backups, backup_bucket]
+
+- name: The backup bucket and key on the local Garage
+  ansible.builtin.include_tasks:
+    file: bucket.yml
+    apply:
+      tags: [backups, backup_bucket]
+  when:
+    - lagrange_backups_enabled | bool
+    - lagrange_backup_garage_local | bool
+  tags: [backups, backup_bucket]
+
+- name: The pgBackRest stanzas, archiving and the repository check
+  ansible.builtin.include_tasks:
+    file: pgbackrest.yml
+    apply:
+      tags: [backups, backup_pgbackrest]
+  when:
+    - lagrange_backups_enabled | bool
+    - not lagrange_backup_guest | bool
+  tags: [backups, backup_pgbackrest]
+
+- name: The encrypted objects sync
+  ansible.builtin.include_tasks:
+    file: objects.yml
+    apply:
+      tags: [backups, backup_objects]
+  when: lagrange_backups_enabled | bool
+  tags: [backups, backup_objects]
+
+- name: The project files snapshots
+  ansible.builtin.include_tasks:
+    file: files.yml
+    apply:
+      tags: [backups, backup_files]
+  when: lagrange_backups_enabled | bool
+  tags: [backups, backup_files]
+
+- name: The backup slice, timers and signals
+  ansible.builtin.include_tasks:
+    file: units.yml
+    apply:
+      tags: [backups, backup_units]
+  when: lagrange_backups_enabled | bool
+  tags: [backups, backup_units]
+
+- name: The backup a deploy takes before setup
+  ansible.builtin.include_tasks:
+    file: before_setup.yml
+    apply:
+      tags: [backups, backup_units]
+  tags: [backups, backup_units]

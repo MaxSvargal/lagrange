@@ -1,7 +1,7 @@
 defmodule LagrangeHost.HostPublishedTest do
   @moduledoc """
   After a cutover the deploy requests the published hostnames (`deployment/FR-311`), refuses
-  a HEAD its origin's default branch lacks (`deployment/FR-312`), `host.eval` evaluates code
+  a HEAD its deploy remote's default branch lacks (`deployment/FR-312`), `host.eval` evaluates code
   in the serving release (`deployment/FR-313`) and `host.sites` requests and wakes the
   published sites (`deployment/FR-314`), against stubs of the host and of HTTPS.
   """
@@ -160,6 +160,41 @@ defmodule LagrangeHost.HostPublishedTest do
     end
 
     @tag scenario: "deployment/FR-311/S2"
+    test "a redirect on the same host is followed and retried through the wait; another host fails",
+         %{tmp_dir: root} do
+      product(root)
+      redirect = fn to -> {:ok, %{status: 307, headers: %{"location" => [to]}, body: ""}} end
+
+      request =
+        https(%{
+          "https://a.example/" => [redirect.("/home"), ok()],
+          "https://a.example/home" => [redirect.("http://a.example/")],
+          "http://a.example/" => [ok()]
+        })
+
+      out = capture_io(fn -> deploy(root, ["a.example"], request) end)
+      refute out =~ "fail published"
+
+      {request, calls} = counted(redirect.("/"))
+
+      {error, out} =
+        refused(fn -> deploy(root, ["a.example"], request, [], [wait: 60] ++ clock()) end)
+
+      assert error.mix == 3
+      assert out =~ "fail published:a.example no answer: redirected more than 3 times"
+      assert Agent.get(calls, & &1) == 48
+
+      {request, calls} = counted(redirect.("https://elsewhere.example/"))
+
+      {error, out} =
+        refused(fn -> deploy(root, ["a.example"], request, [], [wait: 60] ++ clock()) end)
+
+      assert error.mix == 3
+      assert out =~ "fail published:a.example answered 307"
+      assert Agent.get(calls, & &1) == 1
+    end
+
+    @tag scenario: "deployment/FR-311/S2"
     test "another 5xx and a missing answer are retried until the wait ends, then fail",
          %{tmp_dir: root} do
       product(root)
@@ -279,7 +314,7 @@ defmodule LagrangeHost.HostPublishedTest do
             unavailable: "Unavailable"
           ] do
         assert pages[page] == "<title>#{title}</title>"
-        assert cold_start =~ ~s{page("#{title}"}
+        assert cold_start =~ ~r/page\((dgettext\("cold_start", )?"#{Regex.escape(title)}"/
       end
 
       assert cold_start =~ "<title>\#{title}</title>"
@@ -356,6 +391,32 @@ defmodule LagrangeHost.HostPublishedTest do
 
       {_, 0} = git(root, ["remote", "remove", "origin"])
       capture_io(fn -> assert :ok = deploy(root, [], https(%{})) end)
+    end
+
+    @tag scenario: "deployment/FR-312/S3"
+    test "deploy_remote names the remote whose default branch is checked", %{tmp_dir: root} do
+      ci = Path.join(root, "ci.git")
+      {_, 0} = git(root, ["clone", "-q", "--bare", root, ci])
+      {_, 0} = git(root, ["remote", "add", "ci", ci])
+      config = %{release: "demo", settle: 0}
+
+      write(root, "ops/host.exs", inspect(Map.put(config, :deploy_remote, "ci")))
+      capture_io(fn -> assert :ok = deploy(root, [], https(%{})) end)
+
+      write(root, "ops/host.exs", inspect(config))
+      {error, _out} = refused(fn -> deploy(root, [], https(%{})) end)
+      assert error.message =~ ~r/HEAD \w{12} is not on origin\/main/
+    end
+
+    @tag scenario: "deployment/FR-312/S3"
+    test "a deploy_remote other than a remote name is refused", %{tmp_dir: root} do
+      for remote <- ["", :ci] do
+        write(root, "ops/host.exs", inspect(%{release: "demo", deploy_remote: remote}))
+
+        assert_raise ArgumentError, ~r/deploy_remote is #{Regex.escape(inspect(remote))}/, fn ->
+          LagrangeHost.load(root)
+        end
+      end
     end
   end
 

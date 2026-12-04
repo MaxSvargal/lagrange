@@ -10,10 +10,16 @@ defmodule Lagrange.Loop.Agent.Cli do
   a first program `locate/2` does not find ends the turn as `missing/1`
   (`coding-loop/FR-250`). Option `:home` names the account's home `locate/2`
   looks under (default the user's home).
+  Option `:silent_ms` (default 30 minutes, `nil` for none) is how long the
+  CLI may write no line before the turn stops it and returns
+  `{:error, {:agent_silent, minutes, tail}}`.
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
-  repositories; option `:sudo` names sudo. Its Mix builds go to
+  repositories; option `:sudo` names sudo. When the CLI ends, the script gives
+  every path that user owns in the worktree the worktree's group and group
+  read, write and search (`coding-loop/FR-514`), forwarding a stop to the CLI
+  while it runs. Its Mix builds go to
   `_build/as-USER` of the worktree (`MIX_BUILD_ROOT`), copied from the
   worktree's `_build/dev` and `_build/test`: a build tree another account
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
@@ -57,7 +63,21 @@ defmodule Lagrange.Loop.Agent.Cli do
         cp mix.lock "$seed"
     } 2>/dev/null
   done
-  exec "$@"
+  exec 3<&0
+  "$@" <&3 3<&- &
+  c=$!
+  trap 'kill -TERM "$c" 2>/dev/null' HUP INT TERM
+  s=0
+  while kill -0 "$c" 2>/dev/null; do
+    wait "$c"
+    s=$?
+  done
+  g=$(stat -c %G . 2>/dev/null || stat -f %Sg .)
+  me=$(id -u)
+  find . -user "$me" ! -type l -exec chgrp "$g" {} + -exec chmod g+rwX {} + 2>/dev/null
+  find . -user "$me" ! -type l \( ! -group "$g" -o ! -perm -g=rw \) -print 2>/dev/null |
+    sed "s|^|pool files: kept its mode: |" >&2
+  exit $s
   """
   @as_check ~S"""
   "$@" < /dev/null > /dev/null 2>&1
@@ -87,6 +107,8 @@ defmodule Lagrange.Loop.Agent.Cli do
     {"GIT_CONFIG_KEY_0", "safe.directory"},
     {"GIT_CONFIG_VALUE_0", "*"}
   ]
+
+  @silent_ms 30 * 60_000
 
   @not_signed_in "agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN (claude setup-token)"
 
@@ -173,7 +195,10 @@ defmodule Lagrange.Loop.Agent.Cli do
 
   defp start(request, session, command, opts) do
     prompt_file =
-      Path.join(System.tmp_dir!(), "loop-prompt-#{System.unique_integer([:positive])}")
+      Path.join(
+        System.tmp_dir!(),
+        "loop-prompt-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
 
     File.write!(prompt_file, request.prompt)
     started = System.monotonic_time(:millisecond)
@@ -194,7 +219,16 @@ defmodule Lagrange.Loop.Agent.Cli do
            ]}
         ])
 
-      {events, status, halted} = collect(port, request.on_call, [], "", false)
+      {events, status, halted} =
+        collect(
+          port,
+          {request.on_call, Map.get(request, :on_event, &Function.identity/1),
+           Keyword.get(opts, :silent_ms, @silent_ms)},
+          [],
+          "",
+          false
+        )
+
       result = Stream.result(events) || %{}
 
       turn = %{
@@ -207,6 +241,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       }
 
       cond do
+        status == :silent -> {:error, {:agent_silent, silent_minutes(opts), tail(events)}}
         Stream.not_signed_in?(events) -> {:error, @not_signed_in}
         halted or result != %{} -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
@@ -360,17 +395,20 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp value(false), do: false
   defp value(v), do: String.to_charlist(v)
 
-  defp collect(port, on_call, events, partial, halted) do
+  defp silent_minutes(opts), do: Keyword.get(opts, :silent_ms, @silent_ms) / 60_000
+
+  defp collect(port, {on_call, on_event, silent} = on, events, partial, halted) do
     receive do
       {^port, {:data, {:noeol, chunk}}} ->
-        collect(port, on_call, events, partial <> chunk, halted)
+        collect(port, on, events, partial <> chunk, halted)
 
       {^port, {:data, {:eol, chunk}}} ->
         case decode(partial <> chunk) do
           nil ->
-            collect(port, on_call, events, "", halted)
+            collect(port, on, events, "", halted)
 
           event ->
+            on_event.(event)
             events = [event | events]
 
             with {_key, %{context: context} = call} <- Stream.call(event),
@@ -378,12 +416,16 @@ defmodule Lagrange.Loop.Agent.Cli do
               stop(port)
               {Enum.reverse(events), :halted, true}
             else
-              _ -> collect(port, on_call, events, "", halted)
+              _ -> collect(port, on, events, "", halted)
             end
         end
 
       {^port, {:exit_status, status}} ->
         {Enum.reverse(events), status, halted}
+    after
+      silent || :infinity ->
+        stop(port)
+        {Enum.reverse(events), :silent, halted}
     end
   end
 

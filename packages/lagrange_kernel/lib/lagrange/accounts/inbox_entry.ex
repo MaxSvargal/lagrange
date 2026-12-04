@@ -46,6 +46,7 @@ defmodule Lagrange.Accounts.InboxEntry do
       )
 
       index([:read_at], all_tenants?: true, where: "read_at IS NOT NULL", concurrently: true)
+      index([:user_id], all_tenants?: true, concurrently: true)
     end
   end
 
@@ -58,7 +59,6 @@ defmodule Lagrange.Accounts.InboxEntry do
       forbid_if(always())
     end
 
-    # The actor's own entries in the organization the scope is bound to.
     policy action_type([:read, :update]) do
       forbid_unless(expr(tenant_id == ^context(:tenant_id)))
       authorize_if(expr(user_id == ^actor(:id)))
@@ -160,8 +160,7 @@ defmodule Lagrange.Accounts.InboxEntry do
       )
 
       primary?(true)
-      # `mark_all_read` streams its bulk update over this read, as the
-      # default read it replaced allowed.
+      # `mark_all_read` streams its bulk update over this read.
       pagination(keyset?: true, required?: false)
     end
 
@@ -221,7 +220,6 @@ defmodule Lagrange.Accounts.InboxEntry do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The prune runs over every organization.
     global?(true)
   end
 

@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.ApprovedEdits do
   @moduledoc """
   A pushed `draft/*` branch may not add, change or delete the `proposal.md`,
   `design.md` or a file under `specs/` of a change whose `.openspec.yaml` on
-  the remote's `main` reads any status but `draft` (`verification/FR-1395`),
+  the remote's `main` reads any status but `draft` (`verification/FR-1429`),
   for every actor. The pre-push hook hands the pushed draft heads in
   `GATEHOUSE_PUSH_DRAFT` and the remote in `GATEHOUSE_PUSH_REMOTE`; without
   them the check finds nothing. The status is read from the remote's `main`,

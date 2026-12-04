@@ -25,6 +25,7 @@ defmodule Lagrange.Engine.Prompt.Subject do
   alias Lagrange.Engine.Pipelines
   alias Lagrange.Engine.Prompt
   alias Lagrange.Engine.Prompt.Fragment
+  alias Lagrange.Engine.PromptSource
 
   @typedoc "One call's rules: the variables it may use, the slots it must place."
   @type call :: %{variables: [atom()], slots: [atom()]}
@@ -56,7 +57,7 @@ defmodule Lagrange.Engine.Prompt.Subject do
         []
 
       root ->
-        Enum.map(Pipelines.call(Pipelines.prompt_source(), :methods, [], []), &"#{root}.#{&1}")
+        Enum.map(PromptSource.methods(Pipelines.prompt_source()), &"#{root}.#{&1}")
     end
   end
 
@@ -183,7 +184,7 @@ defmodule Lagrange.Engine.Prompt.Subject do
   end
 
   defp method_subjects,
-    do: Pipelines.call(Pipelines.prompt_source(), :method_subjects, [], %{})
+    do: PromptSource.method_subjects(Pipelines.prompt_source())
 
-  defp product_partials, do: Pipelines.call(Pipelines.prompt_source(), :partials, [], %{})
+  defp product_partials, do: PromptSource.partials(Pipelines.prompt_source())
 end

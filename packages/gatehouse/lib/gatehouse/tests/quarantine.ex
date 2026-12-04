@@ -297,7 +297,7 @@ defmodule Gatehouse.Tests.Quarantine do
   end
 
   defp merge_base(root) do
-    case System.cmd("git", ["merge-base", "origin/main", "HEAD"],
+    case System.cmd("git", ["merge-base", Gatehouse.Base.ref(root), "HEAD"],
            cd: root,
            stderr_to_stdout: true
          ) do

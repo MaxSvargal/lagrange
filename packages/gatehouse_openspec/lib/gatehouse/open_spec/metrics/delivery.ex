@@ -3,7 +3,8 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
   The delivery figures the console reads (`verification/FR-1351` to
   `FR-1354`): the window's red gate runs by cause with the false reds
   apart, the lane setup times, the task lines rewritten after a change's
-  lane started, and the tokens per landed task by model.
+  lane started, the tokens per landed task by model, and the precommits
+  that selected every test file (`testing/FR-1594`).
   """
   @moduledoc tier: :internal
 
@@ -12,15 +13,24 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
 
   @classes %{"lost" => "lost", "env" => "environment", "load" => "overload"}
 
-  @doc "`reds`, `lane_setup`, `rewrites` and `models` for the window; `cost` its `Cost` figures."
+  @doc "`reds`, `lane_setup`, `rewrites`, `models` and `selection` for the window; `cost` its `Cost` figures."
   @spec figures(map(), map()) :: map()
   def figures(ctx, cost) do
     %{
       reds: reds(ctx),
       lane_setup: lane_setup(ctx),
       rewrites: rewrites(ctx),
-      models: models(ctx, cost)
+      models: models(ctx, cost),
+      selection: selection(ctx)
     }
+  end
+
+  defp selection(ctx) do
+    ctx.events
+    |> Metrics.in_window(ctx.window, "gate_run")
+    |> Enum.filter(&(&1["data"]["gate"] == "precommit"))
+    |> Enum.map(& &1["data"]["selected"])
+    |> Gatehouse.Tests.Affected.whole_share()
   end
 
   defp lane_setup(ctx) do
@@ -107,7 +117,6 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
     }
   end
 
-  # `greens`: the envs the same gate passed in on the same tree before.
   defp cause(run, marks, greens) do
     data = run["data"]
     failed = List.wrap(data["failed"])
@@ -122,7 +131,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Delivery do
     end
   end
 
-  # A run's tree is its steps': one record call stamps them all with one time.
+  # ⚠️ One record call stamps a run's steps with one time, so the run's tree is its steps'.
   defp trees(events) do
     for %{"kind" => "gate_step", "data" => %{"tree" => tree}} = e <- events,
         is_binary(tree),

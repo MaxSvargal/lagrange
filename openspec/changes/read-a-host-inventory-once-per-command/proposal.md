@@ -6,10 +6,10 @@ Role defaults are parsed by five private readers in three modules, and three of 
 
 - `Inventory.reserved_ports/0` (`inventory.ex:160`) and `Inventory.loop_default/1` (`:282`).
 - `LoopConnections.default/2` (`loop_connections.ex:116`), called once per budget figure (`:52-64`): up to 8 parses of a role's `defaults/main.yml` in one `check/2`, which runs on every `loop_rows/2`.
-- `LoopProbe.loop_default/1` and `role_sysctls/0` (`loop_probe.ex:97-101`).
-- Literal copies: `"/srv/git"` at `loop_probe.ex:71` and `@mirror_root` at `fleet.ex:12` (the role holds it at `roles/loop_host/defaults/main.yml:36`), and `@source_file` at `loop_probe.ex:28` (held at `:49`).
+- `LoopProbe.loop_default/1` and `role_sysctls/0` (`loop_probe.ex:94-98`).
+- Literal copies: `"/srv/git"` at `loop_probe.ex:68` and `@mirror_root` at `fleet.ex:12` (the role holds it at `roles/loop_host/defaults/main.yml:37`), and `@source_file` at `loop_probe.ex:28` (held at `:49`).
 
-A single `mix host.probe` on a loop host with one account reads the inventory at least 8 times: `host!/3` (`loop_probe.ex:60`), `loop_rows/2` (`:45`), five `loop_var/3` calls (`:68-76`), and one more `resolve/3` per account inside `Remote.read` (`packages/lagrange_host/lib/lagrange_host/remote.ex:27`). The same run parses a role's defaults file up to 11 times.
+A single `mix host.probe` on a loop host with one account reads the inventory at least 8 times: `host!/3` (`loop_probe.ex:58`), `loop_rows/2` (`:45`), five `loop_var/3` calls (`:68-76`), and one more `resolve/3` per account inside `Remote.read` (`packages/lagrange_host/lib/lagrange_host/remote.ex:27`). The same run parses a role's defaults file up to 11 times.
 
 ## What Changes
 

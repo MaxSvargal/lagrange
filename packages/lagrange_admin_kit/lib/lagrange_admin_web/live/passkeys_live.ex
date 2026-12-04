@@ -10,123 +10,105 @@ defmodule LagrangeAdminWeb.PasskeysLive do
 
   alias LagrangeAdminWeb.ScreenGuard
   alias LagrangeAdminWeb.StepUp
+  alias LagrangeWeb.Passkeys
+
+  defmodule Backend do
+    @moduledoc false
+    @behaviour LagrangeWeb.Passkeys.Backend
+
+    @impl true
+    def list(operator), do: Lagrange.Operators.my_operator_passkeys!(actor: operator)
+
+    @impl true
+    def registration(operator, exclude),
+      do: Lagrange.Operators.passkey_registration(operator, exclude)
+
+    @impl true
+    def register(operator, challenge_id, credential),
+      do: Lagrange.Operators.register_operator_passkey(challenge_id, credential, actor: operator)
+
+    @impl true
+    def rename(operator, passkey, name),
+      do: Lagrange.Operators.rename_operator_passkey(passkey, name, actor: operator)
+
+    @impl true
+    def remove(operator, passkey) do
+      case Lagrange.Operators.remove_operator_passkey(passkey, actor: operator) do
+        :ok ->
+          :ok
+
+        {:error, error} ->
+          {:error, if(last_way_in?(error), do: {:last_way_in, passkey.name}, else: error)}
+      end
+    end
+
+    defp last_way_in?(error) do
+      error
+      |> Ash.Error.to_error_class()
+      |> Map.get(:errors, [])
+      |> Enum.any?(&(Map.get(&1, :message) == "is the operator's only way to sign in"))
+    end
+  end
 
   @impl true
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(page_title: "Passkeys", status: nil, can_add?: true, confirming: nil)
-     |> load()}
+     |> assign(:page_title, "Passkeys")
+     |> Passkeys.mount(Backend)}
   end
-
-  defp load(socket) do
-    assign(
-      socket,
-      :passkeys,
-      Lagrange.Operators.my_operator_passkeys!(actor: socket.assigns.current_user)
-    )
-  end
-
-  defp find(socket, id), do: Enum.find(socket.assigns.passkeys, &(&1.id == id))
 
   @impl true
   def handle_event("add", params, socket) do
-    if StepUp.fresh?(socket.assigns.current_user) do
-      exclude = Enum.map(socket.assigns.passkeys, & &1.credential_id)
-
-      case Lagrange.Operators.passkey_registration(socket.assigns.current_user, exclude) do
-        {:ok, options} ->
-          {:noreply, socket |> assign(:status, nil) |> push_event("passkey:create", options)}
-
-        {:error, _reason} ->
-          {:noreply, assign(socket, :status, "Passkeys are not available on this deployment.")}
-      end
-    else
-      {:noreply, ScreenGuard.ask_step_up(socket, "add", params)}
-    end
+    if StepUp.fresh?(socket.assigns.current_user),
+      do: Passkeys.handle_event("add", params, socket, Backend),
+      else: {:noreply, ScreenGuard.ask_step_up(socket, "add", params)}
   end
-
-  def handle_event(
-        "passkey:created",
-        %{"challengeId" => challenge_id, "credential" => credential},
-        socket
-      )
-      when is_map(credential) do
-    case Lagrange.Operators.register_operator_passkey(challenge_id, credential,
-           actor: socket.assigns.current_user
-         ) do
-      {:ok, passkey} ->
-        {:noreply, socket |> load() |> assign(:status, "Added #{passkey.name}.")}
-
-      {:error, _error} ->
-        {:noreply, assign(socket, :status, "That passkey could not be added. Nothing changed.")}
-    end
-  end
-
-  def handle_event("passkey:created", _params, socket),
-    do: {:noreply, assign(socket, :status, "That passkey could not be added. Nothing changed.")}
-
-  def handle_event("passkey:failed", _params, socket),
-    do:
-      {:noreply,
-       assign(socket, :status, "No passkey was added. Try again, or use another device.")}
-
-  def handle_event("passkey:unsupported", _params, socket),
-    do: {:noreply, assign(socket, :can_add?, false)}
-
-  def handle_event("rename", %{"id" => id, "name" => name}, socket) do
-    with %{} = passkey <- find(socket, id),
-         {:ok, renamed} <-
-           Lagrange.Operators.rename_operator_passkey(passkey, name,
-             actor: socket.assigns.current_user
-           ) do
-      {:noreply, socket |> load() |> assign(:status, "Renamed to #{renamed.name}.")}
-    else
-      _refused -> {:noreply, assign(socket, :status, "That name could not be saved.")}
-    end
-  end
-
-  def handle_event("remove", %{"id" => id}, socket),
-    do: {:noreply, assign(socket, :confirming, find(socket, id))}
-
-  def handle_event("cancel_remove", _params, socket),
-    do: {:noreply, assign(socket, :confirming, nil)}
 
   def handle_event("confirm_remove", %{"id" => id} = params, socket) do
     cond do
-      is_nil(find(socket, id)) ->
-        {:noreply, socket |> assign(:confirming, nil) |> load()}
+      is_nil(Passkeys.find(socket, id)) ->
+        {:noreply,
+         socket
+         |> assign(:confirming, nil)
+         |> assign(:passkeys, Backend.list(socket.assigns.current_user))}
 
       not StepUp.fresh?(socket.assigns.current_user) ->
         {:noreply, ScreenGuard.ask_step_up(socket, "confirm_remove", params)}
 
       true ->
-        remove(socket, find(socket, id))
+        Passkeys.handle_event("confirm_remove", params, socket, Backend)
     end
   end
 
-  defp remove(socket, passkey) do
-    status =
-      case Lagrange.Operators.remove_operator_passkey(passkey, actor: socket.assigns.current_user) do
-        :ok ->
-          "Removed #{passkey.name}."
+  def handle_event(event, params, socket),
+    do: Passkeys.handle_event(event, params, socket, Backend)
 
-        {:error, error} ->
-          if last_way_in?(error),
-            do:
-              "#{passkey.name} is your only way to sign in, so it stays. Add another passkey first.",
-            else: "That passkey could not be removed."
-      end
+  defp words(nil), do: nil
+  defp words(:unavailable), do: "Passkeys are not available on this deployment."
+  defp words(:not_added), do: "That passkey could not be added. Nothing changed."
+  defp words({:added, name}), do: "Added #{name}."
+  defp words({:renamed, name}), do: "Renamed to #{name}."
+  defp words(:not_renamed), do: "That name could not be saved."
+  defp words({:removed, name}), do: "Removed #{name}."
 
-    {:noreply, socket |> assign(:confirming, nil) |> load() |> assign(:status, status)}
-  end
+  defp words({:not_removed, {:last_way_in, name}}),
+    do: "#{name} is your only way to sign in, so it stays. Add another passkey first."
 
-  defp last_way_in?(error) do
-    error
-    |> Ash.Error.to_error_class()
-    |> Map.get(:errors, [])
-    |> Enum.any?(&(Map.get(&1, :message) == "is the operator's only way to sign in"))
-  end
+  defp words({:not_removed, _error}), do: "That passkey could not be removed."
+
+  defp words({:failed, browser_error}), do: failure(browser_error)
+
+  defp failure(name) when name in ["NotAllowedError", "AbortError"],
+    do: "No passkey was added: the prompt was closed."
+
+  defp failure("InvalidStateError"),
+    do: "No passkey was added: this device already has one here."
+
+  defp failure("NotSupportedError"),
+    do: "No passkey was added: this browser cannot create one."
+
+  defp failure(_name), do: "No passkey was added: the browser could not finish."
 
   defp date(nil), do: "never"
   defp date(at), do: Calendar.strftime(at, "%-d %b %Y")
@@ -134,11 +116,9 @@ defmodule LagrangeAdminWeb.PasskeysLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -238,7 +218,7 @@ defmodule LagrangeAdminWeb.PasskeysLive do
           >
             This browser cannot create passkeys. You can still rename and remove them here.
           </p>
-          <p id="operator-passkeys-status" role="status" class="min-h-5 text-sm">{@status}</p>
+          <p id="operator-passkeys-status" role="status" class="min-h-5 text-sm">{words(@status)}</p>
         </div>
 
         <script :type={Phoenix.LiveView.ColocatedHook} name=".PasskeyCreate">
@@ -246,7 +226,7 @@ defmodule LagrangeAdminWeb.PasskeysLive do
           export default hook;
         </script>
       </section>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

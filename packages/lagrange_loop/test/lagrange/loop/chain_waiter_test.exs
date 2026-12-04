@@ -122,7 +122,7 @@ defmodule Lagrange.Loop.ChainWaiterTest do
 
     assert wakes() == []
     assert_received {:steward, {:answer, "continue"}, "ask:run-1:1"}
-    assert Enum.any?(log_rows(ctx.log), &(&1["what"] =~ "result answer"))
+    assert Enum.any?(log_rows(ctx), &(&1["what"] =~ "result answer"))
   end
 
   test "an ask outside the policy wakes the orchestrator", ctx do

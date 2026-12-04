@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.ProductBuildTest do
   # protects: coding-loop/FR-1962 the watch builds its checkout once per tree
   # before it reads state, and on a red build alerts and holds.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
   alias Lagrange.Loop.{Inbox, ProductBuild}
 

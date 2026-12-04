@@ -28,7 +28,7 @@ gate runs red under that load. What the code says:
    either. Units started by hand with `systemd-run` take whatever name and
    slice the person gives.
 4. **Gate scopes.** Staging runs its gate as `lagrange-gate-<head>-<time>`
-   in `lagrange-runs.slice` (`staging.ex:340`, `Gate.scoped/3`); it is
+   in `lagrange-runs.slice` (`staging.ex:341`, `Gate.scoped/3`); it is
    outside any loop unit and not counted.
 
 ## Existing requirements this change extends

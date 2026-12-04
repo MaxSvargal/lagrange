@@ -57,9 +57,6 @@ defmodule Gatehouse.Complexity do
     end
   end
 
-  # The counted names a diff touched: a name led by a path counts when the
-  # diff touches that path; one with no path (a config key, a behaviour)
-  # counts with its package.
   defp touched_names(named, :all), do: named
 
   defp touched_names(named, touched) do

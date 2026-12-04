@@ -4,21 +4,16 @@ defmodule Lagrange.Hosting.Schema do
   (`sandbox/FR-001`): running a named command in its sandbox, the migrations
   it holds, undoing exactly what one run applied, and the prebuilt dependency
   set a fresh workspace starts from.
-
-  A hosted application is always an `lagrange_gen` application, so these are the
-  platform's facts about what it hosts. The sequence that generates a backend
-  (the product's generation) calls them.
   """
   @moduledoc tier: :public
 
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.MixCommand
   alias Lagrange.Hosting.Script
+  alias Lagrange.Storage.Backend
 
   @migrations "priv/repo/migrations"
 
-  # A cold `mix deps.get` plus an Ash compile is the long pole, measured in
-  # minutes rather than seconds on a first run.
   @timeout 900_000
 
   @standing "the materialized front end is unaffected and still serves its pages."
@@ -48,7 +43,7 @@ defmodule Lagrange.Hosting.Schema do
   """
   @spec migrations(String.t()) :: [String.t()]
   def migrations(workspace) do
-    case File.ls(Path.join(workspace, @migrations)) do
+    case Backend.ls(Path.join(workspace, @migrations)) do
       {:ok, files} -> files |> Enum.filter(&String.ends_with?(&1, ".exs")) |> Enum.sort()
       {:error, _none} -> []
     end
@@ -77,7 +72,7 @@ defmodule Lagrange.Hosting.Schema do
           if MapSet.member?(seen, v) do
             free = next_free(v, taken)
             to = free <> String.replace_prefix(file, v, "")
-            File.rename!(Path.join(dir, file), Path.join(dir, to))
+            :ok = Backend.rename(Path.join(dir, file), Path.join(dir, to))
             {[{file, to} | renames], MapSet.put(taken, free), seen}
           else
             {renames, taken, MapSet.put(seen, v)}
@@ -90,7 +85,7 @@ defmodule Lagrange.Hosting.Schema do
   defp version(file), do: file |> String.split("_", parts: 2) |> hd()
 
   defp mtime(dir, file) do
-    case File.stat(Path.join(dir, file), time: :posix) do
+    case Backend.lstat(Path.join(dir, file)) do
       {:ok, %{mtime: mtime}} -> mtime
       {:error, _gone} -> 0
     end
@@ -112,20 +107,16 @@ defmodule Lagrange.Hosting.Schema do
 
   defp later(v), do: Integer.to_string(String.to_integer(v) + 1)
 
-  # Where the Docker image bakes the `prewarm/2` set. A Beam host builds it at
-  # the path the product's `config/runtime.exs` passes here.
-  #
-  # ⚠️ The step succeeds on an image with no bake; it fails only when
-  # `Lagrange.Hosting.execute_in_sandbox/3` cannot run a command at all.
-  #
-  # ⚠️ **Whole dependencies, never a file-by-file merge.** A refresh deletes
-  # a dependency's `.mix/compile.elixir_scm`; merging the prebuilt one in
-  # beside the workspace's older `ebin` makes Mix trust a build that does
-  # not match the lock, and it stops on the version instead of rebuilding.
-  # A workspace merged that way by an older boot loses that manifest here.
-  # `cp -a` keeps the mtimes Mix compares, and the image bakes at
-  # `/workspace` because Mix records absolute paths.
-  #
+  # Where the image bakes the `prewarm/2` set; a Beam host builds it at the path
+  # the product's `config/runtime.exs` passes here. The step succeeds on an
+  # image with no bake; it fails only when `execute_in_sandbox/3` cannot run.
+
+  # ⚠️ Whole dependencies, never a file-by-file merge: a prebuilt
+  # `.mix/compile.elixir_scm` beside an older `ebin` makes Mix trust a build
+  # that does not match the lock.
+
+  # `cp -a` keeps the mtimes Mix compares and, run as root, the image user's
+  # owner; the image bakes at `/workspace` because Mix records absolute paths.
   # `@timeout` stays high: lowered, it fails every slow generation.
   @prewarm "/opt/prewarm"
 
@@ -172,7 +163,8 @@ defmodule Lagrange.Hosting.Schema do
       "mkdir -p deps _build; " <>
       "for f in #{dir}/deps/* #{dir}/_build/*/lib/*; do t=${f#\"#{dir}/\"}; " <>
       "[ -e \"$t\" ] || { mkdir -p \"${t%/*}\" && rm -rf \"$t.prewarm\" && " <>
-      "cp -a \"$f\" \"$t.prewarm\" && mv \"$t.prewarm\" \"$t\"; } 2>/dev/null; done; " <>
+      "cp -a \"$f\" \"$t.prewarm\" && chown -R -h \"$(id -u):$(id -g)\" \"$t.prewarm\" && " <>
+      "mv \"$t.prewarm\" \"$t\"; } 2>/dev/null; done; " <>
       "for m in _build/*/lib/*/.mix/compile.elixir_scm; do l=${m%/.mix/*}; " <>
       "a=$l/ebin/${l##*/}.app; cmp -s \"$m\" \"#{dir}/$m\" && " <>
       "[ \"$(#{vsn} \"$a\" 2>/dev/null)\" != \"$(#{vsn} \"#{dir}/$a\" 2>/dev/null)\" ] && " <>
@@ -199,14 +191,8 @@ defmodule Lagrange.Hosting.Schema do
 
   def rollback(_record, _credential, _before, reason, _opts), do: {:error, reason}
 
-  # The schema changes a failed migration made are rolled
-  # back, and the front end keeps serving -- which it does because the pages
-  # read through a rescue that answers `[]` rather than raising when a table is
-  # not there.
-  #
-  # ⚠️ **Exactly the versions this run applied, never `--all`.** Ecto rolls
-  # back the failed migration itself; `--all` would also drop tables an
-  # earlier successful run made, with the tenant's data in them.
+  # ⚠️ Exactly the versions this run applied, never `--all`: `--all` would also
+  # drop tables an earlier run made, with the tenant's data in them.
   @doc """
   Rolls back exactly the migrations applied since `before`, and says how it went.
 

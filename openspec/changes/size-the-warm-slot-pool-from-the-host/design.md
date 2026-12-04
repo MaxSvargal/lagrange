@@ -2,15 +2,15 @@
 
 `Lagrange.Loop.HostProfile.pool/1` sizes the warm-slot pool from
 `profile.slots || profile.lanes || 0`
-(`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:256`). A loop
+(`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:293`). A loop
 that finds every slot held polls in `Lagrange.Loop.Slot.wait/3`
-(`packages/lagrange_loop/lib/lagrange/loop/slot.ex:96`) inside its own
+(`packages/lagrange_loop/lib/lagrange/loop/slot.ex:121`) inside its own
 started unit. The turn limit is already derived from the host:
 `Lagrange.Loop.Limits.limit/1`
 (`packages/lagrange_loop/lib/lagrange/loop/limits.ex:41`) takes the
 smaller of the online cores and the run slice's `MemoryMax` (else the
 host's memory) over `run_memory`. `Gatehouse.Budget.available/0`
-(`packages/gatehouse/lib/gatehouse/budget.ex:198`) reads the memory free
+(`packages/gatehouse/lib/gatehouse/budget.ex:197`) reads the memory free
 now on Linux and macOS. The loop host role writes `slots` from the
 account row into the profile
 (`packages/lagrange_host/priv/ansible/roles/loop_host/templates/host_profile.exs.j2:7`).
@@ -182,8 +182,8 @@ reads its budget. A later change may derive `lanes` the same way.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:256`,
-`packages/lagrange_loop/lib/lagrange/loop/slot.ex:96`,
+`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:293`,
+`packages/lagrange_loop/lib/lagrange/loop/slot.ex:121`,
 `packages/lagrange_loop/lib/lagrange/loop/limits.ex:41`,
-`packages/gatehouse/lib/gatehouse/budget.ex:198`,
+`packages/gatehouse/lib/gatehouse/budget.ex:197`,
 `packages/lagrange_host/priv/ansible/roles/loop_host/templates/host_profile.exs.j2:7`.

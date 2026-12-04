@@ -3,7 +3,7 @@
 An attached `lagrange-lane-gate REPO prepush` (or `step:NAME`) is refused at
 the door with exit 75 whenever the host's five-minute load is at or over the
 ceiling: the entry compares the load before it takes a seat
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:671-674`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:678-681`),
 as its header promises
 (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:47-49`,
 `testing/FR-1348`, `deployment/FR-449`). The copy installed on the check host
@@ -13,7 +13,7 @@ its lines 666-676.
 
 A heavy gate that passes the door does not need that check. It runs inside
 `mix gatehouse.heavy`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:729-730`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:739-740`),
 whose queue admits a run only under the same seat's load ceiling and ages a
 head the load keeps back
 (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:14-19`,
@@ -32,13 +32,13 @@ that polled the load over SSH every minute.
 The second of those runs then showed the opposite fault: a run the lane
 gate stops leaves its heavy run running. The entry's end stops only its own
 seat unit (`cleanup`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:458-492`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:465-499`,
 the stop at `:469-473`), on every way it ends: the wall time (`:500`, exit
 124), a gone client (`:499`, exit 129) and a hang-up or signal (`:496-498`).
 But the heavy run is not in that unit. `mix gatehouse.heavy` enqueues it,
 and the queue's runner starts it as a user unit of its own,
 `gatehouse-heavy-ID` in `heavy.slice`
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:37-58`). Stopping
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:36-57`). Stopping
 the seat unit ends only the waiting client; a queued ticket nobody waits on
 is dropped (`testing/FR-1410`), but a running one is not. On 2026-11-23 the
 lane gate stopped the Lagrange prepush on seat 1 at its wall time of 14400 s,
@@ -47,7 +47,7 @@ in all, holding the seat clone's build lock, until the orchestrator stopped
 the unit by hand. The next prepush on that seat waited on the lock. The
 queue can already end a running run with everything it started
 (`Gatehouse.HeavyRun.Queue.cancel/2`,
-`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:250-290`); the lane gate
+`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:248-288`); the lane gate
 just never asks it to. The measurements are in design.md, `## Evidence`.
 
 ## What Changes
@@ -91,7 +91,7 @@ just never asks it to. The measurements are in design.md, `## Evidence`.
 - A gate VM in no unit at all: approved `deployment/FR-535`.
 - How the loop reacts to a refusal: approved
   `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`, branch `draft/route-178-1122`).
+  (`coding-loop/FR-1503`, branch `draft/route-178-1122`).
 - How many heavy runs a seat admits at once and which seat a run goes to:
   `route-heavy-gates-by-their-duration-at-the-seats-load` (draft, same
   branch as this one).

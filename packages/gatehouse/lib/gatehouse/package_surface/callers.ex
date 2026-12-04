@@ -3,14 +3,43 @@ defmodule Gatehouse.PackageSurface.Callers do
   The compiler's call data for compiled packages (`testing/FR-305`): every
   remote call, capture and local call in each module's expanded definitions,
   read from the `debug_info` of the package's `ebin`, so a call through an
-  `alias`, an `import`, a `defdelegate` or a macro counts.
+  `alias`, an `import`, a `defdelegate` or a macro counts. An Ash builder
+  call that names a literal action counts for that action, and a
+  `{Module, :name, args}` tuple for the functions it reaches
+  (`testing/FR-1256`). The calls form a graph of functions with the line
+  of each call (`testing/FR-1257`).
   """
 
   @type where :: :lib | :test
   @type t :: %{
-          modules: %{module() => %{package: Path.t(), where: where(), behaviours: [module()]}},
-          calls: %{mfa() => MapSet.t(module())}
+          modules: %{
+            module() => %{
+              package: Path.t(),
+              where: where(),
+              behaviours: [module()],
+              file: Path.t()
+            }
+          },
+          calls: %{mfa() => MapSet.t(module())},
+          graph: %{
+            nodes: MapSet.t(mfa()),
+            edges: %{mfa() => MapSet.t(mfa())},
+            lines: %{{mfa(), mfa()} => [pos_integer()]}
+          },
+          actions: %{{module(), atom()} => MapSet.t(mfa())},
+          ambiguous: [{mfa(), atom() | nil}]
         }
+
+  @builders [
+    {Ash.Changeset, :for_create},
+    {Ash.Changeset, :for_update},
+    {Ash.Changeset, :for_destroy},
+    {Ash.Changeset, :for_action},
+    {Ash.Query, :for_read},
+    {Ash.ActionInput, :for_action}
+  ]
+  @chains [Ash.Changeset, Ash.Query, Ash.ActionInput]
+  @checks [:can?, :can]
 
   @doc "The `ebin` directory `package` compiles to, or `nil` when it has none."
   @spec ebin(Path.t()) :: Path.t() | nil
@@ -37,28 +66,75 @@ defmodule Gatehouse.PackageSurface.Callers do
   @doc "The modules and calls of every beam in the `ebin` of each package of `ebins`, a `package => ebin` map."
   @spec read(%{Path.t() => Path.t()}) :: t()
   def read(ebins) do
-    ebins
-    |> Enum.flat_map(fn {package, ebin} ->
-      for beam <- Path.wildcard(Path.join(ebin, "*.beam")), do: {package, beam}
-    end)
-    |> Task.async_stream(fn {package, beam} -> module(package, beam) end,
-      ordered: false,
-      timeout: :infinity
-    )
-    |> Enum.reduce(%{modules: %{}, calls: %{}}, fn
-      {:ok, nil}, acc ->
-        acc
+    read =
+      ebins
+      |> Enum.flat_map(fn {package, ebin} ->
+        for beam <- Path.wildcard(Path.join(ebin, "*.beam")), do: {package, beam}
+      end)
+      |> Task.async_stream(fn {package, beam} -> module(package, beam) end,
+        ordered: false,
+        timeout: :infinity
+      )
+      |> Enum.flat_map(fn
+        {:ok, nil} -> []
+        {:ok, read} -> [read]
+      end)
 
-      {:ok, {module, entry, calls}}, acc ->
-        %{
-          modules: Map.put(acc.modules, module, entry),
-          calls:
-            Enum.reduce(calls, acc.calls, fn mfa, calls ->
-              Map.update(calls, mfa, MapSet.new([module]), &MapSet.put(&1, module))
-            end)
-        }
-    end)
+    public =
+      for {module, _entry, defs, _found} <- read,
+          into: %{},
+          do:
+            {module,
+             for({name, arity, kind} <- defs, kind in [:def, :defmacro], do: {name, arity})}
+
+    found = Enum.flat_map(read, fn {_module, _entry, _defs, found} -> found end)
+    graph = graph(read, for(item <- found, edge <- edges(item, public), do: edge))
+
+    %{
+      modules: Map.new(read, fn {module, entry, _defs, _found} -> {module, entry} end),
+      calls:
+        for {{module, _, _}, callees} <- graph.edges, to <- callees, reduce: %{} do
+          calls -> Map.update(calls, to, MapSet.new([module]), &MapSet.put(&1, module))
+        end,
+      graph: graph,
+      actions:
+        for {:action, from, action} <- found, reduce: %{} do
+          actions -> Map.update(actions, action, MapSet.new([from]), &MapSet.put(&1, from))
+        end,
+      ambiguous: Enum.sort(Enum.uniq(for {:ambiguous, from, action} <- found, do: {from, action}))
+    }
   end
+
+  defp graph(read, edges) do
+    %{
+      nodes:
+        for(
+          {module, _entry, defs, _found} <- read,
+          {name, arity, _kind} <- defs,
+          into: MapSet.new(),
+          do: {module, name, arity}
+        ),
+      edges:
+        Enum.reduce(edges, %{}, fn {from, to, _line}, acc ->
+          Map.update(acc, from, MapSet.new([to]), &MapSet.put(&1, to))
+        end),
+      lines:
+        edges
+        |> Enum.reject(fn {_from, _to, line} -> is_nil(line) end)
+        |> Enum.group_by(fn {from, to, _line} -> {from, to} end, &elem(&1, 2))
+        |> Map.new(fn {edge, lines} -> {edge, lines |> Enum.uniq() |> Enum.sort()} end)
+    }
+  end
+
+  defp edges({:call, from, to, line}, _public), do: [{from, to, line}]
+
+  defp edges({:tuple, from, {module, name, min}, line}, public) do
+    for {^name, arity} <- Map.get(public, module, []),
+        min == :any or arity >= min,
+        do: {from, {module, name, arity}, line}
+  end
+
+  defp edges(_item, _public), do: []
 
   defp module(package, beam) do
     case :beam_lib.chunks(String.to_charlist(beam), [:debug_info]) do
@@ -74,47 +150,108 @@ defmodule Gatehouse.PackageSurface.Callers do
         entry = %{
           package: package,
           where: if(hd(Path.split(rel)) == "lib", do: :lib, else: :test),
-          behaviours: Keyword.get_values(map.attributes, :behaviour)
+          behaviours: Keyword.get_values(map.attributes, :behaviour),
+          file: rel
         }
 
-        calls =
-          for {_name, _kind, _meta, clauses} <- map.definitions,
+        found =
+          for {{name, arity}, _kind, _meta, clauses} <- map.definitions,
               clause <- clauses,
-              mfa <- calls(clause, module, defined),
-              uniq: true,
-              do: mfa
+              reduce: [] do
+            found -> calls(clause, {module, name, arity}, defined, found)
+          end
 
-        {module, entry, calls}
+        defs =
+          for {{name, arity}, kind, _meta, _clauses} <- map.definitions, do: {name, arity, kind}
+
+        {module, entry, defs, found}
 
       _other ->
         nil
     end
   end
 
-  defp calls({_meta, args, guards, body}, module, defined) do
-    {_ast, acc} = Macro.prewalk([args, guards, body], [], &collect(&1, &2, module, defined))
-    acc
+  defp calls({_meta, args, guards, body}, from, defined, found) do
+    {_ast, found} = Macro.prewalk([args, guards, body], found, &collect(&1, &2, from, defined))
+    found
   end
 
-  defp collect({:&, _, [{:/, _, [{{:., _, [m, f]}, _, []}, a]}]}, acc, _module, _defined)
+  defp collect({{:., meta, [Ash, check]}, _, args}, acc, from, _defined)
+       when check in @checks and is_list(args),
+       do: {:ok, [{:call, from, {Ash, check, length(args)}, meta[:line]} | acc]}
+
+  defp collect({:&, meta, [{:/, _, [{{:., _, [m, f]}, _, []}, a]}]}, acc, from, _defined)
        when is_atom(m) and is_atom(f) and is_integer(a),
-       do: {:ok, [{m, f, a} | acc]}
+       do: {:ok, [{:call, from, {m, f, a}, meta[:line]} | acc]}
 
-  defp collect({:&, _, [{:/, _, [{f, _, ctx}, a]}]}, acc, module, defined)
+  defp collect({:&, meta, [{:/, _, [{f, _, ctx}, a]}]}, acc, from, defined)
        when is_atom(f) and is_atom(ctx) and is_integer(a),
-       do: {:ok, local(acc, module, defined, f, a)}
+       do: {:ok, local(acc, from, defined, f, a, meta[:line])}
 
-  defp collect({{:., _, [m, f]}, _, args} = node, acc, _module, _defined)
+  defp collect({:{}, meta, [m, f, args]} = node, acc, from, _defined)
+       when is_atom(m) and m not in [nil, true, false] and is_atom(f) do
+    min = if is_list(args), do: length(args), else: :any
+    {node, [{:tuple, from, {m, f, min}, meta[:line]} | acc]}
+  end
+
+  defp collect({{:., meta, [m, f]}, _, [subject, action | _] = args} = node, acc, from, _defined)
+       when {m, f} in @builders do
+    call = {:call, from, {m, f, length(args)}, meta[:line]}
+    {node, [call, builder(from, subject(subject, %{}), action) | acc]}
+  end
+
+  defp collect({{:., meta, [m, f]}, _, args} = node, acc, from, _defined)
        when is_atom(m) and is_atom(f) and is_list(args),
-       do: {node, [{m, f, length(args)} | acc]}
+       do: {node, [{:call, from, {m, f, length(args)}, meta[:line]} | acc]}
 
-  defp collect({f, _, args} = node, acc, module, defined) when is_atom(f) and is_list(args),
-    do: {node, local(acc, module, defined, f, length(args))}
+  defp collect({f, meta, args} = node, acc, from, defined) when is_atom(f) and is_list(args),
+    do: {node, local(acc, from, defined, f, length(args), meta[:line])}
 
-  defp collect(node, acc, _module, _defined), do: {node, acc}
+  defp collect(node, acc, _from, _defined), do: {node, acc}
 
-  defp local(acc, module, defined, f, a),
-    do: if(MapSet.member?(defined, {f, a}), do: [{module, f, a} | acc], else: acc)
+  defp local(acc, {module, _, _} = from, defined, f, a, line) do
+    if MapSet.member?(defined, {f, a}),
+      do: [{:call, from, {module, f, a}, line} | acc],
+      else: acc
+  end
+
+  defp builder(from, resource, action)
+       when is_atom(resource) and not is_nil(resource) and is_atom(action) and
+              action not in [nil, true, false],
+       do: {:action, from, {resource, action}}
+
+  defp builder(from, _resource, action) when is_atom(action), do: {:ambiguous, from, action}
+  defp builder(from, _resource, _action), do: {:ambiguous, from, nil}
+
+  # The resource a builder's subject names: a module literal, a struct
+  # literal, or the root of a chain of builder calls the compiler unrolled.
+  defp subject(module, _binds) when is_atom(module) do
+    if String.starts_with?(Atom.to_string(module), "Elixir."), do: module
+  end
+
+  defp subject({:%, _, [module, _fields]}, binds), do: subject(module, binds)
+
+  defp subject({{:., _, [m, _f]}, _, [first | _]}, binds) when m in @chains,
+    do: subject(first, binds)
+
+  defp subject({:__block__, _, [_ | _] = exprs}, binds) do
+    binds =
+      for {:=, _, [{var, _, ctx}, value]} <- exprs,
+          is_atom(var) and is_atom(ctx),
+          into: binds,
+          do: {{var, ctx}, value}
+
+    subject(List.last(exprs), binds)
+  end
+
+  defp subject({var, _, ctx}, binds) when is_atom(var) and is_atom(ctx) do
+    case Map.pop(binds, {var, ctx}) do
+      {nil, _binds} -> nil
+      {value, binds} -> subject(value, binds)
+    end
+  end
+
+  defp subject(_other, _binds), do: nil
 
   @doc "Whether `name/arity` of `module` implements one of the `behaviours` the module declares."
   @spec callback?(t(), [module()], module(), atom(), non_neg_integer()) :: boolean()

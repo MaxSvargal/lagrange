@@ -29,15 +29,9 @@ defmodule LagrangeWeb.InternalEndpoint do
 
   plug LagrangeWebKit.Serving
 
-  # ⚠️ Without this plug the gate refuses EVERY hostname, tenant registrations
-  # included.
-  #
-  # A Phoenix router does not fetch params, so without it `conn.params` is
-  # empty and `TlsAuthorizationController.authorize/2` hits its catch-all 403
-  # without consulting the product's `Routing`.
-  #
-  # Only the query is fetched, no `Plug.Parsers`: this is one bodyless GET on
-  # the TLS handshake path of every first connection.
+  # ⚠️ Without this plug `conn.params` is empty and the gate refuses every
+  # hostname, tenant registrations included. Only the query is fetched: this is
+  # a bodyless GET on the TLS handshake path.
   plug :fetch_ask_query_params
 
   plug :route

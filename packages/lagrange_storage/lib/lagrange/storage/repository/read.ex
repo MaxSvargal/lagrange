@@ -13,12 +13,6 @@ defmodule Lagrange.Storage.Repository.Read do
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Repository.Availability
 
-  # One commit's origin, on a line `person_paths/1` can tell from a filename.
-  # See that function on why the marker byte is there.
-
-  # Large enough that a file nobody has churned is one page, small enough
-  # that `git log` over a month-old path is not run to completion in a
-  # LiveView's process on every file open.
   @default_log_limit 50
 
   @doc """
@@ -202,9 +196,6 @@ defmodule Lagrange.Storage.Repository.Read do
     end
   end
 
-  # A rename record is three fields — `R<score>`, the old path, the new path —
-  # and every other record is two. Matched on the letter rather than counted,
-  # because the count is only knowable from the letter.
   defp name_status([], acc), do: Enum.reverse(acc)
 
   defp name_status(["R" <> _score, _old, new | rest], acc),
@@ -296,8 +287,6 @@ defmodule Lagrange.Storage.Repository.Read do
     end
   end
 
-  # `nil` is the first page and walks from `HEAD`. A cursor walks from the
-  # commit before it, and a cursor with nothing before it ends the walk.
   defp log_start(_root, nil), do: {:ok, {:from, []}}
 
   defp log_start(root, cursor) when is_binary(cursor) do
@@ -420,10 +409,6 @@ defmodule Lagrange.Storage.Repository.Read do
     end
   end
 
-  # `<sha> <line in the original> <line in the file>` opens each line's record.
-  # `--line-porcelain` repeats every header for every line, so the opening line
-  # is the only one that can match this shape: a header value cannot begin with
-  # a forty-hex id followed by two numbers, and content lines are TAB-prefixed.
   defp blamed(output) do
     output
     |> String.split("\n")
@@ -450,10 +435,6 @@ defmodule Lagrange.Storage.Repository.Read do
     end)
   end
 
-  # Consecutive line numbers folded into inclusive ranges. A person who changed
-  # one word owns one line; a person who rewrote a paragraph owns the paragraph,
-  # and handing an agent twelve separate line numbers for it says less than
-  # handing it the paragraph.
   defp runs(lines) do
     lines
     |> Enum.sort()

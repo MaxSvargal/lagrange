@@ -8,14 +8,14 @@ an app. Yet the generator and the probe spell the same names by hand 16
 times in 10 files (MEASURED 2026-11-24, `git grep` for `Macro.camelize(app`
 and `<> "Web"`, outside `record_pages.ex`):
 
-- `packages/lagrange_gen/lib/lagrange_gen/accounts.ex:398`, `:429-430`, `:494`
+- `packages/lagrange_gen/lib/lagrange_gen/accounts.ex:396`, `:429-430`, `:494`
 - `packages/lagrange_gen/lib/lagrange_gen/accounts/members.ex:47`
 - `packages/lagrange_gen/lib/lagrange_gen/base.ex:89`, `:95`
 - `packages/lagrange_gen/lib/lagrange_gen/entitlements.ex:40`, `:55`, `:73`
 - `packages/lagrange_gen/lib/lagrange_gen/resources.ex:30`
 - `packages/lagrange_gen/lib/lagrange_gen/resources/scoped.ex:129`, `:167`
 - `packages/lagrange_gen/lib/lagrange_gen/traits.ex:367`
-- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:45`
+- `packages/lagrange_gen/lib/mix/tasks/lagrange_gen.new.ex:46`
 - `packages/lagrange_app/lib/lagrange_app/probe.ex:79`
 
 Each copy is a place where a rule about an application's module names (its

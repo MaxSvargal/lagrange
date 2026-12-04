@@ -51,13 +51,13 @@ defmodule Ops.Starter do
           ~w(lagrange.host.playbook),
           ~w(host.converge --dry-run -- --syntax-check)
         ],
-        do: mix!(dir, args, @env)
+        do: mix!(dir, args, @env, "starter product")
 
     seed_build(root, dir, "dev")
     dev = List.keystore(@env, "MIX_ENV", 0, {"MIX_ENV", "dev"})
 
     for args <- [~w(lagrange.doctor), ~w(release --overwrite --quiet)],
-        do: mix!(dir, args, dev)
+        do: mix!(dir, args, dev, "starter product")
 
     boot!(root, dir)
   end
@@ -77,10 +77,16 @@ defmodule Ops.Starter do
     end
   end
 
-  defp mix!(dir, args, env) do
+  @doc "The test environment a generated product runs `mix` in, scrubbed of the umbrella's paths."
+  @spec env() :: [{String.t(), String.t() | nil}]
+  def env, do: @env
+
+  @doc "Runs `mix args` in `dir` and raises under `label` with its output when it fails."
+  @spec mix!(Path.t(), [String.t()], [{String.t(), String.t() | nil}], String.t()) :: :ok
+  def mix!(dir, args, env, label) do
     case System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true) do
-      {_, 0} -> Mix.shell().info("starter product: mix #{Enum.join(args, " ")} passed")
-      {output, _} -> Mix.raise("starter product: mix #{Enum.join(args, " ")} failed\n" <> output)
+      {_, 0} -> Mix.shell().info("#{label}: mix #{Enum.join(args, " ")} passed")
+      {output, _} -> Mix.raise("#{label}: mix #{Enum.join(args, " ")} failed\n" <> output)
     end
   end
 
@@ -90,14 +96,30 @@ defmodule Ops.Starter do
   """
 
   defp boot!(root, dir) do
-    {id, 0} =
-      System.cmd(
-        "docker",
-        ~w(run -d --rm --tmpfs /var/lib/postgresql -p 127.0.0.1::5432 -e POSTGRES_PASSWORD=postgres
-        -e POSTGRES_DB=my_product_dev) ++ [postgres_image(root)]
+    image = postgres_image(root)
+
+    {out, 0} =
+      Gatehouse.HeldPort.run(
+        fn port ->
+          System.cmd(
+            "docker",
+            [
+              "run",
+              "-d",
+              "--rm",
+              "--tmpfs",
+              "/var/lib/postgresql",
+              "-p",
+              "127.0.0.1:#{port}:5432"
+            ] ++
+              ~w(-e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=my_product_dev) ++ [image],
+            stderr_to_stdout: true
+          )
+        end,
+        record: &port_taken(root, &1)
       )
 
-    id = String.trim(id)
+    id = out |> String.split("\n", trim: true) |> List.last() |> String.trim()
 
     try do
       {_, 0} =
@@ -130,6 +152,14 @@ defmodule Ops.Starter do
     end
   end
 
+  defp port_taken(root, row) do
+    Mix.shell().info(
+      "starter product: port #{row["port"]} was taken (port_bind), try #{row["attempt"]}: #{row["line"]}"
+    )
+
+    Gatehouse.EnvClass.record(root, Map.merge(row, %{"step" => "starter", "slice" => "boot"}))
+  end
+
   defp postgres_image(root) do
     case Regex.run(
            ~r/^LAGRANGE_POSTGRES_IMAGE=(\S+)/m,
@@ -152,24 +182,50 @@ defmodule Ops.Starter do
       if File.read(target) != {:ok, contents}, do: File.write!(target, contents)
     end
 
+    share_deps(root, dir)
+    files
+  end
+
+  @doc "Gives the product at `dir` the umbrella's deps, lock and built test deps."
+  @spec share_deps(Path.t(), Path.t()) :: :ok
+  def share_deps(root, dir) do
     unless File.exists?(Path.join(dir, "deps")),
       do: File.ln_s!(Path.join(root, "deps"), Path.join(dir, "deps"))
 
     File.cp!(Path.join(root, "mix.lock"), Path.join(dir, "mix.lock"))
     seed_build(root, dir, "test")
-    files
+    :ok
   end
 
-  defp seed_build(root, dir, env) do
+  @build_marks ~w(.mix/compile.elixir_scm .mix/gatehouse.deps_lock)
+
+  @doc """
+  Copies into `dir` each dependency build of `root`'s `_build/<env>` that `dir`
+  lacks or holds at another manifest or stamp, then marks `dir`'s stale
+  dependents, so the starter rebuilds no dependency the umbrella has built.
+  """
+  @spec seed_build(Path.t(), Path.t(), String.t()) :: [Path.t()]
+  def seed_build(root, dir, env) do
     source = Path.join(root, "_build/#{env}/lib")
     target = Path.join(dir, "_build/#{env}/lib")
     File.mkdir_p!(target)
 
     for lib <- if(File.dir?(source), do: File.ls!(source), else: []),
         File.dir?(Path.join(root, "deps/" <> lib)),
-        not File.exists?(Path.join(target, lib)) do
+        not same_build?(Path.join(source, lib), Path.join(target, lib)) do
+      File.rm_rf!(Path.join(target, lib))
       File.cp_r!(Path.join(source, lib), Path.join(target, lib), dereference_symlinks: true)
     end
+
+    Gatehouse.StaleDependents.mark(dir)
+  end
+
+  defp same_build?(source, target) do
+    File.exists?(target) and
+      Enum.all?(
+        @build_marks,
+        &(File.read(Path.join(source, &1)) == File.read(Path.join(target, &1)))
+      )
   end
 
   @doc "Raises naming each place the product at `dir` knows the framework checkout (`platform/FR-079`)."

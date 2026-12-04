@@ -133,8 +133,8 @@ defmodule Gatehouse.DocRules do
   defp rules(text, pattern),
     do: Enum.filter(blocks(text), &Regex.match?(pattern, prose(&1.text)))
 
-  # A rule word inside a code span names a thing (a skill, a flag), so it
-  # does not make the paragraph a rule; the rest of the line still can.
+  # ⚠️ A rule word inside a code span names a thing (a skill, a flag), so it does not make
+  # the paragraph a rule; the rest of the line still can.
   defp prose(text), do: String.replace(text, @code_span, " ")
 
   @doc false

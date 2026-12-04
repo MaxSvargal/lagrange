@@ -13,16 +13,15 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   alias Lagrange.ModelAccess.Pins
   alias Lagrange.ModelAccess.ToolNames
 
-  # Half the host's `ARG_MAX`: argv and envp share one ceiling and `MuonTrap`
+  # ⚠️ Half the host's `ARG_MAX`: argv and envp share one ceiling and `MuonTrap`
   # prepends its own arguments, so this errs on the safe side.
   @max_arg_bytes 524_288
 
-  # Linux's `MAX_ARG_STRLEN`, a per-argument ceiling counted with the NUL,
-  # independent of the total. macOS has no such limit, so it never shows up
-  # on a developer machine.
+  # ⚠️ Linux's `MAX_ARG_STRLEN`, counted with the NUL; macOS has none, so it
+  # never shows up on a developer machine.
   @max_arg_string_bytes 131_072
 
-  # See `permission_mode/1`; sound only behind the confinement.
+  # ⚠️ See `permission_mode/1`; sound only behind the confinement.
   @default_permission_mode "bypassPermissions"
 
   @doc """
@@ -119,6 +118,24 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   end
 
   @doc """
+  The fallback binding of `tier` (`model-access/FR-080`), or `nil`:
+
+      config :lagrange_model_access, Lagrange.ModelAccess.Cli.Args,
+        fallbacks: [balanced: [provider: :openai, model: "gpt-6-sol", effort: "medium"]]
+
+  A fallback binding carries no fallback of its own.
+  """
+  @spec fallback(atom() | nil) :: keyword() | nil
+  def fallback(nil), do: nil
+
+  def fallback(tier) do
+    __MODULE__
+    |> Lagrange.ModelAccess.Config.of()
+    |> Keyword.get(:fallbacks, [])
+    |> Keyword.get(tier)
+  end
+
+  @doc """
   The size of an argument list as the kernel counts it.
 
   Counts one NUL terminator per element on top of its `byte_size/1`.
@@ -127,10 +144,8 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   def arg_bytes(args) when is_list(args),
     do: Enum.reduce(args, 0, fn arg, total -> total + byte_size(arg) + 1 end)
 
-  # Raises rather than returning `{:error, _}` so no caller can ignore it;
-  # `Lagrange.ModelAccess.Cli.Stream.port_options/4` rescues it into
-  # `{:error, {:launch_refused, message}}`. The prompt counts although it
-  # travels on stdin: the model refuses an oversized prompt either way.
+  # ⚠️ Raises so no caller can ignore it; `Lagrange.ModelAccess.Cli.Stream.port_options/4`
+  # rescues it into `{:error, {:launch_refused, message}}`. The stdin prompt counts too.
   defp refuse_if_oversized(args, prompt, opts) do
     limit = Keyword.get(opts, :max_arg_bytes, max_arg_bytes())
     size = arg_bytes(args) + byte_size(prompt) + 1
@@ -147,8 +162,6 @@ defmodule Lagrange.ModelAccess.Cli.Args do
     refuse_oversized_argument(args)
   end
 
-  # Separate from the total because the remedy differs: move it to stdin or a
-  # file rather than shrink it.
   defp refuse_oversized_argument(args) do
     case Enum.find(args, &(byte_size(&1) + 1 > @max_arg_string_bytes)) do
       nil ->
@@ -171,7 +184,8 @@ defmodule Lagrange.ModelAccess.Cli.Args do
   on every machine.
 
     * `--strict-mcp-config` + `--mcp-config` -- no operator MCP server starts.
-      A caller may name the platform's own server through `:mcp_config`.
+      `:mcp_config` holds the stage's grant and declared servers, written by
+      `Cli.Invoke` alone (`model-access/FR-073`).
       Redundant with the per-tenant home, but kept as an explicit statement in
       case `HOME` ever points somewhere populated.
     * `--setting-sources ""` -- loads no user, project or local settings. The
@@ -234,10 +248,6 @@ defmodule Lagrange.ModelAccess.Cli.Args do
     end
   end
 
-  # Tells the child where its scratch is and that paths outside its boundary
-  # are refused. Advisory only; ignored denials are classified in
-  # `Lagrange.ModelAccess.Cli.Events`. Omitted without `:home`.
-  #
   # ⚠️ Path-free (`agents/FR-279`): it names `$TMPDIR`, never the run's path,
   # so every run's system prompt is the same and the provider caches it.
   defp boundary(opts) do
@@ -271,7 +281,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
     end
   end
 
-  # The servers a launch holds are only the ones its caller named (the
+  # ⚠️ The servers a launch holds are only the ones its caller named (the
   # platform's own, for a designer), never the operator's.
   defp mcp_config(opts) do
     case Keyword.get(opts, :mcp_config) do
@@ -319,8 +329,6 @@ defmodule Lagrange.ModelAccess.Cli.Args do
        else: []
   end
 
-  # `--json-schema` adds the CLI's `StructuredOutput` tool; the terminal
-  # `result` carries its value as `structured_output`. Emitted only when asked.
   defp schema_args(opts) do
     case Keyword.get(opts, :json_schema) do
       nil -> []
@@ -328,7 +336,7 @@ defmodule Lagrange.ModelAccess.Cli.Args do
     end
   end
 
-  # `--max-turns` is undocumented but enforced (`error_max_turns`). The CLI
+  # ⚠️ `--max-turns` is undocumented but enforced (`error_max_turns`). The CLI
   # does not validate its value, so the integer guard is ours: a non-integer
   # would silently disable the bound.
   defp budget_args(opts) do

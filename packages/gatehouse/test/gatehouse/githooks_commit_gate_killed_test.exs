@@ -5,7 +5,7 @@ Code.require_file("../support/commit_gate_fixture.exs", __DIR__)
 defmodule Gatehouse.GithooksCommitGateKilledTest do
   use ExUnit.Case, async: true
 
-  import Gatehouse.CommitGateFixture
+  import Gatehouse.Tests.CommitGateFixture
 
   alias Gatehouse.Verdicts
 

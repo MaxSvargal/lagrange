@@ -3,22 +3,7 @@ defmodule Lagrange.Hosting.Routing.CaddyMetrics do
   Reads one counter, per hostname, out of Caddy's Prometheus exposition
   text.
 
-  A hand-written parser rather than a Prometheus client library: this
-  reads one metric name, so a small parser scoped to it is smaller than
-  the dependency and, more importantly, can be made to fail in the one
-  direction that is safe here. A general client returns what it found;
-  this refuses when what it found is not what it was looking for.
-
-  A counter, not a timestamp or a gauge: a counter tolerates a missed
-  observation, losing resolution but not the fact that traffic happened.
-  The alternative, an in-flight gauge, reads zero for a sandbox that
-  served a request moments ago and is now idle -- indistinguishable from
-  actually being idle.
-
-  Every ambiguity is an error, never an empty map. The caller decides
-  whether the platform keeps paying for a sandbox, and the absence of a
-  number is the input that stops one, so this never says "no hosts had
-  traffic" when what happened is "could not tell":
+  Every ambiguity is an error, never an empty map:
 
   | Return | Means |
   |---|---|
@@ -31,24 +16,15 @@ defmodule Lagrange.Hosting.Routing.CaddyMetrics do
   stored crawler file reached no sandbox and is not activity. `activity/1`
   states that rule.
 
-  This couples the platform to a metric shape it does not version; an
-  integration test asserts the parse against a real proxy so a breaking
-  Caddy change fails in CI.
-
   Summed per host, across every other label (`code`, `method`,
   `handler`): the sum, less the crawler exclusion above, is the host's
   request count, which is safe for the only question asked of it --
   "is this larger than last time".
   """
 
-  # The counter Caddy exposes per server, and the label per-host metrics add.
-  # Configurable: a Caddy that renames either is a deployment fact, and a
-  # rename should be a config change rather than a release.
   @metric "caddy_http_requests_total"
   @host_label "host"
 
-  # The handler label, and the handler whose series are never activity: the
-  # crawler leg `Lagrange.Hosting.Routing.CaddyClient.route_config/4` installs.
   @handler_label "handler"
   @edge_answer_handler "static_response"
 
@@ -102,9 +78,6 @@ defmodule Lagrange.Hosting.Routing.CaddyMetrics do
   defp verdict({:samples, _acc}), do: {:error, :metric_absent}
   defp verdict({:no_samples, _acc}), do: {:error, :unparseable}
 
-  # Rank, so that the strongest fact observed anywhere in the body wins:
-  # having seen the metric with a host beats having seen the metric at all,
-  # which beats having seen any well-formed sample at all.
   defp promote(:counted, _), do: :counted
   defp promote(:metric, :samples), do: :metric
   defp promote(_seen, next), do: next
@@ -143,19 +116,13 @@ defmodule Lagrange.Hosting.Routing.CaddyMetrics do
     end
   end
 
-  # ⚠️ Crawler answers reached no sandbox; their `static_response` series
-  # never count. Caddy labels a request with its route's first handler, so
-  # the crawler leg is a route of its own (`CaddyClient.route_set/1`).
-  #
-  # A host whose only series is the crawler answer stays in the map at zero.
+  # ⚠️ Crawler answers reached no sandbox, so their `static_response` series never
+  # count; the crawler leg is a route of its own (`CaddyClient.route_set/1`).
   defp activity({host, by_handler}) do
     counted = Map.delete(by_handler, @edge_answer_handler)
     {host, counted |> Map.values() |> Enum.sum()}
   end
 
-  # `name{labels} value [timestamp]` or `name value [timestamp]`. The value is
-  # the first whitespace-separated field after the closing brace, because an
-  # exposition line may carry a trailing timestamp.
   defp split_sample(line) do
     case String.split(line, "{", parts: 2) do
       [name, rest] -> with_labels(name, rest)
@@ -190,8 +157,6 @@ defmodule Lagrange.Hosting.Routing.CaddyMetrics do
   # `:metric_absent`, sending the operator to the wrong place.
   defp metric_name?(name), do: Regex.match?(~r/^[a-zA-Z_:][a-zA-Z0-9_:]*$/, name)
 
-  # Prometheus label values are quoted and may contain escaped quotes and
-  # commas, so this walks the pairs rather than splitting on `,`.
   defp label_value(labels, label) do
     ~r/(^|,)\s*#{Regex.escape(label)}\s*=\s*"((?:[^"\\]|\\.)*)"/
     |> Regex.run(labels, capture: :all_but_first)

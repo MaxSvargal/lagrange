@@ -1,0 +1,27 @@
+id	path	class	schema	writer	readers	retention	merge	identity	duplicate_of	legacy
+events	<git-common-dir>/gatehouse/events.jsonl	telemetry	Gatehouse.Events event	Gatehouse.Events	mix gatehouse.events, the loop's metrics	the checkout	none	at=at repo=repo change=change task=task requirement=requirement actor=actor session=session kind=kind source=source
+catches	<git-common-dir>/gatehouse/ledger.tsv	telemetry	catch row	Gatehouse.Catches	mix gatehouse.report, Gatehouse.Friction, Gatehouse.Events.Import	the checkout	none	at=time repo=- change=- task=- requirement=- actor=- session=- kind=step source=gate	events
+friction	<git-common-dir>/gatehouse/friction.tsv	telemetry	friction row	Gatehouse.Friction, priv/githooks/friction-record	Gatehouse.Friction, mix gatehouse.report --friction, Gatehouse.Events.Import	the checkout	none	at=time repo=- change=- task=- requirement=- actor=- session=- kind=key source=source	events
+review	<git-common-dir>/gatehouse/review.tsv	telemetry	review yield row	Gatehouse.Review.Yield	mix gatehouse.review	the checkout	none	at=- repo=- change=- task=- requirement=- actor=- session=- kind=row source=rule	events
+verdicts	<git-common-dir>/gatehouse/verdicts.jsonl	telemetry	verdict	Gatehouse.Verdicts	the hand-back, Gatehouse.Events.Import	the checkout	none	at=at repo=- change=- task=- requirement=- actor=actor session=- kind=gate source=source
+seat-history	$XDG_STATE_HOME/gatehouse/seat-history.tsv	local	seat run duration	Gatehouse.HeavyRun.Seat	Gatehouse.HeavyRun.Seat	the machine	none		events	true
+pull-log	$XDG_STATE_HOME/gatehouse/pull.log	local	log lines	Gatehouse.HeavyRun.Pull	a person	the machine	none			true
+queue-aged	$XDG_STATE_HOME/gatehouse/queue-<port>/aged.json	local	aged tickets	Gatehouse.HeavyRun.Queue	Gatehouse.HeavyRun.Queue.Tickets	the machine	none			true
+seat-prune	~/Library/Logs/lagrange/seat-prune.log	local	log lines	Gatehouse.Seat.Prune	a person	the machine	none			true
+handback	<git-dir>/lagrange/handback.json	local	hand-back report	Gatehouse.LaneReport	the reviewer	the lane	none			true
+lane-context	<git-dir>/gatehouse-lane.json	local	lane context	Gatehouse.Events.Context	Gatehouse.Events	the lane	none			true
+memory	_build/gatehouse/memory.last.tsv	local	memory peaks	Gatehouse.Memory	the gate	the checkout	none
+prepared	_build/gatehouse_prepared	local	prepared stamp	the plugin's session-start.sh	the plugin's scoped tests	the checkout	none			true
+mutation-catch	<tmp>/catch.json	local	mutation catch	Gatehouse.Mutation.Runner	Gatehouse.Mutation.Runner	the run	none			true
+harness-refusals	priv/harness_refusals.tsv	truth	refusal pattern	a person	Gatehouse.Friction	the package	rewrite
+sobelow-skips	.sobelow-skips.tsv	truth	sobelow skip	Gatehouse.Sobelow	the sobelow step	the project	rewrite
+sobelow-notes	SOBELOW-SKIPS.md	truth	sobelow skip notes	Gatehouse.Sobelow	a person	the project	rewrite
+gates-table	_build/docs/gates.md	view	gates table	Gatehouse.Table	a person	until re-rendered	rewrite
+review-corpus	docs/measurements/review/corpus.tsv	truth	review corpus	a person	mix gatehouse.review.benchmark	the project	rewrite
+review-baseline	docs/measurements/review/baseline.tsv	truth	review baseline	mix gatehouse.review.benchmark	mix gatehouse.review.benchmark	the project	rewrite
+boundary-opt-outs	boundary_opt_outs.tsv	truth	boundary opt-out	Gatehouse.BoundaryOptOuts	the boundary step	the project	rewrite
+boundary-exemptions	boundary_exemptions.tsv	truth	boundary exemption	Gatehouse.BoundaryOptOuts	the boundary step	the project	rewrite
+codemap	docs/agents/codemap.md	truth	codemap	Gatehouse.Codemap	every agent and person	the project	rewrite
+agents-doc	AGENTS.md	truth	agent instructions	a person	Gatehouse.DocRules, every agent	the project	rewrite
+claude-doc	CLAUDE.md	truth	agent instructions	a person	Gatehouse.DocRules, every agent	the project	rewrite
+lesson	openspec/lessons.tsv	truth	lesson v1: date signature source cost requirement status repo change task actor session kind	mix lagrange.lessons add	the proposal flow	the project	union	at=date repo=repo change=change task=task requirement=requirement actor=actor session=session kind=kind source=source

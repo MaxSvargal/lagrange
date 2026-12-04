@@ -1,7 +1,8 @@
 defmodule LagrangeHost.HostProbeFixture do
   @moduledoc """
-  The stub host and the probe run of the `host_probe_loop_*` test parts
-  (`deployment/FR-251`).
+  The stub host a `mix host.probe --loop` test probes: tool scripts, a
+  declaration copied from `test/fixtures/loop_host`, and a runner that
+  executes the remote's commands locally (`deployment/FR-251`).
   """
 
   import ExUnit.CaptureIO
@@ -124,15 +125,15 @@ defmodule LagrangeHost.HostProbeFixture do
     )
   end
 
-  defp seed_skill(_dir, _acct, :none), do: :ok
+  def seed_skill(_dir, _acct, :none), do: :ok
 
-  defp seed_skill(dir, acct, :local) do
+  def seed_skill(dir, acct, :local) do
     skill = Path.join(dir, "homes/#{acct}/loops/lagrange/.claude/skills/lagrange-lane-protocol")
     File.mkdir_p!(skill)
     File.touch!(Path.join(skill, "SKILL.md"))
   end
 
-  defp seed_skill(dir, acct, kind) when kind in [:plugin, :plugin_compact] do
+  def seed_skill(dir, acct, kind) when kind in [:plugin, :plugin_compact] do
     home = Path.join(dir, "homes/#{acct}")
     claude = Path.join(home, "loops/lagrange/.claude")
     File.mkdir_p!(claude)
@@ -189,7 +190,9 @@ defmodule LagrangeHost.HostProbeFixture do
               Mix.Tasks.Host.Probe.run(["--loop" | args], runner: runner)
               :ok
             rescue
-              e in Mix.Error -> {:error, e.message}
+              e in Mix.Error ->
+                send(self(), {:probe_exit, e.mix})
+                {:error, e.message}
             end
 
           send(self(), {:result, result})

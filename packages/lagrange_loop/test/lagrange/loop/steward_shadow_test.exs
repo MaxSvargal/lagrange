@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.StewardShadowTest do
     assert converge.command == "none"
     assert converge.why =~ "firewall"
 
-    assert [land_row, converge_row] = log_rows(ctx.log)
+    assert [land_row, converge_row] = log_rows(ctx)
     assert land_row["what"] == "shadow land: would land"
     assert land_row["why"] =~ "trigger #{ctx.land}; policy entry land-product"
     assert converge_row["what"] == "shadow converge: would escalate (outside the policy)"
@@ -196,6 +196,6 @@ defmodule Lagrange.Loop.StewardShadowTest do
 
     assert snapshot(ctx) == before
     refute File.exists?(ctx.stream <> ".steward")
-    assert [_, _] = log_rows(ctx.log)
+    assert [_, _] = log_rows(ctx)
   end
 end

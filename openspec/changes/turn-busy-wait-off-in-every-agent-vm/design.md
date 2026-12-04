@@ -9,7 +9,7 @@ See proposal.md, Why. What this change reuses:
   value of the three words therefore still gets the seat's `+S` in a gate's
   children and is not doubled.
 - `session-start.sh` already appends two exports to `CLAUDE_ENV_FILE`
-  (`packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh:27`
+  (`packages/gatehouse_openspec/priv/claude_plugin/scripts/session-start.sh:34`
   and `:91`). Claude Code sources that file before each Bash command of the
   session, in a fresh shell each time.
 - `mix gatehouse.heavy status` prints `Gatehouse.HeavyRun.Queue.status/0`

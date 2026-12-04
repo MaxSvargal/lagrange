@@ -10,7 +10,9 @@
 #   SIGNAME  SENDER_PID  SENDER_ARGS  SENDER_CWD
 #
 # (`gone` for what the system no longer shows), passes the signal to the
-# command's group, KILLs that group 10 seconds on, and exits with 128 plus the
+# command's group and to every process under the guard, those in groups of
+# their own too, as a BEAM's port programs are (testing/FR-1502), KILLs them
+# and whatever they started 10 seconds on, and exits with 128 plus the
 # first signal's number whatever the command's own status. Without a signal it
 # exits with the command's status, 128 plus the signal for a command a signal
 # ended.
@@ -74,6 +76,9 @@ my $guard = $$;
 my $child = 0;
 my $first;
 my $killed = 0;
+# Every process seen under the guard since the first signal: one whose parent
+# ends is no longer under it, yet is still the run's.
+my %tree;
 
 sub field {
   my ($text) = @_;
@@ -103,6 +108,33 @@ sub sender {
   return (field($args), field($cwd));
 }
 
+# The live processes under PIDS, PIDS included, from one `ps` of the system.
+sub under {
+  my @from = grep { $_ } @_;
+  return () unless @from;
+  local ($?, $!);
+  my $ps = open(my $fh, '-|', 'ps', '-A', '-o', 'pid=', '-o', 'ppid=') or return ();
+  my (%children, %live);
+  while (my $row = <$fh>) {
+    my ($pid, $ppid) = split ' ', $row;
+    next unless defined $ppid;
+    $live{$pid} = 1;
+    push @{ $children{$ppid} }, $pid;
+  }
+  close $fh;
+  my (%seen, @todo);
+  @todo = grep { $live{$_} } @from;
+  while (@todo) {
+    my $pid = shift @todo;
+    next if $seen{$pid}++;
+    push @todo, @{ $children{$pid} || [] };
+  }
+  delete @seen{ $ps, $guard };
+  return keys %seen;
+}
+
+sub remember { $tree{$_} = 1 for under($child, keys %tree); }
+
 sub caught {
   my ($name, $info) = @_;
   # A signal that reached the child before its exec ends it as the default would.
@@ -117,14 +149,20 @@ sub caught {
   }
 
   $first = $number{$name} unless defined $first;
+  remember();
   kill $name, -$child if $child;
+  kill $name, keys %tree if %tree;
   alarm $grace unless $killed;
 }
 
 sub kill_group {
   $killed = 1;
+  remember();
   kill 'KILL', -$child if $child;
+  kill 'KILL', keys %tree if %tree;
 }
+
+sub left { ($child && kill(0, -$child)) || grep { kill 0, $_ } keys %tree }
 
 my $blocked = POSIX::SigSet->new(values %number);
 my $before = POSIX::SigSet->new;
@@ -169,7 +207,7 @@ while (1) {
 
 if (defined $first) {
   # The command ended; what it started gets the rest of the grace, then KILL.
-  until ($killed || !kill(0, -$child)) { select(undef, undef, undef, 0.1); }
+  until ($killed || !left()) { select(undef, undef, undef, 0.1); }
   POSIX::_exit(128 + $first);
 }
 

@@ -23,6 +23,24 @@ defmodule Gatehouse.MemoryTest do
     assert Gates.summary([within]) =~ ~r/compile\s+ok\s+0\.0\s+150 MB/
   end
 
+  @tag scenario: "coding-loop/FR-1510/S1"
+  test "a memory overrun with report-only findings leads with the peak and its fix" do
+    report = %{result("source_rules", 191) | message: "hygiene_ceiling: 1 > 0"}
+
+    [%Result{status: :failed, message: message}] =
+      Gates.held([report], %{"source_rules" => 36})
+
+    assert String.starts_with?(
+             message,
+             "source_rules peaked at 191 MB against its baseline of 36 MB, at load unknown; " <>
+               "`mix gatehouse.memory --write` accepts it"
+           )
+
+    [lead, reported] = String.split(message, "\nreport-only findings:\n")
+    refute lead =~ "hygiene_ceiling"
+    assert reported == "hygiene_ceiling: 1 > 0"
+  end
+
   @tag scenario: "verification/FR-905/S2"
   test "--write keeps the rows the last run did not measure" do
     text = Memory.render(%{"lint" => 50, "compile" => 300})

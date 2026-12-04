@@ -5,8 +5,8 @@ orphaned, platform-crashed or stopped loop is resumable; every other
 `failed` or `stalled` loop marks its change as run, and `ran_reason/2`
 (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:683`) writes "the watch does not start it again". The runner
 ends a loop `failed` after a harness fault with no fresh prompt left
-(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1555-1558`), after a crash (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1746`), and after an
-orphaned unit (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1359`). `Lagrange.Loop.Crashes` already tells a
+(`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1853-1856`), after a crash (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:2015`), and after an
+orphaned unit (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1514`). `Lagrange.Loop.Crashes` already tells a
 platform crash from a change crash.
 
 ## Goals / Non-Goals
@@ -128,4 +128,4 @@ Once the four paths land, one triage table can replace them.
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex:683,1010-1110,1359,1746`,
-`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1540-1558`.
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1838-1856`.

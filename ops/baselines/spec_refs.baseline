@@ -34,6 +34,7 @@ X.App.Ledger.Y
 App.Stock.Item
 App.Stock.Lot
 App.Stock.Movement
+apps/a/test/support/pkg/_build/test/lib/pkg/ebin/pkg.app
 
 # Planned: arrives with register-billing-as-an-extension.
 
@@ -139,3 +140,8 @@ apps/shop/lib/shop.ex
 apps/shop/test/
 Kit.Probe.check/1
 Lagrange.Examples.Nowhere
+lib/bad.ex
+openspec/changes/a/tasks.md
+openspec/changes/CHANGE/
+openspec/changes/X/
+packages/demo/test/demo_test.exs

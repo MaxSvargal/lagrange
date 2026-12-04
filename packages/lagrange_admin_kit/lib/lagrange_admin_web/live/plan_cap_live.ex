@@ -18,6 +18,7 @@ defmodule LagrangeAdminWeb.PlanCapLive do
   alias LagrangeAdminWeb.Format
 
   @plans Lagrange.Tenancy.Plans.keys()
+  @shown [:max_tier, :max_effort, :stage_budget_usd, :note, :reason]
 
   @impl true
   def mount(_params, _session, socket) do
@@ -46,25 +47,24 @@ defmodule LagrangeAdminWeb.PlanCapLive do
       "note" => ""
     }
 
-    {:noreply, assign(socket, dialog: %{kind: :edit, form: cap_form(params), error: nil})}
+    {:noreply,
+     assign(socket,
+       dialog: %{kind: :edit, form: cap_form(params, socket.assigns.current_user), error: nil}
+     )}
   end
 
   def handle_event("publish", %{"cap" => params}, socket) do
-    case ModelAccess.publish_plan_cap(
-           %{
-             plan: params["plan"],
-             max_tier: params["max_tier"],
-             max_effort: params["max_effort"],
-             stage_budget_usd: blank(params["stage_budget_usd"]),
-             note: params["note"] || ""
-           },
-           actor: socket.assigns.current_user
-         ) do
+    case AshPhoenix.Form.submit(socket.assigns.dialog.form, params: params) do
       {:ok, cap} ->
         {:noreply, done(socket, "Published the #{cap.plan} caps as version #{cap.version}.")}
 
-      {:error, error} ->
-        dialog = %{socket.assigns.dialog | form: cap_form(params), error: Format.error(error)}
+      {:error, form} ->
+        dialog = %{
+          socket.assigns.dialog
+          | form: form,
+            error: Format.form_error(form, @shown)
+        }
+
         {:noreply, assign(socket, dialog: dialog)}
     end
   end
@@ -92,7 +92,18 @@ defmodule LagrangeAdminWeb.PlanCapLive do
 
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, dialog: nil)}
 
-  defp cap_form(params), do: to_form(params, as: :cap)
+  defp cap_form(params, operator) do
+    Lagrange.ModelAccess.PlanCap
+    |> AshPhoenix.Form.for_create(:publish,
+      as: "cap",
+      actor: operator,
+      params: params,
+      transform_params: fn params, _type ->
+        Map.replace_lazy(params, "stage_budget_usd", &blank/1)
+      end
+    )
+    |> to_form()
+  end
 
   defp done(socket, message),
     do: socket |> assign(dialog: nil) |> load() |> put_flash(:info, message)
@@ -108,14 +119,13 @@ defmodule LagrangeAdminWeb.PlanCapLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
+      step_up={assigns[:step_up]}
     >
       <div id="plan-caps" class="space-y-6">
         <.page_header title="Plan caps">
@@ -230,7 +240,7 @@ defmodule LagrangeAdminWeb.PlanCapLive do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 end

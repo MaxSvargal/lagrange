@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-347/S1
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-347/S2
+    test: test/lagrange/hosting/beam/pressure_eviction_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-348/S1
+    test: test/lagrange/hosting/web/cold_start_forward_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-348/S2
+    test: test/lagrange/hosting/web/cold_start_forward_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-349/S1
+    test: test/lagrange/hosting/host_wake_bound_test.exs
+    app: lagrange_hosting

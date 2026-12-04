@@ -595,7 +595,9 @@ same request in different runs SHALL have the same key. A change to any
 component SHALL change the key.
 
 The key SHALL be computed for every call in every mode. It names the call; it
-does not decide whether the call is made.
+does not decide whether the call is made. A replay SHALL take the executor's
+version from the recordings imported for its run, when it has any, so a
+recording replays on a host whose executor reports another version.
 
 #### Scenario: the same request in two runs has one key {#engine/FR-419/S1}
 - **WHEN** two runs of the same pipeline make a call with the same input key, call, executor, version and request, in different workspaces and sessions
@@ -610,6 +612,10 @@ does not decide whether the call is made.
 - **WHEN** a rendered request names its run's id, its workspace path and its session id
 - **THEN** the canonical request holds none of the three
 - **AND** replacing them with another run's values leaves the digest unchanged
+
+#### Scenario: a replay keys under the recorded version {#engine/FR-419/S4}
+- **WHEN** a run replays recordings imported for it under one executor version on a host whose executor reports another
+- **THEN** the run's calls are keyed under the recorded version and served from the recordings
 
 ### Requirement: `engine/FR-435` — a run row holds only the engine's state
 
@@ -1028,7 +1034,8 @@ A flow that declares `on_bound: :park` SHALL, when its verification bound
 is spent, open a gate on the failing step that carries the last verdict,
 instead of failing the run with `:verification_exhausted`. Deciding the
 gate SHALL resume that step with a fresh bound. A flow without the
-declaration SHALL fail as before.
+declaration SHALL fail as before. A person resuming a stopped step SHALL
+give it a fresh bound too: the rounds counted before the stop are forgiven.
 
 #### Scenario: parking {#engine/FR-561/S1}
 - **WHEN** a flow with `on_bound: :park` spends its bound
@@ -1037,6 +1044,11 @@ declaration SHALL fail as before.
 #### Scenario: the default {#engine/FR-561/S2}
 - **WHEN** a flow without the declaration spends its bound
 - **THEN** the run fails with `:verification_exhausted`
+
+#### Scenario: a resumed step starts a fresh bound {#engine/FR-561/S3}
+- **GIVEN** a step stopped by a person at its third attempt
+- **WHEN** the person resumes it
+- **THEN** the step runs again with the two earlier rounds forgiven
 
 ### Requirement: `engine/FR-573` - a flow without identity options runs as one that declares the defaults
 
@@ -1248,6 +1260,50 @@ A product SHALL be able to retry a run that stopped. The retry SHALL be a succes
 - **WHEN** a running run is retried, or a stopped run is retried a second time
 - **THEN** the retry is refused as `{:not_stopped, :running}` or `:thread_moved_on`, and no run is added
 
+### Requirement: `engine/FR-622` — the engine suite proves how a run is recorded and replayed
+
+The engine's suite SHALL prove, on the counting executor, that a recorded run keeps one recording per call, that a failed store costs only the recording, that a run with no mode is live, that only the house tenant records, that a replay reaches the recorded state without calling the executor, that a miss names its key and what differs, that only a replay origin replays, and that a served call is not spend.
+
+#### Scenario: a recorded run keeps one recording per call {#engine/FR-622/S1}
+- **GIVEN** a run admitted in the house tenant with executor mode `record`
+- **WHEN** it is driven to its end
+- **THEN** each executor call has a recording of its tenant holding reply lines and effects, and the run holds as many recordings as calls
+
+#### Scenario: a recording that cannot be stored costs only the recording {#engine/FR-622/S2}
+- **GIVEN** the next recording store fails
+- **WHEN** a run in `record` is driven to its end
+- **THEN** it ends in the state and terminal cause a live run ends in, and its call is listed as unrecorded
+
+#### Scenario: a run with no mode is live and records nothing {#engine/FR-622/S3}
+- **GIVEN** a run admitted with no executor mode
+- **WHEN** it is driven to its end
+- **THEN** its mode is `:live` and none of its calls has a recording
+
+#### Scenario: only the house tenant records {#engine/FR-622/S4}
+- **GIVEN** a tenant other than the house tenant, and the house tenant
+- **WHEN** each admits a run in `record`
+- **THEN** the first is refused naming the house tenant, and the second is admitted in `record`
+
+#### Scenario: a replay reaches the recorded state {#engine/FR-622/S5}
+- **GIVEN** a recorded run
+- **WHEN** a run with the same inputs is admitted in `replay` and driven to its end
+- **THEN** it has the recorded run's state and artifacts, and the executor was not called
+
+#### Scenario: a miss names the key and what differs {#engine/FR-622/S6}
+- **GIVEN** a recorded run
+- **WHEN** a run in `replay` is driven through another stage of the same executor
+- **THEN** it ends with terminal cause `:recording_missing`, its detail names the missing key and `differs_in` is `["input_key"]`, and the executor was not called
+
+#### Scenario: a live origin cannot replay {#engine/FR-622/S7}
+- **GIVEN** the house tenant
+- **WHEN** a run is admitted in `replay` with origin `:live`
+- **THEN** it is refused naming the origin
+
+#### Scenario: a served call is not spend {#engine/FR-622/S8}
+- **GIVEN** a recorded run and the tenant's spend
+- **WHEN** a replay of it is driven to its end
+- **THEN** each of its calls is an invocation of origin `:replayed` with the recorded call's figures and recording, and the tenant's spend is unchanged
+
 ### Requirement: `engine/FR-607` — a flow step can start its child detached and join it at a later step
 
 A flow step declared `detached: true` SHALL start its child run and let the parent go on without waiting. The step it names in `joins_at:` SHALL read the child's outcome when the parent reaches it and SHALL NOT wait. A child that has finished gives its outcome. A child still running SHALL be cancelled, and the join reads the last result the child recorded, or none. A signal the parent receives while the child runs, and that the step names in `forwards:`, SHALL be delivered to the child. A detached child's failure SHALL be recorded on the parent and SHALL NOT fail it. The parent's end SHALL cancel a detached child that is still running. A flow step without `detached:` SHALL behave as before.
@@ -1271,3 +1327,30 @@ A flow step declared `detached: true` SHALL start its child run and let the pare
 
 - **WHEN** a detached child fails
 - **THEN** the parent records the child's failure, keeps running, and its join reads the failure
+
+### Requirement: `engine/FR-623` — a run can be paused while its finished step is checked
+
+A person's pause on a running run with no open stage SHALL park the run on
+its newest stage when that stage finished `:ok` and has not handed off. The
+pause SHALL end that stage's after-checks in flight, and the stage SHALL NOT
+hand off while the run is paused. Resuming SHALL settle the stage again: its
+after-checks run anew and the run goes where they route it. A run whose
+newest stage has handed off, or failed, SHALL still refuse the pause.
+
+#### Scenario: a pause during the after-checks parks the run on that step {#engine/FR-623/S1}
+
+- **GIVEN** a running run whose stage finished `:ok` and whose after-check is running
+- **WHEN** a person pauses the run
+- **THEN** a `:paused` gate opens on that stage, the check is ended, and no hand-off is recorded
+
+#### Scenario: resuming runs the step's checks again and moves on {#engine/FR-623/S2}
+
+- **GIVEN** a run paused during its stage's after-checks
+- **WHEN** the person resumes it
+- **THEN** the after-checks run again and the run goes where they route it
+
+#### Scenario: a step that handed off is not paused {#engine/FR-623/S3}
+
+- **GIVEN** a running run whose newest stage has handed off and opened no new stage
+- **WHEN** a person pauses the run
+- **THEN** the pause is refused with `:no_open_stage`

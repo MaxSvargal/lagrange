@@ -124,7 +124,7 @@ defmodule Mix.Tasks.GatehouseQuietTest do
 
   @tag scenario: "coding-loop/FR-1651/S3"
   test "a format run prints only the files it changed", %{tmp_dir: dir} do
-    git!(dir, ["init", "-q"])
+    git!(dir, ["init", "-q", "-b", "main"])
     File.mkdir_p!(Path.join(dir, "lib"))
     for name <- ~w(a b c), do: File.write!(Path.join(dir, "lib/#{name}.ex"), "#{name}\n")
     File.write!(Path.join(dir, "README.md"), "readme\n")

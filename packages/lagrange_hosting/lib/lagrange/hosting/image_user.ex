@@ -18,11 +18,17 @@ defmodule Lagrange.Hosting.ImageUser do
   ownership so the host always sees its own user, and there is no
   disagreement to refuse there.
 
+  A rootless engine maps the container's root to the account the engine runs
+  as, the platform's, and every other uid to a subordinate one. There the
+  container runs as root (`container_user/1`) and there is no disagreement
+  either.
+
   No image, no docker client, an image not pulled yet, or a mechanism that
   runs no images at all: none of these is a disagreement, and each is
   answered `:ok`. A missing image is the mechanism's failure to report a
   moment later, with the pull command in it.
   """
+  @moduledoc tier: :public
 
   @doc """
   `:ok`, or the refusal to provision `image_ref` on this host.
@@ -35,6 +41,7 @@ defmodule Lagrange.Hosting.ImageUser do
 
   def check(image_ref) when is_binary(image_ref) do
     with false <- remapped_mounts?(),
+         false <- rootless?(),
          {:ok, image_uid} <- image_uid(image_ref),
          {:ok, platform_uid} <- platform_uid() do
       agree(image_ref, image_uid, platform_uid)
@@ -59,7 +66,27 @@ defmodule Lagrange.Hosting.ImageUser do
     {:error, {:sandbox_image_uid_mismatch, refusal(image_ref, image_uid, platform_uid)}}
   end
 
+  @doc """
+  The user a container of `image_ref` is created as: `"0:0"` on a rootless
+  engine, so it writes the workspace as the platform's uid and reads the
+  owner-only files the platform wrote there, and `nil`, the image's own
+  `USER`, elsewhere.
+  """
+  @spec container_user(String.t() | nil) :: String.t() | nil
+  def container_user(nil), do: nil
+
+  def container_user(image_ref) when is_binary(image_ref) do
+    if rootless?() and match?({:ok, _uid}, image_uid(image_ref)), do: "0:0"
+  end
+
   defp remapped_mounts?, do: :os.type() != {:unix, :linux}
+
+  defp rootless? do
+    case docker(["info", "--format", "{{json .SecurityOptions}}"]) do
+      {:ok, options} -> options =~ "name=rootless"
+      :error -> false
+    end
+  end
 
   # `""` is what `docker image inspect` prints for an image with no `USER`, and
   # an image with no `USER` runs as root. `1000:1000` and `1000` are the two

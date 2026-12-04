@@ -15,7 +15,7 @@ The operator's workstation runs every heavy run itself. MEASURED 2026-11-22
 
 The routing code already exists and does not care what kind of host asks:
 `Gatehouse.HeavyRun.Queue` calls `Gatehouse.HeavyRun.Route.decide/4` for any
-seat that has `Remote.seats/1` (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:983`),
+seat that has `Remote.seats/1` (`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:965`),
 and `mix host.fleet seats` writes `~/.config/lagrange/heavy-seats.exs`
 (`deployment/FR-484`). Two gaps keep the workstation out:
 
@@ -34,7 +34,7 @@ tree, so this draft treats it as the seat registry
 
 ## What Changes
 
-- **Install lists the fleet's check hosts** (`testing/FR-1512`). `mix
+- **Install lists the fleet's check hosts** (`testing/FR-1540`). `mix
   gatehouse.seat.install` writes the user's seats file from the fleet when the
   repository can read one, keeps any seat already there, and when it cannot
   says so and succeeds.
@@ -50,7 +50,7 @@ tree, so this draft treats it as the seat registry
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1512`, `testing/FR-1513` and `testing/FR-1514`.
+- `testing`: adds `testing/FR-1540`, `testing/FR-1513` and `testing/FR-1514`.
 
 ## Impact
 

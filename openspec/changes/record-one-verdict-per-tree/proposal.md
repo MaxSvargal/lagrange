@@ -5,17 +5,17 @@ hook reads the one that does not travel. Read on `server/main` at
 `56e74905a` (design.md, Grounding):
 
 - **Two stores.** `_build/<gate>.passed` is per worktree and keyed by
-  commit (`packages/gatehouse/lib/gatehouse/gates.ex:1242`, written by
+  commit (`packages/gatehouse/lib/gatehouse/gates.ex:1390`, written by
   `record_commit/3` at `:1201-1212`); it also holds the per-step "passed
   earlier" rows. `gatehouse/verdicts.jsonl` in the common git directory
   is keyed by tree and holds `precommit`, `handback` and
   `openspec.check` verdicts (`packages/gatehouse/lib/gatehouse/verdicts.ex:1-15`).
 - **The push hook reads the per-worktree file.** `pre-push` calls
   `mix gatehouse.passed prepush <sha>` (`priv/githooks/pre-push:28-33`),
-  which reads `_build/prepush.passed` (`packages/gatehouse/lib/gatehouse/gates.ex:1229-1238`). A pass made
+  which reads `_build/prepush.passed` (`packages/gatehouse/lib/gatehouse/gates.ex:1377-1386`). A pass made
   in another worktree or on the loop host is not seen until
   `mix gatehouse.passed.import` copies it over ssh
-  (`pass_import.ex:207`, called by `handback/host.ex:119`).
+  (`pass_import.ex:206`, called by `handback/host.ex:118`).
 - **A pass is recorded by an alias step.** A product appends
   `gatehouse.passed.record prepush` to its own alias
   (`Gatehouse.GateAlias`, `priv/mix/gate_alias.exs`); RESHER's `prepush`

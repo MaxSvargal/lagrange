@@ -257,19 +257,23 @@ or dependency changed since the last compile SHALL write no file under
 
 ### Requirement: `testing/FR-1033` - the commit gate runs beside the agent
 
-A commit in a gated checkout SHALL be made without waiting for the
-gate. The gate SHALL run on the new commit in the background and record
-a verdict keyed by the commit's tree hash, in the one record the
-hand-back and the land step also read. A further commit on top of a
-commit whose verdict is red SHALL be refused, naming the red commit, its
-failed steps and the first finding of each. The `readonly`,
-`test_integrity` and contract guards SHALL still run before the commit
-with `GATEHOUSE_ACTOR` set. When the coding loop drives the session, the
+A commit in a gated checkout made with no `GATEHOUSE_ACTOR` SHALL be
+made without waiting for the gate. The gate SHALL run on the new commit
+in the background and record a verdict keyed by the commit's tree hash,
+in the one record the hand-back and the land step also read. A commit
+made with `GATEHOUSE_ACTOR` set is judged inside the commit
+(`testing/FR-1344`); its tree then holds a verdict and the background
+gate SHALL start nothing for it. A further commit on top of a commit
+whose verdict is red SHALL be refused, naming the red commit, its failed
+steps and the first finding of each. The `readonly`, `test_integrity`
+and contract guards SHALL still run before a commit with no actor, with
+`GATEHOUSE_ACTOR=agent`; for a commit with an actor they run as steps of
+the gate inside the commit. When the coding loop drives the session, the
 background gate SHALL NOT start, since the loop runs the gate itself.
 
 #### Scenario: a commit returns at once {#testing/FR-1033/S1}
 - **GIVEN** a fixture checkout with the plugin's hooks and a gate whose one step sleeps 30 s
-- **WHEN** an agent runs `git commit`
+- **WHEN** a session with no `GATEHOUSE_ACTOR` runs `git commit`
 - **THEN** the commit exists within 5 s, and within 60 s a verdict for that commit is recorded as `ok`
 
 #### Scenario: committing over a red verdict {#testing/FR-1033/S2}
@@ -279,7 +283,7 @@ background gate SHALL NOT start, since the loop runs the gate itself.
 
 #### Scenario: a guard still runs first {#testing/FR-1033/S3}
 - **GIVEN** the checkout of S1 and a staged edit to a file a `readonly` row protects
-- **WHEN** the agent runs `git commit`
+- **WHEN** a session with no `GATEHOUSE_ACTOR` runs `git commit`
 - **THEN** no commit is made, the refusal names the file and `readonly`, and the step saw `GATEHOUSE_ACTOR=agent`
 
 #### Scenario: the loop drives the session {#testing/FR-1033/S4}
@@ -879,3 +883,90 @@ SHALL resolve each distinct ref, a baseline row included, once per run.
 - **GIVEN** a fixture tree `<fx>` tracking only `<fx>/packages/demo/.formatter.exs` under `<fx>/packages/demo/` and a spec naming `<fx>/packages/demo/*.exs`
 - **WHEN** `spec refs` runs
 - **THEN** it reports the ref, as `Path.wildcard/1` matches no dot file with `*`
+
+### Requirement: `testing/FR-1295` - the trial merge has the lane's node_modules
+
+`mix gatehouse.handback` SHALL clone into the throwaway worktree of
+`testing/FR-1034`, at the same relative path and the same way it clones
+`deps`, each `node_modules` directory of the lane's checkout that sits
+beside a `package.json` the lane tracks, before it runs the whole-tree
+checks. When the lane tracks `assets/package.json`, the directory a
+lane's setup installs, and has no `assets/node_modules`, the hand-back
+SHALL exit non-zero before the merge with one finding naming `assets`
+and saying the lane's setup installs it, and SHALL run no check. A
+tracked `package.json` elsewhere without `node_modules` beside it SHALL
+be skipped.
+
+#### Scenario: the trial worktree gets node_modules {#testing/FR-1295/S1}
+- **GIVEN** a fixture lane that tracks `assets/package.json` and holds `assets/node_modules/x/index.js`, and a whole-tree check that fails when `assets/node_modules` is missing
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** the check passes, the trial worktree held `assets/node_modules/x/index.js`, and the lane's `assets/node_modules` is unchanged
+
+#### Scenario: a lane without node_modules is told so up front {#testing/FR-1295/S2}
+- **GIVEN** the fixture lane of S1 with no `assets/node_modules`
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it exits non-zero with one finding naming `assets` and the lane's setup, no merge is made and no check runs
+
+#### Scenario: a checkout with no package.json is unaffected {#testing/FR-1295/S3}
+- **GIVEN** a fixture lane that tracks no `package.json`
+- **WHEN** `mix gatehouse.handback` runs
+- **THEN** it behaves as `testing/FR-1034/S3` states, and the trial worktree holds no `node_modules`
+
+### Requirement: `testing/FR-1344` - an actor's commit is the gate
+
+When `GATEHOUSE_ACTOR` is `agent`, `runner` or `orchestrator`, the
+`pre-commit` hook SHALL, after it formats the staged files, run the
+`precommit` steps on the staged tree (`git write-tree` of the index the
+commit uses) with that actor, through the input keys of `testing/FR-1343`.
+It SHALL run them in the checkout when the working tree hash equals the
+staged tree, and otherwise in a shadow worktree checked out at the staged
+tree, so an unstaged edit never reaches the verdict. It SHALL append the
+verdict, keyed by the staged tree, to the verdict record of
+`testing/FR-1033`. On a red verdict the hook SHALL refuse the commit and
+print each failed step, its first finding, its fix and the path of the
+run's log; on a green or warned one the commit SHALL proceed. When the
+record already holds a verdict on the staged tree, the hook SHALL use it:
+a green one passes the commit and prints `precommit: passed on tree
+<short>`, a red one refuses it as above. An `environment` end SHALL refuse
+the commit with exit 75 and name the cause, and SHALL record no verdict.
+`mix precommit` SHALL remain a run of the same steps on the working tree,
+writing the same keys and verdict.
+
+#### Scenario: a red step refuses the commit {#testing/FR-1344/S1}
+- **GIVEN** a fixture checkout with the gatehouse hooks whose precommit has a step that fails on `lib/bad.ex`, and `lib/bad.ex` staged
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** no commit is made, the output names the step and `lib/bad.ex`, and the record holds a `failed` verdict on the staged tree
+
+#### Scenario: a green commit records its verdict {#testing/FR-1344/S2}
+- **GIVEN** the checkout of S1 with `lib/bad.ex` fixed and staged
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the commit is made and the record holds an `ok` verdict on its tree, and `mix gatehouse.lane.push`'s check of HEAD's verdict passes
+
+#### Scenario: a dry run makes the commit cheap {#testing/FR-1344/S3}
+- **GIVEN** the checkout of S2 with a further edit, all of it staged, and a green `mix precommit` on that tree
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the hook prints `precommit: passed on tree <short>` and runs no step
+
+#### Scenario: an unstaged edit does not reach the verdict {#testing/FR-1344/S4}
+- **GIVEN** the checkout of S2 with a good edit to `lib/a.ex` staged and a breaking edit to `lib/a.ex` left unstaged
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
+- **THEN** the steps run in a shadow worktree at the staged tree, the commit is made, and the verdict is `ok` on the commit's tree
+
+#### Scenario: a person's commit runs no step {#testing/FR-1344/S5}
+- **GIVEN** the checkout of S1
+- **WHEN** `git commit` runs with no `GATEHOUSE_ACTOR`
+- **THEN** the hook formats the staged files, runs no precommit step and the commit is made
+
+### Requirement: `gates/FR-077` - a heavy run that did not finish is red
+
+A gate run SHALL halt with a non-zero status when it receives SIGTERM. The heavy run client and `mix prepush` SHALL report a run green only when it printed its final step table and recorded a pass for its tree; any other end SHALL be red and SHALL name the run as stopped.
+
+#### Scenario: a stopped run is red {#gates/FR-077/S1}
+- **GIVEN** a routed heavy run whose gate receives SIGTERM before its last step
+- **WHEN** the run ends
+- **THEN** `mix prepush` exits non-zero and names the run as stopped
+
+#### Scenario: an exit 0 without a result is red {#gates/FR-077/S2}
+- **GIVEN** a routed heavy run whose transport exits 0 before the step table
+- **WHEN** the client reads the end of the run
+- **THEN** the run is red and no pass is recorded

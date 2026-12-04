@@ -3,7 +3,8 @@ defmodule Lagrange.Platform.Release.Template do
   The files that name a product suite's template database and the command
   that builds it, both in this package (`testing/FR-078`).
 
-  A test helper passes `files/0` as `LagrangeTestKit.start/1`'s `:template` and
+  A test helper passes `Lagrange.Platform.Release.template_files/0` as
+  `LagrangeTestKit.start/1`'s `:template` and
   the triple from `build/3` to `LagrangeTestKit.Database.mix_build/3` as its
   `:build`. The build runs in this package, under its test repo, so it hands that repo the
   role the running suite connects as (`testing/FR-921`).
@@ -13,27 +14,26 @@ defmodule Lagrange.Platform.Release.Template do
   Template builds hold the kit's role lock, so one writes it at a time.
   """
   @moduledoc tier: :public
+  @compile {:no_warn_undefined, Gatehouse.StaleDependents}
 
   @package Path.expand("../..", __DIR__)
   @package_role "lagrange_kernel_app"
   @support Path.join(@package, "test/support/migrations")
   @kernel_lock Path.expand("../../mix.lock", @package)
+  @build Path.join(@package, "_build/template")
   @compared ~w(ash boundary)
 
+  @deprecated "Use Lagrange.Platform.Release.template_files/0 instead"
   @spec files() :: [Path.t()]
-  def files do
-    Enum.map(
-      ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
-         lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
-      &Path.join(@package, &1)
-    ) ++ Path.wildcard(Path.join(@support, "*.exs"))
-  end
+  def files, do: Lagrange.Platform.Release.template_files()
 
   @doc """
   The directory, `mix` arguments and environment that create the roles,
   migrate `migrations` and this package's test-support migrations, whose
   tables its test config declares, and hand ownership to the app role,
-  compiling this package against the caller's `deps`. `role` is the app role the
+  compiling this package against the caller's `deps`. Before it returns, each build in
+  `_build/template` compiled against another lock entry below it is marked for a rebuild
+  (`Gatehouse.StaleDependents`, where it is loaded). `role` is the app role the
   template holds, or `[owner: o, app: a]`: then the build connects, migrates and owns as
   the owner, and the kit grants the app role its privileges after it (`testing/FR-1182`).
   Raises when two migration files share a version, naming both.
@@ -45,12 +45,30 @@ defmodule Lagrange.Platform.Release.Template do
     unique_versions!(migrations)
     paths = Enum.flat_map(migrations, &["--migrations-path", &1])
 
+    lock = lock_env()
+    mark_stale(lock)
+
     {@package,
      ~w(do lagrange.db.roles + lagrange.migrate --quiet) ++ paths ++ ~w(+ lagrange.db.own),
      [
        {"MIX_DEPS_PATH", deps},
-       {"MIX_BUILD_PATH", Path.join(@package, "_build/template")}
-     ] ++ lock_env() ++ connects_as(role)}
+       {"MIX_BUILD_PATH", @build}
+     ] ++ lock ++ connects_as(role)}
+  end
+
+  defp mark_stale(lock) do
+    lockfile =
+      case lock do
+        [{"LAGRANGE_TEMPLATE_LOCKFILE", product}] ->
+          product
+
+        [] ->
+          if File.regular?(@kernel_lock), do: @kernel_lock, else: Path.join(@package, "mix.lock")
+      end
+
+    if Code.ensure_loaded?(Gatehouse.StaleDependents) and File.regular?(lockfile),
+      do:
+        Gatehouse.StaleDependents.mark_lib(Path.join(@build, "lib"), Mix.Dep.Lock.read(lockfile))
   end
 
   @doc """

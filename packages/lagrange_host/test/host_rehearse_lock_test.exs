@@ -24,6 +24,7 @@ defmodule LagrangeHost.HostRehearseLockTest do
 
     File.write!(Path.join(bin, "git"), """
     #!/bin/bash
+    [ "$1" = rev-parse ] && exit 128
     echo "$*" >> #{calls}
     exec 3<>/dev/tcp/127.0.0.1/#{signal_port}
     echo "$*" >&3

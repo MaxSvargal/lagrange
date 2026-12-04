@@ -81,7 +81,7 @@ defmodule LagrangeHost.LocalPlay do
     end)
   end
 
-  # ExUnit's `:tmp_dir` is `<package>/tmp/<module>/<test>`; the working directory
+  # ⚠️ ExUnit's `:tmp_dir` is `<package>/tmp/<module>/<test>`; the working directory
   # moves under `File.cd!/2`, so the path itself is what names it.
   defp scratch?(dir) do
     dir = Path.expand(dir)

@@ -51,10 +51,7 @@ dsl Lagrange.Resource.Effects option effects.effect.retry
 dsl Lagrange.Resource.Effects option effects.effect.run
 dsl Lagrange.Resource.Effects option effects.effect.when
 dsl Lagrange.Resource.Effects section effects
-dsl Lagrange.Resource.Invariants entity invariants.idempotent
 dsl Lagrange.Resource.Invariants entity invariants.invariant
-dsl Lagrange.Resource.Invariants entity invariants.inverse
-dsl Lagrange.Resource.Invariants option invariants.idempotent.action
 dsl Lagrange.Resource.Invariants option invariants.invariant.after
 dsl Lagrange.Resource.Invariants option invariants.invariant.enforce
 dsl Lagrange.Resource.Invariants option invariants.invariant.explain
@@ -63,9 +60,6 @@ dsl Lagrange.Resource.Invariants option invariants.invariant.keys
 dsl Lagrange.Resource.Invariants option invariants.invariant.name
 dsl Lagrange.Resource.Invariants option invariants.invariant.on
 dsl Lagrange.Resource.Invariants option invariants.invariant.scan
-dsl Lagrange.Resource.Invariants option invariants.inverse.action
-dsl Lagrange.Resource.Invariants option invariants.inverse.measure
-dsl Lagrange.Resource.Invariants option invariants.inverse.of
 dsl Lagrange.Resource.Invariants section invariants
 dsl Lagrange.Resource.Objectives.Slo entity observability.edit_of_run
 dsl Lagrange.Resource.Objectives.Slo entity observability.funnel
@@ -88,28 +82,15 @@ dsl Lagrange.Resource.OperatorAccess section operator_access
 dsl Lagrange.Resource.Secrets entity secrets.secret
 dsl Lagrange.Resource.Secrets option secrets.secret.name
 dsl Lagrange.Resource.Secrets section secrets
-dsl Lagrange.Resource.Verification entity verification.commutes
-dsl Lagrange.Resource.Verification entity verification.conserves
 dsl Lagrange.Resource.Verification entity verification.ensures
-dsl Lagrange.Resource.Verification entity verification.golden
 dsl Lagrange.Resource.Verification entity verification.outcomes
-dsl Lagrange.Resource.Verification entity verification.requires
 dsl Lagrange.Resource.Verification entity verification.state
 dsl Lagrange.Resource.Verification entity verification.transition
 dsl Lagrange.Resource.Verification entity verification.untested
-dsl Lagrange.Resource.Verification option verification.commutes.actions
-dsl Lagrange.Resource.Verification option verification.conserves.measure
-dsl Lagrange.Resource.Verification option verification.conserves.over
 dsl Lagrange.Resource.Verification option verification.ensures.action
 dsl Lagrange.Resource.Verification option verification.ensures.check
-dsl Lagrange.Resource.Verification option verification.golden.name
-dsl Lagrange.Resource.Verification option verification.golden.render
-dsl Lagrange.Resource.Verification option verification.golden.state
-dsl Lagrange.Resource.Verification option verification.golden.volatile
 dsl Lagrange.Resource.Verification option verification.outcomes.action
 dsl Lagrange.Resource.Verification option verification.outcomes.outcomes
-dsl Lagrange.Resource.Verification option verification.requires.action
-dsl Lagrange.Resource.Verification option verification.requires.check
 dsl Lagrange.Resource.Verification option verification.state.attributes
 dsl Lagrange.Resource.Verification option verification.state.name
 dsl Lagrange.Resource.Verification option verification.transition.action
@@ -169,10 +150,8 @@ fun Lagrange.Resource.Feed.new/1
 fun Lagrange.Resource.Feed.new/2
 fun Lagrange.Resource.Feed.rows/1
 fun Lagrange.Resource.Invariants.Info.invariants/1
-fun Lagrange.Resource.Invariants.Info.laws/1
 fun Lagrange.Resource.Invariants.Invariant.reports?/1
 fun Lagrange.Resource.Invariants.Invariant.subject/1
-fun Lagrange.Resource.Invariants.Law.subject/2
 fun Lagrange.Resource.Invariants.Reconcile.run/2
 fun Lagrange.Resource.Invariants.Sink.configured/0
 fun Lagrange.Resource.RowLevelSecurity.base_policy/0
@@ -209,7 +188,6 @@ fun Lagrange.Verification.Runtime.check/5
 fun Lagrange.Verification.Runtime.event/0
 fun Lagrange.Verification.Runtime.holds?/2
 fun Lagrange.Verification.Runtime.mode/0
-fun Lagrange.Verification.Runtime.mode/1
 fun Lagrange.Verification.Runtime.name/2
 fun Lagrange.Verification.Runtime.record/1
 module Lagrange.AshOpts
@@ -231,7 +209,6 @@ module Lagrange.Resource.Invariants
 module Lagrange.Resource.Invariants.Info
 module Lagrange.Resource.Invariants.Invariant
 module Lagrange.Resource.Invariants.Issue
-module Lagrange.Resource.Invariants.Law
 module Lagrange.Resource.Invariants.Reconcile
 module Lagrange.Resource.Invariants.Scan
 module Lagrange.Resource.Invariants.Sink
@@ -248,7 +225,3 @@ module Lagrange.Scope.ReadOnly
 module Lagrange.Scope.TenantSource
 module Lagrange.Verification.Recorder
 module Lagrange.Verification.Runtime
-module Mix.Tasks.Lagrange.Examples.Write
-module Mix.Tasks.Lagrange.Golden.Write
-task lagrange.examples.write
-task lagrange.golden.write

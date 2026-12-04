@@ -17,8 +17,11 @@ defmodule Lagrange.Engine.Pause do
 
   ⚠️ The deadline is not restated here: `Gates.open/3` owns the one clock.
 
-  The stage parked is the open one (`finished_at` nil), newest first. A run with
-  no open stage refuses with `{:error, {:run_not_pausable, id, reason}}`.
+  The stage parked is the open one (`finished_at` nil), newest first. A running
+  run with none parks on its newest stage while that stage's after-checks run
+  and before it hands off (`engine/FR-623`); the stop ends the checks, and a
+  resume settles the stage again, checks first. Any other run refuses with
+  `{:error, {:run_not_pausable, id, reason}}`.
 
   Once the gate is open, `Lagrange.Engine.Runtime.stop/1` publishes the run's
   stop and the watcher beside the model call interrupts its turn. A resume
@@ -26,18 +29,19 @@ defmodule Lagrange.Engine.Pause do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.AshOpts
   alias Lagrange.Engine
   alias Lagrange.Engine.Admission
-  alias Lagrange.Engine.Run
-  alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Directives
+  alias Lagrange.Engine.Gate
   alias Lagrange.Engine.Gates
+  alias Lagrange.Engine.Lifecycle
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipelines
-  alias Lagrange.Engine.Stage
+  alias Lagrange.Engine.Run
   alias Lagrange.Engine.Runtime
+  alias Lagrange.Engine.Stage
   alias Lagrange.Engine.Workers.StageWorker
-  alias Lagrange.AshOpts
 
   require Logger
 
@@ -58,25 +62,20 @@ defmodule Lagrange.Engine.Pause do
     with {:ok, stage} <- executing_stage(run, opts),
          {:ok, gate} <-
            Gates.open(stage, :paused, Keyword.take(opts, [:scope, :authorize?, :awaited])) do
+      # Published, not awaited: every invocation of the run, on any node, is
+      # interrupted and ended within `stop_grace_ms`.
+      #
       # ⚠️ AFTER the gate commits, never before: `Lagrange.Engine.Workers.StageWorker`
       # asks `paused?/2` when a stage's task dies, and a kill with no gate open
       # would be recorded as a crash.
-      #
-      # Published, not awaited: every invocation of the run,
-      # on any node, is interrupted and ended within `stop_grace_ms`.
       :ok = Runtime.stop(run.id)
 
-      # ⚠️ The product's work too (`lifecycle on_pause`): work that outlives
-      # the stage would keep arriving.
-      #
       # Work that refuses to park comes back as an error; the gate stays open
       # either way, so the run is parked whatever this says.
-      case Pipelines.call(
-             Pipelines.lifecycle(),
-             :on_pause,
-             [run.id, AshOpts.take_or_unauthorized(opts)],
-             {:ok, []}
-           ) do
+      #
+      # ⚠️ The product's work too (`lifecycle on_pause`): work that outlives
+      # the stage would keep arriving.
+      case Lifecycle.on_pause(Pipelines.lifecycle(), run.id, AshOpts.take_or_unauthorized(opts)) do
         {:ok, _parked} ->
           :ok
 
@@ -226,16 +225,16 @@ defmodule Lagrange.Engine.Pause do
     end
   end
 
-  # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
-  # so skipping the enqueue would leave it working forever with no job.
-  #
   # The first item that will not start again stops the map, and the rest are
   # left as they are.
+  #
+  # ⚠️ Logged, never a stop. By here the run is `:running` and holds its slot,
+  # so skipping the enqueue would leave it working forever with no job.
   defp resume_items(run_id, sentence, opts) do
     lifecycle = Pipelines.lifecycle()
     ash = AshOpts.take_or_unauthorized(opts)
 
-    with {:ok, items} <- Pipelines.call(lifecycle, :paused_items, [run_id, ash], {:ok, []}),
+    with {:ok, items} <- Lifecycle.paused_items(lifecycle, run_id, ash),
          instruction = told(items, sentence, opts),
          {:ok, _resumed} <- map_items(items, lifecycle, instruction, heard(ash, opts)) do
       :ok
@@ -253,7 +252,7 @@ defmodule Lagrange.Engine.Pause do
     Enum.reduce_while(items, {:ok, []}, fn item, {:ok, resumed} ->
       said = instruction.(item)
 
-      case Pipelines.call(lifecycle, :resume_item, [item, said, heard.(item, said)], {:ok, item}) do
+      case Lifecycle.resume_item(lifecycle, item, said, heard.(item, said)) do
         {:ok, item} -> {:cont, {:ok, [item | resumed]}}
         {:error, reason} -> {:halt, {:error, reason}}
       end
@@ -457,7 +456,7 @@ defmodule Lagrange.Engine.Pause do
   end
 
   defp pausable(run_id, target, opts),
-    do: Pipelines.call(Pipelines.lifecycle(), :pausable, [run_id, target, opts], :ok)
+    do: Lifecycle.pausable(Pipelines.lifecycle(), run_id, target, opts)
 
   # And nothing to deliver. The stage is still continued rather than re-begun,
   # so the relaunch resumes its own session with whatever was already folded in.
@@ -498,12 +497,35 @@ defmodule Lagrange.Engine.Pause do
         |> Enum.reverse()
         |> Enum.find(&is_nil(&1.finished_at))
         |> case do
-          nil -> {:error, {:run_not_pausable, run.id, :no_open_stage}}
+          nil -> settling_stage(run, stages, opts)
           stage -> {:ok, stage}
         end
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp settling_stage(%Run{state: :running} = run, [_ | _] = stages, opts) do
+    stage = List.last(stages)
+
+    if stage.outcome == :ok and not handed_off?(stage, opts),
+      do: {:ok, stage},
+      else: {:error, {:run_not_pausable, run.id, :no_open_stage}}
+  end
+
+  defp settling_stage(run, _stages, _opts),
+    do: {:error, {:run_not_pausable, run.id, :no_open_stage}}
+
+  defp handed_off?(%Stage{} = stage, opts) do
+    case Engine.latest_event_for_stage_of_kind(
+           stage.run_id,
+           stage.id,
+           :handoff,
+           Keyword.put(AshOpts.take_or_unauthorized(opts), :not_found_error?, false)
+         ) do
+      {:ok, nil} -> false
+      _handed_off_or_unreadable -> true
     end
   end
 
@@ -519,12 +541,11 @@ defmodule Lagrange.Engine.Pause do
     end
   end
 
-  # ⚠️ The SAME allowance and counter as the role's own continuations:
-  # a resume is a continuation, and a separate `pauses`
-  # counter would silently double the bound.
-  #
-  # ⚠️ Unconfigured refuses, like `Lagrange.Engine.StageExecution`'s
+  # Unconfigured refuses, like `Lagrange.Engine.StageExecution`'s
   # `continuation_verdict/3`: a default would hide a missing config line.
+  #
+  # ⚠️ The SAME allowance and counter as the role's own continuations: a resume
+  # is a continuation, and a separate `pauses` counter would double the bound.
   defp allowance(%Stage{} = stage) do
     case Pipeline.continuation_bound() do
       {:ok, bound} when stage.continuations < bound -> :ok
@@ -534,8 +555,7 @@ defmodule Lagrange.Engine.Pause do
 
   # The resume with nothing left to spend ENDS the run: a bare `{:error, _}`
   # would leave it parked until the expiry sweep recorded "nobody came back".
-  #
-  # ⚠️ The sentence is decided onto the gate first, so the record keeps that a
+  # The sentence is decided onto the gate first, so the record keeps that a
   # person spoke even though the stage never heard them.
   #
   # ⚠️ Failed straight from `:awaiting_input` (see `Lagrange.Engine.Gates`'
@@ -584,11 +604,11 @@ defmodule Lagrange.Engine.Pause do
     Engine.decide_gate(gate, decision, %{}, AshOpts.take_or_unauthorized(opts))
   end
 
+  # The sentence travels on the event too: the run's events are the feed a
+  # person reads back; the transcript does not walk gates.
+  #
   # ⚠️ `resumed_at` names the stage's OWN role, not `role_after/1`: that is how
   # a reader tells a pause from the six kinds that move a run forward.
-  #
-  # ⚠️ The sentence travels ON the event too: the run's events are the feed a
-  # person reads back; the transcript does not walk gates.
   defp emit_resumed(gate, stage, sentence, opts) do
     Engine.emit_run_event(
       %{
@@ -614,7 +634,7 @@ defmodule Lagrange.Engine.Pause do
     Directives.deliver(run.id, AshOpts.take_or_unauthorized(opts), fn directives ->
       Engine.continue_stage(
         stage,
-        %{input: Directives.fold(stage.input, directives)},
+        %{input: stage.input |> Directives.fold(directives) |> Pipeline.resumed_bound(stage)},
         AshOpts.take_or_unauthorized(opts)
       )
     end)

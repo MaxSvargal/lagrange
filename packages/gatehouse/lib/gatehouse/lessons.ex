@@ -4,8 +4,10 @@ defmodule Gatehouse.Lessons do
   `FR-1016`): a failed gate step appends a scrubbed row to a journal in
   the user cache directory that a checkout's worktrees share, and the
   committed `openspec/lessons.tsv` holds the rows promoted from it. Both
-  have six columns: date, signature, source, cost in minutes,
-  requirement and status. A repository without `openspec/lessons.tsv`
+  have the columns date, signature, source, cost in minutes, requirement
+  and status, then the identity columns repo, change, task, actor,
+  session and kind (`coding-loop/FR-706`), `-` when unknown; a row of six
+  reads with no identity. A repository without `openspec/lessons.tsv`
   gets no row.
   """
   @moduledoc tier: :public
@@ -15,6 +17,9 @@ defmodule Gatehouse.Lessons do
   @ledger "openspec/lessons.tsv"
   @max_line 160
   @min_env 6
+  @identity ~w(repo change task actor session kind)
+  @header "# schema: lesson v1: date signature source cost requirement status " <>
+            Enum.join(@identity, " ")
 
   @type row :: %{
           date: String.t(),
@@ -22,12 +27,38 @@ defmodule Gatehouse.Lessons do
           source: String.t(),
           cost: non_neg_integer(),
           requirement: String.t(),
-          status: String.t()
+          status: String.t(),
+          identity: %{String.t() => String.t()}
         }
 
   @doc "The committed ledger's path under `root`."
   @spec ledger(Path.t()) :: Path.t()
   def ledger(root), do: Path.join(root, @ledger)
+
+  @doc """
+  Appends `lines` to the ledger under `root`, first writing the header
+  in place of an older `#` first line, or above the rows when it has none.
+  """
+  @spec append(Path.t(), [String.t()]) :: :ok
+  def append(root, lines) do
+    path = ledger(root)
+
+    case path |> read_text() |> String.split("\n", parts: 2) do
+      [@header | _] ->
+        :ok
+
+      ["#" <> _, rest] ->
+        File.write!(path, [@header, "\n", rest])
+
+      [""] ->
+        File.write!(path, [@header, "\n"])
+
+      _ ->
+        File.write!(path, [@header, "\n", read_text(path)])
+    end
+
+    write(path, lines)
+  end
 
   @doc "Whether `root` opted in by committing the ledger."
   @spec enabled?(Path.t()) :: boolean()
@@ -89,13 +120,19 @@ defmodule Gatehouse.Lessons do
 
   @doc """
   Appends one journal row with `signature`, scrubbed, `source` and
-  `cost` minutes, when `root` opted in. Options as `record/3`.
+  `cost` minutes, when `root` opted in. Options as `record/3`, and `at:`
+  the row's date (now) and `scrub: false` for a signature that is already
+  a repository path.
   """
   @spec note(Path.t(), String.t(), String.t(), non_neg_integer(), keyword()) :: :ok
   def note(root, signature, source, cost, opts \\ []) do
     with true <- writes?(root, opts),
          path when is_binary(path) <- journal(root, opts) do
-      write(path, [line(DateTime.utc_now(), scrub(signature, [root: root] ++ opts), source, cost)])
+      signature =
+        if opts[:scrub] == false, do: signature, else: scrub(signature, [root: root] ++ opts)
+
+      at = Keyword.get_lazy(opts, :at, &DateTime.utc_now/0)
+      write(path, [line(at, signature, source, cost)])
     end
 
     :ok
@@ -110,9 +147,9 @@ defmodule Gatehouse.Lessons do
     if enabled?(root) do
       at = DateTime.utc_now()
 
-      write(
-        ledger(root),
-        for({sig, req} <- entries, do: line(at, sig, "gate", 0, req, "guarded"))
+      append(
+        root,
+        for({sig, req} <- entries, do: line(at, sig, "gate", 0, req, "guarded", identity(root)))
       )
     end
 
@@ -190,30 +227,77 @@ defmodule Gatehouse.Lessons do
     )
   end
 
-  @doc "One row as a TSV line, the date `at` to the second."
-  @spec line(DateTime.t(), String.t(), String.t(), non_neg_integer(), String.t(), String.t()) ::
-          String.t()
-  def line(at, signature, source, cost, requirement \\ "-", status \\ "open") do
+  @doc """
+  The identity of a ledger row written at `root` now: repo, change, task,
+  actor and session from `Gatehouse.Events.context/2` of `env`, and kind
+  `lesson`.
+  """
+  @spec identity(Path.t(), %{String.t() => String.t()}) :: %{String.t() => String.t() | nil}
+  def identity(root, env \\ System.get_env()) do
+    root
+    |> Events.context(env)
+    |> Map.take(@identity)
+    |> Map.put("kind", "lesson")
+  end
+
+  @doc "One row as a TSV line, the date `at` to the second, `identity` as `identity/2` gives it."
+  @spec line(
+          DateTime.t(),
+          String.t(),
+          String.t(),
+          non_neg_integer(),
+          String.t(),
+          String.t(),
+          map()
+        ) :: String.t()
+  def line(at, signature, source, cost, requirement \\ "-", status \\ "open", identity \\ %{}) do
     date = at |> DateTime.truncate(:second) |> DateTime.to_iso8601()
 
+    row_line(%{
+      date: date,
+      signature: signature,
+      source: source,
+      cost: cost,
+      requirement: requirement,
+      status: status,
+      identity: identity
+    })
+  end
+
+  @doc "`row`, as `read/1` returns it, as a TSV line."
+  @spec row_line(row()) :: String.t()
+  def row_line(row) do
+    identity = Enum.map(@identity, &(present(row.identity[&1]) || "-"))
+
     Enum.join(
-      [date, String.replace(signature, "\t", " "), source, cost, requirement, status],
+      [
+        row.date,
+        String.replace(row.signature, "\t", " "),
+        row.source,
+        row.cost,
+        row.requirement,
+        row.status | identity
+      ],
       "\t"
     ) <> "\n"
   end
+
+  defp present(value) when value in [nil, ""], do: nil
+  defp present(value), do: String.replace(to_string(value), ~r/\s/, " ")
 
   @doc "The rows of the TSV at `path`, oldest first; a missing file has none."
   @spec read(Path.t() | nil) :: [row()]
   def read(path) do
     for line <- path |> read_text() |> String.split("\n", trim: true),
-        [date, sig, source, cost, req, status] <- [String.split(line, "\t")] do
+        [date, sig, source, cost, req, status | identity] <- [String.split(line, "\t")] do
       %{
         date: date,
         signature: sig,
         source: source,
         cost: cost_value(cost),
         requirement: req,
-        status: status
+        status: status,
+        identity: for({k, v} <- Enum.zip(@identity, identity), v != "-", into: %{}, do: {k, v})
       }
     end
   end
@@ -225,8 +309,8 @@ defmodule Gatehouse.Lessons do
     end
   end
 
-  # A failed step's seconds rounded up to a minute: a step that ran costs at
-  # least one, also when it ended inside the millisecond its clock counts in.
+  # ⚠️ A step that ran costs at least a minute, also when it ended inside the millisecond
+  # its clock counts in.
   defp minutes(seconds), do: max(ceil(seconds / 60), 1)
 
   @doc "Appends `lines` to `path`, making its directory; a failed write is printed."

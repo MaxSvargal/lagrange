@@ -3,9 +3,9 @@ defmodule Lagrange.Billing.PeriodStanding do
   Where a tenant stands in its billing period (`metering/FR-036`): the
   credits used against its allowance, the credits left in its unexpired
   grants, when the period renews, and whether it is at its hard limit. Only
-  an unpaid plan has one, reached once the allowance and the grants are
-  spent; a paid plan past its allowance is billed for the overage and keeps
-  working. Reading it settles the period's consumption past the allowance
+  a plan that bills no overage has one, reached once the allowance and the
+  grants are spent; a subscription whose plan prices overage in its currency
+  is billed for it and keeps working. Reading it settles the period's consumption past the allowance
   against the grants (`billing/FR-023`).
   """
   @moduledoc tier: :internal
@@ -14,6 +14,7 @@ defmodule Lagrange.Billing.PeriodStanding do
 
   alias Lagrange.Billing
   alias Lagrange.Billing.CreditPacks
+  alias Lagrange.Billing.Plan
   alias Lagrange.Metering
   alias Lagrange.Tenancy.Plans
 
@@ -35,16 +36,17 @@ defmodule Lagrange.Billing.PeriodStanding do
           hard_limit?: boolean()
         }
 
-  # The free allowance when no billing plan row is seeded.
   @free_credits 100
 
   @doc """
-  `tenant_id`'s standing. `opts`: `force: true` settles the draw even with
-  no grant; `now`.
+  The standing of a tenant, given as its id or as the loaded tenant (which
+  is read no more). `opts`: `force: true` settles the draw even with no
+  grant; `now`.
   """
-  @spec of(Ash.UUID.t(), keyword()) :: {:ok, t()} | {:error, term()}
-  def of(tenant_id, opts \\ []) do
-    with {:ok, tenant} <- Lagrange.Tenancy.get_tenant(tenant_id, authorize?: false) do
+  @spec of(Ash.UUID.t() | struct(), keyword()) :: {:ok, t()} | {:error, term()}
+  def of(tenant_or_id, opts \\ []) do
+    with {:ok, tenant} <- loaded(tenant_or_id) do
+      tenant_id = tenant.id
       plan = Plans.cast(Map.get(tenant, :plan_override) || Map.get(tenant, :plan))
       subscription = if Billing.enabled?(), do: Billing.current_subscription(tenant_id)
       {from, to} = Map.fetch!(Billing.current_periods([tenant_id]), tenant_id)
@@ -62,10 +64,19 @@ defmodule Lagrange.Billing.PeriodStanding do
          grant_credits: grants,
          renews_at: to,
          hard_limit?:
-           not Plans.paid?(plan) and is_integer(included) and used >= included and grants == 0
+           not bills_overage?(subscription) and is_integer(included) and used >= included and
+             grants == 0
        }}
     end
   end
+
+  defp loaded(%{__struct__: _} = tenant), do: {:ok, tenant}
+  defp loaded(tenant_id), do: Lagrange.Tenancy.get_tenant(tenant_id, authorize?: false)
+
+  defp bills_overage?(%{plan: %Plan{} = plan, currency: currency}),
+    do: (Plan.overage_price(plan, currency) || 0) > 0
+
+  defp bills_overage?(_no_subscription), do: false
 
   defp included_credits(tenant, subscription, plan, per_credit) do
     case Billing.included_tokens(tenant, subscription) do
@@ -74,7 +85,6 @@ defmodule Lagrange.Billing.PeriodStanding do
     end
   end
 
-  # Answers the credits left in the grants.
   defp settle(tenant_id, from, past, opts) do
     now = Keyword.get_lazy(opts, :now, &DateTime.utc_now/0)
     grants = CreditPacks.spendable(tenant_id, now)

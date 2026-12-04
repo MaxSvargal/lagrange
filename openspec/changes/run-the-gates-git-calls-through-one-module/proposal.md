@@ -19,7 +19,7 @@ everything a caller needs to know:
   `{out, 0} =` and crashes on any other status.
 - **Three ways to pick the executable.** A bare `"git"` at 144 sites,
   `Gatehouse.Executable.command("git")` at 4
-  (`packages/gatehouse/lib/gatehouse/handback/reap.ex:106`), and
+  (`packages/gatehouse/lib/gatehouse/handback/reap.ex:104`), and
   `Config.override(:git) || "git"` at 2
   (`packages/gatehouse/lib/gatehouse/worktrees.ex:150`). The moduledoc of
   `packages/gatehouse/lib/gatehouse/executable.ex:1` says why the bare name
@@ -41,7 +41,7 @@ context can sit on, not a second run context.
 
 ## What Changes
 
-- **`Gatehouse.Git`** (`gates/FR-077`), a public module with `cmd/3`,
+- **`Gatehouse.Git`** (`gates/FR-081`), a public module with `cmd/3`,
   `run/3`, `lines/3` and `executable/1`, one result shape per function,
   the executable taken from `Gatehouse.Executable` unless a `git:` option or
   the `:git` override names another.
@@ -63,7 +63,7 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: the gate packages run git through one module (`gates/FR-077`).
+- `gates`: the gate packages run git through one module (`gates/FR-081`).
 
 ## Impact
 

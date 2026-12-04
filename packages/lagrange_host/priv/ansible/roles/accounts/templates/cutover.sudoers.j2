@@ -1,8 +1,18 @@
-# Managed by ops/ansible (role accounts). deployment/FR-098: the cutover account runs release.sh's unit operations for {{ lagrange_product }}.
+# Managed by ops/ansible (role accounts). deployment/FR-098: the cutover account runs release.sh's unit operations for {{ lagrange_product }}, the build as the build account, and the unit operations and root steps its manifests declare (deployment/FR-1500, FR-277).
 {% set p = lagrange_product %}
 {% set ops = [] %}
 {% for slot in ['a', 'b'] %}
 {% set _ = ops.extend(['start ' ~ p ~ '-probe@' ~ slot ~ '.service', 'start ' ~ p ~ '-setup@' ~ slot ~ '.service', 'start ' ~ p ~ '@' ~ slot ~ '.service', 'stop ' ~ p ~ '@' ~ slot ~ '.service', 'stop --no-block ' ~ p ~ '@' ~ slot ~ '.service', 'enable ' ~ p ~ '@' ~ slot ~ '.service', 'disable ' ~ p ~ '@' ~ slot ~ '.service']) %}
 {% endfor %}
-{% set _ = ops.extend(['start ' ~ p ~ '-backup-before-setup.service', 'stop --no-block ' ~ p ~ '.service', 'disable ' ~ p ~ '.service', 'enable ' ~ p ~ '.service', 'restart ' ~ p ~ '-setup.service', 'restart ' ~ p ~ '.service', 'restart ' ~ p ~ '-ready.service'] + ([] if lagrange_host_tenant | bool else ['reload caddy.service'])) %}
-{{ lagrange_product_accounts.cutover.name }} ALL=(root) NOPASSWD: {{ ops | map('regex_replace', '^', '/usr/bin/systemctl ') | join(', ') }}
+{% set _ = ops.extend(['start ' ~ p ~ '-backup-before-setup.service', 'stop --no-block ' ~ p ~ '.service', 'disable ' ~ p ~ '.service', 'enable ' ~ p ~ '.service', 'restart ' ~ p ~ '-setup.service', 'restart ' ~ p ~ '.service', 'restart ' ~ p ~ '-ready.service'] + ([] if lagrange_host_tenant | bool else ['reload caddy.service']) + lagrange_cutover_root_ops | default([])) %}
+{% for op in lagrange_cutover_operations | default([]) %}
+{% for slot in (['a', 'b'] if '%{slot}' in op else ['']) %}
+{% set _ = ops.append(op | replace('%{product}', p) | replace('%{slot}', slot)) %}
+{% endfor %}
+{% endfor %}
+{{ lagrange_product_accounts.cutover.name }} ALL=(root) NOPASSWD: {{ ops | unique | map('regex_replace', '^', '/usr/bin/systemctl ') | join(', ') }}
+{{ lagrange_product_accounts.cutover.name }} ALL=({{ lagrange_product_accounts.build.name }}) NOPASSWD: ALL
+{{ lagrange_product_accounts.cutover.name }} ALL=(root) NOPASSWD: /usr/bin/systemd-run --scope --quiet --collect --slice\={{ p }}-build.slice --uid\={{ lagrange_product_accounts.build.name }} --gid\={{ lagrange_product_accounts.build.name }} -- *
+{% for step in lagrange_cutover_root_steps | default([]) %}
+{{ lagrange_product_accounts.cutover.name }} ALL=(root) NOPASSWD: {{ lagrange_deploy_lib }}/steps/{{ step }}
+{% endfor %}

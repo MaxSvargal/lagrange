@@ -6,8 +6,8 @@ requires: []
 resources: []
 scenarios:
   - id: deployment/FR-566/S1
-    test: test/host_probe_loop_items_test.exs
+    test: test/host_probe_loop_units_test.exs
     app: lagrange_host
   - id: deployment/FR-566/S2
-    test: test/host_probe_loop_items_test.exs
+    test: test/host_probe_loop_units_test.exs
     app: lagrange_host

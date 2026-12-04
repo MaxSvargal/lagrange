@@ -4,7 +4,7 @@ A pool (`coding-loop/FR-447`,
 `packages/lagrange_loop/lib/lagrange/loop/slot.ex:1`) holds slots
 `<pool>/1` to `<pool>/<size>` with `<n>.owner` files and one
 `take.lock`. `Warm.take_lock/2`
-(`packages/lagrange_loop/lib/lagrange/loop/warm.ex:471`) renames an
+(`packages/lagrange_loop/lib/lagrange/loop/warm.ex:472`) renames an
 abandoned lock to `take.lock.stale-N` and keeps it. `Gc`
 (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:66`) returns slots
 whose owner loop the store has ended, and removes no slot directory. A
@@ -128,6 +128,6 @@ added by the host role.
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/warm.ex:459-497`,
+`packages/lagrange_loop/lib/lagrange/loop/warm.ex:460-498`,
 `packages/lagrange_loop/lib/lagrange/loop/gc.ex:55-80`,
 `packages/lagrange_loop/lib/lagrange/loop/slot.ex:1-120`.

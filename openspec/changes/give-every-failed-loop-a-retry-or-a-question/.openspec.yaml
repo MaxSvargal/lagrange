@@ -2,6 +2,7 @@ schema: lagrange
 created: 2026-11-19
 status: approved
 level: process
+depends_on: [free-the-loop-from-idle-waits]
 blast_radius: contained
 autonomy: attended
 stream: loop

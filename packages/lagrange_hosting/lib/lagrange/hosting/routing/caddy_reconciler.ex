@@ -7,14 +7,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   admin socket. The source is `Lagrange.Hosting.Routing.RouteSource`; the `source:`
   start option exists for tests.
 
-  The failure it exists for is silent on both sides: a proxy restart
-  drops every route registered through the admin API while the sandboxes
-  stay healthy and the control plane's records stay correct. Nothing is
-  in a failed state, and every request reaches the catch-all instead.
-  That is why the first run happens immediately at startup rather than
-  after the first interval -- a restarted proxy is the case this exists
-  for.
-
   "Could not read the desired routes" is not "the desired set is empty":
   a read error ends the pass with nothing registered, nothing removed,
   and a failure the caller can see.
@@ -144,9 +136,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
       failing_since: nil
     }
 
-    # `{:continue, ...}` rather than a timer: the first pass starts before this
-    # process handles anything else, which is what "immediately at startup"
-    # has to mean for it to be worth having.
     {:ok, state, {:continue, :reconcile}}
   end
 
@@ -177,14 +166,8 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
 
   def handle_info(_stale, state), do: {:noreply, state}
 
-  # The pass runs in a task, never in this loop: a pass in the loop would
-  # block the timer, every other caller and the caller itself for as
-  # long as the proxy took to answer, stranding publishes.
-  #
-  # A request while a pass runs does not start a second one: it marks the
-  # state dirty and, for a call, waits. The running pass read the source
-  # before the request arrived, so it cannot answer it; the one that follows
-  # reads it after, and answers everyone who waited, however many they are.
+  # ⚠️ The pass runs in a task, never in this loop, which would block every caller for
+  # as long as the proxy took. A request mid-pass marks the state dirty instead.
   defp requested(%{running: nil} = state, from), do: started(state, callers(from))
 
   defp requested(state, from),
@@ -223,30 +206,17 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
     state
   end
 
-  # Read from configuration because `Lagrange.Hosting.Extension.children/1` starts
-  # this process with no options. Development wants a short interval; absence
-  # means `@default_interval`, five minutes.
   defp configured_interval do
     :lagrange_hosting
     |> Lagrange.Config.get_env(__MODULE__, [])
     |> Keyword.get(:interval, @default_interval)
   end
 
-  # No source means there is nothing to reconcile from, which is what an
-  # explicit `source: nil` asks for -- a test that starts this process without
-  # wanting it to read the platform's database. Logged once per run rather than
-  # silently skipped: a misconfigured source and an intentionally absent one
-  # look identical otherwise.
   defp run(%{source: nil}) do
     Logger.debug("caddy reconciler: no route source configured; nothing to reconcile")
     {:ok, 0}
   end
 
-  # A named source whose module is not loaded must neither crash nor read
-  # as an empty route set. The `source:` start option can name one that
-  # is missing. An error rather than `{:ok, 0}`: a named source means
-  # routes are expected, and success with none written would claim a
-  # convergence that never read the source.
   defp run(%{source: source} = state) when is_atom(source) do
     if Code.ensure_loaded?(source) and function_exported?(source, :routes, 0) do
       reconcile_from(state)
@@ -266,8 +236,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
         register(routes, state)
 
       {:error, reason} ->
-        # Nothing is registered and nothing is removed. The pass fails, and the
-        # edge keeps whatever it already had.
         Logger.error(
           "caddy reconciler: route source #{inspect(source)} could not be read; " <>
             "leaving the edge as it is. #{inspect(reason)}"
@@ -277,9 +245,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
     end
   end
 
-  # A source that answers by querying the control plane's database can fail the
-  # way any read fails, and it reaches here as a raise or an exit rather than as
-  # a value -- `RouteSource.routes/0` returns a list by contract.
   defp read_routes(source) do
     {:ok, source.routes()}
   rescue
@@ -289,10 +254,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
   end
 
   defp register(routes, %{client_opts: client_opts}) do
-    # All or nothing: the set is one write, so a failed pass registers
-    # none of it and the edge keeps what it had. Reported, not
-    # swallowed -- every hostname that should have moved and did not is
-    # attributable to the proxy.
     {result, registered, failed} =
       case CaddyClient.replace_routes(routes, write_opts(client_opts)) do
         {:ok, count} ->
@@ -326,8 +287,6 @@ defmodule Lagrange.Hosting.Routing.CaddyReconciler do
     Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:enabled] == true
   end
 
-  # Routing never waits on activity: a pass that fails costs the sweep one
-  # interval, and the write goes on.
   defp pass_before_reload do
     case guarded(&RequestActivityScrapeWorker.pass_before_reload/0) do
       mark when is_function(mark, 0) -> fn -> guarded(mark) end

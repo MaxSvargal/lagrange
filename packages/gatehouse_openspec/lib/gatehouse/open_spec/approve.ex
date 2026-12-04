@@ -7,10 +7,6 @@ defmodule Gatehouse.OpenSpec.Approve do
   A change that fails is named with the reason and left as it was; the
   rest are approved. With `commit: true` the run is one commit whose
   trailers name who approved, under which rule, and the person.
-  A change that holds a `contract.yaml` is approved again only when its
-  proposed contract widens it, and its commit carries `Approval-Kind:` and
-  `Amends:` (`verification/FR-1210` to `verification/FR-1212`,
-  `Gatehouse.OpenSpec.Approve.Amendment`).
 
   `by:` says who approves: `:person` (by name), `:orchestrator`, which
   leaves to the person what `Gatehouse.OpenSpec.Escalation` names, or
@@ -30,25 +26,42 @@ defmodule Gatehouse.OpenSpec.Approve do
   `openspec/guards.txt` is refused for `:orchestrator` and, approved by a
   person, records them as `guards:` in its `.openspec.yaml`, listed in the
   result's `guards:` map (`verification/FR-1188`),
-  `narrow:` (`false`): with `true` a person approves a narrower contract of
-  one change whose accepted SCRs cover each narrowed element
-  (`verification/FR-1213`), and `check:` (`false`): with `true` it decides the same way for any
+  `narrow:` (`false`): with `true` a proposed contract that narrows the
+  approved one is approved when an accepted SCR of the change covers each
+  narrowed element, and covered `contract/` files the proposed directory
+  lacks are removed (`verification/FR-1213`); only a person's run on one
+  change may narrow, else `approve.narrow_actor`,
+  and `check:` (`false`): with `true` it decides the same way for any
   actor, writes nothing and commits nothing, so `approved:` names what
   would be approved. It returns `{:ok, %{approved:, refused:, fixes:,
   commit:}}`, `fixes:` holding the `Gatehouse.Refusal` key of each refused
   change in order (`verification/FR-1102`), `ready:` the `Gatehouse.OpenSpec.Ready`
   findings of each approved change (`verification/FR-1178`), `unbacked:` a line for each of
   their unbacked `depends_on` edges (`verification/FR-1294`), or `{:error, reason}` when
-  the actor may not approve this way; nothing is written then. Its callers
+  the actor may not approve this way; nothing is written then.
+
+  `Gatehouse.OpenSpec.Approve.Plan` decides what each approval moves: the
+  files under `openspec: [proposed_contract_dir:]` move beside
+  `contract.yaml` (`verification/FR-1211`), a proposed file no setting moves
+  is refused (`verification/FR-1210`), and a change that already holds a
+  `contract.yaml` is amended only when the comparator
+  `openspec: [contract_comparator:]` names judges the proposed contract
+  additive (`verification/FR-1212`); such a commit carries
+  `Approval-Kind: amendment` or `narrowing` and one `Amends:` per change.
+  `openspec: [reapprove_statuses:]` lists the statuses `reapprove:` amends
+  in place (default `["in-progress"]`). Its callers
   are `mix gatehouse.openspec.approve` and the coding loop's plan approval.
   """
   @moduledoc tier: :public
 
   alias Gatehouse.OpenSpec.{
+    Approve.Plan,
     DependencyMet,
+    DeriveContract,
     Escalation,
     Guards,
     Metadata,
+    MetricLine,
     ProposedContract,
     Ready,
     Status,
@@ -77,8 +90,9 @@ defmodule Gatehouse.OpenSpec.Approve do
     check? = Keyword.get(opts, :check, false)
     reapprove? = Keyword.get(opts, :reapprove, false)
     narrow? = Keyword.get(opts, :narrow, false)
+    names = Enum.uniq(names)
 
-    with :ok <- narrow_allowed(narrow?, actor, by, names),
+    with :ok <- narrow_actor(narrow?, by, if(check?, do: :person, else: actor), names),
          :ok <- if(check?, do: allowed(:person, by), else: allowed(actor, by)),
          {:ok, person} <- if(check?, do: {:ok, nil}, else: person(root, by, opts[:person])),
          :ok <- commit_text(opts, person) do
@@ -89,16 +103,14 @@ defmodule Gatehouse.OpenSpec.Approve do
 
       {approved, refused} =
         names
-        |> Enum.uniq()
         |> Enum.map(
-          &{&1, refusal(root, settings, {by, reapprove?, narrow?}, changes[&1], rows[&1], &1)}
+          &{&1,
+           refusal(root, settings, {by, reapprove?, check?, narrow?}, changes[&1], rows[&1], &1)}
         )
-        |> Enum.split_with(fn {_name, reason} -> reason == nil end)
+        |> Enum.split_with(fn {_name, decided} -> match?({:plan, _}, decided) end)
 
-      approved = for {name, nil} <- approved, do: changes[name]
-
-      amended =
-        for c <- approved, File.regular?(Path.join([root, c.dir, "contract.yaml"])), do: c.id
+      plans = for {name, {:plan, plan}} <- approved, into: %{}, do: {name, plan}
+      approved = for {name, _} <- approved, do: changes[name]
 
       guards =
         for c <- approved, ids = Guards.touched(root, c), ids != [], into: %{}, do: {c.id, ids}
@@ -106,7 +118,11 @@ defmodule Gatehouse.OpenSpec.Approve do
       paths =
         if check?,
           do: [],
-          else: Enum.flat_map(approved, &write(root, settings, &1, guards[&1.id] || [], narrow?))
+          else:
+            Enum.flat_map(
+              approved,
+              &write(root, settings, &1, {plans[&1.id], guards[&1.id] || []})
+            )
 
       commit =
         if opts[:commit] && paths != [],
@@ -116,7 +132,7 @@ defmodule Gatehouse.OpenSpec.Approve do
               approved,
               by,
               person,
-              amendment(amended, narrow?) ++ Keyword.get(opts, :trailers, [])
+              amends(approved, plans) ++ Keyword.get(opts, :trailers, [])
             ),
           else: nil
 
@@ -133,6 +149,55 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
+  # verification/FR-1212: an approval that changes an approved contract names its kind and each change.
+  defp amends(approved, plans) do
+    case for(c <- approved, plans[c.id].kind != :first, do: {c.id, plans[c.id].kind}) do
+      [] ->
+        []
+
+      amended ->
+        kind =
+          if Enum.any?(amended, &(elem(&1, 1) == :narrowing)), do: :narrowing, else: :amendment
+
+        [{"Approval-Kind", to_string(kind)} | for({id, _} <- amended, do: {"Amends", id})]
+    end
+  end
+
+  # verification/FR-1213: a narrowing is one person's decision on one change; else each
+  # named change is refused and nothing is written.
+  defp narrow_actor(false, _by, _actor, _names), do: :ok
+
+  defp narrow_actor(true, by, actor, names) do
+    why =
+      cond do
+        by != :person ->
+          "--narrow is a person's decision, not #{inspect(by)}'s"
+
+        actor in [:agent, :runner] ->
+          "--narrow is a person's decision; GATEHOUSE_ACTOR is #{actor}"
+
+        length(names) != 1 ->
+          "--narrow takes one change, not #{length(names)}"
+
+        true ->
+          nil
+      end
+
+    if why,
+      do:
+        {:ok,
+         %{
+           approved: [],
+           refused: for(name <- names, do: {name, why}),
+           fixes: for(_ <- names, do: "approve.narrow_actor"),
+           ready: [],
+           unbacked: [],
+           guards: %{},
+           commit: nil
+         }},
+      else: :ok
+  end
+
   # verification/FR-1294: the unbacked edges of each approved change, as lines.
   defp unbacked(tree, settings, approved) do
     ids = MapSet.new(approved, & &1.id)
@@ -140,26 +205,6 @@ defmodule Gatehouse.OpenSpec.Approve do
     for edge <- DependencyMet.unbacked(tree, settings),
         edge.change.id in ids,
         do: Status.unbacked_message(edge)
-  end
-
-  # verification/FR-1213: a narrowing is one person's decision on one change.
-  defp narrow_allowed(false, _actor, _by, _names), do: :ok
-
-  defp narrow_allowed(true, actor, by, names) do
-    if by == :person and actor not in [:agent, :runner] and length(Enum.uniq(names)) == 1,
-      do: :ok,
-      else:
-        {:error,
-         "--narrow is a person's approval of one change, " <>
-           "not #{inspect(by)} as #{actor} for #{length(Enum.uniq(names))} changes"}
-  end
-
-  # verification/FR-1212: an approval of a change that held a contract.yaml.
-  defp amendment([], _narrow?), do: []
-
-  defp amendment(ids, narrow?) do
-    kind = if narrow?, do: "narrowing", else: "amendment"
-    [{"Approval-Kind", kind} | Enum.map(ids, &{"Amends", &1})]
   end
 
   defp allowed(:agent, _by),
@@ -211,26 +256,29 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp refusal(_root, _settings, _by, nil, _row, name),
     do: {"approve.no_change", "no open change named #{name}"}
 
-  defp refusal(root, settings, {by, reapprove?, narrow?}, change, row, _name) do
+  defp refusal(root, settings, {by, reapprove?, check?, narrow?}, change, row, _name) do
     status = Metadata.text(change.metadata, "status")
-    reapprovable = settings[:reapprove_statuses]
 
     cond do
       row.verdict not in [:ok, :draft_with_work] ->
         {"approve.status_check", "status check: " <> Status.reason(row, settings)}
 
-      status in reapprovable and not reapprove? ->
+      status in settings[:reapprove_statuses] and not reapprove? ->
         {"approve.in_progress", "is #{status}; only a draft is approved"}
 
-      status not in ["draft", "approved" | reapprovable] ->
+      status not in ["draft", "approved"] and status not in settings[:reapprove_statuses] ->
         {"approve.not_draft", "is #{status}; only a draft is approved"}
 
       true ->
         case Validity.change(root, change.id, settings[:validate]) do
           :ok ->
-            contract_refusal(root, settings, change) || proposed_refusal(root, settings, change) ||
-              Gatehouse.OpenSpec.Approve.Amendment.refusal(root, settings, change, narrow?) ||
-              escalation(root, settings, by, change)
+            with nil <- metric_refusal(settings, change),
+                 nil <- contract_refusal(root, settings, change, check?),
+                 nil <- proposed_refusal(root, settings, change),
+                 {:plan, _} = plan <- Plan.decide(root, settings, change, narrow?),
+                 nil <- escalation(root, settings, by, change) do
+              plan
+            end
 
           {:error, reason} ->
             {"approve.invalid", "openspec validate --strict: " <> reason}
@@ -238,17 +286,49 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp contract_refusal(root, settings, change) do
+  # verification/FR-1380: before the contract, so a refused draft keeps its files.
+  defp metric_refusal(settings, change) do
+    case MetricLine.problem(change, settings) do
+      nil -> nil
+      message -> {"approve.no_metric", message}
+    end
+  end
+
+  defp contract_refusal(root, settings, change, check?) do
     proposed = settings[:proposed_contract]
 
     if proposed && Metadata.text(change.metadata, "skip_specs") != "true" &&
          Tasks.parse(change.tasks) != [] &&
          not File.regular?(Path.join([root, change.dir, proposed])) &&
          not File.regular?(Path.join([root, change.dir, "contract.yaml"])) do
-      {"approve.no_contract",
-       "has tasks and no #{proposed}: write #{Path.join(change.dir, proposed)} with status draft, " <>
-         "level, version, requires, resources and the scenarios with id, test and app (verification/FR-1187)"}
+      derive(root, change, Path.join(change.dir, proposed), check?)
     end
+  end
+
+  defp derive(root, change, path, check?) do
+    case DeriveContract.derive(root, change) do
+      {:ok, yaml} ->
+        unless check?, do: write_derived(root, path, yaml)
+        nil
+
+      {:unplaced, yaml, ids} ->
+        unless check?, do: write_derived(root, path, yaml)
+
+        {"approve.no_contract",
+         "no task's Verify line places #{Enum.join(ids, ", ")}: write the rest of #{path} " <>
+           "(verification/FR-1395)"}
+
+      :none ->
+        {"approve.no_contract",
+         "has tasks and no #{path}: write it with status draft, " <>
+           "level, version, requires, resources and the scenarios with id, test and app (verification/FR-1187)"}
+    end
+  end
+
+  defp write_derived(root, path, yaml) do
+    File.mkdir_p!(Path.dirname(Path.join(root, path)))
+    File.write!(Path.join(root, path), yaml)
+    IO.puts("derived #{path}:\n#{yaml}")
   end
 
   defp proposed_refusal(root, settings, change) do
@@ -281,31 +361,35 @@ defmodule Gatehouse.OpenSpec.Approve do
     end
   end
 
-  defp write(root, settings, change, guards, narrow?) do
+  defp write(root, settings, change, {plan, guards}) do
+    # A re-approved change keeps its status (verification/FR-1103, verification/FR-1212).
     kept = ["approved" | settings[:reapprove_statuses]]
 
-    # A re-approved change keeps its status (verification/FR-1103, verification/FR-1212).
     if Metadata.text(change.metadata, "status") not in kept,
       do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "status", "approved")
 
     if guards != [], do: :ok = Metadata.put!(Path.join(root, change.yaml_path), "guards", guards)
 
     yaml =
-      if guards != [] or Metadata.text(change.metadata, "status") not in kept,
-        do: [change.yaml_path],
-        else: []
+      if guards != [] or
+           Metadata.text(change.metadata, "status") not in kept,
+         do: [change.yaml_path],
+         else: []
 
-    yaml ++ Gatehouse.OpenSpec.Approve.Amendment.move(root, settings, change, narrow?)
+    yaml ++ Plan.apply!(root, plan)
   end
 
   defp commit(root, changes, by, person, extra) do
     dirs = Enum.map(changes, & &1.dir)
     git!(root, ["add", "-A", "--" | dirs])
 
+    keys = Enum.map(extra, &elem(&1, 0))
+    base = Enum.reject(trailers(by, person), fn {k, _} -> k in keys end)
+
     message =
       Enum.join(
         subject(Enum.map(changes, & &1.id)) ++
-          [Enum.map_join(trailers(by, person) ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
+          [Enum.map_join(base ++ extra, "\n", fn {k, v} -> "#{k}: #{v}" end)],
         "\n\n"
       )
 
@@ -313,9 +397,8 @@ defmodule Gatehouse.OpenSpec.Approve do
     git!(root, ["rev-parse", "HEAD"]) |> String.trim()
   end
 
-  # A commit subject holds at most 72 characters (docs/commit-conventions.md,
-  # enforced by the commit-msg hook). Ids that do not fit are counted in the
-  # subject and listed one per line in the body.
+  # ⚠️ The commit-msg hook holds a subject to 72 characters: ids that do not fit are
+  # counted in the subject and listed one per line in the body.
   @subject_limit 72
 
   defp subject(ids) do

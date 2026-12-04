@@ -8,7 +8,7 @@ its `Status:` is `proposed` (`person_queue.ex:130-135`); `needs_person
 independently keeps the orchestrator from approving a change whose
 proposed contract names resources its proposal does not
 (`escalation.ex:35`, `61-86`). Approval commits carry `Approved-By:` and
-`Approval-Rule:` (`approve.ex:279-290`).
+`Approval-Rule:` (`approve.ex:308-319`).
 
 ## Decisions
 
@@ -65,7 +65,7 @@ product task waits on it like any other dependency.
 ### D6. Metric
 
 `Metrics.Outcomes` adds `scr_by_rule` (by class) and `scr_to_person` to
-the rework map at `outcomes.ex:123`. "Person stops avoided" is
+the rework map at `outcomes.ex:121`. "Person stops avoided" is
 `scr_by_rule`.
 
 ## Risks

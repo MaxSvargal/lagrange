@@ -1,6 +1,6 @@
 ## Context
 
-`mix lagrange.loop gc` (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1286`) calls `Lagrange.Loop.Gc.plan/3`. A loop is kept when its outcome is `waiting` or `stalled` or one of its task runs is (`sort/2`, `parked_runs/1`); `classify/6` then skips the kept loops' worktrees and the parked runs' branches before `kind/6` and its age rule (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:92-96`). So a parked worktree is never touched, whatever its age, and gc prints `parked: run R of loop L waits on: ASK (kept)`. The watch's start rules are in `packages/lagrange_loop/lib/lagrange/loop/watch.ex:417-460`; none reads the disk. `Gatehouse.Disk.free/1` (`packages/gatehouse/lib/gatehouse/disk.ex:22`) reads the free bytes of the volumes under given paths with `df -Pk`.
+`mix lagrange.loop gc` (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1430`) calls `Lagrange.Loop.Gc.plan/3`. A loop is kept when its outcome is `waiting` or `stalled` or one of its task runs is (`sort/2`, `parked_runs/1`); `classify/6` then skips the kept loops' worktrees and the parked runs' branches before `kind/6` and its age rule (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:92-96`). So a parked worktree is never touched, whatever its age, and gc prints `parked: run R of loop L waits on: ASK (kept)`. The watch's start rules are in `packages/lagrange_loop/lib/lagrange/loop/watch.ex:426-469`; none reads the disk. `Gatehouse.Disk.free/1` (`packages/gatehouse/lib/gatehouse/disk.ex:22`) reads the free bytes of the volumes under given paths with `df -Pk`.
 
 ## Evidence
 
@@ -20,7 +20,7 @@ MEASURED 2026-11-24 on 130.17.17.61, read-only, as `dev2`:
 | 7 days or more | 3 | 0.4 GiB | 0.0 GiB |
 | no parked loop names it | 39 | 7.3 GiB | 3.7 GiB |
 
-- So a 24 h bound frees 37.0 GiB of caches now, a 3-day bound 1.5 GiB. The 3-day `worktree_ttl_days` default (`packages/lagrange_loop/lib/lagrange/loop/config.ex:136`) would miss the bulk.
+- So a 24 h bound frees 37.0 GiB of caches now, a 3-day bound 1.5 GiB. The 3-day `worktree_ttl_days` default (`packages/lagrange_loop/lib/lagrange/loop/config.ex:83`) would miss the bulk.
 - The rest, 12.5 GiB over 116 entries (about 0.1 GiB each), is source, `.git` files and other untracked or ignored files; FR-817 keeps all of it.
 
 ## Decisions

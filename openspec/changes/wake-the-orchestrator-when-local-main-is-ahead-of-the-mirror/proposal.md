@@ -13,7 +13,7 @@ when the local base is only ahead:
   ancestor of the local branch
   (`packages/lagrange_loop/lib/lagrange/loop/git.ex:139-140`), so the
   watch's `diverged/4` closes any `diverged:` item and opens none
-  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1309-1329`).
+  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1464-1484`).
   `coding-loop/FR-318` says so on purpose: the item closes when the
   branch is "ahead only of its upstream".
 - The upstream it compares with is the branch's own upstream
@@ -27,11 +27,11 @@ when the local base is only ahead:
   no watch code reads it.
 - With `push: true`, `Lagrange.Loop.Land.follow/3` moves the local base
   to `origin`'s commit whenever the two differ
-  (`packages/lagrange_loop/lib/lagrange/loop/land.ex:131-140`). With no
+  (`packages/lagrange_loop/lib/lagrange/loop/land.ex:160-169`). With no
   checkout on the base, `swap/4` does it by `git update-ref` with no
-  ancestry check (`packages/lagrange_loop/lib/lagrange/loop/land.ex:214-220`), so a local base ahead of `origin`
+  ancestry check (`packages/lagrange_loop/lib/lagrange/loop/land.ex:243-249`), so a local base ahead of `origin`
   would lose its commits from the branch. The watch calls it every tick
-  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:81`).
+  (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:84`).
 
 ## What Changes
 

@@ -3,8 +3,7 @@ defmodule Ops.Land do
   The orchestrator's landing of branches up to the push
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
-  `origin/main` merged in, one `mix prepush` (`--since origin/green` when
-  `green` was the merged `main`), then `origin/main` fetched again: when it
+  `origin/main` merged in, one whole `mix prepush`, then `origin/main` fetched again: when it
   moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
   lock's directory before the prepush (`coding-loop/FR-255`). It starts no
@@ -103,23 +102,15 @@ defmodule Ops.Land do
   defp gated(mix, dir, env, rounds) do
     with :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin"),
          before = head(dir, env),
-         since = since(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
-         :ok <- gate(mix, dir, ["prepush" | since], env),
+         :ok <- gate(mix, dir, ["prepush"], env),
          :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
         :moved when rounds > 1 -> gated(mix, dir, env, rounds - 1)
         :moved -> {:error, moved(dir)}
         other -> other
       end
-    end
-  end
-
-  defp since(dir, env) do
-    case rev(dir, "origin/green", env) do
-      nil -> []
-      green -> if green == rev(dir, "origin/main", env), do: ["--since", "origin/green"], else: []
     end
   end
 

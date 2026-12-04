@@ -9,6 +9,8 @@ defmodule LagrangeWeb.RunFeed do
 
   import Phoenix.Component, only: [assign: 3]
 
+  require Logger
+
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Feed
   alias Lagrange.Engine.Port.AgentRuns
@@ -127,10 +129,21 @@ defmodule LagrangeWeb.RunFeed do
       held ->
         if LiveView.connected?(socket) do
           if held, do: Events.unsubscribe(held)
-          if topic, do: Events.join(topic)
+          assign(socket, key, if(topic, do: joined(socket, topic)))
+        else
+          assign(socket, key, topic)
         end
+    end
+  end
 
-        assign(socket, key, topic)
+  defp joined(socket, topic) do
+    with %Lagrange.Scope{} = scope <- socket.assigns[:scope],
+         :ok <- Events.join(Lagrange.Scope.tenant_id(scope), topic) do
+      topic
+    else
+      refused ->
+        Logger.warning("run feed: topic #{topic} was not joined: #{inspect(refused)}")
+        nil
     end
   end
 

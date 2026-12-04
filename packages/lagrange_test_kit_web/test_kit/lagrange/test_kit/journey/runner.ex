@@ -399,7 +399,41 @@ if Mix.env() == :test do
 
       apply(module, fun, [context])
     after
+      views = live_views()
       close_sessions()
+      await_down(views)
+    end
+
+    @doc false
+    def live_views do
+      case LagrangeTestKit.Owner.lookup() do
+        nil -> []
+        owner -> for pid <- LagrangeTestKit.Owner.members(owner), live_view?(pid), do: pid
+      end
+    end
+
+    defp live_view?(pid) do
+      match?(
+        {{:dictionary, :"$process_label"}, {Phoenix.LiveView, _view, _topic}},
+        Process.info(pid, {:dictionary, :"$process_label"})
+      )
+    end
+
+    @doc false
+    def await_down(pids, timeout \\ 5_000) do
+      deadline = System.monotonic_time(:millisecond) + LagrangeTestKit.Load.scale(timeout)
+      refs = for pid <- pids, do: {Process.monitor(pid), pid}
+      Enum.each(refs, &down(&1, deadline))
+    end
+
+    defp down({ref, pid}, deadline) do
+      receive do
+        {:DOWN, ^ref, :process, ^pid, _reason} -> :ok
+      after
+        max(deadline - System.monotonic_time(:millisecond), 0) ->
+          Process.demonitor(ref, [:flush])
+          Logger.warning("journey: #{inspect(pid)} still running after its session closed")
+      end
     end
 
     defp flush_mailbox do

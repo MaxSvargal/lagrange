@@ -86,7 +86,10 @@
   changed_when: true
 
 - name: The loop owner's engine
-  ansible.builtin.include_tasks: docker_account.yml
+  ansible.builtin.include_tasks:
+    file: docker_account.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_kernel_apply | default(true) | bool
   loop: "{{ [lagrange_loop_owner] }}"
   loop_control:

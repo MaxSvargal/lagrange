@@ -28,15 +28,17 @@
       {:append_only, Gatehouse.AppendOnly.Attributes},
       :sobelow,
       :quarantine,
+      {:framework_pin, LagrangeGen.FrameworkPin.Check},
       :"test.affected"
     ]
   ],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
+  readonly: ["openspec/lessons.tsv"],
   sobelow: [projects: "."],
   tests: [
     sources: ["lib/**/*.ex"],
     tests: ["test/**/*_test.exs"],
-    globals: ["config/*.exs", "mix.lock", "test/support/**"],
+    globals: ["config/*.exs", "test/support/**"],
     lanes: LagrangeGen.Lanes
   ]
 ]
@@ -1081,6 +1083,7 @@ defmodule ShopFloor.MixProject do
       listeners: [Phoenix.CodeReloader],
       deps: deps(),
       aliases: [
+        setup: ["deps.get"],
         test: [&fetch_locked/1, "test"],
         precommit: [&fetch_locked/1, "gatehouse.run precommit"],
         prepush: [&fetch_locked/1, "gatehouse.run prepush"],
@@ -1124,6 +1127,7 @@ defmodule ShopFloor.MixProject do
       {:lazy_html, "~> 0.1", only: [:dev, :test]},
       {:igniter, "~> 0.8", only: [:dev, :test]},
       {:lagrange_app, path: "vendor/lagrange_app"},
+      {:lagrange_resource, path: "vendor/lagrange_resource"},
       {:lagrange_gen, path: "vendor/lagrange_gen", only: [:dev, :test], runtime: false},
       {:lagrange_test_kit, path: "vendor/lagrange_test_kit", only: :test},
       {:gatehouse, path: "vendor/gatehouse", only: [:dev, :test], runtime: false},

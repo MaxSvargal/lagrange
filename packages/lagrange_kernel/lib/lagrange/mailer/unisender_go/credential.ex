@@ -20,7 +20,6 @@ defmodule Lagrange.Mailer.UnisenderGo.Credential do
   @typedoc "What a caller may hold: the key, or the fact that there is none."
   @type t :: {:ok, String.t()} | :error
 
-  # The data centre the owner named. Overridable -- see the moduledoc.
   @default_endpoint "https://go2.unisender.ru/ru/transactional/api/v1"
 
   # The variable's name is spelled in exactly one module under `apps/`, this

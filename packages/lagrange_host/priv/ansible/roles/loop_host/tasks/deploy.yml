@@ -1,0 +1,55 @@
+# The account's deploy after a green landing: a path unit on each prepush mirror's deploy request and the one-shot service it starts (`deployment/FR-1496`).
+- name: The log directory the deploy units name
+  ansible.builtin.set_fact:
+    lagrange_acct_logs: "{{ lagrange_loop_logs_dir | regex_replace('^~', lagrange_acct_home) }}"
+  when: lagrange_acct_logs is not defined
+
+- name: The helper that deploys a green landed commit
+  ansible.builtin.copy:
+    src: lagrange-deploy
+    dest: "{{ lagrange_loop_deploy }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The account's user unit directories for the deploy
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/{{ item }}"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/paths.target.wants]
+
+- name: The deploy path unit and service, written from every prepush row
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  loop: [lagrange-deploy.path, lagrange-deploy.service]
+  register: lagrange_acct_deploy_units
+
+- name: The deploy path unit is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-deploy.path
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-deploy.path"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_deploy_wants
+
+- name: The user manager reads the deploy units and starts the path unit
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - env
+      - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
+      - sh
+      - -c
+      - |
+        systemctl --user daemon-reload && systemctl --user enable --now lagrange-deploy.path
+  when: lagrange_acct_deploy_units is changed or lagrange_acct_deploy_wants is changed
+  changed_when: true

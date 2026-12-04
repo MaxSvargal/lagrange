@@ -183,6 +183,10 @@ same quantity. Provider references SHALL be left for the operator to fill,
 and a value the operator filled SHALL survive a later seed that leaves it
 empty.
 
+A plan sold by contract MAY carry no allowance: it then has no included
+credits and no hard limit (`metering/FR-036`), and its usage is billed by its
+contract after the period.
+
 #### Scenario: seeding twice leaves the four plans once {#billing/FR-008/S1}
 
 - **WHEN** the builder's price list is seeded twice
@@ -194,6 +198,11 @@ empty.
 - **WHEN** the builder's price list is seeded
 - **THEN** Free costs nothing, Pro and Business carry a monthly price
 - **AND** Enterprise carries none
+
+#### Scenario: a plan with no allowance has no hard limit {#billing/FR-008/S3}
+
+- **WHEN** a tenant on a plan seeded with no allowance has used any number of credits this period
+- **THEN** it is not at its hard limit
 
 ### Requirement: `billing/FR-009` — a free tenant is offered the paid plans with their price, and Enterprise by contact
 

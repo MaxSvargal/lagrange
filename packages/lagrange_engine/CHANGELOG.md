@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Runs.reconcile/1` enqueues one pass of the run reconcile sweep, so a product no longer names `Lagrange.Engine.Workers.RunReconcileWorker`, which still works.
+- BREAKING: a run's live topic names its tenant: `Events.topic/2` takes the tenant and the run id and answers `run:<tenant>:<run>`, and `Events.join/1` is replaced by `Events.join/2`, which answers `{:error, :not_this_tenants}` for a topic that does not name the tenant. `Experiments.subscribe/0` joins the operators' experiments topic. An event with no tenant is published on its run's tenant (`engine/FR-618`).
+
 - Every role that works in the run's workspace ships with the harness's sub-agent tool, `Agent`, among its built-in tools (`agents/FR-550`). A `:tool_call` row of a sub-agent's call carries `"parent_tool_use_id"`, the call that spawned it; other rows have no such key (`engine/FR-545`).
 - `Profiles.launch_opts/1` adds `fast: true` when the plan's cap grants fast output, and `values_json/1` records `"fast_output": true` then only (`model-access/FR-077`). A ladder rung may name a `model` the catalog holds; its attempt runs that model on the tier's provider unless only a tier above the cap binds it (`agents/FR-549`).
 - `Run.:request` and `Gate.:answer` refuse with a `Lagrange.Engine.Port.AgentRuns.Refused` whose `detail` is the engine's reason, such as `{:gate_not_open, gate_id, state}`, in place of `Lagrange.Engine.Run.Request.Refused`, which nothing raises now; a refusal for an atom reason carries that atom in `detail` too. Its message is unchanged, `the run could not start: ` and the reason, so a JSON:API `detail` built from it reads the same. Match on `%Refused{detail: reason}` where a caller matched `%Run.Request.Refused{reason: reason}`; `mix lagrange_kernel.upgrade` rewrites such a match (`engine/FR-574`).

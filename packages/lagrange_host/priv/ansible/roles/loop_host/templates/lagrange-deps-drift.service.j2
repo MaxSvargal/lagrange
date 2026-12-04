@@ -1,0 +1,9 @@
+# Written by the loop_host role (deployment/FR-431); a hand edit is restored.
+[Unit]
+Description=Open a lane for each dependency bump the main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} needs
+
+[Service]
+Type=oneshot
+{% for row in lagrange_acct_prepush_rows %}
+ExecStart=-{{ lagrange_loop_deps_drift | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }} {{ lagrange_loop_prepush | quote }} {{ row.name | quote }}
+{% endfor %}

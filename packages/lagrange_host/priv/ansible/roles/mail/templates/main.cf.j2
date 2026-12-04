@@ -1,0 +1,34 @@
+compatibility_level = 3.6
+myhostname = {{ lagrange_mail_hostname }}
+myorigin = $myhostname
+mydestination =
+local_transport = error:5.1.1 this host delivers no mail locally
+alias_maps =
+alias_database =
+inet_interfaces = loopback-only
+inet_protocols = all
+mynetworks = 127.0.0.0/8 [::1]/128
+relayhost = {{ lagrange_mail_relayhost }}
+biff = no
+append_dot_mydomain = no
+readme_directory = no
+authorized_submit_users = root
+
+smtpd_banner = $myhostname ESMTP
+smtpd_sasl_type = cyrus
+smtpd_sasl_path = smtpd
+smtpd_sasl_auth_enable = no
+smtpd_sasl_security_options = noanonymous
+smtpd_tls_security_level = none
+smtpd_relay_restrictions = permit_sasl_authenticated, reject
+smtpd_recipient_restrictions = permit_sasl_authenticated, reject
+smtpd_sender_login_maps = pcre:/etc/postfix/sender_logins
+smtpd_sender_restrictions = reject_sender_login_mismatch, permit_sasl_authenticated, reject
+
+smtpd_milters = inet:127.0.0.1:{{ lagrange_mail_milter_port }}
+non_smtpd_milters = $smtpd_milters
+milter_default_action = tempfail
+milter_protocol = 6
+
+smtp_tls_security_level = may
+smtp_tls_CApath = /etc/ssl/certs

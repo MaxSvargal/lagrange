@@ -2,27 +2,16 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
   @moduledoc """
   The recorded outcome of a certificate authorization check.
 
-  The primary diagnostic for "why is my domain not working" -- the only
-  one, since the `ask` endpoint deliberately tells the caller nothing
-  beyond a status code. The reason is recorded but never returned:
-  returning it would tell a prober which hostnames the platform serves
-  and something about their tenants' status.
-
-  No foreign key to `DomainRegistration`: most refusals concern hostnames
-  with no registration at all, so a required foreign key would make the
-  commonest refusal unrecordable. The link is soft, on `hostname`, and
-  `tenant_id`/`environment_id` are nullable.
+  The reason is recorded but never returned: it would tell a prober which hostnames the
+  platform serves.
 
   `:lookup_failed` means the platform could not determine the answer and
   refused. A rising rate signals an attack or a database problem turning
   away legitimate visitors -- otherwise silent, since a refused handshake
   produces no application log anywhere else.
 
-  A row is written for every handshake against an unseen domain, so
-  pointing many hostnames at the platform generates rows at will.
-  Retention bounds a write-amplification vector, not just housekeeping:
-  `:prune` runs hourly from the resource's schedule and removes records older
-  than `config :lagrange_hosting, Lagrange.Hosting.Routing, retention_days:`, 30 by default
+  `:prune` runs hourly from the resource's schedule and removes records older than
+  `config :lagrange_hosting, Lagrange.Hosting.Routing, retention_days:`, 30 by default
   (`routing/FR-031`, `platform/FR-026`), across every tenant.
   """
   @moduledoc tier: :public
@@ -69,15 +58,10 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
       authorize_if(action(:prune_expired))
     end
 
-    # A tenant sees records for its own domains only. Records with a null
-    # `tenant_id` -- every unregistered-hostname refusal -- are therefore
-    # platform-only, which is right: they concern domains no tenant owns.
     policy action_type(:read) do
       authorize_if(expr(not is_nil(^context(:tenant_id)) and tenant_id == ^context(:tenant_id)))
     end
 
-    # Written by the `ask` endpoint, which runs with no actor and
-    # so reaches this with `authorize?: false`. No tenant writes these.
     policy action_type(:create) do
       forbid_if(always())
     end
@@ -111,7 +95,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
   attributes do
     uuid_v7_primary_key(:id)
 
-    # Recorded even when it matches no registration -- that is the common case.
     attribute :hostname, :string do
       allow_nil?(false)
       public?(true)
@@ -123,9 +106,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
       constraints(one_of: [:authorized, :refused])
     end
 
-    # A closed set. Free text would let a caller write `"refused"`,
-    # satisfying the type while destroying the distinguishability this
-    # exists to provide.
     attribute :reason, :atom do
       allow_nil?(false)
       public?(true)
@@ -142,22 +122,15 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
       )
     end
 
-    # Null for unregistered hostnames. See the moduledoc on the absent FK.
     attribute(:tenant_id, :uuid, public?: true)
     attribute(:environment_id, :uuid, public?: true)
 
-    # The start of the aggregation window this row covers, not the
-    # instant of one handshake. See `count` below and
-    # `Lagrange.Hosting.Routing.AuthorizationLedger`.
     attribute :occurred_at, :utc_datetime_usec do
       allow_nil?(false)
       public?(true)
       default(&DateTime.utc_now/0)
     end
 
-    # How many identical decisions this row stands for. The default is 1
-    # so that a reader predating aggregation, or a direct write that
-    # bypasses the ledger, still means one row, one decision.
     attribute :count, :integer do
       allow_nil?(false)
       public?(true)
@@ -167,9 +140,7 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
   end
 
   actions do
-    # Written out rather than `defaults([:read])` only to carry a
-    # description; drop the pagination block and it silently stops
-    # paginating.
+    # ⚠️ Written out to carry a description: without its pagination block it stops paginating.
     read :read do
       primary?(true)
 
@@ -188,8 +159,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationRecord do
       )
     end
 
-    # Strictly less than, matching `:prune`. A record whose `occurred_at` is
-    # exactly the cutoff is inside the window, not expired.
     read :expired do
       description("""
       Records older than a cutoff, exclusive: `occurred_at` exactly at the cutoff

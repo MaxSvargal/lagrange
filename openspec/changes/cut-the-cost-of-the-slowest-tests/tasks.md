@@ -29,3 +29,9 @@
 ## 5. Gates
 
 - [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate cut-the-cost-of-the-slowest-tests --strict`. Verify each exits 0. {tokens: 10000}
+
+## Open, 2026-11-26
+
+- 3.1 waits: SCR-001 was superseded on 2026-11-24 (`fec647b1dd`, not on this branch) and moved to SCR-001 of `run-the-sync-test-modules-async-and-split-the-long-poles`, which is still `proposed` on `origin/main` at `61469e52a2`; `testing/FR-1338` holds no `:repeat` text there. Without it the new check of `testing/FR-1338/S1` would grade text no spec holds.
+- 4.2 to 4.4 wait for 4.1 and for a host that may run them. `loop_host_prepush_test.exs` and `loop_host_checkouts_test.exs` are `:local_play`, and `LagrangeHost.LocalPlay` refuses every local Ansible run on a converged host (`deployment/FR-304`); dev1 holds `/etc/lagrange/host-converged`. Their Verify needs the Mac or another unconverged host.
+- Three facts for whoever does 4.2 to 4.4: `loop_host_checkouts_test.exs` calls neither `once/2` nor `copy/1` nor the helper, so D4's levers reach only `loop_host_prepush_test.exs` and the other `copy/1` modules; no loop host module reads `LAGRANGE_EDGE_SETTLE` (it is `release.sh`'s, and its tests already set 0); dev1's `ext4` has no reflink, so `cp --reflink=auto` copies in full there and 4.3 saves nothing on it.

@@ -1,25 +1,24 @@
 defmodule Gatehouse.DepsAudit do
   @moduledoc """
   Audits the locked dependencies (`testing/FR-297`): `mix hex.audit` for
-  retired packages and `mix deps.audit` for advisories in the git-tracked
-  lockfiles. A finding fails unless a row of `deps.accepted` names it; a row
-  that matches nothing is reported as stale, and an audit that cannot fetch
-  its feed, or prints a report that does not parse, is reported.
+  retired packages and `mix deps.audit` for advisories in every git-tracked
+  `mix.lock` with a `mix.exs` beside it, a prebuilt template's included
+  (`testing/FR-941`). A finding no `deps.accepted` row names is reported as an
+  advisory and blocks nothing; a row without a package and a reason fails; a
+  row that matches nothing, a feed that cannot be fetched and a report that
+  does not parse are reported.
 
-  Every tracked `mix.lock` with a `mix.exs` beside it is audited, a prebuilt
-  template's included (`testing/FR-941`), and each finding names its lock and
-  that lock's writer (`testing/FR-938`): `mix deps.update <package>` in the
-  lock's directory, unless a row of `@writers` or of `.gatehouse.exs`
-  `deps_audit: [writers: [{lock, command}]]` names the lock, in which case the
-  fix is that command followed by the package.
-
-  A `deps.accepted` row is `<advisory id or CVE> <package> <reason>`, or
-  `retired <package> <reason>`; `#` starts a comment.
+  Each finding names its lock and that lock's writer (`testing/FR-938`):
+  `mix deps.update <package>` in the lock's directory, or the command a row of
+  `@writers` or `.gatehouse.exs` `deps_audit: [writers: [{lock, command}]]`
+  names for the lock, followed by the package. A `deps.accepted` row is
+  `<advisory id or CVE> <package> <reason>` or `retired <package> <reason>`;
+  `#` starts a comment.
 
   Off the base, a finding on a lock row the diff against the base's fork
-  neither adds nor changes is a base finding (`testing/FR-1402`): reported,
-  not failing, and recorded once per fork, package and advisory as a
-  `deps_base_finding` event. On the base, or with no fork, every finding fails.
+  neither adds nor changes is a base finding (`testing/FR-1402`): reported
+  apart from the advisories and recorded once per fork, package and advisory
+  as a `deps_base_finding` event.
   """
 
   @file_name "deps.accepted"
@@ -31,50 +30,100 @@ defmodule Gatehouse.DepsAudit do
   ]
   @audit_command ["deps.audit", "--format", "json"]
 
-  @type report :: %{failing: [String.t()], reported: [String.t()], accepted: non_neg_integer()}
-  @type checked :: %{
-          failing: [String.t()],
-          reported: [String.t()],
-          accepted: non_neg_integer(),
-          base: [String.t()]
+  @type report :: %{
+          required(:failing) => [String.t()],
+          required(:advisories) => [String.t()],
+          required(:reported) => [String.t()],
+          required(:accepted) => non_neg_integer(),
+          optional(:base) => [String.t()]
+        }
+
+  @typedoc "A command's `{output, exit status}`."
+  @type output :: {String.t(), integer()}
+
+  @typedoc """
+  What the audits read: both audits' outputs, the text of `deps.accepted`,
+  the locked package names and the lock-to-writer rows.
+  """
+  @type audits :: %{
+          hex: output(),
+          audit: output(),
+          accepted: String.t(),
+          locked: [String.t()],
+          writers: [{Path.t(), String.t()}]
+        }
+
+  @typedoc """
+  An advisory against a locked package. `writer` is the command that moves
+  the package in its lock and the directory, relative to the root, it runs in.
+  """
+  @type advisory :: %{
+          id: String.t(),
+          package: String.t(),
+          version: String.t(),
+          lockfile: Path.t(),
+          title: String.t() | nil,
+          aliases: [String.t()],
+          patched: [String.t()],
+          writer: %{cd: Path.t(), command: String.t()}
+        }
+
+  @typedoc """
+  The audits judged against `deps.accepted`, before they are rendered:
+  `advisories` holds the advisories no row names, `hex_found` the retirement
+  audit's finding, `unchecked` each audit that could not check, tagged by the
+  audit, and `stale` the rows that match nothing.
+  """
+  @type findings :: %{
+          required(:unreasoned) => [String.t()],
+          required(:advisories) => [advisory()],
+          required(:hex_found) => [String.t()],
+          required(:unchecked) => [{:deps_audit | :hex_audit, String.t()}],
+          required(:stale) => [String.t()],
+          required(:accepted) => non_neg_integer(),
+          optional(:base) => [String.t()]
         }
 
   @doc "Runs both audits under `root` and reports them against its `deps.accepted`."
-  @spec run(Path.t()) :: checked()
+  @spec run(Path.t()) :: report()
   def run(root) do
-    accepted_file = Path.join(root, @file_name)
-    accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
-    rows = rows(accepted)
-
-    env = [
-      {"HEX_IGNORE_ADVISORIES", ids(rows, &(&1 != "retired"))},
-      {"HEX_IGNORE_RETIREMENTS", ids(rows, &(&1 == "retired"))},
-      {"ELIXIR_ERL_OPTIONS", erl_options()}
-    ]
-
-    hex = System.cmd("mix", ["hex.audit"], cd: root, stderr_to_stdout: true, env: env)
-    check(root, hex, advisory_audit(root, lockfiles(root), env))
+    audits = audits(root)
+    audits |> findings() |> base(root, audits) |> render()
   end
 
   @doc """
   `mix hex.audit`'s and `mix deps.audit`'s `{output, status}` under `root`,
   reported against its `deps.accepted`, with the findings on lock rows the
-  base also holds moved from `failing` to `base` (`testing/FR-1402`).
+  base also holds moved to `base` (`testing/FR-1402`).
   """
-  @spec check(Path.t(), {String.t(), integer()}, {String.t(), integer()}) :: checked()
+  @spec check(Path.t(), output(), output()) :: report()
   def check(root, hex, audit) do
     accepted_file = Path.join(root, @file_name)
     accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
-    lockfiles = lockfiles(root)
-    locks = Map.new(lockfiles, &{&1, lock_rows(Path.join(root, &1))})
-    locked = for {_lockfile, rows} <- locks, package <- Map.keys(rows), uniq: true, do: package
-    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
-    {report, unaccepted} = evaluate(hex, audit, accepted, locked, writers ++ @writers)
-    hex_rows = hex_rows(hex, Map.get(locks, "mix.lock", %{}))
 
+    locked =
+      for lockfile <- lockfiles(root),
+          package <- root |> Path.join(lockfile) |> lock_rows() |> Map.keys(),
+          uniq: true,
+          do: package
+
+    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
+
+    audits = %{
+      hex: hex,
+      audit: audit,
+      accepted: accepted,
+      locked: locked,
+      writers: writers ++ @writers
+    }
+
+    audits |> findings() |> base(root, audits) |> render()
+  end
+
+  defp base(findings, root, audits) do
     case base_fork(root) do
-      {:ok, fork} -> split(root, fork, report, unaccepted, hex, hex_rows, locks)
-      :none -> Map.put(report, :base, [])
+      {:ok, fork} -> split(findings, root, fork, audits.hex)
+      :none -> findings
     end
   end
 
@@ -89,9 +138,9 @@ defmodule Gatehouse.DepsAudit do
     end
   end
 
-  # A finding is the base's when its lock row is the same at the fork
-  # (design D1); a hex.audit finding moves only when all its rows do.
-  defp split(root, fork, report, unaccepted, hex, hex_rows, locks) do
+  defp split(findings, root, fork, hex) do
+    locks = Map.new(lockfiles(root), &{&1, lock_rows(Path.join(root, &1))})
+
     base_locks =
       Map.new(locks, fn {lockfile, _rows} -> {lockfile, base_lock(root, fork, lockfile)} end)
 
@@ -100,25 +149,24 @@ defmodule Gatehouse.DepsAudit do
       row != nil and row == get_in(base_locks, [lockfile, package])
     end
 
-    base =
-      for {advisory, _line} = finding <- unaccepted,
-          held?.(advisory.lockfile, advisory.package),
-          do: finding
+    {base, advisories} =
+      Enum.split_with(findings.advisories, &held?.(&1.lockfile, &1.package))
+
+    hex_rows = hex_rows(hex, Map.get(locks, "mix.lock", %{}))
 
     hex_base =
       if hex_rows != [] and Enum.all?(hex_rows, &held?.(&1.lockfile, &1.package)),
         do: hex_rows,
         else: []
 
-    moved = Enum.map(base, &elem(&1, 1)) ++ if(hex_base == [], do: [], else: hex_failing(hex))
-
-    found =
-      Enum.uniq_by(Enum.map(base, &elem(&1, 0)) ++ hex_base, &{&1.lockfile, &1.package, &1.id})
-
+    found = Enum.uniq_by(base ++ hex_base, &{&1.lockfile, &1.package, &1.id})
     Enum.each(found, &record(root, fork, &1))
 
-    report
-    |> Map.update!(:failing, &(&1 -- moved))
+    %{
+      findings
+      | advisories: advisories,
+        hex_found: if(hex_base == [], do: findings.hex_found, else: [])
+    }
     |> Map.put(:base, Enum.map(found, &base_line/1))
   end
 
@@ -172,10 +220,8 @@ defmodule Gatehouse.DepsAudit do
       "#{finding.lockfile}: #{finding.package} #{finding.version}: #{finding.id}; " <>
         "the base locks this row too, so the dependency refresh fixes it"
 
-  # The package rows `mix hex.audit` printed under a finding, for the lock
-  # it reads: the root `mix.lock`.
   defp hex_rows({output, _status} = hex, root_lock) do
-    if hex_failing(hex) == [] do
+    if hex_found(hex) == [] do
       []
     else
       for line <- String.split(output, "\n"),
@@ -197,6 +243,33 @@ defmodule Gatehouse.DepsAudit do
   defp hex_version(row) when is_tuple(row) and elem(row, 0) == :hex, do: elem(row, 2)
   defp hex_version(_row), do: nil
 
+  @doc "Runs both audits under `root` and returns what they read, unjudged."
+  @spec audits(Path.t()) :: audits()
+  def audits(root) do
+    accepted_file = Path.join(root, @file_name)
+    accepted = if File.regular?(accepted_file), do: File.read!(accepted_file), else: ""
+    rows = rows(accepted)
+
+    env = [
+      {"HEX_IGNORE_ADVISORIES", ids(rows, &(&1 != "retired"))},
+      {"HEX_IGNORE_RETIREMENTS", ids(rows, &(&1 == "retired"))},
+      {"ELIXIR_ERL_OPTIONS", erl_options()}
+    ]
+
+    hex = System.cmd("mix", ["hex.audit"], cd: root, stderr_to_stdout: true, env: env)
+    lockfiles = lockfiles(root)
+    audit = advisory_audit(root, lockfiles, env)
+
+    locked =
+      for lockfile <- lockfiles,
+          package <- root |> Path.join(lockfile) |> Mix.Dep.Lock.read() |> Map.keys(),
+          uniq: true,
+          do: to_string(package)
+
+    writers = Keyword.get(Gatehouse.Config.section(:deps_audit, root), :writers, [])
+    %{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers ++ @writers}
+  end
+
   @doc false
   @spec lockfiles(Path.t()) :: [Path.t()]
   def lockfiles(root) do
@@ -215,9 +288,8 @@ defmodule Gatehouse.DepsAudit do
     end)
   end
 
-  # `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so
-  # every other lock goes under `apps/` in the scope, and the scope's prefix
-  # comes off the report's lockfile paths.
+  # ⚠️ `mix deps.audit --path` reads only `mix.lock` and `apps/**/mix.lock`, so every other
+  # lock goes under `apps/` in the scope, and the scope's prefix comes off the report's paths.
   defp advisory_audit(root, lockfiles, env) do
     scope =
       Path.join(
@@ -262,19 +334,18 @@ defmodule Gatehouse.DepsAudit do
           [String.t()],
           [{Path.t(), String.t()}]
         ) :: report()
-  def report(hex, audit, accepted, locked, writers \\ @writers),
-    do: hex |> evaluate(audit, accepted, locked, writers) |> elem(0)
+  def report(hex, audit, accepted, locked, writers \\ @writers) do
+    %{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers}
+    |> findings()
+    |> render()
+  end
 
-  # The report and each unaccepted advisory with its failing line.
-  defp evaluate(hex, audit, accepted, locked, writers) do
+  @doc "Judges what the audits read against `deps.accepted`, as structured findings."
+  @spec findings(audits()) :: findings()
+  def findings(%{hex: hex, audit: audit, accepted: accepted, locked: locked, writers: writers}) do
     rows = rows(accepted)
     {found, unchecked} = advisories(audit)
     matched = for advisory <- found || [], do: {advisory, match(advisory, rows)}
-
-    unaccepted = for {advisory, nil} <- matched, do: {advisory, describe(advisory, writers)}
-
-    failing =
-      Enum.flat_map(rows, &unreasoned/1) ++ Enum.map(unaccepted, &elem(&1, 1)) ++ hex_failing(hex)
 
     stale =
       for {line, id, package, _reason} = row <- rows,
@@ -283,11 +354,31 @@ defmodule Gatehouse.DepsAudit do
                not Enum.any?(matched, &(elem(&1, 1) == row))),
           do: "deps.accepted:#{line}: #{id} #{package} matches nothing locked; remove the row"
 
-    {%{
-       failing: failing,
-       reported: unchecked ++ hex_reported(hex) ++ stale,
-       accepted: Enum.count(matched, &elem(&1, 1))
-     }, unaccepted}
+    %{
+      unreasoned: Enum.flat_map(rows, &unreasoned/1),
+      advisories: for({advisory, nil} <- matched, do: with_writer(advisory, writers)),
+      hex_found: hex_found(hex),
+      unchecked:
+        Enum.map(unchecked, &{:deps_audit, &1}) ++ Enum.map(hex_reported(hex), &{:hex_audit, &1}),
+      stale: stale,
+      accepted: Enum.count(matched, &elem(&1, 1))
+    }
+  end
+
+  @doc "The report of `findings`: what fails the step, what it advises and what it reports."
+  @spec render(findings()) :: report()
+  def render(findings) do
+    report = %{
+      failing: findings.unreasoned,
+      advisories: Enum.map(findings.advisories, &describe/1) ++ findings.hex_found,
+      reported: Enum.map(findings.unchecked, &elem(&1, 1)) ++ findings.stale,
+      accepted: findings.accepted
+    }
+
+    case findings do
+      %{base: base} -> Map.put(report, :base, base)
+      _off_base -> report
+    end
   end
 
   defp rows(text) do
@@ -356,28 +447,35 @@ defmodule Gatehouse.DepsAudit do
     end)
   end
 
-  defp describe(advisory, writers) do
+  defp describe(advisory) do
     clears =
       case advisory.patched do
         [] ->
           "no patched version yet; accept it in deps.accepted with a reason"
 
         patched ->
-          "patched in #{Enum.join(patched, ", ")}; #{writer(advisory, writers)} clears it when that is in range"
+          "patched in #{Enum.join(patched, ", ")}; #{writer_text(advisory.writer)} clears it when that is in range"
       end
 
     "#{advisory.lockfile}: #{advisory.package} #{advisory.version}: #{advisory.id} #{advisory.title}; #{clears}"
   end
 
-  defp writer(%{lockfile: lockfile, package: package}, writers) do
-    case List.keyfind(writers, lockfile, 0) do
-      {_lock, command} -> "`#{command} #{package}`"
-      nil when lockfile == "mix.lock" -> "`mix deps.update #{package}`"
-      nil -> "`mix deps.update #{package}` in #{Path.dirname(lockfile)}"
-    end
+  defp with_writer(%{lockfile: lockfile, package: package} = advisory, writers) do
+    writer =
+      case List.keyfind(writers, lockfile, 0) do
+        {_lock, command} -> %{cd: ".", command: "#{command} #{package}"}
+        nil -> %{cd: Path.dirname(lockfile), command: "mix deps.update #{package}"}
+      end
+
+    Map.put(advisory, :writer, writer)
   end
 
-  defp hex_failing({output, status}) do
+  @doc "A writer as a person reads it: the command, and its directory when not the root."
+  @spec writer_text(%{cd: Path.t(), command: String.t()}) :: String.t()
+  def writer_text(%{cd: ".", command: command}), do: "`#{command}`"
+  def writer_text(%{cd: cd, command: command}), do: "`#{command}` in #{cd}"
+
+  defp hex_found({output, status}) do
     if status != 0 and Enum.any?(@hex_found, &(output =~ &1)),
       do: ["mix hex.audit:\n" <> (output |> String.trim() |> String.replace_invalid())],
       else: []
@@ -386,7 +484,7 @@ defmodule Gatehouse.DepsAudit do
   defp hex_reported({_output, 0}), do: []
 
   defp hex_reported({output, _status} = hex) do
-    if hex_failing(hex) == [],
+    if hex_found(hex) == [],
       do: ["retirement feed unavailable, retirements unchecked: #{last_line(output)}"],
       else: []
   end

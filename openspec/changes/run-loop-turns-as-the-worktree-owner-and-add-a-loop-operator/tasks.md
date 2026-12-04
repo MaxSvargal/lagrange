@@ -1,20 +1,20 @@
 ## 1. One owner per worktree
 
-- [x] 1.1 Write `deployment/FR-549/S1` first in `packages/lagrange_host/test/loop_host_turn_owner_test.exs`; red while `lagrange_loop_turn_users` is absent. Then add the var and point `account.yml`'s `lagrange_acct_other` at it. Verify: `cd packages/lagrange_host && mix test test/loop_host_turn_owner_test.exs`. {tokens: 20000}
+- [x] 1.1 Write `deployment/FR-1520/S1` first in `packages/lagrange_host/test/loop_host_turn_owner_test.exs`; red while `lagrange_loop_turn_users` is absent. Then add the var and point `account.yml`'s `lagrange_acct_other` at it. Verify: `cd packages/lagrange_host && mix test test/loop_host_turn_owner_test.exs`. {tokens: 20000}
   Fault-injection: `lagrange_acct_other` back to `item.user != lagrange_acct.name`
-  Caught-by: `deployment/FR-549/S1`
+  Caught-by: `deployment/FR-1520/S1`
 
 ## 2. The repair
 
-- [x] 2.1 Write `deployment/FR-551/S1` and `S2` first in `packages/lagrange_host/test/loop_host_worktree_owners_test.exs`, with stub `stat` and `chown`; red with no helper. Then add `files/lagrange-worktree-owners` and `tasks/worktree_owners.yml`. Verify: the test file green. {tokens: 30000}
+- [x] 2.1 Write `deployment/FR-1522/S1` and `S2` first in `packages/lagrange_host/test/loop_host_worktree_owners_test.exs`, with stub `stat` and `chown`; red with no helper. Then add `files/lagrange-worktree-owners` and `tasks/worktree_owners.yml`. Verify: the test file green. {tokens: 30000}
   Fault-injection: `-execdir` replaced by `-exec`
-  Caught-by: `deployment/FR-551/S1`
+  Caught-by: `deployment/FR-1522/S1`
 
 ## 3. The loop operator
 
-- [x] 3.1 Write `deployment/FR-550/S1` to `S3` first in `packages/lagrange_host/test/loop_host_operator_test.exs`, with a stub `lagrange-as` and `getent`; red with no wrapper, task file or template. Then add `files/lagrange-loopops`, `tasks/operator.yml`, `templates/loop-operator.sudoers.j2`, the defaults and the `main.yml` include and removal, and let `repo.yml` share the checkouts with the loop group when an operator is named. Verify: the test file green, and the rendered sudoers parsed by `visudo -cf`. {after: 2.1} {tokens: 60000}
+- [x] 3.1 Write `deployment/FR-1521/S1` to `S3` first in `packages/lagrange_host/test/loop_host_operator_test.exs`, with a stub `lagrange-as` and `getent`; red with no wrapper, task file or template. Then add `files/lagrange-loopops`, `tasks/operator.yml`, `templates/loop-operator.sudoers.j2`, the defaults and the `main.yml` include and removal, and let `repo.yml` share the checkouts with the loop group when an operator is named. Verify: the test file green, and the rendered sudoers parsed by `visudo -cf`. {after: 2.1} {tokens: 60000}
   Fault-injection: the wrapper's verb list with `approve` added
-  Caught-by: `deployment/FR-550/S2`
+  Caught-by: `deployment/FR-1521/S2`
 
 ## 4. Host
 

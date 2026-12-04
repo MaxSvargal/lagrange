@@ -41,7 +41,7 @@ defmodule LagrangeAdminWeb.ExperimentLive.Page do
 
     case Engine.get_experiment(id, actor: operator) do
       {:ok, experiment} ->
-        if connected?(socket), do: Lagrange.Engine.Events.join(Experiments.topic())
+        if connected?(socket), do: Experiments.subscribe()
 
         {:ok,
          socket
@@ -166,11 +166,9 @@ defmodule LagrangeAdminWeb.ExperimentLive.Page do
     assigns = assign(assigns, too_few: @too_few)
 
     ~H"""
-    <Layouts.admin
+    <Layouts.admin_page
       socket={@socket}
       flash={@flash}
-      fluid?={false}
-      live_resource={nil}
       sidebar_open={@sidebar_open}
       preferences_manifest={@preferences_manifest}
       current_url={@current_url}
@@ -307,7 +305,7 @@ defmodule LagrangeAdminWeb.ExperimentLive.Page do
           </.table>
         </.card>
       </div>
-    </Layouts.admin>
+    </Layouts.admin_page>
     """
   end
 

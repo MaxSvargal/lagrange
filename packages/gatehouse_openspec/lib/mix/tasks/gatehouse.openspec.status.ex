@@ -96,7 +96,6 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
     Tree.load(root, settings)
   end
 
-  # Prints the advisory findings as warnings and returns the blocking ones.
   defp warn(findings) do
     {warnings, blocking} = Enum.split_with(findings, & &1.advisory)
     for finding <- warnings, do: Mix.shell().info("warning: " <> finding.message)

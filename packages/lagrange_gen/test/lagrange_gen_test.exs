@@ -208,13 +208,18 @@ defmodule LagrangeGenTest do
       form = located(igniter, TestWeb.Forms.CreateTask)
       assert form =~ ~s(action="/actions/create_task")
       assert form =~ ~s(name="_page")
-      assert form =~ ~s(<label for="create_task-done">Done</label>)
+
+      assert form =~
+               ~s|<label for="create_task-done" class={FormStyle.class(:label)}>Done</label>|
 
       assert content(igniter, "lib/test_web/controllers/page_html/home.html.heex") =~
                "<TestWeb.Forms.CreateTask.form"
 
       test = content(igniter, "test/test_web/operations/create_task_test.exs")
-      assert test =~ ~s(@inputs ["title", "done"])
+
+      assert test =~
+               "@inputs Enum.find(TestWeb.Operations.operations(), &(&1.slug == :create_task)).inputs"
+
       assert test =~ "LagrangeApp.Probe.findings(:create_task)"
       assert test =~ ~S"Enum.any?(submitted, &(&1 in ~w(filled toggle click)))"
       assert test =~ "with each required input of"

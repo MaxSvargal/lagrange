@@ -151,7 +151,13 @@ defmodule Ops.Gates.SuitesWaitTest do
     ]
 
     lanes = for name <- ~w(a c), do: {name, "packages/#{name}", [], env}
-    pool = Lanes.slot_pool(units: 4, free: fn -> Integer.pow(2, 40) end, reserve: 0)
+    # The writer's compiles take their slots from the node's lane pool,
+    # which the machine's load, memory and cores bound; B's fake compile
+    # holds its slot while A's waits for one, so that pool is the test's.
+    pool = Lanes.slot_pool(units: 8, free: fn -> Integer.pow(2, 40) end, reserve: 0)
+    node_pool = Process.whereis(:gatehouse_lane_slots)
+    if node_pool, do: Process.unregister(:gatehouse_lane_slots)
+    Process.register(pool, :gatehouse_lane_slots)
 
     steps = [
       %Gatehouse.Step{
@@ -179,7 +185,9 @@ defmodule Ops.Gates.SuitesWaitTest do
           Gatehouse.Gates.run(steps)
         end)
       after
+        Process.unregister(:gatehouse_lane_slots)
         Process.exit(pool, :kill)
+        if node_pool, do: Process.register(node_pool, :gatehouse_lane_slots)
       end
 
     for result <- results,

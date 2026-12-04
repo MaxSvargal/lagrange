@@ -30,7 +30,7 @@ Read on Lagrange main 8170318af:
   `gatehouse.githooks` in test, then `loop: [prepare:]`
   (`packages/lagrange_loop/lib/lagrange/loop/worktree.ex:13,166-211`).
   `Gatehouse.OpenSpec.LaneNew.node_modules/3` handles `assets/` at the root
-  only (`lane_new.ex:278-294`); Axonn's lockfiles are under
+  only (`lane_new.ex:277-293`); Axonn's lockfiles are under
   `apps/axonn_web/assets` and `apps/axonn_admin/assets`.
 - The seat fetches the mirror's branches as its own (`:645-646`,
   `deployment/FR-471`), so a precommit's default base is the mirror's

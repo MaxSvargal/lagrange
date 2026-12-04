@@ -2,12 +2,16 @@
 """Print one `ok|warn|fail <item> <detail>` line per host item and exit 1 on any fail.
 
 Reads the release links, the failed units, whether the platform is ready, the backup signals in the journal, the drift
-summary, the volumes' free space and the sandbox gateway's unit. It reads no environment or secret file.
+summary, the volumes' free space, the sandbox gateway's unit and release, the gateways' capacity as the serving
+release reads it, and the wake p50 and p95 the serving release records (sandbox/FR-333). It reads no environment or
+secret file itself; the wake item asks the serving release through the build's host-health.sh, as mix host.deploy does.
 
   (no verb)  every item
   gateway    the gateway item only (deployment/FR-219)
+  capacity   the sandbox-capacity item only (deployment/FR-429)
 """
 
+import fcntl
 import json
 import os
 import re
@@ -28,12 +32,17 @@ FREE_PERCENT = int(setting("STATUS_FREE_PERCENT", "15"))
 DRIFT_HOURS = int(setting("STATUS_DRIFT_HOURS", "26"))
 DRIFT_TREE = setting("DRIFT_TREE", os.path.join(ROOT, "build"))
 GATEWAY_UNIT = setting("GATEWAY_UNIT", "{{ lagrange_gateway_unit }}")
+GATEWAY_ROOT = setting("GATEWAY_ROOT", "{{ lagrange_gateway_root }}")
+DEPLOY_LOCK = setting("DEPLOY_LOCK", f"/var/lib/lagrange/{PRODUCT}/deploy/deploy.lock")
+HEALTH = setting("HEALTH", os.path.join(ROOT, "build/deps/lagrange/packages/lagrange_host/priv/bin/host-health.sh"))
+WAKES_SECONDS = int(setting("STATUS_WAKES_SECONDS", "30"))
 VOLUMES = {
     "root": "/",
     "tenants": setting("TENANT_ROOT", f"/var/lib/{PRODUCT}/tenants"),
     "database": setting("DATABASE_ROOT", "/var/lib/postgresql"),
 }
 SIGNAL = re.compile(r"signal=(\S+) state=(ok|fail)(?: detail=(.*))?$")
+WAKES = re.compile(r"^(ok|warn) wakes: (.*)$")
 
 
 def run(*argv):
@@ -155,18 +164,108 @@ def gateway():
     state = f"{info.get('ActiveState', 'unknown')} ({info.get('SubState', 'unknown')})"
     restarts = f"{info.get('NRestarts') or 0} restarts"
     if info.get("ActiveState") == "active":
-        return [("ok", "gateway", f"{GATEWAY_UNIT} {state}, {restarts}")]
+        return gateway_release(f"{GATEWAY_UNIT} {state}, {restarts}")
     return [("fail", "gateway", f"{GATEWAY_UNIT} {state}, {restarts}; no sandbox starts")]
+
+
+def gateway_release(detail):
+    """deployment/FR-343: the gateway release the unit runs against the one the serving release locks."""
+    if not GATEWAY_ROOT:
+        return [("ok", "gateway", detail)]
+    try:
+        running = os.path.basename(os.readlink(os.path.join(GATEWAY_ROOT, "current")))
+    except OSError:
+        return [("ok", "gateway", detail)]
+    try:
+        with open(os.path.join(ROOT, "deployed", "current", "GATEWAY_ID")) as handle:
+            locked = handle.read().strip()
+    except OSError:
+        locked = ""
+    if locked and locked != running:
+        if deploying():
+            return [("warn", "gateway", f"{detail}; runs {running}, the serving release locks {locked}; deploy in progress")]
+        return [("fail", "gateway", f"{detail}; runs {running}, the serving release locks {locked}; mix host.gateway switches it")]
+    return [("ok", "gateway", f"{detail}, runs {running}")]
+
+
+def capacity():
+    """deployment/FR-429: over-reserved gateways fail, starts waiting past the hold warn."""
+    try:
+        code, out = run(f"{PRODUCT}-sandbox-launch", "capacity")
+    except OSError:
+        code, out = 127, ""
+    if code != 0:
+        return [("warn", "sandbox-capacity", f"the release does not report capacity ({PRODUCT}-sandbox-launch capacity exited {code})")]
+    gateways, waiting = [], None
+    for line in out.splitlines():
+        row = line.split("\t")
+        try:
+            if row[0] == "gateway" and len(row) == 5:
+                gateways.append((row[1], row[2], int(row[3]), int(row[4])))
+            elif row[0] == "waiting" and len(row) == 4:
+                waiting = (int(row[1]), None if row[2] == "-" else int(row[2]), int(row[3]))
+        except ValueError:
+            continue
+    if waiting is None:
+        return []
+    count, oldest, hold = waiting
+    available = [gateway for gateway in gateways if gateway[1] == "available"]
+    over = [f"{name} reserves {reserved} MB of {total} MB" for name, _, total, reserved in available if reserved > total]
+    waits = f"{count} starts waiting, the oldest for {oldest}s (hold {hold}s)" if oldest is not None and oldest > hold else ""
+    if over:
+        return [("fail", "sandbox-capacity", "; ".join(over + ([waits] if waits else [])) + "; no start fits there")]
+    if waits:
+        return [("warn", "sandbox-capacity", waits)]
+    free = sum(max(total - reserved, 0) for _, _, total, reserved in available)
+    return [("ok", "sandbox-capacity", f"{free} MB free on {len(available)} available gateways, {count} starts waiting")]
+def wakes():
+    """sandbox/FR-333: the wake p50 and p95 of the last 7 days; nothing for a release without the hosting extension."""
+    if not os.path.isfile(HEALTH):
+        return []
+    try:
+        done = subprocess.run(
+            [HEALTH, "wakes"],
+            capture_output=True,
+            text=True,
+            timeout=WAKES_SECONDS,
+            env=dict(os.environ, LAGRANGE_PRODUCT=PRODUCT),
+        )
+    except subprocess.TimeoutExpired:
+        return [("warn", "wakes", f"not read: the serving release gave no answer in {WAKES_SECONDS}s")]
+    except OSError as error:
+        return [("warn", "wakes", f"not read: {error.strerror}")]
+    for line in done.stdout.splitlines():
+        match = WAKES.match(line.strip())
+        if match:
+            return [(match.group(1), "wakes", match.group(2))]
+    if done.returncode == 0:
+        return []
+    return [("warn", "wakes", f"not read: host-health.sh wakes exited {done.returncode}")]
+
+
+def deploying():
+    try:
+        with open(DEPLOY_LOCK) as handle:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+    except OSError:
+        pass
+    return False
 
 
 def main(argv):
     if argv == ["gateway"]:
         lines = gateway()
+    elif argv == ["capacity"]:
+        lines = capacity()
     elif argv:
         print(__doc__, file=sys.stderr)
         return 2
     else:
-        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway()
+        lines = release() + units() + ready() + backups() + drift() + volumes() + sandbox() + gateway() + capacity() + wakes()
     for state, item, detail in lines:
         print(f"{state} {item} {detail}")
     return 1 if any(state == "fail" for state, _, _ in lines) else 0

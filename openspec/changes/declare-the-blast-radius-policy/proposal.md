@@ -3,25 +3,25 @@
 What a blast radius demands is decided in six places, and each one
 writes `critical` itself (rules review F3, design.md, Grounding):
 
-- `Lagrange.Loop.Preflight` (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:58-67`) decides whether a
+- `Lagrange.Loop.Preflight` (`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:115-124`) decides whether a
   critical change is mutation-tested by matching the text
   `"gatehouse.mutate"` inside the commands of `loop: [finish:
   [critical:]]`. A wrapper script that runs mutation passes nothing; a
   comment holding the words passes everything.
 - `Lagrange.Loop.Finish.commands/3` runs `config[:finish][radius]` as
   `sh -c` strings, so a step's name is copied as a shell command into
-  each product: Lagrange's `./.gatehouse.exs:176` and RESHER's
+  each product: Lagrange's `./.gatehouse.exs:181` and RESHER's
   `.gatehouse.exs` line 20 hold the same `finish: [critical: ["mix
   gatehouse.mutate"]]`, while `openspec: [mutate:]` already names that
   command (`open_spec.ex:33`).
 - Who approves a critical change is hard-coded twice:
   `Gatehouse.OpenSpec.Escalation` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/escalation.ex:55-57`) and the
   steward's deny (`steward/deny.ex:90-91`). Who accepts a finished one
-  is hard-coded a third time in `Lagrange.Loop.Watch` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:595-613`,
+  is hard-coded a third time in `Lagrange.Loop.Watch` (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:646-664`,
   `:1178-1196`).
 - Reviewer model separation is checked for every radius by
-  `Lagrange.Loop.Config` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:462-470`), with the radii listed
-  again in `packages/lagrange_loop/lib/lagrange/loop/config.ex:84`.
+  `Lagrange.Loop.Config` (`packages/lagrange_loop/lib/lagrange/loop/config.ex:536-544`), with the radii listed
+  again in `packages/lagrange_loop/lib/lagrange/loop/config.ex:46`.
 - The principles state the policy in prose
   (`principles.md:168-216`: critical means review, mutation and person
   acceptance) and nothing ties the prose to these six readers.

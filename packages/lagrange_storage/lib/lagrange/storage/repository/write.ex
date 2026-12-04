@@ -11,19 +11,13 @@ defmodule Lagrange.Storage.Repository.Write do
   @moduledoc tier: :internal
 
   alias Lagrange.Storage.Author
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Repository.Availability
   alias Lagrange.Storage.Repository.Read
 
-  # A workspace's first branch is named by the platform rather than by whatever
-  # `init.defaultBranch` the host would have used -- which is moot given the
-  # config pinning above, but a materialization that merges into a branch has to
-  # know its name without asking.
   @initial_branch "main"
 
-  # `priv/static` whole: the studio's workspace hides the same four paths
-  # from the code view, so a builder's history should not show them either.
-  #
   # ⚠️ `build/4` still lands generated files here: `update-index --cacheinfo`
   # ignores ignore rules. This keeps a container `mix compile` out of checkpoints.
   @project_gitignore """
@@ -41,8 +35,6 @@ defmodule Lagrange.Storage.Repository.Write do
 
   @secrets ~w(.lagrange-app.env .lagrange-db.env .axonn-app.env .axonn-db.env)
 
-  # Not committed, and not the project's concern: what the platform itself
-  # leaves in a workspace.
   @platform_exclude """
   # Written by the platform: its own files, kept out of your history and
   # out of your project's .gitignore.
@@ -273,13 +265,19 @@ defmodule Lagrange.Storage.Repository.Write do
 
   defp exclude_slots(root) do
     exclude = Path.join([root, ".git", "info", "exclude"])
-    existing = if File.exists?(exclude), do: File.read!(exclude), else: ""
+
+    existing =
+      case Backend.read(exclude) do
+        {:ok, contents} -> contents
+        {:error, _} -> ""
+      end
 
     if String.contains?(existing, "/.slots/") do
       :ok
     else
-      File.mkdir_p!(Path.dirname(exclude))
-      File.write(exclude, String.trim_trailing(existing) <> "\n/.slots/\n")
+      with :ok <- Backend.mkdir_p(Path.dirname(exclude)) do
+        Backend.write(exclude, String.trim_trailing(existing) <> "\n/.slots/\n")
+      end
     end
   end
 
@@ -289,23 +287,19 @@ defmodule Lagrange.Storage.Repository.Write do
         Repository.git(path, ["clean", "-fdq", "-e", "/mix.lock"])
       end
     else
-      # A slot directory with no `.git` is one a crash left half made, or one
-      # somebody removed by hand. `prune` forgets the registration so `add`
-      # can take the name again.
-      #
       # ⚠️ So is one whose `.git` or directory the platform does not own (git
       # refuses with "dubious ownership"); re-owning `.git` would hijack the
       # tenant's gitdir pointer, so the slot is made again.
-      _ = File.rm_rf(path)
+      _ = Backend.rm_rf(path)
       _ = Repository.git(root, ["worktree", "prune"])
       Repository.git(root, ["worktree", "add", "--detach", "--force", path, sha])
     end
   end
 
   defp platform_slot?(root, path) do
-    with {:ok, %{uid: platform}} <- File.lstat(Path.join(root, ".git")),
-         {:ok, %{type: :directory, uid: ^platform}} <- File.lstat(path),
-         {:ok, %{type: :regular, uid: ^platform}} <- File.lstat(Path.join(path, ".git")) do
+    with {:ok, %{uid: platform}} <- Backend.lstat(Path.join(root, ".git")),
+         {:ok, %{type: :directory, uid: ^platform}} <- Backend.lstat(path),
+         {:ok, %{type: :regular, uid: ^platform}} <- Backend.lstat(Path.join(path, ".git")) do
       true
     else
       _ -> false
@@ -363,9 +357,8 @@ defmodule Lagrange.Storage.Repository.Write do
     end
   end
 
-  # See `publish_ref/3`: `git symbolic-ref` refuses `HEAD` outside
-  # `refs/heads/`, so a ref anywhere else does not buy a named ref -- it buys a
-  # detached one, for a workspace whose whole job is to say what it is running.
+  # ⚠️ `git symbolic-ref` refuses `HEAD` outside `refs/heads/`: any other ref
+  # leaves the workspace detached.
   defp branch_ref("refs/heads/" <> name = ref) do
     if name != "" and not String.contains?(name, "..") and not String.starts_with?(name, "-") do
       :ok
@@ -509,29 +502,25 @@ defmodule Lagrange.Storage.Repository.Write do
     end
   end
 
-  # `.gitignore` is the project's file, written once at `initialize/1` and
-  # never over a builder's own. `.git/info/exclude` is the platform's, written
-  # on every `ensure/1`, and is never committed.
-  #
   # ⚠️ Only the renders and the scaffold report are excluded, never `.lagrange/` whole:
   # the design materializer commits a deletion there, and an
   # ignored file has no deletion to commit.
   defp write_platform_exclude(root) do
     exclude = Path.join(root, ".git/info/exclude")
 
-    with :ok <- File.mkdir_p(Path.dirname(exclude)) do
+    with :ok <- Backend.mkdir_p(Path.dirname(exclude)) do
       write_file(exclude, @platform_exclude)
     end
   end
 
   defp write_absent(path, contents) do
-    if File.exists?(path), do: :ok, else: write_file(path, contents)
+    if Backend.exists?(path), do: :ok, else: write_file(path, contents)
   end
 
   # ⚠️ Callers pass only the confined root joined to a literal;
   # `SOBELOW-SKIPS.md` row 25 rests on it. Never pass an outside path.
   defp write_file(path, contents) do
-    case File.write(path, contents) do
+    case Backend.write(path, contents) do
       :ok -> :ok
       {:error, reason} -> {:error, {:ignore_rules_unwritable, path, reason}}
     end

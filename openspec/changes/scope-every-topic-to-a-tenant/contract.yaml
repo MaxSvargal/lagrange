@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-340/S1
+    test: test/lagrange/resource/pubsub_topics_test.exs
+    app: lagrange_resource
+  - id: platform/FR-340/S2
+    test: test/lagrange/resource/pubsub_topics_test.exs
+    app: lagrange_resource
+  - id: platform/FR-340/S3
+    test: test/lagrange/resource/pubsub_topics_test.exs
+    app: lagrange_resource
+  - id: engine/FR-618/S1
+    test: test/lagrange/engine/events_tenant_topic_test.exs
+    app: lagrange_engine
+  - id: engine/FR-618/S2
+    test: test/lagrange/engine/events_tenant_topic_test.exs
+    app: lagrange_engine
+  - id: engine/FR-618/S3
+    test: test/lagrange/engine/events_tenant_topic_test.exs
+    app: lagrange_engine
+  - id: engine/FR-618/S4
+    test: test/lagrange/hosting/host_request_broadcast_test.exs
+    app: lagrange_hosting

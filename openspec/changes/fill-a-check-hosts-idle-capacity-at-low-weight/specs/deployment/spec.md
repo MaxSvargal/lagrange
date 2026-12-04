@@ -9,7 +9,7 @@ runs `lagrange-filler`. A `loop` host SHALL get neither. `lagrange-filler` SHALL
 `lagrange-filler.slice` with `Nice=19`, and only when no filler unit runs, `/proc/pressure/cpu` `some avg60` is under
 `LANE_GATE_CPU_PRESSURE`, `MemAvailable` is at least `LANE_GATE_PEAK_MB_HEAVY` plus `LANE_GATE_MEM_RESERVE_MB`, and no
 lane-gate claim waited within `lagrange_loop_filler_calm_s` (default 300). The job SHALL be the first due of: the warm
-build of `deployment/FR-552` for a repository whose `main` moved since its last fill; the whole proof of `main` that the
+build of `deployment/FR-1523` for a repository whose `main` moved since its last fill; the whole proof of `main` that the
 check host's nightly and idle proofs run, for a tip without a whole verdict; `mix gatehouse.flake` with `--repeat 5`
 over the test files changed on `main` in the last 24 hours that have no repeat run on that tree.
 

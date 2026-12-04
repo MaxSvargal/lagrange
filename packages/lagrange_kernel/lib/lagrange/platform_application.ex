@@ -58,15 +58,28 @@ defmodule Lagrange.Platform.Application do
   end
 
   @doc false
-  @spec gathered(atom(), keyword() | nil) :: [term()]
-  def gathered(callback, oban \\ nil) do
+  @spec gathered(atom()) :: [term()]
+  def gathered(callback), do: Enum.flat_map(by_extension(callback, []), &elem(&1, 1))
+
+  @doc false
+  @spec children(keyword()) :: [{module(), [term(), ...]}]
+  def children(oban) do
+    for {extension, [_child | _] = children} <- by_extension(:children, oban),
+        do: {extension, children}
+  end
+
+  defp by_extension(callback, oban) do
     held = held()
 
-    for {extension, options} <- contributors(),
-        entry <- Extension.get(extension, callback, arguments(callback, options, oban)),
-        entry = held_entry(entry, held),
-        entry != nil,
-        do: entry
+    for {extension, options} <- contributors() do
+      entries =
+        for entry <- Extension.get(extension, callback, arguments(callback, options, oban)),
+            entry = held_entry(entry, held),
+            entry != nil,
+            do: entry
+
+      {extension, entries}
+    end
   end
 
   defp arguments(:children, options, oban), do: [Keyword.put(options, :oban, oban)]
@@ -82,14 +95,41 @@ defmodule Lagrange.Platform.Application do
   @type result :: %{check: String.t(), status: :ok | :warn | :fail | :skip, fix: String.t() | nil}
 
   @doc false
+  @deprecated "Use Lagrange.Platform.verify/0 instead"
   @spec verify!() :: :ok
-  def verify! do
+  def verify!, do: check_boot!()
+
+  @doc false
+  @spec check_boot!() :: :ok
+  def check_boot! do
     :ok = adopt_defaults()
     :ok = check!(checks())
 
     Enum.each(contributors(), fn {extension, _options} ->
       :ok = Extension.get(extension, :boot)
     end)
+  end
+
+  @doc false
+  @spec verify() :: [String.t()]
+  def verify do
+    :ok = adopt_defaults()
+    results = run(checks(), [])
+    for %{status: :warn, fix: message} <- results, do: Logger.warning(message)
+
+    case for(%{status: :fail, fix: message} <- results, do: message) do
+      [] -> Enum.flat_map(contributors(), fn {extension, _options} -> boot(extension) end)
+      failures -> failures
+    end
+  end
+
+  defp boot(extension) do
+    case Extension.get(extension, :boot) do
+      :ok -> []
+      other -> ["#{inspect(extension)} boot returned #{inspect(other)}"]
+    end
+  rescue
+    error -> ["#{inspect(extension)} boot raised: #{Exception.message(error)}"]
   end
 
   defp adopt_defaults do

@@ -16,7 +16,7 @@ defmodule LagrangeAdminWeb.SessionController do
     )
   end
 
-  # The `:operator` pipeline has already moved `last_active_at`.
+  # ⚠️ The `:operator` pipeline has already moved `last_active_at`.
   def touch(conn, _params), do: send_resp(conn, 204, "")
 
   @doc """

@@ -61,3 +61,23 @@ A launch for a tenant with an active key runs on that key, on `:api`
 whatever its tier binds, and is metered as the tenant's. When the provider refuses it, the key is retired, the refused
 attempt is not metered, and the launch runs once more on the platform's
 credential. Do not pick a key yourself before calling the engine.
+
+## The platform's ChatGPT sign-in for Codex
+
+A tier bound to an `:openai` model runs the Codex CLI (`codex_cli`) on the
+host's ChatGPT sign-in, never on an API key.
+
+- The platform role installs `codex` at its pin (`lagrange_codex_cli_version`)
+  beside `claude` in the host's agent CLI directory
+  (`lagrange_agent_cli_prefix`/bin, on the service's `PATH`) when the host has
+  none; one already there is left alone.
+- Sign the host in once, as the service user, with a private `CODEX_HOME`:
+  `CODEX_HOME=/var/lib/<product>/codex codex login`. Set
+  `CODEX_AUTH_FILE=/var/lib/<product>/codex/auth.json` in the product's env
+  file; unset, `codex_cli` is `:unauthenticated` and a tier with a Claude
+  fallback runs on it.
+- Keep the file under `/var/lib/<product>`: each launch copies it into the
+  child's home and writes a refreshed copy back beside it, so its directory
+  must be writable by the service.
+- One sign-in per host. A refresh on one host invalidates the refresh token
+  another host holds, so never copy one `auth.json` to two hosts.

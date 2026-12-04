@@ -47,7 +47,7 @@ defmodule Lagrange.Loop.StewardIdentityTest do
              Digest.entries(ctx.root, DateTime.utc_now())
 
     assert listed =~ "orchestrator or person"
-    assert log_rows(ctx.log) == []
+    assert log_rows(ctx) == []
   end
 
   test "a branch a session the steward started is not landed, though no commit is marked",

@@ -8,7 +8,7 @@ hold on `main`:
 - **A signal to a run that ends at the same moment is dropped, and the
   caller hears `:ok`.** `Lagrange.Engine.Port.AgentRuns.signal/4` reads
   the run and checks that it is not terminal outside any lock
-  (`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:239-252`).
+  (`packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:237-250`).
   It then calls `Lagrange.Engine.signal/4`, which takes the run's lock.
   When the run is over by then, it answers `{:ok, :over}`, and that
   answer becomes `:ok`

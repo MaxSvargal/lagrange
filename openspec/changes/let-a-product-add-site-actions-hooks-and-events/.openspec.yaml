@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-03
+status: draft
+level: platform
+depends_on: [take-tenant-site-requests-through-a-product-seam, supervise-each-extension-apart]
+blast_radius: coupled
+autonomy: attended
+stream: hosting
+origin: agent

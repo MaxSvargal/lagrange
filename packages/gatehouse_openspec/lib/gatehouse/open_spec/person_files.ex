@@ -11,10 +11,9 @@ defmodule Gatehouse.OpenSpec.PersonFiles do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.Tree
+  alias Gatehouse.OpenSpec.{Tasks, Tree}
 
   @radii ~w(contained coupled critical)
-  @task ~r/^- \[([ xX~])\]\s+(\d+(?:\.\d+)*)\.?\s+(.*)$/
   @marker ~r/\{person:\s*`?([^}`]*?)`?\s*\}/
   @legacy ~r/^(\(attended|Attended\b)|\{operator:/
   @done ~r/^Done:\s*\d{4}-\d{2}-\d{2}\s+\S/m
@@ -199,11 +198,11 @@ defmodule Gatehouse.OpenSpec.PersonFiles do
       body
       |> String.split("\n")
       |> Enum.reduce({[], nil}, fn raw, {acc, heading} ->
-        case {Regex.run(@task, raw), acc} do
-          {[_, box, number, text], _} ->
+        case {task_line(raw), acc} do
+          {%{id: number, box: box, text: text}, _} ->
             task = %{
               number: number,
-              ticked?: box in ["x", "X"],
+              ticked?: box == :ticked,
               text: text,
               notes: [],
               heading: heading
@@ -220,6 +219,19 @@ defmodule Gatehouse.OpenSpec.PersonFiles do
       end)
 
     tasks |> Enum.reverse() |> Enum.map(&%{&1 | notes: Enum.reverse(&1.notes)})
+  end
+
+  @doc """
+  The numbered task a top-level line of `tasks.md` opens, as
+  `Gatehouse.OpenSpec.Tasks.line/1` reads it, or `nil` for any other line,
+  an indented one or one with no text included.
+  """
+  @spec task_line(String.t()) :: Tasks.line() | nil
+  def task_line(raw) do
+    case Tasks.line(raw) do
+      %{indent: 0, id: id, text: text} = line when is_binary(id) and text != "" -> line
+      _other -> nil
+    end
   end
 
   defp blank?(value), do: value in [nil, ""]

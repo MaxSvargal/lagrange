@@ -2,7 +2,7 @@
 
 Products keep reaching platform behaviour by copying it, because the platform has no declared place where they could add to it. Two cases this week:
 
-- **The loop play hardcodes the host's extra apt packages.** `LagrangeHost.Playbook`'s `@loop_vars` (`packages/lagrange_host/lib/lagrange_host/playbook.ex:54`) sets `lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session zip)` as a play variable. A play variable beats the product's inventory, so a product that needs `qpdf` or `poppler-utils` on its loop host cannot add them. Its only ways out are to patch the platform or to keep a play of its own.
+- **The loop play hardcodes the host's extra apt packages.** `LagrangeHost.Playbook`'s `@loop_vars` (`packages/lagrange_host/lib/lagrange_host/playbook.ex:39`) sets `lagrange_base_extra_packages: ~w(tmux inotify-tools dbus-user-session zip)` as a play variable. A play variable beats the product's inventory, so a product that needs `qpdf` or `poppler-utils` on its loop host cannot add them. Its only ways out are to patch the platform or to keep a play of its own.
 - **RESHER carries its own copies of platform tools**: approve, readonly, files, loop gates, the loop lane, tenant isolation, and more (design, "Known copies"). Each copy drifts on its own, misses every platform fix and turns a platform change into a product break nobody sees coming.
 
 Part of the answer exists. `platform/FR-060` gives every module a tier, and the extension tier is what a product implements. `platform/FR-072` is one extension contract, and `platform/FR-074` installs an extension in one command. `platform/FR-013` makes the tenant lifecycle a point, `web-shell/FR-410` mounts the extensions' routes, and `deployment/FR-095` derives the host playbook from the extensions. The in-progress `let-extensions-extend-the-host` and `let-extensions-contribute-routes-and-setup` add more points. What is missing is the rule that sends a product to a point instead of a copy, one standard every point meets, a catalog an agent reads before it writes product code, and a lifecycle for changing a point.
@@ -27,7 +27,8 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: the extend-not-copy rule and its gate, the extension point standard, one merge order, contract tests per point, the catalog and the contract's lifecycle.
+- `platform`: the extend-not-copy rule and its gate, the extension point standard, one merge order, contract tests per point, the catalog and the contract's lifecycle; `platform/FR-013` states its tenant lifecycle point, with the product's list overriding the packages' (SCR-001).
+- `deployment`: `deployment/FR-098` states its manifest `vars` point, with a later manifest overriding an earlier one's value (SCR-001).
 
 ## Impact
 

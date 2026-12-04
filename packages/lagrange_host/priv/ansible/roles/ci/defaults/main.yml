@@ -1,0 +1,26 @@
+lagrange_ci_accounts:
+  - {name: "{{ lagrange_product_accounts.build.name }}", home: "{{ lagrange_product_accounts.build.home }}", create_home: true, nologin_only: true, home_mode: "0750"}
+  - {name: "{{ lagrange_product_accounts.cutover.name }}", home: "{{ lagrange_product_accounts.cutover.home }}", create_home: true, nologin_only: true, home_mode: "0750"}
+
+lagrange_ci_cluster: ci
+lagrange_ci_port: 5435
+lagrange_ci_max_connections: 100
+lagrange_ci_socket_dir: "{{ lagrange_product_accounts.build.home }}/pg-socket"
+lagrange_ci_db_secret: "{{ lagrange_product_accounts.build.home }}/.ci-db-superpass"
+
+# What every job sees, so a job script needs no `source` line (deployment/FR-280, SCR-001).
+lagrange_ci_job_environment:
+  - "LAGRANGE_DB_HOST=localhost"
+  - "LAGRANGE_DB_PORT={{ lagrange_ci_port }}"
+  - "LAGRANGE_DB_SUPERUSER={{ lagrange_product_accounts.build.name }}"
+lagrange_ci_pre_build_script: >-
+  if [ -r {{ lagrange_ci_db_secret }} ]; then export LAGRANGE_DB_SUPERPASS="$(cat {{ lagrange_ci_db_secret }})"; fi
+
+lagrange_gitlab_url: https://gitlab.com
+lagrange_runner_token_dir: "/etc/{{ lagrange_product }}/ci"
+lagrange_runner_keyring: /usr/share/keyrings/gitlab-runner-archive-keyring.gpg
+lagrange_runner_list: /etc/apt/sources.list.d/gitlab-runner.list
+lagrange_runner_bin: /usr/bin/gitlab-runner
+lagrange_runners:
+  - {name: build, user: "{{ lagrange_product_accounts.build.name }}", tag: "{{ lagrange_product }}-build", unit_extra: ["Slice={{ lagrange_product }}-build.slice", "NoNewPrivileges=yes"]}
+  - {name: deploy, user: "{{ lagrange_product_accounts.cutover.name }}", tag: "{{ lagrange_product }}-deploy", unit_extra: []}

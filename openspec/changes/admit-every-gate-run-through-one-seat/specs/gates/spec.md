@@ -82,8 +82,9 @@ be `["gatehouse.door <rung>", "gatehouse.run <rung>"]` for a rung whose
 form and SHALL report a `mix.exs` that loads gate code with
 `Code.require_file`, naming the line. The door SHALL read the resolved
 settings of `declare-gatehouse-settings-in-one-schema` and SHALL NOT
-evaluate `.gatehouse.exs`. A missing archive, or one at another
-version, SHALL stop the alias with exit 75 naming `mise install`.
+evaluate `.gatehouse.exs`. Without the archive, or with one at another
+version, the door SHALL print one warning naming `mise install` and the
+alias SHALL go on unseated, so no push or gate fails for it.
 
 #### Scenario: admitted before the compile {#gates/FR-058/S1}
 - **GIVEN** a product with a stale `_build` and the seat full
@@ -98,7 +99,7 @@ version, SHALL stop the alias with exit 75 naming `mise install`.
 #### Scenario: the archive is missing {#gates/FR-058/S3}
 - **GIVEN** a Mix home without `gatehouse_seat`
 - **WHEN** `mix precommit` runs
-- **THEN** it exits 75 naming `mise install`, and no step runs
+- **THEN** it prints one warning naming `mise install`, runs every step unseated and exits 0
 
 ### Requirement: `gates/FR-059` - a heavy rung is enqueue plus wait
 

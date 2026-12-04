@@ -11,7 +11,7 @@ were not recounted here.
 | Step definitions that set `check:` | 6 (3 in `ops/lib/gates.ex`, 3 in `Gatehouse.Steps`) | `git grep -n "check: "` |
 | `spec_check/3` steps, none with `check:` | 28 | `git grep -c 'spec_check("' ops/lib/gates.ex` |
 | OpenSpec check lists | 2, and they diverge: `Freeze`, `DesignBytes` and `GraderRefs` appear only in `Gatehouse.OpenSpec.checks/0`, while `Lessons` and `Citations` appear only in `Ops.Gates.list(:openspec_check)` | `comm` of the two module lists |
-| Static step classes | 40 entries written by hand in `@classes` | `ops/lib/gates.ex:20` |
+| Static step classes | 40 entries written by hand in `@classes` | `ops/lib/gates.ex:26` |
 | Finding shapes | 8 | inventory. `Gatehouse.Finding`, the SourceRules `%{file,line,message}` map and `Gatehouse.Review.Finding` were confirmed. |
 | `--json` text re-parsing | 3 regexes (`@at`, `@listed`, `@named`) | `packages/gatehouse/lib/mix/tasks/gatehouse.run.ex:24-27` |
 | Gate libs calling `Path.wildcard` | 70 files | `git grep -l` over `packages/gatehouse*/lib`, `ops/lib` |
@@ -370,7 +370,7 @@ Grounding, checked on `server/main` `56e74905a`:
   `fan_out/1` pass that rewrites `needs` and `after` after the list is built,
   and `:923-937` the name-keyed patches `fail_late_deprecations/1` and
   `all_scope/1` applied to `prepush` only.
-- `packages/gatehouse/lib/gatehouse/gates.ex:99-108` (`waits/1`) adds the
+- `packages/gatehouse/lib/gatehouse/gates.ex:125-134` (`waits/1`) adds the
   step listed before as an edge when `after` is `nil`.
 - `ops/baselines/memory.tsv` (10 rows, "Peak MB per gate step") and
   `ops/baselines/step_inputs.tsv` (15 rows, every one ending `2027-03-01`)
@@ -430,23 +430,23 @@ level is derived: a blocking finding is `error`, a report-level one
 with `reason:`, `owner:` and `until:`, read and dated by the same
 `Gatehouse.Bookkeeping` code that dates exemptions (D5), so "an expired
 entry fails" has one implementation. The skip shape of
-`Gatehouse.Gates.skips/1` (`packages/gatehouse/lib/gatehouse/gates.ex:696-706`, a name and a reason) gains
+`Gatehouse.Gates.skips/1` (`packages/gatehouse/lib/gatehouse/gates.ex:827-837`, a name and a reason) gains
 the two fields; an entry without them fails. Where a skip is set (keyword
 `gates:`, a preset, a module gate) is `run-lagrange-on-the-framework-preset`'s;
 this decision only fixes the entry and its expiry.
 
 Rejected: a level per finding set by the check at run time. That is the
-`prompt_names` pattern (`ops/lib/gates.ex:432-464`) the review found, where
+`prompt_names` pattern (`ops/lib/gates.ex:503-535`) the review found, where
 "reports until a task lands" hides in a run function.
 
 ### D16. Amendment: the derived command, strict flags, `--explain`
 
 A step's `command` is computed as `mix gatehouse.step <id>` plus its
 declared `args` for the rung, so the closures with free-text commands such
-as `"Ops.Gates.WorktreeCheck.run/1"` (`ops/lib/gates.ex:523-531`,
+as `"Ops.Gates.WorktreeCheck.run/1"` (`ops/lib/gates.ex:597-605`,
 `:575-595`) become checks reachable by id. `mix gatehouse.step` parses with
 `OptionParser.parse/2` `strict:` and today drops the invalid list
-(`packages/gatehouse/lib/mix/tasks/gatehouse.step.ex:24`); the invalid list
+(`packages/gatehouse/lib/mix/tasks/gatehouse.step.ex:25`); the invalid list
 now fails with exit 64. `--explain` prints `%Meta{}` plus the current key
 from `Gatehouse.StepKey` and the ledger row count from
 `Gatehouse.Bookkeeping`. `unify-the-platform-command-line` keeps the
@@ -466,7 +466,7 @@ A check's `ledger:` is `[kind: :ceiling | :baseline | :exemption, path:
 path, owner: text, band: n]`, with `path` defaulting to
 `ops/ledger/<id>.tsv` (D5). Grounding: the fixed names in
 `packages/gatehouse/lib/gatehouse/complexity.ex:20`, `package_surface.ex:21-22`,
-`packages/gatehouse/lib/gatehouse/steps.ex:16-17`, `sobelow.ex:20` and `packages/gatehouse/lib/gatehouse/lessons.ex:15`; the same files listed
+`packages/gatehouse/lib/gatehouse/steps.ex:16-17`, `sobelow.ex:20` and `packages/gatehouse/lib/gatehouse/lessons.ex:17`; the same files listed
 again in `./.gatehouse.exs:71-112` (`kinds:`, `ratchets:`, `hints:`) and in
 `.gitattributes:3-7`; and `Gatehouse.Bookkeeping.Attributes`
 (`bookkeeping/attributes.ex`), a check that exists only to keep the last two

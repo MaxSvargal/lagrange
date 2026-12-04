@@ -21,10 +21,10 @@ Searched first (`starter`, `docker`, `step name`, `step:` over open drafts' prop
 
 ## What Changes
 
-- **`platform/FR-337`: the starter's docker calls raise a named error.** Each `docker` call of `Ops.Starter.boot!/2`
+- **`platform/FR-342`: the starter's docker calls raise a named error.** Each `docker` call of `Ops.Starter.boot!/2`
   that exits non-zero raises a `Mix.raise` naming the docker command, its exit status and its output, with docker's
   stderr captured, and a docker failure is reported as environment, not with the compiler hint.
-- **`platform/FR-338`: the starter's Postgres survives a port bind race.** When `docker run` fails with `address
+- **`platform/FR-343`: the starter's Postgres survives a port bind race.** When `docker run` fails with `address
   already in use`, the starter removes the container and runs it again, up to three tries, each on a port of its own;
   a check host may give a fixed-port pool instead (`LAGRANGE_STARTER_PG_PORTS`), from which the starter takes the
   first free port.
@@ -45,7 +45,7 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: adds `platform/FR-337` and `platform/FR-338`, beside `platform/FR-076`.
+- `platform`: adds `platform/FR-342` and `platform/FR-343`, beside `platform/FR-076`.
 - `deployment`: adds `deployment/FR-1615`.
 
 ## Consumers

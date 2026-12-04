@@ -43,6 +43,13 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   - `organization`: read needs `<App>.Accounts.Checks.Member`; each
     operation needs `{<App>.Accounts.Checks.Role, operation: slug}`. The
     tenant is `organization_id`.
+- An `organization` resource also carries `Lagrange.Resource` and a
+  `tenant_isolation` block (`isolated?(:by_check)` with a reason), and the
+  generated application depends on `lagrange_resource`. `mix ash.codegen`
+  creates the row-level tenant policy; it stays inert until the
+  application turns the switch on. The policy is created but not enforced
+  in a generated application until the follow-up
+  `enforce-row-security-in-generated-apps` lands.
 - Read and write as the person, passing `actor:` and `tenant:`. Only a
   resource with `Ash.Policy.Authorizer` is safe to read across people.
 

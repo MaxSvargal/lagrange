@@ -145,6 +145,9 @@ over a red or missing verdict.
 - Decide an escalation item, or accept or reject a landed change.
 - Push, or deploy to production.
 - Write Cyrillic or other non-English text into the repository.
+- Append to a store by hand: a lesson goes through
+  `mix lagrange.lessons add`, and `mix gatehouse.stores` names every
+  store's writer.
 
 ## References
 

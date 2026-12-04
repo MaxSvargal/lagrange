@@ -56,6 +56,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
   defp of(root, check),
     do: Enum.filter(ScenarioLinks.findings(root), &(&1.rule == Atom.to_string(check)))
 
+  @tag subject: "testing/FR-016/S1"
   test "an unlinked scenario missing from the baseline is reported", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", ["fixture-routing/FR-001/S1"])
 
@@ -65,6 +66,20 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert detail =~ "fixture-routing/FR-001/S2"
   end
 
+  @tag scenario: "testing/FR-943/S3"
+  test "testing/FR-943/S3 deleting the last test keying a living scenario fails naming it",
+       %{root: root} do
+    test_file(root, "apps/a/test/route_test.exs", ["fixture-routing/FR-001/S1"])
+    test_file(root, "apps/a/test/refuse_test.exs", ["fixture-routing/FR-001/S2"])
+    assert of(root, :unlinked) == []
+
+    File.rm!(Path.join(root, "apps/a/test/refuse_test.exs"))
+
+    assert [%{message: "fixture-routing/FR-001/S2 has no test keyed by it"}] =
+             of(root, :unlinked)
+  end
+
+  @tag subject: "testing/FR-016/S2"
   test "a behaviour suffix links its scenario", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [
       "fixture-routing/FR-001/S1/answers-the-app",
@@ -75,6 +90,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert of(root, :orphan_key) == []
   end
 
+  @tag subject: "testing/FR-016/S3"
   test "a baselined scenario a live test names asks for its row's removal", %{root: root} do
     put(
       root,
@@ -129,6 +145,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     refute stale =~ "owner"
   end
 
+  @tag subject: "testing/FR-016/S4"
   test "a key naming a scenario no spec holds is reported", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [
       "fixture-routing/FR-001/S1",
@@ -143,6 +160,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert detail =~ "fixture-routing/FR-001/S7"
   end
 
+  @tag subject: "testing/FR-016/S4/key-naming-scenario-active-change-adds"
   test "a key naming a scenario an active change adds is not an orphan", %{root: root} do
     put(root, "openspec/changes/route-more/specs/fixture-routing/spec.md", """
     ## ADDED Requirements
@@ -163,6 +181,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert of(root, :orphan_key) == []
   end
 
+  @tag subject: "testing/FR-016/S5"
   test "an archived contract test links nothing", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", ["fixture-routing/FR-001/S1"])
 
@@ -174,6 +193,24 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert detail =~ "fixture-routing/FR-001/S2"
   end
 
+  @tag subject: "testing/FR-016/S6"
+  test "a list of keys links every scenario in it", %{root: root} do
+    put(root, "apps/a/test/route_test.exs", """
+    defmodule RouteTest do
+      use ExUnit.Case, async: true
+      @tag subject: ["fixture-routing/FR-001/S1", "fixture-routing/FR-001/S2"]
+      test "resolves and refuses", do: :ok
+    end
+    """)
+
+    assert of(root, :unlinked) == []
+
+    assert Gatehouse.Tests.SuiteChecks.duplicates(
+             Gatehouse.Tests.SuiteChecks.tests(Path.join(root, "apps/a"))
+           ) == []
+  end
+
+  @tag subject: "testing/FR-017/S1"
   test "a subject naming no module is reported", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [
       "fixture-routing/FR-001/S1",
@@ -188,6 +225,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert detail =~ "A.NoSuchThing"
   end
 
+  @tag subject: "testing/FR-017/S2"
   test "a function subject must exist at its arity and be public", %{root: root} do
     test_file(root, "apps/a/test/route_test.exs", [
       "fixture-routing/FR-001/S1",
@@ -202,6 +240,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinksTest do
     assert resolve =~ "A.Router.resolve/3"
   end
 
+  @tag subject: "testing/FR-017/S3"
   test "module, function and scenario subjects all pass", %{root: root} do
     put(root, "apps/a/test/support/fake.ex", "defmodule A.Fake do\nend\n")
 

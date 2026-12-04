@@ -38,7 +38,7 @@ scratch app.
 
 ## Decisions
 
-### D1. Seed from the checkout in `test`, from a keyed cache otherwise (`testing/FR-1491`)
+### D1. Seed from the checkout in `test`, from a keyed cache otherwise (`testing/FR-1527`)
 
 For `test`, `ScratchProduct.build/2` calls `Ops.Lanes.seed_builds/2`'s
 copy rule (hex dependencies only, the optional-dependency guard included)
@@ -50,7 +50,7 @@ writes `COMPLETE` last, and later tests hard-link from it, as
 `Lagrange.Loop.Warm.seed_slot/4` does. Rejected: `Fixtures.once/2` (it
 lives for one VM, and the two tests run in separate VMs).
 
-### D2. Cold is opt-in (`testing/FR-1492`)
+### D2. Cold is opt-in (`testing/FR-1528`)
 
 `build(tmp, env, cold: "reason")` keeps today's empty build path for a test
 whose point is a cold build.

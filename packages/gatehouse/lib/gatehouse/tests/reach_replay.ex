@@ -109,7 +109,6 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # The guards' copies of each file live here, outside the tree.
   defp work_dir! do
     name = "gatehouse-replay-#{System.pid()}-#{System.unique_integer([:positive])}"
     work = Path.join(System.tmp_dir!(), name)
@@ -126,8 +125,6 @@ defmodule Gatehouse.Tests.ReachReplay do
     add_run(acc, fault, selected, failed, nil)
   end
 
-  # Which test files hung is unknown, so the ones a miss could come from
-  # run again on their own.
   defp outcome(acc, ctx, fault, selected, :timeout) do
     open = Enum.reject(fault.run, &(MapSet.member?(selected, &1) or &1 in ctx.broken))
 
@@ -146,9 +143,6 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # Each unselected test file that failed runs again alone under the same
-  # fault: a miss when it fails again, not repeated when it passes (a
-  # failure from load), timed out when the run does not finish.
   defp again(acc, ctx, fault, unselected) do
     Enum.reduce(unselected, acc, fn test, acc ->
       case replay(ctx, fault, [test]) do
@@ -203,8 +197,6 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # Raises at the start of every `def` or `defp` clause of `name` in the
-  # module `target`; returns the tree and the number of clauses changed.
   defp inject(
          {:defmodule, meta, [{:__aliases__, _, [head | _] = raw} = name_ast, body]},
          m,
@@ -266,8 +258,8 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # A changed or untracked file would mix into the faults' verdicts and may
-  # be a fault a killed replay left behind (design D7).
+  # ⚠️ A changed or untracked file would mix into the faults' verdicts, and may be a fault
+  # a killed replay left behind.
   defp clean!(root) do
     git = RawFile.executable("git")
 
@@ -304,10 +296,9 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # The fault's guard (design D6): an OS process, so it outlives the BEAM.
-  # It ignores the signals a terminal or a stop sends the group and waits for
-  # one line. End of file means the replay died: it writes the original
-  # back, if the file still holds the fault.
+  # ⚠️ An OS process, so it outlives the BEAM: it ignores the group's signals and waits for
+  # one line. End of file means the replay died: it writes the original back, if the file
+  # still holds the fault.
   @guard """
   trap '' INT TERM HUP
   if read -r _; then rm -f "$2" "$3"; exit 0; fi
@@ -328,8 +319,8 @@ defmodule Gatehouse.Tests.ReachReplay do
     )
   end
 
-  # After the original is back: the guard ends on the line, so it never acts
-  # on a later fault of the same file.
+  # ⚠️ After the original is back: the guard ends on the line, so it never acts on a later
+  # fault of the same file.
   defp release(port) do
     Port.command(port, "done\n")
 
@@ -338,12 +329,9 @@ defmodule Gatehouse.Tests.ReachReplay do
     end
   end
 
-  # `{:ok, failed test files}`, `:invalid` when the run did not compile, or
-  # `:timeout` when an app's run did not finish in `timeout` ms.
   defp run_tests(_ctx, [], _timeout), do: {:ok, []}
 
   defp run_tests(ctx, tests, timeout) do
-    # The `:mix_test` override stands in for the child, for a test.
     mix_test = Config.override(:mix_test) || (&Runner.mix_test/5)
 
     tests

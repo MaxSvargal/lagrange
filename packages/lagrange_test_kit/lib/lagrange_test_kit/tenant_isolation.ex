@@ -9,9 +9,11 @@ defmodule LagrangeTestKit.TenantIsolation do
   that row run for tenant A with the policies binding the run's role, and
   must not reach it run for tenant B with the role exempt, so a leak in the
   action itself is found as it would leak with the switch off. A leak fails
-  naming the resource and the action. A read that does not return its own
-  tenant's row run for that tenant fails, unless `skip:` names its resource.
-  A resource the helper cannot seed, or an update or destroy it cannot
+  naming the resource and the action. A read's argument named after an
+  attribute takes the seeded row's value in both runs. A read that does not
+  return its own tenant's row run for that tenant fails, unless `skip:` names
+  its resource. A resource the helper cannot seed, a read forbidden to the
+  run's actor or given invalid input, or an update or destroy it cannot
   exercise for its own tenant, is printed as skipped, by name; a run that
   checked no action fails.
   """
@@ -21,6 +23,7 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   alias LagrangeTestKit.RowLevelSecurity
 
+  @platform [authorize?: false]
   @actions [:read, :update, :destroy]
   @tenant_tables "SELECT DISTINCT tablename FROM pg_policies " <>
                    "WHERE policyname = $1 OR tablename = ANY($2)"
@@ -49,6 +52,11 @@ defmodule LagrangeTestKit.TenantIsolation do
   `&[tenant: &1, context: %{tenant_id: &1}]`), `skip:` `{resource, reason}`
   pairs, `resources:` the resources to prove instead of the domains',
   and `policy:`, `setting:` and `owner_role:` over the configured ones.
+
+  A read that does not return its own tenant's row run for that tenant
+  fails the run after the leak check, naming the resource and the read
+  (`testing/FR-296/S6`): pass `scope:` with an actor the read's policy
+  admits, or name the resource in `skip:` with a reason.
 
   The tenant tables are those carrying the product's tenant policy in each
   repo the domains' Postgres resources write through, and the table of each
@@ -198,7 +206,7 @@ defmodule LagrangeTestKit.TenantIsolation do
           fn ->
             resource
             |> Ash.Query.for_read(action.name, input)
-            |> Ash.read([authorize?: false] ++ page(action))
+            |> Ash.read(@platform ++ page(action))
           end}
        end}
     end
@@ -219,9 +227,9 @@ defmodule LagrangeTestKit.TenantIsolation do
 
             {:ok,
              [
-               {{:count, name}, fn -> Ash.count(query.(), authorize?: false) end},
-               {{:exists?, name}, fn -> Ash.exists(query.(), authorize?: false) end},
-               {{:get, name}, fn -> Ash.get(resource, key(resource), authorize?: false) end}
+               {{:count, name}, fn -> Ash.count(query.(), @platform) end},
+               {{:exists?, name}, fn -> Ash.exists(query.(), @platform) end},
+               {{:get, name}, fn -> Ash.get(resource, key(resource), @platform) end}
              ]}
           end
 
@@ -368,12 +376,26 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   defp verdict({:proof, resource, _create, action, _input}, own, other, enforced) do
     case {own, other} do
-      {_own, {:ok, true}} -> {:leak, resource, action.name, action.type}
-      {{:ok, true}, {:ok, false}} -> {:checked, resource, action.name}
-      {{:error, reason}, _other} -> {:skipped, resource, reason}
-      {_own, {:error, reason}} -> {:skipped, resource, reason}
-      {{:ok, false}, _other} when action.type == :read -> {:hidden, resource, action.name}
-      {{:ok, false}, _other} -> {:skipped, resource, unreached(resource, action, enforced)}
+      {_own, {:ok, true}} ->
+        {:leak, resource, action.name, action.type}
+
+      {{:ok, true}, {:ok, other}} when other in [false, :forbidden] ->
+        {:checked, resource, action.name}
+
+      {{:error, reason}, _other} ->
+        {:skipped, resource, reason}
+
+      {_own, {:error, reason}} ->
+        {:skipped, resource, reason}
+
+      {{:ok, :forbidden}, _other} ->
+        {:skipped, resource, "#{inspect(action.name)} is forbidden to the run's actor"}
+
+      {{:ok, false}, _other} when action.type == :read ->
+        {:hidden, resource, action.name}
+
+      {{:ok, false}, _other} ->
+        {:skipped, resource, unreached(resource, action, enforced)}
     end
   end
 
@@ -384,7 +406,7 @@ defmodule LagrangeTestKit.TenantIsolation do
 
   defp reaches({:proof, resource, create, action, input}, scope, tenants) do
     with {:ok, row} <- seed(resource, create, tenants) do
-      {:ok, run(action, resource, row, input, scope)}
+      run(action, resource, row, input, scope)
     end
   end
 
@@ -433,9 +455,9 @@ defmodule LagrangeTestKit.TenantIsolation do
     with {:ok, input} <- generate(resource, create),
          {:ok, row} <-
            resource
-           |> Ash.Changeset.for_create(create.name, input, tenants.own ++ [authorize?: false])
+           |> Ash.Changeset.for_create(create.name, input, tenants.own ++ @platform)
            |> Ash.Changeset.force_change_attributes(tenant)
-           |> Ash.create(authorize?: false) do
+           |> Ash.create(@platform) do
       {:ok, row}
     else
       {:error, reason} when is_binary(reason) ->
@@ -446,20 +468,32 @@ defmodule LagrangeTestKit.TenantIsolation do
     end
   end
 
-  defp run(%{type: :read, name: name}, resource, row, input, scope) do
+  defp run(%{type: :read, name: name} = action, resource, row, input, scope) do
     keys = Ash.Resource.Info.primary_key(resource)
+    input = Map.merge(input, from_row(action, resource, row))
 
     case resource |> Ash.Query.for_read(name, input, scope) |> Ash.read() do
-      {:ok, found} -> Enum.any?(rows(found), &(Map.take(&1, keys) == Map.take(row, keys)))
-      {:error, _} -> false
+      {:ok, found} -> {:ok, Enum.any?(rows(found), &(Map.take(&1, keys) == Map.take(row, keys)))}
+      {:error, %Ash.Error.Invalid{} = error} -> {:error, "#{inspect(name)}: #{message(error)}"}
+      {:error, %Ash.Error.Forbidden{}} -> {:ok, :forbidden}
+      {:error, _} -> {:ok, false}
     end
   end
 
   defp run(%{type: :update, name: name}, _resource, row, input, scope),
-    do: match?({:ok, _}, row |> Ash.Changeset.for_update(name, input, scope) |> Ash.update())
+    do:
+      {:ok, match?({:ok, _}, row |> Ash.Changeset.for_update(name, input, scope) |> Ash.update())}
 
   defp run(%{type: :destroy, name: name}, _resource, row, input, scope),
-    do: row |> Ash.Changeset.for_destroy(name, input, scope) |> Ash.destroy() |> destroyed?()
+    do:
+      {:ok, row |> Ash.Changeset.for_destroy(name, input, scope) |> Ash.destroy() |> destroyed?()}
+
+  defp from_row(action, resource, row) do
+    for %{name: name} <- action.arguments,
+        Ash.Resource.Info.attribute(resource, name),
+        into: %{},
+        do: {name, Map.get(row, name)}
+  end
 
   defp destroyed?(:ok), do: true
   defp destroyed?({:ok, _}), do: true

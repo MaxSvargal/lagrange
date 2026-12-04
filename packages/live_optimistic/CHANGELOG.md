@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Depends on `lagrange_boundary` (compile time only): the package's boundary is `use Lagrange.Boundary`, whose exports are its modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
+
 ### Breaking
 
 - `live_optimistic/*`: a module whose text moduledoc carries no `tier:` tag is

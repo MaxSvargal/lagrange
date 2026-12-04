@@ -70,10 +70,10 @@ None.
   - `lagrange@3e3ad4dfb:packages/lagrange_engine/test/support/fixtures/reuse_pipeline.ex:1` defines `Lagrange.Engine.Test.ReusePipeline`.
   - `packages/lagrange_resource/mix.exs:31` does the same for `packages/lagrange_resource/test/support/lagrange/resource/test/isolation.ex`, which reads the exceptions from the product's glue alone (`:84-85`).
   - `packages/lagrange_engine/lib/lagrange/engine/check/verdict.ex:7` tags `Check.Verdict` `:internal`.
-  - `packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:220-224` reads the adapter through `Lagrange.Config`, so a per-test choice already works under `with_config/2`.
+  - `packages/lagrange_engine/lib/lagrange/engine/port/agent_runs.ex:218-222` reads the adapter through `Lagrange.Config`, so a per-test choice already works under `with_config/2`.
   - No engine test names `Executor.Recording` or `Evals.Replay`.
-  - `packages/lagrange_hosting/lib/lagrange/hosting/attachments.ex:153` and `packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:82` are untagged.
-  - `packages/lagrange_web_kit/lib/lagrange_web/components/layouts.ex:71` (`flash_group/1`), `packages/lagrange_web_kit/lib/lagrange_web/live/passkey_offer.ex:134` (`notice/1`) and `packages/lagrange_gen/lib/lagrange_gen.ex:16` (`dependencies/0`) have no tier tag.
+  - `packages/lagrange_hosting/lib/lagrange/hosting/attachments.ex:153` and `packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:66` are untagged.
+  - `packages/lagrange_web_kit/lib/lagrange_web/components/layouts.ex:70` (`flash_group/1`), `packages/lagrange_web_kit/lib/lagrange_web/live/passkey_offer.ex:134` (`notice/1`) and `packages/lagrange_gen/lib/lagrange_gen.ex:16` (`dependencies/0`) have no tier tag.
 - **Axonn**
   - `axonn@3c750c545:apps/axonn/test/support/engine/recorded_runs.ex:103-125` reads `Evals.Replay` and writes an `:executor_recording` artifact keyed with `Key.derive/1`.
   - `axonn@3c750c545:apps/axonn/test/support/generators/hosting.ex:182-186` calls `Attachments.expire_release_retry/1`.

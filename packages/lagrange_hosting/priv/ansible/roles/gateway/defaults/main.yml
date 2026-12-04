@@ -46,6 +46,12 @@ lagrange_gateway_workspace_mounts: "/var/lib/{{ lagrange_gateway_account }}-moun
 lagrange_gateway_workspace_staging: "{{ lagrange_gateway_workspace_mounts }}/tenants"
 lagrange_gateway_nfs_port: 2049
 
+# sandbox/FR-339: a gateway holds the workspaces it is home to on its own tenants
+# image. A host that mounts the export keeps it until this is set false, once it
+# holds no NFS-shared placement.
+lagrange_gateway_nfs_shared: "{{ (ansible_facts.mounts | default([])) | selectattr('mount', 'equalto', lagrange_gateway_workspace_staging) | list | length > 0 }}"
+lagrange_tenants_size_gb: 40
+
 # The gateway release, built here from the ex_sandbox the controller's checkout locks.
 lagrange_gateway_source: "{{ lagrange_repo_root }}/deps/ex_sandbox"
 lagrange_gateway_socket: "/run/user/{{ lagrange_gateway_uid | default('none') }}/ex-sandbox/gateway.sock"

@@ -11,7 +11,10 @@ defmodule Gatehouse.BudgetSchedulersTest do
   @key {Gatehouse.Budget.Schedulers, :started_aflags}
 
   defp aflags(env, units, opts \\ []) do
-    env |> Budget.child_env(units, [cpus: 16] ++ opts) |> List.keyfind("ERL_AFLAGS", 0) |> elem(1)
+    env
+    |> Budget.child_env(units, Keyword.merge([cpus: 16], opts))
+    |> List.keyfind("ERL_AFLAGS", 0)
+    |> elem(1)
   end
 
   defp count(text, word), do: length(String.split(text, word)) - 1
@@ -101,5 +104,54 @@ defmodule Gatehouse.BudgetSchedulersTest do
   test "the env wins over the file's setting" do
     assert aflags(%{"GATEHOUSE_VM_SCHEDULERS" => "off"}, 3, setting: 5) == @quiet
     assert aflags(%{"GATEHOUSE_VM_SCHEDULERS" => "5"}, 3, setting: :off) == "+S 5:5 " <> @quiet
+  end
+
+  @tag scenario: "testing/FR-1478/S2"
+  test "no budget falls back to the heavy seats, and GATEHOUSE_SEATS wins" do
+    assert aflags(%{"GATEHOUSE_HEAVY_RUNS" => "3"}, nil, cpus: 32) == "+S 10:10 " <> @quiet
+
+    assert aflags(%{"GATEHOUSE_HEAVY_RUNS" => "3", "GATEHOUSE_SEATS" => "4"}, nil, cpus: 32) ==
+             "+S 8:8 " <> @quiet
+
+    assert aflags(%{"GATEHOUSE_HEAVY_RUNS" => "1"}, nil, cpus: 32) == "+S 32:32 " <> @quiet
+  end
+
+  @tag scenario: "testing/FR-1478/S2"
+  test "a budget over the run's weight gives the seats before the heavy runs" do
+    heavy = %{"GATEHOUSE_BUDGET_CORES" => "40", "GATEHOUSE_RUN_WEIGHT" => "13"}
+    light = %{heavy | "GATEHOUSE_RUN_WEIGHT" => "4"}
+    heavy_runs = %{"GATEHOUSE_HEAVY_RUNS" => "8"}
+
+    assert aflags(Map.merge(heavy_runs, heavy), nil, cpus: 32) == "+S 10:10 " <> @quiet
+    assert aflags(Map.merge(heavy_runs, light), nil, cpus: 32) == "+S 3:3 " <> @quiet
+
+    assert aflags(Map.delete(heavy, "GATEHOUSE_RUN_WEIGHT"), nil, cpus: 32) ==
+             "+S 32:32 " <> @quiet
+  end
+
+  @tag scenario: "testing/FR-1478/S3"
+  test "the plan of a bounded gate VM reads its share, not the host" do
+    env = %{"GATEHOUSE_BUDGET_CORES" => "40", "GATEHOUSE_RUN_WEIGHT" => "13"}
+    [_, share] = Regex.run(~r/\+S (\d+):/, aflags(env, nil, cpus: 32))
+    share = String.to_integer(share)
+
+    inputs = fn cpus ->
+      %{
+        cpus: cpus,
+        idle: nil,
+        total: nil,
+        available: nil,
+        disk: nil,
+        docker: nil,
+        db_connections: nil
+      }
+    end
+
+    bounded = Budget.plan(inputs.(share), disk_floor: 0)
+    host = Budget.plan(inputs.(32), disk_floor: 0)
+
+    assert bounded.reason =~ "of 10 schedulers"
+    assert bounded.units * bounded.cases <= Budget.lane_cases(10)
+    assert host.units * host.cases > Budget.lane_cases(10)
   end
 end

@@ -53,11 +53,9 @@ defmodule Gatehouse.HeavyOneOrderTest do
       | env: List.keystore(context.env, "GATEHOUSE_SEAT_CPUS", 0, {"GATEHOUSE_SEAT_CPUS", "16"})
     }
 
-  defp seat_port(context), do: context.env |> List.keyfind("GATEHOUSE_HEAVY_PORT", 0) |> elem(1)
-
   # Until the gate run took its place in the order.
   defp await_waiting(context, deadline \\ System.monotonic_time(:millisecond) + 120_000) do
-    dir = Path.join(context.dir, "gatehouse/arrivals-#{seat_port(context)}")
+    dir = Path.join(context.dir, "gatehouse/seat/waiters")
 
     cond do
       match?({:ok, [_ | _]}, File.ls(dir)) ->

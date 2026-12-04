@@ -32,7 +32,6 @@ defmodule LagrangeWeb do
     quote do
       use Phoenix.Router, helpers: false
 
-      # Import common connection and controller functions to use in pipelines
       import Plug.Conn
       import Phoenix.Controller
       import Phoenix.LiveView.Router
@@ -61,10 +60,8 @@ defmodule LagrangeWeb do
     quote do
       use Phoenix.LiveView
 
-      # `:test` only. Routes inside a `live_session` do NOT get their
-      # sandbox allowance from here -- `live_session` hooks run first, so the
-      # hook is prepended there instead (see the product's `Router`). This covers
-      # every LiveView reached outside one.
+      # ⚠️ `:test` only, and not for routes inside a `live_session`: its hooks run
+      # first, so the hook is prepended there (see the product's `Router`).
       if Application.compile_env(:lagrange_web_kit, :sql_sandbox) do
         on_mount LagrangeWeb.Live.SandboxHook
       end
@@ -85,11 +82,9 @@ defmodule LagrangeWeb do
     quote do
       use Phoenix.Component
 
-      # Import convenience functions from controllers
       import Phoenix.Controller,
         only: [get_csrf_token: 0, view_module: 1, view_template: 1]
 
-      # Include general helpers for rendering HTML
       unquote(html_helpers(gettext))
     end
   end
@@ -98,14 +93,11 @@ defmodule LagrangeWeb do
     quote do
       use Gettext, backend: unquote(gettext)
 
-      # HTML escaping functionality
       import Phoenix.HTML
 
-      # Common modules used in templates
       alias Phoenix.LiveView.JS
       alias LagrangeWeb.Layouts
 
-      # Routes generation with the ~p sigil
       unquote(verified_routes())
     end
   end

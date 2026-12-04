@@ -10,6 +10,7 @@ defmodule Lagrange.Hosting.PlatformPort do
   require Ash.Query
 
   alias Lagrange.Hosting
+  alias Lagrange.Hosting.Attachments
 
   @impl true
   defdelegate create_project(tenant_id, name, opts), to: Hosting
@@ -36,44 +37,46 @@ defmodule Lagrange.Hosting.PlatformPort do
   defdelegate open_host_requests(project_id, opts), to: Hosting
 
   @impl true
-  defdelegate execute_in_sandbox(record, command, opts), to: Hosting
+  defdelegate execute_in_sandbox(record, command, opts), to: Hosting.Interface
 
   @impl true
   defdelegate destroy_sandbox(ref), to: Hosting.Destroy
 
   @impl true
-  def reserve_holder(holder, attrs, opts), do: Hosting.reserve(holder, attrs, hosting_opts(opts))
+  def reserve_holder(holder, attrs, opts),
+    do: Attachments.reserve(holder, attrs, hosting_opts(opts))
 
   @impl true
-  def attach_holder(holder, attrs, opts), do: Hosting.attach(holder, attrs, hosting_opts(opts))
+  def attach_holder(holder, attrs, opts),
+    do: Attachments.attach(holder, attrs, hosting_opts(opts))
 
   @impl true
   def record_holder_sandbox(holder, attrs, opts) do
     opts = hosting_opts(opts)
 
-    case Hosting.attachment(holder, opts) do
-      {:ok, nil} -> Hosting.reserve(holder, attrs, opts)
-      {:ok, _attachment} -> Hosting.record_sandbox(holder, attrs, opts)
+    case Attachments.attachment(holder, opts) do
+      {:ok, nil} -> Attachments.reserve(holder, attrs, opts)
+      {:ok, _attachment} -> Attachments.record_sandbox(holder, attrs, opts)
       error -> error
     end
   end
 
   @impl true
   def record_holder_start(holder, attrs, opts),
-    do: when_attached(holder, opts, &Hosting.record_start(holder, attrs, &1))
+    do: when_attached(holder, opts, &Attachments.record_start(holder, attrs, &1))
 
   @impl true
   def record_holder_restore(holder, restore, opts),
-    do: when_attached(holder, opts, &Hosting.record_restore(holder, restore, &1))
+    do: when_attached(holder, opts, &Attachments.record_restore(holder, restore, &1))
 
   @impl true
-  def detach_holder(holder, opts), do: Hosting.detach(holder, hosting_opts(opts))
+  def detach_holder(holder, opts), do: Attachments.detach(holder, hosting_opts(opts))
 
   @impl true
-  def holder_attachment(holder, opts), do: Hosting.attachment(holder, hosting_opts(opts))
+  def holder_attachment(holder, opts), do: Attachments.attachment(holder, hosting_opts(opts))
 
   @impl true
-  def backfill_holders(rows, opts), do: Hosting.backfill_attachments(rows, opts)
+  def backfill_holders(rows, opts), do: Attachments.backfill(rows, opts)
 
   @impl true
   def restore_holder(holder, opts), do: Hosting.Restore.restore(holder, hosting_opts(opts))
@@ -81,7 +84,7 @@ defmodule Lagrange.Hosting.PlatformPort do
   defp when_attached(holder, opts, record) do
     opts = hosting_opts(opts)
 
-    case Hosting.attachment(holder, opts) do
+    case Attachments.attachment(holder, opts) do
       {:ok, nil} -> {:ok, nil}
       {:ok, _attachment} -> record.(opts)
       error -> error

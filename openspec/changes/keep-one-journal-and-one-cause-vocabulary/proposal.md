@@ -29,7 +29,7 @@ the loop's state subjects (`observability/FR-022`) are rows of
   `load`, `lost` (`Lagrange.Loop.VerdictClass`), the red causes of
   `verification/FR-1351`, the park causes of `coding-loop/FR-442`, and
   free-text hold reasons. `status` prints holds, claims and red main in
-  three different shapes, and a claim (`packages/lagrange_loop/lib/lagrange/loop/claims.ex:42`) writes no event; the envelope (`packages/gatehouse/lib/gatehouse/events.ex:151`) has no place for an artifact or an undo.
+  three different shapes, and a claim (`packages/lagrange_loop/lib/lagrange/loop/claims.ex:42`) writes no event; the envelope (`packages/gatehouse/lib/gatehouse/events.ex:152`) has no place for an artifact or an undo.
 
 ## What Changes
 

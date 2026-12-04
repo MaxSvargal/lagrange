@@ -33,6 +33,7 @@ defmodule LagrangeConsoleWeb.Endpoint do
     only: ~w(phoenix_live_view.min.js)
 
   plug Plug.RequestId
+  plug Lagrange.Observability.Ingest.RawBody
   plug Plug.Parsers, parsers: [:urlencoded, :json], pass: ["*/*"], json_decoder: Jason
   plug Plug.MethodOverride
   plug Plug.Head

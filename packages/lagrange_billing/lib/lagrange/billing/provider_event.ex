@@ -27,8 +27,6 @@ defmodule Lagrange.Billing.ProviderEvent do
   end
 
   policies do
-    # Operators and platform admins only, through the bypasses; no tenant
-    # reads provider events.
     policy always() do
       forbid_unless(actor_attribute_equals(:platform_admin?, true))
       authorize_if(always())

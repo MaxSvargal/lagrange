@@ -2,10 +2,10 @@
 
 `mix host.converge` checks the inventory's allocation, ports and loop pins
 before Ansible runs
-(`packages/lagrange_host/lib/mix/tasks/host.converge.ex:88`,
-`packages/lagrange_host/lib/mix/tasks/host.converge.ex:95`), and reports
+(`packages/lagrange_host/lib/mix/tasks/host.converge.ex:93`,
+`packages/lagrange_host/lib/mix/tasks/host.converge.ex:100`), and reports
 the converge `ok` when `ansible-playbook` exits 0
-(`packages/lagrange_host/lib/mix/tasks/host.converge.ex:149`). Nothing
+(`packages/lagrange_host/lib/mix/tasks/host.converge.ex:153`). Nothing
 checks that a variable the host repository sets is read by anything.
 Ansible ignores an unread variable silently.
 
@@ -13,7 +13,7 @@ On 2026-11-23 the host repository `check-host-178` set
 `lagrange_loop_lane_gate_budget` (cores 26 to 34) to give the lane gate a
 core budget. The pinned `lagrange_host` roles read no such variable: the
 lane gate's settings stop at `lagrange_loop_lane_gate_floor`
-(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:125`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:151`),
 and the name appears only in the design of the approved, unimplemented
 `bound-a-heavy-runs-schedulers-by-its-budget`
 (`openspec/changes/bound-a-heavy-runs-schedulers-by-its-budget/design.md:67`).

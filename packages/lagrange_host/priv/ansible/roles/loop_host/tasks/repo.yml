@@ -83,13 +83,17 @@
         want=$(git rev-parse --quiet --verify "$up^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
         was=$(git rev-parse HEAD)
         if ! git symbolic-ref -q HEAD >/dev/null && [ "$was" = "$want" ]; then exit 0; fi
+        if ! git symbolic-ref -q HEAD >/dev/null && [ -z "$(git for-each-ref --contains HEAD refs/heads refs/remotes refs/tags)" ]; then
+          kept=$(printf '%.12s' "$was")
+          git update-ref "refs/kept/$kept" "$was" && echo "kept: $kept $(git log -1 --format=%s "$was")"
+        fi
         err=$(git checkout --quiet --detach "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
         if [ "$was" = "$want" ]; then echo detached; else echo moved; fi
       - sh
       - "{{ lagrange_repo_path }}"
       - "{{ lagrange_repo.branch }}"
   register: lagrange_repo_moved
-  changed_when: lagrange_repo_moved.stdout | trim in ['moved', 'detached']
+  changed_when: "lagrange_repo_moved.stdout_lines | select('match', '(moved|detached)$|kept: ') | list | length > 0"
   failed_when: false
   when:
     - lagrange_repo_git.stat.exists
@@ -99,10 +103,20 @@
   ansible.builtin.debug:
     msg: >-
       warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} stays where it is;
-      {{ lagrange_repo_moved.stdout | trim | regex_replace('^warn: ', '') }}
+      {{ lagrange_repo_moved.stdout_lines | select('match', 'warn: ') | first | regex_replace('^warn: ', '') }}
   when:
     - lagrange_repo_moved is not skipped
-    - "lagrange_repo_moved.stdout | trim is match('warn: ')"
+    - "lagrange_repo_moved.stdout_lines | select('match', 'warn: ') | list | length > 0"
+
+# `deployment/FR-523`: a commit only a detached HEAD held is kept under refs/kept/, outside refs/heads.
+- name: A commit only a detached HEAD held is kept and named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} held commit
+      {{ item.split(' ')[1] }} ({{ item.split(' ', 2)[2] | default('') }}) on a detached HEAD only;
+      kept as refs/kept/{{ item.split(' ')[1] }}
+  loop: "{{ lagrange_repo_moved.stdout_lines | default([]) | select('match', 'kept: ') | list }}"
+  when: lagrange_repo_moved is not skipped
 
 # A checkout that holds a marketplace becomes each Claude account's marketplace, so the plugins its settings enable resolve without the network (`deployment/FR-255`, `deployment/FR-264`).
 - name: The checkout's own marketplace and the plugins its settings enable, installed as the account
@@ -132,7 +146,7 @@
     item.rc != 0 or
     (item.stdout_lines | select('match', 'warning: ') | list | length > 0)
 
-# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-550).
+# A pool user works in, and the loop operator reads, the owner's checkouts through the loop group (deployment/FR-264, design D8, deployment/FR-1521).
 # The rehearsal root lagrange-rehearse clones into is shared the same way: a rehearsal's turn may run as a pool user too.
 - name: The checkout's directory and the rehearsal directory are shared with the loop group and the owner's home lets the group through, as the account
   ansible.builtin.command:
@@ -272,7 +286,10 @@
   changed_when: true
 
 - name: With assets, the browser tier is prepared (deployment/FR-358)
-  ansible.builtin.include_tasks: browser.yml
+  ansible.builtin.include_tasks:
+    file: browser.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_repo.assets is defined
 
 # testing/FR-1190/S3: a repository's own hooks directory is kept, as `mix gatehouse.githooks` keeps it.

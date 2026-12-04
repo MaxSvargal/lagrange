@@ -38,6 +38,9 @@ defmodule Lagrange.Loop.LimitsMemoryTest do
           [ -f "$f" ] && [ "$(cat "$f")" = active ] && echo "$(basename "$f").service loaded active running Lagrange"
         done
         echo "lagrange-loop-product.service loaded active running Lagrange loop" ;;
+      *ExecStart*)
+        echo Id=lagrange-loop-product.service
+        echo "ExecStart={ path=mix ; argv[]=mix lagrange.loop watch ; }" ;;
       *ActiveState*) for u; do :; done; cat #{bin}/units/$u 2>/dev/null || echo inactive ;;
     esac
     """)

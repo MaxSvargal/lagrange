@@ -250,7 +250,10 @@ defmodule Gatehouse.Table do
     end
   end
 
-  @doc "The gate table of the configured gates, then each step a `skip:` drops with its reason."
+  @doc """
+  The gate table of the configured gates, then each step a `skip:` drops with
+  its reason, the cheap tier, and each step's `warns:`.
+  """
   @spec text(keyword()) :: String.t()
   def text(config \\ Config.read()) do
     sections = config |> Gates.module() |> sections() |> with_openspec(config)
@@ -258,7 +261,26 @@ defmodule Gatehouse.Table do
 
     table(lists, sections) <>
       skipped(Gates.skips(config[:gates])) <>
-      tiers(lists, Gatehouse.Catches.medians(Config.root()))
+      tiers(lists, Gatehouse.Catches.medians(Config.root())) <>
+      warns(lists)
+  end
+
+  @doc """
+  Each step of `lists` that declares `warns:`, with its gate, change and date
+  (`verification/FR-1176`). Empty with none.
+  """
+  @spec warns(%{atom() => [Step.t()]}) :: String.t()
+  def warns(lists) do
+    rows =
+      for {gate, steps} <- Enum.sort(lists), %Step{warns: [_ | _] = warns} = step <- steps do
+        "| #{gate} | `#{step.name}` | `#{warns[:change]}` | #{warns[:until]} |"
+      end
+
+    if rows == [],
+      do: "",
+      else:
+        "\nWarnings, each with its owner and end:\n\n| Gate | Step | Change | Until |\n|---|---|---|---|\n" <>
+          Enum.join(rows, "\n") <> "\n"
   end
 
   defp with_openspec(sections, config) do
@@ -276,7 +298,6 @@ defmodule Gatehouse.Table do
       end) <> "\n"
   end
 
-  # Where `mix gatehouse.table` writes the table: the build directory.
   defp generated(config, root) do
     Path.join([root, "_build", "docs", Path.basename(Keyword.get(config, :table, "gates.md"))])
   end

@@ -16,7 +16,7 @@ facade over pass-through over implementation.
 ### D1. Two entries by caller, not by layer
 
 Process authors use `Lagrange.Engine.Flow`: `start/3`, a thin entry
-over `Flow.Runner.start/3` (`flow/runner.ex:128`, which admits the run
+over `Flow.Runner.start/3` (`flow/runner.ex:131`, which admits the run
 and enqueues its first step) passing `scope`, `actor` and `subject`
 through, not over `enqueue/3`, which only queues a step of a run that
 already exists; `signal/4`; `status/2`; and `runs_for/2`. Chat

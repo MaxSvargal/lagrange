@@ -186,7 +186,7 @@ defmodule Lagrange.Loop.HostParityTest do
     subjects = for {:commit, c} <- local, do: c[:subject]
     assert subjects == ["fixture", "C 1.1", "C 1.2", "c: archive", "c"]
     assert Enum.any?(local, &match?({:event, [{:kind, "landed"} | _]}, &1))
-    assert [{:inbox, digest}] = Enum.filter(local, &match?({:inbox, _}, &1))
+    assert [digest] = for({:inbox, item} <- local, item[:kind] == "digest", do: item)
     assert digest[:kind] == "digest" and digest[:addressee] == "orchestrator"
   end
 
@@ -214,15 +214,10 @@ defmodule Lagrange.Loop.HostParityTest do
   test "a comparator whose host field list also holds trailers fails naming trailers", %{
     dir: dir
   } do
-    {local, local_host} = local_run(dir, scenario(false))
-    {staging, staging_host} = staging_run(dir, scenario(false))
+    host = %{root: dir, checkout: dir}
 
     assert {:error, message} =
-             Parity.compare(
-               {local, local_host},
-               {staging, staging_host},
-               Parity.host_fields() ++ [:trailers]
-             )
+             Parity.compare({[], host}, {[], host}, Parity.host_fields() ++ [:trailers])
 
     assert message =~ "`trailers`, outside the closed list"
   end

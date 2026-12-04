@@ -21,10 +21,14 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/fleet.yml -- the removal for a fleet that derives no seats taken out
   Caught-by: packages/lagrange_host/test/loop_host_fleet_test.exs -- "the check-host tasks after the fleet's keep its seats file"
   Result: with the fault the stale seats file stayed after the converge with no seats; the base's `check_hosts.yml` failed the same test at its first read.
+- [x] 1.6 After 1.4, write `deployment/FR-481/S3` first in `packages/lagrange_host/test/host_fleet_add_test.exs`; red while `add` takes any name. Then refuse a name the new host repository's inventory does not hold, before the scan. Oracle: the converge of 130 on 2026-11-21 refused `dev-130` after the row was written, as `dev-server` is its inventory name. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test test/host_fleet_add_test.exs` green.
+  Fault-injection: the inventory check removed from `Mix.Tasks.Host.Fleet.add/4`
+  Caught-by: `deployment/FR-481/S3` (the add returns `:ok`)
 
 ## 2. Real hosts
 
-- [ ] 2.1 {person: a converge of real hosts} From `dev-server-host`, run `mix host.fleet add` for 130, 178 and 217 in that order, then drop the hand `forward`/`forward_key` rows and hand keys from the three host repositories and converge each twice. Verify a push to 130's lagrange mirror reaches 178 and 217 and the second converges change nothing. {no-behavior: a recorded run on real hosts; the logic is graded by 1.1 to 1.4}
+- [ ] 2.1 {person: person/001-from-dev-server-host-run-mix.md} From `dev-server-host`, run `mix host.fleet add` for 130, 178 and 217 in that order, then drop the hand `forward`/`forward_key` rows and hand keys from the three host repositories and converge each twice. Verify a push to 130's lagrange mirror reaches 178 and 217 and the second converges change nothing. {no-behavior: a recorded run on real hosts; the logic is graded by 1.1 to 1.4}
 
 ## 3. Gates
 

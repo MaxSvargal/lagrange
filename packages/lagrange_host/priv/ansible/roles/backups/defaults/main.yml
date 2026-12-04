@@ -26,7 +26,8 @@ lagrange_backup_retention_days: 35
 lagrange_backup_slice_memory_max: 1G
 lagrange_backup_state_dir: /var/lib/{{ lagrange_product }}-backup
 lagrange_backup_dump_dir: "{{ lagrange_backup_state_dir }}/dumps"
-lagrange_backup_platform_units: "{{ lagrange_host_products | map(attribute='name') | product(['.service', '@a.service', '@b.service']) | map('join') | list }}"
+lagrange_backup_dump_port: "{{ (lagrange_db_clusters | default([{'role': 'platform', 'port': lagrange_platform_pg_port | default(5432)}]) | selectattr('role', 'equalto', 'platform') | first).port }}"
+lagrange_backup_platform_units: "{{ (lagrange_host_products + lagrange_host_guests | default([])) | map(attribute='name') | product(['.service', '@a.service', '@b.service']) | map('join') | list }}"
 lagrange_backup_drill_dir: "/var/lib/{{ lagrange_product }}/drill"
 lagrange_backup_rehearsal_dir: "/var/lib/{{ lagrange_product }}/rehearsal"
 lagrange_backup_rehearsal_port: 5690
@@ -65,7 +66,19 @@ lagrange_backup_rehearsal_units: "{{ [{'name': 'rehearsal-export', 'signal': 're
 
 lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_product }}-wal-archive-check", "{{ lagrange_product }}-restore", "{{ lagrange_product }}-restore-drill", "{{ lagrange_product }}-rehearsal-export", "{{ lagrange_product }}-product-dumps"]
 
-lagrange_backup_timers: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
+# A guest holds no physical backup of the machine: pgBackRest, its drill, the WAL check and the
+# rehearsal export are the owner's (deployment/FR-207, deployment/FR-208).
+lagrange_backup_guest: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
+# On a shared host each dump also goes into the product's restic repository (deployment/FR-207/S3).
+lagrange_backup_dump_generations: "{{ lagrange_backup_guest | bool or lagrange_host_guests | default([]) | length > 0 }}"
+lagrange_backup_machine_units: [platform-full, platform-diff, tenants-full, tenants-diff, restore-drill, wal-archive, rehearsal-export]
+lagrange_backup_machine_scripts: [wal-archive-check, restore, restore-drill, rehearsal-export]
+lagrange_backup_machine_secrets: [PGBACKREST_CIPHER_PASS]
+lagrange_backup_own_units: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | rejectattr('name', 'in', lagrange_backup_machine_units if lagrange_backup_guest | bool else []) | list }}"
+lagrange_backup_own_scripts: "{{ lagrange_backup_scripts | reject('in', lagrange_backup_machine_scripts | map('regex_replace', '^', lagrange_product ~ '-') | list if lagrange_backup_guest | bool else []) | list }}"
+lagrange_backup_own_secrets: "{{ lagrange_backup_secrets | rejectattr('name', 'in', lagrange_backup_machine_secrets if lagrange_backup_guest | bool else []) | list }}"
+
+lagrange_backup_timers: "{{ lagrange_backup_own_units | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
 
 # encrypts_copies_via marks a secret whose loss makes stored copies unreadable, and names the file
 # that carries it to the tool that wrote them.
@@ -76,4 +89,4 @@ lagrange_backup_secrets:
   - {name: RESTIC_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_restic_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
   - {name: RCLONE_CRYPT_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
   - {name: RCLONE_CRYPT_SALT, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
-lagrange_backup_passphrases: "{{ lagrange_backup_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"
+lagrange_backup_passphrases: "{{ lagrange_backup_own_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"

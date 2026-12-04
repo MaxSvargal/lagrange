@@ -28,7 +28,7 @@ what else leaves the platform with the admin kit and the record pages.
 - Compile coupling: 84 of the 286 rows of
   `ops/baselines/compile_connected.tsv` are the admin kit's, one or more
   per page, from `use LagrangeAdminWeb, :live_view` and the router
-  (`lib/lagrange_admin_web.ex:108-114`). They go with the package.
+  (`lib/lagrange_admin_web.ex:100-106`). They go with the package.
 - Reaches into other packages' unpublished modules (a file naming a module
   with no `public` or `extension` tier, counted once per file and module):
   14 into `lagrange_engine` (`Atlas.Context`, `Atlas.Live`,

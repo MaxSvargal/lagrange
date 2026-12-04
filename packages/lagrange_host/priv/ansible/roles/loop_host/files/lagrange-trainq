@@ -10,6 +10,8 @@
 #
 #   trainq.sh add BRANCH [--repo lagrange|resher] [--approve "C..."] [--rehearse "C..."] [--note TEXT] [--priority loop]
 #   trainq.sh priority ENTRY loop|none [--repo lagrange|resher]   set the priority of a queued entry (queue or split group)
+#   trainq.sh drop ENTRY [--repo lagrange|resher]      remove an entry; a running train of it is stopped, not red (coding-loop/FR-1591)
+#   trainq.sh requeue ENTRY [--repo lagrange|resher]   stop its train as a stop and put it back at its old place, once
 #   trainq.sh intake [REPO]                       queue the branches senders pushed as refs/trainq-intake/<repo>/<entry> (also run at the start of each tick)
 #   trainq.sh status
 #   trainq.sh express NAME "BRANCHES" "APPROVE" [--repo resher]   exceptional parallel train, by the orchestrator only
@@ -78,6 +80,10 @@
 #                        only that entry file, its mtime kept, under the queue lock the forming tick takes ($Q/qlock).
 #   TRAINQ_MAX_LANES stays 3: accepted SCR-002 of keep-one-train-in-flight caps a train at three lanes.
 #   trainq.sh seedbuild W | warmsave W            seed a worktree from the warm copy / make W's build the warm copy
+# coding-loop/FR-1890 (TRAINQ_KEEP_FLIGHT, default 1): a gate that stopped because main moved keeps its flight when the
+# new main's paths meet none of the train's lanes: `mix gatehouse.land.keep`, run in the base clone, merges the new main
+# into train/NAME and logs flight_kept; the train is pushed and gated again (event FLIGHT-KEPT). A shared path, a failed
+# read, merge or push, or a pipelined gate requeues as before.
 # cheapapprove-1126 (train49 cheap red: the cheap check judged train/N before any approval, so a draft of the APPROVE
 # list whose lane ticks its tasks redded on Status and TickedWithoutContract, though the approved tree is valid). The
 # cheap check of a Lagrange train now judges the tree with the train's APPROVE list applied, on 178 and on 130:
@@ -106,13 +112,12 @@
 #                       the next one the slot $Q/half (event FORMED ... slot=half); a half in $Q/half is closed as a flight
 #                       is and takes the flight when the flight is empty. The queue's next train forms on the flight's
 #                       half per item 1. With 0 the groups gate one after another, as before.
-#   TRAINQ_GUARD     3. capacity guard: a gate that would be the second or third of its repository starts only when 178
-#                       has a seat set and the memory of TRAINQ_GATE_VMS (2) VM ceilings (GATEHOUSE_VM_CEILING, 8192
-#                       MB, read, never lowered) plus TRAINQ_MEM_RESERVE_MB (6400, the gate's own reserve) free, read as
-#                       lagrange-lane-gate reads them (its seat locks with a live holder, heavy holders by the gate in the
-#                       lock's key, LANE_GATE_SEATS of the row, one seat kept for light runs; MemAvailable; no mix);
-#                       otherwise it waits in its slot ($F/gatewait), logging WAIT-SEATS once per reason. A probe that
-#                       fails counts as no room. TRAINQ_SEATS_CMD replaces the probe (tests).
+#   TRAINQ_GUARD     3. capacity guard: a gate starts only when 178's lane gate would admit its prepush now
+#                       (coding-loop/FR-1593: `lagrange-lane-gate REPO admission prepush`, the lane gate's own rule and
+#                       host facts, pressure and free memory, no copy of the rule here); otherwise it waits in its slot
+#                       ($F/gatewait), logging WAIT-SEATS with the facts once per reason, and GATING names the facts it
+#                       started on. An answer that cannot be read counts as no room. TRAINQ_ADMIT_CMD replaces the
+#                       command (tests); a sandbox without it asks nothing for a first gate and refuses a second.
 #   TRAINQ_REDCLASS  4. each RED line ends with class=real|harness|flaky|base: harness for exit 137/124/75 in the gate (and
 #                       a refused main push), flaky when every failed test passed when the gate reran it alone and only
 #                       test steps failed, base when every test that failed alone is red on origin/main at that seat
@@ -120,7 +125,7 @@
 #                       that seat on the same main in a train of other entries, $Q/red-tests.tsv), else real.
 #   trainq.sh redstats [DAYS]                      RED lines per day, repository and class (and REQUEUED-HARNESS)
 #   trainq.sh seats                                the capacity probe of 178 and the guard's answer per repository
-#   TRAINQ_MAX_LANES stays 3 (accepted SCR-002); GATEHOUSE_VM_CEILING is only read.
+#   TRAINQ_MAX_LANES stays 3 (accepted SCR-002).
 # culprit-1127 (owner 2026-11-27, translated: "maybe there is no point in splitting a train; it would be more efficient to
 # find the specific change and commit"). One switch, 1 (the default, new) or 0 (as trainpipe-1127):
 #   TRAINQ_CULPRIT   a tree red of a train of more than one entry, class real, with tests that failed alone in its gate
@@ -184,7 +189,7 @@ PAR=$(sw "${TRAINQ_PARALLEL:-1}"); REMOTE=$(sw "${TRAINQ_REMOTE:-1}"); SPEC=$(sw
 SAMETICK=$(sw "${TRAINQ_SAME_TICK:-1}"); PRIO=$(sw "${TRAINQ_PRIORITY:-1}")
 CHEAPAPPROVE=$(sw "${TRAINQ_CHEAP_APPROVED:-1}")
 PIPE=$(sw "${TRAINQ_PIPE:-1}"); HALVES=$(sw "${TRAINQ_HALVES:-1}"); GUARD=$(sw "${TRAINQ_GUARD:-1}"); REDCLASS=$(sw "${TRAINQ_REDCLASS:-1}")
-CULPRIT=$(sw "${TRAINQ_CULPRIT:-1}")
+CULPRIT=$(sw "${TRAINQ_CULPRIT:-1}"); KEEPFLIGHT=$(sw "${TRAINQ_KEEP_FLIGHT:-1}")
 CULPRIT_HOLD=${TRAINQ_CULPRIT_HOLD_S:-1200}; case $CULPRIT_HOLD in ''|*[!0-9]*) CULPRIT_HOLD=1200;; esac
 FOCUS_PAR=${TRAINQ_FOCUS_PAR:-2}; case $FOCUS_PAR in ''|*[!0-9]*|0) FOCUS_PAR=2;; esac
 STATICRED=$(sw "${TRAINQ_STATICRED:-1}"); TOUCHED=$(sw "${TRAINQ_TOUCHED:-1}"); OWNTRAIN=$(sw "${TRAINQ_OWNTRAIN:-1}")
@@ -198,9 +203,6 @@ RS_STATIC_OK=${TRAINQ_RS_STATIC_OK:-'^(Generated resher app|[a-z][a-z .-]*: (cle
 RS_LANES_RE='^(lane test: |  test-[0-9]+of[0-9]+: mix test )'   # gatehouse.lanes started: every static step passed
 RS_PROBE_GATE=${TRAINQ_RS_PROBE_GATE:-prepush}
 MAXGATES=2   # trainpipe-1127: at most two gates per repository at once, not configurable
-GATE_VMS=${TRAINQ_GATE_VMS:-2}; case $GATE_VMS in ''|*[!0-9]*|0) GATE_VMS=2;; esac
-MEM_RESERVE=${TRAINQ_MEM_RESERVE_MB:-6400}; case $MEM_RESERVE in ''|*[!0-9]*) MEM_RESERVE=6400;; esac
-VM_CEILING=${GATEHOUSE_VM_CEILING:-8192}; case $VM_CEILING in ''|*[!0-9]*|0) VM_CEILING=8192;; esac
 GATE_SSH=${TRAINQ_GATE_SSH:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 lagrange-lane-gate"}
 [ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_GATE_SSH:-}" ] && REMOTE=0   # a sandbox never reaches the real 178
 # culprit-1127: the focused route's command (its usage read with no arguments); a sandbox without TRAINQ_FOCUS_SSH has none.
@@ -1245,55 +1247,32 @@ start_train() {  # $1 train name, $2 its branch, $3 changes to approve, $4 base 
   fi
   echo $! > $F/pid; echo $! > $F/gate.pid; date +%s > $F/gate.t0; echo "$base" > $F/gate
   rm -f $Q/waitseats.last
-  ev "GATING $1 pid $!${base:+ on=land@${base:0:12}}$([ "$F" = "$HF" ] && echo " slot=half")"
+  local adm=""; [ -s $Q/admitted ] && adm=" admitted=[$(cat $Q/admitted)]"; rm -f $Q/admitted
+  ev "GATING $1 pid $!${base:+ on=land@${base:0:12}}$([ "$F" = "$HF" ] && echo " slot=half")$adm"
 }
 # trainpipe-1127: lgtrain gates on a base only when it reads TRAIN_BASE_SHA (an older lgtrain would push main before the
 # train below landed): without it no pipelined gate starts.
 pipe_ok() { [ "$PIPE" = 1 ] && [ -z "$DRY" ] && ( cd $O && grep -qs TRAIN_BASE_SHA "$LG" ); }
 gates_running() { local s n=0; for s in $Q/flight $Q/half $Q/next; do [ -f $s/gate ] && n=$((n+1)); done; echo $n; }
-# The capacity probe: what lagrange-lane-gate reads to admit a gate, read without running it (no mix on 178): per
-# repository "seats REPO SEATS HELD HEAVY" (LANE_GATE_SEATS of its row, seat locks whose pid lives, those whose key names
-# no light gate), then "mem MB" (MemAvailable). Cached for TRAINQ_SEATS_CACHE_S (50) in $Q0/seats.probe.
-SEATS_PROBE='for r in lagrange resher; do
-  c=$HOME/.config/lagrange/lane-gate-$r.env
-  n=$(sed -n "s/^LANE_GATE_SEATS=//p" "$c" 2>/dev/null | tr -d "\047\042" | head -1)
-  l=$(sed -n "s/^LANE_GATE_LOGS=//p" "$c" 2>/dev/null | tr -d "\047\042" | head -1)
-  h=0; y=0
-  for d in "$l"/lane-gate-$r-*.lock; do
-    [ -d "$d" ] || continue
-    p=$(tr -d "[:space:]" < "$d/pid" 2>/dev/null)
-    [ -n "$p" ] && kill -0 "$p" 2>/dev/null || continue
-    h=$((h+1)); g=$(awk "{print \$2; exit}" "$d/key" 2>/dev/null)
-    case $g in precommit|precommit-step:*) ;; *) y=$((y+1));; esac
-  done
-  echo "seats $r ${n:-0} $h $y"
-done
-awk "/^MemAvailable:/ {printf \"mem %d\\n\", \$2 / 1024}" /proc/meminfo'
-SEATS_CMD=${TRAINQ_SEATS_CMD:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 bash -s"}
-seats_probe() {
-  local c=$Q0/seats.probe
-  if [ -s $c ] && [ $(( $(date +%s) - $(stat -c %Y $c) )) -lt ${TRAINQ_SEATS_CACHE_S:-50} ]; then cat $c; return 0; fi
-  timeout -k 10 60 $SEATS_CMD > $c.part 2>/dev/null < <(printf '%s\n' "$SEATS_PROBE") 9>&- 8>&- || { rm -f $c.part; return 1; }
-  grep -q '^mem [0-9]' $c.part || { rm -f $c.part; return 1; }
-  mv $c.part $c; cat $c
-}
-capacity_ok() {  # prints why no gate of $REPO may start, returns 1 then
-  local p total held heavy mem need
-  need=$(( GATE_VMS * VM_CEILING + MEM_RESERVE ))
-  p=$(seats_probe) || { echo "probe: the seats and memory of 178 could not be read"; return 1; }
-  read -r _ _ total held heavy < <(printf '%s\n' "$p" | awk -v r=$REPO '$1 == "seats" && $2 == r' | head -1)
-  mem=$(printf '%s\n' "$p" | awk '$1 == "mem" {print $2; exit}')
-  case ${total:-x}${held:-x}${heavy:-x}${mem:-x} in *[!0-9]*) echo "probe: unread answer for $REPO"; return 1;; esac
-  if [ "$total" -lt 1 ] || [ "$held" -ge "$total" ] || { [ "$total" -gt 1 ] && [ "$heavy" -ge $((total - 1)) ]; }; then
-    echo "seats: $REPO has $total seats, $held held, $heavy by heavy gates (one stays for light runs)"; return 1
-  fi
-  [ "$mem" -ge "$need" ] || { echo "memory: 178 has $mem MB free, a gate needs $need ($GATE_VMS x $VM_CEILING MB VM ceiling + $MEM_RESERVE)"; return 1; }
-  return 0
+# The admission of 178 (coding-loop/FR-1593): "admit prepush; FACTS" (exit 0) or "wait prepush: WHY; FACTS" (exit 75).
+ADMIT_CMD=${TRAINQ_ADMIT_CMD:-"ssh -o BatchMode=yes -o ConnectTimeout=20 gate@178.172.172.255 lagrange-lane-gate"}
+[ -n "$TRAINQ_SIM" ] && [ -z "${TRAINQ_ADMIT_CMD:-}" ] && ADMIT_CMD=""
+capacity_ok() {  # prints why no gate of $REPO may start, returns 1 then; the admitting answer goes to $Q/admitted
+  local a rc
+  [ -n "$ADMIT_CMD" ] || { echo "admission: no lane gate to ask"; return 1; }
+  a=$(timeout -k 10 60 $ADMIT_CMD $REPO admission prepush < /dev/null 2>/dev/null 9>&- 8>&-); rc=$?
+  a=$(printf %s "$a" | tail -1)
+  case $rc in
+    0) printf %s "${a#admit prepush; }" > $Q/admitted; return 0;;
+    75) echo "admission: ${a#wait prepush: }"; return 1;;
+    *) echo "admission: the lane gate of 178 answered exit $rc: ${a:-nothing}"; return 1;;
+  esac
 }
 gate_room() {  # prints why a gate of $REPO may not start now (returns 1), else nothing
   local n; n=$(gates_running)
   [ "$n" -ge "$MAXGATES" ] && { echo "cap: $n gates of $REPO run, at most $MAXGATES"; return 1; }
-  [ "$n" -ge 1 ] && [ "$GUARD" = 1 ] && [ -z "$DRY" ] || return 0
+  [ "$GUARD" = 1 ] && [ -z "$DRY" ] || return 0
+  [ -n "$ADMIT_CMD" ] || [ "$n" -ge 1 ] || return 0
   capacity_ok
 }
 wait_seats() {  # $1 why: WAIT-SEATS once per train and reason kind
@@ -1538,6 +1517,7 @@ spec_redo() {  # $1 name, $2 why: the same entries form again on origin/main (no
 spec_step() {  # the next train: its checks, then (the flight empty) SPEC-GO, SPEC-REDO, or back when paused
   local n po r set pb sb
   F=$NX; SPECMODE=1; n=$(cat $F/NAME)
+  [ -f $F/stopped ] && { F=$Q/flight; SPECMODE=""; return 0; }
   if [ -f $F/pipe_base ]; then pipe_step; F=$Q/flight; SPECMODE=""; return 0; fi
   if [ ! -f $F/ready ]; then
     po=$(cat $F/parent 2>/dev/null)
@@ -1583,11 +1563,31 @@ checks_step() {  # $1 name, for $F (SPECMODE as set): collect the cheap check, t
     [ -f $F/NAME ] || ENDED=1
   fi
 }
+keep_flight() {  # $1 train name, for $F: 0 when the moved main was merged into the train and its gate started again
+  local N=$1 W=$O/tq-$1 old new e sha entries=""
+  [ "$KEEPFLIGHT" = 1 ] && [ -z "$(cat $F/gate 2>/dev/null)" ] && [ -s $F/lanes ] || return 1
+  old=$(cat $F/base 2>/dev/null); [ -n "$old" ] || return 1
+  git -C $B fetch -q origin || return 1
+  new=$(git -C $B rev-parse -q --verify refs/remotes/origin/main) || return 1
+  [ "$new" != "$old" ] && git -C $B merge-base --is-ancestor "$old" "$new" || return 1
+  while read -r e sha; do [ -n "$sha" ] && entries="$entries --entry $e=$sha"; done < $F/lanes
+  [ -d $W ] || git -C $B worktree add -q $W train/$N 2>/dev/null || return 1
+  [ "$(git -C $W rev-parse --abbrev-ref HEAD 2>/dev/null)" = "train/$N" ] || return 1
+  (cd $B && bash -lc "nice -n 10 mix gatehouse.land.keep $old $new --worktree $W --branch train/$N$entries") \
+    > $O/$N-keep.out 2>&1 < /dev/null || return 1
+  if [ -z "$DRY" ] && ! git -C $W push -q origin HEAD:refs/heads/train/$N; then ev "PUSH failed train/$N at FLIGHT-KEPT"; return 1; fi
+  echo "$new" > $F/base
+  git -C $B worktree remove --force $O/$N 2>/dev/null
+  ev "FLIGHT-KEPT $N: main ${old:0:12} -> ${new:0:12} shares no path with its lanes; gating again"
+  start_gate $N train/$N "$(cat $F/approve 2>/dev/null)"
+  return 0
+}
 # 1. Close the flight when its job ended. CLOSED=checks|rehearse|gate when it ended here, OUTCOME what became of it.
 # trainpipe-1127: $1 the slot (the flight, or the half beside it, TRAINQ_HALVES); a gate waiting for room starts first.
 flight_step() {
   local N pid rc why out refused gl
   F=${1:-$Q/flight}; N=$(cat $F/NAME); pid=$(cat $F/pid 2>/dev/null)
+  [ -f $F/stopped ] && return   # coding-loop/FR-1591: a drop or requeue is ending it
   if [ -f $F/gatewait ]; then retry_gate; return; fi
   if [ -f $F/cheap ] || [ -f $F/rehset ]; then
     ENDED=""; checks_step $N
@@ -1609,6 +1609,7 @@ flight_step() {
     ev "DRY-LANDED $N (no push): $(grep '^dry:' $out | tail -1)"; OUTCOME=dry-landed
     git -C $B branch -q -D train/$N 2>/dev/null
   elif grep -qE 'base moved|main moved|refused at the door' $out 2>/dev/null && ! grep -q ' red: ' $out; then
+    if grep -qE 'base moved|main moved' $out && keep_flight $N; then OUTCOME=kept; return; fi
     mv $F/*.entry $(back_dir)/ 2>/dev/null; ev "REQUEUED $N: $(tail -1 $out)"; OUTCOME=requeued
     git -C $B worktree remove --force $O/$N 2>/dev/null
   elif why=$(harness_fault $N); then
@@ -1687,6 +1688,65 @@ do_priority() {  # $1 entry name, $2 loop|none
     qunlock; ev "PRIORITY $e $v by $(id -un)"; echo "priority $REPO $e $v"; return 0
   fi
   rm -f "$t"; qunlock; echo "rewrite of $f failed"; return 1
+}
+# coding-loop/FR-1591: `drop` and `requeue` stop a running train as STOPPED, never as a red, a hold or a culprit
+# search; the slot is marked `stopped` first, so a tick that meets it meanwhile leaves it to the verb.
+slot_entry() {  # $1 entry name: its path in the queue, a split group, a train slot or held, else nothing
+  local f
+  for f in $Q/queue/$1.entry $Q/split/*/$1.entry $Q/flight/$1.entry $Q/next/$1.entry $Q/half/$1.entry $Q/held/$1.entry $Q/held/*/$1.entry; do
+    [ -e "$f" ] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+running_slot() { case $1 in "$Q/flight"|"$Q/next"|"$Q/half") return 0;; *) return 1;; esac; }   # $1 the entry's directory
+branch_of() { (BRANCH=""; . "$1"; echo "$BRANCH"); }
+twin_of() {  # $1 entry path: another waiting or running entry of the same branch, else nothing
+  local b f; b=$(branch_of "$1")
+  for f in $Q/queue/*.entry $Q/split/*/*.entry $Q/flight/*.entry $Q/next/*.entry $Q/half/*.entry; do
+    [ -e "$f" ] && [ "$f" != "$1" ] && [ "$(branch_of "$f")" = "$b" ] && { basename "$f" .entry; return 0; }
+  done
+  return 1
+}
+stop_slot() {  # $1 slot, $2 verb, $3 entry: its run stopped, every entry of it back where it came from; prints them
+  local n f back=""
+  F=$1; n=$(cat $F/NAME 2>/dev/null)
+  : > $F/stopped
+  stop_job cheap; stop_job rehset; stop_job rehearse; stop_job gate
+  if [ -n "$n" ]; then
+    cheap_clean $O/tqc-$n-cheap; cheap_unref train/$n-cheap
+    git -C $B worktree remove --force $O/tq-$n 2>/dev/null; git -C $B worktree remove --force $O/$n 2>/dev/null
+    git -C $B branch -q -D train/$n 2>/dev/null; git -C $B branch -q -D land/$n 2>/dev/null
+  fi
+  for f in $F/*.entry; do [ -e "$f" ] && mv "$f" $(back_dir)/ && back="$back $(basename "$f" .entry)"; done
+  [ "$F" = $Q/flight ] && [ -f $NX/NAME ] && echo stopped > $NX/parent
+  ev "STOPPED ${n:-unformed} by $2 $3 ($(id -un)): stopped, no red and no hold; back=[$back ]"
+  end_flight; rm -f $F/stopped $F/NAME; F=$Q/flight
+}
+do_drop() {  # $1 entry name
+  local e=$1 f d
+  case $e in ''|*[!A-Za-z0-9._-]*|.*) echo "bad entry name $e"; return 2;; esac
+  qlock
+  f=$(slot_entry "$e") || { qunlock; echo "no entry $e in $REPO (queue, split groups, trains or held)"; return 3; }
+  d=$(dirname "$f")
+  running_slot "$d" && stop_slot "$d" drop "$e"
+  f=$(slot_entry "$e") && mkdir -p $Q/dropped && mv "$f" $Q/dropped/
+  qunlock; ev "DROPPED $e by $(id -un)"; echo "dropped $REPO $e"; return 0
+}
+do_requeue() {  # $1 entry name
+  local e=$1 f d tw
+  case $e in ''|*[!A-Za-z0-9._-]*|.*) echo "bad entry name $e"; return 2;; esac
+  qlock
+  f=$(slot_entry "$e") || { qunlock; echo "no entry $e in $REPO (queue, split groups, trains or held)"; return 3; }
+  if tw=$(twin_of "$f"); then
+    qunlock; echo "requeue refused: entry $tw holds $(branch_of "$f") too; drop one of them first"; return 3
+  fi
+  d=$(dirname "$f")
+  case $d in
+    "$Q/queue"|"$Q/split/"*) qunlock; echo "requeued $REPO $e (already waiting at its place)"; return 0;;
+  esac
+  if running_slot "$d"; then stop_slot "$d" requeue "$e"
+  else mv "$f" $Q/queue/; fi
+  qunlock; ev "REQUEUED-BY-HAND $e by $(id -un): at its old place"; echo "requeued $REPO $e"; return 0
 }
 intake_mirror() {  # the mirror of the repository repo_env set
   local v; v=TRAINQ_MIRROR_$(echo $REPO | tr a-z A-Z)
@@ -1839,6 +1899,10 @@ priority)
   e=$1; v=$2; shift 2; repo=lagrange; [ "$1" = --repo ] && repo=$2
   repo_env $repo || exit 2
   do_priority "$e" "$v"; exit $?;;
+drop|requeue)
+  e=${1:-}; shift; repo=lagrange; [ "${1:-}" = --repo ] && repo=${2:-}
+  repo_env $repo || exit 2
+  do_$cmd "$e"; exit $?;;
 intake)
   for r in ${1:-$REPOS}; do repo_env $r || exit 2; ( intake_repo ); done; exit 0;;
 status)
@@ -1905,12 +1969,12 @@ seedbuild)
 warmsave)
   repo_env lagrange; [ -d "$1/_build" ] && [ -d "$1/deps" ] || { echo "usage: warmsave WORKTREE (with deps and _build)"; exit 2; }; warm_save "$1"; exit $?;;
 seats)
-  # trainpipe-1127: the capacity probe of 178 alone (read only, no mix) and the guard's answer per repository.
+  # trainpipe-1127: the guard's answer per repository (the admission of 178, coding-loop/FR-1593).
   for r in $REPOS; do
     repo_env $r
-    if why=$(capacity_ok); then echo "$r: room for one more gate"; else echo "$r: no room: $why"; fi
+    if why=$(capacity_ok); then echo "$r: room for one more gate: $(cat $Q/admitted)"; else echo "$r: no room: $why"; fi
   done
-  echo "probe:"; sed 's/^/  /' $Q0/seats.probe 2>/dev/null; exit 0;;
+  exit 0;;
 redclass)
   # trainpipe-1127: the class a RED of the gate log LOG gets (read only: nothing is learned or written). Without the
   # train's base the learned base rule cannot apply; $Q/base-red.tsv still does.
@@ -1986,7 +2050,7 @@ staticprobe)
 tick)
   for r in ${1:-$REPOS}; do repo_env $r || exit 2; ( tick ); done; exit 0;;
 daemon) ;;
-*) echo "usage: add|priority|intake|status|redstats|seats|redclass|express|hotfix|tick|cheapcheck|seedbuild|warmsave|closure|focusrun|staticcheck|staticprobe|daemon"; exit 2;;
+*) echo "usage: add|priority|intake|status|redstats|seats|redclass|express|hotfix|tick|cheapcheck|seedbuild|warmsave|closure|focusrun|staticcheck|staticprobe|daemon|drop|requeue"; exit 2;;
 esac
 
 # diskclean-1128: train worktrees kept after a red (clean_landed removes only landed, clean ones) held a 540 MB _build

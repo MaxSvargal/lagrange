@@ -1,0 +1,149 @@
+# protects: deployment/FR-441 an enabled steward whose checkout cannot be made or fetched fails the converge naming the checkout, the mirror and the branch, and its period reaches the host profile of the one account whose database it writes
+# guards: loop_host tasks/steward_checkout.yml templates/host_profile.exs.j2
+defmodule LagrangeHost.LoopHostStewardCheckoutTest do
+  use ExUnit.Case, async: true
+
+  import LagrangeHost.LoopHostCase, only: [play: 4, user: 0, git: 1, git: 2, write_bins: 2]
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @moduletag timeout: 300_000
+
+  @loop_host Path.join(LagrangeHost.package_roles(), "loop_host")
+  @render Path.join(LagrangeHost.priv(), "bin/render.sh")
+
+  @bins %{
+    "lagrange-as" => ~S|#!/bin/sh
+shift 2
+exec "$@"
+|,
+    "mix" => ~S|#!/bin/sh
+exit 0
+|
+  }
+
+  defp converge(dir, enabled) do
+    for d <- ["sudoers.d", "units", "steward"], do: File.mkdir_p!(Path.join(dir, d))
+    bin = write_bins(dir, @bins)
+
+    play(
+      dir,
+      %{
+        "lagrange_steward_enabled" => enabled,
+        "lagrange_steward_create_account" => false,
+        "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_etc" => Path.join(dir, "etc/lagrange"),
+        "lagrange_steward_sudoers" => Path.join(dir, "sudoers.d/lagrange-steward"),
+        "lagrange_steward_unit_dir" => Path.join(dir, "units"),
+        "lagrange_steward_home" => Path.join(dir, "steward"),
+        "lagrange_steward_checkout" => checkout(dir),
+        "lagrange_steward_policy" => "[allow: []]\n",
+        "lagrange_steward_env" => %{},
+        "lagrange_production_hosts" => [],
+        "lagrange_loop_owner" => %{"name" => "dev1"},
+        "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+        "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_serve_rows" => []
+      },
+      ["steward.yml"],
+      [{"STUB_LOG", Path.join(dir, "log")}]
+    )
+  end
+
+  defp checkout(dir), do: Path.join(dir, "steward/lagrange")
+  defp mirror(dir), do: Path.join(dir, "srv/git/lagrange.git")
+
+  defp seed_mirror(dir) do
+    work = Path.join(dir, "work")
+    File.mkdir_p!(Path.dirname(mirror(dir)))
+    git(~w(init --bare --initial-branch=main #{mirror(dir)}))
+    git(~w(init --initial-branch=main #{work}))
+    File.write!(Path.join(work, "mix.lock"), "%{}\n")
+    git(~w(add mix.lock), cd: work)
+    git(~w(commit -m lock), cd: work)
+    git(~w(push #{mirror(dir)} main), cd: work)
+  end
+
+  defp profile(dir, name, vars) do
+    dest = Path.join(dir, "#{name}.exs")
+
+    vars =
+      Map.merge(
+        %{
+          "lagrange_acct" => %{"name" => name, "lanes" => 2},
+          "lagrange_acct_uid" => 1000,
+          "lagrange_acct_claude" => [],
+          "lagrange_loop_owner" => %{"name" => "lagrange"}
+        },
+        vars
+      )
+
+    {out, status} =
+      System.cmd(
+        @render,
+        [
+          Path.join(@loop_host, "templates/host_profile.exs.j2"),
+          dest,
+          "@" <> Path.join(@loop_host, "defaults/main.yml"),
+          JSON.encode!(vars)
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    {terms, _} = Code.eval_file(dest)
+    terms
+  end
+
+  @tag :local_play
+  @tag scenario: "deployment/FR-441/S1"
+  test "an enabled steward whose mirror lacks the branch fails the converge", %{tmp_dir: dir} do
+    {out, status} = converge(dir, true)
+
+    assert status != 0, out
+    assert out =~ "holds no branch main", out
+    assert out =~ mirror(dir)
+    assert out =~ checkout(dir)
+  end
+
+  @tag :local_play
+  @tag scenario: "deployment/FR-441/S2"
+  test "an enabled steward whose fetch fails fails the converge", %{tmp_dir: dir} do
+    seed_mirror(dir)
+    {out, 0} = converge(dir, true)
+    assert git(~w(symbolic-ref --short HEAD), cd: checkout(dir)) == "main", out
+
+    gone = Path.join(dir, "srv/git/gone.git")
+    git(~w(remote set-url origin #{gone}), cd: checkout(dir))
+
+    {out, status} = converge(dir, true)
+    assert status != 0, out
+    assert out =~ "the fetch from the mirror failed", out
+  end
+
+  @tag scenario: "deployment/FR-441/S3"
+  test "the profile names the steward for the account whose database it writes only",
+       %{tmp_dir: dir} do
+    on = %{"lagrange_steward_enabled" => true, "lagrange_steward_every" => "5min"}
+
+    assert profile(dir, "lagrange", on)[:steward] == [every_minutes: 5]
+    refute Keyword.has_key?(profile(dir, "resher", on), :steward)
+  end
+
+  @tag scenario: "deployment/FR-441/S4"
+  test "a disabled steward writes no steward entry", %{tmp_dir: dir} do
+    off = %{"lagrange_steward_enabled" => false, "lagrange_steward_every" => "5min"}
+
+    refute Keyword.has_key?(profile(dir, "lagrange", off), :steward)
+    refute Keyword.has_key?(profile(dir, "resher", off), :steward)
+  end
+
+  @tag :local_play
+  @tag scenario: "deployment/FR-441/S4"
+  test "a disabled steward without a checkout does not fail the converge", %{tmp_dir: dir} do
+    {out, status} = converge(dir, false)
+
+    assert status == 0, out
+    refute File.exists?(Path.join(checkout(dir), ".git"))
+  end
+end

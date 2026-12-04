@@ -3,15 +3,7 @@ defmodule Lagrange.Hosting.Routing.Manage do
   Attach, detach, and look up domain registrations. Listing them is
   `Lagrange.Hosting.Routing.list_domains/2`, a code-interface `define`.
 
-  `:already_registered` is a translated unique-index violation, not a prior
-  check: two concurrent attaches both pass a check-then-act and both commit,
-  so the constraint violation is the authority, and this module turns it into
-  a value callers can match on without reading Ash error internals.
-
-  Reassignment goes through the database, not a cache: every lookup is the
-  indexed read, so a committed reassignment is visible to the next request
-  with no invalidation step to get wrong. A stale routing cache here would be
-  a cross-tenant data breach, not merely a performance problem.
+  `:already_registered` is a translated unique-index violation, not a prior check.
   """
 
   alias Lagrange.Hosting.Routing.Changes.NormalizeHostname
@@ -68,9 +60,6 @@ defmodule Lagrange.Hosting.Routing.Manage do
     |> Ash.read_one(authorize?: false)
   end
 
-  # The unique index is what actually rejects a duplicate; this only names the
-  # outcome. Matching on the identity keeps an unrelated invalid-input error
-  # from being reported as a collision.
   defp translate(%Ash.Error.Invalid{errors: errors} = error) do
     if Enum.any?(errors, &duplicate_hostname?/1), do: :already_registered, else: error
   end

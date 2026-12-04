@@ -16,11 +16,11 @@
 
 ## 3. The batch
 
-- [ ] 3.1 After 1.1, write `coding-loop/FR-463/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_runs_test.exs`; red on the base, where `--runs` is unknown. Then add `--runs` to `answer` and its usage text by design D5. Verify the new test. Oracle: a loop that stops at the first refusal fails S1. {tokens: 20000}
+- [x] 3.1 After 1.1, write `coding-loop/FR-463/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/answer_runs_test.exs`; red on the base, where `--runs` is unknown. Then add `--runs` to `answer` and its usage text by design D5. Verify the new test. Oracle: a loop that stops at the first refusal fails S1. {tokens: 20000}
 
 ## 4. The skill
 
-- [ ] 4.1 After 1.1, state in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` that `answer` returns at once and that `log RUN` shows the outcome. Verify the skill file tests in `packages/gatehouse_openspec` pass. {no-behavior: skill text, graded by its existing file tests} {tokens: 8000}
+- [x] 4.1 After 1.1, state in `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` that `answer` returns at once and that `log RUN` shows the outcome. Verify the skill file tests in `packages/gatehouse_openspec` pass. {no-behavior: skill text, graded by its existing file tests} {tokens: 8000}
 
 ## 5. Gates
 

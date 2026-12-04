@@ -31,11 +31,12 @@ defmodule Lagrange.Engine.Teardown do
 
   import Ecto.Query, only: [where: 3]
 
-  alias Lagrange.Engine
-  alias Lagrange.Engine.Run
-  alias Lagrange.Engine.Pipelines
-  alias Lagrange.Engine.Runtime
   alias Lagrange.AshOpts
+  alias Lagrange.Engine
+  alias Lagrange.Engine.Lifecycle
+  alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Run
+  alias Lagrange.Engine.Runtime
 
   # ⚠️ `executing` is here and is **not** in `suspending_states/0`. See that
   # function -- the difference is the whole reason these are two lists.
@@ -70,7 +71,7 @@ defmodule Lagrange.Engine.Teardown do
   """
   @spec end_design_phase(Run.t(), keyword()) :: :ok | {:error, term()}
   def end_design_phase(%Run{} = run, opts),
-    do: Pipelines.call(Pipelines.lifecycle(run), :on_run_ended, [run, opts], :ok)
+    do: Lifecycle.on_run_ended(Pipelines.lifecycle(run), run, opts)
 
   @doc """
   Leaves the sandbox `run` provisioned to hosting's release sweep
@@ -167,12 +168,7 @@ defmodule Lagrange.Engine.Teardown do
   end
 
   defp queue(run) do
-    Pipelines.call(
-      Pipelines.lifecycle(run),
-      :queue_held_brief,
-      [run.thread_id, run.tenant_id],
-      {:ok, :none}
-    )
+    Lifecycle.queue_held_brief(Pipelines.lifecycle(run), run.thread_id, run.tenant_id)
   end
 
   @doc """
@@ -220,13 +216,12 @@ defmodule Lagrange.Engine.Teardown do
 
   # --- steps -----------------------------------------------------------------
 
-  # A run that is over holds no process.
+  # A run that is over holds no process. Usually the terminal transition
+  # already reaped it; `:release` also reaps runs that ended on a node since
+  # restarted.
   #
   # ⚠️ The stage's task owns its registered invocation, so reaping the
   # invocation stops the stage; a stage not invoking has nothing to stop.
-  #
-  # Usually the terminal transition already reaped it; `:release` also
-  # reaps runs that ended on a node since restarted.
   defp do_stop_agents(%Run{} = run, _opts) do
     _ = reap_invocation(run.id)
     :ok

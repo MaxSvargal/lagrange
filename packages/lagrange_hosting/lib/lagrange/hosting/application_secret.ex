@@ -2,47 +2,14 @@ defmodule Lagrange.Hosting.ApplicationSecret do
   @moduledoc """
   One named value a project's application reads at runtime.
 
-  ## ⚠️ Write-only is the ABSENCE of a read path, not a policy
+  ⚠️ Write-only is the absence of a read path: `secret` is `public?: false`,
+  `sensitive? true` and `select_by_default? false`, there is no `update` action, and
+  the plaintext leaves only through `for_install`, which refuses every caller holding
+  an actor. Without `select_by_default? false`, `for_project` would return the value.
 
-  `secret` is `public?: false`, `sensitive? true` and `select_by_default?
-  false`, and there is no `update` action. The plaintext leaves the table
-  through exactly one action, `for_install`, and that action refuses every
-  caller holding an actor: its callers are `Lagrange.Hosting.ApplicationEnv` and
-  `Lagrange.Hosting.PaymentWebhook`, running `authorize?: false` on the
-  platform's side of the line.
-  `Lagrange.Hosting.Artifact` makes the same argument about the update action it
-  does not have -- a policy can be satisfied by the right actor, widened by the
-  next change, or bypassed by the `authorize?: false` every platform caller in
-  this domain already passes. `for_project` and `for_install` are two actions
-  rather than one with an option for that reason.
-
-  ⚠️ `select_by_default? false` is what protects a read: `public?` governs API
-  exposure, not what `Ash.read/2` selects, so without it `for_project` would
-  return the value beside the name.
-
-  ## ⚠️ Both protections on `secret`
-
-  `AshSandbox.EncryptedSecret` guards a reader of the table; `sensitive?`
-  guards a reader of a log. `Lagrange.ModelAccess.Credential` states why neither
-  implies the other, and records the limit of the pair: a changeset in flight
-  still prints the value.
-
-  ## The owner comes from the project, never from the caller
-
-  `put` takes no `owner_ref`. `Lagrange.Hosting.ApplicationSecret.Changes.OwnFromProject`
-  copies it off the project named by `project_ref`, so the policy's
-  `Lagrange.Hosting.OwnerCheck` compares the *project's* owner with the actor's.
-  An accepted `owner_ref` would let a member of one organization store a row
-  under their own owner against another organization's project -- and, through
-  the upsert, replace that project's value.
-
-  ## Placement
-
-  Same as every sibling in `Lagrange.Hosting`: the platform database, an opaque
-  `owner_ref` and `project_ref` rather than foreign keys, and the owner check as
-  the whole boundary. This is the domain's most sensitive value inheriting its
-  weaker guarantee, which is why its tests assert the refusal
-  directly.
+  `put` takes no `owner_ref`: `Lagrange.Hosting.ApplicationSecret.Changes.OwnFromProject`
+  copies it off the project, so the owner check compares the project's owner with the
+  actor's.
   """
   @moduledoc tier: :public
   use Ash.Resource,
@@ -55,8 +22,6 @@ defmodule Lagrange.Hosting.ApplicationSecret do
   alias Lagrange.Hosting.ApplicationSecret.Changes
   alias Lagrange.Hosting.ApplicationSecret.Effects
 
-  # The prefix of every value the platform issues into a workspace itself
-  # (`Lagrange.Hosting.Credentials.env/1`).
   @platform_prefixes ["LAGRANGE_", "AXONN_"]
 
   postgres do
@@ -121,8 +86,6 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       public?(true)
     end
 
-    # The shape `sh` can export. The platform prefix refusal is a separate validation
-    # below so that the two mistakes get two sentences.
     attribute :name, :string do
       allow_nil?(false)
       public?(true)
@@ -133,7 +96,6 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       )
     end
 
-    # Nil on a row a build declared and nobody has set yet.
     attribute :secret, AshSandbox.EncryptedSecret do
       allow_nil?(true)
       public?(false)
@@ -141,8 +103,6 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       select_by_default?(false)
     end
 
-    # When the value was last replaced. Not an `update_timestamp`: a rotation
-    # is the only thing that changes this row, and the name should say so.
     attribute :set_at, :utc_datetime_usec do
       allow_nil?(true)
       public?(true)
@@ -154,21 +114,17 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       public?(true)
     end
 
-    # Written by a build for a secret its catalog items declare.
     attribute :declared_by_build, :boolean do
       allow_nil?(false)
       default(false)
       public?(true)
     end
 
-    # What the application's items need it for, as their declaration says.
     attribute :needed_for, :string do
       public?(true)
       constraints(trim?: false)
     end
 
-    # The name of the platform default that stands in until the project sets
-    # its own value. Never a value.
     attribute :default, :string do
       public?(true)
     end
@@ -235,7 +191,7 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       Records a secret the project's catalog items declare, before it has a
       value: its name, what it is needed for and the platform default that
       may stand in. Declaring again updates the description and never
-      clears a value a person set (`sandbox/FR-232`).
+      clears a value a person set.
       """)
 
       accept([:needed_for, :default])

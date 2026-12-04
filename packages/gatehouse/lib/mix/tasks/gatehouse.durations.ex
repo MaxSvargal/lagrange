@@ -6,19 +6,23 @@ defmodule Mix.Tasks.Gatehouse.Durations do
   tests, or with `--serial` the 25 modules that add most to a run's wall time
   (`testing/FR-1245`), or with `--predictions` each directory's recorded
   lanes, their median actual over predicted time and the share within the
-  prediction factor (`testing/FR-1244`).
+  prediction factor (`testing/FR-1244`). Each file row gives its typical time,
+  the median of its raw times and the median load factor of its samples;
+  `--loaded` lists only the rows whose every sample was taken above a factor
+  of 2 (`testing/FR-1364`).
 
       mix gatehouse.durations
       mix gatehouse.durations --tests
       mix gatehouse.durations --serial [--cases N]
       mix gatehouse.durations --predictions [--factor F]
       mix gatehouse.durations --store
+      mix gatehouse.durations --loaded
 
   `--cases` is the `--max-cases` of a lane, else the one the last test step
   recorded. `--factor` is the prediction factor, else `tests: [targets:
   [prediction_factor:]]`, else 2. `--root` and `--store PATH` name the
   checkout and the store; `--store` with no path prints the store directory
-  a run of this checkout uses (`testing/FR-1505`).
+  a run of this checkout uses (`testing/FR-1533`).
   """
   use Mix.Task
 
@@ -36,6 +40,7 @@ defmodule Mix.Tasks.Gatehouse.Durations do
           tests: :boolean,
           serial: :boolean,
           predictions: :boolean,
+          loaded: :boolean,
           factor: :float,
           cases: :integer,
           root: :string,
@@ -51,7 +56,8 @@ defmodule Mix.Tasks.Gatehouse.Durations do
       opts[:serial] -> serial(store, root, opts[:cases])
       opts[:predictions] -> predictions(store, opts[:factor] || factor(root))
       opts[:tests] -> list("test", Store.test_durations(store))
-      true -> list("file", Store.durations(store, :plain))
+      opts[:loaded] -> files(store, &Enum.all?(&1, fn {_ms, factor} -> factor > 2 end))
+      true -> files(store, fn _samples -> true end)
     end
 
     :ok
@@ -97,6 +103,24 @@ defmodule Mix.Tasks.Gatehouse.Durations do
         end
     end
   end
+
+  defp files(store, keep?) do
+    raw = Store.raw(store, :plain)
+
+    for {name, ms} <- Store.durations(store, :plain), keep?.(raw[name]) do
+      raws = raw[name]
+      {name, ms, median(Enum.map(raws, &elem(&1, 0))), median(Enum.map(raws, &elem(&1, 1)))}
+    end
+    |> Enum.sort_by(&elem(&1, 1), :desc)
+    |> Enum.take(@rows)
+    |> Enum.each(fn {name, ms, raw_ms, factor} ->
+      Mix.shell().info(
+        "#{ms} ms  raw #{raw_ms} ms  factor #{Float.round(factor / 1, 1)}  file  #{name}"
+      )
+    end)
+  end
+
+  defp median(values), do: values |> Enum.sort() |> Enum.at(div(length(values), 2))
 
   defp list(label, times) do
     times

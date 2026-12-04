@@ -56,8 +56,8 @@ defmodule Gatehouse.Githooks do
     end
   end
 
-  # `core.hooksPath` is shared by linked worktrees, so an absolute path inside
-  # this checkout still runs this checkout's hooks from theirs.
+  # ⚠️ `core.hooksPath` is shared by linked worktrees, so an absolute path inside this
+  # checkout still runs this checkout's hooks from theirs.
   defp outside?(path, top) do
     Path.type(path) == :absolute or
       not String.starts_with?(Path.expand(path, top) <> "/", top <> "/")

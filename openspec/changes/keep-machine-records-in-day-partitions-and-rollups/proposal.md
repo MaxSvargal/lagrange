@@ -3,7 +3,7 @@
 `report-every-machine-in-one-shape` receives every machine's batches,
 but keeps them as raw rows that nothing expires, reads or aggregates;
 the only rollup prunes node rows after 35 days
-(`packages/lagrange_observability/lib/lagrange/observability/rollup.ex:15`).
+(`packages/lagrange_observability/lib/lagrange/observability/rollup.ex:16`).
 The owner asked on 2026-11-18 whether storage is worth optimizing and
 decided against a time-series service: plain PostgreSQL, which the
 platform already runs, has to hold a day of raw samples, months of

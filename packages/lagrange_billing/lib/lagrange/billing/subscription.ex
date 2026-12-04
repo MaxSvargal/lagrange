@@ -46,7 +46,6 @@ defmodule Lagrange.Billing.Subscription do
   end
 
   operator_access do
-    # Each moves money or ends a customer's terms.
     sensitive_actions([:request_plan_change, :request_cancel, :request_credit])
   end
 
@@ -72,7 +71,6 @@ defmodule Lagrange.Billing.Subscription do
       public?(true)
     end
 
-    # A provider-owned subscription's id there; nil for one the platform owns.
     attribute :subscription_ref, :string do
       public?(true)
     end
@@ -304,7 +302,7 @@ defmodule Lagrange.Billing.Subscription do
   end
 
   calculations do
-    # Shown wherever the plan is: an override hides what
+    # ⚠️ Shown wherever the plan is: an override hides what
     # the subscription alone would derive.
     calculate :plan_override, :atom, expr(tenant.plan_override) do
       description("The tenant's operator override of its derived plan, if any.")
@@ -315,7 +313,6 @@ defmodule Lagrange.Billing.Subscription do
   multitenancy do
     strategy(:attribute)
     attribute(:tenant_id)
-    # The admin lists every tenant's subscriptions.
     global?(true)
   end
 end

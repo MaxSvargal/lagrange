@@ -47,3 +47,6 @@ scenarios:
   - id: monitoring-console/FR-031/S3
     test: test/lagrange_console/catalogue_test.exs
     app: lagrange_console
+  - id: observability/FR-016/S4
+    test: test/lagrange/observability/agent_test.exs
+    app: lagrange_observability

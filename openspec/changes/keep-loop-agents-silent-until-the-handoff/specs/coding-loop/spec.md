@@ -256,12 +256,10 @@ not as the restart of `coding-loop/FR-004`. `status` and `metrics` SHALL
 show, per band of a closed task's session peak (below 0.4, 0.4 to
 `stop_share`, and above `stop_share` of the window), tokens per closed
 task and reviewer rejections, so the threshold is moved on those figures.
-`mix lagrange.loop handoff --check` (`coding-loop/FR-198`) SHALL answer
-`due: context` at a size lower than the one at which the client compacts,
-and the orchestrator skill SHALL say to hand off at the next batch
-boundary from its handoff file, never to compact and then reset, to send
-a bulky read to a subagent, and to clear a stale tool result in place of
-summarising it.
+The orchestrator's own session keeps the triggers of `coding-loop/FR-198`
+as its operator sets them, and SHALL NOT be bound by this requirement's
+stop: the orchestrator skill SHALL say to send a bulky read to a
+subagent and to clear a stale tool result in place of summarising it.
 
 #### Scenario: the early stop writes a record {#coding-loop/FR-226/S1}
 - **GIVEN** `stop_share: 0.6`, a model window of 200000 and a stream whose peak context reaches 120000 during task 1.1
@@ -298,10 +296,10 @@ summarising it.
 - **WHEN** `metrics --json` runs
 - **THEN** it shows tokens per closed task and reviewer rejections for the three bands
 
-#### Scenario: the orchestrator is told before it compacts {#coding-loop/FR-226/S8}
-- **GIVEN** `handoff: [context_tokens: 120000]` for a client that compacts at 160000
-- **WHEN** `handoff --check` runs with a reported size of 120000
-- **THEN** it answers `due: context`, and the orchestrator skill's text says to hand off at a batch boundary, to send bulky reads to a subagent and to clear stale tool results
+#### Scenario: the orchestrator keeps its context lean {#coding-loop/FR-226/S8}
+- **GIVEN** the orchestrator skill's files
+- **WHEN** the plugin text test reads them
+- **THEN** they say to send bulky reads to a subagent and to clear stale tool results, and no file says to hand off before a compaction
 
 ### Requirement: `coding-loop/FR-227` - each role declares whether it may spawn subagents, on which model and how many, and their tokens count against the task
 

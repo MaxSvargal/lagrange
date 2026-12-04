@@ -69,7 +69,7 @@ defmodule Lagrange.Engine.StageExecution do
           # written to the stage row (one copy, on the terminal event); absent if no role ran.
           harness = Map.get(result, :harness)
 
-          case continuation_verdict(context, result, harness) do
+          case held_while_down(context, continuation_verdict(context, result, harness)) do
             :continue -> continue(context)
             :exhausted -> exhausted(context, harness)
             :settle -> StageSettlement.settle_result(context, result, harness)
@@ -107,13 +107,10 @@ defmodule Lagrange.Engine.StageExecution do
 
   # Whether this ending is the harness running out of room rather than the role
   # finishing: `error_max_turns`, or a clean `success` whose contract read
-  # failed while the workspace moved (a task list left unfinished). Never
-  # `error_max_budget_usd`, though it is `{:capped, _}` too: the model role
-  # parks that call at `:budget_reached` before it gets here
-  # (`model-access/FR-029`, `agents/FR-425`).
-  #
-  # ⚠️ Only a `:error` result is a candidate: a readable output is done however
-  # the harness ended, and `:refused` is the role's judgment, not lack of room.
+  # failed while the workspace moved. Never `error_max_budget_usd`: the model
+  # role parks that call at `:budget_reached` first (`model-access/FR-029`,
+  # `agents/FR-425`). Only a `:error` result is a candidate; `:refused` is the
+  # role's judgment, not lack of room.
   #
   # ⚠️ `:exhausted` is a third answer, not a `:settle`: a stage out of continuations
   # ends under `:continuations_exhausted`, not as its last invocation's failure.
@@ -146,17 +143,24 @@ defmodule Lagrange.Engine.StageExecution do
 
   defp continuation_verdict(_context, _result, _harness), do: :settle
 
+  # `agents/FR-1950`: a continuation against an app the probe reports down has
+  # no chance of progress, so the stage settles on its own result instead.
+  @doc false
+  def held_while_down(%Context{run: run}, :continue),
+    do: if(Pipeline.app_down?(run), do: :settle, else: :continue)
+
+  def held_while_down(_context, verdict), do: verdict
+
   defp out_of_room?(context, harness) do
     harness["subtype"] == "error_max_turns" or
       (harness["subtype"] == "success" and workspace_moved?(context))
   end
 
-  # ⚠️ Read, never created: the platform's `ensure_workspace/1` is the
-  # one door that makes a workspace, and a run with no environment has no
-  # movement to report.
-  #
   # Anything git cannot answer reads as "no movement": a failed measurement must
   # not extend a budget, or the loop is unbounded.
+  #
+  # ⚠️ Read, never created: the platform's `ensure_workspace/1` is the one door
+  # that makes a workspace, and a run with no environment has no movement.
   defp workspace_moved?(%Context{run: run}) do
     with {:ok, root} when is_binary(root) <- RunWorkspace.workspace(run),
          {:ok, [_ | _]} <- Workspace.status(root) do
@@ -166,17 +170,14 @@ defmodule Lagrange.Engine.StageExecution do
     end
   end
 
-  # Counts the continuation and goes round again.
-  #
-  # ⚠️ `continuations` goes up and the attempt does not (see `Lagrange.Engine.Stage`).
-  # `Lagrange.Engine.Roles.Model` sees `continuations > 0` and launches with `--resume`
-  # on the session id the harness announced on its `init` line.
+  # Counts the continuation and goes round again: `continuations` goes up and
+  # the attempt does not, and `Lagrange.Engine.Roles.Model` launches with
+  # `--resume`. A run paused or ended since the last invocation does not go
+  # round again: the quiet cancel records nothing, because the pause or the
+  # cancel did.
   #
   # ⚠️ Also a delivery boundary: pending directives fold into the
   # resumed row in the count's transaction, so a rollback leaves them pending.
-  #
-  # A run paused or ended since the last invocation does not go round again:
-  # the quiet cancel records nothing, because the pause or the cancel did.
   defp continue(%Context{} = context) do
     case Context.halted(context) do
       :live -> continue_live(context)
@@ -185,6 +186,12 @@ defmodule Lagrange.Engine.StageExecution do
   end
 
   defp continue_live(%Context{} = context) do
+    # `agents/FR-1950`: continuations back off by the pipeline's delays.
+    case Pipeline.continuation_delay_ms(context.stage.continuations + 1) do
+      0 -> :ok
+      delay -> Process.sleep(delay)
+    end
+
     taken =
       Directives.deliver(context.run.id, [scope: context.scope], fn directives ->
         Engine.continue_stage(
@@ -202,11 +209,8 @@ defmodule Lagrange.Engine.StageExecution do
   end
 
   # The stage was continued as far as it is allowed and still has not finished.
-  #
-  # The count is carried in the detail because a bound that is not stated is
-  # not actionable -- the reader cannot tell a build that outgrew ten
-  # continuations from a bound that was never configured, and those are
-  # different things to do next.
+  # The count is carried in the detail: a bound that is not stated is not
+  # actionable.
   defp exhausted(%Context{stage: stage} = context, harness) do
     StageSettlement.finish(
       context,
@@ -229,12 +233,9 @@ defmodule Lagrange.Engine.StageExecution do
     end
   end
 
-  # The stage runs in a supervised process of its own, not
-  # in this job's.
-  #
-  # ⚠️ This process waits on another, so "the stage outran its bound" is a result
-  # this job records and "the job crashed" is a retry; run inline, the two are
-  # indistinguishable (`openspec/adr/0001-bound-the-stage-dispatch.md`).
+  # The stage runs in a supervised process of its own, not in this job's, so
+  # "the stage outran its bound" is a result this job records and "the job
+  # crashed" is a retry (`openspec/adr/0001-bound-the-stage-dispatch.md`).
   #
   # ⚠️ `async_nolink`: a crashing role reaches `Task.yield/2` as `{:exit, reason}`
   # and travels on as an error instead of taking the job down.
@@ -264,13 +265,12 @@ defmodule Lagrange.Engine.StageExecution do
     await_stage(task, context, clock)
   end
 
-  # ⚠️ Waits in slices: one `Task.yield(task, bound_ms)` only asks
-  # "how long in total", so silence would be judged as wall time. Between slices it
-  # reads the stamp the invocation writes via `Lagrange.Engine.Runtime.note_output/1`.
+  # Waits in slices: one `Task.yield(task, bound_ms)` only asks "how long in
+  # total", so silence would be judged as wall time. Between slices it reads
+  # the stamp the invocation writes via `Lagrange.Engine.Runtime.note_output/1`.
   #
   # ⚠️ No path leaves a process behind: an expiry interrupts the task and shuts
-  # it down if it outlives the escalation, and on every other path it has
-  # already answered. A run that parks holds no process.
+  # it down if it outlives the escalation; on every other path it has answered.
   defp await_stage(task, %Context{} = context, clock) do
     case Task.yield(
            task,
@@ -282,13 +282,11 @@ defmodule Lagrange.Engine.StageExecution do
       {:ok, other} ->
         {:error, {:unexpected_stage_result, other}}
 
-      # ⚠️ Returned as an error, NOT re-raised: it is `execute/2`'s and `advance/5`'s
-      # return, so it reaches `settle_ending/5`, which lets the queue retry and
-      # writes `:attempts_exhausted` on the last attempt (`quickstart.md` Scenario 1).
+      # Returned as an error, not re-raised: it reaches `settle_ending/5`, which lets
+      # the queue retry and writes `:attempts_exhausted` on the last attempt.
       #
-      # ⚠️ `exit(reason)` leaves `perform/1` before `settle_ending/5`: a crash on the
-      # LAST attempt would record no ending and strand the run `:running`.
-      # `run_terminality_test.exs`'s *a spent worker exhausts* guards it.
+      # ⚠️ `exit(reason)` would leave `perform/1` before `settle_ending/5`: a crash on
+      # the LAST attempt would record no ending and strand the run `:running`.
       {:exit, reason} ->
         {:error, reason}
 

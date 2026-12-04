@@ -10,10 +10,8 @@ defmodule Lagrange.Hosting.HostRequest.Changes.Record do
   open, ungranted: a person may still allow it. A host a person revoked (its
   row, or its host's every-port row, `:dismissed`) stays revoked.
 
-  The values are computed here rather than as atomic upsert expressions
-  because the cap is a count over other rows, which an `ON CONFLICT` update
-  cannot see. The lock is taken inside the action's transaction and held to
-  its commit, so the row read here is the row the upsert replaces.
+  The values are computed here, not as upsert expressions: the cap is a count over
+  other rows. The lock is held to the commit.
   """
   use Ash.Resource.Change
 

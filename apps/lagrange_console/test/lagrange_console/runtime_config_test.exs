@@ -1,4 +1,4 @@
-# protects: monitoring-console/FR-007 the console is served behind the host's proxy
+# protects: monitoring-console/FR-032 the console is served behind the host's proxy
 defmodule LagrangeConsole.RuntimeConfigTest do
   use ExUnit.Case, async: false
 

@@ -1,5 +1,5 @@
 defmodule LagrangeTestKit.ScenarioResultsTest do
-  @moduledoc "`testing/FR-1508`: the scenario report keeps each scenario's latest result across runs."
+  @moduledoc "`testing/FR-1536`: the scenario report keeps each scenario's latest result across runs."
   use ExUnit.Case, async: true
 
   # guards: LagrangeTestKit.ScenarioReport, scenario ids from the tags in scenario_tags: and the merged scenario_results: file
@@ -25,7 +25,7 @@ defmodule LagrangeTestKit.ScenarioResultsTest do
     |> Map.new(fn {id, entry} -> {id, entry["result"]} end)
   end
 
-  @tag scenario: "testing/FR-1508/S1"
+  @tag scenario: "testing/FR-1536/S1"
   test "a partial run keeps the scenarios it did not test", %{tmp_dir: tmp} do
     path = Path.join(tmp, "results.json")
     at = "2026-11-24T00:00:00Z"
@@ -50,7 +50,7 @@ defmodule LagrangeTestKit.ScenarioResultsTest do
     refute b_at == at
   end
 
-  @tag scenario: "testing/FR-1508/S2"
+  @tag scenario: "testing/FR-1536/S2"
   test "the worst result of a run wins", %{tmp_dir: tmp} do
     path = Path.join(tmp, "results.json")
 
@@ -65,7 +65,7 @@ defmodule LagrangeTestKit.ScenarioResultsTest do
     assert results(path) == %{"A" => "failed", "B" => "invalid"}
   end
 
-  @tag scenario: "testing/FR-1508/S3"
+  @tag scenario: "testing/FR-1536/S3"
   test "two runs that end together both merge", %{tmp_dir: tmp} do
     for round <- 1..20 do
       path = Path.join(tmp, "results-#{round}.json")

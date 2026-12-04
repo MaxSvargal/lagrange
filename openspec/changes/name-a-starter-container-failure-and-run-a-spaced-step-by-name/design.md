@@ -29,13 +29,13 @@ From the kitobjfix-1128 report, `/home/dev1/lanes/kitobjfix-1128.md`, and its co
 
 ## Decisions
 
-### D1. A docker helper that raises by name (`platform/FR-337`)
+### D1. A docker helper that raises by name (`platform/FR-342`)
 
 `boot!/2` calls one `docker!/2` helper that runs `System.cmd("docker", args, stderr_to_stdout: true)` and on a non-zero
 status raises `starter product: docker ARGS exited N` with the output. The step classes a raise that starts with
 `starter product: docker` as environment, so the gate prints the environment line instead of the compiler hint.
 
-### D2. Retry on a bind race, or a fixed-port pool (`platform/FR-338`)
+### D2. Retry on a bind race, or a fixed-port pool (`platform/FR-343`)
 
 Docker's own port choice comes from the kernel's ephemeral range, which the host's client sockets share, so a retry
 almost always gets a free port. Up to three tries, removing the failed container each time. A check host that sees

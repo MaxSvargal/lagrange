@@ -65,9 +65,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
 
   def call(conn, _opts), do: conn
 
-  # The person's request on the bound session (`accounts/FR-062`): past the
-  # organization's idle limit the session has ended, and sign-in brings the
-  # person back to this page, still bound.
+  # The person's request on the bound session (`accounts/FR-062`).
   defp seen(conn, user, tenant_id) do
     case BoundSessions.seen(user, tenant_id, get_session(conn, "user_token")) do
       {:ok, _deadline} ->
@@ -119,8 +117,6 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
 
   defp refusal_message(_other), do: gettext("That organization is not available to you.")
 
-  # Mirrors `LagrangeWeb.Plugs.LoadScope`'s refusal: a status plus a header
-  # naming the reason.
   defp refuse(conn, reason) do
     conn
     |> put_resp_header("x-lagrange-binding-error", to_string(reason))

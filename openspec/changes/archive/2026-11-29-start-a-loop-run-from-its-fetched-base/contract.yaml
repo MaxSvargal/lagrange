@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1504/S1
+    test: test/lagrange/loop/run_fetches_base_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1504/S2
+    test: test/lagrange/loop/run_fetches_base_test.exs
+    app: lagrange_loop

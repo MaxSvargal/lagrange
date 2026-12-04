@@ -14,8 +14,8 @@ Yet about 30 vendor-key reads sit outside `Wire` (MEASURED 2026-11-24):
 - `Roles.Model.Prose` matches `"stream_event"`, `"content_block_start"`,
   `"content_block_delta"`, `"tool_use"`, `"text_delta"` and
   `"thinking_delta"` itself
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model/prose.ex:288-345`,
-  `packages/lagrange_engine/lib/lagrange/engine/roles/model/prose.ex:462-469`), 10 reads;
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model/prose.ex:273-330`,
+  `packages/lagrange_engine/lib/lagrange/engine/roles/model/prose.ex:447-454`), 10 reads;
 - `Roles.Model.ReplySummary` matches the same stream keys plus
   `"input_json_delta"`, `"partial_json"` and `"content_block_stop"`
   (`packages/lagrange_engine/lib/lagrange/engine/roles/model/reply_summary.ex:55-125`), 6 reads;
@@ -25,9 +25,9 @@ Yet about 30 vendor-key reads sit outside `Wire` (MEASURED 2026-11-24):
   (`packages/lagrange_engine/lib/lagrange/engine/account.ex:117-155`), 12 reads;
 - `Roles.Model` matches `%{"type" => "result", "subtype" =>
   "error_max_budget_usd"}` to park a run at its budget
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:371-372`);
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:362-363`);
 - `Roles.Model.ToolCalls` reads `"cwd"` off the init line
-  (`packages/lagrange_engine/lib/lagrange/engine/roles/model/tool_calls.ex:251`).
+  (`packages/lagrange_engine/lib/lagrange/engine/roles/model/tool_calls.ex:241`).
 
 The siblings do it right: `ToolCalls.absorb` and `SubAgents.absorb` hand
 the raw line to `Harness.tool_events/1` and `Harness.sub_agent_turns/1`.

@@ -110,8 +110,8 @@ Verdicts: **keep** (product behaviour; rewrite onto the platform call named), **
 
 | File:line | Line | Replacement |
 | --- | --- | --- |
-| `config/config.exs:353` | `config :ex_sandbox, :egress, verdict_socket_path:` | stays (atoms; a product-local path) |
-| `config/config.exs:356` | `config :ex_sandbox, :beam, workspace_slots … templates: :any` | stays (atoms; see Non-Goals) |
+| `config/config.exs:365` | `config :ex_sandbox, :egress, verdict_socket_path:` | stays (atoms; a product-local path) |
+| `config/config.exs:368` | `config :ex_sandbox, :beam, workspace_slots … templates: :any` | stays (atoms; see Non-Goals) |
 | `config/dev.exs:202` | `config :ash_sandbox, AshSandbox.EncryptedSecret, key:` | delete; `SANDBOX_CREDENTIAL_KEY` in the developer's environment, read by the row |
 | `config/test.exs:434` | same | delete; the kit sets the test key |
 | `config/test.exs:438` | `config :ex_sandbox, :beam, templates: [...]` | stays (atoms) |

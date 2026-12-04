@@ -9,7 +9,8 @@ defmodule Gatehouse.Readonly do
   change in the range is a person's raise commit passes
   (`Gatehouse.Ceilings.raised_by_person?/3`, `verification/FR-1277`), and
   so does a draft's `contract.yaml` (`draft_contract?/3`,
-  `verification/FR-1342`). With no `readonly:` the step finds nothing, and
+  `verification/FR-1342`), and so does an `append_only:` path changed in
+  place (`coding-loop/FR-712`). With no `readonly:` the step finds nothing, and
   on the base it ends `skipped`.
   """
   @moduledoc tier: :internal
@@ -53,6 +54,7 @@ defmodule Gatehouse.Readonly do
             glob = Enum.find(globs, &Gatehouse.Glob.match?(&1, path)),
             not raised_by_person?(root, base, kind, path),
             not draft_contract?(root, base, path),
+            not appended?(root, kind, path),
             do: "#{path}: #{kind} against #{base}, and `readonly:` holds #{inspect(glob)}"
 
       Actor.outcome("readonly", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
@@ -61,6 +63,13 @@ defmodule Gatehouse.Readonly do
       {:error, message} -> {:error, message}
     end
   end
+
+  # An `append_only:` path changed in place is the `append_only` step's to
+  # judge; its command is how an agent writes it (`coding-loop/FR-712`).
+  defp appended?(root, :modified, path),
+    do: path in List.wrap(Config.get(:append_only, [], root))
+
+  defp appended?(_root, _kind, _path), do: false
 
   # A ceiling file a person raised with `mix gatehouse.ceiling.raise`, and
   # nothing else, passes (`verification/FR-1277`).

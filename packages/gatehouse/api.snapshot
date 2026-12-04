@@ -19,7 +19,6 @@ callback Gatehouse.Tests.Lanes.Table.db_connections/0
 callback Gatehouse.Tests.Lanes.Table.gate_lanes/1
 callback Gatehouse.Tests.Lanes.Table.held/2
 callback Gatehouse.Tests.Lanes.Table.held_tags/0
-callback Gatehouse.Tests.Lanes.Table.mounted/1
 callback Gatehouse.Tests.Lanes.Table.named_lanes/2
 callback Gatehouse.Tests.Lanes.Table.partitions/0
 callback Gatehouse.Tests.Lanes.Table.ports/0
@@ -125,8 +124,6 @@ fun Gatehouse.Gates.run_check/2
 fun Gatehouse.Gates.run_with_ledger/2
 fun Gatehouse.Gates.run_with_ledger/3
 fun Gatehouse.Gates.script!/3
-fun Gatehouse.Gates.shipped_fixes/1
-fun Gatehouse.Gates.shipped_fixes/2
 fun Gatehouse.Gates.skips/1
 fun Gatehouse.Gates.steps/1
 fun Gatehouse.Gates.steps/2
@@ -308,12 +305,9 @@ fun Gatehouse.Tests.Affected.part/3
 fun Gatehouse.Tests.Affected.select/2
 fun Gatehouse.Tests.Affected.select/3
 fun Gatehouse.Tests.Affected.selection/3
-fun Gatehouse.Tests.Affected.selection/4
 fun Gatehouse.Tests.Affected.since/2
 fun Gatehouse.Tests.Affected.snapshot/2
 fun Gatehouse.Tests.Affected.snapshot/3
-fun Gatehouse.Tests.ChildEnv.env/0
-fun Gatehouse.Tests.ChildEnv.env/1
 fun Gatehouse.Tests.Closure.affected/2
 fun Gatehouse.Tests.Closure.affected/3
 fun Gatehouse.Tests.Closure.affected_in/2
@@ -357,7 +351,6 @@ fun Gatehouse.Tests.Lanes.full_run_partitions/2
 fun Gatehouse.Tests.Lanes.main/1
 fun Gatehouse.Tests.Lanes.main/2
 fun Gatehouse.Tests.Lanes.max_cases/1
-fun Gatehouse.Tests.Lanes.mounted/2
 fun Gatehouse.Tests.Lanes.partitions/1
 fun Gatehouse.Tests.Lanes.print/1
 fun Gatehouse.Tests.Lanes.recorded/2
@@ -510,7 +503,6 @@ module Gatehouse.SourceRules.TestHygiene
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
-module Gatehouse.Tests.ChildEnv
 module Gatehouse.Tests.Closure
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table

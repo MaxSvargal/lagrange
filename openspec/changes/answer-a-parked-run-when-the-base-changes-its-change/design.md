@@ -49,7 +49,7 @@ it again.
 
 ### D4. `bring_base/4` reports what it did
 
-Its silent branches (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1080-1085`) return `{:current, base}` or
+Its silent branches (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1105-1110`) return `{:current, base}` or
 `{:skipped, reason}`; the caller records the event and adds one line to
 the turn's prompt: `base: main at SHORT, merged from SHORT`, `already in
 the branch`, or `not brought: REASON`.

@@ -45,7 +45,10 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       inbox = refused(root, ["inbox", "--json"])
       assert inbox.message =~ "--json"
-      assert inbox.message =~ "inbox takes --wait"
+      assert inbox.message =~ "inbox takes --for TEXT, --wait N"
+
+      react = refused(root, ["react", "--json"])
+      assert react.message =~ "react takes no switch"
 
       claim = refused(root, ["claim", "c", "--json"])
       assert claim.message =~ "--json"
@@ -61,6 +64,20 @@ defmodule Lagrange.Loop.SwitchesTest do
 
       assert holds(root) == []
       assert interventions(root) == []
+    end
+  end
+
+  describe "an unknown command" do
+    test "prints the usage before the host profile is read", %{dir: dir} do
+      root = repo!(dir, %{"c" => planned()})
+      path = Path.join(dir, "loop_host.exs")
+      File.write!(path, "[name: ")
+      LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => path})
+
+      error = refused(root, ["stauts"])
+
+      assert error.message =~ "usage: mix lagrange.loop"
+      refute error.message =~ "refused to start"
     end
   end
 

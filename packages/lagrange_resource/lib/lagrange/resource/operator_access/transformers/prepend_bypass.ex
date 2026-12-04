@@ -17,18 +17,15 @@ defmodule Lagrange.Resource.OperatorAccess.Transformers.PrependBypass do
   alias Spark.Dsl.Transformer
 
   @doc false
-  # Ahead of everything, so the entity is in place before any transformer that
-  # reads the policy list -- `Lagrange.Resource.Verifiers.TenantIsolation` grades
-  # the policies a resource ends up with, not the ones it typed.
+  # ⚠️ Ahead of every transformer that reads the policy list:
+  # `Lagrange.Resource.Verifiers.TenantIsolation` grades the final policies.
   def before?(_), do: true
 
   @doc false
   def transform(dsl) do
-    # Prepended in reverse, so the platform-admin bypass ends up first, the
-    # step-up policy second and the operator bypass third, all ahead of the
-    # resource's own policies. The step-up policy must precede the operator
-    # bypass: a bypass that authorizes ends evaluation, and the policy after it
-    # is never reached.
+    # ⚠️ Prepended in reverse: platform-admin bypass, step-up policy, operator
+    # bypass, then the resource's own. An authorizing bypass ends evaluation, so
+    # the step-up policy must precede the operator bypass.
     dsl =
       dsl
       |> prepend_bypass({Lagrange.Resource.Checks.ActorIsOperator, []})
@@ -41,8 +38,6 @@ defmodule Lagrange.Resource.OperatorAccess.Transformers.PrependBypass do
     {:ok, dsl}
   end
 
-  # A global change rather than one per action: it reaches the default actions
-  # and any action added later without this transformer knowing them.
   defp add_audit(dsl) do
     {:ok, audit} =
       Transformer.build_entity(Ash.Resource.Dsl, [:changes], :change,

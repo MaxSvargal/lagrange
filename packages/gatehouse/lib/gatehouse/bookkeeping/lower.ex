@@ -37,7 +37,9 @@ defmodule Gatehouse.Bookkeeping.Lower do
   @spec run(Path.t(), keyword()) :: result()
   def run(root \\ Config.root(), opts \\ []) do
     loop? =
-      Keyword.get_lazy(opts, :loop?, fn -> System.get_env("GATEHOUSE_LOOP") not in [nil, ""] end)
+      Keyword.get_lazy(opts, :loop?, fn ->
+        Gatehouse.Config.env("GATEHOUSE_LOOP") not in [nil, ""]
+      end)
 
     cond do
       Keyword.get(opts, :verdict, :ok) != :ok ->
@@ -101,8 +103,6 @@ defmodule Gatehouse.Bookkeeping.Lower do
     {:committed, named}
   end
 
-  # Each row of `path` that changed against HEAD, named, or `:raised` when
-  # any value rose.
   defp rows(root, path, settings) do
     old = parsed(path, git(root, ["show", "HEAD:" <> path]), settings)
 

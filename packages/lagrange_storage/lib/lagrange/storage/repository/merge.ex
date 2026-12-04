@@ -14,24 +14,20 @@ defmodule Lagrange.Storage.Repository.Merge do
   @moduledoc tier: :internal
 
   alias Lagrange.Storage.Author
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Confinement
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Repository.Availability
   alias Lagrange.Storage.Repository.Read
 
-  # The materialization's own line of history. It is a ref rather than a
-  # branch on purpose: nothing checks it out, `git branch` does not list it,
-  # and a builder working in the workspace cannot end up standing on it.
   @generated_ref "refs/lagrange/generated"
 
   # Read until the workspace's next build writes the ref above
   # (`deployment/FR-121`): an old release's line of history stays one line.
   @old_generated_ref "refs/axonn/generated"
 
-  # Everything `build/4` writes outside the object database goes here, under
-  # `.git`, and is removed before the call returns. A build leaves the working
-  # tree byte-identical, so a scratch file in the workspace -- even a deleted
-  # one -- would be the defect rather than an implementation detail.
+  # ⚠️ Every scratch file of `build/4` goes here, under `.git`: a build leaves
+  # the working tree byte-identical.
   @scratch ".git/lagrange-build"
 
   # ⚠️ Every generated entry is a regular non-executable file: the materializer
@@ -39,10 +35,8 @@ defmodule Lagrange.Storage.Repository.Merge do
   # whatever produces the file set, not to this.
   @generated_mode "100644"
 
-  # `update-index` takes one `--cacheinfo` per entry on the command line, and a
-  # materialized Phoenix application is hundreds of files. Chunked so a large
-  # application cannot walk into `ARG_MAX`, which fails as a shell error about
-  # nothing the caller did.
+  # ⚠️ Chunked: one `--cacheinfo` per entry on the command line, and hundreds of
+  # files would reach `ARG_MAX`.
   @cacheinfo_per_call 200
 
   @doc """
@@ -146,16 +140,12 @@ defmodule Lagrange.Storage.Repository.Merge do
     Repository.identity(author) ++
       [
         "merge",
-        # ⚠️ `--message`, not `--no-edit`: the trailers are part of the commit
-        # the platform writes, and git's own default merge subject carries none of
-        # them. The subject below is what `--no-edit` would have written.
+        # ⚠️ `--message`, not `--no-edit`: git's default merge subject carries
+        # none of the platform's trailers.
         "--message",
         Author.message_with_trailers(author, "Merge #{generated_ref}"),
-        # See `build/4`: the generated line of history is its own root, so the
-        # first merge into a workspace has no common ancestor and git refuses
-        # without this. It is a statement that the two histories are meant to be
-        # unrelated, not a loosening -- from the second materialization on there
-        # is a real base and the flag changes nothing.
+        # ⚠️ The generated line is its own root: the first merge into a
+        # workspace has no common ancestor, and git refuses without this.
         "--allow-unrelated-histories",
         generated_ref
       ]
@@ -174,13 +164,9 @@ defmodule Lagrange.Storage.Repository.Merge do
     end
   end
 
-  # `--abort` first, because it is the one that knows about `ORIG_HEAD` and
-  # about a merge that got far enough to record one. The `reset` is for the
-  # failure it cannot answer -- see the `merge/2` doc -- and `clean` removes
-  # the files the strategy created before it died, which `reset` leaves behind
-  # because `HEAD` has never heard of them. No `-x`: an ignored `_build` is not
-  # this merge's doing and deleting it would turn a failed materialization into
-  # a full rebuild.
+  # ⚠️ `--abort` first, for `ORIG_HEAD`; `reset` for what it cannot undo; `clean`
+  # for the files the strategy left. No `-x`: deleting an ignored `_build` turns
+  # a failed materialization into a full rebuild.
   defp restore(root) do
     _ = Repository.git(root, ["merge", "--abort"])
 
@@ -286,7 +272,7 @@ defmodule Lagrange.Storage.Repository.Merge do
          :ok <- buildable(expanded, files),
          {:ok, parent} <- generated_parent(expanded) do
       scratch = Path.join(expanded, "#{@scratch}-#{System.unique_integer([:positive])}")
-      File.mkdir_p!(scratch)
+      :ok = Backend.mkdir_p(scratch)
 
       try do
         with {:ok, entries} <- hashed(expanded, scratch, files),
@@ -296,16 +282,11 @@ defmodule Lagrange.Storage.Repository.Merge do
           {:ok, commit}
         end
       after
-        File.rm_rf!(scratch)
+        Backend.rm_rf(scratch)
       end
     end
   end
 
-  # An empty file set is refused rather than built. Its tree is the empty tree,
-  # so the commit it would write says *this application has no files*, and the
-  # next merge would faithfully delete everything the last one wrote --
-  # a caller whose generation produced nothing deserves that as an error, not
-  # as a working tree.
   defp buildable(_root, files) when map_size(files) == 0, do: {:error, :nothing_to_build}
 
   defp buildable(root, files) do
@@ -321,16 +302,14 @@ defmodule Lagrange.Storage.Repository.Merge do
     end
   end
 
-  # ⚠️ Contents reach `hash-object` through a file, not `--stdin`: `System.cmd/3`
-  # gives a command no stdin.
-  #
-  # The file sits inside `.git`, where no `.gitattributes` applies, so a
-  # project's clean filter cannot rewrite generated contents.
+  # ⚠️ Contents reach `hash-object` through a file, not `--stdin`:
+  # `System.cmd/3` gives a command no stdin. Inside `.git` no `.gitattributes`
+  # clean filter applies.
   defp hashed(root, scratch, files) do
     blob = Path.join(scratch, "blob")
 
     Enum.reduce_while(files, {:ok, []}, fn {path, contents}, {:ok, entries} ->
-      File.write!(blob, contents)
+      :ok = Backend.write(blob, contents)
 
       case Repository.git(root, ["hash-object", "-w", "--", blob]) do
         {:ok, output} -> {:cont, {:ok, [{path, String.trim(output)} | entries]}}
@@ -367,9 +346,6 @@ defmodule Lagrange.Storage.Repository.Merge do
     ["--cacheinfo", "#{@generated_mode},#{sha},#{path}"]
   end
 
-  # The identity is passed as `-c` rather than in `GIT_AUTHOR_*`, so this reads
-  # the same as `commit_args/3` and the same rule holds: nothing is written into
-  # the repository's config.
   defp commit_tree(root, tree, parent, message, %Author{} = author) do
     args =
       Repository.identity(author) ++

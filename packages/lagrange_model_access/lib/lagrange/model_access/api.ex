@@ -60,6 +60,9 @@ defmodule Lagrange.ModelAccess.Api do
       (`model-access/FR-077`).
     * `:tool_grant` -- a grant token: its platform tools are offered and its
       egress confinement applies to every tool command.
+    * `:mcp_servers` -- `{name, route}` of each declared server: its tools are
+      offered as `mcp__<name>__<tool>` and called through its route
+      (`model-access/FR-073`).
     * `:on_event` -- as `Lagrange.ModelAccess.Cli.invoke/3`.
   """
   @impl true
@@ -126,7 +129,7 @@ defmodule Lagrange.ModelAccess.Api do
       tools: tools,
       token: token,
       system: system,
-      place: place(paths, token),
+      place: place(paths, token || Keyword.get(opts, :mcp_servers, []) != []),
       storage_path: paths.storage_path,
       session_id: session_id,
       messages: history ++ user_messages(prompt),
@@ -141,7 +144,7 @@ defmodule Lagrange.ModelAccess.Api do
       halt: nil
     }
 
-    # Held until the provider first answers: a key it refuses leaves no line.
+    # ⚠️ Held until the provider first answers: a key it refuses leaves no line.
     init = %{
       "type" => "system",
       "subtype" => "init",
@@ -252,12 +255,13 @@ defmodule Lagrange.ModelAccess.Api do
   defp run_tools(state, calls) do
     place = state.place
     token = state.token
+    servers = Keyword.get(state.opts, :mcp_servers, [])
     ref = make_ref()
 
     call =
       background(fn ->
         Enum.map(calls, fn tool ->
-          {content, error?} = Tools.call(tool.name, tool.input, place, token)
+          {content, error?} = Tools.call(tool.name, tool.input, place, token, servers)
 
           %{
             "type" => "tool_result",
@@ -287,7 +291,7 @@ defmodule Lagrange.ModelAccess.Api do
     end
   end
 
-  # The work runs in a linked process that always exits normally, so a crash
+  # ⚠️ The work runs in a linked process that always exits normally, so a crash
   # there is a result here and this process's death still ends it.
   defp background(fun) do
     parent = self()

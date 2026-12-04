@@ -6,7 +6,7 @@ platform's one outside-call path, `Lagrange.Http.request/3`
 (`packages/lagrange_kernel/lib/lagrange/http.ex:29-38`), logs nothing but a
 size warning and redacts nothing. Redaction exists four times, each for one
 caller: `Lagrange.Mailer.UnisenderGo.Credential.redact/1`
-(`mailer/unisender_go/credential.ex:86-94`), the engine's recording deny
+(`mailer/unisender_go/credential.ex:85-93`), the engine's recording deny
 list (`lagrange_engine/.../executor/recording/secrets.ex`), model access's
 CLI tail (`lagrange_model_access/.../cli/redact.ex`) and hosting's publish
 redaction. A product that talks to outside providers writes its own log

@@ -3,7 +3,10 @@ defmodule Lagrange.Loop.WasteTest do
   # session of the loop accounts' transcripts changed in the last day, with the
   # change and task of its task run, adds none for a session it knows, and
   # `metrics --waste` prints the 10 sessions that weigh most.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case,
+    async: false,
+    reason:
+      "changes the process working directory and captures the standard error of the whole VM"
 
   import Lagrange.Loop.WasteFixtures
 
@@ -12,7 +15,7 @@ defmodule Lagrange.Loop.WasteTest do
 
   @now ~U[2026-11-29 03:00:00Z]
 
-  defp events(kind \\ "waste"), do: Ash.read!(Event) |> Enum.filter(&(&1.kind == kind))
+  defp waste_events(kind \\ "waste"), do: Ash.read!(Event) |> Enum.filter(&(&1.kind == kind))
 
   defp said do
     receive do
@@ -61,7 +64,7 @@ defmodule Lagrange.Loop.WasteTest do
     assert pass.drafts == []
     assert pass.recorded |> Enum.map(& &1["session"]) |> Enum.sort() == ["s-branch", "s-run"]
 
-    by = Map.new(events(), &{&1.data["session"], &1})
+    by = Map.new(waste_events(), &{&1.data["session"], &1})
     assert by["s-run"].change == "from-run"
     assert by["s-run"].task == "2.3"
     assert by["s-run"].data["rounds"] == 3
@@ -78,12 +81,12 @@ defmodule Lagrange.Loop.WasteTest do
     path = transcript!(ctx.homes, "dev1", "s1", 2, at: DateTime.add(@now, -60))
     assert [_] = Waste.run(ctx.root, ctx.homes, now: @now).recorded
     assert [] = Waste.run(ctx.root, ctx.homes, now: @now).recorded
-    assert length(events()) == 1
+    assert length(waste_events()) == 1
 
     transcript!(ctx.homes, "dev1", "s1", 4, at: DateTime.add(@now, -30))
     assert File.exists?(path)
     assert [%{"rounds" => 4}] = Waste.run(ctx.root, ctx.homes, now: @now).recorded
-    assert length(events()) == 2
+    assert length(waste_events()) == 2
 
     assert [%{"rounds" => 4, "session" => "s1"}] = Waste.rows(DateTime.add(@now, -86_400 * 30))
   end
@@ -110,7 +113,7 @@ defmodule Lagrange.Loop.WasteTest do
     assert %{recorded: [], drafts: []} =
              Waste.run(ctx.root, Path.join(ctx.homes, "none"), now: @now)
 
-    assert events() == []
+    assert waste_events() == []
   end
 
   @tag scenario: "coding-loop/FR-1667/S4"

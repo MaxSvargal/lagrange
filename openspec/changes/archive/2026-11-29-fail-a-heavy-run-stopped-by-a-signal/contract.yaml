@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: gates/FR-077/S1
+    test: test/gatehouse/heavy_run/stopped_run_test.exs
+    app: gatehouse
+  - id: gates/FR-077/S2
+    test: test/gatehouse/heavy_run/stopped_run_test.exs
+    app: gatehouse

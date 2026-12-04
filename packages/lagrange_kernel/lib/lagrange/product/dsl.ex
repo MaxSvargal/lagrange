@@ -63,6 +63,16 @@ defmodule Lagrange.Product.Dsl do
         type: {:one_of, [:open, :invitation]},
         default: :open,
         doc: "`:invitation` admits only a person a pending invitation names."
+      ],
+      address_limit: [
+        type: :keyword_list,
+        keys: [
+          attempts: [type: :pos_integer, required: true],
+          minutes: [type: {:in, 1..60}, required: true]
+        ],
+        doc:
+          "Sign-in attempts one address takes within `minutes` (at most 60), in place of " <>
+            "the platform's 50 an hour (`accounts/FR-082`)."
       ]
     ]
   }

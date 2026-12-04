@@ -45,8 +45,6 @@ defmodule Lagrange.Resource.TenantIsolation do
           | {:unreadable, [finding()]}
           | :none
 
-  # The row's tenant column, under either name, and the context key the
-  # caller's scope supplies.
   @tenant_attributes [:tenant_id, :tenant_ref]
   @tenant_attribute :tenant_id
 
@@ -119,8 +117,6 @@ defmodule Lagrange.Resource.TenantIsolation do
     |> Ash.Policy.Info.policies()
     |> Enum.flat_map(fn policy -> policy.policies || [] end)
   rescue
-    # A resource with no authorizer has no policies: `:none`, and the
-    # verifier decides what that means.
     _ -> []
   end
 
@@ -154,8 +150,6 @@ defmodule Lagrange.Resource.TenantIsolation do
     end
   end
 
-  # Ash's own checks are known and none isolates on a tenant. Any other check
-  # module is opaque, so it is named rather than assumed either way.
   defp built_in?(module) do
     module |> Atom.to_string() |> String.starts_with?("Elixir.Ash.")
   end
@@ -205,8 +199,6 @@ defmodule Lagrange.Resource.TenantIsolation do
 
   defp ref_form(path, name), do: Enum.join(path ++ [name], ".")
 
-  # An expression naming the tenant in an unrecognised shape: about the
-  # tenant, but what it does cannot be established here.
   defp unreadable_if_tenant(expression) do
     form = inspect(expression)
 

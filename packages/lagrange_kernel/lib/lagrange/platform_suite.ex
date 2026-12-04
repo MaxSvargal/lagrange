@@ -61,7 +61,7 @@ defmodule Lagrange.Platform.Suite do
 
     [
       repos: Enum.uniq([repo | Keyword.get(opts, :repos, [])]),
-      template: Keyword.get(opts, :template, Template.files()),
+      template: Keyword.get(opts, :template, Lagrange.Platform.Release.template_files()),
       build: build,
       storage: Keyword.get(opts, :storage, storage(hooks[:storage])),
       reaper: Keyword.get(opts, :reaper, hooks[:reaper]),

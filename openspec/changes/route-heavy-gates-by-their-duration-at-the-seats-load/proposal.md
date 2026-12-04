@@ -4,13 +4,13 @@ A heavy gate goes to the seat with the lowest expected finish time
 (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:1-14`,
 `testing/FR-1347`). The run's own part of that time is the seat's duration
 for the kind: the median of its last five green runs
-(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:259-277`). Each run's
+(`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:255-273`). Each run's
 row already carries the highest load it saw
 (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:196-205`), but the
 median ignores it, so a seat that ran its last five gates at load 10 promises
 those times at load 50. And the queue admits another heavy run whenever a
 seat is free and the load is under the ceiling
-(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:750-779`), whatever
+(`packages/gatehouse/lib/gatehouse/heavy_run/queue.ex:741-770`), whatever
 that run does to the lanes already running.
 
 MEASURED 2026-11-23, the same RESHER tree's prepush test lanes summed 8767 s
@@ -24,7 +24,7 @@ one made the whole gate slower than running them in turn. design.md,
 
 ## What Changes
 
-- **`testing/FR-1500`: a seat's duration is read at its current load.** The
+- **`testing/FR-1529`: a seat's duration is read at its current load.** The
   duration a seat reports for a kind is the median of its last green runs
   whose load per CPU lay in the same band as the seat's load now (bands under
   0.5, 0.5 to 1, 1 to 1.5, 1.5 and over). With fewer than three runs in that
@@ -32,7 +32,7 @@ one made the whole gate slower than running them in turn. design.md,
   `testing/FR-1361` (now over theirs). The report and the route line name the
   band and the sample count, so the route sends the run to the seat whose
   recorded time at its load is lowest.
-- **`testing/FR-1501`: a seat stops admitting more heavy runs when its lanes
+- **`testing/FR-1530`: a seat stops admitting more heavy runs when its lanes
   slow past a bound.** Each run's row records its median test lane time and
   how many heavy runs the seat held when it started. The queue does not admit
   a third or later concurrent heavy run while the median lane time of the
@@ -44,10 +44,10 @@ one made the whole gate slower than running them in turn. design.md,
 
 - Load per core after a refusal: approved
   `compare-both-seats-load-per-core-before-a-refused-gate-falls-back`
-  (`coding-loop/FR-755`, branch `draft/route-178-1122`).
+  (`coding-loop/FR-1503`, branch `draft/route-178-1122`).
 - One seat count for every ticket: approved
   `admit-every-heavy-ticket-on-the-recorded-seat-count`
-  (`testing/FR-1490`, same branch). FR-1501 works within that count.
+  (`testing/FR-1526`, same branch). FR-1530 works within that count.
 - A seat's own estimate for `mix precommit` and ties against a borrowed
   figure: approved `stop-the-route-fallbacks-a-ready-seat-does-not-need`
   (`coding-loop/FR-772`, branch `draft/perf-platform-1123`).
@@ -66,7 +66,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-1500` and `testing/FR-1501` (added). They extend
+- `testing`: `testing/FR-1529` and `testing/FR-1530` (added). They extend
   `testing/FR-1347` and `testing/FR-1348` without modifying them.
 
 ## Impact

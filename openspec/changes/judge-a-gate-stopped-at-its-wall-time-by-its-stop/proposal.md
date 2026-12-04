@@ -11,18 +11,18 @@ those lines as its tail, and the orchestrator answered "retry unchanged".
 
 The code that does this:
 
-- `packages/lagrange_loop/lib/lagrange/loop/gate.ex:329` (`parse/2`) and
-  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:386` (`unnamed/1`): an
+- `packages/lagrange_loop/lib/lagrange/loop/gate.ex:437` (`parse/2`) and
+  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:494` (`unnamed/1`): an
   output with no step line and no gatehouse summary line ends
   `environment: :harness`, whatever its exit status; exit 124 has no case in
-  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:428` (`environment/4`).
-- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2225` (`machine/2`)
+  `packages/lagrange_loop/lib/lagrange/loop/gate.ex:536` (`environment/4`).
+- `packages/lagrange_loop/lib/lagrange/loop/runner.ex:2356` (`machine/2`)
   writes the harness ask from the output's last lines, so the ask showed the
   shutdown noise and not the stop line or the 65 failed tests.
-- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:500`
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:610`
   prints `lane-gate: seat N of REPO ran over its wall time of S s; stopped`
   and exits 124.
-- `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:268` (`duration/3`)
+- `packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:285` (`duration/3`)
   takes the median of green rows only, so a run stopped at its wall time never
   enters the history and the next route predicts 219 s again.
 

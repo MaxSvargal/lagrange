@@ -2,33 +2,12 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   @moduledoc """
   Starts one environment's sandbox because a request arrived for it.
 
-  ## Why the start is a job and not the plug's own work
+  A job, not the plug's own work: `Lagrange.Hosting.Lifecycle.start_sandbox/2` polls
+  for reachability for up to 30 s, and the plug must answer at once.
 
-  the product's cold-start plug must answer immediately, and the start
-  cannot: `Lagrange.Hosting.Lifecycle.start_sandbox/2` polls for
-  reachability for up to 30 s inside the caller's process. A request that waited
-  for it would hold a web connection for half a minute to deliver a page whose
-  entire content is "come back shortly".
-
-  ## ⚠️ Oban's uniqueness is the herd control, and it is the only one that works
-
-  A hostname that wakes gets requested by a browser, its favicon, its
-  stylesheets and whatever else the page pulls -- N requests within a few
-  milliseconds, all seeing `:stopped`, all wanting to start the same sandbox.
-
-  A check-then-act in the plug ("is it already `:starting`?") does not stop
-  that: every one of those requests reads the state before any of them has
-  changed it. Uniqueness has to be enforced where the requests actually
-  serialize, which is Postgres. `unique` below makes the second and subsequent
-  inserts return the existing job, so N requests produce **one** start -- the
-  spec scenario "concurrent requests while the state is `:starting` produce one
-  start and N identical 503s", enforced by a unique index rather than by
-  timing.
-
-  The window is `period: :infinity` over the `:incomplete` states, so
-  uniqueness lasts exactly as long as the job does: a start that is queued or
-  running deduplicates, and one that has completed or been discarded does not
-  block the next cold start of the same environment an hour later.
+  ⚠️ Oban's uniqueness is the herd control: N requests for one waking hostname make
+  one start. `unique` is `period: :infinity` over the `:incomplete` states, so it
+  lasts exactly as long as the job.
   """
   @moduledoc tier: :public
   use Oban.Worker,
@@ -38,10 +17,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
       period: :infinity,
       fields: [:worker, :args],
       keys: [:environment_id, :owed, :visitor],
-      # `:incomplete` rather than the four states written out. Oban warns that
-      # a hand-written list omits `:suspended` -- and a suspended start is
-      # exactly a start still owed, so a second insert must join it rather than
-      # queue a duplicate.
+      # ⚠️ `:incomplete`, not a hand-written list, which omits `:suspended`.
       states: :incomplete
     ]
 
@@ -50,6 +26,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   alias Lagrange.Hosting.Interface
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.StartGate
+  alias Lagrange.Hosting.Wakes
 
   require Ash.Query
   require Logger
@@ -113,8 +90,10 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
     |> then(fn query ->
       if mechanism, do: Ash.Query.filter(query, mechanism == ^mechanism), else: query
     end)
-    |> Ash.read!(authorize?: false)
+    |> read_failed()
   end
+
+  defp read_failed(query), do: Ash.read!(query, authorize?: false)
 
   # A release before `sandbox/FR-302` filed a refused host capability as the
   # tenant's `:resource_cap`; only its detail still says what happened.
@@ -126,7 +105,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
       state == :failed and failure_reason == :resource_cap and
         contains(failure_detail, "capability_unavailable")
     )
-    |> Ash.read!(authorize?: false)
+    |> read_failed()
     |> Enum.map(fn record ->
       Ash.update(record, %{reason: :mechanism_error, detail: record.failure_detail},
         action: :mark_failed,
@@ -200,8 +179,12 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
   defp pinned_elsewhere?(_job), do: false
 
   defp start(environment_id, args, job) do
+    wake = Wakes.from_job(job)
+
     result =
-      GatewayBackend.start_sandbox(environment_id, application_start: {:queue, job.priority})
+      GatewayBackend.start_sandbox(environment_id,
+        application_start: {:queue, job.priority, wake}
+      )
 
     # ⚠️ After every start, not only one that worked: a success moved the
     # sandbox to a new port the edge must dial now, and a failure left a dead
@@ -210,6 +193,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
 
     case result do
       {:ok, _state} ->
+        Wakes.sandbox_running(environment_id, wake)
         relaunch_neighbours(environment_id)
         :ok
 
@@ -229,10 +213,6 @@ defmodule Lagrange.Hosting.Workers.ColdStartWorker do
     end
   end
 
-  # A start with attempts left goes back to `starting` and errors so Oban
-  # retries it; one without is `:ok`: `Lifecycle` already recorded the
-  # failure, and an error would block waking the environment for the unique
-  # window.
   defp settle_failure(environment_id, reason, args, job) do
     case Interface.sandbox_for_environment(environment_id) do
       {:ok, record} -> settle(record, reason, Map.get(args, "owed", false), job)

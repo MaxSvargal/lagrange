@@ -29,6 +29,10 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.AdminListsTe
 
   defp row_for(html, name), do: Enum.find(rows(html), &(&1 =~ name))
 
+  defp member_rows(view),
+    do:
+      view |> render() |> then(&Regex.scan(~r/id="members-[^"]+"/, &1)) |> length() |> Kernel.-(1)
+
   defp reads_of(tenant_id) do
     AuditEvent
     |> Ash.Query.filter(tenant_id == ^tenant_id and action == "read")
@@ -75,6 +79,28 @@ defmodule Lagrange.Promoted.ManageTenantsFromTheAdmin.ManageTenants.AdminListsTe
 
       assert row_for(html, house.name) =~ "Platform"
       refute row_for(html, customer.name) =~ "Platform"
+    end
+  end
+
+  describe "admin-console/FR-059" do
+    @tag subject: "LagrangeAdminWeb.TenantLive.Page/a-tenant-s-members-come-a-page-at-a-time"
+    @tag given: [:tenant, :operator]
+    test "a tenant with 21 members shows 20, then the 21st, then no more button", %{
+      conn: conn,
+      tenant: tenant
+    } do
+      for _ <- 1..21 do
+        {member, _password} = Generators.Accounts.confirmed_user()
+        Generators.Accounts.membership(member, tenant)
+      end
+
+      {:ok, view, _html} = live(conn, "/tenants/#{tenant.id}")
+      assert member_rows(view) == 20
+      assert has_element?(view, "#members button[phx-click=more]")
+
+      view |> element("#members button[phx-click=more]") |> render_click()
+      assert member_rows(view) == 21
+      refute has_element?(view, "#members button[phx-click=more]")
     end
   end
 

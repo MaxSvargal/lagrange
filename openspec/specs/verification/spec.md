@@ -1978,6 +1978,105 @@ content gives.
 - **WHEN** a second run scans every file, its file reads traced
 - **THEN** it reads the edited and the untracked file only, and its results equal those of a run with an empty cache
 
+### Requirement: `verification/FR-1427` — a moved test or a deleted duplicate is no weakening
+
+The `Gatehouse.SourceRules.TestIntegrity` rule SHALL read the whole diff, not each path alone. A `test "name"` header removed from one test file and added to another SHALL take its assertions with it: the removed assertion lines of the first that no identical added line of another file paid SHALL be paid by as many added lines of the second, and neither file SHALL then be a weakened or rewritten one. A deleted test file SHALL be accepted when every `@tag subject:` or `@tag scenario:` key it held is held by a test file the tree still has after the diff, and the step SHALL name that file. An assertion removed with no new home, and a deleted test with a key no other file holds, SHALL be refused as before.
+
+#### Scenario: a whole test moved with its assertions reworded {#verification/FR-1427/S1}
+- **WHEN** an agent's diff moves a `test` and its four assertion lines to a new file with the assertions reworded, and no `lib/` file changes
+- **THEN** the step finds nothing
+
+#### Scenario: a test moved with fewer assertions {#verification/FR-1427/S2}
+- **WHEN** an agent's diff moves a `test` to a new file and the new file holds fewer assertion lines than the test lost
+- **THEN** the step blocks and names the file and the lines that have no home
+
+#### Scenario: a deleted duplicate whose scenario another file holds {#verification/FR-1427/S3}
+- **WHEN** an agent's diff deletes a test file whose `@tag scenario:` key another test file holds
+- **THEN** the step finds nothing and names the file that holds the key
+
+#### Scenario: a deleted test whose scenario no file holds {#verification/FR-1427/S4}
+- **WHEN** an agent's diff deletes a test file whose `@tag scenario:` key no other test file holds
+- **THEN** the step blocks and names the deleted file
+
+### Requirement: `verification/FR-1428` — a test file loads no path of a change that will move
+
+`mix gatehouse.openspec.archive_ready CHANGE` SHALL give a reason for each line of a test or support file outside the change's directory that holds a path under `openspec/changes/CHANGE/` with `__DIR__` or `../` before it, naming the file and the line and saying to move the loaded file to `test/support`. `mix openspec.check` SHALL report each such line whose change is not an open change, archived or missing.
+
+#### Scenario: a test loads a file of the change {#verification/FR-1428/S1}
+- **WHEN** `archive_ready` runs on a change whose contract support file a test loads with `Code.require_file(..., __DIR__)`
+- **THEN** it refuses and names the test file and line and `test/support`
+
+#### Scenario: a test loads a file of a change that moved {#verification/FR-1428/S2}
+- **WHEN** a test file loads a path under `openspec/changes/X/` and no open change X exists
+- **THEN** `mix openspec.check` reports the file and line
+
+### Requirement: `verification/FR-1395` - approval derives a missing proposed contract
+
+When `mix gatehouse.openspec.approve` approves a change that has tasks and no
+`proposed/contract.yaml`, it SHALL first write one with `status: draft`, the
+change's level, version 1, empty `requires` and `resources`, and one scenario
+per scenario id in the change's spec deltas, whose test path and app it reads
+from the Verify line of the task that names that scenario. It SHALL print the
+file it wrote. A scenario that no Verify line places SHALL be named with its
+id in the refusal, and the change SHALL stay unapproved with the derived file
+in place.
+
+#### Scenario: a change with placeable scenarios is approved {#verification/FR-1395/S1}
+- **GIVEN** a draft with tasks, no `proposed/contract.yaml`, two scenarios, and a task whose Verify line runs `packages/demo/test/demo_test.exs`
+- **WHEN** `mix gatehouse.openspec.approve` runs on it
+- **THEN** it is approved, and its contract lists both scenario ids with test `test/demo_test.exs` and app `demo`
+
+#### Scenario: an unplaced scenario is named {#verification/FR-1395/S2}
+- **GIVEN** the same draft where one scenario is named by no task
+- **WHEN** `mix gatehouse.openspec.approve` runs on it
+- **THEN** it is not approved, the refusal names that scenario's id, and the derived file holds the other scenario
+
+### Requirement: `verification/FR-1351` - reds are reported by cause, false reds apart
+
+`mix gatehouse.metrics` SHALL report the red gate runs of the window by cause, each counted once in this order: `lost` and `environment` and `overload` by the run's class (`coding-loop/FR-354`) or its steps' status; `flaky` when every failed step has a `step_flake` on the same tree; `drift` when the same gate passed on the same tree before with a different `env` (`testing/FR-1387`); `defect` otherwise. It SHALL report flaky and overload together as false reds, and their share of all reds.
+
+#### Scenario: a red on a known-green tree with a new toolchain is drift {#verification/FR-1351/S1}
+- **GIVEN** gate `prepush` green on tree `t` with env `e1`, then red on `t` with env `e2` and no `step_flake`
+- **WHEN** the metrics run
+- **THEN** the red counts as `drift`, not `defect`
+
+#### Scenario: a red that passes on rerun is a false red {#verification/FR-1351/S2}
+- **GIVEN** 10 reds in a week: 6 with no rerun, 3 followed by a `step_flake` on the same tree, and 1 of class `load`
+- **WHEN** the metrics run
+- **THEN** they read 6 `defect`, 3 `flaky`, 1 `overload` and false reds 4 of 10
+
+### Requirement: `verification/FR-1352` - a lane's setup is timed
+
+`mix gatehouse.lane.new` SHALL append a `lane_setup` event for the lane with the seconds it spent creating the worktree, copying `deps/` and `_build/`, and running the session hook, and their total, and whether the build it copied was warm. `mix gatehouse.metrics` SHALL report the median and 90th percentile of the total per week.
+
+#### Scenario: a new lane records each stage {#verification/FR-1352/S1}
+- **GIVEN** a fixture checkout with a built `_build/`
+- **WHEN** `mix gatehouse.lane.new l1` runs
+- **THEN** one `lane_setup` event names lane `l1`, holds the three stage seconds summing to its total, and `warm` true
+
+### Requirement: `verification/FR-1353` - task lines rewritten after a change started are counted
+
+The metrics SHALL count, per change, the task lines of its `tasks.md` whose text changed in a commit after the change's first `lane_started` event, ignoring a change to the checkbox alone, beside the SCR files counted by `verification/FR-1130`.
+
+#### Scenario: a ticked task is not a rewrite {#verification/FR-1353/S1}
+- **GIVEN** change `c` whose lane started, then a commit ticking task 1.1 and a commit changing the text of task 1.2
+- **WHEN** the metrics run
+- **THEN** `c` reads 1 task rewritten after start
+
+### Requirement: `verification/FR-1354` - tokens per landed task are reported by model
+
+The metrics SHALL report, for the window, the tokens and list-price USD of `agent_usage` events per model, and each model's tokens over the window's landed tasks of `verification/FR-1132`, with unpriced usage shown as in `FR-1132`. Landing SHALL append one `task_landed` event per task it lands on main, with its repository, change, task, landed commit and the change's approval time, and the metrics SHALL take the window's landed tasks from these events when any are present, and from the git history of main otherwise.
+
+#### Scenario: two models share one landed task {#verification/FR-1354/S1}
+- **GIVEN** a window with 4 landed tasks and usage of 400 000 tokens on `opus-5` and 100 000 on `sonnet-5`
+- **WHEN** the metrics run
+- **THEN** they read 100 000 tokens per landed task for `opus-5` and 25 000 for `sonnet-5`
+
+#### Scenario: landed tasks come from landing events {#verification/FR-1354/S2}
+- **GIVEN** no git history and a window with 3 `task_landed` events of change `c` and 300 000 `opus-5` tokens
+- **WHEN** the metrics run
+- **THEN** they read 3 landed tasks for `c` and 100 000 tokens per landed task for `opus-5`
+
 ### Requirement: `verification/FR-1339` — a product's web layer prints dates through the kit
 
 `Gatehouse.SourceRules.BespokeDate` SHALL report each line of code that calls `Calendar.strftime(` in the globs `source_rules: [bespoke_date: [sources:]]` names, by default each `*_web` app's `lib/` `.ex` and `.heex` files, naming `LagrangeWeb.Format.date/1` and `moment/1`. A moduledoc or a comment SHALL NOT be a finding.

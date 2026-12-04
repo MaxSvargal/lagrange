@@ -28,9 +28,7 @@ defmodule LagrangeAdminWeb.ContentSecurityPolicy do
     ])
   end
 
-  # Dev only: `Phoenix.LiveReloader` injects an iframe at
-  # `/phoenix/live_reload/frame` on the admin origin, so code reloading adds
-  # `'self'`.
+  # ⚠️ Dev only: `Phoenix.LiveReloader` injects an iframe on the admin origin.
   defp live_reload?(endpoint),
     do:
       endpoint.otp_app()

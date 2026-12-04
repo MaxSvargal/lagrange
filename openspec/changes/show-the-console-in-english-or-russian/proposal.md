@@ -38,14 +38,14 @@ catalogues (`./.gatehouse.exs:234`). An allowlist entry that covers no file
 holding Cyrillic is itself a finding
 (`packages/gatehouse/lib/gatehouse/text.ex:9`), so the entry must arrive
 with the catalogue. The repository's `gettext` gate step checks only
-`packages/*` (`ops/lib/gates.ex:827`), so the console's catalogue needs
+`packages/*` (`ops/lib/gates.ex:828`), so the console's catalogue needs
 its own check.
 
 The web kit already solves the same problem for products: one Gettext
 backend, a plug that decides the language, a session key that carries it
 into a LiveView (`packages/lagrange_web_kit/lib/lagrange_web/plugs/locale.ex:105`)
 and an `on_mount` hook that puts it into the LiveView process
-(`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:59`).
+(`packages/lagrange_web_kit/lib/lagrange_web/live/locale_hook.ex:38`).
 The console reuses that pattern, not the module: the kit's plug reads a
 signed-in person's stored language from the accounts, which the console
 does not have.
@@ -66,12 +66,11 @@ does not have.
   Russian month names, 24-hour time, a decimal comma, units spelled out
   ("12 minut" in ISO 9, not "12 min") and Russian plural forms through `ngettext`.
   The charts take their words and their language from the page.
-- **The console explains itself, in both languages.** Each page opens
-  with a short paragraph on what it shows and why it matters to the
-  business; each figure and chart has a one-sentence hint; each empty
-  state says in plain words why there is nothing and whether that is good.
-  The Russian is general literary Russian without loop jargon, by the
-  glossary in design.md.
+- **The console explains itself, in both languages.** Labels stay as
+  short as the prototype's; each figure and chart has a tooltip, shown on
+  hover and focus, that says in plain words what it means for a reader
+  who is not technical. The Russian is general literary Russian without
+  loop jargon, by the glossary in design.md.
 - **The Russian catalogue is the one Russian file in the console.** The
   `text: [allow:]` list in `.gatehouse.exs` gains exactly
   `apps/lagrange_console/priv/gettext/ru/LC_MESSAGES/*.po`; Cyrillic
@@ -82,7 +81,7 @@ does not have.
 - The sign-in, sign-out and operator enrollment pages and their flashes.
   They go by `drop-the-console-accounts-behind-the-host-basic-auth`
   (draft on `draft/consauth-1124`); `/enroll` is operator enrollment
-  (`apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`
+  (`lagrange@aacd5e92a:apps/lagrange_console/lib/lagrange_console_web/live/enroll_live.ex:3`
   sets an operator's password and TOTP), so it is not translated.
 - Other languages. The switch takes a closed set of two.
 - Translating data: machine, project, change, step, branch, account and

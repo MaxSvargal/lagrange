@@ -15,13 +15,14 @@ defmodule LagrangeHost.ToolchainLocaleTest do
     tasks =
       for %{"name" => "The host's locale is UTF-8" <> _} = task <-
             YamlElixir.read_all_from_file!(@main) |> List.flatten() do
-        if Map.has_key?(task, "ansible.builtin.lineinfile"),
-          do:
-            update_in(
-              task["ansible.builtin.lineinfile"],
-              &Map.merge(&1, %{"owner" => user(), "group" => group()})
-            ),
-          else: task
+        if task["ansible.builtin.lineinfile"] do
+          update_in(
+            task["ansible.builtin.lineinfile"],
+            &Map.merge(&1, %{"owner" => user(), "group" => group()})
+          )
+        else
+          task
+        end
       end
 
     File.write!(Path.join(dir, "tasks.json"), JSON.encode!(tasks))
@@ -69,6 +70,24 @@ defmodule LagrangeHost.ToolchainLocaleTest do
       assert {again, 0} = converge(dir, file)
       assert changed(again) == 0, again
     end
+  end
+
+  test "a symlinked locale file is written through and stays unchanged on the next converge",
+       %{tmp_dir: dir} do
+    target = Path.join(dir, "locale.conf")
+    File.write!(target, "LANG=C\n")
+    link = Path.join(dir, "locale")
+    File.ln_s!("locale.conf", link)
+    {:ok, %{mode: link_mode}} = File.lstat(link)
+
+    assert {out, 0} = converge(dir, link)
+    assert changed(out) == 1, out
+    assert File.read!(target) == "LANG=C.UTF-8\n"
+    assert {:ok, "locale.conf"} = File.read_link(link)
+    assert {:ok, %{mode: ^link_mode}} = File.lstat(link)
+
+    assert {again, 0} = converge(dir, link)
+    assert changed(again) == 0, again
   end
 
   test "a locale path that links to the locale file, as on Ubuntu 24.04, gets LANG=C.UTF-8 once and stays a link",

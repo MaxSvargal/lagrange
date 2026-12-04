@@ -5,34 +5,13 @@ defmodule Lagrange.Storage.Workspace.Session do
   One process per workspace, and the only caller of `Lagrange.Storage.Repository`'s
   writing functions.
 
-  ## What it is for
+  A materialization, a person's save and the agent in the container all write
+  a workspace, and git has one `index.lock`. A `Registry`-addressed process per
+  workspace, started on demand, turns that race into a queue.
 
-  Three writers touch a workspace: a materialization, a person's save, and the
-  agent working inside the container. Git has one index and one `index.lock`,
-  and the loser of a race for it does not get a retry -- it gets a corrupt
-  index, or a `.git/index.lock` left behind that makes every later write fail
-  until somebody deletes a file by hand. A `Registry`-addressed process per
-  workspace, started on demand by whichever writer arrives first, turns that
-  race into a queue.
-
-  ⚠️ Serialization is the feature: a save arriving during a materialization
-  waits, rather than landing in a half-written index.
-
-  ## Its central operation
-
-  `checkpoint/3`: if the working tree has anything uncommitted, commit it
-  attributed to the author given, and answer `:unchanged` when it does not.
-  Everything else here is the same function `Repository` already exposes, moved
-  behind the one process that may call it -- the domain logic stays with the
-  caller that owns it, and only the git invocation is serialized.
-
-  ## Lifetime
-
-  Started on demand and `:temporary`, like the host's workspace
-  watchers. It stops itself after `#{div(60_000, 1000)}` idle
-  seconds: it holds nothing a caller needs between calls, so an old session and
-  a fresh one are indistinguishable, and a platform serving many workspaces
-  should not keep a process per workspace it has finished with.
+  `checkpoint/3` commits anything uncommitted, attributed to the author given,
+  and answers `:unchanged` when there is nothing. It is `:temporary` and stops
+  itself after `#{div(60_000, 1000)}` idle seconds.
 
   ⚠️ The registry key is the expanded root, not an environment id: two ids
   for one path would race the same `index.lock`.
@@ -54,9 +33,7 @@ defmodule Lagrange.Storage.Workspace.Session do
 
   @checkpoint_message "Workspace checkpoint"
 
-  # One retry, and then the failure is reported. A file the container rewrites
-  # continuously would loop here forever, and *this file is being written right
-  # now* is worth saying rather than spinning on.
+  # ⚠️ One retry: a file the container rewrites continuously would loop forever.
   @capture_attempts 2
 
   @typedoc "Why a checkpoint could not read the workspace."
@@ -79,8 +56,6 @@ defmodule Lagrange.Storage.Workspace.Session do
              | {:file_not_written, String.t(), File.posix()}
              | {:save_failed, term()}
              | term()}
-
-  # -- Public API -----------------------------------------------------------
 
   @doc """
   Commits whatever is uncommitted in `root`, attributed to `author`.
@@ -230,9 +205,8 @@ defmodule Lagrange.Storage.Workspace.Session do
 
   defp via(root), do: {:via, Registry, {@registry, key(root)}}
 
-  # A session that is already stopping can win the `already_started` race and
-  # be gone by the time the call lands. One retry is enough: the second
-  # `start_child` cannot find the dead registration.
+  # ⚠️ A stopping session can win the `already_started` race and be gone when
+  # the call lands; the second `start_child` cannot find the dead registration.
   defp call(root, request, retry? \\ true) do
     with {:ok, pid} <- ensure_started(root) do
       GenServer.call(pid, request, @call_timeout)
@@ -252,8 +226,6 @@ defmodule Lagrange.Storage.Workspace.Session do
       {:error, reason} -> {:error, {:session_unavailable, reason}}
     end
   end
-
-  # -- Server ---------------------------------------------------------------
 
   @impl GenServer
   def init(opts) do
@@ -322,9 +294,6 @@ defmodule Lagrange.Storage.Workspace.Session do
 
   # ⚠️ A checkpoint inside a merge commits nothing: any commit there concludes
   # the merge, recording the conflict markers as its resolution.
-  #
-  # The state is named rather than `:unchanged`, since the tree is not clean.
-  # Only a person's save, through `commit/3`, concludes a merge.
   defp do_checkpoint(root, message, author, attempts_left \\ @capture_attempts) do
     if Repository.merging?(root) do
       {:merge_in_progress, Repository.conflicts(root)}
@@ -355,11 +324,8 @@ defmodule Lagrange.Storage.Workspace.Session do
     end
   end
 
-  # ⚠️ The container's bytes are checkpointed first, so the commit shown as
-  # the person's edit holds only the saved file.
-  #
-  # `{:merge_in_progress, _}` is not a refusal here: a person saving the file
-  # resolves the conflict. The watcher and the materializer refuse.
+  # ⚠️ The container's bytes are checkpointed first, so the person's commit holds
+  # only the saved file. A save inside a merge resolves it, so it is no refusal.
   defp do_save(root, path, source, author, message) do
     with :ok <- capture_prior_work(root),
          :ok <- put(root, path, source) do
@@ -380,26 +346,21 @@ defmodule Lagrange.Storage.Workspace.Session do
     end
   end
 
-  # Parent directories are created for a save into a new directory.
-  #
   # ⚠️ Whether the path may be written is decided before the call, by
   # `Lagrange.Storage.Confinement` and the caller's own workspace rules, never here.
   defp put(root, path, source) do
     absolute = Path.join(root, path)
 
-    with :ok <- File.mkdir_p(Path.dirname(absolute)),
-         :ok <- File.write(absolute, source) do
+    with :ok <- Lagrange.Storage.Backend.mkdir_p(Path.dirname(absolute)),
+         :ok <- Lagrange.Storage.Backend.write(absolute, source) do
       :ok
     else
       {:error, reason} -> {:error, {:file_not_written, path, reason}}
     end
   end
 
-  # ⚠️ A file the container wrote as another uid makes `git add --all .` fail
-  # with status 128 and names nothing a person can act on.
-  #
-  # So the paths are lifted out of git's output and a remedy is stated; a
-  # workspace can hold such a file whatever uid the container runs as.
+  # ⚠️ A file the container wrote as another uid fails `git add --all .` with
+  # status 128, so the paths are lifted out of git's output and a remedy stated.
   @path_denied ~r/^error: (?:open\("(?<open>[^"]+)"\)|cannot opendir '(?<dir>[^']+)'|unable to index file '(?<index>[^']+)').*Permission denied/m
 
   defp inaccessible({:git_failed, %{output: output}}) do
@@ -422,9 +383,6 @@ defmodule Lagrange.Storage.Workspace.Session do
       "sandbox image so the container writes as that uid (design.md D13)."
   end
 
-  # A host without `id` (see `Lagrange.Host`) still gets a usable sentence: the
-  # paths are the half of the remedy that names the problem, and the uid is the
-  # half that explains it.
   defp uid do
     case Lagrange.Host.uid() do
       {:ok, uid} -> uid
@@ -432,11 +390,8 @@ defmodule Lagrange.Storage.Workspace.Session do
     end
   end
 
-  # ⚠️ The container's writes are not serialized, so `git add --all .` can
-  # read a file mid-write and fail with *short read while indexing*.
-  #
-  # That is a capture taken early, not a failure: it is retried, and the next
-  # checkpoint commits the rest.
+  # ⚠️ The container's writes are not serialized, so `git add --all .` can fail
+  # with *short read while indexing*: retried, and the next checkpoint commits it.
   defp mid_write?({:git_failed, %{output: output}}) do
     String.contains?(output, "short read while indexing") or
       String.contains?(output, "failed to insert into database")

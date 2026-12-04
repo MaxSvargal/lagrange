@@ -36,9 +36,8 @@ defmodule LagrangeAdminWeb.EventGuard do
     end
   end
 
-  # The error's kind and where it was raised, never its message or the
-  # arguments on the stack: either can hold the socket, and the socket holds
-  # the operator's session token.
+  # ⚠️ The error's kind and location, never its message or stack arguments:
+  # either can hold the socket, which holds the operator's session token.
   @doc false
   def refuse(view, event, error, stacktrace, socket) do
     stacktrace =

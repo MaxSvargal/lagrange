@@ -2,8 +2,8 @@ defmodule Gatehouse.Ceiling do
   @moduledoc """
   Holds a test or gate VM under a memory ceiling (`verification/FR-1179`): one
   process samples `:erlang.memory(:total)` and, past the ceiling, prints the
-  ceiling, the total, what the VM runs and its largest processes to stderr,
-  then halts. In a test VM it also caps each new process's heap, with kill.
+  ceiling, the total, what the VM runs, its largest processes and those that
+  reference the most binary (`verification/FR-1584`) to stderr, then halts. In a test VM it also caps each new process's heap, with kill.
   """
   @moduledoc tier: :internal
 
@@ -38,7 +38,7 @@ defmodule Gatehouse.Ceiling do
 
   @doc "The ceiling in bytes: `GATEHOUSE_VM_CEILING` (MB), else `default/1` of this machine's RAM."
   def ceiling do
-    case Integer.parse(System.get_env("GATEHOUSE_VM_CEILING", "")) do
+    case Integer.parse(Gatehouse.Config.env("GATEHOUSE_VM_CEILING") || "") do
       {mb, ""} when mb > 0 -> mb * @mb
       _ -> default(Budget.total())
     end
@@ -75,7 +75,8 @@ defmodule Gatehouse.Ceiling do
     (GATEHOUSE_VM_CEILING); halting #{running()}
       processes #{mb(memory[:processes])} MB, binary #{mb(memory[:binary])} MB, \
     ets #{mb(memory[:ets])} MB
-      largest: #{largest()}\
+      largest: #{largest()}
+      held binary: #{held_binary(memory[:binary])}\
     """)
 
     System.halt(@status)
@@ -97,6 +98,25 @@ defmodule Gatehouse.Ceiling do
     |> Enum.sort(:desc)
     |> Enum.take(@largest)
     |> Enum.map_join("; ", fn {bytes, pid} -> "#{inspect(pid)} #{mb(bytes)} MB #{what(pid)}" end)
+  end
+
+  defp held_binary(binary) do
+    held =
+      Process.list()
+      |> Enum.flat_map(fn pid ->
+        case Process.info(pid, :binary) do
+          {:binary, [_ | _] = refs} -> [{Enum.sum_by(refs, &elem(&1, 1)), pid}]
+          _ -> []
+        end
+      end)
+      |> Enum.sort(:desc)
+      |> Enum.take(@largest)
+
+    entries =
+      Enum.map(held, fn {bytes, pid} -> "#{inspect(pid)} #{mb(bytes)} MB #{what(pid)}" end)
+
+    share = div(100 * Enum.sum_by(held, &elem(&1, 0)), max(binary, 1))
+    Enum.join(entries ++ ["top five reference #{share}% of binary"], "; ")
   end
 
   defp what(pid), do: labelled(pid) || registered(pid) || initial(pid)

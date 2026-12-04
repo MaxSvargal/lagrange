@@ -6,10 +6,10 @@ and idna bumps, plus the removal of `phoenix_test`,
 `phoenix_test_playwright`, `playwright_ex` and `unicode_util_compat`.
 `1504eba58` puts the first three back. Axonn's `mix.exs` prefers `test`
 for both `precommit` and `fix`. The `deps.unlock` check is a child `mix`
-started with no `MIX_ENV` (`packages/gatehouse/lib/gatehouse/steps.ex:423-429`). The fix sets `MIX_ENV`
-from the fixer (`packages/gatehouse/lib/gatehouse/gates.ex:1748-1762`). How the check and the fix each
+started with no `MIX_ENV` (`packages/gatehouse/lib/gatehouse/steps.ex:436-442`). The fix sets `MIX_ENV`
+from the fixer (`packages/gatehouse/lib/gatehouse/gates.ex:1785-1799`). How the check and the fix each
 pick an environment depends on how the task was started (`mix fix`, or
-`mix gatehouse.fix`, rerun by `in_gate_env/4` at `packages/gatehouse/lib/gatehouse/gates.ex:1694`), so
+`mix gatehouse.fix`, rerun by `in_gate_env/4` at `packages/gatehouse/lib/gatehouse/gates.ex:1734`), so
 they could disagree, and in the incident they did.
 
 ## Goals / Non-Goals
@@ -69,8 +69,8 @@ path, the merge, the template build and the daily advisory scan.
    cross-worktree lookup of `catch-landing-failures` (`testing/FR-1378`)
    is not needed for this.
 6. **No inherited `LAGRANGE_PATH` without a kit file, for a git-pinned
-   product.** `kit_export` (`gate-lib.sh:231`) and `CommitGate.kit/1`
-   (`commit_gate.ex:246`) unset the variable in that case. `in_gate_env/4`
+   product.** `kit_export` (`gate-lib.sh:235`) and `CommitGate.kit/1`
+   (`commit_gate.ex:291`) unset the variable in that case. `in_gate_env/4`
    applies the same condition: it reruns the task with
    `{"LAGRANGE_PATH", nil}` as it does for `MIX_ENV`. A product that pins
    by `path:` keeps the variable, since there it is the pin. The kit file
@@ -88,9 +88,9 @@ path, the merge, the template build and the daily advisory scan.
    Axonn's `merge_check` reads `GATEHOUSE_MERGE_RANGE`, falling back to its
    `origin/main..HEAD` range in `prepush`.
 8. **The template build fetches before it builds.** `mix_build/3`
-   (`database.ex:159-181`) runs `mix deps.get` with the same `env` before
+   (`lagrange_test_kit/database.ex:178-200`) runs `mix deps.get` with the same `env` before
    `mix args`. The call runs inside `ensure_template/3`'s advisory lock
-   (`database.ex:757-766`), so two suites never fetch into one `deps/`
+   (`lagrange_test_kit/database.ex:866-875`), so two suites never fetch into one `deps/`
    at once. A build runs only when the template is missing, so the fetch
    costs nothing on a warm run.
 9. **The preflight repairs version drift.** Its `deps` check
@@ -117,7 +117,7 @@ path, the merge, the template build and the daily advisory scan.
   (`packages/gatehouse/lib/gatehouse/steps.ex:40`, `:423`): extended with
   environments. No new step module.
 - `Gatehouse.Gates.fix/2`, `apply_fixes/2`, `in_gate_env/4`, `gate_env/2`
-  (`packages/gatehouse/lib/gatehouse/gates.ex:1657-1762`): the rerun of
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1701-1806`): the rerun of
   decision 2 and the environment rerun of decision 6.
 - `Gatehouse.Verdicts` (`packages/gatehouse/lib/gatehouse/verdicts.ex`):
   the record the ref guard reads; no new store.
@@ -135,12 +135,12 @@ path, the merge, the template build and the daily advisory scan.
 - `Gatehouse.Preflight` deps check: extended. Its gap and `environment:`
   line shapes are kept.
 - `LagrangeTestKit.Database.mix_build/3` and `ensure_template/3`'s lock.
-- `Gatehouse.DepsAudit` writer lookup (`deps_audit.ex:225`): the parent
+- `Gatehouse.DepsAudit` writer lookup (`deps_audit.ex:228`): the parent
   trial feeds the same fix text. `Gatehouse.Maintain`'s branch handling
   (`maintain.ex:44-60`, clean check and `switch -c`) is reused for `--bump`.
 - `loop_host` timer templates (`lagrange-green-full.timer.j2`): the
   pattern for the daily timer.
-- Axonn `Ops.Gates.Runs.merge_check/2` (`ops/lib/gates/runs.ex:219` in
+- Axonn `Ops.Gates.Runs.merge_check/2` (`ops/lib/gates/runs.ex:243` in
   Axonn): stays in the product and is listed under `merge:`.
 
 ## Risks / Trade-offs

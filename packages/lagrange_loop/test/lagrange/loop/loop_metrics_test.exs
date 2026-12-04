@@ -3,6 +3,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   # day, and a manual command counts as an intervention.
   # protects: coding-loop/FR-314 metrics counts refused starts and crashed loops.
   # protects: coding-loop/FR-484 metrics --by-change gives a row per change.
+  # protects: coding-loop/FR-562 metrics shows the seat's coding share and idle
+  # slot-minutes by one cause each.
   use Lagrange.Loop.Case, async: false
 
   alias Lagrange.Loop.{Inbox, Repo, Status}
@@ -126,7 +128,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   @tag scenario: "coding-loop/FR-314/S2"
   test "the printed line names both", %{dir: dir} do
     root = repo!(dir, %{})
-    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+    date = Date.utc_today()
+    today = DateTime.new!(date, ~T[00:00:01], "Etc/UTC")
     event!(root, "refused_start", today, %{"reasons" => ["no"]})
     event!(root, "refused_start", today, %{"reasons" => ["no"]})
     event!(root, "crashed", today, %{"reason" => "exit 1"})
@@ -134,8 +137,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
 
     File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "2"]) end)
     lines = said()
-    day = Date.to_iso8601(Date.utc_today())
-    before = Date.to_iso8601(Date.add(Date.utc_today(), -1))
+    day = Date.to_iso8601(date)
+    before = Date.to_iso8601(Date.add(date, -1))
 
     assert [line] = Enum.filter(lines, &String.starts_with?(&1, day))
     assert line =~ "refused 2  crashed 1"
@@ -154,7 +157,8 @@ defmodule Lagrange.Loop.LoopMetricsTest do
   @tag scenario: "coding-loop/FR-482/S3"
   test "a day's wait and batching against the targets", %{dir: dir} do
     root = repo!(dir, %{})
-    today = DateTime.new!(Date.utc_today(), ~T[00:00:01], "Etc/UTC")
+    date = Date.utc_today()
+    today = DateTime.new!(date, ~T[00:00:01], "Etc/UTC")
 
     for {wall, wait, calls, messages} <- [{10_000, 6000, 4, 4}, {30_000, 18_000, 6, 4}] do
       event!(root, "turn", today, %{
@@ -185,7 +189,7 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     File.cd!(root, fn -> Mix.Tasks.Lagrange.Loop.run(["metrics", "--days", "1"]) end)
 
     assert [line] =
-             Enum.filter(said(), &String.starts_with?(&1, Date.to_iso8601(Date.utc_today())))
+             Enum.filter(said(), &String.starts_with?(&1, Date.to_iso8601(date)))
 
     assert line =~ "wait 60.0%!  tools/msg 1.25!  cache/task 200000"
   end
@@ -250,5 +254,52 @@ defmodule Lagrange.Loop.LoopMetricsTest do
     assert [day, _total] = Status.health_metrics(root, 1, ~U[2026-11-10 12:00:00Z])
     assert {day["wait"], day["tools_per_message"], day["cache_per_task"]} == {nil, nil, nil}
     assert day["misses"] == []
+  end
+
+  @tag scenario: "coding-loop/FR-562/S1"
+  test "the seat's coding share and its idle minutes by cause", %{dir: dir} do
+    root = repo!(dir, %{})
+    start = ~U[2026-11-10 10:00:00Z]
+
+    for minute <- 0..59 do
+      idle =
+        Lagrange.Loop.Seat.idle(%{
+          lanes: 2,
+          running: 1,
+          parked: if(minute < 40, do: 0, else: 1),
+          waiting: []
+        })
+
+      Lagrange.Loop.Seat.record(root, %{
+        "seat" => "mac",
+        "at" => DateTime.to_iso8601(DateTime.add(start, minute * 60)),
+        "lanes" => 2,
+        "target" => 2,
+        "running" => 1,
+        "idle" => idle
+      })
+    end
+
+    assert [day, total] =
+             Lagrange.Loop.Seat.days(root, [~D[2026-11-10]], DateTime.add(start, 3600))
+
+    assert day["coding_share"] == 50
+    assert day["idle_minutes"] == %{"no_work" => 40, "ask" => 20}
+    assert day["idle_minutes"] |> Map.values() |> Enum.sum() == 60
+    assert total == day
+  end
+
+  test "a tick's idle slot counts under one cause, the first that applies" do
+    seat = %{lanes: 3, running: 1, parked: 0}
+
+    assert Lagrange.Loop.Seat.idle(Map.put(seat, :waiting, [])) == %{"no_work" => 2}
+
+    assert Lagrange.Loop.Seat.idle(
+             Map.put(seat, :waiting, [
+               "waiting on the claim held by the server's loop",
+               "waiting: the seat's target of 3 loops, narrowed from 5 under load",
+               "waiting on x, a draft"
+             ])
+           ) == %{"load" => 1, "dependency" => 1}
   end
 end

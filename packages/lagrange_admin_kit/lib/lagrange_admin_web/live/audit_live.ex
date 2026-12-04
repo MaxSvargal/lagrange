@@ -2,7 +2,7 @@ defmodule LagrangeAdminWeb.AuditLive do
   @moduledoc """
   `/audit`: every act by or on an operator, newest first, filterable by
   operator, tenant and action. Read-only; the log is append-only in the
-  database too. It is cross-tenant, so reading it leaves no audit entry.
+  database too. Opening it leaves a `read` entry of its own (`operators/FR-020`).
   """
   @moduledoc tier: :internal
   use LagrangeAdminWeb.LiveResource

@@ -4,51 +4,21 @@ defmodule Lagrange.Storage.Repository do
   @moduledoc """
   The one place in the platform that runs `git`.
 
-  A workspace is a git repository, and this module is the named set of
-  invocations that make it one. It is deliberately **not** an abstraction over
-  version control: a second backend would need a second merge algorithm, and the
-  merge is the only part of this that matters.
+  The availability check, `ensure/1` and `commit/3`, the off-tree
+  materialization build `build/4`, and `merge/2`, which lands it. Publishing:
+  `fetch_commit/3` moves one commit between two workspaces of one tenant root,
+  `publish_ref/3` lands it as the target's tree, and `count_since/2` counts a
+  workspace's commits since a published one.
 
-  ## What is here
-
-  The availability check, `ensure/1` and `commit/3`, the
-  off-tree materialization build `build/4`, and the one step that
-  lands it, `merge/2`. Publishing adds three:
-  `fetch_commit/3` moves one commit between two workspaces under the same
-  tenant root, `publish_ref/3` lands it as the target's tree, and
-  `count_since/2` counts a workspace's commits since a published one.
-
-  ## Every invocation runs with the host's git configuration switched off
-
-  `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` are pinned to `/dev/null` and
-  `GIT_CONFIG_NOSYSTEM` is set, so a `core.hooksPath`, a `merge.ours.driver` or
-  an `init.defaultBranch` in the operator's `~/.gitconfig` cannot change what
-  the platform does to a builder's workspace. `GIT_DIR`, `GIT_WORK_TREE` and
-  `GIT_INDEX_FILE` are unset for the same reason: the repository this module
-  acts on is the one named by `cd:`, never one the parent process was pointing
-  at.
-
-  Identity is passed per invocation as `-c user.name=… -c user.email=…` and is
-  never written into a repository's config, so a workspace holds no record
-  of whoever committed to it last.
-
-  ## And git runs only inside the configured storage root
+  ⚠️ Every invocation runs with the host's git configuration off:
+  `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` are pinned to `/dev/null`,
+  `GIT_CONFIG_NOSYSTEM` is set, and `GIT_DIR`, `GIT_WORK_TREE` and
+  `GIT_INDEX_FILE` are unset. Identity is passed per invocation as `-c`.
 
   Every entry point resolves its root through `Lagrange.Storage.Confinement`
-  against the configured root before a single argument reaches
-  git. A host with no configured root gets `:storage_root_not_configured` --
-  the same refusal `Filesystem.run_path/1` gives: a platform not told where
-  tenant files live must not pick somewhere.
-
-  ## The check runs at boot
-
-  A workspace materialized without history cannot be merged into later, so a
-  missing git is reported when the deployment starts.
-
-  ## The remedy is resolved without `PATH`
-
-  ⚠️ Git is missing precisely when `PATH` is untrustworthy, so `remedy/0`
-  probes package managers at absolute locations and reads `/etc/os-release`.
+  before an argument reaches git; with no configured root it answers
+  `:storage_root_not_configured`. A missing git is reported at boot, and
+  `remedy/0` probes package managers at absolute paths, never through `PATH`.
   """
   @moduledoc tier: :public
 
@@ -123,8 +93,7 @@ defmodule Lagrange.Storage.Repository do
     {"GIT_CONFIG_SYSTEM", "/dev/null"},
     {"GIT_CONFIG_NOSYSTEM", "1"},
     {"GIT_TERMINAL_PROMPT", "0"},
-    # git's messages are read by the code (`Session`'s denied-path rule), so they stay English
-    # whatever locale the host runs in.
+    # ⚠️ `Session` reads git's messages, so they stay English in any host locale.
     {"LC_ALL", "C"},
     {"LANGUAGE", nil},
     {"GIT_DIR", nil},
@@ -165,10 +134,6 @@ defmodule Lagrange.Storage.Repository do
     end
   end
 
-  # `diff --cached --quiet` answers through its exit status: 0 for an index
-  # equal to `HEAD`, 1 for anything staged. Any other status is git failing
-  # rather than answering, and is passed on as a failure rather than read as
-  # "nothing to commit".
   @doc false
   def staged(root) do
     case git(root, ["diff", "--cached", "--quiet"]) do
@@ -178,9 +143,8 @@ defmodule Lagrange.Storage.Repository do
     end
   end
 
-  # Per invocation, never into a repository config. `GIT_CONFIG_GLOBAL` and
-  # `GIT_CONFIG_SYSTEM` are already pinned to nothing, so a per-repo config
-  # would be the one place a stale identity could survive a rename.
+  # ⚠️ Per invocation, never into a repository config, where a stale identity
+  # would survive a rename.
   @doc false
   def identity(%Author{} = author) do
     ["-c", "user.name=" <> author.name, "-c", "user.email=" <> author.email]
@@ -194,7 +158,7 @@ defmodule Lagrange.Storage.Repository do
     with {:ok, storage_root} <- storage_root(),
          expanded = Path.expand(root),
          :ok <- Confinement.check_all(storage_root, [expanded]),
-         true <- File.dir?(expanded) do
+         true <- Lagrange.Storage.Backend.dir?(expanded) do
       {:ok, expanded}
     else
       false -> {:error, {:not_a_directory, Path.expand(root)}}
@@ -209,28 +173,33 @@ defmodule Lagrange.Storage.Repository do
     end
   end
 
-  # ⚠️ An override replaces its `@confining_env` entry rather than being
-  # appended: `System.cmd/3` does not define which duplicate wins.
+  # The workspace's home runs it (`sandbox/FR-1559`): `run_git/3` here or on its gateway.
   @doc false
   def git(root, args, env \\ []) do
-    environment =
-      Enum.reduce(@confining_env ++ env, Lagrange.Env.child(), fn {name, value}, acc ->
-        List.keystore(acc, name, 0, {name, value})
-      end)
-
-    case System.cmd("git", args, cd: root, env: environment, stderr_to_stdout: true) do
+    case Lagrange.Storage.Backend.git(root, args, @confining_env ++ env) do
       {output, 0} -> {:ok, output}
+      {:error, _reason} = error -> error
       {output, status} -> {:error, {:git_failed, %{args: args, status: status, output: output}}}
     end
   end
 
-  # Availability
+  # ⚠️ An override replaces its `@confining_env` entry rather than being
+  # appended: `System.cmd/3` does not define which duplicate wins.
+  @doc false
+  def run_git(root, args, env) do
+    environment =
+      Enum.reduce(env, Lagrange.Env.child(), fn {name, value}, acc ->
+        List.keystore(acc, name, 0, {name, value})
+      end)
+
+    System.cmd("git", args, cd: root, env: environment, stderr_to_stdout: true)
+  end
+
   defdelegate available?(), to: Availability
   defdelegate check_available(), to: Availability
   defdelegate remedy(), to: Availability
   defdelegate generic_remedy(), to: Availability
 
-  # Reads
   defdelegate status(root), to: Read
   defdelegate status(root, paths), to: Read
   defdelegate added_by(root, subject, path), to: Read
@@ -244,7 +213,6 @@ defmodule Lagrange.Storage.Repository do
   defdelegate person_paths(root), to: Read
   defdelegate show(root, id, path), to: Read
 
-  # Writes
   defdelegate ensure(root), to: Write
   defdelegate commit(root, message, author), to: Write
   defdelegate fetch_commit(root, source, sha), to: Write
@@ -255,7 +223,6 @@ defmodule Lagrange.Storage.Repository do
   defdelegate keep(root, ref), to: Write
   defdelegate revert_since(root, start, subject, author, opts \\ []), to: Write
 
-  # The generated line and merging it
   defdelegate materialized?(root), to: Merge
   defdelegate merge(root, author), to: Merge
   defdelegate merging?(root), to: Merge

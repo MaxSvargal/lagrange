@@ -364,7 +364,7 @@ defmodule LagrangeGen.Traits do
 
   defp member_change(app, entity) do
     if assignee?(entity) do
-      teams = Macro.camelize(to_string(app)) <> ".Accounts.Teams"
+      teams = inspect(Naming.names(app).accounts) <> ".Teams"
       "    change {LagrangeApp.Traits.Member, field: :assignee_id, teams: #{teams}}\n"
     end
   end

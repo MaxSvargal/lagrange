@@ -35,7 +35,9 @@ defmodule Lagrange.Loop.Log do
     end
   end
 
-  defp line(event) do
+  @doc "One event as a log line."
+  @spec line(map()) :: String.t()
+  def line(event) do
     data =
       event.data
       |> Map.drop(["note", "findings"])

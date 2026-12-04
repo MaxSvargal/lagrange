@@ -107,7 +107,7 @@ defmodule Gatehouse.HeavyHostSeatsTest do
 
     File.write!(
       Path.join(root, ".gatehouse.exs"),
-      ~s([handback: [host: "someone-else-#{me}@127.0.0.1", path: "/home/x/prepush/lagrange"]])
+      ~s([handback: [host: "someone-else-#{me}@main.example", path: "/home/x/prepush/lagrange"]])
     )
 
     assert [%{name: "someone-else-" <> _}, %{name: "check"}] = Remote.seats(root)

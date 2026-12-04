@@ -15,7 +15,7 @@ Measured 2026-11-22 12:10 MSK on the RESHER loop on dev1:
 ## What Changes
 
 - **Four host fault classes read as host parks** (`coding-loop/FR-809`). A park whose recorded reason is a gate refused for load, a gate timeout under overload, database connection exhaustion or no free seat reads as cause `host`, whether or not a load figure was recorded.
-- **Each class is counted on its own** (`coding-loop/FR-753`). The host item of `coding-loop/FR-716` names the classes and the count of each, so the steward sees which fault the host has.
+- **Each class is counted on its own** (`coding-loop/FR-1502`). The host item of `coding-loop/FR-716` names the classes and the count of each, so the steward sees which fault the host has.
 
 ## Non-Goals
 
@@ -27,4 +27,4 @@ Measured 2026-11-22 12:10 MSK on the RESHER loop on dev1:
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-809` and `FR-753`, the cause read of a park and the host item.
+- `coding-loop`: `coding-loop/FR-809` and `FR-1502`, the cause read of a park and the host item.

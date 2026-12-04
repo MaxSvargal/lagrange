@@ -26,12 +26,8 @@ defmodule Lagrange.Hosting.DataStore.Connection do
       username: role,
       password: secret,
       database: database,
-      # Without these, a refused connection surfaces as a **pool timeout**:
-      # `Postgrex` retries the rejected handshake in the background and the
-      # caller waits out `queue_target` before getting a `DBConnection.Error`
-      # that says the pool was busy. The conformance suite has to
-      # distinguish "the server refused this credential" from "the server was
-      # slow", and those two arrive identically otherwise.
+      # ⚠️ Without these a refused connection surfaces as a pool timeout, indistinguishable
+      # from a slow server.
       backoff_type: :stop,
       max_restarts: 0,
       queue_target: 500,
@@ -65,12 +61,8 @@ defmodule Lagrange.Hosting.DataStore.Connection do
     :ok
   end
 
-  # ⚠️ Every exit path closes the connection, the failing ones included.
-  #
-  # `close/1` stops the owner process `start_connection/1` spawns, which holds
-  # the `Postgrex` link; a path that returns without closing leaks both,
-  # accumulating one process and one backend per failed attempt. `after` also
-  # covers a raise.
+  # ⚠️ Every exit path closes the connection, the failing ones included: a path that
+  # returns without closing leaks the owner process and a backend per attempt.
   @doc false
   def with_connection(target, fun) do
     case connect(target) do
@@ -104,28 +96,24 @@ defmodule Lagrange.Hosting.DataStore.Connection do
 
   @doc false
   def start_connection(opts) do
-    # Run in a throwaway process rather than trapping exits in the caller.
-    #
-    # `Postgrex.start_link/1` links, and `backoff_type: :stop` (set by
-    # `connect_as/3`) makes a refused handshake terminate the connection
-    # process. Trapping exits in the caller would change the caller's
-    # semantics for the duration -- in a test process that means swallowing
-    # signals the test itself was waiting on.
-    #
-    # An owner process isolates both: it holds the link, survives or dies on
-    # its own, and reports the outcome as a message. A refused credential is
-    # then an answer rather than a crash.
+    # ⚠️ A throwaway owner process holds the `Postgrex` link, so the caller need not trap
+    # exits and a refused credential is an answer rather than a crash.
     caller = self()
 
     owner =
       spawn(fn ->
         Process.flag(:trap_exit, true)
-        send(caller, {:connection_result, self(), do_start_connection(opts)})
+        watch = Process.monitor(caller)
+        result = do_start_connection(opts)
+        send(caller, {:connection_result, self(), result})
 
-        # Stay alive: the connection is linked to this process, so exiting here
-        # would close the very connection just handed back.
+        # ⚠️ Stay alive: the connection is linked to this process, and exiting closes it.
         receive do
-          :close -> :ok
+          :close ->
+            :ok
+
+          {:DOWN, ^watch, :process, _caller, _reason} ->
+            with {:ok, conn} <- result, do: close(conn)
         end
       end)
 
@@ -147,16 +135,8 @@ defmodule Lagrange.Hosting.DataStore.Connection do
   defp do_start_connection(opts) do
     case Postgrex.start_link(opts) do
       {:ok, conn} ->
-        # `start_link/1` returns before the handshake, and with
-        # `backoff_type: :stop` (set by `connect_as/3`) a refused credential
-        # arrives as an EXIT from the connection process rather than as an error
-        # from the next query. The owner traps exits, so it lands here.
-        #
-        # The wait is bounded but not zero. The EXIT takes ~20ms, so `after 0`
-        # misses it every time and the `SELECT 1` below then blocks until the
-        # caller's timeout -- turning a clean, fast refusal into
-        # `:connection_timeout`, which is indistinguishable from the server
-        # being down. That distinction is the entire point of the grant checks.
+        # ⚠️ The wait is bounded but not zero: the refusal EXIT takes ~20ms, and `after 0`
+        # turns a clean refusal into `:connection_timeout`.
         receive do
           {:EXIT, ^conn, reason} -> {:error, refusal(reason)}
         after
@@ -168,18 +148,10 @@ defmodule Lagrange.Hosting.DataStore.Connection do
     end
   end
 
-  # PostgreSQL's own reason reaches the log but not this process: with
-  # `backoff_type: :stop` the connection dies as `:killed`, and the SQLSTATE is
-  # gone by the time the EXIT arrives. Normalised to `{:refused, reason}` so
-  # callers get a stable shape -- the grant checks need "refused" versus
-  # "connected", not the code.
   defp refusal({%Postgrex.Error{} = error, _stack}), do: error
   defp refusal(%Postgrex.Error{} = error), do: error
   defp refusal(reason), do: {:refused, reason}
 
-  # A no-op query, so that a credential problem is reported as a connection
-  # refusal rather than as a failure of whichever statement happened to run
-  # first.
   defp probe(conn) do
     case Postgrex.query(conn, "SELECT 1", []) do
       {:ok, _} ->

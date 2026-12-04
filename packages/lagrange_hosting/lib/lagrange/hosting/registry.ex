@@ -2,29 +2,14 @@ defmodule Lagrange.Hosting.Registry do
   @moduledoc """
   Resolves an environment's `target_stack` to a mechanism module.
 
-  A behaviour plus a configuration map, so adding a stack is a new module
-  and a new config entry rather than an edit to orchestration.
-  `Lagrange.Hosting.MechanismRegistryTest` asserts every configured module
-  exports every required callback, derived from the behaviour so the count
-  never goes stale.
+  `Lagrange.Hosting.MechanismRegistryTest` asserts every configured module exports
+  every required callback.
 
-  There is deliberately no default mechanism: a fallback would run tenant
-  code under an isolation model nobody chose, and it would do so silently,
-  since a working sandbox looks the same whichever mechanism produced it.
-  An unknown stack raises, naming the stack.
+  There is no default mechanism: an unknown stack raises, naming the stack.
 
   `config :lagrange_hosting, :sandbox_mechanisms` maps stack identifiers to mechanism
   names (`:beam`, `:gateway`, `:docker`) or modules, from `LAGRANGE_SANDBOX_MECHANISMS`
-  through the name table. Unset is `%{}`: nothing is registered,
-  including on macOS, where nothing can run tenant code.
-
-  Registration is environment-driven, not capability-driven: it says a
-  deployment intends to run a stack, while a mechanism's
-  `required_capabilities/0` says a host can enforce it and already refuses
-  to launch, naming the missing capability, when it cannot. A
-  capability-shaped map would replace that refusal with an unhelpful "no
-  mechanism is registered", and a probe would make what is registered
-  depend on machine state.
+  through the name table. Unset is `%{}`: nothing is registered.
 
   ⚠️ An empty registry refuses every sandbox, which at the log looks the
   same as a mechanism correctly refusing on a host that cannot confine.

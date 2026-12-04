@@ -2,7 +2,7 @@
 
 Each lane-gate seat on the check host keeps its own `deps` and `_build`
 from whatever tree it ran last
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:716`)
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:723`)
 and starts every run with `mix deps.get` (`lagrange-lane-gate:725`). The
 eight Lagrange seats take runs from lanes on different bases, and `main`
 moved 135 to 396 commits a day this week. So a seat often compiles most of
@@ -20,11 +20,11 @@ measurements are under design.md, `## Evidence`.
 
 ## What Changes
 
-- **`deployment/FR-552`:** the check host keeps one warm build of the
+- **`deployment/FR-1523`:** the check host keeps one warm build of the
   remote's `main` per repository (`deps` plus `_build/test`, repository
   apps included), refreshed at most every 30 minutes when `main` moved, and
   a seat whose build is older than that warm build starts the run from it.
-- **`deployment/FR-553`** (narrows the unconditional fetch of `deployment/FR-515`
+- **`deployment/FR-1524`** (narrows the unconditional fetch of `deployment/FR-515`
   in `lagrange-clone-prepare`, approved `prepare-every-loop-host-clone-the-same-way`):
   a seat runs `mix deps.get` only when the run's
   `mix.lock` differs from the one its `deps` were fetched for.
@@ -44,7 +44,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: `deployment/FR-552` and `deployment/FR-553` (added).
+- `deployment`: `deployment/FR-1523` and `deployment/FR-1524` (added).
 
 ## Impact
 

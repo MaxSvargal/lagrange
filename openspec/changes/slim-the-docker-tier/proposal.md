@@ -24,7 +24,7 @@ Three causes sit behind those figures, each readable in the tree:
   fresh build, and each converge installs the roles' packages again from
   an empty apt cache.
 - **Scenarios take turns one at a time.** Inside a run, `Gatehouse.HeavyRun.turn/2`
-  serializes every scenario on one loopback port (`heavy_run.ex:57` to `:59`), so
+  serializes every scenario on one loopback port (`heavy_run.ex:66` to `:68`), so
   the Docker VM's peak is the largest scenario whatever the machine has.
   A bigger machine waits as long as a small one.
 

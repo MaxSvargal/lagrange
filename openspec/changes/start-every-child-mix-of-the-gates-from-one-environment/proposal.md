@@ -5,19 +5,19 @@ its environment by hand at each one (MEASURED 2026-11-24 on `526adf831`).
 Which inherited `MIX_*` variables the child keeps is decided per site, and
 the sites disagree:
 
-- `packages/gatehouse/lib/gatehouse/commit_gate.ex:141` unsets
+- `packages/gatehouse/lib/gatehouse/commit_gate.ex:135` unsets
   `MIX_BUILD_PATH`, `MIX_BUILD_ROOT`, `MIX_LOCKFILE` and `MIX_EXS` and sets
   `MIX_DEPS_PATH`; `packages/gatehouse/lib/gatehouse/mutation/runner.ex:232`
-  and `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:375` do the
+  and `packages/gatehouse/lib/gatehouse/tests/reach_replay.ex:363` do the
   same with `false` for `nil`.
-- `packages/gatehouse/lib/gatehouse/handback.ex:230` and
-  `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:245` also
+- `packages/gatehouse/lib/gatehouse/handback.ex:229` and
+  `packages/gatehouse_openspec/lib/gatehouse/open_spec/warm.ex:242` also
   unset `MIX_DEPS_PATH`.
 - `packages/gatehouse/lib/gatehouse/usage_rules.ex:12` unsets only
   `MIX_BUILD_PATH`.
 - `packages/gatehouse/lib/gatehouse/tests/load.ex:109`,
-  `packages/gatehouse/lib/gatehouse/tests/time_budget.ex:185` and
-  `packages/gatehouse/lib/gatehouse/gates.ex:1729` set `MIX_ENV` and
+  `packages/gatehouse/lib/gatehouse/tests/time_budget.ex:183` and
+  `packages/gatehouse/lib/gatehouse/gates.ex:1724` set `MIX_ENV` and
   inherit every build variable of the caller.
 - `packages/gatehouse/lib/gatehouse/compile_connected.ex:32` sets both
   paths to the root's.
@@ -25,7 +25,7 @@ the sites disagree:
 The executable is found five ways: a bare `"mix"`,
 `System.find_executable("mix") || "mix"` (`base_refresh.ex:73`,
 `heavy_run/pull.ex:230`), `|| raise` (`mutation/runner.ex:259`), a shell
-`exec` (`tests/lanes.ex:1957`) and a setting (`packages/gatehouse/lib/gatehouse/seat.ex:233`,
+`exec` (`tests/lanes.ex:1957`) and a setting (`lagrange@a7591eb54:packages/gatehouse/lib/gatehouse/seat.ex:233`,
 `open_spec/warm.ex:175`).
 
 A child that inherits a caller's `MIX_BUILD_PATH` compiles into the

@@ -3,12 +3,8 @@ defmodule Lagrange.Hosting.Workers.InstallApplicationSecretsWorker do
   Rewrites a project's application env file in every workspace it has,
   after a secret is stored or removed.
 
-  The job carries the project, not the values: which environments and
-  which secrets is resolved when the job runs, by
-  `Lagrange.Hosting.ApplicationEnv.refresh/1`. A job snapshotting the values
-  at enqueue time would write back a secret removed before it ran, and
-  would put the plaintext into `oban_jobs.args`, a table nobody treats as
-  holding one.
+  The job carries the project, not the values: `Lagrange.Hosting.ApplicationEnv.refresh/1`
+  resolves them when it runs, and no plaintext reaches `oban_jobs.args`.
 
   A rewrite that fails is retried here; one that never succeeds still left
   the secret stored, and the next generation writes the file anyway.
@@ -17,8 +13,6 @@ defmodule Lagrange.Hosting.Workers.InstallApplicationSecretsWorker do
   use Oban.Worker,
     queue: :hosting_reconcile,
     max_attempts: 5,
-    # One pending rewrite per project is enough: whichever runs reads every
-    # value current at that moment.
     unique: [keys: [:project_ref], states: [:available, :scheduled], period: :infinity]
 
   alias Lagrange.Hosting.ApplicationEnv

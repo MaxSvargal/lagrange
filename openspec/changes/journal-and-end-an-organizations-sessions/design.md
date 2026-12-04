@@ -6,7 +6,7 @@ Facts read on `main` (c30956dd0):
 
 - `BoundSession` attributes: `tenant_id`, `jti`, `started_at`, `last_request_at` (`bound_session.ex:71-87`). `:record` accepts `[:user_id, :jti]`. `:close` takes a reason `one_of: [:idle, :password_changed]` (`:170`) and runs `EndSession`, which revokes the token, broadcasts `:disconnect` and emits `:ended`.
 - `:live` sorts by last request and keeps rows whose token is live (`LiveOnly`); it does not consult the idle limit.
-- `BoundSessions.bound/4` records the row (`bound_sessions.ex:54`). `[:binding, :established]` is emitted by the web kit's organization controller for a first binding and a re-binding, and a switch emits `:ended :switch` and `:switched` only (`organization_controller.ex:203-215`).
+- `BoundSessions.bound/4` records the row (`bound_sessions.ex:59`). `[:binding, :established]` is emitted by the web kit's organization controller for a first binding and a re-binding, and a switch emits `:ended :switch` and `:switched` only (`organization_controller.ex:203-215`).
 - `Telemetry`'s moduledoc: "No email address, password, token, JWT claim or session identifier reaches these functions" (`telemetry.ex:25`). `@ended_reasons` has no withdrawal (`:134`).
 - `Membership`'s `:withdraw` (`membership.ex:229`) records the audit subject, the join exclusion and a `:membership_withdrawn` broadcast that halts the person's open live pages bound to the organization; it touches no `BoundSession` row and emits no `:ended`.
 - `Lagrange.Accounts.Binding.verify/2` refuses a non-member with `:not_a_member` and emits no `:ended`.

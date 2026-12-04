@@ -23,7 +23,7 @@ orchestrator's):
 - Its run log ended at 04:19 +03 with two `SIGTERM received - shutting
   down` lines, after the precommit wall time of 3600 s
   (`lagrange_loop_lane_gate_max_seconds.precommit`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:146`)
+  `packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:155`)
   and near 03:14:20 plus 3600 s plus the grace of 300 s. No `ran over its
   wall time` line and no exit line were written.
 - Before that the run had rerun its failed tests alone. Its log says
@@ -38,17 +38,17 @@ Read on main `526adf831cb9`, and reproduced on 130.17.17.61 with two small
 bash scripts that copy the shapes, not the entry itself:
 
 - `cleanup`'s `trap - EXIT HUP INT TERM`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:469`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:571`)
   comes before its blocking steps. A copy with the same traps got ALRM, went
   into a 5 s cleanup, then got TERM: it died at once without writing its
   end line, and its background copier loop was still alive afterwards.
 - `stale`'s third test counts from `$lk/started`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:218`,
-  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:222`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:252`,
+  `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:256`),
   written at `take_seat`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:581`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:684`).
   The deadline counts from just before `systemd-run`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`),
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:863`),
   after the mirror fetch, the bundle fetch, the checkout and the clean.
   The unit's `RuntimeMaxSec` of the wall time plus the grace counts from
   the unit's start too. So the window in which another claim may SIGTERM the
@@ -56,7 +56,7 @@ bash scripts that copy the shapes, not the entry itself:
 - `set -o pipefail` with `trap '' PIPE`: `tail -c +1 big | head -c 10`
   exits 1 (`tail: error writing 'standard output': Broken pipe`), so
   `copy_log`'s `|| { : > "$gone_mark"; exit 1; }`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:266`)
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:300`)
   fires whenever the log grew between `wc -c` and `tail`. A busy test log
   grows all the time.
 

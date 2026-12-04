@@ -76,13 +76,18 @@
 - `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
-  containers takes `Gatehouse.HeavyRun.turn/2`.
+  containers takes `Gatehouse.HeavyRun.turn/2`. It answers `:cancelled`, the
+  work not done, once the push gate it runs in is red (`testing/FR-1123`); the
+  test fails on it, so it records no pass and the gate names it as not run.
 - Stop your own heavy run with `mix gatehouse.heavy cancel ID`, the id
   `enqueue` printed, queued or running (`testing/FR-1354`); never `pkill` or
   `killall` a run by name, which ends other sessions' runs too.
 - Holding the machine's turn, a run reads the Docker VM's free disk
   (`Gatehouse.HeavyRun.DockerDisk.free_bytes/0`) and refuses below
   `heavy_run: [docker_free_floor:]`, 3 GB by default; `0` turns it off.
+  Below the floor it first prunes stopped containers, the build cache and
+  dangling images and reads again (`testing/FR-1377`);
+  `heavy_run: [docker_reclaim: false]` refuses without pruning.
 - The seat's ceiling is compared with the five-minute load. A queued run the
   load keeps back with a seat free is aged after `heavy: [starve_after_s:]`,
   900 by default, and admitted over the ceiling at twice that
@@ -270,3 +275,6 @@
   `Gatehouse.Lessons.scrub/2`, `Gatehouse.Lessons.line/6`,
   `Gatehouse.Lessons.write/2` and `Gatehouse.Lessons.guard/2` read and
   append the rows of either file.
+- A rows file's declared row is tested over fixture files with
+  `Gatehouse.SourceRules.Declared.findings/3` (root, rows file, row name);
+  `Gatehouse.SourceRules.Declared.row/2` builds the rule one row declares.

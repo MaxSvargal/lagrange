@@ -82,7 +82,8 @@ def lagrange_caddyfile_refusal(text, wanted, path):
 
 def _strip(config, prefixes):
     if isinstance(config, dict):
-        return {key: _strip(value, prefixes) for key, value in config.items()}
+        stripped = {key: _strip(value, prefixes) for key, value in config.items()}
+        return {key: value for key, value in stripped.items() if value or not isinstance(value, (dict, list))}
     if isinstance(config, list):
         return [
             _strip(item, prefixes)

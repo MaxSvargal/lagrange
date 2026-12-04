@@ -24,14 +24,21 @@ defmodule Lagrange.Hosting.Extension do
       Hosting.RefusalCollector,
       Hosting.StartGate,
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
-      {Finch, name: Routing.CaddyFinch}
+      {Finch, name: Routing.CaddyFinch},
+      Hosting.GatewayAdoption
     ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
   end
 
-  # Docker lists only the containers stamped with its owner
-  # (`ExSandbox.Mechanism.Docker.owner/0`). The database is what records a
-  # sandbox, so two products, or one product's dev and test, on one daemon
-  # never reconcile each other's, and a product's slots share theirs.
+  @doc """
+  The release command the gateway step runs after a switch to a gateway that
+  passed its probe (`deployment/FR-225`): starts the gateway client at
+  `socket_path` and moves the platform's own running sandboxes to it. Answers
+  `Lagrange.Hosting.GatewayAdoption.run/2`'s report, whose `:summary` reads
+  `moved M of N`.
+  """
+  @spec adopt_gateway(String.t(), keyword()) :: Hosting.GatewayAdoption.report()
+  def adopt_gateway(socket_path, opts \\ []), do: Hosting.GatewayAdoption.run(socket_path, opts)
+
   defp own_docker_sandboxes do
     repo = Lagrange.Config.get_env(:lagrange_kernel, :repo).config()
     docker = Lagrange.Config.get_env(:ex_sandbox, :docker, [])
@@ -307,6 +314,39 @@ defmodule Lagrange.Hosting.Extension do
            parse: &(&1 == "true")
          ]
        ]},
+      {:lagrange_hosting, Hosting.Beam.Eviction,
+       [
+         evict_idle_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_IDLE_MS",
+           parse: &String.to_integer/1,
+           default: 600_000
+         ],
+         evict_production_idle_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_PRODUCTION_IDLE_MS",
+           parse: &String.to_integer/1,
+           default: 86_400_000
+         ],
+         evict_floor_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_EVICT_FLOOR_MS",
+           parse: &String.to_integer/1,
+           default: 300_000
+         ],
+         rewarm_spare_mb: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_REWARM_SPARE_MB",
+           parse: &String.to_integer/1,
+           default: 1024
+         ],
+         rewarm_visited_within_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_REWARM_VISITED_WITHIN_HOURS",
+           parse: &(String.to_integer(&1) * 3_600_000),
+           default: 86_400_000
+         ]
+       ]},
       {:lagrange_hosting, Hosting.Web.ColdStart,
        [
          hold_ms: [
@@ -314,6 +354,12 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_COLD_START_HOLD_MS",
            parse: &String.to_integer/1,
            default: 8_000
+         ],
+         webhook_hold_ms: [
+           type: :non_neg_integer,
+           variable: "LAGRANGE_COLD_START_WEBHOOK_HOLD_MS",
+           parse: &String.to_integer/1,
+           default: 25_000
          ],
          snapshot_max_bytes: [
            type: :non_neg_integer,

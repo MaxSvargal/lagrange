@@ -2,11 +2,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   @moduledoc """
   Bounds the rate of first-time certificate issuance.
 
-  Platform code, not proxy config: Caddy has no `on_demand_tls` interval or
-  burst options, so the `ask` endpoint is the only place a burst of
-  first-time issuance can be bounded. It is counter arithmetic against an ETS
-  table.
-
   Only first-time issuance is paced. A hostname that already holds a
   certificate bypasses this entirely, or a flood of unseen hostnames could
   refuse a live tenant's renewal. `seen` below is what distinguishes the two.
@@ -19,14 +14,10 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   retries stay paced. One confirmation per hostname runs at a time, so the
   probe's own handshake cannot start another.
 
-  The window is per-instance and in memory, deliberately: this bounds cost
-  against an external authority, not an authorization boundary (who may obtain
-  a certificate is enforced separately, in the database). A confirmation is
-  also kept as an `Lagrange.Hosting.Routing.IssuedHostname` (`routing/FR-057`) and loaded
-  into memory at start, and broadcast to every instance's pacing, so a restart,
-  a deploy or another node still lets a renewal through while the handshake
-  path reads no database. A paced refusal is a plain `403` with an empty body, like every other
-  refusal, so it is no enumeration oracle.
+  The window is per-instance and in memory. A confirmation is also kept as an
+  `Lagrange.Hosting.Routing.IssuedHostname` (`routing/FR-057`), loaded into memory at
+  start and broadcast to every instance's pacing. A paced refusal is a plain `403`
+  with an empty body.
 
   Admission is one atomic increment: `:ets.update_counter/4` against one
   counter per window, decided from the caller's own returned position so
@@ -73,10 +64,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     if ready?() do
       do_check(hostname, window_ms(), burst())
     else
-      # Not started (most unit tests, and any caller that has not put this in a
-      # supervision tree). Pacing is a cost control, not a security boundary, so
-      # its absence must not refuse traffic -- unlike `authorize_hostname/1`,
-      # where the fail-closed direction is the opposite one.
       :ok
     end
   end
@@ -113,8 +100,7 @@ defmodule Lagrange.Hosting.Routing.Pacing do
   end
 
   defp do_check(hostname, window_ms, burst) do
-    # Already issued: bypass entirely. This clause is the guard described in
-    # the moduledoc, and removing it turns the limiter into an outage.
+    # ⚠️ Already issued: bypass. Removing this clause turns the limiter into an outage.
     case :ets.lookup(@table, {:seen, hostname}) do
       [{key, touched}] ->
         now = window(window_ms)
@@ -153,10 +139,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     end
   end
 
-  # One counter for the whole instance rather than per-hostname: the bound that
-  # matters is the authority's account-wide rate, and a per-hostname counter
-  # would never trip -- each new hostname is its own first request.
-  #
   # ⚠️ Decided from this caller's own increment, never a count read back: the
   # returned value is the caller's position, and no two callers share one.
   defp admit(hostname, window, burst) do
@@ -171,10 +153,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     end
   end
 
-  # The window's ordinal since the epoch. Wall clock rather than monotonic: the
-  # bucket has to be the same on every process in this node, and a monotonic
-  # reading is only comparable against other readings from the same VM start --
-  # which these are, but the ordinal is also what a sweep and a human read.
   defp request_confirmation(hostname) do
     if confirm_issuance?(), do: GenServer.cast(__MODULE__, {:confirm, hostname})
   end
@@ -265,8 +243,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     ])
   end
 
-  # Our own proxy on loopback, so the chain is not verified: the question is
-  # whether it holds a certificate for this name, not whether to trust it.
   defp presents_certificate?(hostname) do
     {host, port} = @proxy_tls
     name = String.to_charlist(hostname)
@@ -297,8 +273,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     end
   end
 
-  # Off in `:test` only: a timer sweep would race a test asserting the sweep
-  # removed a window. Tests call `sweep/0` themselves.
   defp schedule(state) do
     if periodic?(), do: Process.send_after(self(), :sweep, window_ms())
     state
@@ -309,7 +283,6 @@ defmodule Lagrange.Hosting.Routing.Pacing do
     |> Keyword.get(:periodic_sweep?, true)
   end
 
-  # Off in `:test`: a probe would handshake with whatever proxy the machine runs.
   defp confirm_issuance? do
     Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])
     |> Keyword.get(:confirm_issuance?, true)

@@ -30,9 +30,6 @@ if Code.ensure_loaded?(Gatehouse.Check) do
       end
     end
 
-    # The libraries each dependency declares encapsulated, under its directory name.
-    # `env` gives an app's application env; a test passes its own instead of writing
-    # the global one.
     @doc false
     @spec declared((atom() -> keyword())) :: %{String.t() => [module()]}
     def declared(env \\ &app_env/1) do

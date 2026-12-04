@@ -144,18 +144,29 @@ defmodule Lagrange.Engine.Executor do
   identity for its invocation. `:live` calls `fun`; `:record` calls it and
   keeps the reply `codec` encodes, never failing the call over the store;
   `:replay` serves the recording through `replay:` (the codec's `decode/1`
-  by default) and never calls `fun`. A replay miss fails the run with
-  `:recording_missing` and stops the stage quietly.
+  by default) and never calls `fun`, keyed under the version of the
+  executor's recordings imported for the run, when it has any. A replay miss
+  fails the run with `:recording_missing` and stops the stage quietly.
   """
   @spec dispatch(Request.t(), (-> result), module(), keyword()) :: {result, call()}
         when result: term()
   def dispatch(%Request{} = request, fun, codec, opts \\ []) when is_function(fun, 0) do
-    request = %{request | ordinal: next_ordinal(request)}
+    request = recorded_version(%{request | ordinal: next_ordinal(request)})
     key = Request.key(request)
     serve = Keyword.get(opts, :replay, &codec.decode/1)
 
     call(request.mode, request, key, fun, {codec, serve})
   end
+
+  defp recorded_version(%Request{mode: :replay, run_id: run_id} = request)
+       when is_binary(run_id) do
+    case Recording.imported_version(request.tenant_id, run_id, request.executor_id) do
+      nil -> request
+      version -> %{request | version: version}
+    end
+  end
+
+  defp recorded_version(request), do: request
 
   defp call(:replay, request, key, _fun, {_codec, serve}) do
     case Recording.serve(request.tenant_id, key, request.run_id) do

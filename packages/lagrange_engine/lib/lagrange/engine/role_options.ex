@@ -46,6 +46,17 @@ defmodule Lagrange.Engine.RoleOptions do
       doc: "`:run` grants the role's stages every platform tool, run tools included."
     },
     %{
+      name: :mcp_servers,
+      concern: :tools,
+      requirement: "model-access/FR-073",
+      key: :servers,
+      type: {:custom, Lagrange.Engine.McpServer, :validate, []},
+      default: [],
+      doc:
+        "Modules implementing `Lagrange.Engine.McpServer`: the product's own MCP servers " <>
+          "the role's stages hold beside their grant, each started confined per invocation."
+    },
+    %{
       name: :measured_by,
       concern: :escalation,
       requirement: "engine/FR-428",
@@ -140,29 +151,32 @@ defmodule Lagrange.Engine.RoleOptions do
     }
   ]
 
+  @readers %{
+    subjects: {"Lagrange.Engine.Pipelines", :subjects, 1},
+    grants: {"Lagrange.Engine.StageTools", :granted, 2},
+    mcp_servers: {"Lagrange.Engine.StageTools", :servers, 2},
+    measured_by: {"Lagrange.Engine.Escalation", :check, 2},
+    judges: {"Lagrange.Engine.Escalation", :at_send_back, 4},
+    escalates_to: {"Lagrange.Engine.Escalation", :at_send_back, 4},
+    draft_keys: {"Lagrange.Engine.Pipeline", :escalate, 2},
+    continues_plan: {"Lagrange.Engine.Roles.Model", :continues_plan?, 1},
+    resumes_role_session: {"Lagrange.Engine.Roles.Model", :sent_back_from, 1},
+    prompt_sections: {"Lagrange.Engine.Roles.PromptSections", :with_items, 2},
+    suggests_profile: {"Lagrange.Engine.Profiles.Defaults", :for, 1},
+    droughts: {"Lagrange.Engine.Walls.Detect", :new, 1},
+    workspace: {"Lagrange.Engine.StageExecution", :execute, 2},
+    run_kind: {"Lagrange.Engine.Run.Kind", :expression, 2}
+  }
+
+  @reader_mfas Map.new(@readers, fn {name, {module, function, arity}} ->
+                 {name, {Module.concat([module]), function, arity}}
+               end)
+
   @doc "Every role option, in declaration order, with its reader: the host's `:readers` over the engine's."
   @spec all() :: [option()]
   def all do
-    readers = Map.merge(readers(), Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
+    readers = Map.merge(@reader_mfas, Lagrange.Config.get_env(:lagrange_engine, :readers, %{}))
     for option <- @options, do: Map.put(option, :reader, Map.get(readers, option.name))
-  end
-
-  defp readers do
-    %{
-      subjects: {Lagrange.Engine.Pipelines, :subjects, 1},
-      grants: {Lagrange.Engine.StageTools, :granted, 2},
-      measured_by: {Lagrange.Engine.Escalation, :check, 2},
-      judges: {Lagrange.Engine.Escalation, :at_send_back, 4},
-      escalates_to: {Lagrange.Engine.Escalation, :at_send_back, 4},
-      draft_keys: {Lagrange.Engine.Pipeline, :escalate, 2},
-      continues_plan: {Lagrange.Engine.Roles.Model, :continues_plan?, 1},
-      resumes_role_session: {Lagrange.Engine.Roles.Model, :sent_back_from, 1},
-      prompt_sections: {Lagrange.Engine.Roles.PromptSections, :with_items, 2},
-      suggests_profile: {Lagrange.Engine.Profiles.Defaults, :for, 1},
-      droughts: {Lagrange.Engine.Walls.Detect, :new, 1},
-      workspace: {Lagrange.Engine.StageExecution, :execute, 2},
-      run_kind: {Lagrange.Engine.Run.Kind, :expression, 2}
-    }
   end
 
   @doc "The concerns a role's model options are declared under."

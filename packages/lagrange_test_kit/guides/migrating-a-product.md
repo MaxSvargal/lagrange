@@ -56,7 +56,7 @@ The examples use `MyApp`; RESHER's names are in the table at the end.
    case of the product is needed for these.
 
 3. Name the tags that carry scenario ids, so `LagrangeTestKit.ScenarioReport`
-   reads the product's own tag (`testing/FR-1508`). A product that tags tests
+   reads the product's own tag (`testing/FR-1536`). A product that tags tests
    `@tag criterion: "billing/FR-012/S1"` lists both:
 
    ```elixir

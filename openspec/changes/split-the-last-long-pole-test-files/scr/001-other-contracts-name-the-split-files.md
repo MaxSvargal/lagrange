@@ -50,12 +50,12 @@ Contract
 
 > `testing/FR-1344/S1`, `S2`: `test/gatehouse/githooks_commit_gate_record_test.exs`;
 > `S3`: `test/gatehouse/githooks_commit_gate_standing_test.exs`;
-> `S4`, `S5`: `test/gatehouse/githooks_commit_gate_shadow_test.exs`
+> `S4`, `S5`: `test/gatehouse/githooks_commit_gate_tree_test.exs`
 >
-> `deployment/FR-251/S1` to `S3`: `test/host_probe_loop_ready_test.exs`;
-> `S4` to `S6`: `test/host_probe_loop_facilities_test.exs`
+> `deployment/FR-251/S1` to `S3`: `test/host_probe_loop_rows_test.exs`;
+> `S4` to `S6`: `test/host_probe_loop_accounts_test.exs`
 >
-> `deployment/FR-499/S1`, `S2` and `deployment/FR-566/S1`, `S2`: `test/host_probe_loop_items_test.exs`
+> `deployment/FR-499/S1`, `S2` and `deployment/FR-566/S1`, `S2`: `test/host_probe_loop_units_test.exs`
 >
 > `deployment/FR-284/S1`, `S2`: `test/loop_host_unit_restart_moved_test.exs`;
 > `S3`, `S4`: `test/loop_host_unit_restart_quiet_test.exs`

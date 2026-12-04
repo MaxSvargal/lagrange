@@ -36,6 +36,7 @@ defmodule Lagrange.Engine.Prompt do
   alias Lagrange.Engine.Prompt.Subject
   alias Lagrange.Engine.Prompt.Template
   alias Lagrange.Engine.Prompt.Versions
+  alias Lagrange.Engine.PromptSource
   alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Roles.PromptSections
 
@@ -86,7 +87,7 @@ defmodule Lagrange.Engine.Prompt do
   end
 
   defp preamble_assigns,
-    do: Pipelines.call(Pipelines.prompt_source(), :preamble_assigns, [], %{})
+    do: PromptSource.preamble_assigns(Pipelines.prompt_source())
 
   @doc """
   The warning a version earns when the tier it was tuned for is not the one

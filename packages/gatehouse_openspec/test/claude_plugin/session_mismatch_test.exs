@@ -43,7 +43,11 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.SessionMismatchTest do
     lock = :crypto.hash(:sha256, "%{}\n") |> Base.encode16(case: :lower)
     File.mkdir_p!(Path.join(checkout, "deps"))
     File.mkdir_p!(Path.join(checkout, "_build"))
-    File.write!(Path.join(checkout, "_build/gatehouse_prepared"), lock <> " test\n")
+
+    File.write!(
+      Path.join(checkout, "_build/gatehouse_prepared"),
+      lock <> " test deps.get,compile,gatehouse.githooks\n"
+    )
   end
 
   defp record!(dir) do

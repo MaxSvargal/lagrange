@@ -7,6 +7,8 @@ defmodule Lagrange.Engine.Observer do
   """
   @moduledoc tier: :extension
 
+  alias Lagrange.Engine.Pipelines
+
   @doc "The worker whose queue the product's method stages run on."
   @callback method_worker() :: module()
 
@@ -34,4 +36,23 @@ defmodule Lagrange.Engine.Observer do
                       map_node: 0,
                       live_registries: 0,
                       live_states: 2
+  @doc false
+  @spec method_worker(module() | nil) :: module() | nil
+  def method_worker(seam), do: Pipelines.call(seam, :method_worker, [], nil)
+
+  @doc false
+  @spec methods(module() | nil) :: [map()]
+  def methods(seam), do: Pipelines.call(seam, :methods, [], [])
+
+  @doc false
+  @spec map_node(module() | nil) :: map()
+  def map_node(seam), do: Pipelines.call(seam, :map_node, [], %{})
+
+  @doc false
+  @spec live_registries(module() | nil) :: [{atom(), atom(), atom()}]
+  def live_registries(seam), do: Pipelines.call(seam, :live_registries, [], [])
+
+  @doc false
+  @spec live_states(module() | nil, atom(), [String.t()]) :: map()
+  def live_states(seam, kind, keys), do: Pipelines.call(seam, :live_states, [kind, keys], %{})
 end

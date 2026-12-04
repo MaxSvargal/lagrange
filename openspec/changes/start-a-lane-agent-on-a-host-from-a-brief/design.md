@@ -22,7 +22,7 @@ MEASURED 2026-11-24 on 130.17.17.61 as dev2:
 
 ### D1. The prompt travels as a file on stdin
 
-`ssh HOST 'mkdir -p DIR && cat > DIR/prompt.md'` receives rules, blank line, brief on standard input. A prompt on the command line is limited by the host's argument size and shows in the process list. The start is a second ssh call: `nohup sh -c 'claude -p "$(cat DIR/prompt.md)" --model M > DIR/log 2>&1; echo $? > DIR/exit' < /dev/null > /dev/null 2>&1 & echo $!`, which returns the process id and lets the connection close. `DIR` is `~/.lagrange/lanes/NAME` on the host. The ssh executable is replaceable by `--ssh` (as `Lagrange.Loop.Gate.check/4` takes `:ssh`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:70`), so a test runs a recording script.
+`ssh HOST 'mkdir -p DIR && cat > DIR/prompt.md'` receives rules, blank line, brief on standard input. A prompt on the command line is limited by the host's argument size and shows in the process list. The start is a second ssh call: `nohup sh -c 'claude -p "$(cat DIR/prompt.md)" --model M > DIR/log 2>&1; echo $? > DIR/exit' < /dev/null > /dev/null 2>&1 & echo $!`, which returns the process id and lets the connection close. `DIR` is `~/.lagrange/lanes/NAME` on the host. The ssh executable is replaceable by `--ssh` (as `Lagrange.Loop.Gate.check/4` takes `:ssh`, `packages/lagrange_loop/lib/lagrange/loop/gate.ex:75`), so a test runs a recording script.
 
 ### D2. The rules file
 

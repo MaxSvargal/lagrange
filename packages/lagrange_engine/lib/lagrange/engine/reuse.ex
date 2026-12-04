@@ -14,6 +14,7 @@ defmodule Lagrange.Engine.Reuse do
   alias Lagrange.Engine.Digest
   alias Lagrange.Engine.Events
   alias Lagrange.Engine.Executor
+  alias Lagrange.Engine.Executor.Recording
   alias Lagrange.Engine.Key
   alias Lagrange.Engine.Pipeline
   alias Lagrange.Engine.Pipeline.Dsl
@@ -37,14 +38,16 @@ defmodule Lagrange.Engine.Reuse do
   @doc """
   The key of the stage `stage` describes in `run`, or `nil` when a component
   cannot be derived. `profiles` is a registry context already read for the
-  run; without one the registry is read here.
+  run; without one the registry is read here. A replay run's stage is keyed
+  under the executor version its imported recordings were made under
+  (`engine/FR-419/S4`).
   """
   @spec stage_key(Engine.Run.t(), stage_like(), Profiles.Context.t() | nil) :: Key.t() | nil
   def stage_key(run, stage, profiles \\ nil) do
     pipeline = Pipelines.for_run(run)
     step = {stage.role, Map.get(stage, :pass)}
     decl = Pipeline.stage_at(run, step)
-    identity = Executor.identity(pipeline, step)
+    identity = replayed_version(run, Executor.identity(pipeline, step))
 
     Key.stage(%{
       tenant_id: run.tenant_id,
@@ -68,6 +71,16 @@ defmodule Lagrange.Engine.Reuse do
 
       nil
   end
+
+  defp replayed_version(%{executor_mode: :replay, id: run_id, tenant_id: tenant_id}, identity)
+       when is_binary(run_id) do
+    case Recording.imported_version(tenant_id, run_id, identity.executor_id) do
+      nil -> identity
+      version -> %{identity | version: version}
+    end
+  end
+
+  defp replayed_version(_run, identity), do: identity
 
   @doc """
   What the stored artifacts say about `stage`: `:ineligible` when its

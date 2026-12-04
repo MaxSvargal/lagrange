@@ -124,6 +124,11 @@
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex" =>
       "polls a generated app this platform is running on loopback; it is a " <>
         "readiness gate, not a reference fetch, and no designer names its address",
+    "packages/lagrange_hosting/lib/lagrange/hosting/web/cold_start/forward.ex" =>
+      "forwards a held request to the sandbox this platform just woke, at the " <>
+        "address the edge dials (`sandbox/FR-348`); the sender gets the " <>
+        "application's own status, headers and body, which Lagrange.Http's " <>
+        "2xx-only answer drops",
     "packages/lagrange_kernel/lib/lagrange/http.ex" =>
       "the service seam: one timeout, one body cap and one error shape for " <>
         "every port's Http adapter",
@@ -271,6 +276,15 @@
     "packages/lagrange_observability/lib/lagrange/observability/partitions.ex" =>
       "creates, attaches and drops the day partitions of `observability_batches` " <>
         "and reads `pg_inherits`; DDL and the catalog have no Ash resource",
+    "packages/lagrange_observability/lib/lagrange/observability/events.ex" =>
+      "inserts a batch's events in one `unnest` statement with `ON CONFLICT DO NOTHING` " <>
+        "and counts the rows written; an Ash bulk create reports no skipped duplicate",
+    "packages/lagrange_kernel/lib/lagrange/outbox/changes/act_on_job.ex" =>
+      "finds a receipt's latest `Oban.Job` by its args to retry or cancel it; " <>
+        "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex" =>
+      "reads `schema_migrations` before a command acts (`coding-loop/FR-512`), " <>
+        "which `Ecto.Migrator` owns and no Ash resource does",
     "packages/lagrange_observability/lib/lagrange/observability/fold.ex" =>
       "marks a page of batches folded by id, inserts a late batch's marker with " <>
         "`ON CONFLICT DO NOTHING` on the partitioned table, whose upsert AshPostgres " <>
@@ -281,6 +295,9 @@
     "packages/lagrange_observability/lib/lagrange/observability/records.ex" =>
       "unnests the kept batches' payload records to filter event records by " <>
         "envelope kind and count records per name; no Ash query reads inside `jsonb_array_elements`",
+    "packages/lagrange_observability/lib/lagrange/observability/rollup_reporter.ex" =>
+      "one grouped count of funnel events per funnel, step and minute; no Ash " <>
+        "aggregate groups by an expression",
     "packages/lagrange_observability/lib/lagrange/observability/queue_depth.ex" =>
       "one grouped count of waiting `Oban.Job` rows per queue and state for the " <>
         "queue-depth poller; no Ash resource owns `oban_jobs`",
@@ -289,9 +306,18 @@
         "and the last error, with `Oban.retry_all_jobs/2`; no Ash resource owns `oban_jobs`",
     "packages/lagrange_kernel/lib/lagrange/platform_application.ex" =>
       "counts `available` `Oban.Job` rows per queue outside the running set at boot; " <>
+        "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_kernel/lib/lagrange/platform_job_keeper.ex" =>
+      "renews `attempted_at` of the executing `Oban.Job` rows this node runs; " <>
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/gateway_adoption.ex" =>
+      "a sandbox's mechanism counts as the moved gateway's by what the configured " <>
+        "registry resolves it to at run time; no column holds that",
+    "packages/lagrange_loop/lib/lagrange/loop/invariants.ex" =>
+      "a run's `repo_root` is a checkout path or a repository name; `Repository.name/1` " <>
+        "reads the name of a path, which no column holds",
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
@@ -324,6 +350,7 @@
     "packages/lagrange_host/lib/lagrange_host/published.ex",
     "packages/lagrange_site/lib/mix/tasks/lagrange_site.refresh_font_catalog.ex",
     "packages/lagrange_hosting/lib/lagrange/hosting/probe.ex",
+    "packages/lagrange_hosting/lib/lagrange/hosting/web/cold_start/forward.ex",
     "packages/lagrange_kernel/lib/lagrange/http.ex",
     "packages/lagrange_site/lib/lagrange_site/fetch.ex",
     "packages/lagrange_storage/lib/lagrange/storage/objects.ex",
@@ -339,6 +366,12 @@
   "no_runtime_atoms" => %{
     "packages/lagrange_engine/lib/lagrange/engine/flow/dsl/transformers/process_defaults.ex" =>
       "a DSL transformer: names a flow's pipeline after its module, at compile time",
+    "packages/lagrange_resource/lib/lagrange/resource/record_reference.ex" =>
+      "a DSL transformer's helper: names a reference's kind attribute after its role, at compile time",
+    "packages/lagrange_resource/lib/lagrange/resource/transformers/record_reference.ex" =>
+      "a DSL transformer: names a reference's id attribute after its role, at compile time",
+    "packages/lagrange_loop/lib/lagrange/loop/live_code.ex" =>
+      "loads the modules of the build by name at run start; loading names each module anyway",
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>
@@ -349,6 +382,8 @@
       "an upgrader: names modules the product's test helper spells, in a mix run",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/copies.ex" =>
+      "a gate tool: names modules the scanned product and packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph/contexts.ex" =>
@@ -471,6 +506,8 @@
     Lagrange.Engine.Telemetry,
     Lagrange.Metering.Workers.MeteringWriter,
     Lagrange.ModelAccess.Catalog,
+    Lagrange.ModelAccess.Cli.Fallback,
+    Lagrange.ModelAccess.Media,
     Lagrange.Resource.Secrets.Reveal,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
@@ -501,13 +538,17 @@
     "packages/gatehouse/test/gatehouse/raw_file_test.exs" =>
       "traces the node's file server to show a read sends it nothing, which no event can show",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
-      "traces the node's file server for the mix files a transform reads, which it emits nowhere"
+      "traces the node's file server for the mix files a transform reads, which it emits nowhere",
+    "packages/lagrange_loop/test/lagrange/loop/watch_read_parse_once_test.exs" =>
+      "traces the YAML parses of one read, a pure call that emits nothing"
   },
   "no_root_walk" => %{
     "packages/gatehouse/lib/gatehouse/brief/files.ex" =>
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/stale_dependents.ex" =>
+      "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
       "walks a fixture root that is no git checkout, where nothing lists it",
     "packages/gatehouse/lib/gatehouse/worktree_removal.ex" =>
@@ -530,6 +571,8 @@
       "links the other packages and the lock into a copy tree under its tmp_dir, and a copied build's `priv` to the sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1636`)",
     "ops/test/platform/platform_laws_billing_test.exs" =>
       "links the other packages and the lock into a copy tree under its tmp_dir, and a copied build's `priv` to the sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1636`)",
+    "packages/lagrange_host/test/toolchain_locale_test.exs" =>
+      "links a locale path to a sibling file in its own tmp dir, never an ancestor (`deployment/FR-485`)",
     "ops/test/gates/old_names_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/gatehouse/test/gatehouse/maintain_test.exs" =>
@@ -566,8 +609,12 @@
       "links a deployed slot to the release `host-health.sh` asks",
     "packages/lagrange_host/test/deploy_steps_test.exs" =>
       "links a host's previous release to a sibling release, as the host's does, never an ancestor",
+    "packages/lagrange_host/test/deploy_without_root_test.exs" =>
+      "links a host's previous and current releases to sibling releases, as the host's do, never an ancestor",
     "packages/lagrange_host/test/host_escrow_init_test.exs" =>
       "links a sibling repository to prove a key directory reached through it still counts as inside, never an ancestor",
+    "packages/lagrange_host/test/gateway_status_test.exs" =>
+      "links a host's current release to a sibling release and the gateway's `current` to a release name, never an ancestor",
     "packages/lagrange_host/test/host_health_script_test.exs" =>
       "links a host's current release and slots to sibling releases, never an ancestor",
     "packages/lagrange_host/test/lagrange_status_test.exs" =>
@@ -597,13 +644,31 @@
     "packages/lagrange_model_access/test/lagrange/model_access/toolchain_real_path_test.exs" =>
       "links a toolchain directory to a sibling, never an ancestor",
     "packages/lagrange_storage/test/lagrange/storage/confinement_test.exs" =>
-      "links out of a storage root to test confinement; no link targets an ancestor"
+      "links out of a storage root to test confinement; no link targets an ancestor",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/ready_test.exs" =>
+      "links a build's `priv` to a missing sibling path inside its own tmp dir, never an ancestor (`coding-loop/FR-833`)",
+    "packages/lagrange_host/test/host_converge_loop_probe_test.exs" =>
+      "links a timer unit to a sibling unit file in its own tmp dir, never an ancestor",
+    "packages/lagrange_host/test/loop_host_health_test.exs" =>
+      "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_host/test/loop_host_lane_gate_stray_test.exs" =>
+      "links a fake `/proc` entry's `cwd` to a sibling directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_host/test/toolchain_account_hex_test.exs" =>
+      "links a toolchain version to a sibling install in its own tmp dir, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/warm_package_seed_test.exs" =>
+      "links a built dependency's `priv` to a sibling deps directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs" =>
+      "links a worktree's `deps` to a sibling directory in its own tmp dir, never an ancestor"
   },
   "git_init_branch" => %{
     "packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs" =>
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
   "tmp_dir" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
+    "packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
     "packages/gatehouse/test/mix/tasks/gatehouse_install_phoenix_settings_test.exs" =>
@@ -623,7 +688,13 @@
     "packages/gatehouse/test/gatehouse/source_rules_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
     "packages/lagrange_kernel/test/lagrange/product/wiring_test.exs" =>
-      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)"
+      "builds its linked tree under the system temp directory and removes it on exit (`testing/FR-907`)",
+    "ops/test/support/orchestrator_live.ex" =>
+      "each `claude -p` session runs in a scratch product outside this repository, so it loads no CLAUDE.md of this checkout (`coding-loop/FR-122`)",
+    "ops/test/orchestrator_skill_live_test.exs" =>
+      "each `claude -p` session runs in a scratch product outside this repository, so it loads no CLAUDE.md of this checkout (`coding-loop/FR-122`)",
+    "packages/lagrange_host/test/loop_host_disk_keeper_test.exs" =>
+      "a unix socket path must stay short, so its run directory sits under the system temp directory and `on_exit` removes it"
   },
   "internet_host" => %{
     "packages/lagrange_hosting/test/support/gateway_wire_peer.ex" =>
@@ -633,7 +704,31 @@
     "packages/lagrange_gen/test/lagrange_gen/generated_app_gates_test.exs" =>
       "the generated-app gate graders write a sleeping test for the hygiene check to find",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
-      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)",
+    "packages/gatehouse/test/gatehouse/githooks_commit_gate_killed_test.exs" =>
+      "waits for the pid file the gate VM the hook started writes; an OS process emits no BEAM event",
+    "packages/gatehouse/test/gatehouse/heavy_aging_test.exs" =>
+      "waits for the runner, an OS process, to mark its ticket file kept back by the load",
+    "packages/gatehouse/test/gatehouse/heavy_away_test.exs" =>
+      "a queued run holds the seat a set time, so the holder's return must wait for its release (`testing/FR-1448`)",
+    "packages/gatehouse/test/gatehouse/heavy_one_order_test.exs" =>
+      "its fixture gate VMs retry their seat at a set interval, and it waits for a gate run's waiter file; an OS process emits no BEAM event",
+    "packages/gatehouse/test/support/commit_gate_fixture.exs" =>
+      "the stub gate VM it writes sleeps until the hook kills it",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/land_train_seed_test.exs" =>
+      "its stub mix run takes a set time, so two land runs overlap",
+    "packages/lagrange_host/test/loop_host_lane_gate_commit_test.exs" =>
+      "pushes after `lagrange-lane-gate`, a shell script, began waiting for the mirror; an OS process emits no BEAM event (`deployment/FR-1627`)",
+    "packages/lagrange_host/test/loop_host_lane_gate_load_wait_test.exs" =>
+      "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
+    "packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs" =>
+      "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
+    "packages/lagrange_host/test/loop_host_lane_gate_test.exs" =>
+      "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
+    "packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs" =>
+      "opens the alert after `Inbox.wait/3` began polling the store, which emits nothing (`coding-loop/FR-1617`)",
+    "packages/lagrange_loop/test/lagrange/loop/rehearsal_lease_test.exs" =>
+      "lets the keeper's renew timer fire inside the sandbox transaction, where a renewal emits nothing (`coding-loop/FR-378`)"
   },
   "support_require" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/name_migrations_test.exs" =>
@@ -671,7 +766,17 @@
       "waits for a confined child, its confiner and its loopback bridge to leave " <>
         "the process table; an OS process's death emits no BEAM event",
     "packages/gatehouse_openspec/test/claude_plugin/background_gate_test.exs" =>
-      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)"
+      "waits for the verdict a detached hook process appends to a file; no BEAM event exists (`testing/FR-1033`)",
+    "packages/gatehouse/test/gatehouse/heavy_one_order_test.exs" =>
+      "waits for a gate run's waiter file, written by an OS process that emits no BEAM event",
+    "packages/gatehouse/test/mix/tasks/gatehouse_heavy_running_line_test.exs" =>
+      "refutes a line on the output of `mix gatehouse.heavy`, an OS process, for a set window",
+    "packages/gatehouse/test/mix/tasks/gatehouse_quiet_test.exs" =>
+      "times `gatehouse.quiet wait`, which must hold until the shell run it follows ends",
+    "packages/lagrange_host/test/loop_host_lane_gate_load_wait_test.exs" =>
+      "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
+    "packages/lagrange_host/test/loop_host_lane_gate_queue_test.exs" =>
+      "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event"
   },
   "wall_clock" => %{
     "packages/lagrange_engine/lib/lagrange/engine/clock.ex" =>

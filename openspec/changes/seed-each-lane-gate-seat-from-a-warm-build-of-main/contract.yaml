@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-552/S1
+  - id: deployment/FR-1523/S1
     test: test/loop_host_lane_gate_seed_test.exs
     app: lagrange_host
-  - id: deployment/FR-552/S2
+  - id: deployment/FR-1523/S2
     test: test/loop_host_lane_gate_seed_test.exs
     app: lagrange_host
-  - id: deployment/FR-553/S1
+  - id: deployment/FR-1524/S1
     test: test/loop_host_lane_gate_test.exs
     app: lagrange_host
-  - id: deployment/FR-553/S2
+  - id: deployment/FR-1524/S2
     test: test/loop_host_lane_gate_test.exs
     app: lagrange_host

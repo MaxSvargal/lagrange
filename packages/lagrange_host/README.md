@@ -59,6 +59,14 @@ A product's production host, run from the product's own data:
   `--keep-going` sets 1 over the settings and is kept while the run waits in the heavy-run queue; a
   `--nightly` run always keeps going (`deployment/FR-257`).
 
+  The unit starts its first step once the host's 5-minute load is at or
+  under `PREPUSH_START_LOAD` (`lagrange_loop_prepush_start_load`; empty, the
+  default, reads the core count), and after `PREPUSH_START_WAIT` minutes
+  (`lagrange_loop_prepush_start_wait`, default 20) at the latest, with a
+  `waiting: load L over T` line a minute in its log. A load it cannot read
+  starts the run at once. The log holds `load start L` before the first step
+  and `load end L` after the last (`deployment/FR-395`).
+
   One prepush runs per repository and branch (`deployment/FR-393`): a start of
   another sha of a branch with a live run exits 2 and names that run, and
   `--supersede` cancels it first; a start of the sha already queued or
@@ -118,10 +126,32 @@ A deploy that fails, degrades or meets a health finding appends one `host` row t
 lessons journal when Gatehouse is loaded and the product commits `openspec/lessons.tsv`
 (`verification/FR-1014`).
 
-HEAD must be on `origin`'s default branch, fetched first, so the host never serves a
-commit that branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The
-default branch is `origin/HEAD`, else what `git ls-remote --symref origin HEAD` names. A
-checkout with no `origin` remote, and `--dry-run`, are not checked.
+The deploy remote is the git remote `deploy_remote` in `ops/host.exs` names, `origin` by
+default; a product whose trunk lives on a CI mirror sets `deploy_remote: "ci"`. HEAD must
+be on that remote's default branch, fetched first, so the host never serves a commit that
+branch lacks (`deployment/FR-312`); `--allow-unmerged` deploys it anyway. The default
+branch is `REMOTE/HEAD`, else what `git ls-remote --symref REMOTE HEAD` names. A checkout
+without the deploy remote, and `--dry-run`, are not checked.
+
+A deploy never drops what is live. Before the push it reads the serving commit from the
+host's `release` item; when HEAD lacks it, it fetches it from the deploy remote's
+`refs/deployed/<host>`, merges it into HEAD and deploys the merge, naming the merged
+commits (`deployment/FR-1942`). A conflict aborts the merge, leaves the checkout as it was
+and refuses, naming the files; a serving commit the remote does not hold is refused as
+unknown. `--replaces SHA`, naming the serving commit, deploys HEAD without it; any other
+`SHA` is refused. `--allow-unmerged` does not skip the merge, and a commit the serving one
+brings in does not count against the default branch check. After a cutover the deploy
+pushes the deployed commit to `refs/deployed/<host>` on the deploy remote, replacing it; a
+refused push fails the report while the release stays (`deployment/FR-1943`), and so does
+a checkout whose remotes lack the deploy remote, so every clone that deploys names the
+mirror the same way; a checkout with no remote at all publishes nothing. `<host>` is
+the inventory host name, `--host NAME` or the only platform host.
+
+The deploy ends with a `warn trunk` line naming the live commits the deploy remote's
+default branch lacks, and `mix host.status` reports the same item (`deployment/FR-1944`).
+The hotfix route is one command: deploy the hotfix branch with `--allow-unmerged`, then
+merge the commits that line names into the default branch. A trunk deploy before that merge
+still carries the hotfix, since the deploy merges what is live.
 
 The host half holds the deploy lock, so a second deploy is refused while one runs.
 The new slot's setup runs the product's boot checks first (`platform/FR-073`), so a

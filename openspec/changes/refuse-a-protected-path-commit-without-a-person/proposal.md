@@ -3,9 +3,9 @@
 The guard's own files are protected only by the tool hook, which reads
 regexes from `config/readonly_paths.txt` and sees only an agent's tool
 calls. In git nothing checks them: the `:readonly` step
-(`packages/gatehouse/lib/gatehouse/readonly.ex:24`) blocks only the agent
+(`packages/gatehouse/lib/gatehouse/readonly.ex:25`) blocks only the agent
 actor and reports for anyone else
-(`packages/gatehouse/lib/gatehouse/actor.ex:77`), and neither Lagrange's
+(`packages/gatehouse/lib/gatehouse/actor.ex:72`), and neither Lagrange's
 nor RESHER's `.gatehouse.exs` sets `readonly:`, so the step has nothing
 to check. A commit made through a shell, a script or a person's terminal
 can change `.gatehouse.exs`, `.claude/hooks/`, `.githooks/` or the list

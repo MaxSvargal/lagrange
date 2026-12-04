@@ -79,14 +79,9 @@ defmodule Gatehouse.Events.Compact do
       end)
 
     added = for {key, totals} <- Enum.sort(folded), do: Events.line(aggregate(key, totals))
-    body = IO.iodata_to_binary(added ++ kept)
-    temporary = "#{path}.#{System.unique_integer([:positive])}"
-    File.write!(temporary, body)
-
     {:ok, now} = File.read(path)
     tail = binary_part(now, byte_size(text), byte_size(now) - byte_size(text))
-    if tail != "", do: File.write!(temporary, tail, [:append])
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(path, [added, kept, tail])
   end
 
   defp old?(%{"kind" => kind, "at" => at}, cutoff) when kind not in ["aggregate", "exclude"] do

@@ -227,6 +227,7 @@ defmodule Lagrange.Accounts.InvitationTest do
       assert membership.tenant_id == ctx.tenant.id
     end
 
+    @tag scenario: "accounts/FR-078/S1"
     @tag subject: "Lagrange.Accounts/address-already-account-gains-membership"
     test "an address that already has an account gains a membership, not a second account", ctx do
       # `FR-014` in the form that can fail. Accepting has no path that creates

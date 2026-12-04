@@ -113,6 +113,15 @@ defmodule LagrangePayments.Providers.StripeTest do
       assert length(Fake.intents()) == 2
     end
 
+    test "an off-session charge is refunded at its payment intent", %{ref: ref} do
+      {:ok, %{method: method}} = Stripe.payment(ref)
+      charge = %{amount: 900, currency: "USD", description: "Pro"}
+      {:ok, intent} = Stripe.charge(method, charge, "sub-1-2")
+
+      assert {:ok, "re_" <> _} = Stripe.refund(intent, %{amount: 400, currency: "USD"}, "r-pi")
+      assert [%{"payment_intent" => ^intent, "amount" => 400}] = Fake.refunds()
+    end
+
     test "a refused card is declined and one the bank holds needs the customer", %{ref: ref} do
       {:ok, %{method: method}} = Stripe.payment(ref)
       charge = %{amount: 900, currency: "USD", description: "Pro"}

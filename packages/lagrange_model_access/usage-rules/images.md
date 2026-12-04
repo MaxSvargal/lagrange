@@ -50,7 +50,7 @@ end
 
 ```elixir
 {:ok, batch} = Images.batch("A lighthouse at dusk", 4, opts)
-Phoenix.PubSub.subscribe(Lagrange.ModelAccess.Config.pubsub(), Images.topic(project_id))
+Phoenix.PubSub.subscribe(Lagrange.ModelAccess.Config.pubsub(), Images.topic(tenant_id, project_id))
 ```
 
 - Each slot arrives on its own as
@@ -78,3 +78,30 @@ end
   an unrouted modality is absent: `Media.tools/0` leaves its tool out.
 - Pass `run:` and `stage:` from a run: the estimate is reserved first and settled from the provider's count.
 - A submitted job ends through its provider's webhook (`media_<provider>`) or the poller; the run gets the `:job` signal.
+
+## Choose a provider by the request's data
+
+```elixir
+config :lagrange_model_access, Lagrange.ModelAccess.Media,
+  routes: %{video: [{EuProvider, eu_opts}, {UsProvider, us_opts}]},
+  filter: MyProduct.MediaFilter
+
+defmodule MyProduct.MediaFilter do
+  @behaviour Lagrange.ModelAccess.Media.Filter
+
+  @personal_ok Application.compile_env(:my_product, :personal_media_providers, [])
+
+  @impl true
+  def permit?(provider_id, %{data_class: :personal}), do: provider_id in @personal_ok
+  def permit?(_provider_id, _facts), do: true
+end
+
+Media.request(:video, %{prompt: "A portrait"}, tenant_id: tenant_id, data_class: :personal)
+```
+
+- A route lists providers in order of preference; the first the filter allows takes the request.
+  None allowed reads as an unconfigured modality, and nothing is sent.
+- `permit?/2` answers from memory: it runs before every request. A raise refuses.
+- At boot and for `Media.tools/0` the facts hold only `:modality`; a provider refused there warns at boot.
+- Inputs reach a provider as URLs under an opaque key; the store needs a lifecycle rule expiring
+  `Lagrange.ModelAccess.ProviderInputs.outbound_prefix/0` within a day.

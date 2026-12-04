@@ -4,7 +4,7 @@ migrations =
        lagrange_engine/priv/repo lagrange_observability/priv/repo
        lagrange_kernel/dev/standalone lagrange_kernel/test/support),
     &Path.expand("../../../packages/#{&1}/migrations", __DIR__)
-  )
+  ) ++ [Path.expand("../priv/repo/migrations", __DIR__)]
 
 LagrangeTestKit.start_platform(
   product: LagrangeConsole.Product,

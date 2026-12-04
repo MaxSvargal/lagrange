@@ -186,7 +186,7 @@ views: `hosts check` for "can my loop run there", `platform check` for
   extended to write `platform.yml` and `hosts.yml`; no new task.
 - `Lagrange.Loop.Hosts` of `connect-the-orchestrator-to-its-loop-hosts`:
   reads the estate first (`coding-loop/FR-404/S5`).
-- `Gatehouse.Base.upstream/2` (`packages/gatehouse/lib/gatehouse/base.ex:276`):
+- `Gatehouse.Base.upstream/2` (`packages/gatehouse/lib/gatehouse/base.ex:271`):
   the `upstream:` row reads the same `@{upstream}`.
 - `mix host.logs` (`deployment/FR-251` family): the next step of a silent
   steward.

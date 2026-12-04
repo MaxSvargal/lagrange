@@ -133,6 +133,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
 
   # Signal 0 sends nothing: an unshielded kill(-1, 0) here signals no process either.
   @tag scenario: "deployment/FR-1690/S1"
+  @tag :linux_host
   test "the shield refuses kill(-1) and passes a kill of the own pid of the shell" do
     assert {_, 0} = System.cmd(@shield, ["--check"], stderr_to_stdout: true)
 
@@ -169,6 +170,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
   end
 
   @tag scenario: "deployment/FR-1690/S2"
+  @tag :linux_host
   test "the shield of the role is the default beside the entry", %{tmp_dir: dir} do
     conf(dir, "")
     assert {out, 0} = entry(dir, ["files:test/a_test.exs"])

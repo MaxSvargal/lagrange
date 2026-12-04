@@ -74,7 +74,7 @@ defmodule Lagrange.ModelAccess.Api.Provider.Anthropic do
   def unauthenticated?({:provider, %{"type" => "authentication_error"}}), do: true
   def unauthenticated?(_reason), do: false
 
-  # Req's `:transient` set plus the provider's overload. Req honours `retry-after`
+  # ⚠️ Req's `:transient` set plus the provider's overload. Req honours `retry-after`
   # on its own only for 429 and 503.
   defp transient(%Req.Response{status: 529} = response) do
     case Req.Response.get_retry_after(response) do

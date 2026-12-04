@@ -25,7 +25,7 @@ defmodule Gatehouse.BaseRefresh do
   """
   @spec behind(Path.t(), String.t(), keyword()) :: :ok | no_return()
   def behind(root, message, opts) do
-    case {System.get_env(@command_env, ""), count()} do
+    case {Gatehouse.Config.env(@command_env) || "", count()} do
       {"", _count} -> refuse!(message)
       {_command, count} when count >= @most -> refuse!(message)
       {command, count} -> refresh(root, command, count, message, opts)
@@ -95,7 +95,7 @@ defmodule Gatehouse.BaseRefresh do
   end
 
   defp count do
-    case Integer.parse(System.get_env(@count_env, "")) do
+    case Integer.parse(Gatehouse.Config.env(@count_env) || "") do
       {count, ""} when count > 0 -> count
       _ -> 0
     end

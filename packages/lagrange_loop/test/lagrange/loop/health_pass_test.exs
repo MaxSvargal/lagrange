@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.HealthPassTest do
   # first in `status`, and `Inbox.wait/3` returns when one opens. coding-loop/FR-1920
   # a beam that compiles or tests on the loop host while a seat of the check host
   # is free is `build:130`, a fallback `build:fallback:130`.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.{HealthPass, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
@@ -281,11 +281,9 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert Inbox.wait(ctx.root, 1, poll_ms: 50) == []
 
       steward_log!(ctx.log, for(m <- 1..5, do: {m, "failed: no model runner"}))
-      parent = self()
 
       opener =
         Task.async(fn ->
-          Ecto.Adapters.SQL.Sandbox.allow(Lagrange.Loop.Repo, parent, self())
           Process.sleep(200)
           HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
         end)

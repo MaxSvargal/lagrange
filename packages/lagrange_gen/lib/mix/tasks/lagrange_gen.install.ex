@@ -8,9 +8,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     and `ash-framework` and `phoenix-framework` for a product that depends on
     them directly, from the dependencies' usage rules and syncs the OpenSpec skills of
     `gatehouse_openspec`; `AGENTS.md`, which says what the probe checks, with a
-    `CLAUDE.md` that imports it; and
-    a `setup` alias that links the OpenSpec schemas and the git hooks of the
-    resolved packages; the `precommit`, `prepush` and `openspec.check` aliases
+    `CLAUDE.md` that imports it; a `mise.toml` with the resolved Lagrange's
+    pins and the `setup` task (`platform/FR-335`); and
+    a `setup` alias of `deps.get` and `lagrange.setup`, which prepares the
+    checkout and reports every gap (`platform/FR-336`); the `precommit`, `prepush` and `openspec.check` aliases
     those hooks run, in the `test` environment; the `gatehouse`,
     `gatehouse_openspec` and `lagrange_loop` dependencies beside the resolved `lagrange_gen`; a
     default `.gatehouse.exs`, whose gates hold the skills to their usage rules
@@ -25,7 +26,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     use Igniter.Mix.Task
 
-    @setup ["gatehouse.openspec.schemas", "gatehouse.githooks"]
+    @setup ["lagrange.setup"]
     @gates [
       precommit: "gatehouse.run precommit",
       prepush: "gatehouse.run prepush",
@@ -54,7 +55,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           :"test.affected"
         ]
       ],
-      extensions: [Gatehouse.OpenSpec],
+      extensions: [Gatehouse.OpenSpec, LagrangeGen.GateDefaults],
       openspec: [root: "openspec", trees: ["."]]
     ]
     """
@@ -100,6 +101,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     - `required`: an input's HTML `required` disagrees with the resource.
     - `flash`: a page reads a flash key nothing writes.
     - `seed`: the seeds name a field the resource does not have.
+
+    ## Organization rows
+
+    An organization-scoped resource carries `Lagrange.Resource` and a
+    `tenant_isolation` block, and the application depends on
+    `lagrange_resource`. `mix ash.codegen` creates the row-level tenant
+    policy in a migration, but the policy is not enforced in this
+    application until the follow-up `enforce-row-security-in-generated-apps`
+    lands; until then the policies and the `organization_id` filter keep
+    organizations apart.
     """
 
     @impl Igniter.Mix.Task
@@ -119,8 +130,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         nil -> {:ok, {:code, Sourceror.parse_string!(config)}}
         zipper -> {:ok, zipper}
       end)
-      |> Igniter.create_new_file("AGENTS.md", @agents_md, on_exists: :skip)
-      |> Igniter.create_new_file("CLAUDE.md", "@AGENTS.md\n", on_exists: :skip)
+      |> create_missing("AGENTS.md", @agents_md)
+      |> create_missing("CLAUDE.md", "@AGENTS.md\n")
+      |> mise_toml()
       |> Igniter.Project.TaskAliases.add_alias(:setup, ["deps.get"])
       |> then(
         &Enum.reduce(@setup, &1, fn task, acc ->
@@ -144,6 +156,33 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       )
       |> Igniter.create_or_update_file(".gitignore", "/openspec/schemas\n", &ignore_schemas/1)
       |> Igniter.add_task("usage_rules.sync")
+    end
+
+    defp create_missing(igniter, path, contents) do
+      if Igniter.exists?(igniter, path),
+        do: igniter,
+        else: Igniter.create_new_file(igniter, path, contents)
+    end
+
+    defp mise_toml(igniter) do
+      case LagrangeGen.MiseToml.framework_path() do
+        nil ->
+          igniter
+
+        path ->
+          framework = File.read!(path)
+
+          Igniter.create_or_update_file(
+            igniter,
+            "mise.toml",
+            LagrangeGen.MiseToml.merge(nil, framework),
+            &Rewrite.Source.update(
+              &1,
+              :content,
+              LagrangeGen.MiseToml.merge(Rewrite.Source.get(&1, :content), framework)
+            )
+          )
+      end
     end
 
     defp gate_dep(name) do

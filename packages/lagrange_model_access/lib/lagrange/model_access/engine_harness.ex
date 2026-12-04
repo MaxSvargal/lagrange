@@ -76,6 +76,9 @@ defmodule Lagrange.ModelAccess.EngineHarness do
   def command, do: Provenance.command()
 
   @impl true
+  def commands, do: [Provenance.command(), Lagrange.ModelAccess.Cli.Codex.command()]
+
+  @impl true
   def version, do: Provenance.host_cli_version()
 
   @impl true

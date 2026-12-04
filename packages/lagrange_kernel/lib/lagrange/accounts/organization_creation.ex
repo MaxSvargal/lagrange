@@ -9,8 +9,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
       provision (state: :provisioning)  ->  grant membership  ->  activate
 
   An organization is reachable only at `:active`, reached only after the grant
-  commits. Activating before granting would leave a memberless organization
-  whenever the grant fails.
+  commits.
 
   The name is resolved first, then `Lagrange.Tenancy.FoundingBound` is asked on
   every path that inserts a row, so an account at the bound can still
@@ -22,8 +21,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   scoped to the submitting account. Its same-name submissions contend on the
   `unique_name` index; the loser reads the winner's row and continues into it,
   and the grant upserts. An existing row is entered only by a member or its
-  creator (`created_by_id`); otherwise anyone could join an organization by
-  guessing its name.
+  creator (`created_by_id`).
 
   The grant goes through `Lagrange.Accounts.grant_membership/3`, so it gets every
   grant's audit row and broadcast. Each terminal outcome emits one
@@ -133,10 +131,6 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   def refusal(%{errors: errors}) when is_list(errors), do: Enum.find_value(errors, &refusal/1)
   def refusal(_other), do: nil
 
-  # ---------------------------------------------------------------------------
-  # What a name may be
-  # ---------------------------------------------------------------------------
-
   # The rule is `Lagrange.Tenancy.TenantName`'s; never copy it here.
   defp validate_name(name) do
     case TenantName.validate(name) do
@@ -149,10 +143,6 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   # or one that is not valid UTF-8.
   defp echoable(name, :name_required) when is_binary(name), do: name
   defp echoable(_name, _reason), do: nil
-
-  # ---------------------------------------------------------------------------
-  # How many
-  # ---------------------------------------------------------------------------
 
   # Asked wherever a row is about to appear: "is there room for one more",
   # since a reclaim turns a zero-slot row into a one-slot row.
@@ -172,9 +162,6 @@ defmodule Lagrange.Accounts.OrganizationCreation do
     end
   end
 
-  # ---------------------------------------------------------------------------
-
-  # Resolve the name first, then decide. See the moduledoc.
   defp create_named(user, name) do
     case tenant_named(user, name) do
       nil -> provision(user, name)
@@ -224,10 +211,6 @@ defmodule Lagrange.Accounts.OrganizationCreation do
     end
   end
 
-  # ---------------------------------------------------------------------------
-  # What counts as a provision that did not finish
-  # ---------------------------------------------------------------------------
-  #
   # The rule is `Lagrange.Tenancy.Stranded`'s; a local copy could disagree with it
   # and open an unbounded creation path.
 
@@ -388,6 +371,5 @@ defmodule Lagrange.Accounts.OrganizationCreation do
     end
   end
 
-  # A term, not an emission: `Outcome` settles it.
   defp fail(stage, error, tenant), do: {:failed, stage, error, tenant}
 end

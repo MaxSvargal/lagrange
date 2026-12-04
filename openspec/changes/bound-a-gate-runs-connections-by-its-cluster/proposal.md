@@ -13,14 +13,14 @@ platform bounds lanes times pool by the cluster's `max_connections`:
 
 - The plan's DB bound exists (`packages/gatehouse/lib/gatehouse/budget.ex:100`,
   `packages/gatehouse/lib/gatehouse/budget.ex:123`) and admission honours it
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1651`), but its input is
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2144`), but its input is
   only the lane table's optional `db_connections/0` callback
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:77`,
-  `packages/gatehouse/lib/gatehouse/tests/lanes.ex:1724`). The RESHER table
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:85`,
+  `packages/gatehouse/lib/gatehouse/tests/lanes.ex:2218`). The RESHER table
   does not define it, so `db_cases` is nil and `db_room` is `:infinity`. No
   environment variable and no host setting can supply it.
 - A run with a pinned lane count never sees the bound at all
-  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1404`: `[units: plan.units]`
+  (`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1799`: `[units: plan.units]`
   carries no `db_cases`).
 - The host's connection budget (`deployment/FR-376`,
   `packages/lagrange_host/lib/lagrange_host/loop_connections.ex:82`) reserves
@@ -29,7 +29,7 @@ platform bounds lanes times pool by the cluster's `max_connections`:
   for the gates, but only declares it. Nothing at run time reads it, and it
   counts heavy runs, not lane-gate seats, although a precommit is a light
   gate that runs a whole suite in a seat of its own
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:140`).
+  (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:149`).
 
 The second run, `rsdeps-1124.gate3.log`, did not run out of connections
 (0 lines of `53300`; 32 lanes of pool 4 is 128). It ran to its seat wall of
@@ -42,11 +42,11 @@ by idle cores working as written, and no connection figure was in it.
 `lagrange-lane-gate resher precommit` entry waited 4 h with no output and no
 child unit (reported by the owner's orchestrator, design.md). The wall time of
 `deployment/FR-448` is armed only when the unit starts
-(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:745`,
-`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:748`,
-the watchdog at `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:769`),
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:860`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:863`,
+the watchdog at `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:886`),
 while the role's own comment says the wall time includes the queue wait
-(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:143`).
+(`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:152`).
 Before the unit the entry runs steps with no bound: `cat > "$incoming"`
 (`lagrange-lane-gate:512`), a probe fetch (`lagrange-lane-gate:527`), two fetches,
 a checkout and a clean in the seat's clone (`lagrange-lane-gate:707`,

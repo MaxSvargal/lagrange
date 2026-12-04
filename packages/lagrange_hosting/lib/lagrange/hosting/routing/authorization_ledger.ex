@@ -10,9 +10,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationLedger do
   (`Lagrange.Hosting.Routing.AuthorizationRecord`'s scheduled `:prune`) bounds only
   how long a flood survives.
 
-  A node crash loses the current (bounded) window; that is acceptable
-  since this is observability, not billing.
-
   `record/1` writes straight through when the table is not running,
   since this record is the only diagnostic the `ask` endpoint produces.
 
@@ -87,10 +84,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationLedger do
      window_start(attrs.occurred_at)}
   end
 
-  # The window a timestamp falls in, as its start. Floor division on the epoch
-  # rather than a rolling window from the first decision: two nodes recording
-  # the same refusal land in the same window, and a reader comparing two rows
-  # is comparing two intervals of the same length at the same offsets.
   defp window_start(%DateTime{} = at) do
     window = flush_window_ms()
     ms = DateTime.to_unix(at, :millisecond)
@@ -172,8 +165,6 @@ defmodule Lagrange.Hosting.Routing.AuthorizationLedger do
   end
 
   @impl true
-  # Flush-on-terminate: an orderly shutdown does not have to lose its window.
-  # A crash still does -- see the moduledoc.
   def terminate(_reason, _state) do
     flush(:all)
     :ok

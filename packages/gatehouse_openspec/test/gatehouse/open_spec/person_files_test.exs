@@ -121,4 +121,19 @@ defmodule Gatehouse.OpenSpec.PersonFilesTest do
     assert manifest =~ "`Blast-radius:`"
     assert stray =~ "openspec/changes/a/deep/nested/stray.patch"
   end
+
+  test "an indented numbered task is a note, and a numbered line with no text is no task" do
+    body = "## 1. Work\n\n- [ ] 1.1 Build it\n  - [ ] 1.2 Sub\n- [x] 1.3\n- [ ] 1.4 Ship\n"
+
+    assert PersonFiles.tasks(body) == [
+             %{
+               number: "1.1",
+               ticked?: false,
+               text: "Build it",
+               notes: ["- [ ] 1.2 Sub"],
+               heading: "## 1. Work"
+             },
+             %{number: "1.4", ticked?: false, text: "Ship", notes: [], heading: "## 1. Work"}
+           ]
+  end
 end

@@ -36,11 +36,40 @@ defmodule LagrangeHost.Report do
   end
 
   @doc """
-  The host's status items, read over ssh; a status command that fails without a failing
-  item adds one. `opts` go to `LagrangeHost.Remote.read/5`.
+  The host's status items, then the `trunk` item naming the live commits the deploy remote's
+  default branch lacks (`deployment/FR-1944`). `opts` go to `LagrangeHost.Remote.read/5`.
   """
   @spec status(LagrangeHost.config(), Path.t(), String.t() | nil, keyword()) :: [item()]
   def status(config, root, name, opts) do
+    items = read(config, root, name, opts)
+
+    with sha when is_binary(sha) <- serving(items),
+         {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, name),
+         %{} = trunk <- LagrangeHost.Trunk.lacking(root, config.deploy_remote, host.name, sha) do
+      items ++ [trunk]
+    else
+      _none -> items
+    end
+  end
+
+  @doc "The commit the `release` item names as `serving=`, or nil."
+  @spec serving([item()]) :: String.t() | nil
+  def serving(items) do
+    Enum.find_value(items, fn
+      %{item: "release", detail: detail} ->
+        with [_, sha] <- Regex.run(~r/\bserving=([0-9a-f]{7,64})\b/, detail), do: sha
+
+      _other ->
+        nil
+    end)
+  end
+
+  @doc """
+  The host's status items, read over ssh; a status command that fails without a failing
+  item adds one. `opts` go to `LagrangeHost.Remote.read/5`.
+  """
+  @spec read(LagrangeHost.config(), Path.t(), String.t() | nil, keyword()) :: [item()]
+  def read(config, root, name, opts) do
     argv = LagrangeHost.host_command(config, :status)
 
     case LagrangeHost.Remote.read(config, root, name, argv, Keyword.put(opts, :into, "")) do
@@ -160,6 +189,9 @@ defmodule LagrangeHost.Report do
     do: "mix host.logs #{detail |> String.split() |> hd()}"
 
   defp next("fail", "descriptors:" <> unit, _detail, _product), do: "mix host.logs #{unit}"
+
+  defp next("fail", "sandbox-capacity", _detail, product),
+    do: "mix host.logs #{product}@a.service; mix host.logs #{product}@b.service"
 
   defp next("fail", "volume:" <> name, _detail, _product),
     do: "free space on #{name}, then mix host.status"

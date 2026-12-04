@@ -4,12 +4,13 @@ defmodule Lagrange.Hosting.Web.AiGateway do
   at `/gateway/v1` (`web-shell/FR-431`): the bearer is the application's AI
   token. A chat reply streams back as server-sent events, `text` per chunk
   and one `done` or `error`; a refusal before the call is a JSON answer
-  saying why.
+  saying why. Under `/v1` it speaks the OpenAI shape (`hosting/FR-1955`).
   """
   @moduledoc tier: :public
   use Plug.Router
 
   alias Lagrange.Hosting.AiGateway
+  alias Lagrange.Hosting.Web.AiGateway.OpenAi
 
   plug(:match)
   plug(:dispatch)
@@ -20,6 +21,18 @@ defmodule Lagrange.Hosting.Web.AiGateway do
 
   post "/embeddings" do
     embeddings(conn, conn.body_params)
+  end
+
+  post "/v1/chat/completions" do
+    OpenAi.chat(conn, bearer(conn), conn.body_params)
+  end
+
+  post "/v1/embeddings" do
+    OpenAi.embeddings(conn, bearer(conn), conn.body_params)
+  end
+
+  match "/v1/*_rest" do
+    OpenAi.not_found(conn)
   end
 
   match _ do

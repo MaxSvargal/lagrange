@@ -1,5 +1,5 @@
 defmodule LagrangeHost do
-  use Boundary
+  use Lagrange.Boundary
 
   @moduledoc """
   A product's host, run from the product's own data (`deployment/FR-083`).
@@ -11,7 +11,6 @@ defmodule LagrangeHost do
   @config_file "ops/host.exs"
   @own_deploy "ops/host/deploy.sh"
   @lagrange_bin "deps/lagrange/packages/lagrange_host/priv/bin/"
-  @lagrange_deploy @lagrange_bin <> "deploy.sh"
   @defaults %{
     kind: :product,
     release: nil,
@@ -23,6 +22,7 @@ defmodule LagrangeHost do
     status: "/usr/local/bin/lagrange-status",
     settle: 120,
     published_sample: :all,
+    deploy_remote: "origin",
     fleet: nil
   }
 
@@ -37,6 +37,7 @@ defmodule LagrangeHost do
           status: String.t(),
           settle: non_neg_integer(),
           published_sample: :all | pos_integer(),
+          deploy_remote: String.t(),
           fleet: Path.t() | nil
         }
 
@@ -70,6 +71,9 @@ defmodule LagrangeHost do
   * `settle` -- the seconds `host.deploy` reads the journal for after a cutover, 120.
   * `published_sample` -- how many published hostnames `host.deploy` requests after a
     cutover, `:all` or a count (`deployment/FR-311`).
+  * `deploy_remote` -- the git remote holding the product's trunk, `"origin"` by default:
+    `host.deploy` checks HEAD against its default branch (`deployment/FR-312`) and keeps the
+    live commit at its `refs/deployed/<host>` (`deployment/FR-1942`, `deployment/FR-1943`).
   * `fleet` -- a fleet file, relative to the repository, whose links this host takes at
     converge (`deployment/FR-479`).
   """
@@ -81,7 +85,8 @@ defmodule LagrangeHost do
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
     config = Map.merge(@defaults, Map.new(data!(path)))
-    declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+    inventory = LagrangeHost.Inventory.load(config, root)
+    declared!(config, path, LagrangeHost.Inventory.plays(inventory, config))
 
     with %{published_sample: sample}
          when sample != :all and not (is_integer(sample) and sample > 0) <-
@@ -92,8 +97,15 @@ defmodule LagrangeHost do
              "#{path}: published_sample is #{inspect(sample)}; set :all or a positive count"
            )
 
+    with %{deploy_remote: remote} when not (is_binary(remote) and remote != "") <- config,
+         do:
+           raise(
+             ArgumentError,
+             "#{path}: deploy_remote is #{inspect(remote)}; set the name of a git remote"
+           )
+
     with %{kind: :loop_host} <- config,
-         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(inventory),
          do: raise(ArgumentError, message)
 
     config
@@ -185,10 +197,12 @@ defmodule LagrangeHost do
         [
           "sudo",
           "-n",
+          "-u",
+          "#{config.release}-deploy",
           "env",
           "LAGRANGE_PRODUCT=#{config.release}"
           | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
-        ] ++ [build <> @lagrange_deploy, flag]
+        ] ++ ["/usr/local/lib/lagrange/#{config.release}/bin/deploy.sh", flag]
   end
 
   @doc false
@@ -229,15 +243,37 @@ defmodule LagrangeHost do
 
   @doc "The Ansible release the product's pin file names, else the one this package pins."
   @spec ansible_core(config(), Path.t()) :: String.t()
-  def ansible_core(config, root) do
+  def ansible_core(config, root), do: tool_pin(config, root, "ANSIBLE_CORE")
+
+  defp tool_pin(config, root, name) do
     pins = [Path.expand(config.pin, root), Path.join(priv(), "ansible/tools.pin")]
 
     Enum.find_value(pins, fn pin ->
       with {:ok, text} <- File.read(pin),
-           [_, version] <- Regex.run(~r/^ANSIBLE_CORE=(\S+)/m, text),
+           [_, version] <- Regex.run(~r/^#{name}=(\S+)/m, text),
            do: version,
            else: (_ -> nil)
-    end) || raise ArgumentError, "#{hd(pins)} names no ANSIBLE_CORE"
+    end) || raise ArgumentError, "#{hd(pins)} names no #{name}"
+  end
+
+  @doc """
+  The command `mix host.lint` runs (`deployment/FR-281`): the pinned ansible-lint over the
+  playbook the converge runs, with the converge's roles path and collections, and the product's
+  `.ansible-lint` when it keeps one.
+  """
+  @spec lint(config(), Path.t()) :: {String.t(), [String.t()], keyword()}
+  def lint(config, root) do
+    {uvx, _converge, opts} = converge(config, root)
+    own = Path.join(root, ".ansible-lint")
+
+    args =
+      ["--from", "ansible-lint==" <> tool_pin(config, root, "ANSIBLE_LINT")] ++
+        ["--with", "ansible-core==" <> ansible_core(config, root), "ansible-lint"] ++
+        ["--offline", "--parseable"] ++
+        if(File.regular?(own), do: ["-c", own], else: []) ++
+        [Path.expand(config.playbook, root)]
+
+    {uvx, args, opts}
   end
 
   @doc """
@@ -275,8 +311,6 @@ defmodule LagrangeHost do
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
   end
 
-  # The product's collections, installed beside its playbook, then the ones this package's
-  # roles need, installed beside the package's own requirements.yml.
   defp collections_path(playbook),
     do:
       Enum.join(
@@ -287,7 +321,6 @@ defmodule LagrangeHost do
         ":"
       )
 
-  # The directory of the package's own requirements.yml and its installed collections.
   @doc false
   @spec ansible_dir() :: Path.t()
   def ansible_dir, do: Path.join(priv(), "ansible")

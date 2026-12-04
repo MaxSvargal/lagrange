@@ -151,14 +151,15 @@
   loop_control:
     label: "{{ item.item.name }}"
 
-- name: The rows whose mirror forwards or starts a canary on a push
+- name: The rows whose mirror forwards, starts a canary or asks for a deploy on a push
   ansible.builtin.set_fact:
     lagrange_mirror_hooked: >-
       {{ (lagrange_loop_repos | selectattr('forward', 'defined') | map(attribute='name') | list)
          + (lagrange_loop_repos | selectattr('canary', 'defined') | selectattr('canary') | map(attribute='name') | list)
+         + (lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | list)
          + (lagrange_loop_check_hosts | map(attribute='repos') | flatten) }}
 
-- name: A row with forward, canary or a check host gets the post-receive hook, any other none
+- name: A row with forward, canary, prepush or a check host gets the post-receive hook, any other none
   ansible.builtin.template:
     src: post-receive.j2
     dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
@@ -169,7 +170,7 @@
   loop_control:
     label: "{{ item.name }}"
 
-- name: A row with neither forward, canary nor a check host has no post-receive hook
+- name: A row with neither forward, canary, prepush nor a check host has no post-receive hook
   ansible.builtin.file:
     path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"
     state: absent

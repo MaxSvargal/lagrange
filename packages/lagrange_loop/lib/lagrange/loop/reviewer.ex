@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Reviewer do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Accounts, Config, Prompt, RolePrompt}
+  alias Lagrange.Loop.{Accounts, Agent, Config, Prompt, RolePrompt}
   alias Lagrange.Loop.Agent.Stream
 
   @tools RolePrompt.tools(:reviewer)
@@ -81,7 +81,7 @@ defmodule Lagrange.Loop.Reviewer do
     }
 
     result =
-      Accounts.turn(request, &ctx.agent.turn(&1, ctx.agent_opts),
+      Accounts.turn(request, &ctx.agent.turn(&1, Agent.opts(ctx.agent_opts, ctx.config)),
         pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil, ctx.config) end),
         machine: Map.get(ctx, :machine),
         load_reader: Map.get(ctx, :load_reader),

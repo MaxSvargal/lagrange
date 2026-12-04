@@ -199,11 +199,12 @@ defmodule Gatehouse.HeavyRun.Seat do
   def history_path, do: Path.join(Records.state_dir(), "gatehouse/seat-history.tsv")
 
   @doc """
-  Appends one run's row, `kind`, its seconds, its exit and the highest load it
-  saw, keeping the last #{@keep} rows of each kind. The caller holds the queue lock.
+  Appends one run's row, `kind`, its seconds, its exit, the highest load it
+  saw and the `project` it ran for, keeping the last #{@keep} rows of each
+  kind and project. The caller holds the queue lock.
   """
-  @spec record(String.t(), number(), integer(), number() | nil) :: :ok
-  def record(kind, seconds, exit, load_max) do
+  @spec record(String.t(), number(), integer(), number() | nil, String.t() | nil) :: :ok
+  def record(kind, seconds, exit, load_max, project \\ nil) do
     kind = same_kind(kind)
 
     row = %{
@@ -211,27 +212,42 @@ defmodule Gatehouse.HeavyRun.Seat do
       "seconds" => round(seconds),
       "exit" => exit,
       "load_max" => load_max,
-      "at" => System.os_time(:second)
+      "at" => System.os_time(:second),
+      "project" => project
     }
 
     rows = history() ++ [row]
-    over = Enum.count(rows, &(&1["kind"] == kind)) - @keep
-    rows = drop_oldest(rows, kind, over)
+    over = Enum.count(rows, &(&1["kind"] == kind and &1["project"] == project)) - @keep
+    rows = drop_oldest(rows, {kind, project}, over)
 
-    path = history_path()
-    File.mkdir_p!(Path.dirname(path))
-    temporary = "#{path}.#{System.pid()}"
-    File.write!(temporary, Enum.map(rows, &line/1))
-    File.rename!(temporary, path)
+    Gatehouse.AtomicFile.write!(history_path(), Enum.map(rows, &line/1))
   end
 
-  defp drop_oldest(rows, _kind, over) when over <= 0, do: rows
-  defp drop_oldest([%{"kind" => kind} | rows], kind, over), do: drop_oldest(rows, kind, over - 1)
-  defp drop_oldest([row | rows], kind, over), do: [row | drop_oldest(rows, kind, over)]
+  defp drop_oldest(rows, _key, over) when over <= 0, do: rows
+
+  defp drop_oldest([%{"kind" => kind, "project" => project} | rows], {kind, project}, over),
+    do: drop_oldest(rows, {kind, project}, over - 1)
+
+  defp drop_oldest([row | rows], key, over), do: [row | drop_oldest(rows, key, over)]
 
   defp line(row) do
     load = if is_number(row["load_max"]), do: number(row["load_max"]), else: ""
-    Enum.join([row["kind"], row["seconds"], row["exit"], load, row["at"]], "\t") <> "\n"
+    fields = [row["kind"], row["seconds"], row["exit"], load, row["at"], row["project"] || ""]
+    Enum.join(fields, "\t") <> "\n"
+  end
+
+  @doc """
+  The project a checkout at `root` belongs to, the same in every clone and
+  worktree of it: the module its `mix.exs` defines, else the directory name.
+  """
+  @spec project(Path.t()) :: String.t()
+  def project(root) do
+    with {:ok, text} <- File.read(Path.join(root, "mix.exs")),
+         [_, module] <- Regex.run(~r/defmodule\s+([\w.]+)\s+do/, text) do
+      module
+    else
+      _ -> Path.basename(Path.expand(root))
+    end
   end
 
   @doc "The history rows, oldest first."
@@ -240,7 +256,7 @@ defmodule Gatehouse.HeavyRun.Seat do
     case File.read(history_path()) do
       {:ok, text} ->
         for line <- String.split(text, "\n", trim: true),
-            [kind, seconds, exit, load, at] <- [String.split(line, "\t")],
+            [kind, seconds, exit, load, at | project] <- [String.split(line, "\t")],
             {seconds, ""} <- [Integer.parse(seconds)],
             {exit, ""} <- [Integer.parse(exit)] do
           %{
@@ -248,7 +264,8 @@ defmodule Gatehouse.HeavyRun.Seat do
             "seconds" => seconds,
             "exit" => exit,
             "load_max" => parse_load(load),
-            "at" => at
+            "at" => at,
+            "project" => Enum.find(project, &(&1 != ""))
           }
         end
 
@@ -267,21 +284,27 @@ defmodule Gatehouse.HeavyRun.Seat do
   @doc """
   The seat's duration for `kind`: the median of its last #{@median_of} green
   rows, a run stopped at its wall time counted at its wall (`testing/FR-1515`), once #{@least} exist, `source` `history`; else the median of the last
-  #{@median_of} passed `gate_run` events of that gate (`gate_step` of that step
+  #{@median_of} passed `gate_run` events of that gate (`precommit` for `mix
+  precommit`, `gate_step` of that step
   for `step:NAME`) under `root`, `source` `gate_run`; else the rows there are;
-  else nil.
+  else nil. `fallback`: those events prepared by one read (`testing/FR-1537`),
+  else the store is read for this kind alone.
   """
-  @spec duration(String.t(), Path.t(), [map()]) :: duration() | nil
-  def duration(kind, root, rows \\ history()) do
-    samples = for %{"kind" => ^kind} = row <- rows, s = sample(row), do: s
-    last = Enum.take(samples, -@median_of)
+  @spec duration(String.t(), Path.t(), [map()], map() | nil) :: duration() | nil
+  def duration(kind, root, rows \\ history(), fallback \\ nil) do
+    last = last_samples(kind, rows)
 
     cond do
       length(last) >= @least -> measured(last, "history")
-      (events = events(kind, root)) != [] -> measured(events, "gate_run")
+      (events = events(kind, root, fallback)) != [] -> measured(events, "gate_run")
       last != [] -> measured(last, "history")
       true -> nil
     end
+  end
+
+  defp last_samples(kind, rows) do
+    samples = for %{"kind" => ^kind} = row <- rows, s = sample(row), do: s
+    Enum.take(samples, -@median_of)
   end
 
   # `testing/FR-1515`: a run stopped at its wall time (exit 124) took at least that long.
@@ -303,7 +326,10 @@ defmodule Gatehouse.HeavyRun.Seat do
       else: round((Enum.at(sorted, middle - 1) + Enum.at(sorted, middle)) / 2)
   end
 
-  defp events("step:" <> step, root) do
+  defp events("step:" <> step, _root, %{} = fallback), do: Map.get(fallback, {:step, step}, [])
+  defp events(kind, _root, %{} = fallback), do: Map.get(fallback, {:gate, gate(kind)}, [])
+
+  defp events("step:" <> step, root, nil) do
     seconds =
       for %{"data" => %{"step" => ^step, "status" => "ok", "seconds" => s}} <-
             read_events(root, "gate_step"),
@@ -312,13 +338,52 @@ defmodule Gatehouse.HeavyRun.Seat do
     Enum.take(seconds, -@median_of)
   end
 
-  defp events(gate, root) do
+  defp events(kind, root, nil) do
+    gate = gate(kind)
+
     seconds =
       for %{"data" => %{"gate" => ^gate, "status" => "passed", "seconds" => s}} <-
             read_events(root, "gate_run"),
           do: s
 
     Enum.take(seconds, -@median_of)
+  end
+
+  # A precommit's `gate_run` events name the gate `precommit`, its kind is `mix precommit`.
+  defp gate("mix precommit"), do: "precommit"
+  defp gate(kind), do: kind
+
+  # `testing/FR-1537`: one read for every kind of a report, only when one is short of rows.
+  defp fallback(kinds, rows, root, read) do
+    if Enum.all?(kinds, &(length(last_samples(&1, rows)) >= @least)),
+      do: %{},
+      else: prepare(root, read)
+  end
+
+  defp prepare(root, read) do
+    events =
+      try do
+        read.(root, [])
+      rescue
+        _ -> []
+      end
+
+    events
+    |> Enum.reduce(%{}, fn
+      %{"kind" => "gate_step", "data" => %{"step" => step, "status" => "ok", "seconds" => s}},
+      acc ->
+        Map.update(acc, {:step, step}, [s], &[s | &1])
+
+      %{"kind" => "gate_run", "data" => %{"gate" => gate, "status" => "passed", "seconds" => s}},
+      acc ->
+        Map.update(acc, {:gate, gate}, [s], &[s | &1])
+
+      _event, acc ->
+        acc
+    end)
+    |> Map.new(fn {key, seconds} ->
+      {key, seconds |> Enum.reverse() |> Enum.take(-@median_of)}
+    end)
   end
 
   defp read_events(root, kind) do
@@ -330,15 +395,18 @@ defmodule Gatehouse.HeavyRun.Seat do
   @doc """
   The seat's report: its name, CPUs, load, ceiling, heavy seats, each held run
   with its kind and elapsed seconds, each queued run in admission order, and
-  the duration of every kind it recorded or holds. It reads the queue
-  without its lock and changes nothing. `ceiling:` a ceiling read earlier.
+  the duration of every kind it recorded or holds, measured over the rows of
+  `root`'s project alone (a row from before the column counts for none). It
+  reads the queue without its lock and changes nothing. `ceiling:` a ceiling read earlier;
+  `read_events:` the events reader, `Gatehouse.Events.read/2` by default.
   """
   @spec report(Path.t(), keyword()) :: map()
   def report(root \\ Gatehouse.Config.root(), opts \\ []) do
     queue = Gatehouse.HeavyRun.Queue.dir()
     tickets = Tickets.all(queue)
     now = System.os_time(:microsecond)
-    rows = history()
+    project = project(root)
+    rows = Enum.filter(history(), &(&1["kind"] == "transport" or &1["project"] == project))
     loads = loads()
 
     held =
@@ -367,10 +435,16 @@ defmodule Gatehouse.HeavyRun.Seat do
       Enum.uniq(Enum.map(rows, & &1["kind"]) ++ Enum.map(held ++ queued, & &1["kind"]))
       |> Enum.reject(&(&1 == "transport"))
 
-    durations =
-      for kind <- kinds, duration = duration(kind, root, rows), into: %{}, do: {kind, duration}
+    read = Keyword.get(opts, :read_events, &Gatehouse.Events.read/2)
+    fallback = fallback(["transport" | kinds], rows, root, read)
 
-    transport = duration("transport", root, rows)
+    durations =
+      for kind <- kinds,
+          duration = duration(kind, root, rows, fallback),
+          into: %{},
+          do: {kind, duration}
+
+    transport = duration("transport", root, rows, fallback)
 
     %{
       "seat" => name(root),

@@ -108,7 +108,7 @@ defmodule LagrangeTestKit.ObjectStore do
       args =
         args ++ ["-p", "127.0.0.1::3900", "-p", "127.0.0.1::3903", image]
 
-      # A parallel run may have created it between the inspect and now: that is fine.
+      # ⚠️ A parallel run may have created it between the inspect and now: that is fine.
       _ = docker(args)
       _ = docker(["cp", file, "#{@name}:/etc/garage.toml"])
       with {:ok, _} <- docker(["start", @name]), do: {:ok, :created}
@@ -128,7 +128,7 @@ defmodule LagrangeTestKit.ObjectStore do
     end
   end
 
-  # The node has a role once the layout applied; two runs applying at once is harmless.
+  # ⚠️ The node has a role once the layout applied; two runs applying at once is harmless.
   defp ready(admin_port) do
     deadline = System.monotonic_time(:millisecond) + @ready_ms
     wait(admin_port, deadline)

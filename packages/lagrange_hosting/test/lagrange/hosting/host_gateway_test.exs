@@ -29,6 +29,7 @@ defmodule Lagrange.Hosting.HostGatewayTest do
     #!/bin/sh
     echo "$@" >>#{dir}/calls
     [ "$1" = is-active ] && { [ -f #{dir}/active ] || exit 3; }
+    [ "$1" = restart ] && [ -f #{dir}/restart-fails ] && { rm -f #{dir}/restart-fails; exit 1; }
     exit 0
     """)
 
@@ -36,17 +37,14 @@ defmodule Lagrange.Hosting.HostGatewayTest do
     #!/bin/sh
     echo "launch $1" >>#{dir}/calls
     [ -f #{dir}/probe-fails ] && exit 1
+    [ -f #{dir}/probe-fails-once ] && { rm -f #{dir}/probe-fails-once; exit 1; }
     exit 0
     """)
 
-    build = Path.join(dir, "build")
-    File.mkdir_p!(Path.join(build, "deps/ex_sandbox"))
-    File.write!(Path.join(build, "deps/ex_sandbox/mix.exs"), ~s|  @version "1.2.3"\n|)
-
-    File.write!(
-      Path.join(build, "mix.lock"),
-      ~s|  "ex_sandbox": {:git, "https://example.test/ex_sandbox.git", "abcdef123456abcdef12", []},\n|
-    )
+    serving = Path.join(dir, "opt/deployed/#{String.duplicate("b", 40)}")
+    File.mkdir_p!(serving)
+    File.write!(Path.join(serving, "GATEWAY_ID"), @locked <> "\n")
+    File.ln_s!(Path.basename(serving), Path.join(dir, "opt/deployed/current"))
 
     gateway = Path.join(dir, "gateway")
     File.mkdir_p!(Path.join([gateway, @locked, "bin"]))
@@ -77,7 +75,8 @@ defmodule Lagrange.Hosting.HostGatewayTest do
     env = [
       {"PATH", bin <> ":" <> System.get_env("PATH")},
       {"LAGRANGE_PRODUCT", "product"},
-      {"LAGRANGE_BUILD_DIR", build},
+      {"LAGRANGE_ROOT", Path.join(dir, "opt")},
+      {"LAGRANGE_ELIXIR", System.find_executable("elixir")},
       {"LAGRANGE_GATEWAY_ROOT", gateway},
       {"LAGRANGE_ACCOUNTS_ENV", Path.join(dir, "accounts.env")},
       {"LAGRANGE_SANDBOX_LAUNCH", Path.join(bin, "sandbox-launch")},
@@ -90,7 +89,7 @@ defmodule Lagrange.Hosting.HostGatewayTest do
       {"SUDO_USER", "max"}
     ]
 
-    {:ok, env: env, dir: dir, gateway: gateway}
+    {:ok, env: env, dir: dir, gateway: gateway, serving: serving}
   end
 
   defp stub(bin, name, body) do
@@ -116,7 +115,7 @@ defmodule Lagrange.Hosting.HostGatewayTest do
     File.touch!(Path.join(ctx.dir, "active"))
 
     assert {out, 0} = switch(ctx)
-    assert out =~ "switch to #{@locked} with 2 sandboxes running"
+    assert out =~ "switch to #{@locked} from 0.9.0-000000000000 with 2 sandboxes running"
     assert out =~ "#{@locked}: relaunched 2 of 2 sandboxes"
     assert File.read_link!(Path.join(ctx.gateway, "current")) == @locked
 
@@ -126,11 +125,49 @@ defmodule Lagrange.Hosting.HostGatewayTest do
     assert outcome(ctx) == "gateway"
   end
 
-  test "a failing probe disables the unit and records degraded", ctx do
+  @tag scenario: "deployment/FR-342/S7"
+  test "a failing probe puts the previous gateway back and refuses the switch", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    File.touch!(Path.join(ctx.dir, "probe-fails-once"))
+
+    assert {out, 1} = switch(ctx)
+    assert out =~ "switch refused: new gateway failed its probe; previous gateway restored"
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+
+    assert [
+             "is-active --quiet #{@unit}",
+             "restart #{@unit}",
+             "launch probe",
+             "enable #{@unit}",
+             "restart #{@unit}",
+             "launch probe"
+           ] = calls(ctx)
+
+    assert outcome(ctx) == "failed"
+  end
+
+  @tag scenario: "deployment/FR-342/S7"
+  test "a previous gateway that fails its probe too is disabled and records degraded", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
     File.touch!(Path.join(ctx.dir, "probe-fails"))
 
     assert {out, 0} = switch(ctx)
-    assert out =~ "stopped and disabled, so the platform launches sandboxes itself"
+    assert out =~ "0.9.0-000000000000 failed its probe too; stopped and disabled"
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+    assert "disable --now #{@unit}" in calls(ctx)
+    assert outcome(ctx) == "degraded"
+  end
+
+  @tag scenario: "deployment/FR-091/S5"
+  test "a failing probe with no gateway running before disables the unit and records degraded",
+       ctx do
+    File.touch!(Path.join(ctx.dir, "probe-fails"))
+
+    assert {out, 0} = switch(ctx)
+
+    assert out =~
+             "no previous gateway ran; stopped and disabled, so the platform launches sandboxes itself"
+
     assert out =~ "WARNING: the platform's own sandbox launch also fails"
     assert "disable --now #{@unit}" in calls(ctx)
     refute "enable #{@unit}" in calls(ctx)
@@ -140,22 +177,60 @@ defmodule Lagrange.Hosting.HostGatewayTest do
   @tag scenario: "deployment/FR-222/S3"
   test "a gateway that drops the serving wire version is refused before the restart", ctx do
     File.touch!(Path.join(ctx.dir, "active"))
-    serving = Path.join(ctx.dir, "opt/deployed/#{String.duplicate("b", 40)}")
-    File.mkdir_p!(serving)
-    File.write!(Path.join(serving, "GATEWAY_WIRE"), "2\n")
-    File.ln_s!(Path.basename(serving), Path.join(ctx.dir, "opt/deployed/current"))
+    File.write!(Path.join(ctx.serving, "GATEWAY_WIRE"), "2\n")
     File.write!(Path.join([ctx.gateway, @locked, "GATEWAY_WIRE"]), "4 3\n")
-    env = [{"LAGRANGE_ROOT", Path.join(ctx.dir, "opt")} | ctx.env]
 
-    assert {out, 1} = System.cmd("bash", [@script], env: env, stderr_to_stdout: true)
+    assert {out, 1} = switch(ctx)
 
     assert out =~
-             "the serving release #{Path.basename(serving)} speaks gateway wire 2 and " <>
+             "the release #{Path.basename(ctx.serving)} speaks gateway wire 2 and " <>
                "the gateway speaks 4 3 (#{@locked}); nothing is switched"
 
     assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
     refute File.exists?(Path.join(ctx.dir, "calls"))
     assert outcome(ctx) == "failed"
+  end
+
+  @tag scenario: "deployment/FR-222/S3"
+  test "a cutover's gateway must speak the serving release's wire too", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    File.write!(Path.join(ctx.serving, "GATEWAY_WIRE"), "2\n")
+    File.write!(Path.join([ctx.gateway, @locked, "GATEWAY_WIRE"]), "4 3\n")
+    next = Path.join(ctx.dir, "opt/releases/next")
+    File.mkdir_p!(next)
+    File.write!(Path.join(next, "GATEWAY_ID"), @locked <> "\n")
+    File.write!(Path.join(next, "GATEWAY_WIRE"), "4\n")
+    env = [{"LAGRANGE_GATEWAY_CLIENT", next} | ctx.env]
+
+    assert {out, 1} = System.cmd("bash", [@script], env: env, stderr_to_stdout: true)
+    assert out =~ "the release #{Path.basename(ctx.serving)} speaks gateway wire 2"
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+    refute File.exists?(Path.join(ctx.dir, "calls"))
+  end
+
+  @tag scenario: "deployment/FR-342/S6"
+  test "a restart that fails puts the previous gateway back and restarts it", ctx do
+    File.touch!(Path.join(ctx.dir, "active"))
+    File.touch!(Path.join(ctx.dir, "restart-fails"))
+
+    assert {out, 1} = switch(ctx)
+
+    assert out =~
+             "the switch to #{@locked} failed (exit 1); current names 0.9.0-000000000000 again"
+
+    assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
+
+    assert [_, "restart #{@unit}", "enable #{@unit}", "restart #{@unit}" | _] = calls(ctx)
+    assert outcome(ctx) == "failed"
+  end
+
+  test "a serving release that records no gateway is refused", ctx do
+    File.rm!(Path.join(ctx.serving, "GATEWAY_ID"))
+
+    assert {out, 1} = switch(ctx)
+
+    assert out =~
+             "#{Path.basename(ctx.serving)} records no gateway release (GATEWAY_ID); deploy first"
   end
 
   @tag scenario: "deployment/FR-266/S1"

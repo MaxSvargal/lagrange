@@ -31,7 +31,7 @@ It reads this machine (`HostProfile.reading/0` plus `pswpout` of `/proc/vmstat` 
 
 ### D5. The role's sum and the row key are deleted
 
-`turns.yml`, its import, the `turns` of the account fact and of the profile template, and the `turns` key of `Lagrange.Loop.HostProfile` are deleted. `turns.yml` belonged to the approved `keep-the-live-cluster` (`deployment/FR-375`), whose contract names `test/loop_host_turns_test.exs`; that file now holds the role's side of `coding-loop/FR-1923/S1`. A profile row naming `turns` is refused, so the host is converged with this role before its loops restart on this code (person task 2.2). The database role still sizes the loop database's connection limit from the rows (16 per row when unset): connections, not starts.
+`turns.yml`, its import, the `turns` of the account fact and of the profile template, and the `turns` key of `Lagrange.Loop.HostProfile` are deleted. `turns.yml` belonged to the approved `keep-the-live-cluster` (`deployment/FR-375`), whose contract names `test/loop_host_turns_test.exs`; that file now holds the role's side of `coding-loop/FR-1923/S1`. A profile row naming `turns` loads with the key ignored and a warning naming its row, so a host not yet converged with this role keeps its loops running; converging drops the key (person task 2.2). The operator, 2026-12-01, accepting this as proposed: "Fine, apply it" (translated) (a stale key the platform can tolerate must not stop the loop; 217 refused to start on it). The database role still sizes the loop database's connection limit from the rows (16 per row when unset): connections, not starts.
 
 ## Open Questions
 

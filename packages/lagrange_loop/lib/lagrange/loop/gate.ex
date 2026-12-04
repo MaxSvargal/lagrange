@@ -19,7 +19,7 @@ defmodule Lagrange.Loop.Gate do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{HostProfile, PrivateBuild, Ready, VmSchedulers, Worktree}
+  alias Lagrange.Loop.{HostProfile, LoadAdmission, PrivateBuild, Ready, VmSchedulers, Worktree}
   alias Lagrange.Loop.Gate.{Bundle, Route}
 
   @blocking ~w(failed blocked)
@@ -42,7 +42,11 @@ defmodule Lagrange.Loop.Gate do
   @heavy_wait :timer.minutes(60)
   # The gates `mix gatehouse.run` runs as a heavy run (`testing/FR-935`).
   @heavy ~w(prepush)
+  @yield_every :timer.minutes(1)
+  @yield_limit :timer.minutes(30)
   @kind "mix precommit"
+  @route_wait 900
+  @route_every :timer.minutes(1)
 
   @type finding :: %{
           step: String.t(),
@@ -76,6 +80,7 @@ defmodule Lagrange.Loop.Gate do
             | :docker
             | :heavy_run
             | :build_race
+            | :load_red
             | :unreachable
             | :harness
             | :seat_output
@@ -92,6 +97,8 @@ defmodule Lagrange.Loop.Gate do
   @here %{"place" => "local", "seat" => nil, "reason" => nil}
   @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
   @no_seat ~r/^\s*gatehouse\.remote: no remote seat (\S+)\s*$/m
+  @refusal ~r/^\s*gatehouse\.remote: \S+ refused the run\b/m
+  @compiled_here ~r/== Compilation error|\(CompileError\)/
 
   @doc """
   Runs `gate` in `dir` against `base`. Option `:command` replaces the
@@ -117,7 +124,11 @@ defmodule Lagrange.Loop.Gate do
   goes through `mix gatehouse.remote precommit --seat NAME` (`:remote_command`
   replaces its argv head), read as a local run is, with `seat:` naming it; a
   green one on the check's tree records the tree's verdict; one the seat
-  refused, or lost twice, runs here. The log begins with the route line. With
+  refused, or lost twice, runs here. A refusal while this host's load per
+  core is over the seat's waits instead (`coding-loop/FR-1503`): the seat's
+  report is read every minute (`:route_sleep` replaces `Process.sleep/1`)
+  and the run sent again once the seat is under its ceiling, up to
+  `:route_wait` seconds (900; 0 for no wait). The log begins with the route line. With
   `:command` given, only `route: true` routes. A `prepush` is routed the same
   way, as the kind `prepush`, only with `route: true` (`coding-loop/FR-729`,
   the loop's staging and landing prepush): a remote win runs `mix
@@ -139,7 +150,13 @@ defmodule Lagrange.Loop.Gate do
   host's refusal (`coding-loop/FR-824`): the worktree is made ready once
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
   argv) and the seat called once more; a second one runs here as `not ready
-  here: LINE`. Every check carries `route: %{"place", "seat", "reason"}`.
+  here: LINE`. Only a call that printed `gatehouse.remote: SEAT refused the
+  run` is the seat's refusal; any other failure with no seat line, a
+  compile error here among them, was not sent and runs here at once as
+  `SEAT not sent: mix gatehouse.remote failed here (exit N)`
+  (`coding-loop/FR-1503`). Every check carries `route: %{"place", "seat", "reason"}`.
+  `:yield` (a function `yielding/3` passes) runs before a run here, never
+  before a run on a remote seat.
   """
   @spec check(Path.t(), String.t(), String.t(), keyword()) :: check()
   def check(dir, gate, base, opts \\ []) do
@@ -178,7 +195,7 @@ defmodule Lagrange.Loop.Gate do
         readied(dir, gate, opts, fn ->
           if route?(gate, opts),
             do: routed(dir, gate, tree, env, local, nil, opts),
-            else: local.()
+            else: here(local, opts)
         end)
       end
 
@@ -199,8 +216,9 @@ defmodule Lagrange.Loop.Gate do
   @doc """
   Wraps `check` so every call runs on the profile's `verify_host`; else,
   with the profile's `route_floor` (default its `load_per_core`), every
-  call routes under that floor (`coding-loop/FR-764`); a profile with
-  neither gives `check` back.
+  call routes under that floor (`coding-loop/FR-764`), and its `route_wait`
+  bounds a refused gate's wait (`coding-loop/FR-1503`); a profile with
+  none of them gives `check` back.
   """
   @spec on_host((Path.t(), String.t(), String.t(), keyword() -> check()), map() | nil) ::
           (Path.t(), String.t(), String.t(), keyword() -> check())
@@ -210,14 +228,17 @@ defmodule Lagrange.Loop.Gate do
     end
 
   def on_host(check, %HostProfile{} = profile) do
-    case profile.route_floor || profile.load_per_core do
-      nil ->
-        check
+    given =
+      for {key, value} <- [
+            route_floor: profile.route_floor || profile.load_per_core,
+            route_wait: profile.route_wait
+          ],
+          value != nil,
+          do: {key, value}
 
-      floor ->
-        fn dir, gate, base, opts ->
-          check.(dir, gate, base, Keyword.put_new(opts, :route_floor, floor))
-        end
+    case given do
+      [] -> check
+      given -> fn dir, gate, base, opts -> check.(dir, gate, base, Keyword.merge(given, opts)) end
     end
   end
 
@@ -282,6 +303,67 @@ defmodule Lagrange.Loop.Gate do
   defp refused(kind, line),
     do: %{passed: false, gaming: false, findings: [], failing: [], environment: kind, fix: line}
 
+  @doc """
+  Wraps `check` so a light gate run here first waits while a heavy run is on
+  the machine (a running proof or an aged heavy run) and the load is over the
+  bound `per_core` gives, halved as `Lagrange.Loop.LoadAdmission.measure/2`
+  halves it (`coding-loop/FR-673`). It reads the load every minute and starts
+  the gate once the load falls or after `:limit_ms` (30 minutes) of waiting.
+  The wait runs as `check/4`'s `:yield`, so a precommit routed to a remote
+  seat does not wait. A heavy gate, a check on another host (`:host`) and a
+  `nil` `per_core` never wait. `:reader` replaces `HostProfile.reading/0`, `:sleep`
+  `Process.sleep/1`.
+  """
+  @spec yielding(
+          (Path.t(), String.t(), String.t(), keyword() -> check()),
+          number() | nil,
+          keyword()
+        ) ::
+          (Path.t(), String.t(), String.t(), keyword() -> check())
+  def yielding(check, per_core, opts \\ [])
+
+  def yielding(check, nil, _opts), do: check
+
+  def yielding(check, per_core, opts) do
+    reader = opts[:reader] || (&HostProfile.reading/0)
+    sleep = opts[:sleep] || (&Process.sleep/1)
+    limit = Keyword.get(opts, :limit_ms, @yield_limit)
+
+    fn dir, gate, base, check_opts ->
+      check_opts =
+        if gate in @heavy or check_opts[:host] != nil,
+          do: check_opts,
+          else:
+            Keyword.put(check_opts, :yield, fn ->
+              yield(gate, per_core, reader, sleep, limit, 0)
+            end)
+
+      check.(dir, gate, base, check_opts)
+    end
+  end
+
+  defp yield(_gate, _per_core, _reader, _sleep, limit, waited) when waited >= limit, do: :ok
+
+  defp yield(gate, per_core, reader, sleep, limit, waited) do
+    reading = reader.()
+    %{load: load, bound: bound, over: over} = LoadAdmission.measure(per_core, reading)
+
+    if over and (reading.proof or Map.get(reading, :aged) != nil) do
+      if waited == 0,
+        do: IO.puts("#{gate} waits for a heavy run: load #{figure(load)} over #{figure(bound)}")
+
+      sleep.(@yield_every)
+      yield(gate, per_core, reader, sleep, limit, waited + @yield_every)
+    end
+  end
+
+  defp figure(x), do: :erlang.float_to_binary(x / 1, decimals: 1)
+
+  defp here(local, opts) do
+    if yield = opts[:yield], do: yield.()
+    local.()
+  end
+
   defp local(argv, dir, env, opts) do
     case run(argv, dir, env, opts[:host], opts) do
       {:unreachable, out} -> {unreachable(opts[:host], out), out, @ssh_failed}
@@ -304,10 +386,10 @@ defmodule Lagrange.Loop.Gate do
 
     case choose(dir, kind) do
       {:local, nil} ->
-        local.()
+        here(local, opts)
 
       {:local, line} ->
-        {check, out, status} = recorded(local, kind)
+        {check, out, status} = recorded(local, kind, opts)
         reason = String.replace_prefix(line, "route #{kind}: ", "")
         {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
@@ -317,7 +399,8 @@ defmodule Lagrange.Loop.Gate do
             do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
             else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
 
-        sent = again_if_lost(send.(), send)
+        {sent, waited} = waited(again_if_lost(send.(), send), seat, dir, send, opts)
+        line = Enum.join([line | waited], "\n")
 
         case sent do
           {:ran, out, status, host_tree} ->
@@ -336,15 +419,26 @@ defmodule Lagrange.Loop.Gate do
              line <> "\n" <> out, status}
 
           {:refused, said, reason} ->
-            {check, out, status} = recorded(local, kind)
+            {check, out, status} = recorded(local, kind, opts)
             here = "route: #{seat.name} #{reason}; running here"
             route = %{@here | "seat" => seat.name, "reason" => said_reason(seat, reason, said)}
 
             {Map.put(check, :route, route),
              Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
 
+          {:not_sent, said, status} ->
+            {check, out, local_status} = recorded(local, kind, opts)
+            reason = "#{seat.name} not sent: mix gatehouse.remote failed here (exit #{status})"
+            route = %{@here | "seat" => seat.name, "reason" => reason}
+
+            {Map.put(check, :route, route),
+             Enum.join(
+               [line, String.trim_trailing(said), "route: #{reason}; running here", out],
+               "\n"
+             ), local_status}
+
           {:not_ready, said, reason} ->
-            {check, out, status} = recorded(local, kind)
+            {check, out, status} = recorded(local, kind, opts)
             here = "route: #{reason}; running here"
 
             {Map.put(check, :route, %{@here | "reason" => reason}),
@@ -356,6 +450,49 @@ defmodule Lagrange.Loop.Gate do
   # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.
   defp again_if_lost({:refused, _said, "lost " <> _}, send), do: send.()
   defp again_if_lost(sent, _send), do: sent
+
+  # coding-loop/FR-1503: a seat's refusal while this host is the busier per
+  # core waits for the seat, asking its report every minute, up to
+  # `:route_wait` seconds.
+  defp waited({:refused, _said, "refused the run" <> _} = sent, seat, dir, send, opts) do
+    bound = Keyword.get(opts, :route_wait, @route_wait)
+
+    with true <- is_number(bound) and bound > 0,
+         {here, there} <- Route.busier_here(dir, seat) do
+      note =
+        "route: #{seat.name} refused; load per core #{number(here)} here over " <>
+          "#{number(there)} on #{seat.name}; waiting up to #{bound} s"
+
+      sleep = Keyword.get(opts, :route_sleep, &Process.sleep/1)
+      wait_seat(sent, seat, send, {bound, sleep}, 0, [note])
+    else
+      _ -> {sent, []}
+    end
+  end
+
+  defp waited(sent, _seat, _dir, _send, _opts), do: {sent, []}
+
+  defp wait_seat(sent, seat, _send, {bound, _sleep}, waited, notes) when waited >= bound,
+    do: {sent, notes ++ ["route: the wait for #{seat.name} ended at the bound of #{bound} s"]}
+
+  defp wait_seat(sent, seat, send, {_bound, sleep} = wait, waited, notes) do
+    sleep.(@route_every)
+    waited = waited + div(@route_every, 1000)
+
+    if Route.under_ceiling?(seat) do
+      case send.() do
+        {:refused, _said, "refused the run" <> _} = again ->
+          wait_seat(again, seat, send, wait, waited, notes)
+
+        again ->
+          {again, notes ++ ["route: #{seat.name} asked again after #{waited} s"]}
+      end
+    else
+      wait_seat(sent, seat, send, wait, waited, notes)
+    end
+  end
+
+  defp number(x), do: Gatehouse.HeavyRun.Seat.number(x)
 
   defp compile_line(seat, :shim), do: "compile on #{seat.name} (this host's mix is lagrange-mix)"
 
@@ -386,11 +523,12 @@ defmodule Lagrange.Loop.Gate do
     error -> {:local, "route #{kind}: #{Exception.message(error)} -> local"}
   end
 
-  # A local precommit's seconds in the seat history, for the next decision
-  # (design D4); a remote run's never, which would skew the local duration.
+  # A local precommit's seconds in the seat history, for the next decision;
+  # a remote run's never, which would skew the local duration.
   # A local prepush's seconds include its wait for a heavy seat, so its
   # duration stays the one its gate runs record.
-  defp recorded(local, @kind) do
+  defp recorded(local, @kind, opts) do
+    if yield = opts[:yield], do: yield.()
     started = System.monotonic_time(:millisecond)
     {_check, _out, status} = result = local.()
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
@@ -403,7 +541,7 @@ defmodule Lagrange.Loop.Gate do
     result
   end
 
-  defp recorded(local, _kind), do: local.()
+  defp recorded(local, _kind, opts), do: here(local, opts)
 
   # coding-loop/FR-824: a call this host refused is retried once, after the
   # worktree is made ready.
@@ -433,9 +571,23 @@ defmodule Lagrange.Loop.Gate do
         stderr_to_stdout: true
       )
 
-    if status != 0 and host_tree(out) == nil and not seat_said?(out),
-      do: {:local, out},
-      else: classified(out, status)
+    cond do
+      status == 0 or host_tree(out) != nil or
+          Regex.match?(@no_seat, String.replace(out, @ansi, "")) ->
+        classified(out, status)
+
+      refusal?(out) ->
+        {:refused, out, "refused the run (exit #{status})"}
+
+      Regex.match?(@compiled_here, out) ->
+        {:not_sent, out, status}
+
+      seat_said?(out) ->
+        {:not_sent, out, status}
+
+      true ->
+        {:local, out}
+    end
   end
 
   defp bundled(seat, dir, gate) do
@@ -444,6 +596,10 @@ defmodule Lagrange.Loop.Gate do
       {out, status} -> classified(out, status)
     end
   end
+
+  # coding-loop/FR-1503: the line `mix gatehouse.remote` prints when the seat
+  # refused the run.
+  defp refusal?(out), do: Regex.match?(@refusal, String.replace(out, @ansi, ""))
 
   # coding-loop/FR-764/S5: a nested remote client that found no seat is the
   # harness's fault, never the seat's verdict, even after a seat line.
@@ -852,7 +1008,8 @@ defmodule Lagrange.Loop.Gate do
     "read-only" => :read_only,
     "docker" => :docker,
     "heavy_run" => :heavy_run,
-    "build race" => :build_race
+    "build race" => :build_race,
+    "load-red" => :load_red
   }
 
   # testing/FR-1230: a check that a build race crashed before any step failed

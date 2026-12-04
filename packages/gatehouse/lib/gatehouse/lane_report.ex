@@ -6,6 +6,10 @@ defmodule Gatehouse.LaneReport do
   commit holds it, `git status` never lists it, and `git worktree remove`
   removes it with the worktree.
 
+  The `landing` section (`coding-loop/FR-955`) holds what the lane's
+  landing needs: `status`, `accept`, `queue` and `supersedes`, set by notes
+  of those kinds, and `tip`, which the lane's push records.
+
   Every write recomputes the fields git and the verdict record
   (`Gatehouse.Verdicts`) give: the lane and its branch, the head, the base
   ref and its sha, the commits over the base, the modified and untracked
@@ -20,12 +24,13 @@ defmodule Gatehouse.LaneReport do
   alias Gatehouse.{Base, Verdicts}
 
   @kinds ~w(decision question base-finding blocker)
+  @landing ~w(status accept queue supersedes)
 
   @type report :: %{String.t() => term()}
 
-  @doc "The note kinds `note/3` takes."
+  @doc "The note kinds `note/3` takes; the last four set the `landing` section."
   @spec kinds() :: [String.t()]
-  def kinds, do: @kinds
+  def kinds, do: @kinds ++ @landing
 
   @doc "The report's absolute path for the worktree at `root`, or nil outside git."
   @spec path(Path.t()) :: Path.t() | nil
@@ -74,11 +79,17 @@ defmodule Gatehouse.LaneReport do
   @spec note(Path.t(), String.t(), String.t()) :: {:ok, report()} | {:error, String.t()}
   def note(root, kind, text) do
     cond do
-      kind not in @kinds ->
-        {:error, "note kind #{inspect(kind)} is not one of #{Enum.join(@kinds, ", ")}"}
+      kind not in kinds() ->
+        {:error, "note kind #{inspect(kind)} is not one of #{Enum.join(kinds(), ", ")}"}
 
       String.trim(text) == "" ->
         {:error, "a note needs a text"}
+
+      kind in @landing ->
+        with {:ok, value} <- landing_value(kind, String.trim(text)) do
+          landing = Map.get(read(root), "landing", %{})
+          write(root, %{"landing" => put_landing(landing, kind, value)})
+        end
 
       true ->
         notes = Map.get(read(root), "notes", [])
@@ -87,11 +98,84 @@ defmodule Gatehouse.LaneReport do
     end
   end
 
-  # The fields git and the verdict record give for the worktree at `root`:
-  # `lane`, `branch`, `head`, `base` (`ref` and `sha`), `commits` (`sha`
-  # and `subject`, over the base), `paths` (`modified` and `untracked`) and
-  # `verdicts`, each gate's last row for the head with its first finding,
-  # or `"none"`.
+  @doc """
+  Records the lane's pushed head and the sha `remote` returned for its
+  branch as the `landing` section's `tip` (`coding-loop/FR-955`).
+  """
+  @spec tip(Path.t(), String.t(), String.t(), String.t()) ::
+          {:ok, report()} | {:error, String.t()}
+  def tip(root, head, remote_sha, remote \\ "server") do
+    landing = Map.get(read(root), "landing", %{})
+    tip = %{"head" => head, "remote_sha" => remote_sha, "remote" => remote}
+    write(root, %{"landing" => Map.put(landing, "tip", tip)})
+  end
+
+  # `coding-loop/FR-955`: `status` is `done` or `failed CAUSE`; `accept` is
+  # `PATH ran` or `PATH prepared`; `queue` is the enqueue options; `supersedes`
+  # names branches or queue entries.
+  defp landing_value("status", "done"), do: {:ok, %{"state" => "done"}}
+
+  defp landing_value("status", "failed" <> cause) do
+    case String.trim(cause) do
+      "" -> {:error, "a failed status needs its cause: status failed CAUSE"}
+      cause -> {:ok, %{"state" => "failed", "cause" => cause}}
+    end
+  end
+
+  defp landing_value("status", text),
+    do: {:error, "status #{inspect(text)} is neither `done` nor `failed CAUSE`"}
+
+  defp landing_value("accept", text) do
+    case String.split(text) do
+      [path, "ran"] -> {:ok, %{"path" => path, "ran" => true}}
+      [path, "prepared"] -> {:ok, %{"path" => path, "ran" => false}}
+      [path] -> {:ok, %{"path" => path, "ran" => false}}
+      _ -> {:error, "accept takes PATH and `ran` or `prepared`"}
+    end
+  end
+
+  defp landing_value("queue", text) do
+    {opts, args, invalid} =
+      text
+      |> OptionParser.split()
+      |> OptionParser.parse(
+        strict: [
+          change: :string,
+          rehearse: :string,
+          approve: :string,
+          priority: :string,
+          repo: :string
+        ]
+      )
+
+    if args == [] and invalid == [] do
+      {:ok,
+       %{
+         "change" => opts[:change],
+         "rehearse" => names(opts[:rehearse]),
+         "approve" => names(opts[:approve]),
+         "priority" => opts[:priority],
+         "repository" => opts[:repo]
+       }}
+    else
+      {:error,
+       "queue takes --change CHANGE --rehearse \"A B\" --approve \"A B\" --priority P --repo PATH, " <>
+         "not #{inspect(Enum.map(invalid, &elem(&1, 0)) ++ args)}"}
+    end
+  end
+
+  defp landing_value("supersedes", text), do: {:ok, names(text)}
+
+  defp put_landing(landing, kind, value) when kind in ["accept", "supersedes"] do
+    kept = Map.get(landing, kind, [])
+    Map.put(landing, kind, Enum.uniq(kept ++ List.wrap(value)))
+  end
+
+  defp put_landing(landing, kind, value), do: Map.put(landing, kind, value)
+
+  defp names(nil), do: []
+  defp names(text), do: String.split(text, [" ", ","], trim: true)
+
   defp derived(root) do
     branch = ok(git(root, ["symbolic-ref", "--short", "-q", "HEAD"]))
     head = ok(git(root, ["rev-parse", "HEAD"]))
@@ -125,6 +209,7 @@ defmodule Gatehouse.LaneReport do
       stamped("ids", report["ids"], & &1),
       verdict_lines(report["verdicts"]),
       handback_line(report["handback"]),
+      landing_lines(report["landing"]),
       list("notes", report["notes"], &"#{&1["at"]} #{&1["kind"]}: #{&1["text"]}")
     ]
     |> List.flatten()
@@ -168,6 +253,42 @@ defmodule Gatehouse.LaneReport do
     do:
       "hand-back: #{handback["status"]} at #{handback["at"]}" <>
         if(handback["finding"], do: ": " <> handback["finding"], else: "")
+
+  defp landing_lines(nil), do: nil
+
+  defp landing_lines(landing) do
+    status = landing["status"] || %{}
+    tip = landing["tip"] || %{}
+    queue = landing["queue"] || %{}
+
+    [
+      "landing:",
+      "  status: #{status["state"] || "unset"}" <>
+        if(status["cause"], do: " - " <> status["cause"], else: ""),
+      "  tip: #{tip["head"] || "unpushed"} (#{tip["remote"] || "remote"} #{tip["remote_sha"] || "?"})",
+      "  queue: " <>
+        (queue
+         |> Enum.reject(fn {_key, value} -> value in [nil, []] end)
+         |> Enum.map_join(" ", fn {key, value} -> "#{key}=#{Enum.join(List.wrap(value), ",")}" end)
+         |> then(&if(&1 == "", do: "unset", else: &1))),
+      "  accept: " <>
+        case landing["accept"] do
+          nil ->
+            "none"
+
+          [] ->
+            "none"
+
+          items ->
+            Enum.map_join(
+              items,
+              ", ",
+              &"#{&1["path"]} (#{if &1["ran"], do: "ran", else: "prepared"})"
+            )
+        end,
+      "  supersedes: " <> Enum.join(landing["supersedes"] || ["none"], ", ")
+    ]
+  end
 
   defp lane("lane/" <> name), do: name
   defp lane(branch), do: branch
@@ -216,8 +337,7 @@ defmodule Gatehouse.LaneReport do
     row |> String.slice(3..-1//1) |> String.split(" -> ") |> List.last()
   end
 
-  # Each gate's last row on the head's tree, or a hand-back's row of the
-  # head (it records the merged tree, with the head as `commit`).
+  # ⚠️ A hand-back's row records the merged tree, with the head as `commit`.
   defp verdicts(_root, nil), do: "none"
 
   defp verdicts(root, head) do
@@ -247,15 +367,11 @@ defmodule Gatehouse.LaneReport do
   defp finding(_none), do: nil
 
   defp replace(path, report) do
-    tmp = "#{path}.#{System.unique_integer([:positive])}.tmp"
+    case Gatehouse.AtomicFile.write(path, JSON.encode!(report) <> "\n") do
+      :ok ->
+        {:ok, report}
 
-    with :ok <- File.mkdir_p(Path.dirname(path)),
-         :ok <- File.write(tmp, JSON.encode!(report) <> "\n"),
-         :ok <- File.rename(tmp, path) do
-      {:ok, report}
-    else
       {:error, reason} ->
-        File.rm(tmp)
         {:error, "cannot write #{path}: #{:file.format_error(reason)}"}
     end
   end

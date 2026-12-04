@@ -76,7 +76,7 @@ defmodule LagrangeApp.Probe do
       web: names.web,
       endpoint: Module.concat(names.web, Endpoint),
       repo: repo,
-      accounts: Module.concat([Macro.camelize(to_string(app)), "Accounts"])
+      accounts: names.accounts
     }
   end
 
@@ -1446,7 +1446,7 @@ defmodule LagrangeApp.Probe do
     end
   end
 
-  # Same length as `value`, so the change passes any limit the value passed.
+  # ⚠️ Same length as `value`, so the change passes any limit the value passed.
   defp recased(value) do
     Enum.find([String.upcase(value), String.downcase(value)], "Changed " <> value, &(&1 != value))
   end

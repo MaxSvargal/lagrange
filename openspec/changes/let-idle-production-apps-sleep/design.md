@@ -6,9 +6,9 @@ See proposal.md, Why. What the code does today:
 `:always_running` and everything else `:on_demand` with `idle_timeout_seconds`
 (`packages/lagrange_hosting/lib/lagrange/hosting/changes/derive_availability.ex:12`,
 `:62-66`, `:75-83`). The platform default timeout is 900 s
-(`packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex:298`). The idle sweep
+(`packages/lagrange_hosting/lib/lagrange/hosting/sandbox.ex:303`). The idle sweep
 selects only `:on_demand` rows with a `last_request_at`
-(`packages/lagrange_hosting/lib/lagrange/hosting/workers/idle_sandbox_sweep_worker.ex:194`),
+(`packages/lagrange_hosting/lib/lagrange/hosting/workers/idle_sandbox_sweep_worker.ex:172`),
 ships disabled (`:63-67`), and Axonn's production turns it on
 (Axonn: ops/ansible/templates/axonn.env.j2 line 29 and
 ops/ansible/inventory/group_vars/all/product.yml line 56). The activity signal is
@@ -22,7 +22,7 @@ back `:always_running` sandboxes after a platform restart
 3.3 GB of a 5.4 GB sandbox budget (reading supplied by the orchestrator,
 2026-11-19). A placement reserves at least 256 MB plus 25 % headroom, and a start
 needs a 512 MB allowance
-(`packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:60-62`).
+(`packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:61-63`).
 
 **How a wake works today.** There is no proxy holding the request and no static
 copy. Caddy routes only a `:running` sandbox, so a sleeping hostname falls through
@@ -48,14 +48,14 @@ before sandboxes served releases. The path and its bounds:
 |---|---|---|
 | plug enqueues the job, page answers | `web/cold_start.ex:247` | immediate |
 | job waits at the start gate (3 starts per node, memory floor) | `start_gate.ex:28`, `sandbox/FR-313` | slot wait 15 s per check; 5 min under the memory floor |
-| placement waits for room on a gateway | `beam/placements.ex:57` | 15 min admission wait |
-| sandbox starts, polled for reachability every 100 ms | `packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:177-195` | 30 s |
+| placement waits for room on a gateway | `beam/placements.ex:58` | 15 min admission wait |
+| sandbox starts, polled for reachability every 100 ms | `packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:182-200` | 30 s |
 | application start queued and awaited | `application_liveness.ex:15-17` | 10 min hold |
-| edge route pushed | `workers/cold_start_worker.ex:202-209` (`EdgePush.push`) | one Caddy call |
+| edge route pushed | `workers/cold_start_worker.ex:210-217` (`EdgePush.push`) | one Caddy call |
 | visitor's page reloads | `web/cold_start.ex:51` | up to 5 s more |
 
 `Lifecycle.run_transition/4` already writes `duration_ms` for the sandbox start
-into the operation log (`packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:475-482`, `:511-517`), which covers only the
+into the operation log (`packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:428-437`, `:457-464`), which covers only the
 reachability step, not the application answering. Task 2.1 measures p50/p95 from
 the first request to the application answering before any timing is promised.
 
@@ -160,7 +160,7 @@ A boolean `sleep_when_idle` on `Lagrange.Hosting.Environment`, set through its o
 update action, so the template's rule that `availability_mode` is never caller
 input holds (`packages/lagrange_hosting/lib/lagrange/hosting/environment.ex:12-27`). `DeriveAvailability` reads it: production,
 paid, chosen gives `:on_demand` with 3600 s; withdrawing it reuses the existing
-`start_when_kept_up/1` after-action (`derive_availability.ex:120-133`) that starts
+`start_when_kept_up/1` after-action (`derive_availability.ex:95-105`) that starts
 a stopped sandbox. One hour, not the 900 s default: a paid site's visits are
 sparser than a preview's and the wake is the cost the owner trades. Price and plan
 counting are the owner's decision (tasks.md 1.2).
@@ -226,7 +226,7 @@ model.
 | `Lagrange.Hosting.Routing.CrawlerFile` and its read in the plug (`cold_start.ex:92-116`) | Adopted as the model for `PageSnapshot`: same denormalised tenant, same "stored text served without the sandbox". |
 | `IdleSandboxSweepWorker` | Adopted: the capture runs in its stop path. |
 | `DeriveAvailability.start_when_kept_up/1` | Adopted for withdrawing the choice. |
-| `OperationLog` `duration_ms` (`packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:511-517`) | Adopted as the store for wake durations. |
+| `OperationLog` `duration_ms` (`packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex:464-471`) | Adopted as the store for wake durations. |
 | `Publish.Estimate.medians/1` | Adopted as the percentile pattern. |
 | `StoreSnapshot` | Rejected: it captures databases before migrations, not HTTP responses. |
 | Axonn's site capture (`capture-a-site-as-a-template`, Playwright) | Rejected: a browser per sleep is far heavier than an HTTP fetch, and scripts are not served from a snapshot. |

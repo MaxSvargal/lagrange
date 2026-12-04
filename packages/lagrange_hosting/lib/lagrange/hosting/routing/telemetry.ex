@@ -31,11 +31,6 @@ defmodule Lagrange.Hosting.Routing.Telemetry do
   | `:authority_unreachable` | the CA cannot be contacted | wait; existing certificates keep serving |
   | `:routing_fault` | the platform cannot route the hostname | investigate the platform |
 
-  Collapsing them sends someone to debug routing during a CA outage,
-  while the actual condition -- new domains cannot be issued, existing
-  ones are fine -- goes unnamed. `classify_fault/1` is the one place
-  that distinction is made.
-
   `:lookup_failed` is a routing fault, not an authority one: the
   platform could not determine the answer. Alert on it: a rising rate
   means first-time visitors are turned away, and a refused handshake
@@ -67,8 +62,6 @@ defmodule Lagrange.Hosting.Routing.Telemetry do
   @spec classify_fault(term()) :: :authority_unreachable | :routing_fault
   def classify_fault(reason)
 
-  # Transport-level failures reaching the CA. Nothing about the platform's own
-  # state is wrong when these occur.
   def classify_fault(:timeout), do: :authority_unreachable
   def classify_fault(:econnrefused), do: :authority_unreachable
   def classify_fault(:nxdomain), do: :authority_unreachable
@@ -77,9 +70,6 @@ defmodule Lagrange.Hosting.Routing.Telemetry do
   def classify_fault({:acme_unreachable, _}), do: :authority_unreachable
   def classify_fault(%{reason: reason}), do: classify_fault(reason)
 
-  # The default is `:routing_fault`: an unrecognised fault reported as
-  # the authority's tells an operator to wait for a recovery that never
-  # comes.
   def classify_fault(_other), do: :routing_fault
 
   @doc """

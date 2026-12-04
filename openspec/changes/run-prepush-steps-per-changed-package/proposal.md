@@ -1,6 +1,6 @@
 ## Why
 
-`spend-the-prepush-on-what-changed` (approved) narrows the prepush tests to what changed, but three package-wide steps (`packages/gatehouse/lib/gatehouse/steps.ex:210`) still run for every package on every prepush: `boundary.packages`, `packages_compile_alone` and `sobelow`. They are the longest steps of the Lagrange prepush. This change amends that change; it does not edit it.
+`spend-the-prepush-on-what-changed` (approved) narrows the prepush tests to what changed, but three package-wide steps (`packages/gatehouse/lib/gatehouse/steps.ex:213`) still run for every package on every prepush: `boundary.packages`, `packages_compile_alone` and `sobelow`. They are the longest steps of the Lagrange prepush. This change amends that change; it does not edit it.
 
 ## Evidence
 

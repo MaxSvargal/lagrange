@@ -9,5 +9,5 @@
 ## 2. Gates and the standing setting
 
 - [x] 2.1 Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate settle-process-asks-in-the-runner --strict` and the check host's `step:affected` gate. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
-- [ ] 2.2 {person: the orchestrator's person commit in RESHER} Add the line of design D6 to RESHER's `.gatehouse.exs` under `loop:` and commit it as a person. Verify `mix lagrange.loop status` in the RESHER loop checkout prints the standing setting. {no-behavior: one settings line in another repository}
+- [ ] 2.2 {person: person/001-add-the-line-of-design-d6.md} Add the line of design D6 to RESHER's `.gatehouse.exs` under `loop:` and commit it as a person. Verify `mix lagrange.loop status` in the RESHER loop checkout prints the standing setting. {no-behavior: one settings line in another repository}
 - [ ] 2.3 A week after the deploy, count from the store the `settled` events by class and action per day in both loop checkouts, and the waiting runs older than 30 minutes, and record them in this design's Evidence as MEASURED against the 2026-11-29 figures. {no-behavior: a measurement} {tokens: 8000}

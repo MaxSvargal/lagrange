@@ -2,20 +2,11 @@ defmodule Lagrange.Hosting.Routing.Derive do
   @moduledoc """
   The design-frame origin, and the base domain every derived name sits on.
 
-  An environment's platform address is never computed here from tenant,
-  project and environment names: `Lagrange.Hosting.Routing.Address` owns that, with an
-  allocator that writes and a reader that returns the stored hostname.
-  Recomputing it would produce a plausible but wrong hostname.
+  An environment's platform address is never computed here:
+  `Lagrange.Hosting.Routing.Address` owns it.
 
-  `frame_hostname/2` is a different thing: it derives the origin a tenant's
-  design frames are served from, as a pure function of the tenant id alone —
-  no database read, no registration row. It uses the whole id rather than a
-  truncation, since a frame hostname has no row and no unique index behind it
-  to catch a collision.
-
-  `tenant_id_from_frame_hostname/2` is its inverse, and parses rather than
-  prefix-matches, so an environment address belonging to a project named
-  `frames` isn't mistaken for one.
+  `frame_hostname/2` derives the origin a tenant's design frames are served from, a
+  pure function of the whole tenant id; `tenant_id_from_frame_hostname/2` parses it back.
 
   `base_domain:` under `config :lagrange_hosting, Lagrange.Hosting.Routing` comes from
   the deployment and has no default — see `base_domain/1`. Local dev uses
@@ -90,8 +81,6 @@ defmodule Lagrange.Hosting.Routing.Derive do
       else: {:error, {:not_a_tenant_id, tenant_id}}
   end
 
-  # Exact-suffix, so `frames-<hex>.other.example.com` is not read as a frame
-  # hostname on `example.com`.
   defp frame_label(hostname, base) do
     suffix = "." <> base
 

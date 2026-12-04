@@ -63,8 +63,6 @@ defmodule LagrangeAdminWeb.OperatorAuth do
     conn |> configure_session(drop: true) |> assign(:current_user, nil)
   end
 
-  # --- plugs ---
-
   def init(action) when action in [:fetch_operator, :require_operator], do: action
 
   def call(conn, :fetch_operator) do
@@ -87,8 +85,6 @@ defmodule LagrangeAdminWeb.OperatorAuth do
     conn |> redirect(to: @sign_in) |> halt()
   end
 
-  # --- LiveView ---
-
   def on_mount(:require_operator, _params, session, socket) do
     case operator_from_session(session) do
       {:ok, operator} ->
@@ -101,7 +97,6 @@ defmodule LagrangeAdminWeb.OperatorAuth do
             LagrangeAdminWeb.StepUp.restore(operator, session)
           )
           |> Phoenix.Component.assign(:operator_session, Map.take(session, [@session_key]))
-          # Broadcast by `Lagrange.Operators.Changes.RevokeAccess` once tokens are revoked.
           |> LagrangeWebKit.LiveAuth.revocable(
             pubsub: Lagrange.Platform.Config.pubsub(),
             topic: Lagrange.Operators.socket_topic(operator.id),

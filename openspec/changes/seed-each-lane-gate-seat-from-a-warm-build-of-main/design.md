@@ -45,7 +45,7 @@ a recent `main`, not between two unrelated lane trees.
 
 ## Decisions
 
-### D1. One warm build of main per repository, copied by rule (`deployment/FR-552`)
+### D1. One warm build of main per repository, copied by rule (`deployment/FR-1523`)
 
 A user timer on the check host runs `lagrange-lane-gate REPO warm` every
 10 minutes. When `origin/main` moved and the last fill is 30 minutes old,
@@ -58,7 +58,7 @@ A seat newer than the warm build is left alone. Rejected: a seed per lane
 base (more fills than runs), and sharing one `_build` between seats (runs
 write to it).
 
-### D2. deps.get only on a moved lock (`deployment/FR-553`)
+### D2. deps.get only on a moved lock (`deployment/FR-1524`)
 
 The seat writes the `mix.lock` hash it fetched for into `deps/.lock-hash`;
 the next run skips `mix deps.get` when the hash matches, and runs it when

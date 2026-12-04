@@ -13,42 +13,39 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   alias Lagrange.ModelAccess.Api
   alias Lagrange.ModelAccess.Api.TenantKey
+  alias Lagrange.ModelAccess.Cli.Args
   alias Lagrange.ModelAccess.Cli.Driver
   alias Lagrange.ModelAccess.Cli.Egress
+  alias Lagrange.ModelAccess.Cli.Fallback
   alias Lagrange.ModelAccess.Cli.Env
   alias Lagrange.ModelAccess.Cli.Grants
   alias Lagrange.ModelAccess.Cli.Interruption
+  alias Lagrange.ModelAccess.Cli.Servers
   alias Lagrange.ModelAccess.Credentials
   alias Lagrange.ModelAccess.Providers
 
-  # The config key stays `Lagrange.Engine.Roles.Model` (a public surface); named by
+  # ⚠️ The config key stays `Lagrange.Engine.Roles.Model` (a public surface); named by
   # segments so this is not a reference from ModelAccess into Agents.
   @model_config Module.concat(~w(Lagrange Engine Roles Model))
 
-  # Thinking off: the first content delta arrives in about 1.6 s instead of
+  # ⚠️ Thinking off: the first content delta arrives in about 1.6 s instead of
   # 45 s. A positive value switches thinking on rather than capping it, so `0`
   # is the only bound. Pinned last so no caller can raise it.
   @thinking_pin [{"MAX_THINKING_TOKENS", "0"}]
 
-  # Dev-only forwarding of the operator's own token, active only while
-  # `:dev_ambient_credentials?` is on; caller `:env` entries win.
-  # `ANTHROPIC_API_KEY` is never forwarded, so a key exported for another tool
-  # cannot pay for this platform's runs.
+  # Dev-only forwarding of the operator's own token; caller `:env` entries win.
+  # ⚠️ `ANTHROPIC_API_KEY` is never forwarded, so a key exported for another
+  # tool cannot pay for this platform's runs.
   @dev_credential_env_vars Env.dev_credential_env_names()
 
-  # The same forwarding for the `:integration_cli` test tier, never read by a
-  # `:prod` build. Inert unless `dev_ambient_credentials?` is also on.
   @test_credential_env_vars Application.compile_env(
                               :lagrange_engine,
                               [@model_config, :integration_credential_env],
                               []
                             )
 
-  # The production channel. The child gets an empty `HOME` and environment, so
-  # without this list every `:prod` run is `:unauthenticated`. Names are
-  # compile-time; values are read at invocation. Not gated on
-  # `dev_ambient_credentials?`. One operator credential serves every tenant;
-  # the sandbox contains it.
+  # ⚠️ The child gets an empty `HOME` and environment, so without this list
+  # every `:prod` run is `:unauthenticated`. Not gated on `dev_ambient_credentials?`.
   @operator_credential_env_vars Application.compile_env(
                                   :lagrange_engine,
                                   [@model_config, :operator_credential_env],
@@ -106,6 +103,10 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   `:env` is always written. A `:tool_grant` is popped and becomes the
   launch's `:mcp_config` and egress confinement.
+
+  `invoke_metered/5` also reads `:mcp_servers`, the stage's declared
+  server modules, and `:mcp_context`: it starts each for the call, puts it
+  beside the grant, and stops it after (`model-access/FR-073`, `FR-074`).
   """
   @spec opts(keyword(), keyword()) :: keyword()
   def opts(opts, sources) when is_list(opts) and is_list(sources) do
@@ -210,21 +211,18 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     Enum.reduce(stage, opts, fn {key, value}, acc -> Keyword.put_new(acc, key, value) end)
   end
 
-  # A tool-granted stage reads visitor-writable text, so it is confined to the
+  # ⚠️ A tool-granted stage reads visitor-writable text, so it is confined to the
   # egress proxy to close an exfiltration path. No token or proxy, no grant.
-  defp with_tool_grant(opts, token) when is_binary(token) do
-    case Grants.mcp_config(token) do
-      nil ->
-        opts
+  defp with_tool_grant(opts, token), do: with_mcp_config(opts, grant_entries(token))
 
-      config ->
-        opts |> Keyword.put(:mcp_config, config) |> Egress.confine()
-    end
-  end
+  # `model-access/FR-073`: the grant's entry and the declared servers' in one
+  # map, the one writer of `:mcp_config`; confined whenever it names any.
+  defp with_mcp_config(opts, servers) when map_size(servers) == 0, do: opts
 
-  defp with_tool_grant(opts, _none), do: opts
+  defp with_mcp_config(opts, servers),
+    do: opts |> Keyword.put(:mcp_config, %{"mcpServers" => servers}) |> Egress.confine()
 
-  # `platform?: false` is a launch that carries the credential of whoever it
+  # ⚠️ `platform?: false` is a launch that carries the credential of whoever it
   # runs for: the platform's own credential variables stay off it, so the
   # harness has one credential to authenticate from and one funder to name.
   defp platform_credentials(sources, platform?) do
@@ -292,6 +290,10 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   `opts[:backend]` is the tier's kind (`model-access/FR-051`): `:api` runs
   `Lagrange.ModelAccess.Api` whatever `driver` is.
 
+  `opts[:fallback]`, or the `:tier`'s binding in `Cli.Args.fallback/1`, is a
+  binding on the other harness kind that serves when the tier's own kind is
+  unavailable or refuses before its first tool call (`Cli.Fallback`).
+
   A launch for a tenant that holds an active key for the provider runs on
   that key on the `:api` kind, whatever its tier binds, and is metered as the
   tenant's: an API key is never given to the CLI. When the provider refuses
@@ -312,6 +314,16 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
     do: {:refused, :no_driver}
 
   def invoke_metered(driver, prompt, invocation, opts, attribution) when is_atom(driver) do
+    {tier, opts} = Keyword.pop(opts, :tier)
+    {fallback, opts} = Keyword.pop_lazy(opts, :fallback, fn -> Args.fallback(tier) end)
+    launch = &launch_metered(driver, prompt, invocation, &1, attribution)
+
+    if is_list(fallback) and Keyword.get(opts, :backend) != :api,
+      do: Fallback.invoke(launch, driver, opts, fallback),
+      else: launch.(opts)
+  end
+
+  defp launch_metered(driver, prompt, invocation, opts, attribution) do
     {driver, opts} = bound(driver, opts)
     opts = with_provider(opts)
 
@@ -377,26 +389,72 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
   defp run(driver, prompt, paths, opts) do
     injected = injected_credentials(opts, credential_sources())
 
-    # Applied before the driver, so a driver double sees the CLI's config.
+    # ⚠️ Applied before the driver, so a driver double sees the CLI's config.
+    # A caller's own `:mcp_config` is dropped: the stage's grant and declared
+    # servers are the whole of it (`model-access/FR-027/S3`).
     {grant, opts} = Keyword.pop(opts, :tool_grant)
+    {modules, opts} = Keyword.pop(opts, :mcp_servers)
+    {context, opts} = Keyword.pop(opts, :mcp_context)
+    opts = Keyword.delete(opts, :mcp_config)
 
-    {driver.invoke(prompt, paths, granted(driver, opts, grant)), injected}
+    context =
+      Map.merge(context || %{}, %{workspace: paths[:cwd], storage_path: paths[:storage_path]})
+
+    case Servers.open(modules || [], grant || Grants.token(), context) do
+      {:ok, opened} ->
+        answer =
+          try do
+            driver.invoke(prompt, paths, granted(driver, opts, grant, opened))
+          catch
+            kind, reason ->
+              _ = Servers.close(opened)
+              :erlang.raise(kind, reason, __STACKTRACE__)
+          end
+
+        {recorded(answer, Servers.close(opened)), injected}
+
+      {:error, unavailable} ->
+        {{:refused, unavailable}, injected}
+    end
   end
 
-  # The `:api` loop calls the grant's tools in process, so it keeps the token.
-  defp granted(Api, opts, grant) when is_binary(grant),
-    do: Keyword.put(opts, :tool_grant, grant)
+  defp recorded({:ok, invocation}, [_ | _] = servers) when is_map(invocation),
+    do: {:ok, Map.put(invocation, :servers, servers)}
 
-  defp granted(_driver, opts, grant), do: with_tool_grant(opts, grant)
+  defp recorded(answer, _servers), do: answer
+
+  # ⚠️ The `:api` loop calls the grant's tools in process, so it keeps the token,
+  # and reaches each declared server through its route.
+  defp granted(Api, opts, grant, opened) do
+    opts = if is_binary(grant), do: Keyword.put(opts, :tool_grant, grant), else: opts
+
+    case Servers.routes(opened) do
+      [] -> opts
+      routes -> Keyword.put(opts, :mcp_servers, routes)
+    end
+  end
+
+  defp granted(_driver, opts, grant, opened),
+    do: with_mcp_config(opts, Map.merge(grant_entries(grant), Servers.entries(opened)))
+
+  defp grant_entries(token) do
+    case is_binary(token) && Grants.mcp_config(token) do
+      %{"mcpServers" => servers} -> servers
+      _none -> %{}
+    end
+  end
 
   @doc """
   `opts` with its `:provider` popped and that provider's environment
-  (`Providers.env/2`) put before the caller's `:env`, which wins. A launch
-  with no `:provider` is returned as it is.
+  (`Providers.env/2`) put before the caller's `:env`, which wins; `:openai`
+  becomes `kind: :codex_cli`. A launch with no `:provider` is returned as it is.
   """
   @spec with_provider(keyword(), Providers.getenv()) :: keyword()
   def with_provider(opts, getenv \\ &Credentials.get/1) when is_list(opts) do
     case Keyword.pop(opts, :provider) do
+      {:openai, opts} ->
+        Keyword.put_new(opts, :kind, :codex_cli)
+
       {nil, opts} ->
         opts
 
@@ -413,6 +471,9 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
 
   defp resolve(fun) when is_function(fun, 0), do: fun.()
   defp resolve(%{} = paths), do: {:ok, paths}
+
+  # A declared server the host cannot confine: nothing was launched or charged.
+  defp metered({:refused, _reason} = refused, _driver, _metering), do: refused
 
   defp metered({:ok, %{events: events}} = ok, driver, metering) do
     meter(driver, metering, events, :completed)
@@ -438,7 +499,6 @@ defmodule Lagrange.ModelAccess.Cli.Invoke do
       driver.pre_launch_refusal?(reason)
   end
 
-  # Neither recorder raises; a fault becomes a logged gap.
   defp meter(Api, {attribution, _injected}, events, outcome),
     do: Lagrange.ModelAccess.Consumption.record_api(attribution, events, outcome)
 

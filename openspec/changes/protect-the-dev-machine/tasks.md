@@ -13,9 +13,16 @@
 
 ## 3. A checkout's own deps (ship now)
 
-- [ ] 3.1 Add the `deps_own` step first in precommit, reading `deps`'s resolved path and each dependency's status against the lock; verify `testing/FR-1024/S1` and `S2` in a scratch checkout; oracle: on the current code S1's precommit starts its steps.
-- [ ] 3.2 Add `mix gatehouse.worktree add PATH BRANCH`, cloning `deps` and `_build` with `cp -Rc` on APFS and a plain copy elsewhere, then `mix deps.get` in the new worktree; verify `testing/FR-1024/S3`; oracle: the main checkout's `deps` mtimes and versions are unchanged after the command.
-- [ ] 3.3 Point `docs/agents/testing-runs.md`'s worktree note at the command.
+- [x] 3.1 Add the `deps_own` step first in precommit, reading `deps`'s resolved path and each dependency's status against the lock; verify `testing/FR-1024/S1` and `S2` in a scratch checkout; oracle: on the current code S1's precommit starts its steps.
+  Verify: `ops/test/gates/deps_own_test.exs` (`testing/FR-1024/S1`, `S2`) over a scratch checkout run through the precommit list; the hook's auto-run passed S2 and the passing case, S1 was written and not rerun in this lane.
+  Fault-injection: drop the `needs: ["deps_own"]` map in `Ops.Gates.list(:precommit)`; S1's `refute_received {:ran, _}` fails as the other steps start.
+  Caught-by: `ops/test/gates/deps_own_test.exs` S1.
+- [x] 3.2 Add `mix gatehouse.worktree add PATH BRANCH`, cloning `deps` and `_build` with `cp -Rc` on APFS and a plain copy elsewhere, then `mix deps.get` in the new worktree; verify `testing/FR-1024/S3`; oracle: the main checkout's `deps` mtimes and versions are unchanged after the command.
+  Verify: `packages/gatehouse/test/mix/tasks/gatehouse_worktree_test.exs` (`testing/FR-1024/S3`) with a fake `mix` on PATH that writes the lock's ash_sql into `deps`; written and not run in this lane.
+  Fault-injection: link `deps` from the main checkout in place of the clone; S3's main-checkout version and mtime assertions fail as `deps.get` rewrites it.
+  Caught-by: `packages/gatehouse/test/mix/tasks/gatehouse_worktree_test.exs` S3.
+- [x] 3.3 Point `docs/agents/testing-runs.md`'s worktree note at the command.
+  Verify: the note names `mix gatehouse.worktree add PATH BRANCH` and `deps_own`; doc-only, no behaviour.
 
 ## 4. Consumers
 

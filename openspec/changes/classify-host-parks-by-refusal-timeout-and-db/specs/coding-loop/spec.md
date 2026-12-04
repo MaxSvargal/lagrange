@@ -29,11 +29,11 @@ A park SHALL read as cause `host` when its recorded reason is a gate refused for
 - **WHEN** the breaker reads its cause
 - **THEN** the cause is `host` with class `no_seat`
 
-### Requirement: `coding-loop/FR-753` - the host item counts each fault class on its own
+### Requirement: `coding-loop/FR-1502` - the host item counts each fault class on its own
 
 The host item of `coding-loop/FR-716` SHALL list each class of `coding-loop/FR-809` it holds with the number of parks of that class, and a new park of a listed class SHALL update that count on the same item.
 
-#### Scenario: two classes on one host {#coding-loop/FR-753/S1}
+#### Scenario: two classes on one host {#coding-loop/FR-1502/S1}
 - **GIVEN** three parks of class `refused_for_load` and one of class `db_connections` on host `dev1`
 - **WHEN** the steward opens the host item
 - **THEN** one item keyed for `dev1` lists `refused_for_load` 3 and `db_connections` 1

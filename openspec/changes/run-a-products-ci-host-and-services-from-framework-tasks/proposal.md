@@ -13,7 +13,7 @@ them):
 | Release jobs | `axonn@3c750c545:.gitlab-ci.yml:34`, `axonn@3c750c545:.gitlab-ci.yml:167-237` | build, deploy, rollback and the unprotected-ref notice are copied, and each one calls `release.sh` by a path inside the dependency |
 | Framework seed | `axonn@3c750c545:.gitlab-ci.yml:36-47`, `axonn@3c750c545:ops/ci/lagrange-pin.sh:1-68` | a CI job cannot fetch the private framework origin, so the product carries a 68-line script that seeds `deps/lagrange` from the build checkout at the locked revision |
 | Toolchain and catches | `axonn@3c750c545:.gitlab-ci.yml:36-47`, `axonn@3c750c545:.gitlab-ci.yml:76-83` | copies of `.lagrange_toolchain` and `.lagrange_catches` (`ci/gate.gitlab-ci.yml:9-28`), because the include cannot be reached |
-| Sandbox image recipe | `packages/lagrange_hosting/lib/lagrange/hosting/fullstack_image.ex:42-53` | hosting reads `docker/Dockerfile.sandbox-fullstack` and `docker/sandbox-prewarm/` from the product, so Axonn carries a 178-line Dockerfile that only hosting reads |
+| Sandbox image recipe | `packages/lagrange_hosting/lib/lagrange/hosting/fullstack_image.ex:17-28` | hosting reads `docker/Dockerfile.sandbox-fullstack` and `docker/sandbox-prewarm/` from the product, so Axonn carries a 178-line Dockerfile that only hosting reads |
 | Caddy routing rig | `ops/tiers.exs:100-111`, `axonn@3c750c545:docker/compose.routing.yml:1-160`, `axonn@3c750c545:docker/Dockerfile.routing:36-42`, `axonn@3c750c545:docker/Dockerfile.routing:76`, `axonn@3c750c545:docker/run-routing-tests.sh:1-27` | hosting's own `:integration_caddy` tests run only in "a product's routing lane", and Axonn's is the only one, so 296 product lines are the only place two framework test modules run |
 
 Details:
@@ -26,7 +26,7 @@ Details:
   GitLab is the only CI.
 - **The seed already exists twice.** `deploy.sh` seeds the build
   checkout's `deps/lagrange` from a bundle at the locked revision
-  (`packages/lagrange_host/priv/bin/deploy.sh:103-116`). Axonn's CI jobs
+  (`packages/lagrange_host/priv/bin/deploy.sh:113-126`). Axonn's CI jobs
   seed their own checkout again from that build checkout through
   `lagrange-pin.sh seed`.
 - **The deploy job compiles nothing.** `axonn@3c750c545:.gitlab-ci.yml:186-202`
@@ -117,7 +117,7 @@ This change only names them:
   a gate step
   (`packages/lagrange_kernel/lib/mix/tasks/lagrange.host.playbook.ex:18-22`),
   and is rewritten by `mix lagrange.upgrade`
-  (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:503`).
+  (`packages/lagrange_gen/lib/mix/tasks/lagrange.upgrade.ex:504`).
   `release.sh build` ships `ops/ansible`, so a run-time render would
   change what a release holds.
 - A default prewarm dependency set in hosting. The set is the
@@ -154,7 +154,7 @@ None.
   the product's include is the generated one.
 - `lagrange_kernel`: the upgrade adds the include check to the
   product's gate, as `gate_host_playbook/1` does
-  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:660-671`).
+  (`packages/lagrange_kernel/lib/lagrange/product/upgrade.ex:656-667`).
 - `lagrange_hosting`:
   - `priv/sandbox/Dockerfile` (new);
   - `priv/routing/compose.yml` and `priv/routing/Dockerfile` (new);
@@ -189,7 +189,7 @@ None.
   `$LAGRANGE_PRODUCT-deploy` names the deploy runner.
 - The build checkout's `deps/lagrange` holds the locked revision
   whenever a pipeline runs, because `mix host.deploy` seeds it
-  (`packages/lagrange_host/priv/bin/deploy.sh:103-116`). A pipeline that
+  (`packages/lagrange_host/priv/bin/deploy.sh:113-126`). A pipeline that
   moves the pin before any deploy has sent it still fails, naming
   `mix host.deploy`, as Axonn's does today.
 - Nothing in Axonn depends on the sandbox image's user name, only on its

@@ -20,6 +20,7 @@ defmodule LagrangeHost.Published do
   @wait_seconds 120
   @retry_ms 5_000
   @request_ms 15_000
+  @hops 3
 
   @doc false
   @spec pages() :: %{starting: String.t(), not_published: String.t(), unavailable: String.t()}
@@ -39,7 +40,9 @@ defmodule LagrangeHost.Published do
   once; `:wait` (120) seconds a host may stay starting, answer another 5xx or not answer;
   `:before_batch` called with each `batch` of hosts before any of them is requested;
   `:request` replacing the HTTPS GET; `:sleep` replacing `Process.sleep/1`; `:now` replacing
-  the monotonic clock, in milliseconds. A request that raises counts as no answer.
+  the monotonic clock, in milliseconds. A request that raises counts as no answer. A 3xx whose `Location` is on the same host is
+  followed at most 3 times; a redirect that never ends is no answer and is retried, and a
+  redirect to another host fails.
   """
   @spec report([String.t()] | nil, String.t(), keyword()) :: [Report.item()]
   def report(nil, _next, _opts), do: []
@@ -96,7 +99,7 @@ defmodule LagrangeHost.Published do
     request = Keyword.get(opts, :request, &get(&1, timeout))
     sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
 
-    case classify(request(request, "https://#{host}/")) do
+    case classify(fetch(request, host, "https://#{host}/", @hops)) do
       {retry, answer} when is_integer(retry) ->
         if now(opts) + retry < deadline do
           sleep.(retry)
@@ -108,6 +111,32 @@ defmodule LagrangeHost.Published do
       answer ->
         answer
     end
+  end
+
+  defp fetch(request, host, url, hops) do
+    case request(request, url) do
+      {:ok, %{status: status} = response} when status in 300..399 ->
+        case same_host(response, url, host) do
+          nil -> {:ok, response}
+          _next when hops == 0 -> {:error, "redirected more than #{@hops} times on the same host"}
+          next -> fetch(request, host, next, hops - 1)
+        end
+
+      other ->
+        other
+    end
+  end
+
+  defp same_host(%{headers: headers}, url, host) do
+    with [location | _] <- Map.get(headers, "location"),
+         %URI{scheme: scheme, host: ^host} = target when scheme in ["http", "https"] <-
+           URI.merge(url, location) do
+      URI.to_string(target)
+    else
+      _other -> nil
+    end
+  rescue
+    URI.Error -> nil
   end
 
   defp request(request, url) do

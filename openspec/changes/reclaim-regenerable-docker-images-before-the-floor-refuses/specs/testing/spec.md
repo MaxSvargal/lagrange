@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-1502` - below the floor the seat removes per-tree images it can regenerate before it refuses
+### Requirement: `testing/FR-1531` - below the floor the seat removes per-tree images it can regenerate before it refuses
 
 When the Docker VM's free disk is below the floor of `testing/FR-945`, and
 after the reclaim of `testing/FR-1377` has run and the disk was read again,
@@ -22,44 +22,44 @@ that holds `docker_free_floor`, a keyword of `keep`, `min_age_h`, `max` and
 (`testing/FR-1377`) SHALL skip it too. With Docker unreachable the run SHALL
 behave as `testing/FR-945/S3` says and remove nothing.
 
-#### Scenario: the oldest idle tree of another repository is removed and the run goes on {#testing/FR-1502/S1}
+#### Scenario: the oldest idle tree of another repository is removed and the run goes on {#testing/FR-1531/S1}
 - **GIVEN** a Docker VM with 2.4 GB free, the default floor, and three images `other-sandbox:T1` (1.95 GB, 4 days old), `T2` (1 day old) and `T3` (2 hours old), each a 40-hex tag with no container
 - **WHEN** a `prepush` heavy run starts
 - **THEN** it runs `docker image rm other-sandbox:T1` without `--force`, reads 4.35 GB free, keeps `T2` and `T3` (the newest two), prints one reclaim line naming `T1`, and runs its steps
 
-#### Scenario: an image a running container uses is kept {#testing/FR-1502/S2}
+#### Scenario: an image a running container uses is kept {#testing/FR-1531/S2}
 - **GIVEN** the images of S1 with a running container on `other-sandbox:T1`
 - **WHEN** a `prepush` heavy run starts
 - **THEN** no `image rm` names `T1`, and the run refuses as `testing/FR-945/S1` does
 
-#### Scenario: the HEAD tree of a named checkout is kept {#testing/FR-1502/S3}
+#### Scenario: the HEAD tree of a named checkout is kept {#testing/FR-1531/S3}
 - **GIVEN** the images of S1 with `keep: 0`, `roots: ["/seat/other"]`, and `T1` the tree of the HEAD of a worktree of `/seat/other`
 - **WHEN** a `prepush` heavy run starts
 - **THEN** `T1` is not removed and `T2`, a day old, is removed first
 
-#### Scenario: a young image is kept {#testing/FR-1502/S4}
+#### Scenario: a young image is kept {#testing/FR-1531/S4}
 - **GIVEN** `keep: 0`, an image of 3 hours and one of 4 days, `min_age_h` at its default, and 2.4 GB free
 - **WHEN** a `prepush` heavy run starts
 - **THEN** only the image of 4 days is removed
 
-#### Scenario: only per-tree tags are touched, and never by force {#testing/FR-1502/S5}
+#### Scenario: only per-tree tags are touched, and never by force {#testing/FR-1531/S5}
 - **GIVEN** an image `alpine:3.20.10`, an image `postgres:16`, an untagged image, a volume, and the images of S1, with 2.4 GB free
 - **WHEN** a `prepush` heavy run starts
 - **THEN** the commands run are `docker image rm other-sandbox:T1` and no `docker volume`, no `--force`, and no command naming the other three
 
-#### Scenario: the bound stops the pass {#testing/FR-1502/S6}
+#### Scenario: the bound stops the pass {#testing/FR-1531/S6}
 - **GIVEN** `keep: 0`, `max: 1`, three qualifying images whose removal frees 0.3 GB each, and 2.4 GB free
 - **WHEN** a `prepush` heavy run starts
 - **THEN** one image is removed, 2.7 GB is read, and the run refuses as `testing/FR-945/S1` does
 
-#### Scenario: the switches skip the tier {#testing/FR-1502/S7}
+#### Scenario: the switches skip the tier {#testing/FR-1531/S7}
 - **GIVEN** the images of S1 and, in turn, `docker_reclaim_images: false` and `docker_reclaim: false`
 - **WHEN** a `prepush` heavy run starts
 - **THEN** no `image rm` runs and the run refuses as `testing/FR-945/S1` does
 
 ### Requirement: `testing/FR-1503` - the pass records what it freed and the refusal names the largest holders
 
-For each image the pass of `testing/FR-1502` removes, it SHALL append a row to
+For each image the pass of `testing/FR-1531` removes, it SHALL append a row to
 `gatehouse/docker-reclaim.tsv` in the state directory that holds the seat
 history (`Gatehouse.HeavyRun.Seat.history_path/0`): the time, `image`, the
 tag, the size `docker image ls` listed, the free disk before and after the
@@ -73,7 +73,7 @@ container, newest of its repository, HEAD of a named checkout, younger than
 write no row.
 
 #### Scenario: the row and the line {#testing/FR-1503/S1}
-- **GIVEN** the images and the run of `testing/FR-1502/S1`
+- **GIVEN** the images and the run of `testing/FR-1531/S1`
 - **WHEN** the pass has removed `T1`
 - **THEN** `docker-reclaim.tsv` holds one row naming `other-sandbox:T1`, a listed size of 1.95 GB, 2.4 GB before and 4.35 GB after, and the run printed one line naming `T1`, `2.4 GB` and `4.35 GB`
 

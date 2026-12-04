@@ -1,6 +1,6 @@
-# One account writes each loop worktree (deployment/FR-549); a build or deps path another account left
+# One account writes each loop worktree (deployment/FR-1520); a build or deps path another account left
 # there is given back to the worktree's owner on every converge, which changes nothing once none is left
-# (deployment/FR-551).
+# (deployment/FR-1522).
 - name: The helper that gives a loop root's worktree build and deps back to each worktree's owner
   ansible.builtin.copy:
     src: lagrange-worktree-owners

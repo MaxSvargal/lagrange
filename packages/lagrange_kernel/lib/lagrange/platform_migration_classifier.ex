@@ -58,6 +58,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
     was deferred but not what was deferred makes draining it a guess, and the
     thing being guessed at is a `DROP`.
     """
+    @moduledoc tier: :extension
 
     @enforce_keys [:category, :statement]
     defstruct [:category, :statement]
@@ -153,8 +154,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   end
 
   # `def up do ... end`, or `def change do ... end` when there is no `up/0`,
-  # wherever in the module it sits. Found by walking rather than by assuming
-  # the shape `mix ash.codegen` happens to emit today.
+  # wherever in the module it sits.
   defp forward_body(quoted) do
     case {bodies(quoted, :up), bodies(quoted, :change)} do
       {[body], _change} ->
@@ -191,8 +191,6 @@ defmodule Lagrange.Platform.MigrationClassifier do
 
   defp statements({:__block__, _meta, statements}), do: statements
   defp statements(single), do: [single]
-
-  # ── one top-level statement ────────────────────────────────────────────
 
   defp entries({:alter, _, [_table, [{{:__block__, _, [:do]}, block}]]} = node) do
     block
@@ -328,6 +326,12 @@ defmodule Lagrange.Platform.MigrationClassifier do
     normalised = sql |> String.trim() |> String.upcase()
 
     cond do
+      Regex.match?(
+        ~r/\AALTER\s+TABLE\s+[\w".]+\s+ALTER\s+COLUMN\s+[\w"]+\s+DROP\s+NOT\s+NULL\s*;?\z/,
+        normalised
+      ) ->
+        :additive
+
       String.contains?(normalised, "DROP") ->
         :unclassifiable
 
@@ -349,9 +353,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
 
   # ⚠️ The locals are named here because Sourceror would ask `Mix.Tasks.Format`,
   # and a release carries no Mix: every production publish would die in `migrating`.
-  #
-  # The list is ecto_sql's exported `locals_without_parens`, so `remove :name`
-  # reads as it was written.
+  # The list is ecto_sql's exported `locals_without_parens`.
   @migration_locals [
     add: 2,
     add: 3,

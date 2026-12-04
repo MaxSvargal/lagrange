@@ -17,24 +17,24 @@ its seat lock. That clearing was a one-time bridge. This change makes the gate d
 
 ## What Changes
 
-- **`deployment/FR-1517`: the lane gate records each run per seat and finds a diverged seat.** Each run that ends appends
+- **`deployment/FR-1932`: the lane gate records each run per seat and finds a diverged seat.** Each run that ends appends
   one row to REPO's seat log, `lane-gate-REPO-seats.log` beside the seat locks: time, seat, gate, tree, exit and the
   failed steps the gate's verdict line names. A seat is suspect when a step it ran red on a tree passed on another seat
   for the same tree in the log, or when its run log shows a compile error raised by a dependency's option check (by
   default Spark's `required :NAME option not found`, a pattern the seat settings can widen).
-- **`deployment/FR-1518`: a suspect seat is quarantined, healed under its own lock and the run is rerun once elsewhere.**
+- **`deployment/FR-1933`: a suspect seat is quarantined, healed under its own lock and the run is rerun once elsewhere.**
   The entry keeps the suspect seat's lock, marks the seat quarantined so no claim takes it, and removes the seat clone's
   `packages/*/_build/test` and root `_build/test`, never `deps` or another seat's files. It reruns the same bundle once
   on another free seat (no second rerun) and exits with that run's status. Its verdict names both seats:
   `lane-gate: seat N of REPO diverged on STEP; healed; rerun on seat M`. The quarantine ends when the removal ends.
-- **`deployment/FR-1519`: the gate reports seat health.** `lagrange-lane-gate REPO seat-health` prints, from the seat
+- **`deployment/FR-1934`: the gate reports seat health.** `lagrange-lane-gate REPO seat-health` prints, from the seat
   log, the divergence events per seat in the last 7 days and, for each, the minutes from that seat's first diverged red
   to its heal.
 
 ## Non-Goals
 
 - Seeding a seat's root build from a warm build of main: `seed-each-lane-gate-seat-from-a-warm-build-of-main`
-  (`deployment/FR-552`). That seeds the root `_build/test` only and does not look at `packages/*/_build`.
+  (`deployment/FR-1523`). That seeds the root `_build/test` only and does not look at `packages/*/_build`.
 - Marking dependents stale when the lock moves: `rebuild-a-package-builds-dependents-when-the-lock-moves`
   (`testing/FR-1547`). Here the lock did not move; every seat had the same versions.
 - Finding which dependency beam was broken on seat 2. The heal removes the test builds whole.
@@ -49,7 +49,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-1517`, `deployment/FR-1518` and `deployment/FR-1519`.
+- `deployment`: adds `deployment/FR-1932`, `deployment/FR-1933` and `deployment/FR-1934`.
 
 ## Metric
 

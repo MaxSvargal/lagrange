@@ -6,3 +6,4 @@ depends_on: [land-every-lane-through-one-queue, schedule-gate-work-by-measured-c
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 10

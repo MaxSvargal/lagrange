@@ -10,7 +10,7 @@ of "live". Measured on `main` at `526adf831` on 2026-11-24:
   through `:os.find_executable` in limits
   (`packages/lagrange_loop/lib/lagrange/loop/limits.ex:67`), through
   `System.find_executable` in the host profile
-  (`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:239`), and
+  (`packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:266`), and
   through the `:systemctl` application env in gc
   (`packages/lagrange_loop/lib/lagrange/loop/gc.ex:402`).
 - Whether a loop owner lives is answered twice with two rules: the watch
@@ -23,7 +23,7 @@ of "live". Measured on `main` at `526adf831` on 2026-11-24:
   (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1664`,
   `packages/lagrange_loop/lib/lagrange/loop/gc.ex:415`,
   `packages/lagrange_loop/lib/lagrange/loop/warm.ex:495`,
-  `packages/lagrange_loop/lib/lagrange/loop/mcp.ex:262`).
+  `packages/lagrange_loop/lib/lagrange/loop/mcp.ex:225`).
 - The gc read of `:systemctl` is a hidden input: the one test that sets
   it does so with a global config
   (`packages/lagrange_loop/test/lagrange/loop/gc_ttl_test.exs:33`), and

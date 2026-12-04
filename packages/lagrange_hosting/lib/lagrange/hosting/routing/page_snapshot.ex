@@ -35,7 +35,6 @@ defmodule Lagrange.Hosting.Routing.PageSnapshot do
       authorize_if(expr(tenant_id == ^context(:tenant_id)))
     end
 
-    # Through `OwnsEnvironment`: on a create `tenant_id` is caller input.
     policy action_type(:create) do
       authorize_if(Lagrange.Hosting.Routing.Checks.OwnsEnvironment)
     end

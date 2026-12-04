@@ -1,24 +1,21 @@
-cli: 2.1.317
+cli: 2.1.334
 model: sonnet
-tree: da474b766e2be9ea4095a1dfabb2831ef84bbd4e
+tree: 9aad6c5b86d2c628faff7baf7943267f54c570e5
 outcome: converged
 status:
+  output: 1 task commits in 1 h, 0.5/h over 120 min; 1 edited turns, 1 task starts; last task commit 0 min ago
   Standing: overflow: :ask, base_moved: :ask, reserve: [:critical], split_depth: 2
-  Holds:
-    limit:~dev2/.claude: set by loop: quota refused on ~dev2/.claude; lifts itself at 2026-11-28T22:00:00Z
-    limit:/home/dev1/.config/lagrange/claude/dev2: set by loop: not signed in on /home/dev1/.config/lagrange/claude/dev2; lifts itself at 2026-11-28T21:15:12.650430Z
-    load:/home/dev1/loops/_loop/turns: set by loop: waiting: load 54.7 over 40; lifts itself when the load falls to 40
   checkout: 0 commits, 0 h behind main (0 of loop code)
   Runs:
-    loop d9887587 rehearsal: converged
-      run eb58c27f rehearsal 1.1: converged
+    loop cd723035 rehearsal: converged
+      run 3705d542 rehearsal 1.1: converged
   Per change (per closed task):
-    rehearsal (loop d9887587): 1 closed, 41367 tokens (input 6, cache-creation 7431, cache-read 33360, output 570), $0.0388, 14699 ms, ramp-up 13387
+    rehearsal (loop cd723035): 1 closed, 47327 tokens (input 6, cache-creation 15846, cache-read 30583, output 892), $0.0754, 9943 ms, ramp-up 22982
   Coder sessions:
-    2f32fb5a-ae08-4e72-aba8-8cded2358efe: 1 closed ["1.1"], ramp-up 13387 re-read, cache-read 82%, 41367 tokens per closed task, start 13370, peak 13906, budget 220000, 206094 left
+    0d6512fc-0ab6-4629-be67-2c842c34fd59: 1 closed ["1.1"], ramp-up 22982 re-read, cache-read 66%, 47327 tokens per closed task, start 15149, peak 15848, budget 220000, 204152 left
   Last 1 closed tasks:
     first check passed: 100%; repair rounds per task: 0.00; restarts: 0 ran, 0 converged
-    one-task sessions: 1, 41367 tokens and 13387 ramp-up per closed task, first-pass 100%
+    one-task sessions: 1, 47327 tokens and 22982 ramp-up per closed task, first-pass 100%
     multi-task sessions: 0, n/a tokens and n/a ramp-up per closed task, first-pass n/a
-    tier coder contained sonnet: $0.0388 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
+    tier coder contained sonnet: $0.0754 per closed task, first-pass 100%, repair rounds 0.00, reviewer findings 0.00
   Overflows:

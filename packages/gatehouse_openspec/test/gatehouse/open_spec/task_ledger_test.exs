@@ -76,6 +76,22 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
     assert message =~ "text"
   end
 
+  test "a task turned from open to in progress reads as lost", %{tmp_dir: dir} do
+    work!(dir)
+    put!(dir, @tasks, String.replace(@base, "- [ ] 2.3", "- [~] 2.3"))
+
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "lost task 2.3"
+  end
+
+  test "an in-progress line ends the notes of the task above it" do
+    body = "- [x] 2.1 Add the rule\n  note one\n- [~] 2.2 Add the step\n  note two\n"
+
+    assert TaskLedger.tasks(body) == [
+             %{key: "2.1", text: "2.1 Add the rule", ticked?: true, notes: ["note one"]}
+           ]
+  end
+
   @tag scenario: "verification/FR-1004/S2"
   test "a tick without a required line blocks and names the task and the line", %{tmp_dir: dir} do
     work!(dir)
@@ -247,6 +263,29 @@ defmodule Gatehouse.OpenSpec.TaskLedgerTest do
       assert {:skipped, reason} = outcome
       assert reason =~ "the branch is the base develop"
     end
+  end
+
+  @tag subject: "Gatehouse.OpenSpec.TaskLedger/a-merge-taking-the-other-parents-tasks-as-is"
+  test "a merge that takes the other parent's task list as is rewrites nothing", %{tmp_dir: dir} do
+    work!(dir)
+    git!(dir, ["checkout", "-q", "-b", "other", "main"])
+    put!(dir, @tasks, String.replace(@base, "2.3 Add the task ledger.", "2.3 Add the ledger."))
+    commit!(dir)
+    git!(dir, ["checkout", "-q", "work"])
+    put!(dir, "lib/a.ex", "a")
+    commit!(dir)
+    git!(dir, @author ++ ["merge", "-q", "--no-commit", "--no-ff", "other"])
+
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+
+    commit!(dir)
+    put!(dir, "lib/b.ex", "b")
+    commit!(dir)
+    assert run(dir, actor: :agent, tick_requires: []) == :ok
+
+    put!(dir, @tasks, String.replace(@base, "2.3 Add the task ledger.", "2.3 Add a ledger."))
+    assert {:error, message} = run(dir, actor: :agent, tick_requires: [])
+    assert message =~ "task 2.3"
   end
 end
 

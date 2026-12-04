@@ -84,6 +84,63 @@ defmodule Gatehouse.PassImport do
     end
   end
 
+  @doc """
+  The other worktree of `root`'s repository whose `_build/<gate>.passed` holds
+  a row for `commit` with `commit`'s tree here, when this checkout is clean at
+  it (`testing/FR-1411`). The error names a sibling row of another tree, or is
+  `nil` when no sibling records `commit`.
+  """
+  @spec sibling(String.t(), String.t(), Path.t()) :: {:ok, Path.t()} | {:error, String.t() | nil}
+  def sibling(gate, commit, root) do
+    with {:ok, sha, tree} <- local_commit(commit, root),
+         :ok <- check_clean(root, sha, commit),
+         {:ok, own, rel} <- toplevel(root) do
+      checked =
+        for path <- worktrees(own),
+            path != own,
+            {:ok, text} <- [File.read(Gates.ledger(gate, Path.join(path, rel)))],
+            do: {path, check_row(text, gate, sha, tree, %{target: path})}
+
+      case Enum.find(checked, &match?({_path, :ok}, &1)) do
+        {path, :ok} ->
+          {:ok, path}
+
+        nil ->
+          {:error,
+           Enum.find_value(checked, fn
+             {_path, {:error, message}} -> if message =~ "another tree", do: message
+           end)}
+      end
+    else
+      {:error, _message} -> {:error, nil}
+    end
+  end
+
+  defp toplevel(root) do
+    case System.cmd("git", ["rev-parse", "--show-toplevel"], cd: root, stderr_to_stdout: true) do
+      {top, 0} ->
+        top = String.trim(top)
+        {:ok, top, Path.relative_to(real(root), real(top))}
+
+      _not_a_repo ->
+        {:error, nil}
+    end
+  end
+
+  defp real(path) do
+    case System.cmd("pwd", ["-P"], cd: path) do
+      {dir, 0} -> String.trim(dir)
+      _gone -> Path.expand(path)
+    end
+  end
+
+  defp worktrees(top) do
+    case System.cmd("git", ["worktree", "list", "--porcelain"], cd: top, stderr_to_stdout: true) do
+      {out, 0} -> for "worktree " <> path <- String.split(out, "\n"), do: path
+      _none -> []
+    end
+  end
+
   defp record(gate, sha, tree, remote, root) do
     line = "#{gate}\t#{sha}\t#{tree}\tfrom:#{remote.target}\n"
     File.mkdir_p!(Path.dirname(Gates.ledger(gate, root)))
@@ -97,8 +154,8 @@ defmodule Gatehouse.PassImport do
     end
   end
 
-  # Every path the patch names, both sides of each `diff --git` header, is a
-  # record (`coding-loop/FR-389`, design D2).
+  # Every path the patch names, both sides of each `diff --git` header, is a record
+  # (`coding-loop/FR-389`).
   defp check_paths(text, root) do
     settings = Bookkeeping.settings(root)
 
@@ -133,7 +190,6 @@ defmodule Gatehouse.PassImport do
          "this checkout is not clean at #{commit}: check it out with no tracked change, then import again"}
   end
 
-  # The tree SHA has with the patch applied, built in a scratch index.
   defp patched_tree(root, sha, patch) do
     index =
       Path.join(System.tmp_dir!(), "gatehouse-records-#{System.unique_integer([:positive])}")

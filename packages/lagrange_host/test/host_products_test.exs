@@ -57,7 +57,8 @@ defmodule LagrangeHost.HostProductsTest do
       looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
       assert looped == ~w(accounts storage platform escrow)
       assert {"confinement", :once} in runs
-      refute Enum.any?(runs, fn {name, _run} -> name in ~w(firewall backups) end)
+      assert {"backups", :once} in runs
+      refute Enum.any?(runs, fn {name, _run} -> name == "firewall" end)
 
       assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
 
@@ -113,6 +114,10 @@ defmodule LagrangeHost.HostProductsTest do
              # Managed by Ansible (role backups).
              set -eu
              /usr/local/sbin/acme-restic-unlock files-snapshot
+             if [ ! -d /var/lib/acme/tenants ]; then
+               echo "files-snapshot: no tenant root at /var/lib/acme/tenants, nothing to snapshot"
+               exit 0
+             fi
              exec restic --retry-lock 6h backup --one-file-system /var/lib/acme/tenants
              """
     end
@@ -140,7 +145,9 @@ defmodule LagrangeHost.HostProductsTest do
 
       error =
         assert_raise Mix.Error, fn ->
-          File.cd!(root, fn -> Mix.Tasks.Host.Converge.run([], runner: runner) end)
+          File.cd!(root, fn ->
+            Mix.Tasks.Host.Converge.run([], tools: fn _, _ -> :ok end, runner: runner)
+          end)
         end
 
       assert error.message =~ "acme and reelsberry both set index 1"
@@ -210,7 +217,10 @@ defmodule LagrangeHost.HostProductsTest do
           String.trim(out)
         end
 
-      assert paths == ["/run/acme/deploy.lock", "/run/reelsberry/deploy.lock"]
+      assert paths == [
+               "/var/lib/lagrange/acme/deploy/deploy.lock",
+               "/var/lib/lagrange/reelsberry/deploy/deploy.lock"
+             ]
 
       acme = hold(dir, "acme", "aaa111")
       assert_receive {^acme, {:data, "held\n"}}, 10_000

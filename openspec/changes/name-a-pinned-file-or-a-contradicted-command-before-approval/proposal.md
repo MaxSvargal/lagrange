@@ -28,7 +28,7 @@ them all").
 
 ## What Changes
 
-- **A `pinned` finding (`verification/FR-1429`).** The graph check reads
+- **A `pinned` finding (`verification/FR-9106`).** The graph check reads
   the tracked paths a contract test of every approved or archived change
   names as string literals (a test listed in its `contract.yaml`
   scenarios, or a file under its `contract/` directory). A draft whose
@@ -64,7 +64,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: ADDED `verification/FR-1429` and `verification/FR-1430`.
+- `verification`: ADDED `verification/FR-9106` and `verification/FR-1430`.
 
 ## Impact
 

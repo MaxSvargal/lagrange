@@ -33,7 +33,7 @@ digest, with systemd, sshd, sudo, python3 and a few tools from one
 container with no apt cache.
 
 **How turns work today.** `Gatehouse.HeavyRun.turn/2` inside a run locks
-loopback port `port() + 1` (`heavy_run.ex:57` to `:59`), so scenarios and
+loopback port `port() + 1` (`heavy_run.ex:66` to `:68`), so scenarios and
 image builds take turns on one lock. Lane slots (`testing/FR-901`) take the
 ports after the first two.
 

@@ -44,8 +44,6 @@ defmodule Mix.Tasks.LagrangeGen.Prewarm.Lock do
     lock(root(File.cwd!()), docker, opts[:write] == true, update)
   end
 
-  # Checks, or with `write?` rewrites, the lock under `root`, building with the
-  # container runtime `docker`, after updating the packages `update` names.
   @doc false
   def lock(root, docker, write?, update \\ []) do
     for package <- update,

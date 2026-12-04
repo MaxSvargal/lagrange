@@ -17,6 +17,7 @@ defmodule Lagrange.Engine.Flow.Signals do
   alias Lagrange.Engine.Flow.Runner
   alias Lagrange.Engine.Flow.Step
   alias Lagrange.Engine.Pipelines
+  alias Lagrange.Engine.Port.AgentRuns.Refused
   alias Lagrange.Engine.Run
   alias Lagrange.Engine.RunEvent
   alias Lagrange.Engine.Stage
@@ -75,6 +76,33 @@ defmodule Lagrange.Engine.Flow.Signals do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  @doc """
+  Reads the answer of a signal the platform sent as `sender` to `run_id`
+  (`engine/FR-594`): a run already over is logged at debug; any other
+  refusal is a warning naming the sender, the run and the reason, and the
+  telemetry event `[:lagrange, :engine, :signal, :refused]`. Always `:ok`.
+  """
+  @spec sent(String.t(), String.t(), term()) :: :ok
+  def sent(sender, run_id, {:error, error}) do
+    case Refused.from(error) do
+      %Refused{reason: :run_finished, detail: state} ->
+        Logger.debug("#{sender}: run #{run_id} is #{state} and took no signal (:run_finished)")
+
+      %Refused{reason: reason} = refused ->
+        Logger.warning("#{sender}: run #{run_id} refused its signal: #{inspect(refused.detail)}")
+
+        :telemetry.execute([:lagrange, :engine, :signal, :refused], %{count: 1}, %{
+          sender: sender,
+          run_id: run_id,
+          reason: reason
+        })
+    end
+
+    :ok
+  end
+
+  def sent(_sender, _run_id, _answer), do: :ok
 
   # Hands `name` on to each detached child whose step `forwards:` it
   # (`engine/FR-607`); a child already over takes none.

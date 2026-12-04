@@ -28,10 +28,10 @@ less the reads on the platform's own maps).
   `model_ref`), tested in
   `packages/lagrange_model_access/test/lagrange/engine/roles/model/harness_wire_test.exs`.
 - `Lagrange.ModelAccess.Cli.Events.extract_usage/1`
-  (`packages/lagrange_model_access/lib/lagrange/model_access/cli/events.ex:766`)
+  (`packages/lagrange_model_access/lib/lagrange/model_access/cli/events.ex:744`)
   reads the same usage keys as `Account`; out of scope (proposal Non-Goals).
 - `Account.from_lines/1` and `Account.record/3` are called from
-  `packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:330` and
+  `packages/lagrange_engine/lib/lagrange/engine/roles/model.ex:321` and
   `packages/lagrange_engine/lib/lagrange/engine/changes/record_invocation.ex`;
   no test file names `Lagrange.Engine.Account`.
 

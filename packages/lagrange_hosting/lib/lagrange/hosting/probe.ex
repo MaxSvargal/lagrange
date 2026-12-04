@@ -5,9 +5,8 @@ defmodule Lagrange.Hosting.Probe do
   percent-encoded (`sandbox/FR-319`), and does it serve the stylesheets and
   scripts its page links (`platform/FR-106`).
 
-  A generation gate and a publish smoke gate both ask them, and must get the
-  same answer; the gate that decides "generation is finished" is
-  the product port's `completion/2`.
+  A generation gate and a publish smoke gate both ask them and get the same
+  answer; the product port's `completion/2` decides that generation is finished.
   """
   @moduledoc tier: :public
 
@@ -21,16 +20,14 @@ defmodule Lagrange.Hosting.Probe do
   # A cold compile of a generated Phoenix application with Ash in it.
   @compile_timeout 900_000
 
-  # How long a route is given to answer after the server was launched.
-  # `MaterializedApp.restart/1` returns when `mix phx.server` is running, not
-  # when it is listening, and the first request also pays for the runtime
-  # compile of every template.
+  # `MaterializedApp.restart/1` returns when the server runs, not when it listens.
   @route_deadline 180_000
   @build_ceiling 600_000
   @request_timeout 15_000
   @last_request 1_000
   @route_concurrency 16
   @max_hops 10
+  @page_bytes 2_000_000
 
   @doc """
   Does the application in this sandbox compile?
@@ -126,21 +123,19 @@ defmodule Lagrange.Hosting.Probe do
     end
   end
 
-  # The first request is retried, because a launched server is not yet a
-  # listening one. A **status** is not retried: a route that answered `500`
-  # answered, and asking again only delays naming it.
+  # A launched server is not yet listening, so only a connection failure is retried.
   defp answered(address, route, deadline, accept) do
     remaining_ms = max(deadline - System.monotonic_time(:millisecond), 0)
 
     fn ->
-      case request(address, route, deadline) do
-        {:ok, {:left, _status}} ->
+      case request(address, route, deadline, :none) do
+        {:left, _status} ->
           {:halt, :ok}
 
-        {:ok, :looped} ->
-          {:halt, {:error, {:route, "#{route} redirected more than #{@max_hops} times"}}}
+        :looped ->
+          {:halt, {:error, {:route, looped(route)}}}
 
-        {:ok, status} ->
+        {:ok, status, _body} ->
           if accept.(status),
             do: {:halt, :ok},
             else: {:halt, {:error, {:route, "#{route} answered #{status}"}}}
@@ -159,48 +154,92 @@ defmodule Lagrange.Hosting.Probe do
     end
   end
 
-  defp request(address, route, deadline),
-    do: hop(url(address, route), URI.parse("http://#{address}"), deadline, 0)
+  defp request(address, path, deadline, body),
+    do: hop(url(address, path), URI.parse("http://#{address}"), deadline, body, 0)
 
   # A route's path as the router declares it may hold characters a request
   # target may not (`sandbox/FR-319`); an escape already in it is kept.
   defp url(address, path),
     do: "http://#{address}" <> URI.encode(path, &(&1 == ?% or URI.char_unescaped?(&1)))
 
-  defp hop(_url, _origin, _deadline, hops) when hops > @max_hops, do: {:ok, :looped}
+  defp hop(_url, _origin, _deadline, _body, hops) when hops > @max_hops, do: :looped
 
-  defp hop(url, origin, deadline, hops) do
-    remaining_ms = deadline - System.monotonic_time(:millisecond)
+  defp hop(url, origin, deadline, body, hops) do
+    remaining_ms = max(deadline - System.monotonic_time(:millisecond), @last_request)
+    timeout = min(@request_timeout, remaining_ms)
 
     case Req.get(url,
-           receive_timeout: min(@request_timeout, max(remaining_ms, @last_request)),
+           receive_timeout: timeout,
            retry: false,
            redirect: false,
            # A 500 is an answer this gate has to see, not an exception to raise.
-           decode_body: false
+           decode_body: false,
+           into: :self
          ) do
       {:ok, %Req.Response{status: status} = response} when status in 300..399 ->
-        redirected(response, url, origin, deadline, hops)
+        redirected(response, url, origin, deadline, body, hops)
 
-      {:ok, %Req.Response{status: status}} ->
-        {:ok, status}
+      {:ok, %Req.Response{status: status} = response} ->
+        with {:ok, read} <- read(response, body, timeout), do: {:ok, status, read}
 
       {:error, reason} ->
         {:error, reason}
     end
   end
 
-  defp redirected(%Req.Response{status: status} = response, url, origin, deadline, hops) do
+  defp redirected(%Req.Response{status: status} = response, url, origin, deadline, body, hops) do
+    Req.cancel_async_response(response)
+
     case Req.Response.get_header(response, "location") do
       [location | _] ->
         target = URI.merge(URI.parse(url), location)
 
         if same_address?(target, origin),
-          do: hop(URI.to_string(target), origin, deadline, hops + 1),
-          else: {:ok, {:left, status}}
+          do: hop(URI.to_string(target), origin, deadline, body, hops + 1),
+          else: {:left, status}
 
       [] ->
-        {:ok, status}
+        {:ok, status, ""}
+    end
+  end
+
+  defp read(response, :none, _timeout) do
+    Req.cancel_async_response(response)
+    {:ok, ""}
+  end
+
+  defp read(response, :some, timeout), do: chunks(response, "", 1, timeout)
+  defp read(response, {:max, bytes}, timeout), do: chunks(response, "", bytes, timeout)
+
+  defp chunks(%Req.Response{body: %{ref: ref}} = response, acc, limit, timeout) do
+    receive do
+      {^ref, _} = message ->
+        case Req.parse_message(response, message) do
+          {:ok, parts} -> take(parts, response, acc, limit, timeout)
+          {:error, reason} -> {:error, reason}
+          :unknown -> chunks(response, acc, limit, timeout)
+        end
+    after
+      timeout ->
+        Req.cancel_async_response(response)
+        {:error, :timeout}
+    end
+  end
+
+  defp take([], response, acc, limit, timeout), do: chunks(response, acc, limit, timeout)
+  defp take([:done | _], _response, acc, _limit, _timeout), do: {:ok, acc}
+
+  defp take([{:trailers, _} | parts], response, acc, limit, timeout),
+    do: take(parts, response, acc, limit, timeout)
+
+  defp take([{:data, data} | parts], response, acc, limit, timeout) do
+    acc = acc <> data
+
+    if byte_size(acc) >= limit do
+      Req.cancel_async_response(response)
+      {:ok, acc}
+    else
+      take(parts, response, acc, limit, timeout)
     end
   end
 
@@ -210,11 +249,23 @@ defmodule Lagrange.Hosting.Probe do
   """
   @spec links_served(String.t(), String.t()) :: :ok | {:error, failure()}
   def links_served(address, route) do
-    case fetch(address, route) do
-      {:ok, 200, page} -> page |> linked() |> Enum.find_value(:ok, &unserved(address, &1))
-      {:left, _status} -> :ok
-      {:ok, status, _body} -> {:error, {:route, "#{route} answered #{status}"}}
-      {:error, reason} -> {:error, {:route, "#{route} never answered: #{inspect(reason)}"}}
+    deadline = System.monotonic_time(:millisecond) + @route_deadline
+
+    case request(address, route, deadline, {:max, @page_bytes}) do
+      {:ok, 200, page} ->
+        page |> linked() |> Enum.find_value(:ok, &unserved(address, &1, deadline))
+
+      {:left, _status} ->
+        :ok
+
+      {:ok, status, _body} ->
+        {:error, {:route, "#{route} answered #{status}"}}
+
+      :looped ->
+        {:error, {:route, looped(route)}}
+
+      {:error, reason} ->
+        {:error, {:route, "#{route} never answered: #{inspect(reason)}"}}
     end
   end
 
@@ -232,8 +283,8 @@ defmodule Lagrange.Hosting.Probe do
     |> Enum.uniq()
   end
 
-  defp unserved(address, path) do
-    case fetch(address, path) do
+  defp unserved(address, path, deadline) do
+    case request(address, path, deadline, :some) do
       {:ok, 200, body} when byte_size(body) > 0 ->
         nil
 
@@ -246,41 +297,15 @@ defmodule Lagrange.Hosting.Probe do
       {:ok, status, _body} ->
         {:error, {:route, "#{path}, which the page links, answered #{status}"}}
 
+      :looped ->
+        {:error, {:route, looped(path)}}
+
       {:error, reason} ->
         {:error, {:route, "#{path} never answered: #{inspect(reason)}"}}
     end
   end
 
-  defp fetch(address, path, hops \\ 0)
-
-  defp fetch(_address, path, hops) when hops > @max_hops,
-    do: {:error, "#{path} redirected more than #{@max_hops} times"}
-
-  defp fetch(address, path, hops) do
-    origin = URI.parse("http://#{address}")
-
-    case Req.get(url(address, path),
-           receive_timeout: @request_timeout,
-           retry: false,
-           redirect: false,
-           decode_body: false
-         ) do
-      {:ok, %Req.Response{status: status} = response} when status in 300..399 ->
-        with [location | _] <- Req.Response.get_header(response, "location"),
-             target = URI.merge(URI.parse(url(address, path)), location),
-             true <- same_address?(target, origin) do
-          fetch(address, URI.to_string(%URI{path: target.path, query: target.query}), hops + 1)
-        else
-          _elsewhere -> {:left, status}
-        end
-
-      {:ok, %Req.Response{status: status, body: body}} ->
-        {:ok, status, body}
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
+  defp looped(path), do: "#{path} redirected more than #{@max_hops} times"
 
   defp same_address?(%URI{scheme: "http", host: host, port: port}, %URI{host: host, port: port}),
     do: true

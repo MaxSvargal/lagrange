@@ -30,7 +30,7 @@ repeat the merge.
 - `packages/lagrange_test_kit/lib/lagrange_test_kit/scenario_report.ex:24-34`:
   append to `LOOP_REPORT`, one run.
 - `scenario_report.ex:95-98`: `tags[:scenario]` only; lists are inspected.
-- `packages/gatehouse/lib/gatehouse/tests/settings.ex:71`: `key_tags:`
+- `packages/gatehouse/lib/gatehouse/tests/settings.ex:64`: `key_tags:`
   exists for keying, not for the report.
 - RESHER `resher@3affbe59:tools/gates/criterion_formatter.ex:61-67` (`events/1`) and
   `:116-121` (`update/3` under a lock), RESHER origin/main `3affbe59`; tests

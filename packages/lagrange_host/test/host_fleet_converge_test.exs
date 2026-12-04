@@ -69,6 +69,7 @@ defmodule LagrangeHost.HostFleetConvergeTest do
         result =
           try do
             Mix.Tasks.Host.Converge.run([],
+              tools: fn _, _ -> :ok end,
               runner: runner,
               remote_runner: fn _, _, _ -> {"", 0} end,
               dirs: [LagrangeHost.package_roles()]

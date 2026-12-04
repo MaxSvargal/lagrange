@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-550).
+# Managed by ops/ansible (role loop_host, deployment/FR-1521).
 #
 # The loop commands a loop operator runs through sudo, as the loop owner with its loop env:
 #   lagrange-loopops REPO status|inbox|answer|priority|decide [ARGS...]
@@ -8,7 +8,7 @@
 # A command runs as `mix lagrange.loop VERB ARGS` in the owner's checkout of REPO, with the row's env
 # file read and GATEHOUSE_ACTOR=orchestrator; `answer`, `priority` and `decide` record `--by orchestrator`.
 # Any other verb, and a caller's own `--by`, is refused with exit 1 and nothing runs. `repair` gives each
-# of the owner's loop roots' worktree build and deps back to their owners (deployment/FR-551).
+# of the owner's loop roots' worktree build and deps back to their owners (deployment/FR-1522).
 set -euo pipefail
 
 if [ -n "${SUDO_USER:-}" ]; then
@@ -61,4 +61,4 @@ path="${path/#\~/$home}"
 
 # shellcheck disable=SC2016
 exec "$LAGRANGE_AS" "$OWNER" sh -c 'cd "$1" || exit 1; rowenv=$2; shift 2; if [ -r "$rowenv" ]; then set -a; . "$rowenv"; set +a; fi; GATEHOUSE_ACTOR=orchestrator; export GATEHOUSE_ACTOR; exec mix lagrange.loop "$@"' \
-  sh "$path" "$home/.config/lagrange/$repo.env" "$verb" "$@" "${by[@]}"
+  sh "$path" "$home/.config/lagrange/$repo.env" "$verb" "$@" ${by[@]+"${by[@]}"}

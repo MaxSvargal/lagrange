@@ -21,14 +21,8 @@ defmodule LagrangeSite.Digest do
   """
   @moduledoc tier: :public
 
-  # Past this many bytes of stylesheet a capture is carrying a vendor bundle,
-  # not a design system a person wrote. Under it, verbatim wins.
   @style_verbatim_limit 32_768
 
-  # Caps, so a pathological reference cannot reintroduce the problem this
-  # module exists to remove. Each is generous against a real page: a design
-  # system rarely declares more than 200 custom properties, and a page with 60
-  # distinct event bindings has been described well before the 60th.
   @max_tokens 200
   @max_colors 40
   @max_events 60
@@ -243,9 +237,8 @@ defmodule LagrangeSite.Digest do
   defp section({label, values}),
     do: "\n#{label}:\n" <> Enum.map_join(values, "\n", &"- #{&1}") <> "\n"
 
-  # ⚠️ Deduplicated but order-preserving. A stylesheet declares its brand
-  # colour first and its eleventh grey last, so first-seen order carries
-  # information that sorting would throw away.
+  # ⚠️ Order-preserving: a stylesheet declares its brand colour first, so sorting
+  # would throw information away.
   defp extract(source, regex, limit) do
     Regex.scan(regex, source)
     |> Enum.map(fn [_whole, captured | _] -> captured |> to_string() |> String.trim() end)

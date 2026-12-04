@@ -38,7 +38,7 @@ framework sets no product config), plus `Gatehouse.Pack.Framework.checks/0`,
 plus each pack in `packs:`. `Gatehouse.Pack.Framework` holds the checks
 any multi-package framework repository needs and Gatehouse already ships:
 the per-package API snapshot (`mix gatehouse.api`, replacing `graph`).
-The compile-alone check (`ops/lib/gates/runs.ex:204`) stays in
+The compile-alone check (`ops/lib/gates/runs.ex:228`) stays in
 `Ops.Gates.Pack` until a second framework repository needs it. Alternative rejected: let Lagrange
 keep a module gate and only share step builders, which is today's state
 and the drift F1 found.
@@ -78,7 +78,7 @@ Enforcement: `test/gatehouse/open_spec/checks_list_test.exs` (S1 to S3).
 ### D4 - The writers render one template
 
 `lagrange_gen.install` renders `priv/base/.gatehouse.exs` instead of its
-`@gatehouse_exs` copy (`lib/mix/tasks/lagrange_gen.install.ex:30-45`),
+`@gatehouse_exs` copy (`lib/mix/tasks/lagrange_gen.install.ex:31-46`),
 and the generator's checks (`TestHygiene`, `RestatedDeps`,
 `Encapsulated`) become `LagrangeGen.Checks`, a pack. `gatehouse.install`
 (`lib/mix/tasks/gatehouse.install.ex:82-85`) and `lagrange_kernel.install`
@@ -92,9 +92,9 @@ generated-product test running `mix precommit` (S4).
 ### D5 - Skips and levels are read once, for every gate shape
 
 `Gatehouse.Gates.skips/1` today reads only a keyword `gates:`
-(`lib/gatehouse/gates.ex:687-705`). It moves to the resolved settings,
+(`lib/gatehouse/gates.ex:818-836`). It moves to the resolved settings,
 so a module gate reads the same `skip:` and `level:` entries. The
-`prompt_names` report branch (`ops/lib/gates.ex:452-460`) becomes a
+`prompt_names` report branch (`ops/lib/gates.ex:523-531`) becomes a
 `level:` entry with an owner and an end. `LAGRANGE_CANARY` is marked in
 the settings schema as a retired skip switch, so setting it stops the
 run naming `skip: [canary: ...]`; `ops/lib/canary.ex:110-122` loses its
@@ -207,9 +207,9 @@ canary reports a product still on a hand list.
   `:241-402` (the hand OpenSpec list), `:435-464` (`prompt_names`),
   `:536-552` and `:641-656` (redefined steps).
 - `packages/gatehouse/lib/gatehouse/preset.ex:5-34`.
-- `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:150`.
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex:161`.
 - `packages/gatehouse/lib/mix/tasks/gatehouse.install.ex:82-85`.
 - `packages/lagrange_gen/priv/base/.gatehouse.exs:2-20` and
-  `lib/mix/tasks/lagrange_gen.install.ex:30-45`.
-- `packages/gatehouse/lib/gatehouse/gates.ex:685-706`.
+  `lib/mix/tasks/lagrange_gen.install.ex:31-46`.
+- `packages/gatehouse/lib/gatehouse/gates.ex:816-837`.
 - `ops/lib/canary.ex:110-122`.

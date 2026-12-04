@@ -1,11 +1,13 @@
 defmodule Ops.Gates.StaleCompileAloneTest do
-  @moduledoc "`testing/FR-1547`: `packages compile alone` compiles a package whole after marking its stale dependents."
-  # protects: a stale dependent's stamp is removed and the alone compile runs with --force; an unmoved lock keeps both
+  @moduledoc "`testing/FR-1547`: the boundary step compiles a kernel package whole after marking its stale dependents."
+  # protects: a stale dependent's stamp is removed and the kernel compile runs with --force; an unmoved lock keeps both
   use ExUnit.Case, async: true
 
   alias Ops.Gates.Runs
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @package "packages/lagrange_resource"
 
   @lock %{
     a: {:hex, :a, "1.1.0", "a", [:mix], [], "hexpm", "a"},
@@ -24,7 +26,29 @@ defmodule Ops.Gates.StaleCompileAloneTest do
 
     File.chmod!(mix, 0o755)
     File.write!(Path.join(root, "mix.lock"), inspect(@lock, limit: :infinity))
-    File.mkdir_p!(Path.join(root, "packages/p"))
+    dir = Path.join(root, @package)
+    File.mkdir_p!(Path.join(dir, "lib"))
+
+    File.write!(Path.join(dir, "mix.exs"), """
+    defmodule LagrangeResource.MixProject do
+      use Mix.Project
+
+      def project,
+        do: [app: :lagrange_resource, version: "0.0.0", compilers: [:boundary | Mix.compilers()], deps: []]
+    end
+    """)
+
+    manifest = Path.join(dir, "_build/test/lib/lagrange_resource/.mix")
+    File.mkdir_p!(manifest)
+    File.write!(Path.join(manifest, "compile.boundary_references"), "")
+    Application.load(:boundary)
+    version = to_string(Application.spec(:boundary, :vsn))
+
+    File.write!(
+      Path.join(manifest, "compile.boundary_view_v2"),
+      :erlang.term_to_binary(%{version: version})
+    )
+
     %{mix: mix, log: log}
   end
 
@@ -32,7 +56,8 @@ defmodule Ops.Gates.StaleCompileAloneTest do
     path =
       Path.join([
         root,
-        "packages/p/_build/test/lib",
+        @package,
+        "_build/test/lib",
         Atom.to_string(app),
         ".mix/compile.elixir_scm"
       ])
@@ -42,14 +67,8 @@ defmodule Ops.Gates.StaleCompileAloneTest do
     File.touch!(path, at)
   end
 
-  defp alone(root, mix, log) do
-    Runs.packages_compile_alone(root,
-      packages: ["p"],
-      starter_packages: [],
-      starter: fn _ -> :ok end,
-      mix: mix
-    )
-
+  defp compiled(root, mix, log) do
+    Runs.boundary_packages([], root, mix: mix)
     log |> File.read!() |> String.split("\n", trim: true)
   end
 
@@ -62,7 +81,9 @@ defmodule Ops.Gates.StaleCompileAloneTest do
     built(root, :a, put_elem(@lock.a, 2, "1.0.0"), 100)
     built(root, :b, @lock.b, 200)
 
-    assert alone(root, mix, log) == ["args=[compile --warnings-as-errors --force] b=removed"]
+    assert compiled(root, mix, log) == [
+             "args=[compile --no-protocol-consolidation --warnings-as-errors --force] b=removed"
+           ]
   end
 
   @tag scenario: "testing/FR-1547/S3"
@@ -70,6 +91,8 @@ defmodule Ops.Gates.StaleCompileAloneTest do
     built(root, :a, @lock.a, 100)
     built(root, :b, @lock.b, 200)
 
-    assert alone(root, mix, log) == ["args=[compile --warnings-as-errors] b=kept"]
+    assert compiled(root, mix, log) == [
+             "args=[compile --no-protocol-consolidation --warnings-as-errors] b=kept"
+           ]
   end
 end

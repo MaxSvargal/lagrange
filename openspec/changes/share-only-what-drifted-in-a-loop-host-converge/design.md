@@ -15,7 +15,7 @@ Three things make that walk long and frequent:
    `<checkout>.loop` view roots. Each slot keeps `deps/` and `_build/`
    (`coding-loop/FR-447`), so these trees likely hold most of the 152 GB.
    No size per tree was measured.
-2. `repo.yml` is included once per repository row (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:155`),
+2. `repo.yml` is included once per repository row (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:164`),
    and every row of an account has the same parent directory. So dev1
    walks `~/loops` twice per converge.
 3. The task comes before the setup and the restart of `deployment/FR-284`
@@ -50,7 +50,7 @@ find "$shared" \( -path "$loop_root/*/*/*" -o -path "$shared/*.loop/*/*/*" \) -p
 ```
 
 `$loop_root` is the host profile root (`HostProfile` default `_loop` next
-to the checkout, `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:394`).
+to the checkout, `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex:413`).
 Entries at most two levels below a loop tree, such as `_loop/slots/<pool>`
 and `_loop/slots/<pool>/1`, are still tested. So a pool or slot directory
 that lost its group or set-group-ID bit is repaired, and files a loop
@@ -74,7 +74,7 @@ has not checked, which breaks `deployment/FR-414`.
 
 The loop's unit runs with `UMask=0002`
 (`packages/lagrange_loop/lib/lagrange/loop/service_unit.ex:90`), and a pool
-user's turn runs with `umask 002` (`agent/cli.ex:22`). Every directory the
+user's turn runs with `umask 002` (`agent/cli.ex:26`). Every directory the
 walk keeps shared is set-group-ID, so a new entry gets the loop group. What
 can still drift inside a slot is a file the account wrote with a stricter
 umask, such as a person's hand `mix` command in a slot.

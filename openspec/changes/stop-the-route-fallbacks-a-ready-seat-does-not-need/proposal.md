@@ -27,15 +27,15 @@ precommit on 130.17.17.61, the host that is already at load 60 to 70 on
   route then drops 178 as "not answering" (8 route lines).
 - **The seat's estimate is borrowed from the asking host.** The loop gate
   asks for the kind `mix precommit`
-  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:29`), the lane gate
+  (`packages/lagrange_loop/lib/lagrange/loop/gate.ex:33`), the lane gate
   records its precommit runs as `step:precommit`
   (`packages/gatehouse/lib/gatehouse/heavy_run/seat.ex:175-189`), and a seat
   with no row of the asked kind takes the local figure
-  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:104-112`). In 70 of
+  (`packages/gatehouse/lib/gatehouse/heavy_run/route.ex:105-113`). In 70 of
   130 route lines where 178 answered, its estimate equals the local one to
   the second. Both seats then tie, and "a tie goes to local" whenever the
   loop host is under its ceiling.
-- **The loop host asks itself over SSH.** `./.gatehouse.exs:229` names
+- **The loop host asks itself over SSH.** `./.gatehouse.exs:234` names
   `dev1@130.17.17.61` as the hand-back seat, and the loop runs as `dev1` on
   that host. 183 route lines show `dev1@130.17.17.61 not answering
   (answered exit 255: Permission denied (publickey))`. It costs one SSH

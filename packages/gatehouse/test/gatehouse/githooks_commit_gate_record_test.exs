@@ -1,10 +1,8 @@
-# protects: testing/FR-1344 - an actor's commit is the gate: the shipped pre-commit hook runs the precommit steps on the staged tree, records the verdict and refuses a red one.
-Code.require_file("../support/commit_gate_fixture.exs", __DIR__)
-
+# protects: testing/FR-1344 - an actor's commit runs the precommit steps on the staged tree, refuses a red one and records an ok verdict for a green one.
 defmodule Gatehouse.GithooksCommitGateRecordTest do
   use ExUnit.Case, async: true
 
-  import Gatehouse.CommitGateFixture
+  import Gatehouse.Tests.CommitGateFixture
   import Gatehouse.GitFixture, only: [git!: 2]
 
   alias Gatehouse.Verdicts

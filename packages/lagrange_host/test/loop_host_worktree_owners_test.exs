@@ -1,5 +1,5 @@
 defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
-  @moduledoc "`deployment/FR-551`: `lagrange-worktree-owners` gives a worktree's build and deps back to its owner."
+  @moduledoc "`deployment/FR-1522`: `lagrange-worktree-owners` gives a worktree's build and deps back to its owner."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -13,7 +13,7 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
     File.chmod!(path, 0o755)
   end
 
-  describe "the worktree owners helper (deployment/FR-551)" do
+  describe "the worktree owners helper (deployment/FR-1522)" do
     # `stat -c %u` answers `STUB_UID` for every path, so each file this run made reads as foreign;
     # `chown` logs its arguments and the directory it ran in.
     defp owners_host(dir, uid) do
@@ -55,7 +55,7 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
       end
     end
 
-    @tag scenario: "deployment/FR-551/S1"
+    @tag scenario: "deployment/FR-1522/S1"
     test "every foreign path under _build and deps goes to the worktree's owner, nothing else",
          %{tmp_dir: dir} do
       host = owners_host(dir, 4242)
@@ -65,11 +65,11 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
 
       lines = chowned(host)
       assert lines != []
-      assert Enum.all?(lines, &(&1 =~ " -h 4242 ./"))
+      assert Enum.all?(lines, &(&1 =~ " -h 4242 -- "))
 
       paths =
         for line <- lines,
-            [cwd, names] = String.split(line, " -h 4242 "),
+            [cwd, names] = String.split(line, " -h 4242 -- "),
             name <- String.split(names, " "),
             do: Path.join(cwd, String.trim_leading(name, "./"))
 
@@ -81,7 +81,7 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
       refute Enum.any?(paths, &(&1 =~ "a.ex" or &1 =~ "secret"))
     end
 
-    @tag scenario: "deployment/FR-551/S1"
+    @tag scenario: "deployment/FR-1522/S1"
     test "a tree its owner already holds is read and nothing changes", %{tmp_dir: dir} do
       {uid, 0} = System.cmd("id", ["-u"])
       host = owners_host(dir, String.trim(uid))
@@ -89,7 +89,7 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
       assert chowned(host) == []
     end
 
-    @tag scenario: "deployment/FR-551/S2"
+    @tag scenario: "deployment/FR-1522/S2"
     test "a relative or missing root changes nothing", %{tmp_dir: dir} do
       host = owners_host(dir, 4242)
       assert {out, 2} = owners(host, ["loops/_loop"])
@@ -98,7 +98,7 @@ defmodule LagrangeHost.LoopHostWorktreeOwnersTest do
       assert chowned(host) == []
     end
 
-    @tag scenario: "deployment/FR-551/S2"
+    @tag scenario: "deployment/FR-1522/S2"
     test "the role installs the helper and runs it once per loop root of the owner" do
       tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/worktree_owners.yml"))
       run = Enum.find(tasks, &is_map(&1["ansible.builtin.command"]))

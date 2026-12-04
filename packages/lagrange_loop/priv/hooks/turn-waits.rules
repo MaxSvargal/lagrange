@@ -4,7 +4,7 @@
 # the `background` ERE is matched against `tool_input.run_in_background`.
 # Lagrange.Loop.TurnWaits reads the same file to count the polls that ran.
 # The first rule that matches names the refusal.
-gate	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*mix[[:space:]]+(precommit|prepush|gatehouse\.run)([[:space:]]|$)	run `mix gatehouse.affected --since HEAD` in the foreground and end the turn; the runner's gate runs after it and sends its findings as your next prompt.
+gate	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*mix[[:space:]]+(precommit|prepush|gatehouse\.run)([[:space:]]|$)	run the focused `mix test` of your task's test files (`mix lagrange.focus FILE`) in the foreground and end the turn; the runner's gate runs after it and sends its findings as your next prompt.
 background	^true$	run it in the foreground with an explicit `timeout` up to 3600000, or leave the full proof to the runner's gate after the turn.
 until	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*until[[:space:]]	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; for a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
 while-true	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*while[[:space:]]+(true|:)([[:space:]]|;|$)	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; for a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.

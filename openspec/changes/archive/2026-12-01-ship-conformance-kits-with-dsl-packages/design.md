@@ -3,7 +3,7 @@
 See proposal.md, Why. The transitions kit was built for one declaration
 and lives in `lagrange_resource`'s `test/support`, which a package
 reaches only by depending on `lagrange_resource` with `env: Mix.env()`
-(`lagrange_engine/mix.exs:81`) and a product does not reach at all.
+(`lagrange_engine/mix.exs:95`) and a product does not reach at all.
 
 ## Decisions
 

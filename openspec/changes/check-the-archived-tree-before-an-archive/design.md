@@ -6,7 +6,7 @@ An archive moves a change's deltas into the living specs. Two checks of
 obligation lock (`Gatehouse.OpenSpec.ObligationLock`, "a requirement with
 no row"). Before an archive neither sees the change's scenarios; after it,
 both judge them. `archive_ready` decides on the tree before the archive
-(`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:24`).
+(`packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex:25`).
 
 ## Evidence
 
@@ -21,7 +21,7 @@ both judge them. `archive_ready` decides on the tree before the archive
   `watch_finished_test.exs`, and the missing lock rows for coding-loop/FR-269,
   FR-270, FR-412, FR-413, FR-516, FR-517 and testing/FR-1277.
 - Three archivers each carry the lock write as a second step:
-  `packages/lagrange_loop/lib/lagrange/loop/finish.ex:71`,
+  `packages/lagrange_loop/lib/lagrange/loop/finish.ex:74`,
   `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-reviewer/references/landing.md:21`
   and `ops/scripts/archive-ready.sh:373`.
 
@@ -66,7 +66,7 @@ a later change to the write.
 ## Reuse
 
 - `Lagrange.Loop.Finish.archive/3`
-  (`packages/lagrange_loop/lib/lagrange/loop/finish.ex:60`): the archive
+  (`packages/lagrange_loop/lib/lagrange/loop/finish.ex:63`): the archive
   plus lock write already exists here, inside the loop. Adopted as the
   body of D2, moved down to gatehouse_openspec so the lane tools and the
   script reach it; lagrange_loop already depends on gatehouse_openspec.

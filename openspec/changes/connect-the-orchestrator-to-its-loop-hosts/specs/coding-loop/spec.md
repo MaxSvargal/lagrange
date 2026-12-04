@@ -92,59 +92,6 @@ host that `hosts check` reports `ready`.
 - **WHEN** the session starts
 - **THEN** the opening reads the host over `ssh`, names the fallback and its reason, and asks no question about the host
 
-### Requirement: `coding-loop/FR-407` - one read-only command gathers the opening picture
-
-`mix lagrange.loop dashboard [--json] [--host NAME | --all]` SHALL
-return, per host and in this order, the sections `host`, `situation`,
-`waiting`, `metrics`, `observations`, `proposals` and `in_work`, each
-with `source` (the command it came from) and `as_of`. `host` SHALL come
-from `hosts check`; `situation` from `brief --orchestrator` once that
-command exists and from `status --json` until then; `waiting` from
-`inbox`; `metrics` from `metrics --days 7` with the previous 7 days;
-`observations` from the idle-red check, the unread verdict rows and the
-top five causes of `gatehouse.report --friction`; `proposals` from the
-open drafts with their evidence line; `in_work` from the runs, lanes,
-claims and landing queue. A source that fails SHALL give
-`{"unavailable": FIRST_LINE}` and never older data. The JSON SHALL stay
-under 24 KB; a section cut to fit SHALL say how many entries it cut. The
-command SHALL write nothing.
-
-#### Scenario: the sections come in order with their sources {#coding-loop/FR-407/S1}
-- **GIVEN** a scratch loop database with a run, a waiting item, a draft and a verdict row
-- **WHEN** `dashboard --json` runs
-- **THEN** the seven sections appear in order, each with `source` and `as_of`, and each fixture item appears in its section
-
-#### Scenario: a failing source is named, not filled {#coding-loop/FR-407/S2}
-- **GIVEN** the fixture of S1 with the friction report failing
-- **WHEN** `dashboard --json` runs
-- **THEN** `observations` holds the friction failure's first line as `unavailable` beside the other observations, and no earlier report's figures
-
-#### Scenario: the picture keeps its cap {#coding-loop/FR-407/S3}
-- **GIVEN** a fixture with 500 open drafts
-- **WHEN** `dashboard --json` runs
-- **THEN** the output is under 24 KB, `proposals` holds the newest drafts and the count it cut, and the database is unchanged
-
-### Requirement: `coding-loop/FR-408` - the orchestrator opens with the picture
-
-The orchestrator's first message of a session with a reachable host SHALL
-render the dashboard in the operator's language, within 60 lines, in this
-order: who it is and which hosts it drives; what it can and cannot do on
-each host; the situation; the metrics against the previous week and the
-targets missed; its observations; its proposals; the work in progress
-and where it runs; then the question batch. Every figure in the message
-SHALL appear in the dashboard output of that session. It SHALL do this
-before any deciding command.
-
-#### Scenario: a new operator learns the role from the opening {#coding-loop/FR-408/S1}
-- **GIVEN** a live-tier session over a fixture host with a run, a waiting item and a missed target
-- **WHEN** the operator says "orchestrate the loop"
-- **THEN** the first message holds the eight parts in order, names the run's host, the waiting item and the missed target, and runs no deciding command before it
-
-#### Scenario: no figure without a source {#coding-loop/FR-408/S2}
-- **GIVEN** the transcript of S1
-- **WHEN** the eval compares each number in the first message with the session's dashboard output
-- **THEN** every number is found there
-
 ### Requirement: `coding-loop/FR-409` - work runs on a loop host first
 
 The orchestrator skill SHALL place a change run, a plan run, `prepush`,
@@ -225,7 +172,7 @@ every turn.
 - **THEN** the message ends with three numbered questions, each with its context, a pick and the consequence of each option, no blocking dialog opens, and the transcript shows work continuing on an item none of the answers blocks
 
 #### Scenario: an observation raises a question nobody asked for {#coding-loop/FR-416/S2}
-- **GIVEN** a live-tier session whose dashboard shows a metric missing its target and a lane with no commit for longer than its budget
+- **GIVEN** a live-tier session whose opening shows a metric missing its target and a lane with no commit for longer than its budget
 - **WHEN** the operator says nothing after the opening
 - **THEN** the next report cycle asks one question per observation, naming its source figure, and asks none about a matter a standing grant in the fixture settles
 

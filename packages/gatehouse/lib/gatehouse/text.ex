@@ -164,7 +164,5 @@ defmodule Gatehouse.Text do
       not String.contains?(binary_part(text, 0, min(byte_size(text), @sniff)), <<0>>)
   end
 
-  # Tracked and untracked, not ignored; outside a checkout, a walk that
-  # follows no symlink.
   defp files(root), do: Gatehouse.SourceRules.listed(root, "**", excluded: true)
 end

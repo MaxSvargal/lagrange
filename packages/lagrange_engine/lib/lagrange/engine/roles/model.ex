@@ -3,9 +3,6 @@ defmodule Lagrange.Engine.Roles.Model do
   The one place a role talks to a model: a role with its own port to the CLI
   would be a second model path, and would lose the metering.
 
-  Tests stub `Lagrange.ModelAccess.Cli.Driver`, but `Lagrange.ModelAccess.Consumption.record_delegated/3`
-  and `Events.extract_usage/1` still run for real on the stub's event stream.
-
   Every call carries the tenant, the run and an `interaction_ref` of
   `"<stage_id>:<phase>"` (`delegated_attribution/2`).
 
@@ -186,7 +183,10 @@ defmodule Lagrange.Engine.Roles.Model do
       |> Harness.put_stage(
         resume_session_id: resumable_session(context),
         session_id: preset_session(context, phase),
-        tool_grant: context.tools
+        tool_grant: context.tools,
+        mcp_servers: declared_servers(context),
+        mcp_context:
+          declared_servers(context) && %{run_id: context.run.id, stage_id: context.stage.id}
       )
       |> with_profile(resolved)
       |> web_fetch(context, resolved)
@@ -273,12 +273,6 @@ defmodule Lagrange.Engine.Roles.Model do
 
   # ⚠️ `:on_event` is claimed, not offered: the run's prose and tool calls are
   # what the platform shows.
-  #
-  # Registered in this process and released in `after`, so the invocation in
-  # flight can be found by its run (`Lagrange.Engine.Runtime.invocation/1`).
-  #
-  # The call is a span; `Lagrange.ModelAccess.Consumption.record_delegated/3` names its ledger
-  # row from inside it.
   defp invoke(context, driver, {phase, launch}, {prompt, sent}, opts, attribution, reply) do
     Lagrange.Tracing.with_span(
       "lagrange.model.delegated_cli",
@@ -413,17 +407,13 @@ defmodule Lagrange.Engine.Roles.Model do
   defp workspace(%Lagrange.Engine.Run{} = run), do: Lagrange.Engine.RunWorkspace.path(run)
   defp workspace(_run), do: nil
 
-  # The stage's own session, named on the building launch:
-  # `Lagrange.Engine.Stage`'s `:begin` mints `model_session_id` and it becomes
-  # `--session-id` here. A caller's `:session_id` wins; `Lagrange.Engine.Harness.put_stage/2`
-  # names no new session when one is resumed.
+  # The stage's own session: `Lagrange.Engine.Stage`'s `:begin` mints
+  # `model_session_id`, which becomes `--session-id` on the building launch. A
+  # caller's `:session_id` wins. Claimed once (`agents/FR-379`): a launch after
+  # the harness announced the stage's id is a re-ask, and names a session of its own.
   #
   # ⚠️ `:execute` only: a preset id is claimable once, and the building call is
   # the one a continuation resumes.
-  #
-  # Claimed once (`agents/FR-379`): a launch after the harness announced the
-  # stage's id is a re-ask, and the same `--session-id` is refused as in use,
-  # so it names a session of its own.
   defp preset_session(%Context{stage: %{id: stage_id, model_session_id: id}}, :execute)
        when is_binary(id) do
     if claimed?(stage_id, id), do: Ash.UUID.generate(), else: id
@@ -441,16 +431,12 @@ defmodule Lagrange.Engine.Roles.Model do
   defp claimed?(_stage_id, _id), do: false
 
   # The conversation this stage would pick up, or `nil`: the session the harness
-  # announced, `harness_session_id`, never the minted id.
+  # announced, `harness_session_id`, never the minted id, and of the stage's own
+  # role only (`agents/FR-288`), so no role inherits another's context. Read by
+  # the launch and by `PromptSections.build/3`, so the two cannot disagree.
   #
-  # ⚠️ Offered on every phase: a planning call named no
-  # session, so resuming the minted id exits 1 and records `execution_failed`.
-  #
-  # ⚠️ One function, read by the launch and by `PromptSections.build/3`, so the
-  # two cannot disagree.
-  #
-  # ⚠️ The stage's own role only (`agents/FR-288`): a session another role's
-  # stage announced is never resumed, so no role inherits another's context.
+  # ⚠️ Offered on every phase: a planning call named no session, so resuming
+  # the minted id exits 1 and records `execution_failed`.
   @doc false
   def resumable_session(%Context{stage: %{role: role}, role_module: module} = context)
       when is_atom(module) and not is_nil(module) and not is_nil(role) do
@@ -564,10 +550,8 @@ defmodule Lagrange.Engine.Roles.Model do
   end
 
   # ⚠️ A harness that refused its tools still ends `subtype: "success"`, so the
-  # denials are read on every invocation and any denial fails the run by name.
-  #
-  # `Lagrange.ModelAccess.Cli.Args.permission_mode/1` prevents the denials; this
-  # check runs after the metering, since the refused turn still spent capacity.
+  # denials are read on every invocation, after the metering since the refused
+  # turn still spent capacity, and any denial fails the run by name.
   defp refuse_if_denied(text, events, attribution) do
     case Wire.permission_denials(events) do
       [] ->
@@ -725,14 +709,11 @@ defmodule Lagrange.Engine.Roles.Model do
       )
   end
 
-  # Where one delegated invocation runs, decided here rather than by the driver.
+  # `Workspace.ensure_workspace_for/2`, not a bare path, puts the workspace
+  # under version control, so its writes can be committed.
   #
   # ⚠️ `:environment_missing` refuses a run that should have a workspace and has
-  # none: in an empty directory the agent searches away its budget. A run with
-  # no environment gets `{:ok, nil}` and passes.
-  #
-  # ⚠️ `Workspace.ensure_workspace_for/2`, not a bare path: it puts the
-  # workspace under version control, so its writes can be committed.
+  # none: in an empty directory the agent searches away its budget.
   defp launch_paths(attribution) do
     with {:ok, storage_path} <- Workspace.run_path(attribution),
          {:ok, cwd} <-
@@ -842,6 +823,13 @@ defmodule Lagrange.Engine.Roles.Model do
   # The resolved launch options (`model-access/FR-027`), under any the
   # caller set. A `nil` is put, not dropped: `Cli.Args` reads a present
   # `nil` as no flag, which is how a resolved "none" stays none.
+  defp declared_servers(%Context{run: run, stage: stage}) do
+    case StageTools.servers(Map.get(run, :pipeline), {stage.role, Map.get(stage, :pass)}) do
+      [] -> nil
+      servers -> servers
+    end
+  end
+
   defp with_profile(opts, resolved) do
     resolved
     |> Profiles.launch_opts()

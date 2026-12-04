@@ -7,11 +7,11 @@ reserved of 5459 MB by 15 sandboxes whose real memory was about 2.3 GB.
 The deploy failed over a condition the platform tolerates everywhere
 else: a sandbox start waits for room (`AwaitCapacity`), a browser run
 waits up to 15 minutes (`Placements.admit/3`,
-`packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:103`),
+`packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:109`),
 but a deploy's build provisions through `Placements.place/2`
-(`placements.ex:84`), which refuses at once, and the build's refusal ends
+(`placements.ex:89`), which refuses at once, and the build's refusal ends
 the row `:rolled_back`
-(`packages/lagrange_hosting/lib/lagrange/hosting/publish/steps.ex:127`).
+(`packages/lagrange_hosting/lib/lagrange/hosting/publish/steps.ex:130`).
 The same host held 34 `hosting_records` in `starting` since 2026-09-21
 with no placement, which nothing will ever start or fail, and the
 operator had no view of reserved against measured memory to see that

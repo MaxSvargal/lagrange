@@ -8,13 +8,13 @@ the transition, the answer and the base, and leaves two grown sections
 where they are, so `Runner` would still hold about 1370 lines:
 
 - slot placement, twice: `place/6` and its waits
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:258` to `:342`)
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:259` to `:343`)
   for a loop, and `take_slot/4` with `answer_slot_timeout/3`
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3170` to `:3222`)
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3302` to `:3354`)
   for an answer, about 140 lines;
 - the check and its reuse: `red_unmoved?/2`, the person reds,
   `start_check/2`, `reused/3`, `recorded_red/1` and `run_check/2`
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1237` to `:1565`),
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1238` to `:1566`),
   about 330 lines.
 
 The split also keeps the run's state as a bare map (its Non-Goals: "No
@@ -22,16 +22,16 @@ state struct"). That map is the runner's widest implicit interface and
 the split spreads it over six modules:
 
 - `go/5` builds it with 34 keys
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:353`), `answer/4`
-  builds it with 21 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2936`),
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:378`), `answer/4`
+  builds it with 21 (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3067`),
   14 of the first set missing from the second;
 - 7 more keys are added on the way (`Map.put` or `Map.merge` at
-  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:528`, `:991`,
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:553`, `:991`,
   `:1626`, `:2969`, `:3011`, `Map.update` at `:792`);
 - 23 `Map.get(st, ...)` and 5 `st[:...]` reads paper over the keys one
   builder leaves out, and four calls pass a two-key map
   `%{loop: loop, root: root}` as the state
-  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:223`, `:309`,
+  (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:231`, `:309`,
   `:329`, `:3209`).
 
 ## What Changes

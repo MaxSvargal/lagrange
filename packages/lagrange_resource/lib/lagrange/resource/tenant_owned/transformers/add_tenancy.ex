@@ -65,9 +65,8 @@ defmodule Lagrange.Resource.TenantOwned.Transformers.AddTenancy do
     end
   end
 
-  # A section whose first option the resource set is the resource's, and none
-  # of its options are added. Spark fills a section's defaults only when it is
-  # written, so an added section gets them here.
+  # ⚠️ Spark fills a section's defaults only when it is written, so an added
+  # section gets them here; a section the resource set is left alone.
   defp set_unless_set(dsl, extension, section, [{first, _} | _] = options) do
     if Transformer.get_option(dsl, [section], first) == nil do
       %{schema: schema} = Enum.find(extension.sections(), &(&1.name == section))

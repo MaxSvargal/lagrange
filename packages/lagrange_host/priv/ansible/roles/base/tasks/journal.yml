@@ -22,6 +22,14 @@
     mode: "2755"
     group: systemd-journal
 
+- name: The files rsyslog writes beside the journal are capped
+  ansible.builtin.copy:
+    src: logrotate-rsyslog
+    dest: /etc/logrotate.d/rsyslog
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Flush pending handlers before the read-back
   ansible.builtin.meta: flush_handlers
 

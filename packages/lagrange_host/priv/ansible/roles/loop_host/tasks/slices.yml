@@ -2,6 +2,7 @@
 # and attended `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
 # The watch starts its run and gate units in lagrange-runs.slice, capped below app.slice (`deployment/FR-349`).
 # The heavy-run queue admits its runs into heavy.slice, weighed and capped as the proofs are (`testing/FR-1239`).
+# The account's rootless engine holds the test databases, so systemd-oomd picks it last (`deployment/FR-1493`).
 - name: The account's user unit directories for the slices
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -9,7 +10,12 @@
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/app.slice.d, .config/systemd/user/user.slice.d]
+  loop:
+    - .config/systemd
+    - .config/systemd/user
+    - .config/systemd/user/app.slice.d
+    - .config/systemd/user/docker.service.d
+    - .config/systemd/user/user.slice.d
 
 - name: Whether this host weighs the container slice
   ansible.builtin.set_fact:
@@ -27,6 +33,7 @@
     - {src: app.slice-10-lagrange.conf.j2, dest: app.slice.d/10-lagrange.conf}
     - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
     - {src: heavy.slice.j2, dest: heavy.slice}
+    - {src: docker.service-10-lagrange-oomd.conf.j2, dest: docker.service.d/10-lagrange-oomd.conf}
     - {src: user.slice-10-lagrange.conf.j2, dest: user.slice.d/10-lagrange.conf, when: "{{ lagrange_acct_container_weighed }}"}
   when: item.when | default(true) | bool
   loop_control:

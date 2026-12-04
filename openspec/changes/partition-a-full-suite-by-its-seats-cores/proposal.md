@@ -11,7 +11,7 @@ gatehouse.lanes`, its lane table `ResherGates.TestLanes` marks the `test`
 lane `:partitioned`, and each partition gets its own `MIX_TEST_PARTITION`,
 database and storage root. The gap is where the count comes from:
 `Gatehouse.Tests.Lanes.partitions/1`
-(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1658`) falls back to the lanes at once of
+(`packages/gatehouse/lib/gatehouse/tests/lanes.ex:2251`) falls back to the lanes at once of
 one CPU reading taken when the step starts, and on a host where loops are
 coding that reading is "lanes 1 (cpu-bound ...)". One unit means
 `partitioned(lane, 1, _)`: the lane is not split at all, for the whole
