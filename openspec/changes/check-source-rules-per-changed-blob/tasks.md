@@ -5,7 +5,8 @@
 
 ## 1. Measure
 
-- [ ] 1.1 Measure one cold and one warm run of each of the six steps on the idle check host and record them in `docs/agents/measurements.md` (`gates/FR-071`).
+- [x] 1.1 Measure one cold and one warm run of each of the six steps on the idle check host and record them in `docs/agents/measurements.md` (`gates/FR-071`).
+  2026-12-05: measured on the workstation (load 6 to 8, 19 to 20 for the keyed `boundary.packages` runs), not the idle check host; figures in `docs/agents/measurements.md`, "From the per-blob source scans". Cold/warm s: `source_rules` 157/103, `prompt_names` 8/7, `registries` 19/12, `tree_guards` 24/9, `gettext` 84/37, `boundary.packages` 516/56.
 
 ## 2. Per-blob keys
 
@@ -21,6 +22,7 @@
 - [x] 3.1 `prepush` runs the six steps cold; a warm and cold verdict that differ are recorded as a key defect (`gates/FR-073`).
   2026-12-05, accepted text (`mix prepush --all`): `Gatehouse.SourceCache` reads no cached result under `GATEHOUSE_ALL`, which `--all` already sets and which already drops step keys and project passes; a red whose key held a pass goes through `key_miss/3`. Verify: `step_blob_cache_test.exs` 4/4, `source_rules_test.exs`, `source_rules_claim_fetch_test.exs`, `source_cache_test.exs`, `source_cache_object_id_test.exs`, `step_key_test.exs` 46/46. Fault-injection: the `GATEHOUSE_ALL` check removed from `SourceCache.cached/5` / Caught-by: `gates/FR-073/S1`. `tree_guards` under `--all` still skips a guard whose test closure holds a pass (`testing/FR-1119`); not changed here.
 - [ ] 3.2 Replay 50 lane trees: warm verdicts equal cold verdicts; on a one-file change the six steps take at most 20% of their cold time (`gates/FR-071`).
+  2026-12-05, measured on the workstation, 5 trees in about 20 minutes (not 50), `source_rules` only: warm findings equal cold on 5/5; warm/cold time 0.66 to 0.77, also on one- and two-file changes. The 20% bound is not met; open. Figures in `docs/agents/measurements.md`, "From the per-blob source scans".
 
 ## Blocked, 2026-11-26
 
