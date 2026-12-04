@@ -11,7 +11,11 @@ defmodule Ops.LoopRehearsal do
   side's (`coding-loop/FR-669`), not the ones the merge brings in; in
   `prepush` and the landing, the lane's own changes: those whose
   directory the diff touches or that a
-  `Change:` trailer of the range names. A missing or stale record of any
+  `Change:` trailer of the range names. There, when every accounting edit
+  is committed under a change, a record may also hold the tree where its
+  change landed, or for a change that leaves the accounting alone the tree
+  of its newest own commit, so a later commit of another change leaves it
+  current. A missing or stale record of any
   other open change is one base note naming them and
   `mix lagrange.loop rehearse --stale`, and fails nothing
   (`coding-loop/FR-390`). That command selects through `pending/2`, which
@@ -81,8 +85,9 @@ defmodule Ops.LoopRehearsal do
 
       if Enum.any?(paths, &accounting?/1) do
         names = names(root, fork, paths, scope)
+        at = demand(root, fork, names, scope)
 
-        with {:ok, note} <- verdict(root, names),
+        with {:ok, note} <- verdict(root, names, at),
              do:
                {:ok,
                 %{
@@ -90,7 +95,7 @@ defmodule Ops.LoopRehearsal do
                   judged: length(names),
                   unit: "changes",
                   note: note,
-                  base_note: base_note(root, names)
+                  base_note: base_note(root, names -- Map.keys(at))
                 }}
       else
         {:ok,
@@ -159,10 +164,12 @@ defmodule Ops.LoopRehearsal do
            paths = Enum.map(changes, &elem(&1, 1)),
            true <- Enum.any?(paths, &accounting?/1) do
         tree = tree(root)
+        names = names(root, fork, paths, :all)
+        at = demand(root, fork, names, :all)
 
-        for name <- names(root, fork, paths, :all),
+        for name <- names,
             not gone?(root, name),
-            tree != nil and recorded(root, name) != tree,
+            tree != nil and not current?(root, name, tree, at),
             do: name
       else
         _ -> []
@@ -295,7 +302,112 @@ defmodule Ops.LoopRehearsal do
     |> Enum.reject(&(&1 == "archive"))
   end
 
-  defp verdict(_root, []),
+  # The older trees a named change's record may hold besides this one. At
+  # `--scope all`, with every accounting edit committed under a change, a
+  # change may hold the tree where it landed: the first-parent commit of
+  # the range that brings in its newest own commit (one its trailer names or
+  # whose paths touch its directory). A change none of whose own commits
+  # touches an accounting file may also hold the tree of its newest own
+  # commit. A later commit of another change then leaves its record current.
+  defp demand(root, fork, names, :all) do
+    dirty = touched(root, [])
+    commits = if Enum.any?(dirty, &accounting?/1), do: [], else: commits(root, "#{fork}..HEAD")
+
+    if commits == [] or Enum.any?(commits, &orphan?(root, &1)) do
+      %{}
+    else
+      landing = landing(root, fork)
+      dirty_names = for "openspec/changes/" <> rest <- dirty, do: hd(String.split(rest, "/"))
+
+      for name <- names,
+          name not in dirty_names,
+          [newest | _] = own <- [Enum.filter(commits, &own?(&1, name))],
+          into: %{} do
+        {_index, landed} =
+          own |> Enum.map(&Map.get(landing, &1.sha, {-1, nil})) |> Enum.max()
+
+        accounting? = Enum.any?(own, &Enum.any?(&1.paths, fn path -> accounting?(path) end))
+        trees = [landed | if(accounting?, do: [], else: [newest.sha])]
+        {name, for(sha <- trees, sha != nil, tree = lib_at(root, sha), tree != nil, do: tree)}
+      end
+    end
+  end
+
+  defp demand(_root, _fork, _names, :touched), do: %{}
+
+  # An accounting commit that names no change by trailer or directory.
+  defp orphan?(root, commit),
+    do:
+      Enum.any?(commit.paths, &accounting?/1) and commit.changes == [] and
+        changes_in(root, commit.paths) == []
+
+  defp own?(commit, name),
+    do:
+      name in commit.changes or
+        Enum.any?(commit.paths, &String.starts_with?(&1, "openspec/changes/#{name}/"))
+
+  # Each commit of `fork..HEAD` mapped to the first-parent commit that
+  # brings it in, with that commit's place on the first-parent line.
+  defp landing(root, fork) do
+    {line, 0} =
+      System.cmd("git", ["rev-list", "--first-parent", "--parents", "--reverse", "#{fork}..HEAD"],
+        cd: root
+      )
+
+    line
+    |> String.split("\n", trim: true)
+    |> Enum.with_index()
+    |> Enum.reduce(%{}, fn {entry, index}, acc ->
+      brought =
+        case String.split(entry, " ") do
+          [sha, first, _second | _] ->
+            {log, 0} = System.cmd("git", ["rev-list", "#{first}..#{sha}"], cd: root)
+            String.split(log, "\n", trim: true)
+
+          [sha | _] ->
+            [sha]
+        end
+
+      sha = entry |> String.split(" ") |> hd()
+      Enum.reduce(brought, acc, &Map.put_new(&2, &1, {index, sha}))
+    end)
+  end
+
+  # The commits of `range`, merges aside, newest first, each with its
+  # `Change:` trailers and the paths it touches.
+  defp commits(root, range) do
+    {log, 0} =
+      System.cmd(
+        "git",
+        [
+          "log",
+          "--no-merges",
+          "--no-renames",
+          "--name-only",
+          "--format=%x1e%H%x1f%(trailers:key=Change,valueonly,separator=%x1f)",
+          range
+        ],
+        cd: root
+      )
+
+    for record <- String.split(log, "\x1e", trim: true),
+        [header | paths] = String.split(record, "\n", trim: true) do
+      [sha | changes] = header |> String.split("\x1f", trim: true) |> Enum.map(&String.trim/1)
+      %{sha: sha, changes: Enum.reject(changes, &(&1 == "")), paths: paths}
+    end
+  end
+
+  defp lib_at(root, sha) do
+    case System.cmd("git", ["rev-parse", "--verify", "-q", "#{sha}:#{@lib}"],
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {tree, 0} -> String.trim(tree)
+      _missing -> nil
+    end
+  end
+
+  defp verdict(_root, [], _at),
     do:
       {:error,
        "the diff changes the loop's accounting under #{@loop} and names no change: " <>
@@ -303,10 +415,10 @@ defmodule Ops.LoopRehearsal do
 
   # A name whose change directory is gone and was not archived (a change the
   # diff deleted) has nothing to rehearse, as in `pending/2`.
-  defp verdict(root, names) do
+  defp verdict(root, names, at) do
     tree = tree(root)
 
-    case Enum.reject(names, &(gone?(root, &1) or (tree != nil and recorded(root, &1) == tree))) do
+    case Enum.reject(names, &(gone?(root, &1) or current?(root, &1, tree, at))) do
       [] ->
         {:ok, nil}
 
@@ -320,6 +432,11 @@ defmodule Ops.LoopRehearsal do
         end
     end
   end
+
+  defp current?(_root, _name, nil, _at), do: false
+
+  defp current?(root, name, tree, at),
+    do: recorded(root, name) in [tree | Map.get(at, name, [])]
 
   defp stale_error(root, stale, tree) do
     {:error,
