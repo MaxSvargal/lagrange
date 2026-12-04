@@ -126,6 +126,15 @@ were queued together with the 22 or more that waited, and each conflict
 row above is the case a merge session would take; this agent did not
 re-run the queue to count the waves it would have formed.
 
+MEASURED 2026-12-04 by lane lgasyncrev-1204 on the RESHER conveyor of 130
+(`~dev2/orch/rswave/events.log`, window 2026-12-02T14:21Z to
+2026-12-04T14:21Z): the conveyor's batch merges every ready head onto main
+and skips one whose merge conflicts (runner.sh line 199); nothing resolves the
+skip. `rsbatch-12041410` formed with `heads=17 skipped=69` (the count also
+holds heads missing from the batch clone, runner.sh line 197). 79 ready heads
+are not on main, median age 1862 minutes, oldest 2962. Review:
+`/home/dev1/lanes/rs1202/review-async-1204.md`, F4 item 5.
+
 ## Decisions Log
 
 - 2026-11-30, orchestrator, by the owner's standing rule to take the

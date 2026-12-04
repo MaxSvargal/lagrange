@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2019/S1
+    test: packages/lagrange_loop/test/lagrange/loop/refill_at_handback_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2019/S2
+    test: packages/lagrange_loop/test/lagrange/loop/refill_at_handback_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2020/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stack_on_handback_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2020/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stack_on_handback_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2020/S3
+    test: packages/lagrange_loop/test/lagrange/loop/stack_on_handback_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2021/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stack_forward_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2021/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stack_forward_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2021/S3
+    test: packages/lagrange_loop/test/lagrange/loop/stack_forward_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2021/S4
+    test: packages/lagrange_loop/test/lagrange/loop/stack_forward_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2022/S1
+    test: packages/lagrange_loop/test/lagrange/loop/session_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2022/S2
+    test: packages/lagrange_loop/test/lagrange/loop/session_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2022/S3
+    test: packages/lagrange_loop/test/lagrange/loop/session_unit_test.exs
+    app: lagrange_loop

@@ -10,6 +10,7 @@ A loop turn takes a machine slot and an account slot in `Lagrange.Loop.Accounts.
 - The role's sum: `lagrange@555b553c2:packages/lagrange_host/priv/ansible/roles/loop_host/tasks/turns.yml:8`; the watch reads the stored limit first: `packages/lagrange_loop/lib/lagrange/loop/limits.ex:42`.
 - The seat report every check seat answers: `packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:183` (`lagrange-lane-gate REPO heavy seat --json`, `cpus` and the five-minute `load`), cached 30 s per process.
 - The database role sizes the loop's connection limit from the rows' `turns`, 16 per row when unset (`packages/lagrange_host/priv/ansible/roles/databases/defaults/main.yml:34`): connections, not starts; left as is.
+- MEASURED 2026-12-04 on 130 by lane lgasyncrev-1204 (`~dev2/orch/rswave/status.log`, window 2026-12-02T14:21Z to 2026-12-04T14:21Z, 5 RESHER slots): the conveyor's own start guards, the same shape as the bound this change removes, left 1237 slot-minutes idle with work pending. CPU at or over 80% (runner.sh line 126) 249 slot-minutes, e.g. 2026-12-03T08:42Z..09:25Z with `running=1`; free disk under 15 G (runner.sh line 129) 562 slot-minutes, e.g. 2026-12-04T09:30Z..11:21Z with `running=1 pending=43..49` at CPU 26 to 80%; account quota 425. Review: `/home/dev1/lanes/rs1202/review-async-1204.md`, F1.
 
 ## Decisions
 

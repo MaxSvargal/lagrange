@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: process
+depends_on: [keep-coding-while-the-train-proves]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
