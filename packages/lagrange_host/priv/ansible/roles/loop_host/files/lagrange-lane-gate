@@ -98,6 +98,12 @@
 #   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
 #   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
 #   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
+#   The landing mark is `--class land`: a caller's landing check, a hotfix's or a train's, passes it on every gate it
+#   sends. A run of class main or land is a landing: it may take the last LANE_GATE_LAND_SEATS (0) free seats, which a
+#   lane run may not; an attached one refused for seats waits for the next free seat while every lane claim is refused
+#   with "a landing check waits for the next free seat and goes first"; a light one runs below its idle floor while a
+#   lane run holds another seat; none yields to an aged heavy run; and its heavy run carries GATEHOUSE_HEAVY_CLASS, so it
+#   heads `mix gatehouse.heavy`'s queue and takes a free heavy seat over the load ceiling.
 #   A prepush, `step:gatehouse.lanes` or a mix gate for a prepush or the full suite sent by an agent exits 77, starting
 #   nothing, without a grant: `--grant=HOLDER` (loop-train, loop-verdict, orchestrator or person) or, for the mix gate,
 #   GATEHOUSE_PREPUSH_BY=HOLDER in its spec (deployment/FR-2023). Lanes and agents hold none.
@@ -475,6 +481,32 @@ floor="${LANE_GATE_FLOOR:-4}"
 land_floor="${LANE_GATE_LAND_FLOOR:-2}"
 case "$land_floor" in '' | *[!0-9]*) land_floor="$floor" ;; esac
 [ "$land_floor" -le "$floor" ] 2>/dev/null || land_floor="$floor"
+land_seats="${LANE_GATE_LAND_SEATS:-0}"
+case "$land_seats" in '' | *[!0-9]*) land_seats=0 ;; esac
+[ "$land_seats" -lt "$seats" ] || land_seats=$((seats - 1))
+# The attached landings waiting for a seat, one file per entry pid; lane claims yield while one lives.
+land_wait="$LANE_GATE_LOGS/lane-gate-$repo-land-wait" landing=""
+land_waits() {
+  local f
+  for f in "$land_wait"/*; do
+    [ -e "$f" ] || continue
+    if kill -0 "${f##*/}" 2>/dev/null; then return 0; fi
+    rm -f "$f"
+  done
+  return 1
+}
+# Whether a lane run holds a seat of REPO other than this run's; a lock from before the class was written is a lane's.
+lane_held() {
+  local n c
+  for n in $(seq 1 "$seats"); do
+    [ "$n" != "${seat:-}" ] && [ -d "$(seat_lock "$n")" ] || continue
+    c="$(tr -d '[:space:]' 2>/dev/null < "$(seat_lock "$n")/class" || true)"
+    [ "${c:-lane}" != lane ] || return 0
+  done
+  return 1
+}
+# Whether IDLE cores hold back a light gate of CLASS under FLOOR: a landing's floor gives way while a lane run holds a seat.
+floor_holds() { [ "$1" -lt "$3" ] && { [ "$2" = lane ] || ! lane_held; }; }
 # The idle core floor of a light gate of CLASS and the setting it comes from (deployment/FR-2027).
 floor_of() { if [ "$1" = land ]; then printf '%s LANE_GATE_LAND_FLOOR' "$land_floor"; else printf '%s LANE_GATE_FLOOR' "$floor"; fi; }
 poll="${LANE_GATE_POLL_S:-5}"
@@ -987,7 +1019,11 @@ if [ "$gate" = seats ]; then
   for n in $(seq 1 "$seats"); do [ -d "$(seat_lock "$n")" ] || free=$((free + 1)); done
   idle="$(awk -v c="$(nproc)" '{ i = c - $1; if (i < 0) i = 0; printf "%d", i; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")"
   read -r light_floor _ <<< "$(floor_of "$class")"
-  [ "${idle:-0}" -ge "$light_floor" ] || free=0
+  ! floor_holds "${idle:-0}" "$class" "$light_floor" || free=0
+  if [ "$class" = lane ]; then
+    free=$((free - land_seats))
+    [ "$free" -ge 0 ] && ! land_waits || free=0
+  fi
   printf 'lane-gate: %s of %s seats of %s free\n' "$free" "$seats" "$repo"
   exit 0
 fi
@@ -1048,6 +1084,7 @@ cleanup() {
   rm -f "$gone_mark" "$incoming"
   [ -z "${mine:-}" ] || rm -f "$mine"
   [ -z "${main_prove:-}" ] || [ "$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null)" != "$$" ] || rm -f "$prove_mark"
+  [ -z "$landing" ] || rm -f "$land_wait/$$"
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
@@ -1234,6 +1271,7 @@ take_seat() {
   echo "$session" > "$lock/client"
   date +%s > "$lock/started"
   printf '%s\n' "$gate" > "$lock/gate"
+  printf '%s\n' "$class" > "$lock/class"
   mkdir "$lock/clients"
 }
 # A heavy gate (prepush, step:NAME) runs inside `mix gatehouse.heavy` and may wait there; a light one never does.
@@ -1305,13 +1343,18 @@ over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }
 # Why a claim of GATE cannot take a seat of REPO now, empty when it can: heavy gates leave one seat to light runs
 # (deployment/FR-527, stale heavy holders freed before the count refuses), every seat held (stale holders freed
 # first), the load ceiling of a heavy gate, the idle core floor of a light one's CLASS (deployment/FR-2027), and the aged
-# heavy run a precommit yields to while another seat is held (testing/FR-1348, deployment/FR-449).
+# heavy run a precommit yields to while another seat is held (testing/FR-1348, deployment/FR-449). A lane claim also
+# yields to a waiting landing and leaves LANE_GATE_LAND_SEATS free seats to landings.
 refusal() {
-  local g="$1" held n free="" min name
-  read -r min name <<< "$(floor_of "${2:-$class}")"
+  local g="$1" cls="${2:-$class}" held n free=0 min name
+  read -r min name <<< "$(floor_of "$cls")"
   read_load
   if [ -z "$main_prove" ] && main_waits; then
     printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
+    return 0
+  fi
+  if [ "$cls" = lane ] && land_waits; then
+    printf 'a landing check waits for the next free seat and goes first'
     return 0
   fi
   if heavy_gate "$g" && [ "$seats" -gt 1 ] && [ -z "$main_prove" ]; then
@@ -1329,9 +1372,9 @@ refusal() {
   fi
   for n in $(seq 1 "$seats"); do
     reclaim "$n"
-    [ -d "$(seat_lock "$n")" ] || { free=1; break; }
+    [ -d "$(seat_lock "$n")" ] || free=$((free + 1))
   done
-  if [ -z "$free" ]; then
+  if [ "$free" -eq 0 ]; then
     for n in $(seq 1 "$seats"); do
       stale "$n" || continue
       free_holder "$n"
@@ -1339,16 +1382,19 @@ refusal() {
       break
     done
   fi
-  if [ -z "$free" ]; then
+  if [ "$free" -eq 0 ]; then
     printf 'all %s lane-gate seats of %s are busy: %s' "$seats" "$repo" "$(holders)"
+  elif [ "$cls" = lane ] && [ "$free" -le "$land_seats" ]; then
+    printf '%s free lane-gate seats of %s are kept for landings (LANE_GATE_LAND_SEATS=%s): %s' "$free" "$repo" \
+      "$land_seats" "$(holders)"
   elif ! light_gate "$g"; then
     if over_ceiling && [ -z "$queue_wait" ]; then
       printf 'load %s at or over the ceiling %s of %s cores; the host is busy' "$five" "$ceiling" "$cores"
     fi
-  elif [ "$idle" -lt "$min" ]; then
+  elif floor_holds "$idle" "$cls" "$min"; then
     printf '%s idle cores of %s, below the floor of %s (%s, load %s); the host is busy' "$idle" "$cores" "$min" "$name" \
       "$load"
-  else
+  elif [ "$cls" = lane ]; then
     aged_run="$(aged)"
     if [ -n "$aged_run" ] && other_held; then
       printf 'heavy run %s has waited %s s on the load; new precommits wait' "${aged_run%% *}" "${aged_run#* }"
@@ -1367,6 +1413,14 @@ may_claim() {
 $(queued_runs)
 QUEUE
   return 0
+}
+
+# Whether refusal WHY is for seats, the refusals a landing waits out: held seats, a main prove first, or queued runs.
+seat_short() {
+  case "$1" in
+    "all "*" lane-gate seats of "*" are busy"* | "the prove of main "* | "heavy gates hold "* | *" detached runs of "*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # An attached heavy claim with --wait waits in the heavy queue instead (deployment/FR-560); the router reads the refusal
@@ -1448,6 +1502,23 @@ elif [ -n "$why" ] && [ -n "$main_prove" ]; then
     done
     why="$(refusal "$gate")"
   done
+elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] && seat_short "$why"; then
+  # An attached landing refused for seats waits for the next free seat; lane claims yield to its mark.
+  mkdir -p "$land_wait"
+  : > "$land_wait/$$"
+  landing=1
+  printf 'lagrange-lane-gate: %s; this landing check waits for the next free seat\n' "$why" >&2
+  while [ -n "$why" ]; do
+    release_claim
+    sleep "$poll"
+    client_here || exit 129
+    take_claim
+    free_stale
+    for n in $(seq 1 "$seats"); do
+      attach "$n" || true
+    done
+    why="$(refusal "$gate")"
+  done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
   exit "$busy"
@@ -1481,6 +1552,7 @@ if [ -n "$mine" ]; then
   mine=""
 fi
 [ -z "$main_prove" ] || rm -f "$prove_mark"
+[ -z "$landing" ] || rm -f "$land_wait/$$"
 read_load
 if [ -n "$queue_wait" ] && over_ceiling; then
   printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
@@ -1640,6 +1712,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
+  --setenv=GATEHOUSE_HEAVY_CLASS="$class" \
   --setenv=GATEHOUSE_BASE_REFRESH="$refetch" \
   --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
   --setenv=LANE_GATE_EXIT="$lock/exit" \
