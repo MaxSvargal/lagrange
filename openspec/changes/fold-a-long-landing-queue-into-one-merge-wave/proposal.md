@@ -111,3 +111,4 @@ None.
   average went from 107 to 36. A step that waits behind rechecks of
   trees that main has already moved past holds the queue long, and the
   fixed run count, not the load, decides when the next one starts.
+- MEASURED 2026-12-04 on 217 (review `docs/harvest/async-checks-review-2026-12-04.md`, W7 to W9): 0 changes landed in 24 h, 2 archived, 1 land_red; `green` (`4e546820f`) is 1,607 commits behind main (`03d420fc3`); the `red_base` item names the base red at `104cd987` since 2026-11-29. 11 finish prepushes held loop slots for 42,049 s; the gate logs hold 1,573 "mix prepush is waiting for mix prepush" lines. A wave proved once and bisected on red is the train the owner's rule of 2026-12-04 needs ("checks ... must not interfere with each other", translated).
