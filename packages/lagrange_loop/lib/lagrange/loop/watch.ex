@@ -1723,6 +1723,7 @@ defmodule Lagrange.Loop.Watch do
   defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
     tried = tried(root, commit)
+    handed = Map.new(ran, &{&1, Lagrange.Loop.Train.handed(root, &1)})
 
     for change <- ran,
         not Map.has_key?(ended, change),
@@ -1741,6 +1742,19 @@ defmodule Lagrange.Loop.Watch do
                {:wait, "its run #{short} waits on its ask: #{asked}",
                 "whose run #{short} waits on its ask"}
              )}
+
+          match?(%{kind: "land_queued"}, handed[change]) ->
+            %{"branch" => branch, "head" => head} = handed[change].data
+
+            line =
+              "its branch #{branch} waits in the land queue at #{String.slice(head, 0, 9)}"
+
+            {ran, resume,
+             Map.put(ended, change, {:wait, line, "whose branch waits in the land queue"})}
+
+          match?(%{kind: "land_returned"}, handed[change]) ->
+            {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
+             ended}
 
           MapSet.member?(tried, change) or newest[change].commit in [nil, commit] ->
             line =
@@ -2869,6 +2883,8 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.intake(root, config, worktrees,
       prepare: Keyword.get(opts, :prepare, true)
     )
+
+    Lagrange.Loop.Train.handed_off(root, config)
 
     Lagrange.Loop.Train.lander(root, config, start)
   end

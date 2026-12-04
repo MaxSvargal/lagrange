@@ -74,10 +74,12 @@ defmodule Lagrange.Loop.Runner do
     Spend,
     StoppedRules,
     Tasks,
+    Train,
     Weights,
     Worktree
   }
 
+  alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
@@ -608,6 +610,7 @@ defmodule Lagrange.Loop.Runner do
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
+      worktrees: opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
       preformat: Keyword.get(opts, :preformat, []),
       refetch:
         opts[:refetch] ||
@@ -912,8 +915,15 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp finish_change(st, change, done, next \\ &settle/3, repairs \\ 0) do
-    check = graded(st, st.worktree, change)
-    record(st, nil, change, "finish_gate", check_data(check))
+    check =
+      if handoff?(st) do
+        %{passed: true, findings: [], failing: []}
+      else
+        check = graded(st, st.worktree, change)
+        record(st, nil, change, "finish_gate", check_data(check))
+        check
+      end
+
     shape = shape(st, change)
 
     cond do
@@ -1162,7 +1172,98 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-155`: under `land: [handoff: true]` the lander grades and
+  # lands the change from a lane of its own, and the run ends.
+  defp handoff?(st),
+    do: st.land and st.mode == :code and st.config[:land][:handoff] == true
+
   defp land(st, change, k) do
+    if handoff?(st), do: hand_off(st, change, k), else: land_here(st, change, k)
+  end
+
+  # `coding-loop/FR-641`: a returned landing is repaired in this run first.
+  defp hand_off(st, change, k) do
+    case Train.handed(st.root, change) do
+      %{kind: "land_returned", data: data} -> land_returned(st, change, data, k)
+      _ -> enqueue(st, change)
+    end
+  end
+
+  defp land_returned(st, change, data, k) do
+    finding = %{
+      step: data["step"] || "land",
+      file: nil,
+      line: nil,
+      message: data["finding"] || "the landing of #{data["head"]} was returned",
+      fix: nil
+    }
+
+    record(st, nil, change, "land_red", %{
+      "findings" => [Finish.place(finding)],
+      "head" => data["head"]
+    })
+
+    if Rehearsal.wanted?(finding, change),
+      do: rehearse_returned(st, change, finding, k),
+      else: fix(st, change, :gate, [finding], k, &land/3)
+  end
+
+  defp rehearse_returned(st, change, finding, k) do
+    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
+
+    case Rehearsal.run(st.worktree, change, opts) do
+      {:ok, :converged, _path} ->
+        {commit, kept} = commit_rehearsal(st, st.worktree, change)
+        data = Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
+        record(st, nil, change, "rehearsed", data)
+        enqueue(st, change)
+
+      {:error, text} ->
+        record(st, nil, change, "rehearsed", %{"outcome" => text})
+        message = "the rehearsal of #{change} did not converge: " <> text
+        fix(st, change, :gate, [finding, %{finding | message: message}], k, &land/3)
+    end
+  end
+
+  defp enqueue(st, change) do
+    branch = st.branches[change]
+    head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+    lane = Train.lane(st.worktrees, branch)
+
+    with {:ok, _} <- Git.run(st.worktree, ["switch", "-q", "--detach"]),
+         :ok <- lane(st, lane, branch),
+         {:ok, _} <- Queue.enqueue(st.root, branch, change: change, lane: lane) do
+      record(st, nil, change, "land_queued", %{
+        "branch" => branch,
+        "head" => head,
+        "lane" => lane,
+        "base" => Land.branch_of(st.root, st.base)
+      })
+
+      {st, :converged}
+    else
+      error ->
+        _ = Git.run(st.worktree, ["switch", "-q", branch])
+
+        park_to(
+          st,
+          change,
+          "the hand-off to the land queue failed: #{inspect(error, limit: 20)}",
+          "queue:#{change}",
+          "orchestrator"
+        )
+    end
+  end
+
+  defp lane(st, lane, branch) do
+    if File.exists?(lane), do: _ = Git.run(st.root, ["worktree", "remove", "--force", lane])
+    _ = Git.run(st.root, ["worktree", "prune"])
+
+    with :ok <- Worktree.checkout(st.root, lane, branch, prepare: false),
+         do: Gatehouse.OpenSpec.LaneNew.clone_in(st.worktree, lane)
+  end
+
+  defp land_here(st, change, k) do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 

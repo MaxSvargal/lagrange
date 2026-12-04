@@ -47,7 +47,8 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-563`, `FR-564`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
-    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`);
+    `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
+    change from its own worktree and end the run (`coding-loop/FR-155`); `heal_diverged:` (`coding-loop/FR-881`);
     `base_changed_answer:`, `false` to leave a parked run whose base changed its
     change waiting (`coding-loop/FR-797`);
     `refused_commit_rule:`, `false` to park every refused commit of a run whose
@@ -173,7 +174,7 @@ defmodule Lagrange.Loop.Config do
     harness_pressure: 30,
     output_minutes: 120
   ]
-  @land [auto: true, intake: nil]
+  @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
     brief_bytes: 8192,
     presence_minutes: 30,
@@ -587,6 +588,10 @@ defmodule Lagrange.Loop.Config do
     cond do
       not is_boolean(section[:auto]) ->
         raise ArgumentError, "loop: [land: [auto: #{inspect(section[:auto])}]] is not a boolean"
+
+      not is_boolean(section[:handoff]) ->
+        raise ArgumentError,
+              "loop: [land: [handoff: #{inspect(section[:handoff])}]] is not a boolean"
 
       not (is_nil(section[:intake]) or (is_binary(section[:intake]) and section[:intake] != "")) ->
         raise ArgumentError,

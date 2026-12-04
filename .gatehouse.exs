@@ -192,6 +192,7 @@
     session_tokens: 400_000,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
     finish: [critical: ["mix gatehouse.mutate"], merged: ["mix lagrange.loop rehearse --stale"]],
+    land: [handoff: true],
     read_only: ["openspec_check"],
     after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [

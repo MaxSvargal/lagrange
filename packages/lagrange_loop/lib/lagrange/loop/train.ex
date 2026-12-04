@@ -8,9 +8,14 @@ defmodule Lagrange.Loop.Train do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Gatehouse.OpenSpec.Land.Lock
+  alias Gatehouse.OpenSpec.Land.{Lock, Store}
   alias Lagrange.Loop.{Git, Inbox, Land, Worktree}
   alias Lagrange.Loop.Store.Event
+
+  require Ash.Query
+
+  @handed ~w(land_queued land_returned land_red landed)
+  @window 200
 
   @doc """
   Reads the mirror's heads under `land: [intake: PREFIX]`: queues each head
@@ -143,8 +148,180 @@ defmodule Lagrange.Loop.Train do
     :ok
   end
 
-  defp lane(worktrees, branch),
+  @doc "The lane under `worktrees` the train lands `branch` from."
+  @spec lane(Path.t(), String.t()) :: Path.t()
+  def lane(worktrees, branch),
     do: Path.join([worktrees, "train", String.replace(branch, "/", "-")])
+
+  @doc """
+  The newest landing event of `change` in `root` (`coding-loop/FR-155`):
+  `land_queued` while its hand-off waits in the queue, `land_returned` for
+  a returned one no repair took yet, `land_red` once a repair took it,
+  `landed`, or nil.
+  """
+  @spec handed(Path.t(), String.t()) :: Event.t() | nil
+  def handed(root, change) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(change == ^change and kind in ^@handed)
+    |> Ash.read!()
+    |> List.last()
+  end
+
+  @doc """
+  Settles the hand-offs of loop runs (`coding-loop/FR-155`): for each
+  change whose newest landing event is `land_queued`, a landed outcome of
+  its branch and head is pushed to the mirror's `main` and `green` under
+  `push: true` (an `unpushed` item otherwise) and recorded `landed` under
+  the run's loop; a returned outcome, or an entry gone from the queue
+  without one, is recorded `land_returned` with its step and finding
+  for the watch to repair (`coding-loop/FR-641`). Either way the lane
+  goes; a returned branch stays for its repair.
+  """
+  @spec handed_off(Path.t(), keyword()) :: :ok
+  def handed_off(root, config) do
+    %{lander: lander, queue: queue} = Queue.status(root)
+    outcomes = Store.outcomes(Store.dir(root), @window)
+
+    for %{data: %{"branch" => branch, "head" => head}} = event <- waiting(root) do
+      settled = Enum.filter(outcomes, &(&1["branch"] == branch and &1["head"] == head))
+
+      queued? =
+        Enum.any?(queue, &(&1["branch"] == branch and &1["head"] == head)) or
+          (lander != nil and lander["branch"] == branch)
+
+      case List.last(settled) do
+        %{"outcome" => "landed", "merge" => merge} ->
+          loop_landed(root, config, event, merge)
+
+        %{"outcome" => "superseded", "reason" => "merged"} ->
+          loop_landed(root, config, event, head)
+
+        %{"outcome" => "failed"} = outcome ->
+          loop_returned(root, event, outcome["step"], outcome["finding"])
+
+        _ when queued? ->
+          :queued
+
+        _ ->
+          loop_returned(root, event, "queue", "the entry left the land queue without an outcome")
+      end
+    end
+
+    :ok
+  end
+
+  defp waiting(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind in ^@handed and not is_nil(change))
+    |> Ash.read!()
+    |> Enum.group_by(& &1.change)
+    |> Enum.map(fn {_change, events} -> List.last(events) end)
+    |> Enum.filter(&(&1.kind == "land_queued"))
+  end
+
+  defp loop_landed(root, config, event, merge) do
+    %{"branch" => branch} = event.data
+    base = event.data["base"] || "main"
+
+    pushed =
+      config[:push] == true and Land.mirror(root) == :ok and
+        case Git.run(root, ["merge-base", "--is-ancestor", merge, "refs/remotes/origin/" <> base]) do
+          {:ok, _} ->
+            true
+
+          {:error, _} ->
+            refspecs = [merge <> ":refs/heads/" <> base, merge <> ":refs/heads/green"]
+            match?({:ok, _}, Git.run(root, ["push", "-q", "--atomic", "origin" | refspecs]))
+        end
+
+    tree = Git.run!(root, ["rev-parse", merge <> "^{tree}"])
+    landed = %{"merge" => merge, "tree" => tree, "pushed" => pushed, "branch" => branch}
+    loop_event(event, "landed", landed)
+    if not pushed, do: unpushed(root, event.change, merge, base)
+    if merge != event.data["head"], do: landed_metric(root, event.change, branch, merge)
+    remove_lane(root, event.data["lane"])
+    _ = Git.run(root, ["branch", "-D", branch])
+    :ok
+  end
+
+  defp loop_returned(root, event, step, finding) do
+    %{"branch" => branch, "head" => head} = event.data
+
+    if Enum.any?(Queue.queue(root), &(&1["branch"] == branch and &1["head"] == head)),
+      do: Queue.dequeue(root, branch)
+
+    loop_event(event, "land_returned", %{
+      "branch" => branch,
+      "head" => head,
+      "step" => step,
+      "finding" => to_string(finding)
+    })
+
+    remove_lane(root, event.data["lane"])
+  end
+
+  defp loop_event(event, kind, data) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: event.loop_id,
+        repo_root: event.repo_root,
+        change: event.change,
+        kind: kind,
+        data: data
+      },
+      action: :record
+    )
+  end
+
+  defp remove_lane(root, lane) do
+    _ =
+      if is_binary(lane) and File.exists?(lane),
+        do: Git.run(root, ["worktree", "remove", "--force", lane])
+
+    _ = Git.run(root, ["worktree", "prune"])
+    :ok
+  end
+
+  # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
+  defp unpushed(root, change, merge, base) do
+    remote =
+      case Git.run(root, ["remote", "get-url", "origin"]) do
+        {:ok, url} -> "origin (#{String.trim(url)})"
+        _ -> "origin, which #{root} does not have yet"
+      end
+
+    reason =
+      "#{change} landed on the local #{base} at #{merge}, and the push did not happen: " <>
+        "push #{base} to #{remote}"
+
+    key = "unpushed:#{base}"
+
+    Inbox.open(root, %{
+      kind: "unpushed",
+      addressee: "orchestrator",
+      change: change,
+      reason: reason,
+      evidence: "the landed event of #{change}",
+      key: key
+    })
+
+    Inbox.revise(root, key, reason)
+  end
+
+  defp landed_metric(root, change, branch, merge) do
+    env = %{"GATEHOUSE_ACTOR" => "loop", "GATEHOUSE_CHANGE" => change, "GATEHOUSE_LANE" => branch}
+
+    case Gatehouse.OpenSpec.Metrics.Landed.record(root, merge <> "^1", merge,
+           source: "loop",
+           env: env
+         ) do
+      :ok -> :ok
+      {:error, line} -> IO.puts(:stderr, "loop: #{line}")
+    end
+  end
 
   @doc """
   Starts the lander of `root`'s queue through `start` (`fn -> :ok |
