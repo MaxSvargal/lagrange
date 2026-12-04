@@ -6,3 +6,4 @@ depends_on: [resume-a-loop-a-watch-restart-orphaned, stabilize-the-loop-and-main
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
+priority: 1
