@@ -75,6 +75,7 @@ defmodule Lagrange.Loop.GateClassTest do
   test "a seat the heavy-run route could not reach is not the cause of a red" do
     log = """
     route mix precommit: local host 26 s; check not answering (answered exit 255: ssh: Could not resolve hostname check: No address associated with hostname) -> local
+    no seat came under its ceiling within 10 minutes for the rerun: host load 30.07 over ceiling 24, check not answering ("answered exit 255: ssh: Could not resolve hostname check: No address associated with hostname")
     failed steps:
       loop.rehearsal:
         openspec/changes/c/rehearsal.txt is missing

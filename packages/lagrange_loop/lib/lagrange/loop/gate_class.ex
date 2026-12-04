@@ -111,9 +111,10 @@ defmodule Lagrange.Loop.GateClass do
     end
   end
 
-  # A heavy-run route line names the seats that did not answer before it
-  # ran the gate elsewhere; their errors are not the gate's cause.
-  defp unrouted(log), do: String.replace(log, ~r/^route [^\n]*$/m, "")
+  # A heavy-run route line, or the rerun's wait for a seat, names the seats
+  # that did not answer; their errors are not the gate's cause.
+  defp unrouted(log),
+    do: String.replace(log, ~r/^\s*(route |no seat came under its ceiling)[^\n]*$/m, "")
 
   defp named(env, log) do
     Map.get(@environments, env) ||
