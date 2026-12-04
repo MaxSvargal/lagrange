@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.GateClass do
       tests == [] and (log =~ @cold or env in [:slot, :build_race, :not_ready]) ->
         {"harness", "cold-build"}
 
-      named = named(env, log) ->
+      named = named(env, unrouted(log)) ->
         {"harness", named}
 
       length(tests) >= 30 or (length(tests) >= 15 and log =~ @mass_db) ->
@@ -110,6 +110,10 @@ defmodule Lagrange.Loop.GateClass do
         {"harness", "unknown"}
     end
   end
+
+  # A heavy-run route line names the seats that did not answer before it
+  # ran the gate elsewhere; their errors are not the gate's cause.
+  defp unrouted(log), do: String.replace(log, ~r/^route [^\n]*$/m, "")
 
   defp named(env, log) do
     Map.get(@environments, env) ||
