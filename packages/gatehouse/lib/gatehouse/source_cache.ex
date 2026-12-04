@@ -13,7 +13,9 @@ defmodule Gatehouse.SourceCache do
   it, and a save keeps only the entries a run used (`gates/FR-034`). A
   portable scan is also kept under `gatehouse/source_cache` in the git common dir, so
   every worktree of the repository reads what another saved (`gates/FR-071`).
-  A file unread for a week is removed.
+  Under `GATEHOUSE_ALL` (`mix prepush --all`) a fetch reads no cached result
+  and keeps the one it computes (`gates/FR-073`). A file unread for a week is
+  removed.
   """
   @moduledoc tier: :public
 
@@ -75,7 +77,7 @@ defmodule Gatehouse.SourceCache do
   defp cached(table, scan, path, tag, portable) do
     key = key(scan, path, tag, portable)
 
-    case :ets.lookup(table, key) do
+    case !Gatehouse.ProjectKey.all?() and :ets.lookup(table, key) do
       [{^key, ^tag, value}] ->
         if portable, do: :ets.insert(table, {{:used, key}, nil, nil})
         {:ok, value}
