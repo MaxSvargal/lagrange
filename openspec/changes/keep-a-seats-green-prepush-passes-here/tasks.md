@@ -9,5 +9,5 @@ Approved by the operator on 2026-12-01 ("Fix this bug", translated, about the pr
 ## 2. Gates
 
 - [x] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate keep-a-seats-green-prepush-passes-here`. {tokens: 3000}
-  Fault-injection: replace both `keep_test_passes` calls in `Gatehouse.HeavyRun.Remote` with `:ok`; S1's two cases fail with no pass recorded.
-  Caught-by: `testing/FR-1642/S1`.
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- replace both `keep_test_passes` calls in `Gatehouse.HeavyRun.Remote` with `:ok`; S1's two cases fail with no pass recorded.
+  Caught-by: packages/gatehouse/test/gatehouse/remote_routed_test_passes_test.exs -- `testing/FR-1642/S1`.
