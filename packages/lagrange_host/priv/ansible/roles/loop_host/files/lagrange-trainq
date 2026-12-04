@@ -793,7 +793,7 @@ static_probe_run() {
   [ $rc -eq 0 ] || { echo "staticprobe: bundle of $e failed"; return 3; }
   for try in $(seq 1 "$REMOTE_TRIES"); do
     echo "staticprobe: $e on ${base:0:12} try $try: $RS_PROBE_GATE until $st decides"
-    $RS_PROBE_SSH "$REPO" "$RS_PROBE_GATE" --wait < "$b" > "$out" 2>&1 9>&- 8>&- 7>&- & sp=$!
+    $RS_PROBE_SSH "$REPO" "$RS_PROBE_GATE" --wait --grant=orchestrator < "$b" > "$out" 2>&1 9>&- 8>&- 7>&- & sp=$!
     v=""
     while kill -0 $sp 2>/dev/null; do
       v=$(static_probe_verdict "$out" "$red" "$pass") && break
@@ -1780,7 +1780,7 @@ hotfix_prove() {  # $1 name, $2 sha: the full prepush of the new main, to its en
   local n=$1 sha=$2 log=$O/hotfix-$1.prepush.log tries=${TRAINQ_HOTFIX_TRIES:-3} wait=${TRAINQ_HOTFIX_WAIT_S:-300} i=0 rc=75
   case $tries in ''|*[!0-9]*|0) tries=3;; esac; case $wait in ''|*[!0-9]*) wait=300;; esac
   while [ $i -lt $tries ]; do
-    i=$((i+1)); $GATE_SSH $REPO prepush --wait --commit=$sha > $log 2>&1 < /dev/null; rc=$?
+    i=$((i+1)); $GATE_SSH $REPO prepush --wait --grant=orchestrator --commit=$sha > $log 2>&1 < /dev/null; rc=$?
     { refused_rc $rc && [ $rc -ne 2 ]; } || { [ $rc -eq 2 ] && grep -q "mirror does not hold" $log; } || \
       { [ $rc -ne 0 ] && grep -a -q -F '40P01 (deadlock_detected)' $log && ! alone_red $log && cp $log $log.try$i; } || break
     [ $i -lt $tries ] && sleep $wait
@@ -1815,7 +1815,7 @@ Undo: fix forward on main, never revert."
   fi
   skipped="all checks before the landing (cheap openspec.check, rehearsal set, gate, prepush); the trains in flight: $(cat $Q/flight/NAME 2>/dev/null || echo none)"
   if [ -n "$DRY" ]; then
-    echo "DRY hotfix $n: $br onto main $old by $how -> $new; would push main $old..$new, log HOTFIX, start: $GATE_SSH $REPO prepush --wait --commit=$new"
+    echo "DRY hotfix $n: $br onto main $old by $how -> $new; would push main $old..$new, log HOTFIX, start: $GATE_SSH $REPO prepush --wait --grant=orchestrator --commit=$new"
     hotfix_requeue "$n" "$old" "$new"; return 0
   fi
   qlock
