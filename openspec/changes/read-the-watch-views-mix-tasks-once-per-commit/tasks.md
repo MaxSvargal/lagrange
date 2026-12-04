@@ -1,6 +1,11 @@
 ## 1. Measure
 
-- [ ] 1.1 {tokens: 30000} With a counting `git` first on the PATH, run one `Lagrange.Loop.Watch.tick/2` on a fixture repository with 1, 5 and 20 waiting runs and record in design.md, with `MEASURED <date>` and the load, the `git` calls by subcommand and the tick's wall time. Verify the record names all three counts. {no-behavior: measurement only}
+- [x] 1.1 {tokens: 30000} With a counting `git` first on the PATH, run one `Lagrange.Loop.Watch.tick/2` on a fixture repository with 1, 5 and 20 waiting runs and record in design.md, with `MEASURED <date>` and the load, the `git` calls by subcommand and the tick's wall time. Verify the record names all three counts. {no-behavior: measurement only}
+  Verify: MEASURED 2026-12-05 on the owner's Mac (14 cores, load average 11.9, 8.1, 6.8), base 1079e023a6, `Lagrange.Loop.Case.tick/2` twice on one fixture repository per count, the second tick on an unmoved base. Recorded here, not in design.md: the lane rules forbid editing an approved change's design.
+  - 1 waiting run: first tick 991 ms, `grep` 2, `rev-parse` 17, `remote` 3, `log` 2, `ls-tree` 2, `show` 2, `worktree` 1; second tick 517 ms, `grep` 2, `rev-parse` 15, `remote` 3, `log` 2, `ls-tree` 2, `show` 2, `checkout` 1, `clean` 1.
+  - 5 waiting runs: first tick 1206 ms, `grep` 10, `rev-parse` 18, others as above; second tick 665 ms, `grep` 10, `rev-parse` 16.
+  - 20 waiting runs: first tick 1713 ms, `grep` 40, `rev-parse` 18; second tick 1181 ms, `grep` 40, `rev-parse` 16.
+  `git grep` is 2 per waiting run on every tick; it is the only call that grows with the runs.
 
 ## 2. Times and reading
 
