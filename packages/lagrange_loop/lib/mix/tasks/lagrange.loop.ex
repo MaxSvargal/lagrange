@@ -321,6 +321,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
+  # A read-only command `Lagrange.Loop.MixAlias` started on a current build:
+  # the paths are loaded, so only the runtime config is left to read.
+  defp runtime_config do
+    runtime = Path.join(Path.dirname(Mix.Project.config()[:config_path]), "runtime.exs")
+    if File.exists?(runtime), do: Mix.Tasks.Loadconfig.load_runtime(runtime)
+  end
+
   defp unconsolidate(consolidated) do
     Code.delete_path(consolidated)
 
@@ -337,13 +344,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `args` as `run/1` takes them, from the `:surface` given (default
   # `cli`), with `:runner` merged into the options of a run `answer` resumes
   # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
-  # the loop database.
+  # the loop database; `read_only: true` when the paths are loaded already.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: @switches)
     switches!(List.first(rest), opts, invalid)
-    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
+    if context[:read_only],
+      do: runtime_config(),
+      else: Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true

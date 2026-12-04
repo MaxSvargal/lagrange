@@ -1,6 +1,7 @@
 # `mix gatehouse.step NAME --format json` keeps the dependency compile off stdout.
 Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
 Code.require_file("packages/gatehouse/priv/mix/gate_slot.exs", __DIR__)
+Code.require_file("packages/lagrange_loop/priv/mix/loop_alias.exs", __DIR__)
 
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
@@ -83,7 +84,7 @@ defmodule Lagrange.Workspace.MixProject do
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ] ++ Gatehouse.StepAlias.aliases()
+    ] ++ Gatehouse.StepAlias.aliases() ++ Lagrange.Loop.MixAlias.aliases()
   end
 
   # testing/FR-1053: compiling a path dependency deletes the root's consolidated
