@@ -4,7 +4,9 @@
 # floor, and refuses a bundle over a commit the mirror does not hold, starting nothing; deployment/FR-422/S1, a prepush
 # or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue;
 # deployment/FR-527/S1 and S2, heavy gates leave one lane-gate seat to light runs, which may hold every seat;
-# testing/FR-1476/S1 and S2, a precommit-step runs light outside the heavy queue and a step inside it
+# testing/FR-1476/S1 and S2, a precommit-step runs light outside the heavy queue and a step inside it;
+# deployment/FR-2022/S1 to S3, a light gate of class land starts on LANE_GATE_LAND_FLOOR, at most LANE_GATE_FLOOR,
+# while other light gates keep LANE_GATE_FLOOR and a heavy gate of class land keeps its ceiling
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -183,6 +185,7 @@ exit 0
       assert body =~ "LANE_GATE_CLONE=#{seat(dir, 1)}\n", body
       assert body =~ "LANE_GATE_SEATS=2\n", body
       assert body =~ "LANE_GATE_FLOOR=4\n", body
+      assert body =~ "LANE_GATE_LAND_FLOOR=2\n", body
       assert body =~ "LANE_GATE_LOGS=#{logs(dir)}\n", body
 
       for n <- [1, 2], do: assert(File.dir?(Path.join(seat(dir, n), ".git")), first)
@@ -271,7 +274,7 @@ exit 0
 
       {out, 75} = entry(dir, bundle)
 
-      assert out =~ "2 idle cores of 16, below the floor of 4", out
+      assert out =~ "2 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.50)", out
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-2.lock"))
     end
@@ -648,6 +651,98 @@ exit 0
 
       refute out =~ "answered from that verdict", out
       assert precommits(dir) == 2
+    end
+  end
+
+  # The settings with LANE_GATE_LAND_FLOOR set to `land_floor`.
+  defp land_floor!(dir, land_floor) do
+    conf = Path.join(dir, "lane-gate-demo-land.env")
+
+    File.write!(
+      conf,
+      String.replace(
+        File.read!(settings(dir)),
+        "LANE_GATE_LAND_FLOOR=2",
+        "LANE_GATE_LAND_FLOOR=#{land_floor}"
+      )
+    )
+
+    [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  defp started?(dir), do: Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /))
+
+  describe "deployment/FR-2022/S1" do
+    @describetag scenario: "deployment/FR-2022/S1"
+
+    test "a landing's precommit runs on 3 idle cores and another light gate is refused", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["precommit"])
+      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.00)", out
+      refute started?(dir), out
+
+      {out, 75} = entry(dir, bundle, [], ["precommit", "--class", "lane"])
+      assert out =~ "below the floor of 4 (LANE_GATE_FLOOR", out
+
+      assert entry(dir, "/dev/null", [], ["seats"]) ==
+               {"lane-gate: 0 of 2 seats of demo free\n", 0}
+
+      assert entry(dir, "/dev/null", [], ["seats", "--class", "land"]) ==
+               {"lane-gate: 2 of 2 seats of demo free\n", 0}
+
+      {out, 0} = entry(dir, bundle, [], ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "precommit sees the lane's edit", out
+    end
+
+    test "a landing's light gate below its own floor is refused naming LANE_GATE_LAND_FLOOR", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "15.00 12.00 11.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["precommit-step:credo", "--class", "land", "--urgent"])
+
+      assert out =~ "1 idle cores of 16, below the floor of 2 (LANE_GATE_LAND_FLOOR, load 15.00)",
+             out
+
+      refute started?(dir), out
+    end
+  end
+
+  describe "deployment/FR-2022/S2" do
+    @describetag scenario: "deployment/FR-2022/S2"
+
+    test "a landing's prepush at the load ceiling is refused as before", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "13.00 24.00 18.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--class", "land"])
+
+      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      refute out =~ "idle cores", out
+      refute started?(dir), out
+    end
+  end
+
+  describe "deployment/FR-2022/S3" do
+    @describetag scenario: "deployment/FR-2022/S3"
+
+    test "a landing floor above the floor counts as the floor", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      env = land_floor!(dir, 8)
+      File.write!(Path.join(dir, "loadavg"), "11.00 12.00 11.00 9/400 4321\n")
+
+      {out, 0} = entry(dir, bundle, env, ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+
+      File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
+      {out, 75} = entry(dir, bundle, env, ["precommit", "--class", "land"])
+      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_LAND_FLOOR", out
     end
   end
 

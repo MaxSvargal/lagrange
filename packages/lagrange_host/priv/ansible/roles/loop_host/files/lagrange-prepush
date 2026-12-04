@@ -9,9 +9,9 @@
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers` where `mix help test.tiers` exits 0,
 #                                         else logs `tiers: none defined` and exits with the exit of `mix prepush`
-#                                         The test step stops at its first red lane: the unit's GATEHOUSE_KEEP_GOING is
-#                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
-#                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
+#                                         The unit's GATEHOUSE_KEEP_GOING is PREPUSH_KEEP_GOING, 1 when the settings
+#                                         hold none, so the proof runs past a red (testing/FR-1832); 0 stops it there.
+#                                         --keep-going, and every --nightly run, sets 1; a queued run keeps --keep-going
 #                                         until its unit starts (deployment/FR-257, testing/FR-1302)
 #   lagrange-prepush --supersede [REPO] BRANCH [SHA]  cancel the live run of the same repository and branch whose sha is
 #                                         not an ancestor (exit 130, "superseded by SHORTSHA" in its log) and start this one
@@ -541,7 +541,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
-  --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-0}}" \
+  --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-1}}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   ${unit_env[@]+"${unit_env[@]}"} \
   --setenv=PREPUSH_DERIVE="${PREPUSH_DERIVE:-1}" \

@@ -160,6 +160,8 @@ lagrange_loop_rehearse_dir: "~/rehearse"
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
+# The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2022).
+lagrange_loop_lane_gate_land_floor: 2
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:
@@ -192,8 +194,8 @@ lagrange_loop_heavy_runs: 2
 # 1 on a host under 32 GB, otherwise empty, which takes no host seat. Each account's user units read it.
 lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagrange_total_mb | int) < 32768) else '' }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
-# 0 stops a red proof at its first failure (`testing/FR-1302`); `lagrange-prepush --keep-going` and `--nightly` set 1.
-lagrange_loop_keep_going: 0
+# 1 runs every step and lane past a red (`testing/FR-1832`); 0 stops a red proof at its first failure (`testing/FR-1302`).
+lagrange_loop_keep_going: 1
 # The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"

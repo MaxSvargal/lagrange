@@ -1,0 +1,31 @@
+## 1. Keep going by default (`testing/FR-1832`)
+
+- [ ] 1.1 Write `testing/FR-1832/S1` and `S2` first in `packages/gatehouse/test/gatehouse/keep_going_reds_test.exs` with stub steps run one after another, and `S3` in `gates_cheap_stop_test.exs` over the run of `testing/FR-1308/S1`; S1 and S3 red on the base, where the first red stops the run. Then read one switch, `Gatehouse.Reds.keep_going?/1` (true unless `GATEHOUSE_KEEP_GOING=0`), in the lane runner and in `Gatehouse.Gates.Cheap.stops?/1`, add `--stop-at-first-red` to `mix gatehouse.run`, hand each suite `GATEHOUSE_KEEP_GOING=0`, and set `GATEHOUSE_KEEP_GOING=0` in the tests that rely on the stop (design D1, D2). Verify S1 to S3 and the stop-rule suites. Fault-injection plan: read unset as stop; S1 fails. {tokens: 40000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/keep_going_reds_test.exs test/gatehouse/gates_cheap_stop_test.exs test/gatehouse/tests/red_stop_test.exs test/gatehouse/tests/risk_order_test.exs test/gatehouse/tests/partition_report_test.exs test/gatehouse/tests/prediction_test.exs test/gatehouse/tests/step_queue_test.exs test/gatehouse/tests/lanes_test.exs test/gatehouse/lanes_stop_queue_test.exs test/gatehouse/gates_test.exs` (93 tests green).
+  Fault-injection: packages/gatehouse/lib/gatehouse/reds.ex -- `keep_going?/1` is true only for "1", the old default
+  Caught-by: packages/gatehouse/test/gatehouse/keep_going_reds_test.exs:94 -- "by default every step runs past a red and the summary lists each red" (only the first step starts)
+- [ ] 1.2 Write `deployment/FR-257/S2` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_test.exs`: S3 red on the base, where the settings hold 0. Then default `lagrange_loop_keep_going` to 1 and fall back to 1 in `files/lagrange-prepush`, and say so in its header and `packages/lagrange_host/README.md` (design D5). Verify S1 to S4. Fault-injection plan: keep the `:-0` fallback; S3's settings file without the key gives 0. {tokens: 15000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_prepush_test.exs --include local_play`. Not run on this lane's seat: its setup refuses a host where `/etc/lagrange/host-converged` exists.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- the `:-0` fallback is kept
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_test.exs:331 -- "the settings keep going and so does the prepush unit, also when they hold no key" (not run here, see Verify)
+
+## 2. Say and record each red (`testing/FR-1833`)
+
+- [ ] 2.1 Write `testing/FR-1833/S1` and `S2` first in `packages/gatehouse/test/gatehouse/keep_going_reds_test.exs`, with a slow later step that reads the record while it runs; red on the base, where no record exists. Then add `Gatehouse.Reds.reset/1`, called by `Gatehouse.Gates.main/3`, and `Gatehouse.Reds.record/2`, called by `red_first/4` as each red lands (design D3, D4). Verify S1 and S2. Fault-injection plan: hold the record until the run ends; S1's slow step reads nothing. {tokens: 30000}
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/keep_going_reds_test.exs` (4 tests green).
+  Fault-injection: packages/gatehouse/lib/gatehouse/reds.ex -- `record/2` prints the line but appends no row
+  Caught-by: packages/gatehouse/test/gatehouse/keep_going_reds_test.exs:128 -- "a red is said and recorded before the run ends" (the slow step reads an empty file)
+- [ ] 2.2 Write `testing/FR-1833/S3` first in `packages/lagrange_host/test/loop_host_mix_test.exs`, with a seat mix that writes a record and fails, run twice; red on the base, where the ignored record does not come back. Then force-add `.gatehouse/reds.jsonl` and `.gatehouse/.gitignore` to the tree `lagrange-mix-seat` sends back, and in `lagrange-mix` remove the local untracked copies the patch adds before applying it (design D4). Verify S3 and the shim's suite. Fault-injection plan: drop the force-add; the record never comes back. {tokens: 20000}
+  Verify: `cd packages/lagrange_host && mix test test/loop_host_mix_test.exs` (14 tests green).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix-seat -- the force-add of the record is dropped
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs:216 -- "the record of reds of a seat run comes back, replacing the last one, and git sees none"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix -- the local copies are not removed before the patch applies
+  Caught-by: packages/lagrange_host/test/loop_host_mix_test.exs:216 -- the same test (the second run does not apply)
+
+## 3. The lane protocol
+
+- [ ] 3.1 {no-behavior: skill text} In `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md`, "Gates": start a prepush or precommit dry run in the background with its output in a file, read `.gatehouse/reds.jsonl` or grep `^gatehouse: red` every few minutes, fix each red while the run goes on, rerun only the red steps with `mix gatehouse.step NAME`, then the final run; `--stop-at-first-red` for a task that wants one red at a time. "Harness" names that run as the one exception to a foreground gate call. Verify `cd packages/gatehouse_openspec && mix test test/claude_plugin_test.exs test/skills_install_test.exs`. {tokens: 8000}
+
+## 4. Gates
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate keep-a-prepush-going-and-stream-each-red --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000}

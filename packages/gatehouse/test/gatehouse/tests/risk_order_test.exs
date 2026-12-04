@@ -215,7 +215,7 @@ defmodule Gatehouse.Tests.RiskOrderTest do
         {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
         {"GATEHOUSE_MACHINE_SLOT", nil},
         {"GATEHOUSE_TEST_PASSES", nil},
-        {"GATEHOUSE_KEEP_GOING", nil}
+        {"GATEHOUSE_KEEP_GOING", "0"}
       ] ++ extra
 
     code_path = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])

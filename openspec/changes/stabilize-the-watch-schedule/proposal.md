@@ -8,8 +8,8 @@ watch's schedule (what starts, what waits, what never comes back) causes
 most of the waiting. The start rule is
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex:518`, the slot fit
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1212`, the restart of
-a crashed change `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1380`
-and the crash class `packages/lagrange_loop/lib/lagrange/loop/crashes.ex:50`:
+a crashed change `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1388`
+and the crash class `packages/lagrange_loop/lib/lagrange/loop/crashes.ex:55`:
 
 | Item | Measured | Cause |
 |---|---|---|

@@ -4,7 +4,8 @@
 # build and falls back here with build:fallback:130 when the check host does not answer, its local runs set
 # GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
 # entry runs a mix gate in a seat and sends its result on stdout; testing/FR-1609/S3 the verdict a hook gate
-# recorded on the seat reaches the record of the checkout
+# recorded on the seat reaches the record of the checkout; testing/FR-1833/S3 the seat run's ignored record of
+# reds comes back
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -40,6 +41,9 @@ defmodule LagrangeHost.LoopHostMixTest do
         printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
+      reds) n=$(($(cat "$STUB_LOG.reds" 2>/dev/null || echo 0) + 1)); echo "$n" > "$STUB_LOG.reds"
+        mkdir -p .gatehouse && printf '/reds.jsonl\n/.gitignore\n' > .gatehouse/.gitignore
+        printf '{"step":"run%s"}\n' "$n" > .gatehouse/reds.jsonl; exit 1 ;;
       compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
         echo hrl > deps/dep/include/h.hrl && mkdir -p "_build/${MIX_ENV:-dev}/lib/dep" &&
         ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"; exit 0 ;;
@@ -49,6 +53,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     "local-mix" => ~S"""
     #!/bin/sh
     echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
+    if [ -n "${MIX_BUILD_PATH:-}" ]; then
+      if flock -n -x "${MIX_BUILD_PATH%/_build/*}/.done" true; then echo "build unheld"; else echo "build held"; fi >> "$STUB_LOG"
+    fi
     exit 0
     """,
     "systemd-run" => ~S"""
@@ -208,6 +215,22 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
   end
 
+  @tag scenario: "testing/FR-1833/S3"
+  test "the record of reds of a seat run comes back, replacing the last one, and git sees none",
+       %{
+         tmp_dir: dir,
+         work: work
+       } do
+    reds = Path.join(work, ".gatehouse/reds.jsonl")
+
+    for n <- 1..2 do
+      {out, 1} = mix(dir, ["reds"])
+      assert File.read!(reds) == ~s({"step":"run#{n}"}\n), out
+    end
+
+    assert git(dir, ["-C", work, "status", "--short"]) == "A  lib/b.ex\n?? lib/c.ex"
+  end
+
   @tag scenario: "deployment/FR-1676/S1"
   test "a command that commits on the seat moves HEAD here to its commit", %{
     tmp_dir: dir,
@@ -317,6 +340,37 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-1676/S4"
+  test "a build a running loop VM holds is never evicted, an unheld old one is", %{tmp_dir: dir} do
+    cache = Path.join(dir, "cache/demo")
+
+    olds =
+      for n <- 1..5 do
+        old = Path.join(cache, "build-old#{n}-dev")
+        File.mkdir_p!(Path.join(old, "_build/dev"))
+        File.write!(Path.join(old, ".done"), "")
+        File.touch!(old, {{2020, 1, n}, {0, 0, 0}})
+        old
+      end
+
+    [held | _] = olds
+    done = Path.join(held, ".done")
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("sh")}, [
+        :binary,
+        args: ["-c", "exec 9< \"$0\"; flock -s 9; echo held; exec sleep 30", done]
+      ])
+
+    assert_receive {^port, {:data, "held\n"}}, 10_000
+
+    {out, 0} = mix(dir, ["lagrange.loop", "status"])
+
+    assert File.dir?(held), out
+    refute File.dir?(Enum.at(olds, 1))
+    assert log(dir) =~ "build held\n"
   end
 
   @tag scenario: "deployment/FR-1677/S2"
@@ -458,7 +512,9 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     record = Path.join(work, ".git/gatehouse/verdicts.jsonl")
     assert File.exists?(record), out
-    assert File.read!(record) == ~s({"gate":"precommit","status":"passed","tree":"#{tree}"}\n)
+
+    assert File.read!(record) ==
+             ~s({"gate":"precommit","status":"passed","tree":"#{tree}","host":"gate@seat"}\n)
   end
 
   defp render(src, dest, vars) do

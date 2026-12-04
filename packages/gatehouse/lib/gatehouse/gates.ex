@@ -906,6 +906,7 @@ defmodule Gatehouse.Gates do
   def main(gate, config \\ Config.read(), opts \\ []) do
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
+    Gatehouse.Reds.reset(Config.root())
 
     if gate == :prepush do
       opts = with_base.(fn -> before_seat(config, opts) end)
@@ -1176,6 +1177,8 @@ defmodule Gatehouse.Gates do
         Mix.shell().error(
           "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; #{rest}"
         )
+
+        Gatehouse.Reds.record(root, result)
 
         with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
              do: Mix.shell().error(line)
