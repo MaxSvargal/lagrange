@@ -161,7 +161,8 @@ defmodule Ops.Gates do
   }
 
   @impl true
-  def steps(gate), do: gate |> list() |> Enum.map(&%{&1 | warns: @warns[&1.name]})
+  def steps(gate),
+    do: gate |> list() |> Enum.map(&%{&1 | warns: Map.get(@warns, &1.name, &1.warns)})
 
   @doc "The seconds a whole run of `gate` may take before it prints a `budget:` line (`gates/FR-027`)."
   def run_budget_s(:openspec_check), do: 30
