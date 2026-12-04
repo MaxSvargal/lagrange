@@ -1,0 +1,115 @@
+# The loop root's _loop on a sparse XFS image with reflink, so the build clones the loop makes are
+# copy-on-write on a host whose root filesystem has none. Files already in _loop move onto it only
+# while no loop unit of the owner runs.
+- name: The tools that make, grow and fill the loop volume
+  ansible.builtin.apt:
+    name: [xfsprogs, rsync]
+    state: present
+
+- name: The loop owner's passwd entry, for the loop root
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ lagrange_loop_owner.name }}"
+  check_mode: false
+
+- name: The loop root, beside the first checkout
+  ansible.builtin.set_fact:
+    lagrange_loop_volume_passwd: "{{ ansible_facts.getent_passwd[lagrange_loop_owner.name] }}"
+    lagrange_loop_volume_root: >-
+      {{ ((lagrange_loop_checkout_repos | first).path | default('~/loops/' ~ (lagrange_loop_checkout_repos | first).name))
+         | dirname | regex_replace('^~', ansible_facts.getent_passwd[lagrange_loop_owner.name][4]) }}/_loop
+    lagrange_loop_volume_image: "{{ lagrange_storage_dir }}/loop.img"
+
+- name: The loop root as it stands, and the image
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop:
+    - "{{ lagrange_loop_volume_root }}"
+    - "{{ lagrange_loop_volume_root }}.moving"
+    - "{{ lagrange_loop_volume_image }}"
+  register: lagrange_loop_volume_stat
+  check_mode: false
+
+- name: The free space beside the image, for a size left unset
+  ansible.builtin.command:
+    argv: [df, -B1G, --output=avail, "{{ lagrange_storage_dir | dirname }}"]
+  register: lagrange_loop_volume_free
+  changed_when: false
+  check_mode: false
+  when: not lagrange_loop_volume_stat.results[2].stat.exists and lagrange_loop_volume_gb | string | length == 0
+
+- name: Files in the loop root set aside before the volume is mounted over them
+  ansible.builtin.script:
+    cmd: lagrange-loop-volume aside {{ lagrange_loop_volume_root }} {{ lagrange_loop_owner.name }}
+  register: lagrange_loop_volume_aside
+  changed_when: "'changed: ' in lagrange_loop_volume_aside.stdout"
+  failed_when: false
+
+- name: Read-back, the loop root was set aside or needed no move
+  ansible.builtin.assert:
+    that: lagrange_loop_volume_aside is skipped or lagrange_loop_volume_aside.rc == 0
+    fail_msg: "{{ lagrange_loop_volume_aside.stderr | default('') | trim }}"
+    quiet: true
+
+- name: The directory the loop root sits in, the owner's, made when missing
+  ansible.builtin.command:
+    argv:
+      - install
+      - -d
+      - -m
+      - "0755"
+      - -o
+      - "{{ lagrange_loop_volume_passwd[1] }}"
+      - -g
+      - "{{ lagrange_loop_volume_passwd[2] }}"
+      - "{{ lagrange_loop_volume_root | dirname }}"
+    creates: "{{ lagrange_loop_volume_root | dirname }}"
+
+- name: The directory the image sits in, made when missing
+  ansible.builtin.command:
+    argv: [install, -d, -m, "0755", "{{ lagrange_storage_dir }}"]
+    creates: "{{ lagrange_storage_dir }}"
+
+# Sized once: unset, 60% of the free space at creation, at most 500 G; an existing image keeps its size.
+- name: The loop volume, a sparse XFS image with reflink mounted at the loop root
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image
+    apply:
+      tags: [loop_host, loop_volume]
+  vars:
+    lagrange_img:
+      what: loop
+      image: "{{ lagrange_loop_volume_image }}"
+      root: "{{ lagrange_loop_volume_root }}"
+      label: loop-reflink
+      fstype: xfs
+      mkfs: mkfs.xfs -q -f -m reflink=1
+      sparse: true
+      size_gb: >-
+        {{ lagrange_loop_volume_gb if lagrange_loop_volume_gb | string | length > 0
+           else (lagrange_loop_volume_stat.results[2].stat.size // 1073741824) if lagrange_loop_volume_stat.results[2].stat.exists
+           else [(lagrange_loop_volume_free.stdout_lines | last | regex_replace('[^0-9]', '') | int) * 6 // 10, 500] | min }}
+      opts: loop,nodev,nosuid,defaults
+      mode: >-
+        {{ (lagrange_loop_volume_stat.results | selectattr('stat.isdir', 'defined') | selectattr('stat.isdir')
+            | map(attribute='stat.mode') | first) | default('0755', true) }}
+      owner: "{{ lagrange_loop_owner.name }}"
+      group: "{{ lagrange_loop_volume_passwd[2] }}"
+      loss: the loop's slots, worktrees and gates fill the root filesystem and clone without reflink
+
+- name: Files set aside moved into the volume
+  ansible.builtin.script:
+    cmd: lagrange-loop-volume fill {{ lagrange_loop_volume_root }} {{ lagrange_loop_owner.name }}
+  register: lagrange_loop_volume_fill
+  changed_when: "'changed: ' in lagrange_loop_volume_fill.stdout"
+  failed_when: false
+
+- name: Read-back, the files set aside are in the volume
+  ansible.builtin.assert:
+    that: lagrange_loop_volume_fill is skipped or lagrange_loop_volume_fill.rc == 0
+    fail_msg: "{{ lagrange_loop_volume_fill.stderr | default('') | trim }}"
+    quiet: true

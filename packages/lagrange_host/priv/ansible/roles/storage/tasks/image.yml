@@ -1,6 +1,6 @@
 - name: The image file
   ansible.builtin.command:
-    cmd: fallocate -l {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}
+    cmd: "{{ 'truncate -s' if lagrange_img.sparse | default(false) else 'fallocate -l' }} {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}"
     creates: "{{ lagrange_img.image }}"
   register: lagrange_image_made
 
@@ -13,7 +13,7 @@
   when: not (ansible_check_mode and lagrange_image_made is changed)
 
 - name: Format a new image
-  ansible.builtin.command: mkfs.ext4 -q -F -L {{ lagrange_img.label }} {{ lagrange_img.image }}
+  ansible.builtin.command: "{{ lagrange_img.mkfs | default('mkfs.ext4 -q -F') }} -L {{ lagrange_img.label }} {{ lagrange_img.image }}"
   when: lagrange_image_made is changed
   changed_when: true
 
@@ -24,7 +24,7 @@
   ansible.posix.mount:
     path: "{{ lagrange_img.root }}"
     src: "{{ lagrange_img.image }}"
-    fstype: ext4
+    fstype: "{{ lagrange_img.fstype | default('ext4') }}"
     opts: "{{ lagrange_img.opts }}"
     state: present
 
@@ -32,12 +32,13 @@
   ansible.posix.mount:
     path: "{{ lagrange_img.root }}"
     src: "{{ lagrange_img.image }}"
-    fstype: ext4
+    fstype: "{{ lagrange_img.fstype | default('ext4') }}"
     opts: "{{ lagrange_img.opts }}"
     state: mounted
 
-# fallocate only extends, so a larger size_gb grows the image in place and
-# resize2fs grows the mounted ext4 online; a smaller one changes nothing.
+# fallocate only extends, and truncate runs only on a smaller image, so a larger size_gb grows the
+# image in place and resize2fs or xfs_growfs grows the mounted filesystem online; a smaller one
+# changes nothing.
 - name: The image's size
   ansible.builtin.stat:
     path: "{{ lagrange_img.image }}"
@@ -50,10 +51,10 @@
 - name: Grow the image and its filesystem to size_gb
   ansible.builtin.shell: |
     set -eu
-    fallocate -l {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}
+    {{ 'truncate -s' if lagrange_img.sparse | default(false) else 'fallocate -l' }} {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}
     dev=$(findmnt -no SOURCE --target {{ lagrange_img.root }})
     losetup -c "$dev"
-    resize2fs "$dev"
+    {{ 'xfs_growfs ' ~ lagrange_img.root if lagrange_img.fstype | default('ext4') == 'xfs' else 'resize2fs "$dev"' }}
   when:
     - lagrange_img_stat.stat.exists
     - (lagrange_img_stat.stat.size | int) < (lagrange_img.size_gb | int) * 1073741824
@@ -64,7 +65,7 @@
     path: "{{ lagrange_img.root }}"
     state: directory
     owner: "{{ lagrange_img.owner | default(lagrange_product) }}"
-    group: "{{ lagrange_img.owner | default(lagrange_product) }}"
+    group: "{{ lagrange_img.group | default(lagrange_img.owner | default(lagrange_product)) }}"
     mode: "{{ lagrange_img.mode }}"
 
 - name: What backs the mount
