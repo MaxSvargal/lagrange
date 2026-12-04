@@ -205,12 +205,18 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       assert user["generate_ssh_key"] == false
 
       keys =
-        Enum.find(tasks("operator.yml"), fn t ->
-          to_string(get_in(t, ["ansible.builtin.copy", "dest"])) =~ "authorized_keys"
-        end)
+        Enum.find(
+          tasks("operator.yml"),
+          &(&1["ansible.builtin.include_tasks"] == "operator_keys.yml")
+        )
 
-      assert keys["ansible.builtin.copy"]["content"] =~ "lagrange_loop_operator_keys"
       assert keys["when"] =~ "lagrange_loop_operator_keys | length > 0"
+
+      block =
+        task("operator_keys.yml", "ansible.builtin.blockinfile")["ansible.builtin.blockinfile"]
+
+      assert block["block"] =~ "lagrange_loop_operator_keys"
+      assert block["mode"] == "0600"
 
       sudoers = task("operator.yml", "ansible.builtin.template")
       assert sudoers["ansible.builtin.template"]["validate"] =~ "visudo -cf"

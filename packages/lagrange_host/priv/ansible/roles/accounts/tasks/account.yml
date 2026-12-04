@@ -4,6 +4,20 @@
     key: "{{ lagrange_account.name }}"
     fail_key: false
 
+- name: A person's account is never made a service account nor stripped of its keys
+  ansible.builtin.assert:
+    that:
+      - lagrange_account.name not in (lagrange_persons | map(attribute='name'))
+      - >-
+        ansible_facts.getent_passwd[lagrange_account.name] is none
+        or ansible_facts.getent_passwd[lagrange_account.name][5] in ['/usr/sbin/nologin', '/bin/false']
+        or not ansible_facts.getent_passwd[lagrange_account.name][4].startswith('/home/')
+    fail_msg: >-
+      refused: {{ lagrange_account.name }} is a person's account (a login account with a home under /home,
+      or named in lagrange_persons); the accounts role would remove its authorized_keys and login shell.
+      Name a service account instead, or remove {{ lagrange_account.name }} from the service accounts.
+    quiet: true
+
 - name: The group
   ansible.builtin.group:
     name: "{{ lagrange_account.name }}"

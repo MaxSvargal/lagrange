@@ -1,0 +1,33 @@
+# The loop operator's authorized keys (deployment/FR-550): the inventory's keys in one managed block; lines
+# outside it are a person's and kept.
+- name: The loop operator's ssh directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_operator_home }}/.ssh"
+    state: directory
+    owner: "{{ lagrange_loop_operator if lagrange_loop_operator_create_account | bool else omit }}"
+    mode: "0700"
+
+- name: Whether the loop operator's authorized keys hold the role's block yet
+  ansible.builtin.command:
+    argv: [grep, -qxF, "# BEGIN lagrange_loop_operator_keys", "{{ lagrange_loop_operator_home }}/.ssh/authorized_keys"]
+  register: lagrange_loop_operator_block
+  changed_when: false
+  failed_when: lagrange_loop_operator_block.rc > 2
+  check_mode: false
+
+- name: The inventory keys an earlier converge wrote outside a block, moved into it
+  ansible.builtin.lineinfile:
+    path: "{{ lagrange_loop_operator_home }}/.ssh/authorized_keys"
+    line: "{{ item }}"
+    state: absent
+  loop: "{{ lagrange_loop_operator_keys }}"
+  when: lagrange_loop_operator_block.rc == 1
+
+- name: The inventory's public keys, in the role's block of the loop operator's authorized keys
+  ansible.builtin.blockinfile:
+    path: "{{ lagrange_loop_operator_home }}/.ssh/authorized_keys"
+    create: true
+    owner: "{{ lagrange_loop_operator if lagrange_loop_operator_create_account | bool else omit }}"
+    mode: "0600"
+    marker: "# {mark} lagrange_loop_operator_keys"
+    block: "{{ lagrange_loop_operator_keys | join('\n') }}"
