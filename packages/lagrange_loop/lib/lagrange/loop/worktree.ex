@@ -51,7 +51,9 @@ defmodule Lagrange.Loop.Worktree do
 
   @doc """
   Adds a worktree at `path` on the existing `branch`, prepared as `create/5`
-  prepares one; with `slots:` a slot of that pool, `{:ok, slot}`.
+  prepares one; with `slots:` a slot of that pool, `{:ok, slot}`. With
+  `warm:` (the warm store) and no pool, the worktree is first seeded from
+  the seed of its lock key when that is whole, as `warm/3` seeds a slot.
   """
   @spec checkout(Path.t(), Path.t(), String.t(), keyword()) ::
           :ok | {:ok, Path.t()} | {:error, term()}
@@ -68,13 +70,23 @@ defmodule Lagrange.Loop.Worktree do
 
   defp placed(repo, path, opts) do
     LaneNew.node_modules(repo, path)
+    source = seeded(path, opts[:warm])
 
     if Keyword.get(opts, :prepare, true) do
-      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
+      prep = [root: repo, source: source, offline: source == "seed"]
+
+      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), prep)),
            do: ready(path, opts)
     else
       :ok
     end
+  end
+
+  defp seeded(_path, nil), do: "cold"
+
+  defp seeded(path, warm) do
+    key = Warm.key_of_dir(path)
+    if key && Warm.seed_slot(warm, key, path) == :hit, do: "seed", else: "cold"
   end
 
   defp ready(path, opts) do

@@ -3,12 +3,14 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
   use Lagrange.Loop.Case, async: true
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.{Inbox, Warm}
+
+  @lock ~s(%{\n  "dep_a": {:hex, :dep_a, "1.0.0"},\n}\n)
 
   # The loop's checkout `root`, detached, whose `origin` is a bare mirror
   # with `main` and `green` at the fixture, and a person's clone of it.
-  defp world(dir) do
-    root = repo!(dir, %{}, config: "[land: [intake: \"train/\"]]")
+  defp world(dir, files \\ %{}) do
+    root = repo!(dir, %{}, config: "[land: [intake: \"train/\"]]", files: files)
     mirror = Path.join(dir, "mirror.git")
     person = Path.join(dir, "person")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
@@ -108,6 +110,26 @@ defmodule Lagrange.Loop.WatchTrainIntakeTest do
     watch(w)
 
     assert [%{"branch" => "train/no-trailer", "change" => "no-trailer"}] = Queue.queue(w.root)
+  end
+
+  @tag subject: "coding-loop/FR-599/warm-lane"
+  test "a new train lane is seeded from the pool's warm seed of its lock", %{dir: dir} do
+    w = world(dir, %{"mix.lock" => @lock, ".gitignore" => "deps/\n_build/\n"})
+    src = Path.join(dir, "source")
+    write!(src, "mix.lock", @lock)
+    write!(src, "deps/dep_a/lib/a.ex", "a")
+    write!(src, "_build/test/lib/dep_a/ebin/dep_a.app", "app")
+    warm = Path.join(dir, "warm")
+    key = Warm.key_of_dir(src)
+    assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+    push!(w, "train/x", "lib/x.ex", "Change: x")
+
+    pool = %{dir: Path.join(dir, "slots"), size: 1, warm: warm}
+    tick(w.root, worktrees: w.lanes, prepare: false, slots: pool)
+
+    assert [%{"branch" => "train/x", "lane" => lane}] = Queue.queue(w.root)
+    assert File.read!(Path.join(lane, "_build/test/lib/dep_a/ebin/dep_a.app")) == "app"
+    assert File.read!(Path.join(lane, "deps/dep_a/lib/a.ex")) == "a"
   end
 
   @tag scenario: "coding-loop/FR-599/S2"

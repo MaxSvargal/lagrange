@@ -2881,7 +2881,8 @@ defmodule Lagrange.Loop.Watch do
     worktrees = opts[:worktrees] || worktrees_dir(root, opts[:profile])
 
     Lagrange.Loop.Train.intake(root, config, worktrees,
-      prepare: Keyword.get(opts, :prepare, true)
+      prepare: Keyword.get(opts, :prepare, true),
+      warm: pool(opts)[:warm]
     )
 
     Lagrange.Loop.Train.handed_off(root, config)

@@ -23,7 +23,8 @@ defmodule Lagrange.Loop.Train do
   to the mirror's `main` and `green` (only a mirror on this machine,
   `coding-loop/FR-685`), opens one inbox item for a returned
   entry keyed by its branch and head, and deletes each settled branch on
-  the mirror with its worktree. `opts`: `:prepare` (default true).
+  the mirror with its worktree. `opts`: `:prepare` (default true), `:warm`
+  (the warm store a new lane is seeded from, `Lagrange.Loop.Worktree.checkout/4`).
   """
   @spec intake(Path.t(), keyword(), Path.t(), keyword()) :: :ok
   def intake(root, config, worktrees, opts \\ []) do
@@ -71,7 +72,11 @@ defmodule Lagrange.Loop.Train do
       else
         _ = Git.run(root, ["worktree", "prune"])
         _ = Git.run(root, ["branch", "-f", branch, head])
-        Worktree.checkout(root, lane, branch, prepare: Keyword.get(opts, :prepare, true))
+
+        Worktree.checkout(root, lane, branch,
+          prepare: Keyword.get(opts, :prepare, true),
+          warm: opts[:warm]
+        )
       end
 
     change =
