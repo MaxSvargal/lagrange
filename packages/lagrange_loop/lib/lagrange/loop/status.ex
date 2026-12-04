@@ -722,7 +722,7 @@ defmodule Lagrange.Loop.Status do
       arms: arms(closed, sessions),
       skipped: skipped(events),
       crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
-      watched: for(e <- events, e.kind == "watch_started", into: MapSet.new(), do: e.loop_id),
+      watched: for(e <- events, e.kind == "watch_started", uniq: true, do: e.loop_id),
       outcomes: outcome_counts(overflows, closed),
       stops: stops(events)
     }
@@ -1021,7 +1021,7 @@ defmodule Lagrange.Loop.Status do
   defp outcome(loop, _m), do: loop.outcome
 
   defp plain_run(%{outcome: nil, id: id}, %{watched: watched}) do
-    if MapSet.member?(watched, id), do: "", else: " (plain run)"
+    if id in watched, do: "", else: " (plain run)"
   end
 
   defp plain_run(_loop, _m), do: ""
