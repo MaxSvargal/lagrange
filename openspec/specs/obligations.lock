@@ -2008,6 +2008,11 @@ engine/FR-607	f52d59904246
 	engine/FR-607/S2	ce4442cff7e5
 	engine/FR-607/S3	af06bf1a805c
 	engine/FR-607/S4	d7b2187fd548
+engine/FR-618	e6356cfa872f
+	engine/FR-618/S1	26322eb5fec0
+	engine/FR-618/S2	f9cf91dd312e
+	engine/FR-618/S3	979c2471f6d9
+	engine/FR-618/S4	547ea1009d2e
 engine/FR-622	21c3d01a2aec
 	engine/FR-622/S1	baf0519459f3
 	engine/FR-622/S2	a71b1bfd19d7
@@ -2968,6 +2973,10 @@ platform/FR-338	4a9dc26dc227
 	platform/FR-338/S1	393887a06a28
 	platform/FR-338/S2	7d2699de131e
 	platform/FR-338/S3	6847bfb50f05
+platform/FR-340	eb768600c227
+	platform/FR-340/S1	315a2d2fad57
+	platform/FR-340/S2	4944810b2340
+	platform/FR-340/S3	177fcd548d16
 platform/FR-341	49366f3d6c52
 	platform/FR-341/S1	819f20eeeae9
 	platform/FR-341/S2	fa68301090e6
