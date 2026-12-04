@@ -6,7 +6,7 @@ lagrange_host_allocation:
     epmd_port: 4369
     extensions: ["lagrange_hosting"]
     index: 0
-    routes: [{"hosts":["demo.example"],"name":"web","port_offset":0}, {"hosts":["admin.demo.example"],"name":"admin","port_offset":5}]
+    routes: [{"hosts": ["demo.example"], "name": "web", "port_offset": 0}, {"hosts": ["admin.demo.example"], "name": "admin", "port_offset": 5}]
     slots:
       a:
         dist_port: 4370
@@ -21,7 +21,7 @@ lagrange_host_allocation:
     domains: ["shop.example", "www.shop.example"]
     epmd_port: 4371
     index: 1
-    routes: [{"hosts":["shop.example","www.shop.example"],"name":"web","port_offset":0}, {"hosts":["admin.shop.example"],"name":"admin","port_offset":5}]
+    routes: [{"hosts": ["shop.example", "www.shop.example"], "name": "web", "port_offset": 0}, {"hosts": ["admin.shop.example"], "name": "admin", "port_offset": 5}]
     slots:
       a:
         dist_port: 4570

@@ -1,5 +1,5 @@
 defmodule LagrangeHost.PlaybookTest do
-  @moduledoc "The playbook a product's manifests derive (`deployment/FR-277`, `FR-280`)."
+  @moduledoc "The playbook a product's manifests derive (`deployment/FR-095`, `FR-277`, `FR-280`)."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -34,6 +34,24 @@ defmodule LagrangeHost.PlaybookTest do
 
     assert derive(root)["group_vars/all/extensions.yml"] =~
              ~s|lagrange_cutover_operations: ["start %{product}-extra@%{slot}.service"]|
+  end
+
+  test "deployment/FR-095: maps and lists in the variables file are flow collections yamllint accepts",
+       %{tmp_dir: dir} do
+    value = %{"b" => ["one, two", "key: value"], "a" => 1, "c" => [%{"n" => "x,y"}]}
+
+    root =
+      product(dir, """
+      %{vars: %{"lagrange_flow" => #{inspect(value)}, "lagrange_names" => ["p", "q"]}}
+      """)
+
+    text = derive(root)["group_vars/all/extensions.yml"]
+
+    assert text =~
+             ~s|lagrange_flow: {"a": 1, "b": ["one, two", "key: value"], "c": [{"n": "x,y"}]}\n|
+
+    assert text =~ ~s|lagrange_names: ["p", "q"]\n|
+    assert YamlElixir.read_from_string!(text)["lagrange_flow"] == value
   end
 
   @tag scenario: "deployment/FR-280/S1"
