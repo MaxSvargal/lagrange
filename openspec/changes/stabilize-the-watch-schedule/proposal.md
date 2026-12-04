@@ -16,6 +16,12 @@ most of the waiting:
 | e | 3 changes wait every tick on a claim "kept when loop c83ba170 was stopped" (also 27f972a3, 383c8c09), 47 ticks each | a claim kept at a stop has no rule that ends it, while `coding-loop/FR-397` counts the stop as resumable |
 | f | 30000 journal lines in 2 h 16 min, about 650 per tick | each tick prints every waiting change |
 
+## Evidence
+
+- `packages/lagrange_loop/lib/lagrange/loop/watch.ex`: `decide/2` checked `slot_full(ctx[:slots], length(starts))` per admitted change; `ran/3` required every loop of a change resumable before `Crashes.decide/4`; `summary/1` printed every wait.
+- `packages/lagrange_loop/lib/lagrange/loop/crashes.ex`: `class/3` read only a full disk as the host's.
+- `docs/agents/measurements.md`, "From the watch's schedule": the figures above, with their commands.
+
 ## What Changes
 
 - **A parked loop's change is no start candidate** (`coding-loop/FR-2012`):
