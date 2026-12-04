@@ -4,7 +4,8 @@
 # build and falls back here with build:fallback:130 when the check host does not answer, its local runs set
 # GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
 # entry runs a mix gate in a seat and sends its result on stdout; testing/FR-1609/S3 the verdict a hook gate
-# recorded on the seat reaches the record of the checkout
+# recorded on the seat reaches the record of the checkout; testing/FR-1833/S3 the seat run's ignored record of
+# reds comes back
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -40,6 +41,9 @@ defmodule LagrangeHost.LoopHostMixTest do
         printf '{"gate":"precommit","status":"passed","tree":"%s"}\n' "$(git write-tree)" >> "$r/verdicts.jsonl"; exit 0 ;;
       format) printf 'formatted\n' > lib/a.ex; exit 3 ;;
       commitit) git add -A && git commit -q -m "made on the seat"; exit 0 ;;
+      reds) n=$(($(cat "$STUB_LOG.reds" 2>/dev/null || echo 0) + 1)); echo "$n" > "$STUB_LOG.reds"
+        mkdir -p .gatehouse && printf '/reds.jsonl\n/.gitignore\n' > .gatehouse/.gitignore
+        printf '{"step":"run%s"}\n' "$n" > .gatehouse/reds.jsonl; exit 1 ;;
       compile) mkdir -p "_build/${MIX_ENV:-dev}/lib/app/ebin" deps/dep/include && echo beam > "_build/${MIX_ENV:-dev}/lib/app/ebin/a.beam"
         echo hrl > deps/dep/include/h.hrl && mkdir -p "_build/${MIX_ENV:-dev}/lib/dep" &&
         ln -s ../../../../deps/dep/include "_build/${MIX_ENV:-dev}/lib/dep/include"; exit 0 ;;
@@ -206,6 +210,22 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.read!(Path.join(work, "_build/dev/keep")) == "local\n"
     assert git(dir, ["-C", work, "status", "--short"]) == "M lib/a.ex\nA  lib/b.ex\n?? lib/c.ex"
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
+  end
+
+  @tag scenario: "testing/FR-1833/S3"
+  test "the record of reds of a seat run comes back, replacing the last one, and git sees none",
+       %{
+         tmp_dir: dir,
+         work: work
+       } do
+    reds = Path.join(work, ".gatehouse/reds.jsonl")
+
+    for n <- 1..2 do
+      {out, 1} = mix(dir, ["reds"])
+      assert File.read!(reds) == ~s({"step":"run#{n}"}\n), out
+    end
+
+    assert git(dir, ["-C", work, "status", "--short"]) == "A  lib/b.ex\n?? lib/c.ex"
   end
 
   @tag scenario: "deployment/FR-1676/S1"

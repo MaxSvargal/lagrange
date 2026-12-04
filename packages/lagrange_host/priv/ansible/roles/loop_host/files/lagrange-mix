@@ -8,7 +8,8 @@
 #   named first in LAGRANGE_MIX_HOST, through `lagrange-lane-gate REPO mix:SPEC` (deployment/FR-1677), in the seat's
 #   warm build: the work tree goes as one bundle over its merge base with main (HEAD, then the index as a commit, then
 #   the work tree as a commit, `_build` and `deps` never), the output streams back on stderr and the command's exit is
-#   this one's. Back come only the files the command changed, applied to the work tree, the index the command left
+#   this one's. Back come only the files the command changed, the run's `.gatehouse/` record of reds among them
+#   though git ignores it (testing/FR-1833), applied to the work tree, the index the command left
 #   and, when it committed, HEAD moved to its commit here. The verdict rows the command recorded on the seat (the gate
 #   of the pre-commit hook, testing/FR-1609/S3) are appended to this checkout's record, gatehouse/verdicts.jsonl under
 #   the common git directory, where the hook looks for a green row on its tree.
@@ -251,6 +252,10 @@ ix="$(git rev-parse "$wx^")"
 r="$(git rev-parse "$ix^")"
 if ! git diff --quiet "$wc" "$wx" -- . ':(exclude).lagrange-mix-stdin'; then
   git diff --binary "$wc" "$wx" -- . ':(exclude).lagrange-mix-stdin' > "$tmp/back.patch"
+  for f in .gatehouse/reds.jsonl .gatehouse/.gitignore; do
+    ! grep -qxF "diff --git a/$f b/$f" "$tmp/back.patch" || git -C "$top" ls-files --error-unmatch -- "$f" > /dev/null 2>&1 ||
+      rm -f "$top/$f"
+  done
   if ! (cd "$top" && git apply --whitespace=nowarn "$tmp/back.patch"); then
     say "the files the run changed do not apply to $top; they are in commit $wx"
     exit $((code ? code : 1))

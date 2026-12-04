@@ -74,6 +74,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
   one `mix test FILE`. `mix precommit` is an optional dry run, at most
   once before the commit when you want the findings first; its pass is
   the verdict the commit reuses.
+- **A gate run goes on past each red and says it at once** (`testing/FR-1832`, `testing/FR-1833`). Start a `mix prepush` (a train's or an orchestrator's) or a `mix precommit` dry run in the background, its output in a file: `(cd /abs/worktree && mix prepush > /tmp/NAME-prepush.log 2>&1)` with `run_in_background`. Every few minutes read `.gatehouse/reds.jsonl` (one row per red: `step`, `file`, `line`, `failure`, `at`) or `grep '^gatehouse: red' /tmp/NAME-prepush.log`; fix each red while the run goes on, rerun only the red steps with `mix gatehouse.step NAME`, then run the final gate. `--stop-at-first-red` (or `GATEHOUSE_KEEP_GOING=0`) stops a run at its first red when the task wants one red at a time. (advisory: how an agent waits on its gate is not scanned)
 - **Before the commit, run `mix format`** (and `mix gatehouse.fix`), so the gate does not fail on what a tool fixes alone.
 - A red commit is refused and nothing is committed: fix what it names,
   stage, and run the same `task_commit` again. Never `--amend` past a
@@ -104,7 +105,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - **Read a file with the read tool before you edit it**, and read it
   again after a formatter or a hook rewrote it. A file shown by `cat`
   or `sed` counts as unread, and the edit is refused.
-- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one foreground Bash call with an explicit `timeout`: 600000, up to 3600000.** No `run_in_background`, `sleep`, until-loop, Monitor or TaskStop to wait on it: each wake-up re-reads the context and pings the orchestrator. For a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Send exactly one hand-back.
+- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one foreground Bash call with an explicit `timeout`: 600000, up to 3600000**, but the background gate run of "Gates", whose reds you read as they land. No `run_in_background`, `sleep`, until-loop, Monitor or TaskStop to wait on it: each wake-up re-reads the context and pings the orchestrator. For a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Send exactly one hand-back.
 - **A Monitor only in a lane, for state no command can block on** (an exit file another host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. A loop turn has no Monitor.
 - **Send independent read-only calls (reads, greps, `git show`) in one message.**
 - **Read a file once.** When you need more than two slices of one file, read it whole or in one wider range.
