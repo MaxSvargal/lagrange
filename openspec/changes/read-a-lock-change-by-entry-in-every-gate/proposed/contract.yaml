@@ -16,3 +16,15 @@ scenarios:
   - id: testing/FR-1733/S2
     test: test/gatehouse/step_key_test.exs
     app: gatehouse
+  - id: testing/FR-1734/S1
+    test: test/gatehouse/gates_since_settings_test.exs
+    app: gatehouse
+  - id: testing/FR-1734/S2
+    test: test/gatehouse/gates_since_settings_test.exs
+    app: gatehouse
+  - id: testing/FR-1735/S1
+    test: test/gatehouse/step_key_test.exs
+    app: gatehouse
+  - id: testing/FR-1735/S2
+    test: test/gatehouse/step_key_test.exs
+    app: gatehouse

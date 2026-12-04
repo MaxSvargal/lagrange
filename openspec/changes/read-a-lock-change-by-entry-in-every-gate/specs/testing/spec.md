@@ -32,3 +32,37 @@ hold the whole lock.
 #### Scenario: a bump inside a step's apps changes its key {#testing/FR-1733/S2}
 - **WHEN** a step's paths match app A, which reaches `req`, and the `req` entry changes
 - **THEN** the step's key changes
+
+### Requirement: `testing/FR-1734` - a `--since` gate run narrows a `.gatehouse.exs` change by its sections
+
+When `.gatehouse.exs` changed since the `--since` ref, the gate run SHALL
+compare the two evaluated files section by section and SHALL add, for
+each changed section, the source file of the module whose schema owns it
+(`gates/FR-036`), rather than running every step whole. A change to
+`tests:` or `gates:`, to a section no schema owns, or a file that fails
+to evaluate on either side SHALL run every step whole, naming the
+reason.
+
+#### Scenario: one changed section scopes to its owner {#testing/FR-1734/S1}
+- **GIVEN** a section `openspec:` owned by a module in app A, and the only change since the ref is a key under `openspec:`
+- **WHEN** the gate runs with `--since`
+- **THEN** the steps scoped by paths run for A and not for app B, and the run does not print "every step runs whole"
+
+#### Scenario: an unowned section runs whole {#testing/FR-1734/S2}
+- **WHEN** the only change is a top-level key no schema owns
+- **THEN** every step runs whole and the line names that key
+
+### Requirement: `testing/FR-1735` - a step's key holds only the settings sections it reads
+
+A keyed step's key SHALL hold, in place of the whole `.gatehouse.exs`,
+its `tests:` and `gates:` sections and the sections owned by modules its
+check reaches. A step over the whole tree SHALL hold the whole file.
+
+#### Scenario: a section outside a step keeps its key {#testing/FR-1735/S1}
+- **GIVEN** a keyed step whose check reaches no owner of `openspec:`
+- **WHEN** only a key under `openspec:` changes
+- **THEN** the step's key is unchanged and its recorded pass is reused
+
+#### Scenario: a section the step reads changes its key {#testing/FR-1735/S2}
+- **WHEN** a key under a section owned by a module the step's check reaches changes
+- **THEN** the step's key changes

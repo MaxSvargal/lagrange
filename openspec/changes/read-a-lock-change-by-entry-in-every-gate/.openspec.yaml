@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-12-03
 status: draft
 level: platform
-depends_on: []
+depends_on: [declare-gatehouse-settings-in-one-schema]
 blast_radius: contained
 autonomy: attended
 stream: gates
