@@ -17,10 +17,12 @@ defmodule LagrangeHost.RoleDestDirsTest do
     /usr/local/sbin
     /etc/postgresql/*/*/conf.d
     /etc/stunnel
+    /etc/fail2ban/jail.d
     /etc/*
   )
 
-  # /etc/stunnel comes with the stunnel4 package the backups role installs; /etc/PRODUCT is
+  # /etc/stunnel comes with the stunnel4 package the backups role installs, /etc/fail2ban/jail.d with the
+  # fail2ban package the access role installs; /etc/PRODUCT is
   # made by the accounts role, which runs before platform.
 
   defp tasks(file) do

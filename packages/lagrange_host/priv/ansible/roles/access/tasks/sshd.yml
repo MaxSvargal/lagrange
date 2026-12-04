@@ -9,10 +9,14 @@
 - name: Harden sshd
   when: lagrange_admin_verified | bool
   block:
+    - name: The AllowUsers check and change
+      ansible.builtin.import_tasks: allow_users.yml
+
     - name: The hardening drop-in
-      ansible.builtin.copy:
-        src: 00-product-hardening.conf
+      ansible.builtin.template:
+        src: 00-product-hardening.conf.j2
         dest: "{{ lagrange_sshd_dropin }}"
+        validate: sshd -t -f %s
         owner: root
         group: root
         mode: "0644"
