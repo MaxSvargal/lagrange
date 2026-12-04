@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-26
-status: draft
+status: approved
 level: process
 depends_on: [land-a-batch-in-one-command]
 blast_radius: contained
