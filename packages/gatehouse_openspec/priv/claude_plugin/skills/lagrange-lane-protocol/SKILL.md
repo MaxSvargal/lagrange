@@ -5,8 +5,7 @@ description: The working rules for any agent session in a Lagrange lane or codin
 
 # Lagrange lane protocol
 
-You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools.
-These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
+You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools. These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
 
 ## Git
 
