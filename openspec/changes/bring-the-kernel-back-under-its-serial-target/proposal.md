@@ -1,6 +1,6 @@
 ## Why
 
-`ops/test/serial_targets_test.exs` (`testing/FR-1336/S1`) holds `packages/lagrange_kernel` at 61 serial test modules. The integration branch `orch/integrate-1203` merges five new kernel modules that run `async: false`, and reads 66:
+`ops/test/serial_targets_test.exs:18` (`testing/FR-1336/S1`) holds `packages/lagrange_kernel` at 61 serial test modules. The integration branch `orch/integrate-1203` merges five new kernel modules that run `async: false`, and reads 66:
 
 - `lagrange/outbox/receipt_test.exs` (shared_sandbox)
 - `lagrange/platform/verify_test.exs` (node_global, `Declaration.load!/0`)
