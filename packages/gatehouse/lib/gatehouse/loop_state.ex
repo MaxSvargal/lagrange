@@ -2,13 +2,9 @@ defmodule Gatehouse.LoopState do
   @moduledoc """
   Whether a tree differs from another only in loop state
   (`coding-loop/FR-791`): the `.openspec.yaml` of open changes, and in each
-  only the keys `priority`, `hold` and `hold_by`, read through the
-  product's dialect, `Gatehouse.OpenSpec.Metadata`. A project without the
-  dialect has no loop state.
+  only the keys `priority`, `hold` and `hold_by`.
   """
   @moduledoc tier: :internal
-
-  @compile {:no_warn_undefined, Gatehouse.OpenSpec.Metadata}
 
   @keys ~w(priority hold hold_by)
   @meta ~r{\Aopenspec/changes/(?!archive/)([^/]+)/\.openspec\.yaml\z}
@@ -23,21 +19,23 @@ defmodule Gatehouse.LoopState do
   @spec only?(Path.t(), String.t(), String.t()) ::
           {:ok, [change()]} | {:error, String.t()} | false
   def only?(root, from, to) do
-    with true <- Code.ensure_loaded?(Gatehouse.OpenSpec.Metadata),
-         {:ok, [_ | _] = paths} <- metadata_paths(root, from, to) do
-      paths
-      |> Enum.reduce_while([], fn {change, path}, acc ->
-        case keys(root, from, to, path) do
-          {:ok, keys} -> {:cont, [{change, keys} | acc]}
-          other -> {:halt, other}
-        end
-      end)
-      |> case do
-        changes when is_list(changes) -> {:ok, Enum.reverse(changes)}
-        other -> other
-      end
-    else
+    case metadata_paths(root, from, to) do
+      {:ok, [_ | _] = paths} -> changes(root, from, to, paths)
       _ -> false
+    end
+  end
+
+  defp changes(root, from, to, paths) do
+    paths
+    |> Enum.reduce_while([], fn {change, path}, acc ->
+      case keys(root, from, to, path) do
+        {:ok, keys} -> {:cont, [{change, keys} | acc]}
+        other -> {:halt, other}
+      end
+    end)
+    |> case do
+      changes when is_list(changes) -> {:ok, Enum.reverse(changes)}
+      other -> other
     end
   end
 
@@ -77,14 +75,24 @@ defmodule Gatehouse.LoopState do
 
   defp keys(root, from, to, path) do
     with {:ok, old} <- read(root, from, path),
-         {:ok, old} <- Gatehouse.OpenSpec.Metadata.parse(old),
+         {:ok, old} <- parse(old),
          {:ok, new} <- read(root, to, path) do
-      case Gatehouse.OpenSpec.Metadata.parse(new) do
+      case parse(new) do
         {:ok, new} -> compare(old, new)
         {:error, reason} -> {:error, "#{path} does not parse: #{reason}"}
       end
     else
       _ -> false
+    end
+  end
+
+  defp parse(text) do
+    case YamlElixir.read_from_string(text) do
+      {:ok, map} when is_map(map) -> {:ok, map}
+      {:ok, nil} -> {:ok, %{}}
+      {:ok, other} -> {:error, "holds #{inspect(other)}, not a mapping of keys"}
+      {:error, %{message: message}} -> {:error, message}
+      {:error, other} -> {:error, inspect(other)}
     end
   end
 
