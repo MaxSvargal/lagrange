@@ -267,7 +267,11 @@ defmodule Lagrange.Loop.Decide do
                     addressee: ask_addressee(run.ask),
                     change: run.change,
                     task: run.task,
-                    reason: run.ask || "",
+                    reason:
+                      if(run.ask in [nil, ""],
+                        do: "the run waits with no recorded ask",
+                        else: run.ask
+                      ),
                     target: target
                   },
                   action: :hold,
