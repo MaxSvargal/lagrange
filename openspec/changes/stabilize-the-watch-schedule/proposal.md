@@ -5,7 +5,11 @@ loops. Read on 130 from the loop database `lagrange_loop_dev1`, the watch
 journal and the inbox, exported 2026-12-04 05:15Z: in 7 days the Lagrange
 loop converged 10 loops and failed 234, the RESHER loop 9 and 164. The
 watch's schedule (what starts, what waits, what never comes back) causes
-most of the waiting:
+most of the waiting. The start rule is
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:518`, the slot fit
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1212`, the restart of
+a crashed change `packages/lagrange_loop/lib/lagrange/loop/watch.ex:1380`
+and the crash class `packages/lagrange_loop/lib/lagrange/loop/crashes.ex:50`:
 
 | Item | Measured | Cause |
 |---|---|---|
