@@ -2111,65 +2111,7 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
-    settle_person_reds(st, task.change, start_check)
-
-    cond do
-      Map.get(start_check, :environment) == :heavy_run ->
-        park(st, run, task, machine(:heavy_run, start_check), %{"environment" => "heavy_run"})
-
-      findings = person_red(start_check) ->
-        person_park(st, run, task, findings)
-
-      red_unmoved?(st, run, task, start_check) ->
-        red_unmoved_park(st, run, task, start_check)
-
-      true ->
-        first_attempt(st, run, task, start_check, {skill, switched, mode})
-    end
-  end
-
-  # `coding-loop/FR-526/S5`: the reused red is the last check of the task's
-  # last run, and that run stalled on it.
-  defp red_unmoved?(st, run, task, %{reused: seq}) do
-    last =
-      TaskRun
-      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
-      |> Ash.Query.filter(change == ^task.change and task == ^task.id and id != ^run.id)
-      |> Ash.read!()
-      |> List.last()
-
-    match?(%{state: :stalled}, last) and last_check(last) == seq
-  end
-
-  defp red_unmoved?(_st, _run, _task, _check), do: nil
-
-  # The `gate_run` event the last check of `run` ran or reused.
-  defp last_check(run) do
-    Event
-    |> Ash.Query.for_read(:of_loop, %{loop_id: run.loop_id})
-    |> Ash.Query.filter(task == ^run.task and kind in ["gate_run", "check_reused"])
-    |> Ash.read!()
-    |> List.last()
-    |> case do
-      %{kind: "gate_run", seq: seq} -> seq
-      %{kind: "check_reused", data: %{"seq" => seq}} -> seq
-      _ -> nil
-    end
-  end
-
-  defp red_unmoved_park(st, run, task, check) do
-    messages = check.findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
-
-    ask =
-      "task #{task.id} stalled on this red and neither the tree, the base nor the machine " <>
-        "moved since: #{messages}; the gate's log #{check.log}; move one of them, then answer " <>
-        "with mix lagrange.loop answer"
-
-    park(st, run, task, ask, %{
-      "red_unmoved" => check.reused,
-      "key" => "red-unmoved:#{task.change}:#{task.id}",
-      "log" => check.log
-    })
+    first_attempt(st, run, task, start_check, {skill, switched, mode})
   end
 
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
@@ -2310,26 +2252,28 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp start_check(st, task) do
+  defp start_check(st, _task) do
     tree = Worktree.snapshot_tree(st.worktree)
 
-    held =
+    check =
       case st.last_check do
         %{tree: ^tree} = check -> check
-        _ -> reused(st, task, tree)
+        _ -> unchecked(tree)
       end
 
-    case held do
-      %{} = check ->
-        reused!(st, task, check, %{})
-        {%{st | last_check: check}, check}
-
-      _ ->
-        check = run_check(st, task)
-        record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
-        {%{st | last_check: check}, check}
-    end
+    {%{st | last_check: check}, check}
   end
+
+  defp unchecked(tree),
+    do: %{
+      passed: true,
+      unchecked: true,
+      gaming: false,
+      failing: [],
+      findings: [],
+      environment: nil,
+      tree: tree
+    }
 
   defp reused!(st, task, check, data) do
     record(
@@ -2781,7 +2725,9 @@ defmodule Lagrange.Loop.Runner do
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: findings,
-      passed: check.passed == true and Map.get(check, :failing, []) == [],
+      passed:
+        check.passed == true and Map.get(check, :failing, []) == [] and
+          not Map.get(check, :unchecked, false),
       handoff:
         Handoff.build(
           st.worktree,
@@ -2901,6 +2847,7 @@ defmodule Lagrange.Loop.Runner do
       end
 
     st = %{st | last_check: check}
+    settle_person_reds(st, task.change, check)
 
     record(
       st,
