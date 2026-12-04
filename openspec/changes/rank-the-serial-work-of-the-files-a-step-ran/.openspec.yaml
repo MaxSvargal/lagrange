@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-04
-status: draft
+status: approved
 level: process
 depends_on: [spend-a-gates-wall-time-on-its-idle-cores]
 blast_radius: contained
