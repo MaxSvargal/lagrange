@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Crashes do
   The class of a loop's crash (`coding-loop/FR-324`): `platform` when the
   platform's own code or the host ended the run, `change` otherwise. A
   full disk is the host's: an `:enospc` reason, a `File.Error` holding it,
-  or a message saying "no space left on device" in any case is `platform`.
+  or a message saying "no space left on device" in any case is `platform`;
+  so is an error of the loop database (`Postgrex.Error`, `DBConnection`).
   A platform crash is started again on changed code or after a backoff, at
   most `@limit` times (`coding-loop/FR-325`), and past the limit the watch
   asks a person once (`coding-loop/FR-326`). `identity/0` is the code
@@ -35,21 +36,22 @@ defmodule Lagrange.Loop.Crashes do
   def class(:exit, {:killed, _}, _stacktrace), do: "platform"
 
   def class(kind, reason, _stacktrace) when kind in [:error, :exit],
-    do: if(full_disk?(reason), do: "platform", else: "change")
+    do: if(host?(reason), do: "platform", else: "change")
 
   def class(_kind, _reason, _stacktrace), do: "change"
 
   # A full disk (`:enospc`, a `File.Error` holding it, or a message saying
-  # so in any case) is the host's, not the change's.
-  defp full_disk?(:enospc), do: true
-  defp full_disk?({:enospc, _}), do: true
-  defp full_disk?(%{reason: :enospc}), do: true
-  defp full_disk?(text) when is_binary(text), do: text =~ ~r/no space left on device/i
+  # so in any case) or an error of the loop database the runner's own process
+  # raised is the host's, not the change's.
+  defp host?(:enospc), do: true
+  defp host?({:enospc, _}), do: true
+  defp host?(%{reason: :enospc}), do: true
 
-  defp full_disk?(%{__exception__: true} = exception),
-    do: full_disk?(Exception.message(exception))
+  defp host?(text) when is_binary(text),
+    do: text =~ ~r/no space left on device|\(Postgrex\.Error\)|DBConnection\.ConnectionError/i
 
-  defp full_disk?(_reason), do: false
+  defp host?(%{__exception__: true} = exception), do: host?(Exception.message(exception))
+  defp host?(_reason), do: false
 
   @doc "The class of a loop unit that ended with systemd result `result` (`coding-loop/FR-273`)."
   @spec unit_class(String.t() | nil) :: String.t() | nil

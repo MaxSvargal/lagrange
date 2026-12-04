@@ -255,7 +255,8 @@ defmodule Lagrange.Loop.Watch do
       refused: for({key, h} <- refusals, h.held, into: %{}, do: {key, h.reason}),
       claimed: claimed,
       claims: standing_claims(claims, claimed, live),
-      slots: slots(pool(opts))
+      slots: slots(pool(opts)),
+      leased: leased(root)
     }
 
     decision = decide(rows, Map.put(ctx, :live, live))
@@ -514,6 +515,10 @@ defmodule Lagrange.Loop.Watch do
           ctx.paused ->
             {starts, [{r.id, ctx.paused} | waiting], held}
 
+          loop = ctx[:leased][r.id] ->
+            {starts, [{r.id, "held by loop #{loop}; it starts once that loop ends"} | waiting],
+             held}
+
           holder = ctx[:claimed][r.id] ->
             {starts, [{r.id, "waiting on the claim held by #{holder}"} | waiting], held}
 
@@ -540,7 +545,7 @@ defmodule Lagrange.Loop.Watch do
           ctx[:order][:ahead] not in [nil, []] ->
             {starts, [{r.id, Lagrange.Loop.Limits.behind_wait(ctx.order.ahead)} | waiting], held}
 
-          reason = slot_full(ctx[:slots], length(starts)) ->
+          reason = slot_full(ctx[:slots], 0) ->
             {starts, [{r.id, reason} | waiting], held}
 
           length(starts) >= room ->
@@ -564,6 +569,7 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
+    {lines, waiting} = fit_slots(lines, waiting, ctx[:slots])
 
     parked = ctx[:parked] || %{}
 
@@ -1003,14 +1009,33 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  @doc "One line per tick: the commit read, what started and what waits."
-  @spec summary(map()) :: String.t()
-  def summary(decision) do
-    waiting = Enum.map(decision.waiting, fn {id, reason} -> "\n  #{id}: #{reason}" end)
+  @doc """
+  One line per tick: the commit read, what started and what waits, then a
+  line for each waiting change whose reason is not the one in `before`, the
+  previous tick's decision (every waiting change when `nil`), and the count
+  of those that no longer wait.
+  """
+  @spec summary(map(), map() | nil) :: String.t()
+  def summary(decision, before \\ nil) do
+    was = Map.new((before && before.waiting) || [])
+    now = Map.new(decision.waiting)
+
+    waiting =
+      for {id, reason} <- decision.waiting,
+          before == nil or was[id] != reason,
+          do: "\n  #{id}: #{reason}"
+
+    gone = if before, do: map_size(Map.drop(was, Map.keys(now))), else: 0
+    left = if gone > 0, do: "\n  #{gone} no longer wait", else: ""
 
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
-      slot_waits(decision[:slot_waiting]) <> staging(decision[:staging]) <> Enum.join(waiting)
+      changed(before, length(waiting)) <>
+      slot_waits(decision[:slot_waiting]) <>
+      staging(decision[:staging]) <> Enum.join(waiting) <> left
   end
+
+  defp changed(nil, _count), do: ""
+  defp changed(_before, count), do: ", #{count} changed"
 
   defp slot_waits(nil), do: ""
   defp slot_waits([]), do: ""
@@ -1181,6 +1206,22 @@ defmodule Lagrange.Loop.Watch do
 
   defp slot_full(_slots, _started), do: nil
 
+  # One loop takes one slot, whatever number of changes its line holds.
+  defp fit_slots(lines, waiting, nil), do: {lines, waiting}
+
+  defp fit_slots(lines, waiting, slots) do
+    {fit, over} = Enum.split(lines, slots.free)
+    reason = slot_full(slots, slots.free)
+    {fit, Enum.reverse(for line <- over, id <- line, do: {id, reason}) ++ waiting}
+  end
+
+  # `coding-loop/FR-293`: a change a parked loop keeps is no start candidate.
+  defp leased(root) do
+    for {change, %{outcome: :waiting} = l} <- LoopMove.leased(root),
+        into: %{},
+        do: {change, "#{String.slice(l.id, 0, 8)} (waiting)"}
+  end
+
   # The live loops that hold a worktree; those waiting for a slot do not count.
   defp holding(live), do: Enum.count(live, &Map.get(&1, :holds, true))
 
@@ -1288,7 +1329,10 @@ defmodule Lagrange.Loop.Watch do
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
   # `coding-loop/FR-015`, `coding-loop/FR-325`: a change is finished for the tick
   # unless every finished code loop of it (refused ones aside) was orphaned, stopped
-  # or ended in a platform crash that may start again; `crash` holds the tick's time
+  # or ended in a platform crash that may start again, or its newest loops back to
+  # the first that was not hold a platform crash, which alone count toward the
+  # limits (`coding-loop/FR-015/S5` keeps an orphan after a failure on merits
+  # stopped); `crash` holds the tick's time
   # and a reader of the code identity. A loop stopped by `stop` (`coding-loop/FR-397`)
   # counts as orphaned for the start again, from its branch, and not towards
   # `@orphan_limit`; so does one that waited out its slot wait (`coding-loop/FR-586`).
@@ -1333,8 +1377,9 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, waits} =
       Enum.reduce(by_change, {MapSet.new(), %{}, %{}, %{}}, fn {change, [newest | _] = ls},
                                                                {ran, resume, exhausted, waits} ->
-        n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
-        platform? = Enum.any?(ls, &MapSet.member?(platform, &1.id))
+        streak = Enum.take_while(ls, &MapSet.member?(resumable, &1.id))
+        n = Enum.count(streak, &MapSet.member?(orphaned, &1.id))
+        platform? = Enum.any?(streak, &MapSet.member?(platform, &1.id))
 
         held = Enum.find_value(ls, &parked[&1.id])
 
@@ -1362,19 +1407,19 @@ defmodule Lagrange.Loop.Watch do
                  Map.put(waits, change, backing_off(newest, at))},
               else: {ran, resume_from(root, resume, change, [newest]), exhausted, waits}
 
-          not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
+          streak == [] or (streak != ls and not platform?) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
           not platform? and n >= orphan_limit(newest, unit_retries) ->
             {MapSet.put(ran, change), resume, Map.put(exhausted, change, {n, newest}), waits}
 
           not platform? ->
-            {ran, resume_from(root, resume, change, ls), exhausted, waits}
+            {ran, resume_from(root, resume, change, streak), exhausted, waits}
 
           true ->
-            case Crashes.decide(ls, crashed, crash.identity, crash.now) do
+            case Crashes.decide(streak, crashed, crash.identity, crash.now) do
               :start ->
-                {ran, resume_from(root, resume, change, ls), exhausted, waits}
+                {ran, resume_from(root, resume, change, streak), exhausted, waits}
 
               {:wait, line, blocker} ->
                 {MapSet.put(ran, change), resume, exhausted,

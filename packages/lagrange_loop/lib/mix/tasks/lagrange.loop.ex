@@ -957,22 +957,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
-      watch_ticks(root, tick_opts, interval * 1000)
+      watch_ticks(root, tick_opts, interval * 1000, nil)
     end
   end
 
-  defp watch_ticks(root, tick_opts, wait) do
-    if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
-      decision = Watch.tick(root, tick_opts)
-      Mix.shell().info(Watch.summary(decision))
-      work = Watch.startable(decision)
-      Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
-    end
+  defp watch_ticks(root, tick_opts, wait, before) do
+    before =
+      if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+        decision = Watch.tick(root, tick_opts)
+        Mix.shell().info(Watch.summary(decision, before))
+        work = Watch.startable(decision)
+        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+        Map.take(decision, [:waiting])
+      else
+        before
+      end
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
     after
-      wait -> watch_ticks(root, tick_opts, wait)
+      wait -> watch_ticks(root, tick_opts, wait, before)
     end
   end
 
