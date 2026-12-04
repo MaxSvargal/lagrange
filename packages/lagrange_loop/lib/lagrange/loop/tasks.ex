@@ -42,7 +42,9 @@ defmodule Lagrange.Loop.Tasks do
   closes with its last one and gets no run of its own (`coding-loop/FR-469`).
   A task marked `{hold: R}` in the tree or in the `tasks.md` of the ref
   `:base` is skipped with every open task after it, one marked `{skip: R}`
-  alone (`coding-loop/FR-430`).
+  alone (`coding-loop/FR-430`). `:defined` is the checkout's Mix tasks as
+  `Gatehouse.OpenSpec.Ready.defined/1` read them; without it the checkout is
+  read (`coding-loop/FR-417`).
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do
@@ -50,7 +52,8 @@ defmodule Lagrange.Loop.Tasks do
     markers = Gatehouse.OpenSpec.settings(root)[:person_markers]
 
     unready =
-      for %{level: :error, kind: kind} = f <- Ready.tasks(root, change, all),
+      for %{level: :error, kind: kind} = f <-
+            Ready.tasks(root, change, all, Keyword.take(opts, [:defined])),
           kind in [:mix_task, :waits],
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
