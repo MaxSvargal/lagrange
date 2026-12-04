@@ -90,4 +90,27 @@ defmodule Lagrange.Loop.LineTest do
     assert length(subjects(root, branch(loop, "e"))) == 1
     assert subjects(root, branch(loop, "d")) == []
   end
+
+  test "a dependent starts on its dependency's queued head, before it lands", %{dir: dir} do
+    root =
+      repo!(
+        dir,
+        %{
+          "c" => small("c", 1, "status: draft\n"),
+          "d" => small("d", 1, "status: approved\ndepends_on: [c]\n")
+        },
+        config: @config
+      )
+
+    assert tick(root).start == []
+
+    Lagrange.Loop.Git.run!(root, ["branch", "lane/c"])
+
+    {:ok, %{"head" => head}} =
+      Gatehouse.OpenSpec.Land.enqueue(root, "lane/c", change: "c", lane: root)
+
+    assert tick(root).start == [["d"]]
+    assert_received {:started, "code", ["d"], started}
+    assert started[:from] == %{"d" => head}
+  end
 end

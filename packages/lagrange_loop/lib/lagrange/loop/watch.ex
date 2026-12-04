@@ -146,7 +146,7 @@ defmodule Lagrange.Loop.Watch do
 
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
-    rows = read(view, settings)
+    {rows, stacked} = stacked(root, read(view, settings))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     LoopMove.adopt(root)
@@ -305,7 +305,7 @@ defmodule Lagrange.Loop.Watch do
           rows,
           commit,
           base,
-          Keyword.merge(opts, resume: resume, stalled: stalled)
+          Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
         )
       )
       |> Enum.reject(&is_nil/1)
@@ -1262,6 +1262,21 @@ defmodule Lagrange.Loop.Watch do
         metadata: metadata_finding(change, settings)
       }
     end
+  end
+
+  # A row whose one unmet dependency is in the land queue starts on that
+  # entry's head, not after it lands.
+  defp stacked(root, rows) do
+    heads =
+      for e <- Queue.queue(root), is_binary(e["change"]), into: %{}, do: {e["change"], e["head"]}
+
+    Enum.map_reduce(rows, %{}, fn
+      %{open: [dep]} = row, acc when is_map_key(heads, dep) ->
+        {%{row | open: []}, Map.put(acc, row.id, heads[dep])}
+
+      row, acc ->
+        {row, acc}
+    end)
   end
 
   # verification/FR-1271: the first metadata finding of `change`, or `nil`.
