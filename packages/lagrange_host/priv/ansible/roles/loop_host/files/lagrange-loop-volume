@@ -1,0 +1,59 @@
+#!/bin/sh
+# lagrange-loop-volume aside|fill ROOT OWNER
+#   aside: before the volume is mounted at ROOT, renames a ROOT that holds files to ROOT.moving.
+#   fill:  once the volume is mounted at ROOT, copies ROOT.moving into it and removes ROOT.moving.
+# Each step runs only while no lagrange-loop-*.service unit of OWNER is active; it prints
+# `changed: ...` when it moved something, and exits 3 naming what blocks it otherwise.
+set -eu
+
+phase=${1:?phase}
+root=${2:?root}
+owner=${3:?owner}
+aside="$root.moving"
+
+case "$root" in /*) ;; *) echo "lagrange-loop-volume: $root is not absolute" >&2; exit 2 ;; esac
+
+mounted() { findmnt -rno TARGET --mountpoint "$root" >/dev/null 2>&1; }
+
+quiet() {
+  if ! active=$(systemctl --user -M "$owner@" list-units --state=active --plain --no-legend 'lagrange-loop-*.service'); then
+    echo "lagrange-loop-volume: cannot read the loop units of $owner, so $root was not moved" >&2
+    exit 3
+  fi
+  units=$(printf '%s\n' "$active" | awk 'NF { print $1 }' | tr '\n' ' ')
+  if [ -n "$units" ]; then
+    echo "lagrange-loop-volume: $root moves to its reflink volume only while no loop runs, and $owner runs ${units% }." >&2
+    echo "Pause the watch first: as $owner, systemctl --user stop ${units% }; the next converge moves it and starts each watch row's unit again." >&2
+    exit 3
+  fi
+}
+
+case "$phase" in
+  aside)
+    mounted && exit 0
+    [ -d "$root" ] || exit 0
+    [ -z "$(ls -A "$root")" ] && exit 0
+    if [ -e "$aside" ]; then
+      echo "lagrange-loop-volume: both $root and $aside hold files; merge one into the other, then converge again" >&2
+      exit 3
+    fi
+    quiet
+    mv -- "$root" "$aside"
+    echo "changed: $root set aside as $aside"
+    ;;
+  fill)
+    [ -d "$aside" ] || exit 0
+    if ! mounted; then
+      echo "lagrange-loop-volume: $root is not mounted, so $aside stays where it is" >&2
+      exit 3
+    fi
+    quiet
+    rsync -aHAX --numeric-ids -- "$aside/" "$root/"
+    rm -rf -- "$aside"
+    echo "changed: $aside moved into the volume at $root"
+    ;;
+  *)
+    echo "lagrange-loop-volume: unknown phase $phase" >&2
+    exit 2
+    ;;
+esac

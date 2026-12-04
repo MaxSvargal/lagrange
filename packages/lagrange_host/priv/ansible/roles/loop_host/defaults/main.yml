@@ -383,6 +383,11 @@ lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
 # The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
 lagrange_health_disk_floor: 20
+# On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
+# whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
+# at most 500. Files already in _loop move in only while no lagrange-loop-* unit of the owner is active.
+lagrange_loop_volume: false
+lagrange_loop_volume_gb: ""
 # The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
 # images of every engine, core dumps older than the core days and *.log files older than the log days in these dirs.
 lagrange_disk_keeper_enabled: true
