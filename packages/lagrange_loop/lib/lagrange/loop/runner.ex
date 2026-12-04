@@ -1051,7 +1051,15 @@ defmodule Lagrange.Loop.Runner do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
     pin_forward(st, wt, change)
-    check = st.check.(wt, gate, st.base, gate_opts(st, change, nil) ++ [route: true])
+
+    check =
+      st.check.(
+        wt,
+        gate,
+        st.base,
+        gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"]
+      )
+
     trace(st, change, nil, gate, check)
     ran_out(check, st, change, gate)
   end

@@ -174,7 +174,7 @@ exit "$code"
   end
 
   defp detach(dir, bundle, extra) do
-    {out, status} = entry(dir, bundle, ["prepush", "--detach"], extra)
+    {out, status} = entry(dir, bundle, ["prepush", "--grant=loop-train", "--detach"], extra)
     assert status == 0, out
     [_, id] = Regex.run(~r/^lane-gate: run (\S+) of demo detached$/m, out) || flunk(out)
     {id, out}

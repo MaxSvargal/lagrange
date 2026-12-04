@@ -207,7 +207,7 @@ exit 0
       bundle = lane_bundle(dir)
       File.write!(Path.join(dir, "loadavg"), "26.10 22.40 21.00 3/900 1234\n")
 
-      {out, 0} = entry(dir, bundle, ["prepush"])
+      {out, 0} = entry(dir, bundle, ["prepush", "--grant=loop-train"])
 
       assert out =~ "lane-gate: seat 1 of demo runs tree", out
       assert Enum.any?(log_lines(dir), &(&1 =~ "mix gatehouse.heavy -- mix prepush")), out

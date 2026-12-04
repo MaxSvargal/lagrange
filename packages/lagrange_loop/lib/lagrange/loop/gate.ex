@@ -157,7 +157,7 @@ defmodule Lagrange.Loop.Gate do
       | VmSchedulers.env(
           [heavy: gate in @heavy] ++ Keyword.take(opts, [:seats, :cpus, :loop_env])
         ) ++
-          Keyword.get(opts, :env, [])
+          prepush_grant(gate, opts) ++ Keyword.get(opts, :env, [])
     ]
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
@@ -275,6 +275,13 @@ defmodule Lagrange.Loop.Gate do
       {:error, _} -> path
     end
   end
+
+  # coding-loop/FR-2018: the runner's own prepush holds the grant, the
+  # train's unless its caller names the verdict.
+  defp prepush_grant(gate, opts) when gate in @heavy,
+    do: [{"GATEHOUSE_PREPUSH_BY", opts[:prepush_by] || "loop-train"}]
+
+  defp prepush_grant(_gate, _opts), do: []
 
   defp ready_kind("prepush"), do: :prepush
   defp ready_kind(_gate), do: :precommit

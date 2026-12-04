@@ -217,7 +217,11 @@ exit "$code"
       # A wall time of 6 s, shorter than the 8 s the run waits in the queue and longer than the 2 s gate and a poll.
       run =
         Task.async(fn ->
-          entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "6"}], ["prepush", "--wait"])
+          entry(dir, bundle, [{"LANE_GATE_MAX_S_HEAVY", "6"}], [
+            "prepush",
+            "--grant=loop-train",
+            "--wait"
+          ])
         end)
 
       assert await_run_log(dir, "heavy run H1: queued", 120_000) == :ok
@@ -243,7 +247,14 @@ exit "$code"
       gate(dir, "echo 'gate ran'\n")
 
       started = System.monotonic_time(:millisecond)
-      {out, 75} = entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "5"}], ["prepush", "--wait"])
+
+      {out, 75} =
+        entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "5"}], [
+          "prepush",
+          "--grant=loop-train",
+          "--wait"
+        ])
+
       took = System.monotonic_time(:millisecond) - started
 
       assert out =~ @waits, out
@@ -271,7 +282,7 @@ exit "$code"
       File.write!(Path.join(lock(dir, 1), "gate"), "prepush\n")
       File.write!(Path.join(lock(dir, 1), "holder"), "tree aaaa from lane-one\n")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush", "--wait"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--wait"])
 
       assert out =~
                "lagrange-lane-gate: heavy gates hold 1 of 2 lane-gate seats of demo, one stays for light runs: seat 1: prepush tree aaaa from lane-one",
@@ -289,7 +300,7 @@ exit "$code"
       bundle = lane_bundle(dir)
       gate(dir, "echo 'gate ran'\n")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
 
       assert out =~
                "lagrange-lane-gate: load 41.77 at or over the ceiling 32 of 32 cores; the host is busy",

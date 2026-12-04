@@ -98,6 +98,9 @@
 #   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
 #   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
 #   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
+#   A prepush, `step:gatehouse.lanes` or a mix gate for a prepush or the full suite sent by an agent exits 77, starting
+#   nothing, without a grant: `--grant=HOLDER` (loop-train, loop-verdict, orchestrator or person) or, for the mix gate,
+#   GATEHOUSE_PREPUSH_BY=HOLDER in its spec (deployment/FR-2023). Lanes and agents hold none.
 #
 #   Each entry ends a stray, a gate VM of the account outside every unit whose parent is pid 1, older than
 #   LANE_GATE_MAX_S_HEAVY, with TERM and KILL 30 s later, named in lane-gate-REPO.log; `heavy status` lists every gate VM
@@ -198,7 +201,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed, or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 shift
@@ -208,13 +211,14 @@ if [ "$gate" = load ]; then
   printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
   exit 0
 fi
-detach="" load_wait="" named="" class="" urgent=""
+detach="" load_wait="" named="" class="" urgent="" grant=""
 case "$gate" in
   heavy | attach | status | cancel | killed) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
         --detach) detach=1 ;;
+        --grant=*) grant="${!#}" grant="${grant#--grant=}" ;;
         --wait) load_wait=1 ;;
         --urgent) urgent=1 ;;
         --class=*) class="${!#}" class="${class#--class=}" ;;
@@ -272,6 +276,33 @@ case "$gate" in
     ;;
   *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME, files:PATH[,PATH...] or mix:SPEC" ;;
 esac
+# A prepush or the full suite runs only for a grant holder (deployment/FR-2023), refused with 77 before any seat:
+# prepush and step:gatehouse.lanes need --grant=HOLDER; a mix gate for one, whose sender is an agent, needs
+# GATEHOUSE_PREPUSH_BY=HOLDER in its spec's environment.
+spec_records() { printf '%s' "${gate#mix:}" | tr -- '-_' '+/' | base64 -d 2> /dev/null | tr '\0' '\n'; }
+held() { case "${1:-}" in loop-train | loop-verdict | orchestrator | person) return 0 ;; *) return 1 ;; esac; }
+granted() {
+  case "$gate" in
+    prepush | step:gatehouse.lanes) held "$grant" ;;
+    mix:*)
+      held "$grant" && return 0
+      spec_records | awk '
+        /^a:/ { a = substr($0, 3); if (task == "" && a !~ /^-/) task = a; else if (task != "") rest = rest " " a }
+        /^e:GATEHOUSE_ACTOR=agent$/ { agent = 1 }
+        /^e:GATEHOUSE_PREPUSH_BY=(loop-train|loop-verdict|orchestrator)$/ { by = 1 }
+        END {
+          full = task == "prepush" || (task == "gatehouse.run" && rest ~ /^ prepush( |$)/) ||
+            ((task == "gatehouse.lanes" || task == "test.lanes") && (rest == "" || rest == " --full"))
+          exit (full && agent && !by)
+        }'
+      ;;
+    *) return 0 ;;
+  esac
+}
+if ! granted; then
+  printf 'lagrange-lane-gate: %s: refused, exit 77: no prepush grant (--grant=loop-train|loop-verdict|orchestrator|person). Lanes and agents never run a prepush or the full suite: run the tests of the files you touched and mix precommit once, hand back with prepush=skipped; the train runs the one prepush.\n' "${gate%%:*}" >&2
+  exit 77
+fi
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
@@ -743,7 +774,7 @@ if [ -n "$detach" ]; then
   self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
   systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
     --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
-    "$self" "$repo" "$gate" --class="$class" ${urgent:+--urgent} || die "systemd did not start run $id"
+    "$self" "$repo" "$gate" --class="$class" ${urgent:+--urgent} ${grant:+--grant="$grant"} || die "systemd did not start run $id"
   i=0
   queued_line='^lane-gate: run [^ ]* of [^ ]* queued [0-9]*$'
   until grep -q -e '^lane-gate: seat ' -e "$queued_line" "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do

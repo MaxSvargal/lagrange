@@ -123,7 +123,9 @@ defmodule Mix.Tasks.GatehouseRemoteTest do
 
       {out, 0} = remote(["prepush", "--detach"])
 
-      assert Enum.take(args(dir), -4) == ["lagrange-lane-gate", "demo", "prepush", "--detach"]
+      assert Enum.take(args(dir), -5) ==
+               ["lagrange-lane-gate", "demo", "prepush", "--grant=person", "--detach"]
+
       assert File.read!(Path.join(dir, "stdin")) =~ ~r/\A# v[23] git bundle/
       assert out =~ "run R1 on loop@host", out
       assert out =~ @attach, out

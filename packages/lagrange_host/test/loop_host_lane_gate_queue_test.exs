@@ -182,7 +182,7 @@ exit "$code"
     do: System.cmd("kill", ["-9", Integer.to_string(pid)], stderr_to_stdout: true)
 
   defp queued(dir, bundle, gate, extra \\ []) do
-    {out, status} = entry(dir, bundle, [gate, "--detach"], extra)
+    {out, status} = entry(dir, bundle, String.split(gate) ++ ["--detach"], extra)
     assert status == 0, out
 
     [_, id, place] =
@@ -312,7 +312,7 @@ exit "$code"
       gate(dir, "sleep 1\n")
       File.write!(Path.join(dir, "loadavg"), "58.00 58.00 50.00 3/900 1234\n")
 
-      {r, 1, _} = queued(dir, a.bundle, "prepush")
+      {r, 1, _} = queued(dir, a.bundle, "prepush --grant=loop-train")
       Process.sleep(2_000)
       refute seated?(dir, r)
 

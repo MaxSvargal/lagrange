@@ -466,7 +466,8 @@ defmodule Gatehouse.HeavyRun.Remote do
           "-c",
           ~S(f="$1"; shift; exec ssh "$@" < "$f"),
           "sh",
-          stdin || "/dev/null" | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
+          stdin || "/dev/null"
+          | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | granted(args)]
         ]
       ])
 
@@ -548,6 +549,12 @@ defmodule Gatehouse.HeavyRun.Remote do
         do: {String.to_charlist(name), if(value, do: String.to_charlist(value), else: false)}
   end
 
+  # deployment/FR-2023: a prepush or the full suite carries the caller's grant.
+  defp granted([gate | rest]) when gate in ["prepush", "step:gatehouse.lanes"],
+    do: [gate | Gatehouse.PrepushGrant.args()] ++ rest
+
+  defp granted(args), do: args
+
   defp stream(seat, args, bundle, started) do
     port =
       Port.open({:spawn_executable, System.find_executable("sh")}, [
@@ -560,7 +567,7 @@ defmodule Gatehouse.HeavyRun.Remote do
           "-c",
           ~S(f="$1"; shift; exec ssh "$@" < "$f"),
           "sh",
-          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
+          bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | granted(args)]
         ]
       ])
 

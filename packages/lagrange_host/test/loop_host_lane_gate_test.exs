@@ -316,7 +316,7 @@ exit 0
       %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
       File.write!(Path.join(dir, "heavy_exit"), "5\n")
 
-      {out, 5} = entry(dir, bundle, [], ["prepush"])
+      {out, 5} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
 
       assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
@@ -342,7 +342,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       File.write!(Path.join(dir, "loadavg"), "20.00 24.00 18.00 9/400 4321\n")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
 
       assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
@@ -407,7 +407,7 @@ exit 0
       assert out =~ "precommit sees the lane's edit", out
 
       File.write!(Path.join(dir, "log"), "")
-      {out, 75} = entry(dir, bundle, env, ["prepush"])
+      {out, 75} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
 
       assert out =~ "heavy gates hold 7 of 8 lane-gate seats of demo, one stays for light runs",
              out
@@ -423,11 +423,11 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       hold_gate(dir, 1, "step:sobelow")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
       assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
 
       env = seats!(dir, 3)
-      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      {out, 0} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     end
   end
@@ -449,7 +449,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       env = seats!(dir, 1)
 
-      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      {out, 0} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
       assert out =~ "lane-gate: seat 1 of demo runs tree", out
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     end
@@ -565,7 +565,9 @@ exit 0
       for n <- 1..2, do: hold_gate(dir, n, "step:affected")
       hold_gate(dir, 3, "precommit")
 
-      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      prove =
+        Task.async(fn -> entry(dir, bundle, env, ["prepush", "--grant=loop-train", "--wait"]) end)
+
       until_waiting(dir)
 
       {out, 75} = entry(dir, bundle, env, ["step:affected"])
@@ -589,7 +591,9 @@ exit 0
       env = seats!(dir, 3) ++ [{"LANE_GATE_POLL_S", "1"}]
       for n <- 1..3, do: hold_gate(dir, n, "step:affected")
 
-      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      prove =
+        Task.async(fn -> entry(dir, bundle, env, ["prepush", "--grant=loop-train", "--wait"]) end)
+
       until_waiting(dir)
       move_main(dir, commit)
 
@@ -605,7 +609,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       hold_gate(dir, 1, "step:affected")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush", "--wait"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--wait"])
       assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
       refute File.exists?(prove_mark(dir))
     end
@@ -721,7 +725,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       File.write!(Path.join(dir, "loadavg"), "13.00 24.00 18.00 9/400 4321\n")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush", "--class", "land"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--class", "land"])
 
       assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
       refute out =~ "idle cores", out
