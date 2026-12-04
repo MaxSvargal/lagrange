@@ -1,9 +1,8 @@
 defmodule Mix.Tasks.Gatehouse.WorktreeTest do
   @moduledoc "A new worktree gets its own deps at its branch's lock (`testing/FR-1024`)."
-  # The fake `mix` is found on PATH, which is one per VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  alias Gatehouse.{GitFixture, Worktrees}
+  alias Gatehouse.{Config, GitFixture, Worktrees}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -21,9 +20,7 @@ defmodule Mix.Tasks.Gatehouse.WorktreeTest do
     """)
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
-    path = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    Config.put_scoped(:mix, Path.join(bin, "mix"))
 
     main = Path.join(tmp, "main")
     File.mkdir_p!(main)

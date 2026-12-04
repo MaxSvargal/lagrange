@@ -1,7 +1,6 @@
 defmodule LagrangeGen.GateDefaultsTest do
   # guards: LagrangeGen.GateDefaults
-  # Sync: node_cwd -- each case loads a fixture product, which changes the working directory and the Mix project.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias LagrangeGen.GateDefaults
 

@@ -4,9 +4,10 @@ defmodule Gatehouse.Tests.DbAllowanceTest do
   `GATEHOUSE_DB_CONNECTIONS` allows, pinned lane count or not, and a lane
   held for that room says so (`testing/FR-1525`).
   """
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
   # protects: a gate's lanes stay within the connections its cluster share allows
 
+  alias Gatehouse.Config
   alias Gatehouse.Tests.Lanes
 
   @gb 1024 * 1024 * 1024
@@ -20,27 +21,22 @@ defmodule Gatehouse.Tests.DbAllowanceTest do
     @moduledoc false
   end
 
+  @unset Map.new(
+           ~w(GATEHOUSE_DB_CONNECTIONS GATEHOUSE_TEST_LANES GATEHOUSE_TEST_CASES),
+           &{&1, nil}
+         )
+
   setup do
-    saved =
-      for name <- ~w(GATEHOUSE_DB_CONNECTIONS GATEHOUSE_TEST_LANES GATEHOUSE_TEST_CASES),
-          do: {name, System.get_env(name)}
-
-    on_exit(fn ->
-      for {name, value} <- saved,
-          do: if(value, do: System.put_env(name, value), else: System.delete_env(name))
-    end)
-
-    for {name, _} <- saved, do: System.delete_env(name)
-    :ok
+    Config.put_scoped(:env, @unset)
   end
 
   defp plan(table, env) do
-    for {name, value} <- env, do: System.put_env(name, value)
-    :persistent_term.erase({Lanes, :budget, table})
-    plan = Lanes.budget(table)
-    :persistent_term.erase({Lanes, :budget, table})
-    for {name, _} <- env, do: System.delete_env(name)
-    plan
+    Config.with_scoped(:env, Map.merge(@unset, Map.new(env)), fn ->
+      :persistent_term.erase({Lanes, :budget, table})
+      plan = Lanes.budget(table)
+      :persistent_term.erase({Lanes, :budget, table})
+      plan
+    end)
   end
 
   # A lane that asks `pool` for a plain slot, tells the test when it holds
@@ -129,9 +125,10 @@ defmodule Gatehouse.Tests.DbAllowanceTest do
     assert plan.units == 8
     assert plan.db_cases == 20
 
-    System.put_env("GATEHOUSE_TEST_LANES", "8")
-    opts = Lanes.pool_opts(Bare, plan)
-    System.delete_env("GATEHOUSE_TEST_LANES")
+    opts =
+      Config.with_scoped(:env, Map.put(@unset, "GATEHOUSE_TEST_LANES", "8"), fn ->
+        Lanes.pool_opts(Bare, plan)
+      end)
 
     assert opts[:units] == 8
     assert opts[:db_cases] == 20

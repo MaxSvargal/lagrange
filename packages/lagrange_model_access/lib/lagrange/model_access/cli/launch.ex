@@ -178,14 +178,39 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     :ok
   end
 
-  # ⚠️ The CLI's slug for a working directory (separators become dashes), taken
-  # from the child's `:cd`, never the BEAM's own cwd.
+  # ⚠️ The CLI's project slug of the child's `:cd`, never the BEAM's cwd: non-alphanumerics
+  # become dashes; past 200 it is cut and suffixed with the base-36 of the path's string hash.
   defp seed_memory!(home, cwd) do
-    slug = String.replace(cwd, ~r"[/.]", "-")
-    memory = Path.join([home, ".claude", "projects", slug, "memory"])
+    memory = Path.join([home, ".claude", "projects", project_slug(cwd), "memory"])
 
     File.mkdir_p!(memory)
     File.write!(Path.join(memory, "MEMORY.md"), "")
+  end
+
+  @slug_limit 200
+
+  defp project_slug(cwd) do
+    units =
+      for <<unit::16 <- :unicode.characters_to_binary(cwd, :utf8, {:utf16, :big})>>, do: unit
+
+    slug = for unit <- units, into: "", do: if(alnum?(unit), do: <<unit>>, else: "-")
+
+    if byte_size(slug) <= @slug_limit,
+      do: slug,
+      else: binary_part(slug, 0, @slug_limit) <> "-" <> string_hash(units)
+  end
+
+  defp alnum?(unit), do: unit in ?a..?z or unit in ?A..?Z or unit in ?0..?9
+
+  defp string_hash(units) do
+    units
+    |> Enum.reduce(0, fn unit, hash ->
+      <<signed::signed-32>> = <<hash * 31 + unit::32>>
+      signed
+    end)
+    |> abs()
+    |> Integer.to_string(36)
+    |> String.downcase()
   end
 
   # ⚠️ `:storage_path` is required and its absence raises: without it the launch

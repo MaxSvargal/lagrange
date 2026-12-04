@@ -1,16 +1,12 @@
 defmodule Gatehouse.PackageSurface.RecordedProductsTest do
   @moduledoc "The surface check reads each product at a recorded commit (`testing/FR-1022`)."
-  # The Mix shell is one per VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   alias Gatehouse.{GitFixture, PackageSurface}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: tmp} do
-    Mix.shell(Mix.Shell.Process)
-    on_exit(fn -> Mix.shell(Mix.Shell.IO) end)
-
     source = Path.join(tmp, "shop_src")
     File.mkdir_p!(source)
 

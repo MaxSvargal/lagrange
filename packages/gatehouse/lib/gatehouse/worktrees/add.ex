@@ -9,7 +9,7 @@ defmodule Gatehouse.Worktrees.Add do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.Worktrees
+  alias Gatehouse.{Config, Worktrees}
 
   @owned ["deps", "_build/dev", "_build/test"]
   @unset ["MIX_DEPS_PATH", "MIX_BUILD_PATH", "MIX_LOCKFILE", "MIX_BUILD_ROOT"]
@@ -79,7 +79,11 @@ defmodule Gatehouse.Worktrees.Add do
   defp deps_get(path) do
     env = Enum.map(@unset, &{&1, nil})
 
-    case System.cmd("mix", ["deps.get"], cd: path, env: env, stderr_to_stdout: true) do
+    case System.cmd(Config.override(:mix) || "mix", ["deps.get"],
+           cd: path,
+           env: env,
+           stderr_to_stdout: true
+         ) do
       {_, 0} -> :ok
       {out, status} -> {:error, "mix deps.get in #{path} exited #{status}:\n" <> String.trim(out)}
     end

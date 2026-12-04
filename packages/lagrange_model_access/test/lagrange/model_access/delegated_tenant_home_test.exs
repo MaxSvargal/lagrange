@@ -117,7 +117,7 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       # no workspace, the storage path. It slugged `File.cwd!()` until
       # 2026-09-15, which is the BEAM's own directory and never the child's, so
       # the seed landed where the CLI would not look.
-      slug = String.replace(storage, ~r"[/.]", "-")
+      slug = String.replace(storage, ~r/[^a-zA-Z0-9]/, "-")
 
       memory =
         Path.join([
@@ -148,7 +148,7 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       # no workspace, the storage path. It slugged `File.cwd!()` until
       # 2026-09-15, which is the BEAM's own directory and never the child's, so
       # the seed landed where the CLI would not look.
-      slug = String.replace(storage, ~r"[/.]", "-")
+      slug = String.replace(storage, ~r/[^a-zA-Z0-9]/, "-")
 
       memory =
         Path.join([
@@ -185,7 +185,7 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
           Launch.agent_home(storage),
           ".claude",
           "projects",
-          String.replace(workspace, ~r"[/.]", "-"),
+          String.replace(workspace, ~r/[^a-zA-Z0-9]/, "-"),
           "memory",
           "MEMORY.md"
         ])
@@ -289,7 +289,7 @@ defmodule Lagrange.ModelAccess.DelegatedTenantHomeTest do
       Launch.agent_home(storage),
       ".claude",
       "projects",
-      String.replace(storage, ~r"[/.]", "-")
+      String.replace(storage, ~r/[^a-zA-Z0-9]/, "-")
     ])
   end
 

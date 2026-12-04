@@ -203,6 +203,7 @@ defmodule Lagrange.Hosting.ExtensionTest do
       Lagrange.Engine.Run.AshOban.Scheduler.Abandoned,
       Lagrange.Engine.Run.AshOban.Scheduler.LapsedStage,
       Lagrange.Engine.Run.AshOban.Scheduler.Stranded,
+      Lagrange.Observability.Event.AshOban.ActionWorker.Prune,
       Lagrange.Observability.Rollup.AshOban.ActionWorker.Prune
     ]
 

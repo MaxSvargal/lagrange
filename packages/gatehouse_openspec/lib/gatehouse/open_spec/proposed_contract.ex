@@ -7,8 +7,9 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
   deltas, and every full scenario id (`capability/FR-N/Sn`) the change's
   `tasks.md` names from those deltas is listed. Each entry's `app:` is an
   app of the project or named in backticks by a task line of the change,
-  and its `test:` starts with `test/` (or `packages/<its app>/test/`) and
-  ends in `_test.exs` (`verification/FR-1046`). Each finding names the change, the file and
+  and its `test:` starts with `test/` (or `<tree>/<its app>/test/`, for a
+  tree of `openspec: [trees:]`) and ends in `_test.exs`
+  (`verification/FR-1046`). Each finding names the change, the file and
   the id or entry. Without the setting nothing is read, and a change with
   no file there passes. `step/1` is the diff-scoped `precommit` step.
   """
@@ -124,7 +125,7 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
          file = Path.join(change.dir, path),
          {:ok, text} <- File.read(Path.join(root, file)) do
       parsed = Contract.parse(text)
-      check(change, file, parsed) ++ entries(change, file, parsed, apps)
+      check(change, file, parsed) ++ entries(change, file, parsed, apps, settings[:trees])
     else
       _ -> []
     end
@@ -151,10 +152,10 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
     unknown ++ missing
   end
 
-  defp entries(_change, _file, _parsed, nil), do: []
-  defp entries(_change, _file, {:error, _}, _apps), do: []
+  defp entries(_change, _file, _parsed, nil, _trees), do: []
+  defp entries(_change, _file, {:error, _}, _apps, _trees), do: []
 
-  defp entries(change, file, {:ok, contract}, apps) do
+  defp entries(change, file, {:ok, contract}, apps, trees) do
     named = task_names(change.tasks)
 
     unknown_apps =
@@ -171,16 +172,23 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
 
     bad_tests =
       for %{id: id, test: test, app: app} <- contract.scenarios,
-          not test_path?(String.replace_prefix(test, "packages/#{app}/", "")),
+          not test_path?(own_test(test, app, trees)),
           do:
             finding(
               change,
               file,
               "maps #{id} to test: #{test}, which does not start with test/ " <>
-                "(or its app's packages/<app>/test/) and end in _test.exs"
+                "(or <tree>/<app>/test/ for its own app) and end in _test.exs"
             )
 
     unknown_apps ++ bad_tests
+  end
+
+  defp own_test(test, app, trees) do
+    Enum.find_value(trees, test, fn tree ->
+      prefix = Path.join(tree, app) <> "/"
+      String.starts_with?(test, prefix) && String.replace_prefix(test, prefix, "")
+    end)
   end
 
   defp test_path?(test),

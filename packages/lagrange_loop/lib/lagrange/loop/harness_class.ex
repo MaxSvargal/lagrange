@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.HarnessClass do
       shards < @shards or files < @files ->
         {"real", "timeouts and checkout errors too narrow for a host fault; #{counts}"}
 
-      pressure == nil or pressure < bound ->
+      not is_number(pressure) or pressure < bound ->
         {"real", "the seat was calm; #{counts}"}
 
       true ->

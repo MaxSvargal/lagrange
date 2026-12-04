@@ -1,11 +1,8 @@
 defmodule Lagrange.Platform.VerifyTest do
   @moduledoc "`Lagrange.Platform.verify/0` returns what stops the boot, extension boots included."
-  # Sync: node_global -- the boot's `Declaration.load!/0` writes a persistent term
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
   import LagrangeTestKit.Config, only: [with_config: 2]
-
-  alias Lagrange.Product.Declaration
 
   defmodule ColdCache do
     @moduledoc false
@@ -24,8 +21,7 @@ defmodule Lagrange.Platform.VerifyTest do
   end
 
   setup do
-    on_exit(fn -> Declaration.load!() end)
-    :ok
+    with_config(:lagrange_kernel, product: Lagrange.Config.get_env(:lagrange_kernel, :product))
   end
 
   defp installing(extensions) do

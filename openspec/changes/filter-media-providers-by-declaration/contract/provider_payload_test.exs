@@ -112,9 +112,14 @@ defmodule Lagrange.Contract.FilterMediaProviders.ProviderPayloadTest do
       test = self()
       handler = "provider-left-out-#{System.unique_integer([:positive])}"
 
-      :telemetry.attach(handler, @event, fn _event, _measure, meta, _config ->
-        send(test, {:left_out, meta})
-      end, nil)
+      :telemetry.attach(
+        handler,
+        @event,
+        fn _event, _measure, meta, _config ->
+          send(test, {:left_out, meta})
+        end,
+        nil
+      )
 
       on_exit(fn -> :telemetry.detach(handler) end)
       media(routes: %{video: [{First, []}, {Second, []}]}, filter: RefuseFirstPersonal)
@@ -162,7 +167,7 @@ defmodule Lagrange.Contract.FilterMediaProviders.ProviderPayloadTest do
       assert line =~ ~r/^warn /
       refute Enum.any?(Platform.diagnose(), &(&1.status == :fail and &1.check == "media_filter"))
 
-      log = ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.verify!() end)
+      log = ExUnit.CaptureLog.capture_log(fn -> assert [] = Lagrange.Platform.verify() end)
       assert log =~ "first for video"
     end
   end

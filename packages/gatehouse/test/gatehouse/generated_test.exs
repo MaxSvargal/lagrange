@@ -1,9 +1,8 @@
 defmodule Gatehouse.GeneratedTest do
   @moduledoc "A hand edit to a generated file fails the gate (`testing/FR-1007`)."
-  # The fake writer is found on PATH, which is one per VM.
-  use ExUnit.Case, async: false
+  use ExUnit.Case, async: true
 
-  alias Gatehouse.{Generated, GitFixture}
+  alias Gatehouse.{Config, Generated, GitFixture}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -18,9 +17,7 @@ defmodule Gatehouse.GeneratedTest do
     File.write!(mix, "#!/bin/sh\nprintf '%s' '#{@written}' > #{@lock}\n")
     File.chmod!(mix, 0o755)
 
-    path = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    Config.put_scoped(:env, %{"PATH" => bin <> ":" <> System.get_env("PATH")})
 
     root = Path.join(tmp, "repo")
     File.mkdir_p!(root)
@@ -31,7 +28,7 @@ defmodule Gatehouse.GeneratedTest do
       "lib/app.ex" => "defmodule App do\nend\n"
     })
 
-    %{root: root}
+    %{root: root, bin: bin}
   end
 
   @tag subject: "testing/FR-1007/S1"
@@ -51,9 +48,9 @@ defmodule Gatehouse.GeneratedTest do
   end
 
   @tag subject: "testing/FR-1007/S3"
-  test "a diff that touches no registered file runs no writer", %{root: root} do
+  test "a diff that touches no registered file runs no writer", %{root: root, bin: bin} do
     File.write!(Path.join(root, @lock), "edited by hand\n")
-    File.rm!(Path.join(System.get_env("PATH") |> String.split(":") |> hd(), "mix"))
+    File.rm!(Path.join(bin, "mix"))
 
     assert {:none, []} = Generated.findings(root, touched: MapSet.new(["lib/app.ex"]))
   end

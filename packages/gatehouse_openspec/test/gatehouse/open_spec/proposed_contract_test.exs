@@ -39,7 +39,7 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
   @proposed "openspec/changes/plan/proposed/contract.yaml"
 
   setup %{tmp_dir: root} do
-    config(root, proposed_contract: "proposed/contract.yaml")
+    config(root, proposed_contract: "proposed/contract.yaml", trees: [".", "packages"])
 
     put(
       root,

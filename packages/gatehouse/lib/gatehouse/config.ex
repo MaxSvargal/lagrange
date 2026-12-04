@@ -166,18 +166,16 @@ defmodule Gatehouse.Config do
   """
   def root, do: override(:root) || find(File.cwd!())
 
-  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base`
-  # (the ref `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or
-  # `:unset`), `:step_run_id`, `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`),
-  # `:docker_free_bytes` (a reading or a list of them), `:docker_reclaim` (a prune runner),
-  # `:disk_free_bytes`, `:disk_floor_env` (a value or `:unset`),
-  # `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
-  # `:env` (a map), `:host_seats`, `:docker`, `:git` and `:shellcheck` (executables),
-  # `:ps_command` (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`),
-  # `:land_proof` (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and
-  # `:ready_cmd` (the command runner of `Gatehouse.OpenSpec.WorktreeReady`).
-  # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`): a scoped value lives
-  # in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
+  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base` (the ref
+  # `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or `:unset`), `:step_run_id`,
+  # `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`), `:docker_free_bytes` (a reading or a
+  # list of them), `:docker_reclaim` (a prune runner), `:disk_free_bytes`, `:disk_floor_env` (a value or
+  # `:unset`), `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
+  # `:env` (a map), `:host_seats`, `:docker`, `:git`, `:mix` and `:shellcheck` (executables), `:ps_command`
+  # (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`), `:land_proof`
+  # (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and `:ready_cmd` (the command runner
+  # of `Gatehouse.OpenSpec.WorktreeReady`). A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`):
+  # a scoped value lives in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
   # and those it lends it to with `lend/1`, ends with it, and wins over the node-wide one.
   @scoped {__MODULE__, :scoped}
   @lent __MODULE__.Lent

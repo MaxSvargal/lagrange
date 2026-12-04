@@ -16,7 +16,6 @@ defmodule Lagrange.Contract.DeclareAnExternalMcpServerOnAStage.DeclaredServerPro
   alias Lagrange.ModelAccess.Cli.Grants
   alias Lagrange.ModelAccess.Cli.Invoke
   alias Lagrange.ModelAccess.Cli.Servers
-  alias Lagrange.ModelAccess.Cli.Servers.Owner
   alias LagrangeTestKit.FakeMcpServer
 
   defmodule Confinement do
@@ -147,7 +146,10 @@ defmodule Lagrange.Contract.DeclareAnExternalMcpServerOnAStage.DeclaredServerPro
 
       {:ok, opened} = Servers.open([Scene], Grants.token(), context(ctx), Confinement)
       [{"scene", route}] = Servers.routes(opened)
-      assert %{"result" => %{"tools" => []}} = post(route, %{"jsonrpc" => "2.0", "id" => 1, "method" => "tools/list"})
+
+      assert %{"result" => %{"tools" => []}} =
+               post(route, %{"jsonrpc" => "2.0", "id" => 1, "method" => "tools/list"})
+
       _records = Servers.close(opened)
 
       assert_received {:confined, opts}
@@ -230,7 +232,10 @@ defmodule Lagrange.Contract.DeclareAnExternalMcpServerOnAStage.DeclaredServerPro
 
     test "no server starts, no model call is made, and the launch is refused with its sentence",
          ctx do
-      with_config(:lagrange_engine, [{Lagrange.Engine.Roles.Model, server_confinement: Unconfinable}])
+      with_config(:lagrange_engine, [
+        {Lagrange.Engine.Roles.Model, server_confinement: Unconfinable}
+      ])
+
       declare(ctx, %{"tools" => []})
 
       assert {:refused, {:mcp_server_unavailable, "scene", sentence}} =

@@ -71,7 +71,11 @@ defmodule Gatehouse.Generated do
   end
 
   defp run_writer(row, scratch) do
-    case System.cmd("sh", ["-c", row.writer], cd: scratch, stderr_to_stdout: true) do
+    case System.cmd("sh", ["-c", row.writer],
+           cd: scratch,
+           env: Config.child_env(),
+           stderr_to_stdout: true
+         ) do
       {_output, 0} -> []
       {output, status} -> ["`#{row.writer}` exited #{status}: #{String.trim(output)}"]
     end

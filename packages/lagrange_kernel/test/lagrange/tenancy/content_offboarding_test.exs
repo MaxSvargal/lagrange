@@ -4,8 +4,7 @@ defmodule Lagrange.Tenancy.ContentOffboardingTest do
   and removal; `offboarding :product` keeps it out of both and keeps its row
   policy (`tenancy/FR-035`).
   """
-  # Sync: app_env -- it replaces the lifecycle participants with a store for the archive.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: true
 
   import ExUnit.CaptureLog
 
