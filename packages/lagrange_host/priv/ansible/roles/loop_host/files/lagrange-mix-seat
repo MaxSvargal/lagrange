@@ -11,7 +11,8 @@
 #   is set as the sender's tree was: HEAD at HEAD, the index at the sent index commit (HEAD^), the work tree at the sent
 #   work-tree commit. `mix ARGS` runs in DIR, its output on this stdout, and its exit is this one's. Then OUT_DIR gets
 #   result.bundle: refs/lagrange-mix/result, the work tree after the run as a commit over the index after the run as a
-#   commit over the HEAD after the run, bundled over HEAD. With b:build OUT_DIR also gets build.tgz, `_build/ENV` of
+#   commit over the HEAD after the run, bundled over HEAD; the work tree holds `.gatehouse/`, the run's record of
+#   reds, though git ignores it (testing/FR-1833). With b:build OUT_DIR also gets build.tgz, `_build/ENV` of
 #   DIR, and with d:deps deps.tgz, the tree's `deps`. The verdict rows the command added to the seat's record
 #   (gatehouse/verdicts.jsonl under the common git directory) go to OUT_DIR/verdicts.jsonl, for the sender's record
 #   (testing/FR-1609/S3). The command is LAGRANGE_MIX_SEAT_MIX, default `mix`, so a warm checkout of a loop host runs
@@ -64,6 +65,9 @@ r="$(git rev-parse HEAD)"
 cp "$(git rev-parse --path-format=absolute --git-path index)" "$out/index"
 ix="$("${snap[@]}" git commit-tree -p "$r" -m "lagrange-mix: index" "$(GIT_INDEX_FILE="$out/index" git write-tree)")"
 GIT_INDEX_FILE="$out/index" git add -A
+for f in .gatehouse/reds.jsonl .gatehouse/.gitignore; do
+  [ ! -f "$f" ] || GIT_INDEX_FILE="$out/index" git add -f -- "$f"
+done
 GIT_INDEX_FILE="$out/index" git rm -r -q --cached --ignore-unmatch -- _build deps ':(glob)**/_build/**' > /dev/null
 wx="$("${snap[@]}" git commit-tree -p "$ix" -m "lagrange-mix: work tree" "$(GIT_INDEX_FILE="$out/index" git write-tree)")"
 rm -f "$out/index"

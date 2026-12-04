@@ -32,7 +32,7 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
   # Runs in a task; returns the run's outcome and the held-back count it recorded.
   defp start(lanes, root, opts \\ []) do
-    opts = [slots: self()] ++ opts
+    opts = [slots: self()] ++ Keyword.put_new(opts, :keep_going, false)
 
     Task.async(fn ->
       result =
