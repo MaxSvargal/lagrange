@@ -144,6 +144,7 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
     LoopMove.settle(root)
+    Crashes.settle(root)
     LoopMove.adopt(root)
     duplicates(root, path(opts))
     orphans(root, path(opts), config)
@@ -2905,7 +2906,8 @@ defmodule Lagrange.Loop.Watch do
   @doc """
   Runs the loop the watch started under `prefix` from its unit
   (`coding-loop/FR-262`), with the options its `watch_started` event
-  recorded and `opts`; a start again continues in the loop's worktree.
+  recorded and `opts`, or `opts` alone for a loop a plain `run` started; a
+  start again continues in the loop's worktree.
   """
   @spec run_started(Path.t(), String.t(), keyword()) :: term()
   def run_started(root, prefix, opts) do
@@ -2914,11 +2916,12 @@ defmodule Lagrange.Loop.Watch do
     [loop | _] =
       Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix}) |> Ash.read!()
 
-    [started | _] =
+    started =
       Event
       |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
       |> Ash.Query.filter(kind == "watch_started")
       |> Ash.read!()
+      |> List.first(%{data: %{}})
 
     from = started.data["resumed"] || %{}
     from = if from == %{}, do: [], else: [from: from]

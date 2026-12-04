@@ -9,6 +9,8 @@ defmodule Gatehouse.Config do
   """
   @moduledoc tier: :public
 
+  require Logger
+
   @file_name ".gatehouse.exs"
   @keys [
     :base,
@@ -352,8 +354,41 @@ defmodule Gatehouse.Config do
   def validate(other),
     do: raise(ArgumentError, "#{@file_name} must return a keyword list, got: #{inspect(other)}")
 
-  @doc "The value of `key` under `root`, else `default`."
-  def get(key, default \\ nil, root \\ root()), do: Keyword.get(read(root), key, default)
+  @doc """
+  The value of `key` under `root`, else `default`. Only `key`'s own section
+  is validated; a top-level key this code does not know (a newer
+  `.gatehouse.exs` read by a running VM) is left out with a warning, where
+  `read/1` fails on it.
+  """
+  def get(key, default \\ nil, root \\ root()), do: Keyword.get(read_key(root, key), key, default)
+
+  defp read_key(root, key) do
+    file = path(root)
+
+    if File.regular?(file) do
+      {config, _} = Code.eval_file(file)
+      if not is_list(config), do: validate(config)
+
+      {extensions, unloaded} =
+        Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
+
+      known = @keys ++ Enum.map(extensions, & &1.key())
+      unknown = if unloaded == [], do: Enum.uniq(Keyword.keys(config) -- known), else: []
+
+      if unknown != [],
+        do: Logger.warning("#{file}: unknown keys #{inspect(unknown)} left out of this read")
+
+      config = Keyword.drop(config, unknown)
+
+      module = Enum.find(extensions, &(&1.key() == key))
+
+      if module && Keyword.has_key?(config, key),
+        do: Keyword.update!(config, key, &module.validate/1),
+        else: config
+    else
+      []
+    end
+  end
 
   @doc "The section `key` under `root` as a keyword list, `[]` when absent."
   def section(key, root \\ root()), do: get(key, [], root)
