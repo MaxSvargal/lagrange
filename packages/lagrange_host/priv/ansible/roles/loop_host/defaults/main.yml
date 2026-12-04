@@ -385,7 +385,7 @@ lagrange_health_disk_paths: ["/home"]
 lagrange_health_disk_floor: 20
 # On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
 # whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
-# at most 500. Files already in _loop move in only while no lagrange-loop-* unit of the owner is active.
+# at most 500. Each directory of _loop and of _loop/slots moves in on its own while no process uses it.
 lagrange_loop_volume: false
 lagrange_loop_volume_gb: ""
 # The hourly disk keeper (deployment/FR-1682): as root, the apt cache, the container build caches and dangling
