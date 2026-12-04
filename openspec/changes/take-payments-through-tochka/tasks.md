@@ -29,3 +29,10 @@
 - [x] 3.1 Run the gates for `lagrange_payments`, `lagrange_billing` and `lagrange_hosting`. {tokens: 5000}
   Fault-injection: ops/tiers.exs -- the `:tochka` tier declared with no row in the tier table
   Caught-by: `mix openspec.check` -- "tier table: :tochka -- declared with no row"
+
+## 4. Webhook body
+
+- [x] 4.1 Read a notification body no parser read (Tochka's `text/plain` JWT) in `LagrangePayments.Notification.handle/3`. Verify `billing/FR-1958/S3`.
+  Verify: `cd packages/lagrange_payments && mix test test/notification_test.exs`.
+  Fault-injection: packages/lagrange_payments/lib/lagrange_payments/notification.ex -- the body defaults to "" when `raw_body` is unset
+  Caught-by: packages/lagrange_payments/test/notification_test.exs:54 -- "billing/FR-1958/S3: a body no parser read, such as text/plain, is read for the provider"

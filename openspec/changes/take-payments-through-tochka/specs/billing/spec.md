@@ -42,6 +42,10 @@ nothing.
 - **WHEN** a webhook for operation `op-1` is signed by another key
 - **THEN** the provider answers unverified and fetches nothing
 
+#### Scenario: a text/plain webhook is read {#billing/FR-1958/S3}
+- **WHEN** Tochka posts its JWT as `text/plain`, which no body parser reads
+- **THEN** the notification hands the provider the bytes it was sent
+
 ### Requirement: `billing/FR-1959` - a refund through Tochka is settled once the bank lists it
 
 A refund through Tochka SHALL send its amount for the payment and SHALL

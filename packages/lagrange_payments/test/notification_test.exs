@@ -51,6 +51,16 @@ defmodule LagrangePayments.NotificationTest do
     Notification.handle(Provider, Plug.Conn.assign(conn, :raw_body, body), orders())
   end
 
+  test "billing/FR-1958/S3: a body no parser read, such as text/plain, is read for the provider" do
+    payments(%{"pay-1" => %{status: :succeeded, amount: 1050, currency: "RUB", order_id: "o-1"}})
+
+    conn =
+      Plug.Test.conn(:post, "/billing/webhooks/test", "pay-1")
+      |> Plug.Conn.put_req_header("content-type", "text/plain")
+
+    assert Notification.handle(Provider, conn, orders()) == {200, :paid}
+  end
+
   test "a notification for a payment the provider says is pending marks nothing paid" do
     payments(%{"pay-1" => %{status: :pending, amount: 1050, currency: "RUB"}})
 
