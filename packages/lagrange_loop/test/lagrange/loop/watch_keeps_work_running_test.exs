@@ -157,6 +157,36 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       refute "systemctl --user stop #{unit}" in calls(stub)
       assert Ash.get!(Loop, loop.id).outcome == nil
     end
+
+    @tag scenario: "coding-loop/FR-1963/S2"
+    test "a silent live loop whose gate still runs is left alone", %{dir: dir} do
+      root = repo!(dir, @one, config: "[limit_wait: -1]")
+      loop = loop!(root, nil)
+      unit = "lagrange-loop-" <> String.slice(loop.id, 0, 8)
+      stub = systemctl!(dir, [unit])
+
+      port =
+        Port.open({:spawn_executable, System.find_executable("erl")}, [
+          :binary,
+          args: [
+            "-noshell",
+            "-eval",
+            ~s{io:format("up~n"), timer:sleep(30000)},
+            "-extra",
+            "mix",
+            "precommit"
+          ]
+        ])
+
+      {:os_pid, gate} = Port.info(port, :os_pid)
+      assert_receive {^port, {:data, "up" <> _}}, 10_000
+
+      unit_tick(root, stub, cgroup!(dir, [System.pid(), gate]))
+      System.cmd("kill", [to_string(gate)])
+
+      refute "systemctl --user stop #{unit}" in calls(stub)
+      assert Ash.get!(Loop, loop.id).outcome == nil
+    end
   end
 
   describe "an ended loop with open tasks" do

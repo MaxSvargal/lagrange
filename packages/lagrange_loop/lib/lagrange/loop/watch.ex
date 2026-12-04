@@ -2426,11 +2426,35 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.any?(fn pid ->
         case comm(pid) do
           "" -> false
-          comm -> comm not in @vm
+          comm -> comm not in @vm or gate?(pid)
         end
       end)
     else
       _ -> true
+    end
+  end
+
+  @gates ~w(gatehouse.run precommit prepush)
+
+  # A VM that runs `mix gatehouse.run`, `mix precommit` or `mix prepush`: a gate
+  # writes no loop event for as long as it runs.
+  defp gate?(pid) do
+    pid
+    |> argv()
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.any?(fn [mix, task] -> Path.basename(mix) == "mix" and task in @gates end)
+  end
+
+  defp argv(pid) do
+    case File.read("/proc/#{pid}/cmdline") do
+      {:ok, line} ->
+        String.split(line, <<0>>, trim: true)
+
+      _ ->
+        case System.cmd("ps", ["-o", "args=", "-p", pid], stderr_to_stdout: true) do
+          {out, 0} -> String.split(out)
+          _ -> []
+        end
     end
   end
 
