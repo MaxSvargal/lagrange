@@ -120,6 +120,71 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     assert Crashes.class(:error, %RuntimeError{message: "space left: plenty"}, []) == "change"
   end
 
+  @tag scenario: "coding-loop/FR-324/S3"
+  test "a host fault wrapped in another error, a cancelled query, a busy gate host or a vanished tree is a platform crash",
+       %{dir: dir} do
+    wrapped =
+      Ash.Error.Unknown.exception(
+        errors: [
+          Ash.Error.Unknown.UnknownError.exception(
+            error:
+              "** (UndefinedFunctionError) function Lagrange.Loop.Sessions.turn/4 is undefined " <>
+                "(module Lagrange.Loop.Sessions is not available)"
+          )
+        ]
+      )
+
+    assert Crashes.class(:error, wrapped, [{Ash.Changeset, :run, 1, []}]) == "platform"
+
+    stale =
+      RuntimeError.exception(
+        "* ** (UndefinedFunctionError) function Lagrange.Loop.Causes.cause_shape/1 is undefined or private"
+      )
+
+    assert Crashes.class(:error, stale, []) == "platform"
+
+    canceled =
+      RuntimeError.exception(
+        "** (Postgrex.Error) ERROR 57014 (query_canceled) canceling statement due to statement timeout"
+      )
+
+    assert Crashes.class(:error, canceled, []) == "platform"
+
+    busy = %MatchError{
+      term:
+        {:error,
+         {1, "lagrange-lane-gate: 1 idle cores of 64, below the floor of 16 (load 62.71)"}}
+    }
+
+    assert Crashes.class(:error, busy, []) == "platform"
+
+    gone = Path.join([dir, "slots", "pool-1", "1", "test", "a_test.exs"])
+    vanished = File.Error.exception(reason: :enoent, action: "read file", path: gone)
+    assert Crashes.class(:error, vanished, []) == "platform"
+
+    here = Path.join(dir, "missing_test.exs")
+    missing = File.Error.exception(reason: :enoent, action: "read file", path: here)
+    assert Crashes.class(:error, missing, []) == "change"
+  end
+
+  @tag scenario: "coding-loop/FR-324/S3"
+  test "a loop unit that ended on a build or a busy host the platform owns is a platform end" do
+    assert Crashes.unit_class("success", "tar: Error\nlagrange-mix: the seat sent no build\n") ==
+             "platform"
+
+    assert Crashes.unit_class(
+             "exit-code",
+             "** (Mix) Can't continue due to errors on dependencies\n"
+           ) == "platform"
+
+    assert Crashes.unit_class(
+             nil,
+             "lagrange-lane-gate: 0 idle cores of 64, below the floor of 16 (load 64.02)\n"
+           ) == "platform"
+
+    assert Crashes.unit_class("exit-code", "run abc: failed\n") == nil
+  end
+
   defp boom(_, _, _, _) do
     reraise %KeyError{key: :proofs, term: %{}}, [{Lagrange.Loop.Preflight, :shared, 2, []}]
   end

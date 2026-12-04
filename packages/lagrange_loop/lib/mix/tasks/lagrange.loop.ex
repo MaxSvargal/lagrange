@@ -424,7 +424,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> inbox() end)
 
       ["health"] ->
-        with_repo(fn -> health(opts) end)
+        with_repo(fn -> health(opts, profile) end)
 
       ["sweep"] ->
         sweep(opts)
@@ -1057,9 +1057,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp health(opts) do
+  defp health(opts, profile) do
     pass =
       Lagrange.Loop.HealthPass.run(File.cwd!(),
+        sessions: [accounts: Lagrange.Loop.Accounts.pool(profile)],
         log: opts[:log],
         units: opts[:units],
         disk: paths(opts[:disk]),

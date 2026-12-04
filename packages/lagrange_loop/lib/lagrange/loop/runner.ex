@@ -3092,6 +3092,8 @@ defmodule Lagrange.Loop.Runner do
   @locked ~r/Unable to create '([^']*index\.lock)': File exists/
   # `coding-loop/FR-745`'s stale slot build; its refusal keeps the FR-606 ask.
   @stale_build ~r/redefining module/
+  # `testing/FR-1344`: the hook's gate exited 0 and recorded no green verdict.
+  @no_verdict ~r/exited 0 but recorded no green verdict/
 
   # `coding-loop/FR-826`: a commit that found the index locked is made once
   # more. `coding-loop/FR-1934`: one that found nothing staged on a clean
@@ -3102,6 +3104,11 @@ defmodule Lagrange.Loop.Runner do
       cond do
         locked(refusal(reason)) ->
           Keyword.get(st[:waits] || [], :sleep, &Process.sleep/1).(@lock_wait)
+          commit.()
+
+        refusal(reason) =~ @no_verdict ->
+          data = %{"task" => task.id, "try" => 1, "environment" => "harness", "log" => "commit"}
+          record(st, run, task.change, "harness_retry", data)
           commit.()
 
         refusal(reason) =~ @unstaged and committed?(st.worktree, task) ->
@@ -3134,6 +3141,7 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       lock = locked(output) -> {:machine, :git_lock, %{fix: "another git process holds #{lock}"}}
+      output =~ @no_verdict -> {:machine, :harness, Map.put(red, :tail, tail(output))}
       output =~ @stale_build or kind == :harness -> :hook
       kind == :seat_output -> {:machine, :harness, red}
       kind != nil -> {:machine, kind, red}
@@ -3142,6 +3150,9 @@ defmodule Lagrange.Loop.Runner do
       true -> :hook
     end
   end
+
+  defp tail(output),
+    do: output |> said() |> String.split("\n", trim: true) |> Enum.take(-8) |> Enum.join("\n")
 
   # What git and the hook printed, without the words `TaskCommit` puts round it.
   defp said(output) do
@@ -4201,6 +4212,7 @@ defmodule Lagrange.Loop.Runner do
              Keyword.put(opts, :share, share_slot?(profile, config))
            ),
          worktree = loop.worktree,
+         :ok <- settle_left(root, loop, run),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          {:ok, task} <- task_of(worktree, run) do
       radius = run.radius || :coupled
@@ -4265,6 +4277,22 @@ defmodule Lagrange.Loop.Runner do
       # `coding-loop/FR-587`: a slot the answer took goes back when its turn ends.
       if restored["slot"], do: Gc.return_slot(root, worktree, loop.base)
       result
+    end
+  end
+
+  # `coding-loop/FR-462`: what an earlier delivery left in the worktree goes under a
+  # ref of the run, so the kept tree restores and the branch switches on a clean one.
+  defp settle_left(root, loop, run) do
+    ref = "refs/loop/#{String.slice(run.id, 0, 8)}/left-#{System.os_time(:millisecond)}"
+
+    case Worktree.settle(loop.worktree, ref) do
+      :clean ->
+        :ok
+
+      {:kept, commit} ->
+        data = %{"ref" => ref, "commit" => commit, "worktree" => loop.worktree}
+        record(%{loop: loop, root: root}, run, run.change, "worktree_settled", data)
+        :ok
     end
   end
 
@@ -4510,6 +4538,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @no_slot "no free slot of"
+
   # The run stays `waiting` on its ask; the answer stays in the event for the
   # watch's delivery (`coding-loop/FR-462`). Not `slot_timeout`: that one makes
   # the watch start the change again.
@@ -4526,9 +4556,14 @@ defmodule Lagrange.Loop.Runner do
     })
 
     {:error,
-     "answer: no free slot of #{pool.dir} in #{minutes} minutes; run #{short} " <>
+     "answer: #{@no_slot} #{pool.dir} in #{minutes} minutes; run #{short} " <>
        "still waits on its ask, the answer kept"}
   end
+
+  @doc "Whether the answer error `reason` is a wait for a free slot (`coding-loop/FR-587`)."
+  @spec slot_wait?(term()) :: boolean()
+  def slot_wait?(reason),
+    do: is_binary(reason) and String.starts_with?(reason, "answer: #{@no_slot}")
 
   defp gone(st),
     do:

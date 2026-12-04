@@ -318,6 +318,21 @@ defmodule Lagrange.Loop.Worktree do
     :ok
   end
 
+  @doc """
+  Keeps what an earlier turn or delivery left in the worktree, uncommitted
+  changes or a stopped merge or cherry-pick, under `ref` and puts the
+  worktree back at HEAD (`coding-loop/FR-462`): `:clean` when nothing was
+  left, else `{:kept, commit}`.
+  """
+  @spec settle(Path.t(), String.t()) :: :clean | {:kept, String.t()}
+  def settle(path, ref) do
+    stopped = Enum.any?(~w(MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD), &Git.commit(path, &1))
+
+    if stopped or Git.changed(path) != [],
+      do: keep(path, ref) |> then(fn {:ok, commit} -> {:kept, commit} end),
+      else: :clean
+  end
+
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."
   @spec restore(Path.t(), String.t()) :: :ok | {:error, term()}
   def restore(path, ref) do
