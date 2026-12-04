@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-2022/S1
+  - id: deployment/FR-2027/S1
     test: packages/lagrange_host/test/loop_host_lane_gate_test.exs
     app: lagrange_host
-  - id: deployment/FR-2022/S2
+  - id: deployment/FR-2027/S2
     test: packages/lagrange_host/test/loop_host_lane_gate_test.exs
     app: lagrange_host
-  - id: deployment/FR-2022/S3
+  - id: deployment/FR-2027/S3
     test: packages/lagrange_host/test/loop_host_lane_gate_test.exs
     app: lagrange_host

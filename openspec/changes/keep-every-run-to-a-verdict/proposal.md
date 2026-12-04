@@ -20,6 +20,13 @@ A started run must reach a verdict and a recorded answer must reach its run. On 
 - A runner commit the hook refused because its gate exited 0 with no verdict is made once more; refused again, the run parks as a harness fault, never as the change's red or the hook's ask (`coding-loop/FR-826`).
 - A lane session stopped on a usage limit resumes at once on another pool account with no hold, and a `limited` slot turn record moves off its reset while an account has room, so no alert says the work waits for one account's reset (`coding-loop/FR-013`, `coding-loop/FR-1886`).
 
+## Consumers
+
+- The Lagrange loop on 130, through its watch, `packages/lagrange_loop/lib/lagrange/loop/watch.ex`: a run the host or its build ended waits the crash backoff and starts again instead of failing the change, and every answer records a result.
+  - Cost: none; `mix lagrange.loop health` passes the profile's account pool to `Sessions.pass/1`.
+  - Escape hatch: `mix lagrange.loop resume --change` still restarts a change by hand; the orphan limit still ends a change whose loops end on its own errors.
+- RESHER's loop, once its pin of Lagrange reaches this change: the same on its runs, and its delivery units stop refusing on a tree an earlier delivery left.
+
 ## Non-Goals
 
 - The busy check host itself: seat count, the idle-core floor and the light-gate local rule stay as they are; this change only stops a busy host from ending a run.
