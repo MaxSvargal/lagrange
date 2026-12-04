@@ -73,6 +73,7 @@ defmodule Lagrange.Loop.Runner do
     Slot,
     Spend,
     StoppedRules,
+    TaskGate,
     Tasks,
     Train,
     Weights,
@@ -590,6 +591,7 @@ defmodule Lagrange.Loop.Runner do
       coder: coder,
       profile: opts[:profile],
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
+      guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
       fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
@@ -655,6 +657,7 @@ defmodule Lagrange.Loop.Runner do
     outcome = Enum.find(@rank, :converged, &(&1 in outcomes))
     outcome = if outcomes == [] and tasks == [], do: :converged, else: outcome
     stop_keeper()
+    stop_task_gate(st)
     loop = ended(loop, outcome)
     release_slot(st)
     ended = %{"outcome" => outcome, "exit" => exit_code(outcome)}
@@ -1233,12 +1236,21 @@ defmodule Lagrange.Loop.Runner do
     with {:ok, _} <- Git.run(st.worktree, ["switch", "-q", "--detach"]),
          :ok <- lane(st, lane, branch),
          {:ok, _} <- Queue.enqueue(st.root, branch, change: change, lane: lane) do
-      record(st, nil, change, "land_queued", %{
-        "branch" => branch,
-        "head" => head,
-        "lane" => lane,
-        "base" => Land.branch_of(st.root, st.base)
-      })
+      record(
+        st,
+        nil,
+        change,
+        "land_queued",
+        Map.merge(
+          %{
+            "branch" => branch,
+            "head" => head,
+            "lane" => lane,
+            "base" => Land.branch_of(st.root, st.base)
+          },
+          task_gates(st, change)
+        )
+      )
 
       {st, :converged}
     else
@@ -2867,6 +2879,13 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp turn_attempt(st, run, task, a) do
+    case gate_verdicts(st, run, task, a) do
+      {:go, st, a} -> coder_turn(st, run, task, a)
+      {:stop, result} -> result
+    end
+  end
+
+  defp coder_turn(st, run, task, a) do
     before = Worktree.snapshot_tree(st.worktree)
     File.rm(st.soft)
     progress(st, "  coder #{if a.resume, do: "session resumed", else: "session started"}")
@@ -2932,34 +2951,292 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @gate_reds {__MODULE__, :gate_reds}
+  @gate_seen {__MODULE__, :gate_seen}
+
   defp checked(st, run, task, a, turn, figures, before) do
     a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
     preformat(st, run, task)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
 
-    check =
-      case reused(st, task, Worktree.snapshot_tree(st.worktree)) do
-        nil ->
-          ticked_check(st, task, turn, length(a.turns))
+    front? = async_gate?(st)
 
-        check ->
+    check =
+      cond do
+        front? ->
+          front_check(st, task, turn)
+
+        check = reused(st, task, Worktree.snapshot_tree(st.worktree)) ->
           reused!(st, task, check, %{"attempt" => length(a.turns)})
           check
+
+        true ->
+          ticked_check(st, task, turn, length(a.turns))
       end
 
     st = %{st | last_check: check}
-    settle_person_reds(st, task.change, check)
+    if not front?, do: settle_person_reds(st, task.change, check)
 
     record(
       st,
       run,
       task.change,
       "check",
-      check_data(check) |> Map.put("attempt", length(a.turns))
+      check_data(check)
+      |> Map.put("attempt", length(a.turns))
+      |> then(&if front?, do: Map.put(&1, "front", true), else: &1)
     )
 
     a = if is_nil(a.first_pass), do: %{a | first_pass: check.passed}, else: a
     judge(st, run, task, a, turn, figures, check, before)
+  end
+
+  # `coding-loop/FR-2026`: `loop: [task_gate: :async]` keeps only the guards
+  # in front of a task commit; the full gate runs on the commit off the slot.
+  defp async_gate?(st), do: st.config[:task_gate] == :async and Map.get(st, :mode) != :plan
+
+  defp front_check(st, task, turn) do
+    ticked = tick_for_gate(st, task, turn)
+
+    try do
+      tree = Worktree.snapshot_tree(st.worktree)
+
+      st.guard.(st.worktree, gate_opts(st, task.change, task.id))
+      |> Map.merge(%{tree: tree, environment: nil})
+    after
+      untick(ticked)
+    end
+  end
+
+  defp submit_gate(st, task, sha) do
+    tasks = Tasks.all(st.worktree, task.change)
+
+    job = %{
+      id: {task.change, task.id, sha},
+      run: st.loop.id,
+      change: task.change,
+      task: task.id,
+      sha: sha,
+      retries: 0,
+      last: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked)),
+      scope: TaskGate.scope("lagrange-task-gate-#{st.run}-#{String.slice(sha, 0, 12)}")
+    }
+
+    record(st, nil, task.change, "task_gate_started", %{"task" => task.id, "commit" => sha})
+    opts = gate_opts(st, job.change, job.task)
+    TaskGate.submit(job, fn -> snapshot_check(st, job, opts) end)
+  end
+
+  # Runs in the gate's own process: `opts` are read in the runner's.
+  defp snapshot_check(st, job, opts) do
+    gate = st.config[:gate]
+    dir = TaskGate.snapshot(st.worktree, job.sha)
+    opts = opts ++ if(job.scope, do: [scope: job.scope], else: [])
+    tree = Worktree.snapshot_tree(dir)
+
+    check =
+      case gated(st, dir, gate, opts) do
+        %{environment: :seat_output} ->
+          case gated(st, dir, gate, opts ++ [route: false]) do
+            %{environment: :seat_output} = again -> Gate.named(again)
+            again -> again
+          end
+
+        check ->
+          check
+      end
+      |> Map.put(:tree, tree)
+
+    check
+    |> add_finding(gate_changed(dir, tree, Worktree.snapshot_tree(dir)))
+    |> add_finding(Finish.build_output(Finish.added(dir, tree)))
+    |> add_finding(if job.last, do: Finish.unkeyed(dir, job.change))
+  end
+
+  # `coding-loop/FR-2027`: the verdicts that arrived reach the next turn of
+  # their change; nothing here waits for one that has not.
+  defp gate_verdicts(st, run, task, a) do
+    if async_gate?(st) do
+      gaming =
+        Enum.find_value(TaskGate.arrived(), fn item ->
+          case absorb(st, item) do
+            {:gaming, job} when job.change == task.change -> job
+            _ -> nil
+          end
+        end)
+
+      if gaming,
+        do: {:stop, gaming_refused(st, run, task, gaming)},
+        else: gate_reds(st, run, task, a)
+    else
+      {:go, st, a}
+    end
+  end
+
+  defp gaming_refused(st, run, task, job) do
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "refused",
+      "reason" => "gaming",
+      "commit" => job.sha
+    })
+
+    Ash.update!(run, %{ask: "refused for gaming in the gate on #{String.slice(job.sha, 0, 12)}"},
+      action: :refuse
+    )
+
+    {%{st | session: nil}, :refused}
+  end
+
+  defp gate_reds(st, run, task, a) do
+    {reds, stash} = Map.pop(Process.get(@gate_reds, %{}), task.change, [])
+    Process.put(@gate_reds, stash)
+    seen = Map.get(Process.get(@gate_seen, %{}), task.change, %{})
+    thrice = Enum.find(seen, fn {_k, n} -> n >= 3 end)
+
+    cond do
+      reds == [] ->
+        {:go, st, a}
+
+      thrice ->
+        reason = "one finding failed three times in the task gate: #{inspect(elem(thrice, 0))}"
+        {:stop, stall(st, run, task, reason)}
+
+      true ->
+        text =
+          Enum.map_join(reds, "\n", fn {job, findings} ->
+            Prompt.findings(
+              "The gate on the commit of task #{job.task} (#{String.slice(job.sha, 0, 12)}) is red; fix these findings in this turn as well",
+              findings
+            )
+          end)
+
+        fresh = if is_binary(a.fresh), do: a.fresh <> "\n\n" <> text, else: a.fresh
+        {:go, st, %{a | prompt: a.prompt <> "\n\n" <> text, fresh: fresh}}
+    end
+  end
+
+  # Records one arrived item; a red's agent findings wait for the next turn
+  # of its change, a person's open their items, a harness or environment end
+  # runs once more and is then dropped. `{:gaming, job}` names a gaming red.
+  defp absorb(st, {:superseded, job}) do
+    if job.run == st.loop.id do
+      record(st, nil, job.change, "task_gate_superseded", %{
+        "task" => job.task,
+        "commit" => job.sha
+      })
+    end
+
+    :ok
+  end
+
+  defp absorb(st, {:verdict, %{run: run}, _check}) when run != st.loop.id, do: :ok
+
+  defp absorb(st, {:verdict, job, check}) do
+    event = trace(st, job.change, job.task, st.config[:gate], check)
+    class = event.data["class"]
+
+    record(st, nil, job.change, "task_verdict", %{
+      "task" => job.task,
+      "commit" => job.sha,
+      "outcome" => event.data["outcome"],
+      "class" => class,
+      "failing" => check.failing,
+      "gate_run" => event.seq
+    })
+
+    settle_person_reds(st, job.change, check)
+
+    cond do
+      check.passed ->
+        Process.put(@gate_seen, Map.delete(Process.get(@gate_seen, %{}), job.change))
+        :ok
+
+      check.gaming ->
+        {:gaming, job}
+
+      Map.get(check, :environment) != nil or class == "harness" ->
+        rerun_gate(st, job)
+
+      true ->
+        for {step, mine} <- Enum.group_by(person_red(check) || [], & &1.step) do
+          Inbox.open(st.root, %{
+            kind: "person_red",
+            addressee: "person",
+            change: job.change,
+            task: job.task,
+            reason: person_reason(step, mine),
+            evidence: "openspec/changes/#{job.change}",
+            key: "person-red:#{job.change}:#{step}"
+          })
+        end
+
+        stash_red(job, agent_findings(check.findings))
+    end
+  end
+
+  defp rerun_gate(st, job) do
+    if job.retries < 1 do
+      again = %{job | retries: job.retries + 1}
+      opts = gate_opts(st, job.change, job.task)
+      TaskGate.submit(again, fn -> snapshot_check(st, again, opts) end)
+    else
+      record(st, nil, job.change, "task_gate_dropped", %{"task" => job.task, "commit" => job.sha})
+    end
+
+    :ok
+  end
+
+  defp stash_red(_job, []), do: :ok
+
+  defp stash_red(job, findings) do
+    Process.put(
+      @gate_reds,
+      Map.update(
+        Process.get(@gate_reds, %{}),
+        job.change,
+        [{job, findings}],
+        &(&1 ++ [{job, findings}])
+      )
+    )
+
+    seen =
+      Enum.reduce(findings, Map.get(Process.get(@gate_seen, %{}), job.change, %{}), fn f, acc ->
+        Map.update(acc, {f.file, f.message}, 1, &(&1 + 1))
+      end)
+
+    Process.put(@gate_seen, Map.put(Process.get(@gate_seen, %{}), job.change, seen))
+    :ok
+  end
+
+  # `coding-loop/FR-2026`: the hand-off names the task gates of `change`
+  # that are still red or still running; the lander proves the change.
+  defp task_gates(st, change) do
+    if async_gate?(st) do
+      Enum.each(TaskGate.arrived(), &absorb(st, &1))
+      reds = Map.get(Process.get(@gate_reds, %{}), change, [])
+
+      %{
+        "task_gates" => %{
+          "red" => for({job, _} <- reds, do: job.task),
+          "pending" => for({_, job} <- TaskGate.pending(), job.change == change, do: job.task)
+        }
+      }
+    else
+      %{}
+    end
+  end
+
+  defp stop_task_gate(st) do
+    if async_gate?(st) do
+      Enum.each(TaskGate.arrived(), &absorb(st, &1))
+      pending = for {_, job} <- TaskGate.pending(), do: "#{job.change}:#{job.task}"
+      if pending != [], do: record(st, nil, nil, "task_gate_stopped", %{"pending" => pending})
+    end
+
+    TaskGate.stop()
+    Process.delete(@gate_reds)
+    Process.delete(@gate_seen)
   end
 
   # `coding-loop/FR-1601`: the gate of a turn that can close its task
@@ -3681,7 +3958,11 @@ defmodule Lagrange.Loop.Runner do
 
     # `subject:` is a person's answer to a refused commit whose tree changed since.
     commit = fn ->
-      close_commit(st.worktree, kind, task, note: note["subject"], subject: Map.get(st, :subject))
+      close_commit(st.worktree, kind, task,
+        note: note["subject"],
+        subject: Map.get(st, :subject),
+        env: if(async_gate?(st), do: [{"GATEHOUSE_IN_HOOK", "1"}], else: [])
+      )
     end
 
     # `coding-loop/FR-826`: a hook red that names an agent's step is judged as a red check is.
@@ -3693,6 +3974,7 @@ defmodule Lagrange.Loop.Runner do
 
     case commit_or_park(st, run, task, {kind, commit, data}, %{untick: untick, resume: resume}) do
       {:ok, sha, dropped} ->
+        if async_gate?(st), do: submit_gate(st, task, sha)
         trees = trees(st, checked, sha <> "^{tree}")
         closed(st, run, task, a, note, {overflow, sha, dropped, trees}, plan?)
 
@@ -3729,7 +4011,12 @@ defmodule Lagrange.Loop.Runner do
     do: Worktree.commit(wt, opts[:subject] || "#{task.change}: plan")
 
   defp close_commit(wt, "repair", task, opts),
-    do: Worktree.commit(wt, opts[:subject] || "#{task.change}: repair #{task[:repair]}")
+    do:
+      Worktree.commit(
+        wt,
+        opts[:subject] || "#{task.change}: repair #{task[:repair]}",
+        opts[:env] || []
+      )
 
   defp close_commit(wt, "task", task, opts),
     do: Worktree.commit_task(wt, task.change, task.id, opts)

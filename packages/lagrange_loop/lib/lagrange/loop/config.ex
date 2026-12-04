@@ -48,7 +48,8 @@ defmodule Lagrange.Loop.Config do
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
-    change from its own worktree and end the run (`coding-loop/FR-155`); `heal_diverged:` (`coding-loop/FR-881`);
+    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` to run the per-task gate on a snapshot of the task commit outside the turn loop and bring its verdict to the next turn (`coding-loop/FR-2026`);
+    `heal_diverged:` (`coding-loop/FR-881`);
     `base_changed_answer:`, `false` to leave a parked run whose base changed its
     change waiting (`coding-loop/FR-797`);
     `refused_commit_rule:`, `false` to park every refused commit of a run whose
@@ -82,6 +83,7 @@ defmodule Lagrange.Loop.Config do
 
   @defaults [
     gate: "precommit",
+    task_gate: :sync,
     finish_gate: "prepush",
     repairs: 2,
     forbidden_env: [],
@@ -227,6 +229,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
+    |> Keyword.update!(:task_gate, &task_gate!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -580,6 +583,11 @@ defmodule Lagrange.Loop.Config do
       do: gates,
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
+
+  defp task_gate!(mode) when mode in [:sync, :async], do: mode
+
+  defp task_gate!(mode),
+    do: raise(ArgumentError, "loop: [task_gate: #{inspect(mode)}] is :sync or :async")
 
   # `land:` (`coding-loop/FR-598`, `coding-loop/FR-599`).
   defp land!(section) do

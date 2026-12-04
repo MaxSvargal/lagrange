@@ -245,12 +245,18 @@ defmodule Lagrange.Loop.Worktree do
 
   defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
 
-  @doc "Commits everything the worktree holds as the runner (`coding-loop/FR-007`); the new commit's sha."
-  @spec commit(Path.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  def commit(path, message) do
+  @doc """
+  Commits everything the worktree holds as the runner (`coding-loop/FR-007`),
+  with `env` added to the runner's environment; the new commit's sha.
+  """
+  @spec commit(Path.t(), String.t(), [{String.t(), String.t()}]) ::
+          {:ok, String.t()} | {:error, term()}
+  def commit(path, message, env \\ []) do
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, _} <-
-           Git.run(path, ["commit", "-q", "--allow-empty", "-m", message], env: Git.runner_env()) do
+           Git.run(path, ["commit", "-q", "--allow-empty", "-m", message],
+             env: Git.runner_env() ++ env
+           ) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
   end
@@ -273,12 +279,14 @@ defmodule Lagrange.Loop.Worktree do
   are the given subjects: `note:` the closing note's (`coding-loop/FR-237`),
   `subject:` a person's answer to a refused commit (`coding-loop/FR-606`).
   A marker or note subject outside printable ASCII is dropped for the next
-  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped.
+  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped. `env:`
+  adds to the runner's environment.
   """
   @spec commit_task(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t(), [String.t()]} | {:error, term()}
   def commit_task(path, change, task, subjects) do
-    opts = [env: Git.runner_env(), ascii: true] ++ Keyword.take(subjects, [:note, :subject])
+    env = Git.runner_env() ++ Keyword.get(subjects, :env, [])
+    opts = [env: env, ascii: true] ++ Keyword.take(subjects, [:note, :subject])
 
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, sha, dropped} <- TaskCommit.commit(path, change, task, [], opts),
