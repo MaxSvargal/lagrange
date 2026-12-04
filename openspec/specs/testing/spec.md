@@ -3003,6 +3003,87 @@ asking it over ssh.
 - **WHEN** a gate run routes
 - **THEN** no ssh to `check` starts and the output has one line `ci seat check: host check does not resolve`
 
+### Requirement: `testing/FR-1050` — every declared invariant gets a derived property test
+
+For each invariant a resource declares, a suite that uses the invariants
+kit on that resource SHALL derive a property test over generated sequences
+of the invariant's `after` actions. It SHALL assert that the keyed check
+of `platform/FR-127` refuses or reports exactly when a full scan of `on`
+finds a broken row the sequence's last action touched; that a refused step
+left no row written; and that a reporting step never returned an error.
+Removing the after-action change SHALL make the derived test fail.
+
+#### Scenario: the keyed check agrees with the full scan {#testing/FR-1050/S1}
+- **GIVEN** a resource with one refusing invariant and a suite using the invariants kit on it
+- **WHEN** the suite runs
+- **THEN** a derived property test runs generated action sequences and passes, and deleting the invariant's after-action change makes it fail naming the invariant
+
+### Requirement: `testing/FR-1532` - `--unpassed` drops recorded passes from a diff selection
+
+`mix gatehouse.affected --unpassed` SHALL, together with `--since REF` or
+`--since-base`, select only the files of that selection whose current key
+has neither a recorded pass nor a recorded whole-file skip in the pass store.
+When `--since-base` finds no fork, it SHALL reduce the every-test selection
+the same way. Alone, `--unpassed` SHALL select what the task selects with no
+flag. The count line SHALL name how many selected files the flag dropped,
+and `--explain` SHALL print each dropped file with `recorded pass` or
+`recorded skip`. Without `--unpassed` every selection SHALL stay as it is.
+
+#### Scenario: a rerun on the same tree selects only the failed file {#testing/FR-1532/S1}
+- **GIVEN** a git checkout on a branch whose commit changes a file that tests A and B reach, and a run of `mix gatehouse.affected --since-base` in which A passed and B failed
+- **WHEN** `mix gatehouse.affected --since-base --unpassed --dry-run` runs on the same tree
+- **THEN** it selects B only and the count line says one file had a recorded pass
+
+#### Scenario: no fork still subtracts the passes {#testing/FR-1532/S2}
+- **GIVEN** a checkout whose base ref does not exist and a recorded pass for test A of three test files
+- **WHEN** `mix gatehouse.affected --since-base --unpassed --dry-run` runs
+- **THEN** it prints the `no fork` line and selects the other two files
+
+#### Scenario: explain names the dropped files and the flag alone changes nothing {#testing/FR-1532/S3}
+- **GIVEN** the checkout of S1 after its first run
+- **WHEN** `--since-base --unpassed --explain --dry-run` runs, and then `--unpassed --dry-run` and the task with no flag run
+- **THEN** the first prints `A: recorded pass`, and the last two select the same files
+
+### Requirement: `testing/FR-1533` - a store path outside the git directory is used as given
+
+When `tests: [store:]` in `.gatehouse.exs` starts with `/` or `~`, the pass
+store SHALL be that path, expanded, and SHALL NOT be placed under the git
+common directory. A store name that is neither SHALL stay under the git
+common directory. The skip, failure, duration, steady and step records SHALL
+sit beside the store as they do for a relative name. Two clones that resolve
+the same store SHALL each skip a test whose key the other recorded as
+passed. `mix gatehouse.durations --store` SHALL print the resolved store
+directory.
+
+#### Scenario: two clones share one store {#testing/FR-1533/S1}
+- **GIVEN** two separate git clones of one repository, each with `.gatehouse.exs` setting `tests: [store: STORE]` for one absolute `STORE` in a temp dir, and test A passed in the first clone
+- **WHEN** `mix gatehouse.affected --dry-run` runs in the second clone on the same tree
+- **THEN** A is not selected and `STORE` holds A's key, and neither git directory holds a store
+
+#### Scenario: a home-relative store expands per user {#testing/FR-1533/S2}
+- **GIVEN** `tests: [store: "~/passes"]` and `HOME` set to a temp dir
+- **WHEN** `mix gatehouse.durations --store` runs
+- **THEN** it prints `<HOME>/passes`
+
+#### Scenario: a relative name stays under the git directory {#testing/FR-1533/S3}
+- **GIVEN** the default setting `gatehouse-test-passes`
+- **WHEN** a test passes and its key is recorded
+- **THEN** the key file is under `<git common dir>/gatehouse-test-passes`
+
+### Requirement: `testing/FR-1642` - a seat's green prepush keeps its test passes on the checkout that sent it
+
+When a `prepush` a seat ran exits 0 on the tree this checkout holds, whether attached (`Gatehouse.HeavyRun.Remote.run/2`, `Gatehouse.HeavyRun.Remote.start/4`) or detached and settled (`Gatehouse.HeavyRun.Remote.settle/3`), the checkout SHALL record the key of every test file of that tree in its pass store, so its next selection of unpassed tests on a tree with the same keys holds none of them. A run that exits non-zero, a run on a tree this checkout does not hold, a `precommit` and a `step:NAME` run SHALL record no test pass.
+
+#### Scenario: a green routed prepush leaves no unpassed test {#testing/FR-1642/S1}
+- **GIVEN** a clean HEAD holding a test file with no recorded pass, and a seat that reports the HEAD's tree and exits 0
+- **WHEN** the heavy queue runs `prepush` on the seat
+- **THEN** the test file's key has a recorded pass in the checkout's store
+
+#### Scenario: a red, moved or other-gate run records no test pass {#testing/FR-1642/S2}
+- **GIVEN** the same checkout
+- **WHEN** a seat exits 1 on its tree, a seat exits 0 on another tree, and a `precommit` and a `step:sobelow` run exit 0 on its tree
+- **THEN** the test file's key has no recorded pass
+
 ### Requirement: `testing/FR-1547` - a package build rebuilds the dependents of a moved dependency
 
 Before it compiles a directory that has its own build, the gate SHALL make Mix rebuild each Hex package of that build whose

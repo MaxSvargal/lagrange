@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1752/S1
+    test: test/gatehouse/tests/serial_report_test.exs
+    app: gatehouse
+  - id: testing/FR-1752/S2
+    test: test/gatehouse/tests/serial_report_test.exs
+    app: gatehouse

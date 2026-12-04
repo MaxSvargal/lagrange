@@ -59,3 +59,5 @@ gatehouse.openspec.protected_paths`, `mix gatehouse.githooks`) went through it t
 per tool call on 130. The shim keeps only `lagrange.loop` here
 (`lagrange@195ca9361:packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:82`). Not a timed
 measurement.
+
+MEASURED 2026-12-04 on 217 (review `docs/harvest/async-checks-review-2026-12-04.md`, W4): all 197 routed loop gate runs of 24 h ran on 217; 151 record "ssh: Could not resolve hostname check". `./.gatehouse.exs:246` names `check`, 217's `/etc/ssh/ssh_config.d/lagrange-fleet.conf` names only `178.172.172.255`, `/etc/lagrange/heavy-seats.exs` is absent, and the loop user's key is refused by `gate@`, `admin@` and `loop@178.172.172.255`. 178 read 64 cores at load 44 to 50. The coordinator reported on 2026-12-04 that the Lagrange loop on 217 does not use 178; loop `a0248ef1` parked after its precommit tried the route and then ran 30.8 min locally under load 22 until the watch stopped it.

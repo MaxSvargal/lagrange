@@ -2,8 +2,9 @@ schema: lagrange
 created: 2026-11-28
 status: approved
 level: platform
-depends_on: []
+depends_on: [share-one-read-only-dependency-build-across-slots]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
 origin: agent
+priority: 1

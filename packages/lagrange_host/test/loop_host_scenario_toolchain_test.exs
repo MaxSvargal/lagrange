@@ -16,6 +16,19 @@ defmodule LagrangeHost.LoopHostScenarioToolchainTest do
     assert tasks =~ ~r/- npm\n\s+- install/
   end
 
+  test "the loop_host prepare leaves the names the pinned node installs to the toolchain role" do
+    {:ok, [play]} = YamlElixir.read_from_file(Path.join(@molecule, "loop_host/prepare.yml"))
+
+    placed =
+      for task <- play["tasks"],
+          {_module, %{"dest" => dest}} <- task,
+          Path.dirname(dest) == "/usr/local/bin",
+          Path.basename(dest) in ~w(node npm npx corepack),
+          do: dest
+
+    assert placed == []
+  end
+
   test "the site_cohost drift assertion renders its findings as text" do
     verify = File.read!(@site_verify)
     assert verify =~ ~s(fail_msg: "{{ lagrange_verify_drift.findings | to_json }}")

@@ -197,6 +197,20 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         do: message
       )
 
+  @doc """
+  What `unnoted/3` reports on task `id` of a `tasks.md` `body` once it is
+  ticked, ticked or not now: the check a coder runs before the runner's tick.
+  """
+  @spec unnoted_once_ticked(String.t(), String.t(), [String.t()], Path.t()) :: [String.t()]
+  def unnoted_once_ticked(body, id, requires, root) when is_binary(body),
+    do:
+      for(
+        task <- parse(body),
+        task.key == id,
+        message <- missing(task, requires, root),
+        do: message
+      )
+
   defp missing(_task, [], _root), do: []
 
   defp missing(task, requires, root) do

@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.LoadAdmission do
   @moduledoc """
-  Whether a new turn may take a slot of a machine: only while the servers
-  have room (`Lagrange.Loop.Room`, `coding-loop/FR-1922`). The wait is the
+  Whether a new turn may take a slot of a machine: only while the machine
+  has room (`Lagrange.Loop.Room`, `coding-loop/FR-1922`). The wait is the
   hold `load:<turns dir>`, which status shows with its reason and which
   lifts once there is room.
   """
@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.LoadAdmission do
 
   @doc """
   `:ok` when a turn may take a slot of `machine` (`{dir, lanes}` or `nil`),
-  else `{:wait, reason}` naming the load and its bound; `opts` go to
+  else `{:wait, reason}` naming what holds it; `opts` go to
   `Room.check/1`.
   """
   @spec check({Path.t(), pos_integer() | nil} | nil, keyword()) :: :ok | {:wait, String.t()}
@@ -37,7 +37,7 @@ defmodule Lagrange.Loop.LoadAdmission do
 
   @doc """
   Whether the hold `load:<dir>` stands no more (`coding-loop/FR-885`): none
-  is active, or the servers have room now, which lifts it.
+  is active, or the machine has room now, which lifts it.
   """
   @spec lifted?(Path.t(), keyword()) :: boolean()
   def lifted?(dir, opts \\ []), do: active(@prefix <> dir) == [] or check({dir, nil}, opts) == :ok
@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.LoadAdmission do
   defp place(target, reason) do
     Ash.create!(
       Hold,
-      %{target: target, reason: reason, by: "loop", lifts: "itself when the servers have room"},
+      %{target: target, reason: reason, by: "loop", lifts: "itself when the machine has room"},
       action: :place
     )
   end

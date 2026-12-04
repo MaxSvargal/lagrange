@@ -14,7 +14,8 @@ your brief tell them, and nothing else.
    deploys it may make, the accounts it holds.
 3. Give it the route, not only the goal: the exact command for the deploy,
    the push or the gate, and the stalls it will meet (a host key prompt, a
-   missing env file) with their fixes.
+   missing env file) with their fixes. A hotfix lands with
+   `mix gatehouse.hotfix.land` from its branch (`--dry-run` first, rerun on `NOT-FF`).
 
 ## A peer that stalls
 

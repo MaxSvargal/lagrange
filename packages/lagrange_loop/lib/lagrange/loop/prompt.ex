@@ -28,7 +28,23 @@ defmodule Lagrange.Loop.Prompt do
   test result you have not seen (the runner's check is the proof), and an edit to a test file \
   that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
   the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
-  check after the turn is the task's proof and runs the affected selection.
+  check after the turn is the task's proof and runs the affected selection. The runner ticks your \
+  task in `tasks.md` when it closes it, and its `task_ledger` step refuses the tick of a task \
+  without its record: under the task line, indented, a \
+  `Fault-injection: <path>[:<line>] -- <what you broke>` line and a \
+  `Caught-by: <path>[:<line>] -- <the test that failed>` line, each path a file in the tree, or \
+  `{no-behavior: <reason>}` on the task line when the task changed no behaviour. Write them \
+  before you end the turn and check them with `mix gatehouse.openspec.task CHANGE ID --record`.
+
+  The gate's `source_rules` step refuses these rules in what you add; write each one's fix the first time:
+  - `sleep`, `polls`: `LagrangeTestKit.Events.assert_event/2` on the event the wait is for, or `assert_receive`; never a sleep or a poll loop
+  - `sync_no_reason`: `async: false, reason: "..."` naming what the module shares, or no `async:`
+  - `sandbox`: LagrangeTestKit's `sandbox:` option through the case template, never an `Ecto.Adapters.SQL.Sandbox` call
+  - `async_modules_alone`: `async: true` for a test module that touches no node-wide state
+  - `async_commit`: `async: false` with a `# Sync: shared_sandbox` line for a module that commits past the sandbox
+  - `new_exports`: a new public function that nothing in `lib/` calls is `defp` or `@doc false`
+  - `read_then_filter`: the condition in the Ash query, never an `Enum` filter over a read
+  - `raw_ecto`: the Ash spelling, never `Repo` or `Ecto.Query`
 
   <use_parallel_tool_calls>
   When calls do not depend on each other, make them all in one message: each message re-reads the cached prefix, so one message with three calls costs one round trip and three messages cost three.

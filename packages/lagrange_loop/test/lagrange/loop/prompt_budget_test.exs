@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.PromptBudgetTest do
   end
 
   @tag scenario: "coding-loop/FR-279/S1"
-  test "a start check of 1360 findings opens the first prompt with a bounded list, the count of the rest and the log",
+  test "a check of 1360 findings opens the repair prompt with a bounded list, the count of the rest and the log",
        %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build the lot"])}})
     found = many(1360)
@@ -36,9 +36,10 @@ defmodule Lagrange.Loop.PromptBudgetTest do
       }
     end
 
-    {{:ok, _, _}, script} = run_loop(root, ["c"], [%{}], check: red)
+    {{:ok, _, _}, script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{}], check: red)
 
-    [first | _] = ScriptedAgent.requests(script)
+    [_turn, first | _] = ScriptedAgent.requests(script)
     listed = Regex.scan(~r/^- openspec\/changes\/c\/tasks\.md:\d+ /m, first.prompt)
     assert length(listed) == Prompt.findings_shown()
     assert first.prompt =~ "and #{1360 - Prompt.findings_shown()} more findings"

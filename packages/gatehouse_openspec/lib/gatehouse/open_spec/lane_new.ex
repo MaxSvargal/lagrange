@@ -298,15 +298,29 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  @doc false
+  @doc """
+  Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
+  `packages/*` that `dir` holds too, replacing what `dir` had there.
+  """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
-    for name <- ~w(deps _build), File.dir?(Path.join(root, name)) do
-      File.rm_rf!(Path.join(dir, name))
-      copy(Path.join(root, name), Path.join(dir, name))
+    for rel <- ["" | packages(root, dir)],
+        name <- ~w(deps _build),
+        from = Path.join([root, rel, name]),
+        File.dir?(from) do
+      to = Path.join([dir, rel, name])
+      File.rm_rf!(to)
+      copy(from, to)
     end
 
     :ok
+  end
+
+  defp packages(root, dir) do
+    for path <- Path.wildcard(Path.join(root, "packages/*")),
+        rel = Path.relative_to(path, root),
+        File.dir?(Path.join(dir, rel)),
+        do: rel
   end
 
   @doc """

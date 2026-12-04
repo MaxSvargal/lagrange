@@ -60,7 +60,6 @@ defmodule Lagrange.Loop.GateWallTimeRerunTest do
     trees = for %{kind: "gate_run", data: d} <- events(loop), do: d["tree"]
     assert trees != []
     assert trees == Enum.uniq(trees)
-    assert Enum.any?(events(loop, "check_reused"))
     assert Enum.all?(runs(loop), &(&1.kind == "wall_time"))
   end
 

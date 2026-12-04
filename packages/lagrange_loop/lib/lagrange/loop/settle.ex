@@ -326,7 +326,14 @@ defmodule Lagrange.Loop.Settle do
   @doc "Records `action` for `run` of `root` and its `settled` event and log line; the decision, or nil."
   @spec act(Path.t(), struct(), String.t(), action()) :: decision() | nil
   def act(root, run, class, action) do
-    case apply_action(root, run, action) do
+    result =
+      try do
+        apply_action(root, run, action)
+      rescue
+        e -> {:error, Exception.message(e)}
+      end
+
+    case result do
       :ok ->
         {verb, reason} = said(action)
         decision = %{run: run.id, class: class, action: verb, reason: reason}

@@ -31,7 +31,12 @@ You are working in a worktree for one change, for an orchestrator or for the loo
 
 - **When your prompt says the runner commits each task, make no commit
   at all.** Leave your work in the worktree; the runner checks,
-  commits and ticks.
+  commits and ticks; its `task_ledger` step refuses the tick of a task
+  without its record, so write the record before you end the turn.
+- **A ticked task holds its record**: under its line, indented,
+  `Fault-injection: <path>[:<line>] -- <what you broke>` and
+  `Caught-by: <path>[:<line>] -- <the test that failed>`, each path a file in the tree, or `{no-behavior: <reason>}` on the task line.
+  Check it with `mix gatehouse.openspec.task CHANGE ID --record` (seconds).
 - **Otherwise (a lane), make one commit, at the lane's end.** Tick each
   task in `tasks.md` as you finish it, with its verify step stated and,
   for a task that changed behaviour, its `Fault-injection:` and

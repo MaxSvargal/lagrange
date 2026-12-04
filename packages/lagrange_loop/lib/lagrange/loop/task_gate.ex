@@ -1,0 +1,279 @@
+defmodule Lagrange.Loop.TaskGate do
+  @moduledoc """
+  The per-task gate off the slot (`coding-loop/FR-2026`, `loop: [task_gate:
+  :async]`): `guards/2`, the cheap steps that stay in front of a task commit,
+  and a worker that runs the full gate on a snapshot worktree of each task
+  commit while the next turn codes. A verdict reaches the runner process as
+  `{:task_gate, job, check}`; a queued job a newer one of its change replaced
+  as `{:task_gate_superseded, job}`. The worker belongs to the process that
+  called `submit/2` first and ends with it.
+  """
+  @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Git
+
+  @guards ~w(readonly test_integrity task_ledger)
+  @gaming ~w(readonly test_integrity)
+  @slice "prepush.slice"
+  @worker {__MODULE__, :worker}
+  @pending {__MODULE__, :pending}
+
+  @doc """
+  Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
+  under `opts[:env]`. A step that blocks fails the check, and a blocked
+  `readonly` or `test_integrity` marks it gaming. A step whose result cannot
+  be read (a product without it, a crash) blocks nothing.
+  """
+  @spec guards(Path.t(), keyword()) :: map()
+  def guards(dir, opts) do
+    results = Enum.map(@guards, &{&1, step(dir, &1, opts[:env] || [])})
+    blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
+    failing = Enum.map(blocked, &elem(&1, 0))
+
+    %{
+      passed: blocked == [],
+      gaming: Enum.any?(failing, &(&1 in @gaming)),
+      findings: Enum.flat_map(blocked, &elem(&1, 1)),
+      failing: failing,
+      environment: nil,
+      unread: for({name, :unread} <- results, do: name)
+    }
+  end
+
+  defp step(dir, name, env) do
+    {out, _status} =
+      System.cmd("mix", ["gatehouse.step", name, "--format", "json"],
+        cd: dir,
+        env: env,
+        stderr_to_stdout: true
+      )
+
+    out
+    |> String.split("\n", trim: true)
+    |> Enum.reverse()
+    |> Enum.find_value(:unread, fn line ->
+      case JSON.decode(line) do
+        {:ok, %{"step" => _, "status" => "blocked", "findings" => findings}} ->
+          {:blocked, Enum.map(findings, &finding(name, &1))}
+
+        {:ok, %{"step" => _, "status" => _}} ->
+          :passed
+
+        _ ->
+          nil
+      end
+    end)
+  end
+
+  defp finding(step, f) do
+    %{
+      step: step,
+      file: f["file"],
+      line: f["line"],
+      message: f["message"] || f["rule"] || step,
+      fix: f["fix"],
+      owner: :agent
+    }
+  end
+
+  @doc """
+  Checks `sha` out detached in the snapshot worktree beside `worktree`
+  (`.gate-NAME`), with a clone of the worktree's `_build` and links to its
+  `deps` and `node_modules`; the snapshot's path.
+  """
+  @spec snapshot(Path.t(), String.t()) :: Path.t()
+  def snapshot(worktree, sha) do
+    dir = Path.join(Path.dirname(worktree), ".gate-" <> Path.basename(worktree))
+
+    if File.exists?(Path.join(dir, ".git")) do
+      Git.run!(dir, ["checkout", "-q", "--detach", "-f", sha])
+      Git.run!(dir, ["clean", "-q", "-fd"])
+    else
+      File.rm_rf!(dir)
+      Git.run(worktree, ["worktree", "prune"])
+      Git.run!(worktree, ["worktree", "add", "-q", "--detach", dir, sha])
+    end
+
+    build = Path.join(dir, "_build")
+    if not File.exists?(build), do: clone(Path.join(worktree, "_build"), build)
+
+    for name <- ["deps", "node_modules"],
+        do: link(Path.join(worktree, name), Path.join(dir, name))
+
+    dir
+  end
+
+  defp clone(from, to) do
+    if File.dir?(from) do
+      Enum.find_value([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
+        match?({_, 0}, System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true))
+      end)
+    end
+  end
+
+  defp link(from, to) do
+    if match?({:ok, %{type: :symlink}}, File.lstat(to)), do: File.rm!(to)
+    if File.dir?(from) and not File.exists?(to), do: File.ln_s!(from, to)
+  end
+
+  @doc """
+  The `:scope` of `Lagrange.Loop.Gate.check/4` that runs a task gate as the
+  user scope unit `unit` in `#{@slice}`, below the coders' slice; `nil` where
+  `systemd-run --user` cannot start a scope there.
+  """
+  @spec scope(String.t()) :: {String.t(), String.t(), String.t()} | nil
+  def scope(unit) do
+    with exe when is_binary(exe) <- System.find_executable("systemd-run"),
+         true <- scopes?(exe) do
+      {exe, unit, @slice}
+    else
+      _ -> nil
+    end
+  end
+
+  defp scopes?(exe) do
+    key = {__MODULE__, :scopes}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        {_, status} =
+          System.cmd(exe, ~w(--user --scope --quiet --collect --slice=#{@slice} true),
+            stderr_to_stdout: true
+          )
+
+        :persistent_term.put(key, status == 0)
+        status == 0
+
+      known ->
+        known
+    end
+  end
+
+  @doc """
+  Queues `job` (a map with `:id` and `:change`), whose gate `fun` computes.
+  A queued job of the same change is dropped for it; a running one finishes.
+  """
+  @spec submit(map(), (-> map())) :: :ok
+  def submit(job, fun) do
+    send(worker(), {:job, job, fun})
+    Process.put(@pending, Map.put(pending(), job.id, job))
+    :ok
+  end
+
+  @doc "The submitted jobs with no verdict yet, by id."
+  @spec pending() :: %{optional(term()) => map()}
+  def pending, do: Process.get(@pending, %{})
+
+  @doc """
+  The verdicts and superseded jobs that arrived for this process, oldest
+  first, without waiting: `{:verdict, job, check}` and `{:superseded, job}`.
+  """
+  @spec arrived() :: [{:verdict, map(), map()} | {:superseded, map()}]
+  def arrived(acc \\ []) do
+    receive do
+      {:task_gate, job, check} -> arrived([{:verdict, job, check} | settle(acc, job)])
+      {:task_gate_superseded, job} -> arrived([{:superseded, job} | settle(acc, job)])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  defp settle(acc, job) do
+    Process.put(@pending, Map.delete(pending(), job.id))
+    acc
+  end
+
+  @doc "Stops the worker and its running gate; pending jobs are forgotten."
+  @spec stop() :: :ok
+  def stop do
+    case Process.delete(@worker) do
+      pid when is_pid(pid) -> send(pid, :stop)
+      _ -> :ok
+    end
+
+    Process.delete(@pending)
+    :ok
+  end
+
+  defp worker do
+    case Process.get(@worker) do
+      pid when is_pid(pid) ->
+        if Process.alive?(pid), do: pid, else: start()
+
+      _ ->
+        start()
+    end
+  end
+
+  defp start do
+    owner = self()
+
+    pid =
+      spawn(fn ->
+        Process.monitor(owner)
+        serve(%{owner: owner, running: nil, queue: []})
+      end)
+
+    Process.put(@worker, pid)
+    pid
+  end
+
+  defp serve(s) do
+    receive do
+      {:job, job, fun} ->
+        {dropped, queue} = Enum.split_with(s.queue, fn {j, _} -> j.change == job.change end)
+        for {j, _} <- dropped, do: send(s.owner, {:task_gate_superseded, j})
+        serve(next(%{s | queue: queue ++ [{job, fun}]}))
+
+      {:DOWN, _ref, :process, pid, _reason} when pid == s.owner ->
+        halt(s)
+
+      {:DOWN, ref, :process, _pid, reason} ->
+        case s.running do
+          {_pid, ^ref, job} ->
+            if reason != :normal, do: send(s.owner, {:task_gate, job, crashed(reason)})
+            serve(next(%{s | running: nil}))
+
+          _ ->
+            serve(s)
+        end
+
+      :stop ->
+        halt(s)
+    end
+  end
+
+  defp next(%{running: nil, queue: [{job, fun} | rest]} = s) do
+    owner = s.owner
+    {pid, ref} = spawn_monitor(fn -> send(owner, {:task_gate, job, fun.()}) end)
+    %{s | running: {pid, ref, job}, queue: rest}
+  end
+
+  defp next(s), do: s
+
+  defp halt(%{running: {pid, _ref, job}}) do
+    Process.exit(pid, :kill)
+
+    with {exe, unit, _slice} <- job[:scope],
+         ctl when is_binary(ctl) <- exe |> Path.dirname() |> Path.join("systemctl") do
+      System.cmd(ctl, ["--user", "stop", unit <> ".scope"], stderr_to_stdout: true)
+    end
+
+    :ok
+  end
+
+  defp halt(_s), do: :ok
+
+  defp crashed(reason) do
+    %{
+      passed: false,
+      gaming: false,
+      findings: [],
+      failing: [],
+      environment: :task_gate_crashed,
+      tree: nil,
+      log: nil,
+      reason: inspect(reason, limit: 5)
+    }
+  end
+end

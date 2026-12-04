@@ -36,7 +36,7 @@ defmodule Lagrange.Loop.HandoffTest do
   end
 
   @tag scenario: "coding-loop/FR-033/S2"
-  test "a red tree's findings open the first prompt and the commit waits for a green tree",
+  test "a red tree's findings reach the repair prompt and the commit waits for a green tree",
        %{dir: dir} do
     body = apart([{"1.1", "a"}, {"1.2", "b"}]) |> String.replace("- [ ] 1.1", "- [x] 1.1")
     root = repo!(dir, %{"c" => %{tasks: body}}, files: %{"lib/old.ex" => "RED"})
@@ -47,8 +47,8 @@ defmodule Lagrange.Loop.HandoffTest do
         %{write: %{"lib/old.ex" => "old"}}
       ])
 
-    [first, _repair] = ScriptedAgent.requests(script)
-    assert first.prompt =~ "lib/old.ex:1 RED marker"
+    [_first, repair] = ScriptedAgent.requests(script)
+    assert repair.prompt =~ "lib/old.ex:1 RED marker"
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
     assert subjects(root, branch) == ["C 1.2"]
     assert git!(root, ["show", "#{branch}:lib/old.ex"]) == "old"

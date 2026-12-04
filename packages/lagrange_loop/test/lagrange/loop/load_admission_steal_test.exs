@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.LoadAdmissionStealTest do
-  # protects: coding-loop/FR-523 the load bound of a new coder turn reads the
-  # one-minute load net of the CPU time stolen by the hypervisor since the
-  # previous reading (0 with no steal column), against the machine's cores.
+  # protects: coding-loop/FR-523 steal is the stolen share of the CPU time
+  # between two readings (0 with no steal column), and neither the load nor
+  # the stolen time holds a new coder turn.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Accounts, HostProfile, Status, TurnSlots}
@@ -63,29 +63,17 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     end)
   end
 
-  defp waited_two_reads(turn) do
-    assert_receive :load_read, 5_000
-    send(turn.pid, :tick)
-    assert_receive :load_read, 5_000
-  end
-
   @tag scenario: "coding-loop/FR-523/S1"
   test "coding-loop/FR-523/S1 stolen time does not hold a turn", %{dir: dir} do
     profile = profile!(dir)
     TurnSlots.take(HostProfile.turns_dir(profile), nil)
-    {agent, reader} = reading!(%{load: 30.0, cores: 16, proof: false, steal: 0.4})
+    {_agent, reader} = reading!(%{load: 30.0, cores: 16, proof: false, steal: 0.4})
 
     turn = start(profile, dir, reader)
-    waited_two_reads(turn)
-
-    refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: load 18 over 16"
-
-    Agent.update(agent, &%{&1 | steal: 0.5})
-    send(turn.pid, :tick)
 
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
+    refute Status.report(dir) =~ "waiting: load"
   end
 
   @tag scenario: "coding-loop/FR-523/S1"
@@ -117,10 +105,9 @@ defmodule Lagrange.Loop.LoadAdmissionStealTest do
     {_agent, reader} = reading!(%{load: 13.0, cores: 4, proof: false, steal: 0.0})
 
     turn = start(profile, dir, reader)
-    waited_two_reads(turn)
 
-    refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: load 13 over 4 cores"
-    Task.shutdown(turn, :brutal_kill)
+    assert_receive :turn_started, 5_000
+    assert {:ok, _} = Task.await(turn, 5_000)
+    refute Status.report(dir) =~ "waiting: load"
   end
 end

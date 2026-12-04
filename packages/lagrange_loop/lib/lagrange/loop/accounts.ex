@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Accounts do
   @moduledoc """
   The pool of agent CLI accounts every loop reading one host profile
   spreads its turns over (`coding-loop/FR-240`). A turn starts while the
-  servers have room (`Lagrange.Loop.LoadAdmission`), whatever the number of
+  machine has room (`Lagrange.Loop.LoadAdmission`), whatever the number of
   accounts (`coding-loop/FR-1923`), on the signed-in unheld account with the
   fewest running turns, a resumed session as a new one, since every account
   reads the host's one session store (`coding-loop/FR-1910`); no account caps
@@ -132,9 +132,9 @@ defmodule Lagrange.Loop.Accounts do
   `:waiting`, called once when a turn waits for a slot. A slot wait ends
   after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
   :turn_slot, ms}` and the process exits 75 (`coding-loop/FR-012`).
-  A turn also waits while the servers have no room
-  (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`,
-  `:ci_reader` and `:root` go to `Lagrange.Loop.Room.check/1`. `:notify`
+  A turn also waits while the machine has no room
+  (`Lagrange.Loop.LoadAdmission`), outside the slot wait; `:load_reader`
+  goes to `Lagrange.Loop.Room.check/1`. `:notify`
   is told `{:load_waiting, reason}` when that wait starts and each 30
   minutes of it (`coding-loop/FR-884`); past `:load_wait` seconds (7200)
   it is told `{:ran_out, :load, ms}` and the turn answers

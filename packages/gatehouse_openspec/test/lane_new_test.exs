@@ -82,6 +82,25 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
     refute File.exists?(Path.join(shared, "fetched.lock"))
   end
 
+  @tag subject: "testing/FR-1109/package-builds"
+  test "each package's deps and _build the lane holds are cloned with the root's", ctx do
+    put(ctx.main, "packages/pkg/_build/test/lib/pkg/ebin/pkg.app", "pkg built")
+    put(ctx.main, "packages/pkg/deps/dep_y/marker", "y")
+    put(ctx.main, "packages/gone/_build/test/marker", "gone built")
+    put(ctx.wt, "packages/pkg/mix.exs", "")
+    put(ctx.wt, "packages/pkg/_build/test/stale", "stale")
+
+    assert :ok = LaneNew.clone_in(ctx.main, ctx.wt)
+
+    assert File.read!(Path.join(ctx.wt, "_build/test/marker")) == "built"
+    assert File.read!(Path.join(ctx.wt, "deps/dep_x/marker")) == "x"
+    pkg = Path.join(ctx.wt, "packages/pkg")
+    assert File.read!(Path.join(pkg, "_build/test/lib/pkg/ebin/pkg.app")) == "pkg built"
+    assert File.read!(Path.join(pkg, "deps/dep_y/marker")) == "y"
+    refute File.exists?(Path.join(pkg, "_build/test/stale"))
+    refute File.exists?(Path.join(ctx.wt, "packages/gone"))
+  end
+
   defp with_assets(ctx) do
     put(ctx.main, "assets/package-lock.json", "{}\n")
     commit(ctx.main, "assets")

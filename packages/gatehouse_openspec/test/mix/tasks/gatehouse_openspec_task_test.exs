@@ -53,6 +53,46 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskTest do
     assert_raise Mix.Error, ~r/no task 9.9/, fn -> Task.run(["c", "9.9"]) end
   end
 
+  test "--record runs task_ledger's record check on the task as if it were ticked", %{
+    tmp_dir: dir
+  } do
+    Gatehouse.OpenSpec.TreeFixture.config(dir, tick_requires: ["Fault-injection:", "Caught-by:"])
+    Gatehouse.OpenSpec.TreeFixture.put(dir, "lib/b.ex", "")
+
+    assert catch_exit(Task.run(["c", "2.2", "--record"])) == {:shutdown, 1}
+    assert_received {:mix_shell, :error, [text]}
+
+    assert text =~
+             "openspec/changes/c/tasks.md: task 2.2 is ticked without a `Fault-injection:` line"
+
+    assert text =~ "task 2.2 is ticked without a `Caught-by:` line"
+    assert text =~ "`Fault-injection: <path>[:<line>] -- <what>`"
+
+    recorded =
+      String.replace(
+        @tasks,
+        "- [ ] 2.2 Write the docs in `README.md`.\n",
+        "- [ ] 2.2 Write the docs in `README.md`.\n" <>
+          "  Fault-injection: lib/b.ex:1 -- drop the writer\n" <>
+          "  Caught-by: lib/b.ex -- the writer test fails\n"
+      )
+
+    File.write!(Path.join(dir, "openspec/changes/c/tasks.md"), recorded)
+    Task.run(["c", "2.2", "--record"])
+
+    assert_received {:mix_shell, :info,
+                     ["task_ledger: task 2.2 of openspec/changes/c/tasks.md passes once ticked"]}
+
+    File.write!(
+      Path.join(dir, "openspec/changes/c/tasks.md"),
+      String.replace(recorded, "lib/b.ex -- the writer", "lib/gone.ex -- the writer")
+    )
+
+    assert catch_exit(Task.run(["c", "2.2", "--record"])) == {:shutdown, 1}
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "has a `Caught-by:` note that does not read"
+  end
+
   test "paths skip requirement ids and keep each path once" do
     assert Tasks.paths("`lib/a.ex`, `coding-loop/FR-1/S1`, `lib/a.ex` and `mix.exs`") ==
              ["lib/a.ex", "mix.exs"]

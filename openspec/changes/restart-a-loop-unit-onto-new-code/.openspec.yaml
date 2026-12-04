@@ -6,3 +6,4 @@ depends_on: []
 blast_radius: contained
 autonomy: unattended
 stream: runtime
+priority: 1

@@ -6,6 +6,8 @@ defmodule Lagrange.Loop.Worktree do
   """
   @moduledoc tier: :internal
 
+  require Logger
+
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Gatehouse.OpenSpec.WorktreeReady
@@ -53,7 +55,9 @@ defmodule Lagrange.Loop.Worktree do
 
   @doc """
   Adds a worktree at `path` on the existing `branch`, prepared as `create/5`
-  prepares one; with `slots:` a slot of that pool, `{:ok, slot}`.
+  prepares one; with `slots:` a slot of that pool, `{:ok, slot}`. With
+  `warm:` (the warm store) and no pool, the worktree is first seeded from
+  the seed of its lock key when that is whole, as `warm/3` seeds a slot.
   """
   @spec checkout(Path.t(), Path.t(), String.t(), keyword()) ::
           :ok | {:ok, Path.t()} | {:error, term()}
@@ -70,13 +74,23 @@ defmodule Lagrange.Loop.Worktree do
 
   defp placed(repo, path, opts) do
     LaneNew.node_modules(repo, path)
+    source = seeded(path, opts[:warm])
 
     if Keyword.get(opts, :prepare, true) do
-      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), root: repo, source: "cold")),
+      prep = [root: repo, source: source, offline: source == "seed"]
+
+      with :ok <- prepare(path, Keyword.merge(prep_opts(opts), prep)),
            do: ready(path, opts)
     else
       :ok
     end
+  end
+
+  defp seeded(_path, nil), do: "cold"
+
+  defp seeded(path, warm) do
+    key = Warm.key_of_dir(path)
+    if key && Warm.seed_slot(warm, key, path) == :hit, do: "seed", else: "cold"
   end
 
   defp ready(path, opts) do
@@ -237,7 +251,10 @@ defmodule Lagrange.Loop.Worktree do
 
   With `offline: true` (the seed of the checkout's lock key is there,
   `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
-  fails, once more with the network. With `:root` the preparation records a
+  fails, once more with the network. A failed `deps.get` with a git
+  dependency of `mix.lock` whose checkout under `deps/` is no git directory
+  removes that checkout and runs once more, naming it when that fails too
+  (`coding-loop/FR-1599`). With `:root` the preparation records a
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
@@ -283,21 +300,87 @@ defmodule Lagrange.Loop.Worktree do
 
   @env [{"MIX_ENV", "test"}]
 
-  defp step(run, path, ["deps.get"] = args, true) do
+  defp step(run, path, ["deps.get"] = args, offline) do
+    case fetch(run, path, args, offline) do
+      {{_, 0}, _} = done -> done
+      {failed, f} -> {mend(run, path, args, failed), f}
+    end
+  end
+
+  defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
+
+  defp fetch(run, path, args, true) do
     case run.(["mix" | args], path, @env ++ [{"HEX_OFFLINE", "1"}]) do
       {_, 0} = done -> {done, :hit}
       _ -> {run.(["mix" | args], path, @env), :miss}
     end
   end
 
-  defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
+  defp fetch(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
 
-  @doc "Commits everything the worktree holds as the runner (`coding-loop/FR-007`); the new commit's sha."
-  @spec commit(Path.t(), String.t()) :: {:ok, String.t()} | {:error, term()}
-  def commit(path, message) do
+  # `coding-loop/FR-1599`: a git dependency whose checkout under `deps/` is no
+  # git directory (a copy cut short) is removed and fetched once more.
+  defp mend(run, path, args, failed) do
+    case broken_git_deps(path) do
+      [] ->
+        failed
+
+      names ->
+        Enum.each(names, &File.rm_rf!(Path.join([path, "deps", &1])))
+        listed = Enum.join(names, ", ")
+
+        Logger.warning(
+          "prepare #{path}: removed deps/ checkouts that are no git directory: #{listed}"
+        )
+
+        case run.(["mix" | args], path, @env) do
+          {_, 0} = done ->
+            done
+
+          {out, status} ->
+            {"deps.get failed again after removing the checkouts of #{listed} under deps/, " <>
+               "which were no git directories:\n" <> out, status}
+        end
+    end
+  end
+
+  defp broken_git_deps(path) do
+    case File.read(Path.join(path, "mix.lock")) do
+      {:ok, lock} ->
+        for [_, name] <- Regex.scan(~r/"([^"]+)": \{:git, /, lock),
+            dir = Path.join([path, "deps", name]),
+            File.dir?(dir),
+            not git_dir?(dir),
+            do: name
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp git_dir?(dir) do
+    git = Gatehouse.Executable.command("git")
+
+    match?(
+      {_, 0},
+      System.cmd(git, ["--git-dir=" <> Path.join(dir, ".git"), "rev-parse", "--git-dir"],
+        stderr_to_stdout: true
+      )
+    )
+  end
+
+  @doc """
+  Commits everything the worktree holds as the runner (`coding-loop/FR-007`),
+  with `env` added to the runner's environment; the new commit's sha.
+  """
+  @spec commit(Path.t(), String.t(), [{String.t(), String.t()}]) ::
+          {:ok, String.t()} | {:error, term()}
+  def commit(path, message, env \\ []) do
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, _} <-
-           Git.run(path, ["commit", "-q", "--allow-empty", "-m", message], env: Git.runner_env()) do
+           Git.run(path, ["commit", "-q", "--allow-empty", "-m", message],
+             env: Git.runner_env() ++ env
+           ) do
       Git.run(path, ["rev-parse", "HEAD"])
     end
   end
@@ -320,12 +403,14 @@ defmodule Lagrange.Loop.Worktree do
   are the given subjects: `note:` the closing note's (`coding-loop/FR-237`),
   `subject:` a person's answer to a refused commit (`coding-loop/FR-606`).
   A marker or note subject outside printable ASCII is dropped for the next
-  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped.
+  (`coding-loop/FR-607`); `{:ok, sha, dropped}` names those dropped. `env:`
+  adds to the runner's environment.
   """
   @spec commit_task(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, String.t(), [String.t()]} | {:error, term()}
   def commit_task(path, change, task, subjects) do
-    opts = [env: Git.runner_env(), ascii: true] ++ Keyword.take(subjects, [:note, :subject])
+    env = Git.runner_env() ++ Keyword.get(subjects, :env, [])
+    opts = [env: env, ascii: true] ++ Keyword.take(subjects, [:note, :subject])
 
     with {:ok, _} <- Git.run(path, ["add", "-A"]),
          {:ok, sha, dropped} <- TaskCommit.commit(path, change, task, [], opts),

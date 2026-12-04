@@ -110,7 +110,8 @@ defmodule Lagrange.Loop.Gate do
   and nothing runs here instead. `:log_dir` and `:run` place the output
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
-  slice (`deployment/FR-349`), out of the caller's own unit. A local run of a
+  slice (`deployment/FR-349`), out of the caller's own unit; `{systemd_run, unit,
+  slice}` runs it in `slice`. A local run of a
   gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
   the build lock held runs on a private build (`coding-loop/FR-450`,
   `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
@@ -663,6 +664,11 @@ defmodule Lagrange.Loop.Gate do
   defp scoped(argv, nil, {systemd_run, unit}) when is_binary(systemd_run) do
     [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
       ["--slice=" <> Lagrange.Loop.Limits.slice(), "--unit=" <> unit, "--" | argv]
+  end
+
+  defp scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
+    [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
+      ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
   end
 
   defp scoped(argv, _host, _scope), do: argv

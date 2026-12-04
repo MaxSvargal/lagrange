@@ -5,4 +5,4 @@ level: process
 depends_on: [read-the-stewards-standing-grants-from-one-table, hold-work-only-for-its-own-cause-and-say-so]
 blast_radius: local
 origin: agent
-priority: 26
+priority: 1

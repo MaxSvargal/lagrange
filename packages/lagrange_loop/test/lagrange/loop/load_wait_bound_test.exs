@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.LoadWaitBoundTest do
-  # protects: a turn held by the load bound records a turn_waiting event when the wait
+  # protects: a turn held by swap growth records a turn_waiting event when the wait
   # starts and each half hour (coding-loop/FR-884), and past load_wait ends its run
   # waiting on the load hold with no ask; the watch starts it again once the hold
   # lifts (coding-loop/FR-885).
@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.LoadWaitBoundTest do
   alias Lagrange.Loop.{Blocked, HostProfile, Inbox}
   alias Lagrange.Loop.Store.TaskRun
 
-  @over %{load: 44.0, cores: 32, steal: 0.0, swapped: 0}
+  @over %{load: 44.0, cores: 32, steal: 0.0, swapped: 7}
 
   defp profile!(dir) do
     path = Path.join(dir, "loop_host.exs")
@@ -18,15 +18,14 @@ defmodule Lagrange.Loop.LoadWaitBoundTest do
   end
 
   # A clock that moves only when a waiter sleeps, by the time it sleeps, under a
-  # load reader that stays over the bound.
+  # reading whose swap keeps growing.
   defp waits do
     {:ok, clock} = Agent.start_link(fn -> 0 end)
 
     [
       clock: fn -> Agent.get(clock, & &1) end,
       sleep: fn ms -> Agent.update(clock, &(&1 + ms)) end,
-      load_reader: fn -> @over end,
-      ci_reader: fn -> [] end
+      load_reader: fn -> @over end
     ]
   end
 
@@ -53,7 +52,7 @@ defmodule Lagrange.Loop.LoadWaitBoundTest do
 
     waiting = load_waiting(loop)
     assert length(waiting) == 3
-    assert Enum.all?(waiting, &(&1.data["reason"] =~ "waiting: load 44 over 32 cores"))
+    assert Enum.all?(waiting, &(&1.data["reason"] =~ "waiting: 7 pages swapped out in 1 s"))
   end
 
   @tag scenario: "coding-loop/FR-885/S1"
