@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.Inbox do
   notices, planned drafts waiting for approval, and the approved changes
   the watch leaves waiting with their reason. `digest/4` builds the idle
   report once per base commit (`coding-loop/FR-025`), and `notify/3` runs
-  the product's `on_wait` command (`coding-loop/FR-010`). `withdraw/2`
+  the product's `on_wait` command (`coding-loop/FR-010`). `withdraw/3`
   ends the asks of tasks the picker now skips (`coding-loop/FR-248`).
   `wait/4` blocks until a new item opens, keeping the wait marker the
   `Stop` hook reads (`coding-loop/FR-756`).
@@ -396,15 +396,17 @@ defmodule Lagrange.Loop.Inbox do
   Withdraws each waiting run of `root` whose task, read under `tree`, the
   picker now skips (`coding-loop/FR-248`): the run ends with the ask
   `withdrawn: REASON` and a `skipped` event records the reason. The
-  withdrawn runs.
+  withdrawn runs. `:defined` is `tree`'s Mix tasks, passed to
+  `Lagrange.Loop.Tasks.pick/3` (`coding-loop/FR-417`).
   """
-  @spec withdraw(Path.t(), Path.t()) :: [struct()]
-  def withdraw(root, tree) do
+  @spec withdraw(Path.t(), Path.t(), keyword()) :: [struct()]
+  def withdraw(root, tree, opts \\ []) do
     {stale, runs} = superseded(root)
+    pick = Keyword.take(opts, [:defined])
 
     stale ++
       for run <- runs,
-          {task, reason} <- elem(Tasks.pick(tree, run.change), 1),
+          {task, reason} <- elem(Tasks.pick(tree, run.change, pick), 1),
           task.id == run.task,
           do: withdrawn(root, run, reason)
   end
@@ -494,7 +496,7 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   Withdraws the other waiting runs of `run`'s group (`coding-loop/FR-313`):
   its change and task with an ask of the shape of `ask`, each ending as
-  `withdraw/2` ends a run, with the reason `answered through RUN`. The
+  `withdraw/3` ends a run, with the reason `answered through RUN`. The
   withdrawn runs.
   """
   @spec withdraw_group(Path.t(), struct(), String.t() | nil) :: [struct()]
@@ -509,7 +511,7 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
-  Withdraws the waiting `run` as `withdraw/2` ends a run, with `reason`
+  Withdraws the waiting `run` as `withdraw/3` ends a run, with `reason`
   (`coding-loop/FR-524`). The withdrawn run.
   """
   @spec withdraw_run(Path.t(), struct(), String.t()) :: struct()

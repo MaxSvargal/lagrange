@@ -180,7 +180,10 @@ defmodule Lagrange.Loop.Watch do
     Reap.reap(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
-    {_, withdraw_ms} = timed(clock, fn -> Inbox.withdraw(root, view) end)
+
+    {_, withdraw_ms} =
+      timed(clock, fn -> Inbox.withdraw(root, view, defined: defined(view, commit)) end)
+
     Lagrange.Loop.Settle.tick(root, commit, config, now: opts[:settle_now])
     Inbox.withdraw_done(root, commit)
     Inbox.close_ended(root)
@@ -1361,6 +1364,21 @@ defmodule Lagrange.Loop.Watch do
     end
 
     dir
+  end
+
+  # coding-loop/FR-417: one reading of the view's Mix tasks per commit.
+  defp defined(view, commit) do
+    key = {__MODULE__, :defined}
+
+    case :persistent_term.get(key, nil) do
+      {^view, ^commit, defined} ->
+        defined
+
+      _ ->
+        defined = Gatehouse.OpenSpec.Ready.defined(view)
+        :persistent_term.put(key, {view, commit, defined})
+        defined
+    end
   end
 
   defp claim(root, change),
