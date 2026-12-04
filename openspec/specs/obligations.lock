@@ -2462,10 +2462,12 @@ operators/FR-019	ee325e07d090
 	operators/FR-019/S1	d483f2104a04
 	operators/FR-019/S2	d8f0a7ff2c34
 	operators/FR-019/S3	864e056c4650
-operators/FR-020	aa87953232be
+operators/FR-020	4790247f3ee9
 	operators/FR-020/S1	3a46e5702c4d
 	operators/FR-020/S2	df6d43826444
 	operators/FR-020/S3	eaf82beb3fe6
+	operators/FR-020/S4	4cd7439cb4f1
+	operators/FR-020/S5	c565c9ad15a7
 platform/FR-001	56723e01e67c
 	platform/FR-001/S1	b20bc76ca9c1
 	platform/FR-001/S2	0882225a1fa5
