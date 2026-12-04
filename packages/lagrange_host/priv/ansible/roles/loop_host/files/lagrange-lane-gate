@@ -105,7 +105,7 @@
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
 #   cores less the one-minute load, are fewer than the floor (LANE_GATE_FLOOR, or for a light gate of class land
-#   LANE_GATE_LAND_FLOOR, default 2, at most LANE_GATE_FLOOR, deployment/FR-2022), named in the line, or, for a prepush or a step, the five-minute load is at or
+#   LANE_GATE_LAND_FLOOR, default 2, at most LANE_GATE_FLOOR, deployment/FR-2027), named in the line, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores, and the claim has no --wait (testing/FR-1348,
 #   deployment/FR-449), or, for a precommit while another seat is held, a heavy run of this account's queues is aged (`aged.json` refreshed within
 #   60 s, testing/FR-1408) and is named (deployment/FR-449), or, for a prepush or a step on a repository with more than
@@ -444,7 +444,7 @@ floor="${LANE_GATE_FLOOR:-4}"
 land_floor="${LANE_GATE_LAND_FLOOR:-2}"
 case "$land_floor" in '' | *[!0-9]*) land_floor="$floor" ;; esac
 [ "$land_floor" -le "$floor" ] 2>/dev/null || land_floor="$floor"
-# The idle core floor of a light gate of CLASS and the setting it comes from (deployment/FR-2022).
+# The idle core floor of a light gate of CLASS and the setting it comes from (deployment/FR-2027).
 floor_of() { if [ "$1" = land ]; then printf '%s LANE_GATE_LAND_FLOOR' "$land_floor"; else printf '%s LANE_GATE_FLOOR' "$floor"; fi; }
 poll="${LANE_GATE_POLL_S:-5}"
 case "$poll" in '' | *[!0-9]* | 0) die "LANE_GATE_POLL_S=$poll is not a whole number of seconds over 0" ;; esac
@@ -950,7 +950,7 @@ release_claim() {
 }
 
 # `seats` (coding-loop/FR-1920), read only: one line, how many seats of REPO a light run could take now, each with
-# no lock and the idle cores at or over the floor of its class (deployment/FR-2022).
+# no lock and the idle cores at or over the floor of its class (deployment/FR-2027).
 if [ "$gate" = seats ]; then
   free=0
   for n in $(seq 1 "$seats"); do [ -d "$(seat_lock "$n")" ] || free=$((free + 1)); done
@@ -1273,7 +1273,7 @@ over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }
 
 # Why a claim of GATE cannot take a seat of REPO now, empty when it can: heavy gates leave one seat to light runs
 # (deployment/FR-527, stale heavy holders freed before the count refuses), every seat held (stale holders freed
-# first), the load ceiling of a heavy gate, the idle core floor of a light one's CLASS (deployment/FR-2022), and the aged
+# first), the load ceiling of a heavy gate, the idle core floor of a light one's CLASS (deployment/FR-2027), and the aged
 # heavy run a precommit yields to while another seat is held (testing/FR-1348, deployment/FR-449).
 refusal() {
   local g="$1" held n free="" min name

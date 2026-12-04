@@ -18,7 +18,7 @@ the read-only `seats` line (`coding-loop/FR-1920`).
 
 ## What Changes
 
-- **`deployment/FR-2022`: a landing gate's own idle floor.** A light gate of `--class land` (`coding-loop/FR-1970`),
+- **`deployment/FR-2027`: a landing gate's own idle floor.** A light gate of `--class land` (`coding-loop/FR-1970`),
   urgent or not, may start while the idle cores are at or over `LANE_GATE_LAND_FLOOR`, default 2 and never above
   `LANE_GATE_FLOOR`; every other light gate keeps `LANE_GATE_FLOOR`. The refusal names the floor that refused, by its
   setting's name. `seats --class land` counts with the landing floor; `seats` alone keeps its line and its floor.
@@ -37,7 +37,7 @@ the read-only `seats` line (`coding-loop/FR-1920`).
 
 ## Consumers
 
-- Every product whose landing sends its fast tier to a check host with `--class land`, through `lagrange-mix` and the
+- Every product whose landing sends its fast tier to a check host with `--class land`, through `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix` and the
   land queue (`coding-loop/FR-1970`): its fast check starts on a busy host instead of falling back to a full precommit.
   - Cost: none; the env file gains one line at the next converge.
   - Escape hatch: `lagrange_loop_lane_gate_land_floor` set to the floor gives a landing the old floor.

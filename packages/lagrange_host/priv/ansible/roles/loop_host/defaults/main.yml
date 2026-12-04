@@ -160,7 +160,7 @@ lagrange_loop_rehearse_dir: "~/rehearse"
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
-# The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2022).
+# The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).

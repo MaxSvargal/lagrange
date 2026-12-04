@@ -5,7 +5,7 @@
 # or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue;
 # deployment/FR-527/S1 and S2, heavy gates leave one lane-gate seat to light runs, which may hold every seat;
 # testing/FR-1476/S1 and S2, a precommit-step runs light outside the heavy queue and a step inside it;
-# deployment/FR-2022/S1 to S3, a light gate of class land starts on LANE_GATE_LAND_FLOOR, at most LANE_GATE_FLOOR,
+# deployment/FR-2027/S1 to S3, a light gate of class land starts on LANE_GATE_LAND_FLOOR, at most LANE_GATE_FLOOR,
 # while other light gates keep LANE_GATE_FLOOR and a heavy gate of class land keeps its ceiling
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
@@ -672,8 +672,8 @@ exit 0
 
   defp started?(dir), do: Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /))
 
-  describe "deployment/FR-2022/S1" do
-    @describetag scenario: "deployment/FR-2022/S1"
+  describe "deployment/FR-2027/S1" do
+    @describetag scenario: "deployment/FR-2027/S1"
 
     test "a landing's precommit runs on 3 idle cores and another light gate is refused", %{
       tmp_dir: dir
@@ -714,8 +714,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-2022/S2" do
-    @describetag scenario: "deployment/FR-2022/S2"
+  describe "deployment/FR-2027/S2" do
+    @describetag scenario: "deployment/FR-2027/S2"
 
     test "a landing's prepush at the load ceiling is refused as before", %{tmp_dir: dir} do
       %{bundle: bundle} = lane_bundle(dir)
@@ -729,8 +729,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-2022/S3" do
-    @describetag scenario: "deployment/FR-2022/S3"
+  describe "deployment/FR-2027/S3" do
+    @describetag scenario: "deployment/FR-2027/S3"
 
     test "a landing floor above the floor counts as the floor", %{tmp_dir: dir} do
       %{bundle: bundle, tree: tree} = lane_bundle(dir)
