@@ -237,13 +237,6 @@
   heavy_run: [docker_free_floor: 3_000_000_000],
   # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348).
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],
-  # The hand-back's heavy tiers run on the loop host (testing/FR-1211);
-  # delete this to run the whole prepush gate on this machine again.
-  handback: [host: "check", path: "/home/loop/prepush/lagrange", remote: "server"],
-  # The commit gate and `lagrange-ci` run on the check host first and fall
-  # back here when it is unreachable or busy past the bound (testing/FR-1456,
-  # testing/FR-1457); GATEHOUSE_LOCAL_ONLY=1 keeps a run here.
-  ci: [first: true, seats: [check: [host: "check"]]],
   # The next train (coding-loop/FR-849): forms once the newest entry settled or the oldest waited, at most 3 lanes.
   # The lander proves a queued lane on the check host's seats (coding-loop/FR-682).
   land: [proof: :remote, settle_s: 300, max_wait_s: 1200, max_lanes: 3],
