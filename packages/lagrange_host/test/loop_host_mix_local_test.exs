@@ -160,15 +160,19 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
   defp log(dir), do: File.read!(Path.join(dir, "stub.log"))
 
   @tag scenario: "deployment/FR-2022/S1"
-  test "a busy light gate runs at once in the warm checkout here, niced, and records host local", %{
-    tmp_dir: dir,
-    work: work,
-    warm: warm
-  } do
+  test "a busy light gate runs at once in the warm checkout here, niced, and records host local",
+       %{
+         tmp_dir: dir,
+         work: work,
+         warm: warm
+       } do
     head = git(dir, ["-C", warm, "rev-parse", "HEAD"])
     {out, 0} = mix(dir, ["gaterun", "tree1"], [])
 
-    assert out =~ "every seat of demo on gate@seat is busy; the light run goes to the warm checkout", out
+    assert out =~
+             "every seat of demo on gate@seat is busy; the light run goes to the warm checkout",
+           out
+
     refute out =~ "waits for the first free seat"
     refute out =~ "build:fallback:130"
     assert log(dir) =~ "warm mix gaterun tree1 in demo nice 19 run local only 1\n"

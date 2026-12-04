@@ -458,6 +458,7 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     record = Path.join(work, ".git/gatehouse/verdicts.jsonl")
     assert File.exists?(record), out
+
     assert File.read!(record) ==
              ~s({"gate":"precommit","status":"passed","tree":"#{tree}","host":"gate@seat"}\n)
   end
