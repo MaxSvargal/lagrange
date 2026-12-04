@@ -111,6 +111,7 @@
   changed_when: false
   failed_when: false
   check_mode: false
+  tags: [lane_gate]
 
 - name: A mirror with no branch yet draws a warning naming the push that fills it
   ansible.builtin.debug:

@@ -162,6 +162,9 @@ lagrange_loop_lane_gate_seats: 2
 lagrange_loop_lane_gate_floor: 4
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
+# The free seats a lane run leaves to landings, runs of `--class land` or `main`; at most the seats less one
+# (coding-loop/FR-1970).
+lagrange_loop_lane_gate_land_seats: 1
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:

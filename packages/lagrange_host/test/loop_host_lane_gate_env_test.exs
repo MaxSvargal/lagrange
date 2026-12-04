@@ -2,7 +2,9 @@
 # `lagrange-lane-gate REPO` passes each of it to the run's unit, so the gate there picks the same database or
 # toolchain as the loop checkout's runs; the heavy-queue answer `heavy seat` reads the same env, so its report names
 # the heavy seats the host runs (deployment/FR-458, testing/FR-1347); every lane-gate row's settings carry
-# GATEHOUSE_DB_CONNECTIONS, the seat's share of the loop cluster, and the gate unit has it (deployment/FR-581)
+# GATEHOUSE_DB_CONNECTIONS, the seat's share of the loop cluster, and the gate unit has it (deployment/FR-581);
+# a converge under `--tags lane_gate` rewrites the lane-gate entry and settings, LANE_GATE_LAND_SEATS among them,
+# and leaves the account's other files alone
 defmodule LagrangeHost.LoopHostLaneGateEnvTest do
   use ExUnit.Case, async: true
 
@@ -54,7 +56,12 @@ exit 0
   # (the cluster's figures and the loop database's limit) are the play's.
   @databases Path.join(LagrangeHost.package_roles(), "databases/defaults/main.yml")
 
-  defp converge(dir, vars \\ %{}) do
+  defp converge(
+         dir,
+         vars \\ %{},
+         files \\ ~w(accounts_exist.yml mirrors.yml checkouts.yml),
+         args \\ []
+       ) do
     bin = write_bins(dir, @bins)
 
     play(
@@ -78,8 +85,9 @@ exit 0
         "lagrange_loop_owner" => %{"name" => "dev1"}
       })
       |> Map.merge(vars),
-      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
-      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
+      files,
+      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}],
+      args
     )
   end
 
@@ -161,6 +169,25 @@ exit 0
     File.write!(Path.join(dir, "log"), "")
     assert {out, 0} = entry(dir, bundle(dir))
     assert File.read!(Path.join(dir, "log")) =~ "mix precommit pg=container runs=3 db=66", out
+  end
+
+  test "a converge under --tags lane_gate rewrites the entry and its settings and nothing else",
+       %{tmp_dir: dir, first_converge: first} do
+    assert settings(dir, "demo") =~ ~r/^LANE_GATE_LAND_SEATS=1$/m, first
+    profile = Path.join(home(dir), ".config/lagrange/loop_host.exs")
+    assert File.exists?(profile), first
+    File.rm!(profile)
+    entry = Path.join(dir, "bin/lagrange-lane-gate")
+    File.write!(entry, "#!/bin/sh\n")
+
+    files = Enum.map(~w(accounts_exist.yml mirrors.yml checkouts.yml), &{&1, :imported})
+
+    {out, 0} =
+      converge(dir, %{"lagrange_loop_lane_gate_land_seats" => 0}, files, ~w(--tags lane_gate))
+
+    assert settings(dir, "demo") =~ ~r/^LANE_GATE_LAND_SEATS=0$/m, out
+    assert File.read!(entry) =~ "LANE_GATE_LAND_SEATS", out
+    refute File.exists?(profile), out
   end
 
   # A second lane-gate row with a mirror of its own, converged in `dir`.
