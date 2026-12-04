@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosting
+origin: agent
+metric: generated_host_file_lint_findings_in_products lower

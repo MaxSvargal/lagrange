@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-1945/S1
+    test: test/generated_host_lint_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1945/S2
+    test: test/generated_host_lint_test.exs
+    app: lagrange_host
