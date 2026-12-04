@@ -192,7 +192,9 @@ defmodule Gatehouse.OpenSpec.Ready do
   defp git_grep(root, file, pattern) do
     with true <- File.dir?(root),
          {out, status} <-
-           System.cmd("git", ["grep", "--untracked", "-h", "-o", "-E", pattern, "--", file],
+           System.cmd(
+             Gatehouse.Config.override(:git) || "git",
+             ["grep", "--untracked", "-h", "-o", "-E", pattern, "--", file],
              cd: root,
              stderr_to_stdout: true
            ) do

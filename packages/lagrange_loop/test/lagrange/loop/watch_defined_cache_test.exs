@@ -1,7 +1,6 @@
 # protects: coding-loop/FR-417 the watch reads its view's Mix tasks once per commit, a lane worktree on every pick
 defmodule Lagrange.Loop.WatchDefinedCacheTest do
-  # Not async: the counting `git` goes first on the process-wide PATH.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Store.TaskRun
   alias Lagrange.Loop.Tasks
@@ -31,9 +30,7 @@ defmodule Lagrange.Loop.WatchDefinedCacheTest do
     )
 
     File.chmod!(Path.join(bin, "git"), 0o755)
-    path = System.get_env("PATH")
-    System.put_env("PATH", bin <> ":" <> path)
-    on_exit(fn -> System.put_env("PATH", path) end)
+    Gatehouse.Config.put_scoped(:git, Path.join(bin, "git"))
     log
   end
 
