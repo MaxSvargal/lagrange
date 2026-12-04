@@ -311,4 +311,54 @@ defmodule Lagrange.Loop.CommitRefusalCauseTest do
     assert ask =~ "a harness fault (harness)"
     refute ask =~ "subject:"
   end
+
+  @no_verdict "  pre-commit  the gate on tree 42b407f863b5 exited 0 but recorded no green verdict " <>
+                "(stopped by a signal?); the commit is refused (log x)"
+
+  # A `pre-commit` hook that refuses with the no-verdict line its first `n` runs.
+  defp no_verdict!(root, dir, n) do
+    hooks = Path.join(dir, "hooks")
+    File.mkdir_p!(hooks)
+    hook = Path.join(hooks, "pre-commit")
+
+    File.write!(hook, """
+    #!/bin/sh
+    count="$(dirname "$0")/runs"
+    echo run >> "$count"
+    if [ "$(wc -l < "$count")" -le #{n} ]; then
+      echo '#{@no_verdict}' >&2
+      exit 75
+    fi
+    """)
+
+    File.chmod!(hook, 0o755)
+    git!(root, ["config", "core.hooksPath", hooks])
+    root
+  end
+
+  @tag scenario: "coding-loop/FR-826/S4"
+  test "a gate that exited 0 with no verdict commits on its one rerun", %{dir: dir} do
+    root = root!(dir) |> no_verdict!(dir, 1)
+
+    {{:ok, :converged, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note()}])
+
+    assert [%{data: %{"environment" => "harness"}}] = events(loop, "harness_retry")
+    assert subjects(root, hd(runs(loop)).branch) != []
+  end
+
+  @tag scenario: "coding-loop/FR-826/S4"
+  test "a gate with no verdict twice parks as a harness fault, never the change's red", %{
+    dir: dir
+  } do
+    root = root!(dir) |> no_verdict!(dir, 2)
+
+    {{:ok, :waiting, loop}, _script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, note: note()}])
+
+    assert [%{ask: ask, kind: "harness"}] = runs(loop)
+    assert ask =~ "a harness fault (harness)"
+    assert ask =~ "recorded no green verdict"
+    refute ask =~ "subject:"
+  end
 end

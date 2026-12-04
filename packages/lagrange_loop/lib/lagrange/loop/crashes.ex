@@ -35,26 +35,53 @@ defmodule Lagrange.Loop.Crashes do
   def class(:exit, {:killed, _}, _stacktrace), do: "platform"
 
   def class(kind, reason, _stacktrace) when kind in [:error, :exit],
-    do: if(full_disk?(reason), do: "platform", else: "change")
+    do: if(host?(reason), do: "platform", else: "change")
 
   def class(_kind, _reason, _stacktrace), do: "change"
 
-  # A full disk (`:enospc`, a `File.Error` holding it, or a message saying
-  # so in any case) is the host's, not the change's.
-  defp full_disk?(:enospc), do: true
-  defp full_disk?({:enospc, _}), do: true
-  defp full_disk?(%{reason: :enospc}), do: true
-  defp full_disk?(text) when is_binary(text), do: text =~ ~r/no space left on device/i
+  @host [
+    ~r/no space left on device/i,
+    ~r/module (Lagrange|Gatehouse)\.[\w.]+ is not available/,
+    ~r/function (Lagrange|Gatehouse)\.[\w.]+\/\d+ is undefined/,
+    ~r/query_canceled|canceling statement due to statement timeout/,
+    ~r/idle cores of \d+, below the floor/
+  ]
 
-  defp full_disk?(%{__exception__: true} = exception),
-    do: full_disk?(Exception.message(exception))
+  defp host?(:enospc), do: true
+  defp host?({:enospc, _}), do: true
+  defp host?(%{reason: :enospc}), do: true
+  defp host?(text) when is_binary(text), do: Enum.any?(@host, &(text =~ &1))
 
-  defp full_disk?(_reason), do: false
+  defp host?(%File.Error{reason: :enoent, path: path}) when is_binary(path),
+    do: not File.dir?(Path.dirname(path))
 
-  @doc "The class of a loop unit that ended with systemd result `result` (`coding-loop/FR-273`)."
-  @spec unit_class(String.t() | nil) :: String.t() | nil
-  def unit_class(result) when result in ["oom-kill", "signal"], do: "platform"
-  def unit_class(_result), do: nil
+  defp host?(%{__exception__: true} = exception), do: host?(Exception.message(exception))
+  defp host?(_reason), do: false
+
+  @unit_host [
+    ~r/the seat sent no build/,
+    ~r/the seat's compile for \S+ exited/,
+    ~r/Can't continue due to errors on dependencies/,
+    ~r/could not compile dependency/,
+    ~r/waited \d+ s for (a seat|room)/,
+    ~r/idle cores of \d+, below the floor/,
+    ~r/module (Lagrange|Gatehouse)\.[\w.]+ is not available/,
+    ~r/no space left on device/i
+  ]
+
+  @doc """
+  The class of a loop unit that ended with systemd result `result` and the
+  journal `tail` (`coding-loop/FR-273`): `platform` when the host killed it
+  or its last lines show the build, the gate host or the disk ended it.
+  """
+  @spec unit_class(String.t() | nil, String.t() | nil) :: String.t() | nil
+  def unit_class(result, tail \\ nil)
+  def unit_class(result, _tail) when result in ["oom-kill", "signal"], do: "platform"
+
+  def unit_class(_result, tail) when is_binary(tail),
+    do: if(Enum.any?(@unit_host, &(tail =~ &1)), do: "platform")
+
+  def unit_class(_result, _tail), do: nil
 
   # A module of a Lagrange application; a module no application holds is one
   # only when it cannot be loaded and its name is a Lagrange one (code since

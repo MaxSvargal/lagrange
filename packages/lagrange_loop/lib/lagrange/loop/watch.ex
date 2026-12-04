@@ -1306,6 +1306,14 @@ defmodule Lagrange.Loop.Watch do
       |> Ash.read!()
 
     orphaned = MapSet.new(for e <- marked, e.kind == "orphaned", do: e.loop_id)
+
+    host =
+      for e <- marked,
+          e.kind == "orphaned",
+          e.data["class"] == "platform",
+          into: %{},
+          do: {e.loop_id, e}
+
     handed = MapSet.new(for e <- marked, e.kind == Handback.kind(), do: e.loop_id)
     slot_timeouts = MapSet.new(for e <- marked, e.kind == "slot_timeout", do: e.loop_id)
     parked = orphan_parked(marked)
@@ -1333,7 +1341,7 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, exhausted, waits} =
       Enum.reduce(by_change, {MapSet.new(), %{}, %{}, %{}}, fn {change, [newest | _] = ls},
                                                                {ran, resume, exhausted, waits} ->
-        n = Enum.count(ls, &MapSet.member?(orphaned, &1.id))
+        n = Enum.count(ls, &(MapSet.member?(orphaned, &1.id) and not Map.has_key?(host, &1.id)))
         platform? = Enum.any?(ls, &MapSet.member?(platform, &1.id))
 
         held = Enum.find_value(ls, &parked[&1.id])
@@ -1365,6 +1373,12 @@ defmodule Lagrange.Loop.Watch do
           not Enum.all?(ls, &MapSet.member?(resumable, &1.id)) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
+          wait = host_wait(ls, host, crash.now) ->
+            {MapSet.put(ran, change), resume, exhausted, Map.put(waits, change, wait)}
+
+          Map.has_key?(host, newest.id) ->
+            {ran, resume_from(root, resume, change, ls), exhausted, waits}
+
           not platform? and n >= orphan_limit(newest, unit_retries) ->
             {MapSet.put(ran, change), resume, Map.put(exhausted, change, {n, newest}), waits}
 
@@ -1389,6 +1403,26 @@ defmodule Lagrange.Loop.Watch do
 
     newest = Map.new(by_change, fn {change, [l | _]} -> {change, l} end)
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
+  end
+
+  # `coding-loop/FR-015`, `coding-loop/FR-324`: a loop the host or its build ended
+  # (an orphan of class platform) counts towards no limit; its change waits the
+  # crash backoff of its run of such ends from the newest one, then starts again.
+  defp host_wait([newest | _] = ls, host, now) do
+    with %{inserted_at: at} <- host[newest.id],
+         k = ls |> Enum.take_while(&Map.has_key?(host, &1.id)) |> length(),
+         next = DateTime.add(at, Crashes.backoff(k)),
+         :lt <- DateTime.compare(now, next) do
+      run = String.slice(newest.id, 0, 8)
+      stamp = next |> DateTime.truncate(:second) |> DateTime.to_iso8601()
+
+      {:wait,
+       "its loop #{run} ended with no verdict because the host or its build ended it; " <>
+         "the watch starts it again at #{stamp}",
+       "whose loop #{run} waits for the host until #{stamp}"}
+    else
+      _ -> nil
+    end
   end
 
   defp backing_off(newest, at) do
@@ -1971,7 +2005,7 @@ defmodule Lagrange.Loop.Watch do
 
       # `coding-loop/FR-324`: a unit the host killed ended in a platform crash.
       data =
-        case Crashes.unit_class(data["result"]) do
+        case Crashes.unit_class(data["result"], data["tail"]) do
           nil -> data
           class -> Map.put(data, "class", class)
         end
@@ -2249,7 +2283,13 @@ defmodule Lagrange.Loop.Watch do
     |> Map.take(~w(unit result status tail))
   end
 
-  defp unit_state(@unit <> _ = unit, path, tail_lines) do
+  defp unit_state(@answer_unit <> _ = unit, path, tail_lines),
+    do: journal(unit, path, tail_lines)
+
+  defp unit_state(@unit <> _ = unit, path, tail_lines), do: journal(unit, path, tail_lines)
+  defp unit_state(_owner, _path, _tail_lines), do: %{}
+
+  defp journal(unit, path, tail_lines) do
     result =
       case systemd(path, "systemctl", [
              "--user",
@@ -2290,8 +2330,6 @@ defmodule Lagrange.Loop.Watch do
 
     Map.merge(result, %{"unit" => unit, "tail" => tail})
   end
-
-  defp unit_state(_owner, _path, _tail_lines), do: %{}
 
   defp systemd(path, name, args) do
     case System.cmd(find(name, path) || name, args, stderr_to_stdout: true) do
@@ -2642,8 +2680,13 @@ defmodule Lagrange.Loop.Watch do
         # An ended unit is past a bound only by the wall its `RuntimeMaxSec` holds.
         case past_bound(root, rec, owner, %{bounds | begin: bounds.wall}) do
           nil ->
-            reason = "its delivery #{owner} ended without a result"
-            if Delivery.failed(root, rec, reason) == :retry, do: :ready, else: :none
+            unit = unit_state(owner, path(opts), config[:health][:tail_lines] || 20)
+            waits = Crashes.unit_class(unit["result"], unit["tail"]) == "platform"
+            reason = "its delivery #{owner} ended without a result" <> last_lines(unit["tail"])
+
+            if Delivery.failed(root, rec, reason, waits: waits) == :retry,
+              do: :ready,
+              else: :none
 
           reason ->
             bounded(root, rec, {owner, reason, false}, opts, config)
@@ -2662,6 +2705,15 @@ defmodule Lagrange.Loop.Watch do
         standing
     end
   end
+
+  defp last_lines(tail) when is_binary(tail) do
+    case tail |> String.split("\n", trim: true) |> Enum.take(-3) do
+      [] -> ""
+      lines -> "; its last lines: " <> Enum.join(lines, " | ")
+    end
+  end
+
+  defp last_lines(_tail), do: ""
 
   # `coding-loop/FR-1976`: the bounds of a delivery, in seconds, and the
   # tick's clock.
