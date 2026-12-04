@@ -37,7 +37,7 @@ defmodule Lagrange.Integrations.MailChannelTest do
     end
 
     notifications do
-      subject(:invoice_due, sender: Lagrange.Integrations.MailChannelTest.Invoice)
+      subject(:invoice_due, sender: Lagrange.Integrations.MailChannelTest.Invoice, default: true)
       channel(:email, adapter: Lagrange.Integrations.Channels.Mail)
     end
 
@@ -75,6 +75,17 @@ defmodule Lagrange.Integrations.MailChannelTest do
     |> Integrations.create_connection!(scope: ctx.scope)
     |> Integrations.activate!(scope: ctx.scope)
     |> Integrations.make_default!(scope: ctx.scope)
+    |> tap(fn _connection -> forget_check() end)
+  end
+
+  defp forget_check do
+    receive do
+      {:smtp_dialled, _address, _port} -> forget_check()
+      {:smtp_connected, _port} -> forget_check()
+      {:smtp_auth, _username} -> forget_check()
+    after
+      0 -> :ok
+    end
   end
 
   defp mailed(user) do
@@ -123,10 +134,15 @@ defmodule Lagrange.Integrations.MailChannelTest do
   test "a sign-in link is sent by the platform mailer, never the organization's", ctx do
     connect(ctx)
 
+    signed_up = MapSet.new(all_enqueued(worker: IdentityMail), & &1.id)
+
     assert :ok = PasswordReset.request(to_string(ctx.owner.email), :en)
 
     for job <- all_enqueued(worker: PasswordReset), do: perform_job(PasswordReset, job.args)
-    for job <- all_enqueued(worker: IdentityMail), do: perform_job(IdentityMail, job.args)
+
+    for job <- all_enqueued(worker: IdentityMail),
+        not MapSet.member?(signed_up, job.id),
+        do: perform_job(IdentityMail, job.args)
 
     assert [mail] = mailed(ctx.owner)
     assert mail.html_body =~ "/password-reset/"

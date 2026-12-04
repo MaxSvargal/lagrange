@@ -41,6 +41,33 @@ defmodule LagrangeGen.GateDefaultsTest do
     """)
   end
 
+  # A BEAM of its own, where the fixture product is the only Mix project and
+  # its path dependencies are its loaded deps.
+  defp defaults_in(product) do
+    script = """
+    Mix.start()
+    rows = Mix.Project.in_project(:gate_defaults_shop, #{inspect(product)}, fn _ -> LagrangeGen.GateDefaults.defaults() end)
+    IO.write("ROWS:" <> Base.encode64(:erlang.term_to_binary(rows)))
+    """
+
+    {out, 0} =
+      System.cmd("elixir", ["-e", script],
+        cd: product,
+        env: [
+          {"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")}
+          | for(
+              name <-
+                ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH),
+              do: {name, nil}
+            )
+        ],
+        stderr_to_stdout: true
+      )
+
+    [_, encoded] = String.split(out, "ROWS:", parts: 2)
+    encoded |> Base.decode64!() |> :erlang.binary_to_term()
+  end
+
   @tag scenario: "gates/FR-067/S4"
   test "the rows follow a checkout outside deps/lagrange, relative to the product root", %{
     tmp_dir: tmp
@@ -51,7 +78,7 @@ defmodule LagrangeGen.GateDefaultsTest do
     package(clone, :lagrange_resource, GateDefaultsTest.Resource)
     product(shop, GateDefaultsTest.Shop)
 
-    rows = Mix.Project.in_project(:gate_defaults_shop, shop, fn _ -> GateDefaults.defaults() end)
+    rows = defaults_in(shop)
 
     assert rows[:source_rules][:owner] == [
              module: Lagrange.Owner,

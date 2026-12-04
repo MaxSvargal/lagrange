@@ -41,7 +41,7 @@ defmodule Lagrange.Loop.InFlightUnitsTest do
           [ -f "$f" ] || continue
           n=$(basename "$f")
           echo "$n loaded active running unit"
-          [ -f "#{bin}/twice/$n" ] && echo "$n loaded active running unit"
+          if [ -f "#{bin}/twice/$n" ]; then echo "$n loaded active running unit"; fi
         done ;;
       *ExecStart*)
         for u; do

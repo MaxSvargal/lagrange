@@ -483,7 +483,7 @@ roles	alerting	Read-back, both timers are active
 post	platform	The products this host was converged for
 post	platform	The products this host carries that the inventory does not list
 post	platform	The products the inventory retires
-post	platform	Each removed product's units stop and stay disabled
+post	platform	Each removed product's units and timers stop and stay disabled, the timers first
 post	platform	What each removed product keeps
 post	platform	The marker directory
 post	platform	The host has been converged

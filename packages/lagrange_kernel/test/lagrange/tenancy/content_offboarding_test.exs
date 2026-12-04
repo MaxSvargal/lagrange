@@ -45,6 +45,7 @@ defmodule Lagrange.Tenancy.ContentOffboardingTest do
 
   setup %{tmp_dir: tmp_dir} do
     Process.put(:export_dir, tmp_dir)
+    TestRepo.query!("CREATE TABLE IF NOT EXISTS sandbox_availability_backfill (owner_ref text)")
 
     LagrangeTestKit.Config.with_config(:lagrange_kernel, [
       {Lagrange.Tenancy.Lifecycle, participants: [DirStore]}

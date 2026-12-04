@@ -76,8 +76,9 @@ defmodule Lagrange.Hosting.Beam.WorkspaceServiceTest do
   end
 
   test "the socket answers framed requests", ctx do
-    socket = Path.join(ctx.tmp_dir, "ws.sock")
+    socket = Path.join(System.tmp_dir!(), "lgs-#{System.unique_integer([:positive])}.sock")
     start_supervised!({WorkspaceService, socket: socket, tenants_root: ctx.tenants})
+    on_exit(fn -> File.rm(socket) end)
 
     {:ok, conn} = :gen_tcp.connect({:local, socket}, 0, [:binary, packet: 4, active: false])
     ref = make_ref()

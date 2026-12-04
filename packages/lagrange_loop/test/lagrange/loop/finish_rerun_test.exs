@@ -18,13 +18,22 @@ defmodule Lagrange.Loop.FinishRerunTest do
   - **THEN** its level is kept
   """
 
+  @keyed """
+  defmodule CTest do
+    use ExUnit.Case
+
+    @tag scenario: "#{@req}/S1"
+    test "kept", do: assert(true)
+  end
+  """
+
   defp fixture(dir) do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
     change = planned("status: approved\n", %{tasks: ticked, spec: @spec_text})
 
     repo!(dir, %{"c" => change},
       config: "[models: [coder: \"opus\", fallback: \"sonnet\"], finish_repairs: 0]",
-      files: %{"lib/c1.ex" => "ok\n"}
+      files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
     )
   end
 
@@ -32,7 +41,9 @@ defmodule Lagrange.Loop.FinishRerunTest do
     fn wt, gate, _base, _opts ->
       c = check(wt)
 
-      if gate == "prepush" and File.exists?(flag) do
+      archived? = Path.wildcard(Path.join(wt, "openspec/changes/archive/*-c")) != []
+
+      if gate == "prepush" and archived? and File.exists?(flag) do
         red = %{step: "test", file: nil, line: nil, message: "the landing gate is red", fix: nil}
         findings = [red | c.findings]
         %{c | findings: findings, passed: false, failing: Enum.map(findings, & &1.step)}

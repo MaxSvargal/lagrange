@@ -9,6 +9,19 @@ defmodule Lagrange.Observability.AgentTest do
   alias Lagrange.Observability.Batch
   alias Lagrange.Observability.Test.Otlp
 
+  defmodule GzipRefused do
+    @moduledoc "An ingest adapter that refuses a gzip body with 415 and serves a plain one."
+
+    def run(request) do
+      encoding = Req.Request.get_header(request, "content-encoding")
+      send(self(), {:encoding, encoding})
+
+      if encoding == ["gzip"],
+        do: {request, Req.Response.new(status: 415, body: "{}")},
+        else: Req.Plug.run(Req.Request.put_option(request, :plug, Lagrange.Observability.Ingest))
+    end
+  end
+
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @compile {:no_warn_undefined, [:cpu_sup, :memsup]}
 
@@ -350,21 +363,8 @@ defmodule Lagrange.Observability.AgentTest do
     events: events,
     dir: dir
   } do
-    test = self()
-
-    Req.Test.stub(__MODULE__, fn conn ->
-      encoding = Plug.Conn.get_req_header(conn, "content-encoding")
-      send(test, {:encoding, encoding})
-
-      if encoding == ["gzip"],
-        do: Plug.Conn.send_resp(conn, 415, "{}"),
-        else: Lagrange.Observability.Ingest.call(conn, [])
-    end)
-
     token = source.__metadata__.token
-
-    sender =
-      Agent.http("http://ingest.test", token, dir: dir, req: [plug: {Req.Test, __MODULE__}])
+    sender = Agent.http("http://ingest.test", token, dir: dir, req: [adapter: GzipRefused])
 
     config = Agent.config(dir: dir, send: sender, events: events)
 

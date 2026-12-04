@@ -17,7 +17,7 @@ if Mix.env() == :test do
     @compile {:no_warn_undefined, [Gatehouse.ChangedFiles]}
 
     @gates [:precommit, :prepush, :nightly]
-    @calls Module.concat(__MODULE__, Calls)
+    @calls :lagrange_examples_gate_calls
 
     @type gate :: :precommit | :prepush | :nightly
 

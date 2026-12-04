@@ -161,7 +161,7 @@ if Mix.env() == :test do
       owned = owned(domain, resources)
 
       quote do
-        defmodule unquote(Module.concat(outer, DerivedLock)) do
+        defmodule unquote(Module.concat(outer, "DerivedLock")) do
           use ExUnit.Case, unquote(case_opts)
 
           @tag subject: unquote(Info.key(domain) <> "/lock")

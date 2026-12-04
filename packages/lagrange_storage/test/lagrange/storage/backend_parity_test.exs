@@ -50,8 +50,9 @@ defmodule Lagrange.Storage.BackendParityTest do
     File.mkdir_p!(local)
     File.mkdir_p!(remote)
 
-    socket = Path.join(tmp_dir, "service.sock")
+    socket = Path.join(System.tmp_dir!(), "lgp-#{System.unique_integer([:positive])}.sock")
     start_supervised!({Service, socket: socket, tenants_root: root})
+    on_exit(fn -> File.rm(socket) end)
     key = Backend.workspace_key(remote)
     :persistent_term.put({Homes, key}, {socket, self()})
     on_exit(fn -> :persistent_term.erase({Homes, key}) end)
@@ -150,7 +151,11 @@ defmodule Lagrange.Storage.BackendParityTest do
   test "a workspace homed on a remote gateway resolves there and its local path is never opened",
        ctx do
     platform_path = Path.join([ctx.root, "tenant-acme", "workspaces", "env"])
-    gateway_socket = Path.join(ctx.tmp_dir, "acme-gw2.sock")
+
+    gateway_socket =
+      Path.join(System.tmp_dir!(), "acme-gw2-#{System.unique_integer([:positive])}.sock")
+
+    on_exit(fn -> File.rm(gateway_socket) end)
 
     {:ok, listen} =
       :gen_tcp.listen(0, [:binary, packet: 4, ifaddr: {:local, gateway_socket}, active: false])

@@ -98,6 +98,7 @@ defmodule Lagrange.Loop.SlotWaitItemTest do
     waiting!(ctx.root, first, [])
     event!(ctx.root, first, "slot_taken", %{"waited_ms" => 20 * 60_000, "changes" => ["c"]})
     event!(ctx.root, first, "loop_ended", %{})
+    Ash.update!(first, %{outcome: :stopped}, action: :finish)
 
     second = loop!(ctx.root, "c")
     wait = waiting!(ctx.root, second, [])
@@ -126,6 +127,7 @@ defmodule Lagrange.Loop.SlotWaitItemTest do
       action: :record
     )
 
+    Ash.update!(first, %{outcome: :stopped}, action: :finish)
     second = loop!(ctx.root, "c")
     wait = waiting!(ctx.root, second, [])
     live = [%{loop: second, changes: ["c"], holds: false}]

@@ -2,4 +2,3 @@
 # Each row is debt: it names the change that owns the workaround and the date to
 # re-check upstream. A row leaves when upstream fixes the defect and the workaround goes.
 lagrange_kernel	Lagrange.Accounts.ActorPersister	ash-project/ash_oban	1  # issue: https://github.com/ash-project/ash_oban/issues/230 owner: act-for-members-on-every-durable-job until: 2027-02-05
-lagrange_kernel	Lagrange.Product.Upgrade.rename_call/3	ash-project/igniter	1  # issue: https://github.com/ash-project/igniter/issues/416 owner: tell-a-caller-when-its-signal-missed-the-run until: 2027-02-05

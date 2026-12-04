@@ -575,6 +575,10 @@
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
   "tmp_dir" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
+    "packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
     "packages/gatehouse/test/mix/tasks/gatehouse_install_phoenix_settings_test.exs" =>

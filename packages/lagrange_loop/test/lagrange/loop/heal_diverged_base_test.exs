@@ -179,7 +179,7 @@ defmodule Lagrange.Loop.HealDivergedBaseTest do
   test "coding-loop/FR-883/S1 a runner commit that conflicts keeps the base and asks the person",
        %{dir: dir} do
     w = world(dir)
-    local = commit!(w.root, "lib/same.ex", "work on lib/same.ex\n\nChange: c")
+    local = runner!(w, "lib/same.ex")
     git!(w.person, ["pull", "-q", "--ff-only"])
     write!(w.person, "lib/same.ex", "other\n")
     git!(w.person, ["add", "-A"])

@@ -100,9 +100,10 @@ if Mix.env() == :test do
     def actor(product, :other_tenant, _tenant),
       do: actor(product, :member, tenant(product))
 
-    def actor(product, :member, tenant), do: actor(product, product.member(), tenant)
+    def actor(product, :member, tenant), do: own_actor(product, product.member(), tenant)
+    def actor(product, kind, tenant), do: own_actor(product, kind, tenant)
 
-    def actor(product, kind, tenant) do
+    defp own_actor(product, kind, tenant) do
       actor = call(product, :actor, [kind, tenant], "actor kind #{inspect(kind)}")
       {actor, scope(product, tenant, actor)}
     end

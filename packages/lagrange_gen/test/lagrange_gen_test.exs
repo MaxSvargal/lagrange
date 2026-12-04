@@ -208,7 +208,9 @@ defmodule LagrangeGenTest do
       form = located(igniter, TestWeb.Forms.CreateTask)
       assert form =~ ~s(action="/actions/create_task")
       assert form =~ ~s(name="_page")
-      assert form =~ ~s(<label for="create_task-done">Done</label>)
+
+      assert form =~
+               ~s|<label for="create_task-done" class={FormStyle.class(:label)}>Done</label>|
 
       assert content(igniter, "lib/test_web/controllers/page_html/home.html.heex") =~
                "<TestWeb.Forms.CreateTask.form"

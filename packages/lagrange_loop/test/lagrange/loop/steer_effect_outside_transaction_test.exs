@@ -35,9 +35,7 @@ defmodule Lagrange.Loop.SteerEffectOutsideTransactionTest do
       |> Keyword.merge(opts)
       |> Keyword.merge(name: nil, pool: DBConnection.ConnectionPool)
 
-    {:ok, pid} = Repo.start_link(config)
-    on_exit(fn -> if Process.alive?(pid), do: Supervisor.stop(pid) end)
-    pid
+    start_supervised!({Repo, config})
   end
 
   defp tip(root), do: git!(root, ["rev-parse", "main"])

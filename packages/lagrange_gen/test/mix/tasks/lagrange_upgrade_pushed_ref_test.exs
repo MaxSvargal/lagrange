@@ -165,7 +165,9 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
 
     System.cmd("elixir", ["-e", script],
       cd: ctx.product,
-      env: [{"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")} | env],
+      env:
+        [{"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")} | env] ++
+          for(name <- @cleared, not List.keymember?(env, name, 0), do: {name, nil}),
       stderr_to_stdout: true
     )
   end

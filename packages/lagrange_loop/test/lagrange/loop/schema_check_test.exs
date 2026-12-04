@@ -37,6 +37,7 @@ defmodule Lagrange.Loop.SchemaCheckTest do
   end
 
   @tag scenario: "coding-loop/FR-512/S2"
+  @tag :real_schemas
   test "setup on the same database migrates it", %{dir: dir} do
     root = repo!(dir, %{})
     forget!(@latest)

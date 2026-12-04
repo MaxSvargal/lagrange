@@ -239,7 +239,7 @@ defmodule LagrangeHost.BackupsResticLocksTest do
         String.trim(line)
       end
 
-    assert length(steps) == 10, inspect(steps)
+    assert length(steps) == 11, inspect(steps)
 
     # The unlock helper reads lock files without taking a lock, so it cannot wait for one.
     reads = &(&1 =~ ~r/^restic cat lock .* --no-lock/)

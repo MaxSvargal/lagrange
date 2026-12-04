@@ -8,6 +8,13 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
   alias Lagrange.Loop.Store.{Item, TaskRun}
 
   @scr "openspec/changes/c/scr/001-needs-the-base.md"
+  @contract "status: approved\nlevel: platform\nversion: 1\nresources: [App.Stock.Item]\n"
+  @contract_ask %{
+    "done" => "nothing",
+    "fragile" => "nothing",
+    "next" => "wait",
+    "blocked" => "request orchestrator approval of contract.yaml"
+  }
 
   defp land!(root, path, body) do
     write!(root, path, body)
@@ -26,18 +33,23 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     )
   end
 
-  defp parked!(dir, answer_step \\ nil) do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/app.ex`"])}})
+  defp parked!(dir, answer_step \\ nil, opts \\ []) do
+    {ask, opts} = Keyword.pop(opts, :ask, :scr)
+    change = %{tasks: tasks(["1.1 Edit `lib/app.ex`"])}
+    change = if ask == :contract, do: Map.put(change, :contract, @contract), else: change
+    root = repo!(dir, %{"c" => change}, opts)
     test = self()
 
     answer_step =
       answer_step ||
         %{write: %{"lib/app.ex" => "done\n"}, run: fn r -> send(test, {:prompt, r.prompt}) end}
 
-    steps = [
-      %{write: %{"lib/app.ex" => "wip\n", @scr => "evidence: needs an approved contract"}},
-      answer_step
-    ]
+    first =
+      if ask == :contract,
+        do: %{write: %{"lib/app.ex" => "wip\n"}, note: @contract_ask},
+        else: %{write: %{"lib/app.ex" => "wip\n", @scr => "evidence: needs an approved contract"}}
+
+    steps = [first, answer_step]
 
     {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], steps)
     {root, loop, script, parked_run(loop)}
@@ -79,7 +91,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
         run: fn r -> send(test, {:head, git!(r.cwd, ["log", "--format=%H"])}) end
       }
 
-      {root, loop, script, run} = parked!(dir, seen)
+      {root, loop, script, run} = parked!(dir, seen, ask: :contract)
       approved = approve!(root)
 
       assert [id] = BaseChanged.answer(root, "main")
@@ -100,7 +112,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
 
     @tag scenario: "coding-loop/FR-797/S2"
     test "a base move outside the change answers nothing", %{dir: dir} do
-      {root, loop, _script, run} = parked!(dir)
+      {root, loop, _script, run} = parked!(dir, nil, ask: :contract)
       land!(root, "lib/other.ex", "defmodule Other do\nend\n")
 
       assert BaseChanged.answer(root, "main") == []
@@ -111,8 +123,8 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
 
     @tag scenario: "coding-loop/FR-797/S3"
     test "one answer per base commit", %{dir: dir} do
-      again = %{write: %{"openspec/changes/c/scr/002-still-waits.md" => "evidence: still"}}
-      {root, loop, script, run} = parked!(dir, again)
+      again = %{note: @contract_ask}
+      {root, loop, script, run} = parked!(dir, again, ask: :contract)
       approve!(root)
 
       assert [_] = BaseChanged.answer(root, "main")
@@ -149,7 +161,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
 
     @tag scenario: "coding-loop/FR-798/S2"
     test "a dirty worktree is named", %{dir: dir} do
-      {root, loop, script, run} = parked!(dir)
+      {root, loop, script, run} = parked!(dir, nil, config: "[answer_keeps_uncommitted: false]")
       write!(worktree(loop), "notes.txt", "a person's note\n")
       land!(root, "lib/other.ex", "defmodule Other do\nend\n")
 

@@ -15,6 +15,15 @@ defmodule Lagrange.Loop.RunnerArrivedTest do
   - **THEN** its level is kept
   """
 
+  @keyed """
+  defmodule CTest do
+    use ExUnit.Case
+
+    @tag scenario: "#{@req}/S1"
+    test "kept", do: assert(true)
+  end
+  """
+
   @tag scenario: "coding-loop/FR-640/S1"
   test "a resumed finished change is graded before its archive", %{dir: dir} do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
@@ -22,7 +31,7 @@ defmodule Lagrange.Loop.RunnerArrivedTest do
     root =
       repo!(dir, %{"c" => planned("status: approved\n", %{tasks: ticked, spec: @spec_text})},
         config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
-        files: %{"lib/c1.ex" => "ok\n"}
+        files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
       )
 
     head = git!(root, ["rev-parse", "main"])

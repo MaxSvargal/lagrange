@@ -210,7 +210,7 @@ class FakeHost(alert.Host):
         return self.logs.get(" ".join(args), [])
 
 
-class Check(Base):
+class Checking(Base):
     def setUp(self):
         super().setUp()
         self.clock = [100000.0]
@@ -223,6 +223,8 @@ class Check(Base):
             alert.check_rows(self.cfg, self.host, self.alerter, {"last_check": self.clock[0] - 60})
             self.clock[0] += 60
 
+
+class Check(Checking):
     def test_a_restart_loop_alerts_once_while_a_single_old_restart_does_not(self):
         self.host.units = {"product.service": {"state": "active", "restarts": 0}}
         self.tick()
@@ -416,7 +418,7 @@ class RealHost(Base):
         self.assertIn("/ping/pk/host-minute", self.stub.pings())
 
 
-class DeployDegraded(Check):
+class DeployDegraded(Checking):
     def setUp(self):
         super().setUp()
         self.log = os.path.join(self.tmp.name, "deploys.log")

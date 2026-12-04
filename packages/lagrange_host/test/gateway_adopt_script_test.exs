@@ -23,7 +23,7 @@ defmodule LagrangeHost.GatewayAdoptScriptTest do
   defp release(ctx, reply, status \\ 0) do
     stub(ctx.host_eval, """
     #!/bin/sh
-    cat >>#{ctx.dir}/evals
+    cat >>"#{ctx.dir}/evals"
     printf '%s\\n' "#{reply}"
     exit #{status}
     """)
@@ -98,14 +98,14 @@ defmodule LagrangeHost.GatewayAdoptScriptTest do
 
       stub(Path.join(bin, "systemctl"), """
       #!/bin/sh
-      echo "$@" >>#{dir}/calls
+      echo "$@" >>"#{dir}/calls"
       [ "$1" = is-active ] && exit 3
       exit 0
       """)
 
       stub(Path.join(bin, "sandbox-launch"), """
       #!/bin/sh
-      [ -f #{dir}/probe-fails ] && exit 1
+      [ -f "#{dir}/probe-fails" ] && exit 1
       exit 0
       """)
 

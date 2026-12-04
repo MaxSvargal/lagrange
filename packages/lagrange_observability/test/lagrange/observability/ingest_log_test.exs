@@ -1,6 +1,8 @@
 defmodule Lagrange.Observability.IngestLogTest do
   @moduledoc "The ingest logs a batch as one line without its records (`observability/FR-031`)."
-  use Lagrange.Observability.DataCase, async: true
+  use Lagrange.Observability.DataCase,
+    async: false,
+    reason: "the test lowers the global Logger level"
 
   import ExUnit.CaptureLog
 
@@ -28,7 +30,9 @@ defmodule Lagrange.Observability.IngestLogTest do
       end
 
     seq = System.os_time(:microsecond)
-    Logger.put_process_level(self(), :debug)
+    level = Logger.level()
+    Logger.configure(level: :debug)
+    on_exit(fn -> Logger.configure(level: level) end)
 
     log =
       capture_log([level: :debug], fn ->

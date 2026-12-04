@@ -9,7 +9,10 @@ defmodule Lagrange.Loop.AnswerResumeFaultTest do
 
   @tag scenario: "coding-loop/FR-381/S4"
   test "a dirty tree stops the answer with the run waiting and the change kept", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/app.ex`"])}})
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/app.ex`"])}},
+        config: "[answer_keeps_uncommitted: false]"
+      )
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/app.ex" => "wip\n", @scr => "evidence"}}])

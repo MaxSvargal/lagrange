@@ -154,6 +154,7 @@ defmodule Lagrange.Loop.HostBehindTest do
     assert [_] = items(ctx.root)
 
     c = commit!(ctx, "lib/c.ex", hours(1))
+    publish!(ctx)
     marker!(ctx, c, hours(1))
     assert b != c
     assert host_check(ctx) == :current

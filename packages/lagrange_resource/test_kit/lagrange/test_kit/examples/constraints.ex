@@ -193,7 +193,7 @@ if Mix.env() == :test do
             Map.has_key?(input, name),
             attribute = Ash.Resource.Info.attribute(resource, name),
             {:ok, want} <- [cast(attribute, Map.fetch!(input, name))],
-            got = stored && Map.get(stored, name),
+            got <- [stored && Map.get(stored, name)],
             not Ash.Type.equal?(attribute.type, want, got, attribute.constraints),
             do: "#{name}: given #{inspect(Map.fetch!(input, name))}, read #{inspect(got)}"
 

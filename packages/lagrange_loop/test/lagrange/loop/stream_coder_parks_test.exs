@@ -1,9 +1,9 @@
 defmodule Lagrange.Loop.StreamCoderParksTest do
   # protects: coding-loop/FR-1944 the stream breaker counts only the parks a coder
-  # caused; harness faults, machine parks and waits never hold a stream.
+  # caused; harness faults, machine parks and waits never count toward a stream's park share.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, TaskRun}
 
   defp event!(root, kind, data, run \\ nil) do
     Ash.create!(
@@ -49,6 +49,12 @@ defmodule Lagrange.Loop.StreamCoderParksTest do
   defp held(root),
     do: Hold |> Ash.read!() |> Enum.filter(&(&1.repo_root == root and is_nil(&1.lifted_at)))
 
+  defp fix_items(root),
+    do:
+      Item
+      |> Ash.read!()
+      |> Enum.filter(&(&1.repo_root == root and &1.kind == "fix" and is_nil(&1.closed_at)))
+
   setup %{dir: dir} do
     root = repo!(dir, %{"next" => planned("status: approved\nstream: s\n")})
     for i <- 1..6, do: event!(root, "closed", %{"task" => "1.#{i}", "tokens" => 1000})
@@ -86,16 +92,15 @@ defmodule Lagrange.Loop.StreamCoderParksTest do
   end
 
   @tag scenario: "coding-loop/FR-1944/S2"
-  test "four coder parks of ten still hold the stream", %{root: root} do
+  test "four coder parks of ten open the stream's fix item", %{root: root} do
     event!(root, "harness_fault", %{"task" => "8.1"})
     for i <- 1..3, do: event!(root, "verdict", %{"task" => "7.#{i}", "verdict" => "waiting"})
     event!(root, "verdict", %{"task" => "7.4", "verdict" => "waiting"}, run!(root, "agent"))
 
-    decision = tick(root)
-
-    assert decision.start == []
-    assert [{"next", reason}] = decision.waiting
-    assert reason =~ "parks 0.4 of its last 10 tasks"
-    assert [%{target: "stream:s"}] = held(root)
+    assert tick(root).start == [["next"]]
+    assert held(root) == []
+    assert [item] = fix_items(root)
+    assert item.key == "stream:park:s"
+    assert item.reason =~ "parks 0.4 of its last 10 tasks"
   end
 end

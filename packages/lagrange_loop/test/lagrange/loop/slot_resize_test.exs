@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
     file = Path.join(dir, "host.exs")
     File.write!(file, "[slots: 2]")
     {:ok, profile} = HostProfile.load(checkout, %{"LAGRANGE_LOOP_HOST" => file})
-    {:ok, profile: profile, file: file, pool: HostProfile.pool(profile)}
+    {:ok, profile: profile, host_file: file, pool: HostProfile.pool(profile)}
   end
 
   defp hold!(pool, n, owner) do
@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
     hold!(ctx.pool, 1, "a")
     hold!(ctx.pool, 2, "b")
 
-    pace = paced([fn -> File.write!(ctx.file, "[slots: 3]") end])
+    pace = paced([fn -> File.write!(ctx.host_file, "[slots: 3]") end])
 
     assert {:ok, slot} =
              Slot.wait(ctx.pool, "c", pace ++ reader(ctx.profile) ++ [deadline_ms: 10_000])
@@ -55,11 +55,14 @@ defmodule Lagrange.Loop.SlotResizeTest do
   end
 
   test "S2: a lowered size takes nothing above it and leaves the holders alone", ctx do
-    File.write!(ctx.file, "[slots: 3]")
-    {:ok, profile} = HostProfile.load(ctx.profile.checkout, %{"LAGRANGE_LOOP_HOST" => ctx.file})
+    File.write!(ctx.host_file, "[slots: 3]")
+
+    {:ok, profile} =
+      HostProfile.load(ctx.profile.checkout, %{"LAGRANGE_LOOP_HOST" => ctx.host_file})
+
     pool = HostProfile.pool(profile)
     for {n, owner} <- [{1, "a"}, {2, "b"}, {3, "c"}], do: hold!(pool, n, owner)
-    File.write!(ctx.file, "[slots: 2]")
+    File.write!(ctx.host_file, "[slots: 2]")
 
     pace =
       paced([
@@ -78,7 +81,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
   test "S3: an unreadable profile keeps the last size and warns once", ctx do
     hold!(ctx.pool, 1, "a")
     hold!(ctx.pool, 2, "b")
-    File.write!(ctx.file, "[slots: ")
+    File.write!(ctx.host_file, "[slots: ")
 
     pace = paced([])
 
@@ -94,7 +97,7 @@ defmodule Lagrange.Loop.SlotResizeTest do
     assert Process.get(:sleeps) == 3
     assert [line] = err |> String.split("\n", trim: true) |> Enum.filter(&(&1 =~ "warning:"))
     assert String.starts_with?(line, "warning:")
-    assert line =~ ctx.file
+    assert line =~ ctx.host_file
     assert line =~ "2 slots"
     assert Slot.owner(Slot.path(ctx.pool, 3)) == nil
     refute File.exists?(Slot.path(ctx.pool, 3) <> ".owner")

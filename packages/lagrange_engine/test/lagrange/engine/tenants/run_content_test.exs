@@ -52,27 +52,29 @@ defmodule Lagrange.Engine.Tenants.RunContentTest do
         Ecto.UUID.dump!(event.id)
       ])
 
-    assert Ecto.UUID.cast!(tenant_id) == scope_a.tenant_id
+    assert Ecto.UUID.cast!(tenant_id) == Lagrange.Scope.tenant_id(scope_a)
   end
 
   @tag scenario: "tenancy/FR-016/S4"
   test "removing one organization leaves another's run children" do
+    Repo.query!("CREATE TABLE IF NOT EXISTS sandbox_availability_backfill (owner_ref text)")
     [scope_a, scope_b] = [scope(), scope()]
+    [tenant_a, tenant_b] = Enum.map([scope_a, scope_b], &Lagrange.Scope.tenant_id/1)
     run_with_children(scope_a)
     run_with_children(scope_b)
 
-    a_before = counts(scope_a.tenant_id)
-    b_before = counts(scope_b.tenant_id)
+    a_before = counts(tenant_a)
+    b_before = counts(tenant_b)
 
     for table <- @children do
       assert a_before[table] > 0, "organization A has no #{table} row to remove"
       assert b_before[table] > 0, "organization B has no #{table} row to keep"
     end
 
-    assert {:ok, _counts} = Purge.run(scope_a.tenant_id)
+    assert {:ok, _counts} = Purge.run(tenant_a)
 
-    assert counts(scope_a.tenant_id) == Map.new(@children, &{&1, 0})
-    assert count("engine_runs", scope_a.tenant_id) == 0
-    assert counts(scope_b.tenant_id) == b_before
+    assert counts(tenant_a) == Map.new(@children, &{&1, 0})
+    assert count("engine_runs", tenant_a) == 0
+    assert counts(tenant_b) == b_before
   end
 end

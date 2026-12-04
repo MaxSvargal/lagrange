@@ -57,7 +57,8 @@ defmodule LagrangeHost.HostProductsTest do
       looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
       assert looped == ~w(accounts storage platform escrow)
       assert {"confinement", :once} in runs
-      refute Enum.any?(runs, fn {name, _run} -> name in ~w(firewall backups) end)
+      assert {"backups", :once} in runs
+      refute Enum.any?(runs, fn {name, _run} -> name == "firewall" end)
 
       assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
 

@@ -219,7 +219,13 @@ defmodule LagrangeHost.LoopHostOperatorTest do
     @tag scenario: "deployment/FR-1521/S1"
     test "the role makes the operator only when named and removes its sudoers otherwise" do
       main = tasks("main.yml")
-      inc = Enum.find(main, &(&1["ansible.builtin.include_tasks"] == "operator.yml"))
+
+      inc =
+        Enum.find(
+          main,
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "operator.yml")
+        )
+
       assert inc["when"] =~ "lagrange_loop_operator | length > 0"
 
       off =
