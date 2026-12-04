@@ -29,3 +29,4 @@
 ## 3. Gates
 
 - [ ] 3.1 {tokens: 20000} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate read-the-watch-views-mix-tasks-once-per-commit --strict`. Verify each exits 0. {no-behavior: gate runs}
+  Lane run 2026-12-05 on b3ff27856d: `mix gatehouse.openspec.ids` exit 0 (0 collisions), `mix openspec.check` exit 0, `openspec validate read-the-watch-views-mix-tasks-once-per-commit --strict` exit 0. `mix precommit` is left to the orchestrator at landing.
