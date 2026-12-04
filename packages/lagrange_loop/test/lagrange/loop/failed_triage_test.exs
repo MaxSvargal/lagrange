@@ -129,6 +129,39 @@ defmodule Lagrange.Loop.FailedTriageTest do
            ]
   end
 
+  @tag scenario: "coding-loop/FR-1599"
+  test "a loop that ended placing its worktree is retried on the next tick, then parked",
+       %{dir: dir} do
+    root = repo!(dir, Map.new([approved("p")]), config: "[health: [failed_retries: 1]]")
+
+    placed = [
+      {"worktree_failed", %{"reason" => "prepare deps.get: fatal", "environment" => "placement"}}
+    ]
+
+    loop = failed!(root, "p", placed)
+    branch = branch!(root, "p", loop)
+
+    decision = tick(root)
+    assert decision.start == [["p"]]
+    assert_received {:started, "code", ["p"], opts}
+    assert opts[:from] == %{"p" => branch}
+    assert orchestrator(root) == []
+
+    for {kind, data} <- placed do
+      Ash.create!(
+        Event,
+        %{loop_id: opts[:loop].id, repo_root: root, change: "p", kind: kind, data: data},
+        action: :record
+      )
+    end
+
+    Ash.update!(opts[:loop], %{outcome: :failed}, action: :finish)
+    decision = tick(root)
+    assert decision.start == []
+    assert wait(decision, "p") =~ "failed (transient); parked, item "
+    assert [%{key: "failed:p:transient"}] = orchestrator(root)
+  end
+
   defp newest_id(root, change) do
     Loop
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
