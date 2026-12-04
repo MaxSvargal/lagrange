@@ -108,6 +108,51 @@ defmodule LagrangeHost.HostLogsTest do
       assert Enum.sort(removed) == Enum.sort([a, b])
     end
 
+    @tag scenario: "deployment/FR-098/S4"
+    test "a port another engine holds is given up for a new one", %{tmp_dir: root} do
+      config = product(root)
+      state = Path.join(root, "state")
+      File.mkdir_p!(state)
+      File.write!(Path.join(state, "rehearse_ed25519"), "k")
+      File.write!(Path.join(state, "rehearse_ed25519.pub"), "ssh-ed25519 AAA\n")
+      log = :ets.new(:log, [:public, :ordered_set])
+
+      busy =
+        "2f568a3f907e\ndocker: Error response from daemon: failed to set up container networking: " <>
+          "driver failed programming external connectivity on endpoint x: error while calling " <>
+          "RootlessKit PortManager.AddPort(): listen tcp4 127.0.0.1:35052: bind: address already in use\n"
+
+      runner = fn exe, args, _opts ->
+        :ets.insert(log, {System.unique_integer([:monotonic]), exe, args})
+        runs = for {_, "docker", ["run" | _]} <- :ets.tab2list(log), do: :run
+
+        case args do
+          ["run" | _] when length(runs) == 1 -> {busy, 125}
+          ["port" | _] -> {"127.0.0.1:35053\n", 0}
+          _ -> {"", 0}
+        end
+      end
+
+      assert :ok = LagrangeHost.Molecule.run(config, root, "mine", runner: runner, state: state)
+
+      docker =
+        for {_, exe, args} <- :ets.tab2list(log), exe in ["docker", "ssh"], do: [exe | args]
+
+      [name] = Enum.uniq(for ["docker", "run", "-d", "--name", name | _] <- docker, do: name)
+
+      assert [
+               ["docker", "run" | first],
+               ["docker", "rm", "-f", "-v", ^name],
+               ["docker", "run" | second],
+               ["docker", "port", ^name, "22/tcp"],
+               ["ssh", "-i", _, "-p", "35053" | _] | _
+             ] = Enum.drop_while(docker, &(not match?(["docker", "run" | _], &1)))
+
+      assert "127.0.0.1::22" in first
+      assert "127.0.0.1::22" in second
+      assert List.last(docker) == ["docker", "rm", "-f", "-v", name]
+    end
+
     test "the collections beside the scenario are installed before molecule runs", %{
       tmp_dir: root
     } do
