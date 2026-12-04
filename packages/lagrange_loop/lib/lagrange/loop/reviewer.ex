@@ -85,7 +85,6 @@ defmodule Lagrange.Loop.Reviewer do
         pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil, ctx.config) end),
         machine: Map.get(ctx, :machine),
         load_reader: Map.get(ctx, :load_reader),
-        ci_reader: Map.get(ctx, :ci_reader),
         waiting: fn -> :ok end,
         limit_wait: ctx.config[:limit_wait],
         session_resumes: ctx.config[:session_resumes],

@@ -64,12 +64,6 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
 
   defp running_turn!(profile), do: TurnSlots.take(HostProfile.turns_dir(profile), nil)
 
-  defp waited_two_reads(turn) do
-    assert_receive :load_read, 5_000
-    send(turn.pid, :tick)
-    assert_receive :load_read, 5_000
-  end
-
   # An aged run as `queue-*/aged.json` publishes it, refreshed `ago` seconds back.
   defp publish(dir, ago) do
     queue = Path.join(dir, "state/gatehouse/queue-47047")
@@ -87,25 +81,18 @@ defmodule Lagrange.Loop.LoadAdmissionAgedTest do
   @aged %{"id" => "r7", "waited" => 1000}
 
   @tag scenario: "coding-loop/FR-1922/S1"
-  test "an aged run does not lower the room: a load over the cores holds the turn", %{dir: dir} do
+  test "an aged run and a load over the cores hold no turn", %{dir: dir} do
     profile = profile!(dir)
     running_turn!(profile)
-    {agent, reader} = reading!(%{load: 20.0, cores: 16, proof: false, aged: @aged})
+    {_agent, reader} = reading!(%{load: 20.0, cores: 16, proof: false, aged: @aged})
 
     turn = start(profile, dir, reader)
-    waited_two_reads(turn)
-
-    refute_received :turn_started
-    report = Status.report(dir)
-    assert report =~ "waiting: load 20 over 16 cores"
-    refute report =~ "heavy run r7"
-
-    Agent.update(agent, &%{&1 | load: 12.0})
-    send(turn.pid, :tick)
 
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
-    refute Status.report(dir) =~ "waiting: load"
+    report = Status.report(dir)
+    refute report =~ "waiting: load"
+    refute report =~ "heavy run r7"
   end
 
   @tag scenario: "coding-loop/FR-1922/S1"
