@@ -5,9 +5,12 @@ the full suite, is started only by a loop's train or main verdict (the
 runner, never an agent turn inside the loop) and by the orchestrator (the
 person or the orchestrator's train tooling). Lanes, coder, planner and
 reviewer turns and every other agent session are refused. Today only a PATH
-shim in front of the lanes enforces it; `mix prepush`, `mix gatehouse.lanes`
-and `lagrange-lane-gate REPO prepush` run for anyone who calls them, and the
-lane protocol and the gate docs still tell lanes to run a prepush.
+shim in front of the lanes enforces it; `mix prepush`
+(`packages/gatehouse/lib/gatehouse/gates.ex:906`), `mix gatehouse.lanes` and
+`lagrange-lane-gate REPO prepush`
+(`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1587`)
+run for anyone who calls them, and the lane protocol and the gate docs still
+tell lanes to run a prepush.
 
 ## What Changes
 

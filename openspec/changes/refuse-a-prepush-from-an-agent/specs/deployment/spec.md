@@ -4,8 +4,9 @@
 
 `lagrange-lane-gate REPO GATE` SHALL exit 77, starting nothing and claiming
 no seat, for the gate `prepush`, `step:gatehouse.lanes`, or a `mix:SPEC`
-whose task is `prepush`, `gatehouse.lanes` or `test.lanes` with no argument
-but `--full`, unless the request carries `--grant=HOLDER` or, for a mix
+whose environment holds `GATEHOUSE_ACTOR=agent` and whose task is `prepush`
+(or `gatehouse.run prepush`), `gatehouse.lanes` or `test.lanes` with no
+argument but `--full`, unless the request carries `--grant=HOLDER` or, for a mix
 gate, the spec's environment record `GATEHOUSE_PREPUSH_BY=HOLDER`, where
 HOLDER is `loop-train`, `loop-verdict`, `orchestrator` or `person`. The
 refusal SHALL name the instead and that the train runs the one prepush.

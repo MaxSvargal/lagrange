@@ -132,7 +132,7 @@ defmodule Gatehouse.HeavyQueueTest do
       assert status == 0, out
 
       assert File.read!(Path.join(dir, "ssh-calls")) =~
-               "lagrange-lane-gate dev1 prepush --commit=#{sha}"
+               "lagrange-lane-gate dev1 prepush --grant=person --commit=#{sha}"
 
       assert File.read!(Path.join(dir, "received.bundle")) == ""
 

@@ -1,6 +1,11 @@
 ## 1. Gatehouse refuses an agent's prepush
 
-- [ ] 1.1 Write `gates/FR-1580/S1` to `S4` first in `packages/gatehouse/test/gatehouse/prepush_grant_test.exs`; S1 and S3 are red on the base, where the prepush starts. Then add `Gatehouse.PrepushGrant` (design D1, D2) and call it from `Gatehouse.Gates.main/3` for `:prepush` and from `Gatehouse.Tests.Lanes` for the full suite. Verify: `cd packages/gatehouse && mix test test/gatehouse/prepush_grant_test.exs`.
+- [x] 1.1 Write `gates/FR-1580/S1` to `S4` first in `packages/gatehouse/test/gatehouse/prepush_grant_test.exs`; S1 and S3 are red on the base, where the prepush starts. Then add `Gatehouse.PrepushGrant` (design D1, D2) and call it from `Gatehouse.Gates.main/3` for `:prepush` and from `Gatehouse.Tests.Lanes` for the full suite. Verify: `cd packages/gatehouse && mix test test/gatehouse/prepush_grant_test.exs`.
+  Verify: `cd packages/gatehouse && mix test test/gatehouse/prepush_grant_test.exs test/gatehouse/heavy_queue_test.exs test/gatehouse/tests/ test/gatehouse/gates_test.exs test/mix/tasks/gatehouse_remote_test.exs` (all green; the new file red on S1 and S3 before the calls were added).
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- no `PrepushGrant.refuse!` at `main/3`, the base
+  Caught-by: packages/gatehouse/test/gatehouse/prepush_grant_test.exs:49 -- "Expected to catch exit, got nothing"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- no refusal for the full suite, the base
+  Caught-by: packages/gatehouse/test/gatehouse/prepush_grant_test.exs:73 -- the full suite started its lanes
 
 ## 2. The lane gate refuses an ungranted prepush
 

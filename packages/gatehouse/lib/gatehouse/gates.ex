@@ -904,6 +904,7 @@ defmodule Gatehouse.Gates do
   (`Gatehouse.ProjectKey`, `testing/FR-1125`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix prepush")
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
     Gatehouse.Reds.reset(Config.root())

@@ -33,9 +33,10 @@ hand-back, and the train runs the one prepush. A `--set`, path or
 ### D3 - the lane gate needs the grant explicitly
 
 ssh carries no environment, so `lagrange-lane-gate` cannot read the
-caller's actor. A heavy request (`prepush`, `step:gatehouse.lanes`, and a
-`mix:SPEC` whose first task is `prepush`, `gatehouse.lanes` or `test.lanes`
-with no argument but `--full`) is refused with 77 unless it carries
+caller's actor; a mix spec carries it, since `lagrange-mix` sends the
+`GATEHOUSE_*` variables. A heavy request (`prepush`, `step:gatehouse.lanes`,
+and a `mix:SPEC` from an agent whose first task is `prepush`,
+`gatehouse.lanes` or `test.lanes` with no argument but `--full`) is refused with 77 unless it carries
 `--grant=HOLDER` (holder: `loop-train`, `loop-verdict`, `orchestrator`,
 `person`) or, for a mix spec, `e:GATEHOUSE_PREPUSH_BY=HOLDER`. The check
 runs before the seat claim. `Gatehouse.HeavyRun.Remote` adds `--grant` from
