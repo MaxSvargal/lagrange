@@ -21,7 +21,7 @@ defmodule Lagrange.Hosting.HostPlaybookTest do
     Lagrange.Billing.Extension
   ]
   @kernel ~w(accounts base toolchain access firewall confinement storage databases objects
-             backups platform escrow drift alerting)
+             backups mail platform escrow drift alerting observe)
   @split %{
     "buildtools" => ~w(toolchain agent_cli media_programs),
     "runtime" => ~w(runtime sandbox_prewarm browser)

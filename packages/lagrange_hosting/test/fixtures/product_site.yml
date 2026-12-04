@@ -71,6 +71,8 @@
       tags: [objects]
     - role: backups
       tags: [backups]
+    - role: mail
+      tags: [mail]
     - role: runtime
       tags: [runtime]
     - role: platform
@@ -83,6 +85,8 @@
       tags: [drift]
     - role: alerting
       tags: [alerting]
+    - role: observe
+      tags: [observe]
   post_tasks:
     - name: The host carries the verification marker
       ansible.builtin.include_role:
