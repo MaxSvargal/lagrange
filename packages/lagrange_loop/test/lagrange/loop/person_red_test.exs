@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.PersonRedTest do
   # protects: coding-loop/FR-524, a red only a person can clear parks the task
-  # before a coder turn with one ask keyed by change and step, the coder never
+  # after its coder turn with one ask keyed by change and step, the coder never
   # sees a person-owned finding, and the watch waits while base and tree hold.
   use Lagrange.Loop.Case, async: true
 
@@ -55,12 +55,12 @@ defmodule Lagrange.Loop.PersonRedTest do
   defp one(tasks), do: %{"c" => %{tasks: tasks(tasks)}}
 
   @tag scenario: "coding-loop/FR-524/S1"
-  test "a memory baseline red parks before a turn", %{dir: dir} do
+  test "a memory baseline red parks after the turn, not before it", %{dir: dir} do
     root = repo!(dir, one(["1.1 One"]), files: %{"lib/held.ex" => "HELD"})
 
     {{:ok, :waiting, loop}, script} = run(root, [%{write: %{"lib/a.ex" => "a"}}])
 
-    assert ScriptedAgent.requests(script) == []
+    assert [_turn] = ScriptedAgent.requests(script)
     assert events(loop, "repair") == []
     [run] = runs(loop)
     assert run.state == :waiting
@@ -119,13 +119,13 @@ defmodule Lagrange.Loop.PersonRedTest do
   end
 
   @tag scenario: "coding-loop/FR-524/S4"
-  test "the first prompt carries the agent's start finding and not the person's", %{dir: dir} do
+  test "the first prompt carries no start finding and not the person's", %{dir: dir} do
     root = repo!(dir, one(["1.1 One"]), files: %{"lib/a.ex" => "RED", "lib/b.ex" => "HELD"})
 
     {{:ok, :waiting, _loop}, script} = run(root, [%{write: %{"lib/a.ex" => "a"}}])
 
     [first] = ScriptedAgent.requests(script)
-    assert first.prompt =~ "RED marker"
+    refute first.prompt =~ "RED marker"
     refute first.prompt =~ "registries"
     assert [%{key: "person-red:c:registries"}] = person_items(root, "c")
   end

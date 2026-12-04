@@ -183,7 +183,6 @@ defmodule Lagrange.Loop.AccountsTest do
               machine: {HostProfile.turns_dir(profile), nil},
               notify: fn _ -> :ok end,
               load_reader: reader,
-              ci_reader: fn -> [] end,
               sleep: fn _ ->
                 receive do
                   :tick -> :ok
@@ -251,7 +250,7 @@ defmodule Lagrange.Loop.AccountsTest do
     assert pair_ran |> Enum.uniq() |> length() == 2
     finish(solo_tasks ++ pair_tasks)
 
-    busy = fn -> %{@idle | load: 4.0} end
+    busy = fn -> %{@idle | load: 64.0, swapped: 4} end
     {solo_tasks, solo_ran} = start_turns(solo, 3, busy)
     {pair_tasks, pair_ran} = start_turns(pair, 3, busy)
 

@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.RedReuseTest do
   # environment that already hold its red; each gate run records what keys it.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Inbox, Log}
+  alias Lagrange.Loop.Log
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @red [%{"step" => "format", "file" => "lib/a.ex", "line" => 1, "message" => "RED marker"}]
@@ -118,10 +118,7 @@ defmodule Lagrange.Loop.RedReuseTest do
     assert gate_runs() >= 1
     [first | _] = events(loop, "gate_run")
 
-    assert %{"tree" => ^tree, "base" => ^base, "env" => "F2", "outcome" => "red_agent"} =
-             first.data
-
-    assert [%{"step" => "format", "message" => "RED marker"}] = first.data["findings"]
+    assert %{"base" => ^base, "env" => "F2", "outcome" => "green"} = first.data
     assert List.last(events(loop, "gate_run")).data["outcome"] == "green"
     refute Map.has_key?(List.last(events(loop, "gate_run")).data, "findings")
 
@@ -148,12 +145,12 @@ defmodule Lagrange.Loop.RedReuseTest do
       )
 
     assert gate_runs() >= 1
-    assert [_] = events(loop, "start_check")
+    assert [_ | _] = events(loop, "gate_run")
     assert events(loop, "check_reused") == []
   end
 
   @tag scenario: "coding-loop/FR-526/S1"
-  test "the next task after a park reuses the red", %{dir: dir} do
+  test "the next task after a park starts its turn before any gate", %{dir: dir} do
     root =
       repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}}, files: %{"lib/a.ex" => "RED"})
 
@@ -167,13 +164,8 @@ defmodule Lagrange.Loop.RedReuseTest do
     assert first.data["task"] == "1.1"
     assert last.data["outcome"] == "green"
     assert gate_runs() == 2
-
-    assert [%{data: %{"task" => "1.2", "seq" => seq}}] =
-             Enum.filter(events(loop, "check_reused"), &(&1.data["task"] == "1.2"))
-
-    assert seq == first.seq
     [_one, two] = ScriptedAgent.requests(script)
-    assert two.prompt =~ "RED marker"
+    refute two.prompt =~ "RED marker"
   end
 
   @tag scenario: "coding-loop/FR-526/S2"
@@ -189,11 +181,11 @@ defmodule Lagrange.Loop.RedReuseTest do
   end
 
   @tag scenario: "coding-loop/FR-526/S5"
-  test "a restart onto the red it stalled on parks before a gate and a turn", %{dir: dir} do
+  test "a restart onto the red it stalled on starts a turn before any gate", %{dir: dir} do
     root = red_repo(dir)
     {tree, base} = key(root)
 
-    {prior, event} =
+    {prior, _event} =
       prior_run!(
         root,
         "c",
@@ -202,24 +194,19 @@ defmodule Lagrange.Loop.RedReuseTest do
       )
 
     stalled_run!(root, prior)
+    test = self()
+    turn = fn _req -> send(test, :turn) end
 
-    {{:ok, :waiting, loop}, script} =
-      run_loop(root, ["c"], [], check: counting(self()), fingerprint: fn _env -> "F" end)
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], [%{run: turn, write: %{"lib/a.ex" => "a"}}],
+        check: counting(self()),
+        fingerprint: fn _env -> "F" end
+      )
 
-    assert gate_runs() == 0
-    assert ScriptedAgent.requests(script) == []
-    assert [run] = runs(loop)
-    assert run.ask =~ "/gates/l.log"
-
-    # The one ask is the run's, folded into its inbox item (`coding-loop/FR-363`).
-    assert [item] =
-             for(i <- Inbox.items(root), is_nil(i.closed_at), i.change == "c", do: i)
-
-    assert item.reason =~ "/gates/l.log"
-    seq = event.seq
-
-    assert [%{data: %{"key" => "red-unmoved:c:1.1", "red_unmoved" => ^seq}}] =
-             Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
+    {:messages, messages} = Process.info(self(), :messages)
+    assert [:turn, :gate_ran | _] = Enum.filter(messages, &(&1 in [:turn, :gate_ran]))
+    assert [_turn] = ScriptedAgent.requests(script)
+    assert Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting")) == []
   end
 
   @tag scenario: "coding-loop/FR-526/S5"
@@ -281,7 +268,7 @@ defmodule Lagrange.Loop.RedReuseTest do
         profile: %{profile | verify_host: "verify.example"}
       )
 
-    assert [_] = events(loop, "start_check")
+    assert [_ | _] = events(loop, "gate_run")
     assert events(loop, "check_reused") == []
   end
 

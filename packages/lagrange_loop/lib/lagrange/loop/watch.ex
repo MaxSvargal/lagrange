@@ -146,7 +146,7 @@ defmodule Lagrange.Loop.Watch do
 
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
-    rows = read(view, settings)
+    {rows, stacked} = stacked(root, read(view, settings))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     LoopMove.adopt(root)
@@ -305,7 +305,7 @@ defmodule Lagrange.Loop.Watch do
           rows,
           commit,
           base,
-          Keyword.merge(opts, resume: resume, stalled: stalled)
+          Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
         )
       )
       |> Enum.reject(&is_nil/1)
@@ -1264,6 +1264,21 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  # A row whose one unmet dependency is in the land queue starts on that
+  # entry's head, not after it lands.
+  defp stacked(root, rows) do
+    heads =
+      for e <- Queue.queue(root), is_binary(e["change"]), into: %{}, do: {e["change"], e["head"]}
+
+    Enum.map_reduce(rows, %{}, fn
+      %{open: [dep]} = row, acc when is_map_key(heads, dep) ->
+        {%{row | open: []}, Map.put(acc, row.id, heads[dep])}
+
+      row, acc ->
+        {row, acc}
+    end)
+  end
+
   # verification/FR-1271: the first metadata finding of `change`, or `nil`.
   defp metadata_finding(change, settings) do
     case Gatehouse.OpenSpec.Status.metadata_findings(%Tree{changes: [change]}, settings) do
@@ -1708,6 +1723,7 @@ defmodule Lagrange.Loop.Watch do
   defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
     tried = tried(root, commit)
+    handed = Map.new(ran, &{&1, Lagrange.Loop.Train.handed(root, &1)})
 
     for change <- ran,
         not Map.has_key?(ended, change),
@@ -1726,6 +1742,19 @@ defmodule Lagrange.Loop.Watch do
                {:wait, "its run #{short} waits on its ask: #{asked}",
                 "whose run #{short} waits on its ask"}
              )}
+
+          match?(%{kind: "land_queued"}, handed[change]) ->
+            %{"branch" => branch, "head" => head} = handed[change].data
+
+            line =
+              "its branch #{branch} waits in the land queue at #{String.slice(head, 0, 9)}"
+
+            {ran, resume,
+             Map.put(ended, change, {:wait, line, "whose branch waits in the land queue"})}
+
+          match?(%{kind: "land_returned"}, handed[change]) ->
+            {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
+             ended}
 
           MapSet.member?(tried, change) or newest[change].commit in [nil, commit] ->
             line =
@@ -2426,11 +2455,35 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.any?(fn pid ->
         case comm(pid) do
           "" -> false
-          comm -> comm not in @vm
+          comm -> comm not in @vm or gate?(pid)
         end
       end)
     else
       _ -> true
+    end
+  end
+
+  @gates ~w(gatehouse.run precommit prepush)
+
+  # A VM that runs `mix gatehouse.run`, `mix precommit` or `mix prepush`: a gate
+  # writes no loop event for as long as it runs.
+  defp gate?(pid) do
+    pid
+    |> argv()
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.any?(fn [mix, task] -> Path.basename(mix) == "mix" and task in @gates end)
+  end
+
+  defp argv(pid) do
+    case File.read("/proc/#{pid}/cmdline") do
+      {:ok, line} ->
+        String.split(line, <<0>>, trim: true)
+
+      _ ->
+        case System.cmd("ps", ["-o", "args=", "-p", pid], stderr_to_stdout: true) do
+          {out, 0} -> String.split(out)
+          _ -> []
+        end
     end
   end
 
@@ -2830,6 +2883,8 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.intake(root, config, worktrees,
       prepare: Keyword.get(opts, :prepare, true)
     )
+
+    Lagrange.Loop.Train.handed_off(root, config)
 
     Lagrange.Loop.Train.lander(root, config, start)
   end

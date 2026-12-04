@@ -74,10 +74,12 @@ defmodule Lagrange.Loop.Runner do
     Spend,
     StoppedRules,
     Tasks,
+    Train,
     Weights,
     Worktree
   }
 
+  alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
@@ -608,6 +610,7 @@ defmodule Lagrange.Loop.Runner do
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
+      worktrees: opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
       preformat: Keyword.get(opts, :preformat, []),
       refetch:
         opts[:refetch] ||
@@ -912,8 +915,15 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp finish_change(st, change, done, next \\ &settle/3, repairs \\ 0) do
-    check = graded(st, st.worktree, change)
-    record(st, nil, change, "finish_gate", check_data(check))
+    check =
+      if handoff?(st) do
+        %{passed: true, findings: [], failing: []}
+      else
+        check = graded(st, st.worktree, change)
+        record(st, nil, change, "finish_gate", check_data(check))
+        check
+      end
+
     shape = shape(st, change)
 
     cond do
@@ -1162,7 +1172,98 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-155`: under `land: [handoff: true]` the lander grades and
+  # lands the change from a lane of its own, and the run ends.
+  defp handoff?(st),
+    do: st.land and st.mode == :code and st.config[:land][:handoff] == true
+
   defp land(st, change, k) do
+    if handoff?(st), do: hand_off(st, change, k), else: land_here(st, change, k)
+  end
+
+  # `coding-loop/FR-641`: a returned landing is repaired in this run first.
+  defp hand_off(st, change, k) do
+    case Train.handed(st.root, change) do
+      %{kind: "land_returned", data: data} -> land_returned(st, change, data, k)
+      _ -> enqueue(st, change)
+    end
+  end
+
+  defp land_returned(st, change, data, k) do
+    finding = %{
+      step: data["step"] || "land",
+      file: nil,
+      line: nil,
+      message: data["finding"] || "the landing of #{data["head"]} was returned",
+      fix: nil
+    }
+
+    record(st, nil, change, "land_red", %{
+      "findings" => [Finish.place(finding)],
+      "head" => data["head"]
+    })
+
+    if Rehearsal.wanted?(finding, change),
+      do: rehearse_returned(st, change, finding, k),
+      else: fix(st, change, :gate, [finding], k, &land/3)
+  end
+
+  defp rehearse_returned(st, change, finding, k) do
+    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
+
+    case Rehearsal.run(st.worktree, change, opts) do
+      {:ok, :converged, _path} ->
+        {commit, kept} = commit_rehearsal(st, st.worktree, change)
+        data = Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
+        record(st, nil, change, "rehearsed", data)
+        enqueue(st, change)
+
+      {:error, text} ->
+        record(st, nil, change, "rehearsed", %{"outcome" => text})
+        message = "the rehearsal of #{change} did not converge: " <> text
+        fix(st, change, :gate, [finding, %{finding | message: message}], k, &land/3)
+    end
+  end
+
+  defp enqueue(st, change) do
+    branch = st.branches[change]
+    head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
+    lane = Train.lane(st.worktrees, branch)
+
+    with {:ok, _} <- Git.run(st.worktree, ["switch", "-q", "--detach"]),
+         :ok <- lane(st, lane, branch),
+         {:ok, _} <- Queue.enqueue(st.root, branch, change: change, lane: lane) do
+      record(st, nil, change, "land_queued", %{
+        "branch" => branch,
+        "head" => head,
+        "lane" => lane,
+        "base" => Land.branch_of(st.root, st.base)
+      })
+
+      {st, :converged}
+    else
+      error ->
+        _ = Git.run(st.worktree, ["switch", "-q", branch])
+
+        park_to(
+          st,
+          change,
+          "the hand-off to the land queue failed: #{inspect(error, limit: 20)}",
+          "queue:#{change}",
+          "orchestrator"
+        )
+    end
+  end
+
+  defp lane(st, lane, branch) do
+    if File.exists?(lane), do: _ = Git.run(st.root, ["worktree", "remove", "--force", lane])
+    _ = Git.run(st.root, ["worktree", "prune"])
+
+    with :ok <- Worktree.checkout(st.root, lane, branch, prepare: false),
+         do: Gatehouse.OpenSpec.LaneNew.clone_in(st.worktree, lane)
+  end
+
+  defp land_here(st, change, k) do
     branch = st.branches[change]
     base = Land.branch_of(st.root, st.base)
 
@@ -2111,65 +2212,7 @@ defmodule Lagrange.Loop.Runner do
       "skills" => if(mode != :same, do: session_skills(st, task))
     })
 
-    settle_person_reds(st, task.change, start_check)
-
-    cond do
-      Map.get(start_check, :environment) == :heavy_run ->
-        park(st, run, task, machine(:heavy_run, start_check), %{"environment" => "heavy_run"})
-
-      findings = person_red(start_check) ->
-        person_park(st, run, task, findings)
-
-      red_unmoved?(st, run, task, start_check) ->
-        red_unmoved_park(st, run, task, start_check)
-
-      true ->
-        first_attempt(st, run, task, start_check, {skill, switched, mode})
-    end
-  end
-
-  # `coding-loop/FR-526/S5`: the reused red is the last check of the task's
-  # last run, and that run stalled on it.
-  defp red_unmoved?(st, run, task, %{reused: seq}) do
-    last =
-      TaskRun
-      |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
-      |> Ash.Query.filter(change == ^task.change and task == ^task.id and id != ^run.id)
-      |> Ash.read!()
-      |> List.last()
-
-    match?(%{state: :stalled}, last) and last_check(last) == seq
-  end
-
-  defp red_unmoved?(_st, _run, _task, _check), do: nil
-
-  # The `gate_run` event the last check of `run` ran or reused.
-  defp last_check(run) do
-    Event
-    |> Ash.Query.for_read(:of_loop, %{loop_id: run.loop_id})
-    |> Ash.Query.filter(task == ^run.task and kind in ["gate_run", "check_reused"])
-    |> Ash.read!()
-    |> List.last()
-    |> case do
-      %{kind: "gate_run", seq: seq} -> seq
-      %{kind: "check_reused", data: %{"seq" => seq}} -> seq
-      _ -> nil
-    end
-  end
-
-  defp red_unmoved_park(st, run, task, check) do
-    messages = check.findings |> Enum.map(& &1.message) |> Enum.uniq() |> Enum.join("; ")
-
-    ask =
-      "task #{task.id} stalled on this red and neither the tree, the base nor the machine " <>
-        "moved since: #{messages}; the gate's log #{check.log}; move one of them, then answer " <>
-        "with mix lagrange.loop answer"
-
-    park(st, run, task, ask, %{
-      "red_unmoved" => check.reused,
-      "key" => "red-unmoved:#{task.change}:#{task.id}",
-      "log" => check.log
-    })
+    first_attempt(st, run, task, start_check, {skill, switched, mode})
   end
 
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
@@ -2310,26 +2353,28 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp start_check(st, task) do
+  defp start_check(st, _task) do
     tree = Worktree.snapshot_tree(st.worktree)
 
-    held =
+    check =
       case st.last_check do
         %{tree: ^tree} = check -> check
-        _ -> reused(st, task, tree)
+        _ -> unchecked(tree)
       end
 
-    case held do
-      %{} = check ->
-        reused!(st, task, check, %{})
-        {%{st | last_check: check}, check}
-
-      _ ->
-        check = run_check(st, task)
-        record(st, nil, task.change, "start_check", Map.put(check_data(check), "task", task.id))
-        {%{st | last_check: check}, check}
-    end
+    {%{st | last_check: check}, check}
   end
+
+  defp unchecked(tree),
+    do: %{
+      passed: true,
+      unchecked: true,
+      gaming: false,
+      failing: [],
+      findings: [],
+      environment: nil,
+      tree: tree
+    }
 
   defp reused!(st, task, check, data) do
     record(
@@ -2781,7 +2826,9 @@ defmodule Lagrange.Loop.Runner do
       skill: skill,
       fixed: Prompt.fields(st.worktree, task, st.config, st.session.model, peak),
       findings: findings,
-      passed: check.passed == true and Map.get(check, :failing, []) == [],
+      passed:
+        check.passed == true and Map.get(check, :failing, []) == [] and
+          not Map.get(check, :unchecked, false),
       handoff:
         Handoff.build(
           st.worktree,
@@ -2901,6 +2948,7 @@ defmodule Lagrange.Loop.Runner do
       end
 
     st = %{st | last_check: check}
+    settle_person_reds(st, task.change, check)
 
     record(
       st,
@@ -3496,14 +3544,27 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-1926`: a red the gate classed `harness` reaches no coder
   # turn. It runs once more on the same tree once its cause can have cleared;
   # a second harness red on that tree parks the task with its cause and one
-  # alert to the orchestrator naming both logs.
+  # alert to the orchestrator naming both logs, unless its cause is only a
+  # pattern in the log and it repeats the first red's agent-owned findings:
+  # that red is the agent's and goes to the repair prompt.
   defp harness_red(st, run, task, a, turn, figures, check, before) do
     cause = check.cause || "unknown"
     tree = Map.get(check, :tree)
 
     case Map.get(a, :harness) do
-      %{tree: ^tree, log: first} ->
-        harness_park(st, run, task, cause, [first, check[:log]])
+      %{tree: ^tree, log: first} = prior ->
+        if GateClass.named?(cause) and owned_repeat?(prior, check) do
+          record(st, run, task.change, "harness_owned", %{
+            "task" => task.id,
+            "cause" => cause,
+            "logs" => Enum.reject([first, check[:log]], &is_nil/1)
+          })
+
+          a = Map.delete(a, :harness)
+          judge(st, run, task, a, turn, figures, Map.put(check, :class, "lint"), before)
+        else
+          harness_park(st, run, task, cause, [first, check[:log]])
+        end
 
       _none ->
         data = %{
@@ -3527,10 +3588,22 @@ defmodule Lagrange.Loop.Runner do
           check_data(again) |> Map.put("attempt", length(a.turns))
         )
 
-        a = Map.put(a, :harness, %{tree: tree, log: check[:log]})
+        a = Map.put(a, :harness, %{tree: tree, log: check[:log], findings: owned(check)})
         judge(%{st | last_check: again}, run, task, a, turn, figures, again, before)
     end
   end
+
+  defp owned_repeat?(prior, check) do
+    findings = owned(check)
+    findings != nil and findings == Map.get(prior, :findings)
+  end
+
+  defp owned(%{findings: [_ | _] = findings}) do
+    if Enum.all?(findings, &(Map.get(&1, :owner, :agent) == :agent)),
+      do: findings |> Enum.map(&Map.take(&1, [:step, :file, :line, :message])) |> Enum.sort()
+  end
+
+  defp owned(_check), do: nil
 
   defp clear(st, cause) when cause in ["load-timeouts", "admission"],
     do: under_budget(Map.get(st, :waits, []))

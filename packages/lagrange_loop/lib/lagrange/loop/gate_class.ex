@@ -72,7 +72,7 @@ defmodule Lagrange.Loop.GateClass do
       tests == [] and (log =~ @cold or env in [:slot, :build_race, :not_ready]) ->
         {"harness", "cold-build"}
 
-      named = named(env, unrouted(log)) ->
+      named = named(env, unrouted(failures(log, tests))) ->
         {"harness", named}
 
       length(tests) >= 30 or (length(tests) >= 15 and log =~ @mass_db) ->
@@ -116,10 +116,18 @@ defmodule Lagrange.Loop.GateClass do
   defp unrouted(log),
     do: String.replace(log, ~r/^\s*(route |no seat came under its ceiling)[^\n]*$/m, "")
 
+  # Failed tests name the red's text: what passing tests logged before them is not its cause.
+  defp failures(log, []), do: log
+  defp failures(log, _tests), do: log |> String.split(@failure_head, parts: 2) |> List.last()
+
   defp named(env, log) do
     Map.get(@environments, env) ||
       Enum.find_value(@named, fn {name, re} -> if log =~ re, do: to_string(name) end)
   end
+
+  @doc "Whether `cause` is one a pattern found in the log names, not the gate's environment."
+  @spec named?(String.t() | nil) :: boolean()
+  def named?(cause), do: cause in Enum.map(Keyword.keys(@named), &to_string/1)
 
   defp names(tests), do: tests |> Enum.map(& &1["test"]) |> Enum.uniq() |> Enum.join(",")
 

@@ -76,6 +76,7 @@ defmodule Lagrange.Loop.LoadRedVerdictTest do
     gate = Path.join(dir, "once.sh")
     File.write!(gate, @once)
     File.chmod!(gate, 0o755)
+    File.write!(Path.join(dir, "runs"), "run\n")
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}],

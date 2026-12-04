@@ -104,6 +104,22 @@ Implement tasks from an OpenSpec change.
    - Error or blocker encountered → report and wait for guidance
    - User interrupts
 
+   **Task record.** When `.gatehouse.exs` sets `openspec: [tick_requires:]`,
+   the `task_ledger` step refuses a tick whose task lacks those lines.
+   Before ticking a task, or before ending a turn in which the loop's
+   runner ticks it, write them under the task line, indented, each path a
+   file in the tree:
+
+   ```
+   - [x] 2.2 Refuse a stale lease
+     Fault-injection: lib/app/lease.ex:41 -- skip the expiry check
+     Caught-by: test/app/lease_test.exs:18 -- "refuses a stale lease" fails
+   ```
+
+   A task that changed no behaviour carries `{no-behavior: <reason>}` on its
+   line instead. `mix gatehouse.openspec.task CHANGE ID --record` runs the
+   same check on that task as if it were ticked and exits 1 on a finding.
+
    **Scenario keys.** Before ticking a task whose delta spec has
    `#### Scenario: ... {#<cap>/FR-xxx/Sn}` headings, key a test to each
    scenario id with `@tag scenario: "<cap>/FR-xxx/Sn"`. Once the change is
