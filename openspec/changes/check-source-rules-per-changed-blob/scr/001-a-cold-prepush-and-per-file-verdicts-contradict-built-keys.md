@@ -1,6 +1,6 @@
 # SCR-001: gates/FR-071 and gates/FR-073 contradict the step keys prepush already uses
 
-Status: proposed
+Status: accepted
 
 Recommended: accept option (a); it keeps every built reuse, makes the `mix prepush --all` run the cold oracle it already is, and narrows the per-file cache to the scans whose result is a function of one file's bytes.
 
@@ -42,3 +42,10 @@ Option (b): keep `gates/FR-073` as written, with SCRs against `testing/FR-1345` 
 ## Interim
 
 Built on lane/mac-blobrules-1205, consistent with both options: `Gatehouse.SourceRules.lines/4` fetches portably, keyed by blob, rule set hash and `Gatehouse.SourceRules`' own hash, and `Gatehouse.SourceCache` keeps each portable scan in `<git common dir>/gatehouse/source_cache` beside its `_build` copy (`gates/FR-034` unchanged). `step_blob_cache_test.exs` grades `gates/FR-071/S1`, `S2` and `gates/FR-072/S1`. Tasks 2.1, 2.2 and 3.1 stay open until this request is decided; `gates/FR-073/S1` has no test until then.
+
+## Decision
+
+By: orchestrator (process)
+Date: 2026-12-05
+Option: (a)
+Rationale: the proposed text narrows gates/FR-071, FR-072 and FR-073 to the keys prepush already uses (testing/FR-1345, FR-1125, FR-1289, FR-1290, FR-1426/S3); `mix prepush --all` stays the cold oracle and every push keeps its built reuse. Applied to the change's spec delta under standing grant 1 (an SCR that does not change behaviour).
