@@ -464,10 +464,16 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-667`: a worktree that could not be made or prepared (a
   # `_build` file another account owns, a `--from` branch that is gone) ends
-  # the loop as a recorded failure naming why, never as a worktree value.
+  # the loop as a recorded failure naming why, never as a worktree value,
+  # and of the environment, which `Lagrange.Loop.Failures` retries (`coding-loop/FR-1599`).
   defp not_placed(root, loop, reason) do
     st = %{loop: loop, root: root}
-    record(st, nil, nil, "worktree_failed", %{"reason" => placed_reason(reason)})
+
+    record(st, nil, nil, "worktree_failed", %{
+      "reason" => placed_reason(reason),
+      "environment" => "placement"
+    })
+
     stop_keeper()
     loop = Ash.update!(loop, %{outcome: :failed}, action: :finish)
     record(st, nil, nil, "loop_ended", %{"outcome" => :failed, "exit" => exit_code(:failed)})

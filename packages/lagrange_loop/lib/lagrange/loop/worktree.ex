@@ -6,6 +6,8 @@ defmodule Lagrange.Loop.Worktree do
   """
   @moduledoc tier: :internal
 
+  require Logger
+
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Gatehouse.OpenSpec.WorktreeReady
@@ -202,7 +204,10 @@ defmodule Lagrange.Loop.Worktree do
 
   With `offline: true` (the seed of the checkout's lock key is there,
   `coding-loop/FR-448`) `deps.get` runs with `HEX_OFFLINE=1` and, when that
-  fails, once more with the network. With `:root` the preparation records a
+  fails, once more with the network. A failed `deps.get` with a git
+  dependency of `mix.lock` whose checkout under `deps/` is no git directory
+  removes that checkout and runs once more, naming it when that fails too
+  (`coding-loop/FR-1599`). With `:root` the preparation records a
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
@@ -248,14 +253,74 @@ defmodule Lagrange.Loop.Worktree do
 
   @env [{"MIX_ENV", "test"}]
 
-  defp step(run, path, ["deps.get"] = args, true) do
+  defp step(run, path, ["deps.get"] = args, offline) do
+    case fetch(run, path, args, offline) do
+      {{_, 0}, _} = done -> done
+      {failed, f} -> {mend(run, path, args, failed), f}
+    end
+  end
+
+  defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
+
+  defp fetch(run, path, args, true) do
     case run.(["mix" | args], path, @env ++ [{"HEX_OFFLINE", "1"}]) do
       {_, 0} = done -> {done, :hit}
       _ -> {run.(["mix" | args], path, @env), :miss}
     end
   end
 
-  defp step(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
+  defp fetch(run, path, args, _offline), do: {run.(["mix" | args], path, @env), nil}
+
+  # `coding-loop/FR-1599`: a git dependency whose checkout under `deps/` is no
+  # git directory (a copy cut short) is removed and fetched once more.
+  defp mend(run, path, args, failed) do
+    case broken_git_deps(path) do
+      [] ->
+        failed
+
+      names ->
+        Enum.each(names, &File.rm_rf!(Path.join([path, "deps", &1])))
+        listed = Enum.join(names, ", ")
+
+        Logger.warning(
+          "prepare #{path}: removed deps/ checkouts that are no git directory: #{listed}"
+        )
+
+        case run.(["mix" | args], path, @env) do
+          {_, 0} = done ->
+            done
+
+          {out, status} ->
+            {"deps.get failed again after removing the checkouts of #{listed} under deps/, " <>
+               "which were no git directories:\n" <> out, status}
+        end
+    end
+  end
+
+  defp broken_git_deps(path) do
+    case File.read(Path.join(path, "mix.lock")) do
+      {:ok, lock} ->
+        for [_, name] <- Regex.scan(~r/"([^"]+)": \{:git, /, lock),
+            dir = Path.join([path, "deps", name]),
+            File.dir?(dir),
+            not git_dir?(dir),
+            do: name
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp git_dir?(dir) do
+    git = Gatehouse.Executable.command("git")
+
+    match?(
+      {_, 0},
+      System.cmd(git, ["--git-dir=" <> Path.join(dir, ".git"), "rev-parse", "--git-dir"],
+        stderr_to_stdout: true
+      )
+    )
+  end
 
   @doc """
   Commits everything the worktree holds as the runner (`coding-loop/FR-007`),
