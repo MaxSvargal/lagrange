@@ -140,6 +140,9 @@ defmodule Gatehouse.PushRecordTest do
     assert {1, ["gatehouse.passed prepush " <> _]} = hook(repo, trunk, 1)
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 0) ==
-             {0, ["openspec.check"]}
+             {0, ["gatehouse.passed openspec.check #{head}"]}
+
+    assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 1) ==
+             {1, ["gatehouse.passed openspec.check #{head}", "openspec.check"]}
   end
 end

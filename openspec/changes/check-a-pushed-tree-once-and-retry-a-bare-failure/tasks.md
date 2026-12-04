@@ -1,6 +1,9 @@
 ## 1. Lookup by tree (`gates/FR-066`)
 
-- [ ] 1.1 Write `gates/FR-066/S1` first in `packages/gatehouse/test/gatehouse/githooks_pre_push_tree_test.exs` with a git fixture, a verdict line for the head's tree and a stub `mix` that records calls; red on the base. Then add `mix gatehouse.passed openspec.check SHA...` (design D2) and call it from the hook's non-trunk branch (design D1). Verify the new test and `githooks_test.exs`. Oracle: keying on the working-tree hash fails S1. {tokens: 35000}
+- [x] 1.1 Write `gates/FR-066/S1` first in `packages/gatehouse/test/gatehouse/githooks_pre_push_tree_test.exs` with a git fixture, a verdict line for the head's tree and a stub `mix` that records calls; red on the base. Then add `mix gatehouse.passed openspec.check SHA...` (design D2) and call it from the hook's non-trunk branch (design D1). Verify the new test and `githooks_test.exs`. Oracle: keying on the working-tree hash fails S1. {tokens: 35000}
+  Verified: `githooks_pre_push_tree_test.exs` 2/2 (red on the base, 0/2), `push_record_test.exs` and `githooks_test.exs` green, 14 tests; `mix compile --warnings-as-errors` at the root clean.
+  Fault-injection: packages/gatehouse/lib/mix/tasks/gatehouse.passed.ex -- the lookup keyed on `Gatehouse.Gates.tree_hash(root)`, the working tree, instead of the pushed commit's tree
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_push_tree_test.exs:80 -- "a pushed tree with a green verdict of this build is not checked" (the check ran)
 
 ## 2. Retry a bare failure
 
