@@ -1,20 +1,28 @@
 ## 0. Tests first
 
-- [ ] 0.1 Write `test/gatehouse/step_blob_cache_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+- [x] 0.1 Write `test/gatehouse/step_blob_cache_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+  2026-12-05 (lane/mac-blobrules-1205): `gates/FR-071/S1`, `S2`, `gates/FR-072/S1` and `gates/FR-073/S1` (accepted text of `scr/001`), 4/4 green. `gates/FR-073/S1` was red before 3.1 (the `--all` run read the stale scan and passed).
 
 ## 1. Measure
 
-- [ ] 1.1 Measure one cold and one warm run of each of the six steps on the idle check host and record them in `docs/agents/measurements.md` (`gates/FR-071`).
+- [x] 1.1 Measure one cold and one warm run of each of the six steps on the idle check host and record them in `docs/agents/measurements.md` (`gates/FR-071`).
+  2026-12-05: measured on the workstation (load 6 to 8, 19 to 20 for the keyed `boundary.packages` runs), not the idle check host; figures in `docs/agents/measurements.md`, "From the per-blob source scans". Cold/warm s: `source_rules` 157/103, `prompt_names` 8/7, `registries` 19/12, `tree_guards` 24/9, `gettext` 84/37, `boundary.packages` 516/56.
 
 ## 2. Per-blob keys
 
-- [ ] 2.1 `source_rules`, `tree_guards` and `prompt_names` check only the files whose (blob sha, rule set hash, tool version) has no cache entry (`gates/FR-071`).
-- [ ] 2.2 `registries` and `boundary.packages` key their pass by the blobs of the globs they read; `gettext` extracts only when a file with gettext calls changed (`gates/FR-072`).
+- [x] 2.1 `source_rules`, `tree_guards` and `prompt_names` check only the files whose (blob sha, rule set hash, tool version) has no cache entry (`gates/FR-071`).
+  2026-12-05: met by the built code below under the accepted text of `gates/FR-071` (source scans cached per blob, verdicts recomputed each run, `tree_guards` and `prompt_names` on their step keys); no further code.
+  Interim 2026-12-05 (lane/mac-blobrules-1205), option (a) of `scr/001`: `Gatehouse.SourceRules.lines/4` fetches portably, keyed by (blob, rule set hash, `Gatehouse.SourceRules` hash), and `Gatehouse.SourceCache` also keeps each portable scan in `<git common dir>/gatehouse/source_cache`, so a fresh worktree matches only the blobs no worktree matched. Verify: `step_blob_cache_test.exs` 3/3; the 22 gatehouse files on the source cache and rules 128/128; `Gatehouse.SourceRules.run()` on this tree, 100 rules hold. Fault-injection: `lines/4` without `portable: true` / Caught-by: `gates/FR-071/S1`; no save to the common dir / Caught-by: `gates/FR-071/S1`; a key without the rule set hash / Caught-by: `gates/FR-071/S2`. Measured on the Mac at load 9-15 (not the idle host): `mix run Gatehouse.SourceRules.run()` cold 118.5 s, warm 98.2 s and 93.2 s; the rules that read whole files (`new_exports`, `test_integrity`) keep most of it. `tree_guards` and `prompt_names` untouched. Open until `scr/001` is decided.
+- [x] 2.2 `registries` and `boundary.packages` key their pass by the blobs of the globs they read; `gettext` extracts only when a file with gettext calls changed (`gates/FR-072`).
+  2026-12-05: met by built code under the accepted text of `gates/FR-072` (`gettext` keyed by its package's sources and catalogue, `testing/FR-1290`); no further code.
+  2026-12-05: `registries` and `boundary.packages` are built (`testing/FR-1343`); `gates/FR-072/S1` graded by `step_blob_cache_test.exs` (Fault-injection: every step keyed on the whole tree in `Gatehouse.StepKey.matched/5` / Caught-by: `gates/FR-072/S1`). `gettext` is keyed per package (`testing/FR-1290`), wider than the text: `scr/001`. Open until it is decided.
 
 ## 3. Oracle
 
-- [ ] 3.1 `prepush` runs the six steps cold; a warm and cold verdict that differ are recorded as a key defect (`gates/FR-073`).
+- [x] 3.1 `prepush` runs the six steps cold; a warm and cold verdict that differ are recorded as a key defect (`gates/FR-073`).
+  2026-12-05, accepted text (`mix prepush --all`): `Gatehouse.SourceCache` reads no cached result under `GATEHOUSE_ALL`, which `--all` already sets and which already drops step keys and project passes; a red whose key held a pass goes through `key_miss/3`. Verify: `step_blob_cache_test.exs` 4/4, `source_rules_test.exs`, `source_rules_claim_fetch_test.exs`, `source_cache_test.exs`, `source_cache_object_id_test.exs`, `step_key_test.exs` 46/46. Fault-injection: the `GATEHOUSE_ALL` check removed from `SourceCache.cached/5` / Caught-by: `gates/FR-073/S1`. `tree_guards` under `--all` still skips a guard whose test closure holds a pass (`testing/FR-1119`); not changed here.
 - [ ] 3.2 Replay 50 lane trees: warm verdicts equal cold verdicts; on a one-file change the six steps take at most 20% of their cold time (`gates/FR-071`).
+  2026-12-05, measured on the workstation, 5 trees in about 20 minutes (not 50), `source_rules` only: warm findings equal cold on 5/5; warm/cold time 0.66 to 0.77, also on one- and two-file changes. The 20% bound is not met; open. Figures in `docs/agents/measurements.md`, "From the per-blob source scans".
 
 ## Blocked, 2026-11-26
 
