@@ -32,17 +32,35 @@ defmodule Lagrange.Loop.Steer do
   @spec subjects() :: [String.t()]
   def subjects, do: @subjects
 
-  @doc "The `rev` of each subject of `root`, 0 for one never steered."
+  @doc """
+  The `rev` of each subject of `root` that a command must carry, 0 for one
+  never steered: for a `priority` row that differs from the base's order,
+  the `rev` its reconcile will give it (`coding-loop/FR-800`).
+  """
   @spec revs(Path.t()) :: [{String.t(), non_neg_integer()}]
   def revs(root) do
     stored =
       Subject
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
       |> Ash.read!()
-      |> Map.new(&{&1.subject, &1.rev})
+      |> Map.new(&{&1.subject, &1})
 
-    Enum.map(@subjects, &{&1, Map.get(stored, &1, 0)})
+    Enum.map(@subjects, fn subject ->
+      case stored[subject] do
+        nil -> {subject, 0}
+        row -> {subject, if(drifted?(root, row), do: row.rev + 1, else: row.rev)}
+      end
+    end)
   end
+
+  defp drifted?(root, %Subject{subject: "priority", value: value}) when value != nil do
+    case Git.commit(root, Gatehouse.Base.ref(root)) do
+      nil -> false
+      tip -> order_at(root, tip) != value
+    end
+  end
+
+  defp drifted?(_root, _row), do: false
 
   @doc """
   `:ok` unless `command` must carry a `rev` and `opts` has none: a command
@@ -78,8 +96,21 @@ defmodule Lagrange.Loop.Steer do
 
       steer(root, "priority", order_at(root, tip, %{change => value}), opts, %{
         prepare: fn -> Priority.prepare(root, change, value, prepare_opts) end,
-        finish: &Priority.publish/1
+        finish: &publish(root, base, &1, opts)
       })
+    end
+  end
+
+  # A refused publish leaves the row at an order the base lacks: it is
+  # reconciled at once, so the refusal names the `rev` a retry carries.
+  defp publish(root, base, prepared, opts) do
+    with {:error, reason} <- Priority.publish(prepared) do
+      _ = reconcile(root, base, opts)
+      row = current!(root, "priority")
+
+      {:error,
+       "#{reason}; priority is back at rev #{row.rev}, #{row.value || "unset"}; " <>
+         "send it again with --rev #{row.rev}"}
     end
   end
 
