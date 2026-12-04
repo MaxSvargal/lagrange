@@ -45,4 +45,21 @@ if [ -n "$pushed" ] && MIX_ENV="${MIX_ENV:-test}" mix gatehouse.passed openspec.
 fi
 
 echo "pre-push: mix openspec.check (not trunk; the suite runs when this lands on main)"
-exec mix openspec.check
+log=$(mktemp)
+trap 'rm -f "$log" "$log.exit"' EXIT
+
+check() {
+  { mix openspec.check 2>&1 && echo 0 >"$log.exit" || echo $? >"$log.exit"; } | tee "$log"
+  code=$(cat "$log.exit")
+}
+
+check
+[ "$code" = 0 ] && exit 0
+first=$code
+# A finding is a line under a `failed:` header; a run that printed one is not retried.
+awk '/failed:$/ { h = 1; next } h && NF { f = 1 } END { exit !f }' "$log" && exit "$code"
+echo "pre-push: openspec.check exited $first with no finding; retrying once"
+check
+[ "$code" = 0 ] && exit 0
+echo "pre-push: openspec.check exited $first, then $code" >&2
+exit "$code"

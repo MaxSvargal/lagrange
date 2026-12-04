@@ -7,7 +7,10 @@
 
 ## 2. Retry a bare failure
 
-- [ ] 2.1 Write `gates/FR-066/S2` and `S3` first in the same file with a stub check script; red on the base. Then add the one retry (design D3). Verify the file. Oracle: retrying after a finding fails S3. {tokens: 25000}
+- [x] 2.1 Write `gates/FR-066/S2` and `S3` first in the same file with a stub check script; red on the base. Then add the one retry (design D3). Verify the file. Oracle: retrying after a finding fails S3. {tokens: 25000}
+  Verified: `githooks_pre_push_tree_test.exs` 5/5 (S2's two tests red on the base hook, 3/5), `push_record_test.exs` and `githooks_test.exs` green, 17 tests.
+  Fault-injection: packages/gatehouse/priv/githooks/pre-push -- the finding test removed, so every non-zero run was retried
+  Caught-by: packages/gatehouse/test/gatehouse/githooks_pre_push_tree_test.exs:139 -- "a check that printed a finding fails the push after one run" (the push went on after the retry)
 
 ## 3. Gates
 

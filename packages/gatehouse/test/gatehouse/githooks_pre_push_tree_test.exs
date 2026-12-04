@@ -113,4 +113,36 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     assert out =~ "no green openspec.check verdict for tree #{String.slice(ctx.tree, 0, 12)}"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
   end
+
+  @tag scenario: "gates/FR-066/S2"
+  test "a check that exits with no finding is run once more", ctx do
+    assert {0, out, calls} = hook(ctx, [{137, ""}, {0, ""}])
+
+    assert out =~ "pre-push: openspec.check exited 137 with no finding; retrying once"
+
+    assert calls == [
+             "gatehouse.passed openspec.check #{ctx.head}",
+             "openspec.check",
+             "openspec.check"
+           ]
+  end
+
+  @tag scenario: "gates/FR-066/S2"
+  test "a second bare failure fails the push naming both exits", ctx do
+    assert {1, out, calls} = hook(ctx, [{137, ""}, {1, ""}])
+
+    assert out =~ "pre-push: openspec.check exited 137, then 1"
+    assert length(calls) == 3
+  end
+
+  @tag scenario: "gates/FR-066/S3"
+  test "a check that printed a finding fails the push after one run", ctx do
+    finding = "\nspec_refs failed:\n  openspec/specs/x.md: names no requirement\n"
+
+    assert {1, out, calls} = hook(ctx, [{1, finding}, {0, ""}])
+
+    assert out =~ "openspec/specs/x.md: names no requirement"
+    refute out =~ "retrying once"
+    assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
+  end
 end
