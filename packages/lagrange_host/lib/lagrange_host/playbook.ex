@@ -215,6 +215,16 @@ defmodule LagrangeHost.Playbook do
   defp yaml_scalar(list) when is_list(list),
     do: "[" <> Enum.map_join(list, ", ", &yaml_scalar/1) <> "]"
 
+  defp yaml_scalar(%{} = map) when not is_struct(map) do
+    entries =
+      map
+      |> Enum.map(fn {key, value} -> {to_string(key), value} end)
+      |> Enum.sort()
+      |> Enum.map_join(", ", fn {key, value} -> "#{JSON.encode!(key)}: #{yaml_scalar(value)}" end)
+
+    "{" <> entries <> "}"
+  end
+
   defp yaml_scalar(value), do: JSON.encode!(value)
 
   @doc """
@@ -514,7 +524,7 @@ defmodule LagrangeHost.Playbook do
        )}
     ]
     |> Enum.reject(fn {_, value} -> Enum.empty?(value) end)
-    |> Enum.map_join(fn {key, value} -> "#{key}: #{JSON.encode!(value)}\n" end)
+    |> Enum.map_join(fn {key, value} -> "#{key}: #{yaml_scalar(value)}\n" end)
   end
 
   defp in_checkout(%{dir: nil}, path), do: path
@@ -562,7 +572,7 @@ defmodule LagrangeHost.Playbook do
   defp edge(parts) do
     "lagrange_edge_parts:\n" <>
       Enum.map_join(Enum.sort(LagrangeHost.Edge.runtime(parts)), fn {name, part} ->
-        "  #{name}: #{JSON.encode!(part)}\n"
+        "  #{name}: #{yaml_scalar(part)}\n"
       end)
   end
 
@@ -600,9 +610,9 @@ defmodule LagrangeHost.Playbook do
       for %{variable: new, former: former} <- variables, old <- former, do: %{old: old, new: new}
 
     """
-    lagrange_env_variables: #{JSON.encode!(names)}
-    lagrange_env_required_variables: #{JSON.encode!(required)}
-    lagrange_env_renames: #{JSON.encode!(renames)}
+    lagrange_env_variables: #{yaml_scalar(names)}
+    lagrange_env_required_variables: #{yaml_scalar(required)}
+    lagrange_env_renames: #{yaml_scalar(renames)}
     """
   end
 
@@ -1041,7 +1051,7 @@ defmodule LagrangeHost.Playbook do
     |> Enum.reduce(%{}, &Map.merge(&2, &1.vars))
     |> Enum.sort()
     |> Enum.map_join(fn {name, value} ->
-      "#{name}: #{JSON.encode!(Map.get(named, name, value))}\n"
+      "#{name}: #{yaml_scalar(Map.get(named, name, value))}\n"
     end)
   end
 end
