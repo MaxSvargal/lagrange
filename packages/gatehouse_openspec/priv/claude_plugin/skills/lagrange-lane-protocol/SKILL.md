@@ -10,20 +10,10 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Git
 
-- **One `-C` per git command, with the worktree's absolute path:**
-  `git -C /abs/worktree status`. Never `cd` into a worktree and then
-  run git: hooks keyed on a session's directory would act on the wrong
-  checkout.
-- **Never chain a commit.** A `git commit` (or the task commit command
-  below) runs alone in its shell call, never joined to another command
-  by `&&`, `;` or a pipe.
-- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook.
-  A red hook is a finding to fix, not an obstacle.
-- **Never a bare `git stash`.** The stash stack is shared by every
-  worktree of the repository. If you must set work aside, prefer a
-  temporary commit on your branch. If you must stash: `git -C <wt> stash
-  push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
-  --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
+- **One `-C` per git command, with the worktree's absolute path:** `git -C /abs/worktree status`. Never `cd` into a worktree and then run git: hooks keyed on a session's directory would act on the wrong checkout.
+- **Never chain a commit.** A `git commit` (or the task commit command below) runs alone in its shell call, never joined to another command by `&&`, `;` or a pipe.
+- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook. A red hook is a finding to fix, not an obstacle.
+- **Never a bare `git stash`.** The stash stack is shared by every worktree of the repository. If you must set work aside, prefer a temporary commit on your branch. If you must stash: `git -C <wt> stash push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
 - **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.

@@ -38,16 +38,8 @@ This file is the map; the steps are in its references. Before an act, read its f
 
 ## Mode
 
-1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop`
-   (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop`
-   command; another host's server is `lagrange-loop-NAME`), or
-   `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop
-   <command>`. The runner lands its runs; you decide items, steer, and
-   land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
-2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop`
-   does not load. You run approved changes as lanes yourself (worktree
-   per change, sub-agent per lane) and land each hand-back the way the
-   runner would, leaving the same records. Playbook: `references/lanes.md`.
+1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
+2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as lanes yourself (worktree per change, sub-agent per lane) and land each hand-back the way the runner would, leaving the same records. Playbook: `references/lanes.md`.
 
 Never mix: in loop mode do not spawn coders for a change the loop runs.
 Installing outside the plugin: `references/tools.md`.
@@ -81,12 +73,7 @@ the operator's one window, a compaction included (`references/handoff.md`).
    the cycle, in the same turn; its report comes after, never in place.
 5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
-**Placement.** Remote first: runs, `prepush`, full suites, release builds
-and staging deploys go to the loop host. Here: reads, reviews, drafts,
-short fixes, a person-gated script after a yes, and, after `claim CHANGE`,
-a lane the host has no room for or that needs the operator's checkout,
-logged as a `lane` ledger entry with its reason. One heavy gate here at
-most; with load above the core count, place on the host.
+**Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
 
 **Waits.** A wait is a background command, never a sleep loop: `inbox
 --for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA`. Act on each verdict that cycle: green lands the next queued item, red gets a

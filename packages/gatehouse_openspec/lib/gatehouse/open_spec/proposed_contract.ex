@@ -70,7 +70,11 @@ defmodule Gatehouse.OpenSpec.ProposedContract do
       name: "proposed_contract",
       checks:
         "the proposed contract of each open change whose contract, specs or tasks the diff changes (`verification/FR-1046`)",
-      paths: [Path.join(Tree.changes_dir(settings[:root]), "**")],
+      paths:
+        for(
+          file <- [settings[:proposed_contract], "specs/**", "tasks.md"],
+          do: Path.join([Tree.changes_dir(settings[:root]), "*", file])
+        ),
       load: :steady,
       fix:
         {:edit,

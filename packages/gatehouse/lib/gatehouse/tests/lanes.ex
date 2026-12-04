@@ -3356,6 +3356,7 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  defp failed_as(log, {:env, _class, status}), do: failed_as(log, status)
   defp failed_as(_log, status), do: inspect(status)
 
   @result_line ~r/^(Result:|Finished in |\d+ (doctests?, )?(propert(y|ies), )?tests?, \d+ failures?)/

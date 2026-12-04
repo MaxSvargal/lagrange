@@ -38,8 +38,12 @@ defmodule Gatehouse.EnvClass do
   end
 
   defp match("oom_137", lines, status, _opts) do
-    find(lines, ~r/^\s*Killed\s*$|exit status 137|status 137\b/) ||
-      if(status == 137, do: "exit status 137")
+    cond do
+      find(lines, ~r/over its ceiling of \d+ MB \(GATEHOUSE_VM_CEILING\)/) -> nil
+      line = find(lines, ~r/^\s*Killed\s*$|exit status 137|status 137\b/) -> line
+      status == 137 -> "exit status 137"
+      true -> nil
+    end
   end
 
   defp match("port_bind", lines, _status, _opts) do

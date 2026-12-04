@@ -865,7 +865,7 @@ defmodule Gatehouse.PackageSurface do
 
   defp product_caller(%{products: %{calls: calls}}, {module, name, _arity}) do
     case Enum.find(calls, fn {{m, n, _}, _} -> m == module and n == name end) do
-      {_, caller} -> ", called from #{label(caller)}"
+      {_, {caller, where}} -> ", called from #{label(caller)} in #{where}"
       nil -> ""
     end
   end
@@ -1206,7 +1206,7 @@ defmodule Gatehouse.PackageSurface do
 
     product_uses =
       if products && Enum.all?(products, &depends?(&1, settings[:product_lock])),
-        do: products |> Enum.map(&by_root[&1]) |> union()
+        do: products |> Enum.map(&product_calls(by_root[&1], &1, root)) |> union()
 
     for package <- packages, into: %{} do
       uses = package_uses(package, roots[package], globbed, parsed, by_root)
@@ -1222,6 +1222,11 @@ defmodule Gatehouse.PackageSurface do
          callbacks: settings[:callbacks]
        })}
     end
+  end
+
+  defp product_calls(uses, dir, root) do
+    where = dir |> Path.dirname() |> Path.relative_to(Path.expand(root))
+    %{uses | calls: Map.new(uses.calls, fn {mfa, caller} -> {mfa, {caller, where}} end)}
   end
 
   defp depends?(_dir, nil), do: true

@@ -207,13 +207,12 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
         task <- PersonFiles.tasks(change.tasks),
         not task.ticked?,
         %{number: number, text: text, notes: notes} = task,
-        machine = machine?(task),
-        machine or attended?(task),
+        machine?(task) or attended?(task),
         PersonFiles.marked(task) |> Enum.filter(&String.starts_with?(&1, "person/")) == [],
         not Enum.any?(named, &String.contains?(text, &1)) do
       {type, reason, command} =
         cond do
-          machine ->
+          machine?(task) ->
             {"machine", "#{change.id} #{number}: #{strip_marker(text)}", @machine_command}
 
           Regex.match?(@protected, text) ->

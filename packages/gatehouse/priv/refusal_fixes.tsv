@@ -27,6 +27,7 @@ approve.narrows	keep each approved scenario, key and contract test in the propos
 approve.narrow_actor	ask the person to run `mix gatehouse.openspec.approve CHANGE --narrow` for that one change, without `--by orchestrator` and with GATEHOUSE_ACTOR unset
 approve.narrow_scr	add to the change's scr/ an SCR with `Decision: accepted` and one `Covers:` line per element the refusal names (`contract.yaml#<scenario id>`, `contract.yaml#<key>` or `contract/<path>`), then run --narrow again
 approve.escalation	ask the person to approve it by name: `mix gatehouse.openspec.approve CHANGE`, without `--by orchestrator`
+approve.no_metric	add one line `metric: NAME lower|higher` to the change's `.openspec.yaml`, NAME matching `[a-z][a-z0-9_]*` (for example `metric: gate_wall_seconds lower`), then approve again
 status.missing	set `status:` in the named `.openspec.yaml` by hand; `--fix` never invents one (docs/agents/conventions.md#change-metadata)
 status.unreadable	repair the YAML of the named `.openspec.yaml` (docs/agents/conventions.md#change-metadata)
 status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the configured renames

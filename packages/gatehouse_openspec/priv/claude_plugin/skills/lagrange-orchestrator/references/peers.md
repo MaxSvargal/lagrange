@@ -7,8 +7,8 @@ your brief tell them, and nothing else.
 
 ## A new peer, before its first task
 
-1. Send it the product's operations doc (`docs/agents/operations.md`, or the
-   file its `CLAUDE.md` names for production and hotfixes) and its gates doc.
+1. Send it the product's operations doc (the file its `CLAUDE.md` names for
+   production and hotfixes) and its gates doc.
 2. Name in the brief each standing grant of the person that covers its task,
    with the grant's words and date: hotfixes skip checks, the pushes and
    deploys it may make, the accounts it holds.
