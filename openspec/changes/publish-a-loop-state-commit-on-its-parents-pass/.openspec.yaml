@@ -7,5 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: gates
 origin: agent
-skip_specs: true
 metric: priority_commits_refused_at_trunk_push lower

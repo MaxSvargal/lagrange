@@ -36,8 +36,9 @@ the other way.
 - Moving priority out of git: `hold-a-change-from-its-spec-file` and
   `serve-the-loop-to-the-orchestrator-from-its-host` stay as they are.
 
-## Open question for the person
+## Decision
 
-This narrows a trunk guard (a push without a prepush pass). Grant 13 does
-not cover loosening a guard beyond an agreed change, so it needs the
-person's approval.
+This narrows a trunk guard (a push without a prepush pass), which grant 13
+does not cover. The person approved it in chat on 2026-12-04 (answer "Yes,
+approve" to "Approve the draft letting a priority-only commit reach main on
+its parent's prepush pass?").
