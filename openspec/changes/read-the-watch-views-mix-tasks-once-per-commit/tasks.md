@@ -19,7 +19,12 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_defined_cache_test.exs -- "coding-loop/FR-417/S3 a new commit is read again"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the tick withdraws without passing the reading
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_defined_cache_test.exs -- "coding-loop/FR-417/S1 five waiting runs, one reading" and "coding-loop/FR-417/S2 an unmoved base reads nothing"
-- [ ] 2.3 {tokens: 20000} After 2.2, repeat 1.1 and record the counts beside the first ones in design.md. Verify an unmoved base shows 0 `git grep`. {no-behavior: measurement only}
+- [x] 2.3 {tokens: 20000} After 2.2, repeat 1.1 and record the counts beside the first ones in design.md. Verify an unmoved base shows 0 `git grep`. {no-behavior: measurement only}
+  Verify: MEASURED 2026-12-05 on the owner's Mac (14 cores, load average 18.8, 14.9, 10.4), the same harness as 1.1 on d6bbbb4962, recorded beside 1.1's figures here for the reason given there.
+  - 1 waiting run: first tick 1009 ms, `grep` 2; second tick 477 ms, `grep` 0.
+  - 5 waiting runs: first tick 1146 ms, `grep` 2 (from 10); second tick 697 ms, `grep` 0 (from 10).
+  - 20 waiting runs: first tick 1122 ms, `grep` 2 (from 40); second tick 581 ms, `grep` 0 (from 40).
+  Every other subcommand's count is unchanged from 1.1. An unmoved base shows 0 `git grep`.
 
 ## 3. Gates
 
