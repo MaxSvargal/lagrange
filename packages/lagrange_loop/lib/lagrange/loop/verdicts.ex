@@ -19,20 +19,23 @@ defmodule Lagrange.Loop.Verdicts do
   @spec read(Path.t()) :: [map()]
   def read(path) do
     case File.read(path) do
-      {:ok, text} ->
-        text
-        |> String.split("\n", trim: true)
-        |> Enum.flat_map(fn line ->
-          case JSON.decode(line) do
-            {:ok, %{"id" => id} = row} when is_binary(id) -> [row]
-            _ -> []
-          end
-        end)
-        |> Enum.uniq_by(& &1["id"])
-
-      {:error, _} ->
-        []
+      {:ok, text} -> parse(text)
+      {:error, _} -> []
     end
+  end
+
+  @doc "The rows of the stream text `text`, as `read/1` returns them."
+  @spec parse(String.t()) :: [map()]
+  def parse(text) do
+    text
+    |> String.split("\n", trim: true)
+    |> Enum.flat_map(fn line ->
+      case JSON.decode(line) do
+        {:ok, %{"id" => id} = row} when is_binary(id) -> [row]
+        _ -> []
+      end
+    end)
+    |> Enum.uniq_by(& &1["id"])
   end
 
   @doc """
