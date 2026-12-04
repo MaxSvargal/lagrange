@@ -20,6 +20,15 @@
 #   "build:fallback:130 REASON" on stderr once, appended to $XDG_STATE_HOME/lagrange/build-fallback.log, which the
 #   health pass raises as an alert (coding-loop/FR-1920).
 #
+#   A light gate the check host answers busy (exit 75 before a seat took the run; every command but `lagrange.loop`,
+#   `prepush` and `gatehouse.heavy`) runs here at once instead (deployment/FR-2022), in REPO's warm checkout
+#   LAGRANGE_MIX_WARM/REPO (default $LAGRANGE_MIX_CACHE/warm/REPO): one such run of a repository at a time, a second
+#   waiting on the checkout's lock; the sent work tree checked out detached; `lagrange-mix-seat` (LAGRANGE_MIX_SEAT,
+#   default beside this shim) running it at nice 19 with LAGRANGE_MIX_RUN=local:PID; the checkout back at its HEAD
+#   afterwards. Its result comes back as a seat's does. A run that cannot start there (no warm checkout, a mix.lock of
+#   the sent tree other than the checkout's, a bundle it cannot fetch) is no verdict: the command waits for a seat as
+#   above. Each verdict row the shim appends names where its gate ran, "host" the check host or "local".
+#
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository. `mix help`, `mix -v` and `mix --version` run here too; they compile nothing.
@@ -39,6 +48,8 @@ poll="${LAGRANGE_MIX_POLL_S:-15}"
 max_wait="${LAGRANGE_MIX_MAX_WAIT_S:-7200}"
 cache="${LAGRANGE_MIX_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/lagrange-mix}"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange"
+warm="${LAGRANGE_MIX_WARM:-$cache/warm}"
+seat_bin="${LAGRANGE_MIX_SEAT:-$(dirname "$(readlink -f "$0")")/lagrange-mix-seat}"
 args=("$@")
 
 say() { printf 'lagrange-mix: %s\n' "$*" >&2; }
@@ -82,6 +93,8 @@ case "$task:${1:-}" in
 esac
 vm=""
 [ "$task" != lagrange.loop ] || vm=1
+light=1
+case "$task: ${args[*]-} " in lagrange.loop:* | *" prepush "* | *" gatehouse.heavy "*) light="" ;; esac
 
 [ -n "$host" ] || fallback "no check host is set in $conf"
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || fallback "$PWD is not in a git work tree"
@@ -163,8 +176,46 @@ git bundle create -q "$tmp/in.bundle" "$ref" --not "$base" 2> "$tmp/bundle.err" 
   fallback "no bundle of $top: $(head -c 200 "$tmp/bundle.err")"
 git update-ref -d "$ref"
 refs=()
+sent="$ref" where="$host" cold=""
+
+# The mix.lock files of tree-ish $2 in the checkout $1, one "BLOB PATH" line each.
+locks() { git -C "$1" ls-tree -r "$2" | awk '$4 ~ /(^|\/)mix\.lock$/ { print $3, $4 }'; }
+
+# Runs SPEC in REPO's warm checkout here (deployment/FR-2022), its result in $tmp/out and its exit in $tmp/warm.exit;
+# returns 1, with a line saying why, when the run cannot start there.
+warm_run() {
+  local w="$warm/$repo" home
+  [ -e "$w/.git" ] && home="$(git -C "$w" symbolic-ref -q --short HEAD || git -C "$w" rev-parse -q --verify HEAD)" ||
+    { say "$1; no warm checkout of $repo at $w, so the run waits for a seat"; return 1; }
+  exec 7>> "$(git -C "$w" rev-parse --absolute-git-dir)/lagrange-mix-local.lock"
+  flock -n 7 || { say "another local run of $repo holds $w; this run waits for it"; flock 7; }
+  if [ "$(locks "$top" "$wc")" != "$(locks "$w" HEAD)" ]; then
+    exec 7>&-
+    say "$1; mix.lock differs from the warm checkout's at $w, so the run waits for a seat"
+    return 1
+  fi
+  if ! { git -C "$w" fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local" 2> /dev/null ||
+    { git -C "$w" fetch -q origin && git -C "$w" fetch -q "$tmp/in.bundle" "+$sent:refs/lagrange-mix/local"; }; } ||
+    ! git -C "$w" checkout -q -f --detach refs/lagrange-mix/local; then
+    exec 7>&-
+    say "$1; the warm checkout at $w does not take the sent tree, so the run waits for a seat"
+    return 1
+  fi
+  git -C "$w" clean -fdq
+  say "$1; the light run goes to the warm checkout $w here (host=local)"
+  mkdir -p "$tmp/out"
+  printf '%s' "$2" | tr -- '-_' '+/' | base64 -d > "$tmp/spec"
+  (cd "$w" && exec nice -n 19 env LAGRANGE_MIX_RUN="local:$$" GATEHOUSE_LOCAL_ONLY=1 LAGRANGE_MIX_SEAT_MIX="$real" \
+    "$seat_bin" "$tmp/spec" "$tmp/out") >&2 7>&-
+  echo $? > "$tmp/warm.exit"
+  git -C "$w" checkout -q -f "$home" && git -C "$w" clean -fdq
+  git -C "$w" update-ref -d refs/lagrange-mix/local
+  exec 7>&-
+  where=local
+}
 
 # Runs SPEC on a seat, waiting while every seat is busy; leaves the seat's result in $tmp/out and returns its exit.
+# A light gate the seats refuse as busy runs in the warm checkout here instead, when it can start there.
 remote() {
   local spec="$1" code waited=0 said="" why
   while :; do
@@ -175,7 +226,13 @@ remote() {
     grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && break
     case "$code" in
       255) why="the check host $host does not answer: $(tail -n 1 "$tmp/err" | head -c 200)" ;;
-      75) why="every seat of $repo on $host is busy" ;;
+      75)
+        why="every seat of $repo on $host is busy"
+        if [ -n "$light" ] && [ -z "$cold" ]; then
+          warm_run "$why" "$spec" && return "$(cat "$tmp/warm.exit")"
+          cold=1
+        fi
+        ;;
       *) return "$code" ;;
     esac
     ! room_here || fallback "$why"
@@ -238,7 +295,9 @@ code=$?
 # testing/FR-1609/S3: the seat's new verdict rows join the record here, where the hook looks for its tree's verdict.
 if [ -s "$tmp/out/verdicts.jsonl" ]; then
   record="$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/verdicts.jsonl"
-  { mkdir -p "${record%/*}" && cat "$tmp/out/verdicts.jsonl" >> "$record"; } || say "the seat's verdicts do not reach $record"
+  { mkdir -p "${record%/*}" &&
+    awk -v h="$where" '{ sub(/}[ \t]*$/, ",\"host\":\"" h "\"}"); print }' "$tmp/out/verdicts.jsonl" >> "$record"; } ||
+    say "the seat's verdicts do not reach $record"
 fi
 [ -s "$tmp/out/result.bundle" ] || exit "$code"
 
