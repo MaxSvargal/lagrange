@@ -3930,6 +3930,12 @@ testing/FR-1501	f462f5da4699
 testing/FR-1502	477a93011401
 	testing/FR-1502/S1	9034f4acc1d7
 	testing/FR-1502/S2	226b71f83a58
+testing/FR-1522	746c169f142a
+	testing/FR-1522/S1	9bbdf3b8da94
+	testing/FR-1522/S2	f5a84f333d5c
+testing/FR-1523	a3294bb18a7e
+	testing/FR-1523/S1	bc15a43c6865
+	testing/FR-1523/S2	143376865141
 testing/FR-1650	836a47a60d47
 	testing/FR-1650/S1	ab90c23bda71
 testing/FR-1651	bbbf3c8a724f
