@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.MixAliasTest do
 
   alias Lagrange.Loop.MixAlias
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   test "the read-only commands are the reading ones" do
     for args <- [["status"], ["status", "--json"], ["inbox"], ["log", "ab12"], ["sessions"]],
