@@ -423,12 +423,16 @@ defmodule Gatehouse.SourceRules do
     |> Enum.sort()
   end
 
-  @doc "`matcher`'s lines in the file at `rel`, cached by its content."
+  @doc """
+  `matcher`'s lines in the file at `rel`, cached by its blob, the rule set's
+  hash and this module's own, in the cache every worktree of the repository
+  shares: `matcher` must be a function of the file's bytes alone (`gates/FR-071`).
+  """
   def lines(root, rel, key, matcher) do
     path = Path.join(root, rel)
 
     if File.regular?(path),
-      do: Gatehouse.SourceCache.fetch(__MODULE__, {key, digest()}, path, matcher),
+      do: Gatehouse.SourceCache.fetch(__MODULE__, {key, digest()}, path, matcher, portable: true),
       else: []
   end
 
