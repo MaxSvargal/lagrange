@@ -3565,6 +3565,10 @@ testing/FR-1476	93c226d38f57
 testing/FR-1477	d8d5c7af7a2e
 	testing/FR-1477/S1	1d466a46d140
 	testing/FR-1477/S2	d340ba27b093
+testing/FR-1504	a6663613240a
+	testing/FR-1504/S1	339d6c915f5d
+	testing/FR-1504/S2	141868a613f4
+	testing/FR-1504/S3	647b77b8c606
 testing/FR-1537	ec3223af5ec8
 	testing/FR-1537/S1	9c225f73de36
 testing/FR-1547	97b495f0ab56
