@@ -4612,6 +4612,23 @@ verification/FR-1209	af64daf06477
 	verification/FR-1209/S2	47bdf7e69f4f
 	verification/FR-1209/S3	660d254780e0
 	verification/FR-1209/S4	fe49294afafc
+verification/FR-1210	0e4d83898a70
+	verification/FR-1210/S1	aa81ea533cec
+	verification/FR-1210/S2	8feebe24cbb7
+	verification/FR-1210/S3	e7db307747c7
+verification/FR-1211	8d02c10ac24f
+	verification/FR-1211/S1	0d51a9c30111
+	verification/FR-1211/S2	c6feccf62443
+verification/FR-1212	8ca8f4c8efb7
+	verification/FR-1212/S1	929a94b4f150
+	verification/FR-1212/S2	e25251b0afc2
+	verification/FR-1212/S3	24db227112d5
+	verification/FR-1212/S4	23d199720675
+	verification/FR-1212/S5	6d4cc09c4eb6
+verification/FR-1213	c34870b29131
+	verification/FR-1213/S1	2b3c25c26e86
+	verification/FR-1213/S2	6096f4de5626
+	verification/FR-1213/S3	cf41cc0d4c4f
 verification/FR-1277	764369d9dc3e
 	verification/FR-1277/S1	e959d7ea7bc3
 	verification/FR-1277/S2	9c7b230fc7ad
