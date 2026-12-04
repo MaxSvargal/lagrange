@@ -227,6 +227,7 @@
           env=/home/dev1/.config/lagrange/lane-gate-demo.env
           grep -qx 'LANE_GATE_SEATS=2' "$env"
           grep -qx 'LANE_GATE_FLOOR=4' "$env"
+          grep -qx 'LANE_GATE_LAND_FLOOR=2' "$env"
           grep -qx 'LANE_GATE_CLONE=/home/dev1/lane-gate/demo' "$env"
           sudo -u dev1 git -C /home/dev1/lane-gate/demo rev-parse --git-dir
           sudo -u dev1 git -C /home/dev1/lane-gate/demo-2 rev-parse --git-dir
