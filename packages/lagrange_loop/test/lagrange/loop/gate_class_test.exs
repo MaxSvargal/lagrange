@@ -72,6 +72,26 @@ defmodule Lagrange.Loop.GateClassTest do
   end
 
   @tag scenario: "coding-loop/FR-1925/S2"
+  test "a seat the heavy-run route could not reach is not the cause of a red" do
+    log = """
+    route mix precommit: local host 26 s; check not answering (answered exit 255: ssh: Could not resolve hostname check: No address associated with hostname) -> local
+    failed steps:
+      loop.rehearsal:
+        openspec/changes/c/rehearsal.txt is missing
+    """
+
+    assert %{class: "lint", cause: "loop.rehearsal"} =
+             Lagrange.Loop.GateClass.classify(%{exit: 1, failing: ["loop.rehearsal"], log: log})
+
+    assert %{class: "harness", cause: "network"} =
+             Lagrange.Loop.GateClass.classify(%{
+               exit: 1,
+               failing: ["deps.get"],
+               log: log <> "ssh: Could not resolve hostname hex.pm\n"
+             })
+  end
+
+  @tag scenario: "coding-loop/FR-1925/S2"
   test "failed tests that timed out at load are a harness red", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])}})
 
