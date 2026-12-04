@@ -1,6 +1,7 @@
 ## 0. Tests first
 
 - [ ] 0.1 Write `test/gatehouse/step_blob_cache_test.exs` (app `gatehouse`) with one test per scenario of the specs, each failing before the change and passing after.
+  Progress 2026-12-05 (lane/mac-blobrules-1205): `gates/FR-071/S1`, `S2` and `gates/FR-072/S1` written and green (3 tests); `gates/FR-073/S1` waits on `scr/001`. Open until then.
 
 ## 1. Measure
 
@@ -9,11 +10,14 @@
 ## 2. Per-blob keys
 
 - [ ] 2.1 `source_rules`, `tree_guards` and `prompt_names` check only the files whose (blob sha, rule set hash, tool version) has no cache entry (`gates/FR-071`).
+  Interim 2026-12-05 (lane/mac-blobrules-1205), option (a) of `scr/001`: `Gatehouse.SourceRules.lines/4` fetches portably, keyed by (blob, rule set hash, `Gatehouse.SourceRules` hash), and `Gatehouse.SourceCache` also keeps each portable scan in `<git common dir>/gatehouse/source_cache`, so a fresh worktree matches only the blobs no worktree matched. Verify: `step_blob_cache_test.exs` 3/3; the 22 gatehouse files on the source cache and rules 128/128; `Gatehouse.SourceRules.run()` on this tree, 100 rules hold. Fault-injection: `lines/4` without `portable: true` / Caught-by: `gates/FR-071/S1`; no save to the common dir / Caught-by: `gates/FR-071/S1`; a key without the rule set hash / Caught-by: `gates/FR-071/S2`. Measured on the Mac at load 9-15 (not the idle host): `mix run Gatehouse.SourceRules.run()` cold 118.5 s, warm 98.2 s and 93.2 s; the rules that read whole files (`new_exports`, `test_integrity`) keep most of it. `tree_guards` and `prompt_names` untouched. Open until `scr/001` is decided.
 - [ ] 2.2 `registries` and `boundary.packages` key their pass by the blobs of the globs they read; `gettext` extracts only when a file with gettext calls changed (`gates/FR-072`).
+  2026-12-05: `registries` and `boundary.packages` are built (`testing/FR-1343`); `gates/FR-072/S1` graded by `step_blob_cache_test.exs` (Fault-injection: every step keyed on the whole tree in `Gatehouse.StepKey.matched/5` / Caught-by: `gates/FR-072/S1`). `gettext` is keyed per package (`testing/FR-1290`), wider than the text: `scr/001`. Open until it is decided.
 
 ## 3. Oracle
 
 - [ ] 3.1 `prepush` runs the six steps cold; a warm and cold verdict that differ are recorded as a key defect (`gates/FR-073`).
+  2026-12-05: contradicts `testing/FR-1345`, `FR-1125`, `FR-1289`, `FR-1290`, `FR-1426/S3`; `scr/001` proposes `mix prepush --all` as the oracle. Not started.
 - [ ] 3.2 Replay 50 lane trees: warm verdicts equal cold verdicts; on a one-file change the six steps take at most 20% of their cold time (`gates/FR-071`).
 
 ## Blocked, 2026-11-26
