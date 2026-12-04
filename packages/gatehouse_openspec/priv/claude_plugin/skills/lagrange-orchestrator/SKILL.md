@@ -33,20 +33,13 @@ This file is the map; the steps are in its references. Before an act, read its f
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
 | a costly lesson; the plan items and standing grants | `references/lessons.md`, `references/registers.md` |
 | a lane brief for a host | `references/lane-brief.md` |
+| a new peer orchestrator; a peer that stalls on a policy, a route or access | `references/peers.md` |
 | the budget, pacing, the weekly report | `references/pacing.md` |
 
 ## Mode
 
-1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop`
-   (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop`
-   command; another host's server is `lagrange-loop-NAME`), or
-   `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop
-   <command>`. The runner lands its runs; you decide items, steer, and
-   land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
-2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop`
-   does not load. You run approved changes as lanes yourself (worktree
-   per change, sub-agent per lane) and land each hand-back the way the
-   runner would, leaving the same records. Playbook: `references/lanes.md`.
+1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
+2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as lanes yourself (worktree per change, sub-agent per lane) and land each hand-back the way the runner would, leaving the same records. Playbook: `references/lanes.md`.
 
 Never mix: in loop mode do not spawn coders for a change the loop runs.
 Installing outside the plugin: `references/tools.md`.
@@ -80,12 +73,7 @@ the operator's one window, a compaction included (`references/handoff.md`).
    the cycle, in the same turn; its report comes after, never in place.
 5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
-**Placement.** Remote first: runs, `prepush`, full suites, release builds
-and staging deploys go to the loop host. Here: reads, reviews, drafts,
-short fixes, a person-gated script after a yes, and, after `claim CHANGE`,
-a lane the host has no room for or that needs the operator's checkout,
-logged as a `lane` ledger entry with its reason. One heavy gate here at
-most; with load above the core count, place on the host.
+**Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
 
 **Waits.** A wait is a background command, never a sleep loop: `inbox
 --for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA`. Act on each verdict that cycle: green lands the next queued item, red gets a
@@ -103,7 +91,7 @@ Repeat until the operator stops you:
    item waiting on the person stops nothing else. An open `host_idle` item
    comes first: answer its top cause with `answer --cause ID TEXT` under a
    standing grant of the person, else put it first in the question batch
-   with your pick and the count of parked changes. Then, before the report,
+   with your pick and the count of parked changes. `answer` (also `--runs ID,ID,...`) returns at once: the watch delivers it, and `log RUN` shows the outcome. Then, before the report,
    wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification.
 2. Classify each new item: process, product, or escalation
    (`references/questions.md`); decide process items at once, batch the
@@ -147,7 +135,11 @@ itself caused it. Rules and why: `references/holds.md`.
    another's result. Start every independent item in the same message: a
    sub-agent per local item, a background command per gate or server
    step. Never run in sequence what can run side by side, and never wait
-   idle on one item while another could move.
+   idle on one item while another could move. Before each local spawn or
+   local loop, run `mix gatehouse.heavy room --running N`, N the local
+   agents running; while it exits 75 (the load at the ceiling the seat
+   reports) spawn none, and ask again when an agent hands back or after
+   ten minutes. Never stop, pause or renice a running agent for load.
 2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
    rule, no estimators or knobs (`references/lessons.md`, 21).
 3. **One writer per worktree.** Agents that only read may share a
@@ -155,6 +147,7 @@ itself caused it. Rules and why: `references/holds.md`.
 4. **Match the model to the work:** mechanical lanes on the cheaper tier; design, drafts and reviews on the coder tier.
 5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
    Lane briefs: `references/lane-brief.md`.
+   Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy.
 6. **Batch landings:** one `prepush` on the merged tree, not one per lane.
 7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
@@ -162,6 +155,9 @@ itself caused it. Rules and why: `references/holds.md`.
 8. **Autonomy.** A step a standing grant of the person covers runs
    without asking; an item waiting on the person goes to the batch.
    Placement and waits: "Start of a session"; the rest: `references/practices.md`.
+9. **Teach peers first.** Brief a new orchestrator with the product's
+   operations doc and the grants its task needs before its first task; a
+   policy gap a peer hits goes into that doc the same turn (`references/peers.md`).
 
 ## Delivery and effect
 

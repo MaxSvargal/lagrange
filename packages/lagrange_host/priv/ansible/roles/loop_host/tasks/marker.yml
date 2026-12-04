@@ -1,0 +1,31 @@
+# The converged marker: its first line `loop_host` (`deployment/FR-304`), then the
+# commit, the source and the host's time of this converge (`deployment/FR-442`).
+- name: The converged marker's directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_converged_marker | dirname }}"
+    state: directory
+    owner: "{{ lagrange_loop_marker_owner }}"
+    group: "{{ lagrange_loop_marker_group }}"
+    mode: "0755"
+
+- name: The host's time of this converge
+  ansible.builtin.command: date -u +%Y-%m-%dT%H:%M:%SZ
+  register: lagrange_converge_at
+  changed_when: false
+  check_mode: false
+
+- name: The host is marked converged by the loop_host role (`deployment/FR-304`, `deployment/FR-442`)
+  vars:
+    lagrange_marker_source: "{{ lagrange_source | default({}) }}"
+  ansible.builtin.copy:
+    content: >-
+      {{ (['loop_host']
+          + (['commit: ' ~ lagrange_marker_source.commit] if lagrange_marker_source.get('commit') else [])
+          + (['dirty: true'] if lagrange_marker_source.get('dirty') | bool else [])
+          + ['source: ' ~ lagrange_source_repo ~ ' ' ~ lagrange_source_ref,
+             'at: ' ~ lagrange_converge_at.stdout | trim])
+         | join('\n') ~ '\n' }}
+    dest: "{{ lagrange_loop_converged_marker }}"
+    owner: "{{ lagrange_loop_marker_owner }}"
+    group: "{{ lagrange_loop_marker_group }}"
+    mode: "0644"

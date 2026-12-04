@@ -58,12 +58,22 @@ defmodule LagrangeConsoleWeb.MachinesLive do
       sources: sources,
       machines: machines,
       machine: machine,
+      alarms: alarms(machines),
       windows: @windows,
       projects: Work.projects(states, socket.assigns.seen),
       waiting: states |> Waits.open(scope, now) |> length()
     )
     |> assign(details(machine, states, scope, now, socket.assigns.hours))
   end
+
+  defp alarms(machines) do
+    for m <- machines,
+        m.status != :never,
+        into: %{},
+        do: {m.name, Figures.latest(m.source, @m.memory_alarm)}
+  end
+
+  defp raised?(alarm), do: is_number(alarm) and alarm > 0
 
   defp details(%{status: status, source: source} = machine, states, scope, now, hours)
        when status != :never do
@@ -121,6 +131,12 @@ defmodule LagrangeConsoleWeb.MachinesLive do
             aria-selected={to_string(m == @machine)}
           >
             <span class={["st", to_string(m.status)]}></span>{m.name}
+            <span
+              :if={raised?(@alarms[m.name])}
+              class="alarm"
+              data-alarm
+              title={gettext("memory alarm")}
+            >!</span>
           </a>
         </nav>
         <p :if={@machines == []} class="idle">{gettext("No machine works on this project.")}</p>
@@ -143,6 +159,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
               machine={@machine}
               cores={@cores}
               ram={if is_number(@ram), do: @ram, else: @card}
+              alarm={@card.alarm}
               uptime={@uptime}
               now={@now}
             />
@@ -196,6 +213,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
                 views={["stacked area", "line"]}
                 axes={[%{name: gettext("GB"), min: 0}]}
                 series={memory_series(@machine.source)}
+                bands={Figures.memory_alarm(@machine.source)}
               />
               <.live_component
                 module={Chart}
@@ -347,6 +365,7 @@ defmodule LagrangeConsoleWeb.MachinesLive do
       <span data-fact="cores">{gettext("cores")}
       <b>{if is_number(@cores), do: round(@cores), else: "†"}</b></span>
       <span data-fact="memory">{gettext("RAM")} <b>{ram(@ram)}</b></span>
+      <span data-fact="alarm">{gettext("memory alarm")} <b>{alarm(@alarm)}</b></span>
       <span data-fact="uptime">{gettext("up")}
       <b>{if is_number(@uptime), do: Format.duration(@uptime), else: "†"}</b></span>
       <span data-fact="agent">{gettext("agent")} <Parts.miss /></span>
@@ -356,6 +375,9 @@ defmodule LagrangeConsoleWeb.MachinesLive do
     </div>
     """
   end
+
+  defp alarm(:not_collected), do: gettext("not collected yet")
+  defp alarm(value), do: if(raised?(value), do: gettext("raised"), else: gettext("clear"))
 
   defp ram(bytes) when is_number(bytes), do: Format.gb(bytes)
 

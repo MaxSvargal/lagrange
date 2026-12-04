@@ -100,11 +100,11 @@ defmodule Lagrange.Loop.LoopHealthTest do
     refute_received {:started, _, _, _}
 
     # coding-loop/FR-665: the line also names when the failed change retries.
-    reason =
-      "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; retries when main moves on"
+    reason = "its loop #{String.slice(loop.id, 0, 8)} ended failed at #{at}; failed (merits); "
 
     assert [{"d", line}] = decision.waiting
     assert String.starts_with?(line, reason)
+    assert line =~ "retries when main moves on"
     assert waits(root) == %{"d" => line}
   end
 
@@ -345,7 +345,9 @@ defmodule Lagrange.Loop.LoopHealthTest do
 
   @tag scenario: "coding-loop/FR-272/S5"
   test "a long gate in a live unit is not a stall", %{dir: dir} do
-    root = repo!(dir, Map.put(@stalled, "c", planned()))
+    root =
+      repo!(dir, Map.put(@stalled, "c", planned()), config: "[health: [output_minutes: nil]]")
+
     bin = units!(dir)
     loop = unit_loop!(root, "c")
     File.write!(Path.join(bin, "units/" <> loop.owner), "active\n")
@@ -459,14 +461,19 @@ defmodule Lagrange.Loop.LoopHealthTest do
   test "health: holds the thresholds, each minutes key may be nil" do
     assert Enum.sort(Config.validate([])[:health]) ==
              [
-               failed_retries: 1,
+               converge_hours: 24,
+               failed_retries: 2,
                failed_retry_hours: 6,
+               harness_pressure: 30,
                idle_use: 0.5,
+               output_minutes: 120,
                parked_minutes: 30,
                red_minutes: 120,
+               slot_wait_minutes: 30,
                stall_cooldown_minutes: 30,
                stall_minutes: 30,
                stall_retries: 2,
+               steward_silent_minutes: nil,
                tail_lines: 40,
                unit_retries: 1
              ]

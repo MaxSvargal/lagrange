@@ -6,6 +6,7 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
   use LagrangeAdminKit.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  require Ecto.Query
 
   alias LagrangeAdminWeb.Filters.OneOf
 
@@ -18,13 +19,39 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
   @moduletag given: [:operator]
   @moduletag signed_in: :operator
 
-  defp run(state) do
-    Ash.Seed.seed!(Lagrange.Outbox.Run, %{
-      effect: "one_of_#{state}",
-      key: "k-#{System.unique_integer([:positive])}",
-      resource: "Lagrange.Test",
-      state: state
-    })
+  defp run(:done) do
+    receipt(:done, %{done_at: DateTime.utc_now()})
+  end
+
+  defp run(:retrying) do
+    receipt = receipt(:retrying, %{})
+
+    {:ok, job} =
+      %{"receipt_id" => receipt.id, "tenant_id" => nil}
+      |> Lagrange.Outbox.Workers.RunEffect.new()
+      |> Oban.insert()
+
+    Oban.Repo.update_all(
+      Oban.config(),
+      Ecto.Query.where(Oban.Job, id: ^job.id),
+      set: [state: "retryable", attempt: 1]
+    )
+
+    receipt
+  end
+
+  defp receipt(state, attrs) do
+    Ash.Seed.seed!(
+      Lagrange.Outbox.Run,
+      Map.merge(
+        %{
+          effect: "one_of_#{state}",
+          key: "k-#{System.unique_integer([:positive])}",
+          resource: "Lagrange.Test"
+        },
+        attrs
+      )
+    )
   end
 
   defp offered_options(html, name) do
@@ -35,7 +62,7 @@ defmodule LagrangeAdminWeb.Filters.OneOfTest do
   end
 
   defp declared(resource, attribute) do
-    for value <- Ash.Resource.Info.attribute(resource, attribute).constraints[:one_of],
+    for value <- Ash.Resource.Info.field(resource, attribute).constraints[:one_of],
         do: to_string(value)
   end
 

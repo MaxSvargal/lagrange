@@ -390,6 +390,65 @@ defmodule Gatehouse.GatePreflightTest do
     end
   end
 
+  describe "testing/FR-1412 static assets" do
+    defp web!(dir, build) do
+      GitFixture.repo!(dir, %{
+        "apps/web/mix.exs" => """
+        defmodule Web.MixProject do
+          use Mix.Project
+          def project, do: [app: :web, version: "0.1.0", aliases: ["assets.build": [&build/1]]]
+          defp build(_args), do: #{build}
+        end
+        """,
+        "apps/web/assets/js/app.js" => "console.log(1)\n",
+        ".gitignore" => "_build/\npriv/static/assets/\n",
+        "a.txt" => "a\n"
+      })
+    end
+
+    @writes ~s|(File.mkdir_p!("priv/static/assets"); File.write!("priv/static/assets/app.js", "built"))|
+
+    @tag scenario: "testing/FR-1412/S1"
+    test "a fresh worktree gets its assets built", %{dir: dir} do
+      web!(dir, @writes)
+
+      assert {:ok, text} = Preflight.run(root: dir, free: 40 * @gib)
+      assert text =~ "environment: built the static assets of apps/web"
+      assert File.read!(Path.join(dir, "apps/web/priv/static/assets/app.js")) == "built"
+    end
+
+    @tag scenario: "testing/FR-1412/S2"
+    test "built assets that are current are left alone", %{dir: dir} do
+      web!(dir, ~s|Mix.raise("built again")|)
+      built = Path.join(dir, "apps/web/priv/static/assets/app.js")
+      File.mkdir_p!(Path.dirname(built))
+      File.write!(built, "old")
+      later = System.os_time(:second) + 60
+      File.touch!(built, later)
+
+      assert {:ok, text} = Preflight.run(root: dir, free: 40 * @gib)
+      refute text =~ "apps/web"
+      assert File.read!(built) == "old"
+
+      File.touch!(Path.join(dir, "apps/web/assets/js/app.js"), later + 60)
+      assert {:gaps, _lines} = Preflight.run(root: dir, free: 40 * @gib)
+    end
+
+    @tag scenario: "testing/FR-1412/S3"
+    test "a failing build stops the gate", %{dir: dir} do
+      web!(dir, ~s|Mix.raise("esbuild failed")|)
+
+      assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+      assert line =~ "apps/web"
+      assert line =~ "mix assets.build"
+
+      assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+      assert_received {:mix_shell, :error, [text]}
+      assert text =~ "(cd apps/web && mix assets.build)"
+      refute ran?(dir)
+    end
+  end
+
   defp reply(server) do
     with {:ok, socket} <- :gen_tcp.accept(server, 5_000) do
       {:ok, _request} = :gen_tcp.recv(socket, 8, 2_000)

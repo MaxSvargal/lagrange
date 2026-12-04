@@ -26,6 +26,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
   `Application.ensure_all_started(:lagrange_hosting)`, or use `bin/<product> rpc` against the
   running node, which is the intended form.
   """
+  @moduledoc tier: :public
 
   require Logger
 

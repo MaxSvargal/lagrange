@@ -13,7 +13,7 @@ defmodule Gatehouse.ProjectKey do
   With `deps: :runtime` it also holds each in-repo path dependency the
   project compiles against, with its own dependencies: every file of such a
   dependency outside its `test/`, `deps/` and `_build/`. A dependency
-  declared `only:` `:dev` or `:test` with `runtime: false` enters only
+  declared `only:` `:dev` or `:test`, whatever its `runtime:`, enters only
   through the files the project's `mix.exs` names from it and the files of
   its `lib` that define a module the project's `lib` names.
   `deps: :none` reads no dependency.
@@ -282,8 +282,7 @@ defmodule Gatehouse.ProjectKey do
 
   defp kind(opts) do
     only = List.wrap(opts[:only])
-    dev_only? = only != [] and Enum.all?(only, &(&1 in @dev_envs))
-    if dev_only? and opts[:runtime] == false, do: :dev, else: :runtime
+    if only != [] and Enum.all?(only, &(&1 in @dev_envs)), do: :dev, else: :runtime
   end
 
   defp named(project, dep, files, reader) do

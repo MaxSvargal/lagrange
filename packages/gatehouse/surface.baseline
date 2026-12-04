@@ -6,10 +6,15 @@ data lib/gatehouse/config.ex Code.eval_file
 data lib/gatehouse/graph.ex Code.eval_file
 data lib/gatehouse/graph/contexts.ex Code.eval_file
 data lib/gatehouse/heavy_run/docker_disk.ex Code.eval_file
+data lib/gatehouse/heavy_run/queue.ex Code.eval_file
+data lib/gatehouse/heavy_run/remote.ex Code.eval_file
 data lib/gatehouse/readonly.ex Code.eval_string
 data lib/gatehouse/source_rules.ex Code.eval_file
+data lib/gatehouse/source_rules/declared.ex Code.eval_file
 data lib/gatehouse/tests/closure.ex Code.eval_file
+data lib/gatehouse/tests/locks.ex Code.eval_quoted
 data lib/gatehouse/tests/suite_checks.ex Code.eval_file
+data lib/gatehouse/upstream_pins.ex Code.eval_quoted
 data lib/mix/tasks/gatehouse.install.ex Code.eval_string
 dead Gatehouse.Disk.free/1
 dead Gatehouse.RawFile.Dotted.list_dir/1
@@ -20,7 +25,6 @@ dead Gatehouse.RawFile.Listing.read_file_info/1
 dead Gatehouse.RawFile.Listing.read_link_info/1
 dead Gatehouse.Seat.Prune.label/0
 test-only Gatehouse.Bookkeeping.ceiling?/2
-test-only Gatehouse.Bookkeeping.render/1
 test-only Gatehouse.DocRules.byte_ceilings/1
 test-only Gatehouse.DocRules.ceiling/1
 test-only Gatehouse.DocRules.check/2

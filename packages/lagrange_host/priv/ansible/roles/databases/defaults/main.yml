@@ -13,6 +13,8 @@ lagrange_tenant_shared_mb: "{{ (lagrange_total_mb | int) // 16 }}"
 lagrange_platform_cache_mb: "{{ (lagrange_total_mb | int) // 4 }}"
 lagrange_tenant_cache_mb: "{{ (lagrange_total_mb | int) // 8 }}"
 lagrange_platform_max_connections: 100
+# Connections the platform cluster keeps beside every product row's db_connections (deployment/FR-205).
+lagrange_platform_reserved_connections: 10
 lagrange_platform_work_mb: 16
 lagrange_tenant_work_mb: 8
 

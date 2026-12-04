@@ -161,7 +161,7 @@ defmodule Gatehouse.OpenSpec.Warm do
   end
 
   defp warm?(dir) do
-    File.read(Path.join(dir, "_build/gatehouse_prepared")) == {:ok, stamp(dir)} and
+    prepared?(dir) and
       match?({:ok, %{type: :directory}}, File.lstat(Path.join(dir, "deps"))) and check(dir) == []
   end
 
@@ -246,9 +246,27 @@ defmodule Gatehouse.OpenSpec.Warm do
 
   defp tail(out), do: out |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
 
-  defp stamp(dir) do
+  # testing/FR-1069: `<lock hash> <env> <step>,...`; a copied or cold-built
+  # worktree has passed deps.get and compile.
+  defp stamp(dir), do: key(dir) <> " deps.get,compile\n"
+
+  # A one-line stamp for this lock naming deps.get and compile; a stamp with
+  # deps or build path lines was prepared for another deps/.
+  defp prepared?(dir) do
+    key = key(dir)
+
+    with {:ok, text} <- File.read(Path.join(dir, "_build/gatehouse_prepared")),
+         [line] <- String.split(text, "\n", trim: true),
+         ^key <> " " <> steps <- line do
+      ~w(deps.get compile) -- String.split(steps, ",") == []
+    else
+      _ -> false
+    end
+  end
+
+  defp key(dir) do
     lock = Path.join(dir, "mix.lock") |> File.read() |> elem(1)
-    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
+    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test"
   end
 
   defp physical(dir) do

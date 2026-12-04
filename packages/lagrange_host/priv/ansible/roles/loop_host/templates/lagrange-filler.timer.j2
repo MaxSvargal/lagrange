@@ -1,0 +1,9 @@
+# Written by the loop_host role on a check host (deployment/FR-1589); a hand edit is restored.
+[Unit]
+Description=Start the check host's idle work every 5 minutes
+
+[Timer]
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target

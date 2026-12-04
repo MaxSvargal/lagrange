@@ -4,6 +4,7 @@ defmodule Lagrange.Accounts.SignIn do
   (`accounts/FR-059`): with no `sign_in` section, every method is on and
   anyone may register.
   """
+  @moduledoc tier: :extension
 
   @methods [:password, :passkey]
 

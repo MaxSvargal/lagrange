@@ -1,0 +1,18 @@
+# Renamed lagrange_ role variables and map keys, each read under its old name until its date (deployment/FR-1614).
+# A row is {old, new, until}: a map key is `variable.key`, and `until` is a quoted YYYY-MM-DD at most one release
+# ahead. The role_render step fails a diff that drops a lagrange_ name or a map key from a role's defaults with no row.
+lagrange_old_name_rows:
+  - {old: lagrange_observe_command, new: lagrange_observe_command, until: "2026-12-31"}
+  - {old: lagrange_observe_enroll_dir, new: lagrange_observe_enroll_dir, until: "2026-12-31"}
+  - {old: lagrange_observe_enroll_host, new: lagrange_observe_enroll_host, until: "2026-12-31"}
+  - {old: lagrange_observe_env_file, new: lagrange_observe_env_file, until: "2026-12-31"}
+  - {old: lagrange_observe_hosts, new: lagrange_observe_hosts, until: "2026-12-31"}
+  - {old: lagrange_observe_kind, new: lagrange_observe_kind, until: "2026-12-31"}
+  - {old: lagrange_observe_owner, new: lagrange_observe_owner, until: "2026-12-31"}
+  - {old: lagrange_observe_release_bin, new: lagrange_observe_release_bin, until: "2026-12-31"}
+  - {old: lagrange_observe_state_dir, new: lagrange_observe_state_dir, until: "2026-12-31"}
+  - {old: lagrange_observe_unit, new: lagrange_observe_unit, until: "2026-12-31"}
+  - {old: lagrange_observe_url, new: lagrange_observe_url, until: "2026-12-31"}
+  - {old: lagrange_observe_workdir, new: lagrange_observe_workdir, until: "2026-12-31"}
+  - {old: lagrange_host_contract, new: lagrange_host_contract, until: "2026-12-31"}
+  - {old: lagrange_product_units, new: lagrange_product_units, until: "2026-12-31"}

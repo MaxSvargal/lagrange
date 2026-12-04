@@ -23,6 +23,13 @@ defmodule Lagrange.Hosting.Actor do
   @spec for_tenant_id(Ash.UUID.t()) :: %{owner_ref: String.t()}
   def for_tenant_id(tenant_id) when is_binary(tenant_id), do: %{owner_ref: tenant_id}
 
+  @doc """
+  The platform's own actor for hosting bookkeeping no tenant owns. It passes
+  `Lagrange.Resource.OperatorAccess`'s platform-admin bypass and no owner check.
+  """
+  @spec platform() :: %{id: :hosting, platform_admin?: true}
+  def platform, do: %{id: :hosting, platform_admin?: true}
+
   @doc "Who the scope's person is in a row's `set_by` or `changed_by`: `person:<id>`."
   @spec person(Scope.t()) :: String.t()
   def person(%Scope{actor: %{id: id}}), do: "person:#{id}"

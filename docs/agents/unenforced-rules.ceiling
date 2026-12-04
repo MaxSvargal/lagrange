@@ -1,3 +1,3 @@
 # Rule paragraphs in CLAUDE.md and docs/agents/*.md tagged (unenforced). Lower it; never raise it.
 # `mix docs.rules --write` lowers it to the count; turning a rule into a check is how it falls.
-34
+33

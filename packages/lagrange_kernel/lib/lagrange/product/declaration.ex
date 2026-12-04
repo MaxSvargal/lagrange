@@ -38,7 +38,7 @@ defmodule Lagrange.Product.Declaration do
       identity: Info.identity(product),
       subjects: Info.subjects(product),
       subject_names: Info.subject_names(product),
-      channels: Enum.filter(Info.channels(product), &available?/1),
+      channels: Lagrange.Product.channels(product),
       kinds: Enum.map(Info.kinds(product), & &1.name),
       meters: Info.meters(product),
       sources: Info.sources(product),
@@ -157,11 +157,6 @@ defmodule Lagrange.Product.Declaration do
     else
       true
     end
-  end
-
-  defp available?(%{adapter: adapter}) do
-    Code.ensure_loaded(adapter)
-    not function_exported?(adapter, :available?, 0) or adapter.available?()
   end
 
   @doc "The guidance kinds, in the order a person is asked."

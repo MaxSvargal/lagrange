@@ -11,8 +11,9 @@ defmodule Lagrange.Loop.Delivery do
   @moduledoc tier: :internal
 
   require Ash.Query
+  require Logger
 
-  alias Lagrange.Loop.{Decide, Runner}
+  alias Lagrange.Loop.{Decide, Inbox, Runner, Tasks}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @tries 3
@@ -39,8 +40,9 @@ defmodule Lagrange.Loop.Delivery do
   Delivers the recorded answer of the run of `root` whose id starts with
   `prefix`, with `opts` as `Lagrange.Loop.Runner.answer/4`'s options; a
   decision by `rule:NAME` is answered as that rule, and one of a cause
-  (`coding-loop/FR-433`) with the cause's ID. `{:ok, outcome}` or
-  `{:error, text}`.
+  (`coding-loop/FR-433`) with the cause's ID. A run blocked on a skip reason or
+  a person-red check is withdrawn instead (`coding-loop/FR-740`),
+  `{:ok, :withdrawn}`. `{:ok, outcome}` or `{:error, text}`.
   """
   @spec deliver(Path.t(), String.t(), keyword()) :: {:ok, atom()} | {:error, String.t()}
   def deliver(root, prefix, opts) do
@@ -51,25 +53,55 @@ defmodule Lagrange.Loop.Delivery do
         {:error, "run #{prefix} holds no recorded answer in #{Path.basename(root)}"}
 
       {run, item} ->
-        rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
-        cause = if id = item.data["cause"], do: [cause: id], else: []
+        case blocked(root, run) do
+          nil ->
+            answer(root, {run, item}, opts)
 
-        case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
-          {:error, reason} = error ->
-            failed(root, {run, item}, reason)
-            error
-
-          result ->
-            Ash.update!(item, %{}, action: :close)
-            result
+          line ->
+            Inbox.withdraw_run(root, run, "blocked: #{line}; the picker takes the task again")
+            {:ok, :withdrawn}
         end
     end
+  end
+
+  defp answer(root, {run, item}, opts) do
+    rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
+    cause = if id = item.data["cause"], do: [cause: id], else: []
+
+    case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
+      {:error, reason} = error ->
+        failed(root, {run, item}, reason)
+        error
+
+      result ->
+        Ash.update!(item, %{}, action: :close)
+        result
+    end
+  end
+
+  # `coding-loop/FR-740`: an ask that is one of the picker's current skip reasons for
+  # its task, or a person-red ask, waits on no answer; its first line, else `nil`.
+  defp blocked(root, run) do
+    lines = run.ask |> to_string() |> String.split("\n") |> Enum.map(&String.trim/1)
+    {_runs, skipped} = Tasks.pick(root, run.change)
+    reasons = for {%{id: id}, reason} <- skipped, id == run.task, do: reason
+
+    if Enum.any?(lines, &(&1 in reasons)) or person_red?(root, run), do: List.first(lines)
+  end
+
+  defp person_red?(root, run) do
+    Enum.any?(
+      Inbox.items(root),
+      &(&1.task == run.task and is_binary(&1.key) and
+          String.starts_with?(&1.key, "person-red:#{run.change}:"))
+    )
   end
 
   @doc "Records that a delivery of `{run, item}` started under `owner`, a unit name or an OS pid."
   @spec started(Path.t(), {struct(), struct()}, String.t()) :: :ok
   def started(root, {run, item}, owner) do
     record(root, {run, item}, "delivery_started", %{"owner" => owner})
+    mark(item, "started")
     :ok
   end
 
@@ -83,6 +115,7 @@ defmodule Lagrange.Loop.Delivery do
     record(root, {run, item}, "delivery_failed", %{"reason" => reason})
 
     if length(for(e <- events(root, {run, item}), e.kind == "delivery_failed", do: e)) < @tries do
+      mark(item, "queued")
       :retry
     else
       Decide.undecide(root, {:run, run.id})
@@ -101,9 +134,76 @@ defmodule Lagrange.Loop.Delivery do
     end
   end
 
+  @doc """
+  Marks the decided `item` with where its delivery stands under `"delivery"`
+  (`coding-loop/FR-553`): `queued` until a unit takes it, then `started`.
+  """
+  @spec mark(struct(), String.t()) :: :ok
+  def mark(item, state) do
+    item = Ash.get!(Item, item.id)
+
+    if item.data["delivery"] != state,
+      do: Ash.update!(item, %{data: Map.put(item.data, "delivery", state)}, action: :fold)
+
+    :ok
+  end
+
   @doc "The newest delivery event of the decision `item` holds on `run`, or `nil`."
   @spec last(Path.t(), {struct(), struct()}) :: struct() | nil
   def last(root, {run, item}), do: List.last(events(root, {run, item}))
+
+  @doc "The owner of the newest delivery started for the decision `item` holds on `run`, or `nil`."
+  @spec owner(Path.t(), {struct(), struct()}) :: String.t() | nil
+  def owner(root, {run, item}) do
+    case for e <- events(root, {run, item}), e.kind == "delivery_started", do: e do
+      [] -> nil
+      started -> List.last(started).data["owner"]
+    end
+  end
+
+  @doc """
+  Whether the waiting `run` parked again after `item` was decided and after
+  the decision's last delivery event (`coding-loop/FR-736`): the decision
+  answered an ask the run no longer holds.
+  """
+  @spec asked_again?(Path.t(), {struct(), struct()}) :: boolean()
+  def asked_again?(root, {run, item} = rec) do
+    with :waiting <- run.state,
+         %{inserted_at: at} <- parked(root, run),
+         true <- DateTime.after?(at, item.decided_at) do
+      case last(root, rec) do
+        nil -> true
+        event -> DateTime.after?(at, event.inserted_at)
+      end
+    else
+      _ -> false
+    end
+  end
+
+  @doc """
+  Gives the decision `item` holds back to the person: the item reads the
+  run's new ask with no decision (`coding-loop/FR-736`).
+  """
+  @spec ask_again(Path.t(), {struct(), struct()}) :: :ok
+  def ask_again(root, {run, item}) do
+    Decide.undecide(root, {:run, run.id})
+    Ash.update!(Ash.get!(Item, item.id), %{reason: run.ask || item.reason}, action: :revise)
+
+    Logger.info(
+      "run #{String.slice(run.id, 0, 8)} asked again after the answer #{inspect(item.decision)} by #{item.decided_by}"
+    )
+
+    :ok
+  end
+
+  defp parked(root, run) do
+    Event
+    |> Ash.Query.filter(repo_root == ^root and task_run_id == ^run.id and kind == "parked")
+    |> Ash.Query.sort(seq: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read!()
+    |> List.first()
+  end
 
   @doc "The unit names among `units` that a delivery of `root` started under."
   @spec owned(Path.t(), [String.t()]) :: [String.t()]

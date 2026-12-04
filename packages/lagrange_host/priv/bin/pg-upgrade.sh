@@ -125,7 +125,18 @@ fi
 PRODUCT="${LAGRANGE_PRODUCT:-$(sed -n 's#^/opt/\([^/]*\)/.*#\1#p' <<<"$PLAYBOOK")}"
 [ -n "$PRODUCT" ] || die "set LAGRANGE_PRODUCT: $PLAYBOOK is not under /opt/<product>/"
 STOPPED_UNITS=("$PRODUCT@a.service" "$PRODUCT@b.service" pgbouncer.service)
-RESTART_ORDER=(pgbouncer.service "$PRODUCT@a.service" "$PRODUCT@b.service" "$PRODUCT-ready.service" caddy.service)
+LEDGER="${LAGRANGE_HOST_LEDGER:-/etc/lagrange/host.json}"
+# The other products the ledger holds keep serving; a slot that fell over while the cluster was down starts again.
+GUEST_UNITS=()
+while IFS= read -r unit; do
+	GUEST_UNITS+=("$unit")
+done < <(
+	[ -r "$LEDGER" ] && jq -r --arg p "$PRODUCT" '
+		(.tenants // {}) | to_entries[] | select(.key != $p)
+		| .key as $g | ((.value.slots // {"a": {}, "b": {}}) | keys[] | "\($g)@\(.).service"), "\($g)-ready.service"
+	' "$LEDGER" 2>/dev/null
+)
+RESTART_ORDER=(pgbouncer.service "$PRODUCT@a.service" "$PRODUCT@b.service" "$PRODUCT-ready.service" ${GUEST_UNITS[@]+"${GUEST_UNITS[@]}"} caddy.service)
 command -v pg_lsclusters >/dev/null 2>&1 || die "postgresql-common is not installed"
 LIMIT="${LIMIT:-platform}"
 RELEASE_DIR="$(sed -n 's#^\(/opt/[^/]*/deployed/[^/]*\)/.*#\1#p' <<<"$PLAYBOOK")"
@@ -301,6 +312,7 @@ if pkg_installed "postgresql-$TO"; then
 fi
 
 say "to upgrade: ${PENDING[*]:-none}; to drop: ${LEFTOVER[*]:-none}"
+say "restart order: ${RESTART_ORDER[*]}"
 
 if [ "$APPLY" != 1 ]; then
 	say "check only; run with --apply to upgrade"

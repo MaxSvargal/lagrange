@@ -90,27 +90,19 @@ defmodule Lagrange.Engine.Roles.Model.Delegated.UntieredLaunchTest do
   end
 
   @tag subject: "Lagrange.ModelAccess.Backend/substituted-binary-still-launches-so"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "🔒 a substituted binary still launches, so the gate is not a blanket refusal", ctx do
-    fake_cli!(~S"""
+    fake_cli!(ctx.tmp_dir, ~S"""
     printf '{"type":"result","subtype":"success","result":"ok"}\n'
     """)
 
     assert {:ok, %{text: "ok"}} = Cli.invoke("go", paths(ctx.attribution), deadline_ms: 20_000)
   end
 
-  defp fake_cli!(body) do
-    dir =
-      Path.join([
-        System.tmp_dir!(),
-        "untiered-launch",
-        "cli-#{System.unique_integer([:positive])}"
-      ])
-
-    File.mkdir_p!(dir)
+  defp fake_cli!(dir, body) do
     path = Path.join(dir, "fake-cli")
     File.write!(path, "#!/bin/sh\n" <> body)
     File.chmod!(path, 0o755)
-    on_exit(fn -> File.rm_rf(dir) end)
 
     put_config(DelegatedCli, command: path)
 

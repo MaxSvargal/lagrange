@@ -4,7 +4,7 @@ defmodule Ops.GateSlotAliasesTest do
 
   @mix_exs Path.expand("../../mix.exs", __DIR__)
   @door ~w(test.affected test.contracts test.tiers test.live)
-  @heavy ~w(prepush test.lanes gatehouse.handback)
+  @heavy ~w(test.lanes gatehouse.handback)
 
   defp aliases do
     {:ok, ast} = @mix_exs |> File.read!() |> Code.string_to_quoted()
@@ -20,6 +20,7 @@ defmodule Ops.GateSlotAliasesTest do
   end
 
   defp plain({:++, _, [rows, _]}), do: rows
+  defp plain({:&, _, [{:/, _, [{name, _, _}, _arity]}]}) when is_atom(name), do: name
   defp plain({:&, _, _}), do: :function
   defp plain({{:., _, [{:__aliases__, _, [:GateSlot]}, :alias]}, _, args}), do: {:slot, args}
   defp plain(node), do: node
@@ -37,10 +38,12 @@ defmodule Ops.GateSlotAliasesTest do
         assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
       end
 
+      assert [:prepare_deps, {:slot, ["gatehouse.run prepush", [heavy: true]]}] = rows["prepush"]
+
       assert ["gatehouse.door openspec.check --kind light", "openspec.check"] =
                rows["openspec.check"]
 
-      assert {:slot, ["gatehouse.run precommit"]} = rows["precommit"]
+      assert [:prepare_deps, {:slot, ["gatehouse.run precommit"]}] = rows["precommit"]
       assert [_door, "gatehouse.lanes --set contracts"] = rows["test.contracts"]
     end
   end

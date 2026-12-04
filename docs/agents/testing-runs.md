@@ -78,6 +78,20 @@ grader that scans a source tree declares `@moduletag closure: :tree`.
 `mix test.affected --prune` drops keys older than 30 days.
 (unenforced)
 
+**A static step skips a project whose inputs passed** (`testing/FR-1125`,
+`FR-1289`, `FR-1290`, `FR-1306`). `boundary.packages`, `sobelow`,
+`packages compile alone` and `gettext` record each project's pass in the
+pass store under a hash of its inputs: its files outside `test/`, `deps/` and
+`_build/`, the step's configuration and tool version, and for
+`boundary.packages` the lock and its in-repo runtime path dependencies. A
+path dependency declared `only:` within `[:dev, :test]` enters only through
+the files its `mix.exs` evaluates from it and the modules its `lib` names.
+A project whose inputs cannot be hashed always runs, a failure records no
+pass, and a step whose every project passed ends before its tool starts,
+counted as passed earlier. `mix prepush --all` ignores the skip and runs
+every project.
+(check: ops/test/gates/static_skip_test.exs)
+
 **`mix precommit` runs the whole-tree guards a diff can break**
 (`testing/FR-1119`): an `ops/test` file declaring `@moduletag closure: :tree`
 is keyed by every source file, and the `tree_guards` step runs those with no
@@ -154,12 +168,16 @@ the same lane at once takes a throwaway path. Deleting
 `_build/gatehouse_handback` frees the disk and costs one full compile.
 (check: packages/gatehouse/test/mix/tasks/gatehouse_handback_test.exs)
 
-⚠️ **A worktree needs its own `_build`, cloned, not symlinked.** Mix keys
-its build lock on the path string, symlinks unresolved, so checkouts sharing
-one `_build` write the same beams. `mkdir _build
-&& cp -Rc <main>/_build/test _build/test` is copy-on-write on APFS. A
-symlinked `_build` also serves the main checkout's `priv`, so asset and
-browser tests see its JS.
+⚠️ **A worktree needs its own `deps` and `_build`, cloned, not symlinked.**
+Mix keys its build lock on the path string, symlinks unresolved, so
+checkouts sharing one `_build` write the same beams, and a `mix deps.get`
+in one rewrites a shared `deps` under the others. `mix gatehouse.worktree
+add PATH BRANCH` clones both from the main checkout (copy-on-write on APFS)
+and runs `mix deps.get` in the worktree; precommit's first step,
+`deps_own`, refuses a linked `deps` or one behind `mix.lock`
+(`testing/FR-1024`). A symlinked `_build` also serves the main checkout's
+`priv`, so asset and browser tests see its JS.
+(check: ops/test/gates/deps_own_test.exs)
 
 ⚠️ Write `--exclude machine_global:true`, with the value. A bare `--exclude
 machine_global` matches tag presence, so a test tagged `machine_global:

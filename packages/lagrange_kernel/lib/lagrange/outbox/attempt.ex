@@ -1,58 +1,36 @@
 defmodule Lagrange.Outbox.Attempt do
   @moduledoc """
-  One attempt at a run (`platform/FR-021`): resolves the declared target,
-  runs it or its bound fake, and records the outcome on the run.
+  One attempt at a recorded effect (`platform/FR-021`): resolves the
+  declared target and runs it or its bound fake. The job that calls it
+  records the outcome.
   """
   @moduledoc tier: :internal
-  require Logger
 
   alias Lagrange.Outbox.Run
   alias Lagrange.Resource.Effects
   alias Lagrange.Resource.Effects.Info
   alias Lagrange.Resource.Span
 
-  @doc "Attempts `run` once; `final?` discards it on failure."
-  @spec run(Run.t(), keyword()) :: :ok | {:error, term()}
-  def run(%Run{} = run, opts) do
-    case attempt(run) do
-      :ok ->
-        mark(run, :done, nil)
-        :ok
-
-      {:error, reason} ->
-        outcome = if Keyword.get(opts, :final?, false), do: :discarded, else: :retrying
-        mark(run, outcome, describe(reason))
-        {:error, reason}
-    end
-  end
-
-  @doc "The declared attempt budget of `run`'s effect."
-  @spec retry(Run.t()) :: pos_integer()
-  def retry(%Run{} = run) do
-    case declaration(run) do
-      {:ok, effect} -> effect.retry
-      {:error, _reason} -> 1
-    end
-  end
-
-  defp attempt(run) do
-    with {:ok, effect} <- declaration(run) do
+  @doc "Runs `receipt`'s effect once, as attempt number `attempt`."
+  @spec run(Run.t(), pos_integer()) :: :ok | {:error, term()}
+  def run(%Run{} = receipt, attempt) do
+    with {:ok, effect} <- declaration(receipt) do
       context = %{
         effect: effect.name,
-        key: run.key,
-        run_id: run.id,
-        attempt: run.attempts + 1,
-        resource: run.resource,
-        action: run.action,
-        tenant_id: run.tenant_id
+        key: receipt.key,
+        run_id: receipt.id,
+        attempt: attempt,
+        resource: receipt.resource,
+        action: receipt.action,
+        tenant_id: receipt.tenant_id
       }
 
       Span.span(
         [:lagrange, :effect, effect.name],
-        %{effect: effect.name, attempt: context.attempt, tenant_id: run.tenant_id},
+        %{effect: effect.name, attempt: attempt, tenant_id: receipt.tenant_id},
         fn ->
           try do
-            Effects.run(effect.name, effect.run, run.payload, context)
+            Effects.run(effect.name, effect.run, receipt.payload, context)
           rescue
             exception -> {:error, Exception.message(exception)}
           end
@@ -61,13 +39,22 @@ defmodule Lagrange.Outbox.Attempt do
     end
   end
 
-  defp declaration(run) do
-    with {:ok, resource} <- existing_atom("Elixir." <> run.resource),
-         {:ok, name} <- existing_atom(run.effect),
+  @doc "The declared attempt budget of `receipt`'s effect."
+  @spec retry(Run.t()) :: pos_integer()
+  def retry(%Run{} = receipt) do
+    case declaration(receipt) do
+      {:ok, effect} -> effect.retry
+      {:error, _reason} -> 1
+    end
+  end
+
+  defp declaration(receipt) do
+    with {:ok, resource} <- existing_atom("Elixir." <> receipt.resource),
+         {:ok, name} <- existing_atom(receipt.effect),
          %{} = effect <- Info.effect(resource, name) do
       {:ok, effect}
     else
-      _missing -> {:error, "no effect #{run.effect} is declared on #{run.resource}"}
+      _missing -> {:error, "no effect #{receipt.effect} is declared on #{receipt.resource}"}
     end
   end
 
@@ -76,17 +63,4 @@ defmodule Lagrange.Outbox.Attempt do
   rescue
     ArgumentError -> :error
   end
-
-  defp mark(run, outcome, error) do
-    run
-    |> Ash.Changeset.for_update(:attempted, %{outcome: outcome, error: error}, authorize?: false)
-    |> Ash.update()
-    |> case do
-      {:ok, _run} -> :ok
-      {:error, reason} -> Logger.error("effect run #{run.id} not marked: #{inspect(reason)}")
-    end
-  end
-
-  defp describe(reason) when is_binary(reason), do: reason
-  defp describe(reason), do: inspect(reason)
 end

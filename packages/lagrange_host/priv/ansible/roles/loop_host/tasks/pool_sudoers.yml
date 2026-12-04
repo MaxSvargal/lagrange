@@ -1,0 +1,76 @@
+# A pool user's sudo is a file of its own, never a blanket (`deployment/FR-571`, design D2): lagrange-as as
+# each listed target that exists here, rewritten whole and checked by visudo, and absent with no target.
+# The role edits no other sudoers file: an ALL line elsewhere and group sudo are reported for the person.
+- name: Which pool sudo targets exist on this host
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ lagrange_loop_pool_sudo_targets }}"
+  register: lagrange_loop_pool_sudo_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The pool sudo targets that exist here
+  ansible.builtin.set_fact:
+    lagrange_loop_pool_sudo_present: "{{ lagrange_loop_pool_sudo_passwd.results | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+
+- name: Each pool user's own sudoers file, lagrange-as as its targets and nothing else
+  ansible.builtin.template:
+    src: loop-turn.sudoers.j2
+    dest: "{{ lagrange_loop_pool_sudoers_dir }}/{{ lagrange_loop_pool_sudoers_prefix }}{{ item }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0440"
+    validate: visudo -cf %s
+  loop: "{{ lagrange_loop_pool_users }}"
+  when: lagrange_loop_pool_sudo_present | length > 0
+
+- name: With no target here, no pool user holds a file of its own
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_pool_sudoers_dir }}/{{ lagrange_loop_pool_sudoers_prefix }}{{ item }}"
+    state: absent
+  loop: "{{ lagrange_loop_pool_users }}"
+  when: lagrange_loop_pool_sudo_present | length == 0
+
+- name: The lines of other sudoers files that give a pool user every command, read only
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      for f in "$DIR"/*; do
+        case "$(basename "$f")" in "$PREFIX"*) continue ;; esac
+        [ -f "$f" ] || continue
+        grep -HE "^[[:space:]]*$POOL_USER[[:space:]].*(NOPASSWD:|\))[[:space:]]*ALL[[:space:]]*$" "$f" || true
+      done
+    executable: /bin/bash
+  environment:
+    DIR: "{{ lagrange_loop_pool_sudoers_dir }}"
+    PREFIX: "{{ lagrange_loop_pool_sudoers_prefix }}"
+    POOL_USER: "{{ item }}"
+  loop: "{{ lagrange_loop_pool_users }}"
+  register: lagrange_loop_pool_blanket
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The members of group sudo
+  ansible.builtin.command:
+    argv: [getent, group, sudo]
+  register: lagrange_loop_sudo_group
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A blanket line in a file the role does not own is reported for the person
+  ansible.builtin.debug:
+    msg: >-
+      warn: pool user {{ item.0.item }} holds every command in {{ item.1 }};
+      the person removes that line (deployment/FR-571)
+  loop: "{{ lagrange_loop_pool_blanket.results | subelements('stdout_lines') }}"
+  loop_control:
+    label: "{{ item.0.item }}"
+
+- name: A pool user in group sudo is reported for the person
+  ansible.builtin.debug:
+    msg: >-
+      warn: pool user {{ item }} is a member of group sudo;
+      the person runs gpasswd -d {{ item }} sudo (deployment/FR-571)
+  loop: "{{ lagrange_loop_pool_users | select('in', (lagrange_loop_sudo_group.stdout | default('')).split(':')[-1].split(',')) | list }}"

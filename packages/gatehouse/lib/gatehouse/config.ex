@@ -3,9 +3,10 @@ defmodule Gatehouse.Config do
   Reads `.gatehouse.exs`, a keyword list at the project root evaluated the
   way `.credo.exs` is. An unknown key fails with the known ones listed. A
   module under `extensions:` implements `Gatehouse.Config.Section`, adds its
-  key and validates its own section. While an extension is not loaded in
-  this project, unknown keys pass unvalidated: the project that loads it
-  validates them.
+  key and validates its own section, and one that exports `defaults/0`
+  supplies sections merged beneath the file key by key (`gates/FR-067`).
+  While an extension is not loaded in this project, unknown keys pass
+  unvalidated: the project that loads it validates them.
   """
   @moduledoc tier: :public
 
@@ -45,6 +46,7 @@ defmodule Gatehouse.Config do
     :vm_schedulers,
     :brief,
     :codemap,
+    :generated,
     :maintain,
     :deps_audit,
     :repo,
@@ -67,6 +69,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_ACTOR", :text, nil, "Who is committing: agent, runner or person."},
     {"GATEHOUSE_ALL", :flag, nil, "Judge every project of the tree, not the changed ones."},
     {"GATEHOUSE_ALONE_RERUNS", :integer, "3", "How many times a failed test reruns alone."},
+    {"GATEHOUSE_ALONE_WALL_S", :integer, "900", "Seconds a lane's alone reruns may take."},
     {"GATEHOUSE_BASE", :text, nil, "The ref the gates judge the diff against."},
     {"GATEHOUSE_BASE_RERUN", :flag, nil, "0 turns off the base rerun of a seed-following test."},
     {"GATEHOUSE_BASE_RERUN_DEADLINE", :integer, "600",
@@ -81,6 +84,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_CLOSURE", :text, "module", "The test closure mode: node or module."},
     {"GATEHOUSE_COMMIT_SHADOW", :flag, nil, "Run the commit gate in a shadow checkout."},
     {"GATEHOUSE_COMPILE_JOBS", :integer, "4", "Projects compiled at once before the test lanes."},
+    {"GATEHOUSE_DB_CONNECTIONS", :integer, nil,
+     "The database connections a run may hold at once on its shared cluster."},
     {"GATEHOUSE_DISK_FLOOR", :integer, nil,
      "Free disk in MB a run needs; 0 turns the check off."},
     {"GATEHOUSE_DOCKER_SCENARIO_GIB", :integer, nil,
@@ -108,12 +113,16 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_IMAGE_DIGEST", :text, nil, "The image digest of a container run."},
     {"GATEHOUSE_KEEP_GOING", :flag, nil, "1 starts every test lane after one fails."},
     {"GATEHOUSE_LANE_CASES", :integer, nil, "The --max-cases of a test lane."},
+    {"GATEHOUSE_LANE_RUN", :text, nil,
+     "The run a test lane's processes carry, by which its leftovers end."},
     {"GATEHOUSE_LANE_RSS_CAP", :integer, "4096", "Resident memory cap in MB of a test lane."},
     {"GATEHOUSE_LOADAVG", :path, nil, "A load file read in place of the machine's load."},
     {"GATEHOUSE_LOAD_PER_CPU", :text, "1.5", "Load per CPU above which a seat is overloaded."},
     {"GATEHOUSE_LOAD_SAMPLE_MS", :integer, "15000", "Milliseconds between load samples."},
     {"GATEHOUSE_LOCAL_ONLY", :flag, nil, "1 uses only this machine's seats."},
     {"GATEHOUSE_LOOP", :flag, nil, "Set while the coding loop drives the session."},
+    {"GATEHOUSE_LOOP_RUN", :text, nil,
+     "The loop run a runner commit names in its Loop-Run trailer."},
     {"GATEHOUSE_MACHINE_GLOBAL_AT_ONCE", :integer, nil,
      "Machine-global items run at once beside a lane's item."},
     {"GATEHOUSE_MACHINE_SLOT", :text, nil, "The machine slot a child lane holds."},
@@ -125,7 +134,10 @@ defmodule Gatehouse.Config do
      "The file a mutant run records its catching tests in."},
     {"GATEHOUSE_OVERLOAD_WAIT_MS", :integer, "600000",
      "How long an overloaded seat is waited for."},
+    {"GATEHOUSE_PASS_STORE", :path, nil,
+     "The directory a relative pass store lives under; else the git dir."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
@@ -154,17 +166,16 @@ defmodule Gatehouse.Config do
   """
   def root, do: override(:root) || find(File.cwd!())
 
-  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base`
-  # (the ref `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or
-  # `:unset`), `:step_run_id`, `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`),
-  # `:docker_free_bytes`, `:disk_free_bytes`, `:disk_floor_env` (a value or `:unset`),
-  # `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
-  # `:env` (a map), `:host_seats`, `:docker`, `:git` and `:shellcheck` (executables),
-  # `:ps_command` (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`),
-  # `:land_proof` (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and
-  # `:ready_cmd` (the command runner of `Gatehouse.OpenSpec.WorktreeReady`).
-  # A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`): a scoped value lives
-  # in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
+  # The seams a test sets, all in the one `:gatehouse, :overrides` keyword: `:root`, `:base` (the ref
+  # `Gatehouse.Base.with_ref/2` scopes), `:base_mirror`, `:base_env` (a value or `:unset`), `:step_run_id`,
+  # `:cache_dir`, `:file_reader` (for `Gatehouse.SourceCache.read/1`), `:docker_free_bytes` (a reading or a
+  # list of them), `:docker_reclaim` (a prune runner), `:disk_free_bytes`, `:disk_floor_env` (a value or
+  # `:unset`), `:cheap_env` (a map), `:heavy_port`, `:heavy_runs`, `:loadavg` (a load file or a number),
+  # `:env` (a map), `:host_seats`, `:docker`, `:git`, `:mix` and `:shellcheck` (executables), `:ps_command`
+  # (`{executable, args}`), `:mix_test` (for `Gatehouse.Tests.ReachReplay`), `:land_proof`
+  # (`Gatehouse.OpenSpec.Land.Steps`), `:land_now` (a `DateTime` clock) and `:ready_cmd` (the command runner
+  # of `Gatehouse.OpenSpec.WorktreeReady`). A seam is node-wide (`put_override/2`) or scoped (`put_scoped/2`):
+  # a scoped value lives in the setting process, reaches the processes naming it in `$callers` or `$ancestors`
   # and those it lends it to with `lend/1`, ends with it, and wins over the node-wide one.
   @scoped {__MODULE__, :scoped}
   @lent __MODULE__.Lent
@@ -414,15 +425,115 @@ defmodule Gatehouse.Config do
   @doc "The path of `.gatehouse.exs` under `root`."
   def path(root \\ root()), do: Path.join(root, @file_name)
 
-  @doc "The validated config under `root`; `[]` when the file is absent."
+  @doc """
+  The validated config under `root`, each extension's `defaults/0` merged
+  beneath the file (`gates/FR-067`); `[]` when the file is absent.
+  """
   def read(root \\ root()) do
+    case eval(root) do
+      nil -> []
+      config -> config |> with_defaults() |> validate()
+    end
+  end
+
+  @doc """
+  The value at the key path `path` under `root` and its source: `"file"`,
+  `{:extension, module}` for a value an extension's `defaults/0` supplies,
+  or `:error` when neither holds it.
+  """
+  @spec explain([atom()], Path.t()) :: {:ok, term(), String.t() | {:extension, module()}} | :error
+  def explain(path, root \\ root()) do
+    file = eval(root)
+
+    with {:ok, value} <- fetch_path(read(root), path) do
+      if is_list(file) and fetch_path(file, path) != :error,
+        do: {:ok, value, "file"},
+        else: {:ok, value, owner(file, path)}
+    end
+  end
+
+  defp eval(root) do
     file = path(root)
 
     if File.regular?(file) do
       {config, _} = Code.eval_file(file)
-      validate(config)
+      config
+    end
+  end
+
+  defp with_defaults(config) when is_list(config) do
+    if Keyword.keyword?(config) do
+      defaults = extension_defaults(config)
+      collisions!(defaults)
+
+      defaults
+      |> Enum.reduce([], fn {_module, rows}, acc -> deep_merge(acc, rows) end)
+      |> deep_merge(config)
     else
-      []
+      config
+    end
+  end
+
+  defp with_defaults(other), do: other
+
+  defp extension_defaults(config) do
+    for module <- List.wrap(Keyword.get(config, :extensions, [])),
+        is_atom(module),
+        Code.ensure_loaded?(module),
+        function_exported?(module, :defaults, 0),
+        do: {module, module.defaults()}
+  end
+
+  defp collisions!(defaults) do
+    leaves = for {module, rows} <- defaults, path <- leaves(rows, []), do: {path, module}
+
+    for {path, a} <- leaves,
+        {other, b} <- leaves,
+        a < b,
+        List.starts_with?(path, other) or List.starts_with?(other, path) do
+      key = Enum.map_join(Enum.min_by([path, other], &length/1), ".", &to_string/1)
+
+      raise ArgumentError,
+            "#{@file_name}: extensions #{inspect(a)} and #{inspect(b)} both default #{key}"
+    end
+
+    :ok
+  end
+
+  defp leaves(rows, prefix) do
+    Enum.flat_map(rows, fn {key, value} ->
+      path = prefix ++ [key]
+      if nested?(value), do: leaves(value, path), else: [path]
+    end)
+  end
+
+  defp owner(file, path) do
+    defaults = if is_list(file) and Keyword.keyword?(file), do: extension_defaults(file), else: []
+
+    Enum.find_value(defaults, :error, fn {module, rows} ->
+      held = leaves(rows, [])
+
+      if Enum.any?(held, &(List.starts_with?(&1, path) or List.starts_with?(path, &1))),
+        do: {:extension, module}
+    end)
+  end
+
+  defp deep_merge(default, own) do
+    Keyword.merge(default, own, fn _key, below, above ->
+      if nested?(below) and nested?(above), do: deep_merge(below, above), else: above
+    end)
+  end
+
+  defp nested?(value), do: is_list(value) and value != [] and Keyword.keyword?(value)
+
+  defp fetch_path(value, []), do: {:ok, value}
+
+  defp fetch_path(rows, [key | rest]) do
+    with true <- nested?(rows),
+         {:ok, value} <- Keyword.fetch(rows, key) do
+      fetch_path(value, rest)
+    else
+      _absent -> :error
     end
   end
 
@@ -431,11 +542,12 @@ defmodule Gatehouse.Config do
     {extensions, unloaded} =
       Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
 
-    keys = @keys ++ Enum.map(extensions, & &1.key())
+    sections = Enum.filter(extensions, &function_exported?(&1, :key, 0))
+    keys = @keys ++ Enum.map(sections, & &1.key())
 
     config = if unloaded == [], do: Keyword.validate!(config, keys), else: config
 
-    Enum.reduce(extensions, config, fn module, acc ->
+    Enum.reduce(sections, config, fn module, acc ->
       key = module.key()
       if Keyword.has_key?(acc, key), do: Keyword.update!(acc, key, &module.validate/1), else: acc
     end)
@@ -445,6 +557,17 @@ defmodule Gatehouse.Config do
     do: raise(ArgumentError, "#{@file_name} must return a keyword list, got: #{inspect(other)}")
 
   @doc "The value of `key` under `root`, else `default`."
+  @doc extension_point: [
+         [
+           key: :readonly,
+           id: "verification/FR-1003",
+           contributors: [:product],
+           merge: :append,
+           tier: :public,
+           contract_test: LagrangeTestKit.ExtensionPointCase,
+           since: "1.0"
+         ]
+       ]
   def get(key, default \\ nil, root \\ root()), do: Keyword.get(read(root), key, default)
 
   @doc "The section `key` under `root` as a keyword list, `[]` when absent."

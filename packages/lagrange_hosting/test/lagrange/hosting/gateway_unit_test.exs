@@ -82,21 +82,20 @@ defmodule Lagrange.Hosting.GatewayUnitTest do
     @describetag scenario: "sandbox/FR-339/S1"
 
     @tag subject: "sandbox/FR-339/S1"
-    test "the remote unit binds the workspace, the platform's binds nothing", %{tmp_dir: dir} do
+    test "the remote unit holds its own workspaces, the platform's binds nothing",
+         %{tmp_dir: dir} do
       remote =
         gateway_unit(dir, [
           "lagrange_gateway_unit_user=acme-gw",
           "lagrange_gateway_unit_uid=997",
-          "lagrange_gateway_unit_bind=/var/lib/acme-gw-mounts/tenants:/var/lib/acme/tenants"
+          "lagrange_gateway_unit_workspace=/var/lib/acme/tenants"
         ])
 
       assert values(remote, "User") == ["acme-gw"]
-
-      assert values(remote, "BindPaths") == [
-               "/var/lib/acme-gw-mounts/tenants:/var/lib/acme/tenants"
-             ]
-
-      assert values(remote, "RequiresMountsFor") == ["/var/lib/acme-gw-mounts/tenants"]
+      assert values(remote, "BindPaths") == []
+      assert values(remote, "RequiresMountsFor") == ["/var/lib/acme/tenants"]
+      refute Enum.any?(remote, &(&1 =~ "-mounts")), "the remote unit names the NFS mount"
+      refute Enum.any?(values(remote, "Environment"), &(&1 =~ "WORKSPACE_HANDOFF"))
       assert "XDG_RUNTIME_DIR=/run/user/997" in values(remote, "Environment")
 
       platform = gateway_unit(dir)

@@ -6,3 +6,4 @@ depends_on: [detach-a-remote-gate-run-and-attach-by-id, end-a-lane-gate-run-when
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 8

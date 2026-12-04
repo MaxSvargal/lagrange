@@ -7,6 +7,8 @@ defmodule LagrangeHost.HostNamesNoPackageTest do
   @gateway_allowed %{
     "lib/lagrange_host/report.ex" =>
       "the next-command rule for `lagrange-status`'s `gateway` item, whose unit the manifests name",
+    "lib/lagrange_host/playbook.ex" =>
+      "reads the manifests' `gateway:` key and emits the gateway plays (`deployment/FR-280/S1`)",
     "lib/mix/tasks/host.gateway.ex" => "the `mix host.run gateway` alias (design D4)",
     "lib/mix/tasks/host.probe.ex" =>
       "reports `lagrange-status`'s `gateway` item, whose unit the manifests name",

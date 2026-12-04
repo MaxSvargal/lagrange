@@ -140,7 +140,6 @@ fun LagrangeWeb.Shell.Draft.field/1
 fun LagrangeWeb.Shell.Draft.field/2
 fun LagrangeWeb.Shell.Draft.form/2
 fun LagrangeWeb.Shell.Draft.over/3
-fun LagrangeWeb.Shell.Live.Activity.state/3
 fun LagrangeWeb.Shell.Live.ClientScope.assign/1
 fun LagrangeWeb.Shell.Live.ClientScope.attributes/1
 fun LagrangeWeb.Shell.Live.ClientScope.boot_hash/0
@@ -228,7 +227,6 @@ module LagrangeWeb.Shell.Canvas.Presenter
 module LagrangeWeb.Shell.CoreComponents
 module LagrangeWeb.Shell.Declarations
 module LagrangeWeb.Shell.Draft
-module LagrangeWeb.Shell.Live.Activity
 module LagrangeWeb.Shell.Live.ClientScope
 module LagrangeWeb.Shell.Live.Drafts
 module LagrangeWeb.Shell.Live.FirstResponse

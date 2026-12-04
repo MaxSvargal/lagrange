@@ -1,5 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange/loop/host_profile.ex Code.eval_file
+data lib/lagrange/loop/inputs.ex Code.eval_string
 data lib/lagrange/loop/orchestrator.ex Code.eval_string
 data lib/lagrange/loop/preformat.ex Code.eval_quoted
 dead Lagrange.Loop.Locks.of_change/3
@@ -9,7 +10,6 @@ dead Lagrange.Loop.Slot.keys/1
 dead Lagrange.Loop.Steer.subjects/0
 dead Lagrange.Loop.TurnWaits.rules/0
 test-only Lagrange.Loop.Agent.Cli.env_vars/1
-test-only Lagrange.Loop.AskStream.open/1
 test-only Lagrange.Loop.Locks.migrates?/2
 test-only Lagrange.Loop.Prepared.kind/0
 test-only Lagrange.Loop.Prompt.findings_shown/0

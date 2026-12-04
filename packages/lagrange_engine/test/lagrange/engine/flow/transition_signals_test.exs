@@ -37,6 +37,7 @@ defmodule Lagrange.Engine.Flow.TransitionSignalsTest do
 
   @tag scenario: "engine/FR-559/S1"
   test "a finished run moves its subject", %{scope: scope, tenant: tenant} do
+    Test.listeners(false)
     %Run{id: record_id} = record(scope)
     report = scope |> asking(record_id) |> Test.answer(:approve)
 

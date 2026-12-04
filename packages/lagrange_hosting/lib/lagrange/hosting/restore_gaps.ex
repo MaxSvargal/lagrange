@@ -122,7 +122,7 @@ defmodule Lagrange.Hosting.RestoreGaps do
   defp artifacts(opts), do: Keyword.fetch!(opts, :artifacts)
 
   defp workspace?(nil), do: false
-  defp workspace?(path), do: File.dir?(Path.join(path, ".git"))
+  defp workspace?(path), do: Lagrange.Storage.Backend.dir?(Path.join(path, ".git"))
 
   defp inventory(opts) do
     case Keyword.fetch(opts, :inventory) do

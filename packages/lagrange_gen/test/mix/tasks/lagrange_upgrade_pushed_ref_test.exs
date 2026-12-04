@@ -6,6 +6,7 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
   lacks, and a product pinned to the remote's commit A.
   """
   # protects: platform/FR-272
+  # protects: platform/FR-278 a handed-off run reads the pin URL without the inherited redirect
   use ExUnit.Case, async: true
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -152,6 +153,49 @@ defmodule Mix.Tasks.Lagrange.UpgradePushedRefTest do
     assert error.message =~ missing
     assert error.message =~ "does not appear to be a git repository"
     assert tree(ctx.product) == before
+  end
+
+  # The hand-off's child: a BEAM of its own over this build, with the
+  # environment a parent `mix lagrange.upgrade` gives it.
+  defp handed_off!(ctx, env) do
+    script = """
+    Mix.start()
+    Mix.Tasks.Lagrange.Upgrade.run([#{inspect(ctx.c)}, "--handed-off"], root: #{inspect(ctx.product)})
+    """
+
+    System.cmd("elixir", ["-e", script],
+      cd: ctx.product,
+      env:
+        [{"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")} | env] ++
+          for(name <- @cleared, not List.keymember?(env, name, 0), do: {name, nil}),
+      stderr_to_stdout: true
+    )
+  end
+
+  @tag scenario: "platform/FR-278/S1"
+  test "platform/FR-278/S1 a handed-off run accepts the remote's main", ctx do
+    other = Path.join(ctx.tmp_dir, "other")
+    git!(ctx.tmp_dir, ["clone", "--quiet", ctx.remote, other])
+    git!(other, ["fetch", "--quiet", ctx.kit, "feature"])
+    git!(other, ["push", "--quiet", "origin", "FETCH_HEAD:refs/heads/main"])
+
+    checkout = Path.join(ctx.product, "deps/lagrange")
+    git!(checkout, ["fetch", "--quiet", "origin", "main"])
+    git!(checkout, ["switch", "--quiet", "--detach", ctx.c])
+
+    assert git!(checkout, ["for-each-ref", "--contains", ctx.c, "refs/heads"]) == ""
+
+    {out, status} =
+      handed_off!(ctx, [
+        {"LAGRANGE_PATH", checkout},
+        {"GIT_CONFIG_COUNT", "1"},
+        {"GIT_CONFIG_KEY_0", "url.#{checkout}.insteadOf"},
+        {"GIT_CONFIG_VALUE_0", ctx.remote}
+      ])
+
+    assert status == 0, out
+    refute out =~ "is on no branch or tag"
+    assert File.read!(Path.join(ctx.product, "mix.exs")) =~ ~s|ref: "#{ctx.c}"|
   end
 
   @tag subject: "platform/FR-272/ancestor-of-a-tip"

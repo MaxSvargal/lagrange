@@ -127,7 +127,7 @@ defmodule Ops.LandBatchTest do
     assert git(ctx.origin, ["show", "#{outcome.head}:openspec/changes/y/rehearsal.txt"]) ==
              "tree: fresh\n"
 
-    assert [{:enqueue, ["mix", "prepush", "--since", "origin/green"]}] =
+    assert [{:enqueue, ["mix", "prepush"]}] =
              for({:enqueue, _} = call <- Agent.get(ctx.agent, & &1), do: call)
 
     assert checkout(ctx) == before

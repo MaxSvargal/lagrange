@@ -19,6 +19,8 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.Placements
+  alias Lagrange.Hosting.Beam.WorkspaceHome
+  alias Lagrange.Hosting.Beam.WorkspaceHomes
   alias Lagrange.Hosting.BootRecovery
   alias Lagrange.Hosting.Environment
   alias Lagrange.Hosting.OperationRecord
@@ -335,6 +337,10 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       assert placement(first).gateway_id == ctx.remote.id
       assert placement(second).gateway_id == ctx.remote.id
       assert placement(third).gateway_id == local_gateway().id
+
+      assert home(first).gateway_id == ctx.remote.id
+      assert home(second).gateway_id == ctx.remote.id
+      assert home(third).gateway_id == local_gateway().id
     end
 
     @tag scenario: "sandbox/FR-337/S2"
@@ -387,6 +393,27 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       with_config(:lagrange_hosting, [{Links, routing: true, ready: []}])
       start = running(ctx, :free, idle_minutes: 1, via: @client)
 
+      assert placement(start).gateway_id == local_gateway().id
+      assert home(start).gateway_id == local_gateway().id
+    end
+
+    @tag scenario: "sandbox/FR-337/S4"
+    test "a workspace homed on the remote gateway starts there with less room", ctx do
+      _busy = running(ctx, :free, idle_minutes: 1, via: @client)
+      start = starting(ctx, :free)
+      claim_home(start, ctx.remote.id)
+
+      assert {:ok, _sandbox} = Placements.place(@client, sandbox(start))
+      assert placement(start).gateway_id == ctx.remote.id
+    end
+
+    @tag scenario: "sandbox/FR-337/S4"
+    test "a workspace homed on the platform gateway starts there while the remote has room",
+         ctx do
+      start = starting(ctx, :free)
+      claim_home(start, local_gateway().id)
+
+      assert {:ok, _sandbox} = Placements.place(@client, sandbox(start))
       assert placement(start).gateway_id == local_gateway().id
     end
   end
@@ -670,6 +697,17 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       meta: %{"authoritative" => true}
     })
   end
+
+  defp workspace(record), do: "#{record.owner_ref}/workspaces/#{record.environment_ref}"
+
+  defp home(record), do: WorkspaceHomes.home_row(workspace(record))
+
+  defp claim_home(record, gateway_id),
+    do:
+      Ash.create!(WorkspaceHome, %{workspace: workspace(record), gateway_id: gateway_id},
+        action: :claim,
+        authorize?: false
+      )
 
   defp placement(record) do
     Placement

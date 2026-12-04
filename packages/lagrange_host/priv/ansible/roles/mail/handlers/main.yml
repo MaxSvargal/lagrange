@@ -1,0 +1,15 @@
+- name: Reload systemd for opendkim
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+
+- name: Restart opendkim
+  ansible.builtin.systemd_service:
+    name: opendkim
+    state: restarted
+  when: lagrange_restart_services | bool
+
+- name: Restart postfix
+  ansible.builtin.systemd_service:
+    name: postfix
+    state: restarted
+  when: lagrange_restart_services | bool

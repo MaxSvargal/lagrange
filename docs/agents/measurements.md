@@ -46,6 +46,12 @@ MEASURED 2026-11-14: no default timeout needed. Record: `2026.md`.
 
 MEASURED 2026-11-16: 156 tests, not 1612. Record: `select-tests-by-the-functions-they-reach`.
 
+### What a test lane leaves running (`testing/FR-1522`)
+
+MEASURED 2026-11-24: two `sh` tick loops of a test port, 3 and 4 days old,
+each its own session leader. Record: `end-what-a-test-lane-leaves-running`,
+design.md, Evidence.
+
 ## From [`gates.md`](gates.md)
 
 ### A step's peak (`verification/FR-905`)
@@ -365,3 +371,10 @@ MEASURED 2026-11-20 on loop host dev1 (read only, about 10:20Z, load 25): neithe
 ## From staging on a host prepush row (`stage-a-main-whose-host-prepush-row-is-green`)
 
 MEASURED 2026-11-22 09:35 MSK on loop host dev1, read only, the steward's decision log `/var/lib/lagrange/steward/decisions.tsv` and the host verdict stream `/var/lib/lagrange/verdicts/stream.jsonl`, from the steward's first pass (2026-11-19T19:47:55Z) to its last row (2026-11-22T05:58:55Z): 0 `deploy` actions ending in "the row is not a green prepush row of a commit", and 0 `deploy` actions of any result; all 506 log rows and all 492 stream `steward` rows are `answer`. The stream holds 5 green `resher` `prepush` verdicts in that window, the trigger of policy entry `deploy-resher-staging`, and none got a `deploy` action. Record: the change's task 2.1.
+
+## From RESHER runs parked on an approval (`answer-a-parked-run-when-the-base-changes-its-change`)
+
+MEASURED 2026-11-23, read only, from the loop database `lagrange_loop_dev1` (`task_runs`, `events`) and the RESHER loop root's `main` reflog on dev1, times UTC: RESHER runs of change 203 (tasks 1.1 and 6.1, run 9a72bf2c), 217 (task 4.1) and 220 (tasks 1.1 and 2.1) parked asking for an approved contract, and the orchestrator answered each by hand that main held the approval; run 9a72bf2c alone needed five answers. The two answers of 2026-11-22 22:00 and 22:01 came while main stood at a5c0ed02, before the approved `contract.yaml` landed in 6c442acb at 04:10: no `base_merged` followed, and the run parked again with the same ask a second later. Once main held the approval the answers merged it: `base_merged` a5c0ed02 to d76cfa2a for 203 at 05:00 and for 217 at 05:13, d76cfa2a to 47455a80 for 220 at 06:07. Seven hand answers in all whose only content was "the base has it, merge it". Orchestrator units on dev1 that day: record-only commands 4 to 26 s, `status` 57 to 149 s, answers that ran the coder's turn in the unit 302 to 2021 s (`orch-rs-*` units).
+## From the asks of a change with no contract (`ask-no-contract-approval-without-a-contract`)
+
+MEASURED 2026-11-22 on change 217, which has `skip_specs: true` and no `contract.yaml`: its coder for gate tasks 2.2 and 4.1 asked twice for an orchestrator reapproval of a `contract.yaml` that does not exist. The two asks cost two orchestrator answers and two full opus turns, all spent on an approval that had nothing to approve. Record: the change's task 3.1.

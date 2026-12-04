@@ -18,8 +18,16 @@ defmodule Lagrange.Loop.Config do
     `stall_cooldown_minutes:`, a stalled change's restarts (`coding-loop/FR-476`),
     `failed_retries:` and `failed_retry_hours:`, a failed change's restarts
     (`coding-loop/FR-665`), and `idle_use:` and `parked_minutes:`, when a host
-    is idle behind asks (`coding-loop/FR-431`).
+    is idle behind asks (`coding-loop/FR-431`); `slot_wait_minutes:`,
+    `steward_silent_minutes:` (nil: six times the steward's period) and
+    `converge_hours:`, the `slot_wait`, `steward_silent` and `host_behind`
+    items (`coding-loop/FR-590` to `coding-loop/FR-592`);
+    `harness_pressure:`, the memory pressure in percent that classes a thrash
+    red harness (`coding-loop/FR-1590`); and `output_minutes:`, the window
+    of the no-output item (`coding-loop/FR-578`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
+    `finish: [merged:]`, run on the finish's rebased head before its landing gate,
+    their changes committed (`coding-loop/FR-1543`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
     `after_landing:`, run once per new base head (`coding-loop/FR-684`);
     `code_paths:`, the loop's own code whose landing the watch follows
@@ -34,11 +42,22 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-755`) and `objectives:` (`coding-loop/FR-757`).
   - `worktree_ttl_days:` (`coding-loop/FR-353`), `claim_lapse_hours:`
     (`coding-loop/FR-344`), `slot_wait_minutes:` (`coding-loop/FR-586`),
+    `refill_after:` and `alert_after:`, the minutes a seat runs below its target
+    before the steward may refill it and before its item opens
+    (`coding-loop/FR-563`, `FR-564`),
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
-    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`).
-  - `cost_window:`, `cost_ceiling:` and `park_ceiling:` hold a stream that spends
-    without converging (`coding-loop/FR-031`).
+    `land: [auto:]` (`coding-loop/FR-598`); `heal_diverged:` (`coding-loop/FR-881`);
+    `base_changed_answer:`, `false` to leave a parked run whose base changed its
+    change waiting (`coding-loop/FR-797`);
+    `refused_commit_rule:`, `false` to park every refused commit of a run whose
+    base moved instead of merging the base and committing once more
+    (`coding-loop/FR-1627`);
+    `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
+    `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
+  - `cost_window:` and `cost_ceiling:` hold a stream that spends without
+    converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
+    a stream that parks (`coding-loop/FR-1958`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
     `session_spend:` halts a turn past that many `session_tokens` of weighted
     tokens (`coding-loop/FR-285`), continued up to `repairs:` times
@@ -79,6 +98,7 @@ defmodule Lagrange.Loop.Config do
     batch_affinity: 0.2,
     session_tokens: 220_000,
     soft_share: 0.8,
+    answer_keeps_uncommitted: true,
     pack_bytes: 6000,
     interval: 60,
     plan_approval: :auto,
@@ -91,6 +111,8 @@ defmodule Lagrange.Loop.Config do
     followups_max: 10,
     on_wait: nil,
     limit_wait: 1800,
+    load_wait: 7200,
+    silent_after: 3600,
     session_resumes: 3,
     resume_margin_seconds: 120,
     review_rounds: 2,
@@ -100,6 +122,8 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
     slot_wait_minutes: 30,
+    refill_after: 10,
+    alert_after: 30,
     silent_minutes: 30,
     cost_window: 10,
     stale_after: 300,
@@ -124,7 +148,10 @@ defmodule Lagrange.Loop.Config do
     config_dir: nil,
     read_only: [],
     land: [],
-    heal_diverged: true
+    heal_diverged: true,
+    base_changed_answer: true,
+    refused_commit_rule: true,
+    public: nil
   ]
 
   @staging [host: nil, quiet_minutes: 30, smoke: [], deploy: nil, release: nil]
@@ -136,10 +163,15 @@ defmodule Lagrange.Loop.Config do
     tail_lines: 40,
     stall_retries: 2,
     stall_cooldown_minutes: 30,
-    failed_retries: 1,
+    failed_retries: 2,
     failed_retry_hours: 6,
     idle_use: 0.5,
-    parked_minutes: 30
+    parked_minutes: 30,
+    slot_wait_minutes: 30,
+    steward_silent_minutes: nil,
+    converge_hours: 24,
+    harness_pressure: 30,
+    output_minutes: 120
   ]
   @land [auto: true, intake: nil]
   @orchestrator [
@@ -181,7 +213,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
-    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: []], &1))
+    |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: [], merged: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
@@ -190,6 +222,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
     |> Keyword.update!(:code_paths, &code_paths!/1)
+    |> Keyword.update!(:public, &public!/1)
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
@@ -321,6 +354,11 @@ defmodule Lagrange.Loop.Config do
           "loop: [after_landing: #{inspect(commands)}] is not a list of commands, each a list of arguments"
         )
   end
+
+  defp public!(url) when is_nil(url) or (is_binary(url) and url != ""), do: url
+
+  defp public!(url),
+    do: raise(ArgumentError, "loop: [public: #{inspect(url)}] is not a repository URL")
 
   defp code_paths!(paths) do
     if is_list(paths) and Enum.all?(paths, &is_binary/1),

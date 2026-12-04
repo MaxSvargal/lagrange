@@ -17,6 +17,8 @@ defmodule LagrangeHost.RestoreGuardTest do
     vars = [
       "lagrange_product=demo",
       "lagrange_pg_version=18",
+      "lagrange_host_ledger=#{dir}/host.json",
+      "lagrange_backup_restic_env=#{dir}/restic.env",
       ~s({"lagrange_products": [{"name": "demo"}, {"name": "shop"}]}),
       ~s({"lagrange_db_clusters": [{"name": "tenants", "role": "tenants", "port": 5433}]})
     ]
@@ -46,6 +48,8 @@ defmodule LagrangeHost.RestoreGuardTest do
     """)
 
     stub(bin, "runuser", "#!/bin/sh\necho \"restoring $*\" >>#{dir}/restored\n")
+    stub(bin, "restic", "#!/bin/sh\necho \"restic $*\" >>#{dir}/restored\n")
+    File.write!(Path.join(dir, "restic.env"), "")
     %{restore: restore, bin: bin}
   end
 
@@ -55,13 +59,17 @@ defmodule LagrangeHost.RestoreGuardTest do
     File.chmod!(path, 0o755)
   end
 
-  defp in_place(%{restore: restore, bin: bin, tmp_dir: dir}, states) do
+  defp in_place(
+         %{restore: restore, bin: bin, tmp_dir: dir},
+         states,
+         args \\ ~w(cluster tenants --in-place)
+       ) do
     File.write!(
       Path.join(dir, "states"),
       Enum.map_join(states, &"#{elem(&1, 0)} #{elem(&1, 1)}\n")
     )
 
-    System.cmd(restore, ~w(cluster tenants --in-place),
+    System.cmd(restore, args,
       env: [{"PATH", "#{bin}:#{System.get_env("PATH")}"}],
       stderr_to_stdout: true
     )
@@ -91,6 +99,34 @@ defmodule LagrangeHost.RestoreGuardTest do
 
       assert status == 0, out
       assert File.read!(Path.join(ctx.tmp_dir, "restored")) =~ "--stanza=tenants"
+    end
+
+    @tag subject: ["deployment/FR-147/S1", "deployment/FR-207/S6"]
+    test "a tenant the ledger holds refuses the cluster restore naming its slot", ctx do
+      File.write!(
+        Path.join(ctx.tmp_dir, "host.json"),
+        ~s({"host": "box", "contract": 2, "tenants": {"blog": {"index": 2}}})
+      )
+
+      {out, status} = in_place(ctx, [{"blog@a.service", "active"}])
+      assert status == 1, out
+      assert out =~ "blog@a.service is running"
+      refute File.exists?(Path.join(ctx.tmp_dir, "restored"))
+    end
+
+    @tag subject: "deployment/FR-147/S3"
+    test "S3: the files restore waits only for units of its own product", ctx do
+      files = ~w(files --in-place)
+
+      {out, status} = in_place(ctx, [{"shop@a.service", "active"}], files)
+      assert status == 0, out
+      assert File.read!(Path.join(ctx.tmp_dir, "restored")) =~ "restic"
+
+      File.rm!(Path.join(ctx.tmp_dir, "restored"))
+      {out, status} = in_place(ctx, [{"demo@a.service", "active"}], files)
+      assert status == 1, out
+      assert out =~ "demo@a.service is running"
+      refute File.exists?(Path.join(ctx.tmp_dir, "restored"))
     end
   end
 end

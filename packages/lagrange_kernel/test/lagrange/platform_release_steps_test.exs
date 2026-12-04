@@ -66,9 +66,8 @@ defmodule Lagrange.Platform.Release.StepsTest do
 
   @tag subject: "deployment/FR-517/S3"
   test "no source gives unknown", %{tmp_dir: dir} do
-    outside = Path.join(System.tmp_dir!(), "fr517_#{System.unique_integer([:positive])}")
+    outside = Path.join(dir, "outside")
     File.mkdir_p!(outside)
-    on_exit(fn -> File.rm_rf!(outside) end)
     with_env(LAGRANGE_RELEASE_COMMIT: "")
 
     assert %Mix.Release{} = release = Steps.write_commit(release(dir), outside)

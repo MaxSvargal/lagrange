@@ -14,7 +14,19 @@
     msg: >-
       warning: the mirror {{ lagrange_steward_mirror }} holds no branch {{ lagrange_steward_branch }},
       so the steward's checkout {{ lagrange_steward_checkout }} is not made and its pass cannot start
-  when: lagrange_steward_mirror_head.rc != 0
+  when:
+    - lagrange_steward_mirror_head.rc != 0
+    - not (lagrange_steward_enabled | bool)
+
+# deployment/FR-441: an enabled steward without its checkout fails the converge.
+- name: An enabled steward whose mirror lacks the branch fails the converge
+  ansible.builtin.fail:
+    msg: >-
+      the steward is enabled but the mirror {{ lagrange_steward_mirror }} holds no branch {{ lagrange_steward_branch }},
+      so its checkout {{ lagrange_steward_checkout }} cannot be made
+  when:
+    - lagrange_steward_mirror_head.rc != 0
+    - lagrange_steward_enabled | bool
 
 - name: A missing checkout is cloned from the mirror, as the steward
   ansible.builtin.command:
@@ -43,8 +55,30 @@
       - "{{ lagrange_steward_branch }}"
   register: lagrange_steward_moved
   changed_when: lagrange_steward_moved.stdout | trim == 'moved'
-  failed_when: false
+  failed_when: >-
+    (lagrange_steward_enabled | bool) and
+    (lagrange_steward_moved.rc != 0 or (lagrange_steward_moved.stdout | trim is match('warn: the fetch')))
   when: lagrange_steward_git.stat.exists
+
+- name: What branch the steward's checkout is on
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', '-C', lagrange_steward_checkout, 'symbolic-ref', '--quiet', '--short', 'HEAD'] }}"
+  register: lagrange_steward_on
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_steward_enabled | bool
+
+- name: An enabled steward's checkout is a git checkout on its branch
+  ansible.builtin.assert:
+    that:
+      - lagrange_steward_on.rc == 0
+      - lagrange_steward_on.stdout | trim == lagrange_steward_branch
+    fail_msg: >-
+      the steward's checkout {{ lagrange_steward_checkout }} is not a git checkout on {{ lagrange_steward_branch }}
+      of the mirror {{ lagrange_steward_mirror }}: {{ (lagrange_steward_on.stderr | default('') | trim) or (lagrange_steward_on.stdout | default('') | trim) or 'no checkout' }}
+    quiet: true
+  when: lagrange_steward_enabled | bool
 
 - name: A steward's checkout that stays where it is is named
   ansible.builtin.debug:

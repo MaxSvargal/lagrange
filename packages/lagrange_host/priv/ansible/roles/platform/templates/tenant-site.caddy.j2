@@ -1,16 +1,13 @@
 # Managed by Ansible (role platform), from {{ lagrange_edge_row.name }}'s row.
-{{ lagrange_edge_row.domains | join(", ") }} {
+{% for route in lagrange_edge_row.routes | default([]) %}
+{% if not loop.first %}
+
+{% endif %}
+{{ route.hosts | join(", ") }} {
 	encode zstd gzip
 
-{% for ext in lagrange_edge_row.extensions | default([]) if (lagrange_edge_parts[ext] | default({})).handle is defined %}
+{% for ext in lagrange_edge_row.extensions | default([]) if route.name == 'web' and (lagrange_edge_parts[ext] | default({})).handle is defined %}
 {{ lookup('ansible.builtin.template', (lagrange_edge_roles_path | select('search', '/' ~ ext ~ '/priv/ansible/roles/?$') | first) ~ '/../' ~ lagrange_edge_parts[ext].handle) }}
 {% endfor %}
-	handle {
-		reverse_proxy 127.0.0.1:{{ lagrange_edge_row.slots.a.port_base }} 127.0.0.1:{{ lagrange_edge_row.slots.b.port_base }} {
-			lb_policy first
-			health_uri {{ lagrange_edge_row.serving_path | default('/_lagrange/serving') }}
-			health_interval 1s
-			stream_close_delay 1h
-		}
-	}
-}
+{{ lookup('ansible.builtin.template', lagrange_edge_route, template_vars={'lagrange_route': route, 'lagrange_route_matched': false}) }}}
+{% endfor %}

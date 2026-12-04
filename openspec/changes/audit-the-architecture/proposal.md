@@ -21,8 +21,8 @@ closed, migrations are gated for expand and contract, and engine stages
 resume through leases. The weak points are the ones a person meets in a
 bad hour: a secret that cannot be rotated without logging everyone out,
 a password-reset mail that waits two hours after a node is lost
-(`packages/lagrange_kernel/lib/lagrange/platform.ex:87`), one crashing
-extension that can stop the whole platform (`platform.ex:39`), and no way
+(`lagrange@206a8e8fa9:packages/lagrange_kernel/lib/lagrange/platform.ex:87`), one crashing
+extension that can stop the whole platform (`lagrange@206a8e8fa9:packages/lagrange_kernel/lib/lagrange/platform.ex:37`), and no way
 to restore one tenant's platform data
 (`packages/lagrange_kernel/lib/lagrange/tenancy/export.ex:1-16`). The
 evidence for each is in `design.md`.

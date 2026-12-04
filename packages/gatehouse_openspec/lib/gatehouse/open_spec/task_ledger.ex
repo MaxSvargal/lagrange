@@ -10,7 +10,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   A finding is a task the base holds and the working tree lost, a task
   whose line changed, or a task the diff ticks without a note starting
   with each line `openspec: [tick_requires: [...]]` names. Notes may grow
-  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`).
+  freely, and an accepted SCR may cover a changed text (`Gatehouse.OpenSpec.Scr`),
+  as may the last commit on that `tasks.md` when it carries the full person
+  trailer set and `Change:` naming the change and holds the text as it is
+  (`verification/FR-1423`).
   A change moved under `changes/archive/` is read at its new path. An
   agent's finding blocks; anyone else's is reported (`Gatehouse.Actor`).
   A merge that takes a `tasks.md` as its other parent holds it rewrites
@@ -21,9 +24,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   @moduledoc tier: :public
 
   alias Gatehouse.{Actor, Base, Config}
-  alias Gatehouse.OpenSpec.Scr
+  alias Gatehouse.OpenSpec.{Scr, Tasks}
 
-  @task ~r/^\s*- \[(?<box>[ xX])\]\s*(?<text>.*?)\s*$/
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
   @opt_out ~r/\{no-behavior:[^}]*[^}\s][^}]*\}/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
@@ -41,7 +43,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       guards: :security,
       fix:
         {:edit,
-         "the tasks.md above: put the task or its text back, or add the line its tick needs; a person commits a deliberate rewrite"}
+         "the tasks.md above: put the task or its text back, or add the line its tick needs; a deliberate rewrite is a person commit with `Approved-By: person`, `Approval-Rule: by-name`, `Person:` and `Change:` naming the change"}
     }
   end
 
@@ -49,7 +51,8 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   # The step's outcome over `root`. `actor:`, `base:`, `openspec_root:` and
   # `tick_requires:` default to the environment, the resolved base and the
   # `openspec:` settings.
-  @spec run(Path.t(), keyword()) :: :ok | {:error, String.t()} | {:warned | :skipped, String.t()}
+  @spec run(Path.t(), keyword()) ::
+          :ok | {:ok | :error | :warned | :skipped, String.t()}
   def run(root \\ Config.root(), opts \\ []) do
     base = Keyword.get_lazy(opts, :base, fn -> Base.ref(root) end)
 
@@ -59,13 +62,27 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
       actor = Keyword.get_lazy(opts, :actor, &Actor.current/0)
       prefix = Path.split(setting.(:openspec_root)) ++ ["changes"]
       sanctioned = Scr.sanctioned(root, base, Path.join(prefix), actor)
-      findings = findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
-      Actor.outcome("task_ledger", findings, actor)
+
+      {findings, accepted} =
+        findings(root, base, changes, prefix, {setting.(:tick_requires), sanctioned})
+
+      "task_ledger" |> Actor.outcome(findings, actor) |> accepted(accepted)
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
     end
   end
+
+  # `verification/FR-1423`: the pass line names each person commit whose
+  # rewrite it accepted, once.
+  defp accepted(:ok, [_ | _] = accepted) do
+    named = Enum.map_join(accepted, ", ", fn {sha, name} -> "person commit #{sha} (#{name})" end)
+    line = "task_ledger: passed; a task text rewritten by #{named}"
+    Mix.shell().info(line)
+    {:ok, line}
+  end
+
+  defp accepted(outcome, _accepted), do: outcome
 
   defp setting(root, :openspec_root), do: Gatehouse.OpenSpec.settings(root)[:root]
   defp setting(root, key), do: Gatehouse.OpenSpec.settings(root)[key]
@@ -79,9 +96,11 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
     archived = for {:added, path, {:archived, dir}} <- placed, do: {dir, path}
 
-    for {kind, path, {:live, name}} <- placed,
-        finding <- judge(root, base, {kind, path, name}, archived, rules),
-        do: finding
+    judged =
+      for {kind, path, {:live, name}} <- placed,
+          do: judge(root, base, {kind, path, name}, archived, rules)
+
+    {Enum.flat_map(judged, &elem(&1, 0)), judged |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()}
   end
 
   defp place(path, prefix) do
@@ -102,7 +121,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     text = current(root, kind, path, name, archived)
 
     if merged_as_is?(root, base, kind, path, text),
-      do: [],
+      do: {[], []},
       else: judged(root, base, {path, name}, held, parse(text), {requires, sanctioned})
   end
 
@@ -110,10 +129,22 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     found = Map.new(now, &{&1.key, &1})
     ticked = MapSet.new(for task <- held, task.ticked?, do: task.key)
 
-    kept =
+    rewritten =
       for task <- held,
           not rewrite_sanctioned?(task, Map.get(found, task.key), path, sanctioned),
-          message <- kept(task, Map.get(found, task.key), name, base),
+          do: {task, Map.get(found, task.key)}
+
+    person =
+      if Enum.any?(rewritten, fn {task, held_now} ->
+           held_now != nil and held_now.text != task.text
+         end),
+         do: person_rewrite(root, base, path, name)
+
+    {by_person, judged} = Enum.split_with(rewritten, &person_sanctioned?(&1, person))
+
+    kept =
+      for {task, held_now} <- judged,
+          message <- kept(task, held_now, name, base),
           do: "#{path}: #{message}"
 
     evidenced =
@@ -123,8 +154,31 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
           message <- missing(task, requires, root),
           do: "#{path}: #{message}"
 
-    kept ++ evidenced
+    accepted = if by_person == [], do: [], else: [{elem(person, 0), name}]
+    {kept ++ evidenced, accepted}
   end
+
+  # `verification/FR-1423`: the last one-parent commit on `path` since the
+  # base, when it carries the full person trailer set and `Change: name`,
+  # with each task's text as that commit holds it.
+  defp person_rewrite(root, base, path, name) do
+    with {sha, fields} <- Base.last_commit_trailers(root, base, path),
+         person when person != nil <- Base.person_trailers(fields),
+         ^name <- fields["change"],
+         {text, 0} <-
+           System.cmd("git", ["show", "#{sha}:./#{path}"], cd: root, stderr_to_stdout: true) do
+      {sha, Map.new(parse(text), &{&1.key, &1.text})}
+    else
+      _ -> nil
+    end
+  end
+
+  # ⚠️ Only a changed text: a lost task stays a finding whatever commit made it.
+  defp person_sanctioned?({_task, nil}, _person), do: false
+  defp person_sanctioned?(_rewrite, nil), do: false
+
+  defp person_sanctioned?({task, now}, {_sha, texts}),
+    do: now.text != task.text and Map.get(texts, task.key) == now.text
 
   @doc """
   The ticked tasks of a `tasks.md` `body` that lack a note starting with
@@ -244,16 +298,22 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
     body
     |> String.split("\n")
     |> Enum.reduce({[], false}, fn line, {tasks, open?} ->
-      case Regex.named_captures(@task, line) do
-        %{"box" => box, "text" => text} ->
-          {[%{key: key(text), text: text, ticked?: box != " ", notes: []} | tasks], true}
+      case Tasks.line(line) do
+        %{box: box} = task when box != :in_progress ->
+          text = after_box(task)
+          {[%{key: key(text), text: text, ticked?: box == :ticked, notes: []} | tasks], true}
 
-        nil ->
+        _none_or_in_progress ->
           note(line, tasks, open?)
       end
     end)
     |> elem(0)
     |> Enum.reverse()
+  end
+
+  defp after_box(%{lead: lead, text: text}) do
+    <<"- [", _box, "]", rest::binary>> = String.trim_leading(lead)
+    String.trim(rest <> text)
   end
 
   defp note(line, [task | rest] = tasks, true) do
@@ -281,6 +341,101 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         ]
   def tasks(body) when is_binary(body),
     do: body |> parse() |> Enum.map(&%{&1 | notes: Enum.reverse(&1.notes)})
+
+  @doc """
+  The dead task records of every `tasks.md` under `<openspec_root>/changes/`,
+  archive included (`verification/FR-1398`): each note of a ticked task that
+  starts with a line of `tick_requires` and names a path that does not exist
+  under `root`, as `{tasks_md, line, label, path}`. A path under
+  `<openspec_root>/changes/<id>/` is also looked up under
+  `changes/archive/*-<id>/`; a path the `removed` list holds passes. Options
+  `openspec_root:`, `tick_requires:` and `removed_files:` default to the
+  `openspec:` settings.
+  """
+  @spec records(Path.t(), keyword()) :: [{String.t(), pos_integer(), String.t(), String.t()}]
+  def records(root \\ Config.root(), opts \\ []) do
+    setting = fn key -> Keyword.get_lazy(opts, key, fn -> setting(root, key) end) end
+    openspec = setting.(:openspec_root)
+    requires = setting.(:tick_requires) || []
+    removed = removed(root, setting.(:removed_files))
+
+    for listed <-
+          Gatehouse.SourceRules.listed(Path.join(root, openspec), "changes/**/tasks.md",
+            excluded: true
+          ),
+        file = Path.join([root, openspec, listed]),
+        rel = Path.relative_to(file, root),
+        {line, label, path} <- noted_paths(File.read!(file), requires),
+        path not in removed,
+        not present?(root, openspec, path),
+        do: {rel, line, label, path}
+  end
+
+  defp removed(_root, nil), do: MapSet.new()
+
+  defp removed(root, file) do
+    case File.read(Path.join(root, file)) do
+      {:ok, text} ->
+        for line <- String.split(text, "\n"),
+            path = line |> String.split("\t") |> hd() |> String.trim(),
+            path != "",
+            into: MapSet.new(),
+            do: path
+
+      {:error, _} ->
+        MapSet.new()
+    end
+  end
+
+  defp present?(root, openspec, path) do
+    prefix = openspec <> "/changes/"
+
+    File.exists?(Path.join(root, path)) or
+      (String.starts_with?(path, prefix) and
+         archived?(root, openspec, Path.split(String.replace_prefix(path, prefix, ""))))
+  end
+
+  defp archived?(root, openspec, [id | rest]) when id != "archive" and rest != [],
+    do: Path.wildcard(Path.join([root, openspec, "changes", "archive", "*-" <> id | rest])) != []
+
+  defp archived?(_root, _openspec, _parts), do: false
+
+  # Each `{line, label, path}` a ticked task's note names, the note starting
+  # with one of `requires`; a note that does not read `<path> -- <what>` names none.
+  defp noted_paths(body, requires) do
+    body
+    |> String.split("\n")
+    |> Enum.with_index(1)
+    |> Enum.reduce({[], nil}, fn {line, number}, {found, ticked?} ->
+      cond do
+        task = Tasks.line(line) ->
+          {found, task.box == :ticked}
+
+        ticked? == nil ->
+          {found, nil}
+
+        String.match?(line, ~r/^\s+\S/) ->
+          note = String.trim(line)
+
+          paths =
+            for required <- requires,
+                ticked?,
+                String.starts_with?(note, required),
+                rest = String.trim(String.replace_prefix(note, required, "")),
+                %{"path" => path} <- [Regex.named_captures(@note, rest)],
+                do: {number, String.trim_trailing(required, ":"), path}
+
+          {found ++ paths, ticked?}
+
+        String.trim(line) == "" ->
+          {found, ticked?}
+
+        true ->
+          {found, nil}
+      end
+    end)
+    |> elem(0)
+  end
 
   defp key(text) do
     case Regex.run(@id, text) do

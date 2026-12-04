@@ -1,6 +1,10 @@
 ## 1. Start admission
 
-- [ ] 1.1 Write `deployment/FR-395/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_load_test.exs`, with the stub bins of `loop_host_prepush_queue_test.exs` and a `LAGRANGE_PREPUSH_LOADAVG` file the fake `mix` rewrites between readings; red while the unit reads no load. Then add the wait and the two load lines to the unit's inline script in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush` by design D1, and `PREPUSH_START_LOAD` (unset reads `nproc`, as `lagrange-lane-gate` does) and `PREPUSH_START_WAIT` to `defaults/main.yml` and `templates/prepush.env.j2`. Verify S1 to S4 and the existing prepush tests. Fault-injection plan: read the one-minute field; S1's reader file, which differs in its first and second fields, fails. Second: wait on an unreadable load; S4 times out. Oracle: a unit that always starts at once passes S2 and S4 and fails S1. {tokens: 35000}
+- [x] 1.1 Write `deployment/FR-395/S1` to `S4` first in `packages/lagrange_host/test/loop_host_prepush_load_test.exs`, with the stub bins of `loop_host_prepush_queue_test.exs` and a `LAGRANGE_PREPUSH_LOADAVG` file the fake `mix` rewrites between readings; red while the unit reads no load. Then add the wait and the two load lines to the unit's inline script in `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush` by design D1, and `PREPUSH_START_LOAD` (unset reads `nproc`, as `lagrange-lane-gate` does) and `PREPUSH_START_WAIT` to `defaults/main.yml` and `templates/prepush.env.j2`. Verify S1 to S4 and the existing prepush tests. Fault-injection plan: read the one-minute field; S1's reader file, which differs in its first and second fields, fails. Second: wait on an unreadable load; S4 times out. Oracle: a unit that always starts at once passes S2 and S4 and fails S1. {tokens: 35000}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_prepush_load_test.exs test/loop_host_prepush_test.exs test/loop_host_prepush_queue_test.exs` green (on the check host).
+  Not run in the lane (operator mode): the orchestrator runs it and the fault injections. The wait's `start_wait` and `load_now` were exercised alone in a scratch shell: 40, 40, 12 over 16 waits twice and starts on 12; a bound of one minute at 30 s polls starts over load 40; a missing reader starts at once with `load start unknown`. The test's fake `sleep` moves the next reading into the reader file, so a poll costs no time.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-prepush -- `load_now` reads the first field; second, an unreadable load waits like a high one
+  Caught-by: packages/lagrange_host/test/loop_host_prepush_load_test.exs:154 -- "a loaded host delays the start until the 5-minute load is under the threshold" (first fault); :201 -- "an unreadable load does not hold the run" (second fault)
 
 ## 2. Per-project skips and suite edges
 
@@ -43,7 +47,11 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
   Caught-by: ops/test/gates/suites_wait_test.exs -- testing/FR-1124/S2 (1 of 2 red: C's lane started before B's build ended)
   Fault-injection: ops/lib/gates.ex -- `stage_needs/2` keeps `boundary.packages` in the suites step's needs
   Caught-by: ops/test/gates/suites_wait_test.exs -- testing/FR-1124/S1 (1 of 2 red: A's lane waited for B's build)
-- [ ] 2.6 Extend `testing/FR-1125/S4` first in `ops/test/gates/static_skip_test.exs` with a second package that declares the first `{:first, path: ..., only: :test}` and no `runtime:` (SCR-004); it is red on the base, where `Gatehouse.ProjectKey` reads such a dependency as `:runtime` and reruns the second package. Then make the dependency kind `:dev` for any `only:` within `[:dev, :test]`, whatever its `runtime:`. Verify `testing/FR-1125/S1` to `S5`. Oracle: keeping the `opts[:runtime] == false` test in `project_key.ex` fails the new case.
+- [x] 2.6 Extend `testing/FR-1125/S4` first in `ops/test/gates/static_skip_test.exs` with a second package that declares the first `{:first, path: ..., only: :test}` and no `runtime:` (SCR-004); it is red on the base, where `Gatehouse.ProjectKey` reads such a dependency as `:runtime` and reruns the second package. Then make the dependency kind `:dev` for any `only:` within `[:dev, :test]`, whatever its `runtime:`. Verify `testing/FR-1125/S1` to `S5`. Oracle: keeping the `opts[:runtime] == false` test in `project_key.ex` fails the new case.
+  Verify: `cd ops && mix test test/gates/static_skip_test.exs` (testing/FR-1125/S1 to S5) green (on the check host).
+  Not run in the lane (operator mode): the orchestrator runs it and the fault injection. The `only: :test` case is a second S4 test beside the first, so no existing assertion changed.
+  Fault-injection: packages/gatehouse/lib/gatehouse/project_key.ex -- `kind/1` keeps `and opts[:runtime] == false`
+  Caught-by: ops/test/gates/static_skip_test.exs:165 -- "a test-only dependency without runtime: false is narrow too"
 
 ## 3. Test totals in the log
 
@@ -56,7 +64,8 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
 
 ## 4. Docs
 
-- [ ] 4.1 Document `PREPUSH_START_LOAD` and `PREPUSH_START_WAIT` in the helper's header and `packages/lagrange_host/README.md`, and the prepush's `openspec.check` scope in `docs/agents/` gate notes where `mix prepush` is described. Document in `docs/agents/testing-runs.md` the per-project skip of the four static steps and that `mix prepush --all` ignores it (moved from `slim-the-docker-tier` task 17.3). Verify `rg -n "prepush --all" docs/agents/testing-runs.md` finds it and `mix precommit`'s `package_surface` and `doc_links` steps pass. {no-behavior: docs} {tokens: 10000}
+- [x] 4.1 Document `PREPUSH_START_LOAD` and `PREPUSH_START_WAIT` in the helper's header and `packages/lagrange_host/README.md`, and the prepush's `openspec.check` scope in `docs/agents/` gate notes where `mix prepush` is described. Document in `docs/agents/testing-runs.md` the per-project skip of the four static steps and that `mix prepush --all` ignores it (moved from `slim-the-docker-tier` task 17.3). Verify `rg -n "prepush --all" docs/agents/testing-runs.md` finds it and `mix precommit`'s `package_surface` and `doc_links` steps pass. {no-behavior: docs} {tokens: 10000}
+  Verify: `rg -n "prepush --all" docs/agents/testing-runs.md` finds line 91. `mix precommit`'s `package_surface` and `doc_links` not run in the lane (operator mode).
 
 ## 5. Test tree
 

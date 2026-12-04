@@ -68,9 +68,7 @@ defmodule Lagrange.Billing.CreditPacks do
 
     with {:ok, pack} <- pack(pack_key),
          amount when is_integer(amount) <- CreditPack.price(pack, currency) || {:error, :unpriced},
-         provider when not is_nil(provider) <-
-           Payments.offered_provider(to_string(opts[:provider])) || Payments.provider() ||
-             {:error, :payments_disabled},
+         {:ok, provider} <- paying_provider(opts),
          {:ok, price} <- Payments.price(provider, amount, currency),
          {:ok, purchase} <-
            Billing.open_credit_purchase(
@@ -106,6 +104,11 @@ defmodule Lagrange.Billing.CreditPacks do
       {:ok, nil} -> {:error, :unknown_pack}
       other -> other
     end
+  end
+
+  defp paying_provider(opts) do
+    with :none <- Payments.resolve(to_string(opts[:provider]), [:default]),
+         do: {:error, :payments_disabled}
   end
 
   defp order(purchase, opts) do

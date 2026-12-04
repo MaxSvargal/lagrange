@@ -16,7 +16,11 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
   """
   use Lagrange.Engine.Test.DataCase, async: true
 
+  import LagrangeTestKit.Config, only: [with_config: 2]
+
   alias Lagrange.Engine
+  alias Lagrange.Engine.{Pipeline, StageExecution}
+  alias Lagrange.Engine.Roles.Context
   alias Lagrange.Engine.Test.Generators
 
   @moduletag given: [:tenant, :scope]
@@ -43,7 +47,7 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
         scope: scope
       )
 
-    {:ok, scope: scope, stage: stage}
+    {:ok, scope: scope, stage: stage, run: run}
   end
 
   describe "a stage counts its continuations" do
@@ -75,6 +79,54 @@ defmodule Lagrange.Engine.StageContinuationCountTest do
 
       assert twice.continuations == 2
       assert twice.attempt == ctx.stage.attempt
+    end
+  end
+
+  describe "a stage is not continued while its app is down (agents/FR-1950)" do
+    @describetag requirement: "agents/FR-1950"
+
+    defmodule DownProbe do
+      @behaviour Lagrange.Engine.ContinuationProbe
+      @impl true
+      def app_down?(_run), do: true
+    end
+
+    defmodule BrokenProbe do
+      @behaviour Lagrange.Engine.ContinuationProbe
+      @impl true
+      def app_down?(_run), do: raise("the probe cannot read")
+    end
+
+    defp context(ctx),
+      do: %Context{run: ctx.run, stage: ctx.stage, scope: ctx.scope, role_module: nil}
+
+    @tag scenario: "agents/FR-1950/S1"
+    test "agents/FR-1950/S1 the probe reports the app down", ctx do
+      with_config(:lagrange_engine, %{Pipeline => [continuation_probe: DownProbe]})
+
+      assert StageExecution.held_while_down(context(ctx), :continue) == :settle
+      assert StageExecution.held_while_down(context(ctx), :exhausted) == :exhausted
+      assert Engine.get_stage!(ctx.stage.id, scope: ctx.scope).continuations == 0
+
+      with_config(:lagrange_engine, %{Pipeline => [continuation_probe: BrokenProbe]})
+      assert StageExecution.held_while_down(context(ctx), :continue) == :continue
+    end
+
+    @tag scenario: "agents/FR-1950/S2"
+    test "agents/FR-1950/S2 continuations back off" do
+      with_config(:lagrange_engine, %{
+        Pipeline => [continuation_delay_ms: 10, continuation_delay_cap_ms: 25]
+      })
+
+      assert Enum.map(1..3, &Pipeline.continuation_delay_ms/1) == [10, 20, 25]
+    end
+
+    @tag scenario: "agents/FR-1950/S3"
+    test "agents/FR-1950/S3 no probe configured", ctx do
+      with_config(:lagrange_engine, %{Pipeline => []})
+
+      assert StageExecution.held_while_down(context(ctx), :continue) == :continue
+      assert Pipeline.continuation_delay_ms(1) == 0
     end
   end
 end

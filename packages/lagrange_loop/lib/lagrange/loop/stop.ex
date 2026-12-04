@@ -192,8 +192,8 @@ defmodule Lagrange.Loop.Stop do
 
     loop = Lagrange.Loop.Store.LoopMove.finish(loop, :stopped)
 
-    if Slot.slot?(loop.worktree) and Slot.owner(loop.worktree) == loop.id,
-      do: Gc.return_slot(root, loop.worktree, loop.base)
+    if Slot.slot?(loop.worktree),
+      do: Gc.return_slot(root, loop.worktree, loop.base, loop.id)
 
     event(root, loop, "loop_ended", %{
       "outcome" => "stopped",

@@ -49,7 +49,7 @@ defmodule LagrangeAdminWeb.EffectRunLive do
         render(&LagrangeAdminWeb.Links.tenant/1)
       end
 
-      field :completed_at do
+      field :done_at do
         label "Done"
         only([:show])
       end

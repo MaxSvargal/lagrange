@@ -16,6 +16,7 @@ defmodule Ops.Gates do
   # The package code a check that reads sources opens (`gates/FR-031`).
   @package_code ["packages/*/{lib,test_kit,dev,test}/**"]
   @compile_step "compile"
+  @git_pins "ops/baselines/git_pins.tsv"
   # Reads the tree and waits for nothing: the prepush's first step, which `compile` waits for (`gates/FR-026`).
   @first_step "worktree_check"
   @build_writers ["boundary.packages", "gettext", "ash_codegen"]
@@ -37,15 +38,18 @@ defmodule Ops.Gates do
     "layers" => :alone,
     "format" => :alone,
     "worktree_check" => :reads,
+    "deps_own" => :alone,
     "deps.unlock" => :reads,
     "source_rules" => :reads,
     "text" => :reads,
     "proposal_checks" => :reads,
+    "proposed_contract" => :reads,
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
+    "mechanism_freeze" => :reads,
     "replay_keys" => :reads,
     "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
@@ -72,7 +76,8 @@ defmodule Ops.Gates do
     "dead_paths" => :reads,
     "openspec.check" => :reads,
     "sobelow" => :reads,
-    "deps.audit" => :reads
+    "deps.audit" => :reads,
+    "git_pins" => :reads
   }
   # The cheap tier (`testing/FR-1292`, design D2 of
   # `run-a-gates-cheap-tier-first`): the steps defined here whose median over
@@ -117,11 +122,46 @@ defmodule Ops.Gates do
     "upstream_pins" =>
       "Lagrange is the framework: it is the upstream and overrides no upstream pin",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
-    "test.affected" => "runs as the `affected` step beside the package suites"
+    "test.affected" => "runs as the `affected` step beside the package suites",
+    "Gatehouse.OpenSpec.Effect" =>
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time"
+  }
+
+  # verification/FR-1176: the owner and end of each warning, by the verdicts
+  # of end-every-gate-warning (design D3).
+  @warns %{
+    "source_rules" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "prompt_names" => [
+      change: "make-the-principles-template-product-neutral",
+      until: ~D[2026-12-31]
+    ],
+    "complexity" => [
+      change: "fit-every-package-under-its-complexity-ceiling",
+      until: ~D[2026-12-31]
+    ],
+    "layers" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "package_surface" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "deprecations" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "registries" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
+    "rule_tests" => [change: "end-every-gate-warning", until: ~D[2026-12-31]],
+    "spec bytes" => [change: "split-the-testing-capability", until: ~D[2026-12-31]],
+    "person files" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
+    "scr status" => [change: "queue-every-persons-decision-in-one-place", until: ~D[2026-12-07]],
+    "change folder" => [
+      change: "keep-orchestration-state-in-one-store",
+      until: ~D[2026-12-31]
+    ],
+    "docs.rules" => [change: "budget-the-ratchets-with-headroom", until: ~D[2026-12-31]],
+    "consumers" => [change: "take-the-mirror-and-seat-from-the-estate", until: ~D[2026-12-31]],
+    "time_budget" => [change: "cut-the-cost-of-the-slowest-tests", until: ~D[2026-12-31]],
+    "package_tests" => [
+      change: "give-every-ratchet-an-owner-and-an-end",
+      until: ~D[2026-12-31]
+    ]
   }
 
   @impl true
-  def steps(gate), do: list(gate)
+  def steps(gate), do: gate |> list() |> Enum.map(&%{&1 | warns: @warns[&1.name]})
 
   @doc "The seconds a whole run of `gate` may take before it prints a `budget:` line (`gates/FR-027`)."
   def run_budget_s(:openspec_check), do: 30
@@ -187,9 +227,15 @@ defmodule Ops.Gates do
   @doc "The steps of a gate list, in run order."
   @spec list(:precommit | :prepush | :openspec_check | :live) :: [Step.t()]
   def list(:precommit) do
-    (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
-       [proposal_checks()])
-    |> fan_out()
+    deps_own = Gatehouse.Steps.step(:deps_own)
+
+    rest =
+      (Enum.reject(checks(), &(&1.name in ["starter", "layers"])) ++
+         [proposal_checks() | Gatehouse.OpenSpec.steps(:precommit, @root)])
+      |> fan_out()
+      |> Enum.map(&%{&1 | needs: Enum.uniq([deps_own.name | &1.needs])})
+
+    [deps_own | rest]
   end
 
   def list(:prepush) do
@@ -212,7 +258,8 @@ defmodule Ops.Gates do
              load: :steady,
              fix: {:edit, "what the Fix: line under each failing check above names"}
            ),
-           Gatehouse.Steps.step(:"deps.audit")
+           Gatehouse.Steps.step(:"deps.audit"),
+           git_pins()
          ])
       |> Enum.map(&beside_suites/1)
       |> fan_out()
@@ -303,6 +350,11 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "each draft printed above: declare its level:, and give a platform draft a ## Consumers section with two consumers, the first naming a path, and Cost: and Escape hatch: lines"}
+      ),
+      spec_check("metric line", Gatehouse.OpenSpec.MetricLine,
+        fix:
+          {:edit,
+           "each draft printed above: add `metric: NAME lower|higher` to its .openspec.yaml, NAME matching [a-z][a-z0-9_]*"}
       ),
       spec_check("openspec validate", Gatehouse.OpenSpec.Validity,
         paths: ["openspec/**", "packages/gatehouse_openspec/priv/openspec/**"],
@@ -631,6 +683,7 @@ defmodule Ops.Gates do
       prompt_names(),
       doc_links(),
       task_ledger(),
+      mechanism_freeze(),
       step(
         "replay_keys",
         "a change to code a role macro injects names the replay keys it moves in the engine CHANGELOG (`engine/FR-605`)",
@@ -777,7 +830,7 @@ defmodule Ops.Gates do
       ),
       step(
         "package_surface",
-        "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `testing/FR-055`)",
+        "stale API/DSL docs fail; unused exports/options, data logic, env reads, kit calls reported (`platform/FR-040`..`FR-042`, `FR-061`, `FR-063`, `FR-265`, `testing/FR-055`)",
         command: "package_surface",
         paths: ["packages/**", "ops/lib/kit_surface.ex"],
         run: fn _argv -> Runs.package_surface() end,
@@ -933,6 +986,37 @@ defmodule Ops.Gates do
     }
   end
 
+  # The owner change of each gate concern (`verification/FR-1338`).
+  @mechanism_owners [
+    "declare-gatehouse-settings-in-one-schema",
+    "rebuild-the-gates-on-one-check-kernel",
+    "declare-every-rule-in-one-registry",
+    "guard-an-agents-writes-from-the-readonly-setting",
+    "know-who-drives-the-loop",
+    "install-git-hooks-from-gatehouse-only",
+    "run-every-agent-guard-from-one-hook-entry",
+    "give-every-repository-one-gate-ladder-and-lane-worker",
+    "run-lagrange-on-the-framework-preset",
+    "admit-every-gate-run-through-one-seat",
+    "record-one-verdict-per-tree",
+    "declare-the-blast-radius-policy"
+  ]
+
+  defp mechanism_freeze do
+    step(
+      "mechanism_freeze",
+      "a new step field, gate environment variable or baseline file names its owner change (`verification/FR-1338`)",
+      command: "Ops.MechanismFreeze.run/2",
+      run: fn _argv -> Ops.MechanismFreeze.run(@root, owners: @mechanism_owners) end,
+      actor: true,
+      inputs: fn -> Gatehouse.Base.inputs(@root) end,
+      paths: ["packages/*/lib/**", "ops/lib/**", "ops/baselines/**"],
+      fix:
+        {:edit,
+         "move the mechanism into its owner change, or commit it with `Change: <owner>` naming one of the owners above"}
+    )
+  end
+
   # `gates/FR-031`: the tasks.md files and SCRs under the changes, the
   # settings, and the paths a tick's evidence note names, by path alone.
   defp task_ledger do
@@ -947,6 +1031,20 @@ defmodule Ops.Gates do
           paths: ["**"]
         ]
     }
+  end
+
+  defp git_pins do
+    step(
+      "git_pins",
+      "each git-pinned dependency's ref sits on a branch its row in ops/baselines/git_pins.tsv names and in a release tag (`platform/FR-109`, `platform/FR-129`)",
+      command: "Gatehouse.GitPins.run/2",
+      run: fn _argv -> Gatehouse.GitPins.run(@root, @git_pins) end,
+      inputs: fn -> dated_base() end,
+      reads: [content: ["mix.lock", @git_pins]],
+      fix:
+        {:edit,
+         "the row of ops/baselines/git_pins.tsv the step above names: the branch that holds the ref, with `# owner: <handle> until: <date>` when it is not the default branch"}
+    )
   end
 
   # A step whose result depends on the date and the base it diffs from.

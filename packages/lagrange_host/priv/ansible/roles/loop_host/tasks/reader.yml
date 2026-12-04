@@ -1,0 +1,129 @@
+# The read-only loop database role (`deployment/FR-570`, design D1): a group role with CONNECT on the
+# loop database, USAGE on public and SELECT on its tables, now and as the owner creates them, granted
+# by membership to the peer login of the loop operator and of each pool user on this host.
+- name: Which reader members exist on this host
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item }}"]
+  loop: "{{ lagrange_loop_reader_members }}"
+  register: lagrange_loop_reader_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: lagrange_loop_reader | length > 0
+
+- name: The reader's members, the listed accounts that exist here
+  ansible.builtin.set_fact:
+    lagrange_loop_reader_present: "{{ lagrange_loop_reader_passwd.results | selectattr('rc', 'defined') | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+  when: lagrange_loop_reader | length > 0
+
+- name: The reader, a group role with no login and no attribute
+  community.postgresql.postgresql_user:
+    name: "{{ lagrange_loop_reader }}"
+    role_attr_flags: NOLOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  become: true
+  become_user: postgres
+  when: lagrange_loop_reader | length > 0
+
+- name: The reader connects to the loop database and reads its tables, nothing else
+  community.postgresql.postgresql_privs:
+    database: "lagrange_loop_{{ lagrange_loop_owner.name }}"
+    roles: "{{ lagrange_loop_reader }}"
+    type: "{{ item.type }}"
+    objs: "{{ item.objs }}"
+    privs: "{{ item.privs }}"
+    schema: "{{ item.schema | default(omit) }}"
+    target_roles: "{{ item.target_roles | default(omit) }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+  loop: "{{ lagrange_loop_reader_grants }}"
+  loop_control:
+    label: "{{ item.type }} {{ item.objs }}"
+  become: true
+  become_user: postgres
+  when: lagrange_loop_reader | length > 0
+
+# A login that exists keeps its attributes; one made here is a peer login with no password.
+- name: Each member's login role, made when absent
+  community.postgresql.postgresql_user:
+    name: "{{ item }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  loop: "{{ lagrange_loop_reader_present | default([]) }}"
+  become: true
+  become_user: postgres
+  when: lagrange_loop_reader | length > 0
+
+- name: Each member holds the reader by membership
+  community.postgresql.postgresql_membership:
+    groups: ["{{ lagrange_loop_reader }}"]
+    target_roles: "{{ lagrange_loop_reader_present }}"
+    state: present
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  become: true
+  become_user: postgres
+  when:
+    - lagrange_loop_reader | length > 0
+    - lagrange_loop_reader_present | length > 0
+
+- name: With no reader named, whether a database serves on this host
+  ansible.builtin.stat:
+    path: "{{ lagrange_db_socket }}/.s.PGSQL.{{ lagrange_loop_db_port | default(5432) }}"
+  register: lagrange_loop_reader_socket
+  when: lagrange_loop_reader | length == 0
+
+- name: With no reader named, whether the former reader role exists
+  when:
+    - lagrange_loop_reader | length == 0
+    - lagrange_loop_reader_socket.stat.exists | default(false)
+  community.postgresql.postgresql_query:
+    query: "SELECT 1 FROM pg_roles WHERE rolname = %(name)s"
+    named_args:
+      name: "{{ lagrange_loop_reader_former }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  register: lagrange_loop_reader_former_query
+  changed_when: false
+  check_mode: false
+  become: true
+  become_user: postgres
+
+- name: With no reader named, its grants are revoked
+  community.postgresql.postgresql_privs:
+    database: "lagrange_loop_{{ lagrange_loop_owner.name }}"
+    roles: "{{ lagrange_loop_reader_former }}"
+    type: "{{ item.type }}"
+    objs: "{{ item.objs }}"
+    privs: "{{ item.privs }}"
+    schema: "{{ item.schema | default(omit) }}"
+    target_roles: "{{ item.target_roles | default(omit) }}"
+    state: absent
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+  loop: "{{ lagrange_loop_reader_grants }}"
+  loop_control:
+    label: "{{ item.type }} {{ item.objs }}"
+  become: true
+  become_user: postgres
+  when:
+    - lagrange_loop_reader | length == 0
+    - lagrange_loop_reader_former_query.rowcount | default(0) > 0
+
+- name: With no reader named, the reader role is dropped
+  community.postgresql.postgresql_user:
+    name: "{{ lagrange_loop_reader_former }}"
+    state: absent
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_loop_db_port | default(5432) }}"
+    db: postgres
+  become: true
+  become_user: postgres
+  when:
+    - lagrange_loop_reader | length == 0
+    - lagrange_loop_reader_former_query.rowcount | default(0) > 0

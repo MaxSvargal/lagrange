@@ -30,8 +30,10 @@
 #      "TBD" Purpose lands.
 # A dropped change stays in changes/; the script archives the rest.
 #
-# `openspec archive <change> -y` folds the delta into the living spec and
-# moves the change to changes/archive/<date>-<change>.
+# `mix gatehouse.openspec.archive <change>` runs `openspec archive`, which
+# folds the delta into the living spec and moves the change to
+# changes/archive/<date>-<change>, then writes the archive index and the
+# obligation lock.
 #
 # One change cannot go through the CLI as written. hold-model-limits-for-an-
 # unknown-region-or-price MODIFIES model-access/FR-063 and turns scenario S2
@@ -362,15 +364,12 @@ for name in $ready_list; do
     splice_modified "$changes/$name/specs/model-access/spec.md" 'model-access/FR-063' openspec/specs/model-access/spec.md
   fi
   echo "== archiving $name"
-  openspec archive "$name" -y
+  mix gatehouse.openspec.archive "$name"
   for cap in $new; do
     echo "== $name: writing the Purpose of $cap"
     set_purpose "$cap"
   done
 done
-
-mix gatehouse.openspec.archive_index --write
-mix gatehouse.openspec.lock --write
 
 cat <<'EOF'
 

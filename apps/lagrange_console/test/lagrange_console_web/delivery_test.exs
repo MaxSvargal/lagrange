@@ -122,4 +122,50 @@ defmodule LagrangeConsoleWeb.DeliveryTest do
     assert text(html, ~s(#per-change tr[data-change="c"] .landed)) == "3"
     assert Enum.sum(hd(plot(html, "dFlow")["series"])["data"]) == 3
   end
+
+  @tag scenario: "monitoring-console/FR-012/S2"
+  test "Delivery reads a month past the raw retention" do
+    dev1 = source("dev1") |> received()
+    now = DateTime.utc_now()
+    from = DateTime.new!(Date.add(DateTime.to_date(now), -29), ~T[00:00:00])
+
+    for day <- 0..29 do
+      at = DateTime.add(from, day * 86_400 + 43_200)
+      at = if DateTime.compare(at, now) == :gt, do: DateTime.add(now, -60), else: at
+
+      event(
+        dev1,
+        at,
+        "gate_run",
+        %{"gate" => "precommit", "status" => "failed", "failed" => ["credo"]},
+        Map.put(@dims, "id", "run-#{day}")
+      )
+
+      event(
+        dev1,
+        DateTime.add(at, 30),
+        "gate_step",
+        %{"gate" => "precommit", "step" => "compile", "status" => "ok", "seconds" => 40},
+        Map.put(@dims, "lane", "lane-#{day}")
+      )
+    end
+
+    cutoff = DateTime.to_unix(DateTime.add(now, -7 * 86_400), :microsecond)
+
+    Lagrange.Resource.repo().query!("DELETE FROM observability_batches WHERE seq < $1", [cutoff])
+
+    events =
+      LagrangeConsole.Reads.events(
+        LagrangeConsole.Delivery.kinds(),
+        DateTime.diff(now, from) + 1,
+        nil,
+        steps: :per_run
+      )
+
+    days = LagrangeConsole.Delivery.build(events, {from, now}).days
+
+    assert length(days) == 30
+    assert Enum.all?(days, &(&1.reds.total > 0))
+    assert Enum.all?(days, &(is_map(&1.compile) and &1.compile.p50 == 40))
+  end
 end

@@ -9,6 +9,8 @@
   ansible.builtin.include_role:
     name: escrow
     tasks_from: collect
+    apply:
+      tags: [drift]
   when: lagrange_drift_escrow.content is defined
 
 - name: The names whose digest differs, or that only one side holds

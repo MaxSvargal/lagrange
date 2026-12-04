@@ -32,11 +32,17 @@ defmodule Gatehouse.OpenSpec do
     tolerated_contracts: [],
     mutate: "mix gatehouse.mutate",
     proposed_contract: nil,
+    proposed_contract_dir: nil,
+    contract_comparator: nil,
+    reapprove_statuses: ["in-progress"],
     streams: nil,
+    metadata_keys: [],
     milestones: [],
     freeze: [],
     tick_requires: [],
+    removed_files: nil,
     consumer_roots: [],
+    metric_from: nil,
     placement: [],
     change_files: [],
     ash_sync: [],
@@ -45,6 +51,7 @@ defmodule Gatehouse.OpenSpec do
     metrics_targets: "metrics.tsv",
     chain_ceilings: [],
     scr_statuses: %{},
+    person_markers: [],
     id_remote: "server"
   ]
 
@@ -97,15 +104,33 @@ defmodule Gatehouse.OpenSpec do
   * `proposed_contract` -- the path, relative to a change folder, where a
     draft keeps its contract before approval; `nil`, a draft has none
     (`verification/FR-1024`).
+  * `proposed_contract_dir` -- the directory, relative to a change folder,
+    where a draft keeps its contract tests beside the proposed contract;
+    approval moves its files to the same path less the proposed contract's
+    directory, `proposed/contract/` to `contract/` (`verification/FR-1211`);
+    `nil`, a draft has none.
+  * `contract_comparator` -- the module implementing
+    `Gatehouse.OpenSpec.ContractComparator` that judges an amendment of an
+    approved contract (`verification/FR-1212`); `nil`,
+    `Gatehouse.OpenSpec.ContractComparator.Lines`.
+  * `reapprove_statuses` -- the statuses `--reapprove` approves again and
+    keeps (`verification/FR-1212`), `["in-progress"]` by default.
   * `streams` -- the `stream:` names a change may carry; `nil`, any.
+  * `metadata_keys` -- the top-level `.openspec.yaml` keys this product adds
+    to the dialect's list (`verification/FR-1271`); `[]`, none.
   * `freeze` -- the capabilities that do not grow (`testing/FR-931`); `[]`, none.
   * `milestones` -- each milestone's name and what a person sees when it
     is reached, as `[m1: "a company with its warehouses"]`
     (`verification/FR-1011`).
   * `tick_requires` -- the lines a task ticked in an agent's diff carries
     under it, as `["Caught-by:"]` (`verification/FR-1004`); `[]`, none.
+  * `removed_files` -- the file, relative to the root, listing one deliberately
+    deleted path per line, which `mix gatehouse.openspec.records` accepts in a
+    task record (`verification/FR-1398`); `nil`, none.
   * `consumer_roots` -- directories, relative to the root, a platform
     draft's first consumer path may sit under (`verification/FR-058`).
+  * `metric_from` -- the date, `"YYYY-MM-DD"`, from which a new draft declares
+    `metric: NAME lower|higher` (`verification/FR-1380`); `nil`, none is judged.
   * `placement` -- `namespaces:`, the platform's module and task prefixes
     a product draft may not name (the four of `verification/FR-1345` by
     default), `products:`, the products a platform draft may not name (the
@@ -133,6 +158,10 @@ defmodule Gatehouse.OpenSpec do
   * `scr_statuses` -- a map from a product's own word on an SCR's
     `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
     (`verification/FR-1121`); `%{}`, the four words only.
+  * `person_markers` -- literal texts that mark a task a person does, as
+    `["PERSON-COMMIT"]` (`coding-loop/FR-891`): the loop skips such a task
+    as attended and `mix gatehouse.needs_person --migrate` rewrites the
+    marker to `{person: person/<file>}`; `[]`, none.
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -142,6 +171,24 @@ defmodule Gatehouse.OpenSpec do
       globs -> globs
     end)
   end
+
+  @doc """
+  The steps the extension adds to `gate`: to `precommit`, when
+  `proposed_contract:` names a path, the diff-scoped `proposed_contract`
+  step of `Gatehouse.OpenSpec.ProposedContract` (`verification/FR-1046`).
+  """
+  @spec steps(atom(), Path.t()) :: [Gatehouse.Step.t()]
+  def steps(gate, root \\ Gatehouse.Config.root())
+
+  def steps(:precommit, root) do
+    settings = settings(root)
+
+    if settings[:proposed_contract],
+      do: [Gatehouse.OpenSpec.ProposedContract.step(settings)],
+      else: []
+  end
+
+  def steps(_gate, _root), do: []
 
   @doc "Every check's findings, each blocking as its check does: the `{:openspec, #{inspect(__MODULE__)}}` gate step."
   @impl Gatehouse.Check
@@ -165,6 +212,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ChangeFolder,
       Gatehouse.Store.Journals,
       Gatehouse.OpenSpec.Consumers,
+      Gatehouse.OpenSpec.MetricLine,
       Gatehouse.OpenSpec.Validity,
       Gatehouse.OpenSpec.Ids,
       Gatehouse.OpenSpec.UnreservedIds,
@@ -172,6 +220,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.Status,
       Gatehouse.OpenSpec.InferredDependencies,
       Gatehouse.OpenSpec.ProposedContract,
+      Gatehouse.OpenSpec.Effect,
       Gatehouse.OpenSpec.TickedWithoutContract,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.ChangePathRefs,

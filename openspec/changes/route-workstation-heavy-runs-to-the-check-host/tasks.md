@@ -13,4 +13,4 @@
 ## 3. Gates and the real host
 
 - [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate route-workstation-heavy-runs-to-the-check-host --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
-- [ ] 3.2 {person: a run on the workstation} After 3.1, run `mix gatehouse.seat.install`, then a prepush while the Mac is loaded; record MEASURED in `docs/agents/measurements.md`: route line, seat, wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 to 2.2}
+- [ ] 3.2 {person: person/001-after-3-1-run-mix-gatehouse.md} After 3.1, run `mix gatehouse.seat.install`, then a prepush while the Mac is loaded; record MEASURED in `docs/agents/measurements.md`: route line, seat, wall time. Verify the row names the seat the route line chose. {no-behavior: a measurement; the logic is graded by 1.1 to 2.2}

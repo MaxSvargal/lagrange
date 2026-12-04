@@ -15,6 +15,7 @@ defmodule Lagrange.Loop.Commands do
     model: :string,
     agent_cli: :string,
     dry_run: :boolean,
+    unit: :boolean,
     once: :boolean,
     interval: :integer,
     note: :string,
@@ -58,13 +59,16 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    no_wait: :boolean,
     timeout: :integer,
     to: :string,
     checkouts: :string,
     cause: :string,
+    runs: :string,
     branch: :string,
     units: :string,
     waste: :boolean,
+    gate_time: :boolean,
     scan: :string,
     accounts: :string,
     drafts: :string,
@@ -72,12 +76,17 @@ defmodule Lagrange.Loop.Commands do
     disk_floor: :integer,
     canary: :string,
     slo: :boolean,
+    heartbeat: :string,
     roots: :string,
     quiet_hours: :integer,
     account: :string,
     user: :string,
     cwd: :string,
-    flags: :string
+    flags: :string,
+    remote: :string,
+    copy: :string,
+    mirrors: :string,
+    week: :boolean
   ]
 
   @rows [
@@ -94,11 +103,22 @@ defmodule Lagrange.Loop.Commands do
       usage: [{"mcp", "the loop's commands as MCP tools on standard input and output"}]
     },
     %{
-      name: "run",
-      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run],
+      name: "doctor",
+      takes: [:base, :agent_cli],
+      mcp: false,
       usage: [
-        {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH]",
-         "one line of changes, in order"},
+        {"doctor [--base REF] [--agent-cli PATH]",
+         "the start checks that need no change, the agent CLI's sign-in among them"}
+      ]
+    },
+    %{
+      name: "run",
+      takes: [:base, :from, :model, :loop, :agent_cli, :dry_run, :by, :no_wait, :unit],
+      usage: [
+        {"run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME] [--agent-cli PATH] [--no-wait]",
+         "one line of changes, in order, in a slot of the limit"},
+        {"run CHANGE --by orchestrator", "refused while a `hold:` in its file holds CHANGE"},
+        {"run CHANGE [CHANGE ...] --unit", "starts the loop in its collected unit and returns"},
         {"run CHANGE --dry-run", "the plan and the first prompt, no agent"},
         {"run CHANGE --loop LOOP", "runs the loop the watch started, as its unit does"}
       ]
@@ -122,12 +142,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "answer",
-      takes: [:by, :agent_cli, :cause],
+      takes: [:by, :agent_cli, :cause, :runs, :no_wait],
       usage: [
-        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH]",
+        {"answer RUN TEXT [--by orchestrator | --by rule:NAME] [--agent-cli PATH] [--no-wait]",
          "records the answer to a parked task's ask"},
         {"answer --cause ID TEXT [--by orchestrator]",
-         "records one answer to every waiting ask of a cause"}
+         "records one answer to every waiting ask of a cause"},
+        {"answer --runs ID,ID,... TEXT [--by orchestrator]",
+         "records one answer to each named run; exits 1 when any was refused"}
       ]
     },
     %{
@@ -151,6 +173,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"escalate ITEM [--by orchestrator] [--reason TEXT]",
          "addresses an undecided item to the person"}
+      ]
+    },
+    %{
+      name: "withdraw",
+      takes: [:reason],
+      usage: [
+        {"withdraw RUN [--reason TEXT]",
+         "ends a waiting run with the reason and closes its ask, so the picker takes its task again"}
       ]
     },
     %{
@@ -187,6 +217,21 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "hold",
+      takes: [:reason, :by],
+      usage: [
+        {"hold CHANGE --reason TEXT [--by orchestrator]", "sets `hold:` in the change's file"}
+      ]
+    },
+    %{
+      name: "unhold",
+      takes: [:by],
+      usage: [
+        {"unhold CHANGE [--by orchestrator]",
+         "removes `hold:`; the orchestrator lifts only its own"}
+      ]
+    },
+    %{
       name: "inbox",
       takes: [:for, :wait],
       usage: [
@@ -204,10 +249,26 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo],
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat, :mirrors],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo]",
-         "one health pass: each finding an `alert` item for the orchestrator"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
+      ]
+    },
+    %{
+      name: "drill",
+      takes: [:copy],
+      usage: [
+        {"drill FAULT --copy DIR",
+         "injects one fault of F1 to F15 into the loop copy DIR (refused unless its profile names its own user and a database no live loop uses) and records its detection and heal times against the bounds"}
+      ]
+    },
+    %{
+      name: "vitals",
+      takes: [:week],
+      usage: [
+        {"vitals --week",
+         "the week's host and loop idle shares, MTTD, MTTR, the share healed without a person, tasks per day, hand acts and each clause of the lane-retirement condition"}
       ]
     },
     %{
@@ -220,7 +281,18 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "metrics",
-      takes: [:days, :weeks, :json, :by_change, :policy, :waste, :scan, :accounts, :drafts],
+      takes: [
+        :days,
+        :weeks,
+        :json,
+        :by_change,
+        :policy,
+        :waste,
+        :gate_time,
+        :scan,
+        :accounts,
+        :drafts
+      ],
       usage: [
         {"metrics [--days N] [--json] [--policy TEXT]",
          "dependency chains, then idle, red, failed and parked time, interventions, asks, red idle minutes, untouched runs, wakes and turn figures per day"},
@@ -229,7 +301,9 @@ defmodule Lagrange.Loop.Commands do
         {"metrics --by-change [--days N] [--json]",
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
-         "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"}
+         "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
+        {"metrics --gate-time [--days N] [--json]",
+         "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
       ]
     },
     %{
@@ -449,6 +523,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"raise DEP [--to SHA] [--base REF]",
          "a lane that raises this checkout's pin of DEP and hands it on when green"}
+      ]
+    },
+    %{
+      name: "deps_drift",
+      takes: [:base, :remote],
+      usage: [
+        {"deps_drift [--remote NAME] [--base REF]",
+         "a lane for each dependency bump the base needs, pushed green or red"}
       ]
     }
   ]

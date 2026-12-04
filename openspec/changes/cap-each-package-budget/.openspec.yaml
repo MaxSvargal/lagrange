@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-03
+status: draft
+level: platform
+depends_on: [keep-the-core-compact, budget-the-ratchets-with-headroom]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: agent

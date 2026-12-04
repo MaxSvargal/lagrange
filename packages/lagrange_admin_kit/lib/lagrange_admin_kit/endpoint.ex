@@ -100,6 +100,8 @@ defmodule LagrangeAdminKit.Endpoint do
       plug Plug.RequestId
       plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
 
+      plug Lagrange.Observability.Ingest.RawBody
+
       plug Plug.Parsers,
         parsers: [:urlencoded, :multipart, :json],
         pass: ["*/*"],

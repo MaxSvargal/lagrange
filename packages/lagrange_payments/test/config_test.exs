@@ -24,7 +24,7 @@ defmodule LagrangePayments.ConfigTest do
 
       Req.Test.json(conn, %{
         "id" => "pay-1",
-        "confirmation" => %{"confirmation_url" => "https://yoomoney.ru/pay/pay-1"}
+        "confirmation" => %{"confirmation_url" => "https://yookassa.test/pay/pay-1"}
       })
     end)
 

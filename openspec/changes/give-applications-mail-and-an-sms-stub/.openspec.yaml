@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-03
+status: draft
+level: platform
+depends_on: [send-mail-through-a-host-mail-relay, send-mail-through-a-smarthost-with-a-login, send-organization-mail-through-its-own-smtp-connection]
+blast_radius: coupled
+autonomy: attended
+stream: hosting
+origin: agent

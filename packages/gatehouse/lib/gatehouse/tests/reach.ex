@@ -113,7 +113,7 @@ defmodule Gatehouse.Tests.Reach do
 
     literals =
       for [_, literal] <- Regex.scan(~r/"([^"\s]+)"/, source),
-          path_literal?(literal),
+          path_literal?(literal) or dir_literal?(literal),
           uniq: true,
           do: {:lit, literal}
 
@@ -560,12 +560,32 @@ defmodule Gatehouse.Tests.Reach do
       [rel_near, rel_far] = Enum.map([near, far], &Path.relative_to(&1, ctx.root))
 
       cond do
+        dir_literal?(literal) -> dir_files(ctx.listed, [rel_near, rel_far])
         MapSet.member?(ctx.listed, rel_near) -> [rel_near]
         near == far or not MapSet.member?(ctx.listed, rel_far) -> []
         File.regular?(near) -> []
         true -> [rel_far]
       end
     end
+  end
+
+  defp dir_files(listed, rels) do
+    Enum.find_value(rels, [], fn rel ->
+      case Enum.filter(listed, &String.starts_with?(&1, rel <> "/")) do
+        [] -> nil
+        files -> Enum.sort(files)
+      end
+    end)
+  end
+
+  # Whether `binary` names a directory under a `config` directory: a path a test
+  # joins a run-time name to reads any file under it (`testing/FR-1592`).
+  @doc false
+  def dir_literal?(binary) do
+    byte_size(binary) < 200 and Path.extname(binary) == "" and
+      String.contains?(binary, "/") and
+      not String.contains?(binary, ["\n", " ", "://", "*"]) and
+      "config" in Path.split(binary)
   end
 
   defp wildcard(pattern) do
@@ -951,7 +971,7 @@ defmodule Gatehouse.Tests.Reach do
 
   defp w(bin, env, st) when is_binary(bin) do
     cond do
-      path_literal?(bin) -> {env, ref(st, {:lit, bin})}
+      path_literal?(bin) or dir_literal?(bin) -> {env, ref(st, {:lit, bin})}
       task_name?(bin) -> {env, ref(st, {:task, bin})}
       true -> {env, st}
     end

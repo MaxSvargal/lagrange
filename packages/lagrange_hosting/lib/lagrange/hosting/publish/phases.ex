@@ -25,6 +25,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Hosting.Slots
   alias Lagrange.Hosting.Workers.AwaitCapacity
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Repository
   alias Lagrange.Storage.Workspace.Session
 
@@ -168,14 +169,14 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   defp released(run) do
     release = host_dir(run) |> Path.join("_release")
-    File.rm_rf(release)
+    Backend.rm_rf(release)
 
     case Schema.step(run.record, release_command(), :release, in_slot(run)) do
       :ok ->
         :ok
 
       {:error, reason} ->
-        File.rm_rf(release)
+        Backend.rm_rf(release)
 
         Logger.warning(
           "deployment #{run.deployment.id} will start from source: " <>
@@ -221,15 +222,17 @@ defmodule Lagrange.Hosting.Publish.Phases do
     source = run.world.source_workspace
     target = host_dir(run)
 
-    if same_lock?(source, target) do
+    if same_home?(source, target) and same_lock?(source, target) do
       own = own_app(source)
 
       copies = [
         {Path.join(source, "deps"), Path.join(target, "deps")}
         | for(
-            lib <- Path.wildcard(Path.join(source, "_build/dev/lib/*")),
-            Path.basename(lib) != own,
-            do: {lib, Path.join(target, "_build/dev/lib/" <> Path.basename(lib))}
+            name <- built_libs(source),
+            name != own,
+            do:
+              {Path.join(source, "_build/dev/lib/" <> name),
+               Path.join(target, "_build/dev/lib/" <> name)}
           )
       ]
 
@@ -242,15 +245,27 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp host_dir(%{slot: nil} = run), do: run.world.target_workspace
   defp host_dir(run), do: Path.join(run.world.target_workspace, ".slots/#{run.slot}")
 
+  defp same_home?(source, target) do
+    {mod, at, _root, _rel} = Backend.resolve(source)
+    match?({^mod, ^at, _root, _rel}, Backend.resolve(target))
+  end
+
+  defp built_libs(source) do
+    case Backend.ls(Path.join(source, "_build/dev/lib")) do
+      {:ok, names} -> names |> Enum.reject(&String.starts_with?(&1, ".")) |> Enum.sort()
+      {:error, _none} -> []
+    end
+  end
+
   defp same_lock?(source, target) do
-    with {:ok, lock} <- File.read(Path.join(source, "mix.lock")),
-         {:ok, ^lock} <- File.read(Path.join(target, "mix.lock")),
+    with {:ok, lock} <- Backend.read(Path.join(source, "mix.lock")),
+         {:ok, ^lock} <- Backend.read(Path.join(target, "mix.lock")),
          do: true,
          else: (_ -> false)
   end
 
   defp own_app(source) do
-    with {:ok, mix} <- File.read(Path.join(source, "mix.exs")),
+    with {:ok, mix} <- Backend.read(Path.join(source, "mix.exs")),
          [_, app] <- Regex.run(~r/app:\s*:(\w+)/, mix),
          do: app,
          else: (_ -> nil)
@@ -258,9 +273,10 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
   # The exit status is not read: BSD `cp -n` exits 1 for every file it keeps.
   defp copy(run, {from, into}) do
-    with true <- File.dir?(from),
-         :ok <- File.mkdir_p(into) do
-      System.cmd("cp", ["-an", from <> "/.", into], stderr_to_stdout: true)
+    with true <- Backend.dir?(from),
+         :ok <- Backend.mkdir_p(into),
+         {:ok, _ran} <- Backend.run(into, ["cp", "-an", from <> "/.", into]) do
+      :ok
     else
       false ->
         :ok

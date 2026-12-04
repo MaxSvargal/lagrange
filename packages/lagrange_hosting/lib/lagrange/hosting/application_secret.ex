@@ -191,7 +191,7 @@ defmodule Lagrange.Hosting.ApplicationSecret do
       Records a secret the project's catalog items declare, before it has a
       value: its name, what it is needed for and the platform default that
       may stand in. Declaring again updates the description and never
-      clears a value a person set (`sandbox/FR-232`).
+      clears a value a person set.
       """)
 
       accept([:needed_for, :default])

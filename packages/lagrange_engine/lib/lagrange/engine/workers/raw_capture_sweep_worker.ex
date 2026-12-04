@@ -120,8 +120,8 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
   end
 
   defp remove_streams(run, dir) do
-    if File.exists?(dir) do
-      case File.rm_rf(dir) do
+    if Workspace.exists?(dir) do
+      case Workspace.rm_rf(dir) do
         {:ok, _removed} ->
           true
 
@@ -135,7 +135,7 @@ defmodule Lagrange.Engine.Workers.RawCaptureSweepWorker do
   end
 
   defp remove_legacy(run, file) do
-    case File.rm(file) do
+    case Workspace.rm(file) do
       :ok ->
         true
 

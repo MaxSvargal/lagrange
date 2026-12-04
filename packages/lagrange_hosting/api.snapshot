@@ -33,11 +33,13 @@ fun Lagrange.Hosting.Actor.build/1
 fun Lagrange.Hosting.Actor.fetch_project/2
 fun Lagrange.Hosting.Actor.for_tenant_id/1
 fun Lagrange.Hosting.Actor.person/1
+fun Lagrange.Hosting.Actor.platform/0
 fun Lagrange.Hosting.AiGateway.admit/1
 fun Lagrange.Hosting.AiGateway.cap_setting/0
 fun Lagrange.Hosting.AiGateway.chat/2
 fun Lagrange.Hosting.AiGateway.chat/3
 fun Lagrange.Hosting.AiGateway.default_cap/0
+fun Lagrange.Hosting.AiGateway.embedding_model/0
 fun Lagrange.Hosting.AiGateway.embeddings/2
 fun Lagrange.Hosting.AiGateway.models/0
 fun Lagrange.Hosting.AiGateway.month_use/2
@@ -61,6 +63,8 @@ fun Lagrange.Hosting.Beam.Placements.admission_wait_ms/0
 fun Lagrange.Hosting.Beam.Placements.admit/2
 fun Lagrange.Hosting.Beam.Placements.admit/3
 fun Lagrange.Hosting.Beam.Placements.await/1
+fun Lagrange.Hosting.Beam.Placements.capacity/0
+fun Lagrange.Hosting.Beam.Placements.capacity_lines/0
 fun Lagrange.Hosting.Beam.Placements.discharge/1
 fun Lagrange.Hosting.Beam.Placements.grow/2
 fun Lagrange.Hosting.Beam.Placements.launched/1
@@ -83,6 +87,15 @@ fun Lagrange.Hosting.Beam.Placements.waiting?/1
 fun Lagrange.Hosting.Beam.Placements.waiting_ids/0
 fun Lagrange.Hosting.Beam.Placements.withdraw_stale_starts/0
 fun Lagrange.Hosting.Beam.SandboxSample.prune_cutoff/0
+fun Lagrange.Hosting.Beam.WorkspaceHomes.home/1
+fun Lagrange.Hosting.Beam.WorkspaceHomes.home_row/1
+fun Lagrange.Hosting.Beam.WorkspaceMove.endpoint/2
+fun Lagrange.Hosting.Beam.WorkspaceMove.move/2
+fun Lagrange.Hosting.Beam.WorkspaceMove.move/3
+fun Lagrange.Hosting.Beam.WorkspaceMove.move_all/2
+fun Lagrange.Hosting.Beam.WorkspaceMove.move_all/3
+fun Lagrange.Hosting.Beam.WorkspaceMove.prune/1
+fun Lagrange.Hosting.Beam.WorkspaceMove.prune/2
 fun Lagrange.Hosting.Credentials.applied_versions/1
 fun Lagrange.Hosting.Credentials.ensure/1
 fun Lagrange.Hosting.Credentials.env_file/0
@@ -136,6 +149,8 @@ fun Lagrange.Hosting.Egress.allowed_for/1
 fun Lagrange.Hosting.Egress.apply/1
 fun Lagrange.Hosting.Egress.enforced?/1
 fun Lagrange.Hosting.Egress.parse/1
+fun Lagrange.Hosting.Extension.adopt_gateway/1
+fun Lagrange.Hosting.Extension.adopt_gateway/2
 fun Lagrange.Hosting.FullstackImage.bake_digest/0
 fun Lagrange.Hosting.FullstackImage.bake_inputs/0
 fun Lagrange.Hosting.FullstackImage.build_image!/0
@@ -425,6 +440,11 @@ fun Lagrange.Hosting.StoreSnapshot.depth/0
 fun Lagrange.Hosting.StoreSnapshot.file/1
 fun Lagrange.Hosting.StoreSnapshot.root/0
 fun Lagrange.Hosting.StoreSnapshot.stale_seconds/0
+fun Lagrange.Hosting.StoreSnapshots.capture/1
+fun Lagrange.Hosting.StoreSnapshots.list/1
+fun Lagrange.Hosting.StoreSnapshots.reap/0
+fun Lagrange.Hosting.StoreSnapshots.restore/1
+fun Lagrange.Hosting.StoreSnapshots.restore/2
 fun Lagrange.Hosting.StripeConnect.account/1
 fun Lagrange.Hosting.StripeConnect.authorize_url/2
 fun Lagrange.Hosting.StripeConnect.configured?/0
@@ -448,6 +468,7 @@ fun Lagrange.Hosting.Workers.AwaitCapacity.await/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.cancel/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.waiting?/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.waiting_ids/0
+fun Lagrange.Hosting.Workers.AwaitCapacity.waits_since/0
 fun Lagrange.Hosting.Workers.AwaitCapacity.wake/0
 fun Lagrange.Hosting.Workers.AwaitCapacity.wake_at/1
 fun Lagrange.Hosting.Workers.CheckApplications.request/1
@@ -572,7 +593,11 @@ module Lagrange.Hosting.Beam.GatewaySample
 module Lagrange.Hosting.Beam.Placement
 module Lagrange.Hosting.Beam.Placements
 module Lagrange.Hosting.Beam.SandboxSample
+module Lagrange.Hosting.Beam.WorkspaceHome
+module Lagrange.Hosting.Beam.WorkspaceHomes
+module Lagrange.Hosting.Beam.WorkspaceMove
 module Lagrange.Hosting.Credentials
+module Lagrange.Hosting.Credentials.Credential
 module Lagrange.Hosting.DataStore
 module Lagrange.Hosting.DataStore.Connection
 module Lagrange.Hosting.Declaration
@@ -646,6 +671,7 @@ module Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail
 module Lagrange.Hosting.Slots
 module Lagrange.Hosting.StatusWatcher
 module Lagrange.Hosting.StoreSnapshot
+module Lagrange.Hosting.StoreSnapshots
 module Lagrange.Hosting.StripeConnect
 module Lagrange.Hosting.Telemetry
 module Lagrange.Hosting.TenantLifecycle

@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: sandbox/FR-1565/S1
+    test: test/lagrange/hosting/mail/gate_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1565/S2
+    test: test/lagrange/hosting/mail/gate_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1566/S1
+    test: test/lagrange/hosting/mail/hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1566/S2
+    test: test/lagrange/hosting/mail/hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1566/S3
+    test: test/lagrange/hosting/mail/hold_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1567/S1
+    test: test/lagrange/hosting/mail/sender_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1567/S2
+    test: test/lagrange/hosting/mail/sender_test.exs
+    app: lagrange_hosting
+  - id: platform/FR-344/S1
+    test: test/lagrange/hosting/items_test.exs
+    app: lagrange_hosting
+  - id: platform/FR-344/S2
+    test: test/lagrange/hosting/sms_test.exs
+    app: lagrange_hosting
+  - id: platform/FR-344/S3
+    test: test/lagrange/hosting/sms_test.exs
+    app: lagrange_hosting

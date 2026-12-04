@@ -10,7 +10,9 @@ defmodule Lagrange.Hosting.Routing.ReloadBaselineTest do
   write, as the proxy does on a reload.
   """
   # Sync: app_env -- the reconciler's switch and the admin socket are node-wide.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase,
+    async: false,
+    reason: "the reconciler's switch and the admin socket are node-wide"
 
   @moduletag :capture_log
 

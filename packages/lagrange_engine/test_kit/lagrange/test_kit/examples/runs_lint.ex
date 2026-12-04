@@ -5,6 +5,7 @@ if Mix.env() == :test do
     states its reason in a comment on its line or the line above, and the
     bare ones stay at or under the ceiling (`verification/FR-019`).
     """
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     @literal ~r/\bmax_runs:\s*\d/

@@ -66,6 +66,23 @@ defmodule Lagrange.Engine.StageTools do
     end
   end
 
+  @doc """
+  The MCP server modules `step`'s stage of `pipeline` declares
+  (`model-access/FR-073`), `[]` for none.
+  """
+  @spec servers(Pipelines.pipeline() | nil, atom() | {atom(), atom() | nil}) :: [module()]
+  def servers(pipeline, step), do: Pipelines.capability(pipeline, role(step), :mcp_servers)
+
+  @doc "Every MCP server module a registered pipeline's role declares, once each."
+  @spec declared_servers() :: [module()]
+  def declared_servers do
+    for pipeline <- Pipelines.names(),
+        role <- Pipelines.roles_with(pipeline, :mcp_servers),
+        module <- servers(pipeline, role),
+        uniq: true,
+        do: module
+  end
+
   defp role({role, _pass}), do: role
   defp role(role), do: role
 

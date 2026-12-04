@@ -1,0 +1,135 @@
+# One row per gate step of Ops.Gates.list/1 (verification/FR-1175): gate<TAB>step.
+precommit	deps_own
+precommit	compile
+precommit	deps.unlock
+precommit	format
+precommit	source_rules
+precommit	text
+precommit	readonly
+precommit	shebang_mode
+precommit	prompt_names
+precommit	doc_links
+precommit	task_ledger
+precommit	mechanism_freeze
+precommit	replay_keys
+precommit	loop.rehearsal
+precommit	shellcheck
+precommit	alias_check
+precommit	ceilings
+precommit	time_budget
+precommit	ansible_lint
+precommit	role_render
+precommit	package_tests
+precommit	tree_guards
+precommit	quarantine
+precommit	gate_answers
+precommit	test_put_env
+precommit	boundary.packages
+precommit	package_surface
+precommit	complexity
+precommit	deprecations
+precommit	registries
+precommit	rule_tests
+precommit	signal_listeners
+precommit	pubsub_check
+precommit	described_actions
+precommit	gettext
+precommit	migrations.check
+precommit	check_comments
+precommit	image_packages
+precommit	ash_codegen
+precommit	sobelow
+precommit	proposal_checks
+precommit	proposed_contract
+prepush	worktree_check
+prepush	compile
+prepush	deps.unlock
+prepush	format
+prepush	source_rules
+prepush	text
+prepush	readonly
+prepush	shebang_mode
+prepush	prompt_names
+prepush	doc_links
+prepush	task_ledger
+prepush	mechanism_freeze
+prepush	replay_keys
+prepush	loop.rehearsal
+prepush	shellcheck
+prepush	alias_check
+prepush	ceilings
+prepush	time_budget
+prepush	ansible_lint
+prepush	role_render
+prepush	package_tests
+prepush	tree_guards
+prepush	quarantine
+prepush	gate_answers
+prepush	test_put_env
+prepush	layers
+prepush	boundary.packages
+prepush	starter
+prepush	package_surface
+prepush	complexity
+prepush	deprecations
+prepush	registries
+prepush	rule_tests
+prepush	signal_listeners
+prepush	pubsub_check
+prepush	described_actions
+prepush	gettext
+prepush	migrations.check
+prepush	check_comments
+prepush	image_packages
+prepush	ash_codegen
+prepush	sobelow
+prepush	openspec.check
+prepush	deps.audit
+prepush	git_pins
+prepush	affected
+prepush	test.quarantine
+prepush	canary
+openspec_check	change shape
+openspec_check	change files
+openspec_check	change folder
+openspec_check	journals
+openspec_check	consumers
+openspec_check	metric line
+openspec_check	openspec validate
+openspec_check	openspec.ids.check
+openspec_check	unreserved ids
+openspec_check	freeze
+openspec_check	openspec.status.check
+openspec_check	inferred dependencies
+openspec_check	proposed contract
+openspec_check	ticked without a contract
+openspec_check	contract test location
+openspec_check	change path ref
+openspec_check	pending graders
+openspec_check	scenario links
+openspec_check	spec bytes
+openspec_check	design bytes
+openspec_check	archive index
+openspec_check	archive binaries
+openspec_check	host addresses
+openspec_check	obligation lock
+openspec_check	spec refs
+openspec_check	cited ids
+openspec_check	cited ids lowered
+openspec_check	archived scenarios promoted
+openspec_check	grader refs
+openspec_check	lessons
+openspec_check	citations
+openspec_check	forward review
+openspec_check	ash sync
+openspec_check	evidence
+openspec_check	person files
+openspec_check	scr status
+openspec_check	gates.check
+openspec_check	tier table
+openspec_check	docs.rules
+openspec_check	bookkeeping.attributes
+openspec_check	bookkeeping.debt
+openspec_check	bookkeeping.raises
+openspec_check	raise decided
+live	test.live

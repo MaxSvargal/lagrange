@@ -19,6 +19,8 @@
 - name: The firewall opens 80 and 443 beside SSH and the declared inbound rows
   ansible.builtin.include_role:
     name: firewall
+    apply:
+      tags: [loop_host]
   vars:
     lagrange_host_allocation: []
 
@@ -26,6 +28,8 @@
   ansible.builtin.include_role:
     name: platform
     tasks_from: caddy_package
+    apply:
+      tags: [loop_host]
 
 - name: The capped slice every staging runs in
   ansible.builtin.template:
@@ -71,14 +75,20 @@
     lagrange_serve_edge_changed: false
 
 - name: Each serving row
-  ansible.builtin.include_tasks: serve_row.yml
+  ansible.builtin.include_tasks:
+    file: serve_row.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_serve_rows }}"
   loop_control:
     loop_var: lagrange_serve_row
     label: "{{ lagrange_serve_row.serve.name | default(lagrange_serve_row.name) }}"
 
 - name: Each static site
-  ansible.builtin.include_tasks: serve_static.yml
+  ansible.builtin.include_tasks:
+    file: serve_static.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_serve_static_sites }}"
   loop_control:
     loop_var: lagrange_serve_static

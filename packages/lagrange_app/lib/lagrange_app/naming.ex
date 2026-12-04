@@ -95,14 +95,26 @@ defmodule LagrangeApp.Naming do
   @doc "The content domain of `app`, as source."
   def domain(app), do: Macro.camelize(to_string(app)) <> ".Content"
 
-  @doc "The web, domain and repo modules of `app`."
+  @typedoc "The module prefix as source and the modules derived from it."
+  @type names :: %{
+          prefix: String.t(),
+          web: module(),
+          domain: module(),
+          repo: module(),
+          accounts: module()
+        }
+
+  @doc "The module prefix, web, domain, repo and accounts modules of `app`."
+  @spec names(atom() | String.t()) :: names()
   def names(app) do
     prefix = Macro.camelize(to_string(app))
 
     %{
+      prefix: prefix,
       web: Module.concat([prefix <> "Web"]),
       domain: Module.concat([prefix, "Content"]),
-      repo: Module.concat([prefix, "Repo"])
+      repo: Module.concat([prefix, "Repo"]),
+      accounts: Module.concat([prefix, "Accounts"])
     }
   end
 

@@ -52,7 +52,7 @@ defmodule Lagrange.ModelAccess.BindingJurisdictionTest do
       assert %{status: :warn, fix: fix} = result()
       assert fix =~ "xx-nowhere-9"
 
-      assert ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.verify!() end) =~
+      assert ExUnit.CaptureLog.capture_log(fn -> assert :ok = Platform.check_boot!() end) =~
                "xx-nowhere-9"
     end
   end
@@ -64,7 +64,10 @@ defmodule Lagrange.ModelAccess.BindingJurisdictionTest do
 
       assert %{status: :fail, fix: fix} = result()
       assert fix =~ "mars"
-      assert_raise ArgumentError, ~r/OPENAI_COMPATIBLE_JURISDICTION "mars"/, &Platform.verify!/0
+
+      assert_raise ArgumentError,
+                   ~r/OPENAI_COMPATIBLE_JURISDICTION "mars"/,
+                   &Platform.check_boot!/0
     end
   end
 end

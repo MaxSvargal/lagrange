@@ -73,6 +73,7 @@ defmodule LagrangeGen.Build do
     %{
       "#{dir}/operations.ex" => operations_source(names, plan, operations),
       "#{dir}/page_data.ex" => page_data_source(names, plan),
+      "#{dir}/form_style.ex" => LagrangeGen.Forms.style(names.web),
       LagrangeGen.Samples.path() => LagrangeGen.Samples.source(names.web)
     }
     |> Map.merge(Map.new(operations, &form(dir, names, page_base(plan, base, &1), &1)))

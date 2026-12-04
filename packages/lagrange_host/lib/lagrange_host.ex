@@ -1,5 +1,5 @@
 defmodule LagrangeHost do
-  use Boundary
+  use Lagrange.Boundary
 
   @moduledoc """
   A product's host, run from the product's own data (`deployment/FR-083`).
@@ -85,7 +85,8 @@ defmodule LagrangeHost do
       raise ArgumentError, "#{path} is missing; a product keeps its host data in #{@config_file}"
 
     config = Map.merge(@defaults, Map.new(data!(path)))
-    declared!(config, path, LagrangeHost.Inventory.plays(config, root))
+    inventory = LagrangeHost.Inventory.load(config, root)
+    declared!(config, path, LagrangeHost.Inventory.plays(inventory, config))
 
     with %{published_sample: sample}
          when sample != :all and not (is_integer(sample) and sample > 0) <-
@@ -104,7 +105,7 @@ defmodule LagrangeHost do
            )
 
     with %{kind: :loop_host} <- config,
-         {:error, message} <- LagrangeHost.Inventory.loop_rows(config, root),
+         {:error, message} <- LagrangeHost.Inventory.loop_rows(inventory),
          do: raise(ArgumentError, message)
 
     config
@@ -242,15 +243,37 @@ defmodule LagrangeHost do
 
   @doc "The Ansible release the product's pin file names, else the one this package pins."
   @spec ansible_core(config(), Path.t()) :: String.t()
-  def ansible_core(config, root) do
+  def ansible_core(config, root), do: tool_pin(config, root, "ANSIBLE_CORE")
+
+  defp tool_pin(config, root, name) do
     pins = [Path.expand(config.pin, root), Path.join(priv(), "ansible/tools.pin")]
 
     Enum.find_value(pins, fn pin ->
       with {:ok, text} <- File.read(pin),
-           [_, version] <- Regex.run(~r/^ANSIBLE_CORE=(\S+)/m, text),
+           [_, version] <- Regex.run(~r/^#{name}=(\S+)/m, text),
            do: version,
            else: (_ -> nil)
-    end) || raise ArgumentError, "#{hd(pins)} names no ANSIBLE_CORE"
+    end) || raise ArgumentError, "#{hd(pins)} names no #{name}"
+  end
+
+  @doc """
+  The command `mix host.lint` runs (`deployment/FR-281`): the pinned ansible-lint over the
+  playbook the converge runs, with the converge's roles path and collections, and the product's
+  `.ansible-lint` when it keeps one.
+  """
+  @spec lint(config(), Path.t()) :: {String.t(), [String.t()], keyword()}
+  def lint(config, root) do
+    {uvx, _converge, opts} = converge(config, root)
+    own = Path.join(root, ".ansible-lint")
+
+    args =
+      ["--from", "ansible-lint==" <> tool_pin(config, root, "ANSIBLE_LINT")] ++
+        ["--with", "ansible-core==" <> ansible_core(config, root), "ansible-lint"] ++
+        ["--offline", "--parseable"] ++
+        if(File.regular?(own), do: ["-c", own], else: []) ++
+        [Path.expand(config.playbook, root)]
+
+    {uvx, args, opts}
   end
 
   @doc """

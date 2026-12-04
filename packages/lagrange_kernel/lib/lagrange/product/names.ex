@@ -115,6 +115,42 @@ defmodule Lagrange.Product.Names do
   end
 
   @doc """
+  `product`'s `.env.example` (`deployment/FR-283`): each variable production reads, one
+  `NAME=` line under a comment naming the first extension that declares it, with
+  `# required in prod` above the required ones.
+  """
+  @spec env_example(module()) :: String.t()
+  def env_example(product) do
+    {sections, _seen} =
+      Enum.map_reduce(PlatformApplication.contributors(product), MapSet.new(), fn extension,
+                                                                                  seen ->
+        declared =
+          for {_app, _key, schema} <- Lagrange.Extension.get(extension, :config_keys),
+              {_option, spec} <- schema,
+              variable = spec[:variable],
+              :prod not in Keyword.get(spec, :not_in, []),
+              not MapSet.member?(seen, variable),
+              do: {variable, :prod in Keyword.get(spec, :required_in, [])}
+
+        lines =
+          declared
+          |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+          |> Enum.sort()
+          |> Enum.map_join(fn {variable, required} ->
+            if Enum.any?(required),
+              do: "# required in prod\n#{variable}=\n",
+              else: "#{variable}=\n"
+          end)
+
+        section = if lines == "", do: "", else: "\n# #{inspect(extension)}\n" <> lines
+        {section, MapSet.union(seen, MapSet.new(declared, &elem(&1, 0)))}
+      end)
+
+    "# Written by `mix host.env.example` from the name table; do not edit.\n" <>
+      Enum.join(sections)
+  end
+
+  @doc """
   Each variable a registered row of `product` requires in `env` with no default, mapped to
   the row's `example:`, else a 64-character placeholder (`testing/FR-1463`). A prod config
   test hands it to `LagrangeTestKit.Env.with_env/1`.

@@ -5,7 +5,8 @@ defmodule Gatehouse.Environment do
   disk, a read-only file system or an unreachable Docker daemon is
   `:environment` only when a probe confirms the cause as the step ends: free
   bytes under the run's floor or a failed write probe in `_build` and the temp
-  directory, or a failing `docker info`. A signature the probe does not
+  directory, or a failing `docker info` or Docker volume probe
+  (`testing/FR-1076`). A signature the probe does not
   confirm leaves the step failed. Mix's own report of a dependency missing
   from `deps/`, of unchecked dependencies or of an application file missing
   from the build is `:deps` as printed: the checkout lacks what the tree
@@ -42,9 +43,19 @@ defmodule Gatehouse.Environment do
     text = String.downcase(message)
 
     Enum.find_value(@signatures, fn {kind, phrases} ->
-      (Enum.any?(phrases, &String.contains?(text, &1)) and confirmed?(kind, opts)) && kind
+      (signed?(kind, phrases, text) and confirmed?(kind, opts)) && kind
     end) || if(Enum.any?(@deps, &Regex.match?(&1, message)), do: :deps)
   end
+
+  # testing/FR-1076: a read-only file system beside a Docker signature is the
+  # Docker VM's disk, and so is the line of `Gatehouse.DockerHealth`'s check.
+  defp signed?(:docker, phrases, text) do
+    Enum.any?(["the docker vm check failed" | phrases], &String.contains?(text, &1)) or
+      (Enum.any?(@signatures[:read_only], &String.contains?(text, &1)) and
+         Enum.any?(["docker:", "error response from daemon"], &String.contains?(text, &1)))
+  end
+
+  defp signed?(_kind, phrases, text), do: Enum.any?(phrases, &String.contains?(text, &1))
 
   defp confirmed?(:disk, opts) do
     root = Keyword.get_lazy(opts, :root, &Config.root/0)
@@ -58,7 +69,8 @@ defmodule Gatehouse.Environment do
     write_probe(root) in [{:error, :erofs}, {:error, :eacces}]
   end
 
-  defp confirmed?(:docker, _opts), do: not docker_up?()
+  defp confirmed?(:docker, _opts),
+    do: not docker_up?() or not Gatehouse.DockerHealth.volume_ok?()
 
   @doc "Creates and removes one small file in `root`'s `_build` and the temp directory; the first error."
   @spec write_probe(Path.t()) :: :ok | {:error, atom()}
@@ -136,7 +148,10 @@ defmodule Gatehouse.Environment do
   def fix(:deps),
     do: "run `mix deps.get` and `mix compile` where the step ran, then run again"
 
-  def fix(_docker), do: "start Docker, then run again"
+  def fix(_docker),
+    do:
+      "start Docker, then run again; if its VM disk is read-only, restart Docker Desktop " <>
+        "or reset its disk image"
 
   @per_run ~w(LANE CHANGE TASK MODEL EFFORT RUN)
 

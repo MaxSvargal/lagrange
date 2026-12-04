@@ -4,7 +4,10 @@ defmodule Lagrange.Observability.Ingest do
   `POST logs` with OTLP/HTTP JSON under a source's bearer token. The token
   is the source; the batch's sequence is `x-lagrange-sequence`, or the
   receive time when absent. A batch is refused only for its token or its
-  size; anything else the token asks for is refused as a read.
+  size; anything else the token asks for is refused as a read. A gzip body
+  is inflated up to the limit (`FR-030`). Each answered batch is one `info`
+  line without its records, and nothing below `info` is logged while it is
+  written (`FR-031`).
   """
   @moduledoc tier: :public
   @behaviour Plug
@@ -12,8 +15,10 @@ defmodule Lagrange.Observability.Ingest do
   import Plug.Conn
 
   require Ash.Query
+  require Logger
 
   alias Lagrange.Observability.Batch
+  alias Lagrange.Observability.Events
   alias Lagrange.Observability.Fold
   alias Lagrange.Observability.Lanes
   alias Lagrange.Observability.Otlp
@@ -29,20 +34,58 @@ defmodule Lagrange.Observability.Ingest do
   def init(opts), do: opts
 
   @impl Plug
-  def call(conn, _opts) do
+  def call(conn, _opts), do: quietly(fn -> handle(conn) end)
+
+  defp handle(conn) do
     with {:ok, source} <- authenticate(conn),
          {:ok, kind} <- route(conn) do
       case body(conn, limit()) do
-        {:ok, body} ->
-          receive_batch(conn, source, kind, body)
+        {:ok, body, bytes} ->
+          {conn, records, seq} = receive_batch(conn, source, kind, body)
+          logged(conn, source.name, kind, seq, records, bytes)
 
         {:error, status, message} ->
           received(source, DateTime.utc_now(), 0, 0)
-          answer(conn, status, %{error: message})
+
+          conn
+          |> answer(status, %{error: message})
+          |> logged(source.name, kind, nil, 0, 0)
       end
     else
-      {:error, status, message} -> answer(conn, status, %{error: message})
+      {:error, status, message} ->
+        conn
+        |> answer(status, %{error: message})
+        |> logged(nil, nil, nil, 0, 0)
     end
+  end
+
+  defp quietly(fun) do
+    previous = Logger.get_process_level(self())
+
+    if Logger.compare_levels(previous || Logger.level(), :info) == :lt do
+      Logger.put_process_level(self(), :info)
+
+      try do
+        fun.()
+      after
+        if previous,
+          do: Logger.put_process_level(self(), previous),
+          else: Logger.delete_process_level(self())
+      end
+    else
+      fun.()
+    end
+  end
+
+  defp logged(conn, source, route, seq, records, bytes) do
+    seq = seq || List.first(get_req_header(conn, "x-lagrange-sequence"), "-")
+
+    Logger.info(
+      "observe batch source=#{source || "-"} route=#{route || "-"} seq=#{seq} " <>
+        "records=#{records} bytes=#{bytes} status=#{conn.status}"
+    )
+
+    conn
   end
 
   defp limit, do: Lagrange.Config.get_env(:lagrange_observability, :ingest_limit, @default_limit)
@@ -85,10 +128,17 @@ defmodule Lagrange.Observability.Ingest do
         _ -> byte_size(JSON.encode!(parsed))
       end
 
-    if size > limit, do: too_large(limit), else: {:ok, parsed}
+    if size > limit, do: too_large(limit), else: {:ok, parsed, size}
   end
 
   defp read(conn, limit) do
+    case get_req_header(conn, "content-encoding") do
+      ["gzip"] -> inflate(conn, limit)
+      _plain -> read_plain(conn, limit)
+    end
+  end
+
+  defp read_plain(conn, limit) do
     case read_body(conn, length: limit) do
       {:ok, raw, _conn} -> parse(raw)
       {:more, _partial, _conn} -> too_large(limit)
@@ -96,9 +146,53 @@ defmodule Lagrange.Observability.Ingest do
     end
   end
 
+  @chunk 65_536
+
+  defp inflate(conn, limit) do
+    zlib = :zlib.open()
+
+    try do
+      :ok = :zlib.inflateInit(zlib, 31)
+      inflate(conn, zlib, limit, [], 0)
+    after
+      :zlib.close(zlib)
+    end
+  end
+
+  defp inflate(conn, zlib, limit, acc, size) do
+    case read_body(conn, length: @chunk, read_length: @chunk) do
+      {status, chunk, conn} when status in [:ok, :more] ->
+        case inflate_chunk(zlib, :zlib.safeInflate(zlib, chunk), limit, acc, size) do
+          {:ok, acc, size} when status == :more -> inflate(conn, zlib, limit, acc, size)
+          {:ok, acc, _size} -> parse(IO.iodata_to_binary(acc))
+          :too_large -> too_large(limit)
+        end
+
+      {:error, _reason} ->
+        {:error, 400, "the body could not be read"}
+    end
+  rescue
+    ErlangError -> {:error, 400, "the gzip body could not be inflated"}
+  end
+
+  defp inflate_chunk(zlib, {status, out}, limit, acc, size) do
+    size = size + IO.iodata_length(out)
+
+    cond do
+      size > limit ->
+        :too_large
+
+      status == :continue ->
+        inflate_chunk(zlib, :zlib.safeInflate(zlib, []), limit, [acc, out], size)
+
+      true ->
+        {:ok, [acc, out], size}
+    end
+  end
+
   defp parse(raw) do
     case JSON.decode(raw) do
-      {:ok, %{} = map} -> {:ok, map}
+      {:ok, %{} = map} -> {:ok, map, byte_size(raw)}
       _ -> {:error, 400, "the body is not an OTLP JSON object"}
     end
   end
@@ -109,49 +203,71 @@ defmodule Lagrange.Observability.Ingest do
     now = DateTime.utc_now()
     seq = sequence(conn, now)
 
-    if replayed?(source, seq) do
-      received(source, now, 0, 0)
-    else
-      decoded = Otlp.decode(kind, body, source.id)
-      keep(source, kind, seq, decoded, now)
+    records =
+      if replayed?(source, seq) do
+        received(source, now, 0, 0)
+        0
+      else
+        decoded = Otlp.decode(kind, body, source.id)
+        events = keep(source, kind, seq, decoded, now)
 
-      received(source, now, decoded.dropped, decoded.unnamed)
+        received(source, now, decoded.dropped, decoded.unnamed)
 
-      :telemetry.execute(
-        [:lagrange, :ingest, :batch],
-        %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
-        %{source: source.name}
-      )
-    end
+        :telemetry.execute(
+          [:lagrange, :ingest, :batch],
+          Map.merge(
+            %{batches: 1, dropped_attributes: decoded.dropped, unnamed: decoded.unnamed},
+            events
+          ),
+          %{source: source.name}
+        )
 
-    answer(conn, 200, %{})
+        length(decoded.records)
+      end
+
+    {answer(conn, 200, %{}), records, seq}
   end
+
+  @no_events %{events: 0, duplicate_events: 0}
 
   defp keep(source, kind, seq, decoded, now) do
     if Partitions.kept?(seq, now) do
-      Batch
-      |> Ash.Changeset.for_create(
-        :receive,
-        %{
-          source_id: source.id,
-          seq: seq,
-          payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
-          dropped_attributes: decoded.dropped
-        },
-        authorize?: false
-      )
-      |> Ash.create()
+      Ash.transact(Batch, fn ->
+        Batch
+        |> Ash.Changeset.for_create(
+          :receive,
+          %{
+            source_id: source.id,
+            seq: seq,
+            payload: %{"kind" => Atom.to_string(kind), "records" => decoded.records},
+            dropped_attributes: decoded.dropped
+          },
+          authorize?: false
+        )
+        |> Ash.create()
+        |> case do
+          {:ok, _batch} -> Events.put(source.id, seq, decoded.records, now)
+          {:error, error} -> {:error, error}
+        end
+      end)
       |> case do
-        {:ok, _batch} ->
+        {:ok, events} ->
           put_states(source, decoded.records)
           Lanes.put(source, decoded.records)
           Runs.put(source, decoded.records)
+          events
 
         {:error, error} ->
-          if replayed?(source, seq), do: :ok, else: raise(error)
+          if replayed?(source, seq), do: @no_events, else: raise(error)
       end
     else
-      Fold.fold_late(source, seq, decoded.records)
+      {:ok, events} =
+        Ash.transact(Batch, fn ->
+          Fold.fold_late(source, seq, decoded.records)
+          Events.put(source.id, seq, decoded.records, now)
+        end)
+
+      events
     end
   end
 

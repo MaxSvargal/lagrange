@@ -13,7 +13,10 @@
   loop: ["{{ lagrange_backup_spool }}", "{{ lagrange_backup_log_dir }}"]
 
 - name: The TLS front for the local Garage
-  ansible.builtin.include_tasks: tls_front.yml
+  ansible.builtin.include_tasks:
+    file: tls_front.yml
+    apply:
+      tags: [backups, backup_pgbackrest]
   when: lagrange_backup_tls_front | bool
 
 - name: The configuration directory

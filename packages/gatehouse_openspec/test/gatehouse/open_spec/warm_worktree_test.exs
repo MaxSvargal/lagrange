@@ -174,7 +174,9 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     assert File.regular?(Path.join(r.wt, "_build/test/lib/ext/priv/ext.bin"))
     assert Warm.check(r.wt) == []
     assert mix_calls(r.log) == ""
-    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~ ~r/\A[0-9a-f]{64} test\n\z/
+
+    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~
+             ~r/\A[0-9a-f]{64} test deps.get,compile\n\z/
   end
 
   @tag scenario: "testing/FR-1326/S1"
@@ -233,7 +235,9 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     assert stderr =~ "mix.lock differs"
     refute File.exists?(Path.join(r.wt, "_build/test"))
     assert mix_calls(r.log) == "test deps.get\ntest compile\n"
-    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~ ~r/ test\n\z/
+
+    assert File.read!(Path.join(r.wt, "_build/gatehouse_prepared")) =~
+             ~r/\A[0-9a-f]{64} test deps.get,compile\n\z/
   end
 
   @tag scenario: "testing/FR-1326/S4"
@@ -249,6 +253,20 @@ defmodule Gatehouse.OpenSpec.WarmWorktreeTest do
     assert File.read!(Path.join(r.wt, "mix.exs")) == "# an edit\n"
     assert {^before, 0} = System.cmd("git", ["-C", r.wt, "status", "--porcelain"])
     assert mix_calls(r.log) == ""
+  end
+
+  @tag scenario: "testing/FR-1069/S2"
+  test "a refresh after the session hook's full stamp copies nothing", %{tmp_dir: dir} do
+    r = repo(dir)
+    assert {:ok, %{copied: true}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    stamp = Path.join(r.wt, "_build/gatehouse_prepared")
+    [key] = Regex.run(~r/\A[0-9a-f]{64} test/, File.read!(stamp))
+    File.write!(stamp, key <> " deps.get,compile,gatehouse.githooks\n")
+    File.write!(Path.join(r.wt, "_build/marker"), "kept")
+
+    assert {:ok, %{copied: false, compiled: []}} = Warm.warm(r.wt, from: r.main, mix: r.mix)
+    assert File.read!(Path.join(r.wt, "_build/marker")) == "kept"
+    assert File.read!(stamp) == key <> " deps.get,compile,gatehouse.githooks\n"
   end
 
   @tag scenario: "testing/FR-1326/S5"

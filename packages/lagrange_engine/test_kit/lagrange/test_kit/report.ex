@@ -22,7 +22,8 @@ if Mix.env() == :test do
       gates: [],
       artifacts: [],
       events: [],
-      steps: []
+      steps: [],
+      listeners: []
     ]
 
     @type t :: %__MODULE__{
@@ -35,6 +36,7 @@ if Mix.env() == :test do
             artifacts: [Engine.Artifact.t()],
             events: [Engine.RunEvent.t()],
             steps: [Lagrange.Engine.Steps.entry()],
+            listeners: [String.t()],
             stop: stop() | nil
           }
 

@@ -15,7 +15,16 @@ defmodule Gatehouse.OpenSpec.InferredDependencies do
   @behaviour Gatehouse.Check
 
   alias Gatehouse.Finding
-  alias Gatehouse.OpenSpec.{ArchiveIndex, DependencyMet, Metadata, Roadmap, SpecRefs, Tree}
+
+  alias Gatehouse.OpenSpec.{
+    ArchiveIndex,
+    Contract,
+    DependencyMet,
+    Metadata,
+    Roadmap,
+    SpecRefs,
+    Tree
+  }
 
   @type missing :: %{
           change: String.t(),
@@ -127,7 +136,7 @@ defmodule Gatehouse.OpenSpec.InferredDependencies do
   def contract(%Tree{} = tree, change, settings) do
     Enum.find_value(["contract.yaml" | List.wrap(settings[:proposed_contract])], %{}, fn name ->
       with {:ok, text} <- File.read(Path.join([tree.root, change.dir, name])),
-           {:ok, keys} <- Metadata.parse(text) do
+           {:ok, keys} when is_map(keys) <- Contract.yaml(text) do
         keys
       else
         _ -> nil

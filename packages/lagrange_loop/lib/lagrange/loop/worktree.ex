@@ -318,6 +318,24 @@ defmodule Lagrange.Loop.Worktree do
     :ok
   end
 
+  @doc """
+  Sets the worktree's uncommitted and untracked files aside under `ref`, as
+  `keep/2` keeps a diff, and cleans the worktree (`coding-loop/FR-790`):
+  `nil` for a clean worktree, else the commit, its tree and the files.
+  """
+  @spec set_aside(Path.t(), String.t()) ::
+          %{commit: String.t(), tree: String.t(), files: [String.t()]} | nil
+  def set_aside(path, ref) do
+    case Git.changed(path) do
+      [] ->
+        nil
+
+      files ->
+        {:ok, commit} = keep(path, ref)
+        %{commit: commit, tree: Git.run!(path, ["rev-parse", commit <> "^{tree}"]), files: files}
+    end
+  end
+
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."
   @spec restore(Path.t(), String.t()) :: :ok | {:error, term()}
   def restore(path, ref) do

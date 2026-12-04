@@ -48,6 +48,20 @@ defmodule Lagrange.Loop.GcTest do
     root = repo!(dir, %{})
     merged = run!(root, dir, "c", :converged, merge: true)
     parked = run!(root, dir, "d", :waiting)
+
+    Lagrange.Loop.Store.TaskRun
+    |> Ash.create!(
+      %{
+        loop_id: parked.loop.id,
+        repo_root: root,
+        change: "d",
+        task: "1.1",
+        branch: parked.branch
+      },
+      action: :start
+    )
+    |> Ash.update!(%{ask: "which key?", ref: "refs/loop/d/1.1"}, action: :park)
+
     git!(root, ["branch", "fix-x", "main"])
 
     out = gc(root, [])

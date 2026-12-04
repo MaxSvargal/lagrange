@@ -240,4 +240,65 @@ defmodule LagrangeConsoleWeb.MachinesTest do
 
     assert count(html, ~s([data-run="mac-lanes/lagrange/lane/stale"])) == 0
   end
+
+  defp ms(at), do: DateTime.to_unix(at, :millisecond)
+
+  defp bands(html) do
+    [plot] =
+      html
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#m-memory")
+      |> LazyHTML.attribute("data-plot")
+
+    JSON.decode!(plot)["bands"]
+  end
+
+  @tag scenario: "monitoring-console/FR-013/S1"
+  test "a raised alarm is marked and its span shaded", %{conn: conn} do
+    dev1 = source("dev1") |> received()
+    mac1 = source("mac1") |> received()
+    load(dev1)
+    load(mac1)
+    now = DateTime.truncate(DateTime.utc_now(), :second)
+
+    for minute <- 1..60 do
+      raised = if minute in 30..50 or minute <= 2, do: 1, else: 0
+      metrics(dev1, DateTime.add(now, -minute * 60), [{"system.memory.alarm", raised, %{}}])
+    end
+
+    conn = Plug.Test.init_test_session(conn, %{"range" => "1h"})
+    html = conn |> get(~p"/machines/dev1") |> html_response(200)
+
+    assert count(html, ~s(nav.tabs a[href="/machines/dev1"] [data-alarm])) == 1
+    assert count(html, ~s(nav.tabs a[href="/machines/mac1"] [data-alarm])) == 0
+    assert text(html, "#facts [data-fact=alarm]") =~ "raised"
+
+    assert [[from, to], [again, until]] = bands(html)
+    assert from == ms(DateTime.add(now, -50 * 60))
+    assert to == ms(DateTime.add(now, -29 * 60))
+    assert again == ms(DateTime.add(now, -2 * 60))
+    assert until >= ms(now)
+
+    mac = conn |> get(~p"/machines/mac1") |> html_response(200)
+    assert text(mac, "#facts [data-fact=alarm]") =~ "not collected"
+    assert bands(mac) == []
+
+    overview = conn |> get(~p"/") |> html_response(200)
+    assert count(overview, "#machine-dev1 [data-alarm]") == 1
+    assert count(overview, "#machine-mac1 [data-alarm]") == 0
+  end
+
+  @tag scenario: "monitoring-console/FR-013/S1"
+  test "a span raised inside an hour point is shaded from its max" do
+    now = ~U[2026-12-03 12:00:00Z]
+
+    points = [
+      %{at: ~U[2026-12-03 10:00:00Z], value: 0.0, max: 0.0, tags: %{}},
+      %{at: ~U[2026-12-03 11:00:00Z], value: 0.33, max: 1.0, tags: %{}}
+    ]
+
+    assert LagrangeConsole.Figures.raised_spans(points, now) == [
+             [ms(points |> List.last() |> Map.fetch!(:at)), ms(now)]
+           ]
+  end
 end

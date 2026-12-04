@@ -1,0 +1,9 @@
+{# The kernel's and each registered extension's release environment lines in manifest order, then the product's template; a later line for a name wins (deployment/FR-279). #}
+{% set parts = [] %}
+{% for fragment in lagrange_release_env_fragments | default([]) %}
+{% set _ = parts.append(lookup('ansible.builtin.template', (lagrange_edge_roles_path | select('search', '/' ~ fragment.package ~ '/priv/ansible/roles/?$') | first) ~ '/../' ~ fragment.path)) %}
+{% endfor %}
+{% if lagrange_release_env_template | default('') %}
+{% set _ = parts.append(lookup('ansible.builtin.template', lagrange_release_env_template)) %}
+{% endif %}
+{{ parts | join('\n') | lagrange_env_last }}

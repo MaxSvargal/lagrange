@@ -1,7 +1,9 @@
 defmodule Lagrange.Engine.StartPlatformTest do
   @moduledoc "A product's suite starts through one call (`testing/FR-920`)."
   # Sync: app_env -- `Suite.prepare/2` writes the application's config
-  use Lagrange.Engine.Test.DataCase, async: false
+  use Lagrange.Engine.Test.DataCase,
+    async: false,
+    reason: "Suite.prepare/2 writes the application's config"
 
   alias Lagrange.Platform.Suite
   alias Lagrange.Platform.Test.FixtureProduct

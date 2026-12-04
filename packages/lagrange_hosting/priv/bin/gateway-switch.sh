@@ -6,7 +6,9 @@
 # (deployment/FR-344), so the wait lasts until the platform's database reads no sandbox
 # `starting` and the count is back, or ceil(N/3)*120+60 seconds for N sandboxes
 # (LAGRANGE_RELAUNCH_WINDOW overrides it). A failed probe stops and disables the unit, so the
-# platform launches sandboxes itself, and the deploy line records `degraded`. Any other
+# platform launches sandboxes itself, and the deploy line records `degraded`. With no
+# gateway running before, the serving release moves the sandboxes it launched itself to the
+# new gateway (deployment/FR-225), and fewer moved than it found records `degraded`. Any other
 # failure after `current` moves puts the previous gateway back and restarts it when it ran.
 # A gateway that does not speak the serving release's wire version is refused before
 # anything moves (deployment/FR-222/S3); LAGRANGE_GATEWAY_CLIENT names another release that
@@ -149,7 +151,12 @@ fi
 systemctl enable "$UNIT"
 trap - ERR
 if [ "$adopted" = 0 ]; then
-	say "$locked: up; the platform's $before sandboxes move to it at the next deploy"
+	if moved="$(gateway_adopt "$socket" 2>&1)"; then
+		say "$locked: up; $moved"
+	else
+		say "$locked: up; the platform's sandboxes did not all move to it: $moved"
+		echo degraded >"$DEPLOY_OUTCOME"
+	fi
 	exit 0
 fi
 window="${RELAUNCH_WINDOW:-$(((before + 2) / 3 * 120 + 60))}"

@@ -203,10 +203,21 @@ defmodule Lagrange.Storage.Filesystem do
   # ⚠️ `mkdir_p!` and a rescue, not `mkdir_p`: the bang form's message names the
   # path and the cause, which a bare `{:error, :eacces}` does not.
   defp create(path) do
-    File.mkdir_p!(path)
-    :ok
+    if Lagrange.Storage.Backend.remote?(path) do
+      remote_create(path)
+    else
+      File.mkdir_p!(path)
+      :ok
+    end
   rescue
     error in File.Error -> {:error, {:storage_unavailable, Exception.message(error)}}
+  end
+
+  defp remote_create(path) do
+    case Lagrange.Storage.Backend.mkdir_p(path) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:storage_unavailable, "#{path}: #{inspect(reason)}"}}
+    end
   end
 
   @doc """

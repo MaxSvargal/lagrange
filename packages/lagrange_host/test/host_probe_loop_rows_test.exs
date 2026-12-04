@@ -74,4 +74,43 @@ defmodule LagrangeHost.HostProbeLoopRowsTest do
              ]
     end
   end
+
+  describe "the nightly proof's row" do
+    test "a proof service on another mirror prints a fail row and the probe exits 1",
+         %{tmp_dir: dir} do
+      answer = ~S"""
+      case "$1 $2" in
+        "--user is-active") echo active ;;
+        "--user show")
+          echo LoadState=loaded
+          echo 'ExecStart={ path=/usr/local/bin/lagrange-green ; argv[]=/usr/local/bin/lagrange-green /tmp/x/mirror.git /usr/local/bin/lagrange-prepush lagrange ; ignore_errors=yes }'
+          echo
+          echo LoadState=loaded
+          echo 'Wants=lagrange-green-full.timer'
+          ;;
+      esac
+      """
+
+      root = setup_host(dir, answers: %{{"dev1", "systemctl"} => answer})
+      loop = Path.join(root, "ops/ansible/inventory/group_vars/all/loop.yml")
+
+      File.write!(
+        loop,
+        String.replace(File.read!(loop), "branch: develop}", "branch: develop, prepush: true}")
+      )
+
+      {out, result} = probe(dir, root, [])
+
+      assert out =~
+               ~r/^fail dev1:proof:lagrange .*\/tmp\/x\/mirror\.git.*\/srv\/git\/lagrange\.git/m,
+             out
+
+      assert {:error, _} = result
+      assert_received {:probe_exit, 1}
+
+      assert "dev1 systemctl --user show lagrange-green-full.service timers.target -p LoadState -p ExecStart -p Wants" in calls(
+               dir
+             )
+    end
+  end
 end

@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Decide do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Orchestrator}
+  alias Lagrange.Loop.{Causes, Inbox, Orchestrator}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -38,10 +38,13 @@ defmodule Lagrange.Loop.Decide do
   approval's), and `:effect`, a function of the decided target and the
   answer returning `:ok`, `{:ok, term}` or `{:error, text}` (default: an
   item closes, and a run's ask keeps its item open and decided for the
-  watch to deliver, `coding-loop/FR-461`, returning `:recorded`). A failed
+  watch to deliver, `coding-loop/FR-461`, marked `queued` until a delivery
+  unit takes it, `coding-loop/FR-553`, returning `:recorded`). A failed
   effect clears the decision; a run's item closes after any other effect.
   `{:ok, :decided, effect_result}`, `{:ok, :already_applied}` or
-  `{:error, text}`.
+  `{:error, text}`. An ask item named as `{:item, id}` decides its run
+  while the run waits, and once the run ended or is gone closes with the
+  reason, `{:ok, :closed, reason}` (`coding-loop/FR-737`).
 
   Of a cause, `:names` are the base's change names and the effect's result is
   a list of `{run, outcome}`, oldest run first: `:recorded`, `:gone` (the run
@@ -50,7 +53,10 @@ defmodule Lagrange.Loop.Decide do
   cause's ID under `"cause"`, which its delivery records.
   """
   @spec decide(Path.t(), target(), String.t(), keyword()) ::
-          {:ok, :decided, term()} | {:ok, :already_applied} | {:error, String.t()}
+          {:ok, :decided, term()}
+          | {:ok, :already_applied}
+          | {:ok, :closed, String.t()}
+          | {:error, String.t()}
   def decide(root, target, answer, opts \\ [])
 
   def decide(root, {:cause, id}, answer, opts) do
@@ -65,7 +71,17 @@ defmodule Lagrange.Loop.Decide do
     end
   end
 
-  def decide(root, target, answer, opts) do
+  def decide(root, {:item, id} = target, answer, opts) do
+    case ask_of(root, id) do
+      {:open, run} -> decide(root, {:run, run.id}, answer, opts)
+      {:ended, item, run} -> {:ok, :closed, Inbox.close_held(item, run)}
+      nil -> held_decide(root, target, answer, opts)
+    end
+  end
+
+  def decide(root, target, answer, opts), do: held_decide(root, target, answer, opts)
+
+  defp held_decide(root, target, answer, opts) do
     by = Orchestrator.by(opts)
     act = Map.put(by, :decision, answer)
 
@@ -165,6 +181,49 @@ defmodule Lagrange.Loop.Decide do
   @spec target(Path.t(), String.t()) :: target()
   def target(root, id), do: if(find_item(root, id), do: {:item, id}, else: {:run, id})
 
+  @doc """
+  The run `id` names in `root` (`coding-loop/FR-1628`): the one run whose id
+  starts with `id`, else the one waiting run of the loop whose id starts with
+  `id`, else of the change named `id`. Several waiting runs are refused with
+  their ids, none with what was looked up.
+  """
+  @spec run_for(Path.t(), String.t()) :: {:ok, struct()} | {:error, String.t()}
+  def run_for(root, id) do
+    case find_run(root, id) do
+      nil -> waiting_for(root, id)
+      run -> {:ok, run}
+    end
+  end
+
+  defp waiting_for(root, id) do
+    waiting =
+      TaskRun
+      |> Ash.Query.filter(repo_root == ^root and state == :waiting)
+      |> Ash.Query.sort(inserted_at: :asc)
+      |> Ash.read!()
+
+    of_loop =
+      if uuid_prefix?(id),
+        do: Enum.filter(waiting, &String.starts_with?(&1.loop_id, id)),
+        else: []
+
+    found = if of_loop == [], do: Enum.filter(waiting, &(&1.change == id)), else: of_loop
+
+    case found do
+      [run] ->
+        {:ok, run}
+
+      [] ->
+        {:error,
+         "no run #{id} in #{Path.basename(root)}, and no loop or change #{id} has a waiting run"}
+
+      runs ->
+        {:error,
+         "#{length(runs)} runs wait on #{id}; answer one of them by its run id: " <>
+           Enum.map_join(runs, ", ", &short(&1.id))}
+    end
+  end
+
   @doc "Clears the decision on `target` of `root`, as a failed effect does: the item waits again."
   @spec undecide(Path.t(), target()) :: :ok
   def undecide(root, target) do
@@ -188,11 +247,11 @@ defmodule Lagrange.Loop.Decide do
   end
 
   defp locked(root, {:run, id}, _opts) do
-    case find_run(root, id) do
-      nil ->
-        {:error, "no run #{id} in #{Path.basename(root)}"}
+    case run_for(root, id) do
+      {:error, reason} ->
+        {:error, reason}
 
-      run ->
+      {:ok, run} ->
         run = lock(TaskRun, run.id)
         target = "ask:" <> run.id
 
@@ -334,7 +393,10 @@ defmodule Lagrange.Loop.Decide do
     :ok
   end
 
-  defp default_effect(_root, {:run, _run, _item}, _answer, _opts), do: :recorded
+  defp default_effect(_root, {:run, _run, item}, _answer, _opts) do
+    Lagrange.Loop.Delivery.mark(item, "queued")
+    :recorded
+  end
 
   defp conflict(root, %{item: item}, by, command) do
     Ash.create!(
@@ -368,10 +430,26 @@ defmodule Lagrange.Loop.Decide do
   defp find_item(root, id) do
     if uuid_prefix?(id) do
       Item
-      |> Ash.Query.filter(repo_root == ^root and is_nil(target) and kind not in ^@notices)
+      |> Ash.Query.filter(
+        repo_root == ^root and (is_nil(target) or is_nil(closed_at)) and kind not in ^@notices
+      )
       |> Ash.Query.filter(fragment("?::text LIKE ? || '%'", id, ^id))
       |> Ash.read!()
       |> only()
+    end
+  end
+
+  # `coding-loop/FR-737`: an open ask item named by its id stands for its run, which
+  # takes the decision while it waits or runs; an ended or gone run closes the item.
+  defp ask_of(root, id) do
+    with %{target: "ask:" <> run_id, closed_at: nil} = item <- find_item(root, id) do
+      run = TaskRun |> Ash.Query.filter(id == ^run_id) |> Ash.read_one!()
+
+      if run && run.state in [:waiting, :running],
+        do: {:open, run},
+        else: {:ended, item, run}
+    else
+      _ -> nil
     end
   end
 

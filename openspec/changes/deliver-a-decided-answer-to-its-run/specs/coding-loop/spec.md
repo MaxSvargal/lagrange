@@ -72,10 +72,44 @@ commit the record before the landing prepush.
 
 ### Requirement: `coding-loop/FR-1544` - An empty repair is not a repair
 
-A repair turn whose commit changes no file SHALL count as a failed repair round, and the next
-round's ask SHALL name the empty commit.
+A landing repair turn (a repair of the landing's merge conflict, landing gate or review
+findings) whose commit changes no file SHALL count as a failed repair round, and the next
+round's ask SHALL name the empty commit. A repair of the finish gate keeps its own rule.
 
 #### Scenario: A repair commits nothing {#coding-loop/FR-1544/S1}
 
-- **WHEN** a repair turn ends with a commit that changes no file
+- **WHEN** a landing repair turn ends with a commit that changes no file
 - **THEN** the round is recorded as failed, and the next ask names the empty commit and the finding it left
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-012` — the machine's limits hold the next turn, never the current one
+
+`mix lagrange.loop limits` SHALL show and set the most coder turns that
+run at once on the machine. The loop SHALL start a coder turn only when
+the limit leaves room, and otherwise wait, marked in `status` with the
+limit that holds it. A limit SHALL never cut short a turn in progress.
+An unset limit SHALL show as none, not as a number. A loop's wait for a
+turn slot or a gate check's wait for a heavy-run slot (`testing/FR-935`)
+SHALL last at most 60 minutes. When a turn slot wait runs out the loop
+SHALL record the wait as a run event naming what held it, keep its
+branch, and exit with status 75, and its unit (`coding-loop/FR-262`)
+SHALL start it again from that branch. When a gate check's heavy-run
+wait runs out, the check's own run SHALL exit 75 as before, and the loop
+SHALL record the wait as a run event naming what held it, keep its
+branch and park `waiting` on the seat (`coding-loop/FR-1511`).
+
+#### Scenario: one turn at a time {#coding-loop/FR-012/S1}
+- **GIVEN** the limit of turns at once set to 1, and two loops on two changes
+- **WHEN** both have an open task
+- **THEN** one coder turn runs, the other loop's `status` names the turn limit, and its turn starts when the first turn ends
+
+#### Scenario: a turn in progress {#coding-loop/FR-012/S3}
+- **GIVEN** two coder turns running and the limit of turns at once set to 2
+- **WHEN** a person lowers the limit to 1
+- **THEN** both turns and their checks complete, and the next turn starts only when one turn is left running
+
+#### Scenario: a wait that runs out exits 75 {#coding-loop/FR-012/S4}
+- **GIVEN** a loop waiting for a turn slot, another for a heavy-run slot and another for a gate check, each held past the bound by a controlled clock
+- **WHEN** the bound runs out
+- **THEN** each records one event naming what held it and keeps its branch; the turn slot's loop and the heavy-run slot's run exit 75, and the gate check's loop parks `waiting` on `heavy_run` instead of exiting; a wait released before the bound continues the loop

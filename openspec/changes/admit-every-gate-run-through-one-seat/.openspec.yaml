@@ -6,3 +6,4 @@ depends_on: [declare-gatehouse-settings-in-one-schema, give-every-repository-one
 blast_radius: coupled
 stream: gates
 origin: agent
+priority: 4

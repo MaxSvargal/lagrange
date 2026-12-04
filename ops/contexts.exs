@@ -181,6 +181,7 @@
       Lagrange.Engine.RunFactsMove,
       Lagrange.Engine.RunStatus,
       Lagrange.Engine.RunWorkspace,
+      Lagrange.Engine.Runs,
       Lagrange.Engine.Runtime,
       Lagrange.Engine.Runtime.Watcher,
       Lagrange.Engine.StageRunner,

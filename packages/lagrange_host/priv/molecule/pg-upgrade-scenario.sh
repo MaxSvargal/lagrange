@@ -39,12 +39,17 @@ echo "$*" >>/tmp/provision.calls
 /opt/ansible/bin/ansible-playbook --check "$@" >>/tmp/provision.log 2>&1
 WRAP
 chmod +x /opt/host/pg-upgrade.sh /usr/local/bin/ansible-playbook
+mkdir -p /etc/lagrange
+printf %s '{"host":"box","contract":2,"tenants":{"demo":{"index":0},"shop":{"index":1,"slots":{"a":{},"b":{}}}}}' >/etc/lagrange/host.json
 export LAGRANGE_PLAYBOOK=/opt/demo/deployed/current/ops/ansible/site.yml
 [ -f "$LAGRANGE_PLAYBOOK" ] || { echo "no playbook at $LAGRANGE_PLAYBOOK in /release" >&2; exit 1; }
 
 rc=0
-/opt/host/pg-upgrade.sh || rc=$?
+check_out="$(/opt/host/pg-upgrade.sh 2>&1)" || rc=$?
+printf '%s\n' "$check_out"
+rm -f /etc/lagrange/host.json
 fact check_exit "$rc"
+fact restart_order "$(sed -n 's/^pg-upgrade: restart order: //p' <<<"$check_out")"
 fact check_clusters "$(clusters)"
 fact check_dumps "$(dumps | wc -l | tr -d ' ')"
 

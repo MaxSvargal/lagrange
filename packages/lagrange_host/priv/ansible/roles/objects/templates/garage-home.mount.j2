@@ -1,0 +1,17 @@
+# Managed by Ansible (role objects). Not in the repository.
+[Unit]
+Description=Garage's home on its encrypted volume
+{% if lagrange_objects_volume_unlock == 'auto' %}
+Requires=systemd-cryptsetup@{{ lagrange_objects_volume_name }}.service
+After=systemd-cryptsetup@{{ lagrange_objects_volume_name }}.service
+{% endif %}
+Before=garage.service
+
+[Mount]
+What={{ lagrange_objects_volume_mapper }}
+Where={{ lagrange_garage_home }}
+Type=ext4
+Options=noatime,nodev,nosuid,noexec
+
+[Install]
+WantedBy=multi-user.target

@@ -27,7 +27,7 @@
 
 ## 3. The preflight waits (`testing/FR-1253`)
 
-- [ ] 3.1 Write `testing/FR-1253/S1` and `S2` first in
+- [x] 3.1 Write `testing/FR-1253/S1` and `S2` first in
   `packages/lagrange_kernel/test/mix/tasks/lagrange_db_preflight_need_test.exs`
   with a stub probe, then add `--need` and `--deadline` to `mix
   lagrange.db.preflight`, by design D5. Verify: the file passes, and the

@@ -61,6 +61,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       |> LagrangeGen.PageData.ensure_records(operation)
       |> serve(base, dir, operation)
       |> LagrangeGen.create_module(
+        LagrangeGen.Forms.style_module(web),
+        LagrangeGen.Forms.style(web)
+      )
+      |> LagrangeGen.create_module(
         LagrangeGen.Forms.module(web, operation),
         LagrangeGen.Forms.component(web, base, operation)
       )

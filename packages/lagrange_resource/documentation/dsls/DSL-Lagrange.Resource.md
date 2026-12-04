@@ -95,7 +95,9 @@ end
 ## tenant_content
 States that this resource's rows are an organization's content: the column
 that holds the organization, and either that the offboarding removal
-deletes the rows or why they are kept. A resource with no section is not
+deletes the rows, why they are kept, or that the product offboards them.
+Declaring it commits the resource to the platform's export and removal
+unless it says `offboarding :product`. A resource with no section is not
 tenant content.
 
 
@@ -135,6 +137,15 @@ end
 
 ```
 
+```
+tenant_content do
+  key :tenant_id
+  offboarding :product
+  offboarding_reason "the product's lifecycle participant removes and exports these rows"
+end
+
+```
+
 
 
 
@@ -149,6 +160,8 @@ end
 | [`unowned_rows`](#tenant_content-unowned_rows){: #tenant_content-unowned_rows } | `String.t` |  | Why some rows hold no organization (the key stays nullable): platform rows the removal never reaches. |
 | [`export`](#tenant_content-export){: #tenant_content-export } | `boolean` | `true` | Whether the organization's export carries these rows (`tenancy/FR-033`). `false` needs `export_reason`, which the export's manifest records. |
 | [`export_reason`](#tenant_content-export_reason){: #tenant_content-export_reason } | `String.t` |  | Why the export leaves these rows out. |
+| [`offboarding`](#tenant_content-offboarding){: #tenant_content-offboarding } | `:platform \| :product` | `:platform` | Who offboards these rows (`tenancy/FR-035`). `:product` leaves them out of the platform's export and removal; the product's own lifecycle participant removes them. It needs `offboarding_reason` and sits beside none of `kept`, `removed_with`, `export` or `export_reason`. |
+| [`offboarding_reason`](#tenant_content-offboarding_reason){: #tenant_content-offboarding_reason } | `String.t` |  | Why the product, not the platform, offboards these rows. |
 
 
 
@@ -302,6 +315,110 @@ The action edits a run's output; its size is measured.
 ### Introspection
 
 Target: `Lagrange.Resource.Objectives.EditOfRun`
+
+
+
+
+## record_reference
+References by role to records of the kinds a registry knows.
+
+### Nested DSLs
+ * [reference](#record_reference-reference)
+ * [kind_reference](#record_reference-kind_reference)
+
+
+### Examples
+```
+record_reference do
+  registry(MyApp.References)
+  reference(:owner)
+  kind_reference(:subject)
+end
+
+```
+
+
+
+
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`registry`](#record_reference-registry){: #record_reference-registry } | `atom` |  | The `Lagrange.Resource.Reference.Registry` module that lists the kinds. |
+
+
+
+### record_reference.reference
+```elixir
+reference role
+```
+
+
+Adds `<role>_type` and `<role>_id` and an index over the pair.
+
+
+
+### Examples
+```
+reference(:owner)
+```
+
+```
+reference(:target, id_type: :string)
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`role`](#record_reference-reference-role){: #record_reference-reference-role .spark-required} | `atom` |  | The prefix of the two attributes. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`id_type`](#record_reference-reference-id_type){: #record_reference-reference-id_type } | `:uuid \| :string` | `:uuid` | The type of `<role>_id`: `:string` for a target keyed by a string. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Resource.RecordReference.Record`
+
+### record_reference.kind_reference
+```elixir
+kind_reference role
+```
+
+
+Adds `<role>_kind` alone.
+
+
+
+### Examples
+```
+kind_reference(:subject)
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`role`](#record_reference-kind_reference-role){: #record_reference-kind_reference-role .spark-required} | `atom` |  | The prefix of the attribute. |
+
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Resource.RecordReference.Kind`
 
 
 

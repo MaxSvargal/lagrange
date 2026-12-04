@@ -89,9 +89,11 @@ defmodule Lagrange.Hosting.Provision do
   for both, so the allowlist, the uid check and the port and image a rebuilt
   sandbox gets cannot drift from a fresh one's.
 
-  The workspace is derived here, once; the saga passes the path its
-  `:record` step already derived to `provision_compute/4` instead, because
-  deriving it creates the directory.
+  The workspace is derived here; the saga passes the path its `:record` step
+  already derived to `provision_compute/4` instead. It is created after
+  placement, where placement put its home (`Spec.ensure_workspace/2`). A
+  workspace that cannot be created is logged and the sandbox opens without
+  it, as one with no storage root does.
   """
   @spec provision_compute(map(), String.t(), String.t() | nil) ::
           {:ok, %{mechanism: module(), sandbox: ExSandbox.Sandbox.t()}} | {:error, term()}
@@ -137,9 +139,25 @@ defmodule Lagrange.Hosting.Provision do
       }
 
       with {:ok, placed} <- Lagrange.Hosting.Beam.Placements.place(mechanism, sandbox),
-           {:ok, provisioned} <- provision_placed(mechanism, placed) do
+           {:ok, provisioned} <-
+             provision_placed(mechanism, with_workspace(placed, Map.fetch!(environment, :id))) do
         {:ok, %{mechanism: mechanism, sandbox: provisioned}}
       end
+    end
+  end
+
+  defp with_workspace(sandbox, environment_id) do
+    case Spec.ensure_workspace(sandbox, environment_id) do
+      {:ok, sandbox} ->
+        sandbox
+
+      {:error, reason} ->
+        Logger.warning(
+          "sandbox #{sandbox.id}: opens without its workspace #{sandbox.workspace_path}: " <>
+            inspect(reason)
+        )
+
+        %{sandbox | workspace_path: nil}
     end
   end
 

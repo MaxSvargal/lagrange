@@ -2,6 +2,7 @@
 [Unit]
 Description=Garage object store (loopback only)
 After=network.target
+RequiresMountsFor={{ lagrange_garage_home }}
 
 [Service]
 User=garage

@@ -75,6 +75,7 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     workspace_path = Keyword.get(opts, :workspace_path)
     home = prepare_agent_home!(storage_path, workspace_path || storage_path)
     write_home_files!(home, Keyword.get(opts, :home_files, []))
+    if Keyword.get(opts, :egress), do: sweep_bridge_dirs(System.tmp_dir())
 
     {command, args} =
       confine(command, args, storage_path, workspace_path, Keyword.get(opts, :egress))
@@ -177,14 +178,39 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
     :ok
   end
 
-  # ⚠️ The CLI's slug for a working directory (separators become dashes), taken
-  # from the child's `:cd`, never the BEAM's own cwd.
+  # ⚠️ The CLI's project slug of the child's `:cd`, never the BEAM's cwd: non-alphanumerics
+  # become dashes; past 200 it is cut and suffixed with the base-36 of the path's string hash.
   defp seed_memory!(home, cwd) do
-    slug = String.replace(cwd, ~r"[/.]", "-")
-    memory = Path.join([home, ".claude", "projects", slug, "memory"])
+    memory = Path.join([home, ".claude", "projects", project_slug(cwd), "memory"])
 
     File.mkdir_p!(memory)
     File.write!(Path.join(memory, "MEMORY.md"), "")
+  end
+
+  @slug_limit 200
+
+  defp project_slug(cwd) do
+    units =
+      for <<unit::16 <- :unicode.characters_to_binary(cwd, :utf8, {:utf16, :big})>>, do: unit
+
+    slug = for unit <- units, into: "", do: if(alnum?(unit), do: <<unit>>, else: "-")
+
+    if byte_size(slug) <= @slug_limit,
+      do: slug,
+      else: binary_part(slug, 0, @slug_limit) <> "-" <> string_hash(units)
+  end
+
+  defp alnum?(unit), do: unit in ?a..?z or unit in ?A..?Z or unit in ?0..?9
+
+  defp string_hash(units) do
+    units
+    |> Enum.reduce(0, fn unit, hash ->
+      <<signed::signed-32>> = <<hash * 31 + unit::32>>
+      signed
+    end)
+    |> abs()
+    |> Integer.to_string(36)
+    |> String.downcase()
   end
 
   # ⚠️ `:storage_path` is required and its absence raises: without it the launch
@@ -413,6 +439,34 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
   def egress_opts(nil), do: []
   def egress_opts(egress), do: [egress: egress]
 
+  # A bridge shell killed by SIGTERM skips its EXIT trap, so a cancelled narrowed
+  # launch leaves its empty socket directory. A live bridge has its socket in
+  # the directory within 2 s of making it; past this age an empty one has none.
+  @stale_bridge_dir_seconds 60
+
+  @doc """
+  Removes each empty `ex_sandbox-*` directory under `tmp_dir` older than a
+  minute: what cancelled narrowed launches left. A non-empty one, a recent one
+  or one this account may not remove is kept.
+  """
+  @spec sweep_bridge_dirs(String.t() | nil, integer()) :: :ok
+  def sweep_bridge_dirs(tmp_dir, now \\ System.os_time(:second))
+  def sweep_bridge_dirs(nil, _now), do: :ok
+
+  def sweep_bridge_dirs(tmp_dir, now) do
+    cutoff = now - @stale_bridge_dir_seconds
+
+    for dir <- Path.wildcard(Path.join(tmp_dir, "ex_sandbox-*")),
+        match?(
+          {:ok, %File.Stat{type: :directory, mtime: mtime}} when mtime < cutoff,
+          File.lstat(dir, time: :posix)
+        ) do
+      File.rmdir(dir)
+    end
+
+    :ok
+  end
+
   # ⚠️ The command is already resolved and absolute here, so `exec "$@"` does no
   # PATH lookup the child's environment could influence.
   defp stdin_source(opts) do
@@ -636,11 +690,20 @@ defmodule Lagrange.ModelAccess.Cli.Launch do
         "descendant reaping requires cgroups and this host has none " <>
           "(`cleanup_all_children()` runs only with a cgroup path, muontrap.c). " <>
           "The wrapper signals its child's process group, so the child and " <>
-          "everything it left in that group are reaped, but a process that " <>
-          "started a session or group of its own (`setsid`, a daemon) survives " <>
-          "cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
-          "rather than a backstop (FR-011, R18)"
+          "everything it left in that group are reaped. " <> leaver_gap(:os.type())
     }
+  end
+
+  defp leaver_gap({:unix, :linux}) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "is adopted by the wrapper, a child subreaper, and reaped on cancellation; " <>
+      "one that outlives a child which exited on its own is not swept (FR-011, R18)"
+  end
+
+  defp leaver_gap(_os) do
+    "A process that started a session or group of its own (`setsid`, a daemon) " <>
+      "survives cancellation, so the harness's own SIGTERM teardown is load-bearing " <>
+      "rather than a backstop (FR-011, R18)"
   end
 
   @doc """

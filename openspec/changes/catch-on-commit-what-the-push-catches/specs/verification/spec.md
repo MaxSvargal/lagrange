@@ -49,7 +49,7 @@ findings and the `reported:` rule of the step as they are.
 #### Scenario: a builder word in a package test {#verification/FR-1048/S1}
 - **GIVEN** a diff that adds a test to `packages/lagrange_engine` holding a word the `:vocabulary` check refuses
 - **WHEN** `mix gatehouse.run precommit` runs
-- **THEN** the `package_tests` step fails naming the file, the line and `vocabulary`
+- **THEN** the `package_tests` step reports a finding naming the file and `vocabulary`, under the step's `reported:` rule
 
 #### Scenario: no check is left to the suite {#verification/FR-1048/S2}
 - **WHEN** the step runs over a fixture package that breaks each check of `Ops.PackageTests.checks/0` once

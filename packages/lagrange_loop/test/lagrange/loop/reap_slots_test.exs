@@ -15,6 +15,7 @@ defmodule Lagrange.Loop.ReapSlotsTest do
     {:ok, root: root, pool: HostProfile.pool(HostProfile.load!(root))}
   end
 
+  # A loop in the pool's slot, whose taking process is gone: no hold file.
   defp loop_in_slot!(root, pool) do
     loop =
       Ash.create!(
@@ -25,6 +26,7 @@ defmodule Lagrange.Loop.ReapSlotsTest do
 
     branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
     {:ok, slot} = Slot.take(pool, loop.id)
+    File.rm!(slot <> ".hold")
     :ok = Slot.switch(root, slot, {:create, branch, "main"})
     write!(slot, "lib/c.ex", "c")
     git!(slot, ["add", "-A"])

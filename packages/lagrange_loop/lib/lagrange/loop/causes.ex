@@ -104,7 +104,7 @@ defmodule Lagrange.Loop.Causes do
 
   @doc """
   The shape every ask naming the same harness cause past its retries shares,
-  whatever its log and output (`coding-loop/FR-1935`); `nil` for any other ask.
+  whatever its log and output (`coding-loop/FR-1943`); `nil` for any other ask.
   """
   @spec cause_shape(String.t() | nil) :: String.t() | nil
   def cause_shape(ask) when is_binary(ask) do

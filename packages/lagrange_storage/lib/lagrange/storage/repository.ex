@@ -158,7 +158,7 @@ defmodule Lagrange.Storage.Repository do
     with {:ok, storage_root} <- storage_root(),
          expanded = Path.expand(root),
          :ok <- Confinement.check_all(storage_root, [expanded]),
-         true <- File.dir?(expanded) do
+         true <- Lagrange.Storage.Backend.dir?(expanded) do
       {:ok, expanded}
     else
       false -> {:error, {:not_a_directory, Path.expand(root)}}
@@ -173,19 +173,26 @@ defmodule Lagrange.Storage.Repository do
     end
   end
 
+  # The workspace's home runs it (`sandbox/FR-1559`): `run_git/3` here or on its gateway.
+  @doc false
+  def git(root, args, env \\ []) do
+    case Lagrange.Storage.Backend.git(root, args, @confining_env ++ env) do
+      {output, 0} -> {:ok, output}
+      {:error, _reason} = error -> error
+      {output, status} -> {:error, {:git_failed, %{args: args, status: status, output: output}}}
+    end
+  end
+
   # ⚠️ An override replaces its `@confining_env` entry rather than being
   # appended: `System.cmd/3` does not define which duplicate wins.
   @doc false
-  def git(root, args, env \\ []) do
+  def run_git(root, args, env) do
     environment =
-      Enum.reduce(@confining_env ++ env, Lagrange.Env.child(), fn {name, value}, acc ->
+      Enum.reduce(env, Lagrange.Env.child(), fn {name, value}, acc ->
         List.keystore(acc, name, 0, {name, value})
       end)
 
-    case System.cmd("git", args, cd: root, env: environment, stderr_to_stdout: true) do
-      {output, 0} -> {:ok, output}
-      {output, status} -> {:error, {:git_failed, %{args: args, status: status, output: output}}}
-    end
+    System.cmd("git", args, cd: root, env: environment, stderr_to_stdout: true)
   end
 
   defdelegate available?(), to: Availability

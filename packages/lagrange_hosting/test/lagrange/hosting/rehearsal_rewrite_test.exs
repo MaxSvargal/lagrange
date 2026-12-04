@@ -1,7 +1,7 @@
 defmodule Lagrange.Hosting.RehearsalRewriteTest do
   @moduledoc "Hosting's credentials are re-encrypted in the rehearsal export (`platform/FR-229`)."
   # Sync: app_env -- the credential key is app env.
-  use Lagrange.Platform.DataCase, async: false
+  use Lagrange.Platform.DataCase, async: false, reason: "the credential key is app env"
 
   import LagrangeTestKit.State, only: [global_config: 2]
 

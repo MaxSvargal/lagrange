@@ -3,21 +3,11 @@
 # `pipelines` and `event_sinks` (engine) and `participants` (tenancy) hold what were config keys (platform/FR-102).
 # `role`, `provisioner_role`, `database` and `test_database` (names) declare a departure from a derived name (platform/FR-084).
 # `subject` and `reason` (departures) record a shape a product keeps and why (platform/FR-093).
+data lib/lagrange/dotenv.ex Code.eval_file
 data lib/lagrange/platform_migrations.ex Code.eval_file
-dead Lagrange.Accounts.LocalIdentity.establish!/1
 dead Lagrange.ChallengeToken.matches?/2
 dead Lagrange.ChallengeToken.mint/0
-dead Lagrange.Metering.Denomination.default/0
-dead Lagrange.Metering.Denomination.supported/0
-dead Lagrange.Metering.Denomination.supported?/1
-dead Lagrange.Operators.OwnActs.passkey_regressed/1
-dead Lagrange.Operators.Totp.verify/4
 dead Lagrange.Passkeys.Strategy.transform/2
-dead Lagrange.Platform.Migrations.splits/0
-dead Lagrange.Platform.Supervisor.start_link/1
-dead Lagrange.Tenancy.Purge.kept/0
-dead Lagrange.Tenancy.Purge.unowned/0
-dead Lagrange.Tenancy.Workers.BackfillContentKey.tables/0
 option authority
 option challenge_resource
 option event_sinks
@@ -28,7 +18,6 @@ option urgent?
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
 test-only Lagrange.Accounts.IdentityMail.deliver_now/1
 test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
-test-only Lagrange.Product.Wiring.findings/1
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
 test-only Lagrange.Webhooks.Signature.verify/4

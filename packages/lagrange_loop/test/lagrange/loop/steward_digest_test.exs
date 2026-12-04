@@ -7,17 +7,32 @@ defmodule Lagrange.Loop.StewardDigestTest do
   import Lagrange.Loop.Test.StewardCase
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Steward.Digest
+  alias Lagrange.Loop.Steward.{Digest, Drafts}
 
   @now ~U[2026-11-14 10:00:00Z]
   @approve_all [id: "approve-drafts", action: :approve, repo: "product", trigger: [row: "draft"]]
 
   setup %{dir: dir}, do: {:ok, steward_setup(dir)}
 
-  # A draft change `name` in the fixture repository's main.
+  # A draft change `name` in the fixture repository's main; the id of its `draft` row.
   defp draft!(ctx, name, level, app, capability) do
     dir = "openspec/changes/#{name}"
-    write!(ctx.root, "#{dir}/.openspec.yaml", "schema: lagrange\nlevel: #{level}\n")
+
+    write!(
+      ctx.root,
+      "#{dir}/.openspec.yaml",
+      "schema: lagrange\nstatus: draft\nlevel: #{level}\nblast_radius: contained\n"
+    )
+
+    write!(ctx.root, "#{dir}/proposal.md", "## Why\n\n#{name}\n\n## What Changes\n\n- #{name}\n")
+
+    write!(
+      ctx.root,
+      "#{dir}/design.md",
+      "## Context\n\nA fixture.\n\n## Open Questions\n\nNone.\n"
+    )
+
+    write!(ctx.root, "#{dir}/tasks.md", "## 1. Work\n\n- [ ] 1.1 Do it {tokens: 1000}\n")
 
     write!(ctx.root, "#{dir}/contract.yaml", """
     status: draft
@@ -28,10 +43,21 @@ defmodule Lagrange.Loop.StewardDigestTest do
         app: #{app}
     """)
 
-    write!(ctx.root, "#{dir}/specs/#{capability}/spec.md", "## ADDED Requirements\n")
+    write!(ctx.root, "#{dir}/specs/#{capability}/spec.md", """
+    ## ADDED Requirements
+
+    ### Requirement: `#{capability}/FR-1` - #{name}
+
+    The loop SHALL #{String.replace(name, "-", " ")}.
+
+    #### Scenario: it holds {##{capability}/FR-1/S1}
+    - **WHEN** the loop runs
+    - **THEN** it holds
+    """)
+
     git!(ctx.root, ["add", "-A"])
     git!(ctx.root, ["commit", "-q", "-m", "draft #{name}"])
-    row!(ctx, %{"row" => "draft", "id" => "draft:#{name}:r1", "change" => name})
+    Enum.find_value(Drafts.rows(ctx.root, "product"), &(&1["change"] == name && &1["id"]))
   end
 
   @tag scenario: "coding-loop/FR-368/S1"

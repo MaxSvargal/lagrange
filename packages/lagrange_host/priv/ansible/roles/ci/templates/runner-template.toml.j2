@@ -1,0 +1,4 @@
+# Managed by Ansible (role ci). The job environment `gitlab-runner register --template-config` merges in (deployment/FR-280).
+[[runners]]
+  environment = {{ lagrange_ci_job_environment | to_json }}
+  pre_build_script = '{{ lagrange_ci_pre_build_script }}'

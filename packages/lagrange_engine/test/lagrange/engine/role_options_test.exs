@@ -9,7 +9,7 @@ defmodule Lagrange.Engine.RoleOptionsTest do
 
   @tag scenario: "engine/FR-472/S4"
   test "a list off the number its ceiling records is reported, never failed" do
-    ceiling = @ceiling |> File.read!() |> String.trim() |> String.to_integer()
+    {ceiling, _} = @ceiling |> File.read!() |> Integer.parse()
 
     with {:error, message} <- RoleOptions.within_ceiling(ceiling),
          do: IO.puts("reported: " <> message)

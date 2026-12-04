@@ -114,6 +114,6 @@ defmodule Mix.Tasks.Lagrange.DoctorTest do
              Enum.filter(Lagrange.Platform.Application.diagnose(), &(&1.check =~ "Port"))
 
     assert Application.get_env(:doctor_matches_boot_app, Port)[:port] == :stub
-    assert Lagrange.Platform.Application.verify!() == :ok
+    assert Lagrange.Platform.Application.check_boot!() == :ok
   end
 end

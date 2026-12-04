@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Gc do
 
   alias Lagrange.Loop.{Git, Slot, Watch, Worktree}
   require Ash.Query
+  require Logger
 
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
@@ -19,11 +20,15 @@ defmodule Lagrange.Loop.Gc do
 
   @doc """
   What `gc` would do in `root` against the local branch `base`:
-  `{:worktree, path}`, `{:branch, name}`, `{:interrupted, loop_id}`,
+  `{:worktree, path}`, `{:branch, name}`, `{:attic, name, commits}` before
+  the branch of a name holding commits the base lacks (`coding-loop/FR-510`),
+  `{:kept_branch, name, path}` for a branch checked out in a worktree gc
+  keeps (`coding-loop/FR-511`), `{:interrupted, loop_id}`,
   `{:parked, run, loop_id, ask}`, the ask's first line, `{:unclean, path}`
   for a worktree with uncommitted changes, and, with `slots:` (the pool
-  directory), `{:slot, path, base}` for each slot whose holder has ended,
-  parked or not, or is unknown. Worktrees come from git, not from the store
+  directory), `{:slot, path, base, owner}` for each slot whose holder has ended,
+  parked or not, or is unknown, and whose taker's process is gone
+  (`Slot.live?/1`). Worktrees come from git, not from the store
   (`coding-loop/FR-352`): the store says which are in use. `worktrees:
   false` leaves them out.
   """
@@ -59,21 +64,32 @@ defmodule Lagrange.Loop.Gc do
 
     # A loop that ended holds no slot, parked or not: `return_slot/3` keeps a
     # parked run's changes first (`coding-loop/FR-587`). A parked loop whose run
-    # an answer resumed holds the slot the answer took until its turn ends.
+    # an answer resumed holds the slot the answer took until its turn ends, and
+    # a slot whose taker lives is held from its take (`coding-loop/FR-836`).
     holders =
       MapSet.new(for l <- kept ++ interrupted, is_nil(l.outcome) or answering?(l), do: l.id)
 
     slots =
       for {path, owner} <- Slot.held(opts[:slots]),
           not MapSet.member?(holders, owner),
-          do: {:slot, path, base}
+          not Slot.live?(path),
+          do: {:slot, path, base, owner}
+
+    leaving =
+      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _} <- slots, do: p))
+
+    checked =
+      Map.new(
+        for {path, b} <- git_worktrees(root), b, not MapSet.member?(leaving, path), do: {b, path}
+      )
 
     gone =
       for b <- Enum.uniq(branches ++ removed),
           not MapSet.member?(keep, b),
           b in removed or b in Enum.flat_map(ended, &own_branches/1) or
             merged_loop_branch?(root, b, base),
-          do: {:branch, b}
+          a <- branch_actions(root, b, base, checked),
+          do: a
 
     held =
       for l <- kept, run <- Map.get(parked, l.id, []) do
@@ -203,11 +219,16 @@ defmodule Lagrange.Loop.Gc do
   own account cannot remove are listed: each one owned by an account of
   `accounts:` is removed as that account through `lagrange-as`, never
   `sudo rm`; a file of any other owner, or a failed removal, keeps the
-  worktree whole (`coding-loop/FR-352`). Returns `%{done: actions,
-  failed: [{worktree, [{file, owner}]}]}`. Options (the `:gc_removal` application env wins, for tests): `:accounts`, `:helper`, `:sudo` (`nil` runs
+  worktree whole (`coding-loop/FR-352`). A branch whose attic write failed
+  stays. Returns `%{done: actions, failed: [{worktree, [{file, owner}]}],
+  errors: [{branch_action, git_first_line}]}`. Options (the `:gc_removal` application env wins, for tests): `:accounts`, `:helper`, `:sudo` (`nil` runs
   the helper directly) and `:owner_of` (a path's owner name).
   """
-  @spec apply(Path.t(), [tuple()], keyword()) :: %{done: [tuple()], failed: [tuple()]}
+  @spec apply(Path.t(), [tuple()], keyword()) :: %{
+          done: [tuple()],
+          failed: [tuple()],
+          errors: [tuple()]
+        }
   def apply(root, actions, opts \\ []) do
     cfg = Keyword.merge(opts, Application.get_env(:lagrange_loop, :gc_removal, []))
 
@@ -227,17 +248,37 @@ defmodule Lagrange.Loop.Gc do
     done_trees =
       for {a, :ok} <- results, elem(a, 1) not in failed_paths, do: a
 
-    for {:slot, path, base} <- actions, do: return_slot(root, path, base)
+    done_slots =
+      for {:slot, path, base, owner} = a <- actions,
+          return_slot(root, path, base, owner) == :ok,
+          do: a
 
-    done_branches =
-      for {:branch, b} = a <- actions, match?({:ok, _}, Git.run(root, ["branch", "-D", b])), do: a
+    attics = for {:attic, b, _} = a <- actions, do: {a, b, keep_branch(root, b)}
+    unkept = for {_, b, {:error, line}} <- attics, into: %{}, do: {b, line}
+
+    branches =
+      for {:branch, b} = a <- actions do
+        case Map.fetch(unkept, b) do
+          {:ok, line} -> {a, {:error, "attic not written: " <> line}}
+          :error -> {a, delete_branch(root, b)}
+        end
+      end
 
     Git.run(root, ["worktree", "prune"])
 
     done =
-      done_trees ++ done_branches ++ for({:slot, _, _} = a <- actions, do: a)
+      done_trees ++
+        for({a, _, :ok} <- attics, do: a) ++
+        for({a, :ok} <- branches, do: a) ++ done_slots
 
-    %{done: done, failed: failed}
+    %{done: done, failed: failed, errors: for({a, {:error, line}} <- branches, do: {a, line})}
+  end
+
+  defp delete_branch(root, b) do
+    case Git.run(root, ["branch", "-D", b]) do
+      {:ok, _} -> :ok
+      {:error, {_, out}} -> {:error, first_line(out)}
+    end
   end
 
   # Writes the worktree's uncommitted changes, untracked files included, as a
@@ -288,20 +329,67 @@ defmodule Lagrange.Loop.Gc do
 
   @doc false
   @spec remove_worktree(Path.t(), Path.t(), keyword()) :: :ok | {:error, [{Path.t(), String.t()}]}
-  def remove_worktree(root, path, cfg), do: Gatehouse.WorktreeRemoval.remove(root, path, cfg)
+  def remove_worktree(root, path, cfg), do: Lagrange.Loop.PoolFiles.remove(root, path, cfg)
 
   @doc """
-  Returns the slot at `path` to its pool, detached at `base`
-  (`coding-loop/FR-587`). When its owner loop has a parked run, the slot's
+  Returns the slot at `path` to its pool for the loop `loop_id`, detached at
+  `base` (`coding-loop/FR-587`), only while its owner file names that loop
+  (`coding-loop/FR-835`): the owner is read and the slot returned under the
+  pool's take lock, so a take cannot fall between them. Another owner, or
+  none, leaves the slot as it is, records `slot_return_refused` and gives
+  `:refused`. When the owner loop has a parked run, the slot's
   uncommitted changes are kept first: under the run's kept ref while git has
   none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
   wrote is never moved. A `slot_returned` event then names the slot, the run
-  and the ref. Its branches and kept refs remain.
+  and the ref. Its branches and kept refs remain. With `locked: true` the
+  caller already holds the take lock (a take's `:reclaim`).
   """
-  @spec return_slot(Path.t(), Path.t(), String.t()) :: :ok
-  def return_slot(root, path, base) do
-    owner = Slot.owner(path)
-    run = owner && root |> parked_runs() |> Map.get(owner, []) |> List.first()
+  @spec return_slot(Path.t(), Path.t(), String.t(), String.t() | nil, keyword()) ::
+          :ok | :refused
+  def return_slot(root, path, base, loop_id, opts \\ []) do
+    if opts[:locked] do
+      return_owned(root, path, base, loop_id)
+    else
+      case Slot.locked(path, fn -> return_owned(root, path, base, loop_id) end) do
+        {:error, :busy} ->
+          Logger.warning("slot #{path} not returned for #{loop_id}: its pool's take lock is busy")
+          :refused
+
+        returned ->
+          returned
+      end
+    end
+  end
+
+  defp return_owned(root, path, base, loop_id) do
+    case Slot.owner(path) do
+      ^loop_id when is_binary(loop_id) -> return_held(root, path, base, loop_id)
+      owner -> refuse_return(root, path, loop_id, owner)
+    end
+  end
+
+  defp refuse_return(root, path, loop_id, owner) do
+    Logger.warning("slot #{path} not returned for #{loop_id}: its owner is #{inspect(owner)}")
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: if(uuid?(loop_id), do: loop_id),
+        repo_root: root,
+        kind: "slot_return_refused",
+        data: %{"slot" => path, "by" => loop_id, "owner" => owner}
+      },
+      action: :record
+    )
+
+    :refused
+  end
+
+  defp uuid?(id) when is_binary(id), do: match?({:ok, _}, Ash.Type.UUID.cast_input(id, []))
+  defp uuid?(_id), do: false
+
+  defp return_held(root, path, base, owner) do
+    run = root |> parked_runs() |> Map.get(owner, []) |> List.first()
 
     if run do
       ref = run.ref || "refs/loop/#{String.slice(run.id, 0, 8)}/#{run.task}"
@@ -340,10 +428,6 @@ defmodule Lagrange.Loop.Gc do
       ref
     end
   end
-
-  @doc "Whether a task run of the loop `loop_id` waits on an ask or stalled (`coding-loop/FR-374`)."
-  @spec parked?(Path.t(), String.t()) :: boolean()
-  def parked?(root, loop_id), do: Map.has_key?(parked_runs(root), loop_id)
 
   @doc """
   Whether the loop `owner` holds its slot no more (`coding-loop/FR-1505`):
@@ -393,7 +477,7 @@ defmodule Lagrange.Loop.Gc do
   defp sort(loops, parked) do
     Enum.reduce(loops, {[], [], []}, fn l, {kept, ended, interrupted} ->
       cond do
-        l.outcome in @parked or Map.has_key?(parked, l.id) -> {[l | kept], ended, interrupted}
+        Map.has_key?(parked, l.id) or answering?(l) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) and alive?(l.owner) -> {[l | kept], ended, interrupted}
         is_nil(l.outcome) -> {kept, ended, [l | interrupted]}
         true -> {kept, [l | ended], interrupted}
@@ -449,4 +533,46 @@ defmodule Lagrange.Loop.Gc do
     String.starts_with?(branch, "loop/") and
       match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", branch, base]))
   end
+
+  # `coding-loop/FR-511`: a branch checked out in a worktree gc keeps stays,
+  # listed. `coding-loop/FR-510`: a branch holding commits the base lacks is
+  # kept under `refs/loop-attic/<branch>` before it goes.
+  defp branch_actions(root, b, base, checked) do
+    case Map.fetch(checked, b) do
+      {:ok, path} ->
+        [{:kept_branch, b, path}]
+
+      :error ->
+        case Git.run(root, ["rev-list", "--count", "#{base}..refs/heads/#{b}"]) do
+          {:ok, n} when n not in ["", "0"] -> [{:attic, b, String.to_integer(n)}, {:branch, b}]
+          _ -> [{:branch, b}]
+        end
+    end
+  end
+
+  # The attic ref of a branch about to go: written when absent, kept when it
+  # already holds the head, never moved off another commit.
+  defp keep_branch(root, b) do
+    ref = "refs/loop-attic/" <> b
+
+    with {:ok, head} <- Git.run(root, ["rev-parse", "--verify", "-q", "refs/heads/#{b}"]) do
+      case Git.run(root, ["rev-parse", "--verify", "-q", ref]) do
+        {:ok, _} ->
+          case Git.run(root, ["merge-base", "--is-ancestor", head, ref]) do
+            {:ok, _} -> :ok
+            _ -> {:error, "#{ref} holds another commit"}
+          end
+
+        _ ->
+          case Git.run(root, ["update-ref", ref, head, ""]) do
+            {:ok, _} -> :ok
+            {:error, {_, out}} -> {:error, first_line(out)}
+          end
+      end
+    else
+      {:error, {_, out}} -> {:error, first_line(out)}
+    end
+  end
+
+  defp first_line(out), do: out |> to_string() |> String.trim() |> String.split("\n") |> hd()
 end

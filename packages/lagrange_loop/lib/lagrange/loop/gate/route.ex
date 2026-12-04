@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.Gate.Route do
   the kind from its seat history, else from its passed gate runs, for the
   route line. A heavy kind (`prepush`, `coding-loop/FR-729`) counts the local
   heavy queue ahead of it, as the queue's admission does. No seats
-  (`GATEHOUSE_LOCAL_ONLY=1` among them) is local with no line.
+  (`GATEHOUSE_LOCAL_ONLY=1` among them) is local with no line. A refused
+  run compares the load per core here and on the seat (`coding-loop/FR-1503`).
   """
   @moduledoc tier: :internal
 
@@ -28,6 +29,41 @@ defmodule Lagrange.Loop.Gate.Route do
         remotes = for seat <- seats, do: {seat, Remote.report(seat)}
         Gatehouse.HeavyRun.Route.decide(kind, local, ahead(kind, local), remotes)
     end
+  end
+
+  @doc """
+  The five-minute load per core here and on `seat`, `{here, there}`, when
+  this host is the busier of the two (`coding-loop/FR-1503`), else nil.
+  """
+  @spec busier_here(Path.t(), Remote.seat()) :: {float(), float()} | nil
+  def busier_here(dir, seat) do
+    with here when is_number(here) <- per_core(Seat.report(dir)),
+         {:ok, report} <- Remote.report(seat),
+         there when is_number(there) and here > there <- per_core(report) do
+      {here, there}
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "A seat report's `load` over its `cpus`, nil without both."
+  @spec per_core(map()) :: float() | nil
+  def per_core(%{"load" => load, "cpus" => cpus})
+      when is_number(load) and is_number(cpus) and cpus > 0,
+      do: load / cpus
+
+  def per_core(_report), do: nil
+
+  @doc "Whether `seat`, asked now and not from the report cache, is under its ceiling."
+  @spec under_ceiling?(Remote.seat()) :: boolean()
+  def under_ceiling?(seat) do
+    Process.delete({Remote, :report, seat.name})
+
+    match?(
+      {:ok, %{"load" => load, "ceiling" => ceiling}}
+      when is_number(load) and is_number(ceiling) and load < ceiling,
+      Remote.report(seat)
+    )
   end
 
   defp local(dir, kind) do

@@ -6,10 +6,13 @@ defmodule Mix.Tasks.Gatehouse.Config do
   `Gatehouse.Config.knobs/0` with the value in force and its source
   (`environment` or `default`), and every `GATEHOUSE_*` variable set that the
   table does not hold, with the nearest known name. `--json` prints the same
-  as data. It writes nothing and never fails.
+  as data. `KEY --explain` prints one dotted key path's value and its source:
+  `file`, or the extension whose `defaults/0` supplies it (`gates/FR-067`).
+  It writes nothing and never fails.
 
       mix gatehouse.config
       mix gatehouse.config --json
+      mix gatehouse.config source_rules.owner.module --explain
   """
 
   use Mix.Task
@@ -19,12 +22,34 @@ defmodule Mix.Tasks.Gatehouse.Config do
   @impl Mix.Task
   def run(argv) do
     Mix.Task.run("compile")
-    rows = rows()
+    {opts, args, _invalid} = OptionParser.parse(argv, strict: [json: :boolean, explain: :boolean])
 
-    if "--json" in argv,
-      do: Mix.shell().info(JSON.encode!(rows)),
-      else: Enum.each(lines(rows), fn line -> Mix.shell().info(line) end)
+    case {opts[:explain], args} do
+      {true, [key | _]} ->
+        Mix.shell().info(explain(key))
+
+      _all ->
+        rows = rows()
+
+        if opts[:json],
+          do: Mix.shell().info(JSON.encode!(rows)),
+          else: Enum.each(lines(rows), fn line -> Mix.shell().info(line) end)
+    end
   end
+
+  defp explain(key) do
+    case Config.explain(key_path(key)) do
+      {:ok, value, source} -> "#{key}  #{inspect(value)}  #{source_name(source)}"
+      :error -> "#{key}  unset"
+    end
+  rescue
+    error -> "#{key}  #{Exception.message(error)}"
+  end
+
+  defp key_path(key), do: key |> String.split(".") |> Enum.map(&String.to_existing_atom/1)
+
+  defp source_name({:extension, module}), do: "extension #{inspect(module)}"
+  defp source_name(source), do: source
 
   defp rows do
     %{"config" => config(), "knobs" => knobs(), "unknown" => unknown()}
@@ -32,7 +57,16 @@ defmodule Mix.Tasks.Gatehouse.Config do
 
   defp config do
     for {key, value} <- file(),
-        do: %{"key" => to_string(key), "value" => inspect(value), "source" => "file"}
+        do: %{"key" => to_string(key), "value" => inspect(value), "source" => source(key)}
+  end
+
+  defp source(key) do
+    case Config.explain([key]) do
+      {:ok, _value, source} -> source_name(source)
+      :error -> "file"
+    end
+  rescue
+    _error -> "file"
   end
 
   defp file do

@@ -17,7 +17,11 @@ defmodule Ops.TestPutEnv do
     "packages/*/test/support/**/*.ex"
   ]
 
-  @os_env_sites []
+  @os_env_sites [
+    # Proves a confined server drops the credential the host's OS environment holds; no
+    # declared variable stands in for the real one.
+    "packages/lagrange_model_access/test/lagrange/model_access/cli/servers_host_test.exs"
+  ]
 
   @ours [
     :lagrange_engine,

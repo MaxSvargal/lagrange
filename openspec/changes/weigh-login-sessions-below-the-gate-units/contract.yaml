@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1941/S1
+    test: packages/lagrange_host/test/loop_host_session_weight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1941/S2
+    test: packages/lagrange_host/test/loop_host_session_weight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1941/S3
+    test: packages/lagrange_host/test/loop_host_session_weight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1941/S4
+    test: packages/lagrange_host/test/loop_host_session_weight_test.exs
+    app: lagrange_host

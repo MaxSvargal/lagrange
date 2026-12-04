@@ -7,6 +7,7 @@ if Code.ensure_loaded?(Igniter) do
     place counts as between, since every step changes nothing on a product it
     already holds.
     """
+    @moduledoc tier: :extension
 
     use Gettext, backend: Lagrange.Accounts.Gettext
 
@@ -50,34 +51,39 @@ if Code.ensure_loaded?(Igniter) do
           Igniter.Refactors.Rename.rename_module(acc, old, new)
         end)
 
-    # Rewrites every call of `module.function/arity` into `new_module.new_function`
-    # and adds one notice per rewritten call naming its file and line, and
-    # `answers`: what the new function answers that the old one did not, as the
-    # step states it (`platform/FR-141`). No call, no rewrite and no notice.
+    # Rewrites every call of `module.function/arity` into `new_module.new_function`,
+    # appending `extra`, quoted arguments, when the target is written
+    # `{new_module, new_function, extra}`. It adds one notice per rewritten call
+    # naming its file and line, and `answers`: what the new function answers that
+    # the old one did not, as the step states it (`platform/FR-141`). No call, no
+    # rewrite and no notice.
     @doc false
     @spec rename_call(
             Igniter.t(),
             {module(), atom(), arity()},
-            {module(), atom()},
+            {module(), atom()} | {module(), atom(), [Macro.t()]},
             String.t() | nil
           ) :: Igniter.t()
-    def rename_call(
-          igniter,
-          {module, function, arity} = call,
-          {new_module, new_function},
-          answers \\ nil
-        ) do
+    def rename_call(igniter, {module, function, arity} = call, target, answers \\ nil) do
+      {new_module, new_function, extra} =
+        case target do
+          {new_module, new_function} -> {new_module, new_function, []}
+          {_new_module, _new_function, _extra} -> target
+        end
+
+      extra = Enum.map(extra, &(&1 |> Sourceror.to_string() |> Sourceror.parse_string!()))
+
       call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
       retarget = fn zipper ->
         case {call?.(zipper), zipper.node} do
           {true, {{:., dot, [_module, ^function]}, meta, args}} ->
-            Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args})
+            Zipper.replace(zipper, {{:., dot, [new_module, new_function]}, meta, args ++ extra})
 
           {true, {:|>, pipe, [left, {{:., dot, [_module, ^function]}, meta, args}]}} ->
             Zipper.replace(
               zipper,
-              {:|>, pipe, [left, {{:., dot, [new_module, new_function]}, meta, args}]}
+              {:|>, pipe, [left, {{:., dot, [new_module, new_function]}, meta, args ++ extra}]}
             )
 
           _other ->
@@ -95,14 +101,14 @@ if Code.ensure_loaded?(Igniter) do
         end
 
       retargeted =
-        "now calls #{inspect(new_module)}.#{new_function}/#{arity} in place of " <>
+        "now calls #{inspect(new_module)}.#{new_function}/#{arity + length(extra)} in place of " <>
           "#{inspect(module)}.#{function}/#{arity}"
 
-      for {path, line} <- sites, reduce: igniter do
+      for {path, line, count} <- sites, reduce: igniter do
         igniter ->
           Igniter.add_notice(
             igniter,
-            Enum.join(["#{path}:#{line} #{retargeted}" | List.wrap(answers)], ": ")
+            Enum.join(["#{path}:#{line} #{retargeted}#{calls(count)}" | List.wrap(answers)], ": ")
           )
       end
     end
@@ -311,11 +317,11 @@ if Code.ensure_loaded?(Igniter) do
     def notice_calls(igniter, {module, function, arity} = call, answer) do
       igniter = include_sources(igniter)
 
-      for {path, line} <- call_sites(igniter, call), reduce: igniter do
+      for {path, line, count} <- call_sites(igniter, call), reduce: igniter do
         igniter ->
           Igniter.add_notice(
             igniter,
-            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}: #{answer}"
+            "#{path}:#{line} calls #{inspect(module)}.#{function}/#{arity}#{calls(count)}: #{answer}"
           )
       end
     end
@@ -410,12 +416,14 @@ if Code.ensure_loaded?(Igniter) do
       for source <- Rewrite.sources(igniter.rewrite),
           path = Rewrite.Source.get(source, :path),
           String.ends_with?(path, [".ex", ".exs"]),
-          line <- call_lines(source, call?),
-          uniq: true do
-        {path, line}
+          {line, count} <- source |> call_lines(call?) |> Enum.frequencies() do
+        {path, line, count}
       end
       |> Enum.sort()
     end
+
+    defp calls(1), do: ""
+    defp calls(count), do: " (#{count} calls on this line)"
 
     defp call_lines(source, call?) do
       {_zipper, lines} =

@@ -75,6 +75,8 @@ defmodule Gatehouse.Tests.Affected do
       "#{length(tests)} of #{length(graph.tests)} test files selected#{dropped(dropped)}"
     )
 
+    if !opts[:dry_run], do: record_selection(graph.root, length(tests), length(graph.tests))
+
     if opts[:explain] || opts[:dry_run] do
       Enum.each(chosen, fn {test, cause} ->
         Mix.shell().info(if opts[:explain], do: "  #{test}  <- #{cause}", else: "  #{test}")
@@ -86,6 +88,75 @@ defmodule Gatehouse.Tests.Affected do
     end
 
     if opts[:dry_run] || tests == [], do: :none, else: {:run, selection(graph, store, tests)}
+  end
+
+  # testing/FR-1594: each selection of a gate run appends `N/M` to the worktree's
+  # selection file, which a precommit clears when it starts; the parts of one
+  # run add up.
+  @doc false
+  def record_selection(root, selected, total) do
+    with path when is_binary(path) <- selection_path(root),
+         :ok <- File.mkdir_p(Path.dirname(path)) do
+      File.write(path, "#{selected}/#{total}\n", [:append])
+    end
+  end
+
+  @doc false
+  # The worktree's own selection file, nil outside git.
+  def selection_path(root) do
+    case System.cmd("git", ~w(rev-parse --path-format=absolute --git-path gatehouse-selection),
+           cd: root,
+           stderr_to_stdout: true
+         ) do
+      {path, 0} -> String.trim(path)
+      _ -> nil
+    end
+  end
+
+  @doc false
+  # `"N/M"` over the selections noted since `clear_selection/1`: their files
+  # summed over all the test files; nil when none was noted.
+  def selected(root) do
+    with path when is_binary(path) <- selection_path(root),
+         {:ok, text} <- File.read(path),
+         [_ | _] = rows <- text |> String.split() |> Enum.flat_map(&parse_share/1) do
+      {ns, ms} = Enum.unzip(rows)
+      "#{Enum.sum(ns)}/#{Enum.max(ms)}"
+    else
+      _ -> nil
+    end
+  end
+
+  @doc false
+  # testing/FR-1594: of the precommits' `N/M` selections, how many there are and
+  # how many selected every test file.
+  def whole_share(selections) do
+    rows = Enum.flat_map(selections, &parse_share/1)
+    %{precommits: length(rows), whole: Enum.count(rows, fn {n, m} -> n == m end)}
+  end
+
+  @doc false
+  def share_line(%{precommits: 0}), do: "whole selections 0 of 0 precommits (-)"
+
+  def share_line(%{precommits: n, whole: w}),
+    do: "whole selections #{w} of #{n} precommits (#{round(w * 100 / n)}%)"
+
+  defp parse_share(row) when not is_binary(row), do: []
+
+  defp parse_share(row) do
+    with [n, m] <- String.split(row, "/"),
+         {n, ""} <- Integer.parse(n),
+         {m, ""} <- Integer.parse(m) do
+      [{n, m}]
+    else
+      _ -> []
+    end
+  end
+
+  @doc false
+  def clear_selection(root) do
+    if path = selection_path(root), do: File.rm(path)
+    :ok
   end
 
   defp in_part(_graph, chosen, nil), do: chosen

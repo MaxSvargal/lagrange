@@ -45,7 +45,9 @@ fun LagrangeTestKit.Database.url_for/2
 fun LagrangeTestKit.Database.url_for/3
 fun LagrangeTestKit.Env.with_env/1
 fun LagrangeTestKit.Events.listen/1
+fun LagrangeTestKit.ExtensionPointCase.assert_contribution/1
 fun LagrangeTestKit.Fixtures.once/2
+fun LagrangeTestKit.Fixtures.world/2
 fun LagrangeTestKit.Kit.covering/1
 fun LagrangeTestKit.Kit.covering/2
 fun LagrangeTestKit.Kit.findings/0
@@ -98,6 +100,8 @@ fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
+fun LagrangeTestKit.Refusals.assert_forbidden/1
+fun LagrangeTestKit.Refusals.assert_invalid/2
 fun LagrangeTestKit.Shares.capacities/0
 fun LagrangeTestKit.Shares.capacities/1
 fun LagrangeTestKit.Shares.claim/1
@@ -112,6 +116,9 @@ fun LagrangeTestKit.SourceRules.JourneyWaits.rules/1
 fun LagrangeTestKit.SourceRules.PlatformReads.rules/1
 fun LagrangeTestKit.SourceRules.SmokeFiles.check/2
 fun LagrangeTestKit.SourceRules.SmokeFiles.rules/1
+fun LagrangeTestKit.SourceRules.WorkspaceIo.rules/1
+fun LagrangeTestKit.TenantContent.assert_declared/0
+fun LagrangeTestKit.TenantContent.assert_declared/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/1
 fun LagrangeTestKit.TenantIsolation.assert_isolated/2
 fun LagrangeTestKit.TenantIsolation.assert_tenant_required/1
@@ -137,6 +144,7 @@ module LagrangeTestKit.DataCase
 module LagrangeTestKit.Database
 module LagrangeTestKit.Env
 module LagrangeTestKit.Events
+module LagrangeTestKit.ExtensionPointCase
 module LagrangeTestKit.Fixtures
 module LagrangeTestKit.Kit
 module LagrangeTestKit.Lanes
@@ -144,11 +152,14 @@ module LagrangeTestKit.Laws
 module LagrangeTestKit.Load
 module LagrangeTestKit.Owner
 module LagrangeTestKit.Queries
+module LagrangeTestKit.Refusals
 module LagrangeTestKit.Shares
 module LagrangeTestKit.SourceRules.FormRecovery
 module LagrangeTestKit.SourceRules.JourneyWaits
 module LagrangeTestKit.SourceRules.PlatformReads
 module LagrangeTestKit.SourceRules.SmokeFiles
+module LagrangeTestKit.SourceRules.WorkspaceIo
+module LagrangeTestKit.TenantContent
 module LagrangeTestKit.TenantIsolation
 module LagrangeTestKit.Tiers
 module LagrangeTestKit.Within

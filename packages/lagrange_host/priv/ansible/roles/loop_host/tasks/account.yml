@@ -68,7 +68,10 @@
        | difference(lagrange_acct_claude | rejectattr('dir', 'none') | map(attribute='dir')) | list }}
 
 - name: One session store every account of the pool reads (deployment/FR-1672)
-  ansible.builtin.include_tasks: sessions.yml
+  ansible.builtin.include_tasks:
+    file: sessions.yml
+    apply:
+      tags: [loop_host]
   when:
     - lagrange_acct_claude | length > 1
     - lagrange_loop_checkout_repos | length > 0
@@ -134,10 +137,16 @@
   when: lagrange_acct_old_profile.stat.exists
 
 - name: The proof slice above the loop's sessions, and the memory ceiling of both
-  ansible.builtin.include_tasks: slices.yml
+  ansible.builtin.include_tasks:
+    file: slices.yml
+    apply:
+      tags: [loop_host]
 
 - name: The heavy-run queue's boot pass (`testing/FR-1241`)
-  ansible.builtin.include_tasks: heavy_queue.yml
+  ansible.builtin.include_tasks:
+    file: heavy_queue.yml
+    apply:
+      tags: [loop_host]
 
 - name: The repositories the owner proves with prepush, every row marked prepush (`deployment/FR-360`)
   ansible.builtin.set_fact:
@@ -145,7 +154,10 @@
     lagrange_acct_prepush_repo: "{{ lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | first | default('') }}"
 
 - name: Each prepush repository's clones, the logs directory and the helper's settings
-  ansible.builtin.include_tasks: prepush.yml
+  ansible.builtin.include_tasks:
+    file: prepush.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_acct_prepush_rows }}"
   loop_control:
     loop_var: lagrange_prepush_row
@@ -157,44 +169,84 @@
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: The nightly whole proof of every prepush repository
-  ansible.builtin.include_tasks: green_full.yml
+  ansible.builtin.include_tasks:
+    file: green_full.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_acct_prepush_rows | length > 0
+
+- name: The nightly dependency drift check of every prepush repository (`deployment/FR-431`)
+  ansible.builtin.include_tasks:
+    file: deps_drift.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: The weekly lock refresh of every prepush repository (`deployment/FR-1498`)
-  ansible.builtin.include_tasks: deps_refresh.yml
+  ansible.builtin.include_tasks:
+    file: deps_refresh.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: The landing canary of every repository marked canary
-  ansible.builtin.include_tasks: canary.yml
+  ansible.builtin.include_tasks:
+    file: canary.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: The deploy after a green landing of every repository marked prepush (`deployment/FR-1496`)
-  ansible.builtin.include_tasks: deploy.yml
+  ansible.builtin.include_tasks:
+    file: deploy.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_acct_prepush_rows | length > 0
 
 - name: The owner's daily prune of finished lane worktrees (`testing/FR-1342`)
-  ansible.builtin.include_tasks: seat_prune.yml
+  ansible.builtin.include_tasks:
+    file: seat_prune.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_loop_checkout_repos | length > 0
 
 - name: The sweep of the build caches of quiet worktrees (`deployment/FR-1622`)
-  ansible.builtin.include_tasks: worktree_sweep.yml
+  ansible.builtin.include_tasks:
+    file: worktree_sweep.yml
+    apply:
+      tags: [loop_host]
   when: lagrange_loop_checkout_repos | length > 0
 
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
-  ansible.builtin.include_tasks: lane_gate.yml
+  ansible.builtin.include_tasks:
+    file: lane_gate.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_loop_lane_gate_rows }}"
   loop_control:
     loop_var: lagrange_lane_gate_row
     label: "{{ lagrange_lane_gate_row.name }}"
 
+- name: On a check host, the idle work in its low-weight slice (`deployment/FR-1589`)
+  ansible.builtin.include_tasks:
+    file: filler.yml
+    apply:
+      tags: [loop_host]
+
 - name: Each repository, one checkout and one loop per product
-  ansible.builtin.include_tasks: repo.yml
+  ansible.builtin.include_tasks:
+    file: repo.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_loop_checkout_repos | map(attribute='name') | list }}"
   loop_control:
     loop_var: lagrange_repo_name
 
 - name: Each pool user that runs turns gets the pinned browsers and a chromium of its own (`deployment/FR-424`)
-  ansible.builtin.include_tasks: pool_browser.yml
+  ansible.builtin.include_tasks:
+    file: pool_browser.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ lagrange_loop_pool_users }}"
   loop_control:
     loop_var: lagrange_pool_user

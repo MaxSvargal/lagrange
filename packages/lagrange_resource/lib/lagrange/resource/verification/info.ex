@@ -1,5 +1,6 @@
 defmodule Lagrange.Resource.Verification.Info do
   @moduledoc "Reads a resource's `verification` section (`verification/FR-002`)."
+  @moduledoc tier: :public
 
   alias Lagrange.Resource.Verification.{Outcomes, State, Transition, Untested}
 

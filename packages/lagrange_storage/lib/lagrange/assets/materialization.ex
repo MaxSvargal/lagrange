@@ -23,6 +23,7 @@ defmodule Lagrange.Assets.Materialization do
   require Logger
 
   alias Lagrange.Assets
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Filesystem
   alias Lagrange.Storage.Objects
 
@@ -68,7 +69,7 @@ defmodule Lagrange.Assets.Materialization do
 
     with {:ok, directory} <- directory(attribution),
          {:ok, assets} <- Assets.list_assets_for_project(project_id, scope: scope),
-         :ok <- File.mkdir_p(directory) do
+         :ok <- Backend.mkdir_p(directory) do
       write_each(assets, directory, object_opts)
     end
   end
@@ -85,7 +86,7 @@ defmodule Lagrange.Assets.Materialization do
   end
 
   defp ensure_file(%{byte_size: size} = asset, path, object_opts) do
-    case File.stat(path) do
+    case Backend.lstat(path) do
       {:ok, %{size: ^size}} -> :ok
       _absent_or_short -> download(asset.key, path, object_opts)
     end
@@ -101,19 +102,20 @@ defmodule Lagrange.Assets.Materialization do
       :ok
     else
       {:error, reason} ->
-        File.rm(part)
+        Backend.rm(part)
         {:error, reason}
     end
   end
 
   defp stream_part(key, part, object_opts) do
-    Objects.stream_to(key, File.stream!(part), object_opts)
+    Objects.stream_to(key, Backend.into(part), object_opts)
   rescue
     error in File.Error -> {:error, {:asset_not_written, error.reason}}
   end
 
   defp renamed(part, path) do
-    with {:error, reason} <- File.rename(part, path), do: {:error, {:asset_not_written, reason}}
+    with {:error, reason} <- Backend.rename(part, path),
+         do: {:error, {:asset_not_written, reason}}
   end
 
   defp filename(%{id: id, media_type: media_type}) do

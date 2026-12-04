@@ -44,7 +44,7 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
        %{tmp_dir: root} do
     change(root, "settle-orders", %{
       "tasks.md" => ticked(),
-      "specs/orders/spec.md" => delta("MODIFIED", "`fixture-orders/FR-001` - An Order Settles")
+      "specs/orders/spec.md" => delta("MODIFIED", "`fixture-orders/FR-001` - an order settles")
     })
 
     assert task(["settle-orders"]) =~ "settle-orders: ready to archive"
@@ -109,6 +109,73 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
     assert error.message =~ "no grader is set"
   end
 
+  defp shipping(root, test_body) do
+    change(root, "ship-orders", %{
+      "tasks.md" => ticked(),
+      "specs/orders/spec.md" => """
+      ## ADDED Requirements
+
+      ### Requirement: `fixture-orders/FR-002` - an order ships
+
+      The order SHALL ship.
+
+      #### Scenario: shipped {#fixture-orders/FR-002/S1}
+      - **WHEN** an order settles
+      - **THEN** it ships
+      """
+    })
+
+    put(root, "test/orders_test.exs", """
+    defmodule OrdersTest do
+      use ExUnit.Case, async: true
+    #{test_body}
+    end
+    """)
+
+    put(root, ".gitignore", "_build/\n")
+    git_init(root)
+    commit(root, "fixture")
+  end
+
+  defp status(root) do
+    {out, 0} = System.cmd("git", ["status", "--porcelain"], cd: root)
+    out
+  end
+
+  @tag scenario: "verification/FR-1073/S4"
+  test "verification/FR-1073/S4 a scenario named only in a test title holds the archive",
+       %{tmp_dir: root} do
+    shipping(root, """
+      test "fixture-orders/FR-002/S1 an order ships", do: :ok
+    """)
+
+    error = assert_raise Mix.Error, fn -> task(["ship-orders"]) end
+
+    assert error.message =~ "after archive:"
+    assert error.message =~ "fixture-orders/FR-002/S1 has no test keyed by it"
+    assert status(root) == ""
+    assert File.dir?(Path.join(root, "openspec/changes/ship-orders"))
+  end
+
+  @tag scenario: "verification/FR-1073/S5"
+  test "verification/FR-1073/S5 a tree already red does not hold a change whose scenarios are keyed",
+       %{tmp_dir: root} do
+    put(root, "openspec/specs/orders/spec.md", """
+    #{@living}
+    #### Scenario: settled {#fixture-orders/FR-001/S1}
+    - **WHEN** an order is paid
+    - **THEN** it settles
+    """)
+
+    shipping(root, """
+      @tag scenario: "fixture-orders/FR-002/S1"
+      test "an order ships", do: :ok
+    """)
+
+    assert task(["ship-orders"]) =~ "ship-orders: ready to archive"
+    assert status(root) == ""
+  end
+
   test "each other reason is printed", %{tmp_dir: root} do
     config(root, validate: ["false"], tick_requires: ["Fault-injection:"])
 
@@ -130,6 +197,21 @@ defmodule Gatehouse.OpenSpec.ArchiveReadyTest do
     assert ~s(REMOVED "`fixture-orders/FR-009` - gone" is not in the living orders spec) in reasons
     assert "SCR 001-x.md is undecided" in reasons
     assert "tasks.md: task 1.1 is ticked without a `Fault-injection:` line" in reasons
+  end
+
+  test "a task in progress is not counted as unticked", %{tmp_dir: root} do
+    change(root, "settle-orders", %{"tasks.md" => ticked() <> "- [~] 1.2 Ship\n"})
+
+    refute Enum.any?(ArchiveReady.reasons(root, "settle-orders"), &(&1 =~ "not ticked"))
+  end
+
+  test "an indented open sub-task is counted as unticked", %{tmp_dir: root} do
+    change(root, "settle-orders", %{"tasks.md" => ticked() <> "  - [ ] Check the log\n"})
+
+    assert "1 of 2 tasks in tasks.md are not ticked" in ArchiveReady.reasons(
+             root,
+             "settle-orders"
+           )
   end
 
   test "the schema's tracked file holds the tasks", %{tmp_dir: root} do

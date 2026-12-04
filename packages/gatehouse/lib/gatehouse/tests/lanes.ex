@@ -163,6 +163,10 @@ defmodule Gatehouse.Tests.Lanes do
           end
       end
 
+    ending_held(dry_run?, fn -> lanes_run(lanes, selection, args, dry_run?, root, table, opts) end)
+  end
+
+  defp lanes_run(lanes, selection, args, dry_run?, root, table, opts) do
     cond do
       dry_run? ->
         print(lanes)
@@ -205,6 +209,10 @@ defmodule Gatehouse.Tests.Lanes do
     dry_run? = "--dry-run" in args
     opts = Keyword.merge([root: root, table: table, gate: gate_name], opts)
 
+    ending_held(dry_run?, fn -> affected_run(root, table, args, gate, dry_run?, opts) end)
+  end
+
+  defp affected_run(root, table, args, gate, dry_run?, opts) do
     case {Affected.select(root, args -- ["--gate"]), gate} do
       {:none, []} ->
         :ok
@@ -221,6 +229,22 @@ defmodule Gatehouse.Tests.Lanes do
         plain = recorded(affected_lanes(table, root, selection), selection)
         run(Risk.order(plain, gate), selection, opts)
     end
+  end
+
+  # testing/FR-1076: a failed Docker VM check the table held ends the step on its line once
+  # the other lanes ran; a red lane's own failure stays the step's message.
+  defp ending_held(dry_run?, fun) do
+    result =
+      try do
+        fun.()
+      rescue
+        error ->
+          Gatehouse.DockerHealth.release()
+          reraise error, __STACKTRACE__
+      end
+
+    if dry_run?, do: Gatehouse.DockerHealth.release(), else: Gatehouse.DockerHealth.raise_held!()
+    result
   end
 
   defp gate_name(args) do
@@ -278,6 +302,9 @@ defmodule Gatehouse.Tests.Lanes do
   `alone_reruns:` how many times a failed test reruns alone, else `GATEHOUSE_ALONE_RERUNS` or 3.
   `reruns_until:` the Unix time after which no alone rerun starts and the lane stays failed, else
   `GATEHOUSE_RERUNS_UNTIL` or none (`deployment/FR-1679`).
+  `alone_wall:` the seconds the alone reruns may take from their start, else `GATEHOUSE_ALONE_WALL_S`
+  or 900, and `progress_dir:` where each lane names its pending alone reruns, else
+  `GATEHOUSE_PROGRESS_DIR` or nowhere (`testing/FR-1572`).
   `slots:` a slot pool of `slot_pool/1` to take every lane's slot from in place of the
   node's registered one, so a caller with a pool of its own shares none (`testing/FR-1333`).
   `gate:` the gate whose test step this is: in `"prepush"` each lane prints its
@@ -444,6 +471,9 @@ defmodule Gatehouse.Tests.Lanes do
     data = %{"wall_seconds" => seconds, "wall_bound_seconds" => bound_seconds}
     {if(wall > bound, do: :warned, else: :ok), line, data}
   end
+
+  defp overhead_text(ms) when ms >= 1000, do: "#{div(ms, 1000)} s of start overhead, "
+  defp overhead_text(_ms), do: ""
 
   defp load_text(load) when load > 1.0, do: ", times the load factor #{Float.round(load, 1)}"
   defp load_text(_load), do: ""
@@ -613,6 +643,13 @@ defmodule Gatehouse.Tests.Lanes do
 
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     until = Keyword.get_lazy(opts, :reruns_until, &reruns_until/0)
+    alone_wall = Keyword.get_lazy(opts, :alone_wall, &alone_wall/0)
+
+    progress =
+      Keyword.get_lazy(opts, :progress_dir, fn ->
+        Gatehouse.Config.env("GATEHOUSE_PROGRESS_DIR")
+      end)
+
     partitions = partition_pool(lanes)
     plan = Process.get(:gatehouse_queue_plan)
     # testing/FR-1421: a full run's partition totals, merged per lane.
@@ -691,9 +728,14 @@ defmodule Gatehouse.Tests.Lanes do
                      [
                        cd: Path.expand(app_dir, root),
                        env:
-                         [{"TMPDIR", tmp <> "/"} | seat ++ FailFast.lane_env(env)] ++
+                         [
+                           {"TMPDIR", tmp <> "/"},
+                           {"GATEHOUSE_LANE_RUN", "#{name}-#{System.unique_integer([:positive])}"}
+                           | seat ++ FailFast.lane_env(env)
+                         ] ++
                            ports(table, env),
                        cpu: peaks,
+                       leftovers: &send(peaks, {:leftovers, name, &1}),
                        usage: {slots, self()},
                        hwm: &record_peak(Store.default(root), app_dir, &1)
                      ],
@@ -762,17 +804,25 @@ defmodule Gatehouse.Tests.Lanes do
         order = failure_order(lanes, statuses)
         known = known_failures(order, table, root, dir)
 
+        # testing/FR-1572: the alone reruns end by their own budget, from now, or by the run's rerun time.
+        until = alone_until(until, alone_wall)
+
         rerun = fn name ->
           index = Enum.find_index(lanes, &(elem(&1, 0) == name))
+          lane = assigned(partitions, index, Enum.at(lanes, index))
+          paths = {root, dir, lane_tmp(dir, index)}
 
-          retry_failures(
-            assigned(partitions, index, Enum.at(lanes, index)),
-            table,
-            {root, dir, lane_tmp(dir, index)},
-            {reruns, until},
-            known[name],
-            statuses[name]
-          )
+          status =
+            retry_failures(
+              lane,
+              table,
+              paths,
+              {reruns, until, progress},
+              known[name],
+              statuses[name]
+            )
+
+          env_retry(lane, table, paths, status, opts[:gate])
         end
 
         for name <- order,
@@ -852,7 +902,13 @@ defmodule Gatehouse.Tests.Lanes do
           statuses[name] not in [0, :not_started],
           not match?({:passes_alone, _}, statuses[name]),
           not match?({:base, _}, statuses[name]),
+          not match?({:env, _, _}, statuses[name]),
           do: name
+
+    env_reds =
+      for {name, _log, _task} <- runs,
+          {:env, class, _status} <- [statuses[name]],
+          do: "#{name}: env:#{class}"
 
     known = for name <- failed, test <- known[name], do: failure_label(test, name)
 
@@ -864,7 +920,7 @@ defmodule Gatehouse.Tests.Lanes do
           unrecorded?(root, lane, log),
           do: "#{name}: #{Settings.in_app(elem(lane, 1), "test/test_helper.exs")}"
 
-    left = left_behind(root, lanes, untracked) ++ over_cap(root, rss_cap)
+    left = left_behind(root, lanes, untracked) ++ leftovers([]) ++ over_cap(root, rss_cap)
 
     Enum.each(misses, &Mix.shell().error("  " <> &1))
 
@@ -897,6 +953,12 @@ defmodule Gatehouse.Tests.Lanes do
             not_rerun(not_rerun, rerun_stop) <>
             unclean(left) <>
             files_line(failed, failed_files)
+        )
+
+      env_reds != [] ->
+        Mix.raise(
+          "environment: #{Enum.join(env_reds, ", ")}, each failed again on its one rerun; " <>
+            "the host's finding, not the tree's" <> unclean(left)
         )
 
       misses != [] ->
@@ -1493,6 +1555,20 @@ defmodule Gatehouse.Tests.Lanes do
     files ++ links
   end
 
+  # testing/FR-1523: each process a lane left running, as Watch found it.
+  defp leftovers(acc) do
+    receive do
+      {:leftovers, name, found} ->
+        lines =
+          for %{pid: pid, command: command, cwd: cwd} <- found,
+              do: "#{name}: left pid #{pid} running: #{command} (in #{cwd})"
+
+        leftovers(acc ++ lines)
+    after
+      0 -> acc
+    end
+  end
+
   defp over_cap(root, cap) do
     peaks = collect_peaks([])
     top = peaks |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
@@ -1515,7 +1591,7 @@ defmodule Gatehouse.Tests.Lanes do
          {name, app_dir, args, env},
          table,
          {root, dir, tmp},
-         {reruns, until},
+         {reruns, until, progress},
          known,
          status
        )
@@ -1560,7 +1636,7 @@ defmodule Gatehouse.Tests.Lanes do
         {_out, alone_status} =
           System.cmd(
             "/bin/sh",
-            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ compiled],
+            ["-c", ~S(exec "$@" >"$0" 2>&1), part, "mix" | command ++ ["--trace" | compiled]],
             cd: cd,
             env: [{"TMPDIR", tmp <> "/"} | ports(table, env)]
           )
@@ -1571,11 +1647,21 @@ defmodule Gatehouse.Tests.Lanes do
         {alone_status, output}
       end
 
-      verdicts = rerun_verdicts(boot, args, tests, {files, modules}, {reruns, until})
+      mark = mark_pending(progress, name, failed)
+
+      verdicts =
+        try do
+          boot
+          |> rerun_verdicts(args, tests, {files, modules}, {reruns, until})
+          |> ran_verdicts(failed_names_at(text), alone)
+        after
+          if mark, do: File.rm(mark)
+        end
+
       for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
 
       case {known ++ for({test, {:fails, _rerun}} <- verdicts, do: test),
-            List.keymember?(verdicts, :late, 1)} do
+            Enum.any?(verdicts, &held?/1)} do
         {[], false} -> {:passes_alone, failed}
         {[], true} -> status
         {bugs, _late} -> {:fails_alone, status, bugs}
@@ -1586,6 +1672,71 @@ defmodule Gatehouse.Tests.Lanes do
   end
 
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
+
+  # testing/FR-1615: a lane red of a named environment class runs once more, whole.
+  defp env_retry({name, app_dir, lane_args, env}, table, {root, dir, tmp}, status, gate) do
+    again = Path.join(dir, "#{name}-env.log")
+
+    command =
+      case lane_args do
+        {:script, script} -> [script]
+        args -> ["mix", "test" | args ++ compiled(table, app_dir)]
+      end
+
+    rerun = fn ->
+      Mix.shell().info("  #{name}: rerunning once for an environment class, #{again}")
+
+      {_out, again_status} =
+        System.cmd("/bin/sh", ["-c", ~S(exec "$@" >"$0" 2>&1), again | command],
+          cd: Path.expand(app_dir, root),
+          env: [{"TMPDIR", tmp <> "/"} | FailFast.lane_env(env)] ++ ports(table, env)
+        )
+
+      {again_status, lane_log(again)}
+    end
+
+    Gatehouse.EnvClass.retry(status, lane_log(Path.join(dir, "#{name}.log")), rerun,
+      root: root,
+      step: gate || "test",
+      slice: name,
+      loaded: fn -> load_reader(root).() != nil end
+    )
+  end
+
+  defp held?({_subject, :late}), do: true
+  defp held?({_subject, {:not_rerun, _failed, _ran}}), do: true
+  defp held?(_verdict), do: false
+
+  # testing/FR-1612: a passed rerun of a location counts only when its `--trace`
+  # lines name every test the lane failed there; else `{:not_rerun, failed, ran}`.
+  defp ran_verdicts(verdicts, failed_at, alone) do
+    ran =
+      case File.read(alone) do
+        {:ok, output} -> ran_tests(output)
+        {:error, _reason} -> []
+      end
+
+    for {subject, verdict} <- verdicts do
+      failed = Map.get(failed_at, subject, [])
+
+      if verdict == :passes and failed -- ran != [],
+        do: {subject, {:not_rerun, failed, ran}},
+        else: {subject, verdict}
+    end
+  end
+
+  defp failed_names_at(text),
+    do: Enum.group_by(test_failures(text), &elem(&1, 1), &elem(&1, 0))
+
+  defp ran_tests(output) do
+    for [_, name] <-
+          Regex.scan(
+            ~r/^[ \t]*\* ((?:test|property|doctest) .*?)(?: \([\d.]+m?s\))? \[L#\d+\]/m,
+            output
+          ),
+        uniq: true,
+        do: name
+  end
 
   # testing/FR-1471: the failed tests rerun in one boot, the files whose `setup_all`
   # failed in another. A boot ends at its first red round, so the tests it did not
@@ -1687,11 +1838,22 @@ defmodule Gatehouse.Tests.Lanes do
   defp report_alone(name, test, :passes, reruns),
     do: Mix.shell().error("  #{name}: passes alone #{reruns} times, failed under load: #{test}")
 
+  defp report_alone(name, test, {:not_rerun, failed, ran}, _reruns),
+    do:
+      Mix.shell().error(
+        "  #{name}: not rerun: #{test} ran #{length(failed) - length(failed -- ran)} of " <>
+          "#{length(failed)} failed tests " <>
+          "(ran: #{listed(ran)}; not run: #{listed(failed -- ran)}); the lane stays failed"
+      )
+
   defp report_alone(name, test, :late, _reruns),
     do:
       Mix.shell().error(
         "  #{name}: not rerun alone, the rerun time GATEHOUSE_RERUNS_UNTIL is up; the lane stays failed: #{test}"
       )
+
+  defp listed([]), do: "none"
+  defp listed(names), do: Enum.join(names, ", ")
 
   defp late?(nil), do: false
   defp late?(until), do: System.os_time(:second) >= until
@@ -1704,6 +1866,42 @@ defmodule Gatehouse.Tests.Lanes do
     case setting && Integer.parse(setting) do
       {until, ""} when until > 0 -> until
       _unset -> nil
+    end
+  end
+
+  @alone_wall_s 900
+
+  @doc false
+  # The seconds a run's alone reruns may take from their start (testing/FR-1572):
+  # `GATEHOUSE_ALONE_WALL_S` when a positive integer, else 900.
+  @spec alone_wall(String.t() | nil) :: pos_integer()
+  def alone_wall(setting \\ Gatehouse.Config.env("GATEHOUSE_ALONE_WALL_S")) do
+    case setting && Integer.parse(setting) do
+      {seconds, ""} when seconds > 0 -> seconds
+      _unset -> @alone_wall_s
+    end
+  end
+
+  @doc false
+  # The time after which no alone rerun starts: the run's rerun time
+  # (deployment/FR-1679) or the alone budget from now (testing/FR-1572), the earlier.
+  @spec alone_until(pos_integer() | nil, pos_integer()) :: pos_integer()
+  def alone_until(until, wall) do
+    own = System.os_time(:second) + wall
+    if until, do: min(until, own), else: own
+  end
+
+  # testing/FR-1572: the lane's pending alone reruns, one per line in `alone-NAME`
+  # of `dir`, so the lane gate's wall can tell an overload from a red.
+  defp mark_pending(nil, _name, _failed), do: nil
+  defp mark_pending(_dir, _name, []), do: nil
+
+  defp mark_pending(dir, name, failed) do
+    mark = Path.join(dir, "alone-#{name}")
+
+    case File.mkdir_p(dir) do
+      :ok -> if File.write(mark, Enum.map_join(failed, &"#{&1}\n")) == :ok, do: mark
+      {:error, _reason} -> nil
     end
   end
 
@@ -1875,11 +2073,13 @@ defmodule Gatehouse.Tests.Lanes do
   # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
   # machine cap bounds the pool and live idle cores admit, the plan's
   # reading seeding them.
-  defp pool_opts(table, plan) do
+  @doc false
+  def pool_opts(table, plan) do
     load = [load: load_reader(Gatehouse.Config.root())]
 
     if pinned(table, :at_once, "GATEHOUSE_TEST_LANES") do
-      [units: plan.units] ++ load
+      # testing/FR-1525: a pinned lane count fixes the lanes, not the room of connections.
+      [units: plan.units, db_cases: plan.db_cases, lane_cases: plan.cases] ++ load
     else
       [
         cap: Gatehouse.HeavyRun.machine_slots(),
@@ -1918,8 +2118,9 @@ defmodule Gatehouse.Tests.Lanes do
   # `{:slot, cases}`, the `--max-cases` of `testing/FR-901` over its share of
   # the cores those leave at that lane's start, an even split among the takes
   # waiting then and at least 2 (nil without a reading), the cases of
-  # the held lanes together within `db_cases:`; a plain take is answered
-  # `:slot`. A seventh element of a take is the item's bound, step and prediction
+  # the held lanes together within `db_cases:`, a plain lane counting
+  # `lane_cases:` there, and a lane waits for that room (`testing/FR-1525`); a
+  # plain take is answered `:slot`. A seventh element of a take is the item's bound, step and prediction
   # (`take_item/3`), by which the waiting are picked. `load:` (a reader of
   # `load_reader/1`'s shape) holds a further lane, pinned or not, while it names
   # a reason; the first lane starts whatever it says (`testing/FR-1420`, design D3).
@@ -1933,6 +2134,7 @@ defmodule Gatehouse.Tests.Lanes do
       seed: Keyword.get(opts, :seed),
       headroom: Keyword.get(opts, :headroom, 2),
       db_cases: Keyword.get(opts, :db_cases),
+      lane_cases: Keyword.get(opts, :lane_cases),
       free: Keyword.get(opts, :free, &Gatehouse.Budget.available/0),
       reserve: Keyword.get_lazy(opts, :reserve, fn -> Gatehouse.Budget.reserve(%{}) end),
       settle: Keyword.get(opts, :settle, 30_000),
@@ -2200,6 +2402,7 @@ defmodule Gatehouse.Tests.Lanes do
       state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
       not turns?(state, scenarios) -> {:wait, :turns}
       not memory?(state, cost) -> {:wait, :memory}
+      db_short?(state) -> {:wait, :db}
       cores == nil -> {:ok, nil, 0}
       grant >= 2 and cases >= 2 -> {:ok, cases, grant}
       true -> {:wait, :cores}
@@ -2227,8 +2430,15 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp db_room(state) do
     state.db_cases -
-      Enum.sum(for {_lane, {_ref, cases, _scenarios}} <- state.held, do: cases || 0)
+      Enum.sum(
+        for {_lane, {_ref, cases, _scenarios}} <- state.held, do: cases || state.lane_cases || 0
+      )
   end
+
+  # testing/FR-1525: a further lane waits while the connections left hold
+  # fewer cases than it runs: its own pinned cases, else the two a sized lane needs.
+  defp db_short?(%{db_cases: nil}), do: false
+  defp db_short?(state), do: db_room(state) < (state.lane_cases || 2)
 
   # testing/FR-1246: a held item's containers run outside the run's group, so
   # their declared memory counts against its room for as long as it runs;
@@ -2290,6 +2500,7 @@ defmodule Gatehouse.Tests.Lanes do
   defp held_by(:memory), do: "held there by memory"
   defp held_by(:cores), do: "held there by idle cores"
   defp held_by(:cap), do: "held there by the lane cap"
+  defp held_by(:db), do: "held there by DB connections"
   defp held_by({:load_ceiling, reason}), do: "held there by the load ceiling (#{reason})"
 
   @doc false
@@ -2297,7 +2508,10 @@ defmodule Gatehouse.Tests.Lanes do
     key = {__MODULE__, :budget, table}
 
     with nil <- :persistent_term.get(key, nil) do
-      inputs = Gatehouse.Budget.inputs(db_connections: pinned(table, :db_connections, nil))
+      inputs =
+        Gatehouse.Budget.inputs(
+          db_connections: pinned(table, :db_connections, "GATEHOUSE_DB_CONNECTIONS")
+        )
 
       plan =
         Gatehouse.Budget.plan(inputs,
@@ -2716,17 +2930,28 @@ defmodule Gatehouse.Tests.Lanes do
     items = Enum.flat_map(groups, &items(&1, share, floor))
     merge_floor = &StartOverhead.floor_ms(store, &1, settings)
     items = ItemMerge.merge(items, merge_floor)
+
+    # testing/FR-1563: an item's planned cost is its prediction plus its directory's start overhead.
+    overheads = StartOverhead.overheads(store)
+
+    items =
+      Enum.map(items, fn {rank, ms, {_name, dir, _args, _env} = lane, check} ->
+        planned = ms + Map.get(overheads, dir, 0)
+        {rank, planned, lane, Map.put(check, :planned_ms, planned)}
+      end)
+
+    planned = items |> Enum.map(&elem(&1, 1)) |> Enum.sum()
     longest = items |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
-    wall = max(div(total, max(cap, 1)), longest)
+    wall = max(div(planned, max(cap, 1)), longest)
     load = Store.load_factor()
 
-    # testing/FR-1243: the step's predicted wall time, kept for its bound;
+    # testing/FR-1243: the step's planned wall time, kept for its bound;
     # testing/FR-1244: each item's prediction, checked when it ends.
     Process.put(:gatehouse_queue_plan, %{
       step: make_ref(),
       load_factor: load,
       long_pole: settings.long_pole,
-      total_ms: total,
+      total_ms: planned,
       longest_ms: longest,
       lanes: Map.new(items, fn {_rank, _ms, {name, _, _, _}, check} -> {name, check} end)
     })
@@ -2744,6 +2969,7 @@ defmodule Gatehouse.Tests.Lanes do
 
       Mix.shell().info(
         "  #{length(items)} items, #{div(total, 1000)} s predicted, " <>
+          overhead_text(planned - total) <>
           "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes (#{bound})" <>
           factor_text(load) <> poles_text(moved)
       )
@@ -3117,9 +3343,21 @@ defmodule Gatehouse.Tests.Lanes do
     do: report_side_by_side(lane, log, status)
 
   defp report_side_by_side(lane, log, status) do
-    Mix.shell().error("  #{lane} FAILED (#{inspect(status)}), full log at #{log}\n")
+    Mix.shell().error("  #{lane} FAILED (#{failed_as(log, status)}), full log at #{log}\n")
     Mix.shell().error(failure_excerpt(log))
   end
+
+  @ceiling_line ~r/over its ceiling of (\d+) MB \(GATEHOUSE_VM_CEILING\).*\n\s+processes \d+ MB, binary (\d+) MB/
+
+  defp failed_as(log, 137) do
+    case Regex.run(@ceiling_line, File.read!(log)) do
+      [_, ceiling, binary] -> "vm ceiling #{ceiling} MB, binary #{binary} MB"
+      nil -> "137"
+    end
+  end
+
+  defp failed_as(log, {:env, _class, status}), do: failed_as(log, status)
+  defp failed_as(_log, status), do: inspect(status)
 
   @result_line ~r/^(Result:|Finished in |\d+ (doctests?, )?(propert(y|ies), )?tests?, \d+ failures?)/
 

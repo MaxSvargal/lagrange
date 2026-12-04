@@ -153,6 +153,18 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @domain_joining_answer "email-domain joining is gone; remove the call, a person joins by invitation"
 
+    @public_replacements [
+      {{Lagrange.Product.Info, :channels, 1}, {Lagrange.Product, :channels, [[all: true]]}},
+      {{Lagrange.Platform.Release.Template, :files, 0},
+       {Lagrange.Platform.Release, :template_files}}
+    ]
+
+    @verify_answer "call `Lagrange.Platform.verify/0`, which answers the failures, `[]` when the " <>
+                     "release can boot, where this call raised"
+
+    @reconcile_answer "enqueue the sweep with `Lagrange.Engine.Runs.reconcile/1`, which takes " <>
+                        "the same job options"
+
     @impl Mix.Task
     def run(argv) do
       if super(argv) == :issues, do: exit({:shutdown, 1})
@@ -451,7 +463,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "fun LagrangeWeb.OrganizationHTML.join_offers/1",
            "fun Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0"
          ]},
-        {"6abd493d", &Upgrade.runtime_deps_env/1}
+        {"6abd493d", &Upgrade.runtime_deps_env/1},
+        {"b3e57c84", &name_public_replacements/1,
+         covers: [
+           "fun Lagrange.Product.Info.channels/1",
+           "fun Lagrange.Platform.Release.Template.files/0"
+         ]}
       ]
     end
 
@@ -462,6 +479,29 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         @domain_joining_answer
       )
       |> Upgrade.notice_calls({Lagrange.Accounts.DomainJoining, :join, 2}, @domain_joining_answer)
+    end
+
+    defp name_public_replacements(igniter) do
+      igniter =
+        Enum.reduce(@public_replacements, igniter, fn {old, new}, igniter ->
+          Upgrade.rename_call(igniter, old, new)
+        end)
+
+      igniter =
+        Upgrade.notice_calls(
+          igniter,
+          {Lagrange.Platform.Application, :verify!, 0},
+          @verify_answer
+        )
+
+      for arity <- [1, 2], reduce: igniter do
+        igniter ->
+          Upgrade.notice_calls(
+            igniter,
+            {Lagrange.Engine.Workers.RunReconcileWorker, :new, arity},
+            @reconcile_answer
+          )
+      end
     end
 
     defp move_run_internals(igniter) do

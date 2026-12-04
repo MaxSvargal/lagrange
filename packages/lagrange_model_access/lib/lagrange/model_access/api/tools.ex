@@ -99,6 +99,12 @@ defmodule Lagrange.ModelAccess.Api.Tools do
 
   @order ~w(Bash Read Write Edit Glob Grep LS)
 
+  @initialize %{
+    "protocolVersion" => "2025-06-18",
+    "capabilities" => %{},
+    "clientInfo" => %{"name" => "lagrange", "version" => "1"}
+  }
+
   @doc """
   The tool definitions a launch offers, for the Messages API's `tools`.
 
@@ -108,7 +114,36 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   """
   @spec definitions(keyword(), String.t() | nil) :: [map()]
   def definitions(opts, token) do
-    builtin(opts) ++ mcp(token, Keyword.get(opts, :disallowed_tools, []))
+    builtin(opts) ++
+      mcp(token, Keyword.get(opts, :disallowed_tools, [])) ++
+      Enum.flat_map(Keyword.get(opts, :mcp_servers, []), &declared/1)
+  end
+
+  # `model-access/FR-073`: a declared server's tools, under the names the
+  # delegated CLI gives them, unfiltered by the profile.
+  defp declared({server, route}) do
+    _ = mcp_request(route, "initialize", @initialize)
+
+    _ =
+      Lagrange.Engine.Mcp.handle(
+        "POST",
+        route,
+        ~s({"jsonrpc":"2.0","method":"notifications/initialized"})
+      )
+
+    case mcp_request(route, "tools/list", %{}) do
+      {:ok, %{"tools" => tools}} ->
+        for tool <- tools do
+          %{
+            "name" => "mcp__#{server}__" <> tool["name"],
+            "description" => tool["description"] || "",
+            "input_schema" => tool["inputSchema"] || %{"type" => "object"}
+          }
+        end
+
+      _unavailable ->
+        []
+    end
   end
 
   @doc "The names `definitions/2` offers."
@@ -162,13 +197,26 @@ defmodule Lagrange.ModelAccess.Api.Tools do
   blocks when it holds an image; a failure is a result the model reads, never a
   raise.
   """
-  @spec call(String.t(), map(), Shell.place(), String.t() | nil) ::
+  @spec call(String.t(), map(), Shell.place(), String.t() | nil, [{String.t(), String.t()}]) ::
           {String.t() | [map()], boolean()}
-  def call(name, input, place, token) do
-    case {platform_tool(name), token} do
-      {tool, token} when is_binary(tool) and is_binary(token) -> call_platform(tool, input, token)
-      _builtin -> call_builtin(name, input, place)
+  def call(name, input, place, token, servers \\ []) do
+    case {declared_tool(name, servers), platform_tool(name), token} do
+      {{route, tool}, _platform, _token} ->
+        call_platform(tool, input, route)
+
+      {nil, tool, token} when is_binary(tool) and is_binary(token) ->
+        call_platform(tool, input, token)
+
+      _builtin ->
+        call_builtin(name, input, place)
     end
+  end
+
+  defp declared_tool(name, servers) do
+    Enum.find_value(servers, fn {server, route} ->
+      prefix = "mcp__#{server}__"
+      if String.starts_with?(name, prefix), do: {route, String.replace_prefix(name, prefix, "")}
+    end)
   end
 
   @doc "A tool result as its event line carries it: the text, no image's bytes."

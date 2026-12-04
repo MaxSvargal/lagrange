@@ -13,6 +13,7 @@ defmodule Ops.Lanes do
   alias Gatehouse.Tests.{Affected, Closure, Store}
 
   @root Path.expand("../..", __DIR__)
+  @prepare_deps Path.expand("../scripts/prepare_deps.exs", __DIR__)
 
   @impl true
   def base_lanes do
@@ -41,46 +42,10 @@ defmodule Ops.Lanes do
 
   @doc """
   Brings a linked worktree's `deps/` to its `mix.lock` once per lock
-  (`testing/FR-1045`): clones each dependency directory the worktree lacks
-  from the main checkout, copy-on-write where the disk has it, then runs
-  `mix deps.get` in the gates' env, which fetches what is missing and
-  replaces what does not match the lock. It writes the stamp of
-  `testing/FR-1003` and skips all of it while the stamp matches and `deps/`
-  is a directory of the worktree's own. A `deps/` that links elsewhere is
-  replaced by the worktree's own first, so its fetch reaches no other
-  checkout. A failed `mix deps.get` raises, naming `root` and Mix's output.
-  The main checkout is left to its own session hook.
+  (`testing/FR-1045`) through `ops/scripts/prepare_deps.exs`, which the
+  root `mix.exs` also runs before it loads any dependency (`testing/FR-1068`).
   """
-  def prepare_deps(root, mix \\ "mix", env \\ []) do
-    stamp = Path.join(root, "_build/gatehouse_prepared")
-    want = lock_stamp(root)
-    deps = Path.join(root, "deps")
-
-    with main when main != nil <- main_checkout(root),
-         false <- own_dir?(deps) and File.read(stamp) == {:ok, want} do
-      unless own_dir?(deps), do: File.rm(deps)
-      clone_missing_deps(Path.join(main, "deps"), deps)
-
-      case System.cmd(mix, ["deps.get"],
-             cd: root,
-             env: deps_get_env() ++ env,
-             stderr_to_stdout: true
-           ) do
-        {_, 0} ->
-          File.mkdir_p!(Path.dirname(stamp))
-          File.write!(stamp, want)
-
-        {output, _} ->
-          tail = output |> String.split("\n") |> Enum.take(-20) |> Enum.join("\n")
-
-          Mix.raise(
-            "could not bring #{root}'s deps/ to its mix.lock: `mix deps.get` failed:\n" <> tail
-          )
-      end
-    end
-
-    :ok
-  end
+  def prepare_deps(root, mix \\ "mix", env \\ []), do: prepare_script().run(root, mix, env)
 
   @doc """
   Seeds `dir`'s template build path, `_build/template`, with each finished
@@ -108,38 +73,6 @@ defmodule Ops.Lanes do
     end
 
     :ok
-  end
-
-  # The hook's stamp: the lock's sha256 and the env the gates compile in.
-  defp lock_stamp(root) do
-    lock =
-      case File.read(Path.join(root, "mix.lock")),
-        do: (
-          {:ok, text} -> text
-          _ -> ""
-        )
-
-    Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test\n"
-  end
-
-  defp own_dir?(path), do: match?({:ok, %File.Stat{type: :directory}}, File.lstat(path))
-
-  defp clone_missing_deps(from, to) do
-    with {:ok, deps} <- File.ls(from) do
-      File.mkdir_p!(to)
-
-      for dep <- deps,
-          File.dir?(Path.join(from, dep)),
-          not File.exists?(Path.join(to, dep)),
-          do: clone(Path.join(from, dep), Path.join(to, dep))
-    end
-  end
-
-  # The worktree's own deps/, lock and build, whatever the calling lane set.
-  defp deps_get_env do
-    [{"MIX_ENV", "test"}] ++
-      for name <- ~w(MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
-          do: {name, nil}
   end
 
   @doc """
@@ -328,28 +261,15 @@ defmodule Ops.Lanes do
     end
   end
 
-  # The main checkout when `root` is the top of a linked worktree, else nil.
-  defp main_checkout(root) do
-    with {out, 0} <-
-           System.cmd("git", ["rev-parse", "--show-toplevel", "--git-common-dir"],
-             cd: root,
-             stderr_to_stdout: true
-           ),
-         [top, common] <- String.split(out, "\n", trim: true),
-         true <- physical(top) == physical(root),
-         main = Path.dirname(Path.expand(common, root)),
-         true <- physical(main) != physical(root) do
-      main
-    else
-      _ -> nil
-    end
-  end
+  defp main_checkout(root), do: prepare_script().main_checkout(root)
 
-  defp physical(dir) do
-    case System.cmd("pwd", ["-P"], cd: dir) do
-      {out, 0} -> String.trim(out)
-      _ -> dir
-    end
+  defp clone(source, target), do: prepare_script().clone(source, target)
+
+  # The script's module is defined at run time, so its name is built, not written.
+  defp prepare_script do
+    script = Module.concat(Ops, PrepareDeps)
+    unless Code.ensure_loaded?(script), do: Code.require_file(@prepare_deps)
+    script
   end
 
   defp configured(dir) do
@@ -357,28 +277,6 @@ defmodule Ops.Lanes do
         [_, app] <- Regex.scan(~r/^\s*config\s+:(\w+)/m, File.read!(file)),
         uniq: true,
         do: app
-  end
-
-  defp clone(source, target) do
-    partial =
-      Path.join(
-        Path.dirname(target),
-        "../.seeding-#{System.pid()}-#{System.unique_integer([:positive])}-#{Path.basename(target)}"
-      )
-
-    with :ok <- copy(source, partial), do: File.rename(partial, target)
-    File.rm_rf!(partial)
-  end
-
-  defp copy(source, target) do
-    case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
-
-      _ ->
-        File.rm_rf!(target)
-        with {:ok, _} <- File.cp_r(source, target), do: :ok
-    end
   end
 
   # Test files compile as strictly as `lib` (`testing/FR-1025`).
@@ -412,9 +310,6 @@ defmodule Ops.Lanes do
   @impl true
   def cases, do: env_count("LAGRANGE_TEST_CASES")
 
-  # The gate runs from the root project, which loads the test kit; `ops`
-  # compiled on its own does not depend on it, and never calls this.
-  @compile {:no_warn_undefined, LagrangeTestKit.Database}
   @impl true
   def db_connections, do: LagrangeTestKit.Database.max_connections()
 
@@ -475,11 +370,15 @@ defmodule Ops.Lanes do
   defp due_tiers(lanes, store) do
     graph = Affected.graph(@root, store)
 
-    for {tag, {_, dir, _, _} = lane} <- lanes,
-        inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
-        due <- due_tier(lane, inputs, graph, store),
-        item <- by_scenario(due, inputs),
-        do: item
+    due =
+      for {tag, {_, dir, _, _} = lane} <- lanes,
+          inputs = LagrangeTestKit.Lanes.inputs(tag, dir),
+          due <- due_tier(lane, inputs, graph, store),
+          item <- by_scenario(due, inputs),
+          do: {tag, item}
+
+    # testing/FR-1076: a broken Docker VM drops the due Docker lanes before the first starts.
+    for {_tag, item} <- Gatehouse.DockerHealth.keep(due), do: item
   end
 
   defp by_scenario(lane, {:scenario, _fallback}), do: scenario_items(lane, @root)
@@ -636,9 +535,9 @@ defmodule Ops.Lanes do
 
   defp contract_apps do
     for yaml <- Path.wildcard(Path.join(@root, "openspec/changes/*/contract.yaml")),
-        scenario <- yaml |> File.read!() |> String.split(~r/^\s*- /m),
-        [_, test] <- [Regex.run(~r/^\s*test:\s*(\S+)/m, scenario)],
-        [_, app] <- [Regex.run(~r/^\s*app:\s*(\w+)/m, scenario)],
+        {:ok, contract} <- [Gatehouse.OpenSpec.Contract.parse(File.read!(yaml))],
+        %{test: test, app: app} <- contract.scenarios,
+        is_binary(app),
         into: %{},
         do: {Path.relative_to(Path.join(Path.dirname(yaml), test), @root), app}
   end

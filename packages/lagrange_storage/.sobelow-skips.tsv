@@ -1,0 +1,4 @@
+check	file	line_text	reason
+Misc.BinToTerm	lib/lagrange/storage/backend/gateway.ex	{^tag, {:changed, rels}} = :erlang.binary_to_term(frame, [:safe])	A frame from the gateway service over the unix socket of its link, decoded with [:safe] and matched on the request tag.
+Misc.BinToTerm	lib/lagrange/storage/backend/gateway.ex	case :erlang.binary_to_term(frame, [:safe]) do	A frame from the gateway service over the unix socket of its link, decoded with [:safe] and matched on the request tag.
+Misc.BinToTerm	lib/lagrange/storage/backend/service.ex	{ref, request} = :erlang.binary_to_term(frame, [:safe])	A request frame from the platform over the gateway link's unix socket, decoded with [:safe].

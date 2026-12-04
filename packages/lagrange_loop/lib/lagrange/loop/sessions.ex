@@ -157,6 +157,23 @@ defmodule Lagrange.Loop.Sessions do
     for r <- list(), r["state"] in @open, is_binary(r["log"]), state = step(r, opts), do: state
   end
 
+  @doc """
+  The open records whose log ends, after its last resume marker, on a limit
+  line: `{record, line, reset}`, with the seams of `pass/1`
+  (`coding-loop/FR-1960`).
+  """
+  @spec stopped(keyword()) :: [{map(), String.t(), DateTime.t()}]
+  def stopped(opts \\ []) do
+    for r <- list(),
+        r["state"] in @open,
+        is_binary(r["log"]),
+        {:ok, text} <- [File.read(r["log"])],
+        text = after_marker(text),
+        not Regex.match?(@ended, text),
+        line = limit_line(text),
+        do: {r, line, reset_at(line, r["log"], opts)}
+  end
+
   defp step(r, opts) do
     case File.read(r["log"]) do
       {:ok, text} -> step(r, after_marker(text), opts)

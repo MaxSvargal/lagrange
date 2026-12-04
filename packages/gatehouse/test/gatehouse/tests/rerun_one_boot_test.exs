@@ -127,6 +127,11 @@ defmodule Gatehouse.Tests.RerunOneBootTest do
         done
       fi
       echo "Running ExUnit with seed: 1, max_cases: 1"
+      for arg in "$@"; do
+        case "$arg" in
+          location:*) n="${arg##*:}"; printf '  * test t%s (0.1ms) [L#%s]\\n' "$n" "$n" ;;
+        esac
+      done
       echo "end $(basename "$PWD")" >> "$RERUNS"
       if [ -n "$RERUN_FAIL" ]; then
         printf '  1) test t1 (One.Test)\\n     test/one_test.exs:1\\n\\n'

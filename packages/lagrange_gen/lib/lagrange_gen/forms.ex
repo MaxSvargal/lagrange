@@ -52,6 +52,7 @@ defmodule LagrangeGen.Forms do
     ~S'''
     defmodule __MODULE__ do
       use Phoenix.Component
+      alias __WEB__.FormStyle
 
       attr :values, :map, default: %{}
       attr :errors, :map, default: %{}
@@ -62,7 +63,7 @@ defmodule LagrangeGen.Forms do
       def form(assigns) do
         ~H"""
         <section data-operation="__SLUG__">
-          <div data-generated="errors" :if={@errors[:__SLUG__] not in [nil, []]}>
+          <div data-generated="errors" class={FormStyle.class(:errors)} :if={@errors[:__SLUG__] not in [nil, []]}>
             <p :for={message <- @errors[:__SLUG__]}>{message}</p>
           </div>
     __FORM__
@@ -72,6 +73,7 @@ defmodule LagrangeGen.Forms do
     __HELPERS__end
     '''
     |> String.replace("__MODULE__", inspect(module(web, operation)))
+    |> String.replace("__WEB__", inspect(web))
     |> String.replace("__RECORDS_ATTR__", records_attr(operation))
     |> String.replace(
       "__UPLOADS_ATTR__",
@@ -81,6 +83,17 @@ defmodule LagrangeGen.Forms do
     |> String.replace("__HELPERS__", helpers(operation))
     |> String.replace("__SLUG__", operation.slug)
   end
+
+  @doc "The style module every form of `web` reads its classes from (`platform/FR-243`), every class empty."
+  def style(web),
+    do:
+      String.replace(
+        LagrangeGen.Template.read(:lagrange_gen, "form_style.ex"),
+        "MyAppWeb",
+        inspect(web)
+      )
+
+  def style_module(web), do: Module.concat(web, FormStyle)
 
   def module(web, operation),
     do: Module.concat([web, Forms, LagrangeGen.camelize(operation.slug)])
@@ -110,8 +123,8 @@ defmodule LagrangeGen.Forms do
     fields = linked(operation, Enum.map_join(operation.inputs, " ", &shown(operation, &1)))
 
     ~s'''
-          <form id="__SLUG__" #{submit(base, operation)}>
-    #{hidden(base)}#{inputs}        <button type="submit">#{LagrangeGen.humanize(operation.slug)}</button>
+          <form id="__SLUG__" #{class(:form)} #{submit(base, operation)}>
+    #{hidden(base)}#{inputs}        <button type="submit" #{class(:button)}>#{LagrangeGen.humanize(operation.slug)}</button>
           </form>
           <ul :if={@records} data-generated="rows">
             <li :for={record <- @records} id={"__SLUG__-\#{record.id}"}>#{fields}</li>
@@ -136,9 +149,9 @@ defmodule LagrangeGen.Forms do
       Enum.map_join(operation.inputs, "", fn input ->
         id = ~s({"__SLUG__-\#{record.id}-#{input}"})
 
-        ~s[        <input type="checkbox" id=#{id} phx-click="__SLUG__" phx-value-id={record.id} ] <>
+        ~s[        <input type="checkbox" id=#{id} #{class(:checkbox)} phx-click="__SLUG__" phx-value-id={record.id} ] <>
           ~s[phx-value-#{input}={to_string(record.#{input} != true)} checked={record.#{input} == true} />\n] <>
-          ~s[        <label for=#{id}>#{LagrangeGen.humanize(input)}</label>\n]
+          ~s[        <label for=#{id} #{class(:label)}>#{LagrangeGen.humanize(input)}</label>\n]
       end)
 
     ~s'''
@@ -150,12 +163,12 @@ defmodule LagrangeGen.Forms do
   defp toggle(:site, operation) do
     buttons =
       Enum.map_join(operation.inputs, "", fn input ->
-        ~s[        <button type="submit" name="#{input}" value={to_string(record.#{input} != true)} ] <>
+        ~s[        <button type="submit" #{class(:button)} name="#{input}" value={to_string(record.#{input} != true)} ] <>
           ~s[aria-pressed={to_string(record.#{input} == true)}>#{LagrangeGen.humanize(input)}</button>\n]
       end)
 
     ~s'''
-          <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} data-generated="toggle" #{submit(:site, operation)}>
+          <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} data-generated="toggle" #{class(:form)} #{submit(:site, operation)}>
     #{hidden(:site)}        <input type="hidden" name="id" value={record.id} />
     #{buttons}      </form>
     '''
@@ -178,9 +191,9 @@ defmodule LagrangeGen.Forms do
         )
 
     ~s'''
-          <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} #{submit(base, operation)}>
+          <form :for={record <- @records} id={"__SLUG__-\#{record.id}"} #{class(:form)} #{submit(base, operation)}>
     #{hidden(base)}        <input type="hidden" name="id" value={record.id} />
-    #{inputs}        <button type="submit">#{LagrangeGen.humanize(operation.slug)}</button>
+    #{inputs}        <button type="submit" #{class(:button)}>#{LagrangeGen.humanize(operation.slug)}</button>
           </form>
     '''
   end
@@ -194,15 +207,15 @@ defmodule LagrangeGen.Forms do
 
   defp control(operation, input, id, value) do
     field = field(operation, input)
-    label = ~s(        <label for=#{id}>#{LagrangeGen.humanize(input)}</label>\n)
+    label = ~s(        <label for=#{id} #{class(:label)}>#{LagrangeGen.humanize(input)}</label>\n)
 
     case {Map.get(operation, :links, %{})[input], field["type"], field["values"]} do
       {%{label: shown}, _type, _values} ->
         unpinned = ~s|:if={not Map.has_key?(@pinned, "#{input}")}|
 
         ~s|        <input :if={Map.has_key?(@pinned, "#{input}")} type="hidden" name="#{input}" value={@pinned["#{input}"]} />\n| <>
-          ~s(        <label #{unpinned} for=#{id}>#{LagrangeGen.humanize(input)}</label>\n) <>
-          ~s(        <select #{unpinned} id=#{id} name="#{input}">\n) <>
+          ~s(        <label #{unpinned} for=#{id} #{class(:label)}>#{LagrangeGen.humanize(input)}</label>\n) <>
+          ~s(        <select #{unpinned} id=#{id} #{class(:select)} name="#{input}">\n) <>
           ~s(          <option value="" selected={#{value} in [nil, ""]}></option>\n) <>
           "          <option :for={link <- @links[\"#{input}\"] || []} value={link.id} " <>
           "selected={#{value} == to_string(link.id)}>{link.#{shown}}</option>\n" <>
@@ -217,17 +230,17 @@ defmodule LagrangeGen.Forms do
     case kind do
       {nil, "boolean", _values} ->
         ~s(        <input type="hidden" name="#{input}" value="false" />\n) <>
-          ~s(        <input type="checkbox" id=#{id} name="#{input}" value="true" checked={#{value} == "true"} />\n)
+          ~s(        <input type="checkbox" id=#{id} #{class(:checkbox)} name="#{input}" value="true" checked={#{value} == "true"} />\n)
 
       {nil, "member", _values} ->
-        ~s(        <select id=#{id} name="#{input}">\n) <>
+        ~s(        <select id=#{id} #{class(:select)} name="#{input}">\n) <>
           ~s(          <option value="" selected={#{value} in [nil, ""]}>Nobody</option>\n) <>
           "          <option :for={member <- @links[\"#{input}\"] || []} value={member.id} " <>
           "selected={#{value} == to_string(member.id)}>{member.email}</option>\n" <>
           ~s(        </select>\n)
 
       {nil, "text", _values} ->
-        ~s(        <textarea id=#{id} name="#{input}">{#{value}}</textarea>\n)
+        ~s(        <textarea id=#{id} #{class(:textarea)} name="#{input}">{#{value}}</textarea>\n)
 
       {nil, "choice", [_ | _] = values} ->
         blank =
@@ -240,10 +253,10 @@ defmodule LagrangeGen.Forms do
             ~s(          <option value="#{choice}" selected={#{value} == "#{choice}"}>#{LagrangeGen.humanize(choice)}</option>\n)
           end)
 
-        ~s(        <select id=#{id} name="#{input}">\n#{blank}#{options}        </select>\n)
+        ~s(        <select id=#{id} #{class(:select)} name="#{input}">\n#{blank}#{options}        </select>\n)
 
       {nil, type, _values} ->
-        ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} name="#{input}" value={#{value}} />\n)
+        ~s(        <input #{Map.get(@input_types, type, ~s(type="text"))} id=#{id} #{class(:input)} name="#{input}" value={#{value}} />\n)
     end
   end
 
@@ -279,8 +292,8 @@ defmodule LagrangeGen.Forms do
   defp file_control(:app, _operation, input, _id) do
     upload = ~s(@uploads[:#{input}])
 
-    ~s(        <label :if={#{upload}} for={#{upload}.ref}>#{LagrangeGen.humanize(input)}</label>\n) <>
-      ~s(        <.live_file_input :if={#{upload}} upload={#{upload}} />\n)
+    ~s(        <label :if={#{upload}} for={#{upload}.ref} #{class(:label)}>#{LagrangeGen.humanize(input)}</label>\n) <>
+      ~s(        <.live_file_input :if={#{upload}} upload={#{upload}} #{class(:input)} />\n)
   end
 
   defp file_control(:site, operation, input, id) do
@@ -293,9 +306,11 @@ defmodule LagrangeGen.Forms do
           ""
       end
 
-    ~s(        <label for=#{id}>#{LagrangeGen.humanize(input)}</label>\n) <>
-      ~s(        <input type="file" id=#{id} name="#{input}"#{accept} />\n)
+    ~s(        <label for=#{id} #{class(:label)}>#{LagrangeGen.humanize(input)}</label>\n) <>
+      ~s(        <input type="file" id=#{id} #{class(:input)} name="#{input}"#{accept} />\n)
   end
+
+  defp class(part), do: ~s|class={FormStyle.class(:#{part})}|
 
   defp hidden(:app), do: ""
 

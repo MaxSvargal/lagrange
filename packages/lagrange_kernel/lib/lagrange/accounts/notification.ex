@@ -23,6 +23,7 @@ defmodule Lagrange.Accounts.Notification do
   A subject the product does not declare has no recipients; the skip is
   logged once per boot with its value (`platform/FR-035/S3`).
   """
+  @moduledoc tier: :extension
   require Logger
 
   alias Lagrange.Accounts.Locale

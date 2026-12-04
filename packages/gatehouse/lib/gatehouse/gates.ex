@@ -42,7 +42,9 @@ defmodule Gatehouse.Gates do
   whole run may take, past which it prints a `budget:` line naming `gate:`
   (`gates/FR-027`), as a step does past its own `budget_s`; `max_parallel:`
   the most steps that run side by side, so steps that share a loaded disk do
-  not all wait on it at once (`gates/FR-028`).
+  not all wait on it at once (`gates/FR-028`); `warns:` the date and OpenSpec
+  directory of `Gatehouse.Warns.option/3`, given by the push and process
+  gates, past which a warned step ends `:failed` (`verification/FR-1176`).
 
   A step with `tier: :cheap` runs before every other step: each step outside
   the tier needs every cheap step, unless that cheap step waits on it, so a
@@ -80,6 +82,7 @@ defmodule Gatehouse.Gates do
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
       max_parallel: Keyword.get(opts, :max_parallel),
+      warns: Keyword.get(opts, :warns),
       steps: steps,
       ready_at: %{},
       red: nil
@@ -293,6 +296,7 @@ defmodule Gatehouse.Gates do
 
   # testing/FR-1124: a build writer that ends, run or not, marks what it still holds.
   defp finish(result, done, ctx) do
+    result = Gatehouse.Warns.judge(result, ctx.warns)
     Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
     Map.put(done, result.step.name, result)
@@ -300,6 +304,7 @@ defmodule Gatehouse.Gates do
 
   defp land(result, pending, running, done, ctx) do
     done = finish(result, done, ctx)
+    result = Map.fetch!(done, result.step.name)
     {running, done, ctx} = cheap_red(result, running, done, ctx)
     schedule(pending, running, done, ctx)
   end
@@ -502,7 +507,8 @@ defmodule Gatehouse.Gates do
       peak: peak,
       kind: kind,
       stats: stats,
-      owner: owner(step.fix)
+      owner: owner(step.fix),
+      argv: argv
     }
   end
 
@@ -616,24 +622,54 @@ defmodule Gatehouse.Gates do
   end
 
   @doc false
-  def held(results, accepted) do
+  def held(results, accepted, rerun \\ fn _result -> nil end) do
     Enum.map(results, fn result ->
-      case Gatehouse.Memory.over([result], accepted) do
-        [] ->
+      again = if result.status in [:failed, :blocked], do: fn _ -> nil end, else: rerun
+
+      case Gatehouse.Memory.confirm(result, accepted, again) do
+        :within ->
           result
 
-        [line] ->
-          message = Enum.join(Enum.filter([result.message, line], & &1), "\n")
+        {:load, line} ->
+          %{result | message: Enum.join(Enum.filter([result.message, line], & &1), "\n")}
+
+        {:held, line} ->
+          # `coding-loop/FR-1510`: the peak leads; report-only findings follow under a heading.
+          reported =
+            if result.message, do: "\nreport-only findings:\n" <> result.message, else: ""
 
           %{
             result
             | status: :failed,
               owner: :person,
               step: %{result.step | fix: {:person, "mix gatehouse.memory --write"}},
-              message: message <> "; `mix gatehouse.memory --write` accepts it"
+              message: line <> "; `mix gatehouse.memory --write` accepts it" <> reported
           }
       end
     end)
+  end
+
+  # gates/FR-024: a step over its memory bound runs once more after every
+  # other step of the gate ended, with the arguments it ran with.
+  defp alone(%Result{step: step, argv: argv}) do
+    Mix.shell().info([
+      :cyan,
+      "==> #{step.name}: over its memory bound; running it once alone",
+      :reset
+    ])
+
+    run = fn ->
+      Config.with_scoped(:gate_step, step.name, fn -> raced(step, argv || step.args) end)
+    end
+
+    case Gatehouse.Capped.run(run, Gatehouse.Capped.cap(:step),
+           sample: true,
+           measure: Gatehouse.Capped.measure()
+         ) do
+      {:ok, _outcome, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
+      {:killed, peak} -> %{peak: peak, load: Gatehouse.HeavyRun.Seat.loads().one}
+      {:exit, _reason} -> nil
+    end
   end
 
   @doc """
@@ -1004,6 +1040,7 @@ defmodule Gatehouse.Gates do
 
   defp early_stage(steps, early, config, root, opts) do
     started = System.monotonic_time(:millisecond)
+    tree = tree_hash(root)
     on_result = Keyword.get(opts, :on_result, fn _result -> :ok end)
     tag = make_ref()
     Mix.shell().info("cheap stage before the seat: " <> Enum.join(early, ", "))
@@ -1017,6 +1054,7 @@ defmodule Gatehouse.Gates do
     ran =
       run_with_ledger(Enum.filter(steps, &(&1.name in early)), ledger(:prepush, root),
         root: root,
+        tree: tree,
         planner: Gatehouse.Planner.function(config),
         on_result: red_first(:prepush, root, {early, nil, fn _result -> false end}, landed),
         classify:
@@ -1039,7 +1077,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, started, on_result)
+      close(:prepush, root, results, {started, tree}, on_result)
     end
   end
 
@@ -1116,28 +1154,32 @@ defmodule Gatehouse.Gates do
     fast_red = Cheap.fast_red(gate, opts)
     Gatehouse.Budget.export_child_env()
     start = clean_head(root)
-    checked = if gate == :precommit, do: tree_hash(root)
+    tree = tree_hash(root)
+    checked = if gate == :precommit, do: tree
+    if gate == :precommit, do: Gatehouse.Tests.Affected.clear_selection(root)
     overload = Overload.start(root, gate)
     over? = &Overload.over?(overload, &1)
 
-    step_opts = [
-      changed: since(gate, root, opts[:since]),
-      planner: Gatehouse.Planner.function(config),
-      on_result:
-        Overload.watch(
-          overload,
-          red_first(
-            gate,
-            root,
-            {cheap, fast_red, over?},
-            Keyword.get(opts, :on_result, fn _result -> :ok end)
-          )
-        ),
-      classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
-      cheap: cheap,
-      fast_red: fast_red,
-      overload: over?
-    ]
+    step_opts =
+      [
+        tree: tree,
+        changed: since(gate, root, opts[:since]),
+        planner: Gatehouse.Planner.function(config),
+        on_result:
+          Overload.watch(
+            overload,
+            red_first(
+              gate,
+              root,
+              {cheap, fast_red, over?},
+              Keyword.get(opts, :on_result, fn _result -> :ok end)
+            )
+          ),
+        classify: &Gatehouse.Environment.classify(&1, [gate: gate, root: root] ++ free),
+        cheap: cheap,
+        fast_red: fast_red,
+        overload: over?
+      ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
     run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
@@ -1165,7 +1207,13 @@ defmodule Gatehouse.Gates do
     if green?, do: File.rm(ledger(gate, root))
 
     results =
-      close(gate, root, results, started, Keyword.get(opts, :on_result, fn _result -> :ok end))
+      close(
+        gate,
+        root,
+        results,
+        {started, tree},
+        Keyword.get(opts, :on_result, fn _result -> :ok end)
+      )
 
     if gate == :precommit, do: record_tree_pass(root, checked)
 
@@ -1183,14 +1231,21 @@ defmodule Gatehouse.Gates do
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
-  defp close(gate, root, results, started, on_result) do
+  defp close(gate, root, results, {started, tree}, on_result) do
     Gatehouse.Memory.record(root, results)
-    held = held(results, Gatehouse.Memory.accepted(root))
+    held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
     results = held
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
-    Gatehouse.Catches.record(root, Atom.to_string(gate), results, seconds: seconds)
+    selected = if gate == :precommit, do: Gatehouse.Tests.Affected.selected(root)
+
+    Gatehouse.Catches.record(root, Atom.to_string(gate), results,
+      seconds: seconds,
+      tree: tree,
+      selected: selected
+    )
+
     Gatehouse.Lessons.record(root, results)
     report(Atom.to_string(gate), results)
     results
@@ -1286,22 +1341,30 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec record_tree_pass(Path.t(), String.t() | nil) :: :ok
   def record_tree_pass(root, checked) do
-    if checked != nil and tree_hash(root) == checked, do: record_pass(root, checked)
+    if checked != nil and tree_hash(root) == checked,
+      do: record_pass(root, checked, Gatehouse.Tests.Affected.selected(root))
+
     :ok
   end
 
   @doc false
-  @spec record_pass(Path.t(), String.t()) :: :ok
-  def record_pass(root, tree) do
+  # testing/FR-1594: `selected` is the run's `N/M`, kept on the record when known.
+  @spec record_pass(Path.t(), String.t(), String.t() | nil) :: :ok
+  def record_pass(root, tree, selected \\ nil) do
     {base, source} = Gatehouse.Base.resolve(root)
 
-    Gatehouse.Verdicts.record(root, %{
+    record = %{
       tree: tree,
       gate: "precommit",
       status: "ok",
       base: base,
       base_source: Gatehouse.Base.source_label(source)
-    })
+    }
+
+    Gatehouse.Verdicts.record(
+      root,
+      if(selected, do: Map.put(record, :selected, selected), else: record)
+    )
 
     :ok
   end
@@ -1417,7 +1480,8 @@ defmodule Gatehouse.Gates do
   appending `name<TAB>tree<TAB>inputs<TAB>warning` for each step that passes
   or warns (`verification/FR-061`, `testing/FR-923`). A row counts only under
   the step's current `inputs`, and a warned row keeps its finding in the
-  summary. `root:` the repository whose tree is hashed; `changed:`,
+  summary. `root:` the repository whose tree is hashed; `tree:` that hash,
+  when the caller took it already (`verification/FR-1184`); `changed:`,
   `planner:`, `on_result:` and `before_step:` as for `run/2`.
 
   A step with `paths:` the ledger does not skip is skipped on its content key
@@ -1430,7 +1494,7 @@ defmodule Gatehouse.Gates do
   def run_with_ledger(steps, ledger, opts \\ []) do
     root = Keyword.get(opts, :root, Config.root())
     planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
-    tree = tree_hash(root)
+    tree = Keyword.get_lazy(opts, :tree, fn -> tree_hash(root) end)
     recorded = read_ledger(ledger)
     inputs = Map.new(steps, &{&1.name, inputs(&1)})
     keys = Gatehouse.StepKey.keys(steps, inputs, root, tree: tree, mode: key_mode(opts[:changed]))
@@ -1455,6 +1519,7 @@ defmodule Gatehouse.Gates do
       cheap: Keyword.get(opts, :cheap, []),
       fast_red: Keyword.get(opts, :fast_red),
       overload: Keyword.get(opts, :overload, fn _result -> false end),
+      warns: Keyword.get(opts, :warns),
       on_result: fn result ->
         record(ledger, result, tree, inputs)
         record_key(store, live[result.step.name], result)

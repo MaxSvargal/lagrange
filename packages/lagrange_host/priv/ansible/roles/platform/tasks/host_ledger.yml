@@ -34,6 +34,28 @@
   ignore_errors: false
   when: lagrange_host is defined
 
+- name: A guest whose pin holds another host contract than the ledger stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_host_contract_held | int == lagrange_host_contract | int
+    fail_msg: >-
+      {{ lagrange_product }}'s pin holds host contract {{ lagrange_host_contract }}, and {{ lagrange_host_ledger }}
+      holds {{ lagrange_host_contract_held }}: move {{ lagrange_host_contract_mover }}'s pin to host contract
+      {{ [lagrange_host_contract | int, lagrange_host_contract_held | int] | max }} first, then converge
+      {{ lagrange_product }} again
+    quiet: true
+  vars:
+    lagrange_host_contract_held: "{{ lagrange_host_ledger_held.contract | default(lagrange_host_contract) }}"
+    lagrange_host_contract_mover: >-
+      {{ (lagrange_host_owner | default('the host repo of ' ~ lagrange_host | default('')))
+         if lagrange_host_contract | int > lagrange_host_contract_held | int else lagrange_product }}
+  ignore_errors: false
+  when: lagrange_host is defined or lagrange_host_owner is defined
+
+- name: The host contract this owner's pin holds and its ledger passes to each guest
+  ansible.builtin.debug:
+    msg: "host contract {{ lagrange_host_contract }}"
+  when: lagrange_host is not defined and lagrange_host_owner is not defined
+
 - name: A tenant whose pin breaks a part's contract stops the converge before any change
   ansible.builtin.assert:
     that: lagrange_host_contract_refusal | length == 0

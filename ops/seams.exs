@@ -190,6 +190,15 @@
     "packages/lagrange_observability/lib/lagrange/observability/partitions.ex" =>
       "creates, attaches and drops the day partitions of `observability_batches` " <>
         "and reads `pg_inherits`; DDL and the catalog have no Ash resource",
+    "packages/lagrange_observability/lib/lagrange/observability/events.ex" =>
+      "inserts a batch's events in one `unnest` statement with `ON CONFLICT DO NOTHING` " <>
+        "and counts the rows written; an Ash bulk create reports no skipped duplicate",
+    "packages/lagrange_kernel/lib/lagrange/outbox/changes/act_on_job.ex" =>
+      "finds a receipt's latest `Oban.Job` by its args to retry or cancel it; " <>
+        "no Ash resource owns `oban_jobs`",
+    "packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex" =>
+      "reads `schema_migrations` before a command acts (`coding-loop/FR-512`), " <>
+        "which `Ecto.Migrator` owns and no Ash resource does",
     "packages/lagrange_observability/lib/lagrange/observability/fold.ex" =>
       "marks a page of batches folded by id, inserts a late batch's marker with " <>
         "`ON CONFLICT DO NOTHING` on the partitioned table, whose upsert AshPostgres " <>
@@ -217,6 +226,12 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_hosting/lib/lagrange/hosting/gateway_adoption.ex" =>
+      "a sandbox's mechanism counts as the moved gateway's by what the configured " <>
+        "registry resolves it to at run time; no column holds that",
+    "packages/lagrange_loop/lib/lagrange/loop/invariants.ex" =>
+      "a run's `repo_root` is a checkout path or a repository name; `Repository.name/1` " <>
+        "reads the name of a path, which no column holds",
     "packages/lagrange_loop/lib/lagrange/loop/mcp.ex" =>
       "a presence row counts only while its server's process lives, " <>
         "checked with `Process.alive?/1` or `kill -0`; no column holds that",
@@ -265,6 +280,12 @@
   "no_runtime_atoms" => %{
     "packages/lagrange_engine/lib/lagrange/engine/flow/dsl/transformers/process_defaults.ex" =>
       "a DSL transformer: names a flow's pipeline after its module, at compile time",
+    "packages/lagrange_resource/lib/lagrange/resource/record_reference.ex" =>
+      "a DSL transformer's helper: names a reference's kind attribute after its role, at compile time",
+    "packages/lagrange_resource/lib/lagrange/resource/transformers/record_reference.ex" =>
+      "a DSL transformer: names a reference's id attribute after its role, at compile time",
+    "packages/lagrange_loop/lib/lagrange/loop/live_code.ex" =>
+      "loads the modules of the build by name at run start; loading names each module anyway",
     "packages/lagrange_kernel/lib/lagrange/platform_migrations.ex" =>
       "names the move modules a release's own migration source lists, at setup",
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/config_prune.ex" =>
@@ -275,6 +296,8 @@
       "an upgrader: names modules the product's test helper spells, in a mix run",
     "packages/gatehouse/lib/gatehouse/compile_connected.ex" =>
       "a gate tool: names apps of the checked-out tree, in a mix run",
+    "packages/gatehouse/lib/gatehouse/copies.ex" =>
+      "a gate tool: names modules the scanned product and packages declare, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph.ex" =>
       "a gate tool: names modules the scanned source references, in a mix run",
     "packages/gatehouse/lib/gatehouse/graph/contexts.ex" =>
@@ -398,6 +421,7 @@
     Lagrange.Metering.Workers.MeteringWriter,
     Lagrange.ModelAccess.Catalog,
     Lagrange.ModelAccess.Cli.Fallback,
+    Lagrange.ModelAccess.Media,
     Lagrange.Resource.Secrets.Reveal,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
@@ -551,6 +575,10 @@
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
   "tmp_dir" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
+    "packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs" =>
+      "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
     "packages/gatehouse/test/gatehouse/runners_test.exs" =>
       "runs the shipped format command in a project of its own, outside this repository's `.formatter.exs`",
     "packages/gatehouse/test/mix/tasks/gatehouse_install_phoenix_settings_test.exs" =>

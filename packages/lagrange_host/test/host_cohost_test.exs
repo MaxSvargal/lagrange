@@ -56,6 +56,11 @@ defmodule LagrangeHost.HostCohostTest do
     Enum.filter(tasks, &(get_in(&1, ["ansible.builtin.include_role", "tasks_from"]) in names))
   end
 
+  defp contract do
+    {manifest, _} = Code.eval_file(Path.join(LagrangeHost.package_roles(), "roles.exs"))
+    Map.fetch!(manifest.vars, "lagrange_host_contract")
+  end
+
   defp converge(root, vars, opts) do
     etc = Path.join(root, "etc")
 
@@ -78,6 +83,7 @@ defmodule LagrangeHost.HostCohostTest do
             Map.merge(
               %{
                 "lagrange_release_name" => vars["lagrange_product"],
+                "lagrange_host_contract" => contract(),
                 "lagrange_host_ledger" => ledger,
                 "lagrange_marker_root" => etc,
                 "lagrange_host_marker" => Path.join(etc, "lagrange/production-host")
@@ -894,12 +900,6 @@ defmodule LagrangeHost.HostCohostTest do
       |> Map.put("vars", %{"lagrange_host_contract" => contract()})
     end
 
-    defp contract do
-      Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
-      |> YamlElixir.read_from_file!()
-      |> Map.fetch!("lagrange_host_contract")
-    end
-
     defp with_filters(root) do
       plugins = Path.join(LagrangeHost.package_roles(), "platform/filter_plugins")
       [{"ANSIBLE_FILTER_PLUGINS", plugins} | systemd_stubs(root, false)]
@@ -928,6 +928,14 @@ defmodule LagrangeHost.HostCohostTest do
 
       assert {:ok, scenario.("owner_next")["lagrange_host_allocation"]} ==
                LagrangeHost.Allocation.rows(demo_shop ++ [%{"name" => "next", "index" => 2}])
+
+      assert scenario.("owner_removed")["lagrange_host_allocation"] ==
+               Enum.reject(
+                 scenario.("owner")["lagrange_host_allocation"],
+                 &(&1["name"] == "shop")
+               )
+
+      assert scenario.("owner_removed")["lagrange_products_removed"] == ["shop"]
 
       subuid = Path.join(root, "subuid")
       File.write!(subuid, "shop:265536:65536\n")
@@ -1389,14 +1397,23 @@ defmodule LagrangeHost.HostCohostTest do
     @describetag scenario: "deployment/FR-202/S2"
 
     @tag subject: "deployment/FR-202/S2"
-    test "a guest runs no task of the backups role", %{tmp_dir: root} do
-      tasks = [%{"name" => "backups", "ansible.builtin.import_role" => %{"name" => "backups"}}]
-      out = passed(root, guest(), tasks: tasks, args: ["--check"])
+    test "a guest's backups role runs its own form and none of the machine's" do
+      [guest] = YamlElixir.read_from_file!(role_file("backups/tasks/main.yml"))
+      [owner] = YamlElixir.read_from_file!(role_file("backups/tasks/host.yml"))
 
-      assert [_, skipped] =
-               Regex.run(~r/ok=0 +changed=0 +unreachable=0 +failed=0 +skipped=(\d+)/, out)
+      assert guest["ansible.builtin.import_tasks"] == "own.yml"
+      assert guest["when"] == "lagrange_backup_guest | bool"
+      assert owner["ansible.builtin.import_tasks"] == "own.yml"
+      refute Map.has_key?(owner, "when")
 
-      assert String.to_integer(skipped) > 0
+      [pgbackrest] =
+        role_file("backups/tasks/own.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "pgbackrest.yml")
+        )
+
+      assert "not lagrange_backup_guest | bool" in pgbackrest["when"]
     end
 
     @tag subject: "deployment/FR-202/S2"
@@ -1409,6 +1426,501 @@ defmodule LagrangeHost.HostCohostTest do
         end
 
       assert edges == [1, 0]
+    end
+  end
+
+  describe "deployment/FR-207/S1" do
+    @describetag scenario: "deployment/FR-207/S1"
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's backups take no pgBackRest stanza, spool or TLS front" do
+      [pgbackrest] =
+        role_file("backups/tasks/own.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "pgbackrest.yml")
+        )
+
+      assert "not lagrange_backup_guest | bool" in pgbackrest["when"]
+
+      refute File.read!(role_file("backups/tasks/own.yml")) =~ "tls_front.yml"
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's units hold its dumps, files and objects, and none of the machine's",
+         %{tmp_dir: root} do
+      units = "{{ lagrange_backup_own_units | map(attribute='name') | join(' ') }}"
+
+      assert rendered(root, "backups", units, guest()) ==
+               "files-snapshot files-prune objects-sync objects-prune product-dumps"
+
+      owner = rendered(root, "backups", units, owner())
+
+      for unit <-
+            ~w(platform-full platform-diff tenants-full tenants-diff restore-drill wal-archive),
+          do: assert(owner =~ unit, unit)
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest installs its signal and dump scripts, and no script of the clusters",
+         %{tmp_dir: root} do
+      scripts = "{{ lagrange_backup_own_scripts | join(' ') }}"
+
+      assert rendered(root, "backups", scripts, guest()) ==
+               "shop-backup-signal shop-product-dumps"
+
+      assert rendered(root, "backups", scripts, owner()) ==
+               "demo-backup-signal demo-wal-archive-check demo-restore demo-restore-drill " <>
+                 "demo-rehearsal-export demo-product-dumps"
+    end
+
+    @tag subject: "deployment/FR-207/S1"
+    test "a guest's dumps and restic repository are its own", %{tmp_dir: root} do
+      paths =
+        "{{ lagrange_backup_dump_dir }} {{ lagrange_backup_restic_env }} " <>
+          "{{ lagrange_backup_s3_bucket }} {{ lagrange_backup_key_name }} " <>
+          "{{ lagrange_backup_object_buckets | join(',') }}"
+
+      assert rendered(root, "backups", paths, guest()) ==
+               "/var/lib/shop-backup/dumps /etc/shop/backup-restic.env shop-backups shop-backup shop-assets"
+    end
+  end
+
+  describe "deployment/FR-208/S3" do
+    @describetag scenario: "deployment/FR-208/S3"
+
+    @tag subject: "deployment/FR-208/S3"
+    test "a guest generates no pgBackRest passphrase, and the owner does", %{tmp_dir: root} do
+      secrets = "{{ lagrange_backup_own_secrets | map(attribute='name') | join(' ') }}"
+
+      assert rendered(root, "backups", secrets, guest()) ==
+               "BACKUP_ACCESS_KEY_ID BACKUP_SECRET_ACCESS_KEY RESTIC_PASSWORD " <>
+                 "RCLONE_CRYPT_PASSWORD RCLONE_CRYPT_SALT"
+
+      assert rendered(root, "backups", secrets, owner()) =~ "PGBACKREST_CIPHER_PASS"
+
+      passphrases = "{{ lagrange_backup_passphrases | map(attribute='name') | join(' ') }}"
+      refute rendered(root, "backups", passphrases, guest()) =~ "PGBACKREST_CIPHER_PASS"
+    end
+  end
+
+  describe "deployment/FR-209/S8: a guest's build slice" do
+    @describetag scenario: "deployment/FR-209/S8"
+
+    @tag subject: "deployment/FR-209/S8"
+    test "a guest's build slice holds the hosting extension's caps, byte for byte" do
+      hosting =
+        Path.join(
+          LagrangeHost.package_roles(),
+          "../../../../lagrange_hosting/priv/ansible/roles/sandbox_confinement/templates/product-build.slice.j2"
+        )
+
+      assert File.read!(role_file("platform/templates/product-build.slice.j2")) ==
+               File.read!(hosting)
+    end
+
+    @tag subject: "deployment/FR-209/S8"
+    test "the platform role writes a build slice for a guest alone, and the host the build lock" do
+      [slice] =
+        role_file("platform/tasks/main.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(&(&1["ansible.builtin.import_tasks"] == "build_slice.yml"))
+
+      assert slice["when"] == "lagrange_host is defined or lagrange_host_owner is defined"
+
+      [lock] =
+        role_file("platform/tasks/host.yml")
+        |> YamlElixir.read_from_file!()
+        |> Enum.filter(&(&1["ansible.builtin.import_tasks"] == "build_lock.yml"))
+
+      assert lock["when"] == "lagrange_host_cohosted | bool"
+
+      [conf | _] = YamlElixir.read_from_file!(role_file("platform/tasks/build_lock.yml"))
+
+      assert conf["ansible.builtin.copy"]["content"] =~
+               "f /run/lagrange/build.lock 0644 root root -"
+    end
+  end
+
+  describe "deployment/FR-207/S13" do
+    @describetag scenario: "deployment/FR-207/S13"
+
+    defp watched(root, vars) do
+      rendered(
+        root,
+        "alerting",
+        "{{ lagrange_alert_watched_units | join(' ') }}",
+        Map.put(vars, "lagrange_pg_version", 18)
+      )
+      |> String.split()
+    end
+
+    @machine ~w(postgresql@18-tenants.service pgbouncer.service garage.service systemd-oomd.service)
+
+    @tag subject: "deployment/FR-207/S13"
+    test "a guest watches its own units, Caddy and the platform cluster", %{tmp_dir: root} do
+      for vars <- [guest(), tenant(%{"lagrange_products" => [@shop]})] do
+        units = watched(root, vars)
+
+        assert units ==
+                 ~w(shop.service shop-setup.service shop-ready.service caddy.service) ++
+                   ["postgresql@18-platform.service"]
+
+        assert Enum.all?(@machine, &(&1 not in units))
+      end
+    end
+
+    @tag subject: "deployment/FR-207/S13"
+    test "the owner watches the machine's units", %{tmp_dir: root} do
+      units = watched(root, Map.delete(owner(), "lagrange_host_guests"))
+      assert "demo.service" in units
+      assert "caddy.service" in units
+      assert "postgresql@18-platform.service" in units
+      assert Enum.all?(@machine, &(&1 in units))
+    end
+  end
+
+  describe "deployment/FR-203/S6: a route registered at runtime survives the host's reload" do
+    defp after_reload(root, reloaded) do
+      routes = Path.join(root, "routes")
+
+      tasks = [
+        %{
+          "name" => "Caddy reloads",
+          "ansible.builtin.command" => "true",
+          "register" => "lagrange_caddy_reload",
+          "changed_when" => reloaded
+        },
+        %{
+          "ansible.builtin.include_role" => %{
+            "name" => "platform",
+            "tasks_from" => "caddy_after_reload"
+          }
+        }
+      ]
+
+      vars =
+        owner(%{
+          "lagrange_caddy_after_reload" => [
+            ["sh", "-c", ~S(echo shop.example >>"$1"), "sh", routes],
+            ["false"]
+          ]
+        })
+
+      out = passed(root, vars, tasks: tasks)
+      {out, if(File.exists?(routes), do: File.read!(routes), else: "")}
+    end
+
+    @tag subject: "deployment/FR-203/S6"
+    test "the after-reload commands run once Caddy reloads, and a failing one only warns",
+         %{tmp_dir: root} do
+      {out, routes} = after_reload(root, true)
+      assert routes == "shop.example\n"
+      assert out =~ "after the Caddy reload, false exited 1"
+    end
+
+    test "a converge that does not reload Caddy runs no after-reload command", %{tmp_dir: root} do
+      assert {_, ""} = after_reload(root, false)
+    end
+
+    test "the platform runs none by default", %{tmp_dir: root} do
+      assert rendered(root, "platform", "{{ lagrange_caddy_after_reload | length }}", owner()) ==
+               "0"
+    end
+  end
+
+  describe "deployment/FR-205: a converge refuses a combined budget that does not fit" do
+    defp budget(root, extra) do
+      vars =
+        owner(
+          Map.merge(
+            %{"lagrange_total_mb" => 7168, "lagrange_tenant_max_connections" => 100},
+            extra
+          )
+        )
+
+      converge(root, vars, tasks: from(site(root)["pre_tasks"], ~w(preflight)))
+    end
+
+    @tag subject: "deployment/FR-205/S1"
+    test "the design's numbers for demo and shop fit 7168 MB", %{tmp_dir: root} do
+      assert {out, 0} = budget(root, %{})
+      refute out =~ "does not fit"
+    end
+
+    @tag subject: "deployment/FR-205/S2"
+    test "floors that do not fit refuse, naming each product, the database and each number",
+         %{tmp_dir: root} do
+      assert {out, status} = budget(root, %{"lagrange_total_mb" => 2048})
+      assert status != 0, out
+      assert out =~ "memory budget does not fit: 2 x (demo=512 + shop=512"
+      assert out =~ "database=256) = 2560MB"
+      assert out =~ "exceeds MemTotal 2048MB"
+    end
+
+    @tag subject: "deployment/FR-205/S3"
+    test "connections that do not fit refuse, naming each product's connections",
+         %{tmp_dir: root} do
+      guests = [Map.put(@shop, "db_connections", 80)]
+      assert {out, status} = budget(root, %{"lagrange_host_guests" => guests})
+      assert status != 0, out
+      assert out =~ "platform cluster connections do not fit: demo=22 + shop=80"
+      assert out =~ "reserved=10 = 112"
+      assert out =~ "exceeds max_connections 100"
+    end
+
+    @tag subject: "deployment/FR-205/S4"
+    test "a database's connection limit comes from the owner's row or the guest's ledger row",
+         %{tmp_dir: root} do
+      limit = "{{ lagrange_platform_db_connection_limit }}"
+
+      own = [%{"name" => "demo", "slots" => @owner_slots, "db_connections" => 30}]
+      assert rendered(root, "platform", limit, owner(%{"lagrange_products" => own})) == "30"
+      assert rendered(root, "platform", limit, owner()) == "22"
+
+      ledger = %{"tenants" => %{"shop" => %{"index" => 1, "db_connections" => 17}}}
+
+      assert rendered(root, "platform", limit, guest(%{"lagrange_host_ledger_held" => ledger})) ==
+               "17"
+
+      assert rendered(root, "platform", limit, tenant(%{"lagrange_host_ledger_held" => ledger})) ==
+               "17"
+    end
+
+    defp slice(root, vars) do
+      template =
+        Path.join(
+          LagrangeHost.package_roles(),
+          "confinement/templates/product.slice-20-memory.conf.j2"
+        )
+
+      rendered(
+        root,
+        "confinement",
+        File.read!(template),
+        Map.put(vars, "lagrange_total_mb", 7168)
+      )
+    end
+
+    @tag subject: "deployment/FR-205/S5"
+    test "a row's ceiling reaches its slice only with guests listed, MemoryMax a converge later",
+         %{tmp_dir: root} do
+      high = [%{"name" => "demo", "slots" => @owner_slots, "memory_high" => 3584}]
+      both = [hd(high) |> Map.put("memory_max", 4480)]
+
+      first = slice(root, owner(%{"lagrange_products" => high}))
+      assert first =~ "MemoryHigh=3584M"
+      refute first =~ "MemoryMax"
+
+      assert slice(root, owner(%{"lagrange_products" => both})) =~
+               ~r/MemoryHigh=3584M\nMemoryMax=4480M/
+
+      alone = Map.delete(owner(%{"lagrange_products" => both}), "lagrange_host_guests")
+      plain = slice(root, Map.delete(owner(), "lagrange_host_guests"))
+      assert slice(root, alone) == plain
+      refute plain =~ "MemoryHigh"
+    end
+  end
+
+  describe "deployment/FR-209/S6: removing a tenant" do
+    @describetag scenario: "deployment/FR-209/S6"
+
+    @units ~w(shop.service shop@a.service shop@.service shop-epmd.service shop-ready.service
+              shop-watch.service shop-watch.timer shop-heartbeat.timer shop-drift.timer
+              shop-backup-dump.timer demo@a.service demo-watch.timer shopify@a.service)
+
+    defp retire(root, imported) do
+      bin = Path.join(root, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(root, "units"), Enum.join(@units, "\n") <> "\n")
+
+      File.write!(Path.join(bin, "systemctl"), """
+      #!/bin/sh
+      echo "systemctl $*" >> #{root}/calls
+      case "$1" in
+        list-units|list-unit-files)
+          while read -r unit; do
+            for p; do
+              case "$p" in -*) continue ;; esac
+              case "$unit" in $p) echo "$unit loaded"; break ;; esac
+            done
+          done < #{root}/units ;;
+      esac
+      exit 0
+      """)
+
+      File.chmod!(Path.join(bin, "systemctl"), 0o755)
+
+      sites = Path.join(root, "sites")
+      File.mkdir_p!(sites)
+
+      for site <- ~w(shop.caddy shop-objects.caddy demo.caddy),
+          do: File.write!(Path.join(sites, site), "")
+
+      caddyfile = Path.join(root, "Caddyfile")
+      File.write!(caddyfile, Enum.map_join(imported, &"import #{sites}/#{&1}\n"))
+
+      vars =
+        owner(%{
+          "lagrange_host_guests" => [],
+          "lagrange_products_removed" => ["shop"],
+          "lagrange_caddy_sites" => sites,
+          "lagrange_caddy_file" => caddyfile
+        })
+
+      removed = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "removed"}
+      }
+
+      out =
+        passed(root, vars,
+          tasks: [removed],
+          marked: ~w(demo shop),
+          env: [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+        )
+
+      {out, sites}
+    end
+
+    defp disabled(root) do
+      for [unit] <-
+            Regex.scan(~r/^systemctl disable --now (\S+)$/m, calls(root), capture: :all_but_first),
+          do: unit
+    end
+
+    @tag subject: "deployment/FR-209/S6"
+    test "every unit and timer of the retired tenant stops, timers first, and its sites go",
+         %{tmp_dir: root} do
+      {out, sites} = retire(root, ~w(demo.caddy))
+
+      stopped = disabled(root)
+
+      assert Enum.sort(stopped) ==
+               Enum.sort(~w(shop.service shop@a.service shop-epmd.service shop-ready.service
+                            shop-watch.service shop-watch.timer shop-heartbeat.timer
+                            shop-drift.timer shop-backup-dump.timer))
+
+      {timers, services} = Enum.split_while(stopped, &String.ends_with?(&1, ".timer"))
+      assert length(timers) == 4
+      refute Enum.any?(services, &String.ends_with?(&1, ".timer"))
+
+      refute File.exists?(Path.join(sites, "shop.caddy"))
+      refute File.exists?(Path.join(sites, "shop-objects.caddy"))
+      assert File.exists?(Path.join(sites, "demo.caddy"))
+      assert out =~ "database shop_prod, /var/lib/shop"
+    end
+
+    @tag subject: "deployment/FR-209/S6"
+    test "a site file the live Caddyfile still imports stays", %{tmp_dir: root} do
+      {out, sites} = retire(root, ~w(demo.caddy shop.caddy))
+
+      assert File.exists?(Path.join(sites, "shop.caddy"))
+      refute File.exists?(Path.join(sites, "shop-objects.caddy"))
+      assert out =~ "kept #{sites}/shop.caddy: #{root}/Caddyfile still imports it"
+    end
+  end
+
+  describe "deployment/FR-210: one host contract" do
+    defp held(root, vars, pin) do
+      tasks = from(site(root)["pre_tasks"], ~w(host_ledger))
+      vars = Map.put(vars, "lagrange_host_contract", pin)
+      converge(root, vars, tasks: tasks, ledger: Map.put(host_form(), "contract", contract()))
+    end
+
+    test "the manifest publishes the contract to the derived site", %{tmp_dir: root} do
+      site(root)
+      files = LagrangeHost.Playbook.derive(LagrangeHost.load(root), root, [])
+      assert files["group_vars/all/extensions.yml"] =~ "lagrange_host_contract: #{contract()}\n"
+    end
+
+    @tag subject: "deployment/FR-210/S2"
+    test "S2: a guest above the contract the ledger holds refuses, naming its owner", %{
+      tmp_dir: root
+    } do
+      {out, status} = held(root, guest(), contract() + 1)
+
+      assert status != 0, out
+
+      assert out =~
+               "shop's pin holds host contract #{contract() + 1}, and #{root}/host.json holds #{contract()}: " <>
+                 "move demo's pin to host contract #{contract() + 1} first, then converge shop again"
+    end
+
+    @tag subject: "deployment/FR-210/S3"
+    test "S3: a guest below the contract the ledger holds refuses, naming itself", %{
+      tmp_dir: root
+    } do
+      {out, status} = held(root, guest(), contract() - 1)
+
+      assert status != 0, out
+
+      assert out =~
+               "move shop's pin to host contract #{contract()} first, then converge shop again"
+    end
+
+    @tag subject: "deployment/FR-210/S1"
+    test "a guest at the contract the ledger holds passes", %{tmp_dir: root} do
+      {out, status} = held(root, guest(), contract())
+      assert status == 0, out
+    end
+
+    @tag subject: "deployment/FR-210/S2"
+    test "the owner prints its contract and never refuses on it", %{tmp_dir: root} do
+      {out, status} = held(root, owner(), contract() + 1)
+
+      assert status == 0, out
+      assert out =~ "host contract #{contract() + 1}"
+    end
+
+    @tag subject: "deployment/FR-210/S4"
+    test "S4: a guest installs no Postgres or Caddy of its pin and names each difference",
+         %{tmp_dir: root} do
+      bin = Path.join(root, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(Path.join(bin, "dpkg-query"), """
+      #!/bin/sh
+      for package; do :; done
+      case "$package" in
+        postgresql-18) printf '18.1-1.pgdg24.04+1' ;;
+        caddy) printf '2.10.0' ;;
+        *) exit 1 ;;
+      esac
+      """)
+
+      File.chmod!(Path.join(bin, "dpkg-query"), 0o755)
+
+      pins = %{
+        "lagrange_pg_version" => "18",
+        "lagrange_postgres_apt" => "99.0-1.bogus",
+        "lagrange_caddy_apt" => "9.9.9"
+      }
+
+      task = %{
+        "ansible.builtin.include_role" => %{"name" => "platform", "tasks_from" => "guest_pins"}
+      }
+
+      env = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+      out = passed(root, guest(pins), tasks: [task], env: env)
+
+      assert out =~
+               "NOTICE: postgresql-18 18.1-1.pgdg24.04+1 is installed by the host owner demo; " <>
+                 "this product pins LAGRANGE_POSTGRES_APT=99.0-1.bogus and installs nothing"
+
+      assert out =~
+               "NOTICE: caddy 2.10.0 is installed by the host owner demo; " <>
+                 "this product pins LAGRANGE_CADDY_APT=9.9.9 and installs nothing"
+
+      tasks = File.read!(Path.join(LagrangeHost.package_roles(), "platform/tasks/guest_pins.yml"))
+      refute tasks =~ ~r/ansible\.builtin\.(apt|package|dpkg_selections)\b/
+
+      same = %{
+        pins
+        | "lagrange_postgres_apt" => "18.1-1.pgdg24.04+1",
+          "lagrange_caddy_apt" => "2.10.0"
+      }
+
+      refute passed(root, guest(same), tasks: [task], env: env) =~ "NOTICE"
     end
   end
 end

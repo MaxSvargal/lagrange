@@ -18,12 +18,21 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
   - **THEN** its level is kept
   """
 
+  @keyed """
+  defmodule CTest do
+    use ExUnit.Case
+
+    @tag scenario: "#{@req}/S1"
+    test "kept", do: assert(true)
+  end
+  """
+
   defp fixture(dir) do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
 
     repo!(dir, %{"c" => planned("status: approved\n", %{tasks: ticked, spec: @spec_text})},
       config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
-      files: %{"lib/c1.ex" => "ok\n"}
+      files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
     )
   end
 

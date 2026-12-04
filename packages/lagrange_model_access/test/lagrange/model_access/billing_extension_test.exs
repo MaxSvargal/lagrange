@@ -103,7 +103,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   test "the boot logs each default extension the declaration leaves out" do
     registering(Free)
 
-    log = capture_log(fn -> assert :ok = Platform.verify!() end)
+    log = capture_log(fn -> assert :ok = Platform.check_boot!() end)
 
     assert log =~ "leaves out Lagrange.Billing.Extension"
     assert log =~ "leaves out Lagrange.Storage.Extension"
@@ -114,7 +114,7 @@ defmodule Lagrange.ModelAccess.BillingExtensionTest do
   test "a default extension the section leaves out on purpose is not warned about" do
     registering(Waived)
 
-    log = capture_log(fn -> assert :ok = Platform.verify!() end)
+    log = capture_log(fn -> assert :ok = Platform.check_boot!() end)
 
     refute log =~ "leaves out Lagrange.Billing.Extension"
     assert log =~ "leaves out Lagrange.Storage.Extension"

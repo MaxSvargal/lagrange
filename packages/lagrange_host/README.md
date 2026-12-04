@@ -59,6 +59,14 @@ A product's production host, run from the product's own data:
   failure and is kept while the run waits in the heavy-run queue; a
   `--nightly` run always keeps going (`deployment/FR-257`).
 
+  The unit starts its first step once the host's 5-minute load is at or
+  under `PREPUSH_START_LOAD` (`lagrange_loop_prepush_start_load`; empty, the
+  default, reads the core count), and after `PREPUSH_START_WAIT` minutes
+  (`lagrange_loop_prepush_start_wait`, default 20) at the latest, with a
+  `waiting: load L over T` line a minute in its log. A load it cannot read
+  starts the run at once. The log holds `load start L` before the first step
+  and `load end L` after the last (`deployment/FR-395`).
+
   One prepush runs per repository and branch (`deployment/FR-393`): a start of
   another sha of a branch with a live run exits 2 and names that run, and
   `--supersede` cancels it first; a start of the sha already queued or

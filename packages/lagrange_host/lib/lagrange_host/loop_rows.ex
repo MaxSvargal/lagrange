@@ -23,6 +23,7 @@ defmodule LagrangeHost.LoopRows do
   @credential ~r/pass|token|secret|key|credential|auth|cookie|session/i
   @account ~r/\A[a-z_][a-z0-9_-]{0,31}\z/
   @env_name ~r/\A[A-Za-z_][A-Za-z0-9_]*\z/
+  @product ~r/\A[a-z][a-z0-9_-]*\z/
   @url_password ~r{://[^/@\s]*:[^/@\s]*@}
   @domain ~r/\A(?=.{1,253}\z)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}\z/i
   @reserved_ports [22, 80, 443, 2019, 3900, 3901, 3902, 3903, 4000, 5432, 5433, 6432, 9000]
@@ -52,6 +53,60 @@ defmodule LagrangeHost.LoopRows do
       {:ok, %{owner: owner, repos: repos, claude: claude}}
     end
   end
+
+  @doc "`lagrange_loop_canary_products`, unset or a list of product names (`deployment/FR-413`)."
+  @spec canary_products(term(), Path.t()) :: :ok | {:error, String.t()}
+  def canary_products(nil, _path), do: :ok
+
+  def canary_products(names, path) do
+    if is_list(names) and Enum.all?(names, &product_name?/1),
+      do: :ok,
+      else:
+        {:error,
+         "#{path}: lagrange_loop_canary_products is not a list of product names; " <>
+           "give one, like [shop]"}
+  end
+
+  defp product_name?(name), do: is_binary(name) and Regex.match?(@product, name)
+
+  @doc """
+  The hand-written `lagrange_loop_repos` rows of `hand_path` merged by name with the rows the
+  estate at `estate_path` gives (`deployment/FR-459`); a key both set is refused naming the
+  row, the key and both files.
+  """
+  @spec merge(term(), [map()], Path.t(), Path.t()) :: {:ok, term()} | {:error, String.t()}
+  def merge(hand, [], _hand_path, _estate_path), do: {:ok, hand}
+
+  def merge(hand, generated, hand_path, estate_path) when is_list(hand) do
+    by_name = Map.new(generated, &{&1["name"], &1})
+
+    clash =
+      for %{"name" => name} = row <- hand,
+          gen = Map.get(by_name, name, %{}),
+          key <- Enum.sort(Map.keys(row)),
+          key != "name" and Map.has_key?(gen, key),
+          do: {name, key}
+
+    case clash do
+      [{name, key} | _] ->
+        {:error,
+         "#{hand_path}: row #{name} of lagrange_loop_repos sets #{key}, which #{estate_path} " <>
+           "declares too; remove it from one of the two"}
+
+      [] ->
+        names = for %{"name" => name} <- hand, do: name
+
+        merged =
+          Enum.map(hand, fn
+            %{"name" => name} = row -> Map.merge(Map.get(by_name, name, %{}), row)
+            row -> row
+          end)
+
+        {:ok, merged ++ Enum.reject(generated, &(&1["name"] in names))}
+    end
+  end
+
+  def merge(hand, _generated, _hand_path, _estate_path), do: {:ok, hand}
 
   defp one(%{}, _path), do: :ok
 

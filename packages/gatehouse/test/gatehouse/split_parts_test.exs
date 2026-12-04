@@ -77,7 +77,9 @@ defmodule Gatehouse.SplitPartsTest do
         {"deployment/FR-499",
          "a row with assets starts the installed browser once, and a host without one is not asked"},
         {"deployment/FR-499",
-         "a browser that lacks a shared library fails naming it, with the converge as the next step"}
+         "a browser that lacks a shared library fails naming it, with the converge as the next step"},
+        {"the nightly proof's row",
+         "a proof service on another mirror prints a fail row and the probe exits 1"}
       ]
     },
     %{

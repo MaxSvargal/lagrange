@@ -18,10 +18,6 @@ defmodule Lagrange.Observability.Otlp do
 
   @type decoded :: %{records: [map()], dropped: non_neg_integer(), unnamed: non_neg_integer()}
 
-  @doc "The dimension names every record carries."
-  @spec dimensions() :: [String.t()]
-  def dimensions, do: @dimensions
-
   @doc "The records of an OTLP `kind` (`:metrics` or `:logs`) body, each under `source_id`."
   @spec decode(:metrics | :logs, map(), String.t()) :: decoded()
   def decode(:metrics, body, source_id) do

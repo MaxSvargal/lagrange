@@ -1,3 +1,7 @@
+Recommended: yes, file it as written; nothing in Lagrange waits on the answer
+Blast-radius: contained
+Command: none, then add a `Done: <YYYY-MM-DD> <who>` line here
+
 # File the transitive-deps issue with the usage_rules authors
 
 An issue on a public tracker is posted from the owner's account, so only

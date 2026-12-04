@@ -44,6 +44,16 @@
   ansible.builtin.import_tasks: agent_cli.yml
   tags: [agent_cli]
 
+- name: A guest builds in a slice of its own
+  ansible.builtin.import_tasks: build_slice.yml
+  when: lagrange_host is defined or lagrange_host_owner is defined
+  tags: [build_slice]
+
+- name: A guest installs no Postgres or Caddy and names a pin that differs
+  ansible.builtin.import_tasks: guest_pins.yml
+  when: lagrange_host is defined or lagrange_host_owner is defined
+  tags: [guest_pins]
+
 - name: Systemd units
   ansible.builtin.import_tasks: units.yml
   tags: [units]

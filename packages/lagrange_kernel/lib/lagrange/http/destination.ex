@@ -65,6 +65,22 @@ defmodule Lagrange.Http.Destination do
     end
   end
 
+  @doc """
+  The address a client of another protocol (an SMTP connection) may connect
+  to for the bare name `host`, or why it may not: every address the name
+  resolves to is checked as `resolve/2` checks a URL's. The caller connects
+  to the address and keeps `host` for the TLS SNI and name check.
+  """
+  @spec address(String.t(), keyword()) :: {:ok, :inet.ip_address()} | {:error, refusal()}
+  def address(host, opts \\ []) when is_binary(host) do
+    resolver = Keyword.get_lazy(opts, :resolver, &configured_resolver/0)
+
+    with {:ok, addresses} <- resolve_host(host, resolver),
+         :ok <- refuse_disallowed(host, addresses) do
+      {:ok, hd(addresses)}
+    end
+  end
+
   @doc "A refusal in words, naming its class."
   @spec describe(refusal()) :: String.t()
   def describe(%{kind: :address_refused, host: host, class: class}),

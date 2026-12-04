@@ -2,8 +2,10 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
   @moduledoc """
   The decisions that belong to the person, derived from the repository
   (`verification/FR-1065` to `verification/FR-1068`): drafts the
-  orchestrator may not approve, open SCRs, unticked attended tasks, patches
-  waiting for a protected path, person files not yet done
+  orchestrator may not approve, open SCRs, unticked attended tasks (those
+  needing the signed-in agent CLI listed together as `machine` items,
+  `verification/FR-1110`), patches waiting for a protected path, person
+  files not yet done
   (`verification/FR-1118`), namespaces cited with no requirements, and
   debt rows ending within the window. A person file takes its reason from
   the task whose `{person: person/<file>}` marker names it, ticked or not.
@@ -20,10 +22,12 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
 
   alias Gatehouse.OpenSpec.{CitedIds, Escalation, Metadata, PersonFiles, ScrStatus, Tree}
 
-  @types ~w(approve scr protected-edit external-action ownership deadline)
+  @types ~w(approve machine scr protected-edit external-action ownership deadline)
   @radii ~w(critical coupled contained)
   @protected ~r{\.gatehouse\.exs|\.githooks/|openspec/specs/|(?<!proposed/)contract\.yaml|principles\.md|openspec/config\.yaml}
   @attended ~r/^(\(attended|attended\b|\{person:)/i
+  @machine_text ["mix test.live", "LAGRANGE_INTEGRATION_CLI"]
+  @machine_command "mix lagrange.loop doctor"
   @decided ~r/^(Decision:\s*\S|Status:\s*(accepted|rejected|withdrawn|superseded|applied)\b)/im
   @until ~r/#.*\bowner:\s*(\S+)\s+until:\s*(\d{4}-\d{2}-\d{2})/
 
@@ -203,18 +207,53 @@ defmodule Gatehouse.OpenSpec.PersonQueue do
         task <- PersonFiles.tasks(change.tasks),
         not task.ticked?,
         %{number: number, text: text, notes: notes} = task,
-        attended?(task),
+        machine?(task) or attended?(task),
         PersonFiles.marked(task) |> Enum.filter(&String.starts_with?(&1, "person/")) == [],
         not Enum.any?(named, &String.contains?(text, &1)) do
-      item(
-        if(Regex.match?(@protected, text), do: "protected-edit", else: "external-action"),
-        "#{change.tasks_path}##{number}",
-        reason: shorten(text),
+      {type, reason, command} =
+        cond do
+          machine?(task) ->
+            {"machine", "#{change.id} #{number}: #{strip_marker(text)}", @machine_command}
+
+          Regex.match?(@protected, text) ->
+            {"protected-edit", text, nil}
+
+          true ->
+            {"external-action", text, nil}
+        end
+
+      item(type, "#{change.tasks_path}##{number}",
+        reason: shorten(reason),
         recommendation: Enum.find_value(notes, &recommended/1),
-        command: Enum.find_value(notes, &line(&1, ~r/^Command:\s*`?([^`]+)`?/)),
+        command: command || Enum.find_value(notes, &line(&1, ~r/^Command:\s*`?([^`]+)`?/)),
         blast_radius: radius(Metadata.text(change.metadata, "blast_radius"))
       )
     end
+  end
+
+  @doc """
+  The numbers of `change`'s unticked tasks under `root` that need a person
+  at a machine with the signed-in agent CLI (`verification/FR-1110`,
+  `coding-loop/FR-148`): marked `{person: machine}`, or attended and
+  running `mix test.live` or setting `LAGRANGE_INTEGRATION_CLI`.
+  """
+  @spec machine(Path.t(), String.t()) :: [String.t()]
+  def machine(root, change) do
+    dir = Tree.changes_dir(Gatehouse.OpenSpec.settings(root)[:root])
+
+    case File.read(Path.join([root, dir, change, "tasks.md"])) do
+      {:ok, body} ->
+        for task <- PersonFiles.tasks(body), not task.ticked?, machine?(task), do: task.number
+
+      {:error, _} ->
+        []
+    end
+  end
+
+  defp machine?(task) do
+    "machine" in PersonFiles.marked(task) or
+      ((attended?(task) or String.contains?(task.text, "(attended")) and
+         String.contains?(task.text, @machine_text))
   end
 
   defp attended?(task) do

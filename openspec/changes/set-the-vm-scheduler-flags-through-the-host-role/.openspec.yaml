@@ -6,3 +6,4 @@ depends_on: [bound-the-schedulers-of-gate-and-test-vms]
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 11

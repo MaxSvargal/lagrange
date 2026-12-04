@@ -1,3 +1,4 @@
 # packages/lagrange_site's test-hygiene rows (testing/FR-053).
 hygiene_internet_host 13 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_support_require 0 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_put_env 4 # change: hold-every-test-tree-to-one-hygiene-rule-set

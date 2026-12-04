@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       exit 0 ;;
     *)
       echo "gatehouse.remote: check-178 refused the run (exit 75: every seat is held)" >&2
-      exit 1 ;;
+      exit 75 ;;
   esac
   """
 
@@ -116,6 +116,7 @@ defmodule Lagrange.Loop.GateRouteTest do
       command: [script!(dir, "gate.sh", @gate)],
       remote_command: [script!(dir, "remote.sh", @remote)],
       route: true,
+      route_sleep: fn _ms -> :ok end,
       env: env
     ]
   end
@@ -408,7 +409,7 @@ defmodule Lagrange.Loop.GateRouteTest do
     assert first =~ ~r/^route prepush: .*-> check-178$/, first
     rest = Enum.join(rest, "\n")
     assert rest =~ "check-178 refused the run"
-    assert rest =~ "route: check-178 refused the run (exit 1); running here"
+    assert rest =~ "route: check-178 refused the run (exit 75); running here"
     # A local prepush's time includes its heavy-seat wait: not a duration.
     assert length(Seat.history()) == 6
   end
@@ -430,8 +431,8 @@ defmodule Lagrange.Loop.GateRouteTest do
       echo "lock mismatch: the dependency is out of date"
       exit 1 ;;
     floor)
-      echo "lagrange-lane-gate: 8 idle cores of 32, below the floor of 10"
-      exit 1 ;;
+      echo "gatehouse.remote: check-178 refused the run (exit 75: lagrange-lane-gate: 8 idle cores of 32, below the floor of 10)"
+      exit 75 ;;
     lost)
       echo "lane-gate: seat 1 of product runs tree ${REMOTE_TREE:-abc}"
       exit 255 ;;

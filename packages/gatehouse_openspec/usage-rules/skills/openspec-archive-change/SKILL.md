@@ -171,6 +171,12 @@ Archive a completed change in the experimental workflow.
    mv "<changeRoot>" "<planningHome.changesDir>/archive/<target-name>"
    ```
 
+   Then write the archive index, so the commit that adds the archived
+   directory holds its `INDEX.tsv` row:
+   ```bash
+   mix gatehouse.openspec.archive_index --write
+   ```
+
 7. **Display summary**
 
    Show archive completion summary including:

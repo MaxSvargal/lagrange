@@ -3,7 +3,8 @@ defmodule Lagrange.Platform.Release.Template do
   The files that name a product suite's template database and the command
   that builds it, both in this package (`testing/FR-078`).
 
-  A test helper passes `files/0` as `LagrangeTestKit.start/1`'s `:template` and
+  A test helper passes `Lagrange.Platform.Release.template_files/0` as
+  `LagrangeTestKit.start/1`'s `:template` and
   the triple from `build/3` to `LagrangeTestKit.Database.mix_build/3` as its
   `:build`. The build runs in this package, under its test repo, so it hands that repo the
   role the running suite connects as (`testing/FR-921`).
@@ -22,14 +23,9 @@ defmodule Lagrange.Platform.Release.Template do
   @build Path.join(@package, "_build/template")
   @compared ~w(ash boundary)
 
+  @deprecated "Use Lagrange.Platform.Release.template_files/0 instead"
   @spec files() :: [Path.t()]
-  def files do
-    Enum.map(
-      ~w(lib/lagrange/platform_release_database.ex lib/lagrange/platform_release_template.ex
-         lib/mix/tasks/lagrange.db.roles.ex lib/mix/tasks/lagrange.db.own.ex lib/mix/tasks/lagrange.migrate.ex),
-      &Path.join(@package, &1)
-    ) ++ Path.wildcard(Path.join(@support, "*.exs"))
-  end
+  def files, do: Lagrange.Platform.Release.template_files()
 
   @doc """
   The directory, `mix` arguments and environment that create the roles,

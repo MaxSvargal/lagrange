@@ -53,6 +53,7 @@ defmodule Lagrange.Hosting.Credentials do
     reason `Lagrange.Hosting.CredentialProbe.Credential` gives: the failure paths
     are where credentials leak.
     """
+    @moduledoc tier: :public
 
     @enforce_keys [:host, :host_from_sandbox, :port, :database, :role, :secret]
     defstruct [:host, :host_from_sandbox, :port, :port_from_sandbox, :database, :role, :secret]

@@ -143,7 +143,8 @@ defmodule Lagrange.Loop.CoderPromptTest do
 
     for {sha, task} <- Enum.zip(shas, [%{id: "1.1", text: "One"}, %{id: "1.2", text: "Two"}]) do
       body = git!(root, ["log", "-1", "--format=%B", sha])
-      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, []))
+      run = "Loop-Run: " <> String.slice(loop.id, 0, 8)
+      assert body == String.trim(Gatehouse.OpenSpec.TaskCommit.message("c", task, [run]))
     end
 
     assert File.read!(actors) == "runner\nrunner\n"

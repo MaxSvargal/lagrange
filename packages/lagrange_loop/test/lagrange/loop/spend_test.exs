@@ -2,7 +2,9 @@
 defmodule Lagrange.Loop.SpendTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Store.Event
+  require Ash.Query
+
+  alias Lagrange.Loop.Store.{Event, Hold, Item}
 
   defp event!(root, change, kind, data) do
     Ash.create!(Event, %{repo_root: root, change: change, kind: kind, data: data},
@@ -10,8 +12,8 @@ defmodule Lagrange.Loop.SpendTest do
     )
   end
 
-  @tag scenario: "coding-loop/FR-282/S1"
-  test "ten parks of one task in ten runs hold the change's stream", %{dir: dir} do
+  @tag scenario: ["coding-loop/FR-282/S1", "coding-loop/FR-1958/S3"]
+  test "ten parks of one task in ten runs open the stream's fix item, not a hold", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
 
     for _ <- 1..10,
@@ -19,9 +21,20 @@ defmodule Lagrange.Loop.SpendTest do
 
     decision = tick(root)
 
-    assert decision.start == []
-    assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
-    assert reason =~ "parks 1.0 of its last 10 tasks"
+    assert decision.start == [["c"]]
+
+    assert [] =
+             Hold
+             |> Ash.Query.filter(repo_root == ^root and like(target, "stream:%"))
+             |> Ash.read!()
+
+    assert [item] =
+             Item
+             |> Ash.Query.filter(repo_root == ^root and kind == "fix" and is_nil(closed_at))
+             |> Ash.read!()
+
+    assert item.key == "stream:park:c"
+    assert item.reason =~ "parks 1.0 of its last 10 tasks"
   end
 
   defp spent!(root, change) do

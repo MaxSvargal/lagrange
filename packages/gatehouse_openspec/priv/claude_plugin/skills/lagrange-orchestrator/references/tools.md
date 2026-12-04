@@ -80,6 +80,9 @@ for a moved base, the paths an agent resolved and the merge commit.
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
 | `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
 | `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
+| `hold CHANGE --reason TEXT --by orchestrator` | hold a change in git (`hold:` in its `.openspec.yaml`, one commit): every host that reads the base keeps off it, and a loop running it stops before its next turn; use `pause --change` when it must stop on this machine now |
+| `unhold CHANGE --by orchestrator` | lift a `hold:` you set; one whose hold_by field is person or absent is the person's to lift, and `resume --change` never lifts a file hold |
+| `{hold: R}` / `{skip: R}` on a task line | a person's marker: a hold keeps that task and every later one from running, a skip passes over that task alone; the change ends waiting. Never add or remove one in a lane or a loop diff |
 | `deploy --staging` | deploy the stable base head to staging out of turn |
 | `escalate ITEM --reason TEXT` | send an item to the person; use it when the item turns out to be product or escalation |
 | `comment CHANGE TEXT` | a finding on a landed change; it becomes a follow-up draft |

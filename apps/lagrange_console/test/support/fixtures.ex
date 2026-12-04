@@ -1,7 +1,7 @@
 defmodule LagrangeConsoleWeb.Fixtures do
   @moduledoc "Sources, their batches, rollups and reported states, written as the platform's ingest writes them."
   alias Lagrange.Observability
-  alias Lagrange.Observability.{Batch, State}
+  alias Lagrange.Observability.{Batch, Events, State}
 
   def source(name, kind \\ :server, owner \\ "ops", interval \\ 10) do
     Observability.enroll_source!(name, kind, owner, %{interval_seconds: interval},
@@ -45,26 +45,27 @@ defmodule LagrangeConsoleWeb.Fixtures do
   end
 
   def event(source, at, kind, data, dims \\ %{}) do
-    Batch
-    |> Ash.Changeset.for_create(
-      :receive,
-      %{
-        source_id: source.id,
-        seq: DateTime.to_unix(at, :microsecond) + rem(System.unique_integer([:positive]), 1000),
-        payload: %{
-          "kind" => "events",
-          "records" => [
-            Map.merge(dims, %{
-              "kind" => "event",
-              "envelope" =>
-                Map.merge(dims, %{"kind" => kind, "at" => DateTime.to_iso8601(at), "data" => data})
-            })
-          ]
-        }
-      },
-      authorize?: false
-    )
-    |> Ash.create!()
+    seq = DateTime.to_unix(at, :microsecond) + rem(System.unique_integer([:positive]), 1000)
+
+    record =
+      Map.merge(dims, %{
+        "kind" => "event",
+        "envelope" =>
+          Map.merge(dims, %{"kind" => kind, "at" => DateTime.to_iso8601(at), "data" => data})
+      })
+
+    batch =
+      Batch
+      |> Ash.Changeset.for_create(
+        :receive,
+        %{source_id: source.id, seq: seq, payload: %{"kind" => "events", "records" => [record]}},
+        authorize?: false
+      )
+      |> Ash.create!()
+
+    id = "fixture-#{System.unique_integer([:positive])}"
+    Events.put(source.id, seq, [put_in(record, ["envelope", "id"], dims["id"] || id)])
+    batch
   end
 
   def turn(source, at, repo, change, tokens, extra \\ %{}) do

@@ -53,6 +53,11 @@ defmodule LagrangeTestKit.TenantIsolation do
   pairs, `resources:` the resources to prove instead of the domains',
   and `policy:`, `setting:` and `owner_role:` over the configured ones.
 
+  A read that does not return its own tenant's row run for that tenant
+  fails the run after the leak check, naming the resource and the read
+  (`testing/FR-296/S6`): pass `scope:` with an actor the read's policy
+  admits, or name the resource in `skip:` with a reason.
+
   The tenant tables are those carrying the product's tenant policy in each
   repo the domains' Postgres resources write through, and the table of each
   checked resource that carries any policy, as an opted-out product's own

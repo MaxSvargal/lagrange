@@ -59,26 +59,6 @@ defmodule Lagrange.Loop.State do
     end
   end
 
-  @doc "The table as aligned text, one row per kind."
-  @spec render([map()]) :: String.t()
-  def render(rows) do
-    lines = [
-      Enum.map(@columns, &Atom.to_string/1)
-      | Enum.map(rows, &Enum.map(@columns, fn c -> &1[c] end))
-    ]
-
-    widths =
-      for i <- 0..(length(@columns) - 1),
-          do: lines |> Enum.map(&String.length(Enum.at(&1, i))) |> Enum.max()
-
-    Enum.map_join(lines, "\n", fn cells ->
-      cells
-      |> Enum.zip(widths)
-      |> Enum.map_join("  ", fn {c, w} -> String.pad_trailing(c, w) end)
-      |> String.trim_trailing()
-    end) <> "\n"
-  end
-
   @doc """
   The failures of `rows` against the writers the loop's ledger kinds and
   the skill files under `skill` name: a `ledger put KIND` or `view NAME`

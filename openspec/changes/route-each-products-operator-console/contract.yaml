@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-1940/S1
+    test: packages/lagrange_host/test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1940/S2
+    test: packages/lagrange_host/test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1940/S3
+    test: packages/lagrange_host/test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1940/S4
+    test: packages/lagrange_host/test/host_edge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-1940/S5
+    test: packages/lagrange_host/test/host_edge_test.exs
+    app: lagrange_host

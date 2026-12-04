@@ -4,6 +4,7 @@ if Mix.env() == :test do
     The declarations with outcomes that no loaded companion covers
     (`verification/FR-003`).
     """
+    use Boundary, top_level?: true, deps: [Lagrange.Resource.Verification]
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info

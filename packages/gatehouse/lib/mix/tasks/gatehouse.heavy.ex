@@ -10,6 +10,7 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
       mix gatehouse.heavy cancel ID [--note TEXT]
       mix gatehouse.heavy status | boot
       mix gatehouse.heavy seat [--json] [--install]
+      mix gatehouse.heavy room [--running N] [--json]
       mix gatehouse.heavy claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N < LOG
       mix gatehouse.heavy pull
       mix gatehouse.heavy -- molecule test -s push_deploy
@@ -39,9 +40,17 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
 
   `--hotfix` marks the ticket: it is admitted before any ticket that is not one
   (`testing/FR-1499`).
+  `--class reproof` marks a re-proof: queued, it goes before every ticket that
+  is not one, but no more than two in a row while such a ticket waits
+  (`testing/FR-1299`); `status` shows each ticket's class.
 
   `seat` prints this seat's report (`testing/FR-1346`) and takes nothing;
   `--install` writes the `launchd` agent that runs `pull` every 120 s.
+  `room` says whether new work may start here (`testing/FR-1433`): it compares
+  the five-minute load with the seat's ceiling as every gate does, prints
+  `room: ...` and exits 0, or with N (default 1) pieces of work running and
+  the load at the ceiling prints `held: load L over ceiling C (one minute O)`
+  and exits 75; `--json` prints the figures. It takes and writes nothing.
   `claim`, `renew` and `settle` act for another seat on a queued, claimed
   and claimed run (`deployment/FR-422`) and refuse any other with exit 2
   naming its state; `pull` runs one pull pass (`testing/FR-1350`).
@@ -52,8 +61,9 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
   alias Gatehouse.HeavyRun.{Pull, Queue, RawIO, Seat}
 
   @usage "usage: mix gatehouse.heavy enqueue [--after ID] [--timeout MIN] " <>
-           "[--supersede] [--hotfix] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
+           "[--supersede] [--hotfix] [--class reproof] [--branch B --sha S [--repo DIR]] [--kind KIND] [--end-hook CMD] -- COMMAND [ARGS] | " <>
            "wait ID [--deadline MIN] | cancel ID [--note TEXT] | status | boot | seat [--json] [--install] | " <>
+           "room [--running N] [--json] | " <>
            "claim ID --by SEAT | renew ID --by SEAT | settle ID --by SEAT --exit N | pull | -- COMMAND [ARGS]"
 
   @impl Mix.Task
@@ -70,13 +80,16 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
           repo: :string,
           supersede: :boolean,
           hotfix: :boolean,
+          class: :string,
           kind: :string,
           end_hook: :string
         ]
       )
 
     ticket = [after: opts[:after], timeout_ms: ms(opts[:timeout]), root: root()]
-    ticket = ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind])
+
+    ticket =
+      ticket ++ Keyword.take(opts, [:branch, :sha, :repo, :supersede, :hotfix, :kind, :class])
 
     ticket =
       if opts[:end_hook],
@@ -128,6 +141,31 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
       true ->
         IO.puts(Seat.text(Seat.report(root())))
     end
+  end
+
+  def run(["room" | args]) do
+    {opts, _, _} = OptionParser.parse(args, strict: [running: :integer, json: :boolean])
+    running = max(opts[:running] || 1, 0)
+    loads = Seat.loads()
+    ceiling = Seat.ceiling(root())
+    reason = if running > 0, do: Seat.over(loads, ceiling)
+
+    if opts[:json] do
+      %{
+        room: reason == nil,
+        five: loads.five,
+        one: loads.one,
+        ceiling: ceiling,
+        cpus: Seat.cpus(),
+        running: running
+      }
+      |> JSON.encode!()
+      |> IO.puts()
+    else
+      IO.puts(room_line(running, loads, ceiling, reason))
+    end
+
+    if reason, do: exit({:shutdown, 75})
   end
 
   def run(["claim", id | args]), do: for_seat(args, &Queue.claim(id, &1))
@@ -188,6 +226,21 @@ defmodule Mix.Tasks.Gatehouse.Heavy do
         IO.puts(:stderr, "mix gatehouse.heavy: #{message}")
         exit({:shutdown, Queue.state_exit()})
     end
+  end
+
+  # testing/FR-1433: whether one more piece of work may start here, on the reading every gate admits by.
+  defp room_line(0, _loads, _ceiling, nil), do: "room: nothing running"
+
+  defp room_line(_running, %{five: nil}, _ceiling, nil),
+    do: "room: the load could not be read, so nothing holds"
+
+  defp room_line(_running, %{five: five}, ceiling, nil),
+    do: "room: load #{Seat.number(five)} under ceiling #{Seat.number(ceiling)}"
+
+  defp room_line(_running, %{one: one}, _ceiling, reason) do
+    if reason =~ "(one minute" or not is_number(one),
+      do: "held: " <> reason,
+      else: "held: #{reason} (one minute #{Seat.number(one)})"
   end
 
   defp text(data) when is_binary(data), do: data

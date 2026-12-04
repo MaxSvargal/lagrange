@@ -70,14 +70,14 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
     refute_received {:started, _, _, _}
     assert wait(decision, "c") =~ "ended failed at "
     assert wait(decision, "c") =~ "retries when main moves past"
-    assert wait(decision, "c") =~ "(retry 1 of 1)"
+    assert wait(decision, "c") =~ "(retry 1 of 2)"
 
     assert tick(root, now: hours_after(loop, 7)).start == [["c"]]
   end
 
   @tag scenario: "coding-loop/FR-665/S3"
   test "retries used up ask a person once and start nothing", %{dir: dir} do
-    root = repo!(dir, @one)
+    root = repo!(dir, @one, config: "[health: [failed_retries: 1]]")
     failed!(root)
     newest = failed!(root)
     move_main!(root)
@@ -105,9 +105,9 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
     assert [_item] = failed_items(root)
   end
 
-  test "the retry settings default to one try after six hours" do
+  test "the retry settings default to two tries after six hours" do
     health = Config.validate([])[:health]
-    assert health[:failed_retries] == 1
+    assert health[:failed_retries] == 2
     assert health[:failed_retry_hours] == 6
 
     for key <- [:failed_retries, :failed_retry_hours] do

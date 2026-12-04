@@ -143,6 +143,7 @@ defmodule Lagrange.Hosting do
     end
 
     resource(Lagrange.Hosting.Beam.Placement)
+    resource(Lagrange.Hosting.Beam.WorkspaceHome)
     resource(Lagrange.Hosting.Beam.GatewaySample)
     resource(Lagrange.Hosting.Beam.SandboxSample)
   end

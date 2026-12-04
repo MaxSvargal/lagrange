@@ -14,16 +14,17 @@ lagrange_deployers_group: "{{ lagrange_product }}-deployers"
 lagrange_build_dir: "/opt/{{ lagrange_product }}/build"
 lagrange_deploy_state_dir: "/var/lib/lagrange/{{ lagrange_product }}/deploy"
 lagrange_deploy_lib: "/usr/local/lib/lagrange/{{ lagrange_product }}"
-lagrange_deploy_scripts: [deploy.sh, deploy-lock.sh, release.sh, accounts.sh]
+lagrange_deploy_scripts: [deploy.sh, deploy-lock.sh, release.sh, accounts.sh, host-eval.sh]
 lagrange_deploy_revision: "{{ lookup('ansible.builtin.pipe', 'git -c safe.directory=' ~ ('*' | quote) ~ ' -C ' ~ (role_path | quote) ~ ' rev-parse HEAD 2>/dev/null || echo unknown') }}"
 lagrange_cutover_step_dirs: "{{ lagrange_deploy_steps | default([]) | select('match', '^before_cutover ') | map('regex_replace', '^before_cutover ', '') | map('dirname') | union(lagrange_cutover_root_steps | map('dirname')) | unique | list }}"
 lagrange_cutover_root_ops: []
+lagrange_cutover_operations: []
 lagrange_cutover_root_steps: []
 
 lagrange_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 lagrange_restore_escrow_file: ops/secrets/platform.sops.yaml
 lagrange_hidepid_group: adm
-lagrange_restore_required_secrets: []
+lagrange_restore_required_secrets: [OBJECTS_VOLUME_KEY]
 # Rows of {name, gen, owner}. irreplaceable: true marks a row whose new value would lose stored data
 # or lock the app out: a converge refuses to generate it once the release environment exists.
 lagrange_generated_secrets: []
@@ -35,5 +36,6 @@ lagrange_framework_secrets:
   - {name: GARAGE_RPC_SECRET, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: OBJECTS_SECRET_ACCESS_KEY, irreplaceable: true, gen: "openssl rand -hex 32 | tr -d '\\n'", owner: "{{ lagrange_product_accounts.serve.name }}"}
   - {name: OBJECTS_ACCESS_KEY_ID, irreplaceable: true, gen: "printf 'GK%s' \"$(openssl rand -hex 12)\"", owner: "{{ lagrange_product_accounts.serve.name }}"}
+  - {name: OBJECTS_VOLUME_KEY, irreplaceable: true, gen: "openssl rand -base64 48 | tr -d '\\n'", owner: root}
 lagrange_secret_rows: "{{ lagrange_generated_secrets + (lagrange_framework_secrets | rejectattr('name', 'in', lagrange_generated_secrets | map(attribute='name') | list) | list) }}"
 lagrange_proc_opts: "rw,nosuid,nodev,noexec,relatime,hidepid=invisible,gid={{ ansible_facts.getent_group[lagrange_hidepid_group][1] }}"

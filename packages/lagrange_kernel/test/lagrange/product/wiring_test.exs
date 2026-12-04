@@ -870,6 +870,56 @@ defmodule Lagrange.Product.WiringTest do
       assert Wiring.findings(root) == []
     end
 
+    @tag scenario: "platform/FR-322/S1"
+    test "a kit child started by hand is reported with its extension", %{root: root} do
+      write_kit_product(root, "extension LagrangeAdminWeb.Extension")
+
+      assert [{"apps/product_web/lib/product_web/application.ex", line, message}] =
+               Wiring.findings(root, contributed: kit_children())
+
+      assert line > 0
+      assert message =~ "LagrangeWeb.IdentityAnnouncement"
+      assert message =~ "LagrangeWeb.Extension"
+      assert message =~ "does not list it"
+    end
+
+    @tag scenario: "platform/FR-322/S2"
+    test "a kit left out on purpose reports nothing for its child", %{root: root} do
+      write_kit_product(root, "leaves_out [LagrangeWeb.Extension]")
+
+      refute Enum.any?(
+               Wiring.findings(root, contributed: kit_children()),
+               fn {_path, _line, message} -> message =~ "LagrangeWeb.IdentityAnnouncement" end
+             )
+    end
+
+    defp kit_children, do: %{"LagrangeWeb.IdentityAnnouncement" => "LagrangeWeb.Extension"}
+
+    defp write_kit_product(root, section) do
+      write(root, %{
+        "lib/product_app/product.ex" =>
+          product(~s"""
+          extensions do
+              #{section}
+            end
+
+            departures do
+              departure LagrangeWeb.IdentityAnnouncement, "Announces the identity"
+            end
+          """),
+        "apps/product_web/lib/product_web/application.ex" => """
+        defmodule ProductWeb.Application do
+          use Application
+
+          def start(_type, _args) do
+            children = [LagrangeWeb.IdentityAnnouncement, ProductWeb.Endpoint]
+            Supervisor.start_link(children, strategy: :one_for_one)
+          end
+        end
+        """
+      })
+    end
+
     @tag subject: "platform/FR-093/a-departure-compiles-onto-the-definition"
     test "a departure compiles onto the definition" do
       assert [%Lagrange.Product.Departure{subject: :contexts, reason: "Kept"}] =

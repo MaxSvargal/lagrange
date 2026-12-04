@@ -13,3 +13,15 @@ lagrange_objects_stamp: "{{ lagrange_garage_home }}/.provisioned{{ lagrange_obje
 lagrange_objects_rules_stamp: "{{ lagrange_garage_home }}/.bucket-rules{{ lagrange_objects_stamp_suffix }}"
 lagrange_objects_stamp_suffix: "{{ ('-' ~ lagrange_product) if lagrange_host_tenant | bool else '' }}"
 lagrange_release_env: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
+# Garage's home is a LUKS2 volume (deployment/FR-1577): a dedicated block device when the inventory names one,
+# else a file of lagrange_objects_volume_size. manual keeps the key off the boot path: a person opens it.
+lagrange_objects_volume_device: ""
+lagrange_objects_volume_file: /var/lib/garage.luks
+lagrange_objects_volume_size: 20G
+lagrange_objects_volume_name: garage
+lagrange_objects_volume_key: "{{ lagrange_secrets_dir }}/OBJECTS_VOLUME_KEY"
+lagrange_objects_volume_unlock: auto
+lagrange_objects_volume_backing: "{{ lagrange_objects_volume_device or lagrange_objects_volume_file }}"
+lagrange_objects_crypttab: /etc/crypttab
+lagrange_objects_mount_unit: "/etc/systemd/system/{{ lagrange_garage_home | regex_replace('^/', '') | replace('/', '-') }}.mount"
+lagrange_objects_volume_mapper: "/dev/mapper/{{ lagrange_objects_volume_name }}"

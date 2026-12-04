@@ -128,8 +128,10 @@ defmodule Lagrange.Hosting.Spec do
   end
 
   @doc """
-  The host directory this environment's sandbox is opened over, creating it if
-  it does not exist yet.
+  The host directory this environment's sandbox is opened over. Derived only:
+  `ensure_workspace/2` creates it once placement has claimed its home
+  (`sandbox/FR-1558`), so a workspace homed on a remote gateway is never
+  first created on the platform host.
 
   Derived from `Lagrange.Storage.Filesystem.workspace_path/1` -- the same function
   the delegated agent's workspace comes from -- so the directory the agent
@@ -137,13 +139,6 @@ defmodule Lagrange.Hosting.Spec do
   construction rather than by two callers agreeing. The tenant segment is the
   environment's `owner_ref`, which is the product's tenant id under the name
   `AshSandbox.ProjectTemplate` stores it as.
-
-  ## Why it creates the directory
-
-  `ExSandbox.Mechanism.Docker` refuses a bind source that does not exist rather
-  than creating one, because `docker create` would create it as root and the
-  host process sharing those files could then not write to them. Somebody must
-  own creating it; the platform that derived the path is that somebody.
 
   ## `nil` is ordinary
 
@@ -153,15 +148,36 @@ defmodule Lagrange.Hosting.Spec do
   precondition of having a sandbox at all, which it has never been.
   """
   @spec workspace_path(map()) :: String.t() | nil
-  # ⚠️ The path is derived, never supplied, and `ensure_workspace/1` creates the
-  # directory and its repository; never `mkdir_p` here.
   def workspace_path(environment) do
-    case Lagrange.Storage.Filesystem.ensure_workspace_for(
+    case Lagrange.Storage.Filesystem.workspace_for(
            Map.get(environment, :owner_ref),
            Map.get(environment, :id)
          ) do
       {:ok, path} when is_binary(path) -> path
       _no_workspace -> nil
+    end
+  end
+
+  @doc """
+  Creates the placed `sandbox`'s workspace and its repository where its home
+  is, through `Lagrange.Storage.Filesystem.ensure_workspace_for/2`: on the
+  remote gateway placement just claimed, else on this host.
+
+  `ExSandbox.Mechanism.Docker` refuses a bind source that does not exist rather
+  than creating one, because `docker create` would create it as root and the
+  host process sharing those files could then not write to them, so the
+  platform that derived the path creates it, after placement and before the
+  mechanism opens the sandbox. A sandbox with no workspace needs nothing.
+  """
+  @spec ensure_workspace(ExSandbox.Sandbox.t(), term()) ::
+          {:ok, ExSandbox.Sandbox.t()} | {:error, term()}
+  def ensure_workspace(%ExSandbox.Sandbox{workspace_path: nil} = sandbox, _environment_ref),
+    do: {:ok, sandbox}
+
+  def ensure_workspace(%ExSandbox.Sandbox{owner_ref: owner_ref} = sandbox, environment_ref) do
+    case Lagrange.Storage.Filesystem.ensure_workspace_for(owner_ref, environment_ref) do
+      {:ok, path} -> {:ok, %{sandbox | workspace_path: path}}
+      {:error, _reason} = error -> error
     end
   end
 end

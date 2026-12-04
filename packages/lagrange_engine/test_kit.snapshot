@@ -44,6 +44,7 @@ fun Lagrange.Engine.Test.decide/2
 fun Lagrange.Engine.Test.decide/3
 fun Lagrange.Engine.Test.follow/3
 fun Lagrange.Engine.Test.judge/2
+fun Lagrange.Engine.Test.listeners/1
 fun Lagrange.Engine.Test.prompts/1
 fun Lagrange.Engine.Test.resume/1
 fun Lagrange.Engine.Test.run/3
@@ -59,7 +60,6 @@ fun Lagrange.Engine.Test.stop_started_by/1
 fun Lagrange.Engine.Test.surface/0
 fun Lagrange.Engine.Test.tick/2
 fun Lagrange.Engine.Test.until/1
-fun Lagrange.Examples.build_given/2
 fun Lagrange.TestKit.GeneratedApp.app/0
 fun Lagrange.TestKit.GeneratedApp.assert_passed!/1
 fun Lagrange.TestKit.GeneratedApp.cache!/1
@@ -96,5 +96,4 @@ module Lagrange.Engine.Test.GeneratorRows
 module Lagrange.Engine.Test.Generators
 module Lagrange.Engine.Test.Glue
 module Lagrange.Engine.Test.Report
-module Lagrange.Examples
 module Lagrange.TestKit.GeneratedApp

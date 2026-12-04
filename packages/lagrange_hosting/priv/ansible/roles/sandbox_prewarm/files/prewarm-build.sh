@@ -39,7 +39,7 @@ if ! bwrap "${binds[@]}" \
 	--setenv MIX_ENV dev \
 	--setenv MIX_HOME "$mix_home" \
 	--setenv HEX_HOME /workspace/.hex \
-	-- sh -c "${setup}mix deps.get && mix deps.compile && MIX_ENV=test mix deps.compile && $BUNDLERS"; then
+	-- sh -c "${setup}mix deps.get && mix deps.compile && MIX_ENV=test mix deps.compile && MIX_ENV=prod mix deps.compile && $BUNDLERS"; then
 	rm -rf -- "$stage"
 	printf 'the prebuilt set did not build; %s is unchanged\n' "$DEST" >&2
 	exit 1
@@ -56,7 +56,7 @@ fi
 
 find "$stage" -mindepth 1 -maxdepth 1 ! -name mix.lock ! -name deps ! -name _build ! -name bin \
 	-exec rm -rf -- {} +
-rm -rf -- "$stage/_build/dev/lib/lagrange_sandbox_prewarm" "$stage/_build/test/lib/lagrange_sandbox_prewarm"
+rm -rf -- "$stage"/_build/{dev,test,prod}/lib/lagrange_sandbox_prewarm
 printf '%s\n' "$INPUTS" >"$stage/.inputs"
 cksum <"$stage/mix.lock" >"$stage/.complete"
 

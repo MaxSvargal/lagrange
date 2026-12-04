@@ -369,26 +369,14 @@ defmodule Lagrange.Loop.CodeIndex do
   @doc false
   @spec contract_rows(String.t()) :: [{String.t(), String.t()}]
   def contract_rows(text) do
-    text
-    |> String.split(~r/^\s*- id:\s*/m)
-    |> tl()
-    |> Enum.flat_map(fn block ->
-      [id | rest] = String.split(block, "\n")
-      body = Enum.join(rest, "\n")
+    case Gatehouse.OpenSpec.Contract.parse(text) do
+      {:ok, contract} ->
+        for %{id: id, test: test, app: app} <- contract.scenarios,
+            do: {id, if(app, do: Path.join(["packages", app, test]), else: test)}
 
-      case Regex.run(~r/^\s*test:\s*(\S+)/m, body) do
-        nil ->
-          []
-
-        [_, test] ->
-          app = Regex.run(~r/^\s*app:\s*(\S+)/m, body)
-
-          [
-            {String.trim(id),
-             if(app, do: Path.join(["packages", Enum.at(app, 1), test]), else: test)}
-          ]
-      end
-    end)
+      {:error, _} ->
+        []
+    end
   end
 
   defp load(root) do

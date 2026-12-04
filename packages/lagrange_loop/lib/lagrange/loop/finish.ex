@@ -50,8 +50,8 @@ defmodule Lagrange.Loop.Finish do
   end
 
   @doc """
-  Archives `change` in `worktree` with `openspec archive`, rewrites the
-  obligation lock when `openspec: [lock:]` is set and runs the product's
+  Archives `change` in `worktree` through `Gatehouse.OpenSpec.Archive`
+  (`verification/FR-1291`, `verification/FR-1301`), runs the product's
   `steps` (`coding-loop/FR-270`), in one runner commit. A failure undoes
   the archive. Each `lessons:` entry of its contract appends a `guarded`
   ledger row (`verification/FR-1016`). `{:ok, sha}`, `{:error, findings}`, or
@@ -65,13 +65,8 @@ defmodule Lagrange.Loop.Finish do
     dir = Path.join(Gatehouse.OpenSpec.Tree.changes_dir(settings[:root]), change)
     guarded = Gatehouse.OpenSpec.Lessons.entries(worktree, dir)
 
-    case System.cmd("openspec", ["archive", change, "--yes"],
-           cd: worktree,
-           stderr_to_stdout: true,
-           env: Git.runner_env()
-         ) do
-      {_, 0} ->
-        if settings[:lock], do: Gatehouse.OpenSpec.ObligationLock.write(worktree)
+    case Gatehouse.OpenSpec.Archive.run(worktree, change, env: Git.runner_env()) do
+      :ok ->
         Gatehouse.Lessons.guard(worktree, guarded)
 
         case Enum.find_value(steps, &failed_step(worktree, &1)) do
@@ -83,9 +78,9 @@ defmodule Lagrange.Loop.Finish do
             {:error, [finding]}
         end
 
-      {out, status} ->
+      {:error, output} ->
         undo(worktree)
-        {:error, [finding("openspec archive #{change} exited #{status}: " <> String.trim(out))]}
+        {:error, [finding(output)]}
     end
   end
 
@@ -132,17 +127,98 @@ defmodule Lagrange.Loop.Finish do
 
   @doc """
   Leaves the base's conflicting hunks in `worktree` as a merge of `old` in
-  progress, for a repair coder to resolve. The conflicted files' findings.
+  progress, for a repair coder to resolve. The conflicted files' findings,
+  or `:regenerated` when only generated files conflicted: they are written
+  again by their writers and the merge is committed (`coding-loop/FR-1542`).
   """
-  @spec conflict(Path.t(), String.t()) :: [map()]
+  @spec conflict(Path.t(), String.t()) :: [map()] | :regenerated
   def conflict(worktree, old) do
     _ = Git.run(worktree, ["merge", "--no-commit", "--no-ff", old], env: Git.runner_env())
 
-    for file <-
-          String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
-            trim: true
-          ) do
-      %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    files =
+      String.split(Git.run!(worktree, ["diff", "--name-only", "--diff-filter=U"]), "\n",
+        trim: true
+      )
+
+    generated = generated(worktree)
+
+    if files != [] and Enum.all?(files, &Map.has_key?(generated, &1)) and
+         regenerate(worktree, files, generated) == :ok do
+      :regenerated
+    else
+      for file <- files,
+          do: %{finding("the base conflicts here; resolve the conflict markers") | file: file}
+    end
+  end
+
+  defp generated(worktree) do
+    settings = Gatehouse.OpenSpec.settings(worktree)
+    index = Gatehouse.OpenSpec.ArchiveIndex.path(worktree)
+    writers = %{index => &Gatehouse.OpenSpec.ArchiveIndex.write/1}
+
+    case settings[:lock] do
+      lock when is_binary(lock) ->
+        Map.put(writers, lock, &Gatehouse.OpenSpec.ObligationLock.write/1)
+
+      _none ->
+        writers
+    end
+  end
+
+  defp regenerate(worktree, files, generated) do
+    Enum.each(files, fn file -> generated[file].(worktree) end)
+
+    with {:ok, _} <- Git.run(worktree, ["add", "--" | files]),
+         {:ok, _} <- Git.run(worktree, ["commit", "-q", "--no-edit"], env: Git.runner_env()) do
+      :ok
+    else
+      _refused -> :error
+    end
+  end
+
+  @doc """
+  Runs each of `commands` on the finish's rebased head in `worktree` and
+  commits what they changed, before the landing gate grades it
+  (`coding-loop/FR-1543`). `:ok`, or `{:error, :gate, findings}` naming the
+  failed command.
+  """
+  @spec merged(Path.t(), [String.t()]) :: :ok | {:error, :gate, [map()]}
+  def merged(_worktree, []), do: :ok
+
+  def merged(worktree, commands) do
+    case Enum.find_value(commands, &failed_merged(worktree, &1)) do
+      nil -> commit_merged(worktree, commands)
+      finding -> {:error, :gate, [finding]}
+    end
+  end
+
+  defp failed_merged(worktree, cmd) do
+    case System.cmd("sh", ["-c", cmd], cd: worktree, stderr_to_stdout: true) do
+      {_, 0} ->
+        nil
+
+      {out, status} ->
+        finding("merged: `#{cmd}` exited #{status}: " <> String.slice(out, -2000, 2000))
+    end
+  end
+
+  defp commit_merged(worktree, commands) do
+    _ = Git.run(worktree, ["add", "-A"])
+
+    case Git.run(worktree, ["diff", "--cached", "--quiet"]) do
+      {:ok, _} ->
+        :ok
+
+      {:error, _} ->
+        message = "Rerun the finish steps on the merged base\n\n" <> Enum.join(commands, "\n")
+
+        case Git.run(worktree, ["commit", "-q", "-m", message], env: Git.runner_env()) do
+          {:ok, _} ->
+            :ok
+
+          {:error, {_, out}} ->
+            {:error, :gate, [finding("merged: the commit was refused: " <> out)]}
+        end
     end
   end
 

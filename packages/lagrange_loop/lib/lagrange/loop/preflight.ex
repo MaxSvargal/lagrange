@@ -19,6 +19,11 @@ defmodule Lagrange.Loop.Preflight do
   answers signed out, each is one reason naming its dir and its login
   command (`coding-loop/FR-471`).
 
+  `machine/2` is the part that needs no change, which `mix lagrange.loop
+  doctor` prints (`coding-loop/FR-148`); with every account signed out, a
+  change holding tasks that need the CLI (`Gatehouse.OpenSpec.PersonQueue.machine/2`)
+  is one more reason naming them.
+
   Options replace a check for a test: `:validate` (`fn dir, change ->
   :ok | {:error, text} end`, `dir` the extract) and `:database`
   (`fn -> :ok | {:error, text} end`).
@@ -36,11 +41,10 @@ defmodule Lagrange.Loop.Preflight do
   @spec run(map(), keyword()) :: [String.t()]
   def run(start, opts \\ []) do
     validate = Keyword.get(opts, :validate, &validate/2)
-    database = Keyword.get(opts, :database, &database/0)
-    base? = Git.commit(start.root, start.base) != nil
+    {sign_in, machine} = List.keytake(machine(start, opts), "sign-in", 0)
 
     List.flatten([
-      if(base?,
+      if(Git.commit(start.root, start.base) != nil,
         do:
           extracted(
             start.root,
@@ -49,19 +53,65 @@ defmodule Lagrange.Loop.Preflight do
           ),
         else: []
       ),
-      if(base?, do: [], else: ["the base ref #{start.base} is missing"]),
-      for(
-        tool <- start.config[:tools],
-        !System.find_executable(to_string(tool)),
-        do: "the tool #{tool} loop: [tools:] names is not on PATH"
-      ),
-      forbidden(start.env, start.config[:forbidden_env]),
-      error(database.()),
-      protocol(start.root, Config.config_dir(start.config)),
+      for({_, {:error, reasons}} <- machine, do: reasons),
       mutants(start),
-      signed_out(start[:sign_ins] || [])
+      signed_out(start[:sign_ins] || []),
+      needs_cli(start, sign_in)
     ])
   end
+
+  @doc """
+  The start checks that need no change (`coding-loop/FR-148`), in order, each
+  `{name, :ok | :unknown | {:error, reasons}}`: the base ref, the tools, the
+  coder's environment, the loop's database, the lane protocol and the agent
+  CLI's sign-in from `start.sign_ins`, `:unknown` when no account can tell.
+  """
+  @spec machine(map(), keyword()) :: [{String.t(), :ok | :unknown | {:error, [String.t()]}}]
+  def machine(start, opts \\ []) do
+    database = Keyword.get(opts, :database, &database/0)
+
+    [
+      {"base",
+       if(Git.commit(start.root, start.base) != nil,
+         do: [],
+         else: ["the base ref #{start.base} is missing"]
+       )},
+      {"tools",
+       for(
+         tool <- start.config[:tools] || [],
+         !System.find_executable(to_string(tool)),
+         do: "the tool #{tool} loop: [tools:] names is not on PATH"
+       )},
+      {"environment", forbidden(start.env, start.config[:forbidden_env] || [])},
+      {"database", error(database.())},
+      {"protocol", protocol(start.root, Config.config_dir(start.config))}
+    ]
+    |> Enum.map(fn
+      {name, []} -> {name, :ok}
+      {name, reasons} -> {name, {:error, reasons}}
+    end)
+    |> Kernel.++([{"sign-in", sign_in_state(start[:sign_ins] || [])}])
+  end
+
+  defp sign_in_state(sign_ins) do
+    cond do
+      Enum.any?(sign_ins, &(&1.status == :ok)) -> :ok
+      (reasons = signed_out(sign_ins)) != [] -> {:error, reasons}
+      true -> :unknown
+    end
+  end
+
+  # coding-loop/FR-148: a signed-out CLI names the changes' tasks that need it.
+  defp needs_cli(start, {"sign-in", {:error, _}}) do
+    for change <- start.changes,
+        ids = Gatehouse.OpenSpec.PersonQueue.machine(start.root, change),
+        ids != [],
+        do:
+          "#{change} holds tasks that need the signed-in agent CLI (#{Enum.join(ids, ", ")}), " <>
+            "and the agent CLI is signed out; sign in, then `mix lagrange.loop doctor`"
+  end
+
+  defp needs_cli(_start, _sign_in), do: []
 
   @doc """
   The sign-in of each account of `pool` (`Lagrange.Loop.Accounts.pool/2`):

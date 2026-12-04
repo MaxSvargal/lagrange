@@ -3,8 +3,10 @@ defmodule Gatehouse.Tests.Store do
   Recorded passes: one empty file per passing key, under the git common
   directory so every worktree shares it. The directory is `tests: [store:]`
   in `.gatehouse.exs`, used as given when it starts with `/` or `~` so
-  clones of one user share it (`testing/FR-1533`); skips, durations, steady
-  files and the scan cache sit beside it under the same name prefix.
+  clones of one user share it (`testing/FR-1533`); a relative name lives
+  under `GATEHOUSE_PASS_STORE` when set, so the seat clones of a repository
+  share it (`deployment/FR-410`). Skips, durations, steady files and the
+  scan cache sit beside it under the same name prefix.
   """
   @moduledoc tier: :public
 
@@ -24,8 +26,18 @@ defmodule Gatehouse.Tests.Store do
         Path.expand(rest, home())
 
       store ->
+        root |> store_root() |> Path.join(store)
+    end
+  end
+
+  defp store_root(root) do
+    case Gatehouse.Config.env("GATEHOUSE_PASS_STORE") do
+      dir when is_binary(dir) and dir != "" ->
+        Path.expand(dir)
+
+      _unset ->
         {dir, 0} = System.cmd("git", ["rev-parse", "--git-common-dir"], cd: root)
-        dir |> String.trim() |> Path.expand(root) |> Path.join(store)
+        dir |> String.trim() |> Path.expand(root)
     end
   end
 
@@ -116,8 +128,7 @@ defmodule Gatehouse.Tests.Store do
     factor = if tier in @timed, do: factor_of(factor)
     sample = if factor, do: {:at_load, ms, factor}, else: ms
     File.mkdir_p!(dir)
-    name = :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
-    path = Path.join(dir, name)
+    path = Path.join(dir, row_name(test, tier))
 
     kept =
       if is_integer(ms) or is_tuple(ms),
@@ -125,6 +136,23 @@ defmodule Gatehouse.Tests.Store do
         else: sample
 
     Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary({test, tier, kept}))
+  end
+
+  defp row_name(test, tier),
+    do: :sha256 |> :crypto.hash("#{tier}:#{test}") |> Base.encode16(case: :lower)
+
+  @doc """
+  `%{test => DateTime}`, when each row under `tier` last took a sample: the
+  time of its newest sample, which the rows do not carry themselves.
+  """
+  @spec written(Path.t(), atom()) :: %{String.t() => DateTime.t()}
+  def written(store, tier) do
+    dir = durations_dir(store)
+
+    for {test, _kept} <- rows(store, tier),
+        {:ok, %{mtime: mtime}} <- [File.stat(Path.join(dir, row_name(test, tier)), time: :posix)],
+        into: %{},
+        do: {test, DateTime.from_unix!(mtime)}
   end
 
   defp samples(path) do

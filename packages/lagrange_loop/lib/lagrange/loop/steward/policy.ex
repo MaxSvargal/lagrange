@@ -5,8 +5,9 @@ defmodule Lagrange.Loop.Steward.Policy do
   is an example. An entry allows one action for one repository on the
   stream rows its `trigger` matches, each key a row field and each value
   the text it must hold or a list of texts it may hold; `limits` carries
-  `roles` for a converge, `answer` or `options` for an answer, and `rule`
-  (with `per_run`) for an answer or a close by a rule of
+  `roles` for a converge, `answer` or `options` for an answer,
+  `duplicate_ratio` for an approval of a draft (`coding-loop/FR-594`), and `rule`
+  (with `per_run`, and `hold_days` for `waits_on_change`) for an answer or a close by a rule of
   `Lagrange.Loop.Steward.AskRules` (`coding-loop/FR-1653`, `FR-1654`). A file
   that is missing, does not parse, holds anything but literals, or holds
   an unknown key or action is an error, and the steward allows nothing.
@@ -239,8 +240,15 @@ defmodule Lagrange.Loop.Steward.Policy do
   defp per_run(n, what), do: {:error, "#{what}: per_run is #{inspect(n)}, not a positive integer"}
 
   defp limits(data, what) do
-    if Keyword.keyword?(data),
-      do: {:ok, data},
-      else: {:error, "#{what}: limits is not a keyword list"}
+    cond do
+      not Keyword.keyword?(data) ->
+        {:error, "#{what}: limits is not a keyword list"}
+
+      (ratio = data[:duplicate_ratio]) != nil and not (is_number(ratio) and ratio > 0) ->
+        {:error, "#{what}: duplicate_ratio is #{inspect(ratio)}, not a positive number"}
+
+      true ->
+        {:ok, data}
+    end
   end
 end

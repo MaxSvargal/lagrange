@@ -51,7 +51,11 @@ defmodule LagrangeHost.HostEdgeTest do
 
     vars =
       Map.merge(
-        %{"lagrange_edge_parts" => parts(), "lagrange_edge_roles_path" => @roles_path},
+        %{
+          "lagrange_edge_parts" => parts(),
+          "lagrange_edge_roles_path" => @roles_path,
+          "lagrange_edge_route" => Path.join(@templates, "route.caddy.j2")
+        },
         vars
       )
 
@@ -161,11 +165,16 @@ defmodule LagrangeHost.HostEdgeTest do
 
              \thandle {
              \t\treverse_proxy 127.0.0.1:4200 127.0.0.1:4300 {
-             \t\t\tlb_policy first
-             \t\t\thealth_uri /_lagrange/serving
-             \t\t\thealth_interval 1s
-             \t\t\tstream_close_delay 1h
-             \t\t}
+             #{slots_options("/_lagrange/serving")}\t\t}
+             \t}
+             }
+
+             admin.shop.example {
+             \tencode zstd gzip
+
+             \thandle {
+             \t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {
+             #{slots_options("/_lagrange/serving")}\t\t}
              \t}
              }
              """
@@ -516,6 +525,248 @@ defmodule LagrangeHost.HostEdgeTest do
       # fed on stdin: its path on the controller is not a path on the host.
       assert File.read!(Path.join(root, "caddy.calls")) =~
                "caddy adapt --adapter caddyfile --config /dev/stdin\n" <> machine <> "\n"
+    end
+  end
+
+  defp slot_env(root, vars) do
+    dest = Path.join(root, "slot.env")
+
+    vars =
+      Map.merge(
+        %{
+          "lagrange_slot" => "a",
+          "lagrange_slot_ready_ask" => "",
+          "lagrange_release_name" => "shop"
+        },
+        vars
+      )
+
+    {out, status} =
+      System.cmd(
+        LagrangeHost.priv() <> "/bin/render.sh",
+        [
+          Path.join(@templates, "slot.env.j2"),
+          dest,
+          "@" <> Path.join(@templates, "../defaults/main.yml"),
+          JSON.encode!(vars)
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert status == 0, out
+    File.read!(dest)
+  end
+
+  defp route(name, hosts, offset),
+    do: %{"name" => name, "hosts" => hosts, "port_offset" => offset}
+
+  describe "deployment/FR-1940/S1" do
+    @describetag scenario: "deployment/FR-1940/S1"
+
+    @tag subject: "deployment/FR-1940/S1"
+    test "a row naming no routes serves web on its domains and admin on admin. and its first",
+         %{tmp_dir: root} do
+      [_demo, shop] =
+        rows!([
+          Map.drop(@demo, ["extensions", "edge"]),
+          Map.put(@shop, "extensions", ["lagrange_storage"])
+        ])
+
+      assert shop["routes"] == [
+               route("web", ["shop.example", "www.shop.example"], 0),
+               route("admin", ["admin.shop.example"], 5)
+             ]
+
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => shop})
+      [web, admin] = String.split(site, "\n\nadmin.shop.example {\n")
+
+      assert web =~ "shop.example, www.shop.example {\n"
+      assert web =~ "handle_path /store/*"
+
+      assert admin ==
+               "\tencode zstd gzip\n\n\thandle {\n" <>
+                 "\t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {\n" <>
+                 slots_options("/_lagrange/serving") <> "\t\t}\n\t}\n}\n"
+    end
+
+    @tag subject: "deployment/FR-1940/S1"
+    test "the converge renders and validates each row's routes", %{tmp_dir: root} do
+      {out, status} = sites(root, [@demo, @shop], 0)
+      assert status == 0, out
+
+      assert out =~ "+admin.shop.example {\n"
+      assert out =~ "+\t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {\n"
+      assert out =~ "+\t@admin host admin.demo.example\n"
+      assert out =~ "+\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n"
+
+      assert File.read!(Path.join(root, "caddy.calls")) =~
+               "\t}\n}\n\nadmin.shop.example {\n\tencode zstd gzip\n\n\thandle {\n"
+    end
+  end
+
+  describe "deployment/FR-1940/S2" do
+    @describetag scenario: "deployment/FR-1940/S2"
+
+    @tag subject: "deployment/FR-1940/S2"
+    test "a row's routes rename a host or leave admin out", %{tmp_dir: root} do
+      web = route("web", ["shop.example", "www.shop.example"], 0)
+
+      [renamed] =
+        rows!([Map.put(@shop, "routes", [web, route("admin", ["console.shop.example"], 5)])])
+
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => renamed})
+
+      assert site =~
+               "\n\nconsole.shop.example {\n\tencode zstd gzip\n\n\thandle {\n\t\treverse_proxy 127.0.0.1:4205 127.0.0.1:4305 {\n"
+
+      refute site =~ "admin.shop.example"
+
+      [web_only] = rows!([Map.put(@shop, "routes", [web])])
+      assert web_only["routes"] == [web]
+      site = render(root, "tenant-site.caddy.j2", %{"lagrange_edge_row" => web_only})
+
+      refute site =~ "4205"
+      assert String.ends_with?(site, "\t\t\tstream_close_delay 1h\n\t\t}\n\t}\n}\n")
+      assert length(String.split(site, " {\n\tencode")) == 2
+    end
+
+    @tag subject: "deployment/FR-1940/S2"
+    test "a row with no domain and no routes has no routes" do
+      [shop] = rows!([Map.delete(@shop, "domains")])
+      refute Map.has_key?(shop, "routes")
+    end
+  end
+
+  describe "deployment/FR-1940/S3" do
+    @describetag scenario: "deployment/FR-1940/S3"
+
+    @tag subject: "deployment/FR-1940/S3"
+    test "routes outside their shape are refused naming the row" do
+      {:ok, parts} = LagrangeHost.Edge.parts(@roles_path)
+      check = &LagrangeHost.Edge.check([Map.put(@shop, "routes", &1)], parts)
+      web = route("web", ["shop.example"], 0)
+
+      assert check.("admin.shop.example { respond 200 }") ==
+               {:error,
+                ~s(shop sets routes to "admin.shop.example { respond 200 }"; routes are a list of one route or more)}
+
+      assert check.([web, route("admin", ["admin.shop.example { respond 200 }"], 5)]) ==
+               {:error,
+                ~s(shop sets the route %{"hosts" => ["admin.shop.example { respond 200 }"], "name" => "admin", "port_offset" => 5}; ) <>
+                  "a route holds a name (a lowercase word), hosts (a host_name, a DNS name, one or more) " <>
+                  "and a port_offset from 0 to 5"}
+
+      for bad <- [
+            route("admin", ["admin.shop.example"], 6),
+            route("Admin", ["admin.shop.example"], 5),
+            route("admin", [], 5),
+            Map.put(route("admin", ["admin.shop.example"], 5), "tls", "internal")
+          ] do
+        assert {:error, "shop sets the route " <> _} = check.([web, bad])
+      end
+
+      assert check.([web, route("web", ["www.shop.example"], 0)]) ==
+               {:error, "shop names the route web twice"}
+
+      assert {:error, "shop sets routes to [];" <> _} = check.([])
+      assert check.([web, route("admin", ["console.shop.example"], 5)]) == :ok
+    end
+  end
+
+  describe "deployment/FR-1940/S4" do
+    @describetag scenario: "deployment/FR-1940/S4"
+
+    @tag subject: "deployment/FR-1940/S4"
+    test "a catch-all row serves its routes but web through the platform's route alone", %{
+      tmp_dir: root
+    } do
+      sandboxes = Path.join(@hosting, "../edge/sandboxes.caddy.j2")
+
+      [demo, _shop] =
+        rows!([Map.put(@demo, "domains", ["demo.example", "www.demo.example"]), @shop])
+
+      site = render(root, sandboxes, %{"lagrange_edge_row" => demo})
+
+      assert site =~
+               "}\n\n\t@admin host admin.demo.example\n\thandle @admin {\n" <>
+                 "\t\treverse_proxy 127.0.0.1:4005 127.0.0.1:4105 {\n" <>
+                 slots_options("/_lagrange/serving") <>
+                 "\t\t}\n\t}\n\n\thandle_path /_demo/assets/*"
+
+      assert length(String.split(site, "@admin host")) == 2
+      refute site =~ "@web"
+
+      web = route("web", ["demo.example"], 0)
+      admin = route("admin", ["admin.demo.example", "ops.demo.example"], 5)
+
+      [two, _shop] = rows!([Map.put(@demo, "routes", [web, admin]), @shop])
+
+      assert render(root, sandboxes, %{"lagrange_edge_row" => two}) =~
+               "\t@admin host admin.demo.example ops.demo.example\n"
+
+      [web_only, _shop] = rows!([Map.put(@demo, "routes", [web]), @shop])
+      refute render(root, sandboxes, %{"lagrange_edge_row" => web_only}) =~ "@admin"
+    end
+  end
+
+  describe "deployment/FR-1940/S5" do
+    @describetag scenario: "deployment/FR-1940/S5"
+
+    @tag subject: "deployment/FR-1940/S5"
+    test "the release reads each route's host and port from the row the edge routes", %{
+      tmp_dir: root
+    } do
+      [_demo, shop] = allocation = rows!([@demo, @shop])
+      held = Map.new(allocation, &{&1["name"], Map.delete(&1, "name")})
+      guest = %{"lagrange_product" => "shop", "lagrange_host" => "box"}
+
+      own =
+        slot_env(root, %{
+          "lagrange_product" => "shop",
+          "lagrange_host_allocation" => allocation,
+          "lagrange_product_item" => shop
+        })
+
+      ledger = &slot_env(root, Map.put(guest, "lagrange_host_ledger_held", %{"tenants" => &1}))
+
+      for env <- [own, ledger.(held)] do
+        assert env =~ "\nWEB_PORT=4200\nLAGRANGE_WEB_HOST=shop.example\n"
+        assert env =~ "\nADMIN_PORT=4205\nLAGRANGE_ADMIN_HOST=admin.shop.example\n"
+      end
+
+      web = route("web", ["shop.example"], 0)
+
+      console =
+        put_in(held, ["shop", "routes"], [web, route("admin", ["console.shop.example"], 5)])
+
+      assert ledger.(console) =~ "\nADMIN_PORT=4205\nLAGRANGE_ADMIN_HOST=console.shop.example\n"
+
+      refute ledger.(put_in(held, ["shop", "routes"], [web])) =~ "ADMIN"
+    end
+
+    @tag subject: "deployment/FR-1940/S5"
+    test "a product with no row or an older ledger row takes the default from its PHX_HOST", %{
+      tmp_dir: root
+    } do
+      solo = %{
+        "lagrange_product" => "solo",
+        "lagrange_env_existing" => %{"PHX_HOST" => "solo.example"},
+        "lagrange_default_slot_table" => %{"a" => %{"port_base" => 4000, "dist_port" => 4370}}
+      }
+
+      assert slot_env(root, solo) =~ "\nADMIN_PORT=4005\nLAGRANGE_ADMIN_HOST=admin.solo.example\n"
+      refute slot_env(root, Map.delete(solo, "lagrange_env_existing")) =~ "ADMIN"
+
+      [_demo, shop] = rows!([@demo, @shop])
+      before = %{"shop" => shop |> Map.delete("name") |> Map.delete("routes")}
+
+      assert slot_env(root, %{
+               "lagrange_product" => "shop",
+               "lagrange_host" => "box",
+               "lagrange_host_ledger_held" => %{"tenants" => before},
+               "lagrange_phx_host_default" => "shop.example"
+             }) =~ "\nADMIN_PORT=4205\nLAGRANGE_ADMIN_HOST=admin.shop.example\n"
     end
   end
 end

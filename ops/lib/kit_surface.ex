@@ -2,8 +2,9 @@ defmodule Ops.KitSurface do
   @moduledoc """
   The test kit's declared surface (`testing/FR-055`): each `@surface` row of
   `LagrangeTestKit` and of each package's `Lagrange.TestKit.Test` has a doc, an
-  example and a practice anchor, the hygiene rules name only surface
-  entries, and the kit's README table is generated from the rows.
+  example and a practice anchor, each name it replaces is a hygiene rule
+  (`testing/FR-1637`), the hygiene rules name only surface entries, and
+  the kit's README table is generated from the rows.
   """
 
   alias Gatehouse.PackageSurface
@@ -250,7 +251,25 @@ defmodule Ops.KitSurface do
     rule_findings(Enum.reverse(rules), rows, relative(path, root))
   end
 
-  defp rule_findings(rules, rows, file) do
+  defp rule_findings(rules, rows, file),
+    do: replaced_findings(rules, rows, file) ++ unreplaced_findings(rules, rows, file)
+
+  # testing/FR-1637: a name in a row's `replaces:` that no rule of the set carries.
+  defp replaced_findings(rules, rows, file) do
+    names = for {rule, _instead, _kit} <- rules, do: rule
+
+    for row <- rows,
+        name <- Map.get(row, :replaces, []),
+        name not in names,
+        do: %{
+          file: file,
+          line: nil,
+          message:
+            "#{entry_name(row.entry)} replaces #{inspect(name)}, which is no hygiene rule of #{file}"
+        }
+  end
+
+  defp unreplaced_findings(rules, rows, file) do
     for {rule, instead, kit} <- rules,
         kit != false,
         not replaced?(rule, rows),

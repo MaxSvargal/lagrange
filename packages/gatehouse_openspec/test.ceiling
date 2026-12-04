@@ -1,0 +1,4 @@
+# packages/gatehouse_openspec's test-hygiene rows (testing/FR-053).
+hygiene_os_env 5 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_process_internals 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_git_init_branch 1 # change: hold-every-test-tree-to-one-hygiene-rule-set

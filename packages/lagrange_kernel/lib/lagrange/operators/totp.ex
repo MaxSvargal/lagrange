@@ -12,6 +12,7 @@ defmodule Lagrange.Operators.Totp do
   Rotating that secret makes every stored secret unreadable, and every
   operator re-enrolls through the release commands.
   """
+  @moduledoc tier: :extension
 
   @period 30
   @aad "operator totp"

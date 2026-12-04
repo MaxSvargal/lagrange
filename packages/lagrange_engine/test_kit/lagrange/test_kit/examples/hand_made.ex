@@ -5,6 +5,7 @@ if Mix.env() == :test do
     `*_test.exs` files, which are not `Lagrange.Examples` companions, against
     the committed baseline `ops/baselines/hand_made_test_lines.tsv`.
     """
+    use Boundary, top_level?: true
     @moduledoc tier: :internal
 
     @baseline "ops/baselines/hand_made_test_lines.tsv"

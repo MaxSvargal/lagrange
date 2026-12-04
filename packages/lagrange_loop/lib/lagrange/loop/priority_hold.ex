@@ -57,13 +57,19 @@ defmodule Lagrange.Loop.PriorityHold do
       lift =
         cond do
           String.starts_with?(hold.lifts, "itself") -> "lifts "
+          hold.by == "file" -> "lifts on a "
           Lagrange.Loop.HoldLift.condition?(hold.lifts) -> "lifts on "
           true -> "lift with mix lagrange.loop "
         end
 
-      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}; placed #{Lagrange.Loop.HoldLift.age(hold.inserted_at)} ago"
+      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}; placed #{Lagrange.Loop.HoldLift.age(hold.inserted_at)} ago" <>
+        source(hold)
     end)
   end
+
+  # coding-loop/FR-428: a `change:` hold names its source, the file or the database.
+  defp source(%{target: "change:" <> _, by: by}) when by != "file", do: "; source database"
+  defp source(_hold), do: ""
 
   defp active(root) do
     Hold

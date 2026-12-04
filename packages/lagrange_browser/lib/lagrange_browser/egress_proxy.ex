@@ -38,8 +38,9 @@ defmodule LagrangeBrowser.EgressProxy do
     Every other destination is refused before anything is dialled
     (`agents/FR-232`).
   * `:tools`: `(method, token, body) -> {status, answer | nil}`. Given, a
-    request for `/mcp/<token>` on the proxy's own port is answered by it
-    before the address check, which would refuse it as loopback.
+    request for `/mcp/<token>` or `/mcp/<token>/<server>` on the proxy's own
+    port is answered by it before the address check, which would refuse it as
+    loopback.
   """
   @moduledoc tier: :public
 
@@ -186,10 +187,19 @@ defmodule LagrangeBrowser.EgressProxy.Handler do
            request |> String.split("\r\n", parts: 2) |> hd() |> String.split(" "),
          {:ok, {_ip, own_port}} <- ThousandIsland.Socket.sockname(socket),
          {:ok, "/mcp/" <> token} <- own_path(target, own_port),
-         true <- token != "" and not String.contains?(token, "/") do
+         true <- route?(token) do
       {:ok, method, token}
     else
       _ -> :error
+    end
+  end
+
+  # A grant's token, or `<token>/<server>` for a stage's declared server.
+  defp route?(token) do
+    case String.split(token, "/") do
+      [grant] -> grant != ""
+      [grant, server] -> grant != "" and server != ""
+      _deeper -> false
     end
   end
 

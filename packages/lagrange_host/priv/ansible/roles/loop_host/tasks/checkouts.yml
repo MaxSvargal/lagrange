@@ -1,5 +1,24 @@
 # The owner's host profile, its Claude account directories, a clone of every mirror,
 # and the setup that runs when a clone's lock file or the profile changed (deployment/FR-250, FR-264).
+- name: The load rules read a positive load per CPU and a whole number of cores (`deployment/FR-539`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_load_per_cpu | string is match('^[0-9]+(\.[0-9]+)?$')
+      - lagrange_loop_load_per_cpu | float > 0
+    fail_msg: >-
+      lagrange_loop_load_per_cpu is {{ lagrange_loop_load_per_cpu }}; it takes a number over 0, the load per CPU
+      at or over which a prepush waits (deployment/FR-539)
+    quiet: true
+
+- name: The effective cores are a whole number, 0 to measure them (`deployment/FR-539`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_effective_cores | string is match('^[0-9]+$')
+    fail_msg: >-
+      lagrange_loop_effective_cores is {{ lagrange_loop_effective_cores }}; it takes a whole number of at least 0,
+      0 to measure the cores (deployment/FR-539)
+    quiet: true
+
 - name: The helper that prepares a row's browser tier as the account (deployment/FR-358)
   ansible.builtin.copy:
     src: lagrange-browser
@@ -8,7 +27,10 @@
     mode: "0755"
 
 - name: The loop owner's profile, checkouts and setup
-  ansible.builtin.include_tasks: account.yml
+  ansible.builtin.include_tasks:
+    file: account.yml
+    apply:
+      tags: [loop_host]
   loop: "{{ [lagrange_loop_owner] }}"
   loop_control:
     loop_var: lagrange_acct
@@ -32,6 +54,13 @@
   ansible.builtin.copy:
     src: lagrange-mix-seat
     dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-mix-seat"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: Beside it, the filler a check host's timer runs (`deployment/FR-1589`)
+  ansible.builtin.copy:
+    src: lagrange-filler
+    dest: "{{ lagrange_loop_filler }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
@@ -62,6 +91,13 @@
   ansible.builtin.copy:
     src: lagrange-green
     dest: "{{ lagrange_loop_green }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
+- name: The entry that opens a lane for each dependency bump the mirror's main needs (`deployment/FR-431`)
+  ansible.builtin.copy:
+    src: lagrange-deps-drift
+    dest: "{{ lagrange_loop_deps_drift }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 

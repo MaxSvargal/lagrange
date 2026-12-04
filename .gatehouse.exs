@@ -130,7 +130,12 @@
   package_surface: [
     packages: "packages/*",
     consumers: ["packages/*", "ops"],
-    products: ["tmp/canary/*", "tmp/canary/*/apps/*"],
+    # Each product of ops/canary.exs read at this commit (testing/FR-1022);
+    # `mix gatehouse.surface --bump <product>` moves one to its main head.
+    products: [
+      axonn: "ea417e561a545cee9f6ab0ecef09c6ddce23a998",
+      reelsberry: "96387c49ffa9619492e1cc0756bcf88859da1ff8"
+    ],
     product_lock: :lagrange,
     callbacks: [AshAuthentication.Secret],
     os_env_exempt: [
@@ -186,7 +191,7 @@
   loop: [
     session_tokens: 400_000,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
-    finish: [critical: ["mix gatehouse.mutate"]],
+    finish: [critical: ["mix gatehouse.mutate"], merged: ["mix lagrange.loop rehearse --stale"]],
     read_only: ["openspec_check"],
     after_landing: [["mix", "gatehouse.seat.install"]],
     staging: [
@@ -268,6 +273,7 @@
       Gatehouse.SourceRules.TestHygiene,
       Gatehouse.SourceRules.TestIntegrity,
       Gatehouse.SourceRules.Shell,
+      Gatehouse.SourceRules.ClaimFetch,
       Gatehouse.SourceRules.NewExports,
       Ops.Gates.SourceRules.CommentBudget,
       Gatehouse.SourceRules.Templates,
@@ -284,6 +290,7 @@
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
       Ops.Gates.SourceRules.ServicePins,
+      LagrangeTestKit.SourceRules.WorkspaceIo,
       Gatehouse.SourceRules.Declared
     ],
     exclude: [
@@ -304,6 +311,19 @@
       runner: Lagrange.Engine.StageRunner,
       supervisor: Lagrange.Engine.StageSupervisor,
       stop: "Lagrange.Engine.Test.stop_started_by"
+    ],
+    workspace_io: [
+      lib: "packages/*/lib/**/*.ex",
+      allowed: %{
+        "packages/lagrange_model_access/lib/lagrange/model_access/api.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli.ex" => "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/input.ex" =>
+          "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex" =>
+          "harness, task 4.1",
+        "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex" =>
+          "harness, task 4.1"
+      }
     ],
     hygiene: [
       rows: LagrangeGen.TestHygiene,
@@ -454,10 +474,19 @@
     }
   ],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
-  readonly: ["openspec/lessons.tsv"],
+  # The intent files an agent does not edit (verification/FR-1337).
+  readonly: [
+    "openspec/lessons.tsv",
+    "openspec/specs/**",
+    "openspec/changes/*/contract.yaml",
+    "openspec/principles.md",
+    "packages/gatehouse_openspec/priv/openspec/principles.md"
+  ],
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
+    # The notes a ticked behaviour task carries (verification/FR-1337).
+    tick_requires: ["Fault-injection:", "Caught-by:"],
     trees: ["packages", "ops"],
     source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],
@@ -474,6 +503,9 @@
     # checkout, so every linked worktree looks in the same place; a root
     # not on disk, as in CI, is reported `not checked: <root>`.
     consumer_roots: ["../axonn-elixir", "../reelsberry", "../resher"],
+    # A draft created on or after this date declares `metric: NAME
+    # lower|higher` (`verification/FR-1380`); older drafts keep their prose.
+    metric_from: "2026-12-04",
     # Files an open change keeps on purpose (`verification/FR-1070`):
     # patches a person applies, probe scripts and a back-translation check.
     change_files: [extensions: [".patch", ".ed"], dirs: ["patches", "probe", "check"]],

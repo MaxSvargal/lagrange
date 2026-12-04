@@ -146,7 +146,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   Commits what is staged in `root` as `task` of `change`. `openspec:` is
   the OpenSpec root relative to `root`, `"openspec"` by default; `env:`
   is the environment the commit runs under, so its hooks see the actor,
-  as the loop's runner passes `GATEHOUSE_ACTOR=runner`; `subject:` and
+  as the loop's runner passes `GATEHOUSE_ACTOR=runner`, and its
+  `GATEHOUSE_LOOP_RUN` adds the `Loop-Run:` trailer (`coding-loop/FR-1645`); `subject:` and
   `note:` are the given subjects of `message/4`. Returns the new commit's
   sha, or the reason nothing was committed. With `ascii:` (`message/4`)
   the result is `{:ok, sha, dropped}`, the given subjects skipped.
@@ -161,10 +162,20 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, found} <- ticked(body, change, task) do
-      {message, dropped} =
-        compose(change, found, trailers, Keyword.take(opts, [:subject, :note, :ascii]))
+      env = Keyword.get(opts, :env, [])
 
-      with {:ok, sha} <- run(root, message, Keyword.get(opts, :env, [])) do
+      run_trailer =
+        for {"GATEHOUSE_LOOP_RUN", run} <- env, do: "Loop-Run: " <> run
+
+      {message, dropped} =
+        compose(
+          change,
+          found,
+          trailers ++ run_trailer,
+          Keyword.take(opts, [:subject, :note, :ascii])
+        )
+
+      with {:ok, sha} <- run(root, message, env) do
         if opts[:ascii], do: {:ok, sha, dropped}, else: {:ok, sha}
       end
     end

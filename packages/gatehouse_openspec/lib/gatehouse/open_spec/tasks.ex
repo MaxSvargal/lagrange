@@ -13,19 +13,30 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @path ~r/`([^`\s]+\/[^`\s]*|[^`\s]+\.(?:ex|exs|md|yaml|yml|json|js|ts|heex|sql|sh))`/
 
   @type box :: :open | :ticked | :in_progress
+  @type line :: %{
+          box: box(),
+          id: String.t() | nil,
+          text: String.t(),
+          indent: non_neg_integer(),
+          lead: String.t()
+        }
   @type task :: %{
           box: box(),
           id: String.t() | nil,
           text: String.t(),
           line: pos_integer(),
-          markers: %{String.t() => String.t()}
+          markers: %{String.t() => String.t()},
+          indent: non_neg_integer(),
+          lead: String.t()
         }
 
   @doc """
-  The task a line of `tasks.md` opens, or `nil`: its box, its number
-  (`nil` when it has none) and its text after the number.
+  The task a line of `tasks.md` opens, or `nil` (`gates/FR-079`): its box,
+  its number (`nil` when it has none), its text after the number, its
+  indent in leading spaces, and its lead, the line before the text, so
+  that `lead <> text` is the line.
   """
-  @spec line(String.t()) :: %{box: box(), id: String.t() | nil, text: String.t()} | nil
+  @spec line(String.t()) :: line() | nil
   def line(line) do
     case Regex.named_captures(@line, line) do
       nil ->
@@ -40,7 +51,15 @@ defmodule Gatehouse.OpenSpec.Tasks do
             nil -> {nil, rest}
           end
 
-        %{box: box(box), id: id, text: text}
+        whole = String.trim_trailing(line)
+
+        %{
+          box: box(box),
+          id: id,
+          text: text,
+          indent: byte_size(line) - byte_size(String.trim_leading(line, " ")),
+          lead: binary_part(whole, 0, byte_size(whole) - byte_size(text))
+        }
     end
   end
 
@@ -74,6 +93,17 @@ defmodule Gatehouse.OpenSpec.Tasks do
     for %{"key" => key, "value" => value} <- Enum.map(Regex.scan(@marker, text), &capture/1),
         into: %{},
         do: {key, String.trim(value)}
+  end
+
+  @doc """
+  The `{hold: R}` and `{skip: R}` markers of a task's `text`, in order, as
+  `%{kind: "hold" | "skip", reason: R}` (`coding-loop/FR-430`).
+  """
+  @spec holds(String.t()) :: [%{kind: String.t(), reason: String.t()}]
+  def holds(text) do
+    for [_, key, value] <- Regex.scan(@marker, text),
+        key in ["hold", "skip"],
+        do: %{kind: key, reason: String.trim(value)}
   end
 
   @doc "The repository paths `text` names in backticks: a path with a slash or a source file name."

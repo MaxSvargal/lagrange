@@ -9,7 +9,8 @@ defmodule LagrangeWeb.Auth.Throttle do
   A browser that has signed in to an address is remembered in a signed
   cookie, and the per-address limit does not apply to it, so strangers
   guessing at an address cannot lock its owner out. A successful sign-in
-  clears the address's counts.
+  clears the address's counts. A product's `sign_in` declaration may set the
+  per-address sign-in limit with `address_limit` (`accounts/FR-082`).
 
   Both front-door forms ask it, and as a plug in front of the strategy routes
   it refuses the same requests posted directly. With `:recall` it copies the
@@ -94,7 +95,7 @@ defmodule LagrangeWeb.Auth.Throttle do
   def proven(address, source) do
     source = source || %Source{}
 
-    for {tier, scale, _limit} <- @tiers.sign_in, tier != :client do
+    for {tier, scale, _limit} <- tiers(:sign_in), tier != :client do
       Counter.set(key(:sign_in, tier, address, source.client, scale), scale, 0)
     end
 
@@ -196,13 +197,30 @@ defmodule LagrangeWeb.Auth.Throttle do
 
   defp attempt(action, address, source) do
     source = source || %Source{}
-    tiers = Enum.reject(@tiers[action], &skipped?(&1, address, source))
+    tiers = Enum.reject(tiers(action), &skipped?(&1, address, source))
 
     case waits(tiers, action, address, source, &over/3) do
       [] -> tiers |> waits(action, address, source, &hit/3) |> verdict()
       waits -> verdict(waits)
     end
   end
+
+  # A product's declared per-address sign-in limit replaces the platform's
+  # (`accounts/FR-082`); the declaration bounds it to the hour.
+  defp tiers(:sign_in) do
+    case Lagrange.Config.product_fact([:sign_in], :address_limit) do
+      [_ | _] = limit ->
+        Enum.map(@tiers.sign_in, fn
+          {:address, _scale, _limit} -> {:address, limit[:minutes] * @minute, limit[:attempts]}
+          tier -> tier
+        end)
+
+      _none ->
+        @tiers.sign_in
+    end
+  end
+
+  defp tiers(action), do: @tiers[action]
 
   defp skipped?({:address, _scale, _limit}, address, source),
     do: is_binary(address) and digest(address) in source.known

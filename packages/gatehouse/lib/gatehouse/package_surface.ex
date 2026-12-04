@@ -33,9 +33,15 @@ defmodule Gatehouse.PackageSurface do
     packages: ".",
     consumers: [],
     products: [],
+    product_sources: "ops/canary.exs",
     product_lock: nil,
     callbacks: [],
-    os_env_exempt: []
+    os_env_exempt: [],
+    facades: [],
+    from: nil,
+    exempt: [],
+    routes: [],
+    default_route: nil
   ]
   @classes %{dead: "dead", test_only: "test-only"}
   @published [:public, :extension]
@@ -48,10 +54,13 @@ defmodule Gatehouse.PackageSurface do
   The `package_surface:` section of `.gatehouse.exs`: `packages:` (a glob of
   the package directories, `.` for a single project), `consumers:` (globs
   of the directories whose `lib`, `test` and `dev` call them), `products:`
-  (the same, for product checkouts), `product_lock:` (the `mix.lock`
+  (the same, for product checkouts, or `[name: commit]`: each product of
+  `product_sources:` read at that commit, `testing/FR-1022`), `product_lock:` (the `mix.lock`
   entry a product checkout depends on the packages through), `callbacks:`
   (behaviours whose callbacks a framework calls by name), `os_env_exempt:`
-  (globs of the files that may read the OS env).
+  (globs of the files that may read the OS env), and the facade rule of
+  `testing/FR-1258`: `facades:`, `from:`, `exempt:`, `routes:` and
+  `default_route:`.
   """
   def settings(root),
     do: :package_surface |> Config.section(root) |> Keyword.validate!(@settings)
@@ -693,8 +702,9 @@ defmodule Gatehouse.PackageSurface do
   `<package>/surface.baseline` holds `dead` and `test-only` rows of
   `<Module>.<name>/<arity>`, `option <name>`, `data <file> <form>` and
   `env <file> <count>` rows; `<package>/options.ceiling` holds `options <n>`.
-  What a product checkout holds is only reported: the tree alone decides the
-  verdict.
+  What a product checkout holds is only reported, except that a baseline row
+  a product at its recorded commit calls fails like a stale row
+  (`testing/FR-1022`).
   """
   def problems(package_root, uses, exempt \\ []),
     do: package_root |> keyed_problems(uses, exempt) |> messages()
@@ -839,6 +849,9 @@ defmodule Gatehouse.PackageSurface do
         {_, nil} ->
           ": no public export is named so"
 
+        {_, %{class: :product}} when class != "unused" ->
+          ": it is product now" <> product_caller(uses, mfa)
+
         {_, %{class: now}} when class != "unused" ->
           ": it is #{now |> to_string() |> String.replace("_", "-")} now"
 
@@ -849,6 +862,15 @@ defmodule Gatehouse.PackageSurface do
       _ -> ""
     end
   end
+
+  defp product_caller(%{products: %{calls: calls}}, {module, name, _arity}) do
+    case Enum.find(calls, fn {{m, n, _}, _} -> m == module and n == name end) do
+      {_, {caller, where}} -> ", called from #{label(caller)} in #{where}"
+      nil -> ""
+    end
+  end
+
+  defp product_caller(_uses, _mfa), do: ""
 
   defp label(caller) when is_atom(caller), do: inspect(caller)
   defp label(caller), do: Path.relative_to_cwd(caller)
@@ -952,10 +974,12 @@ defmodule Gatehouse.PackageSurface do
 
     results =
       SourceCache.memoized(fn memo ->
-        root
-        |> contexts()
+        contexts = contexts(root)
+
+        contexts
         |> each_package(memo, &run_package(&1, &2, argv, root, exempt))
         |> at_base(root, memo)
+        |> Kernel.++(facades(contexts, root))
         |> tap(fn _ -> SourceCache.save() end)
       end)
 
@@ -964,6 +988,71 @@ defmodule Gatehouse.PackageSurface do
       messages -> Mix.raise(Enum.join(messages, "\n"))
     end
   end
+
+  defp facades(contexts, root) do
+    compiled = Enum.find_value(contexts, %{}, fn {_package, uses} -> uses[:compiled] end)
+
+    case facade_violations(compiled, settings(root), root) do
+      [] ->
+        []
+
+      found ->
+        [
+          {:error,
+           "package_surface: facades:\n" <>
+             Enum.map_join(found, "\n", &"  #{&1}") <>
+             "\nFix: call the namespace through the facade each line names."}
+        ]
+    end
+  end
+
+  # `testing/FR-1258`: each call into `from:` from a `lib/` module outside the
+  # facades and the exempt modules, routed by the longest prefix.
+  defp facade_violations(%{graph: graph, modules: modules}, settings, root) do
+    from = name(settings[:from])
+
+    if settings[:facades] == [] or is_nil(from) do
+      []
+    else
+      allowed = [from | Enum.map(settings[:facades] ++ settings[:exempt], &name/1)]
+
+      found =
+        for {{caller, _, _} = node, callees} <- graph.edges,
+            %{where: :lib, file: file, package: package} <- [modules[caller]],
+            not under?(caller, allowed),
+            {callee, fun, arity} = to <- callees,
+            under?(callee, [from]),
+            line <- Map.get(graph.lines, {node, to}, ["?"]) do
+          "#{Path.join(relative(package, root), file)}:#{line}: #{inspect(caller)} calls " <>
+            "#{inspect(callee)}.#{fun}/#{arity}; call it through #{route(callee, settings)}"
+        end
+
+      Enum.sort(found)
+    end
+  end
+
+  defp facade_violations(_compiled, _settings, _root), do: []
+
+  defp route(callee, settings) do
+    settings[:routes]
+    |> Enum.filter(fn {prefix, _facade} -> under?(callee, [name(prefix)]) end)
+    |> Enum.max_by(fn {prefix, _facade} -> String.length(name(prefix)) end, fn ->
+      {nil, settings[:default_route]}
+    end)
+    |> case do
+      {_prefix, nil} -> "its facade"
+      {_prefix, facade} -> inspect(facade)
+    end
+  end
+
+  defp under?(module, prefixes) do
+    module = inspect(module)
+    Enum.any?(prefixes, &(module == &1 or String.starts_with?(module, &1 <> ".")))
+  end
+
+  defp name(nil), do: nil
+  defp name(prefix) when is_binary(prefix), do: prefix
+  defp name(module) when is_atom(module), do: inspect(module)
 
   defp each_package(contexts, memo, fun) do
     contexts
@@ -1001,7 +1090,7 @@ defmodule Gatehouse.PackageSurface do
         exempt = os_env_exempt(dir)
 
         dir
-        |> contexts(compiled: false)
+        |> contexts(compiled: false, products: false)
         |> each_package(memo, fn package, uses ->
           uses = Map.put(uses, :classes, classes(package, uses))
           keyed = keyed_problems(package, uses, exempt) ++ stale_items(package, uses)
@@ -1023,10 +1112,19 @@ defmodule Gatehouse.PackageSurface do
     notes =
       Enum.map(messages(base_problems) ++ Enum.map(base_stale, &elem(&1, 1)), &"#{name}: #{&1}")
 
-    {outcome(found.package, root, messages(problems), Enum.map(stale, &elem(&1, 1))), notes}
+    {moved, problems} =
+      if pinned?(root),
+        do: Enum.split_with(problems, &match?({{:moved, _}, _}, &1)),
+        else: {[], problems}
+
+    failing = Enum.map(stale ++ moved, &elem(&1, 1))
+
+    {outcome(found.package, root, messages(problems), failing), notes}
   end
 
   defp settle(result, _base, _root), do: {result, []}
+
+  defp pinned?(root), do: match?([{_, _} | _], settings(root)[:products])
 
   defp outcome(package, root, problems, stale) do
     reported = report(package, problems)
@@ -1068,7 +1166,9 @@ defmodule Gatehouse.PackageSurface do
          }}
       )
 
-    products = product_roots(settings[:products], root)
+    products =
+      if Keyword.get(opts, :products, true),
+        do: product_roots(settings[:products], settings[:product_sources], root)
 
     globbed =
       (Map.values(roots) ++
@@ -1106,7 +1206,7 @@ defmodule Gatehouse.PackageSurface do
 
     product_uses =
       if products && Enum.all?(products, &depends?(&1, settings[:product_lock])),
-        do: products |> Enum.map(&by_root[&1]) |> union()
+        do: products |> Enum.map(&product_calls(by_root[&1], &1, root)) |> union()
 
     for package <- packages, into: %{} do
       uses = package_uses(package, roots[package], globbed, parsed, by_root)
@@ -1122,6 +1222,11 @@ defmodule Gatehouse.PackageSurface do
          callbacks: settings[:callbacks]
        })}
     end
+  end
+
+  defp product_calls(uses, dir, root) do
+    where = dir |> Path.dirname() |> Path.relative_to(Path.expand(root))
+    %{uses | calls: Map.new(uses.calls, fn {mfa, caller} -> {mfa, {caller, where}} end)}
   end
 
   defp depends?(_dir, nil), do: true
@@ -1143,7 +1248,31 @@ defmodule Gatehouse.PackageSurface do
     end
   end
 
-  defp product_roots(globs, root) do
+  defp product_roots([], _sources, _root), do: nil
+
+  defp product_roots([{_, _} | _] = commits, sources, root) do
+    sources = product_sources(sources, root)
+
+    {read, skipped} =
+      commits
+      |> Enum.map(fn {name, commit} ->
+        {name, commit, checkout(root, name, commit, sources[name])}
+      end)
+      |> Enum.split_with(&match?({_, _, {:ok, _}}, &1))
+
+    Mix.shell().info(
+      "package_surface: products: " <>
+        Enum.map_join(read, ", ", fn {name, commit, _} -> "#{name}@#{commit}" end)
+    )
+
+    for {name, commit, {:error, why}} <- skipped,
+        do: Mix.shell().info("package_surface: #{name}@#{commit} skipped: #{why}")
+
+    globs = for {_, _, {:ok, dir}} <- read, glob <- [dir, Path.join([dir, "apps", "*"])], do: glob
+    product_roots(globs, nil, root)
+  end
+
+  defp product_roots(globs, _sources, root) do
     dirs =
       for glob <- globs,
           dir <- Path.wildcard(Path.expand(glob, root)),
@@ -1154,6 +1283,96 @@ defmodule Gatehouse.PackageSurface do
           do: Path.join(dir, sub)
 
     if dirs != [], do: Enum.sort(dirs)
+  end
+
+  defp product_sources(path, root) do
+    file = Path.expand(path, root)
+    if File.regular?(file), do: file |> Code.eval_file() |> elem(0), else: %{}
+  end
+
+  # `tmp/surface/<name>@<commit>`: a checkout of the product at the recorded
+  # commit, kept between runs and never moved by another step.
+  defp checkout(_root, _name, _commit, nil), do: {:error, "no git source in product_sources"}
+
+  defp checkout(root, name, commit, source) do
+    dir = Path.join(root, "tmp/surface/#{name}@#{commit}")
+
+    if File.regular?(Path.join(dir, "mix.exs")),
+      do: {:ok, dir},
+      else: fetch(dir, source[:git], commit)
+  end
+
+  defp fetch(_dir, nil, _commit), do: {:error, "no git source in product_sources"}
+
+  defp fetch(dir, git, commit) do
+    part = dir <> ".part"
+    File.rm_rf!(part)
+    File.mkdir_p!(part)
+
+    steps = [
+      ["init", "-q"],
+      ["fetch", "-q", "--depth", "1", git, commit],
+      ["checkout", "-q", "--detach", "FETCH_HEAD"]
+    ]
+
+    case Enum.find_value(steps, &git_failure(part, &1)) do
+      nil ->
+        File.rename!(part, dir)
+        {:ok, dir}
+
+      output ->
+        File.rm_rf!(part)
+
+        {:error,
+         "cannot fetch: " <> (output |> String.trim() |> String.split("\n") |> List.last())}
+    end
+  end
+
+  defp git_failure(dir, args) do
+    case System.cmd("git", args,
+           cd: dir,
+           env: [{"GIT_TERMINAL_PROMPT", "0"}],
+           stderr_to_stdout: true
+         ) do
+      {_, 0} -> nil
+      {output, _} -> output
+    end
+  end
+
+  @doc """
+  Rewrites `product`'s recorded commit under `package_surface: [products:]`
+  in `root`'s `.gatehouse.exs` to the head of its source's ref, and returns
+  that commit (`testing/FR-1022/S3`).
+  """
+  def bump(product, root) do
+    name = String.to_atom(product)
+    settings = settings(root)
+    source = product_sources(settings[:product_sources], root)[name]
+
+    {_, old} =
+      List.keyfind(settings[:products], name, 0) || Mix.raise("no recorded commit for #{product}")
+
+    git =
+      source[:git] || Mix.raise("#{product} has no git source in #{settings[:product_sources]}")
+
+    ref = source[:ref] || "main"
+
+    head =
+      case System.cmd("git", ["ls-remote", git, "refs/heads/" <> ref],
+             env: [{"GIT_TERMINAL_PROMPT", "0"}],
+             stderr_to_stdout: true
+           ) do
+        {<<sha::binary-size(40), _::binary>>, 0} -> sha
+        {output, _} -> Mix.raise("cannot read #{product}'s #{ref}: #{String.trim(output)}")
+      end
+
+    path = Path.join(root, ".gatehouse.exs")
+    text = File.read!(path)
+    row = ~r/(\b#{product}:\s*")#{old}(")/
+    Regex.match?(row, text) || Mix.raise("#{product}: \"#{old}\" is not a row of #{path}")
+    File.write!(path, Regex.replace(row, text, "\\g{1}#{head}\\g{2}", global: false))
+    Mix.shell().info("package_surface: #{product}@#{head}")
+    head
   end
 
   defp run_package(package, uses, argv, root, exempt) do

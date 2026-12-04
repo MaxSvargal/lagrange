@@ -12,6 +12,7 @@ defmodule LagrangeHost.Playbook do
   per product, after the pre-tasks a tenant needs. A product alone runs both, the host's
   first.
   """
+  @moduledoc tier: :extension
 
   @typedoc "One variable the host environment holds, as the name table lists it."
   @type variable :: %{variable: String.t(), required: boolean(), former: [String.t()]}
@@ -80,7 +81,16 @@ defmodule LagrangeHost.Playbook do
   `before_cutover`) and the host commands by name (`commands`), each a path relative to the
   package's root, or the product's (`deployment/FR-273`, `FR-274`, `FR-275`), with the `systemctl`
   operations those steps call as root (`root_ops`) and the scripts they run as root (`root_steps`,
-  `deployment/FR-1500`); `packages`, the apt packages
+  `deployment/FR-1500`); `cutover`, the unit operations the cutover account may run as root, each
+  `"<verb> <unit>"` with `%{product}` and `%{slot}` in the unit, refused unless the verb is a unit
+  operation and the unit is the product's `.service` without a wildcard (`deployment/FR-277`);
+  `release_env`, a release environment template relative to the package's `priv/ansible`, whose
+  lines the platform role writes before the next manifest's and the product's own template
+  (`deployment/FR-279`); `gateway`, the roles a sandbox gateway takes (`roles`) and those its private
+  link takes on the platform and gateway hosts (`link`, a `{name, tasks_from}` entry running on the
+  platform alone); `ci`, the roles the product's CI hosts take, read from the product's manifest
+  only. Each of the last two is a play when the inventory has its group (`deployment/FR-280`);
+  `packages`, the apt packages
   the loop play installs on top of the base role's list, merged across the manifests in the order
   below and each once, so an extension or a product adds a package without a host inventory and
   an inventory adds its own as `lagrange_base_host_packages` (`deployment/FR-405`). The manifest is
@@ -88,6 +98,26 @@ defmodule LagrangeHost.Playbook do
   library's, then the product's own. A variable two manifests set is written once, with the
   later manifest's value.
   """
+  @doc extension_point:
+         for(
+           {key, id, merge, contributors} <- [
+             {:roles, "deployment/FR-095", :append, [:package, :product]},
+             {:products, "deployment/FR-094", :append, [:package, :product]},
+             {:vars, "deployment/FR-098", :merge, [:package, :product]},
+             {:deploy, "deployment/FR-273", :append, [:package, :product]},
+             {:packages, "deployment/FR-405", :append, [:package, :product, :host]}
+           ],
+           do:
+             [
+               key: key,
+               id: id,
+               contributors: contributors,
+               merge: merge,
+               tier: :extension,
+               contract_test: LagrangeTestKit.ExtensionPointCase,
+               since: "1.0"
+             ] ++ if(key == :vars, do: [override: [:package, :product]], else: [])
+         )
   @spec derive(
           LagrangeHost.config(),
           Path.t(),
@@ -110,6 +140,7 @@ defmodule LagrangeHost.Playbook do
     product = with %{} = own <- source(Path.expand(config.roles, root)), do: %{own | dir: nil}
     sources = order(kernel, packages, registered, product)
     {:ok, plays} = LagrangeHost.Inventory.plays(config, root)
+    plays = plays ++ declared_groups(sources, LagrangeHost.Inventory.groups(config, root))
     parts = writes_nothing(LagrangeHost.Edge.parts(dirs))
     if :loop in plays, do: writes_nothing(LagrangeHost.LoopPins.read(root))
 
@@ -120,6 +151,7 @@ defmodule LagrangeHost.Playbook do
         rows -> %{@allocation => allocation(rows)}
       end
     )
+    |> Map.merge(writes_nothing(LagrangeHost.Platform.files(config, root)))
   end
 
   # `allocation.yml`, the allocated rows ordered by index (`deployment/FR-228`).
@@ -229,6 +261,108 @@ defmodule LagrangeHost.Playbook do
   @spec manifest(Path.t()) :: map() | nil
   def manifest(dir), do: source(dir)
 
+  @includes for m <- ~w(include_tasks include_role), p <- ["", "ansible.builtin."], do: p <> m
+  @role_modules for m <- ~w(include_role import_role), p <- ["", "ansible.builtin."], do: p <> m
+  @nested ~w(block rescue always)
+
+  @doc false
+  @spec untagged_includes([Path.t()]) :: [{Path.t(), pos_integer(), String.t()}]
+  def untagged_includes(dirs) do
+    manifests = dirs |> Enum.map(&source/1) |> Enum.reject(&is_nil/1)
+
+    tasks =
+      for dir <- dirs,
+          file <- dir |> Path.join("*/tasks/**/*.yml") |> Path.wildcard() |> Enum.sort(),
+          role = file |> Path.relative_to(dir) |> Path.split() |> hd(),
+          {line, key, task} <- role_tasks(file),
+          do: {file, line, role, key, task}
+
+    rows = for %{roles: roles} <- manifests, {name, tags} <- roles, into: %{}, do: {name, tags}
+
+    edges =
+      for(%{parts: parts} <- manifests, {role, names} <- parts, name <- names, do: {name, role}) ++
+        for {_, _, role, key, task} <- tasks,
+            key in @role_modules,
+            name = role_name(task[key]),
+            is_binary(name),
+            do: {name, role}
+
+    includers = Enum.group_by(edges, &elem(&1, 0), &elem(&1, 1))
+
+    for {file, line, role, key, task} <- tasks,
+        key in @includes,
+        not names_tag?(apply_tags(task[key]), role_tags(role, rows, includers, [])),
+        do: {file, line, role}
+  end
+
+  defp role_tasks(file) do
+    {:ok, _} = Application.ensure_all_started(:yamerl)
+
+    docs =
+      try do
+        file |> String.to_charlist() |> :yamerl_constr.file([{:detailed_constr, true}])
+      catch
+        :throw, reason -> raise ArgumentError, "#{file} does not parse: #{inspect(reason)}"
+      end
+
+    Enum.flat_map(docs, fn {:yamerl_doc, root} -> yaml_tasks(root) end)
+  end
+
+  defp yaml_tasks({:yamerl_seq, _, _, _, entries, _}), do: Enum.flat_map(entries, &yaml_task/1)
+  defp yaml_tasks(_other), do: []
+
+  defp yaml_task({:yamerl_map, _, _, _, pairs} = node) do
+    keyed = for {k, v} <- pairs, do: {yaml_plain(k), k, v}
+
+    own =
+      for {key, key_node, _} <- keyed,
+          key in @includes or key in @role_modules,
+          do: {key_node |> elem(3) |> Keyword.get(:line), key, yaml_plain(node)}
+
+    Enum.take(own, 1) ++
+      Enum.flat_map(keyed, fn {key, _, v} -> if key in @nested, do: yaml_tasks(v), else: [] end)
+  end
+
+  defp yaml_task(_other), do: []
+
+  defp yaml_plain({:yamerl_map, _, _, _, pairs}),
+    do: Map.new(pairs, fn {k, v} -> {yaml_plain(k), yaml_plain(v)} end)
+
+  defp yaml_plain({:yamerl_seq, _, _, _, entries, _}), do: Enum.map(entries, &yaml_plain/1)
+  defp yaml_plain({:yamerl_str, _, _, _, text}), do: to_string(text)
+  defp yaml_plain({_scalar, _, _, _, value}), do: value
+  defp yaml_plain(_null), do: nil
+
+  defp role_name(%{"name" => name}) when is_binary(name),
+    do: if(String.contains?(name, "{{"), do: nil, else: name)
+
+  defp role_name(_other), do: nil
+
+  defp apply_tags(%{"apply" => %{"tags" => tags}}) when is_list(tags),
+    do: Enum.map(tags, &to_string/1)
+
+  defp apply_tags(%{"apply" => %{"tags" => tags}}) when is_binary(tags),
+    do: tags |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+
+  defp apply_tags(_none), do: []
+
+  defp role_tags(role, rows, includers, seen) do
+    case rows do
+      %{^role => tags} ->
+        tags
+
+      _no_row ->
+        includers
+        |> Map.get(role, [])
+        |> Enum.reject(&(&1 in [role | seen]))
+        |> Enum.flat_map(&role_tags(&1, rows, includers, [role | seen]))
+        |> Enum.uniq()
+    end
+  end
+
+  defp names_tag?(tags, []), do: tags != []
+  defp names_tag?(tags, allowed), do: Enum.any?(tags, &(&1 in allowed))
+
   defp source(dir) do
     path = Path.join(dir, @manifest)
 
@@ -247,10 +381,15 @@ defmodule LagrangeHost.Playbook do
           loop: [],
           vars: %{},
           packages: [],
-          deploy: []
+          deploy: [],
+          cutover: [],
+          gateway: [],
+          ci: [],
+          release_env: nil
         },
         Map.new(data)
       )
+      |> tap(&Enum.each(&1.cutover, fn entry -> cutover_entry!(entry, path) end))
     end
   end
 
@@ -259,6 +398,7 @@ defmodule LagrangeHost.Playbook do
 
   defp literal({:__aliases__, _, parts}, _path), do: Enum.join(parts, ".")
   defp literal({:sigil_w, _, [{:<<>>, _, [text]}, []]}, _path), do: String.split(text)
+  defp literal({:sigil_S, _, [{:<<>>, _, [text]}, []]}, _path), do: text
 
   defp literal({:{}, _, items}, path),
     do: items |> Enum.map(&literal(&1, path)) |> List.to_tuple()
@@ -271,6 +411,37 @@ defmodule LagrangeHost.Playbook do
 
   defp literal(other, path),
     do: raise(ArgumentError, "#{path} holds #{Macro.to_string(other)}, which is not a literal")
+
+  @cutover_verbs ["start", "stop", "stop --no-block", "restart", "reload", "enable", "disable"]
+
+  # A `cutover:` entry, `"<verb> <unit>"`, with the unit named from `%{product}` and,
+  # optionally, `%{slot}` (`deployment/FR-277`).
+  defp cutover_entry!(entry, path) do
+    refusal =
+      with true <- is_binary(entry) || "is not a string",
+           [verb, unit] <-
+             Regex.run(~r/^(.+) (\S+)$/, entry, capture: :all_but_first) ||
+               "is not a verb and a unit",
+           true <- verb in @cutover_verbs || "names #{verb}, which is not a unit operation",
+           true <-
+             not Regex.match?(
+               ~r/[*?\[\]\s;&|<>$`'"\\(){}!~]/,
+               String.replace(unit, ~r/%\{(product|slot)\}/, "")
+             ) ||
+               "holds a wildcard or a shell metacharacter",
+           true <-
+             (String.starts_with?(unit, "%{product}") and String.ends_with?(unit, ".service")) ||
+               "names a unit that does not begin with %{product} and end in .service" do
+        nil
+      end
+
+    if refusal,
+      do:
+        raise(
+          ArgumentError,
+          "#{path} declares the cutover entry #{inspect(entry)}, which #{refusal}"
+        )
+  end
 
   defp order(kernel, packages, registered, product) do
     {extensions, libraries} = Enum.split_with(packages, & &1.extension)
@@ -303,7 +474,8 @@ defmodule LagrangeHost.Playbook do
   # (`deployment/FR-273`, `FR-274`), and the host commands by name (`deployment/FR-275`),
   # which `steps/2` and `commands/2` read back, and the unit operations the before_cutover
   # steps call through `sudo -n` (`root_ops`) and the scripts they run as root through it
-  # (`root_steps`), which the cutover sudoers rule grants (`deployment/FR-1500`).
+  # (`root_steps`), which the cutover sudoers rule grants (`deployment/FR-1500`), and the declared
+  # `cutover` operations it grants per slot (`deployment/FR-277`).
   defp steps(sources) do
     steps =
       for phase <- @phases,
@@ -333,7 +505,13 @@ defmodule LagrangeHost.Playbook do
       {"lagrange_deploy_steps", steps},
       {"lagrange_host_commands", commands},
       {"lagrange_cutover_root_ops", root_ops},
-      {"lagrange_cutover_root_steps", root_steps}
+      {"lagrange_cutover_root_steps", root_steps},
+      {"lagrange_cutover_operations", sources |> Enum.flat_map(& &1.cutover) |> Enum.uniq()},
+      {"lagrange_release_env_fragments",
+       for(
+         %{dir: dir, release_env: path} when is_binary(dir) and is_binary(path) <- sources,
+         do: %{package: LagrangeHost.Edge.package(dir), path: path}
+       )}
     ]
     |> Enum.reject(fn {_, value} -> Enum.empty?(value) end)
     |> Enum.map_join(fn {key, value} -> "#{key}: #{JSON.encode!(value)}\n" end)
@@ -477,6 +655,8 @@ defmodule LagrangeHost.Playbook do
     @header <>
       Enum.map_join(plays, fn
         :loop -> loop_play(in_play(sources, :loop), sources)
+        :gateway -> gateway_plays(sources)
+        :ci -> ci_play(sources)
         play -> play(play, in_play(sources, play), products)
       end)
   end
@@ -745,6 +925,94 @@ defmodule LagrangeHost.Playbook do
   defp loop_vars(sources) do
     packages = sources |> Enum.flat_map(&Map.get(&1, :packages, [])) |> Enum.uniq()
     @loop_vars ++ [lagrange_base_extra_packages: packages]
+  end
+
+  # The plays a manifest declares for an inventory group beside the platform (`deployment/FR-280`):
+  # each when the inventory has the group and a source names its roles, for `ci` the product's own.
+  defp declared_groups(sources, groups) do
+    for play <- [:gateway, :ci],
+        "#{play}" in groups,
+        Enum.any?(sources, &(Map.fetch!(&1, play) != [] and (play != :ci or &1.dir == nil))),
+        do: play
+  end
+
+  # The CI play (`deployment/FR-280/S2`): the roles the product's `ci:` names on the `ci` hosts.
+  defp ci_play(sources) do
+    roles =
+      for %{dir: nil, ci: ci} <- sources,
+          entry <- ci,
+          do: if(is_tuple(entry), do: entry, else: {entry, nil})
+
+    """
+    - name: Provision the CI accounts and the CI cluster
+      hosts: ci
+      gather_facts: true
+      ignore_errors: "{{ ansible_check_mode }}"
+      pre_tasks:
+    """ <>
+      included("The PostgreSQL major version the clusters run", "databases", "detect_version") <>
+      "  tasks:\n" <>
+      Enum.map_join(roles, fn {name, tasks_from} ->
+        role_task({name, [name]}, false, tasks_from)
+      end)
+  end
+
+  # The sandbox gateway plays (`deployment/FR-280/S1`): the link roles on the platform and its
+  # gateways, the link parts of a role (`{name, tasks_from}`) on the platform while the link is
+  # enabled, then the gateway roles, in manifest order.
+  defp gateway_plays(sources) do
+    declared = fn key ->
+      for source <- sources,
+          entry <- Keyword.get(source.gateway, key, []),
+          do: if(is_tuple(entry), do: entry, else: {entry, nil})
+    end
+
+    {parts, link} = Enum.split_with(declared.(:link), &elem(&1, 1))
+
+    gateway_play(
+      "The private link between the platform host and its gateways",
+      "platform:gateway",
+      link
+    ) <>
+      if(parts == [],
+        do: "",
+        else:
+          """
+          - name: The platform host's link parts
+            hosts: platform
+            gather_facts: false
+            ignore_errors: "{{ ansible_check_mode }}"
+            tasks:
+          """ <>
+            Enum.map_join(parts, fn {name, tasks_from} ->
+              """
+                  - name: Role #{name}, #{tasks_from}
+                    ansible.builtin.include_role:
+                      name: #{name}
+                      tasks_from: #{tasks_from}
+                      apply:
+                        tags: [#{name}_link]
+                    when: lagrange_wireguard_enabled | bool
+                    tags: [#{name}_link]
+              """
+            end)
+      ) <>
+      gateway_play("Provision a sandbox gateway host", "gateway", declared.(:roles))
+  end
+
+  defp gateway_play(_title, _hosts, []), do: ""
+
+  defp gateway_play(title, hosts, roles) do
+    """
+    - name: #{title}
+      hosts: #{hosts}
+      gather_facts: true
+      ignore_errors: "{{ ansible_check_mode }}"
+      tasks:
+    """ <>
+      Enum.map_join(roles, fn {name, tasks_from} ->
+        role_task({name, [name]}, false, tasks_from)
+      end)
   end
 
   defp parts(sources) do

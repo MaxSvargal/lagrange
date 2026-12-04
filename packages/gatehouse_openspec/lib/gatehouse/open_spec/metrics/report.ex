@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Metrics
-  alias Gatehouse.OpenSpec.Metrics.{Cost, Targets}
+  alias Gatehouse.OpenSpec.Metrics.{Cost, Slow, Targets}
 
   @thin 5
   @metrics [
@@ -118,7 +118,10 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
       "Week #{report.week}, list-price USD, #{n} #{if n == 1, do: "repository", else: "repositories"}",
       row("", names, "")
       | figure_lines(columns, List.last(values), report.targets)
-    ] ++ trend_lines(report.labels, values) ++ table_lines(report.repos) ++ [data_line(report)]
+    ] ++
+      trend_lines(report.labels, values) ++
+      table_lines(report.repos) ++
+      slow_lines(report.repos) ++ [data_line(report)]
   end
 
   @doc "The report as one JSON-ready map, for the nightly rung."
@@ -128,7 +131,12 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
 
     %{
       "week" => report.week,
-      "repos" => for(r <- report.repos, do: column(r.name, List.last(r.weeks))),
+      "repos" =>
+        for r <- report.repos do
+          r.name
+          |> column(List.last(r.weeks))
+          |> Map.put("slow", Slow.json(Map.get(r, :slow, [])))
+        end,
       "total" => column("total", List.last(report.total)),
       "trends" =>
         Map.new(Enum.zip(report.labels, report.total), fn {l, s} -> {l, numbers(s)} end),
@@ -191,6 +199,9 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
     end)
   end
 
+  defp slow_lines(repos),
+    do: Enum.flat_map(repos, &Slow.lines(&1.name, Map.get(&1, :slow, [])))
+
   defp lanes(f) do
     for {lane, l} <- Enum.sort(f.lanes) do
       fp = l.first_pass
@@ -247,13 +258,20 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
             "  escaped #{x.kind} ambiguous among #{Enum.map_join(x.candidates, " ", &short_sha(&1.sha))}"
   end
 
-  defp delivery(%{reds: r, lane_setup: s, rewrites: rewrites, models: models}) do
+  defp delivery(%{
+         reds: r,
+         lane_setup: s,
+         rewrites: rewrites,
+         models: models,
+         selection: sel
+       }) do
     causes = Enum.map_join(Enum.sort(r.causes), ", ", fn {cause, n} -> "#{cause} #{n}" end)
 
     [
       "  reds #{r.total}: #{if causes == "", do: "-", else: causes}; " <>
         "false reds #{r.false_reds} of #{r.total}",
-      "  lane setup #{s.count}, median #{secs(s.median_s)} s, p90 #{secs(s.p90_s)} s"
+      "  lane setup #{s.count}, median #{secs(s.median_s)} s, p90 #{secs(s.p90_s)} s",
+      "  " <> Gatehouse.Tests.Affected.share_line(sel)
     ] ++
       for({change, n} <- Enum.sort(rewrites), do: "  rewritten tasks #{change}: #{n}") ++
       for {model, m} <- Enum.sort(models) do

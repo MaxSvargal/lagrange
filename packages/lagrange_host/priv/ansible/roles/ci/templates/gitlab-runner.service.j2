@@ -1,0 +1,19 @@
+# Managed by Ansible (roles/ci).
+[Unit]
+Description=GitLab runner ({{ lagrange_runner.name }}) as {{ lagrange_runner.user }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User={{ lagrange_runner.user }}
+Group={{ lagrange_runner.user }}
+WorkingDirectory={{ lagrange_runner_home }}
+{% for line in lagrange_runner.unit_extra %}
+{{ line }}
+{% endfor %}
+ExecStart={{ lagrange_runner_bin }} run --config {{ lagrange_runner_home }}/.gitlab-runner/config.toml --working-directory {{ lagrange_runner_home }}/builds --service gitlab-runner-{{ lagrange_runner.name }}
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

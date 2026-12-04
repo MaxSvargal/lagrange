@@ -4,3 +4,50 @@
   tasks:
     - name: The VM answers
       ansible.builtin.ping:
+
+    - name: deployment/FR-364/S4, a host without lagrange_mail has none of the relay
+      when: lookup('env', 'LAGRANGE_ROLE') == 'mail'
+      become: true
+      block:
+        - name: The mail packages, as dpkg knows them
+          ansible.builtin.command:
+            argv: [dpkg-query, -W, -f, "${Package} ${db:Status-Status}\n", postfix, opendkim, sasl2-bin]
+          register: lagrange_verify_mail_debs
+          changed_when: false
+          failed_when: false
+
+        - name: The mail units, as systemd knows them
+          ansible.builtin.command:
+            argv: [systemctl, list-unit-files, --no-legend, postfix.service, opendkim.service]
+          register: lagrange_verify_mail_units
+          changed_when: false
+          failed_when: false
+
+        - name: The signer's directory
+          ansible.builtin.stat:
+            path: /etc/opendkim
+          register: lagrange_verify_opendkim_dir
+
+        - name: The defaults the platform and alerting roles read
+          ansible.builtin.include_vars:
+            file: "{{ lookup('env', 'LAGRANGE_ROLES_PATH').split(':') | map('regex_replace', '$', '/' ~ item) | select('file') | first }}"
+          loop:
+            - host_context/defaults/main.yml
+            - mail/defaults/main.yml
+            - platform/defaults/main.yml
+            - alerting/defaults/main.yml
+
+        - name: Read-back, no package, unit, key, alert check or release login
+          ansible.builtin.assert:
+            that:
+              - lagrange_verify_mail_debs.stdout_lines | select('search', ' installed$') | list | length == 0
+              - lagrange_verify_mail_units.stdout | trim | length == 0
+              - not lagrange_verify_opendkim_dir.stat.exists
+              - lagrange_mail_env_secrets == []
+              - lagrange_alert_mail_units == []
+              - lagrange_alert_mail_deferred_age | string == ''
+            fail_msg: >-
+              a host without lagrange_mail got part of the relay: packages {{ lagrange_verify_mail_debs.stdout_lines }},
+              units {{ lagrange_verify_mail_units.stdout_lines }}, /etc/opendkim {{ lagrange_verify_opendkim_dir.stat.exists }},
+              release secrets {{ lagrange_mail_env_secrets }}, alert units {{ lagrange_alert_mail_units }}
+            quiet: true

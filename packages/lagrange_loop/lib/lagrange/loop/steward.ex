@@ -23,7 +23,16 @@ defmodule Lagrange.Loop.Steward do
   ask by a rule of `Lagrange.Loop.Steward.AskRules`, at most `per_run` times
   per run and `answers_per_day` a day; its first act pass decides in shadow,
   and the pass after one that decided an ask with no failure makes it live
-  (`coding-loop/FR-1655`).
+  (`coding-loop/FR-1655`). The rule `waits_on_change` holds its run in the
+  state's `waits`; each live pass resumes a held run whose change landed,
+  drops the hold of a run closed meanwhile and escalates a hold older than
+  `hold_days` once, each step a digest row (`coding-loop/FR-1879`,
+  `coding-loop/FR-1880`).
+
+  A `seat_below_target` row (`coding-loop/FR-563`) is a trigger like any
+  other: the policy's entries on it refill the seat in their order, an
+  `answer` taking the ask the row names, and each act's rows name the seat,
+  the cause and the slots.
   """
   @moduledoc tier: :internal
 
@@ -36,6 +45,7 @@ defmodule Lagrange.Loop.Steward do
     Budget,
     Deny,
     Digest,
+    Drafts,
     HostActions,
     Pause,
     Policy,
@@ -44,6 +54,8 @@ defmodule Lagrange.Loop.Steward do
   }
 
   @per_run 2
+  @hold_days 7
+  @duplicate_ratio 0.6
 
   @type result ::
           {String.t(),
@@ -78,7 +90,9 @@ defmodule Lagrange.Loop.Steward do
       cond do
         # FR-621, design D4; a shadow names the hold in its passes and goes on.
         held && opts[:shadow] != true ->
-          [{home, [{"paused", held}]}]
+          paused = [{"paused", held}]
+          passed(opts, DateTime.utc_now(), paused)
+          [{home, paused}]
 
         opts[:shadow] == true ->
           {opts, note} = shadow_log(opts)
@@ -270,10 +284,44 @@ defmodule Lagrange.Loop.Steward do
   """
   @spec pass(keyword()) :: [result()]
   def pass(opts) do
+    started = DateTime.utc_now()
     {opts, note} = if opts[:shadow] == true, do: shadow_log(opts), else: {opts, nil}
     {_state, results} = run_pass(opts)
-    if note, do: [note | results], else: results
+    results = if note, do: [note | results], else: results
+    passed(opts, started, results)
+    results
   end
+
+  # `coding-loop/FR-591`: every pass, held or not, leaves one `steward_pass`
+  # event the watch judges the steward by. A database it cannot reach costs
+  # the event, never the pass.
+  defp passed(opts, started, results) do
+    hold = Enum.find_value(results, fn {key, value} -> key == "paused" && hold(value) end)
+
+    data = %{
+      "started" => DateTime.to_iso8601(started),
+      "ended" => DateTime.to_iso8601(DateTime.utc_now()),
+      "shadow" => opts[:shadow] == true,
+      "hold" => hold,
+      "outcomes" => Enum.frequencies_by(results, &outcome(elem(&1, 1)))
+    }
+
+    Ash.create(
+      Lagrange.Loop.Store.Event,
+      %{repo_root: Path.expand(opts[:root]), kind: "steward_pass", data: data},
+      action: :record
+    )
+  rescue
+    e -> IO.puts(:stderr, "warning: the steward pass recorded no event: #{Exception.message(e)}")
+  end
+
+  defp hold(text) when is_binary(text), do: text
+  defp hold(_shadow), do: "held"
+
+  defp outcome({:error, _}), do: "failed"
+  defp outcome({:escalated, _}), do: "escalated"
+  defp outcome({:shadow, _}), do: "shadow"
+  defp outcome(_done), do: "done"
 
   # As `pass/1`, with the state the pass ended in.
   defp run_pass(opts) do
@@ -313,7 +361,7 @@ defmodule Lagrange.Loop.Steward do
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
         candidates =
-          for trigger <- triggers(ctx, rows),
+          for trigger <- triggers(ctx, rows) ++ drafts(ctx),
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
@@ -321,6 +369,7 @@ defmodule Lagrange.Loop.Steward do
 
         state = (ctx.shadow && ctx.opts[:carry]) || state(ctx.state_path)
         state = if ctx.shadow, do: state, else: promote(ctx, policy.entries, state)
+        {state, resumed} = if ctx.shadow, do: {state, []}, else: holds(ctx, state)
 
         {state, results, _stop} =
           Enum.reduce(candidates, {state, [], nil}, fn
@@ -328,7 +377,7 @@ defmodule Lagrange.Loop.Steward do
             candidate, {state, results, nil} -> consider(candidate, {state, results}, ctx)
           end)
 
-        {state, first ++ refused ++ fetched ++ Enum.reverse(results)}
+        {state, first ++ refused ++ fetched ++ resumed ++ Enum.reverse(results)}
     end
   end
 
@@ -435,6 +484,16 @@ defmodule Lagrange.Loop.Steward do
   # The repository's rows the steward may act on: never its own.
   defp triggers(ctx, rows),
     do: Enum.filter(rows, &(&1["row"] != "steward" and &1["repo"] == ctx.repo))
+
+  # FR-593: the open drafts, rows of this pass only, read when an entry takes them.
+  defp drafts(ctx) do
+    wanted =
+      Enum.any?(ctx.policy.entries, fn entry ->
+        entry.repo == ctx.repo and "draft" in List.wrap(entry.trigger["row"])
+      end)
+
+    if wanted, do: Drafts.rows(ctx.root, ctx.repo), else: []
+  end
 
   defp consider({entry, trigger}, {state, results}, ctx) do
     key = entry.id <> "|" <> trigger["id"]
@@ -596,7 +655,7 @@ defmodule Lagrange.Loop.Steward do
       rule?(entry) ->
         rule_check(entry, trigger, ctx)
 
-      trigger["row"] != "ask" or not is_binary(trigger["run"]) ->
+      trigger["row"] not in ["ask", "seat_below_target"] or not is_binary(trigger["run"]) ->
         {:escalate, "precondition", "an answer needs an ask row of a run"}
 
       is_binary(text = entry.limits[:answer]) ->
@@ -608,6 +667,14 @@ defmodule Lagrange.Loop.Steward do
       true ->
         {:escalate, "precondition", "entry #{entry.id} lists no answer and no options"}
     end
+  end
+
+  # FR-594: a draft row is approved only by the fixed rule.
+  defp check(%{action: :approve} = entry, %{"row" => "draft"} = trigger, ctx) do
+    ratio = entry.limits[:duplicate_ratio] || @duplicate_ratio
+
+    with :ok <- Drafts.rule(ctx.root, trigger["change"], ratio),
+         do: {:ok, &ctx.actions.approve(trigger, &1)}
   end
 
   defp check(%{action: :approve}, trigger, ctx) do
@@ -650,6 +717,9 @@ defmodule Lagrange.Loop.Steward do
       not AskRules.open?(trigger, ctx.rows) ->
         {:skip, "the ask is closed, or a later ask of its run replaced it"}
 
+      held = entry.limits[:rule] == "waits_on_change" && get_in(state, ["waits", run]) ->
+        {:skip, "the run is held until #{held["change"]} lands"}
+
       capped =
           not trial?(entry, state, ctx) &&
             Budget.answers_capped(ctx.policy.caps, state, ctx.now, ctx.repo) ->
@@ -675,6 +745,13 @@ defmodule Lagrange.Loop.Steward do
     case {entry.action, AskRules.decide(rule, trigger, ctx.rows, ctx.root)} do
       {:answer, {:answer, text}} ->
         {:ok, &ctx.actions.answer(trigger, text, &1)}
+
+      {:answer, {:hold, change, text}} ->
+        {:ok,
+         fn actx ->
+           with {:ok, done} <- ctx.actions.answer(trigger, text, actx),
+                do: {:ok, Map.put(done, :hold, change)}
+         end}
 
       {:close, {:close, why}} ->
         if Code.ensure_loaded?(ctx.actions) and function_exported?(ctx.actions, :close, 3),
@@ -797,7 +874,8 @@ defmodule Lagrange.Loop.Steward do
 
   defp act(entry, trigger, key, call, state, results, ctx) do
     attempt = Budget.tries(state, key, ctx.rows, trigger)
-    fields = %{what: "on #{trigger["id"]}", evidence: "trigger row #{trigger["id"]}"}
+    seat = seat(trigger)
+    fields = %{what: "on #{trigger["id"]}#{seat}", evidence: "trigger row #{trigger["id"]}"}
     Audit.row(ctx, "start", entry, trigger, Map.put(fields, :attempt, attempt + 1))
 
     result = run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy))
@@ -807,7 +885,7 @@ defmodule Lagrange.Loop.Steward do
 
     case result do
       {:ok, done} ->
-        row.("ok: #{done.result}", done.command)
+        row.("ok: #{done.result}#{seat}", done.command)
 
         state =
           state
@@ -816,6 +894,7 @@ defmodule Lagrange.Loop.Steward do
           |> Budget.spend(ctx.now, done[:usage])
           |> Budget.succeeded(entry.id)
           |> counted(entry, trigger, ctx)
+          |> hold(done[:hold], entry, trigger, ctx)
 
         save!(ctx, state)
         {state, [{key, done.result} | results]}
@@ -840,6 +919,160 @@ defmodule Lagrange.Loop.Steward do
         {state, [{key, {:error, reason}} | results]}
     end
   end
+
+  # FR-1879: the hold of a run the rule `waits_on_change` answered.
+  defp hold(state, nil, _entry, _trigger, _ctx), do: state
+
+  defp hold(state, change, entry, trigger, ctx) do
+    run = trigger["run"]
+
+    held = %{
+      "change" => change,
+      "entry" => entry.id,
+      "ask" => trigger,
+      "at" => DateTime.to_iso8601(ctx.now)
+    }
+
+    step(ctx, "hold", run, held, "hold #{run} waits #{change}")
+    Map.update(state, "waits", %{run => held}, &Map.put(&1, run, held))
+  end
+
+  # FR-1879: each held run of this repository is resumed once its change has
+  # landed, dropped once its run closed, and escalated once as `stale_hold`
+  # past the entry's `hold_days`.
+  defp holds(ctx, state) do
+    {after_holds, results} =
+      state
+      |> Map.get("waits", %{})
+      |> Enum.filter(fn {_run, held} -> held["ask"]["repo"] == ctx.repo end)
+      |> Enum.reduce({state, []}, fn {run, held}, acc -> hold_step(ctx, run, held, acc) end)
+
+    if after_holds != state, do: save!(ctx, after_holds)
+    {after_holds, Enum.reverse(results)}
+  end
+
+  defp hold_step(ctx, run, held, {state, results}) do
+    change = held["change"]
+    entry = Enum.find(ctx.policy.entries, &(&1.id == held["entry"]))
+    ask = latest_ask(ctx.rows, run) || held["ask"]
+
+    cond do
+      entry == nil ->
+        {state, results}
+
+      closed_run?(ctx.rows, run) ->
+        step(ctx, "dropped", run, held, "dropped #{run} held on #{change}: the run closed")
+        {unhold(state, run), [{"dropped:" <> run, "dropped"} | results]}
+
+      AskRules.landed?(ctx.root, change, ask["root"]) ->
+        resume(ctx, entry, run, {held, ask}, {state, results})
+
+      held["stale"] ->
+        {state, results}
+
+      DateTime.diff(ctx.now, held_at(held, ctx.now)) >
+          (entry.limits[:hold_days] || @hold_days) * 86_400 ->
+        text = "stale #{run} #{change}: held since #{held["at"]} and #{change} has not landed"
+        step(ctx, "stale_hold", run, held, text)
+        state = put_in(state, ["waits", run, "stale"], true)
+        {state, [{"stale_hold:" <> run, {:escalated, text}} | results]}
+
+      true ->
+        {state, results}
+    end
+  end
+
+  defp resume(ctx, entry, run, {held, ask}, {state, results}) do
+    per_run = entry.limits[:per_run] || @per_run
+
+    cond do
+      capped = Budget.answers_capped(ctx.policy.caps, state, ctx.now, ctx.repo) ->
+        escalate(ctx, %{key: "answers:#{Budget.day(ctx.now)}", kind: "budget", text: capped})
+        {state, results}
+
+      (n = Budget.run_answers(state, entry.id, run)) >= per_run ->
+        text =
+          "#{held["change"]} landed, but rule waits_on_change of entry #{entry.id} answered run " <>
+            "#{run} #{n} times; the orchestrator resumes it"
+
+        escalate(ctx, %{key: "per run:#{run}:#{ask["id"]}", kind: "per run", text: text})
+        {unhold(state, run), [{"resume:" <> run, {:escalated, text}} | results]}
+
+      true ->
+        answer_resume(ctx, entry, run, {held, ask}, {state, results})
+    end
+  end
+
+  defp answer_resume(ctx, entry, run, {held, ask}, {state, results}) do
+    text = AskRules.resumed(held["change"])
+    fields = %{what: "resume on #{ask["id"]}", evidence: "hold of #{run}", attempt: "resume"}
+    Audit.row(ctx, "start", entry, ask, fields)
+    call = &ctx.actions.answer(ask, text, &1)
+
+    case run(call, action_ctx(ctx, entry), Policy.timeout_ms(ctx.policy)) do
+      {:ok, done} ->
+        Audit.row(ctx, "result", entry, ask, %{fields | what: "ok: #{done.result}"})
+        step(ctx, "resume", run, held, "resume #{run} #{held["change"]} landed")
+
+        state =
+          state
+          |> unhold(run)
+          |> Budget.spend(ctx.now, %{answers: 1}, ctx.repo)
+          |> Budget.answered(entry.id, run)
+
+        {state, [{"resume:" <> run, done.result} | results]}
+
+      # FR-1882: another decider answered the run; the hold has nothing left to resume.
+      {:error, "already decided by " <> _ = reason} ->
+        skipped = "skipped: " <> reason
+        Audit.row(ctx, "result", entry, ask, %{fields | what: skipped})
+        step(ctx, "dropped", run, held, "dropped #{run} held on #{held["change"]}: #{reason}")
+        {unhold(state, run), [{"resume:" <> run, skipped} | results]}
+
+      other ->
+        Audit.row(ctx, "result", entry, ask, %{fields | what: "failed: #{inspect_reason(other)}"})
+        {state, [{"resume:" <> run, {:error, other}} | results]}
+    end
+  end
+
+  # FR-1880: one digest row per step of a hold, naming the run, the change and the ask.
+  defp step(ctx, kind, run, held, text) do
+    ask = held["ask"]["id"]
+
+    escalate(ctx, %{
+      key: "#{kind}:#{run}:#{ask}",
+      kind: kind,
+      text: "#{text} (ask #{ask})",
+      trigger: ask
+    })
+  end
+
+  defp unhold(state, run), do: Map.update(state, "waits", %{}, &Map.delete(&1, run))
+
+  defp latest_ask(rows, run),
+    do: rows |> Enum.filter(&(&1["row"] == "ask" and &1["run"] == run)) |> List.last()
+
+  defp closed_run?(rows, run) do
+    rows
+    |> Enum.filter(&(&1["run"] == run and &1["row"] in ["ask", "closed"]))
+    |> List.last(%{})
+    |> Map.get("row") == "closed"
+  end
+
+  defp held_at(held, now) do
+    case DateTime.from_iso8601(held["at"] || "") do
+      {:ok, at, _} -> at
+      _ -> now
+    end
+  end
+
+  # FR-563: a refill names the seat, the cause and the slots it fills.
+  defp seat(%{"row" => "seat_below_target"} = t) do
+    slots = if t["slots"] == 1, do: "1 slot", else: "#{t["slots"]} slots"
+    " (seat #{t["seat"]}, cause #{t["cause"]}, #{slots})"
+  end
+
+  defp seat(_trigger), do: ""
 
   defp back_off(entry, trigger, reason, state, ctx) do
     case Budget.failed(state, entry.id, trigger["id"], reason, ctx.now) do
@@ -907,12 +1140,12 @@ defmodule Lagrange.Loop.Steward do
 
   @doc """
   The steward's state at `path`: `done` (row key to what was done), `tries`,
-  `started` (the branches its sessions made) and `spend` (turns and tokens
-  of the UTC day).
+  `started` (the branches its sessions made), `spend` (turns and tokens
+  of the UTC day) and `waits` (each run the rule `waits_on_change` holds).
   """
   @spec state(Path.t()) :: map()
   def state(path) do
-    blank = %{"done" => %{}, "tries" => %{}, "started" => [], "spend" => %{}}
+    blank = %{"done" => %{}, "tries" => %{}, "started" => [], "spend" => %{}, "waits" => %{}}
 
     with {:ok, text} <- File.read(path),
          {:ok, %{} = s} <- JSON.decode(text) do

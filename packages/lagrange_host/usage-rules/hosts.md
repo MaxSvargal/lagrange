@@ -29,6 +29,33 @@ roles under their own `priv/ansible/roles`.
 - A list variable a play sets is platform default + extension part + host part, merged and never replaced. Apt packages: a manifest's `packages:` (a product or extension adds what its tests or hooks run) joins the kernel's in the loop play's `lagrange_base_extra_packages`; an inventory adds its own in `group_vars` as `lagrange_base_host_packages`, which no play sets. Never put a package in `vars:`, where it would hide the inventory's.
   (check: packages/lagrange_host/test/base_packages_test.exs)
 
+## Sending mail from the host
+
+- `lagrange_mail: true` in a host's vars installs the `mail` role: a
+  send-only Postfix on loopback submission (587) with SASL logins and an
+  OpenDKIM signer. Without it the host gets no package, unit, key, alert
+  check or relay login (`deployment/FR-364`).
+- Each product row with `mail_domain:` gets a login `<name>@<lagrange_mail_hostname>`
+  that may send only from its domain, a password in
+  `/etc/<name>/secrets/LAGRANGE_MAIL_RELAY_PASSWORD` and a DKIM key in
+  `/etc/<name>/secrets/dkim-<selector>.private`, each generated once. A
+  single-product host sets `lagrange_mail_domain` instead.
+- `lagrange_mail_hostname` (the host's FQDN) is the HELO name and the name
+  every address's reverse DNS must give. `lagrange_mail_relayhost` sends
+  through an upstream smarthost instead of direct delivery.
+- The DKIM key lives in the secrets directory, so the escrow carries it with
+  the other secrets. On a rebuilt host, put the secrets directory back from
+  the escrow before the first converge: a converge without it generates a
+  new key, and the DKIM record DNS publishes no longer verifies
+  (`mix host.mail_records` names it as differing).
+- The alerting role watches `postfix.service` and `opendkim.service` and
+  raises `mail-deferred` with `<domain>: <count>` lines for mail deferred
+  longer than `lagrange_mail_deferred_age` (3600 s).
+- `mix host.mail_records [--host NAME]` prints the SPF mechanism, DKIM
+  record, starting DMARC record and reverse name each domain needs, checks
+  them in DNS, names each missing or differing one and exits 1 when any
+  does (`deployment/FR-365`). It changes nothing and prints no private key.
+
 ## Converging a real host
 
 From the product checkout: `set -a; . <main checkout>/.env; set +a`, then
@@ -40,6 +67,24 @@ The drift unit `<product>-drift` re-runs the site in check mode from
 `/opt/<product>/build` and writes `/var/lib/<product>/drift.json`, with the tree
 commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
 an older tree reads as pending.
+
+### Moving Garage's home onto its encrypted volume
+
+The `objects` role keeps `lagrange_garage_home` on a LUKS2 volume
+(`deployment/FR-1577`) and mounts it over that directory. On a host converged
+before, the mount would hide the objects already there, so move them once:
+
+1. `systemctl stop garage`, then `mv /var/lib/garage /var/lib/garage.plain`.
+2. Converge. The role generates `OBJECTS_VOLUME_KEY`, makes and opens the
+   volume, mounts it at `/var/lib/garage` and starts Garage on an empty home.
+3. `systemctl stop garage`; clear the new home except `lost+found`
+   (`find /var/lib/garage -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} +`);
+   `cp -a /var/lib/garage.plain/. /var/lib/garage/`; `systemctl start garage`.
+4. Read an object back through the platform, then remove `/var/lib/garage.plain`.
+   Its bytes stay on the disk until overwritten.
+
+The escrow must hold `OBJECTS_VOLUME_KEY` before the next restore: a restore
+refuses an escrow without it.
 
 ## Serving a row's staging from the loop host
 

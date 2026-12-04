@@ -2,7 +2,7 @@
   ansible.builtin.include_tasks:
     file: account.yml
     apply:
-      tags: [service_accounts]
+      tags: [accounts, service_accounts]
   loop: "{{ lagrange_service_accounts }}"
   loop_control:
     loop_var: lagrange_account
@@ -28,13 +28,7 @@
   tags: [accounts_env]
 
 - name: The cutover account runs the product's unit operations and nothing else
-  ansible.builtin.template:
-    src: cutover.sudoers.j2
-    dest: "/etc/sudoers.d/{{ lagrange_product }}-cutover"
-    owner: root
-    group: root
-    mode: "0440"
-    validate: /usr/sbin/visudo -cf %s
+  ansible.builtin.import_tasks: cutover_sudoers.yml
   tags: [accounts_env, runtime]
 
 - name: Deployers

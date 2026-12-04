@@ -87,6 +87,19 @@ defmodule Lagrange.Promoted.DeclareSideEffects.OutboxTest do
     Testing.run_effects()
 
     assert [run] = runs("send_invitation", invitation.id)
+
+    assert [job] =
+             Repo.all(
+               from(j in Oban.Job,
+                 where: fragment("? @> ?", j.args, ^%{"receipt_id" => run.id})
+               )
+             )
+
+    assert job.attempt == 2
+    assert List.last(job.errors)["error"] =~ "smtp refused the message"
+    refute job.state in ["completed", "discarded", "cancelled"]
+
+    run = Ash.load!(run, [:state, :attempts, :last_error], authorize?: false)
     assert run.attempts == 2
     assert run.last_error =~ "smtp refused the message"
     refute run.state in [:done, :discarded]

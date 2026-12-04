@@ -8,6 +8,8 @@ After=user@{{ gateway_uid }}.service network-online.target
 ConditionPathExists={{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway
 {% if lagrange_gateway_unit_bind | default('') | length > 0 %}
 RequiresMountsFor={{ lagrange_gateway_unit_bind.split(':')[0] }}
+{% elif lagrange_gateway_unit_workspace | default('') | length > 0 %}
+RequiresMountsFor={{ lagrange_gateway_unit_workspace }}
 {% endif %}
 
 [Service]

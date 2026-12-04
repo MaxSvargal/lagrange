@@ -138,15 +138,18 @@ defmodule Lagrange.Loop.Test.StewardCase do
   @doc "One steward pass over `ctx` with the fake actions, replying `replies`."
   def pass(ctx, extra \\ []) do
     Steward.pass(
-      [
-        root: ctx.root,
-        stream: ctx.stream,
-        policy: ctx.policy,
-        log: ctx.log,
-        state: ctx.state,
-        actions: Lagrange.Loop.Test.StewardFake,
-        test: self()
-      ] ++ extra
+      Keyword.merge(
+        [
+          root: ctx.root,
+          stream: ctx.stream,
+          policy: ctx.policy,
+          log: ctx.log,
+          state: ctx.state,
+          actions: Lagrange.Loop.Test.StewardFake,
+          test: self()
+        ],
+        extra
+      )
     )
   end
 end

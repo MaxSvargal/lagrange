@@ -64,8 +64,11 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
   # anchored count still finds it. perl because macOS ships no `setsid(1)`.
   @setsid ~S|perl -MPOSIX -e 'POSIX::setsid() > 0 or die "setsid: $!"; exec @ARGV'|
 
+  # The wrapper is a child subreaper on Linux only; macOS keeps the limit.
+  @linux match?({:unix, :linux}, :os.type())
+
   describe "🔒 cancellation reaps the immediate child (FR-010)" do
-    @tag subject: "Lagrange.ModelAccess/directly-launched-process-survive-genserver"
+    @tag scenario: "model-access/015-FR-011/S1"
     test "a directly-launched process does not survive GenServer.stop" do
       duration = unique_duration()
 
@@ -156,10 +159,41 @@ defmodule Lagrange.ModelAccess.DelegatedCancellationTest do
     end
   end
 
+  describe "🔒 on Linux the wrapper adopts what leaves the group (FR-011, R18)" do
+    @tag scenario: "model-access/015-FR-011/S3"
+    @tag skip: if(@linux, do: false, else: "PR_SET_CHILD_SUBREAPER is Linux-only")
+    test "a descendant that calls setsid is reaped by the subreaper wrapper" do
+      duration = unique_duration()
+      escaped = duration + 1
+
+      {:ok, daemon} =
+        MuonTrap.Daemon.start_link(
+          "/bin/sh",
+          ["-c", "#{@setsid} /bin/sleep #{escaped} & /bin/sleep #{duration}"],
+          []
+        )
+
+      on_exit(fn ->
+        reap(duration)
+        reap(escaped)
+      end)
+
+      assert wait_until(fn -> pids(duration) != [] and pids(escaped) != [] end),
+             "the probe processes never started -- this test would pass vacuously"
+
+      :ok = GenServer.stop(daemon)
+
+      assert wait_until(fn -> pids(duration) == [] and pids(escaped) == [] end),
+             "a descendant in a session of its own survived cancellation on Linux: " <>
+               "the wrapper did not adopt it (muontrap.c, become_subreaper/sweep_adopted)"
+    end
+  end
+
   describe "⚠️ MEASURED LIMIT: a descendant that leaves the group is NOT reaped here (FR-011, R18)" do
     @describetag :measured_limit
 
-    @tag subject: "Lagrange.ModelAccess/background-job-survives-cancellation-host"
+    @tag scenario: "model-access/015-FR-011/S2"
+    @tag skip: if(@linux, do: "Linux reaps it: the test above", else: false)
     test "a descendant that calls setsid survives cancellation on a host without cgroups" do
       # ⚠️ This test asserts the DEFECT, deliberately.
       #

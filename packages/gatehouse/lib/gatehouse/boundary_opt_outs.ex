@@ -27,7 +27,7 @@ defmodule Gatehouse.BoundaryOptOuts do
   @opt_out ~r/\bcheck:\s*\[[^\]]*\b(?:in|out):\s*false/
   @defmodule ~r/^\s*defmodule\s+([\w.]+)\s+do\b/m
   @heredoc ~r/("""|''')[ \t]*\n(.*?)\n[ \t]*\1/s
-  @sources ~w(lib dev test/support test/promoted/*/support)
+  @sources ~w(lib dev test_kit test/support test/promoted/*/support)
 
   @type opt_out :: {app :: String.t(), module :: String.t(), file :: String.t()}
 
@@ -53,7 +53,7 @@ defmodule Gatehouse.BoundaryOptOuts do
     end
   end
 
-  @doc "Every opt-out under an app's `lib`, `dev`, `test/support` and `test/promoted/*/support` in the tree at `root`."
+  @doc "Every opt-out under an app's `lib`, `dev`, `test_kit`, `test/support` and `test/promoted/*/support` in the tree at `root`."
   @spec measure(String.t()) :: [opt_out()]
   def measure(root) do
     uses = settings(root)[:uses]
@@ -72,7 +72,7 @@ defmodule Gatehouse.BoundaryOptOuts do
     |> Enum.flat_map(fn {:ok, opt_outs} -> opt_outs end)
   end
 
-  @doc "Every opt-out under an app's `lib`, `dev`, `test/support` and `test/promoted/*/support` in the commit `ref` of the repository at `root`."
+  @doc "Every opt-out under an app's `lib`, `dev`, `test_kit`, `test/support` and `test/promoted/*/support` in the commit `ref` of the repository at `root`."
   @spec measure_at(String.t(), String.t()) :: [opt_out()]
   def measure_at(root, ref) do
     sources =
@@ -110,7 +110,10 @@ defmodule Gatehouse.BoundaryOptOuts do
   @spec scan(String.t(), String.t(), [String.t()]) :: [opt_out()]
   def scan(path, text, uses \\ settings()[:uses]) do
     app =
-      path |> Path.split() |> Enum.take_while(&(&1 not in ["lib", "dev", "test"])) |> List.last() ||
+      path
+      |> Path.split()
+      |> Enum.take_while(&(&1 not in ["lib", "dev", "test_kit", "test"]))
+      |> List.last() ||
         "."
 
     text

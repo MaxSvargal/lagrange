@@ -4,6 +4,7 @@ if Mix.env() == :test do
     Counts written and derived examples, `setup` escapes and `untested`
     reasons across companions (`verification/FR-011`, `verification/FR-013`).
     """
+    use Boundary, top_level?: true, deps: [Lagrange.Resource.Verification]
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info

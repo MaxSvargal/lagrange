@@ -1,0 +1,254 @@
+if Mix.env() == :test do
+  defmodule Lagrange.Examples.Given do
+    @moduledoc """
+    Builds an example's state: a fresh tenant, the run scope for the
+    example's actor kind, and each `given` record seeded in that tenant with
+    its required `belongs_to` parents. A record is `{Resource, attrs}`, a
+    named state of the resource (`:state`, `{Resource, :state}` or
+    `{Resource, :state, attrs}`), its identity attributes unique to the
+    example and its unset optional attributes nil (`verification/FR-007`,
+    `verification/FR-012`).
+    """
+    @moduledoc tier: :internal
+
+    alias Lagrange.Examples.{Info, Product}
+    alias Lagrange.Resource.Verification
+
+    @doc false
+    @spec build(module(), atom()) :: map()
+    def build(companion, name) do
+      example = Info.example(companion, name)
+
+      seeded(
+        example.values,
+        Product.impl(companion),
+        default_resource(companion),
+        base(example.actor, Product.impl(companion))
+      )
+    end
+
+    @doc """
+    `values`' `given` records seeded in `built`'s tenant; `built` is a
+    `base/3` of the actor kind and tenant state the example runs as.
+    """
+    @spec seeded(map(), module(), module() | nil, map()) :: map()
+    def seeded(values, product, default, built) do
+      tenant = built.tenant
+
+      values
+      |> Map.get(:given, [])
+      |> Enum.reduce(built, fn {given, entry}, built ->
+        {resource, attributes} = record(entry, default)
+        Map.put(built, given, seed(resource, reference(attributes, built), tenant, product))
+      end)
+    end
+
+    @doc false
+    @spec record(term(), module() | nil) :: {module(), map()}
+    def record(state, default) when is_atom(state) and not is_nil(state),
+      do: record({default, state}, default)
+
+    def record({resource, state}, _default) when is_atom(state),
+      do: {resource, Map.new(state!(resource, state))}
+
+    def record({resource, state, attributes}, _default) when is_atom(state),
+      do: {resource, resource |> state!(state) |> Map.new() |> Map.merge(Map.new(attributes))}
+
+    def record({resource, attributes}, _default), do: {resource, Map.new(attributes)}
+
+    @doc "The attributes of `resource`'s named state `name`; raises naming the states it has."
+    @spec state!(module(), atom()) :: keyword()
+    def state!(resource, name) do
+      with true <- Verification.Info.verified?(resource),
+           attributes when is_list(attributes) <- Verification.Info.state(resource, name) do
+        attributes
+      else
+        _ ->
+          known =
+            if Verification.Info.verified?(resource),
+              do: Verification.Info.states(resource),
+              else: []
+
+          raise ArgumentError,
+                "#{inspect(resource)} declares no state #{inspect(name)}; its states are " <>
+                  inspect(Enum.map(known, & &1.name))
+      end
+    end
+
+    defp default_resource(companion) do
+      case Info.subject(companion) do
+        {module, _name} -> if Ash.Resource.Info.resource?(module), do: module
+        _module -> nil
+      end
+    end
+
+    @doc false
+    @spec resolve(map(), [atom()], map()) :: map()
+    def resolve(values, keys, built) do
+      Enum.reduce(keys, values, fn key, values ->
+        case Map.fetch(values, key) do
+          {:ok, value} -> Map.put(values, key, reference(value, built))
+          :error -> values
+        end
+      end)
+    end
+
+    defp reference({:given, name, field}, built) when is_map_key(built, name),
+      do: built |> Map.fetch!(name) |> Map.fetch!(field)
+
+    defp reference({:given, name, field, fun}, built) when is_map_key(built, name),
+      do: fun.(reference({:given, name, field}, built))
+
+    defp reference(value, built) when is_list(value), do: Enum.map(value, &reference(&1, built))
+
+    defp reference(value, built) when is_map(value) and not is_struct(value),
+      do: Map.new(value, fn {key, item} -> {reference(key, built), reference(item, built)} end)
+
+    defp reference({key, item}, built), do: {key, reference(item, built)}
+    defp reference(value, _built), do: value
+
+    @doc """
+    A fresh tenant of `product`, put into `state` when one is given, and the
+    actor of `kind` with the scope it runs in (`verification/FR-1233`).
+    """
+    @spec base(atom(), module(), atom() | nil) :: map()
+    def base(kind, product \\ Product.impl(), state \\ nil) do
+      tenant = Product.tenant(product)
+      tenant = if state, do: Product.tenant_state(product, tenant, state), else: tenant
+      {actor, scope} = Product.actor(product, kind, tenant)
+      %{tenant: tenant, scope: scope, actor: actor}
+    end
+
+    @doc false
+    @spec actor(atom(), struct(), module()) :: {term(), term()}
+    def actor(kind, tenant, product \\ Product.impl()), do: Product.actor(product, kind, tenant)
+
+    @doc """
+    Seeds `resource` with `attributes`, its tenant key and required parents
+    filled, its identity attributes and each `:unique` value unique, and its
+    other unset attributes at their default or nil.
+    """
+    @spec seed(module(), map(), struct(), module()) :: struct()
+    def seed(resource, attributes, tenant, product \\ Product.impl()) do
+      attributes =
+        resource
+        |> tenant_keys()
+        |> Enum.reduce(attributes, &Map.put_new(&2, &1, tenant.id))
+        |> parents(resource, tenant, product)
+        |> defaults(resource)
+
+      {resource, attributes}
+      |> Ash.Generator.seed_generator()
+      |> Ash.Generator.generate()
+    end
+
+    @doc false
+    @spec references(module(), struct(), module()) :: map()
+    def references(resource, tenant, product \\ Product.impl()) do
+      resource
+      |> tenant_keys()
+      |> Map.new(&{&1, tenant.id})
+      |> parents(resource, tenant, product)
+    end
+
+    defp defaults(attributes, resource) do
+      identities =
+        resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys) |> MapSet.new()
+
+      resource
+      |> Ash.Resource.Info.attributes()
+      |> Enum.reject(&(&1.primary_key? or (&1.generated? and not &1.writable?)))
+      |> Enum.reduce(attributes, fn attribute, attributes ->
+        name = attribute.name
+
+        case Map.fetch(attributes, name) do
+          {:ok, :unique} -> Map.put(attributes, name, unique(name))
+          {:ok, _value} -> attributes
+          :error -> default(attributes, attribute, MapSet.member?(identities, name))
+        end
+      end)
+    end
+
+    defp default(attributes, %{name: name, type: type}, true)
+         when type in [Ash.Type.String, Ash.Type.CiString],
+         do: Map.put(attributes, name, unique(name))
+
+    defp default(attributes, _attribute, true), do: attributes
+
+    defp default(attributes, %{name: name, default: default}, false) when not is_nil(default),
+      do: Map.put(attributes, name, value(default))
+
+    defp default(attributes, %{name: name, allow_nil?: true}, false),
+      do: Map.put(attributes, name, nil)
+
+    defp default(attributes, _attribute, false), do: attributes
+
+    defp value(fun) when is_function(fun, 0), do: fun.()
+    defp value({module, fun, args}), do: apply(module, fun, args)
+    defp value(value), do: value
+
+    defp unique(name),
+      do: "#{String.replace(to_string(name), "_", "-")}-#{System.unique_integer([:positive])}"
+
+    @doc false
+    @spec tenant_keys(module()) :: [atom()]
+    def tenant_keys(resource) do
+      content =
+        with true <- Lagrange.Resource in Spark.extensions(resource),
+             {:ok, key} <- Lagrange.Resource.Info.tenant_content_key(resource) do
+          [key]
+        else
+          _ -> []
+        end
+
+      multitenancy = List.wrap(Ash.Resource.Info.multitenancy_attribute(resource))
+      named = if Ash.Resource.Info.attribute(resource, :tenant_id), do: [:tenant_id], else: []
+
+      Enum.uniq(content ++ multitenancy ++ named)
+    end
+
+    defp parents(attributes, resource, tenant, product) do
+      resource
+      |> Ash.Resource.Info.relationships()
+      |> Enum.filter(&(&1.type == :belongs_to and not &1.allow_nil?))
+      |> Enum.reduce(attributes, fn relationship, attributes ->
+        case Map.pop(attributes, relationship.name) do
+          {%{} = parent, attributes} ->
+            Map.put(
+              attributes,
+              relationship.source_attribute,
+              Map.fetch!(parent, relationship.destination_attribute)
+            )
+
+          {nil, attributes} ->
+            Map.put_new_lazy(attributes, relationship.source_attribute, fn ->
+              relationship.destination
+              |> parent(tenant, product)
+              |> Map.fetch!(relationship.destination_attribute)
+            end)
+        end
+      end)
+    end
+
+    defp parent(resource, tenant, product) do
+      case generator(resource) do
+        {module, fun} -> apply(module, fun, [[scope: Product.scope(product, tenant, nil)]])
+        nil -> seed(resource, %{}, tenant, product)
+      end
+    end
+
+    defp generator(resource) do
+      with [_root, context, name] <- Module.split(resource),
+           generators when generators != nil <-
+             Keyword.get(Lagrange.Examples.Fakes.options(), :generators),
+           module = Module.concat([generators, context]),
+           true <- Code.ensure_loaded?(module),
+           fun = name |> Macro.underscore() |> String.to_atom(),
+           true <- function_exported?(module, fun, 1) do
+        {module, fun}
+      else
+        _ -> nil
+      end
+    end
+  end
+end

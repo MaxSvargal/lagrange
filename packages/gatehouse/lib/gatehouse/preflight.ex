@@ -3,7 +3,8 @@ defmodule Gatehouse.Preflight do
   The inputs a gate needs, checked in seconds before its first step
   (`testing/FR-1236`): `deps` against `mix.lock`, each tracked
   `package-lock.json` against its `node_modules`, the Playwright browser,
-  the test database, free disk and the `mise.toml` pins. The checks run side
+  the test database, free disk, the `mise.toml` pins and the refs git's gc
+  cannot parse (`testing/FR-1557`). The checks run side
   by side with a 2-second timeout each; one that times out is a gap, and one
   whose input the checkout does not declare is skipped. `run/1` returns
   `{:ok, line}` or `{:gaps, lines}`: the `environment:` lines naming each
@@ -14,8 +15,14 @@ defmodule Gatehouse.Preflight do
   `browsers_path:`, `timeout:` in ms and `steps:`, the run's `Gatehouse.Step`s:
   with them, an unlocked Playwright `package.json` is required only when a
   step lists its directory in `npm`; without them, every one is.
+
+  Before the checks, each app (the root or `apps/*`) with an `assets/` directory whose `mix.exs`
+  has an `assets.build` alias and whose `priv/static/assets` is missing or older than
+  the newest file under its `assets/` gets `npm ci` when its `node_modules` is
+  missing, then `mix assets.build`, with one `environment:` line per app built;
+  a failed repair is a gap (`testing/FR-1412`).
   """
-  @moduledoc tier: :internal
+  @moduledoc tier: :extension
 
   alias Gatehouse.{Config, Disk}
 
@@ -31,6 +38,7 @@ defmodule Gatehouse.Preflight do
     root = Keyword.get_lazy(opts, :root, &Config.root/0)
     timeout = Keyword.get(opts, :timeout, @timeout_ms)
     started = System.monotonic_time(:millisecond)
+    {built, asset_gaps} = Gatehouse.Preflight.Assets.repair(root)
 
     checks = checks(root, opts)
 
@@ -50,9 +58,9 @@ defmodule Gatehouse.Preflight do
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
 
-    case Enum.flat_map(results, fn {_name, result} -> gaps(result) end) do
-      [] -> {:ok, ok_line(results, seconds)}
-      gaps -> {:gaps, gap_lines(gaps)}
+    case asset_gaps ++ Enum.flat_map(results, fn {_name, result} -> gaps(result) end) do
+      [] -> {:ok, Enum.join(built ++ [ok_line(results, seconds)], "\n")}
+      gaps -> {:gaps, built ++ gap_lines(gaps)}
     end
   end
 
@@ -90,7 +98,9 @@ defmodule Gatehouse.Preflight do
       {"disk", &late(&1, "free disk", "mix gatehouse.lanes.prune --dry-run"),
        fn -> disk(root, opts) end},
       {"mise", &late(&1, "mise.toml pins", "mise install"),
-       fn -> Gatehouse.Preflight.Mise.check(root) end}
+       fn -> Gatehouse.Preflight.Mise.check(root) end},
+      {"refs", &late(&1, "refs", "git for-each-ref --format='%(objecttype) %(refname)'"),
+       fn -> refs(root) end}
     ]
   end
 
@@ -403,5 +413,62 @@ defmodule Gatehouse.Preflight do
       _ok_or_unreadable ->
         :ok
     end
+  end
+
+  ## refs
+
+  @mirror_only ["refs/claims/", "refs/ids/"]
+
+  # A branch or remote ref on a blob or a tree, or any ref of a namespace
+  # that lives on the mirror only. A tag may name a blob, so tags are not read.
+  defp refs(root) do
+    if Keyword.get(section(root), :refs, true) == false do
+      {:skip, "preflight: [refs: false] in .gatehouse.exs"}
+    else
+      case System.cmd("git", ["for-each-ref", "--format=%(objecttype) %(refname)"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {out, 0} ->
+          all =
+            for line <- String.split(out, "\n", trim: true),
+                [type, ref] = String.split(line, " ", parts: 2),
+                do: {type, ref}
+
+          {stray, kept} = Enum.split_with(all, fn {type, ref} -> stray?(type, ref) end)
+
+          case Enum.map(stray, &elem(&1, 1)) do
+            [] -> :ok
+            refs -> {:gaps, [{refs_input(refs), refs_fix(refs, Enum.map(kept, &elem(&1, 1)))}]}
+          end
+
+        _ ->
+          {:skip, "not a git checkout"}
+      end
+    end
+  end
+
+  defp stray?(type, ref) do
+    String.starts_with?(ref, @mirror_only) or
+      (String.starts_with?(ref, ["refs/heads/", "refs/remotes/"]) and type in ["blob", "tree"])
+  end
+
+  defp refs_input(refs) do
+    first = refs |> Enum.take(3) |> Enum.join(", ")
+
+    "#{length(refs)} stray refs point at blobs or trees (#{first}#{if length(refs) > 3, do: ", ..."})"
+  end
+
+  # Each stray ref's folder, unless a ref that is not stray shares it; then the ref alone.
+  defp refs_fix(refs, kept) do
+    prefixes =
+      refs
+      |> Enum.map(fn ref ->
+        dir = Path.dirname(ref)
+        if Enum.any?(kept, &String.starts_with?(&1, dir <> "/")), do: ref, else: dir
+      end)
+      |> Enum.uniq()
+
+    "git for-each-ref --format='delete %(refname)' #{Enum.join(prefixes, " ")} | git update-ref --stdin"
   end
 end

@@ -8,6 +8,10 @@ if Mix.env() == :test do
     built or is not run (`verification/FR-059`). A test key held by two
     modules fails the run under `LAGRANGE_PREPUSH`.
     """
+    use Boundary,
+      top_level?: true,
+      deps: [Lagrange.Examples.Coverage, Lagrange.Examples.Overlap, Lagrange.Examples.Report]
+
     @moduledoc tier: :internal
     use GenServer
 

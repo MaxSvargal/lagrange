@@ -38,6 +38,9 @@
       secret: "{{ lagrange_objects_secret_files.results[2].content | default('') | b64decode | trim }}"
   no_log: true
 
+- name: Garage's home on its encrypted volume
+  ansible.builtin.import_tasks: volume.yml
+
 - name: Garage's account, directories, configuration and unit
   block:
     - name: The garage service account

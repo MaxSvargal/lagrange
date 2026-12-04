@@ -41,6 +41,26 @@ defmodule Lagrange.Product do
   def units, do: @units
 
   @doc """
+  The notification channels `product` declares whose adapter is available in
+  this release, in declaration order. `all: true` gives every declared
+  channel, available or not.
+  """
+  @spec channels(module(), keyword()) :: [Lagrange.Product.Channel.t()]
+  def channels(product, opts \\ []) do
+    declared =
+      for %Lagrange.Product.Channel{} = channel <-
+            Spark.Dsl.Extension.get_entities(product, [:notifications]),
+          do: channel
+
+    if Keyword.get(opts, :all, false), do: declared, else: Enum.filter(declared, &available?/1)
+  end
+
+  defp available?(%{adapter: adapter}) do
+    Code.ensure_loaded(adapter)
+    not function_exported?(adapter, :available?, 0) or adapter.available?()
+  end
+
+  @doc """
   The framework checkout the product's Lagrange packages resolve from
   (`platform/FR-079`): the one holding `lagrange_kernel` among the current
   Mix project's dependencies, else the one this module was compiled from.

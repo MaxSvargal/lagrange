@@ -76,6 +76,7 @@ exit 0
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+        "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
@@ -343,7 +344,10 @@ exit 0
 
       {out, 75} = entry(dir, bundle, [], ["prepush"])
 
-      assert out =~ "load 24.00 at or over the ceiling 24 of 16 cores", out
+      assert out =~
+               "load 24.00 at or over the ceiling 24 of 16 effective cores (16 vCPUs, 0% stolen)",
+             out
+
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
     end
 

@@ -2,12 +2,9 @@
 # mirror, runs `lagrange-rehearse` there, fast-forwards the lane to the one commit of `rehearsal.txt` it made and
 # exits with the rehearsal's status, leaving the mirror's main as it was
 defmodule Lagrange.Loop.RehearseOnHostTest do
-  # async: false, as the task's test changes the working directory.
-  use ExUnit.Case, async: false
-
-  import Lagrange.Loop.Case, only: [git!: 2, write!: 3]
-
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  use Lagrange.Loop.Case,
+    async: false,
+    reason: "the task's test changes the working directory"
 
   alias Lagrange.Loop.RehearseOnHost
 

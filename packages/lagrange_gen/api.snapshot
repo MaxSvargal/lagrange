@@ -32,8 +32,12 @@ fun LagrangeGen.Forms.call/2
 fun LagrangeGen.Forms.call/3
 fun LagrangeGen.Forms.component/3
 fun LagrangeGen.Forms.module/2
+fun LagrangeGen.Forms.style/1
+fun LagrangeGen.Forms.style_module/1
 fun LagrangeGen.Forms.toggle?/1
 fun LagrangeGen.Forms.uploads/1
+fun LagrangeGen.GateDefaults.defaults/0
+fun LagrangeGen.GateDefaults.rows/2
 fun LagrangeGen.Lists.attribute/1
 fun LagrangeGen.Lists.controls/2
 fun LagrangeGen.Lists.files/3
@@ -167,6 +171,8 @@ module LagrangeGen.Build
 module LagrangeGen.Encapsulated.Check
 module LagrangeGen.Extensions
 module LagrangeGen.Forms
+module LagrangeGen.FrameworkPin.Check
+module LagrangeGen.GateDefaults
 module LagrangeGen.Lanes
 module LagrangeGen.Lists
 module LagrangeGen.MiseToml

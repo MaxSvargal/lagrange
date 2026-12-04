@@ -10,20 +10,10 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Git
 
-- **One `-C` per git command, with the worktree's absolute path:**
-  `git -C /abs/worktree status`. Never `cd` into a worktree and then
-  run git: hooks keyed on a session's directory would act on the wrong
-  checkout.
-- **Never chain a commit.** A `git commit` (or the task commit command
-  below) runs alone in its shell call, never joined to another command
-  by `&&`, `;` or a pipe.
-- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook.
-  A red hook is a finding to fix, not an obstacle.
-- **Never a bare `git stash`.** The stash stack is shared by every
-  worktree of the repository. If you must set work aside, prefer a
-  temporary commit on your branch. If you must stash: `git -C <wt> stash
-  push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list
-  --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
+- **One `-C` per git command, with the worktree's absolute path:** `git -C /abs/worktree status`. Never `cd` into a worktree and then run git: hooks keyed on a session's directory would act on the wrong checkout.
+- **Never chain a commit.** A `git commit` (or the task commit command below) runs alone in its shell call, never joined to another command by `&&`, `;` or a pipe.
+- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook. A red hook is a finding to fix, not an obstacle.
+- **Never a bare `git stash`.** The stash stack is shared by every worktree of the repository. If you must set work aside, prefer a temporary commit on your branch. If you must stash: `git -C <wt> stash push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
 - **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden.
 - Run other tools from the worktree in a subshell:
   `(cd /abs/worktree && mix test)`. Never put a git command in it.
@@ -49,7 +39,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
   ids (`<first id> to <last id>` for several), never the task's text. When
   the commit-msg hook refuses the subject, give one with `--subject`.
   Add trailers only with `--trailer`, and only `Test-Rewrite:` or
-  `Co-Authored-By:`.
+  `Co-Authored-By:`. For an approved change it takes the change's claim
+  for your branch first; when it refuses naming another holder, stop and
+  name the holder in the hand-back.
 - **A mid-lane commit only as a checkpoint** before a risky step or a
   handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
   The step cache makes it cost the changed steps only.
@@ -159,6 +151,9 @@ These rules hold for every task, on every host. Your product's own skills and pr
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
+- Before writing product code that bridges a platform seam, run
+  `mix gatehouse.tier --points` (with `--search <word>`) and contribute
+  to the point it lists instead of copying the platform module.
 - Before drafting a change, run `mix gatehouse.openspec.related "<topic
   words>"`; extend or supersede an open change that covers the topic
   instead of writing a parallel one. Read `mix gatehouse.brief --codemap`

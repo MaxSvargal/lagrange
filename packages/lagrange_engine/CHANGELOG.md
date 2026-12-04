@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Lagrange.Engine.Runs.reconcile/1` enqueues one pass of the run reconcile sweep, so a product no longer names `Lagrange.Engine.Workers.RunReconcileWorker`, which still works.
 - BREAKING: a run's live topic names its tenant: `Events.topic/2` takes the tenant and the run id and answers `run:<tenant>:<run>`, and `Events.join/1` is replaced by `Events.join/2`, which answers `{:error, :not_this_tenants}` for a topic that does not name the tenant. `Experiments.subscribe/0` joins the operators' experiments topic. An event with no tenant is published on its run's tenant (`engine/FR-618`).
 
 - Every role that works in the run's workspace ships with the harness's sub-agent tool, `Agent`, among its built-in tools (`agents/FR-550`). A `:tool_call` row of a sub-agent's call carries `"parent_tool_use_id"`, the call that spawned it; other rows have no such key (`engine/FR-545`).

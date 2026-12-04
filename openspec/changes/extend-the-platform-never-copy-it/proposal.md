@@ -27,7 +27,8 @@ None.
 
 ### Modified Capabilities
 
-- `platform`: the extend-not-copy rule and its gate, the extension point standard, one merge order, contract tests per point, the catalog and the contract's lifecycle.
+- `platform`: the extend-not-copy rule and its gate, the extension point standard, one merge order, contract tests per point, the catalog and the contract's lifecycle; `platform/FR-013` states its tenant lifecycle point, with the product's list overriding the packages' (SCR-001).
+- `deployment`: `deployment/FR-098` states its manifest `vars` point, with a later manifest overriding an earlier one's value (SCR-001).
 
 ## Impact
 

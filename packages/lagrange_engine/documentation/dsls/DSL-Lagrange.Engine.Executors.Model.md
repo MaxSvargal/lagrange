@@ -38,12 +38,13 @@ The options the model executor reads for one role's calls.
 
 | Name | Type | Default | Docs |
 |------|------|---------|------|
-| [`tools`](#model-role_options-tools){: #model-role_options-tools } | `any` | `[]` | `subjects`, `grants` |
+| [`tools`](#model-role_options-tools){: #model-role_options-tools } | `any` | `[]` | `subjects`, `grants`, `servers` |
 | [`escalation`](#model-role_options-escalation){: #model-role_options-escalation } | `any` | `[]` | `measured_by`, `judges`, `escalates_to` |
 | [`prompt`](#model-role_options-prompt){: #model-role_options-prompt } | `any` | `[]` | `draft_keys`, `continues_plan`, `resumes_role_session`, `sections` |
 | [`watch`](#model-role_options-watch){: #model-role_options-watch } | `any` | `[]` | `suggests_profile`, `droughts` |
 | [`subjects`](#model-role_options-subjects){: #model-role_options-subjects } | `any` |  | Refused: declared under `tools:`. |
 | [`grants`](#model-role_options-grants){: #model-role_options-grants } | `any` |  | Refused: declared under `tools:`. |
+| [`mcp_servers`](#model-role_options-mcp_servers){: #model-role_options-mcp_servers } | `any` |  | Refused: declared under `tools:`. |
 | [`measured_by`](#model-role_options-measured_by){: #model-role_options-measured_by } | `any` |  | Refused: declared under `escalation:`. |
 | [`judges`](#model-role_options-judges){: #model-role_options-judges } | `any` |  | Refused: declared under `escalation:`. |
 | [`escalates_to`](#model-role_options-escalates_to){: #model-role_options-escalates_to } | `any` |  | Refused: declared under `escalation:`. |

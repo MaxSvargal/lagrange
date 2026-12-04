@@ -47,3 +47,28 @@
     owner: "{{ item }}"
     force: true
   loop: "{{ lagrange_loop_scratch_accounts }}"
+
+# The focused run of an agent (testing/FR-1554): `lagrange-lane-run` sends the worktree's tree to a lane-gate seat of the
+# first check host, building nothing here; each loop account reads its seat from ~/.config/lagrange/lane-run.env.
+- name: The focused-run client
+  ansible.builtin.copy:
+    src: lagrange-lane-run
+    dest: "{{ lagrange_loop_lane_run }}"
+    owner: root
+    mode: "0755"
+
+- name: Each loop account's ~/.config/lagrange
+  ansible.builtin.file:
+    path: "{{ lagrange_hex_homes[item] }}/.config/lagrange"
+    state: directory
+    owner: "{{ item }}"
+    mode: "0755"
+  loop: "{{ lagrange_loop_scratch_accounts }}"
+
+- name: The focused-run client's settings in each loop account's home
+  ansible.builtin.template:
+    src: lane-run.env.j2
+    dest: "{{ lagrange_hex_homes[item] }}/.config/lagrange/lane-run.env"
+    owner: "{{ item }}"
+    mode: "0644"
+  loop: "{{ lagrange_loop_scratch_accounts }}"

@@ -3,7 +3,7 @@
     name: storage
     tasks_from: image
     apply:
-      tags: "{{ lagrange_img.tag }}"
+      tags: ["{{ lagrange_img.tag }}", builder_storage]
   loop: "{{ lagrange_images }}"
   loop_control:
     loop_var: lagrange_img

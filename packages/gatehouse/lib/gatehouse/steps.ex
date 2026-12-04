@@ -4,8 +4,9 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget` and `:upstream_pins`, plus
-  `{name, check_module}` for a `Gatehouse.Check`. `Gatehouse.Preset` names the
+  `:doc_links`, `:prompt_names`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:ceilings`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
+  `{name, check_module}` for a `Gatehouse.Check`, and an extension's own
+  `Gatehouse.Step`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
   @moduledoc tier: :public
@@ -21,11 +22,11 @@ defmodule Gatehouse.Steps do
   def defaults(_gate), do: [:compile, :"deps.unlock", :format, :quarantine]
 
   @doc "The steps the entries name, in order."
-  @spec build([atom() | {atom() | String.t(), module()}]) :: [Step.t()]
+  @spec build([atom() | {atom() | String.t(), module()} | Step.t()]) :: [Step.t()]
   def build(entries), do: Enum.map(entries, &step/1)
 
   @doc "The built-in step an entry names."
-  @spec step(atom() | {atom() | String.t(), module()}) :: Step.t()
+  @spec step(atom() | {atom() | String.t(), module()} | Step.t()) :: Step.t()
   def step(:compile) do
     %Step{
       name: @compile_step,
@@ -114,6 +115,42 @@ defmodule Gatehouse.Steps do
     }
   end
 
+  def step(:deps_own) do
+    %Step{
+      name: "deps_own",
+      tier: :cheap,
+      checks: "`deps` is this checkout's own and matches its `mix.lock` (`testing/FR-1024`)",
+      command: "Gatehouse.DepsOwn.main/1",
+      run: fn _argv -> Gatehouse.DepsOwn.main(Gatehouse.Config.root()) end,
+      tree: "reads `deps`, which no tracked file names",
+      inputs: fn -> nil end,
+      fix: {:command, "the command each finding above names"}
+    }
+  end
+
+  def step(:generated) do
+    %Step{
+      name: "generated",
+      checks:
+        "each generated file the diff touches is what its `generated:` writer writes (`testing/FR-1007`)",
+      command: "Gatehouse.Generated.main/2",
+      run: fn _argv -> Gatehouse.Generated.main(Gatehouse.Config.root()) end,
+      fix: {:edit, "run the writer above and commit what it writes"}
+    }
+  end
+
+  def step(:"generated.heavy") do
+    %Step{} = generated = step(:generated)
+
+    %Step{
+      generated
+      | name: "generated.heavy",
+        checks:
+          "each generated file the diff touches whose writer needs Docker or the network is what it writes (`testing/FR-1007`)",
+        run: fn _argv -> Gatehouse.Generated.main(Gatehouse.Config.root(), heavy: true) end
+    }
+  end
+
   def step(:complexity) do
     %Step{
       name: "complexity",
@@ -186,12 +223,13 @@ defmodule Gatehouse.Steps do
     %Step{
       name: "tier",
       checks:
-        "internal framework modules the product names stay under their ceiling (`testing/FR-293`)",
+        "internal framework modules the product names stay under their ceiling (`testing/FR-293`), and no product module or file copies the platform (`platform/FR-264`)",
       command: "gatehouse.tier --ceiling #{@tier_ceiling}",
       run: task("gatehouse.tier", ["--ceiling", @tier_ceiling]),
       fix:
         {:edit,
-         "name a public framework module instead of the one above, or commit the lower count it prints to #{@tier_ceiling}"}
+         "name a public framework module instead of the one above, or commit the lower count it prints to #{@tier_ceiling}; " <>
+           "a copy above: contribute to the extension point `mix gatehouse.tier --points` lists"}
     }
   end
 
@@ -420,6 +458,8 @@ defmodule Gatehouse.Steps do
       fix: {:edit, "each file:line above"}
     }
   end
+
+  def step(%Step{} = step), do: step
 
   def step(other), do: raise(ArgumentError, "gates: unknown step #{inspect(other)}")
 

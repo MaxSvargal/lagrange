@@ -60,6 +60,14 @@ defmodule Lagrange.Loop.Store.Loop do
       accept([:commit, :config])
     end
 
+    update :unlock do
+      description(
+        "Releases the locks of a loop whose run made no progress within its lease (`coding-loop/FR-1957`)."
+      )
+
+      change(set_attribute(:locks, []))
+    end
+
     update :relock do
       description(
         "Pins the lock hash whose dependencies the runner fetched (`coding-loop/FR-298`)."

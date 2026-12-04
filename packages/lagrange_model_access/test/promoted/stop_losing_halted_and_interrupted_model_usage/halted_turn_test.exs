@@ -32,6 +32,7 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
   alias Lagrange.Storage.Filesystem
 
   @moduletag :capture_log
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @deadline 20_000
 
@@ -60,7 +61,7 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
     @tag subject: "model-access/FR-041/S1"
     test "a halted turn is metered from the harness's own terminal event", ctx do
       put_config(DelegatedCli, interrupt_grace_ms: @deadline, exit_grace_ms: 5_000)
-      fake_cli!(answering_after_interrupt(ctx.marker, 3))
+      fake_cli!(ctx, answering_after_interrupt(ctx.marker, 3))
 
       assert {:interrupted, {:halted, :delivered}, events} = halted_invocation(ctx)
       terminal = Wire.raw_result(events)
@@ -84,7 +85,7 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
     @tag subject: "model-access/FR-041/S2"
     test "a child that does not answer the halt is ended within the graces", ctx do
       put_config(DelegatedCli, interrupt_grace_ms: 300, exit_grace_ms: 300)
-      fake_cli!(deaf_after_start(ctx.marker))
+      fake_cli!(ctx, deaf_after_start(ctx.marker))
 
       started = System.monotonic_time(:millisecond)
       assert {:interrupted, {:halted, :delivered}, events} = halted_invocation(ctx)
@@ -105,7 +106,7 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
     @tag subject: "model-access/FR-041/S3"
     test "the caller is not called again after it halted", ctx do
       put_config(DelegatedCli, interrupt_grace_ms: 5_000, exit_grace_ms: 5_000)
-      fake_cli!(answering_after_interrupt(ctx.marker, 3))
+      fake_cli!(ctx, answering_after_interrupt(ctx.marker, 3))
 
       assert {:interrupted, {:halted, :delivered}, _events} = halted_invocation(ctx)
 
@@ -199,15 +200,13 @@ defmodule Lagrange.Promoted.StopLosingHaltedAndInterruptedModelUsage.HaltedTurnT
       "exec /bin/sleep #{300 + System.unique_integer([:positive])}\n"
   end
 
-  defp fake_cli!(body) do
-    dir =
-      Path.join([System.tmp_dir!(), "halted-turn", "cli-#{System.unique_integer([:positive])}"])
+  defp fake_cli!(%{tmp_dir: tmp_dir}, body) do
+    dir = Path.join(tmp_dir, "cli")
 
     File.mkdir_p!(dir)
     path = Path.join(dir, "fake-cli")
     File.write!(path, "#!/bin/sh\n" <> body)
     File.chmod!(path, 0o755)
-    on_exit(fn -> File.rm_rf(dir) end)
 
     put_config(DelegatedCli, command: path)
     path

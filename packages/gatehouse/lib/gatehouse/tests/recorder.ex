@@ -15,6 +15,7 @@ defmodule Gatehouse.Tests.Recorder do
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
   """
+  @moduledoc tier: :extension
   use GenServer
 
   @doc """
@@ -23,9 +24,11 @@ defmodule Gatehouse.Tests.Recorder do
   when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
   run (`testing/FR-935`). Every `git` the VM starts reads, in place of the
   host's user, XDG and system config, only `priv/test_gitconfig`, a fixed
-  identity (`testing/FR-1443`).
+  identity (`testing/FR-1443`). First it clears the caller's gate and loop
+  variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
   """
   def attach do
+    Gatehouse.Tests.CallerEnv.clear()
     Gatehouse.Ceiling.start(heap: true)
 
     System.put_env(%{

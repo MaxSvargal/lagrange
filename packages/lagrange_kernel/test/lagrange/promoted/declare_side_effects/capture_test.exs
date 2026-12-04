@@ -31,6 +31,6 @@ defmodule Lagrange.Promoted.DeclareSideEffects.EffectRecordedTest do
     assert [%{state: :done}] =
              Lagrange.Outbox.Run
              |> Ash.Query.filter(effect == "send_invitation" and key == ^to_string(invitation.id))
-             |> Ash.read!(authorize?: false)
+             |> Ash.read!(authorize?: false, load: [:state])
   end
 end

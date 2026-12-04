@@ -57,7 +57,8 @@ defmodule LagrangeHost.HostProductsTest do
       looped = for {name, "{{ lagrange_host_products }}"} <- runs, do: name
       assert looped == ~w(accounts storage platform escrow)
       assert {"confinement", :once} in runs
-      refute Enum.any?(runs, fn {name, _run} -> name in ~w(firewall backups) end)
+      assert {"backups", :once} in runs
+      refute Enum.any?(runs, fn {name, _run} -> name == "firewall" end)
 
       assert Enum.all?(runs, fn {_name, run} -> run in [:once, "{{ lagrange_host_products }}"] end)
 
@@ -113,6 +114,10 @@ defmodule LagrangeHost.HostProductsTest do
              # Managed by Ansible (role backups).
              set -eu
              /usr/local/sbin/acme-restic-unlock files-snapshot
+             if [ ! -d /var/lib/acme/tenants ]; then
+               echo "files-snapshot: no tenant root at /var/lib/acme/tenants, nothing to snapshot"
+               exit 0
+             fi
              exec restic --retry-lock 6h backup --one-file-system /var/lib/acme/tenants
              """
     end

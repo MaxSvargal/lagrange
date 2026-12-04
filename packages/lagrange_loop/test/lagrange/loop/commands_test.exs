@@ -35,7 +35,7 @@ defmodule Lagrange.Loop.CommandsTest do
     assert Mcp.tools() == Enum.map(Commands.tools(), & &1.name)
 
     assert Enum.sort(Mcp.tools()) ==
-             Enum.sort(for(r <- Commands.listed(), do: r.name) -- ["mcp", "setup"])
+             Enum.sort(for(r <- Commands.listed(), do: r.name) -- ["mcp", "setup", "doctor"])
 
     for tool <- Mcp.handle(~s({"jsonrpc":"2.0","id":1,"method":"tools/list"}))["result"]["tools"] do
       described = switches(tool["description"])

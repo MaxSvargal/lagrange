@@ -11,6 +11,7 @@ defmodule Lagrange.Mailer.Identity do
 
   The value is read at send time, so a release can change it without a rebuild.
   """
+  @moduledoc tier: :extension
 
   @typedoc "A Swoosh sender: the display name and the address."
   @type t :: {String.t(), String.t()}

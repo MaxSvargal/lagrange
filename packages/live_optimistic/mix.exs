@@ -45,6 +45,7 @@ defmodule LiveOptimistic.MixProject do
     [
       {:phoenix_live_view, "~> 1.2"},
       {:boundary, "~> 0.10", runtime: false},
+      {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:gatehouse, path: "../../packages/gatehouse", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
     ]
