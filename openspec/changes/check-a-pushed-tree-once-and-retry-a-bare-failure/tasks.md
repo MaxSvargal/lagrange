@@ -15,3 +15,4 @@
 ## 3. Gates
 
 - [ ] 3.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate check-a-pushed-tree-once-and-retry-a-bare-failure --strict`. Verify each exits 0. {tokens: 10000}
+  Lane run (2026-12-05, Mac): `openspec validate ... --strict` valid; `mix gatehouse.openspec.ids` 0 collisions; `mix gatehouse.openspec.check` exit 0 (warnings from the base only); `mix compile --warnings-as-errors` clean. `mix precommit` left to the orchestrator at landing.
