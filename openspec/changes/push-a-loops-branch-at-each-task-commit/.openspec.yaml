@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: loop_task_commits_only_on_one_host lower
