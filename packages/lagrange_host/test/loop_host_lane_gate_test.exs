@@ -89,6 +89,7 @@ exit 0
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_lane_gate_land_seats" => 0,
         "lagrange_loop_repos" => @marked,
         "lagrange_loop_owner" => @owner
       },
@@ -190,6 +191,7 @@ exit 0
       assert body =~ "LANE_GATE_SEATS=2\n", body
       assert body =~ "LANE_GATE_FLOOR=4\n", body
       assert body =~ "LANE_GATE_LAND_FLOOR=2\n", body
+      assert body =~ "LANE_GATE_LAND_SEATS=0\n", body
       assert body =~ "LANE_GATE_LOGS=#{logs(dir)}\n", body
 
       for n <- [1, 2], do: assert(File.dir?(Path.join(seat(dir, n), ".git")), first)

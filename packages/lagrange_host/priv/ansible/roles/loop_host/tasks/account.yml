@@ -1,6 +1,7 @@
 - name: What the account's passwd entry holds
   ansible.builtin.set_fact:
     lagrange_acct_fields: "{{ (lagrange_loop_passwd.results | selectattr('item', 'equalto', lagrange_acct.name) | first).stdout.split(':') }}"
+  tags: [lane_gate]
 
 - name: Where the account keeps its profile, and who owns it
   ansible.builtin.set_fact:
@@ -8,6 +9,7 @@
     lagrange_acct_gid: "{{ lagrange_acct_fields[3] }}"
     lagrange_acct_home: "{{ lagrange_acct_fields[5] }}"
     lagrange_acct_profile: "{{ lagrange_acct_fields[5] }}/.config/lagrange/loop_host.exs"
+  tags: [lane_gate]
 
 - name: The account's own directories, created as the account
   ansible.builtin.file:
@@ -17,10 +19,12 @@
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
   loop: [.config, .config/lagrange, .local, .local/state, .local/state/lagrange]
+  tags: [lane_gate]
 
 - name: No Claude account directory is carried over from an earlier include
   ansible.builtin.set_fact:
     lagrange_acct_claude: []
+  tags: [lane_gate]
 
 # The owner's row with no dir is its default sign-in: no directory, CLAUDE_CONFIG_DIR unset.
 # A row naming another user with `as_user: true` is that user's default sign-in, of which nothing is made or read here;
@@ -41,6 +45,7 @@
   loop: "{{ lagrange_loop_claude_accounts }}"
   loop_control:
     label: "{{ item.name | default(item.user) }}"
+  tags: [lane_gate]
 
 - name: Each Claude account's directory, created as the owner when absent
   ansible.builtin.command:
@@ -173,11 +178,15 @@
   when: lagrange_loop_checkout_repos | length > 0
 
 - name: Each lane-gate repository's seat clones and the entry's settings (`deployment/FR-370`)
-  ansible.builtin.include_tasks: lane_gate.yml
+  ansible.builtin.include_tasks:
+    file: lane_gate.yml
+    apply:
+      tags: [lane_gate]
   loop: "{{ lagrange_loop_lane_gate_rows }}"
   loop_control:
     loop_var: lagrange_lane_gate_row
     label: "{{ lagrange_lane_gate_row.name }}"
+  tags: [lane_gate]
 
 - name: Each repository, one checkout and one loop per product
   ansible.builtin.include_tasks: repo.yml

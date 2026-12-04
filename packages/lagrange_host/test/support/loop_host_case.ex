@@ -62,10 +62,18 @@ defmodule LagrangeHost.LoopHostCase do
   @doc """
   Runs the loop_host task `files` on localhost from `dir` with `vars`.
   `env` is added to the play's environment and `args` to `ansible-playbook`.
+  A file given as `{file, :imported}` is imported tagged `loop_host`, as the generated loop play does.
   """
   def play(dir, vars, files, env, args \\ []) do
-    include = fn file ->
-      %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
+    include = fn
+      {file, :imported} ->
+        %{
+          "ansible.builtin.import_role" => %{"name" => "loop_host", "tasks_from" => file},
+          "tags" => ["loop_host"]
+        }
+
+      file ->
+        %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
 
     File.write!(
