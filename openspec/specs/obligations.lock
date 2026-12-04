@@ -3949,6 +3949,10 @@ testing/FR-1522	746c169f142a
 testing/FR-1523	a3294bb18a7e
 	testing/FR-1523/S1	bc15a43c6865
 	testing/FR-1523/S2	143376865141
+testing/FR-1532	a6663613240a
+	testing/FR-1532/S1	339d6c915f5d
+	testing/FR-1532/S2	141868a613f4
+	testing/FR-1532/S3	647b77b8c606
 testing/FR-1650	836a47a60d47
 	testing/FR-1650/S1	ab90c23bda71
 testing/FR-1651	bbbf3c8a724f
