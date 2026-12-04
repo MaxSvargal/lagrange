@@ -52,7 +52,8 @@ defmodule Lagrange.Loop.Agent.Cli do
         cp mix.lock "$seed"
     } 2>/dev/null
   done
-  "$@" <&0 &
+  exec 3<&0
+  "$@" <&3 3<&- &
   c=$!
   trap 'kill -TERM "$c" 2>/dev/null' HUP INT TERM
   s=0
@@ -183,7 +184,10 @@ defmodule Lagrange.Loop.Agent.Cli do
 
   defp start(request, session, command, opts) do
     prompt_file =
-      Path.join(System.tmp_dir!(), "loop-prompt-#{System.unique_integer([:positive])}")
+      Path.join(
+        System.tmp_dir!(),
+        "loop-prompt-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
 
     File.write!(prompt_file, request.prompt)
     started = System.monotonic_time(:millisecond)
