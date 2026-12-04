@@ -1,10 +1,10 @@
 ## 1. The sshd guard and AllowUsers (`deployment/FR-2023`, `deployment/FR-2024`)
 
-- [ ] 1.1 Write `deployment/FR-2023/S1` first in `packages/lagrange_host/test/access_ssh_guard_test.exs` (a `:local_play` case rendering the jail from `LagrangeHost.Fleet.derive/2`); red on the base, which has no jail and no `addresses`. Then add `addresses` to `LagrangeHost.Fleet.derive/2`, `tasks/guard.yml`, `templates/lagrange-sshd.local.j2`, the `Restart fail2ban` handlers and `lagrange_ssh_guard_allow` to the `access` role, and `/etc/fail2ban/jail.d` to the package-made directories of `role_dest_dirs_test.exs`. {tokens: 30000}
+- [x] 1.1 Write `deployment/FR-2023/S1` first in `packages/lagrange_host/test/access_ssh_guard_test.exs` (a `:local_play` case rendering the jail from `LagrangeHost.Fleet.derive/2`); red on the base, which has no jail and no `addresses`. Then add `addresses` to `LagrangeHost.Fleet.derive/2`, `tasks/guard.yml`, `templates/lagrange-sshd.local.j2`, the `Restart fail2ban` handlers and `lagrange_ssh_guard_allow` to the `access` role, and `/etc/fail2ban/jail.d` to the package-made directories of `role_dest_dirs_test.exs`. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/access_ssh_guard_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/access/templates/lagrange-sshd.local.j2 -- the fleet's addresses dropped from `ignoreip`
   Caught-by: deployment/FR-2023/S1
-- [ ] 1.2 Write `deployment/FR-2024/S1` to `S4` first in the same file, with `sshd -t` and `sshd -T` over the rendered drop-in and a scratch host key; red on the base, which renders no AllowUsers. Then add `lagrange_ssh_extra_users`, `lagrange_ssh_allow_users` and `lagrange_ssh_home_root` to the defaults, `tasks/allow_users.yml`, the drop-in as `templates/00-product-hardening.conf.j2` with its AllowUsers line, and the import and `validate: sshd -t -f %s` in `tasks/sshd.yml`. {after: 1.1} {tokens: 40000}
+- [x] 1.2 Write `deployment/FR-2024/S1` to `S4` first in the same file, with `sshd -t` and `sshd -T` over the rendered drop-in and a scratch host key; red on the base, which renders no AllowUsers. Then add `lagrange_ssh_extra_users`, `lagrange_ssh_allow_users` and `lagrange_ssh_home_root` to the defaults, `tasks/allow_users.yml`, the drop-in as `templates/00-product-hardening.conf.j2` with its AllowUsers line, and the import and `validate: sshd -t -f %s` in `tasks/sshd.yml`. {after: 1.1} {tokens: 40000}
   Verify: the same test file green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/access/defaults/main.yml -- `lagrange_ssh_extra_users` dropped from `lagrange_ssh_allow_users`
   Caught-by: deployment/FR-2024/S1
@@ -13,13 +13,13 @@
 
 ## 2. The host backup (`deployment/FR-2025`, `deployment/FR-2026`)
 
-- [ ] 2.1 Write `deployment/FR-2025/S1` to `S4` first in `packages/lagrange_host/test/host_backup_test.exs`, with real `git`, `tar` and `sha256sum` and stub `ssh`, `runuser`, `psql`, `pg_dumpall`, `pg_dump` and `pg_restore`; red on the base, which has no script. Then add `packages/lagrange_host/priv/ansible/roles/host_backup/files/lagrange-host-backup`. {tokens: 40000}
+- [x] 2.1 Write `deployment/FR-2025/S1` to `S4` first in `packages/lagrange_host/test/host_backup_test.exs`, with real `git`, `tar` and `sha256sum` and stub `ssh`, `runuser`, `psql`, `pg_dumpall`, `pg_dump` and `pg_restore`; red on the base, which has no script. Then add `packages/lagrange_host/priv/ansible/roles/host_backup/files/lagrange-host-backup`. {tokens: 40000}
   Verify: `cd packages/lagrange_host && mix test test/host_backup_test.exs` green; `shellcheck` clean.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/host_backup/files/lagrange-host-backup -- `head -n -$keep` changed to `head -n -8`
   Caught-by: deployment/FR-2025/S2
   Fault-injection: packages/lagrange_host/priv/ansible/roles/host_backup/files/lagrange-host-backup -- the `pg_restore --list` check removed
   Caught-by: deployment/FR-2025/S3
-- [ ] 2.2 Write `deployment/FR-2026/S1` and `S2` first in `packages/lagrange_host/test/host_backup_role_test.exs` (`:local_play`); red on the base, which has no role. Then add the `host_backup` role (defaults, tasks, the environment file, service and timer templates), list it in `roles.exs` and in the loop play after `loop_host`, and follow it in `host_plays_test.exs`. {after: 2.1} {tokens: 25000}
+- [x] 2.2 Write `deployment/FR-2026/S1` and `S2` first in `packages/lagrange_host/test/host_backup_role_test.exs` (`:local_play`); red on the base, which has no role. Then add the `host_backup` role (defaults, tasks, the environment file, service and timer templates), list it in `roles.exs` and in the loop play after `loop_host`, and follow it in `host_plays_test.exs`. {after: 2.1} {tokens: 25000}
   Verify: `mix test --include local_play test/host_backup_role_test.exs test/host_plays_test.exs test/role_dest_dirs_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/host_backup/tasks/main.yml -- `creates:` dropped from the key task
   Caught-by: deployment/FR-2026/S1
