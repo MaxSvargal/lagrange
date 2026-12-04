@@ -6,14 +6,15 @@ defmodule Lagrange.Loop.Stop do
   `stopped`, and records the `intervention`. `--hold CHANGE` then places
   the `change:` hold, and `--release` drops the loop host's claim, in that
   order, so the watch never sees a free, unheld change. Nothing is written
-  before the unit is confirmed inactive.
+  before the unit is confirmed inactive; a unit already gone, whose stop
+  `systemctl` refuses, counts as stopped.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.{Claims, Orchestrator, Watch}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, TaskRun}
 
   @poll 100
 
@@ -76,6 +77,50 @@ defmodule Lagrange.Loop.Stop do
     end
   end
 
+  @doc """
+  `mix lagrange.loop reap --loop RUN`: ends `failed` the live loop of `root`
+  whose id starts with `prefix` once its unit or process is gone (found
+  through `systemctl` on `path`) and no key of it names another host, with
+  an `orphaned` event, so `Lagrange.Loop.Reap.reap/1` keeps and parks its
+  open runs and its keys go back. The line saying what it did.
+  """
+  @spec reap(Path.t(), String.t(), String.t()) :: String.t()
+  def reap(root, prefix, path) do
+    root = Path.expand(root)
+
+    case live(root, prefix) do
+      {:error, text} ->
+        "reap: " <> String.replace_prefix(text, "stop: ", "")
+
+      {:ok, loop} ->
+        cond do
+          loop.owner && Watch.alive?(loop.owner, path) ->
+            "reap: loop #{short(loop)} still runs under #{loop.owner}; nothing reaped"
+
+          elsewhere?(loop) ->
+            "reap: loop #{short(loop)} holds its keys from another host; nothing reaped"
+
+          true ->
+            event(root, loop, "orphaned", %{"owner" => loop.owner, "by" => "reap"})
+            Lagrange.Loop.Store.LoopMove.finish(loop, :failed)
+            runs = for r <- Lagrange.Loop.Reap.reap(root), r.loop_id == loop.id, do: r.task
+
+            "reap: loop #{short(loop)} #{Enum.join(loop.changes, ", ")} ended failed, " <>
+              "its owner #{loop.owner || "(none)"} gone; keys given back" <>
+              if(runs == [], do: "", else: "; open runs reaped: #{Enum.join(runs, ", ")}")
+        end
+    end
+  end
+
+  defp elsewhere?(loop) do
+    [here | _] = String.split(Lease.holder(), "/")
+
+    Lease
+    |> Ash.Query.filter(loop_id == ^loop.id)
+    |> Ash.read!()
+    |> Enum.any?(&(hd(String.split(&1.holder, "/")) != here))
+  end
+
   defp running(root, change) do
     Loop
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -127,8 +172,13 @@ defmodule Lagrange.Loop.Stop do
     deadline = System.monotonic_time(:millisecond) + Keyword.get(opts, :timeout, 30_000)
 
     case signal(owner, path) do
-      :ok -> await(owner, path, deadline)
-      {:error, text} -> {:error, "stop: #{text}; nothing recorded"}
+      :ok ->
+        await(owner, path, deadline)
+
+      {:error, text} ->
+        if Watch.alive?(owner, path),
+          do: {:error, "stop: #{text}; nothing recorded"},
+          else: :ok
     end
   end
 

@@ -144,6 +144,7 @@ defmodule Lagrange.Loop.Watch do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     rows = read(view, settings)
     LoopMove.settle(root)
+    Crashes.settle(root)
     LoopMove.adopt(root)
     duplicates(root, path(opts))
     orphans(root, path(opts), config)

@@ -258,6 +258,7 @@ defmodule Lagrange.Loop.Runner do
   defp start(root, changes, base, config, coder, check, opts) do
     mode = Keyword.get(opts, :mode, :code)
     unless opts[:loop], do: Blocked.lift(root, base)
+    unless opts[:loop], do: Lagrange.Loop.Crashes.settle(root)
 
     {out, changes} =
       if opts[:loop],

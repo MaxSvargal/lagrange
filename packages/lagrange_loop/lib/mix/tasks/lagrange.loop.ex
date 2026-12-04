@@ -665,7 +665,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for {user, {:error, why}} <- Lagrange.Loop.PoolReap.run(profile, run),
         do: Mix.shell().error("reap #{run}: #{user} refused: #{inspect(why)}")
 
-    :ok
+    with_repo(fn ->
+      path = Lagrange.Env.get("PATH", "")
+      Mix.shell().info(Lagrange.Loop.Stop.reap(File.cwd!(), run, path))
+    end)
   end
 
   # A rule's answer is no one's intervention.

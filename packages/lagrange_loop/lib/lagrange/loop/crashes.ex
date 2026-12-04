@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.Crashes do
   require Ash.Query
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
 
   @limit 3
   @first 10 * 60
@@ -129,6 +129,25 @@ defmodule Lagrange.Loop.Crashes do
     |> Ash.Query.filter(kind == "crashed")
     |> Ash.read!()
     |> Map.new(&{&1.loop_id, &1})
+  end
+
+  @doc """
+  Ends `failed` each live loop of `root` that recorded a `crashed` event,
+  which gives its keys back; the loops it ended.
+  """
+  @spec settle(Path.t()) :: [struct()]
+  def settle(root) do
+    case Map.keys(events(root)) do
+      [] ->
+        []
+
+      ids ->
+        Loop
+        |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+        |> Ash.Query.filter(is_nil(outcome) and id in ^ids)
+        |> Ash.read!()
+        |> Enum.map(&LoopMove.finish(&1, :failed))
+    end
   end
 
   @doc "Whether the `crashed` event `event` is of class platform."
