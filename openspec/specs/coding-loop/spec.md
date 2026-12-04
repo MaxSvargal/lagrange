@@ -460,6 +460,10 @@ each outcome spent until the task closed.
 - **WHEN** the loop's hook builds the stable-point output
 - **THEN** it uses `additionalContext` when that transcript's model text names the token, else the `block_reason` channel, and the test fails when the hook's channel differs
 
+#### Scenario: the settings layer lifts the Bash timeouts {#coding-loop/FR-053/S8}
+- **WHEN** the loop builds its settings layer
+- **THEN** its `env` sets `BASH_DEFAULT_TIMEOUT_MS` to `600000` and `BASH_MAX_TIMEOUT_MS` to `3600000`, and the `PostToolUse` hook is still present
+
 ### Requirement: `coding-loop/FR-243` - an overflow with no estimate of the rest parks for a choice
 
 When a task overflows (`coding-loop/FR-053`) and its note carries no integer
