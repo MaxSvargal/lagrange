@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.CrashedLeaseTest do
   # gives its change's key back: a recorded crash ends it, `stop` records
   # the stop when systemctl no longer knows the unit, and `reap` ends a loop
   # whose owner is gone and says so.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   require Ash.Query
 

@@ -114,11 +114,11 @@ defmodule Lagrange.Loop.Stop do
 
   defp elsewhere?(loop) do
     [here | _] = String.split(Lease.holder(), "/")
+    mine = here <> "/%"
 
     Lease
-    |> Ash.Query.filter(loop_id == ^loop.id)
-    |> Ash.read!()
-    |> Enum.any?(&(hd(String.split(&1.holder, "/")) != here))
+    |> Ash.Query.filter(loop_id == ^loop.id and not like(holder, ^mine))
+    |> Ash.exists?()
   end
 
   defp running(root, change) do
