@@ -2,7 +2,8 @@ defmodule Gatehouse.Copies do
   @moduledoc """
   The copies check (`platform/FR-264`): a product module that re-implements
   a public or extension module of a platform package, by its public
-  functions or by the fingerprints of its function bodies; a product module
+  functions (behaviour callbacks are not among them) or by the fingerprints
+  of its function bodies; a product module
   under a namespace a platform package owns; and a product file that
   replaces a platform `priv/` file. A module that names the platform module
   or implements it as a behaviour is a caller or a contributor, never a
@@ -18,6 +19,36 @@ defmodule Gatehouse.Copies do
   @exemptions "copies.exemptions"
   @least 3
   @published [:public, :extension]
+  @live_view [
+    mount: 3,
+    render: 1,
+    handle_params: 3,
+    handle_event: 3,
+    handle_info: 2,
+    handle_call: 3,
+    handle_cast: 2,
+    handle_async: 3,
+    terminate: 2
+  ]
+  @live_component [
+    mount: 1,
+    update: 2,
+    update_many: 1,
+    render: 1,
+    handle_event: 3,
+    handle_async: 3
+  ]
+  @gen_server [
+    init: 1,
+    handle_call: 3,
+    handle_cast: 2,
+    handle_info: 2,
+    handle_continue: 2,
+    terminate: 2,
+    code_change: 3,
+    format_status: 1,
+    format_status: 2
+  ]
 
   @type unit :: %{
           module: module(),
@@ -142,6 +173,8 @@ defmodule Gatehouse.Copies do
   end
 
   defp replaced(root, packages) do
+    inside = Enum.map(packages, &(real(&1) <> "/"))
+
     for package <- packages,
         priv = Path.join(package, "priv"),
         rel <- Gatehouse.SourceRules.listed(priv, "**", excluded: true),
@@ -149,6 +182,8 @@ defmodule Gatehouse.Copies do
         File.regular?(path),
         candidate <- [rel, Path.join("priv", rel)],
         File.regular?(Path.join(root, candidate)),
+        resolved = real(Path.join(root, candidate)),
+        not Enum.any?(inside, &String.starts_with?(resolved, &1)),
         same?(path, Path.join(root, candidate)) do
       %Finding{
         rule: "copies",
@@ -158,6 +193,25 @@ defmodule Gatehouse.Copies do
             "contribute through an extension point instead, listed by `#{@catalog}`"
       }
     end
+  end
+
+  defp real(path, hops \\ 0) do
+    parts = path |> Path.expand() |> Path.split()
+
+    Enum.find_value(1..(length(parts) - 1)//1, Path.join(parts), fn index ->
+      link = Path.join(Enum.take(parts, index + 1))
+
+      case File.read_link(link) do
+        {:ok, target} when hops < 40 ->
+          real(
+            Path.join([Path.expand(target, Path.dirname(link)) | Enum.drop(parts, index + 1)]),
+            hops + 1
+          )
+
+        _other ->
+          nil
+      end
+    end)
   end
 
   defp same?(platform, product) do
@@ -196,10 +250,18 @@ defmodule Gatehouse.Copies do
           is_atom(fun) and not is_nil(fun),
           do: {fun, args, guards, rest}
 
+    callbacks = callbacks(statements, aliases, module)
+
     unit = %{
       module: module,
       file: file,
-      public: MapSet.new(defs, fn {fun, args, _, _} -> {fun, length(args)} end),
+      public:
+        for(
+          {fun, args, _, _} <- defs,
+          not MapSet.member?(callbacks, {fun, length(args)}),
+          into: MapSet.new(),
+          do: {fun, length(args)}
+        ),
       prints:
         MapSet.new(defs, fn {_, args, guards, rest} ->
           print({args, guards, rest}, aliases)
@@ -220,6 +282,41 @@ defmodule Gatehouse.Copies do
     do: Enum.flat_map(list, &modules(&1, prefix, file))
 
   defp modules(_other, _prefix, _file), do: []
+
+  defp callbacks(statements, aliases, module) do
+    {marked, _pending} =
+      Enum.reduce(statements, {MapSet.new(), false}, fn
+        {:@, _, [{:impl, _, [false]}]}, {acc, _} ->
+          {acc, false}
+
+        {:@, _, [{:impl, _, [_]}]}, {acc, _} ->
+          {acc, true}
+
+        {kind, _, [head | _]}, {acc, pending} when kind in [:def, :defmacro] ->
+          case head(head) do
+            {fun, args, _} when pending and is_atom(fun) and not is_nil(fun) ->
+              {MapSet.put(acc, {fun, length(args)}), false}
+
+            _other ->
+              {acc, pending}
+          end
+
+        _statement, state ->
+          state
+      end)
+
+    for {:use, _, [used | rest]} <- statements,
+        callback <- used_callbacks(expand(used, aliases, module), rest),
+        into: marked,
+        do: callback
+  end
+
+  defp used_callbacks(Phoenix.LiveView, _), do: @live_view
+  defp used_callbacks(Phoenix.LiveComponent, _), do: @live_component
+  defp used_callbacks(GenServer, _), do: @gen_server
+  defp used_callbacks(_web, [:live_view | _]), do: @live_view
+  defp used_callbacks(_web, [:live_component | _]), do: @live_component
+  defp used_callbacks(_other, _), do: []
 
   defp statements({:__block__, _, list}), do: list
   defp statements(single), do: [single]

@@ -1,4 +1,5 @@
 defmodule Gatehouse.CopiesTest do
+  @moduledoc "The copies check, `platform/FR-264`."
   use ExUnit.Case, async: true
 
   alias Gatehouse.Copies
@@ -178,5 +179,136 @@ defmodule Gatehouse.CopiesTest do
     assert [finding] = findings(root, platform)
     assert finding.file == "priv/hooks/guard.sh"
     assert finding.message =~ "replaces platform's priv/hooks/guard.sh"
+  end
+
+  test "platform/FR-264: a product file reached through a symlink into the platform replaces nothing",
+       %{tmp_dir: dir} do
+    platform =
+      platform(dir, %{
+        "priv/hooks/guard.sh" => "#!/bin/sh\nexit 0\n",
+        "priv/schemas/lagrange/schema.yaml" => "name: lagrange\n"
+      })
+
+    root = product(dir, %{"README.md" => "product\n"})
+    File.mkdir_p!(Path.join(root, "priv/hooks"))
+    File.ln_s!(Path.join(platform, "priv/hooks/guard.sh"), Path.join(root, "priv/hooks/guard.sh"))
+    File.mkdir_p!(Path.join(root, "schemas"))
+    File.ln_s!(Path.join(platform, "priv/schemas/lagrange"), Path.join(root, "schemas/lagrange"))
+
+    assert findings(root, platform) == []
+  end
+
+  @passkeys """
+  defmodule LagrangeWeb.Live.PasskeysLive do
+    @moduledoc "Lists a person's passkeys."
+    @moduledoc tier: :public
+    use Phoenix.LiveView
+
+    @impl true
+    def mount(_params, session, socket), do: {:ok, assign(socket, :user, session["user"])}
+
+    @impl true
+    def render(assigns), do: ~H"<ul :for={key <- @keys}><li>{key.name}</li></ul>"
+
+    @impl true
+    def handle_event("remove", %{"id" => id}, socket), do: {:noreply, remove(socket, id)}
+    def handle_event("add", _params, socket), do: {:noreply, push_event(socket, "add", %{})}
+
+    def keys(socket), do: socket.assigns.keys
+    def count(socket), do: length(keys(socket))
+
+    defp remove(socket, id), do: update(socket, :keys, &Enum.reject(&1, fn key -> key.id == id end))
+  end
+  """
+
+  @drain """
+  defmodule Lagrange.Platform.Drain do
+    @moduledoc "Drains the node before a deploy."
+    @moduledoc tier: :public
+    use GenServer
+
+    def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+    def init(opts), do: {:ok, %{draining: Keyword.get(opts, :draining, false)}}
+    def handle_info(:drain, state), do: {:noreply, %{state | draining: true}}
+    def handle_call(:draining?, _from, state), do: {:reply, state.draining, state}
+  end
+  """
+
+  test "platform/FR-264: a LiveView sharing only its callbacks with a platform LiveView is not a copy",
+       %{tmp_dir: dir} do
+    platform = platform(dir, %{"lib/passkeys_live.ex" => @passkeys})
+
+    root =
+      product(dir, %{
+        "lib/fixture_web/gallery_live.ex" => """
+        defmodule FixtureWeb.GalleryLive do
+          use FixtureWeb, :live_view
+
+          def mount(_params, _session, socket), do: {:ok, stream(socket, :clips, [])}
+          def render(assigns), do: ~H"<div id='gallery' phx-update='stream'></div>"
+          def handle_event("open", %{"clip" => clip}, socket), do: {:noreply, push_navigate(socket, to: clip)}
+        end
+        """
+      })
+
+    assert findings(root, platform) == []
+  end
+
+  test "platform/FR-264: a GenServer sharing only its callbacks and start_link with a platform GenServer is not a copy",
+       %{tmp_dir: dir} do
+    platform = platform(dir, %{"lib/drain.ex" => @drain})
+
+    root =
+      product(dir, %{
+        "lib/fixture/cache.ex" => """
+        defmodule Fixture.Cache do
+          use GenServer
+
+          def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+          @impl GenServer
+          def init(_opts), do: {:ok, %{}}
+
+          @impl GenServer
+          def handle_info({:expire, key}, state), do: {:noreply, Map.delete(state, key)}
+
+          @impl GenServer
+          def handle_call({:get, key}, _from, state), do: {:reply, Map.get(state, key), state}
+        end
+        """
+      })
+
+    assert findings(root, platform) == []
+  end
+
+  test "platform/FR-264: copied callback bodies still make a copy", %{tmp_dir: dir} do
+    platform =
+      platform(dir, %{
+        "lib/passkeys_live.ex" => @passkeys
+      })
+
+    root =
+      product(dir, %{
+        "lib/fixture_web/keys_live.ex" => """
+        defmodule FixtureWeb.KeysLive do
+          use FixtureWeb, :live_view
+
+          def mount(_params, session, socket), do: {:ok, assign(socket, :user, session["user"])}
+          def handle_event("remove", %{"id" => key}, socket), do: {:noreply, remove(socket, key)}
+          def handle_event("add", _params, socket), do: {:noreply, push_event(socket, "add", %{})}
+
+          def title, do: "Keys"
+          def path, do: "/keys"
+          def icon, do: "key"
+
+          defp remove(socket, id), do: socket |> update(:keys, &Enum.drop(&1, id))
+        end
+        """
+      })
+
+    assert [finding] = findings(root, platform)
+
+    assert finding.message =~
+             "FixtureWeb.KeysLive copies LagrangeWeb.Live.PasskeysLive (function bodies)"
   end
 end
