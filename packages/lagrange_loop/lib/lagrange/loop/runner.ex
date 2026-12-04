@@ -1220,26 +1220,7 @@ defmodule Lagrange.Loop.Runner do
       "head" => data["head"]
     })
 
-    if Rehearsal.wanted?(finding, change),
-      do: rehearse_returned(st, change, finding, k),
-      else: fix(st, change, :gate, [finding], k, &land/3)
-  end
-
-  defp rehearse_returned(st, change, finding, k) do
-    opts = [agent: st.agent, agent_opts: st.agent_opts, profile: st.profile]
-
-    case Rehearsal.run(st.worktree, change, opts) do
-      {:ok, :converged, _path} ->
-        {commit, kept} = commit_rehearsal(st, st.worktree, change)
-        data = Map.merge(kept, %{"outcome" => "converged", "commit" => commit})
-        record(st, nil, change, "rehearsed", data)
-        enqueue(st, change)
-
-      {:error, text} ->
-        record(st, nil, change, "rehearsed", %{"outcome" => text})
-        message = "the rehearsal of #{change} did not converge: " <> text
-        fix(st, change, :gate, [finding, %{finding | message: message}], k, &land/3)
-    end
+    fix(st, change, :gate, [finding], k, &land/3)
   end
 
   defp enqueue(st, change) do
