@@ -202,6 +202,9 @@ view; this is the host's, in the status the orchestrator already reads.
    loops and tags alike, and the raise lane's precommit in each consumer is
    the per-product half of the canary. Needs an SCR to that change's task
    2.1 at approval.
+   Answered by the orchestrator on the owner's behalf under standing
+   grant 13, 2026-12-03: (a); `pin-products-to-a-stable-release-tag`
+   SCR-002 carries it to that change's task 2.1.
 2. The raise mode's name. The brief named the modes `auto` and `manual`;
    the estate draft names them `:after_green_main` and `:manual`
    (`deployment/FR-491`). This change reads the estate's names and

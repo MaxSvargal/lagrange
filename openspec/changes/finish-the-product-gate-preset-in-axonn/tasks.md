@@ -4,7 +4,7 @@
 
 ## 2. Names (`testing/FR-1460`)
 
-- [ ] 2.1 Write `testing/FR-1460/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_install_test.exs`; red while no rename table exists. Then add the table to `gatehouse_openspec` and the alias writing to `mix gatehouse.install` (design D2). Verify S1, S2 and the installer's tests. Oracle: S2 passes when the installer checks only the alias list, not loaded modules. {tokens: 25000}
+- [ ] 2.1 Write `testing/FR-1460/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_install_project_test.exs` (split by `split-the-last-long-pole-test-files`, SCR-001); red while no rename table exists. Then add the table to `gatehouse_openspec` and the alias writing to `mix gatehouse.install` (design D2). Verify S1, S2 and the installer's tests. Oracle: S2 passes when the installer checks only the alias list, not loaded modules. {tokens: 25000}
 - [ ] 2.2 Compare Axonn's `openspec.ash.verify` (1,661 lines) and `openspec.ash.sync` with the pin's `gatehouse.openspec.ash_verify` and `ash_sync` on every open Axonn change, and record each difference in output in this change's `design.md` with the side that is right. Verify the table lists every open change with a contract. {no-behavior: a recorded comparison} {tokens: 25000}
 
 ## 3. Side by side

@@ -6,3 +6,4 @@ blast_radius: contained
 autonomy: attended
 stream: loop
 origin: agent
+depends_on: [catch-dependency-drift-on-main-each-night, report-a-base-advisory-as-a-base-finding]

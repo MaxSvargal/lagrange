@@ -17,8 +17,8 @@ scenarios:
     test: test/lagrange_test_kit/contract_lanes_test.exs
     app: lagrange_test_kit
   - id: testing/FR-1460/S1
-    test: test/mix/tasks/gatehouse_install_test.exs
+    test: test/mix/tasks/gatehouse_install_project_test.exs
     app: gatehouse
   - id: testing/FR-1460/S2
-    test: test/mix/tasks/gatehouse_install_test.exs
+    test: test/mix/tasks/gatehouse_install_project_test.exs
     app: gatehouse

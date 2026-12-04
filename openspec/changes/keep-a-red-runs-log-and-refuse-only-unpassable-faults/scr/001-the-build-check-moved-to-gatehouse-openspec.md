@@ -1,6 +1,6 @@
 # SCR-001: the build check this change edits moved out of `Lagrange.Loop.Ready` by `coding-loop/FR-833`
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; tasks 2.1 and 2.2 edit the build part of `Gatehouse.OpenSpec.WorktreeReady.check/2` (gatehouse_openspec), which `Lagrange.Loop.Ready.check/2` now calls, and the proposal's and design's citations of the old `ready.ex` lines are pinned at main 61469e52a.
 
@@ -53,6 +53,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; tasks 2.1 and 2.2 put their faults into the build part of `Gatehouse.OpenSpec.WorktreeReady.check/2`, the citations stay pinned at 61469e52a, and the proposal gains the FR-833 sentence by the patch `lgasks-1203-keep-a-red-runs-log-and-refuse-only-unpassable-faults.patch`. Reason: the behaviour is unchanged and only the place it is built moved, so the tasks must name the module that exists.

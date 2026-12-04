@@ -21,10 +21,12 @@
 - [ ] 3.7 Replace its telemetry, health and export controller with the platform's; verify its suite, including `tenancy/FR-031`.
 - [ ] 3.8 Set its connection ceiling and run release checks; verify `mix prepush` and `mix lagrange.doctor --env prod`; oracle: the ceiling holds the measured count with its reasons.
 - [ ] 3.9 Dry-run the playbook against Axonn's production inventory, and report the variable diff to its owner; verify the diff holds each renamed variable twice and no tenant variable changed. Both of Axonn's deploys wait for the owner's go-ahead.
+  Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: go-ahead for both Axonn deploys once the dry run's diff holds each renamed variable twice and changes no tenant variable; a diff that changes a tenant variable stops the deploy for a person. Reason: the check proves the deploy only renames, so it cannot break a tenant.
 
 ## 4. Axonn cleanup
 
 - [ ] 4.1 Commit the deletions in D4 that need only a commit; verify `mix prepush` in Axonn. Removing local `packages/axonn_*` waits for the user's yes.
+  Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: yes, remove the local `packages/axonn_*` once `mix prepush` in Axonn passes without them. Reason: they duplicate the platform packages Axonn now uses, and git keeps them.
 - [ ] 4.2 Ask the owner to check production rows for old worker names, then delete each shim the check clears; verify the Oban suite and a recorded answer.
 - [ ] 4.3 Compare the 19 diverged doc copies and 8 duplicate ADRs, then link or delete each; verify `mix openspec.check` and a recorded table.
 - [ ] 4.4 Read the likely restated specs in D5, and keep, delete or link each requirement; verify `mix openspec.check` in Axonn; oracle: each deleted requirement names the platform id that holds it.

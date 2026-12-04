@@ -10,3 +10,7 @@ standing permissions. The report lists 56 keys built at run time
 it since 2026-10-29; where a package reads its env is already checked
 by `package_surface` (`platform/FR-063`). Answer yes or no here; the
 task waits for it.
+
+## Decision
+
+Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: yes, delete the computed-keys report of `registries` (task 5.1). Reason: no one has acted on its 56 keys since 2026-10-29, and `package_surface` already checks where a package reads its env.

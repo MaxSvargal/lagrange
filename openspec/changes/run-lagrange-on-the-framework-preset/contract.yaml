@@ -28,7 +28,7 @@ scenarios:
     test: test/gatehouse/open_spec/checks_list_test.exs
     app: gatehouse_openspec
   - id: testing/FR-1368/S1
-    test: test/mix/tasks/gatehouse_install_test.exs
+    test: test/mix/tasks/gatehouse_install_project_test.exs
     app: gatehouse
   - id: testing/FR-1368/S2
     test: test/mix/tasks/lagrange_gen_install_preset_test.exs

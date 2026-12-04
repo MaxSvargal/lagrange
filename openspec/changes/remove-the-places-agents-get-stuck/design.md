@@ -272,3 +272,7 @@ Owner decisions, each with a recommendation:
 3. **A subagent ending on a running job.** A (recommended): the
    `SubagentStop` hook blocks once (D5) and the skill states the rule.
    B: the skill rule only.
+
+
+Answered by the orchestrator on the owner's behalf under standing grant
+13, 2026-12-03: A for all three, as recommended.
