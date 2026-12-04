@@ -21,6 +21,7 @@ defmodule LagrangeHost.Fleet do
           forward_holds: %{String.t() => boolean()},
           authorized: [String.t()],
           peers: [String.t()],
+          addresses: [String.t()],
           known_hosts: [String.t()],
           check_hosts: [%{String.t() => String.t() | [String.t()]}],
           seats: String.t() | nil
@@ -162,6 +163,7 @@ defmodule LagrangeHost.Fleet do
              Map.new(successors(fleet, me), fn {product, to} -> {product, to.role != :check} end),
            authorized: authorized(fleet, me),
            peers: Enum.map(targets, &address/1),
+           addresses: Enum.map(fleet.hosts, &address/1),
            known_hosts:
              for(%{host_key: key} = to <- targets, is_binary(key), do: "#{address(to)} #{key}"),
            seats: seats(fleet, me),

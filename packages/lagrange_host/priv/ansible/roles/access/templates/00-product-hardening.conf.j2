@@ -17,3 +17,8 @@ X11Forwarding no
 AllowAgentForwarding no
 ClientAliveInterval 300
 ClientAliveCountMax 2
+{% if lagrange_ssh_allow_users | length > 0 %}
+
+# deployment/FR-2024: the accounts the roles manage and lagrange_ssh_extra_users; any other account is refused.
+AllowUsers {{ lagrange_ssh_allow_users | join(' ') }}
+{% endif %}
