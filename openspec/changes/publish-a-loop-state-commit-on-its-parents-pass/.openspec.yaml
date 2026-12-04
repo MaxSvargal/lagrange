@@ -8,3 +8,4 @@ autonomy: attended
 stream: gates
 origin: agent
 metric: priority_commits_refused_at_trunk_push lower
+priority: 1
