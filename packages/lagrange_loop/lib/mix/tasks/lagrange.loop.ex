@@ -385,6 +385,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["checkin"] ->
         with_repo(fn -> checkin(opts, profile) end)
 
+      ["digest"] ->
+        with_repo(fn -> digest(opts) end)
+
       ["gc"] ->
         with_repo(fn ->
           if opts[:rehearsals], do: gc_rehearsals(opts), else: gc(opts, profile)
@@ -1856,6 +1859,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
       "HEAD" -> Mix.raise("detached HEAD names no branch to claim for; check out a branch first")
       branch -> branch
     end
+  end
+
+  defp digest(opts) do
+    digest = Lagrange.Loop.Digest.read(cwd())
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(digest)),
+      else: Mix.shell().info(String.trim_trailing(Lagrange.Loop.Digest.format(digest)))
   end
 
   defp checkin(opts, profile) do

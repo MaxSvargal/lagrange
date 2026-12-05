@@ -312,6 +312,15 @@ defmodule Lagrange.Loop.Vitals do
   @week_s 7 * 86_400
   @least 3
 
+  @doc """
+  The running waits of `root` at `:now`, each with its 7-day median, as the
+  `vitals:wait` entries hold them, whether past their median or not.
+  `:seams` as `record/3` takes them.
+  """
+  @spec running(Path.t(), keyword()) :: [map()]
+  def running(root, opts),
+    do: waits(root, %{now: opts[:now] || DateTime.utc_now(), seams: opts[:seams] || []}, true)
+
   defp waits(root, facts, all?) do
     seams = facts[:seams] || []
     history = (seams[:history] || (&Seat.history/0)).()

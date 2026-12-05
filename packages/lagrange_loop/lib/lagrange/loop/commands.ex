@@ -387,6 +387,14 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "digest",
+      takes: [:json],
+      usage: [
+        {"digest [--json]",
+         "one read for the person: the check-in with its cursor left in place, the last vitals entry, the open plan items, the approved queue, the claimed changes and the estimates to a green base and to staging"}
+      ]
+    },
+    %{
       name: "checkin",
       takes: [:since, :json, :mirrors],
       usage: [

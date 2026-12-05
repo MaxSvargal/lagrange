@@ -32,9 +32,14 @@
 
 ## 3. The digest and the push (`coding-loop/FR-2041`)
 
-- [ ] 3.1 After 1.2, write `coding-loop/FR-2041/S1` first in `packages/lagrange_loop/test/lagrange/loop/digest_test.exs` with a fixture running base gate (elapsed and a seeded median), two approved changes, a `vitals` entry from 20 minutes ago and a stored check-in cursor; red on the base, where `digest` is no verb. Then add `Lagrange.Loop.Digest` and the `digest [--json]` verb (design D7). Oracle: the sections and their `source`, the estimate naming its run, and the check-in cursor file unchanged after the run. {tokens: 55000}
+- [x] 3.1 After 1.2, write `coding-loop/FR-2041/S1` first in `packages/lagrange_loop/test/lagrange/loop/digest_test.exs` with a fixture running base gate (elapsed and a seeded median), two approved changes, a `vitals` entry from 20 minutes ago and a stored check-in cursor; red on the base, where `digest` is no verb. Then add `Lagrange.Loop.Digest` and the `digest [--json]` verb (design D7). Oracle: the sections and their `source`, the estimate naming its run, and the check-in cursor file unchanged after the run. {tokens: 55000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/digest_test.exs test/lagrange/loop/checkin_test.exs --max-cases 2` green.
   Fault-injection plan: call the check-in with its cursor stored; S1 must fail on the cursor file. Order the queue by name instead of `Watch.rank/1`; S1 must fail.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/digest.ex -- the check-in called with its cursor stored (store: true).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/digest_test.exs -- S1 went red: the cursor file read 2026-12-05T10:05:00Z instead of the stored 09:00:00Z.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/digest.ex -- the queue sorted by name instead of the watch's start order.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/digest_test.exs -- S1 went red: a-change led b-change, which has priority 1.
+  Note: the staging estimate is to green plus a staging deploy of unmeasured length; staging_deployed events carry no duration to take a median of.
 - [ ] 3.2 Write `coding-loop/FR-2041/S2` first in `packages/lagrange_loop/test/lagrange/loop/push_test.exs` with `on_wait` pointed at a script that appends its input to a file: a `push` with no question and no block, then one with a question while a person-addressed item is open; red on the base. Then add the `push` verb of design D8. Oracle: the script's file after each call, and the `push_skipped` event. {tokens: 25000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/push_test.exs --max-cases 2` green.
   Fault-injection plan: send when only person items are open and no question was given; S2 must fail with a line in the file. Leave the open person item out of the batch; S2 must fail on the second call's input.
