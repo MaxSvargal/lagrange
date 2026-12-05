@@ -32,8 +32,11 @@
 #
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
-#   repository and every build a running VM holds (coding-loop/FR-324). `mix help`, `mix -v` and `mix --version`
-#   run here too; they compile nothing.
+#   repository and every build a running VM holds (coding-loop/FR-324). `mix help`, `mix -v`, `mix --version`,
+#   `local.hex`, `local.rebar` and `archive.*` run here too, with the real mix; they compile nothing.
+#
+#   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate
+#   (`--class`, coding-loop/FR-1970); LAGRANGE_MIX_URGENT=1 with land asks `--urgent`.
 #   A beam this shim starts here carries LAGRANGE_MIX_RUN=MODE:PID, MODE local-vm or fallback, and
 #   GATEHOUSE_LOCAL_ONLY=1: this shim alone places a check, so no Gatehouse or loop route asks a seat a second time
 #   and each mix the beam starts comes back through this shim (testing/FR-1616).
@@ -104,8 +107,16 @@ for a in ${args[@]+"${args[@]}"}; do
   case "$a" in -*) ;; *) task="$a" && break ;; esac
 done
 case "$task:${1:-}" in
-  help:* | :-v | :--version | :-h | :--help) exec "$real" ${args[@]+"${args[@]}"} ;;
+  help:* | local.hex:* | local.rebar:* | archive:* | archive.*:* | :-v | :--version | :-h | :--help)
+    exec "$real" ${args[@]+"${args[@]}"} ;;
 esac
+class="${LAGRANGE_MIX_CLASS:-lane}"
+case "$class" in
+  main | land | lane) ;;
+  *) say "LAGRANGE_MIX_CLASS=$class is not main, land or lane; the run goes as lane" && class=lane ;;
+esac
+urgent=""
+[ "${LAGRANGE_MIX_URGENT:-}" != 1 ] || [ "$class" != land ] || urgent=--urgent
 vm=""
 [ "$task" != lagrange.loop ] || vm=1
 light=1
@@ -236,7 +247,7 @@ remote() {
   while :; do
     : > "$tmp/out.tar"
     { "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$host" lagrange-lane-gate "$repo" "mix:$spec" \
-      < "$tmp/in.bundle" 2>&1 1>&3 3>&- | tee "$tmp/err" >&2; } 3> "$tmp/out.tar"
+      "--class=$class" ${urgent:+"$urgent"} < "$tmp/in.bundle" 2>&1 1>&3 3>&- | tee "$tmp/err" >&2; } 3> "$tmp/out.tar"
     code=${PIPESTATUS[0]}
     grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" && break
     case "$code" in
