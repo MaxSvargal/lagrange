@@ -276,4 +276,31 @@ defmodule Gatehouse.OpenSpec.RoadmapTest do
       assert messages(root, "change stream") == []
     end
   end
+
+  describe "a roadmap over a loaded tree" do
+    setup %{tmp_dir: root} do
+      config(root, [])
+      open(root, "orders", "status: approved\ndepends_on: [stock]\n", ["proposal.md", "tasks.md"])
+      open(root, "stock", "status: approved\n", ["proposal.md", "tasks.md"])
+      %{root: root, settings: Gatehouse.OpenSpec.settings(root)}
+    end
+
+    @tag scenario: "coding-loop/FR-1581/S1"
+    test "a passed tree is not loaded again", %{root: root, settings: settings} do
+      tree = Tree.load(root, settings)
+      File.rm_rf!(Path.join(root, "openspec/changes"))
+
+      roadmap = Roadmap.build(root, settings, tree: tree)
+
+      assert Enum.map(roadmap.changes, & &1.id) == Enum.map(tree.changes, & &1.id)
+      assert roadmap.changes != []
+      assert Enum.find(roadmap.changes, &(&1.id == "orders")).depends_on == ["stock"]
+    end
+
+    @tag scenario: "coding-loop/FR-1581/S2"
+    test "no option, same result", %{root: root, settings: settings} do
+      assert Roadmap.build(root) ==
+               Roadmap.build(root, settings, tree: Tree.load(root, settings))
+    end
+  end
 end

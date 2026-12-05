@@ -28,17 +28,18 @@ defmodule Lagrange.Loop.Opening do
   def build(root, profile, opts \\ []) do
     now = Keyword.get(opts, :now, DateTime.utc_now())
     settings = Gatehouse.OpenSpec.settings(root)
+    tree = Tree.load(root, settings)
 
     [
       {"hosts", "hosts check", fn -> hosts(root, profile, opts) end},
       {"metrics", "metrics --days 7", fn -> metrics(root, now) end},
       {"observations", "idle-red check, verdict stream and gatehouse.report --friction",
        fn -> observations(root, opts) end},
-      {"proposals", "open drafts", fn -> drafts(root, settings) end},
+      {"proposals", "open drafts", fn -> drafts(root, tree) end},
       {"questions", "inbox and ## Open Questions of open designs, less ledger answers",
-       fn -> questions(root, settings) end},
+       fn -> questions(root, settings, tree) end},
       {"unfinished", "roadmap, unmerged branches and parked runs",
-       fn -> unfinished(root, settings, now, opts) end}
+       fn -> unfinished(root, settings, tree, now, opts) end}
     ]
     |> Enum.map(fn {name, source, fun} ->
       %{
@@ -100,8 +101,8 @@ defmodule Lagrange.Loop.Opening do
     |> Enum.take(5)
   end
 
-  defp drafts(root, settings) do
-    for change <- Tree.load(root, settings).changes,
+  defp drafts(root, tree) do
+    for change <- tree.changes,
         Metadata.text(change.metadata, "status") == "draft" do
       %{
         "change" => change.id,
@@ -121,7 +122,7 @@ defmodule Lagrange.Loop.Opening do
     end
   end
 
-  defp questions(root, settings) do
+  defp questions(root, settings, tree) do
     asked =
       for entry <- Orchestrator.list(root, kind: "decision"), into: MapSet.new(), do: entry.key
 
@@ -138,7 +139,7 @@ defmodule Lagrange.Loop.Opening do
       end
 
     designs =
-      for change <- Tree.load(root, settings).changes,
+      for change <- tree.changes,
           Metadata.text(change.metadata, "status") in @asking,
           path = Path.join([change.dir, "design.md"]),
           {text, line} <- open_questions(Path.join(root, path)),
@@ -191,8 +192,8 @@ defmodule Lagrange.Loop.Opening do
     |> Enum.map(fn {text, n} -> {String.trim(text), n} end)
   end
 
-  defp unfinished(root, settings, now, opts) do
-    roadmap = Roadmap.build(root, settings)
+  defp unfinished(root, settings, tree, now, opts) do
+    roadmap = Roadmap.build(root, settings, tree: tree)
 
     changes =
       for row <- Enum.sort_by(roadmap.changes, &{&1.wave || :infinity, &1.id}),
