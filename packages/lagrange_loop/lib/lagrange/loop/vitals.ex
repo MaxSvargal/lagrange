@@ -220,7 +220,13 @@ defmodule Lagrange.Loop.Vitals do
     clock =
       if clock? do
         horizon(root, facts.now)
-        [write(root, key, Map.put(read.(), "longest_wait", longest(waits)), nil, facts)]
+
+        figures =
+          read.()
+          |> Map.put("longest_wait", longest(waits))
+          |> Map.put("drift", Lagrange.Loop.Drift.pass(root, facts))
+
+        [write(root, key, figures, nil, facts)]
       else
         []
       end

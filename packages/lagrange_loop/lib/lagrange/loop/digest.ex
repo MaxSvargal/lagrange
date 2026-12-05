@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Digest do
   @moduledoc """
   What `mix lagrange.loop digest` answers (`coding-loop/FR-2041`): the
   check-in read with its cursor left in place, whether the person is at
-  the loop, the last `vitals` entry, the open plan items, the approved
+  the loop, the last `vitals` entry and its drift figures (`coding-loop/FR-2046`), the open plan items, the approved
   queue in the watch's order, the claimed changes, the running gates and
   the estimates to a green base and to a staging deploy. Each section
   carries `source`, the record it was read from. It writes nothing.
@@ -37,6 +37,10 @@ defmodule Lagrange.Loop.Digest do
         "state" => Attended.state(root, now: now) |> Atom.to_string()
       },
       "vitals" => %{"source" => "ledger: the newest vitals entry", "entry" => last_vitals(root)},
+      "drift" => %{
+        "source" => "ledger: the newest vitals entry's drift figures",
+        "figures" => drift(root)
+      },
       "plan" => %{"source" => "ledger: plan entries not done", "items" => plan(root)},
       "queue" => %{
         "source" => "watch: approved changes in start order",
@@ -63,6 +67,17 @@ defmodule Lagrange.Loop.Digest do
          ) do
       nil -> nil
       e -> %{"key" => e.key, "text" => e.text, "at" => DateTime.to_iso8601(e.inserted_at)}
+    end
+  end
+
+  defp drift(root) do
+    case Enum.max_by(
+           Enum.filter(Orchestrator.list(root, kind: "vitals"), &(&1.data || %{})["drift"]),
+           &DateTime.to_unix(&1.inserted_at, :microsecond),
+           fn -> nil end
+         ) do
+      nil -> nil
+      e -> e.data["drift"]
     end
   end
 
@@ -106,6 +121,14 @@ defmodule Lagrange.Loop.Digest do
     }
   end
 
+  defp drift_line(nil), do: "none"
+
+  defp drift_line(f),
+    do:
+      "unlinked #{f["share"]} (#{f["unlinked"]} of #{f["changes"]} changes), " <>
+        "off target #{Enum.map_join(f["off_target"], ", ", & &1["goal"])}, " <>
+        "unmeasured #{Enum.join(f["unmeasured"], ", ")}, #{length(f["past_due"])} plan items past due"
+
   @doc "The digest as lines."
   @spec format(map()) :: String.t()
   def format(d) do
@@ -114,6 +137,7 @@ defmodule Lagrange.Loop.Digest do
         String.trim_trailing(Checkin.format(d["checkin"]["report"])),
         "attended: #{d["attended"]["state"]}",
         "vitals: " <> (((e = d["vitals"]["entry"]) && "#{e["key"]} #{e["text"]}") || "none"),
+        "drift: " <> drift_line(d["drift"]["figures"]),
         section(
           "plan",
           d["plan"]["items"],
