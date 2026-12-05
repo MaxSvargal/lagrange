@@ -5,7 +5,9 @@ defmodule Gatehouse.Warns do
   `openspec_check` a warned step fails when it declares no `warns:`, its date
   has passed, or its change is neither open nor archived; `precommit` keeps
   the warning, and so does every gate for a step keyed on the actor, whose
-  warning is a non-agent's report (`testing/FR-1343`).
+  warning is a non-agent's report (`testing/FR-1343`), and for a step with
+  `warns: :report`, whose requirement makes its warning a standing report
+  (`deps.audit`, `testing/FR-297`).
   """
 
   alias Gatehouse.{Result, Step}
@@ -29,7 +31,8 @@ defmodule Gatehouse.Warns do
 
   @doc """
   `result` with its warning tagged by the step's `warns:`, and failed when
-  `ending` is given, the step is not keyed on the actor, and the warning has
+  `ending` is given, the step is neither keyed on the actor nor a standing
+  report, and the warning has
   no owner, has ended, or names an unknown change.
   """
   @spec judge(Result.t(), ending() | nil) :: Result.t()
@@ -37,7 +40,7 @@ defmodule Gatehouse.Warns do
     if warned?(result) do
       text = tagged(result.message, step.warns)
 
-      case ending && not step.actor && reason(step, ending) do
+      case ending && not step.actor && step.warns != :report && reason(step, ending) do
         reason when is_binary(reason) ->
           %{
             result
@@ -60,7 +63,7 @@ defmodule Gatehouse.Warns do
   defp warned?(%Result{status: status, message: message}),
     do: status in [:earlier, :cached] and is_binary(message)
 
-  defp tagged(text, nil), do: text
+  defp tagged(text, warns) when warns in [nil, :report], do: text
 
   defp tagged(text, warns) do
     tag = "(until #{warns[:until]}, #{warns[:change]})"

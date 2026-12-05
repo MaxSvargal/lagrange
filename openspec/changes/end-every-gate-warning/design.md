@@ -153,6 +153,10 @@ copied in full with only those sentences changed; their titles and
 scenarios stay, so the open changes that also modify `testing/FR-059`
 keep matching it.
 
+`testing/FR-297` says dependency advisories never block a release. It
+is left as it is: `deps.audit` declares `warns: :report`, so its
+warning stays a report in every gate (SCR-004).
+
 `platform/FR-213` is left as it is. It already says the step fails;
 the step runs in report mode only because `ops/lib/gates.ex` waits on
 `make-the-principles-template-product-neutral` task 1.2, and the
