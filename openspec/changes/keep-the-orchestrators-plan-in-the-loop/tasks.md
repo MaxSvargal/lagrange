@@ -1,8 +1,10 @@
 ## 1. Plan items as records
 
-- [ ] 1.1 Write `coding-loop/FR-876/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs`, driving `Mix.Tasks.Lagrange.Loop.run/1` in a temp repository with one approved change; both are red on the base, where `plan add` falls into the plan run of a change named `add`. Then add the `plan add`, `plan done` and `plan list` clauses before `["plan", change]` in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the write-time checks of design D3 and the item state of D1 in `Lagrange.Loop.Orchestrator`, the `plan` options to the task's option table and the three verbs to `Lagrange.Loop.MCP`. {tokens: 70000}
+- [x] 1.1 Write `coding-loop/FR-876/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs`, driving `Mix.Tasks.Lagrange.Loop.run/1` in a temp repository with one approved change; both are red on the base, where `plan add` falls into the plan run of a change named `add`. Then add the `plan add`, `plan done` and `plan list` clauses before `["plan", change]` in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the write-time checks of design D3 and the item state of D1 in `Lagrange.Loop.Orchestrator`, the `plan` options to the task's option table and the three verbs to `Lagrange.Loop.MCP`. {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/plan_items_test.exs test/lagrange/loop/orchestrator_test.exs test/lagrange/loop/plan_status_test.exs --max-cases 2` green; S1 and S2 red on the base.
   Fault-injection plan: drop the `--starts` status check so a draft or missing change is accepted; S2 must fail on the second command. Then put the `plan add` clause after `["plan", change]`; S1 must fail.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the plan add clause placed after the plan CHANGE clause (planned, not run on the lane: host over its load ceiling)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs -- S1 and S2 are expected to fail on it (not run)
 
 ## 2. The due pass in the watch
 

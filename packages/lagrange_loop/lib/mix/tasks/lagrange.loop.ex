@@ -263,6 +263,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["watch"] ->
         with_repo(fn -> as_runner(fn -> watch(opts, profile) end) end)
 
+      ["plan", "add", id] ->
+        with_repo(fn -> plan_add(id, opts) end)
+
+      ["plan", "done", id] ->
+        with_repo(fn -> plan_done(id) end)
+
+      ["plan", "list"] ->
+        with_repo(fn -> plan_list(opts) end)
+
       ["plan", change] ->
         with_repo(fn -> as_runner(fn -> plan(change, opts, profile) end) end)
 
@@ -716,10 +725,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
       for w <- weeks do
         Mix.shell().info(
           "#{w["week"]}  wakes per day #{w["wakes_per_day"]} (#{percent(w["wakes_change"])})  " <>
-            "tokens per wake #{figure(w["tokens_per_wake"])} (#{percent(w["tokens_change"])})"
+            "tokens per wake #{figure(w["tokens_per_wake"])} (#{percent(w["tokens_change"])})  " <>
+            plan_columns(w)
         )
       end
     end
+  end
+
+  defp plan_columns(w) do
+    share = if w["plan_share"], do: "#{w["plan_share"]}%", else: "n/a"
+    bang = &if(w["plan_miss"] and &1, do: "!", else: "")
+
+    "plan due #{w["plan_due"]}  on time #{w["plan_on_time"]}  share #{share}#{bang.(w["plan_share"] != nil and w["plan_share"] < 95)}  " <>
+      "escalated #{w["plan_escalated"]}#{bang.(w["plan_escalated"] > 0)}"
   end
 
   # One row per change (`coding-loop/FR-484`), `!` after a column that misses.
@@ -1461,6 +1479,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
       {:error, reason} -> Mix.raise("ledger put: " <> reason)
     end
+  end
+
+  defp plan_add(id, opts) do
+    given = Keyword.take(opts, [:due, :starts, :lane, :bridge, :base]) ++ steer(opts)
+
+    case Lagrange.Loop.PlanItems.add(cwd(), id, given) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise(if is_binary(reason), do: reason, else: inspect(reason))
+    end
+  end
+
+  defp plan_done(id) do
+    case Lagrange.Loop.Orchestrator.done(cwd(), "plan", id, surface: surface()) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise("plan done: " <> reason)
+    end
+  end
+
+  defp plan_list(opts) do
+    items =
+      cwd() |> Lagrange.Loop.PlanItems.items() |> Enum.filter(&(opts[:all] || &1.state != "done"))
+
+    if items == [],
+      do: Mix.shell().info("no open plan item"),
+      else: Enum.each(items, &Mix.shell().info(Lagrange.Loop.PlanItems.line(&1)))
   end
 
   defp ledger_done(kind, key) do

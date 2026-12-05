@@ -189,6 +189,17 @@ defmodule Lagrange.Loop.Inbox do
     :ok
   end
 
+  @doc "Addresses the open item keyed `key` in `root` to the person."
+  @spec escalate(Path.t(), String.t()) :: :ok
+  def escalate(root, key) do
+    for item <- rows(root),
+        item.key == key,
+        item.addressee != "person",
+        do: Ash.update!(item, %{}, action: :escalate)
+
+    :ok
+  end
+
   @doc "Closes every open item of `root` whose key starts with `prefix` and is not in `keep`."
   @spec close(Path.t(), String.t(), [String.t()]) :: :ok
   def close(root, prefix, keep \\ []) do
