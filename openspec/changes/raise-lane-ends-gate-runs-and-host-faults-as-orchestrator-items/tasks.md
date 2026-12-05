@@ -18,10 +18,16 @@
 
 ## 3. Host faults and run ends (`coding-loop/FR-1620`)
 
-- [ ] 3.1 Write `coding-loop/FR-1620/S1` to `S4` first in the same file with a fake fleet, fake unit lists, a fake lander lock and a fake `lagrange-lane-gate`; all are red on the base. Then add the unit, lander and gate-run readers, the `ignore_units:` key of the host profile, and the one-hour reopen bound. {tokens: 70000}
+- [x] 3.1 Write `coding-loop/FR-1620/S1` to `S4` first in the same file with a fake fleet, fake unit lists, a fake lander lock and a fake `lagrange-lane-gate`; all are red on the base. Then add the unit, lander and gate-run readers, the `ignore_units:` key of the host profile, and the one-hour reopen bound. {tokens: 70000}
   Verify: `mix test test/lagrange/loop/orchestrator_items_test.exs --only fr1620` green (check host).
-  Fault-injection: open a unit item for a host that did not answer (caught by S2); close an item without reading the unit again (caught by S1); count a live lander as gone (caught by S3); open a second `gate:R` item on the next tick (caught by S4).
-  Caught-by: `coding-loop/FR-1620/S1` to `S4`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_faults.ex:119 -- the unit items of an unreachable host were closed without a read
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_items_test.exs:180 -- "an unreachable host keeps the unit items it had"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_faults.ex:91 -- an ignored unit opened an item
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_items_test.exs:167 -- "an ignored unit and an unreachable host"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_faults.ex:137 -- a live lander counted as gone
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_items_test.exs:191 -- "a queue with no lander is named; a live lander is not"
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/host_faults.ex:162 -- a second gate:R item opened on the next tick
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_items_test.exs:212 -- "a recorded check-host run that ended is named once"
 
 ## 4. Gates
 

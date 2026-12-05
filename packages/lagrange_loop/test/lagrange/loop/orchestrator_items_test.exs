@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.OrchestratorItemsTest do
   # protects: coding-loop/FR-1618 the inbox wait and its durable cursor.
+  # protects: coding-loop/FR-1620 host faults and check-host run ends.
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
-  alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.{InboxCursor, Item}
+  alias Lagrange.Loop.{HostFaults, Inbox}
+  alias Lagrange.Loop.Store.{InboxCursor, Item, LedgerEntry}
 
   defp open!(root, addressee, reason),
     do:
@@ -102,6 +103,161 @@ defmodule Lagrange.Loop.OrchestratorItemsTest do
         end)
 
       assert out =~ "waiting item"
+    end
+  end
+
+  defp keys(root), do: root |> Inbox.rows() |> Enum.map(& &1.key) |> Enum.sort()
+
+  defp host(name, opts \\ []),
+    do: %{
+      name: name,
+      accounts: [%{name: "dev1", user: true}],
+      ignore_units: Keyword.get(opts, :ignore, [])
+    }
+
+  defp units(table) do
+    fn host, account ->
+      case Agent.get(table, &Map.get(&1, host.name)) do
+        :unreachable -> :unreachable
+        list -> {:ok, Map.get(list, account.name, [])}
+      end
+    end
+  end
+
+  defp table!(state), do: start_supervised!({Agent, fn -> state end})
+
+  describe "coding-loop/FR-1620" do
+    @describetag :fr1620
+
+    @tag scenario: "coding-loop/FR-1620/S1"
+    test "a failed user unit opens one item and closes when it recovers", %{dir: dir} do
+      root = repo!(dir, %{})
+      table = table!(%{"H" => %{"dev1" => ["lagrange-answer@x.service"]}})
+      opts = [fleet: [host("H")], units: units(table)]
+
+      HostFaults.tick(root, opts)
+      HostFaults.tick(root, opts)
+      assert keys(root) == ["unit:H:dev1:lagrange-answer@x.service"]
+      assert [%{addressee: "orchestrator"}] = Inbox.rows(root)
+
+      Agent.update(table, &%{&1 | "H" => %{"dev1" => []}})
+      HostFaults.tick(root, opts)
+      assert keys(root) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S1"
+    test "a closed fault does not open again within one hour", %{dir: dir} do
+      root = repo!(dir, %{})
+      table = table!(%{"H" => %{"dev1" => ["a.service"]}})
+      now = DateTime.utc_now()
+      opts = [fleet: [host("H")], units: units(table), now: now]
+
+      HostFaults.tick(root, opts)
+      Agent.update(table, &%{&1 | "H" => %{"dev1" => []}})
+      HostFaults.tick(root, opts)
+      Agent.update(table, &%{&1 | "H" => %{"dev1" => ["a.service"]}})
+      HostFaults.tick(root, opts)
+      assert keys(root) == []
+
+      HostFaults.tick(root, Keyword.put(opts, :now, DateTime.add(now, 3700)))
+      assert keys(root) == ["unit:H:dev1:a.service"]
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S2"
+    test "an ignored unit and an unreachable host", %{dir: dir} do
+      root = repo!(dir, %{})
+      table = table!(%{"H" => %{"dev1" => ["docker.service"]}, "K" => :unreachable})
+
+      HostFaults.tick(root,
+        fleet: [host("H", ignore: ["docker.service"]), host("K")],
+        units: units(table)
+      )
+
+      assert keys(root) == ["host_unreachable:K"]
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S2"
+    test "an unreachable host keeps the unit items it had", %{dir: dir} do
+      root = repo!(dir, %{})
+      table = table!(%{"K" => %{"dev1" => ["a.service"]}})
+      opts = [fleet: [host("K")], units: units(table)]
+      HostFaults.tick(root, opts)
+      Agent.update(table, &%{&1 | "K" => :unreachable})
+      HostFaults.tick(root, opts)
+      assert keys(root) == ["host_unreachable:K", "unit:K:dev1:a.service"]
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S3"
+    test "a queue with no lander is named; a live lander is not", %{dir: dir} do
+      root = repo!(dir, %{})
+      now = DateTime.utc_now()
+      old = %{"branch" => "lane/x", "queued" => DateTime.to_iso8601(DateTime.add(now, -3000))}
+      limits = %{settle_s: 300, max_wait_s: 1200}
+      base = [fleet: [], now: now, land_limits: limits]
+
+      HostFaults.tick(root, [{:land, fn _ -> %{lander: %{"pid" => "1"}, queue: [old]} end} | base])
+
+      assert keys(root) == []
+
+      HostFaults.tick(root, [{:land, fn _ -> %{lander: nil, queue: [old]} end} | base])
+      assert [%{key: key, reason: reason}] = Inbox.rows(root)
+      assert key == "lander:#{Path.basename(root)}"
+      assert reason =~ "lane/x" and reason =~ "3000"
+
+      HostFaults.tick(root, [{:land, fn _ -> %{lander: nil, queue: []} end} | base])
+      assert keys(root) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S4"
+    test "a recorded check-host run that ended is named once", %{dir: dir} do
+      root = repo!(dir, %{})
+
+      Ash.create!(
+        LedgerEntry,
+        %{
+          repo_root: root,
+          kind: "lane",
+          key: "x",
+          state: "running",
+          text: "x",
+          person: "p",
+          data: %{"gate_run" => "R"}
+        },
+        action: :write
+      )
+
+      opts = [fleet: [], gate_status: fn _repo, "R" -> {:ended, 0, "2"} end]
+      HostFaults.tick(root, opts)
+      HostFaults.tick(root, opts)
+      assert keys(root) == ["gate:R"]
+      assert [%{reason: reason}] = Inbox.rows(root)
+      assert reason =~ "exit 0" and reason =~ "seat 2"
+
+      Ash.update!(hd(Inbox.rows(root)), %{}, action: :close)
+      HostFaults.tick(root, opts)
+      assert keys(root) == []
+    end
+
+    @tag scenario: "coding-loop/FR-1620/S4"
+    test "a run still going opens nothing", %{dir: dir} do
+      root = repo!(dir, %{})
+
+      Ash.create!(
+        LedgerEntry,
+        %{
+          repo_root: root,
+          kind: "lane",
+          key: "x",
+          state: "running",
+          text: "x",
+          person: "p",
+          data: %{"gate_run" => "R"}
+        },
+        action: :write
+      )
+
+      HostFaults.tick(root, fleet: [], gate_status: fn _, _ -> :running end)
+      assert keys(root) == []
     end
   end
 end
