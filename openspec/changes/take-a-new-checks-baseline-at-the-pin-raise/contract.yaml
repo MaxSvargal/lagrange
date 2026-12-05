@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: platform/FR-347/S1
+    test: test/mix/tasks/lagrange_upgrade_baseline_test.exs
+    app: lagrange_gen
+  - id: platform/FR-347/S2
+    test: test/mix/tasks/lagrange_upgrade_baseline_test.exs
+    app: lagrange_gen
+  - id: platform/FR-347/S3
+    test: test/mix/tasks/lagrange_upgrade_baseline_test.exs
+    app: lagrange_gen
+  - id: platform/FR-348/S1
+    test: test/gatehouse/copies_baseline_raise_test.exs
+    app: gatehouse
+  - id: platform/FR-348/S2
+    test: test/gatehouse/copies_baseline_raise_test.exs
+    app: gatehouse
+  - id: platform/FR-348/S3
+    test: test/gatehouse/copies_baseline_raise_test.exs
+    app: gatehouse

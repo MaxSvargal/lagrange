@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-17
 status: approved
 level: process
-depends_on: []
+depends_on: [run-the-products-suites-in-the-canary]
 blast_radius: contained
 autonomy: attended
 stream: gates

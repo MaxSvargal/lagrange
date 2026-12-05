@@ -366,17 +366,36 @@ defmodule Lagrange.Hosting.Lifecycle do
   end
 
   defp start_or_launch(mechanism, sandbox) do
-    with {:error, _reason} = error <- ExSandbox.start(mechanism, sandbox) do
+    with {:error, _reason} = error <- start(mechanism, sandbox) do
       case ExSandbox.status(mechanism, sandbox) do
         {:ok, :absent} ->
           with {:ok, provisioned} <- ExSandbox.provision(mechanism, sandbox),
-               do: ExSandbox.start(mechanism, provisioned)
+               do: start(mechanism, provisioned)
 
         _known ->
           error
       end
     end
   end
+
+  defp start(mechanism, sandbox, tries \\ 3) do
+    case ExSandbox.start(mechanism, sandbox) do
+      {:error, reason} = error ->
+        if tries > 1 and port_taken?(reason),
+          do: start(mechanism, sandbox, tries - 1),
+          else: error
+
+      started ->
+        started
+    end
+  end
+
+  @doc false
+  @spec port_taken?(term()) :: boolean()
+  def port_taken?({:docker_error, _status, output}) when is_binary(output),
+    do: output =~ "address already in use"
+
+  def port_taken?(_reason), do: false
 
   defp put_address(context, address) when is_map(context) and not is_struct(context),
     do: Map.put(context, :address, address)

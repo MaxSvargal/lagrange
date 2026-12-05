@@ -13,13 +13,16 @@ defmodule Lagrange.Loop.PassingStartTest do
   end
 
   @tag scenario: "coding-loop/FR-289/S1"
-  test "a passing start check is named in the first prompt", %{dir: dir} do
-    root = repo!(dir, %{"c" => planned()})
-    {{:ok, :converged, _}, script} = run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}])
+  test "a task on a tree whose check passed is told so", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One", "1.2 Two"])}})
 
-    [first] = ScriptedAgent.requests(script)
-    assert first.prompt =~ @passes
-    assert first.prompt =~ "name what is still missing"
+    {{:ok, :converged, _}, script} =
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
+
+    [first, second] = ScriptedAgent.requests(script)
+    refute first.prompt =~ @passes
+    assert second.prompt =~ @passes
+    assert second.prompt =~ "name what is still missing"
   end
 
   test "a failing start check is not called passing", %{dir: dir} do

@@ -71,7 +71,9 @@ defmodule Gatehouse.EnvClass do
   `{:env, class, status}` when it failed with the same class, and the
   rerun's status otherwise. Each rerun's row goes to `record:` (default
   the stream of `root:`), with `step:` and `slice:`; `loaded:` as in
-  `classify/2`.
+  `classify/2`. A `{:fails_alone, status, tests}` unit is rerun only when
+  every failure in `log`, its alone reruns' log, has a class, and keeps
+  that status unless the rerun passed or failed with the same class.
   """
   @spec retry(term(), String.t(), (-> {integer(), String.t()}), keyword()) ::
           term() | {:env, class(), integer()}
@@ -94,7 +96,28 @@ defmodule Gatehouse.EnvClass do
     end
   end
 
+  def retry({:fails_alone, red, _tests} = status, log, rerun, opts) do
+    if all_classed?(log, opts) do
+      case retry(red, log, rerun, opts) do
+        0 -> 0
+        {:env, _class, _status} = env -> env
+        _ -> status
+      end
+    else
+      status
+    end
+  end
+
   def retry(status, _log, _rerun, _opts), do: status
+
+  defp all_classed?(log, opts) do
+    opts = Keyword.delete(opts, :status)
+
+    case log |> String.split(~r/^\s*\d+\) /m) |> tl() do
+      [] -> false
+      failures -> Enum.all?(failures, &classify(&1, opts))
+    end
+  end
 
   defp rerun_status(_class, {0, _log}, _opts), do: 0
 

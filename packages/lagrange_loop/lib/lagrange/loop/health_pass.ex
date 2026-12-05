@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.HealthPass do
   (`coding-loop/FR-1659`) and the agent-waste findings
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`) and the deployed Lagrange commits that
-  lag green (`coding-loop/FR-1915`). Each finding is one `alert` item for the orchestrator
+  lag green (`coding-loop/FR-1915`), and a green that stays behind main or two red
+  nightly proofs in a row (`coding-loop/FR-1648`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -16,8 +17,18 @@ defmodule Lagrange.Loop.HealthPass do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{AccountState, Causes, Config, Inbox, Invariants, Sessions, Waste}
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Idle, Slo, Trainq, Units}
+  alias Lagrange.Loop.{
+    AccountState,
+    AskStream,
+    Causes,
+    Config,
+    Inbox,
+    Invariants,
+    Sessions,
+    Waste
+  }
+
+  alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Green, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
 
@@ -37,7 +48,9 @@ defmodule Lagrange.Loop.HealthPass do
     disk_free_percent: 10,
     delivery_lag_hours: 2,
     killall_units: 10,
-    gate_env_day: 3
+    gate_env_day: 3,
+    green_age_hours: 24,
+    green_reds: 2
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -161,7 +174,9 @@ defmodule Lagrange.Loop.HealthPass do
   a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:gate_env` (the gates' environment class stream,
-  `nil` for none, `testing/FR-1615`), `:source` (the host's source record), `:now` and
+  `nil` for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
+  `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict stream, default
+  `AskStream.path/0`, `nil` for none), `:source` (the host's source record), `:now` and
   `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
@@ -184,6 +199,8 @@ defmodule Lagrange.Loop.HealthPass do
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       GateEnv.findings(opts[:gate_env], now, limits) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
+      Green.behind(opts[:mirrors] || [], now, limits) ++
+      Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
       heartbeat(opts[:heartbeat], now)
   end
 

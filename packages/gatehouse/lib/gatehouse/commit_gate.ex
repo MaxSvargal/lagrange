@@ -8,13 +8,15 @@ defmodule Gatehouse.CommitGate do
   is the tree, and otherwise in a shadow worktree checked out at the tree,
   so an unstaged or untracked edit never reaches the verdict. With `ci:
   [first: true]` a check host judges the tree before any step runs here
-  (`testing/FR-1456`). The run
+  (`testing/FR-1456`). The orchestrator's tree that changes only loop state
+  (`Gatehouse.LoopState`) runs no step unless `gates: [loop_state_commits:
+  :full]` (`coding-loop/FR-791`). The run
   appends its verdict, red included, to `Gatehouse.Verdicts`; an
   `environment` end records none and exits 75.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Config, Gates, Result, Verdicts}
+  alias Gatehouse.{Config, Gates, LoopState, Result, Verdicts}
   alias Gatehouse.HeavyRun.Remote
 
   @tempfail 75
@@ -44,10 +46,44 @@ defmodule Gatehouse.CommitGate do
       nil ->
         cond do
           Gatehouse.Config.env(@shadow_env) -> in_shadow(root, tree, config, opts)
+          loop_state(root, tree, config) == :ok -> :ok
           on_check_host(root, tree, config) == :ok -> :ok
           true -> here(root, tree, config, opts)
         end
     end
+  end
+
+  # `coding-loop/FR-791`: the orchestrator's tree that changes only loop
+  # state runs no product step.
+  defp loop_state(root, tree, config) do
+    with "orchestrator" <- Config.env("GATEHOUSE_ACTOR"),
+         false <- full_on_loop_state?(config),
+         {:ok, changes} <- LoopState.only?(root, "HEAD^{tree}", tree) do
+      reason = "loop state only: " <> LoopState.describe(changes)
+      Verdicts.record(root, %{tree: tree, gate: "precommit", status: "ok", reason: reason})
+
+      Mix.shell().info(
+        "precommit: loop state only (#{LoopState.describe(changes)}); no product step runs"
+      )
+    else
+      {:error, finding} ->
+        Verdicts.record(root, %{
+          tree: tree,
+          gate: "precommit",
+          status: "failed",
+          failed: [%{step: "loop_state", finding: finding}]
+        })
+
+        Mix.raise("precommit: " <> finding)
+
+      _ ->
+        :full
+    end
+  end
+
+  defp full_on_loop_state?(config) do
+    gates = Keyword.get(config, :gates)
+    Keyword.keyword?(gates) and Keyword.get(gates, :loop_state_commits) == :full
   end
 
   # `ci: [first: true]` (`testing/FR-1456`): the tree, as a commit on HEAD,

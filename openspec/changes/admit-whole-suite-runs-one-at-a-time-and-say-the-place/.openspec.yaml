@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-24
 status: approved
 level: process
-depends_on: [let-an-attached-heavy-gate-wait-in-the-heavy-queue, queue-a-detached-lane-gate-run-instead-of-refusing-it, admit-every-heavy-ticket-on-the-recorded-seat-count, scale-test-waits-by-the-host-load]
+depends_on: [let-an-attached-heavy-gate-wait-in-the-heavy-queue, queue-a-detached-lane-gate-run-instead-of-refusing-it, admit-every-heavy-ticket-on-the-recorded-seat-count, scale-test-waits-by-the-host-load, admit-every-gate-run-through-one-seat]
 blast_radius: coupled
 autonomy: attended
 stream: gates

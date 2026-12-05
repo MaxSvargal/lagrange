@@ -216,7 +216,8 @@ defmodule LagrangeHost.Molecule do
   Runs `name` and returns `:ok` or `{:error, step, output}`. `opts`: `:runner` (default
   `System.cmd/3`), `:state` (where the ssh key lives), `:port` (default: one Docker picks),
   `:image_dir` (default: `LagrangeHost.Molecule.Image.dir/0`).
-  Each run has a container of its own and removes only that one (`deployment/FR-098/S4`).
+  Each run has a container of its own and removes only that one (`deployment/FR-098/S4`); a port
+  Docker picked that another socket holds is given up for a new pick, up to three tries.
   A real run waits its turn on the machine, where Gatehouse is loaded (`testing/FR-935`).
   """
   @spec run(LagrangeHost.config(), Path.t(), String.t(), keyword()) ::
@@ -249,8 +250,7 @@ defmodule LagrangeHost.Molecule do
     try do
       with :ok <- step(runner, "key", "ssh-keygen", keygen(key), key, state),
            {:ok, image} <- image(runner, opts, key, Path.join([project, "molecule", name])),
-           :ok <-
-             step(runner, "container", "docker", container(container, opts[:port], image), [], []),
+           :ok <- start(runner, container, opts[:port], image),
            {:ok, port} <- port(runner, container, opts[:port]),
            :ok <- wait(runner, key, port),
            :ok <- collections(runner, config, root, project),
@@ -304,6 +304,23 @@ defmodule LagrangeHost.Molecule do
       {:ok, %{"smoke" => true}},
       YamlElixir.read_from_file(Path.join(scenario, "molecule.yml"))
     )
+  end
+
+  # ⚠️ A rootless engine picks the port blind to the host's sockets and to other accounts'
+  # engines, so the pick can be taken; the engine picks another on the next run.
+  defp start(runner, container, port, image, tries \\ 3) do
+    case step(runner, "container", "docker", container(container, port, image), [], []) do
+      {:error, _, out} = error when is_nil(port) and tries > 1 ->
+        if out =~ "address already in use" do
+          runner.("docker", ["rm", "-f", "-v", container], stderr_to_stdout: true)
+          start(runner, container, port, image, tries - 1)
+        else
+          error
+        end
+
+      result ->
+        result
+    end
   end
 
   defp port(_runner, _container, port) when is_integer(port), do: {:ok, port}

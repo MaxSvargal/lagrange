@@ -2,6 +2,6 @@ schema: axonn
 created: 2026-10-31
 status: approved
 level: platform
-depends_on: []
+depends_on: [run-map-items-as-async-jobs]
 blast_radius: critical
 autonomy: attended

@@ -7,4 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: gates
 origin: agent
-priority: 14
+priority: 1

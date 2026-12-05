@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.RunnerNotPlacedTest do
       loop = loop!(result)
       assert [event] = events(loop, "worktree_failed")
       assert event.data["reason"] != ""
+      assert event.data["environment"] == "placement"
     end
   end
 end

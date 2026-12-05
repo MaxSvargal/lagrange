@@ -1,0 +1,55 @@
+# protects: coding-loop/FR-2026 the snapshot a task gate runs in owns its deps, so precommit's deps_own step passes there
+defmodule Lagrange.Loop.TaskGateSnapshotTest do
+  use ExUnit.Case, async: true
+
+  alias Lagrange.Loop.TaskGate
+
+  @moduletag :tmp_dir
+
+  setup %{tmp_dir: dir} do
+    root = Path.join(dir, "wt")
+    File.mkdir_p!(root)
+    git!(root, ["init", "-q", "-b", "main"])
+    write!(root, ".gitignore", "/deps/\n/_build/\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"])
+    write!(root, "deps/dep_a/mix.exs", "a\n")
+    {:ok, root: root, sha: String.trim(git!(root, ["rev-parse", "HEAD"]))}
+  end
+
+  @tag subject: "Lagrange.Loop.TaskGate.snapshot/2"
+  test "the snapshot holds its own copy of the worktree's deps, not a link", %{
+    root: root,
+    sha: sha
+  } do
+    snap = TaskGate.snapshot(root, sha)
+
+    assert {:ok, %{type: :directory}} = File.lstat(Path.join(snap, "deps"))
+    assert File.read!(Path.join(snap, "deps/dep_a/mix.exs")) == "a\n"
+    assert Gatehouse.DepsOwn.findings(snap) == []
+  end
+
+  @tag subject: "Lagrange.Loop.TaskGate.snapshot/2"
+  test "a reused snapshot takes the worktree's deps again and drops a link left by an older loop",
+       %{root: root, sha: sha} do
+    snap = TaskGate.snapshot(root, sha)
+    File.rm_rf!(Path.join(snap, "deps"))
+    File.ln_s!(Path.join(root, "deps"), Path.join(snap, "deps"))
+    write!(root, "deps/dep_b/mix.exs", "b\n")
+
+    assert ^snap = TaskGate.snapshot(root, sha)
+    assert {:ok, %{type: :directory}} = File.lstat(Path.join(snap, "deps"))
+    assert File.read!(Path.join(snap, "deps/dep_b/mix.exs")) == "b\n"
+  end
+
+  defp write!(root, path, body) do
+    file = Path.join(root, path)
+    File.mkdir_p!(Path.dirname(file))
+    File.write!(file, body)
+  end
+
+  defp git!(dir, args) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    out
+  end
+end

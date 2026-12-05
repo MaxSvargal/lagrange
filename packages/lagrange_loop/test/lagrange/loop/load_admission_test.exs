@@ -1,8 +1,7 @@
 defmodule Lagrange.Loop.LoadAdmissionTest do
-  # protects: a new turn starts only while the servers have room: this
-  # machine's load under its cores with no swap growth, and the check seats
-  # under 90% busy; status names what holds the turn, the turn starts once
-  # there is room, and a seat that does not answer holds nothing.
+  # protects: a new turn waits only on swap growth on this machine; neither the
+  # load the checks make nor busy check seats hold it; status names what holds
+  # the turn, and the turn starts once the swap stops growing.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Accounts, HostProfile, Room, Status}
@@ -39,7 +38,7 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
     {agent, reader}
   end
 
-  defp start(profile, dir, reader, ci) do
+  defp start(profile, dir, reader) do
     test = self()
 
     Task.async(fn ->
@@ -55,7 +54,6 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
         limit_wait: 60,
         notify: fn _ -> :ok end,
         load_reader: reader,
-        ci_reader: fn -> Agent.get(ci, & &1) end,
         sleep: fn _ ->
           receive do
             :tick -> :ok
@@ -63,11 +61,6 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
         end
       )
     end)
-  end
-
-  defp ci!(reports) do
-    {:ok, agent} = Agent.start_link(fn -> reports end)
-    agent
   end
 
   defp wake(turn), do: send(turn.pid, :tick)
@@ -81,33 +74,32 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
   @idle %{load: 1.0, cores: 4, steal: 0.0, swapped: 0}
 
   @tag scenario: "coding-loop/FR-1922/S1"
-  test "an overloaded machine stops starts, with no turn running too", %{dir: dir} do
+  test "a machine loaded over its cores still starts a turn", %{dir: dir} do
     profile = profile!(dir)
     {_agent, reader} = reading!(%{@idle | load: 5.0})
 
-    turn = start(profile, dir, reader, ci!([]))
-    waited_two_reads(turn)
-
-    refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: load 5 over 4 cores"
-    Task.shutdown(turn, :brutal_kill)
-  end
-
-  @tag scenario: "coding-loop/FR-412/S2"
-  test "the turn starts when the load falls", %{dir: dir} do
-    profile = profile!(dir)
-    {agent, reader} = reading!(%{@idle | load: 9.5})
-
-    turn = start(profile, dir, reader, ci!([]))
-    waited_two_reads(turn)
-    refute_received :turn_started
-
-    Agent.update(agent, &%{&1 | load: 3.0})
-    wake(turn)
+    turn = start(profile, dir, reader)
 
     assert_receive :turn_started, 5_000
     assert {:ok, _} = Task.await(turn, 5_000)
     refute Status.report(dir) =~ "waiting: load"
+  end
+
+  @tag scenario: "coding-loop/FR-412/S2"
+  test "the turn starts when the swap stops growing, whatever the load", %{dir: dir} do
+    profile = profile!(dir)
+    {agent, reader} = reading!(%{@idle | load: 9.5, swapped: 3})
+
+    turn = start(profile, dir, reader)
+    waited_two_reads(turn)
+    refute_received :turn_started
+
+    Agent.update(agent, &%{&1 | swapped: 0})
+    wake(turn)
+
+    assert_receive :turn_started, 5_000
+    assert {:ok, _} = Task.await(turn, 5_000)
+    refute Status.report(dir) =~ "pages swapped out"
   end
 
   @tag scenario: "coding-loop/FR-1922/S1"
@@ -115,7 +107,7 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
     profile = profile!(dir)
     {agent, reader} = reading!(%{@idle | swapped: 12})
 
-    turn = start(profile, dir, reader, ci!([]))
+    turn = start(profile, dir, reader)
     waited_two_reads(turn)
 
     refute_received :turn_started
@@ -128,46 +120,11 @@ defmodule Lagrange.Loop.LoadAdmissionTest do
   end
 
   @tag scenario: "coding-loop/FR-1922/S2"
-  test "check seats at 90% busy stop starts until they fall under it", %{dir: dir} do
-    profile = profile!(dir)
-    {_agent, reader} = reading!(@idle)
-    ci = ci!([%{"seat" => "ci-a", "cpus" => 64, "load" => 58.0}])
+  test "the room asks no check seat and reads no load" do
+    assert Room.check(load_reader: fn -> @idle end) == :ok
+    assert Room.check(load_reader: fn -> %{@idle | load: 64.0, steal: 0.0} end) == :ok
 
-    turn = start(profile, dir, reader, ci)
-    waited_two_reads(turn)
-
-    refute_received :turn_started
-    assert Status.report(dir) =~ "waiting: checks 91% busy on ci-a (load 58 of 64 CPUs)"
-
-    Agent.update(ci, fn _ -> [%{"seat" => "ci-a", "cpus" => 64, "load" => 40.0}] end)
-    wake(turn)
-
-    assert_receive :turn_started, 5_000
-    assert {:ok, _} = Task.await(turn, 5_000)
-  end
-
-  @tag scenario: "coding-loop/FR-1922/S2"
-  test "a seat that does not answer holds nothing" do
-    assert Room.check(load_reader: fn -> @idle end, ci_reader: fn -> [] end) == :ok
-
-    assert Room.check(
-             load_reader: fn -> @idle end,
-             ci_reader: fn -> [%{"seat" => "ci-a", "cpus" => 64, "load" => 57.0}] end
-           ) == :ok
-  end
-
-  @tag scenario: "coding-loop/FR-1922/S1"
-  test "the machine's load is net of stolen time" do
-    assert {:wait, "waiting: load 4.2 over 4 cores"} =
-             Room.check(
-               load_reader: fn -> %{@idle | load: 6.0, steal: 0.3} end,
-               ci_reader: fn -> [] end
-             )
-
-    assert Room.check(
-             load_reader: fn -> %{@idle | load: 6.0, steal: 0.5} end,
-             ci_reader: fn -> [] end
-           ) ==
-             :ok
+    assert {:wait, "waiting: 2 pages swapped out in 1 s"} =
+             Room.check(load_reader: fn -> %{@idle | load: 0.5, swapped: 2} end)
   end
 end

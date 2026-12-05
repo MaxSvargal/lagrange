@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-23
 status: approved
 level: process
-depends_on: [retry-a-run-parked-on-a-machine-fault]
+depends_on: [retry-a-run-parked-on-a-machine-fault, name-only-the-failed-steps-to-a-coder]
 blast_radius: coupled
 autonomy: attended
 stream: loop

@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.HostProfile do
   The host profile (`coding-loop/FR-140`): the only values that may differ
   between two hosts running one product's loop, read from the file
   `LAGRANGE_LOOP_HOST` names, else `$XDG_CONFIG_HOME/lagrange/loop_host.exs`.
-  A missing file gives every default; any other key refuses. A `docker_host`
+  A missing file gives every default; a key of the `loop:` settings refuses,
+  and a key this loop knows neither way is ignored with a warning
+  (`coding-loop/FR-2038`). A `docker_host`
   is the account's own container engine socket and reaches every process the
   loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
   CLI accounts every loop reading the profile spreads its turns over
@@ -70,7 +72,7 @@ defmodule Lagrange.Loop.HostProfile do
   @cgroup "/sys/fs/cgroup"
   @answers 4
 
-  defstruct [:file, :path, :checkout, given: %{}] ++ @keys
+  defstruct [:file, :path, :checkout, given: %{}, ignored: []] ++ @keys
 
   @type t :: %__MODULE__{}
 
@@ -368,6 +370,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   def current_pool(%__MODULE__{file: file} = profile) do
     with {:ok, terms} when is_list(terms) <- read(file),
+         {:ok, terms, _ignored} <- closed(terms, file),
          {:ok, given} <- values(terms, file),
          %{} = pool <- pool(%{profile | slots: given[:slots], lanes: given[:lanes]}) do
       pool
@@ -406,6 +409,7 @@ defmodule Lagrange.Loop.HostProfile do
       "verify_host" => profile.verify_host,
       "accounts" => Enum.map(profile.accounts, & &1.name),
       "supplied" => profile.given |> Map.keys() |> Enum.map(&Atom.to_string/1) |> Enum.sort(),
+      "ignored" => Enum.map(profile.ignored, &Atom.to_string/1),
       "budgets" =>
         Map.new(budgets(profile, config), fn {key, b} ->
           {Atom.to_string(key),
@@ -445,7 +449,14 @@ defmodule Lagrange.Loop.HostProfile do
         do: [],
         else: ["  accounts: #{Enum.map_join(profile.accounts, ", ", & &1.name)} (profile)"]
 
-    [head | values ++ accounts ++ budgets]
+    ignored =
+      if profile.ignored == [],
+        do: [],
+        else: [
+          "  ignored: #{Enum.map_join(profile.ignored, ", ", &"`#{&1}`")} (unknown to this loop)"
+        ]
+
+    [head | values ++ accounts ++ budgets ++ ignored]
   end
 
   defp shown(nil), do: "none"
@@ -485,8 +496,15 @@ defmodule Lagrange.Loop.HostProfile do
     file = if terms == :none, do: nil, else: path
     terms = if terms == :none, do: [], else: terms
 
-    with :ok <- closed(terms, path),
+    with {:ok, terms, ignored} <- closed(terms, path),
          {:ok, supplied} <- values(terms, path) do
+      for key <- ignored do
+        Logger.warning(
+          "the host profile #{path} holds `#{key}`, which this loop does not know; " <>
+            "the key is ignored"
+        )
+      end
+
       defaults = %{
         name: hostname(),
         root: Path.join(Path.dirname(checkout), "_loop"),
@@ -520,16 +538,19 @@ defmodule Lagrange.Loop.HostProfile do
            file: file,
            path: path,
            checkout: checkout,
-           given: supplied
+           given: supplied,
+           ignored: ignored
          })
        )}
     end
   end
 
   defp closed(terms, path) do
-    case Keyword.keys(terms) -- @keys do
+    unknown = Enum.uniq(Keyword.keys(terms) -- @keys)
+
+    case Enum.filter(unknown, &(&1 in Lagrange.Loop.Config.keys())) do
       [] ->
-        :ok
+        {:ok, Keyword.drop(terms, unknown), unknown}
 
       [key | _] ->
         {:error,

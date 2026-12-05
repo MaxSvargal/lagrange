@@ -231,6 +231,23 @@ defmodule Lagrange.Loop.CoderPromptTest do
     refute system =~ "set `blocked` to that blocker"
   end
 
+  test "the system prompt names each source rule coders break, each with its fix" do
+    system = Lagrange.Loop.Prompt.system()
+    assert system =~ "The gate's `source_rules` step refuses these rules in what you add"
+
+    rows = Regex.scan(~r/^- ((?:`\w+`(?:, )?)+): (\S.*)$/m, system, capture: :all_but_first)
+
+    named =
+      for [names, _fix] <- rows,
+          [name] <- Regex.scan(~r/`(\w+)`/, names, capture: :all_but_first),
+          do: name
+
+    assert named ==
+             ~w(sleep polls sync_no_reason sandbox async_modules_alone async_commit new_exports read_then_filter raw_ecto)
+
+    assert Enum.all?(rows, fn [_names, fix] -> String.length(fix) in 20..160 end)
+  end
+
   @tag scenario: "coding-loop/FR-777/S2"
   test "the blocker text keeps the three tagged blocks and the gate words out" do
     system = Lagrange.Loop.Prompt.system()

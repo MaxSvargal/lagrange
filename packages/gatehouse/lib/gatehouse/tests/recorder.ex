@@ -5,7 +5,10 @@ defmodule Gatehouse.Tests.Recorder do
   `mix gatehouse.lanes --full` write: the store, each test file's key computed before the run,
   and the directory misses go to.
 
-  A file is recorded when the suite finished, at least one of its tests passed and none failed.
+  A file is recorded once every test module it defines has finished, at least one of its tests
+  passed and none failed, a second after its last module ended, so a run that is stopped or
+  killed later keeps the passes of the files it finished; the end of the suite records the
+  rest, and a file that fails after its pass was recorded loses it (`testing/FR-2045`).
   A file holding `machine_global` and plain tests passes in two lanes, each excluding the other's
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
@@ -60,6 +63,11 @@ defmodule Gatehouse.Tests.Recorder do
        loads: %{},
        tests: %{},
        failed: %{},
+       finished: MapSet.new(),
+       pending: %{},
+       flushing?: false,
+       recorded: MapSet.new(),
+       env: nil,
        interrupted?: false
      }}
   end
@@ -85,13 +93,16 @@ defmodule Gatehouse.Tests.Recorder do
         acc
       ) do
     {started, acc} = pop_in(acc.started[name])
-    acc = time(acc, file, started)
+    acc = acc |> time(file, started) |> Map.update!(:finished, &MapSet.put(&1, name))
 
-    case {state, tests} do
-      {{:failed, _}, _} -> {:noreply, note(acc, file, :failed, false)}
-      {nil, []} -> {:noreply, note(acc, file, :skipped, false)}
-      _ -> {:noreply, acc}
-    end
+    acc =
+      case {state, tests} do
+        {{:failed, _}, _} -> note(acc, file, :failed, false)
+        {nil, []} -> note(acc, file, :skipped, false)
+        _ -> acc
+      end
+
+    {:noreply, pend(acc, file)}
   end
 
   def handle_cast({:sigquit, _}, acc), do: {:noreply, %{acc | interrupted?: true}}
@@ -102,6 +113,82 @@ defmodule Gatehouse.Tests.Recorder do
   end
 
   def handle_cast(_event, acc), do: {:noreply, acc}
+
+  @settle_ms 1_000
+
+  @impl GenServer
+  def handle_info(:flush, acc) do
+    now = System.monotonic_time(:millisecond)
+    {due, waiting} = Map.split_with(acc.pending, fn {_file, at} -> now - at >= @settle_ms end)
+    acc = %{acc | pending: waiting, flushing?: false}
+    modules = if due == %{}, do: %{}, else: loaded_modules()
+
+    acc =
+      Enum.reduce(Map.keys(due), acc, fn file, acc ->
+        if done?(file, Map.get(modules, file, []), acc.finished),
+          do: record_now(acc, file),
+          else: acc
+      end)
+
+    {:noreply, schedule(acc)}
+  end
+
+  def handle_info(_message, acc), do: {:noreply, acc}
+
+  defp pend(acc, nil), do: acc
+
+  defp pend(acc, file) do
+    schedule(put_in(acc.pending[Path.expand(file)], System.monotonic_time(:millisecond)))
+  end
+
+  defp schedule(%{flushing?: false, pending: pending} = acc) when pending != %{} do
+    Process.send_after(self(), :flush, @settle_ms)
+    %{acc | flushing?: true}
+  end
+
+  defp schedule(acc), do: acc
+
+  # Every loaded module by the file that defines it.
+  defp loaded_modules do
+    for {module, _} <- :code.all_loaded(),
+        source = module.module_info(:compile)[:source],
+        reduce: %{} do
+      acc -> Map.update(acc, Path.expand(to_string(source)), [module], &[module | &1])
+    end
+  end
+
+  # A file is done once every module it defines is loaded (a file still compiling may have run
+  # its first module only) and every test module among them has finished.
+  defp done?(file, modules, finished) do
+    defined =
+      case File.read(file) do
+        {:ok, source} -> length(Regex.scan(~r/^\s*defmodule\s/m, source))
+        {:error, _} -> 0
+      end
+
+    length(modules) >= defined and
+      modules
+      |> Enum.filter(&function_exported?(&1, :__ex_unit__, 0))
+      |> Enum.all?(&MapSet.member?(finished, &1))
+  end
+
+  defp record_now(%{run: run} = acc, file) do
+    entry = acc.files[file]
+    key = run.keys[file]
+
+    cond do
+      !(entry && key && entry.failed == 0 && entry.passed > 0) ->
+        acc
+
+      Gatehouse.Tests.Store.passed?(run.store, key) ->
+        acc
+
+      true ->
+        env = acc.env || Gatehouse.Tests.HostEnvironment.capture(run.root)
+        record_pass(run, file, key, entry, env)
+        %{acc | env: env, recorded: MapSet.put(acc.recorded, file)}
+    end
+  end
 
   defp outcome(nil), do: :passed
   defp outcome({:failed, _}), do: :failed
@@ -168,6 +255,7 @@ defmodule Gatehouse.Tests.Recorder do
   end
 
   defp finish(%{run: run, files: files} = acc) do
+    forget_failed(run, files, acc.recorded)
     record_times(run, files, acc, acc.tests)
     record_failures(run.store, run.root, files)
 
@@ -180,6 +268,15 @@ defmodule Gatehouse.Tests.Recorder do
     record_flakes(run, missed, acc.failed)
     record_runs(run, acc.tests)
     record_passes(run, files)
+  end
+
+  defp forget_failed(run, files, recorded) do
+    for file <- recorded, entry = files[file], entry.failed > 0, key = run.keys[file] do
+      Gatehouse.Tests.Store.forget(run.store, key)
+
+      for part <- entry.failed_parts,
+          do: Gatehouse.Tests.Store.forget(run.store, "#{key}.#{part}")
+    end
   end
 
   defp record_runs(run, tests) do
@@ -248,11 +345,7 @@ defmodule Gatehouse.Tests.Recorder do
         entry.failed == 0,
         entry.passed > 0,
         key = run.keys[file] do
-      Gatehouse.Tests.Store.record_environment(store, Path.relative_to(file, run.root), env)
-
-      if MapSet.equal?(entry.parts, entry.passed_parts),
-        do: Gatehouse.Tests.Store.record(store, key),
-        else: record_parts(store, key, entry)
+      record_pass(run, file, key, entry, env)
     end
 
     for {file, entry} <- files,
@@ -277,6 +370,14 @@ defmodule Gatehouse.Tests.Recorder do
       for part <- MapSet.difference(entry.passed_parts, entry.failed_parts),
           do: Gatehouse.Tests.Store.clear_failure(store, path, part)
     end
+  end
+
+  defp record_pass(run, file, key, entry, env) do
+    Gatehouse.Tests.Store.record_environment(run.store, Path.relative_to(file, run.root), env)
+
+    if MapSet.equal?(entry.parts, entry.passed_parts),
+      do: Gatehouse.Tests.Store.record(run.store, key),
+      else: record_parts(run.store, key, entry)
   end
 
   defp record_parts(store, key, entry) do

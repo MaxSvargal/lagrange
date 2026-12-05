@@ -27,6 +27,7 @@ defmodule Lagrange.Loop.Gate do
   @tail 20
   @ansi ~r/\e\[[0-9;]*m/
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
+  @skipped ~r/^\s+([\w.-]+)\s+(?:skipped, |not run: )/m
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
@@ -109,7 +110,8 @@ defmodule Lagrange.Loop.Gate do
   and nothing runs here instead. `:log_dir` and `:run` place the output
   file (`coding-loop/FR-263`), local or remote. A local run with `:scope`
   (`{systemd_run, unit}`) runs as the user scope unit `unit` in the run
-  slice (`deployment/FR-349`), out of the caller's own unit. A local run of a
+  slice (`deployment/FR-349`), out of the caller's own unit; `{systemd_run, unit,
+  slice}` runs it in `slice`. A local run of a
   gate `loop: [read_only:]` names (`:read_only` replaces the list) that finds
   the build lock held runs on a private build (`coding-loop/FR-450`,
   `Lagrange.Loop.PrivateBuild`). A local run first checks the worktree is
@@ -604,6 +606,11 @@ defmodule Lagrange.Loop.Gate do
       ["--slice=" <> Lagrange.Loop.Limits.slice(), "--unit=" <> unit, "--" | argv]
   end
 
+  defp scoped(argv, nil, {systemd_run, unit, slice}) when is_binary(systemd_run) do
+    [systemd_run, "--user", "--scope", "--quiet", "--collect"] ++
+      ["--slice=" <> slice, "--unit=" <> unit, "--" | argv]
+  end
+
   defp scoped(argv, _host, _scope), do: argv
 
   @doc "The remote shell line that runs `argv` in `dir` under `env`."
@@ -770,9 +777,13 @@ defmodule Lagrange.Loop.Gate do
 
     names = findings |> Enum.map(& &1.step) |> Enum.uniq()
 
+    skipped =
+      for [name] <- Regex.scan(@skipped, String.replace(out, @ansi, ""), capture: :all_but_first),
+          do: name
+
     check = %{
       passed: status == 0 and names == [],
-      gaming: Enum.any?(names, &(&1 in @gaming)),
+      gaming: Enum.any?(names, &(&1 in @gaming and &1 not in skipped)),
       findings: findings,
       failing: names,
       environment: environment

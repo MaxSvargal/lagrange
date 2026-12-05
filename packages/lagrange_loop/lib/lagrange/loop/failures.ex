@@ -10,7 +10,8 @@ defmodule Lagrange.Loop.Failures do
   with the wait line and the dependants' blocker text.
 
   A `transient` failure is due after a backoff of 10 minutes doubled per
-  retry up to 60; a `merits` one once the base moved past the loop's commit
+  retry up to 60, one that ended placing its worktree at once
+  (`coding-loop/FR-1599`); a `merits` one once the base moved past the loop's commit
   or `failed_retry_hours:` passed since its last event. Either retries at
   most `failed_retries:` times in a row. `alert/4` keeps one orchestrator
   item per change and class (`failed:<change>:<class>`) for a waiting
@@ -34,6 +35,7 @@ defmodule Lagrange.Loop.Failures do
           at: DateTime.t(),
           class: String.t(),
           error: String.t(),
+          placement: boolean(),
           count: pos_integer(),
           of: non_neg_integer(),
           hours: non_neg_integer(),
@@ -78,6 +80,7 @@ defmodule Lagrange.Loop.Failures do
         at: last_at(mine) || loop.inserted_at,
         class: class,
         error: error(mine),
+        placement: Enum.any?(mine, &(&1.kind == "worktree_failed")),
         count: row |> Enum.take_while(&(class(Map.get(events, &1.id, [])) == class)) |> length(),
         of: health[:failed_retries] || 2,
         hours: health[:failed_retry_hours] || 6
@@ -125,8 +128,8 @@ defmodule Lagrange.Loop.Failures do
   @doc """
   The class of a failed loop from its `events` (`coding-loop/FR-570`):
   `transient` on an OOM kill or a signal, a harness fault or turn timeout,
-  a platform crash, a gate that ended on the environment, on load or with
-  exit 75, or a host cause; `merits` otherwise.
+  a platform crash, a gate or a worktree placement that ended on the
+  environment, on load or with exit 75, or a host cause; `merits` otherwise.
   """
   @spec class([struct()]) :: String.t()
   def class(events) do
@@ -181,7 +184,7 @@ defmodule Lagrange.Loop.Failures do
              "the watch does not start it again until mix lagrange.loop resume --change #{head.change} hands it back"}
 
         head.class == "transient" ->
-          until = DateTime.add(head.at, Crashes.backoff(count))
+          until = DateTime.add(head.at, backoff(head, count))
 
           if DateTime.compare(tick.now, until) != :lt,
             do: {:due, "retries now #{of}"},
@@ -199,6 +202,9 @@ defmodule Lagrange.Loop.Failures do
 
     lines(Map.merge(head, %{case: kind, text: text}))
   end
+
+  defp backoff(%{placement: true}, _count), do: 0
+  defp backoff(_head, count), do: Crashes.backoff(count)
 
   defp lines(head) do
     run = String.slice(head.loop.id, 0, 8)

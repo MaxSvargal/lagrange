@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: approved
+level: process
+depends_on: [keep-coding-while-the-train-proves]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: handback_to_start_seconds_p90 lower
