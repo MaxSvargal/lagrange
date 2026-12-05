@@ -437,8 +437,12 @@ if [ "$gate" = heavy ]; then
           git checkout -q --detach --force "$tip" 2>/dev/null || true
         fi
       fi
-      if [ "$(git hash-object mix.lock 2>/dev/null || true)" != "$lock_was" ]; then
-        timeout 10 "$LANE_GATE_AS" -e -s mix deps.get > /dev/null 2>&1 || true
+      lock_now="$(git hash-object mix.lock 2>/dev/null || true)"
+      if [ "$lock_now" != "$lock_was" ]; then
+        rm -f deps/.lock-hash
+        if timeout 10 "$LANE_GATE_AS" -e -s mix deps.get > /dev/null 2>&1 && [ -d deps ]; then
+          printf '%s\n' "$lock_now" > deps/.lock-hash 2>/dev/null || true
+        fi
       fi
       rm -rf "$first"
     fi

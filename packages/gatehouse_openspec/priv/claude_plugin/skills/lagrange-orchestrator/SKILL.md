@@ -27,7 +27,7 @@ This file is the map; the steps are in its references. Before an act, read its f
 | the opening; a report that changed something | `references/opening.md`, `references/operator.md` |
 | an operator's message; new work; a draft; a lesson or a decision | `references/playbooks.md` |
 | classifying an item | `references/questions.md` |
-| a hold, a claim, a park, silence | `references/holds.md` |
+| a hold, a claim, a park, silence, an anomaly | `references/holds.md` |
 | the ledger, the `rev`, the hand-off, a window, a `runway` item | `references/handoff.md` |
 | lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
@@ -127,6 +127,10 @@ loop store keeps both and the watch lifts a met condition. Each cycle
 read `status`, the held reasons and the host load; lift what is due. A landing
 includes its archive; a park counts as a failure only when the change
 itself caused it. Rules and why: `references/holds.md`.
+
+Every cycle, before any "still running", find anomalies (a slow check, high
+load, a recurring red or park, no-edit turns, a stuck metric) and act on each
+at once; waiting one out is no action (`references/holds.md`, "Anomalies").
 
 ## Parallel work
 
