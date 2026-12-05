@@ -18,9 +18,11 @@
   Fault-injection plan: recompute on every report; S2 must fail on the computation count. Omit `stream` from the change value; S1 must fail.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/forecast_report.ex -- recomputed on every report
   Caught-by: packages/lagrange_loop/test/lagrange/loop/forecast_report_test.exs -- S2 "no recomputation within the hour" saw a second rates read
-- [ ] 2.2 After 2.1, write `coding-loop/FR-936/S3` first in `packages/lagrange_loop/test/mix/tasks/lagrange_loop_forecast_test.exs`; red on the base, where `forecast` is no verb. Then add the read-only `forecast` verb with `--json`. {tokens: 20000}
+- [x] 2.2 After 2.1, write `coding-loop/FR-936/S3` first in `packages/lagrange_loop/test/mix/tasks/lagrange_loop_forecast_test.exs`; red on the base, where `forecast` is no verb. Then add the read-only `forecast` verb with `--json`. {tokens: 20000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/mix/tasks/lagrange_loop_forecast_test.exs --max-cases 2` green.
   Fault-injection plan: let the verb recompute and write the file; S3 must fail on the changed file.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the verb rewrote the forecast file
+  Caught-by: packages/lagrange_loop/test/mix/tasks/lagrange_loop_forecast_test.exs -- S3 "the command prints without writing" saw the file changed
 
 ## 3. Gates
 

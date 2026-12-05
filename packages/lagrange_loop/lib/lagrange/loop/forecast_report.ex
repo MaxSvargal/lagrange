@@ -52,6 +52,28 @@ defmodule Lagrange.Loop.ForecastReport do
     end
   end
 
+  @doc "The forecast file's content `kept` as text: the repository's end, then each change by rank."
+  @spec text(map()) :: String.t()
+  def text(%{"computed" => computed, "forecast" => forecast}) do
+    changes =
+      for {id, c} <- Enum.sort_by(forecast["changes"], fn {id, c} -> {c["rank"], id} end) do
+        when_ =
+          if c["start"],
+            do: "day #{c["start"]} to #{c["end"]} (late #{c["late_end"]})",
+            else: c["reason"]
+
+        "#{id}: #{when_}#{if c["held"], do: ", held by #{c["held"]}", else: ""}"
+      end
+
+    Enum.join(
+      [
+        "Forecast of #{computed}: ends day #{forecast["repo"]["end"]}, late #{forecast["repo"]["late_end"]}"
+        | changes
+      ],
+      "\n"
+    )
+  end
+
   defp path(root) do
     case Gatehouse.Events.path(root) do
       nil -> nil

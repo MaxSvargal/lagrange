@@ -239,6 +239,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["status"] ->
         with_repo(fn -> status(profile, opts) end)
 
+      ["forecast"] ->
+        with_repo(fn -> forecast(opts) end)
+
       ["log"] when staging ->
         with_repo(fn -> Mix.shell().info(Lagrange.Loop.Staging.log(staged)) end)
 
@@ -2037,6 +2040,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp db_wait, do: Keyword.get(Process.get(@context, []), :db_wait) || []
+
+  defp forecast(opts) do
+    case Lagrange.Loop.ForecastReport.read(cwd()) do
+      nil ->
+        Mix.shell().info("No forecast computed yet; the reporter computes it each hour.")
+
+      kept ->
+        Mix.shell().info(
+          if opts[:json], do: JSON.encode!(kept), else: Lagrange.Loop.ForecastReport.text(kept)
+        )
+    end
+  end
 
   defp status(profile, opts) do
     root = cwd()
