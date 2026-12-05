@@ -22,11 +22,14 @@ defmodule Lagrange.Loop.SlotShareTest do
         prepare: false
       )
 
+    # The index takes the drifted modes' stat, so neither the return nor the take
+    # rewrites a file under the umask, whichever second each chmod lands in.
     Slot.share(slot)
-    Slot.return(slot, "main")
     file = Path.join(slot, "lib/app.ex")
     File.chmod!(file, 0o644)
     File.chmod!(Path.dirname(file), 0o755)
+    git!(slot, ["update-index", "-q", "--refresh"])
+    Slot.return(slot, "main")
 
     {:ok, root: root, pool: pool, slot: slot, app: file}
   end
