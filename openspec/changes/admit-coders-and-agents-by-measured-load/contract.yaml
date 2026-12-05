@@ -7,15 +7,6 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-618/S1
-    test: test/lagrange/loop/seat_ceiling_admission_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-618/S2
-    test: test/lagrange/loop/seat_ceiling_admission_test.exs
-    app: lagrange_loop
-  - id: coding-loop/FR-618/S3
-    test: test/lagrange/loop/seat_ceiling_admission_test.exs
-    app: lagrange_loop
   - id: testing/FR-1433/S1
     test: test/mix/tasks/gatehouse_heavy_room_test.exs
     app: gatehouse

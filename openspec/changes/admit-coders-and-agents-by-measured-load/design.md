@@ -34,6 +34,8 @@ found the host at 35-43 and the Mac at 28-52.
 
 ### D1: the ceiling is a second bound beside FR-412, not a replacement
 
+Dropped with `coding-loop/FR-618` by `scr/001-a-turn-hold-on-check-load-contradicts-the-owners-rule.md`.
+
 `admit?/3` keeps its own bound and gains one more test: after the FR-412
 comparison admits, it calls `Gatehouse.HeavyRun.Seat.loads/0` and
 `Seat.over/2` with `Seat.ceiling/1`, and holds with `waiting: load L over

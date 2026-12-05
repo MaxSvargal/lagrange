@@ -26,13 +26,8 @@ work against it.
 
 ## What Changes
 
-- **A new coder turn also waits at the seat's ceiling** (`coding-loop/FR-618`).
-  Beside the bound of `coding-loop/FR-412`, the loop holds a new turn
-  while the seat's five-minute load is at or above
-  `Gatehouse.HeavyRun.Seat.ceiling/1`, compared by
-  `Gatehouse.HeavyRun.Seat.over/2` as `testing/FR-1409` requires. The hold
-  names the load and the ceiling. Running turns are never stopped, and a
-  machine with no running turn still starts one.
+- ~~A new coder turn also waits at the seat's ceiling (`coding-loop/FR-618`).~~
+  Dropped by `scr/001-a-turn-hold-on-check-load-contradicts-the-owners-rule.md`.
 - **One check before a local agent starts** (`testing/FR-1433`). `mix
   gatehouse.heavy room --running N [--json]` reads the same figure and
   ceiling and exits 0 (`room`) or 75 (`held`), with no lock, queue or
@@ -51,8 +46,6 @@ None.
 
 ### Modified Capabilities
 
-- `loop-resources`: the seat ceiling in a new turn's admission
-  (`coding-loop/FR-618`).
 - `testing`: the read-only room check (`testing/FR-1433`).
 - `coding-loop`: the orchestrator skill's spawn rule (`coding-loop/FR-619`).
 
