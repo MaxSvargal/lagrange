@@ -16,4 +16,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-a-renamed-role-variable-against-every-host-inventory --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
+- [x] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate check-a-renamed-role-variable-against-every-host-inventory --strict` and one 178 `lagrange-lane-gate lagrange precommit`. Verify that each exits 0. {no-behavior: gate runs}
