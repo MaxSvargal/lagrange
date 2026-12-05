@@ -316,6 +316,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           cond do
             opts[:waste] -> waste_metrics(opts)
             opts[:gate_time] -> gate_time_metrics(opts)
+            opts[:autonomy] -> autonomy_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
             true -> metrics(opts)
           end
@@ -765,6 +766,22 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
       else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
+  end
+
+  # `coding-loop/FR-887`: the autonomy vitals against their targets.
+  defp autonomy_metrics(opts) do
+    report =
+      Lagrange.Loop.Vitals.report(
+        Lagrange.Loop.Config.load(cwd())[:vitals],
+        opts[:days] || 7,
+        DateTime.utc_now()
+      )
+
+    if opts[:json] do
+      Mix.shell().info(JSON.encode!(report))
+    else
+      for line <- Lagrange.Loop.Vitals.lines(report), do: Mix.shell().info(line)
+    end
   end
 
   # `coding-loop/FR-1925`: gate hours by day, class and cause, read only.

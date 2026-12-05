@@ -69,6 +69,7 @@ defmodule Lagrange.Loop.Commands do
     units: :string,
     waste: :boolean,
     gate_time: :boolean,
+    autonomy: :boolean,
     scan: :string,
     accounts: :string,
     drafts: :string,
@@ -289,6 +290,7 @@ defmodule Lagrange.Loop.Commands do
         :policy,
         :waste,
         :gate_time,
+        :autonomy,
         :scan,
         :accounts,
         :drafts
@@ -302,6 +304,8 @@ defmodule Lagrange.Loop.Commands do
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
          "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
+        {"metrics --autonomy [--days N] [--json]",
+         "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
          "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
       ]

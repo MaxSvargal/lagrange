@@ -1,6 +1,6 @@
 ## 1. Vitals
 
-- [ ] 1.1 Write `coding-loop/FR-887/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/autonomy_vitals_test.exs` (rows written to the loop store, a fixed `now`); all are red on the base, which has no `--autonomy` switch. Then add `packages/lagrange_loop/lib/lagrange/loop/vitals.ex` and the switch in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` (design D1, D2). Verify the new file passes. Oracle: a share over all asks, open ones included, gives 0.2 in S2 and fails it. {tokens: 30000}
+- [x] 1.1 Write `coding-loop/FR-887/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/autonomy_vitals_test.exs` (rows written to the loop store, a fixed `now`); all are red on the base, which has no `--autonomy` switch. Then add `packages/lagrange_loop/lib/lagrange/loop/vitals.ex` and the switch in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` (design D1, D2). Verify the new file passes. Oracle: a share over all asks, open ones included, gives 0.2 in S2 and fails it. {tokens: 30000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/vitals.ex -- open asks counted in the closed share
   Caught-by: packages/lagrange_loop/test/lagrange/loop/autonomy_vitals_test.exs -- "coding-loop/FR-887/S2 the share closed by the loop"
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/vitals.ex -- the current stretch left out of the longest stretch

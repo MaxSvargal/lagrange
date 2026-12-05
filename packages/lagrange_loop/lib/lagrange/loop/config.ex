@@ -137,6 +137,7 @@ defmodule Lagrange.Loop.Config do
     idle_rounds: nil,
     staging: [],
     health: [],
+    vitals: [],
     orchestrator: [],
     archive: [],
     standing: [],
@@ -175,6 +176,15 @@ defmodule Lagrange.Loop.Config do
     converge_hours: 24,
     harness_pressure: 30,
     output_minutes: 120
+  ]
+  @vitals [
+    hand_acts_per_day: 2,
+    longest_without_hand_h: 72,
+    stalled_run_h_per_day: 24,
+    loop_closed_share: 0.9,
+    overload_recover_min: 30,
+    diverged_recover_min: 30,
+    death_recover_min: 15
   ]
   @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
@@ -223,6 +233,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: [], merged: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:vitals, &vitals!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
     |> Keyword.update!(:standing, &standing!/1)
@@ -426,6 +437,16 @@ defmodule Lagrange.Loop.Config do
     :failed_retries,
     :failed_retry_hours
   ]
+
+  defp vitals!(section) do
+    section = Keyword.merge(@vitals, Keyword.validate!(section, @vitals))
+
+    for {key, value} <- section, not (is_number(value) and value >= 0) do
+      raise ArgumentError, "loop: [vitals: [#{key}: #{inspect(value)}]] is not a number >= 0"
+    end
+
+    section
+  end
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)
