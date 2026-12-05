@@ -63,4 +63,5 @@
 
 ## 7. Gates
 
-- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-operators-strategy-and-catch-drift --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 7.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-operators-strategy-and-catch-drift --strict`. Verify each exits 0. {tokens: 10000}
+  Verify: `mix precommit` green on base int/strat-1205 (tree e12936a719a4). `openspec validate keep-each-operators-strategy-and-catch-drift --strict` valid. `mix gatehouse.openspec.ids`: 0 collisions. `mix openspec.check` red on two steps: status.check on the approvals the int/strat-1205 base carries against main (base finding), and citations: `fleet.ex:12`, `:37`, `:71` in the approved read-a-host-inventory-once-per-command now match two files, since task 4.1 adds `packages/lagrange_loop/lib/lagrange/loop/fleet.ex`; that change's proposal and design need the longer path `lagrange_host/fleet.ex`, an edit this lane may not make.
