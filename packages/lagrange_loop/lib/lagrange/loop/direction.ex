@@ -6,25 +6,31 @@ defmodule Lagrange.Loop.Direction do
   the evidence to return and the metric it expects to move. The
   orchestrator closes it with the evidence and the records it read, or
   refuses it with a reason; each records a `direction_closed` event. The
-  operator's revert records `direction_reverted`.
+  operator's revert records `direction_reverted`. An act no standing grant
+  covers is refused and put to the person (`coding-loop/FR-2043`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.Inbox
+  alias Lagrange.Loop.Steward.{Deny, Policy, Repository}
   alias Lagrange.Loop.Store.{Event, Item}
 
   @fields ~w(decision reason done evidence metric)a
+  @actions ~w(answer close rerun land converge deploy approve)a
 
   @doc """
   Opens direction N+1 from `attrs`: `:decision`, `:reason`, `:done`,
   `:evidence` and `:metric` required, `:predict` (`"OP VALUE"`), `:act`,
   `:tool` and `:operator` optional; refused when one required field is
-  missing.
+  missing. A direction with `:act` the grants do not cover (`admit/3`)
+  is refused at once with reason `no grant`; `opts[:policy]` names the
+  policy file.
   """
-  @spec open(Path.t(), map()) :: {:ok, struct()} | {:error, String.t()}
-  def open(root, attrs) do
+  @spec open(Path.t(), map(), keyword()) ::
+          {:ok, struct()} | {:refused, struct()} | {:error, String.t()}
+  def open(root, attrs, opts \\ []) do
     case Enum.filter(@fields, &(attrs[&1] in [nil, ""])) do
       [] ->
         id = to_string(length(all(root)) + 1)
@@ -42,17 +48,89 @@ defmodule Lagrange.Loop.Direction do
           }
           |> Map.merge(predict(attrs[:predict]))
 
-        {:ok,
-         Inbox.open(root, %{
-           kind: "direction",
-           addressee: "orchestrator",
-           key: "direction:" <> id,
-           reason: "direction #{id}: #{attrs.decision}; #{attrs.reason}; done when #{attrs.done}",
-           data: data
-         })}
+        item =
+          Inbox.open(root, %{
+            kind: "direction",
+            addressee: "orchestrator",
+            key: "direction:" <> id,
+            reason:
+              "direction #{id}: #{attrs.decision}; #{attrs.reason}; done when #{attrs.done}",
+            data: data
+          })
+
+        admitted(root, item, opts)
 
       missing ->
         {:error, "give " <> Enum.map_join(missing, ", ", &"--#{&1}")}
+    end
+  end
+
+  @doc """
+  Whether the direction `item`'s act (`VERB:TARGET`) may run: admitted with
+  no act, refused with what `Steward.Deny` names, and otherwise admitted
+  only when an entry of the policy at `Steward.Policy.path(opts)` allows
+  the verb for this repository on the act's target. A policy that cannot
+  be read grants nothing.
+  """
+  @spec admit(Path.t(), struct(), keyword()) :: :admitted | {:refused, String.t()}
+  def admit(root, item, opts \\ []) do
+    case item.data["act"] do
+      act when act in [nil, ""] ->
+        :admitted
+
+      act ->
+        [verb | target] = String.split(act, ":", parts: 2)
+        action = Enum.find(@actions, &(Atom.to_string(&1) == verb))
+        trigger = %{"id" => item.key, "row" => "direction", "target" => List.first(target)}
+
+        cond do
+          is_nil(action) -> {:refused, "#{verb} is no grantable action"}
+          denied = Deny.denied(action, trigger, root) -> {:refused, elem(denied, 1)}
+          granted?(root, action, trigger, opts) -> :admitted
+          true -> {:refused, "no policy entry allows #{act}"}
+        end
+    end
+  end
+
+  defp granted?(root, action, trigger, opts) do
+    case Policy.read(Policy.path(opts)) do
+      {:ok, policy} ->
+        policy
+        |> Policy.matching(Repository.name(root), trigger)
+        |> Enum.any?(&(&1.action == action))
+
+      {:error, _} ->
+        false
+    end
+  end
+
+  defp admitted(root, item, opts) do
+    case admit(root, item, opts) do
+      :admitted ->
+        {:ok, item}
+
+      {:refused, why} ->
+        {:ok, _} =
+          finish(root, item.data["id"], %{"outcome" => "refused", "reason" => "no grant"})
+
+        by = item.data["tool"] || item.data["operator"]
+
+        Inbox.open(root, %{
+          kind: "direction_ungranted",
+          addressee: "person",
+          key: "direction_ungranted:" <> item.data["id"],
+          reason:
+            "#{by} recommends for #{item.data["operator"]}: #{item.reason}; no grant covers #{item.data["act"]}",
+          data: %{
+            "direction" => item.key,
+            "act" => item.data["act"],
+            "tool" => item.data["tool"],
+            "operator" => item.data["operator"],
+            "why" => why
+          }
+        })
+
+        {:refused, item}
     end
   end
 

@@ -1624,7 +1624,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Map.new()
       |> Map.put(:operator, opts[:operator] || Lagrange.Loop.Orchestrator.person())
 
-    direction_said(Lagrange.Loop.Direction.open(cwd(), attrs), &Lagrange.Loop.Direction.line/1)
+    direction_said(
+      Lagrange.Loop.Direction.open(cwd(), attrs, policy: opts[:policy]),
+      &Lagrange.Loop.Direction.line/1
+    )
   end
 
   defp direction(:close, id, opts),
@@ -1661,6 +1664,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp direction_said({:ok, value}, said), do: Mix.shell().info(said.(value))
+
+  defp direction_said({:refused, item}, _said),
+    do:
+      Mix.shell().info(
+        "#{item.key} refused: no grant; direction_ungranted:#{item.data["id"]} goes to the person"
+      )
+
   defp direction_said({:error, reason}, _said), do: Mix.raise("direction: " <> reason)
 
   defp directive_opts(opts),

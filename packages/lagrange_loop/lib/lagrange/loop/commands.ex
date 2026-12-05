@@ -528,10 +528,11 @@ defmodule Lagrange.Loop.Commands do
         :tool,
         :operator,
         :read,
-        :open
+        :open,
+        :policy
       ],
       usage: [
-        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--act VERB] [--tool NAME] [--operator NAME]",
+        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--act VERB] [--tool NAME] [--operator NAME] [--policy PATH]",
          "opens a direction to the orchestrator: a decision with its reason, done criterion, the evidence to return and the metric it moves"},
         {"direction close ID --evidence TEXT --read REFS",
          "closes a direction with the evidence and the records read, recording direction_closed"},

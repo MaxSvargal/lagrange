@@ -17,9 +17,13 @@
   Caught-by: packages/lagrange_loop/test/lagrange/loop/direction_test.exs -- S1 red: no finding at 70 minutes (2/3)
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/direction.ex -- close accepted with --evidence and no --read
   Caught-by: packages/lagrange_loop/test/lagrange/loop/direction_test.exs -- S2 red: the close without --read raised nothing (2/3)
-- [ ] 2.2 After 2.1, write `coding-loop/FR-2043/S2` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs` with a policy file granting nothing for production and a direction `--act deploy:production --tool strategist`; red on the base. Then add `Direction.admit/2` over `Lagrange.Loop.Steward.Deny` and `Lagrange.Loop.Steward.Policy` (design D6). Oracle: the direction item refused with reason `no grant`, one person item `direction_ungranted:ID` carrying the strategist's recommendation, and no deploy event or staging record written. {tokens: 35000}
+- [x] 2.2 After 2.1, write `coding-loop/FR-2043/S2` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs` with a policy file granting nothing for production and a direction `--act deploy:production --tool strategist`; red on the base. Then add `Direction.admit/2` over `Lagrange.Loop.Steward.Deny` and `Lagrange.Loop.Steward.Policy` (design D6). Oracle: the direction item refused with reason `no grant`, one person item `direction_ungranted:ID` carrying the strategist's recommendation, and no deploy event or staging record written. {tokens: 35000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/operator_tool_test.exs --max-cases 2` green.
   Fault-injection plan: check only the policy and skip `Steward.Deny`; S2 must fail with a policy entry that names production. Address the ungranted item to the orchestrator; S2 must fail on the addressee.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/direction.ex -- admit skips Steward.Deny and checks only the policy, whose entry names production
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs -- S2 red: the deploy direction was admitted, no refusal line (0/1)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/direction.ex -- direction_ungranted item addressed to the orchestrator
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs -- S2 red on the addressee (0/1)
 
 ## 3. Drift (`coding-loop/FR-2046`, `coding-loop/FR-2043`)
 
