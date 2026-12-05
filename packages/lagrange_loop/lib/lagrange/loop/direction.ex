@@ -23,7 +23,7 @@ defmodule Lagrange.Loop.Direction do
   @doc """
   Opens direction N+1 from `attrs`: `:decision`, `:reason`, `:done`,
   `:evidence` and `:metric` required, `:predict` (`"OP VALUE"`), `:act`,
-  `:tool` and `:operator` optional; refused when one required field is
+  `:source`, `:tool` and `:operator` optional; refused when one required field is
   missing. A direction with `:act` the grants do not cover (`admit/3`)
   is refused at once with reason `no grant`; `opts[:policy]` names the
   policy file.
@@ -44,7 +44,8 @@ defmodule Lagrange.Loop.Direction do
             "metric" => attrs.metric,
             "act" => attrs[:act],
             "tool" => attrs[:tool],
-            "operator" => attrs[:operator]
+            "operator" => attrs[:operator],
+            "source" => attrs[:source]
           }
           |> Map.merge(predict(attrs[:predict]))
 

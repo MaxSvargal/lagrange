@@ -226,6 +226,10 @@ defmodule Lagrange.Loop.Vitals do
           |> Map.put("longest_wait", longest(waits))
           |> Map.put("drift", Lagrange.Loop.Drift.pass(root, facts))
 
+        Lagrange.Loop.Predictions.score(root, facts.now,
+          read: (facts[:seams] || [])[:prediction_read]
+        )
+
         [write(root, key, figures, nil, facts)]
       else
         []

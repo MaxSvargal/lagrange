@@ -118,4 +118,56 @@ defmodule Lagrange.Loop.DirectionTest do
     assert direction(root, ["list"]) =~ "direction:1 closed"
     assert direction(root, ["list", "--open"]) == "no direction"
   end
+
+  test "a direction's prediction is scored once when due", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    Ash.create!(
+      Lagrange.Loop.Store.Hold,
+      %{repo_root: root, target: "all", reason: "quiet", by: "person"},
+      action: :place
+    )
+
+    direction(root, [
+      "send",
+      "--decision",
+      "split the prepush",
+      "--reason",
+      "prepush holds every landing",
+      "--done",
+      "the prepush median under 40 minutes",
+      "--evidence",
+      "the median prepush",
+      "--metric",
+      "prepush_minutes",
+      "--predict",
+      "< 40",
+      "--source",
+      "command:prepush_minutes",
+      "--tool",
+      "strategist"
+    ])
+
+    seams = [
+      load: fn -> 4.0 end,
+      cpus: 10,
+      seats: fn _root -> %{"heavy_seats" => 3, "held" => []} end,
+      history: fn -> [] end,
+      runs: fn _root -> [] end,
+      claims: fn _root -> %{} end,
+      prediction_read: fn "command:prepush_minutes", _ -> {:ok, 31} end
+    ]
+
+    start = fn kind, changes, _ -> flunk("the tick started #{kind} #{inspect(changes)}") end
+    now = DateTime.utc_now()
+
+    for days <- [8, 9],
+        do: tick(root, now: DateTime.add(now, days, :day), start: start, vitals: seams)
+
+    assert [scored] = Gatehouse.Events.read(root, kind: "prediction_scored", with_test: true)
+    assert scored["data"]["key"] == "direction:1"
+    assert scored["data"]["author"] == "tool:strategist"
+    assert scored["data"]["outcome"] == "held"
+    assert scored["data"]["reverted"] == false
+  end
 end

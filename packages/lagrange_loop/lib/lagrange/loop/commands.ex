@@ -112,7 +112,8 @@ defmodule Lagrange.Loop.Commands do
     act: :string,
     read: :string,
     open: :boolean,
-    here: :boolean
+    here: :boolean,
+    source: :string
   ]
 
   @rows [
@@ -525,6 +526,7 @@ defmodule Lagrange.Loop.Commands do
         :evidence,
         :metric,
         :predict,
+        :source,
         :act,
         :tool,
         :operator,
@@ -533,7 +535,7 @@ defmodule Lagrange.Loop.Commands do
         :policy
       ],
       usage: [
-        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--act VERB] [--tool NAME] [--operator NAME] [--policy PATH]",
+        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--source SOURCE] [--act VERB] [--tool NAME] [--operator NAME] [--policy PATH]",
          "opens a direction to the orchestrator: a decision with its reason, done criterion, the evidence to return and the metric it moves"},
         {"direction close ID --evidence TEXT --read REFS",
          "closes a direction with the evidence and the records read, recording direction_closed"},

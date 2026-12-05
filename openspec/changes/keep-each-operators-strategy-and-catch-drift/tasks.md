@@ -48,9 +48,13 @@
 
 ## 5. The scorecard (`coding-loop/FR-2048`)
 
-- [ ] 5.1 After 2.1, write `coding-loop/FR-2048/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics/predictions_test.exs` from seeded `prediction_scored` events (10 by `tool:strategist`, 6 held, 1 reverted); red on the base. Then add `Gatehouse.OpenSpec.Metrics.Predictions` and its rows in `mix gatehouse.metrics`, and in `packages/lagrange_loop` the prediction fields of directions and bets and the due scoring through the `Lagrange.Loop.EffectCheck` reader (design D10), covered by a case in `packages/lagrange_loop/test/lagrange/loop/direction_test.exs`. Oracle: the strategist's row at 60% with one reverted direction; one scored event per prediction across two ticks. {tokens: 50000}
+- [x] 5.1 After 2.1, write `coding-loop/FR-2048/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics/predictions_test.exs` from seeded `prediction_scored` events (10 by `tool:strategist`, 6 held, 1 reverted); red on the base. Then add `Gatehouse.OpenSpec.Metrics.Predictions` and its rows in `mix gatehouse.metrics`, and in `packages/lagrange_loop` the prediction fields of directions and bets and the due scoring through the `Lagrange.Loop.EffectCheck` reader (design D10), covered by a case in `packages/lagrange_loop/test/lagrange/loop/direction_test.exs`. Oracle: the strategist's row at 60% with one reverted direction; one scored event per prediction across two ticks. {tokens: 50000}
   Verify: `cd packages/gatehouse_openspec && MIX_ENV=test nice -n 10 mix test test/gatehouse/open_spec/metrics/predictions_test.exs test/gatehouse/open_spec/metrics_test.exs --max-cases 2` and `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/direction_test.exs --max-cases 2` green.
   Fault-injection plan: count `unmeasured` as missed; S1 must fail with a seeded unmeasured event. Score a prediction on every tick after its due time; the direction case must fail with two events.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/metrics/predictions.ex -- unmeasured counted among the measured predictions
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/metrics/predictions_test.exs -- S1 red, share 0.545 vs 0.6 with the seeded unmeasured event (0/1 passed)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/predictions.ex -- the already-scored check dropped, so every tick after the due time scores again
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/direction_test.exs -- the prediction case red, two prediction_scored events across the two ticks
 
 ## 6. The orchestrator skill
 

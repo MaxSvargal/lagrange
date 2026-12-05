@@ -1623,7 +1623,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     attrs =
       opts
-      |> Keyword.take([:decision, :reason, :done, :evidence, :metric, :predict, :act, :tool])
+      |> Keyword.take([
+        :decision,
+        :reason,
+        :done,
+        :evidence,
+        :metric,
+        :predict,
+        :act,
+        :tool,
+        :source
+      ])
       |> Map.new()
       |> Map.put(:operator, opts[:operator] || Lagrange.Loop.Orchestrator.person())
 
