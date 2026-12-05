@@ -84,6 +84,7 @@ defmodule Lagrange.Loop.WorktreeSweep do
   defp descend(child, level) do
     cond do
       File.exists?(Path.join(child, ".git")) -> [child]
+      kept_name?(Path.basename(child)) -> []
       level < @depth and not symlink?(child) -> trees(child, level + 1)
       true -> []
     end
@@ -91,9 +92,11 @@ defmodule Lagrange.Loop.WorktreeSweep do
 
   defp symlink?(path), do: match?({:ok, %{type: :symlink}}, File.lstat(path))
 
+  defp kept_name?(name), do: Enum.any?(@keep, &Regex.match?(&1, name))
+
   # A git worktree or clone with a cache to drop, not one the sweep keeps by name.
   defp sweepable?(name, dir) do
-    not Enum.any?(@keep, &Regex.match?(&1, name)) and File.exists?(Path.join(dir, ".git")) and
+    not kept_name?(name) and File.exists?(Path.join(dir, ".git")) and
       Enum.any?(@caches, &exists?(Path.join(dir, &1)))
   end
 

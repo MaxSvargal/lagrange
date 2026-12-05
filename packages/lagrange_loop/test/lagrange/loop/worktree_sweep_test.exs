@@ -102,6 +102,7 @@ defmodule Lagrange.Loop.WorktreeSweepTest do
     busy = worktree!(Path.join(root, "lagrange/train"), "t-busy", @old)
     direct = worktree!(root, "direct", @old)
     deep = worktree!(Path.join(root, "a/b/c"), "too-deep", @old)
+    queued = worktree!(Path.join(root, "trainq"), "q-1", @old)
 
     result = WorktreeSweep.run([root], now: @now, busy: [Path.join(busy, "lib")])
 
@@ -112,6 +113,7 @@ defmodule Lagrange.Loop.WorktreeSweepTest do
     refute cached?(direct)
     assert cached?(busy)
     assert cached?(deep)
+    assert cached?(queued)
   end
 
   @tag scenario: "coding-loop/FR-1659/S1"
