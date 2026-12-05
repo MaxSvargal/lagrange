@@ -249,6 +249,22 @@ defmodule Lagrange.Loop.CliBuildLockTest do
     refute_received :product_compiled
   end
 
+  # guards: coding-loop/FR-509 a product whose config names an Ash custom
+  # expression of its own, absent from its last build, still runs a command.
+  @tag timeout: 120_000
+  test "a custom expression the product's build lacks answers no name", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    product!(dir)
+    absent = Module.concat([LagrangeLoopFixtureProduct, "Expr#{System.unique_integer([:positive])}"])
+    before = Application.get_env(:ash, :custom_expressions)
+    Application.put_env(:ash, :custom_expressions, [absent])
+    on_exit(fn -> Application.put_env(:ash, :custom_expressions, before || []) end)
+    recompile!()
+
+    assert command(root, ["status"]) == 0
+    assert Enum.find([absent], &(&1.name() == :custom_eq)) == nil
+  end
+
   @tag scenario: "coding-loop/FR-509/S3"
   @tag timeout: 120_000
   test "a holder that does not move is named, again while it holds, then the lock is taken" do

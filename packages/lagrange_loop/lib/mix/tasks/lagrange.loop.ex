@@ -168,6 +168,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
       :noop -> :ok
       _ -> unconsolidate(Mix.Project.consolidation_path())
     end
+
+    absent_expressions()
+  end
+
+  # Ash compiles the product's `custom_expressions` into its filter; one the
+  # product's last build does not hold answers no name in the loop.
+  defp absent_expressions do
+    for module <- Application.get_env(:ash, :custom_expressions, []),
+        not Code.ensure_loaded?(module) do
+      Module.create(module, quote(do: def(name, do: nil)), Macro.Env.location(__ENV__))
+    end
   end
 
   # A read-only command `Lagrange.Loop.MixAlias` started on a current build:
