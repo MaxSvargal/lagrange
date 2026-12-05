@@ -2138,6 +2138,11 @@ msgstr ""
 msgid "The change now in its last check before it joins the main version of the product."
 msgstr ""
 
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "The stages of each quality check sent in one report, counted one by one."
+msgstr ""
+
 #: lib/lagrange_console_web/live/spend_live.ex
 #, elixir-autogen, elixir-format
 msgid "The subscription closest to its limit; at 100% its work stops until the limit resets."
@@ -2343,6 +2348,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
 msgid "Where check time goes"
+msgstr ""
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Whether the server ran short of memory, and when."
 msgstr ""
 
 #: lib/lagrange_console_web/live/overview_live.ex
@@ -2621,6 +2631,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "check time by step, spend by actor"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "clear"
 msgstr ""
 
 #: lib/lagrange_console_web/live/gates_live.ex
@@ -3069,6 +3084,12 @@ msgstr ""
 msgid "median, last 7 days; p90 %{lead}"
 msgstr ""
 
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "memory alarm"
+msgstr ""
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "metric"
@@ -3160,6 +3181,7 @@ msgid "not approved"
 msgstr ""
 
 #: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
 #, elixir-autogen, elixir-format
 msgid "not collected yet"
 msgstr ""
@@ -3358,6 +3380,11 @@ msgstr ""
 #: lib/lagrange_console_web/live/delivery_live.ex
 #, elixir-autogen, elixir-format
 msgid "questions asked"
+msgstr ""
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "raised"
 msgstr ""
 
 #: lib/lagrange_console_web/live/gates_live.ex

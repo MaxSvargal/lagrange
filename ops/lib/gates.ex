@@ -129,7 +129,9 @@ defmodule Ops.Gates do
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites",
     "Gatehouse.OpenSpec.Effect" =>
-      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time"
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time",
+    "Gatehouse.OpenSpec.ApprovedEdits" =>
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; the draft-branch guard of verification/FR-1429 joins openspec.check when the freeze ends"
   }
 
   # verification/FR-1176: the owner and end of each warning, by the verdicts
