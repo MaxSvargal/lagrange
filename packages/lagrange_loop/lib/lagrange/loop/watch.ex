@@ -343,6 +343,7 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     Inbox.waits(root, decision.waiting)
+    Lagrange.Loop.HostFaults.watch(root)
     running = holding(live) + length(started) + length(planned)
 
     if seat.lanes,

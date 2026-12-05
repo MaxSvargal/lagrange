@@ -294,7 +294,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> follow(name, opts) end)
 
       ["inbox"] when is_integer(wait) ->
-        with_repo(fn -> inbox_wait(wait) end)
+        with_repo(fn -> inbox_wait(wait, opts) end)
 
       ["inbox"] ->
         with_repo(fn -> inbox(opts) end)
@@ -1077,10 +1077,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if code != 0, do: exit({:shutdown, code})
   end
 
-  defp inbox_wait(seconds) do
+  defp inbox_wait(seconds, opts) do
     Lagrange.Loop.Invariants.read!(cwd())
 
-    case Lagrange.Loop.Inbox.wait(cwd(), seconds) do
+    items =
+      Lagrange.Loop.Inbox.wait_from(cwd(), opts[:for] || "orchestrator", seconds,
+        client: opts[:client] || Path.basename(System.user_home!()),
+        from_start: opts[:from_start] == true
+      )
+
+    case items do
       [] ->
         Mix.shell().info("no new item in #{seconds} s")
 
