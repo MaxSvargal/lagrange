@@ -8,7 +8,7 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaGatewayTest do
   `model-access/FR-048/S1` -- a large result streams into an asset.
   `model-access/FR-049/S1` -- a failed job releases its reservation.
   """
-  # Sync: node_global -- measures the node's memory
+  # Sync: node_global -- the fake provider keeps one named job table per node
   use Lagrange.Engine.Test.DataCase, async: false
 
   require Ash.Query
@@ -153,7 +153,7 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaGatewayTest do
 
       :ok = Fake.complete(job.job_ref)
       :erlang.garbage_collect()
-      before = :erlang.memory(:total)
+      before = held()
 
       assert {:ok, ended} = Media.poll(job)
 
@@ -213,7 +213,7 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaGatewayTest do
         {:ok, %{status: 200, headers: %{}, body: "<UploadId>media-upload</UploadId>"}}
 
       %{method: :put, body: body} ->
-        send(test, {:part, byte_size(body), :erlang.memory(:total)})
+        send(test, {:part, byte_size(body), held()})
         {:ok, %{status: 200, headers: %{"etag" => "etag"}, body: ""}}
 
       %{method: :post} ->
@@ -222,6 +222,13 @@ defmodule Lagrange.Promoted.GenerateMediaThroughModelAccess.MediaGatewayTest do
       %{method: :delete} ->
         {:ok, %{status: 204, headers: %{}, body: ""}}
     end
+  end
+
+  # What the streaming process holds: its heap and each binary it references, once.
+  defp held do
+    {:memory, memory} = Process.info(self(), :memory)
+    {:binary, binaries} = Process.info(self(), :binary)
+    memory + Enum.sum(for {_id, size, _refs} <- Enum.uniq_by(binaries, &elem(&1, 0)), do: size)
   end
 
   defp collect_peaks(acc) do
