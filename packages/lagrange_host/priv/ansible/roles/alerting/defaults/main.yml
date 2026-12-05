@@ -29,6 +29,10 @@ lagrange_alert_watched_units: >-
 # deployment/FR-364: the relay's units and the deferred-queue age, only where the `mail` role runs.
 lagrange_alert_mail_units: "{{ ['postfix.service', 'opendkim.service'] if lagrange_mail | default(false) | bool else [] }}"
 lagrange_alert_mail_deferred_age: "{{ lagrange_mail_deferred_age | default(3600) if lagrange_mail | default(false) | bool else '' }}"
+# deployment/FR-368: the smarthost the deferred-mail alert names when its login is refused.
+lagrange_alert_mail_smarthost: >-
+  {{ (lagrange_mail_relayhost | regex_replace('^\[?([^\]:]+).*$', '\1'))
+  if lagrange_mail | default(false) | bool and (lagrange_mail_smarthost_login | default('') | length) > 0 else '' }}
 
 lagrange_alert_watched_paths: >-
   {{ ['/', '/var/lib/postgresql']
