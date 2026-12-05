@@ -19,13 +19,23 @@ defmodule Lagrange.Loop.Strategy do
   """
   @spec read(Path.t()) :: {:ok, map()} | {:error, String.t()}
   def read(path) do
+    case literal_file(path) do
+      {:ok, map} -> check(map)
+      {:error, :enoent} -> {:error, "no revision file #{path}"}
+      _ -> {:error, "#{path} holds no literal map"}
+    end
+  end
+
+  @doc "The literal map a file holds, its keys as strings, never evaluated as code."
+  @spec literal_file(Path.t()) :: {:ok, map()} | {:error, term()}
+  def literal_file(path) do
     with {:ok, text} <- File.read(path),
          {:ok, quoted} <- Code.string_to_quoted(text),
          true <- Macro.quoted_literal?(quoted),
          %{} = map <- literal(quoted) do
-      check(map)
+      {:ok, map}
     else
-      {:error, :enoent} -> {:error, "no revision file #{path}"}
+      {:error, :enoent} -> {:error, :enoent}
       _ -> {:error, "#{path} holds no literal map"}
     end
   end

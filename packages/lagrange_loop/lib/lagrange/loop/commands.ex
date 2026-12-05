@@ -111,7 +111,8 @@ defmodule Lagrange.Loop.Commands do
     predict: :string,
     act: :string,
     read: :string,
-    open: :boolean
+    open: :boolean,
+    here: :boolean
   ]
 
   @rows [
@@ -539,6 +540,14 @@ defmodule Lagrange.Loop.Commands do
         {"direction refuse ID --reason TEXT", "refuses a direction, recording direction_closed"},
         {"direction revert ID [--operator NAME]", "records the operator's revert of a direction"},
         {"direction list [--open] [--operator NAME]", "the directions and their states"}
+      ]
+    },
+    %{
+      name: "fleet",
+      takes: [:operator, :here, :json],
+      usage: [
+        {"fleet [--operator NAME] [--here] [--json]",
+         "one row per product of the operator on each loop host of the fleet file: digest, forecast, alerts, drift, waste, weekly figures and open decisions; a host that does not answer gives a row per product naming it; --here builds this checkout's row"}
       ]
     },
     %{

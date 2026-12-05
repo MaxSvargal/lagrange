@@ -40,9 +40,11 @@
 
 ## 4. The fleet read (`coding-loop/FR-2047`)
 
-- [ ] 4.1 After 3.1, write `coding-loop/FR-2047/S1` first in `packages/lagrange_loop/test/lagrange/loop/fleet_test.exs` with a fixture fleet file (two loop hosts, four products) and an injected runner that answers for one host with `fleet --here --json` rows built from fixture repositories and fails for the other; red on the base, where `fleet` is no verb. Then add `Lagrange.Loop.Fleet` and the `fleet [--operator NAME] [--here] [--json]` verb of design D9, with the `loop: [fleet: [checkouts:]]` setting in `Lagrange.Loop.Config`. Oracle: exit 0, two full rows, two rows naming the unreachable host and its error, and a `missing` field for a source with no record. {tokens: 60000}
+- [x] 4.1 After 3.1, write `coding-loop/FR-2047/S1` first in `packages/lagrange_loop/test/lagrange/loop/fleet_test.exs` with a fixture fleet file (two loop hosts, four products) and an injected runner that answers for one host with `fleet --here --json` rows built from fixture repositories and fails for the other; red on the base, where `fleet` is no verb. Then add `Lagrange.Loop.Fleet` and the `fleet [--operator NAME] [--here] [--json]` verb of design D9, with the `loop: [fleet: [checkouts:]]` setting in `Lagrange.Loop.Config`. Oracle: exit 0, two full rows, two rows naming the unreachable host and its error, and a `missing` field for a source with no record. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/fleet_test.exs --max-cases 2` green.
   Fault-injection plan: raise on the first host error; S1 must fail on the exit. Give one row per unreachable host instead of one per product; S1 must fail on the row count.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/fleet.ex -- (a) a host error raised instead of turned into a row; (b) the rows deduplicated to one per unreachable host
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/fleet_test.exs -- (a) S1 red, the RuntimeError of the refused host ends the read (0/1 passed); (b) S1 red on the row list, three rows instead of four (0/1 passed)
 
 ## 5. The scorecard (`coding-loop/FR-2048`)
 

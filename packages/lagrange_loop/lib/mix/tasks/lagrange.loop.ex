@@ -450,6 +450,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["direction", "list"] ->
         with_repo(fn -> direction(:list, nil, opts) end)
 
+      ["fleet"] ->
+        fleet(opts)
+
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
 
@@ -1660,6 +1663,27 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       items ->
         Enum.each(items, fn item -> Mix.shell().info(Lagrange.Loop.Direction.line(item)) end)
+    end
+  end
+
+  defp fleet(opts) do
+    if opts[:here] do
+      row = Lagrange.Loop.Fleet.here(cwd())
+      Mix.shell().info(if opts[:json], do: JSON.encode!(row), else: Lagrange.Loop.Fleet.line(row))
+    else
+      runner = Keyword.get(Process.get(@context, []), :fleet_runner)
+
+      case {Lagrange.Loop.Fleet.rows(cwd(), operator: opts[:operator], runner: runner),
+            opts[:json]} do
+        {{:ok, rows}, true} ->
+          Mix.shell().info(JSON.encode!(rows))
+
+        {{:ok, rows}, _} ->
+          Enum.each(rows, &Mix.shell().info(Lagrange.Loop.Fleet.line(&1)))
+
+        {{:error, reason}, _} ->
+          Mix.raise("fleet: " <> reason)
+      end
     end
   end
 
