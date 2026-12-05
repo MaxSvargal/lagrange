@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-2039` - the orchestrator's vitals pass runs on a clock and on a long wait
+### Requirement: `coding-loop/FR-2039` - the loop writes a vitals entry on a clock and on a long wait, and the orchestrator acts on it
 
-The orchestrator SHALL run a vitals pass once per window (default 60 minutes) and whenever an open wait passes the median duration of its kind over the last 7 days, besides the pass that follows a landing. The pass SHALL read the host's load per core, free check seats, the lane cap, `metrics --autonomy` and `ledger repeats`. In the same turn it SHALL start each runnable item that fits the free capacity, and it SHALL write one draft or one extended `## Evidence` for each cause it cannot act on. Each pass SHALL append one `vitals` ledger entry naming the longest wait and its cause, the idle capacity, what it started and what it drafted.
+The watch SHALL append one `vitals` ledger entry per window (default 60 minutes) and one whenever an open wait passes the median duration of its kind over the last 7 days. The entry SHALL hold the host's load per core, the free check seats, the lane cap, the figures of `metrics --autonomy`, the shapes of `ledger repeats`, the longest wait with its cause, and the runnable items that fit the idle capacity. Writing it SHALL take no model call. In the turn that reads a new `vitals` entry, the orchestrator SHALL start each runnable item it lists, and SHALL write one draft or one extended `## Evidence` for each cause it cannot act on, recording both in a `vitals_acted` entry that names the `vitals` entry.
 
-#### Scenario: a long prepush triggers a pass with no landing {#coding-loop/FR-2039/S1}
+#### Scenario: a long prepush triggers an entry with no landing {#coding-loop/FR-2039/S1}
 - **GIVEN** a prepush running 3 hours against a 7-day median of 50 minutes, no landing in the window, and the host's load at 0.4 per core
-- **WHEN** the orchestrator's cycle runs
-- **THEN** a `vitals` entry names the prepush as the longest wait with its slowest step, records the idle capacity, and lists the items started or drafted, before the turn ends
+- **WHEN** the watch ticks
+- **THEN** a `vitals` entry names the prepush as the longest wait with its slowest step and records the idle capacity, and the orchestrator's next turn writes a `vitals_acted` entry listing the items it started or drafted
 
-#### Scenario: a quiet window still runs the pass {#coding-loop/FR-2039/S2}
+#### Scenario: a quiet window still gets an entry {#coding-loop/FR-2039/S2}
 - **GIVEN** no landing and no wait past its median for 60 minutes
 - **WHEN** the window closes
-- **THEN** one `vitals` entry is appended for that window
+- **THEN** one `vitals` entry is appended for that window, with no model call
 
 ### Requirement: `coding-loop/FR-2040` - a rolling 12-hour plan, kept unattended
 

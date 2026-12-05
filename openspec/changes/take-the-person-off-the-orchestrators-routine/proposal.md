@@ -7,25 +7,25 @@ The person still does the orchestrators' routine work by hand. The nudges are mo
 3. **A directive does not stick.** On 12-04 14:14: "Tenth time I ask: make the checks fully asynchronous to development". The correction became a lesson row, but nothing tracks it to a change that delivers it, or tells the person where that change stands.
 4. **Reports go unread.** On 12-04 19:31: "no need to write reports, nobody will read them". Every turn's report repeats the full state, and the person reads it only when they come back with a question.
 
-The orchestrator has to see ahead like a judge on its own.
+The orchestrator is the operator's permanent window into a product: the operator sets work through it, and it manages the autonomous loop. Every operator has one, so it has to see ahead like a judge on its own, and the routine that needs no judgement belongs in the loop, not in the orchestrator's turns.
 
 ## What Changes
 
-- **`coding-loop/FR-2039`: the proactive pass runs on a clock and on long waits, not only on landings.** Each window (default 60 minutes), and whenever a wait passes its expected duration (a prepush past its median, a lane past its estimate), the orchestrator runs a vitals pass. The pass covers:
+- **`coding-loop/FR-2039`: the loop writes the vitals on a clock and on long waits; the orchestrator acts on them.** Each window (default 60 minutes), and whenever a wait passes its expected duration (a prepush past its median, a lane past its estimate), the watch appends a `vitals` entry, with no model call. It covers:
   - idle capacity: the host's load over its cores, free check seats, and the lane cap against `metrics --autonomy` (`coding-loop/FR-887`);
   - the longest wait and its cause;
   - the parallelism headroom;
   - the repeated shapes in `ledger repeats`.
 
-  It starts what fits in the same turn and turns the rest into drafts. The answers to "can it go faster, can more run in parallel, why is this slow, what do you propose" are in the digest before the person asks.
+  The orchestrator's next turn starts what the entry lists and turns the rest into drafts. The answers to "can it go faster, can more run in parallel, why is this slow, what do you propose" are in the digest before the person asks.
 - **`coding-loop/FR-2040`: a rolling plan is the default.** The orchestrator keeps `plan` items (`coding-loop/FR-876`) covering the next 12 hours at all times and rewrites them each window. When the person has made no act for a window, the orchestrator treats the session as unattended, keeps to the plan, and writes no chat report.
 - **`coding-loop/FR-2041`: a digest to read when you want it; a push only for a question.** State lives in one digest refreshed each window: the check-in (`coding-loop/FR-2037`), vitals, plan, queue, open tails and the estimate to a green base and to a staging deploy. One command prints it. A chat report is written only when it holds a question or a block, and only then does a push notification go out, batched with every other open question.
 - **`coding-loop/FR-2042`: a repeated directive becomes a tracked item.** A steering instruction from the person is recorded as a directive with an owner change and a done criterion. When the same directive arrives again, an item opens, `directive repeated: N times, owner CHANGE, state`. The orchestrator's answer gives the owner change's state and the evidence for it, not a restatement of intent.
-- **Above the orchestrators: a strategist.** Cross-project analysis, strategy, direction and coaching of the orchestrators are the change `steer-every-orchestrator-from-one-strategist`. This change makes each orchestrator see ahead on its own.
+- **Strategy and drift belong to the operator.** Each operator's strategy, the channel for strategic tasks, the drift check and the fleet read are the change `keep-each-operators-strategy-and-catch-drift`. An operator may add the optional strategist tool, `offer-operators-an-optional-strategist`. This change makes each orchestrator see ahead with neither.
 
 ## Non-Goals
 
-- The strategist above the orchestrators (`steer-every-orchestrator-from-one-strategist`).
+- The operator's strategy and the drift check (`keep-each-operators-strategy-and-catch-drift`), and the optional strategist (`offer-operators-an-optional-strategist`).
 - Taking any decision outside a standing grant, or changing what the grants say.
 - A new notification transport. The harness's push and the inbox serve.
 - Changing the steward's rule answers (`let-the-steward-answer-the-common-asks`, `make-the-steward-act-or-say-why`).
@@ -61,7 +61,7 @@ None.
 ## Impact
 
 - `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` ("The cycle", "Proactive pass", "Asking the operator"), `references/pacing.md`.
-- `packages/lagrange_loop`: a digest command beside `checkin`, a `directive` ledger kind with repeat detection.
+- `packages/lagrange_loop`: the `vitals` entry written by the watch, a digest command beside `checkin`, a `directive` ledger kind with repeat detection.
 
 ## Consumers
 

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: draft
+level: process
+depends_on: [keep-each-operators-strategy-and-catch-drift, teach-orchestrators-the-platform-lessons]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: person_routine_messages_to_orchestrators_per_day lower
