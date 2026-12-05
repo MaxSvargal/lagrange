@@ -361,6 +361,14 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "checkin",
+      takes: [:since, :json, :mirrors],
+      usage: [
+        {"checkin [--since TIME] [--json] [--mirrors DIR:DIR]",
+         "one read-only check-in: load, loops ended since the last one, slot and seat holders, green against main, stalled runs"}
+      ]
+    },
+    %{
       name: "limits",
       takes: [:by, :turns, :rev],
       usage: [

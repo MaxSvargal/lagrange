@@ -366,6 +366,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["limits"] ->
         with_repo(fn -> limits(opts, profile) end)
 
+      ["checkin"] ->
+        with_repo(fn -> checkin(opts, profile) end)
+
       ["gc"] ->
         with_repo(fn ->
           if opts[:rehearsals], do: gc_rehearsals(opts), else: gc(opts, profile)
@@ -1756,6 +1759,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
       "HEAD" -> Mix.raise("detached HEAD names no branch to claim for; check out a branch first")
       branch -> branch
     end
+  end
+
+  defp checkin(opts, profile) do
+    since =
+      if text = opts[:since] do
+        case DateTime.from_iso8601(text) do
+          {:ok, at, _} -> at
+          _ -> Mix.raise("checkin: --since wants an ISO 8601 time, got #{text}")
+        end
+      end
+
+    pools = if pool = Lagrange.Loop.HostProfile.pool(profile), do: [pool.dir], else: []
+
+    report =
+      Lagrange.Loop.Checkin.run(since: since, pools: pools, mirrors: paths(opts[:mirrors]))
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(report)),
+      else: Mix.shell().info(String.trim_trailing(Lagrange.Loop.Checkin.format(report)))
   end
 
   defp limits(opts, profile) do
