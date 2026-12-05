@@ -18,4 +18,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate answer-the-loops-repeated-asks-by-rule --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate answer-the-loops-repeated-asks-by-rule --strict`. Verify that each exits 0. {no-behavior: gate runs; no logic}
