@@ -309,13 +309,19 @@ attribute SHALL fail `mix openspec.check`.
 
 ### Requirement: `verification/FR-005` — a violated contract in production is recorded and changes nothing
 
-In production, an `ensures`, `invariant` or step `requires` that does not
-hold SHALL NOT change the result, the error or the next step of the work
-that broke it. It SHALL emit one telemetry event and record one
-violation, which names the subject, the check, the tenant when there is
-one, and the run when there is one. Operators SHALL be able to read the
-violation, and tenants SHALL NOT. Inside a run, the violation SHALL also
-be a wall on that run.
+In production, by default, an `ensures`, `invariant`, action `requires` or
+step `requires` that does not hold SHALL NOT change the result, the error
+or the next step of the work that broke it. It SHALL emit one telemetry
+event and record one violation, which names the subject, the check, the
+tenant when there is one, and the run when there is one. Operators SHALL
+be able to read the violation, and tenants SHALL NOT. Inside a run, the
+violation SHALL also be a wall on that run. A product SHALL be able to set
+the production mode to `:refuse`, for all contracts or per contract: a
+violated contract then rolls back the action's transaction and returns a
+field-free error naming the check, a precondition's error blames the
+caller and a postcondition's or invariant's blames the action, and the
+violation is still recorded. In dev and test every contract SHALL assert,
+whatever the production mode.
 
 #### Scenario: an action breaks its ensures in production {#verification/FR-005/S1}
 - **WHEN** an action whose result breaks its `ensures` runs with verification recording
@@ -324,6 +330,16 @@ be a wall on that run.
 #### Scenario: a flow step breaks its invariant in production {#verification/FR-005/S2}
 - **WHEN** a flow step's result breaks the step's `invariant` while verification is recording
 - **THEN** the run goes on to its next step and completes, and the run carries a wall of kind `verification` naming the step
+
+#### Scenario: a product chooses refusal {#verification/FR-005/S3}
+- **GIVEN** production mode `:refuse` for `withdraw`'s `ensures`
+- **WHEN** a `withdraw` whose result breaks it runs
+- **THEN** the caller receives an error naming the check and blaming the action, no row is written, and one violation is recorded
+
+#### Scenario: dev asserts whatever production says {#verification/FR-005/S4}
+- **GIVEN** production mode `:record` and the dev environment
+- **WHEN** an action breaks its `ensures`
+- **THEN** the call raises naming the subject and the check
 
 ### Requirement: `verification/FR-034` — journeys are one form for pages and products
 
@@ -2112,6 +2128,584 @@ SHALL ship `.gitattributes` lines with `merge=union` for each log its
 - **WHEN** one branch is merged into the other
 - **THEN** the merge stops on no conflict and the file holds both rows
 
+### Requirement: `verification/FR-1240` - every derived checker kills its declaration mutant
+
+Each law of a kit SHALL name the smallest declaration edit it must catch
+(drop a policy, widen a constraint, add a transition, remove an identity,
+swap a law's measure, remove a guard). The kit's own suite SHALL apply each
+mutant to a fixture declaration, run the law over it, and fail unless the
+law fails on the mutant and passes on the unmutated fixture. The failure
+SHALL name the kit, the law's key and the mutant.
+
+#### Scenario: a law that catches its mutant {#verification/FR-1240/S1}
+- **GIVEN** a kit law "a policy refuses the actor kinds it does not name" with the mutant "drop the action's policy"
+- **WHEN** the kit's suite runs
+- **THEN** the law passes on the fixture, fails on the mutant, and the suite is green
+
+#### Scenario: a law that misses its mutant {#verification/FR-1240/S2}
+- **GIVEN** a law whose body is replaced by one that always passes
+- **WHEN** the kit's suite runs
+- **THEN** it fails naming the kit, the law's key and the mutant
+
+### Requirement: `verification/FR-1241` - the kits' sources are in the default mutation scope
+
+The default `mutation: [sources:]` SHALL include `test_kit/**/*.ex`
+beside `lib/**/*.ex`, so a diff to a package's kit is mutated by
+`mix gatehouse.mutate` with no setting, and the focus and the weekly
+rotation (`verification/FR-1267`, `verification/FR-1268`) mutate kit code
+once they exist. Fault injection into a kit SHALL run against the kit's
+own suite, not a product's. No gate SHALL read the result
+(`verification/FR-020`).
+
+#### Scenario: a weakened kit body survives {#verification/FR-1241/S1}
+- **GIVEN** a package with a kit and no `mutation:` settings of its own
+- **WHEN** a diff deletes an assertion in a law body and `mix gatehouse.mutate` runs in that package
+- **THEN** a mutant of the law body is listed among the survivors, the mutants it kills are caught by the kit's own suite, and the task exits 0
+
+### Requirement: `verification/FR-1242` - precommit's real matrix calls cover every pair of dimension values
+
+For an access matrix over the dimensions actor kind, tenant state, row
+state and input class, precommit SHALL check `Ash.can?` for every cell and
+SHALL make real calls for a strength-2 covering array of the dimensions:
+every pair of values of any two dimensions appears in at least one real
+call. An action fewer than two of whose dimensions have two values or more
+has no pair to cover; `verification/FR-1239` decides its calls. The array
+SHALL be the same for the same matrix. Prepush SHALL make
+real calls for every cell. A real call that disagrees with the catalogue
+SHALL fail and print the cell.
+
+#### Scenario: pairs are covered {#verification/FR-1242/S1}
+- **GIVEN** a fixture matrix of 3 actor kinds, 2 tenant states, 3 row states and 2 input classes (36 cells)
+- **WHEN** precommit's profile builds the real calls
+- **THEN** every pair of values of any two dimensions is in at least one call, and the calls are fewer than 36
+
+#### Scenario: a pairwise fault is caught {#verification/FR-1242/S2}
+- **GIVEN** a policy mutant that admits a clerk only on a closed tenant
+- **WHEN** precommit's matrix runs
+- **THEN** a real call disagrees with the catalogue and the failure prints the cell `clerk, closed`
+
+#### Scenario: the same array twice {#verification/FR-1242/S3}
+- **WHEN** precommit's profile builds the calls twice for one matrix
+- **THEN** the two lists are equal
+
+### Requirement: `verification/FR-1243` - identities refuse a collision and attributes round-trip
+
+For each identity of a verified resource, the kit SHALL derive a test that
+writes two records equal on the identity's keys in one tenant and expects
+the second refused on the identity, and writes them in two tenants and
+expects both accepted when the identity is tenant-scoped. For each
+attribute, the kit SHALL derive a property that a drawn value written,
+read back and cast is equal to the value written.
+
+#### Scenario: an identity collision {#verification/FR-1243/S1}
+- **GIVEN** a fixture resource with identity `:unique_code` on `code`
+- **WHEN** its derived identity test runs
+- **THEN** the second create in the tenant is refused naming `:unique_code`, and the create in another tenant succeeds
+
+#### Scenario: a removed identity is caught {#verification/FR-1243/S2}
+- **GIVEN** the identity's unique index dropped from the fixture's migration
+- **WHEN** the derived identity test runs
+- **THEN** it fails naming the identity
+
+#### Scenario: a lossy type is caught {#verification/FR-1243/S3}
+- **GIVEN** a fixture `Decimal` attribute stored in a column that truncates to two places
+- **WHEN** the round-trip property runs
+- **THEN** it fails and prints the shrunk value
+
+### Requirement: `verification/FR-1244` - declared laws of order, conservation and compensation are checked as relations
+
+A resource or flow SHALL be able to declare, in its `verification`
+section, `commutes [action, ...]` (independent documents of those actions,
+posted in any order, leave the same state), `conserves measure, over:
+[action, ...]` (a declared sum is unchanged by those actions) and, for a
+flow step with a compensation, `compensates step` (the step and its
+compensation leave the state before the step). For each, the kit SHALL
+derive a property over drawn sequences that compares the two sides of the
+relation and prints the shrunk sequence on a failure.
+
+#### Scenario: an order-dependent post {#verification/FR-1244/S1}
+- **GIVEN** a fixture whose `post` reads a running total it does not lock and `commutes [:post]`
+- **WHEN** the derived property runs
+- **THEN** it fails and prints two documents and the two orders
+
+#### Scenario: a leaking transfer {#verification/FR-1244/S2}
+- **GIVEN** `conserves :quantity, over: [:transfer]` and a transfer mutant that rounds one side
+- **WHEN** the derived property runs
+- **THEN** it fails naming the measure and printing the shrunk transfer
+
+#### Scenario: a compensation that leaves a trace {#verification/FR-1244/S3}
+- **GIVEN** a flow step whose compensation leaves the reservation row in place and `compensates :reserve`
+- **WHEN** the derived property runs
+- **THEN** it fails naming the step and the leftover row
+
+### Requirement: `verification/FR-1245` - a printed form is checked against its golden file
+
+A resource's `verification` section SHALL accept `golden name, render:
+{Module, :fun}, state: state_name, volatile: [field, ...]`, declaring a
+printed form of that resource, the named state it is rendered from
+(`verification/FR-007`) and its volatile fields. The kit SHALL render the
+form from the state, blank its volatile fields and compare the bytes with
+the committed golden file under `test/golden/`. A difference SHALL fail and
+print the first differing line. `mix fix` SHALL re-record a golden file
+only when the diff touches the form or its source (`testing/FR-033`).
+
+#### Scenario: a changed total {#verification/FR-1245/S1}
+- **GIVEN** a fixture invoice form and its golden file
+- **WHEN** the form's total stops rounding and the kit runs
+- **THEN** it fails printing the total's line from both files
+
+#### Scenario: a volatile field {#verification/FR-1245/S2}
+- **GIVEN** the form names `printed_at` volatile
+- **WHEN** the form is rendered on two days
+- **THEN** both renders equal the golden file
+
+### Requirement: `verification/FR-1246` - an examples row may draw, and runs as a property
+
+A field of an examples row SHALL accept `draw(generator)`. A row with a
+drawn field SHALL run as a property under the gate's profile
+(`verification/FR-019`), with the row's other fields fixed, and SHALL keep
+its subject key. A failure SHALL shrink and print the row with each drawn
+field replaced by its shrunk literal, ready to paste into the table.
+
+#### Scenario: a drawn row passes {#verification/FR-1246/S1}
+- **GIVEN** a row `:within_stock, [input: [qty: draw(decimal(min: 1, max: 10))]] -> :ok` on a balance of 10
+- **WHEN** the table runs
+- **THEN** the row runs the profile's count of draws and passes
+
+#### Scenario: a drawn row fails and prints a literal row {#verification/FR-1246/S2}
+- **GIVEN** the same row and a mutant that refuses a quantity equal to the balance
+- **WHEN** the table runs
+- **THEN** it fails and prints `:within_stock, [input: [qty: Decimal.new("10")]] -> :ok`
+
+### Requirement: `verification/FR-1247` - an action declares a precondition, and a violation blames its caller
+
+The `verification` section SHALL accept `requires action, {Module, :fun}`,
+called before the action as `fun(input, record)` where `record` is the
+record before the write for an update or destroy and `nil` otherwise. An
+`ensures` SHALL receive the record before the write as well as the result
+and the input. In dev and test, a `requires` that does not hold SHALL fail
+the call before the action's changes run, and the failure SHALL name the
+subject, the check and the caller's module and line. A `requires` SHALL
+take the same runtime path as a flow step's `requires`
+(`Lagrange.Verification.Runtime`).
+
+#### Scenario: a precondition holds {#verification/FR-1247/S1}
+- **GIVEN** `requires :post, {Checks, :period_open?}` on a fixture resource
+- **WHEN** a test posts in an open period
+- **THEN** the action runs and returns `:ok`
+
+#### Scenario: a precondition fails in test {#verification/FR-1247/S2}
+- **WHEN** a test posts in a closed period
+- **THEN** the call raises before any change runs, naming the subject, `period_open?` and the test's module and line, and no row is written
+
+#### Scenario: an ensures sees the record before {#verification/FR-1247/S3}
+- **GIVEN** `ensures :withdraw, {Checks, :dropped_by_amount?}` comparing the balance before with the balance after
+- **WHEN** a mutant withdraws twice the amount
+- **THEN** the test fails naming the check
+
+### Requirement: `verification/FR-1248` - an action's derived property holds its contract
+
+For an action that declares `requires`, `ensures` or an invariant it can
+break, the derived property (`verification/FR-016`) SHALL draw inputs from
+the action's generator, keep only those its `requires` accepts, run the
+action, and hold its `ensures` and every invariant whose `after` names it.
+A generator from which `requires` keeps no input within the profile's
+draws SHALL fail the property, naming the action and the check.
+
+#### Scenario: the contract property catches a broken postcondition {#verification/FR-1248/S1}
+- **GIVEN** an action whose `ensures` a mutant breaks for inputs above 100
+- **WHEN** its derived property runs
+- **THEN** it fails and prints a shrunk input of 101
+
+#### Scenario: a precondition that admits nothing {#verification/FR-1248/S2}
+- **GIVEN** `requires :post, {Checks, :never?}`
+- **WHEN** the derived property runs
+- **THEN** it fails naming the action and `never?`, and does not pass vacuously
+
+#### Scenario: an invariant the action breaks {#verification/FR-1248/S3}
+- **GIVEN** a declared invariant `non_negative` with `after: [:withdraw]` and a mutant that skips the balance guard
+- **WHEN** the derived property of `withdraw` runs
+- **THEN** it fails naming `non_negative`
+
+### Requirement: `verification/FR-1249` - every public DSL entity and section carries an example
+
+Each `%Spark.Dsl.Entity{}` and `%Spark.Dsl.Section{}` of a framework
+package's public extension SHALL carry a non-empty `examples:`. An extension
+that a DSL module without `tier: :internal` names under
+`default_extensions:` is public whatever its own tier. The
+checks gate SHALL fail on one that does not, naming the package, the
+extension and the entity or section. The generated DSL docs SHALL show
+each example under its entity.
+
+#### Scenario: an entity without an example {#verification/FR-1249/S1}
+- **GIVEN** a fixture extension with one entity and no `examples:`
+- **WHEN** the checks gate runs
+- **THEN** it fails naming the package, the extension and the entity
+
+#### Scenario: an internal extension is exempt {#verification/FR-1249/S2}
+- **GIVEN** the same entity in an extension marked `@moduledoc tier: :internal`
+- **WHEN** the checks gate runs
+- **THEN** it reports nothing for it
+
+#### Scenario: an internal extension of a public DSL is public {#verification/FR-1249/S3}
+- **GIVEN** the extension of S2 named under `default_extensions:` of a DSL module with no `tier: :internal`
+- **WHEN** the checks gate runs
+- **THEN** it fails naming the package, the extension and the entity
+
+### Requirement: `verification/FR-1250` - a package's usage rules carry a part generated from its DSL docs
+
+A package that defines a Spark extension SHALL keep, in `usage-rules.md`,
+one part between generated markers, written by the cheat-sheet task from
+its extensions' docs and examples. The gate SHALL fail when regenerating
+the part would change it. `mix fix` SHALL regenerate it. The hand part
+outside the markers SHALL be kept byte for byte.
+
+#### Scenario: a new entity lags the rules {#verification/FR-1250/S1}
+- **GIVEN** a package whose extension gains an entity with an example
+- **WHEN** the gate runs before regeneration
+- **THEN** it fails naming the package and the fix
+
+#### Scenario: regeneration keeps the hand part {#verification/FR-1250/S2}
+- **WHEN** `mix fix` regenerates the part
+- **THEN** the generated part shows the new entity and its example, and every line outside the markers is unchanged
+
+### Requirement: `verification/FR-1251` - doctests are for pure functions, and every declared doctest runs
+
+A `doctest` of a module SHALL be refused when any function whose doc it
+runs calls a repo, an Ash action, a process send or receive, the clock or
+the file system, directly or within its module; the refusal SHALL name
+the module and the call. Every module whose docs carry `iex>` examples
+SHALL be named by a `doctest` in its package's suite, or listed with a
+reason; the gate SHALL fail on one that is neither.
+
+#### Scenario: a doctest of an impure function {#verification/FR-1251/S1}
+- **GIVEN** a module whose documented function calls `Repo.insert!`, and a `doctest` of it
+- **WHEN** the gate runs
+- **THEN** it fails naming the module and `Repo.insert!`
+
+#### Scenario: a doctest nobody runs {#verification/FR-1251/S2}
+- **GIVEN** a pure module with `iex>` examples and no `doctest` of it
+- **WHEN** the gate runs
+- **THEN** it fails naming the module
+
+### Requirement: `verification/FR-1252` - a product's Ash domains are boundaries
+
+The generator and the product preset SHALL make each Ash domain of a
+product a boundary that exports its domain module and the resources its
+code interface admits. A call from one domain's module into another
+domain's unexported module, and a relationship to an unexported resource,
+SHALL be a boundary warning, which fails the commit
+(`verification/FR-089`). An existing crossing SHALL be listed once as an
+opt-out and counted by `verification/FR-057`.
+
+#### Scenario: a cross-domain call {#verification/FR-1252/S1}
+- **GIVEN** a fixture product with domains `Stock` and `Sales`, where `Sales` exports only its domain module
+- **WHEN** a `Stock` module calls a `Sales` resource module directly
+- **THEN** the compile reports a boundary warning naming both modules, and the commit fails
+
+#### Scenario: through the code interface {#verification/FR-1252/S2}
+- **WHEN** the `Stock` module calls the `Sales` domain's code interface
+- **THEN** the compile reports nothing
+
+### Requirement: `verification/FR-1253` - a rule names the check that enforces it
+
+A rule line in a package's `usage-rules.md`, a skill under `.claude/skills/`
+or an agent rules file SHALL end with `(check: NAME)`, naming a gate step,
+a source rule, a Spark verifier or a Boundary rule that exists, or with
+`(advisory: REASON)`. The gate SHALL fail on a check name that resolves to
+nothing, and on a file whose count of rule lines with neither is above its
+row in a keyed, down-only ledger (`unchecked_rules.ceiling`), whose first
+rows hold today's counts. A rule line is a list item whose text holds
+SHALL, MUST, never or always.
+
+#### Scenario: a rule with no check {#verification/FR-1253/S1}
+- **GIVEN** a usage rules file whose row is 0 and a new line "- Never call `Repo` from a LiveView."
+- **WHEN** the gate runs
+- **THEN** it fails naming the file and line
+
+#### Scenario: a named check that does not exist {#verification/FR-1253/S2}
+- **GIVEN** the same line ending `(check: no_repo_in_live)` and no check of that name
+- **WHEN** the gate runs
+- **THEN** it fails naming the line and `no_repo_in_live`
+
+#### Scenario: advisory {#verification/FR-1253/S3}
+- **GIVEN** the line ending `(advisory: style; no check decides it)`
+- **WHEN** the gate runs
+- **THEN** it reports nothing for the line
+
+### Requirement: `verification/FR-1254` - a generated entity of a verified app passes every gate and the inventory untouched
+
+In an app whose dependencies hold `lagrange_resource` and whose config
+names a product module (`verification/FR-1233`),
+`mix lagrange_gen.gen.entity` SHALL write a resource with its
+`verification` section (outcomes per action), an examples companion with
+one row per outcome, the domain's boundary entry, and the kit `use` its
+domain needs; that entity SHALL pass `mix precommit` and
+`mix lagrange_test_kit.inventory` in gate mode with no `custom` escape and
+no edit. In another app it SHALL write the resource, its test and the
+domain's boundary entry.
+
+#### Scenario: a fresh entity {#verification/FR-1254/S1}
+- **GIVEN** an app of the generators whose dependencies hold `lagrange_resource` and whose config names a product module
+- **WHEN** `mix lagrange_gen.gen.entity Stock.Item name:string qty:decimal` runs and then `mix precommit` and the inventory in gate mode run
+- **THEN** both exit 0 and the inventory lists every fact of `Stock.Item` as covered
+- **AND** the same task in an app with no `lagrange_resource`, or with no product module, writes the resource with no `verification` section, its test and the domain's boundary entry, and no companion
+
+### Requirement: `verification/FR-1381` - a change's draft takes its ids from id_next
+
+The `specs` instruction of the `lagrange` schema and the `openspec-propose`
+skill SHALL tell the author to take each new requirement id from
+`mix gatehouse.openspec.id_next CAPABILITY`, and to claim an id written by
+hand with `mix gatehouse.openspec.id_next --claim ID`, before writing it.
+
+#### Scenario: the drafting text names id_next {#verification/FR-1381/S1}
+- **GIVEN** the `lagrange` schema and the `openspec-propose` skill the
+  package ships
+- **WHEN** the `specs` instruction and the skill text are read
+- **THEN** each names `mix gatehouse.openspec.id_next` and `--claim`
+
+### Requirement: `verification/FR-1382` - one change's colliding ids move on demand
+
+`mix gatehouse.openspec.renumber CHANGE` SHALL move each requirement id a
+`draft` CHANGE adds that another change or a spec also holds to an id it
+reserves for the branch through `mix gatehouse.openspec.id_next`'s
+reservation, rewriting the id and its scenario ids in every file of CHANGE
+and in every file the branch added or changed since its merge base with the
+base branch, and printing each move. It SHALL reserve every new id before
+writing any file. For a CHANGE past `draft` it SHALL fail naming its status
+and `renumber-approved-ids-through-a-proposed-contract`, and write nothing.
+
+#### Scenario: a draft's taken id moves everywhere the branch wrote it {#verification/FR-1382/S1}
+- **GIVEN** a branch whose draft change adds `fixture-lane/FR-200` in its
+  spec, tasks and proposed contract and in a test, while another change on
+  the branch's tree adds the same id
+- **WHEN** `mix gatehouse.openspec.renumber` runs for the draft
+- **THEN** every one of those files names the new id where it named
+  `fixture-lane/FR-200`, a longer id holding it is unchanged, the other
+  change is unchanged, the new id is reserved for the branch, and the task
+  prints `fixture-lane/FR-200 is now` the new id
+
+#### Scenario: a change past draft is refused {#verification/FR-1382/S2}
+- **GIVEN** the same collision with the change `approved`
+- **WHEN** the task runs for it
+- **THEN** it fails naming `approved` and
+  `renumber-approved-ids-through-a-proposed-contract`, and no file changes
+
+#### Scenario: nothing collides {#verification/FR-1382/S3}
+- **GIVEN** a draft change whose ids no other change or spec holds
+- **WHEN** the task runs for it
+- **THEN** it exits 0 saying nothing collides, and no file changes
+
+### Requirement: `verification/FR-1233` - a product's derived examples use its own tenants and actors
+
+The derived examples of `verification/FR-013`, `FR-014`, `FR-016`, `FR-018` and `FR-059` SHALL run in a product that depends on `lagrange_resource` and not on `lagrange_engine`. A product module the product names once SHALL supply three things: a fresh tenant, an actor of a named kind in a tenant, and a tenant put into a named state. With no product module, the platform's accounts SHALL be used as today. A base example SHALL use the actor kind the product module names as its member. An actor kind or tenant state that a callback cannot build SHALL fail the suite, naming the kind and the callback.
+
+#### Scenario: a product's own member runs the base {#verification/FR-1233/S1}
+- **GIVEN** a fixture product whose tenants and users are its own resources, a product module naming `:clerk` as its member, and a resource with one create action
+- **WHEN** a domain suite runs over that resource
+- **THEN** the base example passes as a `:clerk` of a fresh product tenant, and the derived `another_tenant` example is refused
+
+#### Scenario: no product module keeps the platform's accounts {#verification/FR-1233/S2}
+- **GIVEN** a platform package with no product module
+- **WHEN** its domain suite runs
+- **THEN** every base example's actor is the platform's member, as before this change
+
+#### Scenario: an actor kind that cannot be built fails by name {#verification/FR-1233/S3}
+- **GIVEN** a product module whose actor callback raises for `:auditor`
+- **WHEN** a suite that names `:auditor` runs
+- **THEN** it fails naming `:auditor` and the actor callback
+
+### Requirement: `verification/FR-1234` - every action is checked against every actor kind and tenant state, and the decisions are pinned
+
+For each action in a domain suite, the kit SHALL derive one cell for each actor kind and tenant state the product module names. Each cell SHALL be decided by `Ash.can?`, and a real call with the base example's input SHALL agree with it: allowed means the call does not return a forbidden error, and refused means it returns a forbidden error with no row written. A cell whose `Ash.can?` and real call disagree SHALL fail, naming the cell and both answers. Each run SHALL compare every decision with a committed matrix file, one row per action, actor kind and tenant state, and SHALL fail on a cell that is missing from the file or differs from it. Writing the file SHALL be refused while a row turns from refuse to allow without a `# change:` tail. A written example for a cell SHALL replace that cell's derived example.
+
+#### Scenario: a loosened policy fails against the pinned row {#verification/FR-1234/S1}
+- **GIVEN** a matrix file whose row for `{Note, :update}`, `:viewer`, `:active` says `refuse`
+- **WHEN** the update policy is changed to authorize every actor and the suite runs
+- **THEN** that cell fails naming the row, the file and the new decision `allow`
+
+#### Scenario: a check and a call that disagree fail {#verification/FR-1234/S2}
+- **GIVEN** an action whose policy allows `:clerk` while its change raises a forbidden error for a clerk
+- **WHEN** the suite runs
+- **THEN** the cell for `:clerk` fails naming `Ash.can?` true and the call forbidden
+
+#### Scenario: a suspended tenant's write is refused {#verification/FR-1234/S3}
+- **GIVEN** a product module naming tenant states `:active` and `:suspended`, and a matrix row `refuse` for every create in `:suspended`
+- **WHEN** a policy check that refuses writes in a suspended tenant is removed
+- **THEN** each create's `:suspended` cell fails against its row
+
+#### Scenario: a loosening without a change tail is not written {#verification/FR-1234/S4}
+- **WHEN** the matrix is written over a row that turns from `refuse` to `allow` with no `# change:` tail
+- **THEN** the write is refused, naming the row
+
+#### Scenario: a written example replaces one cell {#verification/FR-1234/S5}
+- **GIVEN** a companion example for `{Note, :archive}` as `:owner` in `:closed` expecting `:ok`
+- **WHEN** the suite runs
+- **THEN** that cell runs the written example, and every other cell of the action stays derived
+
+### Requirement: `verification/FR-1235` - each accepted constraint and identity has a derived refusal, and accepted values read back
+
+For each attribute an action accepts and each argument it takes, the kit SHALL derive one example per declared constraint: a required value left out, a string past its length, a value outside `one_of`, a value that does not `match`, and a number outside its min or max. Each SHALL start from the base example, break only that constraint, and expect the action's invalid error on that field. The error message SHALL be shown in each locale the product ships, and no row SHALL be written. A constraint the generator cannot break SHALL be reported as skipped by resource, action and field.
+
+For each identity of a resource with a create action, the kit SHALL derive one example that creates a row and then a second row in the same tenant with the same identity values, and SHALL expect the invalid error on the identity's fields with one row left. For each create and update action, the kit SHALL derive one example that reads the written row back through the resource's primary read and SHALL expect each accepted attribute to equal its input after the attribute type's cast, except attributes the action changes after input, which the kit SHALL name in the run's summary.
+
+#### Scenario: a dropped validation fails the derived refusal {#verification/FR-1235/S1}
+- **GIVEN** an attribute `title` with `constraints max_length: 80` accepted by `:create`
+- **WHEN** a change before validation truncates or replaces `title`, so that an 81-character title is accepted
+- **THEN** the derived `title/max_length` example fails, naming the field and the row written
+
+#### Scenario: the refusal is shown in each locale {#verification/FR-1235/S2}
+- **GIVEN** a product shipping English and Russian, and a required `name` whose Russian message is missing
+- **WHEN** the derived `name/required` example runs
+- **THEN** it fails for the Russian locale, naming the msgid
+
+#### Scenario: a constraint that cannot be broken is reported {#verification/FR-1235/S3}
+- **GIVEN** an argument with a custom constraint module the generator cannot invert
+- **WHEN** the suite runs
+- **THEN** the run's summary lists the resource, the action and the field as skipped, and the suite does not fail on it
+
+#### Scenario: a dropped identity fails the derived duplicate {#verification/FR-1235/S4}
+- **GIVEN** an identity `unique_title` on `[:title]`
+- **WHEN** the identity is no longer enforced, its unique index and its eager check removed, and the suite runs
+- **THEN** the derived `unique_title/duplicate` example fails, naming the identity and the two rows written
+
+#### Scenario: a value lost on write fails the round trip {#verification/FR-1235/S5}
+- **GIVEN** `:update` accepting `title` and `note`
+- **WHEN** a change in `:update` drops `note` from the changeset
+- **THEN** the derived `:update/read_back` example fails, naming `note`, its input and the value read
+
+### Requirement: `verification/FR-1236` - a derived test leaves only with its lock row
+
+Each run of a domain suite SHALL compare the derived subject keys it holds with a committed lock file of those keys. A key in the lock that the run no longer derives SHALL fail the run, naming the key and the declaration it came from. A key the run derives that the lock lacks SHALL be added when the lock is written. A key the run no longer derives SHALL stop failing only when its row ends in a `# change:` tail naming the change that retired it; rows SHALL NOT be deleted.
+
+#### Scenario: a removed constraint fails through the lock {#verification/FR-1236/S1}
+- **GIVEN** a lock that holds the key of the derived `title/max_length` example
+- **WHEN** the `max_length` constraint is deleted and the suite runs
+- **THEN** it fails naming the key and the attribute `title`
+
+#### Scenario: a new declaration joins the lock {#verification/FR-1236/S2}
+- **WHEN** a new `forbid_if` policy is added and the lock is written
+- **THEN** the lock holds its derived key and the run passes
+
+### Requirement: `verification/FR-1237` - a product screen's controls answer through their actions
+
+A screen suite over a LiveView route SHALL find each rendered control that names an action, through a selector the product names once, and map it to a resource, an action and a record. For each such control and each actor kind of the product module, the suite SHALL check four things:
+
+- the control is shown exactly when `Ash.can?` allows the action for that actor and record;
+- pressing it as an allowed actor runs that action;
+- the same event sent by a refused actor is refused by the action, changes no row and shows a refusal text;
+- a control drawn disabled names its reason.
+
+A control that names no action the product declares SHALL fail the suite, naming the control.
+
+#### Scenario: a button shown to a refused actor fails {#verification/FR-1237/S1}
+- **GIVEN** a notes screen whose `archive` button is drawn for every actor, and a policy that refuses `:viewer`
+- **WHEN** the screen suite runs
+- **THEN** it fails for `:viewer`, naming the control and `Ash.can?` false
+
+#### Scenario: a forged event is refused and changes nothing {#verification/FR-1237/S2}
+- **GIVEN** a screen whose `archive` handler calls the action with `authorize?: false`
+- **WHEN** the suite sends the `archive` event as `:viewer`
+- **THEN** it fails, naming the event and the row it changed
+
+#### Scenario: a button that runs another action fails {#verification/FR-1237/S3}
+- **GIVEN** a control that names `archive` but whose handler calls `:destroy`
+- **WHEN** the suite presses it as `:owner`
+- **THEN** it fails, naming `archive` as declared and `:destroy` as run
+
+### Requirement: `verification/FR-1238` - every declared state is reachable and no undeclared transition succeeds
+
+The sequence property a resource derives (`verification/FR-018`) SHALL fail when its draws never reach a state the resource declares. The draws SHALL cover the run profile's count and an exhaustive walk of the transition table. It SHALL also fail when an action moves a row between two states that the transition table does not link. Each failure SHALL name the state or the pair.
+
+#### Scenario: an unreachable state fails {#verification/FR-1238/S1}
+- **GIVEN** a state machine declaring `:archived` with no transition into it
+- **WHEN** the sequence property runs
+- **THEN** it fails naming `:archived` as unreachable
+
+#### Scenario: an undeclared move fails {#verification/FR-1238/S2}
+- **GIVEN** an update action whose change sets `status` to `:posted` from `:draft`, where the table links `:draft` only to `:approved`
+- **WHEN** the sequence property runs
+- **THEN** it fails naming the pair `:draft` to `:posted`
+
+### Requirement: `verification/FR-1239` - a derived suite's cost is bounded per gate
+
+A matrix check SHALL build the tenant and actor of each kind and tenant state once and use them read-only for its `Ash.can?` checks. Each real call SHALL write only inside its own tenant. Under the precommit gate, every matrix cell SHALL be checked by `Ash.can?`, and the real call of `verification/FR-1234` SHALL run for one cell per action and decision where fewer than two dimensions of the matrix vary, else as `verification/FR-1242` says. Under the prepush gate, the real call SHALL run for every cell. Property counts SHALL come from a per-gate profile whose precommit count does not exceed its prepush count, and whose prepush count does not exceed its nightly count. Under the precommit gate, only the suites of the resources a diff touches SHALL run, and the run SHALL name the ones it skipped.
+
+#### Scenario: precommit runs one real call per action and decision {#verification/FR-1239/S1}
+- **GIVEN** an action with six actor kinds, four allowed and two refused
+- **WHEN** the suite runs under precommit
+- **THEN** six `Ash.can?` checks run and two real calls run, one allowed and one refused
+
+#### Scenario: prepush runs every cell {#verification/FR-1239/S2}
+- **WHEN** the same suite runs under prepush
+- **THEN** six real calls run
+
+#### Scenario: an untouched resource is skipped in precommit {#verification/FR-1239/S3}
+- **GIVEN** a diff that changes only `Note`
+- **WHEN** precommit runs the domain suites
+- **THEN** only `Note`'s derived examples run, and the summary names the skipped resources
+
+### Requirement: `verification/FR-1588` - another tenant's row is refused as a reference on every create and update
+
+For every `belongs_to` of a tenant resource whose source attribute a create or update action accepts, and for every uuid argument that the product module names as a reference to a tenant resource, the kit SHALL derive one `another_tenant_reference` example per action. The example SHALL start from the base example, replace only that attribute or argument with the id of a row of the destination resource built in another tenant, and SHALL expect the action's invalid or forbidden error on that attribute or argument. It SHALL also expect no new row in either tenant and, for an update, the stored row unchanged. Each such key SHALL be written to the derived-key lock of `verification/FR-1236`, so a reference whose example is no longer derived fails the run.
+
+#### Scenario: an unguarded reference on create fails {#verification/FR-1588/S1}
+- **GIVEN** a tenant resource `Department` with `belongs_to :work_schedule` onto a tenant resource, accepted by `:create`, and no reference check
+- **WHEN** the domain suite runs
+- **THEN** the derived `Department.create/another_tenant_reference/work_schedule_id` example fails, naming the attribute and the row written
+
+#### Scenario: an unguarded reference on update fails and the row is unchanged when guarded {#verification/FR-1588/S2}
+- **GIVEN** the same `belongs_to` accepted by `:update`, first with a reference check and then with the check removed
+- **WHEN** the suite runs each time
+- **THEN** it passes with the check, the stored `work_schedule_id` unchanged, and fails without it, naming the attribute and the stored value
+
+#### Scenario: a reference argument the product names is derived {#verification/FR-1588/S3}
+- **GIVEN** a create action with a uuid argument `parent_id` that a change turns into a relation, listed by the product module as a reference to the same resource
+- **WHEN** the argument's check is removed and the suite runs
+- **THEN** the derived `parent_id` example fails, naming the argument
+
+#### Scenario: a vanished reference example fails through the lock {#verification/FR-1588/S4}
+- **GIVEN** a lock that holds the key of a derived `another_tenant_reference` example
+- **WHEN** the product module stops listing that argument and the suite runs
+- **THEN** it fails naming the key, until the row leaves the lock with a `# change:` tail
+
+### Requirement: `verification/FR-1589` - a read runs without each argument its filter or policy reads
+
+For each read action, the kit SHALL derive one `without_argument` example for each argument that is optional, and for each argument that a preparation, filter or policy of the action reads, as the product module lists them. The example SHALL run the read with that argument left out, through a real call and through `Ash.can?` with no arguments, in a tenant holding rows the argument would tell apart and beside another tenant's row. It SHALL fail when the read returns another tenant's row, returns a row that no value of the argument selects, or emits Ash's warning about comparing a value with `nil`, naming the action and the argument.
+
+#### Scenario: a missing argument compared with nil fails {#verification/FR-1589/S1}
+- **GIVEN** a read `:for_item` whose preparation filters `item_id == ^item_id` with no clause for a missing `item_id`
+- **WHEN** the derived `without_argument` example runs through `Ash.can?` with no arguments
+- **THEN** it fails naming `:for_item`, `item_id` and the `nil` comparison warning
+
+#### Scenario: a missing optional filter that returns every row fails {#verification/FR-1589/S2}
+- **GIVEN** a read with an optional `owner_id` that a policy filter reads, and a preparation that drops the filter when `owner_id` is missing
+- **WHEN** the example runs with `owner_id` left out
+- **THEN** it fails naming the rows returned that no `owner_id` selects
+
+#### Scenario: a read that selects nothing without its argument passes {#verification/FR-1589/S3}
+- **GIVEN** the read of S1 with a clause that filters `false` when `item_id` is missing
+- **WHEN** the example runs
+- **THEN** it passes with no rows and no warning
+
+### Requirement: `verification/FR-1590` - a route a lower role may not open is refused
+
+The routes suite of `verification/FR-060` SHALL take the product module's actor kinds and SHALL read, from the committed access matrix of `verification/FR-1234`, one row per route and actor kind saying `allow` or `refuse`. For each `refuse` row, it SHALL derive a `refused_role` visit that signs in as that kind and expects a redirect the suite lists as a refusal, or a forbidden or not-found answer. A visit that mounts SHALL fail, naming the route and the kind. A route with no row for a kind SHALL fail the suite, naming the route and the kind. A row SHALL turn from `refuse` to `allow` only under the loosening rule of `verification/FR-1234`.
+
+#### Scenario: a lower role that mounts an administrator screen fails {#verification/FR-1590/S1}
+- **GIVEN** a route `/settings/users` whose matrix row for `:cashier` says `refuse`, in a `live_session` with no role check
+- **WHEN** the routes suite runs
+- **THEN** the `refused_role` visit as `:cashier` fails, naming `/settings/users` and `:cashier`
+
+#### Scenario: a refused visit that redirects passes {#verification/FR-1590/S2}
+- **GIVEN** the same route with an `on_mount` role check that redirects a `:cashier` to the listed refusal path
+- **WHEN** the routes suite runs
+- **THEN** the visit passes
+
+#### Scenario: a new route with no row fails {#verification/FR-1590/S3}
+- **WHEN** a route is added to the router and the matrix file has no row for it
+- **THEN** the suite fails naming the route and each kind without a row
+
 ### Requirement: `verification/FR-1210` - an approval refuses a proposed file it would not move
 
 `mix gatehouse.openspec.approve` SHALL refuse, with the `Gatehouse.Refusal`
@@ -2261,3 +2855,126 @@ as a test file.
 - **GIVEN** the same deletion, and a kit file that does not hold the line
 - **WHEN** the agent's diff is judged with `kits:` set
 - **THEN** the step blocks naming the support file, and names no kit file
+
+### Requirement: `verification/FR-9111` - an identity example follows how the action treats the identity
+
+For each identity of a resource and each create action, the kit SHALL derive the identity example from how that action treats the identity. When the action upserts on the identity (`upsert? true` with `upsert_identity` naming it), the kit SHALL derive `<identity>/upsert` in place of `<identity>/duplicate`: a create, then a second create with the same identity values and fresh other values, expecting the second call to succeed with the first row's primary key, exactly one row holding the identity values, and every attribute outside the action's `upsert_fields` equal to the first row's. When a key of the identity is neither accepted by the action nor the tenant attribute filled from the scope, the kit SHALL derive no example for that identity and SHALL name the identity, the action and each such key in the run's summary. When the action upserts on another identity whose keys are all keys of this identity or the tenant attribute, so that the second create meets the upsert, the kit SHALL derive no duplicate and SHALL name both identities in the summary. Any other identity SHALL keep the duplicate example of `verification/FR-1235`.
+
+#### Scenario: an upsert keeps one row {#verification/FR-9111/S1}
+- **GIVEN** a fixture resource `Code` with identity `unique_key` on `[:key]` and a create `:seed` with `upsert? true`, `upsert_identity :unique_key` and `upsert_fields [:label]`, in a suite with `derive: [:identities]`
+- **WHEN** the suite runs
+- **THEN** the derived `Code.seed/unique_key/upsert` example passes, and the suite holds no `Code.seed/unique_key/duplicate` key
+
+#### Scenario: an upsert that writes a second row fails {#verification/FR-9111/S2}
+- **GIVEN** the resource of S1 whose `:seed` holds a change that appends a fresh suffix to `key` before the insert
+- **WHEN** the suite runs
+- **THEN** `Code.seed/unique_key/upsert` fails, naming `unique_key` and the second row's primary key, which differs from the first row's
+
+#### Scenario: a key the action does not take is reported {#verification/FR-9111/S3}
+- **GIVEN** a fixture resource `Charge` with identity `unique_payment` on `[:provider, :ref]` and a create `:open` that accepts `:provider` and not `:ref`
+- **WHEN** the suite runs
+- **THEN** no `Charge.open/unique_payment` example is derived, the summary names `unique_payment`, `:open` and `:ref`, and no test of the suite fails
+
+#### Scenario: an identity the upsert answers is reported {#verification/FR-9111/S4}
+- **GIVEN** a fixture resource `Account` with identities `one_per_provider` on `[:tenant_id, :provider]` and `unique_customer` on `[:provider, :customer_ref]`, and a create `:ensure` that upserts on `one_per_provider`
+- **WHEN** the suite runs
+- **THEN** `Account.ensure/one_per_provider/upsert` is derived and passes, no `Account.ensure/unique_customer/duplicate` is derived, and the summary names `unique_customer` answered by the upsert on `one_per_provider`
+
+### Requirement: `verification/FR-9112` - a row a derived example needs meets the database's checks
+
+The kit SHALL build each row a derived example needs (the base example's row, its required parents and each row `given:` names) through the first builder that applies: the product module's optional `seed(resource, attributes, tenant)` for a resource the product lists under the optional `seeds/0`; else the generator the configured `generators:` namespace holds for the resource; else the seed of `Ash.Generator`. Each attribute the example sets SHALL hold the example's value whichever builder made the row. When a resource declares a database check constraint (`check_constraints` of `AshPostgres`) and neither the product nor a generator builds it, each action whose base needs such a row SHALL be named as unbuildable in the run's summary, with the resource and each constraint's name, and SHALL NOT be run.
+
+#### Scenario: a product's seed meets the check {#verification/FR-9112/S1}
+- **GIVEN** a Postgres fixture resource `Grant` with the check `left_within_bought` (`left >= 0 AND left <= bought`), an update `:draw`, and a product module that lists `Grant` under `seeds/0` and whose `seed/3` sets `left` to `bought`
+- **WHEN** a domain suite runs over `Grant`
+- **THEN** `Grant.draw/generated` passes and every example derived from it runs
+
+#### Scenario: a check no builder answers is unbuildable, not failed {#verification/FR-9112/S2}
+- **GIVEN** the resource of S1 and a product module with no `seeds/0`, and no generator for `Grant`
+- **WHEN** the suite compiles and runs
+- **THEN** the summary names `Grant.draw` as unbuildable with `left_within_bought`, no `Grant.draw` test is defined, and no test fails with the check's message
+
+#### Scenario: the example's own value survives the product's seed {#verification/FR-9112/S3}
+- **GIVEN** the product of S1 and an update `:close` of `Grant` that may start only from `state :open`
+- **WHEN** the derived `Grant.close/from_closed` example runs
+- **THEN** the row it acts on holds `state :closed`, and the example passes with the action's invalid error on `:state`
+
+### Requirement: `verification/FR-9113` - a base example that fails is reported once, as the cause
+
+When the base example of an action fails, each example derived from that base SHALL fail with a message that names the base example's key and the base's error, SHALL NOT run its own action, and SHALL NOT report an expectation of its own. The base example SHALL fail with its own error. An example derived from a base that passes SHALL run and report as before.
+
+#### Scenario: one failing base names itself in every derived failure {#verification/FR-9113/S1}
+- **GIVEN** a fixture resource `Order` whose create `:place` holds a change that raises `Ash.Error.Query.NotFound` on every call, in a suite with `derive: [:constraints, :read_back]`
+- **WHEN** the suite runs
+- **THEN** `Order.place/generated` fails naming `NotFound`, and `Order.place/another_tenant`, `Order.place/title/max_length` and `Order.place/read_back` each fail with a message that names `Order.place/generated` and `NotFound` and does not say "expected the invalid error"
+
+#### Scenario: a derived example of a passing base keeps its own failure {#verification/FR-9113/S2}
+- **GIVEN** the resource of S1 with the raising change replaced by one that truncates `title` to 80 characters
+- **WHEN** the suite runs
+- **THEN** `Order.place/generated` passes and `Order.place/title/max_length` fails with its own message naming `title` and the row written
+
+### Requirement: `verification/FR-9114` - a product module is checked when its suite compiles
+
+A derived suite that takes `product:` SHALL check, when it compiles, that the module is loaded, declares `@behaviour Lagrange.Examples.Product` and exports each required callback of that behaviour. Otherwise the compile SHALL fail with an error naming the module and either the missing behaviour or each missing callback. The same check SHALL apply to the module the config names when the suite names none. A module that passes the check SHALL compile and run as before.
+
+#### Scenario: a missing callback fails the compile {#verification/FR-9114/S1}
+- **GIVEN** a fixture module `HalfProduct` that declares `@behaviour Lagrange.Examples.Product` and defines every required callback except `tenant_states/0`
+- **WHEN** a domain suite with `product: HalfProduct` is compiled
+- **THEN** the compile fails with an error naming `HalfProduct` and `tenant_states/0`, and no companion test module is defined
+
+#### Scenario: a module without the behaviour fails the compile {#verification/FR-9114/S2}
+- **GIVEN** a fixture module `LooseProduct` that defines every callback and declares no behaviour
+- **WHEN** a domain suite with `product: LooseProduct` is compiled
+- **THEN** the compile fails with an error naming `LooseProduct` and `@behaviour Lagrange.Examples.Product`
+
+#### Scenario: the configured module is checked too {#verification/FR-9114/S3}
+- **GIVEN** `config :lagrange_resource, examples_product: HalfProduct` and a domain suite with no `product:`
+- **WHEN** the suite is compiled
+- **THEN** the compile fails naming `HalfProduct` and `tenant_states/0`
+
+### Requirement: `verification/FR-9115` - only a constraint that can refuse a value is a refusal candidate
+
+The kit SHALL treat as a refusal candidate only a constraint that can refuse a value. For the types Ash defines, the kit SHALL hold, as data, the constraints that only cast, trim, shape or store a value (`allow_empty?`, `trim?`, `precision`, `scale`, `storage_type`, `cast_dates_as`, `timezone`, `storage`, `remove_nil_items?`, `empty_values`, `unsafe_to_atom?`), and SHALL neither derive an example for them nor name them in the summary. Every other constraint, including each constraint of a type the product defines, SHALL be broken by a derived example or named in the summary as one the generator cannot break, as `verification/FR-1235` says.
+
+#### Scenario: a casting constraint adds no summary entry {#verification/FR-9115/S1}
+- **GIVEN** a fixture create that accepts `due_at`, a `:utc_datetime_usec` attribute with `cast_dates_as:` and `timezone:` set, in a suite with `derive: [:constraints]`
+- **WHEN** the suite runs
+- **THEN** the summary holds no entry for `due_at`, and the suite derives no `due_at` refusal
+
+#### Scenario: a value constraint of an Ash type is still reported {#verification/FR-9115/S2}
+- **GIVEN** the create of S1 also accepting `tags`, a `{:array, :string}` attribute with `nil_items?: false`
+- **WHEN** the suite runs
+- **THEN** the summary names `tags` and `nil_items?` as a constraint the generator cannot break
+
+### Requirement: `verification/FR-9116` - the member-refused check runs in the product's scope
+
+The compile-time check of `verification/FR-1233` that a member is refused before any data is read SHALL ask `Ash.can?` with the scope the product module's `scope/2` returns for the probe tenant and the member, and SHALL use `%Lagrange.Scope{}` only when the product defines no `scope/2`. An action SHALL be named in the summary as refused to a member only when that check answers false.
+
+#### Scenario: a policy that reads the product's scope admits the member {#verification/FR-9116/S1}
+- **GIVEN** a fixture product whose `scope/2` returns a scope carrying the member's desk in its shared context, and a resource whose create policy authorizes only an actor whose shared context carries a desk
+- **WHEN** a domain suite over that resource compiles and runs
+- **THEN** the summary does not name the create as refused to a member, and its base example passes
+
+#### Scenario: a policy that refuses every actor is still named {#verification/FR-9116/S2}
+- **GIVEN** the product of S1 and a second create whose policy forbids every actor
+- **WHEN** the suite compiles
+- **THEN** the summary names that create as refused to a member
+
+### Requirement: `verification/FR-9117` - the another-tenant example runs as an actor that tenant policies bind
+
+A product module MAY name, with the optional callback `crosses_tenants/0`, the actor kinds its policies let act in any tenant. The derived `another_tenant` example SHALL run as the member kind of another tenant when `crosses_tenants/0` does not name the member kind; otherwise it SHALL run as the first kind of `actor_kinds/0` that is neither named there nor `:anonymous`, and its key SHALL stay `another_tenant`. When every kind is named there, the kit SHALL derive no `another_tenant` example and SHALL name each action in the summary with the reason that every actor kind crosses tenants. A product with no `crosses_tenants/0` SHALL get the example as before.
+
+#### Scenario: a crossing member hands the example to a bound kind {#verification/FR-9117/S1}
+- **GIVEN** a fixture product with `member/0` `:admin`, `actor_kinds/0` `[:admin, :clerk]` and `crosses_tenants/0` `[:admin]`, and a resource whose policies bypass for `:admin` and authorize a clerk only in the clerk's own tenant
+- **WHEN** a domain suite runs over its create
+- **THEN** the create's base example runs as `:admin` and passes, and its `another_tenant` example runs as a clerk of another tenant and passes, refused
+
+#### Scenario: the bound kind still catches a missing tenant check {#verification/FR-9117/S2}
+- **GIVEN** the product and resource of S1 with the clerk's own-tenant check removed from the create policy
+- **WHEN** the suite runs
+- **THEN** the create's `another_tenant` example fails, naming the row written in the other tenant
+
+#### Scenario: no bound kind is reported {#verification/FR-9117/S3}
+- **GIVEN** the product of S1 with `crosses_tenants/0` `[:admin, :clerk]`
+- **WHEN** the suite runs
+- **THEN** no `another_tenant` example is derived, and the summary names each action of the resource with the reason that every actor kind crosses tenants

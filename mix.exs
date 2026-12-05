@@ -2,6 +2,7 @@
 Code.require_file("packages/gatehouse/priv/mix/step_alias.exs", __DIR__)
 Code.require_file("packages/gatehouse/priv/mix/gate_slot.exs", __DIR__)
 Code.require_file("ops/scripts/prepare_deps.exs", __DIR__)
+Code.require_file("packages/lagrange_loop/priv/mix/loop_alias.exs", __DIR__)
 
 defmodule Lagrange.Workspace.MixProject do
   use Mix.Project
@@ -84,7 +85,9 @@ defmodule Lagrange.Workspace.MixProject do
       "openspec.ids.check": ["gatehouse.openspec.ids"],
       "openspec.status.check": ["gatehouse.openspec.status"],
       "openspec.id.next": ["gatehouse.openspec.id_next"]
-    ] ++ for({name, step} <- Gatehouse.StepAlias.aliases(), do: {name, [&prepare_deps/1, step]})
+    ] ++
+      for({name, step} <- Gatehouse.StepAlias.aliases(), do: {name, [&prepare_deps/1, step]}) ++
+      Lagrange.Loop.MixAlias.aliases()
   end
 
   # testing/FR-1068: a linked worktree's deps/ is brought to the lock before Mix loads it.

@@ -4,7 +4,10 @@ defmodule Ops.PromptNamesStepTest do
 
   import ExUnit.CaptureIO
 
+  # The step scans every shipped prompt of the real tree through the file server; on a loaded
+  # gate host that took over the default 60 s in 7 trains.
   @tag subject: "Ops.Gates.list/1/precommit-runs-prompt-names"
+  @tag timeout: 600_000
   test "mix precommit runs prompt_names, and it reports what it finds without blocking" do
     step = Enum.find(Ops.Gates.list(:precommit), &(&1.name == "prompt_names"))
 

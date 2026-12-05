@@ -1,6 +1,8 @@
 defmodule Gatehouse.Ceilings do
   @moduledoc """
-  A ceiling rises only by a person's `mix gatehouse.ceiling.raise` commit (`verification/FR-1277`).
+  A ceiling rises only by a person's `mix gatehouse.ceiling.raise` commit
+  (`verification/FR-1277`); the same person rule passes a read-only path only
+  persons changed (`verification/FR-9121`).
 
   A ceiling is the integer in a `<NAME>.ceiling` file of the directory
   `ceilings: [dir: ...]` of `.gatehouse.exs` names (`docs/agents/ceilings`).
@@ -68,21 +70,29 @@ defmodule Gatehouse.Ceilings do
   def findings(root), do: for(line <- raises(root), do: %Gatehouse.Finding{message: line})
 
   @doc """
-  Whether every commit between the base and HEAD that changes the ceiling
-  file `rel` is a person's allowed raise and the working tree leaves it as
-  committed: the one shape the readonly gate lets through.
+  The paths of `rels` whose every change between the base and HEAD is a
+  person commit and that the working tree leaves as committed, the shape
+  the readonly gate lets through (`verification/FR-9121`). A person commit
+  carries `Approved-By: person` and a `Person:` whose email authored it and
+  the base's `persons:` lists, the rule a raise commit meets.
   """
-  @spec raised_by_person?(Path.t(), String.t(), String.t()) :: boolean()
-  def raised_by_person?(root, base, rel) do
-    with true <- ceiling?(root, rel),
-         {:ok, fork} <- Base.fork(root, base),
-         {:ok, ""} <- git(root, ["status", "--porcelain", "--", rel]),
-         {:ok, log} <- git(root, ["log", "--format=%H", "#{fork}..HEAD", "--", rel]) do
-      allowed =
-        for %{allowed: true, path: ^rel} = c <- commits(root, base), into: MapSet.new(), do: c.sha
+  @spec by_person(Path.t(), String.t(), [String.t()]) :: [String.t()]
+  def by_person(_root, _base, []), do: []
 
-      shas = String.split(log, "\n", trim: true)
-      shas != [] and Enum.all?(shas, &MapSet.member?(allowed, &1))
+  def by_person(root, base, rels) do
+    persons = persons(root, base)
+    shas = for c <- walk(root, base), person?(c, persons), into: MapSet.new(), do: c.sha
+
+    with {:ok, fork} <- Base.fork(root, base),
+         do: Enum.filter(rels, &only_by?(root, fork, &1, shas)),
+         else: (_ -> [])
+  end
+
+  defp only_by?(root, fork, rel, shas) do
+    with {:ok, ""} <- git(root, ["status", "--porcelain", "--", rel]),
+         {:ok, log} <- git(root, ["log", "--format=%H", "#{fork}..HEAD", "--", rel]) do
+      commits = String.split(log, "\n", trim: true)
+      commits != [] and Enum.all?(commits, &MapSet.member?(shas, &1))
     else
       _ -> false
     end
@@ -194,27 +204,37 @@ defmodule Gatehouse.Ceilings do
   defp commits(root, base) do
     persons = persons(root, base)
 
+    for %{trailers: trailers} = c <- walk(root, base),
+        [name, old, new] <- [String.split(trailer(trailers, "Ceiling-Raise") || "")],
+        {_old, ""} <- [Integer.parse(old)],
+        {new, ""} <- [Integer.parse(new)] do
+      commit = %{sha: c.sha, path: path(root, name), new: new, files: files(root, c.sha)}
+
+      allowed =
+        person?(c, persons) and commit.files == [commit.path] and at_most?(root, commit)
+
+      Map.put(commit, :allowed, allowed)
+    end
+  end
+
+  # Each commit between where HEAD left the base and HEAD, with its author's email and trailers.
+  defp walk(root, base) do
     with {:ok, fork} <- Base.fork(root, base),
          {:ok, log} <-
            git(root, ["log", "--format=%H%x1f%ae%x1f%(trailers:unfold,only)%x1e", "#{fork}..HEAD"]) do
       for record <- String.split(log, "\x1e", trim: true),
           [sha, author, trailers] <- [record |> String.trim() |> String.split("\x1f")],
-          [name, old, new] <- [String.split(trailer(trailers, "Ceiling-Raise") || "")],
-          {_old, ""} <- [Integer.parse(old)],
-          {new, ""} <- [Integer.parse(new)] do
-        commit = %{sha: sha, path: path(root, name), new: new, files: files(root, sha)}
-        email = Person.email(trailer(trailers, "Person") || "")
-
-        allowed =
-          trailer(trailers, "Approved-By") == "person" and email != nil and
-            email == String.downcase(author) and email in persons and
-            commit.files == [commit.path] and at_most?(root, commit)
-
-        Map.put(commit, :allowed, allowed)
-      end
+          do: %{sha: sha, author: String.downcase(author), trailers: trailers}
     else
       _ -> []
     end
+  end
+
+  defp person?(%{author: author, trailers: trailers}, persons) do
+    email = Person.email(trailer(trailers, "Person") || "")
+
+    trailer(trailers, "Approved-By") == "person" and email != nil and email == author and
+      email in persons
   end
 
   defp trailer(trailers, key) do

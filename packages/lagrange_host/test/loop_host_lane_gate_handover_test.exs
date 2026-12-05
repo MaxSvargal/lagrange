@@ -47,7 +47,7 @@ defmodule LagrangeHost.LoopHostLaneGateHandoverTest do
   test "an account that may not act as the owner is refused as before", %{tmp_dir: dir} do
     setup_host(dir, false)
 
-    assert {out, 2} = gate(dir, ~w(demo prepush))
+    assert {out, 2} = gate(dir, ~w(demo prepush --grant=person))
     assert out =~ "demo has no lane-gate seats on this host", out
     refute out =~ "sudo -n -u", out
   end

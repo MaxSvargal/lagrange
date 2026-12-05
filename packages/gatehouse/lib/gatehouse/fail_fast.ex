@@ -4,7 +4,7 @@ defmodule Gatehouse.FailFast do
   (`testing/FR-1123`). The gate opens it over its run; a failed lane or step
   trips it, which writes a file the gate's tier lanes find in their
   environment, so a `Gatehouse.HeavyRun.turn/2` waiting in another process
-  is cancelled. `GATEHOUSE_KEEP_GOING=1` opens it untrippable. Only the run
+  is cancelled. A run that keeps going (`Gatehouse.Reds.keep_going?/1`) opens it untrippable. Only the run
   that opened it trips it: a run in a lane's suite has none open.
   """
   @moduledoc tier: :internal
@@ -22,7 +22,7 @@ defmodule Gatehouse.FailFast do
         "gatehouse-red-#{System.pid()}-#{System.unique_integer([:positive])}"
       )
 
-    keep_going? = Config.env("GATEHOUSE_KEEP_GOING") == "1"
+    keep_going? = Gatehouse.Reds.keep_going?()
     run = %{path: path, root: root, gate: gate, keep_going?: keep_going?}
 
     try do

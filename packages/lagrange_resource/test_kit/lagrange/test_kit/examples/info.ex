@@ -27,6 +27,16 @@ if Mix.env() == :test do
       Map.put(meta, :values, companion.__lagrange_example__(name))
     end
 
+    @doc "The product module a companion's tenants and actors come from (`verification/FR-1233`)."
+    @spec product(module()) :: module()
+    def product(companion) do
+      named =
+        if function_exported?(companion, :__lagrange_product__, 0),
+          do: companion.__lagrange_product__()
+
+      Lagrange.Examples.Product.impl(named)
+    end
+
     @doc "The key of a declaration, or of one of its examples."
     @spec key({module(), atom()} | module()) :: String.t()
     def key({module, name}), do: "#{inspect(module)}.#{name}"

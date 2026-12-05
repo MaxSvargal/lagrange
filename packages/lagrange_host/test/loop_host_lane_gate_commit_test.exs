@@ -94,7 +94,7 @@ exit 0
       "sh",
       [
         "-c",
-        ~S|exec "$0" demo prepush "--commit=$1" < /dev/null|,
+        ~S|exec "$0" demo prepush --grant=loop-train "--commit=$1" < /dev/null|,
         Path.join(dir, "bin/lagrange-lane-gate"),
         sha
       ],

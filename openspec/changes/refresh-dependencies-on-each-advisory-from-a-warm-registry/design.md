@@ -22,11 +22,13 @@ dependencies when hex.pm does not answer.
   2026-11-19 makes the refresh standing for every repository the watch
   serves; the per-repository schedule is the drift timer, with the same
   default.
-- **D3. One cache per host.** `HEX_HOME` points at a directory shared by
-  the accounts of a host (group-readable, written only by the cache
-  service). The service runs `mix deps.get` in a scratch copy of each served
-  checkout's `mix.exs` and `mix.lock`, which fills the cache with the
-  locked versions. *Alternative:* a
+- **D3. One cache per host.** `HEX_HOME` points at a directory of the
+  loop group with mode 2775, created by a tmpfiles rule and owned by the
+  loop owner: the fill writes the packages, and every loop account writes
+  the registry Hex updates in it. The fill resolves, for each tracked
+  lock, a scratch project whose dependencies are exactly the lock's
+  hexpm entries at their locked versions, so the checkout's path
+  dependencies are not needed (SCR-002). *Alternative:* a
   cache per account. Rejected: the same packages fetched once per seat.
 - **D4. Online first, offline on timeout.** `deps.get` runs online with a
   30-second network timeout; on failure it runs once with `HEX_OFFLINE=1`.
@@ -51,7 +53,10 @@ own cache.
   in `depends_on`. Should this change wait for it? Recommended: yes for
   `coding-loop/FR-577`, which starts that command; `deployment/FR-432`
   stands alone and can land first. Add the dependency when the draft
-  lands.
+  lands. Answered by SCR-001: yes. Task 1.1 waits for both
+  `catch-dependency-drift-on-main-each-night` and
+  `report-a-base-advisory-as-a-base-finding`; task 2.1
+  (`deployment/FR-432`) stands alone and lands first.
 
 ## Reuse record
 
@@ -83,8 +88,8 @@ O(locked packages) per fill.
 
 ### Resource bounds
 
-The cache holds the versions of the tracked locks; the service prunes
-versions no lock has named for 30 days.
+The cache holds the versions the tracked locks named; pruning is left to
+a later change.
 
 ### Recursion and re-entry
 

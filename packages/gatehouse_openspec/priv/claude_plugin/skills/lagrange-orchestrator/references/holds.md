@@ -10,7 +10,7 @@ for, so check for it yourself.
    sends files"); the watch lifts the first three itself, and you lift a
    `person:` hold with `resume --change NAME` once it is met. A
    condition no reader can test is refused, so a hold without a lift is
-   never placed.
+   never placed. (advisory: the loop refuses an untestable lift, placement in the store is the orchestrator's)
 2. **Each cycle, read why work waits.** Read the holds in `status` (each
    with its lift, who placed it and its age), the loop's held reasons
    for every waiting change (the watch's log), and the host load. Lift every hold whose condition is met at once. An idle
@@ -26,7 +26,7 @@ for, so check for it yourself.
 5. **Keep external resources out of the loop.** A task that needs a live
    external system, a device or a person carries the label the loop
    skips (`{person: ...}`). Tests compare against recorded oracles, never
-   a live external system; recording runs on that resource on demand.
+   a live external system; recording runs on that resource on demand. (advisory: a test calling a live system is not scanned)
 6. **Prove a lane on the current base.** Merge the base into a lane
    before its gate run: ceilings and gates move on the base, and a lane
    proven on an old base fails at landing.

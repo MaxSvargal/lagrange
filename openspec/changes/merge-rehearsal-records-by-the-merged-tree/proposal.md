@@ -2,7 +2,7 @@
 
 On 2026-11-26 at 10:12Z train46-1126 of trainq on dev2, the lane `lane/livefix8-1126` alone, went red only because its merge onto the new main conflicted in `openspec/changes/free-the-loop-from-idle-waits/rehearsal.txt` and `openspec/changes/notice-a-loop-host-idle-behind-asks/rehearsal.txt`: train45 had landed a fresh rehearsal of the same two changes (main commit `91445a416`). A content conflict in a generated record costs a whole train, about 70 minutes, and a hand requeue.
 
-A rehearsal record is generated: `Lagrange.Loop.Rehearsal` writes it whole, with a `tree:` line naming the tree of `packages/lagrange_loop/lib` it was rehearsed on (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:328`), and it is judged by that hash alone against the working tree (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:67`, `ops/lib/loop_rehearsal.ex:277`). Yet `.gitattributes` gives it no driver (`.gitattributes:16`), so git merges it as text, and two records of one change always differ on their `tree:` and `status:` lines.
+A rehearsal record is generated: `Lagrange.Loop.Rehearsal` writes it whole, with a `tree:` line naming the tree of `packages/lagrange_loop/lib` it was rehearsed on (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:328`), and it is judged by that hash alone against the working tree (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:67`, `lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:277`). Yet `.gitattributes` gives it no driver (`.gitattributes:16`), so git merges it as text, and two records of one change always differ on their `tree:` and `status:` lines.
 
 ## What Changes
 

@@ -1,9 +1,0 @@
-schema: lagrange
-created: 2026-11-29
-status: draft
-level: platform
-depends_on: [derive-a-products-tests-from-its-declarations, teach-a-product-agent-the-test-kit, count-an-assertion-moved-into-a-test-kit, launch-within-the-account-window]
-blast_radius: coupled
-autonomy: attended
-stream: testing
-origin: agent

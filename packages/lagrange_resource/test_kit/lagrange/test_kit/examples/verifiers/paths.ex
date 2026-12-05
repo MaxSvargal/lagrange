@@ -10,10 +10,8 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Info, Runner, Step}
+    alias Lagrange.Examples.{Flows, Info}
     alias Lagrange.Resource.Verification
-
-    @compile {:no_warn_undefined, Step}
 
     @doc false
     @spec verify!({module(), atom()} | module(), [map()], Macro.Env.t()) :: :ok
@@ -40,10 +38,8 @@ if Mix.env() == :test do
     end
 
     def problems(module, examples) do
-      if Runner.flow?(module) do
-        for %{name: name} = example <- examples, !Map.get(example, :steps?) do
-          "example #{inspect(name)} on flow #{inspect(module)} has no steps"
-        end
+      if Flows.flow?(module) do
+        Flows.impl().problems(module, nil, examples)
       else
         [
           "for: names #{inspect(module)}, which is not a {Resource, :action} or {Flow, :step} pair"
@@ -53,8 +49,8 @@ if Mix.env() == :test do
 
     defp declaration_problems(module, name, examples) do
       paths =
-        if Runner.flow?(module),
-          do: step_problems(module, name, examples),
+        if Flows.flow?(module),
+          do: Flows.impl().problems(module, name, examples),
           else: action_problems(module, name, examples)
 
       paths ++ state_problems(module, examples)
@@ -72,27 +68,6 @@ if Mix.env() == :test do
 
         "example #{inspect(name)} names state #{inspect(state)}, " <>
           "which #{inspect(resource)} does not declare (#{declared})"
-      end
-    end
-
-    defp step_problems(flow, name, examples) do
-      case Step.fetch(flow, name) do
-        {:ok, step} ->
-          covered =
-            for example <- examples,
-                !Map.get(example, :steps?),
-                into: MapSet.new(),
-                do: example.outcome
-
-          for {kind, path} <- Step.paths(step), path not in covered do
-            case kind do
-              :arm -> "arm #{inspect(path)} of #{step.kind} #{inspect(name)} has no example"
-              :outcome -> "outcome #{inspect(path)} has no example"
-            end
-          end
-
-        :error ->
-          ["for: names #{inspect(name)}, which is not a step of #{inspect(flow)}"]
       end
     end
 

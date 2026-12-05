@@ -2723,6 +2723,260 @@ member, before any request.
 - **WHEN** a test signs the user in with the helper
 - **THEN** the helper fails naming the user and that no tenant was found, and no request was made
 
+### Requirement: `testing/FR-1267` - every Spark DSL package ships one verification kit of six parts
+
+Each framework package that defines a Spark DSL extension SHALL ship, in
+its `test_kit/`, one module implementing the `LagrangeTestKit.Kit`
+behaviour. The module SHALL name the extensions it covers and SHALL
+return, for each: its compile-time verifiers, its generators, its laws
+(each with a key, the requirement it grades and a declaration mutant), its
+inventory of declaration facts, its `custom` escapes and its ceiling file.
+A product SHALL run every kit that covers a domain's extensions through
+one `use` per domain, naming no kit. The kits check SHALL report a
+package that defines an extension with no kit covering it, and a kit
+missing a part, naming the package, the extension and the part.
+
+#### Scenario: a kit is found by its behaviour {#testing/FR-1267/S1}
+- **GIVEN** a fixture package with one Spark extension and a `test_kit/` module implementing `LagrangeTestKit.Kit` for it
+- **WHEN** a fixture domain whose resource uses that extension runs `use LagrangeTestKit.Laws, domains: [Domain]`
+- **THEN** the kit's laws run under their own subject keys, and the test module names no kit
+
+#### Scenario: an extension without a kit {#testing/FR-1267/S2}
+- **GIVEN** a fixture package that defines a Spark extension and no kit covering it
+- **WHEN** the kits check runs
+- **THEN** it reports the package and the extension
+
+#### Scenario: a law without a mutant {#testing/FR-1267/S3}
+- **GIVEN** a kit whose one law names no declaration mutant
+- **WHEN** the kits check runs
+- **THEN** it reports the kit, the law's key and the missing part `mutant`
+
+### Requirement: `testing/FR-1268` - the inventory names each declaration fact's checker or its reason
+
+`mix lagrange_test_kit.inventory` SHALL list, for a project, each
+declaration fact its kits can hold (an action, a policy, an identity, an
+attribute constraint, a transition, a law, a route, a printed form), the
+checker key that covers it, the requirement that checker grades and the
+checker's mutant. A fact with no checker SHALL carry a `custom` reason in
+the kit's escape list, or be reported. The task SHALL print the count of
+facts, of covered facts and of `custom` facts per declaration. Until a
+project sets `inventory: :gate`, the task SHALL report and SHALL NOT fail.
+
+#### Scenario: an uncovered fact is reported {#testing/FR-1268/S1}
+- **GIVEN** a fixture resource with an identity and a kit that covers actions only
+- **WHEN** `mix lagrange_test_kit.inventory` runs
+- **THEN** it lists the identity with no checker and exits 0
+
+#### Scenario: a custom reason covers a fact {#testing/FR-1268/S2}
+- **GIVEN** the same resource with `custom :identity, :by_code, "checked by the provider's import"`
+- **WHEN** the task runs
+- **THEN** the identity is listed as `custom` with its reason, and the custom count for that resource is 1
+
+#### Scenario: the gate mode fails {#testing/FR-1268/S3}
+- **GIVEN** the fixture of S1 and `inventory: :gate`
+- **WHEN** the task runs
+- **THEN** it exits non-zero naming the resource and the identity
+
+### Requirement: `testing/FR-1269` - a test case carries one scope built from its tags
+
+A kit case SHALL build one `Lagrange.Scope` per test from the tags
+`tenant:` and `actor:` (an actor kind of the product module, or `:system`)
+and SHALL pass it to the test as `scope`. Kit helpers, derived tests and
+examples rows SHALL accept `scope:` in place of `tenant:`, `actor:` and
+`authorize?:`. A test without the tags SHALL get the product module's
+default tenant and actor kind. `authorize?: false` SHALL be reachable only
+through the actor kind `:system`.
+
+#### Scenario: the scope follows the tags {#testing/FR-1269/S1}
+- **GIVEN** a fixture product module with actor kinds `owner` and `clerk` and a test tagged `actor: :clerk`
+- **WHEN** the test calls a domain action with `scope: scope`
+- **THEN** the action runs as a clerk of the test's tenant, and a policy that admits only owners refuses it
+
+#### Scenario: no tags {#testing/FR-1269/S2}
+- **WHEN** a test without tags reads `scope`
+- **THEN** it holds the product module's default tenant and actor kind
+
+#### Scenario: system bypasses policies {#testing/FR-1269/S3}
+- **GIVEN** a test tagged `actor: :system`
+- **WHEN** it calls an action that a policy refuses to every other actor kind
+- **THEN** the action runs with authorization off
+
+### Requirement: `testing/FR-1270` - each tier's template database holds the product's world, built once
+
+For each test tier whose `needs` include the database, the kit SHALL
+build the product module's world (each declared tenant state with one
+member of each actor kind, through the accounts and tenancy declarations)
+into the tier's template database once per template digest
+(`testing/FR-078`), and every test database SHALL be cloned from it. A
+test SHALL read the world and SHALL write only in a tenant it creates.
+A change to the product module, an accounts or tenancy resource, or a
+migration SHALL change the digest.
+
+#### Scenario: the world is built once {#testing/FR-1270/S1}
+- **GIVEN** a fixture product module with two tenant states and two actor kinds
+- **WHEN** two test runs start on one template digest
+- **THEN** the world's builder runs once, and both runs see four members
+
+#### Scenario: a changed product module rebuilds {#testing/FR-1270/S2}
+- **GIVEN** a built template
+- **WHEN** the product module adds an actor kind and a run starts
+- **THEN** the digest differs and the world is rebuilt with the new kind
+
+#### Scenario: a write to the world is refused {#testing/FR-1270/S3}
+- **WHEN** a test updates a member of the world's tenant
+- **THEN** the test fails naming the world's tenant and the write
+
+### Requirement: `testing/FR-1271` - a diff reruns the derived tests of the declarations it touched
+
+A derived test SHALL carry its declaration's subject key as a tag. The
+affected run (`testing/FR-001`) SHALL select, for a diff, the derived tests
+whose declaration module, or whose kit's source, is in the diff's
+closure, and SHALL NOT select the derived tests of other declarations of
+the same file's kit. The selection SHALL be the same as a full derived run
+filtered to those keys.
+
+#### Scenario: one resource changes {#testing/FR-1271/S1}
+- **GIVEN** two fixture resources A and B in one domain under one kit
+- **WHEN** the diff touches A only and the affected run selects
+- **THEN** A's derived tests run and B's do not
+
+#### Scenario: the kit changes {#testing/FR-1271/S2}
+- **WHEN** the diff touches the kit's source
+- **THEN** the derived tests of A and B both run
+
+### Requirement: `testing/FR-1272` - hand-written test lines and custom escapes per declaration only fall
+
+The hand-lines task SHALL count, per inventory declaration, the
+hand-written test lines that name it and its `custom` escapes, and SHALL
+compare each with its row in `hand_lines.ceiling`, a keyed, down-only
+ledger of `Gatehouse.Bookkeeping`. A count above its row SHALL fail unless
+the row's line carries a `# change:` tail; a count below SHALL lower the
+row on a green run. Lines of a test that grades a gate tool SHALL count
+against the product's `gate_tool` row, which only falls.
+
+#### Scenario: a new hand test over a covered declaration {#testing/FR-1272/S1}
+- **GIVEN** a resource whose row is 40 and a diff adding a 12-line hand test of it
+- **WHEN** the hand-lines task runs
+- **THEN** it fails naming the resource, 52 and 40
+
+#### Scenario: a derived check replaces a hand test {#testing/FR-1272/S2}
+- **GIVEN** the same row and a diff deleting a 15-line hand test beside the derived key that replaces it
+- **WHEN** a green run writes the ledger
+- **THEN** the row is 25
+
+#### Scenario: a raise with a reason {#testing/FR-1272/S3}
+- **GIVEN** the diff of S1 and the row's line ending `# change: tax rounding needs a hand example`
+- **WHEN** the task runs
+- **THEN** it passes and the row is 52
+
+### Requirement: `testing/FR-1262` - refusals are asserted by one pair of helpers
+
+The test kit SHALL provide `assert_forbidden/1` and `assert_invalid/2`. `assert_forbidden/1` SHALL pass only on an Ash forbidden error, or on the refusal a screen shows for one. `assert_invalid/2` SHALL pass only on an invalid error that holds an error on the named field, and, when given text and a locale, only when that error's message in that locale contains the text. Each SHALL fail on any other result, an `:ok` included, and the failure SHALL print the result. A forbidden error SHALL NOT satisfy `assert_invalid/2`, and an invalid error SHALL NOT satisfy `assert_forbidden/1`.
+
+#### Scenario: a forbidden error does not pass as invalid {#testing/FR-1262/S1}
+- **WHEN** `assert_invalid(result, field: :title)` is given a forbidden error
+- **THEN** it fails and prints the forbidden error
+
+#### Scenario: the message is checked in the locale {#testing/FR-1262/S2}
+- **GIVEN** a product whose German catalog lacks the `:title` length message, and an invalid error on `:title`
+- **WHEN** `assert_invalid(result, field: :title, text: "lang", locale: "de")` runs
+- **THEN** it fails naming the field, the locale and the message found
+
+### Requirement: `testing/FR-1263` - hand-written test lines per resource only fall
+
+A task SHALL count, for each resource of a product, the lines of the hand-written test files that name the resource. A file that names several resources SHALL count for each of them. A derived suite's module SHALL count for none. The task SHALL write one row per resource to a keyed `hand_lines.ceiling` beside the product's `test.ceiling`. The gate SHALL fail when a resource's count rises above its row. A row SHALL rise only with a `# change:` tail, and the task's `--write` SHALL only lower rows or add rows for new resources.
+
+#### Scenario: a hand-written test beside a derived one fails {#testing/FR-1263/S1}
+- **GIVEN** a ceiling row `Note 120`
+- **WHEN** a 30-line hand-written test of `Note` is added and the gate runs
+- **THEN** it fails naming `Note`, 150 and the row
+
+#### Scenario: a deletion lowers the row {#testing/FR-1263/S2}
+- **WHEN** 40 lines of `Note` tests are deleted and `--write` runs
+- **THEN** the row reads `Note 80`
+
+#### Scenario: a raised row needs a change {#testing/FR-1263/S3}
+- **WHEN** the row is raised to `Note 150` with no `# change:` tail
+- **THEN** the bookkeeping check fails naming the row
+
+### Requirement: `testing/FR-1264` - one call runs every derived law of a product's domains
+
+`assert_laws/2` SHALL run, over the domains it is given, every derived property: each declared invariant's property (`testing/FR-1050`), each verified action's outcome property (`verification/FR-016`), and each resource's sequence property (`verification/FR-018`, `verification/FR-1238`). It SHALL also run each declared action law (`testing/FR-1265`). It SHALL fail when a resource that declares an invariant, outcomes, a transition table or an action law gets no property, naming the resource and the declaration. It SHALL print, per resource, the properties it ran and their draw counts.
+
+#### Scenario: a declared invariant with no property fails {#testing/FR-1264/S1}
+- **GIVEN** a resource with one invariant whose `after` actions the generator cannot draw inputs for
+- **WHEN** `assert_laws/2` runs over its domain
+- **THEN** it fails naming the resource and the invariant
+
+#### Scenario: a broken invariant is caught through the sweep {#testing/FR-1264/S2}
+- **GIVEN** a resource with a refusing invariant `balance >= 0` after `:withdraw`
+- **WHEN** the invariant's after-action check is removed and `assert_laws/2` runs
+- **THEN** the invariant's property fails with a shrunk sequence
+
+### Requirement: `testing/FR-1265` - idempotence and inverse actions are declared laws
+
+The `invariants` section SHALL accept two laws. `idempotent :action` states that running the action twice on a row leaves the same row as running it once. `inverse :undo, of: :do, measure: expr` states that running `:do` and then `:undo` returns `measure` to its value before `:do`. Each SHALL derive a property over rows and inputs drawn from the resource's declarations. A failing draw SHALL print the row, the inputs and both values. A law that names an action the resource lacks SHALL fail the compile.
+
+#### Scenario: a repeated post that doubles a balance fails {#testing/FR-1265/S1}
+- **GIVEN** `idempotent :post` on a document whose post adds its amount to a balance each time
+- **WHEN** the laws run
+- **THEN** the property fails, printing the balance after one and after two posts
+
+#### Scenario: a reverse that leaves a remainder fails {#testing/FR-1265/S2}
+- **GIVEN** `inverse :reverse, of: :post, measure: balance`, and a reverse that subtracts the amount without its fee
+- **WHEN** the laws run
+- **THEN** the property fails, printing the balance before the post and after the reverse
+
+#### Scenario: a law naming a missing action does not compile {#testing/FR-1265/S3}
+- **WHEN** a resource declares `idempotent :repost` and has no `:repost` action
+- **THEN** compiling it fails naming `:repost`
+
+### Requirement: `testing/FR-1266` - a test states its tenant and actor once, and the action under test still names them
+
+`use LagrangeTestKit.Scope` in a case template SHALL build, per test, a tenant and an actor through the product module (`verification/FR-1233`), of the kind the test's `@tag actor:` names or the product's default kind, and SHALL put `tenant`, `actor` and an `Ash.Scope` value `scope` into the test's context. `as(scope, kind)` SHALL return a scope in the same tenant for another actor kind, and `elsewhere(scope)` a scope of another tenant. Record builders that take no tenant or actor SHALL use the test's scope. A call of an action under test SHALL get its tenant and actor only from an explicit `scope:` or `tenant:` and `actor:`: the kit SHALL NOT set a process-wide actor or tenant, so a call that names neither keeps the action's own refusal. Each test SHALL get its own scope, and async tests SHALL NOT see each other's.
+
+#### Scenario: a builder uses the test's tenant {#testing/FR-1266/S1}
+- **GIVEN** a test with `@tag actor: :clerk` and a builder called with no tenant
+- **WHEN** the built row is read in the test's tenant
+- **THEN** it is found, and the test's actor is a `:clerk` member of that tenant
+
+#### Scenario: the scope never reaches an unscoped call {#testing/FR-1266/S2}
+- **GIVEN** a test with a scope and a read action whose resource requires a tenant
+- **WHEN** the action is called with no `scope:`, `tenant:` or `actor:`
+- **THEN** the call is refused as having no tenant, as it is outside the kit
+
+#### Scenario: another tenant's scope sees no rows of this one {#testing/FR-1266/S3}
+- **GIVEN** a row built in the test's tenant
+- **WHEN** the read runs with `scope: elsewhere(scope)`
+- **THEN** it returns no rows, and the scope's tenant differs from the test's
+
+### Requirement: `testing/FR-1012` — the transitions kit ships with `lagrange_resource`
+
+The transitions kit, `Lagrange.Resource.Test.Transitions`, SHALL ship in
+`lagrange_resource`'s `test_kit/` (`testing/FR-928`), reach a product's
+test build, and stay out of its release. `use
+Lagrange.Resource.Test.Transitions` SHALL derive the same tests it
+derives today.
+
+#### Scenario: a product reaches the transitions kit {#testing/FR-1012/S1}
+- **GIVEN** a product depending on `lagrange_resource` as `testing/FR-928` prescribes, with a test that uses the transitions kit over a guarded resource
+- **WHEN** the product's tests run and its release is built
+- **THEN** the derived race runs, and the release holds no kit module
+
+### Requirement: `testing/FR-1641` - a laws module names each resource no kit covers
+
+`use LagrangeTestKit.Laws, domains: [...]` SHALL define, for each resource of the domains that no kit's law covers, one test tagged with the resource's subject key and skipped with a reason that names the resource and each extension it uses that the kits check of `testing/FR-1267` names as uncovered. When no resource of the domains has a law, the module SHALL instead define one test that fails, naming the domains and those extensions. A resource with at least one law SHALL run its laws as `testing/FR-1267` says, and the module SHALL NOT plan zero tests without saying so.
+
+#### Scenario: an uncovered resource is skipped with its reason {#testing/FR-1641/S1}
+- **GIVEN** a fixture domain with `Entry`, which a fixture kit covers, and `Memo`, which uses only a fixture extension no kit covers
+- **WHEN** a module with `use LagrangeTestKit.Laws` over that domain runs
+- **THEN** `Entry`'s laws run under their subject keys, and one test tagged `Memo`'s subject key is skipped with a reason naming `Memo` and the extension
+
+#### Scenario: a module with no law at all fails {#testing/FR-1641/S2}
+- **GIVEN** a fixture domain whose only resource is `Memo` of S1
+- **WHEN** a module with `use LagrangeTestKit.Laws` over that domain runs
+- **THEN** it holds exactly one test, and that test fails naming the domain and the uncovered extension
+
 ### Requirement: `testing/FR-1650` - a ci seat on this machine is the local seat
 
 `Gatehouse.HeavyRun.Remote.ci_seats/1` SHALL leave out a configured ci

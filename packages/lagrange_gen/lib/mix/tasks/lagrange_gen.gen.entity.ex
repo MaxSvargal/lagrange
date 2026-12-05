@@ -8,6 +8,11 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `list_*_for_visitor` functions, its migration and its test. A visitor
     sees the seeded rows until their first write copies them.
 
+    In an app whose dependencies hold `lagrange_resource` and whose config names
+    a product module (`examples_product:`), the resource declares its `verification`
+    and gets a companion per action and its domain the kits' laws
+    (`verification/FR-1254`).
+
     Each field is `name:type`, with `:required` when a row cannot be saved
     without it.
 
@@ -66,10 +71,16 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         :"list_#{table}_for_visitor",
         "define :list_#{table}_for_visitor, action: :for_visitor, args: [:visitor_id]"
       )
+      |> LagrangeGen.Boundaries.ensure(domain)
       |> LagrangeGen.create_once(
         "test/#{LagrangeGen.app(igniter)}/content/#{Macro.underscore(name)}_test.exs",
-        test(igniter, name, resource, table, fields)
+        test(igniter, resource, table, fields)
       )
+      |> then(fn igniter ->
+        if not exists? and LagrangeGen.Verified.verified?(igniter),
+          do: LagrangeGen.Verified.ensure(igniter, domain, resource, fields),
+          else: igniter
+      end)
       |> LagrangeGen.Samples.ensure()
       |> LagrangeGen.codegen("add_#{Macro.underscore(name)}")
     end
@@ -120,9 +131,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       end
     end
 
-    defp test(igniter, name, resource, table, fields) do
+    defp test(igniter, resource, table, fields) do
       domain = inspect(LagrangeGen.domain(igniter))
       data_case = inspect(Module.concat(LagrangeGen.prefix(igniter), DataCase))
+      alias = resource |> Module.split() |> List.last()
 
       values =
         Enum.map_join(fields, ", ", fn {field, type, _required?} ->
@@ -136,12 +148,12 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         alias #{inspect(resource)}
 
         test "a visitor sees the seeded #{table} until they own one, then only their own" do
-          seeded = seed!(#{name}, %{#{values}})
+          seeded = seed!(#{alias}, %{#{values}})
           {:ok, before} = #{domain}.list_#{table}_for_visitor("visitor-a")
           assert Enum.map(before, & &1.id) == [seeded.id]
 
-          own = seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-a"})
-          other = seed!(#{name}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-b"})
+          own = seed!(#{alias}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-a"})
+          other = seed!(#{alias}, %{#{values}#{if values == "", do: "", else: ", "}visitor_id: "visitor-b"})
 
           {:ok, visible} = #{domain}.list_#{table}_for_visitor("visitor-a")
           assert Enum.map(visible, & &1.id) == [own.id]

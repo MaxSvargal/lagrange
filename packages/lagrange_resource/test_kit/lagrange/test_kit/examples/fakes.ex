@@ -3,7 +3,9 @@ if Mix.env() == :test do
     @moduledoc """
     The port fakes an example scripts, from `config :lagrange_engine, Lagrange.Examples,
     fakes: [{Port, Fake}]`, each an `Lagrange.Fake`; `generators:` names the
-    namespace of the product's per-context generators. An example's script for a
+    namespace of the product's per-context generators; `fields:` the module
+    whose `fields/1` draws a resource's fields its type cannot
+    (`Lagrange.Examples.Generator.borrowed/2`). An example's script for a
     port maps the fake's keys to their scripts (`verification/FR-007`).
     """
     @moduledoc tier: :internal

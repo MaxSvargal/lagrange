@@ -1,0 +1,33 @@
+# The brute-force guard for sshd: fail2ban, which bans an address for a growing time once it fails three times
+# in a day, and never bans loopback, the fleet's hosts or lagrange_ssh_guard_allow (deployment/FR-2029).
+- name: Refresh the package index before fail2ban
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  register: lagrange_access_guard_refresh
+  ignore_errors: true
+
+- name: Warn, the package index was not refreshed before fail2ban
+  ansible.builtin.debug:
+    msg: "WARNING: apt could not refresh its package index on {{ inventory_hostname }} and goes on with the index it has: {{ lagrange_access_guard_refresh.msg | default('') }}"
+  when: lagrange_access_guard_refresh is failed
+
+- name: Fail2ban
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+
+- name: The sshd jail
+  ansible.builtin.template:
+    src: lagrange-sshd.local.j2
+    dest: /etc/fail2ban/jail.d/lagrange-sshd.local
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Fail2ban runs and starts at boot
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: started
+    enabled: true

@@ -54,7 +54,11 @@ defmodule Gatehouse.GateRunsFileTest do
     ]
 
     {output, status} =
-      System.cmd("elixir", paths ++ ["-e", script], cd: repo, env: env, stderr_to_stdout: true)
+      System.cmd("elixir", paths ++ ["-e", script],
+        cd: repo,
+        env: Gatehouse.Tests.ChildEnv.env(env),
+        stderr_to_stdout: true
+      )
 
     seen = if File.exists?(seen), do: seen |> File.read!() |> JSON.decode!(), else: []
     {output, status, Enum.map(seen, &JSON.decode!/1)}

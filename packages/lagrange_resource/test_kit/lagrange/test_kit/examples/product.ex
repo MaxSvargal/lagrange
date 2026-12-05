@@ -1,227 +1,237 @@
 if Mix.env() == :test do
   defmodule Lagrange.Examples.Product do
     @moduledoc """
-    The product module the derived examples build their tenants and actors
-    through (`verification/FR-1233`): a fresh tenant, an actor of a named kind
-    in a tenant, and a tenant put into a named state. A product names it once,
-    `config :lagrange_resource, examples_product: Mod`, or per suite with
-    `product: Mod` on `use Lagrange.Examples.Domain`. Without one, the
-    platform's accounts are used (`Lagrange.Examples.Product.Platform`).
+    The tenants and actors a product's derived examples run with
+    (`verification/FR-1233`). A product names its module once, `config
+    :lagrange_resource, examples_product: Mod`, or per suite with `product:`.
+    With neither, the module `:lagrange_kernel` names under `examples_product`
+    serves: the platform's accounts.
 
-    The kit's `:member` kind is the kind `member/0` names, `:anonymous` is no
-    actor and `:other_tenant` is the member of a fresh tenant.
+    `tenant/1` builds a fresh tenant, `actor/2` an actor of a kind in a tenant
+    and `tenant_state/2` puts a tenant into a named state. `member/0` names
+    the kind a base example runs as; `actor_kinds/0` and `tenant_states/0`
+    list the matrix's columns. A tenant is a map or struct with an `id`.
+    `scope/2` returns what an action takes as `scope:` (default a
+    `Lagrange.Scope`), `sandbox/1` checks the database out for a test, and
+    `probe_tenant/0` returns an unsaved tenant the compile-time probe of a
+    member's refusal may use.
+
+    `references/0` lists the arguments that name a row of a tenant
+    resource, as `{resource, action, argument, destination}` when the argument
+    holds the destination's primary key, or with a fifth element, the
+    destination attribute it holds instead, for the
+    `another_tenant_reference` examples (`verification/FR-1588`); an argument a
+    change turns into a relation is not visible to `Ash.Resource.Info`.
+    `filter_arguments/0` lists, as `{resource, action, argument}`, the read
+    arguments a preparation reads through `Ash.Query.get_argument/2`, for the
+    `without_argument` examples (`verification/FR-1589`).
+
+    `seeds/0` lists the resources whose rows `seed(resource, attributes,
+    tenant)` builds, for a row the kit cannot draw column by column, as one
+    under a database check across columns (`verification/FR-9112`). The seed
+    keeps every attribute it is given.
+
+    `crosses_tenants/0` names the actor kinds the product's policies let act
+    in any tenant. The `another_tenant` example runs as the member of
+    another tenant unless the member is named there, else as the first other
+    kind that is not; with every kind named, no such example is derived and
+    the summary says why (`verification/FR-9117`).
     """
     @moduledoc tier: :extension
 
-    @doc "A fresh tenant."
-    @callback tenant(opts :: keyword()) :: struct()
-
-    @doc "An actor of `kind` in `tenant`."
-    @callback actor(kind :: atom(), tenant :: struct()) :: term()
-
-    @doc "`tenant` put into `state`."
-    @callback tenant_state(tenant :: struct(), state :: atom()) :: struct()
-
-    @doc "The actor kinds the product has."
+    @callback tenant(opts :: keyword()) :: term()
+    @callback actor(kind :: atom(), tenant :: term()) :: term()
+    @callback tenant_state(tenant :: term(), state :: atom()) :: term()
     @callback actor_kinds() :: [atom()]
-
-    @doc "The tenant states the product has."
     @callback tenant_states() :: [atom()]
-
-    @doc "The actor kind a base example runs as."
     @callback member() :: atom()
-
-    @doc "The scope an action runs in; `%Lagrange.Scope{}` when not given."
-    @callback scope(tenant :: struct(), actor :: term()) :: term()
-
-    @doc "Checks the test's database sandbox out, as `tags` ask; nothing when not given."
+    @callback scope(tenant :: term(), actor :: term()) :: term()
     @callback sandbox(tags :: map()) :: term()
+    @callback probe_tenant() :: term()
+    @callback references() :: [
+                {module(), atom(), atom(), module()}
+                | {module(), atom(), atom(), module(), atom()}
+              ]
+    @callback filter_arguments() :: [{module(), atom(), atom()}]
+    @callback seeds() :: [module()]
+    @callback seed(resource :: module(), attributes :: map(), tenant :: term()) :: struct()
+    @callback crosses_tenants() :: [atom()]
 
-    @doc """
-    An actor of `kind` in `tenant` built without the database, for the
-    compile-time `Ash.can?` that skips a refused base; `nil` skips nothing.
-    """
-    @callback stub(kind :: atom()) :: {tenant :: struct(), actor :: term()} | nil
+    @optional_callbacks scope: 2,
+                        sandbox: 1,
+                        probe_tenant: 0,
+                        references: 0,
+                        filter_arguments: 0,
+                        seeds: 0,
+                        seed: 3,
+                        crosses_tenants: 0
 
-    @doc """
-    The locales the product ships, its source locale first, for the derived
-    constraint refusals' messages (`verification/FR-1235`); none when not given.
-    """
-    @callback locales() :: [String.t()]
-
-    @doc """
-    `msgid` with `bindings` in `locale`, as `Gettext`'s `lgettext` answers it:
-    `{:default, text}` when the locale has no translation.
-    """
-    @callback translate(locale :: String.t(), msgid :: String.t(), bindings :: map()) ::
-                {:ok, String.t()} | {:default, String.t()}
-
-    @doc """
-    The uuid arguments that name a row of a tenant resource, as `{resource,
-    action, argument, destination}`, for the `another_tenant_reference`
-    examples (`verification/FR-1588`): an argument a change turns into a
-    relation is not visible to `Ash.Resource.Info`; none when not given.
-    """
-    @callback references() :: [{module(), atom(), atom(), module()}]
-
-    @optional_callbacks scope: 2, sandbox: 1, stub: 1, locales: 0, translate: 3, references: 0
-
-    @doc "The product module of `companion`, else the configured one, else the platform's."
+    @doc "The product module: `product` when given, else the configured one."
     @spec impl(module() | nil) :: module()
-    def impl(companion \\ nil) do
-      if companion && Code.ensure_loaded?(companion) &&
-           function_exported?(companion, :__lagrange_product__, 0),
-         do: companion.__lagrange_product__(),
-         else: configured()
-    end
-
-    defp configured,
-      do:
-        Lagrange.Config.get_env(:lagrange_resource, :examples_product, nil) ||
-          Lagrange.Examples.Product.Platform
-
-    @doc "A fresh tenant of `product`; a raise names the callback."
-    @spec tenant(module(), keyword()) :: struct()
-    def tenant(product, opts \\ []), do: call(product, :tenant, [opts], "the tenant")
-
-    @doc "`tenant` in `state`; a raise names the state and the callback."
-    @spec tenant_state(module(), struct(), atom()) :: struct()
-    def tenant_state(product, tenant, state),
-      do: call(product, :tenant_state, [tenant, state], "tenant state #{inspect(state)}")
+    def impl(product \\ nil)
+    def impl(nil), do: configured() || raise(ArgumentError, missing())
+    def impl(product) when is_atom(product), do: product
 
     @doc """
-    The actor of the kit's `kind` and its scope in `tenant`: `:member` is the
-    product's member, `:anonymous` no actor, `:other_tenant` the member of a
-    fresh tenant. A raise names the kind and the callback.
+    Checks, when a suite compiles, `product` or else the configured module:
+    it is loaded, declares `@behaviour Lagrange.Examples.Product` and exports
+    each required callback. Raises `CompileError` naming the module and what
+    it misses (`verification/FR-9114`); no module at all passes, as `impl/1`
+    names that at run time.
     """
-    @spec actor(module(), atom(), struct()) :: {term(), term()}
-    def actor(product, :anonymous, tenant), do: {nil, scope(product, tenant, nil)}
-
-    def actor(product, :other_tenant, _tenant),
-      do: actor(product, :member, tenant(product))
-
-    def actor(product, :member, tenant), do: own_actor(product, product.member(), tenant)
-    def actor(product, kind, tenant), do: own_actor(product, kind, tenant)
-
-    defp own_actor(product, kind, tenant) do
-      actor = call(product, :actor, [kind, tenant], "actor kind #{inspect(kind)}")
-      {actor, scope(product, tenant, actor)}
+    @spec check!(module() | nil) :: :ok
+    def check!(product) do
+      case product || configured() do
+        nil -> :ok
+        module -> check_module!(module)
+      end
     end
 
-    @doc "The scope `actor` acts in within `tenant`."
-    @spec scope(module(), struct(), term()) :: term()
-    def scope(product, tenant, actor) do
-      if exports?(product, :scope, 2),
-        do: product.scope(tenant, actor),
-        else: %Lagrange.Scope{tenant: tenant, actor: actor}
+    defp check_module!(module) do
+      with {:module, ^module} <- Code.ensure_compiled(module),
+           true <- __MODULE__ in behaviours(module),
+           [] <- missing_callbacks(module) do
+        :ok
+      else
+        {:error, reason} ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} cannot be loaded (#{inspect(reason)})"
+
+        false ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} declares no " <>
+                "`@behaviour Lagrange.Examples.Product`"
+
+        missing ->
+          raise CompileError,
+            description:
+              "examples product #{inspect(module)} misses the required callbacks " <>
+                Enum.map_join(missing, ", ", fn {name, arity} -> "#{name}/#{arity}" end)
+      end
     end
 
-    @doc "The reference arguments `product` lists; none when it lists none."
-    @spec references(module()) :: [{module(), atom(), atom(), module()}]
-    def references(product),
-      do: if(exports?(product, :references, 0), do: product.references(), else: [])
-
-    @doc "Checks the test's sandbox out through `product`."
-    @spec sandbox(module(), map()) :: term()
-    def sandbox(product, tags),
-      do: if(exports?(product, :sandbox, 1), do: product.sandbox(tags), else: :ok)
-
-    @doc "The locales `product` ships, its source locale first; none when it names none."
-    @spec locales(module()) :: [String.t()]
-    def locales(product),
-      do:
-        if(exports?(product, :locales, 0) and exports?(product, :translate, 3),
-          do: product.locales(),
-          else: []
-        )
-
-    @doc "A stub tenant and actor of `kind`, or nil when `product` builds none."
-    @spec stub(module(), atom()) :: {struct(), term()} | nil
-    def stub(product, kind) do
-      if exports?(product, :stub, 1),
-        do: product.stub(if(kind == :member, do: product.member(), else: kind))
+    defp behaviours(module) do
+      module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
     end
 
-    defp exports?(product, fun, arity),
-      do: Code.ensure_loaded?(product) and function_exported?(product, fun, arity)
+    defp missing_callbacks(module) do
+      required =
+        __MODULE__.behaviour_info(:callbacks) -- __MODULE__.behaviour_info(:optional_callbacks)
 
-    defp call(product, fun, args, what) do
-      apply(product, fun, args)
+      Enum.reject(required, fn {name, arity} -> function_exported?(module, name, arity) end)
+    end
+
+    @doc false
+    @spec configured() :: module() | nil
+    def configured do
+      Lagrange.Config.get_env(:lagrange_resource, :examples_product) ||
+        Lagrange.Config.get_env(:lagrange_kernel, :examples_product)
+    end
+
+    @doc """
+    The actor of `kind` in `tenant`: `:anonymous` is nil, `:member` is the
+    product's member kind. Raises naming the kind and the callback when the
+    product cannot build it (`verification/FR-1233/S3`).
+    """
+    @spec actor!(module(), atom(), term()) :: term()
+    def actor!(_product, :anonymous, _tenant), do: nil
+    def actor!(product, :member, tenant), do: build(product, product.member(), tenant)
+    def actor!(product, kind, tenant), do: build(product, kind, tenant)
+
+    @doc """
+    The actor of exactly `kind` in `tenant`, a kind of `actor_kinds/0` taken
+    as itself: a kind named `:member` is that kind, not the member kind.
+    """
+    @spec kind_actor!(module(), atom(), term()) :: term()
+    def kind_actor!(product, kind, tenant), do: build(product, kind, tenant)
+
+    defp build(product, kind, tenant) do
+      product.actor(kind, tenant)
     rescue
       error ->
         reraise ArgumentError,
                 [
                   message:
-                    "#{inspect(product)}.#{fun}/#{length(args)} cannot build #{what}: " <>
+                    "#{inspect(product)}.actor/2 cannot build actor kind #{inspect(kind)}: " <>
                       Exception.message(error)
                 ],
                 __STACKTRACE__
     end
-  end
 
-  defmodule Lagrange.Examples.Product.Platform do
-    @moduledoc """
-    The platform's product module: tenants from `Generators.Tenancy`, actors
-    from `Generators.Accounts` and operators (`verification/FR-1233/S2`).
+    @doc "`tenant` put into `state` by the product, naming the callback when it cannot."
+    @spec tenant_state!(module(), term(), atom()) :: term()
+    def tenant_state!(product, tenant, state) do
+      product.tenant_state(tenant, state)
+    rescue
+      error ->
+        reraise ArgumentError,
+                [
+                  message:
+                    "#{inspect(product)}.tenant_state/2 cannot put a tenant into #{inspect(state)}: " <>
+                      Exception.message(error)
+                ],
+                __STACKTRACE__
+    end
+
+    @doc "What the product lists under the optional `callback`, none when it lists nothing."
+    @spec listed(
+            module() | nil,
+            :references | :filter_arguments | :seeds | :crosses_tenants
+          ) :: [term()]
+    def listed(product, callback) do
+      product = product || configured()
+
+      if product && Code.ensure_loaded?(product) && function_exported?(product, callback, 0),
+        do: apply(product, callback, []),
+        else: []
+    end
+
+    @doc """
+    The actor kind the `another_tenant` example runs as: the member kind
+    unless `crosses_tenants/0` names it, else the first kind of
+    `actor_kinds/0` neither named there nor `:anonymous`; nil when every
+    kind crosses (`verification/FR-9117`).
     """
-    @moduledoc tier: :internal
-    @behaviour Lagrange.Examples.Product
+    @spec bound_kind(module() | nil) :: atom() | nil
+    def bound_kind(product) do
+      product = impl(product)
+      crossing = listed(product, :crosses_tenants)
 
-    alias Lagrange.Platform.TestSupport.Generators.{Accounts, Tenancy}
-
-    @compile {:no_warn_undefined,
-              [
-                Accounts,
-                Tenancy,
-                Lagrange.Engine.Test.Glue,
-                Lagrange.Operators.Operator,
-                Lagrange.Tenancy.Tenant
-              ]}
-
-    @impl true
-    def tenant(_opts), do: Tenancy.active_tenant()
-
-    @impl true
-    def actor(:member, _tenant), do: Accounts.normal_actor()
-    def actor(:platform_admin, _tenant), do: Accounts.platform_admin()
-    def actor(:operator, _tenant), do: operator()
-
-    @impl true
-    def tenant_state(tenant, :active), do: tenant
-
-    @impl true
-    def actor_kinds, do: [:member, :platform_admin, :operator]
-
-    @impl true
-    def tenant_states, do: [:active]
-
-    @impl true
-    def member, do: :member
-
-    @impl true
-    def scope(tenant, actor) do
-      {:ok, scope} = Lagrange.Scope.for_tenant(tenant, actor: actor)
-      scope
+      if product.member() in crossing,
+        do: Enum.find(product.actor_kinds(), &(&1 != :anonymous and &1 not in crossing)),
+        else: product.member()
     end
 
-    @impl true
-    def sandbox(tags), do: Lagrange.Engine.Test.Glue.impl().sandbox(tags)
-
-    @impl true
-    def stub(:member) do
-      tenant = struct(Lagrange.Tenancy.Tenant, id: Ash.UUID.generate(), state: :active)
-      {tenant, Accounts.normal_actor()}
+    @doc "What an action of `actor` in `tenant` takes as `scope:`."
+    @spec scope(module(), term(), term()) :: term()
+    def scope(product, tenant, actor) do
+      if function_exported?(product, :scope, 2),
+        do: product.scope(tenant, actor),
+        else: %Lagrange.Scope{tenant: tenant, actor: actor}
     end
 
-    def stub(_kind), do: nil
+    @doc "Checks the test's database out through the product, or the flow engine's glue."
+    @spec sandbox(module() | nil, map()) :: term()
+    def sandbox(product, tags) do
+      product = product || configured()
 
-    defp operator do
-      operator =
-        {Lagrange.Operators.Operator, %{disabled_at: nil}}
-        |> Ash.Generator.seed_generator()
-        |> Ash.Generator.generate()
+      cond do
+        product && Code.ensure_loaded?(product) && function_exported?(product, :sandbox, 1) ->
+          product.sandbox(tags)
 
-      Ash.get!(Lagrange.Operators.Operator, operator.id, authorize?: false)
+        flows = Lagrange.Examples.Flows.impl() ->
+          flows.sandbox(tags)
+
+        true ->
+          :ok
+      end
+    end
+
+    defp missing do
+      "no examples product: set `config :lagrange_resource, examples_product: Mod`, " <>
+        "a module of `@behaviour Lagrange.Examples.Product`, or pass `product:` to the suite"
     end
   end
 end

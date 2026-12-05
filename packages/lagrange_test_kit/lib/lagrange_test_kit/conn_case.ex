@@ -13,27 +13,40 @@ defmodule LagrangeTestKit.ConnCase do
 
   alias LagrangeTestKit.DataCase
 
+  @case_keys DataCase.case_keys() ++ [:endpoint]
+
   defmacro __using__(opts) do
     LagrangeTestKit.Switch.check!()
 
-    quote bind_quoted: [opts: opts] do
-      use ExUnit.CaseTemplate
-      require LagrangeTestKit.DataCase
-      LagrangeTestKit.DataCase.__template__()
-      alias LagrangeTestKit.DataCase, as: Core
-      @conn_case [core: Core] ++ opts
-      def __data_case__, do: @conn_case
-      setup_all tags, do: LagrangeTestKit.Shares.claim_tags(tags)
+    {exunit, opts} =
+      DataCase.resolve(opts, __CALLER__, [
+        {LagrangeTestKit.DataCase, DataCase.case_keys()},
+        {LagrangeTestKit.ConnCase, @case_keys}
+      ])
 
-      if Keyword.get(opts, :imports, true) do
-        using do
-          LagrangeTestKit.ConnCase.imports(@conn_case[:endpoint])
+    endpoint = opts[:endpoint]
+    surface = DataCase.surface(opts, fn -> imports(endpoint) end)
+
+    main =
+      quote do
+        use ExUnit.Case, unquote(exunit)
+        @before_compile LagrangeTestKit.DataCase
+        require LagrangeTestKit.DataCase
+        LagrangeTestKit.DataCase.__template__()
+        alias LagrangeTestKit.DataCase, as: Core
+        @conn_case unquote(Macro.escape([core: LagrangeTestKit.DataCase] ++ opts))
+        def __data_case__, do: @conn_case
+        setup_all tags, do: LagrangeTestKit.Shares.claim_tags(tags)
+        unquote(DataCase.using_block(surface))
+
+        setup tags do
+          LagrangeTestKit.ConnCase.setup(tags, @conn_case)
         end
       end
 
-      setup tags do
-        LagrangeTestKit.ConnCase.setup(tags, @conn_case)
-      end
+    quote do
+      unquote(main)
+      unquote(surface)
     end
   end
 
@@ -41,6 +54,7 @@ defmodule LagrangeTestKit.ConnCase do
   def imports(endpoint) do
     quote do
       @endpoint unquote(endpoint)
+      _ = @endpoint
       import Plug.Conn
       import Phoenix.ConnTest
       import LagrangeTestKit.ConnCase, only: [as_owner: 2]

@@ -2,13 +2,14 @@ defmodule Gatehouse.GatesCheapStopTest do
   @moduledoc """
   `testing/FR-1308`: a red in the prepush cheap stage lets the cheap steps
   already started finish, stops every running step outside the stage and
-  starts none, unless the run is `--all` or `GATEHOUSE_CHEAP_STOP=0`.
+  starts none, when the run stops at its first red (`testing/FR-1832`) and
+  is not `--all` or `GATEHOUSE_CHEAP_STOP=0`.
 
   The stub steps end when a conductor releases them, one at a time, each
   once the step before has landed: the order of the spec's times, with no
   clock.
   """
-  # protects: testing/FR-1308, a cheap red that lets affected start or boundary.packages run on, or that drops the other cheap steps' findings
+  # protects: testing/FR-1308, a cheap red that lets affected start or boundary.packages run on, or that drops the other cheap steps' findings; testing/FR-1832/S3, a cheap red that stops a run that keeps going
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Config, Gates, GitFixture}
@@ -19,6 +20,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   @first_ms 5_000
   @cheap ~w(loop.rehearsal text openspec.check)
   @expensive ~w(compile affected boundary.packages)
+  @stops %{"GATEHOUSE_KEEP_GOING" => "0"}
   @today ~D[2026-12-04]
   @owned [change: "fr1308-fixture", until: @today]
 
@@ -34,7 +36,8 @@ defmodule Gatehouse.GatesCheapStopTest do
     Config.put_scoped(:disk_floor_env, :unset)
     Config.put_scoped(:root, dir)
     Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_scoped(:cheap_env, %{})
+    # A run that stops at its first red (testing/FR-1832).
+    Config.put_scoped(:cheap_env, @stops)
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
     File.mkdir_p!(Path.join([dir, "openspec/changes", @owned[:change]]))
 
@@ -288,21 +291,24 @@ defmodule Gatehouse.GatesCheapStopTest do
     refute ledger =~ "boundary.packages"
   end
 
-  @tag scenario: "testing/FR-1308/S3"
-  test "GATEHOUSE_KEEP_GOING=1 does not keep it going" do
-    Config.put_scoped(:cheap_env, %{"GATEHOUSE_KEEP_GOING" => "1"})
-    {c, steps} = s1()
-    run = prepush(c, steps)
+  @tag scenario: "testing/FR-1832/S3"
+  test "a cheap red stops nothing unless the run stops at its first red" do
+    for env <- [%{}, %{"GATEHOUSE_KEEP_GOING" => "1"}] do
+      Config.put_scoped(:cheap_env, env)
+      {c, steps} = s1(order: @cheap ++ ["compile", "affected"])
+      run = prepush(c, steps)
 
-    assert run.raised
-    refute "affected" in run.started
-    assert run.rows["affected"] =~ "not run: cheap red in loop.rehearsal"
-    assert run.rows["openspec.check"] =~ "openspec.check finding"
+      assert run.raised
+      assert "affected" in run.started
+      assert run.rows["loop.rehearsal"] =~ "FAILED"
+      assert run.rows["affected"] =~ ~r/^ok/
+      refute Enum.any?(Map.values(run.rows), &(&1 =~ "cheap red"))
+    end
   end
 
   @tag scenario: "testing/FR-1308/S4"
   test "--all and GATEHOUSE_CHEAP_STOP=0 run every step as without the rule" do
-    for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
+    for {opts, env} <- [{[all: true], @stops}, {[], Map.put(@stops, "GATEHOUSE_CHEAP_STOP", "0")}] do
       Config.put_scoped(:cheap_env, env)
       {c, steps} = s1(order: @cheap ++ ["compile", "affected"])
       run = prepush(c, steps, opts)
@@ -336,7 +342,7 @@ defmodule Gatehouse.GatesCheapStopTest do
   @tag scenario: "testing/FR-1308/S5"
   test "a green run starts every step outside the cheap stage as it does without the rule" do
     [on, off] =
-      for env <- [%{}, %{"GATEHOUSE_CHEAP_STOP" => "0"}] do
+      for env <- [@stops, Map.put(@stops, "GATEHOUSE_CHEAP_STOP", "0")] do
         Config.put_scoped(:cheap_env, env)
         {c, steps} = s1(order: @cheap ++ ["compile", "affected"], rehearsal: :ok)
         run = prepush(c, steps)

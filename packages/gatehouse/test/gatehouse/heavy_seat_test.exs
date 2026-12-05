@@ -58,8 +58,8 @@ defmodule Gatehouse.HeavySeatTest do
     end
   end
 
-  describe "testing/FR-1537/S1" do
-    @describetag scenario: "testing/FR-1537/S1"
+  describe "testing/FR-1837/S1" do
+    @describetag scenario: "testing/FR-1837/S1"
 
     test "several sparse kinds share one read", %{tmp_dir: dir} do
       context = queue(dir)
@@ -102,8 +102,8 @@ defmodule Gatehouse.HeavySeatTest do
     end
   end
 
-  describe "testing/FR-1537/S2" do
-    @describetag scenario: "testing/FR-1537/S2"
+  describe "testing/FR-1837/S2" do
+    @describetag scenario: "testing/FR-1837/S2"
 
     test "a seat whose history is full does not read the store", %{tmp_dir: dir} do
       context = queue(dir)

@@ -19,18 +19,6 @@ Landing lanes: merging, gating and pushing branches, the base a landing lands on
 - **WHEN** `status` is reported
 - **THEN** neither report has a `Red main:` line
 
-### Requirement: `coding-loop/FR-266` - landing rehearses every change whose rehearsal is missing or stale
-
-`mix lagrange.land` SHALL rehearse, before its gates, each open change whose
-`rehearsal.txt` is missing or records another tree of
-`packages/lagrange_loop/lib` than the landing tree, the set the
-`loop.rehearsal` step of `prepush` fails on, and commit each file written.
-
-#### Scenario: a change with no rehearsal is rehearsed {#coding-loop/FR-266/S1}
-- **GIVEN** an open change with no `rehearsal.txt`, and one whose file records another tree
-- **WHEN** `mix lagrange.land` reaches its rehearsal step
-- **THEN** both are rehearsed and a `rehearsal.txt` of each is committed before the gates run
-
 ### Requirement: `coding-loop/FR-255` — landing fetches deps after a merge that changed a lock
 
 After each merge into the landing tree, `mix lagrange.land` SHALL run
@@ -125,17 +113,6 @@ nothing and change no ref, index or file.
 - **WHEN** one lane has a committed draft change, an uncommitted approved change and an untracked file, a second lane equals `main`, and a third worktree lies outside the lanes root
 - **THEN** the first row shows 1 ahead, not merged, 2 uncommitted files and both changes with their status, the second shows 0 ahead and merged with no change, and the third worktree has no row
 
-### Requirement: `coding-loop/FR-288` - the finish rehearses once per tree
-
-The finish SHALL NOT run a rehearsal turn when the change's
-`rehearsal.txt` records outcome `converged` for the current
-`packages/lagrange_loop/lib` tree.
-
-#### Scenario: a rehearsal already recorded {#coding-loop/FR-288/S1}
-- **GIVEN** a change whose `rehearsal.txt` records the current lib tree and the finish gate asks for a rehearsal
-- **WHEN** the finish grades the change
-- **THEN** no rehearsal turn runs
-
 ### Requirement: `coding-loop/FR-290` - a loop diffs against the commit its worktree was cut from
 
 The runner SHALL grade, hand off and review a branch against the fork
@@ -185,46 +162,6 @@ keep being fetched from that remote.
 - **GIVEN** a checkout with `HEAD` detached and a `main` behind its upstream
 - **WHEN** the loop fetches its base `main`
 - **THEN** `main` names the upstream's commit and `HEAD` is where it was
-
-### Requirement: `coding-loop/FR-360` - the rehearsal step's scope comes from its arguments
-
-The `loop.rehearsal` step SHALL take its scope only from its arguments,
-`--scope all` or `--scope touched` (the default), and the prepush and landing
-step lists SHALL pass `--scope all`. The step run alone with the same
-arguments on the same tree SHALL judge the same changes and reach the same
-verdict as inside the gate, whatever the environment holds.
-
-#### Scenario: alone and inside prepush {#coding-loop/FR-360/S1}
-- **GIVEN** a tree where 37 open changes hold a rehearsal of an older loop tree and the diff changes `runner.ex`
-- **WHEN** `mix gatehouse.step loop.rehearsal --scope all` runs alone, and then `mix prepush` runs
-- **THEN** both refuse the same 37 changes
-
-#### Scenario: the environment does not switch scope {#coding-loop/FR-360/S2}
-- **GIVEN** `LAGRANGE_PREPUSH=1` in the environment and no `--scope` argument
-- **WHEN** the step runs
-- **THEN** it judges the touched changes only, and its line says scope `touched`
-
-### Requirement: `coding-loop/FR-252` - the finish rehearses a loop change itself
-
-When the finish gate of a converged change, or the gate of its
-landing, fails with `loop.rehearsal` (`coding-loop/FR-246`) naming only
-that change as its one failing step, the finish SHALL rehearse the
-change on its worktree as `mix lagrange.loop rehearse` does, SHALL
-commit the `rehearsal.txt` it writes on the change's loop branch, and
-SHALL run the gate again. A rehearsal that does not converge SHALL
-replace the step's finding with one that carries the rehearsal's
-outcome. A repair task SHALL NOT carry a `loop.rehearsal` finding for
-the change it repairs.
-
-#### Scenario: a converged rehearsal is committed and the change lands {#coding-loop/FR-252/S1}
-- **GIVEN** a change whose task edits `packages/lagrange_loop/lib/` and a finish gate that fails `loop.rehearsal` for it until its `rehearsal.txt` exists
-- **WHEN** the loop finishes the change and the rehearsal's turn converges
-- **THEN** a commit `CHANGE: rehearsal` holding `rehearsal.txt` lands with the change, the reviewer runs, and no repair task opens
-
-#### Scenario: a rehearsal that does not converge goes to a repair with its outcome {#coding-loop/FR-252/S2}
-- **GIVEN** the change of S1 whose landing's gate fails `loop.rehearsal` for it
-- **WHEN** the finish rehearses it and the rehearsal's turn ends blocked
-- **THEN** repair task `finish-1` opens, its prompt holds the rehearsal's outcome and not the `loop.rehearsal` finding, and nothing lands
 
 ### Requirement: `coding-loop/FR-386` - the preflight extract resolves links that point inside the repository
 

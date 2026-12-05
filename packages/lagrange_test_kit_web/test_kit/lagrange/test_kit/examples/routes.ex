@@ -22,8 +22,21 @@ if Mix.env() == :test do
     `__lagrange_underivable__/0`, as is every path in `fixtures:` (a screen whose table a test creates), and every route `only:` or
     `except:` leaves out, each a list of paths or `live_session` names. A
     signed-in visit passes when it answers 200 or redirects to a path in
-    `admitted:`; any other redirect fails naming the route and where it went. A
-    `use` that derives no example does not compile.
+    `admitted:`; any other redirect fails naming the route and where it went.
+
+    `roles: [kind, ...]` (the product module's actor kinds) adds, for every
+    derived route a signed-in visit reaches, one visit per kind, signed in
+    through `sign_in_as:` with the kind (`verification/FR-1590`). The access
+    matrix file, `matrix:` (default `test/access.matrix`), holds one row per
+    route and kind, `route:/path  kind  -  allow|refuse`. An `allow` row
+    expects the route to mount as for `admitted:`; a `refuse` row expects a
+    redirect to a path in `refused:`, or a 403 or 404 answer, and a mount
+    or any other redirect fails naming the route and the kind. A route with
+    no row for a kind fails naming both. `mix lagrange.examples.write` writes
+    the rows from what each visit answers, under the matrix's loosening
+    rule: a row turns from `refuse` to `allow` only with `--change <id>`.
+
+    A `use` that derives no example does not compile.
     """
     @moduledoc tier: :extension
 
@@ -43,11 +56,17 @@ if Mix.env() == :test do
         sign_in_as:
           literal(opts, :sign_in_as, __CALLER__) || Lagrange.TestKit.SignIn.sign_in_as(),
         admitted: literal(opts, :admitted, __CALLER__) || [],
-        records: literal(opts, :records, __CALLER__) || []
+        records: literal(opts, :records, __CALLER__) || [],
+        roles: literal(opts, :roles, __CALLER__) || [],
+        refused: literal(opts, :refused, __CALLER__) || [],
+        matrix: Keyword.get(opts, :matrix, "test/access.matrix")
       }
 
       if suite.records != [] and is_nil(suite.sign_in_as),
         do: refuse!("records: needs sign_in_as:, whose answer names the tenant", __CALLER__)
+
+      if suite.roles != [] and is_nil(suite.sign_in_as),
+        do: refuse!("roles: needs sign_in_as:, which signs each kind in", __CALLER__)
 
       requires = literal(opts, :requires, __CALLER__) || []
       {examples, underivable} = plan(router, requires, filters, Keyword.keys(suite.records))
@@ -60,7 +79,7 @@ if Mix.env() == :test do
 
       tests =
         for {path, kind} <- examples,
-            visit <- visits(kind, path in fixtures),
+            visit <- visits(kind, path in fixtures) ++ roles(kind, path in fixtures, suite.roles),
             do: example(visit, path, suite)
 
       case_opts = [async: true] ++ Keyword.take(opts, [:register])
@@ -82,6 +101,11 @@ if Mix.env() == :test do
     defp visits(_signed_in, true), do: [:redirects]
     defp visits(:mounts_signed_in, false), do: [:redirects, :admitted]
     defp visits(:shows_a_record, false), do: [:redirects, :admitted, :not_found]
+
+    defp roles(kind, false, roles) when kind in [:mounts, :mounts_signed_in, :shows_a_record],
+      do: for(role <- roles, do: {:role, role})
+
+    defp roles(_kind, _fixture?, _roles), do: []
 
     defp example(visit, path, suite) do
       {name, scenario, subject} = named(visit)
@@ -107,6 +131,7 @@ if Mix.env() == :test do
     defp named(:mounts), do: {"signed out", nil, "signed_out"}
     defp named(:redirects), do: {"signed out", "verification/FR-060/S1", "signed_out"}
     defp named(:admitted), do: {"signed in", nil, "signed_in"}
+    defp named({:role, kind}), do: {"as #{inspect(kind)}", nil, "role/#{kind}"}
 
     defp named(:not_found),
       do: {"with another tenant's record", "verification/FR-060/S2", "other_tenant"}
@@ -189,7 +214,7 @@ if Mix.env() == :test do
 
     @doc false
     @spec run(
-            :mounts | :redirects | :admitted | :not_found,
+            :mounts | :redirects | :admitted | :not_found | {:role, atom()},
             Plug.Conn.t(),
             module(),
             String.t(),
@@ -240,6 +265,86 @@ if Mix.env() == :test do
           fail("#{path} with another tenant's record: expected not found, got #{got(answer)}")
       end
     end
+
+    def run({:role, kind}, conn, endpoint, path, suite) do
+      {conn, tenant} = signed_in(conn, %{suite | role: kind})
+      answer = visit(conn, endpoint, role_path(path, suite, tenant))
+      named = "#{path} as #{inspect(kind)}"
+      key = Enum.join(["route:" <> path, to_string(kind), "-"], "\t")
+      decided = decided(answer, suite)
+
+      cond do
+        write?() ->
+          written(suite.matrix, key, named, decided, answer)
+
+        true ->
+          case row(suite.matrix, key) do
+            nil ->
+              fail(
+                "#{named}: no row `#{String.replace(key, "\t", " ")}` in #{suite.matrix}; " <>
+                  "the visit answers #{got(answer)} (write it with mix lagrange.examples.write)"
+              )
+
+            decision when decision == decided ->
+              :ok
+
+            "refuse" when decided == "allow" ->
+              fail(
+                "#{named}: its matrix row refuses this kind, yet the route mounted (#{got(answer)})"
+              )
+
+            "refuse" ->
+              fail(
+                "#{named}: expected a refusal, a redirect to one of #{inspect(suite.refused)} " <>
+                  "or a 403 or 404 answer, got #{got(answer)}"
+              )
+
+            "allow" ->
+              fail(
+                "#{named}: its matrix row allows this kind, expected it to mount or to redirect " <>
+                  "to one of #{inspect(suite.admitted)}, got #{got(answer)}"
+              )
+          end
+      end
+    end
+
+    defp role_path(path, suite, tenant),
+      do: if(params(path) == [], do: path, else: filled(path, suite, tenant))
+
+    # What a visit answered, as a matrix decision: nil when it is neither.
+    defp decided({200, _location}, _suite), do: "allow"
+    defp decided({status, _location}, _suite) when status in [403, 404], do: "refuse"
+
+    defp decided({status, location}, suite) when status in 301..303 do
+      cond do
+        location in suite.admitted -> "allow"
+        location in suite.refused -> "refuse"
+        true -> nil
+      end
+    end
+
+    defp decided(_answer, _suite), do: nil
+
+    defp row(path, key) do
+      Enum.find_value(Lagrange.Examples.Matrix.read(path), &(&1.key == key && &1.decision))
+    end
+
+    defp written(_matrix, _key, named, nil, answer),
+      do: fail("#{named}: neither mounted nor refused, so no row is written; got #{got(answer)}")
+
+    defp written(matrix, key, named, decided, _answer) do
+      case Lagrange.Examples.Matrix.write_rows(
+             matrix,
+             key,
+             [{key, String.to_existing_atom(decided), named}],
+             change: Lagrange.Env.get("LAGRANGE_EXAMPLES_CHANGE")
+           ) do
+        [] -> :ok
+        failures -> fail(Enum.join(failures, "\n"))
+      end
+    end
+
+    defp write?, do: Lagrange.Env.get("LAGRANGE_EXAMPLES_WRITE") in ["1", "true"]
 
     defp signed_in(conn, %{sign_in_as: nil}), do: {conn, nil}
 

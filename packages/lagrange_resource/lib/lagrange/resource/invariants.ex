@@ -12,7 +12,9 @@ defmodule Lagrange.Resource.Invariants do
       end
 
   `after` is a word Elixir reserves inside a `do` block, so an invariant is
-  written with keywords.
+  written with keywords. The section also declares action laws
+  (`testing/FR-1265`): `idempotent :post`, and `inverse :reverse, of: :post,
+  measure: expr(balance)`.
   """
   @moduledoc tier: :extension
 
@@ -70,11 +72,48 @@ defmodule Lagrange.Resource.Invariants do
     ]
   }
 
+  @idempotent %Spark.Dsl.Entity{
+    name: :idempotent,
+    target: Lagrange.Resource.Invariants.Law,
+    args: [:action],
+    auto_set_fields: [kind: :idempotent],
+    describe: "Running the action twice on a row leaves the row running it once leaves.",
+    examples: ["idempotent :post"],
+    schema: [action: [type: :atom, required: true, doc: "The update action."]]
+  }
+
+  @inverse %Spark.Dsl.Entity{
+    name: :inverse,
+    target: Lagrange.Resource.Invariants.Law,
+    args: [:action],
+    auto_set_fields: [kind: :inverse],
+    describe: "Running `of` and then this action returns `measure` to its value before `of`.",
+    examples: ["inverse :reverse, of: :post, measure: expr(balance)"],
+    schema: [
+      action: [type: :atom, required: true, doc: "The action that undoes `of`."],
+      of: [type: :atom, required: true, doc: "The action it undoes."],
+      measure: [type: :any, required: true, doc: "An Ash expression over the row."]
+    ]
+  }
+
   @invariants %Spark.Dsl.Section{
     name: :invariants,
-    describe: "The business rules this resource's actions keep.",
+    describe: "The business rules this resource's actions keep, and its action laws.",
     imports: [Ash.Expr],
-    entities: [@invariant]
+    examples: [
+      """
+      invariants do
+        invariant :never_overdrawn,
+          holds: expr(credits_left >= 0),
+          after: [:draw],
+          enforce: :refuse,
+          explain: "This grant has no credits left."
+
+        idempotent :post
+      end
+      """
+    ],
+    entities: [@invariant, @idempotent, @inverse]
   }
 
   use Spark.Dsl.Extension,

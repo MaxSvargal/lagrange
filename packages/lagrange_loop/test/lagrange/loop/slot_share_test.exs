@@ -27,6 +27,10 @@ defmodule Lagrange.Loop.SlotShareTest do
     file = Path.join(slot, "lib/app.ex")
     File.chmod!(file, 0o644)
     File.chmod!(Path.dirname(file), 0o755)
+    # The index learns the drifted file and is written after it, so the take's reset finds the
+    # file clean, not racily clean, and does not rewrite it with the process umask.
+    File.touch!(file, System.os_time(:second) - 3600)
+    {_, 0} = System.cmd("git", ["update-index", "-q", "--refresh"], cd: slot)
 
     {:ok, root: root, pool: pool, slot: slot, app: file}
   end

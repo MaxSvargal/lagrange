@@ -79,6 +79,7 @@ defmodule Lagrange.Loop.Commands do
     disk_floor: :integer,
     canary: :string,
     slo: :boolean,
+    agent_share: :boolean,
     heartbeat: :string,
     roots: :string,
     quiet_hours: :integer,
@@ -268,10 +269,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat, :mirrors],
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :agent_share, :heartbeat, :mirrors],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
-         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955)"}
       ]
     },
     %{
@@ -454,7 +455,7 @@ defmodule Lagrange.Loop.Commands do
         {"rehearse CHANGE... [--model NAME] [--agent-cli PATH]",
          "one real turn on a scratch repo, as each CHANGE's rehearsal.txt"},
         {"rehearse --stale [--model NAME] [--agent-cli PATH]",
-         "one turn for every change the loop.rehearsal step would reject, else every open change whose rehearsal names another lib tree"},
+         "one turn for every open change whose rehearsal names another lib tree"},
         {"rehearse CHANGE... --on HOST",
          "the same on the loop host HOST names; the record returns as a lane commit"}
       ]

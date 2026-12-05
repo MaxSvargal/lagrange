@@ -1,7 +1,11 @@
 ## 1. The trigger
 
-- [ ] 1.1 Write `coding-loop/FR-577/S1` first in `packages/lagrange_loop/test/lagrange/loop/deps_refresh_trigger_test.exs` with the refresh command stubbed; red on the base, where the watch starts nothing on the event. Then add the trigger of design D1 to `Lagrange.Loop.Watch`. Oracle: a trigger keyed by package alone skips a second advisory for the same package. {tokens: 80000}
+- [x] 1.1 Write `coding-loop/FR-577/S1` first in `packages/lagrange_loop/test/lagrange/loop/deps_refresh_trigger_test.exs` with the refresh command stubbed; red on the base, where the watch starts nothing on the event. Then add the trigger of design D1 to `Lagrange.Loop.Watch`. Oracle: a trigger keyed by package alone skips a second advisory for the same package. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/deps_refresh_trigger_test.exs` green, S1 red on the base.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- the tick never calls `Lagrange.Loop.DepsRefresh.tick/3`, the base where the watch starts nothing on the event
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/deps_refresh_trigger_test.exs:30 -- "two lanes' findings of one advisory start one refresh, in the first tick" (no refresh started)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/deps_refresh.ex -- a refresh keyed by package alone
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/deps_refresh_trigger_test.exs:45 -- "a second advisory for the same package starts its own refresh" (the second advisory was skipped)
 
 ## 2. The cache
 

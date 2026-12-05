@@ -5,7 +5,7 @@ defmodule Ops.StepKeyBaseTest do
 
   @moduletag :tmp_dir
 
-  @based ~w(source_rules replay_keys loop.rehearsal)
+  @based ~w(source_rules replay_keys)
 
   defp git!(dir, args) do
     {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)

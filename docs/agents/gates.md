@@ -11,12 +11,22 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
 | T3 | per change | `mix gatehouse.openspec.ash_verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | `mix gatehouse.handback`: trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host |
+| T4 | pre-merge | the train's one prepush (`mix lagrange.land`, the loop's train or main verdict): trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host. Lanes and agents never run it |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
 Compiler warnings fail. An unexpected migration is a spec
 violation.
+
+**Lanes and agents never run a prepush or the full suite** (`gates/FR-1580`,
+`deployment/FR-2023`): `mix prepush`, `mix gatehouse.lanes`, `mix test.lanes`,
+`mix gatehouse.handback` and `lagrange-lane-gate REPO prepush` exit 77 for
+`GATEHOUSE_ACTOR=agent` without a grant. A lane runs the tests of the files it
+touched and `mix precommit` once, and hands back with `prepush=skipped`. The
+one prepush is started by the loop's train or main verdict, whose runner sets
+`GATEHOUSE_PREPUSH_BY` (`coding-loop/FR-2018`), or by the orchestrator: a
+person, `mix lagrange.land` or `lagrange-trainq` (`--grant=orchestrator`).
+(check: packages/gatehouse/test/gatehouse/prepush_grant_test.exs)
 
 ## Which gate runs what
 

@@ -13,7 +13,7 @@ its D3 `product_names`) names this draft.
 
 ## What Changes
 
-- **`product_names` (`gates/FR-1580`).** A source rule over
+- **`product_names` (`gates/FR-1585`).** A source rule over
   `packages/*/lib`, `config` and `priv` that fails on a word from a list
   in `.gatehouse.exs` (`product_words`: `axonn` in any case, `studio` in
   any case, `Conversation`, `Variant`, word-bounded) on a line no
@@ -40,7 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: `gates/FR-1580`.
+- `gates`: `gates/FR-1585`.
 
 ## Consumers
 

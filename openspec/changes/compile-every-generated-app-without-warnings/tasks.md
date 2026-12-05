@@ -9,6 +9,8 @@
   Caught-by: `ops/lib/generated_apps.ex` run by the gate step.
 - [ ] 1.3 Call the check from `Ops.Gates.Runs.packages_compile_alone/0` after the starter. Measure the step with `/usr/bin/time -l` before and after, record both in `docs/agents/measurements.md` with `MEASURED <date>`, and move the call to the post-push canary if it adds more than 60 seconds.
   {no-behavior: gate wiring and measurement}
+- [ ] 1.4 (SCR-001) After 1.2, add the accounts plan of `platform/FR-240/S1`, whose members' page is `/`, to the five fixture plans, and run its generated `test/pages_test.exs` in the generated application against the test database. Verify it exits 0, expecting `/about` at `/about` and `/` at `/sign-in`. Oracle: a generated `@paths` whose `/` expects `/` fails that run.
+  {no-behavior: the generated code is unchanged; the proof runs in a whole generated application}
 
 ## 2. Gates
 

@@ -1,28 +1,49 @@
 # Peak MB per gate step (verification/FR-905); `mix gatehouse.memory --write` records it.
 ash_codegen	12
-boundary.packages	8	# change: judge-tests-by-work-not-host-speed
-compile	13
-complexity	200	# change: report-dependency-advisories-without-blocking
-gate_answers	11	# change: judge-tests-by-work-not-host-speed
-package_surface	241
-package_tests	4
-quarantine	7
-registries	180	# change: judge-tests-by-work-not-host-speed
-source_rules	240	# change: keep-the-loop-host-moving
+boundary.packages	10	# change: judge-tests-by-work-not-host-speed
+compile	15
+complexity	22	# change: report-dependency-advisories-without-blocking
+gate_answers	10	# change: judge-tests-by-work-not-host-speed
+package_surface	276
+package_tests	18
+quarantine	4
+registries	60	# change: judge-tests-by-work-not-host-speed
+source_rules	31	# change: keep-the-loop-host-moving
 ceilings	4
-deprecations	11
+deprecations	7
 deps.unlock	4
 described_actions	4
-format	10
-gettext	9
-loop.rehearsal	4
-prompt_names	9
-pubsub_check	159
+format	25
+gettext	10
+prompt_names	7
+pubsub_check	191
 readonly	4
 shebang_mode	7
 signal_listeners	4
-sobelow	6
-test_put_env	4
-text	7
-time_budget	17
-tree_guards	15
+sobelow	10
+test_put_env	10
+text	13
+time_budget	4
+tree_guards	4
+affected	50
+ansible_lint	4
+canary	4
+dead_paths	38
+deps.audit	7
+doctests	24
+dsl_examples	10
+dsl_rules	10
+git_pins	4
+layers	29
+mechanism_freeze	4
+openspec.check	11
+platform_inventory	4
+replay_keys	4
+role_render	5
+rule_checks	10
+rule_tests	4
+shellcheck	7
+starter	16
+task_ledger	4
+unit:lane	2338
+worktree_check	4

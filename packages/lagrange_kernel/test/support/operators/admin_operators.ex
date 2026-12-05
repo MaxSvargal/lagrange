@@ -107,20 +107,40 @@ defmodule Lagrange.Platform.TestSupport.AdminOperators do
 
   @doc """
   Follows an enrollment link's token with a password and a TOTP code for the
-  secret the enrollment form generated, as the browser does. The code defaults to the
-  previous step's, leaving the current and next for sign-in.
+  secret the enrollment form generated, as the browser does. Without a code it
+  enrolls through `enroll_spending_previous_step/2`.
   """
   def enroll(operator, token, password \\ @password, totp_code \\ nil) do
-    totp_code = totp_code || code(operator.email, -1)
+    params = %{token: token, password: password, totp_secret: secret_for(operator.email)}
 
-    operator
-    |> Ash.Changeset.for_update(:enroll, %{
-      token: token,
-      password: password,
-      totp_secret: secret_for(operator.email),
-      totp_code: totp_code
-    })
-    |> Ash.update()
+    if totp_code,
+      do:
+        operator
+        |> Ash.Changeset.for_update(:enroll, Map.put(params, :totp_code, totp_code))
+        |> Ash.update(),
+      else: enroll_spending_previous_step(operator, params)
+  end
+
+  @doc """
+  Runs `:enroll` with `params` and the current step's code, which a step
+  boundary passed meanwhile leaves valid, then records the step before it as
+  spent, leaving the current and next for sign-in.
+  """
+  def enroll_spending_previous_step(operator, params) do
+    step = Lagrange.Operators.Totp.step()
+    code = NimbleTOTP.verification_code(params.totp_secret, time: step * 30)
+
+    with {:ok, enrolled} <-
+           operator
+           |> Ash.Changeset.for_update(:enroll, Map.put(params, :totp_code, code))
+           |> Ash.update() do
+      Lagrange.Platform.TestRepo.query!(
+        "UPDATE operators SET totp_last_step = $1 WHERE id = $2",
+        [step - 1, Ecto.UUID.dump!(enrolled.id)]
+      )
+
+      {:ok, %{enrolled | totp_last_step: step - 1}}
+    end
   end
 
   @doc "An enrolled, enabled operator and its password, with password auth on."

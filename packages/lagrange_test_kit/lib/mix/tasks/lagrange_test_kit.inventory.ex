@@ -1,86 +1,105 @@
 defmodule Mix.Tasks.LagrangeTestKit.Inventory do
   use Boundary, classify_to: LagrangeTestKit
-
-  @shortdoc "Lists each declaration fact with the checker that covers it, its custom reason, or none"
+  @shortdoc "Lists each declaration fact with the kit checker that covers it, or its reason"
 
   @moduledoc """
-  Each declaration fact the kits can hold for the resources of the
-  project's `ash_domains` (`testing/FR-1268`): the checker that covers it
-  with its requirement and mutant, its `custom` reason, or no checker; then
-  the count of facts, covered facts and `custom` facts per resource.
+  The inventory of coverage (`testing/FR-1268`). For each resource of the
+  domains an app of the project names in its `ash_domains`, lists every
+  fact its kits (`LagrangeTestKit.Kit`) can hold, the law that covers it,
+  the requirement that law grades and its mutant; a fact no law covers is
+  `custom` when a kit's escape list gives its reason, else uncovered. Per
+  resource it prints the counts of facts, covered and `custom` facts.
 
-      mix lagrange_test_kit.inventory [--domain MyApp.Billing ...]
+      mix lagrange_test_kit.inventory
 
-  It reports and passes until the project sets
-  `config :lagrange_test_kit, inventory: :gate`; then a fact with no
-  checker and no reason fails it, naming the resource and the fact.
+  It reports and passes until `config :lagrange_test_kit, inventory: :gate`;
+  then an uncovered fact fails, naming the resource and the fact.
   """
   use Mix.Task
+
+  alias LagrangeTestKit.Kit
 
   @requirements ["app.config"]
 
   @impl Mix.Task
-  def run(args) do
-    {opts, _rest} = OptionParser.parse!(args, strict: [domain: :keep])
-
-    rows =
-      opts
-      |> Keyword.get_values(:domain)
-      |> Enum.map(&Module.concat([&1]))
-      |> domains()
-      |> Enum.flat_map(&Ash.Domain.Info.resources/1)
-      |> Enum.uniq()
-      |> LagrangeTestKit.Kit.inventory()
-
-    rows |> Enum.group_by(& &1.resource) |> Enum.sort() |> Enum.each(&print/1)
-
-    uncovered = Enum.filter(rows, &(&1.status == :uncovered))
-
-    if uncovered != [] and LagrangeTestKit.Config.get_env(:lagrange_test_kit, :inventory) == :gate do
-      Mix.raise(
-        "inventory: #{length(uncovered)} facts have no checker and no custom reason: " <>
-          Enum.map_join(
-            uncovered,
-            ", ",
-            &"#{inspect(&1.resource)} #{&1.kind} #{inspect(&1.name)}"
-          )
-      )
-    end
-
-    :ok
-  end
-
-  defp domains([]) do
+  def run(_args) do
     apps = Mix.Project.apps_paths() || %{Mix.Project.config()[:app] => "."}
 
-    apps
-    |> Map.keys()
-    |> Enum.sort()
-    |> Enum.flat_map(fn app ->
-      _loaded = Application.load(app)
-      LagrangeTestKit.Config.get_env(app, :ash_domains, [])
+    domains = LagrangeTestKit.Config.ash_domains(Map.keys(apps))
+    kits = Kit.all()
+
+    rows =
+      for domain <- domains,
+          resource <- Ash.Domain.Info.resources(domain),
+          do: entry(resource, kits)
+
+    Enum.each(rows, &Mix.shell().info(render(&1)))
+
+    uncovered = for row <- rows, {fact, :uncovered} <- row.facts, do: {row.declaration, fact}
+    total = Enum.sum_by(rows, &length(&1.facts))
+
+    summary =
+      "inventory: #{total} facts, #{total - length(uncovered) - Enum.sum_by(rows, & &1.custom)} covered, " <>
+        "#{Enum.sum_by(rows, & &1.custom)} custom, #{length(uncovered)} uncovered"
+
+    if uncovered != [] and LagrangeTestKit.Config.inventory_gate?() do
+      Mix.raise(
+        summary <>
+          "\nFix: cover each with a kit law, or give a custom reason in its kit's escape list:" <>
+          Enum.map_join(uncovered, "", fn {resource, fact} ->
+            "\n  #{inspect(resource)} #{fact(fact)}"
+          end)
+      )
+    else
+      Mix.shell().info(summary)
+    end
+  end
+
+  @doc false
+  def entry(resource, kits) do
+    kits = Kit.for_declaration(resource, kits)
+    laws = Kit.laws_for(resource, kits)
+
+    escapes =
+      Map.new(Enum.flat_map(kits, & &1.custom(resource)), fn {kind, name, why} ->
+        {{kind, name}, why}
+      end)
+
+    facts =
+      for fact <- kits |> Enum.flat_map(& &1.facts(resource)) |> Enum.uniq() do
+        {kind, _name} = fact
+
+        cond do
+          why = Map.get(escapes, fact) -> {fact, {:custom, why}}
+          law = Enum.find(laws, &(kind in Map.get(&1, :covers, []))) -> {fact, {:law, law}}
+          true -> {fact, :uncovered}
+        end
+      end
+
+    %{
+      declaration: resource,
+      facts: facts,
+      covered: Enum.count(facts, &match?({_, {:law, _}}, &1)),
+      custom: Enum.count(facts, &match?({_, {:custom, _}}, &1))
+    }
+  end
+
+  defp render(row) do
+    head =
+      "#{inspect(row.declaration)}: #{length(row.facts)} facts, #{row.covered} covered, #{row.custom} custom"
+
+    Enum.map_join(row.facts, "", fn
+      {fact, {:law, law}} ->
+        "\n  #{fact(fact)}  #{law.subject}  #{law.requirement}  mutant: #{inspect(law.mutant)}"
+
+      {fact, {:custom, why}} ->
+        "\n  #{fact(fact)}  custom: #{why}"
+
+      {fact, :uncovered} ->
+        "\n  #{fact(fact)}  uncovered"
     end)
-    |> Enum.uniq()
+    |> then(&(head <> &1))
   end
 
-  defp domains(named), do: named
-
-  defp print({resource, rows}) do
-    count = fn status -> Enum.count(rows, &(&1.status == status)) end
-
-    Mix.shell().info(
-      "#{inspect(resource)}: #{length(rows)} facts, #{count.(:covered)} covered, #{count.(:custom)} custom"
-    )
-
-    Enum.each(rows, &Mix.shell().info("  " <> line(&1)))
-  end
-
-  defp line(%{status: :covered} = row),
-    do:
-      "#{row.kind} #{inspect(row.name)}: #{inspect(row.kit)}##{row.checker} (#{row.requirement}), mutant #{inspect(row.mutant)}"
-
-  defp line(%{status: :custom} = row),
-    do: "#{row.kind} #{inspect(row.name)}: custom: #{row.reason}"
-
-  defp line(row), do: "#{row.kind} #{inspect(row.name)}: no checker"
+  defp fact({kind, name}), do: "#{kind} #{inspect(name)}"
 end

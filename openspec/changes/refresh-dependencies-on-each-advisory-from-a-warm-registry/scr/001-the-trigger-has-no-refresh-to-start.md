@@ -2,7 +2,7 @@
 
 Recommended: accept option (a); behaviour NO.
 
-Status: proposed
+Status: accepted
 Covers: openspec/changes/refresh-dependencies-on-each-advisory-from-a-warm-registry/design.md
 
 ## Trigger
@@ -75,4 +75,6 @@ Capabilities affected: coding-loop
 
 ## Decision
 
-Pending: orchestrator or person.
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: option (a) as recommended; `.openspec.yaml` names both changes in `depends_on`, task 1.1 waits for both, task 2.1 (`deployment/FR-432`) stands alone and lands first, and the design's open question gets that answer by the patch `lgasks-1203-refresh-dependencies-on-each-advisory-from-a-warm-registry.patch`. Reason: the refresh command keeps one owner, and the warm cache reaches people first.

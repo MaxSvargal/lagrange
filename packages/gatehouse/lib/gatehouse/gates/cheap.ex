@@ -24,15 +24,22 @@ defmodule Gatehouse.Gates.Cheap do
   def stage(_gate, _root, _steps), do: []
 
   @doc """
-  The stage whose first red stops the run (`testing/FR-1308`): none under
+  The stage whose first red stops the run (`testing/FR-1308`): none unless
+  the run stops at its first red (`testing/FR-1832`), and none under
   `all: true` or `GATEHOUSE_CHEAP_STOP=0`, which run every step.
   """
   @spec stop([String.t()], keyword()) :: [String.t()]
   def stop(stage, opts), do: if(stops?(opts), do: stage, else: [])
 
-  @doc "Whether a cheap red stops the run: not under `all: true` or `GATEHOUSE_CHEAP_STOP=0`."
+  @doc """
+  Whether a cheap red stops the run: only under `GATEHOUSE_KEEP_GOING=0`,
+  and not under `all: true` or `GATEHOUSE_CHEAP_STOP=0`.
+  """
   @spec stops?(keyword()) :: boolean()
-  def stops?(opts), do: opts[:all] != true and env(@stop_env) != "0"
+  def stops?(opts),
+    do:
+      opts[:all] != true and env(@stop_env) != "0" and
+        not Gatehouse.Reds.keep_going?(env("GATEHOUSE_KEEP_GOING"))
 
   @doc """
   The seconds under which a failed step needing at most `compile` counts as
@@ -81,7 +88,7 @@ defmodule Gatehouse.Gates.Cheap do
 
   defp env(name) do
     case Config.override(:cheap_env) do
-      nil -> System.get_env(name)
+      nil -> Config.env(name)
       env -> Map.get(env, name)
     end
   end

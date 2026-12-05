@@ -62,3 +62,7 @@ if config_env() == :test do
   config :lagrange_kernel, admin_base_url: "https://admin.lagrange.test"
   config :lagrange_kernel, identity_from: {"Lagrange (test)", "noreply@lagrange.test"}
 end
+
+# The kernel's own suite data (`testing/FR-1636`); a package that imports this file keeps its own.
+if config_env() == :test and Mix.Project.config()[:app] == :lagrange_kernel,
+  do: import_config("test.exs")

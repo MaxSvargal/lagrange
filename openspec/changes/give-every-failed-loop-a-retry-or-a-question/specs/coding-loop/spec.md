@@ -17,7 +17,13 @@ item addressed to the orchestrator that names the change, the class, the
 first line of the last error, the changes waiting on it, and a recommended
 answer: `mix lagrange.loop run CHANGE --from RUN` for `transient`, an SCR or a
 task edit for `merits`. A failed loop SHALL never be left with neither a
-pending retry nor an open item.
+pending retry nor an open item. Over every path that starts a change whose
+newest loop ended `failed` (this rule, `coding-loop/FR-273`,
+`coding-loop/FR-325`, `coding-loop/FR-385`, `coding-loop/FR-476` and a
+tick's fresh start of an approved change), the watch SHALL start at most
+`failed_retries` plus one loops of that change in any 24 hours; past that
+ceiling it SHALL start none of them by any path, and SHALL park the change
+with the one item above, naming the count, until the item is answered.
 
 #### Scenario: a timed-out turn is retried after its backoff {#coding-loop/FR-570/S1}
 - **GIVEN** change `c` whose loop ended `failed` with a `harness_fault` event whose reason is a turn timeout and no hold, and `failed_retries` 2
@@ -33,6 +39,11 @@ pending retry nor an open item.
 - **GIVEN** change `e` with two `transient` retries, each ended `failed` on an OOM kill
 - **WHEN** the watch ticks after the second retry ends
 - **THEN** `e` is not started again and one orchestrator item names `e`, `transient`, the count 2 and the command `mix lagrange.loop run e --from RUN`
+
+#### Scenario: a loop that fails at every start stops at the daily ceiling {#coding-loop/FR-570/S4}
+- **GIVEN** change `f` whose every loop ends `failed` within a minute of its start, alternately on a harness fault whose hold lifts at once (`coding-loop/FR-385`) and on an orphaned unit (`coding-loop/FR-273`), and `failed_retries` 2
+- **WHEN** the watch ticks every minute for 24 hours
+- **THEN** at most 3 loops of `f` start in those 24 hours, and one orchestrator item names `f` and the count 3, and no later tick starts `f` until the item is answered
 
 ### Requirement: `coding-loop/FR-571` - a failed change's wait line and the metrics say what happens next
 

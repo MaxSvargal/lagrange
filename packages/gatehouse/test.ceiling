@@ -1,6 +1,6 @@
 # packages/gatehouse's test tree (testing/FR-008, testing/FR-009). A count only falls;
 # an overflow is reported.
-sync 16 # change: check-source-rules-per-changed-blob
+sync 19  # change: derive-verification-from-declarations
 hygiene_sleep 17 # change: hold-every-test-tree-to-one-hygiene-rule-set
 polls 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_put_env 2 # change: hold-every-test-tree-to-one-hygiene-rule-set

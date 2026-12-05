@@ -1,15 +1,10 @@
-# protects: `rehearse --stale` selects what the product's configured rehearsal_pending function returns for the checkout, a change with no record included, and only the stale records when none is configured
+# protects: `rehearse --stale` selects the open changes whose record names another lib tree, and no change without a record
 defmodule Lagrange.Loop.RehearsalPendingTest do
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   alias Lagrange.Loop.Rehearsal
-
-  defmodule Selector do
-    @moduledoc false
-    def names(root), do: ["old", "none", "old", Path.basename(root)]
-  end
 
   defp write!(root, rel, body) do
     path = Path.join(root, rel)
@@ -35,26 +30,9 @@ defmodule Lagrange.Loop.RehearsalPendingTest do
     root
   end
 
-  @tag scenario: "coding-loop/FR-389/S1"
-  test "a configured selector names the set, missing records included, sorted once",
-       %{tmp_dir: dir} do
-    root = checkout!(dir)
-    assert Rehearsal.pending(root, {Selector, :names}) == ~w(checkout none old)
-  end
-
   @tag scenario: "coding-loop/FR-351/S1"
-  test "with no selector the stale records alone are selected", %{tmp_dir: dir} do
+  test "the stale records alone are selected", %{tmp_dir: dir} do
     root = checkout!(dir)
-    assert Rehearsal.pending(root, nil) == ["old"]
-    assert Rehearsal.pending(root, nil) == Rehearsal.stale(root)
-  end
-
-  test "a selector that names no function says so", %{tmp_dir: dir} do
-    root = checkout!(dir)
-
-    error =
-      assert_raise ArgumentError, fn -> Rehearsal.pending(root, {Selector, :missing}) end
-
-    assert error.message =~ "rehearsal_pending"
+    assert Rehearsal.stale(root) == ["old"]
   end
 end

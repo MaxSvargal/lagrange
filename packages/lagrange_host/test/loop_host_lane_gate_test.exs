@@ -4,7 +4,12 @@
 # floor, and refuses a bundle over a commit the mirror does not hold, starting nothing; deployment/FR-422/S1, a prepush
 # or a step from a bundle runs inside the host heavy queue under the load ceiling, and the heavy verbs reach its queue;
 # deployment/FR-527/S1 and S2, heavy gates leave one lane-gate seat to light runs, which may hold every seat;
-# testing/FR-1476/S1 and S2, a precommit-step runs light outside the heavy queue and a step inside it
+# testing/FR-1476/S1 and S2, a precommit-step runs light outside the heavy queue and a step inside it;
+# deployment/FR-2027/S1 to S3, a light gate of class land starts on LANE_GATE_LAND_FLOOR, at most LANE_GATE_FLOOR,
+# while other light gates keep LANE_GATE_FLOOR and a heavy gate of class land keeps its ceiling;
+# a landing check (`--class land`) never waits behind lane runs: it takes the LANE_GATE_LAND_SEATS seats a lane claim
+# leaves free, runs below its idle floor while a lane run holds a seat, waits for the next free seat while lane claims
+# yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -33,6 +38,7 @@ exec "$@"
     fi
     if [ "$1" = gatehouse.heavy ]; then
       echo "heavy runs $*"
+      echo "heavy class ${GATEHOUSE_HEAVY_CLASS:-none}"
       exit "$(cat "$STUB_HEAVY_EXIT" 2>/dev/null || echo 0)"
     fi
     exit 0
@@ -86,6 +92,7 @@ exit 0
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_lane_gate_land_seats" => 0,
         "lagrange_loop_repos" => @marked,
         "lagrange_loop_owner" => @owner
       },
@@ -186,6 +193,8 @@ exit 0
       assert body =~ "LANE_GATE_CLONE=#{seat(dir, 1)}\n", body
       assert body =~ "LANE_GATE_SEATS=2\n", body
       assert body =~ "LANE_GATE_FLOOR=4\n", body
+      assert body =~ "LANE_GATE_LAND_FLOOR=2\n", body
+      assert body =~ "LANE_GATE_LAND_SEATS=0\n", body
       assert body =~ "LANE_GATE_LOGS=#{logs(dir)}\n", body
 
       for n <- [1, 2], do: assert(File.dir?(Path.join(seat(dir, n), ".git")), first)
@@ -274,7 +283,7 @@ exit 0
 
       {out, 75} = entry(dir, bundle)
 
-      assert out =~ "2 idle cores of 16, below the floor of 4", out
+      assert out =~ "2 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.50;", out
       refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /)), out
       refute File.exists?(Path.join(logs(dir), "lane-gate-demo-2.lock"))
     end
@@ -316,7 +325,7 @@ exit 0
       %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
       File.write!(Path.join(dir, "heavy_exit"), "5\n")
 
-      {out, 5} = entry(dir, bundle, [], ["prepush"])
+      {out, 5} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
 
       assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
@@ -342,7 +351,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       File.write!(Path.join(dir, "loadavg"), "20.00 24.00 18.00 9/400 4321\n")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
 
       assert out =~
                "load 24.00 at or over the ceiling 24 of 16 effective cores (16 vCPUs, 0% stolen)",
@@ -410,7 +419,7 @@ exit 0
       assert out =~ "precommit sees the lane's edit", out
 
       File.write!(Path.join(dir, "log"), "")
-      {out, 75} = entry(dir, bundle, env, ["prepush"])
+      {out, 75} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
 
       assert out =~ "heavy gates hold 7 of 8 lane-gate seats of demo, one stays for light runs",
              out
@@ -426,11 +435,11 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       hold_gate(dir, 1, "step:sobelow")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train"])
       assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
 
       env = seats!(dir, 3)
-      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      {out, 0} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     end
   end
@@ -452,7 +461,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       env = seats!(dir, 1)
 
-      {out, 0} = entry(dir, bundle, env, ["prepush"])
+      {out, 0} = entry(dir, bundle, env, ["prepush", "--grant=loop-train"])
       assert out =~ "lane-gate: seat 1 of demo runs tree", out
       assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
     end
@@ -568,7 +577,9 @@ exit 0
       for n <- 1..2, do: hold_gate(dir, n, "step:affected")
       hold_gate(dir, 3, "precommit")
 
-      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      prove =
+        Task.async(fn -> entry(dir, bundle, env, ["prepush", "--grant=loop-train", "--wait"]) end)
+
       until_waiting(dir)
 
       {out, 75} = entry(dir, bundle, env, ["step:affected"])
@@ -592,7 +603,9 @@ exit 0
       env = seats!(dir, 3) ++ [{"LANE_GATE_POLL_S", "1"}]
       for n <- 1..3, do: hold_gate(dir, n, "step:affected")
 
-      prove = Task.async(fn -> entry(dir, bundle, env, ["prepush", "--wait"]) end)
+      prove =
+        Task.async(fn -> entry(dir, bundle, env, ["prepush", "--grant=loop-train", "--wait"]) end)
+
       until_waiting(dir)
       move_main(dir, commit)
 
@@ -608,7 +621,7 @@ exit 0
       %{bundle: bundle} = lane_bundle(dir)
       hold_gate(dir, 1, "step:affected")
 
-      {out, 75} = entry(dir, bundle, [], ["prepush", "--wait"])
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--wait"])
       assert out =~ "heavy gates hold 1 of 2 lane-gate seats of demo", out
       refute File.exists?(prove_mark(dir))
     end
@@ -654,6 +667,184 @@ exit 0
 
       refute out =~ "answered from that verdict", out
       assert precommits(dir) == 2
+    end
+  end
+
+  # The settings with LANE_GATE_LAND_FLOOR set to `land_floor`.
+  defp land_floor!(dir, land_floor) do
+    conf = Path.join(dir, "lane-gate-demo-land.env")
+
+    File.write!(
+      conf,
+      String.replace(
+        File.read!(settings(dir)),
+        "LANE_GATE_LAND_FLOOR=2",
+        "LANE_GATE_LAND_FLOOR=#{land_floor}"
+      )
+    )
+
+    [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  defp started?(dir), do: Enum.any?(log_lines(dir), &(&1 =~ ~r/^(systemd-run|mix) /))
+
+  describe "deployment/FR-2027/S1" do
+    @describetag scenario: "deployment/FR-2027/S1"
+
+    test "a landing's precommit runs on 3 idle cores and another light gate is refused", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["precommit"])
+      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR, load 13.00;", out
+      refute started?(dir), out
+
+      {out, 75} = entry(dir, bundle, [], ["precommit", "--class", "lane"])
+      assert out =~ "below the floor of 4 (LANE_GATE_FLOOR", out
+
+      assert entry(dir, "/dev/null", [], ["seats"]) ==
+               {"lane-gate: 0 of 2 seats of demo free\n", 0}
+
+      assert entry(dir, "/dev/null", [], ["seats", "--class", "land"]) ==
+               {"lane-gate: 2 of 2 seats of demo free\n", 0}
+
+      {out, 0} = entry(dir, bundle, [], ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert out =~ "precommit sees the lane's edit", out
+    end
+
+    test "a landing's light gate below its own floor is refused naming LANE_GATE_LAND_FLOOR", %{
+      tmp_dir: dir
+    } do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "15.00 12.00 11.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["precommit-step:credo", "--class", "land", "--urgent"])
+
+      assert out =~ "1 idle cores of 16, below the floor of 2 (LANE_GATE_LAND_FLOOR, load 15.00;",
+             out
+
+      refute started?(dir), out
+    end
+  end
+
+  describe "deployment/FR-2027/S2" do
+    @describetag scenario: "deployment/FR-2027/S2"
+
+    test "a landing's prepush at the load ceiling is refused as before", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "13.00 24.00 18.00 9/400 4321\n")
+
+      {out, 75} = entry(dir, bundle, [], ["prepush", "--grant=loop-train", "--class", "land"])
+
+      assert out =~ "load 24.00 at or over the ceiling 24 of 16 effective cores", out
+      refute out =~ "idle cores", out
+      refute started?(dir), out
+    end
+  end
+
+  describe "deployment/FR-2027/S3" do
+    @describetag scenario: "deployment/FR-2027/S3"
+
+    test "a landing floor above the floor counts as the floor", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      env = land_floor!(dir, 8)
+      File.write!(Path.join(dir, "loadavg"), "11.00 12.00 11.00 9/400 4321\n")
+
+      {out, 0} = entry(dir, bundle, env, ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
+
+      File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
+      {out, 75} = entry(dir, bundle, env, ["precommit", "--class", "land"])
+      assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_LAND_FLOOR", out
+    end
+  end
+
+  # The settings of `count` seats with LANE_GATE_LAND_SEATS=`kept`.
+  defp land_seats!(dir, count, kept) do
+    [{"LAGRANGE_LANE_GATE_CONF", conf}] = seats!(dir, count)
+    File.write!(conf, File.read!(conf) <> "LANE_GATE_LAND_SEATS=#{kept}\n")
+    [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  defp land_waiting(dir, n \\ 300) do
+    cond do
+      Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) != [] ->
+        :ok
+
+      n == 0 ->
+        flunk("the landing never waited")
+
+      true ->
+        Process.sleep(100)
+        land_waiting(dir, n - 1)
+    end
+  end
+
+  describe "a landing check" do
+    test "runs below its idle floor while a lane run holds a seat", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      File.write!(Path.join(dir, "loadavg"), "15.00 12.00 11.00 9/400 4321\n")
+      hold_gate(dir, 1, "precommit")
+
+      {out, 75} = entry(dir, bundle, [], ["precommit"])
+      assert out =~ "1 idle cores of 16, below the floor of 4 (LANE_GATE_FLOOR", out
+
+      assert entry(dir, "/dev/null", [], ["seats", "--class", "land"]) ==
+               {"lane-gate: 1 of 2 seats of demo free\n", 0}
+
+      {out, 0} = entry(dir, bundle, [], ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+
+    test "takes a seat kept from lane claims", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      env = land_seats!(dir, 3, 1)
+      for n <- 1..2, do: hold_gate(dir, n, "precommit")
+
+      {out, 75} = entry(dir, bundle, env, ["precommit"])
+
+      assert out =~
+               "1 free lane-gate seats of demo are kept for landings (LANE_GATE_LAND_SEATS=1)",
+             out
+
+      assert entry(dir, "/dev/null", env, ["seats"]) ==
+               {"lane-gate: 0 of 3 seats of demo free\n", 0}
+
+      {out, 0} = entry(dir, bundle, env, ["precommit", "--class", "land"])
+      assert out =~ "lane-gate: seat 3 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+
+    test "waits for the next free seat while lane claims yield to it", %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree} = lane_bundle(dir)
+      env = [{"LANE_GATE_POLL_S", "1"}]
+      for n <- 1..2, do: hold_gate(dir, n, "precommit")
+
+      land = Task.async(fn -> entry(dir, bundle, env, ["precommit", "--class", "land"]) end)
+      land_waiting(dir)
+
+      {out, 75} = entry(dir, bundle, env, ["precommit"])
+      assert out =~ "a landing check waits for the next free seat and goes first", out
+
+      File.rm_rf!(Path.join(logs(dir), "lane-gate-demo-2.lock"))
+      {out, 0} = Task.await(land, 120_000)
+
+      assert out =~ "all 2 lane-gate seats of demo are busy", out
+      assert out =~ "this landing check waits for the next free seat", out
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+      assert Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) == []
+    end
+
+    test "marks its heavy run as a landing for the heavy queue", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["step:test", "--class", "land"])
+      assert out =~ "heavy class land", out
+
+      {out, 0} = entry(dir, bundle, [], ["step:credo"])
+      assert out =~ "heavy class lane", out
     end
   end
 

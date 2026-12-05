@@ -53,10 +53,10 @@ A product's production host, run from the product's own data:
   It needs `docker buildx`, `curl` and network access.
 - `lagrange-prepush [--keep-going] [--supersede] [REPO] BRANCH [SHA [SINCE|--nightly]]`
   (role `loop_host`): proves a branch on the loop host in a detached user unit.
-  Its test step stops at the first red lane: the unit's `GATEHOUSE_KEEP_GOING`
-  is `PREPUSH_KEEP_GOING` from `lagrange_loop_keep_going` (default 0), and 0
-  when the settings hold none. `--keep-going` starts every lane after a
-  failure and is kept while the run waits in the heavy-run queue; a
+  It runs every step and lane past a red (`testing/FR-1832`): the unit's
+  `GATEHOUSE_KEEP_GOING` is `PREPUSH_KEEP_GOING` from `lagrange_loop_keep_going`
+  (default 1), and 1 when the settings hold none; 0 stops it at its first red.
+  `--keep-going` sets 1 over the settings and is kept while the run waits in the heavy-run queue; a
   `--nightly` run always keeps going (`deployment/FR-257`).
 
   The unit starts its first step once the host's 5-minute load is at or

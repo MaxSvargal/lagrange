@@ -15,7 +15,8 @@
 #   DIR/builds-host.txt (coding-loop/FR-1920) holds one line "KIND PID SECONDS USER DIR" per beam of this host that has
 #   run 120 s or more in DIR, a directory holding mix.exs: KIND fallback for one `lagrange-mix` started here as its
 #   fallback, build for any other, which compiles or tests here; a beam `lagrange-mix` started as the loop's own VM
-#   (LAGRANGE_MIX_RUN=local-vm:PID, PID its own) is left out. DIR/fallback-host.txt holds each account's lines of
+#   (LAGRANGE_MIX_RUN=local-vm:PID, PID its own) or a light gate it runs in a warm checkout (local:PID,
+#   deployment/FR-2022) is left out. DIR/fallback-host.txt holds each account's lines of
 #   ~/.local/state/lagrange/build-fallback.log of the last hour. With a check host in /etc/lagrange/mix.env (LAGRANGE_MIX_CONF),
 #   DIR/seats-host.txt holds one line per repository there, "free|busy REPO F N" from `lagrange-lane-gate REPO seats`
 #   or "unreachable REPO"; the pass raises build:130 only while a seat is free. LAGRANGE_PS and LAGRANGE_PROC stand in for ps and
@@ -106,7 +107,7 @@ builds() {
     cwd="$(readlink "$proc/$pid/cwd" 2> /dev/null)" || continue
     [ -e "$cwd/mix.exs" ] || continue
     run="$(tr '\0' '\n' 2> /dev/null < "$proc/$pid/environ" | sed -n 's/^LAGRANGE_MIX_RUN=//p' | head -n 1)"
-    case "$run" in "local-vm:$pid") continue ;; "fallback:$pid") kind=fallback ;; *) kind=build ;; esac
+    case "$run" in "local-vm:$pid" | local:*) continue ;; "fallback:$pid") kind=fallback ;; *) kind=build ;; esac
     printf '%s %s %s %s %s\n' "$kind" "$pid" "$secs" "$user" "$cwd"
   done
 }

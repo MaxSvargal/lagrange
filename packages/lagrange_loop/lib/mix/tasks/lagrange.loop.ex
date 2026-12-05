@@ -150,7 +150,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
@@ -168,6 +168,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
       :noop -> :ok
       _ -> unconsolidate(Mix.Project.consolidation_path())
     end
+
+    absent_expressions()
+  end
+
+  # Ash compiles the product's `custom_expressions` into its filter; one the
+  # product's last build does not hold answers no name in the loop.
+  defp absent_expressions do
+    for module <- Application.get_env(:ash, :custom_expressions, []),
+        not Code.ensure_loaded?(module) do
+      Module.create(module, quote(do: def(name, do: nil)), Macro.Env.location(__ENV__))
+    end
+  end
+
+  # A read-only command `Lagrange.Loop.MixAlias` started on a current build:
+  # the paths are loaded, so only the runtime config is left to read.
+  defp runtime_config do
+    runtime = Path.join(Path.dirname(Mix.Project.config()[:config_path]), "runtime.exs")
+    if File.exists?(runtime), do: Mix.Tasks.Loadconfig.load_runtime(runtime)
   end
 
   defp unconsolidate(consolidated) do
@@ -187,14 +205,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # `cli`), with `:runner` merged into the options of a run `answer` resumes
   # and `:db_wait` (`:connect`, `:now`, `:sleep`) the seams of the wait for
   # the loop database; `:path` where `systemctl` and `systemd-run` are found
-  # (default `PATH`) and `:every`, the milliseconds between reads of the room.
+  # (default `PATH`) and `:every`, the milliseconds between reads of the room;
+  # `read_only: true` when the paths are loaded already.
   @spec command([String.t()], keyword()) :: term()
   def command(args, context) do
     Process.put(@context, context)
     {opts, rest, invalid} = OptionParser.parse(args, strict: Lagrange.Loop.Commands.types())
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
-    Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
+    if context[:read_only],
+      do: runtime_config(),
+      else: Lagrange.Loop.BuildLock.report(Mix.Project.build_path(), &configure/0)
+
     staging = opts[:staging] == true
     unprioritized = opts[:unprioritized] == true
     steward = opts[:steward] == true
@@ -312,7 +335,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> inbox(opts) end)
 
       ["health"] ->
-        with_repo(fn -> health(opts) end)
+        with_repo(fn -> health(opts, profile) end)
 
       ["drill", fault] ->
         with_repo(fn -> drill(fault, opts) end)
@@ -613,7 +636,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     for {user, {:error, why}} <- Lagrange.Loop.PoolReap.run(profile, run),
         do: Mix.shell().error("reap #{run}: #{user} refused: #{inspect(why)}")
 
-    :ok
+    with_repo(fn ->
+      path = Lagrange.Env.get("PATH", "")
+      Mix.shell().info(Lagrange.Loop.Stop.reap(File.cwd!(), run, path))
+    end)
   end
 
   # A rule's answer is no one's intervention.
@@ -901,7 +927,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     stale =
       if opts[:stale],
-        do: Lagrange.Loop.Rehearsal.pending(root, Lagrange.Loop.Config.rehearsal_pending()),
+        do: Lagrange.Loop.Rehearsal.stale(root),
         else: []
 
     on = opts[:on]
@@ -985,22 +1011,26 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
-      watch_ticks(root, tick_opts, interval * 1000)
+      watch_ticks(root, tick_opts, interval * 1000, nil)
     end
   end
 
-  defp watch_ticks(root, tick_opts, wait) do
-    if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
-      decision = Watch.tick(root, tick_opts)
-      Mix.shell().info(Watch.summary(decision))
-      work = Watch.startable(decision)
-      Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
-    end
+  defp watch_ticks(root, tick_opts, wait, before) do
+    before =
+      if Lagrange.Loop.ProductBuild.ensure(root) == :ok do
+        decision = Watch.tick(root, tick_opts)
+        Mix.shell().info(Watch.summary(decision, before))
+        work = Watch.startable(decision)
+        Lagrange.Loop.HealthPass.ticked(root, div(wait, 1000), DateTime.utc_now(), work)
+        Map.take(decision, [:waiting])
+      else
+        before
+      end
 
     receive do
       :stop -> Mix.shell().info("stopped; the running loops go on in their units")
     after
-      wait -> watch_ticks(root, tick_opts, wait)
+      wait -> watch_ticks(root, tick_opts, wait, before)
     end
   end
 
@@ -1136,17 +1166,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp health(opts) do
+  defp health(opts, profile) do
     pass =
       Lagrange.Loop.HealthPass.run(cwd(),
+        sessions: [accounts: Lagrange.Loop.Accounts.pool(profile)],
         log: opts[:log],
         units: opts[:units],
         disk: paths(opts[:disk]),
         limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
+        agent_share: if(opts[:agent_share], do: []),
         heartbeat: heartbeat(opts[:heartbeat]),
         delivery: cwd(),
+        main: cwd(),
         mirrors: paths(opts[:mirrors])
       )
 
@@ -1798,6 +1831,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
       :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
       {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
+      {:conflict, conflict} -> Mix.raise("#{change} is not claimed: " <> Claims.refusal(conflict))
       :error -> Mix.raise("no claim taken: remote did not answer")
     end
   end
@@ -1871,6 +1905,30 @@ defmodule Mix.Tasks.Lagrange.Loop do
       n ->
         Mix.shell().info("turns: #{n}")
     end
+
+    window_lines()
+  end
+
+  # coding-loop/FR-1876: each account's 5-hour window.
+  defp window_lines do
+    now = DateTime.utc_now()
+
+    for {account, _use} <- Enum.sort(Lagrange.Loop.LimitHold.uses()) do
+      case Lagrange.Loop.LaunchWindow.remaining(account, now) do
+        {:ok, %{used: used, resets_at: reset}} ->
+          size = Lagrange.Loop.LaunchWindow.window_size(account)
+          note = if size, do: "of #{size}", else: "(window size not set: launches are not held)"
+
+          Mix.shell().info(
+            "window #{account}: #{used} tokens used #{note}, resets at #{DateTime.to_iso8601(reset)}"
+          )
+
+        :unknown ->
+          Mix.shell().info("window #{account}: unknown")
+      end
+    end
+
+    :ok
   end
 
   defp steer_limits(turns, opts) do
@@ -2271,6 +2329,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if System.get_env(@scoped) || not Lagrange.Loop.Limits.managed?(path) do
       loop(changes, opts, profile)
     else
+      if by(opts) == "orchestrator", do: with_repo(fn -> file_holds(changes, opts) end)
       unit = "lagrange-loop-run-" <> Base.encode16(:crypto.strong_rand_bytes(4), case: :lower)
       slot!(unit, opts, profile, path)
 

@@ -88,7 +88,15 @@ defmodule Gatehouse.Tests.Lanes do
     @doc "The env variables naming an endpoint port, each a free one in every lane and retry."
     @callback ports() :: [String.t()]
 
+    @doc """
+    The args a lane in `dir` adds to run only the suites the test kit mounts there, with the
+    mount on; `nil` when `dir` mounts none. A lane that names test files runs with the mount off
+    (`recorded/2`), so `mounted/2` gives each such `dir` this lane of its own.
+    """
+    @callback mounted(dir :: Path.t()) :: [String.t()] | nil
+
     @optional_callbacks prepare: 2,
+                        mounted: 1,
                         compiled: 1,
                         suite_env: 1,
                         held: 2,
@@ -148,6 +156,9 @@ defmodule Gatehouse.Tests.Lanes do
     root = Keyword.get(opts, :root, Gatehouse.Config.root())
     table = Keyword.get_lazy(opts, :table, fn -> table(root) end)
     {dry_run?, args} = {"--dry-run" in args, args -- ["--dry-run"]}
+
+    if not dry_run? and args in [[], ["--full"]],
+      do: Gatehouse.PrepushGrant.refuse!(Enum.join(["mix gatehouse.lanes" | args], " "))
 
     {lanes, selection} =
       case args do
@@ -227,10 +238,14 @@ defmodule Gatehouse.Tests.Lanes do
       {{:run, selection}, gate} ->
         Mix.Task.run("compile")
         plain = recorded(affected_lanes(table, root, selection), selection)
-        run(Risk.order(plain, gate), selection, opts)
+        run(plan(plain, gate, table), selection, opts)
     end
   end
 
+  @doc false
+  # The lanes an affected run starts: its recorded `plain` lanes, the gate's and a mount-on lane
+  # for each directory whose plain lanes run with the mount off, likely failures first.
+  def plan(plain, gate, table), do: Risk.order(plain, gate ++ mounted(plain, table))
   # testing/FR-1076: a failed Docker VM check the table held ends the step on its line once
   # the other lanes ran; a red lane's own failure stays the step's message.
   defp ending_held(dry_run?, fun) do
@@ -270,11 +285,61 @@ defmodule Gatehouse.Tests.Lanes do
     :ok
   end
 
-  @doc "`lanes` each with the run file of `selection` in its env, so its passes are recorded."
+  @doc """
+  `lanes` each with the run file of `selection` in its env, so its passes are recorded. A lane
+  that names test files also gets `LAGRANGE_TEST_KIT_MOUNT=0`: the kit mounts no derived suite
+  there, since their tests are no file of the selection and would pass with no record.
+  """
   def recorded(lanes, selection) do
-    for {name, dir, args, env} <- lanes,
-        do: {name, dir, args, [{"GATEHOUSE_TEST_PASSES", selection.run} | env]}
+    for {name, dir, args, env} <- lanes do
+      env = [{"GATEHOUSE_TEST_PASSES", selection.run} | env]
+      env = if names_files?(args), do: [{"LAGRANGE_TEST_KIT_MOUNT", "0"} | env], else: env
+      {name, dir, args, env}
+    end
   end
+
+  defp names_files?(args) when is_list(args), do: Enum.any?(args, &String.ends_with?(&1, ".exs"))
+  defp names_files?(_args), do: false
+
+  @mount_off {"LAGRANGE_TEST_KIT_MOUNT", "0"}
+
+  @doc """
+  One lane for each directory whose `lanes` run with the kit's mount off (`recorded/2`) and
+  whose `table` names a mount there (`c:Table.mounted/1`): the first such lane's args less its
+  test files, plus the table's, with the mount on. Its env carries no run file: the lane
+  excludes every other test of each file, which the recorder would count as skipped.
+  """
+  def mounted(lanes, table) do
+    lanes
+    |> Enum.filter(fn {_name, _dir, args, env} -> is_list(args) and @mount_off in env end)
+    |> Enum.uniq_by(&elem(&1, 1))
+    |> Enum.flat_map(fn {_name, dir, args, env} ->
+      case call(table, :mounted, [dir], nil) do
+        nil ->
+          []
+
+        extra ->
+          env =
+            Enum.reject(
+              env,
+              &(elem(&1, 0) in ["LAGRANGE_TEST_KIT_MOUNT", "GATEHOUSE_TEST_PASSES"])
+            )
+
+          [{mounted_name(dir), dir, unnamed(args) ++ extra, env}]
+      end
+    end)
+  end
+
+  # A lane's args less its test files and its file partitions: the mounted suites live in no file.
+  defp unnamed(["--partitions", _count | rest]), do: unnamed(rest)
+
+  defp unnamed([arg | rest]),
+    do: if(arg =~ ~r/\.exs(:\d+)*$/, do: [], else: [arg]) ++ unnamed(rest)
+
+  defp unnamed([]), do: []
+
+  defp mounted_name(""), do: "mounted"
+  defp mounted_name(dir), do: "#{Path.basename(dir)}-mounted"
 
   defp call(table, function, args, default) do
     if function_exported?(table, function, length(args)),
@@ -639,10 +704,7 @@ defmodule Gatehouse.Tests.Lanes do
 
     # testing/FR-1328: the lanes that may still wait for a slot, so the stop withdraws them.
     {:ok, waiters} = Agent.start_link(fn -> [] end)
-
-    keep_going? =
-      Keyword.get(opts, :keep_going, Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1")
-
+    keep_going? = Keyword.get_lazy(opts, :keep_going, &Gatehouse.Reds.keep_going?/0)
     reruns = Keyword.get_lazy(opts, :alone_reruns, &alone_reruns/0)
     until = Keyword.get_lazy(opts, :reruns_until, &reruns_until/0)
     alone_wall = Keyword.get_lazy(opts, :alone_wall, &alone_wall/0)
@@ -1957,7 +2019,7 @@ defmodule Gatehouse.Tests.Lanes do
     ports = [
       {"GATEHOUSE_ACTOR", nil},
       {"GATEHOUSE_BASE", nil},
-      {"GATEHOUSE_KEEP_GOING", nil},
+      {"GATEHOUSE_KEEP_GOING", "0"},
       {"PYTHONDONTWRITEBYTECODE", "1"} | SuiteChecks.free_ports(call(table, :ports, [], []))
     ]
 
@@ -2080,7 +2142,8 @@ defmodule Gatehouse.Tests.Lanes do
 
   # testing/FR-1242: a pinned lane count keeps its fixed ceiling; else the
   # machine cap bounds the pool and live idle cores admit, the plan's
-  # reading seeding them.
+  # reading seeding them. testing/FR-1525: a lane the pool does not size
+  # counts the plan's cases.
   @doc false
   def pool_opts(table, plan) do
     load = [load: load_reader(Gatehouse.Config.root())]
@@ -2094,6 +2157,7 @@ defmodule Gatehouse.Tests.Lanes do
         idle: :sample,
         seed: plan.idle,
         headroom: Settings.get().headroom,
+        lane_cases: if(sized_cases(table), do: nil, else: plan.cases),
         db_cases: plan.db_cases,
         window: Settings.get().admission_window
       ] ++ load
@@ -2372,9 +2436,15 @@ defmodule Gatehouse.Tests.Lanes do
                     do: MapSet.put(state.globals, lane),
                     else: state.globals
                   ),
-                held: Map.put(state.held, lane, {Process.monitor(lane), cases, scenarios}),
+                held:
+                  Map.put(
+                    state.held,
+                    lane,
+                    {Process.monitor(lane), state.lane_cases || cases, scenarios}
+                  ),
                 recent: [
-                  {now, cost - outside(scenarios), lane, if(sized?, do: grant, else: 0),
+                  {now, cost - outside(scenarios), lane,
+                   if(sized? and is_nil(state.lane_cases), do: grant, else: 0),
                    settle || state.settle}
                   | state.recent
                 ],
@@ -2533,6 +2603,12 @@ defmodule Gatehouse.Tests.Lanes do
       plan
     end
   end
+
+  # testing/FR-1525: the connections the run may hold at once on the
+  # database cluster it shares; the table's own figure, else
+  # `GATEHOUSE_DB_CONNECTIONS` when a positive integer, else nil (no bound).
+  @doc false
+  def db_connections(table), do: pinned(table, :db_connections, "GATEHOUSE_DB_CONNECTIONS")
 
   defp pinned(table, callback, env) do
     from_table = table && function_exported?(table, callback, 0) && apply(table, callback, [])

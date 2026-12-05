@@ -8,11 +8,14 @@ precommit	text
 precommit	readonly
 precommit	shebang_mode
 precommit	prompt_names
+precommit	rule_checks
+precommit	doctests
+precommit	dsl_examples
+precommit	dsl_rules
 precommit	doc_links
 precommit	task_ledger
 precommit	mechanism_freeze
 precommit	replay_keys
-precommit	loop.rehearsal
 precommit	shellcheck
 precommit	alias_check
 precommit	ceilings
@@ -20,6 +23,7 @@ precommit	time_budget
 precommit	ansible_lint
 precommit	role_render
 precommit	package_tests
+precommit	platform_inventory
 precommit	tree_guards
 precommit	quarantine
 precommit	gate_answers
@@ -50,11 +54,14 @@ prepush	text
 prepush	readonly
 prepush	shebang_mode
 prepush	prompt_names
+prepush	rule_checks
+prepush	doctests
+prepush	dsl_examples
+prepush	dsl_rules
 prepush	doc_links
 prepush	task_ledger
 prepush	mechanism_freeze
 prepush	replay_keys
-prepush	loop.rehearsal
 prepush	shellcheck
 prepush	alias_check
 prepush	ceilings
@@ -62,6 +69,7 @@ prepush	time_budget
 prepush	ansible_lint
 prepush	role_render
 prepush	package_tests
+prepush	platform_inventory
 prepush	tree_guards
 prepush	quarantine
 prepush	gate_answers

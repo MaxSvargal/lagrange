@@ -305,7 +305,6 @@ deployment/FR-011/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-012/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-012/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-013/S1  # owner: @maxsvargal until: 2027-01-30
-deployment/FR-013/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-014/S1  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-014/S2  # owner: @maxsvargal until: 2027-01-30
 deployment/FR-015/S1  # owner: @maxsvargal until: 2027-01-30
@@ -1007,8 +1006,6 @@ testing/FR-1112/S1  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S2  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S3  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
 testing/FR-1112/S4  # owner: stabilize-the-loop-and-main-gate until: 2026-12-11
-coding-loop/FR-252/S1  # owner: archive-1114 until: 2026-12-14
-coding-loop/FR-252/S2  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-309/S1  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-309/S2  # owner: archive-1114 until: 2026-12-14
 coding-loop/FR-320/S1  # owner: archive-1114 until: 2026-12-14

@@ -4,6 +4,14 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs` green.
   Fault-injection: the over-floor route runs the ready check (`mix deps.loadpaths`) or `mix gatehouse.remote` in the worktree, so the loop host still compiles
   Caught-by: `coding-loop/FR-764/S1`
+- [x] 1.2 Write `coding-loop/FR-764/S4` first in `packages/lagrange_loop/test/lagrange/loop/gate_route_compile_test.exs`, with the remote command a link named `mix` to a recording stub named `lagrange-mix`. S4 is red on the base, which runs `mix gatehouse.remote` under the floor. Then take the bundle route in `Lagrange.Loop.Gate.check/4` whenever the remote command resolves to `lagrange-mix`. Oracle: a check that reads only `GATEHOUSE_LOCAL_ONLY` from its own environment fails S4. {tokens: 20000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs test/lagrange/loop/gate_remote_test.exs` green (29 tests); S4 red on the base (the shim stub recorded `gatehouse.remote prepush --seat check-178`).
+  Fault-injection: the shim route taken only while the loop's own environment has `GATEHOUSE_LOCAL_ONLY=1`, so a loop VM without it nests `mix gatehouse.remote` through the shim
+  Caught-by: `coding-loop/FR-764/S4`
+- [x] 1.3 Write `coding-loop/FR-764/S5` first in the same file, with a remote command that prints the seat's line and `gatehouse.remote: no remote seat check-178` and exits 2. S5 is red on the base, which reads that run as the seat's red. Then read that line as the harness's fault and run the gate here. Oracle: a guard that matches the line only without a seat line fails S5. {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/gate_route_compile_test.exs test/lagrange/loop/gate_route_test.exs test/lagrange/loop/gate_remote_test.exs test/lagrange/loop/gate_seat_output_test.exs test/lagrange/loop/gate_environment_test.exs` green (43 tests); S5 red on the base (no local `gatehouse.run prepush`).
+  Fault-injection: the no-seat guard matches only an output with no seat line, so the shim's seat line makes the exit 2 the seat's red again
+  Caught-by: `coding-loop/FR-764/S5`
 
 ## 2. Base conflicts resolved by a session (target: base-moved asks only for failed resolutions, from 20 open)
 
@@ -23,7 +31,12 @@
 
 ## 6. Approved text stays approved (target: 0 approved changes edited by a pushed draft, from 2)
 
-- [ ] 6.1 Write `verification/FR-1429/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs`, with a bare remote, the shipped pre-push hook and `GATEHOUSE_ACTOR` unset. S1 and S2 are red on the base. Then add the check to `mix openspec.check` for `draft/*` pushes (design D6). Verify S1 to S3. Oracle: a check that reads the status from the branch passes a branch that flips the status, and fails a variant of S1 that does. {tokens: 30000}
+- [x] 6.1 Write `verification/FR-1429/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs`, with a bare remote, the shipped pre-push hook and `GATEHOUSE_ACTOR` unset. S1 and S2 are red on the base. Then add the check to `mix openspec.check` for `draft/*` pushes (design D6). Verify S1 to S3. Oracle: a check that reads the status from the branch passes a branch that flips the status, and fails a variant of S1 that does. {tokens: 30000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/approved_edit_guard_test.exs` green; the push runs the shipped hook with a `mix` stub that records what it hands `mix openspec.check`, and the check runs on that hand-over; S1 and S2 red on the base hook, which hands over no draft head.
+  Fault-injection: packages/gatehouse/priv/githooks/pre-push -- the hook handed `mix openspec.check` an empty `GATEHOUSE_PUSH_DRAFT`, as the base does
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs:88 -- "a draft branch that edits an approved proposal is refused"; also :109 and :138
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/approved_edits.ex -- the status was read from the pushed branch (`HEAD:`) instead of the remote's main
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/approved_edit_guard_test.exs:138 -- "a branch that flips the status to draft is still refused"
 
 ## 7. Load-driven turn limit (target: one recorded step per change of limit; seats under their floor at the limit)
 

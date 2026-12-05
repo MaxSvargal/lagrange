@@ -1,0 +1,233 @@
+change	status	tasks_done	tasks_open	component	disposition	note
+accept-a-lane-gate-green-at-the-lane-push	approved	0	2	seats	independent	
+act-on-every-red-verdict-at-once	approved	4	3	gates	independent	
+admit-a-gate-run-by-cpu-pressure-and-free-memory	approved	0	4	seats	independent	
+admit-a-starved-heavy-run-within-a-bound	approved	9	1	seats	independent	
+admit-check-host-gate-runs-by-their-measured-cost	approved	0	4	seats	independent	
+admit-coders-and-agents-by-measured-load	approved	0	6	seats	independent	
+admit-every-gate-run-through-one-seat	approved	1	7	seats	independent	
+admit-every-heavy-ticket-on-the-recorded-seat-count	approved	0	3	seats	independent	
+admit-only-ready-worktrees	approved	3	1	seats	independent	
+admit-trains-and-lane-worktrees-by-their-lock	approved	4	3	core	path	batch worktree readiness
+admit-whole-suite-runs-one-at-a-time-and-say-the-place	approved	0	9	seats	independent	
+answer-a-seat-report-without-compiling	approved	4	1	seats	independent	
+answer-an-empty-rehearsal-set-from-the-diff	approved	0	4	core	path	rehearsal set of a batch
+automate-the-orchestrators-routine-found-on-1123	approved	1	6	seats	independent	
+block-the-next-landing-on-a-red-full-run	approved	0	13	gates	independent	
+bound-a-focused-run-and-send-it-without-a-build	approved	0	5	seats	independent	
+bound-a-gate-runs-connections-by-its-cluster	approved	0	4	seats	independent	
+bound-a-heavy-runs-schedulers-by-its-budget	approved	0	6	gates	independent	
+bound-every-gate-wait	approved	0	15	seats	independent	
+bound-every-gate-wait-and-say-why	approved	0	10	seats	independent	
+bound-the-prepush-plan-and-stop-it-at-the-first-red	approved	6	4	gates	independent	
+bound-the-schedulers-of-gate-and-test-vms	approved	6	1	gates	independent	
+budget-host-resources-at-converge	approved	0	6	seats	independent	
+build-and-test-only-on-the-check-host	draft	0	4	seats	independent	
+build-only-the-products-a-host-declares-in-the-canary	approved	0	4	gates	independent	
+cancel-a-lane-gate-run-and-free-its-seat	approved	0	5	seats	independent	
+cancel-prepush-runs-on-a-passed-base	draft	0	4	gates	folded	FR-1967 a newer main replaces a queued prove
+carry-a-lanes-landing-fields-in-its-hand-back-record	approved	0	3	bridge	path	entry options from the hand-back
+carry-a-superseded-entrys-approvals-to-its-replacement	approved	0	2	core	path	queue hygiene
+carry-the-train-bridges-verbs-into-the-land-queue	approved	0	5	core	path	build order 3; --priority loop reads as --urgent
+catch-dependency-drift-on-main-each-night	approved	0	7	gates	independent	
+check-a-lane-gate-seats-lock-and-count-its-run-directories	approved	0	3	seats	independent	
+check-a-trains-merged-tree-before-its-slow-steps	approved	0	4	core	path	cheap stage of check: :full
+check-each-queued-landing-on-a-free-seat-at-queue-time	approved	0	3	seats	independent	
+check-source-rules-per-changed-blob	approved	0	6	gates	independent	
+class-a-memory-thrash-red-as-the-harness	approved	0	2	bridge	path	Split host causes
+classify-host-parks-by-refusal-timeout-and-db	approved	0	3	other	independent	
+compare-both-seats-load-per-core-before-a-refused-gate-falls-back	approved	0	5	seats	independent	
+connect-the-orchestrator-to-its-loop-hosts	approved	0	14	gates	independent	
+count-a-hosts-effective-cores-in-its-load-rules	approved	0	4	seats	independent	
+count-a-vm-ceiling-halt-as-the-trees-red	approved	0	4	bridge	independent	
+count-every-run-unit-against-the-turns-limit	approved	0	4	seats	independent	
+cut-red-and-harness-gate-time	draft	0	5	seats	independent	
+cut-the-cost-of-the-slowest-tests	approved	2	8	gates	independent	
+cut-the-orchestrators-load-found-on-1122	approved	0	17	seats	independent	
+declare-gatehouse-settings-in-one-schema	approved	0	9	seats	independent	
+declare-the-estate-and-check-every-connection	approved	0	10	gates	independent	
+decode-the-events-once-per-seat-report	approved	0	3	seats	independent	
+derive-a-hosts-gate-settings-from-its-facts	draft	0	4	seats	independent	
+derive-gate-records-on-the-proven-tree	approved	6	2	gates	independent	
+describe-the-host-fleet-in-one-file	approved	5	2	other	independent	
+detach-a-remote-gate-run-and-attach-by-id	approved	3	1	seats	independent	
+drop-and-requeue-a-train-entry-and-admit-trains-first	approved	0	3	seats	independent	
+eject-a-landings-culprit-by-its-failing-tests	approved	0	6	gates	independent	
+end-a-lane-gate-copier-with-its-entry	approved	0	3	seats	independent	
+end-a-lane-gate-entry-within-its-wall-and-grace	approved	0	3	seats	independent	
+end-a-lane-gate-run-when-its-client-hangs-up	approved	9	4	seats	independent	
+end-a-lane-precommit-when-its-changed-tests-end	approved	0	2	gates	independent	
+exit-non-zero-when-a-waiting-gate-is-terminated	approved	0	2	seats	independent	
+fail-a-gate-in-seconds-on-a-missing-input	approved	9	1	gates	independent	
+fill-the-gate-host-first	draft	0	4	seats	independent	
+fix-five-loop-gaps-found-on-1120	approved	11	0	gates	built	
+flag-a-fix-that-recurs	draft	0	4	seats	independent	
+fold-a-long-landing-queue-into-one-merge-wave	draft	0	7	core	superseded	no wave: conflicts go to FR-1623 and FR-1888; a hotfix wave is an urgent batch (FR-1966)
+free-a-lane-gate-seat-whose-holder-outlived-its-run	approved	0	3	seats	independent	
+free-the-loop-from-idle-waits	approved	8	1	seats	independent	
+gate-a-hotfix-on-its-precommit-and-alert-a-red-main	draft	0	4	bridge	folded	FR-1683 -> FR-1967 check: :affected; FR-1684 -> FR-1968 main-red item; FR-1685 -> FR-1970 seat class
+gate-a-lane-like-its-train-before-it-queues	approved	0	2	gates	independent	
+give-each-lane-gate-seat-its-own-test-databases	approved	0	4	seats	independent	
+give-every-repository-one-gate-ladder-and-lane-worker	approved	0	19	gates	independent	
+give-test-databases-cpu-priority-over-the-runs	approved	0	2	seats	independent	
+grade-staging-outside-the-watch-tick	approved	0	5	gates	independent	
+heal-a-lane-gate-seat-whose-build-diverges	draft	0	4	seats	independent	
+hold-a-lanes-push-on-the-cheap-checks-of-its-merge	approved	0	4	gates	independent	
+hold-the-lock-through-fix	approved	0	16	gates	independent	
+import-a-pass-from-its-seat-and-find-the-agent-cli	approved	1	4	gates	independent	
+judge-a-gate-stopped-at-its-wall-time-by-its-stop	approved	3	1	seats	independent	
+judge-a-merge-by-the-lanes-own-changes	approved	1	1	gates	independent	
+keep-a-product-loop-moving-in-task-order	approved	0	8	gates	independent	
+keep-a-red-runs-log-and-refuse-only-unpassable-faults	approved	0	9	seats	independent	
+keep-a-run-whose-base-moved	approved	0	8	gates	independent	
+keep-claims-and-runs-in-step-with-main	approved	1	15	gates	independent	
+keep-coding-while-the-train-proves	approved	0	8	core	path	loop ends when its change is queued
+keep-each-hosts-platform-pin-at-main	approved	0	5	seats	independent	
+keep-each-seat-full-of-coding-sessions	approved	0	6	other	independent	
+keep-heavy-gate-steps-off-the-workstation	approved	0	4	gates	independent	
+keep-host-probes-and-role-tests-off-the-real-host	approved	2	4	gates	independent	
+keep-lanes-from-filling-the-disk	approved	10	4	gates	independent	
+keep-main-clean-at-each-landing	approved	0	14	core	independent	
+keep-one-train-in-flight	approved	2	14	core	path	build order 4; FR-851 express carried by FR-1966
+keep-rehearsal-runs-out-of-the-loop-database	approved	3	1	other	independent	
+keep-the-flight-when-a-hotfix-shares-no-path	approved	0	2	core	folded	FR-1967 prove: :after voids no check in flight
+key-each-openspec-check-on-the-paths-it-reads	draft	0	5	gates	independent	
+land-a-batch-in-one-command	approved	6	2	gates	independent	
+land-a-green-lane-without-the-orchestrator	approved	6	3	core	path	remote seat proof of the lander
+land-a-host-proven-train-in-one-command	approved	0	6	gates	independent	
+land-a-hotfix-through-the-land-queue-and-retire-the-train-bridge	approved	0	6	core	path	build order 5; FR-1621 is enqueue --urgent; FR-1647 moot under prove: :after
+land-every-branch-through-a-platform-train-queue	approved	0	8	bridge	path	build order 1 and 7; interim tracked bridge
+land-every-lane-through-one-queue	approved	2	10	core	path	FR-155 queue, built core
+land-green-lanes-in-host-trains	approved	4	2	core	path	FR-598 the watch starts the lander
+let-a-held-train-entry-launch-its-own-lane	approved	0	2	core	path	conflicts and culprits: FR-1888
+let-a-product-run-its-own-development-through-the-loop	approved	0	22	gates	independent	
+let-an-attached-heavy-gate-wait-in-the-heavy-queue	approved	3	1	seats	independent	
+let-extensions-contribute-routes-and-setup	in-progress	14	1	other	independent	
+make-the-check-host-judge-each-tree-once	draft	0	5	seats	independent	
+make-the-commit-the-gate	approved	16	1	gates	independent	
+make-the-gates-agree	in-progress	6	6	gates	independent	
+make-the-loops-self-healing	draft	0	8	gates	independent	
+measure-busy-turns-against-each-accounts-capacity	approved	0	4	other	independent	
+measure-the-loop-hosts-test-database	approved	0	7	gates	independent	
+merge-an-archived-change-over-a-moved-main	approved	0	4	gates	independent	
+merge-main-into-a-conflicted-queue-entry-and-requeue-it	approved	0	3	core	path	conflicts: FR-1623
+merge-main-into-a-lane-branch-past-its-age-limit	approved	0	3	core	independent	
+merge-rehearsal-records-by-the-merged-tree	draft	0	3	bridge	path	merge driver for rehearsal records
+move-a-products-pin-to-each-stable-tag	approved	2	1	gates	independent	
+name-every-heavy-seat-holder-and-bound-its-hold	approved	6	1	seats	independent	
+name-the-failing-step-of-every-red-gate	approved	0	3	seats	independent	
+name-the-failing-tests-of-a-seat-red	approved	0	3	seats	independent	
+pack-the-operator-steps-into-tasks	approved	0	13	gates	independent	
+park-a-loop-while-its-gate-runs	approved	0	12	seats	independent	
+partition-a-full-suite-by-its-seats-cores	approved	6	1	gates	independent	
+pass-keep-going-through-the-lane-gate-entry	approved	0	2	seats	independent	
+pass-test-edits-an-approved-task-names	approved	0	6	bridge	independent	
+pin-each-loops-inputs-at-its-start	approved	3	6	other	independent	
+pin-products-to-a-stable-release-tag	approved	0	6	gates	independent	
+pipeline-the-next-train-behind-the-one-in-flight	approved	0	6	gates	independent	
+prepare-a-products-browser-tier-on-a-loop-host	approved	5	1	gates	independent	
+prepare-browser-tests-on-every-gate-host	approved	4	1	seats	independent	
+prepare-every-loop-host-clone-the-same-way	approved	0	12	gates	independent	
+protect-the-dev-machine	in-progress	4	6	seats	independent	
+prove-and-stage-a-products-main-on-the-platform	approved	6	2	gates	independent	
+prove-landings-in-measured-batches	approved	0	14	core	path	FR-454/FR-456 bisection used by FR-1969
+publish-gate-verdicts-on-the-mirror	approved	0	6	seats	independent	
+put-print-tools-on-the-check-host-and-measure-a-print	approved	0	3	seats	independent	
+queue-a-detached-lane-gate-run-instead-of-refusing-it	approved	3	2	seats	independent	
+queue-every-persons-decision-in-one-place	approved	10	2	other	independent	
+queue-heavy-runs-and-wait-on-them-by-id	approved	5	1	gates	independent	
+raise-a-consumers-pin-after-a-green-platform-main	approved	4	5	gates	independent	
+raise-lane-ends-gate-runs-and-host-faults-as-orchestrator-items	approved	0	4	seats	independent	
+read-one-prepush-verdict-per-tree-at-staging	approved	0	4	gates	independent	
+rebuild-a-package-builds-dependents-when-the-lock-moves	approved	5	0	seats	built	
+rebuild-the-gates-on-one-check-kernel	approved	0	38	gates	independent	
+reclaim-regenerable-docker-images-before-the-floor-refuses	approved	0	4	seats	independent	
+record-agent-work-in-one-event-shape	approved	12	4	seats	independent	
+record-each-gate-runs-memory-peak-and-cpu-seconds	approved	0	4	seats	independent	
+record-one-verdict-per-tree	approved	0	6	gates	independent	
+record-test-durations-with-the-host-load	approved	0	8	gates	independent	
+record-the-verdict-of-a-routed-gate-run	approved	0	2	gates	independent	
+refresh-a-queued-prepush-on-a-moved-main	approved	5	1	gates	independent	
+refresh-each-lock-within-its-requirements-weekly	approved	0	3	gates	independent	
+refuse-a-lane-precommit-of-a-tree-behind-mains-test-support	approved	0	3	seats	independent	
+refuse-a-prepush-whose-base-and-mirror-diverge	approved	2	1	gates	independent	
+refuse-cyrillic-in-commit-messages-on-every-landing-path	draft	0	5	core	path	one landing path makes this one hook
+register-every-merge-driver-in-train-and-loop-clones	approved	0	2	other	independent	
+rehearse-a-change-on-the-loop-host	approved	3	1	gates	independent	
+rehearse-a-push-deploy-in-lagrange-host	draft	0	6	other	independent	
+rehearse-in-a-scratch-mix-project	draft	0	3	gates	independent	
+rehearse-on-the-host-and-skip-a-pure-archive-move	approved	0	3	other	independent	
+rehearse-one-run-at-a-time-per-clone	draft	0	2	gates	independent	
+rehearse-only-the-changes-a-lane-edits	approved	0	2	gates	independent	
+rehearse-only-the-changes-whose-own-commits-touch-the-accounting	approved	0	4	gates	independent	
+rehearse-the-loop-through-injected-faults	approved	0	5	seats	independent	
+repair-a-shared-tree-in-one-walk-and-write-it-shared	approved	0	7	seats	independent	
+report-every-machine-in-one-shape	approved	3	3	seats	independent	
+rerun-a-tree-only-where-its-passes-are	approved	0	6	gates	independent	
+rerun-an-overload-red-only-where-load-can-change-it	approved	0	6	gates	independent	
+rerun-failed-tests-in-one-boot	approved	0	5	gates	independent	
+rerun-only-load-sensitive-steps-on-overload	approved	0	5	gates	independent	
+retire-the-injected-fault-rehearsal	draft	0	2	seats	independent	
+retry-a-run-parked-on-a-machine-fault	approved	3	5	seats	independent	
+route-each-loop-gate-to-the-seat-that-finishes-first	approved	2	2	seats	independent	
+route-every-heavy-gate-to-the-gate-host	approved	3	2	gates	independent	
+route-heavy-gates-by-their-duration-at-the-seats-load	approved	0	3	seats	independent	
+route-heavy-runs-to-every-check-host-of-the-fleet	approved	4	2	seats	independent	
+route-heavy-runs-to-the-seat-that-finishes-first	approved	8	3	seats	independent	
+route-light-reruns-and-loop-prepushes-by-their-weight	approved	7	0	seats	built	
+route-the-commit-hooks-gate-and-read-its-verdict-without-mix	approved	0	3	seats	independent	
+route-workstation-heavy-runs-to-the-check-host	approved	0	5	seats	independent	
+run-a-coders-focused-tests-on-the-gate-host	approved	0	5	seats	independent	
+run-a-prepush-step-in-the-lane-gate-on-its-touch-set	approved	0	7	gates	independent	
+run-a-products-ci-host-and-services-from-framework-tasks	approved	0	13	gates	independent	
+run-every-gate-in-one-reference-environment	approved	0	12	gates	independent	
+run-fewer-quieter-gates-within-a-budget	approved	0	13	gates	independent	
+run-lagrange-on-the-framework-preset	approved	0	7	gates	independent	
+run-loop-checks-on-a-check-host	approved	12	1	seats	independent	
+run-prepush-steps-per-changed-package	approved	0	5	gates	independent	
+run-the-cheap-stage-before-a-seat-wait	approved	3	1	gates	independent	
+run-the-gate-steps-beside-the-suites	in-progress	3	2	gates	independent	
+run-the-local-play-tests-of-a-lane-diff-in-the-lane-gate	approved	0	4	seats	independent	
+run-the-reachability-check-in-each-lane	approved	0	3	gates	independent	
+run-the-read-only-gate-steps-beside-the-writers	in-progress	2	1	gates	independent	
+run-the-read-only-gate-steps-side-by-side	in-progress	3	2	gates	independent	
+scan-changed-projects-with-sobelow-at-precommit	approved	2	3	gates	independent	
+schedule-gate-work-by-measured-cost	approved	0	16	gates	independent	
+seed-each-lane-gate-seat-from-a-warm-build-of-main	approved	0	2	seats	independent	
+seed-each-train-checkout-from-a-warm-build-of-mains-lock	approved	3	3	core	path	batch worktree seeding
+select-only-the-tests-that-use-a-config-data-file-or-support-module	approved	0	4	seats	independent	
+select-tests-by-what-they-cover	approved	0	14	gates	independent	
+send-a-products-heavy-prepush-to-a-named-seat	approved	5	4	gates	independent	
+set-the-vm-scheduler-flags-through-the-host-role	approved	0	7	gates	independent	
+settle-mechanical-stops-before-an-ask	draft	0	4	seats	independent	
+settle-one-seat-admission-against-the-built-gate-queues	approved	0	2	seats	independent	
+settle-the-bundle-route-follow-ups	draft	0	5	seats	independent	
+settle-the-lane-gate-route-follow-ups	approved	0	4	seats	independent	
+share-the-test-pass-store-across-a-hosts-seats	approved	4	0	seats	built	
+shorten-the-writer-chain-before-the-suites	approved	0	10	gates	independent	
+size-the-warm-slot-pool-from-the-host	approved	0	8	other	independent	
+slim-the-docker-tier	approved	4	27	gates	independent	
+speed-up-the-dev-loop	in-progress	20	5	gates	independent	
+spend-a-gates-wall-time-on-its-idle-cores	approved	13	1	gates	independent	
+spend-the-prepush-on-what-changed	approved	8	5	gates	independent	
+spread-turns-over-one-loops-accounts	approved	30	0	gates	built	
+stabilize-the-loop-and-main-gate	approved	17	0	gates	built	
+stage-a-main-whose-host-prepush-row-is-green	approved	2	1	gates	independent	
+start-a-heavy-gate-on-the-hosts-cores	approved	0	2	gates	independent	
+start-a-repair-run-on-a-red-main	approved	0	3	gates	independent	
+start-the-long-poles-first	draft	0	5	gates	independent	
+start-work-by-server-load-only	draft	0	5	seats	independent	
+stop-a-prepush-at-a-red-judged-step-and-print-its-error	approved	4	1	gates	independent	
+stop-a-prepush-at-its-first-cheap-red	approved	4	1	gates	independent	
+stop-a-quiet-test-lane-on-an-idle-seat-and-dump-its-stacks	draft	0	2	seats	independent	
+stop-the-route-fallbacks-a-ready-seat-does-not-need	approved	3	1	seats	independent	
+stop-unstartable-test-lanes-and-compile-each-directory-once	approved	3	2	gates	independent	
+supersede-queued-ancestors-and-lift-holds-when-their-cause-lands	approved	2	2	core	path	queue hygiene
+take-heavy-run-turns-across-a-hosts-products	approved	3	1	gates	independent	
+take-the-mirror-and-seat-from-the-estate	approved	0	10	gates	independent	
+tighten-ratchets-and-produce-derived-files	approved	4	3	gates	independent	
+turn-busy-wait-off-in-every-agent-vm	approved	4	1	seats	independent	
+unify-the-platform-command-line	approved	0	16	gates	independent	
+wait-for-a-lane-gate-seat-instead-of-refusing	approved	0	3	seats	independent	
+wake-the-orchestrator-when-local-main-is-ahead-of-the-mirror	approved	0	3	core	path	interim, until loops land
+watch-the-platform-from-a-console-app	approved	10	2	seats	independent	

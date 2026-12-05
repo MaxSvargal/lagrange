@@ -7,6 +7,8 @@ defmodule Mix.Tasks.Gatehouse.DepsAudit do
   third-party package never blocks a release. A `deps.accepted` row without a
   package and a reason fails; stale rows and an unreachable feed are
   reported.
+  Off the base, a finding on a lock row the base also holds is printed as a
+  base finding (`testing/FR-1402`).
 
       mix gatehouse.deps_audit
   """
@@ -19,13 +21,18 @@ defmodule Mix.Tasks.Gatehouse.DepsAudit do
     for line <- report.advisories ++ report.reported,
         do: Mix.shell().info([:yellow, "  reported: " <> line])
 
+    base = Map.get(report, :base, [])
+    for line <- base, do: Mix.shell().info([:yellow, "  base finding: " <> line])
+
     case report.failing do
       [] ->
         Mix.shell().info(
           "deps.audit: #{length(report.advisories)} to update when convenient, #{report.accepted} accepted"
         )
 
-        Gatehouse.Gates.reported(report.advisories ++ report.reported)
+        Gatehouse.Gates.reported(
+          report.advisories ++ report.reported ++ Enum.map(base, &("base finding: " <> &1))
+        )
 
       failing ->
         Mix.raise("deps.audit:\n" <> Enum.map_join(failing, "\n", &("  " <> &1)))

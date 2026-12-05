@@ -103,8 +103,8 @@ hold: waiting for review   # keeps the loop off the change; a commit removing it
 hold_by: person            # person | orchestrator; absent counts as the person
 ```
 
-Beside these and `created`, `guards`, `skip_specs`, `version`, `goal` and
-`metric`, any top-level key is a check finding naming the nearest known key
+Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
+`metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
 `hold_by:`; the orchestrator lifts only its own holds.

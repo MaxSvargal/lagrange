@@ -14,7 +14,6 @@ option event_sinks
 option passkey_resource
 option relying_party
 option test_database
-option urgent?
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
 test-only Lagrange.Accounts.IdentityMail.deliver_now/1
 test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1

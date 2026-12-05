@@ -178,7 +178,10 @@ defmodule Lagrange.Verification.GeneratedBaseTest do
     purge = Info.key({note, :purge})
     assert {^purge, refused} = List.keyfind(suite.__lagrange_skipped__(), purge, 0)
     assert refused =~ "a member is refused"
-    refute Enum.any?(keys(suite), &String.starts_with?(&1, purge))
+    # No access matrix pins the refusal, so the base still runs and fails naming the policy
+    # (finding 8 of the kit's verification), not a green skip.
+    assert refused =~ "pins no `refuse` for the member"
+    assert "#{purge}/generated" in keys(suite)
     assert Formatter.skipped(suite.__lagrange_skipped__()) =~ "#{purge}: a member is refused"
 
     assert Domain.run(companion(suite, note, :write), :another_tenant, %{}) == :ok

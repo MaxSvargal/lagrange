@@ -16,7 +16,16 @@ defmodule Lagrange.Loop.Accounts do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{AccountState, HostProfile, LimitHold, LoadAdmission, Sessions, TurnSlots}
+  alias Lagrange.Loop.{
+    AccountState,
+    HostProfile,
+    LaunchWindow,
+    LimitHold,
+    LoadAdmission,
+    Sessions,
+    TurnSlots
+  }
+
   alias Lagrange.Loop.Agent.Cli
 
   require Logger
@@ -115,7 +124,7 @@ defmodule Lagrange.Loop.Accounts do
   Runs `run` with `request` on an account of `opts[:pool]` under the limit
   holds of `coding-loop/FR-013`. Options: `:pool`, `:limit_wait`, `:session_resumes`
   and `:kind` (`coding-loop/FR-1884`, `coding-loop/FR-1885`),
-  `:notify` (told `{:waiting, until}`, `{:held, account, kind, until,
+  `:notify` (told `{:waiting, until}` when every account is held, `{:held, account, kind, until,
   text}`, `{:not_signed_in, name, until}` once the turn ran on another
   account, `{:none_signed_in, names, text}` when no account it may use is
   signed in, and `{:fault, text}`),
@@ -130,6 +139,9 @@ defmodule Lagrange.Loop.Accounts do
   minutes of it (`coding-loop/FR-884`); past `:load_wait` seconds (7200)
   it is told `{:ran_out, :load, ms}` and the turn answers
   `{:error, :load_wait}` (`coding-loop/FR-885`).
+  A turn whose every account is held for a usage limit starts no session
+  and never waits in the turn: it answers `{:error, {:limited, text}}` at
+  once, so its caller frees the slot (`coding-loop/FR-013`).
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
@@ -143,11 +155,56 @@ defmodule Lagrange.Loop.Accounts do
     )
   end
 
+  # coding-loop/FR-1876, coding-loop/FR-1877: a launch (`opts[:launch]`: `id`, `brief`
+  # and the optional `on_short`) is checked against the picked account's window
+  # before its turn starts. `{:go, request, record}` starts it (on sonnet when
+  # the window holds only that and the task is mechanical), `{:wait, reset}`
+  # defers it, `{:refuse, reason}` ends it. A turn with no `:launch` starts as before.
+  defp window(nil, _account, request, _opts), do: {:go, request, nil}
+
+  defp window(launch, account, request, opts) do
+    notify = opts[:notify]
+
+    case LaunchWindow.decide(
+           account.dir,
+           launch.brief,
+           DateTime.utc_now(),
+           Keyword.put(launch[:window] || [], :on_short, launch[:on_short])
+         ) do
+      {:launch, model, record} ->
+        if opts[:deferred], do: LaunchWindow.clear(launch.id)
+        {:go, with_model(request, model, launch.brief.model), record}
+
+      {:defer, reset, reason} ->
+        unless opts[:deferred] do
+          LaunchWindow.defer(account.dir, launch.id, reset, reason)
+          notify.({:deferred, account.dir, launch.id, reset, reason})
+        end
+
+        {:wait, reset}
+
+      {:refuse, reason} ->
+        {:refuse, reason}
+    end
+  end
+
+  defp with_model(request, model, model), do: request
+
+  defp with_model(request, model, _briefed),
+    do: %{request | model: put_model(request.model, model)}
+
+  defp put_model(entry, model) when is_list(entry), do: Keyword.put(entry, :model, model)
+  defp put_model(entry, model), do: Map.put(entry, :model, model)
+
   defp attempt(request, run, opts, refused \\ []) do
     candidates = opts[:pool]
     signed = Enum.filter(candidates, &signed_in?/1)
 
-    case if(signed == [], do: :signed_out, else: take(signed, opts, false, nil)) do
+    case if(signed == [], do: :signed_out, else: take(signed, opts, nil)) do
+      {:held, at} ->
+        opts[:notify].({:waiting, at})
+        {hd(candidates).dir, {:error, {:limited, held(at)}}}
+
       {:ran_out, ms} ->
         opts[:notify].({:ran_out, :turn_slot, ms})
         exit({:shutdown, 75})
@@ -160,33 +217,57 @@ defmodule Lagrange.Loop.Accounts do
         signed_out(candidates, opts)
 
       {account, slots} ->
-        result =
-          try do
-            request = resume(request, opts)
-            request = %{request | env: request.env ++ account.env}
-            request = if account.user, do: Map.put(request, :as, account.user), else: request
-            request = sessions(request, account)
+        case window(opts[:launch], account, request, opts) do
+          {:go, request, launch} ->
+            run_turn(account, slots, request, launch, run, opts, refused)
 
-            run.(request)
-            |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
-          after
+          {:wait, reset} ->
             Enum.each(slots, &File.rm/1)
-          end
+            sleep = Keyword.get(opts, :sleep, &Process.sleep/1)
+            sleep.(max(1, min(DateTime.diff(reset, DateTime.utc_now(), :millisecond), 1_000)))
+            attempt(request, run, Keyword.put(opts, :deferred, true), refused)
 
-        if result == {:error, Cli.not_signed_in()} and account.slots != nil do
-          until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
-          LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
-          AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
-          attempt(request, run, opts, refused ++ [{account.name, until}])
-        else
-          Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
-
-          if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
-
-          {account.dir, result}
+          {:refuse, reason} ->
+            Enum.each(slots, &File.rm/1)
+            {account.dir, {:error, reason}}
         end
     end
   end
+
+  defp run_turn(account, slots, request, launch, run, opts, refused) do
+    result =
+      try do
+        request = resume(request, opts)
+        request = %{request | env: request.env ++ account.env}
+        request = if account.user, do: Map.put(request, :as, account.user), else: request
+        request = sessions(request, account)
+
+        run.(request)
+        |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
+      after
+        Enum.each(slots, &File.rm/1)
+      end
+
+    if result == {:error, Cli.not_signed_in()} and account.slots != nil do
+      until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
+      LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+      AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
+      attempt(request, run, opts, refused ++ [{account.name, until}])
+    else
+      Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
+
+      if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
+
+      {account.dir, tell(result, account, launch)}
+    end
+  end
+
+  # The turn carries the account that ran it and the launch record, for the
+  # runner's `turn` record (the account's window reads them back).
+  defp tell({:ok, %{} = turn}, account, launch),
+    do: {:ok, turn |> Map.put(:account, account.dir) |> Map.put(:launch, launch)}
+
+  defp tell(result, _account, _launch), do: result
 
   # coding-loop/FR-1885, coding-loop/FR-1910 (let-any-account-continue-any-session):
   # a refused turn is called again on its session, on whichever account takes it.
@@ -243,24 +324,30 @@ defmodule Lagrange.Loop.Accounts do
   defp login(%{dir: nil}), do: "claude /login"
   defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
 
-  defp take(candidates, opts, held?, since) do
+  @doc "The text of a turn that ended because every account it may use is held until `at`."
+  @spec held(DateTime.t()) :: String.t()
+  def held(at),
+    do:
+      "every agent CLI account the turn may use is held for a usage limit until #{DateTime.to_iso8601(at)}"
+
+  defp take(candidates, opts, since) do
     holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
 
     case for({a, nil} <- holds, do: a) do
       [] ->
         if Enum.all?(candidates, &(&1.slots && LimitHold.signed_out?(&1.dir))),
           do: :signed_out,
-          else: wait(candidates, holds, opts, held?, since)
+          else: {:held, holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)}
 
       free ->
         case LoadAdmission.check(opts[:machine], opts) do
-          :ok -> take_slot(candidates, free, opts, held?, since)
-          {:wait, reason} -> load_wait(candidates, opts, held?, reason)
+          :ok -> take_slot(candidates, free, opts, since)
+          {:wait, reason} -> load_wait(candidates, opts, reason)
         end
     end
   end
 
-  defp take_slot(candidates, free, opts, held?, since) do
+  defp take_slot(candidates, free, opts, since) do
     opts = Keyword.delete(opts, :load_since)
 
     case slots(free, opts) do
@@ -272,7 +359,7 @@ defmodule Lagrange.Loop.Accounts do
           {:ran_out, waited}
         else
           Keyword.get(opts, :sleep, &Process.sleep/1).(@poll)
-          take(candidates, opts, held?, since)
+          take(candidates, opts, since)
         end
 
       taken ->
@@ -282,7 +369,7 @@ defmodule Lagrange.Loop.Accounts do
 
   # coding-loop/FR-884, coding-loop/FR-885: a turn held for load says so when the
   # wait starts and each half hour, and ends past `:load_wait` seconds.
-  defp load_wait(candidates, opts, held?, reason) do
+  defp load_wait(candidates, opts, reason) do
     at = now(opts)
     {since, told} = opts[:load_since] || {at, nil}
 
@@ -298,7 +385,7 @@ defmodule Lagrange.Loop.Accounts do
       {:load_ran_out, at - since}
     else
       Keyword.get(opts, :sleep, &Process.sleep/1).(@load_poll)
-      take(candidates, Keyword.put(opts, :load_since, {since, told}), held?, nil)
+      take(candidates, Keyword.put(opts, :load_since, {since, told}), nil)
     end
   end
 
@@ -308,17 +395,6 @@ defmodule Lagrange.Loop.Accounts do
   end
 
   defp now(opts), do: Keyword.get(opts, :clock, fn -> System.monotonic_time(:millisecond) end).()
-
-  defp wait(candidates, holds, opts, held?, since) do
-    at = holds |> Enum.map(&elem(&1, 1)) |> Enum.min(DateTime)
-    unless held?, do: opts[:notify].({:waiting, at})
-
-    Keyword.get(opts, :sleep, &Process.sleep/1).(
-      max(1, min(DateTime.diff(at, DateTime.utc_now(), :millisecond), 1_000))
-    )
-
-    take(candidates, opts, true, since)
-  end
 
   defp slots(free, opts) do
     case account_slot(free) do

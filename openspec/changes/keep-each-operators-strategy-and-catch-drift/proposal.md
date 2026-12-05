@@ -29,14 +29,14 @@ The roles:
 
 Everything below works for every operator, with or without a tool.
 
-- **`coding-loop/FR-2043`: the orchestrator is the operator's window and needs no tool.** Operator tasks reach the loop through the orchestrator. The orchestrator's cycle, digest, drift check and fleet read run the same with no tool configured. A tool's message names the tool and the operator it acts for, and is answered only within that operator's grants; what no grant covers goes to the operator.
-- **`coding-loop/FR-2044`: a strategy per operator.** A `strategy` ledger entry, written by the operator through the orchestrator (`mix lagrange.loop strategy set`) or by their tool, holds:
+- **`coding-loop/FR-2051`: the orchestrator is the operator's window and needs no tool.** Operator tasks reach the loop through the orchestrator. The orchestrator's cycle, digest, drift check and fleet read run the same with no tool configured. A tool's message names the tool and the operator it acts for, and is answered only within that operator's grants; what no grant covers goes to the operator.
+- **`coding-loop/FR-2052`: a strategy per operator.** A `strategy` ledger entry, written by the operator through the orchestrator (`mix lagrange.loop strategy set`) or by their tool, holds:
   - the goals, each with its metric, target and date;
   - the priority order of the operator's products and streams;
   - the current bets, each with its expected effect and a kill criterion.
 
   Each revision cites the figures it read. Two operators keep two strategies; a conflict between them goes to the products' owner.
-- **`coding-loop/FR-2045`: strategic tasks are directions.** The operator or their tool sends an orchestrator an inbox item of kind `direction`:
+- **`coding-loop/FR-2053`: strategic tasks are directions.** The operator or their tool sends an orchestrator an inbox item of kind `direction`:
   - a decision;
   - one line of reason;
   - a done criterion;
@@ -44,14 +44,14 @@ Everything below works for every operator, with or without a tool.
   - the metric it expects to move.
 
   The orchestrator closes it with that evidence or refuses it with a reason. A direction left unanswered for a window is a health item.
-- **`coding-loop/FR-2046`: the loop checks drift.** Each window the watch compares the work with the strategy, with no model call:
+- **`coding-loop/FR-2054`: the loop checks drift.** Each window the watch compares the work with the strategy, with no model call:
   - the share of started and runnable changes linked to no goal;
   - goals whose metric moves away from its target;
   - plan items past due.
 
   The result is in the digest, so the operator sees drift without asking. Past a threshold it opens an orchestrator item. The orchestrator first corrects its own plan; if the drift stays another window, it asks the operator. It holds drifting work only when the operator's grants allow a hold. The operator or their tool may send a direction at any step.
-- **`coding-loop/FR-2047`: one read of an operator's products.** `mix lagrange.loop fleet [--json]` returns one row per product of the operator on each loop host of the fleet file: the digest, the forecast, the health items, the drift figures, the last waste and weekly figures, and the operator's open decisions. A host that does not answer is a row saying so.
-- **`coding-loop/FR-2048`: predictions are scored.** Each direction and each bet records its predicted effect on a named metric. The weekly report shows, per author (the operator or a named tool), how often the predicted effect held and which directions the operator reverted.
+- **`coding-loop/FR-2055`: one read of an operator's products.** `mix lagrange.loop fleet [--json]` returns one row per product of the operator on each loop host of the fleet file: the digest, the forecast, the health items, the drift figures, the last waste and weekly figures, and the operator's open decisions. A host that does not answer is a row saying so.
+- **`coding-loop/FR-2056`: predictions are scored.** Each direction and each bet records its predicted effect on a named metric. The weekly report shows, per author (the operator or a named tool), how often the predicted effect held and which directions the operator reverted.
 
 ## Non-Goals
 
@@ -77,7 +77,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2043` to `coding-loop/FR-2048` (added).
+- `coding-loop`: `coding-loop/FR-2051` to `coding-loop/FR-2056` (added).
 
 ## Metric
 

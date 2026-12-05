@@ -104,6 +104,13 @@ Implement tasks from an OpenSpec change.
    - Error or blocker encountered → report and wait for guidance
    - User interrupts
 
+   **Test rung.** Before writing the test of a task, pick the highest rung of
+   the test ladder that fits (skill `lagrange-test-kit`, "The ladder"): derived
+   by the kit, else a declaration and a property, else an example table
+   (`use Lagrange.Examples, for: {Resource, :action}`) with numbers from the
+   spec, else the kit's compact case, and plain ExUnit only with the reason in
+   the file's `# protects:` or `# guards:` header. Write the rung the task names.
+
    **Task record.** When `.gatehouse.exs` sets `openspec: [tick_requires:]`,
    the `task_ledger` step refuses a tick whose task lacks those lines.
    Before ticking a task, or before ending a turn in which the loop's

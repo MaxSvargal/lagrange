@@ -76,7 +76,7 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitReadersTest do
             Enum.map(files, &Path.join(@root, &1)),
           cd: tmp,
           stderr_to_stdout: true,
-          env: [{"MIX_ENV", "prod"}]
+          env: Gatehouse.Tests.ChildEnv.env([{"MIX_ENV", "prod"}])
         )
 
       assert status == 0, output
@@ -211,14 +211,14 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.KitStandaloneTest do
         System.cmd("mix", ["test", "--color"],
           cd: @kit,
           stderr_to_stdout: true,
-          env: [
-            {"MIX_ENV", "test"},
-            {"MIX_DEPS_PATH", Path.join(@root, "deps")},
-            {"MIX_BUILD_PATH", nil},
-            {"MIX_BUILD_ROOT", nil},
-            {"MIX_TEST_PARTITION", nil},
-            {"DATABASE_URL", database_url("test_kit")}
-          ]
+          env:
+            Gatehouse.Tests.ChildEnv.env([
+              {"MIX_ENV", "test"},
+              {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+              {"MIX_BUILD_PATH", nil},
+              {"MIX_BUILD_ROOT", nil},
+              {"DATABASE_URL", database_url("test_kit")}
+            ])
         )
 
       assert status == 0, output
@@ -384,14 +384,14 @@ defmodule Lagrange.Promoted.PublishTheTestKitAsOneSurface.SecondProductTest do
     System.cmd("mix", ["test"],
       cd: @fixtures,
       stderr_to_stdout: true,
-      env: [
-        {"MIX_ENV", "test"},
-        {"MIX_DEPS_PATH", Path.join(@root, "deps")},
-        {"MIX_BUILD_PATH", nil},
-        {"MIX_BUILD_ROOT", nil},
-        {"MIX_TEST_PARTITION", nil},
-        {"DATABASE_URL", database_url()}
-      ]
+      env:
+        Gatehouse.Tests.ChildEnv.env([
+          {"MIX_ENV", "test"},
+          {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+          {"MIX_BUILD_PATH", nil},
+          {"MIX_BUILD_ROOT", nil},
+          {"DATABASE_URL", database_url()}
+        ])
     )
   end
 

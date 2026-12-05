@@ -80,14 +80,15 @@ defmodule LagrangeTestKit.NamedRunningRepoTest do
     {output, status} =
       System.cmd("elixir", ["-e", @code],
         cd: work,
-        env: [
-          {"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")},
-          {"MIX_ENV", "test"},
-          {"DATABASE_URL", url},
-          {"PROBE_CONFIG", Base.encode64(:erlang.term_to_binary(ctx.config))},
-          {"PROBE_MIGRATIONS", ctx.migrations},
-          {"PROBE_TABLE", ctx.table}
-        ],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")},
+            {"MIX_ENV", "test"},
+            {"DATABASE_URL", url},
+            {"PROBE_CONFIG", Base.encode64(:erlang.term_to_binary(ctx.config))},
+            {"PROBE_MIGRATIONS", ctx.migrations},
+            {"PROBE_TABLE", ctx.table}
+          ]),
         stderr_to_stdout: true
       )
 

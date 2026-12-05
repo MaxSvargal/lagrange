@@ -24,7 +24,7 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    lane compiles no dependency again, never a worktree made with git
    directly; one sub-agent, the model the
    settings pin for the change's blast radius. Its prompt is fields,
-   not instructions, in this order:
+   not instructions, in this order: (advisory: lane creation order of the orchestrator)
    - the skill invocation line, if the role has a skill;
    - `role` (coder for a lane), `change`, the worktree path and branch;
    - `tasks`: the task ids of this lane's batch;
@@ -32,7 +32,7 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
    - the stop rules, one line each: commit each task, stop at a stable
      point at the soft share, end with the hand-back;
    - the escalation rule: a question the files cannot answer goes into
-     the hand-back, never to a person directly;
+     the hand-back, never to a person directly; (advisory: a lane brief field, no gate reads a brief)
    - the tool list;
    - the push: the lane finishes with `mix gatehouse.lane.push`, which is
      the requested push of its branch to `server`;
@@ -42,7 +42,8 @@ runner changes nothing a reviewer reads. You never push a lane branch by hand: e
      requirement ids if it writes specs.
    The rules (git, commits, gates, text, budget, hand-back format) live
    in `lagrange-lane-protocol`; do not restate them in the prompt.
-   A requirement about a gate run goes under `specs/gates/`, one about
+   A requirement whose subject is a gate, a ratchet or ceiling row, a hook
+   or the machinery that runs them goes under `specs/gates/`, one about
    determinism or isolation under `specs/test-isolation/`, and one about
    the kit or its fixtures under `specs/test-kit/`, each with an id from
    `mix gatehouse.openspec.id_next` for that capability. The loop's
@@ -99,13 +100,13 @@ of through big integration branches):
 - A batch holds at most four lanes, each with its own green `precommit`
   and `openspec.check`. Never merge a lane that is itself an
   accumulation of other branches (hundreds of commits off main) into a
-  batch: land it alone first, or split it.
+  batch: land it alone first, or split it. (advisory: batch composition is the orchestrator's)
 - A red batch prepush is bisected at once: land the lanes the red does
   not touch, send the red lane back. Never fix reds of several lanes
-  inside one integration branch.
+  inside one integration branch. (advisory: bisecting a red batch is the orchestrator's)
 - Before any remote run (`mix gatehouse.remote`, a lane gate, a train),
   run the precommit gate and `openspec.check` locally on the same tree.
-  A one-second red never costs a twenty-minute round on the check host.
+  A one-second red never costs a twenty-minute round on the check host. (advisory: run order of the orchestrator)
 - A hotfix or integration prepush runs with keep-going, so one run names
   every red.
 

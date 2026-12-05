@@ -4,7 +4,7 @@
 
 ## 2. Fix
 
-- [ ] 2.1 Remove or rebuild the stale dependency build in the clone's prepare step; oracle: `testing/FR-1505/S1` on a scratch clone
+- [ ] 2.1 Remove or rebuild the stale dependency build in the clone's prepare step; oracle: `testing/FR-1836/S1` on a scratch clone
 
 ## 3. Gates
 

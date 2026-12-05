@@ -230,9 +230,9 @@ line and ends with the line `end`, so a killed writer is seen.
 
 Lagrange's command is `mix lagrange.land --rehearsal-set FILE` over a new
 `Ops.LoopRehearsal.rejected/2`, the list `verdict/2` builds its error from
-(`ops/lib/loop_rehearsal.ex:274`), read by both. It takes `--scope all`, as
-the prepush list does (`ops/lib/gates.ex:981`). `pending/2`
-(`ops/lib/loop_rehearsal.ex:148`) is not that set: it adds every open change
+(`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:274`), read by both. It takes `--scope all`, as
+the prepush list does (`lagrange@c5bd47342e:ops/lib/gates.ex:981`). `pending/2`
+(`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:148`) is not that set: it adds every open change
 with no record or a stale one, whatever the diff touches.
 
 - Approved changes: their approval commits touch their directories, so the

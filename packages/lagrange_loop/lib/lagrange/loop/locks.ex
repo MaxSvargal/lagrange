@@ -4,8 +4,10 @@ defmodule Lagrange.Loop.Locks do
   `verification/FR-1025`): `shape:<Module>` for each resource listed
   `modified` or `removed`, `migration` when any resource is listed
   `added`, `modified` or `removed`, and `exclusive` for a change whose
-  metadata reads `exclusive: true`. Two lock sets conflict on a shared
-  lock, and `exclusive` conflicts with any live loop.
+  metadata reads `exclusive: true`. A lane's claim adds `path:` and `req:`
+  locks derived from the change (`coding-loop/FR-402`). Two lock sets
+  conflict on a shared lock, two `path:` locks when one path is a prefix
+  of the other, and `exclusive` with any live loop.
   """
   @moduledoc tier: :internal
 
@@ -70,6 +72,7 @@ defmodule Lagrange.Loop.Locks do
         "exclusive" in theirs -> {"exclusive", holder}
         "exclusive" in locks -> {"exclusive", holder}
         lock = Enum.find(locks, &(&1 in theirs)) -> {lock, holder}
+        overlap = overlap(locks, theirs) -> {overlap, holder}
         true -> nil
       end
     end)
@@ -86,9 +89,114 @@ defmodule Lagrange.Loop.Locks do
     end)
   end
 
+  @doc """
+  The claim of `change` under `root` (`coding-loop/FR-402`): its contract's
+  locks, a `path:` lock
+  for each path its open tasks name, a `path:` lock for the tree of each
+  contract app of an open task that names none, and a `req:` lock for each
+  requirement its spec deltas modify, remove or rename. Added
+  requirements are not claimed: `id_next` reserves them. A file whose
+  `git check-attr merge` is `union` gets no `path:` lock: two branches
+  that append to it merge without a conflict (`coding-loop/FR-2050`).
+  """
+  @spec claim(Path.t(), String.t()) :: [lock()]
+  def claim(root, change) do
+    tasks = Lagrange.Loop.Tasks.open(root, change)
+
+    named =
+      for task <- tasks,
+          path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
+          uniq: true,
+          do: String.trim_trailing(path, "/")
+
+    paths = for path <- named -- union(root, named), do: "path:" <> path
+
+    Enum.uniq(paths ++ requirements(root, change) ++ contract_locks(root, change))
+  end
+
+  # The regular files among `paths` whose `merge` attribute is `union`, read
+  # with one `git check-attr` call; a directory, a missing file or a failed
+  # call keeps its lock.
+  defp union(root, paths) do
+    files =
+      Enum.filter(paths, fn path ->
+        Path.type(path) == :relative and ".." not in Path.split(path) and
+          File.regular?(Path.join(root, path))
+      end)
+
+    with [_ | _] <- files,
+         {:ok, out} <-
+           Lagrange.Loop.Git.run(root, ["check-attr", "-z", "merge", "--" | files], trim: false) do
+      for [path, "merge", "union"] <- out |> String.split("\0") |> Enum.chunk_every(3),
+          do: path
+    else
+      _ -> []
+    end
+  end
+
+  defp contract_locks(root, change) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    dir = Path.join(["openspec", "changes", change])
+    exclusive = Gatehouse.OpenSpec.Metadata.text(metadata(Path.join(root, dir)), "exclusive")
+    of(contract_keys(root, dir, settings), exclusive == "true")
+  end
+
+  defp metadata(dir) do
+    with {:ok, text} <- File.read(Path.join(dir, ".openspec.yaml")),
+         {:ok, metadata} <- Gatehouse.OpenSpec.Metadata.parse(text) do
+      metadata
+    else
+      _ -> %{}
+    end
+  end
+
+  defp written(task), do: Enum.filter(task.paths, &String.contains?(&1, "/"))
+
+  defp app_trees(root, apps) do
+    for app <- apps,
+        tree <- ["packages/#{app}", "apps/#{app}"],
+        File.dir?(Path.join(root, tree)),
+        do: tree
+  end
+
+  @claimed ~r/^## (?:MODIFIED|REMOVED|RENAMED) Requirements/
+
+  defp requirements(root, change) do
+    for spec <-
+          Path.wildcard(
+            Path.join([root, "openspec", "changes", change, "specs", "**", "spec.md"])
+          ),
+        section <- spec |> File.read!() |> String.split(~r/^(?=## )/m),
+        Regex.match?(@claimed, section),
+        [_, id] <- Regex.scan(~r/`([a-z0-9-]+\/FR-\d+)`/, section),
+        uniq: true,
+        do: "req:" <> id
+  end
+
+  defp overlap(locks, theirs) do
+    Enum.find_value(locks, fn
+      "path:" <> mine ->
+        Enum.find_value(theirs, fn
+          "path:" <> other ->
+            if prefix?(mine, other) or prefix?(other, mine),
+              do: "path:#{mine} overlaps path:#{other}"
+
+          _lock ->
+            nil
+        end)
+
+      _lock ->
+        nil
+    end)
+  end
+
+  defp prefix?(path, of), do: String.starts_with?(path, of <> "/")
+
   @doc "How `status` names a lock."
   @spec describe(lock()) :: String.t()
   def describe("shape:" <> mod), do: "the shape lock of #{mod}"
   def describe("migration"), do: "the migration lock"
   def describe("exclusive"), do: "an exclusive run"
+  def describe("path:" <> path), do: "the path lock of #{path}"
+  def describe("req:" <> id), do: "the requirement lock of #{id}"
 end

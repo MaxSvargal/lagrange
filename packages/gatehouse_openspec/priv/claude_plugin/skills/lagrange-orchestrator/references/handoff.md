@@ -61,7 +61,7 @@ may have acted since:
   not retry the same act with the old `rev`, and do not undo the other
   person's act.
 - `already decided by NAME at TIME`: the item is closed. Read the brief
-  again and move on; never decide it a second time.
+  again and move on; never decide it a second time. (advisory: the loop store refuses a second decision, the brief is read again by hand)
 
 ## After a compaction
 
@@ -94,7 +94,7 @@ instruction, or when the operator asks for a fresh session:
 3. Hand off. In the desktop app, use the session hand-off tool with the
    command of the `resume:` line as the new session's prompt. Elsewhere,
    end the turn with the `resume:` line as its last line, nothing after it. Never end a
-   hand-off with a question.
+   hand-off with a question. (advisory: hand-off text is reply text, no gate reads it)
 
 A hand-off takes no lock and changes nothing for another person's
 client; the next session's brief shows the same `state-hash:` if nothing

@@ -52,6 +52,19 @@ defmodule Lagrange.Resource.Invariants.Check do
     Process.delete(@only)
   end
 
+  @strict {__MODULE__, :strict}
+
+  # The contract property holds every invariant, whatever it enforces (`verification/FR-1248`):
+  # a broken row raises, which rolls the action back, unless the tenant switched the check off.
+  @doc false
+  @spec strict((-> result)) :: result when result: term()
+  def strict(fun) do
+    Process.put(@strict, true)
+    fun.()
+  after
+    Process.delete(@strict)
+  end
+
   defp checked?(name) do
     case Process.get(@only) do
       nil -> true
@@ -76,7 +89,22 @@ defmodule Lagrange.Resource.Invariants.Check do
     end
   end
 
-  defp enforced({:ok, [_ | _]}, :refuse, invariant), do: {:error, refusal(invariant)}
+  defp enforced({:ok, [_ | _]} = broken, enforcement, invariant) do
+    cond do
+      Process.get(@strict) ->
+        raise Lagrange.Verification.Violated,
+          subject: inspect(invariant.resource),
+          check: :invariant,
+          function: Atom.to_string(invariant.name)
+
+      enforcement == :refuse ->
+        {:error, refusal(invariant)}
+
+      true ->
+        broken
+    end
+  end
+
   defp enforced(broken, _enforcement, _invariant), do: broken
 
   defp refusal(invariant) do

@@ -1,8 +1,8 @@
 if Mix.env() == :test do
   defmodule Lagrange.Examples.Given do
     @moduledoc """
-    Builds an example's state: a fresh tenant, the run scope for the
-    example's actor kind, and each `given` record seeded in that tenant with
+    Builds an example's state: a fresh tenant of the product module, the run
+    scope for the example's actor kind, and each `given` record seeded in that tenant with
     its required `belongs_to` parents. A record is `{Resource, attrs}`, a
     named state of the resource (`:state`, `{Resource, :state}` or
     `{Resource, :state, attrs}`), its identity attributes unique to the
@@ -11,35 +11,38 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Info, Product}
+    alias Lagrange.Examples.{Generator, Info, Product}
     alias Lagrange.Resource.Verification
 
-    @doc false
-    @spec build(module(), atom()) :: map()
-    def build(companion, name) do
-      example = Info.example(companion, name)
+    @place {__MODULE__, :seed_place}
 
-      seeded(
-        example.values,
-        Product.impl(companion),
-        default_resource(companion),
-        base(example.actor, Product.impl(companion))
-      )
+    @doc false
+    @spec build(module(), atom() | map()) :: map()
+    def build(companion, name) when is_atom(name),
+      do: build(companion, Info.example(companion, name))
+
+    def build(companion, example) do
+      product = Info.product(companion)
+      built = scoped(example, product)
+      seed_given(Map.get(example.values, :given, []), built, default_resource(companion), product)
     end
 
-    @doc """
-    `values`' `given` records seeded in `built`'s tenant; `built` is a
-    `base/3` of the actor kind and tenant state the example runs as.
-    """
-    @spec seeded(map(), module(), module() | nil, map()) :: map()
-    def seeded(values, product, default, built) do
-      tenant = built.tenant
+    # A row's own `scope:` is the tags a test case would hold (`testing/FR-1269`).
+    defp scoped(%{values: %{scope: tags}}, product) do
+      %{tenant: tenant, actor: actor, scope: scope} =
+        LagrangeTestKit.Scope.context(Map.new(tags), Product.impl(product))
 
-      values
-      |> Map.get(:given, [])
-      |> Enum.reduce(built, fn {given, entry}, built ->
+      %{tenant: tenant, actor: actor, scope: scope}
+    end
+
+    defp scoped(example, product), do: base(example.actor, product)
+
+    @doc "`built` with each `given` record seeded in its tenant, by name."
+    @spec seed_given(keyword(), map(), module() | nil, module() | nil) :: map()
+    def seed_given(given, built, default, product \\ nil) do
+      Enum.reduce(given, built, fn {name, entry}, built ->
         {resource, attributes} = record(entry, default)
-        Map.put(built, given, seed(resource, reference(attributes, built), tenant, product))
+        Map.put(built, name, seed(resource, reference(attributes, built), built.tenant, product))
       end)
     end
 
@@ -108,47 +111,179 @@ if Mix.env() == :test do
     defp reference(value, _built), do: value
 
     @doc """
-    A fresh tenant of `product`, put into `state` when one is given, and the
-    actor of `kind` with the scope it runs in (`verification/FR-1233`).
+    A fresh tenant of the product, and the actor of `kind` with the scope it
+    runs in (`verification/FR-1233`).
     """
-    @spec base(atom(), module(), atom() | nil) :: map()
-    def base(kind, product \\ Product.impl(), state \\ nil) do
-      tenant = Product.tenant(product)
-      tenant = if state, do: Product.tenant_state(product, tenant, state), else: tenant
-      {actor, scope} = Product.actor(product, kind, tenant)
+    @spec base(atom(), module() | nil) :: map()
+    def base(kind, product \\ nil) do
+      product = Product.impl(product)
+      tenant = product.tenant([])
+      {actor, scope} = actor(kind, tenant, product)
       %{tenant: tenant, scope: scope, actor: actor}
     end
 
-    @doc false
-    @spec actor(atom(), struct(), module()) :: {term(), term()}
-    def actor(kind, tenant, product \\ Product.impl()), do: Product.actor(product, kind, tenant)
+    @doc """
+    The actor of `kind` in `tenant` and its scope: `:member` is the product's
+    member kind, `:anonymous` no actor, and `:other_tenant` an actor of
+    another fresh tenant of the kind its policies bind to a tenant
+    (`verification/FR-9117`).
+    """
+    @spec actor(atom(), term(), module() | nil) :: {term(), term()}
+    def actor(kind, tenant, product \\ nil) do
+      product = Product.impl(product)
+
+      case kind do
+        :other_tenant ->
+          other = product.tenant([])
+          {other_actor(product, other), other}
+
+        kind ->
+          {Product.actor!(product, kind, tenant), tenant}
+      end
+      |> then(fn {actor, tenant} -> {actor, Product.scope(product, tenant, actor)} end)
+    end
+
+    # The bound kind is a kind of `actor_kinds/0`, built as itself: a kind the
+    # product names `:member` is not its member kind.
+    defp other_actor(product, other) do
+      case Product.bound_kind(product) do
+        nil -> Product.actor!(product, :member, other)
+        kind -> Product.kind_actor!(product, kind, other)
+      end
+    end
 
     @doc """
     Seeds `resource` with `attributes`, its tenant key and required parents
-    filled, its identity attributes and each `:unique` value unique, and its
-    other unset attributes at their default or nil.
+    filled and each `:unique` value unique, through the first builder that
+    applies (`verification/FR-9112`): the product's `seed/3` for a resource
+    its `seeds/0` lists, else the configured generator of the resource, else
+    `Ash.Generator`'s seed, with the identity attributes unique and the other
+    unset attributes at their default or nil. Raises when the row does not
+    hold an attribute it was given.
     """
-    @spec seed(module(), map(), struct(), module()) :: struct()
-    def seed(resource, attributes, tenant, product \\ Product.impl()) do
-      attributes =
+    @spec seed(module(), map(), struct(), module() | nil) :: struct()
+    def seed(resource, attributes, tenant, product \\ nil) do
+      product = product || Product.configured()
+      own = own(resource, attributes)
+
+      filled =
         resource
         |> tenant_keys()
         |> Enum.reduce(attributes, &Map.put_new(&2, &1, tenant.id))
         |> parents(resource, tenant, product)
-        |> defaults(resource)
 
-      {resource, attributes}
-      |> Ash.Generator.seed_generator()
+      {row, builder} =
+        with false <- resource in Product.listed(product, :seeds),
+             nil <- generated(resource, own, tenant) do
+          row =
+            {resource, filled |> defaults(resource) |> uniques() |> Generator.unset(resource)}
+            |> Ash.Generator.seed_generator()
+            |> StreamData.seeded(draw_seed(resource, attributes))
+            |> Enum.at(0)
+            |> Ash.Generator.generate()
+
+          {row, "Ash.Generator"}
+        else
+          true -> {product.seed(resource, uniques(filled), tenant), "#{inspect(product)}.seed/3"}
+          {row, builder} -> {row, builder}
+        end
+
+      held!(row, own, resource, builder)
+    end
+
+    # One draw for a resource, the attributes a row names and the place of the row among the
+    # process's seeds, on every run: a test is a process, so its rows come out the same each run
+    # and two rows of one resource in it differ (an identity the row leaves unset stays free).
+    defp draw_seed(resource, attributes) do
+      place = Process.get(@place, 0)
+      Process.put(@place, place + 1)
+      :erlang.phash2({resource, attributes |> Map.keys() |> Enum.sort(), place})
+    end
+
+    # The attributes the example itself sets: what each builder must keep.
+    defp own(resource, attributes) do
+      for {name, value} <- attributes,
+          value != :unique,
+          attribute = Ash.Resource.Info.attribute(resource, name),
+          into: %{},
+          do: {attribute, value}
+    end
+
+    defp held!(row, own, resource, builder) do
+      changed =
+        for {attribute, value} <- own,
+            {:ok, cast} <- [Ash.Type.cast_input(attribute.type, value, attribute.constraints)],
+            not Ash.Type.equal?(attribute.type, cast, Map.get(row, attribute.name)),
+            do:
+              "#{inspect(attribute.name)} #{inspect(Map.get(row, attribute.name))}, given #{inspect(value)}"
+
+      if changed == [],
+        do: row,
+        else:
+          raise(
+            ArgumentError,
+            "#{builder} built #{inspect(resource)} with " <>
+              Enum.join(changed, "; ") <> ": a builder keeps each attribute it is given"
+          )
+    end
+
+    defp uniques(attributes) do
+      Map.new(attributes, fn
+        {name, :unique} -> {name, unique(name)}
+        other -> other
+      end)
+    end
+
+    # A row from the configured generator of `resource`, nil with none.
+    defp generated(resource, own, tenant) do
+      with {module, fun} <- generator(resource),
+           {:ok, scope} <- Lagrange.Scope.for_tenant(tenant),
+           opts =
+             [scope: scope] ++ Enum.map(own, fn {attribute, value} -> {attribute.name, value} end),
+           %{} = row <- row(apply(module, fun, [opts]), resource, own) do
+        {row, "#{inspect(module)}.#{fun}/1"}
+      else
+        _ -> nil
+      end
+    end
+
+    defp row(%{__struct__: resource} = row, resource, _own), do: row
+
+    defp row(%StreamData{} = generator, resource, own) do
+      generator
+      |> StreamData.seeded(
+        draw_seed(resource, Map.new(own, fn {attribute, _} -> {attribute.name, nil} end))
+      )
+      |> Enum.at(0)
       |> Ash.Generator.generate()
     end
 
+    defp row(_other, _resource, _own), do: nil
+
+    @doc """
+    The names of `resource`'s database check constraints no builder answers:
+    none when it has none, or when the product's `seeds/0` lists it or a
+    configured generator builds it (`verification/FR-9112`).
+    """
+    @spec unbuilt_checks(module(), module() | nil) :: [String.t()]
+    def unbuilt_checks(resource, product) do
+      checks =
+        if Ash.DataLayer.data_layer(resource) == AshPostgres.DataLayer,
+          do: Enum.map(AshPostgres.DataLayer.Info.check_constraints(resource), & &1.name),
+          else: []
+
+      if checks == [] or resource in Product.listed(product, :seeds) or generator(resource),
+        do: [],
+        else: checks
+    end
+
     @doc false
-    @spec references(module(), struct(), module()) :: map()
-    def references(resource, tenant, product \\ Product.impl()) do
+    @spec references(module(), struct()) :: map()
+    def references(resource, tenant) do
       resource
       |> tenant_keys()
       |> Map.new(&{&1, tenant.id})
-      |> parents(resource, tenant, product)
+      |> parents(resource, tenant, Product.configured())
     end
 
     defp defaults(attributes, resource) do
@@ -162,16 +297,21 @@ if Mix.env() == :test do
         name = attribute.name
 
         case Map.fetch(attributes, name) do
-          {:ok, :unique} -> Map.put(attributes, name, unique(name))
+          {:ok, :unique} -> Map.put(attributes, name, unique(name, attribute))
           {:ok, _value} -> attributes
           :error -> default(attributes, attribute, MapSet.member?(identities, name))
         end
       end)
     end
 
-    defp default(attributes, %{name: name, type: type}, true)
+    defp default(attributes, %{name: name, type: type} = attribute, true)
          when type in [Ash.Type.String, Ash.Type.CiString],
-         do: Map.put(attributes, name, unique(name))
+         do: Map.put(attributes, name, unique(name, attribute))
+
+    # A boolean in an identity holds one value twice at most: a draw gives the same one to two
+    # rows, so the row takes the attribute's default, else false.
+    defp default(attributes, %{name: name, type: Ash.Type.Boolean, default: default}, true),
+      do: Map.put(attributes, name, if(is_nil(default), do: false, else: value(default)))
 
     defp default(attributes, _attribute, true), do: attributes
 
@@ -187,8 +327,72 @@ if Mix.env() == :test do
     defp value({module, fun, args}), do: apply(module, fun, args)
     defp value(value), do: value
 
-    defp unique(name),
-      do: "#{String.replace(to_string(name), "_", "-")}-#{System.unique_integer([:positive])}"
+    @doc false
+    @spec unique(atom() | String.t(), map() | nil) :: String.t()
+    def unique(name, attribute \\ nil)
+
+    def unique(name, %{type: type, constraints: constraints})
+        when type in [Ash.Type.String, Ash.Type.CiString] do
+      constraints = constraints || []
+
+      if Keyword.has_key?(constraints, :match),
+        do: unique(name, nil),
+        else: drawn(name, type, constraints)
+    end
+
+    def unique(name, _attribute),
+      do: "#{String.replace(to_string(name), "_", "-")}-#{unique_suffix()}"
+
+    # A string identity value of a seeded row: a body drawn from the process's seed, of a length
+    # and alphabet that vary with it, then the unique suffix. A value the constraints refuse or
+    # change takes the name's shape.
+    @body_length 24
+
+    defp drawn(name, type, constraints) do
+      suffix = Integer.to_string(unique_suffix())
+
+      room =
+        min(@body_length, (constraints[:max_length] || @body_length) - String.length(suffix))
+
+      body = if room > 0, do: body(room, constraints), else: ""
+      value = body <> suffix
+
+      case Ash.Type.apply_constraints(type, value, constraints) do
+        {:ok, kept} -> if to_string(kept) == value, do: value, else: named(name, suffix)
+        _refused -> named(name, suffix)
+      end
+    end
+
+    defp body(room, constraints) do
+      seed = :rand.uniform(4_294_967_295)
+      size = :rand.uniform(room + 1) - 1
+
+      body =
+        [:printable, :alphanumeric, :ascii]
+        |> Enum.map(&StreamData.string(&1, max_length: room))
+        |> StreamData.one_of()
+        |> StreamData.resize(size)
+        |> StreamData.seeded(seed)
+        |> Enum.at(0)
+
+      if Keyword.get(constraints, :trim?, true), do: String.trim(body), else: body
+    end
+
+    defp named(name, suffix), do: "#{String.replace(to_string(name), "_", "-")}-#{suffix}"
+
+    # A unique identity value comes from the process's seed: ExUnit seeds each test's `:rand` from
+    # the run seed and the test's name, so one seed draws the same values on every run. The first
+    # draw of a process picks a nine-digit base; later draws count up from it, so a process never
+    # draws one value twice, and two tests collide only when their bases lie within their counts.
+    @unique {__MODULE__, :unique}
+
+    @doc false
+    @spec unique_suffix() :: pos_integer()
+    def unique_suffix do
+      {base, count} = Process.get(@unique) || {100_000_000 + :rand.uniform(800_000_000), 0}
+      Process.put(@unique, {base, count + 1})
+      base + count
+    end
 
     @doc false
     @spec tenant_keys(module()) :: [atom()]
@@ -223,18 +427,11 @@ if Mix.env() == :test do
           {nil, attributes} ->
             Map.put_new_lazy(attributes, relationship.source_attribute, fn ->
               relationship.destination
-              |> parent(tenant, product)
+              |> seed(%{}, tenant, product)
               |> Map.fetch!(relationship.destination_attribute)
             end)
         end
       end)
-    end
-
-    defp parent(resource, tenant, product) do
-      case generator(resource) do
-        {module, fun} -> apply(module, fun, [[scope: Product.scope(product, tenant, nil)]])
-        nil -> seed(resource, %{}, tenant, product)
-      end
     end
 
     defp generator(resource) do

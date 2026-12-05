@@ -342,15 +342,24 @@ Each entry SHALL have a doc and an example test. The examples SHALL run
 async in the package's own suite, from the package alone, and SHALL name
 no product module.
 
+The check SHALL read the hygiene rules from the rule set the project's gate
+configuration names, every rule of it, and from no other source.
+
+A hygiene rule SHALL be on the surface when its replacement names an entry
+(a tag with a value names it by the tag's name) or when an entry lists the
+rule among those it replaces. A rule that declares itself not kit-facing
+SHALL be exempt.
+
 The `package_surface` step SHALL fail on:
 - an entry without a doc or an example;
-- a hygiene rule whose replacement names no entry;
+- a hygiene rule that is neither on the surface nor declared not
+  kit-facing;
 - a line a diff adds to a product test that calls a kit module that is not
   on the surface.
 
 #### Scenario: the surface lists each entry with its practice and example {#testing/FR-055/S1}
 - **WHEN** the kit's surface is listed
-- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/2`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces and an example path that exists
+- **THEN** it holds the data case, the conn case, `with_config/2`, `with_env/1`, the clock's `freeze/1` and `advance/1`, `assert_event/2` and `refute_event/2`, `stub_port/2` and `expect_port/3`, `seed!/3`, the quarantine tag and `start/1`, each with a practice anchor, the hygiene rules it replaces and an example path that exists
 
 #### Scenario: an undocumented entry fails {#testing/FR-055/S2}
 - **GIVEN** a surface entry whose function has no doc, and another whose example file is missing
@@ -370,6 +379,21 @@ The `package_surface` step SHALL fail on:
 - **GIVEN** a diff that adds a call to an internal kit module to a test under `apps/axonn/test`
 - **WHEN** the `package_surface` step runs
 - **THEN** it fails naming the file, the line and the surface entry to use
+
+#### Scenario: the check reads the configured rule set, every rule of it {#testing/FR-055/S6}
+- **GIVEN** a project whose gate configuration names a rule set of three rules, one with a replacement written as a sigil, and another file in a package `lib` tree with the same base name and no rules
+- **WHEN** the `package_surface` step runs with a surface that names none of the three
+- **THEN** it fails naming all three rules, and names the configured rule set as their source
+
+#### Scenario: an entry that replaces a rule puts it on the surface {#testing/FR-055/S7}
+- **GIVEN** a rule whose replacement is prose naming no entry, and a surface entry that lists the rule among those it replaces
+- **WHEN** the `package_surface` step runs
+- **THEN** the rule passes, and the same rule fails once the entry no longer lists it
+
+#### Scenario: a valued tag and a rule that is not kit-facing pass {#testing/FR-055/S8}
+- **GIVEN** a rule whose replacement is `@tag tmp_dir: <value>` with a `tmp_dir` tag on the surface that replaces no rule, and a rule declared not kit-facing whose replacement names no entry
+- **WHEN** the `package_surface` step runs
+- **THEN** both pass, and the second fails once its declaration is removed
 
 ### Requirement: `testing/FR-056` — a product reaches the kit through the readers its runtime already has, and a `:prod` build carries none of it
 
@@ -529,7 +553,7 @@ the app still has. It SHALL NOT change a test file.
 
 #### Scenario: rows are seeded, not created by action {#testing/FR-058/S2}
 - **WHEN** the tests the entity, view, list, record-page and operation generators write are read
-- **THEN** each row they set up comes from `seed!/2`, and none calls a create action to set up state
+- **THEN** each row they set up comes from `seed!/3`, and none calls a create action to set up state
 
 #### Scenario: generated code reads time through the reader {#testing/FR-058/S3}
 - **WHEN** the code the generators write and `LagrangeApp.Probe` are searched for direct wall-clock reads
@@ -858,6 +882,17 @@ a test that has finished as running.
 - **WHEN** the run stops
 - **THEN** it names the hanging test and not the finished one
 
+### Requirement: `testing/FR-1537` - every name a surface row replaces is a hygiene rule
+
+The `package_surface` step SHALL fail on a name in a surface row's
+`replaces:` that is not the name of a rule of the configured hygiene rule
+set, naming the entry and the name.
+
+#### Scenario: a replaced name that is no rule fails {#testing/FR-1537/S1}
+- **GIVEN** a rule set with the rule `sleep`, and a surface row whose `replaces:` holds `:sleep` and `:naps`
+- **WHEN** the `package_surface` step runs
+- **THEN** it fails naming the row's entry and `naps`, and passes once `:naps` is removed
+
 ### Requirement: `testing/FR-1581` - a suite that starts ExUnit itself gets the kit's object store
 
 The test kit SHALL offer, on its public surface (`testing/FR-055`), one function that gives a suite
@@ -885,3 +920,189 @@ function SHALL say why once, and it SHALL NOT raise.
 - **GIVEN** an admin endpoint that refuses connections
 - **WHEN** the variables are made
 - **THEN** they name the shared bucket, one line says why, and nothing is to be removed after the suite
+
+### Requirement: `testing/FR-1566` - the plugin teaches an agent the test kit
+
+The gatehouse plugin SHALL ship a skill `lagrange-test-kit` under
+`priv/claude_plugin/skills/`. Its description SHALL name the phrases "write
+a test", "derived suite" and "replace a hand test". Its body SHALL hold one
+section for each of: the declarations the derived suites read, each derived
+suite and what it proves, the helpers, the locks and ceilings, replacing a
+hand test by a derived key, and running the derived suites focused. It SHALL
+point at the usage rules of each kit package for a rule's full text instead
+of restating it, SHALL stay under 300 lines, in English, and SHALL name no
+path of one repository. Every module it names SHALL be defined in a
+package's `lib/` or `test_kit/`.
+
+#### Scenario: the skill ships with its six sections {#testing/FR-1566/S1}
+- **GIVEN** the plugin's skills directory
+- **WHEN** the skill checks run over `lagrange-test-kit`
+- **THEN** its frontmatter names it and the three phrases, each of the six section headings is present and each section names at least one `usage-rules` file, it is under 300 lines, holds no Cyrillic, and every module it names is defined in a package
+
+#### Scenario: a module the kits do not define fails {#testing/FR-1566/S2}
+- **GIVEN** a copy of the skill that names `Lagrange.Examples.Nowhere`
+- **WHEN** the skill checks run over the copy
+- **THEN** they fail naming `lagrange-test-kit` and `Lagrange.Examples.Nowhere`
+
+### Requirement: `testing/FR-1567` - every public kit function is named in a usage rule
+
+A `source_rules` rule `kit_usage_rules` SHALL read each kit's public
+functions: the `fun` and `macro` lines of every `packages/*/test_kit.snapshot`,
+and those lines of `packages/lagrange_test_kit/api.snapshot` whose module is
+in `LagrangeTestKit.surface/0` or has `tier: :public`. Each SHALL be named
+in a `usage-rules.md` or a file under `usage-rules/` of its own package: as
+`Module.function`, as the module's last segment and the function, or as the
+function in a rule line that names the module. A function not named SHALL
+be a finding naming the package, the module, the function and arity, and the
+usage-rules file to name it in. A function of a module of `tier: :internal`
+SHALL NOT be read.
+
+#### Scenario: a new public function with no rule is named {#testing/FR-1567/S1}
+- **GIVEN** a fixture package whose `test_kit.snapshot` lists `fun Kit.Probe.check/1` and whose usage rules name no `check`
+- **WHEN** the rule runs
+- **THEN** one finding names the package, `Kit.Probe.check/1` and the package's `usage-rules.md`
+
+#### Scenario: a function named by its last segment passes {#testing/FR-1567/S2}
+- **GIVEN** the same package whose usage rules hold "`Probe.check/1` checks one row"
+- **WHEN** the rule runs
+- **THEN** there is no finding
+
+#### Scenario: an internal module is not read {#testing/FR-1567/S3}
+- **GIVEN** `packages/lagrange_test_kit/api.snapshot` lines of a module outside `LagrangeTestKit.surface/0` whose moduledoc is `tier: :internal`
+- **WHEN** the rule runs
+- **THEN** none of its functions is a finding
+
+### Requirement: `testing/FR-1619` - a test uses the kit cases directly, configured in `config/test.exs`
+
+`use LagrangeTestKit.DataCase` and `use LagrangeTestKit.ConnCase` SHALL read the case options `repo:`, `endpoint:`, `keep_tables:`, `prepare:`, `bind:`, `context:`, `scope:`, `imports:`, `import:` (modules each test module imports) and `use:` (modules or `{module, argument}` pairs each test module uses) from `config :lagrange_test_kit, LagrangeTestKit.DataCase` and, for the conn case, from that key and `config :lagrange_test_kit, LagrangeTestKit.ConnCase`, with `Application.compile_env/3`. An option given to `use` SHALL win over the same config key. A config key the case does not know SHALL fail the compile with an error naming the key and the known keys. A product SHALL NOT need a case module of its own; one that keeps it SHALL behave as before.
+
+#### Scenario: a test module on the kit case with config only {#testing/FR-1619/S1}
+- **GIVEN** a fixture app whose `config/test.exs` names `repo:`, `keep_tables:` and `import: [Ecto.Query]` under `LagrangeTestKit.DataCase`, and a test module that says only `use LagrangeTestKit.DataCase`
+- **WHEN** the test writes a row and calls `from/2`
+- **THEN** the row is in the test's sandbox and gone after it, `from/2` compiles without a qualified call, and no case module of the app exists
+
+#### Scenario: a `use` option wins over the config {#testing/FR-1619/S2}
+- **GIVEN** the config of S1 and a second test module with `use LagrangeTestKit.DataCase, repo: nil`
+- **WHEN** both run
+- **THEN** the second opens only the owner record and takes no sandbox, and the first is unchanged
+
+#### Scenario: an unknown key fails the compile {#testing/FR-1619/S3}
+- **GIVEN** a config naming `repos:` under `LagrangeTestKit.ConnCase`
+- **WHEN** a test module using the conn case compiles
+- **THEN** it fails with an error naming `repos:` and the known keys
+
+### Requirement: `testing/FR-1620` - one `LagrangeTestKit.start()` does the generic setup
+
+`LagrangeTestKit.start/0` SHALL call `start/1` with the options of `config :lagrange_test_kit, LagrangeTestKit`. `start/1` SHALL, before anything runs git, remove `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`, `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_COMMON_DIR` and `GIT_PREFIX` from the test VM's environment. It SHALL set ExUnit's `max_cases` to the first repo's `pool_size` when the command line gives no `--max-cases`. It SHALL start the shares of `test/shares.exs` when that file exists and `shares:` is not given. It SHALL make the Mox mock of every port of `config :lagrange_test_kit, ports:` before the first test runs. Every step `start/1` does today SHALL stay.
+
+#### Scenario: a one-line helper {#testing/FR-1620/S1}
+- **GIVEN** a fixture app whose `test/test_helper.exs` holds only `LagrangeTestKit.start()`, with `repos:`, `exunit: [exclude: [:browser]]` and `ports: [mailer: Fixture.Mailer]` in its config, and `GIT_DIR` set in the shell that runs `mix test`
+- **WHEN** a test reads `System.get_env("GIT_DIR")`, `ExUnit.configuration()` and the mock of `:mailer`
+- **THEN** `GIT_DIR` is unset, `:browser` is excluded, `max_cases` equals the repo's `pool_size`, and the mock exists before the test's first `expect_port/3`
+
+#### Scenario: the command line wins over the pool size {#testing/FR-1620/S2}
+- **GIVEN** the helper of S1
+- **WHEN** `mix test --max-cases 1` runs
+- **THEN** `max_cases` is 1
+
+#### Scenario: no config, no change {#testing/FR-1620/S3}
+- **GIVEN** a helper that calls `LagrangeTestKit.start(repos: [Fixture.Repo])` and no `config :lagrange_test_kit, LagrangeTestKit`
+- **WHEN** the suite starts
+- **THEN** its ExUnit options equal those of `start/1` before this change, except `max_cases` and the removed `GIT_*` variables
+
+### Requirement: `testing/FR-1621` - derived suites run under plain `mix test` with no product file
+
+When `config :lagrange_test_kit, LagrangeTestKit` does not say `derived: false`, `LagrangeTestKit.start/0` SHALL define, before ExUnit runs, one test module per domain of the product's `ash_domains` config that runs the derived suites of `verification/FR-1233` to `verification/FR-1239` and `testing/FR-1264` over that domain, with the product module that `config :lagrange_test_kit, product:` names or, without it, the platform default of `verification/FR-1233`. A domain whose derived subject keys a compiled test module already holds SHALL NOT get the mounted module. The mounted modules SHALL run in the same gate tiers and budget as the suites they mount (`verification/FR-1239`).
+
+#### Scenario: a domain and no test file {#testing/FR-1621/S1}
+- **GIVEN** a fixture app with one domain of one resource with a policy and a constraint, the one-line helper of `testing/FR-1620`, and no test file
+- **WHEN** `mix test` runs
+- **THEN** the run reports the derived examples of that resource, among them its constraint refusal and its access cells, and fails when the policy is removed
+
+#### Scenario: a hand file is not run twice {#testing/FR-1621/S2}
+- **GIVEN** the app of S1 with a test module that `use`s `Lagrange.Examples.Domain` over the same domain
+- **WHEN** `mix test` runs
+- **THEN** each derived subject key runs once, in the hand module
+
+#### Scenario: turned off {#testing/FR-1621/S3}
+- **GIVEN** the app of S1 with `derived: false`
+- **WHEN** `mix test` runs
+- **THEN** no derived example runs
+
+### Requirement: `testing/FR-1622` - generic test code is folded into the kit by a counted rule
+
+`mix lagrange_test_kit.fold` SHALL list, for a product, each helper that is a fold candidate: a function under `test/support` that two or more test files call, a body that two or more test files repeat (its AST equal with names and literals blanked), or a helper whose body a derived suite or a kit function already gives. Each row SHALL name the helper, the files and, when one exists, the kit function or derived suite with the same body. A move of a candidate into a kit SHALL be counted by `verification/FR-1401`, so an assertion line it moves is not a removed one. The kit's usage rules SHALL state the rule with `(check: mix lagrange_test_kit.fold)`.
+
+#### Scenario: a helper two files call {#testing/FR-1622/S1}
+- **GIVEN** a fixture product whose `test/support/helpers.ex` defines `sign_up/1`, called from two test files, and `once/0`, called from one
+- **WHEN** `mix lagrange_test_kit.fold` runs
+- **THEN** it lists `sign_up/1` with both files and does not list `once/0`
+
+#### Scenario: a helper the kit already has {#testing/FR-1622/S2}
+- **GIVEN** a test support function whose body equals `LagrangeTestKit.DataCase.errors_on/1` up to names
+- **WHEN** the task runs
+- **THEN** its row names `LagrangeTestKit.DataCase.errors_on/1`
+
+### Requirement: `testing/FR-1623` - a test migration lands only when it is measured no worse
+
+`mix gatehouse.migration_report --base REF` SHALL report, for the test files a diff changes, adds or removes, per file and in total, on the base tree and on the tip tree: lines, tests, assertion lines, seconds on the check host, failed runs out of three, and surviving mutants of each module the files cover where the platform's `mutation:` config mutates it. It SHALL take each number from an existing Gatehouse source: lines from git, assertion lines from `Gatehouse.SourceRules.TestIntegrity` with its kit counting (`verification/FR-1401`), tests and seconds from the durations store the recorder writes (the median of three runs per tree), failed runs from `mix gatehouse.flake --repeat 3`, mutants from `mix gatehouse.mutate`. It SHALL exit 1 naming each file whose tip median is more than 5 percent above its base median, that failed in any run, or that lets more mutants survive than on the base, and it SHALL write the table to `migration.report`. A change whose `.openspec.yaml` says `migration: tests` SHALL NOT land unless its last commit names, in a `Migration-Report:` trailer, the hash of a green report of its tip tree.
+
+#### Scenario: a slower file fails the report {#testing/FR-1623/S1}
+- **GIVEN** a fixture repository whose tip rewrites one test file with a 200 ms sleep added to a 1 s file
+- **WHEN** the report runs against the base
+- **THEN** it exits 1, names the file as slower with both medians, and the total row holds both trees' lines, tests and assertion lines
+
+#### Scenario: a flaky or weaker file fails the report {#testing/FR-1623/S2}
+- **GIVEN** a tip whose moved test fails in one of three runs, and another whose moved test drops the assertion that kills one mutant
+- **WHEN** the report runs for each
+- **THEN** the first exits 1 naming one failed run of three, and the second exits 1 naming one more surviving mutant
+
+#### Scenario: a migration change without a green report does not land {#testing/FR-1623/S3}
+- **GIVEN** a change with `migration: tests` whose last commit has no `Migration-Report:` trailer, and one whose trailer names a green report of its tip tree
+- **WHEN** the land train forms
+- **THEN** the first is held naming the missing report and the second lands
+
+### Requirement: `testing/FR-1636` - every platform domain runs under its laws
+
+`LagrangeTestKit.start_platform/1` SHALL mount the derived suites after `start/1` as `start/0` does (`testing/FR-1621`), reading `derived:`, `reason:` and `app:` from `config :lagrange_test_kit, LagrangeTestKit`.
+
+Each of `lagrange_kernel`, `lagrange_engine`, `lagrange_hosting`, `lagrange_billing`, `lagrange_observability`, `lagrange_storage` and `lagrange_model_access` SHALL start ExUnit through `LagrangeTestKit.start/0` (`testing/FR-1620`) or, for a package with a platform product, `LagrangeTestKit.start_platform/1`, with the options that are data in its `config/test.exs`, SHALL mount the derived suites and laws of every domain its `ash_domains` names (`testing/FR-1621`), and its precommit step SHALL run `mix lagrange_test_kit.inventory` in gate mode over those domains (`testing/FR-1268`). A package SHALL NOT delete a hand-written test under this requirement.
+
+#### Scenario: a platform package runs its domains' laws {#testing/FR-1636/S1}
+- **GIVEN** `lagrange_billing` with its test helper reduced to one `LagrangeTestKit.start_platform/1` call holding only the options that need code, its other options in `config/test.exs`, and its `derived_examples_test.exs` of `verification/FR-1233/S2` kept
+- **WHEN** `mix test` runs in the package
+- **THEN** the run reports derived examples for each resource of `Lagrange.Billing`, each subject key once (`testing/FR-1621/S2`), and `mix lagrange_test_kit.inventory` in gate mode exits 0
+
+#### Scenario: a fault in a platform resource is caught by a derived example {#testing/FR-1636/S2}
+- **GIVEN** the package of S1 with the policy of one `Lagrange.Billing` resource removed
+- **WHEN** `mix test` runs in the package
+- **THEN** a derived access example fails naming that resource
+
+#### Scenario: a new domain is covered with no test edit {#testing/FR-1636/S3}
+- **GIVEN** a fixture package on the same config whose `ash_domains` gains a second domain with one resource
+- **WHEN** `mix test` runs
+- **THEN** derived examples of the new domain's resource run, and no test file of the fixture was changed
+
+### Requirement: `testing/FR-1637` - a source rule keeps the platform's domains under their laws
+
+`Ops.Gates.SourceRules.PlatformLaws` SHALL report a finding for a package under `packages/*` whose config names `ash_domains` when its `config :lagrange_test_kit, LagrangeTestKit` says `derived: false` without a `reason:`, or drops a domain from the mounted suites without a `reason:`, naming the package, the domain and the config line. A `reason:` SHALL turn the finding into an advisory line that names it. The rule SHALL run with the other source rules on every diff.
+
+#### Scenario: suites turned off with no reason {#testing/FR-1637/S1}
+- **GIVEN** a fixture package with `ash_domains: [Fixture.Domain]` and `derived: false` in its test config
+- **WHEN** the source rules run
+- **THEN** `PlatformLaws` reports a finding naming the package, `Fixture.Domain` and the config line
+
+#### Scenario: a reason makes it advisory {#testing/FR-1637/S2}
+- **GIVEN** the fixture of S1 with `derived: false, reason: "generator fixtures only"`
+- **WHEN** the source rules run
+- **THEN** `PlatformLaws` reports no failing finding and one advisory line quoting the reason
+
+#### Scenario: a package with no domains is not checked {#testing/FR-1637/S3}
+- **GIVEN** a fixture package with no `ash_domains` and no kit config
+- **WHEN** the source rules run
+- **THEN** `PlatformLaws` reports nothing for it
+
+#### Scenario: a domain dropped with no reason {#testing/FR-1637/S4}
+- **GIVEN** a fixture package with `ash_domains: [Fixture.Domain, Fixture.Other]` and `domains: [except: [Fixture.Other]]` with no `reason:` in its test config
+- **WHEN** the source rules run
+- **THEN** `PlatformLaws` reports a finding naming the package, `Fixture.Other` and the config line, and none for `Fixture.Domain`

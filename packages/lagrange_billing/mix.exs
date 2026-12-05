@@ -10,6 +10,7 @@ defmodule LagrangeBilling.MixProject do
       elixir: "~> 1.18",
       test_ignore_filters: [~r{promoted/(.*/)?support/}, "test/shares.exs"],
       start_permanent: false,
+      elixirc_paths: elixirc_paths(Mix.env()),
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),
       aliases: [test: "test --no-start"],
@@ -43,6 +44,9 @@ defmodule LagrangeBilling.MixProject do
         tenant_lifecycle: [Lagrange.Billing.TenantLifecycle]
       ]
     ]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

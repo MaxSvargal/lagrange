@@ -97,6 +97,7 @@ defmodule Lagrange.Loop.Gate do
   @tempfail 75
   @here %{"place" => "local", "seat" => nil, "reason" => nil}
   @seat_said ~r/^\s*(?:(?:lagrange-)?lane-gate|gatehouse\.remote):/m
+  @no_seat ~r/^\s*gatehouse\.remote: no remote seat (\S+)\s*$/m
   @refusal ~r/^\s*gatehouse\.remote: \S+ refused the run\b/m
   @compiled_here ~r/== Compilation error|\(CompileError\)/
 
@@ -140,7 +141,13 @@ defmodule Lagrange.Loop.Gate do
   `:load_reader` replaces `HostProfile.reading/0`), a remote seat's run
   boots no Mix here: `Lagrange.Loop.Gate.Bundle` sends the worktree's tree,
   the ready check waits for a run that falls back here, and the route line
-  says `compile on SEAT`. A `mix gatehouse.remote` call that exits non-zero
+  says `compile on SEAT`. A remote command whose executable resolves to
+  `lagrange-mix` (the shim of `coding-loop/FR-1919`, which would send the
+  client to a seat with no seat of its own) takes that bundle route at any
+  load (`coding-loop/FR-764/S4`), and a remote run whose output says
+  `gatehouse.remote: no remote seat NAME` runs here as the harness's fault,
+  `harness: ...`, never as the seat's verdict (`coding-loop/FR-764/S5`).
+  A `mix gatehouse.remote` call that exits non-zero
   with no seat line and no `lane-gate:` or `gatehouse.remote:` line is this
   host's refusal (`coding-loop/FR-824`): the worktree is made ready once
   (the ready check, then `mix deps.compile`, `:deps_command` replacing its
@@ -166,8 +173,10 @@ defmodule Lagrange.Loop.Gate do
       {"MIX_ENV", "test"},
       {"CLAUDECODE", nil},
       {"GATEHOUSE_HEAVY_WAIT_MS", Integer.to_string(@heavy_wait)}
-      | VmSchedulers.env(Keyword.take(opts, [:seats, :cpus, :loop_env])) ++
-          Keyword.get(opts, :env, [])
+      | VmSchedulers.env(
+          [heavy: gate in @heavy] ++ Keyword.take(opts, [:seats, :cpus, :loop_env])
+        ) ++
+          prepush_grant(gate, opts) ++ Keyword.get(opts, :env, [])
     ]
 
     argv = scoped([exe | head ++ [gate, "--base", base, "--json"]], opts[:host], opts[:scope])
@@ -179,7 +188,7 @@ defmodule Lagrange.Loop.Gate do
           PrivateBuild.run(dir, gate, read_only(dir, opts), &local(argv, dir, env ++ &1, opts))
     end
 
-    over = route?(gate, opts) && over(opts)
+    over = route?(gate, opts) && (over(opts) || shim(opts))
 
     {check, out, status} =
       if over do
@@ -268,6 +277,34 @@ defmodule Lagrange.Loop.Gate do
       _ -> nil
     end
   end
+
+  # coding-loop/FR-764/S4: :shim when the remote command is the lagrange-mix
+  # shim, which would send `mix gatehouse.remote` itself to a seat where
+  # GATEHOUSE_LOCAL_ONLY=1 leaves it no seat; else nil.
+  defp shim(opts) do
+    [exe | _] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
+
+    case System.find_executable(exe) do
+      nil -> nil
+      path -> if Path.basename(resolved(path, 8)) == "lagrange-mix", do: :shim
+    end
+  end
+
+  defp resolved(path, 0), do: path
+
+  defp resolved(path, hops) do
+    case File.read_link(path) do
+      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
+      {:error, _} -> path
+    end
+  end
+
+  # coding-loop/FR-2018: the runner's own prepush holds the grant, the
+  # train's unless its caller names the verdict.
+  defp prepush_grant(gate, opts) when gate in @heavy,
+    do: [{"GATEHOUSE_PREPUSH_BY", opts[:prepush_by] || "loop-train"}]
+
+  defp prepush_grant(_gate, _opts), do: []
 
   defp ready_kind("prepush"), do: :prepush
   defp ready_kind(_gate), do: :precommit
@@ -466,6 +503,8 @@ defmodule Lagrange.Loop.Gate do
 
   defp number(x), do: Gatehouse.HeavyRun.Seat.number(x)
 
+  defp compile_line(seat, :shim), do: "compile on #{seat.name} (this host's mix is lagrange-mix)"
+
   defp compile_line(seat, {per_core, floor}),
     do:
       "compile on #{seat.name} (local load #{Gatehouse.HeavyRun.Seat.number(per_core)} " <>
@@ -542,11 +581,21 @@ defmodule Lagrange.Loop.Gate do
       )
 
     cond do
-      status == 0 or host_tree(out) != nil -> classified(out, status)
-      refusal?(out) -> {:refused, out, "refused the run (exit #{status})"}
-      Regex.match?(@compiled_here, out) -> {:not_sent, out, status}
-      seat_said?(out) -> {:not_sent, out, status}
-      true -> {:local, out}
+      status == 0 or host_tree(out) != nil or
+          Regex.match?(@no_seat, String.replace(out, @ansi, "")) ->
+        classified(out, status)
+
+      refusal?(out) ->
+        {:refused, out, "refused the run (exit #{status})"}
+
+      Regex.match?(@compiled_here, out) ->
+        {:not_sent, out, status}
+
+      seat_said?(out) ->
+        {:not_sent, out, status}
+
+      true ->
+        {:local, out}
     end
   end
 
@@ -561,8 +610,20 @@ defmodule Lagrange.Loop.Gate do
   # refused the run.
   defp refusal?(out), do: Regex.match?(@refusal, String.replace(out, @ansi, ""))
 
+  # coding-loop/FR-764/S5: a nested remote client that found no seat is the
+  # harness's fault, never the seat's verdict, even after a seat line.
   defp classified(out, status) do
-    case {host_tree(out), status} do
+    case {Regex.run(@no_seat, String.replace(out, @ansi, "")), host_tree(out), status} do
+      {[_, name], _, _} ->
+        {:not_ready, out, "harness: gatehouse.remote found no remote seat #{name}"}
+
+      {nil, tree, status} ->
+        seat_run(out, tree, status)
+    end
+  end
+
+  defp seat_run(out, host_tree, status) do
+    case {host_tree, status} do
       {nil, _} -> {:refused, out, "refused the run (exit #{status})"}
       {_, @ssh_failed} -> {:refused, out, "lost the connection after the run started (exit 255)"}
       {host_tree, status} -> {:ran, out, status, host_tree}

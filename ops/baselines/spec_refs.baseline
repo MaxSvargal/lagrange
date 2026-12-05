@@ -6,12 +6,13 @@ openspec/changes/x
 openspec/changes/x/contract.yaml
 openspec/changes/c/rehearsal.txt
 openspec/changes/CHANGE/rehearsal.txt
-openspec/changes/archive/*-CHANGE/rehearsal.txt
 lib/a.ex
 openspec/templates/scr.md
 Axonn.Nowhere.Thing
 Demo.Limits.label/1
 Pkg.Config
+Fixture.Domain
+Fixture.Other
 Pkg.Config.get/1
 Pkg.Worker
 Pkg.Public
@@ -19,6 +20,7 @@ Pkg.Behaviour
 Pkg.Helper
 Shop.Basket
 Shop.Orders
+Stock.Item
 docs/agents/new-topic.md
 packages/lagrange_engine/lib/lagrange/engine/x.ex
 docs/agents/a.md
@@ -115,8 +117,6 @@ LagrangeWeb.Shell.Live.RunFeed
 Gatehouse.GateAlias.wrap/2
 docs/index.txt
 openspec/changes/c/contract/a_test.exs
-openspec/changes/a/
-openspec/changes/d/
 
 # Product app paths (Axonn, examples) named as illustrations; checked only since apps/lagrange_console made apps/ a tracked top directory.
 apps/NAME/
@@ -138,6 +138,8 @@ apps/axonn_web/lib
 apps/axonn_web/smoke.ceiling
 apps/shop/lib/shop.ex
 apps/shop/test/
+Kit.Probe.check/1
+Lagrange.Examples.Nowhere
 lib/bad.ex
 openspec/changes/a/tasks.md
 openspec/changes/CHANGE/

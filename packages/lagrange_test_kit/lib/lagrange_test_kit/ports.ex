@@ -165,6 +165,18 @@ defmodule LagrangeTestKit.Ports do
 
   defp arity(fun), do: :erlang.fun_info(fun)[:arity]
 
+  @doc false
+  # The mock of each declared port, made once before the first test, so none is made in a test.
+  @spec mock_all!() :: :ok
+  def mock_all! do
+    for {port, behaviour} <- LagrangeTestKit.Config.get_env(:lagrange_test_kit, :ports, []) do
+      Code.ensure_loaded!(behaviour)
+      mock!(port, behaviour)
+    end
+
+    :ok
+  end
+
   defp mock!(port, behaviour) do
     {:ok, _started} = Application.ensure_all_started(:mox)
     mock = Module.concat([__MODULE__.Mock, Macro.camelize(Atom.to_string(port)), behaviour])

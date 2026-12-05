@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.LaneNewTest do
-  # protects: a lane worktree is created, cloned from the invoking checkout and prepared in one command (testing/FR-1109)
+  # protects: a lane worktree is created, cloned from the invoking checkout and prepared in one command (testing/FR-1109); an overlapping claim creates nothing (coding-loop/FR-403)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture
@@ -235,6 +235,32 @@ defmodule Gatehouse.OpenSpec.LaneNewTest do
 
     assert msg =~ "git worktree add failed"
     assert IdClaims.holder(ctx.main, "server", "e", "refs/claims/") == nil
+  end
+
+  defmodule RefusingSection do
+    @moduledoc false
+    @behaviour Gatehouse.Config.Section
+
+    @impl true
+    def key, do: :refusing
+
+    @impl true
+    def validate(section), do: section
+
+    @impl true
+    def lane_claim(_root, change, branch), do: {:error, "#{change} overlaps for #{branch}"}
+  end
+
+  @tag subject: "coding-loop/FR-403/lane-new-asks-the-section"
+  test "the section that holds the claims refuses the lane before anything is created", ctx do
+    put(ctx.main, ".gatehouse.exs", "[extensions: [#{inspect(RefusingSection)}]]")
+
+    assert {:error, msg} =
+             LaneNew.create(ctx.main, "a", base: "local", dir: ctx.wt, env: ctx.env, change: "c")
+
+    assert msg =~ "c overlaps for lane/a; nothing created"
+    refute File.exists?(ctx.wt)
+    assert {"", 0} = System.cmd("git", ["-C", ctx.main, "branch", "--list", "lane/a"])
   end
 
   defp mirror!(ctx) do

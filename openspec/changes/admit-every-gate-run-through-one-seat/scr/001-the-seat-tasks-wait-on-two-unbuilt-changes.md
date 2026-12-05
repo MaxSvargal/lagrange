@@ -1,6 +1,6 @@
 # SCR-001: tasks 1.2 to 6.1 need two changes that have no task built
 
-Status: proposed
+Status: accepted
 
 Recommended: keep the order as written and hold tasks 1.2 to 6.1 until `declare-gatehouse-settings-in-one-schema` has built its resolved settings file and `give-every-repository-one-gate-ladder-and-lane-worker` the rung's `seat:` and `offload:` properties; task 1.1 is done on its own.
 
@@ -81,6 +81,6 @@ Capabilities affected: gates
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; tasks 1.2 to 6.1 wait until `declare-gatehouse-settings-in-one-schema` and `give-every-repository-one-gate-ladder-and-lane-worker` land, no text change. Reason: both still have no task ticked on main 95d7d4b7d, and building the seat first would close task 1.2 with three of its five scenarios untested.

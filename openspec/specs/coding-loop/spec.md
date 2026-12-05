@@ -518,6 +518,10 @@ each outcome spent until the task closed.
 - **WHEN** the loop's hook builds the stable-point output
 - **THEN** it uses `additionalContext` when that transcript's model text names the token, else the `block_reason` channel, and the test fails when the hook's channel differs
 
+#### Scenario: the settings layer lifts the Bash timeouts {#coding-loop/FR-053/S8}
+- **WHEN** the loop builds its settings layer
+- **THEN** its `env` sets `BASH_DEFAULT_TIMEOUT_MS` to `600000` and `BASH_MAX_TIMEOUT_MS` to `3600000`, and the `PostToolUse` hook is still present
+
 ### Requirement: `coding-loop/FR-243` - an overflow with no estimate of the rest parks for a choice
 
 When a task overflows (`coding-loop/FR-053`) and its note carries no integer
@@ -535,68 +539,6 @@ with the ask to choose continue, split or rewrite. The runner SHALL record
 - **GIVEN** the same budget and turn, with a `partial` note whose `rest_tokens` is 300000
 - **WHEN** the turn ends
 - **THEN** the `overflow` event records the outcome `split`, and the ask begins `overflow: split the rest of task 1.1`
-
-### Requirement: `coding-loop/FR-246` - a change to the loop's accounting lands after one real attended turn
-
-`mix lagrange.loop rehearse CHANGE` SHALL create a scratch repository with a
-one-task fixture change, SHALL run `mix lagrange.loop run` on it attended with
-the cheapest model of the loop's model table, and SHALL write
-`openspec/changes/CHANGE/rehearsal.txt` with the agent CLI version, the model,
-the tree hash of `packages/lagrange_loop/lib` it ran on, and the status lines
-`mix lagrange.loop status` printed for the run. A `precommit` step SHALL fail
-a diff that changes `runner.ex`, `prompt.ex`, `status.ex` or a file under
-`agent/` in `packages/lagrange_loop/lib/lagrange/loop/` when the change named
-by the branch carries no `rehearsal.txt` or one whose tree hash differs from
-the tree being committed, and SHALL name `mix lagrange.loop rehearse CHANGE`
-as the fix. The step SHALL read the `rehearsal.txt` of a change already
-archived, `openspec/changes/archive/*-CHANGE/rehearsal.txt` (the newest
-match), when the open directory has none. At `precommit` the step SHALL judge only the changes whose directory under `openspec/changes/` the diff touches or that a `Change:` trailer names; in `prepush` it SHALL judge every open change with a `rehearsal.txt`. `mix lagrange.land` SHALL judge every open change too, and when it finds stale rehearsals it SHALL run `mix lagrange.loop rehearse CHANGE` for each as the orchestrator actor on the land tree and commit the new `rehearsal.txt` files there, instead of failing.
-The step SHALL NOT name a change whose `.openspec.yaml` reads `status: draft`
-because the diff touches its directory, in `prepush`, at `precommit` and in
-the landing's set; a change a `Change:` trailer of the range names is still
-named, draft or not.
-A lane hand-back for such a change
-SHALL quote the status lines.
-
-#### Scenario: an accounting diff without a rehearsal fails the step {#coding-loop/FR-246/S1}
-- **GIVEN** a branch of change `c` whose diff changes `packages/lagrange_loop/lib/lagrange/loop/runner.ex`, and no `openspec/changes/c/rehearsal.txt`
-- **WHEN** `precommit` runs
-- **THEN** the `loop.rehearsal` step fails naming `mix lagrange.loop rehearse c`
-
-#### Scenario: a rehearsal of another tree fails, one of this tree passes, other diffs need none {#coding-loop/FR-246/S2}
-- **GIVEN** the same branch with a `rehearsal.txt` whose tree hash is that of the base, then one whose tree hash is that of the committed `packages/lagrange_loop/lib`, then a branch whose diff changes only `packages/lagrange_loop/test/`
-- **WHEN** `precommit` runs on each
-- **THEN** the first fails naming `mix lagrange.loop rehearse c`, the second passes, and the third passes with no `rehearsal.txt`
-
-#### Scenario: a rehearsal runs one real turn and records its status lines {#coding-loop/FR-246/S3}
-- **GIVEN** a signed-in agent CLI, in the `integration_cli` tier
-- **WHEN** a person runs `mix lagrange.loop rehearse c`
-- **THEN** the scratch loop converges its one task, and `openspec/changes/c/rehearsal.txt` holds the CLI version, the cheapest model, the tree hash of `packages/lagrange_loop/lib` and a `status` session line with `peak` and `budget`
-
-#### Scenario: an archived change's rehearsal is read {#coding-loop/FR-246/S4}
-- **GIVEN** a branch whose diff changes `runner.ex`, a commit naming change `c`, and `c` archived under `openspec/changes/archive/` with a `rehearsal.txt`
-- **WHEN** `precommit` runs with that file's tree hash first that of the committed `packages/lagrange_loop/lib`, then another tree
-- **THEN** the first passes and the second fails naming `mix lagrange.loop rehearse c`
-
-#### Scenario: precommit leaves untouched changes alone {#coding-loop/FR-246/S5}
-- **GIVEN** a diff that changes `runner.ex` and `openspec/changes/c/`, and open changes `x` and `y` whose `rehearsal.txt` records an older tree
-- **WHEN** `precommit` runs
-- **THEN** the `loop.rehearsal` step judges `c` alone and does not name `x` or `y`
-
-#### Scenario: prepush judges the whole set {#coding-loop/FR-246/S6}
-- **GIVEN** the same tree
-- **WHEN** `prepush` runs
-- **THEN** the step fails naming `x` and `y` with `mix lagrange.loop rehearse` as the fix
-
-#### Scenario: land rehearses what is stale {#coding-loop/FR-246/S7}
-- **GIVEN** a land tree where open changes `x` and `y` hold a stale `rehearsal.txt`
-- **WHEN** `mix lagrange.land` reaches its gates
-- **THEN** it rehearses `x` and `y` as the orchestrator actor on that tree, commits both `rehearsal.txt` files there, and goes on to the gates
-
-#### Scenario: a draft change is not rehearsed, an approved one is {#coding-loop/FR-246/S8}
-- **GIVEN** a diff that changes `runner.ex` and touches `openspec/changes/d/` with `status: draft` and `openspec/changes/a/` with `status: approved`, and no `rehearsal.txt` for either
-- **WHEN** the step judges the range in `prepush` and `pending/2` lists the changes to rehearse
-- **THEN** both name `a` and neither names `d`, and a commit with a `Change: d` trailer makes both name `d` too
 
 ### Requirement: `coding-loop/FR-249` — one command lands branches up to the push
 
@@ -924,32 +866,6 @@ park `blocked` with an ask that names the total and the cap.
 - **GIVEN** `session_tokens: 100000` and `session_spend: 2`
 - **WHEN** a turn's calls of 90000 tokens each sum past 200000
 - **THEN** the turn halts at its third call and the run parks blocked naming the total and 200000
-
-### Requirement: `coding-loop/FR-351` - one rehearsal turn serves every change on one lib tree
-
-`mix lagrange.loop rehearse` SHALL accept several changes, and `--stale`
-for every open change whose `rehearsal.txt` records another
-`packages/lagrange_loop/lib` tree, and SHALL run one rehearsal turn for
-all of them. When the turn converges it SHALL write the same record
-(`coding-loop/FR-246`) into the `rehearsal.txt` of each named change;
-when it does not, it SHALL write none and SHALL exit non-zero naming each
-change. `mix lagrange.land` SHALL rehearse its pending changes through
-one such run and SHALL commit their records in one commit.
-
-#### Scenario: three stale changes, one turn {#coding-loop/FR-351/S1}
-- **GIVEN** a checkout with three open changes whose `rehearsal.txt` names an older lib tree and a fake agent that converges
-- **WHEN** `mix lagrange.loop rehearse --stale` runs
-- **THEN** the agent is started once and all three records name the current lib tree with outcome `converged`
-
-#### Scenario: a turn that does not converge {#coding-loop/FR-351/S2}
-- **GIVEN** the checkout of S1 and a fake agent whose turn fails
-- **WHEN** `mix lagrange.loop rehearse --stale` runs
-- **THEN** it exits non-zero naming the three changes and no `rehearsal.txt` changes
-
-#### Scenario: the land commits once {#coding-loop/FR-351/S3}
-- **GIVEN** a land tree with two pending rehearsals and a fake agent that converges
-- **WHEN** the land's rehearsal phase runs
-- **THEN** the agent is started once and one commit holds both records
 
 ### Requirement: `coding-loop/FR-269` — the loop archives a change that arrives finished
 
@@ -1451,6 +1367,163 @@ The watch SHALL order the approved changes it may start by priority, then by the
 - **GIVEN** a base whose longest chain is 4, from F to A, against a ceiling of 3
 - **WHEN** the watch ticks twice, then the base moves to a tree whose longest chain is 3 and the watch ticks again
 - **THEN** after the first two ticks one orchestrator item names the longest chain, 4, the ceiling 3 and F, and after the third tick it is closed
+
+### Requirement: `coding-loop/FR-1972` - no gate, land, finish, prepush or train starts a real agent turn
+
+No gate step of `precommit` or `prepush`, no `mix lagrange.land` or batch
+land, no finish of the loop, no host prepush and no train of the land queue
+SHALL start a real agent turn or wait on an agent account. A check that needs
+a real agent runs only on a person's request or in a test tier the default
+test run excludes.
+
+#### Scenario: the gate lists hold no rehearsal step {#coding-loop/FR-1972/S1}
+- **GIVEN** Lagrange's gate lists
+- **WHEN** the `precommit` and `prepush` steps are listed
+- **THEN** no step name holds `rehearsal`
+
+#### Scenario: a land starts no turn {#coding-loop/FR-1972/S2}
+- **GIVEN** a land tree with one open change whose `rehearsal.txt` names another lib tree and one with none
+- **WHEN** `mix lagrange.land` lands it
+- **THEN** it runs no `mix lagrange.loop rehearse`, commits no rehearsal record, and the records stay as they were
+
+#### Scenario: the host prepush derive starts no turn {#coding-loop/FR-1972/S3}
+- **GIVEN** a lane with three stale rehearsal records and a stale baseline row
+- **WHEN** the host prepush runs its derive phase and passes
+- **THEN** no agent CLI turn ran, the records are unchanged, and the records patch holds the baseline drop alone
+
+### Requirement: `coding-loop/FR-246` - a person rehearses a change to the loop's accounting in one real attended turn
+
+`mix lagrange.loop rehearse CHANGE` SHALL create a scratch repository with a
+one-task fixture change, SHALL run `mix lagrange.loop run` on it attended with
+the cheapest model of the loop's model table, and SHALL write
+`openspec/changes/CHANGE/rehearsal.txt` with the agent CLI version, the model,
+the tree hash of `packages/lagrange_loop/lib` it ran on, and the status lines
+`mix lagrange.loop status` printed for the run. A person runs it; no gate,
+land, finish or train runs it (`coding-loop/FR-1972`). A lane hand-back for a
+change that ran it SHALL quote the status lines.
+
+#### Scenario: a rehearsal runs one real turn and records its status lines {#coding-loop/FR-246/S3}
+- **GIVEN** a signed-in agent CLI, in the `integration_cli` tier
+- **WHEN** a person runs `mix lagrange.loop rehearse c`
+- **THEN** the scratch loop converges its one task, and `openspec/changes/c/rehearsal.txt` holds the CLI version, the cheapest model, the tree hash of `packages/lagrange_loop/lib` and a `status` session line with `peak` and `budget`
+
+### Requirement: `coding-loop/FR-351` - one rehearsal turn serves every change a person names on one lib tree
+
+`mix lagrange.loop rehearse` SHALL accept several changes, and `--stale`
+for every open change whose `rehearsal.txt` records another
+`packages/lagrange_loop/lib` tree, and SHALL run one rehearsal turn for
+all of them. When the turn converges it SHALL write the same record
+(`coding-loop/FR-246`) into the `rehearsal.txt` of each named change;
+when it does not, it SHALL write none and SHALL exit non-zero naming each
+change.
+
+#### Scenario: three stale changes, one turn {#coding-loop/FR-351/S1}
+- **GIVEN** a checkout with three open changes whose `rehearsal.txt` names an older lib tree and a fake agent that converges
+- **WHEN** `mix lagrange.loop rehearse --stale` runs
+- **THEN** the agent is started once and all three records name the current lib tree with outcome `converged`
+
+#### Scenario: a turn that does not converge {#coding-loop/FR-351/S2}
+- **GIVEN** the checkout of S1 and a fake agent whose turn fails
+- **WHEN** `mix lagrange.loop rehearse --stale` runs
+- **THEN** it exits non-zero naming the three changes and no `rehearsal.txt` changes
+
+### Requirement: `coding-loop/FR-402` - a lane's claim is derived from its change
+
+`Lagrange.Loop.Locks` SHALL derive a change's claim from its files, in
+addition to the locks of `coding-loop/FR-016`: a `path:` lock for each path
+an open task of `tasks.md` names, a `path:` lock for the tree of each
+contract app when an open task names no path, and a `req:` lock for each
+requirement its spec deltas modify, remove or rename. Two `path:` locks
+SHALL conflict when one path is a prefix of the other; two `req:` locks
+SHALL conflict when they name one requirement. Requirement ids a change
+only adds SHALL NOT be claimed, since `id_next` reserves them
+(`verification/FR-1105`). The claim SHALL be written with the change's
+claim ref (`refs/claims/<change>`), so a reader on another host sees it.
+
+#### Scenario: two changes on one file {#coding-loop/FR-402/S1}
+- **GIVEN** change A with an open task naming `packages/lagrange_loop/lib/lagrange/loop/locks.ex` and change B with one naming `packages/lagrange_loop/lib/lagrange/loop`
+- **WHEN** their claims are compared
+- **THEN** they conflict on the `path:` lock, and the conflict names both paths
+
+#### Scenario: two changes modify one requirement {#coding-loop/FR-402/S2}
+- **GIVEN** changes A and B whose spec deltas both hold `MODIFIED` `verification/FR-005`
+- **WHEN** their claims are compared
+- **THEN** they conflict on `req:verification/FR-005`
+
+#### Scenario: added requirements do not conflict {#coding-loop/FR-402/S3}
+- **GIVEN** changes A and B that only add requirements to `verification` and name disjoint paths
+- **WHEN** their claims are compared
+- **THEN** they do not conflict
+
+### Requirement: `coding-loop/FR-403` - every start path refuses a lane whose claim overlaps a live one
+
+The loop's watch, `mix lagrange.loop claim CHANGE` and the lane start
+command SHALL each ask one claim check before a lane starts work, and SHALL
+refuse a start whose claim conflicts with a live claim, naming the lock,
+the holder, its host and the change it holds. A lapsed claim
+(`lapse-claims-without-a-heartbeat`) SHALL NOT refuse a start. A refused
+start SHALL leave no claim ref and no worktree behind.
+
+#### Scenario: a second lane on one requirement {#coding-loop/FR-403/S1}
+- **GIVEN** a live claim of change A by `lane/a` on host `laptop`, holding `req:verification/FR-005`
+- **WHEN** `mix lagrange.loop claim B` runs for a change B that modifies `verification/FR-005`
+- **THEN** it exits non-zero naming `req:verification/FR-005`, `lane/a`, `laptop` and A, and no ref for B exists
+
+#### Scenario: the watch waits {#coding-loop/FR-403/S2}
+- **GIVEN** the same claim of A and an approved, prioritized change B that conflicts with it
+- **WHEN** the watch ticks
+- **THEN** B is not started and `status` shows it waiting on the lock held by `lane/a`
+
+#### Scenario: a lapsed claim does not refuse {#coding-loop/FR-403/S3}
+- **GIVEN** A's claim lapsed
+- **WHEN** `mix lagrange.loop claim B` runs
+- **THEN** B is claimed
+
+### Requirement: `coding-loop/FR-1876` - a launch the account's window cannot hold is deferred
+
+Before a loop turn or a lane starts on an account, `Lagrange.Loop.LaunchWindow` SHALL read the account's remaining 5-hour window from its last reported use (`Lagrange.Loop.LimitHold.uses/0`) and the usage records of its turns in the window, and SHALL compare it with the expected token cost of the launch (the brief's `session_tokens`, else the median of the account's last 10 launches of the same task kind). A launch that does not fit SHALL be deferred until the window's reset with its reason and reset time in the loop's status, or refused with a nonzero exit when the caller asks. A window that cannot be read SHALL NOT defer a launch. A running turn SHALL never be cut.
+
+#### Scenario: a launch past the window waits for the reset {#coding-loop/FR-1876/S1}
+- **GIVEN** an account whose last use row reports 0.9 of its window, a brief of 400000 tokens and a window of 1000000 tokens resetting at T
+- **WHEN** the launch is asked
+- **THEN** no turn starts, the launch is recorded as deferred until T with the reason, and the pass after T starts it
+
+#### Scenario: an unreadable window launches as before {#coding-loop/FR-1876/S2}
+- **GIVEN** an account with no use row and no usage record in the last 5 hours
+- **WHEN** the launch is asked
+- **THEN** the launch starts
+
+### Requirement: `coding-loop/FR-1877` - mechanical work takes sonnet when the window is short
+
+When the briefed model does not fit the remaining window of an account and the task is mechanical (draft, merge, id or doc work), the launch SHALL use sonnet when sonnet's scaled cost fits, and SHALL record the chosen model in the launch record. A task that is not mechanical SHALL be deferred by `coding-loop/FR-1876`.
+
+#### Scenario: a short window moves a mechanical task to sonnet {#coding-loop/FR-1877/S1}
+- **GIVEN** a window that holds a sonnet launch but not an opus one, one mechanical and one coding task briefed for opus
+- **WHEN** both launches are asked
+- **THEN** the mechanical task starts on sonnet with the record naming the model, and the coding task is deferred
+
+### Requirement: `coding-loop/FR-1878` - the operator is told once per window that launches are deferred
+
+The health pass SHALL raise one alert item per account and window, keyed by the account and the window's reset, while a launch is deferred in it, naming the account, the count of deferred launches and the reset. A later deferral in the same window SHALL change the item's count, not open another. The item SHALL resolve when the window resets.
+
+#### Scenario: three deferrals in a window are one alert {#coding-loop/FR-1878/S1}
+- **GIVEN** three launches deferred on one account in one window
+- **WHEN** the health pass runs twice
+- **THEN** one item exists, naming three launches and the reset, and after the reset it resolves
+
+### Requirement: `coding-loop/FR-1952` - a task marked mechanical runs on the mechanical model
+
+A task line of `tasks.md` that carries `{tier: mechanical}` SHALL launch on the model of `loop: [models: [mechanical:]]`, which SHALL default to `"sonnet"`, whatever the account window holds. When its check has failed twice, its next turn SHALL launch on the coder model. The launch record SHALL name the model of each turn. A task without the marker SHALL launch as before, and `coding-loop/FR-1877` SHALL still apply to it.
+
+#### Scenario: a marked task on sonnet {#coding-loop/FR-1952/S1}
+- **GIVEN** a change with task 1.1 marked `{tier: mechanical}` and task 1.2 unmarked, and `models: [coder: "opus"]`
+- **WHEN** the loop launches both
+- **THEN** 1.1's launch record names `sonnet` and 1.2's names `opus`
+
+#### Scenario: two failed checks move it to the coder model {#coding-loop/FR-1952/S2}
+- **GIVEN** task 1.1 of S1 whose check fails twice
+- **WHEN** the loop launches its third turn
+- **THEN** the turn runs on `opus` and the record names both models
 
 ### Requirement: `coding-loop/FR-471` - the agent CLI runs with the config dir the loop names and is checked signed in first
 
@@ -2248,25 +2321,6 @@ stay under 300 lines, its tool reference SHALL list `ledger`, `brief` and
 - **GIVEN** a workstation whose `ecto://localhost/lagrange_loop` holds runs
 - **WHEN** the person runs `mix lagrange.loop setup`
 - **THEN** no compose project starts, the loop keeps that database, and setup names it once
-
-### Requirement: `coding-loop/FR-1497` - a rehearsal of the committed tree by any change passes the step
-
-When `loop.rehearsal` judges a change whose `rehearsal.txt` is missing or
-names another tree, it SHALL pass that change if any `rehearsal.txt` under
-`openspec/changes/`, open or archived, records the tree hash of
-`packages/lagrange_loop/lib` being committed, and SHALL name the change whose
-record it used. It SHALL fail as `coding-loop/FR-246` says when no record
-names that tree.
-
-#### Scenario: another change's rehearsal of the same tree passes {#coding-loop/FR-1497/S1}
-- **GIVEN** a branch of change `c` with no `rehearsal.txt`, and change `d` whose `rehearsal.txt` records the tree being committed
-- **WHEN** `precommit` runs
-- **THEN** `loop.rehearsal` passes and names `d`
-
-#### Scenario: no record of the tree still fails {#coding-loop/FR-1497/S2}
-- **GIVEN** the same branch where `d` records another tree
-- **WHEN** `precommit` runs
-- **THEN** `loop.rehearsal` fails naming `mix lagrange.loop rehearse c`
 
 ### Requirement: `coding-loop/FR-693` - the opening is a block of the brief
 

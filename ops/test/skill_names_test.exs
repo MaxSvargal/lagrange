@@ -53,6 +53,21 @@ defmodule Ops.SkillNamesTest do
     assert failure =~ "named in references/handback.md"
   end
 
+  test "a mix task a package defines but ops does not load passes, its misspelling fails",
+       %{tmp_dir: dir} do
+    assert Mix.Task.get("lagrange.examples.write") == nil
+    skills = copy(dir)
+
+    edit(
+      skills,
+      "lagrange-reviewer/SKILL.md",
+      &(&1 <> "\nRun `mix lagrange.examples.write`, never `mix lagrange.examples.wirte`.\n")
+    )
+
+    assert [failure] = failures(skills)
+    assert failure =~ "lagrange-reviewer: mix task `lagrange.examples.wirte`"
+  end
+
   test "a skill name no skill directory holds fails, and an MCP server's name passes",
        %{tmp_dir: dir} do
     skills = copy(dir)
@@ -92,7 +107,10 @@ defmodule Ops.SkillNamesTest do
   @tag scenario: "verification/FR-1060/S3"
   test "the shipped lagrange skills pass" do
     skills = for s <- File.ls!(@skills), String.starts_with?(s, "lagrange-"), do: s
-    assert Enum.sort(skills) == ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer)
+
+    assert Enum.sort(skills) ==
+             ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer lagrange-test-kit)
+
     assert failures(@skills) == []
   end
 end

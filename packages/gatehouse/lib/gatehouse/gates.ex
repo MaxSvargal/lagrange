@@ -974,6 +974,8 @@ defmodule Gatehouse.Gates do
   (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix prepush")
+
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
     try do
@@ -994,6 +996,7 @@ defmodule Gatehouse.Gates do
     say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
     if opts[:all], do: Gatehouse.ProjectKey.run_all()
+    Gatehouse.Reds.reset(Config.root())
 
     if gate == :prepush do
       opts = with_base.(fn -> before_seat(config, opts) end)
@@ -1181,21 +1184,26 @@ defmodule Gatehouse.Gates do
         overload: over?
       ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
-    run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
     open = if gate == :prepush, do: &FailFast.with_open(root, gate, &1), else: & &1.()
 
+    run = fn steps ->
+      run = gate_run(gate, config, steps, root, step_opts, opts)
+
+      results =
+        open.(fn ->
+          if module && function_exported?(module, :wrap, 2),
+            do: module.wrap(gate, run),
+            else: run.()
+        end)
+
+      Overload.apply(results, overload, root)
+    end
+
     results =
       try do
-        results =
-          open.(fn ->
-            if module && function_exported?(module, :wrap, 2),
-              do: module.wrap(gate, run),
-              else: run.()
-          end)
-
-        Overload.apply(results, overload, root)
+        steps |> run.() |> run_held_back(run)
       after
         Overload.stop(overload)
       end
@@ -1228,6 +1236,26 @@ defmodule Gatehouse.Gates do
   # environment, an overload red that reran green aside (`testing/FR-1349`).
   defp green_result?(result),
     do: Overload.passed?(result) or result.status not in [:failed, :blocked, :environment]
+
+  # An overload red that reran green passes its gate (`testing/FR-1349`), so
+  # the steps that only it held back run then.
+  defp run_held_back(results, run) do
+    case Overload.held_back(results) do
+      [] ->
+        results
+
+      held ->
+        red = for result <- results, Overload.passed?(result), do: result.step.name
+
+        Mix.shell().info(
+          "==> held back by #{Enum.join(red, ", ")}, which passed its rerun: " <>
+            Enum.map_join(held, ", ", & &1.name)
+        )
+
+        ran = Map.new(run.(held), &{&1.step.name, &1})
+        Enum.map(results, &Map.get(ran, &1.step.name, &1))
+    end
+  end
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
@@ -1272,6 +1300,8 @@ defmodule Gatehouse.Gates do
         Mix.shell().error(
           "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; #{rest}"
         )
+
+        Gatehouse.Reds.record(root, result)
 
         with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
              do: Mix.shell().error(line)
@@ -1824,8 +1854,38 @@ defmodule Gatehouse.Gates do
     if ("--dry-run" not in argv and module) && function_exported?(module, :fixes, 1),
       do: module.fixes(argv)
 
+    run_shipped(shipped_fixes(config), "--dry-run" in argv)
+
     with {:error, failed} <- apply_fixes(results, dry_run: "--dry-run" in argv) do
       Mix.raise("fix: these failed:\n  " <> Enum.join(failed, "\n  "))
+    end
+  end
+
+  @doc """
+  The Mix tasks the dependencies of a project under the product preset ship
+  as fixes, each app's `:gatehouse_fixes` (`verification/FR-1245`).
+  """
+  @spec shipped_fixes(keyword(), [atom()] | nil) :: [String.t()]
+  def shipped_fixes(config, apps \\ nil) do
+    gates = Keyword.get(config, :gates)
+
+    if is_list(gates) and Keyword.get(gates, :preset) == :product do
+      for app <- apps || Map.keys(Mix.Project.deps_paths()),
+          Application.load(app) in [:ok, {:error, {:already_loaded, app}}],
+          task <- Application.get_env(app, :gatehouse_fixes, []),
+          uniq: true,
+          do: task
+    else
+      []
+    end
+  end
+
+  # A fix that fails leaves its finding for the steps to name.
+  defp run_shipped(tasks, dry?) do
+    for task <- tasks do
+      if dry?,
+        do: Mix.shell().info("would run: mix " <> task),
+        else: rerun_in(["mix", task], [{"MIX_ENV", to_string(Mix.env())}])
     end
   end
 

@@ -2205,6 +2205,11 @@ msgstr "Доработка на последней проверке перед �
 msgid "The change now in its last check before it joins the main version of the product."
 msgstr "Доработка на последней проверке перед приёмом в основную версию."
 
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "The stages of each quality check sent in one report, counted one by one."
+msgstr "Этапы каждой проверки качества, присланные одним отчётом, посчитанные по одному."
+
 #: lib/lagrange_console_web/live/spend_live.ex
 #, elixir-autogen, elixir-format
 msgid "The subscription closest to its limit; at 100% its work stops until the limit resets."
@@ -2411,6 +2416,11 @@ msgstr "Когда по прогнозу будет готова последн�
 #, elixir-autogen, elixir-format
 msgid "Where check time goes"
 msgstr "На что уходит время проверок"
+
+#: lib/lagrange_console_web/live/metrics_live.ex
+#, elixir-autogen, elixir-format
+msgid "Whether the server ran short of memory, and when."
+msgstr "Была ли на сервере нехватка памяти, и когда."
 
 #: lib/lagrange_console_web/live/overview_live.ex
 #, elixir-autogen, elixir-format
@@ -2690,6 +2700,11 @@ msgstr "время проверок против находок, оценка п
 #, elixir-autogen, elixir-format
 msgid "check time by step, spend by actor"
 msgstr "время проверок по этапам, расходы по исполнителям"
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "clear"
+msgstr "нет"
 
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format
@@ -3139,6 +3154,12 @@ msgstr "медиана за 7 дней"
 msgid "median, last 7 days; p90 %{lead}"
 msgstr "медиана за 7 дней; p90 %{lead}"
 
+#: lib/lagrange_console_web/components/parts.ex
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "memory alarm"
+msgstr "нехватка памяти"
+
 #: lib/lagrange_console_web/live/metrics_live.ex
 #, elixir-autogen, elixir-format
 msgid "metric"
@@ -3430,6 +3451,11 @@ msgstr "прогноз"
 #, elixir-autogen, elixir-format
 msgid "questions asked"
 msgstr "заданные вопросы"
+
+#: lib/lagrange_console_web/live/machines_live.ex
+#, elixir-autogen, elixir-format
+msgid "raised"
+msgstr "есть"
 
 #: lib/lagrange_console_web/live/gates_live.ex
 #, elixir-autogen, elixir-format

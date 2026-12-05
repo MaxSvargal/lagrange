@@ -287,7 +287,7 @@ defmodule Gatehouse.HeavyRun.Seat do
   #{@median_of} passed `gate_run` events of that gate (`precommit` for `mix
   precommit`, `gate_step` of that step
   for `step:NAME`) under `root`, `source` `gate_run`; else the rows there are;
-  else nil. `fallback`: those events prepared by one read (`testing/FR-1537`),
+  else nil. `fallback`: those events prepared by one read (`testing/FR-1837`),
   else the store is read for this kind alone.
   """
   @spec duration(String.t(), Path.t(), [map()], map() | nil) :: duration() | nil
@@ -353,7 +353,7 @@ defmodule Gatehouse.HeavyRun.Seat do
   defp gate("mix precommit"), do: "precommit"
   defp gate(kind), do: kind
 
-  # `testing/FR-1537`: one read for every kind of a report, only when one is short of rows.
+  # `testing/FR-1837`: one read for every kind of a report, only when one is short of rows.
   defp fallback(kinds, rows, root, read) do
     if Enum.all?(kinds, &(length(last_samples(&1, rows)) >= @least)),
       do: %{},

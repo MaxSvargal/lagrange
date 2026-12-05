@@ -87,7 +87,7 @@ New work:
       proposes, and only the platform's person approves it.
    Never commit in the product's `deps/lagrange` or in the product's own
    history for a platform need.
-   A matching draft or branch already open: extend its `## Evidence`.
+   A matching draft or branch already open: extend its `## Evidence`. (advisory: where a product commits is not scanned)
 2. Write the draft ("Draft a proposal"): the operator's words quoted
    and dated in `## Why`, and the questions its spec leaves open listed.
 3. In this turn's message, ask the person to approve it, in the question
@@ -126,11 +126,11 @@ Apply the loop's numbers yourself, from the settings or these defaults:
 - `batch_tasks` 6: at most this many tasks per lane session; tasks join a
   batch only when their write sets overlap or name the same app.
 - Models: the settings' `loop: [models:]` entry for the role and the
-  change's blast radius; the reviewer never runs on the coder's model.
+  change's blast radius; the reviewer never runs on the coder's model. (advisory: model choice is the settings' entry, the runner reads it)
 - Weekly limit: the plan (`:max_5x` or `:max_20x`) has weekly limits
   only. Read the remaining share; when the week is over pace, start only
   priority 1 and 2 changes and run fewer lanes. Never pace by a daily
-  figure.
+  figure. (advisory: pacing judgement of the orchestrator)
 
 ## Staging
 

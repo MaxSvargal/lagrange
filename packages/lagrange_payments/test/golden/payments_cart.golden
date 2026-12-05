@@ -119,6 +119,7 @@ end
 defmodule ShopFloor.Content do
   @moduledoc "What this application stores."
 
+  use Boundary, top_level?: true, exports: []
   use Ash.Domain, otp_app: :shop_floor
 
   resources do

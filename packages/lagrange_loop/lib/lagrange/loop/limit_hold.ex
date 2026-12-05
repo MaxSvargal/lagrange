@@ -94,7 +94,8 @@ defmodule Lagrange.Loop.LimitHold do
           is_number(u),
           do: %{
             "used" => u,
-            "window" => Map.get(@windows, info["rateLimitType"], info["rateLimitType"])
+            "window" => Map.get(@windows, info["rateLimitType"], info["rateLimitType"]),
+            "resets_at" => info["resetsAt"]
           }
 
     case List.last(used) do
