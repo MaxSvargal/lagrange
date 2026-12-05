@@ -1,4 +1,6 @@
-# protects: `mix host.converge --tags access` converges the access role alone, with the hardening flag (deployment/FR-477)
+# protects: `mix host.converge --tags access` converges the access role alone, with the hardening flag (deployment/FR-477);
+# `--tags lane_gate` reaches the loop_host lane-gate entry and the account include that writes its settings, and no
+# other role's tasks but the `always` ones
 defmodule LagrangeHost.HostConvergeTagsTest do
   # Sync: cwd -- the task reads the declaration from the working directory
   use ExUnit.Case, async: false
@@ -74,5 +76,26 @@ defmodule LagrangeHost.HostConvergeTagsTest do
         line <- String.split(out, "\n"),
         line =~ ~r/^\s+#{role} : /,
         do: assert(line =~ "TAGS: [always", "#{line} runs under --tags access")
+  end
+
+  @tag :local_play
+  test "the loop play under the lane_gate tag", %{tmp_dir: dir} do
+    root = root(dir)
+    config = LagrangeHost.load(root)
+
+    {_exe, args, opts} =
+      LagrangeHost.converge(config, root, args: ["--list-tasks", "--tags", "lane_gate"])
+
+    {out, status} = LagrangeHost.LocalPlay.cmd(args, Keyword.put(opts, :cd, dir))
+
+    assert status == 0, out
+    assert out =~ "loop_host : The entry that runs a lane's commit gate on a bundled tree", out
+    assert out =~ "loop_host : The loop owner's profile, checkouts and setup", out
+    refute out =~ "loop_host : The helper that starts and awaits a prepush run", out
+
+    for role <- @others -- ["loop_host"],
+        line <- String.split(out, "\n"),
+        line =~ ~r/^\s+#{role} : /,
+        do: assert(line =~ "TAGS: [always", "#{line} runs under --tags lane_gate")
   end
 end

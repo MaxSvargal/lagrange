@@ -118,6 +118,7 @@ exit "$code"
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
+        "lagrange_loop_lane_gate_land_seats" => 0,
         "lagrange_loop_repos" => @marked,
         "lagrange_loop_owner" => @owner
       },

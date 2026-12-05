@@ -212,6 +212,9 @@ lagrange_loop_lane_gate_land_floor: 2
 # share, more sets them and is the heavy seat's `GATEHOUSE_SEAT_CPUS` too (`deployment/FR-538`, `deployment/FR-539`).
 lagrange_loop_load_per_cpu: 1.5
 lagrange_loop_effective_cores: 0
+# The free seats a lane run leaves to landings, runs of `--class land` or `main`; at most the seats less one
+# (coding-loop/FR-1970).
+lagrange_loop_lane_gate_land_seats: 1
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:

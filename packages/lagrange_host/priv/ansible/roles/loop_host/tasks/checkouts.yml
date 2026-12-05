@@ -35,6 +35,7 @@
   loop_control:
     loop_var: lagrange_acct
     label: "{{ lagrange_acct.name }}"
+  tags: [lane_gate]
 
 - name: The helper that starts and awaits a prepush run as the account
   ansible.builtin.copy:
@@ -49,6 +50,7 @@
     dest: "{{ lagrange_loop_lane_gate }}"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+  tags: [lane_gate]
 
 - name: Beside it, the runner of a loop host's mix command in a seat (`deployment/FR-1677`)
   ansible.builtin.copy:
@@ -56,6 +58,7 @@
     dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-mix-seat"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+  tags: [lane_gate]
 
 - name: Beside it, the filler a check host's timer runs (`deployment/FR-1589`)
   ansible.builtin.copy:
@@ -70,6 +73,7 @@
     dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-killshield"
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
+  tags: [lane_gate]
 
 - name: The Lagrange commit the gate scripts were written from, beside them (`deployment/FR-1603`)
   ansible.builtin.copy:
@@ -79,6 +83,7 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0644"
   when: lagrange_source is defined
+  tags: [lane_gate]
 
 - name: The entry that rehearses a lane's changes with the loop's signed-in CLI and commits the record on the lane (`coding-loop/FR-473`)
   ansible.builtin.copy:
