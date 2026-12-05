@@ -5,7 +5,8 @@
 # GATEHOUSE_LOCAL_ONLY=1 so no route places them twice (testing/FR-1616); deployment/FR-1677 the
 # entry runs a mix gate in a seat and sends its result on stdout; testing/FR-1609/S3 the verdict a hook gate
 # recorded on the seat reaches the record of the checkout; testing/FR-1833/S3 the seat run's ignored record of
-# reds comes back
+# reds comes back; coding-loop/FR-1919 a fallback here waits for CPU under the ceiling, a free slot and disk over the
+# floor, and a second check host takes it with --fallback unless its CPU is at its ceiling
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -53,6 +54,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     "local-mix" => ~S"""
     #!/bin/sh
     echo "local mix $* run ${LAGRANGE_MIX_RUN%%:*} build ${MIX_BUILD_PATH:-none} only ${GATEHOUSE_LOCAL_ONLY:-none}" >> "$STUB_LOG"
+    echo "$1 ${MIX_DEPS_PATH:-none}" >> "$STUB_LOG.deps"
     if [ -n "${MIX_BUILD_PATH:-}" ]; then
       if flock -n -x "${MIX_BUILD_PATH%/_build/*}/.done" true; then echo "build unheld"; else echo "build held"; fi >> "$STUB_LOG"
     fi
@@ -62,6 +64,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     #!/bin/sh
     while [ "${1#--}" != "$1" ]; do
       case "$1" in
+        --scope) echo scope >> "$STUB_LOG" ;;
         --working-directory=*) cd "${1#--working-directory=}" ;;
         --setenv=*) export "${1#--setenv=}" ;;
       esac
@@ -100,6 +103,18 @@ defmodule LagrangeHost.LoopHostMixTest do
       exit 255
     fi
     exec ssh "$@"
+    """,
+    "pair-ssh" => ~S"""
+    #!/bin/bash
+    while [ "${1#-}" != "$1" ]; do case "$1" in -i | -o) shift ;; esac; shift; done
+    if [ "$1" = gate@seat ]; then
+      echo "lagrange-lane-gate: all 1 lane-gate seats of demo are busy: seat 1" >&2
+      exit 75
+    fi
+    echo "ssh $1 ${5:-}" >> "$STUB_LOG"
+    shift
+    shift
+    LAGRANGE_LANE_GATE_STAT="$SECOND_STAT" LANE_GATE_LOAD_CORES=8 exec bash "$LANE_GATE" "$@"
     """,
     "dead-ssh" => ~S"""
     #!/bin/sh
@@ -143,11 +158,15 @@ defmodule LagrangeHost.LoopHostMixTest do
     LANE_GATE_AS=#{Path.join(bin, "as")}
     LANE_GATE_SEATS=1
     LANE_GATE_POLL_S=1
+    LAGRANGE_MIX_CPU_CEIL_PCT=80
     """)
 
     File.write!(Path.join(dir, "loadavg"), "0.10 0.10 0.10 1/100 1234\n")
     File.write!(Path.join(dir, "load-high"), "999.00 999.00 999.00 1/100 1234\n")
-    File.write!(Path.join(dir, "load-low"), "0.00 0.00 0.00 1/100 1234\n")
+    File.write!(Path.join(dir, "stat0"), "cpu  0 0 0 0 0 0 0 0 0 0\n")
+    File.write!(Path.join(dir, "stat79"), "cpu  50 4 10 15 6 5 5 5 0 0\n")
+    File.write!(Path.join(dir, "stat80"), "cpu  51 4 10 14 6 5 5 5 0 0\n")
+    File.mkdir_p!(Path.join(dir, "slots"))
     File.write!(Path.join(dir, "stub.log"), "")
     {:ok, work: work}
   end
@@ -182,7 +201,10 @@ defmodule LagrangeHost.LoopHostMixTest do
           {"LAGRANGE_MIX_REAL", Path.join(bin, "local-mix")},
           {"LAGRANGE_MIX_CACHE", Path.join(dir, "cache")},
           {"LAGRANGE_MIX_POLL_S", "1"},
-          {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-high")},
+          {"LAGRANGE_MIX_STAT", stat(dir, 80)},
+          {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
+          {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
+          {"LAGRANGE_MIX_SELF", "130"},
           {"MIX_DEPS_PATH", nil},
           {"MIX_BUILD_PATH", nil},
           {"MIX_ENV", nil}
@@ -192,6 +214,22 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   defp log(dir), do: File.read!(Path.join(dir, "stub.log"))
+
+  defp stat(dir, busy), do: Path.join(dir, "stat0") <> ":" <> Path.join(dir, "stat#{busy}")
+
+  defp wait_for(path, tries \\ 100) do
+    cond do
+      File.exists?(path) ->
+        :ok
+
+      tries == 0 ->
+        flunk("#{path} never appeared")
+
+      true ->
+        Process.sleep(50)
+        wait_for(path, tries - 1)
+    end
+  end
 
   @tag scenario: "coding-loop/FR-1919/S1"
   test "a command runs on the seat: its output and exit, the file it changed back, never _build",
@@ -264,13 +302,14 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "coding-loop/FR-1919/S3"
-  test "every seat busy and this host at its cores: the run waits and takes the first free seat",
+  test "every seat busy and the loop host at 80% CPU: the run waits and takes the first free seat",
        %{
          tmp_dir: dir
        } do
     {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")}])
 
     assert [_] = Regex.scan(~r/this run waits for the first free seat/, out)
+    assert out =~ "this host's CPU is 80.0% busy, at or over its ceiling of 80%; this run waits"
     refute out =~ "build:fallback:130"
 
     assert log(dir) =~ "seat mix test in clone"
@@ -278,23 +317,27 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "coding-loop/FR-1919/S2"
-  test "every seat busy and this host under its cores: the run overflows here, niced, with the alert",
+  test "every seat busy and the loop host at 79% CPU: the run overflows here, niced, with the alert",
        %{
          tmp_dir: dir
        } do
     {out, 0} =
       mix(dir, ["test"], [
         {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/busy-ssh")},
-        {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)}
       ])
 
-    assert [_] = Regex.scan(~r/build:fallback:130 every seat of demo on gate@seat is busy/, out)
+    assert length(Regex.scan(~r/build:fallback:130 every seat of demo on gate@seat is busy/, out)) ==
+             1,
+           out
+
     assert log(dir) =~ "local mix test run fallback build none only 1\n"
+    assert log(dir) =~ "scope\nlocal mix test run fallback"
     refute log(dir) =~ "seat mix"
   end
 
   @tag scenario: "deployment/FR-1676/S2"
-  test "a check host that does not answer counts as busy: at its cores this host waits, then the seat runs it",
+  test "a check host that does not answer counts as busy: at its ceiling this host waits, then the seat runs it",
        %{
          tmp_dir: dir
        } do
@@ -314,13 +357,13 @@ defmodule LagrangeHost.LoopHostMixTest do
     {out, 0} =
       mix(dir, ["test"], [
         {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
-        {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)}
       ])
 
-    assert [_] = Regex.scan(~r/build:fallback:130/, out)
+    assert length(Regex.scan(~r/build:fallback:130/, out)) == 1, out
 
     assert log(dir) =~
-             "local mix deps.get run fallback build none only 1\nlocal mix test run fallback"
+             "local mix deps.get run fallback build none only 1\nscope\nlocal mix test run fallback"
 
     assert log(dir) =~ "local mix test run fallback build none only 1\n"
 
@@ -331,7 +374,7 @@ defmodule LagrangeHost.LoopHostMixTest do
   test "a fallback fetches the deps here once per mix.lock", %{tmp_dir: dir, work: work} do
     env = [
       {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
-      {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-low")}
+      {"LAGRANGE_MIX_STAT", stat(dir, 79)}
     ]
 
     {_, 0} = mix(dir, ["test"], env)
@@ -341,6 +384,149 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 2}\n")
     {_, 0} = mix(dir, ["test"], env)
     assert [_, _] = Regex.scan(~r/local mix deps.get/, log(dir))
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S7"
+  test "a fallback runs on the deps of the mix.lock of its tree, never the shared deps the caller names",
+       %{
+         tmp_dir: dir,
+         work: work
+       } do
+    File.write!(Path.join(work, "mix.lock"), "%{\"dep\": 1}\n")
+    key = git(dir, ["-C", work, "hash-object", "mix.lock"])
+    deps = Path.join(dir, "cache/demo/deps-#{key}/deps")
+
+    {out, 0} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+        {"MIX_DEPS_PATH", Path.join(dir, "shared-deps")}
+      ])
+
+    assert File.read!(Path.join(dir, "stub.log.deps")) == "deps.get #{deps}\ntest #{deps}\n", out
+    assert File.dir?(deps)
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S8"
+  test "the shim reclaims its own stale and part directories older than an hour before the disk test",
+       %{
+         tmp_dir: dir
+       } do
+    old = Path.join(dir, "cache/demo/build-x.part")
+    stale = Path.join(dir, "cache/stale-1")
+    fresh = Path.join(dir, "cache/demo/deps-y.part")
+    for d <- [old, stale, fresh], do: File.mkdir_p!(Path.join(d, "f"))
+    hour_ago = System.os_time(:second) - 7200
+
+    for d <- [old, stale] do
+      {_, 0} = System.cmd("touch", ["-d", "@#{hour_ago}", d])
+    end
+
+    {_, 0} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)}
+      ])
+
+    refute File.exists?(old)
+    refute File.exists?(stale)
+    assert File.dir?(fresh)
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S4"
+  test "the fallback slots cap the runs here: one past the cap waits for a slot, then runs", %{
+    tmp_dir: dir
+  } do
+    held = Path.join(dir, "held")
+
+    holder =
+      Task.async(fn ->
+        System.cmd("flock", [
+          Path.join(dir, "slots/slot-1"),
+          "sh",
+          "-c",
+          ": > \"$0\"; sleep 3",
+          held
+        ])
+      end)
+
+    wait_for(held)
+
+    {out, 0} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+        {"LAGRANGE_MIX_LOCAL_SLOTS", "1"}
+      ])
+
+    assert length(
+             Regex.scan(~r/all 1 fallback slots of this host are taken; this run waits/, out)
+           ) == 1,
+           out
+
+    assert length(Regex.scan(~r/build:fallback:130/, out)) == 1, out
+    assert log(dir) =~ "local mix test run fallback"
+    Task.await(holder)
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S5"
+  test "disk under the floor holds the fallback: the run waits and never runs here", %{
+    tmp_dir: dir
+  } do
+    {out, 75} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/dead-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+        {"LAGRANGE_MIX_DISK_FLOOR_KB", "999999999999"},
+        {"LAGRANGE_MIX_MAX_WAIT_S", "1"}
+      ])
+
+    assert out =~ ~r/MB free, under the floor of \d+ MB; this run waits for the first free seat/
+    assert out =~ "stopped"
+    refute out =~ "build:fallback"
+    refute log(dir) =~ "local mix"
+  end
+
+  defp pair(dir, busy) do
+    [
+      {"SECOND_STAT", stat(dir, busy)},
+      {"LAGRANGE_MIX_HOST", "gate@seat gate@second"},
+      {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/pair-ssh")},
+      {"LAGRANGE_MIX_MAX_WAIT_S", "1"}
+    ]
+  end
+
+  @tag scenario: "deployment/FR-1677/S3"
+  test "a second check host refuses a fallback claim while its CPU is at its ceiling", %{
+    tmp_dir: dir
+  } do
+    {out, 75} = mix(dir, ["test"], pair(dir, 80))
+
+    assert out =~ "CPU 80.0% busy, at or over the fallback ceiling of 80%; the host is busy", out
+    assert log(dir) =~ "ssh gate@second --fallback\n"
+    refute log(dir) =~ "seat mix"
+    refute log(dir) =~ "local mix"
+    refute out =~ "build:fallback"
+  end
+
+  @tag scenario: "coding-loop/FR-1919/S6"
+  test "a second check host takes the fallback run under its ceiling, said and logged once", %{
+    tmp_dir: dir
+  } do
+    {out, 3} = mix(dir, ["test"], pair(dir, 79))
+
+    assert [_] =
+             Regex.scan(
+               ~r/build:fallback:gate@second every seat of demo on gate@seat is busy/,
+               out
+             ),
+           out
+
+    assert log(dir) =~ "seat mix test in clone"
+    refute log(dir) =~ "local mix"
+
+    assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
+             ~r/Z .*work every seat of demo on gate@seat is busy on gate@second\n/
   end
 
   @tag scenario: "deployment/FR-1676/S4"
@@ -441,7 +627,8 @@ defmodule LagrangeHost.LoopHostMixTest do
           [
             JSON.encode!(%{
               "lagrange_loop_check_hosts" => [
-                %{"host" => "gate@178.0.0.1", "repos" => ["lagrange"]}
+                %{"host" => "gate@178.0.0.1", "repos" => ["lagrange"]},
+                %{"host" => "gate@130.0.0.1", "repos" => ["lagrange"]}
               ]
             })
           ],
@@ -449,7 +636,10 @@ defmodule LagrangeHost.LoopHostMixTest do
         stderr_to_stdout: true
       )
 
-    assert File.read!(dest) =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n", out
+    assert File.read!(dest) =~ "LAGRANGE_MIX_HOST=\"gate@178.0.0.1 gate@130.0.0.1\"\n", out
+    assert File.read!(dest) =~ "LAGRANGE_MIX_CPU_CEIL_PCT=80\n"
+    assert File.read!(dest) =~ "LAGRANGE_MIX_LOCAL_SLOTS=\"\"\n"
+    assert File.read!(dest) =~ "LAGRANGE_MIX_SLOT_DIR=/run/lagrange-mix\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_KEY=/etc/lagrange/check-host.key\n"
     assert File.read!(dest) =~ "LAGRANGE_MIX_REAL=/usr/local/bin/mix\n"
@@ -509,7 +699,7 @@ defmodule LagrangeHost.LoopHostMixTest do
         fleet_vars
       )
 
-    assert env =~ "LAGRANGE_MIX_HOST=gate@178.0.0.1\n"
+    assert env =~ "LAGRANGE_MIX_HOST=\"gate@178.0.0.1\"\n"
     assert env =~ "LAGRANGE_MIX_REPOS=\"lagrange\"\n"
     assert env =~ "LAGRANGE_MIX_KEY=/etc/lagrange/fleet.key\n"
   end

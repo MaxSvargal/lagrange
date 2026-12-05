@@ -20,7 +20,8 @@
 #   the command's directory, arguments and environment; `lagrange-mix-seat` beside this entry runs that mix command in
 #   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
 #   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
-#   joins another run, runs attached only and takes no --commit.
+#   joins another run, runs attached only and takes no --commit. Another host sends its fallback run here with --fallback
+#   (coding-loop/FR-1919), refused with exit 75 while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT (80) busy or more.
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
 #   take now, none while the idle cores are under the floor; `seats --class land` counts against a landing's floor.
 #   `admission GATE` (coding-loop/FR-1593), takes no seat: "admit GATE; FACTS" (exit 0) when a claim of GATE
@@ -243,7 +244,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|admission GATE, or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|admission GATE, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 # An account with no seats of REPO that may act as their owner runs the gate as that owner (deployment/FR-1937).
@@ -275,7 +276,7 @@ if [ "$gate" = load ]; then
   printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
   exit 0
 fi
-detach="" load_wait="" named="" class="" urgent=""
+detach="" load_wait="" named="" class="" urgent="" fallback_claim=""
 hotfix="${LANE_GATE_HOTFIX:-}"
 case "$gate" in
   heavy | attach | status | cancel | killed | admission) ;;
@@ -287,6 +288,7 @@ case "$gate" in
         --urgent) urgent=1 ;;
         --class=*) class="${!#}" class="${class#--class=}" ;;
         --hotfix) hotfix=1 ;;
+        --fallback) fallback_claim=1 ;;
         --commit=*) named="${!#}" named="${named#--commit=}" ;;
         *)
           before=$(($# - 1))
@@ -1286,6 +1288,26 @@ sample_cores() {
 }
 cpu_line() { awk '$1 == "cpu" { print; exit }' "$1" 2>/dev/null || true; }
 
+# coding-loop/FR-1919: the CPU busy share in percent, user, nice, system, irq, softirq and steal over all ticks, between
+# two readings of /proc/stat one second apart (or LAGRANGE_LANE_GATE_STAT's FIRST:SECOND); empty when a reading fails.
+cpu_busy() {
+  local first second
+  if [ -n "${LAGRANGE_LANE_GATE_STAT:-}" ]; then
+    first="$(cpu_line "${LAGRANGE_LANE_GATE_STAT%%:*}")"
+    second="$(cpu_line "${LAGRANGE_LANE_GATE_STAT#*:}")"
+  else
+    first="$(cpu_line /proc/stat)"
+    [ -z "$first" ] || { sleep 1; second="$(cpu_line /proc/stat)"; }
+  fi
+  [ -n "$first" ] && [ -n "${second:-}" ] || return 0
+  printf '%s\n%s\n' "$first" "$second" | awk '
+    NR == 1 { for (i = 2; i <= 9; i++) p[i] = $i + 0 }
+    NR == 2 {
+      for (i = 2; i <= 9; i++) { d[i] = $i - p[i]; all += d[i] }
+      if (all > 0) printf "%.1f", (d[2] + d[3] + d[4] + d[7] + d[8] + d[9]) * 100 / all
+    }'
+}
+
 read_load() {
   [ -n "${cores:-}" ] || sample_cores
   loads="$(awk '{ print $1, $2; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}" 2>/dev/null || true)"
@@ -1342,11 +1364,20 @@ admit() {
 # (deployment/FR-527, stale heavy holders freed before the count refuses), every seat held (stale holders freed
 # first), the load ceiling of a heavy gate, the idle core floor of a light one's CLASS (deployment/FR-2027), and the aged
 # heavy run a precommit yields to while another seat is held (testing/FR-1348, deployment/FR-449). A lane claim also
-# yields to a waiting landing and leaves LANE_GATE_LAND_SEATS free seats to landings.
+# yields to a waiting landing and leaves LANE_GATE_LAND_SEATS free seats to landings. A claim another host sends here as
+# its fallback (--fallback) is refused while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT busy or more (coding-loop/FR-1919).
 refusal() {
-  local g="$1" cls="${2:-$class}" held n free=0 min name
+  local g="$1" cls="${2:-$class}" held n free=0 min name cpu
   read -r min name <<< "$(floor_of "$cls")"
   read_load
+  if [ -n "$fallback_claim" ]; then
+    cpu="$(cpu_busy)"
+    if [ -n "$cpu" ] && awk -v b="$cpu" -v c="${LAGRANGE_MIX_CPU_CEIL_PCT:-80}" 'BEGIN { exit !(b >= c) }'; then
+      printf 'CPU %s%% busy, at or over the fallback ceiling of %s%%; the host is busy' "$cpu" \
+        "${LAGRANGE_MIX_CPU_CEIL_PCT:-80}"
+      return 0
+    fi
+  fi
   if [ -z "$main_prove" ] && main_waits; then
     printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
     return 0
