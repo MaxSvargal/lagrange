@@ -154,13 +154,22 @@ defmodule Lagrange.Loop.Tasks do
   @spec level(Path.t(), String.t()) :: String.t() | nil
   def level(root, change), do: key(root, change, "level")
 
+  @doc "The priority `change`'s `.openspec.yaml` names, or `nil`."
+  @spec priority(Path.t(), String.t()) :: integer() | nil
+  def priority(root, change) do
+    case key(root, change, "priority") do
+      nil -> nil
+      text -> with {n, ""} <- Integer.parse(text), do: n, else: (_ -> nil)
+    end
+  end
+
   defp key(root, change, key) do
     path = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
 
     with {:ok, body} <- File.read(path),
-         {:ok, %{^key => name}} when is_binary(name) and name != "" <-
+         {:ok, %{^key => name}} when is_integer(name) or (is_binary(name) and name != "") <-
            YamlElixir.read_from_string(body) do
-      name
+      to_string(name)
     else
       _ -> nil
     end

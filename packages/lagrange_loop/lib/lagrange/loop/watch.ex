@@ -821,6 +821,10 @@ defmodule Lagrange.Loop.Watch do
       ["lagrange-loop-*"]
   end
 
+  @doc "`rows` in the start order of the rule: rank, priority, most waiting, then id (`coding-loop/FR-934`)."
+  @spec start_order([map()]) :: [map()]
+  def start_order(rows), do: rows |> rank() |> Enum.sort_by(&order/1)
+
   @doc """
   `rows` with the rank of `coding-loop/FR-492`: `waiting`, the number of
   other rows that reach each row through `open` (its unmet dependencies),

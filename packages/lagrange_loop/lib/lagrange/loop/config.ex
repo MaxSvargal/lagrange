@@ -57,6 +57,7 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-1627`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
+  - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -96,6 +97,7 @@ defmodule Lagrange.Loop.Config do
     models: [coder: "opus", fallback: "sonnet"],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
+    forecast: [],
     batch_rotate: false,
     batch_rule: :affinity,
     batch_affinity: 0.2,

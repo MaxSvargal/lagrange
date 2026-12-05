@@ -13,9 +13,11 @@
 
 ## 2. Report and print (`coding-loop/FR-936`)
 
-- [ ] 2.1 After 1.2, write `coding-loop/FR-936/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/forecast_report_test.exs` with a temp checkout, a stub rate source and the reporter's `:now` option; red on the base. Then read the watch's order and the turn limit, call the forecast from the reporter on a base change or after an hour, keep `.git/gatehouse/forecast.json`, and add the change fields and the `forecast.repo` subject (design D7, D8). {tokens: 60000}
+- [x] 2.1 After 1.2, write `coding-loop/FR-936/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/forecast_report_test.exs` with a temp checkout, a stub rate source and the reporter's `:now` option; red on the base. Then read the watch's order and the turn limit, call the forecast from the reporter on a base change or after an hour, keep `.git/gatehouse/forecast.json`, and add the change fields and the `forecast.repo` subject (design D7, D8). {tokens: 60000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/forecast_report_test.exs test/lagrange/loop/state_reporter_test.exs --max-cases 2` green.
   Fault-injection plan: recompute on every report; S2 must fail on the computation count. Omit `stream` from the change value; S1 must fail.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/forecast_report.ex -- recomputed on every report
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/forecast_report_test.exs -- S2 "no recomputation within the hour" saw a second rates read
 - [ ] 2.2 After 2.1, write `coding-loop/FR-936/S3` first in `packages/lagrange_loop/test/mix/tasks/lagrange_loop_forecast_test.exs`; red on the base, where `forecast` is no verb. Then add the read-only `forecast` verb with `--json`. {tokens: 20000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/mix/tasks/lagrange_loop_forecast_test.exs --max-cases 2` green.
   Fault-injection plan: let the verb recompute and write the file; S3 must fail on the changed file.
