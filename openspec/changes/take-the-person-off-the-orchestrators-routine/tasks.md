@@ -60,8 +60,9 @@
 
 ## 5. The orchestrator skill
 
-- [ ] 5.1 After 1.2, 2.1, 3.2 and 4.1, edit `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` ("The cycle": read the unacted `vitals` entry first, start what it lists, draft the rest, `vitals acted`; keep 12 hours of plan items; unattended turns write no report; "Proactive pass": also on each `vitals` entry; "Asking the operator": push only through `push`, record each steering instruction with `directive add`) and `references/pacing.md`. {no-behavior: skill text} {tokens: 15000}
+- [x] 5.1 After 1.2, 2.1, 3.2 and 4.1, edit `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` ("The cycle": read the unacted `vitals` entry first, start what it lists, draft the rest, `vitals acted`; keep 12 hours of plan items; unattended turns write no report; "Proactive pass": also on each `vitals` entry; "Asking the operator": push only through `push`, record each steering instruction with `directive add`) and `references/pacing.md`. {no-behavior: skill text} {tokens: 15000}
   Verify: `mix test ops/test/skill_names_test.exs` and `mix gatehouse.step prompt_names` green.
+  Verified: ops/test/skill_names_test.exs 6 passed; prompt_names reports only references/lane-brief.md:9 (mix gatehouse.lane.start), a line this change does not touch and the base holds as is.
 
 ## 6. Gates
 

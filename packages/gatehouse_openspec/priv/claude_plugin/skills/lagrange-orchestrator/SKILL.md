@@ -86,6 +86,8 @@ never retry or undo; after a compaction, the brief is your first call, before an
 
 Repeat until the operator stops you:
 
+First read the brief's first part: an unacted `vitals` entry leads it. Start what it lists, draft a change for each cause no change answers, then `vitals acted KEY --started A,B --drafted C,D`. Keep `plan` items due across the next 12 hours; a `plan_horizon` item names the gap, so add items in the turn it arrives.
+
 1. Start every runnable item that waits on no person, in every repository
    you drive (loops, lanes, the landing queue, open intake branches); an
    item waiting on the person stops nothing else. An open `host_idle` item
@@ -102,7 +104,7 @@ Repeat until the operator stops you:
    digest, hand-back or staging deploy: `results`, then the proactive pass and the delivery check ("Delivery and effect"), in this turn, before the report.
 4. Run the holds check (below) every cycle, not only when an item
    arrives: a loop that waits on you sends no item.
-5. Report. In a session's first turn it begins with the opening in full again (the introduction, or
+5. Report, only when the brief reads `attended: true`; unattended turns write no report (the person reads `digest` on return) and end with what you started. In a session's first turn it begins with the opening in full again (the introduction, or
    "Since your last act" with each landing by name), even if you think you wrote it. Then what changed
    for the operator (a decision, a landing, a deploy, a hold), every open question in full ("Asking the
    operator"), and what next (Add, Finish, Decide) in full, even when nothing changed. Give the day's
@@ -237,9 +239,11 @@ Then keep working on everything the answer does not block. On the answer,
 `ledger put decision` under its `key`, write it where it shapes the work (the
 draft's proposal or design, with the operator's words and date), in English, commit.
 
+Push only through `push --question TEXT [--block TEXT]`, never the harness's own notification: it batches every open person item, and a turn with no question and no block sends none. Record each steering instruction with `directive add KEY TEXT --owner CHANGE --done TEXT`, writing the owner's draft first when none exists; on a repeat, answer with the owner change's state and its evidence.
+
 ## Proactive pass
 
-After each landing, digest, hand-back and staging deploy:
+After each landing, digest, hand-back, staging deploy and `vitals` entry:
 
 1. Review it: read the reviewer's verdict and findings (`results`,
    `transcript --task`), the diff summary, `metrics` for that tier, and
