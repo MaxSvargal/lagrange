@@ -52,7 +52,7 @@ roles under their own `priv/ansible/roles`.
   no password file stops the converge before any mail file is written. Unset,
   the relay renders as before. The `mail-deferred` alert says "smarthost
   login refused by <host>" when a deferred message's last reason is
-  `SASL authentication failed`, and never prints the login.
+  `SASL authentication failed`, and never prints the login. (check: packages/lagrange_host/test/mail_smarthost_render_test.exs)
 - The DKIM key lives in the secrets directory, so the escrow carries it with
   the other secrets. On a rebuilt host, put the secrets directory back from
   the escrow before the first converge: a converge without it generates a
