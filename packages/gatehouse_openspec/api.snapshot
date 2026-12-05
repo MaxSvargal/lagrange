@@ -118,6 +118,10 @@ fun Gatehouse.OpenSpec.PromotedPointers.stale/1
 fun Gatehouse.OpenSpec.PromotedPointers.stale/2
 fun Gatehouse.OpenSpec.ProposedContract.diff/2
 fun Gatehouse.OpenSpec.ProposedContract.step/1
+fun Gatehouse.OpenSpec.Rate.changes/1
+fun Gatehouse.OpenSpec.Rate.figures/1
+fun Gatehouse.OpenSpec.Rate.figures/2
+fun Gatehouse.OpenSpec.Rate.trailers/2
 fun Gatehouse.OpenSpec.ScenarioLinks.app_dirs/1
 fun Gatehouse.OpenSpec.ScenarioLinks.app_dirs/2
 fun Gatehouse.OpenSpec.ScenarioLinks.baseline_path/0
@@ -222,6 +226,7 @@ module Gatehouse.OpenSpec.ObligationLock
 module Gatehouse.OpenSpec.PendingGraders
 module Gatehouse.OpenSpec.PromotedPointers
 module Gatehouse.OpenSpec.ProposedContract
+module Gatehouse.OpenSpec.Rate
 module Gatehouse.OpenSpec.ReviewScope
 module Gatehouse.OpenSpec.ScenarioLinks
 module Gatehouse.OpenSpec.ScenarioSkeleton
