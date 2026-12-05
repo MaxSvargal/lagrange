@@ -20,4 +20,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-mail-through-a-smarthost-with-a-login --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 4.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-mail-through-a-smarthost-with-a-login --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Verify: `mix precommit` green (GATEHOUSE_BASE=a4272403c4), `mix gatehouse.openspec.ids` 0 collisions, `mix openspec.check` exit 0, `openspec validate send-mail-through-a-smarthost-with-a-login --strict` valid.
