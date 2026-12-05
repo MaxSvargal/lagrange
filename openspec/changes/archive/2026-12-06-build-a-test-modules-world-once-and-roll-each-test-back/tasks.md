@@ -13,4 +13,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate build-a-test-modules-world-once-and-roll-each-test-back --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate build-a-test-modules-world-once-and-roll-each-test-back --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
