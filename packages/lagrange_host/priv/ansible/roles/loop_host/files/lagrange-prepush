@@ -586,17 +586,7 @@ clone="$(seat_clone "$seat")"
 
 umask 002
 if [ -d "${PREPUSH_PASSES:-}" ]; then
-  for n in passes skipped failed durations steady steps; do
-    link="$clone/.git/lagrange-test-$n" target="$PREPUSH_PASSES/$n"
-    [ -L "$link" ] && continue
-    mkdir -p "$target"
-    if [ -d "$link" ]; then
-      chmod -R g+w "$link"
-      for f in "$link"/*; do [ -e "$f" ] && { [ -e "$target/${f##*/}" ] || mv "$f" "$target/"; }; done
-      rm -rf "$link"
-    fi
-    ln -s "$target" "$link"
-  done
+  "${PREPUSH_PASS_LINKS:-$(dirname "$0")/lagrange-pass-links}" "$clone" "$PREPUSH_PASSES" >/dev/null
 fi
 
 unit="lagrange-prepush-$s"

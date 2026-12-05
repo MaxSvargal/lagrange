@@ -285,6 +285,19 @@
     - lagrange_repo_setup.rc == 0
   changed_when: true
 
+- name: The checkout's recorded-pass stores are links into the repository's shared store, as the account (`deployment/FR-263`)
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - "-n"
+      - "{{ lagrange_acct.name }}"
+      - "{{ lagrange_loop_prepush | dirname }}/lagrange-pass-links"
+      - "{{ lagrange_repo_path }}"
+      - "{{ lagrange_loop_mirror_root }}/{{ lagrange_repo_name }}.passes"
+  register: lagrange_repo_pass_links
+  changed_when: "'linked' in lagrange_repo_pass_links.stdout"
+  when: lagrange_repo_git.stat.exists
+
 - name: With assets, the browser tier is prepared (deployment/FR-358)
   ansible.builtin.include_tasks:
     file: browser.yml

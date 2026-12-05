@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-05
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person
+priority: 1
+metric: test_files_rerun_with_a_recorded_pass lower

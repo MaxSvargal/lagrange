@@ -43,6 +43,14 @@
     - lagrange_loop_lane_gate_peak_mb_heavy
     - lagrange_loop_lane_gate_mem_reserve_mb
 
+- name: The helper that links a clone's recorded-pass stores into its repository's shared store, beside each gate entry (`deployment/FR-263`)
+  ansible.builtin.copy:
+    src: lagrange-pass-links
+    dest: "{{ item }}/lagrange-pass-links"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+  loop: "{{ [lagrange_loop_prepush | dirname, lagrange_loop_lane_gate | dirname] | unique }}"
+
 - name: The helper that prepares a row's browser tier as the account (deployment/FR-358)
   ansible.builtin.copy:
     src: lagrange-browser

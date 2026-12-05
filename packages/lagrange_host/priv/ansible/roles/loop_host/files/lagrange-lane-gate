@@ -1871,13 +1871,7 @@ git -C "$clone" fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+
 git -C "$clone" fetch -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
-  for n in passes skipped failed durations steady steps; do
-    link="$clone/.git/lagrange-test-$n" target="$LANE_GATE_PASSES/$n"
-    [ -L "$link" ] && continue
-    mkdir -p "$target"
-    rm -rf "$link"
-    ln -s "$target" "$link"
-  done
+  "${LANE_GATE_PASS_LINKS:-$(dirname "$0")/lagrange-pass-links}" "$clone" "$LANE_GATE_PASSES" >/dev/null
 fi
 
 restore="${bases%%[[:space:]]*}"

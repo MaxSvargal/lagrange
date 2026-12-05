@@ -76,6 +76,9 @@ defmodule Gatehouse.Tests.Store do
 
   defp environment_name(path), do: Base.encode16(:crypto.hash(:sha256, path), case: :lower)
 
+  @doc "Removes the pass of `key` from `store`, if it has one."
+  def forget(store, key), do: File.rm(Path.join(store, key))
+
   @doc """
   Records `key` as a file every test of which the run excluded or skipped,
   beside `store`: not a pass, so never a closure miss.
