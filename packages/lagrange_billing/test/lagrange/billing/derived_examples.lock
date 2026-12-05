@@ -118,7 +118,7 @@ Lagrange.Billing.OrderNumber.take/one_number_per_generation/duplicate
 Lagrange.Billing.OrderNumber.take/unique_number/duplicate
 Lagrange.Billing.Plan.seed/features/required
 Lagrange.Billing.Plan.seed/included_tokens/min
-Lagrange.Billing.Plan.seed/included_tokens/required
+Lagrange.Billing.Plan.seed/included_tokens/required  # change: let-a-plan-carry-no-allowance-cap
 Lagrange.Billing.Plan.seed/key/max_length
 Lagrange.Billing.Plan.seed/key/required
 Lagrange.Billing.Plan.seed/overage_prices/required

@@ -117,14 +117,13 @@ defmodule LagrangeGen.FreshEntityGatesTest do
     end
   end
 
-  defp base(:no_dependency),
-    do: Map.update!(LagrangeGen.Base.files("shop", "plain"), "config/test.exs", &(&1 <> config()))
+  defp base(:no_dependency), do: configured(no_package(LagrangeGen.Base.files("shop", "plain")))
 
-  defp base(:no_product), do: depend(LagrangeGen.Base.files("shop", "plain"))
+  defp base(:no_product), do: LagrangeGen.Base.files("shop", "plain")
 
   defp product do
-    base(:no_dependency)
-    |> depend()
+    LagrangeGen.Base.files("shop", "plain")
+    |> configured()
     |> Map.put("test/support/examples_product.ex", @product)
     |> Map.put("mix.lock", "%{}\n")
     |> Map.put(".sobelow-skips.tsv", @reviewed)
@@ -138,13 +137,13 @@ defmodule LagrangeGen.FreshEntityGatesTest do
     """
   end
 
-  defp depend(files) do
+  defp configured(files), do: Map.update!(files, "config/test.exs", &(&1 <> config()))
+
+  defp no_package(files) do
     Map.update!(files, "mix.exs", fn mix ->
-      String.replace(
-        mix,
-        "{:lagrange_app,",
-        ~s|{:lagrange_resource, path: "vendor/lagrange_resource", env: Mix.env()},\n      {:lagrange_app,|
-      )
+      dependency = ~s(      {:lagrange_resource, path: "vendor/lagrange_resource"},\n)
+      true = mix =~ dependency
+      String.replace(mix, dependency, "")
     end)
   end
 

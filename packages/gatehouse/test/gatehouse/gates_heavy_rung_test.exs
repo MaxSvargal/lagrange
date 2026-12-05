@@ -51,7 +51,7 @@ defmodule Gatehouse.GatesHeavyRungTest do
   defp door(context, args) do
     System.cmd("elixir", code_path() ++ ["-e", door_script(context, args)],
       cd: context.dir,
-      env: context.env,
+      env: Gatehouse.Tests.ChildEnv.env(context.env),
       stderr_to_stdout: true
     )
   end

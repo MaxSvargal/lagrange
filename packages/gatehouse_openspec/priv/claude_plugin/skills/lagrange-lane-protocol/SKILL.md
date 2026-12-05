@@ -173,7 +173,7 @@ You are working in a worktree for one change, for an orchestrator or for the loo
   `base-finding` or `blocker`. It lands at once in the lane's report,
   outside git, so a refused last call loses nothing.
 - A lesson goes through `mix lagrange.lessons add`, never an edit of
-  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer.
+  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer. (check: readonly)
 
 ## Hand-back
 

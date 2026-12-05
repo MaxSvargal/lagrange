@@ -49,7 +49,7 @@ defmodule Lagrange.Resource.Verification do
 
   defmodule Commutes do
     @moduledoc "Actions whose independent documents may run in any order."
-    @moduledoc tier: :internal
+    @moduledoc tier: :extension
     defstruct [:actions, __spark_metadata__: nil]
 
     @type t :: %__MODULE__{}
@@ -57,7 +57,7 @@ defmodule Lagrange.Resource.Verification do
 
   defmodule Conserves do
     @moduledoc "A sum over the tenant's rows the actions leave unchanged."
-    @moduledoc tier: :internal
+    @moduledoc tier: :extension
     defstruct [:measure, :over, __spark_metadata__: nil]
 
     @type t :: %__MODULE__{}

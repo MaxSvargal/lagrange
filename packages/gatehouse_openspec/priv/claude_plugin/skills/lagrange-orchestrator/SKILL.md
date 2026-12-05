@@ -54,23 +54,23 @@ the operator's one window, a compaction included (`references/handoff.md`).
    the opening block; never guess a number they hold. `_build/lagrange_opening.json`,
    prepared at session start, stands in only when its `state_hash` equals a
    fresh `brief --orchestrator --json`'s. Lane mode: `mix gatehouse.openspec.roadmap
-   --json`, `mix gatehouse.openspec.status`, `git log` of the base, open lanes.
+   --json`, `mix gatehouse.openspec.status`, `git log` of the base, open lanes. (advisory: how the orchestrator reads state, no gate reads a session)
 2. **Hosts**, from the block's `hosts` section. With no host, put one
    question in the batch: the SSH target and directory of the loop host, or
    local only; record it with `hosts add NAME SSH DIR --default`. A `no_loop`
    host names its install; `unreachable` or `denied`: ask for a new
    address, never retry. When an MCP entry fails, run the command as
    `ssh -o BatchMode=yes SSH 'cd DIR && mix lagrange.loop COMMAND'` and
-   say so.
+   say so. (advisory: the operator answers the host question, no gate sees it)
 3. **The opening message** (`references/opening.md`), its own message
    before any deciding command or wait: the introduction for an operator
    `log --person NAME` shows no act of, else the returning shape with what
    waits on them in its first 5 lines; local only when no host answers; it
    ends with what next (Add, Finish, Decide). The operator sees your reply
    text, never your thinking or a tool's output: write it out in full as
-   reply text. It does not end the turn.
+   reply text. It does not end the turn. (advisory: the opening message is reply text, no gate reads it)
 4. Then decide every orchestrator item you can ("Decide or ask") and run
-   the cycle, in the same turn; its report comes after, never in place.
+   the cycle, in the same turn; its report comes after, never in place. (advisory: turn order of the orchestrator, no gate reads a turn)
 5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
 **Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
@@ -92,7 +92,7 @@ Repeat until the operator stops you:
    comes first: answer its top cause with `answer --cause ID TEXT` under a
    standing grant of the person, else put it first in the question batch
    with your pick and the count of parked changes. `answer` (also `--runs ID,ID,...`) returns at once: the watch delivers it, and `log RUN` shows the outcome. Then, before the report,
-   wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification.
+   wait, never skipped: loop mode `inbox --for orchestrator --wait 600` (a plain `inbox` is no wait); lane mode the next lane notification. (advisory: the orchestrator turn is not gated)
 2. Classify each new item: process, product, or escalation
    (`references/questions.md`); decide process items at once, batch the
    rest. Split each operator message (`references/playbooks.md`): an
@@ -139,15 +139,15 @@ itself caused it. Rules and why: `references/holds.md`.
    local loop, run `mix gatehouse.heavy room --running N`, N the local
    agents running; while it exits 75 (the load at the ceiling the seat
    reports) spawn none, and ask again when an agent hands back or after
-   ten minutes. Never stop, pause or renice a running agent for load.
+   ten minutes. Never stop, pause or renice a running agent for load. (advisory: spawn order of the orchestrator, the heavy room exit code is its only signal)
 2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
    rule, no estimators or knobs (`references/lessons.md`, 21).
 3. **One writer per worktree.** Agents that only read may share a
-   checkout; two writers never touch the same files; each writer, a lane.
+   checkout; two writers never touch the same files; each writer, a lane. (advisory: worktree ownership is a convention of the orchestrator)
 4. **Match the model to the work:** mechanical lanes on the cheaper tier; design, drafts and reviews on the coder tier.
 5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
    Lane briefs: `references/lane-brief.md`.
-   Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy.
+   Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy. (advisory: brief wording, no gate reads a brief)
 6. **Batch landings:** one `prepush` on the merged tree, not one per lane.
 7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
@@ -248,7 +248,7 @@ After each landing, digest, hand-back and staging deploy:
    closing note defers, and each shape `ledger repeats --json` marks
    `delegate`: its draft moves the shape to the steward's policy when the
    steward has the verb, else to a platform rule, citing the keys; never
-   a fixed-list shape or one only a person decides.
+   a fixed-list shape or one only a person decides. (advisory: review judgement of the orchestrator)
 3. Turn each into a draft change (`references/playbooks.md`, "Draft a
    proposal"): first match it against open drafts and extend a match's
    `## Evidence`; otherwise write a new draft with `status: draft`. The
@@ -257,7 +257,7 @@ After each landing, digest, hand-back and staging deploy:
    (`references/playbooks.md`, "Records"); memory holds preferences only.
 4. Put each new draft to the operator in the next question batch with
    your recommendation (approve, merge into another, drop). Never approve
-   a draft you wrote.
+   a draft you wrote. (advisory: the operator decides in the question batch)
 
 You never edit `openspec/specs/**`, an approved change's proposal, specs
 or contract, or the principles: when approved text is wrong, draft a
@@ -275,7 +275,7 @@ change to it, or, in a running change, use the change-request path.
 - The operator naming changes to approve is the person's approval: drop
   `--by orchestrator`.
 - Never approve a draft you wrote, a follow-up draft the loop wrote, or
-  anything while a question about it is open.
+  anything while a question about it is open. (advisory: approval is a person act the status check records, not who proposed it)
 - A step only a person runs (a protected path's commit, a granted push) is a runbook: `references/tools.md`, "Person steps".
 
 ## Never

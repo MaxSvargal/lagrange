@@ -109,8 +109,9 @@ defmodule Lagrange.Loop.StewardSilentTest do
 
   @tag scenario: "coding-loop/FR-591/S1"
   test "no pass ever names never, and a missing journalctl reads unavailable", ctx do
-    File.rm!(Path.join(ctx.path |> String.split(":") |> hd(), "journalctl"))
-    tick(ctx, ctx.on, DateTime.utc_now())
+    bin = ctx.path |> String.split(":") |> hd()
+    File.rm!(Path.join(bin, "journalctl"))
+    tick(%{ctx | path: bin}, ctx.on, DateTime.utc_now())
 
     assert [item] = items(ctx.root)
     assert item.reason =~ "since never"

@@ -22,6 +22,7 @@ config :lagrange_engine, Lagrange.Engine.Test, glue: Lagrange.Engine.Test.Platfo
 # policy refuses before any change, and the refusals stay in `test/access.matrix`.
 config :lagrange_test_kit, LagrangeTestKit,
   matrix_skip: [
+    {Lagrange.Observability.Event, :prune},
     {Lagrange.Observability.Rollup, :prune},
     {Lagrange.Observability.StateEvent, :append},
     {Lagrange.Observability.StateEvent, :history},
@@ -33,7 +34,10 @@ config :lagrange_test_kit, LagrangeTestKit,
   domain_skip: [
     {{Lagrange.Observability.Rollup, :prune_expired},
      "a generic action of the :prune schedule with no tenant, policy or transition to derive; " <>
-       "rollup_reporter_test.exs runs the :prune it calls, nothing runs prune_expired itself yet"}
+       "rollup_reporter_test.exs runs the :prune it calls, nothing runs prune_expired itself yet"},
+    {{Lagrange.Observability.Event, :prune_expired},
+     "a generic action of the :prune schedule with no tenant, policy or transition to derive; " <>
+       "nothing runs it or the :prune it calls yet (report-what-the-kit-could-not-check)"}
   ]
 
 config :lagrange_test_kit, inventory: :gate

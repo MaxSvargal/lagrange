@@ -11,7 +11,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true, deps: [Lagrange.Resource.Verification, Lagrange.TestKit.Laws]
 
     @behaviour LagrangeTestKit.Kit
 

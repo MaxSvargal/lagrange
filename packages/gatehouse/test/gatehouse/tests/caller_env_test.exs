@@ -87,11 +87,12 @@ defmodule Gatehouse.Tests.CallerEnvTest do
     {out, status} =
       System.cmd("mix", ["test", "test/mix/tasks/gatehouse_run_test.exs"],
         cd: @package,
-        env: [
-          {"MIX_ENV", "test"},
-          {"GATEHOUSE_BASE", unrelated_commit(dir)},
-          {"GATEHOUSE_TEST_PASSES", nil}
-        ],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"MIX_ENV", "test"},
+            {"GATEHOUSE_BASE", unrelated_commit(dir)},
+            {"GATEHOUSE_TEST_PASSES", nil}
+          ]),
         stderr_to_stdout: true
       )
 
@@ -111,6 +112,8 @@ defmodule Gatehouse.Tests.CallerEnvTest do
     IO.puts("loop=" <> inspect(System.get_env("LAGRANGE_LOOP_RUN")))
     """)
 
+    File.write!(Path.join(dir, "run"), :erlang.term_to_binary(%{derived_skip: []}))
+
     pa =
       :code.get_path()
       |> Enum.map(&to_string/1)
@@ -119,11 +122,12 @@ defmodule Gatehouse.Tests.CallerEnvTest do
 
     {out, 0} =
       System.cmd("elixir", pa ++ [script],
-        env: [
-          {"GATEHOUSE_TEST_PASSES", Path.join(dir, "run")},
-          {"GATEHOUSE_BASE", "origin/main"},
-          {"LAGRANGE_LOOP_RUN", "1"}
-        ],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"GATEHOUSE_TEST_PASSES", Path.join(dir, "run")},
+            {"GATEHOUSE_BASE", "origin/main"},
+            {"LAGRANGE_LOOP_RUN", "1"}
+          ]),
         stderr_to_stdout: true
       )
 

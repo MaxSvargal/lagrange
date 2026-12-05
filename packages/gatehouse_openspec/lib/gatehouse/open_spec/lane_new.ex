@@ -300,7 +300,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
-  `packages/*` that `dir` holds too, replacing what `dir` had there.
+  directory two levels down that `dir` holds too, replacing what `dir`
+  had there.
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -317,9 +318,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   defp packages(root, dir) do
-    for path <- Path.wildcard(Path.join(root, "packages/*")),
-        rel = Path.relative_to(path, root),
+    for built <- Path.wildcard(Path.join(root, "*/*/{deps,_build}")),
+        rel = built |> Path.dirname() |> Path.relative_to(root),
         File.dir?(Path.join(dir, rel)),
+        uniq: true,
         do: rel
   end
 

@@ -29,7 +29,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :public
 
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true
 
     @compile {:no_warn_undefined, [LagrangeTestKit.Refusals]}
 

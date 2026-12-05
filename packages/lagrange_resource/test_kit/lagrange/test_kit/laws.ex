@@ -17,7 +17,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    use Boundary, top_level?: true, check: [in: false, out: false]
+    use Boundary, top_level?: true, deps: [Lagrange.Resource.Verification]
 
     @compile {:no_warn_undefined, [Lagrange.Resource.Test.Invariants]}
 

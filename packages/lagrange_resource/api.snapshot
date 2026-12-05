@@ -272,6 +272,8 @@ module Lagrange.Resource.RowLevelSecurity
 module Lagrange.Resource.Secrets
 module Lagrange.Resource.TenantOwned
 module Lagrange.Resource.Verification
+module Lagrange.Resource.Verification.Commutes
+module Lagrange.Resource.Verification.Conserves
 module Lagrange.Resource.Verification.Info
 module Lagrange.Resource.Verifiers.TenantIsolation
 module Lagrange.Scope

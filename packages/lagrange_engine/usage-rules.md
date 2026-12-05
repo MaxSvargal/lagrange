@@ -118,7 +118,9 @@ function, by module (`testing/FR-1567`):
   drives it on after the test acted through the product, `Test.answer/2,3` decides the open
   gate and drives on, `Test.signal/3` sends the run a signal, `Test.tick/2` moves the engine
   clock and drives the jobs due, `Test.settle/2` runs a run's stage work until it is done
-  (`testing/FR-067`), and `Test.until/1` stops later drives before a role's stage starts. (check: kit_usage_rules)
+  (`testing/FR-067`), `Test.until/1` stops later drives before a role's stage starts, and
+  `Test.listeners/1` turns off or on the listener jobs a run's terminal signals queue for later
+  drives (`engine/FR-595`). (check: kit_usage_rules)
 - `Lagrange.Engine.Test`, stages and roles: `Test.run_stage/3,4` executes a role's stage in the
   calling process (`engine/FR-611`), `Test.stage_key/2` is the key it would begin with,
   `Test.follow/3` routes a finished stage on given check verdicts and `Test.judge/2` on its own

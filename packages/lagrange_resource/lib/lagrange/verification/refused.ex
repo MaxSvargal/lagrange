@@ -5,7 +5,7 @@ defmodule Lagrange.Verification.Refused do
   carries no field, so no form shows it against an input.
   """
 
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  use Boundary, top_level?: true
 
   use Splode.Error, fields: [:subject, :check, :function, :blame], class: :invalid
 

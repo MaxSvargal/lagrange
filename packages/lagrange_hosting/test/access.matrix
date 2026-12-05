@@ -27,6 +27,13 @@ Lagrange.Hosting.Beam.SandboxSample.prune	member	active	refuse
 Lagrange.Hosting.Beam.SandboxSample.read	member	active	refuse
 Lagrange.Hosting.Beam.SandboxSample.record	member	active	refuse
 Lagrange.Hosting.Beam.SandboxSample.since	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.abort_move	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.begin_move	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.claim	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.destroy	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.finish_move	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.for_workspace	member	active	refuse
+Lagrange.Hosting.Beam.WorkspaceHome.read	member	active	refuse
 Lagrange.Hosting.OrphanedStore.due	member	active	refuse
 Lagrange.Hosting.OrphanedStore.fail_reclaim	member	active	refuse
 Lagrange.Hosting.OrphanedStore.observe	member	active	refuse

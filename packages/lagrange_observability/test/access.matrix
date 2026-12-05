@@ -15,6 +15,9 @@ Lagrange.Observability.Batch.read	member	active	refuse
 Lagrange.Observability.Batch.read	platform_admin	active	allow
 Lagrange.Observability.Batch.receive	member	active	refuse
 Lagrange.Observability.Batch.receive	platform_admin	active	allow
+Lagrange.Observability.Event.prune	member	active	refuse
+Lagrange.Observability.Event.read	member	active	refuse
+Lagrange.Observability.Event.read	platform_admin	active	allow
 Lagrange.Observability.FunnelEvent.read	member	active	refuse
 Lagrange.Observability.FunnelEvent.read	platform_admin	active	allow
 Lagrange.Observability.FunnelEvent.record	member	active	refuse

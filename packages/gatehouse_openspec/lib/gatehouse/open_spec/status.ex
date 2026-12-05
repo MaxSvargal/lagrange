@@ -258,7 +258,7 @@ defmodule Gatehouse.OpenSpec.Status do
 
   @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
                     autonomy level stream exclusive milestone plan origin hold hold_by guards
-                    skip_specs version goal metric)
+                    skip_specs version goal metric migration)
 
   @doc """
   The top-level keys a change's `.openspec.yaml` may carry: the dialect's

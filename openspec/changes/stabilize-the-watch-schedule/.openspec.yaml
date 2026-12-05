@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: coding-loop
 origin: agent
+metric: start_refused_events_per_day lower

@@ -110,6 +110,16 @@ requirement.
   the test ends).
 - An expensive fixture is built once per module: `Fixtures.once(:name, build: fun,
   teardown: fun)` in `setup_all`; tests read it and never write to it. (advisory: a test writing to a shared fixture is not scanned)
+- Database rows every test of a `LagrangeTestKit.DataCase` module reads are built once:
+  `Fixtures.world(:name, repo: Repo, build: fun)` from `setup_all`; each test runs in a
+  savepoint rolled back after it. (check: kit_usage_rules)
+- A contribution to an extension point is proved with
+  `ExtensionPointCase.assert_contribution(point:, contributor:, contribution:, read:)`
+  (`platform/FR-267`). (check: kit_usage_rules)
+- `TenantContent.assert_declared/0,1` fails naming each resource of the domains that holds
+  tenant data without a `tenant_content` declaration. (check: kit_usage_rules)
+- A product scans workspace file access with `WorkspaceIo.rules/1` over its `source_rules:`
+  section (`sandbox/FR-1558`). (check: kit_usage_rules)
 - Rows: `seed!(Resource, attrs)` writes a row through `Ash.Seed` with a sample
   for every required attribute; walk an action only when it is under test.
   `Seed.seed!/3` with `tenant: id` writes a tenant row as that tenant, under

@@ -67,9 +67,9 @@ defmodule Lagrange.Loop.StewardAskRulesTest do
   describe "the rules" do
     setup %{dir: dir}, do: {:ok, steward_setup(dir)}
 
-    # protects: coding-loop/FR-1981 an in-progress earlier task is open.
-    @tag scenario: "coding-loop/FR-1981/S2"
-    test "coding-loop/FR-1981/S2 an in-progress earlier task keeps a waiting task waiting",
+    # protects: coding-loop/FR-2045 an in-progress earlier task is open.
+    @tag scenario: "coding-loop/FR-2045/S2"
+    test "coding-loop/FR-2045/S2 an in-progress earlier task keeps a waiting task waiting",
          ctx do
       tasks!(ctx, "## 1\n\n- [x] 1.1 A\n- [~] 1.2 B\n- [ ] 2.1 C\n")
       blocked = ask("b", "blocked: task 2.1: Task 2.1 depends on task 1.2, which is not done")

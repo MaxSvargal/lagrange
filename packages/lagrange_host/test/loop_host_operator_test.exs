@@ -207,7 +207,7 @@ defmodule LagrangeHost.LoopHostOperatorTest do
       keys =
         Enum.find(
           tasks("operator.yml"),
-          &(&1["ansible.builtin.include_tasks"] == "operator_keys.yml")
+          &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "operator_keys.yml")
         )
 
       assert keys["when"] =~ "lagrange_loop_operator_keys | length > 0"

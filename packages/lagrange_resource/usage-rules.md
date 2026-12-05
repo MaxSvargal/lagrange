@@ -109,7 +109,7 @@ tenant_isolation do
 end
 ```
 
-`tenant_content`: States that this resource's rows are an organization's content: the column that holds the organization, and either that the offboarding removal deletes the rows or why they are kept.
+`tenant_content`: States that this resource's rows are an organization's content: the column that holds the organization, and either that the offboarding removal deletes the rows, why they are kept, or that the product offboards them.
 
 ```elixir
 tenant_content do
@@ -137,6 +137,14 @@ tenant_content do
   key :tenant_id
   export false
   export_reason "a cache rebuilt from the exported rows"
+end
+```
+
+```elixir
+tenant_content do
+  key :tenant_id
+  offboarding :product
+  offboarding_reason "the product's lifecycle participant removes and exports these rows"
 end
 ```
 
@@ -174,6 +182,32 @@ funnel :activation, step: :first_publish, on: :publish
 
 ```elixir
 edit_of_run :revise, run: :run_id, size: :edit_size
+```
+
+`record_reference`: References by role to records of the kinds a registry knows.
+
+```elixir
+record_reference do
+  registry(MyApp.References)
+  reference(:owner)
+  kind_reference(:subject)
+end
+```
+
+`record_reference.reference`: Adds `<role>_type` and `<role>_id` and an index over the pair.
+
+```elixir
+reference(:owner)
+```
+
+```elixir
+reference(:target, id_type: :string)
+```
+
+`record_reference.kind_reference`: Adds `<role>_kind` alone.
+
+```elixir
+kind_reference(:subject)
 ```
 
 ### `Lagrange.Resource.Effects`
