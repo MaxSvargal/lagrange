@@ -127,7 +127,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     assert {out, 0} =
              System.cmd(gate, ["lagrange", "load"],
-               env: [{"LAGRANGE_LANE_GATE_LOADAVG", loadavg}]
+               env: [{"LAGRANGE_LANE_GATE_LOADAVG", loadavg}, {"LAGRANGE_LANE_GATE_HOMES", dir}]
              )
 
     assert out =~ ~r/^2\.25 [1-9]\d*\n$/
