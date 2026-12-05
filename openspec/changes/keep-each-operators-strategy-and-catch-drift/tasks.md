@@ -1,0 +1,44 @@
+## 1. The strategy record (`coding-loop/FR-2044`)
+
+- [ ] 1.1 Write `coding-loop/FR-2044/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/strategy_test.exs`, driving `Mix.Tasks.Lagrange.Loop.run/1` in a temp repository with revision files for two operators; both red on the base, where the ledger has no `strategy` kind. Then add the kind to `Lagrange.Loop.Store.LedgerRule`, `Lagrange.Loop.Strategy` with the read and checks of design D2 and the conflict item of D3, the `strategy set|show` verbs in `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` and `Lagrange.Loop.Commands`, and the `--tool`/`--operator` fields of D1 on the write. Oracle: the revision's goal with metric, target and date in `strategy show`; both operators' revisions kept; one `strategy_conflict:PRODUCT` person item naming both priorities; a refused revision with no cited figure. {tokens: 55000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/strategy_test.exs test/lagrange/loop/orchestrator_test.exs --max-cases 2` green; S1 and S2 red on the base.
+  Fault-injection plan: key revisions by operator alone so the second overwrites the first; S2 must fail on the kept revisions. Compare all of `priority` instead of its first entry; S2 must still pass and a third case with equal first entries must fail with a conflict item.
+
+## 2. Directions (`coding-loop/FR-2045`, `coding-loop/FR-2043`)
+
+- [ ] 2.1 After 1.1, write `coding-loop/FR-2045/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/direction_test.exs` over the test store with a fixed `:now`, calling `Lagrange.Loop.HealthPass.findings/1` for S1 and `direction close` for S2; both red on the base, where `direction` is no verb. Then add `Lagrange.Loop.Direction` and the `direction send|close|refuse|revert|list` verbs (design D5), and the unanswered-direction finder of D7 in `HealthPass`. Oracle: a health finding naming the direction and the RESHER orchestrator at 70 minutes and none at 50; the `direction_closed` event holding the median and the runs read; a `close` without `--read` refused. {tokens: 55000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/direction_test.exs test/lagrange/loop/health_pass_test.exs --max-cases 2` green.
+  Fault-injection plan: count the open time from the last revision instead of the opening; S1 must fail. Accept a close with no `--read`; S2 must fail.
+- [ ] 2.2 After 2.1, write `coding-loop/FR-2043/S2` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs` with a policy file granting nothing for production and a direction `--act deploy:production --tool strategist`; red on the base. Then add `Direction.admit/2` over `Lagrange.Loop.Steward.Deny` and `Lagrange.Loop.Steward.Policy` (design D6). Oracle: the direction item refused with reason `no grant`, one person item `direction_ungranted:ID` carrying the strategist's recommendation, and no deploy event or staging record written. {tokens: 35000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/operator_tool_test.exs --max-cases 2` green.
+  Fault-injection plan: check only the policy and skip `Steward.Deny`; S2 must fail with a policy entry that names production. Address the ungranted item to the orchestrator; S2 must fail on the addressee.
+
+## 3. Drift (`coding-loop/FR-2046`, `coding-loop/FR-2043`)
+
+- [ ] 3.1 After 1.1, write `coding-loop/FR-2046/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/drift_test.exs`, calling `Lagrange.Loop.Watch.tick/2` at window closes with 6 started or runnable fixture changes, 3 of them with a metric line naming a goal, and a goal whose `source` is an injected reader; both red on the base. Then add `Lagrange.Loop.Drift` (design D8), its call on the vitals clock of `coding-loop/FR-2039`, the figures in the `vitals` entry and in `Lagrange.Loop.Digest`, the `drift:` item, and its readdress to the person after a window that follows the orchestrator's last `plan` write. Oracle: the digest's unlinked share of 1/2, one `drift:unlinked` item, the person item naming the goal and the figure on the third window, and no `hold:` written. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/drift_test.exs test/lagrange/loop/vitals_test.exs test/lagrange/loop/digest_test.exs --max-cases 2` green.
+  Fault-injection plan: count a change with no metric line as linked; S1 must fail on the share. Readdress on the first open window instead of after the plan write; S2 must fail. Count an `unmeasured` goal as off target; a third case with a failing reader must fail.
+- [ ] 3.2 After 3.1, write `coding-loop/FR-2043/S1` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs`: an operator with no tool and runnable changes, one window close; a guard, green on the base once 3.1 is in, kept for the regression. Assert the `vitals` entry, the drift figures and the digest exist and no item names a tool. {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/operator_tool_test.exs --max-cases 2` green.
+  Fault-injection plan: skip the drift pass when no `strategy` entry names a tool; S1 must fail on the missing figures.
+
+## 4. The fleet read (`coding-loop/FR-2047`)
+
+- [ ] 4.1 After 3.1, write `coding-loop/FR-2047/S1` first in `packages/lagrange_loop/test/lagrange/loop/fleet_test.exs` with a fixture fleet file (two loop hosts, four products) and an injected runner that answers for one host with `fleet --here --json` rows built from fixture repositories and fails for the other; red on the base, where `fleet` is no verb. Then add `Lagrange.Loop.Fleet` and the `fleet [--operator NAME] [--here] [--json]` verb of design D9, with the `loop: [fleet: [checkouts:]]` setting in `Lagrange.Loop.Config`. Oracle: exit 0, two full rows, two rows naming the unreachable host and its error, and a `missing` field for a source with no record. {tokens: 60000}
+  Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/fleet_test.exs --max-cases 2` green.
+  Fault-injection plan: raise on the first host error; S1 must fail on the exit. Give one row per unreachable host instead of one per product; S1 must fail on the row count.
+
+## 5. The scorecard (`coding-loop/FR-2048`)
+
+- [ ] 5.1 After 2.1, write `coding-loop/FR-2048/S1` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/metrics/predictions_test.exs` from seeded `prediction_scored` events (10 by `tool:strategist`, 6 held, 1 reverted); red on the base. Then add `Gatehouse.OpenSpec.Metrics.Predictions` and its rows in `mix gatehouse.metrics`, and in `packages/lagrange_loop` the prediction fields of directions and bets and the due scoring through the `Lagrange.Loop.EffectCheck` reader (design D10), covered by a case in `packages/lagrange_loop/test/lagrange/loop/direction_test.exs`. Oracle: the strategist's row at 60% with one reverted direction; one scored event per prediction across two ticks. {tokens: 50000}
+  Verify: `cd packages/gatehouse_openspec && MIX_ENV=test nice -n 10 mix test test/gatehouse/open_spec/metrics/predictions_test.exs test/gatehouse/open_spec/metrics_test.exs --max-cases 2` and `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/direction_test.exs --max-cases 2` green.
+  Fault-injection plan: count `unmeasured` as missed; S1 must fail with a seeded unmeasured event. Score a prediction on every tick after its due time; the direction case must fail with two events.
+
+## 6. The orchestrator skill
+
+- [ ] 6.1 After 2.2, 3.1 and 4.1, edit `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` (whose window the orchestrator is; record an operator's goal with `strategy set`; answer a `direction` by `close` with evidence or `refuse` with a reason; act on a `drift` item by correcting the plan first, asking second, holding only under a grant; read `fleet` for questions across products) and `references/operator.md`. {no-behavior: skill text} {tokens: 15000}
+  Verify: `mix test ops/test/skill_names_test.exs` and `mix gatehouse.step prompt_names` green.
+
+## 7. Gates
+
+- [ ] 7.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-each-operators-strategy-and-catch-drift --strict`. Verify each exits 0. {tokens: 10000}
