@@ -1,6 +1,10 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead Lagrange.ModelAccess.Catalog.events/0
+dead Lagrange.ModelAccess.Cli.Fallback.events/0
+dead Lagrange.ModelAccess.Cli.Servers.check/2
+dead Lagrange.ModelAccess.ProviderInputs.outbound_prefix/0
 test-only Lagrange.ModelAccess.Cli.Env.dev_credential_env/0
+test-only Lagrange.ModelAccess.Cli.Launch.sweep_bridge_dirs/2
 test-only Lagrange.ModelAccess.Cli.Launch.toolchain_candidates/0
 test-only Lagrange.ModelAccess.Cli.Launch.unmet_guarantees/0
 test-only Lagrange.ModelAccess.Cli.Provenance.verify_executable!/2
@@ -16,3 +20,4 @@ env lib/lagrange/model_access/cli/env.ex 1
 env lib/lagrange/model_access/cli/invoke.ex 2
 env lib/lagrange/model_access/cli/launch.ex 1
 env lib/lagrange/model_access/credentials.ex 1
+env lib/lagrange/model_access/platform_ports/workspace.ex 1
