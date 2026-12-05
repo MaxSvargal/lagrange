@@ -66,4 +66,5 @@
 
 ## 6. Gates
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate take-the-person-off-the-orchestrators-routine --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate take-the-person-off-the-orchestrators-routine --strict`. Verify each exits 0. {tokens: 10000}
+  Verified: precommit green on base int/strat-1205; gatehouse.openspec.ids 0 collisions; openspec.check exit 0 with GATEHOUSE_BASE=int/strat-1205 (against main it reports the approved status the int base set); openspec validate --strict valid.
