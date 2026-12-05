@@ -192,6 +192,8 @@ defmodule Lagrange.Loop.Watch do
     lapse = [lapse_hours: config[:claim_lapse_hours]]
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claimed = claimed(root, live, lapse)
+    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
+    Lagrange.Loop.PlanItems.tick(root, config, now: opts[:now], running: running)
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))

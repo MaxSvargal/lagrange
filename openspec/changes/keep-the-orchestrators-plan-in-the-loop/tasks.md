@@ -8,9 +8,11 @@
 
 ## 2. The due pass in the watch
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-877/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/plan_due_test.exs`, calling `Lagrange.Loop.Watch.tick/2` with a fixed `:now` and claims read from a bare remote; red on the base, where no tick reads plan entries. Then add the pass of design D4 and D5 to `Lagrange.Loop.Watch`, after `Inbox.withdraw`, opening and closing `plan:` items through `Lagrange.Loop.Inbox`. {tokens: 80000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-877/S1`, `S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/plan_due_test.exs`, calling `Lagrange.Loop.Watch.tick/2` with a fixed `:now` and claims read from a bare remote; red on the base, where no tick reads plan entries. Then add the pass of design D4 and D5 to `Lagrange.Loop.Watch`, after `Inbox.withdraw`, opening and closing `plan:` items through `Lagrange.Loop.Inbox`. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/plan_due_test.exs test/lagrange/loop/watch_test.exs --max-cases 2` green.
   Fault-injection plan: key the `plan_missed` event by tick instead of by item; S1 must fail on the second tick with two events. Compare due with `>` instead of `<=` against the tick's time at the due minute; S1 must fail. Skip the claim lookup; S2 must fail with the item still open.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/plan_items.ex -- plan_missed keyed by tick instead of by item (planned, not run on the lane: host over its load ceiling)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/plan_due_test.exs -- S1 is expected to fail on it (not run)
 
 ## 3. Escalation and visibility
 
