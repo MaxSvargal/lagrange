@@ -33,4 +33,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-orchestrators-plan-in-the-loop --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 5.1 Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-the-orchestrators-plan-in-the-loop --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+  Verify: mix gatehouse.openspec.ids (0 collisions), openspec validate --strict (valid) and mix openspec.check ran green; the commit gate ran precommit green on each of the three commits.
