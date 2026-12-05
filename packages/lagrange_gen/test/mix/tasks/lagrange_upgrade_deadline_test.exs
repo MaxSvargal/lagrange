@@ -105,8 +105,12 @@ defmodule Mix.Tasks.Lagrange.UpgradeDeadlineTest do
     end
   end
 
-  defp alive?(pid),
-    do: match?({_, 0}, System.cmd("kill", ["-0", String.trim(pid)], stderr_to_stdout: true))
+  # A killed process stays a zombie until its parent reaps it, and `kill -0` still finds it.
+  defp alive?(pid) do
+    {stat, _} = System.cmd("ps", ["-o", "stat=", "-p", String.trim(pid)], stderr_to_stdout: true)
+    stat = String.trim(stat)
+    stat != "" and not String.starts_with?(stat, "Z")
+  end
 
   @tag scenario: "platform/FR-270/S1"
   test "a stalled deps.update ends at the deadline, names itself and leaves nothing running", %{
