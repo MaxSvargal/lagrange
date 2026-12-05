@@ -8,4 +8,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate bring-the-kernel-back-under-its-serial-target --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` and `openspec validate bring-the-kernel-back-under-its-serial-target --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
