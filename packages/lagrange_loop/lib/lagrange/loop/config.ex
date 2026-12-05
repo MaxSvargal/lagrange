@@ -202,6 +202,10 @@ defmodule Lagrange.Loop.Config do
   def key, do: :loop
 
   @doc false
+  @spec keys() :: [atom()]
+  def keys, do: Keyword.keys(@defaults)
+
+  @doc false
   def stores, do: Lagrange.Loop.State.stores()
 
   @impl true
