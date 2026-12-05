@@ -15,3 +15,8 @@ lagrange_mail_rows: >-
 # without the role has none of these (deployment/FR-364/S4).
 lagrange_mail_debs: [postfix, postfix-pcre, opendkim, opendkim-tools, sasl2-bin, libsasl2-modules]
 lagrange_mail_smarthost_login: ""
+lagrange_mail_smarthost_password_file: "{{ lagrange_secrets_dir | default('/etc/' ~ lagrange_product ~ '/secrets') }}/mail-smarthost-password"
+lagrange_mail_relay_target: >-
+  {{ lagrange_mail_relayhost ~ ':587'
+  if lagrange_mail_smarthost_login | length > 0 and lagrange_mail_relayhost | length > 0 and lagrange_mail_relayhost is not search(':[0-9]+$')
+  else lagrange_mail_relayhost }}

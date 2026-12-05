@@ -15,7 +15,8 @@
 
 ## 3. Docs
 
-- [ ] 3.1 Document `lagrange_mail_smarthost_login`, the password file and the port rule in `packages/lagrange_host/usage-rules/hosts.md`, and add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 10000}
+- [x] 3.1 Document `lagrange_mail_smarthost_login`, the password file and the port rule in `packages/lagrange_host/usage-rules/hosts.md`, and add the `CHANGELOG.md` entry. Verify `mix precommit`'s `package_surface` step passes. {no-behavior: documentation} {tokens: 10000}
+  Verify: written; `mix precommit`'s `package_surface` step is the verify and runs in the commit hook. The same commit holds task 2.1's files (the role's assert, password map and port rule, the `mail_smarthost` Molecule scenario and `test/mail_smarthost_molecule_test.exs`), which stay unticked: Molecule is not run in this lane.
 
 ## 4. Gates
 

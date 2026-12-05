@@ -7,6 +7,13 @@ defmodule LagrangeHost.MailSmarthostRenderTest do
 
   @role Path.join(LagrangeHost.package_roles(), "mail")
 
+  defp relay_line(dir, name, relayhost, extra) do
+    dir
+    |> render(name, ["lagrange_mail_relayhost=" <> relayhost] ++ extra)
+    |> String.split("\n")
+    |> Enum.find(&String.starts_with?(&1, "relayhost ="))
+  end
+
   defp render(dir, name, extra) do
     dest = Path.join(dir, name)
 
@@ -43,6 +50,18 @@ defmodule LagrangeHost.MailSmarthostRenderTest do
              text,
              "milter_protocol = 6\n\nsmtp_tls_security_level = may\nsmtp_tls_CApath = /etc/ssl/certs\n"
            )
+  end
+
+  test "a login on a relay with no port dials 587, and a named port is kept", %{tmp_dir: dir} do
+    login = ["lagrange_mail_smarthost_login=apikey"]
+
+    assert relay_line(dir, "a.cf", "[smtp.relay.test]", login) ==
+             "relayhost = [smtp.relay.test]:587"
+
+    assert relay_line(dir, "b.cf", "[smtp.relay.test]:2525", login) ==
+             "relayhost = [smtp.relay.test]:2525"
+
+    assert relay_line(dir, "c.cf", "[smtp.relay.test]", []) == "relayhost = [smtp.relay.test]"
   end
 
   @tag scenario: "deployment/FR-368/S4"
