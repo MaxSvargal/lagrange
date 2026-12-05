@@ -135,6 +135,13 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "forecast",
+      takes: [:json],
+      usage: [
+        {"forecast [--json]", "the kept forecast: each change's start, end, late end and reason"}
+      ]
+    },
+    %{
       name: "log",
       takes: [:staging, :person, :repo],
       usage: [

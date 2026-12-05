@@ -147,14 +147,31 @@ defmodule Lagrange.Loop.Tasks do
   @doc "The stream `change`'s `.openspec.yaml` names, the change itself when it names none."
   @spec stream(Path.t(), String.t()) :: String.t()
   def stream(root, change) do
+    key(root, change, "stream") || change
+  end
+
+  @doc "The level `change`'s `.openspec.yaml` names, or `nil`."
+  @spec level(Path.t(), String.t()) :: String.t() | nil
+  def level(root, change), do: key(root, change, "level")
+
+  @doc "The priority `change`'s `.openspec.yaml` names, or `nil`."
+  @spec priority(Path.t(), String.t()) :: integer() | nil
+  def priority(root, change) do
+    case key(root, change, "priority") do
+      nil -> nil
+      text -> with {n, ""} <- Integer.parse(text), do: n, else: (_ -> nil)
+    end
+  end
+
+  defp key(root, change, key) do
     path = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
 
     with {:ok, body} <- File.read(path),
-         {:ok, %{"stream" => name}} when is_binary(name) and name != "" <-
+         {:ok, %{^key => name}} when is_integer(name) or (is_binary(name) and name != "") <-
            YamlElixir.read_from_string(body) do
-      name
+      to_string(name)
     else
-      _ -> change
+      _ -> nil
     end
   end
 
