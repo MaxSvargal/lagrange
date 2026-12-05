@@ -1,8 +1,10 @@
 ## 1. The forecast (`coding-loop/FR-934`, `FR-935`)
 
-- [ ] 1.1 Write `coding-loop/FR-934/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/forecast_test.exs` over plain rows, an order, rates and slots (no store); red on the base, where no forecast exists. Then add `Lagrange.Loop.Forecast` with the list scheduling, the late run, rungs and the critical chain (design D1 to D4). {tokens: 70000}
+- [x] 1.1 Write `coding-loop/FR-934/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/forecast_test.exs` over plain rows, an order, rates and slots (no store); red on the base, where no forecast exists. Then add `Lagrange.Loop.Forecast` with the list scheduling, the late run, rungs and the critical chain (design D1 to D4). {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/forecast_test.exs --max-cases 2` green; S1 to S4 red on the base.
   Fault-injection plan: drop the slot check; S1 must fail with `c` starting on day 0. Start a change at the first free slot before its dependency ends; S2 must fail. Use the median rate for the late end; S3 must fail with day 4. Walk the critical chain by start instead of end; S4 must fail.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/forecast.ex -- dropped the slot check
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/forecast_test.exs -- S1 "a stream runs no more than its slots" started c on day 0
 - [ ] 1.2 After 1.1, write `coding-loop/FR-935/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/forecast_unplaced_test.exs`; red until the reasons exist. Then add the unplaced reasons and hold marks (design D5, D6). {tokens: 35000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/forecast_unplaced_test.exs test/lagrange/loop/forecast_test.exs --max-cases 2` green.
   Fault-injection plan: place an unplaceable change at day 0; S1 and S2 must fail on the missing reason. Skip held changes; S3 must fail on `a` having no start.
