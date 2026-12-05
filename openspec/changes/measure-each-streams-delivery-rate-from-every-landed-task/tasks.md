@@ -8,9 +8,11 @@
 
 ## 2. The outcome record (`coding-loop/FR-938`)
 
-- [ ] 2.1 Write `coding-loop/FR-938/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/outcome_figures_test.exs` over the runner's envelope with a temp events file; red on the base, where the `closed` figures drop estimate and size. Then add the four figures to the `closed` envelope (design D5). {tokens: 25000}
+- [x] 2.1 Write `coding-loop/FR-938/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/outcome_figures_test.exs` over the runner's envelope with a temp events file; red on the base, where the `closed` figures drop estimate and size. Then add the four figures to the `closed` envelope (design D5). {tokens: 25000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/outcome_figures_test.exs --max-cases 2` green.
   Fault-injection plan: send the size under `estimate`; S1 must fail on 30000. Write `estimate: 0` for a task with none; S2 must fail.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- wrote `estimate: 0` for a task with none
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/outcome_figures_test.exs -- S2 "a task with no estimate" read 0, not nil
 
 ## 3. Gates
 

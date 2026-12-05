@@ -609,6 +609,7 @@ defmodule Lagrange.Loop.Runner do
       change: first,
       radius: Map.new(changes, &{&1, Tasks.radius(root, &1)}),
       streams: Map.new(changes, &{&1, Tasks.stream(root, &1)}),
+      levels: Map.new(changes, &{&1, Tasks.level(root, &1)}),
       session: nil,
       last_check: nil,
       last_note: nil,
@@ -5100,6 +5101,12 @@ defmodule Lagrange.Loop.Runner do
         _ -> data
       end
 
+    data =
+      case kind == "closed" && get_in(st, [:levels, change]) do
+        level when is_binary(level) -> Map.put(data, "level", level)
+        _ -> data
+      end
+
     data = parked_base(st, kind, data)
 
     Ash.create!(
@@ -5205,7 +5212,11 @@ defmodule Lagrange.Loop.Runner do
       "wall_ms" => d["wall_ms"],
       "first_pass" => d["first_pass"],
       "repairs" => d["repairs"],
-      "restarted" => d["restarted"]
+      "restarted" => d["restarted"],
+      "estimate" => d["estimate"],
+      "size" => d["size"],
+      "stream" => d["stream"],
+      "level" => d["level"]
     }
 
   defp figures("loop_ended", d),
