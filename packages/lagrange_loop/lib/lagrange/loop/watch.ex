@@ -348,6 +348,14 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.HostFaults.watch(root)
     running = holding(live) + length(started) + length(planned)
 
+    Lagrange.Loop.Vitals.watch(root, config, %{
+      now: crash.now,
+      limit: limit,
+      running: running,
+      decision: decision,
+      seams: opts[:vitals] || []
+    })
+
     if seat.lanes,
       do:
         Lagrange.Loop.Seat.record(

@@ -168,6 +168,29 @@ defmodule Lagrange.Loop.Orchestrator do
   end
 
   @doc """
+  Writes the loop's own entry `kind` `key` of `root` once, under the person
+  and surface `watch`, at `:at` with `:data` (`coding-loop/FR-2039`); a key
+  already written is returned as it is.
+  """
+  @spec append(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
+          {:ok, struct()} | {:error, String.t()}
+  def append(root, kind, key, text, opts \\ []) do
+    case entry(root, kind, key) do
+      nil ->
+        write(
+          root,
+          kind,
+          key,
+          text,
+          Keyword.merge([person: "watch", surface: "watch", session: nil], opts)
+        )
+
+      entry ->
+        {:ok, entry}
+    end
+  end
+
+  @doc """
   `:ok` when the caller may act as an orchestrator client: a coder
   (`GATEHOUSE_ACTOR=agent`) or the runner (`runner`) may not write the
   ledger or hand off, so `command` is refused for them.

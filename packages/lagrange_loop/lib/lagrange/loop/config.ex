@@ -58,6 +58,8 @@ defmodule Lagrange.Loop.Config do
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
   - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
+  - `vitals:`: the autonomy targets (`coding-loop/FR-887`) and `minutes:`, the
+    clock of the watch's `vitals` entry (`coding-loop/FR-2039`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -186,7 +188,8 @@ defmodule Lagrange.Loop.Config do
     loop_closed_share: 0.9,
     overload_recover_min: 30,
     diverged_recover_min: 30,
-    death_recover_min: 15
+    death_recover_min: 15,
+    minutes: 60
   ]
   @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
@@ -446,6 +449,13 @@ defmodule Lagrange.Loop.Config do
     for {key, value} <- section, not (is_number(value) and value >= 0) do
       raise ArgumentError, "loop: [vitals: [#{key}: #{inspect(value)}]] is not a number >= 0"
     end
+
+    unless is_integer(section[:minutes]) and section[:minutes] > 0,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [vitals: [minutes: #{inspect(section[:minutes])}]] is not a positive whole number"
+        )
 
     section
   end

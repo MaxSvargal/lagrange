@@ -2,10 +2,15 @@ defmodule Lagrange.Loop.Vitals do
   @moduledoc """
   The loop's autonomy vitals with their targets (`coding-loop/FR-887`): hand
   acts, stalled run hours by cause class, the share closed by the loop and
-  the minutes to recover, per repository and in total.
+  the minutes to recover, per repository and in total; and the watch's
+  `vitals` ledger entry of each window (`coding-loop/FR-2039`).
   """
   @moduledoc tier: :internal
 
+  require Logger
+
+  alias Gatehouse.HeavyRun.Seat
+  alias Lagrange.Loop.Orchestrator
   alias Lagrange.Loop.Store.{Event, Hold, Item}
 
   @hand ["person", "orchestrator"]
@@ -189,4 +194,102 @@ defmodule Lagrange.Loop.Vitals do
 
   defp with_unit(nil, _), do: nil
   defp with_unit(v, unit), do: "#{v} #{unit}"
+
+  @doc """
+  The watch's vitals pass (`coding-loop/FR-2039`): the `vitals` entry of the
+  window of `loop: [vitals: [minutes:]]` that holds `facts.now`, keyed
+  `vitals:WINDOW_START`, written once. `facts`: `:now`, `:limit` (the lane
+  cap), `:running` (the loops holding a lane after this tick's starts),
+  `:decision` (the tick's start decision) and `:seams`: `:load` (`fn ->
+  five-minute load end`), `:cpus`, `:seats` (`root -> seat report`),
+  `:history` (`fn -> seat history rows end`), `:runs` and `:gate_status`.
+  It calls no agent and no tool. Returns the entries written.
+  """
+  @spec record(Path.t(), keyword(), map()) :: [struct()]
+  def record(root, config, facts) do
+    minutes = get_in(config, [:vitals, :minutes]) || 60
+    key = "vitals:" <> DateTime.to_iso8601(window(facts.now, minutes))
+
+    if written?(root, key) do
+      []
+    else
+      read = read(root, config, Map.put(facts, :minutes, minutes))
+      %{text: text, data: data} = entry(read, nil)
+      {:ok, written} = Orchestrator.append(root, "vitals", key, text, data: data, at: facts.now)
+      [written]
+    end
+  end
+
+  @doc "The watch's call of `record/3`, never raising into the tick."
+  @spec watch(Path.t(), keyword(), map()) :: [struct()]
+  def watch(root, config, facts) do
+    record(root, config, facts)
+  rescue
+    error ->
+      Logger.warning("vitals not written: " <> Exception.message(error))
+      []
+  end
+
+  @doc """
+  A `vitals` entry's text and data from the figures `read` holds, for the
+  window or, with `wait`, for that wait past its median.
+  """
+  @spec entry(map(), map() | nil) :: %{text: String.t(), data: map()}
+  def entry(read, nil) do
+    text =
+      "vitals #{read["window"]}: load #{read["load_per_core"] || "unread"}/core, " <>
+        "#{read["free_seats"] || "?"} free seats, #{read["free_lanes"]} of #{read["lane_cap"]} lanes free, " <>
+        "#{length(read["runnable"])} runnable, #{length(read["repeats"])} repeated shapes"
+
+    %{text: String.slice(text, 0, 280), data: read}
+  end
+
+  defp window(now, minutes) do
+    step = minutes * 60
+    DateTime.from_unix!(div(DateTime.to_unix(now), step) * step)
+  end
+
+  defp written?(root, key),
+    do: Orchestrator.list(root, kind: "vitals") |> Enum.any?(&(&1.key == key))
+
+  defp read(root, _config, facts) do
+    seams = facts[:seams] || []
+    cpus = seams[:cpus] || Seat.cpus()
+    load = (seams[:load] || fn -> Seat.loads().five end).()
+    seats = (seams[:seats] || (&Seat.report/1)).(root)
+    free_lanes = max(facts.limit - facts.running, 0)
+
+    %{
+      "window" => DateTime.to_iso8601(window(facts.now, facts[:minutes] || 60)),
+      "at" => DateTime.to_iso8601(facts.now),
+      "load" => load,
+      "cpus" => cpus,
+      "load_per_core" => load && Float.round(load / cpus, 2),
+      "seats" => seats["heavy_seats"],
+      "free_seats" => free_seats(seats),
+      "lane_cap" => facts.limit,
+      "running" => facts.running,
+      "free_lanes" => free_lanes,
+      "repeats" => repeats(root, facts.now),
+      "runnable" =>
+        Enum.take(Lagrange.Loop.Watch.startable(facts.decision)["changes"] || [], free_lanes)
+    }
+  end
+
+  defp free_seats(%{"heavy_seats" => seats, "held" => held}) when is_integer(seats),
+    do: max(seats - length(held), 0)
+
+  defp free_seats(_report), do: nil
+
+  defp repeats(root, now) do
+    for shape <- Orchestrator.repeats(root, 7, now), shape.count > 1 do
+      %{
+        "command" => shape.command,
+        "subject" => shape.subject,
+        "class" => shape.class,
+        "count" => shape.count
+      }
+    end
+    |> Enum.take(5)
+  end
 end
