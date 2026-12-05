@@ -1,7 +1,8 @@
 ## Why
 
-A lane's one commit is its gate (`testing/FR-1344`): the `pre-commit` hook runs the `precommit` steps on the staged
-tree and refuses a red verdict. The static steps (`source_rules`, `dsl_rules`, `package_surface`, `dead_paths`) read
+A lane's one commit is its gate (`testing/FR-1344`): the `pre-commit` hook
+(`packages/gatehouse/priv/githooks/pre-commit:152`) runs the `precommit` steps on the staged tree and refuses a red verdict
+(`## Evidence`). The static steps (`source_rules`, `dsl_rules`, `package_surface`, `dead_paths`) read
 the whole tree, so a finding that is already red on the lane's base, in a file the lane's diff does not touch, refuses
 the lane's commit. The lane can neither cause nor fix it in scope, and nothing is committed.
 
