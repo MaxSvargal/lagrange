@@ -338,6 +338,7 @@ defmodule Lagrange.Loop.Orchestrator do
     settings = config[:orchestrator]
 
     sections = [
+      vitals(root),
       part("loops", loops(root), "mix lagrange.loop status"),
       part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
       part(
@@ -358,6 +359,7 @@ defmodule Lagrange.Loop.Orchestrator do
       decisions(root)
     ]
 
+    sections = Enum.reject(sections, &is_nil/1)
     body = capped(header(root, base, sha, config), sections, settings[:brief_bytes])
     hash = hash(body)
     presence = presence(root, opts[:now] || DateTime.utc_now(), settings[:presence_minutes])
@@ -375,6 +377,19 @@ defmodule Lagrange.Loop.Orchestrator do
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
+  defp vitals(root) do
+    case Lagrange.Loop.Vitals.unacted(root) do
+      nil ->
+        nil
+
+      entry ->
+        part("vitals", ["#{entry.key}: #{entry.text}"], nil, [
+          "act on it, then: mix lagrange.loop vitals acted #{entry.key} --started LIST --drafted LIST"
+        ])
+    end
+  end
 
   # The changes the base holds approved in the watch's start order with
   # their waiting counts (`coding-loop/FR-492`), then those only the checkout

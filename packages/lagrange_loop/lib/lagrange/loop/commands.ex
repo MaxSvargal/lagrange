@@ -9,6 +9,8 @@ defmodule Lagrange.Loop.Commands do
 
   @types [
     force: :boolean,
+    started: :string,
+    drafted: :string,
     base: :string,
     from: :string,
     loop: :string,
@@ -284,8 +286,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "vitals",
-      takes: [:week],
+      takes: [:week, :started, :drafted],
       usage: [
+        {"vitals acted KEY [--started A,B] [--drafted C,D]",
+         "records that the orchestrator acted on the vitals entry KEY: the changes it started and the drafts it wrote"},
         {"vitals --week",
          "the week's host and loop idle shares, MTTD, MTTR, the share healed without a person, tasks per day, hand acts and each clause of the lane-retirement condition"}
       ]

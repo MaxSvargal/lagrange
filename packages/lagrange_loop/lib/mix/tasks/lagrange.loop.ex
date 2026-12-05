@@ -317,6 +317,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["drill", fault] ->
         with_repo(fn -> drill(fault, opts) end)
 
+      ["vitals", "acted", key] ->
+        with_repo(fn -> vitals_acted(key, opts) end)
+
       ["vitals"] ->
         with_repo(fn -> vitals(opts) end)
 
@@ -1169,6 +1172,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
       {:error, why} ->
         Mix.shell().error("drill #{fault}: #{why}")
         exit({:shutdown, 1})
+    end
+  end
+
+  defp vitals_acted(key, opts) do
+    list = fn name ->
+      (opts[name] || "") |> String.split(",", trim: true) |> Enum.map(&String.trim/1)
+    end
+
+    case Lagrange.Loop.Vitals.acted(cwd(), key, list.(:started), list.(:drafted),
+           surface: surface()
+         ) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise("vitals acted: " <> reason)
     end
   end
 
