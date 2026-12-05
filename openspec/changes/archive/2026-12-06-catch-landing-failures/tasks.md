@@ -24,4 +24,6 @@
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
+- [x] 6.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
+  Fault-injection: openspec/changes/catch-landing-failures/tasks.md -- none, a gate-run task changes no behavior
+  Caught-by: openspec/changes/catch-landing-failures/tasks.md -- not applicable, the gates it names are the check
