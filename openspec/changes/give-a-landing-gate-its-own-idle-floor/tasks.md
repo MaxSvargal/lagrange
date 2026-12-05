@@ -10,12 +10,3 @@
 ## 2. Gates
 
 - [ ] 2.1 Run `mix precommit`, `mix openspec.check` and `openspec validate give-a-landing-gate-its-own-idle-floor --strict`. Verify each exits 0. {no-behavior: gate runs}
-
-## 3. The class and the installs of the loop host's mix (`deployment/FR-2030`, `deployment/FR-2031`)
-
-- [ ] 3.1 The code and its tests landed as the hotfix of lane lgloopflow2-1205 (`lagrange-mix`, the two tests
-  "a run asks the lane gate for the class LAGRANGE_MIX_CLASS names, lane by default" and "local.hex, local.rebar and
-  archive tasks run here with the real mix" in `packages/lagrange_host/test/loop_host_mix_test.exs`). Tag them with
-  `deployment/FR-2030/S1` and `deployment/FR-2031/S1`, and set `LAGRANGE_MIX_CLASS=land` where a landing's fast tier
-  calls the mix, so the floor of `deployment/FR-2027` applies to it.
-  Verify: `mix test test/loop_host_mix_test.exs` in packages/lagrange_host passes.

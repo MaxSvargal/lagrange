@@ -23,13 +23,6 @@ the read-only `seats` line (`coding-loop/FR-1920`).
   `LANE_GATE_FLOOR`; every other light gate keeps `LANE_GATE_FLOOR`. The refusal names the floor that refused, by its
   setting's name. `seats --class land` counts with the landing floor; `seats` alone keeps its line and its floor.
 - The role renders `LANE_GATE_LAND_FLOOR` from `lagrange_loop_lane_gate_land_floor`, default 2.
-- **`deployment/FR-2030`: the mix of a loop host asks the class its caller names.** `lagrange-mix` sent every run as
-  class lane, so no landing reached the floor above and a person's step or a main repair queued behind lane test runs:
-  2026-12-05 08:20Z, lgsync3-1205's `openspec.check` waited at 0 idle cores of 64 on 178 while lanes ran. It now passes
-  `LAGRANGE_MIX_CLASS` (main, land or lane, the default) and, with land, `LAGRANGE_MIX_URGENT=1` as `--urgent`.
-- **`deployment/FR-2031`: the mix of a loop host runs its installs here.** `mix local.hex`, `local.rebar` and
-  `archive.*` went to a seat and waited up to 7200 s for room; the loop_host converge hung at its deps task twice on
-  2026-12-05, and 130 carried a hand fix that the converge reverts. They now run with the real mix here, as `help` does.
 
 ## Non-Goals
 
@@ -41,8 +34,6 @@ the read-only `seats` line (`coding-loop/FR-1920`).
 
 - `packages/lagrange_host`: `lagrange-lane-gate`, `lane-gate.env.j2`, the role defaults and
   `test/loop_host_lane_gate_test.exs`. Reaches 178 through its next converge after landing.
-- `packages/lagrange_host`: `lagrange-mix` and `test/loop_host_mix_test.exs` (`deployment/FR-2030`, `FR-2031`). Reach
-  every loop host through its next converge.
 
 ## Consumers
 
