@@ -5737,13 +5737,14 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-375`: at the recorded path, from the branch, else the head the run
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
-  # order (`coding-loop/FR-587`). `{:ok, restored | nil, loop}`.
+  # order (`coding-loop/FR-587`). So is one another run of the loop still runs in: the
+  # loop itself, or another answer (`coding-loop/FR-668`). `{:ok, restored | nil, loop}`.
   defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
     path = loop.worktree
     prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
     cond do
-      Slot.slot?(path) and Slot.owner(path) != loop.id ->
+      Slot.slot?(path) and not answer_holds?(loop, run, path) ->
         take_slot(
           root,
           {loop, run, brings},
@@ -5771,6 +5772,17 @@ defmodule Lagrange.Loop.Runner do
         with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
              do: {:ok, %{"source" => source, "from" => from, "worktree" => path}, loop}
     end
+  end
+
+  # The recorded slot is the answer's while its owner file names the loop and no
+  # other run of the loop is `running` in it.
+  defp answer_holds?(loop, run, path) do
+    Slot.owner(path) == loop.id and
+      TaskRun
+      |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+      |> Ash.Query.filter(id != ^run.id and state == :running)
+      |> Ash.read!()
+      |> Enum.empty?()
   end
 
   defp restore_from(root, run, brings, add) do
