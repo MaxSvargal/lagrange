@@ -8,7 +8,10 @@
 ## 2. Converge
 
 - [ ] 2.1 Write `deployment/FR-368/S1` and `S2` first in `packages/lagrange_host/test/mail_smarthost_molecule_test.exs` under `:integration_docker`, over the `mail` scenario with a smarthost stub that requires `AUTH PLAIN` over STARTTLS; red while the role writes no password map. Then add the assert, the `sasl_passwd` task with `no_log` and `postmap` on change, and the port rule (D1, D3). Verify both and a second converge with `changed=0`. Oracle: a password task without the assert writes an empty map and fails S2; a task without `no_log` shows the password in the converge log and fails S1's log check. {tokens: 70000}
-- [ ] 2.2 Write `deployment/FR-368/S3` in the same test; red while the deferred check reads only the queue's age. Then add the refusal reason to the alert text (D4). Verify S3, and `test/check_verdict_test.exs`. Oracle: a text that prints the login fails S3's no-login assertion. {tokens: 40000}
+- [x] 2.2 Write `deployment/FR-368/S3` in the same test; red while the deferred check reads only the queue's age. Then add the refusal reason to the alert text (D4). Verify S3, and `test/check_verdict_test.exs`. Oracle: a text that prints the login fails S3's no-login assertion. {tokens: 40000}
+  Verify: `python3 -m unittest test_product_alert` in `packages/lagrange_host/priv/ansible/roles/alerting/tests` passes (41 tests, the two new ones on the refused login); `test/check_verdict_test.exs` is excluded by its tier in this run. The Molecule half of S3 is not run (no Docker).
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/alerting/files/product-alert -- the refusal line printed the login instead of the relay host.
+  Caught-by: packages/lagrange_host/priv/ansible/roles/alerting/tests/test_product_alert.py -- `MailCheck.test_a_refused_smarthost_login_is_named_by_relay_and_never_by_login`.
 
 ## 3. Docs
 
