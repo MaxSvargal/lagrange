@@ -529,7 +529,7 @@ defmodule Gatehouse.GateSlotTest do
     #!/bin/sh
     cat > /dev/null
     echo "lane-gate: seat 1 of demo runs tree 0000"
-    until [ -e "#{dir}/go" ]; do sleep 0.1; done
+    i=0; until [ -e "#{dir}/go" ] || [ $i -ge 600 ]; do sleep 0.1; i=$((i+1)); done
     exit 0
     """)
 
