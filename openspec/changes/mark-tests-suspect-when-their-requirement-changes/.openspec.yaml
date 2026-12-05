@@ -1,14 +1,9 @@
 schema: lagrange
-<<<<<<<< HEAD:openspec/changes/mark-tests-suspect-when-their-requirement-changes/.openspec.yaml
 created: 2026-12-01
-========
-created: 2026-12-04
->>>>>>>> origin/sync/217-main-1204:openspec/changes/lint-the-task-record-before-the-commit/.openspec.yaml
 status: approved
 level: process
 depends_on: []
 blast_radius: contained
 autonomy: attended
-stream: loop
+stream: gates
 origin: agent
-metric: cheap_lint_red_seconds_per_day lower
