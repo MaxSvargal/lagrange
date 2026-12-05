@@ -33,6 +33,7 @@ defmodule Lagrange.Loop.Settle do
   @stale_kinds ~w(wait notice in_progress same_ask spend question ask)
   @machine ~w(harness base_moved stale_approval wall_time)
   @min_age 15 * 60
+  @merge_answers 2
 
   @not_blocker ~r/let the runner|runner's check (judge|decide)|not started|no diff of mine|have not (started|made)|nothing of mine/i
   @over_budget ~r/tool limits?|time limit|did not end within|too large for|over (the )?budget|out of tokens|session's calls sum|cannot finish inside/i
@@ -144,7 +145,8 @@ defmodule Lagrange.Loop.Settle do
           "the base moved under derived files only (#{rest}); the runner starts the task again " <>
             "on the base and regenerates them"}}
 
-      ctx.standing[:base_moved] == :merge ->
+      ctx.standing[:base_moved] == :merge and
+          run_tries(run, "base_conflict") < @merge_answers ->
         {"base_conflict",
          {:answer,
           "merge #{base} (the ref, not a sha) into #{branch} and resolve #{rest}: keep the base's " <>
@@ -420,6 +422,14 @@ defmodule Lagrange.Loop.Settle do
       },
       action: :record
     )
+  end
+
+  defp run_tries(run, class) do
+    Event
+    |> Ash.Query.filter(
+      task_run_id == ^run.id and kind == "settled" and fragment("?->>'class'", data) == ^class
+    )
+    |> Ash.count!()
   end
 
   # The runner's earlier decisions of `class` on the task of `run`, over every run of it.
