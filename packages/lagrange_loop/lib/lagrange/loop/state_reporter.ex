@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.StateReporter do
   alias Gatehouse.HeavyRun.{Queue, Seat}
   alias Gatehouse.HeavyRun.Queue.Tickets
   alias Gatehouse.OpenSpec.{Land, Roadmap}
-  alias Lagrange.Loop.{ForecastReport, Git, LimitHold, Limits, Tasks}
+  alias Lagrange.Loop.{ForecastReport, Git, Inbox, LimitHold, Limits, PlanItems, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Item, TaskRun}
 
   @interval_ms 60_000
@@ -143,6 +143,7 @@ defmodule Lagrange.Loop.StateReporter do
         forecast_repo(repo, forecast) ++
         holds(root, repo) ++
         items(root, repo) ++
+        plans(root, repo) ++
         task_runs(root, repo) ++
         agent_runs(dir, repo) ++
         gate_runs(dir, repo) ++
@@ -301,6 +302,23 @@ defmodule Lagrange.Loop.StateReporter do
              "task" => key(item.task),
              "since" => at(item.inserted_at)
            }}
+  end
+
+  defp plans(root, repo) do
+    addressed = Map.new(Inbox.rows(root), &{&1.key, &1.addressee})
+
+    for item <- PlanItems.items(root), item.state in ["waiting", "overdue", "escalated"] do
+      {"loop.plan/#{item.id}",
+       %{
+         "status" => "open",
+         "repo" => repo,
+         "due" => at(item.due),
+         "target" => key(item.target),
+         "state" => item.state,
+         "addressee" => addressed["plan:" <> item.id] || "orchestrator",
+         "since" => at(item.due)
+       }}
+    end
   end
 
   defp task_runs(root, repo) do

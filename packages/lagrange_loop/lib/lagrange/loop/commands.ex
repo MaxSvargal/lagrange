@@ -89,7 +89,12 @@ defmodule Lagrange.Loop.Commands do
     remote: :string,
     copy: :string,
     mirrors: :string,
-    week: :boolean
+    week: :boolean,
+    due: :string,
+    starts: :string,
+    lane: :string,
+    bridge: :string,
+    all: :boolean
   ]
 
   @rows [
@@ -203,10 +208,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note],
+      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
-         "runs a plan run of CHANGE now"}
+         "runs a plan run of CHANGE now"},
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+         "a plan item: what must start by when; the watch raises it when missed"},
+        {"plan done ID", "closes a plan item"},
+        {"plan list [--all]", "the open plan items with their state"}
       ]
     },
     %{
