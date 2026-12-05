@@ -7,7 +7,7 @@ The person still does the orchestrators' routine work by hand. The nudges are mo
 3. **A directive does not stick.** On 12-04 14:14: "Tenth time I ask: make the checks fully asynchronous to development". The correction became a lesson row, but nothing tracks it to a change that delivers it, or tells the person where that change stands.
 4. **Reports go unread.** On 12-04 19:31: "no need to write reports, nobody will read them". Every turn's report repeats the full state, and the person reads it only when they come back with a question.
 
-The orchestrator has to see ahead like a judge, and until it does, a second reasoning agent should take these asks off the person for many orchestrators at once.
+The orchestrator has to see ahead like a judge on its own.
 
 ## What Changes
 
@@ -21,20 +21,14 @@ The orchestrator has to see ahead like a judge, and until it does, a second reas
 - **`coding-loop/FR-2040`: a rolling plan is the default.** The orchestrator keeps `plan` items (`coding-loop/FR-876`) covering the next 12 hours at all times and rewrites them each window. When the person has made no act for a window, the orchestrator treats the session as unattended, keeps to the plan, and writes no chat report.
 - **`coding-loop/FR-2041`: a digest to read when you want it; a push only for a question.** State lives in one digest refreshed each window: the check-in (`coding-loop/FR-2037`), vitals, plan, queue, open tails and the estimate to a green base and to a staging deploy. One command prints it. A chat report is written only when it holds a question or a block, and only then does a push notification go out, batched with every other open question.
 - **`coding-loop/FR-2042`: a repeated directive becomes a tracked item.** A steering instruction from the person is recorded as a directive with an owner change and a done criterion. When the same directive arrives again, an item opens, `directive repeated: N times, owner CHANGE, state`. The orchestrator's answer gives the owner change's state and the evidence for it, not a restatement of intent.
-- **`coding-loop/FR-2043`: a transitional advisor serves many orchestrators.** One advisor session reads each orchestrator's digest, inbox and plan. It answers routine asks that a standing grant settles and logs each decision with the grant it quotes. It challenges each plan by asking what will block in the next 12 hours, and it batches to the person only what no grant covers. The advisor is a professional reviewer, not an imitation of the person. Each of its answers carries:
-  - the decision;
-  - one line of reason;
-  - a done criterion;
-  - the evidence to return.
-
-  Every message it sends is labelled as the advisor's. It never grants, never loosens a guard, and never acts on the "Not granted" list. It retires when its own metric shows the orchestrators need it for fewer than 2 asks a day.
+- **Above the orchestrators: a strategist.** Cross-project analysis, strategy, direction and coaching of the orchestrators are the change `steer-every-orchestrator-from-one-strategist`. This change makes each orchestrator see ahead on its own.
 
 ## Non-Goals
 
-- Imitating the person's style or voice. The advisor is built from the person's decisions and priorities, not from how they write.
+- The strategist above the orchestrators (`steer-every-orchestrator-from-one-strategist`).
 - Taking any decision outside a standing grant, or changing what the grants say.
 - A new notification transport. The harness's push and the inbox serve.
-- Changing the steward's rule answers (`let-the-steward-answer-the-common-asks`, `make-the-steward-act-or-say-why`). The advisor handles what needs judgement; rules stay with the steward.
+- Changing the steward's rule answers (`let-the-steward-answer-the-common-asks`, `make-the-steward-act-or-say-why`).
 - Production deploys, credentials, and any host this change does not name.
 
 ## Assumptions
@@ -42,8 +36,7 @@ The orchestrator has to see ahead like a judge, and until it does, a second reas
 Within the clarification budget of 3:
 
 1. The window is 60 minutes, and the "long wait" bound is the median duration of that wait kind over 7 days.
-2. The advisor starts as one Claude session on the person's Mac with read access to each loop host's inbox and ledger over SSH. A unit on the loop host is a later step once its metric holds.
-3. "Unattended" means no person act (`log --person`) for one window. Any person message ends it at once.
+2. "Unattended" means no person act (`log --person`) for one window. Any person message ends it at once.
 
 ## Capabilities
 
@@ -53,12 +46,11 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2039` to `coding-loop/FR-2043` (added).
+- `coding-loop`: `coding-loop/FR-2039` to `coding-loop/FR-2042` (added).
 
 ## Metric
 
 - The person's routine messages to orchestrators per day: questions about efficiency, parallelism, a slow wait or "any proposals", repeated directives, and autonomy instructions. Baseline: about 6 a day from 2026-12-03 to 2026-12-05 (the 16 such messages quoted in Why, over 2.5 days). Target: 1 or fewer. Falsified by a 7-day window after landing with more than 2 a day.
-- The advisor's own load: asks it answered per day, and how many it forwarded to the person. It retires below 2 asks a day.
 
 ## Evidence
 
@@ -69,8 +61,7 @@ None.
 ## Impact
 
 - `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` ("The cycle", "Proactive pass", "Asking the operator"), `references/pacing.md`.
-- `packages/lagrange_loop`: a digest command beside `checkin`, a `directive` ledger kind with repeat detection, and the advisor's decision rows.
-- A new skill `lagrange-advisor` under `packages/gatehouse_openspec/priv/claude_plugin/skills/`.
+- `packages/lagrange_loop`: a digest command beside `checkin`, a `directive` ledger kind with repeat detection.
 
 ## Consumers
 
