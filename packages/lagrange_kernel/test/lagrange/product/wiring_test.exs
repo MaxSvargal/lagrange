@@ -168,7 +168,7 @@ defmodule Lagrange.Product.WiringTest do
     assert Wiring.findings(starter) == []
     mix = File.read!(Path.join(starter, "mix.exs"))
     assert mix =~ ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("..", __DIR__)|
-    assert mix =~ ~s|{:lagrange_kernel, path: lagrange("lagrange_kernel"), env: Mix.env()}|
+    assert mix =~ ~s|{:lagrange_kernel, lagrange(:lagrange_kernel)}|
   end
 
   @tag scenario: "platform/FR-079/S2"
@@ -1008,6 +1008,36 @@ defmodule Lagrange.Product.WiringTest do
     })
 
     assert path_findings(product) == []
+  end
+
+  @tag subject: "platform/FR-318/S3"
+  test "a hand path into the checkout and an env beside the call are named", %{tmp_dir: tmp} do
+    product = Path.join(tmp, "hand_forms")
+
+    write(product, %{
+      "apps/engine/mix.exs" => """
+      defmodule Engine.MixProject do
+        use Mix.Project
+
+        def project, do: [app: :engine, deps: deps()]
+
+        defp deps do
+          [
+            {:lagrange_engine, path: "../../deps/lagrange/packages/lagrange_engine"},
+            {:lagrange_kernel, lagrange(:lagrange_kernel) ++ [env: :test]},
+            {:lagrange_storage, lagrange(:lagrange_storage)},
+            {:sibling, path: "../sibling"}
+          ]
+        end
+      end
+      """
+    })
+
+    assert [{"apps/engine/mix.exs", 8, path}, {"apps/engine/mix.exs", 9, env}] =
+             Enum.filter(Wiring.findings(product), &String.ends_with?(elem(&1, 0), "mix.exs"))
+
+    assert path =~ "lagrange(:lagrange_engine)"
+    assert env =~ "lagrange(:lagrange_kernel)"
   end
 
   defp write(root, files) do

@@ -371,13 +371,10 @@ defmodule ShopFloor.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  defp lagrange(package),
-    do:
-      Path.join([
-        System.get_env("LAGRANGE_PATH") || Path.expand("..", __DIR__),
-        "packages",
-        package
-      ])
+  defp lagrange(name) do
+    checkout = System.get_env("LAGRANGE_PATH") || Path.expand("..", __DIR__)
+    [path: Path.join([checkout, "packages", Atom.to_string(name)]), env: Mix.env()]
+  end
 
   defp aliases do
     [
@@ -389,14 +386,14 @@ defmodule ShopFloor.MixProject do
 
   defp deps do
     [
-      {:lagrange_kernel, path: lagrange("lagrange_kernel"), env: Mix.env()},
-      {:lagrange_billing, path: lagrange("lagrange_billing"), env: Mix.env()},
-      {:lagrange_storage, path: lagrange("lagrange_storage"), env: Mix.env()},
-      {:lagrange_engine, path: lagrange("lagrange_engine"), env: Mix.env()},
-      {:lagrange_model_access, path: lagrange("lagrange_model_access"), env: Mix.env()},
-      {:lagrange_resource, path: lagrange("lagrange_resource"), env: Mix.env()},
-      {:lagrange_test_kit, path: lagrange("lagrange_test_kit"), only: :test},
-      {:gatehouse, path: lagrange("gatehouse"), only: [:dev, :test], runtime: false},
+      {:lagrange_kernel, lagrange(:lagrange_kernel)},
+      {:lagrange_billing, lagrange(:lagrange_billing)},
+      {:lagrange_storage, lagrange(:lagrange_storage)},
+      {:lagrange_engine, lagrange(:lagrange_engine)},
+      {:lagrange_model_access, lagrange(:lagrange_model_access)},
+      {:lagrange_resource, lagrange(:lagrange_resource)},
+      {:lagrange_test_kit, lagrange(:lagrange_test_kit) ++ [only: :test]},
+      {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false]},
       {:igniter, "~> 0.6", only: [:dev, :test]}
     ]
   end
