@@ -5,9 +5,11 @@
   Fault-injection plan: drop the slot check; S1 must fail with `c` starting on day 0. Start a change at the first free slot before its dependency ends; S2 must fail. Use the median rate for the late end; S3 must fail with day 4. Walk the critical chain by start instead of end; S4 must fail.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/forecast.ex -- dropped the slot check
   Caught-by: packages/lagrange_loop/test/lagrange/loop/forecast_test.exs -- S1 "a stream runs no more than its slots" started c on day 0
-- [ ] 1.2 After 1.1, write `coding-loop/FR-935/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/forecast_unplaced_test.exs`; red until the reasons exist. Then add the unplaced reasons and hold marks (design D5, D6). {tokens: 35000}
+- [x] 1.2 After 1.1, write `coding-loop/FR-935/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/forecast_unplaced_test.exs`; red until the reasons exist. Then add the unplaced reasons and hold marks (design D5, D6). {tokens: 35000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/forecast_unplaced_test.exs test/lagrange/loop/forecast_test.exs --max-cases 2` green.
   Fault-injection plan: place an unplaceable change at day 0; S1 and S2 must fail on the missing reason. Skip held changes; S3 must fail on `a` having no start.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/forecast.ex -- gave a draft change no reason
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/forecast_unplaced_test.exs -- "a draft, a cycle and an empty change are named" read no reason for the draft
 
 ## 2. Report and print (`coding-loop/FR-936`)
 
