@@ -1,6 +1,8 @@
 ## 1. The host writes the domains
 
-- [ ] 1.1 Set `lagrange_slot_domains` from the ledger row in `roles/platform/tasks/host_ledger.yml`, write `LAGRANGE_DOMAINS` in `roles/platform/templates/slot.env.j2`, and add `test/slot_env_domains_test.exs`, rendering as `test/host_edge_test.exs` does. Verify: `cd packages/lagrange_host && mix test test/slot_env_domains_test.exs`. Oracle: `deployment/FR-521/S1` and `S2` pass, and `test/host_edge_test.exs` still passes. {tokens: 20000}
+- [x] 1.1 Set `lagrange_slot_domains` from the ledger row in `roles/platform/tasks/host_ledger.yml`, write `LAGRANGE_DOMAINS` in `roles/platform/templates/slot.env.j2`, and add `test/slot_env_domains_test.exs`, rendering as `test/host_edge_test.exs` does. Verify: `cd packages/lagrange_host && mix test test/slot_env_domains_test.exs`. Oracle: `deployment/FR-521/S1` and `S2` pass, and `test/host_edge_test.exs` still passes. {tokens: 20000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/templates/slot.env.j2 -- changed the domains guard `length > 0` to `length > -1`
+  Caught-by: packages/lagrange_host/test/slot_env_domains_test.exs -- "a row without domains writes no line"
 
 ## 2. The kernel reads them
 

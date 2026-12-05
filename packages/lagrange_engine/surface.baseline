@@ -10,11 +10,6 @@ dead Lagrange.Engine.Evals.Replays.start_and_await/3
 dead Lagrange.Engine.RoleOptions.validate/2
 dead Lagrange.Engine.Run.Request.Refused.message/1
 dead Lagrange.Engine.Teardown.queue_held_brief/2
-dead Lagrange.Engine.Tool.Conformance.assert_deterministic/3
-dead Lagrange.Ports.Conformance.bound/2
-dead Lagrange.Ports.Conformance.missing/1
-dead Lagrange.Ports.Conformance.ports/0
-dead Lagrange.TestKit.GeneratedApp.DepsCache.discard/1
 dead Lagrange.TestKit.GeneratedApp.DepsCache.fill!/1
 option consumes
 option default_run_kind
@@ -53,9 +48,6 @@ test-only Lagrange.Engine.Test.Race.check/4
 test-only Lagrange.Engine.Test.ExampleStep.context/3
 test-only Lagrange.Engine.Test.ExampleStep.fetch/2
 test-only Lagrange.Engine.Test.ExampleStep.run/5
-test-only Lagrange.TestKit.GeneratedApp.DepsCache.clone_into!/2
-test-only Lagrange.TestKit.GeneratedApp.DepsCache.ensure/2
-test-only Lagrange.TestKit.GeneratedApp.DepsCache.key/1
 env lib/lagrange/engine/atlas.ex 1
 env lib/lagrange/engine/atlas/live.ex 1
 env lib/lagrange/engine/changes/settle_lapsed_stage.ex 1
