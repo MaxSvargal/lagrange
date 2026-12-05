@@ -94,6 +94,26 @@ defmodule Lagrange.Loop.WorktreeSweepTest do
     assert File.read!(Path.join(shared, "keep")) == "x"
   end
 
+  @tag scenario: "deployment/FR-1622/S3"
+  test "a tree under REPO/KIND/TREE is swept when quiet and kept when busy; a deeper one is left",
+       %{dir: dir} do
+    root = Path.join(dir, "worktrees")
+    quiet = worktree!(Path.join(root, "lagrange/train"), "t-quiet", @old)
+    busy = worktree!(Path.join(root, "lagrange/train"), "t-busy", @old)
+    direct = worktree!(root, "direct", @old)
+    deep = worktree!(Path.join(root, "a/b/c"), "too-deep", @old)
+
+    result = WorktreeSweep.run([root], now: @now, busy: [Path.join(busy, "lib")])
+
+    assert Enum.sort(result.swept) == Enum.sort([quiet, direct])
+    assert [{^busy, why}] = result.kept
+    assert why =~ "process"
+    refute cached?(quiet)
+    refute cached?(direct)
+    assert cached?(busy)
+    assert cached?(deep)
+  end
+
   @tag scenario: "coding-loop/FR-1659/S1"
   test "the health pass alerts on a path under its disk floor and not on one above it",
        %{dir: dir} do
