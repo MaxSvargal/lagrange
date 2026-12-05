@@ -60,6 +60,7 @@ None.
 
 - A new skill `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-strategist/`, with `references/owner-priorities.md` and the script that rebuilds it.
 - `packages/lagrange_loop`: the `strategy_pass` ledger kind.
+- `lagrange-orchestrator` SKILL.md: a direction signed by an operator's tool is answered as the operator's own, within that operator's grants.
 
 ## Consumers
 
