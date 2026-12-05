@@ -27,12 +27,18 @@ defmodule Gatehouse.Tests.Recorder do
   when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
   run (`testing/FR-935`). Every `git` the VM starts reads, in place of the
   host's user, XDG and system config, only `priv/test_gitconfig`, a fixed
-  identity (`testing/FR-1443`). First it clears the caller's gate and loop
-  variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
+  identity (`testing/FR-1443`), and no config the caller passed through
+  `GIT_CONFIG_PARAMETERS` or `GIT_CONFIG_COUNT`. First it clears the caller's
+  gate and loop variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
   """
   def attach do
     Gatehouse.Tests.CallerEnv.clear()
     Gatehouse.Ceiling.start(heap: true)
+
+    for {name, _} <- System.get_env(),
+        name in ["GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"] or
+          String.starts_with?(name, ["GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"]),
+        do: System.delete_env(name)
 
     System.put_env(%{
       "GIT_CONFIG_GLOBAL" => Application.app_dir(:gatehouse, "priv/test_gitconfig"),
