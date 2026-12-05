@@ -14,4 +14,4 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate bound-a-turns-load-wait-and-flag-a-silent-run --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000}
+- [x] 3.1 Run the lane gate on the check host, `mix gatehouse.openspec.check` and `openspec validate bound-a-turns-load-wait-and-flag-a-silent-run --strict`. Verify each exits 0. {after: 2.1} {no-behavior: gate runs; no logic} {tokens: 8000}
