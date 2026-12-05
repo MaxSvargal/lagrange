@@ -65,7 +65,7 @@ defmodule Mix.Tasks.Lagrange.UpgradeRestoreTest do
     {_out, 0} =
       System.cmd("mix", ["deps.get"],
         cd: product,
-        env: Enum.map(@cleared, &{&1, nil}),
+        env: Gatehouse.Tests.ChildEnv.env(Enum.map(@cleared, &{&1, nil})),
         stderr_to_stdout: true
       )
 
