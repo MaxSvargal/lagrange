@@ -24,7 +24,10 @@
 
 ## 3. The template lock (`platform/FR-320`)
 
-- [ ] 3.1 Write `platform/FR-320/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/platform_release_template_test.exs` with two fixture locks; red while `lockfile/0` (`packages/lagrange_kernel/mix.exs:100`) reads `../../mix.lock`. If `align-the-test-template-with-the-products-lock` task 1.2 has landed, widen its lock source to every compiled dependency and turn its task 1.3 refusal into the report of design D4; otherwise implement 1.2 here and record the handoff in that change's `scr/`. Verify S1, S2 and the kernel template tests. Oracle: S1 fails when only `ash` and `boundary` are read from the product's lock. {tokens: 30000}
+- [x] 3.1 Write `platform/FR-320/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/platform_release_template_test.exs` with two fixture locks; red while `lockfile/0` (`packages/lagrange_kernel/mix.exs:100`) reads `../../mix.lock`. If `align-the-test-template-with-the-products-lock` task 1.2 has landed, widen its lock source to every compiled dependency and turn its task 1.3 refusal into the report of design D4; otherwise implement 1.2 here and record the handoff in that change's `scr/`. Verify S1, S2 and the kernel template tests. Oracle: S1 fails when only `ash` and `boundary` are read from the product's lock. {tokens: 30000}
+  Verified: `mix test test/lagrange/platform_release_template_test.exs` in `packages/lagrange_kernel`, 16 passed, with `platform/FR-320/S1` and `S2` red before `lock_drift/2` read every dependency and `resolve!/3` existed. `align-the-test-template-with-the-products-lock` task 1.2 had landed, so its `ash` and `boundary` list is widened to every dependency both locks name.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_release_template.ex -- `lock_drift/2` compared only `ash` and `boundary` again
+  Caught-by: packages/lagrange_kernel/test/lagrange/platform_release_template_test.exs -- "a patch drift in any dependency is reported with both versions and the build goes on"
 
 ## 4. Products (after the pin moves past 1.2, 2.1 and 3.1)
 
