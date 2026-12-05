@@ -27,4 +27,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate answer-forward-questions-before-approval --strict`, and count the lines added with `git diff --stat` against the base, within the proposal's budget of 400. Verify that each exits 0. {tokens: 15000}
+- [x] 5.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate answer-forward-questions-before-approval --strict`, and count the lines added with `git diff --stat` against the base, within the proposal's budget of 400. Verify that each exits 0. {tokens: 15000}
