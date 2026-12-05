@@ -218,7 +218,9 @@ defmodule LagrangeHost.LoopHostMixTest do
 
   # guards: deployment/FR-1677 a run asks the seat class LAGRANGE_MIX_CLASS names, lane by default, so a
   # person's step or a main repair does not queue behind lane runs.
-  test "a run asks the lane gate for the class LAGRANGE_MIX_CLASS names, lane by default", %{tmp_dir: dir} do
+  test "a run asks the lane gate for the class LAGRANGE_MIX_CLASS names, lane by default", %{
+    tmp_dir: dir
+  } do
     {out, 3} = mix(dir, ["test"])
     assert log(dir) =~ "gate arg --class=lane\n", out
     refute log(dir) =~ "--urgent"

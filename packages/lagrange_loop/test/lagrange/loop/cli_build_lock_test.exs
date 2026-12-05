@@ -255,7 +255,9 @@ defmodule Lagrange.Loop.CliBuildLockTest do
   test "a custom expression the product's build lacks answers no name", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
     product!(dir)
-    absent = Module.concat([LagrangeLoopFixtureProduct, "Expr#{System.unique_integer([:positive])}"])
+    absent =
+      Module.concat([LagrangeLoopFixtureProduct, "Expr#{System.unique_integer([:positive])}"])
+
     before = Application.get_env(:ash, :custom_expressions)
     Application.put_env(:ash, :custom_expressions, [absent])
     on_exit(fn -> Application.put_env(:ash, :custom_expressions, before || []) end)
