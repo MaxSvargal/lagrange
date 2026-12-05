@@ -2,7 +2,7 @@
 
 On 2026-12-05 at 03:48Z the orchestrator started three Lagrange loops on the owner's Mac by hand (standing grant 14) because the loop host 217 ran at load 21 on 16 CPUs while the Mac ran at 2 to 4 on 14 cores; at 04:33Z it restarted them by hand on `46e4523dd`. The clone (`~/Documents/Projects/lagrange-macloop`), the loop root (`~/Documents/Projects/_loop`) and the logs (`~/Documents/Projects/macloop-logs`) were all set up by hand, and nothing bounds new starts by the Mac's load: at 04:57Z the Mac stood at load 20.98 on 14 cores with the owner's other sessions on it. Grant 14 asks for exactly this bound ("stops the local loop when it slows the owner's other sessions"), but it lives only in the orchestrator's judgement.
 
-`coding-loop/FR-409` (`connect-the-orchestrator-to-its-loop-hosts`) places change runs on a loop host first and allows the workstation only lanes; `coding-loop/FR-844` (`move-a-run-between-hosts-at-a-turn-boundary`) hands a slow run to a local lane, not a seat; `testing/FR-1433` answers whether new work may start on this machine but places nothing.
+`coding-loop/FR-409` (`openspec/changes/connect-the-orchestrator-to-its-loop-hosts/specs/coding-loop/spec.md:95`) places change runs on a loop host first and allows the workstation only lanes; `coding-loop/FR-844` (`move-a-run-between-hosts-at-a-turn-boundary`) hands a slow run to a local lane, not a seat; `testing/FR-1433` answers whether new work may start on this machine but places nothing.
 
 The owner approved this draft in chat on 2026-12-05: "Accept everything. Launch it."
 
