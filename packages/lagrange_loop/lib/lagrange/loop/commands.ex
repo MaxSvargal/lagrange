@@ -59,6 +59,8 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    client: :string,
+    from_start: :boolean,
     no_wait: :boolean,
     timeout: :integer,
     to: :string,
@@ -233,9 +235,9 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "inbox",
-      takes: [:for, :wait],
+      takes: [:for, :wait, :client, :from_start],
       usage: [
-        {"inbox [--for person|orchestrator] [--wait N]",
+        {"inbox [--for person|orchestrator] [--wait N [--client NAME] [--from-start]]",
          "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
       ]
     },
