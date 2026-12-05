@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: draft
+level: process
+depends_on: [connect-the-orchestrator-to-its-loop-hosts]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: loop_runs_started_by_hand_on_the_workstation lower
