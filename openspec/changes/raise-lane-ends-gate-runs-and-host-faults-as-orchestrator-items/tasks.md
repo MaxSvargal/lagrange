@@ -31,4 +31,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate raise-lane-ends-gate-runs-and-host-faults-as-orchestrator-items --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate raise-lane-ends-gate-runs-and-host-faults-as-orchestrator-items --strict` and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
