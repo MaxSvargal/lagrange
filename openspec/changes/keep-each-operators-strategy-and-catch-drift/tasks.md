@@ -32,9 +32,11 @@
   Fault-injection plan: count a change with no metric line as linked; S1 must fail on the share. Readdress on the first open window instead of after the plan write; S2 must fail. Count an `unmeasured` goal as off target; a third case with a failing reader must fail.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/drift.ex -- (a) every change counted as linked (`unlinked = []`); (b) readdress guard reduced to `true` (no plan write, no window after it); (c) an unreadable goal given outcome `off` instead of `unmeasured`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/drift_test.exs -- (a) S1 red on the share, "0" vs "1/2" (2/3 passed); (b) S1 and S2 red, item addressed to the person on the first window (1/3 passed); (c) the unmeasured case red (2/3 passed)
-- [ ] 3.2 After 3.1, write `coding-loop/FR-2043/S1` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs`: an operator with no tool and runnable changes, one window close; a guard, green on the base once 3.1 is in, kept for the regression. Assert the `vitals` entry, the drift figures and the digest exist and no item names a tool. {tokens: 15000}
+- [x] 3.2 After 3.1, write `coding-loop/FR-2043/S1` first in `packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs`: an operator with no tool and runnable changes, one window close; a guard, green on the base once 3.1 is in, kept for the regression. Assert the `vitals` entry, the drift figures and the digest exist and no item names a tool. {tokens: 15000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/operator_tool_test.exs --max-cases 2` green.
   Fault-injection plan: skip the drift pass when no `strategy` entry names a tool; S1 must fail on the missing figures.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/vitals.ex -- the drift pass run only when some `strategy` entry names a tool
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/operator_tool_test.exs -- FR-2043/S1 red on the missing drift figures, `entry.data["drift"]["changes"]` nil vs 2 (1/2 passed)
 
 ## 4. The fleet read (`coding-loop/FR-2047`)
 

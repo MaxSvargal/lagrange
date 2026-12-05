@@ -2,10 +2,12 @@
 defmodule Lagrange.Loop.OperatorToolTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{HealthPass, Inbox}
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.{Digest, HealthPass, Inbox, Orchestrator, Strategy}
+  alias Lagrange.Loop.Store.{Event, Hold}
 
   require Ash.Query
+
+  @now ~U[2026-12-05 10:05:00Z]
 
   defp recorded(root),
     do: Event |> Ash.Query.filter(repo_root == ^root) |> Ash.read!()
@@ -67,5 +69,67 @@ defmodule Lagrange.Loop.OperatorToolTest do
     assert item.reason =~ "strategist recommends for ann"
     assert item.reason =~ "deploy the base to production"
     assert item.data["tool"] == "strategist"
+  end
+
+  @tag scenario: "coding-loop/FR-2043/S1"
+  test "coding-loop/FR-2043/S1 no tool configured", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "a-change" => planned("status: approved\nmetric: time_to_green_minutes lower\n"),
+        "b-change" => planned()
+      })
+
+    Ash.create!(Hold, %{repo_root: root, target: "all", reason: "quiet", by: "person"},
+      action: :place
+    )
+
+    {:ok, _} =
+      Strategy.set(root, "ann", %{
+        "goals" => [
+          %{
+            "id" => "green",
+            "metric" => "time_to_green_minutes",
+            "target" => "<= 120",
+            "date" => "2026-12-15",
+            "source" => "vitals:time_to_green_minutes"
+          }
+        ],
+        "priority" => [],
+        "bets" => [],
+        "read" => []
+      })
+
+    tick(root,
+      now: @now,
+      start: fn kind, changes, _ -> flunk("the tick started #{kind} #{inspect(changes)}") end,
+      vitals: [
+        load: fn -> 4.0 end,
+        cpus: 10,
+        seats: fn _root -> %{"heavy_seats" => 3, "held" => []} end,
+        history: fn -> [] end,
+        runs: fn _root -> [] end,
+        claims: fn _root -> %{} end,
+        goal_read: fn _source, _goal -> {:ok, 100} end
+      ]
+    )
+
+    assert [entry] = Orchestrator.list(root, kind: "vitals")
+    assert entry.data["drift"]["changes"] == 2
+    assert entry.data["drift"]["share"] == "1/2"
+
+    digest =
+      Digest.read(root,
+        now: @now,
+        claims: fn _ -> %{} end,
+        checkin: [state_dir: Path.join(dir, "state"), load: fn -> 4.0 end, cpus: 10]
+      )
+
+    assert digest["vitals"]["entry"]
+    assert digest["drift"]["figures"]["share"] == "1/2"
+
+    for item <- Inbox.items(root) do
+      refute item.reason =~ "tool"
+      refute item.data["tool"]
+    end
   end
 end
