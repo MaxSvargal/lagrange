@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.HostProfileRouteWaitTest do
   # a number of seconds refuses the profile (coding-loop/FR-1503).
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.{Gate, HostProfile}
+  import ExUnit.CaptureLog
+
+  alias Lagrange.Loop.{Config, Gate, HostProfile}
 
   @gate """
   #!/bin/sh
@@ -122,5 +124,52 @@ defmodule Lagrange.Loop.HostProfileRouteWaitTest do
       assert reason =~ "`route_wait`", reason
       assert reason =~ "a number of seconds", reason
     end
+  end
+
+  @tag scenario: "coding-loop/FR-2038/S1"
+  test "a key this loop does not know is ignored with one warning", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+    path = profile!(dir, "[lanes: 2, future_knob: [every_minutes: 5]]")
+
+    log =
+      capture_log(fn ->
+        assert {:ok, %HostProfile{lanes: 2, ignored: [:future_knob]} = profile} =
+                 HostProfile.load(root, %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir})
+
+        send(self(), {:profile, profile})
+      end)
+
+    assert_received {:profile, profile}
+    assert [_] = Regex.scan(~r/`future_knob`/, log)
+    assert log =~ path
+
+    block = HostProfile.block(profile, Config.load(root))
+    assert block["ignored"] == ["future_knob"]
+    assert block["supplied"] == ["lanes"]
+    assert block["budgets"]["lanes"]["value"] == 2
+    assert block["budgets"]["lanes"]["source"] == "profile"
+    assert Enum.any?(HostProfile.lines(profile, Config.load(root)), &(&1 =~ "`future_knob`"))
+  end
+
+  @tag scenario: "coding-loop/FR-2038/S2"
+  test "a key of the loop: settings still refuses the profile", %{dir: dir} do
+    path = profile!(dir, "[repairs: 5]")
+
+    assert {:error, reason} =
+             HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir})
+
+    assert reason =~ "`repairs`"
+    assert reason =~ path
+  end
+
+  @tag scenario: "coding-loop/FR-2038/S3"
+  test "a known key with a bad value still refuses the profile", %{dir: dir} do
+    path = profile!(dir, ~s([lanes: "many"]))
+
+    assert {:error, reason} =
+             HostProfile.load(dir, %{"LAGRANGE_LOOP_HOST" => path, "HOME" => dir})
+
+    assert reason =~ "`lanes`"
+    assert reason =~ path
   end
 end

@@ -13,10 +13,11 @@ defmodule Gatehouse.OpenSpec.ApprovedEditGuardTest do
 
   @hooks Path.expand("../gatehouse/priv/githooks")
 
-  # The `mix` the shipped hook execs: records its argv and what the hook
-  # handed the check.
+  # The `mix` the shipped hook execs: holds no recorded verdict, records its
+  # argv and what the hook handed the check.
   @mix """
   #!/bin/sh
+  [ "$1" = gatehouse.passed ] && exit 1
   echo "$* draft=[$GATEHOUSE_PUSH_DRAFT] remote=[$GATEHOUSE_PUSH_REMOTE]" >> "$(dirname "$0")/mix.log"
   exit 0
   """

@@ -99,7 +99,7 @@ defmodule Gatehouse.StepRun do
 
       is_list(config[:gates]) ->
         Enum.uniq([:precommit, :prepush, :openspec_check | Keyword.keys(config[:gates])]) --
-          [:preset, :skip]
+          [:preset, :skip, :loop_state_commits]
 
       true ->
         [:precommit, :prepush]

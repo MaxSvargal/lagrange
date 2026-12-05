@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: approved
+level: process
+depends_on: [check-in-the-orchestrator-in-one-command, keep-the-orchestrators-plan-in-the-loop, raise-lane-ends-gate-runs-and-host-faults-as-orchestrator-items, report-the-loops-autonomy-vitals]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: person_routine_messages_to_orchestrators_per_day lower

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: draft
+metric: repair_runs_queued_behind_lane_runs lower
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: commands_per_orchestrator_check_in lower

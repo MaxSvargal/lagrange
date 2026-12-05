@@ -10,7 +10,7 @@ defmodule LagrangeConsoleWeb.WaitingLive do
   alias LagrangeConsoleWeb.{Chart, LivePage, Parts}
 
   @whos ~w(all person orchestrator)
-  @kinds ~w(hold ask item)
+  @kinds ~w(hold ask item plan)
   @history_days 14
   @age_buckets [
     {"< 1 h", 0, 3600},

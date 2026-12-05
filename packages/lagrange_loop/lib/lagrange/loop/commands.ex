@@ -59,6 +59,8 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    client: :string,
+    from_start: :boolean,
     no_wait: :boolean,
     timeout: :integer,
     to: :string,
@@ -69,6 +71,7 @@ defmodule Lagrange.Loop.Commands do
     units: :string,
     waste: :boolean,
     gate_time: :boolean,
+    autonomy: :boolean,
     scan: :string,
     accounts: :string,
     drafts: :string,
@@ -87,7 +90,12 @@ defmodule Lagrange.Loop.Commands do
     remote: :string,
     copy: :string,
     mirrors: :string,
-    week: :boolean
+    week: :boolean,
+    due: :string,
+    starts: :string,
+    lane: :string,
+    bridge: :string,
+    all: :boolean
   ]
 
   @rows [
@@ -130,6 +138,13 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"status [--json]",
          "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"}
+      ]
+    },
+    %{
+      name: "forecast",
+      takes: [:json],
+      usage: [
+        {"forecast [--json]", "the kept forecast: each change's start, end, late end and reason"}
       ]
     },
     %{
@@ -194,10 +209,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note],
+      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
-         "runs a plan run of CHANGE now"}
+         "runs a plan run of CHANGE now"},
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+         "a plan item: what must start by when; the watch raises it when missed"},
+        {"plan done ID", "closes a plan item"},
+        {"plan list [--all]", "the open plan items with their state"}
       ]
     },
     %{
@@ -234,9 +253,9 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "inbox",
-      takes: [:for, :wait],
+      takes: [:for, :wait, :client, :from_start],
       usage: [
-        {"inbox [--for person|orchestrator] [--wait N]",
+        {"inbox [--for person|orchestrator] [--wait N [--client NAME] [--from-start]]",
          "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
       ]
     },
@@ -290,6 +309,7 @@ defmodule Lagrange.Loop.Commands do
         :policy,
         :waste,
         :gate_time,
+        :autonomy,
         :scan,
         :accounts,
         :drafts
@@ -303,6 +323,8 @@ defmodule Lagrange.Loop.Commands do
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
          "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
+        {"metrics --autonomy [--days N] [--json]",
+         "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
          "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
       ]
@@ -359,6 +381,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"deploy --staging [--base REF] [--by orchestrator]",
          "the stable base head to staging now, skipping only the quiet window"}
+      ]
+    },
+    %{
+      name: "checkin",
+      takes: [:since, :json, :mirrors],
+      usage: [
+        {"checkin [--since TIME] [--json] [--mirrors DIR:DIR]",
+         "one read-only check-in: load, loops ended since the last one, slot and seat holders, green against main, stalled runs"}
       ]
     },
     %{

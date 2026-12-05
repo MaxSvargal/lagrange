@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: loop_starts_refused_by_a_newer_host_profile_key lower

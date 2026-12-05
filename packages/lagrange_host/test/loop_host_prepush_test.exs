@@ -1,4 +1,4 @@
-# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account keeps its recorded passes in one shared group-writable directory per repository (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4), and a green refreshed run names and publishes its merge, leased on its commit (deployment/FR-417/S1 to S3)
+# protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account and the loop checkout keep their recorded passes in one shared group-writable directory per repository, under the names the store setting gives (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4), and a green refreshed run names and publishes its merge, leased on its commit (deployment/FR-417/S1 to S3)
 # protects: a prepush unit keeps going past a red unless its settings say 0, which a run started with --keep-going, kept through the queue, or --nightly overrides, and a settings file without the key keeps going too (deployment/FR-257/S2 to S4, testing/FR-1832)
 # protects: a declared `lagrange_loop_canary_products` reaches the prepush run as LAGRANGE_CANARY_PRODUCTS, none is set without it, and a value that is not a list of names is refused (deployment/FR-413/S1 to S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
@@ -793,8 +793,10 @@ esac
 
     @stores ~w(passes skipped failed durations steady steps)
 
+    # The demo clone has no `.gatehouse.exs`, so its stores take the default name `gatehouse-test-*`.
     defp shared(dir), do: Path.join(dir, "srv/git/demo.passes")
-    defp store(dir, seat, name), do: Path.join(clone(dir, seat), ".git/lagrange-test-#{name}")
+    defp shared(dir, name), do: Path.join(shared(dir), name)
+    defp store(dir, seat, name), do: Path.join(clone(dir, seat), ".git/gatehouse-test-#{name}")
 
     # The second run is another commit: a start of a sha that is already running attaches to it (deployment/FR-393/S3).
     defp two_seats(%{tmp_dir: dir, short: short, mirror: mirror, sha: sha}) do
@@ -812,6 +814,14 @@ esac
       assert (stat.mode &&& 0o7777) == 0o2775
       assert File.read!(settings(dir)) =~ "PREPUSH_PASSES=#{shared(dir)}"
 
+      loop_store =
+        Path.join(
+          LagrangeHost.LoopHostCheckoutsCase.clone(dir, "dev1"),
+          ".git/gatehouse-test-passes"
+        )
+
+      assert File.read_link!(loop_store) == shared(dir, "passes")
+
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out
     end
@@ -824,13 +834,13 @@ esac
       for name <- @stores, seat <- [1, 2] do
         link = store(dir, seat, name)
         assert {:ok, %File.Stat{type: :symlink}} = File.lstat(link)
-        assert File.read_link!(link) == Path.join(shared(dir), name)
+        assert File.read_link!(link) == shared(dir, name)
         assert File.dir?(link)
       end
 
       File.touch!(Path.join(store(dir, 1, "passes"), "key1"))
       assert File.regular?(Path.join(store(dir, 2, "passes"), "key1"))
-      assert File.regular?(Path.join(shared(dir), "passes/key1"))
+      assert File.regular?(Path.join(shared(dir, "passes"), "key1"))
     end
 
     @tag scenario: "deployment/FR-263/S3"
@@ -838,17 +848,17 @@ esac
          %{tmp_dir: dir, short: short} do
       File.mkdir_p!(store(dir, 1, "passes"))
       File.write!(Path.join(store(dir, 1, "passes"), "old1"), "")
-      File.mkdir_p!(Path.join(shared(dir), "passes"))
-      File.write!(Path.join(shared(dir), "passes/new1"), "")
+      File.mkdir_p!(shared(dir, "passes"))
+      File.write!(Path.join(shared(dir, "passes"), "new1"), "")
       File.mkdir_p!(store(dir, 1, "durations"))
       File.write!(Path.join(store(dir, 1, "durations"), "d1"), "x")
 
       {_, 0} = helper(dir, ["develop"])
 
       assert {:ok, %File.Stat{type: :symlink}} = File.lstat(store(dir, 1, "passes"))
-      assert File.regular?(Path.join(shared(dir), "passes/old1"))
-      assert File.regular?(Path.join(shared(dir), "passes/new1"))
-      assert File.read!(Path.join(shared(dir), "durations/d1")) == "x"
+      assert File.regular?(Path.join(shared(dir, "passes"), "old1"))
+      assert File.regular?(Path.join(shared(dir, "passes"), "new1"))
+      assert File.read!(Path.join(shared(dir, "durations"), "d1")) == "x"
 
       File.write!(Path.join(dir, "active"), "lagrange-prepush-#{short}\n")
       File.write!(Path.join(dir, "active"), "")

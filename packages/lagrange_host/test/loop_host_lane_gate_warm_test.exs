@@ -23,7 +23,7 @@ exec "$@"
     #!/bin/sh
     echo "mix $* in $(pwd)" >> "$STUB_LOG"
     case "$1" in
-      deps.get) mkdir -p deps ;;
+      deps.get) [ -e deps-fail ] && exit 1; mkdir -p deps ;;
       compile) [ -d deps ] && mkdir -p _build ;;
       gatehouse.heavy | do)
         [ -e mix.exs ] || { echo "** (Mix) Could not find a Mix.Project" >&2; exit 1; }
@@ -186,6 +186,21 @@ exit 0
 
   defp head(clone), do: String.trim(git(~w(rev-parse HEAD), cd: clone))
 
+  # The stale clone's own commit also moves mix.lock, and its deps carry the hash of that lock.
+  defp stale_lock!(dir) do
+    {clone, tip} = stale!(dir)
+    File.write!(Path.join(clone, "mix.lock"), "%{old: 1}\n")
+    git(~w(commit -q -a -m old-lock), cd: clone)
+    File.mkdir_p!(Path.join(clone, "deps"))
+    File.write!(Path.join(clone, "deps/.lock-hash"), git(~w(hash-object mix.lock), cd: clone))
+    {clone, tip}
+  end
+
+  defp lock_hash(clone) do
+    with {:ok, hash} <- File.read(Path.join(clone, "deps/.lock-hash")),
+         do: {:ok, String.trim(hash)}
+  end
+
   describe "coding-loop/FR-771/S1" do
     @describetag scenario: "coding-loop/FR-771/S1"
 
@@ -197,6 +212,27 @@ exit 0
       assert {:ok, %{"seat" => _}} = JSON.decode(json), report
       refute report =~ "no executable named seat", report
       assert head(clone) == tip
+    end
+
+    test "a move that changes the lock leaves the deps' lock hash naming the lock it fetched", %{
+      tmp_dir: dir
+    } do
+      {clone, tip} = stale_lock!(dir)
+
+      assert {_, 0} = seat(dir, ~w(seat --json))
+      assert head(clone) == tip
+      assert lock_hash(clone) == {:ok, git(~w(hash-object mix.lock), cd: clone)}
+    end
+
+    test "a failed fetch after the move drops the lock hash, so the next run fetches", %{
+      tmp_dir: dir
+    } do
+      {clone, tip} = stale_lock!(dir)
+      File.touch!(Path.join(clone, "deps-fail"))
+
+      assert {_, 0} = seat(dir, ~w(seat --json))
+      assert head(clone) == tip
+      assert lock_hash(clone) == {:error, :enoent}
     end
   end
 

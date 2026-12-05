@@ -21,6 +21,7 @@ defmodule Lagrange.Hosting.KnownHosts do
            {"services.ameriabank.am", 443},
            {"testpayments.ameriabank.am", 443},
            {"payments.ameriabank.am", 443},
+           {"enter.tochka.com", 443},
            {"api.sendgrid.com", 443},
            {"api.mailgun.net", 443},
            {"api.postmarkapp.com", 443},

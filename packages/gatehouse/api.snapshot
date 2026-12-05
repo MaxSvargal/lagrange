@@ -457,6 +457,7 @@ fun Gatehouse.Tests.Store.default/2
 fun Gatehouse.Tests.Store.durations/2
 fun Gatehouse.Tests.Store.environment/2
 fun Gatehouse.Tests.Store.failed?/2
+fun Gatehouse.Tests.Store.forget/2
 fun Gatehouse.Tests.Store.load_factor/0
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2

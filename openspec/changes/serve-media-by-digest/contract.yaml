@@ -1,0 +1,34 @@
+id: serve-media-by-digest
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: assets/FR-026/S1
+    test: packages/lagrange_storage/test/lagrange/storage/site_media_test.exs
+    app: lagrange_storage
+  - id: assets/FR-026/S2
+    test: packages/lagrange_storage/test/lagrange/storage/site_media_test.exs
+    app: lagrange_storage
+  - id: assets/FR-026/S3
+    test: packages/lagrange_storage/test/lagrange/storage/site_media_test.exs
+    app: lagrange_storage
+  - id: assets/FR-026/S4
+    test: packages/lagrange_storage/test/lagrange/storage/site_media_test.exs
+    app: lagrange_storage
+  - id: assets/FR-026/S5
+    test: packages/lagrange_web_kit/test/lagrange_web/plugs/site_media_test.exs
+    app: lagrange_web_kit
+  - id: assets/FR-026/S6
+    test: packages/lagrange_storage/test/lagrange/storage/site_media_publish_test.exs
+    app: lagrange_storage
+  - id: gates/FR-1582/S1
+    test: packages/gatehouse/test/gatehouse/steps_large_files_test.exs
+    app: gatehouse
+  - id: gates/FR-1582/S2
+    test: packages/gatehouse/test/gatehouse/steps_large_files_test.exs
+    app: gatehouse
+  - id: gates/FR-1582/S3
+    test: packages/gatehouse/test/gatehouse/steps_large_files_test.exs
+    app: gatehouse

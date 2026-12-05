@@ -93,7 +93,9 @@ defmodule Lagrange.Loop.Watch do
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
-  options of `Lagrange.Loop.DepsRefresh.tick/3`), and the runner
+  options of `Lagrange.Loop.DepsRefresh.tick/3`), `:tick_clock` (`fn -> ms end`,
+  the clock of the phase times, `coding-loop/FR-418`; default the monotonic
+  clock), and the runner
   options passed through. Returns the decision with the commit read. A base
   that pins other Lagrange code, or settings the running code rejects, hold
   the tick before it reads them (`coding-loop/FR-319`).
@@ -105,13 +107,26 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp watch_tick(root, opts) do
-    root = Path.expand(root)
+    clock = opts[:tick_clock] || fn -> System.monotonic_time(:millisecond) end
+    from = clock.()
+    decision = read_base(Path.expand(root), opts, clock, from)
+    Map.put(decision, :times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+  end
+
+  defp timed(clock, fun) do
+    from = clock.()
+    result = fun.()
+    {result, clock.() - from}
+  end
+
+  defp read_base(root, opts, clock, from) do
     first = opts[:base] || "main"
 
     with {:ok, base} <-
            Pin.settings(root, first, fn -> opts[:base] || Gatehouse.Base.ref(root) end),
          {:ok, fetched} <- Pin.advance(root, base, Git.pending(root, base), opts),
          {:ok, config} <- Pin.settings(root, base, fn -> Config.load(root) end) do
+      times = [base: clock.() - from]
       diverged(root, config, base, fetched, opts)
       public_ahead(root, config, base)
       opts = Keyword.put_new_lazy(opts, :start, fn -> start_mode(opts) end)
@@ -123,7 +138,8 @@ defmodule Lagrange.Loop.Watch do
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
       checkout_lag(root, config, base, opts)
-      view = view(root, commit, opts)
+      {view, view_ms} = timed(clock, fn -> view(root, commit, opts) end)
+      times = times ++ [view: view_ms]
 
       case Pin.settings(root, base, fn -> Gatehouse.OpenSpec.settings(view) end) do
         {:ok, settings} ->
@@ -134,11 +150,13 @@ defmodule Lagrange.Loop.Watch do
             config: config,
             commit: commit,
             view: view,
-            settings: settings
+            settings: settings,
+            clock: clock,
+            times: times
           })
 
         {:held, waiting} ->
-          Pin.held(root, waiting)
+          root |> Pin.held(waiting) |> Map.put(:times, times)
       end
     else
       {:held, waiting} -> Pin.held(root, waiting)
@@ -164,6 +182,7 @@ defmodule Lagrange.Loop.Watch do
 
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
+    %{clock: clock, times: times} = at
     {rows, stacked} = stacked(root, read(view, settings))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
@@ -180,7 +199,9 @@ defmodule Lagrange.Loop.Watch do
     Reap.reap(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     warm(root, commit, opts)
-    Inbox.withdraw(root, view)
+
+    {_, withdraw_ms} =
+      timed(clock, fn -> Inbox.withdraw(root, view, defined: defined(view, commit)) end)
 
     Lagrange.Loop.Settle.tick(root, commit, config,
       now: opts[:settle_now],
@@ -195,6 +216,8 @@ defmodule Lagrange.Loop.Watch do
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
     claimed = claimed(root, live, claims)
+    running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
+    Lagrange.Loop.PlanItems.tick(root, config, now: opts[:now], running: running)
 
     host = if opts[:start] == :unit, do: path(opts)
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
@@ -324,27 +347,33 @@ defmodule Lagrange.Loop.Watch do
             for(c <- List.flatten(lost) ++ lost_plans, do: {c, "claimed elsewhere"})
     }
 
-    started =
-      Enum.map(
-        decision.start,
-        &launch(
-          root,
-          "code",
-          &1,
-          rows,
-          commit,
-          base,
-          Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
-        )
-      )
-      |> Enum.reject(&is_nil/1)
+    {{started, planned}, start_ms} =
+      timed(clock, fn ->
+        started =
+          Enum.map(
+            decision.start,
+            &launch(
+              root,
+              "code",
+              &1,
+              rows,
+              commit,
+              base,
+              Keyword.merge(opts, resume: Map.merge(stacked, resume), stalled: stalled)
+            )
+          )
+          |> Enum.reject(&is_nil/1)
 
-    planned =
-      decision.plan
-      |> Enum.map(&launch(root, "plan", [&1], rows, commit, base, opts))
-      |> Enum.reject(&is_nil/1)
+        planned =
+          decision.plan
+          |> Enum.map(&launch(root, "plan", [&1], rows, commit, base, opts))
+          |> Enum.reject(&is_nil/1)
+
+        {started, planned}
+      end)
 
     Inbox.waits(root, decision.waiting)
+    Lagrange.Loop.HostFaults.watch(root)
     running = holding(live) + length(started) + length(planned)
 
     if seat.lanes,
@@ -441,6 +470,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
     decision
+    |> Map.put(:times, times ++ [withdraw: withdraw_ms, start: start_ms])
     |> Map.put(:staging, Lagrange.Loop.Staging.tick(root, commit, config, staging_opts))
     |> Map.put(
       :pin_bump,
@@ -833,6 +863,10 @@ defmodule Lagrange.Loop.Watch do
     ~w(--user list-units --plain --no-legend --state=active,activating,deactivating,reloading) ++
       ["lagrange-loop-*"]
   end
+
+  @doc "`rows` in the start order of the rule: rank, priority, most waiting, then id (`coding-loop/FR-934`)."
+  @spec start_order([map()]) :: [map()]
+  def start_order(rows), do: rows |> rank() |> Enum.sort_by(&order/1)
 
   @doc """
   `rows` with the rank of `coding-loop/FR-492`: `waiting`, the number of
@@ -1240,10 +1274,11 @@ defmodule Lagrange.Loop.Watch do
   end
 
   @doc """
-  One line per tick: the commit read, what started and what waits, then a
-  line for each waiting change whose reason is not the one in `before`, the
-  previous tick's decision (every waiting change when `nil`), and the count
-  of those that no longer wait.
+  One line per tick: the commit read, what started and what waits, the
+  tick's phase times (`coding-loop/FR-418`), then a line for each waiting
+  change whose reason is not the one in `before`, the previous tick's
+  decision (every waiting change when `nil`), and the count of those that no
+  longer wait.
   """
   @spec summary(map(), map() | nil) :: String.t()
   def summary(decision, before \\ nil) do
@@ -1261,11 +1296,16 @@ defmodule Lagrange.Loop.Watch do
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
       changed(before, length(waiting)) <>
       slot_waits(decision[:slot_waiting]) <>
-      staging(decision[:staging]) <> Enum.join(waiting) <> left
+      staging(decision[:staging]) <> times(decision[:times]) <> Enum.join(waiting) <> left
   end
 
   defp changed(nil, _count), do: ""
   defp changed(_before, count), do: ", #{count} changed"
+
+  defp times(nil), do: ""
+
+  defp times(times),
+    do: ", " <> Enum.map_join(times, " ", fn {phase, ms} -> "#{phase}=#{ms}ms" end)
 
   defp slot_waits(nil), do: ""
   defp slot_waits([]), do: ""
@@ -1391,6 +1431,21 @@ defmodule Lagrange.Loop.Watch do
     end
 
     dir
+  end
+
+  # coding-loop/FR-417: one reading of the view's Mix tasks per commit.
+  defp defined(view, commit) do
+    key = {__MODULE__, :defined, view}
+
+    case :persistent_term.get(key, nil) do
+      {^commit, defined} ->
+        defined
+
+      _ ->
+        defined = Gatehouse.OpenSpec.Ready.defined(view)
+        :persistent_term.put(key, {commit, defined})
+        defined
+    end
   end
 
   # The changes of one line start in one loop, so they do not refuse one another.
@@ -2348,7 +2403,7 @@ defmodule Lagrange.Loop.Watch do
       addressee: "person",
       reason:
         "base #{branch} diverged from its upstream only by the runner's commits, but the " <>
-          "loop settings do not set `loop: [push: true]` (coding-loop/FR-892), so a heal " <>
+          "loop settings do not set `loop: [push: true]` (coding-loop/FR-1545), so a heal " <>
           "would land on the local #{branch} alone and diverge again; set push: or rebuild " <>
           "by hand; local only: #{listed(commits)}",
       evidence: "git log --format='%h %an <%ae> %s' #{branch}@{upstream}..#{branch}",

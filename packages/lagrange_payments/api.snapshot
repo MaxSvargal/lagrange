@@ -70,6 +70,7 @@ fun LagrangePayments.Providers.Fake.get/1
 fun LagrangePayments.Providers.Fake.next_charges/2
 fun LagrangePayments.Providers.Fake.pay/1
 fun LagrangePayments.Providers.Fake.reset/0
+fun LagrangePayments.Providers.Tochka.receipts?/0
 fun LagrangePayments.Renewal.confirm/2
 fun LagrangePayments.Renewal.key/3
 fun LagrangePayments.Renewal.lapses_at/1
@@ -88,4 +89,5 @@ module LagrangePayments.Proration
 module LagrangePayments.Provider
 module LagrangePayments.Providers.AmeriaBank
 module LagrangePayments.Providers.Fake
+module LagrangePayments.Providers.Tochka
 module LagrangePayments.Renewal

@@ -170,6 +170,32 @@ defmodule Lagrange.Loop.SettleTest do
     assert answer(root, run) =~ "resolve lib/app.ex, mix.lock"
   end
 
+  @tag scenario: "coding-loop/FR-1929/S2"
+  test "coding-loop/FR-1929/S2 a run answered with a merge twice waits for its addressee",
+       %{dir: dir} do
+    root = root!(dir)
+    run = parked!(root, "1.1", @base <> "lib/app.ex; merge main into the branch")
+
+    for _ <- 1..2 do
+      Ash.create!(
+        Event,
+        %{
+          loop_id: run.loop_id,
+          task_run_id: run.id,
+          repo_root: root,
+          change: run.change,
+          task: run.task,
+          kind: "settled",
+          data: %{"run" => run.id, "class" => "base_conflict", "action" => "answer"}
+        },
+        action: :record
+      )
+    end
+
+    assert settle(root, standing: [base_moved: :merge]) == []
+    assert Ash.get!(TaskRun, run.id).state == :waiting
+  end
+
   @refused "the repository's hook refused the task commit of 1.1:\n  nothing is staged; stage the task's files and its tick in tasks.md\n"
 
   defp refused(ref),

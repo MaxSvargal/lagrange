@@ -1,5 +1,7 @@
 defmodule Gatehouse.OpenSpec.ContractFixtureTest do
   use ExUnit.Case, async: true
+  # guards: lib/
+  # guards: ./mix.exs
 
   import Gatehouse.OpenSpec.TreeFixture
 

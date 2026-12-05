@@ -210,6 +210,13 @@ lagrange_loop_rehearse_dir: "~/rehearse"
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
+# The lane-gate admission (`deployment/FR-1586`, `deployment/FR-1587`): the CPU pressure `some avg60` at or over which a
+# claim waits, a number over 0 and at most 100, and in MB the expected peak of a light and of a heavy run with no recorded
+# peaks and the memory kept free beside a run's peak, whole numbers over 0.
+lagrange_loop_lane_gate_cpu_pressure: 20
+lagrange_loop_lane_gate_peak_mb_light: 6144
+lagrange_loop_lane_gate_peak_mb_heavy: 8192
+lagrange_loop_lane_gate_mem_reserve_mb: 4096
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
 # The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and

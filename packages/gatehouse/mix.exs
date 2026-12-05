@@ -45,6 +45,7 @@ defmodule Gatehouse.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:lagrange_boundary, path: "../lagrange_boundary", runtime: false},
       {:gatehouse_seat, path: "../gatehouse_seat"},
+      {:yaml_elixir, "~> 2.11"},
       {:igniter, "~> 0.6", optional: true, runtime: false},
       {:ash, "~> 3.0", only: :test},
       {:stream_data, "~> 1.0", only: :test},

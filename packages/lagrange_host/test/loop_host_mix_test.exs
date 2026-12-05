@@ -84,6 +84,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     echo "ssh $1" >> "$STUB_LOG"
     shift
     shift
+    for a; do case "$a" in --*) echo "gate arg $a" >> "$STUB_LOG" ;; esac; done
     exec bash "$LANE_GATE" "$@"
     """,
     "busy-ssh" => ~S"""
@@ -111,7 +112,7 @@ defmodule LagrangeHost.LoopHostMixTest do
       echo "lagrange-lane-gate: all 1 lane-gate seats of demo are busy: seat 1" >&2
       exit 75
     fi
-    echo "ssh $1 ${5:-}" >> "$STUB_LOG"
+    echo "ssh $1 ${!#}" >> "$STUB_LOG"
     shift
     shift
     LAGRANGE_LANE_GATE_STAT="$SECOND_STAT" LANE_GATE_LOAD_CORES=8 exec bash "$LANE_GATE" "$@"
@@ -251,6 +252,35 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.read!(Path.join(work, "_build/dev/keep")) == "local\n"
     assert git(dir, ["-C", work, "status", "--short"]) == "M lib/a.ex\nA  lib/b.ex\n?? lib/c.ex"
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
+  end
+
+  # guards: deployment/FR-1677 a run asks the seat class LAGRANGE_MIX_CLASS names, lane by default, so a
+  # person's step or a main repair does not queue behind lane runs.
+  test "a run asks the lane gate for the class LAGRANGE_MIX_CLASS names, lane by default", %{
+    tmp_dir: dir
+  } do
+    {out, 3} = mix(dir, ["test"])
+    assert log(dir) =~ "gate arg --class=lane\n", out
+    refute log(dir) =~ "--urgent"
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_CLASS", "land"}, {"LAGRANGE_MIX_URGENT", "1"}])
+    assert log(dir) =~ "gate arg --class=land\ngate arg --urgent\nseat mix test", out
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {out, 3} = mix(dir, ["test"], [{"LAGRANGE_MIX_CLASS", "main"}, {"LAGRANGE_MIX_URGENT", "1"}])
+    assert log(dir) =~ "gate arg --class=main\nseat mix test", out
+  end
+
+  # guards: deployment/FR-1677 the commands that install into this account's mix run here at once, never
+  # waiting on a seat.
+  test "local.hex, local.rebar and archive tasks run here with the real mix", %{tmp_dir: dir} do
+    for args <- [["local.hex", "--force"], ["local.rebar", "--force"], ["archive.install", "x"]] do
+      {out, 0} = mix(dir, args)
+      assert log(dir) =~ "local mix #{Enum.join(args, " ")} run  build none only none\n", out
+    end
+
+    refute log(dir) =~ "ssh"
   end
 
   @tag scenario: "testing/FR-1833/S3"

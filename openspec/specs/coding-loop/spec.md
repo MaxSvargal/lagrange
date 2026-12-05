@@ -3131,3 +3131,275 @@ seed was hit. The loop CLI SHALL print the median and 90th percentile of
 - **GIVEN** 10 events, 9 hits
 - **WHEN** the report is asked for
 - **THEN** it prints a hit rate of 90 percent and the medians
+
+### Requirement: `coding-loop/FR-2038` - a profile key this loop does not know is ignored, not refused
+
+The refusal of `coding-loop/FR-140` SHALL apply only to a key of the product's `loop:` settings and to a key the loop knows with a value it rejects. A key the running loop knows neither as a host profile key nor as a `loop:` setting SHALL NOT refuse the profile: the loop SHALL ignore it, SHALL log one warning per start naming the key and the profile's path, and `status` SHALL list it under the profile block as ignored. Every other key of the profile SHALL apply as if the ignored key were absent.
+
+#### Scenario: a key from a newer loop {#coding-loop/FR-2038/S1}
+- **GIVEN** a host profile holding `lanes: 2` and `future_knob: [every_minutes: 5]`, a key this loop does not know
+- **WHEN** `status --json` runs and `watch` starts
+- **THEN** both succeed, the profile block reports lanes 2 from the profile and lists `future_knob` as ignored, and the watch log holds one warning naming `future_knob` and the profile's path
+
+#### Scenario: a behaviour key still refuses {#coding-loop/FR-2038/S2}
+- **GIVEN** a host profile holding `repairs: 5`, a key of the product's `loop:` settings
+- **WHEN** `watch` starts
+- **THEN** it refuses, naming `repairs` and the profile's path, as `coding-loop/FR-140/S1` requires, and no run starts
+
+#### Scenario: a known key with a bad value still refuses {#coding-loop/FR-2038/S3}
+- **GIVEN** a host profile holding `lanes: "many"`
+- **WHEN** `status --json` runs
+- **THEN** it refuses, naming `lanes` and the profile's path
+
+### Requirement: `coding-loop/FR-362` - an ask is announced when it is raised
+
+A run that parks with an ask SHALL append an `ask` row to the host verdict
+stream within the same second, naming the repository, change, task, run,
+addressee and the ask's shape, and an answered or withdrawn ask SHALL append
+a `closed` row naming the same run. A row SHALL carry no ask text beyond its
+first 200 characters.
+
+#### Scenario: an overflow ask {#coding-loop/FR-362/S1}
+- **GIVEN** a run of change X whose task 2.1 parks with an overflow ask
+- **WHEN** the run parks
+- **THEN** the stream holds an `ask` row for X, task 2.1 and the run, addressed to the orchestrator
+
+#### Scenario: an answer closes it {#coding-loop/FR-362/S2}
+- **GIVEN** an open `ask` row for run R
+- **WHEN** R is answered
+- **THEN** the stream holds a `closed` row for R, and the idle alarm no longer counts it
+
+### Requirement: `coding-loop/FR-363` - a parked task is not run again
+
+A run of a change SHALL not start a session on a task that has a waiting run
+of the same change; it SHALL hold the change with the reason "waits on RUN"
+and go on with other changes. An ask of the same change, task and shape
+raised by another run SHALL be folded into the open inbox item, which SHALL
+show how many times it was raised and when last.
+
+#### Scenario: a restart meets a parked task {#coding-loop/FR-363/S1}
+- **GIVEN** change X whose task 2.1 has a waiting run R with an overflow ask
+- **WHEN** a new loop run that includes X starts
+- **THEN** no session starts on X, the run records X as held waiting on R, and the other changes of the run proceed
+
+#### Scenario: a repeat is folded {#coding-loop/FR-363/S2}
+- **GIVEN** an open item for X, task 2.1 and an overflow ask, and a run from before this change that raised the same shape again
+- **WHEN** the second ask is recorded
+- **THEN** the inbox holds one item for it, raised twice, with the later time
+
+#### Scenario: an answered task runs again {#coding-loop/FR-363/S3}
+- **GIVEN** the waiting run R of X task 2.1 is answered with "split"
+- **WHEN** the next loop run starts
+- **THEN** X is not held for R
+
+### Requirement: `coding-loop/FR-364` - rule-shaped asks are answered by the platform
+
+A base-conflict ask SHALL be answered by the platform when every conflicted
+path has a merge driver declared in `.gitattributes` or a writer that
+regenerates it, or is a lock file that the base changed and the branch did
+not: the platform SHALL merge the base into the branch in a throwaway
+worktree with those drivers and writers (taking the base's lock file and
+refetching dependencies), run the product's commit gate there, and on a
+green gate answer the run with the merge commit. A gate that fails, or any
+other conflicted path, SHALL leave the ask for its addressee with the
+attempt named. Every rule answer SHALL append an audit row naming the rule,
+the paths and the merge commit.
+
+#### Scenario: append-only paths {#coding-loop/FR-364/S1}
+- **GIVEN** a base-conflict ask on `docs/measurements.md` and a `CHANGELOG.md`, both with `merge=union`
+- **WHEN** the platform reads the ask
+- **THEN** it merges, the gate is green, the run is answered with the merge commit, and an audit row names the union rule
+
+#### Scenario: a moved dependency pin {#coding-loop/FR-364/S2}
+- **GIVEN** a base-conflict ask only in `mix.lock`, which the base changed and the branch did not
+- **WHEN** the platform reads the ask
+- **THEN** the merge takes the base's lock, dependencies are refetched, and the run is answered when the gate is green
+
+#### Scenario: a code conflict stays {#coding-loop/FR-364/S3}
+- **GIVEN** a base-conflict ask on `lib/lagrange/loop/runner.ex` and `docs/measurements.md`
+- **WHEN** the platform reads the ask
+- **THEN** it answers nothing, and the item says no rule covers `runner.ex`
+
+#### Scenario: a red gate after a rule merge {#coding-loop/FR-364/S4}
+- **GIVEN** a union-only conflict whose merged tree fails the commit gate
+- **WHEN** the gate ends
+- **THEN** the ask stays open, the item names the merge attempt and the failed step, and the branch is unchanged
+
+### Requirement: `coding-loop/FR-1648` - the health pass alerts on a green behind main and on two red nightly proofs
+
+The health pass (`coding-loop/FR-1616`) SHALL, for each loop repository whose mirror holds `refs/heads/green`, find `green:behind:REPO` when `main` is ahead of green and green's committer time is older than 24 hours, naming the green sha, its age and the number of `main` commits behind it. It SHALL find `green:proofs:REPO` when the two newest `green-full` verdict rows of the repository in the host's verdict stream are both `red`, naming both commits, their failed steps and their log paths. A green equal to `main` SHALL never be found on age. An unreadable stream SHALL be `health:unread:verdicts`. Each finding SHALL be an alert item of `coding-loop/FR-1617`.
+
+#### Scenario: a green eight days behind main {#coding-loop/FR-1648/S1}
+- **GIVEN** a bare fixture mirror whose green is committed 8 days before the pass and 40 commits behind main
+- **WHEN** the health pass runs
+- **THEN** it finds `green:behind:REPO` naming the green sha, `8 days` and `40` commits, and one alert item is open for it
+
+#### Scenario: an old green equal to main {#coding-loop/FR-1648/S2}
+- **GIVEN** a fixture mirror whose green equals main and is committed 8 days before the pass
+- **WHEN** the health pass runs
+- **THEN** it finds no `green:` finding
+
+#### Scenario: two red nightly proofs in a row {#coding-loop/FR-1648/S3}
+- **GIVEN** a fixture stream whose two newest `green-full` verdict rows of the repository are red, one with exit 124
+- **WHEN** the health pass runs
+- **THEN** it finds `green:proofs:REPO` naming both commits, their failed steps and their logs; a stream whose newest row is green, or that holds one red row only, gives none
+
+#### Scenario: a passing proof resolves both alerts {#coding-loop/FR-1648/S4}
+- **GIVEN** open `green:behind:REPO` and `green:proofs:REPO` alerts, then a `green` row and green moved to main
+- **WHEN** the health pass runs again
+- **THEN** both alerts are resolved
+
+### Requirement: `coding-loop/FR-1590` - a memory-thrash red is classed harness and skips the culprit search
+
+A red train run whose failures are all ExUnit timeouts or `DBConnection` checkout errors, over at least 3 shards and 5 test files, while the seat's memory pressure (`full avg60`) over the run's last 10 minutes was at or over the `harness_pressure` bound (30% when unset), SHALL be classed `harness`. The culprit search SHALL NOT run for it. It SHALL be rerun once after the seat is admitted again, recorded with its failure counts and the pressure reading, and its entries SHALL NOT be held. A run with a failure that is neither a timeout nor a checkout error, or any VM-ceiling halt (status 137 with the ceiling line), SHALL keep its `real` class.
+
+#### Scenario: thrash timeouts over many shards are harness {#coding-loop/FR-1590/S1}
+- **GIVEN** a red run with 56 timeout and checkout failures over 19 files in 8 shards and `full avg60` 48%
+- **WHEN** the queue classes it
+- **THEN** the class is `harness`, no culprit search starts, the entries are not held and one rerun is queued
+
+#### Scenario: the same failures on a calm seat stay real {#coding-loop/FR-1590/S2}
+- **GIVEN** the failures of S1 and `full avg60` 2%
+- **WHEN** the queue classes the run
+- **THEN** the class is `real`
+
+#### Scenario: one assertion failure keeps the red real {#coding-loop/FR-1590/S3}
+- **GIVEN** the setting of S1 plus one assertion failure in another file
+- **WHEN** the queue classes the run
+- **THEN** the class is `real`
+
+#### Scenario: a ceiling halt is never harness {#coding-loop/FR-1590/S4}
+- **GIVEN** a halt with status 137 and the ceiling line under pressure 48%
+- **WHEN** the queue classes the run
+- **THEN** the class is `real`
+
+#### Scenario: a second harness red is held for a person {#coding-loop/FR-1590/S5}
+- **GIVEN** the rerun of S1 ending harness again
+- **WHEN** the queue judges it
+- **THEN** it is held with the evidence and no third run is queued
+
+### Requirement: `coding-loop/FR-1625` - a change may name its expected effect and when to check it
+
+A change's `.openspec.yaml` MAY carry `effect:` with the keys `metric`, `op` (one of `<`, `<=`, `>`, `>=`), `value` (a number), `after` (a duration such as `2h`, at most `48h`) and `source` (`vitals:FIGURE`, `land_log:FIGURE` or `command:NAME`). `openspec.check` SHALL report an `effect` whose `metric` differs from the change's `metric:` line, whose `op` or `value` is not of the forms above, whose `after` is over 48 h, or whose `source` names a figure or command the platform does not declare (a `command:` source SHALL be declared under the host profile's `effect_commands:`).
+
+#### Scenario: a valid effect passes {#coding-loop/FR-1625/S1}
+- **GIVEN** a change with `metric: gate_minutes lower` and `effect: {metric: gate_minutes, op: "<", value: 30, after: "2h", source: "land_log:train_minutes"}`
+- **WHEN** `openspec.check` runs
+- **THEN** it reports nothing for the change
+
+#### Scenario: a mismatched or undeclared effect is reported {#coding-loop/FR-1625/S2}
+- **GIVEN** one change whose effect names metric `x` while its `metric:` line names `y`, and another whose source is `command:free_mem` with no such declared command, and a third with `after: "72h"`
+- **WHEN** `openspec.check` runs
+- **THEN** it reports each, naming the change and the key
+
+### Requirement: `coding-loop/FR-1626` - the watch checks a landed change's effect at its due time and names a miss
+
+When a change with an `effect` lands on the base, the watch SHALL record an `effect` plan entry due `after` past the landing's time. At the first tick at or after the due time it SHALL read the source once and SHALL write one `effect` row with the change, the expected `op value`, the value read and the outcome: `met` when the value read satisfies `op value`, `missed` when it does not, `unmeasured` with the reason when the source gives no value. `missed` and `unmeasured` SHALL open one inbox item `effect:CHANGE` for the orchestrator naming both values; `met` SHALL open none. An entry SHALL be checked once.
+
+#### Scenario: a met effect is recorded and opens nothing {#coding-loop/FR-1626/S1}
+- **GIVEN** a change landed at T with `effect: {op: "<", value: 30, after: "2h", source: "land_log:train_minutes"}` and a fake land log giving 25
+- **WHEN** ticks run at T plus 1 h and T plus 2 h
+- **THEN** the first tick writes nothing, the second writes one `effect` row `met` with 25, and no item opens
+
+#### Scenario: a missed effect opens one item {#coding-loop/FR-1626/S2}
+- **GIVEN** the change of S1 and a land log giving 41
+- **WHEN** two ticks run after the due time
+- **THEN** one `effect` row `missed` with 41 exists and one item `effect:CHANGE` names `< 30` and 41
+
+#### Scenario: an unreadable source is unmeasured {#coding-loop/FR-1626/S3}
+- **GIVEN** a change whose source command exits non-zero
+- **WHEN** a tick runs after the due time
+- **THEN** one row `unmeasured` names the exit, and one item opens
+
+### Requirement: `coding-loop/FR-1627` - a hook-refused commit of a run behind its base is merged and committed again by rule
+
+When the repository's hook refuses a loop run's commit and the base branch's head differs from the base the run started on, the runner SHALL merge the current base into the run's worktree holding the checked tree, with the repository's merge drivers, and SHALL run the commit through the hook once more. When that commit passes, the runner SHALL record a rule answer of kind `base_merged_commit` with an audit row naming the old and new base and the first refusal, and SHALL resume the run with no ask. When the merge leaves a conflict, or the second commit is refused, the runner SHALL park the run as `coding-loop/FR-606` says, with an ask naming both refusals or the conflicting paths. When the base has not moved, the runner SHALL park the run as today. `loop: [refused_commit_rule: false]` SHALL turn the rule off.
+
+#### Scenario: a refusal fixed by main resumes the run {#coding-loop/FR-1627/S1}
+- **GIVEN** a run started on base A, a hook that refuses a tree lacking file `fix.txt`, and the base moved to B which adds `fix.txt`
+- **WHEN** the run commits its task
+- **THEN** the run's branch holds a merge of B and the task's commit, the audit row names `base_merged_commit`, A, B and the first refusal, and the run is not waiting
+
+#### Scenario: a second refusal parks with both reasons {#coding-loop/FR-1627/S2}
+- **GIVEN** the setup of S1 where B does not add `fix.txt`
+- **WHEN** the run commits its task
+- **THEN** the run is waiting with an ask naming both refusals, and its kept tree is the merged one
+
+#### Scenario: an unmoved base parks as before {#coding-loop/FR-1627/S3}
+- **GIVEN** a run on base A, the base still at A, and a hook that refuses
+- **WHEN** the run commits its task
+- **THEN** the run waits with the refusal ask of `coding-loop/FR-606` and no merge commit exists
+
+### Requirement: `coding-loop/FR-1628` - `answer` and `decide` take a loop id or a change name for its one waiting run
+
+When the target id given to `mix lagrange.loop answer ID TEXT` or `decide ID` names no run, the command SHALL look the id up as a loop id prefix, then as a change name. With exactly one waiting run found, it SHALL act on that run and print the run id it used; with several it SHALL refuse, changing nothing, and list their run ids; with none it SHALL refuse naming the loop or change and saying that nothing waits. A run id SHALL keep its meaning.
+
+#### Scenario: a loop id with one waiting run is answered {#coding-loop/FR-1628/S1}
+- **GIVEN** loop `f893bc41` with one waiting run R
+- **WHEN** `answer f893bc41 "merge main and continue" --by orchestrator` runs
+- **THEN** R is answered with that text and the output names R
+
+#### Scenario: several waiting runs are listed, not guessed {#coding-loop/FR-1628/S2}
+- **GIVEN** change `c1` with waiting runs R1 and R2
+- **WHEN** `answer c1 "x"` runs
+- **THEN** it exits non-zero listing R1 and R2, and neither run changed
+
+### Requirement: `coding-loop/FR-968` - a routed green precommit is recorded for the tree it proved
+
+When `Gatehouse.HeavyRun.Remote` runs `precommit` attached on a seat for a clean HEAD, and the seat's end line names exit 0 and the tree of that HEAD, it SHALL record a `precommit` verdict `ok` for that tree in the worktree, naming the seat and the run id. A red, lost or other-tree end SHALL record nothing.
+
+#### Scenario: a green seat run records the tree {#coding-loop/FR-968/S1}
+- **GIVEN** a clean HEAD with tree T and a seat that ends `lane-gate: run R of REPO, gate precommit, tree T, exit 0`
+- **WHEN** the routed precommit returns
+- **THEN** `Gatehouse.Verdicts.fetch(root, T, "precommit")` has status `ok`, the seat's name and R
+
+#### Scenario: another tree records nothing {#coding-loop/FR-968/S2}
+- **GIVEN** the HEAD of S1 and a seat that ends `tree U, exit 0` with U not T
+- **WHEN** the routed precommit returns
+- **THEN** no precommit verdict is recorded for T
+
+### Requirement: `coding-loop/FR-884` - a turn held by the load bound says so
+
+When `LoadAdmission.admit?/3` does not admit a run's turn, the run SHALL
+record a `turn_waiting` event with `source` `load`, the load and the bound,
+the first time and again each 30 min the turn stays held.
+
+#### Scenario: the first refusal and each half hour are recorded {#coding-loop/FR-884/S1}
+- **GIVEN** a scripted load reader over the bound and a scripted clock
+- **WHEN** a turn is held for 65 min
+- **THEN** the run holds exactly 3 `turn_waiting` events with `source` `load`
+
+### Requirement: `coding-loop/FR-885` - the load wait has an end that needs no answer
+
+A turn held for load longer than `load_wait` seconds (default 7200) SHALL
+end its run `waiting` with reason `load`, keeping the task's diff as a
+park does, and SHALL open no ask. The watch SHALL start that run again,
+from its kept diff, once no `load:` hold stands.
+
+#### Scenario: a long load wait ends the run without an ask {#coding-loop/FR-885/S1}
+- **GIVEN** `load_wait` 60 and a load reader over the bound
+- **WHEN** a turn waits 61 s
+- **THEN** the run ends `waiting` with reason `load` and no ask item is open for it
+
+#### Scenario: the watch restarts it when the hold lifts {#coding-loop/FR-885/S2}
+- **GIVEN** the run of S1 and the load hold lifted
+- **WHEN** the watch ticks
+- **THEN** the run is started again from its kept diff and no person or orchestrator act is recorded
+
+### Requirement: `coding-loop/FR-886` - a live run with no event for an hour is flagged
+
+The watch SHALL open one `silent` notice for the orchestrator for each live
+loop whose last event is older than `silent_after` seconds (default 3600),
+naming the last event's kind, its age and every active hold whose target
+the run's turns or slot wait on. The notice SHALL close when the run
+records its next event.
+
+#### Scenario: a silent run is flagged once {#coding-loop/FR-886/S1}
+- **GIVEN** a live loop whose last event is 61 min old and an active `load:` hold
+- **WHEN** the watch ticks twice
+- **THEN** one open `silent` notice names the event kind, `61 min` and the `load:` hold
+
+#### Scenario: the notice closes on the next event {#coding-loop/FR-886/S2}
+- **GIVEN** the notice of S1
+- **WHEN** the run records an event and the watch ticks
+- **THEN** the notice is closed

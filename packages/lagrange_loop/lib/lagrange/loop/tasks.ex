@@ -42,7 +42,9 @@ defmodule Lagrange.Loop.Tasks do
   closes with its last one and gets no run of its own (`coding-loop/FR-469`).
   A task marked `{hold: R}` in the tree or in the `tasks.md` of the ref
   `:base` is skipped with every open task after it, one marked `{skip: R}`
-  alone (`coding-loop/FR-430`).
+  alone (`coding-loop/FR-430`). `:defined` is the checkout's Mix tasks as
+  `Gatehouse.OpenSpec.Ready.defined/1` read them; without it the checkout is
+  read (`coding-loop/FR-417`).
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do
@@ -50,7 +52,8 @@ defmodule Lagrange.Loop.Tasks do
     markers = Gatehouse.OpenSpec.settings(root)[:person_markers]
 
     unready =
-      for %{level: :error, kind: kind} = f <- Ready.tasks(root, change, all),
+      for %{level: :error, kind: kind} = f <-
+            Ready.tasks(root, change, all, Keyword.take(opts, [:defined])),
           kind in [:mix_task, :waits],
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
@@ -144,14 +147,31 @@ defmodule Lagrange.Loop.Tasks do
   @doc "The stream `change`'s `.openspec.yaml` names, the change itself when it names none."
   @spec stream(Path.t(), String.t()) :: String.t()
   def stream(root, change) do
+    key(root, change, "stream") || change
+  end
+
+  @doc "The level `change`'s `.openspec.yaml` names, or `nil`."
+  @spec level(Path.t(), String.t()) :: String.t() | nil
+  def level(root, change), do: key(root, change, "level")
+
+  @doc "The priority `change`'s `.openspec.yaml` names, or `nil`."
+  @spec priority(Path.t(), String.t()) :: integer() | nil
+  def priority(root, change) do
+    case key(root, change, "priority") do
+      nil -> nil
+      text -> with {n, ""} <- Integer.parse(text), do: n, else: (_ -> nil)
+    end
+  end
+
+  defp key(root, change, key) do
     path = Path.join([root, "openspec", "changes", change, ".openspec.yaml"])
 
     with {:ok, body} <- File.read(path),
-         {:ok, %{"stream" => name}} when is_binary(name) and name != "" <-
+         {:ok, %{^key => name}} when is_integer(name) or (is_binary(name) and name != "") <-
            YamlElixir.read_from_string(body) do
-      name
+      to_string(name)
     else
-      _ -> change
+      _ -> nil
     end
   end
 

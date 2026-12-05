@@ -300,8 +300,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
-  directory two levels down that `dir` holds too, replacing what `dir`
-  had there.
+  Mix project two levels below `dir` that `root` holds too, replacing what
+  `dir` had there.
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -318,10 +318,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   defp packages(root, dir) do
-    for built <- Path.wildcard(Path.join(root, "*/*/{deps,_build}")),
-        rel = built |> Path.dirname() |> Path.relative_to(root),
-        File.dir?(Path.join(dir, rel)),
-        uniq: true,
+    for mix_exs <- Path.wildcard(Path.join(dir, "*/*/mix.exs")),
+        rel = mix_exs |> Path.dirname() |> Path.relative_to(dir),
+        not String.starts_with?(rel, ["deps/", "_build/"]),
+        File.dir?(Path.join(root, rel)),
         do: rel
   end
 

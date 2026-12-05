@@ -20,6 +20,7 @@ exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
 echo "${LAGRANGE_TOPOLOGY_CONTAINER:+LAGRANGE_TOPOLOGY_CONTAINER=$LAGRANGE_TOPOLOGY_CONTAINER }mix $* at $(git rev-parse HEAD 2>/dev/null)" >> "$STUB_LOG"
+[ "$1" = prepush ] && [ -x "$STUB_MIX_HOOK" ] && exec "$STUB_MIX_HOOK"
 [ -s "$STUB_MIX_FAIL" ] && [ "$1" = "$(cat "$STUB_MIX_FAIL")" ] && { echo "** (Mix) $1 failed"; exit 1; }
 exit 0
 |,
@@ -94,6 +95,7 @@ exit 0
       {"STUB_HOMES", Path.join(dir, "homes")},
       {"STUB_LOG", Path.join(dir, "log")},
       {"STUB_MIX_FAIL", Path.join(dir, "mix_fails")},
+      {"STUB_MIX_HOOK", Path.join(dir, "mix_hook")},
       {"LAGRANGE_PREPUSH_POLL", "0.1"},
       {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
     ]
@@ -292,6 +294,29 @@ exit 0
       assert ref(mirror, "green") == tip
       refute File.exists?(marker(mirror))
     end
+
+    test "a proof refused because main moved while it waited proves the new tip",
+         %{tmp_dir: dir, mirror: mirror} do
+      tip = commit(dir, "%{b: 1}\n")
+      next = commit(dir, "%{c: 1}\n")
+      {_, 0} = push(dir, ["#{tip}:refs/heads/main", "#{next}:refs/heads/next"])
+      hook = Path.join(dir, "mix_hook")
+
+      File.write!(hook, """
+      #!/bin/sh
+      rm -f "$0"
+      git --git-dir=#{mirror} update-ref refs/heads/main #{next}
+      echo "** (Mix) prepush refused before its first step: the base is not the mirror's"
+      exit 1
+      """)
+
+      File.chmod!(hook, 0o755)
+
+      assert {_, 0} = prove(dir, mirror)
+      assert ref(mirror, "green") == next
+      assert File.read!(full(mirror)) == "#{next}\tpassed\n"
+      refute File.exists?(marker(mirror))
+    end
   end
 
   describe "deployment/FR-258/S3" do
@@ -356,12 +381,16 @@ exit 0
       assert {_, 0} = prove(dir, mirror)
 
       assert [
-               "mix deps.get" <> _,
+               "mix gatehouse.heavy enqueue --branch main --sha " <> queued,
+               "mix gatehouse.vm_flags at " <> flags,
+               "mix deps.get at " <> deps,
                "mix prepush at " <> a,
+               "mix help test.tiers at " <> help,
                "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b
              ] = mix_lines(dir)
 
-      assert a == tip and b == tip
+      assert String.starts_with?(queued, tip <> " ")
+      assert Enum.all?([flags, deps, a, help, b], &(&1 == tip))
       assert File.read!(full(mirror)) == "#{tip}\tpassed\n"
       assert ref(mirror, "green") == tip
       refute File.exists?(marker(mirror))

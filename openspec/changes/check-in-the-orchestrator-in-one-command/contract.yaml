@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2037/S1
+    test: packages/lagrange_loop/test/lagrange/loop/checkin_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2037/S2
+    test: packages/lagrange_loop/test/lagrange/loop/checkin_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2037/S3
+    test: packages/lagrange_loop/test/lagrange/loop/checkin_test.exs
+    app: lagrange_loop

@@ -2077,3 +2077,144 @@ right it SHALL refuse as an account with no seats is refused.
 - **GIVEN** the same host and an account with no right to act as `seats`
 - **WHEN** it runs `lagrange-lane-gate demo prepush`
 - **THEN** it exits 2 with "demo has no lane-gate seats on this host" and runs nothing as `seats`
+
+### Requirement: `deployment/FR-429` - the host status names an over-reserved gateway and starts that wait too long
+
+`lagrange-status` SHALL print a `sandbox-capacity` item read from the
+serving release: it SHALL fail naming the gateway and both amounts when
+an available gateway's reserved memory exceeds its total, SHALL warn
+naming the count and the oldest wait when a start has waited longer than
+the capacity hold, and SHALL be ok naming the free memory otherwise.
+`mix host.status` and `mix host.probe` SHALL report the item, with
+`mix host.logs` of the release as the next step of a failure. When the
+release cannot answer, the item SHALL warn naming that, and a product
+without hosting SHALL get no item.
+
+#### Scenario: an over-reserved gateway fails the status {#deployment/FR-429/S1}
+- **GIVEN** an available gateway with 9216 MB reserved of 4600 MB
+- **WHEN** `lagrange-status` runs
+- **THEN** its `sandbox-capacity` item fails naming the gateway, `9216` and `4600`
+- **AND** `mix host.status` reports it with `mix host.logs` as its next step
+
+#### Scenario: starts waiting past the hold warn {#deployment/FR-429/S2}
+- **GIVEN** a gateway with room below its total and three starts waiting, the oldest longer than the hold
+- **WHEN** `lagrange-status` runs
+- **THEN** the item warns naming `3` waiting and the oldest wait
+
+#### Scenario: a release that cannot answer {#deployment/FR-429/S3}
+- **GIVEN** a release whose sandbox launch tool has no `capacity` subcommand
+- **WHEN** `lagrange-status` runs
+- **THEN** the item warns that the release does not report capacity, and the status exit code is that of the other items
+
+### Requirement: `deployment/FR-485` - a host's locale is UTF-8 system-wide
+The toolchain converge SHALL set `LANG=C.UTF-8` in `/etc/default/locale`,
+so a login session, a user manager and every unit it starts run under a
+UTF-8 locale without a row's `env` naming one.
+
+#### Scenario: a fresh host's locale file {#deployment/FR-485/S1}
+- **GIVEN** a host whose `/etc/default/locale` names no `LANG`, or `LANG=C`
+- **WHEN** the toolchain converge runs twice
+- **THEN** the file holds `LANG=C.UTF-8`, and the second converge changes nothing
+
+### Requirement: `deployment/FR-486` - a loop host converge ends by checking the gate environment
+After its other tasks, the `loop_host` converge SHALL check, as the loop
+owner through `lagrange-as`, that:
+
+- `mix archive` under the pinned toolchain lists `hex`, and `phx_new` when
+  `lagrange_toolchain_phx_new_accounts` names any account;
+- the pinned BEAM, started under the locale `/etc/default/locale` sets,
+  reports `utf8` as its native filename encoding;
+- `git config init.defaultBranch` is `main`;
+- each repository row with a `probe` runs it with the row's
+  `env` and exits 0.
+
+A failed check SHALL fail the converge, naming the account, the check,
+what it found and the fix. Every failed check is named, not only the first.
+
+#### Scenario: a host that holds every invariant {#deployment/FR-486/S1}
+- **GIVEN** a converged loop host with `phx_new` in the pinned `MIX_HOME`, `LANG=C.UTF-8`, git's default branch `main`, and a row whose `probe` exits 0
+- **WHEN** the check runs
+- **THEN** it passes and changes nothing
+
+#### Scenario: an archive the pinned toolchain does not find {#deployment/FR-486/S2}
+- **GIVEN** `phx_new` only in the owner's `~/.mix`, so `mix archive` under the toolchain lists hex alone
+- **WHEN** the check runs
+- **THEN** the converge fails naming the owner, `phx_new` and the pinned Elixir's `MIX_HOME`
+
+#### Scenario: a latin1 locale {#deployment/FR-486/S3}
+- **GIVEN** `/etc/default/locale` holding `LANG=C`
+- **WHEN** the check runs
+- **THEN** the converge fails naming `latin1` and `LANG=C.UTF-8` in `/etc/default/locale` as the fix
+
+#### Scenario: git starts repositories on master {#deployment/FR-486/S4}
+- **GIVEN** git's `init.defaultBranch` set to `master` for the owner
+- **WHEN** the check runs
+- **THEN** the converge fails naming `init.defaultBranch` and `/etc/gitconfig`
+
+#### Scenario: a row's probe fails {#deployment/FR-486/S5}
+- **GIVEN** a prepush row `resher` with `env: %{"RESHER_TEST_PG" => "container"}` and a `probe` that exits 1 with "Cannot connect to the Docker daemon"
+- **WHEN** the check runs
+- **THEN** the converge fails naming `resher`, the probe and that line, and with the same probe exiting 0 it passes, the probe having seen `RESHER_TEST_PG=container`
+
+### Requirement: `deployment/FR-1619` - a lane gate seat checks its checkout's lock before it takes the run
+
+After it checks the run's commit out, the lane gate SHALL compare the checkout's `mix.lock` with the lock its `deps` were last fetched for, fetch once on a mismatch, and on a failed fetch SHALL end the run with exit 75 and the line `lane-gate: seat N of REPO is not ready: LINE` before any gate step runs.
+
+#### Scenario: a failed fetch on a moved lock is environment {#deployment/FR-1619/S1}
+- **GIVEN** a seat whose deps were fetched for lock A, a bundle whose `mix.lock` is B, and a stub `mix deps.get` that fails
+- **WHEN** the lane gate runs `precommit`
+- **THEN** it exits 75 with `is not ready:` and the stub gate command never ran
+
+#### Scenario: an unchanged lock fetches nothing {#deployment/FR-1619/S2}
+- **GIVEN** a seat whose deps were fetched for lock A and a bundle whose `mix.lock` is A
+- **WHEN** the lane gate runs `precommit`
+- **THEN** the stub `mix deps.get` was not called before the gate
+
+### Requirement: `deployment/FR-1620` - the lane gate prints its run directory count
+
+The lane gate's first line `lane-gate: seat N of REPO runs tree TREE ...` SHALL end with `; /tmp/gl-*: N, oldest H h`, N the number of `gl-*` directories at the top of the host's temp directory and H the age in hours of the oldest.
+
+#### Scenario: the first line names the count {#deployment/FR-1620/S1}
+- **GIVEN** a temp directory with three `gl-*` directories, the oldest 30 hours old
+- **WHEN** the lane gate starts a run
+- **THEN** its first line ends with `; /tmp/gl-*: 3, oldest 30 h`
+
+### Requirement: `deployment/FR-1613` - a converge checks each map variable of the inventory against its role default
+
+Before Ansible runs, `mix host.converge`, in every mode including `--check` and
+`--dry-run`, SHALL read every `lagrange_` variable whose default in a role of
+the pinned Lagrange is a map, and SHALL refuse when the inventory value of such
+a variable for a targeted host has a key the default does not have or lacks a
+key the default has. The refusal SHALL name the variable, the inventory file and
+line that set it, the unknown keys, the missing keys and, for an unknown key,
+the closest key of the default. Ansible SHALL NOT run.
+
+#### Scenario: a renamed map key is refused before Ansible {#deployment/FR-1613/S1}
+- **GIVEN** a host repository whose host vars set `lagrange_loop_lane_gate_max_seconds` with keys `precommit` and `heavy_s`, and a roles tree whose default has `precommit` and `heavy`
+- **WHEN** `mix host.converge --dry-run` runs
+- **THEN** it exits non-zero, the runner stub records no `ansible-playbook` call, and the output names the variable, the host vars file and line, `heavy_s` as unknown, `heavy` as missing and closest
+
+#### Scenario: a matching map passes {#deployment/FR-1613/S2}
+- **GIVEN** the repository of S1 with keys `precommit` and `heavy`
+- **WHEN** `mix host.converge --dry-run` runs
+- **THEN** the map check passes and the converge goes on to Ansible
+
+### Requirement: `deployment/FR-1614` - a renamed role variable or map key is read under its old name for one release
+
+A rename of a `lagrange_` role variable or of a key of a map default SHALL add a
+row `old`, `new`, `until` to
+`packages/lagrange_host/priv/ansible/roles/base/vars/old_names.yml`, `until` at
+most one release ahead. Until that date the `base` role SHALL set the new name
+from an inventory that sets the old one and name the old one once in the play's
+output. The `role_render` step SHALL fail a diff that removes a `lagrange_` name
+or a map key from a role's defaults with no row for it.
+
+#### Scenario: an old key still converges {#deployment/FR-1614/S1}
+- **GIVEN** a table row `lagrange_loop_lane_gate_max_seconds.heavy_s -> lagrange_loop_lane_gate_max_seconds.heavy` with a future `until`, and an inventory that sets `heavy_s`
+- **WHEN** the `loop_host` role renders `lane-gate.env.j2`
+- **THEN** `LANE_GATE_MAX_S_HEAVY` holds the inventory's `heavy_s` value and the output names the old key once
+
+#### Scenario: a rename without a row is refused {#deployment/FR-1614/S2}
+- **GIVEN** a diff that renames the `heavy` key of a role default and adds no table row
+- **WHEN** `role_render` runs
+- **THEN** it fails naming the removed key and the table file
