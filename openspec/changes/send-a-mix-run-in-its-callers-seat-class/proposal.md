@@ -48,9 +48,8 @@ None.
 
 ## Consumers
 
-- A person's step or a main-red repair on a loop host that sets `LAGRANGE_MIX_CLASS=main`
-  (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix`): its run goes ahead of queued lane runs
-  on the check host.
+- `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix`, run by a person's step or a main-red
+  repair on a loop host that sets `LAGRANGE_MIX_CLASS=main`: its run goes ahead of queued lane runs on the check host.
   - Cost: none.
   - Escape hatch: leave `LAGRANGE_MIX_CLASS` unset; the run goes as lane, as before.
 - The loop_host converge, whose deps task runs `mix local.hex` and `mix local.rebar`: they run here at once instead of
