@@ -1727,13 +1727,25 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Lagrange.Loop.Opening.build(root, profile, context ++ Keyword.take(opts, [:base]))
       end
 
-    json = %{body: brief.body, state_hash: brief.hash, presence: brief.presence}
+    json = %{
+      body: brief.body,
+      state_hash: brief.hash,
+      presence: brief.presence,
+      attended: brief.attended == "attended: true"
+    }
 
     cond do
-      opts[:json] && opening -> Mix.shell().info(JSON.encode!(Map.put(json, :opening, opening)))
-      opts[:json] -> Mix.shell().info(JSON.encode!(json))
-      opening -> Mix.shell().info(brief.text <> "opening: " <> JSON.encode!(opening))
-      true -> Mix.shell().info(String.trim_trailing(brief.text))
+      opts[:json] && opening ->
+        Mix.shell().info(JSON.encode!(Map.put(json, :opening, opening)))
+
+      opts[:json] ->
+        Mix.shell().info(JSON.encode!(json))
+
+      opening ->
+        Mix.shell().info(brief.text <> brief.attended <> "\nopening: " <> JSON.encode!(opening))
+
+      true ->
+        Mix.shell().info(brief.text <> brief.attended)
     end
   end
 

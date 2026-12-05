@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Vitals do
   require Logger
 
   alias Gatehouse.HeavyRun.Seat
-  alias Lagrange.Loop.Orchestrator
+  alias Lagrange.Loop.{Inbox, Orchestrator}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop}
 
   @hand ["person", "orchestrator"]
@@ -218,9 +218,12 @@ defmodule Lagrange.Loop.Vitals do
     read = fn -> read(root, config, facts) end
 
     clock =
-      if clock?,
-        do: [write(root, key, Map.put(read.(), "longest_wait", longest(waits)), nil, facts)],
-        else: []
+      if clock? do
+        horizon(root, facts.now)
+        [write(root, key, Map.put(read.(), "longest_wait", longest(waits)), nil, facts)]
+      else
+        []
+      end
 
     late =
       for w <- waits,
@@ -230,6 +233,37 @@ defmodule Lagrange.Loop.Vitals do
           do: write(root, wait_key, read.(), w, facts)
 
     clock ++ late
+  end
+
+  @horizon_s 12 * 3600
+
+  # `coding-loop/FR-2040`: the open plan entries must reach 12 hours past the clock.
+  defp horizon(root, now) do
+    latest =
+      for entry <- Orchestrator.list(root, kind: "plan"),
+          entry.state != "done",
+          {:ok, due, _} <- [DateTime.from_iso8601((entry.data || %{})["due"] || "")],
+          do: due
+
+    covered = max(DateTime.diff(Enum.max(latest, DateTime, fn -> now end), now), 0)
+
+    if covered < @horizon_s do
+      reason =
+        "the plan covers #{Float.round(covered / 3600, 1)} h of the next 12 h: " <>
+          "add plan items due up to #{DateTime.to_iso8601(DateTime.add(now, @horizon_s))}"
+
+      Inbox.open(root, %{
+        kind: "plan_horizon",
+        addressee: "orchestrator",
+        key: "plan_horizon",
+        reason: reason,
+        data: %{"covered_s" => covered}
+      })
+
+      Inbox.revise(root, "plan_horizon", reason)
+    else
+      Inbox.close(root, "plan_horizon")
+    end
   end
 
   defp write(root, key, read, wait, facts) do

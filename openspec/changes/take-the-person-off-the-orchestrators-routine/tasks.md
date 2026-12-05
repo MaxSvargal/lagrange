@@ -22,9 +22,13 @@
 
 ## 2. The rolling plan (`coding-loop/FR-2040`)
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-2040/S1` first in `packages/lagrange_loop/test/lagrange/loop/plan_horizon_test.exs`: plan items due over the next 4 hours, no person act for 60 minutes, then a tick; then `plan add` items to 12 hours and a second tick; red on the base. Then add `Lagrange.Loop.Attended.state/2` (design D6), the `plan_horizon` item opened and closed by the clock entry's pass, and the `attended:` line in the brief and its `--json`. Oracle: the item opens on the first tick and closes on the second; the brief says `attended: false`; a person act after the first tick turns it to `true` at once. {tokens: 45000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-2040/S1` first in `packages/lagrange_loop/test/lagrange/loop/plan_horizon_test.exs`: plan items due over the next 4 hours, no person act for 60 minutes, then a tick; then `plan add` items to 12 hours and a second tick; red on the base. Then add `Lagrange.Loop.Attended.state/2` (design D6), the `plan_horizon` item opened and closed by the clock entry's pass, and the `attended:` line in the brief and its `--json`. Oracle: the item opens on the first tick and closes on the second; the brief says `attended: false`; a person act after the first tick turns it to `true` at once. {tokens: 45000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/plan_horizon_test.exs test/lagrange/loop/plan_due_test.exs --max-cases 2` green.
   Fault-injection plan: count the horizon from the earliest due time instead of the latest; S1 must fail with the item still open. Read the last act of any author instead of the person's; S1 must fail on `attended`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/vitals.ex -- the horizon counted from the earliest open due time
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/plan_horizon_test.exs -- S1 went red: the item said 2.0 h covered instead of 4.0 h
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/attended.ex -- the last act of any author read instead of the person's
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/plan_horizon_test.exs -- S1 went red: attended after the orchestrator's act 10 minutes before
 
 ## 3. The digest and the push (`coding-loop/FR-2041`)
 
