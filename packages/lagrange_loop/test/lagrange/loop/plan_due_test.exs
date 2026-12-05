@@ -79,4 +79,13 @@ defmodule Lagrange.Loop.PlanDueTest do
     assert plan_items(root) == []
     assert recorded(root, "plan_missed") == []
   end
+
+  test "an item is raised at its due minute", %{dir: dir} do
+    {root, _lane} = fixture(dir)
+    add!(root, "p4", due: "2026-11-25T01:00:00Z", bridge: "rotate the key")
+
+    tick(root, now: ~U[2026-11-25 01:00:00Z])
+
+    assert [%{key: "plan:p4"}] = plan_items(root)
+  end
 end
