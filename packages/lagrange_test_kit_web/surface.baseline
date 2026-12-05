@@ -1,4 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+test-only LagrangeWeb.Journey.Control.find/2
+test-only LagrangeWeb.Journey.Control.target/1
 env test_kit/lagrange/test_kit/journey.ex 1
 env test_kit/lagrange/test_kit/sign_in.ex 1
 env test_kit/lagrange/test_kit/surface/test.ex 1

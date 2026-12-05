@@ -107,10 +107,9 @@ defmodule Ops.GateFreeze do
   end
 
   defp base_rows(root, base) do
-    with {fork, 0} <-
-           System.cmd("git", ["merge-base", base, "HEAD"], cd: root, stderr_to_stdout: true),
+    with {:ok, fork} <- Gatehouse.Base.fork(root, base),
          {text, 0} <-
-           System.cmd("git", ["show", "#{String.trim(fork)}:#{@path}"],
+           System.cmd("git", ["show", "#{fork}:#{@path}"],
              cd: root,
              stderr_to_stdout: true
            ) do

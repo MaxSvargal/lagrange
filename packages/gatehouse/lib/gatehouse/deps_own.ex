@@ -9,20 +9,52 @@ defmodule Gatehouse.DepsOwn do
 
   @worktree "mix gatehouse.worktree add PATH BRANCH"
 
-  @doc "Each way the checkout at `root` does not own its `deps`, as text."
-  @spec findings(Path.t()) :: [String.t()]
-  def findings(root) do
+  @doc """
+  Each way the checkout at `root` does not own its `deps`, as text. The
+  commit gate's shadow worktree (`shadow: true`, by default the
+  `GATEHOUSE_COMMIT_SHADOW` knob) may link `deps` to its own checkout's.
+  """
+  @spec findings(Path.t(), keyword()) :: [String.t()]
+  def findings(root, opts \\ []) do
     deps = Path.join(root, "deps")
 
+    shadow? =
+      Keyword.get_lazy(opts, :shadow, fn ->
+        Gatehouse.Config.env("GATEHOUSE_COMMIT_SHADOW") not in [nil, "", "0"]
+      end)
+
     case File.read_link(deps) do
-      {:ok, target} ->
-        [
-          "deps is a link to #{Path.expand(target, root)}, shared with another checkout: " <>
-            "remove the link and give this checkout its own copy with `#{@worktree}`"
-        ]
+      {:ok, _} when shadow? ->
+        if main_deps?(root, deps), do: behind_lock(root, deps), else: linked(root, deps)
+
+      {:ok, _} ->
+        linked(root, deps)
 
       {:error, _} ->
         behind_lock(root, deps)
+    end
+  end
+
+  defp linked(root, deps) do
+    {:ok, target} = File.read_link(deps)
+
+    [
+      "deps is a link to #{Path.expand(target, root)}, shared with another checkout: " <>
+        "remove the link and give this checkout its own copy with `#{@worktree}`"
+    ]
+  end
+
+  defp main_deps?(root, deps) do
+    with {common, 0} <-
+           System.cmd("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+             cd: root,
+             stderr_to_stdout: true
+           ),
+         {:ok, link} <- File.stat(deps),
+         {:ok, main} <- File.stat(Path.join(Path.dirname(String.trim(common)), "deps")) do
+      {link.major_device, link.inode} == {main.major_device, main.inode}
+    else
+      _ -> false
     end
   end
 
