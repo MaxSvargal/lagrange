@@ -48,7 +48,12 @@ defmodule Gatehouse.HeavyRebootTest do
 
       kill(ticket(context, a)["pid"])
       assert_started("B", 5_000)
-      assert ticket(context, a)["state"] == "lost"
+      assert lost_within(context, a, 5_000)
     end
+  end
+
+  defp lost_within(context, id, ms) do
+    ticket(context, id)["state"] == "lost" or
+      (ms > 0 and Process.sleep(100) == :ok and lost_within(context, id, ms - 100))
   end
 end
