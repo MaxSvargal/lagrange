@@ -50,9 +50,13 @@
 
 ## 4. Directives (`coding-loop/FR-2042`)
 
-- [ ] 4.1 Write `coding-loop/FR-2042/S1` first in `packages/lagrange_loop/test/lagrange/loop/directive_test.exs` in a temp repository holding an in-progress change with 3 of 7 tasks ticked: `directive add` once, then the same text again; red on the base, where the ledger has no `directive` kind. Then add the kind, the `directive add|done|list` verbs and the repeat rule of design D9. Oracle: one `directive` entry with `repeats: 2`, one item `directive:KEY` naming the count, the owner and `in-progress 3/7`, and a refused `add` whose owner names no change. {tokens: 45000}
+- [x] 4.1 Write `coding-loop/FR-2042/S1` first in `packages/lagrange_loop/test/lagrange/loop/directive_test.exs` in a temp repository holding an in-progress change with 3 of 7 tasks ticked: `directive add` once, then the same text again; red on the base, where the ledger has no `directive` kind. Then add the kind, the `directive add|done|list` verbs and the repeat rule of design D9. Oracle: one `directive` entry with `repeats: 2`, one item `directive:KEY` naming the count, the owner and `in-progress 3/7`, and a refused `add` whose owner names no change. {tokens: 45000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/directive_test.exs test/lagrange/loop/orchestrator_test.exs --max-cases 2` green.
   Fault-injection plan: write a second entry on a repeat; S1 must fail on the entry count. Count all tasks as done; S1 must fail on `3/7`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/directive.ex -- a repeat writes a second directive entry under its own key.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/directive_test.exs -- S1 went red on the entry count: two directive entries instead of one.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/directive.ex -- every task of the owner change counted as done.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/directive_test.exs -- S1 went red: the item read in-progress 7/7 instead of 3/7.
 
 ## 5. The orchestrator skill
 

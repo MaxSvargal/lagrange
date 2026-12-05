@@ -97,6 +97,9 @@ defmodule Lagrange.Loop.Commands do
     lane: :string,
     bridge: :string,
     all: :boolean,
+    owner: :string,
+    done: :string,
+    again: :string,
     question: :keep,
     block: :string
   ]
@@ -479,6 +482,17 @@ defmodule Lagrange.Loop.Commands do
          "one turn for every change the loop.rehearsal step would reject, else every open change whose rehearsal names another lib tree"},
         {"rehearse CHANGE... --on HOST",
          "the same on the loop host HOST names; the record returns as a lane commit"}
+      ]
+    },
+    %{
+      name: "directive",
+      takes: [:owner, :done, :again],
+      usage: [
+        {"directive add KEY TEXT --owner CHANGE --done TEXT",
+         "records a steering instruction of the person with its owner change and done criterion; a repeat of an open one raises its count and opens the item directive:KEY"},
+        {"directive add --again KEY", "counts one more arrival of the open directive KEY"},
+        {"directive done KEY", "closes the directive KEY"},
+        {"directive list", "the directives and their states"}
       ]
     },
     %{

@@ -417,6 +417,24 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["rehearse" | names] when names != [] or stale ->
         with_repo(fn -> rehearse(names, opts, profile) end)
 
+      ["directive", "add", key, text] ->
+        with_repo(fn ->
+          directive(Lagrange.Loop.Directive.add(cwd(), key, text, directive_opts(opts)))
+        end)
+
+      ["directive", "add"] ->
+        key = opts[:again] || Mix.raise("directive add: give KEY TEXT, or --again KEY")
+
+        with_repo(fn ->
+          directive(Lagrange.Loop.Directive.repeat(cwd(), key, surface: surface()))
+        end)
+
+      ["directive", "done", key] ->
+        with_repo(fn -> ledger_done("directive", key) end)
+
+      ["directive", "list"] ->
+        with_repo(fn -> ledger_list(kind: "directive") end)
+
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
 
@@ -1557,6 +1575,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       do: Mix.shell().info("no open plan item"),
       else: Enum.each(items, &Mix.shell().info(Lagrange.Loop.PlanItems.line(&1)))
   end
+
+  defp directive_opts(opts),
+    do: [owner: opts[:owner], done: opts[:done], surface: surface()]
+
+  defp directive({:added, entry}), do: Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+  defp directive({:repeated, _entry, reason}), do: Mix.shell().info(reason)
+  defp directive({:error, reason}), do: Mix.raise("directive: " <> reason)
 
   defp ledger_done(kind, key) do
     case Lagrange.Loop.Orchestrator.done(cwd(), kind, key, surface: surface()) do

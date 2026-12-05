@@ -155,7 +155,7 @@ defmodule Lagrange.Loop.Orchestrator do
   @spec done(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
   def done(root, kind, key, opts \\ []) do
-    closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done"}
+    closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done", "directive" => "done"}
 
     with :ok <- client("ledger done") do
       case entry(root, kind, key) do

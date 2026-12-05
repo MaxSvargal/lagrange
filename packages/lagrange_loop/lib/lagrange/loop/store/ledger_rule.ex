@@ -12,6 +12,7 @@ defmodule Lagrange.Loop.Store.LedgerRule do
     "lane" => ["running", "handed_back", "landed", "parked"],
     "merge" => ["queued", "merging", "landed", "conflict"],
     "plan" => ["open", "done"],
+    "directive" => ["open", "done"],
     "decision" => [],
     "vitals" => [],
     "vitals_acted" => []
