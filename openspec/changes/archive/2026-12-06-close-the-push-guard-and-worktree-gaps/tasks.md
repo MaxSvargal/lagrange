@@ -38,5 +38,7 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate close-the-push-guard-and-worktree-gaps --strict`. Verify each exits 0.
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids` and `openspec validate close-the-push-guard-and-worktree-gaps --strict`. Verify each exits 0.
   {no-behavior: gate runs; no logic}
+  Fault-injection: openspec/changes/close-the-push-guard-and-worktree-gaps/tasks.md -- none, a gate-run task changes no behavior
+  Caught-by: openspec/changes/close-the-push-guard-and-worktree-gaps/tasks.md -- not applicable, the gates it names are the check
