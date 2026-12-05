@@ -11,4 +11,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-when-green-stays-behind-main --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
+- [x] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-when-green-stays-behind-main --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000}
