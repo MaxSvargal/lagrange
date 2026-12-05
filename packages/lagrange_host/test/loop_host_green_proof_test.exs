@@ -381,12 +381,16 @@ exit 0
       assert {_, 0} = prove(dir, mirror)
 
       assert [
-               "mix deps.get" <> _,
+               "mix gatehouse.heavy enqueue --branch main --sha " <> queued,
+               "mix gatehouse.vm_flags at " <> flags,
+               "mix deps.get at " <> deps,
                "mix prepush at " <> a,
+               "mix help test.tiers at " <> help,
                "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b
              ] = mix_lines(dir)
 
-      assert a == tip and b == tip
+      assert String.starts_with?(queued, tip <> " ")
+      assert Enum.all?([flags, deps, a, help, b], &(&1 == tip))
       assert File.read!(full(mirror)) == "#{tip}\tpassed\n"
       assert ref(mirror, "green") == tip
       refute File.exists?(marker(mirror))
