@@ -1363,7 +1363,10 @@ defmodule Lagrange.Loop.Runner do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
     pin_forward(st, wt, change)
-    check = gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"])
+
+    check =
+      gated(st, wt, gate, gate_opts(st, change, nil) ++ [route: true, prepush_by: "loop-verdict"])
+
     trace(st, change, nil, gate, check)
     check = ran_out(check, st, change, gate)
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
