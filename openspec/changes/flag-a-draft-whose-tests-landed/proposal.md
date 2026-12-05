@@ -32,8 +32,8 @@ Lanes and hotfixes land code for changes that are still drafts. The tests carry 
 
 ## What Changes
 
-- The health pass names each open draft whose scenario ids a test on the checked-out base cites, as the finding `landed-draft:REPO:CHANGE`, with the cited and total scenario counts and the citing test files (`coding-loop/FR-1980`).
-- The finding's act names the reconcile order: approve the change through its normal approval, then tick the tasks whose cited tests are green; or drop the draft when the landed code was not meant to implement it. The finding resolves once the change is no longer a draft (`coding-loop/FR-1980`).
+- The health pass names each open draft whose scenario ids a test on the checked-out base cites, as the finding `landed-draft:REPO:CHANGE`, with the cited and total scenario counts and the citing test files (`coding-loop/FR-2044`).
+- The finding's act names the reconcile order: approve the change through its normal approval, then tick the tasks whose cited tests are green; or drop the draft when the landed code was not meant to implement it. The finding resolves once the change is no longer a draft (`coding-loop/FR-2044`).
 
 ## Non-Goals
 

@@ -12,15 +12,15 @@
 
 ## 3. The alert (target: every run the watch ends is in the orchestrator's brief)
 
-- [x] 3.1 Test first: `coding-loop/FR-1982/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, red on the base, which opens no item. Then open the `run_ended` item from `orphans/3` and `ended_units/4` in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D3). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
+- [x] 3.1 Test first: `coding-loop/FR-2046/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, red on the base, which opens no item. Then open the `run_ended` item from `orphans/3` and `ended_units/4` in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` (design D3). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/watch.ex` -- `orphans/3` does not call `run_ended/4`; S1 finds no item.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1982/S1 each end opens one orchestrator item naming the run and the reason"
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-2046/S1 each end opens one orchestrator item naming the run and the reason"
 
 ## 4. A broken slot (target: 0 watch restarts caused by a slot)
 
-- [x] 4.1 Test first: `coding-loop/FR-1983/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, red on the base, whose `Gc.return_slot/3` raises in a slot with no `.git` and ends the tick. Then set such a slot aside, and any slot whose return raises, in `packages/lagrange_loop/lib/lagrange/loop/gc.ex` (design D5). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
+- [x] 4.1 Test first: `coding-loop/FR-2047/S1` in `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs`, red on the base, whose `Gc.return_slot/3` raises in a slot with no `.git` and ends the tick. Then set such a slot aside, and any slot whose return raises, in `packages/lagrange_loop/lib/lagrange/loop/gc.ex` (design D5). Verify: `mix test packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` green.
   Fault-injection: `packages/lagrange_loop/lib/lagrange/loop/gc.ex` -- `Gc.apply/3` calls `returned/3` directly, past the `.git` check and the rescue; S1 raises `not a git repository`, the crash of the evidence.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-1983/S1 is set aside with its files and freed, and the other slots return"
+  Caught-by: `packages/lagrange_loop/test/lagrange/loop/watch_ends_dead_runs_test.exs` -- "coding-loop/FR-2047/S1 is set aside with its files and freed, and the other slots return"
 
 ## 5. Gates
 

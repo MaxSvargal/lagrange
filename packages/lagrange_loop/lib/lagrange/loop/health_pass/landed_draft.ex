@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.HealthPass.LandedDraft do
   @moduledoc """
-  The landed-draft part of the health pass (`coding-loop/FR-1980`): an open
+  The landed-draft part of the health pass (`coding-loop/FR-2044`): an open
   change with `status: draft` in checkout `root` whose scenario ids a tracked
   test of that checkout already cites with `@tag scenario:` is the finding
   `landed-draft:REPO:CHANGE`. Its work landed ahead of its approval, so the

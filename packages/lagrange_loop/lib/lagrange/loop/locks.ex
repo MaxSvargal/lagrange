@@ -97,7 +97,7 @@ defmodule Lagrange.Loop.Locks do
   requirement its spec deltas modify, remove or rename. Added
   requirements are not claimed: `id_next` reserves them. A file whose
   `git check-attr merge` is `union` gets no `path:` lock: two branches
-  that append to it merge without a conflict (`coding-loop/FR-1991`).
+  that append to it merge without a conflict (`coding-loop/FR-2050`).
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
   def claim(root, change) do

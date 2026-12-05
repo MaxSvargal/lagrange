@@ -8,10 +8,10 @@ defmodule Lagrange.Loop.BlockedCheckTest do
   defp note(blocked),
     do: %{"done" => "nothing", "fragile" => "nothing", "next" => "wait", "blocked" => blocked}
 
-  # protects: coding-loop/FR-1981 a change with an in-progress or an indented
+  # protects: coding-loop/FR-2045 a change with an in-progress or an indented
   # open task has not landed.
-  @tag scenario: "coding-loop/FR-1981/S3"
-  test "coding-loop/FR-1981/S3 a change with an in-progress task is not landed", %{dir: dir} do
+  @tag scenario: "coding-loop/FR-2045/S3"
+  test "coding-loop/FR-2045/S3 a change with an in-progress task is not landed", %{dir: dir} do
     root = repo!(dir, %{"x" => %{tasks: "## 1. Work\n\n- [x] 1.1 One\n- [~] 1.2 Two\n"}})
     refute Blocked.lifted?(root, "main", "c", "change:x")
 

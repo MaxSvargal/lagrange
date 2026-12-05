@@ -2,7 +2,7 @@
 
 - [x] 1.1 Write `S1` in `packages/lagrange_loop/test/lagrange/loop/settle_test.exs`, `S2` in `steward_ask_rules_test.exs` and `S3` in `blocked_check_test.exs`, each tagged with its scenario id and red on the base. Then move `Settle.tasks/3`, `Steward.AskRules.tasks/2` and `Blocked.landed?/3` onto `Gatehouse.OpenSpec.Tasks.line/1`, with `:in_progress` read as open, and delete `@task_line`, `@task` and the two inline regexes. Verify the three scenarios and the three modules' suites green. Oracle: reading `:in_progress` as ticked makes `S1` close the ask and fail. {tokens: 30000}
   Fault-injection: `Settle` dropping lines whose box is `:in_progress`.
-  Caught-by: `coding-loop/FR-1981/S1`.
+  Caught-by: `coding-loop/FR-2045/S1`.
 
 ## 2. The rule
 

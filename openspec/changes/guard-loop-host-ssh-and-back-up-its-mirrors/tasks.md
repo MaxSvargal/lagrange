@@ -1,9 +1,9 @@
-## 1. The sshd guard and AllowUsers (`deployment/FR-2023`, `deployment/FR-2024`)
+## 1. The sshd guard and AllowUsers (`deployment/FR-2029`, `deployment/FR-2024`)
 
-- [x] 1.1 Write `deployment/FR-2023/S1` first in `packages/lagrange_host/test/access_ssh_guard_test.exs` (a `:local_play` case rendering the jail from `LagrangeHost.Fleet.derive/2`); red on the base, which has no jail and no `addresses`. Then add `addresses` to `LagrangeHost.Fleet.derive/2`, `tasks/guard.yml`, `templates/lagrange-sshd.local.j2`, the `Restart fail2ban` handlers and `lagrange_ssh_guard_allow` to the `access` role, and `/etc/fail2ban/jail.d` to the package-made directories of `role_dest_dirs_test.exs`. {tokens: 30000}
+- [x] 1.1 Write `deployment/FR-2029/S1` first in `packages/lagrange_host/test/access_ssh_guard_test.exs` (a `:local_play` case rendering the jail from `LagrangeHost.Fleet.derive/2`); red on the base, which has no jail and no `addresses`. Then add `addresses` to `LagrangeHost.Fleet.derive/2`, `tasks/guard.yml`, `templates/lagrange-sshd.local.j2`, the `Restart fail2ban` handlers and `lagrange_ssh_guard_allow` to the `access` role, and `/etc/fail2ban/jail.d` to the package-made directories of `role_dest_dirs_test.exs`. {tokens: 30000}
   Verify: `cd packages/lagrange_host && mix test --include local_play test/access_ssh_guard_test.exs` green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/access/templates/lagrange-sshd.local.j2 -- the fleet's addresses dropped from `ignoreip`
-  Caught-by: deployment/FR-2023/S1
+  Caught-by: deployment/FR-2029/S1
 - [x] 1.2 Write `deployment/FR-2024/S1` to `S4` first in the same file, with `sshd -t` and `sshd -T` over the rendered drop-in and a scratch host key; red on the base, which renders no AllowUsers. Then add `lagrange_ssh_extra_users`, `lagrange_ssh_allow_users` and `lagrange_ssh_home_root` to the defaults, `tasks/allow_users.yml`, the drop-in as `templates/00-product-hardening.conf.j2` with its AllowUsers line, and the import and `validate: sshd -t -f %s` in `tasks/sshd.yml`. {after: 1.1} {tokens: 40000}
   Verify: the same test file green.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/access/defaults/main.yml -- `lagrange_ssh_extra_users` dropped from `lagrange_ssh_allow_users`

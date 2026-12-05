@@ -40,7 +40,7 @@ answer units' journals. Not a timed measurement:
 
 ## What Changes
 
-- **`coding-loop/FR-1989`: a moved base is answered once per base
+- **`coding-loop/FR-2049`: a moved base is answered once per base
   commit.** The settle step records the base commit on each
   `base_conflict` answer. A base-conflict ask of a task whose answer on
   the same base commit already ran is not answered again: the run keeps
@@ -65,7 +65,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-1989` (added).
+- `coding-loop`: `coding-loop/FR-2049` (added).
 
 ## Metric
 

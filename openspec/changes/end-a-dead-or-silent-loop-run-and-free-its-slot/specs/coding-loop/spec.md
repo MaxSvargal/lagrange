@@ -28,20 +28,20 @@ A live run unit whose control group holds no process but the VM's, and whose loo
 - **WHEN** the bound is read
 - **THEN** it is 7200, 2400, 900 and none
 
-### Requirement: `coding-loop/FR-1982` - each run the watch ends alerts the orchestrator
+### Requirement: `coding-loop/FR-2046` - each run the watch ends alerts the orchestrator
 
 Each loop the watch ends by `coding-loop/FR-301`, `coding-loop/FR-1963` or `coding-loop/FR-1993` SHALL open one orchestrator item of kind `run_ended`, keyed `run_ended:<loop id>`. The item SHALL name the run's short id and the reason (the unit not active, the process gone, the key lapsed, or the silence), say that its work is kept under the run's ref, and name `mix lagrange.loop log <run>` as evidence.
 
-#### Scenario: one item per ended run {#coding-loop/FR-1982/S1}
+#### Scenario: one item per ended run {#coding-loop/FR-2046/S1}
 - **GIVEN** a live loop whose unit `lagrange-loop-<id>` is not active
 - **WHEN** the watch ticks twice
 - **THEN** one open `run_ended` item exists for the orchestrator, keyed `run_ended:<loop id>`, naming `run <id>`, `lagrange-loop-<id> is not active` and that its work is kept
 
-### Requirement: `coding-loop/FR-1983` - a slot that is no git worktree is set aside, never stops the watch
+### Requirement: `coding-loop/FR-2047` - a slot that is no git worktree is set aside, never stops the watch
 
 When the watch gives a slot back to its pool and the slot's directory is not a git worktree (it has no `.git`), the watch SHALL move the directory aside within the pool directory, keeping its files, SHALL free the slot, SHALL record a `slot_broken` event and SHALL open one orchestrator item of kind `slot_broken` naming the slot and where its files are kept. A slot whose return raises SHALL be set aside the same way. The watch SHALL go on with the other slots in the same tick, so one bad slot never stops the loop service.
 
-#### Scenario: a half-removed slot beside a good one {#coding-loop/FR-1983/S1}
+#### Scenario: a half-removed slot beside a good one {#coding-loop/FR-2047/S1}
 - **GIVEN** a pool of two slots: one held by a loop parked on an ask whose directory holds files and `_build` but no `.git`, and one held by an ended loop that is a git worktree
 - **WHEN** the watch ticks
 - **THEN** the first directory is moved aside with its files, both slots have no owner, the pool counts two free slots, and one `slot_broken` item names the slot as no git worktree and the place its files are kept

@@ -300,7 +300,7 @@ defmodule Lagrange.Loop.SlotTest do
     assert File.exists?(Path.join(slot, "lib/deps/real.ex"))
   end
 
-  @tag scenario: "coding-loop/FR-1952/S1"
+  @tag scenario: "coding-loop/FR-2043/S1"
   @tag skip: if(File.dir?("/proc/self"), do: false, else: "the stop reads /proc")
   test "a process a dead loop left writing in the slot is stopped before the clean",
        %{root: root, pool: pool, a: a} do

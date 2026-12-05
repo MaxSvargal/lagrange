@@ -6,7 +6,7 @@ Lane shadowcopy-1125 met it on its base, and lane ciroute-1125 on a routed run: 
 
 ## What Changes
 
-- `gates/FR-081`: a run that exits 75, or any non-zero status with no failed step, records `status: "environment"` with the run's kind and log, never `failed`. A commit on top of a tree whose last row is `environment` is not refused; the commit hook prints the kind and that the tree has no verdict yet.
+- `gates/FR-1584`: a run that exits 75, or any non-zero status with no failed step, records `status: "environment"` with the run's kind and log, never `failed`. A commit on top of a tree whose last row is `environment` is not refused; the commit hook prints the kind and that the tree has no verdict yet.
 - A run whose only finding is `could not compile dependency` and which names no failed step of the tree's own code is recorded as `environment` with kind `deps` (lane rspgmax2-1125 had to `git commit --amend` past such a row). A named failing test or check stays `failed`.
 - The background gate runs the tree once more after an `environment` row, when the kind is not `disk`; a second `environment` row stays as it is.
 - A non-zero run with no failed step and no exit 75 (a crash of the runner) is recorded as `environment` with kind `runner`, so the commit's author sees it is not the tree's red.
@@ -24,7 +24,7 @@ None.
 
 ### Modified Capabilities
 
-- `gates`: `gates/FR-081` added; it adds the `environment` status to the rows of `gates/FR-048`.
+- `gates`: `gates/FR-1584` added; it adds the `environment` status to the rows of `gates/FR-048`.
 
 ## Impact
 

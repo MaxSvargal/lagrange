@@ -4,7 +4,7 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: deployment/FR-2023/S1
+  - id: deployment/FR-2029/S1
     test: test/access_ssh_guard_test.exs
     app: lagrange_host
   - id: deployment/FR-2024/S1

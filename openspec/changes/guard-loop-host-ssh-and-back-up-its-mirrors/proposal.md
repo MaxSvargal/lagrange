@@ -8,7 +8,7 @@ Owner, 2026-12-04 (in chat, translated: "Run them all"): harden the loop hosts' 
 
 ## What Changes
 
-- **A brute-force guard for sshd (`deployment/FR-2023`).** The `access` role installs fail2ban and a jail `/etc/fail2ban/jail.d/lagrange-sshd.local`: 3 failures in a day ban the address for an hour, doubled on each repeat up to 4 weeks. Loopback, every host of the fleet file and `lagrange_ssh_guard_allow` (the operator's addresses, a host variable) are never banned. The fleet's derived values gain `addresses`, every fleet host's address.
+- **A brute-force guard for sshd (`deployment/FR-2029`).** The `access` role installs fail2ban and a jail `/etc/fail2ban/jail.d/lagrange-sshd.local`: 3 failures in a day ban the address for an hour, doubled on each repeat up to 4 weeks. Loopback, every host of the fleet file and `lagrange_ssh_guard_allow` (the operator's addresses, a host variable) are never banned. The fleet's derived values gain `addresses`, every fleet host's address.
 - **`AllowUsers` in the hardening drop-in (`deployment/FR-2024`).** On a loop host, or a host that sets `lagrange_ssh_extra_users`, the drop-in names the converge's own login, the loop owner, the loop operator, the agent accounts and `lagrange_ssh_extra_users`; root never. Before it writes the drop-in the converge prints what AllowUsers gains and loses, and refuses, changing nothing, when an account holding an authorized key under `/home` would be left out. `sshd -t` validates the drop-in before it replaces the old one.
 - **A daily backup of the host's mirrors and Postgres (`deployment/FR-2025`, `deployment/FR-2026`).** A new `host_backup` role in the loop play installs `lagrange-host-backup`, a root service and a daily timer. Each run sends a verified `git bundle` of every bare repository under the mirror root and a `pg_dump -Fc` of every database (checked with `pg_restore --list`) plus `pg_dumpall --globals-only` to `lagrange_host_backup_target` (`user@host:/path`, a host variable), one directory per day, checked there against `SHA256SUMS`, newest 7 days kept, and writes one JSON event per run. The converge makes the SSH key once and prints the line the target must authorize. Without a target the role installs nothing and says which variable to set.
 
@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `host-hardening`: `deployment/FR-2023`, `deployment/FR-2024` (added), beside `deployment/FR-013`.
+- `host-hardening`: `deployment/FR-2029`, `deployment/FR-2024` (added), beside `deployment/FR-013`.
 - `host-backup`: `deployment/FR-2025`, `deployment/FR-2026` (added).
 
 ## Non-Goals

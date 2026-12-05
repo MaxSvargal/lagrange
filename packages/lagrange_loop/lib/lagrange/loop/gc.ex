@@ -342,7 +342,7 @@ defmodule Lagrange.Loop.Gc do
   none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
   wrote is never moved. A `slot_returned` event then names the slot, the run
   and the ref. Its branches and kept refs remain. An owned slot directory that
-  is no git worktree is set aside instead (`coding-loop/FR-1983`). With
+  is no git worktree is set aside instead (`coding-loop/FR-2047`). With
   `locked: true` the caller already holds the take lock (a take's `:reclaim`).
   """
   @spec return_slot(Path.t(), Path.t(), String.t(), String.t() | nil, keyword()) ::
@@ -362,7 +362,7 @@ defmodule Lagrange.Loop.Gc do
     end
   end
 
-  # `coding-loop/FR-1983`: a slot whose return raises is set aside, so one bad
+  # `coding-loop/FR-2047`: a slot whose return raises is set aside, so one bad
   # slot never stops the watch.
   defp return_or_set_aside(root, path, base, owner) do
     return_slot(root, path, base, owner)

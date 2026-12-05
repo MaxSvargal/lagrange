@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.HealthPassLandedDraftTest do
-  # protects: coding-loop/FR-1980 an open draft whose scenario ids the base's
+  # protects: coding-loop/FR-2044 an open draft whose scenario ids the base's
   # tests already cite is one `landed-draft:REPO:CHANGE` alert of the health
   # pass, opened once, kept while it stays a draft and resolved on approval.
   use Lagrange.Loop.Case, async: true
@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.HealthPassLandedDraftTest do
 
   defp items(ctx, change), do: for(i <- Inbox.rows(ctx.repo), i.key == key(ctx, change), do: i)
 
-  @tag scenario: "coding-loop/FR-1980/S1"
+  @tag scenario: "coding-loop/FR-2044/S1"
   test "a draft with cited scenarios opens one item", ctx do
     assert key(ctx, "c") in pass(ctx).opened
     refute key(ctx, "c") in pass(ctx).opened
@@ -60,7 +60,7 @@ defmodule Lagrange.Loop.HealthPassLandedDraftTest do
     assert item.reason =~ "test/c_test.exs"
   end
 
-  @tag scenario: "coding-loop/FR-1980/S2"
+  @tag scenario: "coding-loop/FR-2044/S2"
   test "a draft with no cited scenario opens nothing", ctx do
     write!(ctx.root, "test/d_test.exs", """
     defmodule DTest do
@@ -74,7 +74,7 @@ defmodule Lagrange.Loop.HealthPassLandedDraftTest do
     assert HealthPass.LandedDraft.findings(nil) == []
   end
 
-  @tag scenario: "coding-loop/FR-1980/S3"
+  @tag scenario: "coding-loop/FR-2044/S3"
   test "approving the change resolves its item", ctx do
     assert key(ctx, "c") in pass(ctx).opened
 

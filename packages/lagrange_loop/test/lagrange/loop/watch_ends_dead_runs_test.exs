@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
-  # protects: coding-loop/FR-1992, coding-loop/FR-1993, coding-loop/FR-1982 and
-  # coding-loop/FR-1983, a run whose unit is gone ends, keeps its work and
+  # protects: coding-loop/FR-1992, coding-loop/FR-1993, coding-loop/FR-2046 and
+  # coding-loop/FR-2047, a run whose unit is gone ends, keeps its work and
   # frees its slot; a live run silent past the silence bound with no agent
   # ends even under the load hold; each such end opens one orchestrator item
   # naming the run and why; a slot that is no git worktree is set aside with
@@ -214,7 +214,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
   end
 
   describe "the alert" do
-    @tag scenario: "coding-loop/FR-1982/S1"
+    @tag scenario: "coding-loop/FR-2046/S1"
     test "each end opens one orchestrator item naming the run and the reason", %{dir: dir} do
       root = repo!(dir, @one)
       pool = pool(dir)
@@ -258,7 +258,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       slot
     end
 
-    @tag scenario: "coding-loop/FR-1983/S1"
+    @tag scenario: "coding-loop/FR-2047/S1"
     test "is set aside with its files and freed, and the other slots return", %{dir: dir} do
       root = repo!(dir, @one)
       pool = %{pool(dir) | size: 2}
@@ -292,7 +292,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert item.reason =~ aside
     end
 
-    @tag scenario: "coding-loop/FR-1983/S1"
+    @tag scenario: "coding-loop/FR-2047/S1"
     test "an owner file whose directory is gone frees its slot and the other slots return",
          %{dir: dir} do
       root = repo!(dir, @one)
@@ -321,7 +321,7 @@ defmodule Lagrange.Loop.WatchEndsDeadRunsTest do
       assert item.reason =~ "nothing was moved"
     end
 
-    @tag scenario: "coding-loop/FR-1983/S1"
+    @tag scenario: "coding-loop/FR-2047/S1"
     test "a directory that cannot be moved aside keeps its files and its slot held", %{dir: dir} do
       root = repo!(dir, @one)
       pool = pool(dir)

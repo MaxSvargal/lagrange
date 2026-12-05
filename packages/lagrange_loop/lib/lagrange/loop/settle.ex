@@ -535,7 +535,7 @@ defmodule Lagrange.Loop.Settle do
   defp tasks(root, commit, change) do
     case Git.run(root, ["show", "#{commit}:openspec/changes/#{change}/tasks.md"]) do
       {:ok, text} ->
-        # `coding-loop/FR-1981`: one reader; a `- [~]` task is open.
+        # `coding-loop/FR-2045`: one reader; a `- [~]` task is open.
         for(
           line <- String.split(text, "\n"),
           task = TaskLine.line(line),

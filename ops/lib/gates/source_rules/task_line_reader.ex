@@ -1,7 +1,7 @@
 defmodule Ops.Gates.SourceRules.TaskLineReader do
   @moduledoc """
   The loop reads a `tasks.md` line only through `Gatehouse.OpenSpec.Tasks.line/1`
-  (`coding-loop/FR-1981`): a regex of its own drifts from the reader's boxes,
+  (`coding-loop/FR-2045`): a regex of its own drifts from the reader's boxes,
   as `- [~]` did, and an in-progress task then reads as gone or as ticked.
   """
 
@@ -13,7 +13,7 @@ defmodule Ops.Gates.SourceRules.TaskLineReader do
   @globs ["packages/lagrange_loop/lib/**/*.ex"]
   @task_regex ~r/~r.*- \\\[/
   @message "parses a tasks.md line with a regex of its own: read it through " <>
-             "`Gatehouse.OpenSpec.Tasks.line/1` (`coding-loop/FR-1981`)"
+             "`Gatehouse.OpenSpec.Tasks.line/1` (`coding-loop/FR-2045`)"
 
   @impl true
   def rules, do: [rule(@rule, &check/1)]

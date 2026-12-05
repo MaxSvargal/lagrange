@@ -44,7 +44,7 @@ the loop host. Not a timed measurement:
 
 ## What Changes
 
-- **`coding-loop/FR-1988`: a turn the agent never ran is a harness fault.**
+- **`coding-loop/FR-2048`: a turn the agent never ran is a harness fault.**
   A coder turn that reports no model output, no tool call and no spend,
   or whose delivery process exited before the agent answered, is recorded
   as a `harness_fault` with class `empty_turn`, never as a `stalled`
@@ -72,7 +72,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-1988` (added).
+- `coding-loop`: `coding-loop/FR-2048` (added).
 
 ## Metric
 

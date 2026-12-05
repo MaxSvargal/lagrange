@@ -1,6 +1,6 @@
-## 1. One answer per base commit (`coding-loop/FR-1989`)
+## 1. One answer per base commit (`coding-loop/FR-2049`)
 
-- [ ] 1.1 Write `coding-loop/FR-1989/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/settle_test.exs` over fixture runs and fixture base commits; S1 and S2 are red on the base, where `base_moved/4` (`packages/lagrange_loop/lib/lagrange/loop/settle.ex:137`) answers every pass. Then record the base commit on the `settled` event, count earlier answers of the task on that commit before answering, and open the alert through the inbox.
+- [ ] 1.1 Write `coding-loop/FR-2049/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/settle_test.exs` over fixture runs and fixture base commits; S1 and S2 are red on the base, where `base_moved/4` (`packages/lagrange_loop/lib/lagrange/loop/settle.ex:137`) answers every pass. Then record the base commit on the `settled` event, count earlier answers of the task on that commit before answering, and open the alert through the inbox.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/settle.ex -- count answers by change and task only, not by base commit; S2's pass on commit B records no answer and fails.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/settle.ex -- count the derived retry as a merge answer; S3 records no answer and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/settle_test.exs` green on the 178 lane gate. {tokens: 30000}

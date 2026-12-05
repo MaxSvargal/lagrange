@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-2023` - sshd has a brute-force guard that never bans the fleet
+### Requirement: `deployment/FR-2029` - sshd has a brute-force guard that never bans the fleet
 
 The `access` role SHALL install fail2ban and a jail for sshd that bans an address after 3 failed attempts within one day, for one hour that grows with each repeated ban up to four weeks. The jail SHALL never ban loopback, the address of any host in the fleet file, or an address in `lagrange_ssh_guard_allow`. The fleet's derived values SHALL carry every fleet host's address as `addresses`.
 
-#### Scenario: the jail and its allowlist {#deployment/FR-2023/S1}
+#### Scenario: the jail and its allowlist {#deployment/FR-2029/S1}
 - **GIVEN** a fleet file with hosts at 130.17.17.61, 178.172.172.255 and 217.194.148.240, and `lagrange_ssh_guard_allow` holding 198.51.100.7
 - **WHEN** the role renders its sshd jail from the values derived for 130.17.17.61
 - **THEN** the jail is enabled with `maxretry = 3`, `findtime = 1d` and `bantime.increment = true`, and its `ignoreip` is exactly `127.0.0.1/8 ::1 130.17.17.61 178.172.172.255 217.194.148.240 198.51.100.7`

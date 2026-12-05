@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: gates/FR-081/S1
+  - id: gates/FR-1584/S1
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec
-  - id: gates/FR-081/S2
+  - id: gates/FR-1584/S2
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec
-  - id: gates/FR-081/S3
+  - id: gates/FR-1584/S3
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec
-  - id: gates/FR-081/S4
+  - id: gates/FR-1584/S4
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec

@@ -21,10 +21,10 @@ caller sets locally are lost on the way:
 
 - `Remote.run/2` passes `--keep-going` when the caller's environment holds
   `GATEHOUSE_KEEP_GOING=1`, and passes a step's `--files` list after the gate
-  name (`testing/FR-1504`).
+  name (`testing/FR-1835`).
 - `lagrange-lane-gate` takes `--files PATH...` after `step:*` and
   `precommit-step:*` and runs the step on those files instead of `--all`
-  (`testing/FR-1504`).
+  (`testing/FR-1835`).
 - The default stays stop-at-first-red (`bound-the-prepush-plan-and-stop-it-at-the-first-red`).
   Only a caller that asks gets every failure.
 

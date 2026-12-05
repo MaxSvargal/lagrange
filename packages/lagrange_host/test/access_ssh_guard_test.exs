@@ -1,4 +1,4 @@
-# protects: the access role's fail2ban jail never bans loopback, the fleet's hosts or the operator's addresses (deployment/FR-2023/S1)
+# protects: the access role's fail2ban jail never bans loopback, the fleet's hosts or the operator's addresses (deployment/FR-2029/S1)
 # protects: the hardening drop-in's AllowUsers lets in every account the roles manage and every lagrange_ssh_extra_users entry, passes sshd -t, refuses a converge that would lock out an account holding a key, and prints its change first (deployment/FR-2024/S1 to S4)
 defmodule LagrangeHost.AccessSshGuardTest do
   use ExUnit.Case, async: true
@@ -173,8 +173,8 @@ defmodule LagrangeHost.AccessSshGuardTest do
     end
   end
 
-  describe "deployment/FR-2023/S1" do
-    @describetag scenario: "deployment/FR-2023/S1"
+  describe "deployment/FR-2029/S1" do
+    @describetag scenario: "deployment/FR-2029/S1"
 
     test "the sshd jail bans after three failures a day and never bans loopback, the fleet or the operator",
          %{tmp_dir: dir} do

@@ -111,9 +111,9 @@ defmodule Lagrange.Loop.SettleTest do
     assert Enum.uniq(settled(root)) == [{"stale", "close"}]
   end
 
-  # protects: coding-loop/FR-1981 a `- [~]` task is open, at any indent.
-  @tag scenario: "coding-loop/FR-1981/S1"
-  test "coding-loop/FR-1981/S1 an ask on an in-progress task is not closed as stale",
+  # protects: coding-loop/FR-2045 a `- [~]` task is open, at any indent.
+  @tag scenario: "coding-loop/FR-2045/S1"
+  test "coding-loop/FR-2045/S1 an ask on an in-progress task is not closed as stale",
        %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 Done\n- [~] 2.1 In progress\n"}})
     run = parked!(root, "2.1", "which lot?")

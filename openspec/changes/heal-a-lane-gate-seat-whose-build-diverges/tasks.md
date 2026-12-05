@@ -1,10 +1,10 @@
 ## 1. Seat log and suspect (target: a seat that disagrees on a tree is named in the run)
 
-- [ ] 1.1 Test first: in `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`:local_play`, stub seats and a stub `mix` as `packages/lagrange_host/test/loop_host_lane_gate_test.exs` makes them) write `deployment/FR-1932/S1` to `S4`; then in `lagrange-lane-gate` append the seat log row at the entry's end and add the suspect check of design D1 and D2. Oracle: on the base S1 finds no seat log and S2, S3 find no suspect line; S4 passes on the base and must stay green. Verify: `nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs --include local_play --max-cases 2` green.
-  Fault-injection: `lagrange-lane-gate` -- compare the tree but not the seat in the suspect check, so a red of the same seat twice counts; `deployment/FR-1932/S4` sees a rerun.
-  Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`deployment/FR-1932/S4`).
-  Fault-injection: `lagrange-lane-gate` -- drop the dependency error pattern; `deployment/FR-1932/S3` sees no suspect line.
-  Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`deployment/FR-1932/S3`).
+- [ ] 1.1 Test first: in `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`:local_play`, stub seats and a stub `mix` as `packages/lagrange_host/test/loop_host_lane_gate_test.exs` makes them) write `deployment/FR-2028/S1` to `S4`; then in `lagrange-lane-gate` append the seat log row at the entry's end and add the suspect check of design D1 and D2. Oracle: on the base S1 finds no seat log and S2, S3 find no suspect line; S4 passes on the base and must stay green. Verify: `nice -n 10 env ELIXIR_ERL_OPTIONS="+S 2" mix test packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs --include local_play --max-cases 2` green.
+  Fault-injection: `lagrange-lane-gate` -- compare the tree but not the seat in the suspect check, so a red of the same seat twice counts; `deployment/FR-2028/S4` sees a rerun.
+  Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`deployment/FR-2028/S4`).
+  Fault-injection: `lagrange-lane-gate` -- drop the dependency error pattern; `deployment/FR-2028/S3` sees no suspect line.
+  Caught-by: `packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs` (`deployment/FR-2028/S3`).
 
 ## 2. Quarantine, heal, one rerun (target: no red seat stays in service past its run)
 

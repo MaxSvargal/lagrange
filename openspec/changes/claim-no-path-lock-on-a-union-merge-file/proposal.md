@@ -9,7 +9,7 @@ On 2026-12-02 about 08:00Z the RESHER runner journal on 130 showed 10 RESHER cha
 
 ## What Changes
 
-- **No path lock on a union file (`coding-loop/FR-1991`).** `claim/2` reads `git check-attr merge` once in the repository root for every regular file its open tasks name, and makes no `path:` lock for a file whose value is `union`. A directory, a missing file, a path outside the repository or a failed call keeps its lock, as before.
+- **No path lock on a union file (`coding-loop/FR-2050`).** `claim/2` reads `git check-attr merge` once in the repository root for every regular file its open tasks name, and makes no `path:` lock for a file whose value is `union`. A directory, a missing file, a path outside the repository or a failed call keeps its lock, as before.
 
 ## Capabilities
 
@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-1991` (added); it narrows the `path:` locks of `coding-loop/FR-402`.
+- `coding-loop`: `coding-loop/FR-2050` (added); it narrows the `path:` locks of `coding-loop/FR-402`.
 
 ## Non-Goals
 

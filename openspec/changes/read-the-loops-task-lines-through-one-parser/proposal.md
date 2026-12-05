@@ -17,8 +17,8 @@
 
 ## What Changes
 
-- `Settle`, `Steward.AskRules` and `Blocked` read task lines through `Gatehouse.OpenSpec.Tasks.line/1`, and an in-progress task counts as open in each (`coding-loop/FR-1981`).
-- A source rule refuses a new task-line regex in `packages/lagrange_loop/lib` (`coding-loop/FR-1981`).
+- `Settle`, `Steward.AskRules` and `Blocked` read task lines through `Gatehouse.OpenSpec.Tasks.line/1`, and an in-progress task counts as open in each (`coding-loop/FR-2045`).
+- A source rule refuses a new task-line regex in `packages/lagrange_loop/lib` (`coding-loop/FR-2045`).
 
 ## Non-Goals
 

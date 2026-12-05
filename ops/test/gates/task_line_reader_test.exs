@@ -1,5 +1,5 @@
 defmodule Ops.Gates.TaskLineReaderTest do
-  # protects: coding-loop/FR-1981 the loop holds no task-line regex of its own.
+  # protects: coding-loop/FR-2045 the loop holds no task-line regex of its own.
   use ExUnit.Case, async: true
 
   alias Ops.Gates.SourceRules.TaskLineReader

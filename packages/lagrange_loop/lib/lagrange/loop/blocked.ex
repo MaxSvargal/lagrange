@@ -214,7 +214,7 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
-  # `coding-loop/FR-1981`: through the one reader, so an open or in-progress
+  # `coding-loop/FR-2045`: through the one reader, so an open or in-progress
   # task at any indent keeps the change unlanded.
   defp all_ticked?(text) do
     boxes =

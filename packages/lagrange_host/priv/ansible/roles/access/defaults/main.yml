@@ -20,5 +20,5 @@ lagrange_ssh_allow_users: >-
      if lagrange_loop_owner is defined or lagrange_ssh_extra_users | length > 0 else [] }}
 # Where people's homes are: an account there holding an authorized key must be in AllowUsers (deployment/FR-2024).
 lagrange_ssh_home_root: /home
-# The operator's addresses the brute-force guard never bans, on top of loopback and the fleet's hosts (deployment/FR-2023).
+# The operator's addresses the brute-force guard never bans, on top of loopback and the fleet's hosts (deployment/FR-2029).
 lagrange_ssh_guard_allow: []

@@ -7,12 +7,12 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-1981/S1
+  - id: coding-loop/FR-2045/S1
     test: test/lagrange/loop/settle_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1981/S2
+  - id: coding-loop/FR-2045/S2
     test: test/lagrange/loop/steward_ask_rules_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-1981/S3
+  - id: coding-loop/FR-2045/S3
     test: test/lagrange/loop/blocked_check_test.exs
     app: lagrange_loop

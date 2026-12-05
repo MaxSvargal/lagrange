@@ -2582,7 +2582,7 @@ defmodule Lagrange.Loop.Watch do
   defp silenced?(silent, stop, events, now),
     do: silent > stop and not Enum.any?(events, &waits_until?(&1, now))
 
-  # `coding-loop/FR-1982`: one orchestrator item per run the watch ended.
+  # `coding-loop/FR-2046`: one orchestrator item per run the watch ended.
   defp run_ended(root, config, loop, reason) do
     run = String.slice(loop.id, 0, 8)
 

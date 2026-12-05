@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
   deltas modify, remove or rename; paths conflict on a prefix, added
   requirements are not claimed.
   """
-  # protects: coding-loop/FR-402, coding-loop/FR-1991
+  # protects: coding-loop/FR-402, coding-loop/FR-2050
   use ExUnit.Case, async: true
 
   alias Lagrange.Loop.Locks
@@ -114,8 +114,8 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
 
   @log "docs/agents/measurements.md"
 
-  @tag scenario: "coding-loop/FR-1991/S1"
-  @tag subject: "coding-loop/FR-1991/S1/a-union-log-is-not-locked"
+  @tag scenario: "coding-loop/FR-2050/S1"
+  @tag subject: "coding-loop/FR-2050/S1/a-union-log-is-not-locked"
   test "a file the repository merges by union takes no path lock", %{tmp_dir: root} do
     repo!(root, "#{@log} merge=union\n", [@log])
     a = change(root, "a", "- [ ] 1.1 Append a row to `#{@log}`.\n")
@@ -123,8 +123,8 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
     refute "path:#{@log}" in Locks.claim(root, a)
   end
 
-  @tag scenario: "coding-loop/FR-1991/S2"
-  @tag subject: "coding-loop/FR-1991/S2/two-changes-append-to-one-union-log"
+  @tag scenario: "coding-loop/FR-2050/S2"
+  @tag subject: "coding-loop/FR-2050/S2/two-changes-append-to-one-union-log"
   test "two changes naming one union log do not conflict; a text file still does",
        %{tmp_dir: root} do
     repo!(root, "#{@log} merge=union\nlib/a.ex merge=text\n", [@log, "lib/a.ex"])
@@ -139,8 +139,8 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
              Locks.conflict(Locks.claim(root, c), [{"lane/d", Locks.claim(root, d)}])
   end
 
-  @tag scenario: "coding-loop/FR-1991/S3"
-  @tag subject: "coding-loop/FR-1991/S3/a-directory-and-a-missing-file-keep-their-locks"
+  @tag scenario: "coding-loop/FR-2050/S3"
+  @tag subject: "coding-loop/FR-2050/S3/a-directory-and-a-missing-file-keep-their-locks"
   test "a directory and a missing file under a union pattern keep their path locks",
        %{tmp_dir: root} do
     repo!(root, "docs/** merge=union\n", [@log])

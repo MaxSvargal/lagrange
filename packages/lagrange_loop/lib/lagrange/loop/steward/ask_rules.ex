@@ -248,7 +248,7 @@ defmodule Lagrange.Loop.Steward.AskRules do
 
     with sha when is_binary(sha) <- Git.commit(root, main),
          {:ok, text} <- Git.run(root, ["show", "#{sha}:openspec/changes/#{change}/tasks.md"]) do
-      # `coding-loop/FR-1981`: one reader; a `- [~]` task is open.
+      # `coding-loop/FR-2045`: one reader; a `- [~]` task is open.
       pairs =
         for line <- String.split(text, "\n"),
             task = TaskLine.line(line),

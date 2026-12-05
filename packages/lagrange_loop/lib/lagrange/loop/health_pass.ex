@@ -188,7 +188,7 @@ defmodule Lagrange.Loop.HealthPass do
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:main` (the checkout whose land queue's record of
   `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
-  landed tests, `coding-loop/FR-1980`; `nil` for none), `:source` (the
+  landed tests, `coding-loop/FR-2044`; `nil` for none), `:source` (the
   host's source record), `:agent_share` (the options of
   `Lagrange.Loop.AgentShare.share/1`, over `loop: [agent_share:]`; `nil` for
   no share check), `:gate_env` (the gates' environment class stream, `nil`

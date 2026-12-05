@@ -6147,7 +6147,7 @@ defmodule Lagrange.Loop.Runner do
     File.write!(path, lines |> Enum.reject(&subtask?(&1, task.id)) |> Enum.join("\n"))
   end
 
-  # An indented task numbered `ID.N` (`coding-loop/FR-1981`: through the one reader).
+  # An indented task numbered `ID.N` (`coding-loop/FR-2045`: through the one reader).
   defp subtask?(line, id) do
     with true <- String.starts_with?(line, [" ", "\t"]),
          %{id: sub} when is_binary(sub) <- Gatehouse.OpenSpec.Tasks.line(line),
