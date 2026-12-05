@@ -53,7 +53,7 @@ last runs' logs):
 - Machine load over the gate's ceiling, a full disk, a swap storm, or
   stray processes from finished runs.
 - The same red, park, hold or ask coming back. A hold that never lifts.
-  A loop that exits with no landing.
+  A loop that exits with no landing. (advisory: a signal the orchestrator watches for, not a rule a scan can hold)
 - Turns that make no edit, falling throughput (landings or tasks per
   hour), a rising red, repair or overflow rate.
 - Log spam, an inbox that churns, a metric that reads zero or does not
@@ -62,7 +62,7 @@ last runs' logs):
 For each one:
 
 1. Measure it. Give the figure and its usual value.
-2. Find the cause in logs and code. Never guess.
+2. Find the cause in logs and code. Never guess. (advisory: judgment of the orchestrator, not scannable)
 3. Act at once: fix it (a hotfix under the standing grants), stop your
    own stray process by pid, cut the load you cause, re-route the work,
    or write a draft change when the fix changes specified behaviour.

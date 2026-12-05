@@ -7,6 +7,8 @@ dead Lagrange.Hosting.SandboxProbe.run/0
 dead Lagrange.Hosting.SandboxProbe.run_capabilities/0
 test-only Lagrange.Hosting.Attachments.expire_release_retry/1
 test-only Lagrange.Hosting.Beam.Admission.register/1
+test-only Lagrange.Hosting.Beam.Eviction.evicted_detail/0
+test-only Lagrange.Hosting.Beam.WorkspaceProbe.run/2
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.PublishedHosts.hostnames/0
 test-only Lagrange.Hosting.PublishedHosts.wake/1
@@ -16,13 +18,19 @@ test-only Lagrange.Hosting.Suite.RunMark.abandoned/1
 test-only Lagrange.Hosting.Suite.RunMark.attach/0
 test-only Lagrange.Hosting.Suite.RunMark.dir/1
 test-only Lagrange.Hosting.Suite.SandboxReaper.reap_stale!/1
+test-only Lagrange.Hosting.Wakes.line/1
+test-only Lagrange.Hosting.Wakes.summary/1
 env lib/lagrange/hosting/ai_gateway.ex 2
 env lib/lagrange/hosting/ai_token.ex 2
 env lib/lagrange/hosting/application_env.ex 1
 env lib/lagrange/hosting/application_liveness.ex 1
 env lib/lagrange/hosting/beam/admission.ex 1
+env lib/lagrange/hosting/beam/eviction.ex 2
+env lib/lagrange/hosting/beam/links.ex 3
 env lib/lagrange/hosting/beam/placements.ex 1
 env lib/lagrange/hosting/beam/slice.ex 2
+env lib/lagrange/hosting/beam/workspace_reclaim.ex 1
+env lib/lagrange/hosting/boot_recovery.ex 1
 env lib/lagrange/hosting/credentials.ex 2
 env lib/lagrange/hosting/data_store.ex 1
 env lib/lagrange/hosting/data_store/dump.ex 2
@@ -31,10 +39,12 @@ env lib/lagrange/hosting/environment.ex 1
 env lib/lagrange/hosting/extension.ex 3
 env lib/lagrange/hosting/fullstack_image.ex 2
 env lib/lagrange/hosting/fullstack_image/builder.ex 1
+env lib/lagrange/hosting/gateway_adoption.ex 1
 env lib/lagrange/hosting/lifecycle.ex 2
 env lib/lagrange/hosting/operation_record.ex 1
 env lib/lagrange/hosting/project.ex 1
 env lib/lagrange/hosting/provisioner.ex 1
+env lib/lagrange/hosting/publish/phases.ex 1
 env lib/lagrange/hosting/publish/prover.ex 1
 env lib/lagrange/hosting/publish/walker.ex 1
 env lib/lagrange/hosting/reap_storage.ex 1
