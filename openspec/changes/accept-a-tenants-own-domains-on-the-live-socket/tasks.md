@@ -6,7 +6,9 @@
 
 ## 2. The kernel reads them
 
-- [ ] 2.1 Add the `LAGRANGE_DOMAINS` row and the first-domain fallback for `url` to `Lagrange.Platform.Kernel.endpoint_rows/0`, with `test/lagrange/product/domains_row_test.exs`. Verify: `cd packages/lagrange_kernel && mix test test/lagrange/product/domains_row_test.exs`, then the playbook agreement test. Oracle: `platform/FR-333/S1` and `S2` pass, and the generated playbook lists `LAGRANGE_DOMAINS`. {tokens: 25000}
+- [x] 2.1 Add the `LAGRANGE_DOMAINS` row and the first-domain fallback for `url` to `Lagrange.Platform.Kernel.endpoint_rows/0`, with `test/lagrange/product/domains_row_test.exs`. Verify: `cd packages/lagrange_kernel && mix test test/lagrange/product/domains_row_test.exs`, then the playbook agreement test. Oracle: `platform/FR-333/S1` and `S2` pass, and the generated playbook lists `LAGRANGE_DOMAINS`. {tokens: 25000}
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/platform_kernel.ex -- first_domain_url/1 took `List.last(hosts)` instead of the first domain
+  Caught-by: packages/lagrange_kernel/test/lagrange/product/domains_row_test.exs -- "the first domain names the endpoint and the list is lower-cased"
 
 ## 3. The socket accepts them
 
