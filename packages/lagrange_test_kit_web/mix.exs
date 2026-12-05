@@ -57,8 +57,8 @@ defmodule LagrangeTestKitWeb.MixProject do
   defp deps do
     [
       {:boundary, "~> 0.10", runtime: false},
-      {:gatehouse, path: "../../packages/gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test},
+      {:gatehouse, path: "../../packages/gatehouse"},
+      {:lagrange_test_kit, path: "../../packages/lagrange_test_kit"},
       {:lagrange_engine, path: "../lagrange_engine", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env(), only: :test, optional: true},
@@ -71,10 +71,10 @@ defmodule LagrangeTestKitWeb.MixProject do
       {:lazy_html, ">= 0.1.0"},
       {:gettext, "~> 1.0"},
       {:stream_data, "~> 1.0"},
-      {:ash_authentication_phoenix, "~> 2.0", only: :test},
-      {:assent, "~> 0.3.2", only: :test, override: true},
-      {:phoenix_test, "~> 0.12", only: :test, runtime: false},
-      {:phoenix_test_playwright, "~> 0.17", only: :test, runtime: false}
+      {:ash_authentication_phoenix, "~> 2.0"},
+      {:assent, "~> 0.3.2", override: true},
+      {:phoenix_test, "~> 0.12", runtime: false},
+      {:phoenix_test_playwright, "~> 0.17", runtime: false}
     ]
   end
 end
