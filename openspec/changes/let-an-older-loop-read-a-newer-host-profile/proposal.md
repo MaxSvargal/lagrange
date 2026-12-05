@@ -6,6 +6,8 @@ On 2026-12-05 at 05:08 the converge of loop host 217 wrote `steward: [every_minu
 
 The refusal exists to keep behaviour (`repairs`, `batch_tasks`, ...) in the product's `loop:` settings. A key the loop does not know at all is not behaviour it could run differently; it is a setting from a newer loop.
 
+The owner approved this draft in chat on 2026-12-05: "Approve it. Apply all fixes at once." (translated)
+
 ## What Changes
 
 - **`coding-loop/FR-2038`: an unknown key is ignored, not refused.** A profile key the running loop knows neither as a profile key nor as a `loop:` setting is ignored with one warning per start naming the key and the file, and `status` lists it as ignored. A `loop:` setting key in the profile still refuses (`coding-loop/FR-140/S1`), and so does a known key with a bad value.
