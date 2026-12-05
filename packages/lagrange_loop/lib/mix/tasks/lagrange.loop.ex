@@ -441,6 +441,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["directive", "list"] ->
         with_repo(fn -> ledger_list(kind: "directive") end)
 
+      ["direction", "send"] ->
+        with_repo(fn -> direction(:send, nil, opts) end)
+
+      ["direction", verb, id] when verb in ~w(close refuse revert) ->
+        with_repo(fn -> direction(String.to_existing_atom(verb), id, opts) end)
+
+      ["direction", "list"] ->
+        with_repo(fn -> direction(:list, nil, opts) end)
+
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
 
@@ -1604,6 +1613,55 @@ defmodule Mix.Tasks.Lagrange.Loop do
       lines -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
     end
   end
+
+  defp direction(:send, _id, opts) do
+    if (opts[:to] || "orchestrator") != "orchestrator",
+      do: Mix.raise("direction send: --to names the orchestrator")
+
+    attrs =
+      opts
+      |> Keyword.take([:decision, :reason, :done, :evidence, :metric, :predict, :act, :tool])
+      |> Map.new()
+      |> Map.put(:operator, opts[:operator] || Lagrange.Loop.Orchestrator.person())
+
+    direction_said(Lagrange.Loop.Direction.open(cwd(), attrs), &Lagrange.Loop.Direction.line/1)
+  end
+
+  defp direction(:close, id, opts),
+    do:
+      direction_said(
+        Lagrange.Loop.Direction.close(cwd(), id, opts[:evidence], opts[:read]),
+        &"#{&1.data["key"]} closed"
+      )
+
+  defp direction(:refuse, id, opts),
+    do:
+      direction_said(
+        Lagrange.Loop.Direction.refuse(cwd(), id, opts[:reason]),
+        &"#{&1.data["key"]} refused: #{&1.data["reason"]}"
+      )
+
+  defp direction(:revert, id, opts) do
+    operator = opts[:operator] || Lagrange.Loop.Orchestrator.person()
+
+    direction_said(
+      Lagrange.Loop.Direction.revert(cwd(), id, operator),
+      &"#{&1.data["key"]} reverted by #{operator}"
+    )
+  end
+
+  defp direction(:list, _id, opts) do
+    case Lagrange.Loop.Direction.list(cwd(), open: opts[:open], operator: opts[:operator]) do
+      [] ->
+        Mix.shell().info("no direction")
+
+      items ->
+        Enum.each(items, fn item -> Mix.shell().info(Lagrange.Loop.Direction.line(item)) end)
+    end
+  end
+
+  defp direction_said({:ok, value}, said), do: Mix.shell().info(said.(value))
+  defp direction_said({:error, reason}, _said), do: Mix.raise("direction: " <> reason)
 
   defp directive_opts(opts),
     do: [owner: opts[:owner], done: opts[:done], surface: surface()]

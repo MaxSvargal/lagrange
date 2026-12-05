@@ -19,6 +19,7 @@
 - [ ] 1.3 {after: `coding-loop/FR-887` is built} After 1.1, extend the oracle of `coding-loop/FR-2039/S2` in `packages/lagrange_loop/test/lagrange/loop/vitals_test.exs` with the `autonomy` figures of a seeded day; red until the entry carries them. Then read them from the function behind `metrics --autonomy` in `Vitals`. {tokens: 20000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/vitals_test.exs --max-cases 2` green.
   Fault-injection plan: read the figures over 1 day instead of the command's default; S2 must fail on the seeded figure.
+  Blocked: `coding-loop/FR-887` is not in openspec/specs on int/strat-1205 (checked 2026-12-06), so no `metrics --autonomy` function exists to read.
 
 ## 2. The rolling plan (`coding-loop/FR-2040`)
 

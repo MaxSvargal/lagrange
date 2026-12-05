@@ -104,7 +104,14 @@ defmodule Lagrange.Loop.Commands do
     file: :string,
     tool: :string,
     question: :keep,
-    block: :string
+    block: :string,
+    decision: :string,
+    evidence: :string,
+    metric: :string,
+    predict: :string,
+    act: :string,
+    read: :string,
+    open: :boolean
   ]
 
   @rows [
@@ -505,6 +512,32 @@ defmodule Lagrange.Loop.Commands do
         {"directive add --again KEY", "counts one more arrival of the open directive KEY"},
         {"directive done KEY", "closes the directive KEY"},
         {"directive list", "the directives and their states"}
+      ]
+    },
+    %{
+      name: "direction",
+      takes: [
+        :to,
+        :decision,
+        :reason,
+        :done,
+        :evidence,
+        :metric,
+        :predict,
+        :act,
+        :tool,
+        :operator,
+        :read,
+        :open
+      ],
+      usage: [
+        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--act VERB] [--tool NAME] [--operator NAME]",
+         "opens a direction to the orchestrator: a decision with its reason, done criterion, the evidence to return and the metric it moves"},
+        {"direction close ID --evidence TEXT --read REFS",
+         "closes a direction with the evidence and the records read, recording direction_closed"},
+        {"direction refuse ID --reason TEXT", "refuses a direction, recording direction_closed"},
+        {"direction revert ID [--operator NAME]", "records the operator's revert of a direction"},
+        {"direction list [--open] [--operator NAME]", "the directions and their states"}
       ]
     },
     %{

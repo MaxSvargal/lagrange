@@ -9,7 +9,8 @@ defmodule Lagrange.Loop.HealthPass do
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`) and the deployed Lagrange commits that
   lag green (`coding-loop/FR-1915`), and a green that stays behind main or two red
-  nightly proofs in a row (`coding-loop/FR-1648`). Each finding is one `alert` item for the orchestrator
+  nightly proofs in a row (`coding-loop/FR-1648`), and a direction open past a vitals
+  window with no answer (`coding-loop/FR-2045`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -30,7 +31,7 @@ defmodule Lagrange.Loop.HealthPass do
 
   alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Green, Idle, Slo, Trainq, Units}
   alias Lagrange.Loop.Steward.{Audit, Repository}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
   @limits [
     steward_failures: 5,
@@ -192,6 +193,7 @@ defmodule Lagrange.Loop.HealthPass do
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
+      directions(now, opts[:config] || []) ++
       accounts() ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
       Waste.findings(now: now, limits: limits) ++
@@ -495,6 +497,25 @@ defmodule Lagrange.Loop.HealthPass do
             "#{String.slice(oldest.id, 0, 8)} #{oldest.change} #{oldest.task} since #{iso(parked[oldest.id])}",
         evidence: "mix lagrange.loop inbox (in #{root})",
         act: "answer or decide the asks, or put their shape in the steward's policy"
+      }
+    end
+  end
+
+  defp directions(now, config) do
+    minutes = get_in(config, [:vitals, :minutes]) || 60
+
+    for item <- Item |> Ash.Query.filter(kind == "direction" and is_nil(closed_at)) |> Ash.read!(),
+        open = div(DateTime.diff(now, item.inserted_at), 60),
+        open >= minutes do
+      repo = Repository.name(item.repo_root)
+
+      %{
+        key: "#{item.key}:#{repo}",
+        cause:
+          "#{item.key} to the #{repo} #{item.addressee} is open #{open} min with no answer: " <>
+            item.data["decision"],
+        evidence: "mix lagrange.loop direction list --open (in #{item.repo_root})",
+        act: "close it with its evidence and the records read, or refuse it with a reason"
       }
     end
   end
