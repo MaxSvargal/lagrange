@@ -102,6 +102,7 @@ defmodule Lagrange.Loop.Steward.Wakes do
         }
       end)
       |> changes()
+      |> Enum.map(&Map.merge(&1, Lagrange.Loop.PlanItems.week(root, &1["week"])))
 
     item(root, List.last(weeks), s)
     weeks
