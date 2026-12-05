@@ -58,8 +58,8 @@
 
 ## 6. The orchestrator skill
 
-- [ ] 6.1 After 2.2, 3.1 and 4.1, edit `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` (whose window the orchestrator is; record an operator's goal with `strategy set`; answer a `direction` by `close` with evidence or `refuse` with a reason; act on a `drift` item by correcting the plan first, asking second, holding only under a grant; read `fleet` for questions across products) and `references/operator.md`. {no-behavior: skill text} {tokens: 15000}
-  Verify: `mix test ops/test/skill_names_test.exs` and `mix gatehouse.step prompt_names` green.
+- [x] 6.1 After 2.2, 3.1 and 4.1, edit `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md` (whose window the orchestrator is; record an operator's goal with `strategy set`; answer a `direction` by `close` with evidence or `refuse` with a reason; act on a `drift` item by correcting the plan first, asking second, holding only under a grant; read `fleet` for questions across products) and `references/operator.md`. {no-behavior: skill text} {tokens: 15000}
+  Verify: `mix test ops/test/skill_names_test.exs` passed (6). `mix gatehouse.step prompt_names` red only on the base finding `references/lane-brief.md:9` (`mix gatehouse.lane.start`, present at `int/strat-1205`); none of the names this task adds.
 
 ## 7. Gates
 
