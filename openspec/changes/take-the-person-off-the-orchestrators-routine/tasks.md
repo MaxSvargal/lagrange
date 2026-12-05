@@ -40,9 +40,13 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/digest.ex -- the queue sorted by name instead of the watch's start order.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/digest_test.exs -- S1 went red: a-change led b-change, which has priority 1.
   Note: the staging estimate is to green plus a staging deploy of unmeasured length; staging_deployed events carry no duration to take a median of.
-- [ ] 3.2 Write `coding-loop/FR-2041/S2` first in `packages/lagrange_loop/test/lagrange/loop/push_test.exs` with `on_wait` pointed at a script that appends its input to a file: a `push` with no question and no block, then one with a question while a person-addressed item is open; red on the base. Then add the `push` verb of design D8. Oracle: the script's file after each call, and the `push_skipped` event. {tokens: 25000}
+- [x] 3.2 Write `coding-loop/FR-2041/S2` first in `packages/lagrange_loop/test/lagrange/loop/push_test.exs` with `on_wait` pointed at a script that appends its input to a file: a `push` with no question and no block, then one with a question while a person-addressed item is open; red on the base. Then add the `push` verb of design D8. Oracle: the script's file after each call, and the `push_skipped` event. {tokens: 25000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/push_test.exs --max-cases 2` green.
   Fault-injection plan: send when only person items are open and no question was given; S2 must fail with a line in the file. Leave the open person item out of the batch; S2 must fail on the second call's input.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- push sends when only person items are open and no question or block was given.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/push_test.exs -- S2 went red on the first push: it printed push sent: 0 questions and wrote the input to the on_wait file instead of skipping.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- the open person item left out of the batch.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/push_test.exs -- S2 went red on the second call's input: person was [] instead of the ask:c2 item.
 
 ## 4. Directives (`coding-loop/FR-2042`)
 

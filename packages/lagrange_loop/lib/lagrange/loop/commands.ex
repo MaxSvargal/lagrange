@@ -96,7 +96,9 @@ defmodule Lagrange.Loop.Commands do
     starts: :string,
     lane: :string,
     bridge: :string,
-    all: :boolean
+    all: :boolean,
+    question: :keep,
+    block: :string
   ]
 
   @rows [
@@ -384,6 +386,14 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"deploy --staging [--base REF] [--by orchestrator]",
          "the stable base head to staging now, skipping only the quiet window"}
+      ]
+    },
+    %{
+      name: "push",
+      takes: [:question, :block],
+      usage: [
+        {"push [--question TEXT]... [--block TEXT]",
+         "the orchestrator's one push: its questions or block batched with every open person item; with neither it sends nothing and records push_skipped"}
       ]
     },
     %{

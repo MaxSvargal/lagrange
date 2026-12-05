@@ -388,6 +388,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["digest"] ->
         with_repo(fn -> digest(opts) end)
 
+      ["push"] ->
+        with_repo(fn -> push(opts) end)
+
       ["gc"] ->
         with_repo(fn ->
           if opts[:rehearsals], do: gc_rehearsals(opts), else: gc(opts, profile)
@@ -522,6 +525,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp value(:boolean), do: ""
   defp value(:integer), do: " N"
   defp value(:string), do: " TEXT"
+  defp value(:keep), do: " TEXT"
 
   @doc false
   @spec repo_child([String.t()], keyword()) :: {module(), keyword()}
@@ -1858,6 +1862,16 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Git.run!(root, ["rev-parse", "--abbrev-ref", "HEAD"]) do
       "HEAD" -> Mix.raise("detached HEAD names no branch to claim for; check out a branch first")
       branch -> branch
+    end
+  end
+
+  defp push(opts) do
+    questions = Keyword.get_values(opts, :question)
+
+    case Lagrange.Loop.Inbox.push(cwd(), nil, questions, opts[:block]) do
+      :sent -> Mix.shell().info("push sent: #{length(questions)} questions")
+      :skipped -> Mix.shell().info("push skipped: no question and no block")
+      {:error, reason} -> Mix.raise("push: on_wait did not take it: #{inspect(reason)}")
     end
   end
 
