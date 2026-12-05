@@ -9,4 +9,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix compile --warnings-as-errors` in `packages/lagrange_host`, `mix openspec.check` and `openspec validate assert-the-gate-environment-after-a-converge --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix compile --warnings-as-errors` in `packages/lagrange_host`, `mix openspec.check` and `openspec validate assert-the-gate-environment-after-a-converge --strict`. Verify that each exits 0. {tokens: 10000} {no-behavior: gate runs; no logic}

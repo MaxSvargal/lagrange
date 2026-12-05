@@ -1888,6 +1888,14 @@ deployment/FR-438	37e99ba4f7fe
 	deployment/FR-438/S1	8e47e5d948f8
 deployment/FR-440	8fb14d95cc24
 	deployment/FR-440/S1	0c6cb738d0ab
+deployment/FR-485	edf249da572b
+	deployment/FR-485/S1	c1ac297cd834
+deployment/FR-486	00053bddc581
+	deployment/FR-486/S1	5d4b31519cd5
+	deployment/FR-486/S2	9260e2c017c7
+	deployment/FR-486/S3	21f875830b6f
+	deployment/FR-486/S4	5a0ce46add7e
+	deployment/FR-486/S5	ef9893ddd712
 deployment/FR-527	b5e8346e82d6
 	deployment/FR-527/S1	8f6c1776e8c1
 	deployment/FR-527/S2	70fd429310d9
