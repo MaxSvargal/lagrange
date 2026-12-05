@@ -275,6 +275,7 @@ defmodule Lagrange.Loop.Slot do
 
     with :ok <- place(repo, path, from),
          {:ok, _} <- Git.run(path, ["reset", "-q", "--hard"]),
+         {:ok, _} <- clean(path),
          {:ok, _} <- Git.run(path, switch_args(how)),
          {:ok, _} <- clean(path),
          {:ok, ""} <- status(path) do
