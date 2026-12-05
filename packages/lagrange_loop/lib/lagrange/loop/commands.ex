@@ -100,6 +100,9 @@ defmodule Lagrange.Loop.Commands do
     owner: :string,
     done: :string,
     again: :string,
+    operator: :string,
+    file: :string,
+    tool: :string,
     question: :keep,
     block: :string
   ]
@@ -482,6 +485,15 @@ defmodule Lagrange.Loop.Commands do
          "one turn for every change the loop.rehearsal step would reject, else every open change whose rehearsal names another lib tree"},
         {"rehearse CHANGE... --on HOST",
          "the same on the loop host HOST names; the record returns as a lane commit"}
+      ]
+    },
+    %{
+      name: "strategy",
+      takes: [:operator, :file, :tool],
+      usage: [
+        {"strategy set --file PATH [--operator NAME] [--tool NAME]",
+         "writes the operator's next strategy revision: goals with metric, target and date, the priority of products and streams, the bets and the figures it read; a priority that differs from another operator's on one product opens strategy_conflict:PRODUCT for the person"},
+        {"strategy show [--operator NAME]", "the newest strategy revision of each operator"}
       ]
     },
     %{

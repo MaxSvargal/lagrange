@@ -2,8 +2,8 @@ defmodule Lagrange.Loop.Store.LedgerRule do
   @moduledoc """
   The shape of a ledger entry (`coding-loop/FR-196`): a known kind, a state
   from its kind's set, a text of at most 280 characters, and a `decision`,
-  `vitals` or `vitals_acted` entry (`coding-loop/FR-2039`), stateless and
-  never edited.
+  `vitals` or `vitals_acted` entry (`coding-loop/FR-2039`) or `strategy`
+  revision (`coding-loop/FR-2044`), stateless and never edited.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Validation
@@ -15,7 +15,8 @@ defmodule Lagrange.Loop.Store.LedgerRule do
     "directive" => ["open", "done"],
     "decision" => [],
     "vitals" => [],
-    "vitals_acted" => []
+    "vitals_acted" => [],
+    "strategy" => []
   }
   @fixed for {kind, []} <- @states, do: kind
   @limit 280

@@ -417,6 +417,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["rehearse" | names] when names != [] or stale ->
         with_repo(fn -> rehearse(names, opts, profile) end)
 
+      ["strategy", "set"] ->
+        with_repo(fn -> strategy_set(opts) end)
+
+      ["strategy", "show"] ->
+        with_repo(fn -> strategy_show(opts) end)
+
       ["directive", "add", key, text] ->
         with_repo(fn ->
           directive(Lagrange.Loop.Directive.add(cwd(), key, text, directive_opts(opts)))
@@ -1574,6 +1580,29 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if items == [],
       do: Mix.shell().info("no open plan item"),
       else: Enum.each(items, &Mix.shell().info(Lagrange.Loop.PlanItems.line(&1)))
+  end
+
+  defp strategy_set(opts) do
+    operator = opts[:operator] || Lagrange.Loop.Orchestrator.person()
+    file = opts[:file] || Mix.raise("strategy set: --file PATH names the revision")
+
+    with {:ok, rev} <- Lagrange.Loop.Strategy.read(file),
+         {:ok, entry} <-
+           Lagrange.Loop.Strategy.set(cwd(), operator, rev, tool: opts[:tool], surface: surface()) do
+      Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+    else
+      {:error, reason} -> Mix.raise("strategy set: " <> reason)
+    end
+  end
+
+  defp strategy_show(opts) do
+    newest = Lagrange.Loop.Strategy.newest(cwd())
+    newest = if op = opts[:operator], do: Map.take(newest, [op]), else: newest
+
+    case Lagrange.Loop.Strategy.lines(newest) do
+      [] -> Mix.shell().info("no strategy revision")
+      lines -> Enum.each(lines, fn line -> Mix.shell().info(line) end)
+    end
   end
 
   defp directive_opts(opts),
