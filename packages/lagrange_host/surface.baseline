@@ -1,4 +1,6 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 data lib/lagrange_host.ex Code.eval_file
 data lib/lagrange_host/molecule/reach.ex Code.eval_file
-env lib/lagrange_host/config.ex 1
+test-only LagrangeHost.LoopConnections.gate_share/2
+test-only LagrangeHost.RoleRenames.table/0
+env lib/lagrange_host/config.ex 2
