@@ -778,10 +778,11 @@ defmodule Gatehouse.Tests.Lanes do
             end
           end)
 
+        # ⚠️ A waiter before its take, so a stop withdraws every lane the pool has a take from.
+        Agent.update(waiters, &[task.pid | &1])
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
         if before == nil and board == nil, do: send(slots, take_message(task.pid, take))
 
-        Agent.update(waiters, &[task.pid | &1])
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
 
