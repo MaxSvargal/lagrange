@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-05
-status: draft
+status: approved
 level: process
 depends_on: [connect-the-orchestrator-to-its-loop-hosts]
 blast_radius: contained
