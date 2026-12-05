@@ -1,6 +1,9 @@
 ## 1. Render
 
-- [ ] 1.1 Write `deployment/FR-368/S4` first in `packages/lagrange_host/test/mail_smarthost_render_test.exs`, rendering `main.cf` through `priv/bin/render.sh` with and without a login; red for the with-login half while no variable exists, and its without-login half compares the bytes with the render of the base commit. Then add `lagrange_mail_smarthost_login` to `roles/mail/defaults/main.yml` and the gated `smtp_sasl_*` block to `main.cf.j2` (D2). Verify S4. Oracle: a block outside the `if` adds `smtp_sasl_auth_enable` to every host and fails S4's no-login half. {tokens: 30000}
+- [x] 1.1 Write `deployment/FR-368/S4` first in `packages/lagrange_host/test/mail_smarthost_render_test.exs`, rendering `main.cf` through `priv/bin/render.sh` with and without a login; red for the with-login half while no variable exists, and its without-login half compares the bytes with the render of the base commit. Then add `lagrange_mail_smarthost_login` to `roles/mail/defaults/main.yml` and the gated `smtp_sasl_*` block to `main.cf.j2` (D2). Verify S4. Oracle: a block outside the `if` adds `smtp_sasl_auth_enable` to every host and fails S4's no-login half. {tokens: 30000}
+  Verify: `mix test test/mail_smarthost_render_test.exs --include local_play` in `packages/lagrange_host` passes (2 tests); the no-login render ends with the base template's bytes.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/mail/templates/main.cf.j2 -- the `smtp_sasl` lines outside the `if`.
+  Caught-by: packages/lagrange_host/test/mail_smarthost_render_test.exs -- `deployment/FR-368/S4`, the no-login half.
 
 ## 2. Converge
 

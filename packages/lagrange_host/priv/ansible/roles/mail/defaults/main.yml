@@ -14,3 +14,4 @@ lagrange_mail_rows: >-
 # Not `lagrange_mail_packages`: the Molecule image installs every role's packages list, and a host
 # without the role has none of these (deployment/FR-364/S4).
 lagrange_mail_debs: [postfix, postfix-pcre, opendkim, opendkim-tools, sasl2-bin, libsasl2-modules]
+lagrange_mail_smarthost_login: ""
