@@ -10,7 +10,7 @@ defmodule Lagrange.Loop.Gc do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Git, Slot, Watch, Worktree}
+  alias Lagrange.Loop.{Git, Inbox, Slot, Watch, Worktree}
   require Ash.Query
   require Logger
 
@@ -76,7 +76,7 @@ defmodule Lagrange.Loop.Gc do
           do: {:slot, path, base, owner}
 
     leaving =
-      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _} <- slots, do: p))
+      MapSet.new(for({:worktree, p} <- worktrees, do: p) ++ for({:slot, p, _, _} <- slots, do: p))
 
     checked =
       Map.new(
@@ -250,7 +250,7 @@ defmodule Lagrange.Loop.Gc do
 
     done_slots =
       for {:slot, path, base, owner} = a <- actions,
-          return_slot(root, path, base, owner) == :ok,
+          return_or_set_aside(root, path, base, owner) == :ok,
           do: a
 
     attics = for {:attic, b, _} = a <- actions, do: {a, b, keep_branch(root, b)}
@@ -341,8 +341,9 @@ defmodule Lagrange.Loop.Gc do
   uncommitted changes are kept first: under the run's kept ref while git has
   none there, else under `refs/loop-attic/<run>/<task>`, so a ref a park
   wrote is never moved. A `slot_returned` event then names the slot, the run
-  and the ref. Its branches and kept refs remain. With `locked: true` the
-  caller already holds the take lock (a take's `:reclaim`).
+  and the ref. Its branches and kept refs remain. An owned slot directory that
+  is no git worktree is set aside instead (`coding-loop/FR-2047`). With
+  `locked: true` the caller already holds the take lock (a take's `:reclaim`).
   """
   @spec return_slot(Path.t(), Path.t(), String.t(), String.t() | nil, keyword()) ::
           :ok | :refused
@@ -361,10 +362,82 @@ defmodule Lagrange.Loop.Gc do
     end
   end
 
+  # `coding-loop/FR-2047`: a slot whose return raises is set aside, so one bad
+  # slot never stops the watch.
+  defp return_or_set_aside(root, path, base, owner) do
+    return_slot(root, path, base, owner)
+  rescue
+    e -> set_aside(root, path, "failed its return: " <> Exception.message(e))
+  end
+
+  # Moves the slot's directory aside with its files, frees the slot, records
+  # `slot_broken` and alerts the orchestrator once per moved directory. A
+  # directory that cannot be moved keeps the slot held, since the next take
+  # removes whatever lies at the slot's path (`Slot.switch/4`).
+  defp set_aside(root, path, why) do
+    aside = path <> ".broken-" <> Integer.to_string(System.os_time(:second))
+
+    case if(File.exists?(path), do: File.rename(path, aside), else: :gone) do
+      {:error, error} ->
+        broken(
+          root,
+          path,
+          why,
+          nil,
+          "it could not be moved aside (#{error}), so the slot stays held"
+        )
+
+      moved ->
+        File.rm(path <> ".owner")
+        _ = Git.run(root, ["worktree", "prune"])
+
+        if moved == :ok,
+          do:
+            broken(
+              root,
+              path,
+              why,
+              aside,
+              "its files are kept at #{aside} and the slot is free again"
+            ),
+          else: broken(root, path, why, nil, "nothing was moved and the slot is free again")
+    end
+
+    :ok
+  end
+
+  defp broken(root, path, why, aside, kept) do
+    alert =
+      Inbox.alert(root, nil, %{
+        kind: "slot_broken",
+        addressee: "orchestrator",
+        key: "slot_broken:" <> (aside || path),
+        reason: "slot #{path} #{why}; #{kept}",
+        evidence: aside || path
+      })
+
+    if alert == :new,
+      do:
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            kind: "slot_broken",
+            data: %{"slot" => path, "aside" => aside, "why" => why}
+          },
+          action: :record
+        )
+  end
+
   defp return_owned(root, path, base, loop_id) do
     case Slot.owner(path) do
-      ^loop_id when is_binary(loop_id) -> return_held(root, path, base, loop_id)
-      owner -> refuse_return(root, path, loop_id, owner)
+      ^loop_id when is_binary(loop_id) ->
+        if File.dir?(path) and not File.exists?(Path.join(path, ".git")),
+          do: set_aside(root, path, "is not a git worktree"),
+          else: return_held(root, path, base, loop_id)
+
+      owner ->
+        refuse_return(root, path, loop_id, owner)
     end
   end
 

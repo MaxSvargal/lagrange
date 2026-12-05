@@ -75,13 +75,15 @@
   ],
   bookkeeping: [
     kinds: [
-      register: ["ops/baselines/pipeline_stages.tsv"],
-      lock: ["openspec/specs/obligations.lock"],
+      register: ["ops/baselines/pipeline_stages.tsv", "**/derived.lock"],
+      lock: ["openspec/specs/obligations.lock", "**/access.matrix"],
       bytes: ["**/bytes.ceiling", "**/options.ceiling"],
       keyed: [
         "**/test.ceiling",
         "**/time.ceiling",
         "**/complexity.ceiling",
+        "**/hand_lines.ceiling",
+        "**/unchecked_rules.ceiling",
         "ops/baselines/unauthorized_calls.ceiling"
       ],
       package_surface: ["packages/*/surface.baseline"],
@@ -106,8 +108,10 @@
        owner: "@maxsvargal", band: {10, 512}},
       {["packages/*/options.ceiling", "ops/baselines/role_options.ceiling"],
        owner: "@maxsvargal", band: {10, 1}},
-      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock"],
-       owner: "@maxsvargal", ratchet: :down}
+      {["**/*.ceiling", "ops/baselines/*", "openspec/specs/obligations.lock", "**/access.matrix"],
+       owner: "@maxsvargal", ratchet: :down},
+      {["**/derived.lock"],
+       owner: "derive-a-products-tests-from-its-declarations", ratchet: :down}
     ],
     hints: %{
       "openspec/specs/obligations.lock" => "mix gatehouse.openspec.lock --write",
@@ -190,6 +194,10 @@
   ],
   loop: [
     session_tokens: 400_000,
+    # Temporary (2026-12-02): the gates and loop streams parked 0.5 and 0.7 of their last tasks on harness faults
+    # (12 hung runs, broken slots), not on their agents, and the 0.3 default held the very change that fixes this.
+    # Back to the default when hold-a-stream-only-for-the-parks-its-agents-caused lands.
+    park_ceiling: 0.8,
     standing: [overflow: :split, base_moved: :merge, reserve: [:critical], split_depth: 2],
     finish: [critical: ["mix gatehouse.mutate"], merged: ["mix lagrange.loop rehearse --stale"]],
     land: [handoff: true],
@@ -236,6 +244,21 @@
        "the approved change add-a-person-to-the-host adds it; the loop_host accounts check names it (accepted by the person, standing permission 13)"}
     ]
   ],
+  # verification/FR-1253: rule lines per file that name neither a check nor a reason.
+  rule_checks: [
+    paths: [
+      "packages/*/usage-rules.md",
+      "packages/*/usage-rules/**/*.md",
+      "packages/*/priv/claude_plugin/skills/**/*.md"
+    ],
+    ceiling: "ops/baselines/unchecked_rules.ceiling"
+  ],
+  # verification/FR-1251: each package's doctests, read from its compiled modules.
+  doctests: [projects: ["packages/*"]],
+  # verification/FR-1249: each package's public Spark extensions, read from its compiled modules.
+  dsl_examples: [projects: ["packages/*"]],
+  # verification/FR-1250: the usage rules' part written from those extensions.
+  dsl_rules: [projects: ["packages/*"]],
   heavy_run: [docker_free_floor: 3_000_000_000],
   # The Mac's DHCP host name reads as "192"; name its seat (testing/FR-1348).
   heavy: [seat: if(match?({:unix, :darwin}, :os.type()), do: "mac")],
@@ -280,11 +303,13 @@
       Ops.Gates.SourceRules.UnauthorizedCalls,
       Ops.Gates.SourceRules.UsageRules,
       Ops.Gates.SourceRules.AsyncCommit,
+      Ops.Gates.SourceRules.ChildRunEnv,
       Ops.Gates.SourceRules.DockerVolumes,
       Ops.Gates.SourceRules.BulkErrors,
       Ops.Gates.SourceRules.AlertResolution,
       Ops.Gates.SourceRules.UnlistedSandbox,
       Ops.Gates.SourceRules.ServicePins,
+      Ops.Gates.SourceRules.PlatformLaws,
       LagrangeTestKit.SourceRules.WorkspaceIo,
       Gatehouse.SourceRules.Declared
     ],

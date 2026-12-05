@@ -30,8 +30,10 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. A slot `Lagrange.Loop.Slot.switch/4` leaves dirty is held as
-  broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
+  used. Files an ended loop left changed or untracked in the taken slot are
+  first kept under `refs/loop/salvage/<slot>/<time>`, recorded `salvaged`. A
+  slot `Lagrange.Loop.Slot.switch/4` leaves dirty, or whose files cannot be
+  kept, is held as broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
   past its deadline is `{:error, :slot_timeout}`. With `share: true` (a
   turn of the run may go as a pool user) the slot is shared with its pool's
   group first (`deployment/FR-525`, `Lagrange.Loop.Slot.share/2`) and its
@@ -106,16 +108,61 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
-        with {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
+        with :ok <- salvage(repo, slot, opts[:owner]),
+             {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
           Slot.broken(slot, status)
           slotted(repo, pool, how, from, opts)
         else
-          switched -> switched(repo, pool, slot, from, switched, opts)
+          {:error, {:salvage, why}} ->
+            Slot.broken(slot, why)
+            slotted(repo, pool, how, from, opts)
+
+          switched ->
+            switched(repo, pool, slot, from, switched, opts)
         end
 
       {:error, :timeout} ->
         {:error, :slot_timeout}
     end
+  end
+
+  # A slot taken with work an ended loop left in it (changed or untracked
+  # files, in a repository git still reads) keeps that work under `refs/loop/salvage/<slot>/<time>` with a
+  # `salvaged` event before the switch resets it; a save that fails leaves
+  # the slot held as broken, its files as they are.
+  defp salvage(repo, slot, taker) do
+    if File.exists?(Path.join(slot, ".git")) and
+         match?({:ok, _}, Git.run(slot, ["rev-parse", "--git-common-dir"])) and
+         Git.changed(slot) != [] do
+      files = Git.changed(slot)
+      branch = Git.run!(slot, ["rev-parse", "--abbrev-ref", "HEAD"])
+      time = Calendar.strftime(DateTime.utc_now(), "%Y%m%dT%H%M%SZ")
+      ref = "refs/loop/salvage/#{Path.basename(slot)}/#{time}"
+      {:ok, commit} = keep(slot, ref)
+
+      Ash.create!(
+        Lagrange.Loop.Store.Event,
+        %{
+          repo_root: repo,
+          kind: "salvaged",
+          data: %{
+            "slot" => slot,
+            "ref" => ref,
+            "commit" => commit,
+            "branch" => branch,
+            "files" => files,
+            "taker" => taker
+          }
+        },
+        action: :record
+      )
+
+      :ok
+    else
+      :ok
+    end
+  rescue
+    e -> {:error, {:salvage, "its work could not be saved: " <> Exception.message(e)}}
   end
 
   defp switched(repo, pool, slot, from, switched, opts) do
@@ -419,6 +466,21 @@ defmodule Lagrange.Loop.Worktree do
         {:ok, commit} = keep(path, ref)
         %{commit: commit, tree: Git.run!(path, ["rev-parse", commit <> "^{tree}"]), files: files}
     end
+  end
+
+  @doc """
+  Keeps what an earlier turn or delivery left in the worktree, uncommitted
+  changes or a stopped merge or cherry-pick, under `ref` and puts the
+  worktree back at HEAD (`coding-loop/FR-462`): `:clean` when nothing was
+  left, else `{:kept, commit}`.
+  """
+  @spec settle(Path.t(), String.t()) :: :clean | {:kept, String.t()}
+  def settle(path, ref) do
+    stopped = Enum.any?(~w(MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD), &Git.commit(path, &1))
+
+    if stopped or Git.changed(path) != [],
+      do: keep(path, ref) |> then(fn {:ok, commit} -> {:kept, commit} end),
+      else: :clean
   end
 
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."

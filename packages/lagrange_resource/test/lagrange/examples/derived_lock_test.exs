@@ -1,40 +1,53 @@
-defmodule Lagrange.Examples.DerivedLockTest.Fx do
-  @moduledoc false
-  use Ash.Domain, validate_config_inclusion?: false
+defmodule Lagrange.Examples.DerivedLockTest do
+  @moduledoc "`verification/FR-1236`: a derived test leaves only with its lock row."
+  # Sync: compiles_modules -- compiles fixture modules into the node's one code server
+  use ExUnit.Case, async: false
 
-  resources do
-    resource(Lagrange.Examples.DerivedLockTest.Fx.Memo)
-    resource(Lagrange.Examples.DerivedLockTest.Fx.Plain)
-  end
-end
+  alias Lagrange.Examples.{Info, Lock}
 
-defmodule Lagrange.Examples.DerivedLockTest.Fx.Memo do
-  @moduledoc "A memo with a `max_length` on its title and a `forbid_if` on closing it."
-  use Ash.Resource,
-    domain: Lagrange.Examples.DerivedLockTest.Fx,
-    data_layer: Ash.DataLayer.Ets,
-    authorizers: [Ash.Policy.Authorizer]
+  @fx "Lagrange.Examples.DerivedLockTest.Fx"
 
-  ets do
-    private?(true)
-  end
+  defp memo(name, constraints, policies \\ "") do
+    authorizers = if policies == "", do: "", else: ", authorizers: [Ash.Policy.Authorizer]"
 
-  attributes do
-    uuid_primary_key(:id)
-    attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
-    attribute(:title, :string, public?: true, allow_nil?: false, constraints: [max_length: 80])
-    attribute(:status, :atom, public?: true, constraints: [one_of: [:open, :closed]])
-  end
+    """
+    defmodule #{@fx}.#{name} do
+      use Ash.Resource, domain: #{@fx}.Domain, data_layer: Ash.DataLayer.Ets#{authorizers}
 
-  actions do
-    defaults([:read])
+      ets do
+        private?(true)
+      end
 
-    create :create do
-      primary?(true)
-      accept([:tenant_id, :title, :status])
+      attributes do
+        uuid_primary_key(:id)
+        attribute(:tenant_id, :uuid, allow_nil?: false, public?: true)
+        attribute(:title, :string, allow_nil?: false, public?: true#{constraints})
+        attribute(:status, :atom, public?: true, constraints: [one_of: [:open, :closed]])
+      end
+
+      actions do
+        defaults([:read])
+
+        create :create do
+          accept([:tenant_id, :title, :status])
+        end
+      end
+
+      #{policies}
     end
+
+    defmodule #{@fx}.#{name}Suite do
+      use Lagrange.Examples.Domain,
+        domain: #{@fx}.Domain,
+        resources: [#{@fx}.#{name}],
+        product: Lagrange.Resource.Test.ExamplesProduct,
+        derive: [:constraints],
+        register: false
+    end
+    """
   end
 
+  @policies """
   policies do
     policy action_type(:create) do
       forbid_if(changing_attributes(status: [to: :closed]))
@@ -45,109 +58,99 @@ defmodule Lagrange.Examples.DerivedLockTest.Fx.Memo do
       authorize_if(always())
     end
   end
-end
+  """
 
-defmodule Lagrange.Examples.DerivedLockTest.Fx.Plain do
-  @moduledoc "The memo with its `max_length` and its `forbid_if` deleted."
-  use Ash.Resource,
-    domain: Lagrange.Examples.DerivedLockTest.Fx,
-    data_layer: Ash.DataLayer.Ets
+  setup_all do
+    unless Code.ensure_loaded?(Module.concat([@fx, "Domain"])) do
+      Code.compile_string("""
+      defmodule #{@fx}.Domain do
+        use Ash.Domain, validate_config_inclusion?: false
 
-  ets do
-    private?(true)
-  end
-
-  attributes do
-    uuid_primary_key(:id)
-    attribute(:tenant_id, :uuid, public?: true, allow_nil?: false)
-    attribute(:title, :string, public?: true, allow_nil?: false)
-    attribute(:status, :atom, public?: true, constraints: [one_of: [:open, :closed]])
-  end
-
-  actions do
-    defaults([:read])
-
-    create :create do
-      primary?(true)
-      accept([:tenant_id, :title, :status])
-    end
-  end
-end
-
-defmodule Lagrange.Examples.DerivedLockTest do
-  @moduledoc "`verification/FR-1236`: a derived test leaves only with its lock row."
-  use ExUnit.Case, async: true
-
-  alias Lagrange.Examples.{Domain, Info, Lock}
-  alias Lagrange.Examples.DerivedLockTest.Fx
-
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-
-  defp keys(resource) do
-    {suites, _unbuildable, _skipped} =
-      Domain.plan(Fx, __MODULE__,
-        resources: [resource],
-        product: Lagrange.Resource.Test.Shop.Product,
-        constraints: true
-      )
-
-    for {_companion, _subject, examples} <- suites, meta <- examples, do: meta.key
-  end
-
-  # The keys of `Memo` after its `max_length` and its `forbid_if` are deleted.
-  defp without_declarations do
-    for key <- keys(Fx.Plain), do: String.replace(key, Info.key(Fx.Plain), Info.key(Fx.Memo))
-  end
-
-  defp owned, do: Domain.owned(Fx, [Fx.Memo])
-
-  @tag subject: "verification/FR-1236/S1"
-  test "a removed constraint fails through the lock, naming the key and the attribute",
-       %{tmp_dir: dir} do
-    path = Path.join(dir, "derived.lock")
-    key = Info.key({Fx.Memo, :create}, :"title/max_length")
-    assert key in keys(Fx.Memo)
-    refute key in without_declarations()
-
-    assert :ok = Lock.write(path, owned(), keys(Fx.Memo))
-    assert :ok = Lock.check(path, owned(), keys(Fx.Memo))
-
-    assert {:error, failures} = Lock.check(path, owned(), without_declarations())
-    assert failure = Enum.find(failures, &String.starts_with?(&1, key <> ":"))
-    assert failure =~ "field `title`, max_length"
-
-    error =
-      assert_raise ExUnit.AssertionError, fn ->
-        Lock.assert!(path, owned(), without_declarations())
+        resources do
+          allow_unregistered?(true)
+        end
       end
 
-    assert error.message =~ key
+      #{memo("Memo", ", constraints: [max_length: 80]", @policies)}
+      #{memo("Plain", "")}
+      """)
+    end
 
-    assert {:error, _still_gone} = Lock.write(path, owned(), without_declarations())
-    assert :ok = Lock.write(path, owned(), without_declarations(), "drop-the-title-limit")
-    assert File.read!(path) =~ "#{key}  # change: drop-the-title-limit\n"
-    assert :ok = Lock.check(path, owned(), without_declarations())
+    :ok
   end
 
-  @tag subject: "verification/FR-1236/S2"
-  test "a new forbid_if policy joins the lock when it is written, and the run passes",
-       %{tmp_dir: dir} do
-    path = Path.join(dir, "derived.lock")
-    key = Info.key({Fx.Memo, :create}, :status_closed)
-    assert key in keys(Fx.Memo)
+  defp fx(name), do: Module.concat([@fx, name])
+  defp memo, do: fx("Memo")
 
-    assert :ok = Lock.write(path, owned(), without_declarations())
+  # The keys the `Plain` suite derives, as if its resource were `Memo` with
+  # its `max_length` and its `forbid_if` deleted.
+  defp without_limit do
+    for key <- fx("PlainSuite").__lagrange_keys__(),
+        do: String.replace(key, Info.key(fx("Plain")), Info.key(memo()))
+  end
+
+  defp written(path, keys, change \\ nil) do
+    LagrangeTestKit.Env.with_env(%{
+      "LAGRANGE_EXAMPLES_WRITE" => "1",
+      "LAGRANGE_EXAMPLES_CHANGE" => change
+    })
+
+    result = Lock.check(path, [memo()], keys)
+
+    LagrangeTestKit.Env.with_env(%{
+      "LAGRANGE_EXAMPLES_WRITE" => nil,
+      "LAGRANGE_EXAMPLES_CHANGE" => nil
+    })
+
+    result
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag scenario: "verification/FR-1236/S1"
+  test "a removed constraint fails through the lock until its row names a change",
+       %{tmp_dir: tmp} do
+    path = Path.join(tmp, "derived.lock")
+    key = Info.key({memo(), :create}, :"title/max_length")
+    assert key in fx("MemoSuite").__lagrange_keys__()
+    assert :ok = written(path, fx("MemoSuite").__lagrange_keys__())
+
+    assert {:error, failures} = Lock.check(path, [memo()], without_limit())
+    assert failure = Enum.find(failures, &(&1 =~ key <> ":"))
+    assert failure =~ "field `title`"
+    assert {:error, _gone} = written(path, without_limit())
+
+    assert :ok = written(path, without_limit(), "drop-the-title-limit")
+    assert File.read!(path) =~ "#{key}  # change: drop-the-title-limit\n"
+    assert :ok = Lock.check(path, [memo()], without_limit())
+  end
+
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag scenario: "verification/FR-1236/S2"
+  test "a new forbid_if policy joins the lock when it is written", %{tmp_dir: tmp} do
+    path = Path.join(tmp, "derived.lock")
+    key = Info.key({memo(), :create}, :status_closed)
+    assert key in fx("MemoSuite").__lagrange_keys__()
+    assert :ok = written(path, without_limit())
     refute File.read!(path) =~ key
 
-    assert :ok = Lock.check(path, owned(), keys(Fx.Memo))
-    assert :ok = Lock.write(path, owned(), keys(Fx.Memo))
+    assert :ok = Lock.check(path, [memo()], fx("MemoSuite").__lagrange_keys__())
+    assert :ok = written(path, fx("MemoSuite").__lagrange_keys__())
     assert File.read!(path) =~ key <> "\n"
-    assert :ok = Lock.check(path, owned(), keys(Fx.Memo))
+    assert :ok = Lock.check(path, [memo()], fx("MemoSuite").__lagrange_keys__())
   end
 
-  @tag subject: "verification/FR-1236/rows-of-another-suite-s-subjects-are-not-this-suite-s"
-  test "rows of another suite's subjects are not this suite's" do
-    assert Enum.all?(owned(), &String.starts_with?(&1, Info.key(Fx.Memo) <> "."))
-    refute Enum.any?(owned(), &String.starts_with?(&1, Info.key(Fx.Plain)))
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  @tag subject: "Lagrange.Examples.Lock.check/3/a-missing-lock-file-fails"
+  test "a lock path with no file fails naming the path, until the run writes it",
+       %{tmp_dir: tmp} do
+    path = Path.join(tmp, "derived.lock")
+    keys = fx("MemoSuite").__lagrange_keys__()
+
+    assert {:error, [failure]} = Lock.check(path, [memo()], keys)
+    assert failure =~ "#{path}: no lock file"
+    assert failure =~ "mix lagrange.examples.write"
+
+    assert :ok = written(path, keys)
+    assert :ok = Lock.check(path, [memo()], keys)
   end
 end

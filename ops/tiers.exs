@@ -117,6 +117,13 @@ defmodule Ops.Tiers do
         lane: {:live, ["packages/lagrange_payments"]}
       ],
       [
+        tag: :tochka,
+        needs: "Tochka Bank's public sandbox, reached over the network",
+        turned_on: "`mix test.live`",
+        runs_in: "`mix test.live` on request",
+        lane: {:live, ["packages/lagrange_payments"]}
+      ],
+      [
         tag: :benchmark,
         runs_in: "`mix test.live` on request",
         lane:

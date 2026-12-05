@@ -57,6 +57,8 @@ defmodule Ops.Gates.DepsOwnTest do
     lock(root, "3.14.3")
     File.ln_s!(Path.join(other, "deps"), Path.join(root, "deps"))
 
+    assert [_] = Gatehouse.DepsOwn.findings(root, shadow: true)
+
     {deps_own, results} = precommit(root)
 
     assert %Result{status: :failed, message: message} = deps_own

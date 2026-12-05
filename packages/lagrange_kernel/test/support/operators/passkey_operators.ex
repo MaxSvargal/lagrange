@@ -46,14 +46,11 @@ defmodule Lagrange.Platform.TestSupport.PasskeyOperators do
 
   @doc "Enrolls with a password and TOTP, spending the previous step's code."
   def enroll(operator, token) do
-    operator
-    |> Ash.Changeset.for_update(:enroll, %{
+    Lagrange.Platform.TestSupport.AdminOperators.enroll_spending_previous_step(operator, %{
       token: token,
       password: @password,
-      totp_secret: secret_for(operator.email),
-      totp_code: code(operator.email, -1)
+      totp_secret: secret_for(operator.email)
     })
-    |> Ash.update()
   end
 
   @doc "An operator enrolled with a password and TOTP. Needs the flag on."

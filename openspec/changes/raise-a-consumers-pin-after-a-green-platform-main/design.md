@@ -116,6 +116,13 @@ dependency and tick, through the same URL rewrite as `deps.get`.
 Rejected: raising to Lagrange `main`. `main` may be red until the host
 proves it, and standing permission 4 says loops take `green` only.
 
+The mirror is the dependency's internal mirror the estate names (on the
+dev server `/srv/git`, remote `dev1`), decided by the owner on 2026-12-02;
+a pin URL on a public host such as GitHub is moved to it by the raise
+(`platform/FR-317/S7`). Rejected: reading the target from the pin URL's
+host. GitHub `main` lagged the internal mirror by 323 commits on
+2026-12-02, so no target moved and landed fixes stayed undelivered.
+
 ### D5. One red raise, one item; the same target is not retried
 
 A red raise keeps one inbox item keyed `pin-raise:DEP`, rewritten with the
@@ -195,6 +202,9 @@ view; this is the host's, in the status the orchestrator already reads.
    loops and tags alike, and the raise lane's precommit in each consumer is
    the per-product half of the canary. Needs an SCR to that change's task
    2.1 at approval.
+   Answered by the orchestrator on the owner's behalf under standing
+   grant 13, 2026-12-03: (a); `pin-products-to-a-stable-release-tag`
+   SCR-002 carries it to that change's task 2.1.
 2. The raise mode's name. The brief named the modes `auto` and `manual`;
    the estate draft names them `:after_green_main` and `:manual`
    (`deployment/FR-491`). This change reads the estate's names and

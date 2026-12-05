@@ -21,12 +21,12 @@ The check of `testing/FR-928/S3` SHALL run as two `async: true` test modules of 
 
 ### Requirement: `testing/FR-1338` - the one-compile race check keeps its runs across async modules
 
-The check of `testing/FR-1229/S3` SHALL keep at least 20 stale-protocol runs of eight shards each, split over `async: true` test modules of at most five runs each, each on the fixture project in its own temporary directory. Every run SHALL assert what a run of the base asserted: the lane run returns `:ok`, the shard output holds no `File.Error` and no `Error loading module`, and every consolidated protocol keeps the time the first shard to start gave it. The broken-directory check of `testing/FR-1229/S4` SHALL keep its own test.
+The check of `testing/FR-1229/S3` SHALL keep at least 20 stale-protocol runs of eight shards each, split over `async: true` test modules of at most five runs each, each on the fixture project in its own temporary directory. One module of five runs SHALL run in every gate that selects it; the other modules SHALL carry the `:repeat` tier tag, which `mix test.affected` and `prepush` hold back and `mix test.tiers` runs. Every run SHALL assert what a run of the base asserted: the lane run returns `:ok`, the shard output holds no `File.Error` and no `Error loading module`, and every consolidated protocol keeps the time the first shard to start gave it. The broken-directory check of `testing/FR-1229/S4` SHALL keep its own test.
 
 #### Scenario: the runs add up to the base's {#testing/FR-1338/S1}
 - **GIVEN** the split modules of the gatehouse tree
 - **WHEN** an ops test reads their run counts
-- **THEN** they sum to at least 20, no module holds more than five, and each module is `async: true`
+- **THEN** they sum to at least 20, no module holds more than five, each module is `async: true`, and exactly one module has no `:repeat` tag
 
 #### Scenario: runs side by side keep their output apart {#testing/FR-1338/S2}
 - **GIVEN** two lane runs of the split check started at once from two `Task`s of one node, each on its own fixture root and each naming its shards with a prefix of its own

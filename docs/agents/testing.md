@@ -22,8 +22,8 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | about to commit | nothing: the commit runs `precommit` on the staged tree; `mix precommit` is an optional dry run | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | rerunning a diff selection on the same tree | `mix gatehouse.affected --since-base --unpassed` | only the selected files with no recorded pass or whole-file skip; `--explain` names each dropped one |
-| about to push to `main` | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
-| after changing `ops/engine_ports.exs` or `Gatehouse.Tests.Closure` | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
+| about to push to `main` (the train, the loop or the orchestrator; never a lane or an agent, `gates.md`) | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
+| after changing `ops/engine_ports.exs` or `Gatehouse.Tests.Closure` (the orchestrator; a lane names it in its hand-back) | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 
 Do not run all tests while you iterate: run your own; the git hooks run the
@@ -71,6 +71,7 @@ repository's `ops/tiers.exs`.
 | `:topology_container` | a Docker daemon; the loop_host Molecule scenario with the loop's topology checks | `LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers` | the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
+| `:tochka` | Tochka Bank's public sandbox, reached over the network | `mix test.live` | `mix test.live` on request |
 | `:gateway_wire` | the network, the first time a ref in `ops/baselines/gateway_wire.tsv` is built | `LAGRANGE_GATEWAY_WIRE=1` | `prepush` tier lanes; a plain `mix test` and `mix test.affected` hold it back |
 
 A flipping test takes `@tag quarantine: {"owner", ~D[2026-10-20]}`; `precommit`

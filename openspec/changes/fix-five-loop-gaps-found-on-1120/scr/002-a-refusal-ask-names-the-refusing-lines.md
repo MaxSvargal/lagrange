@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-606 quotes the hook's compile output, not its refusal
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; the ask quotes the last lines of the hook's output with the compile lines left out, so it names the step that refused.
 
@@ -31,6 +31,6 @@ The runner quotes the last eight lines of the hook's output with the compile lin
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; the ask quotes the last lines of the hook's output with the compile lines left out, and the spec text of `coding-loop/FR-606` changes by the patch `lgasks-1203-fix-five-loop-gaps-found-on-1120.patch`. Reason: the person reading the ask sees the step that refused instead of compile noise.

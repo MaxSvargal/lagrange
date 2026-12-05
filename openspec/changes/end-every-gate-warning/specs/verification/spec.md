@@ -50,7 +50,9 @@ step's text SHALL end with that change and date. In `prepush` and
 nor archived; the failure SHALL name the step and the reason. In
 `precommit` a warned step SHALL stay `warned`, and so SHALL a step keyed
 on the actor (`testing/FR-1343`) in every gate, whose warning is a
-non-agent's report. `mix gatehouse.brief
+non-agent's report, and a step declaring `warns: :report`, whose
+requirement makes its warning a standing report (`deps.audit`,
+`testing/FR-297`). `mix gatehouse.brief
 --gates` SHALL print each step's `warns:`.
 
 #### Scenario: before the date {#verification/FR-1176/S1}
@@ -78,7 +80,7 @@ non-agent's report. `mix gatehouse.brief
 - **WHEN** a `prepush` run runs it
 - **THEN** the step ends `failed` naming `pay-x`
 
-#### Scenario: a step keyed on the actor {#verification/FR-1176/S6}
-- **GIVEN** a fixture step with `actor: true` that returns `{:warned, "x"}` with no `warns:`, and the date 2026-12-02
+#### Scenario: a step keyed on the actor or a standing report {#verification/FR-1176/S6}
+- **GIVEN** a fixture step with `actor: true` that returns `{:warned, "x"}` with no `warns:`, a fixture step with `warns: :report` that returns the same, and the date 2026-12-02
 - **WHEN** a `prepush` or `openspec.check` run of the fixture runs it
-- **THEN** the step ends `warned` and the run passes, and the same step without `actor: true` ends `failed`
+- **THEN** each step ends `warned` and the run passes, the same step without `actor: true` ends `failed`, and `deps.audit` declares `warns: :report`

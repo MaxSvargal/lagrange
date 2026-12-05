@@ -33,6 +33,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
     ran = Path.join(root, "ran")
     marker = Path.join(root, "marker")
     loop_state? = Keyword.get(opts, :loop_state, false)
+    deps_own? = Keyword.get(opts, :deps_own, false)
     vm = Path.join(root, "vm.pid")
     File.mkdir_p!(project)
     git!(project, ["init", "-q", "-b", "main"])
@@ -71,7 +72,9 @@ defmodule Gatehouse.Tests.CommitGateFixture do
                 else: :ok
             end
           }
-        ] ++ #{if loop_state?, do: mark(marker), else: "[]"}
+        ] ++
+          #{if deps_own?, do: "[%Gatehouse.Step{name: \"deps_own\", fix: {:edit, \"deps\"}, run: fn _argv -> Gatehouse.DepsOwn.main(File.cwd!()) end}]", else: "[]"} ++
+          #{if loop_state?, do: mark(marker), else: "[]"}
       end
 
       def steps(_gate), do: []

@@ -1,183 +1,111 @@
 defmodule Mix.Tasks.LagrangeTestKit.HandLines do
   use Boundary, classify_to: LagrangeTestKit
 
-  @shortdoc "Counts hand-written test lines per resource against hand_lines.ceiling"
-
+  @shortdoc "Checks or writes the hand-written test lines per resource"
   @moduledoc """
-  The lines of the hand-written test files that name each resource of the
-  project's `ash_domains`, held to the rows of a keyed `hand_lines.ceiling`
-  (`testing/FR-1263`). A file names a resource when it mentions its module,
-  its last segment in backticks, or one of its code interface functions on
-  the module that defines it. A file naming several resources counts for
-  each; a file naming none counts for `(none)`; a file that `use`s a
-  derived suite (`Lagrange.Examples.*`) counts for none.
+  Counts the hand-written test lines that name each resource of the
+  product's domains and the `custom` escapes of each inventory declaration
+  (`testing/FR-1263`, `testing/FR-1272`, `LagrangeTestKit.HandLines`) and
+  checks them against `hand_lines.ceiling`, failing naming each whose count
+  rose above its row. A row whose line ends in `# change: <why>` takes its
+  count instead. `--write` lowers rows and adds new ones; it never raises a
+  row.
 
-      mix lagrange_test_kit.hand_lines [--domain MyApp.Billing ...]
-        [--tests test ...] [--ceiling hand_lines.ceiling] [--write]
+      mix lagrange_test_kit.hand_lines
+      mix lagrange_test_kit.hand_lines --write
 
-  With the ceiling present, a count above its row, or a resource with no
-  row, fails. `--write` lowers rows, adds rows for new resources and drops
-  rows of resources that are gone; it never raises a row.
+  `--domains A,B` (or `--domain A` once per domain) names the domains
+  (default: every Ash domain of the app), `--file` or `--ceiling` the ceiling
+  (default `hand_lines.ceiling`) and `--tests` the glob of test files, or a
+  directory whose `.ex` and `.exs` files count, once per glob or directory
+  (default `test/**/*_test.exs`). Each resource and `(none)` has a row, `0`
+  where no file counts toward it.
   """
+  @moduledoc tier: :public
+
   use Mix.Task
 
-  @requirements ["app.config"]
+  alias LagrangeTestKit.HandLines
 
-  @none "(none)"
-  @derived ~r/^\s*use\s+Lagrange\.Examples\./m
-
-  @impl Mix.Task
+  @doc "Checks the counts against the ceiling, or writes it with `--write`."
+  @impl true
   def run(args) do
     {opts, _rest} =
       OptionParser.parse!(args,
-        strict: [domain: :keep, tests: :keep, ceiling: :string, write: :boolean]
+        strict: [
+          write: :boolean,
+          domains: :string,
+          domain: :keep,
+          file: :string,
+          ceiling: :string,
+          tests: :keep
+        ]
       )
 
-    apps = Mix.Project.apps_paths() || %{Mix.Project.config()[:app] => "."}
-    ceiling = opts[:ceiling] || "hand_lines.ceiling"
+    Mix.Task.run("compile")
+    resources = Enum.flat_map(domains(opts), &Ash.Domain.Info.resources/1)
+    tests = Enum.flat_map(test_globs(opts), &Path.wildcard/1)
+    zeros = Map.new(["(none)" | Enum.map(resources, &inspect/1)], &{&1, 0})
+    lines = HandLines.count(resources, for(path <- tests, do: {path, File.read!(path)}))
+    kits = LagrangeTestKit.Kit.all()
+    entries = Enum.map(resources, &Mix.Tasks.LagrangeTestKit.Inventory.entry(&1, kits))
+    counts = zeros |> Map.merge(lines) |> Map.merge(HandLines.escapes(entries))
+    file = opts[:file] || opts[:ceiling] || "hand_lines.ceiling"
+    ceiling = if File.regular?(file), do: File.read!(file), else: ""
 
-    resources =
-      opts
-      |> Keyword.get_values(:domain)
-      |> Enum.map(&Module.concat([&1]))
-      |> domains(apps)
-      |> Enum.flat_map(&needles/1)
-
-    counts = count(files(Keyword.get_values(opts, :tests), apps), resources)
-    rows = read(ceiling)
-
-    cond do
-      opts[:write] ->
-        File.write!(ceiling, render(lowered(rows, counts)))
-        Mix.shell().info("hand_lines: wrote #{map_size(counts)} rows to #{ceiling}")
-
-      rows == nil ->
-        Mix.shell().info("hand_lines: no #{ceiling}; counts:\n" <> table(counts))
-
-      true ->
-        check!(counts, rows, ceiling)
-    end
+    if opts[:write],
+      do: write(file, counts, ceiling),
+      else: check(file, counts, ceiling)
 
     :ok
   end
 
-  defp domains([], apps) do
-    apps
-    |> Map.keys()
-    |> Enum.sort()
-    |> Enum.flat_map(fn app ->
-      _loaded = Application.load(app)
-      LagrangeTestKit.Config.get_env(app, :ash_domains, [])
-    end)
-    |> Enum.uniq()
-  end
+  defp domains(opts) do
+    case {opts[:domains], Keyword.get_values(opts, :domain)} do
+      {nil, []} ->
+        app = Mix.Project.config()[:app]
+        Application.load(app)
+        {:ok, modules} = :application.get_key(app, :modules)
+        Enum.filter(modules, &Spark.Dsl.is?(&1, Ash.Domain))
 
-  defp domains(named, _apps), do: named
-
-  defp needles(domain) do
-    for reference <- Ash.Domain.Info.resource_references(domain) do
-      resource = reference.resource
-      name = inspect(resource)
-      last = resource |> Module.split() |> List.last()
-
-      functions =
-        for {module, interface} <-
-              Enum.map(reference.definitions, &{domain, &1}) ++
-                Enum.map(Ash.Resource.Info.interfaces(resource), &{resource, &1}),
-            match?(%Ash.Resource.Interface{}, interface),
-            alias <- [inspect(module), module |> Module.split() |> List.last()],
-            uniq: true,
-            do: "#{alias}.#{interface.name}"
-
-      {name, [name, "`#{last}`" | functions]}
+      {names, named} ->
+        (String.split(names || "", ",", trim: true) ++ named)
+        |> Enum.map(&Module.concat([&1]))
     end
   end
 
-  defp files([], apps) do
-    apps
-    |> Map.values()
-    |> Enum.flat_map(&Path.wildcard(Path.join(&1, "test/**/*.{ex,exs}")))
-  end
+  defp test_globs(opts) do
+    case Keyword.get_values(opts, :tests) do
+      [] ->
+        ["test/**/*_test.exs"]
 
-  defp files(dirs, _apps), do: Enum.flat_map(dirs, &Path.wildcard(Path.join(&1, "**/*.{ex,exs}")))
-
-  defp count(files, resources) do
-    zero = Map.new([{@none, 0} | Enum.map(resources, &{elem(&1, 0), 0})])
-    patterns = Enum.map(resources, fn {key, needles} -> {key, pattern(needles)} end)
-
-    files
-    |> Enum.map(&File.read!/1)
-    |> Enum.reject(&Regex.match?(@derived, &1))
-    |> Enum.reduce(zero, fn source, acc ->
-      lines = lines(source)
-
-      case for({key, pattern} <- patterns, Regex.match?(pattern, source), do: key) do
-        [] -> Map.update!(acc, @none, &(&1 + lines))
-        keys -> Enum.reduce(keys, acc, &Map.update!(&2, &1, fn n -> n + lines end))
-      end
-    end)
-  end
-
-  defp pattern(needles) do
-    alternatives = Enum.map_join(needles, "|", &Regex.escape/1)
-    Regex.compile!("(?<![A-Za-z0-9_.])(?:#{alternatives})(?![A-Za-z0-9_])")
-  end
-
-  defp lines(""), do: 0
-  defp lines(source), do: source |> String.trim_trailing("\n") |> String.split("\n") |> length()
-
-  defp read(path) do
-    case File.read(path) do
-      {:ok, text} ->
-        for line <- String.split(text, "\n"),
-            line = String.trim(line),
-            line != "" and not String.starts_with?(line, "#"),
-            [key, value | _] = String.split(line),
-            into: %{},
-            do: {key, {String.to_integer(value), line}}
-
-      {:error, :enoent} ->
-        nil
+      given ->
+        for glob <- given,
+            do: if(File.dir?(glob), do: Path.join(glob, "**/*.{ex,exs}"), else: glob)
     end
   end
 
-  defp lowered(rows, counts) do
-    Map.new(counts, fn {key, count} ->
-      case (rows || %{})[key] do
-        {row, line} when row <= count -> {key, line}
-        _lower_or_new -> {key, "#{key} #{count}"}
-      end
-    end)
+  defp write(file, counts, ceiling) do
+    File.write!(file, HandLines.write(counts, ceiling))
+    Mix.shell().info("#{file}: #{map_size(counts)} rows")
   end
 
-  defp render(lines) do
-    "# Hand-written test lines per resource (testing/FR-1263); only falls.\n" <>
-      (lines |> Enum.sort() |> Enum.map_join("", fn {_key, line} -> line <> "\n" end))
-  end
+  defp check(file, counts, ceiling) do
+    case HandLines.over(counts, ceiling) do
+      [] ->
+        raised = HandLines.raised(counts, ceiling)
+        if raised != ceiling and ceiling != "", do: File.write!(file, raised)
+        Mix.shell().info("#{file}: every declaration within its row")
 
-  defp check!(counts, rows, ceiling) do
-    over =
-      for {key, count} <- Enum.sort(counts),
-          problem = problem(key, count, rows[key]),
-          do: "  #{key} #{count}: #{problem}"
+      over ->
+        Mix.raise(
+          Enum.map_join(over, "\n", fn {key, count, row} ->
+            [_key, limit | _rest] = String.split(row)
 
-    if over != [] do
-      Mix.raise(
-        "hand_lines: hand-written test lines rose above #{ceiling}:\n" <>
-          Enum.join(over, "\n") <>
-          "\nFix: let a derived suite cover the case and delete the hand-written test, " <>
-          "or raise the row with a `# change: <id>` tail naming the change that decided it"
-      )
+            "#{key} #{count}: above the row #{limit} (`#{row}` in #{file}); replace hand-written tests " <>
+              "with derived examples, or end the row with `# change: <why>`"
+          end)
+        )
     end
-
-    Mix.shell().info("hand_lines: within #{ceiling}:\n" <> table(counts))
   end
-
-  defp problem(_key, 0, nil), do: nil
-  defp problem(_key, _count, nil), do: "no row; run with --write"
-  defp problem(_key, count, {row, _line}) when count > row, do: "above the row #{row}"
-  defp problem(_key, _count, _row), do: nil
-
-  defp table(counts),
-    do: counts |> Enum.sort() |> Enum.map_join("\n", fn {key, n} -> "  #{key} #{n}" end)
 end

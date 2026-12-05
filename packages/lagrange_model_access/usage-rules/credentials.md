@@ -21,13 +21,13 @@ tenant_ref = Lagrange.Scope.tenant_id(scope)
 ```
 
 - Always pass `scope:`. `tenant_ref` must equal the scope's tenant id or the
-  write is forbidden.
+  write is forbidden. (advisory: the write policy refuses a mismatched scope at run time)
 - One active credential per tenant and provider. Rotate an active one in
   place; to replace a retired one, register a new one.
 - `revoke_credential` (deliberate) and `expire_credential` (the provider
   ended it) are terminal. Never destroy a credential row, also not when a
   tenant is offboarded: the row is the evidence while the key still works at
-  the provider.
+  the provider. (advisory: the destroy action is absent, a raw delete is not scanned)
 - `funding_source` is who supplied the key (`:platform` or `:tenant`), not
   what funded a run. Do not use it as a run's funding.
 
@@ -35,8 +35,8 @@ tenant_ref = Lagrange.Scope.tenant_id(scope)
 
 - `secret` is encrypted at rest and `sensitive?`, so a loaded record prints
   redacted. A changeset in flight does not: never `inspect/1` or log a
-  credential changeset or its `params`.
-- Never pass a secret on a command line or through `Application` config.
+  credential changeset or its `params`. (advisory: logging a changeset is not scanned)
+- Never pass a secret on a command line or through `Application` config. (advisory: a command line or config value is not scanned)
 
 ## Report a problem, not a failure
 
@@ -50,7 +50,7 @@ end
 ```
 
 - A revoked or expired key is a credential problem naming the provider,
-  shown to the person who can fix it. Never fail the run over it.
+  shown to the person who can fix it. Never fail the run over it. (advisory: a run that fails over a credential is not scanned)
 - `CredentialProblem` carries no secret and no id; it is safe to show.
 - `funding_credentials/3` reads only active keys; `any_status_credentials/3`
   reads retired ones too.
@@ -80,4 +80,4 @@ host's ChatGPT sign-in, never on an API key.
   child's home and writes a refreshed copy back beside it, so its directory
   must be writable by the service.
 - One sign-in per host. A refresh on one host invalidates the refresh token
-  another host holds, so never copy one `auth.json` to two hosts.
+  another host holds, so never copy one `auth.json` to two hosts. (advisory: a copied auth.json is on a host, not in the tree)

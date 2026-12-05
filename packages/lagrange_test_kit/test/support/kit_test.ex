@@ -174,3 +174,46 @@ defmodule KitTest.Jottings do
     end
   end
 end
+
+defmodule KitTest.Memo do
+  @moduledoc false
+  # Uses only `KitTest.Unkitted`, which no kit covers (`testing/FR-1641`);
+  # `domain: nil`, so both `KitTest.Desk` and `KitTest.Memos` list it.
+  use Ash.Resource,
+    domain: nil,
+    data_layer: Ash.DataLayer.Ets,
+    extensions: [KitTest.Unkitted],
+    validate_domain_inclusion?: false
+
+  ets do
+    private?(true)
+  end
+
+  attributes do
+    uuid_primary_key(:id)
+    attribute(:text, :string, public?: true)
+  end
+
+  actions do
+    defaults([:read])
+  end
+end
+
+defmodule KitTest.Desk do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Entry)
+    resource(KitTest.Memo)
+  end
+end
+
+defmodule KitTest.Memos do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Memo)
+  end
+end

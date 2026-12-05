@@ -74,3 +74,13 @@
   either off). Set `hold_ms: 0` in the product's test config, or every
   cold-start test waits the hold. The product generates the `page_snapshots`
   table with `mix ash.codegen`.
+
+## The hosting kit's functions
+
+The kit ships in the package's `test_kit/` directory, compiled only in `:test`
+(`testing/FR-1567`).
+
+- `Lagrange.Hosting.Test.Generators`: `Generators.running_sandbox/1,2` provisions and starts a
+  sandbox for an environment and destroys it when the test exits, `Generators.slice/2` writes a
+  sandbox slice with a memory limit and points the test's slice configuration at it, and
+  `Generators.expire_release_retry/1` makes a holder's pending sandbox release due now. (check: kit_usage_rules)

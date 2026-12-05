@@ -56,7 +56,9 @@ final message. It is the only push a lane makes.
 - **Ids taken**: every requirement and scenario id you added, so the
   orchestrator can keep lanes' ranges apart.
 - **Gates**: each command you ran last and its result, on the head you
-  report. "Green" without the command is not a result.
+  report. "Green" without the command is not a result. A lane ends it with
+  `prepush=skipped`: lanes and agents never run a prepush, the train runs it.
+  (advisory: the hand-back text is read by the orchestrator; the prepush itself is refused by `Gatehouse.PrepushGrant`)
 - **Decisions**: each choice the specs left to you, one line, and the
   file where you recorded it (design, SCR, commit message, a lane
   note). A decision only in chat is lost.
@@ -73,7 +75,7 @@ final message. It is the only push a lane makes.
 Head: 3f2a9c1e0b7d4a6f8e2c1b0a9d8e7f6a5b4c3d2e on loop/add-a-host-profile/lane-1
 Tasks: 1.1 - host_profile_test.exs S1, S2 pass - Fault-injection: lib/host_profile.ex -- accept unknown keys / Caught-by: S1
 Ids taken: none
-Gates: task_commit --ticked ok (precommit on the staged tree); openspec validate --strict ok; mix gatehouse.openspec.ids 0 collisions
+Gates: task_commit --ticked ok (precommit on the staged tree); openspec validate --strict ok; mix gatehouse.openspec.ids 0 collisions; prepush=skipped
 Decisions: default root is the checkout's sibling _loop (design D1)
 Open questions: none
 Base findings: none

@@ -6,3 +6,19 @@ lagrange_sshd_effective:
   kbdinteractiveauthentication: "no"
   permitemptypasswords: "no"
   pubkeyauthentication: "yes"
+# People's accounts that may log in over ssh on top of the ones the roles manage (deployment/FR-2024).
+lagrange_ssh_extra_users: []
+# The AllowUsers of the hardening drop-in: the converge's own login, the loop owner, the loop operator, the agent
+# accounts and lagrange_ssh_extra_users, root never; empty, and no AllowUsers line, on a host that is no loop host
+# and names no extra user (deployment/FR-2024).
+lagrange_ssh_allow_users: >-
+  {{ (([ansible_user | default(lookup('ansible.builtin.env', 'USER'))]
+        + ([lagrange_loop_owner.name] if lagrange_loop_owner is defined else [])
+        + [lagrange_loop_operator | default('')]
+        + (lagrange_loop_claude_accounts | default([]) | selectattr('user', 'defined') | map(attribute='user') | list)
+        + lagrange_ssh_extra_users) | reject('in', ['', 'root']) | unique | list)
+     if lagrange_loop_owner is defined or lagrange_ssh_extra_users | length > 0 else [] }}
+# Where people's homes are: an account there holding an authorized key must be in AllowUsers (deployment/FR-2024).
+lagrange_ssh_home_root: /home
+# The operator's addresses the brute-force guard never bans, on top of loopback and the fleet's hosts (deployment/FR-2029).
+lagrange_ssh_guard_allow: []

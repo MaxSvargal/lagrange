@@ -10,9 +10,9 @@ Read, do not estimate: `status` (budget, pace, holds), `metrics --weeks 2`
 - `priority CHANGE N --by orchestrator --rev R`: what starts first; over pace
   only priority 1 and 2 start.
 - `tune KNOB VALUE --reason TEXT`: within bounds, after `tune --dry-run`.
-- `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`.
+- `pause`/`resume` of a loop or `--staging`; never `--budget`, `--scr`, `--rule`. (advisory: command choice of the orchestrator)
 - `stop --loop RUN [--release] [--hold CHANGE]` to end one loop's unit
-  without pausing the others; never stop a unit by hand.
+  without pausing the others; never stop a unit by hand. (advisory: command choice of the orchestrator)
 
 Lane mode: the same numbers, applied yourself (`references/playbooks.md`, "Pacing lanes").
 

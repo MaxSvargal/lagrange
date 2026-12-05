@@ -4,21 +4,23 @@ if Mix.env() == :test do
     A companion: `use Lagrange.Examples, for: {Resource, :action}` and one
     `example` per path, each registered as a test named and tagged by its
     subject key (`verification/FR-001`, `verification/FR-002`). `examples`
-    declares rows that differ only in data (`verification/FR-015`), and the
+    declares rows that differ only in data (`verification/FR-015`); a field
+    `draw(generator)` runs its row as a property (`verification/FR-1246`). The
     action's declarations add derived examples (`verification/FR-013`,
     `verification/FR-014`) and, on a verified action, a property over
     generated input (`verification/FR-016`). Its properties draw through
-    `inputs/1` and run through `exercise/1` (`verification/FR-008`). An
-    example on a flow may drive it with `steps` (`verification/FR-035`).
-    `product:` names the companion's product module (`verification/FR-1233`).
+    `inputs/1` and run through `exercise/1` (`verification/FR-008`). A
+    row's `scope: [actor: kind, tenant: state]` stands in place of its
+    `actor` (`testing/FR-1269`). An example on a flow may drive it with `steps` (`verification/FR-035`).
 
-    Other options pass to `ExUnit.Case`.
+    `product:` names the product module its tenants and actors come from
+    (`verification/FR-1233`). Other options pass to `ExUnit.Case`.
     """
 
     use Boundary, check: [in: false, out: false]
     @moduledoc tier: :extension
 
-    alias Lagrange.Examples.{Derive, Given, Info, Properties, Verifiers}
+    alias Lagrange.Examples.{Derive, Draw, Given, Info, Properties, Verifiers}
 
     @fields [
       :given,
@@ -32,7 +34,8 @@ if Mix.env() == :test do
       :at,
       :waited,
       :setup,
-      :steps
+      :steps,
+      :scope
     ]
     @literal [:actor, :outcome, :on]
 
@@ -40,22 +43,24 @@ if Mix.env() == :test do
       {subject, opts} = Keyword.pop!(opts, :for)
       {product, case_opts} = Keyword.pop(opts, :product)
       subject = expand_subject(subject, __CALLER__)
+      product = product && Macro.expand(product, __CALLER__)
+      Lagrange.Examples.Product.check!(product)
 
       quote do
         @before_compile Lagrange.Examples
         use ExUnit.Case, unquote(case_opts)
         import ExUnitProperties, only: [property: 1, property: 2, property: 3, check: 1, check: 2]
         import Lagrange.Examples, only: [example: 2, examples: 2, inputs: 1, exercise: 1]
+        import Lagrange.Examples.Draw, only: [decimal: 1]
 
         Module.register_attribute(__MODULE__, :lagrange_examples, accumulate: true)
         Module.register_attribute(__MODULE__, :lagrange_example_values, accumulate: true)
         @lagrange_examples_subject unquote(Macro.escape(subject))
         @lagrange_examples_line unquote(__CALLER__.line)
-
-        unquote(product_clause(product))
+        @lagrange_examples_product unquote(product)
 
         setup tags do
-          Lagrange.Examples.Product.sandbox(Lagrange.Examples.Product.impl(__MODULE__), tags)
+          Lagrange.Examples.Product.sandbox(@lagrange_examples_product, tags)
           :ok
         end
       end
@@ -63,7 +68,8 @@ if Mix.env() == :test do
 
     @doc "Declares one example of the companion's subject."
     defmacro example(name, do: block) when is_atom(name) do
-      register(name, fields(name, block, __CALLER__), __CALLER__.line, __CALLER__)
+      fields = fields(name, block, __CALLER__)
+      register(name, fields, Keyword.delete(fields, :outcome), __CALLER__.line, __CALLER__)
     end
 
     @doc """
@@ -95,17 +101,19 @@ if Mix.env() == :test do
               "example #{inspect(name)}: #{inspect(field)} is not one of #{inspect(@fields)}"
         end
 
-        register(name, fields, Keyword.get(meta, :line, __CALLER__.line), __CALLER__)
+        register(name, fields, row, Keyword.get(meta, :line, __CALLER__.line), __CALLER__)
       end)
     end
 
-    defp register(name, fields, line, caller) do
+    defp register(name, fields, row, line, caller) do
       if Keyword.has_key?(fields, :steps) and Keyword.has_key?(fields, :on) do
         raise CompileError,
           file: caller.file,
           line: line,
           description: "example #{inspect(name)}: steps and on are exclusive"
       end
+
+      {drawn, draws} = Draw.number(fields)
 
       meta = %{
         name: name,
@@ -120,7 +128,8 @@ if Mix.env() == :test do
         steps?: Keyword.has_key?(fields, :steps)
       }
 
-      values = {:%{}, [], fields}
+      meta = if draws == 0, do: meta, else: Map.put(meta, :row, row)
+      values = {:%{}, [], drawn}
 
       quote bind_quoted: [meta: Macro.escape(meta), values: Macro.escape(values)] do
         meta =
@@ -201,6 +210,9 @@ if Mix.env() == :test do
 
       quote do
         @doc false
+        def __lagrange_product__, do: @lagrange_examples_product
+
+        @doc false
         def __lagrange_examples__,
           do: %{
             subject: unquote(Macro.escape(subject)),
@@ -231,15 +243,6 @@ if Mix.env() == :test do
           def unquote(test_name)(context),
             do: Lagrange.Examples.Properties.declared(__MODULE__, context)
         end
-      end
-    end
-
-    defp product_clause(nil), do: nil
-
-    defp product_clause(product) do
-      quote do
-        @doc false
-        def __lagrange_product__, do: unquote(product)
       end
     end
 

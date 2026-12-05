@@ -28,6 +28,11 @@ longer breaches, appending a `hold_lifted` row that names the share read.
 - **WHEN** the breaker reads it with `park_min` 3
 - **THEN** no share is read and the stream is not held
 
+#### Scenario: harness parks at a share of 0.9 hold nothing {#coding-loop/FR-715/S4}
+- **GIVEN** stream `core` whose last ten runs are nine parks recorded with cause `harness` (a gate that named no step, a slot with no dependencies, a build race) and one converged run, an active `stream:core` hold placed at share 0.9, and the host's load per core under `load_per_core`
+- **WHEN** the breaker reads the window with `park_ceiling` 0.3 and the watch ticks
+- **THEN** no share is read, the hold is lifted with a `hold_lifted` row naming share 0.0, and the nine parks are counted only by the `host:<host>:harness` item of `coding-loop/FR-716`
+
 ### Requirement: `coding-loop/FR-716` - a park the agent did not cause reaches its owner, not a hold
 
 A park with cause `host` or `harness` SHALL open, or update, one steward

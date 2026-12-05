@@ -21,3 +21,7 @@ if config_env() == :test do
     meter: Lagrange.Platform.Ports.Meter,
     resources: [consumption: Lagrange.Metering.ConsumptionRecord]
 end
+
+# The hosting package's own suite data (`testing/FR-1636`).
+if config_env() == :test and Mix.Project.config()[:app] == :lagrange_hosting,
+  do: import_config("test.exs")

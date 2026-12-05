@@ -46,6 +46,12 @@ defmodule Lagrange.ModelAccess.Credential do
     policy always() do
       authorize_if(expr(tenant_ref == ^context(:tenant_id)))
     end
+
+    # An update also checks the stored row, not the one the caller hands over, so a row that is
+    # not stored is refused as another tenant's row is (`verification/FR-013`).
+    policy action_type(:update) do
+      authorize_if(Lagrange.ModelAccess.Credential.StoredInTenant)
+    end
   end
 
   state_machine do

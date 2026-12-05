@@ -67,17 +67,24 @@ A provider implements `LagrangePayments.Provider`: `id/0`, `name/0`,
   currency is refused before the bank. Test mode takes exactly 10 AMD and
   reports the order's own amount and currency; a ref carries its mode, so a
   started payment stays on the host it began on.
+- `tochka: [jwt:, customer_code:, merchant_id:, vat_type:, webhook_key:]`
+  (`TOCHKA_*`): rubles only, by card or SBP; the JWT `sandbox.jwt.token`
+  is Tochka's sandbox. With `vat_type` set, payments carry a receipt and
+  need the buyer's email (`LagrangePayments.Providers.Tochka.receipts?/0`). Its webhooks are JWTs checked against Tochka's
+  published key (`webhook_key` replaces it) and arrive only once the
+  merchant registers the URL with Tochka, so the sweep asks as well.
 - `providers`: ids in order (`PAYMENT_PROVIDERS`); unset, Stripe, YooKassa,
-  then AmeriaBank.
+  AmeriaBank, then Tochka.
 - `fake`: offers `LagrangePayments.Providers.Fake` while no real provider is
   configured.
-- `req_options`, `yookassa_req_options`, `ameriabank_req_options`: merged
+- `req_options`, `yookassa_req_options`, `ameriabank_req_options`,
+  `tochka_req_options`: merged
   into every request.
 - `trusted_proxies`: CIDRs whose forwarded address is believed.
 
 ## Confirming a started payment
 
-A provider whose `notifies?/0` is false (AmeriaBank, the fake) never tells
+A provider whose `notifies?/0` is false (AmeriaBank, Tochka, the fake) never tells
 the application of a payment: an installed application asks again through
 `<App>.Payments.reconfirm_due/0`, which `<App>.Payments.Sweep` runs every
 minute, for 25 hours after each payment started. Its return page reads

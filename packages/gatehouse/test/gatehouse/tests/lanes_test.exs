@@ -433,7 +433,7 @@ defmodule Gatehouse.Tests.LanesTest do
     end
 
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
-    test "a lane runs its suite without the run's keep-going, whatever env it is handed",
+    test "a lane runs its suite stopping at its first red, whatever env it is handed",
          %{root: root, tmp_dir: tmp} do
       out = Path.join(tmp, "keep_going")
 
@@ -446,7 +446,7 @@ defmodule Gatehouse.Tests.LanesTest do
                  compile: false
                )
 
-      assert File.read!(out) == "unset"
+      assert File.read!(out) == "0"
     end
 
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()

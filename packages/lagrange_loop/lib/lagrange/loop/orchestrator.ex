@@ -328,7 +328,7 @@ defmodule Lagrange.Loop.Orchestrator do
       part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
       part(
         "plan",
-        open_entries(root, "plan"),
+        Lagrange.Loop.PlanItems.brief_lines(root, opts[:now] || DateTime.utc_now()),
         nil,
         Lagrange.Loop.Window.brief_lines(opts[:person] || person())
       ),

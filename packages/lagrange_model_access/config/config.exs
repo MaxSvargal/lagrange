@@ -38,3 +38,7 @@ if config_env() == :test do
     api_key: nil,
     req_options: [plug: {Req.Test, LagrangeMedia.Providers.OpenAI}, retry: false]
 end
+
+# The model-access package's own suite data (`testing/FR-1636`).
+if config_env() == :test and Mix.Project.config()[:app] == :lagrange_model_access,
+  do: import_config("test.exs")

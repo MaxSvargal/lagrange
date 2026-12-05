@@ -287,6 +287,9 @@ defmodule Ops.Lanes do
   def held(root, tests), do: LagrangeTestKit.Lanes.held(root, tests)
 
   @impl true
+  def mounted(dir), do: LagrangeTestKit.Lanes.mounted_args(Path.join(@root, dir))
+
+  @impl true
   def held_tags do
     LagrangeTestKit.Lanes.tiers([]) |> Enum.map(&to_string(elem(&1, 0))) |> Enum.uniq()
   end

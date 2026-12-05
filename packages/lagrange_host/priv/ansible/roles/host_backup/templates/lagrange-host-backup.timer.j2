@@ -1,0 +1,11 @@
+# Written by the host_backup role (deployment/FR-2026); a hand edit is restored.
+[Unit]
+Description=The host's daily backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

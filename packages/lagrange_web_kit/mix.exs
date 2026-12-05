@@ -84,7 +84,7 @@ defmodule LagrangeWebKit.MixProject do
       {:gettext, "~> 1.0"},
       {:hammer, "~> 7.0"},
       {:jason, "~> 1.2"},
-      {:mdex, "~> 0.13"},
+      {:mdex, "~> 0.15"},
       {:telemetry_metrics, "~> 1.0"},
       {:tw_merge, "~> 0.1"},
       {:boundary, "~> 0.10", runtime: false},

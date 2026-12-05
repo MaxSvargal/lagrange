@@ -68,7 +68,7 @@ At each tick the watch SHALL treat a change whose every waiting run has kind `ha
 
 ### Requirement: `coding-loop/FR-796` - a seat run with no result line is run again here
 
-When a gate ran on a check seat and its output carries no step line and no summary line after the seat's start line, the check SHALL end `environment: :seat_output`, and the runner SHALL run the same check once on the local host before it judges the turn. Only a second red that names no step SHALL park as `harness`. An output that ends `Can't continue due to errors on dependencies` SHALL end `environment: :slot`.
+When a gate ran on a check seat and its output carries no step line and no summary line after the seat's start line, the check SHALL end `environment: :seat_output`, and the runner SHALL run the same check once on the local host before it judges the turn. Only a second red that names no step SHALL park as `harness`. An output that ends `Can't continue due to errors on dependencies` SHALL end `environment: :slot`. An output that carries the line `PostgreSQL connections are not enough for the run` SHALL end `environment: :db_connections`, read before the seat output rule, and the runner SHALL park it as that machine fault without a local rerun.
 
 #### Scenario: a seat output without result lines is run again {#coding-loop/FR-796/S1}
 - **GIVEN** a seat check whose output starts with `lane-gate: seat 1 of repo runs tree T`, ends with `Failed: 3 tests` and has no step or summary line, and a local check that names step `precommit`

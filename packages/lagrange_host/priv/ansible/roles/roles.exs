@@ -15,6 +15,7 @@
     {"objects", ~w(objects)},
     {"backups", ~w(backups)},
     {"mail", ~w(mail)},
+    {"host_backup", ~w(host_backup)},
     {"platform", ~w(platform)},
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
@@ -36,7 +37,8 @@
     {"confinement", "kernel_facilities"},
     {"confinement", "swap"},
     "loop_host",
-    "observe"
+    "observe",
+    "host_backup"
   ],
   vars: %{
     "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}",

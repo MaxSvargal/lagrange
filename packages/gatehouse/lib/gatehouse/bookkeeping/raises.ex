@@ -2,7 +2,9 @@ defmodule Gatehouse.Bookkeeping.Raises do
   @moduledoc """
   A raised limit is a decision someone can read (`verification/FR-1093`): a
   limit row whose value is higher than where HEAD left the base ends in
-  `# change: <id>`, and a raised row without that tail fails. A new row, a
+  `# change: <id>`, and a raised row without that tail fails. An access
+  matrix row turning from `refuse` to `allow` is a raise too
+  (`verification/FR-1234`). A new row, a
   new file, a debt file and a row whose value is not a number need no
   tail. A run with no base to diff against reads no raise. An access matrix
   row that turns from `refuse` to `allow` is raised (`verification/FR-1234`).
@@ -79,6 +81,8 @@ defmodule Gatehouse.Bookkeeping.Raises do
       _ -> []
     end
   end
+
+  defp above?(["refuse" | _], ["allow" | _]), do: true
 
   defp above?([old | _], [new | _]) do
     case {rank(old), rank(new)} do

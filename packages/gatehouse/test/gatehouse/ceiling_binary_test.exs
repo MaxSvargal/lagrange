@@ -6,7 +6,8 @@ defmodule Gatehouse.CeilingBinaryTest do
     pa = Enum.flat_map(:code.get_path(), &["-pa", to_string(&1)])
 
     System.cmd(System.find_executable("elixir"), pa ++ ["-e", code],
-      env: [{"GATEHOUSE_VM_CEILING", nil}, {"GATEHOUSE_HEAP_CAP", nil}],
+      env:
+        Gatehouse.Tests.ChildEnv.env([{"GATEHOUSE_VM_CEILING", nil}, {"GATEHOUSE_HEAP_CAP", nil}]),
       stderr_to_stdout: true
     )
   end

@@ -43,3 +43,6 @@ scenarios:
   - id: coding-loop/FR-626/S2
     test: test/lagrange/loop/watch_pin_raise_test.exs
     app: lagrange_loop
+  - id: platform/FR-317/S7
+    test: test/lagrange/loop/pin_raise_test.exs
+    app: lagrange_loop

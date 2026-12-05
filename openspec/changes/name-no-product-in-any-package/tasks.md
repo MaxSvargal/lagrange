@@ -1,6 +1,6 @@
 ## 1. The rule
 
-- [ ] 1.1 Write `gates/FR-1580/S1` to `S3` first in `ops/test/gates/product_names_test.exs` over a fixture tree; red today. Then add `product_words` to `.gatehouse.exs` and `ops/lib/gates/source_rules/product_names.ex` (design D1, D2, D3), registered beside `Ops.Gates.SourceRules.OldNames`. Verify the file passes. {tokens: 35000}
+- [ ] 1.1 Write `gates/FR-1585/S1` to `S3` first in `ops/test/gates/product_names_test.exs` over a fixture tree; red today. Then add `product_words` to `.gatehouse.exs` and `ops/lib/gates/source_rules/product_names.ex` (design D1, D2, D3), registered beside `Ops.Gates.SourceRules.OldNames`. Verify the file passes. {tokens: 35000}
   Fault-injection plan: ops/lib/gates/source_rules/product_names.ex -- the word match without word bounds: S1 fails on `Studious` in the fixture
   Oracle: a rule that never fails passes S2 and fails S1.
 

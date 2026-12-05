@@ -93,7 +93,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt)
+             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -250,7 +250,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
         "lagrange_health_units_script" => script,
         "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
-        "lagrange_health_accounts" => ["dev1", "dev2"]
+        "lagrange_health_accounts" => ["dev1", "dev2"],
+        "lagrange_agent_share_accounts" => ["dev1", "dev2"]
       },
       ["health.yml"],
       []
@@ -259,6 +260,10 @@ defmodule LagrangeHost.LoopHostHealthTest do
     assert File.stat!(script).mode |> Bitwise.band(0o111) != 0
     service = File.read!(Path.join(units, "lagrange-health.service"))
     assert service =~ "ExecStartPre=+#{script} /run/lagrange-health dev1 dev2\n"
+    access = Path.join(Path.dirname(script), "lagrange-agent-share-access")
+    assert File.stat!(access).mode |> Bitwise.band(0o111) != 0
+    assert service =~ "ExecStartPre=+#{access} lagrange-steward /home 180 dev1 dev2\n"
+    assert service =~ "health --units /run/lagrange-health --agent-share --disk"
     assert service =~ "exec mix lagrange.loop health --units /run/lagrange-health"
     assert service =~ "--slo'\n"
     assert service =~ "User=lagrange-steward\n"

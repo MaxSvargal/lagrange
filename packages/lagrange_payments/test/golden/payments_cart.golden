@@ -77,6 +77,16 @@ end
 
 if config_env() != :test do
   config :lagrange_payments,
+    tochka: [
+      jwt: System.get_env("TOCHKA_JWT"),
+      customer_code: System.get_env("TOCHKA_CUSTOMER_CODE"),
+      merchant_id: System.get_env("TOCHKA_MERCHANT_ID"),
+      vat_type: System.get_env("TOCHKA_VAT_TYPE")
+    ]
+end
+
+if config_env() != :test do
+  config :lagrange_payments,
     providers: System.get_env("PAYMENT_PROVIDERS"),
     fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
 end
@@ -109,6 +119,7 @@ end
 defmodule ShopFloor.Content do
   @moduledoc "What this application stores."
 
+  use Boundary, top_level?: true, exports: []
   use Ash.Domain, otp_app: :shop_floor
 
   resources do

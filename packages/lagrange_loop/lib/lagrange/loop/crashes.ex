@@ -4,7 +4,8 @@ defmodule Lagrange.Loop.Crashes do
   platform's own code or the host ended the run, `change` otherwise. A
   full disk is the host's: an `:enospc` reason, a `File.Error` holding it,
   or a message saying "no space left on device" in any case is `platform`,
-  and so is a `{:shutdown, 75}` exit, the host too busy to run a gate.
+  and so is a `{:shutdown, 75}` exit, the host too busy to run a gate, and
+  an error of the loop database (`Postgrex.Error`, `DBConnection`).
   A platform crash is started again on changed code or after a backoff, at
   most `@limit` times (`coding-loop/FR-325`), and past the limit the watch
   asks a person once (`coding-loop/FR-326`). `identity/0` is the code
@@ -15,7 +16,7 @@ defmodule Lagrange.Loop.Crashes do
   require Ash.Query
 
   alias Lagrange.Loop.Inbox
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.Store.{Event, Loop, LoopMove}
 
   @limit 3
   @first 10 * 60
@@ -37,26 +38,54 @@ defmodule Lagrange.Loop.Crashes do
   def class(:exit, {:shutdown, 75}, _stacktrace), do: "platform"
 
   def class(kind, reason, _stacktrace) when kind in [:error, :exit],
-    do: if(full_disk?(reason), do: "platform", else: "change")
+    do: if(host?(reason), do: "platform", else: "change")
 
   def class(_kind, _reason, _stacktrace), do: "change"
 
-  # A full disk (`:enospc`, a `File.Error` holding it, or a message saying
-  # so in any case) is the host's, not the change's.
-  defp full_disk?(:enospc), do: true
-  defp full_disk?({:enospc, _}), do: true
-  defp full_disk?(%{reason: :enospc}), do: true
-  defp full_disk?(text) when is_binary(text), do: text =~ ~r/no space left on device/i
+  @host [
+    ~r/no space left on device/i,
+    ~r/module (Lagrange|Gatehouse)\.[\w.]+ is not available/,
+    ~r/function (Lagrange|Gatehouse)\.[\w.]+\/\d+ is undefined/,
+    ~r/query_canceled|canceling statement due to statement timeout/,
+    ~r/\(Postgrex\.Error\)|DBConnection\.ConnectionError/,
+    ~r/idle cores of \d+, below the floor/
+  ]
 
-  defp full_disk?(%{__exception__: true} = exception),
-    do: full_disk?(Exception.message(exception))
+  defp host?(:enospc), do: true
+  defp host?({:enospc, _}), do: true
+  defp host?(%{reason: :enospc}), do: true
+  defp host?(text) when is_binary(text), do: Enum.any?(@host, &(text =~ &1))
 
-  defp full_disk?(_reason), do: false
+  defp host?(%File.Error{reason: :enoent, path: path}) when is_binary(path),
+    do: not File.dir?(Path.dirname(path))
 
-  @doc "The class of a loop unit that ended with systemd result `result` (`coding-loop/FR-273`)."
-  @spec unit_class(String.t() | nil) :: String.t() | nil
-  def unit_class(result) when result in ["oom-kill", "signal"], do: "platform"
-  def unit_class(_result), do: nil
+  defp host?(%{__exception__: true} = exception), do: host?(Exception.message(exception))
+  defp host?(_reason), do: false
+
+  @unit_host [
+    ~r/the seat sent no build/,
+    ~r/the seat's compile for \S+ exited/,
+    ~r/Can't continue due to errors on dependencies/,
+    ~r/could not compile dependency/,
+    ~r/waited \d+ s for (a seat|room)/,
+    ~r/idle cores of \d+, below the floor/,
+    ~r/module (Lagrange|Gatehouse)\.[\w.]+ is not available/,
+    ~r/no space left on device/i
+  ]
+
+  @doc """
+  The class of a loop unit that ended with systemd result `result` and the
+  journal `tail` (`coding-loop/FR-273`): `platform` when the host killed it
+  or its last lines show the build, the gate host or the disk ended it.
+  """
+  @spec unit_class(String.t() | nil, String.t() | nil) :: String.t() | nil
+  def unit_class(result, tail \\ nil)
+  def unit_class(result, _tail) when result in ["oom-kill", "signal"], do: "platform"
+
+  def unit_class(_result, tail) when is_binary(tail),
+    do: if(Enum.any?(@unit_host, &(tail =~ &1)), do: "platform")
+
+  def unit_class(_result, _tail), do: nil
 
   # A module of a Lagrange application; a module no application holds is one
   # only when it cannot be loaded and its name is a Lagrange one (code since
@@ -112,8 +141,8 @@ defmodule Lagrange.Loop.Crashes do
   """
   @spec stale() :: [module()]
   def stale do
-    mine = @apps |> Enum.flat_map(&(Application.spec(&1, :modules) || [])) |> MapSet.new()
-    :code.modified_modules() |> Enum.filter(&MapSet.member?(mine, &1)) |> Enum.sort()
+    mine = Enum.flat_map(@apps, &(Application.spec(&1, :modules) || []))
+    Enum.sort(for {module, :modified} <- :code.module_status(mine), do: module)
   end
 
   @doc """
@@ -131,6 +160,25 @@ defmodule Lagrange.Loop.Crashes do
     |> Ash.Query.filter(kind == "crashed")
     |> Ash.read!()
     |> Map.new(&{&1.loop_id, &1})
+  end
+
+  @doc """
+  Ends `failed` each live loop of `root` that recorded a `crashed` event,
+  which gives its keys back; the loops it ended.
+  """
+  @spec settle(Path.t()) :: [struct()]
+  def settle(root) do
+    case Map.keys(events(root)) do
+      [] ->
+        []
+
+      ids ->
+        Loop
+        |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+        |> Ash.Query.filter(is_nil(outcome) and id in ^ids)
+        |> Ash.read!()
+        |> Enum.map(&LoopMove.finish(&1, :failed))
+    end
   end
 
   @doc "Whether the `crashed` event `event` is of class platform."

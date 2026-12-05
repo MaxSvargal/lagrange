@@ -1,0 +1,13 @@
+defmodule PlatformLawsFixture.Second do
+  @moduledoc """
+  A second domain a fixture package gains in its `ash_domains`, with one resource
+  (`testing/FR-1636/S3`). Copied into a package under a test's tmp dir; never compiled in `ops`.
+  """
+  use Lagrange.Domain,
+    ash: [otp_app: :lagrange_platform],
+    boundary: [check: [in: false, out: false]]
+
+  resources do
+    resource(PlatformLawsFixture.Second.Note)
+  end
+end

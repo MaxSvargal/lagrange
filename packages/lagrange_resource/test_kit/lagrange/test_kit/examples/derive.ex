@@ -10,7 +10,7 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Constraints, Generated, Given, References}
+    alias Lagrange.Examples.{Draw, Generated, Given}
     alias Lagrange.Resource.Verification
     alias Ash.Resource.Validation.{AttributeDoesNotEqual, AttributeEquals, AttributeIn}
 
@@ -25,7 +25,7 @@ if Mix.env() == :test do
         given = values |> Keyword.fetch!(base.name) |> given(env)
 
         resource
-        |> derive(action, base, given)
+        |> derive(action, base, given, product(env))
         |> Enum.reject(fn derived -> Enum.any?(examples, &(&1.name == derived.name)) end)
       else
         _ -> []
@@ -35,28 +35,17 @@ if Mix.env() == :test do
     def examples(_subject, _examples, _values, _env), do: []
 
     @doc false
-    @spec generated({module(), atom()}, module()) ::
+    @spec generated({module(), atom()}, module() | nil) ::
             {:ok, map(), [map()]} | {:unbuildable, String.t()} | {:skipped, String.t()}
-    def generated({resource, name}, product \\ Lagrange.Examples.Product.impl(), opts \\ []) do
+    def generated({resource, name}, product \\ nil) do
       with {:ok, base, given} <- Generated.base(resource, name, product) do
         action = Ash.Resource.Info.action(resource, name)
-
-        constraints =
-          if Keyword.get(opts, :constraints, false),
-            do: Constraints.derive(resource, action, base),
-            else: []
-
-        references =
-          if Keyword.get(opts, :references, false),
-            do: References.derive(resource, action, base, product),
-            else: []
-
-        {:ok, base, derive(resource, action, base, given) ++ constraints ++ references}
+        {:ok, base, derive(resource, action, base, given, product)}
       end
     end
 
-    defp derive(resource, action, base, given) do
-      tenant(resource, action, base) ++
+    defp derive(resource, action, base, given, product) do
+      tenant(resource, action, base, product) ++
         missing(resource, action, base) ++
         forbidden(resource, action, base, given) ++
         transitions(resource, action, base, given)
@@ -66,28 +55,83 @@ if Mix.env() == :test do
     @spec values(module(), map()) :: map()
     def values(companion, %{derived: {base, change}, on: on}) do
       values = companion |> base_values(base) |> Map.delete(:expect)
-      apply_change(values, change, on, companion)
+      values |> apply_change(change, on, companion) |> apart(change, on, companion)
     end
 
-    defp base_values(companion, base), do: companion.__lagrange_example__(base)
+    # `verification/FR-1403`: the example's rows hold identity values of their
+    # own, so an identity checked eagerly refuses neither the base nor the
+    # example. A string identity attribute a row names becomes `:unique`
+    # (`Given.seed/4` makes it so), unless the change sets it on that row.
+    defp apart(%{given: given} = values, change, on, companion) when is_list(given) do
+      default =
+        case Lagrange.Examples.Info.subject(companion) do
+          {module, _action} -> module
+          module -> module
+        end
+
+      values
+      |> Map.put(:given, Enum.map(given, &apart_row(&1, change, on, default)))
+      |> apart_input(default, change)
+    end
+
+    defp apart(values, _change, _on, _companion), do: values
+
+    # The base's own action leaves its identity values in its rows, so the
+    # example's input takes values of its own as well.
+    defp apart_input(%{input: input} = values, resource, change) when is_map(input) do
+      kept = with {:input, attribute, _value} <- change, do: attribute
+      kept = if is_atom(kept), do: kept
+
+      if Ash.Resource.Info.resource?(resource),
+        do: %{
+          values
+          | input:
+              Enum.reduce(
+                identity_names(resource),
+                input,
+                &unique(&1, &2, resource, kept, :input)
+              )
+        },
+        else: values
+    end
+
+    defp apart_input(values, _default, _change), do: values
+
+    defp apart_row({name, entry}, change, on, default) do
+      {resource, attributes} = Given.record(entry, default)
+      kept = if name == on, do: kept(change), else: nil
+
+      {name,
+       {resource,
+        Enum.reduce(identity_names(resource), attributes, &unique(&1, &2, resource, kept, :row))}}
+    end
+
+    defp fresh(_name, :row), do: :unique
+
+    defp fresh(name, :input), do: Lagrange.Examples.Given.unique(name)
+
+    defp kept({:record, attribute, _value}), do: attribute
+    defp kept(_change), do: nil
+
+    defp identity_names(resource),
+      do: resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys) |> Enum.uniq()
+
+    defp unique(name, attributes, resource, kept, target) do
+      attribute = Ash.Resource.Info.attribute(resource, name)
+
+      if name != kept and is_binary(Map.get(attributes, name)) and attribute != nil and
+           attribute.type in [Ash.Type.String, Ash.Type.CiString] and
+           not Keyword.has_key?(attribute.constraints || [], :match),
+         do: Map.put(attributes, name, fresh(name, target)),
+         else: attributes
+    end
+
+    defp base_values(companion, base), do: Draw.sample(companion.__lagrange_example__(base))
 
     defp apply_change(values, {:actor, :read}, _on, _companion), do: Map.put(values, :expect, [])
     defp apply_change(values, {:actor, _type}, _on, _companion), do: values
     defp apply_change(values, :missing, _on, _companion), do: Map.put(values, :missing, true)
-
-    defp apply_change(
-           values,
-           {:constraint, _field, _constraint, _value} = change,
-           _on,
-           _companion
-         ),
-         do: Constraints.values(values, change)
-
-    defp apply_change(values, {:duplicate, _identity, _keys}, _on, _companion), do: values
-    defp apply_change(values, {:read_back, _set}, _on, _companion), do: values
-
-    defp apply_change(values, {:reference, _field, _relation, _destination}, _on, _companion),
-      do: values
+    defp apply_change(values, :refusal, _on, _companion), do: values
 
     defp apply_change(values, {:input, attribute, value}, _on, _companion) do
       Map.update(values, :input, %{attribute => value}, &Map.put(Map.new(&1), attribute, value))
@@ -128,8 +172,9 @@ if Mix.env() == :test do
       _ -> []
     end
 
-    defp tenant(resource, %{type: type}, base) when type in [:create, :update, :destroy, :read] do
-      if isolated?(resource) do
+    defp tenant(resource, %{type: type}, base, product)
+         when type in [:create, :update, :destroy, :read] do
+      if isolated?(resource) and bound?(product) do
         outcome = if type == :read, do: :ok, else: refusal(resource, type)
         kind = if type == :read, do: :read, else: type
         [derived(base, :another_tenant, outcome, {:actor, kind}, actor: :other_tenant)]
@@ -138,7 +183,39 @@ if Mix.env() == :test do
       end
     end
 
-    defp tenant(_resource, _action, _base), do: []
+    defp tenant(_resource, _action, _base, _product), do: []
+
+    @doc """
+    The summary entry of `subject`'s `another_tenant` example when no actor
+    kind is bound to a tenant (`verification/FR-9117`), none otherwise.
+    """
+    @spec unbound({module(), atom()}, module() | nil) :: [{String.t(), String.t()}]
+    def unbound({resource, name} = subject, product) do
+      %{type: type} = Ash.Resource.Info.action(resource, name)
+
+      if type in [:create, :update, :destroy, :read] and isolated?(resource) and
+           not bound?(product),
+         do: [
+           {Lagrange.Examples.Info.key(subject, :another_tenant),
+            "every actor kind crosses tenants (`crosses_tenants/0`), so no another_tenant " <>
+              "example is derived"}
+         ],
+         else: []
+    end
+
+    # With no product module to read, every kind is taken as bound, as before
+    # `crosses_tenants/0`.
+    defp bound?(product) do
+      case product || Lagrange.Examples.Product.configured() do
+        nil -> true
+        product -> Lagrange.Examples.Product.bound_kind(product) != nil
+      end
+    end
+
+    defp product(env) do
+      if Module.open?(env.module),
+        do: Module.get_attribute(env.module, :lagrange_examples_product)
+    end
 
     defp missing(resource, %{type: type}, base) when type in [:update, :destroy] do
       outcome = refusal(resource, :update)
@@ -362,7 +439,7 @@ if Mix.env() == :test do
         setup?: false,
         derived: {base.name, change}
       })
-      |> Map.delete(:key)
+      |> Map.drop([:key, :row])
     end
   end
 end

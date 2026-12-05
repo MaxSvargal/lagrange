@@ -15,15 +15,33 @@ a resource keep.
     end
 
 `after` is a word Elixir reserves inside a `do` block, so an invariant is
-written with keywords.
+written with keywords. The section also declares action laws
+(`testing/FR-1265`): `idempotent :post`, and `inverse :reverse, of: :post,
+measure: expr(balance)`.
 
 
 ## invariants
-The business rules this resource's actions keep.
+The business rules this resource's actions keep, and its action laws.
 
 ### Nested DSLs
  * [invariant](#invariants-invariant)
+ * [idempotent](#invariants-idempotent)
+ * [inverse](#invariants-inverse)
 
+
+### Examples
+```
+invariants do
+  invariant :never_overdrawn,
+    holds: expr(credits_left >= 0),
+    after: [:draw],
+    enforce: :refuse,
+    explain: "This grant has no credits left."
+
+  idempotent :post
+end
+
+```
 
 
 
@@ -74,6 +92,75 @@ invariant :never_overdrawn,
 ### Introspection
 
 Target: `Lagrange.Resource.Invariants.Invariant`
+
+### invariants.idempotent
+```elixir
+idempotent action
+```
+
+
+Running the action twice on a row leaves the row running it once leaves.
+
+
+
+### Examples
+```
+idempotent :post
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`action`](#invariants-idempotent-action){: #invariants-idempotent-action .spark-required} | `atom` |  | The update action. |
+
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Resource.Invariants.Law`
+
+### invariants.inverse
+```elixir
+inverse action
+```
+
+
+Running `of` and then this action returns `measure` to its value before `of`.
+
+
+
+### Examples
+```
+inverse :reverse, of: :post, measure: expr(balance)
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`action`](#invariants-inverse-action){: #invariants-inverse-action .spark-required} | `atom` |  | The action that undoes `of`. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`of`](#invariants-inverse-of){: #invariants-inverse-of .spark-required} | `atom` |  | The action it undoes. |
+| [`measure`](#invariants-inverse-measure){: #invariants-inverse-measure .spark-required} | `any` |  | An Ash expression over the row. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Resource.Invariants.Law`
 
 
 

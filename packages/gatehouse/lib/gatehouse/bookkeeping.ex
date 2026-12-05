@@ -18,7 +18,8 @@ defmodule Gatehouse.Bookkeeping do
         "**/test.ceiling",
         "**/time.ceiling",
         "**/complexity.ceiling",
-        "**/hand_lines.ceiling"
+        "**/hand_lines.ceiling",
+        "**/unchecked_rules.ceiling"
       ],
       scalar: ["**/*.ceiling"]
     ],
@@ -27,7 +28,8 @@ defmodule Gatehouse.Bookkeeping do
   ]
   @default_ratchets [
     {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down},
-    {["**/access.matrix"], owner: "lagrange_resource", ratchet: :down}
+    {["**/access.matrix"], owner: "lagrange_resource", ratchet: :down},
+    {["**/unchecked_rules.ceiling"], ratchet: :down}
   ]
   @default_kinds [lock: ["**/access.matrix"], register: ["**/derived.lock"]]
 
@@ -93,8 +95,8 @@ defmodule Gatehouse.Bookkeeping do
   (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
   wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
   `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). After the
-  project's entries, `**/hand_lines.ceiling` is always a `ratchet: :down`
-  limit (`testing/FR-1263`), and after the project's `kinds:`,
+  project's entries, `**/hand_lines.ceiling` and `**/unchecked_rules.ceiling` are always
+  `ratchet: :down` limits (`testing/FR-1263`), and after the project's `kinds:`,
   `**/access.matrix` is a `:lock` that only tightens without a change
   (`verification/FR-1234`) and `**/derived.lock` a `:register`
   (`verification/FR-1236`). The merge

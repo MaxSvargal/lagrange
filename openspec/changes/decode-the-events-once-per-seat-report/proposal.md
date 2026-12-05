@@ -22,7 +22,7 @@ figures are in design.md, Evidence.
 
 ## What Changes
 
-- **`testing/FR-1537`: a seat report reads the events store at most once.**
+- **`testing/FR-1837`: a seat report reads the events store at most once.**
   `Seat.report/2` and `Seat.duration/3` take the passed `gate_run` and `ok`
   `gate_step` seconds from one read of the events store per report, made
   only when some kind needs the fallback, and grouped by gate and by step.
@@ -51,7 +51,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: FR-1537 is added.
+- `testing`: FR-1837 is added.
 
 ## Impact
 

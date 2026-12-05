@@ -21,18 +21,8 @@ on the staged tree.
 
 ## Trial merge and gates
 
-```sh
-(cd LANE && mix gatehouse.handback)
-```
-
-It refuses uncommitted work, merges the base into a throwaway worktree
-of the lane's head, runs the whole-tree checks, records the verdict
-under the merged tree's hash and removes the worktree. Read its short
-verdict: failed steps and the first finding of each.
-
-### Trial merge by hand
-
-Only while `mix gatehouse.handback` does not exist in the product:
+`mix gatehouse.handback` runs the whole prepush, which only the train, the
+loop and the orchestrator start; a reviewer merges by hand:
 
 ```sh
 git -C LANE worktree add --detach SCRATCH HEAD
@@ -40,14 +30,15 @@ git -C SCRATCH merge --no-commit BASE_BRANCH
 (cd SCRATCH && mix gatehouse.openspec.ids)
 (cd SCRATCH && mix gatehouse.openspec.check)
 (cd SCRATCH && mix precommit)
-(cd SCRATCH && mix prepush)
 git -C LANE worktree remove --force SCRATCH
 ```
 
 Copy the lane's `_build` and `deps` into SCRATCH first (`cp -Rc` on
 macOS) so the checks do not rebuild from nothing. No verdict record is
 written on this path; the landing's review note then says
-`"verdict_record": "absent"`.
+`"verdict_record": "absent"`. A reviewer runs no prepush or full suite
+(`gates/FR-1580`, refused with exit 77): the train or the loop runs the one
+prepush.
 
 ## A lane's finding or the base's
 

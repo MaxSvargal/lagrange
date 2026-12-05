@@ -33,6 +33,13 @@ defmodule LagrangePayments.Notification do
         }
   @type outcome :: :paid | :unpaid | :mismatch | :ignored
 
+  defp unparsed_body(conn) do
+    case Plug.Conn.read_body(conn) do
+      {:ok, body, _conn} -> body
+      _unread -> ""
+    end
+  end
+
   @doc """
   Handles a provider's notification request: `{status, outcome}` or
   `{status, {:error, reason}}`, where `status` is the HTTP status to
@@ -43,7 +50,7 @@ defmodule LagrangePayments.Notification do
   @spec handle(module(), Plug.Conn.t(), orders()) ::
           {Plug.Conn.status(), outcome() | {:error, term()}}
   def handle(provider, %Plug.Conn{} = conn, orders) do
-    body = conn.assigns[:raw_body] || ""
+    body = conn.assigns[:raw_body] || unparsed_body(conn)
     ip = LagrangePayments.RemoteIp.client(conn)
 
     case provider.notification(body, conn.req_headers, ip) do

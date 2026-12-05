@@ -15,6 +15,9 @@
 - [x] 3.1 Write `deployment/FR-1521/S1` to `S3` first in `packages/lagrange_host/test/loop_host_operator_test.exs`, with a stub `lagrange-as` and `getent`; red with no wrapper, task file or template. Then add `files/lagrange-loopops`, `tasks/operator.yml`, `templates/loop-operator.sudoers.j2`, the defaults and the `main.yml` include and removal, and let `repo.yml` share the checkouts with the loop group when an operator is named. Verify: the test file green, and the rendered sudoers parsed by `visudo -cf`. {after: 2.1} {tokens: 60000}
   Fault-injection: the wrapper's verb list with `approve` added
   Caught-by: `deployment/FR-1521/S2`
+- [x] 3.2 Note (hotfix 2026-12-04, owner report: a converge drops people's keys): `tasks/operator_keys.yml` writes the operator's keys in the block `# {mark} lagrange_loop_operator_keys` and moves the keys an earlier converge wrote whole into it once, keeping every other line; the accounts role's `account.yml` refuses an account with a login shell and a home under `/home`, or named in `lagrange_persons`, before it changes anything. The text is `scr/001-a-converge-drops-the-keys-people-added.md`. Verify: `cd packages/lagrange_host && mix test --only local_play test/loop_host_operator_keys_test.exs test/accounts_person_guard_test.exs` green on a host the loop_host role has not converged. {tokens: 40000}
+  Fault-injection: the blockinfile task back to a `copy` of the whole file; the guard's `/home/` clause dropped
+  Caught-by: `deployment/FR-1521/S3`, `deployment/FR-013/S2`
 
 ## 4. Host
 

@@ -4,10 +4,15 @@ defmodule LagrangeTestKit.DataCase do
   (`testing/FR-061`), owner record (`testing/FR-029`),
   `:real_schemas` sweep, `:committing` connection outside the sandbox
   (`testing/FR-083`), idle-database count and shares claim. `use` takes `repo:`, a module or a `{module, function}` answering one at run time (without it, the case opens only the owner record),
-  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it) and
-  `context:` (a `{module, function}` whose map the test receives). With
-  `imports: true`, the default, the case imports the kit's surface into each
+  `keep_tables:`, `prepare:` (before the sandbox), `bind:` (after it),
+  `context:` (a `{module, function}` whose map the test receives) and `scope:`
+  (a product module, `LagrangeTestKit.Scope`). With `imports: true`, the default, the case imports the kit's surface into each
   test module; a case with its own `using` block passes `imports: false`.
+  Every option is also read from `config :lagrange_test_kit, LagrangeTestKit.DataCase` (and, for the conn case,
+  `LagrangeTestKit.ConnCase`) with `Application.compile_env/3` (`testing/FR-1619`); an option given to `use`
+  wins, an unknown config key fails the compile. `import:` lists the modules each test module imports and
+  `use:` the modules, or `{module, argument}` pairs, it uses. A test module may `use` this case directly:
+  it needs no case module of its own.
   A test needing a scratch directory tags itself `@tag tmp_dir: Gatehouse.Tests.TmpDir.run()` and reads the
   `tmp_dir` key of its context.
 
@@ -22,50 +27,127 @@ defmodule LagrangeTestKit.DataCase do
   @tables "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
   @schemas "SELECT nspname FROM pg_namespace WHERE nspname LIKE 'tenant\\_%'"
 
+  @case_keys [:repo, :keep_tables, :prepare, :bind, :context, :scope, :imports, :import, :use]
+
+  @doc false
+  def case_keys, do: @case_keys
+
+  @exunit_keys [:async, :register, :reason, :parameterize]
+
   defmacro __using__(opts) do
     LagrangeTestKit.Switch.check!()
+    {exunit, opts} = resolve(opts, __CALLER__, [{LagrangeTestKit.DataCase, @case_keys}])
+    escaped = Macro.escape([core: LagrangeTestKit.DataCase] ++ opts)
+    surface = surface(opts, &imports/0)
 
-    quote bind_quoted: [opts: opts] do
-      use ExUnit.CaseTemplate
-      require LagrangeTestKit.DataCase
-      LagrangeTestKit.DataCase.__template__()
-      alias LagrangeTestKit.DataCase, as: Core
-      @data_case [core: Core] ++ opts
-      def __data_case__, do: @data_case
+    main =
+      quote do
+        use ExUnit.Case, unquote(exunit)
+        @before_compile LagrangeTestKit.DataCase
+        require LagrangeTestKit.DataCase
+        LagrangeTestKit.DataCase.__template__()
+        alias LagrangeTestKit.DataCase, as: Core
+        @data_case unquote(escaped)
+        def __data_case__, do: @data_case
 
-      setup_all tags do
-        Process.put(Core, tags)
-        LagrangeTestKit.Shares.claim_tags(tags)
-      end
-
-      if Keyword.get(opts, :imports, true) do
-        using do
-          LagrangeTestKit.DataCase.imports()
-        end
-      end
-
-      setup tags do
-        if @data_case[:repo] do
-          setup_sandbox(tags)
-          LagrangeTestKit.IdleDb.track(tags)
-        else
-          Core.start_owner(tags)
+        setup_all tags do
+          Process.put(Core, tags)
+          LagrangeTestKit.Shares.claim_tags(tags)
         end
 
-        Core.call(@data_case[:bind], tags)
-        {:ok, Core.context(@data_case[:context], tags)}
+        unquote(using_block(surface))
+
+        setup tags do
+          if @data_case[:repo] do
+            setup_sandbox(tags)
+            LagrangeTestKit.IdleDb.track(tags)
+          else
+            Core.start_owner(tags)
+          end
+
+          Core.call(@data_case[:bind], tags)
+          scope = Core.scope(@data_case[:scope], tags)
+          {:ok, Map.merge(scope, Map.new(Core.context(@data_case[:context], tags)))}
+        end
+
+        def setup_sandbox(tags), do: Core.setup_sandbox(tags, @data_case)
+        def sweep!, do: Core.sweep!(@data_case)
+        def errors_on(changeset), do: Core.errors_on(changeset)
       end
 
-      def setup_sandbox(tags), do: Core.setup_sandbox(tags, @data_case)
-      def sweep!, do: Core.sweep!(@data_case)
-      def errors_on(changeset), do: Core.errors_on(changeset)
+    quote do
+      unquote(main)
+      unquote(surface)
     end
+  end
+
+  @doc false
+  # A case with no surface to import leaves `using` to the module's own block.
+  def using_block({:__block__, [], []}), do: nil
+
+  def using_block(surface) do
+    quote do
+      using do
+        unquote(Macro.escape(surface))
+      end
+    end
+  end
+
+  @doc false
+  # The options of a case module (`testing/FR-1619`): the config of each of `modules` under
+  # `config :lagrange_test_kit`, read at compile time, then the `use` options over it. Returns the
+  # options ExUnit takes (async by default) and the case's own. A config key the case does not
+  # know fails the compile.
+  def resolve(use_opts, env, sources) do
+    {use_opts, _binding} = Code.eval_quoted(use_opts, [], env)
+
+    config =
+      Enum.reduce(sources, [], fn {module, known}, config ->
+        found = Application.compile_env(env, :lagrange_test_kit, module, [])
+
+        case Keyword.keys(found) -- known do
+          [] ->
+            Keyword.merge(config, found)
+
+          unknown ->
+            raise CompileError,
+              file: env.file,
+              line: env.line,
+              description:
+                "unknown key #{Enum.map_join(unknown, ", ", &"#{&1}:")} in " <>
+                  "`config :lagrange_test_kit, #{inspect(module)}`; the known keys are " <>
+                  Enum.map_join(known, ", ", &"#{&1}:")
+        end
+      end)
+
+    {exunit, case_opts} = Keyword.split(Keyword.merge(config, use_opts), @exunit_keys)
+    {Keyword.put_new(exunit, :async, true), case_opts}
+  end
+
+  @doc false
+  # What a test module of this case imports and uses: the kit's surface, then the modules of
+  # `import:` and `use:`. `kit_surface` returns the case's own import lines.
+  def surface(opts, kit_surface) do
+    kit = if Keyword.get(opts, :imports, true), do: [kit_surface.()], else: []
+
+    imported =
+      for module <- List.wrap(opts[:import]),
+          do: quote(do: import(unquote(module)))
+
+    used =
+      for entry <- List.wrap(opts[:use]) do
+        case entry do
+          {module, arg} -> quote(do: use(unquote(module), unquote(Macro.escape(arg))))
+          module -> quote(do: use(unquote(module)))
+        end
+      end
+
+    {:__block__, [], kit ++ imported ++ used}
   end
 
   @doc false
   defmacro __template__ do
     quote do
-      import ExUnit.CaseTemplate, except: [using: 1, using: 2]
       import LagrangeTestKit.DataCase, only: [using: 1, using: 2]
       defmacro __using__(opts), do: LagrangeTestKit.DataCase.proxy(__MODULE__, opts)
       defoverridable __using__: 1
@@ -134,6 +216,10 @@ defmodule LagrangeTestKit.DataCase do
   def context(nil, _tags), do: %{}
   def context({module, function}, tags), do: apply(module, function, [tags])
 
+  @doc false
+  def scope(nil, _tags), do: %{}
+  def scope(product, tags), do: LagrangeTestKit.Scope.context(tags, product)
+
   defp repo({module, function}), do: apply(module, function, [])
   defp repo(repo), do: repo
 
@@ -190,7 +276,11 @@ defmodule LagrangeTestKit.DataCase do
           do: ~s("#{table}")
 
     truncate = "TRUNCATE TABLE #{Enum.join(dirty, ", ")} RESTART IDENTITY CASCADE"
-    if dirty != [], do: LagrangeTestKit.Database.owner_query!(repo, truncate)
+
+    if dirty != [] do
+      LagrangeTestKit.Database.owner_query!(repo, truncate)
+      LagrangeTestKit.World.restore!()
+    end
 
     :persistent_term.put({__MODULE__, repo}, true)
     refute_tenant_schemas!(repo)

@@ -6,7 +6,8 @@ defmodule Lagrange.Loop.Config do
   `@defaults`, `@land`, `@staging`, `@health`, `@orchestrator` and `@standing`;
   `nil` turns a limit off.
 
-  - `models:`: `coder:`, `planner:`, `reviewer:`, `fallback:`, each a model name
+  - `models:`: `coder:`, `planner:`, `reviewer:`, `fallback:` and `mechanical:` (a task
+    marked `{tier: mechanical}`, default `"sonnet"`, `coding-loop/FR-1952`), each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
     or one per blast radius. `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
   - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
@@ -56,7 +57,14 @@ defmodule Lagrange.Loop.Config do
     base moved instead of merging the base and committing once more
     (`coding-loop/FR-1627`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
-    `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`).
+    `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`);
+    `delivery_begin_minutes:` and `delivery_wall_minutes:`, the minutes from a delivery unit's start
+    until its command begins and of the whole delivery, past either of which the watch ends it
+    (`coding-loop/FR-1976`); `silent_stop_after:`, the seconds a live run unit with no agent
+    process may record nothing under the load hold (nil: four times `limit_wait`, `false`
+    off, `coding-loop/FR-1993`); `agent_share: [window_s:, foreign_share:, loops_reserved:]`,
+    the health pass's agent share check (`coding-loop/FR-1955`).
+  - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -79,7 +87,7 @@ defmodule Lagrange.Loop.Config do
   @behaviour Gatehouse.Config.Section
 
   @radii [:contained, :coupled, :critical]
-  @roles [:coder, :planner, :reviewer, :fallback]
+  @roles [:coder, :planner, :reviewer, :fallback, :mechanical]
 
   @defaults [
     gate: "precommit",
@@ -96,6 +104,7 @@ defmodule Lagrange.Loop.Config do
     models: [coder: "opus", fallback: "sonnet"],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
+    forecast: [],
     batch_rotate: false,
     batch_rule: :affinity,
     batch_affinity: 0.2,
@@ -125,6 +134,9 @@ defmodule Lagrange.Loop.Config do
     worktree_ttl_days: 3,
     claim_lapse_hours: 6,
     slot_wait_minutes: 30,
+    delivery_begin_minutes: 15,
+    delivery_wall_minutes: 180,
+    silent_stop_after: nil,
     refill_after: 10,
     alert_after: 30,
     silent_minutes: 30,
@@ -137,6 +149,7 @@ defmodule Lagrange.Loop.Config do
     idle_rounds: nil,
     staging: [],
     health: [],
+    vitals: [],
     orchestrator: [],
     archive: [],
     standing: [],
@@ -152,6 +165,7 @@ defmodule Lagrange.Loop.Config do
     read_only: [],
     land: [],
     heal_diverged: true,
+    agent_share: [],
     base_changed_answer: true,
     refused_commit_rule: true,
     public: nil
@@ -175,6 +189,15 @@ defmodule Lagrange.Loop.Config do
     converge_hours: 24,
     harness_pressure: 30,
     output_minutes: 120
+  ]
+  @vitals [
+    hand_acts_per_day: 2,
+    longest_without_hand_h: 72,
+    stalled_run_h_per_day: 24,
+    loop_closed_share: 0.9,
+    overload_recover_min: 30,
+    diverged_recover_min: 30,
+    death_recover_min: 15
   ]
   @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
@@ -209,6 +232,23 @@ defmodule Lagrange.Loop.Config do
   def stores, do: Lagrange.Loop.State.stores()
 
   @impl true
+  def lane_claim(root, change, branch) do
+    case Lagrange.Loop.Claims.claim(root, change, branch) do
+      :ok ->
+        :ok
+
+      {:taken, holder} ->
+        {:error, "#{change} is claimed by #{holder}"}
+
+      {:conflict, conflict} ->
+        {:error, "#{change} is not claimed: " <> Lagrange.Loop.Claims.refusal(conflict)}
+
+      :error ->
+        {:error, "no claim taken: remote did not answer"}
+    end
+  end
+
+  @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     models = models!(Keyword.fetch!(section, :models))
@@ -223,6 +263,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: [], merged: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:vitals, &vitals!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
     |> Keyword.update!(:standing, &standing!/1)
@@ -233,12 +274,14 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:config_dir, &config_dir!/1)
     |> Keyword.update!(:read_only, &read_only!/1)
     |> Keyword.update!(:land, &land!/1)
+    |> Keyword.update!(:agent_share, &agent_share!/1)
     |> Keyword.update!(:task_gate, &task_gate!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
     |> batching!()
     |> idle_rounds!()
+    |> silent_stop_after!()
   end
 
   @doc """
@@ -267,6 +310,31 @@ defmodule Lagrange.Loop.Config do
       other ->
         raise ArgumentError,
               "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer, nil nor false"
+    end
+  end
+
+  @doc """
+  The silence bound of a live run under the load hold (`coding-loop/FR-1993`),
+  in seconds: the `silent_stop_after:` setting, four times `limit_wait` when
+  `nil`, `nil` when `false`.
+  """
+  @spec silent_stop_after(keyword()) :: integer() | nil
+  def silent_stop_after(config) do
+    case config[:silent_stop_after] do
+      false -> nil
+      n when is_integer(n) -> n
+      nil -> if is_integer(config[:limit_wait]), do: 4 * config[:limit_wait]
+    end
+  end
+
+  defp silent_stop_after!(section) do
+    case section[:silent_stop_after] do
+      n when is_nil(n) or n == false or is_integer(n) ->
+        section
+
+      other ->
+        raise ArgumentError,
+              "loop: [silent_stop_after: #{inspect(other)}] is neither an integer, nil nor false"
     end
   end
 
@@ -427,6 +495,16 @@ defmodule Lagrange.Loop.Config do
     :failed_retry_hours
   ]
 
+  defp vitals!(section) do
+    section = Keyword.merge(@vitals, Keyword.validate!(section, @vitals))
+
+    for {key, value} <- section, not (is_number(value) and value >= 0) do
+      raise ArgumentError, "loop: [vitals: [#{key}: #{inspect(value)}]] is not a number >= 0"
+    end
+
+    section
+  end
+
   defp health!(section) do
     section = Keyword.validate!(section, @health)
 
@@ -550,14 +628,6 @@ defmodule Lagrange.Loop.Config do
         )
   end
 
-  # The product's `{module, function}` that names the changes
-  # `mix lagrange.loop rehearse --stale` rehearses
-  # (`config :lagrange_loop, rehearsal_pending:`), or nil. The package's own
-  # read, kept off the extension surface.
-  @doc false
-  @spec rehearsal_pending() :: {module(), atom()} | nil
-  def rehearsal_pending, do: Application.get_env(:lagrange_loop, :rehearsal_pending)
-
   # `config :lagrange_loop, room: :off` (the package's tests): `Lagrange.Loop.Room`
   # reads only the readers a caller names.
   @doc false
@@ -567,7 +637,7 @@ defmodule Lagrange.Loop.Config do
   @doc "The validated `loop:` section of `.gatehouse.exs` under `root`, defaults filled in."
   @spec load(Path.t()) :: keyword()
   def load(root) do
-    case Gatehouse.Config.read(root)[:loop] do
+    case Gatehouse.Config.get(:loop, nil, root) do
       nil -> validate([])
       section -> section
     end
@@ -687,7 +757,16 @@ defmodule Lagrange.Loop.Config do
 
     planner = if models[:planner], do: per_radius!(:planner, models[:planner]), else: coder
     reviewer = if models[:reviewer], do: per_radius!(:reviewer, models[:reviewer]), else: fallback
-    resolved = [coder: coder, planner: planner, reviewer: reviewer, fallback: fallback]
+    mechanical = per_radius!(:mechanical, models[:mechanical] || "sonnet")
+
+    resolved = [
+      coder: coder,
+      planner: planner,
+      reviewer: reviewer,
+      fallback: fallback,
+      mechanical: mechanical
+    ]
+
     Enum.each(@radii, &independent!(resolved, &1))
     resolved
   end
@@ -754,6 +833,29 @@ defmodule Lagrange.Loop.Config do
         ArgumentError,
         "loop: [load_per_core:] is the load per core status shows, a positive number or nil: #{inspect(other)}"
       )
+
+  defp agent_share!(section) do
+    section = Keyword.validate!(section, Lagrange.Loop.AgentShare.defaults())
+    window = section[:window_s]
+
+    if not (is_integer(window) and window > 0),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [agent_share: [window_s: #{inspect(window)}]] is not a whole number > 0"
+        )
+
+    for key <- [:foreign_share, :loops_reserved],
+        v = section[key],
+        not (is_number(v) and v >= 0 and v <= 1),
+        do:
+          raise(
+            ArgumentError,
+            "loop: [agent_share: [#{key}: #{inspect(v)}]] is not a share from 0 to 1"
+          )
+
+    section
+  end
 
   defp budget_setting!(budget) do
     budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])

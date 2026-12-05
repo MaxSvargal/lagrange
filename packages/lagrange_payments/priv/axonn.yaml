@@ -39,6 +39,16 @@ secrets:
   - name: AMERIABANK_PASSWORD
     needed_for: Taking payment through AmeriaBank, with the ClientID and username.
     works_without: true
+  - name: TOCHKA_JWT
+    needed_for: >
+      Taking payment in rubles through Tochka Bank: the JWT key issued in
+      Tochka's internet bank with acquiring access. sandbox.jwt.token uses
+      Tochka's sandbox. Without it and the customer code, checkout offers
+      the other providers.
+    works_without: true
+  - name: TOCHKA_CUSTOMER_CODE
+    needed_for: Taking payment through Tochka Bank, with the JWT key.
+    works_without: true
 settings:
   - name: YOOKASSA_VAT_CODE
     describes: >
@@ -47,7 +57,7 @@ settings:
   - name: PAYMENT_PROVIDERS
     describes: >
       Which providers the checkout offers and in what order, as a comma list
-      of stripe, yookassa and ameriabank. Unset, every configured one is
+      of stripe, yookassa, ameriabank and tochka. Unset, every configured one is
       offered.
   - name: AMERIABANK_MODE
     describes: >
@@ -66,6 +76,15 @@ settings:
       The currencies the AmeriaBank merchant takes, as a comma list of AMD,
       EUR, USD and RUB. Unset, AMD. A price in another currency is not
       offered through AmeriaBank.
+  - name: TOCHKA_MERCHANT_ID
+    describes: >
+      The 15-digit merchant id of the Tochka Bank point of sale, needed when
+      the company has more than one, and for receipts.
+  - name: TOCHKA_VAT_TYPE
+    describes: >
+      The VAT type on the receipts Tochka Bank sends buyers: none, vat0,
+      vat5, vat7, vat10, vat22, vat105, vat107, vat110 or vat122. Set, the
+      checkout asks for the buyer's email; unset, no receipt is sent.
   - name: PAYMENTS_FAKE
     describes: >
       true lets the deployed application take test payments on its own page
@@ -83,6 +102,8 @@ hosts:
     port: 443
   - host: payments.ameriabank.am
     port: 443
+  - host: enter.tochka.com
+    port: 443
 webhooks:
   - path: /webhooks/stripe
     secret: STRIPE_WEBHOOK_SECRET
@@ -93,3 +114,5 @@ next_steps:
     say: "Add your YooKassa shop id and secret key in settings to take payments in rubles."
   - id: payments_ameriabank
     say: "Add your AmeriaBank merchant credentials in settings to take payments in dram. Set AMERIABANK_MODE to live with your live credentials."
+  - id: payments_tochka
+    say: "Add your Tochka Bank JWT key and customer code in settings to take payments in rubles by card or SBP."

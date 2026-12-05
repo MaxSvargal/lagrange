@@ -50,7 +50,12 @@ defmodule Ops.SkillNames do
   def name_failures(skill, root, loop), do: named_failures(skill, named(root, loop))
 
   defp named(root, loop),
-    do: %{tools: tool_list(root, loop), aliases: root_aliases(root), open: open_change_text(root)}
+    do: %{
+      tools: tool_list(root, loop),
+      aliases: root_aliases(root),
+      defined: package_tasks(root),
+      open: open_change_text(root)
+    }
 
   defp named_failures(skill, named),
     do: loop_failures(skill, named.tools) ++ mix_failures(skill, named)
@@ -167,10 +172,11 @@ defmodule Ops.SkillNames do
     List.flatten(named ++ server)
   end
 
-  defp mix_failures(skill, %{aliases: aliases, open: open}) do
+  defp mix_failures(skill, %{aliases: aliases, defined: defined, open: open}) do
     for {task, file} <- skill_mix_tasks(skill),
         Mix.Task.get(task) == nil,
         task not in aliases,
+        task not in defined,
         not String.contains?(open, "mix #{task}") do
       "mix task `#{task}` named in #{file} is neither loaded, a root alias, " <>
         "nor named by an open change"
@@ -183,6 +189,14 @@ defmodule Ops.SkillNames do
         [task] <- Regex.scan(~r/\bmix ([a-z][\w.]*\w)/, code, capture: :all_but_first),
         uniq: true,
         do: {task, file}
+  end
+
+  # A task a package defines but ops does not load, as a product skill names
+  # `lagrange_resource`'s tasks: the file name is the task name.
+  defp package_tasks(root) do
+    for path <- RawFile.wildcard(Path.join(root, "packages/*/lib/mix/tasks/*.ex")),
+        into: MapSet.new(),
+        do: Path.basename(path, ".ex")
   end
 
   defp root_aliases(root) do

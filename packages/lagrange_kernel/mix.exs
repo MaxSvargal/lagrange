@@ -31,30 +31,36 @@ defmodule LagrangeKernel.MixProject do
   def application do
     [
       extra_applications: [:logger, :crypto, :eex],
-      env: [
-        ash_domains: [
-          Lagrange.Accounts,
-          Lagrange.Tenancy,
-          Lagrange.Metering,
-          Lagrange.Operators,
-          Lagrange.Verification,
-          Lagrange.Outbox,
-          Lagrange.Webhooks,
-          Lagrange.Integrations
-        ],
-        tenant_lifecycle: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle],
-        tenant_source: Lagrange.Tenancy,
-        effects_outbox: Lagrange.Outbox,
-        operator_access: [
-          operator_check: Lagrange.Operators.Checks.ActorIsOperator,
-          step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,
-          audit_change: Lagrange.Operators.Changes.Audit,
-          house_work_validation: Lagrange.Operators.Validations.HouseWorkOnly,
-          operator: Lagrange.Operators.Operator
-        ]
-      ]
+      env:
+        [
+          ash_domains: [
+            Lagrange.Accounts,
+            Lagrange.Tenancy,
+            Lagrange.Metering,
+            Lagrange.Operators,
+            Lagrange.Verification,
+            Lagrange.Outbox,
+            Lagrange.Webhooks,
+            Lagrange.Integrations
+          ],
+          tenant_lifecycle: [Lagrange.Accounts.TenantLifecycle, Lagrange.Metering.TenantLifecycle],
+          tenant_source: Lagrange.Tenancy,
+          effects_outbox: Lagrange.Outbox,
+          operator_access: [
+            operator_check: Lagrange.Operators.Checks.ActorIsOperator,
+            step_up_check: Lagrange.Operators.Checks.RecentSecondFactor,
+            audit_change: Lagrange.Operators.Changes.Audit,
+            house_work_validation: Lagrange.Operators.Validations.HouseWorkOnly,
+            operator: Lagrange.Operators.Operator
+          ]
+        ] ++ examples(Mix.env())
     ]
   end
+
+  defp examples(:test),
+    do: [examples_product: Lagrange.Platform.TestSupport.ExamplesProduct]
+
+  defp examples(_env), do: []
 
   defp elixirc_paths(:test), do: ["lib", "test_kit", "dev/standalone", "test/support"]
   defp elixirc_paths(:dev), do: ["lib", "dev/standalone"]

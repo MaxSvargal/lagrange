@@ -89,6 +89,21 @@ defmodule Lagrange.Billing.Extension do
            former: ["AMERIABANK_CURRENCIES"],
            not_in: [:test]
          ]
+       ]},
+      {:lagrange_payments, :tochka,
+       [
+         merchant_id: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_TOCHKA_MERCHANT_ID",
+           former: ["TOCHKA_MERCHANT_ID"],
+           not_in: [:test]
+         ],
+         vat_type: [
+           type: {:or, [:string, nil]},
+           variable: "LAGRANGE_TOCHKA_VAT_TYPE",
+           former: ["TOCHKA_VAT_TYPE"],
+           not_in: [:test]
+         ]
        ]}
     ]
   end

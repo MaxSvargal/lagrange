@@ -22,7 +22,7 @@
 #   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
 #   joins another run, runs attached only and takes no --commit.
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
-#   take now, none while the idle cores are under the floor.
+#   take now, none while the idle cores are under the floor; `seats --class land` counts against a landing's floor.
 #   `admission GATE` (coding-loop/FR-1593), takes no seat: "admit GATE; FACTS" (exit 0) when a claim of GATE
 #   would take a seat now, else "wait GATE: WHY; FACTS" (exit 75), FACTS the host readings it decided on: "pressure
 #   some avg60=P, free memory M MB" (LAGRANGE_LANE_GATE_PRESSURE and LAGRANGE_LANE_GATE_MEMINFO replace /proc).
@@ -119,13 +119,26 @@
 #   entry claims only while the queue is empty. `status ID` and `attach ID` show "queued N"; `cancel ID` removes a
 #   queued run (exit 130, cancelled) or stops a running one; a run queued past LANE_GATE_MAX_QUEUE_S (3600) expires
 #   with 75; `heavy status` lists the queue first (deployment/FR-534).
+#   `--class main|land|lane` (default lane) and, with land, `--urgent` order the queue (coding-loop/FR-1970): a freed
+#   seat goes to the oldest queued run of the highest class, main, then urgent land, then land, then lane. Only the
+#   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
+#   The landing mark is `--class land`: a caller's landing check, a hotfix's or a train's, passes it on every gate it
+#   sends. A run of class main or land is a landing: it may take the last LANE_GATE_LAND_SEATS (0) free seats, which a
+#   lane run may not; an attached one refused for seats waits for the next free seat while every lane claim is refused
+#   with "a landing check waits for the next free seat and goes first"; a light one runs below its idle floor while a
+#   lane run holds another seat; none yields to an aged heavy run; and its heavy run carries GATEHOUSE_HEAVY_CLASS, so it
+#   heads `mix gatehouse.heavy`'s queue and takes a free heavy seat over the load ceiling.
+#   A prepush, `step:gatehouse.lanes` or a mix gate for a prepush or the full suite sent by an agent exits 77, starting
+#   nothing, without a grant: `--grant=HOLDER` (loop-train, loop-verdict, orchestrator or person) or, for the mix gate,
+#   GATEHOUSE_PREPUSH_BY=HOLDER in its spec (deployment/FR-2023). Lanes and agents hold none.
 #
 #   Each entry ends a stray, a gate VM of the account outside every unit whose parent is pid 1, older than
 #   LANE_GATE_MAX_S_HEAVY, with TERM and KILL 30 s later, named in lane-gate-REPO.log; `heavy status` lists every gate VM
 #   outside a unit, with its starter when it lives (deployment/FR-535).
 #
 #   Exit 75, starting nothing: every seat is held (the holders are named), or, for a precommit, the idle cores, the
-#   cores less the one-minute load, are fewer than the floor, or, for a prepush or a step, the five-minute load is at or
+#   cores less the one-minute load, are fewer than the floor (LANE_GATE_FLOOR, or for a light gate of class land
+#   LANE_GATE_LAND_FLOOR, default 2, at most LANE_GATE_FLOOR, deployment/FR-2027), named in the line, or, for a prepush or a step, the five-minute load is at or
 #   over the ceiling, LANE_GATE_LOAD_PER_CPU (1.5) times the cores, and the claim has no --wait (testing/FR-1348,
 #   deployment/FR-538: the cores are the effective cores, LANE_GATE_LOAD_CORES when a whole number over 0, else nproc
 #   less the share of the wanted ticks (user, nice, system, irq, softirq, steal) stolen between two readings of the
@@ -241,7 +254,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--hotfix] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats|killed|admission GATE, or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|admission GATE, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 # An account with no seats of REPO that may act as their owner runs the gate as that owner (deployment/FR-1937).
@@ -259,29 +272,57 @@ case "$repo" in '' | *[!A-Za-z0-9._-]*) ;; *)
   ;;
 esac
 shift
+grant="" rest=()
+for arg in "$@"; do
+  case "$arg" in
+    --grant=*) grant="${arg#--grant=}" ;;
+    *) rest+=("$arg") ;;
+  esac
+done
+set -- "${rest[@]}"
 gate="${1:-precommit}"
 # `load` prints this host's one-minute load and its CPUs and takes no seat (deployment/FR-1686).
 if [ "$gate" = load ]; then
   printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
   exit 0
 fi
-detach="" load_wait="" named=""
+detach="" load_wait="" named="" class="" urgent=""
 hotfix="${LANE_GATE_HOTFIX:-}"
 case "$gate" in
-  heavy | attach | status | cancel | seats | killed | admission) ;;
+  heavy | attach | status | cancel | killed | admission) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
         --detach) detach=1 ;;
         --wait) load_wait=1 ;;
+        --urgent) urgent=1 ;;
+        --class=*) class="${!#}" class="${class#--class=}" ;;
         --hotfix) hotfix=1 ;;
         --commit=*) named="${!#}" named="${named#--commit=}" ;;
-        *) break ;;
+        *)
+          before=$(($# - 1))
+          [ "$#" -ge 3 ] && [ "${!before}" = --class ] || break
+          class="${!#}"
+          set -- "${@:1:$before}"
+          ;;
       esac
       set -- "${@:1:$(($# - 1))}"
     done
     ;;
 esac
+# The seat class comes from the caller's argument only, never from a ref name (coding-loop/FR-1970): `main` before
+# `land`, an urgent `land` before a normal one, then `lane`, the default. It leads the name of a queued run's file, so
+# the queue reads in class order and, within a class, in arrival order.
+case "${class:=lane}" in
+  main) rank=0 ;;
+  land) rank=2 ;;
+  lane) rank=3 ;;
+  *) die "--class takes main, land or lane, not $class" ;;
+esac
+if [ -n "$urgent" ]; then
+  [ "$class" = land ] || die "--urgent goes with --class land"
+  rank=1
+fi
 if [ -n "$named" ]; then
   case "$named" in *[!0-9a-f]*) die "$named is not a commit sha" ;; esac
   [ "${#named}" -ge 7 ] || die "$named is not a commit sha"
@@ -319,6 +360,33 @@ case "$gate" in
     ;;
   *) die "$gate is not a gate: precommit, prepush, step:NAME, precommit-step:NAME, files:PATH[,PATH...] or mix:SPEC" ;;
 esac
+# A prepush or the full suite runs only for a grant holder (deployment/FR-2023), refused with 77 before any seat:
+# prepush and step:gatehouse.lanes need --grant=HOLDER; a mix gate for one, whose sender is an agent, needs
+# GATEHOUSE_PREPUSH_BY=HOLDER in its spec's environment.
+spec_records() { printf '%s' "${gate#mix:}" | tr -- '-_' '+/' | base64 -d 2> /dev/null | tr '\0' '\n'; }
+held() { case "${1:-}" in loop-train | loop-verdict | orchestrator | person) return 0 ;; *) return 1 ;; esac; }
+granted() {
+  case "$gate" in
+    prepush | step:gatehouse.lanes) held "$grant" ;;
+    mix:*)
+      held "$grant" && return 0
+      spec_records | awk '
+        /^a:/ { a = substr($0, 3); if (task == "" && a !~ /^-/) task = a; else if (task != "") rest = rest " " a }
+        /^e:GATEHOUSE_ACTOR=agent$/ { agent = 1 }
+        /^e:GATEHOUSE_PREPUSH_BY=(loop-train|loop-verdict|orchestrator)$/ { by = 1 }
+        END {
+          full = task == "prepush" || (task == "gatehouse.run" && rest ~ /^ prepush( |$)/) ||
+            ((task == "gatehouse.lanes" || task == "test.lanes") && (rest == "" || rest == " --full"))
+          exit (full && agent && !by)
+        }'
+      ;;
+    *) return 0 ;;
+  esac
+}
+if ! granted; then
+  printf 'lagrange-lane-gate: %s: refused, exit 77: no prepush grant (--grant=loop-train|loop-verdict|orchestrator|person). Lanes and agents never run a prepush or the full suite: run the tests of the files you touched and mix precommit once, hand back with prepush=skipped; the train runs the one prepush.\n' "${gate%%:*}" >&2
+  exit 77
+fi
 case "$repo" in '' | *[!A-Za-z0-9._-]*) die "$repo is not a repository name" ;; esac
 conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
@@ -342,27 +410,50 @@ queue_dir="$LANE_GATE_LOGS/lane-gate-$repo-queue" mine=""
 lane_wait_min="${LANE_GATE_LANE_WAIT_MIN:-30}"
 case "$lane_wait_min" in '' | *[!0-9]*) lane_wait_min=30 ;; esac
 lane_wait_s="$((lane_wait_min * 60))"
+# Ordered by key: a main run, then a light run past the wait, then the rest; within one key by class rank, a prepush
+# before other gates of its rank, then arrival (coding-loop/FR-1970, coding-loop/FR-1592).
 queued_runs() {
-  local f name id pid g now
+  local f name id pid g now s r k p
   now="$(date +%s)"
   for f in "$queue_dir"/*; do
     [ -e "$f" ] || continue
     name="${f##*/}"
     id="${name#*-}"
-    pid="$(tr -d '[:space:]' 2>/dev/null < "$runs/$id/pid" || true)"
+    # `read`, not a command substitution: bash 3.2 runs this inside the here-document of may_claim, where a nested
+    # substitution took the next row's output into the pid and dropped a live run.
+    pid="" && { read -r pid < "$runs/$id/pid"; } 2>/dev/null || true
     if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
       rm -f "$f"
       continue
     fi
     g="$(awk '{ print $1; exit }' "$f" 2>/dev/null || true)"
-    if [ "$g" = prepush ]; then
-      printf '1 %s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
-    elif light_gate "$g" && [ "$((now - 10#${name%%-*}))" -gt "$lane_wait_s" ]; then
-      printf '0 %s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
+    s="${name%%-*}" r=3
+    if [ "${#s}" -gt 12 ]; then r="${s%"${s#?}"}" s="${s#?}"; fi
+    p=1
+    [ "$g" != prepush ] || p=0
+    if [ "$r" = 0 ]; then
+      k=0
+    elif light_gate "$g" && [ "$((now - 10#$s))" -gt "$lane_wait_s" ]; then
+      k=1
     else
-      printf '2 %s %s\n' "$f" "$(cat "$f" 2>/dev/null)"
+      k=2
     fi
-  done | sort -k1,1n -k2,2 | cut -d ' ' -f 2-
+    printf '%s %s %s %s %s\n' "$k" "$r" "$p" "$f" "$(cat "$f" 2>/dev/null)"
+  done | sort -k1,1n -k2,2n -k3,3n -k4,4 | cut -d ' ' -f 4-
+}
+# The arrival time of queued file $1: its name is the class rank, the arrival second in twelve digits and the run id
+# (coding-loop/FR-1970); a name of twelve digits from before the class has no rank.
+queued_since() {
+  local s="${1##*/}"
+  s="${s%%-*}"
+  [ "${#s}" -le 12 ] || s="${s#?}"
+  printf '%s' "$((10#$s))"
+}
+# The class of queued file $1 from its rank: 1 and 2 are land (coding-loop/FR-1970).
+class_of() {
+  local s="${1##*/}"
+  s="${s%%-*}"
+  case "${#s}:${s%"${s#?}"}" in 13:1 | 13:2) printf land ;; 13:0) printf main ;; *) printf lane ;; esac
 }
 # The queued run may claim once no run queued before it could take a seat now.
 place_of() { queued_runs | awk -v f="$1" '$1 == f { print NR; exit }'; }
@@ -414,7 +505,7 @@ if [ "$gate" = heavy ]; then
     queued_runs | awk '{ print NR, $0 }' | while read -r place qf qgate qtree; do
       qname="${qf##*/}"
       printf 'lane-gate: queued %s: run %s of %s, gate %s, tree %s, %s s\n' "$place" "${qname#*-}" "$repo" "$qgate" \
-        "$qtree" "$((now_s - 10#${qname%%-*}))"
+        "$qtree" "$((now_s - $(queued_since "$qf")))"
     done
   fi
   cd "$LANE_GATE_CLONE" || die "no clone at $LANE_GATE_CLONE; converge the loop host"
@@ -520,6 +611,37 @@ clean_clone() {
 
 seats="${LANE_GATE_SEATS:-2}"
 floor="${LANE_GATE_FLOOR:-4}"
+land_floor="${LANE_GATE_LAND_FLOOR:-2}"
+case "$land_floor" in '' | *[!0-9]*) land_floor="$floor" ;; esac
+[ "$land_floor" -le "$floor" ] 2>/dev/null || land_floor="$floor"
+land_seats="${LANE_GATE_LAND_SEATS:-0}"
+case "$land_seats" in '' | *[!0-9]*) land_seats=0 ;; esac
+[ "$land_seats" -lt "$seats" ] || land_seats=$((seats - 1))
+# The attached landings waiting for a seat, one file per entry pid; lane claims yield while one lives.
+land_wait="$LANE_GATE_LOGS/lane-gate-$repo-land-wait" landing=""
+land_waits() {
+  local f
+  for f in "$land_wait"/*; do
+    [ -e "$f" ] || continue
+    if kill -0 "${f##*/}" 2>/dev/null; then return 0; fi
+    rm -f "$f"
+  done
+  return 1
+}
+# Whether a lane run holds a seat of REPO other than this run's; a lock from before the class was written is a lane's.
+lane_held() {
+  local n c
+  for n in $(seq 1 "$seats"); do
+    [ "$n" != "${seat:-}" ] && [ -d "$(seat_lock "$n")" ] || continue
+    c="$(tr -d '[:space:]' 2>/dev/null < "$(seat_lock "$n")/class" || true)"
+    [ "${c:-lane}" != lane ] || return 0
+  done
+  return 1
+}
+# Whether IDLE cores hold back a light gate of CLASS under FLOOR: a landing's floor gives way while a lane run holds a seat.
+floor_holds() { [ "$1" -lt "$3" ] && { [ "$2" = lane ] || ! lane_held; }; }
+# The idle core floor of a light gate of CLASS and the setting it comes from (deployment/FR-2027).
+floor_of() { if [ "$1" = land ]; then printf '%s LANE_GATE_LAND_FLOOR' "$land_floor"; else printf '%s LANE_GATE_FLOOR' "$floor"; fi; }
 poll="${LANE_GATE_POLL_S:-5}"
 case "$poll" in '' | *[!0-9]* | 0) die "LANE_GATE_POLL_S=$poll is not a whole number of seconds over 0" ;; esac
 orphan="${LANE_GATE_ORPHAN_S:-300}"
@@ -887,8 +1009,8 @@ if [ -n "$detach" ]; then
   fi
   self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
   systemd-run --user --quiet --collect --expand-environment=no --unit="lagrange-lane-gate-$repo-run-$id" \
-    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" --setenv=LANE_GATE_HOTFIX="$hotfix" \
-    "$self" "$repo" "$gate" || die "systemd did not start run $id"
+    --setenv=LANE_GATE_RUN="$id" --setenv=LAGRANGE_LANE_GATE_CONF="$conf" --setenv=SSH_CLIENT="${SSH_CLIENT:-}" \
+    --setenv=LANE_GATE_HOTFIX="$hotfix" "$self" "$repo" "$gate" --class="$class" ${urgent:+--urgent} ${grant:+--grant="$grant"} || die "systemd did not start run $id"
   i=0
   queued_line='^lane-gate: run [^ ]* of [^ ]* queued [0-9]*$'
   until grep -q -e '^lane-gate: seat ' -e "$queued_line" "$rd/entry.log" 2>/dev/null || [ -s "$rd/exit" ]; do
@@ -1284,7 +1406,7 @@ growth_due() {
   printf '%s' "$total"
 }
 # Why the host cannot take a run of GATE now, empty when it can: the CPU pressure, or without it the load ceiling of a
-# heavy gate and the idle core floor of a light one, then the free memory.
+# heavy gate and the idle core floor MIN (from setting NAME) of a light one of CLASS CLS, then the free memory.
 host_busy() {
   local p avail due left peak
   p="$(cpu_pressure)"
@@ -1299,9 +1421,9 @@ host_busy() {
         "$five" "$ceiling" "$cores" "$vcpus" "$stolen"
       return 0
     fi
-  elif [ "$idle" -lt "$floor" ]; then
-    printf '%s idle cores of %s, below the floor of %s (load %s; %s effective cores of %s vCPUs, %s%% stolen); the host is busy' \
-      "$idle" "$cores" "$floor" "$load" "$cores" "$vcpus" "$stolen"
+  elif floor_holds "$idle" "$cls" "$min"; then
+    printf '%s idle cores of %s, below the floor of %s (%s, load %s; %s effective cores of %s vCPUs, %s%% stolen); the host is busy' \
+      "$idle" "$cores" "$min" "$name" "$load" "$cores" "$vcpus" "$stolen"
     return 0
   fi
   avail="$(mem_available)"
@@ -1316,13 +1438,20 @@ host_busy() {
 
 # Why a claim of GATE cannot take a seat of REPO now, empty when it can: heavy gates leave one seat to light runs
 # (deployment/FR-527, stale heavy holders freed before the count refuses), every seat held (stale holders freed
-# first), the cost, the host of `host_busy` (deployment/FR-1586), and the aged heavy run a precommit
-# yields to while another seat is held (testing/FR-1348, deployment/FR-449).
+# first), the cost, the host of `host_busy` (deployment/FR-1586) with the idle core floor of a light one's CLASS
+# (deployment/FR-2027), and the aged heavy run a precommit yields to while another seat is held (testing/FR-1348,
+# deployment/FR-449). A lane claim also yields to a waiting landing and leaves LANE_GATE_LAND_SEATS free seats to
+# landings.
 refusal() {
-  local g="$1" held n free="" line=""
+  local g="$1" cls="${2:-$class}" held n free=0 min name line=""
+  read -r min name <<< "$(floor_of "$cls")"
   read_load
   if [ -z "$main_prove" ] && main_waits; then
     printf 'the prove of main %s waits for the next free seat and goes first' "$(awk '{ print $2; exit }' "$prove_mark")"
+    return 0
+  fi
+  if [ "$cls" = lane ] && land_waits; then
+    printf 'a landing check waits for the next free seat and goes first'
     return 0
   fi
   if heavy_gate "$g" && [ "$seats" -gt 1 ] && [ -z "$main_prove" ]; then
@@ -1340,9 +1469,9 @@ refusal() {
   fi
   for n in $(seq 1 "$seats"); do
     reclaim "$n"
-    [ -d "$(seat_lock "$n")" ] || { free=1; break; }
+    [ -d "$(seat_lock "$n")" ] || free=$((free + 1))
   done
-  if [ -z "$free" ]; then
+  if [ "$free" -eq 0 ]; then
     for n in $(seq 1 "$seats"); do
       stale "$n" || continue
       free_holder "$n"
@@ -1350,13 +1479,16 @@ refusal() {
       break
     done
   fi
-  if [ -z "$free" ]; then
+  if [ "$free" -eq 0 ]; then
     printf 'all %s lane-gate seats of %s are busy: %s' "$seats" "$repo" "$(holders)"
+  elif [ "$cls" = lane ] && [ "$free" -le "$land_seats" ]; then
+    printf '%s free lane-gate seats of %s are kept for landings (LANE_GATE_LAND_SEATS=%s): %s' "$free" "$repo" \
+      "$land_seats" "$(holders)"
   elif [ -z "$queue_wait" ] && ! cost_fits "$g"; then
     printf 'cost %s of %s does not fit, %s of %s cores in use; the host is busy' "$cost" "$g" "$used" "$cores"
   elif [ -z "$queue_wait" ] && line="$(host_busy "$g")" && [ -n "$line" ]; then
     printf '%s' "$line"
-  elif light_gate "$g"; then
+  elif light_gate "$g" && [ "$cls" = lane ]; then
     aged_run="$(aged)"
     if [ -n "$aged_run" ] && other_held; then
       printf 'heavy run %s has waited %s s on the load; new precommits wait' "${aged_run%% *}" "${aged_run#* }"
@@ -1384,12 +1516,17 @@ if [ "$gate" = admission ]; then
 fi
 
 # `seats` (coding-loop/FR-1920), read only: one line, how many seats of REPO a light run could take now, each with
-# no lock and the idle cores at or over the floor.
+# no lock and the idle cores at or over the floor of its class (deployment/FR-2027).
 if [ "$gate" = seats ]; then
   free=0
   for n in $(seq 1 "$seats"); do [ -d "$(seat_lock "$n")" ] || free=$((free + 1)); done
   idle="$(awk -v c="$(nproc)" '{ i = c - $1; if (i < 0) i = 0; printf "%d", i; exit }' "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")"
-  [ "${idle:-0}" -ge "$floor" ] || free=0
+  read -r light_floor _ <<< "$(floor_of "$class")"
+  ! floor_holds "${idle:-0}" "$class" "$light_floor" || free=0
+  if [ "$class" = lane ]; then
+    free=$((free - land_seats))
+    [ "$free" -ge 0 ] && ! land_waits || free=0
+  fi
   printf 'lane-gate: %s of %s seats of %s free\n' "$free" "$seats" "$repo"
   exit 0
 fi
@@ -1456,6 +1593,7 @@ cleanup() {
   [ -z "${mine:-}" ] || rm -f "$mine"
   rm -f "${admitted:-}" "${waiting:-}"
   [ -z "${main_prove:-}" ] || [ "$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null)" != "$$" ] || rm -f "$prove_mark"
+  [ -z "$landing" ] || rm -f "$land_wait/$$"
   [ -z "$probed" ] || git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$" 2>/dev/null
   release_claim
   if [ -n "$restore" ]; then
@@ -1655,6 +1793,7 @@ take_seat() {
   echo "$session" > "$lock/client"
   date +%s > "$lock/started"
   printf '%s\n' "$gate" > "$lock/gate"
+  printf '%s\n' "$class" > "$lock/class"
   mkdir "$lock/clients"
 }
 
@@ -1664,7 +1803,7 @@ may_claim() {
   while read -r f g t; do
     [ -n "$f" ] || continue
     [ "$f" != "$mine" ] || return 0
-    [ -n "$(refusal "$g")" ] || return 1
+    [ -n "$(refusal "$g" "$(class_of "$f")")" ] || return 1
   done <<QUEUE
 $(queued_runs)
 QUEUE
@@ -1688,6 +1827,14 @@ pause_filler() {
       fi
       ;;
     *) systemctl --user freeze lagrange-filler.slice 2> /dev/null || true ;;
+  esac
+}
+
+# Whether refusal WHY is for seats, the refusals a landing waits out: held seats, a main prove first, or queued runs.
+seat_short() {
+  case "$1" in
+    "all "*" lane-gate seats of "*" are busy"* | "the prove of main "* | "heavy gates hold "* | *" detached runs of "*) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -1735,8 +1882,10 @@ fi
 # A train's attached prepush counts only the runs the admission order puts before it (coding-loop/FR-1592).
 ahead="$(queued_runs | awk -v g="$gate" -v now="$(date +%s)" -v w="$lane_wait_s" '
   g != "prepush" { n++; next }
-  { k = split($1, p, "/"); t = substr(p[k], 1, index(p[k], "-") - 1) + 0 }
-  $2 == "prepush" || ($2 ~ /^(precommit|files:|mix:)/ && now - t > w) { n++ }
+  { k = split($1, p, "/"); s = substr(p[k], 1, index(p[k], "-") - 1); r = 3 }
+  length(s) > 12 { r = substr(s, 1, 1); s = substr(s, 2) }
+  { t = s + 0 }
+  $2 == "prepush" || r == "0" || ($2 ~ /^(precommit|files:|mix:)/ && now - t > w) { n++ }
   END { print n + 0 }')"
 if [ -z "$why" ] && [ "$ahead" -gt 0 ] && [ -z "$main_prove" ]; then
   why="$ahead detached runs of $repo are queued for a seat before this one: $(holders)"
@@ -1750,7 +1899,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     printf 'lane-gate: run %s of %s queued %s\n' "${same_name#*-}" "$repo" "$(place_of "$same")"
     exit 0
   fi
-  mine="$queue_dir/$(printf '%012d' "$(date +%s)")-$LANE_GATE_RUN"
+  mine="$queue_dir/$rank$(printf '%012d' "$(date +%s)")-$LANE_GATE_RUN"
   printf '%s %s\n' "$gate" "$tree" > "$mine"
   printf 'lane-gate: run %s of %s queued %s\n' "$LANE_GATE_RUN" "$repo" "$(place_of "$mine")"
   until may_claim; do
@@ -1761,7 +1910,7 @@ if [ -n "$why" ] && [ -n "$detached" ]; then
     pause_filler "$(refusal "$gate")" || true
     # A cancel removed the entry (deployment/FR-534).
     [ -e "$mine" ] || exit 130
-    if [ "$(($(date +%s) - 10#$(basename "$mine" | cut -d - -f 1)))" -ge "$max_queue" ]; then
+    if [ "$(($(date +%s) - $(queued_since "$mine")))" -ge "$max_queue" ]; then
       printf 'lagrange-lane-gate: run %s of %s waited %s s in the queue for a seat; expired: %s\n' "$LANE_GATE_RUN" "$repo" \
         "$max_queue" "$(refusal "$gate")"
       printf 'expired\n' > "$rd/state"
@@ -1787,6 +1936,23 @@ elif [ -n "$why" ] && [ -n "$main_prove" ]; then
     done
     why="$(refusal "$gate")"
     pause_filler "$why" || true
+  done
+elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] && seat_short "$why"; then
+  # An attached landing refused for seats waits for the next free seat; lane claims yield to its mark.
+  mkdir -p "$land_wait"
+  : > "$land_wait/$$"
+  landing=1
+  printf 'lagrange-lane-gate: %s; this landing check waits for the next free seat\n' "$why" >&2
+  while [ -n "$why" ]; do
+    release_claim
+    sleep "$poll"
+    client_here || exit 129
+    take_claim
+    free_stale
+    for n in $(seq 1 "$seats"); do
+      attach "$n" || true
+    done
+    why="$(refusal "$gate")"
   done
 elif [ -n "$why" ]; then
   printf 'lagrange-lane-gate: %s\n' "$why" >&2
@@ -1821,6 +1987,7 @@ if [ -n "$mine" ]; then
   mine=""
 fi
 [ -z "$main_prove" ] || rm -f "$prove_mark"
+[ -z "$landing" ] || rm -f "$land_wait/$$"
 read_load
 if [ -n "$queue_wait" ] && over_ceiling; then
   printf 'lagrange-lane-gate: load %s at or over the ceiling %s of %s cores; the run waits in the heavy queue\n' \
@@ -2036,6 +2203,7 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \
   --setenv=GATEHOUSE_LOCAL_ONLY=1 \
+  --setenv=GATEHOUSE_HEAVY_CLASS="$class" \
   --setenv=GATEHOUSE_BASE_REFRESH="$refetch" \
   --setenv=GATEHOUSE_RERUNS_UNTIL="$([ "$deadline" -le 0 ] || printf '%s' "$((deadline - wall / 6))")" \
   --setenv=GATEHOUSE_PROGRESS_DIR="$lock/progress" \

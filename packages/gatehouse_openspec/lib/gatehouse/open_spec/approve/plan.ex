@@ -38,7 +38,7 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     dir = tests_dir(yaml, settings[:proposed_contract_dir])
     tests = tests_moves(abs, yaml, dir)
 
-    with nil <- unmoved(abs, yaml, Enum.map(tests, &elem(&1, 0))),
+    with nil <- unmoved(abs, change.dir, yaml, Enum.map(tests, &elem(&1, 0))),
          nil <- target_exists(abs, yaml, dir, tests) do
       moves = yaml_move(abs, yaml) ++ tests
       amended? = moves != [] and File.regular?(Path.join(abs, "contract.yaml"))
@@ -114,14 +114,14 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
     end
   end
 
-  defp unmoved(abs, nil, _moved) do
+  defp unmoved(abs, rel, nil, _moved) do
     case files(abs, "proposed") do
       [] -> nil
-      [first | _] -> refuse(first, "proposed_contract:")
+      [first | _] -> refuse(rel, first, "proposed_contract:")
     end
   end
 
-  defp unmoved(abs, yaml, moved) do
+  defp unmoved(abs, rel, yaml, moved) do
     case Path.dirname(yaml) do
       "." ->
         nil
@@ -129,15 +129,15 @@ defmodule Gatehouse.OpenSpec.Approve.Plan do
       dir ->
         case files(abs, dir) -- [yaml | moved] do
           [] -> nil
-          [first | _] -> refuse(first, "proposed_contract_dir:")
+          [first | _] -> refuse(rel, first, "proposed_contract_dir:")
         end
     end
   end
 
-  defp refuse(file, setting),
+  defp refuse(rel, file, setting),
     do:
       {"approve.proposed_unmoved",
-       "#{file} would stay where it is: no `openspec: [#{setting}]` setting moves it, " <>
+       "#{file} would stay where it is (#{Path.join(rel, file)}): no `openspec: [#{setting}]` setting moves it, " <>
          "so the change would read approved without it"}
 
   # The test directory, when it sits under the proposed contract's directory.

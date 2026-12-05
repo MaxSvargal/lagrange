@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-03
-status: draft
+status: approved
 level: platform
 depends_on: [supervise-each-extension-apart, give-each-environment-its-own-database]
 blast_radius: coupled

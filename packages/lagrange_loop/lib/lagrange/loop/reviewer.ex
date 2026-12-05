@@ -89,6 +89,10 @@ defmodule Lagrange.Loop.Reviewer do
         limit_wait: ctx.config[:limit_wait],
         session_resumes: ctx.config[:session_resumes],
         kind: "reviewer",
+        launch: %{
+          id: "review:" <> Path.basename(worktree),
+          brief: %{tokens: budget, model: entry[:model], kind: :review}
+        },
         notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
       )
 
@@ -103,7 +107,12 @@ defmodule Lagrange.Loop.Reviewer do
           {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
 
         {:error, reason} ->
-          text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
+          text =
+            case reason do
+              {:limited, held} -> Lagrange.Loop.Settle.limit_ask(held)
+              text when is_binary(text) -> text
+              other -> inspect(other, limit: 5)
+            end
 
           error = %{
             verdict: :unknown,

@@ -205,6 +205,18 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
           ]
       end
       """)
+      |> LagrangeGen.append("config/runtime.exs", "TOCHKA_JWT", """
+
+      if config_env() != :test do
+        config :lagrange_payments,
+          tochka: [
+            jwt: System.get_env("TOCHKA_JWT"),
+            customer_code: System.get_env("TOCHKA_CUSTOMER_CODE"),
+            merchant_id: System.get_env("TOCHKA_MERCHANT_ID"),
+            vat_type: System.get_env("TOCHKA_VAT_TYPE")
+          ]
+      end
+      """)
       |> LagrangeGen.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
 
       if config_env() != :test do

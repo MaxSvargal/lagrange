@@ -36,7 +36,7 @@ way.
 
 ## What Changes
 
-- **Retired helpers are counted and held** (`testing/FR-1636`): a
+- **Retired helpers are counted and held** (`testing/FR-1838`): a
   `SuiteChecks` check `:retired` reads `tests: [retired_helpers: [...]]`
   from `.gatehouse.exs`, each entry a row key, a matcher (a call by
   function name, optionally its module and first literal argument; a local
@@ -71,7 +71,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1636`, the retired-helper ratchet.
+- `testing`: adds `testing/FR-1838`, the retired-helper ratchet.
 
 ## Impact
 

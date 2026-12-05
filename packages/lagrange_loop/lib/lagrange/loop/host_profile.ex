@@ -36,6 +36,8 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-1918`).
   `effect_commands` names the read-only commands a change's `effect:` may
   read as `command:NAME`, name to argv (`coding-loop/FR-1625`).
+  `ignore_units` lists the failed units the watch does not raise as items
+  (`coding-loop/FR-1620`).
   `lanes_min` is the floor the watch narrows its target of running loops to
   while the load is over the bound, default `lanes` (`coding-loop/FR-561`).
   """
@@ -64,7 +66,8 @@ defmodule Lagrange.Loop.HostProfile do
     :route_floor,
     :route_wait,
     :order,
-    :effect_commands
+    :effect_commands,
+    :ignore_units
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -525,7 +528,8 @@ defmodule Lagrange.Loop.HostProfile do
         route_floor: nil,
         route_wait: nil,
         order: [],
-        effect_commands: []
+        effect_commands: [],
+        ignore_units: []
       }
 
       {_source, database} = Lagrange.Loop.Database.resolve(supplied[:database], env)
@@ -607,6 +611,10 @@ defmodule Lagrange.Loop.HostProfile do
       else: :error
   end
 
+  defp value(:ignore_units, v) when is_list(v) do
+    if Enum.all?(v, &(is_binary(&1) and &1 != "")), do: {:ok, v}, else: :error
+  end
+
   defp value(:effect_commands, v) when is_list(v) do
     if Keyword.keyword?(v) and Enum.all?(v, &argv?/1), do: {:ok, v}, else: :error
   end
@@ -686,6 +694,7 @@ defmodule Lagrange.Loop.HostProfile do
 
   defp expected(:route_floor), do: "expected a load per core, 0 or more"
   defp expected(:route_wait), do: "expected a number of seconds, 0 or more"
+  defp expected(:ignore_units), do: "expected a list of unit names"
   defp expected(:order), do: "expected a list of distinct repository names"
 
   defp expected(:effect_commands),

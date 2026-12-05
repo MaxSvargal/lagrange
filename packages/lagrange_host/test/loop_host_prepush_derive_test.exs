@@ -1,4 +1,4 @@
-# protects: before its first step the host prepush derives the gate records in one rehearsal turn and one baseline drop, proves that tree, writes the patch and the tree beside the exit file and records the pass under the proved tree, so importing it with the patch commits the records alone on SHA (coding-loop/FR-389/S1, S2); PREPUSH_DERIVE=0 writes nothing
+# protects: before its first step the host prepush derives the gate records by one baseline drop and starts no real agent turn (coding-loop/FR-1972/S3), proves that tree, writes the patch and the tree beside the exit file and records the pass under the proved tree, so importing it with the patch commits the records alone on SHA (coding-loop/FR-389/S1, S2); PREPUSH_DERIVE=0 writes nothing
 defmodule LagrangeHost.LoopHostPrepushDeriveTest do
   use ExUnit.Case, async: true
 
@@ -8,9 +8,9 @@ defmodule LagrangeHost.LoopHostPrepushDeriveTest do
   @records for c <- ~w(a b c), do: "openspec/changes/#{c}/rehearsal.txt"
   @baseline "packages/pkg/surface.baseline"
 
-  # The agent CLI: one line per turn. The `mix` of the clone: a rehearsal of
-  # the stale records is one turn that rewrites each of them, the baseline
-  # drop removes the row that no longer holds, and the gate passes.
+  # The agent CLI: one line per turn, a trap (coding-loop/FR-1972). The `mix`
+  # of the clone: a rehearsal would be one turn that rewrites each record, the
+  # baseline drop removes the row that no longer holds, and the gate passes.
   @bins %{
     "claude" => ~S|#!/bin/sh
 echo "cli turn $*" >> "$STUB_LOG"
@@ -120,6 +120,7 @@ exit 0
       env:
         [
           {"LAGRANGE_PREPUSH_CONF", Path.join(dir, "prepush.env")},
+          {"LAGRANGE_PREPUSH_LOADAVG", Path.join(dir, "no-such-loadavg")},
           {"HOME", dir},
           {"STUB_LOG", Path.join(dir, "log")},
           {"GIT_CONFIG_GLOBAL", "/dev/null"},
@@ -143,21 +144,21 @@ exit 0
     end
   end
 
-  @tag scenario: "coding-loop/FR-389/S1"
-  @tag baseline: "dead Pkg.kept/0\n"
-  test "the stale records are rehearsed in one turn and travel with the pass", ctx do
+  @tag scenario: ["coding-loop/FR-1972/S3", "coding-loop/FR-389/S1"]
+  test "the derive starts no agent turn, and the dropped rows travel with the pass", ctx do
     %{tmp_dir: dir, lane: lane, clone: clone, logs: logs, sha: sha, short: short} = ctx
     {out, 0} = prepush(ctx)
 
     assert File.read!(Path.join(logs, "prepush-#{short}.exit")) |> String.trim() == "0", out
-    assert [_one] = calls(dir, "cli turn"), out
+    assert calls(dir, "cli turn") == [], out
+    refute Enum.any?(calls(dir, "mix"), &(&1 =~ "rehearse")), out
     patch = Path.join(logs, "prepush-#{short}.records.patch")
     tree = Path.join(logs, "prepush-#{short}.tree") |> File.read!() |> String.trim()
 
-    for rel <- @records, do: assert(File.read!(Path.join(clone, rel)) == "tree: proved\n")
+    for rel <- @records, do: assert(File.read!(Path.join(clone, rel)) == "tree: old\n")
 
     gate = Enum.find_index(calls(dir, "mix"), &(&1 =~ ~r/^mix (prepush|gatehouse.run)/))
-    derive = Enum.find_index(calls(dir, "mix"), &(&1 == "mix lagrange.loop rehearse --stale"))
+    derive = Enum.find_index(calls(dir, "mix"), &(&1 == "mix gatehouse.surface --drop-stale"))
     assert derive && gate && derive < gate, out
     assert File.read!(Path.join(clone, "_build/prepush.passed")) =~ "prepush\t#{sha}\t#{tree}\n"
 
@@ -173,10 +174,7 @@ exit 0
     new = git(~w(rev-parse HEAD), lane)
     assert git(~w(rev-parse HEAD^), lane) == sha
     assert git(~w(rev-parse HEAD^{tree}), lane) == tree
-
-    assert git(~w(diff --name-only HEAD^ HEAD), lane) |> String.split("\n") |> Enum.sort() ==
-             Enum.sort(@records)
-
+    assert git(~w(diff --name-only HEAD^ HEAD), lane) == @baseline
     assert git(~w[log -1 --format=%(trailers:key=Records-For,valueonly)], lane) == sha
     assert Gatehouse.Gates.passed?(:prepush, new, lane)
   end

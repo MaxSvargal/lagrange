@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2050/S1
+    test: packages/lagrange_loop/test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2050/S2
+    test: packages/lagrange_loop/test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2050/S3
+    test: packages/lagrange_loop/test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop

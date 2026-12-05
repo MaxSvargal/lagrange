@@ -13,6 +13,12 @@ if config_env() == :test do
     secret_key_base: String.duplicate("k", 64),
     server: false
 
+  config :lagrange_test_kit, LagrangeTestKit,
+    repos: [KitTest.Repo],
+    migrations: [],
+    after: &KitTest.Setup.run/0,
+    sandbox: :manual
+
   config :lagrange_test_kit, greeting: "hello", ports: [mailer: KitTest.Mailer]
   config :phoenix, :json_library, Jason
   config :logger, level: :warning

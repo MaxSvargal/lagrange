@@ -19,10 +19,19 @@ defmodule Gatehouse.Config.Section do
               :ok | {:renumbered, String.t()} | {:error, String.t()}
 
   @doc """
+  Claims `change` for `branch` before the lane start command adds the
+  lane's worktree at `root` (`coding-loop/FR-403`): the section that holds
+  the claims answers in place of the plain ref claim, `{:error, text}` when
+  the lane may not start and no claim was left.
+  """
+  @callback lane_claim(root :: Path.t(), change :: String.t(), branch :: String.t()) ::
+              :ok | {:error, String.t()}
+
+  @doc """
   Sections of other keys this package supplies as defaults beneath
   `.gatehouse.exs`, merged key by key (`gates/FR-067`).
   """
   @callback defaults() :: keyword()
 
-  @optional_callbacks key: 0, validate: 1, paths: 0, handback: 3, defaults: 0
+  @optional_callbacks key: 0, validate: 1, paths: 0, handback: 3, lane_claim: 3, defaults: 0
 end

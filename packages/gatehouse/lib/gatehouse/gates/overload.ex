@@ -8,8 +8,8 @@ defmodule Gatehouse.Gates.Overload do
   NAME --all` on the same tree, on the seat with the lowest load per ceiling
   among the seats under their ceiling, this seat included. A green rerun is
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
-  as passed and the report still names; a red rerun is failed with both
-  outputs. The reruns of one `apply/4` share one wait of 10 minutes
+  as passed and the report still names, and the steps it held back run then;
+  a red rerun is failed with both outputs. The reruns of one `apply/4` share one wait of 10 minutes
   (`GATEHOUSE_OVERLOAD_WAIT_MS`) for a seat under its ceiling; past it each
   overload red fails naming each seat's load (`testing/FR-1379`). A rerun on
   another seat gives up this seat while it runs there
@@ -28,6 +28,12 @@ defmodule Gatehouse.Gates.Overload do
   refuses the rerun (one whose entry predates the light kind among them)
   is named and leaves it to another seat under its ceiling, this one
   included (`testing/FR-1450`).
+
+  A red whose rerun, as long as its first run, cannot end before
+  `GATEHOUSE_RERUNS_UNTIL` (the time lane-gate leaves for reruns,
+  `deployment/FR-1679`) is not rerun: it stays failed with a line saying so,
+  so the gate ends on the step's red, not on its wall stop
+  (`testing/FR-1422/S4`).
   """
   @moduledoc tier: :internal
 
@@ -135,6 +141,27 @@ defmodule Gatehouse.Gates.Overload do
     do: {no_seat(result, readings), wait}
 
   defp redo(result, first, root, rerun, wait) do
+    case too_late(result, reruns_until()) do
+      nil -> rerun_by_deadline(result, first, root, rerun, wait)
+      late -> {%{result | message: join(result.message, late)}, wait}
+    end
+  end
+
+  defp too_late(_result, nil), do: nil
+
+  defp too_late(result, until) do
+    seconds = round(result.seconds || 0)
+
+    if System.os_time(:second) + seconds > until,
+      do:
+        "==> #{result.step.name}: not rerun: a rerun of #{seconds} s cannot end before the rerun " <>
+          "time GATEHOUSE_RERUNS_UNTIL (#{until}); the red stands"
+  end
+
+  defp reruns_until,
+    do: Gatehouse.Tests.Lanes.reruns_until(Gatehouse.Config.env("GATEHOUSE_RERUNS_UNTIL"))
+
+  defp rerun_by_deadline(result, first, root, rerun, wait) do
     deadline = wait.deadline || deadline()
 
     case rerun.(result, Map.put(first, :deadline, deadline), root) do
@@ -240,6 +267,30 @@ defmodule Gatehouse.Gates.Overload do
   def over?(state, result) do
     load = Agent.get(state.loads, &Map.get(&1, result.step.name))
     overload?(result, load, state.ceiling) or load_red?(result, load)
+  end
+
+  @doc """
+  The steps of `results` that did not run and that only green overload reruns
+  held back, directly or through another such step, in order.
+  """
+  @spec held_back([Result.t()]) :: [Gatehouse.Step.t()]
+  def held_back(results) do
+    passed = for result <- results, passed?(result), into: MapSet.new(), do: result.step.name
+
+    results
+    |> Enum.filter(&(&1.status == :blocked and &1.kind != :cheap_red))
+    |> held_back(passed, [])
+  end
+
+  defp held_back(blocked, passed, held) do
+    case Enum.split_with(blocked, fn result -> Enum.all?(result.blocked_by, &(&1 in passed)) end) do
+      {[], _rest} ->
+        held
+
+      {now, rest} ->
+        steps = Enum.map(now, & &1.step)
+        held_back(rest, Enum.into(steps, passed, & &1.name), held ++ steps)
+    end
   end
 
   @doc "Whether `result` is a green overload rerun, which passes its gate."

@@ -1,0 +1,13 @@
+# deployment/FR-2029. Managed by ops/ansible (role access, guard) - edit there, not here.
+[sshd]
+enabled = true
+backend = systemd
+mode = aggressive
+banaction = nftables
+banaction_allports = nftables[type=allports]
+maxretry = 3
+findtime = 1d
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 4w
+ignoreip = {{ (['127.0.0.1/8', '::1'] + ((lagrange_fleet.addresses | default([])) if lagrange_fleet is defined else []) + lagrange_ssh_guard_allow) | unique | join(' ') }}

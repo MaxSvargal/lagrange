@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2040/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2041/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host

@@ -3,6 +3,9 @@
 - [ ] 1.1 Write `coding-loop/FR-715/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stream_own_parks_test.exs` over event rows built in the store; S1 and S2 are red on the base. Then read causes and the load samples in `Lagrange.Loop.StreamCost`, add `park_min` to `Lagrange.Loop.Config`, and lift a stale hold at tick in `Lagrange.Loop.Watch`. Oracle: a window that counts host parks holds the stream of S1. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_own_parks_test.exs test/lagrange/loop/stream_cost_test.exs` green, S1 and S2 red on the base.
 
+- [ ] 1.2 After 1.1, write `coding-loop/FR-715/S4` first in `packages/lagrange_loop/test/lagrange/loop/stream_own_parks_test.exs` over nine `harness` park rows and an active `stream:core` hold at share 0.9; red on the base, where a harness fault counts as a park in the window. Then make the window of `Lagrange.Loop.StreamCost` leave out every run whose recorded cause or verdict environment is `harness`, and lift the hold at tick by 1.1's rule. Oracle: a window that leaves out `host` parks but keeps `harness` ones reads 0.9 in S4 and keeps the hold. {tokens: 30000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_own_parks_test.exs` green on the check host, S4 red on the base.
+
 ## 2. Route the other parks
 
 - [ ] 2.1 After 1.1, write `coding-loop/FR-716/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/host_park_item_test.exs`, then open and close the keyed host item from `Lagrange.Loop.Steward`. Oracle: an item keyed by stream opens six items for the six streams of S1. {tokens: 60000}

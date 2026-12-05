@@ -5,8 +5,9 @@
 When the repository's hook refuses a commit the runner makes in a run's
 worktree (a task, plan, repair, stable-part or revert commit), the runner
 SHALL keep the worktree's tree under the run's ref, leave the worktree
-clean, and park the run with an ask that names the commit, the hook's
-first lines of output, and the answers `subject: TEXT` and a fix in
+clean, and park the run with an ask that names the commit, the last lines of
+the hook's output with its compile lines (`==>`, `Compiling`,
+`Generated`, `warning:` blocks) left out, and the answers `subject: TEXT` and a fix in
 words, without raising, so its process ends with the waiting code of
 `coding-loop/FR-236`. An
 answer `subject: TEXT` SHALL restore the kept tree and, when the answer

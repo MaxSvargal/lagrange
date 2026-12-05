@@ -1,0 +1,10 @@
+status: draft
+level: structure
+version: 1
+requires: []
+resources: []
+# Behaviour-preserving: only test files move, no requirement changes and
+# no scenario is stated (`skip_specs: true`). The proof is the package's
+# mutation score and `mix gatehouse.migration_report` (`testing/FR-1623`)
+# before and after, recorded in each task line.
+scenarios: []

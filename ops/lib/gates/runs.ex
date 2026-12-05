@@ -475,6 +475,36 @@ defmodule Ops.Gates.Runs do
     end
   end
 
+  @doc """
+  Runs `mix lagrange_test_kit.inventory` in each package whose `config/test.exs` sets
+  `inventory: :gate`; a fact no law covers fails the step naming the package (`testing/FR-1636`).
+  """
+  def platform_inventory do
+    packages =
+      for path <- Path.wildcard(Path.join(@root, "packages/*/config/test.exs")),
+          File.read!(path) =~ "inventory: :gate",
+          do: path |> Path.dirname() |> Path.dirname()
+
+    failed =
+      for package <- packages,
+          {output, status} =
+            System.cmd("mix", ["lagrange_test_kit.inventory"],
+              cd: package,
+              env: [
+                {"MIX_ENV", "test"},
+                {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+                {"MIX_BUILD_PATH", nil}
+              ],
+              stderr_to_stdout: true
+            ),
+          status != 0,
+          do: "#{Path.relative_to(package, @root)}:\n#{output}"
+
+    if failed != [], do: Mix.raise("platform_inventory failed:\n" <> Enum.join(failed, "\n"))
+
+    Mix.shell().info("platform_inventory: #{length(packages)} packages hold")
+  end
+
   def package_tests(argv, root \\ @root) do
     framework = Ops.PackageTests.packages(root)
     dirs = if argv == [], do: framework, else: Enum.filter(argv, &(&1 in framework))

@@ -70,4 +70,28 @@ defmodule LagrangeTestKit.LanesTest do
     assert LagrangeTestKit.Tiers.file(dir) == Path.join(dir, "ops/tiers.exs")
     refute :browser in Enum.map(LagrangeTestKit.Tiers.all(dir), & &1.tag)
   end
+
+  # guards: a package whose derived suites the kit mounts gets no mount-on lane in an affected run.
+  @tag subject: "LagrangeTestKit.Lanes/an-app-that-mounts-derived-suites-names-its-mounted-args"
+  test "an app that starts the kit and names domains has mounted args; derived: false has none",
+       %{tmp_dir: dir} do
+    File.mkdir_p!(Path.join(dir, "test"))
+    File.mkdir_p!(Path.join(dir, "config"))
+    File.write!(Path.join(dir, "test/test_helper.exs"), "LagrangeTestKit.start_platform()\n")
+    File.write!(Path.join(dir, "mix.exs"), "[ash_domains: [App.Domain]]\n")
+
+    assert LagrangeTestKit.Lanes.mounted_args(dir) ==
+             ["--exclude", "test", "--include", "derived"]
+
+    File.write!(
+      Path.join(dir, "config/test.exs"),
+      "# derived: false is said below\nderived: false\n"
+    )
+
+    assert LagrangeTestKit.Lanes.mounted_args(dir) == nil
+
+    File.write!(Path.join(dir, "config/test.exs"), "# derived: false\n")
+    File.write!(Path.join(dir, "test/test_helper.exs"), "ExUnit.start()\n")
+    assert LagrangeTestKit.Lanes.mounted_args(dir) == nil
+  end
 end

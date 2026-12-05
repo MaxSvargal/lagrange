@@ -267,6 +267,40 @@ defmodule Lagrange.Loop.SessionsTest do
       Sessions.pass(seams(DateTime.add(t0, 3780), mtime: mtime))
       assert_received {:started, _}
     end
+
+    @tag scenario: "coding-loop/FR-1886/S3"
+    test "a limit on one account never pauses a session another account has room for", %{
+      dir: dir
+    } do
+      t0 = DateTime.truncate(DateTime.utc_now(), :second)
+      held = Path.join(dir, "acct")
+      free = Path.join(dir, "free")
+      LimitHold.place(held, DateTime.add(t0, 86_400), "quota refused", "test")
+      lane!(dir, "lane-9", ["You've hit your weekly limit"])
+      accounts = [%{dir: held, user: nil}, %{dir: free, user: nil}]
+
+      Sessions.pass(seams(t0, mtime: fn _ -> t0 end, accounts: accounts))
+
+      assert_received {:started, spec}
+      assert spec.account == free
+      assert %{"state" => "resumed", "account" => ^free} = Sessions.get("lane-9")
+    end
+
+    @tag scenario: "coding-loop/FR-1886/S3"
+    test "a limited slot turn stops waiting on its reset while another account has room", %{
+      dir: dir
+    } do
+      run = fn _request -> refusal("turn-9") end
+      assert {:error, _} = Accounts.turn(request(dir), run, turn_opts())
+      assert %{"state" => "limited"} = Sessions.get("turn-9")
+
+      Sessions.pass(accounts: [%{dir: LimitHold.account([]), user: nil}])
+      assert %{"state" => "limited"} = Sessions.get("turn-9")
+
+      Sessions.pass(accounts: [%{dir: Path.join(dir, "free"), user: nil}])
+      assert %{"state" => "moved"} = Sessions.get("turn-9")
+      assert Sessions.findings() |> Enum.filter(&(&1.key =~ "turn-9")) == []
+    end
   end
 
   describe "coding-loop/FR-1887 the alerts" do

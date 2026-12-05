@@ -10,6 +10,8 @@ defmodule Gatehouse.Config do
   """
   @moduledoc tier: :public
 
+  require Logger
+
   @file_name ".gatehouse.exs"
   @keys [
     :base,
@@ -36,6 +38,10 @@ defmodule Gatehouse.Config do
     :shell,
     :source_rules,
     :prompt_names,
+    :rule_checks,
+    :doctests,
+    :dsl_examples,
+    :dsl_rules,
     :text,
     :ash_codegen,
     :sobelow,
@@ -101,6 +107,8 @@ defmodule Gatehouse.Config do
      "Milliseconds between tries for a free gate slot."},
     {"GATEHOUSE_HEAP_CAP", :integer, nil,
      "Heap cap in MB for a rule and a step; else 1 GB and 4 GB."},
+    {"GATEHOUSE_HEAVY_CLASS", :text, nil,
+     "The lane gate's class of a heavy run: main or land go first, else lane."},
     {"GATEHOUSE_HEAVY_PORT", :integer, "47047", "The port of the first heavy-run seat."},
     {"GATEHOUSE_HEAVY_ROUTE", :text, nil, "Why a queued heavy run was sent to another seat."},
     {"GATEHOUSE_HEAVY_RUN", :text, nil, "The token of the heavy run the process is inside."},
@@ -111,7 +119,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_HOST_HEAVY_RUNS", :integer, nil,
      "How many seats the host shares across products."},
     {"GATEHOUSE_IMAGE_DIGEST", :text, nil, "The image digest of a container run."},
-    {"GATEHOUSE_KEEP_GOING", :flag, nil, "1 starts every test lane after one fails."},
+    {"GATEHOUSE_KEEP_GOING", :flag, nil, "0 stops a run at its first red; else it goes on."},
     {"GATEHOUSE_LANE_CASES", :integer, nil, "The --max-cases of a test lane."},
     {"GATEHOUSE_LANE_RUN", :text, nil,
      "The run a test lane's processes carry, by which its leftovers end."},
@@ -137,7 +145,13 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_PASS_STORE", :path, nil,
      "The directory a relative pass store lives under; else the git dir."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PREPUSH_BY", :text, nil,
+     "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
+    {"GATEHOUSE_PUSH_DRAFT", :text, nil,
+     "The draft heads a push carries, for the approved-edit check."},
+    {"GATEHOUSE_PUSH_REMOTE", :text, nil,
+     "The remote a push goes to, for the approved-edit check."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
@@ -556,7 +570,12 @@ defmodule Gatehouse.Config do
   def validate(other),
     do: raise(ArgumentError, "#{@file_name} must return a keyword list, got: #{inspect(other)}")
 
-  @doc "The value of `key` under `root`, else `default`."
+  @doc """
+  The value of `key` under `root`, else `default`. Only `key`'s own section
+  is validated; a top-level key this code does not know (a newer
+  `.gatehouse.exs` read by a running VM) is left out with a warning, where
+  `read/1` fails on it.
+  """
   @doc extension_point: [
          [
            key: :readonly,
@@ -568,7 +587,40 @@ defmodule Gatehouse.Config do
            since: "1.0"
          ]
        ]
-  def get(key, default \\ nil, root \\ root()), do: Keyword.get(read(root), key, default)
+  def get(key, default \\ nil, root \\ root()), do: Keyword.get(read_key(root, key), key, default)
+
+  defp read_key(root, key) do
+    case eval(root) do
+      nil ->
+        []
+
+      config when not is_list(config) ->
+        validate(config)
+
+      config ->
+        config = with_defaults(config)
+
+        {extensions, unloaded} =
+          Enum.split_with(Keyword.get(config, :extensions, []), &Code.ensure_loaded?/1)
+
+        sections = Enum.filter(extensions, &function_exported?(&1, :key, 0))
+        known = @keys ++ Enum.map(sections, & &1.key())
+        unknown = if unloaded == [], do: Enum.uniq(Keyword.keys(config) -- known), else: []
+
+        if unknown != [],
+          do:
+            Logger.warning(
+              "#{path(root)}: unknown keys #{inspect(unknown)} left out of this read"
+            )
+
+        config = Keyword.drop(config, unknown)
+        module = Enum.find(sections, &(&1.key() == key))
+
+        if module && Keyword.has_key?(config, key),
+          do: Keyword.update!(config, key, &module.validate/1),
+          else: config
+    end
+  end
 
   @doc "The section `key` under `root` as a keyword list, `[]` when absent."
   def section(key, root \\ root()), do: get(key, [], root)

@@ -68,12 +68,16 @@ days. One RESHER loop (`8c6f3cf9`, 2026-11-16) shows the whole pattern
   cold build.
 - **A product loop that converged no task for hours raises one held ask
   (`coding-loop/FR-530`).** It extends `coding-loop/FR-272` and
-  `coding-loop/FR-431`: after `progress_hours` (default 6) without a
+  `coding-loop/FR-431`: after `progress_hours` (default 2) without a
   converged task while approved work is open, the watch keeps one
   `no_progress` item for the orchestrator naming one cause class
-  (`same_task`, `red_gate`, `no_slot`, `refused`, `other`) with its
-  evidence, open while loops are live, reopened if closed by hand, closed
-  by the next converged task.
+  (`same_task`, `parked`, `red_gate`, `no_slot`, `refused`, `other`) with
+  its evidence, open while loops are live, reopened if closed by hand,
+  closed by the next converged task, and the health pass keeps one
+  `stall:REPO` alert beside it. Hotfix 2026-12-02: the RESHER loop on 130
+  converged 1 of 23 task runs in 24 hours (17 waiting, 91 failed loops)
+  with no alarm; the default falls from 6 to 2 hours and the `parked`
+  class names the top park cause (`coding-loop/FR-530/S6`).
 - **A waiting later task does not hold an earlier task of its change
   (`coding-loop/FR-531`).** It narrows `coding-loop/FR-363`: a waiting run
   holds its own task and the tasks that build on it, not the change; the

@@ -1,0 +1,7 @@
+# Resource.action	actor kind	tenant state	allow|refuse (verification/FR-1234)
+# The pins of Lagrange.Examples.RefusedBaseTest: close is refused in every member cell,
+# reopen is allowed in one, which is no pin.
+Lagrange.Examples.RefusedBaseTest.Fx.Ledger.close	clerk	active	refuse
+Lagrange.Examples.RefusedBaseTest.Fx.Ledger.close	clerk	suspended	refuse
+Lagrange.Examples.RefusedBaseTest.Fx.Ledger.reopen	clerk	active	refuse
+Lagrange.Examples.RefusedBaseTest.Fx.Ledger.reopen	clerk	suspended	allow

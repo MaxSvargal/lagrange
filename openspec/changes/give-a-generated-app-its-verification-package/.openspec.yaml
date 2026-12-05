@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-11-25
+status: approved
+level: platform
+depends_on: [derive-verification-from-declarations]
+blast_radius: coupled
+stream: testing
+origin: agent

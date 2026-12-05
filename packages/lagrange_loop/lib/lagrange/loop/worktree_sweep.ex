@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.WorktreeSweep do
   @moduledoc """
   The loop host's worktree sweep (`deployment/FR-1622`): drops the `_build`
-  and `deps` of each git worktree directly under the given roots that has
+  and `deps` of each git worktree under the given roots (found up to three directories down, at
+  REPO/KIND/TREE, and never searched inside) that has
   been quiet for `quiet_hours` (3 by default), with no process of this
   account inside it and no live run holding it. It never touches a
   worktree's source or a branch. Base clones (`*-base`) and the train queue
@@ -14,6 +15,7 @@ defmodule Lagrange.Loop.WorktreeSweep do
   alias Lagrange.Loop.Store.{Loop, TaskRun}
 
   @caches ["_build", "deps"]
+  @depth 3
   @keep [~r/-base$/, ~r/^trainq(-.*)?$/]
 
   @type result :: %{swept: [Path.t()], kept: [{Path.t(), String.t()}]}
@@ -33,14 +35,11 @@ defmodule Lagrange.Loop.WorktreeSweep do
 
     for root <- roots,
         root = Path.expand(root),
-        {:ok, names} <- [File.ls(root)],
-        name <- Enum.sort(names),
-        dir = Path.join(root, name),
-        File.dir?(dir),
-        sweepable?(name, dir),
+        dir <- trees(root, 1),
+        sweepable?(Path.basename(dir), dir),
         reduce: %{swept: [], kept: []} do
       acc ->
-        case why_kept(root, dir, {now, quiet}, busy, held) do
+        case why_kept(Path.dirname(dir), dir, {now, quiet}, busy, held) do
           nil ->
             if opts[:dry_run] != true, do: drop(dir)
             %{acc | swept: acc.swept ++ [dir]}
@@ -67,9 +66,37 @@ defmodule Lagrange.Loop.WorktreeSweep do
     |> Enum.flat_map(&List.wrap(&1.worktree))
   end
 
+  # The git worktrees below `dir`, down to @depth levels; a worktree is never entered.
+  defp trees(dir, level) do
+    case File.ls(dir) do
+      {:ok, names} ->
+        for name <- Enum.sort(names),
+            child = Path.join(dir, name),
+            File.dir?(child),
+            tree <- descend(child, level),
+            do: tree
+
+      _ ->
+        []
+    end
+  end
+
+  defp descend(child, level) do
+    cond do
+      File.exists?(Path.join(child, ".git")) -> [child]
+      kept_name?(Path.basename(child)) -> []
+      level < @depth and not symlink?(child) -> trees(child, level + 1)
+      true -> []
+    end
+  end
+
+  defp symlink?(path), do: match?({:ok, %{type: :symlink}}, File.lstat(path))
+
+  defp kept_name?(name), do: Enum.any?(@keep, &Regex.match?(&1, name))
+
   # A git worktree or clone with a cache to drop, not one the sweep keeps by name.
   defp sweepable?(name, dir) do
-    not Enum.any?(@keep, &Regex.match?(&1, name)) and File.exists?(Path.join(dir, ".git")) and
+    not kept_name?(name) and File.exists?(Path.join(dir, ".git")) and
       Enum.any?(@caches, &exists?(Path.join(dir, &1)))
   end
 

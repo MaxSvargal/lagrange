@@ -22,6 +22,12 @@ if config_env() == :test do
   config :lagrange_resource, Lagrange.Resource.Secrets,
     key: "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
 
+  config :lagrange_test_kit, LagrangeTestKit,
+    repos: [Lagrange.Resource.TestRepo],
+    migrations: [Path.expand("../priv/test_migrations", __DIR__)],
+    derived: false,
+    sandbox: :manual
+
   config :lagrange_resource, Lagrange.Resource.TestRepo,
     url:
       System.get_env("DATABASE_URL") ||
@@ -32,6 +38,8 @@ if config_env() == :test do
           "lagrange_resource_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox,
     pool_size: 10,
+    # Race callers of one sandbox connection queue for it on a loaded host.
+    queue_target: 5_000,
     log: false
 
   config :logger, level: :warning

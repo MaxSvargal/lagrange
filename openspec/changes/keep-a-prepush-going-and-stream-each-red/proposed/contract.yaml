@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1832/S1
+    test: test/gatehouse/keep_going_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-1832/S2
+    test: test/gatehouse/keep_going_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-1832/S3
+    test: test/gatehouse/gates_cheap_stop_test.exs
+    app: gatehouse
+  - id: testing/FR-1833/S1
+    test: test/gatehouse/keep_going_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-1833/S2
+    test: test/gatehouse/keep_going_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-1833/S3
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S2
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S3
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host
+  - id: deployment/FR-257/S4
+    test: test/loop_host_prepush_test.exs
+    app: lagrange_host

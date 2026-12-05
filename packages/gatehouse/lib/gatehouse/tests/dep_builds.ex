@@ -2,7 +2,8 @@ defmodule Gatehouse.Tests.DepBuilds do
   @moduledoc """
   Marks for rebuild each fetched dependency in a package's own build that was
   compiled against another build of a dependency it reads, which `mix
-  deps.get` and `mix deps.update` mark only in the root build.
+  deps.get` and `mix deps.update` mark only in the root build, and each one
+  whose build lost a beam its app file names (`testing/FR-1731`).
   """
 
   @scm_manifest ".mix/compile.elixir_scm"
@@ -10,9 +11,12 @@ defmodule Gatehouse.Tests.DepBuilds do
   @doc """
   Before a `mix compile` in `dir` with `env`: removes the SCM manifest of
   each dependency in the build it writes whose own lock entry, or one of a
-  dependency it reads, changed since it compiled, or whose dependency compiled
-  after it, under the nearest `mix.lock`. Returns the apps marked, by lib
-  directory.
+  dependency it reads, changed since it compiled, whose dependency compiled
+  after it, or whose `ebin` lacks a module its `.app` names, under the
+  nearest `mix.lock`. Mix trusts a current stamp and never compiles such a
+  dependency again on its own. It waits for Mix's lock on that build, so it
+  never marks a dependency another `mix` is compiling there. Returns the apps
+  marked, by lib directory.
   """
   def mark_stale(dir, env) do
     case lockfile(Path.expand(dir)) do
@@ -21,9 +25,17 @@ defmodule Gatehouse.Tests.DepBuilds do
 
       lockfile ->
         lock = Mix.Dep.Lock.read(lockfile)
-        for lib <- lib_dirs(dir, env), into: %{}, do: {lib, mark_lib(lib, lock)}
+
+        for lib <- lib_dirs(dir, env),
+            into: %{},
+            do: {lib, locked(lib, fn -> mark_lib(lib, lock) end)}
     end
   end
+
+  # Mix compiles a build's dependencies and rechecks them under this lock; a
+  # manifest removed in between fails that recheck.
+  defp locked(lib, fun),
+    do: Mix.Project.with_build_lock([deps_build_path: Path.dirname(lib)], fun)
 
   defp lockfile(dir) do
     path = Path.join(dir, "mix.lock")
@@ -67,7 +79,9 @@ defmodule Gatehouse.Tests.DepBuilds do
           Enum.any?(reads[app], &match?({:ok, later} when later > at, built[&1])),
           do: app
 
-    stale = dependents(changed ++ behind, reads) -- changed
+    torn = for {app, {:ok, _at}} <- built, torn?(Path.join(lib, Atom.to_string(app))), do: app
+
+    stale = dependents(changed ++ behind ++ torn, reads) -- changed
 
     for app <- stale do
       File.rm(Path.join([lib, Atom.to_string(app), @scm_manifest]))
@@ -85,6 +99,23 @@ defmodule Gatehouse.Tests.DepBuilds do
       {:ok, at}
     else
       _ -> :changed
+    end
+  end
+
+  # A stamped build whose `.app` names a module with no beam beside it: a
+  # rebuild stopped half way. A build with no readable `.app` is left alone.
+  defp torn?(dir) do
+    ebin = Path.join(dir, "ebin")
+    app = Path.basename(dir)
+
+    with {:ok, [{:application, _name, props}]} <-
+           :file.consult(String.to_charlist(Path.join(ebin, app <> ".app"))),
+         modules when is_list(modules) <- props[:modules],
+         {:ok, files} <- File.ls(ebin) do
+      present = MapSet.new(files)
+      Enum.any?(modules, &(not MapSet.member?(present, Atom.to_string(&1) <> ".beam")))
+    else
+      _ -> false
     end
   end
 

@@ -12,6 +12,11 @@ The loop host runs one loop per Unix account, each with its own checkout, databa
 - **One green prover.** The cross-account `lagrange-green.lock` is removed; one oneshot service and the `green` compare-and-swap serialize the proof. The failed-marker skip and the busy-seat retry stay; the coalescing proof loop of `coalesce-green-proofs-to-the-newest-main` is kept as it is.
 - **Migration.** For each account listed in `lagrange_loop_retired`, and before it writes the owner's checkouts, the converge stops new starts, waits for running proofs, prepush runs and turns, then stops the loop, green and Docker user units, failing rather than cutting work short; it keeps their `~/loops`, `~/prepush` and databases, naming them.
 - **The probe reads every sign-in.** `mix host.probe --loop` asks `claude auth status` once per Claude account, with that account's directory.
+- **A limit or billing refusal is a refused turn (hotfix 2026-12-02).** A turn whose result text is the usage-limit line or a billing refusal, marked an error or not, holds its account for the pool and never counts as a finished turn or task; one notice per account and refusal opens within 5 minutes (`coding-loop/FR-013/S7`).
+
+## Evidence
+
+Read by the orchestrator on 2026-12-02 from the RESHER loop on 130, last 24 hours: 23 task runs, 1 converged, 17 waiting, 91 failed loops. Agent runs whose output was a Claude limit or billing refusal ("can't use your Claude subscription", "hit the Claude limit") were counted as finished: the stream reader takes a limit only from a result marked an error, and its words miss the billing refusal (`lagrange@195ca9361:packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:204`, `lagrange@195ca9361:packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:215`). Not a timed measurement.
 
 ## Non-Goals
 

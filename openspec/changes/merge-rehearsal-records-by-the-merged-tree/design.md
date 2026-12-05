@@ -8,7 +8,7 @@ reader judges it by the `tree:` line against the working tree:
 `Lagrange.Loop.Rehearsal.stale/1`
 (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:67`),
 `Ops.LoopRehearsal` for the `loop.rehearsal` step
-(`ops/lib/loop_rehearsal.ex:130`, `ops/lib/loop_rehearsal.ex:277`), and
+(`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:130`, `lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:277`), and
 the train's rehearsal set on dev2. The drivers of `coding-loop/FR-358`
 cover `tasks.md` and snapshots (`.gitattributes:21`,
 `.gitattributes:22`), not records.
@@ -151,6 +151,6 @@ Other tree-keyed records can declare `merge=record` with their own
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:67`,
-`ops/lib/loop_rehearsal.ex:277`,
+`lagrange@c5bd47342e:ops/lib/loop_rehearsal.ex:277`,
 `packages/gatehouse/lib/gatehouse/merge_drivers.ex:30`,
 `.gitattributes:29`.

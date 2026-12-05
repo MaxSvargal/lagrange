@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2039/S1
+    test: test/lagrange/loop/vitals_wait_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2039/S2
+    test: test/lagrange/loop/vitals_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2040/S1
+    test: test/lagrange/loop/plan_horizon_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2041/S1
+    test: test/lagrange/loop/digest_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2041/S2
+    test: test/lagrange/loop/push_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2042/S1
+    test: test/lagrange/loop/directive_test.exs
+    app: lagrange_loop

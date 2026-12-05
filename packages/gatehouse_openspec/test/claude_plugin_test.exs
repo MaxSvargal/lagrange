@@ -366,53 +366,18 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       assert Enum.sort(skills) == [
                "lagrange-lane-protocol",
                "lagrange-orchestrator",
-               "lagrange-reviewer"
+               "lagrange-reviewer",
+               "lagrange-test-kit"
              ]
 
       assert eval_failures(@skills) == []
     end
   end
 
-  # `coding-loop/FR-146` and `FR-147`: a shipped skill's `name` is its
-  # directory, its description holds each of `phrases`, its SKILL.md runs
-  # under 200 lines and holds each of `markers`, none of its files holds
-  # Cyrillic, and each `references/` file it names exists.
-  defp skill_failures(skills, skill, opts) do
-    dir = Path.join(skills, skill)
-    text = File.read!(Path.join(dir, "SKILL.md"))
-    [_, frontmatter | _] = String.split(text, "---\n", parts: 3)
-    description = Regex.run(~r/^description: (.+)$/m, frontmatter, capture: :all_but_first)
-    lines = length(String.split(text, "\n"))
-
-    name =
-      if frontmatter =~ ~r/^name: #{Regex.escape(skill)}$/m,
-        do: [],
-        else: ["#{skill}: name is not #{skill}"]
-
-    phrases =
-      for phrase <- Keyword.get(opts, :phrases, []),
-          not (List.wrap(description) |> Enum.join() |> String.contains?(phrase)),
-          do: "#{skill}: description lacks \"#{phrase}\""
-
-    size = if lines < 200, do: [], else: ["#{skill}: #{lines} lines, not under 200"]
-
-    cyrillic =
-      for file <- Path.wildcard(Path.join(dir, "**/*.md")),
-          File.read!(file) =~ ~r/\p{Cyrillic}/u,
-          do: "#{skill}: Cyrillic in #{Path.relative_to(file, dir)}"
-
-    markers =
-      for marker <- Keyword.get(opts, :markers, []),
-          not String.contains?(text, marker),
-          do: "#{skill}: no marker `#{marker}`"
-
-    references =
-      for [ref] <- Regex.scan(~r{references/[\w.-]+\.md}, text, capture: :first) |> Enum.uniq(),
-          not File.regular?(Path.join(dir, ref)),
-          do: "#{skill}: names #{ref}, which does not exist"
-
-    name ++ phrases ++ size ++ cyrillic ++ markers ++ references
-  end
+  # `coding-loop/FR-146` and `FR-147`: the checks every shipped skill runs,
+  # shared with the test kit skill's (`Gatehouse.OpenSpec.SkillChecks`).
+  defp skill_failures(skills, skill, opts),
+    do: Gatehouse.OpenSpec.SkillChecks.failures(skills, skill, opts)
 
   defp card_failures(card, tools) do
     [_, person] = String.split(tools, "## The person's", parts: 2)
