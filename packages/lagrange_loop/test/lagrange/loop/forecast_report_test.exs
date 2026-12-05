@@ -3,6 +3,7 @@ defmodule Lagrange.Loop.ForecastReportTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.StateReporter
+  alias Lagrange.Loop.Store.Hold
 
   @t0 ~U[2026-12-05 10:00:00Z]
 
@@ -88,5 +89,39 @@ defmodule Lagrange.Loop.ForecastReportTest do
     git!(root, ["commit", "-q", "-m", "move the base"])
     report(root, DateTime.add(@t0, 21 * 60))
     assert_received :rates
+  end
+
+  @tag scenario: "coding-loop/FR-936/S1"
+  test "an all-hold of another repository does not hold the forecast", %{dir: dir} do
+    root = fixture(dir)
+
+    place =
+      &Ash.create!(
+        Hold,
+        %{repo_root: &1, target: "all", reason: "pause", by: "person", lifts: "resume"},
+        action: :place
+      )
+
+    other = place.(Path.join(dir, "elsewhere"))
+
+    holds = fn root ->
+      StateReporter.report(root,
+        seat: fn -> [] end,
+        slots: fn -> 4 end,
+        tickets: fn -> [] end,
+        host: "h1",
+        now: @t0,
+        rates: fn -> figures() end
+      )
+    end
+
+    holds.(root)
+    assert last(root, "forecast.repo/#{repo_name(root)}")["held"] == nil
+
+    Ash.update!(other, %{lifted_by: "person"}, action: :lift)
+    place.(root)
+    File.rm!(Path.join(Path.dirname(Gatehouse.Events.path(root)), "forecast.json"))
+    holds.(root)
+    assert is_binary(last(root, "forecast.repo/#{repo_name(root)}")["held"])
   end
 end
