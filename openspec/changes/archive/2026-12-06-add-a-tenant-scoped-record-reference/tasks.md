@@ -18,4 +18,6 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit` and `openspec validate add-a-tenant-scoped-record-reference --strict`; run `mix gatehouse.openspec.check`. {tokens: 15000}
+- [x] 4.1 Run `mix precommit` and `openspec validate add-a-tenant-scoped-record-reference --strict`; run `mix gatehouse.openspec.check`. {tokens: 15000}
+  Fault-injection: openspec/changes/add-a-tenant-scoped-record-reference/tasks.md -- none, a gate-run task changes no behavior
+  Caught-by: openspec/changes/add-a-tenant-scoped-record-reference/tasks.md -- not applicable, the gates it names are the check
