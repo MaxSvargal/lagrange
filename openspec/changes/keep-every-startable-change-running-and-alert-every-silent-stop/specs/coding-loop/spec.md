@@ -14,6 +14,20 @@ The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-lo
 - **WHEN** the watch ticks twice, then the tree moves and builds green
 - **THEN** it builds once, holds both ticks and keeps one `build` alert naming the error line; on the new tree it builds once more, ticks and closes the alert; a green tree builds once however often it ticks
 
+### Requirement: `coding-loop/FR-2059` - a loop start applies its pending loop migrations
+
+When `mix lagrange.loop watch` or a `mix lagrange.loop run` other than `--dry-run` starts on a loop database that lacks loop migrations (`coding-loop/FR-512`), it SHALL apply them through the migration path `setup` uses, in the same order, log the first missing migration, and go on. When applying fails it SHALL refuse, naming the missing migration, the failure and `run mix lagrange.loop setup`. The start SHALL not prepare the database server or write the OS service unit; those stay with `setup`. Every other command keeps the refusal of `coding-loop/FR-512`.
+
+#### Scenario: a watch start on a database one migration behind migrates and ticks {#coding-loop/FR-2059/S1}
+- **GIVEN** a loop database without the migration `20261205145236_keep_an_inbox_cursor_per_client` and without its table
+- **WHEN** `mix lagrange.loop watch --once` starts
+- **THEN** it logs the missing migration, the migration is applied, the watch ticks, and no setup line (`the loop's database is ready`, the unit) is printed
+
+#### Scenario: a migration that fails to apply refuses the start naming it {#coding-loop/FR-2059/S2}
+- **GIVEN** a loop database without the record of `20261205145236_keep_an_inbox_cursor_per_client` whose `inbox_cursors` table already exists
+- **WHEN** `mix lagrange.loop watch --once` starts
+- **THEN** it exits with an error naming the migration, the failure about `inbox_cursors` and `run mix lagrange.loop setup`, and the migration stays unrecorded
+
 ### Requirement: `coding-loop/FR-1963` - the watch stops a run unit its loop no longer needs
 
 At each tick in the unit start mode the watch SHALL read the active `lagrange-loop-<id>` units against their loops. A unit whose loop ended in the database SHALL be stopped once its loop recorded nothing for `stale_after` seconds. A unit whose loop is live, recorded nothing for `limit_wait` seconds, whose control group holds no process but the VM's, and whose turn waits neither on the usage limit nor on the load hold, SHALL be stopped and its loop SHALL end failed with an `orphaned` event, so its locks and slot free. Each stop SHALL be recorded as a `unit_stopped` event naming the reason.

@@ -16,6 +16,9 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_coder_parks_test.exs test/lagrange/loop/stream_cost_test.exs` green on the check host.
   Fault-injection plan: (a) keep harness faults in the window: S1 is held; (b) leave every verdict out: S2 is not held.
   Lane note: implemented on the base in 61a4933f19 and fc563700ff; ticked by lane-1 of make-the-loops-self-healing; tests not run in this lane (no-check mode).
+- [ ] 2.3 Write `coding-loop/FR-2059/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/start_migrates_test.exs`; S1 is red on the base, which refuses every start on a missing migration. Then let `mix lagrange.loop watch` and `run` apply pending loop migrations through setup's own migrate function before they act, refusing with the migration named when it fails. {after: 2.2} {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/start_migrates_test.exs test/lagrange/loop/schema_check_test.exs` green.
+  Fault-injection plan: (a) drop the start's migrate call: S1 refuses; (b) swallow the migrate error: S2 sees no refusal.
 
 ## 3. Gates and host
 
