@@ -221,6 +221,10 @@ defmodule Lagrange.Metering.ConsumptionRecord do
     # when it ran (`metering/FR-027`).
     attribute(:credits, :decimal, public?: true)
 
+    # The credit reservation covering this work: a covered row is not counted
+    # in the period's credits used a second time (`metering/FR-040`).
+    attribute(:credit_reservation_id, :uuid, public?: true)
+
     # Stored, not derived: the subscription row may not survive offboarding.
     attribute(:period_start, :utc_datetime_usec, public?: true)
     attribute(:period_end, :utc_datetime_usec, public?: true)
@@ -336,6 +340,7 @@ defmodule Lagrange.Metering.ConsumptionRecord do
         :amount,
         :currency,
         :credits,
+        :credit_reservation_id,
         :period_start,
         :period_end,
         :occurred_at

@@ -59,7 +59,10 @@ defmodule Lagrange.Metering.Actions.PeriodTotals do
         ]
 
     ConsumptionRecord
-    |> Ash.Query.filter(tenant_ref == ^tenant_ref and occurred_at >= ^from and occurred_at < ^to)
+    |> Ash.Query.filter(
+      tenant_ref == ^tenant_ref and occurred_at >= ^from and occurred_at < ^to and
+        is_nil(credit_reservation_id)
+    )
     |> inserted(Keyword.get(opts, :inserted, {nil, nil}))
     |> Ash.aggregate(aggregates, authorize?: false)
     |> case do

@@ -21,3 +21,13 @@ Plans, subscriptions, credit packs and the payment provider boundary, as a
   `mix lagrange.billing.seed_plans`.
 - Money moves only at the provider, from a declared effect, never inside a
   transaction. Pass every charge's idempotency key to the provider.
+- Hold credits before work that spends them with
+  `Lagrange.Billing.CreditReservations.reserve/4`, settle each named part once
+  with `Lagrange.Billing.CreditReservations.settle/5`, and `Lagrange.Billing.CreditReservations.close/3` the reservation; close returns the rest, and
+  `Lagrange.Billing.CreditReservations.release_abandoned/1` (run by `Workers.ReleaseCreditHolds`) frees a hold
+  nobody closed. A refused `reserve` holds nothing. Mark the work's
+  consumption rows with `credit_reservation_id`; they are not counted again.
+  A grant that expired during the hold comes back as a grant with
+  `returned_from_id`, spendable for `returned_credit_days` (default 30).
+- A paid plan with no price-list row reads zero included credits; run
+  `mix lagrange.billing.seed_plans`.
