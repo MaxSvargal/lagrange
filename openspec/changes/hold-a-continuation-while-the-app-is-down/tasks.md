@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the gates for `lagrange_engine`. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run the gates for `lagrange_engine`. {no-behavior: gate runs; no logic}
