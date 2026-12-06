@@ -25,7 +25,7 @@ defmodule Gatehouse.DepsOwn do
 
     case File.read_link(deps) do
       {:ok, _} when shadow? ->
-        if main_deps?(root, deps), do: behind_lock(root, deps), else: linked(root, deps)
+        if own_deps?(root, deps), do: behind_lock(root, deps), else: linked(root, deps)
 
       {:ok, _} ->
         linked(root, deps)
@@ -42,6 +42,35 @@ defmodule Gatehouse.DepsOwn do
       "deps is a link to #{Path.expand(target, root)}, shared with another checkout: " <>
         "remove the link and give this checkout its own copy with `#{@worktree}`"
     ]
+  end
+
+  defp own_deps?(root, deps), do: main_deps?(root, deps) or worktree_deps?(root, deps)
+
+  defp worktree_deps?(root, deps) do
+    with {:ok, link} <- File.read_link(deps),
+         target = Path.expand(link, root),
+         {:ok, %{type: :directory}} <- File.lstat(target),
+         {:ok, owner} <- File.stat(Path.dirname(target)),
+         {out, 0} <-
+           System.cmd("git", ["worktree", "list", "--porcelain"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+      out
+      |> String.split("\n", trim: true)
+      |> Enum.flat_map(fn
+        "worktree " <> path -> [path]
+        _ -> []
+      end)
+      |> Enum.any?(fn path ->
+        match?(
+          {:ok, %{major_device: d, inode: i}} when {d, i} == {owner.major_device, owner.inode},
+          File.stat(path)
+        )
+      end)
+    else
+      _ -> false
+    end
   end
 
   defp main_deps?(root, deps) do
