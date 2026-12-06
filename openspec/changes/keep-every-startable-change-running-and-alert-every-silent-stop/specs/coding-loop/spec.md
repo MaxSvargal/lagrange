@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-1962` - a crash-looping loop unit is an alert, and the watch builds before it reads
 
-The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-loop-*` unit of a loop account that restarted more than `restarts_15min` (default 3) times in the last 15 min, naming the count and the unit's last error line, and SHALL resolve it once the count is at or under the bound. Before each tick the watch SHALL run `mix compile` in its checkout, once per tree of `HEAD`; when the build fails it SHALL keep one `build` alert naming the tree, the exit status and the last error line, and SHALL hold its ticks without exiting until the tree moves. A failed build whose output holds a transport or seat failure of the remote build (`lacks these prerequisite commits`, `does not hold`, `waits for a seat`, an ssh failure), or no compiler error at all (`== Compilation error`, `(CompileError)`, an `error:` line), SHALL instead be built again on the first tick `build_retry` seconds (default 300) after it failed, keeping the same alert. Every held tick SHALL log one line naming the hold and when the watch builds again.
+The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-loop-*` unit of a loop account that restarted more than `restarts_15min` (default 3) times in the last 15 min, naming the count and the unit's last error line, and SHALL resolve it once the count is at or under the bound. Before each tick the watch SHALL run `mix compile` in its checkout, once per tree of `HEAD`; when the build fails it SHALL keep one `build` alert naming the tree, the exit status and the last error line, and SHALL hold its ticks without exiting until the tree moves. Only a build that exits 1 with a compiler error in its output (`== Compilation error`, `(CompileError)`, an `error:` line of the compiler) and no transport or seat failure of the remote build (`lacks these prerequisite commits`, `does not hold`, `waits for a seat`, an ssh failure) SHALL hold until the tree moves; any other failed build did not finish (exit 124 past a seat's wall time, 75 with no free seat, a transport failure, an exit with no compiler error) and SHALL hold only its own tick, the next tick building the same tree again under the same alert. Every held tick SHALL log one line naming the hold and when the watch builds again.
 
 #### Scenario: a unit past 3 restarts is named with its last error {#coding-loop/FR-1962/S1}
 - **GIVEN** the collector's `restarts-dev1.txt` lists `lagrange-loop-resher.service` with 4 restarts and an `UndefinedFunctionError` line, and `lagrange-loop-lagrange.service` with 3
@@ -14,10 +14,10 @@ The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-lo
 - **WHEN** the watch ticks twice, then the tree moves and builds green
 - **THEN** it builds once, holds both ticks and keeps one `build` alert naming the error line; on the new tree it builds once more, ticks and closes the alert; a green tree builds once however often it ticks
 
-#### Scenario: a transport failure is built again after the retry delay {#coding-loop/FR-1962/S3}
-- **GIVEN** a checkout whose build exits 1 at 06:42Z with `error: 6f0f7675b: Repository lacks these prerequisite commits` and no compiler error, and the default `build_retry`
-- **WHEN** the watch ticks at 06:46:59Z, at 06:47Z, and once more after the build turns green
-- **THEN** the 06:46:59Z tick builds nothing and logs one line naming the hold and `builds again at 2026-12-06T06:47:00Z`; the 06:47Z tick builds again under the same single `build` alert; the green build ticks and closes the alert
+#### Scenario: a build that did not finish is retried at the next tick {#coding-loop/FR-1962/S3}
+- **GIVEN** a checkout whose build exits 124 with `lane-gate: seat 2 of resher ran over its wall time of 3600 s; stopped` (or 75, or any exit whose output carries no compile error)
+- **WHEN** the watch ticks twice on the same tree
+- **THEN** each tick builds again, holds only that tick, and keeps one `build` alert naming the line; the first green build ticks and closes the alert
 
 ### Requirement: `coding-loop/FR-2059` - a loop start applies its pending loop migrations
 
