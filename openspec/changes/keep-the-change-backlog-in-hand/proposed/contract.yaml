@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9123/S1
+    test: test/gatehouse/open_spec/backlog_hygiene_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9124/S1
+    test: test/lagrange/loop/steward_backlog_test.exs
+    app: lagrange_loop
+  - id: verification/FR-9125/S1
+    test: test/gatehouse/open_spec/draft_cap_test.exs
+    app: gatehouse_openspec

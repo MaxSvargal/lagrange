@@ -29,6 +29,16 @@ follow-up drafts, it starts only follow-ups (`coding-loop/FR-041`). It
 has none for the pile that people draft, and no share of lanes for
 the work that is not a feature.
 
+## Evidence
+
+Measured by the orchestrator on 2026-12-06: Lagrange holds 852 open
+changes (750 approved, 60 draft, 42 in progress), 813 with open tasks and
+28 with every task ticked and not archived; 21 archive commits landed in
+the last 24 hours. Near-duplicates are open side by side, for example
+`bound-every-gate-wait` and `bound-every-gate-wait-and-say-why`. The
+report of duplicates, the archive of ticked changes and the cap on new
+drafts are the draft `keep-the-change-backlog-in-hand`.
+
 ## What Changes
 
 - **A ceiling on untouched changes (`verification/FR-1151`).** `mix

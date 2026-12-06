@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+metric: loop_hosts_without_steward lower
+level: process
+depends_on: [describe-the-host-fleet-in-one-file, alert-the-orchestrator-when-an-automaton-fails]
+blast_radius: coupled
+autonomy: attended
+stream: hosts
+origin: agent
