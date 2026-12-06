@@ -52,8 +52,9 @@ defmodule Lagrange.Platform.Starter do
   defp deps(packages) do
     runtime = for package <- @packages, do: dep(package, packages, nil)
     igniter = ~s(      {:igniter, "~> 0.6", only: [:dev, :test]})
-    gatehouse = dep(:gatehouse, packages, "only: [:dev, :test], runtime: false")
-    test_kit = dep(:lagrange_test_kit, packages, "only: :test")
+    override = if packages, do: ", override: true", else: ""
+    gatehouse = dep(:gatehouse, packages, "only: [:dev, :test], runtime: false" <> override)
+    test_kit = dep(:lagrange_test_kit, packages, "only: :test" <> override)
     Enum.join(runtime ++ [test_kit, gatehouse, igniter], ",\n")
   end
 
