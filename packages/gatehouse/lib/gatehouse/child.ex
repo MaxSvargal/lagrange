@@ -48,7 +48,7 @@ defmodule Gatehouse.Child do
   `{output, status}`, stderr merged into the output.
 
   Options: `:cd`, `:env` (string pairs), `:deadline_ms`, `:hang_ms`,
-  `:root` (where `hang_minutes` is read), `:on_data` (called with each chunk
+  `:root` (where `hang_minutes` is read; default the configured root), `:label` (the command as the bound's line names it), `:on_data` (called with each chunk
   as it arrives). A bound's line is appended to the output.
   """
   @spec cmd(String.t(), [String.t()], keyword()) :: {String.t(), non_neg_integer()}
@@ -95,7 +95,7 @@ defmodule Gatehouse.Child do
       guarded?: guarded?,
       record: record,
       temp_record: temp,
-      command: Enum.join([command | args], " "),
+      command: opts[:label] || Enum.join([command | args], " "),
       dir: dir,
       deadline: opts[:deadline_ms] && now + opts[:deadline_ms],
       deadline_ms: opts[:deadline_ms],
@@ -260,7 +260,7 @@ defmodule Gatehouse.Child do
   defp hang_ms(opts) do
     case opts[:hang_ms] do
       nil ->
-        case Queue.hang_ms(opts[:root]) do
+        case Queue.hang_ms(opts[:root] || Gatehouse.Config.root()) do
           {:ok, ms} -> ms
           {:error, _} -> 30 * 60_000
         end

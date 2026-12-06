@@ -16,7 +16,9 @@
 - [x] 2.1 Run the overload rerun's local seat through `Gatehouse.Child.cmd/3` with the quiet bound and the deadline of design D4; oracle: `testing/FR-1398/S1` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
   Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- local/3 opened the child with hang_ms: 0, the quiet bound off
   Caught-by: packages/gatehouse/test/gatehouse/gates_overload_hang_test.exs -- a local rerun that leaves an idle grandchild fails with the hung line
-- [ ] 2.2 Open `Gatehouse.HeavyRun.Remote.stream/4` and `lane_gate/4` through `Gatehouse.Child.open/3`, add the `ServerAlive` options to `@ssh`, and give `Gatehouse.GateSlot.Offload.listen/4` the quiet bound and the same options; oracle: `testing/FR-1398/S2` in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`
+- [x] 2.2 Open `Gatehouse.HeavyRun.Remote.stream/4` and `lane_gate/4` through `Gatehouse.Child.open/3`, add the `ServerAlive` options to `@ssh`, and give `Gatehouse.GateSlot.Offload.listen/4` the quiet bound and the same options; oracle: `testing/FR-1398/S2` in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- lane_gate/4 returned {:ok, 0, out} for every ended child instead of its status
+  Caught-by: packages/gatehouse/test/gatehouse/remote_stream_hang_test.exs -- a seat whose gate prints its seat line and then nothing ends with the hung line
 - [ ] 2.3 Give `Gatehouse.Gates`' step wait, `Overload.pick/2` and the rerun the heartbeat of design D5 with a `:heartbeat_ms` override; oracle: `testing/FR-1399/S1` in `packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs`
 
 ## 3. The working directory and the dependents

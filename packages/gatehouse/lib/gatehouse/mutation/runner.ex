@@ -38,7 +38,6 @@ defmodule Gatehouse.Mutation.Runner do
           file_mutants,
           Enum.sort(Enum.uniq(tests)),
           root,
-          work,
           Keyword.put(opts, :settings, graph.settings)
         )
       end)
@@ -55,17 +54,17 @@ defmodule Gatehouse.Mutation.Runner do
 
   defp jobs(opts), do: opts[:jobs] || max(div(System.schedulers_online(), 2), 2)
 
-  defp prepare(_file, mutants, [], _root, _work, _opts),
+  defp prepare(_file, mutants, [], _root, _opts),
     do: Enum.map(mutants, &{:done, %{&1 | outcome: :uncovered, tests: []}})
 
-  defp prepare(file, mutants, tests, root, work, opts) do
+  defp prepare(file, mutants, tests, root, opts) do
     groups = Enum.group_by(tests, &Gatehouse.Tests.Closure.app_dir(&1, opts[:settings]))
     log = Path.join([root, "_build", "mutation", "baseline-#{Path.basename(file, ".ex")}.log"])
     started = System.monotonic_time(:millisecond)
 
     baseline =
       Enum.reduce_while(groups, {:ok, %{}}, fn {app, app_tests}, {:ok, kept} ->
-        env = base_env(root, app, work, opts)
+        env = base_env(root, app, opts)
 
         case baseline(root, app, app_tests, env, baseline_timeout(opts), log) do
           {:ok, []} -> {:cont, {:ok, kept}}
@@ -148,7 +147,7 @@ defmodule Gatehouse.Mutation.Runner do
         {"GATEHOUSE_MUTANT", prelude},
         {"GATEHOUSE_MUTANT_CATCH", catch_path},
         {"TMPDIR", Path.join(dir, "tmp")}
-        | base_env(root, app, dir, opts)
+        | base_env(root, app, opts)
       ]
     end
 
@@ -220,7 +219,7 @@ defmodule Gatehouse.Mutation.Runner do
   defp relative_test(file, tests),
     do: Enum.find(tests, file, &String.ends_with?(file, "/" <> &1))
 
-  defp base_env(root, app, dir, opts) do
+  defp base_env(root, app, opts) do
     (opts[:env] || []) ++
       [
         {"MIX_ENV", "test"},

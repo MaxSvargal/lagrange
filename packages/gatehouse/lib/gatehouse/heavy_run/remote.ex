@@ -15,6 +15,7 @@ defmodule Gatehouse.HeavyRun.Remote do
   """
   @moduledoc tier: :internal
 
+  alias Gatehouse.Child
   alias Gatehouse.HeavyRun.{RawIO, Seat}
 
   @report_ms 20_000
@@ -27,6 +28,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   # its session close (`testing/FR-1405`).
   @ssh ~w(-o BatchMode=yes -o ConnectTimeout=10) ++
          ~w(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+
+  @exec_ssh ~S(f="$1"; shift; exec ssh "$@" < "$f")
 
   @type seat :: %{name: String.t(), host: String.t(), repo: String.t(), remote: String.t()}
 
@@ -372,39 +375,30 @@ defmodule Gatehouse.HeavyRun.Remote do
     if file, do: File.write!(file, input)
     stdin = file || "/dev/null"
 
-    port =
-      Port.open({:spawn_executable, System.find_executable("sh")}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        {:env, port_env()},
-        args: [
+    child =
+      Child.open(
+        "sh",
+        [
           "-c",
-          ~S(f="$1"; shift; exec ssh "$@" < "$f"),
+          @exec_ssh,
           "sh",
           stdin | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | args]
-        ]
-      ])
-
-    deadline = System.monotonic_time(:millisecond) + timeout
+        ],
+        os_env: port_env(),
+        deadline_ms: timeout,
+        label: "ssh #{seat.name} lagrange-lane-gate #{hd(args)}"
+      )
 
     try do
-      collect(port, deadline, "")
+      case Child.collect(child) do
+        {_out, _status, %{ended_by: :timeout}} ->
+          {:error, "does not answer within #{div(report_ms(), 1000)} s"}
+
+        {out, status, _info} ->
+          {:ok, status, out}
+      end
     after
       if file, do: File.rm(file)
-    end
-  end
-
-  defp collect(port, deadline, out) do
-    receive do
-      {^port, {:data, data}} -> collect(port, deadline, out <> data)
-      {^port, {:exit_status, status}} -> {:ok, status, out}
-    after
-      max(deadline - System.monotonic_time(:millisecond), 0) ->
-        with {:os_pid, pid} <- Port.info(port, :os_pid),
-             do: System.cmd("kill", ["-9", Integer.to_string(pid)], stderr_to_stdout: true)
-
-        {:error, "does not answer within #{div(report_ms(), 1000)} s"}
     end
   end
 
@@ -804,62 +798,65 @@ defmodule Gatehouse.HeavyRun.Remote do
   defp granted(args), do: args
 
   defp stream(seat, gate_args, bundle, started) do
-    port =
-      Port.open({:spawn_executable, System.find_executable("sh")}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        {:line, 65_536},
-        {:env, port_env()},
-        args: [
+    gate = hd(gate_args)
+
+    child =
+      Child.open(
+        "sh",
+        [
           "-c",
-          ~S(f="$1"; shift; exec ssh "$@" < "$f"),
+          @exec_ssh,
           "sh",
           bundle | @ssh ++ [seat.host, "lagrange-lane-gate", seat.repo | granted(gate_args)]
-        ]
-      ])
+        ],
+        os_env: port_env(),
+        label: "ssh #{seat.name} lagrange-lane-gate #{gate}"
+      )
 
-    gate = hd(gate_args)
-    listen(port, nil, [], "", {started, gate, gate not in ["precommit", "prepush"]})
+    run = %{tree: nil, before: [], partial: "", table?: gate not in ["precommit", "prepush"]}
+
+    {run, status, info} =
+      Child.reduce(child, run, fn data, run -> lines(run, data, gate, started) end)
+
+    if line = Child.bound_line(info), do: RawIO.write(line <> "\n")
+    ended_stream(run, status, info)
   end
 
-  defp listen(port, tree, before, partial, {started, gate, table?} = run) do
-    receive do
-      {^port, {:data, {:noeol, part}}} ->
-        listen(port, tree, before, partial <> part, run)
+  defp lines(run, data, gate, started) do
+    [partial | complete] = (run.partial <> data) |> String.split("\n") |> Enum.reverse()
 
-      {^port, {:data, {:eol, part}}} ->
-        line = partial <> part
-        RawIO.write(line <> "\n")
+    complete
+    |> Enum.reverse()
+    |> Enum.reduce(%{run | partial: partial}, &line(&2, &1, gate, started))
+  end
 
-        cond do
-          tree != nil ->
-            listen(
-              port,
-              end_tree(line, tree),
-              before,
-              "",
-              {started, gate, table? or table?(gate, line)}
-            )
+  defp line(run, line, gate, started) do
+    RawIO.write(line <> "\n")
 
-          String.starts_with?(line, @started) ->
-            seconds = (System.monotonic_time(:millisecond) - started) / 1000
-            record_transport(seconds)
-            listen(port, started_tree(line), before, "", run)
+    cond do
+      run.tree != nil ->
+        %{run | tree: end_tree(line, run.tree), table?: run.table? or table?(gate, line)}
 
-          true ->
-            listen(port, nil, [line | before], "", run)
-        end
+      String.starts_with?(line, @started) ->
+        seconds = (System.monotonic_time(:millisecond) - started) / 1000
+        record_transport(seconds)
+        %{run | tree: started_tree(line)}
 
-      {^port, {:exit_status, status}} when tree != nil and status in [0, @stopped] ->
-        if table? and status == 0, do: {:started, tree, 0}, else: {:stopped, tree, status}
-
-      {^port, {:exit_status, status}} when tree != nil ->
-        {:started, tree, status}
-
-      {^port, {:exit_status, status}} ->
-        {:not_started, status, Enum.find(before, &(String.trim(&1) != ""))}
+      true ->
+        %{run | before: [line | run.before]}
     end
+  end
+
+  defp ended_stream(%{tree: tree, table?: table?}, status, _info)
+       when tree != nil and status in [0, @stopped] do
+    if table? and status == 0, do: {:started, tree, 0}, else: {:stopped, tree, status}
+  end
+
+  defp ended_stream(%{tree: tree}, status, _info) when tree != nil, do: {:started, tree, status}
+
+  defp ended_stream(%{before: before}, status, info) do
+    said = Child.bound_line(info) || Enum.find(before, &(String.trim(&1) != ""))
+    {:not_started, status, said}
   end
 
   # The head of `Gatehouse.Gates.report/2`'s step table, or a precommit's
