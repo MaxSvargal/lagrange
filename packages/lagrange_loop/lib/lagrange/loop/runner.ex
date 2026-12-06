@@ -2933,8 +2933,9 @@ defmodule Lagrange.Loop.Runner do
     judge(st, run, task, a, turn, figures, check, before)
   end
 
-  # `coding-loop/FR-2026`: `loop: [task_gate: :async]` keeps only the guards
-  # in front of a task commit; the full gate runs on the commit off the slot.
+  # `coding-loop/FR-2026`, `coding-loop/FR-2063`: `loop: [task_gate: :async]`, the
+  # default, keeps only the guards in front of a task commit; the full gate runs on the
+  # commit off the slot.
   defp async_gate?(st), do: st.config[:task_gate] == :async and Map.get(st, :mode) != :plan
 
   defp front_check(st, task, turn) do
@@ -3047,10 +3048,7 @@ defmodule Lagrange.Loop.Runner do
       true ->
         text =
           Enum.map_join(reds, "\n", fn {job, findings} ->
-            Prompt.findings(
-              "The gate on the commit of task #{job.task} (#{String.slice(job.sha, 0, 12)}) is red; fix these findings in this turn as well",
-              findings
-            )
+            Prompt.red_commit(job.task, job.sha, findings)
           end)
 
         fresh = if is_binary(a.fresh), do: a.fresh <> "\n\n" <> text, else: a.fresh
@@ -3503,6 +3501,7 @@ defmodule Lagrange.Loop.Runner do
       "before_first_edit_raw" => figures.before_first_edit_raw,
       "idle_capped" => Map.get(turn, :idle_capped, false),
       "edited" => figures.edited,
+      "first_edit_round" => figures.first_edit_round,
       "compacted" => figures.compacted,
       "usage_reported" => figures.usage_reported,
       "halted" => turn.halted
@@ -5404,6 +5403,7 @@ defmodule Lagrange.Loop.Runner do
         profile: profile,
         check:
           opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
+        guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},

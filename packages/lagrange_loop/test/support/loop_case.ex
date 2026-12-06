@@ -41,6 +41,14 @@ defmodule Lagrange.Loop.Case do
     {:ok, dir: dir}
   end
 
+  defp in_slot_gate(loop, true), do: loop
+
+  defp in_slot_gate(loop, _default) do
+    if loop =~ "task_gate:",
+      do: loop,
+      else: String.replace_prefix(String.trim(loop), "[", "[task_gate: :sync, ")
+  end
+
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>
   %{tasks: text, contract: yaml, files: %{path => content}, radius:}}`,
@@ -48,6 +56,8 @@ defmodule Lagrange.Loop.Case do
   section's source) and `files:`. A change may also carry `meta:` (more
   metadata lines), `design:`, and `tasks: nil` for no `tasks.md`. The
   checkout holds a `lagrange-lane-protocol` skill unless `protocol: false`.
+  A `config:` that names no `task_gate:` gets `task_gate: :sync` unless
+  `gate_default: true` keeps the loop's default (`coding-loop/FR-2063`).
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")
@@ -57,7 +67,7 @@ defmodule Lagrange.Loop.Case do
     git!(root, ["config", "user.name", "Loop"])
     git!(root, ["config", "commit.gpgsign", "false"])
 
-    loop = Keyword.get(opts, :config, "[]")
+    loop = in_slot_gate(Keyword.get(opts, :config, "[]"), opts[:gate_default])
     base = if b = opts[:base], do: "base: #{inspect(b)},\n", else: ""
     openspec = if o = opts[:openspec], do: "openspec: #{o},\n", else: ""
 
