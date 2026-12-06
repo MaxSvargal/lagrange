@@ -128,6 +128,184 @@ defmodule Gatehouse.CopiesTest do
     assert finding.message =~ "Fixture.Gate copies Gatehouse.OpenSpec.Approve (function bodies)"
   end
 
+  @handoff """
+  defmodule Lagrange.Accounts.Handoff do
+    @moduledoc "A link held for one request."
+    @moduledoc tier: :public
+    use GenServer
+
+    @table __MODULE__
+    @sweep_ms :timer.minutes(5)
+
+    def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+    def hold(address, url) when is_binary(address) and is_binary(url) do
+      :ets.insert(@table, {key(address), url, DateTime.utc_now()})
+      :ok
+    end
+
+    def take(address) when is_binary(address) do
+      key = key(address)
+
+      case :ets.take(@table, key) do
+        [{^key, url, _held_at}] -> {:ok, url}
+        [] -> :error
+      end
+    end
+
+    def take(_address), do: :error
+
+    defp key(address), do: address |> String.trim() |> String.downcase()
+
+    @impl true
+    def init(_opts) do
+      :ets.new(@table, [:named_table, :public, :set])
+      {:ok, schedule_sweep(%{})}
+    end
+
+    @impl true
+    def handle_info(:sweep, state) do
+      cutoff = Keyword.fetch!(state, :cutoff)
+      :ets.select_delete(@table, [{{:_, :_, :"$1"}, [{:<, :"$1", cutoff}], [true]}])
+      {:noreply, schedule_sweep(state)}
+    end
+
+    defp schedule_sweep(state) do
+      Process.send_after(self(), :sweep, @sweep_ms)
+      state
+    end
+  end
+  """
+
+  @watcher """
+  defmodule Lagrange.Hosting.Watcher do
+    @moduledoc "A watcher per environment."
+    @moduledoc tier: :public
+    use GenServer
+
+    def subscribe(environment_id, topic), do: GenServer.call(via(environment_id), {:subscribe, topic})
+
+    def unsubscribe(environment_id), do: GenServer.cast(via(environment_id), {:unsubscribe, self()})
+
+    def whereis(environment_id) do
+      case Registry.lookup(__MODULE__.Registry, environment_id) do
+        [{pid, _}] -> pid
+        [] -> nil
+      end
+    end
+
+    def child_spec(opts) do
+      %{id: {__MODULE__, opts[:id]}, start: {__MODULE__, :start_link, [opts]}, restart: :temporary}
+    end
+
+    def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: via(opts[:id]))
+
+    defp via(environment_id), do: {:via, Registry, {__MODULE__.Registry, environment_id}}
+
+    @impl true
+    def init(opts), do: {:ok, %{id: opts[:id], subscribers: %{}}}
+
+    @impl true
+    def handle_call({:subscribe, topic}, _from, state), do: {:reply, :ok, put_in(state.topic, topic)}
+
+    @impl true
+    def handle_info(:tick, state), do: {:noreply, state}
+    def handle_info(_message, state), do: {:noreply, state}
+  end
+  """
+
+  test "boilerplate shared with a platform GenServer is not a copy", %{tmp_dir: dir} do
+    platform = platform(dir, %{"lib/handoff.ex" => @handoff, "lib/watcher.ex" => @watcher})
+
+    root =
+      product(dir, %{
+        "lib/fixture/released_brief.ex" => """
+        defmodule Fixture.ReleasedBrief do
+          use GenServer
+
+          @table __MODULE__
+          @sweep_ms :timer.minutes(5)
+
+          def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
+
+          def hold(brief) when is_map(brief) do
+            :ets.insert(@table, {brief.token, brief, DateTime.utc_now()})
+            :ok
+          end
+
+          def take(token) when is_binary(token) do
+            case :ets.take(@table, token) do
+              [{_token, brief, _held_at}] -> {:ok, brief}
+              [] -> :error
+            end
+          end
+
+          def take(_token), do: :error
+
+          def peek(token) when is_binary(token) do
+            case :ets.lookup(@table, token) do
+              [{_token, brief, _held_at}] -> {:ok, brief}
+              [] -> :error
+            end
+          end
+
+          def peek(_token), do: :error
+
+          @impl true
+          def init(_opts) do
+            :ets.new(@table, [:named_table, :public, :set])
+            {:ok, schedule_sweep(%{})}
+          end
+
+          @impl true
+          def handle_info(:sweep, state) do
+            cutoff = Keyword.fetch!(state, :cutoff)
+            :ets.select_delete(@table, [{{:_, :_, :"$1"}, [{:<, :"$1", cutoff}], [true]}])
+            {:noreply, schedule_sweep(state)}
+          end
+
+          defp schedule_sweep(state) do
+            Process.send_after(self(), :sweep, @sweep_ms)
+            state
+          end
+        end
+        """,
+        "lib/fixture/workspace_watcher.ex" => """
+        defmodule Fixture.WorkspaceWatcher do
+          use GenServer
+
+          def subscribe(environment_id, root, topic), do: GenServer.call(via(environment_id), {:subscribe, root, topic})
+
+          def unsubscribe(environment_id), do: GenServer.cast(via(environment_id), {:unsubscribe, self()})
+
+          def whereis(environment_id) do
+            case Registry.lookup(__MODULE__.Registry, environment_id) do
+              [{pid, _}] -> pid
+              [] -> nil
+            end
+          end
+
+          def child_spec(opts) do
+            %{id: {__MODULE__, opts[:id]}, start: {__MODULE__, :start_link, [opts]}, restart: :temporary}
+          end
+
+          def start_link(opts), do: GenServer.start_link(__MODULE__, opts, name: via(opts[:id]))
+
+          defp via(environment_id), do: {:via, Registry, {__MODULE__.Registry, environment_id}}
+
+          @impl true
+          def init(opts), do: {:ok, %{id: opts[:id], subscribers: %{}}}
+
+          @impl true
+          def handle_info(:tick, state), do: {:noreply, state}
+          def handle_info(_message, state), do: {:noreply, state}
+        end
+        """
+      })
+
+    assert findings(root, platform) == []
+  end
+
   @tag scenario: "platform/FR-264/S2"
   test "a module under a platform namespace is a finding", %{tmp_dir: dir} do
     platform = platform(dir)
