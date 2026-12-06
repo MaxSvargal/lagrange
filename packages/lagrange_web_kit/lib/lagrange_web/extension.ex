@@ -51,5 +51,31 @@ defmodule LagrangeWeb.Extension do
   end
 
   @impl Lagrange.Extension
+  def config_keys do
+    with endpoint when endpoint != nil <- Lagrange.Config.get_env(:lagrange_web_kit, :endpoint),
+         app when app != nil <- Application.get_application(endpoint) do
+      [
+        {app, endpoint,
+         [
+           check_origin: [
+             type: :mfa,
+             variable: "LAGRANGE_DOMAINS",
+             parse: &listed_origin_check(app, endpoint, &1)
+           ]
+         ]}
+      ]
+    else
+      nil -> []
+    end
+  end
+
+  defp listed_origin_check(app, endpoint, domains) do
+    own = Lagrange.Config.get_env(app, endpoint, [])
+
+    if String.trim(domains) != "" and not Keyword.has_key?(own, :check_origin),
+      do: {LagrangeWebKit.Origin, :listed?, [endpoint]}
+  end
+
+  @impl Lagrange.Extension
   def boot, do: LagrangeWeb.Api.OpenApi.load_calculations()
 end
