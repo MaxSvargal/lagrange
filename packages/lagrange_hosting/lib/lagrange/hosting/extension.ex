@@ -88,6 +88,7 @@ defmodule Lagrange.Hosting.Extension do
   def routes do
     quote do
       forward("/gateway/v1", Lagrange.Hosting.Web.AiGateway)
+      forward("/sms/v1", Lagrange.Hosting.Sms)
     end
   end
 
@@ -453,6 +454,8 @@ defmodule Lagrange.Hosting.Extension do
          relay_username: [type: :string, variable: "LAGRANGE_MAIL_GATE_RELAY_USERNAME"],
          relay_password: [type: :string, variable: "LAGRANGE_MAIL_GATE_RELAY_PASSWORD"]
        ]},
+      {:lagrange_hosting, Hosting.Sms,
+       [url: [type: :string, variable: "LAGRANGE_SMS_URL", parse: &String.trim/1]]},
       {:lagrange_hosting, Hosting.AiToken,
        [
          gateway_url: [

@@ -442,6 +442,7 @@ fun Lagrange.Hosting.Slots.port/2
 fun Lagrange.Hosting.Slots.sandbox/1
 fun Lagrange.Hosting.Slots.serve/2
 fun Lagrange.Hosting.Slots.serving/1
+fun Lagrange.Hosting.Sms.deliverables/2
 fun Lagrange.Hosting.StatusWatcher.invalidate/1
 fun Lagrange.Hosting.StatusWatcher.subscribe/2
 fun Lagrange.Hosting.StatusWatcher.unsubscribe/1
@@ -686,6 +687,7 @@ module Lagrange.Hosting.Schema
 module Lagrange.Hosting.Script
 module Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail
 module Lagrange.Hosting.Slots
+module Lagrange.Hosting.Sms
 module Lagrange.Hosting.StatusWatcher
 module Lagrange.Hosting.StoreSnapshot
 module Lagrange.Hosting.StoreSnapshots

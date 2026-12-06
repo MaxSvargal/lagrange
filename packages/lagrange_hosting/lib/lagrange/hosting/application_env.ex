@@ -189,7 +189,8 @@ defmodule Lagrange.Hosting.ApplicationEnv do
        settings ++
          secrets ++
          Lagrange.Hosting.AiToken.deliverables(project_ref) ++
-         Lagrange.Hosting.Mail.deliverables(project_ref, owner_ref)}
+         Lagrange.Hosting.Mail.deliverables(project_ref, owner_ref) ++
+         Lagrange.Hosting.Sms.deliverables(project_ref, owner_ref)}
     end
   end
 

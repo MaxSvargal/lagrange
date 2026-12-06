@@ -22,9 +22,11 @@
 
 ## 4. The items and the SMS stub
 
-- [ ] 4.1 Write `platform/FR-344/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/sms_test.exs` and `packages/lagrange_hosting/test/lagrange/hosting/items_test.exs`; red today. Then add `packages/lagrange_hosting/priv/items/mail/item.yaml`, `packages/lagrange_hosting/priv/items/sms/item.yaml`, the `SMS_URL` and `SMS_TOKEN` names, and `Lagrange.Hosting.Sms` (design D4). Verify both files pass. {tokens: 35000}
-  Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/sms.ex -- with no connection the text is posted to the stub provider's URL: S2 fails because a request leaves the platform
-  Oracle: an endpoint that records the text without validating it passes S2 and fails S3's empty-phone case.
+- [x] 4.1 Write `platform/FR-344/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/sms_test.exs` and `packages/lagrange_hosting/test/lagrange/hosting/items_test.exs`; red today. Then add `packages/lagrange_hosting/priv/items/mail/item.yaml`, `packages/lagrange_hosting/priv/items/sms/item.yaml`, the `SMS_URL` and `SMS_TOKEN` names, and `Lagrange.Hosting.Sms` (design D4). Verify both files pass. {tokens: 35000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/sms.ex -- an empty phone skipped validation
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/sms_test.exs:52 -- "an empty phone is refused with the direction's reason"
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/sms.ex -- an unconnected text was recorded as sent
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/sms_test.exs:39 -- "a text with no provider is recorded only"
 
 ## 5. Docs and gates
 
