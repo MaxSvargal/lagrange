@@ -220,7 +220,7 @@ defmodule Lagrange.Loop.Delivery do
   @spec ask_again(Path.t(), {struct(), struct()}) :: :ok
   def ask_again(root, {run, item}) do
     Decide.undecide(root, {:run, run.id})
-    Ash.update!(Ash.get!(Item, item.id), %{reason: run.ask || item.reason}, action: :revise)
+    Ash.update!(Ash.get!(Item, item.id), %{reason: TaskRun.asked(run)}, action: :revise)
 
     Logger.info(
       "run #{String.slice(run.id, 0, 8)} asked again after the answer #{inspect(item.decision)} by #{item.decided_by}"

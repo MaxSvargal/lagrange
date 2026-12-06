@@ -157,3 +157,16 @@ orchestrator's opening picture reads the same figures.
 `packages/lagrange_loop/lib/lagrange/loop/host_profile.ex` (`lanes`,
 `load_per_core`), `packages/lagrange_loop/lib/lagrange/loop/load_admission.ex`,
 `packages/lagrange_loop/lib/lagrange/loop/watch.ex`.
+
+## Evidence
+
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206),
+RESHER: 79% of task time waits on a dependency and the longest chain is 18;
+of the gate time of 2026-12-05, 77% ended not green. The owner's question
+the same day (translated): "the best parallelism and load levelling? an
+endless coding conveyor with no stops?" This change pulls the next
+approved change into a free slot (`coding-loop/FR-561`) and alerts a seat
+below target (`coding-loop/FR-564`); the busy-share alert is the draft
+`alert-a-seat-under-ninety-percent-busy` (`coding-loop/FR-2067`), and new
+work when approved work runs low is the draft
+`draft-from-gaps-when-approved-work-runs-low` (`coding-loop/FR-2066`).

@@ -37,8 +37,10 @@ defmodule Lagrange.Loop.Tasks do
   the reason (`coding-loop/FR-235`): an attended task, one carrying one of
   the product's `openspec: [person_markers:]` (`coding-loop/FR-891`), one
   that waits for another change to land while that change is still under
-  `openspec/changes/`, or one whose Verify names a Mix task the checkout
-  does not define (`verification/FR-1178`). A task with open subtasks
+  `openspec/changes/`, one an unmet `depends_on` change outside `:line`
+  (the loop's changes, default `change` alone) holds
+  (`verification/FR-9123`, `coding-loop/FR-2104`), or one whose Verify
+  names a Mix task the checkout does not define (`verification/FR-1178`). A task with open subtasks
   closes with its last one and gets no run of its own (`coding-loop/FR-469`).
   A task marked `{hold: R}` in the tree or in the `tasks.md` of the ref
   `:base` is skipped with every open task after it, one marked `{skip: R}`
@@ -58,6 +60,16 @@ defmodule Lagrange.Loop.Tasks do
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
 
+    line = opts[:line] || [change]
+
+    held =
+      for {task, deps} <- Ready.held(root, change),
+          deps = Enum.reject(deps, &(elem(&1, 0) in line)),
+          deps != [],
+          into: %{},
+          do: {task, held_reason(deps)}
+
+    unready = Map.merge(held, unready)
     tasks = Enum.filter(all, &runnable?/1)
 
     tasks =
@@ -73,6 +85,11 @@ defmodule Lagrange.Loop.Tasks do
 
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
+
+  defp held_reason(deps),
+    do:
+      "held by its dependency " <>
+        Enum.map_join(deps, "; ", fn {dep, why} -> "#{dep}, which #{why || "has not landed"}" end)
 
   defp marked(tasks, marks) do
     {reasons, _behind} =

@@ -1,8 +1,9 @@
 defmodule Gatehouse.OpenSpec.Chains do
   @moduledoc """
   The dependency-chain figures of a roadmap (`verification/FR-1295`): the
-  open changes by status, the changes waiting on an unmet dependency and
-  their share in whole percent, the count at each depth (a change with no
+  open changes by status, the changes waiting on an unmet dependency (every
+  open task held, `verification/FR-9123`) and their share in whole
+  percent, the unmet edges, those holding a task and the tasks held, the count at each depth (a change with no
   unmet dependency at depth 1), the longest chain walked back through
   unmet dependencies, the changes with every task ticked that are not
   archived, and the five changes the most changes wait on transitively.
@@ -89,8 +90,9 @@ defmodule Gatehouse.OpenSpec.Chains do
   def figures(roadmap, rule) do
     rows = Enum.sort_by(roadmap.changes, & &1.id)
     open = length(rows)
-    waiting = for row <- rows, row.unmet_dependencies != [], do: row.id
+    waiting = for row <- rows, row.unmet_dependencies != [] and row.free == [], do: row.id
     dependents = dependents(rows)
+    edges = for row <- rows, dep <- row.unmet_dependencies, do: {row, dep}
 
     %{
       rule: Atom.to_string(rule),
@@ -99,6 +101,13 @@ defmodule Gatehouse.OpenSpec.Chains do
       waiting: length(waiting),
       waiting_share: share(length(waiting), open),
       waiting_changes: waiting,
+      unmet_edges: length(edges),
+      holding_edges:
+        Enum.count(edges, fn {row, dep} -> Enum.any?(row.held, &(dep in elem(&1, 1))) end),
+      held_tasks: rows |> Enum.map(&map_size(&1.held)) |> Enum.sum(),
+      dependent_tasks:
+        for(row <- rows, row.unmet_dependencies != [], do: map_size(row.held) + length(row.free))
+        |> Enum.sum(),
       depths:
         rows
         |> Enum.filter(& &1.wave)
@@ -199,6 +208,7 @@ defmodule Gatehouse.OpenSpec.Chains do
     rule: #{f.rule}
     open changes: #{f.open} (#{statuses})
     waiting on an unmet dependency: #{f.waiting} of #{f.open} (#{f.waiting_share}%)
+    unmet edges: #{f.unmet_edges}, #{f.holding_edges} holding a task; tasks held: #{f.held_tasks} of #{f.dependent_tasks}
     depths: #{depths}#{if f.in_a_cycle > 0, do: " (#{f.in_a_cycle} in a cycle)", else: ""}
     longest chain: #{chain}
     every task ticked, not archived: #{length(f.finished)}#{if f.finished != [], do: " (" <> Enum.join(f.finished, ", ") <> ")", else: ""}

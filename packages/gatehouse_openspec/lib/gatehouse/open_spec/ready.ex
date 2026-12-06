@@ -118,6 +118,24 @@ defmodule Gatehouse.OpenSpec.Ready do
     end
   end
 
+  @doc """
+  The open tasks of `change` under `root` that an unmet dependency holds
+  (`verification/FR-9123`), each with its holding dependencies and why
+  each is unmet.
+  """
+  @spec held(Path.t(), String.t()) :: %{String.t() => [{String.t(), String.t()}]}
+  def held(root, change) do
+    case Enum.find(Roadmap.build(root).changes, &(&1.id == change)) do
+      nil ->
+        %{}
+
+      row ->
+        Map.new(row.held, fn {task, deps} ->
+          {task, for(d <- deps, do: {d, row.waiting_reasons[d]})}
+        end)
+    end
+  end
+
   defp landed("has not landed"), do: "has not landed"
   defp landed(reason), do: "has not landed: " <> reason
 
