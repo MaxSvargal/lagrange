@@ -114,6 +114,18 @@ defmodule Gatehouse.GithooksPostCommitTest do
   end
 
   @tag subject: "coding-loop/FR-612/S2"
+  test "a draft or an approval that ticks no task claims nothing", %{tmp_dir: root} do
+    fx = fixture(root)
+    git!(fx.project, ["checkout", "-q", "-b", "draft/x"])
+    commit!(fx, [{"openspec/changes/c-two/tasks.md", "- [ ] 1.1 Work\n- [ ] 1.2 More\n"}])
+    assert :ok = run(fx)
+
+    commit!(fx, [{"openspec/changes/c-two/tasks.md", "- [ ] 1.1 Work\n  Verify: S1\n"}])
+    assert :ok = run(fx)
+    assert calls(fx) == []
+  end
+
+  @tag subject: "coding-loop/FR-612/S2"
   test "a product with no claim command and an archived change start nothing",
        %{tmp_dir: root} do
     fx = fixture(root, :none)

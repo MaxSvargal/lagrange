@@ -2,8 +2,9 @@ defmodule Gatehouse.Githooks.PostCommit do
   @moduledoc """
   The `post-commit` hook's logic (`coding-loop/FR-612`): starts the claim
   command of `.gatehouse.exs` `githooks: [claim: CMD]` as
-  `CMD --branch NAME C`, detached, for each change C the new commit works on,
-  and writes its start to `gatehouse/claim.log` under the common git directory.
+  `CMD --branch NAME C`, detached, for each change C the new commit ticks a
+  task of or names in a `Change:` trailer, and writes its start to
+  `gatehouse/claim.log` under the common git directory.
   """
 
   @spec run(Path.t(), keyword()) :: :ok
@@ -63,14 +64,22 @@ defmodule Gatehouse.Githooks.PostCommit do
     {trailers, _} = git(root, ["log", "-1", "--format=%(trailers:key=Change,valueonly)", "HEAD"])
 
     ticked =
-      for "openspec/changes/" <> rest <- String.split(files, "\n", trim: true),
+      for "openspec/changes/" <> rest = path <- String.split(files, "\n", trim: true),
           [change, "tasks.md"] <- [String.split(rest, "/")],
           change != "archive",
+          ticks?(root, path),
           do: change
 
     (ticked ++ String.split(trailers, "\n", trim: true))
     |> Enum.map(&String.trim/1)
     |> Enum.uniq()
+  end
+
+  defp ticks?(root, path) do
+    {diff, _} =
+      git(root, ["diff-tree", "-p", "--root", "--no-commit-id", "-r", "HEAD", "--", path])
+
+    diff =~ ~r/^\+\s*- \[x\]/m
   end
 
   defp log_path(root) do
