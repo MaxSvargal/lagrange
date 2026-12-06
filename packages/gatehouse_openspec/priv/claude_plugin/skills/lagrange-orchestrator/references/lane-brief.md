@@ -6,7 +6,7 @@ brief's backticked commands on your machine), grep it for the gate command
 it must hold, then start the agent from the file. The house rules below
 are the same in every brief; the lane rules skill (`lagrange-lane-protocol`)
 holds the git, commit and gate rules, and the brief points to it. Once
-`mix gatehouse.lane.start` lands (`coding-loop/FR-830`), the house rules
+the lane start command of `coding-loop/FR-830` lands, the house rules
 move into its one rules file and the brief keeps only the task part.
 
 Placeholders are in capitals: NAME (the lane, unique: a reused name makes
