@@ -88,18 +88,27 @@ defmodule Gatehouse.SourceCache do
   end
 
   defp object_id(path) do
-    root = Gatehouse.Config.root()
-
     with memo when memo != nil <- Process.get(@memo),
-         [{_, objects}] <- :ets.lookup(memo, {:objects, root}),
-         true <- String.starts_with?(path, root <> "/") do
-      Map.get(
-        objects,
-        binary_part(path, byte_size(root) + 1, byte_size(path) - byte_size(root) - 1)
-      )
+         [{_, object}] <- :ets.lookup(memo, {:object, path}) do
+      object
     else
       _ -> nil
     end
+  end
+
+  @doc """
+  Records, once per run within `memoized/1`, the object id of each file
+  under `root` that `objects` maps from its relative path, for `fetch/5`
+  to look up by path.
+  """
+  def objects(root, objects) do
+    once({:objects, root}, fn _ ->
+      if memo = Process.get(@memo),
+        do:
+          :ets.insert(memo, for({rel, id} <- objects, do: {{:object, Path.join(root, rel)}, id}))
+
+      :ok
+    end)
   end
 
   @doc """
@@ -216,7 +225,7 @@ defmodule Gatehouse.SourceCache do
 
   # The `:file_reader` seam counts reads in a test (`testing/FR-1293`).
   defp read_hashed({:read, path}) do
-    reader = Gatehouse.Config.override(:file_reader) || (&File.read/1)
+    reader = Gatehouse.Config.override(:file_reader) || (&:file.read_file(&1, [:raw]))
 
     case reader.(path) do
       {:ok, source} -> {source, :crypto.hash(:sha256, source)}

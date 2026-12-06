@@ -414,7 +414,7 @@ defmodule Gatehouse.SourceRules do
 
     %{files: files, objects: objects} = listing(Path.expand(root))
 
-    Gatehouse.SourceCache.once({:objects, root}, fn _ -> objects end)
+    Gatehouse.SourceCache.objects(root, objects)
 
     files
     |> Enum.filter(&Regex.match?(regex, &1))
@@ -431,7 +431,7 @@ defmodule Gatehouse.SourceRules do
   def lines(root, rel, key, matcher) do
     path = Path.join(root, rel)
 
-    if File.regular?(path),
+    if File.regular?(path, [:raw]),
       do: Gatehouse.SourceCache.fetch(__MODULE__, {key, digest()}, path, matcher, portable: true),
       else: []
   end
