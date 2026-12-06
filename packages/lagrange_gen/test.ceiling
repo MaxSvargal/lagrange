@@ -1,3 +1,3 @@
 # packages/lagrange_gen's test-hygiene rows (testing/FR-053).
-hygiene_support_require 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_support_require 0 # change: hold-every-test-tree-to-one-hygiene-rule-set
 sync 1 # change: run-the-sync-test-modules-async-and-split-the-long-poles

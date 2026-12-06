@@ -5,14 +5,18 @@
 
 ## 1. Own-row queries (framework, class 2)
 
-- [ ] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
-- [ ] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
+- [x] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex -- flipped `=` to `<>` in the `written_here/0` predicate
+  Caught-by: packages/lagrange_test_kit/test/examples/own_count_test.exs -- "testing/FR-912/S1: a committed row from another test is not counted"
+- [x] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
   - Widen `except:` to a list.
   - Add the row's `docs/agents/testing-practices.md` anchor row.
   - Point its `instead:` at a kit `@surface` entry for `own_count/3`.
   - Seed `hygiene_unscoped_count` with the existing hits through `mix fix`.
 
   Verify: `testing/FR-913/S1` and `testing/FR-913/S2` in the hygiene rule test, plus `mix gates.check` for the anchor and surface checks.
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- removed `written_here` from the scoped-count exception regexes
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_unscoped_count_test.exs -- "a count scoped by tenant, scope, actor or written_here is not a hit"
 
 ## 2. Drains run only the caller's jobs (framework, class 4)
 

@@ -62,6 +62,20 @@ defmodule LagrangeTestKit.Queries do
     {result, drain(handler, Keyword.get_lazy(opts, :settle, fn -> settle(from) end), [])}
   end
 
+  @doc "A SQL predicate true of a row the calling test's own open transaction wrote, never of one another test committed (`testing/FR-912`)."
+  @spec written_here() :: String.t()
+  def written_here,
+    do: "txid_status(((txid_current() >> 32) << 32) | xmin::text::bigint) = 'in progress'"
+
+  @doc "The number of rows of `table` matching the SQL `where` that the calling test's own transaction wrote."
+  @spec own_count(module(), String.t(), String.t()) :: non_neg_integer()
+  def own_count(repo, table, where \\ "true") do
+    %{rows: [[count]]} =
+      repo.query!("SELECT count(*) FROM #{table} WHERE (#{where}) AND #{written_here()}")
+
+    count
+  end
+
   @doc false
   @spec listen([module()]) :: :ok
   def listen(repos) do
