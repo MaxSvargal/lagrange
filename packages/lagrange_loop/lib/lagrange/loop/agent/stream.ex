@@ -171,6 +171,40 @@ defmodule Lagrange.Loop.Agent.Stream do
     end
   end
 
+  @no_egress ~r/request blocked before it reached|network[^.]{0,80}(isn't|is not) allowed|ECONNREFUSED|connection refused|ENOTFOUND|EAI_AGAIN|getaddrinfo|unable to connect to (the )?api|connection error|proxy[^.]{0,40}(refused|failed|denied|error)|tunneling socket/i
+
+  @doc """
+  The API error that ended the turn `events` before any tool call because the
+  machine reached no API (`coding-loop/FR-2106`): a blocked network, a refused
+  connection, a failed name lookup or a refusing proxy; `nil` otherwise. Its
+  words come from an error `result` event or a text that starts `API Error`.
+  """
+  @spec no_egress([map()]) :: String.t() | nil
+  def no_egress(events) do
+    if Enum.all?(calls(events), &(&1.tools == [])) do
+      result = result(events) || %{}
+      error? = result["is_error"] == true
+
+      [{result["result"], error?} | Enum.map(assistant_texts(events), &{&1, false})]
+      |> Enum.find_value(fn
+        {text, error?} when is_binary(text) ->
+          if (error? or String.starts_with?(text, "API Error")) and
+               Regex.match?(@no_egress, text),
+             do: text
+
+        _ ->
+          nil
+      end)
+    end
+  end
+
+  defp assistant_texts(events) do
+    for %{"type" => "assistant", "message" => %{"content" => content}} <- events,
+        is_list(content),
+        %{"type" => "text", "text" => text} when is_binary(text) <- content,
+        do: text
+  end
+
   @doc """
   The usage or rate limit that refused the turn `events` end, or `nil`:
   `%{kind:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
