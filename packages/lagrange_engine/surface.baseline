@@ -49,12 +49,12 @@ test-only Lagrange.Engine.RoleOptions.within_ceiling/1
 test-only Lagrange.Engine.Roles.Model.Delegated.RawStream.write/2
 test-only Lagrange.Engine.StageLease.renew/2
 test-only Lagrange.Engine.Steps.state/1
+test-only Lagrange.Engine.Test.Race.check/4
+test-only Lagrange.Engine.Test.ReuseHooks.report/2
 test-only Lagrange.Engine.Test.ExampleStep.context/3
 test-only Lagrange.Engine.Test.ExampleStep.fetch/2
 test-only Lagrange.Engine.Test.ExampleStep.run/5
 test-only Lagrange.Engine.Test.FlowLaws.assert_laws/2
-test-only Lagrange.Engine.Test.Race.check/4
-test-only Lagrange.Engine.Test.ReuseHooks.report/2
 env lib/lagrange/engine/atlas.ex 1
 env lib/lagrange/engine/atlas/live.ex 1
 env lib/lagrange/engine/changes/settle_lapsed_stage.ex 1

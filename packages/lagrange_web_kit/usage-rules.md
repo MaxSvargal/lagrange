@@ -23,7 +23,8 @@ security headers.
   paths verify; `LagrangeWebKit.Routes.verify!/1` checks them.
 - Set `LagrangeWebKit.SecurityHeaders` and a `LagrangeWebKit.CSP` policy on
   every endpoint, and check the live socket's origin with
-  `LagrangeWebKit.Origin`.
+  `LagrangeWebKit.Origin`: `check_origin: {LagrangeWebKit.Origin, :listed?, [endpoint]}`
+  (`LagrangeWebKit.Origin.listed?/2`) also accepts the tenant's listed domains.
 - Name what a page loads from elsewhere (an analytics host, a frame origin,
   `LagrangeWebKit.CSP.hash/1` of an inline script) in `shell_pipelines(csp:
   {module, function, args})`; it adds to the shell's default policy. Put

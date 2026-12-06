@@ -781,6 +781,7 @@ defmodule Gatehouse.GateSlot.Offload do
   @started "lane-gate: seat "
   # A host that stops answering ends the call within a minute, and the host
   # sees its session close (`testing/FR-1405`).
+  @quiet_ms 1_800_000
   @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
          "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
@@ -1184,6 +1185,11 @@ defmodule Gatehouse.GateSlot.Offload do
 
       {^port, {:exit_status, status}} ->
         {:refused, refusal(status, Enum.find(before, &(String.trim(&1) != "")))}
+    after
+      @quiet_ms ->
+        with {:os_pid, pid} <- Port.info(port, :os_pid), do: System.cmd("kill", ["-9", Integer.to_string(pid)])
+        Port.close(port)
+        {:refused, "hung: printed nothing for #{div(@quiet_ms, 60_000)} minutes"}
     end
   end
 

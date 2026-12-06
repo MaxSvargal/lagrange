@@ -182,33 +182,81 @@ for my $name (keys %number) {
 
 $SIG{ALRM} = \&kill_group;
 
+# The guard is the only process that holds the command's output: it relays
+# what the command prints through its own stdout, so the port that reads the
+# guard sees end of file when the guard exits, whatever a process the command
+# started still holds.
+pipe(my $relay_in, my $relay_out) or die "heavy guard: pipe: $!\n";
+
 $child = fork();
 die "heavy guard: fork: $!\n" unless defined $child;
 
 if ($child == 0) {
+  close $relay_in;
+  open(STDOUT, '>&', $relay_out) or POSIX::_exit(126);
+  open(STDERR, '>&', $relay_out) or POSIX::_exit(126);
+  close $relay_out;
   POSIX::setpgid(0, 0);
   POSIX::sigprocmask(POSIX::SIG_SETMASK(), $before);
   my $shielded = shield();
-  print STDERR "heavy guard: runs unshielded: $shielded\n" unless $shielded eq '1';
+  print STDERR "heavy guard: runs unshielded: $shielded\n"
+    unless $shielded eq '1' || $ENV{GATEHOUSE_GUARD_QUIET};
   { no warnings 'exec'; exec { $path } $path, @args; }
   print STDERR "heavy guard: cannot run $path: $!\n";
   POSIX::_exit(127);
 }
 
+close $relay_out;
 POSIX::setpgid($child, $child);
 POSIX::sigprocmask(POSIX::SIG_SETMASK(), $before);
 
+$SIG{PIPE} = sub {
+  kill 'KILL', -$child;
+  POSIX::_exit(141);
+};
+
+# Copies what the command printed to stdout until the guard's own deadline
+# (seconds from now, or none) or end of file; 1 when end of file came.
+my $eof = 0;
+sub relay {
+  my ($until) = @_;
+  while (!$eof && (!defined $until || time() < $until)) {
+    my $rin = '';
+    vec($rin, fileno($relay_in), 1) = 1;
+    my $ready = select($rin, undef, undef, 0.1);
+    next unless $ready && $ready > 0;
+    my $read = sysread($relay_in, my $buffer, 65536);
+    if (!defined $read) { next if $!{EINTR} || $!{EAGAIN}; $eof = 1; last; }
+    if ($read == 0) { $eof = 1; last; }
+    my $at = 0;
+    while ($at < $read) {
+      my $wrote = syswrite(STDOUT, $buffer, $read - $at, $at);
+      if (!defined $wrote) { next if $!{EINTR}; POSIX::_exit(141); }
+      $at += $wrote;
+    }
+  }
+}
+
 my $status;
 while (1) {
-  my $reaped = waitpid($child, 0);
+  relay(time() + 1) unless $eof;
+  select(undef, undef, undef, 0.05) if $eof;
+  my $reaped = waitpid($child, POSIX::WNOHANG());
   if ($reaped == $child) { $status = $?; last; }
   if ($reaped == -1 && !$!{EINTR}) { $status = 255 << 8; last; }
 }
 
-if (defined $first) {
-  # The command ended; what it started gets the rest of the grace, then KILL.
-  until ($killed || !left()) { select(undef, undef, undef, 0.1); }
-  POSIX::_exit(128 + $first);
+# The command ended: what it printed last, then its group.
+relay(time() + 1);
+remember();
+unless ($killed) {
+  kill 'TERM', -$child;
+  kill 'TERM', keys %tree if %tree;
+  alarm $grace;
 }
+until ($killed || !left()) { select(undef, undef, undef, 0.1); }
+close $relay_in;
+
+if (defined $first) { POSIX::_exit(128 + $first); }
 
 POSIX::_exit($status & 127 ? 128 + ($status & 127) : $status >> 8);

@@ -261,6 +261,8 @@ false` would run in no shard at all.
   do not count as output; a holder that only waits ends as hung, and its
   last line names what it last waited for.
   (check: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs)
+* **A gate's child that printed nothing and used no CPU for `hang_minutes` ends with a `hung:` line** (`testing/FR-1397`). Every child the queue runner, the mutation runner, the overload rerun and the remote streams start runs under `Gatehouse.Child`: exit 124 and `hung: printed nothing and used no CPU for N minutes: COMMAND in DIR`, its process group ended with it. `heavy_run: [hang_minutes: 0]` turns the quiet bound off.
+  (check: packages/gatehouse/test/gatehouse/child_test.exs)
 
 ## A browser step that failed
 
