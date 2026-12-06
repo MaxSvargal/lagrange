@@ -15,7 +15,9 @@ defmodule Gatehouse.ProjectKey do
   dependency outside its `test/`, `deps/` and `_build/`. A dependency
   declared `only:` `:dev` or `:test`, whatever its `runtime:`, enters only
   through the files the project's `mix.exs` names from it and the files of
-  its `lib` that define a module the project's `lib` names.
+  its `lib` that define a module the project's `lib` names. `dep_filter:`, a
+  predicate on a path relative to the root, keeps only the dependency files
+  it accepts.
   `deps: :none` reads no dependency.
 
   A project whose `mix.exs` cannot be read, declares a dependency path that
@@ -32,7 +34,7 @@ defmodule Gatehouse.ProjectKey do
   @unhashed ~w(test deps _build)
   @dev_envs [:dev, :test]
 
-  @typedoc "`deps:` `:runtime` or `:none`, `globs:`, `salt:` (strings), `tree:` (default the working tree)."
+  @typedoc "`deps:` `:runtime` or `:none`, `dep_filter:`, `globs:`, `salt:` (strings), `tree:` (default the working tree)."
   @type opts :: keyword()
 
   @doc """
@@ -190,6 +192,7 @@ defmodule Gatehouse.ProjectKey do
 
       :runtime ->
         with {:ok, dep_files} <- dep_files(project, files, blobs, reader) do
+          dep_files = Enum.filter(dep_files, Keyword.get(opts, :dep_filter, fn _path -> true end))
           {:ok, ["project", project | pairs(own, blobs)] ++ ["deps" | pairs(dep_files, blobs)]}
         end
     end

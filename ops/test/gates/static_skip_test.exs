@@ -294,6 +294,25 @@ defmodule Ops.Gates.StaticSkipTest do
     assert passed_line?("gettext", "packages/b")
   end
 
+  test "gettext re-extracts after a dependency's change only when the file names gettext",
+       %{tmp_dir: root} do
+    package(root, "r")
+    package(root, "a", ~s({:r, path: "../r"}))
+    write(root, "packages/a/priv/gettext/default.pot", "msgid \"\"\nmsgstr \"\"\n")
+    assert gettext(root) == ["packages/a"]
+
+    write(root, "packages/r/lib/r.ex", "defmodule R do\n  def n, do: 2\nend\n")
+    assert gettext(root) == []
+
+    write(
+      root,
+      "packages/r/lib/r.ex",
+      "defmodule R do\n  defmacro t(m), do: quote(do: gettext(unquote(m)))\nend\n"
+    )
+
+    assert gettext(root) == ["packages/a"]
+  end
+
   @tag scenario: "testing/FR-1290/S3"
   test "--all extracts every package's catalogue", %{tmp_dir: root} do
     catalogue(root, "a")
