@@ -66,6 +66,7 @@ defmodule Gatehouse.FirstRedTest do
     Config.put_scoped(:disk_floor_env, :unset)
     Config.put_scoped(:root, dir)
     Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
+    Config.put_scoped(:env, %{"GATEHOUSE_ALL" => "1"})
     GitFixture.repo!(dir, %{"a.txt" => "a\n", ".gitignore" => "/_build/\n"})
 
     {:ok, dir: dir}
