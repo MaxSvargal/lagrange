@@ -14,21 +14,29 @@ defmodule Lagrange.Loop.TickSampler do
     spawn_link(fn -> sample(pid, every_ms, take(pid, %{}), 1) end)
   end
 
-  @doc "Stops the sampler; the `top` functions most sampled, with their share in percent."
+  @doc "Stops the sampler; the `top` callees of the tick most sampled, with their share in percent."
   @spec stop(pid(), pos_integer()) :: [{String.t(), non_neg_integer()}]
-  def stop(sampler, top \\ 3) do
+  def stop(sampler, top \\ 5) do
     ref = make_ref()
     send(sampler, {:stop, self(), ref})
 
     receive do
-      {^ref, counts, total} ->
-        counts
-        |> Enum.sort_by(&(-elem(&1, 1)))
-        |> Enum.take(top)
-        |> Enum.map(fn {frame, n} -> {frame, div(n * 100, max(total, 1))} end)
+      {^ref, counts, total} -> shares(counts, total, top)
     after
       5_000 -> []
     end
+  end
+
+  @doc false
+  @spec shares(%{String.t() => pos_integer()}, non_neg_integer(), pos_integer()) ::
+          [{String.t(), non_neg_integer()}]
+  def shares(counts, total, top) do
+    counts
+    |> Enum.group_by(fn {name, _} -> name |> String.split(">") |> hd() end, &elem(&1, 1))
+    |> Enum.map(fn {callee, ns} -> {callee, Enum.sum(ns)} end)
+    |> Enum.sort_by(&(-elem(&1, 1)))
+    |> Enum.take(top)
+    |> Enum.map(fn {callee, n} -> {callee, div(n * 100, max(total, 1))} end)
   end
 
   defp sample(pid, every_ms, counts, total) do

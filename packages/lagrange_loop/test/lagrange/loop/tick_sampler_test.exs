@@ -21,6 +21,21 @@ defmodule Lagrange.Loop.TickSamplerTest do
     assert TickSampler.name([{System, :cmd, 3, []}]) == nil
   end
 
+  @tag subject: "Lagrange.Loop.TickSampler.shares/3"
+  test "shares sum a callee's frames and keep the top callees" do
+    counts = %{
+      "Lagrange.Loop.Locks.claim/2>Lagrange.Loop.Git.run/3" => 3,
+      "Lagrange.Loop.Locks.claim/2>Gatehouse.Config.eval/1" => 2,
+      "Lagrange.Loop.Reap.reap/1" => 4,
+      "Lagrange.Loop.Watch.ticked/3" => 1
+    }
+
+    assert TickSampler.shares(counts, 20, 2) == [
+             {"Lagrange.Loop.Locks.claim/2", 25},
+             {"Lagrange.Loop.Reap.reap/1", 20}
+           ]
+  end
+
   @tag subject: "Lagrange.Loop.TickSampler.stop/2"
   test "the sampled process's own function leads with its share" do
     test = self()
