@@ -1936,7 +1936,13 @@ defmodule Lagrange.Loop.Watch do
       {ran, resume, ended} ->
         cond do
           run = List.first(asking[change] || []) ->
-            asked = (run.ask || "") |> String.split("\n") |> hd() |> String.slice(0, 200)
+            asked =
+              run
+              |> TaskRun.asked()
+              |> String.split("\n")
+              |> hd()
+              |> String.slice(0, 200)
+
             short = String.slice(run.id, 0, 8)
 
             {ran, resume,
