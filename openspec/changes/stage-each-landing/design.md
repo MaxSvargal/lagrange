@@ -138,3 +138,12 @@ The repair run of `start-a-repair-run-on-a-red-main` picks up the red item; stag
 ### Grounding
 
 `packages/lagrange_loop/lib/lagrange/loop/staging.ex` (`tick/4`, `stable/5`, `prepush/3`, `grade/4`, `call/3`, `rollback/4`), `packages/lagrange_loop/lib/lagrange/loop/config.ex:182`, `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex` (`deploy_staging/1`), `packages/gatehouse_openspec/lib/gatehouse/open_spec/land/steps.ex:29`, `ops/lib/land_batch.ex:197-250`.
+
+## Answers to the draft's open questions (orchestrator, 2026-12-06)
+
+The owner accepted every proposal and spec on 2026-12-06 (translated): "Yes, I accept all the proposals and specs, implement them." The answers below follow from that line and from the owner's words quoted in the proposal.
+
+1. `serve-a-products-staging-beside-its-production` is amended to depend on these two changes: FR-334's `release` key, FR-337 and FR-308 are dropped there. The amendment goes through its own draft; it does not hold this change.
+2. FR-2062 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
+3. `block-the-next-landing-on-a-red-full-run` is narrowed to production: a red full run holds the production deploy and opens a fix item; it never blocks a landing or a staging deploy. The narrowing goes through its own draft.
+4. The domain is the one serving today, `stage.axonn.io` (with `frames-<zeros>.stage.axonn.io` and `gallery.stage.axonn.io`), kept as row data.

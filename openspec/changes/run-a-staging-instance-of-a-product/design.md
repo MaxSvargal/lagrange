@@ -144,3 +144,12 @@ New: the row key `release:`, the switch `--instance` on four tasks, `LAGRANGE_IN
 ### Grounding
 
 `packages/lagrange_host/lib/lagrange_host/allocation.ex`, `lib/lagrange_host.ex` (`workstation_script/3`, `host_command/2,3`), `lib/lagrange_host/trunk.ex:14`, `lib/lagrange_host/edge.ex:66-90`, `priv/bin/deploy.sh:32-36`, `priv/ansible/roles/platform/defaults/main.yml:47-50`, `packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex:191`; Axonn `ops/staging-temp/CLEANUP.md` and `ops/ansible/inventory/group_vars/all/products.yml`.
+
+## Answers to the draft's open questions (orchestrator, 2026-12-06)
+
+The owner accepted every proposal and spec on 2026-12-06 (translated): "Yes, I accept all the proposals and specs, implement them." The answers below follow from that line and from the owner's words quoted in the proposal.
+
+1. `serve-a-products-staging-beside-its-production` is amended to depend on these two changes: FR-334's `release` key, FR-337 and FR-308 are dropped there. The amendment goes through its own draft; it does not hold this change.
+2. FR-2062 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
+3. `block-the-next-landing-on-a-red-full-run` is narrowed to production: a red full run holds the production deploy and opens a fix item; it never blocks a landing or a staging deploy. The narrowing goes through its own draft.
+4. The domain is the one serving today, `stage.axonn.io` (with `frames-<zeros>.stage.axonn.io` and `gallery.stage.axonn.io`), kept as row data.
