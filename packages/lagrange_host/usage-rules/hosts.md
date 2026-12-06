@@ -75,14 +75,17 @@ The fleet file's `primary:` names the one host whose mirrors take pushes
 product's chain starts there, and every other holder is a forward target: its
 mirror holds `lagrange-forward-target` and its pre-receive hook admits only a
 push whose `lagrange-forward` push option names a host that forwards to it,
-refusing any other with the primary's url (`deployment/FR-2043`). Loops,
+refusing any other with the primary's url (`deployment/FR-2043`). The guard
+arms when a listed forwarder first sends that option; until then the target
+admits a push without it and warns, and a forward to a mirror that advertises
+no push options goes without one, so fleet hosts converge in any order
+(`deployment/FR-2047`). Loops,
 lanes and the train push to their own host's mirror, so they push to the
 primary only where they run on it; the train runs on the primary alone
 (`deployment/FR-2045`). A row's own `forward:` to a fleet host is refused.
 
 Switch the primary from the host repository that holds the fleet, with every
-fleet host already converged on a Lagrange that has the guard (targets first,
-then the primary: a forward to an older target is refused for its push option):
+fleet host already converged on a Lagrange that has the guard, in any order:
 
 1. Drain the train on the old primary (`lagrange-trainq` queue empty) and let
    running loops finish their turns.

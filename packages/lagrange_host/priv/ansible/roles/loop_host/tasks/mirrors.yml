@@ -98,13 +98,13 @@
   loop_control:
     label: "{{ item.name }}"
 
-- name: The git primary's mirror, and any mirror outside a fleet, takes pushes from its clients
+- name: The git primary's mirror, and any mirror outside a fleet, takes pushes from its clients and holds no armed guard
   ansible.builtin.file:
-    path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/lagrange-forward-target"
+    path: "{{ lagrange_loop_mirror_root }}/{{ item.0.name }}.git/{{ item.1 }}"
     state: absent
-  loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_targets) | list }}"
+  loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_targets) | product(['lagrange-forward-target', 'lagrange-forward-armed']) | list }}"
   loop_control:
-    label: "{{ item.name }}"
+    label: "{{ item.0.name }} {{ item.1 }}"
 
 # A row with `seed`, a checkout on the workstation relative to the host repository, fills its
 # empty mirror from there with `seed_ref` (default the row's branch), so a new host needs no

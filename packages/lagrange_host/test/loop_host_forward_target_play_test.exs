@@ -1,4 +1,4 @@
-# protects: the role writes a forward target's file and admits push options on its mirrors, removes the file off a target, and a fleet forward reaches a guarded target that refuses a client's push (deployment/FR-2043/S3, S4); off the primary the train's units are removed (deployment/FR-2045/S2)
+# protects: the role writes a forward target's file and admits push options on its mirrors, removes the file and its armed guard off a target, and a fleet forward reaches a guarded target that refuses a client's push (deployment/FR-2043/S3, S4); a fleet forward reaches a target that advertises no push options (deployment/FR-2047/S2); off the primary the train's units are removed (deployment/FR-2045/S2)
 defmodule LagrangeHost.LoopHostForwardTargetPlayTest do
   use ExUnit.Case, async: true
 
@@ -56,8 +56,54 @@ defmodule LagrangeHost.LoopHostForwardTargetPlayTest do
               "true"
           )
 
+    File.write!(Path.join(root, "lagrange.git/lagrange-forward-armed"), "dev\n")
     out = converge(dir, root, rows)
     refute File.exists?(Path.join(root, "lagrange.git/lagrange-forward-target")), out
+    refute File.exists?(Path.join(root, "lagrange.git/lagrange-forward-armed")), out
+  end
+
+  @tag scenario: "deployment/FR-2047/S2"
+  test "a fleet forward lands on a target that advertises no push options", %{tmp_dir: dir} do
+    target = Path.join(dir, "old/lagrange.git")
+    git(~w(init -q --bare --initial-branch=main #{target}))
+
+    key = Path.join(dir, "keys/fleet.key")
+    File.mkdir_p!(Path.dirname(key))
+    File.write!(key, "not a key\n")
+
+    source_root = Path.join(dir, "source/srv/git")
+
+    converge(dir, source_root, [
+      %{
+        "name" => "lagrange",
+        "branch" => "main",
+        "forward" => target,
+        "forward_key" => key,
+        "forward_hold" => false,
+        "forward_from" => "dev"
+      }
+    ])
+
+    work = Path.join(dir, "work")
+    git(~w(init -q --initial-branch=main #{work}))
+    File.write!(Path.join(work, "a"), "a\n")
+    git(~w(add a), cd: work)
+    git(~w(commit -q -m a), cd: work)
+    git(~w(branch lane), cd: work)
+
+    assert {_, 0} =
+             System.cmd(
+               "git",
+               ["push", "-q", Path.join(source_root, "lagrange.git"), "main", "lane"],
+               cd: work,
+               stderr_to_stdout: true,
+               env: [{"LAGRANGE_FORWARD_WAIT", "1"}, {"GIT_CONFIG_GLOBAL", "/dev/null"}]
+             )
+
+    sha = git(~w(rev-parse HEAD), cd: work)
+    log = File.read!(Path.join(source_root, "lagrange.git/forward.log"))
+    assert git(~w(rev-parse main), cd: target) == sha, log
+    assert git(~w(rev-parse lane), cd: target) == sha, log
   end
 
   @tag scenario: "deployment/FR-2043/S4"

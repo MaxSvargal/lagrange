@@ -19,10 +19,12 @@ See proposal.md, Why. The fleet (`describe-the-host-fleet-in-one-file`, `deploym
 - **D5. Converge order: old primary, new primary, the rest.** Until the old primary converges it still forwards everything a client pushes there to the new one; once it does, it refuses clients. Until the new one converges, it refuses them too: a short window where no client push lands, never one where two land.
 - **D6. Roles swap with the primary.** The owner's case moves 178 from check to loop and 130 from loop to check; the primary must be a loop row, so a check NAME becomes one and the old primary takes NAME's former role. Two loop rows keep their roles.
 - **D7. No `pushInsteadOf` to the primary on a target.** It would need the target's accounts to hold a key the primary authorizes for pushes; a target runs checks only, so a refusal naming the primary costs less privilege.
+- **D8. The target arms its own guard on its forwarder's first option (`deployment/FR-2047`).** Converging targets first refused every forward of an older primary, which sends no option (incident 2026-12-06 06:06Z, 178 and 130); converging the primary first fails its push to an older target, which advertises no push options. So the hook records each listed name a push carries in `lagrange-forward-armed` and refuses an optionless push only once a listed name is there; the forward retries without the option on `does not support push options`. Until the first option arrives the target takes every push, as it did before this change, and warns. Rejected: the fleet recording each primary's converged pin for the target to read (new shared state across host repositories, and the target must converge again after the primary, so order still matters); the primary's converge writing the target file over the fleet key (a loop target authorizes that key for `git-shell` only, and two writers of one file fight the target's own converge); identifying the forwarder by its ssh key through a `command=` in `authorized_keys` (changes every check host's access for workstations and routers too).
 
 ## Risks / Trade-offs
 
-- [A forward to a target not yet converged with this change fails on the push option] -> the runbook converges targets first; the forward's log names the failure and the next push retries.
+- [A forward to a target not yet converged with this change fails on the push option] -> the forward sends it again without the option (D8).
+- [An unarmed target takes a client's push] -> as every mirror did before this change, with a warning naming the primary; the primary's first forward with the option arms it.
 - [A fleet whose first row is a check host changes its chain head] -> such a fleet now heads at its first loop row; name `primary:` to keep another.
 - [The local-play role tests cannot run on a converged host (`deployment/FR-304`)] -> the hook's behaviour is tested without Ansible; the play tests run where local plays may.
 
@@ -36,11 +38,11 @@ See proposal.md, Why. The fleet (`describe-the-host-fleet-in-one-file`, `deploym
 
 ### Options
 
-Two-way door: removing `primary:` and the target files returns every mirror to taking every push.
+Two-way door: removing `primary:` and the target files returns every mirror to taking every push; the role removes `lagrange-forward-armed` with them.
 
 ### Load and time budget
 
-One option per forward push and one file read per received push. The switch moves each shared product's refs once, over the existing forward link.
+One option per forward push and two small file reads per received push on a target. The switch moves each shared product's refs once, over the existing forward link.
 
 ### Complexity
 
@@ -48,7 +50,7 @@ Derive: O(hosts x products) per host, as before.
 
 ### Resource bounds
 
-None new: one small file per target mirror.
+None new: two small files per target mirror; `lagrange-forward-armed` holds at most one line per listed forwarder.
 
 ### Recursion and re-entry
 
@@ -56,7 +58,7 @@ A target that forwards on (a chain of three) sends its own name; each hop admits
 
 ### Failure and degraded mode
 
-A forward refused by the guard is logged in `forward.log` and retried on the next push. A failed switch transfer leaves the fleet and every host as they were. Between the two converges of a switch no client push lands; none is lost.
+A forward refused by the guard is logged in `forward.log` and retried on the next push. Hosts converge in any order: an unarmed target admits an older forwarder, and a newer forwarder falls back for an older target (D8). A failed switch transfer leaves the fleet and every host as they were. Between the two converges of a switch no client push lands; none is lost.
 
 ### Security and tenancy
 
