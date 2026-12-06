@@ -64,12 +64,18 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- counted a burst run's passes towards each test
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S5 a lane-wide burst charges no test"
   Result: the generic `Steps` quarantine step passes `--gate precommit`; Lagrange's `prepush` list swaps in `--gate prepush` (`ops/lib/gates.ex`), and the step's cache key now holds the ledger stamp, head and dirty files.
-- [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
+- [x] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
   - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
   - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
   - `prepush` extends `.lagrange_flakes`.
 
   Verify: `glab ci lint` on the file, or, where that is not available, a test that renders the merged prepush job from the YAML and asserts the cache list and the scripts. {no-behavior: CI wiring that carries a file the gate already reads}
+  Fault-injection: .gitlab-ci.yml -- dropped `.lagrange_flakes` from the `prepush` job's `extends`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush caches the toolchain and the flake ledger"
+  Fault-injection: ci/gate.gitlab-ci.yml -- removed `|| true` from the ledger copy in `after_script`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush restores the ledger before the gate and saves it after, best effort"
+  Result: `glab` is not installed;
+ `ops/test/ci_flake_ledger_cache_test.exs` renders the merged prepush job and asserts the cache list and both scripts. The YAML reader does not know `!reference`, so `Ops.CiYaml` reads it as a map for that test and for `ci_runs_the_gates_test.exs`.
 
 ## 4. Acts wait for the server and the page (framework, class 3)
 
