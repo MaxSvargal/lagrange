@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 level: process
 capabilities: [coding-loop]
 depends_on: []
