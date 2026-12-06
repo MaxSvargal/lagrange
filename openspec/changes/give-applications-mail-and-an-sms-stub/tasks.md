@@ -30,5 +30,5 @@
 
 ## 5. Docs and gates
 
-- [ ] 5.1 Name the items, the names and `mail_sender/1` in `packages/lagrange_hosting/usage-rules.md` and `packages/lagrange_hosting/README.md`. Verify `openspec validate give-applications-mail-and-an-sms-stub --strict` exits 0. {no-behavior: documentation} {tokens: 8000}
+- [x] 5.1 Name the items, the names and `mail_sender/1` in `packages/lagrange_hosting/usage-rules.md` and `packages/lagrange_hosting/README.md`. Verify `openspec validate give-applications-mail-and-an-sms-stub --strict` exits 0. {no-behavior: documentation} {tokens: 8000}
 - [ ] 5.2 Run the lane gate and `mix openspec.check`. Verify each exits 0. {no-behavior: gate runs} {tokens: 5000}
