@@ -26,7 +26,7 @@ defmodule Lagrange.Hosting.Extension do
       {DynamicSupervisor, strategy: :one_for_one, name: Hosting.StatusWatcher.Supervisor},
       {Finch, name: Routing.CaddyFinch},
       Hosting.GatewayAdoption
-    ] ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
+    ] ++ mail_gate() ++ caddy_reconciler() ++ image_builder() ++ boot_recovery()
   end
 
   @doc """
@@ -54,6 +54,7 @@ defmodule Lagrange.Hosting.Extension do
       hosting_cold_start: 5,
       hosting_egress: 1,
       hosting_idle: 1,
+      hosting_mail: 1,
       hosting_notifications: 5,
       hosting_reconcile: 1,
       payment_webhooks: 1
@@ -72,6 +73,7 @@ defmodule Lagrange.Hosting.Extension do
       {"*/5 * * * *", Workers.SampleGateways},
       {"* * * * *", Workers.GatewayHeartbeat},
       {"* * * * *", Workers.CheckApplications},
+      {"* * * * *", Hosting.Mail.Release},
       {"*/5 * * * *", Hosting.Reconcile}
     ]
   end
@@ -438,6 +440,19 @@ defmodule Lagrange.Hosting.Extension do
            parse: &String.trim/1
          ]
        ]},
+      {:lagrange_hosting, Hosting.Mail,
+       [
+         gate_host: [type: :string, variable: "LAGRANGE_MAIL_GATE_HOST"],
+         gate_port: [
+           type: :pos_integer,
+           variable: "LAGRANGE_MAIL_GATE_PORT",
+           parse: &String.to_integer/1
+         ],
+         bind: [type: :string, variable: "LAGRANGE_MAIL_GATE_BIND"],
+         application_domain: [type: :string, variable: "LAGRANGE_MAIL_APPLICATION_DOMAIN"],
+         relay_username: [type: :string, variable: "LAGRANGE_MAIL_GATE_RELAY_USERNAME"],
+         relay_password: [type: :string, variable: "LAGRANGE_MAIL_GATE_RELAY_PASSWORD"]
+       ]},
       {:lagrange_hosting, Hosting.AiToken,
        [
          gateway_url: [
@@ -509,6 +524,8 @@ defmodule Lagrange.Hosting.Extension do
            "`Lagrange.Hosting.Product`. Register it as " <>
            "`{Lagrange.Hosting.Extension, product: MyProduct.HostingPort}`."}
   end
+
+  defp mail_gate, do: if(Hosting.Mail.enabled?(), do: [Hosting.Mail.Gate], else: [])
 
   defp caddy_reconciler do
     if env(Routing.CaddyReconciler, [])[:enabled], do: [Routing.CaddyReconciler], else: []

@@ -1,8 +1,10 @@
 ## 1. The submission gate
 
-- [ ] 1.1 Write `sandbox/FR-1565/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/gate_test.exs`, sending through `gen_smtp_client` to the gate on a test port with the relay adapter replaced by a `Req.Test`-style stub; red today. Then add `Lagrange.Hosting.Mail.Gate` (gen_smtp server, design D1), `Lagrange.Hosting.Mail.Outcome` (resource and migration in `packages/lagrange_hosting/priv/repo/migrations/`), one gate login in `packages/lagrange_host/roles/mail/`, and the SMTP_* and MAIL_* names in `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex`. Verify the file passes. {tokens: 45000}
-  Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/mail/gate.ex -- the project login is not checked against the envelope project: S2 fails when project B's login submits as project A
-  Oracle: a gate that forwards without writing an outcome row passes S1's delivery and fails its row assertion.
+- [x] 1.1 Write `sandbox/FR-1565/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/gate_test.exs`, sending through `gen_smtp_client` to the gate on a test port with the relay adapter replaced by a `Req.Test`-style stub; red today. Then add `Lagrange.Hosting.Mail.Gate` (gen_smtp server, design D1), `Lagrange.Hosting.Mail.Outcome` (resource and migration in `packages/lagrange_hosting/priv/repo/migrations/`), one gate login in `packages/lagrange_host/roles/mail/`, and the SMTP_* and MAIL_* names in `packages/lagrange_hosting/lib/lagrange/hosting/credentials.ex`. Verify the file passes. {tokens: 45000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/mail.ex -- authenticate/2 accepted any password for a known project instead of comparing it with the project's login
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/mail/gate_test.exs:35 -- "another project's login is refused and nothing reaches the relay"
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/mail/submission.ex -- record/4 forwarded the message and wrote no outcome row
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/mail/gate_test.exs:17 -- "a message reaches the relay once and is recorded without an address"
 
 ## 2. Held mail
 
