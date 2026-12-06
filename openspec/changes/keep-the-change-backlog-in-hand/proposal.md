@@ -12,8 +12,8 @@ The owner, 2026-12-06 (translated): "all of the orchestrator's routine goes into
 
 One mechanism: a daily backlog pass of the steward, with three outputs.
 
-- **A report of duplicate and stale open changes (`verification/FR-9123`).** `mix gatehouse.openspec.backlog --hygiene` prints each pair of open changes whose names share a prefix of three words or more, or whose `mix gatehouse.openspec.related` score of one against the other's proposal is above the pair threshold, and each open change with no commit to its directory and no loop run in 30 days. The steward runs it once a day and folds its rows into one digest item.
-- **A fully ticked change is archived by rule (`verification/FR-9124`).** The same pass archives, through the loop's archive commit, each open change on main whose every task is ticked, that no loop runs, and for which `archive_ready` names no reason; a change with a reason is listed in the report with it.
+- **A report of duplicate and stale open changes (`verification/FR-9125`).** `mix gatehouse.openspec.backlog --hygiene` prints each pair of open changes whose names share a prefix of three words or more, or whose `mix gatehouse.openspec.related` score of one against the other's proposal is above the pair threshold, and each open change with no commit to its directory and no loop run in 30 days. The steward runs it once a day and folds its rows into one digest item.
+- **A fully ticked change is archived by rule (`verification/FR-9126`).** The same pass archives, through the loop's archive commit, each open change on main whose every task is ticked, that no loop runs, and for which `archive_ready` names no reason; a change with a reason is listed in the report with it.
 
 ## Non-Goals
 
@@ -29,7 +29,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-9123` and `verification/FR-9124`.
+- `verification`: adds `verification/FR-9125` and `verification/FR-9126`.
 
 ## Metric
 
