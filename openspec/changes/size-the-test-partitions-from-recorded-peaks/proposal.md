@@ -26,14 +26,14 @@ RESHER, product repository; `ResherGates.TestLanes.partitions/0` pins the count.
 
 ## What Changes
 
-- **`testing/FR-2049`: each part's peak is recorded by part.** The lane runner records each lane's peak RSS under the
+- **`testing/FR-2062`: each part's peak is recorded by part.** The lane runner records each lane's peak RSS under the
   lane's name and its partition count (`test`, 4 of 4) beside the durations store, the last five, and records it also
   when the part is killed at the cap. The directory row of `testing/FR-1305` stays as it is.
-- **`testing/FR-2047`: an unpinned count follows the recorded peaks.** When neither the lane table's `partitions/0`,
+- **`testing/FR-2060`: an unpinned count follows the recorded peaks.** When neither the lane table's `partitions/0`,
   `GATEHOUSE_TEST_PARTITIONS` nor a numeric `tests: [partitions:]` sets the count, the count of `testing/FR-1418` is the
   larger of the `:auto` count and the smallest count at which the largest recorded part, scaled by the recorded count
   over the new one, stays under 80% of the cap. With no part recorded it is the `:auto` count.
-- **`testing/FR-2048`: a part near or over the cap is a sizing fault, not a red suite.** A part whose peak passes 80% of
+- **`testing/FR-2061`: a part near or over the cap is a sizing fault, not a red suite.** A part whose peak passes 80% of
   the cap is a warning line in the run's report naming the part, its peak, the cap and the count the next run takes. A
   part killed at the cap whose log shows no failing test is run again as two halves of its files; when both halves
   pass under the cap the lane is green and the report names the sizing fault and the next count. A half that is killed
@@ -50,7 +50,7 @@ RESHER, product repository; `ResherGates.TestLanes.partitions/0` pins the count.
 
 ## Capabilities
 
-- `testing`: `testing/FR-2049`, `testing/FR-2047`, `testing/FR-2048` added; `testing/FR-1418` keeps its order of pinned counts.
+- `testing`: `testing/FR-2062`, `testing/FR-2060`, `testing/FR-2061` added; `testing/FR-1418` keeps its order of pinned counts.
 
 ## Impact
 

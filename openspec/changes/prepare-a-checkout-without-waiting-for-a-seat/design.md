@@ -4,7 +4,7 @@ See proposal.md, Why. Three earlier mechanisms meet here: the slot preparation o
 
 ## Evidence
 
-Where a preparation's 531 s go, from the code on `baca39ef6` and the rows the orchestrator read on 178. The `prepared` rows hold only the total wall and CPU, so the split by step is read from the code. `coding-loop/FR-2061` records it from now on.
+Where a preparation's 531 s go, from the code on `baca39ef6` and the rows the orchestrator read on 178. The `prepared` rows hold only the total wall and CPU, so the split by step is read from the code. `coding-loop/FR-2129` records it from now on.
 
 | Part | What it does on 178 | Cost |
 |---|---|---|
@@ -30,7 +30,7 @@ Where a preparation's 531 s go, from the code on `baca39ef6` and the rows the or
 ## Expected numbers and how the metrics show them
 
 - `prepared --days 2` on 178: wall median from 531 s to under 60 s and 90th percentile from 1949 s to under 180 s. The rest of the wall is the slot wait and the seed copy, both local. `without a mix command: N` equals `prepared: N`.
-- The fixtures show it: `coding-loop/FR-2061/S1` records 520 s over the three steps with a stub that costs 500 s to compile and 10 s for each other step. `coding-loop/FR-2060/S1` records 0 s and no mix command on a shim host with the same stub.
+- The fixtures show it: `coding-loop/FR-2129/S1` records 520 s over the three steps with a stub that costs 500 s to compile and 10 s for each other step. `coding-loop/FR-2128/S1` records 0 s and no mix command on a shim host with the same stub.
 - `harness not_ready (dependencies)` alerts from a slot take: 4 to 0. The seat's own not-ready answer stays, on the run that meets it.
 - `status`, `metrics` and `inbox` on 178 print no `waiting for the build lock` line.
 

@@ -260,13 +260,13 @@ defmodule Lagrange.Loop.Worktree do
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
   `:repaired` when given (`deployment/FR-525`), with `steps_ms`, the wall of
-  each step (`coding-loop/FR-2061`).
+  each step (`coding-loop/FR-2129`).
 
   Where `mix` (`:mix`; without it, the `mix` on `PATH` unless a `:cmd`
   runner is given, which runs the steps itself) is `lagrange-mix`, each
   mix command would run on a check host's seat in its own build and bring
   back neither `deps/` nor `_build/`: the preparation runs none, records
-  `remote: true` and is `:ok` (`coding-loop/FR-2060`).
+  `remote: true` and is `:ok` (`coding-loop/FR-2128`).
   """
   @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
   def prepare(path, opts \\ []) do

@@ -7,30 +7,30 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-2049/S1
+  - id: testing/FR-2062/S1
     test: packages/gatehouse/test/gatehouse/tests/part_peak_test.exs
     app: gatehouse
-  - id: testing/FR-2049/S2
+  - id: testing/FR-2062/S2
     test: packages/gatehouse/test/gatehouse/tests/part_peak_test.exs
     app: gatehouse
-  - id: testing/FR-2047/S1
+  - id: testing/FR-2060/S1
     test: packages/gatehouse/test/gatehouse/tests/full_run_partitions_test.exs
     app: gatehouse
-  - id: testing/FR-2047/S2
+  - id: testing/FR-2060/S2
     test: packages/gatehouse/test/gatehouse/tests/full_run_partitions_test.exs
     app: gatehouse
-  - id: testing/FR-2047/S3
+  - id: testing/FR-2060/S3
     test: packages/gatehouse/test/gatehouse/tests/full_run_partitions_test.exs
     app: gatehouse
-  - id: testing/FR-2047/S4
+  - id: testing/FR-2060/S4
     test: packages/gatehouse/test/gatehouse/tests/full_run_partitions_test.exs
     app: gatehouse
-  - id: testing/FR-2048/S1
+  - id: testing/FR-2061/S1
     test: packages/gatehouse/test/gatehouse/tests/sizing_fault_test.exs
     app: gatehouse
-  - id: testing/FR-2048/S2
+  - id: testing/FR-2061/S2
     test: packages/gatehouse/test/gatehouse/tests/sizing_fault_test.exs
     app: gatehouse
-  - id: testing/FR-2048/S3
+  - id: testing/FR-2061/S3
     test: packages/gatehouse/test/gatehouse/tests/sizing_fault_test.exs
     app: gatehouse

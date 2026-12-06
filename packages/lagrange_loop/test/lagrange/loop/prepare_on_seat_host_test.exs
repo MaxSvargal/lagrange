@@ -1,5 +1,5 @@
-# protects: coding-loop/FR-2060 a checkout on a host whose mix is lagrange-mix is prepared without a mix command, so no
-# preparation waits for a seat; coding-loop/FR-2061 each preparation records the wall of each of its steps and the
+# protects: coding-loop/FR-2128 a checkout on a host whose mix is lagrange-mix is prepared without a mix command, so no
+# preparation waits for a seat; coding-loop/FR-2129 each preparation records the wall of each of its steps and the
 # report prints each step's median
 defmodule Lagrange.Loop.PrepareOnSeatHostTest do
   use Lagrange.Loop.Case, async: true
@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-2060/S1"
+  @tag scenario: "coding-loop/FR-2128/S1"
   test "a host whose mix is lagrange-mix prepares a checkout with no mix command", %{dir: dir} do
     root = repo!(dir, %{})
     path = Path.join(dir, "wt")
@@ -73,7 +73,7 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
     assert steps == %{}
   end
 
-  @tag scenario: "coding-loop/FR-2060/S2"
+  @tag scenario: "coding-loop/FR-2128/S2"
   test "a host whose mix is the toolchain's prepares and checks the checkout as before", %{
     dir: dir
   } do
@@ -100,7 +100,7 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
     assert [%{data: %{"remote" => false}}] = prepared(root)
   end
 
-  @tag scenario: "coding-loop/FR-2061/S1"
+  @tag scenario: "coding-loop/FR-2129/S1"
   test "a preparation records the wall of each step", %{dir: dir} do
     root = repo!(dir, %{})
 
@@ -115,7 +115,7 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
     assert steps == %{"deps.get" => 10_000, "compile" => 500_000, "gatehouse.githooks" => 10_000}
   end
 
-  @tag scenario: "coding-loop/FR-2061/S2"
+  @tag scenario: "coding-loop/FR-2129/S2"
   test "the report prints each step's median beside the wall", %{dir: dir} do
     root = repo!(dir, %{})
 

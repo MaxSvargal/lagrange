@@ -1,6 +1,6 @@
 ## 1. The pass
 
-- [ ] 1.1 Write `coding-loop/FR-2066/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gap_drafts_test.exs` with a fake gap source, a fake draft writer and a fake clock; S1 is red on the base. Then add the behaviour in `packages/lagrange_loop/lib/lagrange/loop/gap_source.ex`, Lagrange's source over `ops/baselines/unlinked_scenarios.baseline`, the `gap_sources:` setting, the pass in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` and its item in `packages/lagrange_loop/lib/lagrange/loop/inbox.ex`. Fault-injection plan: keep a draft that fails readiness (caught by S2); run a pass per tick (caught by S3). {tokens: 70000}
+- [ ] 1.1 Write `coding-loop/FR-2131/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gap_drafts_test.exs` with a fake gap source, a fake draft writer and a fake clock; S1 is red on the base. Then add the behaviour in `packages/lagrange_loop/lib/lagrange/loop/gap_source.ex`, Lagrange's source over `ops/baselines/unlinked_scenarios.baseline`, the `gap_sources:` setting, the pass in `packages/lagrange_loop/lib/lagrange/loop/watch.ex` and its item in `packages/lagrange_loop/lib/lagrange/loop/inbox.ex`. Fault-injection plan: keep a draft that fails readiness (caught by S2); run a pass per tick (caught by S3). {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/gap_drafts_test.exs` green.
 
 ## 2. Figures and gates

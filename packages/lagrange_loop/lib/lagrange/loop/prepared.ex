@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.Prepared do
   `source` (`slot`, `seed` or `cold`) and `hit` (the seed of its lock key was
   there and the offline fetch passed). `report/1` reads the median and 90th
   percentile of the wall time and the hit rate over a window of them, and
-  the median wall of each step (`coding-loop/FR-2061`).
+  the median wall of each step (`coding-loop/FR-2129`).
   """
   @moduledoc tier: :internal
 
@@ -118,7 +118,7 @@ defmodule Lagrange.Loop.Prepared do
   percentile of `wall_ms` and the median of `cpu_ms` (nearest rank), the
   `hit_rate` in percent, the count by `source`, the median wall of each
   step over the events that ran it (`steps_median_ms`) and the count of
-  preparations that ran no mix command (`remote`, `coding-loop/FR-2061`).
+  preparations that ran no mix command (`remote`, `coding-loop/FR-2129`).
   """
   @spec report([map()]) :: map()
   def report(events) do

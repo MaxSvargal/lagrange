@@ -32,7 +32,7 @@ draft routes a mutation run.
 
 ## What Changes
 
-- **A mutation ticket is routed like any heavy gate (`testing/FR-2046`).** `Remote.gate/1` maps the kind
+- **A mutation ticket is routed like any heavy gate (`testing/FR-2059`).** `Remote.gate/1` maps the kind
   `mix gatehouse.mutate` to a mix gate whose SPEC holds the ticket's whole argument list (`--base`, `--module`,
   `--file`, `--function`), so `testing/FR-1347` may place it on a remote seat, which receives the tree as a bundle as a
   routed precommit does.
@@ -57,7 +57,7 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: `testing/FR-2046` (added).
+- `testing`: `testing/FR-2059` (added).
 
 ## Metric
 

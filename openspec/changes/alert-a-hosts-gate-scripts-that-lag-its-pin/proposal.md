@@ -36,7 +36,7 @@ repository's pin (`mix gatehouse.openspec.related "lane gate stamp pin drift ale
 
 ## What Changes
 
-- **The health pass compares each host's role stamp with the host repository's pin (`coding-loop/FR-2120`).** For its
+- **The health pass compares each host's role stamp with the host repository's pin (`coding-loop/FR-2134`).** For its
   own host (the stamp file) and each check host it gates on (the stamp the `lagrange-lane-gate` usage line names, as
   `deployment/FR-1604` reads it), it reads the deployed stamp, and it reads the pin: the `lagrange` entry of the
   `mix.lock` of the host repository the `health: [host_repo:]` setting names, else the commit of the host's source
@@ -61,7 +61,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2120` (added).
+- `coding-loop`: `coding-loop/FR-2134` (added).
 
 ## Metric
 

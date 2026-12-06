@@ -33,7 +33,7 @@ No open draft covers a prebuilt CLI build.
 
 ## What Changes
 
-- **The loop CLI runs from an installed build a landing swaps (`coding-loop/FR-2119`).** After each landing the host
+- **The loop CLI runs from an installed build a landing swaps (`coding-loop/FR-2133`).** After each landing the host
   compiles the landed tree of the loop's checkout once, into a directory of its own named by the tree, and then points
   one `current` link at it with an atomic rename. Builds older than the two newest, and not held by a running VM, are
   removed.
@@ -59,7 +59,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2119` (added).
+- `coding-loop`: `coding-loop/FR-2133` (added).
 
 ## Metric
 

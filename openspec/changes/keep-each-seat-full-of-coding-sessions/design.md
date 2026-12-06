@@ -167,6 +167,6 @@ the same day (translated): "the best parallelism and load levelling? an
 endless coding conveyor with no stops?" This change pulls the next
 approved change into a free slot (`coding-loop/FR-561`) and alerts a seat
 below target (`coding-loop/FR-564`); the busy-share alert is the draft
-`alert-a-seat-under-ninety-percent-busy` (`coding-loop/FR-2067`), and new
+`alert-a-seat-under-ninety-percent-busy` (`coding-loop/FR-2132`), and new
 work when approved work runs low is the draft
-`draft-from-gaps-when-approved-work-runs-low` (`coding-loop/FR-2066`).
+`draft-from-gaps-when-approved-work-runs-low` (`coding-loop/FR-2131`).

@@ -8,9 +8,9 @@ The build lock is the shim's own. `mix lagrange.loop` runs here on a build the s
 
 ## What Changes
 
-- **`coding-loop/FR-2060`: a checkout on a host whose `mix` is `lagrange-mix` is prepared without a mix command.** The preparation runs no step and no ready check, records its `prepared` event with `remote: true`, and is ready. The seat that runs a later command refreshes its own deps before it (`deployment/FR-1619`), so not_ready no longer starts at the slot take. A host whose `mix` is the toolchain's prepares as before. `Lagrange.Loop.Worktree.seat_built?/1` is the one test of that, and `Lagrange.Loop.Gate` reads it too.
-- **`coding-loop/FR-2061`: each preparation records the wall of each step.** The `prepared` event holds `steps_ms`, and the report gives each step's median (`steps_median_ms`) and the count of preparations that ran no mix command. The CLI prints both.
-- **`coding-loop/FR-2062`: the loop's own VM on the seat's build takes no build lock.** The shim starts it as `mix do deps.loadpaths --no-deps-check --no-compile + ARGS`. The build was compiled by the seat for exactly that tree and `mix.lock`, so the check has nothing to find. With no deps check, no loop command on the shim's build, read-only or not, takes the shared lock.
+- **`coding-loop/FR-2128`: a checkout on a host whose `mix` is `lagrange-mix` is prepared without a mix command.** The preparation runs no step and no ready check, records its `prepared` event with `remote: true`, and is ready. The seat that runs a later command refreshes its own deps before it (`deployment/FR-1619`), so not_ready no longer starts at the slot take. A host whose `mix` is the toolchain's prepares as before. `Lagrange.Loop.Worktree.seat_built?/1` is the one test of that, and `Lagrange.Loop.Gate` reads it too.
+- **`coding-loop/FR-2129`: each preparation records the wall of each step.** The `prepared` event holds `steps_ms`, and the report gives each step's median (`steps_median_ms`) and the count of preparations that ran no mix command. The CLI prints both.
+- **`coding-loop/FR-2130`: the loop's own VM on the seat's build takes no build lock.** The shim starts it as `mix do deps.loadpaths --no-deps-check --no-compile + ARGS`. The build was compiled by the seat for exactly that tree and `mix.lock`, so the check has nothing to find. With no deps check, no loop command on the shim's build, read-only or not, takes the shared lock.
 
 ## Capabilities
 
@@ -20,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2060`, `coding-loop/FR-2061`, `coding-loop/FR-2062` (added), narrowing `coding-loop/FR-1919` (a slot's preparation runs nothing, rather than running on a seat) and extending `coding-loop/FR-451` and `coding-loop/FR-509`.
+- `coding-loop`: `coding-loop/FR-2128`, `coding-loop/FR-2129`, `coding-loop/FR-2130` (added), narrowing `coding-loop/FR-1919` (a slot's preparation runs nothing, rather than running on a seat) and extending `coding-loop/FR-451` and `coding-loop/FR-509`.
 
 ## Non-Goals
 

@@ -589,7 +589,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "seat mix"
   end
 
-  @tag scenario: "coding-loop/FR-2062/S1"
+  @tag scenario: "coding-loop/FR-2130/S1"
   test "every loop VM on a seat build loads its paths with no deps check, so none takes the build lock",
        %{
          tmp_dir: dir
