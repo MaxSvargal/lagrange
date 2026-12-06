@@ -565,18 +565,35 @@ defmodule Gatehouse.Steps do
   @doc """
   A step's run: Mix task `name` with `args` and the step's argv, run again on
   every call. A task Mix runs once per umbrella child runs as a child process,
-  so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`).
+  so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`); the VM
+  then counts it as run, so a later step's own `Mix.Task.run/2` of it is a
+  no-op there, and loads the project's apps and deps from the build, never
+  an app the build still holds but the project no longer has.
   """
   @spec task(String.t(), [String.t()]) :: (list() -> term())
   def task(name, args \\ []) do
     fn argv ->
       if recursive?(name, Mix.Project.config()) do
         subprocess(name, args ++ argv)
-        Code.prepend_paths(Path.wildcard(Path.join(Mix.Project.build_path(), "lib/*/ebin")))
+        Code.prepend_paths(project_ebins())
+        project = Mix.Project.get()
+
+        for ran <- [name | Map.get(@runs, name, [])],
+            do: Mix.TasksServer.put({:task, ran, project})
       else
         Mix.Task.rerun(name, args ++ argv)
       end
     end
+  end
+
+  defp project_ebins do
+    build = Mix.Project.build_path()
+    apps = Map.keys(Mix.Project.deps_paths()) ++ Map.keys(Mix.Project.apps_paths() || %{})
+
+    for app <- Enum.uniq(apps),
+        ebin = Path.join([build, "lib", Atom.to_string(app), "ebin"]),
+        File.dir?(ebin),
+        do: ebin
   end
 
   @doc false
