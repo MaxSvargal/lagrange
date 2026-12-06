@@ -109,8 +109,12 @@ defmodule Lagrange.Loop.Watch do
   defp watch_tick(root, opts) do
     clock = opts[:tick_clock] || fn -> System.monotonic_time(:millisecond) end
     from = clock.()
+    sampler = Lagrange.Loop.TickSampler.start(self())
     decision = read_base(Path.expand(root), opts, clock, from)
-    Map.put(decision, :times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+
+    decision
+    |> Map.put(:times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+    |> Map.put(:hot, Lagrange.Loop.TickSampler.stop(sampler))
   end
 
   defp timed(clock, fun) do
@@ -1314,7 +1318,8 @@ defmodule Lagrange.Loop.Watch do
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
       changed(before, length(waiting)) <>
       slot_waits(decision[:slot_waiting]) <>
-      staging(decision[:staging]) <> times(decision[:times]) <> Enum.join(waiting) <> left
+      staging(decision[:staging]) <>
+      times(decision[:times]) <> hot(decision[:hot]) <> Enum.join(waiting) <> left
   end
 
   defp changed(nil, _count), do: ""
@@ -1324,6 +1329,12 @@ defmodule Lagrange.Loop.Watch do
 
   defp times(times),
     do: ", " <> Enum.map_join(times, " ", fn {phase, ms} -> "#{phase}=#{ms}ms" end)
+
+  defp hot(nil), do: ""
+  defp hot([]), do: ""
+
+  defp hot(frames),
+    do: ", hot " <> Enum.map_join(frames, " ", fn {frame, share} -> "#{frame}=#{share}%" end)
 
   defp slot_waits(nil), do: ""
   defp slot_waits([]), do: ""
