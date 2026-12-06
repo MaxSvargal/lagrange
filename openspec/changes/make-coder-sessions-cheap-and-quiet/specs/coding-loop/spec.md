@@ -16,7 +16,7 @@ A coder turn's `before_first_edit` SHALL be the tokens of its calls before its f
 
 ### Requirement: `coding-loop/FR-1650` - a coder turn ends after a run of rounds without an edit or a commit
 
-A coder turn that passes `idle_rounds:` model rounds without an edit tool, a commit or an in-place edit SHALL receive the stable-point message asking for a partial closing note, SHALL halt 10 rounds later, and its task SHALL continue in a fresh session from its closing note or handoff, up to `repairs:` times. `idle_rounds:` defaults to `session_tokens * soft_share / 8000`; `false` turns the cap off; any other value but a positive integer is refused.
+A coder turn that passes `idle_rounds:` model rounds without an edit tool, a commit or an in-place edit SHALL receive the stable-point message asking for a partial closing note, SHALL halt 10 rounds later, and its task SHALL continue in a fresh session from its closing note or handoff, up to `repairs:` times. `idle_rounds:` defaults to 22 whatever the session budget (`coding-loop/FR-2068`); `false` turns the cap off; any other value but a positive integer is refused.
 
 #### Scenario: edits and commits move a task, reads do not {#coding-loop/FR-1650/S1}
 - **GIVEN** tool uses of Write, a Bash `git commit`, a Bash `sed -i`, a Bash `sed -n`, a Bash `git log` and a Read
@@ -26,7 +26,7 @@ A coder turn that passes `idle_rounds:` model rounds without an edit tool, a com
 #### Scenario: the round cap's default and its check {#coding-loop/FR-1650/S2}
 - **GIVEN** the default settings, `session_tokens: 100000`, `idle_rounds: 30`, `idle_rounds: false` and `idle_rounds: 0`
 - **WHEN** the settings are validated
-- **THEN** the caps are 22, 10, 30 and none, and 0 is refused
+- **THEN** the caps are 22, 22, 30 and none, and 0 is refused
 
 #### Scenario: a turn past the cap hands back and a fresh session continues {#coding-loop/FR-1650/S3}
 - **GIVEN** a coder turn that reads past its round cap and ends with a partial closing note

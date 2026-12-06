@@ -53,7 +53,7 @@ defmodule Lagrange.Loop.Config do
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
-    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` to run the per-task gate on a snapshot of the task commit outside the turn loop and bring its verdict to the next turn (`coding-loop/FR-2026`);
+    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` (the default) to check a coder turn with the guards and gate its task commit off the slot, its verdict brought to the next turn (`coding-loop/FR-2026`, `coding-loop/FR-2069`), `:sync` to run the full gate in the slot;
     `heal_diverged:` (`coding-loop/FR-881`);
     `base_changed_answer:`, `false` to leave a parked run whose base changed its
     change waiting (`coding-loop/FR-797`);
@@ -97,7 +97,7 @@ defmodule Lagrange.Loop.Config do
 
   @defaults [
     gate: "precommit",
-    task_gate: :sync,
+    task_gate: :async,
     finish_gate: "prepush",
     archive_gate: ["openspec validate --strict", "mix gatehouse.openspec.check"],
     repairs: 2,
@@ -153,7 +153,7 @@ defmodule Lagrange.Loop.Config do
     park_ceiling: 0.3,
     change_spend: 72,
     session_spend: 18,
-    idle_rounds: nil,
+    idle_rounds: 22,
     staging: [],
     health: [],
     vitals: [],
@@ -297,31 +297,26 @@ defmodule Lagrange.Loop.Config do
   end
 
   @doc """
-  The round cap of a coder turn under `config` (`coding-loop/FR-1650`): the
-  `idle_rounds:` setting, its derived default when `nil`, `nil` when `false`.
+  The round cap of a coder turn under `config` (`coding-loop/FR-1650`,
+  `coding-loop/FR-2068`): the `idle_rounds:` setting, whatever the session
+  budget, `nil` when `false`.
   """
   @spec idle_rounds(keyword()) :: pos_integer() | nil
   def idle_rounds(config) do
     case config[:idle_rounds] do
       false -> nil
       n when is_integer(n) -> n
-      nil -> derived_rounds(config[:session_tokens], config[:soft_share])
     end
   end
 
-  defp derived_rounds(tokens, share) when is_integer(tokens) and is_number(share),
-    do: max(div(round(tokens * share), 8000), 1)
-
-  defp derived_rounds(_tokens, _share), do: nil
-
   defp idle_rounds!(section) do
     case section[:idle_rounds] do
-      n when is_nil(n) or n == false or (is_integer(n) and n > 0) ->
+      n when n == false or (is_integer(n) and n > 0) ->
         section
 
       other ->
         raise ArgumentError,
-              "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer, nil nor false"
+              "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer nor false"
     end
   end
 

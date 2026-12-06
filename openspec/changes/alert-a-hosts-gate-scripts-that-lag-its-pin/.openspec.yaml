@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+level: process
+depends_on: [deliver-every-landed-fix-to-its-hosts, keep-each-hosts-platform-pin-at-main, alert-the-orchestrator-when-an-automaton-fails]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: hours_a_role_stamp_lags_its_pin_unalerted lower

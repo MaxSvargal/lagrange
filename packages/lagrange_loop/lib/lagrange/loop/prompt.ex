@@ -23,8 +23,8 @@ defmodule Lagrange.Loop.Prompt do
   `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service \
   this checkout cannot reach). The runner waits by itself on `waits_on_task` and \
   `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are \
-  never blockers: a gate queued behind another run (block on it with \
-  `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a \
+  never blockers: a gate queued behind another run (end the turn: the \
+  runner gates your task's commit after it), a \
   test result you have not seen (the runner's check is the proof), and an edit to a test file \
   that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
   the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.Prompt do
   Bad: mix precommit; sleep 60; read its log; closing note
   </finish_the_turn>
   <long_jobs>
-  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. For a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+  Run each command you need in the foreground with an explicit `timeout`, and leave the full proof to the runner's gate: a turn that waits on a job holds its turn slot without working. Run focused tests with `mix lagrange.focus PATH[:LINE] ...` from the checkout's root, never a bare `mix test`: it runs them on the gate host first, and here only on an overflow, when every seat is full. Find code with `mix lagrange.where QUERY` (a module, Module.function, file path or requirement id) before a grep: it prints the file and line, callers and covering tests in one bounded answer. Never wait on a gate in a turn: end it, and the runner gates your task's commit after it.
   Use the quiet tools, which print only what you act on and end with one summary line: `mix gatehouse.openspec.task CHANGE ID` for your task's text and files instead of reading `tasks.md`; `mix gatehouse.quiet compile` and `mix gatehouse.quiet test FILE` for the errors, warnings and failing tests with their file and line; `mix gatehouse.quiet format` for the files format changed. When the harness moved a command to the background, run `mix gatehouse.quiet wait OUTPUT_FILE` once: it blocks until the job ends and prints its exit and last lines.
   Good: Bash `mix lagrange.focus test/a_test.exs` with timeout 600000
   Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`, or a `cat` of its output file or the transcript again and again
@@ -521,6 +521,32 @@ defmodule Lagrange.Loop.Prompt do
         fix = if f.fix, do: " (fix: #{f.fix})", else: ""
         Progress.cut("- #{place} #{f.message}#{fix}", @finding_chars)
       end) <> "\n" <> rest(rest)
+  end
+
+  @red_chars 2000
+
+  @doc """
+  The red gate of task `task`'s commit `sha` for the next turn of its
+  change (`coding-loop/FR-2067`): each finding's place and its failure text
+  as the gate printed it, lines kept, cut at 2000 characters.
+  """
+  @spec red_commit(String.t(), String.t(), [map()]) :: String.t()
+  def red_commit(task, sha, findings) do
+    {shown, rest} = Enum.split(findings, @findings_shown)
+
+    "The gate on the commit of task #{task} (#{String.slice(sha, 0, 12)}) is red; fix these findings first:\n" <>
+      Enum.map_join(shown, "\n", fn f ->
+        place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
+        fix = if f[:fix], do: " (fix: #{f.fix})", else: ""
+        text = f.message |> String.trim() |> String.replace("\n", "\n  ")
+        "- #{place} #{red_cut(text)}#{fix}"
+      end) <> "\n" <> rest(rest)
+  end
+
+  defp red_cut(text) do
+    if String.length(text) <= @red_chars,
+      do: text,
+      else: String.slice(text, 0, @red_chars - 3) <> "..."
   end
 
   defp rest([]), do: ""

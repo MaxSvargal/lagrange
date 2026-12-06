@@ -88,6 +88,15 @@ Measurement files: `~dev1/lanes/culprit-1127-work/measure/train62/{times,hits}` 
 nice -n 10, +S 2); sandbox timing `~dev1/lanes/culprit-1127-work/suite4/timing-cp.log` and `timing-cp.totals`; the
 `test:` route is ASSUMED at 10 min per focused run, it is not on 178 yet.
 
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206): of
+the gate time of 2026-12-05, 77% ended not green, and `red_agent` held 13.7
+hours. The owner asked the same day for main to stay green: affected tests
+in the merge, the full suite after, an automatic bisection to the culprit
+and a loop fix item on red. This change and `block-the-next-landing-on-a-red-full-run`
+cover all four; the repair item of `deployment/FR-1585` is the loop fix
+task. The landing it names carries one `Task:` trailer per task, so the item
+can name the culprit task without a new search.
+
 ## Decisions Log
 
 - 2026-11-27, owner (translated): "Do we really need a FULL run, or should the system find the affected tests

@@ -35,7 +35,7 @@ The alert it would use is `packages/lagrange_loop/lib/lagrange/loop/inbox.ex:52`
 
 ## What Changes
 
-- **`coding-loop/FR-2067`: a branch holding commits `main` lacks, older than a day, with no open loop or lane, opens an
+- **`coding-loop/FR-2127`: a branch holding commits `main` lacks, older than a day, with no open loop or lane, opens an
   inbox item for its owner.** For each remote branch other than `main`, `green` and `archive/*`, the loop's steward
   pass lists the commits `git cherry` marks as not held by `main` (so a rebased or cherry-picked copy counts as held).
   A branch with at least one such commit whose tip is over a day old, with no `refs/claims/*` ref, no loop run and no
@@ -53,7 +53,7 @@ The alert it would use is `packages/lagrange_loop/lib/lagrange/loop/inbox.ex:52`
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2067` (added).
+- `coding-loop`: `coding-loop/FR-2127` (added).
 
 ## Consumers
 

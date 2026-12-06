@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-2066/S1
+  - id: coding-loop/FR-2126/S1
     test: test/lagrange/loop/task_gate_reflink_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2066/S2
+  - id: coding-loop/FR-2126/S2
     test: test/lagrange/loop/task_gate_reflink_test.exs
     app: lagrange_loop
-  - id: deployment/FR-2047/S1
+  - id: deployment/FR-2212/S1
     test: test/loop_host_loop_volume_test.exs
     app: lagrange_host
-  - id: deployment/FR-2047/S2
+  - id: deployment/FR-2212/S2
     test: test/loop_host_loop_volume_test.exs
     app: lagrange_host
   - id: deployment/FR-2048/S1

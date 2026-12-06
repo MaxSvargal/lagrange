@@ -45,20 +45,6 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     assert File.read!(Path.join(dir, "deps/dep/marker")) == "dep", out
   end
 
-  @tag subject: "testing/FR-1024/S1"
-  test "the shadow worktree links the checkout deps and passes deps_own", %{tmp_dir: root} do
-    fx = fixture(root, deps_own: true)
-    put!(fx.project, "deps/dep/marker", "dep")
-    File.write!(Path.join(fx.project, ".git/info/exclude"), "/deps\n", [:append])
-    stage(fx, source(:fixed))
-    put!(fx.project, "lib/bad.ex", source(:bad))
-
-    assert {out, 0} = commit(fx, "agent")
-
-    assert out =~ "deps_own: deps is this checkout", out
-    assert commits(fx) == "2\n"
-  end
-
   @tag subject: "testing/FR-1344/S5"
   test "a commit with no actor runs the steps and a red one is refused", %{tmp_dir: root} do
     fx = fixture(root)

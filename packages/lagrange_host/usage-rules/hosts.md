@@ -28,6 +28,8 @@ roles under their own `priv/ansible/roles`.
 - A package names no product. `ops/baselines/old_names.tsv` rows only fall.
 - A list variable a play sets is platform default + extension part + host part, merged and never replaced. Apt packages: a manifest's `packages:` (a product or extension adds what its tests or hooks run) joins the kernel's in the loop play's `lagrange_base_extra_packages`; an inventory adds its own in `group_vars` as `lagrange_base_host_packages`, which no play sets. Never put a package in `vars:`, where it would hide the inventory's.
   Held by `packages/lagrange_host/test/base_packages_test.exs`. (check: affected)
+- A product that finds a Chrome on the PATH (a PDF print, a headless check) declares it on its repository row as `headless_browser: {source: chrome_for_testing, version: V, sha256: H}`: the role installs that exact version, verified by H, as `chrome` on every account's PATH with an AppArmor profile for its sandbox (`deployment/FR-1609`, `deployment/FR-1610`). Bump it by changing V and H together: H is `sha256sum` of `chrome-linux64.zip` of V. Never install a snap or distribution chromium, and never set `kernel.apparmor_restrict_unprivileged_userns=0` or pass `--no-sandbox`.
+  Held by `packages/lagrange_host/test/loop_host_headless_browser_test.exs`. (check: affected)
 
 ## Sending mail from the host
 
@@ -77,6 +79,38 @@ The drift unit `<product>-drift` re-runs the site in check mode from
 `/opt/<product>/build` and writes `/var/lib/<product>/drift.json`, with the tree
 commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
 an older tree reads as pending.
+
+### The git primary of a fleet
+
+The fleet file's `primary:` names the one host whose mirrors take pushes
+(`deployment/FR-2042`); without it the first loop row is the primary. Each
+product's chain starts there, and every other holder is a forward target: its
+mirror holds `lagrange-forward-target` and its pre-receive hook admits only a
+push whose `lagrange-forward` push option names a host that forwards to it,
+refusing any other with the primary's url (`deployment/FR-2043`). The guard
+arms when a listed forwarder first sends that option; until then the target
+admits a push without it and warns, and a forward to a mirror that advertises
+no push options goes without one, so fleet hosts converge in any order
+(`deployment/FR-2047`). Loops,
+lanes and the train push to their own host's mirror, so they push to the
+primary only where they run on it; the train runs on the primary alone
+(`deployment/FR-2045`). A row's own `forward:` to a fleet host is refused.
+
+Switch the primary from the host repository that holds the fleet, with every
+fleet host already converged on a Lagrange that has the guard, in any order:
+
+1. Drain the train on the old primary (`lagrange-trainq` queue empty) and let
+   running loops finish their turns.
+2. `mix host.fleet primary NAME` (`deployment/FR-2044`). For each shared
+   product the old primary pushes every head and tag to NAME, none forced.
+   A ref NAME holds that is no fast-forward of the old one stops it here, the
+   fleet unchanged: settle that branch on NAME (merge or delete it), then run
+   it again. On success it writes `primary: NAME` (a check row NAME becomes a
+   loop row, the old primary takes its role) and converges the old primary
+   first, NAME next, then every host sharing a product with them. Between the
+   first two converges neither mirror takes a client's push; nothing is lost.
+3. Commit the fleet file. A host without `dir` is named as skipped: converge
+   it from its own repository.
 
 ### Moving Garage's home onto its encrypted volume
 

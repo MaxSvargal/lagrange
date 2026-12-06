@@ -117,7 +117,7 @@ defmodule Lagrange.Loop.Accounts do
   def signed_out_answer?(%{user: user}, {:error, reason}) when is_binary(user),
     do: reason == Cli.not_signed_in()
 
-  def signed_out_answer?(_account, {:error, _reason}), do: true
+  def signed_out_answer?(_account, {:error, reason}), do: not Cli.no_egress?(reason)
   def signed_out_answer?(_account, _status), do: false
 
   @doc """
@@ -127,7 +127,8 @@ defmodule Lagrange.Loop.Accounts do
   `:notify` (told `{:waiting, until}` when every account is held, `{:held, account, kind, until,
   text}`, `{:not_signed_in, name, until}` once the turn ran on another
   account, `{:none_signed_in, names, text}` when no account it may use is
-  signed in, and `{:fault, text}`),
+  signed in, `{:no_egress, text, until}` when the turn reached no API and
+  every account is held until `until` (`coding-loop/FR-2106`), and `{:fault, text}`),
   `:machine` (`{dir, lanes}` for the machine slot, or `nil`) and
   `:waiting`, called once when a turn waits for a slot. A slot wait ends
   after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
@@ -248,18 +249,31 @@ defmodule Lagrange.Loop.Accounts do
         Enum.each(slots, &File.rm/1)
       end
 
-    if result == {:error, Cli.not_signed_in()} and account.slots != nil do
-      until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
-      LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
-      AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
-      attempt(request, run, opts, refused ++ [{account.name, until}])
-    else
-      Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
+    cond do
+      match?({:error, {:no_egress, _}}, result) ->
+        no_egress(account, result, opts)
 
-      if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
+      result == {:error, Cli.not_signed_in()} and account.slots != nil ->
+        until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
+        LimitHold.place(account.dir, until, LimitHold.signed_out(account.dir), "loop")
+        AccountState.record(account, {:no_sign_in, "the agent CLI answered not signed in"})
+        attempt(request, run, opts, refused ++ [{account.name, until}])
 
-      {account.dir, tell(result, account, launch)}
+      true ->
+        Enum.each(refused, fn {name, until} -> opts[:notify].({:not_signed_in, name, until}) end)
+
+        if match?({:ok, _}, result) and account.slots != nil, do: AccountState.clear(account)
+
+        {account.dir, tell(result, account, launch)}
     end
+  end
+
+  # coding-loop/FR-2106: the machine reached no API, so no account of the pool takes a turn.
+  defp no_egress(account, {:error, {:no_egress, text}} = result, opts) do
+    until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
+    for a <- opts[:pool], do: LimitHold.place(a.dir, until, LimitHold.no_egress(a.dir), "loop")
+    opts[:notify].({:no_egress, text, until})
+    {account.dir, result}
   end
 
   # The turn carries the account that ran it and the launch record, for the

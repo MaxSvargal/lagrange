@@ -41,6 +41,13 @@ pin source is the internal mirror (`/srv/git`, remote `dev1`), not
 GitHub: a raise reads its target there and moves the pin's URL there
 (`platform/FR-317/S7`), with the consumer's own gates as the check.
 
+Measured by the orchestrator on 2026-12-06: the RESHER pin of Lagrange
+(a9b8feb4bb, raised by hand on 2026-12-04) was 1923 commits behind
+Lagrange main. The fix f96ff7e63 (the blank-ask crash) had landed on main
+and never reached the RESHER loop, so 7 runs could not be answered. Every
+pin raise is still made by hand; `coding-loop/FR-625` starts it from the
+watch.
+
 Read on 2026-12-06 (production host 130, the owner: "I agree with all the
 proposals, take them all into specs and implementation."): Axonn's pin
 lagged Lagrange `main`, so its loops lacked the slot release and the stale

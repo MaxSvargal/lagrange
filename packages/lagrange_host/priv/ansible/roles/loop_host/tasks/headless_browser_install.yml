@@ -1,0 +1,56 @@
+# deployment/FR-1609: one declared version, `lagrange_headless`, verified before it is unpacked and linked last.
+- name: The versioned directory of the declared browser
+  ansible.builtin.set_fact:
+    lagrange_headless_dir: "{{ lagrange_headless_root }}/chrome-{{ lagrange_headless.version }}"
+    lagrange_headless_zip: "{{ lagrange_headless_root }}/chrome-{{ lagrange_headless.version }}-linux64.zip"
+
+- name: The directory the browsers are unpacked in
+  ansible.builtin.file:
+    path: "{{ lagrange_headless_root }}"
+    state: directory
+    mode: "0755"
+
+- name: Whether this version is unpacked
+  ansible.builtin.stat:
+    path: "{{ lagrange_headless_dir }}/{{ lagrange_headless_rel }}"
+    get_checksum: false
+  register: lagrange_headless_unpacked
+
+- name: The version unpacked from its verified archive
+  when: not lagrange_headless_unpacked.stat.exists
+  block:
+    - name: The browser archive, kept only when its sha256 is the row's
+      ansible.builtin.get_url:
+        url: "{{ lagrange_headless_base_url }}/{{ lagrange_headless.version }}/linux64/chrome-linux64.zip"
+        dest: "{{ lagrange_headless_zip }}"
+        checksum: "sha256:{{ lagrange_headless.sha256 }}"
+        mode: "0644"
+
+    - name: No half-unpacked directory from an earlier converge
+      ansible.builtin.file:
+        path: "{{ lagrange_headless_dir }}.new"
+        state: absent
+
+    - name: The directory the archive is unpacked into
+      ansible.builtin.file:
+        path: "{{ lagrange_headless_dir }}.new"
+        state: directory
+        mode: "0755"
+
+    - name: The archive unpacked
+      ansible.builtin.unarchive:
+        src: "{{ lagrange_headless_zip }}"
+        dest: "{{ lagrange_headless_dir }}.new"
+        remote_src: true
+
+    - name: The unpacked browser takes its versioned directory
+      ansible.builtin.command:
+        argv: [mv, -T, "{{ lagrange_headless_dir }}.new", "{{ lagrange_headless_dir }}"]
+      changed_when: true
+
+- name: The row's command on the PATH points at this version
+  ansible.builtin.file:
+    src: "{{ lagrange_headless_dir }}/{{ lagrange_headless_rel }}"
+    dest: "{{ lagrange_headless_bin }}/{{ lagrange_headless.command | default('chrome') }}"
+    state: link
+    force: true

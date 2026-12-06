@@ -89,7 +89,7 @@ defmodule LagrangeHost.LoopProbe do
       claude: rows.claude,
       pins: Enum.map(pins, &tool_spec/1),
       source: "source|#{record}|#{source.commit}|#{source.ref}",
-      browser: browser_spec(rows.repos, browser)
+      browser: browser_spec(rows.repos, browser) ++ headless_specs(rows.repos)
     }
   end
 
@@ -97,6 +97,13 @@ defmodule LagrangeHost.LoopProbe do
   # (`deployment/FR-499`).
   defp browser_spec(repos, rel) do
     if Enum.any?(repos, &(&1["assets"] not in [nil, ""])), do: ["browser|#{rel}"], else: []
+  end
+
+  # A row's declared headless browser is started once by the command it puts on the PATH (`deployment/FR-1610`).
+  defp headless_specs(repos) do
+    for %{"headless_browser" => browser} <- repos,
+        uniq: true,
+        do: "headless|#{Map.get(browser, "command", "chrome")}"
   end
 
   defp tool_spec({tool, pin}) do

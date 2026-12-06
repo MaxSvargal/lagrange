@@ -37,36 +37,36 @@ scenarios:
   - id: coding-loop/FR-045/S10
     test: test/lagrange/loop/staging_each_landing_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2059/S1
+  - id: coding-loop/FR-2122/S1
     test: test/lagrange/loop/staging_prepush_red_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2059/S2
+  - id: coding-loop/FR-2122/S2
     test: test/lagrange/loop/staging_prepush_red_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2059/S3
+  - id: coding-loop/FR-2122/S3
     test: test/lagrange/loop/staging_prepush_red_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2060/S1
+  - id: coding-loop/FR-2123/S1
     test: test/gatehouse/open_spec/land_stages_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-2060/S2
+  - id: coding-loop/FR-2123/S2
     test: test/gatehouse/open_spec/land_stages_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-2060/S3
+  - id: coding-loop/FR-2123/S3
     test: test/gatehouse/open_spec/land_stages_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-2061/S1
+  - id: coding-loop/FR-2124/S1
     test: test/lagrange/loop/staging_instance_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2061/S2
+  - id: coding-loop/FR-2124/S2
     test: test/lagrange/loop/staging_instance_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2062/S1
+  - id: coding-loop/FR-2125/S1
     test: test/gatehouse/open_spec/land_stages_test.exs
     app: gatehouse_openspec
-  - id: coding-loop/FR-2062/S2
+  - id: coding-loop/FR-2125/S2
     test: test/land_batch_test.exs
     app: ops
-  - id: coding-loop/FR-2062/S3
+  - id: coding-loop/FR-2125/S3
     test: test/land_batch_test.exs
     app: ops

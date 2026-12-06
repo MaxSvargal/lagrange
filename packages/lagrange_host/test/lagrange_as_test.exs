@@ -20,6 +20,10 @@ defmodule LagrangeHost.LagrangeAsTest do
     |> File.read!()
     |> String.replace("{{ lagrange_mise_data }}", @data)
     |> String.replace("{{ lagrange_mise_config }}", @config)
+    |> String.replace(
+      "{{ lagrange_egress_env_file | default('/etc/lagrange/egress.env') }}",
+      Path.join(dir, "egress.env")
+    )
     |> then(&File.write!(helper, &1))
 
     File.chmod!(helper, 0o755)
@@ -425,6 +429,29 @@ defmodule LagrangeHost.LagrangeAsTest do
       {out, status} = toolchain(dir, "mise.yml", Map.put(tenant, "lagrange_mise_before", []))
       assert status != 0, out
       assert out =~ "mise is not installed on this host; converge the host box first"
+    end
+  end
+
+  describe "deployment/FR-2211/S2" do
+    @describetag scenario: "deployment/FR-2211/S2"
+
+    test "the command reaches the egress proxy, with and without mise", ctx do
+      File.write!(
+        Path.join(Path.dirname(ctx.bin), "egress.env"),
+        "HTTPS_PROXY=http://127.0.0.1:7898\nNO_PROXY=localhost\nLD_PRELOAD=/x.so\n"
+      )
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} = run(ctx, ["env"], flags)
+        assert out =~ "\nHTTPS_PROXY=http://127.0.0.1:7898\n", out
+        assert out =~ "\nNO_PROXY=localhost\n"
+        refute out =~ "LD_PRELOAD"
+      end
+    end
+
+    test "without the file the command gets no proxy from it", ctx do
+      {out, 0} = run(ctx, ["env"])
+      refute out =~ "HTTPS_PROXY=http://127.0.0.1:7898"
     end
   end
 end

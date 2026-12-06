@@ -319,9 +319,9 @@ defmodule Lagrange.Loop.Inbox do
 
         reason =
           if others == [],
-            do: run.ask,
+            do: TaskRun.asked(run),
             else:
-              "#{run.ask} (#{length(group)} runs wait on this ask; also " <>
+              "#{TaskRun.asked(run)} (#{length(group)} runs wait on this ask; also " <>
                 Enum.map_join(others, ", ", &String.slice(&1.id, 0, 8)) <>
                 "; one answer settles all)"
 
@@ -419,7 +419,7 @@ defmodule Lagrange.Loop.Inbox do
           addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
           change: run.change,
           task: run.task,
-          reason: run.ask || "",
+          reason: TaskRun.asked(run),
           key: key,
           data: %{"raised" => 1, "first_raised" => at, "last_raised" => at, "run" => run.id}
         })
@@ -432,7 +432,7 @@ defmodule Lagrange.Loop.Inbox do
             "run" => run.id
           })
 
-        Ash.update!(item, %{reason: run.ask || item.reason, data: data}, action: :fold)
+        Ash.update!(item, %{reason: TaskRun.asked(run), data: data}, action: :fold)
     end
   end
 

@@ -1,4 +1,5 @@
 # protects: one fleet file derives each host's forwards, authorized keys, peers and seats, and refuses a malformed row (deployment/FR-478/S1 to S3)
+# protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
@@ -157,6 +158,169 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     row = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
 
     assert [^row] = Fleet.forward_rows(dev, [row])
+  end
+
+  @tag scenario: "deployment/FR-2042/S1"
+  test "without `primary` the first loop row heads each chain it holds", %{tmp_dir: dir} do
+    fleet = fleet(dir)
+
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+    assert {:ok, loop2} = Fleet.derive(fleet, "loop2")
+
+    assert {dev.primary, check.primary, loop2.primary} == {true, false, false}
+    assert dev.targets == %{}
+
+    assert check.targets == %{
+             "lagrange" => %{
+               "primary" => "dev1@10.0.0.1:/srv/git/lagrange.git",
+               "from" => ["dev", "loop2"]
+             },
+             "resher" => %{"primary" => "dev1@10.0.0.1:/srv/git/resher.git", "from" => ["dev"]}
+           }
+
+    assert loop2.targets == %{
+             "lagrange" => %{
+               "primary" => "dev1@10.0.0.1:/srv/git/lagrange.git",
+               "from" => ["check"]
+             }
+           }
+  end
+
+  @tag scenario: "deployment/FR-2042/S2"
+  test "a declared primary heads each chain it holds and the old head becomes its target",
+       %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{primary: "loop2", hosts: @hosts}, limit: :infinity))
+    {:ok, fleet} = Fleet.read(path)
+
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+    assert {:ok, loop2} = Fleet.derive(fleet, "loop2")
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+
+    assert {dev.primary, loop2.primary} == {false, true}
+    assert loop2.forwards == %{"lagrange" => "dev1@10.0.0.1:/srv/git/lagrange.git"}
+    assert loop2.targets == %{}
+
+    assert dev.forwards == %{
+             "lagrange" => "gate@10.0.0.2:/srv/git/lagrange.git",
+             "resher" => "gate@10.0.0.2:/srv/git/resher.git"
+           }
+
+    assert dev.targets == %{
+             "lagrange" => %{
+               "primary" => "loop@10.0.0.3:/srv/git/lagrange.git",
+               "from" => ["loop2"]
+             }
+           }
+
+    assert check.targets["lagrange"]["primary"] == "loop@10.0.0.3:/srv/git/lagrange.git"
+    assert Enum.sort(check.targets["lagrange"]["from"]) == ["dev", "loop2"]
+    assert (@git_shell <> " ssh-ed25519 KEYLOOP2") in dev.authorized
+  end
+
+  @tag scenario: "deployment/FR-2042/S3"
+  test "a primary that is a check row or no row is refused, naming it", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    for {name, words} <- [{"check", "check host"}, {"gone", "no row"}] do
+      File.write!(path, inspect(%{primary: name, hosts: @hosts}, limit: :infinity))
+      assert {:error, message} = Fleet.read(path)
+      assert message =~ inspect(name) and message =~ words, message
+    end
+  end
+
+  @dual [
+    %{
+      name: "other",
+      ssh: "dev1@10.0.0.6",
+      role: :check,
+      products: ["lagrange"],
+      host_key: "ssh-ed25519 HOSTOTHER",
+      fleet_key: "ssh-ed25519 KEYOTHER"
+    },
+    %{
+      name: "self",
+      ssh: "gate@10.0.0.5",
+      role: [:loop, :check],
+      products: ["lagrange", "resher"],
+      host_key: "ssh-ed25519 HOSTSELF",
+      fleet_key: "ssh-ed25519 KEYSELF"
+    },
+    %{
+      name: "far",
+      ssh: "loop@10.0.0.7",
+      role: :loop,
+      products: ["lagrange"],
+      host_key: "ssh-ed25519 HOSTFAR",
+      fleet_key: "ssh-ed25519 KEYFAR"
+    }
+  ]
+
+  defp dual(dir, primary) do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{primary: primary, hosts: @dual}, limit: :infinity))
+    {:ok, fleet} = Fleet.read(path)
+    fleet
+  end
+
+  @tag scenario: "deployment/FR-2201/S1"
+  test "a row of both roles routes to its own seats first, then the other check hosts",
+       %{tmp_dir: dir} do
+    fleet = dual(dir, "self")
+    key = "/etc/lagrange/fleet.key"
+
+    assert {:ok, me} = Fleet.derive(fleet, "self")
+    assert me.primary
+
+    assert me.check_hosts == [
+             %{"host" => "gate@10.0.0.5", "repos" => ["lagrange", "resher"], "key" => key},
+             %{"host" => "dev1@10.0.0.6", "repos" => ["lagrange"], "key" => key}
+           ]
+
+    assert seats(me.seats) == %{"lagrange" => ["self", "other"], "resher" => ["self"]}
+    assert "10.0.0.5 ssh-ed25519 HOSTSELF" in me.known_hosts
+    assert me.forwards == %{"lagrange" => "dev1@10.0.0.6:/srv/git/lagrange.git"}
+    assert me.forward_holds == %{"lagrange" => false}
+
+    assert {:ok, far} = Fleet.derive(fleet, "far")
+    assert Enum.map(far.check_hosts, & &1["host"]) == ["dev1@10.0.0.6", "gate@10.0.0.5"]
+
+    assert {:ok, other} = Fleet.derive(fleet, "other")
+    assert other.check_hosts == [] and other.seats == nil
+    assert "restrict ssh-ed25519 KEYSELF" in other.authorized
+  end
+
+  @tag scenario: "deployment/FR-2201/S2"
+  test "a row of both roles admits its own key and its routers with restrict, a forwarder alone with git-shell",
+       %{tmp_dir: dir} do
+    fleet = dual(dir, "far")
+
+    assert {:ok, me} = Fleet.derive(fleet, "self")
+
+    assert me.authorized == [
+             @git_shell <> " ssh-ed25519 KEYOTHER",
+             "restrict ssh-ed25519 KEYSELF",
+             "restrict ssh-ed25519 KEYFAR"
+           ]
+
+    assert me.targets == %{
+             "lagrange" => %{
+               "primary" => "loop@10.0.0.7:/srv/git/lagrange.git",
+               "from" => ["other", "far"]
+             }
+           }
+  end
+
+  @tag scenario: "deployment/FR-2201/S3"
+  test "a role list outside the two roles is refused, naming the row", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    for role <- [[], [:loop, :serve]] do
+      File.write!(path, inspect(%{hosts: [%{Enum.at(@dual, 1) | role: role}]}))
+      assert {:error, message} = Fleet.read(path)
+      assert message =~ ~s("self") and message =~ "role", message
+    end
   end
 
   test "an unknown role or a missing ssh is refused, naming the row", %{tmp_dir: dir} do

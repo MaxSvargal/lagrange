@@ -1,6 +1,7 @@
 # protects: deployment/FR-2022 a light gate the check host answers busy runs at once in the warm checkout of the loop
 # host, niced, one at a time per repository, its verdict rows naming host=local; a heavy gate and a run whose mix.lock
-# differs from the warm checkout's wait for a seat as before
+# differs from the warm checkout's wait for a seat as before; coding-loop/FR-1919 the local run, too, starts only while
+# this host's CPU is under its ceiling
 defmodule LagrangeHost.LoopHostMixLocalTest do
   use ExUnit.Case, async: true
 
@@ -118,7 +119,9 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     """)
 
     File.write!(Path.join(dir, "loadavg"), "0.10 0.10 0.10 1/100 1234\n")
-    File.write!(Path.join(dir, "load-high"), "999.00 999.00 999.00 1/100 1234\n")
+    File.write!(Path.join(dir, "stat0"), "cpu  0 0 0 0 0 0 0 0 0 0\n")
+    File.write!(Path.join(dir, "stat79"), "cpu  50 4 10 15 6 5 5 5 0 0\n")
+    File.write!(Path.join(dir, "stat80"), "cpu  51 4 10 14 6 5 5 5 0 0\n")
     File.write!(Path.join(dir, "stub.log"), "")
     {:ok, work: work, warm: warm}
   end
@@ -149,7 +152,9 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
             {"LAGRANGE_MIX_CACHE", Path.join(dir, "cache")},
             {"LAGRANGE_MIX_SSH", Path.join(bin, "busy-ssh")},
             {"LAGRANGE_MIX_POLL_S", "1"},
-            {"LAGRANGE_MIX_LOADAVG", Path.join(dir, "load-high")},
+            {"LAGRANGE_MIX_STAT", stat(dir, 80)},
+            {"LAGRANGE_MIX_SLOT_DIR", Path.join(dir, "slots")},
+            {"LAGRANGE_MIX_DISK_FLOOR_KB", "0"},
             {"MIX_DEPS_PATH", nil},
             {"MIX_BUILD_PATH", nil},
             {"MIX_ENV", nil}
@@ -159,6 +164,8 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
 
   defp log(dir), do: File.read!(Path.join(dir, "stub.log"))
 
+  defp stat(dir, busy), do: Path.join(dir, "stat0") <> ":" <> Path.join(dir, "stat#{busy}")
+
   @tag scenario: "deployment/FR-2022/S1"
   test "a busy light gate runs at once in the warm checkout here, niced, and records host local",
        %{
@@ -167,7 +174,7 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
          warm: warm
        } do
     head = git(dir, ["-C", warm, "rev-parse", "HEAD"])
-    {out, 0} = mix(dir, ["gaterun", "tree1"], [])
+    {out, 0} = mix(dir, ["gaterun", "tree1"], [{"LAGRANGE_MIX_STAT", stat(dir, 79)}])
 
     assert out =~
              "every seat of demo on gate@seat is busy; the light run goes to the warm checkout",
@@ -218,7 +225,10 @@ defmodule LagrangeHost.LoopHostMixLocalTest do
     wait_for(held)
 
     {out, 0} =
-      mix(dir, ["gaterun", "tree2"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/always-busy-ssh")}])
+      mix(dir, ["gaterun", "tree2"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/always-busy-ssh")},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)}
+      ])
 
     assert out =~ "another local run of demo holds #{warm}; this run waits for it", out
     assert log(dir) =~ "warm mix gaterun tree2 in demo"

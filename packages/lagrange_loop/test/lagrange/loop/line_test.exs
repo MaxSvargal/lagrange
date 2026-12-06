@@ -97,7 +97,11 @@ defmodule Lagrange.Loop.LineTest do
         dir,
         %{
           "c" => small("c", 1, "status: draft\n"),
-          "d" => small("d", 1, "status: approved\ndepends_on: [c]\n")
+          "d" =>
+            planned("status: approved\ndepends_on: [c]\n", %{
+              tasks: tasks(["1.1 Extend `lib/c1.ex` {tokens: 1000}"]),
+              contract: contract_of([], ["stock"])
+            })
         },
         config: @config
       )

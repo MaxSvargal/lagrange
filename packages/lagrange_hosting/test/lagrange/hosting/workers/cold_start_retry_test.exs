@@ -72,7 +72,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartRetryTest do
     assert %{state: :failed, failure_reason: :mechanism_error} = reload(record)
   end
 
-  @tag scenario: "sandbox/FR-313/S3"
+  @tag scenario: "sandbox/FR-313/S3/visitor-start-snoozes"
   test "a visitor's start on a node with every slot taken snoozes and leaves the record",
        %{stack: stack} do
     record = stopped(stack)
@@ -94,7 +94,7 @@ defmodule Lagrange.Hosting.Workers.ColdStartRetryTest do
     assert reload(record).state == :stopped
   end
 
-  @tag scenario: "sandbox/FR-313/S4"
+  @tag scenario: "sandbox/FR-313/S4/visitor-start-after-queueing"
   test "a visitor's start held back by the memory floor starts once queued 5 minutes",
        %{stack: stack} do
     record = stopped(stack)
