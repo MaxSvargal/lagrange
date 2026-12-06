@@ -35,11 +35,14 @@ defmodule Lagrange.Loop.Agent.Stream do
       input = usage["input_tokens"] || 0
       creation = usage["cache_creation_input_tokens"] || 0
       read = usage["cache_read_input_tokens"] || 0
+      ttl = if is_map(usage["cache_creation"]), do: usage["cache_creation"], else: %{}
 
       %{
         id: id,
         input: input,
         cache_creation: creation,
+        cache_write_5m: ttl["ephemeral_5m_input_tokens"] || 0,
+        cache_write_1h: ttl["ephemeral_1h_input_tokens"] || 0,
         cache_read: read,
         output: usage["output_tokens"] || 0,
         context: input + creation + read,
@@ -100,7 +103,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec peak([map()]) :: non_neg_integer()
   def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
 
-  @doc "The turn's figures: usage summed over its calls, cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
+  @doc "The turn's figures: usage summed over its calls with the cache writes by TTL, the first call's cache read and write and the limit readings (`coding-loop/FR-2106`), cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
   @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
   def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
     calls = calls(events)
@@ -121,9 +124,16 @@ defmodule Lagrange.Loop.Agent.Stream do
       output: output
     }
 
+    first = List.first(calls) || %{cache_read: 0, cache_creation: 0}
+
     Map.merge(counts, %{
       weighted: Lagrange.Loop.Weights.weigh(counts, weights),
       calls: length(calls),
+      cache_write_5m: sum.(:cache_write_5m),
+      cache_write_1h: sum.(:cache_write_1h),
+      first_read: first.cache_read,
+      first_write: first.cache_creation,
+      readings: readings(events),
       start_context: Enum.find_value(calls, & &1.context),
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
@@ -153,6 +163,19 @@ defmodule Lagrange.Loop.Agent.Stream do
        do: max(round(all - api), 0)
 
   defp tool_wait(_result), do: nil
+
+  @doc "Each `rate_limit_event` of `events` as `%{window, status, utilization, resets_at}`, once."
+  @spec readings([map()]) :: [map()]
+  def readings(events) do
+    for %{"type" => "rate_limit_event", "rate_limit_info" => %{} = info} <- events, uniq: true do
+      %{
+        "window" => info["rateLimitType"],
+        "status" => info["status"],
+        "utilization" => info["utilization"],
+        "resets_at" => info["resetsAt"]
+      }
+    end
+  end
 
   @doc "The `result` event of `events`, or `nil`."
   @spec result([map()]) :: map() | nil
