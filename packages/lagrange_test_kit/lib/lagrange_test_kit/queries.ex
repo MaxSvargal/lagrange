@@ -67,6 +67,39 @@ defmodule LagrangeTestKit.Queries do
   def written_here,
     do: "txid_status(((txid_current() >> 32) << 32) | xmin::text::bigint) = 'in progress'"
 
+  @doc false
+  @spec owned_jobs(String.t()) :: String.t()
+  def owned_jobs(owner_param) do
+    "(meta->>'lagrange_owner' = #{owner_param} or (meta->>'lagrange_owner' is null and #{written_here()}))"
+  end
+
+  @doc false
+  @spec owner_text() :: String.t() | nil
+  def owner_text do
+    case LagrangeTestKit.Owner.lookup() do
+      nil -> nil
+      owner -> owner |> :erlang.pid_to_list() |> List.to_string()
+    end
+  end
+
+  @doc false
+  @spec stage_own_jobs(
+          (String.t(), list() -> %{num_rows: non_neg_integer()}),
+          [String.t()],
+          DateTime.t()
+        ) ::
+          non_neg_integer()
+  def stage_own_jobs(query, queues, at) do
+    %{num_rows: count} =
+      query.(
+        "UPDATE oban_jobs SET state = 'available' WHERE state IN ('scheduled', 'retryable') " <>
+          "AND queue = ANY($1) AND scheduled_at <= $2 AND #{owned_jobs("$3")}",
+        [queues, DateTime.to_naive(at), owner_text() || ""]
+      )
+
+    count
+  end
+
   @doc "The number of rows of `table` matching the SQL `where` that the calling test's own transaction wrote."
   @spec own_count(module(), String.t(), String.t()) :: non_neg_integer()
   def own_count(repo, table, where \\ "true") do
