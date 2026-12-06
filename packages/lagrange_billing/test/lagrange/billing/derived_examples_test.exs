@@ -32,6 +32,18 @@ defmodule Lagrange.Billing.DerivedExamplesTest do
       {{Lagrange.Billing.Subscription, :request_credit},
        "a generic action that asks the provider through RequestAtProvider; no derivation and no " <>
          "hand test yet (report-what-the-kit-could-not-check)"},
+      {{Lagrange.Billing.CreditReservation, :read},
+       "its settled_within_credits check has no builder; contract/credit_reservation_test.exs runs the reservation"},
+      {{Lagrange.Billing.CreditReservation, :by_key},
+       "its settled_within_credits check has no builder; contract/credit_reservation_test.exs runs the reservation"},
+      {{Lagrange.Billing.CreditReservation, :open_until},
+       "its settled_within_credits check has no builder; contract/credit_settlement_test.exs runs the sweep"},
+      {{Lagrange.Billing.CreditReservation, :relevant},
+       "its settled_within_credits check has no builder; contract/covered_consumption_test.exs reads it"},
+      {{Lagrange.Billing.CreditReservation, :settle},
+       "its settled_within_credits check has no builder; contract/credit_settlement_test.exs runs it"},
+      {{Lagrange.Billing.CreditReservation, :close},
+       "its settled_within_credits check has no builder; contract/credit_settlement_test.exs runs it"},
       {{Lagrange.Billing.CreditPack, :seed},
        "its :key must match ~r/\\A[a-z0-9_-]+\\z/ and the kit's generator ignores `match:`; no hand " <>
          "test yet (report-what-the-kit-could-not-check)"},

@@ -121,6 +121,10 @@ defmodule Lagrange.Billing.CreditGrant do
       public?(true)
     end
 
+    attribute :returned_from_id, :uuid do
+      public?(true)
+    end
+
     attribute :refunded_at, :utc_datetime_usec do
       public?(true)
     end
@@ -173,7 +177,8 @@ defmodule Lagrange.Billing.CreditGrant do
         :provider,
         :payment_ref,
         :amount,
-        :currency
+        :currency,
+        :returned_from_id
       ])
 
       change(fn changeset, _context ->
@@ -199,6 +204,19 @@ defmodule Lagrange.Billing.CreditGrant do
       change(atomic_update(:credits_left, expr(credits_left - ^arg(:credits))))
     end
 
+    update :give_back do
+      description("Puts `credits` held by a reservation back; never above the credits bought.")
+      require_atomic?(true)
+      argument(:credits, :integer, allow_nil?: false, constraints: [min: 1])
+
+      change(
+        atomic_update(
+          :credits_left,
+          expr(fragment("LEAST(? + ?, ?)", credits_left, ^arg(:credits), credits))
+        )
+      )
+    end
+
     update :refund do
       description("""
       Takes back the credits left and records the refund with its reason;
@@ -209,6 +227,16 @@ defmodule Lagrange.Billing.CreditGrant do
       require_atomic?(false)
       argument(:reason, :string, allow_nil?: false, constraints: [min_length: 1])
       validate(attribute_equals(:refunded_at, nil), message: "is already refunded")
+      change(set_attribute(:credits_left, 0))
+      change(set_attribute(:refunded_at, &DateTime.utc_now/0))
+      change(set_attribute(:refund_reason, arg(:reason)))
+      change(Lagrange.Billing.Changes.TakeBackReturned)
+    end
+
+    update :take_back do
+      description("Takes back the credits left of a grant its source's refund covers.")
+      require_atomic?(false)
+      argument(:reason, :string, allow_nil?: false, constraints: [min_length: 1])
       change(set_attribute(:credits_left, 0))
       change(set_attribute(:refunded_at, &DateTime.utc_now/0))
       change(set_attribute(:refund_reason, arg(:reason)))

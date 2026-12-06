@@ -51,7 +51,7 @@ defmodule Lagrange.Billing.CreditPacks do
     CreditPack
     |> Ash.Query.filter(not is_nil(prices[^code]))
     |> Ash.Query.sort(credits: :asc, key: :asc)
-    |> Ash.read!(authorize?: false)
+    |> Ash.read!(system())
   end
 
   @doc """
@@ -131,7 +131,7 @@ defmodule Lagrange.Billing.CreditPacks do
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.limit(10)
     |> Ash.Query.set_tenant(tenant_id)
-    |> Ash.read!(authorize?: false)
+    |> Ash.read!(system())
   end
 
   @doc """
@@ -237,7 +237,7 @@ defmodule Lagrange.Billing.CreditPacks do
     CreditGrant
     |> Ash.Query.sort(inserted_at: :desc)
     |> Ash.Query.set_tenant(tenant_id)
-    |> Ash.read!(authorize?: false)
+    |> Ash.read!(system())
   end
 
   @doc "`tenant_id`'s unexpired, unrefunded grants, soonest-expiring first."
@@ -246,7 +246,7 @@ defmodule Lagrange.Billing.CreditPacks do
     CreditGrant
     |> Ash.Query.for_read(:spendable, %{now: now})
     |> Ash.Query.set_tenant(tenant_id)
-    |> Ash.read!(authorize?: false)
+    |> Ash.read!(system())
   end
 
   @doc """
@@ -268,14 +268,24 @@ defmodule Lagrange.Billing.CreditPacks do
     force? = Keyword.get(opts, :force, false)
 
     if (force? or grants != []) and owed?(tenant_id, period_start, past_credits, force?) do
-      Lagrange.AdvisoryLock.with_lock(
-        CreditDraw,
-        {@draw_lock_namespace, "#{tenant_id}|#{DateTime.to_iso8601(period_start)}"},
-        fn -> settle(tenant_id, period_start, past_credits, now) end
-      )
+      with_tenant_lock(tenant_id, fn -> settle(tenant_id, period_start, past_credits, now) end)
     else
       {:ok, Enum.sum_by(grants, & &1.credits_left)}
     end
+  end
+
+  @doc false
+  @spec system(keyword()) :: keyword()
+  def system(opts \\ []), do: Keyword.put(opts, :authorize?, false)
+
+  @doc """
+  Runs `fun` holding `tenant_id`'s credit lock, in one transaction: draws and
+  reservations (`billing/FR-032`) of one tenant never overlap.
+  """
+  @spec with_tenant_lock(Ash.UUID.t(), (-> result)) :: result | {:error, term()}
+        when result: term()
+  def with_tenant_lock(tenant_id, fun) do
+    Lagrange.AdvisoryLock.with_lock(CreditDraw, {@draw_lock_namespace, to_string(tenant_id)}, fun)
   end
 
   # ⚠️ Read without the lock: a stale draw can only make it lock, never skip.

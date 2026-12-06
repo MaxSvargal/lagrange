@@ -75,7 +75,12 @@ defmodule Gatehouse.Tests.FailFastTest do
   # A lane whose script waits for the mark files of `wait`, then runs `body`.
   defp lane(ctx, name, wait, body, env \\ []) do
     path = Path.join(ctx.tmp, "#{name}.sh")
-    waits = for mark <- wait, do: "i=0; until [ -e #{mark(ctx, mark)} ] || [ $i -ge 600 ]; do sleep 0.1; i=$((i+1)); done\n"
+
+    waits =
+      for mark <- wait,
+          do:
+            "i=0; until [ -e #{mark(ctx, mark)} ] || [ $i -ge 600 ]; do sleep 0.1; i=$((i+1)); done\n"
+
     File.write!(path, ["#!/bin/sh\n", waits, body])
     File.chmod!(path, 0o755)
     {name, "", {:script, path}, env}
