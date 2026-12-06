@@ -25,9 +25,9 @@
   - `fair_engine_locking_test.exs`, `fair_engine_test.exs` and axonn's `fair_fetch_test.exs` pass unchanged;
   - `git grep axonn_owner` is empty in Lagrange.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- dropped the owner clause from the `LATERAL`
-  Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_drain_scope_test.exs -- "testing/FR-076/S4: another test's committed job is neither run nor counted"
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "a FairEngine drain testing/FR-076/S4: another test's committed job is neither run nor counted"
   Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- applied the owner clause without the `:oban_draining` check
-  Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_drain_scope_test.exs -- "testing/FR-076/S6: a fetch outside a drain is the production query"
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "a FairEngine drain testing/FR-076/S6: a fetch outside a drain is the production query"
   Result: the `lagrange_owner` rename landed earlier (`platform/FR-274`); `git grep axonn_owner` leaves only the read window of that change, dated 2026-12-31.
 - [x] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
   - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
