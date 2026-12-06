@@ -12,7 +12,7 @@ defmodule LagrangeHost.HostFleetPrimaryTest do
     %{name: "dev", ssh: "dev1@10.0.0.1", role: :loop, products: ["lagrange", "shop"], dir: "dev"},
     %{name: "check", ssh: "gate@10.0.0.2", role: :check, products: ["lagrange"], dir: "check"},
     %{name: "loop2", ssh: "loop@10.0.0.3", role: :loop, products: ["lagrange"], dir: "loop2"},
-    %{name: "other", ssh: "o@10.0.0.4", role: :loop, products: ["axonn"], dir: "other"}
+    %{name: "other", ssh: "o@10.0.0.4", role: :loop, products: ["blog"], dir: "other"}
   ]
 
   defp fleet!(dir) do
