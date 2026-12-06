@@ -44,4 +44,57 @@ defmodule Gatehouse.ChildTest do
     [_, pid] = Regex.run(~r/started (\d+)/, out)
     refute alive?(pid)
   end
+
+  defp timed(fun) do
+    {micros, result} = :timer.tc(fun)
+    {result, div(micros, 1000)}
+  end
+
+  @tag scenario: "testing/FR-1397/S1"
+  test "Gatehouse.Child.cmd returns the status of a child whose grandchild holds the output" do
+    {{out, status}, ms} =
+      timed(fn -> Gatehouse.Child.cmd("sh", ["-c", "sleep 600 & echo started $!; exit 3"]) end)
+
+    assert status == 3
+    assert out =~ "started"
+    assert ms < 12_000
+    [_, pid] = Regex.run(~r/started (\d+)/, out)
+    refute alive?(pid)
+  end
+
+  @tag scenario: "testing/FR-1397/S2"
+  test "a quiet child is ended with the hung line" do
+    script = "sleep 600 & echo first $!; wait"
+
+    {{out, status}, ms} =
+      timed(fn -> Gatehouse.Child.cmd("sh", ["-c", script], hang_ms: 1_500) end)
+
+    assert status == 124
+    assert out =~ "first"
+    assert out =~ ~r/hung: printed nothing and used no CPU for [\d.]+ minutes: sh -c .* in /
+    assert out =~ File.cwd!()
+    assert ms < 12_000
+    [_, pid] = Regex.run(~r/first (\d+)/, out)
+    refute alive?(pid)
+  end
+
+  @tag scenario: "testing/FR-1397/S3"
+  test "a busy child that prints nothing is not hung" do
+    script = "end=$((SECONDS+4)); while [ $SECONDS -lt $end ]; do :; done"
+
+    assert {"", 0} = Gatehouse.Child.cmd("sh", ["-c", script], hang_ms: 1_500)
+  end
+
+  @tag scenario: "testing/FR-1397/S4"
+  test "a child past its deadline is ended with the timed-out line" do
+    script = "while true; do echo tick; sleep 0.1; done"
+
+    {{out, status}, ms} =
+      timed(fn -> Gatehouse.Child.cmd("sh", ["-c", script], deadline_ms: 2_000, hang_ms: 0) end)
+
+    assert status == 124
+    assert out =~ "tick"
+    assert out =~ ~r/timed out after [\d.]+ minutes: sh -c .* in /
+    assert ms < 13_000
+  end
 end

@@ -199,7 +199,8 @@ if ($child == 0) {
   POSIX::setpgid(0, 0);
   POSIX::sigprocmask(POSIX::SIG_SETMASK(), $before);
   my $shielded = shield();
-  print STDERR "heavy guard: runs unshielded: $shielded\n" unless $shielded eq '1';
+  print STDERR "heavy guard: runs unshielded: $shielded\n"
+    unless $shielded eq '1' || $ENV{GATEHOUSE_GUARD_QUIET};
   { no warnings 'exec'; exec { $path } $path, @args; }
   print STDERR "heavy guard: cannot run $path: $!\n";
   POSIX::_exit(127);

@@ -10,17 +10,8 @@ defmodule Gatehouse.Mutation.Runner do
   alias Gatehouse.Mutation.{Mutant, Scope}
 
   @invalid_status 97
-  @kill_grace 10_000
   @baseline_timeout 1_800_000
   @log_limit 200_000
-
-  @wrapper ~S"""
-  set -m
-  "$@" &
-  child=$!
-  echo "$child" > "$MUTATION_PIDFILE"
-  wait "$child"
-  """
 
   @spec run([Mutant.t()], Path.t(), keyword()) :: [Mutant.t()]
   def run([], _root, _opts), do: []
@@ -233,7 +224,6 @@ defmodule Gatehouse.Mutation.Runner do
     (opts[:env] || []) ++
       [
         {"MIX_ENV", "test"},
-        {"MUTATION_PIDFILE", Path.join(dir, "pid-#{System.unique_integer([:positive])}")},
         {"GATEHOUSE_TEST_PASSES", false},
         {"MIX_BUILD_PATH", false},
         {"MIX_BUILD_ROOT", false},
@@ -249,71 +239,28 @@ defmodule Gatehouse.Mutation.Runner do
   end
 
   @doc """
-  Runs `mix test` over `tests` (repository paths) in `app` with `env`, in
-  its own process group, and ends the group when `timeout` ms pass: TERM,
-  then KILL after a grace. `env` must set `MUTATION_PIDFILE` to a path the
-  wrapper may write. Returns `{:exit, status, output}` or `{:timeout, output}`.
+  Runs `mix test` over `tests` (repository paths) in `app` with `env`, through `Gatehouse.Child`, which ends the group when `timeout` ms pass. Returns `{:exit, status, output}` or `{:timeout, output}`.
   Shared with `Gatehouse.Tests.ReachReplay`.
   """
   def mix_test(root, app, tests, env, timeout, max_failures \\ nil) do
     mix = System.find_executable("mix") || raise "mix is not on PATH"
     files = if app == "", do: tests, else: Enum.map(tests, &Path.relative_to(&1, app))
-    pidfile = env |> List.keyfind("MUTATION_PIDFILE", 0) |> elem(1)
 
-    port =
-      Port.open({:spawn_executable, "/bin/sh"}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        :hide,
+    child =
+      Gatehouse.Child.open(mix, ["test" | limit(max_failures) ++ files],
         cd: Path.join(root, app),
-        env: Enum.map(env, fn {k, v} -> {to_charlist(k), v && to_charlist(v)} end),
-        args: ["-c", @wrapper, "sh", mix, "test" | limit(max_failures) ++ files]
-      ])
+        env: env,
+        deadline_ms: timeout
+      )
 
-    deadline = System.monotonic_time(:millisecond) + timeout
-    collect(port, pidfile, deadline, [])
+    case Gatehouse.Child.reduce(child, [], &[&2 | &1]) do
+      {out, _status, %{ended_by: :timeout}} -> {:timeout, IO.iodata_to_binary(out)}
+      {out, status, _info} -> {:exit, status, IO.iodata_to_binary(out)}
+    end
   end
 
   defp limit(nil), do: []
   defp limit(n), do: ["--max-failures", Integer.to_string(n)]
-
-  defp collect(port, pidfile, deadline, out) do
-    wait = max(deadline - System.monotonic_time(:millisecond), 0)
-
-    receive do
-      {^port, {:data, data}} -> collect(port, pidfile, deadline, [out | data])
-      {^port, {:exit_status, status}} -> {:exit, status, IO.iodata_to_binary(out)}
-    after
-      wait ->
-        signal(pidfile, "TERM")
-
-        case drain(port, @kill_grace, out) do
-          {:exited, out} ->
-            {:timeout, out}
-
-          {:running, out} ->
-            signal(pidfile, "KILL")
-            {_, out} = drain(port, @kill_grace, out)
-            {:timeout, out}
-        end
-    end
-  end
-
-  defp drain(port, wait, out) do
-    receive do
-      {^port, {:data, data}} -> drain(port, wait, [out | data])
-      {^port, {:exit_status, _}} -> {:exited, IO.iodata_to_binary(out)}
-    after
-      wait -> {:running, IO.iodata_to_binary(out)}
-    end
-  end
-
-  # ⚠️ The wrapper's child leads its own group (`set -m`), so the group ends with it:
-  # `mix test` and every process it started.
-  defp signal(pidfile, signal) do
-    with {:ok, body} <- File.read(pidfile), do: Gatehouse.Signal.group(body, signal)
-  end
 
   defp write_log(log, out) do
     File.mkdir_p!(Path.dirname(log))
