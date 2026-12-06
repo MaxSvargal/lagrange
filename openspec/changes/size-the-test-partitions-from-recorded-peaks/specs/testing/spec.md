@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: `testing/FR-2046` - each part of a partitioned lane records its own peak
+### Requirement: `testing/FR-2049` - each part of a partitioned lane records its own peak
 
 The lane runner SHALL record each lane's peak resident memory, the `VmHWM` that `Gatehouse.Tests.Watch.cmd/3` hands to
 `hwm:`, beside the durations store under the lane's name and its partition count, keeping the last five, and SHALL
 record it also when the lane was killed at the cap of `testing/FR-904`, as the peak the kill read. The directory row
 that `testing/FR-1305` reads SHALL stay as it is.
 
-#### Scenario: two parts of one lane keep two rows {#testing/FR-2046/S1}
+#### Scenario: two parts of one lane keep two rows {#testing/FR-2049/S1}
 - **GIVEN** a full run whose `test` lane splits into 4 parts, `test-1of4` peaking at 1200 MB and `test-2of4` at 3900 MB
 - **WHEN** the run ends
 - **THEN** the store holds 1200 MB for `test` part 1 of 4 and 3900 MB for part 2 of 4, and the directory row still gets both peaks
 
-#### Scenario: a killed part keeps its peak {#testing/FR-2046/S2}
+#### Scenario: a killed part keeps its peak {#testing/FR-2049/S2}
 - **GIVEN** a 100 MB cap and a part whose process grows past it
 - **WHEN** the part is killed
 - **THEN** the store holds that part's row with the peak the kill read
