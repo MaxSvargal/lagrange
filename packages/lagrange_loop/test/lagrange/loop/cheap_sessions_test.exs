@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-1649 coding-loop/FR-1650 coding-loop/FR-1652 spend counts price, a reading turn meets a round cap, an oversized task splits before it starts
+# protects: coding-loop/FR-1649 coding-loop/FR-1650 coding-loop/FR-1652 coding-loop/FR-2068 spend counts price, a reading turn meets a fixed round cap and records its first-edit round, an oversized task splits before it starts
 defmodule Lagrange.Loop.CheapSessionsTest do
   use Lagrange.Loop.Case, async: true
 
@@ -21,6 +21,24 @@ defmodule Lagrange.Loop.CheapSessionsTest do
           end)
       }
     }
+  end
+
+  @tag scenario: "coding-loop/FR-2068/S1"
+  test "a turn records the round of its first edit, nil without one" do
+    usage = fn n -> %{"input_tokens" => n, "output_tokens" => 10} end
+    read = {"Read", %{"file_path" => "lib/a.ex"}}
+
+    edits = [
+      assistant("m1", usage.(100), [read]),
+      assistant("m2", usage.(200), [read]),
+      assistant("m3", usage.(300), [{"Edit", %{"file_path" => "lib/a.ex"}}]),
+      assistant("m4", usage.(400), [{"Write", %{"file_path" => "lib/b.ex"}}])
+    ]
+
+    reads = [assistant("m1", usage.(100), [read]), assistant("m2", usage.(200), [read])]
+
+    assert Stream.figures(edits).first_edit_round == 3
+    assert Stream.figures(reads).first_edit_round == nil
   end
 
   @tag scenario: "coding-loop/FR-1649/S1"
@@ -97,9 +115,9 @@ defmodule Lagrange.Loop.CheapSessionsTest do
   end
 
   @tag scenario: "coding-loop/FR-1650/S2"
-  test "the round cap defaults to the soft share over 8000 and is checked" do
+  test "the round cap defaults to 22 whatever the budget and is checked" do
     assert Config.idle_rounds(Config.validate([])) == 22
-    assert Config.idle_rounds(Config.validate(session_tokens: 100_000)) == 10
+    assert Config.idle_rounds(Config.validate(session_tokens: 100_000)) == 22
     assert Config.idle_rounds(Config.validate(idle_rounds: 30)) == 30
     assert Config.idle_rounds(Config.validate(idle_rounds: false)) == nil
 

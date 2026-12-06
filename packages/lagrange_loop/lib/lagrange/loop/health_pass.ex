@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.HealthPass do
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`), the launches deferred by an account window
   (`coding-loop/FR-1878`) and the agent-waste findings
-  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
+  (`coding-loop/FR-1668`), the token alerts and the daily token row
+  (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
@@ -30,6 +31,7 @@ defmodule Lagrange.Loop.HealthPass do
     Invariants,
     LaunchWindow,
     Sessions,
+    Tokens,
     Waste,
     Weights
   }
@@ -113,6 +115,7 @@ defmodule Lagrange.Loop.HealthPass do
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
+    Tokens.daily(repo, opts[:now] || DateTime.utc_now())
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
   end
 
@@ -219,6 +222,7 @@ defmodule Lagrange.Loop.HealthPass do
       LaunchWindow.findings(now) ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
       Waste.findings(now: now, limits: limits) ++
+      Tokens.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       GateEnv.findings(opts[:gate_env], now, limits) ++

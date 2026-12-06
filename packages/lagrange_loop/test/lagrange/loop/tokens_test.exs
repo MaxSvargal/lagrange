@@ -1,0 +1,246 @@
+defmodule Lagrange.Loop.TokensTest do
+  # protects: coding-loop/FR-2107 the token rows per day, account, role and model;
+  # coding-loop/FR-2108 limit hits, held minutes, the forecast learned with no plan
+  # and its replayed error; coding-loop/FR-2109 cache affinity and prefix breaks.
+  # Pure over turn and hold maps, as `Tokens.load/2` reads them.
+  use ExUnit.Case, async: true
+
+  alias Lagrange.Loop.Tokens
+
+  @day ~U[2026-12-05 00:00:00Z]
+
+  defp at(hour, minute \\ 0, day \\ 0),
+    do: DateTime.add(@day, day * 86_400 + hour * 3600 + minute * 60)
+
+  defp turn(at, account, fields \\ %{}) do
+    Map.merge(
+      %{
+        at: at,
+        account: account,
+        role: "coder",
+        model: "opus",
+        repo: "r",
+        change: "c",
+        task: "1.1",
+        new_session: false,
+        usage_reported: true,
+        calls: 1,
+        input: 0,
+        cache_creation: 0,
+        cache_write_5m: 0,
+        cache_write_1h: 0,
+        cache_read: 0,
+        output: 0,
+        weighted: 0,
+        peak: 0,
+        first_read: nil,
+        readings: []
+      },
+      fields
+    )
+  end
+
+  defp hold(account, at, until, kind \\ "rate_limit"),
+    do: %{account: account, reason: "#{kind} refused on #{account}", at: at, until: until}
+
+  defp data(turns, holds \\ [], closed \\ [], landed \\ []),
+    do: %{turns: turns, holds: holds, closed: closed, landed: landed}
+
+  defp report(data), do: Tokens.report(data, @day, at(0, 0, 1))
+
+  describe "coding-loop/FR-2107 the rows" do
+    @tag scenario: "coding-loop/FR-2107/S1"
+    test "one row per account, role and model, the day's line and the top turns" do
+      turns = [
+        turn(at(1), "A", %{
+          calls: 3,
+          input: 10,
+          cache_creation: 1000,
+          cache_write_1h: 1000,
+          cache_read: 9000,
+          output: 100,
+          weighted: 2000,
+          peak: 10_010
+        }),
+        turn(at(2), "A", %{calls: 2, cache_read: 10_000, output: 50, weighted: 1250}),
+        turn(at(3), "A", %{calls: nil, cache_read: 5000, output: 10, weighted: 550}),
+        turn(at(4), "B", %{
+          role: "reviewer",
+          model: "sonnet",
+          input: 100,
+          cache_creation: 200,
+          cache_write_5m: 200,
+          cache_read: 700,
+          output: 20,
+          weighted: 500
+        }),
+        turn(at(5), "B", %{role: "reviewer", model: "sonnet", calls: 0, usage_reported: false}),
+        turn(at(23, 0, -1), "A", %{weighted: 999_999})
+      ]
+
+      r = report(data(turns, [], [at(6), at(7)], [at(8)]))
+
+      assert [a, b] = r["rows"]
+
+      assert Map.take(
+               a,
+               ~w(day account role model turns calls input cache_write cache_write_1h
+                             cache_write_5m cache_read output weighted read_share context_per_call)
+             ) ==
+               %{
+                 "day" => "2026-12-05",
+                 "account" => "A",
+                 "role" => "coder",
+                 "model" => "opus",
+                 "turns" => 3,
+                 "calls" => 5,
+                 "input" => 10,
+                 "cache_write" => 1000,
+                 "cache_write_1h" => 1000,
+                 "cache_write_5m" => 0,
+                 "cache_read" => 24_000,
+                 "output" => 160,
+                 "weighted" => 3800,
+                 "read_share" => 0.9596,
+                 "context_per_call" => 4002
+               }
+
+      assert {b["account"], b["role"], b["turns"], b["read_share"], b["context_per_call"]} ==
+               {"B", "reviewer", 2, 0.7, 1000}
+
+      assert [day] = r["days"]
+
+      assert Map.take(day, ~w(day turns no_usage weighted closed landed per_closed per_landed)) ==
+               %{
+                 "day" => "2026-12-05",
+                 "turns" => 5,
+                 "no_usage" => 1,
+                 "weighted" => 4300,
+                 "closed" => 2,
+                 "landed" => 1,
+                 "per_closed" => 2150,
+                 "per_landed" => 4300
+               }
+
+      assert Enum.map(r["top"], & &1["weighted"]) == [2000, 1250, 550, 500, 0]
+      assert Enum.any?(Tokens.lines(r), &(&1 =~ "no usage 1"))
+    end
+  end
+
+  describe "coding-loop/FR-2108 the limit windows" do
+    @tag scenario: "coding-loop/FR-2108/S1"
+    test "hits and held minutes; a sign-in hold counts neither" do
+      holds = [
+        hold("A", at(10), at(11)),
+        hold("A", at(10, 30), at(11, 30)),
+        %{account: "A", reason: "not signed in on A", at: at(12), until: at(13)}
+      ]
+
+      r = report(data([], holds))
+      w = Enum.find(r["windows"], &(&1["account"] == "A" and &1["window"] == "five_hour"))
+
+      assert w["days"] == [%{"day" => "2026-12-05", "hits" => 2, "held_minutes" => 90}]
+      assert {w["hits"], w["held_minutes"]} == {2, 90}
+
+      weekly = Enum.find(r["windows"], &(&1["account"] == "A" and &1["window"] == "seven_day"))
+      assert {weekly["hits"], weekly["held_minutes"]} == {0, 0}
+    end
+
+    @tag scenario: "coding-loop/FR-2108/S2"
+    test "the capacity is learned from a hit and the run-out read with no plan" do
+      reading = %{
+        "window" => "five_hour",
+        "status" => "allowed",
+        "utilization" => 0.05,
+        "resets_at" => DateTime.to_unix(at(15, 30))
+      }
+
+      turns =
+        for(h <- 1..4, do: turn(at(h, 30), "A", %{weighted: 250_000})) ++
+          [
+            turn(at(10, 45), "A", %{weighted: 200_000}),
+            turn(at(11, 30), "A", %{weighted: 200_000, readings: [reading]})
+          ]
+
+      f = Tokens.forecast(data(turns, [hold("A", at(5), at(6))]), "A", "five_hour", at(12))
+
+      assert f == %{
+               "account" => "A",
+               "window" => "five_hour",
+               "capacity" => 1_000_000,
+               "used" => 400_000,
+               "rate_per_hour" => 200_000,
+               "exhausts_at" => "2026-12-05T15:00:00Z",
+               "resets_at" => "2026-12-05T15:30:00Z",
+               "short" => true
+             }
+
+      none = Tokens.forecast(data([]), "A", "five_hour", at(12))
+      assert {none["capacity"], none["exhausts_at"], none["short"]} == {nil, nil, false}
+    end
+
+    @tag scenario: "coding-loop/FR-2108/S3"
+    test "the forecast is replayed hourly against the hit" do
+      reading = %{
+        "window" => "five_hour",
+        "status" => "allowed",
+        "utilization" => 0.02,
+        "resets_at" => DateTime.to_unix(at(15))
+      }
+
+      before = for h <- 1..4, do: turn(at(h, 30, -1), "A", %{weighted: 250_000})
+
+      window =
+        [turn(at(10, 30), "A", %{weighted: 250_000, readings: [reading]})] ++
+          for h <- 11..13, do: turn(at(h, 30), "A", %{weighted: 250_000})
+
+      holds = [
+        hold("A", at(5, 0, -1), at(6, 0, -1)),
+        hold("A", at(13, 45), at(15)),
+        hold("B", at(13), at(14))
+      ]
+
+      r = report(data(before ++ window, holds))
+      a = Enum.find(r["windows"], &(&1["account"] == "A" and &1["window"] == "five_hour"))
+      b = Enum.find(r["windows"], &(&1["account"] == "B" and &1["window"] == "five_hour"))
+
+      assert {a["hits"], a["forecasts"], a["error_minutes"], a["unforecast"]} == {1, 3, 15, 0}
+      assert {b["hits"], b["forecasts"], b["error_minutes"], b["unforecast"]} == {1, 0, nil, 1}
+    end
+  end
+
+  describe "coding-loop/FR-2109 cache affinity and prefix breaks" do
+    @tag scenario: "coding-loop/FR-2109/S1"
+    test "a warm turn is affine on its change's previous account" do
+      turns = [
+        turn(at(10), "A"),
+        turn(at(10, 10), "A"),
+        turn(at(10, 20), "B"),
+        turn(at(12, 20), "A")
+      ]
+
+      assert report(data(turns))["affinity"] == [
+               %{"day" => "2026-12-05", "warm" => 2, "affine" => 1, "share" => 0.5}
+             ]
+    end
+
+    @tag scenario: "coding-loop/FR-2109/S2"
+    test "a warm new session that reads under 0.9 of the prefix is a break" do
+      turns =
+        for {minute, read} <- [{0, 0}, {5, 30_000}, {10, 30_000}, {15, 30_000}, {20, 8000}] do
+          turn(at(10, minute), "A", %{new_session: true, first_read: read, task: "#{minute}"})
+        end
+
+      assert [break] = report(data(turns))["breaks"]
+
+      assert Map.take(break, ~w(repo account task first_read prefix)) ==
+               %{
+                 "repo" => "r",
+                 "account" => "A",
+                 "task" => "20",
+                 "first_read" => 8000,
+                 "prefix" => 30_000
+               }
+    end
+  end
+end
