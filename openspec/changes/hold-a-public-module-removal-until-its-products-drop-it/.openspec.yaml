@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+level: platform
+depends_on: [refuse-removing-a-module-a-product-still-names]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: pin_raises_broken_by_a_removed_module lower
