@@ -19,7 +19,8 @@ defmodule Lagrange.Loop.Checkin do
   The check-in at `:now` (default the clock) as a map of string keys. Options:
   `:since` (a `DateTime`, else the stored cursor), `:state_dir`, `:pools`
   (slot pool directories), `:seat_files`, `:mirrors` (bare repositories),
-  `:load` (`fn -> float | nil end`) and `:cpus`. It stores `:now` as the cursor.
+  `:load` (`fn -> float | nil end`), `:cpus` and `:store` (default true):
+  with it, `:now` is stored as the cursor.
   """
   @spec run(keyword()) :: map()
   def run(opts \\ []) do
@@ -39,8 +40,11 @@ defmodule Lagrange.Loop.Checkin do
       "stalled" => stalled(loops, now)
     }
 
-    File.mkdir_p!(Path.dirname(cursor))
-    File.write!(cursor, DateTime.to_iso8601(now))
+    if Keyword.get(opts, :store, true) do
+      File.mkdir_p!(Path.dirname(cursor))
+      File.write!(cursor, DateTime.to_iso8601(now))
+    end
+
     report
   end
 

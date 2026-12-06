@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.HealthPass do
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
   `main` (`coding-loop/FR-1968`) and the agent session share of each
-  workload (`coding-loop/FR-1955`). Each finding is one `alert` item for the orchestrator
+  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.HealthPass do
   }
 
   alias Lagrange.Loop.Steward.{Audit, Repository}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
   @limits [
     steward_failures: 5,
@@ -193,7 +193,7 @@ defmodule Lagrange.Loop.HealthPass do
   Lagrange checkout whose green the deployed commits are held to, `nil` for
   no delivery check), `:main` (the checkout whose land queue's record of
   `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
-  landed tests, `coding-loop/FR-2044`; `nil` for none), `:source` (the
+  landed tests, `coding-loop/FR-2052`; `nil` for none), `:source` (the
   host's source record), `:agent_share` (the options of
   `Lagrange.Loop.AgentShare.share/1`, over `loop: [agent_share:]`; `nil` for
   no share check), `:gate_env` (the gates' environment class stream, `nil`
@@ -214,6 +214,7 @@ defmodule Lagrange.Loop.HealthPass do
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
+      directions(now, opts[:config] || []) ++
       accounts() ++
       LaunchWindow.findings(now) ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
@@ -521,6 +522,25 @@ defmodule Lagrange.Loop.HealthPass do
             "#{String.slice(oldest.id, 0, 8)} #{oldest.change} #{oldest.task} since #{iso(parked[oldest.id])}",
         evidence: "mix lagrange.loop inbox (in #{root})",
         act: "answer or decide the asks, or put their shape in the steward's policy"
+      }
+    end
+  end
+
+  defp directions(now, config) do
+    minutes = get_in(config, [:vitals, :minutes]) || 60
+
+    for item <- Item |> Ash.Query.filter(kind == "direction" and is_nil(closed_at)) |> Ash.read!(),
+        open = div(DateTime.diff(now, item.inserted_at), 60),
+        open >= minutes do
+      repo = Repository.name(item.repo_root)
+
+      %{
+        key: "#{item.key}:#{repo}",
+        cause:
+          "#{item.key} to the #{repo} #{item.addressee} is open #{open} min with no answer: " <>
+            item.data["decision"],
+        evidence: "mix lagrange.loop direction list --open (in #{item.repo_root})",
+        act: "close it with its evidence and the records read, or refuse it with a reason"
       }
     end
   end

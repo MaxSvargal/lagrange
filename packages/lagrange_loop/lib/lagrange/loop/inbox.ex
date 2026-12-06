@@ -771,6 +771,35 @@ defmodule Lagrange.Loop.Inbox do
     end
   end
 
+  @doc """
+  The orchestrator's one push (`coding-loop/FR-2041`): with a question or a
+  block, one `notify/3` call batching them with every open person-addressed
+  item; with neither, nothing is sent and a `push_skipped` event is recorded.
+  """
+  @spec push(Path.t(), keyword() | nil, [String.t()], String.t() | nil) ::
+          :sent | :skipped | {:error, term()}
+  def push(root, config, questions, block) do
+    if questions == [] and block in [nil, ""] do
+      event(root, "push_skipped", %{"open_person" => length(person_items(root))})
+      :skipped
+    else
+      input = %{
+        "kind" => "push",
+        "questions" => questions,
+        "block" => block,
+        "person" =>
+          for(
+            i <- person_items(root),
+            do: %{"key" => i.key, "kind" => i.kind, "change" => i.change, "reason" => i.reason}
+          )
+      }
+
+      with :ok <- notify(root, config, input), do: :sent
+    end
+  end
+
+  defp person_items(root), do: Enum.filter(items(root), &(&1.addressee == "person"))
+
   defp event(root, kind, data),
     do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)
 end
