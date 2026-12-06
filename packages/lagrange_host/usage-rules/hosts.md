@@ -68,6 +68,35 @@ The drift unit `<product>-drift` re-runs the site in check mode from
 commit and Lagrange pin it read; `lagrange-status` reports it, and a summary of
 an older tree reads as pending.
 
+### The git primary of a fleet
+
+The fleet file's `primary:` names the one host whose mirrors take pushes
+(`deployment/FR-2042`); without it the first loop row is the primary. Each
+product's chain starts there, and every other holder is a forward target: its
+mirror holds `lagrange-forward-target` and its pre-receive hook admits only a
+push whose `lagrange-forward` push option names a host that forwards to it,
+refusing any other with the primary's url (`deployment/FR-2043`). Loops,
+lanes and the train push to their own host's mirror, so they push to the
+primary only where they run on it; the train runs on the primary alone
+(`deployment/FR-2045`). A row's own `forward:` to a fleet host is refused.
+
+Switch the primary from the host repository that holds the fleet, with every
+fleet host already converged on a Lagrange that has the guard (targets first,
+then the primary: a forward to an older target is refused for its push option):
+
+1. Drain the train on the old primary (`lagrange-trainq` queue empty) and let
+   running loops finish their turns.
+2. `mix host.fleet primary NAME` (`deployment/FR-2044`). For each shared
+   product the old primary pushes every head and tag to NAME, none forced.
+   A ref NAME holds that is no fast-forward of the old one stops it here, the
+   fleet unchanged: settle that branch on NAME (merge or delete it), then run
+   it again. On success it writes `primary: NAME` (a check row NAME becomes a
+   loop row, the old primary takes its role) and converges the old primary
+   first, NAME next, then every host sharing a product with them. Between the
+   first two converges neither mirror takes a client's push; nothing is lost.
+3. Commit the fleet file. A host without `dir` is named as skipped: converge
+   it from its own repository.
+
 ### Moving Garage's home onto its encrypted volume
 
 The `objects` role keeps `lagrange_garage_home` on a LUKS2 volume

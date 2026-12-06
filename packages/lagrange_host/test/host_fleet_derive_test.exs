@@ -159,6 +159,76 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     assert [^row] = Fleet.forward_rows(dev, [row])
   end
 
+  @tag scenario: "deployment/FR-2042/S1"
+  test "without `primary` the first loop row heads each chain it holds", %{tmp_dir: dir} do
+    fleet = fleet(dir)
+
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+    assert {:ok, loop2} = Fleet.derive(fleet, "loop2")
+
+    assert {dev.primary, check.primary, loop2.primary} == {true, false, false}
+    assert dev.targets == %{}
+
+    assert check.targets == %{
+             "lagrange" => %{
+               "primary" => "dev1@10.0.0.1:/srv/git/lagrange.git",
+               "from" => ["dev", "loop2"]
+             },
+             "resher" => %{"primary" => "dev1@10.0.0.1:/srv/git/resher.git", "from" => ["dev"]}
+           }
+
+    assert loop2.targets == %{
+             "lagrange" => %{
+               "primary" => "dev1@10.0.0.1:/srv/git/lagrange.git",
+               "from" => ["check"]
+             }
+           }
+  end
+
+  @tag scenario: "deployment/FR-2042/S2"
+  test "a declared primary heads each chain it holds and the old head becomes its target",
+       %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{primary: "loop2", hosts: @hosts}, limit: :infinity))
+    {:ok, fleet} = Fleet.read(path)
+
+    assert {:ok, dev} = Fleet.derive(fleet, "dev")
+    assert {:ok, loop2} = Fleet.derive(fleet, "loop2")
+    assert {:ok, check} = Fleet.derive(fleet, "check")
+
+    assert {dev.primary, loop2.primary} == {false, true}
+    assert loop2.forwards == %{"lagrange" => "dev1@10.0.0.1:/srv/git/lagrange.git"}
+    assert loop2.targets == %{}
+
+    assert dev.forwards == %{
+             "lagrange" => "gate@10.0.0.2:/srv/git/lagrange.git",
+             "resher" => "gate@10.0.0.2:/srv/git/resher.git"
+           }
+
+    assert dev.targets == %{
+             "lagrange" => %{
+               "primary" => "loop@10.0.0.3:/srv/git/lagrange.git",
+               "from" => ["loop2"]
+             }
+           }
+
+    assert check.targets["lagrange"]["primary"] == "loop@10.0.0.3:/srv/git/lagrange.git"
+    assert Enum.sort(check.targets["lagrange"]["from"]) == ["dev", "loop2"]
+    assert (@git_shell <> " ssh-ed25519 KEYLOOP2") in dev.authorized
+  end
+
+  @tag scenario: "deployment/FR-2042/S3"
+  test "a primary that is a check row or no row is refused, naming it", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    for {name, words} <- [{"check", "check host"}, {"gone", "no row"}] do
+      File.write!(path, inspect(%{primary: name, hosts: @hosts}, limit: :infinity))
+      assert {:error, message} = Fleet.read(path)
+      assert message =~ inspect(name) and message =~ words, message
+    end
+  end
+
   test "an unknown role or a missing ssh is refused, naming the row", %{tmp_dir: dir} do
     path = Path.join(dir, "fleet.exs")
 

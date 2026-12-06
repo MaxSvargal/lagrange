@@ -10,6 +10,24 @@ set -u
 cyrillic=$(printf '([\320-\323][\200-\277]|\324[\200-\257]|\341\262[\200-\217]|\342\267[\240-\277]|\352\231[\200-\277]|\352\232[\200-\237])')
 # END generated
 
+# deployment/FR-2043: a forward target's mirror, one holding lagrange-forward-target, admits a push only when its push
+# option lagrange-forward names a host the file lists as `from=NAME`, and else names the git primary (`primary=URL`).
+target="${GIT_DIR:-.}/lagrange-forward-target"
+if [ -e "$target" ]; then
+  from=""
+  i=0
+  while [ "$i" -lt "${GIT_PUSH_OPTION_COUNT:-0}" ]; do
+    eval "opt=\${GIT_PUSH_OPTION_$i}"
+    case "$opt" in lagrange-forward=*) from=${opt#lagrange-forward=} ;; esac
+    i=$((i + 1))
+  done
+  if [ -z "$from" ] || ! grep -qxF "from=$from" "$target"; then
+    primary=$(sed -n 's/^primary=//p' "$target" 2>/dev/null)
+    echo "lagrange-forward: this mirror is a forward target and takes pushes only from its primary's forward; push to the git primary ${primary:-named in the fleet}" >&2
+    exit 1
+  fi
+fi
+
 status=0
 while read -r _old new ref; do
   case "$new" in *[!0]*) ;; *) continue ;; esac

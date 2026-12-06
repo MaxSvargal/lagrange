@@ -400,9 +400,10 @@ lagrange_agent_share_home_root: /home
 lagrange_agent_share_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_agent_share_minutes: 180
 # The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
-# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq. In a fleet it runs
+# on the git primary alone, and a host that is not the primary has its units removed (deployment/FR-2045).
 lagrange_trainq_account: ""
-lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 and (lagrange_fleet.primary if lagrange_fleet is defined else true) }}"
 lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
 lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
 lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"

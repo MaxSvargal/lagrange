@@ -63,12 +63,55 @@
   when: (lagrange_loop_mirror_root ~ '/' ~ item.name ~ '.git') not in lagrange_safe_now.stdout_lines
   changed_when: true
 
+# A fleet's forward target names its git primary and the hosts whose forwards it admits; the
+# pre-receive hook refuses every other push, and a primary's mirror holds no such file (deployment/FR-2043).
+- name: The rows whose mirror is a forward target of the fleet
+  ansible.builtin.set_fact:
+    lagrange_mirror_targets: "{{ (lagrange_fleet.targets | default({})) if lagrange_fleet is defined else {} }}"
+
+- name: Each mirror admits push options, which carry the forwarding host's name  # noqa command-instead-of-module
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - '[ "$(git config --file "$1/config" --get receive.advertisePushOptions)" = true ] || { git config --file "$1/config" receive.advertisePushOptions true && echo set; }'
+      - sh
+      - "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git"
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mirror_push_options
+  changed_when: "'set' in lagrange_mirror_push_options.stdout"
+
+- name: A forward target's mirror names its primary and the hosts it takes forwards from
+  ansible.builtin.copy:
+    content: |
+      primary={{ lagrange_mirror_targets[item.name]['primary'] }}
+      {% for name in lagrange_mirror_targets[item.name]['from'] %}
+      from={{ name }}
+      {% endfor %}
+    dest: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/lagrange-forward-target"
+    owner: "{{ lagrange_loop_mirror_owner }}"
+    group: "{{ lagrange_loop_group }}"
+    mode: "0644"
+  loop: "{{ lagrange_loop_repos | selectattr('name', 'in', lagrange_mirror_targets) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: The git primary's mirror, and any mirror outside a fleet, takes pushes from its clients
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/lagrange-forward-target"
+    state: absent
+  loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_targets) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
 # A row with `seed`, a checkout on the workstation relative to the host repository, fills its
 # empty mirror from there with `seed_ref` (default the row's branch), so a new host needs no
-# hand push (deployment/FR-250).
+# hand push (deployment/FR-250). A forward target's mirror is filled by its primary's forward.
 - name: Which seeded mirrors hold no branch yet, read once  # noqa command-instead-of-module
   ansible.builtin.command: git --git-dir={{ lagrange_loop_mirror_root }}/{{ item.name }}.git for-each-ref --count=1
-  loop: "{{ lagrange_loop_repos | selectattr('seed', 'defined') | list }}"
+  loop: "{{ lagrange_loop_repos | selectattr('seed', 'defined') | rejectattr('name', 'in', lagrange_mirror_targets) | list }}"
   loop_control:
     label: "{{ item.name }}"
   register: lagrange_mirror_seed_refs
