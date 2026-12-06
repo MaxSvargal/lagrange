@@ -92,3 +92,61 @@ of the agent CLI reaches the proxy. Non-goals: see proposal.
 - [`:local_play` role tests cannot run on a converged host] -> the
   scripts have plain tests; the role tests run where `mix test.tiers`
   runs them (a container or an unconverged machine).
+
+## Forward review
+
+### Related changes
+
+- `lgegress-1206` (sibling lane, no change on `origin/main` yet): puts `HTTPS_PROXY` into the loop turns and classes a
+  403 as a machine failure; it should take `lagrange_egress_url` as its value and read the probe's status file.
+
+### Options
+
+Two-way door: a new unit beside the hand-made one, or in its place by `retire_unit` (design D2).
+
+### Load and time budget
+
+One probe a minute: one request through the port and one health check per member, each bounded by 15 s; the proxy's
+own health checks every 60 s.
+
+### Complexity
+
+O(members) per probe.
+
+### Resource bounds
+
+The proxy unit holds `MemoryMax=512M`; the status file is a few lines, replaced whole.
+
+### Recursion and re-entry
+
+n/a: a oneshot probe from a timer; systemd never starts a second run while one runs.
+
+### Failure and degraded mode
+
+Proxy down: the probe fails, `egress down`, one alert. A member down: the fallback moves on within one check
+interval, `egress degraded`, one alert. Controller unreachable: degraded. The probe itself missing a run: the health
+pass's missed-timer finding.
+
+### Security and tenancy
+
+Credentials stay in a 0600 file on the host; no root, no capability, loopback only; the controller has no TCP port;
+the exit key is restricted to port forwarding from one address.
+
+### Public interface
+
+Inventory keys `lagrange_egress_proxy` (`port`, `adopt_config`, `retire_unit`, `exit`) and
+`lagrange_egress_exit_clients`; the file `/run/lagrange-egress-probe/status`; `/etc/lagrange/egress.env`.
+
+### Observability
+
+The status file and the health pass's `unit:system:lagrange-egress-probe.service` item with the verdict line.
+
+### Second and third step
+
+A third member (another exit host) is one more inventory exit; pinning the exit's host key in the inventory.
+
+### Grounding
+
+`packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex:147`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units`,
+`packages/lagrange_host/priv/ansible/roles/toolchain/templates/lagrange-as.j2`.

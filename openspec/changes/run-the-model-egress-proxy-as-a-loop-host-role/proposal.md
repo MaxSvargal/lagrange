@@ -16,8 +16,9 @@ measured 2026-12-06 15:35Z), so it can carry a second path.
 No living requirement covers this: `model-access/FR-030` confines a
 `WebFetch` launch to the platform's fetch-policy proxy, which is a
 different proxy with a different job; the loop host's health pass
-(`deployment/FR-1616`) alerts on failed units, but no unit watches the
-model egress. The sibling lane `lgegress-1206` puts `HTTPS_PROXY` into the
+(`deployment/FR-1616`) alerts on failed units
+(`packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex:147`), but
+no unit watches the model egress. See design.md, Evidence. The sibling lane `lgegress-1206` puts `HTTPS_PROXY` into the
 loop turns' environment and classes a 403 as a machine failure; this change
 owns the proxy itself, its second path, its probe, and the other
 launchers.
