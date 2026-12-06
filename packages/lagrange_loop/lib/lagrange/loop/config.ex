@@ -57,8 +57,6 @@ defmodule Lagrange.Loop.Config do
     base moved instead of merging the base and committing once more
     (`coding-loop/FR-1627`);
     `load_wait:` (`coding-loop/FR-885`) and `silent_after:` (`coding-loop/FR-886`), seconds;
-    `build_retry:`, the seconds before the watch builds again a tree whose build failed
-    without a compiler error (`coding-loop/FR-1962`);
     `public:`, the URL of the public repository whose `main` the watch reads (`deployment/FR-1936`);
     `delivery_begin_minutes:` and `delivery_wall_minutes:`, the minutes from a delivery unit's start
     until its command begins and of the whole delivery, past either of which the watch ends it
@@ -127,7 +125,6 @@ defmodule Lagrange.Loop.Config do
     limit_wait: 1800,
     load_wait: 7200,
     silent_after: 3600,
-    build_retry: 300,
     session_resumes: 3,
     resume_margin_seconds: 120,
     review_rounds: 2,

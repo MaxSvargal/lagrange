@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.ProductBuildTest do
   # protects: coding-loop/FR-1962 the watch builds its checkout once per tree
   # before it reads state, and on a red build alerts and holds: until the
-  # tree moves on a compiler error, for build_retry on a transport failure.
+  # tree moves on a compiler error, for one tick on a build that did not finish.
   use Lagrange.Loop.Case, async: false, reason: "captures the standard error of the whole VM"
 
   alias Lagrange.Loop.{Inbox, ProductBuild}
@@ -56,7 +56,7 @@ defmodule Lagrange.Loop.ProductBuildTest do
     log =
       ExUnit.CaptureIO.capture_io(:stderr, fn ->
         ProductBuild.ensure(root, cmd: counting({out, 1}))
-        ProductBuild.ensure(root, cmd: counting({out, 1}), now: ~U[2099-01-01 00:00:00Z])
+        ProductBuild.ensure(root, cmd: counting({out, 1}))
       end)
 
     assert [_, _] = String.split(log, "\n", trim: true)
@@ -65,42 +65,40 @@ defmodule Lagrange.Loop.ProductBuildTest do
     refute_received {:built, _, _}
   end
 
-  @transport [
-    {"prerequisites",
-     "lagrange-mix: fetching main\nerror: 6f0f7675b: Repository lacks these prerequisite commits\n"},
-    {"seat", "lagrange-mix: the check seat on 178 waits for a seat\n"},
-    {"ssh", "ssh: connect to host 178 port 22: Connection refused\n"},
-    {"silent exit", "lagrange-mix: forwarding\n"}
+  @wall "lane-gate: seat 2 of resher ran over its wall time of 3600 s; stopped"
+
+  @unfinished [
+    {"wall time", "lagrange-mix: compile on seat 2\n#{@wall}\n", 124, @wall},
+    {"wall time after a compiler line", "== Compilation error in file lib/a.ex ==\n#{@wall}\n",
+     124, @wall},
+    {"no free seat", "lane-gate: no free seat of resher\n", 75, "no free seat"},
+    {"prerequisites", "error: 6f0f7675b: Repository lacks these prerequisite commits\n", 1,
+     "lacks these prerequisite commits"},
+    {"ssh", "ssh: connect to host 178 port 22: Connection refused\n", 255, "Connection refused"},
+    {"silent exit", "lagrange-mix: forwarding\n", 1, "lagrange-mix: forwarding"}
   ]
 
-  for {name, out} <- @transport do
+  for {name, out, status, line} <- @unfinished do
     @tag scenario: "coding-loop/FR-1962/S3"
-    test "a #{name} failure holds, then builds again after build_retry", %{dir: dir} do
+    test "a #{name} build is built again at the next tick", %{dir: dir} do
       root = repo!(dir, %{})
-      t0 = ~U[2026-12-06 06:42:00Z]
-      cmd = counting({unquote(out), 1})
+      cmd = counting({unquote(out), unquote(status)})
 
       log =
         ExUnit.CaptureIO.capture_io(:stderr, fn ->
-          assert ProductBuild.ensure(root, cmd: cmd, now: t0) == :held
-          assert ProductBuild.ensure(root, cmd: cmd, now: DateTime.add(t0, 299)) == :held
+          assert ProductBuild.ensure(root, cmd: cmd) == :held
+          assert ProductBuild.ensure(root, cmd: cmd) == :held
         end)
 
       assert_received {:built, _, _}
-      refute_received {:built, _, _}
-      assert [_, second] = String.split(log, "\n", trim: true)
-      assert second =~ "it builds again at 2026-12-06T06:47:00Z"
-
-      ExUnit.CaptureIO.capture_io(:stderr, fn ->
-        assert ProductBuild.ensure(root, cmd: cmd, now: DateTime.add(t0, 300)) == :held
-      end)
-
       assert_received {:built, _, _}
-      assert [_] = for(i <- Inbox.items(root), i.kind == "build", do: i)
+      assert [first, second] = String.split(log, "\n", trim: true)
+      assert first =~ "builds again at the next tick"
+      assert second =~ "builds again at the next tick"
+      assert [item] = for(i <- Inbox.items(root), i.kind == "build", do: i)
+      assert item.reason =~ unquote(line)
 
-      assert ProductBuild.ensure(root, cmd: counting({"", 0}), now: DateTime.add(t0, 600)) ==
-               :ok
-
+      assert ProductBuild.ensure(root, cmd: counting({"", 0})) == :ok
       assert for(i <- Inbox.items(root), i.kind == "build", do: i) == []
     end
   end

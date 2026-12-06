@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.ProductBuild do
   (`coding-loop/FR-1962`): `mix compile` once per tree of `HEAD`. A red build
   keeps one `build` alert for the orchestrator naming its last error line,
   and the watch holds its ticks, each logging one line: until the tree moves
-  on a compiler error, else until `build_retry:` seconds pass and it builds again.
+  on a compiler error, else only that tick, as a build that did not finish.
   """
   @moduledoc tier: :internal
 
@@ -15,27 +15,25 @@ defmodule Lagrange.Loop.ProductBuild do
 
   @doc """
   `:ok` once the tree of `root`'s `HEAD` built, `:held` while it does not.
-  `opts[:cmd]` runs the build (`fn argv, dir -> {output, status} end`);
-  `opts[:now]` is the clock.
+  `opts[:cmd]` runs the build (`fn argv, dir -> {output, status} end`).
   """
   @spec ensure(Path.t(), keyword()) :: :ok | :held
   def ensure(root, opts \\ []) do
     tree = Git.run!(root, ["rev-parse", "HEAD^{tree}"])
-    now = opts[:now] || DateTime.utc_now()
 
     case Process.get({__MODULE__, root}) do
       {^tree, :ok} ->
         :ok
 
-      {^tree, {:held, reason, until}} ->
-        if due?(until, now), do: build(root, tree, now, opts), else: held(reason, until)
+      {^tree, {:held, reason}} ->
+        held(reason, true)
 
       _ ->
-        build(root, tree, now, opts)
+        build(root, tree, opts)
     end
   end
 
-  defp build(root, tree, now, opts) do
+  defp build(root, tree, opts) do
     case (opts[:cmd] || (&mix_compile/2)).(["compile"], root) do
       {_out, 0} ->
         safely(fn -> Inbox.close(root, "build:") end)
@@ -43,19 +41,15 @@ defmodule Lagrange.Loop.ProductBuild do
         :ok
 
       {out, status} ->
-        line = last_error(out)
+        compiler? = status == 1 and out =~ @compiler and not (out =~ @transport)
+        line = last_error(out, compiler?)
         short = String.slice(tree, 0, 12)
         config = Config.load(root)
 
         reason =
           "the watch holds: mix compile of tree #{short} in #{root} exited #{status}: #{line}"
 
-        until =
-          if out =~ @transport or not (out =~ @compiler),
-            do: DateTime.add(now, config[:build_retry], :second),
-            else: :moved
-
-        Process.put({__MODULE__, root}, {tree, {:held, reason, until}})
+        if compiler?, do: Process.put({__MODULE__, root}, {tree, {:held, reason}})
 
         safely(fn ->
           Inbox.alert(root, config, %{
@@ -68,32 +62,33 @@ defmodule Lagrange.Loop.ProductBuild do
           })
         end)
 
-        held(reason, until)
+        held(reason, compiler?)
     end
   end
 
-  defp due?(:moved, _now), do: false
-  defp due?(until, now), do: DateTime.compare(now, until) != :lt
-
-  defp held(reason, :moved) do
+  defp held(reason, true) do
     IO.puts(:stderr, "error: #{reason}; it builds again when the tree moves")
     :held
   end
 
-  defp held(reason, until) do
-    at = until |> DateTime.truncate(:second) |> DateTime.to_iso8601()
-    IO.puts(:stderr, "error: #{reason}; not a compiler error, it builds again at #{at}")
+  defp held(reason, false) do
+    IO.puts(
+      :stderr,
+      "error: #{reason}; the build did not finish, it builds again at the next tick"
+    )
+
     :held
   end
 
   defp mix_compile(args, dir),
     do: System.cmd("mix", args, cd: dir, stderr_to_stdout: true)
 
-  # The last line that names an error, else the last line.
-  defp last_error(out) do
+  # A compiler error's last line naming an error, else the last line: why the build stopped.
+  defp last_error(out, compiler?) do
     lines = out |> String.split("\n", trim: true) |> Enum.map(&String.trim/1)
 
-    Enum.filter(lines, &(&1 =~ ~r/\*\* \(|error/i)) |> List.last() || List.last(lines) || ""
+    (compiler? && lines |> Enum.filter(&(&1 =~ ~r/\*\* \(|error/i)) |> List.last()) ||
+      List.last(lines) || ""
   end
 
   # The product's code may be what is missing, and the store reads it.
