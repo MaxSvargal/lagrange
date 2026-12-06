@@ -1,0 +1,37 @@
+# Written by the egress_proxy role (deployment/FR-2208); a hand edit is restored.
+[Unit]
+Description=The model egress proxy on 127.0.0.1:{{ lagrange_egress_proxy.port }}
+After=network-online.target{{ ' lagrange-egress-tunnel.service' if lagrange_egress_exit else '' }}
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ lagrange_egress_user }}
+Group={{ lagrange_egress_user }}
+Environment=SAFE_PATHS={{ lagrange_egress_etc }}
+ExecStart={{ lagrange_egress_binary }} -d {{ lagrange_egress_home }} -f {{ lagrange_egress_etc }}/config.yaml
+Restart=always
+RestartSec=3
+RuntimeDirectory={{ lagrange_egress_run | basename }}
+RuntimeDirectoryMode=0750
+StateDirectory={{ lagrange_egress_home | basename }}
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryMax=512M
+LimitNOFILE=65536
+Environment=GOMEMLIMIT=256MiB
+
+[Install]
+WantedBy=multi-user.target

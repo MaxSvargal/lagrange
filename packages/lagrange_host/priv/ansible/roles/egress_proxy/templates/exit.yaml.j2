@@ -1,0 +1,7 @@
+# Written by the egress_proxy role (deployment/FR-2209): the second path, the ssh SOCKS tunnel through {{ lagrange_egress_exit.host }}.
+proxies:
+  - name: {{ ('exit-' ~ lagrange_egress_exit.host) | to_json }}
+    type: socks5
+    server: 127.0.0.1
+    port: {{ lagrange_egress_exit.socks_port }}
+    udp: false
