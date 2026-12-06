@@ -8,7 +8,11 @@ defmodule Lagrange.Loop.AnswerWorktreeTest do
 
   defp parked!(dir) do
     test = self()
-    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])}})
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])}},
+        gate_default: true
+      )
 
     seen = fn req ->
       send(

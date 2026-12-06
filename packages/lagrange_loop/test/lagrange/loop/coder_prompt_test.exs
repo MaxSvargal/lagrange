@@ -211,7 +211,8 @@ defmodule Lagrange.Loop.CoderPromptTest do
     assert body["long_jobs"] =~ ~r/Good: .*with timeout \d+/
     assert body["long_jobs"] =~ ~r/Bad: .*run_in_background.*until .*sleep/
     assert body["long_jobs"] =~ "runner's gate"
-    assert body["long_jobs"] =~ "mix gatehouse.heavy wait ID"
+    assert body["long_jobs"] =~ "Never wait on a gate in a turn"
+    refute system =~ "gatehouse.heavy"
     refute system =~ ~r/completion notice/i
   end
 
@@ -262,7 +263,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
       |> Enum.join("\n")
 
     assert told =~ "the runner's check after the turn is the task's proof"
-    assert told =~ "mix gatehouse.heavy wait ID"
+    assert told =~ "end the turn: the runner gates your task's commit after it"
     refute told =~ "mix precommit"
     refute told =~ "mix prepush"
     refute told =~ "mix gatehouse.run"
