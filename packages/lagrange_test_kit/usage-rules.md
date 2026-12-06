@@ -245,7 +245,9 @@ Each public function of the kit, by module, in one line each (`testing/FR-1567`)
   another caller), `Owner.carry/0` and `Owner.adopt/1,2` (a process started outside the
   caller's tree runs as the caller), and `Owner.value/1,2`. (check: kit_usage_rules)
 - `LagrangeTestKit.Queries`: `Queries.capture_queries/1,2` returns the SQL a function
-  issued, `Queries.trace_queries/1,2` the result beside it. (check: kit_usage_rules)
+  issued, `Queries.trace_queries/1,2` the result beside it; `Queries.written_here/0` is the SQL
+  predicate true of a row this test's open transaction wrote, and `Queries.own_count/2,3`
+  counts a table's rows by it, so another test's committed rows never count. (check: kit_usage_rules)
 - `LagrangeTestKit.World`: `World.building/3` (a template's builder followed by the world),
   `World.digest/1` and `World.ensure!/2`. (check: kit_usage_rules)
 - `LagrangeTestKit.Database`, the run's database: `Database.open/2,3`, `Database.close/1`,

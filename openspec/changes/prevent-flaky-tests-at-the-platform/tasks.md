@@ -5,7 +5,9 @@
 
 ## 1. Own-row queries (framework, class 2)
 
-- [ ] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
+- [x] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex -- flipped `=` to `<>` in the `written_here/0` predicate
+  Caught-by: packages/lagrange_test_kit/test/examples/own_count_test.exs -- "testing/FR-912/S1: a committed row from another test is not counted"
 - [ ] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
   - Widen `except:` to a list.
   - Add the row's `docs/agents/testing-practices.md` anchor row.

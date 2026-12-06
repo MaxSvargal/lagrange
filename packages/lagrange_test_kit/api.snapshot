@@ -102,8 +102,11 @@ fun LagrangeTestKit.Owner.value/1
 fun LagrangeTestKit.Owner.value/2
 fun LagrangeTestKit.Queries.capture_queries/1
 fun LagrangeTestKit.Queries.capture_queries/2
+fun LagrangeTestKit.Queries.own_count/2
+fun LagrangeTestKit.Queries.own_count/3
 fun LagrangeTestKit.Queries.trace_queries/1
 fun LagrangeTestKit.Queries.trace_queries/2
+fun LagrangeTestKit.Queries.written_here/0
 fun LagrangeTestKit.Refusals.assert_forbidden/1
 fun LagrangeTestKit.Refusals.assert_invalid/2
 fun LagrangeTestKit.Scope.build/3
