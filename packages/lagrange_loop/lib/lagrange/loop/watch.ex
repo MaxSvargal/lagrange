@@ -216,6 +216,16 @@ defmodule Lagrange.Loop.Watch do
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
     claimed = claimed(root, live, claims)
+
+    claimed =
+      Map.merge(
+        Lagrange.Loop.PushedClaims.read(
+          root,
+          lapse ++ [base: opts[:base]]
+        ),
+        claimed
+      )
+
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     Lagrange.Loop.PlanItems.tick(root, config, now: opts[:now], running: running)
 
