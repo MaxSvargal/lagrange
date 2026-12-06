@@ -1,0 +1,11 @@
+# Written by the egress_proxy role (deployment/FR-2210); a hand edit is restored.
+[Unit]
+Description=Probe the model egress proxy every {{ lagrange_egress_probe_every }}
+
+[Timer]
+OnBootSec={{ lagrange_egress_probe_every }}
+OnUnitActiveSec={{ lagrange_egress_probe_every }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

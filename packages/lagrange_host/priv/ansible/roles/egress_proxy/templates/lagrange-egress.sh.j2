@@ -1,0 +1,6 @@
+# Written by the egress_proxy role (deployment/FR-2211): the model egress proxy for the loop group's login shells.
+if [ -r {{ lagrange_egress_env_file }} ] && id -nG 2>/dev/null | tr ' ' '\n' | grep -qx '{{ lagrange_egress_login_group }}'; then
+  set -a
+  . {{ lagrange_egress_env_file }}
+  set +a
+fi
