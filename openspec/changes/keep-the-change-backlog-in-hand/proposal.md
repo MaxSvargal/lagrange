@@ -14,10 +14,10 @@ One mechanism: a daily backlog pass of the steward, with three outputs.
 
 - **A report of duplicate and stale open changes (`verification/FR-9123`).** `mix gatehouse.openspec.backlog --hygiene` prints each pair of open changes whose names share a prefix of three words or more, or whose `mix gatehouse.openspec.related` score of one against the other's proposal is above the pair threshold, and each open change with no commit to its directory and no loop run in 30 days. The steward runs it once a day and folds its rows into one digest item.
 - **A fully ticked change is archived by rule (`verification/FR-9124`).** The same pass archives, through the loop's archive commit, each open change on main whose every task is ticked, that no loop runs, and for which `archive_ready` names no reason; a change with a reason is listed in the report with it.
-- **Agents' new drafts are capped while the backlog is over its ceiling (`verification/FR-9125`).** While open changes exceed the ceiling of `verification/FR-1151`, a commit that adds a change directory with `origin: agent` beyond 10 such directories on main that UTC day is refused, naming the related open changes to extend instead. A person's draft (`origin: person`) is never refused.
 
 ## Non-Goals
 
+- Any cap or refusal of new drafts. Owner 2026-12-06: «Не нужно, не блокируй лишний раз!»
 - Merging or closing duplicates by rule; the report names them, a person or a lane folds them.
 - Archiving a change with open tasks.
 
@@ -29,7 +29,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: adds `verification/FR-9123` to `verification/FR-9125`.
+- `verification`: adds `verification/FR-9123` and `verification/FR-9124`.
 
 ## Metric
 
@@ -38,5 +38,5 @@ None.
 
 ## Impact
 
-- `gatehouse_openspec`: the `--hygiene` report of `mix gatehouse.openspec.backlog`, the draft cap check.
+- `gatehouse_openspec`: the `--hygiene` report of `mix gatehouse.openspec.backlog`.
 - `lagrange_loop`: the steward's daily backlog pass and its use of `Lagrange.Loop.Finish.archive/3`.

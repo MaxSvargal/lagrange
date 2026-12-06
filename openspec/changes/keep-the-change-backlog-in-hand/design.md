@@ -16,13 +16,8 @@ A pair is reported when the names share a leading run of three or more hyphen wo
 
 For a change with every task ticked on main, no live loop, and no `ArchiveReady` reason, the pass calls `Finish.archive/3` in the steward's worktree and lands the commit through the repository's land queue, as a loop's archive lands. Fail closed: any error leaves the change open and lists it with the error.
 
-### D4. The cap reads main, refuses only agents
-
-The precommit `openspec` step counts change directories added on main that UTC day whose `.openspec.yaml` says `origin: agent`. Over the ceiling and at 10, a staged new agent draft is refused with the `Related` hits of its proposal. `origin: person` is never counted or refused.
-
 ## Risks / Trade-offs
 
-- A lane that drafts several changes on a busy day is refused; its hand-back names the cap and the related changes, and the person may draft or raise the ceiling.
 
 ## Migration Plan
 
@@ -30,7 +25,7 @@ Add a `backlog` entry to the steward policy.
 
 ## Open Questions
 
-- The cap of 10 agent drafts a day is a first value; the report's numbers after a week decide it.
+None.
 
 ## Forward review
 
@@ -42,7 +37,7 @@ Add a `backlog` entry to the steward policy.
 
 ### Options
 
-Two-way door: the report and the archive undo by a revert, the cap through its value. A separate timer for the pass: rejected, the steward's timer and policy already exist.
+Two-way door: the report and the archive undo by a revert. A separate timer for the pass: rejected, the steward's timer and policy already exist.
 
 ### Load and time budget
 
@@ -70,7 +65,7 @@ n/a.
 
 ### Public interface
 
-`mix gatehouse.openspec.backlog --hygiene`; the policy's `backlog` entry; the cap's refusal.
+`mix gatehouse.openspec.backlog --hygiene`; the policy's `backlog` entry.
 
 ### Observability
 
