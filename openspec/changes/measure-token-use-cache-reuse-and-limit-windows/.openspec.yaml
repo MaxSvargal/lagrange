@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: loop_token_figures_unanswered_from_the_loop_database lower
 level: process
 depends_on: []
