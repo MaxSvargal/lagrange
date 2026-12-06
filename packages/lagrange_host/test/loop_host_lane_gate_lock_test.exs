@@ -29,6 +29,10 @@ exec "$@"
         exit 1
       fi
       mkdir -p deps
+      if [ -e "$STUB_REPAIR" ]; then
+        mkdir -p deps/mdex
+        printf '{<<"version">>,<<"0.13.5">>}.\n' > deps/mdex/hex_metadata.config
+      fi
     fi
     exit 0
     """,
@@ -110,6 +114,7 @@ exit 0
           {"GIT_CONFIG_SYSTEM", "/dev/null"},
           {"STUB_LOG", Path.join(dir, "log")},
           {"STUB_FETCH_FAILS", Path.join(dir, "fetch_fails")},
+          {"STUB_REPAIR", Path.join(dir, "repair")},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
         ] ++ env
     )
@@ -158,6 +163,54 @@ exit 0
 
     assert {out, 0} = entry(dir, bundle(dir, "b", "%{}\n"))
     assert log(dir) == ["mix precommit"], out
+  end
+
+  @lock "%{\n  \"mdex\": {:hex, :mdex, \"0.13.5\", \"aa\", [:mix], [], \"hexpm\", \"bb\"},\n}\n"
+
+  defp seed_dep(dir, version) do
+    deps = Path.join([home(dir), "lane-gate", "demo", "deps", "mdex"])
+    File.mkdir_p!(deps)
+    File.write!(Path.join(deps, "hex_metadata.config"), ~s|{<<"version">>,<<"#{version}">>}.\n|)
+  end
+
+  defp lock_hash(dir) do
+    path = Path.join([home(dir), "lane-gate", "demo", "deps", ".lock-hash"])
+    with {:ok, hash} <- File.read(path), do: {:ok, String.trim(hash)}
+  end
+
+  @tag scenario: "deployment/FR-1619/S3"
+  test "deps that are not the lock's versions are fetched again though the lock hash matches", %{
+    tmp_dir: dir
+  } do
+    reset_log(dir)
+    File.write!(Path.join(dir, "repair"), "")
+    assert {first, 0} = entry(dir, bundle(dir, "a", @lock))
+    seed_dep(dir, "0.15.1")
+    assert {:ok, _} = lock_hash(dir)
+
+    reset_log(dir)
+    assert {out, 0} = entry(dir, bundle(dir, "b", @lock))
+    assert log(dir) == ["mix deps.get", "mix precommit"], first <> out
+  end
+
+  @tag scenario: "deployment/FR-1619/S4"
+  test "a seat whose deps still differ from the lock after one fetch is not ready", %{
+    tmp_dir: dir
+  } do
+    reset_log(dir)
+    File.write!(Path.join(dir, "repair"), "")
+    assert {_, 0} = entry(dir, bundle(dir, "a", @lock))
+    seed_dep(dir, "0.15.1")
+
+    reset_log(dir)
+    File.rm!(Path.join(dir, "repair"))
+    assert {out, 75} = entry(dir, bundle(dir, "b", @lock))
+
+    assert out =~ ~r/lane-gate: seat \d+ of demo is not ready: deps differ from mix.lock: mdex/,
+           out
+
+    assert log(dir) == ["mix deps.get"], out
+    assert lock_hash(dir) == {:error, :enoent}
   end
 
   @tag scenario: "deployment/FR-1620/S1"
