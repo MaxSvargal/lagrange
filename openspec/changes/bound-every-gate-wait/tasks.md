@@ -1,6 +1,8 @@
 ## 1. The runner
 
-- [ ] 1.1 Extend `packages/gatehouse/priv/heavy_guard.pl` to relay the child's output through its own pipe and end the child's group on the child's exit (design D2); oracle: `testing/FR-1397/S1` in `packages/gatehouse/test/gatehouse/child_test.exs` returns within 12 s and finds no group member, and fails with the relay removed
+- [x] 1.1 Extend `packages/gatehouse/priv/heavy_guard.pl` to relay the child's output through its own pipe and end the child's group on the child's exit (design D2); oracle: `testing/FR-1397/S1` in `packages/gatehouse/test/gatehouse/child_test.exs` returns within 12 s and finds no group member, and fails with the relay removed
+  Fault-injection: packages/gatehouse/priv/heavy_guard.pl -- the command wrote straight to the port instead of through the relay pipe
+  Caught-by: packages/gatehouse/test/gatehouse/child_test.exs -- a grandchild holding the output does not delay the exit
 - [ ] 1.2 Add `Gatehouse.Child` (`cmd/3`, `open/3`) with the deadline, the quiet bound from `heavy_run: [hang_minutes:]`, the hung and timed-out lines and the no-`perl` fallback, and move `Gatehouse.HeavyRun.Queue.Runner.execute/3`'s port loop onto it (design D1, D3); oracle: `testing/FR-1397/S2` to `S4`, and the queue's `testing/FR-1354` to `testing/FR-1356` scenarios still pass
 - [ ] 1.3 Move `Gatehouse.Mutation.Runner.mix_test/6` onto `Gatehouse.Child.open/3`; oracle: the mutation runner's timeout test still passes
 - [ ] 1.4 Measure the warm `mix precommit` wall time on the Mac before and after 1.1 to 1.3, five runs each, and record it in `docs/agents/measurements.md`; oracle: the recorded rows; over 5% slower takes the switch in design, Risks
