@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2053/S1
+    test: packages/gatehouse/test/gatehouse/gates_deps_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-2053/S2
+    test: packages/gatehouse/test/gatehouse/gates_deps_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-2054/S1
+    test: packages/gatehouse/test/gatehouse/gates_deps_compile_test.exs
+    app: gatehouse
+  - id: testing/FR-2054/S2
+    test: packages/gatehouse/test/gatehouse/gates_deps_compile_test.exs
+    app: gatehouse

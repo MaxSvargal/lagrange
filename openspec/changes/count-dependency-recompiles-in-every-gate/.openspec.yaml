@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+metric: gates_recompiling_dependencies_on_a_cloned_build lower
+level: platform
+depends_on:
+  - clone-every-gate-tree-through-one-function
+blast_radius: contained
+autonomy: attended
+stream: gates
