@@ -138,11 +138,14 @@ defmodule Mix.Tasks.Host.Fleet do
     end
 
     hosts =
-      Enum.map(fleet.hosts, fn
-        %{name: ^name} = row -> %{row | role: :loop}
-        row when row == old -> %{row | role: new.role}
-        row -> row
-      end)
+      if Fleet.role?(new, :loop),
+        do: fleet.hosts,
+        else:
+          Enum.map(fleet.hosts, fn
+            %{name: ^name} = row -> %{row | role: :loop}
+            row when row == old -> %{row | role: new.role}
+            row -> row
+          end)
 
     write(path, hosts, Map.put(fleet, :primary, name))
     fleet = ok(Fleet.read(path))

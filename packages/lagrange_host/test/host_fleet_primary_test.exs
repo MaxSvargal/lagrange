@@ -1,4 +1,4 @@
-# protects: `mix host.fleet primary` hands the old primary's refs to the new one before the fleet changes, swaps their roles, converges the old primary first, and leaves the fleet unchanged when a ref cannot move (deployment/FR-2044/S1 to S3)
+# protects: `mix host.fleet primary` hands the old primary's refs to the new one before the fleet changes, swaps their roles, converges the old primary first, and leaves the fleet unchanged when a ref cannot move (deployment/FR-2044/S1 to S3), and keeps every role when the new primary already holds :loop (deployment/FR-2201/S4)
 defmodule LagrangeHost.HostFleetPrimaryTest do
   use ExUnit.Case, async: true
 
@@ -106,5 +106,18 @@ defmodule LagrangeHost.HostFleetPrimaryTest do
     assert message =~ ~s("gone")
 
     assert steps() == []
+  end
+
+  @tag scenario: "deployment/FR-2201/S4"
+  test "a row of both roles becomes the primary with every row's role kept", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    hosts = List.update_at(@hosts, 1, &%{&1 | role: [:loop, :check]})
+    File.write!(path, inspect(%{hosts: hosts}, limit: :infinity))
+
+    assert :ok = switch(["primary", "check", "--fleet", path], deps(self()))
+
+    {:ok, fleet} = Fleet.read(path)
+    assert Fleet.primary(fleet).name == "check"
+    assert Enum.map(fleet.hosts, & &1.role) == Enum.map(hosts, & &1.role)
   end
 end

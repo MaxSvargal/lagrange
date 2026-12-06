@@ -1,14 +1,16 @@
 defmodule LagrangeHost.Fleet do
   @moduledoc """
   The fleet file and what each host takes from it (`deployment/FR-478`): `%{hosts: [row]}`,
-  each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
+  each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop`, `:check` or both as a list), `products`,
   `dir`, and the recorded public keys `host_key` and `fleet_key`. `primary` names the git
   primary, a loop row, else the first loop row is it (`deployment/FR-2042`). A product's chain
   starts at the primary when it holds the product, then its other hosts in row order; every
   host after a chain's head is a forward target of the product (`targets`, its head's mirror
   and the hosts that forward to it). A loop host routes heavy runs to each check host holding one
   of its products; `check_hosts` names those check hosts in the shape of
-  `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). `workstations`, each
+  `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). A row of both roles
+  routes to its own seats first, then to the other check hosts in row order, and admits its own
+  fleet key as a check host does (`deployment/FR-2201`). `workstations`, each
   a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
   """
 
@@ -128,14 +130,16 @@ defmodule LagrangeHost.Fleet do
   defp primary_row(nil, _hosts, _path), do: :ok
 
   defp primary_row(name, hosts, path) do
-    case Enum.find(hosts, &(&1.name == name)) do
-      %{role: :loop} ->
+    row = Enum.find(hosts, &(&1.name == name))
+
+    cond do
+      row && role?(row, :loop) ->
         :ok
 
-      nil ->
+      is_nil(row) ->
         {:error, "#{path}: `primary` names #{inspect(name)}, which no row is"}
 
-      _ ->
+      true ->
         {:error,
          "#{path}: `primary` names #{inspect(name)}, a check host; the primary is a loop row"}
     end
@@ -145,7 +149,7 @@ defmodule LagrangeHost.Fleet do
   @spec primary(t()) :: row() | nil
   def primary(fleet) do
     case fleet[:primary] do
-      nil -> Enum.find(fleet.hosts, &(&1.role == :loop))
+      nil -> Enum.find(fleet.hosts, &role?(&1, :loop))
       name -> host(fleet, name)
     end
   end
@@ -177,8 +181,8 @@ defmodule LagrangeHost.Fleet do
       not match?(<<_, _::binary>>, row[:ssh]) or not String.contains?(row[:ssh], "@") ->
         {:error, "has no `ssh` of the form owner@address"}
 
-      row[:role] not in @roles ->
-        {:error, "has role #{inspect(row[:role])}; a role is :loop or :check"}
+      roles(row) == [] or roles(row) -- @roles != [] ->
+        {:error, "has role #{inspect(row[:role])}; a role is :loop, :check or [:loop, :check]"}
 
       not (is_list(row[:products] || []) and Enum.all?(row[:products] || [], &is_binary/1)) ->
         {:error, "has `products` that are not a list of names"}
@@ -189,6 +193,14 @@ defmodule LagrangeHost.Fleet do
   end
 
   defp row(_row), do: {:error, "has no `name`"}
+
+  @doc "Whether `row` holds `role`: its `role` is that atom or a list naming it."
+  @spec role?(row(), :loop | :check) :: boolean()
+  def role?(row, role), do: role in roles(row)
+
+  defp roles(%{role: role}) when is_atom(role) and not is_nil(role), do: [role]
+  defp roles(%{role: roles}) when is_list(roles), do: Enum.uniq(roles)
+  defp roles(_row), do: []
 
   defp label(%{name: name}, _index) when is_binary(name), do: inspect(name)
   defp label(_row, index), do: "number #{index}"
@@ -233,7 +245,9 @@ defmodule LagrangeHost.Fleet do
            forwards:
              Map.new(successors(fleet, me), fn {product, to} -> {product, url(to, product)} end),
            forward_holds:
-             Map.new(successors(fleet, me), fn {product, to} -> {product, to.role != :check} end),
+             Map.new(successors(fleet, me), fn {product, to} ->
+               {product, not role?(to, :check)}
+             end),
            authorized: authorized(fleet, me),
            peers: Enum.map(targets, &address/1),
            addresses: Enum.map(fleet.hosts, &address/1),
@@ -271,16 +285,21 @@ defmodule LagrangeHost.Fleet do
     |> Enum.at(1)
   end
 
-  defp seats_of(_fleet, %{role: :check}), do: []
-
-  defp seats_of(fleet, me),
-    do: Enum.filter(fleet.hosts, &(&1.role == :check and shared(&1, me) != []))
+  defp seats_of(fleet, me) do
+    if role?(me, :loop) do
+      checks = Enum.filter(fleet.hosts, &(role?(&1, :check) and shared(&1, me) != []))
+      if me in checks, do: [me | checks -- [me]], else: checks
+    else
+      []
+    end
+  end
 
   defp forwarders(fleet, me, product),
     do:
       Enum.filter(
         fleet.hosts,
-        &(next(fleet, &1, product) == me or (product in &1.products and me in seats_of(fleet, &1)))
+        &(next(fleet, &1, product) == me or
+            (&1 != me and product in &1.products and me in seats_of(fleet, &1)))
       )
 
   defp clients(fleet, me) do
@@ -292,10 +311,16 @@ defmodule LagrangeHost.Fleet do
   end
 
   defp authorized(fleet, me) do
-    prefix = if me.role == :check, do: "restrict", else: @git_shell
+    hosts =
+      for %{fleet_key: key} = client <- clients(fleet, me),
+          is_binary(key),
+          do: "#{prefix(fleet, me, client)} #{key}"
 
-    hosts = for %{fleet_key: key} <- clients(fleet, me), is_binary(key), do: "#{prefix} #{key}"
     hosts ++ workstations(fleet, me)
+  end
+
+  defp prefix(fleet, me, client) do
+    if role?(me, :loop) and me not in seats_of(fleet, client), do: @git_shell, else: "restrict"
   end
 
   defp check_hosts(fleet, me),
@@ -304,8 +329,6 @@ defmodule LagrangeHost.Fleet do
         c <- seats_of(fleet, me),
         do: %{"host" => c.ssh, "repos" => shared(c, me), "key" => @key}
       )
-
-  defp seats(_fleet, %{role: :check}), do: nil
 
   defp seats(fleet, me) do
     case seats_of(fleet, me) do
@@ -320,7 +343,7 @@ defmodule LagrangeHost.Fleet do
   @doc "A workstation's seats file: every check host of `fleet` for each product it holds (`deployment/FR-484`)."
   @spec workstation_seats(t()) :: String.t()
   def workstation_seats(fleet) do
-    checks = Enum.filter(fleet.hosts, &(&1.role == :check))
+    checks = Enum.filter(fleet.hosts, &role?(&1, :check))
     seats_text(checks, Enum.uniq(Enum.flat_map(checks, & &1.products)))
   end
 
@@ -334,11 +357,16 @@ defmodule LagrangeHost.Fleet do
     inspect(rows, pretty: true, limit: :infinity) <> "\n"
   end
 
-  defp workstations(fleet, %{role: :check}),
-    do:
-      for(%{key: key} <- Map.get(fleet, :workstations, []), is_binary(key), do: "restrict #{key}")
-
-  defp workstations(_fleet, _me), do: []
+  defp workstations(fleet, me) do
+    if role?(me, :check),
+      do:
+        for(
+          %{key: key} <- Map.get(fleet, :workstations, []),
+          is_binary(key),
+          do: "restrict #{key}"
+        ),
+      else: []
+  end
 
   defp shared(a, b), do: Enum.filter(a.products, &(&1 in b.products))
 
