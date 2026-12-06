@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+level: process
+capabilities: [verification]
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person
+metric: hand_fixed_pin_bump_reds lower

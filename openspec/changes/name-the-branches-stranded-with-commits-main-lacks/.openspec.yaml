@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+level: process
+capabilities: [coding-loop]
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: person
+metric: stranded_branch_days lower
