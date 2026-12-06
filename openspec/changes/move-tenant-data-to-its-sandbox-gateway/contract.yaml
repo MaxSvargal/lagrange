@@ -106,6 +106,10 @@ resources:
         operation: added
         type: :utc_datetime_usec
         allow_nil?: true
+      - name: final_after
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
       - name: grace_until
         operation: added
         type: :utc_datetime_usec
@@ -118,7 +122,7 @@ resources:
       - name: plan
         operation: added
         type: create
-        accept: [tenant, from_gateway_id, to_gateway_id, files, objects, bytes]
+        accept: [tenant, from_gateway_id, to_gateway_id, files, objects, bytes, final_after]
       - name: advance
         operation: added
         type: update
@@ -207,8 +211,14 @@ scenarios:
   - id: sandbox/FR-1583/S5
     test: test/lagrange/hosting/beam/tenant_move_test.exs
     app: lagrange_hosting
+  - id: sandbox/FR-1583/S6
+    test: test/lagrange/hosting/beam/tenant_move_window_test.exs
+    app: lagrange_hosting
   - id: sandbox/FR-1584/S1
     test: test/backups_gateway_objects_test.exs
+    app: lagrange_host
+  - id: sandbox/FR-1584/S2
+    test: test/backups_rebuildable_excludes_test.exs
     app: lagrange_host
   - id: sandbox/FR-1585/S1
     test: test/lagrange/hosting/beam/tenant_home_down_test.exs

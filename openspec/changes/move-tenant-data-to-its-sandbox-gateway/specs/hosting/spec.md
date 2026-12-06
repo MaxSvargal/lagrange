@@ -99,15 +99,19 @@ prefix, and the backup buckets, SHALL stay in the platform host's store.
 An operator command SHALL move one tenant, or every tenant of a gateway,
 to another home, recording each step per tenant so that a run stopped at
 any step resumes from that step. The move SHALL copy the tenant's
-workspaces and objects while the tenant works, then stop the tenant's
-sandboxes, copy what changed, and switch the tenant's home only when the
+workspaces and objects while the tenant works. Its final pass SHALL run in
+the move's nightly low-traffic window, unless the operator forces it to
+run at once, and until then the tenant SHALL keep working. The final pass
+SHALL stop the tenant's sandboxes, copy what changed, and switch the tenant's home only when the
 manifests of both copies (path, size, mode and content hash of every file;
 key, size and checksum of every object) and their counts are equal. A
 move that fails any check SHALL keep the old home and both copies. After
 the switch the old copy SHALL be made read-only and kept for a grace
-period of 7 days by default; it SHALL be deleted only by the operator's
+period of 3 days by default; it SHALL be deleted only by the operator's
 prune, and only after the grace period has passed and a backup of the new
-home taken after the switch exists. A tenant with a publish in flight SHALL
+home taken after the switch has been verified to hold every file of the
+move's manifest, except the trees `sandbox/FR-1584` leaves out, and every
+object of the tenant. A tenant with a publish in flight SHALL
 NOT be switched until that publish ends; a publish asked for during the
 switch SHALL wait and run at the new home.
 
@@ -126,27 +130,41 @@ switch SHALL wait and run at the new home.
 - **WHEN** the operator runs the same command again
 - **THEN** the move goes on from the final pass, and no file is copied twice in full
 
-#### Scenario: the prune refuses before the grace period or without a new backup {#sandbox/FR-1583/S4}
-- **GIVEN** `t1` switched 3 days ago, and `t2` switched 8 days ago with no backup of the new home since
+#### Scenario: the prune refuses before the grace period or without a verified new backup {#sandbox/FR-1583/S4}
+- **GIVEN** `t1` switched 2 days ago, `t2` switched 4 days ago whose only snapshot of the new home since lacks one source file of the manifest, and `t3` switched 4 days ago with a snapshot holding every manifest file and a bucket backup equal to its bucket
 - **WHEN** the operator prunes
-- **THEN** neither old copy is deleted, and the report names `t1`'s days left and `t2`'s missing backup
+- **THEN** `t3`'s old copy is deleted, `t1`'s and `t2`'s are not, and the report names `t1`'s time left and `t2`'s missing file
 
 #### Scenario: a publish in flight holds the switch, and a new one waits {#sandbox/FR-1583/S5}
 - **GIVEN** a move of `t1` reaching its final pass while `t1` has a publish running
 - **WHEN** the publish is still running and `t1`'s owner asks for another publish
 - **THEN** the switch waits for the running publish to end, the new publish waits for the switch, and it runs at the new home
 
+#### Scenario: the final pass waits for the nightly window unless forced {#sandbox/FR-1583/S6}
+- **GIVEN** a move window of 02:00 to 05:00, and tenants `t1` and `t2` whose first copy is recorded at 14:00
+- **WHEN** the operator moves `t1` without forcing and `t2` with `--now`
+- **THEN** `t1`'s sandboxes keep running and its final pass starts at 02:00 the next night, and `t2`'s final pass starts at once
+
 ### Requirement: `sandbox/FR-1584` — tenant data at a home is backed up off that home
 
 A gateway that is any tenant's home SHALL back up its workspaces and its
 object store's tenant buckets into the product's backup repository on the
 platform host, on the platform host's schedule, tagged with its host name.
-No tenant data SHALL have its only backup on the host that holds it.
+No tenant data SHALL have its only backup on the host that holds it. A
+workspace backup on any host SHALL leave out what can be rebuilt from the
+workspace's lock (its `_build`, its `deps` and each release slot's
+`_build`) and SHALL hold every other file, each slot's `_release`
+included.
 
 #### Scenario: the home's objects reach the platform's repository {#sandbox/FR-1584/S1}
 - **GIVEN** the backup units rendered for a gateway `acme-gw2` that homes tenants
 - **WHEN** the units are read
 - **THEN** a timer syncs each tenant bucket of `acme-gw2`'s store into the encrypted backup remote on the platform host, on the platform host's calendar, tagged `acme-gw2`
+
+#### Scenario: a workspace snapshot leaves out only rebuildable trees {#sandbox/FR-1584/S2}
+- **GIVEN** a workspace holding `lib/app.ex`, `lib/deps/notes.md`, `deps/`, `_build/`, `.slots/a/_build/` and `.slots/a/_release/`
+- **WHEN** the files snapshot runs over the tenants root
+- **THEN** the snapshot holds `lib/app.ex`, `lib/deps/notes.md` and `.slots/a/_release/`, and none of `deps/`, `_build/` or `.slots/a/_build/`
 
 ### Requirement: `sandbox/FR-1585` — a tenant whose home is down or full fails closed
 

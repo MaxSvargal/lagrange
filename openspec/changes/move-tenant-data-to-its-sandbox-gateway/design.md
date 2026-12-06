@@ -78,6 +78,10 @@ objects outside any tenant prefix (Axonn's and Reelsberry's own), the
 backup buckets, the restic repository and the escrow. Garage on 130 stays
 the products' store; it is not a layout node of a gateway's Garage.
 
+Decided (P1): studio uploads that a product stores under a tenant's prefix
+in its own assets bucket are tenant data and move with the tenant. Decided
+(P3): the tenants Postgres cluster stays on production.
+
 This supersedes the operator decision of 2026-12-03 in
 `keep-a-sandboxs-workspace-on-its-gateway` ("Garage moves whole by
 layout"): the owner's words of 2026-12-06 keep the products' Garage on
@@ -118,7 +122,8 @@ full home makes it wait (`sandbox/FR-343`), never spill. A tenant moves
 between gateways only by the operator's move (D6). With no eligible gateway,
 a new tenant is homed on the platform host's gateway, as today, so the
 person's first preview still starts, and the move's report lists the tenant
-as misplaced; the operator moves it when a gateway answers.
+as misplaced; the operator moves it when a gateway answers. Decided (P2):
+a person is never kept waiting for a gateway to exist.
 
 Rejected: keep a home per workspace and add one per tenant for objects.
 Two records can disagree, and a workspace on one gateway would read its
@@ -205,10 +210,22 @@ tenant for a few objects each.
 ### D6. The move of a tenant (`sandbox/FR-1583`)
 
 `mix lagrange.hosting.tenant.move TENANT --to GATEWAY`, the batch form
-`--from GATEWAY --to GATEWAY [--limit N]`, `--status`, and `--prune
-[--yes]`. It runs on the serving node through `mix host.eval`, as
+`--from GATEWAY --to GATEWAY [--limit N]`, `--now`, `--status`, and
+`--prune [--yes]`. It runs on the serving node through `mix host.eval`, as
 `workspace.move` does. Each step is a `Lagrange.Hosting.Beam.TenantMove`
-row update, so a stopped run resumes at the recorded step:
+row update, so a stopped run resumes at the recorded step.
+
+Steps 1 and 2 run at once. Steps 3 to 5, the only ones the tenant notices,
+run in the nightly low-traffic window by default (P5): the command sets
+`TenantMove.final_after` to the next start of the window
+(`config :lagrange_hosting, :move_window`, default 02:00 to 05:00 UTC, set
+from the products' traffic by task 7.1), and an Oban job,
+`Lagrange.Hosting.Beam.TenantMoveWorker`, runs that tenant's final pass at
+`final_after`. `--now` sets `final_after` to now. Within one window the
+final passes of a batch run one tenant at a time per gateway pair, largest
+first. A final pass that has not begun when the window ends waits for the
+next night; one that has begun runs to its end, because stopping it
+half-way would keep the tenant stopped longer.
 
 1. **planned**: measure the tenant's files and bytes on the source
    (workspace service `tree`) and its objects (S3 list of its prefix and
@@ -232,15 +249,20 @@ row update, so a stopped run resumes at the recorded step:
    both sides. Any difference: `abort_move`, step `failed` with the first
    differing path or key; the old home stands and both copies remain.
 5. **switched**: `TenantHome.finish_move` in the same transaction as the
-   step; `grace_until = now + 7 days`. Published applications that were
+   step; `grace_until = now + 3 days` (P4). Published applications that were
    running start at the new home. On the old host each workspace is renamed
    `<root>.moved-<date>` and made read-only (`chmod -R a-w`, owner root);
    the tenant's objects on the old store are no longer reached by any
    resolver, and the move removes the old store's grants for the tenant's
    key.
 6. **pruned**: `--prune --yes` deletes an old copy only when
-   `grace_until` has passed and the repository holds a snapshot of the new
-   home tagged after `switched_at` (D7). The prune of
+   `grace_until` has passed and a backup of the new home taken after
+   `switched_at` is verified (P4): the newest snapshot of the new home
+   tagged after `switched_at` lists every path of the move's verified
+   manifest except the rebuildable trees of D7 (`restic ls`), and
+   `rclone check --checksum` of the tenant's bucket against its backup
+   remote reports no difference. A failed check names the first missing
+   path or key, and the copy stays. The prune of
    `keep-a-sandboxs-workspace-on-its-gateway` (`workspace.prune`) refuses a
    `.moved-*` copy that a tenant move still keeps.
 
@@ -254,11 +276,21 @@ Today on 130: restic snapshots all of `/var/lib/<product>/tenants`
 (workspaces, both slots, `_build`, `deps`), pgBackRest the platform and
 tenants clusters, rclone the products' buckets.
 
+Rebuildable trees leave the workspace backup, on every host (P6).
+`product-files-snapshot` passes restic three excludes anchored at the
+tenants root: `<root>/*/workspaces/*/_build`, `<root>/*/workspaces/*/deps`
+and `<root>/*/workspaces/*/.slots/*/_build`. Sources, `.agent-home`,
+`.git` and each slot's `_release` stay in the snapshot, so a restored
+serving slot starts from its `_release` without a build, and a restored
+workspace's next start fetches and compiles from its `mix.lock`, as a fresh
+clone does. The anchors keep a person's own directory named `deps` or
+`_build` deeper in a project in the backup.
+
 After the moves:
 
 | data | host | backup | into |
 |---|---|---|---|
-| a homed tenant's workspaces | gateway | `product-files-snapshot` of its tenants root, tagged with the gateway (`sandbox/FR-1562`) | restic repository on 130's Garage, over the link |
+| a homed tenant's workspaces | gateway | `product-files-snapshot` of its tenants root without the rebuildable trees, tagged with the gateway (`sandbox/FR-1562`) | restic repository on 130's Garage, over the link |
 | a homed tenant's objects | gateway | `product-objects-sync` of each `<product>-t-*` bucket, on 130's calendar | the encrypted remote on 130's Garage, `objects-<gateway>` |
 | products' objects, backups, platform data | 130 | unchanged | unchanged |
 | tenants cluster | 130 | pgBackRest, unchanged | unchanged |
@@ -349,18 +381,26 @@ second home; the move's switch is the only writer of a tenant's
 ## Risks / Trade-offs
 
 - [130 stays near full until the first prunes] → largest tenant first;
-  the grace is 7 days; hourly `fstrim` returns a deleted copy's blocks
-  from the loop image to 130's disk.
+  the grace is 3 days and then waits only on the verified backup;
+  hourly `fstrim` returns a deleted copy's blocks from the loop image to
+  130's disk.
 - [A copy over the link writes full files, so slots on the gateway cost
   full copies until their next seed] → 408 GB free on `axonn-gw2` against
   32G; slots share blocks from their next publish.
 - [A gateway is one disk for its tenants between snapshots] → RAID1 on
-  `axonn-gw2`, hourly snapshots off the host, the old copy for 7 days.
+  `axonn-gw2`, hourly snapshots off the host, the old copy for 3 days
+  and until a backup of the new home is verified.
 - [The gateway's admin token on 130 can create keys on every tenant
   bucket] → link address only, escrow mode 0600, as the launch key.
 - [A tenant with a published application sees its site show the
-  unavailable or starting page during steps 3 to 5] → seconds to minutes
-  for a typical tenant; the window is in the move's report.
+  unavailable or starting page during steps 3 to 5] → only inside the
+  nightly window unless the operator forces `--now`; seconds to minutes
+  for a typical tenant; the stop is in the move's report.
+- [A restore no longer holds `_build` and `deps`] → a restored workspace
+  compiles on its next start, minutes instead of seconds; a serving slot
+  keeps its `_release` and serves at once. A package withdrawn from Hex
+  fails that compile; the person's published application still runs from
+  `_release`.
 
 ## Migration Plan
 
@@ -371,7 +411,8 @@ second home; the move's switch is the only writer of a tenant's
    an object read from the application, and a restore drill.
 4. Move the rest with `--from axonn-prod --to axonn-gw2`, largest first,
    checking the report between batches.
-5. Prune after 7 days; when 130 homes no tenant, shrink its tenants image
+5. Prune after 3 days once each new home's backup is verified; when 130
+   homes no tenant, shrink its tenants image
    (`lagrange_tenants_size_gb`) to a small fallback.
 
 Rollback: move a tenant back with the same command; until a prune, the old
@@ -445,8 +486,8 @@ it; `WorkspaceHomes.home/1` keeps its signature). New: `TenantHome`,
 
 ### Observability
 
-`tenant.move --status`: per tenant its step, bytes, files, objects and
-grace. Telemetry on each step and each failure. The disk alert on each
+`tenant.move --status`: per tenant its step, `final_after`, bytes, files,
+objects, grace and the prune's backup check. Telemetry on each step and each failure. The disk alert on each
 home's volume and store. The misplaced count in the report.
 
 ### Second and third step
@@ -456,10 +497,28 @@ free space. At 10x tenants a gateway fills, and the operator moves tenants
 to a new one with the same command. Dedupe of moved slots and per-tenant
 XFS project quotas are the next steps if space or fairness bites.
 
+## Product decisions
+
+Decided 2026-12-06 by the coordinator, on the owner's words, the product
+rule (tolerate and repair, never block a person) and common practice.
+None is open.
+
+| | decision | source | where |
+|---|---|---|---|
+| P1 | Studio uploads under a tenant's prefix are tenant data and move. | the owner: "all tenant data" | D1, `sandbox/FR-1582` |
+| P2 | With no eligible gateway, a new tenant starts on production, listed as misplaced, and moves later. | the product rule: a person is never blocked | D2, `sandbox/FR-1581/S3` |
+| P3 | The tenants Postgres cluster stays on production. | the owner scoped the move to tenant files and garage; the platform keeps its databases | D1, Non-Goals |
+| P4 | The old copy is pruned after 3 days, and only once a backup taken at the new home after the switch is verified. | 130 has 1.7G free, so 7 days is too long; the verified backup is the real guard | D6, `sandbox/FR-1583/S4` |
+| P5 | A move's final copy and switch run per tenant in a nightly low-traffic window by default; the operator can force it now. | the product rule: the unavailable page shows only inside that window | D6, `sandbox/FR-1583/S6` |
+| P6 | Backups leave out what can be rebuilt (`_build`, `deps`, each slot's `_build`) and keep `_release` and the sources; a restore rebuilds from the lock. | common practice: back up sources and artifacts that cannot be rebuilt | D7, `sandbox/FR-1584/S2` |
+
 ## Open Questions
 
 Measurements the change does not need before approval, taken by the
 operator before the rollout:
+
+- The products' low-traffic hours, from Caddy's access logs, to set
+  `:move_window`.
 
 - Which of the 36G in 130's Garage are tenant objects, products' objects
   and the backup repository (`garage bucket list`, `garage bucket info`).

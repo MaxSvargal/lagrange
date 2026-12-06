@@ -47,12 +47,16 @@ platform's own data, and slot copies stop costing full copies.
   sandboxes, under a key that reaches only that tenant's bucket. Production
   keeps the platform's and the products' own objects and the backups
   (`sandbox/FR-1582`).
-- A tenant moves whole with one operator command: copy, verify checksums
-  and counts, switch, keep the old copy read-only through a grace period,
-  then delete it. Each step is recorded per tenant and resumable
-  (`sandbox/FR-1583`).
+- A tenant moves whole with one operator command: copy while the tenant
+  works, then in the nightly low-traffic window (or at once when the
+  operator forces it) verify checksums and counts and switch; keep the old
+  copy read-only for 3 days and until a backup of the new home is
+  verified, then delete it. Each step is recorded per tenant and
+  resumable (`sandbox/FR-1583`).
 - Tenant data at a home is backed up into the repository on the platform
-  host, files and objects both, never only on the gateway that holds them
+  host, files and objects both, never only on the gateway that holds them.
+  Workspace backups leave out what can be rebuilt (`_build`, `deps`, each
+  slot's `_build`) and keep the sources and `_release`
   (`sandbox/FR-1584`).
 - A tenant whose home is down or full fails closed: no read of the old
   copy, no write to another host, the person sees waiting or unavailable,
@@ -73,15 +77,17 @@ platform's own data, and slot copies stop costing full copies.
 - Axonn's adoption (inventory, converge, the move of its tenants). That is
   a follow-up Axonn task.
 
-Assumptions, within the clarification budget:
+Assumption, within the clarification budget: one sandbox gateway takes
+homes at first (`axonn-gw2`, 199.68.197.115); more are added by marking
+them eligible.
 
-1. "Tenant data" is every workspace of a tenant and every object under a
-   tenant's prefix or in a bucket a tenant's application owns. Objects
-   outside any tenant prefix, and the backup buckets, are the products'.
-2. One sandbox gateway takes homes at first (`axonn-gw2`,
-   199.68.197.115); more are added by marking them eligible.
-3. The grace period is 7 days, the same as the workspace prune of
-   `keep-a-sandboxs-workspace-on-its-gateway`.
+Product decisions of 2026-12-06 (design.md, Product decisions, P1 to P6):
+"tenant data" is every workspace of a tenant and every object under a
+tenant's prefix, studio uploads included, or in a bucket a tenant's
+application owns; a new tenant with no eligible gateway starts on
+production and moves later; the tenants Postgres cluster stays; the old
+copy goes after 3 days and a verified backup; the final pass runs in a
+nightly window; backups leave out rebuildable trees.
 
 ## Capabilities
 
