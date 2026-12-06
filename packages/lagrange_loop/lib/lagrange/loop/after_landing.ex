@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.AfterLanding do
   records the head. A command that fails, or runs past 600 s, opens one
   inbox item keyed `after-landing: COMMAND` naming the head and its last
   lines; the item closes when the command passes again. Nothing a command
-  does stops the other commands or the tick.
+  does stops the other commands or the tick. The watch starts them with
+  `start/3`, off the tick, one run per checkout at a time.
   """
   @moduledoc tier: :internal
 
@@ -40,6 +41,41 @@ defmodule Lagrange.Loop.AfterLanding do
         File.mkdir_p!(Path.dirname(marker))
         File.write!(marker, commit)
         :ran
+    end
+  end
+
+  @doc """
+  `run/3` in a process of its own, so the tick does not wait on the
+  commands: `:started`, or `:running` while the last one is still going.
+  """
+  @spec start(Path.t(), keyword(), String.t()) :: :started | :running | :current
+  def start(root, config, commit) do
+    name = {__MODULE__, root}
+
+    cond do
+      (config[:after_landing] || []) == [] ->
+        :current
+
+      :global.whereis_name(name) != :undefined ->
+        :running
+
+      true ->
+        {:ok, pid} =
+          Task.start(fn ->
+            receive do
+              :go -> run(root, config, commit)
+            end
+          end)
+
+        case :global.register_name(name, pid) do
+          :yes ->
+            send(pid, :go)
+            :started
+
+          :no ->
+            Process.exit(pid, :kill)
+            :running
+        end
     end
   end
 
