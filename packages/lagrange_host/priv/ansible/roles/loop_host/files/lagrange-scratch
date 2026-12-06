@@ -6,8 +6,9 @@
 #   lagrange-scratch [--age-minutes N] [--image-age DURATION]
 #
 # It removes the account's own /tmp/gl-* and /tmp/loop-base-* entries and ~/loops/_wt/* entries last changed more
-# than N minutes ago (default 1440), runs `mix lagrange.loop gc` in each checkout under ~/loops (the base-held
-# worktrees, the age rule and the attic refs of coding-loop/FR-352 and FR-353), and prunes the account's container
+# than N minutes ago (default 1440) and its /tmp/lagrange-mix.* entries (a killed mix shim's) older than 12 hours,
+# runs `mix lagrange.loop gc` in each checkout under ~/loops (the base-held worktrees, the age rule and the attic refs
+# of coding-loop/FR-352 and FR-353), and prunes the account's container
 # build cache and images older than DURATION (default 48h). Each path it could not remove is written to the journal
 # at warning level with its owner; the pass then exits 1, after every step ran, as it does for a gc that failed in a
 # Mix project. A checkout with no mix.exs is skipped with a notice (deployment/FR-583), and what gc keeps (parked
@@ -50,7 +51,7 @@ sweep() {
 }
 
 old_entries() {
-  find "$1" -mindepth 1 -maxdepth 1 -user "$me" -mmin "+$age" -name "$2" 2>/dev/null
+  find "$1" -mindepth 1 -maxdepth 1 -user "$me" -mmin "+${3:-$age}" -name "$2" 2>/dev/null
 }
 
 # Every path a live process of the account has as its cwd or an open file; an entry holding one is kept
@@ -72,6 +73,7 @@ kept() {
 for pattern in 'gl-*' 'loop-base-*'; do
   while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$tmp" "$pattern")
 done
+while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$tmp" 'lagrange-mix.*' 720)
 [ -d "$home/loops/_wt" ] && while IFS= read -r entry; do kept "$entry" || sweep "$entry"; done < <(old_entries "$home/loops/_wt" '*')
 
 for checkout in "$home"/loops/*/; do
