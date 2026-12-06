@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# coding-loop/FR-612: a commit that works on a change starts the product's
+# claim command. The logic is `mix gatehouse.githooks.hook post-commit`; this
+# hook starts it detached and exits 0, so a commit never waits on it.
+[ -z "${LAGRANGE_LOOP_RUN:-}" ] || exit 0
+[ -f mix.exs ] && [ -f .gatehouse.exs ] || exit 0
+grep -q 'claim:' .gatehouse.exs 2>/dev/null || exit 0
+
+log=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/gatehouse/claim.log
+mkdir -p "$(dirname "$log")" 2>/dev/null || exit 0
+(
+  unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY
+  unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS MIX_ENV
+  exec mix gatehouse.githooks.hook post-commit
+) >>"$log" 2>&1 </dev/null &
+exit 0
