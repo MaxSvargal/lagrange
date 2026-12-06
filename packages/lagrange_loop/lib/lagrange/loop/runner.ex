@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Runner do
 
   alias Lagrange.Loop.{
     Accounts,
+    ArchiveGate,
     Agent,
     AskStream,
     BaseRule,
@@ -621,6 +622,8 @@ defmodule Lagrange.Loop.Runner do
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
+      finish_steps: opts[:finish_steps],
+      base_pass: opts[:base_pass],
       worktrees: opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
       preformat: Keyword.get(opts, :preformat, []),
       refetch:
@@ -1067,7 +1070,9 @@ defmodule Lagrange.Loop.Runner do
       {%{} = st, _} ->
         case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
           [] ->
-            finish_change(st, change, done, &archive/3)
+            if base_pass?(st),
+              do: archive_run(st, change, done),
+              else: finish_change(st, change, done, &archive/3)
 
           reasons ->
             {st, outcome} =
@@ -1360,6 +1365,47 @@ defmodule Lagrange.Loop.Runner do
 
   # coding-loop/FR-1972: the grade starts no real agent turn; a rehearsal is a
   # person's `mix lagrange.loop rehearse`, outside the finish.
+  defp graded(%{archiving: change} = st, wt, change) do
+    findings = ArchiveGate.commands(wt, st.config[:archive_gate])
+
+    split =
+      ArchiveGate.split(
+        finish_steps(st, wt),
+        st.root,
+        Git.run!(st.root, ["rev-parse", "#{st.base}^{tree}"]),
+        Worktree.snapshot_tree(wt)
+      )
+
+    record(st, nil, change, "archive_gate", %{
+      "run" => split.run,
+      "reused" => split.reused,
+      "failing" => Enum.map(findings, & &1.step)
+    })
+
+    cond do
+      findings != [] ->
+        %{
+          passed: false,
+          gaming: false,
+          findings: findings,
+          failing: ["archive_gate"],
+          tree: Worktree.snapshot_tree(wt)
+        }
+
+      split.run != [] ->
+        graded(Map.delete(st, :archiving), wt, change)
+
+      true ->
+        %{
+          passed: true,
+          gaming: false,
+          findings: [],
+          failing: [],
+          tree: Worktree.snapshot_tree(wt)
+        }
+    end
+  end
+
   defp graded(st, wt, change) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
@@ -1373,6 +1419,38 @@ defmodule Lagrange.Loop.Runner do
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
     check
   end
+
+  defp archive_run(st, change, done) do
+    {st, outcome} = archive(Map.put(st, :archiving, change), change, %{repairs: 0, rounds: 0})
+    st = Map.delete(st, :archiving)
+    if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+  end
+
+  defp base_pass?(st) do
+    commit = Git.run!(st.root, ["rev-parse", st.base])
+
+    case st do
+      %{base_pass: fun} when is_function(fun, 1) ->
+        fun.(commit)
+
+      _ ->
+        rows = Lagrange.Loop.Verdicts.read(Lagrange.Loop.Verdicts.path())
+
+        case Lagrange.Loop.Verdicts.latest(rows, commit, st.config[:finish_gate]) do
+          nil -> false
+          row -> Lagrange.Loop.Verdicts.passed?(row)
+        end
+    end
+  end
+
+  defp finish_steps(%{finish_steps: fun}, wt) when is_function(fun, 1), do: fun.(wt)
+
+  defp finish_steps(st, wt),
+    do:
+      Gatehouse.Gates.steps(
+        String.to_existing_atom(st.config[:finish_gate]),
+        Gatehouse.Config.read(wt)
+      )
 
   # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
   defp unpushed(st, change, m, base) do

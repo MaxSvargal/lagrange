@@ -24,7 +24,9 @@
 
 ## 3. The archive run
 
-- [ ] 3.1 Write `coding-loop/FR-269/S6` and `S7` first in `packages/lagrange_loop/test/lagrange/loop/finish_archive_cheap_test.exs` with a fixture `finish_gate` whose steps declare `reads:` keys; red while the runner runs the whole `finish_gate` on an archive. Then add the `archive_gate` (default `openspec validate --strict` and `mix gatehouse.openspec.check`) and reuse the base's pass for each `finish_gate` step whose key the archive diff leaves unchanged (design.md, Decision 5). Oracle: a runner that skips every code step fails S7; one that runs them all fails S6. {after: none} {tokens: 45000}
+- [x] 3.1 Write `coding-loop/FR-269/S6` and `S7` first in `packages/lagrange_loop/test/lagrange/loop/finish_archive_cheap_test.exs` with a fixture `finish_gate` whose steps declare `reads:` keys; red while the runner runs the whole `finish_gate` on an archive. Then add the `archive_gate` (default `openspec validate --strict` and `mix gatehouse.openspec.check`) and reuse the base's pass for each `finish_gate` step whose key the archive diff leaves unchanged (design.md, Decision 5). Oracle: a runner that skips every code step fails S7; one that runs them all fails S6. {after: none} {tokens: 45000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/archive_gate.ex -- every step counted as reused, and then none did (every step reruns)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/finish_archive_cheap_test.exs -- an archive that changes a file a code step reads runs that step (S7); an archive that touches only specs runs no code step (S6)
 - [ ] 3.2 Update `coding-loop/FR-269/S1` to `S3` in `finish_arrived_test.exs` and `S4`, `S5` in `watch_finished_test.exs` to the archive run: the watch starts an archive run, not a code loop, with no coder slot and at most one per repository. Oracle: a watch that starts a code loop for a finished change fails S4. {after: 3.1} {tokens: 35000}
 
 ## 4. Superseded loops

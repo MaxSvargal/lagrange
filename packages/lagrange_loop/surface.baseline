@@ -15,6 +15,7 @@ dead Lagrange.Loop.Reviewer.schema/0
 dead Lagrange.Loop.Seat.causes/0
 dead Lagrange.Loop.Slot.keys/1
 dead Lagrange.Loop.Steer.subjects/0
+dead Lagrange.Loop.Strategist.record/6
 dead Lagrange.Loop.TurnWaits.rules/0
 dead Lagrange.Loop.Waste.limits/0
 dead Lagrange.Loop.Worktree.commit_paths/3
@@ -39,7 +40,6 @@ test-only Lagrange.Loop.Steward.ChainWaiter.feed/1
 test-only Lagrange.Loop.Steward.ChainWaiter.join/3
 test-only Lagrange.Loop.Steward.ChainWaiter.open/3
 test-only Lagrange.Loop.Steward.Digest.entries/2
-test-only Lagrange.Loop.Verdicts.latest/3
 env lib/lagrange/loop/ask_stream.ex 1
 env lib/lagrange/loop/gc.ex 2
 env lib/lagrange/loop/pool_files.ex 1
