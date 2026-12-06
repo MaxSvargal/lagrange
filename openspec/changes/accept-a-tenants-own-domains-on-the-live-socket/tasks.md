@@ -18,7 +18,9 @@
 - [x] 3.2 Make the endpoint rows write the `check_origin` MFA when `LAGRANGE_DOMAINS` is set and the endpoint sets none, adding the case to `test/lagrange/product/domains_row_test.exs`. Verify: the same kernel test. Oracle: `platform/FR-334/S3` passes, and a product with no `check_origin` gets the MFA. {tokens: 15000}
   Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/extension.ex -- listed_origin_check/3 stopped skipping an endpoint that sets its own check_origin
   Caught-by: packages/lagrange_web_kit/test/lagrange_web/extension_origin_test.exs -- "a product with no check_origin gets the listed-origin check and one with its own keeps it"
-- [ ] 3.3 Make `Lagrange.Hosting.Routing.Origin.valid?/1` accept listed domains, with `test/lagrange/hosting/routing/origin_listed_test.exs`. Verify: `cd packages/lagrange_hosting && mix test test/lagrange/hosting/routing/origin_listed_test.exs`. Oracle: `platform/FR-334/S4` passes, and the existing tests that refuse unregistered origins still pass. {tokens: 15000}
+- [x] 3.3 Make `Lagrange.Hosting.Routing.Origin.valid?/1` accept listed domains, with `test/lagrange/hosting/routing/origin_listed_test.exs`. Verify: `cd packages/lagrange_hosting && mix test test/lagrange/hosting/routing/origin_listed_test.exs`. Oracle: `platform/FR-334/S4` passes, and the existing tests that refuse unregistered origins still pass. {tokens: 15000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/routing/origin.ex -- listed?/1 stopped matching the listed domains
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/routing/origin_listed_test.exs -- "a listed domain is accepted and an unlisted origin is refused"
 
 ## 4. Gates
 
