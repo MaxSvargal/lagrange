@@ -121,6 +121,17 @@ defmodule LagrangeHost.LoopHostMixTest do
     #!/bin/sh
     echo "ssh: connect to host seat port 22: Connection refused" >&2
     exit 255
+    """,
+    "sizing-ssh" => ~S"""
+    #!/bin/bash
+    cat > "$STUB_LOG.in"
+    wc -c < "$STUB_LOG.in" >> "$STUB_LOG.sizes"
+    exec ssh "$@" < "$STUB_LOG.in"
+    """,
+    "hung-ssh" => ~S"""
+    #!/bin/sh
+    : > "$STUB_LOG.hung"
+    exec sleep 60
     """
   }
 
@@ -754,6 +765,80 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     assert File.read!(record) ==
              ~s({"gate":"precommit","status":"passed","tree":"#{tree}","host":"gate@seat"}\n)
+  end
+
+  test "a branch 1600 commits past main sends under 5 MB on its second run", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    stream =
+      for n <- 1..1600, into: "" do
+        blob = :crypto.strong_rand_bytes(4096)
+
+        "commit refs/heads/stand\ncommitter t <t@localhost> #{n} +0000\ndata 1\nx\n" <>
+          if(n == 1, do: "from refs/heads/main\n", else: "") <>
+          "M 100644 inline big/#{n}\ndata #{byte_size(blob)}\n" <> blob <> "\n"
+      end
+
+    path = Path.join(dir, "stand.fi")
+    File.write!(path, stream)
+    {_, 0} = System.cmd("sh", ["-c", "git -C '#{work}' fast-import --quiet < '#{path}'"])
+    git(dir, ["-C", work, "checkout", "-q", "stand"])
+    env = [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/sizing-ssh")}]
+
+    for _ <- 1..2, do: {_, 3} = mix(dir, ["test"], env)
+
+    [first, second] =
+      Path.join(dir, "stub.log.sizes")
+      |> File.read!()
+      |> String.split()
+      |> Enum.map(&String.to_integer/1)
+
+    assert first > 5_000_000
+    assert second < 5_000_000
+    assert [_, _] = Regex.scan(~r/seat mix test in clone/, log(dir))
+  end
+
+  test "a seat that lacks the newest base gets the bundle over the merge base with main, once", %{
+    tmp_dir: dir,
+    work: work
+  } do
+    git(dir, ["-C", work, "checkout", "-q", "-b", "side"])
+    git(dir, ["-C", work, "commit", "-q", "-m", "only here"])
+    git(dir, ["-C", work, "checkout", "-q", "-b", "feature"])
+    git(dir, ["-C", work, "branch", "-q", "--set-upstream-to=side"])
+
+    {out, 3} = mix(dir, ["test"])
+
+    assert out =~ "does not hold"
+    assert [_] = Regex.scan(~r/the seat lacks the base [0-9a-f]+; the run sends its bundle over/, out)
+    assert log(dir) =~ "seat mix test in clone"
+  end
+
+  test "a run killed while it waits on its seat leaves no temporary directory", %{tmp_dir: dir} do
+    tmp = Path.join(dir, "tmp")
+    File.mkdir_p!(tmp)
+    pidfile = Path.join(dir, "shim.pid")
+    env = mix_env(dir, [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/hung-ssh")}, {"TMPDIR", tmp}])
+
+    run =
+      Task.async(fn ->
+        System.cmd("bash", ["-c", "bash \"$0\" test & echo $! > #{pidfile}; wait $!", @shim],
+          cd: Path.join(dir, "work"),
+          env: env,
+          stderr_to_stdout: true
+        )
+      end)
+
+    hung = Path.join(dir, "stub.log.hung")
+    assert Enum.any?(1..200, fn _ -> File.exists?(hung) or Process.sleep(50) == :never end)
+    assert [_] = File.ls!(tmp)
+
+    {_, 0} = System.cmd("kill", ["-TERM", String.trim(File.read!(pidfile))])
+    {out, status} = Task.await(run, 10_000)
+
+    assert status == 143, out
+    assert File.ls!(tmp) == []
   end
 
   defp render(src, dest, vars) do

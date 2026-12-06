@@ -6,8 +6,10 @@
 #
 #   First on the PATH of every account of the loop host. Each mix command runs on a lane-gate seat of the check host
 #   named first in LAGRANGE_MIX_HOST, through `lagrange-lane-gate REPO mix:SPEC` (deployment/FR-1677), in the seat's
-#   warm build: the work tree goes as one bundle over its merge base with main (HEAD, then the index as a commit, then
-#   the work tree as a commit, `_build` and `deps` never), the output streams back on stderr and the command's exit is
+#   warm build: the work tree goes as one bundle (HEAD, then the index as a commit, then the work tree as a commit,
+#   `_build` and `deps` never) over the newest of HEAD's merge bases with main, with HEAD's upstream and with the last
+#   commit a seat took from this checkout (refs/worktree/lagrange-mix/accepted); a seat that lacks that base gets the
+#   bundle over the merge base with main, once. The output streams back on stderr and the command's exit is
 #   this one's. Back come only the files the command changed, the run's `.gatehouse/` record of reds among them
 #   though git ignores it (testing/FR-1833), applied to the work tree, the index the command left
 #   and, when it committed, HEAD moved to its commit here. The verdict rows the command recorded on the seat (the gate
@@ -225,7 +227,16 @@ cleanup() {
   [ -z "$tmp" ] || rm -rf "$tmp"
   tmp=""
 }
+# A killed run ends its seat's ssh first, so nothing still writes into or reads from its temporary directory.
+stop() {
+  [ -z "$tmp" ] || [ ! -s "$tmp/ssh.pid" ] || kill "$(cat "$tmp/ssh.pid")" 2> /dev/null
+  wait
+  exit "$1"
+}
 trap cleanup EXIT
+trap 'stop 129' HUP
+trap 'stop 130' INT
+trap 'stop 143' TERM
 
 task=""
 for a in ${args[@]+"${args[@]}"}; do
@@ -283,12 +294,18 @@ fi
 wc_tree="$(GIT_INDEX_FILE="$tmp/index" git write-tree)"
 wc="$("${snap[@]}" git commit-tree -p "$ic" -m "lagrange-mix: work tree" "$wc_tree")"
 
-base=""
+main_base=""
 for r in refs/remotes/origin/main refs/heads/main refs/remotes/origin/HEAD; do
   git rev-parse -q --verify "$r^{commit}" > /dev/null || continue
-  base="$(git merge-base "$head" "$r")" && break
+  main_base="$(git merge-base "$head" "$r")" && break
 done
-[ -n "$base" ] || base="$head"
+[ -n "$main_base" ] || main_base="$head"
+accepted=refs/worktree/lagrange-mix/accepted
+base="$main_base"
+for r in '@{upstream}' "$accepted"; do
+  c="$(git merge-base "$head" "$r" 2> /dev/null)" || continue
+  [ "$(git rev-list --count "$c..$head")" -ge "$(git rev-list --count "$base..$head")" ] || base="$c"
+done
 
 # SPEC: NUL-ended records, c:DIR (the command's directory in the tree), h:HEAD, a:ARG, e:NAME=VALUE, b:build and
 # d:deps; a path in the tree is sent as @/PATH. Base64 with - and _ for + and /.
@@ -321,12 +338,15 @@ spec_of() {
 }
 
 ref="refs/lagrange-mix/run-$$-$RANDOM"
-refs+=("$ref")
-git update-ref "$ref" "$wc"
-git bundle create -q "$tmp/in.bundle" "$ref" --not "$base" 2> "$tmp/bundle.err" ||
-  fallback "no bundle of $top: $(head -c 200 "$tmp/bundle.err")"
-git update-ref -d "$ref"
-refs=()
+bundle() {
+  refs+=("$ref")
+  git update-ref "$ref" "$wc"
+  git bundle create -q "$tmp/in.bundle" "$ref" --not "$base" 2> "$tmp/bundle.err" ||
+    fallback "no bundle of $top: $(head -c 200 "$tmp/bundle.err")"
+  git update-ref -d "$ref"
+  refs=()
+}
+bundle
 sent="$ref" where="$host" cold=""
 
 # The mix.lock files of tree-ish $2 in the checkout $1, one "BLOB PATH" line each.
@@ -377,11 +397,26 @@ remote() {
     for i in "${!hosts[@]}"; do
       h="${hosts[$i]}" flag=()
       [ "$i" = 0 ] || flag=(--fallback)
-      : > "$tmp/out.tar"
-      { "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$h" lagrange-lane-gate "$repo" "mix:$spec" "--class=$class" \
-        ${urgent:+"$urgent"} ${flag[@]+"${flag[@]}"} < "$tmp/in.bundle" 2>&1 1>&3 3>&- | tee "$tmp/err" >&2; } 3> "$tmp/out.tar"
-      code=${PIPESTATUS[0]}
+      while :; do
+        : > "$tmp/out.tar"
+        rm -f "$tmp/ssh.pid" "$tmp/ssh.exit"
+        { {
+          "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$h" lagrange-lane-gate "$repo" "mix:$spec" "--class=$class" \
+            ${urgent:+"$urgent"} ${flag[@]+"${flag[@]}"} < "$tmp/in.bundle" 2>&1 1>&3 3>&- &
+          echo $! > "$tmp/ssh.pid"
+          wait $!
+          echo $? > "$tmp/ssh.exit"
+        } | tee "$tmp/err" >&2; } 3> "$tmp/out.tar" &
+        wait $!
+        code="$(cat "$tmp/ssh.exit" 2> /dev/null || echo 1)"
+        ! grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" || break
+        [ "$base" != "$main_base" ] && grep -q "does not hold .*the bundle's base\|lacks these prerequisite" "$tmp/err" || break
+        say "the seat lacks the base $base; the run sends its bundle over the merge base with main"
+        base="$main_base"
+        bundle
+      done
       if grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err"; then
+        git update-ref "$accepted" "$wc"
         where="$h"
         [ "$i" = 0 ] || fell "$h" "$pwhy"
         break 2
