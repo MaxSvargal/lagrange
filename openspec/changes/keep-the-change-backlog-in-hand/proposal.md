@@ -17,7 +17,7 @@ One mechanism: a daily backlog pass of the steward, with three outputs.
 
 ## Non-Goals
 
-- Any cap or refusal of new drafts. Owner 2026-12-06: «Не нужно, не блокируй лишний раз!»
+- Any cap or refusal of new drafts. Owner 2026-12-06: "No need; do not block more than necessary."
 - Merging or closing duplicates by rule; the report names them, a person or a lane folds them.
 - Archiving a change with open tasks.
 
