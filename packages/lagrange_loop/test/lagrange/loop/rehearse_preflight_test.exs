@@ -122,7 +122,7 @@ defmodule Lagrange.Loop.RehearsePreflightTest do
       path = Path.join(dir, "auth-claude")
       File.write!(path, "#!/bin/sh\n" <> body)
       File.chmod!(path, 0o755)
-      Lagrange.Loop.Agent.Cli.auth_status(executable: path)
+      Lagrange.Loop.Agent.Cli.auth_status(executable: path, egress: false)
     end
 
     test "reads loggedIn from auth status --json", %{dir: dir} do
