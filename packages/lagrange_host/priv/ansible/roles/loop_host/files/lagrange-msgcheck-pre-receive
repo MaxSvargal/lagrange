@@ -18,6 +18,7 @@ target="${GIT_DIR:-.}/lagrange-forward-target"
 armed="${GIT_DIR:-.}/lagrange-forward-armed"
 if [ -e "$target" ]; then
   from=""
+  opt=""
   i=0
   while [ "$i" -lt "${GIT_PUSH_OPTION_COUNT:-0}" ]; do
     eval "opt=\${GIT_PUSH_OPTION_$i}"
