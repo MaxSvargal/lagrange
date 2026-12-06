@@ -85,10 +85,16 @@ defmodule Gatehouse.Gates do
       warns: Keyword.get(opts, :warns),
       steps: steps,
       ready_at: %{},
-      red: nil
+      red: nil,
+      gate: to_string(Keyword.get(opts, :gate, "gate")),
+      cwd: File.cwd!(),
+      heartbeat_ms: Gatehouse.Heartbeat.interval_ms(opts),
+      heartbeat: Keyword.get(opts, :heartbeat, &IO.puts/1),
+      out: stamped(),
+      started: System.monotonic_time(:millisecond)
     }
 
-    started = System.monotonic_time(:millisecond)
+    started = ctx.started
 
     SourceCache.memoized(fn memo ->
       ctx = Map.put(ctx, :memo, memo)
@@ -214,6 +220,10 @@ defmodule Gatehouse.Gates do
           {ref, %Result{} = result} when is_map_key(running, ref) ->
             Process.demonitor(ref, [:flush])
             land(result, pending, Map.delete(running, ref), done, ctx)
+        after
+          ctx.heartbeat_ms ->
+            heartbeat(running, ctx)
+            schedule(pending, running, done, ctx)
         end
 
       pending == [] ->
@@ -222,6 +232,49 @@ defmodule Gatehouse.Gates do
       true ->
         raise ArgumentError,
               "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
+    end
+  end
+
+  # testing/FR-1400: the VM's working directory is the gate's root as each step lands.
+  defp moved(result, ctx) do
+    case File.cwd!() do
+      cwd when cwd == ctx.cwd ->
+        result
+
+      cwd ->
+        File.cd!(ctx.cwd)
+
+        text =
+          "moved the VM's working directory to #{cwd}; the step that landed is the likely mover, not a proven one"
+
+        message = if result.message, do: result.message <> "\n" <> text, else: text
+        %{result | status: :failed, message: message}
+    end
+  end
+
+  defp stamped do
+    atomics = :atomics.new(1, [])
+    stamp(atomics)
+    atomics
+  end
+
+  defp stamp(atomics), do: :atomics.put(atomics, 1, System.monotonic_time(:millisecond))
+
+  defp since(atomics, now), do: now - :atomics.get(atomics, 1)
+
+  # testing/FR-1399: one line when nothing was printed for a heartbeat.
+  defp heartbeat(running, ctx) do
+    now = System.monotonic_time(:millisecond)
+
+    if since(ctx.out, now) >= ctx.heartbeat_ms do
+      waiting =
+        for {_ref, run} <- running do
+          seen = if :atomics.get(run.last, 1) != 0, do: since(run.last, now)
+          {run.step.name, now - run.started, seen}
+        end
+
+      ctx.heartbeat.(Gatehouse.Heartbeat.line(ctx.gate, now - ctx.started, waiting))
+      stamp(ctx.out)
     end
   end
 
@@ -299,11 +352,13 @@ defmodule Gatehouse.Gates do
     result = Gatehouse.Warns.judge(result, ctx.warns)
     Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
+    stamp(ctx.out)
     Map.put(done, result.step.name, result)
   end
 
   defp land(result, pending, running, done, ctx) do
-    done = finish(result, done, ctx)
+    done = finish(moved(result, ctx), done, ctx)
+
     result = Map.fetch!(done, result.step.name)
     {running, done, ctx} = cheap_red(result, running, done, ctx)
     schedule(pending, running, done, ctx)
@@ -359,7 +414,8 @@ defmodule Gatehouse.Gates do
   # nothing else; the task links it, so it ends with the task.
   defp start(step, ctx) do
     target = Process.group_leader()
-    lines = spawn(fn -> prefix_lines(target, "[#{step.name}] ", "") end)
+    last = :atomics.new(1, [])
+    lines = spawn(fn -> prefix_lines(target, "[#{step.name}] ", "", [last, ctx.out]) end)
 
     task =
       Task.async(fn ->
@@ -379,22 +435,41 @@ defmodule Gatehouse.Gates do
         end
       end)
 
-    {task.ref, %{step: step, task: task, lines: lines}}
+    {task.ref,
+     %{
+       step: step,
+       task: task,
+       lines: lines,
+       last: last,
+       started: System.monotonic_time(:millisecond)
+     }}
   end
 
-  defp prefix_lines(target, prefix, partial) do
+  defp prefix_lines(target, prefix, partial, stamps) do
     receive do
       {:io_request, from, reply_as, {:put_chars, encoding, chars}} ->
         send(from, {:io_reply, reply_as, :ok})
-        prefix_lines(target, prefix, put_lines(target, prefix, partial, chars, encoding))
+
+        prefix_lines(
+          target,
+          prefix,
+          put_lines(target, prefix, partial, chars, encoding, stamps),
+          stamps
+        )
 
       {:io_request, from, reply_as, {:put_chars, encoding, m, f, a}} ->
         send(from, {:io_reply, reply_as, :ok})
-        prefix_lines(target, prefix, put_lines(target, prefix, partial, apply(m, f, a), encoding))
+
+        prefix_lines(
+          target,
+          prefix,
+          put_lines(target, prefix, partial, apply(m, f, a), encoding, stamps),
+          stamps
+        )
 
       {:io_request, _from, _reply_as, _request} = request ->
         send(target, request)
-        prefix_lines(target, prefix, partial)
+        prefix_lines(target, prefix, partial, stamps)
 
       {:flush, from} ->
         if partial != "", do: IO.write(target, [prefix, partial, "\n"])
@@ -402,7 +477,7 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp put_lines(target, prefix, partial, chars, encoding) do
+  defp put_lines(target, prefix, partial, chars, encoding, stamps) do
     text =
       case :unicode.characters_to_binary(chars, encoding) do
         text when is_binary(text) -> text
@@ -410,7 +485,12 @@ defmodule Gatehouse.Gates do
       end
 
     {lines, [rest]} = (partial <> text) |> String.split("\n") |> Enum.split(-1)
-    if lines != [], do: IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+
+    if lines != [] do
+      IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+      Enum.each(stamps, &stamp/1)
+    end
+
     rest
   end
 

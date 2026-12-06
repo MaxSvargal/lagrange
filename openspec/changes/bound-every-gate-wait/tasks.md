@@ -19,12 +19,18 @@
 - [x] 2.2 Open `Gatehouse.HeavyRun.Remote.stream/4` and `lane_gate/4` through `Gatehouse.Child.open/3`, add the `ServerAlive` options to `@ssh`, and give `Gatehouse.GateSlot.Offload.listen/4` the quiet bound and the same options; oracle: `testing/FR-1398/S2` in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`
   Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- lane_gate/4 returned {:ok, 0, out} for every ended child instead of its status
   Caught-by: packages/gatehouse/test/gatehouse/remote_stream_hang_test.exs -- a seat whose gate prints its seat line and then nothing ends with the hung line
-- [ ] 2.3 Give `Gatehouse.Gates`' step wait, `Overload.pick/2` and the rerun the heartbeat of design D5 with a `:heartbeat_ms` override; oracle: `testing/FR-1399/S1` in `packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs`
+- [x] 2.3 Give `Gatehouse.Gates`' step wait, `Overload.pick/2` and the rerun the heartbeat of design D5 with a `:heartbeat_ms` override; oracle: `testing/FR-1399/S1` in `packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- heartbeat/2 printed on every interval whether or not the gate had printed
+  Caught-by: packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs -- a step that prints inside every interval gets none
 
 ## 3. The working directory and the dependents
 
-- [ ] 3.1 Pass the root into the offload's `tree`, `base` and `bundle` and drop `File.cd!` from `Gatehouse.HeavyRun.Remote.run/2` (design D6); oracle: `testing/FR-1400/S1` in `packages/gatehouse/test/gatehouse/gates_working_directory_test.exs`
-- [ ] 3.2 Run a recursive Mix task step of an umbrella as a child process, and check, restore and report the working directory as each step lands (design D6); oracle: `testing/FR-1400/S2`
+- [x] 3.1 Pass the root into the offload's `tree`, `base` and `bundle` and drop `File.cd!` from `Gatehouse.HeavyRun.Remote.run/2` (design D6); oracle: `testing/FR-1400/S1` in `packages/gatehouse/test/gatehouse/gates_working_directory_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/heavy_run/remote.ex -- run/2 changed the VM's directory to the ticket's root and left it there
+  Caught-by: packages/gatehouse/test/gatehouse/gates_working_directory_test.exs -- a remote run of another checkout leaves the working directory and a relative read alone
+- [x] 3.2 Run a recursive Mix task step of an umbrella as a child process, and check, restore and report the working directory as each step lands (design D6); oracle: `testing/FR-1400/S2`
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- moved/2 returned the result without restoring or failing the step
+  Caught-by: packages/gatehouse/test/gatehouse/gates_working_directory_test.exs -- a step that moves the directory is named and the steps after it start in the root
 - [x] 3.3 Run the steps a green overload rerun blocked, with no other red blocker, before the verdict (design D7); oracle: `testing/FR-1401/S1` and `S2` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
   Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- held_back/3 used Enum.any? over blocked_by instead of Enum.all?
   Caught-by: packages/gatehouse/test/gatehouse/gates_overload_test.exs -- a step another red blocks too stays blocked by that red alone
