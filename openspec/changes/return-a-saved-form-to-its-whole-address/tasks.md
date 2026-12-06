@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-239` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate return-a-saved-form-to-its-whole-address --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix gatehouse.openspec.id_next platform --peek` and confirm `platform/FR-239` is still this change's, renumbering spec, contract and tasks if another change took it. Then run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate return-a-saved-form-to-its-whole-address --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
