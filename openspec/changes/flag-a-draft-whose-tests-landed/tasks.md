@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, the `lagrange_loop` suite, `mix gatehouse.openspec.check` and `openspec validate flag-a-draft-whose-tests-landed --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000}
+- [x] 2.1 Run `mix precommit`, the `lagrange_loop` suite, `mix gatehouse.openspec.check` and `openspec validate flag-a-draft-whose-tests-landed --strict`; each exits 0. {no-behavior: gate runs} {tokens: 8000}
