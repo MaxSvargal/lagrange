@@ -12,7 +12,9 @@
 
 ## 3. The socket accepts them
 
-- [ ] 3.1 Add `LagrangeWebKit.Origin.listed?/2` with `test/lagrange_web_kit/origin_listed_test.exs`, driving `Phoenix.Socket.Transport.check_origin/5`. Verify: `cd packages/lagrange_web_kit && mix test test/lagrange_web_kit/origin_listed_test.exs test/lagrange_web_kit/origin_test.exs`. Oracle: `platform/FR-334/S1` and `S2` pass; with `listed?/2` returning `true` for any origin, S2 fails. {tokens: 25000}
+- [x] 3.1 Add `LagrangeWebKit.Origin.listed?/2` with `test/lagrange_web_kit/origin_listed_test.exs`, driving `Phoenix.Socket.Transport.check_origin/5`. Verify: `cd packages/lagrange_web_kit && mix test test/lagrange_web_kit/origin_listed_test.exs test/lagrange_web_kit/origin_test.exs`. Oracle: `platform/FR-334/S1` and `S2` pass; with `listed?/2` returning `true` for any origin, S2 fails. {tokens: 25000}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web_kit/origin.ex -- listed?/2 returned `true` for every origin
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web_kit/origin_listed_test.exs -- "an unlisted host, an http origin, an unlisted subdomain and a hostless origin are refused"
 - [ ] 3.2 Make the endpoint rows write the `check_origin` MFA when `LAGRANGE_DOMAINS` is set and the endpoint sets none, adding the case to `test/lagrange/product/domains_row_test.exs`. Verify: the same kernel test. Oracle: `platform/FR-334/S3` passes, and a product with no `check_origin` gets the MFA. {tokens: 15000}
 - [ ] 3.3 Make `Lagrange.Hosting.Routing.Origin.valid?/1` accept listed domains, with `test/lagrange/hosting/routing/origin_listed_test.exs`. Verify: `cd packages/lagrange_hosting && mix test test/lagrange/hosting/routing/origin_listed_test.exs`. Oracle: `platform/FR-334/S4` passes, and the existing tests that refuse unregistered origins still pass. {tokens: 15000}
 
