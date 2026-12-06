@@ -89,4 +89,80 @@ defmodule Ops.Gates.DepsOwnTest do
 
     assert Gatehouse.DepsOwn.findings(root) == []
   end
+
+  defp git!(dir, args) do
+    {_, 0} =
+      System.cmd("git", ["-c", "user.name=t", "-c", "user.email=t@t"] ++ args,
+        cd: dir,
+        stderr_to_stdout: true
+      )
+  end
+
+  defp worktree_pair(tmp) do
+    main = Path.join(tmp, "main")
+    wt = Path.join(tmp, "wt")
+    File.mkdir_p!(main)
+    git!(main, ["init", "-q", "-b", "main"])
+    File.write!(Path.join(main, "f"), "x")
+    git!(main, ["add", "-A"])
+    git!(main, ["commit", "-q", "-m", "base"])
+    git!(main, ["worktree", "add", "-q", "--detach", wt])
+    File.mkdir_p!(Path.join(main, "deps"))
+    {main, wt}
+  end
+
+  @tag subject: "testing/FR-1024/S1"
+  test "a shadow whose deps links to a sibling worktree's cloned deps passes", %{tmp_dir: tmp} do
+    {main, wt} = worktree_pair(tmp)
+    lock(wt, "3.14.3")
+    hex(wt, "ecto", "3.14.3")
+    shadow = Path.join(tmp, "shadow")
+    git!(main, ["worktree", "add", "-q", "--detach", shadow])
+    lock(shadow, "3.14.3")
+    File.ln_s!(Path.join(wt, "deps"), Path.join(shadow, "deps"))
+
+    assert Gatehouse.DepsOwn.findings(shadow, shadow: true) == []
+  end
+
+  @tag subject: "testing/FR-1024/S1"
+  test "a shadow whose deps links to a cloned deps at another version fails", %{tmp_dir: tmp} do
+    {main, wt} = worktree_pair(tmp)
+    lock(wt, "3.14.3")
+    hex(wt, "ecto", "3.13.0")
+    shadow = Path.join(tmp, "shadow")
+    git!(main, ["worktree", "add", "-q", "--detach", shadow])
+    lock(shadow, "3.14.3")
+    File.ln_s!(Path.join(wt, "deps"), Path.join(shadow, "deps"))
+
+    assert [finding] = Gatehouse.DepsOwn.findings(shadow, shadow: true)
+    assert finding =~ "ecto" and finding =~ "mix deps.get"
+  end
+
+  @tag subject: "testing/FR-1024/S1"
+  test "a shadow whose deps links outside the repository's worktrees fails", %{tmp_dir: tmp} do
+    {main, _wt} = worktree_pair(tmp)
+    foreign = Path.join(tmp, "foreign")
+    hex(foreign, "ecto", "3.14.3")
+    shadow = Path.join(tmp, "shadow")
+    git!(main, ["worktree", "add", "-q", "--detach", shadow])
+    lock(shadow, "3.14.3")
+    File.ln_s!(Path.join(foreign, "deps"), Path.join(shadow, "deps"))
+
+    assert [finding] = Gatehouse.DepsOwn.findings(shadow, shadow: true)
+    assert finding =~ "link to"
+  end
+
+  @tag subject: "testing/FR-1024/S1"
+  test "a shadow whose deps links to a worktree deps that is itself a link fails", %{tmp_dir: tmp} do
+    {main, wt} = worktree_pair(tmp)
+    foreign = Path.join(tmp, "foreign")
+    hex(foreign, "ecto", "3.14.3")
+    File.ln_s!(Path.join(foreign, "deps"), Path.join(wt, "deps"))
+    shadow = Path.join(tmp, "shadow")
+    git!(main, ["worktree", "add", "-q", "--detach", shadow])
+    lock(shadow, "3.14.3")
+    File.ln_s!(Path.join(wt, "deps"), Path.join(shadow, "deps"))
+
+    assert [_] = Gatehouse.DepsOwn.findings(shadow, shadow: true)
+  end
 end

@@ -66,6 +66,22 @@ defmodule LagrangeWebKit.Origin do
     normalize(origin) == normalize(URI.parse(endpoint.url()))
   end
 
+  @doc """
+  True when `origin` is `endpoint`'s own, or an `https` origin on port 443
+  whose host is in `:lagrange_web_kit, :domains`. A `check_origin` MFA as
+  `{LagrangeWebKit.Origin, :listed?, [endpoint]}`.
+  """
+  @spec listed?(URI.t(), module()) :: boolean()
+  def listed?(%URI{} = origin, endpoint) do
+    same_origin?(origin, endpoint) or listed_domain?(origin)
+  end
+
+  defp listed_domain?(%URI{scheme: "https", host: host, port: 443}) when is_binary(host) do
+    String.downcase(host) in Lagrange.Config.get_env(:lagrange_web_kit, :domains, [])
+  end
+
+  defp listed_domain?(_origin), do: false
+
   defp normalize(%URI{scheme: scheme, host: host, port: port}) when is_binary(scheme) do
     scheme = String.downcase(scheme)
     {scheme, host && String.downcase(host), port || URI.default_port(scheme)}

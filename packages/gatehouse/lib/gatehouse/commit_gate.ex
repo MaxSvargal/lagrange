@@ -306,12 +306,15 @@ defmodule Gatehouse.CommitGate do
     build = Path.join(root, "_build")
 
     if File.dir?(build) do
-      Enum.find_value([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
-        match?(
-          {_, 0},
-          System.cmd("cp", flags ++ [build, Path.join(dir, "_build")], stderr_to_stdout: true)
-        )
-      end)
+      Enum.find_value(
+        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
+        fn flags ->
+          match?(
+            {_, 0},
+            System.cmd("cp", flags ++ [build, Path.join(dir, "_build")], stderr_to_stdout: true)
+          )
+        end
+      )
     end
   end
 

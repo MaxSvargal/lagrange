@@ -780,7 +780,9 @@ defmodule Gatehouse.GateSlot.Offload do
   @silent 255
   @started "lane-gate: seat "
   # A host that stops answering ends the call within a minute, and the host
-  # sees its session close (`testing/FR-1405`).
+  # sees its session close (`testing/FR-1405`); a stream that prints nothing
+  # ends at `heavy_run: [hang_minutes:]` (`testing/FR-1398`).
+  @default_quiet_minutes 30
   @ssh "-o BatchMode=yes -o ConnectTimeout=10 " <>
          "-o ServerAliveInterval=15 -o ServerAliveCountMax=4"
   @identity [
@@ -1155,13 +1157,13 @@ defmodule Gatehouse.GateSlot.Offload do
           ] ++ args
       ])
 
-    listen(port, nil, [], "")
+    listen(port, nil, [], "", quiet_ms())
   end
 
-  defp listen(port, tree, before, partial) do
+  defp listen(port, tree, before, partial, quiet) do
     receive do
       {^port, {:data, {:noeol, part}}} ->
-        listen(port, tree, before, partial <> part)
+        listen(port, tree, before, partial <> part, quiet)
 
       {^port, {:data, {:eol, part}}} ->
         line = partial <> part
@@ -1169,14 +1171,14 @@ defmodule Gatehouse.GateSlot.Offload do
         cond do
           tree != nil ->
             IO.puts(line)
-            listen(port, tree, before, "")
+            listen(port, tree, before, "", quiet)
 
           String.starts_with?(line, @started) ->
             IO.puts(line)
-            listen(port, started_tree(line), before, "")
+            listen(port, started_tree(line), before, "", quiet)
 
           true ->
-            listen(port, nil, [line | before], "")
+            listen(port, nil, [line | before], "", quiet)
         end
 
       {^port, {:exit_status, status}} when tree != nil ->
@@ -1184,7 +1186,30 @@ defmodule Gatehouse.GateSlot.Offload do
 
       {^port, {:exit_status, status}} ->
         {:refused, refusal(status, Enum.find(before, &(String.trim(&1) != "")))}
+    after
+      quiet ->
+        with {:os_pid, pid} <- Port.info(port, :os_pid),
+             do: System.cmd("kill", ["-9", Integer.to_string(pid)])
+
+        Port.close(port)
+        {:refused, "hung: printed nothing for #{minutes(quiet)} minutes"}
     end
+  end
+
+  defp quiet_ms do
+    case config() do
+      config when is_list(config) ->
+        minutes = get_in(config, [:heavy_run, :hang_minutes]) || @default_quiet_minutes
+        if minutes == 0, do: :infinity, else: round(minutes * 60_000)
+
+      _ ->
+        @default_quiet_minutes * 60_000
+    end
+  end
+
+  defp minutes(ms) do
+    m = ms / 60_000
+    if m == trunc(m), do: trunc(m), else: Float.round(m, 2)
   end
 
   defp started_tree(line) do

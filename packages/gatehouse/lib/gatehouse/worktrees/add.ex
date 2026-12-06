@@ -52,7 +52,7 @@ defmodule Gatehouse.Worktrees.Add do
 
     case :os.type() do
       {:unix, :darwin} ->
-        case System.cmd("cp", ["-c", "-R", from, to], stderr_to_stdout: true) do
+        case System.cmd("cp", ["-c", "-p", "-R", from, to], stderr_to_stdout: true) do
           {_, 0} -> :ok
           _ -> plain(from, to, say)
         end
@@ -72,7 +72,7 @@ defmodule Gatehouse.Worktrees.Add do
       end
 
     say.("worktree: copying #{from} (#{size}), no copy-on-write here")
-    {_, 0} = System.cmd("cp", ["-R", from, to], stderr_to_stdout: true)
+    {_, 0} = System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
     :ok
   end
 

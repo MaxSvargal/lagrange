@@ -4,4 +4,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the gates for `lagrange_loop`. {tokens: 5000}
+- [x] 2.1 Run the gates for `lagrange_loop`. {tokens: 5000} {no-behavior: gate runs; no logic}

@@ -114,7 +114,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   end
 
   defp environment_secrets(environment, _environment_ref),
-    do: deliverables(environment.project_id)
+    do: deliverables(environment.project_id, environment.owner_ref)
 
   @doc """
   Rewrites the file in every workspace of `project_ref` that exists.
@@ -130,7 +130,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   @spec refresh(String.t()) :: :ok | {:error, term()}
   def refresh(project_ref) do
     with {:ok, environments} <- environments(project_ref),
-         {:ok, secrets} <- deliverables(project_ref) do
+         {:ok, secrets} <- deliverables(project_ref, owner_ref(environments)) do
       environments
       |> Enum.map(&write_existing(&1, secrets))
       |> Enum.find(:ok, &(&1 != :ok))
@@ -179,10 +179,18 @@ defmodule Lagrange.Hosting.ApplicationEnv do
     end
   end
 
-  defp deliverables(project_ref) do
+  defp owner_ref([%{owner_ref: owner_ref} | _]), do: owner_ref
+  defp owner_ref(_none), do: nil
+
+  defp deliverables(project_ref, owner_ref) do
     with {:ok, settings} <- settings(project_ref),
          {:ok, secrets} <- secrets(project_ref) do
-      {:ok, settings ++ secrets ++ Lagrange.Hosting.AiToken.deliverables(project_ref)}
+      {:ok,
+       settings ++
+         secrets ++
+         Lagrange.Hosting.AiToken.deliverables(project_ref) ++
+         Lagrange.Hosting.Mail.deliverables(project_ref, owner_ref) ++
+         Lagrange.Hosting.Sms.deliverables(project_ref, owner_ref)}
     end
   end
 

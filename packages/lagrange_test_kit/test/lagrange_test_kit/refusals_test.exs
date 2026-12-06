@@ -118,7 +118,7 @@ defmodule LagrangeTestKit.RefusalsTest do
 
     assert error.message =~ "Ash.Error.Forbidden"
     assert_raise ExUnit.AssertionError, fn -> assert_forbidden(too_long_of_five()) end
-    assert_raise ExUnit.AssertionError, fn -> assert_forbidden({:ok, %{}}) end
+    assert_raise ExUnit.AssertionError, fn -> assert_forbidden(fn -> {:ok, %{}} end) end
     assert %Ash.Error.Forbidden{} = assert_forbidden(forbidden())
     assert %Ash.Error.Invalid{} = assert_invalid(too_long_of_five(), field: :title)
   end

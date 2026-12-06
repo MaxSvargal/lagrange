@@ -365,16 +365,16 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
       _ ->
         File.rm_rf!(target)
-        {_, 0} = System.cmd("cp", ["-R", "-H", source, target], stderr_to_stdout: true)
+        {_, 0} = System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true)
         :ok
     end
   end
 
   defp fast_flags do
     case :os.type() do
-      {:unix, :darwin} -> ["-c", "-R", "-H"]
-      {:unix, :linux} -> ["-R", "-H", "--reflink=auto"]
-      _ -> ["-R", "-H"]
+      {:unix, :darwin} -> ["-c", "-p", "-R", "-H"]
+      {:unix, :linux} -> ["-p", "-R", "-H", "--reflink=auto"]
+      _ -> ["-p", "-R", "-H"]
     end
   end
 

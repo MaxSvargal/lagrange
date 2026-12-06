@@ -203,6 +203,54 @@ defmodule Lagrange.Platform.Release.TemplateTest do
     assert Template.lock_drift(product, product) == []
   end
 
+  defp lock_of(dir, name, versions) do
+    path = Path.join(dir, name)
+
+    entries =
+      Enum.map_join(versions, ",\n", fn {package, version} ->
+        ~s|  "#{package}": {:hex, :#{package}, "#{version}", "x", [:mix], [], "hexpm", "y"}|
+      end)
+
+    File.write!(path, "%{\n#{entries}\n}\n")
+    path
+  end
+
+  @tag subject: "platform/FR-320/S1"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a patch drift in any dependency is reported with both versions and the build goes on",
+       %{tmp_dir: dir} do
+    product = lock_of(dir, "product.lock", rewrite: "1.3.1", phoenix: "1.8.17", jason: "1.4.4")
+    kernel = lock_of(dir, "kernel.lock", rewrite: "1.3.0", phoenix: "1.8.16", jason: "1.4.4")
+
+    assert [{"phoenix", "1.8.17", "1.8.16"}, {"rewrite", "1.3.1", "1.3.0"}] =
+             drift = Template.lock_drift(product, kernel)
+
+    lines = drift |> Template.drift_message() |> String.split("\n")
+    assert length(lines) == 2
+    assert Enum.any?(lines, &(&1 =~ "rewrite" and &1 =~ "1.3.1" and &1 =~ "1.3.0"))
+    assert Enum.any?(lines, &(&1 =~ "phoenix" and &1 =~ "1.8.17" and &1 =~ "1.8.16"))
+
+    deps = Path.join(dir, "deps")
+    File.mkdir_p!(Path.join(deps, "rewrite"))
+    File.mkdir_p!(Path.join(deps, "phoenix"))
+    File.mkdir_p!(Path.join(deps, "jason"))
+    assert Template.resolve!(product, kernel, deps) == :ok
+  end
+
+  @tag subject: "platform/FR-320/S2"
+  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  test "a locked dependency missing from deps stops the build naming the fetch", %{tmp_dir: dir} do
+    product = lock_of(dir, "product.lock", rewrite: "1.3.1", jason: "1.4.4")
+    kernel = lock_of(dir, "kernel.lock", rewrite: "1.3.0", jason: "1.4.4")
+    deps = Path.join(dir, "deps")
+    File.mkdir_p!(Path.join(deps, "jason"))
+
+    error = assert_raise RuntimeError, fn -> Template.resolve!(product, kernel, deps) end
+    assert error.message =~ "rewrite"
+    assert error.message =~ "mix deps.get"
+    refute error.message =~ "jason"
+  end
+
   @tag subject: "Lagrange.Platform.Release.Template.build/3/product-lock"
   test "the build resolves from the product's lock" do
     {_dir, _args, env} = Template.build(product_paths(), Mix.Project.deps_path())

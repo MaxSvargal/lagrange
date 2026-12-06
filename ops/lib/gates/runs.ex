@@ -269,6 +269,7 @@ defmodule Ops.Gates.Runs do
     {due, keys} =
       Gatehouse.ProjectKey.split(root, @gettext, projects,
         deps: :runtime,
+        dep_filter: message_source(root),
         globs: ["mix.lock"],
         salt: [
           Gatehouse.Sobelow.lock_row(root, "gettext"),
@@ -292,6 +293,23 @@ defmodule Ops.Gates.Runs do
       [] -> Mix.shell().info("gettext: #{length(due)} catalogues fresh")
       problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
     end
+  end
+
+  # A dependency's file can add a message to a package's catalogue only
+  # when it names gettext, as a macro emitting one must, or is its mix.exs.
+  defp message_source(root) do
+    named =
+      case System.cmd(
+             "git",
+             ["grep", "--untracked", "-l", "-i", "-I", "gettext", "--", "packages/*/lib/**"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {out, 0} -> MapSet.new(String.split(out, "\n", trim: true))
+        _none -> MapSet.new()
+      end
+
+    &(MapSet.member?(named, &1) or Path.basename(&1) == "mix.exs")
   end
 
   defp catalogue(check, root, project) do

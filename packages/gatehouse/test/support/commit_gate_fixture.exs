@@ -91,7 +91,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
 
     bin = Path.join(root, "bin")
     gates = Path.join(root, "gates")
-    paths = Enum.map_join(:code.get_path(), " ", &"-pa '#{&1}'")
+    paths = Gatehouse.GitFixture.pa_args()
 
     run =
       "Application.ensure_all_started(:mix); Code.require_file(#{inspect(gate)}); " <>

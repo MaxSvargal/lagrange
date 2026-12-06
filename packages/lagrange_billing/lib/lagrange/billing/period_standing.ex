@@ -13,7 +13,7 @@ defmodule Lagrange.Billing.PeriodStanding do
   require Logger
 
   alias Lagrange.Billing
-  alias Lagrange.Billing.CreditPacks
+  alias Lagrange.Billing.{CreditPacks, CreditReservations}
   alias Lagrange.Billing.Plan
   alias Lagrange.Metering
   alias Lagrange.Tenancy.Plans
@@ -23,7 +23,10 @@ defmodule Lagrange.Billing.PeriodStanding do
     :used_credits,
     :included_credits,
     :renews_at,
+    :credits_left,
+    :allowance_left,
     grant_credits: 0,
+    held_credits: 0,
     hard_limit?: false
   ]
 
@@ -32,6 +35,9 @@ defmodule Lagrange.Billing.PeriodStanding do
           used_credits: non_neg_integer(),
           included_credits: non_neg_integer() | nil,
           grant_credits: non_neg_integer(),
+          held_credits: non_neg_integer(),
+          credits_left: non_neg_integer() | nil,
+          allowance_left: non_neg_integer() | nil,
           renews_at: DateTime.t(),
           hard_limit?: boolean()
         }
@@ -52,9 +58,12 @@ defmodule Lagrange.Billing.PeriodStanding do
       {from, to} = Map.fetch!(Billing.current_periods([tenant_id]), tenant_id)
       per_credit = Plans.tokens_per_credit()
       included = included_credits(tenant, subscription, plan, per_credit)
-      used = used_credits(tenant_id, from, to, per_credit, opts)
-      past = if is_integer(included), do: max(used - included, 0), else: 0
+      reserved = CreditReservations.figures(tenant_id, from, to)
+      used = used_credits(tenant_id, from, to, per_credit, opts) + reserved.settled_allowance
+      spent = used + reserved.held_allowance
+      past = if is_integer(included), do: max(spent - included, 0), else: 0
       grants = settle(tenant_id, from, past, opts)
+      allowance_left = if is_integer(included), do: max(included - spent, 0)
 
       {:ok,
        %__MODULE__{
@@ -62,9 +71,12 @@ defmodule Lagrange.Billing.PeriodStanding do
          used_credits: used,
          included_credits: included,
          grant_credits: grants,
+         held_credits: reserved.held_allowance + reserved.held_grants,
+         allowance_left: allowance_left,
+         credits_left: allowance_left && allowance_left + grants,
          renews_at: to,
          hard_limit?:
-           not bills_overage?(subscription) and is_integer(included) and used >= included and
+           not bills_overage?(subscription) and is_integer(included) and spent >= included and
              grants == 0
        }}
     end
@@ -81,7 +93,15 @@ defmodule Lagrange.Billing.PeriodStanding do
   defp included_credits(tenant, subscription, plan, per_credit) do
     case Billing.included_tokens(tenant, subscription) do
       tokens when is_integer(tokens) -> div(tokens, per_credit)
-      nil -> if Plans.paid?(plan), do: nil, else: @free_credits
+      nil -> unlisted_credits(tenant, subscription, plan)
+    end
+  end
+
+  defp unlisted_credits(tenant, subscription, plan) do
+    cond do
+      not Plans.paid?(plan) -> @free_credits
+      Billing.plan_listed?(tenant, subscription) -> nil
+      true -> 0
     end
   end
 

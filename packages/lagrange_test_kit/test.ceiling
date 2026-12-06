@@ -5,3 +5,4 @@ hygiene_sleep 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
 polls 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_process_internals 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_tmp_dir 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_unscoped_count 5 # change: prevent-flaky-tests-at-the-platform

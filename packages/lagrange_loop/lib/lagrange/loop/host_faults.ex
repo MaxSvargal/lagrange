@@ -240,7 +240,9 @@ defmodule Lagrange.Loop.HostFaults do
         do: %{run: run, repo: Path.basename(root)}
   end
 
-  defp gate_status(repo, run) do
+  @doc "The state of check-host run `run` of `repo` as `lagrange-lane-gate REPO status RUN` reports it."
+  @spec gate_status(String.t(), String.t()) :: :running | {:ended, integer(), String.t()} | :error
+  def gate_status(repo, run) do
     case System.cmd("lagrange-lane-gate", [repo, "status", run], stderr_to_stdout: true) do
       {out, _} ->
         case Regex.run(~r/exit (\d+)/, out) do

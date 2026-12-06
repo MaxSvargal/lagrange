@@ -68,6 +68,8 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Events.listen/1` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `LagrangeTestKit.Events.assert_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
 | `LagrangeTestKit.Events.refute_event/2` | wait-on-events | `polls`, `sleep` | `test/examples/events_test.exs` |
+| `LagrangeTestKit.Queries.own_count/3` | owner-per-test | `unscoped_count` | `test/examples/own_count_test.exs` |
+| `LagrangeTestKit.Queries.written_here/0` | owner-per-test |  | `test/examples/own_count_test.exs` |
 | `LagrangeTestKit.Queries.capture_queries/2` | wait-on-events |  | `test/examples/queries_test.exs` |
 | `LagrangeTestKit.Queries.trace_queries/2` | wait-on-events |  | `test/examples/queries_test.exs` |
 | `LagrangeTestKit.Ports.stub_port/2` | explicit-collaborators | `process_internals`, `put_env` | `test/examples/ports_test.exs` |

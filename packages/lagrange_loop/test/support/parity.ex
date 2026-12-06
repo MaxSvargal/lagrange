@@ -32,6 +32,8 @@ defmodule Lagrange.Loop.Parity do
 
   @timestamps ["inserted_at", "updated_at", "at", "started_at", "ended_at", "closed_at"]
 
+  @iso8601 ~r/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/
+
   @uuid ~r/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/
 
   @doc "The closed host field list."
@@ -166,6 +168,7 @@ defmodule Lagrange.Loop.Parity do
   defp value(text, host, fields, ids, shas) when is_binary(text) do
     text
     |> then(&if(:paths in fields, do: paths(&1, host), else: &1))
+    |> then(&if(:timestamps in fields, do: Regex.replace(@iso8601, &1, "<timestamp>"), else: &1))
     |> then(&if(:db_ids in fields, do: replace(&1, ids), else: &1))
     |> then(&if(:git_identity in fields, do: replace(&1, shas), else: &1))
   end

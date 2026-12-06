@@ -1,0 +1,33 @@
+# deployment/FR-368: the `mail` role with a smarthost login. The smarthost is smarthost_stub.py on
+# loopback port 2587, started by verify.yml; its password is a file in the secrets directory.
+- name: Converge the mail relay with a smarthost login
+  hosts: all
+  gather_facts: true
+  vars:
+    lagrange_mail: true
+    lagrange_mail_hostname: mail.lagrange.test
+    lagrange_mail_relayhost: "[127.0.0.1]:2587"
+    lagrange_mail_smarthost_login: apikey
+    lagrange_products:
+      - {name: demo, mail_domain: demo.test}
+  pre_tasks:
+    - name: The secrets directory
+      ansible.builtin.file:
+        path: /etc/demo/secrets
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      become: true
+
+    - name: The smarthost password
+      ansible.builtin.copy:
+        dest: /etc/demo/secrets/mail-smarthost-password
+        content: "smarthost-secret-1\n"
+        owner: root
+        group: root
+        mode: "0600"
+      become: true
+      no_log: true
+  roles:
+    - mail

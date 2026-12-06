@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Runner do
 
   alias Lagrange.Loop.{
     Accounts,
+    ArchiveGate,
     Agent,
     AskStream,
     BaseRule,
@@ -637,6 +638,8 @@ defmodule Lagrange.Loop.Runner do
       soft: Path.join(System.tmp_dir!(), "loop-soft-#{run}"),
       land: Keyword.get(opts, :land, true),
       land_steps: opts[:land_steps],
+      finish_steps: opts[:finish_steps],
+      base_pass: opts[:base_pass],
       worktrees: opts[:worktrees] || HostProfile.worktrees_dir(opts[:profile]),
       preformat: Keyword.get(opts, :preformat, []),
       refetch:
@@ -1083,7 +1086,9 @@ defmodule Lagrange.Loop.Runner do
       {%{} = st, _} ->
         case Gatehouse.OpenSpec.ArchiveReady.reasons(st.worktree, change) do
           [] ->
-            finish_change(st, change, done, &archive/3)
+            if base_pass?(st),
+              do: archive_run(st, change, done),
+              else: finish_change(st, change, done, &archive/3)
 
           reasons ->
             {st, outcome} =
@@ -1376,6 +1381,47 @@ defmodule Lagrange.Loop.Runner do
 
   # coding-loop/FR-1972: the grade starts no real agent turn; a rehearsal is a
   # person's `mix lagrange.loop rehearse`, outside the finish.
+  defp graded(%{archiving: change} = st, wt, change) do
+    findings = ArchiveGate.commands(wt, st.config[:archive_gate])
+
+    split =
+      ArchiveGate.split(
+        finish_steps(st, wt),
+        st.root,
+        Git.run!(st.root, ["rev-parse", "#{st.base}^{tree}"]),
+        Worktree.snapshot_tree(wt)
+      )
+
+    record(st, nil, change, "archive_gate", %{
+      "run" => split.run,
+      "reused" => split.reused,
+      "failing" => Enum.map(findings, & &1.step)
+    })
+
+    cond do
+      findings != [] ->
+        %{
+          passed: false,
+          gaming: false,
+          findings: findings,
+          failing: ["archive_gate"],
+          tree: Worktree.snapshot_tree(wt)
+        }
+
+      split.run != [] ->
+        graded(Map.delete(st, :archiving), wt, change)
+
+      true ->
+        %{
+          passed: true,
+          gaming: false,
+          findings: [],
+          failing: [],
+          tree: Worktree.snapshot_tree(wt)
+        }
+    end
+  end
+
   defp graded(st, wt, change) do
     gate = st.config[:finish_gate]
     # coding-loop/FR-729: the finish and landing prepush is routed.
@@ -1389,6 +1435,38 @@ defmodule Lagrange.Loop.Runner do
     if Map.get(check, :environment) == :heavy_run, do: throw({:seat_wait, gate})
     check
   end
+
+  defp archive_run(st, change, done) do
+    {st, outcome} = archive(Map.put(st, :archiving, change), change, %{repairs: 0, rounds: 0})
+    st = Map.delete(st, :archiving)
+    if outcome == :converged, do: {st, done}, else: {st, done ++ [{change, outcome}]}
+  end
+
+  defp base_pass?(st) do
+    commit = Git.run!(st.root, ["rev-parse", st.base])
+
+    case st do
+      %{base_pass: fun} when is_function(fun, 1) ->
+        fun.(commit)
+
+      _ ->
+        rows = Lagrange.Loop.Verdicts.read(Lagrange.Loop.Verdicts.path())
+
+        case Lagrange.Loop.Verdicts.latest(rows, commit, st.config[:finish_gate]) do
+          nil -> false
+          row -> Lagrange.Loop.Verdicts.passed?(row)
+        end
+    end
+  end
+
+  defp finish_steps(%{finish_steps: fun}, wt) when is_function(fun, 1), do: fun.(wt)
+
+  defp finish_steps(st, wt),
+    do:
+      Gatehouse.Gates.steps(
+        String.to_existing_atom(st.config[:finish_gate]),
+        Gatehouse.Config.read(wt)
+      )
 
   # `coding-loop/FR-1507`: the orchestrator pushes what a landing left local.
   defp unpushed(st, change, m, base) do
@@ -1562,6 +1640,9 @@ defmodule Lagrange.Loop.Runner do
         :ok ->
           start_task(st, task, switched)
 
+        {:unresolved, ask} ->
+          park_on_base(st, task, ask)
+
         {:conflict, ask, paths} ->
           case by_rule(st, task, paths) do
             {:answered, answer} ->
@@ -1606,7 +1687,7 @@ defmodule Lagrange.Loop.Runner do
   defp by_rule(st, task, paths) do
     gate = st.config[:gate]
 
-    BaseRule.attempt(st.worktree, st.brings, paths,
+    BaseRule.attempt(st.worktree, base_ref(st), paths,
       refetch: Map.get(st, :refetch),
       gate: fn dir ->
         pin_forward(st, dir, task.change)
@@ -1625,7 +1706,7 @@ defmodule Lagrange.Loop.Runner do
     run = started(st, task)
 
     text =
-      "rule:#{rule} merged #{st.brings} into the branch at #{merge}; Answered-By: rule:#{rule}"
+      "rule:#{rule} merged #{base_ref(st)} into the branch at #{merge}; Answered-By: rule:#{rule}"
 
     record(st, run, task.change, "answered", %{
       "task" => task.id,
@@ -1652,7 +1733,7 @@ defmodule Lagrange.Loop.Runner do
   # reserved to a person or a reserved radius keeps the ask with no turn.
   defp standing_merge(st, task, paths) do
     standing = st.config[:standing] || []
-    commit = Git.commit(st.worktree, st.brings)
+    commit = Git.commit(st.worktree, base_ref(st))
 
     cond do
       standing[:base_moved] != :merge or Map.get(st, :mode) == :plan or
@@ -1694,7 +1775,7 @@ defmodule Lagrange.Loop.Runner do
   defp merge_turn(st, task, paths, commit) do
     wt = st.worktree
     head = Git.run!(wt, ["rev-parse", "HEAD"])
-    _ = Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env())
+    _ = Git.run(wt, ["merge", "-q", "--no-edit", base_ref(st)], env: Git.runner_env())
     entry = coder_entry(st, task)
 
     session = %{
@@ -1709,7 +1790,7 @@ defmodule Lagrange.Loop.Runner do
     run = started(st, task)
 
     fields = Prompt.fields(wt, task, st.config, entry, 0)
-    prompt = Prompt.merge(fields, st.brings, wt, paths)
+    prompt = Prompt.merge(fields, base_ref(st), wt, paths)
 
     finding =
       case turn(
@@ -1740,7 +1821,7 @@ defmodule Lagrange.Loop.Runner do
 
     record(st, run, task.change, "standing_merge", %{
       "task" => task.id,
-      "base" => st.brings,
+      "base" => base_ref(st),
       "commit" => commit,
       "paths" => paths,
       "finding" => finding
@@ -1752,7 +1833,7 @@ defmodule Lagrange.Loop.Runner do
       {:failed, run, finding}
     else
       record(st, run, task.change, "base_merged", %{
-        "base" => st.brings,
+        "base" => base_ref(st),
         "commit" => commit,
         "from" => head,
         "to" => to,
@@ -1767,14 +1848,14 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-382`'s failure checks, then the commit gate on the merged tree.
   defp merge_finding(st, task, paths) do
     wt = st.worktree
-    base = Git.commit(wt, st.brings)
+    base = Git.commit(wt, base_ref(st))
 
     cond do
       Git.commit(wt, "MERGE_HEAD") != nil ->
         "the turn left the merge in progress"
 
       not match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"])) ->
-        "the branch does not hold #{st.brings}"
+        "the branch does not hold #{base_ref(st)}"
 
       path = Enum.find(paths, &marked?(wt, &1)) ->
         "a conflict marker is left in #{path}"
@@ -1828,7 +1909,7 @@ defmodule Lagrange.Loop.Runner do
       "task" => task.id,
       "verdict" => "waiting",
       "ask" => ask,
-      "base" => Git.commit(st.worktree, st.brings || st.base)
+      "base" => Git.commit(st.worktree, base_ref(st))
     })
 
     Ash.update!(run, %{ask: ask, kind: "base_moved"}, action: :park)
@@ -1844,6 +1925,11 @@ defmodule Lagrange.Loop.Runner do
     head = Git.run!(wt, ["rev-parse", "HEAD"])
 
     case state do
+      {:unresolved, tried} ->
+        name = st.brings || st.base
+        record(st, nil, change, "base_unresolved", %{"base" => name, "tried" => tried})
+        {:unresolved, "the base #{name} cannot be resolved (tried #{Enum.join(tried, ", ")})"}
+
       {:skipped, _reason} ->
         restore_kept(st, change, kept, head)
 
@@ -1851,7 +1937,9 @@ defmodule Lagrange.Loop.Runner do
         restore_kept(st, change, kept, head)
 
       {:merge, base} ->
-        case Git.run(wt, ["merge", "-q", "--no-edit", st.brings], env: Git.runner_env()) do
+        ref = base_ref(st)
+
+        case Git.run(wt, ["merge", "-q", "--no-edit", ref], env: Git.runner_env()) do
           {:ok, _} ->
             record(
               st,
@@ -1860,7 +1948,7 @@ defmodule Lagrange.Loop.Runner do
               "base_merged",
               Map.merge(
                 %{
-                  "base" => st.brings,
+                  "base" => ref,
                   "commit" => base,
                   "from" => head,
                   "to" => Git.run!(wt, ["rev-parse", "HEAD"])
@@ -1880,17 +1968,31 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-805`: the mirror ref the base is brought by; the base name when none resolves.
+  defp base_ref(st, opts \\ [fetch: false]) do
+    name = st.brings || st.base
+
+    case Git.base_ref(st.worktree, name, opts) do
+      {:ok, ref} -> ref
+      {:error, _tried} -> name
+    end
+  end
+
   # `coding-loop/FR-798`: what bringing the base does to the worktree: `{:merge, base}`,
-  # `{:current, base}` (already in the branch) or `{:skipped, reason}`.
+  # `{:current, base}` (already in the branch), `{:skipped, reason}` or `{:unresolved, tried}` (`coding-loop/FR-806`).
   defp base_state(st) do
     wt = st.worktree
-    _ = Git.fetch_base(wt, st.brings)
-    base = Git.commit(wt, st.brings)
+
+    case Git.base_ref(wt, st.brings || st.base) do
+      {:ok, ref} -> base_state(st, Git.commit(wt, ref))
+      {:error, tried} -> {:unresolved, tried}
+    end
+  end
+
+  defp base_state(st, base) do
+    wt = st.worktree
 
     cond do
-      is_nil(base) ->
-        {:skipped, "the base #{st.brings} does not resolve"}
-
       Git.commit(wt, "MERGE_HEAD") != nil ->
         {:skipped, "a merge in progress"}
 
@@ -1912,22 +2014,25 @@ defmodule Lagrange.Loop.Runner do
 
     case state do
       {:merge, base} ->
-        "Base: #{st.brings} at #{short.(base)} was merged into the branch from #{short.(head)}."
+        "Base: #{base_ref(st)} at #{short.(base)} was merged into the branch from #{short.(head)}."
 
       {:current, base} ->
         record(st, run, run.change, "base_current", %{
           "task" => run.task,
-          "base" => st.brings,
+          "base" => base_ref(st),
           "commit" => base
         })
 
-        "Base: #{st.brings} at #{short.(base)} is already in the branch."
+        "Base: #{base_ref(st)} at #{short.(base)} is already in the branch."
+
+      {:unresolved, _tried} ->
+        "Base: #{st.brings || st.base} cannot be resolved."
 
       {:skipped, reason} ->
         record(st, run, run.change, "base_skipped", %{
           "task" => run.task,
-          "base" => st.brings,
-          "commit" => Git.commit(st.worktree, st.brings),
+          "base" => base_ref(st),
+          "commit" => Git.commit(st.worktree, base_ref(st)),
           "reason" => reason
         })
 
@@ -2010,7 +2115,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp in_turn(st, change, kind, paths, head) do
     record(st, nil, change, "base_conflict", %{
-      "base" => st.brings,
+      "base" => base_ref(st),
       "paths" => paths,
       "kind" => kind
     })
@@ -2030,7 +2135,7 @@ defmodule Lagrange.Loop.Runner do
     paths = unmerged(wt)
     Git.run!(wt, ["reset", "-q", "--hard", head])
     Git.run!(wt, ["clean", "-q", "-fd"])
-    record(st, nil, change, "base_conflict", %{"base" => st.brings, "paths" => paths})
+    record(st, nil, change, "base_conflict", %{"base" => base_ref(st), "paths" => paths})
     {:conflict, conflict_ask(st, change, paths), paths}
   end
 
@@ -4091,8 +4196,13 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp base_moved(wt, base) do
-    _ = Git.fetch_base(wt, base)
-    to = Git.commit(wt, base)
+    ref =
+      case Git.base_ref(wt, base) do
+        {:ok, ref} -> ref
+        {:error, _tried} -> base
+      end
+
+    to = Git.commit(wt, ref)
 
     cond do
       is_nil(to) or Git.commit(wt, "MERGE_HEAD") != nil ->
@@ -5645,6 +5755,19 @@ defmodule Lagrange.Loop.Runner do
 
         {:error, "answer: #{reason}; run #{String.slice(run.id, 0, 8)} still waits on its ask"}
 
+      {:unresolved, ask} ->
+        Inbox.withdraw_group(root, run, asked)
+
+        record(st, run, run.change, "verdict", %{
+          "task" => run.task,
+          "verdict" => "waiting",
+          "ask" => ask,
+          "ref" => run.ref
+        })
+
+        Ash.update!(run, %{ask: ask, ref: run.ref, session_id: run.session_id}, action: :park)
+        {:ok, :waiting}
+
       {:conflict, ask, _paths} ->
         Inbox.withdraw_group(root, run, asked)
 
@@ -5763,13 +5886,14 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-375`: at the recorded path, from the branch, else the head the run
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
-  # order (`coding-loop/FR-587`). `{:ok, restored | nil, loop}`.
+  # order (`coding-loop/FR-587`). So is one another run of the loop still runs in: the
+  # loop itself, or another answer (`coding-loop/FR-668`). `{:ok, restored | nil, loop}`.
   defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
     path = loop.worktree
     prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
     cond do
-      Slot.slot?(path) and Slot.owner(path) != loop.id ->
+      Slot.slot?(path) and not answer_holds?(loop, run, path) ->
         take_slot(
           root,
           {loop, run, brings},
@@ -5797,6 +5921,17 @@ defmodule Lagrange.Loop.Runner do
         with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
              do: {:ok, %{"source" => source, "from" => from, "worktree" => path}, loop}
     end
+  end
+
+  # The recorded slot is the answer's while its owner file names the loop and no
+  # other run of the loop is `running` in it.
+  defp answer_holds?(loop, run, path) do
+    Slot.owner(path) == loop.id and
+      TaskRun
+      |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+      |> Ash.Query.filter(id != ^run.id and state == :running)
+      |> Ash.read!()
+      |> Enum.empty?()
   end
 
   defp restore_from(root, run, brings, add) do
@@ -5992,10 +6127,10 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-382`: the conflict an answer's turn took, if the turn left it.
   defp left_conflict(st, %{conflict: %{} = conflict}) do
     wt = st.worktree
-    base = Git.commit(wt, st.brings)
+    base = Git.commit(wt, base_ref(st))
 
     merged =
-      is_nil(base) or
+      base != nil and
         match?({:ok, _}, Git.run(wt, ["merge-base", "--is-ancestor", base, "HEAD"]))
 
     if Git.commit(wt, "MERGE_HEAD") != nil or not merged or

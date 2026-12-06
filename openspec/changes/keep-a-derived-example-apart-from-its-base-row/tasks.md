@@ -8,5 +8,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate keep-a-derived-example-apart-from-its-base-row --strict`. {no-behavior: gate runs}
+- [x] 2.1 Run `mix precommit` and `openspec validate keep-a-derived-example-apart-from-its-base-row --strict`. {no-behavior: gate runs}
   Verify: each passes.

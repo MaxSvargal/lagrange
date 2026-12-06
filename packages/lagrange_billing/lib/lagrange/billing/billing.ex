@@ -94,11 +94,19 @@ defmodule Lagrange.Billing do
     resource Lagrange.Billing.CreditGrant do
       define(:grant_credits, action: :grant)
       define(:draw_credits, action: :draw, args: [:credits])
+      define(:give_back_credits, action: :give_back, args: [:credits])
       define(:refund_credit_grant, action: :refund, args: [:reason])
+      define(:take_back_credits, action: :take_back, args: [:reason])
     end
 
     resource Lagrange.Billing.CreditDraw do
       define(:settle_credit_draw, action: :settle)
+    end
+
+    resource Lagrange.Billing.CreditReservation do
+      define(:hold_credits, action: :hold)
+      define(:settle_credit_reservation, action: :settle)
+      define(:close_credit_reservation, action: :close)
     end
   end
 
@@ -260,6 +268,56 @@ defmodule Lagrange.Billing do
          ) do
       {:ok, [%{included_tokens: tokens}]} -> tokens
       _none -> nil
+    end
+  end
+
+  @doc """
+  The boot check for `metering/FR-036`: a paid plan with no price-list row has
+  no included credits, so its tenants stop at their balance.
+  """
+  @spec unlisted_paid_plans_check() :: :ok | {:warn, String.t()}
+  def unlisted_paid_plans_check do
+    case list_plans(Lagrange.Billing.CreditPacks.system(query: [select: [:key]])) do
+      {:ok, rows} ->
+        listed = MapSet.new(rows, & &1.key)
+
+        case Enum.reject(Lagrange.Tenancy.Plans.keys(), fn key ->
+               not Lagrange.Tenancy.Plans.paid?(key) or MapSet.member?(listed, to_string(key))
+             end) do
+          [] ->
+            :ok
+
+          unlisted ->
+            {:warn,
+             "paid plans #{Enum.map_join(unlisted, ", ", &to_string/1)} have no price-list row: " <>
+               "their included credits read as zero and their tenants stop at their balance."}
+        end
+
+      _unreadable ->
+        :ok
+    end
+  rescue
+    _repo_not_started -> :ok
+  end
+
+  @doc "How many days credits returned to an expired grant stay spendable (`billing/FR-033`)."
+  @spec returned_credit_days() :: pos_integer()
+  def returned_credit_days, do: Keyword.get(config(), :returned_credit_days, 30)
+
+  @doc "Whether `tenant`'s plan has a price-list row: the live subscription's plan, or the row its plan names."
+  @spec plan_listed?(map(), Subscription.t() | nil) :: boolean()
+  def plan_listed?(_tenant, %{plan: %Plan{}}), do: true
+
+  def plan_listed?(tenant, _no_subscription) do
+    plan = Map.get(tenant, :plan_override) || Map.get(tenant, :plan)
+
+    case list_plans(
+           Lagrange.Billing.CreditPacks.system(
+             query: [filter: [key: plan], select: [:id], limit: 1]
+           )
+         ) do
+      {:ok, [_row]} -> true
+      _none -> false
     end
   end
 
@@ -530,5 +588,10 @@ defmodule Lagrange.Billing do
 
   @doc "The Oban crontab of this context's sweeps."
   @spec crontab() :: [{String.t(), module()}]
-  def crontab, do: [{"13 * * * *", Lagrange.Billing.Workers.RenewalSweep}]
+  def crontab do
+    [
+      {"13 * * * *", Lagrange.Billing.Workers.RenewalSweep},
+      {"*/10 * * * *", Lagrange.Billing.Workers.ReleaseCreditHolds}
+    ]
+  end
 end

@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-1586/S1
+    test: test/lagrange/hosting/publish/seed_script_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1586/S2
+    test: test/lagrange/hosting/publish/seed_script_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1586/S3
+    test: test/lagrange/hosting/publish/seed_script_test.exs
+    app: lagrange_hosting

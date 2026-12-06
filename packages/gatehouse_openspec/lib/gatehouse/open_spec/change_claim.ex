@@ -53,7 +53,10 @@ defmodule Gatehouse.OpenSpec.ChangeClaim do
   end
 
   defp take(root, remote, change, branch) do
-    case IdClaims.claim(root, remote, change, branch, @prefix) do
+    main = remote_main(root, remote)
+    fields = fields(root, main)
+
+    case IdClaims.claim(root, remote, change, branch, @prefix, fields) do
       :ok ->
         :ok
 
@@ -63,9 +66,45 @@ defmodule Gatehouse.OpenSpec.ChangeClaim do
       :taken ->
         case IdClaims.info(root, remote, change, @prefix) do
           %{branch: ^branch} -> :ok
-          %{branch: other, host: host} -> {:error, "#{change} is claimed by #{other} on #{host}"}
           nil -> {:error, "no claim taken: remote did not answer"}
+          info -> inherit(root, remote, change, branch, info, main, fields)
         end
+    end
+  end
+
+  # A claim whose head landed on the remote's main has lapsed
+  # (`coding-loop/FR-611`): the next taker replaces it under its lease.
+  defp inherit(root, remote, change, branch, info, main, fields) do
+    refusal = {:error, "#{change} is claimed by #{info.branch} on #{info.host}"}
+
+    with true <- merged?(root, info, main),
+         :ok <- IdClaims.replace(root, remote, change, branch, info.sha, @prefix, fields) do
+      :ok
+    else
+      _ -> refusal
+    end
+  end
+
+  defp merged?(root, %{head: head, base: base}, main)
+       when is_binary(head) and is_binary(base) and head != base and is_binary(main) do
+    match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main]))
+  end
+
+  defp merged?(_root, _info, _main), do: false
+
+  defp fields(root, main) do
+    case git(root, ["rev-parse", "HEAD"]) do
+      {:ok, head} -> [head: head, base: main || head]
+      :error -> []
+    end
+  end
+
+  defp remote_main(root, remote) do
+    with {:ok, _} <- git(root, ["fetch", "-q", "--no-tags", remote, "refs/heads/main"]),
+         {:ok, sha} <- git(root, ["rev-parse", "FETCH_HEAD"]) do
+      sha
+    else
+      _ -> nil
     end
   end
 

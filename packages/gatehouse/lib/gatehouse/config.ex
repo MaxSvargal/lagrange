@@ -68,6 +68,7 @@ defmodule Gatehouse.Config do
     :stores,
     :ceilings,
     :land,
+    :githooks,
     :extensions
   ]
 
@@ -99,6 +100,7 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_DOCKER_TURNS", :integer, nil, "Container scenarios run at once."},
     {"GATEHOUSE_FAIL_FAST", :path, nil,
      "The stop file a push gate's heavy work is cancelled by."},
+    {"GATEHOUSE_FLAKE_BUDGET", :text, nil, "off turns the flake budget's failures into reports."},
     {"GATEHOUSE_GATE_SLOT", :text, nil, "The gate slot a run holds."},
     {"GATEHOUSE_GATE_SLOTS", :integer, nil,
      "The size of the gate-slot pool; else sized from the machine."},

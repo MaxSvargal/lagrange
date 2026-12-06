@@ -318,7 +318,8 @@ defmodule Gatehouse.Brief do
 
     case {args, opts[:change], opts[:json], opts[:gates], opts[:codemap]} do
       {[], nil, nil, true, _codemap} ->
-        Mix.shell().info(Gatehouse.Table.text(Gatehouse.Config.read(root)))
+        config = Gatehouse.Config.read(root)
+        Mix.shell().info(Gatehouse.Table.text(config) <> claim_line(config))
 
       {[], nil, nil, nil, true} ->
         Mix.shell().info(Gatehouse.Codemap.text(root))
@@ -333,6 +334,13 @@ defmodule Gatehouse.Brief do
         Mix.raise(
           "usage: mix gatehouse.brief <Context> [--json] | --change <id> | --gates | --codemap"
         )
+    end
+  end
+
+  defp claim_line(config) do
+    case get_in(config, [:githooks, :claim]) do
+      nil -> ""
+      command -> "\n\ngit hooks: post-commit claims a change with `#{command}`"
     end
   end
 

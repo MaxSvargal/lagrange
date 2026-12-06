@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-1587/S1
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1587/S2
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1587/S3
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1587/S4
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1588/S1
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1588/S2
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1589/S1
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1589/S2
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1589/S3
+    test: test/lagrange/hosting/workers/workspace_sweep_worker_test.exs
+    app: lagrange_hosting

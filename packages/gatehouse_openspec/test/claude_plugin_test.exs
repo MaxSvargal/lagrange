@@ -367,6 +367,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
                "lagrange-lane-protocol",
                "lagrange-orchestrator",
                "lagrange-reviewer",
+               "lagrange-strategist",
                "lagrange-test-kit"
              ]
 

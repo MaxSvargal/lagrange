@@ -153,4 +153,102 @@ defmodule LagrangeGen.PageRenderTest do
       assert Plan.with_page_renders(%{plan | render: "plain"}).pages == plan.pages
     end
   end
+
+  @session Plug.Session.init(store: :cookie, key: "_return", signing_salt: "return")
+
+  setup_all do
+    source =
+      LagrangeGen.PageController.source(ReturnWeb)
+      |> String.replace(
+        ~r/\nend\n\z/,
+        """
+
+          def home(conn, _params), do: conn |> page("home") |> text("ok")
+          def add(conn, params), do: submitted(conn, :add, params)
+        end
+        """
+      )
+      |> String.replace("@paths %{}", ~s(@paths %{"home" => "/", "jobs" => "/jobs"}))
+
+    Code.compile_string("""
+    defmodule ReturnWeb do
+      def controller do
+        quote do
+          use Phoenix.Controller, formats: [:html]
+          import Plug.Conn
+        end
+      end
+
+      defmacro __using__(which), do: apply(__MODULE__, which, [])
+    end
+
+    defmodule ReturnWeb.PageData do
+      def load(page, _visitor), do: %{page: page, errors: %{}, values: %{}}
+    end
+
+    defmodule ReturnWeb.Operations do
+      def operation("add"), do: {:ok, :add}
+      def values(params), do: Map.take(params, ["name"])
+
+      def submit(:add, %{"name" => ""}, _visitor), do: {:refused, %{"name" => "can't be blank"}}
+      def submit(:add, _params, _visitor), do: :ok
+    end
+    """)
+
+    Code.compile_string(source)
+    :ok
+  end
+
+  defp request(method, path, params \\ %{}) do
+    Plug.Test.conn(method, path, params)
+    |> Map.put(:secret_key_base, String.duplicate("a", 64))
+    |> Plug.Test.init_test_session(%{})
+    |> Plug.Session.call(@session)
+    |> Plug.Conn.fetch_session()
+    |> Phoenix.Controller.fetch_flash()
+  end
+
+  defp controller, do: Module.concat(ReturnWeb, PageController)
+
+  defp submit(params) do
+    conn = request(:post, "/actions/add", params)
+    controller().add(conn, conn.params)
+  end
+
+  describe "a submitted form returns to its whole address (platform/FR-239)" do
+    test "a searched list stays searched after a saved and a refused submission (S1)" do
+      page = request(:get, "/?page=2&q=milk") |> controller().home(%{})
+      assert page.assigns.return_to == "/?page=2&q=milk"
+
+      for name <- ["milk", ""] do
+        sent = submit(%{"name" => name, "_page" => "home", "_return" => page.assigns.return_to})
+        assert Plug.Conn.get_resp_header(sent, "location") == ["/?page=2&q=milk"]
+      end
+    end
+
+    test "the plain form carries its address and the live form does not (S2)" do
+      operation = %{
+        kind: :create,
+        slug: "add",
+        table: "rows",
+        inputs: ["name"],
+        entity: "Row",
+        files: []
+      }
+
+      plain = LagrangeGen.Forms.component(ReturnWeb, :site, operation)
+      live = LagrangeGen.Forms.component(ReturnWeb, :app, operation)
+
+      assert plain =~ ~s(<input type="hidden" name="_return" value={@return_to} />)
+      refute live =~ "_return"
+      assert LagrangeGen.Forms.call(ReturnWeb, operation) =~ "return_to={assigns[:return_to]}"
+    end
+
+    test "an address on another host or one the application does not serve is not followed (S3)" do
+      for return <- ["//elsewhere.example/", "/not-served?q=1", "https://elsewhere.example/", ""] do
+        sent = submit(%{"name" => "milk", "_page" => "jobs", "_return" => return})
+        assert Plug.Conn.get_resp_header(sent, "location") == ["/jobs"]
+      end
+    end
+  end
 end
