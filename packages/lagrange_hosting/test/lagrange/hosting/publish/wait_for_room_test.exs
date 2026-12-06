@@ -69,7 +69,7 @@ defmodule Lagrange.Hosting.Publish.WaitForRoomTest do
     assert %{waiting_since: nil, wait_detail: nil} = reload(deployment)
   end
 
-  @tag scenario: "sandbox/FR-321/S1"
+  @tag scenario: "sandbox/FR-321/S1/build-start-answers-no-room"
   test "the build phase's start answers no room at once, leaving the wait to awaiting_capacity",
        ctx do
     occupant = record(ctx, environment(), :starting)
