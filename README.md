@@ -9,6 +9,8 @@ product built on it (`gatehouse`, `gatehouse_openspec`).
 A product pins this repository as one git dependency and takes each package
 it needs with one call, `{:name, lagrange(:name)}`, which gives the path into that checkout
 and the `env:` the package needs; options of the line follow as `lagrange(:name) ++ [only: :test]`.
+`gatehouse` and `lagrange_test_kit` add `override: true`: the packages take them as test-only
+children without an `env:`, which the product's `env: Mix.env()` line would otherwise diverge from.
 
 The root `mix.exs` adds the pin through `lagrange_source/1` and resolves
 the checkout in `lagrange/1`, so a local clone named by `LAGRANGE_PATH`
@@ -19,7 +21,7 @@ defp deps do
   [
     {:lagrange,
      lagrange_source(git: "https://github.com/GravitinoUp/lagrange.git", ref: "<sha>")},
-    {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false]},
+    {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false, override: true]},
     {:gatehouse_openspec, lagrange(:gatehouse_openspec) ++ [only: [:dev, :test], runtime: false]}
   ]
 end

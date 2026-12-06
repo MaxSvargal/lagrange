@@ -392,8 +392,8 @@ defmodule ShopFloor.MixProject do
       {:lagrange_engine, lagrange(:lagrange_engine)},
       {:lagrange_model_access, lagrange(:lagrange_model_access)},
       {:lagrange_resource, lagrange(:lagrange_resource)},
-      {:lagrange_test_kit, lagrange(:lagrange_test_kit) ++ [only: :test]},
-      {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false]},
+      {:lagrange_test_kit, lagrange(:lagrange_test_kit) ++ [only: :test, override: true]},
+      {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false, override: true]},
       {:igniter, "~> 0.6", only: [:dev, :test]}
     ]
   end

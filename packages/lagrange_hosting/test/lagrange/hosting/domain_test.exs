@@ -148,5 +148,22 @@ defmodule Lagrange.Hosting.DomainTest do
              "Ash authorizes the owner check against the stored row, so a missing row answers " <>
                ":forbidden where the kit expects :not_found for an isolation by check; no hand " <>
                "test yet (report-what-the-kit-could-not-check)"}
+        ) ++
+        [
+          {{Lagrange.Hosting.Mail.Outcome, :record},
+           "its project_ref must name a project, which the kit does not seed (no such project); " <>
+             "mail/gate_test.exs and mail/hold_test.exs record outcomes for a seeded project"},
+          {{Lagrange.Hosting.Mail.Outcome, :settle, :missing_row},
+           "the owner check runs as the atomic update's filter, so a missing row answers " <>
+             ":not_found (a stale record) where the kit expects :forbidden for an isolated " <>
+             "resource without multitenancy; mail/hold_test.exs settles held mail"}
+        ] ++
+        for(
+          action <- [:for_project, :held, :sent_between],
+          do:
+            {{Lagrange.Hosting.Mail.Outcome, action, :another_tenant},
+             "the kit cannot seed an outcome (its project_ref must name a project), so the " <>
+               "member's own read finds none and another tenant's empty read proves nothing; " <>
+               "mail/hold_test.exs reads a seeded project's outcomes"}
         )
 end

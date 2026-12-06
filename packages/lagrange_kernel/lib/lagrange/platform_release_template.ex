@@ -37,7 +37,7 @@ defmodule Lagrange.Platform.Release.Template do
   the owner, and the kit grants the app role its privileges after it (`testing/FR-1182`).
   Raises when two migration files share a version, naming both.
   """
-  @spec build([Path.t()], Path.t(), String.t() | keyword()) ::
+  @spec build([Path.t()], Path.t() | nil, String.t() | keyword()) ::
           {Path.t(), [String.t()], [{String.t(), String.t()}]}
   def build(migrations, deps, role \\ @package_role) do
     migrations = Enum.uniq(Enum.map(migrations, &Path.expand/1) ++ [@support])
@@ -86,7 +86,9 @@ defmodule Lagrange.Platform.Release.Template do
   end
 
   @doc false
-  @spec resolve!(Path.t(), Path.t(), Path.t()) :: :ok
+  @spec resolve!(Path.t(), Path.t(), Path.t() | nil) :: :ok
+  def resolve!(_product_lock, _kernel_lock, nil), do: :ok
+
   def resolve!(product_lock, kernel_lock, deps) do
     kernel = read_lock(kernel_lock)
 
