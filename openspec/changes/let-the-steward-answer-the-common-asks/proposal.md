@@ -49,6 +49,19 @@ learns of a missing sign-in only from a turn that already ran
 directory that was never signed in keeps taking turns that end in "Not
 logged in".
 
+## Evidence
+
+Measured by the orchestrator on 2026-12-06, steward on loop host 130, 24 hours:
+146 passes of 288 scheduled (5-minute timer), 23 answers (19 Lagrange
+`base_conflict`, 4 RESHER `harness_fixed`), 34 escalations, 32 of them "rule
+base_conflict answered run X 2 times; the orchestrator decides its next ask",
+29 skips (the runner decided first) and 5 errors ("item is addressed to the
+person, so the orchestrator may not..."). The rules answer; the `per_run` cap
+of 2 then hands the same run back to the orchestrator because the conflict
+recurs on `tasks.md` (see `register-every-merge-driver-in-train-and-loop-clones`).
+The skipped passes and the person-addressed errors are taken by the drafts
+`run-each-steward-pass-on-a-prebuilt-tree` and `address-machine-causes-to-the-steward`.
+
 ## What Changes
 
 - **Steward ask rules.** A policy entry with `action: :answer` and
