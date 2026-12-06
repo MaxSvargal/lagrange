@@ -116,11 +116,11 @@ fi
 # Copy-on-write where the disk allows: clonefile on macOS, a reflink on Linux.
 clone() {
   if [ "$(uname -s)" = Darwin ]; then
-    cp -c -R "$1" "$2" 2>/dev/null && return 0
+    cp -c -p -R "$1" "$2" 2>/dev/null && return 0
   else
-    cp --reflink=auto -R "$1" "$2" 2>/dev/null && return 0
+    cp --reflink=auto -p -R "$1" "$2" 2>/dev/null && return 0
   fi
-  rm -rf "$2" && cp -R "$1" "$2"
+  rm -rf "$2" && cp -p -R "$1" "$2"
 }
 
 # testing/FR-1307: _build first, so the stamp removed is this checkout's

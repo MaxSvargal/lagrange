@@ -272,7 +272,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
   defp copy(from, to) do
     copied? =
-      Enum.any?([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
+      Enum.any?([["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]], fn flags ->
         File.rm_rf!(to)
         match?({_, 0}, System.cmd(executable("cp"), flags ++ [from, to], stderr_to_stdout: true))
       end)

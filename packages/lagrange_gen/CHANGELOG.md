@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `mix lagrange.upgrade` copies deps and `_build` with `-p`, keeping mtimes, so the upgraded tree's precommit does not recompile every dependency on Linux (`coding-loop/FR-2026`).
 - `mix lagrange.upgrade` and its `--dry-run`: across a raise of the extension contract's major version, a `points` step prints each `Breaking` entry with an `Affects:` line that lagrange_resource's changelog adds between the refs and that names a callback the product implements (`platform/FR-269`).
 - Depends on `lagrange_boundary` at compile time: the package boundary is `use Lagrange.Boundary` with Boundary's checks on, no longer opted out, and exports the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 

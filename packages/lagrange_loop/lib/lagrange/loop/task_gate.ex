@@ -111,9 +111,14 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp clone(from, to) do
     if File.dir?(from) do
-      Enum.find_value([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
-        match?({_, 0}, System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true))
-      end)
+      cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"cp"
+
+      Enum.find_value(
+        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
+        fn flags ->
+          match?({_, 0}, System.cmd(to_string(cp), flags ++ [from, to], stderr_to_stdout: true))
+        end
+      )
     end
   end
 
