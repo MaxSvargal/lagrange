@@ -186,3 +186,15 @@ external system, and 34 more changes hold `--stand` or `--record` tasks.
 MEASURED 2026-11-14 in this repository at `15fa393ef`: the seven hold
 placers and their behaviour listed in Context. Records:
 `docs/agents/measurements.md`.
+
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206):
+RESHER holds 760 SCR files in open changes and made 143 commits about SCRs
+or change requests in the 7 days before, each a task stopped mid-flight on
+a spec not doable as written; in this repository at `baca39ef6`, 110 open
+changes hold an `scr/` directory. The owner's goal the same day (translated):
+"an endless coding conveyor with no stops". Every stop class needs an exit
+that lifts by itself or holds only its own task; the steward rules for
+machine causes, stale asks and auto-resume are lane lgroutine-1206's, and
+the stop at approval instead of in flight is the draft
+`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2060`,
+`coding-loop/FR-2061`).
