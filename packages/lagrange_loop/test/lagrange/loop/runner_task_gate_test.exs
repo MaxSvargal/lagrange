@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2026, coding-loop/FR-2027, coding-loop/FR-2063 and
+# protects: coding-loop/FR-2026, coding-loop/FR-2027, coding-loop/FR-2069 and
 # coding-loop/FR-2067: a task closes on its guards, the full gate runs on its
 # commit off the slot, and a red verdict leads the next turn with its failure text.
 defmodule Lagrange.Loop.RunnerTaskGateTest do
@@ -48,7 +48,7 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-2063/S1"
+  @tag scenario: "coding-loop/FR-2069/S1"
   test "a task closes on its guards and the next turn starts while its gate runs", %{dir: dir} do
     root = root!(dir, ["1.1 One", "1.2 Two"])
     test = self()
@@ -177,7 +177,7 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert queued["task_gates"] == %{"red" => [], "pending" => ["1.1"]}
   end
 
-  @tag scenario: "coding-loop/FR-2063/S2"
+  @tag scenario: "coding-loop/FR-2069/S2"
   test "the default task gate is off the slot and an unknown mode is refused" do
     assert Lagrange.Loop.Config.validate([])[:task_gate] == :async
 

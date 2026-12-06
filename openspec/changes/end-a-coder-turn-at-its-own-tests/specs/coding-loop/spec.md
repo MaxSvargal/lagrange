@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-2063` - a coder turn ends at its own tests and the full gate runs off the turn by default
+### Requirement: `coding-loop/FR-2069` - a coder turn ends at its own tests and the full gate runs off the turn by default
 
 A coder turn SHALL end once the task's own tests are green. A loop with no `task_gate:` setting SHALL check a coder turn in the slot only with the guard steps of `coding-loop/FR-2026` (`readonly`, `test_integrity`, `task_ledger`), commit the task and start the next turn, and SHALL run the full gate (`loop: [gate:]`) on that commit off the slot: `task_gate:` defaults to `:async`. `task_gate: :sync`, the full gate in the slot, SHALL run only where a loop names it; any other value SHALL be refused. A plan run keeps its own gate.
 
-#### Scenario: the default loop checks a turn with its guards and gates the commit off the slot {#coding-loop/FR-2063/S1}
+#### Scenario: the default loop checks a turn with its guards and gates the commit off the slot {#coding-loop/FR-2069/S1}
 - **GIVEN** a loop with no `task_gate:` setting, a change with tasks 1.1 and 1.2 and a full gate that never answers
 - **WHEN** the runner runs the change
 - **THEN** both tasks close, each turn's `check` event is the guards' (`front`), each task commit has a `task_gate_started` event, and no full gate ran in the slot
 
-#### Scenario: the default is off the slot and an unknown mode is refused {#coding-loop/FR-2063/S2}
+#### Scenario: the default is off the slot and an unknown mode is refused {#coding-loop/FR-2069/S2}
 - **GIVEN** no `task_gate:` setting, and `task_gate: :later`
 - **WHEN** the settings are validated
 - **THEN** the first holds `:async` and the second fails naming `task_gate: :later`

@@ -2933,7 +2933,7 @@ defmodule Lagrange.Loop.Runner do
     judge(st, run, task, a, turn, figures, check, before)
   end
 
-  # `coding-loop/FR-2026`, `coding-loop/FR-2063`: `loop: [task_gate: :async]`, the
+  # `coding-loop/FR-2026`, `coding-loop/FR-2069`: `loop: [task_gate: :async]`, the
   # default, keeps only the guards in front of a task commit; the full gate runs on the
   # commit off the slot.
   defp async_gate?(st), do: st.config[:task_gate] == :async and Map.get(st, :mode) != :plan

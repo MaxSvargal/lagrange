@@ -30,7 +30,7 @@ Why the gate hours halve: in the sync path each red_agent turn reran the full ga
 
 Before and after on fixtures (this change's tests):
 
-- `coding-loop/FR-2063/S1`, two tasks, a gate that never answers: with the in-slot path the slot ran the full gate after each turn (two `precommit` runs in the slot); after, none, and both tasks close while the off-slot gates still run.
+- `coding-loop/FR-2069/S1`, two tasks, a gate that never answers: with the in-slot path the slot ran the full gate after each turn (two `precommit` runs in the slot); after, none, and both tasks close while the off-slot gates still run.
 - `coding-loop/FR-2066/S1`: `mix gatehouse.heavy wait 41` ran (exit 0) before; it is refused with "end the turn" after.
 - `coding-loop/FR-2067/S1`: a 400-character, five-line test failure reached the next prompt as one line cut at 300 characters; after, it arrives whole with its lines.
 - `coding-loop/FR-1650/S2`, `coding-loop/FR-2068/S1`: the cap at a 100k budget was 10 and at 1M 100; it is 22 at both.

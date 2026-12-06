@@ -16,7 +16,7 @@ Three mechanisms cause it:
 
 ## What Changes
 
-- **`coding-loop/FR-2063`: a coder turn ends at its own tests; the full gate runs off the turn by default.** `task_gate:` defaults to `:async`, the guards-then-commit path of `coding-loop/FR-2026`, so every loop that names no mode (RESHER among them) stops holding a slot for the full gate. `:sync` runs only where a loop names it; deleting it with the 92 tests that specify its in-slot behaviour is task 3.1.
+- **`coding-loop/FR-2069`: a coder turn ends at its own tests; the full gate runs off the turn by default.** `task_gate:` defaults to `:async`, the guards-then-commit path of `coding-loop/FR-2026`, so every loop that names no mode (RESHER among them) stops holding a slot for the full gate. `:sync` runs only where a loop names it; deleting it with the 92 tests that specify its in-slot behaviour is task 3.1.
 - **`coding-loop/FR-2066`: a coder turn never polls a gate.** A `gate-poll` turn-waits rule refuses `mix gatehouse.heavy` and `mix gatehouse.passed` and tells the coder to end the turn; no refusal and no prompt line names a way to wait on a gate.
 - **`coding-loop/FR-2067`: a red task commit leads the next turn with its failure text.** The red's findings reach the change's next prompt with "fix these findings first" and each finding's failure text kept line by line up to 2000 characters, not cut to one 300-character line.
 - **`coding-loop/FR-2068`: the round cap is a fixed 22 rounds and each turn records `first_edit_round`.** `make-coder-sessions-cheap-and-quiet`'s `coding-loop/FR-1650` text is hotfixed to the fixed default.
@@ -35,7 +35,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2063`, `coding-loop/FR-2066`, `coding-loop/FR-2067` and `coding-loop/FR-2068` added.
+- `coding-loop`: `coding-loop/FR-2069`, `coding-loop/FR-2066`, `coding-loop/FR-2067` and `coding-loop/FR-2068` added.
 
 ## Non-Goals
 

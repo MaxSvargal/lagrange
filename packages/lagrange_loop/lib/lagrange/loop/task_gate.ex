@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.TaskGate do
   @moduledoc """
-  The per-task gate off the slot (`coding-loop/FR-2026`, `coding-loop/FR-2063`,
+  The per-task gate off the slot (`coding-loop/FR-2026`, `coding-loop/FR-2069`,
   `loop: [task_gate: :async]`, the default): `guards/2`, the cheap steps that stay in front of a task commit,
   and a worker that runs the full gate on a snapshot worktree of each task
   commit while the next turn codes. A verdict reaches the runner process as

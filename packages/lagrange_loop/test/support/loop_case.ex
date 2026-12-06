@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.Case do
   metadata lines), `design:`, and `tasks: nil` for no `tasks.md`. The
   checkout holds a `lagrange-lane-protocol` skill unless `protocol: false`.
   A `config:` that names no `task_gate:` gets `task_gate: :sync` unless
-  `gate_default: true` keeps the loop's default (`coding-loop/FR-2063`).
+  `gate_default: true` keeps the loop's default (`coding-loop/FR-2069`).
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")
