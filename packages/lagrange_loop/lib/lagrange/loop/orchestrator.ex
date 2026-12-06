@@ -325,7 +325,10 @@ defmodule Lagrange.Loop.Orchestrator do
       waiting(root),
       approved(root, base),
       part("notices", notices(root), "mix lagrange.loop inbox"),
-      part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
+      part("holds and budget", holds(root), "mix lagrange.loop status", [
+        budget(config),
+        Lagrange.Loop.Tokens.brief_line(opts[:now] || DateTime.utc_now())
+      ]),
       part(
         "plan",
         Lagrange.Loop.PlanItems.brief_lines(root, opts[:now] || DateTime.utc_now()),

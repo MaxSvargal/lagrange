@@ -351,6 +351,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn ->
           cond do
             opts[:waste] -> waste_metrics(opts)
+            opts[:tokens] -> token_metrics(opts)
             opts[:gate_time] -> gate_time_metrics(opts)
             opts[:autonomy] -> autonomy_metrics(opts)
             opts[:by_change] -> change_metrics(opts)
@@ -817,6 +818,17 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if opts[:json],
       do: Mix.shell().info(JSON.encode!(Enum.take(rows, 10))),
       else: Enum.each(Lagrange.Loop.Waste.table(rows), fn line -> Mix.shell().info(line) end)
+  end
+
+  # `coding-loop/FR-2107`: the token report of the last N days.
+  defp token_metrics(opts) do
+    to = DateTime.utc_now()
+    from = DateTime.add(to, -(opts[:days] || 1) * 86_400)
+    report = Lagrange.Loop.Tokens.report(Lagrange.Loop.Tokens.load(from, to), from, to)
+
+    if opts[:json],
+      do: Mix.shell().info(JSON.encode!(report)),
+      else: for(line <- Lagrange.Loop.Tokens.lines(report), do: Mix.shell().info(line))
   end
 
   # `coding-loop/FR-887`: the autonomy vitals against their targets.
