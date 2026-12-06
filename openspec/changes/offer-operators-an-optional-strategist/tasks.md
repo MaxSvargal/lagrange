@@ -10,9 +10,11 @@
   Fault-injection plan: pick the owner by the newest item; S2 must fail on the owner. Key the direction by product instead of cause; S2 must fail on the second pass.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/strategist.ex -- (a) `shared/1` picks the owner by the newest item (`Enum.max_by`); (b) the `coach` event keyed by product instead of cause
   Caught-by: packages/lagrange_loop/test/lagrange/loop/strategist_coach_test.exs -- (a) S2 red, the direction names axonn as owner (0/1 passed); (b) S2 red, the second coach sends again: two directions in lagrange (0/1 passed)
-- [ ] 1.3 After 1.1, write `coding-loop/FR-2057/S3` first in `packages/lagrange_loop/test/lagrange/loop/strategist_absent_test.exs`: an operator with no `strategy_pass` entry ever and a stopped strategist, a goal off target for two windows through `Lagrange.Loop.Watch.tick/2`; a guard, green once 1.1 is in, kept for the regression. Assert the `drift:` item is addressed to the orchestrator, is readdressed to the person as `coding-loop/FR-2054` says, and that no item is addressed to or waits on the strategist. {tokens: 15000}
+- [x] 1.3 After 1.1, write `coding-loop/FR-2057/S3` first in `packages/lagrange_loop/test/lagrange/loop/strategist_absent_test.exs`: an operator with no `strategy_pass` entry ever and a stopped strategist, a goal off target for two windows through `Lagrange.Loop.Watch.tick/2`; a guard, green once 1.1 is in, kept for the regression. Assert the `drift:` item is addressed to the orchestrator, is readdressed to the person as `coding-loop/FR-2054` says, and that no item is addressed to or waits on the strategist. {tokens: 15000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/strategist_absent_test.exs test/lagrange/loop/drift_test.exs --max-cases 2` green.
   Fault-injection plan: hold the drift readdress until a `strategy_pass` entry exists; S3 must fail.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/drift.ex -- `readdress/3` holds the drift readdress until a `strategy_pass` entry exists
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/strategist_absent_test.exs -- S3 red, `drift:green` stays addressed to the orchestrator after the window past the plan (0/1 passed)
 
 ## 2. Coaching (`coding-loop/FR-2058`)
 
