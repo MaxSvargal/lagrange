@@ -670,13 +670,16 @@ if Mix.env() == :test do
       queues =
         Enum.uniq(@queues ++ Enum.map(jobs_left(run_id), &String.to_existing_atom(&1.queue)))
 
+      if with_scheduled do
+        LagrangeTestKit.Queries.stage_own_jobs(
+          &Oban.Repo.query!(Oban.config(), &1, &2),
+          Enum.map(queues, &Atom.to_string/1),
+          with_scheduled
+        )
+      end
+
       Enum.reduce(queues, 0, fn queue, ran ->
-        drained =
-          Oban.drain_queue(
-            queue: queue,
-            with_recursion: recursion?,
-            with_scheduled: with_scheduled
-          )
+        drained = Oban.drain_queue(queue: queue, with_recursion: recursion?)
 
         ran + drained.success + drained.failure
       end)

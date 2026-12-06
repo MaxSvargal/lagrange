@@ -14,3 +14,14 @@ defmodule Lagrange.Platform.Test.SettleTest.Hop do
     :ok
   end
 end
+
+defmodule Lagrange.Platform.Test.SettleTest.Loop do
+  @moduledoc "A job that enqueues itself on every run; shared by the settle tests."
+  use Oban.Worker, queue: :effects
+
+  @impl Oban.Worker
+  def perform(%Oban.Job{}) do
+    {:ok, _} = Oban.insert(new(%{}))
+    :ok
+  end
+end

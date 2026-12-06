@@ -29,13 +29,19 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- applied the owner clause without the `:oban_draining` check
   Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_drain_scope_test.exs -- "testing/FR-076/S6: a fetch outside a drain is the production query"
   Result: the `lagrange_owner` rename landed earlier (`platform/FR-274`); `git grep axonn_owner` leaves only the read window of that change, dated 2026-12-31.
-- [ ] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
+- [x] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
   - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
   - Drain without `with_scheduled`.
   - Make `left/1` use the D1 condition.
   - Report each owner-less committed job once as `unattributed job: <queue> <worker> <id>`, and still return `:ok`.
 
   Verify: `testing/FR-076/S1`, `S2`, `S3`, `S5` and `S7`.
+  Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/test.ex -- dropped the owner clause from `left/1`
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "testing/FR-076/S4: another test's committed job is neither run nor counted"
+  Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/test.ex -- removed the unattributed line print
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "testing/FR-076/S7: an owner-less committed job is reported, not failed"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex -- dropped the owner clause from `stage_own_jobs/3`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs -- "testing/FR-076/S5: another test's scheduled job is not staged"
 
 ## 3. Flake ledger and budget (framework)
 

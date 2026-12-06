@@ -123,11 +123,8 @@ defmodule Lagrange.Tenancy.FairEngine do
     defp owner_scope do
       with true <- Process.get(:oban_draining) == true,
            true <- Code.ensure_loaded?(LagrangeTestKit.Queries),
-           owner when is_pid(owner) <- Lagrange.Owner.lookup() do
-        text = owner |> :erlang.pid_to_list() |> List.to_string()
-
-        {" and (meta->>'lagrange_owner' = $3 or (meta->>'lagrange_owner' is null and " <>
-           LagrangeTestKit.Queries.written_here() <> "))", [text]}
+           text when is_binary(text) <- LagrangeTestKit.Queries.owner_text() do
+        {" and " <> LagrangeTestKit.Queries.owned_jobs("$3"), [text]}
       else
         _ -> {"", []}
       end
