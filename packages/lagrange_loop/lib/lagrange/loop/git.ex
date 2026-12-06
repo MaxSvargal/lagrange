@@ -153,6 +153,50 @@ defmodule Lagrange.Loop.Git do
     end
   end
 
+  @mirrors ["origin", "server"]
+
+  @doc """
+  The ref `base` is brought by, after fetching it: `{:ok, ref}` for the first
+  of `origin/BASE`, `server/BASE` and the local `BASE` that names a commit,
+  else `{:error, tried}` (`coding-loop/FR-805`). A base that already names a
+  remote of `dir` is that ref alone. `fetch: false` reads the refs as they are.
+  """
+  @spec base_ref(Path.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, [String.t()]}
+  def base_ref(dir, base, opts \\ []) do
+    fetch? = Keyword.get(opts, :fetch, true)
+    remotes = remotes(dir)
+
+    tried =
+      case String.split(base, "/", parts: 2) do
+        [remote, _] -> if remote in remotes, do: [base], else: candidates(base)
+        _ -> candidates(base)
+      end
+
+    found =
+      Enum.find(tried, fn ref ->
+        remote = ref |> String.split("/", parts: 2) |> hd()
+        mirror? = remote in @mirrors or remote in remotes
+
+        if mirror? and remote not in remotes do
+          false
+        else
+          if fetch?, do: fetch_base(dir, ref)
+          commit(dir, ref) != nil
+        end
+      end)
+
+    if found, do: {:ok, found}, else: {:error, tried}
+  end
+
+  defp candidates(base), do: Enum.map(@mirrors, &(&1 <> "/" <> base)) ++ [base]
+
+  defp remotes(dir) do
+    case run(dir, ["remote"]) do
+      {:ok, out} -> String.split(out, "\n", trim: true)
+      {:error, _} -> []
+    end
+  end
+
   @doc "Fast-forwards the base by what `pending/2` returned; the result of `fetch_base/2`."
   @spec advance(Path.t(), String.t(), term()) :: :ok | tuple()
   def advance(dir, base, {:behind, upstream, up}) do

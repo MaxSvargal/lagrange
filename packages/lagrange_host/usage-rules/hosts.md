@@ -43,6 +43,16 @@ roles under their own `priv/ansible/roles`.
 - `lagrange_mail_hostname` (the host's FQDN) is the HELO name and the name
   every address's reverse DNS must give. `lagrange_mail_relayhost` sends
   through an upstream smarthost instead of direct delivery.
+- `lagrange_mail_smarthost_login` names the login of that smarthost (a username is
+  no secret). Its password is the file `mail-smarthost-password` in the host's
+  secrets directory, so the escrow carries it. With a login set the role
+  writes `/etc/postfix/sasl_passwd` and its `.db` (root, mode 0600), turns on
+  `smtp_sasl_auth_enable` and `smtp_tls_security_level = encrypt`, and dials
+  port 587 unless `lagrange_mail_relayhost` names another port. A login with
+  no password file stops the converge before any mail file is written. Unset,
+  the relay renders as before. The `mail-deferred` alert says "smarthost
+  login refused by <host>" when a deferred message's last reason is
+  `SASL authentication failed`, and never prints the login. (check: package_tests)
 - The DKIM key lives in the secrets directory, so the escrow carries it with
   the other secrets. On a rebuilt host, put the secrets directory back from
   the escrow before the first converge: a converge without it generates a

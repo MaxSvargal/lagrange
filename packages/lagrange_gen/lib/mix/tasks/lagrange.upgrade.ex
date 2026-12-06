@@ -28,9 +28,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   packages are `LagrangeGen.RestatedDeps.framework/2` at the new ref, the set the gate's
   `restated deps` step reads (`platform/FR-131`). An
   upgrader that cannot finish fails, naming each place it left by file and line
-  (`platform/FR-090`). When
-  `deps.update`, `deps.get` or an upgrader fails, it puts `mix.exs`, `mix.lock` and `deps/lagrange`
-  back at the old ref, so running it again applies every step; `--from <ref>` names the ref the
+  (`platform/FR-090`). When any step fails, `precommit` included, it puts every tracked and
+  untracked file of the product back as the run found it, removes the files the run added and puts
+  `deps/lagrange` back at the old ref (`platform/FR-349`); it saves the tree the run wrote under
+  `refs/lagrange/upgrade/<new8>` and prints each restored path and the ref. Outside git only
+  `mix.exs` and `mix.lock` are restored. Running it again applies every step; `--from <ref>` names the ref the
   product's sources were last upgraded from, for a product whose pin moved without
   its upgraders.
 
@@ -51,8 +53,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   `--handed-off` (`platform/FR-130`): it runs that task with `--from` and
   `--handed-off`, which finishes the bump from the new ref's code and leaves the
   restore to this run, so a fix to the task applies on the bump that takes it.
-  When that run fails, this one puts `mix.exs`, `mix.lock` and `deps/lagrange`
-  back at the old ref. A bump to a ref whose task lacks the flag runs here.
+  When that run fails, this one restores the tree as above. A bump to a ref whose task lacks the flag runs here.
   `--dry-run` writes nothing: it prints the pin's diff, each row the packages'
   `api.snapshot` files drop between the refs that a product file names, with
   those files and whether an upgrader's `covers:` lists it (`platform/FR-100`),
@@ -197,6 +198,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   defp upgrade(mix_exs, old, from, new, opts) do
     quiet? = opts[:json]
     lock = File.read(at("mix.lock"))
+    saved = if opts[:handed_off], do: nil, else: snapshot()
     File.write!(at("mix.exs"), Regex.replace(@pin, mix_exs, "\\g{1}#{new}\\g{3}", global: false))
     pin = if opts[:handed_off], do: [], else: [%{step: "pin", from: old, to: new, result: "ok"}]
     pin = links(true) ++ pin
@@ -228,16 +230,11 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
           {pin ++ deps ++ upgraders, not failed?(upgraders)}
       end
 
-    cond do
-      finish? ->
-        finish(steps, from, new, quiet?)
+    steps = if finish?, do: finish(steps, from, new, quiet?), else: steps
 
-      failed?(steps) and !opts[:handed_off] ->
-        steps ++ [restore(mix_exs, lock, old, new, quiet?, env)]
-
-      true ->
-        steps
-    end
+    if failed?(steps) and !opts[:handed_off],
+      do: steps ++ [restore(mix_exs, lock, saved, old, new, quiet?, env)],
+      else: steps
   end
 
   # platform/FR-272: a `deps` or `_build` linked to another checkout becomes a
@@ -396,7 +393,8 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
     end
   end
 
-  defp restore(mix_exs, lock, old, new, quiet?, env) do
+  defp restore(mix_exs, lock, saved, old, new, quiet?, env) do
+    report = restore_tree(saved, new)
     File.write!(at("mix.exs"), mix_exs)
 
     case lock do
@@ -404,7 +402,99 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       {:error, _absent} -> File.rm(at("mix.lock"))
     end
 
-    Map.merge(step("restore", ["deps.get"], quiet?, env), %{from: new, to: old})
+    "restore"
+    |> step(["deps.get"], quiet?, env)
+    |> Map.merge(%{from: new, to: old})
+    |> Map.update(:output, report, &(report <> "\n" <> &1))
+  end
+
+  # platform/FR-349: the product's files as the run found them, as a tree object written
+  # through a temporary index, so the product's own index is never touched.
+  defp snapshot do
+    case write_tree() do
+      {:ok, tree} -> tree
+      :error -> nil
+    end
+  end
+
+  defp write_tree do
+    index = temporary_index()
+
+    with {:ok, _added} <- tree_git(["add", "-A", "--", "."], index),
+         {:ok, tree} <- tree_git(["write-tree"], index) do
+      File.rm(index)
+      {:ok, String.trim(tree)}
+    end
+  end
+
+  defp restore_tree(nil, _new) do
+    "No git tree to restore from: only mix.exs and mix.lock are back as they were."
+  end
+
+  defp restore_tree(saved, new) do
+    ref = "refs/lagrange/upgrade/" <> String.slice(new, 0, 8)
+
+    with {:ok, current} <- write_tree(),
+         {:ok, before} <- tree_git(["commit-tree", saved, "-m", "tree before the upgrade"]),
+         {:ok, kept} <-
+           tree_git([
+             "commit-tree",
+             current,
+             "-p",
+             String.trim(before),
+             "-m",
+             "tree the upgrade wrote"
+           ]),
+         {:ok, _ref} <- tree_git(["update-ref", ref, String.trim(kept)]),
+         {:ok, diff} <-
+           tree_git(["diff", "--name-status", "-z", "--no-renames", "--relative", saved, current]) do
+      {added, changed} =
+        diff
+        |> String.split("\0", trim: true)
+        |> Enum.chunk_every(2)
+        |> Enum.split_with(&(hd(&1) == "A"))
+
+      put_back(saved, Enum.map(changed, &List.last/1))
+      Enum.each(added, &File.rm(at(List.last(&1))))
+
+      lines =
+        Enum.map(changed, &("restored " <> List.last(&1))) ++
+          Enum.map(added, &("removed " <> List.last(&1)))
+
+      Enum.join(lines ++ ["The upgrade's tree is kept: git checkout #{ref} -- ."], "\n")
+    else
+      _failed ->
+        "The tree could not be restored: only mix.exs and mix.lock are back as they were."
+    end
+  end
+
+  defp put_back(_saved, []), do: :ok
+
+  defp put_back(saved, paths) do
+    index = temporary_index()
+    {:ok, _read} = tree_git(["read-tree", saved], index)
+    {:ok, _written} = tree_git(["checkout-index", "-f", "--" | paths], index)
+    File.rm(index)
+  end
+
+  defp temporary_index,
+    do:
+      Path.join(System.tmp_dir!(), "lagrange_upgrade_#{System.unique_integer([:positive])}.index")
+
+  defp tree_git(args, index \\ nil) do
+    identity = [
+      {"GIT_AUTHOR_NAME", "lagrange.upgrade"},
+      {"GIT_AUTHOR_EMAIL", "lagrange@localhost"},
+      {"GIT_COMMITTER_NAME", "lagrange.upgrade"},
+      {"GIT_COMMITTER_EMAIL", "lagrange@localhost"}
+    ]
+
+    env = if index, do: [{"GIT_INDEX_FILE", index} | identity], else: identity
+
+    case System.cmd(executable("git"), args, cd: root(), env: env, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, out}
+      {_out, _status} -> :error
+    end
   end
 
   defp finish(steps, from, new, quiet?) do

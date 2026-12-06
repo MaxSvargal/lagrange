@@ -561,6 +561,36 @@ class MailCheck(Base):
         self.tick()
         self.assertIn("resolved", self.stub.texts()[-1])
 
+    def test_a_refused_smarthost_login_is_named_by_relay_and_never_by_login(self):
+        self.cfg = self.config(
+            LAGRANGE_ALERT_MAIL_UNITS="",
+            LAGRANGE_ALERT_MAIL_DEFERRED_AGE="3600",
+            LAGRANGE_ALERT_MAIL_SMARTHOST="smtp.relay.test",
+        )
+        self.host = FakeHost(self.cfg)
+        self.alerter = alert.Alerter(self.cfg, clock=lambda: self.clock[0])
+        refused = self.deferred(3700, "alice@unreachable.test")
+        refused["recipients"][0]["delay_reason"] = "SASL authentication failed; server smtp.relay.test said: 535 apikey-login rejected"
+        self.host.queue = [refused, self.deferred(3700, "dave@other.test")]
+        self.tick()
+        texts = self.stub.texts()
+        self.assertEqual(1, len(texts), texts)
+        self.assertIn("smarthost login refused by smtp.relay.test", texts[0])
+        self.assertIn("unreachable.test: 1", texts[0])
+        for absent in ("apikey", "535", "alice"):
+            self.assertNotIn(absent, texts[0])
+        self.host.queue = []
+        self.tick()
+        self.assertIn("resolved", self.stub.texts()[-1])
+
+    def test_a_plain_deferral_does_not_claim_a_refused_login(self):
+        self.cfg = self.config(LAGRANGE_ALERT_MAIL_UNITS="", LAGRANGE_ALERT_MAIL_DEFERRED_AGE="3600", LAGRANGE_ALERT_MAIL_SMARTHOST="smtp.relay.test")
+        self.host = FakeHost(self.cfg)
+        self.alerter = alert.Alerter(self.cfg, clock=lambda: self.clock[0])
+        self.host.queue = [self.deferred(3700, "alice@unreachable.test")]
+        self.tick()
+        self.assertNotIn("login refused", self.stub.texts()[0])
+
     def test_fresh_deferred_mail_does_not_alert(self):
         self.host.queue = [self.deferred(3500, "alice@unreachable.test")]
         self.tick()

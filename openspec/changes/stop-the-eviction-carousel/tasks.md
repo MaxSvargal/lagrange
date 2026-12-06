@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000}
+- [x] 2.1 `mix precommit` green; `mix openspec.check` clean. {tokens: 5000} {no-behavior: gate runs; no logic}

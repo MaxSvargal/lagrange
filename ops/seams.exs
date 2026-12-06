@@ -725,8 +725,6 @@
       "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
     "packages/lagrange_host/test/loop_host_lane_gate_test.exs" =>
       "drives `lagrange-lane-gate`, a shell script whose queued runs are OS processes; it waits on their files and holds fixed windows, and an OS process emits no BEAM event",
-    "packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs" =>
-      "opens the alert after `Inbox.wait/3` began polling the store, which emits nothing (`coding-loop/FR-1617`)",
     "packages/lagrange_loop/test/lagrange/loop/rehearsal_lease_test.exs" =>
       "lets the keeper's renew timer fire inside the sandbox transaction, where a renewal emits nothing (`coding-loop/FR-378`)"
   },

@@ -83,8 +83,12 @@ Tests stand on `lagrange_test_kit`: its cases, helpers and tiers, one practice t
   `usage_rules:` config, so the skills change with the pin. (advisory: a hand edit of the ref is caught only when mix.lock disagrees)
 - Review the diff and commit with `git commit -F tmp/lagrange_upgrade_message.txt`;
   the task never commits. (advisory: describes what the upgrade task does)
-- A failing `precommit` line after the upgrade is what the upgraders could
-  not do: fix it by hand, then rerun `mix precommit`.
+- A step that fails, `precommit` included, puts the tree back as the run
+  found it (`platform/FR-349`): tracked and untracked files return, files
+  the run added are removed, and `deps/lagrange` returns to the old pin. The
+  task prints each path and `refs/lagrange/upgrade/<new8>`, which keeps what
+  the run wrote: `git checkout <ref> -- .` brings it back for a look. Fix the
+  step, then run the task again. (check: packages/lagrange_gen/test/mix/tasks/lagrange_upgrade_restore_test.exs)
 - The `encapsulated libraries` step (`LagrangeGen.Encapsulated.Check`,
   `platform/FR-132`) fails on a `lib`, `test` or `config` reference to a
   library a package declares under `lagrange_encapsulates` in its app env.

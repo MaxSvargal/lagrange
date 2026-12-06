@@ -464,6 +464,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "fun Lagrange.Platform.TestSupport.Generators.Accounts.domain_offer/0"
          ]},
         {"6abd493d", &Upgrade.runtime_deps_env/1},
+        {"5fb2a127", &Lagrange.Product.Upgrade.AppDeps.migrate/1},
         {"b3e57c84", &name_public_replacements/1,
          covers: [
            "fun Lagrange.Product.Info.channels/1",

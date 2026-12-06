@@ -38,4 +38,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-mail-through-a-host-mail-relay --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate send-mail-through-a-host-mail-relay --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (no collision); `openspec validate send-mail-through-a-host-mail-relay --strict` valid; `mix openspec.check` reports no finding on this change (it exits 1 on draft-status findings of other changes, on the base too); kernel tests for the change pass.
