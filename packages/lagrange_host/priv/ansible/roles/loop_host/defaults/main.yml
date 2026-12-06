@@ -493,6 +493,13 @@ lagrange_loop_scratch_tmp_keep: [/tmp/mix_lock_*, /tmp/systemd-private-*, /tmp/t
 lagrange_browser_aa_dir: /etc/apparmor.d
 lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
 lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+# A row's `headless_browser` (`deployment/FR-1609`): the Chrome for Testing downloads, the directory each version is
+# unpacked in as `chrome-VERSION`, the browser's path inside the archive, and the directory on every account's PATH
+# its command links into.
+lagrange_headless_base_url: https://storage.googleapis.com/chrome-for-testing-public
+lagrange_headless_root: /opt/lagrange-browsers
+lagrange_headless_rel: chrome-linux64/chrome
+lagrange_headless_bin: /usr/local/bin
 # The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
 lagrange_fleet_key: /etc/lagrange/fleet.key
 lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"

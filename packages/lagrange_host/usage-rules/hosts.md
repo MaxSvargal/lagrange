@@ -27,6 +27,7 @@ roles under their own `priv/ansible/roles`.
 - A `register:` never reuses a default's name: it leaks into the next play.
 - A package names no product. `ops/baselines/old_names.tsv` rows only fall.
 - A list variable a play sets is platform default + extension part + host part, merged and never replaced. Apt packages: a manifest's `packages:` (a product or extension adds what its tests or hooks run) joins the kernel's in the loop play's `lagrange_base_extra_packages`; an inventory adds its own in `group_vars` as `lagrange_base_host_packages`, which no play sets. Never put a package in `vars:`, where it would hide the inventory's.
+- A product that finds a Chrome on the PATH (a PDF print, a headless check) declares it on its repository row as `headless_browser: {source: chrome_for_testing, version: V, sha256: H}`: the role installs that exact version, verified by H, as `chrome` on every account's PATH with an AppArmor profile for its sandbox (`deployment/FR-1609`, `deployment/FR-1610`). Bump it by changing V and H together: H is `sha256sum` of `chrome-linux64.zip` of V. Never install a snap or distribution chromium, and never set `kernel.apparmor_restrict_unprivileged_userns=0` or pass `--no-sandbox`.
   Held by `packages/lagrange_host/test/base_packages_test.exs`. (check: affected)
 
 ## Sending mail from the host
