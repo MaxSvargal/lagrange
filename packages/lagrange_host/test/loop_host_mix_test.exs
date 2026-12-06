@@ -837,7 +837,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert Enum.any?(1..200, fn _ -> File.exists?(hung) or Process.sleep(50) == :never end)
     assert [_] = File.ls!(tmp)
 
-    {_, 0} = System.cmd("kill", ["-TERM", String.trim(File.read!(pidfile))])
+    pid = pidfile |> File.read!() |> String.trim() |> String.to_integer()
+    assert pid > 0
+    {_, 0} = System.cmd("kill", ["-TERM", Integer.to_string(pid)])
     {out, status} = Task.await(run, 10_000)
 
     assert status == 143, out
