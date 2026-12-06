@@ -137,7 +137,7 @@ defmodule LagrangeTestKit do
     %{
       entry: {LagrangeTestKit.Queries, :own_count, 3},
       practice: "owner-per-test",
-      replaces: [],
+      replaces: [:unscoped_count],
       example: "test/examples/own_count_test.exs"
     },
     %{

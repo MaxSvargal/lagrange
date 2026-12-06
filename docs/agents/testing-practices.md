@@ -45,6 +45,7 @@ A generated app's `mix lagrange_gen.check_tests` only advises.
 | `sandbox` | `Ecto.Adapters.SQL.Sandbox.mode`, `checkout`, `checkin`, `allow`, `unboxed_run` | P6 |
 | `tmp_dir`, `link` (not kit-facing) | `System.tmp_dir(!)`, `File.ln_s(!)` | P10 |
 | `sync_no_reason` | `use` of a case with `async: false` and no `reason:` | P6 |
+| `unscoped_count` | a count over a bare resource or table: `Repo.aggregate(Run, :count)`, `Ash.count!(Run)`, `count(*)` with no `where` | P6 |
 
 ## Enforced today
 
