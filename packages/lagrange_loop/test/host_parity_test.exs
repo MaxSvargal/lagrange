@@ -200,7 +200,7 @@ defmodule Lagrange.Loop.HostParityTest do
     # sets `repairs: 0`; the base both hosts run on is unchanged.
     plant = fn host ->
       file = Path.join(host.checkout, ".gatehouse.exs")
-      File.write!(file, String.replace(File.read!(file), "loop: []", "loop: [repairs: 0]"))
+      File.write!(file, String.replace(File.read!(file), "loop: [", "loop: [repairs: 0, "))
     end
 
     {staging, staging_host} = staging_run(dir, scenario(true), plant)

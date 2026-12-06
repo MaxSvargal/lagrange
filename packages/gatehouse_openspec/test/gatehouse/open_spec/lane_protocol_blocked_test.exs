@@ -24,7 +24,8 @@ defmodule Gatehouse.OpenSpec.LaneProtocolBlockedTest do
              "The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`"
 
     assert branch =~ "These are never blockers: a gate queued behind another run"
-    assert branch =~ "mix gatehouse.heavy wait ID"
+    assert branch =~ "end the turn: the runner gates your task's commit after it"
+    refute branch =~ "gatehouse.heavy wait"
     assert branch =~ "a test result you have not seen"
     assert branch =~ "an edit to a test file that this change's tasks or contract declare"
   end
