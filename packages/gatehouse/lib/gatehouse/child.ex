@@ -251,7 +251,7 @@ defmodule Gatehouse.Child do
 
     from_strings =
       for {name, value} <- Keyword.get(opts, :env, []),
-          do: {to_charlist(name), value && to_charlist(value)}
+          do: {to_charlist(name), if(value, do: to_charlist(value), else: false)}
 
     from_os ++ from_strings
   end
