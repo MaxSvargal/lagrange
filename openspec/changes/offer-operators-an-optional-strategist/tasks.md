@@ -33,4 +33,4 @@
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate offer-operators-an-optional-strategist --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 4.1 {no-behavior: gate runs; no logic} Run `mix precommit` (Bash timeout 600000), `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate offer-operators-an-optional-strategist --strict`. Verify each exits 0. {tokens: 10000}
