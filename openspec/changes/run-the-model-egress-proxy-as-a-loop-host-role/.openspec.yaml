@@ -1,6 +1,7 @@
 schema: lagrange
 created: 2026-12-06
 status: draft
+metric: agent_turns_failed_on_an_egress_403 lower
 level: process
 depends_on: []
 blast_radius: contained

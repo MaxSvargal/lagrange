@@ -46,7 +46,7 @@
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository and every build a running VM holds (coding-loop/FR-324). The VM loads its paths with no deps check, so
-#   it never takes Mix's build lock (coding-loop/FR-2062). `mix help`, `mix -v`, `mix --version`,
+#   it never takes Mix's build lock (coding-loop/FR-2130). `mix help`, `mix -v`, `mix --version`,
 #   `local.hex`, `local.rebar` and `archive.*` run here too, with the real mix; they compile nothing.
 #
 #   LAGRANGE_MIX_CLASS (main, land or lane, the default) is the seat class a run asks of the lane gate

@@ -11,7 +11,7 @@ The figures and where they were read are in design.md, Evidence.
 
 ## What Changes
 
-- **A draft pass when approved work runs low (`coding-loop/FR-2066`).** When the estimated tokens of the startable
+- **A draft pass when approved work runs low (`coding-loop/FR-2131`).** When the estimated tokens of the startable
   open tasks of approved changes fall under what the seats spent in the last 24 hours, the watch runs one draft pass
   a day. It reads gaps from the gap sources the loop settings list (modules of a `Lagrange.Loop.GapSource`
   behaviour; Lagrange's own reads the unlinked-scenarios baseline, a product supplies its parity list), writes one
@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2066` (added).
+- `coding-loop`: `coding-loop/FR-2131` (added).
 
 ## Metric
 
