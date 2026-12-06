@@ -1059,7 +1059,7 @@ defmodule Gatehouse.Gates do
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
     try do
-      run_main(gate, config, opts)
+      Gatehouse.ProjectKey.run_all(opts[:all], fn -> run_main(gate, config, opts) end)
     after
       System.untrap_signal(:sigterm, id)
     end
@@ -1075,7 +1075,6 @@ defmodule Gatehouse.Gates do
   defp run_main(gate, config, opts) do
     say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
-    if opts[:all], do: Gatehouse.ProjectKey.run_all()
     Gatehouse.Reds.reset(Config.root())
 
     if gate == :prepush do

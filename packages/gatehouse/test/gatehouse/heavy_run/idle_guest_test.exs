@@ -57,7 +57,7 @@ defmodule Gatehouse.HeavyRun.IdleGuestTest do
 
   # A command that runs `code`: a script file, since the fixture prints its arguments within a limit.
   defp elixir(context, name, code) do
-    paths = Enum.map_join(:code.get_path(), " ", &"-pa '#{&1}'")
+    paths = Gatehouse.GitFixture.pa_args()
     file = Path.join(context.dir, "#{name}.sh")
     File.write!(file, "exec elixir #{paths} -e '#{code}'\n")
     "/bin/bash #{file}"

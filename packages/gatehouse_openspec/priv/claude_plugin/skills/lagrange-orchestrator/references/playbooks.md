@@ -138,3 +138,18 @@ The runner deploys a stable base head by rule. You may deploy out of turn
 (`deploy --staging --by orchestrator`) after a landing the operator wants
 to see, or `pause --staging` before a risky wave. A refusal names the
 rule that holds; do not work around it. Production is the person's.
+
+## Approvals
+
+- A draft the person wrote that validates and needs no person:
+  loop mode `approve CHANGE --by orchestrator`; lane mode
+  `mix gatehouse.openspec.approve CHANGE --by orchestrator --commit`.
+- The command refuses a change that edits the principles or `openspec:`
+  settings, a `critical` change, and a proposed contract naming a
+  resource or app its proposal does not. A refusal is an escalation item:
+  put it to the person. Do not work around it.
+- The operator naming changes to approve is the person's approval: drop
+  `--by orchestrator`.
+- Never approve a draft you wrote, a follow-up draft the loop wrote, or
+  anything while a question about it is open. (advisory: approval is a person act the status check records, not who proposed it)
+- A step only a person runs (a protected path's commit, a granted push) is a runbook: `references/tools.md`, "Person steps".

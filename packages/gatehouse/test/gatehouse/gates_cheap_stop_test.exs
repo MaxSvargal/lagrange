@@ -167,6 +167,7 @@ defmodule Gatehouse.GatesCheapStopTest do
     # A pass under a step key (testing/FR-1343) would report the next run's
     # steps cached, unstarted: each run here starts from no recorded pass.
     File.rm_rf(Gatehouse.StepKey.store(Config.root()))
+    Config.put_scoped(:env, %{"GATEHOUSE_ALL" => if(opts[:all], do: "1")})
 
     landed = fn result ->
       send(

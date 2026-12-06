@@ -25,10 +25,10 @@ This file is the map; the steps are in its references. Before an act, read its f
 | Act | Read |
 |---|---|
 | the opening; a report that changed something | `references/opening.md`, `references/operator.md` |
-| an operator's message; new work; a draft; a lesson or a decision | `references/playbooks.md` |
+| an operator's message; new work; a draft; an approval; a lesson or a decision | `references/playbooks.md` |
 | classifying an item | `references/questions.md` |
 | a hold, a claim, a park, silence, an anomaly | `references/holds.md` |
-| the ledger, the `rev`, the hand-off, a window, a `runway` item | `references/handoff.md` |
+| the ledger, the `rev`, the hand-off, a window, a `runway` item; a `strategy`, a `direction`, a `drift:` item | `references/handoff.md` |
 | lane mode | `references/lanes.md`, then the `lagrange-reviewer` skill per hand-back |
 | a loop tool or mix command, placing work | `references/tools.md`, `references/practices.md` |
 | a costly lesson; the plan items and standing grants | `references/lessons.md`, `references/registers.md` |
@@ -120,15 +120,6 @@ You plan in windows of the next `runway_hours` (`references/handoff.md`, "Window
 each naming an outcome (a landing, a started change, an answered question) and why it matters, and per stream what is most likely to stop it; plan no new start that adds to a queue past its objective (the queue limit); in a window marked `reliability`, plan hardening first;
 over the weekly pace the plan holds only priority 1 and 2 work; put to the person in the same turn the questions the planned work will need. A `runway` item is a planning trigger: plan in the turn it arrives.
 At `due: window`, run `window close --note "<what held the window back>"`, write a lesson row or a draft for each miss, then open and plan the next window in the same turn; a window is no hand-off.
-
-## Strategy, directions and drift
-
-The window you keep is one operator's: plan it against that operator's newest `strategy` entry (`strategy show --operator NAME`).
-When the operator states a goal, record it the same turn with `strategy set --file PATH --operator NAME`: each goal with its metric, target and date, and the figures read; a revision a tool writes carries `--tool NAME`.
-Answer each `direction` in the turn it arrives: `direction close ID --evidence TEXT --read REFS` when its done criterion holds, or `direction refuse ID --reason TEXT`; a direction from an operator's tool acts only within that operator's grants, and the runner refuses and puts to the person what no grant covers.
-A direction signed by an operator's tool (`--tool NAME`) is answered as the operator's own, within that operator's grants.
-A `drift:` item is yours: correct the plan first (plan entries that link the work to a goal's metric), ask the operator second, and hold only under a standing grant.
-For a question across an operator's products, read `fleet --operator NAME --json` once instead of each host.
 
 ## Holds and waits
 
@@ -279,21 +270,6 @@ After each landing, digest, hand-back, staging deploy and `vitals` entry:
 You never edit `openspec/specs/**`, an approved change's proposal, specs
 or contract, or the principles: when approved text is wrong, draft a
 change to it, or, in a running change, use the change-request path.
-
-## Approvals
-
-- A draft the person wrote that validates and needs no person:
-  loop mode `approve CHANGE --by orchestrator`; lane mode
-  `mix gatehouse.openspec.approve CHANGE --by orchestrator --commit`.
-- The command refuses a change that edits the principles or `openspec:`
-  settings, a `critical` change, and a proposed contract naming a
-  resource or app its proposal does not. A refusal is an escalation item:
-  put it to the person. Do not work around it.
-- The operator naming changes to approve is the person's approval: drop
-  `--by orchestrator`.
-- Never approve a draft you wrote, a follow-up draft the loop wrote, or
-  anything while a question about it is open. (advisory: approval is a person act the status check records, not who proposed it)
-- A step only a person runs (a protected path's commit, a granted push) is a runbook: `references/tools.md`, "Person steps".
 
 ## Never
 
