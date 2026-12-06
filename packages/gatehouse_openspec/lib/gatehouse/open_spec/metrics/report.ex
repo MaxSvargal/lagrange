@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Metrics
-  alias Gatehouse.OpenSpec.Metrics.{Cost, Slow, Targets}
+  alias Gatehouse.OpenSpec.Metrics.{Cost, Predictions, Slow, Targets}
 
   @thin 5
   @metrics [
@@ -195,7 +195,9 @@ defmodule Gatehouse.OpenSpec.Metrics.Report do
     Enum.flat_map(repos, fn %{name: name, figures: f} ->
       ["#{name}:"] ++
         lanes(f) ++
-        waits(f) ++ reliability(f) ++ review(f) ++ cost(f) ++ defects(f) ++ delivery(f)
+        waits(f) ++
+        reliability(f) ++
+        review(f) ++ cost(f) ++ defects(f) ++ delivery(f) ++ Predictions.lines(f)
     end)
   end
 

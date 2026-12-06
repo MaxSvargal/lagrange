@@ -2,11 +2,16 @@ defmodule Lagrange.Loop.Vitals do
   @moduledoc """
   The loop's autonomy vitals with their targets (`coding-loop/FR-887`): hand
   acts, stalled run hours by cause class, the share closed by the loop and
-  the minutes to recover, per repository and in total.
+  the minutes to recover, per repository and in total; and the watch's
+  `vitals` ledger entry of each window (`coding-loop/FR-2039`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.Store.{Event, Hold, Item}
+  require Logger
+
+  alias Gatehouse.HeavyRun.Seat
+  alias Lagrange.Loop.{Inbox, Orchestrator}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop}
 
   @hand ["person", "orchestrator"]
   @recoveries [
@@ -189,4 +194,334 @@ defmodule Lagrange.Loop.Vitals do
 
   defp with_unit(nil, _), do: nil
   defp with_unit(v, unit), do: "#{v} #{unit}"
+
+  @doc """
+  The watch's vitals pass (`coding-loop/FR-2039`): the `vitals` entry of the
+  window of `loop: [vitals: [minutes:]]` that holds `facts.now`, keyed
+  `vitals:WINDOW_START`, written once. `facts`: `:now`, `:limit` (the lane
+  cap), `:running` (the loops holding a lane after this tick's starts),
+  `:decision` (the tick's start decision) and `:seams`: `:load` (`fn ->
+  five-minute load end`), `:cpus`, `:seats` (`root -> seat report`),
+  `:history` (`fn -> seat history rows end`), `:runs` (`root -> [%{run:,
+  repo:, kind:, at:}]`, the recorded check-host runs) and `:gate_status`
+  (`HostFaults.gate_status/2`). A wait past the 7-day median of its kind
+  (design D4) gets its own entry, keyed `vitals:wait:SOURCE:RUN`, written
+  once. It calls no agent and no tool. Returns the entries written.
+  """
+  @spec record(Path.t(), keyword(), map()) :: [struct()]
+  def record(root, config, facts) do
+    minutes = get_in(config, [:vitals, :minutes]) || 60
+    facts = Map.put(facts, :minutes, minutes)
+    key = "vitals:" <> DateTime.to_iso8601(window(facts.now, minutes))
+    clock? = not written?(root, key)
+    waits = waits(root, facts, clock?)
+    read = fn -> read(root, config, facts) end
+
+    clock =
+      if clock? do
+        horizon(root, facts.now)
+
+        figures =
+          read.()
+          |> Map.put("longest_wait", longest(waits))
+          |> Map.put("drift", Lagrange.Loop.Drift.pass(root, facts))
+
+        Lagrange.Loop.Predictions.score(root, facts.now,
+          read: (facts[:seams] || [])[:prediction_read]
+        )
+
+        [write(root, key, figures, nil, facts)]
+      else
+        []
+      end
+
+    late =
+      for w <- waits,
+          w["median_s"] && w["elapsed_s"] > w["median_s"],
+          wait_key = "vitals:wait:#{w["source"]}:#{w["run"]}",
+          not written?(root, wait_key),
+          do: write(root, wait_key, read.(), w, facts)
+
+    clock ++ late
+  end
+
+  @horizon_s 12 * 3600
+
+  # `coding-loop/FR-2040`: the open plan entries must reach 12 hours past the clock.
+  defp horizon(root, now) do
+    latest =
+      for entry <- Orchestrator.list(root, kind: "plan"),
+          entry.state != "done",
+          {:ok, due, _} <- [DateTime.from_iso8601((entry.data || %{})["due"] || "")],
+          do: due
+
+    covered = max(DateTime.diff(Enum.max(latest, DateTime, fn -> now end), now), 0)
+
+    if covered < @horizon_s do
+      reason =
+        "the plan covers #{Float.round(covered / 3600, 1)} h of the next 12 h: " <>
+          "add plan items due up to #{DateTime.to_iso8601(DateTime.add(now, @horizon_s))}"
+
+      Inbox.open(root, %{
+        kind: "plan_horizon",
+        addressee: "orchestrator",
+        key: "plan_horizon",
+        reason: reason,
+        data: %{"covered_s" => covered}
+      })
+
+      Inbox.revise(root, "plan_horizon", reason)
+    else
+      Inbox.close(root, "plan_horizon")
+    end
+  end
+
+  defp write(root, key, read, wait, facts) do
+    %{text: text, data: data} = entry(read, wait)
+    {:ok, written} = Orchestrator.append(root, "vitals", key, text, data: data, at: facts.now)
+    written
+  end
+
+  @doc """
+  Records that the orchestrator acted on the `vitals` entry `key`
+  (`coding-loop/FR-2039`): one `vitals_acted` entry naming the changes it
+  `started` and the drafts it wrote. Refused for a key no `vitals` entry has.
+  """
+  @spec acted(Path.t(), String.t(), [String.t()], [String.t()], keyword()) ::
+          {:ok, struct()} | {:error, String.t()}
+  def acted(root, key, started, drafted, opts \\ []) do
+    if written?(root, key) do
+      text =
+        "acted on #{key}: started #{Enum.join(started, ", ") |> none()}; " <>
+          "drafted #{Enum.join(drafted, ", ") |> none()}"
+
+      data = %{"started" => started, "drafted" => drafted}
+      Orchestrator.put(root, "vitals_acted", key, text, Keyword.put(opts, :data, data))
+    else
+      {:error, "no vitals entry #{key}"}
+    end
+  end
+
+  defp none(""), do: "none"
+  defp none(text), do: text
+
+  @doc "The newest `vitals` entry of `root` no `vitals_acted` entry names, a wait before a clock entry of the same time, or nil."
+  @spec unacted(Path.t()) :: struct() | nil
+  def unacted(root) do
+    acted = MapSet.new(Orchestrator.list(root, kind: "vitals_acted"), & &1.key)
+
+    root
+    |> Orchestrator.list(kind: "vitals")
+    |> Enum.reject(&MapSet.member?(acted, &1.key))
+    |> Enum.max_by(&{DateTime.to_unix(&1.inserted_at, :microsecond), wait?(&1.key)}, fn -> nil end)
+  end
+
+  defp wait?("vitals:wait:" <> _), do: 1
+  defp wait?(_key), do: 0
+
+  @week_s 7 * 86_400
+  @least 3
+
+  @doc """
+  The running waits of `root` at `:now`, each with its 7-day median, as the
+  `vitals:wait` entries hold them, whether past their median or not.
+  `:seams` as `record/3` takes them.
+  """
+  @spec running(Path.t(), keyword()) :: [map()]
+  def running(root, opts),
+    do: waits(root, %{now: opts[:now] || DateTime.utc_now(), seams: opts[:seams] || []}, true)
+
+  defp waits(root, facts, all?) do
+    seams = facts[:seams] || []
+    history = (seams[:history] || (&Seat.history/0)).()
+    status = seams[:gate_status] || (&Lagrange.Loop.HostFaults.gate_status/2)
+    project = Seat.project(root)
+    since = DateTime.to_unix(facts.now) - @week_s
+
+    gates =
+      for run <- (seams[:runs] || (&gate_runs/1)).(root),
+          median = gate_median(history, run.kind, project, since),
+          elapsed = DateTime.diff(facts.now, run.at),
+          all? or (median && elapsed > median),
+          status.(run.repo, run.run) == :running do
+        %{
+          "source" => "gate",
+          "run" => run.run,
+          "kind" => run.kind,
+          "elapsed_s" => elapsed,
+          "median_s" => median,
+          "slowest_step" => slowest_step(history, project, since)
+        }
+      end
+
+    gates ++ loop_waits(root, facts.now)
+  end
+
+  defp gate_runs(root) do
+    for entry <- Orchestrator.list(root),
+        run = (entry.data || %{})["gate_run"],
+        is_binary(run) do
+      %{
+        run: run,
+        repo: Path.basename(root),
+        kind: entry.data["gate"] || "mix prepush",
+        at: entry.inserted_at
+      }
+    end
+    |> Enum.uniq_by(& &1.run)
+  end
+
+  defp samples(history, kind, project, since) do
+    for %{"kind" => ^kind, "exit" => 0, "seconds" => s} = row <- history,
+        row["project"] in [nil, project],
+        epoch(row["at"]) >= since,
+        do: s
+  end
+
+  defp gate_median(history, kind, project, since) do
+    s = samples(history, kind, project, since)
+    if length(s) >= @least, do: Seat.median(s)
+  end
+
+  defp slowest_step(history, project, since) do
+    history
+    |> Enum.map(& &1["kind"])
+    |> Enum.filter(&(is_binary(&1) and String.starts_with?(&1, "step:")))
+    |> Enum.uniq()
+    |> Enum.flat_map(fn kind ->
+      case samples(history, kind, project, since) do
+        [] -> []
+        s -> [%{"kind" => kind, "median_s" => Seat.median(s)}]
+      end
+    end)
+    |> Enum.max_by(& &1["median_s"], fn -> nil end)
+  end
+
+  defp epoch(at) when is_integer(at), do: at
+
+  defp epoch(at) when is_binary(at) do
+    case Integer.parse(at) do
+      {n, _} -> n
+      :error -> 0
+    end
+  end
+
+  defp epoch(_at), do: 0
+
+  defp loop_waits(root, now) do
+    loops = Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
+    since = DateTime.add(now, -@week_s)
+
+    ended =
+      for l <- loops,
+          l.outcome && l.finished_at && DateTime.compare(l.finished_at, since) != :lt,
+          do: {l.kind, DateTime.diff(l.finished_at, l.inserted_at)}
+
+    for l <- loops, is_nil(l.outcome) do
+      samples = for {kind, s} <- ended, kind == l.kind, do: s
+
+      %{
+        "source" => "loop",
+        "run" => l.id,
+        "kind" => "loop " <> l.kind,
+        "elapsed_s" => DateTime.diff(now, l.inserted_at),
+        "median_s" => if(length(samples) >= @least, do: Seat.median(samples))
+      }
+    end
+  end
+
+  defp longest([]), do: nil
+  defp longest(waits), do: Enum.max_by(waits, & &1["elapsed_s"])
+
+  @doc "The watch's call of `record/3`, never raising into the tick."
+  @spec watch(Path.t(), keyword(), map()) :: [struct()]
+  def watch(root, config, facts) do
+    record(root, config, facts)
+  rescue
+    error ->
+      Logger.warning("vitals not written: " <> Exception.message(error))
+      []
+  end
+
+  @doc """
+  A `vitals` entry's text and data from the figures `read` holds, for the
+  window or, with `wait`, for that wait past its median.
+  """
+  @spec entry(map(), map() | nil) :: %{text: String.t(), data: map()}
+  def entry(read, nil) do
+    text =
+      "vitals #{read["window"]}: load #{read["load_per_core"] || "unread"}/core, " <>
+        "#{read["free_seats"] || "?"} free seats, #{read["free_lanes"]} of #{read["lane_cap"]} lanes free, " <>
+        "#{length(read["runnable"])} runnable, #{length(read["repeats"])} repeated shapes"
+
+    %{text: String.slice(text, 0, 280), data: read}
+  end
+
+  def entry(read, wait) do
+    step =
+      case wait["slowest_step"] do
+        %{"kind" => kind, "median_s" => s} -> ", slowest #{kind} #{span(s)}"
+        _ -> ""
+      end
+
+    text =
+      "vitals wait: #{wait["kind"]} #{wait["run"]} #{span(wait["elapsed_s"])} against a 7-day median of " <>
+        "#{span(wait["median_s"])}#{step}; idle: load #{read["load_per_core"] || "unread"}/core, " <>
+        "#{read["free_seats"] || "?"} free seats, #{read["free_lanes"]} of #{read["lane_cap"]} lanes free, " <>
+        "#{length(read["runnable"])} runnable"
+
+    %{text: String.slice(text, 0, 280), data: Map.put(read, "wait", wait)}
+  end
+
+  defp span(seconds) when seconds >= 3600, do: "#{Float.round(seconds / 3600, 1)} h"
+  defp span(seconds), do: "#{div(seconds, 60)} min"
+
+  defp window(now, minutes) do
+    step = minutes * 60
+    DateTime.from_unix!(div(DateTime.to_unix(now), step) * step)
+  end
+
+  defp written?(root, key),
+    do: Orchestrator.list(root, kind: "vitals") |> Enum.any?(&(&1.key == key))
+
+  defp read(root, _config, facts) do
+    seams = facts[:seams] || []
+    cpus = seams[:cpus] || Seat.cpus()
+    load = (seams[:load] || fn -> Seat.loads().five end).()
+    seats = (seams[:seats] || (&Seat.report/1)).(root)
+    free_lanes = max(facts.limit - facts.running, 0)
+
+    %{
+      "window" => DateTime.to_iso8601(window(facts.now, facts[:minutes] || 60)),
+      "at" => DateTime.to_iso8601(facts.now),
+      "load" => load,
+      "cpus" => cpus,
+      "load_per_core" => load && Float.round(load / cpus, 2),
+      "seats" => seats["heavy_seats"],
+      "free_seats" => free_seats(seats),
+      "lane_cap" => facts.limit,
+      "running" => facts.running,
+      "free_lanes" => free_lanes,
+      "repeats" => repeats(root, facts.now),
+      "runnable" =>
+        Enum.take(Lagrange.Loop.Watch.startable(facts.decision)["changes"] || [], free_lanes)
+    }
+  end
+
+  defp free_seats(%{"heavy_seats" => seats, "held" => held}) when is_integer(seats),
+    do: max(seats - length(held), 0)
+
+  defp free_seats(_report), do: nil
+
+  defp repeats(root, now) do
+    for shape <- Orchestrator.repeats(root, 7, now), shape.count > 1 do
+      %{
+        "command" => shape.command,
+        "subject" => shape.subject,
+        "class" => shape.class,
+        "count" => shape.count
+      }
+    end
+    |> Enum.take(5)
+  end
 end
