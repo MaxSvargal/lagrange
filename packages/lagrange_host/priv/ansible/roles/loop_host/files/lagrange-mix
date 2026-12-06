@@ -229,7 +229,9 @@ cleanup() {
 }
 # A killed run ends its seat's ssh first, so nothing still writes into or reads from its temporary directory.
 stop() {
-  [ -z "$tmp" ] || [ ! -s "$tmp/ssh.pid" ] || kill "$(cat "$tmp/ssh.pid")" 2> /dev/null
+  local pid=""
+  [ -z "$tmp" ] || [ ! -s "$tmp/ssh.pid" ] || read -r pid < "$tmp/ssh.pid"
+  [ "$pid" -gt 0 ] 2>/dev/null && kill "$pid" 2>/dev/null
   wait
   exit "$1"
 }
