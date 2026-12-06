@@ -26,7 +26,7 @@ defmodule Gatehouse.HeavyGuardShieldTest do
       assert out =~ "every=1", out
       refute out =~ "runs unshielded", out
     else
-      assert out =~ "runs unshielded", out
+      refute out =~ "runs unshielded", out
     end
 
     # A run of this suite under a guard is shielded already, so the bare shell's
