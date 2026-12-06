@@ -230,6 +230,9 @@ exit 0
 
       assert service =~ "mix lagrange.loop sweep --roots #{roots} --quiet-hours 3", service
 
+      assert service =~ ~r/ExecStartPre=.*mix deps\.get'\nExecStart=/,
+             "a lock that moved without a deps.get fails the sweep: #{service}"
+
       timer = File.read!(Path.join(units(dir), "lagrange-worktree-sweep.timer"))
       assert timer =~ "OnUnitActiveSec=30min", timer
 
