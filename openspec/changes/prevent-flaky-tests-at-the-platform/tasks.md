@@ -45,7 +45,12 @@
 
 ## 3. Flake ledger and budget (framework)
 
-- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
+- [x] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
+  Result: rows hold the file as a path from the checkout root, so the budget (3.2) matches it against the push's diff.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- recorded retry passes only when no retried test failed again
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S2 a partial retry records the tests that passed"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- dropped the call that records unattributed workers
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S4 an unattributed job is recorded against its worker"
 - [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
   - It rewrites the file without rows older than 14 days.
   - It counts rows for the current blob, leaving out runs with three or more retry passes, which it reports as bursts.
