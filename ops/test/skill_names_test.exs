@@ -109,7 +109,7 @@ defmodule Ops.SkillNamesTest do
     skills = for s <- File.ls!(@skills), String.starts_with?(s, "lagrange-"), do: s
 
     assert Enum.sort(skills) ==
-             ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer lagrange-test-kit)
+             ~w(lagrange-lane-protocol lagrange-orchestrator lagrange-reviewer lagrange-strategist lagrange-test-kit)
 
     assert failures(@skills) == []
   end

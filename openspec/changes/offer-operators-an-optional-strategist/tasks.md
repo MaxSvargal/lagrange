@@ -28,7 +28,7 @@
 
 ## 3. The skills
 
-- [ ] 3.1 After 1.2 and 2.1, add `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-strategist/SKILL.md` (the pass of `coding-loop/FR-2057`: the scheduled wake and the background `strategist wait`, the reading order from `fleet`, the forms of a direction and a strategy revision, the reads after a compaction, `strategist coach`, `strategist record`, the weekly rebuild of the operator's priorities file through `Gatehouse.Lessons.scrub/2` and the method question of design D7) and `references/owner-priorities.md` as an empty template (design D6). Add one line to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`: a direction signed by an operator's tool is answered as the operator's own, within that operator's grants. {no-behavior: skill text} {tokens: 20000}
+- [x] 3.1 After 1.2 and 2.1, add `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-strategist/SKILL.md` (the pass of `coding-loop/FR-2057`: the scheduled wake and the background `strategist wait`, the reading order from `fleet`, the forms of a direction and a strategy revision, the reads after a compaction, `strategist coach`, `strategist record`, the weekly rebuild of the operator's priorities file through `Gatehouse.Lessons.scrub/2` and the method question of design D7) and `references/owner-priorities.md` as an empty template (design D6). Add one line to `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md`: a direction signed by an operator's tool is answered as the operator's own, within that operator's grants. {no-behavior: skill text} {tokens: 20000}
   Verify: `mix test ops/test/skill_names_test.exs` and `mix gatehouse.step prompt_names` green.
 
 ## 4. Gates

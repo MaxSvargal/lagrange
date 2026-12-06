@@ -126,6 +126,7 @@ At `due: window`, run `window close --note "<what held the window back>"`, write
 The window you keep is one operator's: plan it against that operator's newest `strategy` entry (`strategy show --operator NAME`).
 When the operator states a goal, record it the same turn with `strategy set --file PATH --operator NAME`: each goal with its metric, target and date, and the figures read; a revision a tool writes carries `--tool NAME`.
 Answer each `direction` in the turn it arrives: `direction close ID --evidence TEXT --read REFS` when its done criterion holds, or `direction refuse ID --reason TEXT`; a direction from an operator's tool acts only within that operator's grants, and the runner refuses and puts to the person what no grant covers.
+A direction signed by an operator's tool (`--tool NAME`) is answered as the operator's own, within that operator's grants.
 A `drift:` item is yours: correct the plan first (plan entries that link the work to a goal's metric), ask the operator second, and hold only under a standing grant.
 For a question across an operator's products, read `fleet --operator NAME --json` once instead of each host.
 
