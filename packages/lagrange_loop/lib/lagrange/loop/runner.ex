@@ -732,7 +732,7 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-430`: the markers of the base the watch read count with the tree's.
   defp pick(worktree, changes, base) do
-    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base))
+    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base, line: changes))
     {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
   end
 

@@ -8,7 +8,7 @@ package_surface	276
 package_tests	18
 quarantine	4
 registries	60	# change: judge-tests-by-work-not-host-speed
-source_rules	31	# change: keep-the-loop-host-moving
+source_rules	240	# change: check-source-rules-per-changed-blob (cold scan; 31 was a warm-cache run)
 ceilings	4
 deprecations	7
 deps.unlock	4
