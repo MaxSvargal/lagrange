@@ -86,7 +86,7 @@ None.
 
 ## Impact
 
-- `ops/lib/canary.ex`: the removed-or-renamed set is shared with
+- `ops/lib/canary.ex` (lagrange_ops): the removed-or-renamed set is shared with
   `refuse-removing-a-module-a-product-still-names`; the product's `main`
   read beside it.
 - `packages/gatehouse_openspec/lib/gatehouse/open_spec/land.ex`: the hold

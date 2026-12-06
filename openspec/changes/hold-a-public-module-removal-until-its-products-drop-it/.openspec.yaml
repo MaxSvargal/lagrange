@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 level: platform
 depends_on: [refuse-removing-a-module-a-product-still-names]
 blast_radius: contained
