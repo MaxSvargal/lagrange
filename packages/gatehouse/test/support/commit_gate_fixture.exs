@@ -8,6 +8,11 @@ defmodule Gatehouse.Tests.CommitGateFixture do
   import Gatehouse.GitFixture, only: [git!: 2, put!: 3]
 
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
+  @meta "openspec/changes/c/.openspec.yaml"
+  @metadata Path.expand(
+              "../../../gatehouse_openspec/lib/gatehouse/open_spec/metadata.ex",
+              __DIR__
+            )
 
   def source(value), do: "defmodule Bad do\n  def bad, do: :#{value}\nend\n"
 
@@ -19,10 +24,16 @@ defmodule Gatehouse.Tests.CommitGateFixture do
   # ignores nothing, so the gate's own `_build/gatehouse/` output is
   # untracked: the working tree differs from the staged tree after the
   # first run, and the shadow it clones `_build` into differs too, which
-  # is how a shadow once started a shadow per level.
-  def fixture(root) do
+  # is how a shadow once started a shadow per level. With `loop_state: true`
+  # the base also holds the open change `c` and a step `mark`, of no
+  # paths, appends to `marker` on each run, and the gate reads metadata
+  # through the dialect (`coding-loop/FR-791`).
+  def fixture(root, opts \\ []) do
     project = Path.join(root, "project")
     ran = Path.join(root, "ran")
+    marker = Path.join(root, "marker")
+    loop_state? = Keyword.get(opts, :loop_state, false)
+    deps_own? = Keyword.get(opts, :deps_own, false)
     vm = Path.join(root, "vm.pid")
     File.mkdir_p!(project)
     git!(project, ["init", "-q", "-b", "main"])
@@ -61,7 +72,9 @@ defmodule Gatehouse.Tests.CommitGateFixture do
                 else: :ok
             end
           }
-        ]
+        ] ++
+          #{if deps_own?, do: "[%Gatehouse.Step{name: \"deps_own\", fix: {:edit, \"deps\"}, run: fn _argv -> Gatehouse.DepsOwn.main(File.cwd!()) end}]", else: "[]"} ++
+          #{if loop_state?, do: mark(marker), else: "[]"}
       end
 
       def steps(_gate), do: []
@@ -70,6 +83,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
 
     put!(project, ".gatehouse.exs", ~s([base: "main", gates: FixtureGate]\n))
 
+    if loop_state?, do: put!(project, @meta, meta(1))
     put!(project, "lib/bad.ex", source(:good))
     git!(project, ["add", "-A"])
     git!(project, @author ++ ["commit", "-q", "--no-verify", "-m", "Base"])
@@ -81,6 +95,7 @@ defmodule Gatehouse.Tests.CommitGateFixture do
 
     run =
       "Application.ensure_all_started(:mix); Code.require_file(#{inspect(gate)}); " <>
+        dialect(loop_state?) <>
         "Mix.Tasks.Gatehouse.Run.run(System.argv())"
 
     put!(bin, "mix", """
@@ -98,8 +113,32 @@ defmodule Gatehouse.Tests.CommitGateFixture do
     """)
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
-    %{project: project, bin: bin, ran: ran, gates: gates, root: root, vm: vm}
+    %{project: project, bin: bin, ran: ran, gates: gates, root: root, vm: vm, marker: marker}
   end
+
+  def meta_path, do: @meta
+
+  def meta(priority, status \\ "approved"),
+    do: "schema: lagrange\ncreated: 2026-11-23\nstatus: #{status}\npriority: #{priority}\n"
+
+  defp mark(marker) do
+    """
+    [
+      %Gatehouse.Step{
+        name: "mark",
+        fix: {:edit, "x"},
+        run: fn _argv -> File.write!(#{inspect(marker)}, "ran\\n", [:append]) end
+      }
+    ]
+    """
+  end
+
+  defp dialect(false), do: ""
+
+  defp dialect(true),
+    do:
+      "Code.ensure_loaded?(Gatehouse.OpenSpec.Metadata) or " <>
+        "Code.require_file(#{inspect(@metadata)}); "
 
   # Each commit starts at most two gate VMs, the hook's and its shadow's;
   # the stub `mix` refuses a third, so a recursion fails here and stops.

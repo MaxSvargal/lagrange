@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-05
+status: approved
+level: process
+depends_on: [take-the-person-off-the-orchestrators-routine, describe-the-host-fleet-in-one-file, forecast-each-change-by-capacity-and-delivery-rate]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: person_routine_messages_to_orchestrators_per_day lower

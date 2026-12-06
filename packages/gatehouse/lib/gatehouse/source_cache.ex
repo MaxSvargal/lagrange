@@ -11,7 +11,11 @@ defmodule Gatehouse.SourceCache do
   is the exception: its result depends on the bytes alone, so it is kept under
   the content hash in a file named without the root, a cloned `_build` serves
   it, and a save keeps only the entries a run used (`gates/FR-034`). A
-  file unread for a week is removed.
+  portable scan is also kept under `gatehouse/source_cache` in the git common dir, so
+  every worktree of the repository reads what another saved (`gates/FR-071`).
+  Under `GATEHOUSE_ALL` (`mix prepush --all`) a fetch reads no cached result
+  and keeps the one it computes (`gates/FR-073`). A file unread for a week is
+  removed.
   """
   @moduledoc tier: :public
 
@@ -27,8 +31,8 @@ defmodule Gatehouse.SourceCache do
   of its content (`verification/FR-1308`). With `portable: true` the result
   must be a function of the file's bytes alone: it is kept under that object
   id or content hash in a cache file whose name holds no checkout root, so a
-  cloned `_build` serves it, and a save keeps only the entries this run used
-  (`gates/FR-034`).
+  cloned `_build` or another worktree of the repository serves it, and a save
+  keeps only the entries this run used (`gates/FR-034`, `gates/FR-071`).
   """
   def fetch(module, name, path, fun, opts \\ []) do
     scan = {module, name, module.module_info(:md5)}
@@ -73,7 +77,7 @@ defmodule Gatehouse.SourceCache do
   defp cached(table, scan, path, tag, portable) do
     key = key(scan, path, tag, portable)
 
-    case :ets.lookup(table, key) do
+    case !Gatehouse.ProjectKey.all?() and :ets.lookup(table, key) do
       [{^key, ^tag, value}] ->
         if portable, do: :ets.insert(table, {{:used, key}, nil, nil})
         {:ok, value}
@@ -226,16 +230,19 @@ defmodule Gatehouse.SourceCache do
 
     for {{:dirty, scan}, portable, _} <- :ets.match_object(table, {{:dirty, :_}, :_, :_}),
         :ets.take(table, {:dirty, scan}) != [] do
-      path = file(scan, portable)
-      Gatehouse.AtomicFile.write!(path, :erlang.term_to_binary(rows(table, scan, portable)))
+      binary = :erlang.term_to_binary(rows(table, scan, portable))
+      path = file(scan, portable, store())
+      Gatehouse.AtomicFile.write!(path, binary)
       drop_superseded(path)
+      if portable, do: save_shared(table, scan, binary)
     end
 
     cutoff = System.os_time(:second) - @unread_s
 
-    for {:ok, names} <- [File.ls(store())],
+    for dir <- Enum.uniq([store(), shared_store(table)]),
+        {:ok, names} <- [File.ls(dir)],
         name <- names,
-        path = Path.join(store(), name),
+        path = Path.join(dir, name),
         {:ok, %{mtime: mtime}} <- [File.stat(path, time: :posix)],
         mtime < cutoff,
         do: File.rm(path)
@@ -264,23 +271,75 @@ defmodule Gatehouse.SourceCache do
         do: row
   end
 
-  defp file({module, name, _md5} = scan, portable) do
-    owner = if portable, do: scan, else: {scan, Gatehouse.Config.root()}
-    Path.join(store(), "#{inspect(module)}-#{hash({module, name})}-#{hash(owner)}.etf")
+  # The directory of the portable scans every worktree of the repository
+  # holding the root shares: the `:cache_dir` override, else
+  # `gatehouse/source_cache` in its git common dir, else `store/0`.
+  defp shared_store(table) do
+    root = Gatehouse.Config.root()
+
+    case Gatehouse.Config.override(:cache_dir) || :ets.lookup(table, {:shared_store, root}) do
+      [{_, dir, _}] ->
+        dir
+
+      [] ->
+        dir = common_store(root)
+        :ets.insert(table, {{:shared_store, root}, dir, nil})
+        dir
+
+      dir ->
+        dir
+    end
   end
+
+  defp common_store(root) do
+    with true <- File.dir?(root),
+         {dir, 0} <-
+           System.cmd("git", ~w(rev-parse --path-format=absolute --git-common-dir),
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+      Path.join([String.trim(dir), "gatehouse", "source_cache"])
+    else
+      _ -> store()
+    end
+  end
+
+  # A save another worktree races, or a common dir the run may not write,
+  # costs the next worktree a cold scan, never the run.
+  defp save_shared(table, scan, binary) do
+    dir = shared_store(table)
+
+    if dir != store() do
+      path = file(scan, true, dir)
+      if Gatehouse.AtomicFile.write(path, binary) == :ok, do: drop_superseded(path)
+    end
+  end
+
+  defp file({module, name, _md5} = scan, portable, dir) do
+    owner = if portable, do: scan, else: {scan, Gatehouse.Config.root()}
+    Path.join(dir, "#{inspect(module)}-#{hash({module, name})}-#{hash(owner)}.etf")
+  end
+
+  defp files(_table, scan, false), do: [file(scan, false, store())]
+
+  defp files(table, scan, true),
+    do: Enum.uniq([file(scan, true, shared_store(table)), file(scan, true, store())])
 
   defp hash(term),
     do: Base.encode16(:crypto.hash(:md5, :erlang.term_to_binary(term)), case: :lower)
 
+  # A dot file is another save's write in flight.
   defp drop_superseded(path) do
+    dir = Path.dirname(path)
     prefix = String.replace(Path.basename(path), ~r/-[0-9a-f]{32}\.etf\z/, "")
 
-    for {:ok, names} <- [File.ls(store())],
+    for {:ok, names} <- [File.ls(dir)],
         name <- names,
         name != Path.basename(path),
+        not String.starts_with?(name, "."),
         (String.starts_with?(name, prefix <> "-") and String.ends_with?(name, ".etf")) or
           not Regex.match?(@name, name),
-        do: File.rm(Path.join(store(), name))
+        do: File.rm(Path.join(dir, name))
   end
 
   defp load(table, scan, portable) do
@@ -290,7 +349,7 @@ defmodule Gatehouse.SourceCache do
 
       :ets.insert_new(table, {{:loading, scan}, self(), nil}) ->
         try do
-          :ets.insert(table, read_rows(file(scan, portable)))
+          :ets.insert(table, Enum.flat_map(files(table, scan, portable), &read_rows/1))
         after
           :ets.insert(table, {{:loaded, scan}, nil, nil})
         end

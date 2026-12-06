@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-03
-status: draft
+status: approved
 level: platform
 depends_on: [send-mail-through-a-host-mail-relay, send-mail-through-a-smarthost-with-a-login, send-organization-mail-through-its-own-smtp-connection]
 blast_radius: coupled

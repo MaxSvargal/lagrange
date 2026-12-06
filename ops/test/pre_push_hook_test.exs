@@ -1,6 +1,7 @@
 defmodule Ops.PrePushHookTest do
   @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's prepush record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
   use ExUnit.Case, async: true
+  # guards: packages/gatehouse/priv/githooks/pre-push
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @root Path.expand("../..", __DIR__)
@@ -52,13 +53,14 @@ defmodule Ops.PrePushHookTest do
   @tag scenario: "testing/FR-1190/S2"
   test "a failed check refuses another branch, and a head with no record refuses main",
        %{tmp_dir: repo} do
-    assert hook(repo, "refs/heads/feature", @sha, ["openspec.check"]) ==
-             {1, ["openspec.check"]}
+    assert hook(repo, "refs/heads/feature", @sha, ["gatehouse.passed", "openspec.check"]) ==
+             {1, ["gatehouse.passed openspec.check #{@sha}", "openspec.check", "openspec.check"]}
 
     assert hook(repo, "refs/heads/main", @sha, ["gatehouse.passed"]) ==
              {1, ["gatehouse.passed prepush #{@sha}"]}
 
-    assert hook(repo, "refs/heads/main", @zero, ["openspec.check"]) == {1, ["openspec.check"]}
+    assert hook(repo, "refs/heads/main", @zero, ["openspec.check"]) ==
+             {1, ["openspec.check", "openspec.check"]}
   end
 
   @tag scenario: "testing/FR-1190/S3"

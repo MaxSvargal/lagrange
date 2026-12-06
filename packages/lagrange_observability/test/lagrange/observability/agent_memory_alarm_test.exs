@@ -32,8 +32,11 @@ defmodule Lagrange.Observability.AgentMemoryAlarmTest do
         end
       )
 
+    run = System.unique_integer([:positive])
+    Logger.metadata(alarm_run: run)
+
     log =
-      capture_log(fn ->
+      capture_log([metadata: [:alarm_run]], fn ->
         for interval <- 1..5 do
           Process.put(:interval, interval)
           Agent.tick(config, DateTime.utc_now())
@@ -47,8 +50,8 @@ defmodule Lagrange.Observability.AgentMemoryAlarmTest do
           do: reading
 
     assert readings == [0, 1, 1, 0, 0]
-    assert length(Regex.scan(~r/memory alarm raised/, log)) == 1
-    assert length(Regex.scan(~r/memory alarm cleared/, log)) == 1
+    assert length(Regex.scan(~r/alarm_run=#{run} .*memory alarm raised/, log)) == 1
+    assert length(Regex.scan(~r/alarm_run=#{run} .*memory alarm cleared/, log)) == 1
   end
 
   defp collect do

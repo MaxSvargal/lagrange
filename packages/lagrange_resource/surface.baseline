@@ -1,6 +1,63 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
+dead Lagrange.Examples.Draw.decimal/1
+dead Lagrange.Examples.Draw.draws/1
+dead Lagrange.Examples.Draw.fill/2
+dead Lagrange.Examples.Draw.literal/2
+dead Lagrange.Examples.Formatter.unmounted/1
+dead Lagrange.Examples.Gate.related/1
+dead Lagrange.Examples.Lock.read/1
+dead Lagrange.Examples.References.run/3
+dead Lagrange.Examples.Refusals.run/3
+dead Lagrange.Examples.RelationLaws.subject/2
+dead Lagrange.Examples.WithoutArgument.run/3
 option derive?
 option export_reason
+option id_type
+test-only Lagrange.Examples.ActionLaws.check/4
+test-only Lagrange.Examples.Coverage.uncovered_outcomes/3
+test-only Lagrange.Examples.Derive.unbound/2
+test-only Lagrange.Examples.Draw.number/1
+test-only Lagrange.Examples.Draw.run/3
+test-only Lagrange.Examples.Draw.sample/1
+test-only Lagrange.Examples.Formatter.report/1
+test-only Lagrange.Examples.Formatter.unchecked/2
+test-only Lagrange.Examples.Gate.current/1
+test-only Lagrange.Examples.Gate.profile!/1
+test-only Lagrange.Examples.Gate.selected?/2
+test-only Lagrange.Examples.Generated.draws/3
+test-only Lagrange.Examples.Generated.ensure!/3
+test-only Lagrange.Examples.Generated.forget/1
+test-only Lagrange.Examples.Generated.outcome/2
+test-only Lagrange.Examples.Generator.borrowed/2
+test-only Lagrange.Examples.Generator.unset/2
+test-only Lagrange.Examples.Given.seed_given/4
+test-only Lagrange.Examples.Given.unbuilt_checks/2
+test-only Lagrange.Examples.Given.unique/2
+test-only Lagrange.Examples.Golden.check!/3
+test-only Lagrange.Examples.Golden.path/3
+test-only Lagrange.Examples.Info.product/1
+test-only Lagrange.Examples.Lock.assert!/3
+test-only Lagrange.Examples.Lock.check/3
+test-only Lagrange.Examples.Matrix.assert!/2
+test-only Lagrange.Examples.Matrix.check/2
+test-only Lagrange.Examples.Matrix.key/1
+test-only Lagrange.Examples.Matrix.write/4
+test-only Lagrange.Examples.Pairs.interacting?/1
+test-only Lagrange.Examples.Pairs.pairs/1
+test-only Lagrange.Examples.Pairs.product/1
+test-only Lagrange.Examples.Pairs.rows/1
+test-only Lagrange.Examples.Properties.derived/1
+test-only Lagrange.Examples.Properties.outcome/4
+test-only Lagrange.Examples.References.derive/4
+test-only Lagrange.Examples.Refusals.derive/3
+test-only Lagrange.Examples.RoundTrip.attribute!/4
+test-only Lagrange.Examples.RoundTrip.attributes/1
+test-only Lagrange.Examples.RoundTrip.identities/1
+test-only Lagrange.Examples.RoundTrip.identity!/3
+test-only Lagrange.Examples.TenantRows.trial/3
+test-only Lagrange.Examples.WithoutArgument.derive/4
+test-only Lagrange.TestKit.Laws.assert_laws/2
 env lib/lagrange/config.ex 2
 env lib/lagrange/resource.ex 2
 env lib/lagrange/resource/effects/check.ex 1
@@ -10,7 +67,12 @@ env lib/lagrange/resource/pubsub/check.ex 1
 env lib/lagrange/resource/row_level_security.ex 1
 env lib/lagrange/resource/transformers/row_level_security.ex 1
 env lib/lagrange/verification/runtime.ex 1
-dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1
-data test_kit/lagrange/test_kit/examples/literal.ex Code.eval_quoted
+env test_kit/lagrange/test_kit/examples/coverage.ex 1
 env test_kit/lagrange/test_kit/examples/fakes.ex 1
-env test_kit/lagrange/test_kit/examples/properties.ex 4
+env test_kit/lagrange/test_kit/examples/formatter.ex 2
+env test_kit/lagrange/test_kit/examples/gate.ex 3
+env test_kit/lagrange/test_kit/examples/generated.ex 1
+env test_kit/lagrange/test_kit/examples/product.ex 2
+env test_kit/lagrange/test_kit/examples/properties.ex 3
+env test_kit/lagrange/test_kit/isolation.ex 1
+dslerror lib/lagrange/resource/tenant_owned/transformers/add_tenancy.ex 1

@@ -1,0 +1,32 @@
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-1957/S1
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1957/S2
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1957/S3
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1957/S4
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1958/S1
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1958/S2
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1958/S3
+    test: test/notification_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1959/S1
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments
+  - id: billing/FR-1960/S1
+    test: test/providers/tochka_test.exs
+    app: lagrange_payments

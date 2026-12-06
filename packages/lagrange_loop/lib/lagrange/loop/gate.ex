@@ -27,6 +27,7 @@ defmodule Lagrange.Loop.Gate do
   @tail 20
   @ansi ~r/\e\[[0-9;]*m/
   @summary ~r/^(?:\*\* \(Mix\) )?[\w.-]+: \d+ failed, \d+ skipped: (.+)$/
+  @skipped ~r/^\s+([\w.-]+)\s+(?:skipped, |not run: )/m
   @compile_failed ~r/== Compilation error|\(CompileError\)|could not compile dependency/
   @no_deps ~r/Can't continue due to errors on dependencies\s*\z/
   @seat_start ~r/^lane-gate: seat \d+ of \S+ runs tree /
@@ -837,9 +838,13 @@ defmodule Lagrange.Loop.Gate do
 
     names = findings |> Enum.map(& &1.step) |> Enum.uniq()
 
+    skipped =
+      for [name] <- Regex.scan(@skipped, String.replace(out, @ansi, ""), capture: :all_but_first),
+          do: name
+
     check = %{
       passed: status == 0 and names == [],
-      gaming: Enum.any?(names, &(&1 in @gaming)),
+      gaming: Enum.any?(names, &(&1 in @gaming and &1 not in skipped)),
       findings: findings,
       failing: names,
       environment: environment

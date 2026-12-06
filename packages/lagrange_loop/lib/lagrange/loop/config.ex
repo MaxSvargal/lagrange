@@ -64,6 +64,7 @@ defmodule Lagrange.Loop.Config do
     process may record nothing under the load hold (nil: four times `limit_wait`, `false`
     off, `coding-loop/FR-1993`); `agent_share: [window_s:, foreign_share:, loops_reserved:]`,
     the health pass's agent share check (`coding-loop/FR-1955`).
+  - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -103,6 +104,7 @@ defmodule Lagrange.Loop.Config do
     models: [coder: "opus", fallback: "sonnet"],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
+    forecast: [],
     batch_rotate: false,
     batch_rule: :affinity,
     batch_affinity: 0.2,
@@ -147,6 +149,7 @@ defmodule Lagrange.Loop.Config do
     idle_rounds: nil,
     staging: [],
     health: [],
+    vitals: [],
     orchestrator: [],
     archive: [],
     standing: [],
@@ -187,6 +190,15 @@ defmodule Lagrange.Loop.Config do
     harness_pressure: 30,
     output_minutes: 120
   ]
+  @vitals [
+    hand_acts_per_day: 2,
+    longest_without_hand_h: 72,
+    stalled_run_h_per_day: 24,
+    loop_closed_share: 0.9,
+    overload_recover_min: 30,
+    diverged_recover_min: 30,
+    death_recover_min: 15
+  ]
   @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
     brief_bytes: 8192,
@@ -211,6 +223,10 @@ defmodule Lagrange.Loop.Config do
 
   @impl true
   def key, do: :loop
+
+  @doc false
+  @spec keys() :: [atom()]
+  def keys, do: Keyword.keys(@defaults)
 
   @doc false
   def stores, do: Lagrange.Loop.State.stores()
@@ -247,6 +263,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:finish, &Keyword.merge([shape: [], critical: [], merged: []], &1))
     |> Keyword.update!(:staging, &staging!/1)
     |> Keyword.update!(:health, &health!/1)
+    |> Keyword.update!(:vitals, &vitals!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:archive, &archive!/1)
     |> Keyword.update!(:standing, &standing!/1)
@@ -477,6 +494,16 @@ defmodule Lagrange.Loop.Config do
     :failed_retries,
     :failed_retry_hours
   ]
+
+  defp vitals!(section) do
+    section = Keyword.merge(@vitals, Keyword.validate!(section, @vitals))
+
+    for {key, value} <- section, not (is_number(value) and value >= 0) do
+      raise ArgumentError, "loop: [vitals: [#{key}: #{inspect(value)}]] is not a number >= 0"
+    end
+
+    section
+  end
 
   defp health!(section) do
     section = Keyword.validate!(section, @health)

@@ -1,52 +1,40 @@
 defmodule Gatehouse.Step do
   @moduledoc """
   One gate step: what it checks, how to run it, its prerequisites, the steps
-  it starts after (`nil`: the step listed before it), its diff scope (the
-  `paths:` globs it reads, a `scope:` the project's planner decides, or its
-  own `plan:`, from the changed paths to `:skip`, `{:run, argv}` or `{:warn,
-  text}`, ahead of any planner: `gates/FR-006`), its fix, what it guards
-  (`:isolation` or `:security`, which keeps it off a demotion report), the
-  `Gatehouse.Check` behind it, whose findings `mix gatehouse.step` reports
-  one by one, `actor`, set when its verdict depends on `GATEHOUSE_ACTOR`
-  (`Gatehouse.Actor`), which keys it on the actor (`testing/FR-1343`), and `inputs`, a function naming what it
-  inspects outside this checkout, so a ledger row counts only while that stays
-  the same (`nil` from the function means it cannot tell, and nothing is reused).
+  it starts after (`nil`: the one listed before), its diff scope (`paths:`
+  globs, a `scope:` the project's planner decides, or its own `plan:` from the
+  changed paths to `:skip`, `{:run, argv}` or `{:warn, text}`: `gates/FR-006`),
+  its fix, what it guards (`:isolation` or `:security`, kept off a demotion
+  report), the `Gatehouse.Check` whose findings `mix gatehouse.step` reports one
+  by one, `actor` when its verdict depends on `GATEHOUSE_ACTOR`
+  (`testing/FR-1343`), and `inputs`, naming what it inspects outside the
+  checkout, so a ledger row counts only while that stays the same (`nil`: it
+  cannot tell, and nothing is reused).
 
-  `tier: :cheap` puts the step in the cheap tier of its gate run: every other
-  step of the run needs every cheap step, so a cheap red skips the rest while
-  each cheap step still reports (`testing/FR-1292`).
+  `tier: :cheap` puts it in the cheap tier: every other step of the run needs
+  every cheap step, so a cheap red skips the rest (`testing/FR-1292`).
 
-  A fix is `{:run, command}`, a command with no judgment that `mix
-  gatehouse.fix` runs; `{:command, command}`, one a person decides to run;
-  `{:edit, text}`, where to edit and what to put there; or `{:person,
-  command}`, a command only a person may run, which makes the step's red a
-  person's (`gates/FR-035`).
+  A fix is `{:run, command}`, run by `mix gatehouse.fix`; `{:command,
+  command}`, one a person decides to run; `{:edit, text}`, where to edit and
+  what to put there; or `{:person, command}`, which makes the red a person's
+  (`gates/FR-035`).
 
-  `slot` names a budget kind: the step holds one of the run's lane slots and
-  one of the machine's seats while it runs (`testing/FR-1115`), so it shares
-  the machine with the suites' lanes instead of adding to them. `suites` marks
-  a step that runs test suites: in a push gate it may need the steps whose
-  output it reads and no more, so the steps it does not read run beside it.
+  `slot` names a budget kind: the step holds a lane slot and a machine seat
+  while it runs (`testing/FR-1115`). `suites` marks a step that runs test
+  suites: in a push gate it needs only the steps whose output it reads.
+  `budget_s` is the seconds before the gate prints a `budget:` warning
+  (`gates/FR-027`).
 
-  `budget_s` is the seconds the step may take before the gate prints a
-  `budget:` warning; its status stays what its run gave (`gates/FR-027`).
+  `reads:` (`[content: globs, paths: globs]`, for a step with a `scope:`) and
+  `tree:` (why the key is the whole tree) only narrow the input key, never the
+  plan or the arguments (`gates/FR-030`). `npm` lists the package directories
+  whose `node_modules` the step runs (`testing/FR-1236`). `load` is `:steady`
+  or `:sensitive`; `load/1` answers for a step that declares none
+  (`testing/FR-1378`).
 
-  `reads:` and `tree:` only narrow the input key (`gates/FR-030`), never the
-  diff plan or the arguments: `reads:` is `[content: globs, paths: globs]`, the
-  files whose content enters the key and the files whose path alone does, for a
-  step that carries a `scope:` and so cannot take `paths:`; `tree:` is the
-  reason the key is the whole tree.
-
-  `npm` lists the package directories (each holding a `package.json`) whose
-  `node_modules` the step runs; the preflight of a run requires an unlocked
-  package only when a step of that run lists its directory (`testing/FR-1236`).
-
-  `load` is `:steady` for a step load cannot fail and `:sensitive` for one it
-  can; `load/1` answers for a step that declares none (`testing/FR-1378`).
-
-  `warns` names the change that ends the step's warning and its date, as
-  `[change: "id", until: ~D[...]]`; `Gatehouse.Warns` judges it
-  (`verification/FR-1176`).
+  `warns` is `[change: "id", until: ~D[...]]`, the change and date that end
+  the step's warning, or `:report` for a step whose requirement makes its
+  warning a standing report; `Gatehouse.Warns` judges it (`verification/FR-1176`).
   """
   @moduledoc tier: :public
   @enforce_keys [:name, :run, :fix]
@@ -107,7 +95,7 @@ defmodule Gatehouse.Step do
           npm: [String.t()],
           tier: :cheap | nil,
           load: :sensitive | :steady | nil,
-          warns: [change: String.t(), until: Date.t()] | nil
+          warns: [change: String.t(), until: Date.t()] | :report | nil
         }
 
   @doc """

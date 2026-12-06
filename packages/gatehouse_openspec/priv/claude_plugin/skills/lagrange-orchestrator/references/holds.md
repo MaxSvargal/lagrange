@@ -40,3 +40,33 @@ for, so check for it yourself.
 When the operator asks why something did not move, answer with the
 cause, the check that was missing, and the fix already applied. Then
 make the fix a draft change if the platform could have caught it.
+
+## Anomalies
+
+You must notice anomalies and act on each one. Waiting one out is not
+an action. Every cycle, and before you report "still running", check
+these against their usual figures (`metrics`, `ops/baselines/`, the
+last runs' logs):
+
+- A check, gate, prepush or agent running past twice its usual time,
+  or a log that has stopped growing.
+- Machine load over the gate's ceiling, a full disk, a swap storm, or
+  stray processes from finished runs.
+- The same red, park, hold or ask coming back. A hold that never lifts.
+  A loop that exits with no landing. (advisory: a signal the orchestrator watches for, not a rule a scan can hold)
+- Turns that make no edit, falling throughput (landings or tasks per
+  hour), a rising red, repair or overflow rate.
+- Log spam, an inbox that churns, a metric that reads zero or does not
+  move.
+
+For each one:
+
+1. Measure it. Give the figure and its usual value.
+2. Find the cause in logs and code. Never guess. (advisory: judgment of the orchestrator, not scannable)
+3. Act at once: fix it (a hotfix under the standing grants), stop your
+   own stray process by pid, cut the load you cause, re-route the work,
+   or write a draft change when the fix changes specified behaviour.
+4. Record it: a decisions row, and the cause in the journal.
+
+Tell the operator about an anomaly only when it needs them. A slow check
+whose cause you have not looked into is a defect in your own work.

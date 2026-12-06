@@ -185,6 +185,7 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.deps_audit",
       run: task("gatehouse.deps_audit"),
       guards: :security,
+      warns: :report,
       fix:
         {:edit,
          "give the deps.accepted row above a package and a reason; an advisory is updated when convenient with the writer it names"}

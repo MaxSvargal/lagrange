@@ -516,15 +516,17 @@ defmodule Gatehouse.Tests.Lanes do
 
   # A step's wall time against its bound (`testing/FR-1243`): the larger of
   # the predicted total over the mean admitted lanes and the longest item,
-  # times `factor`; `{:warned | :ok, line, data}`, `data` the `gate_step`
-  # fields. Public for its test.
+  # times `factor`, and never under a minute of fixed start cost;
+  # `{:warned | :ok, line, data}`, `data` the `gate_step` fields. Public for
+  # its test.
+  @wall_floor_ms 60_000
   @doc false
   def wall_bound(
         %{total_ms: total, longest_ms: longest, mean_lanes: mean, wall_ms: wall} = step,
         factor
       ) do
     load = Map.get(step, :load_factor, 1.0)
-    bound = round(max(total / max(mean, 1), longest) * factor * load)
+    bound = max(round(max(total / max(mean, 1), longest) * factor * load), @wall_floor_ms)
     seconds = div(wall, 1000)
     bound_seconds = div(bound, 1000)
 

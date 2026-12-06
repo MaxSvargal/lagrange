@@ -9,9 +9,10 @@ defmodule Lagrange.Loop.HealthPass do
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
-  lag green (`coding-loop/FR-1915`), a red record of `main`
-  (`coding-loop/FR-1968`) and the agent session share of each workload
-  (`coding-loop/FR-1955`). Each finding is one `alert` item for the orchestrator
+  lag green (`coding-loop/FR-1915`), a green that stays behind main or two
+  red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
+  `main` (`coding-loop/FR-1968`) and the agent session share of each
+  workload (`coding-loop/FR-1955`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -22,6 +23,7 @@ defmodule Lagrange.Loop.HealthPass do
   alias Lagrange.Loop.{
     AccountState,
     AgentShare,
+    AskStream,
     Causes,
     Config,
     Inbox,
@@ -36,6 +38,7 @@ defmodule Lagrange.Loop.HealthPass do
     Canary,
     Delivery,
     GateEnv,
+    Green,
     Idle,
     LandedDraft,
     MainRed,
@@ -63,7 +66,9 @@ defmodule Lagrange.Loop.HealthPass do
     disk_free_percent: 10,
     delivery_lag_hours: 2,
     killall_units: 10,
-    gate_env_day: 3
+    gate_env_day: 3,
+    green_age_hours: 24,
+    green_reds: 2
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -192,7 +197,9 @@ defmodule Lagrange.Loop.HealthPass do
   host's source record), `:agent_share` (the options of
   `Lagrange.Loop.AgentShare.share/1`, over `loop: [agent_share:]`; `nil` for
   no share check), `:gate_env` (the gates' environment class stream, `nil`
-  for none, `testing/FR-1615`), `:now` and `:limits`.
+  for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
+  `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict
+  stream, default `AskStream.path/0`, `nil` for none), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -215,6 +222,8 @@ defmodule Lagrange.Loop.HealthPass do
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       GateEnv.findings(opts[:gate_env], now, limits) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
+      Green.behind(opts[:mirrors] || [], now, limits) ++
+      Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
       MainRed.findings(opts[:main]) ++
       LandedDraft.findings(opts[:main]) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++

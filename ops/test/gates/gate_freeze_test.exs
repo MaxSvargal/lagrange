@@ -57,6 +57,17 @@ defmodule Ops.GateFreezeTest do
     assert finding =~ "remove a step"
   end
 
+  @tag subject: "verification/FR-1175/S1/a-stale-local-base-reads-the-list-from-its-upstream"
+  test "a stale local base reads the step list where HEAD left its upstream", %{tmp_dir: tmp} do
+    dir = fixture(tmp, [{Ops.GateFreeze.path(), Ops.GateFreeze.render(rows(~w(a b c)))}])
+    git!(dir, ["remote", "add", "up", dir])
+    git!(dir, ["config", "branch.main.remote", "up"])
+    git!(dir, ["config", "branch.main.merge", "refs/heads/main"])
+    git!(dir, ["update-ref", "refs/remotes/up/main", "HEAD"])
+
+    assert Ops.GateFreeze.findings(dir, rows(~w(a b c)), "main") == []
+  end
+
   @tag scenario: "verification/FR-1175/S2"
   test "a step whose server incident is cited passes", %{tmp_dir: tmp} do
     dir =

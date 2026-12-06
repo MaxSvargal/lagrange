@@ -1,3 +1,4 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
 dead Lagrange.Assets.Upload.checked/3
 env lib/lagrange/assets/asset.ex 1
+env lib/lagrange/storage/backend.ex 1

@@ -78,8 +78,8 @@ defmodule Lagrange.Loop.TaskGate do
 
   @doc """
   Checks `sha` out detached in the snapshot worktree beside `worktree`
-  (`.gate-NAME`), with a clone of the worktree's `_build` and links to its
-  `deps` and `node_modules`; the snapshot's path.
+  (`.gate-NAME`), with a clone of the worktree's `_build` and `deps` and a
+  link to its `node_modules`; the snapshot's path.
   """
   @spec snapshot(Path.t(), String.t()) :: Path.t()
   def snapshot(worktree, sha) do
@@ -97,8 +97,14 @@ defmodule Lagrange.Loop.TaskGate do
     build = Path.join(dir, "_build")
     if not File.exists?(build), do: clone(Path.join(worktree, "_build"), build)
 
-    for name <- ["deps", "node_modules"],
-        do: link(Path.join(worktree, name), Path.join(dir, name))
+    deps = Path.join(worktree, "deps")
+
+    if File.dir?(deps) do
+      File.rm_rf!(Path.join(dir, "deps"))
+      clone(deps, Path.join(dir, "deps"))
+    end
+
+    link(Path.join(worktree, "node_modules"), Path.join(dir, "node_modules"))
 
     dir
   end

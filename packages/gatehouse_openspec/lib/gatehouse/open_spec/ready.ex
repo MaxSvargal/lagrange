@@ -41,11 +41,15 @@ defmodule Gatehouse.OpenSpec.Ready do
     tasks(root, change, Tasks.parse(body)) ++ depends(root, change)
   end
 
-  @doc "The findings for the open numbered tasks among `tasks`, parsed from `change`'s `tasks.md`."
-  @spec tasks(Path.t(), String.t(), [map()]) :: [finding()]
-  def tasks(root, change, tasks) do
+  @doc """
+  The findings for the open numbered tasks among `tasks`, parsed from
+  `change`'s `tasks.md`. `:defined` is the Mix tasks `root` defines, as
+  `defined/1` read them; without it the tree is read.
+  """
+  @spec tasks(Path.t(), String.t(), [map()], keyword()) :: [finding()]
+  def tasks(root, change, tasks, opts \\ []) do
     open = Enum.filter(tasks, &(&1.box == :open and is_binary(&1.id)))
-    defined = defined(root)
+    defined = Keyword.get_lazy(opts, :defined, fn -> defined(root) end)
     outside = Enum.map_join(tasks, "\n", &without_verify(&1.text))
 
     Enum.flat_map(open, fn task ->
@@ -144,7 +148,9 @@ defmodule Gatehouse.OpenSpec.Ready do
       end
   end
 
-  defp defined(root) do
+  @doc "The Mix tasks `root` defines, or `:unknown` in a tree git does not read."
+  @spec defined(Path.t()) :: MapSet.t(String.t()) | :unknown
+  def defined(root) do
     with {:ok, modules} <- git_grep(root, "*.ex", "defmodule Mix\\.Tasks\\.[A-Za-z0-9.]+"),
          {:ok, keys} <-
            git_grep(root, "*mix.exs", "(^|[[:space:][(,])\"?[a-z][A-Za-z0-9_.]*\"?:") do
@@ -186,7 +192,9 @@ defmodule Gatehouse.OpenSpec.Ready do
   defp git_grep(root, file, pattern) do
     with true <- File.dir?(root),
          {out, status} <-
-           System.cmd("git", ["grep", "--untracked", "-h", "-o", "-E", pattern, "--", file],
+           System.cmd(
+             Gatehouse.Config.override(:git) || "git",
+             ["grep", "--untracked", "-h", "-o", "-E", pattern, "--", file],
              cd: root,
              stderr_to_stdout: true
            ) do

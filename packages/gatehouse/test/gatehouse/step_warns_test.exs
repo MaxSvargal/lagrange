@@ -1,5 +1,5 @@
 defmodule Gatehouse.StepWarnsTest do
-  @moduledoc "`verification/FR-1176` S1 to S5: a warning has an owner and an end."
+  @moduledoc "`verification/FR-1176` S1 to S6: a warning has an owner and an end."
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Gates, Step, Table, Warns}
@@ -86,6 +86,19 @@ defmodule Gatehouse.StepWarnsTest do
     end
 
     assert [%{status: :failed}] = run(:prepush, [%{step | actor: false}], root, ~D[2026-12-02])
+  end
+
+  @tag scenario: "verification/FR-1176/S6"
+  test "a standing report keeps its warning in the push gates, as deps.audit declares",
+       %{tmp_dir: root} do
+    step = warning("deps.audit", :report)
+
+    for gate <- [:prepush, :openspec_check] do
+      assert [%{status: :warned, message: "x"}] = run(gate, [step], root, ~D[2026-12-02])
+    end
+
+    assert Gatehouse.Steps.step(:"deps.audit").warns == :report
+    assert Table.warns(%{prepush: [step]}) == ""
   end
 
   @tag subject: "Gatehouse.Table.warns/1"

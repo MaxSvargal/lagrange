@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.StateReporter do
   `state` event per subject whose value changed since the last report, in
   the events file the observe agent forwards, and one `closed` event for a
   subject gone since. Subjects: the open changes, the open holds, the
-  parked asks, the open inbox items, the running task runs, subagents,
+  parked asks, the forecast of each change and of the repository (`coding-loop/FR-936`), the open inbox items, the running task runs, subagents,
   seat runs and gate runs (`observability/FR-039`), the land queue
   entries, the loop's slots and the seat's median per run kind under its
   host, and each account's use of its limit window. A land entry that
@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.StateReporter do
   alias Gatehouse.HeavyRun.{Queue, Seat}
   alias Gatehouse.HeavyRun.Queue.Tickets
   alias Gatehouse.OpenSpec.{Land, Roadmap}
-  alias Lagrange.Loop.{Git, LimitHold}
+  alias Lagrange.Loop.{ForecastReport, Git, Inbox, LimitHold, Limits, PlanItems, Tasks}
   alias Lagrange.Loop.Store.{Event, Hold, Item, TaskRun}
 
   @interval_ms 60_000
@@ -136,11 +136,14 @@ defmodule Lagrange.Loop.StateReporter do
     seat = Keyword.get(opts, :seat, &Seat.history/0)
     tickets = Keyword.get(opts, :tickets, fn -> Tickets.all(Queue.dir()) end)
     host = Keyword.get_lazy(opts, :host, fn -> Seat.name(root) end)
+    forecast = forecast(root, opts)
 
     Map.new(
-      changes(root, repo, last) ++
+      changes(root, repo, last, forecast) ++
+        forecast_repo(repo, forecast) ++
         holds(root, repo) ++
         items(root, repo) ++
+        plans(root, repo) ++
         task_runs(root, repo) ++
         agent_runs(dir, repo) ++
         gate_runs(dir, repo) ++
@@ -155,7 +158,30 @@ defmodule Lagrange.Loop.StateReporter do
   defp repo(root),
     do: root |> Events.context() |> Map.get("repo") |> to_string() |> Path.basename()
 
-  defp changes(root, repo, last) do
+  defp forecast(root, opts) do
+    opts =
+      Keyword.put_new_lazy(opts, :limit, fn -> Keyword.get(opts, :slots, &Limits.limit/0).() end)
+
+    ForecastReport.current(root, opts)
+  rescue
+    error ->
+      Logger.warning("forecast not computed: #{Exception.message(error)}")
+      ForecastReport.read(root)
+  end
+
+  defp forecast_repo(_repo, nil), do: []
+
+  defp forecast_repo(repo, %{"forecast" => forecast} = kept) do
+    value =
+      forecast
+      |> Map.take(~w(streams repo milestones critical unplaced held))
+      |> Map.merge(Map.take(kept, ~w(computed base window_days)))
+      |> Map.put("status", "known")
+
+    [{"forecast.repo/#{repo}", value}]
+  end
+
+  defp changes(root, repo, last, forecast) do
     spent = spent(root)
 
     for change <- Roadmap.build(root).changes do
@@ -179,6 +205,10 @@ defmodule Lagrange.Loop.StateReporter do
          "depends_on" => Enum.map(change.depends_on, &key/1),
          "ticked" => change.tasks.ticked,
          "total" => change.tasks.total,
+         "priority" => Tasks.priority(root, change.id),
+         "stream" => key(change.stream),
+         "milestone" => key(change.milestone),
+         "forecast" => get_in(forecast, ["forecast", "changes", change.id]),
          "estimate" => estimate(root, dir),
          "spent_tokens" => spent[change.id][:tokens] || 0,
          "spent_usd" => spent[change.id][:usd] || 0,
@@ -272,6 +302,23 @@ defmodule Lagrange.Loop.StateReporter do
              "task" => key(item.task),
              "since" => at(item.inserted_at)
            }}
+  end
+
+  defp plans(root, repo) do
+    addressed = Map.new(Inbox.rows(root), &{&1.key, &1.addressee})
+
+    for item <- PlanItems.items(root), item.state in ["waiting", "overdue", "escalated"] do
+      {"loop.plan/#{item.id}",
+       %{
+         "status" => "open",
+         "repo" => repo,
+         "due" => at(item.due),
+         "target" => key(item.target),
+         "state" => item.state,
+         "addressee" => addressed["plan:" <> item.id] || "orchestrator",
+         "since" => at(item.due)
+       }}
+    end
   end
 
   defp task_runs(root, repo) do

@@ -300,6 +300,19 @@ defmodule Lagrange.Loop.SlotTest do
     assert File.exists?(Path.join(slot, "lib/deps/real.ex"))
   end
 
+  @tag subject: "Lagrange.Loop.Slot.switch/3"
+  test "an untracked file the new base tracks does not stop the switch",
+       %{root: root, pool: pool, a: a} do
+    slot = returned(root, pool, a)
+    write!(root, "docs/review.md", "landed\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "review"])
+    write!(slot, "docs/review.md", "left by a partial checkout\n")
+
+    assert :ok = Slot.switch(root, slot, {:create, "loop/c/2", "main"})
+    assert File.read!(Path.join(slot, "docs/review.md")) == "landed\n"
+  end
+
   @tag scenario: "coding-loop/FR-2043/S1"
   @tag skip: if(File.dir?("/proc/self"), do: false, else: "the stop reads /proc")
   test "a process a dead loop left writing in the slot is stopped before the clean",

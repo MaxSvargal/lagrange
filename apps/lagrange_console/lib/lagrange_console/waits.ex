@@ -7,7 +7,7 @@ defmodule LagrangeConsole.Waits do
   """
 
   alias LagrangeConsole.Projects
-  @kinds ~w(loop.hold loop.ask loop.item)
+  @kinds ~w(loop.hold loop.ask loop.item loop.plan)
   @page 25
   @overdue_hours 24
 
@@ -42,7 +42,7 @@ defmodule LagrangeConsole.Waits do
         repo: v["repo"],
         change: change(v),
         by: v["by"],
-        reason: v["kind"] || v["lifts"] || v["task"],
+        reason: v["kind"] || v["lifts"] || v["task"] || v["target"],
         since: since,
         age: age,
         overdue?: age > limit,
@@ -68,6 +68,7 @@ defmodule LagrangeConsole.Waits do
   defp command("loop.hold", _id, _v), do: "mix lagrange.loop resume"
   defp command("loop.ask", id, _v), do: "mix lagrange.loop answer #{id} TEXT"
   defp command("loop.item", id, _v), do: "mix lagrange.loop decide #{id} ANSWER"
+  defp command("loop.plan", id, _v), do: "mix lagrange.loop plan done #{id}"
 
   @doc "The waits `who` (`\"all\"`, `\"person\"`, `\"orchestrator\"`) of `kind` (`\"all\"` or a kind)."
   @spec filter([map()], String.t(), String.t()) :: [map()]

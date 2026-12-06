@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Status do
     text =
       red_main_line(root) <>
         untriaged_lines(root) <>
+        Lagrange.Loop.PlanItems.warnings(root) <>
         output_line(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>

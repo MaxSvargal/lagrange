@@ -11,7 +11,8 @@
 # names is not proved again. Each proof writes SHA and `passed` or `failed LOG` there; a failure, a
 # refused start or a green that is not an ancestor of SHA leaves green and writes SHA and the log path
 # or reason to MIRROR/lagrange-green-failed. A start refused because every seat is busy waits for a
-# running proof and starts again. Every other exit before the proof, but a running proof of the mirror, is a
+# running proof and starts again. A proof the helper refused because main moved past SHA while it waited ("the base
+# is not the mirror's") proves the new tip instead, up to three times. Every other exit before the proof, but a running proof of the mirror, is a
 # failure too: a mirror with no main, or a lock that cannot be taken. When the mirror is not writable the reason
 # goes to $XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed instead.
 #
@@ -61,24 +62,32 @@ fi
 echo "$$" > "$lock/pid"
 trap 'rm -rf "$lock"' EXIT
 
-attempts=0
-until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
-  running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
-  attempts=$((attempts + 1))
-  if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
-    red_row green-full start
-    fail "start refused: $(oneline "$started")"
-  fi
-  "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
-done
+moved=0
+while :; do
+  attempts=0
+  until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
+    running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
+    attempts=$((attempts + 1))
+    if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
+      red_row green-full start
+      fail "start refused: $(oneline "$started")"
+    fi
+    "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
+  done
 
-out="$("$helper" --wait "$short" 2>&1)"
-code=$?
-if [ "$code" -ne 0 ]; then
+  out="$("$helper" --wait "$short" 2>&1)"
+  code=$?
+  [ "$code" -eq 0 ] && break
   log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
+  tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+  if [ "$moved" -lt 3 ] && [ -n "$tip" ] && [ "$tip" != "$sha" ] && [ -n "$log" ] &&
+    grep -q "the base is not the mirror's" "$log" 2>/dev/null; then
+    moved=$((moved + 1)) sha="$tip" short="${tip:0:8}"
+    continue
+  fi
   write "$full" "failed ${log:-prepush $short failed with $code}"
   fail "${log:-prepush $short failed with $code}"
-fi
+done
 write "$full" passed
 
 old="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"

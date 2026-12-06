@@ -93,7 +93,6 @@ Axonn.TestSupport
 AxonnWeb.Surface.Targets
 docs/explanation/kernel-boundaries.md
 docs/reference/pipelines/
-openspec/specs/sandbox/spec.md
 ops/host.exs
 ops/ported_references.exs
 packages/ledger/lib/ledger/entry.ex
@@ -145,3 +144,11 @@ openspec/changes/a/tasks.md
 openspec/changes/CHANGE/
 openspec/changes/X/
 packages/demo/test/demo_test.exs
+docs/measurements.md
+lib/lagrange/loop/runner.ex
+ops/bin/run-gate
+apps/testkit/mix.exs
+packages/p/config/config.exs
+packages/p/CHANGELOG.md
+packages/p/test/p_test.exs
+openspec/changes/C/tasks.md
