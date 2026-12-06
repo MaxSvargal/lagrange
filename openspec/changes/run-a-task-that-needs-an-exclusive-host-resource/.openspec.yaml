@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+metric: resource_tasks_open_with_their_resource_idle lower
+level: process
+depends_on: [read-a-products-own-person-task-markers, retry-a-run-parked-on-a-machine-fault, lapse-claims-without-a-heartbeat]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
