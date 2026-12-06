@@ -2,8 +2,10 @@ if Code.ensure_loaded?(Igniter) do
   defmodule Lagrange.Product.Upgrade.AppDeps do
     @moduledoc """
     Writes each Lagrange package of an app `mix.exs` as one call,
-    `{:name, lagrange(:name)}`, with the options the line had besides
-    `path:` and `env: Mix.env()` appended (`platform/FR-318`). Both hand
+    `{:name, lagrange(:name)}`, followed by the options the line had
+    (`platform/FR-318`). A line with `env: Mix.env()` takes the helper's env;
+    a line with no `env:` drops it, and any other `env:` is set as written,
+    so each dep resolves as before. Both hand
     forms are rewritten, `path: "\#{@lagrange}/packages/name"` and
     `path: lagrange("name")`; the attribute that held the checkout goes once
     nothing reads it. A Lagrange line whose path the step cannot read stays
@@ -119,16 +121,24 @@ if Code.ensure_loaded?(Igniter) do
 
     defp line(name, opts) do
       rest =
-        for {{:__block__, _, [key]}, value} = pair <- opts,
-            key != :path,
-            not (key == :env and Sourceror.to_string(value) == "Mix.env()"),
-            do: "#{key}: #{Sourceror.to_string(elem(pair, 1))}"
+        for {{:__block__, _, [key]}, value} <- opts,
+            key not in [:path, :env],
+            do: "#{key}: #{Sourceror.to_string(value)}"
 
-      call = "lagrange(:#{name})"
+      call = env_call(name, Enum.find(opts, &match?({{:__block__, _, [:env]}, _}, &1)))
 
       case rest do
         [] -> "{:#{name}, #{call}}"
         rest -> "{:#{name}, #{call} ++ [#{Enum.join(rest, ", ")}]}"
+      end
+    end
+
+    defp env_call(name, nil), do: "Keyword.delete(lagrange(:#{name}), :env)"
+
+    defp env_call(name, {_key, value}) do
+      case Sourceror.to_string(value) do
+        "Mix.env()" -> "lagrange(:#{name})"
+        text -> "Keyword.put(lagrange(:#{name}), :env, #{text})"
       end
     end
 

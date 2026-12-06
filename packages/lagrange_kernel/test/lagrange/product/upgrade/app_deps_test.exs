@@ -63,6 +63,48 @@ defmodule Lagrange.Product.Upgrade.AppDepsTest do
     assert {^updated, []} = AppDeps.rewrite("mix.exs", updated)
   end
 
+  @tag subject: "platform/FR-318/S1/env"
+  test "platform/FR-318/S1 a line keeps its own env: none stays none, Mix.env() and others are kept" do
+    source = """
+    defmodule Engine.MixProject do
+      use Mix.Project
+
+      @lagrange System.get_env("LAGRANGE_PATH") || Path.expand("../../deps/lagrange", __DIR__)
+
+      def project, do: [app: :engine, version: "0.1.0", deps: deps()]
+
+      defp deps do
+        [
+          {:lagrange_app, path: "\#{@lagrange}/packages/lagrange_app"},
+          {:lagrange_gen, path: "\#{@lagrange}/packages/lagrange_gen"},
+          {:lagrange_engine, path: "\#{@lagrange}/packages/lagrange_engine", env: Mix.env()},
+          {:lagrange_test_kit, path: "\#{@lagrange}/packages/lagrange_test_kit", only: [:dev, :test], runtime: false},
+          {:lagrange_pinned, path: "\#{@lagrange}/packages/lagrange_pinned", env: :test}
+        ]
+      end
+    end
+    """
+
+    {updated, []} = AppDeps.rewrite("apps/engine/mix.exs", source)
+    deps = evaluated_deps(updated)
+
+    for {name, opts} <- deps, name in ~w(lagrange_app lagrange_gen lagrange_test_kit)a do
+      refute Keyword.has_key?(opts, :env), "#{name} gained an env"
+    end
+
+    assert deps[:lagrange_engine][:env] == Mix.env()
+    assert deps[:lagrange_pinned][:env] == :test
+    assert deps[:lagrange_test_kit][:only] == [:dev, :test]
+    assert deps[:lagrange_test_kit][:runtime] == false
+    assert deps[:lagrange_app][:path] =~ ~r{deps/lagrange/packages/lagrange_app\z}
+
+    assert Enum.all?(deps, fn {_name, opts} ->
+             Keyword.keys(opts) == Enum.uniq(Keyword.keys(opts))
+           end)
+
+    assert {^updated, []} = AppDeps.rewrite("apps/engine/mix.exs", updated)
+  end
+
   @tag subject: "platform/FR-318/S2"
   test "platform/FR-318/S2 the call follows LAGRANGE_PATH", %{tmp_dir: tmp} do
     root = Path.join(tmp, "product")
@@ -123,4 +165,17 @@ defmodule Lagrange.Product.Upgrade.AppDepsTest do
         env: Gatehouse.Tests.ChildEnv.env(Enum.map(@cleared, &{&1, nil}) ++ env),
         stderr_to_stdout: true
       )
+
+  defp evaluated_deps(source) do
+    module = Module.concat(__MODULE__, "Eval#{System.unique_integer([:positive])}")
+
+    source =
+      source
+      |> String.replace("Engine.MixProject", inspect(module))
+      |> String.replace("use Mix.Project\n", "")
+      |> String.replace("__DIR__", ~s("/product/apps/engine"))
+
+    Code.compile_string(source)
+    module.project()[:deps]
+  end
 end
