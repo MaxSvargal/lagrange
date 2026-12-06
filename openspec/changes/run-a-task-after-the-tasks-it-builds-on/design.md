@@ -188,3 +188,14 @@ reading `packages/lagrange_loop/lib/lagrange/loop/runner.ex` and
 dependencies, and `Schedule.ready/1` reads readiness among the runner's
 open list, which a parked task has left. Records:
 `docs/agents/measurements.md`.
+
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206),
+RESHER: 204 open changes with 6562 task lines; 4170 (64%) name a file path,
+only 75 lines in tasks or proposals declare a dependency, 79% of task time
+waits on a dependency and the longest chain is 18. MEASURED 2026-12-06 by
+lane lgconveyor-1206 in this repository at `baca39ef6` (first lines of open
+tasks in `openspec/changes/*/tasks.md`): 3515 open tasks, 420 with an
+`{after: ...}` marker and 379 more naming a task by number. The declared
+card that makes every edge explicit is the draft
+`write-each-task-as-a-card` (`spec-process/FR-003`, `spec-process/FR-004`);
+the file-level edges and batching are lane lgtaskpar-1206's.

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+level: process
+depends_on: [write-each-task-as-a-card, start-the-task-with-the-longest-chain-first]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: gate_wait_idle_slot_minutes_per_day lower
