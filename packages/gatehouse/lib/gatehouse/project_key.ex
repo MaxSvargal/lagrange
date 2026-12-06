@@ -59,7 +59,7 @@ defmodule Gatehouse.ProjectKey do
   end
 
   defp os_all(fun) do
-    previous = System.get_env(@all_env)
+    previous = Gatehouse.Config.env(@all_env)
     System.put_env(@all_env, "1")
 
     try do
