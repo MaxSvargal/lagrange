@@ -40,3 +40,12 @@ host; a local failure that is fast and names the way out.
   *Changed 2026-11-16:* the `lagrange_host` registry was the first plan; it
   holds no loop host in this repository, and `lagrange_loop` does not
   depend on `lagrange_host`.
+
+## Evidence
+
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206):
+Lagrange has `mix lagrange.loop rehearse` and `mix lagrange.loop run
+--dry-run`, but approval requires neither, and RESHER made 143 commits about
+SCRs or change requests in the 7 days before. The run on the loop host this
+change adds is where the approval rehearsal of the draft
+`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2113`) runs.

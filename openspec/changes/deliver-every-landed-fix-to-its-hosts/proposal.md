@@ -2,6 +2,11 @@
 
 On 2026-11-29 fixes landed on Lagrange main and did not act for hours, in four ways: a host repository pins Lagrange by hand (the `mix.exs` ref and `mix.lock`) and converges only when the orchestrator starts one; the RESHER checkout on 130 pins Lagrange `c03a645e9`, 34 commits behind green; 178's `lagrange-lane-gate` predates main's `loop_host` role; and a loop run started before a profile change ran old code and an old pool for 12 hours (run `44e51be2`). Each lag was found by a person reading refs by hand. The platform already knows every number involved: the host's source record (`packages/lagrange_host/priv/ansible/roles/loop_host/tasks/source.yml:2`), each product's `mix.lock` pin, green (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:80`), and the restart path of a run unit (`packages/lagrange_loop/lib/lagrange/loop/watch.ex:1181`). Nothing compares them, and nothing ends a run on old code. See design.md, Evidence.
 
+## Evidence
+
+- 2026-11-29: see Why and design.md.
+- Measured by the orchestrator on 2026-12-06: the RESHER pin of Lagrange (a9b8feb4bb, raised by hand on 2026-12-04) was 1923 commits behind Lagrange main, and the landed fix f96ff7e63 (blank-ask crash) never reached the RESHER loop, so 7 runs could not be answered. `coding-loop/FR-1915` alerts on that lag; the raise itself is `raise-a-consumers-pin-after-a-green-platform-main` (`platform/FR-317`, `coding-loop/FR-625`), which design D5 defers to.
+
 ## What Changes
 
 One rule: **a landed fix reaches every host and every running process within one bound, or the orchestrator is told.**

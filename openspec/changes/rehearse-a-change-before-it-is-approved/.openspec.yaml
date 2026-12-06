@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+level: process
+depends_on: [check-a-change-ready-before-it-is-approved, rehearse-a-change-on-the-loop-host]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: scrs_on_a_spec_not_doable_as_written lower

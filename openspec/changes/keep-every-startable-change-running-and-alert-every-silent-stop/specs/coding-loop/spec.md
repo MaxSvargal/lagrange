@@ -102,3 +102,12 @@ The health pass SHALL raise `idle:HOST` for each check host while, for `idle_min
 - **GIVEN** the same watch, then a check host at load 20 of 64, then 3 agent sessions, then no waiting work
 - **WHEN** the pass runs every 5 min for 15 min in each case
 - **THEN** no `idle:` alert is raised
+
+### Requirement: `coding-loop/FR-2105` - a run that waits with no recorded ask can still be answered
+
+A waiting run whose ask is missing, empty or only whitespace SHALL be answerable as any other (`coding-loop/FR-206`): the answer SHALL be recorded and the run SHALL resume. Every place that shows or stores the ask SHALL read it trimmed, and a blank one as `the run waits with no recorded ask`, never as an empty text.
+
+#### Scenario: a blank ask is answered and named {#coding-loop/FR-2105/S1}
+- **GIVEN** a run that waits with an ask that is blank or only whitespace
+- **WHEN** a client answers it
+- **THEN** the answer is recorded and the run resumes; the inbox and the watch name it `the run waits with no recorded ask` instead of an empty text

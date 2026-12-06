@@ -82,7 +82,7 @@ defmodule Lagrange.Loop.Runner do
   }
 
   alias Gatehouse.OpenSpec.Land, as: Queue
-  alias Lagrange.Loop.Agent.Stream
+  alias Lagrange.Loop.Agent.{Cli, Stream}
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, stopped: 14, refused: 16, failed: 20}
@@ -155,6 +155,9 @@ defmodule Lagrange.Loop.Runner do
       if reasons == [] do
         start(root, changes, base, config, coder, check, Keyword.put(opts, :sign_ins, sign_ins))
       else
+        egress = for %{status: {:error, r}} <- sign_ins || [], Cli.no_egress?(r), do: r
+        if egress != [], do: no_egress_alert(root, nil, hd(egress))
+
         refuse(root, changes, base, reasons, opts)
       end
     else
@@ -308,6 +311,19 @@ defmodule Lagrange.Loop.Runner do
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
     {:refused, reasons}
+  end
+
+  # coding-loop/FR-2106, coding-loop/FR-2107: one open notice per host while it reaches no API.
+  defp no_egress_alert(root, change, text) do
+    {:ok, host} = :inet.gethostname()
+
+    Inbox.open(root, %{
+      kind: "notice",
+      addressee: "orchestrator",
+      change: change,
+      reason: "host #{host} reaches no agent API, so it starts no coder turn: " <> text,
+      key: "egress:#{host}"
+    })
   end
 
   defp start(root, changes, base, config, coder, check, opts) do
@@ -732,7 +748,7 @@ defmodule Lagrange.Loop.Runner do
 
   # `coding-loop/FR-430`: the markers of the base the watch read count with the tree's.
   defp pick(worktree, changes, base) do
-    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base))
+    picks = Enum.map(changes, &Tasks.pick(worktree, &1, base: base, line: changes))
     {Enum.flat_map(picks, &elem(&1, 0)), Enum.flat_map(picks, &elem(&1, 1))}
   end
 
@@ -2836,6 +2852,11 @@ defmodule Lagrange.Loop.Runner do
         record(st, run, task.change, "limit_refused", %{"reason" => text})
         park(st, run, task, Settle.limit_ask(text), %{})
 
+      # coding-loop/FR-2106: the machine's failure, parked as a refusal the probe session retries.
+      {{:error, {:no_egress, text}}, nil} ->
+        record(st, run, task.change, "harness_fault", %{"reason" => text, "cause" => "egress"})
+        park(st, run, task, Settle.limit_ask(text), %{})
+
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -3447,6 +3468,11 @@ defmodule Lagrange.Loop.Runner do
           key: "signin-none:#{Enum.join(names, ",")}"
         })
 
+      {:no_egress, text, until} ->
+        at = DateTime.to_iso8601(until)
+        record(st, nil, change, "limit_hold", %{"kind" => "no_egress", "until" => at})
+        no_egress_alert(st.root, change, text <> "; coder turns on this host resume at " <> at)
+
       {:fault, text} ->
         Inbox.open(st.root, %{
           kind: "notice",
@@ -3485,9 +3511,15 @@ defmodule Lagrange.Loop.Runner do
       "new_session" => is_nil(a.resume),
       "input" => figures.input,
       "cache_creation" => figures.cache_creation,
+      "cache_write_5m" => figures.cache_write_5m,
+      "cache_write_1h" => figures.cache_write_1h,
       "cache_read" => figures.cache_read,
       "output" => figures.output,
       "weighted" => figures.weighted,
+      "calls" => figures.calls,
+      "first_read" => figures.first_read,
+      "first_write" => figures.first_write,
+      "readings" => figures.readings,
       "turn_peak" => figures.peak,
       "start_context" => figures.start_context,
       "peak" => st.session.peak,

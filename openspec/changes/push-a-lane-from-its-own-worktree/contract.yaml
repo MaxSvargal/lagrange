@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2203/S1
+    test: test/loop_host_mix_local_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2203/S2
+    test: test/loop_host_mix_local_test.exs
+    app: lagrange_host

@@ -35,11 +35,14 @@ defmodule Lagrange.Loop.Agent.Stream do
       input = usage["input_tokens"] || 0
       creation = usage["cache_creation_input_tokens"] || 0
       read = usage["cache_read_input_tokens"] || 0
+      ttl = if is_map(usage["cache_creation"]), do: usage["cache_creation"], else: %{}
 
       %{
         id: id,
         input: input,
         cache_creation: creation,
+        cache_write_5m: ttl["ephemeral_5m_input_tokens"] || 0,
+        cache_write_1h: ttl["ephemeral_1h_input_tokens"] || 0,
         cache_read: read,
         output: usage["output_tokens"] || 0,
         context: input + creation + read,
@@ -100,7 +103,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec peak([map()]) :: non_neg_integer()
   def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
 
-  @doc "The turn's figures: usage summed over its calls, cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
+  @doc "The turn's figures: usage summed over its calls with the cache writes by TTL, the first call's cache read and write and the limit readings (`coding-loop/FR-2106`), cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
   @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
   def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
     calls = calls(events)
@@ -121,9 +124,16 @@ defmodule Lagrange.Loop.Agent.Stream do
       output: output
     }
 
+    first = List.first(calls) || %{cache_read: 0, cache_creation: 0}
+
     Map.merge(counts, %{
       weighted: Lagrange.Loop.Weights.weigh(counts, weights),
       calls: length(calls),
+      cache_write_5m: sum.(:cache_write_5m),
+      cache_write_1h: sum.(:cache_write_1h),
+      first_read: first.cache_read,
+      first_write: first.cache_creation,
+      readings: readings(events),
       start_context: Enum.find_value(calls, & &1.context),
       peak: peak(events),
       cost_usd: result["total_cost_usd"],
@@ -154,6 +164,19 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   defp tool_wait(_result), do: nil
 
+  @doc "Each `rate_limit_event` of `events` as `%{window, status, utilization, resets_at}`, once."
+  @spec readings([map()]) :: [map()]
+  def readings(events) do
+    for %{"type" => "rate_limit_event", "rate_limit_info" => %{} = info} <- events, uniq: true do
+      %{
+        "window" => info["rateLimitType"],
+        "status" => info["status"],
+        "utilization" => info["utilization"],
+        "resets_at" => info["resetsAt"]
+      }
+    end
+  end
+
   @doc "The `result` event of `events`, or `nil`."
   @spec result([map()]) :: map() | nil
   def result(events), do: Enum.find(events, &match?(%{"type" => "result"}, &1))
@@ -169,6 +192,40 @@ defmodule Lagrange.Loop.Agent.Stream do
       _ ->
         false
     end
+  end
+
+  @no_egress ~r/request blocked before it reached|network[^.]{0,80}(isn't|is not) allowed|ECONNREFUSED|connection refused|ENOTFOUND|EAI_AGAIN|getaddrinfo|unable to connect to (the )?api|connection error|proxy[^.]{0,40}(refused|failed|denied|error)|tunneling socket/i
+
+  @doc """
+  The API error that ended the turn `events` before any tool call because the
+  machine reached no API (`coding-loop/FR-2106`): a blocked network, a refused
+  connection, a failed name lookup or a refusing proxy; `nil` otherwise. Its
+  words come from an error `result` event or a text that starts `API Error`.
+  """
+  @spec no_egress([map()]) :: String.t() | nil
+  def no_egress(events) do
+    if Enum.all?(calls(events), &(&1.tools == [])) do
+      result = result(events) || %{}
+      error? = result["is_error"] == true
+
+      [{result["result"], error?} | Enum.map(assistant_texts(events), &{&1, false})]
+      |> Enum.find_value(fn
+        {text, error?} when is_binary(text) ->
+          if (error? or String.starts_with?(text, "API Error")) and
+               Regex.match?(@no_egress, text),
+             do: text
+
+        _ ->
+          nil
+      end)
+    end
+  end
+
+  defp assistant_texts(events) do
+    for %{"type" => "assistant", "message" => %{"content" => content}} <- events,
+        is_list(content),
+        %{"type" => "text", "text" => text} when is_binary(text) <- content,
+        do: text
   end
 
   @doc """
