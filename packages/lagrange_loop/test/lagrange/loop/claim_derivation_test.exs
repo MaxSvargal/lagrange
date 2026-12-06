@@ -139,6 +139,17 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
              Locks.conflict(Locks.claim(root, c), [{"lane/d", Locks.claim(root, d)}])
   end
 
+  @tag subject: "Lagrange.Loop.Locks.claims/2"
+  test "the claims of many changes read together equal each change's own claim",
+       %{tmp_dir: root} do
+    repo!(root, "#{@log} merge=union\nlib/a.ex merge=text\n", [@log, "lib/a.ex"])
+    a = change(root, "a", "- [ ] 1.1 Append a row to `#{@log}`.\n")
+    c = change(root, "c", "- [ ] 1.1 Edit `lib/a.ex` and `#{@log}`.\n")
+
+    assert Locks.claims(root, [a, c]) == %{a => Locks.claim(root, a), c => Locks.claim(root, c)}
+    assert Locks.claims(root, [a, c])[c] == ["path:lib/a.ex"]
+  end
+
   @tag scenario: "coding-loop/FR-2050/S3"
   @tag subject: "coding-loop/FR-2050/S3/a-directory-and-a-missing-file-keep-their-locks"
   test "a directory and a missing file under a union pattern keep their path locks",

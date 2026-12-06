@@ -1358,6 +1358,7 @@ defmodule Lagrange.Loop.Watch do
     roadmap = Roadmap.build(view, settings)
     tree = Tree.load(view, settings)
     by_id = Map.new(tree.changes, &{&1.id, &1})
+    claims = Locks.claims(view, for(row <- roadmap.changes, by_id[row.id], do: row.id))
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
     for row <- roadmap.changes, change = by_id[row.id] do
@@ -1376,7 +1377,7 @@ defmodule Lagrange.Loop.Watch do
         stream: Metadata.text(change.metadata, "stream"),
         lane_kind: Metadata.text(change.metadata, "lane_kind"),
         locks: Locks.of(keys, row.exclusive),
-        claim: Locks.claim(view, row.id),
+        claim: claims[row.id],
         apps: apps(keys),
         tasks: Enum.count(all, &Tasks.runnable?/1),
         ticked: Enum.any?(all, &(&1.box == :ticked)),
