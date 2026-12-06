@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 metric: gates_recompiling_dependencies_on_a_cloned_build lower
 level: platform
 depends_on:

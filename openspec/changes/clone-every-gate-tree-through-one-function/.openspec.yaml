@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 metric: tree_copy_implementations lower
 level: platform
 depends_on: []

@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 metric: precommit_overload_wait_seconds_on_217 lower
 level: platform
 depends_on: []
