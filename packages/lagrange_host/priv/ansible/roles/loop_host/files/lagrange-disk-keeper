@@ -7,10 +7,11 @@
 # It empties the apt cache, prunes the build cache and the dangling images of the system container engine and of
 # every rootless one under /run/user/*/docker.sock (never a volume, a container or a tagged image); a socket no
 # engine answers within 10 s is skipped with "skipped: no engine at SOCK" and is no failure. It removes core
-# dumps older than N days (default 3) and *.log files older than N days (default 14) under each --logs DIR. Each
-# step prints the MiB it freed on --path (default /); a step that fails is written to the journal at warning level
-# and the pass goes on, then exits 1. The _build and deps of quiet worktrees are the worktree sweep's, /tmp is the
-# tmpfiles rules', the journal is journald's ceiling. With --held it first writes CONF, a tmpfiles.d file
+# dumps older than N days (default 3) and *.log files older than N days (default 14) under each --logs DIR; a path
+# that vanishes while it walks is no failure. Each step prints the MiB it removed, the sum of what it deleted; a step
+# that fails is written to the journal at warning level and the pass goes on, then exits 1. The _build and deps of
+# quiet worktrees are the worktree sweep's, /tmp is the tmpfiles rules', the journal is journald's ceiling. With
+# --held it first writes CONF, a tmpfiles.d file
 # with one `x` line for every top entry of /tmp a live process has as its cwd or an open file, so the tmpfiles age
 # rule of /tmp never removes a held entry; /tmp/mix_lock_* (held through a socket, not a file) is kept by the role's
 # own rule. The keeper itself never removes anything under /tmp.
@@ -31,32 +32,52 @@ done
 run="${LAGRANGE_DISK_KEEPER_RUN:-/run}"
 crash="${LAGRANGE_DISK_KEEPER_CORES:-/var/crash /var/lib/systemd/coredump}"
 tmp="${LAGRANGE_DISK_KEEPER_TMP:-/tmp}"
-status=0
-
-free_mib() { df -Pm -- "$path" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+status=0 freed=0
 
 step() {
-  local name="$1" before after
+  local name="$1"
   shift
-  before="$(free_mib)"
+  freed=0
   if ! "$@"; then
     printf '<4>lagrange-disk-keeper: %s failed\n' "$name" >&2
     status=1
   fi
-  after="$(free_mib)"
-  printf 'freed %s MiB: %s\n' "$(( ${after:-0} - ${before:-0} ))" "$name"
+  printf 'freed %d MiB: %s\n' "$(( freed / 1048576 ))" "$name"
+}
+
+# Adds the byte counts on stdin, one per line, to `freed`.
+count() { freed=$(( freed + $(awk '{ s += $1 } END { printf "%d", s }') )); }
+
+# Adds the `Total` lines of docker's prune output (decimal units, as docker prints them) to `freed`.
+count_docker() {
+  count < <(awk 'BEGIN { split("B kB KB MB GB TB", u, " "); split("1 1e3 1e3 1e6 1e9 1e12", f, " "); for (i in u) m[u[i]] = f[i] }
+    /^Total/ { v = $NF; n = v + 0; sub(/^[0-9.]+/, "", v); printf "%d\n", n * m[v] }')
+}
+
+apt_clean() {
+  local cached
+  cached="$(find /var/cache/apt -xdev -ignore_readdir_race -type f \( -path '*/archives/*' ! -name lock -o -name '*.bin' \) -printf '%s\n' 2>/dev/null)"
+  apt-get clean && count <<<"$cached"
 }
 
 docker_prune() {
-  local sock="$1"
-  DOCKER_HOST="unix://$sock" docker builder prune --force >/dev/null &&
-    DOCKER_HOST="unix://$sock" docker image prune --force >/dev/null
+  local sock="$1" out
+  out="$(DOCKER_HOST="unix://$sock" docker builder prune --force)" || return 1
+  count_docker <<<"$out"
+  out="$(DOCKER_HOST="unix://$sock" docker image prune --force)" || return 1
+  count_docker <<<"$out"
 }
 
+# A path that vanishes during the walk is ENOENT from find, which is no failure; any other error of find is.
 old_files() {
-  local dir="$1" days="$2" pattern="$3"
+  local dir="$1" days="$2" pattern="$3" out rc=0 errors
   [ -d "$dir" ] || return 0
-  find "$dir" -xdev -type f -name "$pattern" -mtime "+$days" -delete
+  out="$(LC_ALL=C find "$dir" -xdev -ignore_readdir_race -type f -name "$pattern" -mtime "+$days" \
+    -delete -printf 'size %s\n' 2>&1)" || rc=1
+  count < <(awk '$1 == "size" { print $2 }' <<<"$out")
+  errors="$(grep -v -e '^size ' -e ': No such file or directory$' -e '^$' <<<"$out")"
+  [ -n "$errors" ] && printf '%s\n' "$errors" >&2 && return 1
+  [ "$rc" = 0 ] || grep -q ': No such file or directory$' <<<"$out"
 }
 
 # The top entries of $tmp a live process has as its cwd or an open file, one tmpfiles `x` line each; a name
@@ -78,7 +99,7 @@ held_entries() {
 
 [ -n "$held" ] && step "held entries of $tmp" held_entries
 
-command -v apt-get >/dev/null 2>&1 && step "apt cache" apt-get clean
+command -v apt-get >/dev/null 2>&1 && step "apt cache" apt_clean
 
 if command -v docker >/dev/null 2>&1; then
   for sock in "$run/docker.sock" "$run"/user/*/docker.sock; do
