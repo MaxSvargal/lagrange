@@ -8,17 +8,14 @@ resources: []
 
 scenarios:
   - id: deployment/FR-2046/S1
-    test: test/release_keep_two_test.exs
+    test: test/release_tidy_test.exs
     app: lagrange_host
   - id: deployment/FR-2046/S2
-    test: test/release_keep_two_test.exs
+    test: test/release_tidy_test.exs
     app: lagrange_host
   - id: deployment/FR-2046/S3
-    test: test/release_keep_two_test.exs
+    test: test/release_tidy_test.exs
     app: lagrange_host
   - id: deployment/FR-2046/S4
-    test: test/release_keep_two_test.exs
-    app: lagrange_host
-  - id: deployment/FR-2046/S5
     test: test/deploy_tidy_test.exs
     app: lagrange_host

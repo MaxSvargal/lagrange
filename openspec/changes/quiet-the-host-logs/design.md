@@ -66,7 +66,7 @@ A role test reads the task files and the template as `base_logrotate_test.exs` d
 ### Related changes
 
 - `prune-releases-and-cap-syslog-on-the-host` (approved): the file caps; unchanged by this change.
-- `keep-two-releases-on-a-host` (draft, this lane): the other half of the disk hygiene.
+- `tidy-a-hosts-release-leftovers` (draft, this lane): the other half of the disk hygiene.
 
 ### Options
 
@@ -115,3 +115,7 @@ The converge's read-back names the setting that differs; the host's syslog growt
 ### Second and third step
 
 Second: a managed log level per service in one host variable map. Third: alerting on syslog growth (`alerting` role) so a new noisy service is caught the day it appears.
+
+## Decision record
+
+Decided by the orchestrator on 2026-12-06: the garage unit read-back (`RUST_LOG=warn`, S4) stays as written; the coordinator checks the live unit.

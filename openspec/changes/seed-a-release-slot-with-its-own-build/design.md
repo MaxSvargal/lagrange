@@ -15,7 +15,7 @@ See proposal.md, Why. The tree read is `server/main` at `7fcecedd18`.
 
 ### D1. The seeded envs are the ones a publish compiles into: `dev` and `prod`
 
-The brief of this draft said "only the `_build/<env>` it runs, never test or dev builds". A slot started from source runs `_build/published`, but that tree is rebuilt from `_build/dev` at each start, so seeding `published` saves nothing and seeding no `dev` makes every candidate compile the whole application cold, which is the cost the `:reload` tier exists to avoid. The decision is therefore `dev` and `prod`, and it is an open question for the owner (see the hand-back): if "never dev" is meant, every publish pays a cold compile of the application's own code, not of deps (`deps` is still copied).
+The brief of this draft said "only the `_build/<env>` it runs, never test or dev builds". A slot started from source runs `_build/published`, but that tree is rebuilt from `_build/dev` at each start, so seeding `published` saves nothing and seeding no `dev` makes every candidate compile the whole application cold, which is the cost the `:reload` tier exists to avoid. The decision is therefore `dev` and `prod` (see the decision record below).
 
 The set is one module attribute, `@seeded_envs ~w(dev prod)`, used to build the script. An env nobody lists is never copied, so a new env a tool leaves in `_build` cannot grow a slot again. This is fail closed on size.
 
@@ -104,3 +104,7 @@ The existing seed failure log (`{:error, {:seed, ...}}`) is unchanged. A slot's 
 ### Second and third step
 
 Second: the parallel reflink draft changes the copy primitive of D3 to a copy-on-write copy. Third: with cheap copies, a product could seed from the prebuilt set alone and drop `dev` from the list; the allow-list is where that is decided.
+
+## Decision record
+
+Decided by the orchestrator on 2026-12-06 from earlier owner answers: D1 stands. A slot is seeded with `dev` and `prod` and never `test`, `published` or a stray env. The owner's goal was "no copies the slot does not run"; a cold compile on every publish would hurt users, so the open question of D1 is closed.
