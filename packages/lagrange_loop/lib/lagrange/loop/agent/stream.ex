@@ -103,7 +103,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec peak([map()]) :: non_neg_integer()
   def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
 
-  @doc "The turn's figures: usage summed over its calls with the cache writes by TTL, the first call's cache read and write and the limit readings (`coding-loop/FR-2106`), cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up and compaction."
+  @doc "The turn's figures: usage summed over its calls with the cache writes by TTL, the first call's cache read and write and the limit readings (`coding-loop/FR-2106`), cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up, the round of the first edit (`coding-loop/FR-2068`) and compaction."
   @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
   def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
     calls = calls(events)
@@ -150,6 +150,7 @@ defmodule Lagrange.Loop.Agent.Stream do
       before_first_edit_raw:
         calls |> before_first_edit() |> Enum.map(&(&1.context + &1.output)) |> Enum.sum(),
       edited: Enum.any?(calls, &edits?/1),
+      first_edit_round: first_edit_round(calls),
       compacted: Enum.any?(events, &compaction?/1),
       usage_reported: calls != []
     })
@@ -290,6 +291,13 @@ defmodule Lagrange.Loop.Agent.Stream do
   defp before_first_edit(calls), do: Enum.take_while(calls, &(not edits?(&1)))
 
   defp edits?(call), do: Enum.any?(call.tools, &(&1 in @edits))
+
+  defp first_edit_round(calls) do
+    case Enum.find_index(calls, &edits?/1) do
+      nil -> nil
+      index -> index + 1
+    end
+  end
 
   defp compaction?(%{"type" => "system", "subtype" => "compact_boundary"}), do: true
   defp compaction?(_event), do: false
