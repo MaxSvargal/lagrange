@@ -83,73 +83,73 @@ name who called it.
 
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-2059` - prepush grades the base in the background and a red opens a fix item
+### Requirement: `coding-loop/FR-2122` - prepush grades the base in the background and a red opens a fix item
 
 With `loop: [staging: [host:]]` set, the watch SHALL start a `prepush` of each base head whose tree has no `prepush` verdict, apart from its tick and one at a time, grading the newest head when one finishes and skipping the heads that landed between, whether or not a staging deploy waits on it. A red `prepush` on a head of the base SHALL open one inbox item for the orchestrator, keyed by that head, naming the head, the failed steps and their first findings, and a later head whose `prepush` passes SHALL close every such item. A red `prepush` SHALL set no hold and SHALL NOT stop a staging deploy (`coding-loop/FR-045`); a production deploy keeps requiring a green `prepush` on the tree it deploys.
 
-#### Scenario: a red prepush opens one item and staging goes on {#coding-loop/FR-2059/S1}
+#### Scenario: a red prepush opens one item and staging goes on {#coding-loop/FR-2122/S1}
 - **GIVEN** a landed head H with a `handback` verdict `ok`, staged, and a background `prepush` of H that ends red in step `test`
 - **WHEN** the watch reads the base
 - **THEN** one item for the orchestrator names H and `test` with its first finding, no hold is set, and the next landed head deploys to staging
 
-#### Scenario: a green head closes the item {#coding-loop/FR-2059/S2}
+#### Scenario: a green head closes the item {#coding-loop/FR-2122/S2}
 - **GIVEN** the open item of S1 and a later head H2 whose background `prepush` passes
 - **WHEN** the watch reads the base
 - **THEN** the item is closed and no new one is opened
 
-#### Scenario: one grade at a time, on the newest head {#coding-loop/FR-2059/S3}
+#### Scenario: one grade at a time, on the newest head {#coding-loop/FR-2122/S3}
 - **GIVEN** a background `prepush` of H1 running, and H2 then H3 landing before it ends
 - **WHEN** it ends and the watch reads the base
 - **THEN** the next `prepush` grades H3, and none runs for H2
 
-### Requirement: `coding-loop/FR-2060` - a landing outside the loop deploys staging
+### Requirement: `coding-loop/FR-2123` - a landing outside the loop deploys staging
 
 When a landing by the orchestrator moves the base (`mix gatehouse.land run`, or `mix lagrange.land --batch NAME --push`), the lander SHALL then run the out-of-turn staging deploy of `coding-loop/FR-045` for the new head, `mix lagrange.loop deploy --staging --by orchestrator` in the base checkout, when the repository sets `loop: [staging: [host:]]`, and SHALL print its result: the tag, the refusal naming its rule, or the failure. A refused or failed staging deploy SHALL NOT undo the landing, fail the lander or stop the next entry.
 
-#### Scenario: a lane's landing is staged {#coding-loop/FR-2060/S1}
+#### Scenario: a lane's landing is staged {#coding-loop/FR-2123/S1}
 - **GIVEN** a repository with `staging: [host: :staging]` and one lane queued with a passing hand-back gate
 - **WHEN** `mix gatehouse.land run` lands it
 - **THEN** after the merge a scripted command runner receives `mix lagrange.loop deploy --staging --by orchestrator` in the base checkout, and the lander prints the tag it reported
 
-#### Scenario: a staging failure leaves the landing {#coding-loop/FR-2060/S2}
+#### Scenario: a staging failure leaves the landing {#coding-loop/FR-2123/S2}
 - **GIVEN** the setup of S1 and a scripted staging deploy that exits 1 naming the failed step
 - **WHEN** `mix gatehouse.land run` lands the lane
 - **THEN** the base holds the merge, the lander prints the failed step, and the lander exits as for a landing that passed
 
-#### Scenario: staging off, no deploy {#coding-loop/FR-2060/S3}
+#### Scenario: staging off, no deploy {#coding-loop/FR-2123/S3}
 - **GIVEN** a repository with no `loop: [staging: [host:]]`
 - **WHEN** `mix gatehouse.land run` lands a lane
 - **THEN** the command runner receives no staging deploy
 
-### Requirement: `coding-loop/FR-2061` - staging may name an instance of the product
+### Requirement: `coding-loop/FR-2124` - staging may name an instance of the product
 
-When `loop: [staging: [host:, instance: NAME]]` is set, the staging deploy SHALL run `mix host.deploy --host HOST --instance NAME --json` and a rollback of `coding-loop/FR-046` SHALL run `mix host.rollback --host HOST --instance NAME`; a deploy refused by `deployment/FR-2042` SHALL fail as a failed cutover does, setting the hold `staging`. `Lagrange.Loop.Config` SHALL raise naming `instance:` for a value that is not a lowercase row name, or one set together with `deploy:` or `release:`.
+When `loop: [staging: [host:, instance: NAME]]` is set, the staging deploy SHALL run `mix host.deploy --host HOST --instance NAME --json` and a rollback of `coding-loop/FR-046` SHALL run `mix host.rollback --host HOST --instance NAME`; a deploy refused by `deployment/FR-2213` SHALL fail as a failed cutover does, setting the hold `staging`. `Lagrange.Loop.Config` SHALL raise naming `instance:` for a value that is not a lowercase row name, or one set together with `deploy:` or `release:`.
 
-#### Scenario: the loop deploys to the staging instance {#coding-loop/FR-2061/S1}
+#### Scenario: the loop deploys to the staging instance {#coding-loop/FR-2124/S1}
 - **GIVEN** `staging: [host: :prod, instance: "axonnstage"]` and a stable base head H
 - **WHEN** the watch deploys H and a smoke command then fails
 - **THEN** the deploy runs `mix host.deploy --host prod --instance axonnstage --json` and the rollback runs `mix host.rollback --host prod --instance axonnstage`
 
-#### Scenario: an instance with a product command is refused {#coding-loop/FR-2061/S2}
+#### Scenario: an instance with a product command is refused {#coding-loop/FR-2124/S2}
 - **GIVEN** `staging: [host: :prod, instance: "axonn-stage"]`, or `instance:` set beside `deploy:`
 - **WHEN** the loop config is validated
 - **THEN** it raises naming `instance:`
 
-### Requirement: `coding-loop/FR-2062` - a landing waits for no prepush
+### Requirement: `coding-loop/FR-2125` - a landing waits for no prepush
 
-A landing SHALL merge and move the base once the hand-back gate passed on the tree it lands: the land queue's finish gate (`mix gatehouse.land run`, and the loop's own landing through it) SHALL be the hand-back alone, and `mix lagrange.land --batch NAME --push` SHALL push `main` once the hand-back gate passed on the batch's merged tree. `prepush` SHALL then grade the landed base in the background (`coding-loop/FR-2059`), and `mix lagrange.land` SHALL move `green` only to a head whose `prepush` passed: at the start of each run with `--push`, to the newest commit of `main` whose tree holds a `prepush` verdict `ok`.
+A landing SHALL merge and move the base once the hand-back gate passed on the tree it lands: the land queue's finish gate (`mix gatehouse.land run`, and the loop's own landing through it) SHALL be the hand-back alone, and `mix lagrange.land --batch NAME --push` SHALL push `main` once the hand-back gate passed on the batch's merged tree. `prepush` SHALL then grade the landed base in the background (`coding-loop/FR-2122`), and `mix lagrange.land` SHALL move `green` only to a head whose `prepush` passed: at the start of each run with `--push`, to the newest commit of `main` whose tree holds a `prepush` verdict `ok`.
 
-#### Scenario: the lander merges on a passing hand-back {#coding-loop/FR-2062/S1}
+#### Scenario: the lander merges on a passing hand-back {#coding-loop/FR-2125/S1}
 - **GIVEN** a queued lane whose hand-back gate passes and a step runner that would fail `prepush`
 - **WHEN** `mix gatehouse.land run` runs
 - **THEN** the lane is merged onto the base, the runner was never asked for `prepush`, and the land log records the merge
 
-#### Scenario: a batch pushes main and leaves green {#coding-loop/FR-2062/S2}
+#### Scenario: a batch pushes main and leaves green {#coding-loop/FR-2125/S2}
 - **GIVEN** a batch whose merged tree passes the hand-back gate and whose `prepush` has not run
 - **WHEN** `mix lagrange.land BRANCH --batch NAME --push` runs
 - **THEN** `main` moves to the batch head, `green` stays where it was, and a `prepush` of the head is queued without being waited on
 
-#### Scenario: green follows the newest passing head {#coding-loop/FR-2062/S3}
+#### Scenario: green follows the newest passing head {#coding-loop/FR-2125/S3}
 - **GIVEN** `main` at M2 over M1, a `prepush` verdict `ok` on M1's tree and none on M2's
 - **WHEN** the next `mix lagrange.land --push` runs
 - **THEN** `green` moves to M1 before its batch lands, and not to M2

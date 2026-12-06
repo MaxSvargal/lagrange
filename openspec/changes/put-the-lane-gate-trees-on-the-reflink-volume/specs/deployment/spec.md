@@ -1,17 +1,17 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-2047` - the lane-gate seats sit on the loop volume
+### Requirement: `deployment/FR-2212` - the lane-gate seats sit on the loop volume
 
 With `lagrange_loop_volume` on, a converge SHALL move `lagrange_loop_lane_gate_dir` onto the loop volume under the
 rules of any piece (not in use, room with headroom, bind-mounted back at its path, nothing copied twice), so the
 seats' clones and the slots' gate trees share one reflink file system. A seat in use SHALL stay and be named.
 
-#### Scenario: the seats directory moves while no seat runs {#deployment/FR-2047/S1}
+#### Scenario: the seats directory moves while no seat runs {#deployment/FR-2212/S1}
 - **GIVEN** a host whose `~/lane-gate` is on ext4 and no seat is running
 - **WHEN** the converge runs with `lagrange_loop_volume` on
 - **THEN** `lagrange-loop-volume` prints `changed:` for the directory and its files are readable at the same path
 
-#### Scenario: a running seat stays {#deployment/FR-2047/S2}
+#### Scenario: a running seat stays {#deployment/FR-2212/S2}
 - **GIVEN** a process holds a file under a seat's clone
 - **WHEN** the converge runs
 - **THEN** that seat prints `left:` with the process and its files are unchanged

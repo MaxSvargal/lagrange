@@ -39,10 +39,10 @@ possible answer:
 
 - **`verification/FR-9124`: `mix fix` lists a gone flow under `retired_flows:`.** `lagrange_engine` ships a fix task that
   writes each name the `flow_steps` step reports as gone into the product's registry module, once, in order.
-- **`verification/FR-9125`: `mix fix` lowers a falling ceiling and drops exemption rows that match nothing.**
+- **`verification/FR-9129`: `mix fix` lowers a falling ceiling and drops exemption rows that match nothing.**
   `gatehouse` ships a fix that writes the count into `openspec/internal-framework-references.ceiling` when the count is
   lower (never when higher) and deletes each `copies.exemptions` row whose copy is gone.
-- **`verification/FR-9126`: `mix lagrange.upgrade` runs `mix fix` before its `precommit`.** What it cannot repair stays
+- **`verification/FR-9130`: `mix lagrange.upgrade` runs `mix fix` before its `precommit`.** What it cannot repair stays
   in precommit's report.
 
 ## Non-Goals
@@ -54,7 +54,7 @@ possible answer:
 
 ### Modified Capabilities
 
-- `verification`: `verification/FR-9124` to `FR-9126` (added).
+- `verification`: `verification/FR-9124`, `FR-9129` and `FR-9130` (added).
 
 ## Consumers
 

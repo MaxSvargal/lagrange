@@ -6,9 +6,9 @@ Staging needs an instance to deploy to, and a product has one instance per host 
 
 ## What Changes
 
-- **An instance is a tenant row that names its release (`deployment/FR-2042`).** A `lagrange_tenants` row MAY set `release: R`; it is then an instance of the product whose release is R. `mix host.converge`, `mix host.deploy`, `mix host.rollback` and `mix host.status` take `--instance NAME` and act on that row with everything named for the row (accounts, `/opt/NAME`, `/etc/NAME/NAME.env`, `/var/lib/NAME`, the units, the database and its roles, the slice, the site file, the live-commit ref) while building and running release R. `--instance` names only an instance row, never the production row. Without it every command is byte for byte today's.
-- **An instance's runtime routes are its own (`deployment/FR-2043`).** The release reads `LAGRANGE_INSTANCE` from its env; the Caddy route reconciler writes under that prefix, so the staging reconciler runs and never replaces a production route, and the edge accepts a row whose `release` names the product.
-- **Adopting a hand-installed instance keeps its data (`deployment/FR-2044`).** The standard paths keep an existing `/etc/NAME/NAME.env` and its secrets; an instance converge that finds that env file and no database of the derived name refuses before any database step, naming the database it expected, so a converge never puts an empty database behind kept secrets. Axonn adopts `axonnstage` by renaming its database and retiring the hand-installed unit, site, entrypoint and sudoers file (task 4.1).
+- **An instance is a tenant row that names its release (`deployment/FR-2213`).** A `lagrange_tenants` row MAY set `release: R`; it is then an instance of the product whose release is R. `mix host.converge`, `mix host.deploy`, `mix host.rollback` and `mix host.status` take `--instance NAME` and act on that row with everything named for the row (accounts, `/opt/NAME`, `/etc/NAME/NAME.env`, `/var/lib/NAME`, the units, the database and its roles, the slice, the site file, the live-commit ref) while building and running release R. `--instance` names only an instance row, never the production row. Without it every command is byte for byte today's.
+- **An instance's runtime routes are its own (`deployment/FR-2214`).** The release reads `LAGRANGE_INSTANCE` from its env; the Caddy route reconciler writes under that prefix, so the staging reconciler runs and never replaces a production route, and the edge accepts a row whose `release` names the product.
+- **Adopting a hand-installed instance keeps its data (`deployment/FR-2215`).** The standard paths keep an existing `/etc/NAME/NAME.env` and its secrets; an instance converge that finds that env file and no database of the derived name refuses before any database step, naming the database it expected, so a converge never puts an empty database behind kept secrets. Axonn adopts `axonnstage` by renaming its database and retiring the hand-installed unit, site, entrypoint and sudoers file (task 4.1).
 
 ## Non-Goals
 
@@ -26,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-2042` to `deployment/FR-2044`.
+- `deployment`: adds `deployment/FR-2213` to `deployment/FR-2215`.
 
 ## Impact
 
