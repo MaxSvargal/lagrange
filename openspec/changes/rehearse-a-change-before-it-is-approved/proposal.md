@@ -10,12 +10,12 @@ The figures and where they were read are in design.md, Evidence.
 
 ## What Changes
 
-- **An approval rehearsal (`coding-loop/FR-2060`).** `mix lagrange.loop rehearse CHANGE --approval` writes the
+- **An approval rehearsal (`coding-loop/FR-2113`).** `mix lagrange.loop rehearse CHANGE --approval` writes the
   change's dry-run plan and runs one turn of the cheapest model on its first startable task, in a scratch worktree of
   the base, asking only whether the task is doable as written and which spec lines are not. It commits nothing in the
   product and writes `approval-rehearsal.txt` keyed by the hash of the change's text. It runs on request, on the loop
   host through `coding-loop/FR-473` when the local CLI is not signed in.
-- **Approval reads the record (`coding-loop/FR-2061`).** `approve` refuses a change with no record for its current
+- **Approval reads the record (`coding-loop/FR-2114`).** `approve` refuses a change with no record for its current
   text (`approve.unrehearsed`) or with a `not_doable` record (`approve.not_doable`, each finding named as a spec fix to
   make in the draft). Approval starts no turn, so `coding-loop/FR-1972` holds.
 
@@ -32,7 +32,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2060`, `coding-loop/FR-2061` (added).
+- `coding-loop`: `coding-loop/FR-2113`, `coding-loop/FR-2114` (added).
 
 ## Metric
 

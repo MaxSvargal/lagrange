@@ -9,7 +9,7 @@ heavy tickets by enqueue time with a hotfix lane.
 - **D1. Priority is chain length in tasks.** Not tokens: estimates are missing on many tasks and the count is exact
   from the cards. Summed `{tokens:}` of the chain breaks a tie when every task has one.
 - **D2. Across changes.** `CHANGE#ID` edges join the per-change graphs into one graph per repository, built at each
-  watch tick from the base; a cycle is a readiness error (`verification/FR-9123`), so the walk never meets one.
+  watch tick from the base; a cycle is an error of `mix openspec.check` (`verification/FR-9125`), so the walk never meets one.
 - **D3. The queue orders, the room rule admits.** Keeping the two apart lets `start-work-by-server-load-only` stay
   the one figure for "how much" and this change the one rule for "what first".
 - **D4. Ageing, fixed.** One point per ten minutes waiting, so a leaf task waits at most the chain's head start; no

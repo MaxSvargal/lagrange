@@ -1,11 +1,11 @@
 ## 1. The priority
 
-- [ ] 1.1 Write `coding-loop/FR-2062/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/chain_priority_test.exs` with fixture changes carrying cards; S1 is red on the base, which starts by the change count. Then compute the cross-change priority in `packages/lagrange_loop/lib/lagrange/loop/schedule.ex`, order the watch's starts in `watch.ex` and the runner's pick in `runner.ex` by it, and print it in status. Fault-injection plan: count only edges inside a change (caught by S1); ignore priority inside a session (caught by S2). {tokens: 60000}
+- [ ] 1.1 Write `coding-loop/FR-2115/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/chain_priority_test.exs` with fixture changes carrying cards; S1 is red on the base, which starts by the change count. Then compute the cross-change priority in `packages/lagrange_loop/lib/lagrange/loop/schedule.ex`, order the watch's starts in `watch.ex` and the runner's pick in `runner.ex` by it, and print it in status. Fault-injection plan: count only edges inside a change (caught by S1); ignore priority inside a session (caught by S2). {tokens: 60000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/chain_priority_test.exs test/lagrange/loop/schedule_test.exs` green.
 
 ## 2. The queue
 
-- [ ] 2.1 {after: 1.1} Write `coding-loop/FR-2063/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/admission_queue_test.exs` with a fake room rule and a fake clock; S1 is red on the base. Then give `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex` a `priority:` callback setting, order it by priority plus age, route turns and lane starts through it from `packages/lagrange_loop/lib/lagrange/loop/load_admission.ex`, and list it in `mix gatehouse.heavy status`. Fault-injection plan: drop the ageing (caught by S2); admit without room (caught by S3). {tokens: 70000}
+- [ ] 2.1 {after: 1.1} Write `coding-loop/FR-2116/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/admission_queue_test.exs` with a fake room rule and a fake clock; S1 is red on the base. Then give `packages/gatehouse/lib/gatehouse/heavy_run/queue.ex` a `priority:` callback setting, order it by priority plus age, route turns and lane starts through it from `packages/lagrange_loop/lib/lagrange/loop/load_admission.ex`, and list it in `mix gatehouse.heavy status`. Fault-injection plan: drop the ageing (caught by S2); admit without room (caught by S3). {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/admission_queue_test.exs` and `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_queue_test.exs` green.
 
 ## 3. Figures and gates

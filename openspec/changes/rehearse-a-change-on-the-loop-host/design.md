@@ -48,4 +48,4 @@ Lagrange has `mix lagrange.loop rehearse` and `mix lagrange.loop run
 --dry-run`, but approval requires neither, and RESHER made 143 commits about
 SCRs or change requests in the 7 days before. The run on the loop host this
 change adds is where the approval rehearsal of the draft
-`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2060`) runs.
+`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2113`) runs.

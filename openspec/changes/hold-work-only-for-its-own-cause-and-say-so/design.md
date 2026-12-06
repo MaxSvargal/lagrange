@@ -196,5 +196,5 @@ changes hold an `scr/` directory. The owner's goal the same day (translated):
 that lifts by itself or holds only its own task; the steward rules for
 machine causes, stale asks and auto-resume are lane lgroutine-1206's, and
 the stop at approval instead of in flight is the draft
-`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2060`,
-`coding-loop/FR-2061`).
+`rehearse-a-change-before-it-is-approved` (`coding-loop/FR-2113`,
+`coding-loop/FR-2114`).

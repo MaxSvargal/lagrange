@@ -9,10 +9,10 @@ The figures and where they were read are in design.md, Evidence.
 
 ## What Changes
 
-- **Stack an independent task (`coding-loop/FR-2064`).** While a task's commit waits on its gate, the loop starts the
+- **Stack an independent task (`coding-loop/FR-2117`).** While a task's commit waits on its gate, the loop starts the
   next ready task of the same change whose card (`spec-process/FR-003`) writes nothing the gated task writes or reads
   and reads nothing it writes, on top of the gated commit. At most two commits of a loop wait on gates at once.
-- **Rebase on red (`coding-loop/FR-2065`).** A red gate sends its fix round first; the stacked commits are then
+- **Rebase on red (`coding-loop/FR-2118`).** A red gate sends its fix round first; the stacked commits are then
   rebased onto the fixed commit and gated again. A stacked task whose rebase conflicts goes back to open with its
   work kept on a ref for its next turn. A stacked commit lands only after every commit beneath it is green.
 
@@ -29,7 +29,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2064`, `coding-loop/FR-2065` (added).
+- `coding-loop`: `coding-loop/FR-2117`, `coding-loop/FR-2118` (added).
 
 ## Metric
 

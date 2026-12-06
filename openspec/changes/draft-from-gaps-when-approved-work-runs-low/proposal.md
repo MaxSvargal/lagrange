@@ -15,7 +15,7 @@ The figures and where they were read are in design.md, Evidence.
   open tasks of approved changes fall under what the seats spent in the last 24 hours, the watch runs one draft pass
   a day. It reads gaps from the gap sources the loop settings list (modules of a `Lagrange.Loop.GapSource`
   behaviour; Lagrange's own reads the unlinked-scenarios baseline, a product supplies its parity list), writes one
-  draft per gap that passes `mix openspec.ready`, until the drafts' estimates reach twice the shortfall, and opens one
+  draft per gap that passes `mix openspec.check` with it named, until the drafts' estimates reach twice the shortfall, and opens one
   inbox item listing them for approval in one batch. It never approves.
 
 ## Non-Goals

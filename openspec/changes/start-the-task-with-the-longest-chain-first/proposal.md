@@ -16,11 +16,11 @@ The figures and where they were read are in design.md, Evidence.
 
 ## What Changes
 
-- **Critical path first (`coding-loop/FR-2062`).** Each open task gets a priority: the number of tasks on the
+- **Critical path first (`coding-loop/FR-2115`).** Each open task gets a priority: the number of tasks on the
   longest chain of open tasks that wait on it through `{after:}` edges, in any change (`spec-process/FR-003`). The
   watch starts, and the runner takes, the ready task with the highest priority first; `coding-loop/FR-492`'s count
   and the task order break ties.
-- **One admission queue (`coding-loop/FR-2063`).** Every waiting loop turn, gate run and lane start on a host waits
+- **One admission queue (`coding-loop/FR-2116`).** Every waiting loop turn, gate run and lane start on a host waits
   in one queue ordered by that priority, older first on a tie, and every ten minutes of waiting adds one. The room
   rule of `coding-loop/FR-1922` admits the head whenever there is room; the queue only orders.
 
@@ -38,7 +38,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2062`, `coding-loop/FR-2063` (added).
+- `coding-loop`: `coding-loop/FR-2115`, `coding-loop/FR-2116` (added).
 
 ## Metric
 

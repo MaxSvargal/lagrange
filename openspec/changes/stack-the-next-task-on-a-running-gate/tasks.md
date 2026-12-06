@@ -1,11 +1,11 @@
 ## 1. The stack
 
-- [ ] 1.1 Write `coding-loop/FR-2064/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stacked_task_test.exs` with a fake gate that holds its verdict; S1 is red on the base, which waits for the verdict. Then let `packages/lagrange_loop/lib/lagrange/loop/runner.ex` start an independent ready task on a gated commit, with the independence test in `schedule.ex`. Fault-injection plan: test write/write overlap only (caught by S2); no depth bound (caught by S3). {tokens: 60000}
+- [ ] 1.1 Write `coding-loop/FR-2117/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stacked_task_test.exs` with a fake gate that holds its verdict; S1 is red on the base, which waits for the verdict. Then let `packages/lagrange_loop/lib/lagrange/loop/runner.ex` start an independent ready task on a gated commit, with the independence test in `schedule.ex`. Fault-injection plan: test write/write overlap only (caught by S2); no depth bound (caught by S3). {tokens: 60000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/stacked_task_test.exs` green.
 
 ## 2. Red under a stack
 
-- [ ] 2.1 {after: 1.1} Write `coding-loop/FR-2065/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stacked_red_test.exs` with temporary git repositories; S1 is red until the rebase exists. Then add the fix-first order, the rebase and regate, the stacked ref and the in-order landing limit. Fault-injection plan: drop the stacked ref on conflict (caught by S2); land a green commit above a gating one (caught by S3). {tokens: 70000}
+- [ ] 2.1 {after: 1.1} Write `coding-loop/FR-2118/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/stacked_red_test.exs` with temporary git repositories; S1 is red until the rebase exists. Then add the fix-first order, the rebase and regate, the stacked ref and the in-order landing limit. Fault-injection plan: drop the stacked ref on conflict (caught by S2); land a green commit above a gating one (caught by S3). {tokens: 70000}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/stacked_red_test.exs` green.
 
 ## 3. Figures and gates

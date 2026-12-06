@@ -9,7 +9,7 @@ work into free slots. Tokens spent per seat are in the loop's run records.
   the fleet without a setting.
 - **D2. Gaps come through a behaviour.** `Lagrange.Loop.GapSource.gaps/1` returns `%{id, title, capability, text}`
   rows; the package names no product, and Lagrange's own source reads the unlinked-scenarios baseline.
-- **D3. A draft must be ready.** Each written draft passes `mix openspec.ready` (`verification/FR-9123`), with `--fix`;
+- **D3. A draft must be ready.** Each written draft passes `mix openspec.check` with it named (`verification/FR-9125`), with `--fix`;
   one that does not is deleted and its gap named in the item, so no unready draft reaches a person.
 - **D4. One batch item.** One inbox item per pass lists the drafts with their estimates, for approval in one act.
 - **D5. Once a day, twice the shortfall.** Bounds the agent spend of a pass and the review load of a batch.
