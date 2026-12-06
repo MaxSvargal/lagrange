@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: fleet_mirrors_taking_client_pushes lower
 level: process
 depends_on: []
