@@ -366,7 +366,6 @@ defmodule Gatehouse.Tests.ReachReplay do
 
     [
       {"MIX_ENV", "test"},
-      {"MUTATION_PIDFILE", Path.join(ctx.work, "pid-#{System.unique_integer([:positive])}")},
       {"GATEHOUSE_TEST_PASSES", false},
       {"MIX_BUILD_PATH", false},
       {"MIX_BUILD_ROOT", false},

@@ -136,7 +136,9 @@ defmodule Gatehouse.HeavyRun.Queue do
 
   # `heavy_run: [hang_minutes:]` of the root's `.gatehouse.exs`, read here so
   # the runner, which loads no project, needs no config (`testing/FR-1356`).
-  defp hang_ms(root) do
+  @doc false
+  @spec hang_ms(Path.t() | nil) :: {:ok, non_neg_integer()} | {:error, String.t()}
+  def hang_ms(root) do
     minutes = if root, do: DockerDisk.settings(root)[:hang_minutes], else: nil
 
     case minutes || @hang_minutes do
