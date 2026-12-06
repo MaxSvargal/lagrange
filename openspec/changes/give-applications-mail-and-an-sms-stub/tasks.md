@@ -8,9 +8,11 @@
 
 ## 2. Held mail
 
-- [ ] 2.1 Write `sandbox/FR-1566/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/hold_test.exs`, with the month read from `Lagrange.Engine.Clock` frozen by `LagrangeTestKit.Clock`; red today. Then count per project and month, hold over the cap, release on the month's turn or a raised cap, and expire after 7 days (design D2) in `packages/lagrange_hosting/lib/lagrange/hosting/mail/release.ex` (Oban job). Verify the file passes. {after: 1.1} {tokens: 40000}
-  Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/mail/gate.ex -- over the cap answers 552 instead of holding: S1 fails with the application seeing an error
-  Oracle: a release that sends held mail newest first passes S2's count and fails its order assertion.
+- [x] 2.1 Write `sandbox/FR-1566/S1` to `S3` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/hold_test.exs`, with the month read from `Lagrange.Engine.Clock` frozen by `LagrangeTestKit.Clock`; red today. Then count per project and month, hold over the cap, release on the month's turn or a raised cap, and expire after 7 days (design D2) in `packages/lagrange_hosting/lib/lagrange/hosting/mail/release.ex` (Oban job). Verify the file passes. {after: 1.1} {tokens: 40000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/mail/submission.ex -- over the cap answered a 552-style refusal instead of holding
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/mail/hold_test.exs:39 -- "the message over the cap is held and the application's send succeeds"
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/mail/release.ex -- held mail left newest first
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/mail/hold_test.exs:49 -- "held mail leaves oldest first when the month turns"
 
 ## 3. The sender
 
