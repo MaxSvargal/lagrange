@@ -50,17 +50,19 @@ defmodule Lagrange.Platform.Starter do
   def templates, do: Path.join(:code.priv_dir(:lagrange_kernel), "templates/starter")
 
   defp deps(packages) do
-    runtime = for package <- @packages, do: dep(package, packages, "env: Mix.env()")
+    runtime = for package <- @packages, do: dep(package, packages, nil)
     igniter = ~s(      {:igniter, "~> 0.6", only: [:dev, :test]})
     gatehouse = dep(:gatehouse, packages, "only: [:dev, :test], runtime: false")
     test_kit = dep(:lagrange_test_kit, packages, "only: :test")
     Enum.join(runtime ++ [test_kit, gatehouse, igniter], ",\n")
   end
 
+  defp dep(package, nil, nil), do: ~s[      {:#{package}, "~> 0.1", env: Mix.env()}]
   defp dep(package, nil, opts), do: ~s(      {:#{package}, "~> 0.1", #{opts}})
+  defp dep(package, _packages, nil), do: "      {:#{package}, lagrange(:#{package})}"
 
   defp dep(package, _packages, opts),
-    do: ~s[      {:#{package}, path: lagrange("#{package}"), #{opts}}]
+    do: "      {:#{package}, lagrange(:#{package}) ++ [#{opts}]}"
 
   defp lagrange(nil), do: ""
 
@@ -69,13 +71,10 @@ defmodule Lagrange.Platform.Starter do
       do: raise(ArgumentError, "packages: names a checkout's packages directory, got #{packages}")
 
     """
-      defp lagrange(package),
-        do:
-          Path.join([
-            System.get_env("LAGRANGE_PATH") || Path.expand(#{inspect(Path.dirname(packages))}, __DIR__),
-            "packages",
-            package
-          ])
+      defp lagrange(name) do
+        checkout = System.get_env("LAGRANGE_PATH") || Path.expand(#{inspect(Path.dirname(packages))}, __DIR__)
+        [path: Path.join([checkout, "packages", Atom.to_string(name)]), env: Mix.env()]
+      end
 
     """
   end

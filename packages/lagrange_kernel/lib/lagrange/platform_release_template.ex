@@ -21,7 +21,6 @@ defmodule Lagrange.Platform.Release.Template do
   @support Path.join(@package, "test/support/migrations")
   @kernel_lock Path.expand("../../mix.lock", @package)
   @build Path.join(@package, "_build/template")
-  @compared ~w(ash boundary)
 
   @deprecated "Use Lagrange.Platform.Release.template_files/0 instead"
   @spec files() :: [Path.t()]
@@ -45,7 +44,7 @@ defmodule Lagrange.Platform.Release.Template do
     unique_versions!(migrations)
     paths = Enum.flat_map(migrations, &["--migrations-path", &1])
 
-    lock = lock_env()
+    lock = lock_env(deps)
     mark_stale(lock)
 
     {@package,
@@ -72,7 +71,7 @@ defmodule Lagrange.Platform.Release.Template do
   end
 
   @doc """
-  The packages `build/3` compiles that `product_lock` and `kernel_lock` pin to
+  The dependencies both locks name that `product_lock` and `kernel_lock` pin to
   different versions, as `{package, product_version, kernel_version}`.
   """
   @spec lock_drift(Path.t(), Path.t()) :: [{String.t(), String.t() | nil, String.t() | nil}]
@@ -80,9 +79,30 @@ defmodule Lagrange.Platform.Release.Template do
     product = read_lock(product_lock)
     kernel = read_lock(kernel_lock)
 
-    for package <- @compared,
+    for package <- product |> Map.keys() |> Enum.sort(),
+        Map.has_key?(kernel, package),
         product[package] != kernel[package],
         do: {package, product[package], kernel[package]}
+  end
+
+  @doc false
+  @spec resolve!(Path.t(), Path.t(), Path.t()) :: :ok
+  def resolve!(product_lock, kernel_lock, deps) do
+    kernel = read_lock(kernel_lock)
+
+    missing =
+      for {package, _version} <- Enum.sort(read_lock(product_lock)),
+          Map.has_key?(kernel, package),
+          not File.dir?(Path.join(deps, package)),
+          do: package
+
+    if missing == [],
+      do: :ok,
+      else:
+        raise(
+          "template lock: #{Enum.join(missing, ", ")} is in the product's mix.lock but not in #{deps}; " <>
+            "run `mix deps.get` in the product"
+        )
   end
 
   @doc "The text that names each drifted package, both versions and the fix."
@@ -96,11 +116,12 @@ defmodule Lagrange.Platform.Release.Template do
     end)
   end
 
-  defp lock_env do
+  defp lock_env(deps) do
     if Lagrange.Env.get("LAGRANGE_TEMPLATE_LOCK") == "deps" do
       []
     else
       product = Path.expand(Mix.Project.config()[:lockfile] || "mix.lock")
+      resolve!(product, @kernel_lock, deps)
 
       case lock_drift(product, @kernel_lock) do
         [] -> :ok
