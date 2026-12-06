@@ -178,7 +178,6 @@ exit 0
     with {:ok, hash} <- File.read(path), do: {:ok, String.trim(hash)}
   end
 
-  @tag scenario: "deployment/FR-1619/S3"
   test "deps that are not the lock's versions are fetched again though the lock hash matches", %{
     tmp_dir: dir
   } do
@@ -193,7 +192,6 @@ exit 0
     assert log(dir) == ["mix deps.get", "mix precommit"], first <> out
   end
 
-  @tag scenario: "deployment/FR-1619/S4"
   test "a seat whose deps still differ from the lock after one fetch is not ready", %{
     tmp_dir: dir
   } do
