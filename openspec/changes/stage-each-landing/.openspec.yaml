@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+level: process
+depends_on: [run-a-staging-instance-of-a-product]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: minutes_from_landing_to_staging lower
