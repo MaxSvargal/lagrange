@@ -16,8 +16,9 @@
 
 ## 3. The sender
 
-- [ ] 3.1 Write `sandbox/FR-1567/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/sender_test.exs` with a fixture extension; red today. Then add the optional `mail_sender/1` callback to `packages/lagrange_hosting/lib/lagrange/hosting/extension.ex` and the `From` rewrite in the gate (design D5). Verify the file passes. {after: 1.1} {tokens: 20000}
-  Fault-injection plan: packages/lagrange_hosting/lib/lagrange/hosting/mail/gate.ex -- the application's `From` is kept as written: S2 fails with a foreign domain reaching the relay
+- [x] 3.1 Write `sandbox/FR-1567/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/mail/sender_test.exs` with a fixture extension; red today. Then add the optional `mail_sender/1` callback to `packages/lagrange_hosting/lib/lagrange/hosting/extension.ex` and the `From` rewrite in the gate (design D5). Verify the file passes. {after: 1.1} {tokens: 20000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/mail/sender.ex -- rewrite/2 kept the application's `From` as written
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/mail/sender_test.exs:34 -- "a foreign From is replaced and the message is sent"
 
 ## 4. The items and the SMS stub
 
