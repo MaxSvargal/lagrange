@@ -56,6 +56,7 @@ defmodule Lagrange.Tenancy.FairEngine do
 
   def fetch_jobs(%Config{} = conf, %{} = meta, running) do
     demand = meta.limit - map_size(running)
+    {owned, params} = owner_scope()
 
     # Each tenant's first `demand` unlocked jobs are locked inside the
     # `LATERAL`, so concurrent producers take disjoint rows; the rank sits a
@@ -66,11 +67,11 @@ defmodule Lagrange.Tenancy.FairEngine do
     subset_sql = """
     with recursive keys(k) as (
       (select #{@key} from #{table(conf)}
-       where state = 'available' and queue = $1
+       where state = 'available' and queue = $1#{owned}
        order by 1 limit 1)
       union all
       select (select #{@key} from #{table(conf)}
-              where state = 'available' and queue = $1 and #{@key} > keys.k
+              where state = 'available' and queue = $1#{owned} and #{@key} > keys.k
               order by 1 limit 1)
       from keys
       where keys.k is not null
@@ -81,7 +82,7 @@ defmodule Lagrange.Tenancy.FairEngine do
       select id, priority, scheduled_at
       from #{table(conf)}
       where state = 'available' and queue = $1 and #{@key} = keys.k
-        and attempt < max_attempts
+        and attempt < max_attempts#{owned}
       order by priority, scheduled_at, id
       limit $2
       for update skip locked
@@ -93,7 +94,7 @@ defmodule Lagrange.Tenancy.FairEngine do
     """
 
     Repo.transaction(conf, fn ->
-      %{rows: rows} = Repo.query!(conf, subset_sql, [to_string(meta.queue), demand])
+      %{rows: rows} = Repo.query!(conf, subset_sql, [to_string(meta.queue), demand | params])
       ids = Enum.map(rows, fn [id] -> id end)
 
       # `FOR UPDATE SKIP LOCKED` holds the rows between select and update, so
@@ -116,6 +117,23 @@ defmodule Lagrange.Tenancy.FairEngine do
 
       {meta, jobs}
     end)
+  end
+
+  if Mix.env() == :test do
+    defp owner_scope do
+      with true <- Process.get(:oban_draining) == true,
+           true <- Code.ensure_loaded?(LagrangeTestKit.Queries),
+           owner when is_pid(owner) <- Lagrange.Owner.lookup() do
+        text = owner |> :erlang.pid_to_list() |> List.to_string()
+
+        {" and (meta->>'lagrange_owner' = $3 or (meta->>'lagrange_owner' is null and " <>
+           LagrangeTestKit.Queries.written_here() <> "))", [text]}
+      else
+        _ -> {"", []}
+      end
+    end
+  else
+    defp owner_scope, do: {"", []}
   end
 
   # Oban's table prefix is configurable, so never hardcode `public.oban_jobs`.

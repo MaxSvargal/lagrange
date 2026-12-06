@@ -20,10 +20,15 @@
 
 ## 2. Drains run only the caller's jobs (framework, class 4)
 
-- [ ] 2.1 Make FairEngine's `fetch_jobs/3` add the owner clause (design D1) to the `keys` CTE probes and to the `LATERAL`, but only while `Process.get(:oban_draining)` is set and an owner resolves. Rename the meta key to `lagrange_owner` in `carry_owner/1` and in `LagrangeTestKit.Owner.handle_event`. Verify:
+- [x] 2.1 Make FairEngine's `fetch_jobs/3` add the owner clause (design D1) to the `keys` CTE probes and to the `LATERAL`, but only while `Process.get(:oban_draining)` is set and an owner resolves. Rename the meta key to `lagrange_owner` in `carry_owner/1` and in `LagrangeTestKit.Owner.handle_event`. Verify:
   - `testing/FR-076/S4` and `testing/FR-076/S6`;
   - `fair_engine_locking_test.exs`, `fair_engine_test.exs` and axonn's `fair_fetch_test.exs` pass unchanged;
   - `git grep axonn_owner` is empty in Lagrange.
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- dropped the owner clause from the `LATERAL`
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_drain_scope_test.exs -- "testing/FR-076/S4: another test's committed job is neither run nor counted"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- applied the owner clause without the `:oban_draining` check
+  Caught-by: packages/lagrange_kernel/test/lagrange/tenancy/fair_engine_drain_scope_test.exs -- "testing/FR-076/S6: a fetch outside a drain is the production query"
+  Result: the `lagrange_owner` rename landed earlier (`platform/FR-274`); `git grep axonn_owner` leaves only the read window of that change, dated 2026-12-31.
 - [ ] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
   - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
   - Drain without `with_scheduled`.
