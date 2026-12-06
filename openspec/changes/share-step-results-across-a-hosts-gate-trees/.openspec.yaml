@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+metric: precommit_static_step_seconds_on_217 lower
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
