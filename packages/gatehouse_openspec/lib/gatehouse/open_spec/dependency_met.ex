@@ -12,6 +12,8 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   is not named by `FR-900` nor `App.Ledger` by `App.Ledger.Entry`,
   while `FR-90/S2` and `App.Ledger.post/2` name them. Nothing is
   compiled; sources are read only when a cited module decides.
+  `held/4` says which open tasks of a dependent an unmet dependency holds
+  (`verification/FR-9123`).
   """
   @moduledoc tier: :internal
 
@@ -115,6 +117,63 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
       %{change: change, dependency: dep, anchors: anchors}
     end
   end
+
+  @module ~r/`([A-Z][A-Za-z0-9_]*(?:\.[A-Z][A-Za-z0-9_]*)+)[^`]*`/
+
+  @doc """
+  The open numbered tasks of `change` that its unmet dependencies `deps`
+  hold (`verification/FR-9123`), each with the dependencies that hold it.
+  A task is held by a dependency when either side's write set is unknown
+  (the task, or an open task of the dependency, names no path, or the
+  dependency has no open task), when the task names the dependency's id,
+  an anchor of it, a path an open task of it names or a module an open
+  task of it names in backticks, or when one of the two paths is a
+  directory holding the other. Every other open task is free of it.
+  """
+  @spec held(Tree.t(), Tree.change(), [String.t()], keyword()) :: %{String.t() => [String.t()]}
+  def held(%Tree{} = tree, change, deps, settings) do
+    by_id = Map.new(tree.changes, &{&1.id, &1})
+    marks = Map.new(deps, &{&1, marks(tree, by_id[&1], settings)})
+
+    for task <- Tasks.parse(change.tasks),
+        task.box == :open and is_binary(task.id),
+        holders = Enum.filter(deps, &holds?(task, &1, marks[&1])),
+        holders != [],
+        into: %{},
+        do: {task.id, holders}
+  end
+
+  defp marks(_tree, nil, _settings), do: :unknown
+
+  defp marks(tree, dep, settings) do
+    open = for t <- Tasks.parse(dep.tasks), t.box != :ticked, do: t
+    paths = Enum.map(open, &Tasks.paths(&1.text))
+
+    if open == [] or [] in paths,
+      do: :unknown,
+      else: %{
+        id: dep.id,
+        anchors: anchors(tree, dep, settings),
+        paths: Enum.concat(paths),
+        modules: for(t <- open, [_, m] <- Regex.scan(@module, t.text), uniq: true, do: m)
+      }
+  end
+
+  defp holds?(_task, _dep, :unknown), do: true
+
+  defp holds?(task, _dep, marks) do
+    mine = Tasks.paths(task.text)
+
+    mine == [] or Regex.match?(~r/(?<![\w\/-])#{Regex.escape(marks.id)}(?![\w\/-])/, task.text) or
+      cited_in(task.text, marks.anchors) != %{ids: [], modules: []} or
+      Enum.any?(marks.modules, &names_module?(task.text, &1)) or
+      Enum.any?(mine, fn p -> Enum.any?(marks.paths, &same_path?(p, &1)) end)
+  end
+
+  defp same_path?(a, b),
+    do: a == b or under?(a, b) or under?(b, a)
+
+  defp under?(path, dir), do: String.ends_with?(dir, "/") and String.starts_with?(path, dir)
 
   defp names_change?(tree, change, dep) do
     case File.read(Path.join([tree.root, change.dir, "proposal.md"])) do
