@@ -79,17 +79,3 @@
     owner: "{{ item }}"
     mode: "0644"
   loop: "{{ lagrange_loop_scratch_accounts }}"
-
-- name: The directory of the fallback slots, shared by every account (coding-loop/FR-1919)
-  ansible.builtin.copy:
-    content: "d {{ lagrange_loop_mix_slot_dir }} 1777 root root -\n"
-    dest: /etc/tmpfiles.d/lagrange-mix.conf
-    owner: root
-    mode: "0644"
-  register: lagrange_loop_mix_slots_rule
-
-- name: The slot directory exists
-  ansible.builtin.command:
-    argv: [systemd-tmpfiles, --create, /etc/tmpfiles.d/lagrange-mix.conf]
-  when: lagrange_loop_mix_slots_rule is changed
-  changed_when: true

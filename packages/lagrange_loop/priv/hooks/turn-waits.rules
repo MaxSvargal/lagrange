@@ -1,16 +1,15 @@
-# The turn-waits rules (coding-loop/FR-480, FR-481, FR-2066): NAME<TAB>ERE<TAB>INSTEAD.
+# The turn-waits rules (coding-loop/FR-480, FR-481): NAME<TAB>ERE<TAB>INSTEAD.
 # turn-waits.sh refuses a coder Bash call whose command, with quoted strings
 # removed, matches an ERE, and prints `turn-waits: NAME refused. Instead: INSTEAD`;
 # the `background` ERE is matched against `tool_input.run_in_background`.
 # Lagrange.Loop.TurnWaits reads the same file to count the polls that ran.
 # The first rule that matches names the refusal.
 gate	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*mix[[:space:]]+(precommit|prepush|gatehouse\.run)([[:space:]]|$)	run the focused `mix test` of your task's test files (`mix lagrange.focus FILE`) in the foreground and end the turn; the runner's gate runs after it and sends its findings as your next prompt.
-gate-poll	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*mix[[:space:]]+gatehouse\.(heavy|passed)([[:space:]]|$)	end the turn with your closing note: the runner gates your task's commit after the turn and a red comes back as your next prompt with its failing output.
 background	^true$	run it in the foreground with an explicit `timeout` up to 3600000, or leave the full proof to the runner's gate after the turn.
-until	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*until[[:space:]]	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; a gate is never waited on in a turn: end the turn with your closing note: the runner gates your task's commit after the turn and a red comes back as your next prompt with its failing output.
-while-true	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*while[[:space:]]+(true|:)([[:space:]]|;|$)	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; a gate is never waited on in a turn: end the turn with your closing note: the runner gates your task's commit after the turn and a red comes back as your next prompt with its failing output.
+until	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*until[[:space:]]	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; for a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
+while-true	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*while[[:space:]]+(true|:)([[:space:]]|;|$)	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; for a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
 follow	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*(tail|journalctl)([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(-[A-Za-z0-9]*[fF]|--follow)([[:space:]]|$)	run the command in the foreground with an explicit `timeout` and read its output, or `tail -n 40` a finished log.
-sleep	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*sleep([[:space:]]|$)	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; a gate is never waited on in a turn: end the turn with your closing note: the runner gates your task's commit after the turn and a red comes back as your next prompt with its failing output.
+sleep	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*sleep([[:space:]]|$)	run the command you are waiting on in the foreground with an explicit `timeout` up to 3600000; for a run of the heavy-run queue, block on it with `mix gatehouse.heavy wait ID`.
 # The platform-only rules (coding-loop/FR-1935): loop tools, a converge, a
 # remote shell and a dependency fetch belong to the platform, never to a coder turn.
 loop-tool	(^|[;&|(]|[[:space:]](do|then|else))[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*mix[[:space:]]+lagrange\.loop([[:space:]]|$)	the loop's own commands are the orchestrator's; name what you need from the loop in the closing note.

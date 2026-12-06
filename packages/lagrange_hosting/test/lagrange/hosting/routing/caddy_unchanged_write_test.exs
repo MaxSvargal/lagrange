@@ -10,7 +10,7 @@ defmodule Lagrange.Hosting.Routing.CaddyUnchangedWriteTest do
 
   @moduletag :integration_caddy
 
-  @tag scenario: "routing/FR-060/S4/not-written-twice"
+  @tag scenario: "routing/FR-060/S4"
   test "an unchanged route set is not written twice" do
     routes = [
       %{hostname: "unchanged-a.test", upstream: "127.0.0.1:9"},

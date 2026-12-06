@@ -18,7 +18,3 @@ lagrange_toolchain_locale_file: /etc/default/locale
 lagrange_mise_keyring: /etc/apt/keyrings/mise-archive-keyring.gpg
 lagrange_mise_list: /etc/apt/sources.list.d/mise.list
 lagrange_mise_config: "/etc/{{ lagrange_product }}/mise.toml"
-# The proxy every command run under the pinned toolchain reaches the outside through, the loop's
-# agent turns included (deployment/FR-2206): a host inventory value, empty for none.
-lagrange_loop_egress_proxy: ""
-lagrange_loop_no_proxy: "localhost,127.0.0.1,::1"

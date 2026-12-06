@@ -60,16 +60,6 @@ MEASURED by the orchestrator on 2026-11-22: a delegated agent printed a
 final "still waiting" line, and its log was written only when its process
 exited, so a log poll could not tell a finished agent from a running one.
 
-MEASURED by the orchestrator on 2026-12-06: it answered about 25 asks by
-hand, most addressed to the person with a machine cause: "missing_machine:
-slot's deps/lagrange is behind mix.lock", "needs_person: deps/ and _build/
-belong to dev1, not claude3; a person has to chown", "disk 458 MiB free",
-"gate stopped at its wall time of 3600 s" on a host at load 35 to 54. Each
-time the cause was gone (host moved, deps refreshed) and the answer was to
-merge main and retry. `coding-loop/FR-766` keeps a self-clearing wait out of
-the inbox; a machine cause a check can read is the draft
-`address-machine-causes-to-the-steward`.
-
 ## What Changes
 
 - **`coding-loop/FR-764`: a routed gate's compile runs on the check host.**

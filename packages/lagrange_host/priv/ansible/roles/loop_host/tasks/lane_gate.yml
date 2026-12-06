@@ -65,9 +65,7 @@
 
 # The first seat's clone is checked out at the row's branch with its dependencies fetched and compiled, as the account,
 # once per lock file, so the seat answers `heavy seat` before its first run; the other seats stay without a work tree,
-# and a held first seat is left to its run (`deployment/FR-457`). The setup calls the host's own mix
-# (`lagrange_loop_mix_real`), never the account's `mix` on PATH: on a loop host that is the lagrange-mix shim, which
-# sends the build to a check host or waits for room here, so a seat's own setup would wait on the seats it sets up.
+# and a held first seat is left to its run (`deployment/FR-457`).
 - name: The first lane-gate clone, checked out and set up as the account when its lock file changed
   ansible.builtin.command:
     argv:
@@ -77,7 +75,7 @@
       - sh
       - -c
       - |
-        clone=$1 branch=$2 stamp=$3 held=$4 mix=$5
+        clone=$1 branch=$2 stamp=$3 held=$4
         [ -d "$held" ] && exit 0
         cd "$clone" || exit 1
         if [ -z "$(git ls-files | head -n 1)" ]; then
@@ -85,8 +83,7 @@
         fi
         lock="$(sha256sum < mix.lock 2>/dev/null || echo none)"
         [ "$(cat "$stamp" 2>/dev/null)" = "$lock" ] && exit 0
-        "$mix" local.hex --force --if-missing && "$mix" local.rebar --force --if-missing && "$mix" deps.get &&
-          "$mix" compile || exit $?
+        mix local.hex --force --if-missing && mix local.rebar --force --if-missing && mix deps.get && mix compile || exit $?
         mkdir -p "$(dirname "$stamp")"
         sha256sum < mix.lock 2>/dev/null > "$stamp" || echo none > "$stamp"
         echo "set up"
@@ -95,7 +92,6 @@
       - "{{ lagrange_lane_gate_row.branch }}"
       - "{{ lagrange_acct_home }}/.local/state/lagrange/lane_gate_setup.{{ lagrange_acct_lane_gate_repo }}"
       - "{{ lagrange_acct_logs }}/lane-gate-{{ lagrange_acct_lane_gate_repo }}-1.lock"
-      - "{{ lagrange_loop_mix_real }}"
   register: lagrange_acct_lane_gate_warm
   changed_when: lagrange_acct_lane_gate_warm.stdout | length > 0
   failed_when: false

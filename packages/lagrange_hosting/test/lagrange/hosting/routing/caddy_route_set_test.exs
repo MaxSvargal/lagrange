@@ -66,7 +66,7 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
   end
 
   describe "deployment/FR-237/S1" do
-    @describetag scenario: "deployment/FR-237/S1/caddy-namespace"
+    @describetag scenario: "deployment/FR-237/S1"
 
     defp outside do
       gen all(
@@ -92,7 +92,7 @@ defmodule Lagrange.Hosting.Routing.CaddyRouteSetTest do
 
     defp tagged(gen, tag), do: map(gen, &{tag, &1})
 
-    @tag subject: "deployment/FR-237/S1/caddy-namespace"
+    @tag subject: "deployment/FR-237/S1"
     property "a write keeps every route and error route outside the namespace, in order" do
       check all(
               routes <- list_of(one_of([tagged(outside(), :out), tagged(inside(), :in)])),

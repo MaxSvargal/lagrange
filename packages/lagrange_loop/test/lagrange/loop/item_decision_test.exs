@@ -1,7 +1,6 @@
 defmodule Lagrange.Loop.ItemDecisionTest do
   # protects: coding-loop/FR-206 the first valid act on a waiting item wins,
-  # takes effect once, and a later act is told who decided; coding-loop/FR-2105
-  # a run with a blank ask is answered and named.
+  # takes effect once, and a later act is told who decided.
   use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
@@ -9,9 +8,7 @@ defmodule Lagrange.Loop.ItemDecisionTest do
   alias Lagrange.Loop.Decide
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
-  defp waiting_run!(root, n), do: waiting_run!(root, n, "which table holds the rows of c#{n}?")
-
-  defp waiting_run!(root, n, ask) do
+  defp waiting_run!(root, n) do
     change = "c#{n}"
     loop = Ash.create!(Loop, %{repo_root: root, changes: [change], base: "main"}, action: :start)
 
@@ -20,7 +17,7 @@ defmodule Lagrange.Loop.ItemDecisionTest do
       %{loop_id: loop.id, repo_root: root, change: change, task: "1.1", branch: "loop/#{change}"},
       action: :start
     )
-    |> Ash.update!(%{ask: ask}, action: :park)
+    |> Ash.update!(%{ask: "which table holds the rows of #{change}?"}, action: :park)
   end
 
   defp item!(root, addressee, reason) do
@@ -135,30 +132,6 @@ defmodule Lagrange.Loop.ItemDecisionTest do
 
       assert rest =~ ~r/^#{decided.decided_by} at .*: #{decided.decision}$/
       assert [_] = Enum.filter(events_of(root, "item_conflict"), &(&1.data["item"] == item.id))
-    end
-  end
-
-  @tag scenario: "coding-loop/FR-2105/S1"
-  test "a run that waits with a blank ask is answered and named", %{dir: dir} do
-    root = Path.join(dir, "product")
-
-    for {ask, n} <- Enum.with_index([nil, "", " ", "\n", "  \t\n"], 1) do
-      run = waiting_run!(root, n, ask)
-
-      assert {:ok, :decided, {:ok, :running}} =
-               Decide.decide(root, {:run, run.id}, "rows",
-                 person: "ann",
-                 surface: "cli",
-                 effect: resume(root)
-               ),
-             "ask #{inspect(ask)}"
-
-      assert [%{reason: "the run waits with no recorded ask", decision: "rows"}] =
-               Item |> Ash.read!() |> Enum.filter(&(&1.target == "ask:" <> run.id))
-
-      assert Ash.get!(TaskRun, run.id).state == :running
-      assert TaskRun.asked(run) == "the run waits with no recorded ask"
-      assert %{reason: "the run waits with no recorded ask"} = Lagrange.Loop.Inbox.raised(run)
     end
   end
 

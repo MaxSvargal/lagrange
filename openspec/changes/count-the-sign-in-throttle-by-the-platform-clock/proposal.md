@@ -63,7 +63,7 @@ Read on Lagrange 46282fbd4c, Hammer 7.5.0 and Axonn `deploy-axonn-with-the-frame
 |---|---|
 | The wait from the system clock | `packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex:220` |
 | The counter | `packages/lagrange_web_kit/lib/lagrange_web/auth/throttle.ex:26` to `:30`, started at `packages/lagrange_web_kit/lib/lagrange_web/extension.ex:18` |
-| Hammer reads its own clock, takes an algorithm module | `hammer@7f9621ebb137f94d:lib/hammer/ets/fix_window.ex:100`, `hammer@7f9621ebb137f94d:lib/hammer/ets.ex:55` (hex 7.5.0, cited by its mix.lock checksum) |
+| Hammer reads its own clock, takes an algorithm module | `deps/hammer/lib/hammer/ets/fix_window.ex:100`, `deps/hammer/lib/hammer/ets.ex:55` |
 | The platform clock and its freeze | `packages/lagrange_engine/lib/lagrange/engine/clock.ex:18`, `packages/lagrange_test_kit/lib/lagrange_test_kit/clock.ex:13` |
 | `lagrange_web_kit` already depends on the engine | `packages/lagrange_web_kit/mix.exs:67` |
 | The limits | `openspec/specs/accounts/spec.md:1336` (`accounts/FR-049`) |

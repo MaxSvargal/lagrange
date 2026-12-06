@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-2216/S1
+  - id: deployment/FR-2045/S1
     test: test/host_log_levels_test.exs
     app: lagrange_host
-  - id: deployment/FR-2216/S2
+  - id: deployment/FR-2045/S2
     test: test/host_log_levels_test.exs
     app: lagrange_host
-  - id: deployment/FR-2216/S3
+  - id: deployment/FR-2045/S3
     test: test/host_log_levels_test.exs
     app: lagrange_host
-  - id: deployment/FR-2216/S4
+  - id: deployment/FR-2045/S4
     test: test/host_log_levels_test.exs
     app: lagrange_host

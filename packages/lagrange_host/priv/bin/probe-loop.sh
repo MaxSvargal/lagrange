@@ -24,27 +24,6 @@ docker_host() {
   if [ -n "$found" ]; then printf '%s' "$found"; else printf 'unix:///run/user/%s/docker.sock' "$(id -u)"; fi
 }
 
-# Starts a browser once, headless on a blank page: a shared library the host lacks fails it at load, and a sandbox
-# AppArmor denies fails it at its first namespace.
-start_headless() {
-  if command -v timeout >/dev/null 2>&1; then
-    out=$(timeout 30 "$2" --headless --dump-dom about:blank 2>&1 >/dev/null)
-  else
-    out=$("$2" --headless --dump-dom about:blank 2>&1 >/dev/null)
-  fi
-  rc=$?
-  libs=$(printf '%s\n' "$out" | sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p' | tr '\n' ' ')
-  if [ "$rc" -eq 0 ]; then
-    row ok "$1" "$(basename "$2") starts headless"
-  elif [ -n "$libs" ]; then
-    row fail "$1" "$(basename "$2") lacks the shared libraries ${libs% }; the converge installs lagrange_loop_browser_packages"
-  elif printf '%s' "$out" | grep -q -i -e 'sandbox' -e 'namespace'; then
-    row fail "$1" "$(basename "$2") is denied its sandbox; the converge loads its AppArmor profile: $(printf '%s' "$out" | tail -n 1)"
-  else
-    row fail "$1" "$(basename "$2") exited $rc: $(printf '%s' "$out" | tail -n 1)"
-  fi
-}
-
 for spec; do
   IFS='|' read -r kind a b c d <<EOS
 $spec
@@ -262,15 +241,20 @@ for key, on in enabled.items():
         row warn browser "the Playwright browser is not installed yet for $acct; lagrange-browser installs it on the next setup or gate run"
         continue
       fi
-      start_headless browser "$shell"
-      ;;
-    headless)
-      # a=the command a row's headless_browser links onto the PATH (deployment/FR-1610).
-      if ! shell=$(command -v "$a"); then
-        row fail "headless:$a" "$a is not on the PATH of $acct; the converge installs the row's headless_browser"
-        continue
+      if command -v timeout >/dev/null 2>&1; then
+        out=$(timeout 30 "$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
+      else
+        out=$("$shell" --headless --dump-dom about:blank 2>&1 >/dev/null)
       fi
-      start_headless "headless:$a" "$shell"
+      rc=$?
+      libs=$(printf '%s\n' "$out" | sed -n 's/.*error while loading shared libraries: \([^:]*\):.*/\1/p' | tr '\n' ' ')
+      if [ "$rc" -eq 0 ]; then
+        row ok browser "$(basename "$shell") starts headless"
+      elif [ -n "$libs" ]; then
+        row fail browser "$(basename "$shell") lacks the shared libraries ${libs% }; the converge installs lagrange_loop_browser_packages"
+      else
+        row fail browser "$(basename "$shell") exited $rc: $(printf '%s' "$out" | tail -n 1)"
+      fi
       ;;
     agent)
       cfg=$(home_path "$b")

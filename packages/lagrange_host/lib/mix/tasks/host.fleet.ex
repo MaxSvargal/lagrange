@@ -1,7 +1,6 @@
 defmodule Mix.Tasks.Host.Fleet do
   use Boundary, classify_to: LagrangeHost
-
-  @shortdoc "Adds a host to the fleet, switches its git primary, or writes this workstation's seats"
+  @shortdoc "Adds a host to the fleet, or writes this workstation's heavy-run seats from it"
   @moduledoc """
   Adds a host to the fleet file (`deployment/FR-481`).
 
@@ -11,15 +10,6 @@ defmodule Mix.Tasks.Host.Fleet do
   the host, records its `/etc/lagrange/fleet.key.pub` as `fleet_key`, then converges each host
   sharing a product with it. Without `--fleet`, the fleet is the one the current host
   repository names.
-
-      mix host.fleet primary NAME [--fleet FILE]
-
-  Makes NAME the fleet's git primary (`deployment/FR-2044`). For each product the old primary
-  and NAME share, the old primary's mirror pushes every head and tag to NAME's, none forced, as
-  its forward; a ref NAME holds that is no fast-forward of the old one stops the switch with the
-  fleet unchanged. Then the fleet's `primary` names NAME, a check row NAME becomes a loop row and
-  the old primary takes NAME's old role; the old primary converges first, so it refuses its
-  clients before NAME takes them, then NAME, then each host sharing a product with either.
 
       mix host.fleet seats [--fleet FILE]
 
@@ -39,7 +29,6 @@ defmodule Mix.Tasks.Host.Fleet do
   def run(argv, deps) do
     case OptionParser.parse(argv, strict: @switches) do
       {opts, ["add", name, ssh], []} -> add(name, ssh, opts, deps)
-      {opts, ["primary", name], []} -> primary(name, opts, deps)
       {opts, ["seats"], []} -> seats(opts)
       _ -> Mix.raise("usage: " <> usage())
     end
@@ -47,7 +36,7 @@ defmodule Mix.Tasks.Host.Fleet do
 
   defp usage,
     do:
-      "mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH [--fleet FILE] | mix host.fleet primary NAME [--fleet FILE] | mix host.fleet seats [--fleet FILE]"
+      "mix host.fleet add NAME OWNER@ADDRESS --role loop|check --products A,B --dir PATH [--fleet FILE] | mix host.fleet seats [--fleet FILE]"
 
   defp add(name, ssh, opts, deps) do
     path = fleet_path(opts)
@@ -110,90 +99,6 @@ defmodule Mix.Tasks.Host.Fleet do
     end
 
     :ok
-  end
-
-  defp primary(name, opts, deps) do
-    path = fleet_path(opts)
-    fleet = ok(Fleet.read(path))
-
-    new =
-      Fleet.host(fleet, name) || Mix.raise("host.fleet: #{path} names no host #{inspect(name)}")
-
-    old = Fleet.primary(fleet)
-
-    if old && old.name == name, do: Mix.raise("host.fleet: #{name} is the git primary already")
-
-    transfer = Keyword.get(deps, :transfer, &transfer/3)
-
-    for product <- (old && old.products) || [], product in new.products do
-      case transfer.(old, new, product) do
-        :ok ->
-          step("fetched", "every ref of #{old.name}'s #{product} on #{name}")
-
-        {:error, why} ->
-          Mix.raise(
-            "host.fleet: #{name} cannot take every ref of #{old.name}'s #{product}, the fleet is unchanged: #{why}"
-          )
-      end
-    end
-
-    hosts =
-      if Fleet.role?(new, :loop),
-        do: fleet.hosts,
-        else:
-          Enum.map(fleet.hosts, fn
-            %{name: ^name} = row -> %{row | role: :loop}
-            row when row == old -> %{row | role: new.role}
-            row -> row
-          end)
-
-    write(path, hosts, Map.put(fleet, :primary, name))
-    fleet = ok(Fleet.read(path))
-    step("declared", "#{name} the git primary in #{path}")
-
-    converge = Keyword.get(deps, :converge, &converge/1)
-
-    switched =
-      Enum.reject([old && Fleet.host(fleet, old.name), Fleet.host(fleet, name)], &is_nil/1)
-
-    for row <-
-          Enum.uniq_by(switched ++ Enum.flat_map(switched, &Fleet.sharing(fleet, &1)), & &1.name) do
-      case row[:dir] do
-        nil -> step("skipped", "#{row.name} has no `dir`; converge it in its repository")
-        dir -> converged(converge.(Path.expand(dir, Path.dirname(path))), row.name)
-      end
-    end
-
-    :ok
-  end
-
-  defp transfer(old, new, product) do
-    root = LagrangeHost.RoleDefaults.fetch!("loop_host", "lagrange_loop_mirror_root")
-
-    command =
-      Enum.map_join(
-        [
-          "git",
-          "--git-dir=#{root}/#{product}.git",
-          "push",
-          "--porcelain",
-          "--push-option=lagrange-forward=#{old.name}",
-          Fleet.url(new, product),
-          "refs/heads/*:refs/heads/*",
-          "refs/tags/*:refs/tags/*"
-        ],
-        " ",
-        &("'" <> String.replace(&1, "'", ~S('\'')) <> "'")
-      )
-
-    case System.cmd("ssh", [old.ssh, command], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
-
-      {out, status} ->
-        refused = out |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "!"))
-        {:error, "#{Enum.join(refused, "; ")} (exit #{status})"}
-    end
   end
 
   defp seats(opts) do

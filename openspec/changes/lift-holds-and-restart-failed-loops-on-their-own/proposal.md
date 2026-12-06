@@ -35,12 +35,6 @@ Measured 2026-11-21 on dev1 from the loop database `lagrange_loop_dev1`
   4 refused, 15 waiting.
 - RESHER runs its loop on its Lagrange pin `f9c5b90d`, 112 commits behind
   Lagrange main, so these rules reach it only when the pin is raised.
-- Measured by the orchestrator on 2026-12-06: failed RESHER loops of
-  changes 14, 91, 174, 188, 195 and 151 stayed failed for days ("the
-  watch does not start it again until resume") after the cause, the
-  overload of loop host 130, was gone; the loops had moved to 178 that day.
-  One `resume --change` each started them. This is the `load` class of
-  `coding-loop/FR-718`; the restart reads the host the loop runs on now.
 
 ## What Changes
 

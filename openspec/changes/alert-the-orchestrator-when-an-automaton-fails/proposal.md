@@ -24,11 +24,6 @@ digest items kept under the repository's name
 None of them reads the steward's results, a failed unit or a timer, and they
 run inside the watch, so a stopped watch reports nothing.
 
-## Evidence
-
-- 2026-11-28, loop host 130: see Why.
-- Measured by the orchestrator on 2026-12-06: the loops moved from 130 to 178, and for hours the steward on 130 read 130's stale loop database while 178 had no steward ("policy: cannot read: no such file or directory"). Nothing alerted: the steward's results were not failures, and 178 had no steward to fail. The steward's placement and its alert on a database no loop runs against are the draft `run-the-steward-wherever-the-fleet-runs-loops`.
-
 ## What Changes
 
 - **`coding-loop/FR-1616`: a health pass.** `mix lagrange.loop health` checks

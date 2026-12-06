@@ -43,7 +43,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     graph = graph(tree, archived, Keyword.put(opts, :settings, settings))
     waves = waves(graph)
 
-    changes = for change <- tree.changes, do: row(root, tree, change, settings, graph, waves)
+    changes = for change <- tree.changes, do: row(root, change, settings, graph, waves)
 
     %{
       changes: changes,
@@ -56,11 +56,10 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     }
   end
 
-  defp row(root, tree, change, settings, graph, waves) do
+  defp row(root, change, settings, graph, waves) do
     unmet = graph.unmet[change.id]
     meta = change.metadata
     tasks = Gatehouse.OpenSpec.Tasks.parse(change.tasks)
-    held = if unmet == [], do: %{}, else: DependencyMet.held(tree, change, unmet, settings)
 
     %{
       id: change.id,
@@ -71,9 +70,6 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       open_dependencies: graph.open[change.id],
       unmet_dependencies: unmet,
       waiting_reasons: graph.reasons[change.id],
-      held: held,
-      free:
-        for(t <- tasks, t.box == :open and is_binary(t.id), not is_map_key(held, t.id), do: t.id),
       tasks: %{ticked: Enum.count(tasks, &(&1.box == :ticked)), total: length(tasks)},
       radius: Metadata.text(meta, "blast_radius"),
       stream: Metadata.text(meta, "stream"),

@@ -67,7 +67,7 @@ defmodule LagrangeHost.BasePackagesTest do
       play = loop_play(root, [Fixture.Ext], [@roles, ext])
 
       assert play["vars"]["lagrange_base_extra_packages"] ==
-               ~w(tmux inotify-tools dbus-user-session zip python3-yaml ghostscript qpdf poppler-utils)
+               ~w(tmux inotify-tools dbus-user-session zip ghostscript qpdf poppler-utils)
     end
 
     test "S1: an extension the product does not register adds nothing", %{tmp_dir: root} do
@@ -82,7 +82,7 @@ defmodule LagrangeHost.BasePackagesTest do
       play = loop_play(root, [], [@roles, ext])
 
       assert play["vars"]["lagrange_base_extra_packages"] ==
-               ~w(tmux inotify-tools dbus-user-session zip python3-yaml)
+               ~w(tmux inotify-tools dbus-user-session zip)
     end
 
     @tag scenario: "deployment/FR-405/S2"

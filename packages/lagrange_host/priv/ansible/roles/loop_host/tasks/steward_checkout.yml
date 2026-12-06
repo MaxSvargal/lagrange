@@ -30,7 +30,7 @@
 
 - name: A missing checkout is cloned from the mirror, as the steward
   ansible.builtin.command:
-    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--no-local', '--branch', lagrange_steward_branch, lagrange_steward_mirror, lagrange_steward_checkout] }}"
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--branch', lagrange_steward_branch, lagrange_steward_mirror, lagrange_steward_checkout] }}"
     creates: "{{ lagrange_steward_checkout }}/.git"
   when: lagrange_steward_mirror_head.rc == 0
 
@@ -182,7 +182,7 @@
 
 - name: A missing checkout of each other repository is cloned from its mirror, as the steward
   ansible.builtin.command:
-    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--no-local', '--branch', lagrange_steward_branch, lagrange_loop_mirror_root ~ '/' ~ item.item ~ '.git', (lagrange_steward_checkout | dirname) ~ '/' ~ item.item] }}"
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_steward_account, 'git', 'clone', '--quiet', '--branch', lagrange_steward_branch, lagrange_loop_mirror_root ~ '/' ~ item.item ~ '.git', (lagrange_steward_checkout | dirname) ~ '/' ~ item.item] }}"
     creates: "{{ lagrange_steward_checkout | dirname }}/{{ item.item }}/.git"
   loop: "{{ lagrange_steward_repo_heads.results }}"
   loop_control:

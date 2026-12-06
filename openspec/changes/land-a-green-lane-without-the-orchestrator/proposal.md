@@ -49,16 +49,6 @@ Four links are missing, read on the base at `37a4ef76f`:
    push does the same. Pushing beyond the dev mirror is the owner's act,
    kept today only by how the host's clones are made.
 
-## Evidence
-
-Measured by the orchestrator on 2026-12-06: for every lane, `mix
-gatehouse.lane.push` through the loop host's mix shim ran on a seat whose
-detached checkout "is not a lane branch; nothing pushed". The orchestrator
-then bundled the lane, ran the land gate, compared `HEAD^{tree}` with the
-gate's tree, checked the fast-forward and pushed by hand. The shim's
-routing is the draft `push-a-lane-from-its-own-worktree`; the landing
-after it is this change's.
-
 ## What Changes
 
 - **The lander proves on a remote seat and waits out a busy one

@@ -19,9 +19,6 @@ scenarios:
   - id: deployment/FR-1682/S5
     test: test/loop_host_disk_keeper_test.exs
     app: lagrange_host
-  - id: deployment/FR-1682/S7
-    test: test/loop_host_disk_keeper_test.exs
-    app: lagrange_host
   - id: coding-loop/FR-1908/S1
     test: test/lagrange/loop/worktree_sweep_test.exs
     app: lagrange_loop

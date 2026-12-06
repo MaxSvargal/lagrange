@@ -67,7 +67,7 @@ defmodule Lagrange.Hosting.ProbeLinksServedTest do
     assert said == "/ redirected more than 10 times"
   end
 
-  @tag scenario: "sandbox/FR-319/S1/probe-links"
+  @tag scenario: "sandbox/FR-319/S1"
   test "a page and a link with letters outside ASCII are asked percent-encoded" do
     address =
       stub(%{

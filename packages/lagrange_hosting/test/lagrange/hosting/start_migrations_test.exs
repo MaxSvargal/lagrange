@@ -40,18 +40,18 @@ defmodule Lagrange.Hosting.StartMigrationsTest do
     {:ok, owner_ref: owner_ref, environment: environment, record: record(environment)}
   end
 
-  @tag subject: "sandbox/FR-316/S4/never-deployed"
+  @tag subject: "sandbox/FR-316/S4"
   test "an environment never deployed starts without migrating", ctx do
     refute migrates?(ctx)
   end
 
-  @tag subject: "sandbox/FR-316/S1/live-deployment-migrates"
+  @tag subject: "sandbox/FR-316/S1"
   test "an environment whose last deployment went live migrates first", ctx do
     deployment(ctx, @to_live)
     assert migrates?(ctx)
   end
 
-  @tag subject: "sandbox/FR-316/S4/deployment-under-way-or-failed"
+  @tag subject: "sandbox/FR-316/S4"
   test "a deployment under way or one that failed starts without migrating", ctx do
     deployment(ctx, @to_live)
     under_way = deployment(ctx, [:building])
@@ -61,7 +61,7 @@ defmodule Lagrange.Hosting.StartMigrationsTest do
     refute migrates?(ctx)
   end
 
-  @tag subject: "sandbox/FR-316/S2/failure-recorded"
+  @tag subject: "sandbox/FR-316/S2"
   test "an application that answers after its migrations failed keeps serving with the failure recorded",
        ctx do
     deployment(ctx, @to_live)
@@ -98,7 +98,7 @@ defmodule Lagrange.Hosting.StartMigrationsTest do
              |> Ash.read!(authorize?: false)
   end
 
-  @tag subject: "sandbox/FR-316/S4/no-failed-migration-lookup"
+  @tag subject: "sandbox/FR-316/S4"
   test "an application started without migrating does not look for a failed migration", ctx do
     {:ok, socket} = :gen_tcp.listen(0, ip: {127, 0, 0, 1}, reuseaddr: true)
     {:ok, port} = :inet.port(socket)

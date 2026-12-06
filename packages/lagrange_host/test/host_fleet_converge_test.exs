@@ -115,27 +115,4 @@ defmodule LagrangeHost.HostFleetConvergeTest do
     assert message =~ "fleet.exs"
     refute_received {:vars, _}
   end
-
-  @tag scenario: "deployment/FR-2045/S1"
-  test "a row's own forward to a host of the fleet stops the converge, one elsewhere does not",
-       %{tmp_dir: dir} do
-    root = root(dir)
-    vars = Path.join(root, @loop_vars)
-
-    File.write!(
-      vars,
-      String.replace(
-        File.read!(vars),
-        ~s(forward: "git@example.test:resher.git"),
-        ~s(forward: "gate@192.0.2.30:/srv/git/resher.git")
-      )
-    )
-
-    assert {:error, message} = converge(root)
-    assert message =~ ~s("resher") and message =~ "fleet.exs", message
-    refute_received {:vars, _}
-
-    assert {:ok, %{"lagrange_loop_repos" => repos}} = converge(root(dir))
-    assert %{"forward_from" => "dev"} = Enum.find(repos, &(&1["name"] == "lagrange"))
-  end
 end

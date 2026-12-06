@@ -4,11 +4,6 @@ On 2026-11-27 at 02:02Z train69 went red on add/add conflicts in 12 `openspec/ch
 
 `openspec/changes/check-a-trains-merged-tree-before-its-slow-steps/specs/landing/spec.md:36` (`coding-loop/FR-915`, approved) makes a train register the drivers `bookkeeping`, `tasks` and `regenerate`; it names a fixed list, and `record` is not in it. `openspec/changes/merge-rehearsal-records-by-the-merged-tree/proposal.md` (draft, `coding-loop/FR-961`) adds the `record` row to `Gatehouse.MergeDrivers.config/1` (`packages/gatehouse/lib/gatehouse/merge_drivers.ex:30`) but lists "registering the driver on hosts" as a non-goal. This draft is that host-side step.
 
-## Evidence
-
-- 2026-11-27, train69: see Why.
-- Measured by the orchestrator on 2026-12-06, steward on loop host 130, 24 hours: 19 Lagrange `base_conflict` answers and 32 escalations "rule base_conflict answered run X 2 times", the conflicts on `tasks.md` recurring as main moved. `.gitattributes` marks `openspec/changes/*/tasks.md merge=tasks`, whose driver keeps a tick from either side (`packages/gatehouse/lib/gatehouse/merge_drivers.ex:6`); a tick-only conflict reaches the loop only from a clone where that driver is not registered, which `coding-loop/FR-1574` closes.
-
 ## What Changes
 
 - **A clone registers the whole config on each fetch (`coding-loop/FR-1574`).** Every train clone and every loop clone of a repository SHALL register each row of `Gatehouse.MergeDrivers.config/1` after each fetch, not a named list.

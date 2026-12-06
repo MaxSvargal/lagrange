@@ -13,8 +13,3 @@
 # javac pulls a JDK for a jinterface nobody here uses.
 KERL_CONFIGURE_OPTIONS = "--without-javac --without-wx --without-debugger --without-observer --without-et"
 KERL_BUILD_DOCS = "no"
-{% if lagrange_loop_egress_proxy %}
-HTTPS_PROXY = "{{ lagrange_loop_egress_proxy }}"
-HTTP_PROXY = "{{ lagrange_loop_egress_proxy }}"
-NO_PROXY = "{{ lagrange_loop_no_proxy }}"
-{% endif %}

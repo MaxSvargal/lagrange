@@ -661,12 +661,7 @@ defmodule Lagrange.Loop.Watch do
       |> Enum.split_with(&(MapSet.member?(ctx.ran, &1.id) and not Map.get(&1, :finished, false)))
 
     {held_finished, approved} = Enum.split_with(approved, &finished_wait(&1, ctx))
-
-    {ready, blocked} =
-      Enum.split_with(
-        approved,
-        &((&1.open == [] or &1[:free] not in [nil, []]) and &1.dangling == [])
-      )
+    {ready, blocked} = Enum.split_with(approved, &(&1.open == [] and &1.dangling == []))
 
     waiting =
       Enum.flat_map(ran, &ran_reason(&1.id, ended[&1.id])) ++
@@ -1375,7 +1370,6 @@ defmodule Lagrange.Loop.Watch do
         planned: Roadmap.planned?(view, change, settings),
         plan_ready: Metadata.text(change.metadata, "plan") == "ready",
         open: row.unmet_dependencies,
-        free: row.free,
         reasons: row.waiting_reasons || %{},
         dangling: Map.get(dangling, row.id, []),
         priority: priority(Metadata.text(change.metadata, "priority")),
@@ -1965,13 +1959,7 @@ defmodule Lagrange.Loop.Watch do
       {ran, resume, ended} ->
         cond do
           run = List.first(asking[change] || []) ->
-            asked =
-              run
-              |> TaskRun.asked()
-              |> String.split("\n")
-              |> hd()
-              |> String.slice(0, 200)
-
+            asked = (run.ask || "") |> String.split("\n") |> hd() |> String.slice(0, 200)
             short = String.slice(run.id, 0, 8)
 
             {ran, resume,

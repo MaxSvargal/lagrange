@@ -11,7 +11,6 @@ An ask stays in the inbox after its run can no longer take an answer, and the ow
 - `Inbox.withdraw/2` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:351`, `coding-loop/FR-248`) withdraws only a waiting run whose task is open and skipped by the picker. A run whose task is ticked on `main`, or whose change is archived there, stays waiting. `status` calls it with the checkout itself as the tree (`packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex:1547`), not `main`, and no CLI command withdraws one run.
 - A loop that is stopped (its watch not running) leaves its waiting runs as asks in the inbox; nothing withdraws them until a watch ticks again.
 - Answering a run that only waits for something outside it (another change to land, a person step) resumes the coder: one opus turn and one precommit gate to learn the block still holds.
-- Measured by the orchestrator on 2026-12-06: three change requests of RESHER change 12 (SCR-003 twice, SCR-020) waited on a person though RESHER main had already decided them (f8ad17846, 7b535c687) and their tasks were ticked on main. `coding-loop/FR-738` withdraws such a run, and `coding-loop/FR-737` closes its `change_request` item, which `Lagrange.Loop.Inbox` lists as an ask kind (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:332`).
 
 ## What Changes
 

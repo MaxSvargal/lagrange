@@ -72,11 +72,6 @@ lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
 lagrange_loop_mix_conf: /etc/lagrange/mix.env
 lagrange_loop_mix_link: /usr/local/sbin/mix
 lagrange_loop_mix_real: /usr/local/bin/mix
-# A fallback run here (`coding-loop/FR-1919`): admitted while the CPU is under this busy percent, at most this many at
-# once (empty: the cores / 4, at least 1), each holding a slot file under the slot directory.
-lagrange_loop_mix_cpu_ceil_pct: 80
-lagrange_loop_mix_local_slots: ""
-lagrange_loop_mix_slot_dir: /run/lagrange-mix
 # The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
 lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
@@ -400,10 +395,9 @@ lagrange_agent_share_home_root: /home
 lagrange_agent_share_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_agent_share_minutes: 180
 # The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
-# account. Off until the host names the account; its state stays in that account's ~/orch/trainq. In a fleet it runs
-# on the git primary alone, and a host that is not the primary has its units removed (deployment/FR-2045).
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
 lagrange_trainq_account: ""
-lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 and (lagrange_fleet.primary if lagrange_fleet is defined else true) }}"
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
 lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
 lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
 lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"
@@ -493,13 +487,6 @@ lagrange_loop_scratch_tmp_keep: [/tmp/mix_lock_*, /tmp/systemd-private-*, /tmp/t
 lagrange_browser_aa_dir: /etc/apparmor.d
 lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
 lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
-# A row's `headless_browser` (`deployment/FR-1609`): the Chrome for Testing downloads, the directory each version is
-# unpacked in as `chrome-VERSION`, the browser's path inside the archive, and the directory on every account's PATH
-# its command links into.
-lagrange_headless_base_url: https://storage.googleapis.com/chrome-for-testing-public
-lagrange_headless_root: /opt/lagrange-browsers
-lagrange_headless_rel: chrome-linux64/chrome
-lagrange_headless_bin: /usr/local/bin
 # The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
 lagrange_fleet_key: /etc/lagrange/fleet.key
 lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"

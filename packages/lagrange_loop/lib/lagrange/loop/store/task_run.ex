@@ -163,15 +163,4 @@ defmodule Lagrange.Loop.Store.TaskRun do
     attribute(:ref, :string, public?: true)
     create_timestamp(:inserted_at)
   end
-
-  @no_ask "the run waits with no recorded ask"
-
-  @doc "The ask `run` waits on, trimmed, or `#{@no_ask}` when it is blank."
-  @spec asked(%{ask: String.t() | nil}) :: String.t()
-  def asked(%{ask: ask}) do
-    case String.trim(ask || "") do
-      "" -> @no_ask
-      text -> text
-    end
-  end
 end

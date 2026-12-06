@@ -20,7 +20,7 @@ Reused: `Inbox.alert/3`, `Inbox.close/3`, `Claims`' ref listing, `Git.run/2`. No
 
 ## Enforcement
 
-`test/lagrange/loop/stranded_test.exs` builds a bare repo with branches and keys `coding-loop/FR-2127/S1` to `S4`.
+`test/lagrange/loop/stranded_test.exs` builds a bare repo with branches and keys `coding-loop/FR-2067/S1` to `S4`.
 
 ## Forward review
 

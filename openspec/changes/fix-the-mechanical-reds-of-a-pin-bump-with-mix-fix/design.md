@@ -21,7 +21,7 @@ new fix registry; the shipped-fix env is it.
 
 ## Enforcement
 
-Tests key `verification/FR-9124/S1`, `FR-9129/S1` to `S3` and `FR-9130/S1`.
+Tests key `verification/FR-9124/S1`, `FR-9125/S1` to `S3` and `FR-9126/S1`.
 
 ## Forward review
 

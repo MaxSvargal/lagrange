@@ -132,7 +132,7 @@ defmodule Lagrange.Hosting.Routing.ReloadBaselineTest do
       assert last_request_at(ctx.sandbox) == nil
     end
 
-    @tag scenario: "routing/FR-060/S4/reload-baseline"
+    @tag scenario: "routing/FR-060/S4"
     test "an unchanged route set is not written", ctx do
       assert {:ok, 0} = CaddyReconciler.reconcile(ctx.reconciler)
 

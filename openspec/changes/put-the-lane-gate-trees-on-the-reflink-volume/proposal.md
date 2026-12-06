@@ -44,10 +44,10 @@ Measured read-only on loop@217.194.148.240, 2026-12-07:
 
 ## What Changes
 
-- **`coding-loop/FR-2126`: a tree copy on Linux asks for a reflink first.** The flags go by the OS as in
+- **`coding-loop/FR-2066`: a tree copy on Linux asks for a reflink first.** The flags go by the OS as in
   `Handback.clone/2`: macOS `-c -p -R`, elsewhere `--reflink=auto -p -R`, then `-p -R`, in `TaskGate`, `CommitGate`,
   `Tests.Repeat` and the trainq's `cp -a` lines. On a file system without reflink the copy stays a plain copy, as now.
-- **`deployment/FR-2212`: the lane-gate seats live on the loop volume.** With `lagrange_loop_volume` on, the converge
+- **`deployment/FR-2047`: the lane-gate seats live on the loop volume.** With `lagrange_loop_volume` on, the converge
   places `lagrange_loop_lane_gate_dir` on the volume the way it places a slot, so a seat's clone and the gate trees
   beside the slots share one reflink file system.
 - **`deployment/FR-2048`: a piece the volume could not move is named until it moves.** The health pass alerts on each
@@ -71,8 +71,8 @@ reverse task.
 
 ### Modified Capabilities
 
-- `deployment`: `deployment/FR-2212`, `deployment/FR-2048` (added).
-- `coding-loop`: `coding-loop/FR-2126` (added).
+- `deployment`: `deployment/FR-2047`, `deployment/FR-2048` (added).
+- `coding-loop`: `coding-loop/FR-2066` (added).
 
 ## Consumers
 

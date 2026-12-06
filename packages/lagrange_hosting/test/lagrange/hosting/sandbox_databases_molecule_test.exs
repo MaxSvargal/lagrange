@@ -7,10 +7,7 @@ defmodule Lagrange.Hosting.SandboxDatabasesMoleculeTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: :timer.minutes(30)
 
-  @tag subject: [
-         "deployment/FR-218/S1/molecule-converge",
-         "deployment/FR-218/S2/molecule-converge"
-       ]
+  @tag subject: ["deployment/FR-218/S1", "deployment/FR-218/S2"]
   test "a converge repairs the provisioner and lookup logins, and a second changes nothing",
        %{tmp_dir: root} do
     File.mkdir_p!(Path.join(root, "ops/ansible"))

@@ -1,9 +1,0 @@
-## 1. The item
-
-- [ ] 1.1 Write `coding-loop/FR-2067/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/seat_busy_item_test.exs` with recorded idle rows and a fake clock; S1 is red on the base. Then add the 60-minute share and the `seat-busy` item to `packages/lagrange_loop/lib/lagrange/loop/seat.ex`. Fault-injection plan: ignore `no_work` minutes (caught by S2); open an item per tick (caught by S1). {tokens: 35000}
-  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/seat_busy_item_test.exs` green.
-
-## 2. Figures and gates
-
-- [ ] 2.1 {no-behavior: a measurement} Before 1.1 lands, count the seat-hours of the 7 days before with a share under 90% and no `no_work` minute, from `mix lagrange.loop metrics`, as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the figure and the command are written there. {tokens: 10000}
-- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-seat-under-ninety-percent-busy --strict`. Verify each exits 0. {tokens: 10000}

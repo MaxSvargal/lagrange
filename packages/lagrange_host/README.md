@@ -36,8 +36,7 @@ A product's production host, run from the product's own data:
   sharing a product with it. `mix host.converge` of a host in a fleet derives its
   forwards, inter-host keys, known hosts and heavy-run seats from that file.
   `mix host.fleet seats` writes a workstation's seats file naming the fleet's check
-  hosts. `mix host.fleet primary NAME` switches the fleet's git primary to NAME
-  (`usage-rules/hosts.md`, "The git primary of a fleet").
+  hosts.
 - `mix host.escrow_init [--keys DIR]`: creates a product's operator and
   recovery age keys outside the repository and writes `.sops.yaml`, once. Move
   the keys offline and commit the file before the `escrow` tag runs.

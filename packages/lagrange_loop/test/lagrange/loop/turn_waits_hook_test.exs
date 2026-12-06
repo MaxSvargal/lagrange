@@ -55,13 +55,10 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
   end
 
   @tag scenario: "coding-loop/FR-481/S1"
-  test "a poll on a file is refused with the foreground run and the end of the turn", %{
-    tmp_dir: dir
-  } do
+  test "a poll on a file is refused with the foreground run and the heavy wait", %{tmp_dir: dir} do
     line = refused!(dir, "until [ -s /tmp/out.exit ]; do sleep 5; done", "until")
     assert line =~ "in the foreground with an explicit `timeout`"
-    assert line =~ "end the turn"
-    refute line =~ "gatehouse.heavy"
+    assert line =~ "mix gatehouse.heavy wait ID"
 
     for {command, rule} <- [
           {"sleep 60", "sleep"},
@@ -92,29 +89,6 @@ defmodule Lagrange.Loop.TurnWaitsHookTest do
     assert line =~ "in the foreground"
     assert line =~ "the runner's gate"
     assert run(dir, "mix test", %{"run_in_background" => false}) == {0, ""}
-  end
-
-  @tag scenario: "coding-loop/FR-2066/S1"
-  test "a gate poll is refused and told to end the turn", %{tmp_dir: dir} do
-    for command <- [
-          "mix gatehouse.heavy wait 41",
-          "mix gatehouse.heavy status",
-          "cd /wt && MIX_ENV=test mix gatehouse.passed HEAD"
-        ] do
-      line = refused!(dir, command, "gate-poll")
-      assert line =~ "end the turn with your closing note"
-      assert line =~ "next prompt with its failing output"
-    end
-  end
-
-  @tag scenario: "coding-loop/FR-2066/S2"
-  test "no wait rule names a way to wait on a gate" do
-    rules = File.read!(Path.join(Path.dirname(@hook), "turn-waits.rules"))
-
-    for line <- String.split(rules, "\n", trim: true), not String.starts_with?(line, "#") do
-      [name, _regex, instead] = String.split(line, "\t")
-      refute instead =~ "gatehouse.heavy", name
-    end
   end
 
   @tag scenario: "coding-loop/FR-481/S4"

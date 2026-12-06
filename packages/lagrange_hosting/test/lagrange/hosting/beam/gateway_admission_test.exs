@@ -266,7 +266,7 @@ defmodule Lagrange.Hosting.Beam.GatewayAdmissionTest do
       with_config(:lagrange_hosting, [{Placements, mechanisms: [PlacedMechanism]}])
     end
 
-    @tag scenario: "sandbox/FR-322/S1/placed-with-measured-amount"
+    @tag scenario: "sandbox/FR-322/S1"
     test "a browser with readings is placed with its measured amount, not its cap" do
       gateway(%{memory_total_mb: 8192}) |> mark_available!()
       template = "browser-#{System.unique_integer([:positive])}"

@@ -79,8 +79,8 @@ Each rule is graded by a scenario of `contract.yaml` with a scripted command run
 
 ### Related changes
 
-- `run-a-staging-instance-of-a-product` (draft, this lane): `--instance`, used by `coding-loop/FR-2124`.
-- `serve-a-products-staging-beside-its-production` (approved, 0 of 15): its `coding-loop/FR-308` (`staging: [instance:]`) is superseded by `coding-loop/FR-2124`; recommended amendment drops it.
+- `run-a-staging-instance-of-a-product` (draft, this lane): `--instance`, used by `coding-loop/FR-2061`.
+- `serve-a-products-staging-beside-its-production` (approved, 0 of 15): its `coding-loop/FR-308` (`staging: [instance:]`) is superseded by `coding-loop/FR-2061`; recommended amendment drops it.
 - `land-a-green-lane-without-the-orchestrator` (approved, 6 of 9): `coding-loop/FR-682` is superseded by D4; recommended amendment drops it.
 - `block-the-next-landing-on-a-red-full-run` (approved, 0 of 13): contradicts "a landing waits for no prepush" when its full run is `prepush`; the orchestrator decides whether it stays (open question in the hand-back).
 - `start-a-repair-run-on-a-red-main` (approved, 0 of 3): acts on the red item of D3.
@@ -144,6 +144,6 @@ The repair run of `start-a-repair-run-on-a-red-main` picks up the red item; stag
 The owner accepted every proposal and spec on 2026-12-06 (translated): "Yes, I accept all the proposals and specs, implement them." The answers below follow from that line and from the owner's words quoted in the proposal.
 
 1. `serve-a-products-staging-beside-its-production` is amended to depend on these two changes: FR-334's `release` key, FR-337 and FR-308 are dropped there. The amendment goes through its own draft; it does not hold this change.
-2. FR-2125 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
+2. FR-2062 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
 3. `block-the-next-landing-on-a-red-full-run` is narrowed to production: a red full run holds the production deploy and opens a fix item; it never blocks a landing or a staging deploy. The narrowing goes through its own draft.
 4. The domain is the one serving today, `stage.axonn.io` (with `frames-<zeros>.stage.axonn.io` and `gallery.stage.axonn.io`), kept as row data.
