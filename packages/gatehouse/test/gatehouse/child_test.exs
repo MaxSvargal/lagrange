@@ -82,7 +82,15 @@ defmodule Gatehouse.ChildTest do
   test "a busy child that prints nothing is not hung" do
     script = "end=$((SECONDS+4)); while [ $SECONDS -lt $end ]; do :; done"
 
-    assert {"", 0} = Gatehouse.Child.cmd("sh", ["-c", script], hang_ms: 1_500)
+    assert {"", 0} = Gatehouse.Child.cmd("bash", ["-c", script], hang_ms: 1_500)
+  end
+
+  test "a nil env value unsets the variable, as System.cmd/3 does" do
+    assert {"[]\n", 0} =
+             Gatehouse.Child.cmd("sh", ["-c", "echo \"[$HOME]\""],
+               env: [{"HOME", nil}],
+               hang_ms: 0
+             )
   end
 
   @tag scenario: "testing/FR-1397/S4"
