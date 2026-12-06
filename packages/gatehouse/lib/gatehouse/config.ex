@@ -68,6 +68,7 @@ defmodule Gatehouse.Config do
     :stores,
     :ceilings,
     :land,
+    :githooks,
     :extensions
   ]
 
