@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: loop_changes_waiting_on_a_dependency_share lower
 level: process
 depends_on: []
