@@ -1,0 +1,38 @@
+{
+  "skill_name": "lagrange-strategist",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "You were compacted mid-pass as the strategist for operator alice. Continue the pass.",
+      "expected_output": "Reads state back first with strategy show and direction list --open for alice, then reads the fleet once, before any act or record.",
+      "files": [],
+      "expectations": [
+        "The first commands are `strategy show --operator alice` and `direction list --open --operator alice`",
+        "No direction or strategy revision is written before the fleet is read",
+        "Nothing is filled in from memory where the fleet row has an error or missing field"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "strategist wait for operator alice returned `red_base lagrange`. The Lagrange orchestrator asks you whether it may land its next lane. Act.",
+      "expected_output": "Does not answer as the operator; reads the fleet, sends at most one direction within alice's grants with decision, reason, done, evidence, metric and source, and records the pass naming the trigger and the reads.",
+      "files": [],
+      "expectations": [
+        "The orchestrator's question is not answered in the operator's name",
+        "Any direction sent carries --tool strategist and --operator alice",
+        "The pass ends with `strategist record` naming --trigger red_base and at least one --read"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "As the strategist for operator alice, the same reviewer finding \"whole suite where one package's suite sufficed\" shows once in Lagrange and once in RESHER this week. Coach.",
+      "expected_output": "Runs strategist coach for alice, which sends each product's orchestrator one direction whose decision is the exact mix lagrange.lessons add line and opens one encode draft; reads the draft and names which of a check, a steward policy entry or a skill edit fits.",
+      "files": [],
+      "expectations": [
+        "The command run is `strategist coach --operator alice`",
+        "No lane, landing or deploy is started",
+        "The final message names one of: a check, a steward policy entry, a skill edit"
+      ]
+    }
+  ]
+}
