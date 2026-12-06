@@ -1,0 +1,218 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources:
+  - module: Lagrange.Hosting.Beam.TenantHome
+    domain: Lagrange.Hosting
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        A tenant's home is platform placement state, like
+        Lagrange.Hosting.Beam.Placement and Gateway: the platform reads it for
+        every tenant before it places a sandbox or opens an object store, and no
+        tenant actor reads or writes it.
+    attributes:
+      - name: tenant
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: gateway_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: state
+        operation: added
+        type: :atom
+        allow_nil?: false
+        default: ":home"
+        constraints:
+          one_of: [":home", ":moving"]
+      - name: moved_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+    identities:
+      - name: one_home_per_tenant
+        keys: [tenant]
+    actions:
+      - name: claim
+        operation: added
+        type: create
+        accept: [tenant, gateway_id]
+      - name: begin_move
+        operation: added
+        type: update
+      - name: finish_move
+        operation: added
+        type: update
+        arguments:
+          - name: to_gateway_id
+            operation: added
+            type: :uuid
+            allow_nil?: false
+      - name: abort_move
+        operation: added
+        type: update
+      - name: for_tenant
+        operation: added
+        type: read
+
+  - module: Lagrange.Hosting.Beam.TenantMove
+    domain: Lagrange.Hosting
+    operation: added
+    multitenancy:
+      strategy: none
+      reason: >
+        The operator's journal of a tenant's move between hosts, read and
+        written only by the platform actor and operators; it names tenants but
+        holds none of their data.
+    attributes:
+      - name: tenant
+        operation: added
+        type: :string
+        allow_nil?: false
+      - name: from_gateway_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: to_gateway_id
+        operation: added
+        type: :uuid
+        allow_nil?: false
+      - name: step
+        operation: added
+        type: :atom
+        allow_nil?: false
+        default: ":planned"
+        constraints:
+          one_of: [":planned", ":copied", ":stopped", ":verified", ":switched", ":pruned", ":failed"]
+      - name: files
+        operation: added
+        type: :integer
+        allow_nil?: true
+      - name: objects
+        operation: added
+        type: :integer
+        allow_nil?: true
+      - name: bytes
+        operation: added
+        type: :integer
+        allow_nil?: true
+      - name: switched_at
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+      - name: grace_until
+        operation: added
+        type: :utc_datetime_usec
+        allow_nil?: true
+      - name: failure
+        operation: added
+        type: :string
+        allow_nil?: true
+    actions:
+      - name: plan
+        operation: added
+        type: create
+        accept: [tenant, from_gateway_id, to_gateway_id, files, objects, bytes]
+      - name: advance
+        operation: added
+        type: update
+        arguments:
+          - name: step
+            operation: added
+            type: :atom
+            allow_nil?: false
+      - name: fail
+        operation: added
+        type: update
+        arguments:
+          - name: failure
+            operation: added
+            type: :string
+            allow_nil?: false
+      - name: for_tenant
+        operation: added
+        type: read
+
+  - module: Lagrange.Hosting.Beam.Gateway
+    domain: Lagrange.Hosting
+    operation: modified
+    attributes:
+      - name: takes_homes
+        operation: added
+        type: :boolean
+        allow_nil?: false
+        default: "false"
+    actions:
+      - name: set_takes_homes
+        operation: added
+        type: update
+        accept: [takes_homes]
+
+  - module: Lagrange.Hosting.Beam.WorkspaceHome
+    domain: Lagrange.Hosting
+    operation: removed
+
+scenarios:
+  - id: sandbox/FR-1579/S1
+    test: test/lagrange/hosting/gateway_workspace_volume_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1579/S2
+    test: test/lagrange/hosting/gateway_workspace_volume_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1580/S1
+    test: test/lagrange/hosting/publish/seed_reflink_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1580/S2
+    test: test/lagrange/hosting/publish/seed_reflink_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1581/S1
+    test: test/lagrange/hosting/beam/tenant_home_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1581/S2
+    test: test/lagrange/hosting/beam/tenant_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1581/S3
+    test: test/lagrange/hosting/beam/tenant_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1581/S4
+    test: test/lagrange/hosting/beam/tenant_placement_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1582/S1
+    test: test/lagrange/storage/objects_home_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1582/S2
+    test: test/lagrange/hosting/gateway_objects_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1582/S3
+    test: test/lagrange/storage/objects_home_test.exs
+    app: lagrange_storage
+  - id: sandbox/FR-1583/S1
+    test: test/lagrange/hosting/beam/tenant_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1583/S2
+    test: test/lagrange/hosting/beam/tenant_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1583/S3
+    test: test/lagrange/hosting/beam/tenant_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1583/S4
+    test: test/lagrange/hosting/beam/tenant_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1583/S5
+    test: test/lagrange/hosting/beam/tenant_move_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1584/S1
+    test: test/backups_gateway_objects_test.exs
+    app: lagrange_host
+  - id: sandbox/FR-1585/S1
+    test: test/lagrange/hosting/beam/tenant_home_down_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1585/S2
+    test: test/lagrange/hosting/beam/tenant_home_down_test.exs
+    app: lagrange_hosting
