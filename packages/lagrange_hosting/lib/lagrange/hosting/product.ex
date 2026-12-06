@@ -18,6 +18,15 @@ defmodule Lagrange.Hosting.Product do
   @doc "Whether generation of the application in `sandbox` is finished."
   @callback completion(sandbox :: struct(), keyword()) :: :ok | {:error, term()}
 
+  @doc """
+  The sender of a project's mail: `%{name:, address:, reply_to:}`, or `nil` for the
+  platform's default (`sandbox/FR-1567`).
+  """
+  @callback mail_sender(project :: struct()) ::
+              %{name: String.t(), address: String.t(), reply_to: String.t() | nil} | nil
+
+  @optional_callbacks mail_sender: 1
+
   @doc "The module the product registered under the extension's `:product` option, or `nil`."
   @spec impl() :: module() | nil
   def impl do

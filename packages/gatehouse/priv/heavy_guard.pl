@@ -19,8 +19,9 @@
 #
 # The command runs under a seccomp filter that answers kill(-1, SIG) with
 # EPERM (testing/FR-1635): no process of the run signals every process of the
-# account. Where the filter cannot be installed the command runs without it,
-# with one line on stderr saying why.
+# account. Where the filter cannot be installed on Linux the command runs
+# without it, with one line on stderr saying why; other systems have no
+# filter to install and say nothing.
 use strict;
 use warnings;
 use POSIX ();
@@ -200,7 +201,7 @@ if ($child == 0) {
   POSIX::sigprocmask(POSIX::SIG_SETMASK(), $before);
   my $shielded = shield();
   print STDERR "heavy guard: runs unshielded: $shielded\n"
-    unless $shielded eq '1' || $ENV{GATEHOUSE_GUARD_QUIET};
+    unless $shielded eq '1' || $^O ne 'linux';
   { no warnings 'exec'; exec { $path } $path, @args; }
   print STDERR "heavy guard: cannot run $path: $!\n";
   POSIX::_exit(127);

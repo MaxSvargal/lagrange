@@ -75,6 +75,23 @@
   cold-start test waits the hold. The product generates the `page_snapshots`
   table with `mix ash.codegen`.
 
+- Applications get mail and SMS through two items, `mail` and `sms` (`priv/items/`),
+  installed per project like any integration. The `mail` item gives the
+  application `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`,
+  `MAIL_FROM` and, when the owner has an address, `MAIL_REPLY_TO`. The application
+  sends over SMTP to the platform gate (`Lagrange.Hosting.Mail`), which rewrites
+  `From` to `<project>@<platform application domain>`, relays it, and records an
+  outcome per message (`Lagrange.Hosting.Mail.Outcome`). The cap is the project
+  setting `MAIL_MONTHLY_MESSAGES` (1,000 when unset); mail past it is held and
+  released oldest first by `Lagrange.Hosting.Mail.Release`. Turn the gate on with
+  the `Mail` config; a product names the sender with the optional
+  `mail_sender/1` callback of the `Product` port.
+- The `sms` item gives `SMS_URL` and `SMS_TOKEN`. The application posts `{to, text}`
+  to `SMS_URL` (mounted at `/sms/v1`, `Lagrange.Hosting.Sms`) with the bearer
+  token; the text is validated by the kernel's SMS direction and sent through the
+  project's connection, or recorded only when none is connected. Set the host's
+  address with `LAGRANGE_SMS_URL`.
+
 ## The hosting kit's functions
 
 The kit ships in the package's `test_kit/` directory, compiled only in `:test`

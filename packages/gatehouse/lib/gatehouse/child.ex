@@ -253,8 +253,7 @@ defmodule Gatehouse.Child do
       for {name, value} <- Keyword.get(opts, :env, []),
           do: {to_charlist(name), value && to_charlist(value)}
 
-    quiet = [{~c"GATEHOUSE_GUARD_QUIET", ~c"1"}]
-    quiet ++ from_os ++ from_strings
+    from_os ++ from_strings
   end
 
   defp hang_ms(opts) do

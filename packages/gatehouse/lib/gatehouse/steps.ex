@@ -547,17 +547,36 @@ defmodule Gatehouse.Steps do
 
   defp subprocess(name, args) do
     {output, status} =
-      System.cmd("mix", [name | args],
+      Gatehouse.Child.cmd("mix", [name | args],
         cd: Gatehouse.Config.root(),
-        env: [{"MIX_ENV", to_string(Mix.env())}],
-        stderr_to_stdout: true
+        env: [{"MIX_ENV", to_string(Mix.env())}]
       )
 
     Mix.shell().info(String.trim_trailing(output))
     if status != 0, do: Mix.raise("mix #{name} exited #{status}")
   end
 
-  @doc "A step's run: Mix task `name` with `args` and the step's argv, run again on every call."
+  @doc """
+  A step's run: Mix task `name` with `args` and the step's argv, run again on
+  every call. A task Mix runs once per umbrella child runs as a child process,
+  so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`).
+  """
   @spec task(String.t(), [String.t()]) :: (list() -> term())
-  def task(name, args \\ []), do: fn argv -> Mix.Task.rerun(name, args ++ argv) end
+  def task(name, args \\ []) do
+    fn argv ->
+      if recursive?(name, Mix.Project.config()),
+        do: subprocess(name, args ++ argv),
+        else: Mix.Task.rerun(name, args ++ argv)
+    end
+  end
+
+  @doc false
+  @spec recursive?(String.t(), keyword()) :: boolean()
+  def recursive?(name, config) do
+    config[:apps_path] != nil and
+      case Mix.Task.get(name) do
+        nil -> false
+        module -> Mix.Task.recursive(module)
+      end
+  end
 end
