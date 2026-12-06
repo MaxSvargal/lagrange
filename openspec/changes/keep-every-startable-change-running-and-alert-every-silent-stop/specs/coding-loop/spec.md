@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-1962` - a crash-looping loop unit is an alert, and the watch builds before it reads
 
-The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-loop-*` unit of a loop account that restarted more than `restarts_15min` (default 3) times in the last 15 min, naming the count and the unit's last error line, and SHALL resolve it once the count is at or under the bound. Before each tick the watch SHALL run `mix compile` in its checkout, once per tree of `HEAD`; when the build fails it SHALL keep one `build` alert naming the tree, the exit status and the last error line, and SHALL hold its ticks without exiting until the tree moves.
+The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-loop-*` unit of a loop account that restarted more than `restarts_15min` (default 3) times in the last 15 min, naming the count and the unit's last error line, and SHALL resolve it once the count is at or under the bound. Before each tick the watch SHALL run `mix compile` in its checkout, once per tree of `HEAD`; when the build fails it SHALL keep one `build` alert naming the tree, the exit status and the last error line, and SHALL hold its ticks without exiting until the tree moves. A failed build whose output holds a transport or seat failure of the remote build (`lacks these prerequisite commits`, `does not hold`, `waits for a seat`, an ssh failure), or no compiler error at all (`== Compilation error`, `(CompileError)`, an `error:` line), SHALL instead be built again on the first tick `build_retry` seconds (default 300) after it failed, keeping the same alert. Every held tick SHALL log one line naming the hold and when the watch builds again.
 
 #### Scenario: a unit past 3 restarts is named with its last error {#coding-loop/FR-1962/S1}
 - **GIVEN** the collector's `restarts-dev1.txt` lists `lagrange-loop-resher.service` with 4 restarts and an `UndefinedFunctionError` line, and `lagrange-loop-lagrange.service` with 3
@@ -13,6 +13,25 @@ The health pass SHALL raise one alert `restarts:ACCOUNT:UNIT` for a `lagrange-lo
 - **GIVEN** a checkout whose build exits 1 with `** (CompileError) lib/a.ex:1: undefined function x/0`
 - **WHEN** the watch ticks twice, then the tree moves and builds green
 - **THEN** it builds once, holds both ticks and keeps one `build` alert naming the error line; on the new tree it builds once more, ticks and closes the alert; a green tree builds once however often it ticks
+
+#### Scenario: a transport failure is built again after the retry delay {#coding-loop/FR-1962/S3}
+- **GIVEN** a checkout whose build exits 1 at 06:42Z with `error: 6f0f7675b: Repository lacks these prerequisite commits` and no compiler error, and the default `build_retry`
+- **WHEN** the watch ticks at 06:46:59Z, at 06:47Z, and once more after the build turns green
+- **THEN** the 06:46:59Z tick builds nothing and logs one line naming the hold and `builds again at 2026-12-06T06:47:00Z`; the 06:47Z tick builds again under the same single `build` alert; the green build ticks and closes the alert
+
+### Requirement: `coding-loop/FR-2059` - a loop start applies its pending loop migrations
+
+When `mix lagrange.loop watch` or a `mix lagrange.loop run` other than `--dry-run` starts on a loop database that lacks loop migrations (`coding-loop/FR-512`), it SHALL apply them through the migration path `setup` uses, in the same order, log the first missing migration, and go on. When applying fails it SHALL refuse, naming the missing migration, the failure and `run mix lagrange.loop setup`. The start SHALL not prepare the database server or write the OS service unit; those stay with `setup`. Every other command keeps the refusal of `coding-loop/FR-512`.
+
+#### Scenario: a watch start on a database one migration behind migrates and ticks {#coding-loop/FR-2059/S1}
+- **GIVEN** a loop database without the migration `20261205145236_keep_an_inbox_cursor_per_client` and without its table
+- **WHEN** `mix lagrange.loop watch --once` starts
+- **THEN** it logs the missing migration, the migration is applied, the watch ticks, and no setup line (`the loop's database is ready`, the unit) is printed
+
+#### Scenario: a migration that fails to apply refuses the start naming it {#coding-loop/FR-2059/S2}
+- **GIVEN** a loop database without the record of `20261205145236_keep_an_inbox_cursor_per_client` whose `inbox_cursors` table already exists
+- **WHEN** `mix lagrange.loop watch --once` starts
+- **THEN** it exits with an error naming the migration, the failure about `inbox_cursors` and `run mix lagrange.loop setup`, and the migration stays unrecorded
 
 ### Requirement: `coding-loop/FR-1963` - the watch stops a run unit its loop no longer needs
 

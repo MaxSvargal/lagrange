@@ -237,6 +237,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         else: cwd()
 
     Process.put(@repo_child, repo_child(rest, opts))
+    if started?(rest, opts), do: with_repo(&migrate_pending!/0, :unchecked)
     if command = intervention(rest, opts), do: with_repo(fn -> intervene(command, by(opts)) end)
     if act = act(rest, opts), do: with_repo(fn -> record_act(act, opts) end)
     person = opts[:person]
@@ -2071,16 +2072,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       end
     end)
 
-    path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
-
-    with_repo(
-      fn ->
-        waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
-        Ecto.Migrator.run(repo, path, :up, all: true)
-      end,
-      :unchecked
-    )
-
+    migrate!()
     Mix.shell().info("the loop's database is ready")
 
     case ServiceUnit.write(profile, HostProfile.os_env()) do
@@ -2118,8 +2110,52 @@ defmodule Mix.Tasks.Lagrange.Loop do
     fun.()
   end
 
+  defp migrate! do
+    repo = Lagrange.Loop.Repo
+    path = Application.app_dir(:lagrange_loop, "priv/repo/migrations")
+
+    with_repo(
+      fn ->
+        waited!(fn -> Lagrange.Loop.DbWait.migration_lock(repo) end)
+        Ecto.Migrator.run(repo, path, :up, all: true)
+      end,
+      :unchecked
+    )
+  end
+
+  # `coding-loop/FR-2059`: a start applies the pending loop migrations the way setup does.
+  defp started?(["run", _ | _], opts), do: !opts[:dry_run]
+  defp started?(["watch"], _opts), do: true
+  defp started?(_rest, _opts), do: false
+
+  defp migrate_pending! do
+    if missing = pending() do
+      Mix.shell().info(
+        "the loop database lacks the migration #{missing}: applying it as setup does"
+      )
+
+      try do
+        migrate!()
+      rescue
+        e ->
+          Mix.raise(
+            "the loop database lacks the migration #{missing} and applying it failed: " <>
+              Exception.message(e) <> ": run mix lagrange.loop setup"
+          )
+      end
+
+      schema!()
+    end
+  end
+
   # `coding-loop/FR-512`: one read of the migrations table before a command acts.
   defp schema! do
+    if missing = pending(),
+      do:
+        Mix.raise("the loop database lacks the migration #{missing}: run mix lagrange.loop setup")
+  end
+
+  defp pending do
     applied =
       case Ecto.Adapters.SQL.query(Lagrange.Loop.Repo, "SELECT version FROM schema_migrations") do
         {:ok, %{rows: rows}} -> MapSet.new(rows, fn [version] -> version end)
@@ -2127,20 +2163,15 @@ defmodule Mix.Tasks.Lagrange.Loop do
         {:error, error} -> raise error
       end
 
-    missing =
-      migrations()
-      |> Path.join("*.exs")
-      |> Path.wildcard()
-      |> Enum.map(&Path.basename(&1, ".exs"))
-      |> Enum.sort()
-      |> Enum.find(fn name ->
-        {version, _rest} = Integer.parse(name)
-        version not in applied
-      end)
-
-    if missing,
-      do:
-        Mix.raise("the loop database lacks the migration #{missing}: run mix lagrange.loop setup")
+    migrations()
+    |> Path.join("*.exs")
+    |> Path.wildcard()
+    |> Enum.map(&Path.basename(&1, ".exs"))
+    |> Enum.sort()
+    |> Enum.find(fn name ->
+      {version, _rest} = Integer.parse(name)
+      version not in applied
+    end)
   end
 
   # A configure under another build path drops this app from the code path;
