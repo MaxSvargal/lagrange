@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: lanes_pushed_by_hand lower
 level: process
 depends_on: [push-a-lane-by-one-gated-command]

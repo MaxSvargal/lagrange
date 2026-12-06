@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: steward_passes_run_share higher
 level: process
 depends_on: []

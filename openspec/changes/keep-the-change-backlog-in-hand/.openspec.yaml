@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: open_changes_fully_ticked lower
 level: process
 depends_on: [limit-open-changes-and-reserve-a-hardening-share]
