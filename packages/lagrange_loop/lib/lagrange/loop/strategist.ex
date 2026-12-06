@@ -1,15 +1,20 @@
 defmodule Lagrange.Loop.Strategist do
   @moduledoc """
-  The strategist's pass (`coding-loop/FR-2057`, design D2 and D3).
+  The strategist's pass (`coding-loop/FR-2057`, design D2 to D4).
   `triggers/2` reads the fleet rows for what is newer than the operator's
   last pass: a red base, an open `host_idle`, `drift:`, `directive:` or
   alert item, and a product whose newest ledger entry is older than one
   window. `wait/3` polls `fleet` until one shows or its time passes;
-  `record/5` writes the pass's one `strategy_pass` ledger entry.
+  `record/5` writes the pass's one `strategy_pass` ledger entry; `coach/3`
+  sends one direction per cause two products hold (design D4).
   """
   @moduledoc tier: :internal
 
+  require Ash.Query
+
   alias Lagrange.Loop.{Fleet, Orchestrator}
+  alias Lagrange.Loop.Steward.Repository
+  alias Lagrange.Loop.Store.Event
 
   @poll_ms 60_000
   @window_s 3600
@@ -149,5 +154,92 @@ defmodule Lagrange.Loop.Strategist do
     Orchestrator.put(root, "strategy_pass", "strategy_pass:#{operator}:#{at}", text,
       data: %{"operator" => operator, "trigger" => trigger, "read" => read, "did" => did}
     )
+  end
+
+  @doc """
+  The causes of `rows` held open in two or more products, each a map of
+  `"cause"`, `"products"` and `"owner"`: the product whose item opened
+  first, ties by name (design D4).
+  """
+  @spec shared([map()]) :: [map()]
+  def shared(rows) do
+    held =
+      for row <- rows,
+          not Map.has_key?(row, "error"),
+          %{"cause" => cause, "at" => at} <- List.wrap(row["items"]),
+          is_binary(cause),
+          do: {cause, at, row["product"]}
+
+    for {cause, items} <- Enum.group_by(held, &elem(&1, 0)),
+        products = items |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Enum.sort(),
+        length(products) > 1 do
+      {_, _, owner} = Enum.min_by(items, fn {_, at, product} -> {at, product} end)
+      %{"cause" => cause, "products" => products, "owner" => owner}
+    end
+    |> Enum.sort_by(& &1["cause"])
+  end
+
+  @doc """
+  Sends each orchestrator holding a shared cause of `operator`'s products
+  one direction naming its owner, signed `--tool strategist`, and records
+  a `coach` event per cause and product so a later pass sends none.
+  `runner:` is the fleet runner, `sender:` a `(row, attrs) -> result` in
+  place of `direction send` over ssh. The causes and products sent.
+  """
+  @spec coach(Path.t(), String.t(), keyword()) :: {:ok, [map()]} | {:error, String.t()}
+  def coach(root, operator, opts \\ []) do
+    sender = opts[:sender] || (&send_remote(root, &1, &2))
+    repo = Repository.name(root)
+
+    with {:ok, rows} <- Fleet.rows(root, operator: operator, runner: opts[:runner]) do
+      coached = for e <- coach_events(repo), into: MapSet.new(), do: {e.change, e.data["product"]}
+      by_product = Map.new(rows, &{&1["product"], &1})
+
+      {:ok,
+       for s <- shared(rows),
+           product <- s["products"],
+           not MapSet.member?(coached, {"cause:" <> s["cause"], product}),
+           sent?(sender.(by_product[product], direction(s, operator))) do
+         Ash.create!(
+           Event,
+           %{
+             repo_root: repo,
+             change: "cause:" <> s["cause"],
+             kind: "coach",
+             data: %{"product" => product, "owner" => s["owner"]}
+           },
+           action: :record
+         )
+
+         %{"cause" => s["cause"], "product" => product, "owner" => s["owner"]}
+       end}
+    end
+  end
+
+  defp direction(s, operator),
+    do: %{
+      decision:
+        "#{s["owner"]} owns #{s["cause"]}; the other orchestrators leave it to #{s["owner"]}",
+      reason: "#{s["cause"]} is open in #{Enum.join(s["products"], ", ")}",
+      done: "the #{s["cause"]} item of #{s["owner"]} is closed",
+      evidence: "the closed item of #{s["cause"]} in #{s["owner"]}",
+      metric: "open_items_per_cause",
+      source: "cause:" <> s["cause"],
+      tool: "strategist",
+      operator: operator
+    }
+
+  defp sent?({:ok, _}), do: true
+  defp sent?(_), do: false
+
+  defp send_remote(root, row, attrs) do
+    flags = for {k, v} <- attrs, v != nil, do: ["--#{k}", to_string(v)]
+    Fleet.remote(root, row, ["direction", "send" | List.flatten(flags)])
+  end
+
+  defp coach_events(repo) do
+    Event
+    |> Ash.Query.filter(repo_root == ^repo and kind == "coach")
+    |> Ash.read!()
   end
 end

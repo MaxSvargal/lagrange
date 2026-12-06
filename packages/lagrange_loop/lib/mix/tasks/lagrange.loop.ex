@@ -482,6 +482,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["strategist", "record"] ->
         with_repo(fn -> strategist_record(opts) end)
 
+      ["strategist", "coach"] ->
+        with_repo(fn -> strategist_coach(opts) end)
+
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
 
@@ -1756,6 +1759,28 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       {:error, reason} ->
         Mix.raise("strategist wait: " <> reason)
+    end
+  end
+
+  defp strategist_coach(opts) do
+    operator = opts[:operator] || Lagrange.Loop.Orchestrator.person()
+    context = Process.get(@context, [])
+
+    coach_opts = [
+      runner: Keyword.get(context, :fleet_runner),
+      sender: Keyword.get(context, :strategist_sender)
+    ]
+
+    case Lagrange.Loop.Strategist.coach(cwd(), operator, coach_opts) do
+      {:ok, []} ->
+        Mix.shell().info("no shared cause to coach")
+
+      {:ok, sent} ->
+        for s <- sent,
+            do: Mix.shell().info("coached #{s["product"]}: #{s["cause"]} owned by #{s["owner"]}")
+
+      {:error, reason} ->
+        Mix.raise("strategist coach: " <> reason)
     end
   end
 

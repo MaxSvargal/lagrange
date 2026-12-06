@@ -563,7 +563,9 @@ defmodule Lagrange.Loop.Commands do
         {"strategist wait [--operator NAME] [--seconds N]",
          "polls fleet every 60 s until a trigger newer than the operator's last pass shows (a red base, a host_idle, drift:, directive: or alert item, a product with no ledger entry for a window) or the time passes, and prints the triggers"},
         {"strategist record [--operator NAME] --trigger T --read REFS [--did REFS]",
-         "writes the pass's strategy_pass entry: its trigger, the records it read and the acts it took; refused with no trigger or no --read"}
+         "writes the pass's strategy_pass entry: its trigger, the records it read and the acts it took; refused with no trigger or no --read"},
+        {"strategist coach [--operator NAME]",
+         "sends each orchestrator holding a cause open in two or more of the operator's products one direction naming the owner, the product whose item opened first; once per cause and product"}
       ]
     },
     %{

@@ -71,6 +71,7 @@ defmodule Lagrange.Loop.Fleet do
               do: %{
                 "trigger" => trigger,
                 "key" => i.key,
+                "cause" => cause(i),
                 "at" => DateTime.to_iso8601(i.inserted_at)
               }
         end),
@@ -107,6 +108,22 @@ defmodule Lagrange.Loop.Fleet do
                 end)
         end)
     }
+  end
+
+  @doc "Runs `mix lagrange.loop ARGS` in the checkout of `row`'s product on its loop host."
+  @spec remote(Path.t(), map(), [String.t()]) :: {:ok, String.t()} | {:error, String.t()}
+  def remote(root, row, args) do
+    config = Config.load(root)[:fleet]
+    dir = Map.get(config[:checkouts] || %{}, row["product"], "/srv/#{row["product"]}")
+    quoted = Enum.map_join(args, " ", &("'" <> String.replace(&1, "'", "'\\''") <> "'"))
+
+    with {:ok, file} <- file(root, config[:file]),
+         {:ok, fleet} <- fleet(file) do
+      case Enum.find(List.wrap(fleet["hosts"]), &(&1["name"] == row["host"])) do
+        nil -> {:error, "no host #{row["host"]} in #{file}"}
+        host -> call(host, "cd #{dir} && mix lagrange.loop #{quoted}")
+      end
+    end
   end
 
   @doc "`fleet`'s line for one row."
@@ -164,11 +181,15 @@ defmodule Lagrange.Loop.Fleet do
     }
 
   defp ssh(host, _product, dir) do
-    line = "cd #{dir} && mix lagrange.loop fleet --here --json"
+    with {:ok, out} <- call(host, "cd #{dir} && mix lagrange.loop fleet --here --json"),
+         do: {:ok, out |> String.split("\n", trim: true) |> List.last() |> to_string()}
+  end
+
+  defp call(host, line) do
     args = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=#{@ssh_s}", host["ssh"], line]
 
     case System.cmd("ssh", args, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, out |> String.split("\n", trim: true) |> List.last() |> to_string()}
+      {out, 0} -> {:ok, out}
       {out, status} -> {:error, "ssh exit #{status}: #{out |> String.split("\n") |> hd()}"}
     end
   end
@@ -211,6 +232,10 @@ defmodule Lagrange.Loop.Fleet do
   defp trigger(%{key: "drift:" <> _}), do: "drift"
   defp trigger(%{key: "directive:" <> _}), do: "directive"
   defp trigger(_item), do: nil
+
+  defp cause(%{kind: "alert", data: data}), do: data["cause"] || data["key"]
+  defp cause(%{key: "host_idle:" <> _, data: %{"shape" => shape}}), do: "host_idle:#{shape}"
+  defp cause(_item), do: nil
 
   defp last(root, kind) do
     case events(root, kind) do
