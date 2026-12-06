@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.CliLocalBinTest do
     installed!(home)
 
     assert {:ok, %{text: "done"}} = Cli.turn(request(dir), executable: @name, home: home)
-    assert Cli.auth_status(executable: @name, home: home) == :ok
+    assert Cli.auth_status(executable: @name, home: home, egress: false) == :ok
 
     missing = Cli.missing(@name)
     assert {:error, ^missing} = Cli.turn(request(dir), executable: @name, home: dir)

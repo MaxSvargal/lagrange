@@ -43,6 +43,10 @@ exec "$@"
     echo "elixir $* in $(pwd)" >> "$STUB_LOG"
     echo '{"seat":"local","heavy_seats":1}'
     """,
+    "mix-real" => ~S|#!/bin/sh
+echo "real $1" >> "$STUB_LOG"
+exec "$(dirname "$0")/mix" "$@"
+|,
     "systemctl" => ~S|#!/bin/sh
 exit 0
 |
@@ -59,6 +63,7 @@ exit 0
         "lagrange_loop_mirror_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+        "lagrange_loop_mix_real" => Path.join(bin, "mix-real"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
         "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
         "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
@@ -125,6 +130,9 @@ exit 0
     first = Path.join(dir, "homes/dev1/lane-gate/demo")
     assert File.exists?(Path.join(first, "mix.exs")), out
     assert File.dir?(Path.join(first, "_build")), out
+
+    # The setup runs the host's own mix, not the account's `mix` on PATH (the lagrange-mix shim on a loop host).
+    assert File.read!(Path.join(dir, "log")) =~ ~r/^real deps.get$/m
     refute File.exists?(Path.join(dir, "homes/dev1/lane-gate/demo-2/mix.exs")), out
 
     assert {report, 0} = seat(dir, ~w(seat --json))

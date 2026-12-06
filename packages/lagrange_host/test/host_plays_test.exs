@@ -189,6 +189,7 @@ defmodule LagrangeHost.HostPlaysTest do
                {"confinement", "kernel_facilities"},
                {"confinement", "swap"},
                {"loop_host", nil},
+               {"egress_proxy", nil},
                {"observe", nil},
                {"host_backup", nil}
              ]
