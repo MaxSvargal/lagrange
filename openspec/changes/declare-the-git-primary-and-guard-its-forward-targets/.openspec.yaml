@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+metric: fleet_mirrors_taking_client_pushes lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

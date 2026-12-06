@@ -2,8 +2,11 @@ defmodule LagrangeHost.Fleet do
   @moduledoc """
   The fleet file and what each host takes from it (`deployment/FR-478`): `%{hosts: [row]}`,
   each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop` or `:check`), `products`,
-  `dir`, and the recorded public keys `host_key` and `fleet_key`. A product's hosts in row
-  order form its forward chain; a loop host routes heavy runs to each check host holding one
+  `dir`, and the recorded public keys `host_key` and `fleet_key`. `primary` names the git
+  primary, a loop row, else the first loop row is it (`deployment/FR-2042`). A product's chain
+  starts at the primary when it holds the product, then its other hosts in row order; every
+  host after a chain's head is a forward target of the product (`targets`, its head's mirror
+  and the hosts that forward to it). A loop host routes heavy runs to each check host holding one
   of its products; `check_hosts` names those check hosts in the shape of
   `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). `workstations`, each
   a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
@@ -16,6 +19,9 @@ defmodule LagrangeHost.Fleet do
   @type row :: %{required(:name) => String.t(), optional(atom()) => term()}
   @type t :: %{hosts: [row()], path: Path.t()}
   @type derived :: %{
+          name: String.t(),
+          primary: boolean(),
+          targets: %{String.t() => %{String.t() => String.t() | [String.t()]}},
           forwards: %{String.t() => String.t()},
           forward_holds: %{String.t() => boolean()},
           authorized: [String.t()],
@@ -30,7 +36,8 @@ defmodule LagrangeHost.Fleet do
   The extra variables of host `name`'s converge, read from its loaded `inventory`, when
   `config` names a fleet (`deployment/FR-479`): `lagrange_fleet` with the derived values, and
   `lagrange_loop_repos` with the derived forward in each row that sets none
-  (`forward_rows/2`). Nil without a fleet.
+  (`forward_rows/2`). Nil without a fleet. A row whose own `forward` names a host of the fleet
+  is refused: only the fleet forwards between its hosts (`deployment/FR-2045`).
   """
   @spec vars(LagrangeHost.config(), Path.t(), LagrangeHost.Inventory.t(), String.t()) ::
           {:ok, map() | nil} | {:error, String.t()}
@@ -43,7 +50,8 @@ defmodule LagrangeHost.Fleet do
     with :ok <- no_hand_rows(hand, path),
          {:ok, fleet} <- read(path),
          {:ok, derived} <- derive(fleet, name),
-         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(inventory) do
+         {:ok, rows} <- LagrangeHost.Inventory.loop_rows(inventory),
+         :ok <- no_hand_forward(rows.repos, fleet) do
       {:ok,
        %{
          "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),
@@ -55,7 +63,8 @@ defmodule LagrangeHost.Fleet do
   @doc """
   `rows` with the derived forward, the fleet key and `forward_hold` in each row that sets no
   `forward`: false when the forward's target is a check host, which takes every head, main
-  included (`deployment/FR-1529`).
+  included (`deployment/FR-1529`). `forward_from` names this host, the push option the
+  target's mirror admits (`deployment/FR-2043`).
   """
   @spec forward_rows(derived(), [map()]) :: [map()]
   def forward_rows(derived, rows) do
@@ -65,7 +74,8 @@ defmodule LagrangeHost.Fleet do
           Map.merge(row, %{
             "forward" => url,
             "forward_key" => @key,
-            "forward_hold" => Map.get(derived.forward_holds, row["name"], true)
+            "forward_hold" => Map.get(derived.forward_holds, row["name"], true),
+            "forward_from" => derived.name
           })
 
         _ ->
@@ -73,6 +83,29 @@ defmodule LagrangeHost.Fleet do
       end
     end
   end
+
+  defp no_hand_forward(rows, fleet) do
+    addresses = Enum.map(fleet.hosts, &address/1)
+
+    case Enum.find(rows, &(url_host(&1["forward"]) in addresses)) do
+      nil ->
+        :ok
+
+      row ->
+        {:error,
+         "the lagrange_loop_repos row #{inspect(row["name"])} forwards by hand to #{row["forward"]}, " <>
+           "a host of the fleet #{fleet.path}, which derives every forward between its hosts; remove the row's forward"}
+    end
+  end
+
+  defp url_host(url) when is_binary(url) do
+    case Regex.run(~r{\A(?:ssh://)?(?:[^@/]+@)?([^:/]+)[:/]}, url) do
+      [_, host] -> host
+      nil -> nil
+    end
+  end
+
+  defp url_host(_url), do: nil
 
   defp no_hand_rows(hand, _path) when hand in [nil, []], do: :ok
 
@@ -86,8 +119,34 @@ defmodule LagrangeHost.Fleet do
   def read(path) do
     with {:ok, data} <- eval(path),
          {:ok, hosts} <- hosts(data, path),
-         :ok <- unique(hosts, path) do
+         :ok <- unique(hosts, path),
+         :ok <- primary_row(data[:primary], hosts, path) do
       {:ok, Map.merge(data, %{hosts: hosts, path: path})}
+    end
+  end
+
+  defp primary_row(nil, _hosts, _path), do: :ok
+
+  defp primary_row(name, hosts, path) do
+    case Enum.find(hosts, &(&1.name == name)) do
+      %{role: :loop} ->
+        :ok
+
+      nil ->
+        {:error, "#{path}: `primary` names #{inspect(name)}, which no row is"}
+
+      _ ->
+        {:error,
+         "#{path}: `primary` names #{inspect(name)}, a check host; the primary is a loop row"}
+    end
+  end
+
+  @doc "The git primary's row: the one `primary` names, else the first loop row, else nil."
+  @spec primary(t()) :: row() | nil
+  def primary(fleet) do
+    case fleet[:primary] do
+      nil -> Enum.find(fleet.hosts, &(&1.role == :loop))
+      name -> host(fleet, name)
     end
   end
 
@@ -157,6 +216,20 @@ defmodule LagrangeHost.Fleet do
 
         {:ok,
          %{
+           name: me.name,
+           primary: Enum.all?(me.products, &(head(fleet, &1) == me)),
+           targets:
+             for(
+               product <- me.products,
+               head(fleet, product) != me,
+               into: %{},
+               do:
+                 {product,
+                  %{
+                    "primary" => url(head(fleet, product), product),
+                    "from" => Enum.map(forwarders(fleet, me, product), & &1.name)
+                  }}
+             ),
            forwards:
              Map.new(successors(fleet, me), fn {product, to} -> {product, url(to, product)} end),
            forward_holds:
@@ -179,13 +252,21 @@ defmodule LagrangeHost.Fleet do
 
   defp successors(fleet, me) do
     for product <- me.products,
-        next = next(fleet.hosts, me, product),
+        next = next(fleet, me, product),
         do: {product, next}
   end
 
-  defp next(hosts, me, product) do
-    hosts
-    |> Enum.filter(&(product in &1.products))
+  defp chain(fleet, product) do
+    holders = Enum.filter(fleet.hosts, &(product in &1.products))
+    primary = primary(fleet)
+    if primary in holders, do: [primary | holders -- [primary]], else: holders
+  end
+
+  defp head(fleet, product), do: hd(chain(fleet, product))
+
+  defp next(fleet, me, product) do
+    fleet
+    |> chain(product)
     |> Enum.drop_while(&(&1.name != me.name))
     |> Enum.at(1)
   end
@@ -195,12 +276,16 @@ defmodule LagrangeHost.Fleet do
   defp seats_of(fleet, me),
     do: Enum.filter(fleet.hosts, &(&1.role == :check and shared(&1, me) != []))
 
-  defp clients(fleet, me) do
-    forwarders =
+  defp forwarders(fleet, me, product),
+    do:
       Enum.filter(
         fleet.hosts,
-        &Enum.any?(me.products, fn p -> next(fleet.hosts, &1, p) == me end)
+        &(next(fleet, &1, product) == me or (product in &1.products and me in seats_of(fleet, &1)))
       )
+
+  defp clients(fleet, me) do
+    forwarders =
+      Enum.filter(fleet.hosts, &Enum.any?(me.products, fn p -> next(fleet, &1, p) == me end))
 
     routers = Enum.filter(fleet.hosts, &(me in seats_of(fleet, &1)))
     Enum.filter(fleet.hosts, &(&1 in forwarders or &1 in routers))
@@ -257,7 +342,9 @@ defmodule LagrangeHost.Fleet do
 
   defp shared(a, b), do: Enum.filter(a.products, &(&1 in b.products))
 
-  defp url(row, product) do
+  @doc "The ssh url of `product`'s mirror on `row`."
+  @spec url(row(), String.t()) :: String.t()
+  def url(row, product) do
     root = LagrangeHost.RoleDefaults.fetch!("loop_host", "lagrange_loop_mirror_root")
     "#{row.ssh}:#{root}/#{product}.git"
   end

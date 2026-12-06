@@ -7,13 +7,14 @@
 # logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
+# A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
-{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1 if item.forward_hold | default(true) else 0]) %}
+{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1 if item.forward_hold | default(true) else 0, item.forward_from | default('')]) %}
 {% endif %}
 {% for check in lagrange_loop_check_hosts if item.name in check.repos %}
-{%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key, 0]) %}
+{%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key, 0, '']) %}
 {% endfor %}
 dels=""
 landed=""
@@ -46,7 +47,7 @@ if [ -n "$main" ] && [ -n "$green" ] && [ "$main" != "$green" ]; then
   held=1
 fi
 state_url={{ (item.forward | default("")) | quote }}
-# forward URL KEY HOLD: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
+# forward URL KEY HOLD FROM: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
 # The row's own forward URL writes forward.state, one `REF<TAB>SHA<TAB>RESULT<TAB>TIME` line per fast-forward ref, by a rename.
 # Every other head and every tag is forced; main and green never are (`deployment/FR-1935`).
 # lagrange-green sets LAGRANGE_FORWARD_WAIT to wait for the forward, so its unit does not end it.
@@ -55,6 +56,7 @@ forward() {
   key=$2
   hold=""
   [ "$3" = 1 ] && hold=$held
+  from=$4
   state=""
   [ "$url" = "$state_url" ] && state=1
   if [ ! -f "$key" ]; then
@@ -65,7 +67,7 @@ forward() {
   # shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
   push() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    out="$(git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' \
+    out="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' \
       '+refs/tags/*:refs/tags/*' $dels 2>&1)"
     rc=$?
     fast=""
@@ -76,7 +78,7 @@ forward() {
 "
     fout=""
     if [ -n "$fast" ]; then
-      fout="$(git push --porcelain "$url" $fast 2>&1)"
+      fout="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" $fast 2>&1)"
       frc=$?
       [ "$rc" != 0 ] || rc=$frc
       for spec in $fast; do
@@ -119,8 +121,8 @@ forward() {
     (push) </dev/null >>forward.log 2>&1 &
   fi
 }
-{% for url, key, hold in forwards %}
-forward {{ url | quote }} {{ key | quote }} {{ hold }}
+{% for url, key, hold, from in forwards %}
+forward {{ url | quote }} {{ key | quote }} {{ hold }} {{ from | quote }}
 {% endfor %}
 {% endif %}
 exit 0

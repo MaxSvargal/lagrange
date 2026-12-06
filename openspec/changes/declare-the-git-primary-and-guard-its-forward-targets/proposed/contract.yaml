@@ -1,0 +1,45 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2042/S1
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2042/S2
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2042/S3
+    test: test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2043/S1
+    test: test/loop_host_forward_target_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2043/S2
+    test: test/loop_host_forward_target_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2043/S3
+    test: test/loop_host_forward_target_play_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2043/S4
+    test: test/loop_host_forward_target_play_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2044/S1
+    test: test/host_fleet_primary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2044/S2
+    test: test/host_fleet_primary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2044/S3
+    test: test/host_fleet_primary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2045/S1
+    test: test/host_fleet_converge_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2045/S2
+    test: test/loop_host_forward_target_play_test.exs
+    app: lagrange_host
