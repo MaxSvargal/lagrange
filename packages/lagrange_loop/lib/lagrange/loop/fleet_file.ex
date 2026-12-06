@@ -4,14 +4,17 @@ defmodule Lagrange.Loop.Fleet do
   (`coding-loop/FR-2055`). `rows/2` asks every loop host, in parallel and
   within 20 s, for `fleet --here --json` of each of its products; a host that
   does not answer gives one row per product naming the host and the error.
-  `here/2` builds the row of the checkout at `root`; a source with no record
+  `here/2` builds the row of the checkout at `root`, with the base verdict, the
+  newest ledger entry time and the open items a strategist pass wakes on
+  (`coding-loop/FR-2057`); a source with no record
   gives `%{"missing" => reason}` in its field, never a failed row.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Config, Digest, ForecastReport, Inbox, Strategy}
+  alias Gatehouse.OpenSpec.Land.{Main, Store}
+  alias Lagrange.Loop.{Config, Digest, ForecastReport, Inbox, Orchestrator, Strategy}
   alias Lagrange.Loop.Steward.Repository
   alias Lagrange.Loop.Store.Event
 
@@ -58,6 +61,19 @@ defmodule Lagrange.Loop.Fleet do
   def here(root, opts \\ []) do
     %{
       "product" => Repository.name(root),
+      "base" => source(fn -> base(root) end),
+      "ledger_at" => source(fn -> ledger_at(root) end),
+      "items" =>
+        source(fn ->
+          for i <- Inbox.items(root),
+              trigger <- [trigger(i)],
+              trigger != nil,
+              do: %{
+                "trigger" => trigger,
+                "key" => i.key,
+                "at" => DateTime.to_iso8601(i.inserted_at)
+              }
+        end),
       "digest" => source(fn -> Digest.read(root, opts[:digest] || []) end),
       "forecast" =>
         source(fn ->
@@ -164,6 +180,37 @@ defmodule Lagrange.Loop.Fleet do
   end
 
   defp missing(reason), do: %{"missing" => reason}
+
+  defp base(root) do
+    dir = Store.dir(root)
+
+    with %{} = record <- Main.read(dir),
+         {:ok, stat} <- File.stat(Main.path(dir), time: :posix) do
+      %{
+        "state" => record["state"],
+        "sha" => record["sha"],
+        "at" => stat.mtime |> DateTime.from_unix!() |> DateTime.to_iso8601()
+      }
+    else
+      _ -> missing("no record of main in the land queue")
+    end
+  end
+
+  defp ledger_at(root) do
+    case Orchestrator.list(root) do
+      [] ->
+        missing("no ledger entry")
+
+      entries ->
+        entries |> Enum.map(& &1.inserted_at) |> Enum.max(DateTime) |> DateTime.to_iso8601()
+    end
+  end
+
+  defp trigger(%{kind: "alert"}), do: "alert"
+  defp trigger(%{key: "host_idle:" <> _}), do: "host_idle"
+  defp trigger(%{key: "drift:" <> _}), do: "drift"
+  defp trigger(%{key: "directive:" <> _}), do: "directive"
+  defp trigger(_item), do: nil
 
   defp last(root, kind) do
     case events(root, kind) do

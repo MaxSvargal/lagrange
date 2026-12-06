@@ -114,7 +114,10 @@ defmodule Lagrange.Loop.Commands do
     read: :string,
     open: :boolean,
     here: :boolean,
-    source: :string
+    source: :string,
+    seconds: :integer,
+    trigger: :string,
+    did: :string
   ]
 
   @rows [
@@ -551,6 +554,16 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"fleet [--operator NAME] [--here] [--json]",
          "one row per product of the operator on each loop host of the fleet file: digest, forecast, alerts, drift, waste, weekly figures and open decisions; a host that does not answer gives a row per product naming it; --here builds this checkout's row"}
+      ]
+    },
+    %{
+      name: "strategist",
+      takes: [:operator, :seconds, :trigger, :read, :did],
+      usage: [
+        {"strategist wait [--operator NAME] [--seconds N]",
+         "polls fleet every 60 s until a trigger newer than the operator's last pass shows (a red base, a host_idle, drift:, directive: or alert item, a product with no ledger entry for a window) or the time passes, and prints the triggers"},
+        {"strategist record [--operator NAME] --trigger T --read REFS [--did REFS]",
+         "writes the pass's strategy_pass entry: its trigger, the records it read and the acts it took; refused with no trigger or no --read"}
       ]
     },
     %{

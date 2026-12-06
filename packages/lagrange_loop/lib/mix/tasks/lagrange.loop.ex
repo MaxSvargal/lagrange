@@ -476,6 +476,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["fleet"] ->
         fleet(opts)
 
+      ["strategist", "wait"] ->
+        with_repo(fn -> strategist_wait(opts) end)
+
+      ["strategist", "record"] ->
+        with_repo(fn -> strategist_record(opts) end)
+
       ["ledger", "put", kind, key, text] ->
         with_repo(fn -> ledger_put(kind, key, text, opts) end)
 
@@ -1727,6 +1733,50 @@ defmodule Mix.Tasks.Lagrange.Loop do
         {{:error, reason}, _} ->
           Mix.raise("fleet: " <> reason)
       end
+    end
+  end
+
+  defp strategist_wait(opts) do
+    operator = opts[:operator] || Lagrange.Loop.Orchestrator.person()
+    context = Process.get(@context, [])
+
+    wait_opts = [
+      seconds: opts[:seconds],
+      runner: Keyword.get(context, :fleet_runner),
+      sleep: Keyword.get(context, :strategist_sleep),
+      clock: Keyword.get(context, :strategist_clock)
+    ]
+
+    case Lagrange.Loop.Strategist.wait(cwd(), operator, wait_opts) do
+      {:ok, [], elapsed} ->
+        Mix.shell().info("no trigger in #{elapsed} s")
+
+      {:ok, found, elapsed} ->
+        Enum.each(found, &Mix.shell().info(Lagrange.Loop.Strategist.line(&1, elapsed)))
+
+      {:error, reason} ->
+        Mix.raise("strategist wait: " <> reason)
+    end
+  end
+
+  defp strategist_record(opts) do
+    operator = opts[:operator] || Lagrange.Loop.Orchestrator.person()
+
+    refs =
+      &(&1
+        |> to_string()
+        |> String.split(",", trim: true)
+        |> Enum.map(fn r -> String.trim(r) end))
+
+    case Lagrange.Loop.Strategist.record(
+           cwd(),
+           operator,
+           opts[:trigger],
+           refs.(opts[:read]),
+           refs.(opts[:did])
+         ) do
+      {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
+      {:error, reason} -> Mix.raise("strategist record: " <> reason)
     end
   end
 
