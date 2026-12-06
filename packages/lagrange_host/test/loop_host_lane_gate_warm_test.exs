@@ -130,6 +130,7 @@ exit 0
     first = Path.join(dir, "homes/dev1/lane-gate/demo")
     assert File.exists?(Path.join(first, "mix.exs")), out
     assert File.dir?(Path.join(first, "_build")), out
+
     # The setup runs the host's own mix, not the account's `mix` on PATH (the lagrange-mix shim on a loop host).
     assert File.read!(Path.join(dir, "log")) =~ ~r/^real deps.get$/m
     refute File.exists?(Path.join(dir, "homes/dev1/lane-gate/demo-2/mix.exs")), out
