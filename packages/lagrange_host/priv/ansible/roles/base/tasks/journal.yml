@@ -30,6 +30,32 @@
     group: root
     mode: "0644"
 
+- name: The logrotate timer drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/logrotate.timer.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Logrotate runs hourly, so the size bound holds within the day
+  ansible.builtin.copy:
+    src: logrotate-timer-hourly.conf
+    dest: /etc/systemd/system/logrotate.timer.d/10-hourly.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_logrotate_timer
+
+- name: The logrotate timer reads its drop-in
+  ansible.builtin.systemd_service:
+    name: logrotate.timer
+    daemon_reload: true
+    state: restarted
+  when:
+    - lagrange_logrotate_timer.changed
+    - lagrange_restart_services | bool
+
 - name: Flush pending handlers before the read-back
   ansible.builtin.meta: flush_handlers
 
