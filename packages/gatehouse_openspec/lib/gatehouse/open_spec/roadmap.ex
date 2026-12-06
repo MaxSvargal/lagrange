@@ -30,11 +30,15 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           dangling: [{String.t(), String.t()}]
         }
 
-  @doc "The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`, `without:`)."
+  @doc """
+  The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`,
+  `without:`) and `tree:`, a tree already loaded from `root` and `settings`
+  that is used as given (`coding-loop/FR-1581`).
+  """
   @spec build(Path.t(), keyword() | nil, keyword()) :: t()
   def build(root, settings \\ nil, opts \\ []) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
-    tree = Tree.load(root, settings)
+    {tree, opts} = Keyword.pop_lazy(opts, :tree, fn -> Tree.load(root, settings) end)
     archived = ArchiveIndex.changes(root)
     graph = graph(tree, archived, Keyword.put(opts, :settings, settings))
     waves = waves(graph)

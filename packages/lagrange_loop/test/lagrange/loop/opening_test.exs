@@ -173,6 +173,27 @@ defmodule Lagrange.Loop.OpeningTest do
     assert db(root) == before
   end
 
+  @tag scenario: "coding-loop/FR-1581/S3"
+  test "one opening reads the openspec tree once", %{dir: dir} do
+    drafts = for n <- 1..30, into: %{}, do: {"draft-#{n}", draft(Date.add(~D[2025-01-01], n))}
+    {root, profile, verdicts} = fixture(dir, drafts)
+
+    unload = fn ->
+      for path <-
+            Path.wildcard(Path.join(root, "openspec/changes/*/.openspec.yaml"), match_dot: true),
+          do: File.write!(path, "schema: lagrange\nstatus: approved\n")
+
+      ""
+    end
+
+    sections = Opening.build(root, profile, Keyword.put(opts(dir, verdicts), :friction, unload))
+
+    assert length(section(sections, "proposals")["data"]) == 30
+
+    assert %{"kind" => "change", "change" => "c"} =
+             Enum.find(section(sections, "unfinished")["data"], &(&1["kind"] == "change"))
+  end
+
   @tag scenario: "coding-loop/FR-699/S1"
   test "an answered question is not asked again", %{dir: dir} do
     {root, profile, verdicts} = fixture(dir, %{})

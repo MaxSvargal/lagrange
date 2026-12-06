@@ -441,3 +441,7 @@ MEASURED 2026-12-04 on 130, read only, from the export of `lagrange_loop_dev1`, 
 ## From a read-only loop command beside a compile (`coding-loop/FR-509`, lane `lgloopcrash-1204`)
 
 MEASURED 2026-12-04 on loop host dev1, lane worktree, real `mix` (not the shim), `MIX_ENV=dev` on a current local build, while another process held Mix's build lock on that build path for 150 s (as `mix compile` holds it): `mix lagrange.loop status` took 206 s before (147 s waiting on the lock in `deps.loadpaths`, then the no-op path dependency compiles, then the report) and 71 s after (`deps.loadpaths --no-deps-check` in 0.5 s, no lock, the rest the report's own body); without the lock both took 69 s to 85 s at host load 8. The status body itself is the next cost.
+
+## From a checkout with no local main (`bring-the-base-by-its-mirror-ref`)
+
+MEASURED 2026-11-22 on dev1, RESHER loop: the checkout `~/loops/resher` had no local `main` branch, only `origin/main`. Run 152 task 2.3 (loop branch `501ac85f`) came back "blocked: 1.1, 1.2, 2.2 missing" although `main` held all three. 8 loop branches were 0 commits ahead of the base and stale; a helper fast-forwarded them by hand. Record: the change's task 3.1.
