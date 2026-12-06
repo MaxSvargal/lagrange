@@ -18,9 +18,13 @@
 
 ## 2. Coaching (`coding-loop/FR-2058`)
 
-- [ ] 2.1 After 1.2, write `coding-loop/FR-2058/S1` first in `packages/lagrange_loop/test/lagrange/loop/strategist_coach_test.exs` with Lagrange and RESHER fleet rows each carrying one reviewer finding of the class "whole suite where one package's suite sufficed", and a temp drafts directory; red on the base. Then add the lesson signatures, finding classes and waste classes to the `fleet --here` row, `Strategist.mistakes/1` and the mistake part of `strategist coach` (design D5), moving the open-or-extend step of `Lagrange.Loop.Waste.draft/4` to one function both call. Oracle: one direction per product whose decision is the `mix lagrange.lessons add` line naming the shape, one draft `encode-SHAPE` with the evidence, and on a second pass in the same ISO week no new direction and no second Evidence line. {tokens: 55000}
+- [x] 2.1 After 1.2, write `coding-loop/FR-2058/S1` first in `packages/lagrange_loop/test/lagrange/loop/strategist_coach_test.exs` with Lagrange and RESHER fleet rows each carrying one reviewer finding of the class "whole suite where one package's suite sufficed", and a temp drafts directory; red on the base. Then add the lesson signatures, finding classes and waste classes to the `fleet --here` row, `Strategist.mistakes/1` and the mistake part of `strategist coach` (design D5), moving the open-or-extend step of `Lagrange.Loop.Waste.draft/4` to one function both call. Oracle: one direction per product whose decision is the `mix lagrange.lessons add` line naming the shape, one draft `encode-SHAPE` with the evidence, and on a second pass in the same ISO week no new direction and no second Evidence line. {tokens: 55000}
   Verify: `cd packages/lagrange_loop && MIX_ENV=test nice -n 10 mix test test/lagrange/loop/strategist_coach_test.exs test/lagrange/loop/waste_draft_test.exs --max-cases 2` green.
   Fault-injection plan: count a shape only within one product; S1 must fail with no direction. Extend the draft on every pass; S1 must fail on the Evidence count.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/strategist.ex -- `mistakes/1` counts a shape only within one product (`any count >= 2` in place of the sum)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/strategist_coach_test.exs -- S1 red, no direction sent (1/2 passed)
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/strategist.ex -- the draft's Evidence line written on every pass (`if true`)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/strategist_coach_test.exs -- S1 red, two Evidence lines against one on the second pass (1/2 passed)
 
 ## 3. The skills
 

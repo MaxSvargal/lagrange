@@ -69,6 +69,42 @@ defmodule Lagrange.Loop.StrategistCoachTest do
 
     assert length(Direction.list(roots["lagrange"])) == 1
     assert length(Direction.list(roots["resher"])) == 1
-    assert_received {:mix_shell, :info, ["no shared cause to coach"]}
+    assert_received {:mix_shell, :info, ["no shared cause or repeated mistake to coach"]}
+  end
+
+  @shape "whole-suite-where-one-package-suite-sufficed"
+
+  @tag scenario: "coding-loop/FR-2058/S1"
+  test "coding-loop/FR-2058/S1 a mistake in two products", %{dir: dir} do
+    roots = Map.new(~w(lagrange resher), &{&1, repo!(Path.join(dir, &1), %{})})
+    root = repo!(dir, %{}, config: "[fleet: [file: #{inspect(fleet_file(dir))}]]")
+
+    for {_product, path} <- roots,
+        do:
+          :ok = Gatehouse.Events.append(path, "review_finding", %{"class" => @shape}, test: false)
+
+    LagrangeTestKit.Shell.capture()
+    coach(root, roots, dir)
+
+    for product <- ~w(lagrange resher) do
+      assert [direction] = Direction.list(roots[product])
+      assert direction.data["decision"] =~ "mix lagrange.lessons add #{@shape}"
+      assert direction.data["tool"] == "strategist"
+    end
+
+    design = Path.join([root, "openspec/changes", "encode-" <> @shape, "design.md"])
+    assert File.read!(design) =~ "## Evidence"
+
+    evidence = fn ->
+      design |> File.read!() |> String.split("\n") |> Enum.count(&(&1 =~ @shape))
+    end
+
+    before = evidence.()
+
+    coach(root, roots, dir)
+
+    assert length(Direction.list(roots["lagrange"])) == 1
+    assert length(Direction.list(roots["resher"])) == 1
+    assert evidence.() == before
   end
 end

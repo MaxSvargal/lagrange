@@ -94,6 +94,7 @@ defmodule Lagrange.Loop.Fleet do
             rows -> Enum.take(rows, -10)
           end
         end),
+      "mistakes" => source(fn -> mistakes(root) end),
       "weekly" =>
         source(fn ->
           List.last(Gatehouse.Events.read(root, kind: "metrics_week")) ||
@@ -236,6 +237,24 @@ defmodule Lagrange.Loop.Fleet do
   defp cause(%{kind: "alert", data: data}), do: data["cause"] || data["key"]
   defp cause(%{key: "host_idle:" <> _, data: %{"shape" => shape}}), do: "host_idle:#{shape}"
   defp cause(_item), do: nil
+
+  defp mistakes(root) do
+    lessons = for r <- Gatehouse.Lessons.read(Gatehouse.Lessons.ledger(root)), do: r.signature
+
+    findings =
+      for %{"data" => %{"class" => class}} <- Gatehouse.Events.read(root, kind: "review_finding"),
+          do: class
+
+    waste =
+      for data <- events(Repository.name(root), "waste"),
+          class <- Map.keys(data["classes"] || %{}),
+          do: class
+
+    (lessons ++ findings ++ waste)
+    |> Enum.frequencies()
+    |> Enum.map(fn {shape, count} -> %{"shape" => shape, "count" => count} end)
+    |> Enum.sort_by(& &1["shape"])
+  end
 
   defp last(root, kind) do
     case events(root, kind) do

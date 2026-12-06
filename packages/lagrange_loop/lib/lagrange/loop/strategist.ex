@@ -6,13 +6,13 @@ defmodule Lagrange.Loop.Strategist do
   alert item, and a product whose newest ledger entry is older than one
   window. `wait/3` polls `fleet` until one shows or its time passes;
   `record/5` writes the pass's one `strategy_pass` ledger entry; `coach/3`
-  sends one direction per cause two products hold (design D4).
+  sends one direction per cause two products hold (design D4) and per mistake shape seen twice (design D5, `coding-loop/FR-2058`).
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Fleet, Orchestrator}
+  alias Lagrange.Loop.{Fleet, Orchestrator, Waste}
   alias Lagrange.Loop.Steward.Repository
   alias Lagrange.Loop.Store.Event
 
@@ -180,6 +180,28 @@ defmodule Lagrange.Loop.Strategist do
   end
 
   @doc """
+  The mistake shapes of `rows` seen twice, in one product or across two:
+  each a map of `"shape"` and `"products"`, the products holding it.
+  """
+  @spec mistakes([map()]) :: [map()]
+  def mistakes(rows) do
+    held =
+      for row <- rows,
+          not Map.has_key?(row, "error"),
+          %{"shape" => shape, "count" => count} <- List.wrap(row["mistakes"]),
+          do: {shape, row["product"], count}
+
+    for {shape, entries} <- Enum.group_by(held, &elem(&1, 0)),
+        Enum.sum_by(entries, &elem(&1, 2)) >= 2 do
+      %{
+        "shape" => shape,
+        "products" => entries |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort()
+      }
+    end
+    |> Enum.sort_by(& &1["shape"])
+  end
+
+  @doc """
   Sends each orchestrator holding a shared cause of `operator`'s products
   one direction naming its owner, signed `--tool strategist`, and records
   a `coach` event per cause and product so a later pass sends none.
@@ -188,33 +210,90 @@ defmodule Lagrange.Loop.Strategist do
   """
   @spec coach(Path.t(), String.t(), keyword()) :: {:ok, [map()]} | {:error, String.t()}
   def coach(root, operator, opts \\ []) do
-    sender = opts[:sender] || (&send_remote(root, &1, &2))
     repo = Repository.name(root)
+    now = opts[:now] || DateTime.utc_now()
 
     with {:ok, rows} <- Fleet.rows(root, operator: operator, runner: opts[:runner]) do
-      coached = for e <- coach_events(repo), into: MapSet.new(), do: {e.change, e.data["product"]}
-      by_product = Map.new(rows, &{&1["product"], &1})
+      ctx = %{
+        sender: opts[:sender] || (&send_remote(root, &1, &2)),
+        repo: repo,
+        operator: operator,
+        by_product: Map.new(rows, &{&1["product"], &1}),
+        coached:
+          for(
+            e <- coach_events(repo),
+            into: MapSet.new(),
+            do: {e.change, e.data["product"], e.data["week"]}
+          ),
+        week: Waste.iso_week(now),
+        now: now,
+        drafts: Path.join(root, "openspec/changes")
+      }
 
-      {:ok,
-       for s <- shared(rows),
-           product <- s["products"],
-           not MapSet.member?(coached, {"cause:" <> s["cause"], product}),
-           sent?(sender.(by_product[product], direction(s, operator))) do
-         Ash.create!(
-           Event,
-           %{
-             repo_root: repo,
-             change: "cause:" <> s["cause"],
-             kind: "coach",
-             data: %{"product" => product, "owner" => s["owner"]}
-           },
-           action: :record
-         )
-
-         %{"cause" => s["cause"], "product" => product, "owner" => s["owner"]}
-       end}
+      {:ok, coach_causes(shared(rows), ctx) ++ coach_mistakes(mistakes(rows), ctx)}
     end
   end
+
+  defp coach_causes(causes, ctx) do
+    for s <- causes,
+        product <- s["products"],
+        not MapSet.member?(ctx.coached, {"cause:" <> s["cause"], product, nil}),
+        sent?(ctx.sender.(ctx.by_product[product], direction(s, ctx.operator))) do
+      record!(ctx, "cause:" <> s["cause"], %{"product" => product, "owner" => s["owner"]})
+      %{"cause" => s["cause"], "product" => product, "owner" => s["owner"]}
+    end
+  end
+
+  defp coach_mistakes(shapes, ctx) do
+    for m <- shapes, sent = coach_shape(m, ctx), sent != [], entry <- sent, do: entry
+  end
+
+  defp coach_shape(%{"shape" => shape, "products" => products}, ctx) do
+    sent =
+      for product <- products,
+          not MapSet.member?(ctx.coached, {"shape:" <> shape, product, ctx.week}),
+          sent?(
+            ctx.sender.(ctx.by_product[product], lesson_direction(shape, products, ctx.operator))
+          ) do
+        record!(ctx, "shape:" <> shape, %{"product" => product, "week" => ctx.week})
+        %{"cause" => "shape:" <> shape, "product" => product, "owner" => nil}
+      end
+
+    if sent != [] do
+      line =
+        "- #{ctx.week}: `#{shape}` seen in #{Enum.join(products, ", ")} (strategist coach).\n"
+
+      why = "The strategist saw the mistake `#{shape}` twice in #{Enum.join(products, ", ")}.\n"
+
+      Waste.open_or_extend(
+        Path.join(ctx.drafts, "encode-" <> shape),
+        line,
+        ctx.now,
+        why,
+        "the strategist's coach pass (`coding-loop/FR-2058`)"
+      )
+    end
+
+    sent
+  end
+
+  defp record!(ctx, change, data),
+    do:
+      Ash.create!(Event, %{repo_root: ctx.repo, change: change, kind: "coach", data: data},
+        action: :record
+      )
+
+  defp lesson_direction(shape, products, operator),
+    do: %{
+      decision: "mix lagrange.lessons add #{shape} --source review --cost 10",
+      reason: "#{shape} showed twice in #{Enum.join(products, ", ")}",
+      done: "the lesson row of #{shape} is in openspec/lessons.tsv",
+      evidence: "the lesson row of #{shape}",
+      metric: "lesson_repeats",
+      source: "shape:" <> shape,
+      tool: "strategist",
+      operator: operator
+    }
 
   defp direction(s, operator),
     do: %{

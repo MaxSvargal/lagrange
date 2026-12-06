@@ -1773,11 +1773,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
     case Lagrange.Loop.Strategist.coach(cwd(), operator, coach_opts) do
       {:ok, []} ->
-        Mix.shell().info("no shared cause to coach")
+        Mix.shell().info("no shared cause or repeated mistake to coach")
 
       {:ok, sent} ->
-        for s <- sent,
-            do: Mix.shell().info("coached #{s["product"]}: #{s["cause"]} owned by #{s["owner"]}")
+        for s <- sent do
+          owned = if s["owner"], do: " owned by #{s["owner"]}", else: ""
+          Mix.shell().info("coached #{s["product"]}: #{s["cause"]}#{owned}")
+        end
 
       {:error, reason} ->
         Mix.raise("strategist coach: " <> reason)
