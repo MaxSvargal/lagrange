@@ -11,6 +11,10 @@
   Verify: `mix test packages/lagrange_host/test/loop_host_pass_links_test.exs` green, and the FR-263 describe with `--include local_play`.
   Fault-injection: leave the shared directory's setting-named entries unlinked; use a fixed `gatehouse-test` prefix; skip the merge.
   Caught-by: S4 and S5 (unlinked); S4 (prefix); S4 and S5 (merge), each red on 2026-12-05. The FR-263 and FR-545 converge tests: 47 passed.
+- [x] 2.2 Name the stores from the basename of `tests: [store:]` as `Gatehouse.Tests.Store` does, so a `~/` or absolute store links, and fail with `ln`'s reason when a link cannot be made. Tests `deployment/FR-263/S4` in `packages/lagrange_host/test/loop_host_pass_links_test.exs`. {tokens: 20000}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_pass_links_test.exs` green.
+  Fault-injection: take the whole string before `-passes` as the prefix; hide `ln`'s error behind "kept changing".
+  Caught-by: S4 home path and absolute path (prefix, red with "kept changing; not linked" on 2026-12-06); S4 "fails with ln's reason" (error).
 
 ## 3. Gates
 
