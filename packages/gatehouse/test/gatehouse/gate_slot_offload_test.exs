@@ -178,6 +178,31 @@ defmodule Gatehouse.GateSlotOffloadTest do
     end
   end
 
+  describe "testing/FR-1398/S2" do
+    @describetag scenario: "testing/FR-1398/S2"
+
+    test "a seat that prints its seat line and then nothing is ended at the quiet bound",
+         %{tmp_dir: dir} do
+      lane = seat_lane(dir, false)
+      File.write!(Path.join(lane.lane, ".gatehouse.exs"), "[heavy_run: [hang_minutes: 0.025]]\n")
+      pidfile = Path.join(dir, "ssh.pid")
+
+      File.write!(Path.join(lane.bin, "ssh"), """
+      #!/bin/sh
+      cat > /dev/null
+      echo "lane-gate: seat 1 of app runs tree abc in lagrange-runs.slice"
+      sleep 600 &
+      echo $! > #{pidfile}
+      wait
+      """)
+
+      {micros, out} = :timer.tc(fn -> offload(lane) end)
+
+      assert out =~ "hung: printed nothing", out
+      assert micros < 30_000_000
+    end
+  end
+
   describe "coding-loop/FR-770/S2" do
     @describetag scenario: "coding-loop/FR-770/S2"
 

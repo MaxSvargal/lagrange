@@ -471,7 +471,8 @@ defmodule Gatehouse.Gates.Overload do
   defp join(nil, text), do: text
   defp join(message, text), do: message <> "\n" <> text
 
-  defp pick(root, deadline, refused) do
+  defp pick(root, deadline, refused, beat \\ nil) do
+    beat = beat || %{started: now_ms(), last: now_ms()}
     readings = Enum.reject(readings(root), fn {seat, _} -> seat in refused end)
     under = for {seat, %{load: l, ceiling: c} = r} <- readings, is_number(l), l < c, do: {seat, r}
 
@@ -487,9 +488,42 @@ defmodule Gatehouse.Gates.Overload do
 
       true ->
         Process.sleep(min(@poll_ms, deadline - System.monotonic_time(:millisecond)))
-        pick(root, deadline, refused)
+        pick(root, deadline, refused, seat_beat(beat))
     end
   end
+
+  defp rerun_beat(name, {started, active, beat}, now, {interval, sink}) do
+    printed = :atomics.get(beat, 1)
+    output = :atomics.get(active, 1)
+
+    if now - max(printed, output) >= interval do
+      sink.(
+        Gatehouse.Heartbeat.line("overload", now - started, [
+          {"#{name} rerun", now - started, now - output}
+        ])
+      )
+
+      :atomics.put(beat, 1, now)
+    end
+  end
+
+  defp seat_beat(beat) do
+    now = now_ms()
+
+    if now - beat.last >= Gatehouse.Heartbeat.interval_ms([]) do
+      Mix.shell().info(
+        Gatehouse.Heartbeat.line("overload", now - beat.started, [
+          {"a seat under its ceiling", now - beat.started, nil}
+        ])
+      )
+
+      %{beat | last: now}
+    else
+      beat
+    end
+  end
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
 
   defp readings(root) do
     local = {:local, %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}}
@@ -529,8 +563,13 @@ defmodule Gatehouse.Gates.Overload do
   def local({name, files}, root, opts \\ []) do
     quiet = opts[:quiet_ms] || @quiet_ms
     Mix.shell().info("==> #{name}: rerun starts in #{root}")
+    started = System.monotonic_time(:millisecond)
+    interval = Gatehouse.Heartbeat.interval_ms(opts)
+    sink = Keyword.get(opts, :heartbeat, fn line -> Mix.shell().info(line) end)
     active = :atomics.new(1, [])
-    :atomics.put(active, 1, System.monotonic_time(:millisecond))
+    :atomics.put(active, 1, started)
+    beat = :atomics.new(1, [])
+    :atomics.put(beat, 1, started)
 
     child =
       Gatehouse.Child.open(opts[:mix] || "mix", ["gatehouse.step", name | selection(files)],
@@ -540,7 +579,10 @@ defmodule Gatehouse.Gates.Overload do
         hang_ms: opts[:hang_ms],
         env: [{"GATEHOUSE_PHASE_LOG", "1"} | Gatehouse.Config.child_env()],
         on_tick: fn ->
-          if System.monotonic_time(:millisecond) - :atomics.get(active, 1) >= quiet,
+          now = System.monotonic_time(:millisecond)
+          rerun_beat(name, {started, active, beat}, now, {interval, sink})
+
+          if now - :atomics.get(active, 1) >= quiet,
             do: {:stop, :wait_notes},
             else: :ok
         end
