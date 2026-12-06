@@ -27,6 +27,8 @@ defmodule Lagrange.Loop.Config do
     red harness (`coding-loop/FR-1590`); and `output_minutes:`, the window
     of the no-output item (`coding-loop/FR-578`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
+    `archive_gate:`, the commands that judge an archive run's archived tree
+    (`coding-loop/FR-269`);
     `finish: [merged:]`, run on the finish's rebased head before its landing gate,
     their changes committed (`coding-loop/FR-1543`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
@@ -97,6 +99,7 @@ defmodule Lagrange.Loop.Config do
     gate: "precommit",
     task_gate: :sync,
     finish_gate: "prepush",
+    archive_gate: ["openspec validate --strict", "mix gatehouse.openspec.check"],
     repairs: 2,
     forbidden_env: [],
     tools: [],
@@ -274,6 +277,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
     |> Keyword.update!(:fleet, &fleet!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:archive_gate, &archive_gate!/1)
     |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
@@ -416,6 +420,16 @@ defmodule Lagrange.Loop.Config do
         raise(
           ArgumentError,
           "loop: [archive: #{inspect(commands)}] is not a list of commands"
+        )
+  end
+
+  defp archive_gate!(commands) do
+    if is_list(commands) and Enum.all?(commands, &is_binary/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [archive_gate: #{inspect(commands)}] is not a list of commands"
         )
   end
 
