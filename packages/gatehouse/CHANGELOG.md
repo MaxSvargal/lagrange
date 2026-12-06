@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An umbrella's `compile` step runs as a child process too, since Mix runs its `compile.all` once per child, and the gate's VM then loads the build's `ebin` paths (`testing/FR-1400`). A cold compile no longer loses its relative paths when a parallel step lands.
 - `Gatehouse.Child` runs a gate's child commands (`testing/FR-1397`): under `priv/heavy_guard.pl`, which relays the child's output and ends its process group when it exits, so a process the child left running no longer holds the caller. A child that printed nothing and used no CPU for `heavy_run: [hang_minutes:]` ends with exit 124 and `hung: printed nothing and used no CPU for N minutes: COMMAND in DIR`. The queue runner, the mutation runner, the overload rerun's local seat and the remote seat streams run through it (`testing/FR-1398`); the precommit offload's stream ends after 30 quiet minutes.
 - A gate that printed nothing for 60 s while it waits on steps, on a seat or on an overload rerun prints a heartbeat naming what it waits on (`testing/FR-1399`, `Gatehouse.Heartbeat`, `:heartbeat_ms`); the precommit offload's stream ends at `heavy_run: [hang_minutes:]`; a Mix task Mix runs per umbrella child runs as a child process, and a step that leaves the VM's working directory moved is failed, the directory put back (`testing/FR-1400`). The guard says nothing about a missing seccomp filter off Linux.
 - A step blocked by a green overload rerun and by a step that stays red stays blocked by the red one only (`testing/FR-1401`).

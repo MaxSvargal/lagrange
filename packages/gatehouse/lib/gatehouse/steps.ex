@@ -14,6 +14,7 @@ defmodule Gatehouse.Steps do
   alias Gatehouse.Step
 
   @compile_step "compile"
+  @runs %{"compile" => ["compile.all"]}
   @tier_ceiling "openspec/internal-framework-references.ceiling"
   @connection_ceiling "connection.ceiling"
 
@@ -564,19 +565,25 @@ defmodule Gatehouse.Steps do
   @spec task(String.t(), [String.t()]) :: (list() -> term())
   def task(name, args \\ []) do
     fn argv ->
-      if recursive?(name, Mix.Project.config()),
-        do: subprocess(name, args ++ argv),
-        else: Mix.Task.rerun(name, args ++ argv)
+      if recursive?(name, Mix.Project.config()) do
+        subprocess(name, args ++ argv)
+        Code.prepend_paths(Path.wildcard(Path.join(Mix.Project.build_path(), "lib/*/ebin")))
+      else
+        Mix.Task.rerun(name, args ++ argv)
+      end
     end
   end
 
   @doc false
   @spec recursive?(String.t(), keyword()) :: boolean()
   def recursive?(name, config) do
-    config[:apps_path] != nil and
-      case Mix.Task.get(name) do
-        nil -> false
-        module -> Mix.Task.recursive(module)
-      end
+    config[:apps_path] != nil and Enum.any?([name | Map.get(@runs, name, [])], &recursive_task?/1)
+  end
+
+  defp recursive_task?(name) do
+    case Mix.Task.get(name) do
+      nil -> false
+      module -> Mix.Task.recursive(module)
+    end
   end
 end
