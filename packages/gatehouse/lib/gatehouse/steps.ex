@@ -67,7 +67,7 @@ defmodule Gatehouse.Steps do
       name: "quarantine",
       checks: "quarantine tags are owned and dated; the cap is reported",
       command: "gatehouse.quarantine --check",
-      run: task("gatehouse.quarantine", ["--check"]),
+      run: task("gatehouse.quarantine", ["--check", "--gate", "precommit"]),
       fix: {:edit, "fix the test above, drop its tag"}
     }
   end

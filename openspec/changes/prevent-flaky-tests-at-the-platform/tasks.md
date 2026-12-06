@@ -51,7 +51,7 @@
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S2 a partial retry records the tests that passed"
   Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- dropped the call that records unattributed workers
   Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S4 an unattributed job is recorded against its worker"
-- [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
+- [x] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
   - It rewrites the file without rows older than 14 days.
   - It counts rows for the current blob, leaving out runs with three or more retry passes, which it reports as bursts.
   - It applies the same budget to workers with `unattributed` rows.
@@ -59,6 +59,11 @@
   - `GATEHOUSE_FLAKE_BUDGET=off` turns failures into reports.
 
   Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S6` against a fixture repo and ledger.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- failed every over-budget entry in prepush without the touched check
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S2 an unrelated push only reports"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- counted a burst run's passes towards each test
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S5 a lane-wide burst charges no test"
+  Result: the generic `Steps` quarantine step passes `--gate precommit`; Lagrange's `prepush` list swaps in `--gate prepush` (`ops/lib/gates.ex`), and the step's cache key now holds the ledger stamp, head and dirty files.
 - [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
   - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
   - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
