@@ -5,7 +5,10 @@
 
 ## 2. Check the archived tree
 
-- [ ] 2.1 After 1.1, write `verification/FR-1073/S4` and `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs`; S4 red on the base, which exits 0. Then add the throwaway archive and the two checks of design D1 to `Gatehouse.OpenSpec.ArchiveReady.reasons/3`. Verify S1 to S5 and that `git status` of the fixture is unchanged after each. Oracle: comparing against an empty finding set instead of the current tree's fails S5; skipping the scenario-link check passes S4's change. Record the added time of one run on this repository in `docs/measurements/2026.md`.
+- [x] 2.1 After 1.1, write `verification/FR-1073/S4` and `S5` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs`; S4 red on the base, which exits 0. Then add the throwaway archive and the two checks of design D1 to `Gatehouse.OpenSpec.ArchiveReady.reasons/3`. Verify S1 to S5 and that `git status` of the fixture is unchanged after each. Oracle: comparing against an empty finding set instead of the current tree's fails S5; skipping the scenario-link check passes S4's change. Record the added time of one run on this repository in `docs/measurements/2026.md`.
+  Verify: `archive_ready_test.exs` 11 passed (S1 to S5); the fixture tree is unchanged after each run.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/archive_ready.ex -- `reasons/3` never calls `after_archive/3` (`if false and reasons == []`)
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/archive_ready_test.exs -- "verification/FR-1073/S4 a scenario named only in a test title holds the archive"
 
 ## 3. Gates
 
