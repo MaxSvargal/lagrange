@@ -22,6 +22,10 @@
 - [ ] 2.4 Write `coding-loop/FR-1962/S3` first in `packages/lagrange_loop/test/lagrange/loop/product_build_test.exs`; it is red on the base, which holds a transport failure until the tree moves and logs no held tick. Then let `Lagrange.Loop.ProductBuild` hold a build that failed without a compiler error for `build_retry` seconds and build again, logging each held tick. {after: 2.2} {tokens: 15000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/product_build_test.exs` green.
   Fault-injection plan: (a) class every failure as a compiler error: S3 never builds again; (b) retry a compiler error too: the S2 log test builds twice.
+- [x] 2.5 Write `coding-loop/FR-2105/S1` first in `packages/lagrange_loop/test/lagrange/loop/item_decision_test.exs`, a table of asks nil, "", " ", "\n" and "  \t\n"; it is red on the base, where parking a blank ask raises `attribute reason is required` from the inbox's raised item. Then read every shown or stored ask through `Lagrange.Loop.Store.TaskRun.asked/1` in `Lagrange.Loop.Decide`, `Lagrange.Loop.Inbox`, `Lagrange.Loop.Delivery`, `Lagrange.Loop.MachineParks` and `Lagrange.Loop.Watch`. {after: 2.2} {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/item_decision_test.exs` green, 7 of 7.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/store/task_run.ex:171 -- reverted `asked/1` and its callers to the base's `run.ask || ""` reads: parking the nil row raised `attribute reason is required` from `Item.open`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/item_decision_test.exs:142 -- a run that waits with a blank ask is answered and named, 6 of 7
 
 ## 3. Gates and host
 
