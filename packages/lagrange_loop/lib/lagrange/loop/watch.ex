@@ -187,7 +187,8 @@ defmodule Lagrange.Loop.Watch do
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     %{clock: clock, times: times} = at
-    {rows, stacked} = stacked(root, read(view, settings))
+    roadmap = Roadmap.build(view, settings)
+    {rows, stacked} = stacked(root, read(view, settings, roadmap))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     Crashes.settle(root)
@@ -469,7 +470,7 @@ defmodule Lagrange.Loop.Watch do
 
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
-    Lagrange.Loop.Health.chains(root, view, settings, config)
+    Lagrange.Loop.Health.chains(root, view, settings, config, roadmap)
 
     Lagrange.Loop.Runway.tick(root, rows, config, %{
       lanes: limit,
@@ -1353,9 +1354,9 @@ defmodule Lagrange.Loop.Watch do
   defp staging({:failed, %{step: step}}), do: ", staging failed at #{step} and is held"
 
   @doc "The changes on the base under `view`, as rows of the start rule."
-  @spec read(Path.t(), keyword()) :: [row()]
-  def read(view, settings) do
-    roadmap = Roadmap.build(view, settings)
+  @spec read(Path.t(), keyword(), map() | nil) :: [row()]
+  def read(view, settings, roadmap \\ nil) do
+    roadmap = roadmap || Roadmap.build(view, settings)
     tree = Tree.load(view, settings)
     by_id = Map.new(tree.changes, &{&1.id, &1})
     claims = Locks.claims(view, for(row <- roadmap.changes, by_id[row.id], do: row.id))

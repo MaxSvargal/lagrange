@@ -235,9 +235,9 @@ defmodule Lagrange.Loop.Health do
   the first tick with both at or under (`coding-loop/FR-493`). The reason,
   or `nil`.
   """
-  @spec chains(Path.t(), Path.t(), keyword() | nil, keyword()) :: String.t() | nil
-  def chains(root, view, settings, config) do
-    figures = Status.chains(view, settings)
+  @spec chains(Path.t(), Path.t(), keyword() | nil, keyword(), map() | nil) :: String.t() | nil
+  def chains(root, view, settings, config, roadmap \\ nil) do
+    figures = Status.chains(view, settings, roadmap)
 
     case Status.over_ceilings(figures) do
       [] ->
