@@ -590,6 +590,11 @@ defmodule Lagrange.Loop.StagingTest do
           ", on_wait: \"touch #{marker}\""
         )
 
+      due = DateTime.utc_now() |> DateTime.add(13 * 3600) |> DateTime.to_iso8601()
+
+      {:ok, _} =
+        Lagrange.Loop.PlanItems.add(root, "next-window", base: "main", due: due, bridge: "step")
+
       h = head(root)
       landed!(root, h)
       green!(root, h)

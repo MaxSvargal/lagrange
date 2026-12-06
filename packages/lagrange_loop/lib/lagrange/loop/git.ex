@@ -166,22 +166,31 @@ defmodule Lagrange.Loop.Git do
     fetch? = Keyword.get(opts, :fetch, true)
     remotes = remotes(dir)
 
-    tried =
+    named? =
       case String.split(base, "/", parts: 2) do
-        [remote, _] -> if remote in remotes, do: [base], else: candidates(base)
-        _ -> candidates(base)
+        [remote, _] -> remote in remotes or remote in @mirrors
+        _ -> false
       end
+
+    tried = if named?, do: [base], else: candidates(base)
 
     found =
       Enum.find(tried, fn ref ->
         remote = ref |> String.split("/", parts: 2) |> hd()
-        mirror? = remote in @mirrors or remote in remotes
 
-        if mirror? and remote not in remotes do
-          false
-        else
-          if fetch?, do: fetch_base(dir, ref)
-          commit(dir, ref) != nil
+        cond do
+          remote in remotes ->
+            if fetch?, do: fetch_base(dir, ref)
+            commit(dir, ref) != nil
+
+          named? ->
+            commit(dir, ref) != nil
+
+          remote in @mirrors ->
+            false
+
+          true ->
+            commit(dir, ref) != nil
         end
       end)
 
