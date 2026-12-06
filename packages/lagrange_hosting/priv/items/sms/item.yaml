@@ -1,0 +1,8 @@
+kind: integration
+name: SMS
+summary: >
+  Lets the application send text messages through the owner's SMS provider.
+  Until one is connected, each text is recorded and not sent.
+base: app
+runtime: true
+requires: [owner_area]
