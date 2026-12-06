@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The `task_ledger` step declares `load: :steady` (`testing/FR-1378`): a red ledger fails at once instead of waiting for a seat under its load ceiling.
 - The shipped `lagrange-orchestrator` skill runs `mix gatehouse.heavy room --running N` before each local spawn or local loop, spawns none while it exits 75, asks again when an agent hands back or after ten minutes, and never stops, pauses or renices a running agent for load (`coding-loop/FR-619`).
 - `Gatehouse.OpenSpec.ContractComparator` judges an amended contract's
   top-level key and contract test file as `:additive` or `{:narrower, reason}`

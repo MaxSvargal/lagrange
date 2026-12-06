@@ -46,6 +46,7 @@ defmodule Gatehouse.Steps do
       checks: "no unused entry in mix.lock",
       command: "deps.unlock --check-unused",
       run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
+      load: :steady,
       fix: {:run, "mix deps.unlock --unused"}
     }
   end
@@ -123,6 +124,7 @@ defmodule Gatehouse.Steps do
       checks: "`deps` is this checkout's own and matches its `mix.lock` (`testing/FR-1024`)",
       command: "Gatehouse.DepsOwn.main/1",
       run: fn _argv -> Gatehouse.DepsOwn.main(Gatehouse.Config.root()) end,
+      load: :steady,
       tree: "reads `deps`, which no tracked file names",
       inputs: fn -> nil end,
       fix: {:command, "the command each finding above names"}
@@ -365,6 +367,7 @@ defmodule Gatehouse.Steps do
       checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
       command: "Gatehouse.Readonly.run/1",
       run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
+      load: :steady,
       actor: true,
       guards: :security,
       fix:
@@ -408,6 +411,7 @@ defmodule Gatehouse.Steps do
       command: "Gatehouse.AliasCheck.run/1",
       paths: ["mix.exs"],
       run: fn _argv -> Gatehouse.AliasCheck.run(Mix.Project.config()) end,
+      load: :steady,
       after: [],
       fix: {:edit, "the alias above in mix.exs: end its list with `gatehouse.passed.record GATE`"}
     }
@@ -480,6 +484,7 @@ defmodule Gatehouse.Steps do
         "a tracked file that starts with `#!` is committed at mode 100755 (`testing/FR-1237`)",
       command: "Gatehouse.ShebangMode.run/1",
       run: fn _argv -> Gatehouse.ShebangMode.run(Gatehouse.Config.root()) end,
+      load: :steady,
       after: [],
       fix: {:edit, "each file above: run the `git update-index --chmod=+x` command it names"}
     }

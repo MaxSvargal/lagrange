@@ -785,6 +785,7 @@ defmodule Ops.Gates do
         "tree_guards",
         "the ops guards that scan every package tree pass for this tree (`testing/FR-1119`)",
         run: fn _argv -> Runs.tree_guards() end,
+        load: :steady,
         paths: [
           "packages/*/{lib,test_kit,dev,test}/**",
           "ops/{lib,test}/**",

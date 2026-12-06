@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deps_own`, `readonly`, `alias_check`, `shebang_mode` and `deps.unlock` declare `load: :steady` (`testing/FR-1378`): their result does not depend on the machine's load, so a red fails at once instead of waiting up to `GATEHOUSE_OVERLOAD_WAIT_MS` for a seat under its ceiling. On a host whose load stays over the ceiling that wait was ten minutes per red precommit and never ended in a rerun.
 - `Gatehouse.ProjectKey` takes `dep_filter:`, a predicate keeping only the dependency files a step's key reads (`testing/FR-1125`). Lagrange's `gettext` step keys each package on its own files and on the files of its dependencies that name gettext, so a change elsewhere in the kernel no longer re-extracts every catalogue.
 - A source scan reads files and checks that they exist around the node's file server (`:raw`), and `Gatehouse.SourceCache.fetch/5` finds a file's git object id by one table row instead of the root and a copy of the whole listing (`Gatehouse.SourceCache.objects/2`, `verification/FR-1308`). The rules no longer wait in one queue: `source_rules` on Lagrange's own tree drops from about 100 s to 10 s warm.
 - An umbrella's `compile` step runs as a child process too, since Mix runs its `compile.all` once per child, and the gate's VM then loads the build's `ebin` paths (`testing/FR-1400`). A cold compile no longer loses its relative paths when a parallel step lands.
