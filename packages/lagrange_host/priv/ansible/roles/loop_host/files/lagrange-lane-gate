@@ -185,6 +185,20 @@ die() {
   exit 2
 }
 
+# The packages of DIR's mix.lock whose fetched copy in DIR/deps is not the locked one, one name per line: a Hex package
+# whose hex_metadata.config names another version, a git dependency checked out at another commit, a missing one
+# (deployment/FR-1619).
+deps_differ() {
+  sed -nE 's/^ *"([^"]+)": \{:hex, :[^,]+, "([^"]+)".*/hex \1 \2/p; s/^ *"([^"]+)": \{:git, "[^"]*", "([0-9a-f]+)".*/git \1 \2/p' \
+    "$1/mix.lock" 2>/dev/null | while read -r kind name want; do
+    if [ "$kind" = hex ]; then
+      grep -qF "<<\"version\">>,<<\"$want\">>" "$1/deps/$name/hex_metadata.config" 2>/dev/null || printf '%s\n' "$name"
+    else
+      [ "$(git -C "$1/deps/$name" rev-parse HEAD 2>/dev/null || true)" = "$want" ] || printf '%s\n' "$name"
+    fi
+  done
+}
+
 # The step a red run's log shows and its first lines, as one line "lane-gate: red step STEP: LINES" (deployment/FR-1626):
 # a gatehouse "red: STEP failed after" line and its "STEP failed:" block, a refusal before the first step, failed test
 # lanes and their first failing test, or the rows above a product step's "violations: N". Prints nothing otherwise.
@@ -531,7 +545,7 @@ if [ "$gate" = heavy ]; then
       lock_now="$(git hash-object mix.lock 2>/dev/null || true)"
       if [ "$lock_now" != "$lock_was" ]; then
         rm -f deps/.lock-hash
-        if timeout 10 "$LANE_GATE_AS" -e -s mix deps.get > /dev/null 2>&1 && [ -d deps ]; then
+        if timeout 10 "$LANE_GATE_AS" -e -s mix deps.get > /dev/null 2>&1 && [ -d deps ] && [ -z "$(deps_differ .)" ]; then
           printf '%s\n' "$lock_now" > deps/.lock-hash 2>/dev/null || true
         fi
       fi
@@ -2063,7 +2077,9 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s; /tmp
 # the host installs it, so a hex.pm that does not answer falls back to the host's Hex cache (deployment/FR-432). A failed
 # fetch is the seat's environment, exit 75 before any gate step.
 lock_hash="$(git -C "$clone" hash-object mix.lock 2>/dev/null || true)"
-if [ -n "$lock_hash" ] && [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.lock-hash" || true)" != "$lock_hash" ]; then
+if [ -n "$lock_hash" ] && { [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.lock-hash" || true)" != "$lock_hash" ] ||
+  [ -n "$(deps_differ "$clone")" ]; }; then
+  rm -f "$clone/deps/.lock-hash"
   set +e
   fetched="$(
     cd "$clone" || exit 1
@@ -2075,6 +2091,13 @@ if [ -n "$lock_hash" ] && [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.loc
   if [ "$fetch_code" -ne 0 ]; then
     last_line="$(printf '%s\n' "$fetched" | grep -v '^[[:space:]]*$' | tail -n 1 || true)"
     endline="lane-gate: seat $seat of $repo is not ready: ${last_line:-deps.get exited $fetch_code}"
+    printf '%s\n' "$endline"
+    reason="its seat is not ready"
+    exit 75
+  fi
+  differ="$(deps_differ "$clone" | paste -sd, - | sed 's/,/, /g')"
+  if [ -n "$differ" ]; then
+    endline="lane-gate: seat $seat of $repo is not ready: deps differ from mix.lock: $differ"
     printf '%s\n' "$endline"
     reason="its seat is not ready"
     exit 75
