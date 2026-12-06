@@ -8,6 +8,7 @@ defmodule Lagrange.Loop.Commands do
   @moduledoc tier: :internal
 
   @types [
+    auto: :boolean,
     force: :boolean,
     started: :string,
     drafted: :string,
@@ -464,11 +465,13 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "claim",
-      takes: [:branch],
+      takes: [:branch, :auto],
       usage: [
         {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
         {"claim --branch NAME CHANGE",
-         "keeps the loop off CHANGE for branch NAME, from any checkout"}
+         "keeps the loop off CHANGE for branch NAME, from any checkout"},
+        {"claim --auto --branch NAME CHANGE",
+         "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
     },
     %{

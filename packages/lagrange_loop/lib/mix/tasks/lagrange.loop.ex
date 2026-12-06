@@ -429,7 +429,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with_repo(fn -> steward(opts) end)
 
       ["claim", change] ->
-        claim(change, opts[:branch])
+        claim(change, opts[:branch], opts[:auto] == true)
 
       ["release", change] ->
         release(change, opts[:force] == true, opts[:branch])
@@ -2092,7 +2092,19 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp claim(change, name) do
+  defp claim(change, name, true) do
+    root = cwd()
+    branch = name!(root, name) || branch!(root)
+
+    case Lagrange.Loop.ClaimAuto.run(root, change, branch) do
+      :taken -> Mix.shell().info("#{change} is claimed by #{branch}")
+      :refreshed -> Mix.shell().info("#{change} claim refreshed for #{branch}")
+      :conflict -> Mix.shell().info("#{change} is held by another; not taken")
+      :error -> Mix.shell().info("no claim taken: remote did not answer")
+    end
+  end
+
+  defp claim(change, name, false) do
     root = cwd()
     branch = name!(root, name) || branch!(root)
 
