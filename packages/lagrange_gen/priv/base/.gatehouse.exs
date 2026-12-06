@@ -25,6 +25,7 @@
       :"test.affected"
     ]
   ],
+  githooks: [claim: "mix lagrange.loop claim --auto"],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
   readonly: ["openspec/lessons.tsv"],
   sobelow: [projects: "."],
