@@ -376,6 +376,14 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.HostFaults.watch(root)
     running = holding(live) + length(started) + length(planned)
 
+    Lagrange.Loop.Vitals.watch(root, config, %{
+      now: crash.now,
+      limit: limit,
+      running: running,
+      decision: decision,
+      seams: opts[:vitals] || []
+    })
+
     if seat.lanes,
       do:
         Lagrange.Loop.Seat.record(
@@ -2637,7 +2645,7 @@ defmodule Lagrange.Loop.Watch do
   defp silenced?(silent, stop, events, now),
     do: silent > stop and not Enum.any?(events, &waits_until?(&1, now))
 
-  # `coding-loop/FR-2046`: one orchestrator item per run the watch ended.
+  # `coding-loop/FR-2054`: one orchestrator item per run the watch ended.
   defp run_ended(root, config, loop, reason) do
     run = String.slice(loop.id, 0, 8)
 

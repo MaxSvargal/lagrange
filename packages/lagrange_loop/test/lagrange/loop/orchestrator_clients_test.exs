@@ -145,7 +145,7 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
     assert [{"c2", "1.1", ask}] = seen.parked
     assert ask =~ "scr/001-why.md"
     assert seen.next == {[["c3"]], [{"code", ["c3"]}]}
-    assert Ash.read!(LedgerEntry) == []
+    assert client_entries() == []
     refute Enum.any?(Ash.read!(Event), &(&1.kind == "ledger"))
   end
 
@@ -187,6 +187,9 @@ defmodule Lagrange.Loop.OrchestratorClientsTest do
 
     assert a.start == b.start
     assert first == second
-    assert length(Ash.read!(LedgerEntry)) == 50
+    assert length(client_entries()) == 50
   end
+
+  defp client_entries,
+    do: Enum.reject(Ash.read!(LedgerEntry), &(&1.kind == "vitals" and &1.person == "watch"))
 end
