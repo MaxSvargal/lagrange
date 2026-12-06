@@ -26,7 +26,7 @@ RESHER, product repository; `ResherGates.TestLanes.partitions/0` pins the count.
 
 ## What Changes
 
-- **`testing/FR-2046`: each part's peak is recorded by part.** The lane runner records each lane's peak RSS under the
+- **`testing/FR-2049`: each part's peak is recorded by part.** The lane runner records each lane's peak RSS under the
   lane's name and its partition count (`test`, 4 of 4) beside the durations store, the last five, and records it also
   when the part is killed at the cap. The directory row of `testing/FR-1305` stays as it is.
 - **`testing/FR-2047`: an unpinned count follows the recorded peaks.** When neither the lane table's `partitions/0`,
@@ -50,7 +50,7 @@ RESHER, product repository; `ResherGates.TestLanes.partitions/0` pins the count.
 
 ## Capabilities
 
-- `testing`: `testing/FR-2046`, `testing/FR-2047`, `testing/FR-2048` added; `testing/FR-1418` keeps its order of pinned counts.
+- `testing`: `testing/FR-2049`, `testing/FR-2047`, `testing/FR-2048` added; `testing/FR-1418` keeps its order of pinned counts.
 
 ## Impact
 
