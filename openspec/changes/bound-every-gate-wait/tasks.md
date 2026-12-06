@@ -13,7 +13,9 @@
 
 ## 2. The incident paths
 
-- [ ] 2.1 Run the overload rerun's local seat through `Gatehouse.Child.cmd/3` with the quiet bound and the deadline of design D4; oracle: `testing/FR-1398/S1` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
+- [x] 2.1 Run the overload rerun's local seat through `Gatehouse.Child.cmd/3` with the quiet bound and the deadline of design D4; oracle: `testing/FR-1398/S1` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- local/3 opened the child with hang_ms: 0, the quiet bound off
+  Caught-by: packages/gatehouse/test/gatehouse/gates_overload_hang_test.exs -- a local rerun that leaves an idle grandchild fails with the hung line
 - [ ] 2.2 Open `Gatehouse.HeavyRun.Remote.stream/4` and `lane_gate/4` through `Gatehouse.Child.open/3`, add the `ServerAlive` options to `@ssh`, and give `Gatehouse.GateSlot.Offload.listen/4` the quiet bound and the same options; oracle: `testing/FR-1398/S2` in `packages/gatehouse/test/gatehouse/heavy_route_test.exs`
 - [ ] 2.3 Give `Gatehouse.Gates`' step wait, `Overload.pick/2` and the rerun the heartbeat of design D5 with a `:heartbeat_ms` override; oracle: `testing/FR-1399/S1` in `packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs`
 
@@ -21,7 +23,9 @@
 
 - [ ] 3.1 Pass the root into the offload's `tree`, `base` and `bundle` and drop `File.cd!` from `Gatehouse.HeavyRun.Remote.run/2` (design D6); oracle: `testing/FR-1400/S1` in `packages/gatehouse/test/gatehouse/gates_working_directory_test.exs`
 - [ ] 3.2 Run a recursive Mix task step of an umbrella as a child process, and check, restore and report the working directory as each step lands (design D6); oracle: `testing/FR-1400/S2`
-- [ ] 3.3 Run the steps a green overload rerun blocked, with no other red blocker, before the verdict (design D7); oracle: `testing/FR-1401/S1` and `S2` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
+- [x] 3.3 Run the steps a green overload rerun blocked, with no other red blocker, before the verdict (design D7); oracle: `testing/FR-1401/S1` and `S2` in `packages/gatehouse/test/gatehouse/gates_overload_test.exs`
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates/overload.ex -- held_back/3 used Enum.any? over blocked_by instead of Enum.all?
+  Caught-by: packages/gatehouse/test/gatehouse/gates_overload_test.exs -- a step another red blocks too stays blocked by that red alone
 
 ## 4. Every other child
 

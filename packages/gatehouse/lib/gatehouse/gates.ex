@@ -1242,7 +1242,7 @@ defmodule Gatehouse.Gates do
   defp run_held_back(results, run) do
     case Overload.held_back(results) do
       [] ->
-        results
+        Overload.narrow(results)
 
       held ->
         red = for result <- results, Overload.passed?(result), do: result.step.name
@@ -1253,7 +1253,7 @@ defmodule Gatehouse.Gates do
         )
 
         ran = Map.new(run.(held), &{&1.step.name, &1})
-        Enum.map(results, &Map.get(ran, &1.step.name, &1))
+        results |> Enum.map(&Map.get(ran, &1.step.name, &1)) |> Overload.narrow()
     end
   end
 
