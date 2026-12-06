@@ -811,7 +811,10 @@ defmodule LagrangeHost.LoopHostMixTest do
     {out, 3} = mix(dir, ["test"])
 
     assert out =~ "does not hold"
-    assert [_] = Regex.scan(~r/the seat lacks the base [0-9a-f]+; the run sends its bundle over/, out)
+
+    assert [_] =
+             Regex.scan(~r/the seat lacks the base [0-9a-f]+; the run sends its bundle over/, out)
+
     assert log(dir) =~ "seat mix test in clone"
   end
 
