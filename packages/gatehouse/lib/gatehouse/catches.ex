@@ -18,11 +18,14 @@ defmodule Gatehouse.Catches do
 
   alias Gatehouse.{Events, Result}
 
-  @doc "The ledger's absolute path for the checkout at `root`, or nil outside git."
-  @spec path(Path.t()) :: Path.t() | nil
-  def path(root) do
+  @doc """
+  The absolute path of the file `name` (default `ledger.tsv`) under the
+  checkout's shared `gatehouse` directory, or nil outside git.
+  """
+  @spec path(Path.t(), String.t()) :: Path.t() | nil
+  def path(root, name \\ "ledger.tsv") do
     case System.cmd("git", ~w(rev-parse --git-common-dir), cd: root, stderr_to_stdout: true) do
-      {dir, 0} -> Path.join([Path.expand(String.trim(dir), root), "gatehouse", "ledger.tsv"])
+      {dir, 0} -> Path.join([Path.expand(String.trim(dir), root), "gatehouse", name])
       _ -> nil
     end
   end

@@ -249,6 +249,7 @@ defmodule Ops.Gates do
   def list(:prepush) do
     [compile | rest] = checks()
     compile = %{compile | needs: [@first_step]}
+    rest = Enum.map(rest, &flake_gate(&1, "prepush"))
 
     static =
       ([
@@ -795,8 +796,8 @@ defmodule Ops.Gates do
       step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
-        run: task("gatehouse.quarantine", ["--check"]),
-        inputs: fn -> dated_base() end,
+        run: task("gatehouse.quarantine", ["--check", "--gate", "precommit"]),
+        inputs: fn -> dated_base() <> flake_ledger_stamp() end,
         reads: [
           content: [
             ".gatehouse.exs",
@@ -1084,6 +1085,33 @@ defmodule Ops.Gates do
         {:edit,
          "the row of ops/baselines/git_pins.tsv the step above names: the branch that holds the ref, with `# owner: <handle> until: <date>` when it is not the default branch"}
     )
+  end
+
+  defp flake_gate(%Step{name: "quarantine"} = step, gate),
+    do: %{step | run: task("gatehouse.quarantine", ["--check", "--gate", gate])}
+
+  defp flake_gate(step, _gate), do: step
+
+  # The flake ledger's size and time, and the checkout's head and dirty files:
+  # the budget reads the ledger and the push's diff (`testing/FR-916`).
+  defp flake_ledger_stamp do
+    ledger =
+      case Gatehouse.Catches.path(@root, "flakes.tsv") &&
+             File.stat(Gatehouse.Catches.path(@root, "flakes.tsv"), time: :posix) do
+        {:ok, %File.Stat{size: size, mtime: mtime}} -> "#{size}:#{mtime}"
+        _ -> "none"
+      end
+
+    {tree, _} =
+      System.cmd("git", ["status", "--porcelain", "--untracked-files=no"],
+        cd: @root,
+        stderr_to_stdout: true
+      )
+
+    {head, _} = System.cmd("git", ["rev-parse", "HEAD"], cd: @root, stderr_to_stdout: true)
+
+    " flakes " <>
+      ledger <> " " <> String.trim(head) <> " " <> Integer.to_string(:erlang.phash2(tree))
   end
 
   # A step whose result depends on the date and the base it diffs from.

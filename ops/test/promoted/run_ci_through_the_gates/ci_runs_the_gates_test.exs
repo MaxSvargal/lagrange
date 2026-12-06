@@ -20,7 +20,7 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
     end
   end
 
-  defp read(file), do: YamlElixir.read_from_file!(Path.join(@root, file))
+  defp read(file), do: Ops.CiYaml.read!(Path.join(@root, file))
 
   defp job(doc, name) do
     definition = Map.fetch!(doc, name)
@@ -36,7 +36,7 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
   defp commands(doc, name) do
     job = job(doc, name)
     before = Map.get(job, "before_script", get_in(doc, ["default", "before_script"]) || [])
-    Enum.map(List.flatten([before, Map.get(job, "script", [])]), &to_string/1)
+    Enum.map(Ops.CiYaml.expand(before, doc) ++ Map.get(job, "script", []), &to_string/1)
   end
 
   defp gate_commands do

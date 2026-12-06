@@ -45,8 +45,13 @@
 
 ## 3. Flake ledger and budget (framework)
 
-- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
-- [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
+- [x] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
+  Result: rows hold the file as a path from the checkout root, so the budget (3.2) matches it against the push's diff.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- recorded retry passes only when no retried test failed again
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S2 a partial retry records the tests that passed"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- dropped the call that records unattributed workers
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S4 an unattributed job is recorded against its worker"
+- [x] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
   - It rewrites the file without rows older than 14 days.
   - It counts rows for the current blob, leaving out runs with three or more retry passes, which it reports as bursts.
   - It applies the same budget to workers with `unattributed` rows.
@@ -54,12 +59,23 @@
   - `GATEHOUSE_FLAKE_BUDGET=off` turns failures into reports.
 
   Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S6` against a fixture repo and ledger.
-- [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- failed every over-budget entry in prepush without the touched check
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S2 an unrelated push only reports"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- counted a burst run's passes towards each test
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S5 a lane-wide burst charges no test"
+  Result: the generic `Steps` quarantine step passes `--gate precommit`; Lagrange's `prepush` list swaps in `--gate prepush` (`ops/lib/gates.ex`), and the step's cache key now holds the ledger stamp, head and dirty files.
+- [x] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
   - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
   - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
   - `prepush` extends `.lagrange_flakes`.
 
   Verify: `glab ci lint` on the file, or, where that is not available, a test that renders the merged prepush job from the YAML and asserts the cache list and the scripts. {no-behavior: CI wiring that carries a file the gate already reads}
+  Fault-injection: .gitlab-ci.yml -- dropped `.lagrange_flakes` from the `prepush` job's `extends`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush caches the toolchain and the flake ledger"
+  Fault-injection: ci/gate.gitlab-ci.yml -- removed `|| true` from the ledger copy in `after_script`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush restores the ledger before the gate and saves it after, best effort"
+  Result: `glab` is not installed;
+ `ops/test/ci_flake_ledger_cache_test.exs` renders the merged prepush job and asserts the cache list and both scripts. The YAML reader does not know `!reference`, so `Ops.CiYaml` reads it as a map for that test and for `ci_runs_the_gates_test.exs`.
 
 ## 4. Acts wait for the server and the page (framework, class 3)
 

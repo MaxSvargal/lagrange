@@ -9,7 +9,7 @@ defmodule Gatehouse.Tests.Quarantine do
   test the push changed.
   """
 
-  alias Gatehouse.Tests.QuarantineLedger
+  alias Gatehouse.Tests.{FlakeBudget, QuarantineLedger}
 
   @max_age_days 14
   @tag_line ~r/^(\s*)@(moduletag|describetag|tag)\s+(.*)$/
@@ -269,8 +269,14 @@ defmodule Gatehouse.Tests.Quarantine do
           finding <- findings,
           do: {finding[:report] == true, "  " <> where(suite, finding) <> " " <> finding.detail}
 
-    {for({false, line} <- all, do: line), for({true, line} <- all, do: line)}
+    {flake_failing, flake_reported} =
+      FlakeBudget.check(root, Keyword.take(opts, [:gate, :flake]) |> flake_opts())
+
+    {for({false, line} <- all, do: line) ++ flake_failing,
+     for({true, line} <- all, do: line) ++ flake_reported}
   end
+
+  defp flake_opts(opts), do: Keyword.get(opts, :flake, []) ++ Keyword.take(opts, [:gate])
 
   defp where(suite, %{file: nil}), do: suite
   defp where(suite, %{file: file, line: nil}), do: "#{suite}/#{file}"
