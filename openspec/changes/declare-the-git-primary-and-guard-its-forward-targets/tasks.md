@@ -16,6 +16,11 @@
   Caught-by: packages/lagrange_host/test/loop_host_forward_target_play_test.exs -- `deployment/FR-2043/S4` (the target's main stays unset).
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_forward_target_play_test.exs --include local_play` green on a host the role has not converged.
 
+- [x] 2.3 Write `deployment/FR-2047/S1` in `packages/lagrange_host/test/loop_host_forward_target_test.exs` and `S2` in `packages/lagrange_host/test/loop_host_forward_target_play_test.exs`; then let the pre-receive hook arm on a listed option and admit an optionless push until then, `mirrors.yml` remove `lagrange-forward-armed` with the target file, and `post-receive.j2` send again without the option to a mirror that advertises none. {tokens: 20000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive -- the armed check dropped, so an optionless push is always refused.
+  Caught-by: packages/lagrange_host/test/loop_host_forward_target_test.exs -- `deployment/FR-2047/S1` (an old primary, a new target: push 0 refused).
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_forward_target_test.exs` green.
+
 ## 3. The switch (`deployment/FR-2044`)
 
 - [ ] 3.1 Write `deployment/FR-2044/S1` to `S3` in `packages/lagrange_host/test/host_fleet_primary_test.exs` with scripted transfer and converge; then add `mix host.fleet primary NAME` and the runbook in `packages/lagrange_host/usage-rules/hosts.md`. {tokens: 40000}
@@ -33,4 +38,4 @@
 ## 5. Gates and the hosts
 
 - [ ] 5.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate declare-the-git-primary-and-guard-its-forward-targets --strict` and the precommit gate. Verify each exits 0. {tokens: 10000}
-- [ ] 5.2 {needs: person} {no-behavior: a converge and a switch on real hosts} After landing: in the fleet's host repository converge 178 then 130 on this Lagrange, then run `mix host.fleet primary check-host-178` (its fleet name) as `usage-rules/hosts.md`, "The git primary of a fleet", says; name `lagrange_trainq_account` in both host repositories. Verify a push from a loop on 178 lands on 178 and reaches 130, and a push to 130's mirror is refused naming 178. {after: 4.1} {tokens: 5000}
+- [ ] 5.2 {needs: person} {no-behavior: a converge and a switch on real hosts} After landing: in the fleet's host repository converge 178 and 130 on this Lagrange, in either order, then run `mix host.fleet primary check-host-178` (its fleet name) as `usage-rules/hosts.md`, "The git primary of a fleet", says; name `lagrange_trainq_account` in both host repositories. Verify a push from a loop on 178 lands on 178 and reaches 130, and a push to 130's mirror is refused naming 178. {after: 4.1} {tokens: 5000}

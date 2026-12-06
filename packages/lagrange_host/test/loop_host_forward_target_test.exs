@@ -1,4 +1,4 @@
-# protects: a forward target's mirror admits only a push whose lagrange-forward option names a host its file lists, refuses any other naming the git primary, and a mirror without the file takes every push (deployment/FR-2043/S1, S2)
+# protects: an armed forward target's mirror admits only a push whose lagrange-forward option names a host its file lists, refuses any other naming the git primary, and a mirror without the file takes every push (deployment/FR-2043/S1, S2); a target arms when a listed forwarder first sends the option, and admits a push without it until then (deployment/FR-2047/S1)
 defmodule LagrangeHost.LoopHostForwardTargetTest do
   use ExUnit.Case, async: true
 
@@ -23,14 +23,31 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
     String.trim(out)
   end
 
-  defp mirror!(dir, name, target) do
+  defp mirror!(dir, name, target, armed \\ nil) do
     mirror = Path.join(dir, "#{name}.git")
     git!(dir, ["init", "-q", "--bare", "-b", "main", mirror])
     git!(mirror, ["config", "receive.advertisePushOptions", "true"])
     File.cp!(@hook, Path.join(mirror, "hooks/pre-receive"))
     File.chmod!(Path.join(mirror, "hooks/pre-receive"), 0o755)
     if target, do: File.write!(Path.join(mirror, "lagrange-forward-target"), target)
+    if armed, do: File.write!(Path.join(mirror, "lagrange-forward-armed"), armed)
     mirror
+  end
+
+  defp commit!(work, file) do
+    File.write!(Path.join(work, file), file <> "\n")
+    git!(work, ["add", file])
+
+    git!(work, [
+      "-c",
+      "user.name=T",
+      "-c",
+      "user.email=t@example.invalid",
+      "commit",
+      "-q",
+      "-m",
+      "Add #{file}"
+    ])
   end
 
   setup %{tmp_dir: dir} do
@@ -69,9 +86,9 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
   defp head(mirror), do: git(mirror, ["rev-parse", "-q", "--verify", "refs/heads/main"])
 
   @tag scenario: "deployment/FR-2043/S1"
-  test "a target admits its listed forwarders and refuses every other push, naming the primary",
+  test "an armed target admits its listed forwarders and refuses every other push, naming the primary",
        %{tmp_dir: dir, work: work} do
-    mirror = mirror!(dir, "target", "primary=#{@primary}\nfrom=dev\nfrom=loop2\n")
+    mirror = mirror!(dir, "target", "primary=#{@primary}\nfrom=dev\nfrom=loop2\n", "dev\n")
 
     for options <- [[], ["lagrange-forward=intruder"], ["other=dev"]] do
       assert {out, status} = push(work, mirror, options)
@@ -108,5 +125,46 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
     ])
 
     assert {_, 0} = push(work, mirror, ["lagrange-forward=dev"])
+  end
+
+  @tag scenario: "deployment/FR-2047/S1"
+  test "a target admits a forward without the option until a listed forwarder has sent it",
+       %{tmp_dir: dir, work: work} do
+    rows = [
+      {"an old primary, a new target", nil, [{[], :admitted, nil}, {[], :admitted, nil}]},
+      {"a new primary, a new target", nil,
+       [{["lagrange-forward=dev"], :admitted, "dev\n"}, {[], :refused, "dev\n"}]},
+      {"a push from a non-primary once armed", "dev\n",
+       [
+         {["lagrange-forward=intruder"], :refused, "dev\n"},
+         {["other=dev"], :refused, "dev\n"},
+         {[], :refused, "dev\n"}
+       ]},
+      {"armed only by a host no longer listed", "gone\n", [{[], :admitted, "gone\n"}]}
+    ]
+
+    for {{label, armed, pushes}, row} <- Enum.with_index(rows) do
+      mirror = mirror!(dir, "target#{row}", "primary=#{@primary}\nfrom=dev\n", armed)
+
+      for {{options, result, armed_after}, step} <- Enum.with_index(pushes) do
+        commit!(work, "r#{row}s#{step}.txt")
+        {out, status} = push(work, mirror, options)
+        {sha, _} = head(mirror)
+        at = String.trim(sha) == git!(work, ["rev-parse", "HEAD"])
+
+        case result do
+          :admitted ->
+            assert status == 0 and at, "#{label}, push #{step}: #{out}"
+            if options == [], do: assert(out =~ "warning", "#{label}: #{out}")
+
+          :refused ->
+            assert status != 0 and not at and out =~ @primary, "#{label}, push #{step}: #{out}"
+        end
+
+        assert File.read(Path.join(mirror, "lagrange-forward-armed")) ==
+                 if(armed_after, do: {:ok, armed_after}, else: {:error, :enoent}),
+               "#{label}, push #{step}"
+      end
+    end
   end
 end

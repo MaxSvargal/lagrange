@@ -7,7 +7,8 @@
 # logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
-# A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`).
+# A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`),
+# and sends none to a target that advertises no push options (`deployment/FR-2047`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
@@ -64,11 +65,23 @@ forward() {
     return 0
   fi
   export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes"
+  # A target that advertises no push options takes the push without one (`deployment/FR-2047`).
+  send() {
+    sent="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" "$@" 2>&1)"
+    sent_rc=$?
+    case "$sent" in
+      *"does not support push options"*)
+        sent="$(git push --porcelain "$url" "$@" 2>&1)"
+        sent_rc=$?
+        ;;
+    esac
+    printf '%s\n' "$sent"
+    return "$sent_rc"
+  }
   # shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
   push() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    out="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' \
-      '+refs/tags/*:refs/tags/*' $dels 2>&1)"
+    out="$(send '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' '+refs/tags/*:refs/tags/*' $dels)"
     rc=$?
     fast=""
     [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
@@ -78,7 +91,7 @@ forward() {
 "
     fout=""
     if [ -n "$fast" ]; then
-      fout="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" $fast 2>&1)"
+      fout="$(send $fast)"
       frc=$?
       [ "$rc" != 0 ] || rc=$frc
       for spec in $fast; do

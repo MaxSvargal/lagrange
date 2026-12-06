@@ -9,6 +9,7 @@ Today 130 is the git primary: its `/srv/git/*.git` take every push and its post-
 - **`deployment/FR-2042`: the fleet names its git primary** (`primary:`, a loop row; else the first loop row), and each product's chain starts there. The derived values say whether a host is the primary and, per product it does not head, the primary's url and the hosts that forward to it.
 - **`deployment/FR-2043`: a forward target refuses every push but its forwarders'.** Its mirror holds `lagrange-forward-target`; the pre-receive hook admits a push only with the push option `lagrange-forward=NAME` of a listed host and otherwise names the primary. Fleet forwards send the option.
 - **`deployment/FR-2044`: `mix host.fleet primary NAME` switches the primary.** The old primary pushes every head and tag to NAME with no forced refspec (a non-fast-forward stops it, the fleet unchanged), then the fleet flips and the old primary converges first, NAME next, then the hosts sharing their products.
+- **`deployment/FR-2047`: a target never refuses its forwarder because of converge order.** On 2026-12-06 06:06Z the check host 178 converged with the guard while the primary 130 still ran a forward that sends no option: 32 forwards refused in 10 minutes in 130's `/srv/git/resher.git/forward.log`, and no lane branch reached 178. A target now arms its guard when a listed forwarder first sends the option, admitting a push without it until then with a warning; a forward to a mirror without push options is sent again without one. Hosts converge in any order.
 - **`deployment/FR-2045`: the fleet alone decides where clients push.** A row's own `forward:` into a fleet host is refused; the train runs only on the primary and its units are removed elsewhere. Clients push to their host's mirror, so a switch edits no client.
 
 ## Capabilities
@@ -19,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: `deployment/FR-2042` to `deployment/FR-2045` (added).
+- `deployment`: `deployment/FR-2042` to `deployment/FR-2045` and `deployment/FR-2047` (added).
 
 ## Non-Goals
 
@@ -34,4 +35,4 @@ None.
 ## Impact
 
 - `packages/lagrange_host`: `LagrangeHost.Fleet` (`primary/1`, `url/2`, `derive/2`'s `name`, `primary`, `targets`, the refused hand forward), `mix host.fleet primary`, the loop_host role's `mirrors.yml`, `post-receive.j2`, `lagrange-msgcheck-pre-receive`, `trainq_off.yml`, `main.yml` and `defaults/main.yml`, `usage-rules/hosts.md` (the runbook).
-- Host repositories `dev-server-host` and `check-host-178`: converge both (targets first) on this Lagrange, then run the switch.
+- Host repositories `dev-server-host` and `check-host-178`: converge both, in either order, on this Lagrange, then run the switch.

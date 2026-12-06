@@ -12,7 +12,10 @@ cyrillic=$(printf '([\320-\323][\200-\277]|\324[\200-\257]|\341\262[\200-\217]|\
 
 # deployment/FR-2043: a forward target's mirror, one holding lagrange-forward-target, admits a push only when its push
 # option lagrange-forward names a host the file lists as `from=NAME`, and else names the git primary (`primary=URL`).
+# deployment/FR-2047: the guard arms when a listed forwarder first sends the option (lagrange-forward-armed); until then
+# a push without it is admitted with a warning, so a forwarder converged after its target is not refused.
 target="${GIT_DIR:-.}/lagrange-forward-target"
+armed="${GIT_DIR:-.}/lagrange-forward-armed"
 if [ -e "$target" ]; then
   from=""
   i=0
@@ -21,10 +24,15 @@ if [ -e "$target" ]; then
     case "$opt" in lagrange-forward=*) from=${opt#lagrange-forward=} ;; esac
     i=$((i + 1))
   done
-  if [ -z "$from" ] || ! grep -qxF "from=$from" "$target"; then
+  if [ -n "$from" ] && grep -qxF "from=$from" "$target"; then
+    grep -qxF "$from" "$armed" 2>/dev/null || (umask 002 && echo "$from" >>"$armed")
+  else
     primary=$(sed -n 's/^primary=//p' "$target" 2>/dev/null)
-    echo "lagrange-forward: this mirror is a forward target and takes pushes only from its primary's forward; push to the git primary ${primary:-named in the fleet}" >&2
-    exit 1
+    if sed -n 's/^from=//p' "$target" | grep -qxF -f - "$armed" 2>/dev/null; then
+      echo "lagrange-forward: this mirror is a forward target and takes pushes only from its primary's forward; push to the git primary ${primary:-named in the fleet}" >&2
+      exit 1
+    fi
+    echo "lagrange-forward: warning: admitted without a listed lagrange-forward option, as no forwarder of this target has sent one yet; push to the git primary ${primary:-named in the fleet}" >&2
   fi
 fi
 

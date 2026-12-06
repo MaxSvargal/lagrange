@@ -21,10 +21,10 @@ A fleet file MAY name `primary:`, the inventory name of a loop row; without it t
 
 ### Requirement: `deployment/FR-2043` - a forward target's mirror takes pushes only from its forwarders
 
-For each `lagrange_loop_repos` row named in `lagrange_fleet.targets`, the loop_host role SHALL write `lagrange-forward-target` in the row's mirror: a line `primary=URL` and one line `from=NAME` per forwarder. Every other mirror SHALL hold no such file. Every mirror SHALL set `receive.advertisePushOptions`, and a row the fleet derives SHALL carry `forward_from`, this host's name, which the post-receive forward sends as the push option `lagrange-forward=NAME` on each of its pushes. The pre-receive hook of a mirror holding the file SHALL refuse a push whose `lagrange-forward` option is missing or names a host the file does not list, before any ref moves, with a message naming the primary's url; a mirror without it SHALL take the push as before. A seeded row whose mirror is a target SHALL not be seeded from the workstation.
+For each `lagrange_loop_repos` row named in `lagrange_fleet.targets`, the loop_host role SHALL write `lagrange-forward-target` in the row's mirror: a line `primary=URL` and one line `from=NAME` per forwarder. Every other mirror SHALL hold no such file. Every mirror SHALL set `receive.advertisePushOptions`, and a row the fleet derives SHALL carry `forward_from`, this host's name, which the post-receive forward sends as the push option `lagrange-forward=NAME` on each of its pushes. The pre-receive hook of a mirror holding the file SHALL, once armed (`deployment/FR-2047`), refuse a push whose `lagrange-forward` option is missing or names a host the file does not list, before any ref moves, with a message naming the primary's url; a mirror without it SHALL take the push as before. A seeded row whose mirror is a target SHALL not be seeded from the workstation.
 
 #### Scenario: a target admits its forwarders alone {#deployment/FR-2043/S1}
-- **GIVEN** a mirror whose target file names the primary and `from=dev`, `from=loop2`
+- **GIVEN** a mirror whose target file names the primary and `from=dev`, `from=loop2`, armed by `dev`
 - **WHEN** a push arrives with no option, with `lagrange-forward=intruder`, with another option, and with `lagrange-forward=loop2`
 - **THEN** the first three are refused naming the primary's url and move no ref, and the last moves main
 
@@ -36,12 +36,12 @@ For each `lagrange_loop_repos` row named in `lagrange_fleet.targets`, the loop_h
 #### Scenario: the role writes and removes the target file {#deployment/FR-2043/S3}
 - **GIVEN** rows `lagrange` and `shop` and fleet values naming `lagrange` a target of `dev` and `loop2`
 - **WHEN** the mirror tasks converge, then converge again without a fleet
-- **THEN** the first writes lagrange's file with the primary and both names, none for shop, and push options on both mirrors; the second removes lagrange's file
+- **THEN** the first writes lagrange's file with the primary and both names, none for shop, and push options on both mirrors; the second removes lagrange's file and its `lagrange-forward-armed`
 
 #### Scenario: a fleet forward reaches a guarded target, a client's push does not {#deployment/FR-2043/S4}
 - **GIVEN** a converged target mirror admitting `dev`, and a converged source mirror whose row forwards to it with `forward_from: dev`
 - **WHEN** a client pushes main to the source, then pushes a new main to the target directly
-- **THEN** the target's main is the source's after the first push, and the second push is refused naming the primary and leaves it there
+- **THEN** the target's main is the source's after the first push, whose option arms the target, and the second push is refused naming the primary and leaves it there
 
 ### Requirement: `deployment/FR-2044` - `mix host.fleet primary` switches the primary without losing a ref
 
@@ -75,3 +75,17 @@ With a fleet, a `lagrange_loop_repos` row whose own `forward` names a fleet host
 - **GIVEN** a unit directory holding the train's service and timer and a queue state file
 - **WHEN** the role's train-off tasks converge
 - **THEN** both units are gone and the state file is unchanged
+
+### Requirement: `deployment/FR-2047` - a target never refuses its forwarder because of converge order
+
+A forward target's guard SHALL arm when a push carries a `lagrange-forward` option naming a host its target file lists: the pre-receive hook SHALL then add that name to `lagrange-forward-armed` in the mirror. While no name of `lagrange-forward-armed` is listed in the target file, the hook SHALL admit a push without such an option and print a warning naming the primary's url; once one is, it SHALL refuse it as `deployment/FR-2043` says. The role SHALL remove `lagrange-forward-armed` wherever it removes the target file. A fleet forward to a mirror that does not advertise push options SHALL be sent again without the option, so a forwarder converged before its target still lands. The fleet's hosts MAY be converged in any order.
+
+#### Scenario: the guard arms on its forwarder's first option {#deployment/FR-2047/S1}
+- **GIVEN** a target mirror listing `from=dev`, first unarmed, then armed by `dev`, then armed only by `gone`, a name it no longer lists
+- **WHEN** an older forwarder pushes twice without the option to the unarmed one; a newer one pushes with `lagrange-forward=dev`, then a push comes without it; pushes with `lagrange-forward=intruder`, with another option and with none reach the one armed by `dev`; and a push without the option reaches the one armed by `gone`
+- **THEN** both older pushes land with a warning and arm nothing; the newer push lands and arms `dev`, and the push after it is refused naming the primary; all three on the armed mirror are refused; and the last lands with a warning
+
+#### Scenario: a forwarder converged first reaches a target without push options {#deployment/FR-2047/S2}
+- **GIVEN** a bare mirror that does not advertise push options, and a converged source mirror whose row forwards to it with `forward_from: dev`
+- **WHEN** a client pushes main and a lane branch to the source
+- **THEN** both reach the target
