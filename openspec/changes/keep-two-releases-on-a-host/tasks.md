@@ -1,0 +1,13 @@
+## 1. Two releases and the tidy
+
+- [ ] 1.1 Write `deployment/FR-2046/S1` and `S2` first in `packages/lagrange_host/test/release_keep_two_test.exs`, with the temp layout and stubbed `systemctl` of `release_rollback_depth_test.exs`; red on the base, where A stays as `previous-2`. Then delete `previous-2` from `release.sh` (`remember/1`, `step_back/0`, `PREVIOUS2`, the pin in `prune_dir`, the header), from `lagrange-status`'s `release` item and from the `host.deploy` warning, and delete `release_rollback_depth_test.exs` with the cases of `host_report_test.exs` and `lagrange_status_test.exs` that name it. Verify S1, S2 and `mix test test/release_keep_two_test.exs test/lagrange_status_test.exs test/host_report_test.exs test/release_probe_test.exs`. Oracle: the installed directories and `previous` link of the temp layout; a prune that still pins a second link leaves A installed in S1. {tokens: 35000}
+  Fault-injection plan: pin `previous-2` again in `prune_dir`; S1 fails on A.
+- [ ] 1.2 After 1.1, write `deployment/FR-2046/S3` and `S4` first in the same file, driving `release.sh tidy` over a temp layout with a build tree; red while no `tidy` command exists. Then add `cmd_tidy` by design D2 and D4 (`valid_sha`, the sealed-twin check, `LAGRANGE_BUILD_ENVS` read as `setting BUILD_ENVS`), take the build lock around it, and add `tidy` to the usage header. Verify S3, S4 and `release_script_test.exs`. Oracle: the directory listing after `tidy`; removing a staged copy with no sealed twin fails S3. {tokens: 30000}
+  Fault-injection plan: drop the sealed-twin check; S3 fails on `releases/D`.
+- [ ] 1.3 After 1.2, write `deployment/FR-2046/S5` first in `packages/lagrange_host/test/deploy_tidy_test.exs`, running `deploy.sh` against stub `release.sh` and `sudo`, as existing deploy tests do; red while `deploy.sh` never tidies. Then call `in_build ... release.sh tidy` after a good cutover with `|| say WARNING`, by design D2 and D3. Verify S5 and the existing `host_deploy_*_test.exs`. Oracle: the stub's call log and `deploy.sh`'s exit status. {tokens: 25000}
+  Fault-injection plan: remove `|| say WARNING`; S5 fails on the exit status.
+- [ ] 1.4 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-two-releases-on-a-host --strict`. Verify each exits 0. {tokens: 5000}
+
+## 2. Hosts
+
+- [ ] 2.1 {orchestrator: deploy Reelsberry and Axonn on host 130 and read `/opt/<product>` sizes} Verify `releases/` holds no sealed twin, `deployed/` holds two releases, and the free space rose. {no-behavior: reading the deployed host} {tokens: 3000}

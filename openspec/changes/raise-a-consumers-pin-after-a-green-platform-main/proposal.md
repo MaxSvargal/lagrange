@@ -41,6 +41,15 @@ pin source is the internal mirror (`/srv/git`, remote `dev1`), not
 GitHub: a raise reads its target there and moves the pin's URL there
 (`platform/FR-317/S7`), with the consumer's own gates as the check.
 
+Read on 2026-12-06 (production host 130, the owner: "I agree with all the
+proposals, take them all into specs and implementation."): Axonn's pin
+lagged Lagrange `main`, so its loops lacked the slot release and the stale
+ask resolve that `main` already had, and held 8 of its 10 machine slots
+while nothing ran. A manual bump then hit a bug in the upgrade step, which
+a separate lane fixes. The watch step (task 2.1), the internal-mirror
+source (task 1.4) and the products' `after_green_main` mode are what keep
+the next lag from forming; this evidence moves them ahead of task 4.x.
+
 ## What Changes
 
 - **A raise lane (`platform/FR-317`).** `mix lagrange.loop raise DEP
