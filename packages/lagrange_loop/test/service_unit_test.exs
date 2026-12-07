@@ -150,6 +150,93 @@ defmodule Lagrange.Loop.ServiceUnitTest do
     assert "UMask=0002" in String.split(service, "\n")
   end
 
+  defp exe!(file, body) do
+    File.mkdir_p!(Path.dirname(file))
+    File.write!(file, body)
+    File.chmod!(file, 0o755)
+    file
+  end
+
+  defp exec_start(file) do
+    [exec] = for "ExecStart=" <> v <- String.split(File.read!(file), "\n"), do: v
+    exec
+  end
+
+  defp unit_path(file) do
+    [path] =
+      for "Environment=\"PATH=" <> v <- String.split(File.read!(file), "\n"),
+          do: String.trim_trailing(v, "\"")
+
+    String.split(path, ":")
+  end
+
+  @tag scenario: "coding-loop/FR-2228/S1"
+  test "setup's unit runs the running Elixir's mix, never the wrapper first on PATH", %{dir: dir} do
+    root = repo!(dir, %{})
+    host = host!(dir, :systemd)
+    wrapper = exe!(Path.join(dir, "local/bin/mix"), "#!/bin/sh\nexit 1\n")
+    exe!(Path.join(dir, "install/bin/mix"), "#!/bin/sh\nexit 0\n")
+    exe!(Path.join(dir, "install/bin/elixir"), "#!/bin/sh\nexit 0\n")
+
+    with_env(%{
+      "PATH" => Enum.join([Path.dirname(wrapper), Path.join(dir, "install/bin"), host.path], ":")
+    })
+
+    mix_loop(root, ["setup"])
+
+    assert [unit] = files(host.home)
+    toolchain = Path.expand("../../bin", to_string(:code.lib_dir(:elixir)))
+    assert exec_start(unit) == Path.join(toolchain, "mix") <> " lagrange.loop watch"
+    assert hd(unit_path(unit)) == Path.dirname(wrapper)
+    assert toolchain in unit_path(unit)
+  end
+
+  @tag scenario: "coding-loop/FR-2228/S1"
+  test "the unit's mix is the install's, and its PATH keeps the wrapper first", %{dir: dir} do
+    profile = %Lagrange.Loop.HostProfile{
+      service: :systemd,
+      checkout: Path.join(dir, "product"),
+      path: Path.join(dir, "loop_host.exs")
+    }
+
+    wrapper = exe!(Path.join(dir, "local/bin/mix"), "#!/bin/sh\nexit 1\n")
+    mix = exe!(Path.join(dir, "install/bin/mix"), "#!/bin/sh\nexit 0\n")
+    exe!(Path.join(dir, "install/bin/elixir"), "#!/bin/sh\nexit 0\n")
+    path = Path.dirname(wrapper) <> ":" <> Path.dirname(mix)
+
+    {:ok, unit, _} =
+      Lagrange.Loop.ServiceUnit.write(
+        profile,
+        %{"HOME" => Path.join(dir, "home"), "PATH" => path},
+        Path.join(dir, "install/lib/elixir")
+      )
+
+    assert exec_start(unit) == mix <> " lagrange.loop watch"
+    assert unit_path(unit) == [Path.dirname(wrapper), Path.dirname(mix)]
+  end
+
+  @tag scenario: "coding-loop/FR-2228/S2"
+  test "with no mix beside the running Elixir, no unit is written", %{dir: dir} do
+    profile = %Lagrange.Loop.HostProfile{
+      service: :systemd,
+      checkout: Path.join(dir, "product"),
+      path: Path.join(dir, "loop_host.exs")
+    }
+
+    home = Path.join(dir, "home")
+    wrapper = exe!(Path.join(dir, "local/bin/mix"), "#!/bin/sh\nexit 1\n")
+
+    assert {:error, reason} =
+             Lagrange.Loop.ServiceUnit.write(
+               profile,
+               %{"HOME" => home, "PATH" => Path.dirname(wrapper)},
+               Path.join(dir, "gone/lib/elixir")
+             )
+
+    assert reason =~ "no `mix` and `elixir` in #{Path.join(dir, "gone/bin")}"
+    refute File.exists?(home)
+  end
+
   @tag scenario: "coding-loop/FR-141/S2"
   test "with no service manager, setup writes nothing and names watch --detach", %{dir: dir} do
     root = repo!(dir, %{})
