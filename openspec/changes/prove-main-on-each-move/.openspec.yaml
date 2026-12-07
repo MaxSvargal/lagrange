@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+metric: hours_a_main_tip_waits_for_a_whole_verdict lower
+level: process
+depends_on: [prove-green-only-on-the-check-host, report-a-whole-proof-cut-short-as-no-verdict, fill-a-check-hosts-idle-capacity-at-low-weight, move-green-to-the-tree-a-train-proved]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+priority: 1

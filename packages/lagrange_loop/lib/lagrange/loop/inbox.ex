@@ -482,9 +482,14 @@ defmodule Lagrange.Loop.Inbox do
     pick = Keyword.take(opts, [:defined])
 
     held =
-      for change <- runs |> Enum.map(& &1.change) |> Enum.uniq(),
-          into: %{},
-          do: {change, elem(Tasks.pick(tree, change, pick), 1)}
+      case runs |> Enum.map(& &1.change) |> Enum.uniq() do
+        [] ->
+          %{}
+
+        changes ->
+          pick = Keyword.put(pick, :roadmap, Gatehouse.OpenSpec.Roadmap.build(tree))
+          Map.new(changes, &{&1, elem(Tasks.pick(tree, &1, pick), 1)})
+      end
 
     stale ++
       for run <- runs,

@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2151/S1
+    test: test/lagrange/loop/answer_stalled_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2151/S2
+    test: test/lagrange/loop/answer_stalled_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2151/S3
+    test: test/lagrange/loop/answer_stalled_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2152/S1
+    test: test/lagrange/loop/watch_stall_answer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2152/S2
+    test: test/lagrange/loop/watch_stall_answer_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2152/S3
+    test: test/lagrange/loop/watch_stall_answer_test.exs
+    app: lagrange_loop

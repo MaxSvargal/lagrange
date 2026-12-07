@@ -309,6 +309,9 @@ defmodule Lagrange.Loop.StopTest do
       assert Status.report(f.root) =~
                ~r/^  loop #{f.run} c: stopped by orchestrator: worked locally$/m
 
+      assert JSON.encode!(Status.json(f.root, Lagrange.Loop.HostProfile.load!(f.root))) =~
+               "worked locally"
+
       [today, _total] = Status.health_metrics(f.root, 1, DateTime.utc_now())
       assert today["interventions"] >= 1
       assert today["unattended"] == false

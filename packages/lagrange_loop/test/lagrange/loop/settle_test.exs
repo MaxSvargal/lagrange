@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.SettleTest do
   require Ash.Query
 
   alias Lagrange.Loop.{Blocked, Decide, Delivery, Inbox, Settle}
-  alias Lagrange.Loop.Store.{Event, Item, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Item, Loop, LoopMove, TaskRun}
 
   @tasks tasks(["1.1 Write the reader {tokens: 1000}", "1.2 Build the writer. Then wire it in"])
 
@@ -21,7 +21,7 @@ defmodule Lagrange.Loop.SettleTest do
 
   defp parked!(root, task, ask, opts \\ []) do
     change = opts[:change] || "c"
-    loop = parked_loop!(root, change)
+    loop = opts[:loop] || parked_loop!(root, change)
 
     run =
       Ash.create!(
@@ -109,6 +109,30 @@ defmodule Lagrange.Loop.SettleTest do
 
     assert Ash.get!(TaskRun, live.id).state == :waiting
     assert Enum.uniq(settled(root)) == [{"stale", "close"}]
+  end
+
+  test "an ask of a change open only on its loop's own base is judged there, not closed",
+       %{dir: dir} do
+    root = root!(dir)
+    git!(root, ["checkout", "-q", "-b", "intake/i"])
+    write!(root, "openspec/changes/i/tasks.md", "## 1. Work\n\n- [ ] 1.1 Open\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "Intake i"])
+    git!(root, ["checkout", "-q", "main"])
+
+    {:ok, loop} =
+      Loop
+      |> Ash.create!(%{repo_root: root, changes: ["i"], base: "intake/i", kind: "code"},
+        action: :start
+      )
+      |> LoopMove.park()
+
+    run = parked!(root, "1.1", "which lot?", change: "i", loop: loop)
+
+    settle(root)
+
+    assert %{state: :waiting, ask: "which lot?"} = Ash.get!(TaskRun, run.id)
+    refute Enum.any?(settled(root), &match?({"stale", _}, &1))
   end
 
   # protects: coding-loop/FR-2045 a `- [~]` task is open, at any indent.

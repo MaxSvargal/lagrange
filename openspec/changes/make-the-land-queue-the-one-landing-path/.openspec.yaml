@@ -8,3 +8,4 @@ autonomy: attended
 stream: gates
 origin: agent
 metric: bridge_lines lower
+priority: 1
