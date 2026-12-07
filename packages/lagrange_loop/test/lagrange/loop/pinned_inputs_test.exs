@@ -130,6 +130,42 @@ defmodule Lagrange.Loop.PinnedInputsTest do
              for(e <- events(loop, "lock_moved"), do: e.data)
   end
 
+  @tag subject: "Lagrange.Loop.Inputs.relock/3/before-the-turn-after-a-base-merge"
+  test "a lock the base merge moved is fetched before the next turn", %{dir: dir} do
+    root = two_tasks(dir, files: %{"mix.lock" => "l1\n"})
+    test = self()
+    {l1, l2} = {sha("l1\n"), sha("l2\n")}
+
+    refetch = fn wt ->
+      send(test, {:fetched, File.read!(Path.join(wt, "mix.lock"))})
+      :ok
+    end
+
+    steps = [
+      %{write: %{"lib/app.ex" => "a"}, run: fn _ -> land!(root, "mix.lock", "l2\n") end},
+      %{
+        write: %{"lib/b.ex" => "b"},
+        run: fn r -> send(test, {:turn, File.read!(Path.join(r.cwd, "mix.lock"))}) end
+      }
+    ]
+
+    {{:ok, :converged, loop}, _} = run_loop(root, ["c"], steps, refetch: refetch)
+
+    assert [{:fetched, "l2\n"}, {:turn, "l2\n"}] = inbox()
+    assert Ash.get!(Loop, loop.id).lock == l2
+
+    assert [%{"from" => ^l1, "to" => ^l2, "fetch" => "ok"}] =
+             for(e <- events(loop, "lock_moved"), do: e.data)
+  end
+
+  defp inbox(acc \\ []) do
+    receive do
+      {tag, _} = m when tag in [:fetched, :turn] -> inbox([m | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
   @tag scenario: "coding-loop/FR-298/S6"
   test "a conflict merge a turn finished moves the pin", %{dir: dir} do
     root = two_tasks(dir)

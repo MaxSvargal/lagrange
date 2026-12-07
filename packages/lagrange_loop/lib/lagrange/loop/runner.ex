@@ -1957,6 +1957,7 @@ defmodule Lagrange.Loop.Runner do
               )
             )
 
+            pin_lock(st, wt, change)
             restore_kept(st, change, kept, head)
 
           {:error, _} ->
