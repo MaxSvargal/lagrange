@@ -15,6 +15,7 @@
 ## 4. Timing bounds read the load (target: 0 gatehouse timing reds at load over 2 per core)
 
 - [ ] 4.1 Write `testing/FR-1520/S1` to `S3` first in `packages/gatehouse/test/gatehouse/load_bound_test.exs`. All three are red on the base, which has no helper. Then add `packages/gatehouse/test/support/load_bound.exs` and the exclusion in `packages/gatehouse/test/test_helper.exs` (design D6). Verify S1 to S3. Fault-injection plan: read the `:loadavg` override instead of the file; S1 returns 200 and fails. Second: hold the factor at 1 to 4 only; S1 fails. Oracle: a helper that returns the bound unchanged at load 64 on 32 CPUs fails S1. {tokens: 15000}
+  Note (orchestrator, 2026-12-07): the task gate failed on `boundary.packages`: put the module its log names inside its package's boundary or export it on the package surface; no exemption row.
 - [ ] 4.2 Adopt `LoadBound.widen/1` in the 12 assertions of `step_rows_test.exs`, `gate_preflight_test.exs`, `gates_fast_red_test.exs`, `source_rules_test.exs`, `base_mirror_ahead_test.exs`, `tests/prediction_bound_test.exs`, `tests/prediction_test.exs` and tag `tests/step_queue_test.exs` `:timing`. Verify each file green at load 1 with the loadavg file faked at 64 on 32 CPUs (the bound widens, the file stays green). Fault-injection plan: leave `step_rows_test.exs:40` as `first < 200` and run with a 300 ms stall; the widened file passes and the unwidened one fails. Oracle: one remaining fixed bound in the eight files fails the grep of task 5.1. {tokens: 25000}
 
 ## 5. Gates
