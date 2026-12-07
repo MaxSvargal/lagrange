@@ -81,7 +81,7 @@ You are working in a worktree for one change, for an orchestrator or for the loo
   you in the conversation to approve or run named drafts, run
   `mix gatehouse.openspec.approve CHANGE... --commit` in their name; it
   writes that commit (`verification/FR-9128`). Never write the trailers or a
-  status by hand.
+  status by hand. (check: readonly)
 - **Do not tick tasks in a draft change**: `openspec.check` fails. A draft
   needs `proposed/contract.yaml` to be approvable.
 - **When the one local gate slot has been busy for about 10 minutes, hand

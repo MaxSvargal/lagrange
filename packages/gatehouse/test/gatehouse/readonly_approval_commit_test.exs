@@ -9,7 +9,7 @@ defmodule Gatehouse.ReadonlyApprovalCommitTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
-  @config ~s([readonly: ["openspec/changes/*/contract.yaml"]]\n)
+  @config ~s([readonly: ["openspec/changes/*/contract.yaml"], persons: ["ana@example.com"]]\n)
   @contract "openspec/changes/x/contract.yaml"
   @meta "openspec/changes/x/.openspec.yaml"
   @author ["-c", "user.name=Ana", "-c", "user.email=ana@example.com"]
