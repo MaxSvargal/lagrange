@@ -1,0 +1,13 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2218/S1
+    test: test/backups_size_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2218/S2
+    test: test/backups_size_test.exs
+    app: lagrange_host
