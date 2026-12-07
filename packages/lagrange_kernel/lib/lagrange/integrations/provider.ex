@@ -18,7 +18,9 @@ defmodule Lagrange.Integrations.Provider do
   do, as `:one_time`, `:recurring`, `:refund`, `:receipt` or
   `:verified_email`, and the currencies it takes or `:any`; a product asks
   `Lagrange.Integrations.missing/2` which providers would meet a need
-  (`platform/FR-363`).
+  (`platform/FR-363`). The optional `callback/3` answers the provider's
+  callback to one connection, verified and fetched again with that
+  connection's credentials (`platform/FR-364`).
   """
   @moduledoc tier: :extension
 
@@ -37,6 +39,14 @@ defmodule Lagrange.Integrations.Provider do
   @callback features() :: [atom()]
   @doc "The currencies the provider takes, upper-case ISO codes, or `:any`."
   @callback currencies() :: [String.t()] | :any
+  @doc "Answers a callback to the connection: the HTTP status and the outcome."
+  @callback callback(Context.t(), Plug.Conn.t(), handler :: term()) ::
+              {Plug.Conn.status(), term()}
 
-  @optional_callbacks sensitive_keys: 0, lookup: 2, deliver: 2, features: 0, currencies: 0
+  @optional_callbacks sensitive_keys: 0,
+                      lookup: 2,
+                      deliver: 2,
+                      features: 0,
+                      currencies: 0,
+                      callback: 3
 end

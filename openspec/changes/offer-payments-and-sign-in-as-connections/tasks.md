@@ -18,6 +18,7 @@
 
 ## 3. Callbacks
 
-- [ ] 3.1 Write `platform/FR-364/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/integrations/callback_test.exs`, then route callbacks by connection id and fetch through the same connection (design D3). {tokens: 40000}
+- [x] 3.1 Write `platform/FR-364/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/integrations/callback_test.exs`, then route callbacks by connection id and fetch through the same connection (design D3). {tokens: 40000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/callback_test.exs` green (S1, S2, the plug's routing). A paused connection answers 503 so the provider resends; an unknown connection answers 404. The product plugs `Lagrange.Integrations.Callback` in after its plug that assigns `tenant_id`: the web kit has no host-to-tenant plug to put it behind.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/callback.ex -- the callback body's status taken without the fetch
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/callback_test.exs -- "platform/FR-364/S1: a forged paid callback changes nothing"

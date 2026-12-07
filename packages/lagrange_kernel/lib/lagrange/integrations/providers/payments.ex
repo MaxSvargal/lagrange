@@ -46,6 +46,10 @@ if Code.ensure_loaded?(LagrangePayments.Provider) do
         @spec call(Context.t(), atom(), [term()]) :: term()
         def call(ctx, function, args),
           do: Lagrange.Integrations.Providers.Payments.call(@provider, ctx, function, args)
+
+        @impl true
+        def callback(ctx, conn, orders),
+          do: Lagrange.Integrations.Providers.Payments.callback(@provider, ctx, conn, orders)
       end
     end
 
@@ -63,6 +67,23 @@ if Code.ensure_loaded?(LagrangePayments.Provider) do
         fn -> apply(provider, function, args) end
       )
       |> refused(provider)
+    end
+
+    @doc """
+    Answers `provider`'s notification to `ctx`'s connection through
+    `LagrangePayments.Notification.handle/3` with `orders`: verified and the
+    payment fetched again with the connection's credentials, the fetch logged
+    as `:callback` (`platform/FR-364`).
+    """
+    @spec callback(module(), Context.t(), Plug.Conn.t(), LagrangePayments.Notification.orders()) ::
+            {Plug.Conn.status(), term()}
+    def callback(provider, %Context{} = ctx, conn, orders) do
+      LagrangePayments.Provider.using(
+        provider,
+        ctx.secrets,
+        [on_exchange: Context.exchange(ctx, :callback)],
+        fn -> LagrangePayments.Notification.handle(provider, conn, orders) end
+      )
     end
 
     @doc """

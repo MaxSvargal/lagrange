@@ -5,6 +5,7 @@ callback Lagrange.Accounts.Notification.Channel.deliver/3
 callback Lagrange.Accounts.Notification.Sender.readers/3
 callback Lagrange.Accounts.Notification.Sender.render/2
 callback Lagrange.Integrations.Direction.validate/1
+callback Lagrange.Integrations.Provider.callback/3
 callback Lagrange.Integrations.Provider.check/1
 callback Lagrange.Integrations.Provider.currencies/0
 callback Lagrange.Integrations.Provider.deliver/2
@@ -257,11 +258,13 @@ fun Lagrange.Http.describe/1
 fun Lagrange.Http.events/0
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
+fun Lagrange.Integrations.Callback.handle/5
 fun Lagrange.Integrations.Context.exchange/2
 fun Lagrange.Integrations.Context.record/4
 fun Lagrange.Integrations.Context.request/3
 fun Lagrange.Integrations.Directions.Sms.segments/1
 fun Lagrange.Integrations.Providers.Payments.call/4
+fun Lagrange.Integrations.Providers.Payments.callback/4
 fun Lagrange.Integrations.Providers.Payments.check/2
 fun Lagrange.Integrations.Providers.Smtp.email/2
 fun Lagrange.Integrations.adapter/1
@@ -558,6 +561,7 @@ module Lagrange.Http
 module Lagrange.Http.Destination
 module Lagrange.Http.Redact
 module Lagrange.Integrations
+module Lagrange.Integrations.Callback
 module Lagrange.Integrations.Channels.Mail
 module Lagrange.Integrations.Channels.Sms
 module Lagrange.Integrations.Context

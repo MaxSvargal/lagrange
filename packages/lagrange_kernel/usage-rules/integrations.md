@@ -117,6 +117,15 @@ end)
 - Before offering a paid feature, ask `Integrations.missing(tenant_id,
   %{direction: :payments, features: [:recurring], currency: "RUB"})`: `[]`
   means a connection already meets it, else the providers to offer.
+- Plug `Lagrange.Integrations.Callback` into the product's pipeline
+  (`plug Lagrange.Integrations.Callback, handlers: [payments: orders]`)
+  after the plug that assigns `tenant_id`; it answers only
+  `POST /_integrations/...` and passes every other request on. Give
+  the provider `/_integrations/payments/<connection id>` as its callback
+  URL. Never act on a callback's body: the adapter fetches the payment
+  again with that connection's credentials. A controller that routes
+  callbacks itself calls `Lagrange.Integrations.Callback.handle/5` and
+  sends the status it answers.
 
 ## The SMS channel
 
