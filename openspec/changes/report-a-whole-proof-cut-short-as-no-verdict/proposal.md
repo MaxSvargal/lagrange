@@ -21,7 +21,7 @@ from proving that tip again (`lagrange-green:50`,
 
 ## What Changes
 
-- **`deployment/FR-2212`: a whole proof that ends with 124 is no verdict.**
+- **`deployment/FR-2217`: a whole proof that ends with 124 is no verdict.**
   `lagrange-green` prints `deadline, not a verdict`, writes neither
   `lagrange-green-failed` nor `lagrange-green-full`, and exits 75, so main
   is not marked red and the tip is proved again.
@@ -34,7 +34,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: deployment/FR-2212 (added).
+- `deployment`: deployment/FR-2217 (added).
 
 ## Non-Goals
 

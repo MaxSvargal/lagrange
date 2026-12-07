@@ -1,4 +1,4 @@
-# protects: a whole proof that ends with 124 is no verdict: lagrange-green writes no red marker and no lagrange-green-full, exits 75, and the next run proves the tip again (deployment/FR-2212/S1)
+# protects: a whole proof that ends with 124 is no verdict: lagrange-green writes no red marker and no lagrange-green-full, exits 75, and the next run proves the tip again (deployment/FR-2217/S1)
 defmodule LagrangeHost.LoopHostGreenDeadlineTest do
   use ExUnit.Case, async: true
 
@@ -67,8 +67,8 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
     )
   end
 
-  describe "deployment/FR-2212/S1" do
-    @describetag scenario: "deployment/FR-2212/S1"
+  describe "deployment/FR-2217/S1" do
+    @describetag scenario: "deployment/FR-2217/S1"
 
     test "a proof that ends with 124 marks nothing red and the next run proves the tip again",
          %{tmp_dir: dir} do

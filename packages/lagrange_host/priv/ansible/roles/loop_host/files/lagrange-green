@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-443,
-# deployment/FR-487, deployment/FR-1495, deployment/FR-2212).
+# deployment/FR-487, deployment/FR-1495, deployment/FR-2217).
 #
 # Prove the mirror's main whole with every tier and move green forward on a pass:
 #   lagrange-green MIRROR PREPUSH_HELPER [REPO]
@@ -16,7 +16,7 @@
 # failure too: a mirror with no main, or a lock that cannot be taken. When the mirror is not writable the reason
 # goes to $XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed instead.
 #
-# A proof that ends with 124, at a deadline or stopped as hung, is no verdict on main (deployment/FR-2212): the script
+# A proof that ends with 124, at a deadline or stopped as hung, is no verdict on main (deployment/FR-2217): the script
 # says "deadline, not a verdict", writes neither marker nor lagrange-green-full, so the tip is proved again, and exits 75.
 #
 # The proof unit records the `green-full` row of the verdict stream itself (lagrange-prepush, deployment/FR-359);
