@@ -3,3 +3,4 @@ created: 2026-12-07
 status: draft
 level: platform
 blast_radius: coupled
+metric: checkout_listed_price_mismatch_count lower
