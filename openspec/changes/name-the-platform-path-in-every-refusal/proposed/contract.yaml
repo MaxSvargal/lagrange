@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-9134/S1
+    test: test/gatehouse/refusal_person_path_test.exs
+    app: gatehouse
+  - id: verification/FR-9134/S2
+    test: test/gatehouse/refusal_person_path_test.exs
+    app: gatehouse
+  - id: verification/FR-9135/S1
+    test: test/mix/tasks/gatehouse_instruct_test.exs
+    app: gatehouse
+  - id: verification/FR-9135/S2
+    test: test/mix/tasks/gatehouse_instruct_test.exs
+    app: gatehouse
+  - id: verification/FR-9135/S3
+    test: test/mix/tasks/gatehouse_instruct_test.exs
+    app: gatehouse
+  - id: verification/FR-9136/S1
+    test: test/gatehouse/platform_paths_doc_test.exs
+    app: gatehouse
