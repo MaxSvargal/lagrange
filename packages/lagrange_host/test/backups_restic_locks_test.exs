@@ -239,7 +239,7 @@ defmodule LagrangeHost.BackupsResticLocksTest do
         String.trim(line)
       end
 
-    assert length(steps) == 11, inspect(steps)
+    assert length(steps) == 12, inspect(steps)
 
     # The unlock helper reads lock files without taking a lock, so it cannot wait for one.
     reads = &(&1 =~ ~r/^restic cat lock .* --no-lock/)
@@ -248,7 +248,8 @@ defmodule LagrangeHost.BackupsResticLocksTest do
           Enum.reject(
             steps --
               [
-                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic --no-lock cat config)
+                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic --no-lock cat config),
+                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && timeout 60 restic --no-lock cat config)
               ],
             reads
           ) do

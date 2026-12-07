@@ -69,6 +69,7 @@ repository's `ops/tiers.exs`.
 | `:benchmark` | a quiet machine: it asserts a wall-clock bound | `LAGRANGE_BENCHMARK=1` | `mix test.live` on request |
 | `:local_play` | Ansible through `LagrangeHost.LocalPlay` in a scratch directory | `--only local_play`; `mix test.tiers` when `packages/lagrange_host/priv/**` or the lane package's `priv/**` changed, except on a converged host | `mix test.tiers`; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:topology_container` | a Docker daemon; the loop_host Molecule scenario with the loop's topology checks | `LAGRANGE_TOPOLOGY_CONTAINER=1` with `mix test.tiers` | the loop host's nightly proof; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
+| `:integration_vm` | a KVM check host over ssh, with qemu and cloud-image-utils, for fresh Ubuntu VMs | `LAGRANGE_CHECK_HOST=<user@host>` | `LAGRANGE_TEST_SILENCE_MS=3600000 mix test --only integration_vm` on request, a converge being silent for longer than the watchdog's default; a plain `mix test`, `mix test.affected` and `prepush` hold it back |
 | `:integration_caddy` | a real Caddy admin socket | probed | a product's routing lane, where Caddy runs |
 | `:ameriabank` | AmeriaBank's public test merchant and its `AMERIABANK_*` credentials in `.env` | `mix test.live` | `mix test.live` on request |
 | `:tochka` | Tochka Bank's public sandbox, reached over the network | `mix test.live` | `mix test.live` on request |

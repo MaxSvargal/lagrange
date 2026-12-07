@@ -7,7 +7,7 @@ lagrange_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
 lagrange_gateway_launcher_src: "{{ lagrange_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
 lagrange_gateway_systemd_run: /usr/bin/systemd-run
 lagrange_gateway_userns: [/usr/bin/unshare, --user, --map-auto, --map-root-user]
-lagrange_gateway_launch_key: "{{ hostvars[groups['platform'][0]].lagrange_gateway_platform_key | default('') if groups['platform'] | default([]) | length > 0 else '' }}"
+lagrange_gateway_launch_key: ""
 
 lagrange_gateway_platform_account: "{{ lagrange_product }}"
 lagrange_gateway_platform_ssh_dir: "/opt/{{ lagrange_product }}/.ssh"

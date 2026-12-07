@@ -1,8 +1,9 @@
 # deployment/FR-032. Managed by ops/ansible (role wireguard).
-{% if lagrange_wg_peers | length > 0 %}
+{% set opening = groups[lagrange_wg_peer_group] | default([]) %}
+{% if opening | length > 0 %}
 {% set endpoints = [] %}
 {% set addresses = [] %}
-{% for peer in lagrange_wg_peers %}
+{% for peer in opening %}
 {%   set _ = endpoints.append(hostvars[peer].lagrange_wg_endpoint | default(hostvars[peer].ansible_host)) %}
 {%   set _ = addresses.append(hostvars[peer].lagrange_wg_address) %}
 {% endfor %}

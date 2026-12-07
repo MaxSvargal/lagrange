@@ -1,0 +1,11 @@
+- name: Each fresh host answers and has finished its first boot
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: The host answers over ssh
+      ansible.builtin.wait_for_connection:
+        timeout: 900
+
+    - name: Its first boot has finished
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false

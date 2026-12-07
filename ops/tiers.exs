@@ -93,6 +93,14 @@ defmodule Ops.Tiers do
         probe: fn env -> env["LAGRANGE_TOPOLOGY_CONTAINER"] in ["1", "true"] end
       ],
       [
+        tag: :integration_vm,
+        needs: "a KVM check host over ssh, with qemu and cloud-image-utils, for fresh Ubuntu VMs",
+        turned_on: "`LAGRANGE_CHECK_HOST=<user@host>`",
+        runs_in:
+          "`LAGRANGE_TEST_SILENCE_MS=3600000 mix test --only integration_vm` on request, a converge being silent for longer than the watchdog's default; a plain `mix test`, `mix test.affected` and `prepush` hold it back",
+        probe: fn env -> env["LAGRANGE_CHECK_HOST"] not in [nil, ""] end
+      ],
+      [
         tag: :integration_cli,
         runs_in: "`mix test.live` on request; the `live` gate",
         lane: {:live, ["packages/lagrange_model_access", "ops"]}

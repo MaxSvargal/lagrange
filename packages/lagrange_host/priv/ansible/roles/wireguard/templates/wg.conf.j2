@@ -7,7 +7,7 @@ PostUp = wg set %i private-key {{ lagrange_wg_key }}
 
 [Peer]
 # {{ peer }}
-PublicKey = {{ hostvars[peer].lagrange_wg_public_key }}
+PublicKey = {{ lagrange_wg_peer_keys[peer] }}
 AllowedIPs = {{ hostvars[peer].lagrange_wg_address }}/32
 Endpoint = {{ hostvars[peer].lagrange_wg_endpoint | default(hostvars[peer].ansible_host) }}:{{ lagrange_wg_port }}
 PersistentKeepalive = {{ lagrange_wg_keepalive }}
