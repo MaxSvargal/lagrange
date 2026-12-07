@@ -8,3 +8,4 @@ autonomy: attended
 stream: runtime
 origin: agent
 skip_specs: true
+metric: published_site_hours_down_on_an_open_merge lower

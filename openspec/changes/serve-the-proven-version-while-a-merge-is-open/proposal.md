@@ -31,5 +31,11 @@ records the last good version of every environment (`sandbox/FR-248`, `packages/
 
 ## Consumers
 
-Axonn's published sites, through `Lagrange.Hosting.Lifecycle`. Every product that hosts tenant
-environments gets the same behaviour.
+- Axonn: its published sites, through `packages/lagrange_hosting/lib/lagrange/hosting/lifecycle.ex`.
+
+Generic: every product that hosts tenant environments starts them through
+the same lifecycle, so Reelsberry's hosted apps get the same behaviour; the
+change names no product concept.
+Cost: one lifecycle path that starts the last proven version while a
+merge is open.
+Escape hatch: an operator still resolves the merge in the workspace by hand.
