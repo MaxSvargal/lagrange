@@ -22,6 +22,8 @@
   ansible.builtin.import_role:
     name: confinement
     tasks_from: apparmor_profiles
+  vars:
+    lagrange_aa_remove_foreign: true
 
 - name: The product slices
   ansible.builtin.import_role:
@@ -70,7 +72,7 @@
 - name: Start the sandbox slice in the gateway account's user manager
   ansible.builtin.shell:
     cmd: >-
-      /usr/local/bin/lagrange-as -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
+      {{ lagrange_toolchain_as }} -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
       systemctl --user start {{ lagrange_product }}-sandbox.slice
     executable: /bin/bash
   changed_when: false
@@ -115,7 +117,7 @@
 - name: A user scope with a memory limit, as the gateway account
   ansible.builtin.shell:
     cmd: >-
-      /usr/local/bin/lagrange-as -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
+      {{ lagrange_toolchain_as }} -n {{ lagrange_gateway_account }} env XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
       systemd-run --user --scope --quiet -p MemoryMax=64M --
       sh -c 'cat "/sys/fs/cgroup$(cut -d: -f3 </proc/self/cgroup)/memory.max"'
     executable: /bin/bash

@@ -6,6 +6,12 @@
   ansible.builtin.import_tasks: account.yml
   tags: [gateway_account]
 
+- name: The helper the facilities run commands as the gateway account with
+  ansible.builtin.import_role:
+    name: toolchain
+    tasks_from: as
+  tags: [gateway_facilities]
+
 - name: Kernel facilities and the sandbox slice
   ansible.builtin.import_tasks: facilities.yml
   tags: [gateway_facilities]

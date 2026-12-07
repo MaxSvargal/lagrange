@@ -1,8 +1,28 @@
-- name: The peers on the other side of the link that have a key
+- name: The public key of a peer outside this run's --limit, read on that peer
+  ansible.builtin.command:
+    argv: [sh, -c, 'wg pubkey < "$1"', sh, "{{ lagrange_wg_key }}"]
+  loop: >-
+    {{ groups[lagrange_wg_peer_group] | default([]) | map('extract', hostvars)
+       | rejectattr('lagrange_wg_public_key', 'defined') | map(attribute='inventory_hostname') | list }}
+  delegate_to: "{{ item }}"
+  register: lagrange_wg_peer_read
+  changed_when: false
+  failed_when: false
+  ignore_unreachable: true
+  check_mode: false
+
+- name: The peers on the other side of the link that have a key, with that key
   ansible.builtin.set_fact:
-    lagrange_wg_peers: >-
-      {{ groups[lagrange_wg_peer_group] | default([]) | map('extract', hostvars)
-         | selectattr('lagrange_wg_public_key', 'defined') | map(attribute='inventory_hostname') | list }}
+    lagrange_wg_peer_keys: >-
+      {% set read = {} %}{% for r in lagrange_wg_peer_read.results | default([]) %}{% if r.stdout | default('') | length == 44 %}{% set _ = read.update({r.item: r.stdout}) %}{% endif %}{% endfor %}
+      {%- set keys = {} %}{% for h in groups[lagrange_wg_peer_group] | default([]) %}{% set k = hostvars[h].lagrange_wg_public_key | default(read[h] | default('')) %}{% if k | length > 0 %}{% set _ = keys.update({h: k}) %}{% endif %}{% endfor %}{{ keys }}
+
+- name: The peers in the inventory's order, and those outside this run's --limit
+  ansible.builtin.set_fact:
+    lagrange_wg_peers: "{{ lagrange_wg_peer_keys.keys() | list }}"
+    lagrange_wg_peers_outside: >-
+      {{ lagrange_wg_peer_read.results | default([]) | selectattr('stdout', 'defined')
+         | selectattr('stdout', 'match', '^[A-Za-z0-9+/]{43}=$') | map(attribute='item') | list }}
 
 - name: The tunnel's configuration, its private key read from its own file
   ansible.builtin.template:
@@ -11,7 +31,7 @@
     owner: root
     group: root
     mode: "0600"
-  notify: Restart the tunnel
+  notify: Apply the tunnel's peers
 
 - name: The ruleset drop-in directory
   ansible.builtin.file:
@@ -38,6 +58,67 @@
 
 - name: Apply a changed tunnel before reading it back
   ansible.builtin.meta: flush_handlers
+
+- name: The address the tunnel holds, which a reload leaves as it was
+  ansible.builtin.command: ip -4 -o addr show dev {{ lagrange_wg_interface }}
+  register: lagrange_wg_ip_held
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Restart the tunnel when it does not hold its configured address
+  ansible.builtin.systemd_service:
+    name: "wg-quick@{{ lagrange_wg_interface }}.service"
+    state: restarted
+  when: (' ' ~ lagrange_wg_address ~ '/') not in lagrange_wg_ip_held.stdout
+
+- name: This host as a peer of each peer outside this run's --limit, live and in that peer's configuration
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -ec
+      - "{{ lagrange_wg_join }}"
+      - sh
+      - "{{ lagrange_wg_interface }}"
+      - "{{ lagrange_wg_dir }}/{{ lagrange_wg_interface }}.conf"
+      - "{{ lagrange_wg_public_key }}"
+      - "{{ lagrange_wg_address }}"
+      - "{{ lagrange_wg_endpoint | default(ansible_host) }}:{{ lagrange_wg_port }}"
+      - "{{ lagrange_wg_keepalive }}"
+      - "{{ inventory_hostname }}"
+  vars:
+    lagrange_wg_join: |
+      if ! wg show "$1" peers | grep -qxF -- "$3"; then
+        wg set "$1" peer "$3" allowed-ips "$4/32" endpoint "$5" persistent-keepalive "$6"
+        echo joined
+      fi
+      if ! grep -qxF -- "PublicKey = $3" "$2"; then
+        printf '\n[Peer]\n# %s\nPublicKey = %s\nAllowedIPs = %s/32\nEndpoint = %s\nPersistentKeepalive = %s\n' "$7" "$3" "$4" "$5" "$6" >>"$2"
+        echo joined
+      fi
+  loop: "{{ lagrange_wg_peers_outside }}"
+  delegate_to: "{{ item }}"
+  register: lagrange_wg_joined
+  changed_when: "'joined' in lagrange_wg_joined.stdout"
+
+- name: The firewall opening of each peer outside this run's --limit, as that peer's own converge renders it
+  ansible.builtin.template:
+    src: wireguard.nft.j2
+    dest: "{{ lagrange_wg_nft_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    lagrange_wg_on_platform: "{{ item in groups['platform'] | default([]) }}"
+  loop: "{{ lagrange_wg_peers_outside }}"
+  delegate_to: "{{ item }}"
+  register: lagrange_wg_peer_nft
+
+- name: Load the ruleset of each such peer whose opening changed
+  ansible.builtin.command: nft -f /etc/nftables.conf
+  loop: "{{ lagrange_wg_peer_nft.results | default([]) | selectattr('changed') | map(attribute='item') | list }}"
+  delegate_to: "{{ item }}"
+  changed_when: true
 
 - name: The ruleset the kernel holds
   ansible.builtin.command: nft list ruleset
@@ -96,7 +177,7 @@
 
 - name: Read-back, the tunnel holds every peer
   ansible.builtin.assert:
-    that: hostvars[item].lagrange_wg_public_key in lagrange_wg_show.results[2].stdout_lines
+    that: lagrange_wg_peer_keys[item] in lagrange_wg_show.results[2].stdout_lines
     fail_msg: "{{ lagrange_wg_interface }} has no peer {{ item }}"
     quiet: true
   loop: "{{ lagrange_wg_peers }}"

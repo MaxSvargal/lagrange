@@ -110,12 +110,29 @@
     quiet: true
   when: not ansible_check_mode
 
+- name: The platform's launch key, read on the platform host whatever the --limit
+  ansible.builtin.slurp:
+    src: "{{ lagrange_gateway_platform_ssh_dir }}/id_ed25519.pub"
+  delegate_to: "{{ lagrange_gateway_platform_host }}"
+  register: lagrange_gateway_platform_pub
+  failed_when: false
+  check_mode: false
+  when:
+    - lagrange_gateway_launch_key | length == 0
+    - lagrange_gateway_platform_host | length > 0
+
+- name: The launch key the gateway accepts
+  ansible.builtin.set_fact:
+    lagrange_gateway_launch_key: "{{ (lagrange_gateway_platform_pub.content | b64decode).split()[:2] | join(' ') }}"
+  when: lagrange_gateway_platform_pub.content is defined
+
 - name: Read-back, there is a launch key
   ansible.builtin.assert:
     that: lagrange_gateway_launch_key | length > 0
     fail_msg: >-
-      no launch key: set lagrange_gateway_launch_key to the platform's public key, or set
-      lagrange_wireguard_enabled for the platform host so gateway.yml reads it from there
+      no launch key: {{ lagrange_gateway_platform_host | default('the platform host', true) }} holds no
+      {{ lagrange_gateway_platform_ssh_dir }}/id_ed25519.pub; converge its gateway_link part with
+      lagrange_wireguard_enabled set, or set lagrange_gateway_launch_key to the platform's public key
     quiet: true
 
 - name: The launch key may run the launcher and nothing else

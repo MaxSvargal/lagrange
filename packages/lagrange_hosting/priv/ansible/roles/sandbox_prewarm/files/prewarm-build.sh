@@ -16,6 +16,8 @@ binds=()
 for root in /usr /lib /lib64 /bin /sbin /etc; do
 	[ -e "$root" ] && binds+=(--ro-bind "$root" "$root")
 done
+# /etc/resolv.conf links into it where systemd-resolved runs.
+[ -d /run/systemd/resolve ] && binds+=(--ro-bind /run/systemd/resolve /run/systemd/resolve)
 binds+=(--ro-bind "$ERLANG" "$ERLANG" --ro-bind "$ELIXIR" "$ELIXIR")
 
 mix_home=""

@@ -13,14 +13,3 @@
   become: true
   become_user: "{{ lagrange_gateway_platform_account }}"
 
-- name: The launch key's public half
-  ansible.builtin.slurp:
-    src: "{{ lagrange_gateway_platform_ssh_dir }}/id_ed25519.pub"
-  register: lagrange_gateway_platform_pub
-  failed_when: false
-  check_mode: false
-
-- name: The launch key the gateways accept
-  ansible.builtin.set_fact:
-    lagrange_gateway_platform_key: "{{ (lagrange_gateway_platform_pub.content | b64decode).split()[:2] | join(' ') }}"
-  when: lagrange_gateway_platform_pub.content is defined
