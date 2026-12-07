@@ -8,7 +8,7 @@ and `NO_PROXY` with `lagrange_loop_no_proxy` (default
 `localhost,127.0.0.1,::1`), into the `[env]` table of the mise config
 `lagrange_mise_config` names. Every command `lagrange-as` runs under the
 pinned toolchain, the loop's agent turns and its sign-in and egress check
-(`coding-loop/FR-2107`) included, then reaches the outside through it. The
+(`coding-loop/FR-2136`) included, then reaches the outside through it. The
 variable SHALL be the one place a proxy is set for the loop; with it unset
 or empty the config SHALL hold no proxy line. No repository default SHALL
 name a proxy URL.

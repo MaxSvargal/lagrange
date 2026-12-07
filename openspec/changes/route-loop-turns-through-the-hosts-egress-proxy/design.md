@@ -32,7 +32,7 @@ Non-goals: proposal.md, Non-Goals.
 ## Risks / Trade-offs
 
 - [The other local clones of a mirror on the loop host have the same exposure: `lagrange-canary`, `lagrange-deploy`, `lagrange-deps-refresh`, `lagrange-hourly-canary`, `lagrange-rehearse`, the lane-gate seats (`tasks/lane_gate.yml:61`) and the prepush seats] -> a follow-up change gives each `--no-local` with a fixture test.
-- [`curl` missing on a host] -> the probe cannot tell and passes; the turn path (`coding-loop/FR-2106`) still catches a dead turn.
+- [`curl` missing on a host] -> the probe cannot tell and passes; the turn path (`coding-loop/FR-2135`) still catches a dead turn.
 - [A turn's API error words change] -> the pattern list in `Stream.no_egress/1` is the one place to extend; an unmatched error stays a turn that moved no line, as before.
 
 ## Forward review
