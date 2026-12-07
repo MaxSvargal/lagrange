@@ -159,6 +159,42 @@ defmodule LagrangeHost.ObjectsVolumeTest do
     assert File.ls!(home(dir)) == []
   end
 
+  @tag scenario: "deployment/FR-1577/S4"
+  test "a home that already holds objects is kept", %{tmp_dir: dir, name: name} do
+    put_object(dir)
+    File.write!(key(dir), :crypto.strong_rand_bytes(48) |> Base.encode64())
+    volume = Path.join(@objects, "tasks/volume.yml")
+
+    tasks =
+      @objects
+      |> Path.join("tasks/host.yml")
+      |> YamlElixir.read_from_file!()
+      |> Enum.filter(&(&1["name"] =~ ~r/Garage's home (holds|on its)|stays plain/))
+      |> Enum.map(fn
+        %{"ansible.builtin.import_tasks" => _} = task ->
+          %{task | "ansible.builtin.import_tasks" => volume}
+
+        task ->
+          task
+      end)
+
+    {output, status} =
+      play(dir, "host", @objects, tasks, %{
+        lagrange_product: "demo",
+        lagrange_secrets_dir: secrets(dir),
+        lagrange_garage_home: home(dir),
+        lagrange_objects_volume_file: backing(dir),
+        lagrange_objects_volume_size: "64M",
+        lagrange_objects_volume_name: name,
+        lagrange_objects_crypttab: Path.join(dir, "crypttab")
+      })
+
+    assert status == 0, output
+    assert output =~ "#{home(dir)} holds objects on the root filesystem"
+    refute File.exists?(backing(dir))
+    assert File.read!(Path.join([home(dir), "data", "object"])) =~ @marker
+  end
+
   @tag scenario: "deployment/FR-1577/S3"
   test "a restored key opens the volume and no new key is generated", %{tmp_dir: dir, name: name} do
     {output, status} = converge_secrets(dir)

@@ -38,8 +38,32 @@
       secret: "{{ lagrange_objects_secret_files.results[2].content | default('') | b64decode | trim }}"
   no_log: true
 
+- name: Whether Garage's home holds objects from before its volume
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - '! mountpoint -q "$1" && [ -n "$(ls -A "$1" 2>/dev/null)" ] && ! cryptsetup isLuks "$2" 2>/dev/null'
+      - sh
+      - "{{ lagrange_garage_home }}"
+      - "{{ lagrange_objects_volume_backing }}"
+  register: lagrange_objects_home_plain
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: A home that holds objects stays plain until they are moved, a notice
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ lagrange_garage_home }} holds objects on the root filesystem, so no encrypted volume
+      was made over it and Garage keeps serving them (deployment/FR-1577/S4). Move them onto the volume
+      as usage-rules/hosts.md "Moving Garage's home onto its encrypted volume" says; that needs free
+      space for a {{ lagrange_objects_volume_size }} volume larger than the home.
+  when: lagrange_objects_home_plain.rc == 0
+
 - name: Garage's home on its encrypted volume
   ansible.builtin.import_tasks: volume.yml
+  when: lagrange_objects_home_plain.rc != 0
 
 - name: Garage's account, directories, configuration and unit
   block:

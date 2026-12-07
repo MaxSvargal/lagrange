@@ -13,6 +13,11 @@
 - [x] 2.2 A migration note in `packages/lagrange_host/usage-rules/hosts.md` for hosts converged before this change: stop Garage, copy into the volume, start. {no-behavior: docs}
   Verify: `packages/lagrange_host/usage-rules/hosts.md`, "Moving Garage's home onto its encrypted volume", read against `roles/objects/tasks/volume.yml`.
 
+- [x] 2.3 Test first: `deployment/FR-1577/S4` in `packages/lagrange_host/test/objects_volume_test.exs` converges `host.yml`'s home check, notice and volume import onto a plain home holding an object. Then `roles/objects/tasks/host.yml` imports `volume.yml` only when the home is a mount, empty, or its backing is already LUKS, and prints a notice otherwise. Oracle: on the base the volume steps run over the home and the object is hidden under the mount.
+  Fault-injection: `packages/lagrange_host/priv/ansible/roles/objects/tasks/host.yml` -- drop the `when:` on the `volume.yml` import; S4 finds a backing file and the object hidden.
+  Caught-by: `packages/lagrange_host/test/objects_volume_test.exs` (`deployment/FR-1577/S4`).
+  Verify: `mix test test/objects_volume_test.exs --include local_play` in `packages/lagrange_host` as root with cryptsetup (not run here: macOS). Prod 130.17.18.224 converged with it, its 30G home kept plain.
+
 ## 3. Gates
 
 - [ ] 3.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate encrypt-object-store-data-at-rest --strict` and 178 `precommit`. Verify that each exits 0. {no-behavior: gate runs}
