@@ -96,12 +96,6 @@ Capabilities affected: platform
 
 ## Decision
 
-By:
-Date:
-Rationale:
-
-## Decision
-
 By: person (owner, standing permission 13)
 Date: 2026-11-19
 Rationale: accepted as recommended; after a lost reply only the stable reference identifies the message, so lookup takes the Sent record and Context carries the reference.

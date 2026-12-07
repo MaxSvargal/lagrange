@@ -41,4 +41,6 @@ Contract rows FR-389/S4 and FR-390/S1 to S3 are removed.
 
 ## Decision
 
-Accepted by the person (standing permissions item 13) on the owner's order of 2026-11-30.
+By: person (owner, standing permission 13)
+Date: 2026-11-30
+Rationale: accepted as recommended on the owner's order; a check that needs a real LLM runs apart and is off by default, so the derive phase rehearses nothing.
