@@ -128,7 +128,7 @@ defmodule Lagrange.Loop.Accounts do
   text}`, `{:not_signed_in, name, until}` once the turn ran on another
   account, `{:none_signed_in, names, text}` when no account it may use is
   signed in, `{:no_egress, text, until}` when the turn reached no API and
-  every account is held until `until` (`coding-loop/FR-2106`), and `{:fault, text}`),
+  every account is held until `until` (`coding-loop/FR-2135`), and `{:fault, text}`),
   `:machine` (`{dir, lanes}` for the machine slot, or `nil`) and
   `:waiting`, called once when a turn waits for a slot. A slot wait ends
   after `:slot_wait` ms (60 minutes): `:notify` is told `{:ran_out,
@@ -268,7 +268,7 @@ defmodule Lagrange.Loop.Accounts do
     end
   end
 
-  # coding-loop/FR-2106: the machine reached no API, so no account of the pool takes a turn.
+  # coding-loop/FR-2135: the machine reached no API, so no account of the pool takes a turn.
   defp no_egress(account, {:error, {:no_egress, text}} = result, opts) do
     until = DateTime.add(DateTime.utc_now(), opts[:limit_wait], :second)
     for a <- opts[:pool], do: LimitHold.place(a.dir, until, LimitHold.no_egress(a.dir), "loop")

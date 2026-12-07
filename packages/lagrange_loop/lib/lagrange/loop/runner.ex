@@ -314,7 +314,7 @@ defmodule Lagrange.Loop.Runner do
     {:refused, reasons}
   end
 
-  # coding-loop/FR-2106, coding-loop/FR-2107: one open notice per host while it reaches no API.
+  # coding-loop/FR-2135, coding-loop/FR-2136: one open notice per host while it reaches no API.
   defp no_egress_alert(root, change, text) do
     {:ok, host} = :inet.gethostname()
 
@@ -2957,7 +2957,7 @@ defmodule Lagrange.Loop.Runner do
         record(st, run, task.change, "limit_refused", %{"reason" => text})
         park(st, run, task, Settle.limit_ask(text), %{})
 
-      # coding-loop/FR-2106: the machine's failure, parked as a refusal the probe session retries.
+      # coding-loop/FR-2135: the machine's failure, parked as a refusal the probe session retries.
       {{:error, {:no_egress, text}}, nil} ->
         record(st, run, task.change, "harness_fault", %{"reason" => text, "cause" => "egress"})
         park(st, run, task, Settle.limit_ask(text), %{})

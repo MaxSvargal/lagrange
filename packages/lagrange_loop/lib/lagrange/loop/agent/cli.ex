@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   CLI may write no line before the turn stops it and returns
   `{:error, {:agent_silent, minutes, tail}}`. A turn that ended before any
   tool call on an API it could not reach is `{:error, {:no_egress, text}}`
-  (`Stream.no_egress/1`, `coding-loop/FR-2106`).
+  (`Stream.no_egress/1`, `coding-loop/FR-2135`).
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
@@ -281,7 +281,7 @@ defmodule Lagrange.Loop.Agent.Cli do
   1 is not signed in, and any other status, a refused sudo among them, is
   `:unknown` (`coding-loop/FR-1893`).
 
-  A signed-in account then proves its egress (`coding-loop/FR-2107`): `curl`
+  A signed-in account then proves its egress (`coding-loop/FR-2136`): `curl`
   of the option `:egress` (default the agent's API, `ANTHROPIC_BASE_URL`
   when the environment sets it; `false` for none) in the same environment
   and as the same user. No connection or an HTTP 403 is `{:error,

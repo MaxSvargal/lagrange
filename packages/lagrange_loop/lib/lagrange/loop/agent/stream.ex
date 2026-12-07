@@ -199,7 +199,7 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   @doc """
   The API error that ended the turn `events` before any tool call because the
-  machine reached no API (`coding-loop/FR-2106`): a blocked network, a refused
+  machine reached no API (`coding-loop/FR-2135`): a blocked network, a refused
   connection, a failed name lookup or a refusing proxy; `nil` otherwise. Its
   words come from an error `result` event or a text that starts `API Error`.
   """
