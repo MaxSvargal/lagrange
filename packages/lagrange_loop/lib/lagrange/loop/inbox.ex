@@ -631,6 +631,31 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Ends the waiting `run` `abandoned` with `reason` and closes its open ask
+  (`coding-loop/FR-2237`); its loop is left to the caller to settle. The run.
+  """
+  @spec abandon_run(Path.t(), struct(), String.t()) :: struct()
+  def abandon_run(root, run, reason) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: run.loop_id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "abandoned",
+        data: %{"task" => run.task, "reason" => reason, "ask" => run.ask}
+      },
+      action: :record
+    )
+
+    run = Ash.update!(run, %{ask: "abandoned: " <> reason}, action: :abandon)
+    close_ask(root, run)
+    run
+  end
+
+  @doc """
   Why the run `run` can no longer take an answer (`coding-loop/FR-737`):
   `its run is gone` for `nil`, `its run was withdrawn: REASON` for a
   withdrawn run, else `its run is STATE`.
@@ -640,6 +665,9 @@ defmodule Lagrange.Loop.Inbox do
 
   def ended(%{state: :failed, ask: "withdrawn: " <> reason}),
     do: "its run was withdrawn: " <> reason
+
+  def ended(%{state: :abandoned, ask: "abandoned: " <> reason}),
+    do: "its run was abandoned: " <> reason
 
   def ended(%{state: state}), do: "its run is #{state}"
 

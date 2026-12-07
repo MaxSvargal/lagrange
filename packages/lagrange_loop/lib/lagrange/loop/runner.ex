@@ -5918,27 +5918,26 @@ defmodule Lagrange.Loop.Runner do
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
   # order (`coding-loop/FR-587`). So is one another run of the loop still runs in: the
-  # loop itself, or another answer (`coding-loop/FR-668`). `{:ok, restored | nil, loop}`.
-  defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
+  # loop itself, or another answer (`coding-loop/FR-668`). A gone worktree outside this
+  # host's slot root takes a slot here, or ends the run abandoned when its kept work is
+  # not in this repository (`coding-loop/FR-2237`). `{:ok, restored | nil, loop}`.
+  defp restore_worktree(root, {loop, run, brings}, {pool, config, _text} = slot, opts) do
     path = loop.worktree
     prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
+    taking =
+      prepare ++
+        [slot_waits: opts[:slot_waits], share: opts[:share], pool_profile: opts[:pool_profile]]
+
     cond do
       Slot.slot?(path) and not answer_holds?(loop, run, path) ->
-        take_slot(
-          root,
-          {loop, run, brings},
-          slot,
-          prepare ++
-            [
-              slot_waits: opts[:slot_waits],
-              share: opts[:share],
-              pool_profile: opts[:pool_profile]
-            ]
-        )
+        take_slot(root, {loop, run, brings}, slot, taking)
 
       File.dir?(path) ->
         {:ok, nil, loop}
+
+      pool && Path.dirname(path) != Path.expand(pool.dir) ->
+        rehome(root, {loop, run, brings}, slot, taking)
 
       true ->
         _ = Git.run(root, ["worktree", "prune"])
@@ -5951,6 +5950,25 @@ defmodule Lagrange.Loop.Runner do
 
         with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
              do: {:ok, %{"source" => source, "from" => from, "worktree" => path}, loop}
+    end
+  end
+
+  defp rehome(root, {loop, run, _brings} = parked, {pool, _config, _text} = slot, taking) do
+    kept = run.ref || "refs/heads/" <> run.branch
+    from = loop.worktree
+
+    if Git.commit(root, kept) do
+      with {:ok, restored, loop} <- take_slot(root, parked, slot, taking),
+           do: {:ok, Map.put(restored, "rehomed_from", from), loop}
+    else
+      reason =
+        "its worktree #{loop.worktree} lies outside this host's slot root #{pool.dir} " <>
+          "and its kept work #{kept} is not in this repository"
+
+      Inbox.abandon_run(root, run, reason)
+      Lagrange.Loop.Store.LoopMove.settle_loop(loop.id)
+      IO.puts("run #{String.slice(run.id, 0, 8)} abandoned: #{reason}")
+      {:ok, :abandoned}
     end
   end
 

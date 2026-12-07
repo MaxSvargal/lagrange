@@ -126,7 +126,16 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:outcome, :atom,
       public?: true,
       constraints: [
-        one_of: [:running, :waiting, :converged, :stalled, :refused, :failed, :stopped]
+        one_of: [
+          :running,
+          :waiting,
+          :converged,
+          :stalled,
+          :refused,
+          :failed,
+          :stopped,
+          :abandoned
+        ]
       ]
     )
 
