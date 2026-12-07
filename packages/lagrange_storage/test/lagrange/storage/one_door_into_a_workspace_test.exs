@@ -13,7 +13,8 @@ defmodule Lagrange.Storage.OneDoorIntoAWorkspaceTest do
   ## The rule
 
   Outside `Lagrange.Storage.Filesystem`, no source file that calls
-  `workspace_path/1` or `ensure_workspace/1` may call `File.mkdir_p` at all.
+  `workspace_path/1` or `ensure_workspace/1` may call `File.mkdir_p` or the
+  storage backend's `mkdir_p` at all.
   That is blunter than "not on a path derived from `workspace_path`", which
   cannot be decided by reading one file, and it is checkable.
 
@@ -36,7 +37,7 @@ defmodule Lagrange.Storage.OneDoorIntoAWorkspaceTest do
 
   # The run's own scratch. See the moduledoc: it is not a workspace, and the
   # test below fails if this line stops existing.
-  @not_a_workspace ["File.mkdir_p!(storage_path)"]
+  @not_a_workspace ["Files.mkdir_p(storage_path)"]
 
   defp source_files do
     Enum.flat_map(~w(acme acme_web), fn app ->
@@ -66,7 +67,7 @@ defmodule Lagrange.Storage.OneDoorIntoAWorkspaceTest do
         code = Enum.join(lines, "\n"),
         Enum.any?(@resolvers, &String.contains?(code, &1)),
         line <- lines,
-        String.contains?(line, "File.mkdir_p"),
+        line =~ ~r/\bFiles?\.mkdir_p/,
         not Enum.any?(@not_a_workspace, &String.contains?(line, &1)),
         do: {relative, String.trim(line)}
   end
