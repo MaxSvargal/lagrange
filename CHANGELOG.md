@@ -18,3 +18,7 @@
 - Fulfilment: the `OrderCore.Fulfilment` behaviour and its kinds; signed
   download links (`Fulfilment.Download`) valid 7 days and 5 uses, renewable
   from the order, refused once the order is refunded (`OrderCore.refund/2`).
+- Recurring plans (`OrderCore.Recurring`): a plan line's subscription
+  renewed by charging the saved method each period, past due for 3 days
+  after a failed renewal with retries on days 1 and 3, then ended; a
+  cancel keeps access to the end of the paid period.

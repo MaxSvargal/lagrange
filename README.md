@@ -60,6 +60,24 @@ either limit is refused with `:expired` or `:used_up`, an altered one with
 with `:unpaid` or `:refunded`. `renew/3` gives a paid order's buyer a new
 link from the order's page.
 
+## Recurring plans
+
+A line of kind `:plan` with `opts: [interval: :month]` (or `:year`)
+starts a subscription once its first payment saved a method at the
+provider:
+
+```elixir
+{:ok, sub} = OrderCore.Recurring.subscribe(store, order, line, payment.method)
+OrderCore.Recurring.renew_due(store, provider, DateTime.utc_now())
+OrderCore.Recurring.access(store, sub.id, DateTime.utc_now())
+```
+
+`renew_due/3` charges the saved method once per period through
+`PaymentProviders.Renewal`, with periods from `PaymentProviders.Period`.
+Access is `:active` until the period's end, `:past_due` for 3 days after a
+failed renewal (retried on days 1 and 3), then `:ended`. `cancel/3` keeps
+access to the end of the paid period and charges nothing more.
+
 ## Promo codes
 
 ```elixir
