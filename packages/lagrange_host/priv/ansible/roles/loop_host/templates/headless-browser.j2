@@ -1,0 +1,14 @@
+# deployment/FR-1610. Managed by ops/ansible (role loop_host, headless_browser).
+#
+# Grants the user-namespace capability to the headless browsers the repository
+# rows declare, by their versioned path, and to no other path. The link on the
+# PATH is not what AppArmor sees; its target is.
+abi <abi/4.0>,
+
+include <tunables/global>
+
+profile {{ lagrange_product }}-headless-browser {{ lagrange_headless_root }}/chrome-*/{{ lagrange_headless_rel }} flags=(unconfined) {
+  userns,
+
+  include if exists <local/{{ lagrange_product }}-headless-browser>
+}

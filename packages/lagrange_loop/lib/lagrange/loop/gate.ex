@@ -283,20 +283,7 @@ defmodule Lagrange.Loop.Gate do
   # GATEHOUSE_LOCAL_ONLY=1 leaves it no seat; else nil.
   defp shim(opts) do
     [exe | _] = Keyword.get(opts, :remote_command, ["mix", "gatehouse.remote"])
-
-    case System.find_executable(exe) do
-      nil -> nil
-      path -> if Path.basename(resolved(path, 8)) == "lagrange-mix", do: :shim
-    end
-  end
-
-  defp resolved(path, 0), do: path
-
-  defp resolved(path, hops) do
-    case File.read_link(path) do
-      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
-      {:error, _} -> path
-    end
+    if Worktree.seat_built?(exe), do: :shim
   end
 
   # coding-loop/FR-2018: the runner's own prepush holds the grant, the

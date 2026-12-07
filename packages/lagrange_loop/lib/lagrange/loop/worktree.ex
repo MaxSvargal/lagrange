@@ -95,6 +95,7 @@ defmodule Lagrange.Loop.Worktree do
 
   defp ready(path, opts) do
     with true <- Keyword.get(opts, :ready, true) != false,
+         false <- remote?(opts),
          {:refused, :not_ready, line} <-
            WorktreeReady.check(path, cmd: opts[:cmd] || (&Prepared.run_mix/3), build: false) do
       {:error, {:not_ready, line}}
@@ -178,7 +179,7 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp prep_opts(opts) do
-    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired]),
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired, :mix]),
       loop_id: opts[:owner]
     )
   end
@@ -258,16 +259,29 @@ defmodule Lagrange.Loop.Worktree do
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
-  `:repaired` when given (`deployment/FR-525`).
+  `:repaired` when given (`deployment/FR-525`), with `steps_ms`, the wall of
+  each step (`coding-loop/FR-2061`).
+
+  Where `mix` (`:mix`; without it, the `mix` on `PATH` unless a `:cmd`
+  runner is given, which runs the steps itself) is `lagrange-mix`, each
+  mix command would run on a check host's seat in its own build and bring
+  back neither `deps/` nor `_build/`: the preparation runs none, records
+  `remote: true` and is `:ok` (`coding-loop/FR-2060`).
   """
   @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
   def prepare(path, opts \\ []) do
     run = opts[:cmd] || (&Prepared.run_mix/3)
     offline = opts[:offline] == true
+    remote = remote?(opts)
+    clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
 
-    {{result, fetch}, cost} =
+    {{result, fetch, walls}, cost} =
       Prepared.measure(
-        fn -> steps(path, run, offline, opts[:steps] || []) end,
+        fn ->
+          if remote,
+            do: {:ok, nil, %{}},
+            else: steps(path, run, offline, opts[:steps] || [], clock)
+        end,
         Keyword.take(opts, [:clock, :cpu])
       )
 
@@ -278,6 +292,8 @@ defmodule Lagrange.Loop.Worktree do
           "hit" => fetch == :hit,
           "miss" => fetch == :miss,
           "dir" => path,
+          "remote" => remote,
+          "steps_ms" => walls,
           "status" => if(result == :ok, do: "ok", else: "failed")
         })
 
@@ -289,11 +305,46 @@ defmodule Lagrange.Loop.Worktree do
     result
   end
 
-  defp steps(path, run, offline, extra) do
-    Enum.reduce_while(@prepare ++ extra, {:ok, :online}, fn args, {:ok, fetch} ->
-      case step(run, path, args, offline) do
-        {{_, 0}, f} -> {:cont, {:ok, f || fetch}}
-        {{out, _}, f} -> {:halt, {{:error, {:prepare, Enum.join(args, " "), out}}, f || fetch}}
+  @doc """
+  Whether the executable `exe` resolves, through its links, to
+  `lagrange-mix` (`coding-loop/FR-1919`): every mix command it runs builds
+  on a check host's seat, never here.
+  """
+  @spec seat_built?(String.t()) :: boolean()
+  def seat_built?(exe) do
+    case System.find_executable(exe) do
+      nil -> false
+      path -> Path.basename(resolved(path, 8)) == "lagrange-mix"
+    end
+  end
+
+  defp remote?(opts) do
+    cond do
+      mix = opts[:mix] -> seat_built?(mix)
+      opts[:cmd] -> false
+      true -> seat_built?("mix")
+    end
+  end
+
+  defp resolved(path, 0), do: path
+
+  defp resolved(path, hops) do
+    case File.read_link(path) do
+      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
+      {:error, _} -> path
+    end
+  end
+
+  defp steps(path, run, offline, extra, clock) do
+    Enum.reduce_while(@prepare ++ extra, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
+      t0 = clock.()
+      done = step(run, path, args, offline)
+      name = Enum.join(args, " ")
+      walls = Map.put(walls, name, clock.() - t0)
+
+      case done do
+        {{_, 0}, f} -> {:cont, {:ok, f || fetch, walls}}
+        {{out, _}, f} -> {:halt, {{:error, {:prepare, name, out}}, f || fetch, walls}}
       end
     end)
   end

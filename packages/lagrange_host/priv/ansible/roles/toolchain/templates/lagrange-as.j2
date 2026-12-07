@@ -58,6 +58,14 @@ env_vars=(
   "LANG=C.UTF-8"
 )
 
+# The model egress proxy's address, when the host has one (deployment/FR-2211).
+egress_vars=()
+if [ -r "{{ lagrange_egress_env_file | default('/etc/lagrange/egress.env') }}" ]; then
+  while IFS= read -r line; do
+    case "$line" in HTTPS_PROXY=* | HTTP_PROXY=* | NO_PROXY=*) egress_vars+=("$line") ;; esac
+  done <"{{ lagrange_egress_env_file | default('/etc/lagrange/egress.env') }}"
+fi
+
 if [ "$same" -eq 1 ] || [ "$(id -un)" = "$account" ]; then
   switch=(env)
 elif [ "$(id -u)" -eq 0 ]; then
@@ -79,6 +87,6 @@ fi
 with_local_bin='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
 
 if [ "$plain" -eq 1 ]; then
-  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" sh -c "$with_local_bin" sh "$@"
+  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "${egress_vars[@]}" sh -c "$with_local_bin" sh "$@"
 fi
-exec "${switch[@]}" env -u LC_ALL "HOME=$home" "${env_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"
+exec "${switch[@]}" env -u LC_ALL "HOME=$home" "${env_vars[@]}" "${egress_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"

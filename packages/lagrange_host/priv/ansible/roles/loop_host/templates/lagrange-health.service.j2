@@ -10,8 +10,11 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
-{% if lagrange_waste_enabled | bool %}
-Environment="LAGRANGE_UNIT_LOGS=lagrange-waste.service={{ lagrange_waste_log }}"
+{% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
+   + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]
+      if lagrange_egress_proxy | default({}) | length > 0 else []) %}
+{% if unit_logs %}
+Environment="LAGRANGE_UNIT_LOGS={{ unit_logs | join(' ') }}"
 {% endif %}
 ExecStartPre=+{{ lagrange_health_units_script }} {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
 {% if lagrange_trainq_enabled | bool %}

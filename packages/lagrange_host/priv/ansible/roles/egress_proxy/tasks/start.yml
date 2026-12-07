@@ -1,0 +1,65 @@
+- name: Systemd reads the changed units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: >-
+    lagrange_egress_units is changed or lagrange_egress_tunnel_unit is changed
+    or lagrange_egress_steward_dropin is changed
+
+- name: The tunnel runs, restarted when its unit changed
+  ansible.builtin.systemd_service:
+    name: lagrange-egress-tunnel.service
+    enabled: true
+    state: "{{ 'restarted' if lagrange_egress_tunnel_unit is changed else 'started' }}"
+  when: lagrange_egress_exit | length > 0
+
+- name: Without an exit, no tunnel
+  ansible.builtin.systemd_service:
+    name: lagrange-egress-tunnel.service
+    enabled: false
+    state: stopped
+  failed_when: false
+  when: lagrange_egress_exit | length == 0
+
+# The hand-made proxy goes only for a proxy that answers; else it runs again and the converge fails (deployment/FR-2208).
+- name: The proxy runs in place of the hand-made one
+  block:
+    - name: The hand-made proxy is stopped and disabled
+      ansible.builtin.systemd_service:
+        name: "{{ lagrange_egress_proxy.retire_unit }}"
+        enabled: false
+        state: stopped
+      when: lagrange_egress_proxy.retire_unit | default('') | length > 0
+
+    - name: The proxy runs, restarted when its config, providers or unit changed
+      ansible.builtin.systemd_service:
+        name: lagrange-egress-proxy.service
+        enabled: true
+        state: >-
+          {{ 'restarted' if (lagrange_egress_config is changed or lagrange_egress_adopt is changed
+             or lagrange_egress_exit_provider is changed or lagrange_egress_exit_gone is changed
+             or lagrange_egress_units.results[0] is changed) else 'started' }}
+
+    - name: The proxy answers on its port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ lagrange_egress_proxy.port }}"
+        timeout: 30
+  rescue:
+    - name: The hand-made proxy runs again
+      ansible.builtin.systemd_service:
+        name: "{{ lagrange_egress_proxy.retire_unit }}"
+        enabled: true
+        state: started
+      when: lagrange_egress_proxy.retire_unit | default('') | length > 0
+
+    - name: The converge stops on a proxy that does not answer
+      ansible.builtin.fail:
+        msg: >-
+          lagrange-egress-proxy.service does not answer on 127.0.0.1:{{ lagrange_egress_proxy.port }}
+          ({{ ansible_failed_result.msg | default('') }}); read journalctl -u lagrange-egress-proxy.service
+
+- name: The probe's timer runs
+  ansible.builtin.systemd_service:
+    name: lagrange-egress-probe.timer
+    enabled: true
+    state: started

@@ -1,0 +1,163 @@
+- name: The proxy's inventory names a port over 1024, and an exit its host and SOCKS port
+  ansible.builtin.assert:
+    that:
+      - lagrange_egress_proxy.port is defined
+      - lagrange_egress_proxy.port | int > 1024
+      - not lagrange_egress_exit or (lagrange_egress_exit.host | default('') | length > 0)
+      - not lagrange_egress_exit or (lagrange_egress_exit.socks_port | default(0) | int > 1024)
+    fail_msg: >-
+      lagrange_egress_proxy needs `port` over 1024, and its `exit` a `host` and a `socks_port` over 1024
+      (deployment/FR-2208, deployment/FR-2209)
+    quiet: true
+
+- name: The proxy's binary
+  ansible.builtin.stat:
+    path: "{{ lagrange_egress_binary }}"
+  register: lagrange_egress_binary_stat
+
+- name: The proxy's binary is there
+  ansible.builtin.assert:
+    that: lagrange_egress_binary_stat.stat.executable | default(false)
+    fail_msg: "{{ lagrange_egress_binary }} is not an executable; install mihomo there or set lagrange_egress_binary"
+    quiet: true
+
+- name: The proxy's and the tunnel's accounts, with no login shell
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ item.home }}"
+    create_home: false
+  loop: >-
+    {{ [{'name': lagrange_egress_user, 'home': lagrange_egress_home}]
+       + ([{'name': lagrange_egress_tunnel_user, 'home': lagrange_egress_tunnel_home}] if lagrange_egress_exit else []) }}
+  loop_control:
+    label: "{{ item.name }}"
+  when: lagrange_egress_accounts | bool
+
+- name: The proxy's configuration directory, its account's to read
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_etc }}"
+    state: directory
+    owner: "{{ lagrange_egress_file_owner }}"
+    group: "{{ lagrange_egress_group }}"
+    mode: "0750"
+
+- name: The proxy's home, its account's alone
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_home }}"
+    state: directory
+    owner: "{{ lagrange_egress_user }}"
+    group: "{{ lagrange_egress_group }}"
+    mode: "0700"
+
+- name: The adoption and probe scripts
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ lagrange_egress_bin_dir }}/{{ item }}"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0755"
+  loop:
+    - lagrange-egress-adopt
+    - lagrange-egress-probe
+
+# The credentials never leave the host: the script reads the hand-made config there, writes the provider file there,
+# and prints a count only (deployment/FR-2208).
+- name: The upstream provider file, seeded once from the hand-made config
+  ansible.builtin.command:
+    argv: >-
+      {{ [lagrange_egress_bin_dir ~ '/lagrange-egress-adopt', lagrange_egress_etc ~ '/upstream.yaml']
+         + ([lagrange_egress_proxy.adopt_config] if lagrange_egress_proxy.adopt_config | default('') else []) }}
+  register: lagrange_egress_adopt
+  changed_when: lagrange_egress_adopt.stdout is match('adopted')
+  failed_when: false
+  no_log: true
+
+- name: The provider file is there
+  ansible.builtin.assert:
+    that: lagrange_egress_adopt.rc == 0
+    fail_msg: "{{ lagrange_egress_adopt.stderr | default('the adoption script failed') }}"
+    quiet: true
+
+- name: The provider file is the proxy account's alone
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_etc }}/upstream.yaml"
+    owner: "{{ lagrange_egress_user }}"
+    group: "{{ lagrange_egress_group }}"
+    mode: "0600"
+
+- name: The second path's provider
+  ansible.builtin.template:
+    src: exit.yaml.j2
+    dest: "{{ lagrange_egress_etc }}/exit.yaml"
+    owner: "{{ lagrange_egress_file_owner }}"
+    group: "{{ lagrange_egress_group }}"
+    mode: "0640"
+  register: lagrange_egress_exit_provider
+  when: lagrange_egress_exit | length > 0
+
+- name: Without an exit, no second path's provider
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_etc }}/exit.yaml"
+    state: absent
+  register: lagrange_egress_exit_gone
+  when: lagrange_egress_exit | length == 0
+
+- name: The proxy's main config, written only when the proxy's own check accepts it
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: "{{ lagrange_egress_etc }}/config.yaml"
+    owner: "{{ lagrange_egress_file_owner }}"
+    group: "{{ lagrange_egress_group }}"
+    mode: "0640"
+    validate: env SAFE_PATHS={{ lagrange_egress_etc }} {{ lagrange_egress_binary }} -t -d {{ lagrange_egress_home }} -f %s
+  register: lagrange_egress_config
+
+- name: The tunnel's key, made on the host and never copied off it
+  ansible.builtin.import_tasks: tunnel.yml
+  when: lagrange_egress_exit | length > 0
+
+- name: The proxy's units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_egress_unit_dir }}/{{ item }}"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0644"
+  loop:
+    - lagrange-egress-proxy.service
+    - lagrange-egress-probe.service
+    - lagrange-egress-probe.timer
+  register: lagrange_egress_units
+
+- name: The proxy's address, one file every launcher reads (deployment/FR-2211)
+  ansible.builtin.template:
+    src: egress.env.j2
+    dest: "{{ lagrange_egress_env_file }}"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0644"
+
+- name: The loop group's login shells export it
+  ansible.builtin.template:
+    src: lagrange-egress.sh.j2
+    dest: "{{ lagrange_egress_profile }}"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0644"
+
+- name: The steward's drop-in directory
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_unit_dir }}/{{ lagrange_egress_steward_unit }}.d"
+    state: directory
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0755"
+
+- name: The steward reads it
+  ansible.builtin.template:
+    src: 50-egress.conf.j2
+    dest: "{{ lagrange_egress_unit_dir }}/{{ lagrange_egress_steward_unit }}.d/50-egress.conf"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0644"
+  register: lagrange_egress_steward_dropin
+
+- name: The units run
+  ansible.builtin.import_tasks: start.yml
+  when: lagrange_egress_start | bool

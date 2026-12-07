@@ -18,8 +18,8 @@ volume for the seats (a second file system breaks hard links and reflinks betwee
 
 ## Enforcement
 
-`loop_host_loop_volume_test.exs` keys `deployment/FR-2047/S1` and `deployment/FR-2048/S1`; a task-gate test
-with a fake `cp` on `PATH` keys `coding-loop/FR-2066/S1` and `S2`.
+`loop_host_loop_volume_test.exs` keys `deployment/FR-2212/S1` and `deployment/FR-2048/S1`; a task-gate test
+with a fake `cp` on `PATH` keys `coding-loop/FR-2126/S1` and `S2`.
 
 ## Forward review
 

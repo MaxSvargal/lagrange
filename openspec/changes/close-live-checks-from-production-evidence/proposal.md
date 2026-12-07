@@ -20,7 +20,7 @@ answer sat in three queries; the task waited for someone to think of them.
 
 ## What Changes
 
-- **A task names a live check (`coding-loop/FR-2063`).** A task line may
+- **A task names a live check (`coding-loop/FR-2119`).** A task line may
   carry `Live-check: <product>/<name>`. The check is defined in the
   product, at `openspec/live-checks/<name>.exs`, as a read-only SQL query
   and a pass rule over its single result row. `mix openspec.check` refuses
@@ -28,7 +28,7 @@ answer sat in three queries; the task waited for someone to think of them.
   (anything but one `SELECT` or `WITH ... SELECT`), or whose rule names a
   column the query does not return.
 - **A scheduled job runs each named check read-only
-  (`coding-loop/FR-2064`).** For each unticked task naming a check, on the
+  (`coding-loop/FR-2120`).** For each unticked task naming a check, on the
   loop host, `mix lagrange.loop live_checks` runs the query on the
   product's production host through its host inventory and `mix host.*`
   (a new `mix host.query`: the host runs `psql` in a read-only transaction
@@ -36,7 +36,7 @@ answer sat in three queries; the task waited for someone to think of them.
   cannot be reached records `unreachable` and tries again next tick. It
   records the result, the time and the commit in the change
   (`live-checks.tsv`).
-- **A result opens an item, never a tick (`coding-loop/FR-2065`).** A pass
+- **A result opens an item, never a tick (`coding-loop/FR-2121`).** A pass
   opens an inbox item keyed `live-check:<change>:<task>` reading "tick with
   this evidence" with the row. A fail opens a fix item with the row and the
   rule. The job never ticks a task and never edits `tasks.md`.
@@ -59,8 +59,8 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2063`, `coding-loop/FR-2064`,
-  `coding-loop/FR-2065`.
+- `coding-loop`: `coding-loop/FR-2119`, `coding-loop/FR-2120`,
+  `coding-loop/FR-2121`.
 
 ## Open changes matched
 

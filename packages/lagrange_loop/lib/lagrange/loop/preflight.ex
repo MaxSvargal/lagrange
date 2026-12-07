@@ -194,7 +194,10 @@ defmodule Lagrange.Loop.Preflight do
   defp not_signed_in(%{dir: dir, login: login, status: {:error, reason}}) do
     status = if reason == Cli.not_signed_in(), do: "loggedIn: false", else: reason
 
-    "the agent CLI is not signed in for #{dir} (#{status}); sign in as the loop's user with `#{login}`"
+    if Cli.no_egress?(reason),
+      do: "the account #{dir} reaches no API in its turn's environment (#{reason})",
+      else:
+        "the agent CLI is not signed in for #{dir} (#{status}); sign in as the loop's user with `#{login}`"
   end
 
   defp mutants(start) do

@@ -81,6 +81,10 @@
 - name: The loop accounts' browser may create a user namespace
   ansible.builtin.import_tasks: apparmor_browser.yml
 
+# The headless browser a row declares, on every account's PATH and started as each (deployment/FR-1609, deployment/FR-1610).
+- name: The rows' declared headless browsers
+  ansible.builtin.import_tasks: headless_browser.yml
+
 - name: The client hosts that run gates here, as the loop owner's authorized keys (`deployment/FR-454`)
   ansible.builtin.import_tasks: gate_clients.yml
 
@@ -173,6 +177,13 @@
     apply:
       tags: [loop_host]
   when: lagrange_trainq_enabled | bool
+
+- name: Off the fleet's git primary, no train queue (deployment/FR-2045)
+  ansible.builtin.include_tasks:
+    file: trainq_off.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_trainq_account | length > 0 and not lagrange_trainq_enabled | bool
 
 - name: The worktrees' build and deps belong to each worktree's owner (deployment/FR-1522)
   ansible.builtin.include_tasks:

@@ -7,7 +7,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   units that restarted in the last 15 min) and `unread-SCOPE.txt`;
   SCOPE is `system` or a loop account. `builds-host.txt` and
   `fallback-host.txt` name the beams that compile or test on the loop host
-  and the runs `lagrange-mix` sent back to it, `seats-host.txt` the free
+  and the runs `lagrange-mix` sent back to it, raised only while the first
+  check host has a free seat, `seats-host.txt` the free
   seats of the check host (`coding-loop/FR-1920`), `killed-host.txt` the
   seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`).
   """
@@ -60,17 +61,15 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
   defp builds(files) do
     rows = rows(files, "builds-")
-    fallbacks = rows(files, "fallback-")
 
     local =
       for {file, [kind, _, _, _, _] = row} <- rows, kind in ["build", "fallback"], do: {file, row}
 
     free = for {_, ["free", repo, count | _]} <- rows(files, "seats-"), do: "#{count} of #{repo}"
 
-    fallen =
-      for({file, ["fallback" | _] = row} <- rows, do: {file, row}) ++ fallbacks
+    fallen = for {file, ["fallback" | _] = row} <- rows, do: {file, row}
 
-    build_finding(local, free) ++ fallback_finding(fallen)
+    build_finding(local, free) ++ fallback_finding(fallen, free)
   end
 
   defp rows(files, prefix) do
@@ -101,17 +100,18 @@ defmodule Lagrange.Loop.HealthPass.Units do
     ]
   end
 
-  defp fallback_finding([]), do: []
+  defp fallback_finding([], _free), do: []
+  defp fallback_finding(_rows, []), do: []
 
-  defp fallback_finding([{file, row} | _] = rows) do
+  defp fallback_finding([{file, row} | _] = rows, free) do
     [
       %{
         key: "build:fallback:130",
         cause:
-          "#{length(rows)} mix runs fell back to the loop host in the last hour, the first: #{Enum.join(row, " ")}",
+          "#{length(rows)} mix runs fall back to the loop host while the check host has free seats (#{Enum.join(free, ", ")}), the first: #{Enum.join(row, " ")}",
         evidence: file,
         act:
-          "check that the check host answers ssh from the loop host and has free lane-gate seats"
+          "find why lagrange-mix routed past a free seat of the first check host: its LAGRANGE_MIX_HOST order, its key, or the seat's refusal"
       }
     ]
   end

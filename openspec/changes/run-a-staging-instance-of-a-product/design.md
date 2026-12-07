@@ -80,7 +80,7 @@ Each rule is a refusal in `LagrangeHost` before any host command, or a converge 
 
 ## Migration Plan
 
-1. The packages ship; a product with no `release:` row converges and deploys byte for byte as before (`deployment/FR-2042/S2`).
+1. The packages ship; a product with no `release:` row converges and deploys byte for byte as before (`deployment/FR-2213/S2`).
 2. Axonn adds the `axonnstage` row (index 2, `release: axonn`, `domains: [stage.axonn.io, gallery.stage.axonn.io, ...]`) and rewrites literal names in its product vars, then runs the adoption steps of task 4.1 and `mix host.converge --instance axonnstage`, then `mix host.deploy --instance axonnstage`.
 3. Rollback: `mix host.rollback --instance axonnstage`; before the first standard deploy, restart the hand unit.
 
@@ -150,6 +150,6 @@ New: the row key `release:`, the switch `--instance` on four tasks, `LAGRANGE_IN
 The owner accepted every proposal and spec on 2026-12-06 (translated): "Yes, I accept all the proposals and specs, implement them." The answers below follow from that line and from the owner's words quoted in the proposal.
 
 1. `serve-a-products-staging-beside-its-production` is amended to depend on these two changes: FR-334's `release` key, FR-337 and FR-308 are dropped there. The amendment goes through its own draft; it does not hold this change.
-2. FR-2062 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
+2. FR-2125 stays as written. A landing waits for no `prepush` ("Prepush is an asynchronous process"), so the lander's finish gate and `lagrange.land --batch` drop it, and the remote proof of FR-682 goes with it.
 3. `block-the-next-landing-on-a-red-full-run` is narrowed to production: a red full run holds the production deploy and opens a fix item; it never blocks a landing or a staging deploy. The narrowing goes through its own draft.
 4. The domain is the one serving today, `stage.axonn.io` (with `frames-<zeros>.stage.axonn.io` and `gallery.stage.axonn.io`), kept as row data.

@@ -37,6 +37,34 @@ defmodule LagrangeHost.LoopHostPassLinksTest do
     assert {"", 0} = links(clone, shared)
   end
 
+  for {label, store} <- [{"a home path", "~/.x-passes"}, {"an absolute path", "/var/x/.x-passes"}] do
+    @tag scenario: "deployment/FR-263/S4"
+    test "S4 a store given as #{label} names the stores by its basename", %{tmp_dir: dir} do
+      {clone, shared} = clone(dir, ~s|[tests: [\n    store: "#{unquote(store)}",\n  ]]\n|)
+
+      assert {"linked\n", 0} = links(clone, shared)
+
+      for n <- @stores do
+        assert File.read_link!(Path.join(clone, ".git/.x-#{n}")) == Path.join(shared, n)
+        assert File.read_link!(Path.join(shared, ".x-#{n}")) == n
+      end
+
+      assert {"", 0} = links(clone, shared)
+    end
+  end
+
+  @tag scenario: "deployment/FR-263/S4"
+  test "S4 a link that cannot be made fails with ln's reason", %{tmp_dir: dir} do
+    {clone, shared} = clone(dir, nil)
+    for n <- @stores, do: File.mkdir_p!(Path.join(shared, n))
+    File.chmod!(shared, 0o555)
+    on_exit(fn -> File.chmod(shared, 0o755) end)
+
+    assert {out, 1} = links(clone, shared)
+    assert out =~ "gatehouse-test-passes"
+    refute out =~ "kept changing"
+  end
+
   @tag scenario: "deployment/FR-263/S5"
   test "S5 the shared store's entry under the setting's name is merged into the plain one",
        %{tmp_dir: dir} do

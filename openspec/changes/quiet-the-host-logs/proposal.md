@@ -8,8 +8,8 @@ Measured on production host 130 on 2026-12-06 (read only): the disk is 119G with
 
 ## What Changes
 
-- **pgbouncer logs no connections by default (`deployment/FR-2045`).** The databases role writes `log_connections = 0` and `log_disconnections = 0` into `/etc/pgbouncer/pgbouncer.ini` when that file exists, reloads pgbouncer when they changed, and reads the values back. Host variables `lagrange_pgbouncer_log_connections` and `lagrange_pgbouncer_log_disconnections` (default 0) let a host turn them on.
-- **stunnel and garage log at warning or above (`deployment/FR-2045`).** The backup TLS front's configuration sets `debug = warning`; the garage unit carries `RUST_LOG=warn` and the converge reads the running unit's environment back, so a host whose unit predates the template is corrected.
+- **pgbouncer logs no connections by default (`deployment/FR-2216`).** The databases role writes `log_connections = 0` and `log_disconnections = 0` into `/etc/pgbouncer/pgbouncer.ini` when that file exists, reloads pgbouncer when they changed, and reads the values back. Host variables `lagrange_pgbouncer_log_connections` and `lagrange_pgbouncer_log_disconnections` (default 0) let a host turn them on.
+- **stunnel and garage log at warning or above (`deployment/FR-2216`).** The backup TLS front's configuration sets `debug = warning`; the garage unit carries `RUST_LOG=warn` and the converge reads the running unit's environment back, so a host whose unit predates the template is corrected.
 - **The converge proves it.** Each setting has a read-back task that fails the converge naming the setting when the live value differs.
 
 ## Non-Goals
@@ -26,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-2045`.
+- `deployment`: adds `deployment/FR-2216`.
 
 ## Impact
 
