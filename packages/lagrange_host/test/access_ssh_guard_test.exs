@@ -20,7 +20,7 @@ defmodule LagrangeHost.AccessSshGuardTest do
     "lagrange_ssh_extra_users" => ["dev2", "vetin", "root"]
   }
 
-  defp play(dir, vars, tasks) do
+  defp play(dir, vars, tasks, inventory \\ "localhost,") do
     File.write!(
       Path.join(dir, "play.yml"),
       JSON.encode!([%{hosts: "localhost", gather_facts: false, vars: vars, tasks: tasks}])
@@ -29,7 +29,7 @@ defmodule LagrangeHost.AccessSshGuardTest do
     [_, core] = Regex.run(~r/^ANSIBLE_CORE=(\S+)$/m, File.read!(@pins))
 
     LagrangeHost.LocalPlay.cmd(
-      ~w(--from ansible-core==#{core} ansible-playbook -i localhost, -c local play.yml),
+      ~w(--from ansible-core==#{core} ansible-playbook -i #{inventory} -c local play.yml),
       cd: dir,
       stderr_to_stdout: true,
       env: [
@@ -51,7 +51,8 @@ defmodule LagrangeHost.AccessSshGuardTest do
       dir,
       Map.merge(vars, %{
         "lagrange_sshd_dropin" => dropin(dir),
-        "lagrange_ssh_home_root" => Path.join(dir, "home")
+        "lagrange_ssh_home_root" => Path.join(dir, "home"),
+        "lagrange_ssh_passwd" => passwd(dir)
       }),
       [
         %{
@@ -70,6 +71,34 @@ defmodule LagrangeHost.AccessSshGuardTest do
         }
       ]
     )
+  end
+
+  defp guard_vars(dir),
+    do: %{"lagrange_product" => "acme", "lagrange_ssh_guard_dir" => Path.join(dir, "guard")}
+
+  defp guard_list,
+    do: %{
+      "ansible.builtin.include_role" => %{
+        "name" => "access",
+        "tasks_from" => "guard_list.yml",
+        "public" => true
+      }
+    }
+
+  defp passwd(dir) do
+    path = Path.join(dir, "passwd")
+    if not File.exists?(path), do: File.write!(path, "root:x:0:0::/root:/bin/sh\n")
+    path
+  end
+
+  defp service(dir, account, uid, key?) do
+    home = Path.join(dir, "var/lib/#{account}")
+    File.mkdir_p!(Path.join(home, ".ssh"))
+
+    if key?,
+      do: File.write!(Path.join(home, ".ssh/authorized_keys"), "ssh-ed25519 AAAA #{account}\n")
+
+    File.write!(passwd(dir), "#{account}:x:#{uid}:#{uid}::#{home}:/bin/sh\n", [:append])
   end
 
   defp key(dir, account) do
@@ -122,6 +151,18 @@ defmodule LagrangeHost.AccessSshGuardTest do
              out
 
       assert File.read!(dropin(dir)) =~ "PermitRootLogin no"
+    end
+
+    test "a service account holding a key in a home outside /home stays allowed, one without a key does not",
+         %{tmp_dir: dir} do
+      key(dir, "dev2")
+      service(dir, "acme-gw", 996, true)
+      service(dir, "acme-ci", 997, false)
+      {out, 0} = harden(dir, @loop)
+
+      assert Enum.sort(allowed(dir, "dev1")) ==
+               Enum.sort(~w(dev1 loop loopops claude3 dev2 vetin acme-gw)),
+             out
     end
   end
 
@@ -198,8 +239,10 @@ defmodule LagrangeHost.AccessSshGuardTest do
           %{
             "lagrange_fleet" => Map.new(derived, fn {k, v} -> {to_string(k), v} end),
             "lagrange_ssh_guard_allow" => ["198.51.100.7"]
-          },
+          }
+          |> Map.merge(guard_vars(dir)),
           [
+            guard_list(),
             %{
               "ansible.builtin.template" => %{
                 "src" => Path.join(@templates, "lagrange-sshd.local.j2"),
@@ -221,6 +264,72 @@ defmodule LagrangeHost.AccessSshGuardTest do
       assert text =~ ~r/^maxretry = 3$/m
       assert text =~ ~r/^findtime = 1d$/m
       assert text =~ ~r/^bantime.increment = true$/m
+      assert text =~ ~r{^ignorecommand = /usr/local/sbin/lagrange-ssh-known-address <ip>$}m
+    end
+
+    test "an address that logged in with a key is spared, a scanner and a malformed one are not",
+         %{tmp_dir: dir} do
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+
+      File.write!(Path.join(dir, "journal"), """
+      Accepted publickey for slavques from 122.61.161.20 port 50122 ssh2: ED25519 SHA256:x
+      Connection closed by 2.57.122.165 port 41000 [preauth]
+      Accepted publickey for loop from 10.77.0.12 port 4 ssh2: ED25519 SHA256:y
+      """)
+
+      fake = Path.join(bin, "journalctl")
+
+      File.write!(fake, """
+      #!/bin/sh
+      while [ $# -gt 0 ]; do [ "$1" = -g ] && re="$2"; shift; done
+      R="$re" perl -ne 'print if /$ENV{R}/' "#{Path.join(dir, "journal")}"
+      """)
+
+      File.chmod!(fake, 0o755)
+      script = Path.join(LagrangeHost.package_roles(), "access/files/lagrange-ssh-known-address")
+      env = [{"PATH", bin <> ":" <> System.get_env("PATH")}]
+      code = fn ip -> elem(System.cmd("sh", [script, ip], env: env), 1) end
+
+      assert code.("122.61.161.20") == 0
+      assert code.("2.57.122.165") != 0
+      assert code.("10.77.0.1") != 0
+      assert code.("1.2.3.4; true") != 0
+    end
+
+    test "the jail ignores the inventory's hosts and WireGuard addresses and every other product's list",
+         %{tmp_dir: dir} do
+      jail = Path.join(dir, "lagrange-sshd.local")
+      File.mkdir_p!(Path.join(dir, "guard"))
+      File.write!(Path.join(dir, "guard/other"), "127.0.0.1/8\n130.17.17.61\n")
+
+      File.write!(Path.join(dir, "hosts.yml"), """
+      all:
+        hosts:
+          localhost: {ansible_connection: local}
+          prod: {ansible_host: 192.0.2.10, lagrange_wg_address: 10.77.0.1}
+      """)
+
+      {out, 0} =
+        play(
+          dir,
+          guard_vars(dir),
+          [
+            guard_list(),
+            %{
+              "ansible.builtin.template" => %{
+                "src" => Path.join(@templates, "lagrange-sshd.local.j2"),
+                "dest" => jail,
+                "mode" => "0644"
+              }
+            }
+          ],
+          "hosts.yml"
+        )
+
+      [ignore] = Regex.run(~r/^ignoreip = (.*)$/m, File.read!(jail), capture: :all_but_first)
+
+      assert String.split(ignore) == ~w(127.0.0.1/8 ::1 192.0.2.10 10.77.0.1 130.17.17.61), out
     end
   end
 end

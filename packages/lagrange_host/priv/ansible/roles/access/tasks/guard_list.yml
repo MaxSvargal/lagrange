@@ -1,0 +1,32 @@
+# This product's addresses the sshd jail never bans, kept beside every other product's (deployment/FR-2029).
+- name: The directory of each product's addresses the guard never bans
+  ansible.builtin.file:
+    path: "{{ lagrange_ssh_guard_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: This product's addresses the guard never bans
+  ansible.builtin.copy:
+    dest: "{{ lagrange_ssh_guard_dir }}/{{ lagrange_product }}"
+    content: "{{ lagrange_ssh_guard_own | join('\n') }}\n"
+    mode: "0644"
+
+- name: Every product's lists
+  ansible.builtin.find:
+    paths: ["{{ lagrange_ssh_guard_dir }}"]
+    file_type: file
+  register: lagrange_ssh_guard_files
+
+- name: Every product's lists read
+  ansible.builtin.slurp:
+    src: "{{ item.path }}"
+  loop: "{{ lagrange_ssh_guard_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: lagrange_ssh_guard_lists
+
+- name: The other products' addresses
+  ansible.builtin.set_fact:
+    lagrange_ssh_guard_others: >-
+      {{ (lagrange_ssh_guard_lists.results | map(attribute='content') | map('b64decode') | join(' ')).split()
+         | unique | list }}

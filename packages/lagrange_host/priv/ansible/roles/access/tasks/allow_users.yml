@@ -1,4 +1,33 @@
 # The AllowUsers of the hardening drop-in, checked and shown before the drop-in is written (deployment/FR-2024).
+- name: The account table
+  ansible.builtin.slurp:
+    src: "{{ lagrange_ssh_passwd }}"
+  register: lagrange_ssh_passwd_now
+
+- name: The service accounts and their homes
+  ansible.builtin.set_fact:
+    lagrange_ssh_service_homes: >-
+      {{ (lagrange_ssh_passwd_now.content | b64decode).splitlines()
+         | select('match', '^[^:#]+:[^:]*:([1-9][0-9]{0,2}):')
+         | map('split', ':') | list }}
+
+- name: The service accounts' authorized keys
+  ansible.builtin.stat:
+    path: "{{ item[5] }}/.ssh/authorized_keys"
+  loop: "{{ lagrange_ssh_service_homes }}"
+  loop_control:
+    label: "{{ item[0] }}"
+  register: lagrange_ssh_service_keys
+
+- name: AllowUsers keeps every service account holding a key
+  ansible.builtin.set_fact:
+    lagrange_ssh_allow_users: >-
+      {{ (lagrange_ssh_allow_users
+          + (lagrange_ssh_service_keys.results | selectattr('stat.exists') | selectattr('stat.size', 'gt', 0)
+             | map(attribute='item') | map('first') | list))
+         | reject('in', ['', 'root']) | unique | list
+         if lagrange_ssh_allow_users | length > 0 else [] }}
+
 - name: The authorized keys under the people's homes
   ansible.builtin.find:
     paths: ["{{ lagrange_ssh_home_root }}"]

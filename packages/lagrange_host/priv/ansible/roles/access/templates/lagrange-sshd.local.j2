@@ -10,4 +10,6 @@ findtime = 1d
 bantime = 1h
 bantime.increment = true
 bantime.maxtime = 4w
-ignoreip = {{ (['127.0.0.1/8', '::1'] + ((lagrange_fleet.addresses | default([])) if lagrange_fleet is defined else []) + lagrange_ssh_guard_allow) | unique | join(' ') }}
+ignorecommand = /usr/local/sbin/lagrange-ssh-known-address <ip>
+ignorecache = key="<ip>", max-count=1000, max-time=1h
+ignoreip = {{ (lagrange_ssh_guard_own + (lagrange_ssh_guard_others | default([]))) | unique | join(' ') }}

@@ -1,5 +1,6 @@
 # The brute-force guard for sshd: fail2ban, which bans an address for a growing time once it fails three times
-# in a day, and never bans loopback, the fleet's hosts or lagrange_ssh_guard_allow (deployment/FR-2029).
+# in a day, and never bans loopback, the fleet's hosts, lagrange_ssh_guard_allow or an address that logged in with a
+# key in the last 30 days (deployment/FR-2029).
 - name: Refresh the package index before fail2ban
   ansible.builtin.apt:
     update_cache: true
@@ -16,6 +17,17 @@
   ansible.builtin.apt:
     name: fail2ban
     state: present
+
+- name: The check that spares an address which logged in with a key
+  ansible.builtin.copy:
+    src: lagrange-ssh-known-address
+    dest: /usr/local/sbin/lagrange-ssh-known-address
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Every product's addresses the guard never bans
+  ansible.builtin.import_tasks: guard_list.yml
 
 - name: The sshd jail
   ansible.builtin.template:
