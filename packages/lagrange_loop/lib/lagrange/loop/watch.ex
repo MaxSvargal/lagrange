@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
-  alias Lagrange.Loop.Units
+  alias Lagrange.Loop.{ServiceUnit, Units}
 
   @type row :: %{
           id: String.t(),
@@ -3187,7 +3187,7 @@ defmodule Lagrange.Loop.Watch do
     start =
       case opts[:start] do
         :unit ->
-          fn -> lander_unit(root, path(opts)) end
+          fn -> lander_unit(root, opts) end
 
         :task ->
           fn ->
@@ -3214,19 +3214,30 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.lander(root, config, start)
   end
 
-  defp lander_unit(root, path) do
+  defp lander_unit(root, opts) do
     key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
 
-    args =
-      ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
-        ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
-        Enum.flat_map(@passed, &["--setenv", &1]) ++
-        ["--", find("mix", path) || "mix", "gatehouse.land", "run"]
+    with {:ok, mix} <- toolchain_mix(opts) do
+      args =
+        ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
+          ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
+          Enum.flat_map(@passed, &["--setenv", &1]) ++
+          ["--", mix, "gatehouse.land", "run"]
 
-    case System.cmd(find("systemd-run", path), args, stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
+      case System.cmd(find("systemd-run", path(opts)), args, stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
+      end
+    end
+  end
+
+  # `coding-loop/FR-2236`: a unit the watch starts runs the watch's own mix;
+  # `:elixir_lib` names another Elixir's `lib/elixir`.
+  defp toolchain_mix(opts) do
+    case opts[:elixir_lib] do
+      nil -> ServiceUnit.mix()
+      lib -> ServiceUnit.mix(lib)
     end
   end
 
@@ -3277,8 +3288,14 @@ defmodule Lagrange.Loop.Watch do
   # `name` for the loop `run`: the loop's slice, environment and
   # `ExecStopPost` reap, with `props` before them.
   defp systemd_run(root, {name, run}, props, command, opts) do
+    case toolchain_mix(opts) do
+      {:ok, mix} -> systemd_run(root, {name, run}, props, command, opts, mix)
+      {:error, why} -> {why, 127}
+    end
+  end
+
+  defp systemd_run(root, {name, run}, props, command, opts, mix) do
     path = path(opts)
-    mix = find("mix", path) || "mix"
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
     reap = Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")
 

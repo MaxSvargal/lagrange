@@ -38,10 +38,10 @@ defmodule Lagrange.Loop.ServiceUnit do
     home = env["HOME"] || System.user_home!()
     path = env["PATH"] || ""
     env_file = Path.join([home, ".config", "lagrange", "loop.env"])
-    bin = Path.expand("../../bin", elixir_lib)
-    mix = Path.join(bin, "mix")
 
-    if executable?(mix) and executable?(Path.join(bin, "elixir")) do
+    with {:ok, mix} <- mix(elixir_lib) do
+      bin = Path.dirname(mix)
+
       unit = %{
         name: name(profile),
         checkout: profile.checkout,
@@ -61,6 +61,22 @@ defmodule Lagrange.Loop.ServiceUnit do
       {:ok, file,
        ["wrote the #{profile.service} unit #{file}", "enable it with: #{enable}"] ++
          note(profile.service, env_file)}
+    end
+  end
+
+  @doc """
+  The `mix` of the `bin` directory of the Elixir whose `lib/elixir` is
+  `elixir_lib` (the running one) when an `elixir` is beside it
+  (`coding-loop/FR-2228`, `coding-loop/FR-2236`), else the error naming
+  that directory.
+  """
+  @spec mix(Path.t()) :: {:ok, Path.t()} | {:error, String.t()}
+  def mix(elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
+    bin = Path.expand("../../bin", elixir_lib)
+    mix = Path.join(bin, "mix")
+
+    if executable?(mix) and executable?(Path.join(bin, "elixir")) do
+      {:ok, mix}
     else
       {:error,
        "no `mix` and `elixir` in #{bin}, the bin directory of the running Elixir; " <>

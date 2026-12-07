@@ -48,3 +48,22 @@ refusal of `deployment/FR-1586`.
 - **GIVEN** the host of S1
 - **WHEN** `precommit --class land --urgent` and `precommit --wait` arrive
 - **THEN** each exits 75 at once with the pressure line
+
+### Requirement: `coding-loop/FR-2236` - every unit the watch starts runs the watch's mix
+
+Each transient unit the watch starts, a loop's run unit (`coding-loop/FR-262`, `coding-loop/FR-662`), an answer's
+delivery unit (`coding-loop/FR-1976`) and the lander's unit (`coding-loop/FR-598`), SHALL run, as its command and as its
+`ExecStopPost` reap, the `mix` of the `bin` directory of the Elixir that runs the watch, as `coding-loop/FR-2228` takes
+it, never a `mix` found on `PATH`. The unit's `PATH` SHALL stay the watch's, so the commands the loop starts still reach a
+loop host's `lagrange-mix` first. With no executable `mix` and `elixir` in that directory, the watch SHALL start no unit
+and SHALL record the start as failed, naming the directory.
+
+#### Scenario: a wrapper first on PATH is not the mix a run unit runs {#coding-loop/FR-2236/S1}
+- **GIVEN** a `PATH` whose first `mix` is a wrapper that exits 1, and a toolchain `bin` holding `mix` and `elixir`
+- **WHEN** the watch starts a loop in a unit
+- **THEN** the unit's command and its reap are the toolchain's `bin/mix lagrange.loop`, the loop runs, and the wrapper is never called
+
+#### Scenario: no toolchain mix, no unit {#coding-loop/FR-2236/S2}
+- **GIVEN** the `PATH` of S1 and a toolchain `bin` without `mix`
+- **WHEN** the watch starts a loop
+- **THEN** no `systemd-run` is called, the wrapper is never called, and the loop records one `crashed` event naming that directory

@@ -4,7 +4,8 @@ defmodule Lagrange.Env do
   for `:test`, a variable the calling test declared with the test kit's
   `with_env/1` is read first, through `LagrangeTestKit.Env`, along the owner
   chain as `Lagrange.Config` reads a value, and one declared `nil` reads as unset;
-  compiled for any other environment, these are `System.get_env/2` and
+  compiled for any other environment, or when the test kit is not loadable
+  at the call (`testing/FR-2066`), these are `System.get_env/2` and
   `System.get_env/0`.
   """
   @moduledoc tier: :public
@@ -15,7 +16,7 @@ defmodule Lagrange.Env do
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
     def get(name, default \\ nil) when is_binary(name) do
-      case LagrangeTestKit.Env.override(name) do
+      case if(kit?(), do: LagrangeTestKit.Env.override(name), else: :error) do
         {:ok, nil} -> default
         {:ok, value} -> value
         :unset -> default
@@ -26,7 +27,7 @@ defmodule Lagrange.Env do
     @doc "Every variable, the declared ones over the node's, without those declared unset."
     @spec all() :: %{String.t() => String.t()}
     def all do
-      LagrangeTestKit.Env.overrides()
+      overrides()
       |> Enum.reduce(System.get_env(), fn
         {name, value}, env when is_binary(value) -> Map.put(env, name, value)
         {name, _unset}, env -> Map.delete(env, name)
@@ -36,9 +37,13 @@ defmodule Lagrange.Env do
     @doc "The `env:` a child process is started with so that it sees what `get/1` reads."
     @spec child() :: [{String.t(), String.t() | nil}]
     def child do
-      for {name, value} <- LagrangeTestKit.Env.overrides(),
+      for {name, value} <- overrides(),
           do: {name, if(is_binary(value), do: value)}
     end
+
+    defp overrides, do: if(kit?(), do: LagrangeTestKit.Env.overrides(), else: [])
+
+    defp kit?, do: Code.ensure_loaded?(LagrangeTestKit.Env)
   else
     @doc "The value of the variable `name`, or `default`."
     @spec get(String.t(), String.t() | nil) :: String.t() | nil
