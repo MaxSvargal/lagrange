@@ -211,6 +211,12 @@ defmodule Lagrange.Product.Dsl do
         type: :module,
         required: true,
         doc: "A `Lagrange.Integrations.Direction` that validates the direction's messages."
+      ],
+      use: [
+        type: {:in, [:deliver, :call]},
+        default: :deliver,
+        doc:
+          "`:call` when its providers are called through `Lagrange.Integrations.use/4`, not delivered to."
       ]
     ]
   }
@@ -226,7 +232,7 @@ defmodule Lagrange.Product.Dsl do
       adapter: [
         type: :module,
         required: true,
-        doc: "The `Lagrange.Integrations.Provider` that checks and delivers."
+        doc: "The `Lagrange.Integrations.Provider` that checks, and delivers or is called."
       ],
       stub?: [
         type: :boolean,

@@ -373,6 +373,7 @@ A kind of outside message besides the platform's `:sms` and `:mail`.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`adapter`](#integrations-direction-adapter){: #integrations-direction-adapter .spark-required} | `module` |  | A `Lagrange.Integrations.Direction` that validates the direction's messages. |
+| [`use`](#integrations-direction-use){: #integrations-direction-use } | `:deliver \| :call` | `:deliver` | `:call` when its providers are called through `Lagrange.Integrations.use/4`, not delivered to. |
 
 
 
@@ -404,7 +405,7 @@ An outside provider an organization may connect to.
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`direction`](#integrations-provider-direction){: #integrations-provider-direction .spark-required} | `atom` |  | The direction the provider carries. |
-| [`adapter`](#integrations-provider-adapter){: #integrations-provider-adapter .spark-required} | `module` |  | The `Lagrange.Integrations.Provider` that checks and delivers. |
+| [`adapter`](#integrations-provider-adapter){: #integrations-provider-adapter .spark-required} | `module` |  | The `Lagrange.Integrations.Provider` that checks, and delivers or is called. |
 | [`stub?`](#integrations-provider-stub?){: #integrations-provider-stub? } | `boolean` | `false` | Offered and used in development and test only, never in production. |
 
 

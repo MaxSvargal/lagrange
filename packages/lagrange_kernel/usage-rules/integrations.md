@@ -14,7 +14,7 @@ integrations do
 end
 ```
 
-- A provider names a direction (`:sms` and `:mail` are the kernel's) and an
+- A provider names a direction (`:sms`, `:mail`, `:payments` and `:sign_in` are the kernel's) and an
   adapter implementing `Lagrange.Integrations.Provider`.
 - `direction` adds a product's own direction, with a
   `Lagrange.Integrations.Direction` that validates its messages
@@ -90,6 +90,23 @@ end
   after the pause commits (`platform/FR-293`). A member resumes it.
 - `Lagrange.Integrations.Directions.Sms.segments/1` counts the parts an SMS
   text takes (GSM-7 or UCS-2), for showing the cost before sending.
+
+## Using a provider by call
+
+```elixir
+Lagrange.Integrations.use(tenant_id, :payments, fn adapter, ctx ->
+  MyApp.Checkout.start(adapter, ctx, order)
+end)
+```
+
+- `:payments` and `:sign_in` are the kernel's directions used by call
+  (`platform/FR-362`); a product declares its own with `use: :call`. Their
+  providers need no `deliver/2`, and `deliver/4` refuses them.
+- `use/4` finds the connection as `deliver/4` does (`connection:` or the
+  default active one; `:no_connection`, `:paused`), reveals its credentials
+  into the context for this call only, and returns `fun`'s answer. Requests
+  through `Context.request/3` are logged masked; an
+  `{:error, %Failure{}}` answer counts toward the pause.
 
 ## The SMS channel
 

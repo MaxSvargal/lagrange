@@ -197,4 +197,8 @@ defmodule Lagrange.Product.Declaration do
   @doc "The adapter of direction `name`, the platform's or the product's, or `nil`."
   @spec direction(atom()) :: module() | nil
   def direction(name), do: Enum.find_value(get().directions, &(&1.name == name && &1.adapter))
+
+  @doc "Whether direction `name` is used by call (`platform/FR-362`), not delivered to."
+  @spec call?(atom()) :: boolean()
+  def call?(name), do: Enum.any?(get().directions, &(&1.name == name and &1.use == :call))
 end

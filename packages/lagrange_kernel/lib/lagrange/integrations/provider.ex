@@ -7,9 +7,18 @@ defmodule Lagrange.Integrations.Provider do
   masked.
 
   `check/1` proves the settings and credentials work; `deliver/2` sends one
-  message of the provider's direction. The optional `lookup/2` asks what
-  became of a sent message, by its reference when the provider's answer was
-  lost; `:unknown` means the provider has no record of it.
+  message of the provider's direction, and is required only of a provider
+  of a delivered direction: a provider of a direction used by call
+  (`:payments`, `:sign_in`) is handed its context by
+  `Lagrange.Integrations.use/4` (`platform/FR-362`). The optional `lookup/2`
+  asks what became of a sent message, by its reference when the provider's
+  answer was lost; `:unknown` means the provider has no record of it.
+
+  The optional `features/0` and `currencies/0` state what the provider can
+  do, as `:one_time`, `:recurring`, `:refund`, `:receipt` or
+  `:verified_email`, and the currencies it takes or `:any`; a product asks
+  `Lagrange.Integrations.missing/2` which providers would meet a need
+  (`platform/FR-363`).
   """
   @moduledoc tier: :extension
 
@@ -24,6 +33,10 @@ defmodule Lagrange.Integrations.Provider do
   @callback check(Context.t()) :: :ok | {:error, Failure.t()}
   @callback deliver(Context.t(), message :: map()) :: {:ok, Receipt.t()} | {:error, Failure.t()}
   @callback lookup(Context.t(), Sent.t()) :: {:ok, Receipt.t()} | :unknown | {:error, Failure.t()}
+  @doc "What the provider can do."
+  @callback features() :: [atom()]
+  @doc "The currencies the provider takes, upper-case ISO codes, or `:any`."
+  @callback currencies() :: [String.t()] | :any
 
-  @optional_callbacks sensitive_keys: 0, lookup: 2
+  @optional_callbacks sensitive_keys: 0, lookup: 2, deliver: 2, features: 0, currencies: 0
 end

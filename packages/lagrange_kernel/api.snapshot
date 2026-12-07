@@ -6,7 +6,9 @@ callback Lagrange.Accounts.Notification.Sender.readers/3
 callback Lagrange.Accounts.Notification.Sender.render/2
 callback Lagrange.Integrations.Direction.validate/1
 callback Lagrange.Integrations.Provider.check/1
+callback Lagrange.Integrations.Provider.currencies/0
 callback Lagrange.Integrations.Provider.deliver/2
+callback Lagrange.Integrations.Provider.features/0
 callback Lagrange.Integrations.Provider.lookup/2
 callback Lagrange.Integrations.Provider.secret_fields/0
 callback Lagrange.Integrations.Provider.sensitive_keys/0
@@ -65,6 +67,7 @@ dsl Lagrange.Product.Dsl option inbound.source.name
 dsl Lagrange.Product.Dsl option inbound.source.verifier
 dsl Lagrange.Product.Dsl option integrations.direction.adapter
 dsl Lagrange.Product.Dsl option integrations.direction.name
+dsl Lagrange.Product.Dsl option integrations.direction.use
 dsl Lagrange.Product.Dsl option integrations.provider.adapter
 dsl Lagrange.Product.Dsl option integrations.provider.direction
 dsl Lagrange.Product.Dsl option integrations.provider.name
@@ -266,6 +269,8 @@ fun Lagrange.Integrations.failure_limit/0
 fun Lagrange.Integrations.kernel_directions/0
 fun Lagrange.Integrations.providers/1
 fun Lagrange.Integrations.release_env/0
+fun Lagrange.Integrations.use/3
+fun Lagrange.Integrations.use/4
 fun Lagrange.Json.decode_object/1
 fun Lagrange.Mailer.Identity.from/0
 fun Lagrange.Mailer.Relay.configured?/0
@@ -412,6 +417,7 @@ fun Lagrange.Platform.oban_config/1
 fun Lagrange.Platform.oban_config/2
 fun Lagrange.Platform.verify/0
 fun Lagrange.Product.Declaration.available_for?/2
+fun Lagrange.Product.Declaration.call?/1
 fun Lagrange.Product.Declaration.capabilities/0
 fun Lagrange.Product.Declaration.channel_names/0
 fun Lagrange.Product.Declaration.default_channels/1

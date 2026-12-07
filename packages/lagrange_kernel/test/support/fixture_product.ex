@@ -48,6 +48,12 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
     )
 
     provider(:smtp, direction: :mail, adapter: Lagrange.Integrations.Providers.Smtp)
+
+    provider(:fake_payments,
+      direction: :payments,
+      adapter: Lagrange.Integrations.Providers.Stub,
+      stub?: true
+    )
   end
 
   capabilities do

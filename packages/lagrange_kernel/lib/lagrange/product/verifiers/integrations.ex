@@ -3,7 +3,8 @@ defmodule Lagrange.Product.Verifiers.Integrations do
   Each declared provider names a direction the platform or the product
   declares, and its adapter implements `Lagrange.Integrations.Provider`; each
   declared direction is the product's own and its adapter implements
-  `Lagrange.Integrations.Direction` (`platform/FR-295`). Checked after the
+  `Lagrange.Integrations.Direction` (`platform/FR-295`). `deliver/2` is
+  required only of a provider of a delivered direction (`platform/FR-362`). Checked after the
   product compiles, so the adapters may be compiled after it.
   """
   @moduledoc tier: :internal
@@ -20,9 +21,13 @@ defmodule Lagrange.Product.Verifiers.Integrations do
     providers = for %Provider{} = provider <- entities, do: provider
     known = Lagrange.Integrations.kernel_direction_names() ++ Enum.map(directions, & &1.name)
 
+    called =
+      for %{use: :call, name: name} <- Lagrange.Integrations.kernel_directions() ++ directions,
+          do: name
+
     errors =
       Enum.flat_map(directions, &direction_errors(dsl, &1)) ++
-        Enum.flat_map(providers, &provider_errors(dsl, &1, known))
+        Enum.flat_map(providers, &provider_errors(dsl, &1, known, called))
 
     Support.verdict(errors)
   end
@@ -40,7 +45,7 @@ defmodule Lagrange.Product.Verifiers.Integrations do
         )
       ]
     else
-      for missing <- missing(adapter, Lagrange.Integrations.Direction) do
+      for missing <- missing(adapter, Lagrange.Integrations.Direction, []) do
         Support.error(
           dsl,
           path,
@@ -51,7 +56,7 @@ defmodule Lagrange.Product.Verifiers.Integrations do
     end
   end
 
-  defp provider_errors(dsl, %Provider{name: name, adapter: adapter} = provider, known) do
+  defp provider_errors(dsl, %Provider{name: name, adapter: adapter} = provider, known, called) do
     path = [:integrations, name]
 
     direction =
@@ -67,7 +72,8 @@ defmodule Lagrange.Product.Verifiers.Integrations do
         ]
 
     direction ++
-      for missing <- missing(adapter, Lagrange.Integrations.Provider) do
+      for missing <-
+            missing(adapter, Lagrange.Integrations.Provider, delivers(provider.direction, called)) do
         Support.error(
           dsl,
           path,
@@ -77,10 +83,12 @@ defmodule Lagrange.Product.Verifiers.Integrations do
       end
   end
 
-  defp missing(adapter, behaviour) do
+  defp delivers(direction, called), do: if(direction in called, do: [], else: [deliver: 2])
+
+  defp missing(adapter, behaviour, required) do
     case Code.ensure_compiled(adapter) do
       {:module, _} ->
-        optional = behaviour.behaviour_info(:optional_callbacks)
+        optional = behaviour.behaviour_info(:optional_callbacks) -- required
 
         for {function, arity} = callback <- behaviour.behaviour_info(:callbacks),
             callback not in optional,

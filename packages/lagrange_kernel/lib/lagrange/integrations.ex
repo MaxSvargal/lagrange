@@ -10,10 +10,12 @@ defmodule Lagrange.Integrations do
       end
 
   and writes one `Lagrange.Integrations.Provider` adapter per provider. The
-  platform's directions are `:sms` and `:mail`; a product adds its own with
+  platform's directions are `:sms` and `:mail`, delivered to, and `:payments`
+  and `:sign_in`, used by call; a product adds its own with
   `direction :name, adapter: MyApp.Direction`. An organization's members
   connect, check and pause connections through this domain's code
-  interfaces; platform and product code sends through `deliver/4`.
+  interfaces; platform and product code sends through `deliver/4` and calls
+  a provider through `use/4`.
   """
   @moduledoc tier: :public
   use Lagrange.Domain,
@@ -23,7 +25,7 @@ defmodule Lagrange.Integrations do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Integrations.{Connection, Directions, Failure, Inputs, Receipt}
+  alias Lagrange.Integrations.{Connection, Context, Directions, Failure, Inputs, Receipt}
   alias Lagrange.Product.{Declaration, Direction}
 
   resources do
@@ -52,7 +54,9 @@ defmodule Lagrange.Integrations do
   @env Mix.env()
   @kernel_directions [
     %Direction{name: :sms, adapter: Directions.Sms},
-    %Direction{name: :mail, adapter: Directions.Mail}
+    %Direction{name: :mail, adapter: Directions.Mail},
+    %Direction{name: :payments, use: :call},
+    %Direction{name: :sign_in, use: :call}
   ]
 
   @doc "The directions the platform declares itself."
@@ -116,9 +120,59 @@ defmodule Lagrange.Integrations do
     with {:ok, connection} <- connection(tenant_id, direction, opts[:connection]),
          :ok <- usable(connection),
          {:ok, adapter} <- adapter(connection.provider),
+         :ok <- used(direction, :deliver),
          :ok <- validate(direction, message),
          {:ok, context} <- Inputs.context(connection, adapter, reference) do
       context |> adapter.deliver(message) |> record(connection)
+    end
+  end
+
+  @doc """
+  Calls `fun` with the adapter and the `Lagrange.Integrations.Context` of
+  organization `tenant_id`'s connection in `direction`, a direction used by
+  call such as `:payments` or `:sign_in` (`platform/FR-362`): `connection:`
+  when given, else the organization's default active connection. The
+  connection is found and refused as `deliver/4` finds and refuses it, the
+  credentials are revealed only for this call, and every request `fun`
+  makes through the context is logged masked. `fun`'s answer is returned;
+  an `{:error, %Failure{}}` answer counts toward the connection's pause
+  (`platform/FR-293`). `reference:` names the call in the exchange log.
+  """
+  @spec use(Ash.UUID.t(), atom(), (module(), Context.t() -> result), keyword()) ::
+          result | {:error, Failure.t() | :no_connection | :paused}
+        when result: term()
+  def use(tenant_id, direction, fun, opts \\ [])
+      when is_binary(tenant_id) and is_atom(direction) and is_function(fun, 2) do
+    with :ok <- used(direction, :call),
+         {:ok, connection} <- connection(tenant_id, direction, opts[:connection]),
+         :ok <- usable(connection),
+         {:ok, adapter} <- adapter(connection.provider),
+         {:ok, context} <- Inputs.context(connection, adapter, opts[:reference]) do
+      adapter |> fun.(context) |> record(connection)
+    end
+  end
+
+  defp used(direction, how) do
+    case {Declaration.call?(direction), how} do
+      {true, :call} ->
+        :ok
+
+      {false, :deliver} ->
+        :ok
+
+      {true, :deliver} ->
+        {:error,
+         %Failure{
+           reason: "direction #{inspect(direction)} is used by call, not delivered to",
+           permanent?: true
+         }}
+
+      {false, :call} ->
+        {:error,
+         %Failure{
+           reason: "direction #{inspect(direction)} is delivered to, not used by call",
+           permanent?: true
+         }}
     end
   end
 
