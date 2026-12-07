@@ -1,7 +1,7 @@
 schema: lagrange
 created: 2026-12-07
 level: platform
-status: draft
+status: approved
 depends_on: [offer-payments-and-sign-in-as-connections]
 blast_radius: critical
 autonomy: human-authored
