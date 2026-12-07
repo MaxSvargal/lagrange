@@ -1,10 +1,10 @@
 defmodule Lagrange.EnvWithoutKitTest do
   @moduledoc "`Lagrange.Env` compiled for `:test` on a node without the test kit (`testing/FR-2066`)."
-  # protects: testing/FR-2066 a node without the test kit reads the OS environment
+  # protects: testing/FR-2066 a node without the test kit reads the OS variables
   use ExUnit.Case, async: true
 
   @tag scenario: "testing/FR-2066/S1"
-  test "the test build reads the OS environment when the test kit is not loadable" do
+  test "the test build reads the OS variables when the test kit is not loadable" do
     beam = :code.which(Lagrange.Env)
     {:ok, {_, [imports: imports]}} = :beam_lib.chunks(beam, [:imports])
     assert {LagrangeTestKit.Env, :overrides, 0} in imports
