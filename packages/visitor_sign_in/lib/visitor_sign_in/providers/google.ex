@@ -23,7 +23,9 @@ if Code.ensure_loaded?(Assent.Strategy.Google) do
 
     @impl true
     def start(_params, ctx) do
-      case Strategy.authorize_url(config(ctx)) do
+      nonce = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+
+      case ctx |> config() |> Keyword.put(:nonce, nonce) |> Strategy.authorize_url() do
         {:ok, %{url: url, session_params: %{state: state} = session_params}} ->
           Store.put(
             ctx.store,
@@ -88,8 +90,7 @@ if Code.ensure_loaded?(Assent.Strategy.Google) do
           client_id: ctx.settings.client_id,
           client_secret: ctx.secrets.client_secret,
           redirect_uri: ctx.return_to,
-          code_verifier: true,
-          nonce: true
+          code_verifier: true
         ],
         Map.get(ctx, :assent, [])
       )
