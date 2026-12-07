@@ -199,6 +199,7 @@ echo "/dev/x 1000 900 100 90% /"
             "wt/a/old.log",
             "wt/deps/x/old.log",
             "wt/a/b/c/d/e/old.log",
+            "x/y/z/old.log",
             "x/y/z/w/old.log",
             "x/node_modules/old.log",
             "x/_build/old.log",
