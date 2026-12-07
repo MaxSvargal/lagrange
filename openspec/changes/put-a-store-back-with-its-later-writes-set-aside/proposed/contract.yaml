@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: hosting/FR-1957/S1
+    test: test/lagrange/hosting/store_rewind_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-1957/S2
+    test: test/lagrange/hosting/store_rewind_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-1957/S3
+    test: test/lagrange/hosting/store_rewind_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-1958/S1
+    test: test/lagrange/hosting/write_hold_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-1958/S2
+    test: test/lagrange/hosting/write_hold_test.exs
+    app: lagrange_hosting
+  - id: hosting/FR-1959/S1
+    test: test/lagrange/hosting/store_rewind_test.exs
+    app: lagrange_hosting

@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+requires: [name-the-platform-path-in-every-refusal]
+resources: []
+scenarios:
+  - id: verification/FR-9137/S1
+    test: test/mix/tasks/gatehouse_instruct_test.exs
+    app: gatehouse
+  - id: verification/FR-9137/S2
+    test: test/mix/tasks/gatehouse_instruct_test.exs
+    app: gatehouse
+  - id: verification/FR-9138/S1
+    test: test/gatehouse/person_commit_author_test.exs
+    app: gatehouse
+  - id: verification/FR-9138/S2
+    test: test/gatehouse/person_commit_author_test.exs
+    app: gatehouse
+  - id: verification/FR-9139/S1
+    test: test/gatehouse/readonly_person_rule_test.exs
+    app: gatehouse
+  - id: verification/FR-9139/S2
+    test: test/gatehouse/readonly_person_rule_test.exs
+    app: gatehouse
+  - id: verification/FR-9140/S1
+    test: test/gatehouse/message_check_approved_by_test.exs
+    app: gatehouse

@@ -4,7 +4,7 @@ The acts below belong to a person. An agent runs the command only when the
 person explicitly tells it to in the conversation, and then runs it in their
 name with `GATEHOUSE_ACTOR` unset. Each command writes the commit or record
 the gates read, so never write its trailers, a status or a tick by hand.
-A refusal whose fix names a person names one of these commands.
+A refusal whose fix names a person names one of these commands. (check: packages/gatehouse/test/mix/tasks/gatehouse_instruct_test.exs)
 
 | Act | Command | What the gates then accept |
 |---|---|---|

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+level: process
+status: draft
+depends_on: [name-the-platform-path-in-every-refusal]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person
+metric: person_commits_opening_paths_they_do_not_name lower

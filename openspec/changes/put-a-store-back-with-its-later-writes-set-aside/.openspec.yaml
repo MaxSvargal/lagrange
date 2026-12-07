@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+level: platform
+status: draft
+depends_on: []
+blast_radius: wide
+autonomy: attended
+stream: hosting
+origin: person
+metric: undone_writes_lost lower
