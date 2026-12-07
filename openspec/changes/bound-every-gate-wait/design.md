@@ -208,6 +208,12 @@ gives up the warm VM the in-VM steps exist for. Considered: a lock that
 serialises in-VM steps. Rejected: it serialises the steps that are in the
 VM to run side by side.
 
+`steps_umbrella_compile_test.exs` enters an umbrella with
+`Mix.Project.in_project/3`, which moves the VM's working directory and
+Mix's project stack, so it runs serial. The `sync` row of
+`packages/gatehouse/test.ceiling` rises from 19 to 20, under the
+`testing/FR-1336` target of 24.
+
 ### D7. Dependents of a green rerun run after it
 
 After `Overload.apply/4`, the gate collects each `:blocked` result whose
