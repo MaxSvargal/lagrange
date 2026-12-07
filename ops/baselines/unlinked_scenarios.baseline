@@ -162,16 +162,11 @@ admin-console/FR-057/S2  # owner: @maxsvargal until: 2027-01-25
 admin-console/FR-058/S1  # owner: @maxsvargal until: 2027-01-25
 admin-console/FR-058/S2  # owner: @maxsvargal until: 2027-01-25
 billing/FR-001/S1  # owner: @maxsvargal until: 2027-01-26
-billing/FR-002/S3  # owner: @maxsvargal until: 2027-03-01
 billing/FR-003/S1  # owner: @maxsvargal until: 2027-01-26
 billing/FR-003/S2  # owner: @maxsvargal until: 2027-01-26
-billing/FR-004/S1  # owner: @maxsvargal until: 2027-03-01
 billing/FR-004/S2  # owner: @maxsvargal until: 2027-01-26
 billing/FR-004/S3  # owner: @maxsvargal until: 2027-01-26
 billing/FR-010/S1  # owner: @maxsvargal until: 2027-01-26
-billing/FR-011/S1  # owner: @maxsvargal until: 2027-03-01
-billing/FR-011/S2  # owner: @maxsvargal until: 2027-03-01
-billing/FR-012/S1  # owner: @maxsvargal until: 2027-03-01
 billing/FR-021/S1  # owner: @maxsvargal until: 2027-01-26
 billing/FR-022/S1  # owner: @maxsvargal until: 2027-01-26
 billing/FR-023/S1  # owner: @maxsvargal until: 2027-01-26

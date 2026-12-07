@@ -27,8 +27,11 @@ products already follow (`pin-products-to-a-stable-release-tag`).
 
 ### D3 The dependency source
 
-Until the package is on Hex, `mix.exs` takes it by `git:` with a pinned
-`ref:`; after, `~> 0.1`. Lagrange's Hex-only rule does not apply to its
+The package lives in Lagrange's tree at `packages/payment_providers`,
+beside `order_core` and `visitor_sign_in`, and is published only when a
+tenant application is exported. `mix.exs` takes it as
+`{:payment_providers, path: "../payment_providers"}`, with no
+environment override. Lagrange's Hex-only rule does not apply to its
 own packages, only to the Axonn library.
 
 ### D4 Test-kit hooks stay in Lagrange
@@ -50,3 +53,4 @@ provider's movable clock, as the package's D2 describes.
    Recommendation: (a), as the Axonn change recommends. Owners of
    generated applications see a neutral library they can keep after an
    export. This change uses whatever name that change settles.
+   Settled 2026-12-07: `payment_providers`, at home in `packages/` (D3).

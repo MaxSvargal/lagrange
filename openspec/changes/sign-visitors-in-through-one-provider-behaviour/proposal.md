@@ -66,7 +66,7 @@ None.
 
 ## Impact
 
-- A new open package `visitor_sign_in` in its own repository, MIT, with
+- A new open package `visitor_sign_in` in `packages/visitor_sign_in`, MIT, with
   the provider contract suite.
 - `packages/lagrange_kernel`: the `:sign_in` direction's providers read
   credentials from connections.

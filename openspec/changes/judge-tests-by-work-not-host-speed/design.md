@@ -53,7 +53,7 @@ no assertion on time), **benchmark** (a time a scenario states, kept in a
 | 20 | `packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs:158` | stamp under 60 s old | bracket |
 | 21 | `packages/lagrange_loop/test/lagrange/loop/ask_row_test.exs:66` | within 1 s of `inserted_at` | bracket between `parked.inserted_at` and a reading before the inbox is read |
 | 22 | `packages/lagrange_kernel/test/lagrange/passkeys/challenges_test.exs:58` | expiry 300 s ahead within 5 s | bracket |
-| 23 | `packages/lagrange_payments/test/recurring_test.exs:108` | clock within 60 s of now | bracket |
+| 23 | `lagrange@d7b93d43ea:packages/lagrange_payments/test/recurring_test.exs:108` | clock within 60 s of now | bracket |
 | 24 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_termination_test.exs:93` | terminate under 3 s | work: the wedged child is gone and the wrapper's exit status is SIGKILL's; ceiling |
 | 25 | `packages/lagrange_model_access/test/lagrange/model_access/delegated_stdin_test.exs:64` | EOF seen under 1 s | work: exit 0 within the ceiling; the control test already proves the same child hangs without the fix |
 | 26 | `packages/lagrange_web_kit/test/lagrange_web/plugs/health_test.exs:60` | health under 2.5 s | work: the hanging stub matches `timeout: 2_000`, so the bound passed is the configured one (`testing/FR-048/S1`); ceiling |

@@ -3,7 +3,7 @@
 Since `charge-and-refund-through-the-paying-provider` (2026-11-28) the
 AmeriaBank provider refuses a price in fractions of a dram only when the
 order's currency is exactly `"AMD"`
-(`packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex:151-156`).
+(`lagrange@8bc8bb85e2:packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex:151-156`).
 A generated shop spells its currency `"amd"`, so a fractional price is
 sent to the bank, which rounds or rejects it after the visitor left the
 shop. Axonn's generated-app test
@@ -21,5 +21,5 @@ shop. Axonn's generated-app test
 
 ## Impact
 
-`packages/lagrange_payments/lib/lagrange_payments/providers/ameriabank.ex`
+`packages/payment_providers/lib/payment_providers/providers/ameriabank.ex`
 and its test.
