@@ -51,4 +51,4 @@ and every command it names SHALL be a task the project defines.
 #### Scenario: every named task exists {#verification/FR-9136/S1}
 - **GIVEN** `docs/agents/platform-paths.md`
 - **WHEN** each backticked `mix` task in it is looked up
-- **THEN** `Mix.Task.get/1` finds it
+- **THEN** a package under `packages/` defines its `Mix.Tasks` module

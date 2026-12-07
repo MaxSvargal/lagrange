@@ -267,7 +267,8 @@ After each landing, digest, hand-back, staging deploy and `vitals` entry:
    your recommendation (approve, merge into another, drop). Never approve
    a draft you wrote on your own judgement; when the person explicitly
    says to approve or run it, run `mix gatehouse.openspec.approve
-   CHANGE... --commit` in their name (`verification/FR-9128`).
+   CHANGE... --commit` in their name (`verification/FR-9128`); the other
+   acts done on a person's word are in `docs/agents/platform-paths.md`.
    (advisory: the operator decides in the question batch)
 
 You never edit `openspec/specs/**`, an approved change's proposal, specs

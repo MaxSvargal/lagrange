@@ -289,7 +289,7 @@ defmodule Gatehouse.Steps do
         tree: "judges every text file git lists, so any file can change its verdict",
         fix:
           {:edit,
-           "each file:line above in English, or its words in translation data; only a person adds a `text: [allow:]` entry"}
+           "each file:line above in English, or its words in translation data; a `text: [allow:]` entry is a person's: an agent adds it only on a person's explicit word, staged and committed by `mix gatehouse.instruct --covers .gatehouse.exs --words TEXT`"}
     }
   end
 
@@ -313,7 +313,7 @@ defmodule Gatehouse.Steps do
       step({:prompt_names, Gatehouse.PromptNames})
       | fix:
           {:edit,
-           "each file:line above: name a task or path that exists; only a person adds a `prompt_names: [allow:]` entry"}
+           "each file:line above: name a task or path that exists; a `prompt_names: [allow:]` entry is a person's: an agent adds it only on a person's explicit word, staged and committed by `mix gatehouse.instruct --covers .gatehouse.exs --words TEXT`"}
     }
   end
 
@@ -425,7 +425,9 @@ defmodule Gatehouse.Steps do
         after: [],
         tree:
           "judges the commits of base..HEAD and who authored them, which no tracked path names",
-        fix: {:edit, "the ceiling above: its base value, or a person runs the raise named"}
+        fix:
+          {:edit,
+           "the ceiling above: its base value, or a person runs `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`"}
     }
   end
 
@@ -453,7 +455,7 @@ defmodule Gatehouse.Steps do
       guards: :security,
       fix:
         {:edit,
-         "the test above: put its assertions back, or change the code it covers; a person commits a deliberate rewrite"}
+         "the test above: put its assertions back, or change the code it covers; a deliberate rewrite is a person's word, recorded by `mix gatehouse.instruct --covers PATHS --words TEXT`"}
     }
   end
 

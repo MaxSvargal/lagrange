@@ -316,7 +316,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
           line: nil,
           message:
             "#{removed} assertion lines removed and #{added} added against #{label}; " <>
-              "restore them, or have a person commit the rewrite"
+              "restore them, or record a person's word with `mix gatehouse.instruct`"
         }
   end
 
@@ -332,7 +332,7 @@ defmodule Gatehouse.SourceRules.TestIntegrity do
             line: nil,
             message:
               "an existing test changed while #{no_code(code)}; " <>
-                "change the code it covers with it, or have a person commit it"
+                "change the code it covers with it, or record a person's word with `mix gatehouse.instruct`"
           }
     end
   end

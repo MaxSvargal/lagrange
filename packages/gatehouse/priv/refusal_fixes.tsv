@@ -7,7 +7,7 @@ commit_msg.subject_past_tense	open the subject in the imperative, so it complete
 commit_msg.subject_placeholder	say in the subject what the commit does (docs/commit-conventions.md#say-what-changed-and-why-in-the-subject)
 commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit-conventions.md#the-body)
 commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
-commit_msg.cyrillic	write each named line in English; only a person adds a `text: [allow:]` entry (docs/agents/gates.md#which-gate-runs-what, the `text` row)
+commit_msg.cyrillic	write each named line in English; a `text: [allow:]` entry is a person's, committed on their explicit word by `mix gatehouse.instruct --covers .gatehouse.exs --words TEXT` (docs/agents/gates.md#which-gate-runs-what, the `text` row)
 pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)
@@ -34,7 +34,7 @@ status.renamed	run `mix gatehouse.openspec.status --fix`, which applies the conf
 status.unknown	set `status:` by hand to a state of the vocabulary named above (docs/agents/conventions.md#change-metadata)
 status.draft_with_work	run `mix gatehouse.openspec.status --fix`, which sets the change to `in-progress`
 status.operator_marker	give each named `{operator: }` its text: what the operator does
-status.chain_ceiling	cite in the dependent what each added edge needs from its dependency (a requirement id or a contract module), or drop the edge; a person raises a ceiling only with a ceiling row naming the change
+status.chain_ceiling	cite in the dependent what each added edge needs from its dependency (a requirement id or a contract module), or drop the edge; a person raises a ceiling only with a ceiling row naming the change, committed on their explicit word by `mix gatehouse.instruct`
 status.inferred_dependency	run `mix gatehouse.openspec.status --fix`, which adds the adding change to `depends_on`; where it would close a cycle or two contracts add one module, a person settles the order or the adder
 status.agent_approval	put back the status the base holds, `draft` for a new change; the person or the orchestrator approves with `mix gatehouse.openspec.approve CHANGE`
 ids.claimed_twice	run `mix gatehouse.openspec.id_next CAPABILITY` and renumber the draft's claim to the id it prints

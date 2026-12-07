@@ -113,7 +113,7 @@ end)
   `Tochka`, `AmeriaBank`), and call it with
   `adapter.call(ctx, :start, [order, return_url, key])`: the provider reads
   the connection's credentials, never the release's, and each request is
-  logged masked.
+  logged masked. (advisory: the provider list grows with the adapters)
 - Before offering a paid feature, ask `Integrations.missing(tenant_id,
   %{direction: :payments, features: [:recurring], currency: "RUB"})`: `[]`
   means a connection already meets it, else the providers to offer.
@@ -125,7 +125,7 @@ end)
   URL. Never act on a callback's body: the adapter fetches the payment
   again with that connection's credentials. A controller that routes
   callbacks itself calls `Lagrange.Integrations.Callback.handle/5` and
-  sends the status it answers.
+  sends the status it answers. (advisory: a product's routing is its own)
 
 ## The SMS channel
 
