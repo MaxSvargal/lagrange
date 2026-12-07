@@ -1,20 +1,20 @@
 defmodule PaymentProviders.Config do
   @moduledoc """
-  The application environment as the package reads it (`testing/FR-025`).
-  Compiled for the package's own `:test`, a value a test set with the test
-  kit's `with_config/2` is read first; otherwise this is
-  `Application.get_env/3`.
+  The package's configuration: a value the caller passed as an option, else
+  `Application.get_env(:payment_providers, key)`.
   """
   @moduledoc tier: :internal
 
-  if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
-    @doc "The value of `key` under `:payment_providers`, or `default`."
-    @spec get_env(atom(), term()) :: term()
-    def get_env(key, default \\ nil),
-      do: LagrangeTestKit.Config.get_env(:payment_providers, key, default)
-  else
-    @doc "The value of `key` under `:payment_providers`, or `default`."
-    @spec get_env(atom(), term()) :: term()
-    def get_env(key, default \\ nil), do: Application.get_env(:payment_providers, key, default)
+  @doc "The value of `key` under `:payment_providers`, or `default`."
+  @spec get_env(atom(), term()) :: term()
+  def get_env(key, default \\ nil), do: Application.get_env(:payment_providers, key, default)
+
+  @doc "The value of `key` in `opts`, else under `:payment_providers`, else `default`."
+  @spec get(keyword(), atom(), term()) :: term()
+  def get(opts, key, default \\ nil) do
+    case Keyword.fetch(opts, key) do
+      {:ok, value} -> value
+      :error -> get_env(key, default)
+    end
   end
 end

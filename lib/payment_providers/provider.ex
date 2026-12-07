@@ -102,9 +102,9 @@ defmodule PaymentProviders.Provider do
            not provider.notifies?())
   end
 
-  @doc "The providers a subscription in `currency` offers: those `offered/1` names that recur."
-  @spec recurring(String.t()) :: [module()]
-  def recurring(currency), do: Enum.filter(offered(currency), &recurring?/1)
+  @doc "The providers a subscription in `currency` offers: those `offered/2` names that recur."
+  @spec recurring(String.t(), keyword()) :: [module()]
+  def recurring(currency, opts \\ []), do: Enum.filter(offered(currency, opts), &recurring?/1)
 
   @real [
     PaymentProviders.Providers.Stripe,
@@ -129,10 +129,10 @@ defmodule PaymentProviders.Provider do
 
   def fetch(_id), do: :error
 
-  @doc "The real providers, in the configured order."
-  @spec listed() :: [module()]
-  def listed do
-    case PaymentProviders.Config.get_env(:providers) do
+  @doc "The real providers, in the order of the `:providers` option or config."
+  @spec listed(keyword()) :: [module()]
+  def listed(opts \\ []) do
+    case PaymentProviders.Config.get(opts, :providers) do
       ids when is_binary(ids) and ids != "" -> ids |> String.split(",") |> named()
       [_ | _] = ids -> ids |> Enum.map(&to_string/1) |> named()
       _unset -> @real
@@ -152,11 +152,13 @@ defmodule PaymentProviders.Provider do
   end
 
   @doc "The providers a checkout in `currency` offers, in order."
-  @spec offered(String.t()) :: [module()]
-  def offered(currency) do
-    case Enum.filter(listed(), &(&1.configured?() and takes?(&1, currency))) do
+  @spec offered(String.t(), keyword()) :: [module()]
+  def offered(currency, opts \\ []) do
+    listed = listed(opts)
+
+    case Enum.filter(listed, &(&1.configured?() and takes?(&1, currency))) do
       [] ->
-        if Enum.all?(listed(), &(not &1.configured?())),
+        if Enum.all?(listed, &(not &1.configured?())),
           do: Enum.filter(@fakes, & &1.configured?()),
           else: []
 
@@ -188,9 +190,9 @@ defmodule PaymentProviders.Provider do
   provider is offered, `:test` when every offered one is in test mode,
   `:live` otherwise.
   """
-  @spec mode(String.t()) :: :not_set_up | :test | :live
-  def mode(currency) do
-    case offered(currency) do
+  @spec mode(String.t(), keyword()) :: :not_set_up | :test | :live
+  def mode(currency, opts \\ []) do
+    case offered(currency, opts) do
       [] -> :not_set_up
       offered -> if Enum.all?(offered, &(&1.mode() == :test)), do: :test, else: :live
     end

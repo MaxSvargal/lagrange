@@ -13,7 +13,7 @@ defmodule PaymentProviders.Providers.FakeTest do
     Fake.reset()
 
     on_exit(fn ->
-      PaymentProviders.Clock.reset()
+      PaymentProviders.Providers.Fake.reset_clock()
       Application.delete_env(:payment_providers, :fake)
       Application.delete_env(:payment_providers, :secret_key)
     end)
@@ -88,7 +88,7 @@ defmodule PaymentProviders.Providers.FakeTest do
       assert {:ok, ^ref} = Fake.charge(method, charge, "sub-1")
       assert [%{amount: 900, currency: "USD"}] = Fake.charges()
 
-      PaymentProviders.Clock.travel(25 * 3600)
+      PaymentProviders.Providers.Fake.travel(25 * 3600)
       assert {:ok, other} = Fake.charge(method, charge, "sub-1")
       assert other != ref
     end

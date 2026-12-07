@@ -1,4 +1,4 @@
-# each test reads its own payments config, and no lib read bypasses the reader
+# an option overrides config, and no lib read bypasses the reader
 defmodule PaymentProviders.ConfigTest do
   use ExUnit.Case, async: false
 
@@ -34,27 +34,19 @@ defmodule PaymentProviders.ConfigTest do
     )
   end
 
-  defp started_with(shop_id) do
-    with_config(:payment_providers, yookassa: [shop_id: shop_id, secret_key: "test_secret"])
+  test "the :providers option names the providers a checkout offers over config" do
+    with_config(:payment_providers,
+      providers: ["stripe"],
+      yookassa: [shop_id: "shop-a", secret_key: "test_secret"]
+    )
 
-    assert [provider] = Provider.offered("RUB")
+    assert Provider.offered("RUB") == []
+    assert [provider] = Provider.offered("RUB", providers: ["yookassa"])
     assert {:ok, %{ref: "pay-1"}} = provider.start(@order, "https://shop.test/back", "k")
     assert_received {:auth, auth}
-    refute Application.get_env(:payment_providers, :yookassa, [])[:shop_id] == shop_id
-    auth
+    assert auth == "Basic " <> Base.encode64("shop-a:test_secret")
   end
 
-  @tag subject: "testing/FR-1464/S1/two-async-tests-each-read-their-own-provider-settings"
-  test "one test's YooKassa request carries its own shop id" do
-    assert started_with("shop-a") == "Basic " <> Base.encode64("shop-a:test_secret")
-  end
-
-  @tag subject: "PaymentProviders.Config/another-async-test-reads-its-own-shop-id"
-  test "another test's YooKassa request carries its own shop id" do
-    assert started_with("shop-b") == "Basic " <> Base.encode64("shop-b:test_secret")
-  end
-
-  @tag subject: "testing/FR-1464/S2/no-payments-read-bypasses-the-reader"
   test "every application env read in lib goes through PaymentProviders.Config" do
     assert bypasses() == []
   end

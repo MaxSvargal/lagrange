@@ -168,7 +168,10 @@ defmodule PaymentProviders.Notification do
   end
 
   defp stale?(%{errors: errors}) when is_list(errors), do: Enum.any?(errors, &stale?/1)
-  defp stale?(%{__struct__: Ash.Error.Changes.StaleRecord}), do: true
+
+  defp stale?(%{__struct__: struct}) when is_atom(struct),
+    do: String.ends_with?(Atom.to_string(struct), ".StaleRecord")
+
   defp stale?(:stale), do: true
   defp stale?(_reason), do: false
 end

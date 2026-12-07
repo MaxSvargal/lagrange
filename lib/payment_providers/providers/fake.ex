@@ -9,7 +9,7 @@ defmodule PaymentProviders.Providers.Fake do
 
   A payment started with `save_method: true` saves a payment method when
   paid, which `charge/3` charges off-session. An
-  idempotency key is remembered for 24 hours of `PaymentProviders.Clock`, as
+  idempotency key is remembered for 24 hours of its own clock, `now/0`, as
   Stripe remembers one. `fail_next/1` and `next_charges/2` make the next
   charges fail the ways real ones do.
   """
@@ -144,13 +144,13 @@ defmodule PaymentProviders.Providers.Fake do
           currency: payment.currency,
           status: status,
           key: key,
-          at: Clock.now(),
+          at: now(),
           return_url: Map.get(charge, :return_url)
         }
 
         :ets.insert(table(), [
           {{:payment, ref}, payment},
-          {{:charge_key, key}, {result, Clock.now()}},
+          {{:charge_key, key}, {result, now()}},
           {:charges, charges() ++ [taken]}
         ])
 
@@ -160,7 +160,7 @@ defmodule PaymentProviders.Providers.Fake do
 
   defp remembered(key) do
     case lookup({:charge_key, key}) do
-      {result, at} -> if DateTime.diff(Clock.now(), at) < @key_seconds, do: result
+      {result, at} -> if DateTime.diff(now(), at) < @key_seconds, do: result
       nil -> nil
     end
   end
@@ -270,10 +270,45 @@ defmodule PaymentProviders.Providers.Fake do
     if lookup({:refund, refund}), do: {:ok, :succeeded}, else: {:error, :not_found}
   end
 
-  @doc "Forgets every payment and refund."
+  @doc "Forgets every payment and refund. The clock stays where it is."
   @spec reset() :: :ok
   def reset do
-    :ets.delete_all_objects(table())
+    :ets.select_delete(table(), [{{:"$1", :_}, [{:"=/=", :"$1", :clock_offset}], [true]}])
+    :ok
+  end
+
+  @doc """
+  Now, as renewals through the fake see it: the system's UTC time, which
+  only a preview with the fake alone configured may move ahead, so a month
+  of renewals can be seen in minutes.
+  """
+  @spec now() :: DateTime.t()
+  def now, do: Clock.now(offset: clock_offset())
+
+  @doc "How far ahead of the system the fake's clock is, in seconds."
+  @spec clock_offset() :: integer()
+  def clock_offset, do: if(movable?(), do: lookup(:clock_offset) || 0, else: 0)
+
+  @doc "Whether the clock may move: the fake provider is configured and no real one is."
+  @spec movable?() :: boolean()
+  def movable?,
+    do: configured?() and not Enum.any?(PaymentProviders.Provider.listed(), & &1.configured?())
+
+  @doc "Moves the clock `seconds` ahead, while `movable?/0`."
+  @spec travel(pos_integer()) :: {:ok, DateTime.t()} | {:error, :not_fake}
+  def travel(seconds) when is_integer(seconds) and seconds > 0 do
+    if movable?() do
+      :ets.insert(table(), {:clock_offset, clock_offset() + seconds})
+      {:ok, now()}
+    else
+      {:error, :not_fake}
+    end
+  end
+
+  @doc "Puts the clock back to the system's time."
+  @spec reset_clock() :: :ok
+  def reset_clock do
+    :ets.delete(table(), :clock_offset)
     :ok
   end
 

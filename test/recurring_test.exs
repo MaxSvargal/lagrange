@@ -3,7 +3,7 @@ defmodule PaymentProviders.RecurringTest do
   # Sync: node_global, app_env -- the fake provider and its :fake switch are shared by the whole run.
   use ExUnit.Case, async: false
 
-  alias PaymentProviders.{Clock, Period, Proration, Renewal}
+  alias PaymentProviders.{Period, Proration, Renewal}
   alias PaymentProviders.Providers.Fake
 
   @order %{id: "sub-1", attempt: 1, currency: "usd", total_cents: 900, lines: []}
@@ -11,10 +11,10 @@ defmodule PaymentProviders.RecurringTest do
   setup do
     Application.put_env(:payment_providers, :fake, true)
     Fake.reset()
-    Clock.reset()
+    Fake.reset_clock()
 
     on_exit(fn ->
-      Clock.reset()
+      Fake.reset_clock()
       Application.delete_env(:payment_providers, :fake)
     end)
 
@@ -81,13 +81,13 @@ defmodule PaymentProviders.RecurringTest do
 
   describe "the clock" do
     test "moves ahead only while the fake is configured" do
-      before = Clock.now()
-      assert {:ok, later} = Clock.travel(86_400)
+      before = Fake.now()
+      assert {:ok, later} = Fake.travel(86_400)
       assert DateTime.diff(later, before) >= 86_400
 
       Application.delete_env(:payment_providers, :fake)
-      assert Clock.travel(60) == {:error, :not_fake}
-      assert Clock.offset() == 0
+      assert Fake.travel(60) == {:error, :not_fake}
+      assert Fake.clock_offset() == 0
     end
 
     test "stays at the system's time while a real provider is configured" do
@@ -100,15 +100,15 @@ defmodule PaymentProviders.RecurringTest do
             secret_key: "sk_test_x",
             yookassa: [shop_id: "1", secret_key: "test_x"]
           ] do
-        Clock.reset()
-        assert {:ok, _later} = Clock.travel(86_400)
+        Fake.reset_clock()
+        assert {:ok, _later} = Fake.travel(86_400)
         Application.put_env(:payment_providers, key, value)
 
-        assert Clock.offset() == 0
+        assert Fake.clock_offset() == 0
         before = System.system_time(:second)
-        now = Clock.now()
+        now = Fake.now()
         assert DateTime.to_unix(now) in before..System.system_time(:second)
-        assert Clock.travel(60) == {:error, :not_fake}
+        assert Fake.travel(60) == {:error, :not_fake}
 
         Application.delete_env(:payment_providers, key)
       end
@@ -145,7 +145,7 @@ defmodule PaymentProviders.RecurringTest do
       method = saved_method()
       assert {:paid, paid} = Renewal.step(Fake, charge(method), recorder())
 
-      Clock.travel(2 * 86_400)
+      Fake.travel(2 * 86_400)
       assert {:paid, _paid} = Renewal.step(Fake, paid, recorder())
       assert length(Fake.charges()) == 1
     end
