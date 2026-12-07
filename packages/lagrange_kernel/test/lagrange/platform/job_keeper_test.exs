@@ -1,7 +1,8 @@
 defmodule Lagrange.Platform.JobKeeperTest do
   @moduledoc """
-  `platform/FR-338`: a job this node runs is renewed and left alone, and a
-  job whose node stopped runs again in ten minutes.
+  `platform/FR-338`: a job this node runs is renewed and left alone, a job
+  whose node stopped runs again in ten minutes, and a renewed job that
+  finishes is recorded finished.
   """
   # Sync: shared_sandbox -- the test's Oban producer reads the job through the test's sandbox connection.
   use ExUnit.Case, async: false
@@ -24,6 +25,19 @@ defmodule Lagrange.Platform.JobKeeperTest do
     end
   end
 
+  defmodule Finishing do
+    use Oban.Worker, queue: :keeper_probe, max_attempts: 1
+
+    @impl Oban.Worker
+    def perform(%Oban.Job{id: id}) do
+      send(Lagrange.Platform.JobKeeperTest, {:executing, id, self()})
+
+      receive do
+        :finish -> :ok
+      end
+    end
+  end
+
   @oban Lagrange.Platform.JobKeeperTest.Oban
 
   setup do
@@ -35,7 +49,8 @@ defmodule Lagrange.Platform.JobKeeperTest do
       {Oban,
        name: @oban,
        repo: TestRepo,
-       queues: [keeper_probe: 1],
+       engine: Lagrange.Tenancy.FairEngine,
+       queues: [keeper_probe: 2],
        notifier: Oban.Notifiers.PG,
        peer: false,
        plugins: false,
@@ -113,5 +128,21 @@ defmodule Lagrange.Platform.JobKeeperTest do
 
     assert rescue_after() == :timer.minutes(10)
     assert state(job.id) == "available"
+  end
+
+  @tag scenario: "platform/FR-338/S4"
+  test "a renewed job that finishes is recorded completed" do
+    server = keeper([])
+    {:ok, job} = Oban.insert(@oban, Finishing.new(%{}))
+    id = job.id
+    assert_receive {:executing, ^id, worker}, 5_000
+    :ok = JobKeeper.tick_now(server)
+    assert TestRepo.get!(Oban.Job, id).meta["renewed_at"]
+
+    ref = Process.monitor(worker)
+    send(worker, :finish)
+    assert_receive {:DOWN, ^ref, :process, ^worker, _}, 5_000
+
+    assert state(id) == "completed"
   end
 end
