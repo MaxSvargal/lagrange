@@ -3,7 +3,10 @@ defmodule Lagrange.Platform.JobKeeper do
 
   @moduledoc """
   Renews the executing jobs this node's queues run, so the rescuer takes only
-  a job whose node stopped (`platform/FR-338`).
+  a job whose node stopped (`platform/FR-338`). The renewal is the job's
+  `meta.renewed_at`, which `Lagrange.Tenancy.FairEngine.rescue_jobs/3` reads;
+  `attempted_at` stays as fetched, since Oban records a finished job only
+  while it matches.
 
   Options: `:oban` (default `Oban`), `:interval_ms` (60 s), `:bound_ms`, how
   long one job is renewed (2 h), and `:name`.
@@ -70,7 +73,14 @@ defmodule Lagrange.Platform.JobKeeper do
   defp running(oban), do: oban |> Oban.check_all_queues() |> Enum.flat_map(& &1.running)
 
   defp touch(oban, ids) do
-    from(j in Oban.Job, where: j.id in ^ids and j.state == "executing")
-    |> then(&Oban.Repo.update_all(Oban.config(oban), &1, set: [attempted_at: DateTime.utc_now()]))
+    at = DateTime.to_iso8601(DateTime.utc_now())
+
+    from(j in Oban.Job,
+      where: j.id in ^ids and j.state == "executing",
+      update: [
+        set: [meta: fragment("jsonb_set(?, '{renewed_at}', to_jsonb(?::text))", j.meta, ^at)]
+      ]
+    )
+    |> then(&Oban.Repo.update_all(Oban.config(oban), &1, []))
   end
 end

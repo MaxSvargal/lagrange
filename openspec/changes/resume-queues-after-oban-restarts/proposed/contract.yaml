@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2219/S1
+    test: test/lagrange/platform_drain_test.exs
+    app: lagrange_kernel

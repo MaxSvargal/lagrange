@@ -1,0 +1,10 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-338/S4
+    test: test/lagrange/platform/job_keeper_test.exs
+    app: lagrange_kernel

@@ -37,8 +37,9 @@ defmodule Lagrange.Tenancy.FairEngine do
   row another producer just claimed is not taken twice.
 
   `snooze_job/3` passes `Basic` the row's stored `meta`, so a snooze keeps what
-  `perform/1` wrote (such as the engine's stage worker's wait
-  counter). Every other callback is delegated to `Basic`.
+  `perform/1` wrote (such as the stage worker's wait counter). `rescue_jobs/3`
+  leaves a job whose `meta.renewed_at`, written by `Lagrange.Platform.JobKeeper`,
+  is within `rescue_after` (`platform/FR-338`). The rest go to `Basic`.
   """
   @behaviour Oban.Engine
 
@@ -186,7 +187,17 @@ defmodule Lagrange.Tenancy.FairEngine do
   @impl Oban.Engine
   defdelegate prune_jobs(conf, queryable, opts), to: Basic
   @impl Oban.Engine
-  defdelegate rescue_jobs(conf, queryable, opts), to: Basic
+  def rescue_jobs(conf, queryable, opts) do
+    cut = DateTime.add(DateTime.utc_now(), -Keyword.fetch!(opts, :rescue_after), :millisecond)
+
+    queryable
+    |> where(
+      [j],
+      fragment("coalesce((?->>'renewed_at')::timestamptz, '-infinity') < ?", j.meta, ^cut)
+    )
+    |> then(&Basic.rescue_jobs(conf, &1, opts))
+  end
+
   @impl Oban.Engine
   defdelegate check_available(conf), to: Basic
   @impl Oban.Engine
