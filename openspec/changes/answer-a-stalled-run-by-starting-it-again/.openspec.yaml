@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-07
-status: draft
+status: approved
 metric: stalled_runs_restarted_by_hand_per_day lower
 level: process
 depends_on: [hand-an-answer-back-to-the-watch, retry-a-stalled-change-when-its-base-moves, end-and-repair-parked-runs]
