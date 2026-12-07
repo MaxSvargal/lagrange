@@ -92,9 +92,19 @@ defmodule Lagrange.Accounts.NoHandwrittenAuthTest do
   # The admin step-up (`operators/FR-008`) signs the time an already signed-in
   # operator confirmed a second factor, checked against that operator's id and
   # kept a minute. It signs no one in; revoking the session still ends access.
+  #
+  # A paid download link (`billing/FR-1965`) signs a fulfilment row's id; the
+  # row, not the signature, holds its expiry and uses. It signs no one in.
+  #
+  # A visitor session (`accounts/FR-102`) is a tenant application's sign-in,
+  # not the platform's: tenant apps carry no `ash_authentication`. The cookie
+  # signs a session id kept in the package's store, so `end_all/2` revokes it.
   @credential_exceptions %{
     "packages/lagrange_admin_kit/lib/lagrange_admin_web/step_up.ex" =>
-      :step_up_time_of_a_signed_in_operator
+      :step_up_time_of_a_signed_in_operator,
+    "packages/order_core/lib/order_core/fulfilment/download.ex" => :download_link_of_a_paid_line,
+    "packages/visitor_sign_in/lib/visitor_sign_in/session.ex" =>
+      :tenant_app_visitor_session_revoked_in_its_store
   }
 
   # Dev tooling that runs in a developer's checkout and writes generated apps'
