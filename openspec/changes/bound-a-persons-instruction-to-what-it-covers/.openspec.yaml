@@ -1,7 +1,7 @@
 schema: lagrange
 created: 2026-12-07
 level: process
-status: draft
+status: approved
 depends_on: [name-the-platform-path-in-every-refusal]
 blast_radius: contained
 autonomy: attended
