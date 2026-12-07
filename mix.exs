@@ -30,6 +30,7 @@ defmodule OrderCore.MixProject do
   defp deps do
     [
       {:payment_providers, path: payment_providers()},
+      {:plug_crypto, "~> 2.0"},
       {:ecto_sql, "~> 3.12", optional: true},
       {:postgrex, "~> 0.19", only: :test},
       {:stream_data, "~> 1.1", only: :test},

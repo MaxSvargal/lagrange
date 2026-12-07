@@ -248,6 +248,10 @@ defmodule OrderCore do
     end)
   end
 
+  @doc "Refunds a paid, deposit-paid or fulfilled order whole; its download links stop."
+  @spec refund(Store.t(), String.t()) :: {:ok, Order.t()} | {:error, term()}
+  def refund(store, id), do: transition(store, id, :refund)
+
   @doc "Cancels an order not yet paid, giving back what it holds."
   @spec cancel(Store.t(), String.t()) :: {:ok, Order.t()} | {:error, term()}
   def cancel(store, id), do: transition(store, id, :cancel)

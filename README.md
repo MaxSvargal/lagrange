@@ -40,6 +40,26 @@ the total; a deposit-paid order records the rest as received when
 `OrderCore.fulfil/2` runs. An order paid on receipt is `confirmed` at once
 and holds its lines until it is fulfilled or cancelled.
 
+## Fulfilment and downloads
+
+A line's `kind` (`:pickup`, `:delivery`, `:download`, `:booking`,
+`:access` or `:none`) says how it reaches the buyer; each kind is fulfilled
+by a module of the `OrderCore.Fulfilment` behaviour.
+
+```elixir
+opts = [store: store, secret: secret_key_base]
+{:ok, link} = OrderCore.Fulfilment.Download.fulfil(order, line, opts)
+{:ok, %{order_id: id, ref: ref}} = OrderCore.Fulfilment.Download.fetch(link, opts)
+{:ok, link} = OrderCore.Fulfilment.Download.renew(order.id, ref, opts)
+```
+
+A download link is signed with the store's secret and lives 7 days and 5
+uses unless the line's `opts` declare `:days` or `:uses`. A link past
+either limit is refused with `:expired` or `:used_up`, an altered one with
+`:invalid`, and a link of an unpaid or refunded order (`OrderCore.refund/2`)
+with `:unpaid` or `:refunded`. `renew/3` gives a paid order's buyer a new
+link from the order's page.
+
 ## Promo codes
 
 ```elixir

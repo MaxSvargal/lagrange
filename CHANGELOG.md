@@ -15,3 +15,6 @@
 - Payment modes: in full, by a deposit (a fixed amount or a percentage,
   never above the total) with the rest recorded at `fulfil/2`, or on
   receipt, which confirms the order with its lines held.
+- Fulfilment: the `OrderCore.Fulfilment` behaviour and its kinds; signed
+  download links (`Fulfilment.Download`) valid 7 days and 5 uses, renewable
+  from the order, refused once the order is refunded (`OrderCore.refund/2`).
