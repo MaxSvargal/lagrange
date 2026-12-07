@@ -213,8 +213,8 @@ gate_base() {
 # base. A detached HEAD, or a base that cannot be read, is not a lane.
 on_lane() {
   local base branch
-  base=$(gate_base "$1")
   branch=$(git -C "$1" symbolic-ref -q --short HEAD 2>/dev/null) || return 1
+  base=$(gate_base "$1")
   [ -n "$base" ] && [ -n "$branch" ] || return 1
   [ "$branch" != "$base" ] && [ "$branch" != "${base#origin/}" ]
 }
