@@ -7,3 +7,4 @@ blast_radius: coupled
 stream: gates
 origin: agent
 metric: failed_ci_host_deploys_per_week lower
+priority: 1
