@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.MainRepairTest do
   # coding-loop/FR-2231 the item starts one normal loop session from a branch of
   # the base head holding the generated change, never two at once, at most twice;
   # coding-loop/FR-2232 the health pass alerts on a late or twice failed repair.
-  use Lagrange.Loop.Case, async: false
+  use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{HealthPass, MainRepair}
   alias Lagrange.Loop.Store.{Event, Loop}

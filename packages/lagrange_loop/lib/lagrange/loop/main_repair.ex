@@ -227,10 +227,9 @@ defmodule Lagrange.Loop.MainRepair do
   # The outcome of the newest loop of `change`: `:pending` before its loop exists.
   defp outcome(root, change) do
     Loop
-    |> Ash.Query.filter(repo_root == ^root)
-    |> Ash.read!()
-    |> Enum.filter(&(change in &1.changes))
-    |> Enum.max_by(& &1.inserted_at, DateTime, fn -> nil end)
+    |> Ash.Query.filter(repo_root == ^root and fragment("? = ANY(?)", ^change, changes))
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read_first!()
     |> case do
       nil -> :pending
       loop -> loop.outcome
