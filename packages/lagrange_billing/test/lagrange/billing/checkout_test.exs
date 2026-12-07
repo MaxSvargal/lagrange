@@ -179,8 +179,9 @@ defmodule Lagrange.Billing.CheckoutTest do
     Lagrange.Tenancy.derive_tenant_plan!(tenant, authorize?: false)
   end
 
-  defp charges(tenant) do
+  defp charges(tenant, filter \\ []) do
     SubscriptionCharge
+    |> Ash.Query.do_filter(filter)
     |> Ash.Query.set_tenant(tenant.id)
     |> Ash.read!(authorize?: false)
   end
@@ -435,6 +436,79 @@ defmodule Lagrange.Billing.CheckoutTest do
                {:error, :payments_disabled}
 
       assert started() == nil
+    end
+  end
+
+  describe "a listed currency the product chooses" do
+    setup do: providers([Dollars, Rubles], [{Lagrange.Billing, rates: "USD:RUB=95"}])
+
+    @tag scenario: "billing/FR-2223/S1"
+    test "the checkout charges the plan's listed amount and the subscription keeps it", %{
+      tenant: tenant
+    } do
+      plan = plan!(%{"USD" => 2000, "RUB" => 189_000})
+
+      assert {:ok, "https://pay.test/" <> ref} =
+               Subscriptions.checkout(tenant, plan, @return, currency: :rub, provider: "rubles")
+
+      assert %{id: "rubles", order: %{total_cents: 189_000, currency: "RUB"}} = started()
+      assert [%{amount: 189_000, currency: "RUB", list_currency: nil}] = charges(tenant)
+
+      Stub.set(ref, :succeeded)
+      assert :ok = Subscriptions.confirm_checkouts(tenant.id)
+      assert %{currency: "RUB", provider: "rubles"} = subscription = subscription(tenant)
+
+      assert {:ok, _renewed} =
+               Subscriptions.renew(subscription, DateTime.add(subscription.current_period_end, 1))
+
+      assert [%{amount: 189_000, currency: "RUB"}] = charges(tenant, kind: :renewal)
+    end
+
+    @tag subject: "Lagrange.Billing.Subscriptions/unpriced-listed-currency"
+    test "a currency the plan does not list opens no checkout", %{tenant: tenant} do
+      plan = plan!(%{"USD" => 2000, "RUB" => 189_000})
+
+      assert Subscriptions.checkout(tenant, plan, @return, currency: "EUR", provider: "rubles") ==
+               {:error, :unpriced}
+
+      assert started() == nil
+      assert charges(tenant) == []
+    end
+
+    @tag subject: "Lagrange.Billing.Subscriptions/retry-in-another-listed-currency"
+    test "a retry in another listed currency never reuses the other currency's session", %{
+      tenant: tenant
+    } do
+      plan = plan!(%{"USD" => 2000, "RUB" => 190_000})
+
+      assert {:ok, dollars} = Subscriptions.checkout(tenant, plan, @return, provider: "rubles")
+      assert %{order: %{total_cents: 190_000, currency: "RUB"}} = started()
+
+      assert {:ok, rubles} =
+               Subscriptions.checkout(tenant, plan, @return, currency: "RUB", provider: "rubles")
+
+      refute rubles == dollars
+      assert %{order: %{total_cents: 190_000, currency: "RUB"}} = started()
+
+      assert [%{list_currency: nil}] = charges(tenant, state: :pending)
+      assert [%{list_currency: "USD"}] = charges(tenant, state: :abandoned)
+    end
+
+    @tag scenario: "billing/FR-2223/S2"
+    test "a caller without a currency keeps the release currency and its conversion", %{
+      tenant: tenant
+    } do
+      plan = plan!(%{"USD" => 2000, "RUB" => 189_000})
+
+      assert {:ok, _redirect} = Subscriptions.checkout(tenant, plan, @return)
+      assert %{id: "dollars", order: %{total_cents: 2000, currency: "USD"}} = started()
+
+      other = Generators.Tenancy.active_tenant()
+      assert {:ok, _redirect} = Subscriptions.checkout(other, plan, @return, provider: "rubles")
+      assert %{id: "rubles", order: %{total_cents: 190_000, currency: "RUB"}} = started()
+
+      assert [%{amount: 190_000, currency: "RUB", list_amount: 2000, list_currency: "USD"}] =
+               charges(other)
     end
   end
 

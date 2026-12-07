@@ -29,7 +29,9 @@ defmodule Lagrange.Billing.Subscriptions do
   prepaid (`billing/FR-029`). An organization with a live subscription is
   refused with `:already_subscribed`; a checkout left open for the same plan
   is reused. `opts`: `email` for the provider's receipt, `provider` the id
-  of the offered provider the tenant chose (`billing/FR-030`).
+  of the offered provider the tenant chose (`billing/FR-030`), `currency`
+  the plan's listed currency a trusted caller chose, the release currency by
+  default (`billing/FR-2223`).
 
   The provider is asked with no transaction open (`billing/FR-027`): which
   pending starts it canceled is read first, the charge is chosen under the
@@ -38,7 +40,7 @@ defmodule Lagrange.Billing.Subscriptions do
   """
   @spec checkout(map(), Plan.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def checkout(tenant, plan, return_url, opts \\ []) do
-    currency = Billing.currency()
+    currency = LagrangePayments.Money.normalize(opts[:currency] || Billing.currency())
 
     with :ok <- unsubscribed(tenant.id),
          {:ok, provider} <- chosen_provider(opts[:provider]),
@@ -85,7 +87,8 @@ defmodule Lagrange.Billing.Subscriptions do
       |> pending_starts()
       |> Enum.reject(fn charge ->
         if charge.plan_id == plan.id and charge.amount == price.amount and
-             charge.currency == price.currency and not MapSet.member?(canceled, charge.id) do
+             charge.currency == price.currency and charge.list_currency == price.list_currency and
+             not MapSet.member?(canceled, charge.id) do
           false
         else
           settle(charge, %{state: :abandoned})
