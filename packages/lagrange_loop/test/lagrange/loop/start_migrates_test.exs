@@ -9,11 +9,21 @@ defmodule Lagrange.Loop.StartMigratesTest do
 
   alias Lagrange.Loop.Repo
 
+  @moduletag :real_schemas
+
   @latest 20_261_205_145_236
   @latest_name "20261205145236_keep_an_inbox_cursor_per_client"
 
-  defp forget!(version),
-    do: Repo.query!("DELETE FROM schema_migrations WHERE version = $1", [version])
+  defp forget!(version) do
+    on_exit(fn ->
+      Repo.query!(
+        "INSERT INTO schema_migrations (version, inserted_at) VALUES ($1, now()) ON CONFLICT DO NOTHING",
+        [version]
+      )
+    end)
+
+    Repo.query!("DELETE FROM schema_migrations WHERE version = $1", [version])
+  end
 
   defp applied?(version),
     do:
