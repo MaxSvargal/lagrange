@@ -273,10 +273,15 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
 
     failures =
-      Failures.held(root, {base, commit}, for(r <- rows, r.status == "approved", do: r.id), %{
-        now: crash.now,
-        health: config[:health]
-      })
+      Failures.held(
+        root,
+        {base, commit},
+        for(r <- rows, r.status in ["approved", "in-progress"], do: r.id),
+        %{
+          now: crash.now,
+          health: config[:health]
+        }
+      )
 
     dependants = Map.new(rows, fn row -> {row.id, for(r <- rows, row.id in r.open, do: r.id)} end)
     failures = Failures.alert(root, config, failures, dependants)
