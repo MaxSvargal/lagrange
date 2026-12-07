@@ -93,7 +93,8 @@ defmodule Lagrange.Loop.Watch do
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
-  options of `Lagrange.Loop.DepsRefresh.tick/3`), `:tick_clock` (`fn -> ms end`,
+  options of `Lagrange.Loop.DepsRefresh.tick/3`), `:main_repair` (the options of
+  `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:tick_clock` (`fn -> ms end`,
   the clock of the phase times, `coding-loop/FR-418`; default the monotonic
   clock), and the runner
   options passed through. Returns the decision with the commit read. A base
@@ -513,6 +514,31 @@ defmodule Lagrange.Loop.Watch do
       :deps_refresh,
       Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
     )
+    |> Map.put(
+      :main_repair,
+      Lagrange.Loop.MainRepair.watch(
+        root,
+        base,
+        Keyword.merge([now: tick.now, start: repair_start(opts)], opts[:main_repair] || [])
+      )
+    )
+  end
+
+  # `coding-loop/FR-2231`: a repair session starts in its unit as a loop does.
+  defp repair_start(opts) do
+    case opts[:start] do
+      :unit ->
+        &Lagrange.Loop.MainRepair.start/2
+
+      fun when is_function(fun, 3) ->
+        fn root, request ->
+          fun.("repair", [request.change], root: root, sha: request.sha, log: request.log)
+          {:ok, request.change}
+        end
+
+      _ ->
+        fn _root, _request -> {:error, "this watch starts no loop unit"} end
+    end
   end
 
   @doc """

@@ -144,7 +144,7 @@ defmodule Lagrange.Loop.Runner do
                %{
                  root: root,
                  changes: changes,
-                 base: opts[:start_at],
+                 base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
                  config: config,
                  env: opts[:env] || System.get_env(),
                  sign_ins: sign_ins

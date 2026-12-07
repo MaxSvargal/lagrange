@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2230/S1
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2230/S2
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2230/S3
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2230/S4
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2231/S1
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2231/S2
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2231/S3
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2231/S4
+    test: packages/lagrange_loop/test/lagrange/loop/runner_from_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2232/S1
+    test: packages/lagrange_loop/test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop

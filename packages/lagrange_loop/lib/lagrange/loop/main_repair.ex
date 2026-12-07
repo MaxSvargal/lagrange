@@ -1,0 +1,375 @@
+defmodule Lagrange.Loop.MainRepair do
+  @moduledoc """
+  The repair of a red main (`coding-loop/FR-2230`, `coding-loop/FR-2231`).
+  Each watch tick reads the proof markers of the checkout's mirror: the
+  `lagrange-green-failed` marker (`deployment/FR-258`) and a `failed` row of
+  `lagrange-green-full` (`deployment/FR-295`). A red sha keeps one
+  `main_repair` item keyed `main-repair:SHA`, holding the failure log; an item
+  of another sha is closed as superseded, and no marker closes every item.
+
+  The item's repair is a normal loop session: a branch cut from the base
+  head holds one generated change, `repair-main-SHORT-N`, approved under the
+  rule of `coding-loop/FR-2231`, and the session runs it in its transient
+  unit (`Lagrange.Loop.Watch.run_unit/3`) with the pool's accounts, limits and
+  landing. One session runs at a time; a session that ends unlanded is one
+  failure, and after two the item waits for a person and the health pass
+  alerts (`coding-loop/FR-2232`).
+
+  Options: `:now`, `:mirror` (the mirror's directory, default the `origin`
+  directory) and `:start` (`fn root, request -> {:ok, change} | {:error,
+  reason} end`, default `start/2`).
+  """
+  @moduledoc tier: :internal
+
+  require Ash.Query
+  require Logger
+
+  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.Store.{Event, Loop}
+
+  @prefix "main-repair:"
+  @kind "main_repair"
+  @tries 2
+  @tail 40
+
+  @type result ::
+          :green
+          | {:started, String.t()}
+          | {:running, String.t()}
+          | {:landed, String.t()}
+          | {:failed, String.t()}
+          | {:error, String.t()}
+
+  @doc "The number of unlanded sessions after which an item is not started again."
+  @spec tries() :: pos_integer()
+  def tries, do: @tries
+
+  @doc "Keeps the repair item of `root` to its mirror's proof and starts its session."
+  @spec tick(Path.t(), String.t(), keyword()) :: result()
+  def tick(root, base, opts \\ []) do
+    case red(opts[:mirror] || mirror(root)) do
+      nil ->
+        for item <- items(root), do: close(root, item, "main_repair_green", %{})
+        :green
+
+      red ->
+        item = keep(root, red, opts[:now] || DateTime.utc_now())
+        attempt(root, base, item, opts)
+    end
+  end
+
+  @doc "The watch's call: `tick/3`, never raising into the tick."
+  @spec watch(Path.t(), String.t(), keyword()) :: result()
+  def watch(root, base, opts \\ []) do
+    tick(root, base, opts)
+  rescue
+    error ->
+      Logger.warning("main repair not kept: " <> Exception.message(error))
+      {:error, Exception.message(error)}
+  end
+
+  @doc """
+  The red proof the mirror at `mirror` records, `%{sha:, log:}`, or `nil`:
+  `lagrange-green-failed` first, else a `failed` row of `lagrange-green-full`.
+  """
+  @spec red(Path.t() | nil) :: %{sha: String.t(), log: String.t()} | nil
+  def red(nil), do: nil
+
+  def red(mirror) do
+    marker(mirror, "lagrange-green-failed", fn why -> why end) ||
+      marker(mirror, "lagrange-green-full", fn
+        "failed" <> log -> String.trim(log)
+        _ -> nil
+      end)
+  end
+
+  defp marker(mirror, name, why) do
+    with {:ok, text} <- File.read(Path.join(mirror, name)),
+         [sha, rest] <- text |> String.trim() |> String.split("\t", parts: 2),
+         true <- sha != "",
+         log when is_binary(log) <- why.(rest) do
+      %{sha: sha, log: log}
+    else
+      _ -> nil
+    end
+  end
+
+  defp mirror(root) do
+    case Git.run(root, ["remote", "get-url", "origin"]) do
+      {:ok, url} -> if File.dir?(url), do: url
+      _ -> nil
+    end
+  end
+
+  @doc "The open repair items of `root`."
+  @spec items(Path.t()) :: [struct()]
+  def items(root), do: for(i <- Inbox.rows(root), i.kind == @kind, do: i)
+
+  # The item of the red sha, opened once; an item of another sha is superseded and
+  # hands on the time main turned red.
+  defp keep(root, red, now) do
+    key = @prefix <> red.sha
+    {mine, older} = Enum.split_with(items(root), &(&1.key == key))
+
+    case mine do
+      [item | _] ->
+        item
+
+      [] ->
+        since =
+          older
+          |> Enum.map(&(&1.data["red_since"] || DateTime.to_iso8601(&1.inserted_at)))
+          |> Enum.min(fn -> DateTime.to_iso8601(now) end)
+
+        for item <- older,
+            do: close(root, item, "main_repair_superseded", %{"by" => red.sha})
+
+        Inbox.open(root, %{
+          kind: @kind,
+          addressee: "loop",
+          key: key,
+          reason: "main is red at #{short(red.sha)}; the loop repairs it forward",
+          evidence: red.log,
+          data: %{
+            "sha" => red.sha,
+            "log" => red.log,
+            "red_since" => since,
+            "failures" => 0,
+            "changes" => []
+          }
+        })
+    end
+  end
+
+  defp close(root, item, kind, data) do
+    Ash.update!(item, %{}, action: :close)
+    record(root, kind, Map.merge(data, %{"sha" => item.data["sha"], "key" => item.key}))
+  end
+
+  defp attempt(root, base, item, opts) do
+    sessions = Enum.map(item.data["changes"] || [], &{&1, outcome(root, &1)})
+    failures = Enum.count(sessions, fn {_, o} -> o not in [nil, :converged, :pending] end)
+    item = note(root, item, %{"failures" => failures})
+
+    cond do
+      live = running(root) ->
+        {:running, live}
+
+      pending = Enum.find(sessions, &match?({_, :pending}, &1)) ->
+        {:running, elem(pending, 0)}
+
+      landed = Enum.find(sessions, &match?({_, :converged}, &1)) ->
+        {:landed, elem(landed, 0)}
+
+      failures >= @tries ->
+        Inbox.revise(
+          root,
+          item.key,
+          "main is red at #{short(item.data["sha"])}; #{failures} repair sessions ended unlanded, " <>
+            "so none starts again until a person acts or a newer sha fails"
+        )
+
+        {:failed, item.key}
+
+      true ->
+        start_one(root, base, item, length(sessions) + 1, opts)
+    end
+  end
+
+  defp start_one(root, base, item, n, opts) do
+    request = %{
+      sha: item.data["sha"],
+      log: item.data["log"],
+      base: base,
+      change: "repair-main-#{String.slice(item.data["sha"], 0, 9)}-#{n}"
+    }
+
+    case (opts[:start] || (&start/2)).(root, request) do
+      {:ok, change} ->
+        record(root, "main_repair_started", %{"sha" => request.sha, "change" => change})
+        note(root, item, %{"changes" => (item.data["changes"] || []) ++ [change]})
+
+        Inbox.revise(
+          root,
+          item.key,
+          "main is red at #{short(request.sha)}; repair session #{n} runs #{change}"
+        )
+
+        {:started, change}
+
+      {:error, reason} ->
+        Inbox.revise(
+          root,
+          item.key,
+          "main is red at #{short(request.sha)}; the repair session did not start, " <>
+            "tried again next tick: #{reason}"
+        )
+
+        {:error, reason}
+    end
+  end
+
+  defp note(root, item, data) do
+    data = Map.merge(item.data, data)
+    if data != item.data, do: Inbox.revise(root, item.key, item.reason, data)
+    %{item | data: data}
+  end
+
+  # The change of a live repair session of `root`, or nil.
+  defp running(root) do
+    Loop
+    |> Ash.Query.filter(repo_root == ^root and is_nil(outcome))
+    |> Ash.read!()
+    |> Enum.flat_map(& &1.changes)
+    |> Enum.find(&String.starts_with?(&1, "repair-main-"))
+  end
+
+  # The outcome of the newest loop of `change`: `:pending` before its loop exists.
+  defp outcome(root, change) do
+    Loop
+    |> Ash.Query.filter(repo_root == ^root and fragment("? = ANY(?)", ^change, changes))
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.read_first!()
+    |> case do
+      nil -> :pending
+      loop -> loop.outcome
+    end
+  end
+
+  defp record(root, kind, data),
+    do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)
+
+  defp short(sha), do: String.slice(sha || "", 0, 12)
+
+  @doc """
+  Starts the repair session of `request` (`:sha`, `:log`, `:base`, `:change`)
+  in `root`: the branch `repair/CHANGE` from the base head with the generated
+  change committed, run by `Lagrange.Loop.Watch.run_unit/3`.
+  """
+  @spec start(Path.t(), map()) :: {:ok, String.t()} | {:error, String.t()}
+  def start(root, request) do
+    with :ok <- units(),
+         {:ok, branch} <- prepare(root, request),
+         {:ok, _unit} <-
+           Lagrange.Loop.Watch.run_unit(root, [request.change],
+             base: request.base,
+             from: %{request.change => branch}
+           ) do
+      {:ok, request.change}
+    else
+      {:error, reason} when is_binary(reason) -> {:error, reason}
+      {:error, reason} -> {:error, inspect(reason)}
+    end
+  end
+
+  @doc """
+  Writes the branch `repair/CHANGE` of `request`: the base head and one
+  commit holding `files/1`, made through a private index so no hook runs.
+  """
+  @spec prepare(Path.t(), map()) :: {:ok, String.t()} | {:error, term()}
+  def prepare(root, request) do
+    branch = "repair/" <> request.change
+
+    with {:ok, head} <- Git.run(root, ["rev-parse", request.base <> "^{commit}"]),
+         {:ok, _} <- branch(root, branch, head, files(request)),
+         do: {:ok, branch}
+  end
+
+  defp units do
+    if System.find_executable("systemd-run"),
+      do: :ok,
+      else: {:error, "no systemd-run on this host, so no repair session starts"}
+  end
+
+  @doc "The files of the generated repair change of `request`, by path."
+  @spec files(map()) :: %{String.t() => String.t()}
+  def files(request) do
+    dir = "openspec/changes/" <> request.change
+    sha = request.sha
+
+    %{
+      (dir <> "/.openspec.yaml") =>
+        "schema: lagrange\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
+      (dir <> "/contract.yaml") =>
+        "status: approved\nlevel: platform\nversion: 1\nrequires: []\nresources: []\nscenarios: []\n",
+      (dir <> "/proposal.md") =>
+        "## Why\n\nThe proof of main at `#{sha}` failed (log `#{request.log}`). " <>
+          "The loop repairs a red main forward by itself (`coding-loop/FR-2231`).\n\n" <>
+          "## What Changes\n\n- Fix forward what the proof's log names, so the next proof of main is green.\n",
+      (dir <> "/tasks.md") =>
+        "## 1. Repair\n\n- [ ] 1.1 Make main green again: the proof of `#{sha}` failed. " <>
+          "Fix forward the cause the log names; never skip, quarantine or exclude a test, " <>
+          "and never raise a timeout. Log: `#{request.log}`.\n\n" <>
+          indent(log_tail(request.log)) <> "\n"
+    }
+  end
+
+  defp log_tail(log) do
+    path = log |> String.split() |> List.first() |> to_string()
+
+    case File.read(path) do
+      {:ok, text} ->
+        lines = String.split(text, "\n", trim: true)
+        "The log's last lines:\n\n" <> Enum.join(Enum.take(lines, -@tail), "\n")
+
+      {:error, reason} ->
+        "The log cannot be read here: #{:file.format_error(reason)}; read it on the proving host."
+    end
+  end
+
+  defp indent(text), do: text |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
+
+  # Commits `files` over `head` to `branch` through a private index, running no hook.
+  defp branch(root, branch, head, files) do
+    index = Path.join(System.tmp_dir!(), "main-repair-#{System.unique_integer([:positive])}")
+    env = [{"GIT_INDEX_FILE", index}]
+
+    try do
+      with {:ok, _} <- Git.run(root, ["read-tree", head], env: env),
+           :ok <- add(root, files, env),
+           {:ok, tree} <- Git.run(root, ["write-tree"], env: env),
+           {:ok, commit} <-
+             Git.run(
+               root,
+               ["commit-tree", String.trim(tree), "-p", head, "-m", message(files)],
+               env: env
+             ) do
+        Git.run(root, ["update-ref", "refs/heads/" <> branch, String.trim(commit)])
+      end
+    after
+      File.rm(index)
+    end
+  end
+
+  defp add(root, files, env) do
+    Enum.reduce_while(files, :ok, fn {path, body}, :ok ->
+      tmp = Path.join(System.tmp_dir!(), "main-repair-blob-#{System.unique_integer([:positive])}")
+      File.write!(tmp, body)
+
+      result =
+        with {:ok, blob} <- Git.run(root, ["hash-object", "-w", tmp]),
+             {:ok, _} <-
+               Git.run(
+                 root,
+                 [
+                   "update-index",
+                   "--add",
+                   "--cacheinfo",
+                   "100644," <> String.trim(blob) <> "," <> path
+                 ],
+                 env: env
+               ),
+             do: :ok
+
+      File.rm(tmp)
+      if result == :ok, do: {:cont, :ok}, else: {:halt, result}
+    end)
+  end
+
+  defp message(files) do
+    change = files |> Map.keys() |> hd() |> Path.dirname() |> Path.basename()
+
+    "Open #{change} to repair a red main\n\n" <>
+      "Approved-By: runner\nApproval-Rule: coding-loop/FR-2231\n"
+  end
+end
