@@ -103,7 +103,9 @@ if Code.ensure_loaded?(Ecto) do
       repo.update_all(
         from(e in Entry,
           where: e.kind == ^to_string(kind) and e.subject == ^subject and is_nil(e.used_at)
-        ), set: [used_at: now])
+        ),
+        set: [used_at: now]
+      )
 
       :ok
     end

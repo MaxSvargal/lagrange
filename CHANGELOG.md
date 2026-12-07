@@ -16,3 +16,6 @@
   ended everywhere at once.
 - `VisitorSignIn.Providers.Telegram`: the login widget's fields checked
   against the bot's token and taken within 24 hours, once.
+- `VisitorSignIn.Providers.Google`: OpenID Connect over `assent` with PKCE,
+  a state and a nonce bound to the browser; a refusal is logged without the
+  token.
