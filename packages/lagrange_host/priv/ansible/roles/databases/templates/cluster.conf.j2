@@ -16,6 +16,7 @@ wal_level = replica
 archive_mode = on
 archive_command = 'pgbackrest --stanza={{ lagrange_dbc.name }} archive-push %p'
 archive_timeout = 60s
+wal_compression = zstd
 {% endif %}
 {% if lagrange_dbc.role == 'platform' %}
 shared_preload_libraries = 'pg_stat_statements,auto_explain'
