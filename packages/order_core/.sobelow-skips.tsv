@@ -1,0 +1,3 @@
+check	file	line_text	reason
+Misc.BinToTerm	lib/order_core/store/ecto.ex	{{kind, id |> Base.url_decode64!() |> :erlang.binary_to_term([:safe])}, value(value)}	Decodes, with :safe, an id this module encoded with term_to_binary into its own order_core_entries table; no request text reaches the column.
+Misc.BinToTerm	lib/order_core/store/ecto.ex	defp value(binary), do: :erlang.binary_to_term(binary, [:safe])	Decodes, with :safe, a value this module wrote with term_to_binary into its own order_core_entries table; no request text reaches the column.

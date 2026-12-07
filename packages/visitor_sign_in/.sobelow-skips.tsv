@@ -1,0 +1,3 @@
+check	file	line_text	reason
+Misc.BinToTerm	lib/visitor_sign_in/store/ecto.ex	%Entry{value: value} -> {:ok, :erlang.binary_to_term(value, [:safe])}	Decodes, with :safe, a value this module wrote with term_to_binary into its own visitor_sign_in_entries table; no request text reaches the column.
+Misc.BinToTerm	lib/visitor_sign_in/store/ecto.ex	{1, [value]} -> {:ok, :erlang.binary_to_term(value, [:safe])}	Decodes, with :safe, a value this module wrote with term_to_binary into its own visitor_sign_in_entries table; no request text reaches the column.

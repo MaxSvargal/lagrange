@@ -262,8 +262,9 @@ defmodule PaymentProviders.ProviderCase do
 
       case Enum.find_index(answers, &matches?(&1, conn, raw)) do
         nil ->
-          Plug.Conn.send_resp(
-            conn,
+          conn
+          |> Plug.Conn.put_resp_content_type("text/plain")
+          |> Plug.Conn.send_resp(
             404,
             "no recorded answer for #{conn.method} #{conn.request_path}"
           )
