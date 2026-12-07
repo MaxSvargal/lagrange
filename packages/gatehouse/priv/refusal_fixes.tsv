@@ -8,6 +8,7 @@ commit_msg.subject_placeholder	say in the subject what the commit does (docs/com
 commit_msg.line_two	leave line 2 blank and start the body on line 3 (docs/commit-conventions.md#the-body)
 commit_msg.body_wide	wrap each named body line at 72 columns (docs/commit-conventions.md#the-body)
 commit_msg.cyrillic	write each named line in English; a `text: [allow:]` entry is a person's, committed on their explicit word by `mix gatehouse.instruct --covers .gatehouse.exs --words TEXT` (docs/agents/gates.md#which-gate-runs-what, the `text` row)
+commit_msg.approved_by_by_hand	drop the `Approved-By:` lines; a person's act is committed on their explicit word by its task: `mix gatehouse.openspec.approve CHANGE --commit`, `mix gatehouse.instruct` or `mix gatehouse.ceiling.raise` (verification/FR-9140)
 pre_commit.partly_staged	run the `mix format FILE && git add FILE` line printed for each named file, or format its staged copy by hand to keep the unstaged edits out (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.format_failed	fix the error `mix format` printed above, then commit again (docs/agents/gates.md#which-gate-runs-what)
 pre_commit.gate_red	fix each failed step above (its fix is in the summary, the whole run in the log named), stage the fix, then commit again; `mix precommit` runs the same steps on the working tree (docs/agents/gates.md#which-gate-runs-what)

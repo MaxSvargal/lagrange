@@ -170,7 +170,8 @@ defmodule Gatehouse.CommitMsgRepairTest do
         {"WIP on the parser\n", [], "commit_msg.subject_placeholder"},
         {"Fix the parser\nsecond line\n", [], "commit_msg.line_two"},
         {"Fix the parser\n\nName the \u{043F}\u{0430}\u{0440}\u{0441}\u{0435}\u{0440} here.\n",
-         [], "commit_msg.cyrillic"}
+         [], "commit_msg.cyrillic"},
+        {"Fix the parser\n\nApproved-By: person\n", [], "commit_msg.approved_by_by_hand"}
       ]
 
       for {typed, flags, key} <- cases do

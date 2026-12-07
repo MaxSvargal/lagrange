@@ -5,7 +5,9 @@ defmodule Gatehouse.MessageCheck do
   merges and fixups included, whatever the checkout's `text:` settings: commit
   messages are English in every product. It fails closed, a range git cannot
   read is an error, and a finding names the commit and the message line, never
-  the text. `text/1` judges one message before it is committed.
+  the text. `text/1` judges one message before it is committed, and also
+  refuses an `Approved-By:` line, which only a person's task writes
+  (`verification/FR-9140`).
   """
   @moduledoc tier: :public
 
@@ -40,12 +42,22 @@ defmodule Gatehouse.MessageCheck do
     end
   end
 
-  @doc "`:ok`, or `{:error, [%{line: n}]}` for the lines of `message` that hold Cyrillic."
-  @spec text(String.t()) :: :ok | {:error, [%{line: pos_integer()}]}
+  @doc """
+  `:ok`, or `{:error, findings}`: `%{line: n}` for each line of `message`
+  that holds Cyrillic, and `%{line: n, rule: :approved_by_by_hand}` for each
+  line that starts `Approved-By:`.
+  """
+  @spec text(String.t()) ::
+          :ok | {:error, [%{required(:line) => pos_integer(), optional(:rule) => atom()}]}
   def text(message) do
-    case cyrillic_lines(message) do
+    approvals =
+      for {line, n} <- message |> String.split("\n") |> Enum.with_index(1),
+          String.starts_with?(line, "Approved-By:"),
+          do: %{line: n, rule: :approved_by_by_hand}
+
+    case Enum.map(cyrillic_lines(message), &%{line: &1}) ++ approvals do
       [] -> :ok
-      lines -> {:error, Enum.map(lines, &%{line: &1})}
+      found -> {:error, found}
     end
   end
 

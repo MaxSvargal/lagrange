@@ -180,7 +180,10 @@ defmodule Gatehouse.Ceilings do
           "#{Keyword.fetch!(opts, :reason)}\n\n" <>
           "Approved-By: person\nPerson: #{person}\nCeiling-Raise: #{name} #{old} #{value}\n"
 
-      with {:ok, _} <- git(root, ["commit", "-q", "-m", message, "--", rel]) do
+      with {:ok, _} <-
+             git(root, ["commit", "-q", "-m", message, "--", rel], [
+               {"GATEHOUSE_PERSON_TASK", "1"}
+             ]) do
         git(root, ["rev-parse", "HEAD"])
       else
         {:error, output} ->
@@ -309,8 +312,8 @@ defmodule Gatehouse.Ceilings do
 
   defp settings(root), do: List.wrap(Config.get(:ceilings, [], root))
 
-  defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+  defp git(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env) do
       {out, 0} -> {:ok, String.trim(out)}
       {out, _} -> {:error, String.trim(out)}
     end

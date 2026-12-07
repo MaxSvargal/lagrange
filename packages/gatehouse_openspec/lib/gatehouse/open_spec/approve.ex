@@ -393,7 +393,7 @@ defmodule Gatehouse.OpenSpec.Approve do
         "\n\n"
       )
 
-    git!(root, ["commit", "-q", "-m", message, "--" | dirs])
+    git!(root, ["commit", "-q", "-m", message, "--" | dirs], [{"GATEHOUSE_PERSON_TASK", "1"}])
     git!(root, ["rev-parse", "HEAD"]) |> String.trim()
   end
 
@@ -425,8 +425,8 @@ defmodule Gatehouse.OpenSpec.Approve do
   defp trailers({:rule, rule}, person),
     do: [{"Approved-By", "runner"}, {"Approval-Rule", rule}, {"Person", person}]
 
-  defp git!(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
+  defp git!(root, args, env \\ []) do
+    case System.cmd("git", args, cd: root, stderr_to_stdout: true, env: env) do
       {output, 0} -> output
       {output, status} -> raise "git #{Enum.join(args, " ")} exited #{status}: #{output}"
     end

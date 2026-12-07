@@ -20,4 +20,7 @@
 
 ## 4. The commit-msg rule
 
-- [ ] 4.1 Write `verification/FR-9140/S1` first in `packages/gatehouse/test/gatehouse/message_check_approved_by_test.exs`. Then add `approved_by_by_hand` to `Gatehouse.MessageCheck` and its row to `priv/refusal_fixes.tsv`. Verify that file and `refusal_person_path_test.exs` pass. {tokens: 10000}
+- [x] 4.1 Write `verification/FR-9140/S1` first in `packages/gatehouse/test/gatehouse/message_check_approved_by_test.exs`. Then add `approved_by_by_hand` to `Gatehouse.MessageCheck` and its row to `priv/refusal_fixes.tsv`. Verify that file and `refusal_person_path_test.exs` pass. {tokens: 10000}
+  Fault-injection: packages/gatehouse/priv/githooks/commit-msg -- the `Approved-By:` line check matched a key no message carries
+  Caught-by: packages/gatehouse/test/gatehouse/message_check_approved_by_test.exs -- "verification/FR-9140/S1 an agent's commit with the trailer is refused"
+  The commit-msg step is the `commit-msg` hook, which refuses the line as `commit_msg.approved_by_by_hand`. D4 says the person tasks bypass the hook, but only `mix gatehouse.instruct` does. `mix gatehouse.openspec.approve --commit` and `mix gatehouse.ceiling.raise` commit through it, so both now set `GATEHOUSE_PERSON_TASK=1`, which exempts their own trailer and keeps every other hook check. `commit_msg_repair_test.exs` covers the new key, as its table check requires.

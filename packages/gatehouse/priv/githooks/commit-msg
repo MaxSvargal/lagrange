@@ -66,6 +66,11 @@ len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
   keys="$keys commit_msg.cyrillic"
 }
 
+# verification/FR-9140: the person tasks alone write an approval trailer.
+if [ -z "${GATEHOUSE_PERSON_TASK:-}" ] && grep -q '^Approved-By:' "$body_file"; then
+  say commit_msg.approved_by_by_hand "approved_by_by_hand: an Approved-By line is written only by a person's task"
+fi
+
 case $subject in
   # The repair ends a folded subject in " ..." (verification/FR-1208).
   *\ ...) ;;
