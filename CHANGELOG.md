@@ -8,3 +8,7 @@
   store and an Ecto store (`OrderCore.Migration`). An unpaid order is
   released after 30 minutes; a late payment takes its holds again or is
   refunded once.
+- Promo codes (`OrderCore.Promo`): a window, a minimum, the lines a code
+  names, total and per-buyer limits, one code per order. A use is held at
+  placement, counted at payment and given back on release; a code that
+  does not apply leaves the order at full price with its reason.

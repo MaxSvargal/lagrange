@@ -32,6 +32,20 @@ payment fetched paid afterwards takes the holds again, or the order stays
 released and a refund is started once (`OrderCore.payment_fetched/4`).
 The states are one table, `OrderCore.State`.
 
+## Promo codes
+
+```elixir
+:ok = OrderCore.Promo.put(store, %{code: "SPRING", kind: :percent, value: 10, max_uses: 100, per_buyer: 1})
+{:ok, order} = OrderCore.place(store, lines, promo: "spring", buyer: "ann@example.com")
+```
+
+A code is matched case-insensitively and checked against its window
+(`starts_at`, `ends_at`), `min_subtotal`, `applies_to`, `max_uses` and
+`per_buyer`. Its use is held when the order is placed, counted when it is
+paid and given back when it is released, so the last use is spent once.
+A code that does not apply never stops the order: it is placed at full
+price with `{:promo, code, reason}` in its `notes`.
+
 The Ecto store keeps one table; create it from a migration with
 `OrderCore.Migration.up/0`. Its tests run when `ORDER_CORE_DATABASE_URL`
 names a PostgreSQL database they may drop and create.

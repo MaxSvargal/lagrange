@@ -6,14 +6,16 @@ defmodule OrderCore do
 
   require Logger
 
-  alias OrderCore.{Line, Order, Price, State, Store}
+  alias OrderCore.{Line, Order, Price, Promo, State, Store}
 
   @hold_minutes 30
 
   @doc """
   Places an order of `requests` (`%{source:, ref:, quantity:}`), holding
   every line in one transaction or nothing. Options: `:id`, `:buyer`,
-  `:now`, `:hold_minutes` (30), `:delivery`.
+  `:now`, `:hold_minutes` (30), `:delivery`, `:promo` (a code; one that
+  does not apply leaves the order at full price with `{:promo, code,
+  reason}` in its `notes`).
   """
   @spec place(Store.t(), [map()], keyword()) ::
           {:ok, Order.t()} | {:error, {:sold_out | :taken | :unavailable, String.t()}}
@@ -22,26 +24,41 @@ defmodule OrderCore do
     id = Keyword.get_lazy(opts, :id, &new_id/0)
 
     with {:ok, lines} <- price(requests, store) do
-      totals = Price.total(lines, delivery: opts[:delivery])
       {:ok, state} = State.next(nil, :place)
-
-      order = %Order{
-        id: id,
-        state: state,
-        buyer: opts[:buyer],
-        lines: lines,
-        totals: totals,
-        due: totals.total,
-        placed_at: now,
-        hold_until: DateTime.add(now, Keyword.get(opts, :hold_minutes, @hold_minutes) * 60)
-      }
 
       Store.transaction(store, fn tx ->
         with :ok <- hold(lines, id, tx) do
+          {promo, notes} = promo(tx, opts[:promo], id, opts[:buyer], lines, now)
+          totals = Price.total(lines, promo: promo, delivery: opts[:delivery])
+
+          order = %Order{
+            id: id,
+            state: state,
+            buyer: opts[:buyer],
+            lines: lines,
+            totals: totals,
+            due: totals.total,
+            promo: promo && promo.code,
+            notes: notes,
+            placed_at: now,
+            hold_until: DateTime.add(now, Keyword.get(opts, :hold_minutes, @hold_minutes) * 60)
+          }
+
           :ok = Store.put(tx, {:order, id}, order)
           {:ok, order}
         end
       end)
+    end
+  end
+
+  defp promo(_tx, nil, _id, _buyer, _lines, _now), do: {nil, []}
+
+  defp promo(tx, code, id, buyer, lines, now) do
+    subtotal = lines |> Enum.map(&Line.subtotal/1) |> Enum.sum()
+
+    case Promo.hold(tx, code, id, buyer, subtotal, now) do
+      {:ok, promo} -> {promo, []}
+      {:error, reason} -> {nil, [{:promo, Promo.code(code), reason}]}
     end
   end
 
@@ -87,6 +104,7 @@ defmodule OrderCore do
       order.state == :awaiting_payment ->
         to = paid_state(order)
         :ok = confirm(order.lines, order.id, tx)
+        :ok = count_promo(tx, order)
         {:ok, ^to} = State.next(order.state, to)
         save(tx, %{order | state: to, paid: payment.amount, keys: [key | order.keys]})
 
@@ -100,7 +118,7 @@ defmodule OrderCore do
 
   defp late(tx, order, payment, key) do
     to = paid_state(order)
-    held? = hold(order.lines, order.id, tx) == :ok
+    held? = hold_again(tx, order)
     {:ok, state} = State.next(:released, {:late_paid, held?, to})
 
     if state == :released do
@@ -116,9 +134,43 @@ defmodule OrderCore do
       {:ok, {order, if(order.refund == refund, do: refund)}}
     else
       :ok = confirm(order.lines, order.id, tx)
+      :ok = count_promo(tx, order)
       save(tx, %{order | state: state, paid: payment.amount, keys: [key | order.keys]})
     end
   end
+
+  defp hold_again(tx, order) do
+    with :ok <- hold(order.lines, order.id, tx),
+         :ok <- promo_again(tx, order) do
+      true
+    else
+      {:error, :promo} ->
+        :ok = release(order.lines, order.id, tx)
+        false
+
+      {:error, _reason} ->
+        false
+    end
+  end
+
+  defp promo_again(_tx, %Order{promo: nil}), do: :ok
+
+  defp promo_again(tx, order) do
+    case Promo.hold(
+           tx,
+           order.promo,
+           order.id,
+           order.buyer,
+           order.totals.subtotal,
+           order.placed_at
+         ) do
+      {:ok, _promo} -> :ok
+      {:error, _reason} -> {:error, :promo}
+    end
+  end
+
+  defp count_promo(_tx, %Order{promo: nil}), do: :ok
+  defp count_promo(tx, order), do: Promo.count(tx, order.promo, order.id)
 
   defp paid_state(%Order{mode: :full}), do: :paid
   defp paid_state(%Order{mode: {:deposit, _}}), do: :deposit_paid
@@ -166,7 +218,7 @@ defmodule OrderCore do
       with %Order{} = order <- Store.get(tx, {:order, id}) || {:error, :not_found},
            :ok <- due?(order, event, now),
            {:ok, state} <- State.next(order.state, event) do
-        if state == :released, do: :ok = release(order.lines, order.id, tx)
+        if state == :released, do: :ok = release_all(order, tx)
         {:ok, {order, nil}} = save(tx, %{order | state: state})
         {:ok, %{order | state: state}}
       end
@@ -215,6 +267,11 @@ defmodule OrderCore do
 
   defp confirm(lines, order_id, tx) do
     Enum.each(lines, &(:ok = &1.source.confirm(&1.ref, &1.quantity, order_id, tx)))
+  end
+
+  defp release_all(order, tx) do
+    :ok = release(order.lines, order.id, tx)
+    if order.promo, do: Promo.release(tx, order.promo, order.id), else: :ok
   end
 
   defp release(lines, order_id, tx) do
