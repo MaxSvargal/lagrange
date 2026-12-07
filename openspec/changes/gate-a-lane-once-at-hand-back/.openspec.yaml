@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: precommit_runs_per_lane lower
