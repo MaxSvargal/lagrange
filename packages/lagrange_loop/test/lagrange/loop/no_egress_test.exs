@@ -1,6 +1,6 @@
-# protects: coding-loop/FR-2106 a turn whose stream ends in an API error before any tool call
+# protects: coding-loop/FR-2135 a turn whose stream ends in an API error before any tool call
 # because the machine reached no API is the machine's failure: parked, not charged, every
-# account held and one alert; coding-loop/FR-2107 the start's sign-in check also proves egress
+# account held and one alert; coding-loop/FR-2136 the start's sign-in check also proves egress
 # through the turn's environment and refuses the start with one alert when no account reaches it.
 defmodule Lagrange.Loop.NoEgressTest do
   use Lagrange.Loop.Case, async: true
@@ -99,8 +99,8 @@ defmodule Lagrange.Loop.NoEgressTest do
     path
   end
 
-  describe "coding-loop/FR-2106/S1: a blocked network ends the turn as the machine's failure" do
-    @describetag scenario: "coding-loop/FR-2106/S1"
+  describe "coding-loop/FR-2135/S1: a blocked network ends the turn as the machine's failure" do
+    @describetag scenario: "coding-loop/FR-2135/S1"
 
     test "each machine-side API error before any tool call is no egress" do
       for text <- [
@@ -131,8 +131,8 @@ defmodule Lagrange.Loop.NoEgressTest do
     end
   end
 
-  describe "coding-loop/FR-2106/S2: the loop parks the run, holds every account and alerts once" do
-    @describetag scenario: "coding-loop/FR-2106/S2"
+  describe "coding-loop/FR-2135/S2: the loop parks the run, holds every account and alerts once" do
+    @describetag scenario: "coding-loop/FR-2135/S2"
 
     test "a turn that reached no API holds every account of the pool and starts no other",
          %{dir: dir} do
@@ -192,8 +192,8 @@ defmodule Lagrange.Loop.NoEgressTest do
     end
   end
 
-  describe "coding-loop/FR-2107/S1: the sign-in check proves egress in the turn's environment" do
-    @describetag scenario: "coding-loop/FR-2107/S1"
+  describe "coding-loop/FR-2136/S1: the sign-in check proves egress in the turn's environment" do
+    @describetag scenario: "coding-loop/FR-2136/S1"
 
     test "a refused connection or a 403 is no egress, a 401 reaches the API", %{dir: dir} do
       cli = signed_in!(dir)
@@ -223,8 +223,8 @@ defmodule Lagrange.Loop.NoEgressTest do
     end
   end
 
-  describe "coding-loop/FR-2107/S2: no account reaching the API refuses the start" do
-    @describetag scenario: "coding-loop/FR-2107/S2"
+  describe "coding-loop/FR-2136/S2: no account reaching the API refuses the start" do
+    @describetag scenario: "coding-loop/FR-2136/S2"
 
     test "the start is refused naming the egress, with one alert over two starts", %{dir: dir} do
       root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
