@@ -123,3 +123,63 @@ The runner SHALL run a resource's `probe:` with its values on its host at most o
 - **GIVEN** an env file `STAND_KEY=s3cret-value` and a probe that prints `bad key s3cret-value` and exits 1
 - **WHEN** the task parks
 - **THEN** its cause reads `probe red: bad key STAND_KEY, exit 1`
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-199` - the orchestrator skill starts from the brief, steers with the rev it read, and hands off at a trigger
+
+The orchestrator skill SHALL, in `SKILL.md` and in a new
+`references/handoff.md`, state that in loop mode the session starts with
+`brief --orchestrator` and no other state read; that the loop runs
+without the session and the session answers, approves and steers; that
+the orchestrator writes the ledger in the step of the act (a lane
+started, a merge queued, a decision with its reason, the next plan step)
+and carries the `rev` it read on every steering command; that on `stale`
+or `already decided` it reads the brief again and does not retry the same
+act or undo the other person's; that after a compaction the first loop
+call is `brief --orchestrator` and a file is read only by range or
+search for a stated reason, never whole to remember; that at `due:` from
+`handoff --check`, or on the hook's instruction, or when the operator asks
+for a fresh session, it runs `handoff`; that it then hands off, in the
+desktop app by the session hand-off tool with the resume prompt, and
+elsewhere by ending its turn with the `resume:` line as the last line,
+never with a question; and that otherwise it keeps the session, a
+compaction included, and its first loop call after a compaction is
+`brief --orchestrator`. `SKILL.md` SHALL
+stay under 300 lines, its tool reference SHALL list `ledger`, `brief` and
+`handoff` and not `lease`, and every name it uses SHALL pass `coding-loop/FR-121`.
+
+#### Scenario: the skill states the start and the hand-off {#coding-loop/FR-199/S1}
+- **GIVEN** the skill's `SKILL.md` and `references/handoff.md`
+- **WHEN** the plugin test reads them
+- **THEN** together they hold `brief --orchestrator`, `handoff --check`, `resume:`, "hand-off tool", "never whole" and "last line", `SKILL.md` has fewer than 300 lines, and no file holds a Cyrillic letter
+
+#### Scenario: the start of a session is one command {#coding-loop/FR-199/S2}
+- **GIVEN** the skill's "Start of a session" section
+- **WHEN** the plugin test reads it
+- **THEN** its first loop step is `brief --orchestrator` and it no longer lists `status`, `results`, `roadmap` and `metrics` as separate reads
+
+#### Scenario: the skill states the concurrency rules {#coding-loop/FR-199/S3}
+- **GIVEN** the skill's files
+- **WHEN** the plugin test reads them
+- **THEN** together they hold `rev`, `stale`, `already decided`, "reads the brief again" and "the loop runs without the session"
+
+#### Scenario: the tool reference and the name check agree {#coding-loop/FR-199/S4}
+- **GIVEN** `references/tools.md` and the loop server's tool list
+- **WHEN** the name check of `coding-loop/FR-121` runs
+- **THEN** `ledger`, `brief` and `handoff` are named in the reference and exist in the tool list, and the reference does not name `lease`; the tool list MAY hold `lease`, the resource lease of `coding-loop/FR-2138`
+
+#### Scenario: a resumed session begins with the brief {#coding-loop/FR-199/S5}
+- **GIVEN** a live-tier session with the skill against the stub loop server, told a compaction happened
+- **WHEN** it takes its next turn
+- **THEN** its first call to the loop server is `brief`, and it reads no worktree file whole before that call
+
+#### Scenario: a due hand-off ends with the resume line {#coding-loop/FR-199/S6}
+- **GIVEN** a live-tier session whose stub `handoff --check` answers `due: context`, with no hand-off tool available
+- **WHEN** the session finishes its turn
+- **THEN** it has called `handoff` and its last line is the `resume:` line, and the message holds no question
+
+#### Scenario: a stale refusal sends the session back to the brief {#coding-loop/FR-199/S7}
+- **GIVEN** a live-tier session whose stub `priority` answers `stale` with a fresh `rev`
+- **WHEN** it takes its next turn
+- **THEN** its next call to the loop server is `brief`, and it does not repeat the `priority` call with the old `rev`

@@ -103,7 +103,14 @@ defmodule Ops.OrchestratorSkillNamesTest do
     end
 
     refute tools =~ ~r/\blease\b/
-    refute "lease" in loop
+
+    lease_owners =
+      for {id, text} <- Ops.SkillNames.requirements(@root, "coding-loop"),
+          text =~ "mix lagrange.loop lease",
+          uniq: true,
+          do: id
+
+    assert lease_owners in [[], ["coding-loop/FR-2138"]]
   end
 
   @tag scenario: "coding-loop/FR-756/S1"
