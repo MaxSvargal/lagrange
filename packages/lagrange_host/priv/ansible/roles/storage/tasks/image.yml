@@ -1,3 +1,10 @@
+# Created only when absent: the platform host's state directory keeps the mode
+# and group another role gave it.
+- name: The directory that holds the image
+  ansible.builtin.command:
+    argv: [install, -d, -m, "0755", "{{ lagrange_img.image | dirname }}"]
+    creates: "{{ lagrange_img.image | dirname }}"
+
 - name: The image file
   ansible.builtin.command:
     cmd: "{{ 'truncate -s' if lagrange_img.sparse | default(false) else 'fallocate -l' }} {{ lagrange_img.size_gb }}G {{ lagrange_img.image }}"

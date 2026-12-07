@@ -1,0 +1,8 @@
+lagrange_nft_source: "{{ lagrange_repo_root }}/deps/lagrange/packages/lagrange_hosting/priv/ansible/roles/gateway/files/nftables.conf"
+lagrange_sandbox_size_gb: 4
+lagrange_tenants_size_gb: 4
+lagrange_gateway_swap_size_mb: 512
+lagrange_gateway_prewarm:
+  role: sandbox_prewarm
+  tasks_from: main
+  inputs: "{{ lagrange_repo_root }}/prewarm"

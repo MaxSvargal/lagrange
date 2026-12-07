@@ -481,9 +481,19 @@ defmodule Lagrange.Loop.Inbox do
     {stale, runs} = superseded(root)
     pick = Keyword.take(opts, [:defined])
 
+    held =
+      case runs |> Enum.map(& &1.change) |> Enum.uniq() do
+        [] ->
+          %{}
+
+        changes ->
+          pick = Keyword.put(pick, :roadmap, Gatehouse.OpenSpec.Roadmap.build(tree))
+          Map.new(changes, &{&1, elem(Tasks.pick(tree, &1, pick), 1)})
+      end
+
     stale ++
       for run <- runs,
-          {task, reason} <- elem(Tasks.pick(tree, run.change, pick), 1),
+          {task, reason} <- held[run.change],
           task.id == run.task,
           do: withdrawn(root, run, reason)
   end

@@ -21,6 +21,7 @@
 
 # A stop can leave a unit failed: a timer stopped after its service is
 # masked. Each unit the mask changed is reset with those failed before.
+# A unit masked before systemd ever loaded it has no failed state to reset.
 - name: A daemon that failed before or at its mask no longer shows as failed
   ansible.builtin.command:
     argv: "{{ ['systemctl', 'reset-failed'] + lagrange_reset | list }}"
@@ -29,7 +30,11 @@
     lagrange_masked_changed: "{{ lagrange_masked_result.results | selectattr('changed') | map(attribute='item') | list }}"
     lagrange_reset: "{{ lagrange_masked_services | select('in', lagrange_failed_before + lagrange_masked_changed) | list }}"
   when: lagrange_reset | length > 0
+  register: lagrange_reset_result
   changed_when: true
+  failed_when: >-
+    lagrange_reset_result.rc != 0 and
+    (lagrange_reset_result.stderr_lines | reject('search', ' not loaded\.?$') | list | length > 0)
 
 - name: Read-back, each is masked and none is failed
   ansible.builtin.command:

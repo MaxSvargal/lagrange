@@ -133,7 +133,7 @@ defmodule LagrangeHost.ApparmorForeignTest do
       assert parser_log(dir) == []
     end
 
-    test "a profile file a package owns is refused naming the file and the package, even when removal is on",
+    test "a profile file a package owns is refused naming the file and the package when removal is off",
          %{tmp_dir: dir} do
       aa =
         profiles(dir,
@@ -143,10 +143,11 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
       stubs(dir, [{Path.join(aa, "second-bwrap"), "apparmor-extra"}])
 
-      {out, status} = converge(dir, aa, remove: true)
+      {out, status} = converge(dir, aa, remove: false)
 
       refute status == 0
       assert File.exists?(Path.join(aa, "second-bwrap"))
+      refute File.exists?(Path.join(aa, "disable"))
       assert out =~ Path.join(aa, "second-bwrap")
       assert out =~ "owned by package apparmor-extra"
     end
@@ -178,6 +179,47 @@ defmodule LagrangeHost.ApparmorForeignTest do
 
       refute File.exists?(Path.join(aa, "bare"))
       assert File.exists?(Path.join(aa, "unrelated"))
+    end
+  end
+
+  describe "sandbox/FR-1564/S1" do
+    @describetag scenario: "sandbox/FR-1564/S1"
+
+    @userns_restrict "profile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\n"
+
+    test "a package's bwrap profile is disabled the Debian way, and a second run changes nothing",
+         %{tmp_dir: dir} do
+      aa =
+        profiles(dir,
+          "bwrap-userns-restrict": @userns_restrict,
+          "#{@platform}": platform_file()
+        )
+
+      owned = Path.join(aa, "bwrap-userns-restrict")
+      stubs(dir, [{owned, "apparmor"}])
+
+      {out, 0} = converge(dir, aa, remove: true)
+
+      assert File.exists?(owned), out
+      assert File.read_link!(Path.join(aa, "disable/bwrap-userns-restrict")) == owned
+      assert parser_log(dir) == ["-R #{owned}", "-r -W #{platform(aa)}"]
+
+      {out, 0} = converge(dir, aa, remove: true)
+
+      assert changed(out) == 0, out
+      assert length(parser_log(dir)) == 2
+    end
+
+    test "check mode reports the disable and leaves the kernel alone", %{tmp_dir: dir} do
+      aa =
+        profiles(dir, "bwrap-userns-restrict": @userns_restrict, "#{@platform}": platform_file())
+
+      stubs(dir, [{Path.join(aa, "bwrap-userns-restrict"), "apparmor"}])
+
+      {out, 0} = converge(dir, aa, [remove: true], ["--check"])
+
+      assert changed(out) >= 1, out
+      assert parser_log(dir) == []
     end
   end
 

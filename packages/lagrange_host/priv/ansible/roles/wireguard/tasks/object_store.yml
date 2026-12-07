@@ -1,0 +1,40 @@
+- name: The relay
+  ansible.builtin.apt:
+    name: socat
+    state: present
+
+- name: The object store's relay unit
+  ansible.builtin.template:
+    src: object-store-relay.service.j2
+    dest: "/etc/systemd/system/{{ lagrange_product }}-object-store-relay.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_wg_s3_unit
+
+- name: The relay runs
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_product }}-object-store-relay.service"
+    enabled: true
+    daemon_reload: "{{ lagrange_wg_s3_unit.changed }}"
+    state: "{{ 'restarted' if lagrange_wg_s3_unit.changed else 'started' }}"
+  when: not ansible_check_mode
+
+- name: Where the relay listens
+  ansible.builtin.command: ss -Hltn sport = :{{ lagrange_wg_s3_port }}
+  register: lagrange_wg_s3_listen
+  until: (lagrange_wg_address ~ ':' ~ lagrange_wg_s3_port) in lagrange_wg_s3_listen.stdout
+  retries: 5
+  delay: 1
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the object store answers on the tunnel address
+  ansible.builtin.assert:
+    that: (lagrange_wg_address ~ ':' ~ lagrange_wg_s3_port) in lagrange_wg_s3_listen.stdout
+    fail_msg: >-
+      nothing listens on {{ lagrange_wg_address }}:{{ lagrange_wg_s3_port }}, so a gateway's snapshot
+      reaches no repository (journalctl -u {{ lagrange_product }}-object-store-relay.service)
+    quiet: true
+  when: not ansible_check_mode

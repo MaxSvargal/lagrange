@@ -17,12 +17,12 @@
         state: present
       delegate_to: "{{ lagrange_gateway_platform_host }}"
 
-    - name: The platform account owns its known hosts
+    - name: The platform account owns its known hosts, at the mode its ssh rewrites them with
       ansible.builtin.file:
         path: "{{ lagrange_gateway_platform_ssh_dir }}/known_hosts"
         owner: "{{ lagrange_gateway_platform_account }}"
         group: "{{ lagrange_gateway_platform_account }}"
-        mode: "0644"
+        mode: "0600"
       delegate_to: "{{ lagrange_gateway_platform_host }}"
 
     - name: Ping the launcher from the platform account, as a launch connects

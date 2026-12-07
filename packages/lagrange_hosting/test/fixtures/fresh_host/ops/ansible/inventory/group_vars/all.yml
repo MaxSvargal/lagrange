@@ -1,0 +1,4 @@
+lagrange_product: demo
+lagrange_release_name: demo
+lagrange_wireguard_enabled: true
+lagrange_wg_prefix: 24

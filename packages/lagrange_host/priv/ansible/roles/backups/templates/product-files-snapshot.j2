@@ -7,7 +7,7 @@ if [ ! -d {{ lagrange_backup_tenant_root }} ]; then
   echo "files-snapshot: no tenant root at {{ lagrange_backup_tenant_root }}, nothing to snapshot"
   exit 0
 fi
-exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system {{ lagrange_backup_tenant_root }}
+exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system{{ (' --tag ' ~ lagrange_backup_files_tag) if lagrange_backup_files_tag | length > 0 else '' }} {{ lagrange_backup_tenant_root }}
 {% else %}
 set --
 for root in{% for product in lagrange_host_products %} /var/lib/{{ product.name }}/tenants{% endfor %}; do
@@ -17,5 +17,5 @@ if [ $# -eq 0 ]; then
   echo "files-snapshot: no tenant root, nothing to snapshot"
   exit 0
 fi
-exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system "$@"
+exec restic --retry-lock {{ lagrange_backup_restic_lock_wait }} backup --one-file-system{{ (' --tag ' ~ lagrange_backup_files_tag) if lagrange_backup_files_tag | length > 0 else '' }} "$@"
 {% endif %}

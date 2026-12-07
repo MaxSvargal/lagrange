@@ -61,17 +61,33 @@ defmodule LagrangeHost.MaskedServicesTest do
         do: ~S{printf '%s inactive\n' "$(cut -d' ' -f1 "$f")" > "$f"},
         else: ":"
 
+    errors = Path.join(dir, "reset-errors")
+
+    File.write!(
+      errors,
+      Enum.map_join(Keyword.get(opts, :reset_errors, %{}), fn {unit, msg} ->
+        "#{unit} #{msg}\n"
+      end)
+    )
+
     File.write!(Path.join(bin, "systemctl"), """
     #!/bin/sh
     cmd=$1; shift
     echo "$cmd $*" >> #{log(dir)}
+    rc=0
     for u; do
       case $u in -*) continue ;; esac
       f=#{units}/$u
       case $cmd in
         is-enabled) cut -d' ' -f1 "$f" ;;
         is-active) cut -d' ' -f2 "$f" ;;
-        reset-failed) #{reset} ;;
+        reset-failed)
+          msg=$(sed -n "s/^$u //p" #{errors})
+          if [ -n "$msg" ]; then
+            echo "Failed to reset failed state of unit $u: $msg" >&2; rc=1
+          else
+            #{reset}
+          fi ;;
         mask)
           read e a s < "$f"
           n=$a; [ "$a" = active ] && n=${s:-inactive}
@@ -79,6 +95,7 @@ defmodule LagrangeHost.MaskedServicesTest do
           [ "$e $a" = "masked $n" ] || echo changed ;;
       esac
     done
+    exit $rc
     """)
 
     File.chmod!(Path.join(bin, "systemctl"), 0o755)
@@ -195,6 +212,40 @@ defmodule LagrangeHost.MaskedServicesTest do
     assert resets(dir) == []
     assert state(dir, "fwupd-refresh.service") == "masked failed\n"
     assert changed(out) == 0
+  end
+
+  describe "sandbox/FR-1564/S1" do
+    @describetag scenario: "sandbox/FR-1564/S1"
+
+    test "a unit masked before systemd ever loaded it does not fail the reset", %{tmp_dir: dir} do
+      host(dir, [],
+        states: %{"upower.service" => "disabled inactive\n"},
+        reset_errors: %{"upower.service" => "Unit upower.service not loaded."}
+      )
+
+      {out, status} = converge(dir)
+
+      assert status == 0, out
+      assert resets(dir) == ["reset-failed upower.service"]
+      assert state(dir, "upower.service") == "masked inactive\n"
+
+      {out, status} = converge(dir)
+
+      assert status == 0, out
+      assert changed(out) == 0
+    end
+
+    test "any other reset error still fails the converge", %{tmp_dir: dir} do
+      host(dir, [],
+        states: %{"upower.service" => "disabled inactive\n"},
+        reset_errors: %{"upower.service" => "Access denied"}
+      )
+
+      {out, status} = converge(dir)
+
+      refute status == 0, out
+      assert out =~ "Access denied"
+    end
   end
 
   test "the read-back fails while a masked daemon still shows as failed", %{tmp_dir: dir} do

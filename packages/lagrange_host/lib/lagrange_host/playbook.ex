@@ -967,23 +967,32 @@ defmodule LagrangeHost.Playbook do
       end)
   end
 
-  # The sandbox gateway plays (`deployment/FR-280/S1`): the link roles on the platform and its
-  # gateways, the link parts of a role (`{name, tasks_from}`) on the platform while the link is
-  # enabled, then the gateway roles, in manifest order.
+  # The sandbox gateway plays (`deployment/FR-280/S1`): on a gateway the roles of the manifests
+  # that declare a link role, which the link needs (`sandbox/FR-1564`), then the link roles on the
+  # platform and its gateways, the link parts of a role (`{name, tasks_from}`) on the platform
+  # while the link is enabled, then the other gateway roles, in manifest order.
   defp gateway_plays(sources) do
-    declared = fn key ->
-      for source <- sources,
-          entry <- Keyword.get(source.gateway, key, []),
+    entries = fn source, key ->
+      for entry <- Keyword.get(source.gateway, key, []),
           do: if(is_tuple(entry), do: entry, else: {entry, nil})
     end
 
-    {parts, link} = Enum.split_with(declared.(:link), &elem(&1, 1))
+    declared = fn sources, key -> Enum.flat_map(sources, &entries.(&1, key)) end
+    {parts, link} = Enum.split_with(declared.(sources, :link), &elem(&1, 1))
+
+    {base, rest} =
+      Enum.split_with(sources, fn s -> Enum.any?(entries.(s, :link), &is_nil(elem(&1, 1))) end)
 
     gateway_play(
-      "The private link between the platform host and its gateways",
-      "platform:gateway",
-      link
+      "A sandbox gateway host's base, which its link needs",
+      "gateway",
+      declared.(base, :roles)
     ) <>
+      gateway_play(
+        "The private link between the platform host and its gateways",
+        "platform:gateway",
+        link
+      ) <>
       if(parts == [],
         do: "",
         else:
@@ -1007,7 +1016,7 @@ defmodule LagrangeHost.Playbook do
               """
             end)
       ) <>
-      gateway_play("Provision a sandbox gateway host", "gateway", declared.(:roles))
+      gateway_play("Provision a sandbox gateway host", "gateway", declared.(rest, :roles))
   end
 
   defp gateway_play(_title, _hosts, []), do: ""

@@ -7,6 +7,7 @@
 
 - [ ] 2.1 Add `mix lagrange.intake list|merge|decide`, where `decide` writes `## Decision` (approved, queued or rejected, the reason, the release tag) into the draft and commits it on the branch. Verify: a test over a fixture mirror, including a duplicate merge that keeps both evidence entries.
 - [ ] 2.2 Sort `blocking` branches first in `list`. Verify: a fixture with one blocking and one older branch lists the blocking one first.
+  Note (orchestrator, 2026-12-07): the old_names finding on `ops/test/intake_test.exs` is real. Lagrange tests never name a product: use `Lagrange.Config.product_slug/0` or a neutral fixture product such as `acme`; no `ops/baselines/old_names.tsv` row.
 - [ ] 2.3 Add the triage step to the Lagrange orchestrator skill's start of session. Verify: the plugin test finds the step and `mix lagrange.intake list` in the skill text.
 
 ## 3. A loop raises its own
@@ -16,3 +17,4 @@
 ## 4. Gates
 
 - [ ] 4.1 Run `mix precommit` and `openspec validate take-product-proposals-through-intake-branches --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Note (orchestrator, 2026-12-07): the old_names finding on `ops/test/intake_test.exs` is real. Lagrange tests never name a product: use `Lagrange.Config.product_slug/0` or a neutral fixture product such as `acme`; no `ops/baselines/old_names.tsv` row.
