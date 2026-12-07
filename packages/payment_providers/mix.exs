@@ -41,6 +41,7 @@ defmodule PaymentProviders.MixProject do
 
   defp groups do
     [
+      Extension: &(&1[:tier] == :extension),
       Payments: [
         PaymentProviders.Money,
         PaymentProviders.Notification,
@@ -54,8 +55,6 @@ defmodule PaymentProviders.MixProject do
         PaymentProviders.Proration
       ],
       Providers: [
-        PaymentProviders.Provider,
-        PaymentProviders.OrderNumbers,
         PaymentProviders.Stripe,
         ~r/^PaymentProviders\.Providers\./
       ],
