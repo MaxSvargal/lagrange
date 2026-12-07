@@ -15,7 +15,7 @@ defmodule Gatehouse.GithooksCommitGateStandingTest do
     tree = stage(fx, source(:fixed))
     :ok = Verdicts.record(fx.project, %{tree: tree, gate: "precommit", status: "ok"})
 
-    assert {out, 0} = commit(fx, "agent")
+    assert {out, 0} = commit(fx, "orchestrator")
 
     assert out =~ "precommit: passed on tree #{String.slice(tree, 0, 12)}"
     assert ran(fx) == []
@@ -35,7 +35,7 @@ defmodule Gatehouse.GithooksCommitGateStandingTest do
         failed: [%{step: "judge", finding: "lib/bad.ex:2: returns :bad"}]
       })
 
-    assert {out, status} = commit(fx, "agent")
+    assert {out, status} = commit(fx, "orchestrator")
 
     assert status != 0
     assert out =~ "judge: lib/bad.ex:2"

@@ -8,7 +8,7 @@ defmodule Lagrange.Billing.PaymentsSourceTest do
 
   defmodule Rubles do
     @moduledoc false
-    @behaviour LagrangePayments.Provider
+    @behaviour PaymentProviders.Provider
 
     @impl true
     def id, do: "rubles"
@@ -69,6 +69,6 @@ defmodule Lagrange.Billing.PaymentsSourceTest do
                Lagrange.Product.Info.identity(Lagrange.Platform.Test.FixtureProduct)
              )
 
-    assert Payments.offered() == LagrangePayments.Provider.offered(Lagrange.Billing.currency())
+    assert Payments.offered() == PaymentProviders.Provider.offered(Lagrange.Billing.currency())
   end
 end

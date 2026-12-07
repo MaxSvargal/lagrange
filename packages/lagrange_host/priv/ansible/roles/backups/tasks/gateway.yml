@@ -58,7 +58,10 @@
   loop: ["{{ lagrange_product }}-files-snapshot", "{{ lagrange_product }}-restic-unlock"]
 
 - name: The snapshot's slice, signal, service and timer, on the platform host's schedule
-  ansible.builtin.include_tasks: units.yml
+  ansible.builtin.include_tasks:
+    file: units.yml
+    apply:
+      tags: [gateway_backups, backups, backup_units]
   vars:
     lagrange_backup_own_units: "{{ lagrange_backup_units | selectattr('name', 'eq', 'files-snapshot') | list }}"
     lagrange_backup_own_scripts: ["{{ lagrange_product }}-backup-signal"]

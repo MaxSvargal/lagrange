@@ -63,7 +63,7 @@ defmodule Lagrange.Billing.Extension do
            former: ["<APP>_BILLING_RATES"]
          ]
        ]},
-      {:lagrange_payments, :ameriabank,
+      {:payment_providers, :ameriabank,
        [
          mode: [
            type: {:or, [:string, nil]},
@@ -90,7 +90,7 @@ defmodule Lagrange.Billing.Extension do
            not_in: [:test]
          ]
        ]},
-      {:lagrange_payments, :tochka,
+      {:payment_providers, :tochka,
        [
          merchant_id: [
            type: {:or, [:string, nil]},

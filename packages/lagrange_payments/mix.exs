@@ -43,27 +43,7 @@ defmodule LagrangePayments.MixProject do
   defp groups do
     [
       Extension: &(&1[:tier] == :extension),
-      Payments: [
-        LagrangePayments,
-        LagrangePayments.Money,
-        LagrangePayments.Notification,
-        LagrangePayments.Webhook,
-        LagrangePayments.Key,
-        LagrangePayments.BodyReader,
-        LagrangePayments.RemoteIp
-      ],
-      Subscriptions: [
-        LagrangePayments.Renewal,
-        LagrangePayments.Period,
-        LagrangePayments.Proration
-      ],
-      Providers: [
-        LagrangePayments.Provider,
-        LagrangePayments.OrderNumbers,
-        LagrangePayments.Stripe,
-        ~r/^LagrangePayments\.Providers\./
-      ],
-      Testing: [LagrangePayments.Fake, LagrangePayments.Clock, LagrangePayments.Config]
+      Payments: [LagrangePayments, LagrangePayments.RemoteIp]
     ]
   end
 
@@ -72,10 +52,8 @@ defmodule LagrangePayments.MixProject do
       {:boundary, "~> 0.10", runtime: false},
       {:gatehouse, path: "../gatehouse", only: :test},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test, optional: true},
-      {:req, "~> 0.5"},
+      {:payment_providers, path: "../payment_providers"},
       {:plug, "~> 1.15"},
-      {:jason, "~> 1.4"},
-      {:decimal, "~> 2.0 or ~> 3.0"},
       {:igniter, "~> 0.6", optional: true},
       {:lagrange_gen, path: "../lagrange_gen", runtime: false, optional: true},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}

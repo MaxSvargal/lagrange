@@ -256,7 +256,7 @@ defmodule Lagrange.Hosting.ApplicationEnv do
   defp non_empty(""), do: nil
   defp non_empty(value), do: value
 
-  defp live?(value), do: LagrangePayments.Key.mode(value) == :live
+  defp live?(value), do: PaymentProviders.Key.mode(value) == :live
 
   defp refused(row) do
     :telemetry.execute(

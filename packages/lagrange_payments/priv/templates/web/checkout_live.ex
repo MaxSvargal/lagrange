@@ -16,7 +16,7 @@ defmodule MyAppWeb.CheckoutLive do
        mixed_currency: Payments.mixed_currency?(lines),
        mode: Payments.mode(currency),
        providers: Enum.map(offered, &%{id: &1.id(), name: &1.name()}),
-       email: LagrangePayments.Provider.asks_email?(offered),
+       email: PaymentProviders.Provider.asks_email?(offered),
        token: Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
      )}
   end

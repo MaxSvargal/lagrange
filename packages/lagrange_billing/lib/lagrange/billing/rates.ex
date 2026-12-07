@@ -7,7 +7,7 @@ defmodule Lagrange.Billing.Rates do
   """
   @moduledoc tier: :internal
 
-  alias LagrangePayments.Money
+  alias PaymentProviders.Money
 
   @whole_units ~w(AMD)
 

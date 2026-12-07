@@ -1,8 +1,8 @@
 defmodule Lagrange.Billing.OrderNumbers do
-  @moduledoc "`LagrangePayments.OrderNumbers` over `Lagrange.Billing.OrderNumber`."
+  @moduledoc "`PaymentProviders.OrderNumbers` over `Lagrange.Billing.OrderNumber`."
   @moduledoc tier: :public
 
-  @behaviour LagrangePayments.OrderNumbers
+  @behaviour PaymentProviders.OrderNumbers
 
   @max 2_147_483_647
   @tries 5

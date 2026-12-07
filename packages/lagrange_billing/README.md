@@ -1,7 +1,7 @@
 # lagrange_billing
 
 Plans, subscriptions, credit packs and the payment provider boundary
-(`LagrangePayments.Provider`), as a `Lagrange.Extension` on `lagrange_kernel`.
+(`PaymentProviders.Provider`), as a `Lagrange.Extension` on `lagrange_kernel`.
 `Lagrange.Billing.Extension` contributes the billing domain, its migrations,
 the `:billing_events` queue and its boot checks.
 

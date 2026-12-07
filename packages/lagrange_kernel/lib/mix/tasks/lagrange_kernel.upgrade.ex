@@ -153,6 +153,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @domain_joining_answer "email-domain joining is gone; remove the call, a person joins by invitation"
 
+    @payments_using_answer "pass the account's options to the call instead: " <>
+                             "`PaymentProviders.Provider.apply_with(provider, function, args, " <>
+                             "provider.config(credentials))` (`platform/FR-362`)"
+
     @public_replacements [
       {{Lagrange.Product.Info, :channels, 1}, {Lagrange.Product, :channels, [[all: true]]}},
       {{Lagrange.Platform.Release.Template, :files, 0},
@@ -469,8 +473,24 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
          covers: [
            "fun Lagrange.Product.Info.channels/1",
            "fun Lagrange.Platform.Release.Template.files/0"
+         ]},
+        {"55e301e1", &notice_payments_using/1,
+         covers: [
+           "fun LagrangePayments.Provider.using/3",
+           "fun LagrangePayments.Provider.using/4"
          ]}
       ]
+    end
+
+    defp notice_payments_using(igniter) do
+      for arity <- [3, 4], reduce: igniter do
+        igniter ->
+          Upgrade.notice_calls(
+            igniter,
+            {LagrangePayments.Provider, :using, arity},
+            @payments_using_answer
+          )
+      end
     end
 
     defp notice_domain_joining(igniter) do

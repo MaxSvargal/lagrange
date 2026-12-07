@@ -997,7 +997,7 @@ defmodule ShopFloor.Billing.Plans do
 
   @doc "What `plan` costs a period for `seats` members."
   def price(plan, seats),
-    do: LagrangePayments.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
+    do: PaymentProviders.Proration.amount(plan["price"] || 0, seats, per_member?(plan))
 
   def grants?(plan, operation) do
     case plan["grants"] do
@@ -1099,7 +1099,7 @@ defmodule ShopFloor.Billing.Subscription do
       pagination keyset?: true, required?: false
 
       prepare fn query, _context ->
-        now = LagrangePayments.Clock.now()
+        now = PaymentProviders.Providers.Fake.now()
 
         Ash.Query.filter(
           query,
@@ -1188,7 +1188,7 @@ defmodule ShopFloor.Billing.Subscriptions do
   @moduledoc """
   Each subscriber's subscription and every change to it. A period is charged
   once: its charge row is unique per period and its provider key per
-  attempt (`LagrangePayments.Renewal`). A charge is paid only when its
+  attempt (`PaymentProviders.Renewal`). A charge is paid only when its
   provider, asked, says so for its amount. Nothing here removes a
   subscriber's records.
   """
@@ -1196,7 +1196,8 @@ defmodule ShopFloor.Billing.Subscriptions do
   require Ash.Query
   require Logger
 
-  alias LagrangePayments.{Clock, Notification, Period, Proration, Provider, Renewal}
+  alias PaymentProviders.{Notification, Period, Proration, Provider, Renewal}
+  alias PaymentProviders.Providers.Fake, as: Clock
   alias ShopFloor.Billing.{Charge, Notice, PaymentMethod, Plans, Subscription}
 
   @renewable [:trialing, :active, :past_due]
@@ -1917,7 +1918,7 @@ defmodule ShopFloor.Billing.Subscriptions do
     end
   end
 
-  @doc "Subscription charges, as `LagrangePayments.Notification` reads and pays them."
+  @doc "Subscription charges, as `PaymentProviders.Notification` reads and pays them."
   def orders do
     %{
       find: fn provider, ref ->
@@ -2473,7 +2474,7 @@ defmodule ShopFloorWeb.BillingHTML do
   defp status(%{state: :past_due} = s, plan),
     do:
       "Your last payment for the #{Plans.title(plan)} plan did not go through. " <>
-        "You keep the plan until #{day(LagrangePayments.Renewal.lapses_at(s.current_period_end))} while we retry."
+        "You keep the plan until #{day(PaymentProviders.Renewal.lapses_at(s.current_period_end))} while we retry."
 
   defp status(%{state: :lapsed}, plan),
     do:
@@ -2547,11 +2548,11 @@ end
 
 === lib/shop_floor_web/controllers/fake_clock_controller.ex
 defmodule ShopFloorWeb.FakeClockController do
-  @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`LagrangePayments.Clock.movable?/0`)."
+  @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`PaymentProviders.Providers.Fake.movable?/0`)."
 
   use ShopFloorWeb, :controller
 
-  alias LagrangePayments.Clock
+  alias PaymentProviders.Providers.Fake, as: Clock
 
   @day 86_400
 
@@ -3099,8 +3100,8 @@ defmodule ShopFloor.Billing.Entitled do
 
   defp subscribe!(subscriber, plan) do
     {:ok, subscription} = Subscriptions.open(subscriber)
-    now = LagrangePayments.Clock.now()
-    ends = LagrangePayments.Period.shift(now, 1, Plans.interval(plan))
+    now = PaymentProviders.Providers.Fake.now()
+    ends = PaymentProviders.Period.shift(now, 1, Plans.interval(plan))
 
     subscription
     |> Ash.Changeset.for_update(:advance, %{

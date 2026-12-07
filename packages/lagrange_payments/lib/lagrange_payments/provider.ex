@@ -1,52 +1,67 @@
 defmodule LagrangePayments.Provider do
-  @moduledoc """
-  The interface every payment provider shares, and which
-  providers a checkout offers.
+  @moduledoc "Deprecated: `PaymentProviders.Provider`, kept until 2027-03-01."
+  @moduledoc tier: :public
 
-  An order handed to a provider is a map with `id`, `attempt`, `currency`,
-  `total_cents`, `lines` (`name`, `unit_cents`, `quantity`) and, when the
-  visitor gave one, `email`. Amounts are minor units. A provider never marks
-  anything paid: `LagrangePayments.Notification` does, from `payment/1`.
+  @type charge() :: PaymentProviders.Provider.charge()
 
-  Which providers exist is `config :lagrange_payments, :providers`, a list or
-  a comma list of ids (`PAYMENT_PROVIDERS`), Stripe, YooKassa, AmeriaBank then
-  Tochka when unset. A provider is offered when its secrets are set and it takes the
-  order's currency. The fake provider is offered only when no real one is
-  and `config :lagrange_payments, :fake` is true.
+  @type money() :: PaymentProviders.Provider.money()
 
-  A provider that states `credential_fields/0` and `config/1` also takes its
-  credentials from a caller, as an organization's own account:
-  `using/4` runs a call with them over the release's environment
-  (`platform/FR-362`).
-  """
-  @moduledoc tier: :extension
+  @type order() :: PaymentProviders.Provider.order()
 
-  @type order :: %{
-          required(:id) => String.t(),
-          required(:currency) => String.t(),
-          required(:total_cents) => non_neg_integer(),
-          required(:lines) => [map()],
-          optional(:attempt) => pos_integer(),
-          optional(:email) => String.t() | nil
-        }
-  @type status :: :pending | :waiting_for_capture | :succeeded | :canceled
-  @type payment :: %{
-          required(:status) => status(),
-          required(:amount) => integer() | nil,
-          required(:currency) => String.t() | nil,
-          optional(:order_id) => String.t() | nil,
-          optional(:method) => String.t() | nil,
-          optional(:reason) => String.t() | nil
-        }
-  @type money :: %{amount: pos_integer(), currency: String.t()}
-  @type charge :: %{
-          required(:amount) => pos_integer(),
-          required(:currency) => String.t(),
-          required(:description) => String.t(),
-          optional(:reference) => String.t(),
-          optional(:email) => String.t() | nil,
-          optional(:return_url) => String.t() | nil
-        }
+  @type payment() :: PaymentProviders.Provider.payment()
+
+  @type status() :: PaymentProviders.Provider.status()
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate all(), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate asks_email?(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate features(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate fetch(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate key(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate listed(), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate listed(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate mode(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate mode(arg1, arg2), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate notifies?(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate offered(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate offered(arg1, arg2), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate recurring(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate recurring(arg1, arg2), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate recurring?(arg1), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate refund_key(arg1, arg2), to: PaymentProviders.Provider
+
+  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  defdelegate takes?(arg1, arg2), to: PaymentProviders.Provider
 
   @callback id() :: String.t()
   @callback name() :: String.t()
@@ -81,9 +96,7 @@ defmodule LagrangePayments.Provider do
 
   @callback recurring?() :: boolean()
   @callback notifies?() :: boolean()
-  @doc "The credential fields an account of this provider holds."
   @callback credential_fields() :: [atom()]
-  @doc "The package environment entries that hold `credentials` for a call."
   @callback config(credentials :: map()) :: keyword()
 
   @optional_callbacks start: 4,
@@ -92,155 +105,4 @@ defmodule LagrangePayments.Provider do
                       notifies?: 0,
                       credential_fields: 0,
                       config: 1
-
-  @doc """
-  Runs `fun` with `provider` reading `credentials` in place of the release's
-  environment, and handing each call to `opts[:on_exchange]` when given
-  (`platform/FR-362`). The release's values stay the default for the
-  platform's own billing.
-  """
-  @spec using(module(), map(), keyword(), (-> result)) :: result when result: term()
-  def using(provider, credentials, opts \\ [], fun) when is_map(credentials) do
-    entries =
-      provider.config(credentials) ++ Keyword.take(opts, [:on_exchange])
-
-    LagrangePayments.Config.with_env(entries, fun)
-  end
-
-  @doc """
-  What `provider` can do: `:one_time` always, `:recurring` as `recurring?/1`
-  answers, `:refund`, and `:receipt` when it sends receipts.
-  """
-  @spec features(module()) :: [atom()]
-  def features(provider) do
-    [:one_time] ++
-      if(recurring?(provider), do: [:recurring], else: []) ++
-      [:refund] ++
-      if(asks_email?([provider]), do: [:receipt], else: [])
-  end
-
-  @doc """
-  Whether `provider` saves a payment method at a first payment and charges
-  it later (design D2): `start/4` and `charge/3`, unless its `recurring?/0`
-  says the merchant cannot.
-  """
-  @spec recurring?(module()) :: boolean()
-  def recurring?(provider) do
-    Code.ensure_loaded?(provider) and function_exported?(provider, :charge, 3) and
-      function_exported?(provider, :start, 4) and
-      (not function_exported?(provider, :recurring?, 0) or provider.recurring?())
-  end
-
-  @doc """
-  Whether `provider` sends a notification when a payment settles. One that
-  does not (its `notifies?/0` says so) is known paid only by asking it, so
-  a payment it reports started may already be paid.
-  """
-  @spec notifies?(module()) :: boolean()
-  def notifies?(provider) do
-    not (Code.ensure_loaded?(provider) and function_exported?(provider, :notifies?, 0) and
-           not provider.notifies?())
-  end
-
-  @doc "The providers a subscription in `currency` offers: those `offered/1` names that recur."
-  @spec recurring(String.t()) :: [module()]
-  def recurring(currency), do: Enum.filter(offered(currency), &recurring?/1)
-
-  @real [
-    LagrangePayments.Providers.Stripe,
-    LagrangePayments.Providers.YooKassa,
-    LagrangePayments.Providers.AmeriaBank,
-    LagrangePayments.Providers.Tochka
-  ]
-  @fakes [LagrangePayments.Providers.Fake]
-
-  @doc "Every provider the package has."
-  @spec all() :: [module()]
-  def all, do: @real ++ @fakes
-
-  @doc "The provider whose id is `id`."
-  @spec fetch(String.t() | nil) :: {:ok, module()} | :error
-  def fetch(id) when is_binary(id) do
-    case Enum.find(all(), &(&1.id() == id)) do
-      nil -> :error
-      provider -> {:ok, provider}
-    end
-  end
-
-  def fetch(_id), do: :error
-
-  @doc "The real providers, in the configured order."
-  @spec listed() :: [module()]
-  def listed do
-    case LagrangePayments.Config.get_env(:providers) do
-      ids when is_binary(ids) and ids != "" -> ids |> String.split(",") |> named()
-      [_ | _] = ids -> ids |> Enum.map(&to_string/1) |> named()
-      _unset -> @real
-    end
-  end
-
-  defp named(ids) do
-    ids
-    |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
-    |> Enum.uniq()
-    |> Enum.flat_map(fn id ->
-      case Enum.find(@real, &(&1.id() == id)) do
-        nil -> []
-        provider -> [provider]
-      end
-    end)
-  end
-
-  @doc "The providers a checkout in `currency` offers, in order."
-  @spec offered(String.t()) :: [module()]
-  def offered(currency) do
-    case Enum.filter(listed(), &(&1.configured?() and takes?(&1, currency))) do
-      [] ->
-        if Enum.all?(listed(), &(not &1.configured?())),
-          do: Enum.filter(@fakes, & &1.configured?()),
-          else: []
-
-      offered ->
-        offered
-    end
-  end
-
-  @doc "Whether `provider` takes payments in `currency`."
-  @spec takes?(module(), String.t()) :: boolean()
-  def takes?(provider, currency) do
-    case provider.currencies() do
-      :any -> true
-      currencies -> LagrangePayments.Money.normalize(currency) in currencies
-    end
-  end
-
-  @doc "Whether one of `providers` sends a receipt, so the checkout asks for the buyer's email."
-  @spec asks_email?([module()]) :: boolean()
-  def asks_email?(providers) do
-    Enum.any?(providers, fn provider ->
-      Code.ensure_loaded?(provider) and function_exported?(provider, :receipts?, 0) and
-        provider.receipts?()
-    end)
-  end
-
-  @doc """
-  Whether a checkout in `currency` takes payment: `:not_set_up` when no
-  provider is offered, `:test` when every offered one is in test mode,
-  `:live` otherwise.
-  """
-  @spec mode(String.t()) :: :not_set_up | :test | :live
-  def mode(currency) do
-    case offered(currency) do
-      [] -> :not_set_up
-      offered -> if Enum.all?(offered, &(&1.mode() == :test)), do: :test, else: :live
-    end
-  end
-
-  @doc "The idempotency key of an order's payment attempt (design D4)."
-  @spec key(%{id: String.t()}) :: String.t()
-  def key(%{id: id} = order), do: "order-#{id}-#{Map.get(order, :attempt) || 1}"
-
-  @doc "The idempotency key of an order's `n`th refund, counting from 0 (design D9)."
-  @spec refund_key(%{id: String.t()}, non_neg_integer()) :: String.t()
-  def refund_key(%{id: id}, n) when is_integer(n) and n >= 0, do: "refund-#{id}-#{n}"
 end

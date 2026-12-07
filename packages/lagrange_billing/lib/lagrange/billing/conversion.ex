@@ -77,7 +77,7 @@ defmodule Lagrange.Billing.Conversion do
 
     %{
       method_ref: method(sub),
-      currency: LagrangePayments.Money.normalize(sub["currency"]),
+      currency: PaymentProviders.Money.normalize(sub["currency"]),
       current_period_start: unix(sub["current_period_start"] || item["current_period_start"]),
       current_period_end: unix(sub["current_period_end"] || item["current_period_end"])
     }

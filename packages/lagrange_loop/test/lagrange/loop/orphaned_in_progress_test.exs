@@ -124,8 +124,11 @@ defmodule Lagrange.Loop.OrphanedInProgressTest do
 
     assert tick(root).start == []
     assert tick(root).start == []
-    assert [item] = items(root)
-    assert item.reason =~ "mix lagrange.loop run b --from #{String.slice(crashed.id, 0, 8)}"
+    assert items(root) == []
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "failed"))
+    assert item.change == "b"
+    assert item.reason =~ "mix lagrange.loop resume --change b"
+    assert item.reason =~ "c, d wait on it"
   end
 
   @tag scenario: "coding-loop/FR-346/S3"

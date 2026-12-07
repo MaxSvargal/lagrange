@@ -432,7 +432,7 @@ defmodule Lagrange.Billing do
   """
   @spec unpriced_plans(String.t() | atom()) :: [Plan.t()]
   def unpriced_plans(currency) do
-    code = LagrangePayments.Money.normalize(currency)
+    code = PaymentProviders.Money.normalize(currency)
 
     [authorize?: false, query: [sort: [key: :asc]]]
     |> list_plans!()
@@ -446,7 +446,7 @@ defmodule Lagrange.Billing do
   @doc "The currency the release sells in, from the product declaration: `\"USD\"`."
   @spec currency(map()) :: String.t()
   def currency(identity \\ Lagrange.Product.Declaration.identity()),
-    do: LagrangePayments.Money.normalize(identity.currency)
+    do: PaymentProviders.Money.normalize(identity.currency)
 
   @doc """
   `amount` minor units of `currency` as a person reads them, in the
@@ -455,10 +455,10 @@ defmodule Lagrange.Billing do
   """
   @spec format_price(non_neg_integer(), String.t() | atom()) :: String.t()
   def format_price(amount, currency) when is_integer(amount) do
-    code = LagrangePayments.Money.normalize(currency)
+    code = PaymentProviders.Money.normalize(currency)
 
     value =
-      amount |> LagrangePayments.Money.to_decimal_string(code) |> String.replace(~r/\.0+\z/, "")
+      amount |> PaymentProviders.Money.to_decimal_string(code) |> String.replace(~r/\.0+\z/, "")
 
     case code do
       "USD" -> "$" <> value

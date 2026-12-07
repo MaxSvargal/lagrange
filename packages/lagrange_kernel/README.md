@@ -104,7 +104,7 @@ defmodule MyApp.Product do
   end
 
   billing do
-    payments(LagrangePayments.Providers.Stripe)
+    payments(PaymentProviders.Providers.Stripe)
   end
 
   notifications do

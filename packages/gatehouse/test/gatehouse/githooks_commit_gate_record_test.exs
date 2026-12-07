@@ -15,7 +15,7 @@ defmodule Gatehouse.GithooksCommitGateRecordTest do
     fx = fixture(root)
     tree = stage(fx, source(:bad))
 
-    assert {out, status} = commit(fx, "agent")
+    assert {out, status} = commit(fx, "orchestrator")
 
     assert status != 0
     assert commits(fx) == "1\n"
@@ -31,11 +31,11 @@ defmodule Gatehouse.GithooksCommitGateRecordTest do
   test "a green commit is made and records an ok verdict on its tree", %{tmp_dir: root} do
     fx = fixture(root)
     _red = stage(fx, source(:bad))
-    assert {_, status} = commit(fx, "agent")
+    assert {_, status} = commit(fx, "orchestrator")
     assert status != 0
 
     stage(fx, source(:fixed))
-    assert {out, 0} = commit(fx, "agent")
+    assert {out, 0} = commit(fx, "orchestrator")
 
     assert commits(fx) == "2\n"
     assert length(ran(fx)) == 2

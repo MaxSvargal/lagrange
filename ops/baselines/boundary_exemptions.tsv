@@ -6,3 +6,6 @@ spikes/native-clients/*	throwaway spikes, not part of the product
 spikes/native-clients/server/vendor/axonn_kit	vendored copy inside a spike
 packages/lagrange_app/test_fixtures/second_product	test fixture product, compiled only by the tests that use it
 packages/gatehouse_seat	a Mix archive that loads before any compile, so it has no dependencies (gates/FR-058)
+packages/payment_providers	open MIT package published apart; it depends on no Lagrange package
+packages/order_core	open MIT package published apart; it depends on no Lagrange package
+packages/visitor_sign_in	open MIT package published apart; it depends on no Lagrange package

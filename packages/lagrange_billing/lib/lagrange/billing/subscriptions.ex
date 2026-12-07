@@ -5,7 +5,7 @@ defmodule Lagrange.Billing.Subscriptions do
   checkout that starts a subscription, the renewal charge with its overage
   line, the past-due schedule, plan changes and cancellation. Every charge is
   a `SubscriptionCharge` recorded before the provider is asked, under the key
-  `LagrangePayments.Renewal` derives, and the subscription moves only through
+  `PaymentProviders.Renewal` derives, and the subscription moves only through
   its own actions once the charge is confirmed paid.
   """
 
@@ -15,7 +15,7 @@ defmodule Lagrange.Billing.Subscriptions do
   alias Lagrange.Billing
   alias Lagrange.Billing.{CreditPacks, Payments, Plan, Subscription, SubscriptionCharge}
   alias Lagrange.Billing.Workers
-  alias LagrangePayments.{Proration, Provider, Renewal}
+  alias PaymentProviders.{Proration, Provider, Renewal}
 
   @lock_namespace 0x4158_4E32
   @live [:active, :past_due, :trialing, :incomplete]
@@ -212,10 +212,10 @@ defmodule Lagrange.Billing.Subscriptions do
   end
 
   @doc """
-  The order store `LagrangePayments.Notification` confirms payments through:
+  The order store `PaymentProviders.Notification` confirms payments through:
   subscription charges, then credit pack purchases.
   """
-  @spec orders() :: LagrangePayments.Notification.orders()
+  @spec orders() :: PaymentProviders.Notification.orders()
   def orders do
     packs = CreditPacks.orders()
 
@@ -435,7 +435,7 @@ defmodule Lagrange.Billing.Subscriptions do
 
   @doc "The end of a monthly period starting at `start`."
   @spec next_period_end(DateTime.t()) :: DateTime.t()
-  def next_period_end(start), do: LagrangePayments.Period.shift(start, 1, "month")
+  def next_period_end(start), do: PaymentProviders.Period.shift(start, 1, "month")
 
   @doc """
   Charges `subscription`'s next period once it is due (`billing/FR-004`):

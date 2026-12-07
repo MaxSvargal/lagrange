@@ -48,13 +48,13 @@ config :shop_floor,
          ]
 
 if config_env() != :test do
-  config :lagrange_payments,
+  config :payment_providers,
     secret_key: System.get_env("STRIPE_SECRET_KEY"),
     webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
 end
 
 if config_env() != :test do
-  config :lagrange_payments,
+  config :payment_providers,
     yookassa: [
       shop_id: System.get_env("YOOKASSA_SHOP_ID"),
       secret_key: System.get_env("YOOKASSA_SECRET_KEY"),
@@ -63,7 +63,7 @@ if config_env() != :test do
 end
 
 if config_env() != :test do
-  config :lagrange_payments,
+  config :payment_providers,
     ameriabank: [
       client_id: System.get_env("AMERIABANK_CLIENT_ID"),
       username: System.get_env("AMERIABANK_USERNAME"),
@@ -76,7 +76,7 @@ if config_env() != :test do
 end
 
 if config_env() != :test do
-  config :lagrange_payments,
+  config :payment_providers,
     tochka: [
       jwt: System.get_env("TOCHKA_JWT"),
       customer_code: System.get_env("TOCHKA_CUSTOMER_CODE"),
@@ -86,7 +86,7 @@ if config_env() != :test do
 end
 
 if config_env() != :test do
-  config :lagrange_payments,
+  config :payment_providers,
     providers: System.get_env("PAYMENT_PROVIDERS"),
     fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
 end
@@ -510,15 +510,15 @@ defmodule ShopFloor.Payments do
   from the visitor's session, which the server signs: the cart when
   there is one, or `:checkout_lines` a page of this application put
   there. Prices are never read from what the browser posts. An order
-  is paid only through `LagrangePayments.Notification`, from the payment
+  is paid only through `PaymentProviders.Notification`, from the payment
   its provider reports.
   """
 
   require Logger
 
-  alias LagrangePayments.Clock
-  alias LagrangePayments.Notification
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Providers.Fake, as: Clock
+  alias PaymentProviders.Notification
+  alias PaymentProviders.Provider
 
   @first_check 60
   @max_gap 3600
@@ -924,7 +924,7 @@ defmodule ShopFloor.Payments do
   defp refundable(order, amount) do
     amount = amount |> to_string() |> String.trim() |> String.replace(",", ".")
 
-    case LagrangePayments.Money.from_decimal_string(amount, order.currency) do
+    case PaymentProviders.Money.from_decimal_string(amount, order.currency) do
       {:ok, cents} when cents > 0 and cents <= order.total_cents - order.refunded_cents ->
         {:ok, cents}
 
@@ -996,7 +996,7 @@ defmodule ShopFloor.Payments do
     end
   end
 
-  @doc "This application's orders, as `LagrangePayments.Notification` reads and pays them."
+  @doc "This application's orders, as `PaymentProviders.Notification` reads and pays them."
   def orders do
     %{
       find: fn provider, ref ->
@@ -1050,9 +1050,9 @@ end
 
 === lib/shop_floor/payments/order_numbers.ex
 defmodule ShopFloor.Payments.OrderNumbers do
-  @moduledoc "`LagrangePayments.OrderNumbers` over `ShopFloor.Content.OrderNumber`."
+  @moduledoc "`PaymentProviders.OrderNumbers` over `ShopFloor.Content.OrderNumber`."
 
-  @behaviour LagrangePayments.OrderNumbers
+  @behaviour PaymentProviders.OrderNumbers
 
   @max 2_147_483_647
   @tries 5
@@ -1173,7 +1173,7 @@ defmodule ShopFloorWeb.Checkout do
 
   @doc ~S'A price in the smallest unit of `currency`, as a shopper reads it: `"$129.50"`.'
   def price(cents, currency) do
-    amount = LagrangePayments.Money.to_decimal_string(cents, currency)
+    amount = PaymentProviders.Money.to_decimal_string(cents, currency)
 
     case Map.fetch(@symbols, String.downcase(to_string(currency))) do
       {:ok, symbol} -> symbol <> amount
@@ -1235,7 +1235,7 @@ defmodule ShopFloorWeb.Checkout do
       assigns.lines
       |> List.first(%{})
       |> Map.get(:currency, "usd")
-      |> LagrangePayments.Provider.offered()
+      |> PaymentProviders.Provider.offered()
 
     assigns =
       assigns
@@ -1250,7 +1250,7 @@ defmodule ShopFloorWeb.Checkout do
       |> assign(
         :email,
         if(is_nil(assigns.email),
-          do: LagrangePayments.Provider.asks_email?(offered),
+          do: PaymentProviders.Provider.asks_email?(offered),
           else: assigns.email
         )
       )
@@ -1412,7 +1412,7 @@ defmodule ShopFloorWeb.CheckoutLive do
        mixed_currency: Payments.mixed_currency?(lines),
        mode: Payments.mode(currency),
        providers: Enum.map(offered, &%{id: &1.id(), name: &1.name()}),
-       email: LagrangePayments.Provider.asks_email?(offered),
+       email: PaymentProviders.Provider.asks_email?(offered),
        token: Base.url_encode64(:crypto.strong_rand_bytes(18), padding: false)
      )}
   end
@@ -1450,8 +1450,8 @@ defmodule ShopFloorWeb.FakePaymentController do
 
   use ShopFloorWeb, :controller
 
-  alias LagrangePayments.Notification
-  alias LagrangePayments.Providers.Fake
+  alias PaymentProviders.Notification
+  alias PaymentProviders.Providers.Fake
 
   def show(conn, %{"ref" => ref}) do
     case Fake.get(ref) do
@@ -1659,7 +1659,7 @@ defmodule ShopFloorWeb.PaymentSettingsController do
 
   use ShopFloorWeb, :controller
 
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Provider
 
   def show(conn, _params) do
     origin = origin(conn)
@@ -1680,7 +1680,7 @@ defmodule ShopFloorWeb.PaymentSettingsController do
     render(conn, :show,
       providers: providers,
       vat_code: System.get_env("YOOKASSA_VAT_CODE"),
-      fake: LagrangePayments.Providers.Fake.configured?()
+      fake: PaymentProviders.Providers.Fake.configured?()
     )
   end
 
@@ -1820,7 +1820,7 @@ defmodule ShopFloorWeb.CheckoutTest do
   import Plug.Conn, only: [put_req_header: 3]
   import LagrangeTestKit.ConnCase, only: [as_owner: 2]
 
-  alias LagrangePayments.Fake
+  alias PaymentProviders.Fake
 
   @endpoint ShopFloorWeb.Endpoint
   @lines [%{"name" => "Enamel Mug", "unit_cents" => 1800, "quantity" => 2, "currency" => "usd"}]
@@ -1828,8 +1828,8 @@ defmodule ShopFloorWeb.CheckoutTest do
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(ShopFloor.Repo)
     Ecto.Adapters.SQL.Sandbox.mode(ShopFloor.Repo, {:shared, self()})
-    Application.put_env(:lagrange_payments, :secret_key, "sk_test_application")
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :secret_key) end)
+    Application.put_env(:payment_providers, :secret_key, "sk_test_application")
+    on_exit(fn -> Application.delete_env(:payment_providers, :secret_key) end)
     :ok
   end
 
@@ -1893,7 +1893,7 @@ defmodule ShopFloorWeb.CheckoutTest do
   end
 
   test "without a key the checkout says payments are not set up and keeps the order" do
-    Application.delete_env(:lagrange_payments, :secret_key)
+    Application.delete_env(:payment_providers, :secret_key)
     conn = build_conn() |> init_test_session(checkout_lines: @lines) |> post("/checkout")
 
     assert redirected_to(conn, 302) == "/checkout"
@@ -2017,7 +2017,7 @@ defmodule ShopFloorWeb.CheckoutTest do
   test "a paid session for another application's order is answered 200 and changes nothing" do
     for order_id <- [Ecto.UUID.generate(), "another-app-order-7"] do
       {:ok, %{id: id}} =
-        LagrangePayments.Stripe.create_session(
+        PaymentProviders.Stripe.create_session(
           %{
             id: order_id,
             currency: "usd",
@@ -2037,9 +2037,9 @@ defmodule ShopFloorWeb.CheckoutTest do
   end
 
   test "without keys the fake provider's page pays the order, and a canceled one is not paid" do
-    Application.delete_env(:lagrange_payments, :secret_key)
-    Application.put_env(:lagrange_payments, :fake, true)
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :fake) end)
+    Application.delete_env(:payment_providers, :secret_key)
+    Application.put_env(:payment_providers, :fake, true)
+    on_exit(fn -> Application.delete_env(:payment_providers, :fake) end)
 
     for {outcome, state, says} <- [
           {"cancel", "pending", "did not complete"},
@@ -2128,9 +2128,9 @@ defmodule ShopFloorWeb.CheckoutTest do
   end
 
   defp fake_provider! do
-    Application.delete_env(:lagrange_payments, :secret_key)
-    Application.put_env(:lagrange_payments, :fake, true)
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :fake) end)
+    Application.delete_env(:payment_providers, :secret_key)
+    Application.put_env(:payment_providers, :fake, true)
+    on_exit(fn -> Application.delete_env(:payment_providers, :fake) end)
     "/payments/fake/" <> ref = token() |> submit() |> redirected_to(302)
     ref
   end
@@ -2162,7 +2162,7 @@ defmodule ShopFloorWeb.CheckoutTest do
     assert html =~ ~s(http-equiv="refresh")
     refute html =~ "Back to checkout"
 
-    {:ok, _paid} = LagrangePayments.Providers.Fake.pay(ref)
+    {:ok, _paid} = PaymentProviders.Providers.Fake.pay(ref)
     assert :ok = ShopFloor.Payments.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
     assert %{state: "paid", paid_at: %NaiveDateTime{} = paid_at, next_check_at: nil} = checks(ref)
 

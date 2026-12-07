@@ -113,11 +113,12 @@
          LagrangeWeb.Shell.Vocabulary,
          LagrangeWeb.Shell.Waiting,
          LagrangeWeb.Shell.Wording,
-         LagrangeWeb.Shell.WorkspaceViews
+         LagrangeWeb.Shell.WorkspaceViews,
+         LagrangePayments.Provider
        ],
-       "an upgrader's table of the engine and web kit names a product spells and what " <>
-         "they move to (`engine/FR-547`, `engine/FR-574`, `web-shell/FR-445`); nothing calls " <>
-         "these, and the kernel sits below both"},
+       "an upgrader's table of the engine, web kit and payments names a product spells and " <>
+         "what they move to (`engine/FR-547`, `engine/FR-574`, `web-shell/FR-445`, " <>
+         "`platform/FR-362`); nothing calls these, and the kernel sits below them"},
     "packages/lagrange_kernel/lib/lagrange/product/upgrade/test_helper.ex" =>
       {[
          Lagrange.Engine,
@@ -203,6 +204,9 @@
       "packages/lagrange_browser/",
       "packages/lagrange_canvas/",
       "packages/lagrange_payments/",
+      "packages/payment_providers/",
+      "packages/order_core/",
+      "packages/visitor_sign_in/",
       "packages/lagrange_test_kit/",
       "packages/lagrange_host/",
       "packages/gatehouse/",

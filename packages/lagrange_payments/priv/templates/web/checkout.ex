@@ -7,7 +7,7 @@ defmodule MyAppWeb.Checkout do
 
   @doc ~S'A price in the smallest unit of `currency`, as a shopper reads it: `"$129.50"`.'
   def price(cents, currency) do
-    amount = LagrangePayments.Money.to_decimal_string(cents, currency)
+    amount = PaymentProviders.Money.to_decimal_string(cents, currency)
 
     case Map.fetch(@symbols, String.downcase(to_string(currency))) do
       {:ok, symbol} -> symbol <> amount
@@ -16,7 +16,7 @@ defmodule MyAppWeb.Checkout do
   end
 
   @doc "Says whether a payment here is real."
-  attr :mode, :atom, required: true
+  attr(:mode, :atom, required: true)
 
   def notice(assigns) do
     ~H"""
@@ -30,9 +30,9 @@ defmodule MyAppWeb.Checkout do
   end
 
   @doc "Lines with their prices and, unless `total` is false, the total."
-  attr :lines, :list, required: true
-  attr :currency, :string, default: "usd"
-  attr :total, :boolean, default: true
+  attr(:lines, :list, required: true)
+  attr(:currency, :string, default: "usd")
+  attr(:total, :boolean, default: true)
 
   def lines(assigns) do
     ~H"""
@@ -58,18 +58,18 @@ defmodule MyAppWeb.Checkout do
   pays one order. Left out, the providers are those offered for the
   lines' currency and the token is a fresh one.
   """
-  attr :mode, :atom, required: true
-  attr :lines, :list, required: true
-  attr :providers, :list, default: nil
-  attr :token, :string, default: nil
-  attr :email, :boolean, default: nil
+  attr(:mode, :atom, required: true)
+  attr(:lines, :list, required: true)
+  attr(:providers, :list, default: nil)
+  attr(:token, :string, default: nil)
+  attr(:email, :boolean, default: nil)
 
   def pay_button(assigns) do
     offered =
       assigns.lines
       |> List.first(%{})
       |> Map.get(:currency, "usd")
-      |> LagrangePayments.Provider.offered()
+      |> PaymentProviders.Provider.offered()
 
     assigns =
       assigns
@@ -84,7 +84,7 @@ defmodule MyAppWeb.Checkout do
       |> assign(
         :email,
         if(is_nil(assigns.email),
-          do: LagrangePayments.Provider.asks_email?(offered),
+          do: PaymentProviders.Provider.asks_email?(offered),
           else: assigns.email
         )
       )
@@ -109,8 +109,8 @@ defmodule MyAppWeb.Checkout do
   end
 
   @doc "What happened to an order's payment."
-  attr :status, :atom, required: true
-  attr :order, :any, default: nil
+  attr(:status, :atom, required: true)
+  attr(:order, :any, default: nil)
 
   def order_status(assigns) do
     ~H"""

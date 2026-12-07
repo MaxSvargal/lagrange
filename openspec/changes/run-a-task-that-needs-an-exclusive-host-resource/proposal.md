@@ -31,7 +31,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: ADDED `coding-loop/FR-2137` to `coding-loop/FR-2142`. They extend `coding-loop/FR-235` (a task with an undeclared or unreachable resource is skipped with its reason), `coding-loop/FR-792` and `coding-loop/FR-795` (the machine kind `resource` and its retry), `coding-loop/FR-344` (the lease uses the claims remote and its replace under lease) and `coding-loop/FR-031` (a resource park is not a coder park).
+- `coding-loop`: ADDED `coding-loop/FR-2137` to `coding-loop/FR-2142`, and MODIFIED `coding-loop/FR-199`, whose `S4` keeps `lease` out of the orchestrator's tool reference only. They extend `coding-loop/FR-235` (a task with an undeclared or unreachable resource is skipped with its reason), `coding-loop/FR-792` and `coding-loop/FR-795` (the machine kind `resource` and its retry), `coding-loop/FR-344` (the lease uses the claims remote and its replace under lease) and `coding-loop/FR-031` (a resource park is not a coder park).
 
 ## Related
 

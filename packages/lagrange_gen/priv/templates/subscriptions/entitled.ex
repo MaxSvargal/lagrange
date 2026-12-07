@@ -17,8 +17,8 @@ defmodule MyApp.Billing.Entitled do
 
   defp subscribe!(subscriber, plan) do
     {:ok, subscription} = Subscriptions.open(subscriber)
-    now = LagrangePayments.Clock.now()
-    ends = LagrangePayments.Period.shift(now, 1, Plans.interval(plan))
+    now = PaymentProviders.Providers.Fake.now()
+    ends = PaymentProviders.Period.shift(now, 1, Plans.interval(plan))
 
     subscription
     |> Ash.Changeset.for_update(:advance, %{

@@ -268,7 +268,8 @@ After each landing, digest, hand-back, staging deploy and `vitals` entry:
    a draft you wrote on your own judgement; when the person explicitly
    says to approve or run it, run `mix gatehouse.openspec.approve
    CHANGE... --commit` in their name (`verification/FR-9128`); the other
-   acts done on a person's word are in `docs/agents/platform-paths.md`.
+   acts done on a person's word are `mix gatehouse.instruct` and
+   `mix gatehouse.ceiling.raise`, listed in the platform's "Platform paths".
    (advisory: the operator decides in the question batch)
 
 You never edit `openspec/specs/**`, an approved change's proposal, specs

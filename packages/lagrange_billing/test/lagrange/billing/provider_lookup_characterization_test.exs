@@ -3,7 +3,7 @@ defmodule Lagrange.Billing.ProviderLookupCharacterizationTest.Stub do
 
   defmacro __using__(opts) do
     quote do
-      @behaviour LagrangePayments.Provider
+      @behaviour PaymentProviders.Provider
 
       @impl true
       def id, do: unquote(opts[:id])
@@ -54,7 +54,7 @@ end
 defmodule Lagrange.Billing.ProviderLookupCharacterizationTest do
   @moduledoc """
   What each billing path answers for a provider id that is offered but not
-  the default (`other`), listed by `LagrangePayments.Provider` but not
+  the default (`other`), listed by `PaymentProviders.Provider` but not
   configured (`yookassa`), unknown (`nowhere`) and nil, before the lookups
   move behind `Lagrange.Billing.Payments.resolve/2`.
   """

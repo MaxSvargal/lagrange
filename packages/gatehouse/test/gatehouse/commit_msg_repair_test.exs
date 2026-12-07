@@ -209,7 +209,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
     defp commit_actor(root, env) do
       System.cmd("git", @author ++ ["commit", "-q", "-m", "Change the fixture"],
         cd: root,
-        env: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_IN_HOOK", nil} | env],
+        env: [{"GATEHOUSE_ACTOR", "orchestrator"}, {"GATEHOUSE_IN_HOOK", nil} | env],
         stderr_to_stdout: true
       )
     end

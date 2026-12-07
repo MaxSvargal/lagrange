@@ -14,7 +14,7 @@ defmodule MyApp.Product do
   end
 
   billing do
-    payments(LagrangePayments.Providers.Stripe)
+    payments(PaymentProviders.Providers.Stripe)
   end
 
   notifications do
@@ -41,7 +41,7 @@ end
 ```
 
 - `identity` needs `name` and `currency`. `billing`'s `payments` names an
-  `LagrangePayments.Provider`; left out, billing takes the first provider offered in the currency. `engine`
+  `PaymentProviders.Provider`; left out, billing takes the first provider offered in the currency. `engine`
   names `pipelines` and `event_sinks`, and `tenancy` names `participants`. `home` is where a person lands after picking,
   joining or creating an organization (default `"/"`).
 - A meter's unit is one of `Lagrange.Product.units/0` (`:token`, `:request`,

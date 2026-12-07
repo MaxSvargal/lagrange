@@ -8,7 +8,6 @@ defmodule Lagrange.Integrations.CallbackTest do
   use Lagrange.Platform.DataCase, async: true
 
   import Lagrange.TestKit.Context, only: [scope_for: 2]
-  import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Integrations
   alias Lagrange.Integrations.Callback
@@ -31,9 +30,8 @@ defmodule Lagrange.Integrations.CallbackTest do
   # each call is told to the test with its path and bearer.
   defp stripe do
     test = self()
-    with_config(:lagrange_payments, req_options: [plug: {Req.Test, __MODULE__}])
 
-    Req.Test.stub(__MODULE__, fn conn ->
+    Req.Test.stub(Lagrange.Integrations, fn conn ->
       [auth] = Plug.Conn.get_req_header(conn, "authorization")
       send(test, {:stripe, conn.request_path, auth})
 
@@ -87,7 +85,7 @@ defmodule Lagrange.Integrations.CallbackTest do
       })
 
     Plug.Test.conn(:post, "/", body)
-    |> Plug.Conn.put_req_header("stripe-signature", LagrangePayments.Webhook.sign(body, secret))
+    |> Plug.Conn.put_req_header("stripe-signature", PaymentProviders.Webhook.sign(body, secret))
     |> Plug.Conn.assign(:raw_body, body)
   end
 

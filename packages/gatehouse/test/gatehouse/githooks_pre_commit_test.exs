@@ -380,7 +380,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
 
     env = [
       {"PATH", fx.bin <> ":" <> System.get_env("PATH")},
-      {"GATEHOUSE_ACTOR", "runner"},
+      {"GATEHOUSE_ACTOR", "orchestrator"},
       {"GATEHOUSE_IN_HOOK", nil},
       {"MIX_ENV", "dev"}
     ]
