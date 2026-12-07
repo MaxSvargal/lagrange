@@ -101,3 +101,88 @@ offered for a plan (`platform/FR-363`).
 | Recurring periods and renewals | Lagrange billing's `Period`, `Renewal` | The same helpers from `payment_providers` |
 | Promo codes | none in Lagrange or the deps | New, pure |
 | Signed links | `Phoenix.Token`, `Plug.Crypto` | `Plug.Crypto.sign/verify` |
+
+## Forward review
+
+### Related changes
+
+- `slim-lagrange-payments-onto-the-open-provider-package` and Axonn
+  `share-the-payment-clients-as-an-open-library`: required (task 0.1);
+  `order_core` depends on `payment_providers`.
+- `offer-payments-and-sign-in-as-connections`: required; provider calls
+  with a tenant's credentials and callbacks by connection.
+- Axonn `take-payments-on-sites` and `book-appointments-on-sites`:
+  follow; they build on the package.
+- `put-generic-parts-on-the-platform`: the rule under which this package
+  ships at its first use.
+
+### Options
+
+One-way door: once an exported application carries the generated Ecto
+store and its migrations, the table shapes (order, line, state, promo
+use) change only by migration, and the source and fulfilment behaviours
+are public contracts.
+Rejected: a state-machine library, a process per order, and ordering code
+kept in Axonn (D2, Reuse record).
+
+### Load and time budget
+
+An order is a few rows. Placement takes one row lock per stock line and
+holds are released by a 30-minute timeout job; totals are pure
+arithmetic. A hundred concurrent holds of the last item give one success
+(`SourceCase`).
+
+### Complexity
+
+`OrderCore.Price.total/2` is O(lines) plus one promo. `State.next/2` is a
+table lookup. Placement is O(lines) lock acquisitions in a fixed order.
+
+### Resource bounds
+
+A hold lasts 30 minutes then releases; a download link lives 7 days and
+5 uses; a past-due subscription has a 3-day grace with retries on days 1
+and 3. One promo code per order. No long-lived process.
+
+### Recursion and re-entry
+
+Each transition carries its event's idempotency key, so a repeated
+callback or click changes nothing (D2). A release twice is one release;
+a paid fetch for a released order is refunded when its holds cannot be
+retaken (`billing/FR-1962/S3`).
+
+### Failure and degraded mode
+
+A sold-out or taken line refuses placement with the reason and holds
+nothing. A failed renewal moves access to `past_due`, then `ended`. A
+provider outage leaves the order in `awaiting_payment` until the timeout
+releases it; a late payment is refunded, never lost.
+
+### Security and tenancy
+
+The price is always the source's, never the buyer's. A callback is
+fetched again, never trusted. No card data is stored: hosted checkout and
+saved methods at the provider only. Download and cancel links are signed
+with `Plug.Crypto`. Promo use is limited per buyer and held with the
+order, so the last use is spent once (`billing/FR-1963/S1`). Orders are
+scoped to the product's store; Lagrange billing uses its own.
+
+### Public interface
+
+New open package `order_core`: the `Source` and `Fulfilment` behaviours,
+`Stock`, `Hold`, `Seat`, `Unlimited`, `OrderCore.State.next/2`,
+`OrderCore.Price.total/2`, `OrderCore.Promo`, the Ecto store, and
+`OrderCore.SourceCase`. In `lagrange_billing`, promo codes on plans and
+credit packs.
+
+### Observability
+
+Each transition is stored with its event and idempotency key, so an
+order's history is readable; releases, refunds of late payments and
+refused promo uses are logged with the order id.
+
+### Second and third step
+
+Reelsberry sells a course through the same order with a `Unlimited` source
+and an `access` fulfilment. A new source (a rental slot) or fulfilment
+kind passes the existing contract suite; marketplaces and multi-currency
+carts are separate later changes.

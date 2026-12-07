@@ -69,3 +69,75 @@ changes the same way.
 - A wrong guess at (c) puts a product's shape on the platform. The
   `Generic:` line makes the guess visible at review, and rule 7 makes
   reversal ordinary.
+
+## Forward review
+
+### Related changes
+
+- `openspec/adr/0012-shared-code-moves-down-by-consumers.md` and ADR
+  0013: amended by the new ADR 0016.
+- `sign-visitors-in-through-one-provider-behaviour`,
+  `sell-through-one-order-core` and
+  `offer-payments-and-sign-in-as-connections`: follow; each is the first
+  use of the rule and carries a `Generic:` line.
+- Axonn `run-simple-projects-on-the-platform`: its D7 and D21 rule 6 are
+  restated in Axonn's own commit.
+
+### Options
+
+Two-way door: the rule is text plus one check, and rule 7 already makes
+moving a capability back an ordinary change.
+Rejected: keeping the count of consumers and lowering it to one, and
+measuring genericity with a tool (Non-Goals).
+
+### Load and time budget
+
+None at runtime. `Gatehouse.OpenSpec.Consumers` reads one extra line per
+proposal; the cost is below measurement.
+
+### Complexity
+
+One extra match for a `Generic:` line in a `## Consumers` section;
+O(lines of the section).
+
+### Resource bounds
+
+None new. The rule adds a sentence to each proposal, not a file or a
+process.
+
+### Recursion and re-entry
+
+The check is a pure function of the proposal text; running it twice gives
+the same findings. The rule applies to itself: this change names no
+product concept in its mechanism.
+
+### Failure and degraded mode
+
+A missing or empty `Generic:` line fails `verification/FR-058` with a
+finding naming the proposal; nothing else is affected. A wrong genericity
+judgment is caught at review and reversed under rule 7.
+
+### Security and tenancy
+
+n/a: a process rule and a text check with no data, tenant or credential
+involved.
+
+### Public interface
+
+`verification/FR-058` accepts one consumer plus a non-empty `Generic:`
+line; a `Generic:` bullet is not counted as a consumer
+(`Gatehouse.OpenSpec.Consumers`). The `lagrange` schema's proposal
+instruction and template, `openspec/config.yaml` and Principle XIII rules
+1, 2, 7, 8 and 9 change in wording.
+
+### Observability
+
+The finding message from `verification/FR-058` names the proposal and the
+missing `Generic:` or `Cost:` or `Escape hatch:` line; the `Generic:`
+line is read at review.
+
+### Second and third step
+
+Each later capability (orders, sign-in, payments connections) is proposed
+under the same four tests. A fourth product reads rule 9 to place code
+its exported applications must also run.
