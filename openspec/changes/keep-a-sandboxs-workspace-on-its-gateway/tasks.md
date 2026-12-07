@@ -46,9 +46,10 @@
   - Lane 2026-12-07: `workspace_move_test.exs` S1 to S4 pass.
   - Fault-injection: switching the home before the manifest check; moving with an active placement; a start during `:moving` that reports failure (task oracle, not re-injected in this lane)
   - Caught-by: `sandbox/FR-1561/S2`; `sandbox/FR-1561/S3`; `sandbox/FR-1561/S4`
-- [ ] 5.2 Add `mix lagrange.hosting.workspace.prune --older-than` that lists the `.moved-*` copies and removes them only with `--yes`. Verify by its test that without `--yes` nothing is removed. {no-behavior: operator tool; prints and deletes on request}
+- [x] 5.2 Add `mix lagrange.hosting.workspace.prune --older-than` that lists the `.moved-*` copies and removes them only with `--yes`. Verify by its test that without `--yes` nothing is removed. {no-behavior: operator tool; prints and deletes on request}
   - Scans a tenants root on the host it runs on (`--root`, default the storage root) for `<workspace>.moved-<YYYY-MM-DD>`; 5.1 must name the copy so. Reaching a remote gateway's copies (over `host.eval` or the link) is open. Not run (operator mode).
-  - Orchestrator decision 2026-12-03: `--gateways` runs `WorkspaceMove.prune/2` through `mix host.eval`; it reaches the platform host and every remote gateway with a ready link over the service's `moved_copies` verb. Not run (operator mode).
+  - Orchestrator decision 2026-12-03: `--gateways` runs `WorkspaceMove.prune/2` through `mix host.eval`; it reaches the platform host and every remote gateway with a ready link over the service's `moved_copies` verb.
+  - Lane 2026-12-07: `lagrange_hosting_workspace_prune_test.exs` passes (lists without `--yes` and removes nothing; removes only old copies with it).
 
 ## 6. Hosts
 
