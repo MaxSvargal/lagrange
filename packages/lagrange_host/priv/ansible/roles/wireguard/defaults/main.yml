@@ -8,8 +8,11 @@ lagrange_wg_nft_dir: /etc/nftables.d
 lagrange_wg_nft_dropin: "{{ lagrange_wg_nft_dir }}/50-{{ lagrange_product }}-wireguard.nft"
 lagrange_wg_on_platform: "{{ 'platform' in group_names }}"
 lagrange_wg_peer_group: "{{ 'gateway' if lagrange_wg_on_platform | bool else 'platform' }}"
-lagrange_wg_open_tcp_ports: "{{ [lagrange_wg_pgbouncer_port] if lagrange_wg_on_platform | bool else [] }}"
+lagrange_wg_open_tcp_ports: "{{ [lagrange_wg_pgbouncer_port, lagrange_wg_s3_port] if lagrange_wg_on_platform | bool else [] }}"
 lagrange_wg_pgbouncer_port: 6432
+# The platform's Garage S3, relayed on the tunnel address for the gateways' snapshots (sandbox/FR-1562).
+lagrange_wg_s3_port: 9000
+lagrange_wg_s3_upstream: "127.0.0.1:{{ lagrange_wg_s3_port }}"
 
 # What the role installs from the Ubuntu archive; the Molecule image bakes the union (testing/FR-1090).
 lagrange_wireguard_packages: [wireguard-tools]

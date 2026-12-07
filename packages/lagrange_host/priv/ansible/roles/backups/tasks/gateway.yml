@@ -1,0 +1,82 @@
+- name: The repository secrets the platform host holds, read there
+  ansible.builtin.slurp:
+    src: "{{ lagrange_secrets_dir }}/{{ item }}"
+  loop: [RESTIC_PASSWORD, BACKUP_ACCESS_KEY_ID, BACKUP_SECRET_ACCESS_KEY]
+  delegate_to: "{{ lagrange_backup_platform_host }}"
+  register: lagrange_backup_platform_secrets
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: The repository secrets as values
+  ansible.builtin.set_fact:
+    lagrange_backup_secret_values: >-
+      {{ dict(lagrange_backup_platform_secrets.results | map(attribute='item')
+         | zip(lagrange_backup_platform_secrets.results | map(attribute='content', default='')
+               | map('b64decode') | map('trim'))) }}
+  no_log: true
+
+- name: Read-back, the platform host holds every repository secret
+  ansible.builtin.assert:
+    that: lagrange_backup_secret_values.values() | select('eq', '') | list | length == 0
+    fail_msg: >-
+      {{ lagrange_backup_platform_host }} has no {{ lagrange_backup_secret_values | dict2items | selectattr('value', 'eq', '')
+      | map(attribute='key') | join(', ') }} in {{ lagrange_secrets_dir }}; converge its backups before this gateway's
+    quiet: true
+  when: not ansible_check_mode
+
+- name: The restic package
+  ansible.builtin.apt:
+    name: restic
+    state: present
+    install_recommends: false
+
+- name: The directory of the restic environment
+  ansible.builtin.file:
+    path: "{{ lagrange_backup_restic_env | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The restic environment, the platform host's repository over the link, readable by root only
+  ansible.builtin.template:
+    src: restic.env.j2
+    dest: "{{ lagrange_backup_restic_env }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: The snapshot and lock-clearing scripts
+  ansible.builtin.template:
+    src: "{{ item | regex_replace('^' ~ lagrange_product, 'product') }}.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: "0755"
+  loop: ["{{ lagrange_product }}-files-snapshot", "{{ lagrange_product }}-restic-unlock"]
+
+- name: The snapshot's slice, signal, service and timer, on the platform host's schedule
+  ansible.builtin.include_tasks: units.yml
+  vars:
+    lagrange_backup_own_units: "{{ lagrange_backup_units | selectattr('name', 'eq', 'files-snapshot') | list }}"
+    lagrange_backup_own_scripts: ["{{ lagrange_product }}-backup-signal"]
+
+- name: Whether the repository answers
+  ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && timeout 60 restic --no-lock cat config
+  args:
+    executable: /bin/bash
+  register: lagrange_backup_restic_repo
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Warn, the repository does not answer and the snapshot fails until it does
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: the restic repository at {{ lagrange_backup_s3_endpoint }} does not answer from {{ inventory_hostname }};
+      {{ lagrange_product }}-backup-files-snapshot signals a failure each hour until it does.
+      This gateway never initialises it: that is the platform host's converge.
+  when: lagrange_backup_restic_repo.rc | default(0) != 0

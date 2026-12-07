@@ -1,0 +1,18 @@
+# sandbox/FR-1562. Managed by ops/ansible (role wireguard, object_store).
+[Unit]
+Description=The platform's object store on the tunnel address, for its gateways' snapshots
+Wants=wg-quick@{{ lagrange_wg_interface }}.service
+After=wg-quick@{{ lagrange_wg_interface }}.service
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/socat TCP-LISTEN:{{ lagrange_wg_s3_port }},bind={{ lagrange_wg_address }},fork,reuseaddr TCP:{{ lagrange_wg_s3_upstream }}
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

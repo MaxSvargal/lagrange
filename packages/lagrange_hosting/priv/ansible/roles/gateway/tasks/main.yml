@@ -69,6 +69,21 @@
   when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
+- name: The workspaces this gateway is home to, snapshotted into the platform's repository over the link
+  ansible.builtin.include_role:
+    name: backups
+    tasks_from: gateway
+    apply:
+      tags: [gateway_backups]
+  vars:
+    lagrange_backup_platform_host: "{{ lagrange_gateway_platform_host }}"
+    lagrange_backup_tenant_root: "{{ lagrange_gateway_workspace }}"
+    lagrange_backup_files_tag: "{{ inventory_hostname }}"
+    lagrange_backup_s3_endpoint: >-
+      http://{{ hostvars[lagrange_gateway_platform_host].lagrange_wg_address }}:{{ lagrange_backup_garage_s3_hostport | split(':') | last }}
+  when: lagrange_gateway_platform_host | length > 0 and not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_backups]
+
 - name: Prebuilt sandbox dependency set
   ansible.builtin.import_tasks: prewarm.yml
   tags: [gateway_prewarm]
