@@ -24,4 +24,17 @@ On 2026-12-06 the root disk of `axonn-prod` filled and both PostgreSQL clusters 
 
 ## Consumers
 
-- Every host with backups on. Cost: a converge restarts each cluster once (the role restarts on a changed configuration), and zstd costs some CPU per full-page image. The first differential after the change still copies whole files; block maps start with the next backup. Restores read bundled and block-incremental backups with the same `pgbackrest restore`.
+- Axonn: `ops/ansible/inventory/hosts.yml` keeps backups on for
+  axonn-prod (the role default `lagrange_backups_enabled: true`), so its
+  platform and product clusters take the new settings on the next
+  converge after the pin bump.
+  Cost: a converge restarts each cluster once, and zstd costs some CPU
+  per full-page image. The first differential after the change still
+  copies whole files; block maps start with the next backup.
+  Escape hatch: `lagrange_backups_enabled: false` renders neither
+  setting; restores read bundled and block-incremental backups with the
+  same `pgbackrest restore`.
+- Reelsberry, RESHER: their hosts take the same templates with no
+  inventory change.
+  Cost: the same single cluster restart on their next converge.
+  Escape hatch: the same `lagrange_backups_enabled` switch.
