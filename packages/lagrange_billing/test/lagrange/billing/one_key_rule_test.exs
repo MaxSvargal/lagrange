@@ -42,10 +42,13 @@ defmodule Lagrange.Billing.OneKeyRuleTest do
 
     @tag scenario: "billing/FR-012/S2"
     test "no module but the rule matches on a secret-key prefix" do
+      rule = "packages/payment_providers/lib/payment_providers/key.ex"
+
       offenders =
         ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]
         |> Enum.flat_map(&Path.wildcard(Path.join(@umbrella, &1)))
         |> Enum.map(&Path.relative_to(&1, @umbrella))
+        |> Enum.reject(&(&1 == rule))
         |> Enum.filter(&decides_prefix?(File.read!(Path.join(@umbrella, &1))))
 
       assert offenders == [],
