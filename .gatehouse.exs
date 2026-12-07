@@ -485,6 +485,7 @@
   githooks: [claim: "mix lagrange.loop claim --auto"],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
   # The intent files an agent does not edit (verification/FR-1337).
+  persons: ["maxsvargal@gmail.com"],
   readonly: [
     "openspec/lessons.tsv",
     "openspec/specs/**",
