@@ -4,7 +4,8 @@
   Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/use_test.exs` green (S1, S2).
   Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- `use/3` reads the first active connection of any organization
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/use_test.exs -- "platform/FR-362/S1: a payment starts with the organization's own keys"
-- [ ] 1.2 Let each `LagrangePayments.Provider` take its credentials from a context's options, keeping the release environment as the default for the platform's own billing. {tokens: 40000}
+- [x] 1.2 Let each `LagrangePayments.Provider` take its credentials from a context's options, keeping the release environment as the default for the platform's own billing. {tokens: 40000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/use_test.exs` green (S1 with the Stripe adapter's own key); `LagrangePayments.Provider.using/4` reads a context's credentials over the release's through `LagrangePayments.Config.with_env/2`.
   Fault-injection: packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex -- the context's key ignored for the release's key
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/use_test.exs -- "platform/FR-362/S1: a payment starts with the organization's own keys"
 

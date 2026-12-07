@@ -2,7 +2,9 @@
 callback LagrangePayments.OrderNumbers.number/1
 callback LagrangePayments.OrderNumbers.renumber/1
 callback LagrangePayments.Provider.charge/3
+callback LagrangePayments.Provider.config/1
 callback LagrangePayments.Provider.configured?/0
+callback LagrangePayments.Provider.credential_fields/0
 callback LagrangePayments.Provider.currencies/0
 callback LagrangePayments.Provider.hosts/0
 callback LagrangePayments.Provider.id/0
@@ -53,6 +55,7 @@ fun LagrangePayments.Proration.amount/3
 fun LagrangePayments.Proration.upgrade/4
 fun LagrangePayments.Provider.all/0
 fun LagrangePayments.Provider.asks_email?/1
+fun LagrangePayments.Provider.features/1
 fun LagrangePayments.Provider.fetch/1
 fun LagrangePayments.Provider.key/1
 fun LagrangePayments.Provider.listed/0
@@ -63,6 +66,8 @@ fun LagrangePayments.Provider.recurring/1
 fun LagrangePayments.Provider.recurring?/1
 fun LagrangePayments.Provider.refund_key/2
 fun LagrangePayments.Provider.takes?/2
+fun LagrangePayments.Provider.using/3
+fun LagrangePayments.Provider.using/4
 fun LagrangePayments.Providers.Fake.cancel/1
 fun LagrangePayments.Providers.Fake.charges/0
 fun LagrangePayments.Providers.Fake.fail_next/1

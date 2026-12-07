@@ -4,6 +4,10 @@ defmodule LagrangePayments.Http do
   capped, the wait is capped, nothing is retried, and a failure names its
   kind through `kind/1`.
 
+  When `with_env/2` set `on_exchange:`, a one-argument function, each call
+  is handed to it as `%{request:, answer:, outcome:, duration_ms:}`, so a
+  caller logs the exchange its own way (`platform/FR-362`).
+
   A 2xx answer with a JSON object is `{:ok, body}`. Any other answer is
   `{:error, {provider, status, body}}`, its body `:too_large` when it was
   longer than the cap; a request that never got an answer is
@@ -33,13 +37,40 @@ defmodule LagrangePayments.Http do
   def request(provider, base, call, opts \\ []) do
     cap = Keyword.get(opts, :cap, @cap)
 
-    @defaults
-    |> Keyword.merge(base)
-    |> Req.new()
-    |> Req.merge(call)
-    |> Req.merge(into: &bounded(&1, &2, cap))
-    |> Req.request()
-    |> answer(provider, cap)
+    request =
+      @defaults
+      |> Keyword.merge(base)
+      |> Req.new()
+      |> Req.merge(call)
+      |> Req.merge(into: &bounded(&1, &2, cap))
+
+    started = System.monotonic_time()
+    {request, outcome} = Req.run(request)
+    duration = System.monotonic_time() - started
+
+    result =
+      case outcome do
+        %Req.Response{} = response -> answer({:ok, response}, provider, cap)
+        exception -> answer({:error, exception}, provider, cap)
+      end
+
+    exchanged(request, outcome, result, duration)
+    result
+  end
+
+  defp exchanged(request, answer, result, duration) do
+    case LagrangePayments.Config.get_env(:on_exchange) do
+      fun when is_function(fun, 1) ->
+        fun.(%{
+          request: request,
+          answer: answer,
+          outcome: if(match?({:ok, _body}, result), do: :ok, else: kind(elem(result, 1))),
+          duration_ms: System.convert_time_unit(duration, :native, :millisecond)
+        })
+
+      _unset ->
+        :ok
+    end
   end
 
   @doc "The kind of a failure `request/4` returned."

@@ -68,6 +68,19 @@ defmodule LagrangePayments.Providers.Tochka do
   def secrets, do: ["TOCHKA_JWT", "TOCHKA_CUSTOMER_CODE"]
 
   @impl true
+  def credential_fields, do: [:jwt, :customer_code, :merchant_id]
+
+  @impl true
+  def config(credentials),
+    do: [
+      tochka:
+        Keyword.merge(
+          LagrangePayments.Config.get_env(:tochka, []),
+          Enum.to_list(Map.take(credentials, credential_fields()))
+        )
+    ]
+
+  @impl true
   def hosts, do: ["enter.tochka.com:443"]
 
   @impl true

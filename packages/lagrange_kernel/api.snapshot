@@ -257,9 +257,12 @@ fun Lagrange.Http.describe/1
 fun Lagrange.Http.events/0
 fun Lagrange.Http.request/2
 fun Lagrange.Http.request/3
+fun Lagrange.Integrations.Context.exchange/2
 fun Lagrange.Integrations.Context.record/4
 fun Lagrange.Integrations.Context.request/3
 fun Lagrange.Integrations.Directions.Sms.segments/1
+fun Lagrange.Integrations.Providers.Payments.call/4
+fun Lagrange.Integrations.Providers.Payments.check/2
 fun Lagrange.Integrations.Providers.Smtp.email/2
 fun Lagrange.Integrations.adapter/1
 fun Lagrange.Integrations.deliver/3
@@ -562,6 +565,11 @@ module Lagrange.Integrations.Directions.Mail
 module Lagrange.Integrations.Directions.Sms
 module Lagrange.Integrations.Failure
 module Lagrange.Integrations.Provider
+module Lagrange.Integrations.Providers.Payments
+module Lagrange.Integrations.Providers.Payments.AmeriaBank
+module Lagrange.Integrations.Providers.Payments.Stripe
+module Lagrange.Integrations.Providers.Payments.Tochka
+module Lagrange.Integrations.Providers.Payments.YooKassa
 module Lagrange.Integrations.Providers.Smtp
 module Lagrange.Integrations.Providers.Stub
 module Lagrange.Integrations.Receipt

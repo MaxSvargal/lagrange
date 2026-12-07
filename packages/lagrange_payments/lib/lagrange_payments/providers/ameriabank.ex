@@ -91,6 +91,19 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   def secrets, do: ["AMERIABANK_CLIENT_ID", "AMERIABANK_USERNAME", "AMERIABANK_PASSWORD"]
 
   @impl true
+  def credential_fields, do: [:client_id, :username, :password]
+
+  @impl true
+  def config(credentials),
+    do: [
+      ameriabank:
+        Keyword.merge(
+          LagrangePayments.Config.get_env(:ameriabank, []),
+          Enum.to_list(Map.take(credentials, credential_fields()))
+        )
+    ]
+
+  @impl true
   def hosts,
     do:
       (Map.values(@hosts) ++ Map.values(@soap_hosts)) |> Enum.sort() |> Enum.map(&(&1 <> ":443"))

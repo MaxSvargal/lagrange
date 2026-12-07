@@ -13,6 +13,11 @@ defmodule LagrangePayments.Provider do
   Tochka when unset. A provider is offered when its secrets are set and it takes the
   order's currency. The fake provider is offered only when no real one is
   and `config :lagrange_payments, :fake` is true.
+
+  A provider that states `credential_fields/0` and `config/1` also takes its
+  credentials from a caller, as an organization's own account:
+  `using/4` runs a call with them over the release's environment
+  (`platform/FR-362`).
   """
   @moduledoc tier: :extension
 
@@ -76,8 +81,43 @@ defmodule LagrangePayments.Provider do
 
   @callback recurring?() :: boolean()
   @callback notifies?() :: boolean()
+  @doc "The credential fields an account of this provider holds."
+  @callback credential_fields() :: [atom()]
+  @doc "The package environment entries that hold `credentials` for a call."
+  @callback config(credentials :: map()) :: keyword()
 
-  @optional_callbacks start: 4, charge: 3, recurring?: 0, notifies?: 0
+  @optional_callbacks start: 4,
+                      charge: 3,
+                      recurring?: 0,
+                      notifies?: 0,
+                      credential_fields: 0,
+                      config: 1
+
+  @doc """
+  Runs `fun` with `provider` reading `credentials` in place of the release's
+  environment, and handing each call to `opts[:on_exchange]` when given
+  (`platform/FR-362`). The release's values stay the default for the
+  platform's own billing.
+  """
+  @spec using(module(), map(), keyword(), (-> result)) :: result when result: term()
+  def using(provider, credentials, opts \\ [], fun) when is_map(credentials) do
+    entries =
+      provider.config(credentials) ++ Keyword.take(opts, [:on_exchange])
+
+    LagrangePayments.Config.with_env(entries, fun)
+  end
+
+  @doc """
+  What `provider` can do: `:one_time` always, `:recurring` as `recurring?/1`
+  answers, `:refund`, and `:receipt` when it sends receipts.
+  """
+  @spec features(module()) :: [atom()]
+  def features(provider) do
+    [:one_time] ++
+      if(recurring?(provider), do: [:recurring], else: []) ++
+      [:refund] ++
+      if(asks_email?([provider]), do: [:receipt], else: [])
+  end
 
   @doc """
   Whether `provider` saves a payment method at a first payment and charges

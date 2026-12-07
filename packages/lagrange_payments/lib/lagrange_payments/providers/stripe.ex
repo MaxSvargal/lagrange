@@ -32,6 +32,13 @@ defmodule LagrangePayments.Providers.Stripe do
   def secrets, do: [LagrangePayments.secret_key_name(), LagrangePayments.webhook_secret_name()]
 
   @impl true
+  def credential_fields, do: [:secret_key, :webhook_secret]
+
+  @impl true
+  def config(credentials),
+    do: [secret_key: credentials[:secret_key], webhook_secret: credentials[:webhook_secret]]
+
+  @impl true
   def hosts, do: ["api.stripe.com:443"]
 
   @impl true

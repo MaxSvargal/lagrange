@@ -8,6 +8,7 @@ defmodule Lagrange.Integrations.UseTest do
   use Lagrange.Platform.DataCase, async: true
 
   import Lagrange.TestKit.Context, only: [scope_for: 2]
+  import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Integrations
   alias Lagrange.Integrations.Context
@@ -77,6 +78,72 @@ defmodule Lagrange.Integrations.UseTest do
 
     assert [entry] = Enum.filter(entries, &(&1.operation == :start))
     refute inspect(entry) =~ "sk-o"
+
+    stripe_service()
+    stripe = connect_stripe(o, "sk_test_o")
+    connect_stripe(p, "sk_test_p")
+    flush_stripe()
+
+    assert {:ok, %{ref: "cs_1"}} =
+             Integrations.use(
+               o.tenant.id,
+               :payments,
+               &stripe_start/2,
+               connection: stripe.id
+             )
+
+    assert_received {:stripe, "POST", "Bearer sk_test_o"}
+    refute_received {:stripe, _method, "Bearer sk_test_p"}
+    refute_received {:stripe, _method, "Bearer sk_test_release"}
+
+    assert {:ok, %{results: entries}} =
+             Integrations.exchanges_for_connection(o.tenant.id, stripe.id, scope: o.scope)
+
+    assert [entry] = Enum.filter(entries, &(&1.operation == :start))
+    refute inspect(entry) =~ "sk_test_o"
+  end
+
+  # Stripe's API: an unknown Checkout Session is 404, a new one is `cs_1`;
+  # each call is told to the test with its bearer.
+  defp stripe_service do
+    test = self()
+
+    with_config(:lagrange_payments,
+      secret_key: "sk_test_release",
+      req_options: [plug: {Req.Test, __MODULE__.Stripe}]
+    )
+
+    Req.Test.stub(__MODULE__.Stripe, fn conn ->
+      [auth] = Plug.Conn.get_req_header(conn, "authorization")
+      send(test, {:stripe, conn.method, auth})
+
+      case conn.method do
+        "GET" ->
+          conn
+          |> Plug.Conn.put_status(404)
+          |> Req.Test.json(%{"error" => %{"code" => "resource_missing"}})
+
+        "POST" ->
+          Req.Test.json(conn, %{"id" => "cs_1", "url" => "https://checkout.stripe.test/cs_1"})
+      end
+    end)
+  end
+
+  defp connect_stripe(org, key) do
+    %{provider: :stripe, name: "Stripe", credentials: %{secret_key: key, webhook_secret: "whsec"}}
+    |> Integrations.create_connection!(scope: org.scope)
+    |> Integrations.activate!(scope: org.scope)
+  end
+
+  defp stripe_start(adapter, ctx) do
+    order = %{
+      id: "order-1",
+      currency: "USD",
+      total_cents: 1000,
+      lines: [%{name: "Tea", unit_cents: 1000, quantity: 1}]
+    }
+
+    adapter.call(ctx, :start, [order, "https://shop.test/done", "order-order-1-1"])
   end
 
   @tag scenario: "platform/FR-362/S2"
@@ -100,6 +167,14 @@ defmodule Lagrange.Integrations.UseTest do
     flush()
     assert {:error, :no_connection} = Integrations.use(o.tenant.id, :payments, &start_payment/2)
     refute_received {:called, "start", _form}
+  end
+
+  defp flush_stripe do
+    receive do
+      {:stripe, _method, _auth} -> flush_stripe()
+    after
+      0 -> :ok
+    end
   end
 
   defp flush do

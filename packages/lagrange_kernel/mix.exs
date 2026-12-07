@@ -124,6 +124,7 @@ defmodule LagrangeKernel.MixProject do
       {:lagrange_test_kit, path: "../../packages/lagrange_test_kit", only: :test, optional: true},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_host, path: "../lagrange_host", runtime: false},
+      {:lagrange_payments, path: "../lagrange_payments", optional: true, env: Mix.env()},
       {:boundary, "~> 0.10", runtime: false},
       {:ash, "~> 3.0"},
       {:picosat_elixir, "~> 0.2"},

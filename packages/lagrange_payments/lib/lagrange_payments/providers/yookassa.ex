@@ -52,6 +52,19 @@ defmodule LagrangePayments.Providers.YooKassa do
   def secrets, do: ["YOOKASSA_SHOP_ID", "YOOKASSA_SECRET_KEY"]
 
   @impl true
+  def credential_fields, do: [:shop_id, :secret_key]
+
+  @impl true
+  def config(credentials),
+    do: [
+      yookassa:
+        Keyword.merge(
+          LagrangePayments.Config.get_env(:yookassa, []),
+          Enum.to_list(Map.take(credentials, credential_fields()))
+        )
+    ]
+
+  @impl true
   def hosts, do: ["api.yookassa.ru:443"]
 
   @impl true

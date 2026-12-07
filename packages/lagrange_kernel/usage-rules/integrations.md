@@ -107,6 +107,13 @@ end)
   into the context for this call only, and returns `fun`'s answer. Requests
   through `Context.request/3` are logged masked; an
   `{:error, %Failure{}}` answer counts toward the pause.
+- With `lagrange_payments` present, declare a payments provider with its
+  kernel adapter, `provider :stripe, direction: :payments, adapter:
+  Lagrange.Integrations.Providers.Payments.Stripe` (also `YooKassa`,
+  `Tochka`, `AmeriaBank`), and call it with
+  `adapter.call(ctx, :start, [order, return_url, key])`: the provider reads
+  the connection's credentials, never the release's, and each request is
+  logged masked.
 
 ## The SMS channel
 

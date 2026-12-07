@@ -54,6 +54,16 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
       adapter: Lagrange.Integrations.Providers.Stub,
       stub?: true
     )
+
+    provider(:stripe,
+      direction: :payments,
+      adapter: Lagrange.Integrations.Providers.Payments.Stripe
+    )
+
+    provider(:tochka,
+      direction: :payments,
+      adapter: Lagrange.Integrations.Providers.Payments.Tochka
+    )
   end
 
   capabilities do

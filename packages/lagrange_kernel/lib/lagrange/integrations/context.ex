@@ -99,6 +99,26 @@ defmodule Lagrange.Integrations.Context do
     result
   end
 
+  @doc """
+  A function that writes the exchange entry of one call a provider made
+  through its own HTTP client, as `operation` (`platform/FR-362`): it takes
+  `%{request:, answer:, outcome:, duration_ms:}`, the request and response as
+  `Req` has them, and masks the credentials as `request/3` does.
+  """
+  @spec exchange(t(), atom()) :: (Lagrange.Integrations.ExchangeLog.call() -> :ok)
+  def exchange(%__MODULE__{} = context, operation) when is_atom(operation) do
+    log = %{
+      tenant_id: context.tenant_id,
+      connection_id: context.connection_id,
+      message_ref: context.reference,
+      operation: operation,
+      secrets: for({_field, value} <- context.secrets, is_binary(value), do: value),
+      keys: sensitive_keys(context.adapter)
+    }
+
+    &Lagrange.Integrations.ExchangeLog.write(log, &1)
+  end
+
   defp secret_forms(%__MODULE__{secrets: secrets, settings: settings}) do
     user = settings[:username] || settings[:login]
 
