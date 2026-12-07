@@ -55,6 +55,7 @@ defmodule Gatehouse.CommitGateLoopStateTest do
   @tag subject: "coding-loop/FR-791/S4"
   test "a priority-only commit of an agent runs the whole gate", %{tmp_dir: root} do
     fx = fixture(root, loop_state: true)
+    git!(fx.project, ["switch", "-q", "--detach"])
     stage_meta(fx, meta(3))
 
     assert {out, 0} = commit(fx, "agent")

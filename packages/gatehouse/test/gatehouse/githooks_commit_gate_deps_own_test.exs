@@ -16,7 +16,7 @@ defmodule Gatehouse.GithooksCommitGateDepsOwnTest do
     stage(fx, source(:fixed))
     put!(fx.project, "lib/bad.ex", source(:bad))
 
-    assert {out, 0} = commit(fx, "agent")
+    assert {out, 0} = commit(fx, "orchestrator")
 
     assert out =~ "deps_own: deps is this checkout", out
     assert commits(fx) == "2\n"

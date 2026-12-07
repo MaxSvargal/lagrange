@@ -16,7 +16,7 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     tree = stage(fx, source(:fixed))
     put!(fx.project, "lib/bad.ex", source(:bad))
 
-    assert {out, 0} = commit(fx, "agent")
+    assert {out, 0} = commit(fx, "orchestrator")
 
     assert commits(fx) == "2\n"
     assert [dir] = ran(fx)
@@ -39,7 +39,7 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     stage(fx, source(:fixed))
     put!(fx.project, "lib/bad.ex", source(:bad))
 
-    assert {out, 0} = commit(fx, "agent")
+    assert {out, 0} = commit(fx, "orchestrator")
 
     assert [dir] = ran(fx)
     assert File.read!(Path.join(dir, "deps/dep/marker")) == "dep", out
@@ -79,7 +79,7 @@ defmodule Gatehouse.GithooksCommitGateTreeTest do
     assert Verdicts.fetch(fx.project, tree, "precommit") == nil
 
     stage(fx, source(:again))
-    assert {out, status} = commit(fx, "agent")
+    assert {out, status} = commit(fx, "orchestrator")
     assert status != 0
     assert out =~ "the commit is refused"
     assert commits(fx) == "2\n"

@@ -18,7 +18,7 @@ defmodule Gatehouse.GithooksCommitGateKilledTest do
       fx = fixture(root)
       tree = stage(fx, source(:hang))
 
-      committing = Task.async(fn -> commit(fx, "agent") end)
+      committing = Task.async(fn -> commit(fx, "orchestrator") end)
       pid = vm_pid(fx.vm, 600)
       assert {_, 0} = System.cmd("kill", ["-#{unquote(signal)}", pid])
       assert {out, status} = Task.await(committing, 600_000)

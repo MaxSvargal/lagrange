@@ -29,7 +29,7 @@ defmodule Gatehouse.GithooksCommitGateNoDepsTest do
     assert Verdicts.fetch(fx.project, tree, "precommit") == nil
 
     stage(fx, source(:again))
-    assert {out, status} = commit(fx, "agent")
+    assert {out, status} = commit(fx, "orchestrator")
     assert status != 0
     assert out =~ "the commit is refused"
     assert commits(fx) == "2\n"
