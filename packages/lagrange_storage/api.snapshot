@@ -1,5 +1,6 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Storage.Backend.call/2
+callback Lagrange.Storage.Backend.start/3
 callback Lagrange.Storage.Backend.stream/3
 callback Lagrange.Storage.Backend.watch/3
 fun Lagrange.Assets.Asset.abandoned_cutoff/0
@@ -53,6 +54,8 @@ fun Lagrange.Storage.Backend.rm/1
 fun Lagrange.Storage.Backend.rm_rf/1
 fun Lagrange.Storage.Backend.run/2
 fun Lagrange.Storage.Backend.run/3
+fun Lagrange.Storage.Backend.start/2
+fun Lagrange.Storage.Backend.start/3
 fun Lagrange.Storage.Backend.tree/1
 fun Lagrange.Storage.Backend.tree/2
 fun Lagrange.Storage.Backend.unwatch/1
