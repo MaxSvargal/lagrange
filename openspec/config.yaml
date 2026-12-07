@@ -26,8 +26,10 @@ context: |
   THE ASH WAY, NOT THE ECTO WAY. Load the `ash-framework` skill before touching
   a resource or a read.
 
-  EXTRACT, DON'T INVENT. Package code is extracted from a product that runs it
-  when a second consumer needs it. A package takes behaviour as modules and
+  GENERIC IS PLATFORM. A part that names no product concept, is mechanism not
+  policy, and a different product could use unchanged goes to a package with
+  its first consumer and a contract suite; a mixed part is split, and the
+  policy stays in the product (Principle XIII). A package takes behaviour as modules and
   callbacks, never rules held as data, and reads `Application` env in its
   Config module only (`mix precommit`, step `package_surface`).
 

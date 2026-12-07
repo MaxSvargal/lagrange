@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-1961/S1
+    test: test/order_core/price_test.exs
+    app: order_core
+  - id: billing/FR-1961/S2
+    test: test/order_core/price_test.exs
+    app: order_core
+  - id: billing/FR-1962/S1
+    test: test/order_core/holds_test.exs
+    app: order_core
+  - id: billing/FR-1962/S2
+    test: test/order_core/holds_test.exs
+    app: order_core
+  - id: billing/FR-1962/S3
+    test: test/order_core/holds_test.exs
+    app: order_core
+  - id: billing/FR-1962/S4
+    test: test/order_core/holds_test.exs
+    app: order_core
+  - id: billing/FR-1963/S1
+    test: test/order_core/promo_test.exs
+    app: order_core
+  - id: billing/FR-1963/S2
+    test: test/order_core/promo_test.exs
+    app: order_core
+  - id: billing/FR-1964/S1
+    test: test/order_core/payment_modes_test.exs
+    app: order_core
+  - id: billing/FR-1964/S2
+    test: test/order_core/payment_modes_test.exs
+    app: order_core
+  - id: billing/FR-1965/S1
+    test: test/order_core/download_test.exs
+    app: order_core
+  - id: billing/FR-1965/S2
+    test: test/order_core/download_test.exs
+    app: order_core
+  - id: billing/FR-1966/S1
+    test: test/order_core/recurring_test.exs
+    app: order_core
+  - id: billing/FR-1966/S2
+    test: test/order_core/recurring_test.exs
+    app: order_core
+  - id: billing/FR-1967/S1
+    test: test/lagrange/billing/promo_codes_test.exs
+    app: lagrange_billing

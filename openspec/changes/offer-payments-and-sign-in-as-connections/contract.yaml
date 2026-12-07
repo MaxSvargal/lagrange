@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-362/S1
+    test: test/lagrange/integrations/use_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-362/S2
+    test: test/lagrange/integrations/use_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-363/S1
+    test: test/lagrange/integrations/missing_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-363/S2
+    test: test/lagrange/integrations/missing_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-363/S3
+    test: test/lagrange/integrations/missing_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-364/S1
+    test: test/lagrange/integrations/callback_test.exs
+    app: lagrange_kernel
+  - id: platform/FR-364/S2
+    test: test/lagrange/integrations/callback_test.exs
+    app: lagrange_kernel

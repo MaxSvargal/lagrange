@@ -31,10 +31,13 @@
 ## Consumers
 
 <!-- Only at `level: platform` (Principle XIII); delete at any other level.
-     Two consumers, the first an existing product file in backticks, or the
-     text `one (incubating)` with no packages/<name>/lib path in this change. -->
-- <first product>: `<path to the code that runs it today>`
+     Two consumers, or one and a `Generic:` line, the first an existing file
+     of its first consumer in backticks; or the text `one (incubating)` with
+     no packages/<name>/lib path in this change. -->
+- <first product>: `<path to the code that uses it>`
 - <second product>: <what it needs>
+
+Generic: <instead of a second bullet: a different product's use, and why the part names no product concept and is mechanism, not policy>
 
 Cost: <what the package adds: modules, options, functions>
 Escape hatch: <how a product drops below the primitive without forking it>

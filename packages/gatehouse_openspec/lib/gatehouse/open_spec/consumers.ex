@@ -2,7 +2,8 @@ defmodule Gatehouse.OpenSpec.Consumers do
   @moduledoc """
   A draft declares its `level:`, and a draft at `level: platform` names its
   consumers in a `## Consumers` section of its `proposal.md`
-  (`verification/FR-058`). A first consumer's path is looked up under the
+  (`verification/FR-058`): two, or one and a `Generic:` line that names a
+  different product's use. A first consumer's path is looked up under the
   project root and each `openspec: [consumer_roots:]` directory. A relative
   root resolves against the main checkout of the repository, so a linked
   worktree, wherever it sits, looks in the same place the main checkout
@@ -71,11 +72,11 @@ defmodule Gatehouse.OpenSpec.Consumers do
     consumers = items(body)
 
     cond do
-      length(consumers) < 2 ->
+      consumers == [] or (length(consumers) < 2 and not generic?(body)) ->
         [
           fail(
             change,
-            "the Consumers section names #{length(consumers)} consumer(s); it needs two, or `#{@incubating}`"
+            "the Consumers section names #{length(consumers)} consumer(s); it needs two, one and a `Generic:` line, or `#{@incubating}`"
           )
         ]
 
@@ -136,6 +137,8 @@ defmodule Gatehouse.OpenSpec.Consumers do
       message: "#{change.id}: #{message}"
     }
 
+  defp generic?(body), do: Regex.match?(~r/^\W*Generic:[ \t]*\S/m, body)
+
   defp levels, do: Enum.join(@levels, ", ")
 
   defp section(proposal) do
@@ -148,7 +151,7 @@ defmodule Gatehouse.OpenSpec.Consumers do
   defp items(body) do
     for line <- String.split(body, "\n"),
         [text] <- [Regex.run(~r/^\s*(?:[-*]|\d+\.)\s+(.+)$/, line, capture: :all_but_first)],
-        not Regex.match?(~r/^\W*(?:Cost|Escape hatch):/, text),
+        not Regex.match?(~r/^\W*(?:Cost|Escape hatch|Generic):/, text),
         do: text
   end
 

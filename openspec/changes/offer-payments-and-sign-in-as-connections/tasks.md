@@ -1,0 +1,20 @@
+## 1. Use by call
+
+- [ ] 1.1 Write `platform/FR-362/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/integrations/use_test.exs`, then add `use: :call` to directions, make `deliver/2` optional, declare `:payments` and `:sign_in`, and add `Lagrange.Integrations.use/3` (design D1). {tokens: 50000}
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- `use/3` reads the first active connection of any organization
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/use_test.exs -- "platform/FR-362/S1: a payment starts with the organization's own keys"
+- [ ] 1.2 Let each `LagrangePayments.Provider` take its credentials from a context's options, keeping the release environment as the default for the platform's own billing. {tokens: 40000}
+  Fault-injection: packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex -- the context's key ignored for the release's key
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/use_test.exs -- "platform/FR-362/S1: a payment starts with the organization's own keys"
+
+## 2. Needs
+
+- [ ] 2.1 Write `platform/FR-363/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/integrations/missing_test.exs`, then add the optional `features/0` callback and `Lagrange.Integrations.missing/2` (design D2). {tokens: 30000}
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- currencies not compared
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/missing_test.exs -- "platform/FR-363/S1: rubles need a ruble provider"
+
+## 3. Callbacks
+
+- [ ] 3.1 Write `platform/FR-364/S1` and `S2` first in `packages/lagrange_kernel/test/lagrange/integrations/callback_test.exs`, then route callbacks by connection id and fetch through the same connection (design D3). {tokens: 40000}
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations/callback.ex -- the callback body's status taken without the fetch
+  Caught-by: packages/lagrange_kernel/test/lagrange/integrations/callback_test.exs -- "platform/FR-364/S1: a forged paid callback changes nothing"

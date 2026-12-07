@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+level: platform
+status: draft
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: billing
+origin: person
+metric: product_features_built_on_their_own_provider_clients lower

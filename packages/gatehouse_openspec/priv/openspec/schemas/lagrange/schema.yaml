@@ -43,8 +43,10 @@ artifacts:
       - **Impact**: Affected code, APIs, dependencies, or systems.
       - **Consumers** (only at `level: platform`): who uses the package code this
         change adds (Principle XIII, `verification/FR-058`). Either two bullets,
-        the first naming the existing product file that runs the feature today
-        in backticks, then a `Cost:` line (what the package adds) and an
+        or one bullet and a `Generic:` line (a different product's use, and why
+        the part names no product concept and is mechanism, not policy); the
+        first bullet names the existing file of its first consumer in
+        backticks; then a `Cost:` line (what the package adds) and an
         `Escape hatch:` line (how a product drops below the primitive); or the
         text `one (incubating)`, and then neither proposal.md nor tasks.md names
         a `packages/<name>/lib` path. Delete the section at any other level.

@@ -353,17 +353,29 @@ checkable rather than dependent on whoever happens to be reviewing.
 
 ### XIII. Extract, Don't Invent; The Platform Grows From Its Consumers
 
-Code moves into a package (`packages/*`) when a second product needs
-what a first product already runs. It is not designed ahead of its
-consumers.
+Code belongs in a package (`packages/*`) when it is generic: a
+mechanism any product could use, which names no product's concept. The
+platform offers it as a capability, and each product builds its own
+feature on it. It is built with a real use, never ahead of every use.
 
-1. **Second consumer.** A platform feature is extracted from working
-   product code when a second consumer needs it. A proposal at
-   `level: platform` names both consumers, the first by a file that
-   exists. With one consumer, the code stays in the product, marked
-   `one (incubating)`. *Mechanism:* `verification/FR-058`.
-2. **Thinnest primitive.** The package ships what both consumers need,
-   and no option or function only one of them uses. *Mechanism:*
+1. **Generic is platform.** A part goes to the platform as a capability
+   when it passes all four tests, whether or not a second product uses
+   it yet: (a) its interface names no concept of one product, no entity,
+   screen, plan or wording of it; (b) it is mechanism, not policy, so
+   what differs between products arrives as a behaviour, a callback or a
+   declared value (rule 5); (c) a different product could use it
+   unchanged, and the proposal says how; (d) it ships in the change that
+   gives it its first consumer, with the contract suite every
+   implementation runs (`keep-the-core-compact`, rule 5). A part that
+   mixes mechanism and policy is split: the mechanism moves and the
+   policy stays in the product. A part that fails a test stays in the
+   product, and a part whose shape is still unclear stays there marked
+   `one (incubating)`. A proposal at `level: platform` names its first
+   consumer by a file that exists, and either a second consumer or a
+   `Generic:` line with the different product's use. *Mechanism:*
+   `verification/FR-058`.
+2. **Thinnest primitive.** The package ships what its consumers run,
+   and no option or function that no named consumer uses. *Mechanism:*
    `platform/FR-040` (unused exports and options; a ceiling on options).
 3. **Deep, not wide.** A small interface over a large implementation.
    Surface grows only when a named consumer asks for it. *Mechanism:*
@@ -382,18 +394,19 @@ consumers.
    its Config module only. Everything else takes options from its
    caller or from the product's declaration. *Mechanism:*
    `platform/FR-042`.
-7. **Duplication between products is allowed, and reversal is normal.**
-   Two products may each keep their own copy of code the platform does
-   not hold until a third use shows the common shape. Moving a primitive
-   back into the products that use it is an ordinary change, not a
-   failure. This rule never covers a copy of platform code; rule 8 does.
-   *Mechanism:* none needed. The rule permits; it does not constrain.
+7. **Duplication of product-shaped code is allowed, and reversal is
+   normal.** Two products may each keep their own copy of code that
+   fails rule 1's tests until a third use shows the common shape. Code
+   that passes them is not copied into a second product; it moves to
+   the platform. Moving a primitive back into the products that use it
+   is an ordinary change, not a failure. This rule never covers a copy
+   of platform code; rule 8 does. *Mechanism:* none needed. The rule
+   permits; it does not constrain.
 8. **Extend, never copy.** When a product needs behaviour the platform
    almost has, the fix is a platform extension point that the product
-   contributes to, never a product copy or patch of platform code. The
-   platform is the first consumer of that behaviour, so the product is
-   the second consumer rule 1 waits for. Every point is declared in one
-   spec requirement that states who contributes, how contributions
+   contributes to, never a product copy or patch of platform code. Every
+   point is declared in one spec requirement that states who contributes,
+   how contributions
    merge (lists append in the order kernel, registered extensions,
    product, host, and are never replaced; maps merge and refuse a
    conflict), how a contribution is validated and refused, its tier, and
@@ -404,17 +417,38 @@ consumers.
    `platform/FR-265` (declarations) and `platform/FR-268` (the catalog),
    drafted in `extend-the-platform-never-copy-it`. Until they land, this
    rule is review-enforced.
+9. **A capability lives where its callers run.** A capability that only
+   the platform runs, because it needs tenancy, declared secrets,
+   connections or the host, is a platform package. A capability that an
+   application which leaves the platform also runs (a generated or
+   exported application, which depends on nothing of the platform) is an
+   open package with no platform dependency; the platform package and
+   the application both take it at one version, and the platform adds
+   only what needs the platform: tenancy, secrets, connections, screens.
+   A fix then reaches every caller by a version bump. *Mechanism:* the
+   layer check of `platform/FR-255`; the open package's place is
+   review-enforced.
 
 **Rationale.** The inner-platform effect (a configurable system that
-reimplements the platform beneath it) comes from generalising before
-the second use. Several references converge on extraction over
-invention:
+reimplements the platform beneath it) comes from generalising a
+product's policy, not from moving a mechanism early. Counting products
+answers the wrong question: a sign-in link, an order's states or a
+reminder's job are generic on their first use, while one product's
+pricing rules stay specific however many products copy them. Rule 1's
+four tests ask what the part is. References:
 
-- Rails and Basecamp's extract-from-the-application practice;
-- the Rule of Three (Fowler, *Refactoring*);
+- separation of mechanism and policy (Wulf et al., *HYDRA*, 1974;
+  Raymond, *The Art of Unix Programming*);
+- ports and adapters (Cockburn), which rule 5's behaviours are;
+- the thinnest viable platform and the platform as a product
+  (Skelton and Pais, *Team Topologies*), and the paved road with an
+  escape hatch (rule 4);
+- consumer-driven contract tests, which rule 1 (d) asks for;
 - Ousterhout's deep modules (*A Philosophy of Software Design*);
-- the thinnest viable platform (Skelton and Pais, *Team Topologies*);
-- Metz's "duplication is far cheaper than the wrong abstraction".
+- Rails and Basecamp's extract-from-the-application practice, and
+  Metz's "duplication is far cheaper than the wrong abstraction", which
+  rules 1 (d) and 7 keep: a capability is built with a real use, and
+  product-shaped code may be copied until its shape is known.
 
 Rules 5 and 6 exist because the cheapest path to a "flexible" platform
 is configuration that becomes a language. In Elixir, behaviour and

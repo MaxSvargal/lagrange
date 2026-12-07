@@ -78,6 +78,44 @@ defmodule Gatehouse.OpenSpec.ConsumersTest do
     refute named?(messages, "costed-consumers")
   end
 
+  @tag scenario: "verification/FR-058/S5"
+  test "one consumer passes with a Generic line and fails with an empty one", %{tmp_dir: root} do
+    put(root, "apps/builder/mix.exs", "")
+
+    draft(root, "generic-capability", "platform", """
+    ## Consumers
+
+    - Builder: `apps/builder/mix.exs`
+
+    Generic: a shop would take orders through it unchanged; it names no builder concept.
+    Cost: one behaviour.
+    Escape hatch: call the adapter.
+    """)
+
+    draft(root, "empty-generic", "platform", """
+    ## Consumers
+
+    - Builder: `apps/builder/mix.exs`
+
+    Generic:
+    Cost: one behaviour.
+    Escape hatch: call the adapter.
+    """)
+
+    draft(root, "only-generic", "platform", """
+    ## Consumers
+
+    Generic: anything.
+    Cost: one behaviour.
+    Escape hatch: call the adapter.
+    """)
+
+    messages = failed(root)
+    refute named?(messages, "generic-capability")
+    assert named?(messages, "empty-generic")
+    assert named?(messages, "only-generic")
+  end
+
   @tag scenario: "verification/FR-058/S3"
   test "incubating stays out of packages and approved changes are not read", %{tmp_dir: root} do
     draft(root, "incubating-in-product", "platform", "## Consumers\n\none (incubating)\n")

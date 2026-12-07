@@ -161,9 +161,11 @@ no reason to copy code or narrow a change. The home is the first that fits:
 
 A product's web app is no shared home: web code two apps share goes to a package on `plug`.
 
-- A `level: platform` draft's proposal names two consumers, the first by a
-  file that exists, with `Cost:` and `Escape hatch:` lines, or says
-  `one (incubating)` and names no `packages/<name>/lib` path. (unenforced)
+- A `level: platform` draft's proposal names two consumers, or one and a
+  `Generic:` line stating a different product's use, the first by a file
+  that exists, with `Cost:` and `Escape hatch:` lines; or says
+  `one (incubating)` and names no `packages/<name>/lib` path.
+  (`verification/FR-058`)
 - `mix gatehouse.surface [--write]`, a `precommit` step (`Gatehouse.PackageSurface`, the kit half `Ops.KitSurface`): no new
   export or option that nothing outside the package uses, no rules held as
   data, and `Application` env read only in the package's Config module,
@@ -349,7 +351,7 @@ by review until the gate it names lands.
 | 3 A narrow waist | An extension point is a behaviour with a callback ceiling | `extension_points` (unenforced) |
 | 4 Scoped to one tenant | An extension-tier handle takes a tenant scope, not a tenant id | the suites of rule 5 (unenforced) |
 | 5 A contract suite | Each extension-tier behaviour has a conformance kit a product can run | `extension_points` (unenforced) |
-| 6 The second user | A package with one product user is incubating or moves out | `consumer_roots`; `package_budget` report (unenforced) |
+| 6 Generic, not counted | A package holds a mechanism that names no product concept and a different product could use; product policy stays in the product (Principle XIII rule 1) | `verification/FR-058`; `platform/FR-255` |
 | 7 Hyrum's law | Every module declares a tier | `api.snapshot` |
 | 8 Written once | A fact is written once | `duplicates` (unenforced) |
 | 9 Fitness functions | Every rule names its gate | this table |

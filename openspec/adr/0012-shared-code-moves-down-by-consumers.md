@@ -5,7 +5,8 @@
 - **Produced by:** `rule-what-products-share`
 - **Applies to:** `apps/**`, `packages/**`, `sdk/**`, `ops/layers.exs`, every
   product built on the framework
-- **Amended by:** ADR 0013 (decision 1, first use).
+- **Amended by:** ADR 0013 (decision 1, first use); ADR 0016 (decisions
+  1, 2 and 4: a generic part is a capability from its first use).
 - **Amends:** ADR 0010 decision 2. The package both products depend on is
   a capability, a layer between the framework and the products.
 

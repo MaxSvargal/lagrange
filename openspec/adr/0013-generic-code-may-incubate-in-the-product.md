@@ -3,6 +3,9 @@
 - **Status:** proposed
 - **Date:** 2026-11-14
 - **Produced by:** `let-a-product-incubate-a-generic-package`
+- **Amended by:** ADR 0016 (decisions 2 and 3: a part that is clearly
+  generic moves to the platform when it is written; incubation is for
+  unclear shape).
 - **Applies to:** `packages/**`, `ops/layers.exs`, every product that
   keeps a generic mechanism in its own repository
 - **Amends:** ADR 0012 decision 1, "First use: the code stays in the

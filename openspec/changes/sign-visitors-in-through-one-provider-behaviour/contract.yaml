@@ -1,0 +1,45 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: accounts/FR-097/S1
+    test: test/visitor_sign_in/provider_contract_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-097/S2
+    test: test/visitor_sign_in/provider_contract_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-098/S1
+    test: test/visitor_sign_in/mail_link_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-098/S2
+    test: test/visitor_sign_in/mail_link_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-099/S1
+    test: test/visitor_sign_in/google_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-099/S2
+    test: test/visitor_sign_in/google_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-100/S1
+    test: test/visitor_sign_in/telegram_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-101/S1
+    test: test/visitor_sign_in/linking_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-101/S2
+    test: test/visitor_sign_in/linking_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-102/S1
+    test: test/visitor_sign_in/session_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-102/S2
+    test: test/visitor_sign_in/session_test.exs
+    app: visitor_sign_in
+  - id: accounts/FR-102/S3
+    test: test/lagrange/accounts/telegram_sign_in_test.exs
+    app: lagrange_kernel
