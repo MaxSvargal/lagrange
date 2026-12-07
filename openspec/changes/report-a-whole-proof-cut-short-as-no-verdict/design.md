@@ -118,4 +118,4 @@ Read the hang watch's `ended_by` in the `--routed` verdict row so a cut-short ro
 ### Grounding
 
 `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green:78-95`,
-`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:242-260`.
+`packages/gatehouse/lib/gatehouse/heavy_run/queue/runner.ex:162-183`.
