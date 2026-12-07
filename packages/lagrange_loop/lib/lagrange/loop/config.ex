@@ -53,7 +53,7 @@ defmodule Lagrange.Loop.Config do
     `silent_minutes:`, `read_only:` (`coding-loop/FR-450`), `land: [intake:]`,
     where a raise lane goes (`coding-loop/FR-599`, `platform/FR-317`), and
     `land: [auto:]` (`coding-loop/FR-598`), `land: [handoff:]`, true to queue a finished
-    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` (the default) to check a coder turn with the guards and gate its task commit off the slot, its verdict brought to the next turn (`coding-loop/FR-2026`, `coding-loop/FR-2069`), `:sync` to run the full gate in the slot;
+    change from its own worktree and end the run (`coding-loop/FR-155`); `task_gate:`, `:async` (the default) to check a coder turn with the guards and gate its task commit off the slot, its verdict brought to the next turn (`coding-loop/FR-2026`, `coding-loop/FR-2069`), `:sync` to run the full gate in the slot, `:end` to check a turn with the guards and the task's Verify tests and gate no task commit, the finish gate judging the head once (`coding-loop/FR-2145`);
     `heal_diverged:` (`coding-loop/FR-881`);
     `base_changed_answer:`, `false` to leave a parked run whose base changed its
     change waiting (`coding-loop/FR-797`);
@@ -699,10 +699,10 @@ defmodule Lagrange.Loop.Config do
       else: raise(ArgumentError, "loop: [read_only:] is a list of gate names: #{inspect(gates)}")
   end
 
-  defp task_gate!(mode) when mode in [:sync, :async], do: mode
+  defp task_gate!(mode) when mode in [:sync, :async, :end], do: mode
 
   defp task_gate!(mode),
-    do: raise(ArgumentError, "loop: [task_gate: #{inspect(mode)}] is :sync or :async")
+    do: raise(ArgumentError, "loop: [task_gate: #{inspect(mode)}] is :sync, :async or :end")
 
   # `land:` (`coding-loop/FR-598`, `coding-loop/FR-599`).
   defp land!(section) do

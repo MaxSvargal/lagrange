@@ -617,6 +617,7 @@ defmodule Lagrange.Loop.Runner do
       profile: opts[:profile],
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
+      verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
       fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
@@ -3028,7 +3029,7 @@ defmodule Lagrange.Loop.Runner do
     preformat(st, run, task)
     a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
 
-    front? = async_gate?(st)
+    front? = guarded?(st)
 
     check =
       cond do
@@ -3065,6 +3066,12 @@ defmodule Lagrange.Loop.Runner do
   # commit off the slot.
   defp async_gate?(st), do: st.config[:task_gate] == :async and Map.get(st, :mode) != :plan
 
+  # `coding-loop/FR-2145`: `:end` checks a turn with the guards and the task's Verify tests and
+  # gates no task commit; the finish gate judges the head once.
+  defp guarded?(st), do: st.config[:task_gate] in [:async, :end] and Map.get(st, :mode) != :plan
+
+  defp ended?(st), do: st.config[:task_gate] == :end and Map.get(st, :mode) != :plan
+
   defp front_check(st, task, turn) do
     ticked = tick_for_gate(st, task, turn)
 
@@ -3072,9 +3079,25 @@ defmodule Lagrange.Loop.Runner do
       tree = Worktree.snapshot_tree(st.worktree)
 
       st.guard.(st.worktree, gate_opts(st, task.change, task.id))
+      |> verified(st, task)
       |> Map.merge(%{tree: tree, environment: nil})
     after
       untick(ticked)
+    end
+  end
+
+  defp verified(guards, st, task) do
+    if ended?(st) and guards.passed do
+      verify = st.verify.(st.worktree, task, gate_opts(st, task.change, task.id))
+
+      %{
+        guards
+        | passed: verify.passed,
+          findings: guards.findings ++ verify.findings,
+          failing: guards.failing ++ verify.failing
+      }
+    else
+      guards
     end
   end
 
@@ -4102,7 +4125,7 @@ defmodule Lagrange.Loop.Runner do
       close_commit(st.worktree, kind, task,
         note: note["subject"],
         subject: Map.get(st, :subject),
-        env: if(async_gate?(st), do: [{"GATEHOUSE_IN_HOOK", "1"}], else: [])
+        env: if(guarded?(st), do: [{"GATEHOUSE_IN_HOOK", "1"}], else: [])
       )
     end
 
@@ -5547,6 +5570,7 @@ defmodule Lagrange.Loop.Runner do
         check:
           opts |> Keyword.get_lazy(:check, fn -> yielding(config) end) |> Gate.on_host(profile),
         guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
+        verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
         agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
         agent_opts: Keyword.get(opts, :agent_opts, []),
         branches: %{run.change => run.branch},
