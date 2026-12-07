@@ -30,6 +30,20 @@ defmodule Lagrange.Loop.WarmSeedTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-2069/S1"
+  test "a read-only file already in the slot is replaced by the seed's", %{dir: dir} do
+    from = Path.join(dir, "seed/deps/dep_a/.git/objects/pack/p.idx")
+    to = Path.join(dir, "slot/deps/dep_a/.git/objects/pack/p.idx")
+    write!(Path.join(dir, "seed"), "deps/dep_a/.git/objects/pack/p.idx", "seed")
+    write!(Path.join(dir, "slot"), "deps/dep_a/.git/objects/pack/p.idx", "stale")
+    File.chmod!(from, 0o444)
+    File.chmod!(to, 0o444)
+
+    assert Warm.link_file(from, to) == :ok
+    assert File.read!(to) == "seed"
+    assert File.stat!(to).inode == File.stat!(from).inode
+  end
+
   @tag scenario: "coding-loop/FR-446/S1"
   test "two writers of a new key build it once; the key moves with the lock and the toolchain",
        %{dir: dir} do

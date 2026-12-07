@@ -417,8 +417,23 @@ defmodule Lagrange.Loop.Warm do
         File.ln_s!(moved(to_string(target), roots, slot), to)
 
       {:ok, _} ->
-        with {:error, _} <- File.ln(from, to), do: File.cp!(from, to)
+        link_file(from, to)
     end
+  end
+
+  @doc """
+  Hard-links `from` at `to`, else copies it, replacing a file already at
+  `to`: a process still running in a reused slot may have written one there,
+  read only like a git pack (`coding-loop/FR-2069`).
+  """
+  @spec link_file(Path.t(), Path.t()) :: :ok
+  def link_file(from, to) do
+    with {:error, _} <- File.ln(from, to),
+         _ = File.rm(to),
+         {:error, _} <- File.ln(from, to),
+         do: File.cp!(from, to)
+
+    :ok
   end
 
   # Mix's `priv/`, `include/` and `src/` links in `_build/<env>/lib/<app>`.
