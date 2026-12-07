@@ -82,6 +82,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
         :list_contact_messages,
         "define :list_contact_messages, action: :newest_first"
       )
+      |> LagrangeGen.Boundaries.ensure(domain)
     end
 
     defp owner_messages(igniter, dir, web_module) do

@@ -15,6 +15,14 @@ defmodule Lagrange.Product.Dsl do
   @identity %Spark.Dsl.Section{
     name: :identity,
     describe: "Who the product is to the people it serves.",
+    examples: [
+      """
+      identity do
+        name "Shop Floor"
+        currency :usd
+      end
+      """
+    ],
     schema: [
       name: [type: :string, required: true, doc: "The product's name, as a person reads it."],
       theme: [type: :atom, doc: "The theme the product's pages render in."],
@@ -35,6 +43,14 @@ defmodule Lagrange.Product.Dsl do
   @sign_in %Spark.Dsl.Section{
     name: :sign_in,
     describe: "How a person signs in to the product (`accounts/FR-059`).",
+    examples: [
+      """
+      sign_in do
+        methods [:passkey]
+        registration :invitation
+      end
+      """
+    ],
     schema: [
       methods: [
         type: {:list, {:one_of, [:password, :passkey, :magic_link]}},
@@ -64,6 +80,13 @@ defmodule Lagrange.Product.Dsl do
   @engine %Spark.Dsl.Section{
     name: :engine,
     describe: "What the engine runs for the product.",
+    examples: [
+      """
+      engine do
+        pipelines MyApp.Pipelines
+      end
+      """
+    ],
     schema: [
       pipelines: [type: :module, doc: "The registry of the pipelines a run can take."],
       event_sinks: [
@@ -76,6 +99,13 @@ defmodule Lagrange.Product.Dsl do
   @tenancy %Spark.Dsl.Section{
     name: :tenancy,
     describe: "How the product's tenants live.",
+    examples: [
+      """
+      tenancy do
+        participants [MyApp.Tenancy.Archive]
+      end
+      """
+    ],
     schema: [
       participants: [
         type: {:list, :module},
@@ -87,6 +117,13 @@ defmodule Lagrange.Product.Dsl do
   @billing %Spark.Dsl.Section{
     name: :billing,
     describe: "How the product charges.",
+    examples: [
+      """
+      billing do
+        payments LagrangePayments.Providers.Stripe
+      end
+      """
+    ],
     schema: [
       payments: [
         type: :module,
@@ -98,6 +135,13 @@ defmodule Lagrange.Product.Dsl do
   @names %Spark.Dsl.Section{
     name: :names,
     describe: "Departures from the names the app name derives.",
+    examples: [
+      """
+      names do
+        test_database "shop_test"
+      end
+      """
+    ],
     schema: [
       role: [type: :string, doc: "The database role the product connects as."],
       provisioner_role: [
@@ -112,6 +156,7 @@ defmodule Lagrange.Product.Dsl do
   @subject %Spark.Dsl.Entity{
     name: :subject,
     describe: "A notification subject a person can turn on or off.",
+    examples: ["subject :report_failed, sender: MyApp.Senders.ReportFailed, default: [:email]"],
     target: Subject,
     args: [:name],
     schema: [
@@ -134,6 +179,7 @@ defmodule Lagrange.Product.Dsl do
   @channel %Spark.Dsl.Entity{
     name: :channel,
     describe: "A channel notifications leave through.",
+    examples: ["channel :in_app, adapter: Lagrange.Accounts.Notification.InApp"],
     target: Channel,
     args: [:name],
     schema: [
@@ -149,12 +195,21 @@ defmodule Lagrange.Product.Dsl do
   @notifications %Spark.Dsl.Section{
     name: :notifications,
     describe: "The notification subjects, besides the platform's own, and the channels.",
+    examples: [
+      """
+      notifications do
+        subject :report_failed, sender: MyApp.Senders.ReportFailed
+        channel :in_app, adapter: Lagrange.Accounts.Notification.InApp
+      end
+      """
+    ],
     entities: [@subject, @channel]
   }
 
   @kind %Spark.Dsl.Entity{
     name: :kind,
     describe: "A guidance kind.",
+    examples: ["kind :house_style"],
     target: Kind,
     args: [:name],
     schema: [name: [type: :atom, required: true]]
@@ -163,12 +218,20 @@ defmodule Lagrange.Product.Dsl do
   @guidance %Spark.Dsl.Section{
     name: :guidance,
     describe: "The guidance kinds, in the order a person is asked.",
+    examples: [
+      """
+      guidance do
+        kind :house_style
+      end
+      """
+    ],
     entities: [@kind]
   }
 
   @meter %Spark.Dsl.Entity{
     name: :meter,
     describe: "A quantity the product meters.",
+    examples: ["meter :requests, unit: :request"],
     target: Meter,
     args: [:name],
     schema: [
@@ -180,12 +243,21 @@ defmodule Lagrange.Product.Dsl do
   @meters %Spark.Dsl.Section{
     name: :meters,
     describe: "The meters, in the order they are reported.",
+    examples: [
+      """
+      meters do
+        meter :input_tokens, unit: :token
+        meter :requests, unit: :request
+      end
+      """
+    ],
     entities: [@meter]
   }
 
   @source %Spark.Dsl.Entity{
     name: :source,
     describe: "An inbound webhook source.",
+    examples: ["source :telegram, verifier: MyApp.Inbound.Telegram"],
     target: Source,
     args: [:name],
     schema: [
@@ -197,12 +269,20 @@ defmodule Lagrange.Product.Dsl do
   @inbound %Spark.Dsl.Section{
     name: :inbound,
     describe: "The inbound webhook sources.",
+    examples: [
+      """
+      inbound do
+        source :telegram, verifier: MyApp.Inbound.Telegram
+      end
+      """
+    ],
     entities: [@source]
   }
 
   @direction %Spark.Dsl.Entity{
     name: :direction,
     describe: "A kind of outside message besides the platform's `:sms` and `:mail`.",
+    examples: ["direction :pager, adapter: MyApp.Integrations.Pager"],
     target: Direction,
     args: [:name],
     schema: [
@@ -224,6 +304,7 @@ defmodule Lagrange.Product.Dsl do
   @provider %Spark.Dsl.Entity{
     name: :provider,
     describe: "An outside provider an organization may connect to.",
+    examples: ["provider :acme_sms, direction: :sms, adapter: MyApp.Integrations.AcmeSms"],
     target: Provider,
     args: [:name],
     schema: [
@@ -246,12 +327,20 @@ defmodule Lagrange.Product.Dsl do
     name: :integrations,
     describe:
       "The outside providers organizations connect to, and the product's own directions (`platform/FR-295`).",
+    examples: [
+      """
+      integrations do
+        provider :acme_sms, direction: :sms, adapter: MyApp.Integrations.AcmeSms
+      end
+      """
+    ],
     entities: [@direction, @provider]
   }
 
   @capability %Spark.Dsl.Entity{
     name: :capability,
     describe: "A capability the product owns, as `:app_hosting`.",
+    examples: ["capability :app_hosting"],
     target: Capability,
     args: [:name],
     schema: [name: [type: :atom, required: true]]
@@ -260,12 +349,20 @@ defmodule Lagrange.Product.Dsl do
   @capabilities %Spark.Dsl.Section{
     name: :capabilities,
     describe: "The capabilities whose processes, queues and routes the release holds.",
+    examples: [
+      """
+      capabilities do
+        capability :app_hosting
+      end
+      """
+    ],
     entities: [@capability]
   }
 
   @extension %Spark.Dsl.Entity{
     name: :extension,
     describe: "A `Lagrange.Extension` the release runs.",
+    examples: ["extension MyApp.Extension"],
     target: Extension,
     args: [:module],
     schema: [
@@ -282,6 +379,13 @@ defmodule Lagrange.Product.Dsl do
     name: :extensions,
     describe:
       "The extensions the release runs, in start order. Without the section, the platform's default set; an empty one runs the kernel only.",
+    examples: [
+      """
+      extensions do
+        extension MyApp.Extension
+      end
+      """
+    ],
     schema: [
       leaves_out: [
         type: {:list, :atom},
@@ -296,6 +400,7 @@ defmodule Lagrange.Product.Dsl do
   @departure %Spark.Dsl.Entity{
     name: :departure,
     describe: "A departure from the standard shape, and why it stays.",
+    examples: ["departure :repo, \"Pool sized by the host\""],
     target: Departure,
     args: [:subject, :reason],
     schema: [
@@ -313,12 +418,20 @@ defmodule Lagrange.Product.Dsl do
     name: :departures,
     describe:
       "The places the product departs from the standard shape on purpose; `Lagrange.Product.Wiring.findings/1` does not report them.",
+    examples: [
+      """
+      departures do
+        departure :repo, "Pool sized by the host"
+      end
+      """
+    ],
     entities: [@departure]
   }
 
   @locale %Spark.Dsl.Entity{
     name: :locale,
     describe: "A language the product is read in, besides English.",
+    examples: ["locale :zh, name: \"中文\", english: \"Chinese\""],
     target: Locale,
     args: [:code],
     schema: [
@@ -331,6 +444,13 @@ defmodule Lagrange.Product.Dsl do
   @locales %Spark.Dsl.Section{
     name: :locales,
     describe: "The languages besides English, in the order the picker lists them.",
+    examples: [
+      """
+      locales do
+        locale :zh, name: "中文", english: "Chinese"
+      end
+      """
+    ],
     entities: [@locale]
   }
 

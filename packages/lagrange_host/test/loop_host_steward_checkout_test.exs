@@ -1,4 +1,4 @@
-# protects: deployment/FR-441 an enabled steward whose checkout cannot be made or fetched fails the converge naming the checkout, the mirror and the branch, and its period reaches the host profile of the one account whose database it writes
+# protects: deployment/FR-441 an enabled steward whose checkout cannot be made or fetched fails the converge naming the checkout, the mirror and the branch, and its period reaches the host profile of the one account whose database it writes; deployment/FR-2207 the clone reads the mirror over the pack protocol, past a push quarantine it cannot open
 # guards: loop_host tasks/steward_checkout.yml templates/host_profile.exs.j2
 defmodule LagrangeHost.LoopHostStewardCheckoutTest do
   use ExUnit.Case, async: true
@@ -119,6 +119,61 @@ exit 0
     {out, status} = converge(dir, true)
     assert status != 0, out
     assert out =~ "the fetch from the mirror failed", out
+  end
+
+  @tag :local_play
+  @tag scenario: "deployment/FR-2207/S1"
+  test "a mirror holding another account's push quarantine is still cloned", %{tmp_dir: dir} do
+    seed_mirror(dir)
+    quarantine = Path.join(mirror(dir), "objects/tmp_objdir-incoming-stale")
+    File.mkdir_p!(quarantine)
+    File.chmod!(quarantine, 0o000)
+
+    try do
+      {out, status} = converge(dir, true)
+
+      assert status == 0, out
+      assert git(~w(symbolic-ref --short HEAD), cd: checkout(dir)) == "main", out
+      assert File.exists?(Path.join(checkout(dir), "mix.lock"))
+    after
+      File.chmod!(quarantine, 0o700)
+    end
+  end
+
+  # The flags of each clone task, run here without a play: a host the role converged refuses local plays.
+  @tag scenario: "deployment/FR-2207/S1"
+  test "each steward clone task's flags clone past a quarantine a local clone cannot open",
+       %{tmp_dir: dir} do
+    seed_mirror(dir)
+    quarantine = Path.join(mirror(dir), "objects/tmp_objdir-incoming-stale")
+    File.mkdir_p!(quarantine)
+    File.chmod!(quarantine, 0o000)
+
+    clones =
+      Path.join(@loop_host, "tasks/steward_checkout.yml")
+      |> YamlElixir.read_from_file!()
+      |> Enum.filter(&String.contains?(&1["name"], "cloned from"))
+
+    assert length(clones) == 2
+
+    try do
+      {_out, status} =
+        System.cmd("git", ~w(clone -q #{mirror(dir)} #{dir}/plain), stderr_to_stdout: true)
+
+      assert status != 0
+
+      for {task, i} <- Enum.with_index(clones) do
+        argv = task["ansible.builtin.command"]["argv"]
+        flags = Regex.scan(~r/'(--[a-z-]+)'/, argv) |> Enum.map(&List.last/1)
+        assert "--no-local" in flags, task["name"]
+
+        dest = Path.join(dir, "clone-#{i}")
+        git(["clone" | flags] ++ ["main", mirror(dir), dest])
+        assert File.exists?(Path.join(dest, "mix.lock"))
+      end
+    after
+      File.chmod!(quarantine, 0o700)
+    end
   end
 
   @tag scenario: "deployment/FR-441/S3"

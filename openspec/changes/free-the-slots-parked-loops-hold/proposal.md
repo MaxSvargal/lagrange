@@ -36,6 +36,24 @@ MEASURED 2026-11-19 on dev1 (16 cores, 32 GB; slot owner files under
   to 10 slots by hand and restarted the units. After that, 6 loops took
   slots within 4 minutes.
 
+Read by lane loopanalysis-1202 on 2026-12-02 from `lagrange_loop_dev1`
+(`events`, `items`) and the watch journals, last 7 days, pool of 12
+slots. Not a timed measurement:
+
+- The Lagrange watch tick on base 195ca936 refused 118 startable
+  changes with "no free slot ... 0 held by parked loops, 12 by running
+  loops": the parked clause holds, but a running loop whose run only
+  waits or spins still holds its slot. Two RESHER loops (runs c4acb518
+  and 7436d21f) held slots from 2026-12-01 15:13Z to 2026-12-02 05:55Z
+  while their runs answered the same base conflict about 490 times each
+  with empty turns.
+- `mix lagrange.loop status`: 69 answers wait for a delivery slot.
+  93 `answer_slot_timeout` events on 31 runs from 2026-12-01 to
+  2026-12-02 ("answer: no free slot ... in 30 minutes",
+  `packages/lagrange_loop/lib/lagrange/loop/runner.ex:4516`).
+- Asks classed merge or slot: Lagrange 48 asks on 38 runs held 2085
+  run-hours, 29 still open; RESHER 11 runs held 177 run-hours.
+
 ## What Changes
 
 - **A slot wait says who holds the pool and ends at a deadline**

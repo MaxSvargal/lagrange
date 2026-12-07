@@ -292,11 +292,7 @@ defmodule Lagrange.Loop.Waste do
       dir = Path.join(drafts, name)
       line = evidence(g, week)
 
-      if File.dir?(dir) do
-        File.write!(Path.join(dir, "design.md"), line, [:append])
-      else
-        seed!(dir, g, line, now)
-      end
+      open_or_extend(dir, line, now, why(g), "the agent-waste pass (`coding-loop/FR-1669`)")
 
       Ash.create!(
         Event,
@@ -319,7 +315,9 @@ defmodule Lagrange.Loop.Waste do
     end
   end
 
-  defp iso_week(now) do
+  @doc "The ISO week of `now`, as `2026-W48`."
+  @spec iso_week(DateTime.t()) :: String.t()
+  def iso_week(now) do
     {year, week} = now |> DateTime.to_date() |> Date.to_erl() |> :calendar.iso_week_number()
     "#{year}-W#{String.pad_leading(Integer.to_string(week), 2, "0")}"
   end
@@ -331,7 +329,28 @@ defmodule Lagrange.Loop.Waste do
       "(the loop store's `waste` events, `mix lagrange.loop metrics --waste`); most in #{sessions}.\n"
   end
 
-  defp seed!(dir, g, line, now) do
+  @doc """
+  Extends the Evidence of the draft change at `dir` with `line`, or opens it
+  from `why` (its proposal's Why) and `by` (what opened it, named in its
+  design), as a draft with one analysis task.
+  """
+  @spec open_or_extend(Path.t(), String.t(), DateTime.t(), String.t(), String.t()) :: :ok
+  def open_or_extend(dir, line, now, why, by) do
+    if File.dir?(dir),
+      do: File.write!(Path.join(dir, "design.md"), line, [:append]),
+      else: seed!(dir, why, by, line, now)
+  end
+
+  defp why(g) do
+    """
+    The nightly waste pass found that coder sessions printed #{g.this} bytes of
+    `#{g.class}` output per session this week, #{g.previous} the week before
+    (design Evidence). Output a session reads back is context every later
+    round pays for.
+    """
+  end
+
+  defp seed!(dir, why, by, line, now) do
     File.mkdir_p!(dir)
 
     File.write!(Path.join(dir, ".openspec.yaml"), """
@@ -349,11 +368,7 @@ defmodule Lagrange.Loop.Waste do
     File.write!(Path.join(dir, "proposal.md"), """
     ## Why
 
-    The nightly waste pass found that coder sessions printed #{g.this} bytes of
-    `#{g.class}` output per session this week, #{g.previous} the week before
-    (design Evidence). Output a session reads back is context every later
-    round pays for.
-
+    #{why}
     ## What Changes
 
     - To be written once the cause is read from the sessions in design
@@ -363,8 +378,7 @@ defmodule Lagrange.Loop.Waste do
     File.write!(Path.join(dir, "design.md"), """
     ## Context
 
-    Opened by the agent-waste pass (`coding-loop/FR-1669`); each week the class
-    grows again it adds one line below.
+    Opened by #{by}; each week the evidence repeats it adds one line below.
 
     ## Evidence
 

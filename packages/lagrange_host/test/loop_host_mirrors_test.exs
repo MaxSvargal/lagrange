@@ -1,5 +1,6 @@
 # protects: a loop host keeps one group-shared bare mirror per repository, trusts each by its exact path, converges an existing mirror without touching its refs, warns about an empty one, fills an empty seeded one from the workstation's checkout, and forwards every push of a row with `forward:` in the background (deployment/FR-250/S1, S3, deployment/FR-303/S1 to S3, deployment/FR-436/S1)
 # protects: deployment/FR-443 the forward holds main while the mirror's green names another commit
+# protects: deployment/FR-2021 the forward log holds one line per forward and the changed or refused refs, bounded at 10 MB and one old copy
 defmodule LagrangeHost.LoopHostMirrorsTest do
   use ExUnit.Case, async: true
 
@@ -344,6 +345,99 @@ defmodule LagrangeHost.LoopHostMirrorsTest do
       assert heads(target)["refs/heads/main"] == g, out
       assert heads(target)["refs/heads/green"] == g
       assert heads(mirror)["refs/heads/main"] == child
+    end
+  end
+
+  defp records(log) do
+    log
+    |> String.split("\n", trim: true)
+    |> Enum.chunk_while(
+      [],
+      fn line, acc ->
+        if line =~ ~r/^\S+Z forward to / and acc != [],
+          do: {:cont, Enum.reverse(acc), [line]},
+          else: {:cont, [line | acc]}
+      end,
+      &{:cont, Enum.reverse(&1), []}
+    )
+  end
+
+  describe "deployment/FR-2021/S1" do
+    @describetag scenario: "deployment/FR-2021/S1"
+
+    test "a forward logs one summary line and the refs it changed, and an up-to-date ref leaves no line",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      {_, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+      wait = [env: [{"LAGRANGE_FORWARD_WAIT", "1"}], cd: work]
+
+      git(~w(push #{mirror} develop:main develop:green), wait)
+      git(~w(push #{mirror} develop:topic), wait)
+
+      assert [first, second] = records(forward_log(mirror))
+      assert hd(first) =~ ~r/^\S+Z forward to #{target} pushed=2 rejected=0 exit=0$/
+      assert hd(second) =~ ~r/^\S+Z forward to #{target} pushed=1 rejected=0 exit=0$/
+      assert [_, topic] = second
+      assert topic =~ ~r/^\*\trefs\/heads\/topic:refs\/heads\/topic\t/
+    end
+  end
+
+  describe "deployment/FR-2021/S2" do
+    @describetag scenario: "deployment/FR-2021/S2"
+
+    test "a rejected ref leaves its line and the count", %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      refuse = Path.join(target, "hooks/update")
+
+      File.write!(refuse, """
+      #!/bin/sh
+      [ "$1" != refs/heads/main ]
+      """)
+
+      File.chmod!(refuse, 0o755)
+      {_, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      work = seed_work(dir)
+
+      git(~w(push #{mirror} develop:main develop:topic),
+        env: [{"LAGRANGE_FORWARD_WAIT", "1"}],
+        cd: work
+      )
+
+      assert [[summary | lines]] = records(forward_log(mirror))
+      assert summary =~ ~r/ pushed=1 rejected=1 exit=1$/
+      assert Enum.any?(lines, &(&1 =~ ~r/^!\trefs\/heads\/main:refs\/heads\/main\t/))
+      assert Enum.any?(lines, &(&1 =~ ~r/^\*\trefs\/heads\/topic:/))
+      assert heads(target) |> Map.keys() == ~w(refs/heads/topic)
+    end
+  end
+
+  describe "deployment/FR-2021/S3" do
+    @describetag scenario: "deployment/FR-2021/S3"
+
+    test "a log past 10 MB keeps its newest 10 MB as the one old copy and starts again",
+         %{tmp_dir: dir} do
+      target = Path.join(dir, "github/demo.git")
+      git(~w(init --bare --initial-branch=main #{target}))
+      {_, 0} = converge(dir, [forward_row(dir, target)])
+      mirror = Path.join(dir, "srv/git/demo.git")
+      log = Path.join(mirror, "forward.log")
+      File.write!(Path.join(mirror, "forward.log.1"), "older copy\n")
+      File.write!(log, ["oldest\n", String.duplicate("x", 10 * 1024 * 1024), "newest\n"])
+      work = seed_work(dir)
+
+      git(~w(push #{mirror} develop:main), env: [{"LAGRANGE_FORWARD_WAIT", "1"}], cd: work)
+
+      old = File.read!(Path.join(mirror, "forward.log.1"))
+      assert byte_size(old) == 10 * 1024 * 1024
+      assert String.ends_with?(old, "newest\n")
+      refute old =~ "older copy"
+      assert [[summary, _main]] = records(File.read!(log))
+      assert summary =~ " pushed=1 rejected=0 exit=0"
     end
   end
 end

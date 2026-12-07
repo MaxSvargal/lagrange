@@ -13,6 +13,9 @@
   Caught-by: `packages/gatehouse/test/gatehouse/githooks_commit_gate_route_test.exs` (`testing/FR-1609/S1`).
   Fault-injection: `packages/gatehouse/lib/gatehouse/commit_gate.ex` -- `GATEHOUSE_LOCAL_ONLY` is ignored; S2 finds the seat asked.
   Caught-by: `packages/gatehouse/test/gatehouse/githooks_commit_gate_route_test.exs` (`testing/FR-1609/S2`).
+- [x] 2.2 Hotfix (lane slotacct-1202, RESHER loop tasks parked on 2026-12-01 as "the gate failed and named no step, a harness fault": the hook's gate ran on a seat through `lagrange-mix`, the green verdict stayed in the seat's clone and the hook exited 75). Test first: `testing/FR-1609/S3` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a seat `mix` that records a row, red on the base. Then `lagrange-mix-seat` writes the rows the command added to `OUT_DIR/verdicts.jsonl` and `lagrange-mix` appends them to the record of the checkout. Verify `cd packages/lagrange_host && mix test test/loop_host_mix_test.exs` green (13 tests). {tokens: 20000}
+  Fault-injection: `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix-seat` -- send the whole seat record (`tail -n +1`) instead of the rows the command added; the seat's older red row arrives.
+  Caught-by: `packages/lagrange_host/test/loop_host_mix_test.exs` (`testing/FR-1609/S3`).
 
 ## 3. Gates
 

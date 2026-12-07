@@ -8,7 +8,10 @@ defmodule Lagrange.Loop.Commands do
   @moduledoc tier: :internal
 
   @types [
+    auto: :boolean,
     force: :boolean,
+    started: :string,
+    drafted: :string,
     base: :string,
     from: :string,
     loop: :string,
@@ -59,6 +62,8 @@ defmodule Lagrange.Loop.Commands do
     default: :boolean,
     for: :string,
     wait: :integer,
+    client: :string,
+    from_start: :boolean,
     no_wait: :boolean,
     timeout: :integer,
     to: :string,
@@ -68,7 +73,9 @@ defmodule Lagrange.Loop.Commands do
     branch: :string,
     units: :string,
     waste: :boolean,
+    tokens: :boolean,
     gate_time: :boolean,
+    autonomy: :boolean,
     scan: :string,
     accounts: :string,
     drafts: :string,
@@ -76,6 +83,7 @@ defmodule Lagrange.Loop.Commands do
     disk_floor: :integer,
     canary: :string,
     slo: :boolean,
+    agent_share: :boolean,
     heartbeat: :string,
     roots: :string,
     quiet_hours: :integer,
@@ -86,7 +94,32 @@ defmodule Lagrange.Loop.Commands do
     remote: :string,
     copy: :string,
     mirrors: :string,
-    week: :boolean
+    week: :boolean,
+    due: :string,
+    starts: :string,
+    lane: :string,
+    bridge: :string,
+    all: :boolean,
+    owner: :string,
+    done: :string,
+    again: :string,
+    operator: :string,
+    file: :string,
+    tool: :string,
+    question: :keep,
+    block: :string,
+    decision: :string,
+    evidence: :string,
+    metric: :string,
+    predict: :string,
+    act: :string,
+    read: :string,
+    open: :boolean,
+    here: :boolean,
+    source: :string,
+    seconds: :integer,
+    trigger: :string,
+    did: :string
   ]
 
   @rows [
@@ -129,6 +162,13 @@ defmodule Lagrange.Loop.Commands do
       usage: [
         {"status [--json]",
          "this repository's runs, holds, inbox, figures, host profile and orchestrator presence"}
+      ]
+    },
+    %{
+      name: "forecast",
+      takes: [:json],
+      usage: [
+        {"forecast [--json]", "the kept forecast: each change's start, end, late end and reason"}
       ]
     },
     %{
@@ -193,10 +233,14 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note],
+      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
-         "runs a plan run of CHANGE now"}
+         "runs a plan run of CHANGE now"},
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+         "a plan item: what must start by when; the watch raises it when missed"},
+        {"plan done ID", "closes a plan item"},
+        {"plan list [--all]", "the open plan items with their state"}
       ]
     },
     %{
@@ -233,9 +277,9 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "inbox",
-      takes: [:for, :wait],
+      takes: [:for, :wait, :client, :from_start],
       usage: [
-        {"inbox [--for person|orchestrator] [--wait N]",
+        {"inbox [--for person|orchestrator] [--wait N [--client NAME] [--from-start]]",
          "what waits on a decision, and on whom; --wait blocks until a new item opens for one addressee"}
       ]
     },
@@ -249,10 +293,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :heartbeat, :mirrors],
+      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :agent_share, :heartbeat, :mirrors],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
-         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955)"}
       ]
     },
     %{
@@ -265,8 +309,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "vitals",
-      takes: [:week],
+      takes: [:week, :started, :drafted],
       usage: [
+        {"vitals acted KEY [--started A,B] [--drafted C,D]",
+         "records that the orchestrator acted on the vitals entry KEY: the changes it started and the drafts it wrote"},
         {"vitals --week",
          "the week's host and loop idle shares, MTTD, MTTR, the share healed without a person, tasks per day, hand acts and each clause of the lane-retirement condition"}
       ]
@@ -288,7 +334,9 @@ defmodule Lagrange.Loop.Commands do
         :by_change,
         :policy,
         :waste,
+        :tokens,
         :gate_time,
+        :autonomy,
         :scan,
         :accounts,
         :drafts
@@ -302,6 +350,10 @@ defmodule Lagrange.Loop.Commands do
          "turns, tools/msg, wait, refused waits and polls per change"},
         {"metrics --waste [--days N] [--scan DIR [--accounts A,B] [--drafts DIR]] [--json]",
          "the 10 coder sessions that cost most; --scan first records the transcripts under DIR of the last day"},
+        {"metrics --tokens [--days N] [--json]",
+         "calls and tokens per day, account, role and model, cache-read share, context per call, tokens per closed task and landed commit, each account's limit windows with the learned run-out forecast and its error, cache affinity, prefix breaks and the heaviest turns"},
+        {"metrics --autonomy [--days N] [--json]",
+         "hand acts, stalled run hours, the share closed by the loop and recovery minutes against their targets"},
         {"metrics --gate-time [--days N] [--json]",
          "gate hours per day by class and cause, repeat hours, and the failing tests seen in the most changes"}
       ]
@@ -361,6 +413,30 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "push",
+      takes: [:question, :block],
+      usage: [
+        {"push [--question TEXT]... [--block TEXT]",
+         "the orchestrator's one push: its questions or block batched with every open person item; with neither it sends nothing and records push_skipped"}
+      ]
+    },
+    %{
+      name: "digest",
+      takes: [:json],
+      usage: [
+        {"digest [--json]",
+         "one read for the person: the check-in with its cursor left in place, the last vitals entry, the open plan items, the approved queue, the claimed changes and the estimates to a green base and to staging"}
+      ]
+    },
+    %{
+      name: "checkin",
+      takes: [:since, :json, :mirrors],
+      usage: [
+        {"checkin [--since TIME] [--json] [--mirrors DIR:DIR]",
+         "one read-only check-in: load, loops ended since the last one, slot and seat holders, green against main, stalled runs"}
+      ]
+    },
+    %{
       name: "limits",
       takes: [:by, :turns, :rev],
       usage: [
@@ -393,11 +469,13 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "claim",
-      takes: [:branch],
+      takes: [:branch, :auto],
       usage: [
         {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
         {"claim --branch NAME CHANGE",
-         "keeps the loop off CHANGE for branch NAME, from any checkout"}
+         "keeps the loop off CHANGE for branch NAME, from any checkout"},
+        {"claim --auto --branch NAME CHANGE",
+         "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
     },
     %{
@@ -424,9 +502,77 @@ defmodule Lagrange.Loop.Commands do
         {"rehearse CHANGE... [--model NAME] [--agent-cli PATH]",
          "one real turn on a scratch repo, as each CHANGE's rehearsal.txt"},
         {"rehearse --stale [--model NAME] [--agent-cli PATH]",
-         "one turn for every change the loop.rehearsal step would reject, else every open change whose rehearsal names another lib tree"},
+         "one turn for every open change whose rehearsal names another lib tree"},
         {"rehearse CHANGE... --on HOST",
          "the same on the loop host HOST names; the record returns as a lane commit"}
+      ]
+    },
+    %{
+      name: "strategy",
+      takes: [:operator, :file, :tool],
+      usage: [
+        {"strategy set --file PATH [--operator NAME] [--tool NAME]",
+         "writes the operator's next strategy revision: goals with metric, target and date, the priority of products and streams, the bets and the figures it read; a priority that differs from another operator's on one product opens strategy_conflict:PRODUCT for the person"},
+        {"strategy show [--operator NAME]", "the newest strategy revision of each operator"}
+      ]
+    },
+    %{
+      name: "directive",
+      takes: [:owner, :done, :again],
+      usage: [
+        {"directive add KEY TEXT --owner CHANGE --done TEXT",
+         "records a steering instruction of the person with its owner change and done criterion; a repeat of an open one raises its count and opens the item directive:KEY"},
+        {"directive add --again KEY", "counts one more arrival of the open directive KEY"},
+        {"directive done KEY", "closes the directive KEY"},
+        {"directive list", "the directives and their states"}
+      ]
+    },
+    %{
+      name: "direction",
+      takes: [
+        :to,
+        :decision,
+        :reason,
+        :done,
+        :evidence,
+        :metric,
+        :predict,
+        :source,
+        :act,
+        :tool,
+        :operator,
+        :read,
+        :open,
+        :policy
+      ],
+      usage: [
+        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--source SOURCE] [--act VERB] [--tool NAME] [--operator NAME] [--policy PATH]",
+         "opens a direction to the orchestrator: a decision with its reason, done criterion, the evidence to return and the metric it moves"},
+        {"direction close ID --evidence TEXT --read REFS",
+         "closes a direction with the evidence and the records read, recording direction_closed"},
+        {"direction refuse ID --reason TEXT", "refuses a direction, recording direction_closed"},
+        {"direction revert ID [--operator NAME]", "records the operator's revert of a direction"},
+        {"direction list [--open] [--operator NAME]", "the directions and their states"}
+      ]
+    },
+    %{
+      name: "fleet",
+      takes: [:operator, :here, :json],
+      usage: [
+        {"fleet [--operator NAME] [--here] [--json]",
+         "one row per product of the operator on each loop host of the fleet file: digest, forecast, alerts, drift, waste, weekly figures and open decisions; a host that does not answer gives a row per product naming it; --here builds this checkout's row"}
+      ]
+    },
+    %{
+      name: "strategist",
+      takes: [:operator, :seconds, :trigger, :read, :did],
+      usage: [
+        {"strategist wait [--operator NAME] [--seconds N]",
+         "polls fleet every 60 s until a trigger newer than the operator's last pass shows (a red base, a host_idle, drift:, directive: or alert item, a product with no ledger entry for a window) or the time passes, and prints the triggers"},
+        {"strategist record [--operator NAME] --trigger T --read REFS [--did REFS]",
+         "writes the pass's strategy_pass entry: its trigger, the records it read and the acts it took; refused with no trigger or no --read"},
+        {"strategist coach [--operator NAME]",
+         "sends each orchestrator holding a cause open in two or more of the operator's products one direction naming the owner, the product whose item opened first; once per cause and product"}
       ]
     },
     %{

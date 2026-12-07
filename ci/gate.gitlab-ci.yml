@@ -38,3 +38,20 @@
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - when: on_success
+
+# The flake ledger a gate reads and appends to (`testing/FR-915`): kept
+# between pipelines in the cache, best effort. A lost or raced file only
+# means fewer rows, and the budget fails open.
+.lagrange_flakes:
+  cache:
+    - !reference [.lagrange_toolchain, cache]
+    - key: gatehouse-flakes
+      paths: [gatehouse-flakes.tsv]
+      policy: pull-push
+      when: always
+  before_script:
+    - !reference [.lagrange_toolchain, before_script]
+    - mkdir -p "$(git rev-parse --git-common-dir)/gatehouse" && cp gatehouse-flakes.tsv "$(git rev-parse --git-common-dir)/gatehouse/flakes.tsv" || true
+  after_script:
+    - !reference [.lagrange_catches, after_script]
+    - cp "$(git rev-parse --git-common-dir)/gatehouse/flakes.tsv" gatehouse-flakes.tsv || true

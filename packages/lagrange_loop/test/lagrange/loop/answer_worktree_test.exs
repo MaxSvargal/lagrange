@@ -8,7 +8,11 @@ defmodule Lagrange.Loop.AnswerWorktreeTest do
 
   defp parked!(dir) do
     test = self()
-    root = repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])}})
+
+    root =
+      repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])}},
+        gate_default: true
+      )
 
     seen = fn req ->
       send(
@@ -97,5 +101,35 @@ defmodule Lagrange.Loop.AnswerWorktreeTest do
     assert git!(wt, ["branch", "--show-current"]) == run.branch
     assert git!(root, ["merge-base", "--is-ancestor", base, run.branch]) == ""
     assert %{"source" => "base", "from" => "main"} = restored(loop)
+  end
+
+  @tag scenario: "coding-loop/FR-375/S1"
+  test "what an earlier delivery left in the worktree is kept under a ref and the answer reaches its run",
+       %{dir: dir} do
+    {root, loop, script, run, wt, tip} = parked!(dir)
+    git!(root, ["worktree", "prune"])
+    git!(root, ["worktree", "add", "-q", wt, run.branch])
+    write!(wt, "lib/b.ex", "left by an earlier delivery")
+
+    Ash.create!(
+      Lagrange.Loop.Store.Event,
+      %{
+        loop_id: loop.id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "answered",
+        data: %{"task" => run.task, "answer" => "an earlier delivery"}
+      },
+      action: :record
+    )
+
+    assert {:ok, :converged} = answer(root, run, script)
+
+    assert_received {:turn, _prompt, ^wt, {:ok, "wip"}, ^tip, _}
+    assert [settled] = events(loop, "worktree_settled")
+    ref = settled.data["ref"]
+    assert git!(root, ["show", ref <> ":lib/b.ex"]) == "left by an earlier delivery"
   end
 end

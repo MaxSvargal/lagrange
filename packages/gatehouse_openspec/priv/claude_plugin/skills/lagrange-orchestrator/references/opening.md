@@ -75,4 +75,4 @@ one line saying so.
    no other, not even as "also waiting": "show the full picture" lists the rest.
 3. **Decide**: the numbered question batch written out in full (SKILL.md,
    "Asking the operator"), never "question 1 above". It is the last part
-   of the message; nothing follows it.
+   of the message; nothing follows it. (advisory: the opening message is reply text)

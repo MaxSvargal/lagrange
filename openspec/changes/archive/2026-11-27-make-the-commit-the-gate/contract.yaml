@@ -65,19 +65,19 @@ scenarios:
     test: test/claude_plugin/background_gate_test.exs
     app: gatehouse_openspec
   - id: testing/FR-1344/S1
-    test: test/gatehouse/githooks_commit_gate_test.exs
+    test: test/gatehouse/githooks_commit_gate_record_test.exs
     app: gatehouse
   - id: testing/FR-1344/S2
-    test: test/gatehouse/githooks_commit_gate_test.exs
+    test: test/gatehouse/githooks_commit_gate_record_test.exs
     app: gatehouse
   - id: testing/FR-1344/S3
-    test: test/gatehouse/githooks_commit_gate_test.exs
+    test: test/gatehouse/githooks_commit_gate_standing_test.exs
     app: gatehouse
   - id: testing/FR-1344/S4
-    test: test/gatehouse/githooks_commit_gate_test.exs
+    test: test/gatehouse/githooks_commit_gate_shadow_test.exs
     app: gatehouse
   - id: testing/FR-1344/S5
-    test: test/gatehouse/githooks_commit_gate_test.exs
+    test: test/gatehouse/githooks_commit_gate_shadow_test.exs
     app: gatehouse
   - id: coding-loop/FR-521/S1
     test: test/task_commit_test.exs

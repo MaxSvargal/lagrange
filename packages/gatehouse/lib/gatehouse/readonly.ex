@@ -5,17 +5,17 @@ defmodule Gatehouse.Readonly do
   base hold it, so a diff that empties the setting still meets it. A diff against the base
   (`Gatehouse.Base`) that adds, changes or deletes a matching file is a
   finding naming the path, the glob and the base. An agent's finding blocks;
-  anyone else's is reported (`Gatehouse.Actor`). A ceiling file whose every
-  change in the range is a person's raise commit passes
-  (`Gatehouse.Ceilings.raised_by_person?/3`, `verification/FR-1277`), and
-  so does a draft's `contract.yaml` (`draft_contract?/3`,
-  `verification/FR-1342`), and so does an `append_only:` path changed in
-  place (`coding-loop/FR-712`). With no `readonly:` the step finds nothing, and
-  on the base it ends `skipped`.
+  anyone else's is reported (`Gatehouse.Actor`). A path whose every change
+  in the range is a person commit passes whoever runs the step
+  (`Gatehouse.Ceilings.by_person/3`, `verification/FR-9121`), a ceiling a
+  person raised among them (`verification/FR-1277`), and so does a draft's
+  `contract.yaml` (`draft_contract?/3`, `verification/FR-1342`). With no
+  `readonly:` the step finds nothing, and on the base it ends `skipped`. An
+  `append_only:` path changed in place passes too (`coding-loop/FR-712`).
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Actor, Base, Config}
+  alias Gatehouse.{Actor, Base, Ceilings, Config}
 
   @doc """
   The `:readonly` step's outcome over `root`. `actor:`, `base:` and `globs:`
@@ -49,12 +49,18 @@ defmodule Gatehouse.Readonly do
   defp check(root, base, globs, opts) do
     with nil <- Base.skip(root, base),
          {:ok, changes} <- Base.changes(root, base) do
-      findings =
+      held =
         for {kind, path} <- changes,
             glob = Enum.find(globs, &Gatehouse.Glob.match?(&1, path)),
-            not raised_by_person?(root, base, kind, path),
             not draft_contract?(root, base, path),
             not appended?(root, kind, path),
+            do: {kind, path, glob}
+
+      persons = MapSet.new(Ceilings.by_person(root, base, for({_, path, _} <- held, do: path)))
+
+      findings =
+        for {kind, path, glob} <- held,
+            not MapSet.member?(persons, path),
             do: "#{path}: #{kind} against #{base}, and `readonly:` holds #{inspect(glob)}"
 
       Actor.outcome("readonly", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
@@ -70,13 +76,6 @@ defmodule Gatehouse.Readonly do
     do: path in List.wrap(Config.get(:append_only, [], root))
 
   defp appended?(_root, _kind, _path), do: false
-
-  # A ceiling file a person raised with `mix gatehouse.ceiling.raise`, and
-  # nothing else, passes (`verification/FR-1277`).
-  defp raised_by_person?(root, base, :modified, path),
-    do: Gatehouse.Ceilings.raised_by_person?(root, base, path)
-
-  defp raised_by_person?(_root, _base, _kind, _path), do: false
 
   @contract ~r{\A((?:.*/)?changes/(?!archive/)[^/]+/)contract\.yaml\z}
   @status ~r/^status:[ \t]*["']?([A-Za-z-]+)["']?[ \t]*(?:#.*)?$/m

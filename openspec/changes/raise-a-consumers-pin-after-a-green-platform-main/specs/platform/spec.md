@@ -4,9 +4,12 @@
 
 `mix lagrange.loop raise DEP [--to SHA]`, run in a consumer's checkout,
 SHALL raise the consumer's pin of the git dependency DEP to SHA, by
-default the dependency's target: the commit of `green` on the mirror the
-pin's URL resolves to on that machine, or of `main` when that mirror has
-no `green`. It SHALL work in a new lane worktree on the branch
+default the dependency's target: the commit of `green` on the dependency's
+internal mirror the estate names (on the dev server the bare repository
+under `/srv/git`, the remote `dev1`), never a public host such as GitHub,
+or of `main` when that mirror has no `green`. A pin whose `git:` URL names
+another host SHALL have that URL moved, in the same `raise` step, to the
+URL the estate gives for the internal mirror. It SHALL work in a new lane worktree on the branch
 `lane/pin-DEP-SHORT` (SHORT the first 8 characters of SHA) cut from the
 consumer's base tip, and SHALL run four steps in this order: `raise`,
 which moves the `ref:` of DEP in the root `mix.exs` and the DEP line of
@@ -58,3 +61,8 @@ Lagrange raise may be an upgrader.
 - **GIVEN** a fixture product whose root pin is `{:lagrange, lagrange_source(git: URL, ref: A)}` with `LAGRANGE_PATH` unset, a fixture framework mirror whose `green` is G, and a stub precommit that exits 0
 - **WHEN** `mix lagrange.loop raise lagrange` runs
 - **THEN** the handed lane's `mix.exs` reads `lagrange_source(git: URL, ref: G)`, its `mix.lock` names G, and the reported steps hold the upgrade's `pin` and `precommit` steps before `hand`
+
+#### Scenario: a pin to a public host is raised from the internal mirror {#platform/FR-317/S7}
+- **GIVEN** a fixture product whose root pin is `{:lagrange, lagrange_source(git: PUBLIC, ref: A)}`, PUBLIC a bare fixture repository standing for GitHub whose `main` is A, an estate naming the internal mirror INTERNAL for `lagrange`, INTERNAL's `main` 323 commits past A with `green` at G, and a stub precommit that exits 0
+- **WHEN** `mix lagrange.loop raise lagrange` runs with no `--to`
+- **THEN** the handed lane's `mix.exs` reads `lagrange_source(git: INTERNAL, ref: G)`, its `mix.lock` names INTERNAL and G, its trailer reads `Pin-Raise: lagrange A..G`, and PUBLIC was never fetched

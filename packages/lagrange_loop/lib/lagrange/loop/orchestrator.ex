@@ -98,7 +98,9 @@ defmodule Lagrange.Loop.Orchestrator do
           revise(root, entry, attrs, by, opts[:rev])
       end
 
-    recorded(root, result, by, "put")
+    if Keyword.get(opts, :event, true),
+      do: recorded(root, result, by, "put"),
+      else: recorded(nil, result, by, "put")
   end
 
   @identity ~w(change task requirement actor)
@@ -153,7 +155,7 @@ defmodule Lagrange.Loop.Orchestrator do
   @spec done(Path.t(), String.t(), String.t(), keyword()) ::
           {:ok, struct()} | {:error, String.t()}
   def done(root, kind, key, opts \\ []) do
-    closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done"}
+    closing = %{"lane" => "landed", "merge" => "landed", "plan" => "done", "directive" => "done"}
 
     with :ok <- client("ledger done") do
       case entry(root, kind, key) do
@@ -164,6 +166,29 @@ defmodule Lagrange.Loop.Orchestrator do
           state = Map.get(closing, kind)
           write(root, kind, key, entry.text, Keyword.merge(opts, state: state, data: entry.data))
       end
+    end
+  end
+
+  @doc """
+  Writes the loop's own entry `kind` `key` of `root` once, under the person
+  and surface `watch`, at `:at` with `:data` (`coding-loop/FR-2039`), with
+  no `ledger` event, so no presence; a key already written is returned as it is.
+  """
+  @spec append(Path.t(), String.t(), String.t(), String.t(), keyword()) ::
+          {:ok, struct()} | {:error, String.t()}
+  def append(root, kind, key, text, opts \\ []) do
+    case entry(root, kind, key) do
+      nil ->
+        write(
+          root,
+          kind,
+          key,
+          text,
+          Keyword.merge([person: "watch", surface: "watch", session: nil, event: false], opts)
+        )
+
+      entry ->
+        {:ok, entry}
     end
   end
 
@@ -295,10 +320,11 @@ defmodule Lagrange.Loop.Orchestrator do
 
   @doc """
   The brief of `root` (`coding-loop/FR-196`): `%{body:, hash:, presence:,
-  text:}`. `body` is a pure function of the loop database and the base
+  attended:, text:}`. `body` is a pure function of the loop database and the base
   ref, capped at `loop: [orchestrator: [brief_bytes:]]`; `hash` is its
   `state-hash:`; `presence` names who acted within `presence_minutes` and
-  stays outside the hash; `text` is the three as printed. Options:
+  `attended` whether the person acted within one vitals window
+  (`coding-loop/FR-2040`), both outside the hash; `text` is the first three as printed. Options:
   `:base` (default the gatehouse base), `:now` (the presence line's clock,
   default the current time), `:person` (default `person/0`).
   """
@@ -306,6 +332,7 @@ defmodule Lagrange.Loop.Orchestrator do
           body: String.t(),
           hash: String.t(),
           presence: String.t(),
+          attended: String.t(),
           text: String.t()
         }
   def brief(root, opts \\ []) do
@@ -315,6 +342,7 @@ defmodule Lagrange.Loop.Orchestrator do
     settings = config[:orchestrator]
 
     sections = [
+      vitals(root),
       part("loops", loops(root), "mix lagrange.loop status"),
       part("lanes", open_entries(root, "lane"), "mix lagrange.loop ledger list --kind lane"),
       part(
@@ -325,24 +353,34 @@ defmodule Lagrange.Loop.Orchestrator do
       waiting(root),
       approved(root, base),
       part("notices", notices(root), "mix lagrange.loop inbox"),
-      part("holds and budget", holds(root), "mix lagrange.loop status", [budget(config)]),
+      part("holds and budget", holds(root), "mix lagrange.loop status", [
+        budget(config),
+        Lagrange.Loop.Tokens.brief_line(opts[:now] || DateTime.utc_now())
+      ]),
       part(
         "plan",
-        open_entries(root, "plan"),
+        Lagrange.Loop.PlanItems.brief_lines(root, opts[:now] || DateTime.utc_now()),
         nil,
         Lagrange.Loop.Window.brief_lines(opts[:person] || person())
       ),
       decisions(root)
     ]
 
+    sections = Enum.reject(sections, &is_nil/1)
     body = capped(header(root, base, sha, config), sections, settings[:brief_bytes])
     hash = hash(body)
-    presence = presence(root, opts[:now] || DateTime.utc_now(), settings[:presence_minutes])
+    now = opts[:now] || DateTime.utc_now()
+    presence = presence(root, now, settings[:presence_minutes])
+    minutes = (config[:vitals] || [])[:minutes]
+
+    attended =
+      Lagrange.Loop.Attended.line(Lagrange.Loop.Attended.state(root, now: now, minutes: minutes))
 
     %{
       body: body,
       hash: hash,
       presence: presence,
+      attended: attended,
       text: body <> "state-hash: #{hash}\n" <> presence <> "\n"
     }
   end
@@ -352,6 +390,19 @@ defmodule Lagrange.Loop.Orchestrator do
   # out, and the fixed lines after the rows.
   defp part(title, rows, more, tail \\ []),
     do: %{title: title, rows: rows, more: more, hidden: 0, tail: tail}
+
+  # `coding-loop/FR-2039`: the newest vitals entry not acted on, before every other part.
+  defp vitals(root) do
+    case Lagrange.Loop.Vitals.unacted(root) do
+      nil ->
+        nil
+
+      entry ->
+        part("vitals", ["#{entry.key}: #{entry.text}"], nil, [
+          "act on it, then: mix lagrange.loop vitals acted #{entry.key} --started LIST --drafted LIST"
+        ])
+    end
+  end
 
   # The changes the base holds approved in the watch's start order with
   # their waiting counts (`coding-loop/FR-492`), then those only the checkout
@@ -681,6 +732,8 @@ defmodule Lagrange.Loop.Orchestrator do
       session: Keyword.get_lazy(opts, :session, fn -> Lagrange.Env.get("LAGRANGE_SESSION_ID") end)
     }
   end
+
+  defp recorded(nil, {:ok, entry}, _by, _act), do: {:ok, entry}
 
   defp recorded(root, {:ok, entry}, by, act) do
     Ash.create!(

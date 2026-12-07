@@ -36,7 +36,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
           exit 1
         fi ;;
       "precommit --json"|precommit)
-        while [ -n "${STUB_HOLD:-}" ] && [ ! -e "$STUB_HOLD" ]; do sleep 0.1; done
+        i=0; while [ -n "${STUB_HOLD:-}" ] && [ ! -e "$STUB_HOLD" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
         for link in _build/*/lib/*/*; do
           if [ -L "$link" ] && [ ! -e "$link" ]; then
             printf '{"name":"compile","status":"failed","findings":[{"file":"%s","line":null,"message":"dangles"}],"fix":""}\\n' "$link"

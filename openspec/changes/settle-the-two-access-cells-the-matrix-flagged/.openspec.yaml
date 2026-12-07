@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-01
+status: approved
+priority: 1
+level: platform
+blast_radius: contained
+autonomy: attended
+stream: testing
+origin: orchestrator
+skip_specs: true

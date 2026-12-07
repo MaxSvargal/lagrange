@@ -1,0 +1,86 @@
+#!/bin/sh
+# Managed by ops/ansible (role host_backup, deployment/FR-2025).
+#
+#   lagrange-host-backup
+#
+#   Backs up what this host alone may hold to LAGRANGE_HOST_BACKUP_TARGET (`user@host:/path`), into one directory
+#   per day (`YYYY-MM-DD`, UTC): `git/<name>.bundle` for each bare repository under LAGRANGE_HOST_BACKUP_MIRRORS,
+#   `pg/globals.sql` and `pg/<database>.dump` (custom format) of the local Postgres, and `SHA256SUMS`. Each bundle
+#   passes `git bundle verify` and each dump `pg_restore --list` before it leaves; the target checks SHA256SUMS
+#   after the copy, then keeps the newest LAGRANGE_HOST_BACKUP_KEEP days. A repository with no ref is skipped and
+#   named. One JSON line per run goes to LAGRANGE_HOST_BACKUP_EVENTS and stdout; any failed step makes the run
+#   end 1 after the rest went.
+set -u
+
+target="${LAGRANGE_HOST_BACKUP_TARGET:?LAGRANGE_HOST_BACKUP_TARGET is not set}"
+key="${LAGRANGE_HOST_BACKUP_KEY:-/etc/lagrange/host-backup.key}"
+mirrors="${LAGRANGE_HOST_BACKUP_MIRRORS:-/srv/git}"
+keep="${LAGRANGE_HOST_BACKUP_KEEP:-7}"
+events="${LAGRANGE_HOST_BACKUP_EVENTS:-/var/lib/lagrange/host-backup/events.jsonl}"
+known="${LAGRANGE_HOST_BACKUP_KNOWN_HOSTS:-/etc/lagrange/host-backup.known_hosts}"
+ssh_cmd="${LAGRANGE_HOST_BACKUP_SSH:-ssh}"
+
+remote="${target%%:*}"
+path="${target#*:}"
+day="$(date -u +%F)"
+stage="$(mktemp -d "${TMPDIR:-/var/tmp}/lagrange-host-backup.XXXXXX")" || exit 1
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/git" "$stage/pg" "$(dirname "$events")"
+
+failures=""
+fail() { failures="${failures:+$failures; }$*"; echo "lagrange-host-backup: $*" >&2; }
+repos=0
+empty=""
+databases=0
+
+for repo in $(find "$mirrors" -name '*.git' -type d -prune 2>/dev/null | sort); do
+  [ "$(git -c safe.directory='*' -C "$repo" rev-parse --is-bare-repository 2>/dev/null)" = true ] || continue
+  name="$(printf %s "${repo#"$mirrors"/}" | sed 's/\.git$//; s#/#__#g')"
+  if [ -z "$(git -c safe.directory='*' -C "$repo" for-each-ref --count=1)" ]; then
+    empty="${empty:+$empty }$name"
+    continue
+  fi
+  if git -c safe.directory='*' -C "$repo" bundle create "$stage/git/$name.bundle" --all >/dev/null 2>&1 &&
+    git -c safe.directory='*' -C "$repo" bundle verify "$stage/git/$name.bundle" >/dev/null 2>&1; then
+    repos=$((repos + 1))
+  else
+    rm -f "$stage/git/$name.bundle"
+    fail "bundle of $name failed its verify"
+  fi
+done
+
+as_postgres() { runuser -u postgres -- "$@"; }
+
+if command -v psql >/dev/null 2>&1 && as_postgres psql -XAtc 'select 1' >/dev/null 2>&1; then
+  as_postgres pg_dumpall --globals-only >"$stage/pg/globals.sql" || fail "pg_dumpall --globals-only failed"
+  for db in $(as_postgres psql -XAtc 'select datname from pg_database where datallowconn and not datistemplate order by 1'); do
+    if as_postgres pg_dump -Fc "$db" >"$stage/pg/$db.dump" && pg_restore --list "$stage/pg/$db.dump" >/dev/null 2>&1; then
+      databases=$((databases + 1))
+    else
+      rm -f "$stage/pg/$db.dump"
+      fail "dump of database $db failed its pg_restore --list"
+    fi
+  done
+else
+  echo "lagrange-host-backup: no local Postgres answers; no database dumped" >&2
+fi
+
+(cd "$stage" && find git pg -type f -exec sha256sum {} + >SHA256SUMS)
+bytes="$(du -sb "$stage" | cut -f1)"
+
+remote_ssh() { "$ssh_cmd" -i "$key" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$known" "$remote" "$@"; }
+
+if tar -C "$stage" -cf - . | remote_ssh "mkdir -p '$path/$day.part' && tar -xf - -C '$path/$day.part' && cd '$path/$day.part' && { [ ! -s SHA256SUMS ] || sha256sum -c --quiet SHA256SUMS; } && rm -rf '$path/$day' && mv '$path/$day.part' '$path/$day'"; then
+  remote_ssh "cd '$path' && ls -1d 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9] | sort | head -n -$keep | xargs -r rm -rf --" ||
+    fail "removing the days past $keep on $target failed"
+else
+  fail "copy to $target failed or did not match SHA256SUMS"
+fi
+
+status=ok
+[ -z "$failures" ] || status=failed
+line="$(printf '{"event":"host_backup","at":"%s","day":"%s","status":"%s","target":"%s","repos":%s,"empty":"%s","databases":%s,"bytes":%s,"failures":"%s"}' \
+  "$(date -u +%FT%TZ)" "$day" "$status" "$target" "$repos" "$empty" "$databases" "$bytes" "$(printf %s "$failures" | tr -d '"[:cntrl:]' | tr '\134' /)")"
+printf '%s\n' "$line" >>"$events"
+printf '%s\n' "$line"
+[ "$status" = ok ]

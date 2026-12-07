@@ -32,6 +32,7 @@
       :"test.affected"
     ]
   ],
+  githooks: [claim: "mix lagrange.loop claim --auto"],
   append_only: ["docs/agents/measurements.md", "openspec/lessons.tsv"],
   readonly: ["openspec/lessons.tsv"],
   sobelow: [projects: "."],
@@ -156,6 +157,12 @@ config :lagrange_app, test_kit: true
 
 config :logger, level: :warning
 
+=== lib/shop_floor.ex
+defmodule ShopFloor do
+  @moduledoc "The application. Its modules outside a domain call any domain."
+  use Boundary, check: [in: false, out: false]
+end
+
 === lib/shop_floor/accounts/notices.ex
 defmodule ShopFloor.Accounts.Notices do
   @moduledoc "Mail a person is sent about their account, when the application has a mailer."
@@ -258,6 +265,8 @@ defmodule ShopFloorWeb do
   @moduledoc """
   What a controller, a LiveView and a template in this application are.
   """
+
+  use Boundary, check: [in: false, out: false]
 
   def controller do
     quote do
@@ -522,6 +531,7 @@ defmodule ShopFloor.MixProject do
       app: :shop_floor,
       version: "0.1.0",
       elixir: "~> 1.20",
+      compilers: [:boundary | Mix.compilers()],
       start_permanent: Mix.env() == :prod,
       elixirc_paths: elixirc_paths(Mix.env()),
       # Without this listener every recompile logs a missing-listener warning.

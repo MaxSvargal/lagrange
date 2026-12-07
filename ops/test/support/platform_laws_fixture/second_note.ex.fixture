@@ -1,0 +1,46 @@
+defmodule PlatformLawsFixture.Second.Note do
+  @moduledoc """
+  The one resource of the fixture's second domain: a global note anyone reads and an operator
+  writes (`testing/FR-1636/S3`).
+  """
+  use Ash.Resource,
+    otp_app: :lagrange_platform,
+    domain: PlatformLawsFixture.Second,
+    data_layer: Ash.DataLayer.Ets,
+    authorizers: [Ash.Policy.Authorizer],
+    extensions: [Lagrange.Resource]
+
+  policies do
+    policy action_type(:read) do
+      authorize_if(always())
+    end
+
+    policy action_type([:create, :update, :destroy]) do
+      authorize_if(actor_attribute_equals(:platform_admin?, true))
+    end
+  end
+
+  tenant_isolation do
+    isolated?(false)
+    reason("a fixture note every tenant reads alike")
+  end
+
+  attributes do
+    uuid_v7_primary_key(:id)
+
+    attribute :title, :string do
+      allow_nil?(false)
+      public?(true)
+      constraints(min_length: 1, max_length: 40)
+    end
+  end
+
+  actions do
+    defaults([:read])
+
+    create :create do
+      primary?(true)
+      accept([:title])
+    end
+  end
+end

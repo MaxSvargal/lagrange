@@ -33,8 +33,8 @@ defmodule Gatehouse.DocRules do
   @citation ~r/\((?:check: (?<refs>[^()]+)|(?<unenforced>unenforced))\)\s*\z/
   @code_span ~r/(`+).+?\1/
   @item ~r/\A\s*(?:[-*+]|\d+\.)\s/
-  @region_start ~r/\A\s*<!-- (?:gates|ash-derived):start/
-  @region_end ~r/\A\s*<!-- (?:gates|ash-derived):end/
+  @region_start ~r/\A\s*<!-- (?:gates|ash-derived|dsl):start/
+  @region_end ~r/\A\s*<!-- (?:gates|ash-derived|dsl):end/
   @generated ~r/<!-- (gates|codemap):start -->/
 
   @type block :: %{line: pos_integer(), last: pos_integer(), text: String.t()}
@@ -423,7 +423,9 @@ defmodule Gatehouse.DocRules do
   defp read_file(root, key),
     do: root |> Path.join(Keyword.fetch!(settings(root), key)) |> File.read!()
 
-  defp gate_steps(root) do
+  @doc false
+  @spec gate_steps(Path.t()) :: MapSet.t()
+  def gate_steps(root) do
     config = Config.read(root)
     sections = Gatehouse.Table.sections(Gatehouse.Gates.module(config))
 

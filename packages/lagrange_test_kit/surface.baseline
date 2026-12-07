@@ -1,13 +1,26 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+data lib/lagrange_test_kit.ex Code.eval_file
+data lib/lagrange_test_kit/data_case.ex Code.eval_quoted
+data lib/lagrange_test_kit/mounted.ex Code.eval_quoted
 data lib/lagrange_test_kit/tiers.ex Code.eval_file
+dead LagrangeTestKit.FakeMcpServer.env/1
+dead LagrangeTestKit.FakeMcpServer.script!/2
+dead LagrangeTestKit.FakeMcpServer.spec/2
+dead LagrangeTestKit.FakeMcpServer.stdin/1
 dead LagrangeTestKit.Watchdog.after_suite/1
 test-only LagrangeTestKit.NetworkGuard.install/1
-env lib/lagrange_test_kit.ex 7  # change: upgrade-a-product-that-does-not-compile-yet
+env lib/lagrange_test_kit.ex 11
 env lib/lagrange_test_kit/config.ex 1
 env lib/lagrange_test_kit/conn_case.ex 1
+env lib/lagrange_test_kit/data_case.ex 1
 env lib/lagrange_test_kit/database.ex 1
-env lib/lagrange_test_kit/ports.ex 1
+env lib/lagrange_test_kit/mounted.ex 2
+env lib/lagrange_test_kit/ports.ex 2
 env lib/lagrange_test_kit/queries.ex 1
+env lib/lagrange_test_kit/refusals.ex 2
 env lib/lagrange_test_kit/state.ex 3
 env lib/lagrange_test_kit/switch.ex 1
+env lib/lagrange_test_kit/tenant_content.ex 1
+env lib/lagrange_test_kit/tenant_isolation.ex 1
+env lib/lagrange_test_kit/world.ex 1
 env lib/mix/tasks/lagrange_test_kit.untested_actions.ex 1

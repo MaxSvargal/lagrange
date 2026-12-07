@@ -146,6 +146,18 @@ defmodule Lagrange.Storage.Backend.Local do
   end
 
   @impl true
+  def start(_at, {:run, root, [executable | args], opts}, owner) do
+    with {:ok, program} <- executable(executable) do
+      Lagrange.Storage.Backend.Runner.start(
+        program,
+        args,
+        Keyword.put(opts, :dir, at(root, Keyword.get(opts, :cd, ""))),
+        owner
+      )
+    end
+  end
+
+  @impl true
   def stream(_at, {:run, root, [executable | args], opts}, on_output) do
     with {:ok, program} <- executable(executable) do
       port =

@@ -32,6 +32,11 @@ defmodule Gatehouse.StepsTest do
     def tables, do: [{:precommit, :steps, "`mix precommit`"}, {:checks, :checks, "`mix checks`"}]
   end
 
+  test "a check the project compiles itself needs compile; a loaded one does not" do
+    assert [%{needs: []}] = Steps.build([{:clean, Clean}])
+    assert [%{needs: ["compile"]}] = Steps.build([{:own, Gatehouse.StepsTest.NotCompiledYet}])
+  end
+
   test "a blocking check with findings fails, naming each" do
     assert {:failed, text} = Gates.run_check(Found, "/r")
     assert text =~ "/r/a_test.exs:3: sleep: no sleep"
@@ -96,5 +101,11 @@ defmodule Gatehouse.StepsTest do
 
   test "an unknown entry fails naming it" do
     assert_raise ArgumentError, ~r/:nope/, fn -> Steps.build([:nope]) end
+  end
+
+  test "the static file steps are load-steady, so their red fails without the overload wait" do
+    for name <- [:deps_own, :readonly, :alias_check, :shebang_mode, :"deps.unlock"] do
+      assert Gatehouse.Step.load(Steps.step(name)) == :steady, "#{name}"
+    end
   end
 end

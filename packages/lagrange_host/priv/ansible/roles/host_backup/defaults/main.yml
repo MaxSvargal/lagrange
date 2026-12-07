@@ -1,0 +1,11 @@
+# Where the host's daily backup goes (deployment/FR-2026): `user@host:/path`, a host variable; empty, no backup runs
+# and the converge says so. The target authorizes the public half of lagrange_host_backup_key, which the converge makes
+# once and prints.
+lagrange_host_backup_target: ""
+lagrange_host_backup_key: /etc/lagrange/host-backup.key
+lagrange_host_backup_mirrors: "{{ lagrange_loop_mirror_root | default('/srv/git') }}"
+lagrange_host_backup_bin: /usr/local/bin/lagrange-host-backup
+lagrange_host_backup_env: /etc/lagrange/host-backup.env
+lagrange_host_backup_units: /etc/systemd/system
+lagrange_host_backup_file_owner: root
+lagrange_host_backup_start: true

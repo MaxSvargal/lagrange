@@ -44,6 +44,18 @@ defmodule Gatehouse.CompileConnectedTest do
     assert CompileConnected.findings(tmp, measured, measured) == []
   end
 
+  test "an edge with a file compiled from outside the project is left out" do
+    xref = """
+    /deps/lib/fixtures/flows.ex
+    `-- /deps/lib/fixtures/macros.ex (compile)
+    lib/pkg/router.ex
+    |-- /deps/lib/fixtures/macros.ex (compile)
+    `-- lib/pkg/plug.ex (compile)
+    """
+
+    assert CompileConnected.parse(xref) == [{"lib/pkg/router.ex", "lib/pkg/plug.ex"}]
+  end
+
   @tag scenario: "testing/FR-930/S1"
   test "an accepted edge no longer measured is stale, and dropping it keeps the other rows' notes" do
     text =

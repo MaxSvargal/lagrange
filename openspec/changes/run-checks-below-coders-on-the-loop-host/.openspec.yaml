@@ -8,3 +8,4 @@ autonomy: attended
 stream: loop
 origin: agent
 metric: coder_turn_seconds_waiting_on_load_per_day lower
+priority: 1

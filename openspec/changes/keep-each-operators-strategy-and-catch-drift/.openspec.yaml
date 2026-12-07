@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-05
-status: draft
+status: approved
 level: process
 depends_on: [take-the-person-off-the-orchestrators-routine, describe-the-host-fleet-in-one-file, forecast-each-change-by-capacity-and-delivery-rate]
 blast_radius: coupled

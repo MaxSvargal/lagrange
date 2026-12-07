@@ -265,7 +265,7 @@ defmodule Lagrange.Loop.Slot do
 
   First every process whose working directory lies inside the slot, left
   by a loop that ended, is stopped: TERM, then KILL 2 s on
-  (`coding-loop/FR-1952`). A host without `/proc` skips the stop. A clean
+  (`coding-loop/FR-2043`). A host without `/proc` skips the stop. A clean
   that still fails stops them again and cleans once more.
   """
   @spec switch(Path.t(), Path.t(), tuple(), keyword()) :: :ok | {:error, term()}

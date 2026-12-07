@@ -209,11 +209,7 @@ defmodule Lagrange.ModelAccess.Cli do
   """
   @spec open_confined(String.t(), [String.t()], keyword()) :: port()
   def open_confined(command, args, opts),
-    do:
-      Port.open(
-        {:spawn_executable, Launch.wrapper_path()},
-        Launch.port_options(command, args, opts)
-      )
+    do: Lagrange.ModelAccess.Cli.Host.open(Launch.port_options(command, args, opts))
 
   @doc """
   The MuonTrap launch for `program` with `args`, confined to `dir` with no

@@ -186,7 +186,7 @@ defmodule Lagrange.Loop.Invariants do
       leases(repo, now, opts) ++
       claims ++
       holds(repo, now, opts) ++
-      main(repo, opts[:main] || [], now) ++
+      main(repo, opts[:mains] || [], now) ++
       asks(repo, now, opts) ++
       sessions(now, opts[:sessions] || []) ++
       agents_host(opts[:agents_builds])

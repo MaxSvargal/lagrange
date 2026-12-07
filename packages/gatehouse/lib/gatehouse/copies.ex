@@ -18,6 +18,7 @@ defmodule Gatehouse.Copies do
   @catalog "mix gatehouse.tier --points"
   @exemptions "copies.exemptions"
   @least 3
+  @supervised [start_link: 0, start_link: 1, child_spec: 1]
   @published [:public, :extension]
   @live_view [
     mount: 3,
@@ -251,6 +252,7 @@ defmodule Gatehouse.Copies do
           do: {fun, args, guards, rest}
 
     callbacks = callbacks(statements, aliases, module)
+    otp = if(uses_gen_server?(statements, aliases, module), do: @gen_server, else: [])
 
     unit = %{
       module: module,
@@ -259,13 +261,19 @@ defmodule Gatehouse.Copies do
         for(
           {fun, args, _, _} <- defs,
           not MapSet.member?(callbacks, {fun, length(args)}),
+          {fun, length(args)} not in @supervised,
           into: MapSet.new(),
           do: {fun, length(args)}
         ),
       prints:
-        MapSet.new(defs, fn {_, args, guards, rest} ->
-          print({args, guards, rest}, aliases)
-        end),
+        for(
+          {fun, args, guards, rest} <- defs,
+          {fun, length(args)} not in @supervised,
+          {fun, length(args)} not in otp,
+          clause = {args, guards, rest},
+          into: MapSet.new(),
+          do: print(clause, aliases)
+        ),
       names: names(statements, aliases, module),
       behaviours:
         for(
@@ -282,6 +290,13 @@ defmodule Gatehouse.Copies do
     do: Enum.flat_map(list, &modules(&1, prefix, file))
 
   defp modules(_other, _prefix, _file), do: []
+
+  defp uses_gen_server?(statements, aliases, module) do
+    Enum.any?(statements, fn
+      {:use, _, [used | _]} -> expand(used, aliases, module) == GenServer
+      _statement -> false
+    end)
+  end
 
   defp callbacks(statements, aliases, module) do
     {marked, _pending} =

@@ -177,6 +177,20 @@ defmodule Lagrange.Loop.LandHandoffTest do
       assert wait(decision, "c") =~ "waits in the land queue"
     end
 
+    @tag scenario: "coding-loop/FR-2070/S1"
+    test "a failed entry a newer hand-off of its change took over leaves the queue",
+         %{dir: dir} do
+      root = fixture(dir)
+      {loop, queued} = handed!(root)
+      File.rm_rf!(queued["lane"])
+      lander!(root)
+      assert [_stuck] = Queue.queue(root)
+      queued_event!(root, loop, "loop/c/newer", queued["head"])
+
+      assert :ok = Train.handed_off(root, push: false)
+      assert Queue.queue(root) == []
+    end
+
     test "starts a returned change again at once, from its branch", %{dir: dir} do
       root = repo!(dir, %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 First"])})})
       {loop, branch, head} = converged_loop!(root)

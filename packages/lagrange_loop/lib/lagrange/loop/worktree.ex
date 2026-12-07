@@ -30,8 +30,10 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. A slot `Lagrange.Loop.Slot.switch/4` leaves dirty is held as
-  broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
+  used. Files an ended loop left changed or untracked in the taken slot are
+  first kept under `refs/loop/salvage/<slot>/<time>`, recorded `salvaged`. A
+  slot `Lagrange.Loop.Slot.switch/4` leaves dirty, or whose files cannot be
+  kept, is held as broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
   past its deadline is `{:error, :slot_timeout}`. With `share: true` (a
   turn of the run may go as a pool user) the slot is shared with its pool's
   group first (`deployment/FR-525`, `Lagrange.Loop.Slot.share/2`) and its
@@ -93,6 +95,7 @@ defmodule Lagrange.Loop.Worktree do
 
   defp ready(path, opts) do
     with true <- Keyword.get(opts, :ready, true) != false,
+         false <- remote?(opts),
          {:refused, :not_ready, line} <-
            WorktreeReady.check(path, cmd: opts[:cmd] || (&Prepared.run_mix/3), build: false) do
       {:error, {:not_ready, line}}
@@ -106,16 +109,61 @@ defmodule Lagrange.Loop.Worktree do
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
-        with {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
+        with :ok <- salvage(repo, slot, opts[:owner]),
+             {:error, {:dirty, status}} <- Slot.switch(repo, slot, how) do
           Slot.broken(slot, status)
           slotted(repo, pool, how, from, opts)
         else
-          switched -> switched(repo, pool, slot, from, switched, opts)
+          {:error, {:salvage, why}} ->
+            Slot.broken(slot, why)
+            slotted(repo, pool, how, from, opts)
+
+          switched ->
+            switched(repo, pool, slot, from, switched, opts)
         end
 
       {:error, :timeout} ->
         {:error, :slot_timeout}
     end
+  end
+
+  # A slot taken with work an ended loop left in it (changed or untracked
+  # files, in a repository git still reads) keeps that work under `refs/loop/salvage/<slot>/<time>` with a
+  # `salvaged` event before the switch resets it; a save that fails leaves
+  # the slot held as broken, its files as they are.
+  defp salvage(repo, slot, taker) do
+    if File.exists?(Path.join(slot, ".git")) and
+         match?({:ok, _}, Git.run(slot, ["rev-parse", "--git-common-dir"])) and
+         Git.changed(slot) != [] do
+      files = Git.changed(slot)
+      branch = Git.run!(slot, ["rev-parse", "--abbrev-ref", "HEAD"])
+      time = Calendar.strftime(DateTime.utc_now(), "%Y%m%dT%H%M%SZ")
+      ref = "refs/loop/salvage/#{Path.basename(slot)}/#{time}"
+      {:ok, commit} = keep(slot, ref)
+
+      Ash.create!(
+        Lagrange.Loop.Store.Event,
+        %{
+          repo_root: repo,
+          kind: "salvaged",
+          data: %{
+            "slot" => slot,
+            "ref" => ref,
+            "commit" => commit,
+            "branch" => branch,
+            "files" => files,
+            "taker" => taker
+          }
+        },
+        action: :record
+      )
+
+      :ok
+    else
+      :ok
+    end
+  rescue
+    e -> {:error, {:salvage, "its work could not be saved: " <> Exception.message(e)}}
   end
 
   defp switched(repo, pool, slot, from, switched, opts) do
@@ -131,7 +179,7 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp prep_opts(opts) do
-    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired]),
+    Keyword.merge(Keyword.take(opts, [:cmd, :clock, :cpu, :steps, :repaired, :mix]),
       loop_id: opts[:owner]
     )
   end
@@ -211,16 +259,29 @@ defmodule Lagrange.Loop.Worktree do
   `prepared` event there (`coding-loop/FR-451`) once its last step ended:
   its wall and CPU time (`:clock` and `:cpu` move them, for a test),
   `:source` (default `cold`), `:loop_id`, `hit` and `miss`, and
-  `:repaired` when given (`deployment/FR-525`).
+  `:repaired` when given (`deployment/FR-525`), with `steps_ms`, the wall of
+  each step (`coding-loop/FR-2129`).
+
+  Where `mix` (`:mix`; without it, the `mix` on `PATH` unless a `:cmd`
+  runner is given, which runs the steps itself) is `lagrange-mix`, each
+  mix command would run on a check host's seat in its own build and bring
+  back neither `deps/` nor `_build/`: the preparation runs none, records
+  `remote: true` and is `:ok` (`coding-loop/FR-2128`).
   """
   @spec prepare(Path.t(), keyword()) :: :ok | {:error, term()}
   def prepare(path, opts \\ []) do
     run = opts[:cmd] || (&Prepared.run_mix/3)
     offline = opts[:offline] == true
+    remote = remote?(opts)
+    clock = opts[:clock] || fn -> System.monotonic_time(:millisecond) end
 
-    {{result, fetch}, cost} =
+    {{result, fetch, walls}, cost} =
       Prepared.measure(
-        fn -> steps(path, run, offline, opts[:steps] || []) end,
+        fn ->
+          if remote,
+            do: {:ok, nil, %{}},
+            else: steps(path, run, offline, opts[:steps] || [], clock)
+        end,
         Keyword.take(opts, [:clock, :cpu])
       )
 
@@ -231,6 +292,8 @@ defmodule Lagrange.Loop.Worktree do
           "hit" => fetch == :hit,
           "miss" => fetch == :miss,
           "dir" => path,
+          "remote" => remote,
+          "steps_ms" => walls,
           "status" => if(result == :ok, do: "ok", else: "failed")
         })
 
@@ -242,11 +305,46 @@ defmodule Lagrange.Loop.Worktree do
     result
   end
 
-  defp steps(path, run, offline, extra) do
-    Enum.reduce_while(@prepare ++ extra, {:ok, :online}, fn args, {:ok, fetch} ->
-      case step(run, path, args, offline) do
-        {{_, 0}, f} -> {:cont, {:ok, f || fetch}}
-        {{out, _}, f} -> {:halt, {{:error, {:prepare, Enum.join(args, " "), out}}, f || fetch}}
+  @doc """
+  Whether the executable `exe` resolves, through its links, to
+  `lagrange-mix` (`coding-loop/FR-1919`): every mix command it runs builds
+  on a check host's seat, never here.
+  """
+  @spec seat_built?(String.t()) :: boolean()
+  def seat_built?(exe) do
+    case System.find_executable(exe) do
+      nil -> false
+      path -> Path.basename(resolved(path, 8)) == "lagrange-mix"
+    end
+  end
+
+  defp remote?(opts) do
+    cond do
+      mix = opts[:mix] -> seat_built?(mix)
+      opts[:cmd] -> false
+      true -> seat_built?("mix")
+    end
+  end
+
+  defp resolved(path, 0), do: path
+
+  defp resolved(path, hops) do
+    case File.read_link(path) do
+      {:ok, target} -> resolved(Path.expand(target, Path.dirname(path)), hops - 1)
+      {:error, _} -> path
+    end
+  end
+
+  defp steps(path, run, offline, extra, clock) do
+    Enum.reduce_while(@prepare ++ extra, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
+      t0 = clock.()
+      done = step(run, path, args, offline)
+      name = Enum.join(args, " ")
+      walls = Map.put(walls, name, clock.() - t0)
+
+      case done do
+        {{_, 0}, f} -> {:cont, {:ok, f || fetch, walls}}
+        {{out, _}, f} -> {:halt, {{:error, {:prepare, name, out}}, f || fetch, walls}}
       end
     end)
   end
@@ -419,6 +517,21 @@ defmodule Lagrange.Loop.Worktree do
         {:ok, commit} = keep(path, ref)
         %{commit: commit, tree: Git.run!(path, ["rev-parse", commit <> "^{tree}"]), files: files}
     end
+  end
+
+  @doc """
+  Keeps what an earlier turn or delivery left in the worktree, uncommitted
+  changes or a stopped merge or cherry-pick, under `ref` and puts the
+  worktree back at HEAD (`coding-loop/FR-462`): `:clean` when nothing was
+  left, else `{:kept, commit}`.
+  """
+  @spec settle(Path.t(), String.t()) :: :clean | {:kept, String.t()}
+  def settle(path, ref) do
+    stopped = Enum.any?(~w(MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD), &Git.commit(path, &1))
+
+    if stopped or Git.changed(path) != [],
+      do: keep(path, ref) |> then(fn {:ok, commit} -> {:kept, commit} end),
+      else: :clean
   end
 
   @doc "Puts the diff kept under `ref` back on the worktree, uncommitted."

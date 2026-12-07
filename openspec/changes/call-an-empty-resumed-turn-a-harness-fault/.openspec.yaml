@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-02
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: empty_resumed_turns_per_day lower

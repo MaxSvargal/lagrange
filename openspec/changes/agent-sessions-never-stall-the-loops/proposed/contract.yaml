@@ -1,0 +1,51 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-013/S1
+    test: packages/lagrange_loop/test/lagrange/loop/limit_refused_cli_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S2
+    test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S3
+    test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S4
+    test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S5
+    test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S6
+    test: packages/lagrange_loop/test/lagrange/loop/settle_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-013/S7
+    test: packages/lagrange_loop/test/lagrange/loop/subscription_limit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1954/S1
+    test: packages/lagrange_loop/test/lagrange/loop/agent_seat_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1954/S2
+    test: packages/lagrange_loop/test/lagrange/loop/agent_seat_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1954/S3
+    test: packages/lagrange_loop/test/lagrange/loop/agent_seat_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1955/S1
+    test: packages/lagrange_loop/test/lagrange/loop/agent_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1955/S2
+    test: packages/lagrange_loop/test/lagrange/loop/agent_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1955/S3
+    test: packages/lagrange_loop/test/lagrange/loop/agent_share_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-1955/S4
+    test: packages/lagrange_loop/test/lagrange/loop/agent_share_test.exs
+    app: lagrange_loop

@@ -5,11 +5,15 @@ defmodule Lagrange.Loop.HealthPass do
   each watch's last tick, the runs that wait on an ask, the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
-  (`coding-loop/FR-1659`) and the agent-waste findings
-  (`coding-loop/FR-1668`), the hourly canary (`coding-loop/FR-1913`), the
-  host SLOs (`coding-loop/FR-1914`) and the deployed Lagrange commits that
-  lag green (`coding-loop/FR-1915`), and a green that stays behind main or two red
-  nightly proofs in a row (`coding-loop/FR-1648`). Each finding is one `alert` item for the orchestrator
+  (`coding-loop/FR-1659`), the launches deferred by an account window
+  (`coding-loop/FR-1878`) and the agent-waste findings
+  (`coding-loop/FR-1668`), the token alerts and the daily token row
+  (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the
+  host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
+  lag green (`coding-loop/FR-1915`), a green that stays behind main or two
+  red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
+  `main` (`coding-loop/FR-1968`) and the agent session share of each
+  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -19,18 +23,34 @@ defmodule Lagrange.Loop.HealthPass do
 
   alias Lagrange.Loop.{
     AccountState,
+    AgentShare,
     AskStream,
     Causes,
     Config,
     Inbox,
     Invariants,
+    LaunchWindow,
     Sessions,
-    Waste
+    Tokens,
+    Waste,
+    Weights
   }
 
-  alias Lagrange.Loop.HealthPass.{Canary, Delivery, GateEnv, Green, Idle, Slo, Trainq, Units}
+  alias Lagrange.Loop.HealthPass.{
+    Canary,
+    Delivery,
+    GateEnv,
+    Green,
+    Idle,
+    LandedDraft,
+    MainRed,
+    Slo,
+    Trainq,
+    Units
+  }
+
   alias Lagrange.Loop.Steward.{Audit, Repository}
-  alias Lagrange.Loop.Store.{Event, Hold, Loop, Setting, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
   @limits [
     steward_failures: 5,
@@ -95,6 +115,7 @@ defmodule Lagrange.Loop.HealthPass do
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
+    Tokens.daily(repo, opts[:now] || DateTime.utc_now())
     %{findings: findings, opened: opened, resolved: Enum.sort(resolved)}
   end
 
@@ -173,11 +194,15 @@ defmodule Lagrange.Loop.HealthPass do
   `nil` for none), `:slo` (true to check the host SLOs), `:heartbeat` (`{path, host}` of
   a collector heartbeat to check, `coding-loop/FR-1956`), `:delivery` (the
   Lagrange checkout whose green the deployed commits are held to, `nil` for
-  no delivery check), `:gate_env` (the gates' environment class stream,
-  `nil` for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
-  `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict stream, default
-  `AskStream.path/0`, `nil` for none), `:source` (the host's source record), `:now` and
-  `:limits`.
+  no delivery check), `:main` (the checkout whose land queue's record of
+  `main` is checked, `coding-loop/FR-1968`, and whose drafts are checked for
+  landed tests, `coding-loop/FR-2052`; `nil` for none), `:source` (the
+  host's source record), `:agent_share` (the options of
+  `Lagrange.Loop.AgentShare.share/1`, over `loop: [agent_share:]`; `nil` for
+  no share check), `:gate_env` (the gates' environment class stream, `nil`
+  for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
+  `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict
+  stream, default `AskStream.path/0`, `nil` for none), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -192,15 +217,21 @@ defmodule Lagrange.Loop.HealthPass do
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
+      directions(now, opts[:config] || []) ++
       accounts() ++
+      LaunchWindow.findings(now) ++
       disk(opts[:disk] || [], opts[:df] || (&df/1), limits) ++
       Waste.findings(now: now, limits: limits) ++
+      Tokens.findings(now: now, limits: limits) ++
       Canary.findings(opts[:canary], log, now) ++
       if(opts[:slo], do: Slo.findings(log, now), else: []) ++
       GateEnv.findings(opts[:gate_env], now, limits) ++
       Delivery.findings(opts[:delivery], opts[:source] || @source, watched(), now, limits) ++
       Green.behind(opts[:mirrors] || [], now, limits) ++
       Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
+      MainRed.findings(opts[:main]) ++
+      LandedDraft.findings(opts[:main]) ++
+      agent_share(opts[:agent_share], opts[:config] || [], now) ++
       heartbeat(opts[:heartbeat], now)
   end
 
@@ -218,7 +249,7 @@ defmodule Lagrange.Loop.HealthPass do
     units = opts[:units]
 
     [
-      main: fn -> Invariants.mains(opts[:mirrors] || []) end,
+      mains: fn -> Invariants.mains(opts[:mirrors] || []) end,
       seats: units && fn -> seats(units) end,
       slots: fn -> max(Lagrange.Loop.Limits.limit() - live_loops(), 0) end,
       runnable: &runnable/0,
@@ -231,7 +262,7 @@ defmodule Lagrange.Loop.HealthPass do
     ]
     |> Enum.reject(fn {key, probe} -> is_nil(probe) or Keyword.has_key?(opts, key) end)
     |> Enum.map(fn
-      {:main, probe} -> {:main, probe.()}
+      {:mains, probe} -> {:mains, probe.()}
       kept -> kept
     end)
   end
@@ -499,6 +530,25 @@ defmodule Lagrange.Loop.HealthPass do
     end
   end
 
+  defp directions(now, config) do
+    minutes = get_in(config, [:vitals, :minutes]) || 60
+
+    for item <- Item |> Ash.Query.filter(kind == "direction" and is_nil(closed_at)) |> Ash.read!(),
+        open = div(DateTime.diff(now, item.inserted_at), 60),
+        open >= minutes do
+      repo = Repository.name(item.repo_root)
+
+      %{
+        key: "#{item.key}:#{repo}",
+        cause:
+          "#{item.key} to the #{repo} #{item.addressee} is open #{open} min with no answer: " <>
+            item.data["decision"],
+        evidence: "mix lagrange.loop direction list --open (in #{item.repo_root})",
+        act: "close it with its evidence and the records read, or refuse it with a reason"
+      }
+    end
+  end
+
   defp parked(root, runs) do
     ids = Enum.map(runs, & &1.id)
 
@@ -543,6 +593,28 @@ defmodule Lagrange.Loop.HealthPass do
       end
 
     unsigned ++ spent
+  end
+
+  # coding-loop/FR-1955: a foreign workload over its share of the agent
+  # sessions, or loops under their reserved share; the settings of
+  # `loop: [agent_share:]` under the pass's options.
+  defp agent_share(nil, _config, _now), do: []
+
+  defp agent_share(opts, config, now) do
+    opts =
+      Keyword.merge(config[:agent_share] || [], [now: now, weights: Weights.from(config)] ++ opts)
+
+    opts |> AgentShare.share() |> AgentShare.alerts(opts)
+  rescue
+    e ->
+      [
+        %{
+          key: "agent-share:pass",
+          cause: "the agent share check raised: #{Exception.message(e)}",
+          evidence: "agent CLI session records under the account homes",
+          act: "fix the record or the setting the error names"
+        }
+      ]
   end
 
   # coding-loop/FR-1659: a path under its free-space floor.

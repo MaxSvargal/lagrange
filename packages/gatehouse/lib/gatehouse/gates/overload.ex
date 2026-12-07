@@ -8,8 +8,8 @@ defmodule Gatehouse.Gates.Overload do
   NAME --all` on the same tree, on the seat with the lowest load per ceiling
   among the seats under their ceiling, this seat included. A green rerun is
   `%Result{status: :environment, kind: :overload}`, which the verdict counts
-  as passed and the report still names; a red rerun is failed with both
-  outputs. The reruns of one `apply/4` share one wait of 10 minutes
+  as passed and the report still names, and the steps it held back run then;
+  a red rerun is failed with both outputs. The reruns of one `apply/4` share one wait of 10 minutes
   (`GATEHOUSE_OVERLOAD_WAIT_MS`) for a seat under its ceiling; past it each
   overload red fails naming each seat's load (`testing/FR-1379`). A rerun on
   another seat gives up this seat while it runs there
@@ -28,6 +28,12 @@ defmodule Gatehouse.Gates.Overload do
   refuses the rerun (one whose entry predates the light kind among them)
   is named and leaves it to another seat under its ceiling, this one
   included (`testing/FR-1450`).
+
+  A red whose rerun, as long as its first run, cannot end before
+  `GATEHOUSE_RERUNS_UNTIL` (the time lane-gate leaves for reruns,
+  `deployment/FR-1679`) is not rerun: it stays failed with a line saying so,
+  so the gate ends on the step's red, not on its wall stop
+  (`testing/FR-1422/S4`).
   """
   @moduledoc tier: :internal
 
@@ -135,6 +141,27 @@ defmodule Gatehouse.Gates.Overload do
     do: {no_seat(result, readings), wait}
 
   defp redo(result, first, root, rerun, wait) do
+    case too_late(result, reruns_until()) do
+      nil -> rerun_by_deadline(result, first, root, rerun, wait)
+      late -> {%{result | message: join(result.message, late)}, wait}
+    end
+  end
+
+  defp too_late(_result, nil), do: nil
+
+  defp too_late(result, until) do
+    seconds = round(result.seconds || 0)
+
+    if System.os_time(:second) + seconds > until,
+      do:
+        "==> #{result.step.name}: not rerun: a rerun of #{seconds} s cannot end before the rerun " <>
+          "time GATEHOUSE_RERUNS_UNTIL (#{until}); the red stands"
+  end
+
+  defp reruns_until,
+    do: Gatehouse.Tests.Lanes.reruns_until(Gatehouse.Config.env("GATEHOUSE_RERUNS_UNTIL"))
+
+  defp rerun_by_deadline(result, first, root, rerun, wait) do
     deadline = wait.deadline || deadline()
 
     case rerun.(result, Map.put(first, :deadline, deadline), root) do
@@ -242,6 +269,51 @@ defmodule Gatehouse.Gates.Overload do
     overload?(result, load, state.ceiling) or load_red?(result, load)
   end
 
+  @doc """
+  The steps of `results` that did not run and that only green overload reruns
+  held back, directly or through another such step, in order.
+  """
+  @spec held_back([Result.t()]) :: [Gatehouse.Step.t()]
+  def held_back(results) do
+    passed = for result <- results, passed?(result), into: MapSet.new(), do: result.step.name
+
+    results
+    |> Enum.filter(&(&1.status == :blocked and &1.kind != :cheap_red))
+    |> held_back(passed, [])
+  end
+
+  defp held_back(blocked, passed, held) do
+    case Enum.split_with(blocked, fn result -> Enum.all?(result.blocked_by, &(&1 in passed)) end) do
+      {[], _rest} ->
+        held
+
+      {now, rest} ->
+        steps = Enum.map(now, & &1.step)
+        held_back(rest, Enum.into(steps, passed, & &1.name), held ++ steps)
+    end
+  end
+
+  @doc """
+  `results` with each blocked step's `blocked_by` narrowed to the steps
+  that did not pass, a green overload rerun counting as passed
+  (`testing/FR-1401`).
+  """
+  @spec narrow([Result.t()]) :: [Result.t()]
+  def narrow(results) do
+    passed = for result <- results, passed?(result), into: MapSet.new(), do: result.step.name
+
+    Enum.map(results, fn
+      %Result{status: :blocked, blocked_by: by} = result when is_list(by) ->
+        case Enum.reject(by, &(&1 in passed)) do
+          [] -> result
+          reds -> %{result | blocked_by: reds}
+        end
+
+      result ->
+        result
+    end)
+  end
+
   @doc "Whether `result` is a green overload rerun, which passes its gate."
   @spec passed?(Result.t()) :: boolean()
   def passed?(%Result{status: :environment, kind: kind}) when kind in [:overload, :load_red],
@@ -278,7 +350,7 @@ defmodule Gatehouse.Gates.Overload do
         started = System.monotonic_time(:millisecond)
         files = not_passed(result)
 
-        case run(seat, {name, files}, first[:gate], root) do
+        case run(seat, {name, files}, first[:gate], root, result) do
           {:refused, out, reason} ->
             Mix.shell().info(
               out <> "==> #{name}: #{seat.name} #{reason}; rerunning it on another seat"
@@ -399,7 +471,8 @@ defmodule Gatehouse.Gates.Overload do
   defp join(nil, text), do: text
   defp join(message, text), do: message <> "\n" <> text
 
-  defp pick(root, deadline, refused) do
+  defp pick(root, deadline, refused, beat \\ nil) do
+    beat = beat || %{started: now_ms(), last: now_ms()}
     readings = Enum.reject(readings(root), fn {seat, _} -> seat in refused end)
     under = for {seat, %{load: l, ceiling: c} = r} <- readings, is_number(l), l < c, do: {seat, r}
 
@@ -415,9 +488,42 @@ defmodule Gatehouse.Gates.Overload do
 
       true ->
         Process.sleep(min(@poll_ms, deadline - System.monotonic_time(:millisecond)))
-        pick(root, deadline, refused)
+        pick(root, deadline, refused, seat_beat(beat))
     end
   end
+
+  defp rerun_beat(name, {started, active, beat}, now, {interval, sink}) do
+    printed = :atomics.get(beat, 1)
+    output = :atomics.get(active, 1)
+
+    if now - max(printed, output) >= interval do
+      sink.(
+        Gatehouse.Heartbeat.line("overload", now - started, [
+          {"#{name} rerun", now - started, now - output}
+        ])
+      )
+
+      :atomics.put(beat, 1, now)
+    end
+  end
+
+  defp seat_beat(beat) do
+    now = now_ms()
+
+    if now - beat.last >= Gatehouse.Heartbeat.interval_ms([]) do
+      Mix.shell().info(
+        Gatehouse.Heartbeat.line("overload", now - beat.started, [
+          {"a seat under its ceiling", now - beat.started, nil}
+        ])
+      )
+
+      %{beat | last: now}
+    else
+      beat
+    end
+  end
+
+  defp now_ms, do: System.monotonic_time(:millisecond)
 
   defp readings(root) do
     local = {:local, %{name: Seat.name(root), load: Seat.load(), ceiling: Seat.ceiling(root)}}
@@ -443,9 +549,10 @@ defmodule Gatehouse.Gates.Overload do
   defp reading_text({_seat, %{name: name, load: load, ceiling: ceiling}}),
     do: "#{name} load #{Seat.number(load)} over ceiling #{Seat.number(ceiling)}"
 
-  defp run(:local, step, _gate, root), do: local(step, root)
+  defp run(:local, step, _gate, root, result),
+    do: local(step, root, deadline_ms: max(600_000, round((result.seconds || 0) * 3000)))
 
-  defp run(seat, {name, files}, gate, root),
+  defp run(seat, {name, files}, gate, root, _result),
     do: remote(seat, %{"kind" => kind(gate, name), "files" => files}, root)
 
   defp kind(:precommit, name), do: "precommit-step:" <> name
@@ -454,71 +561,67 @@ defmodule Gatehouse.Gates.Overload do
   @doc false
   @spec local({String.t(), [String.t()] | nil}, Path.t(), keyword()) :: {integer(), String.t()}
   def local({name, files}, root, opts \\ []) do
-    mix = opts[:mix] || System.find_executable("mix")
     quiet = opts[:quiet_ms] || @quiet_ms
     Mix.shell().info("==> #{name}: rerun starts in #{root}")
+    started = System.monotonic_time(:millisecond)
+    interval = Gatehouse.Heartbeat.interval_ms(opts)
+    sink = Keyword.get(opts, :heartbeat, fn line -> Mix.shell().info(line) end)
+    active = :atomics.new(1, [])
+    :atomics.put(active, 1, started)
+    beat = :atomics.new(1, [])
+    :atomics.put(beat, 1, started)
 
-    port =
-      Port.open({:spawn_executable, mix}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        :hide,
+    child =
+      Gatehouse.Child.open(opts[:mix] || "mix", ["gatehouse.step", name | selection(files)],
         cd: root,
-        args: ["gatehouse.step", name | selection(files)],
-        env:
-          for(
-            {k, v} <- [{"GATEHOUSE_PHASE_LOG", "1"} | Gatehouse.Config.child_env()],
-            do: {to_charlist(k), to_charlist(v)}
-          )
-      ])
+        root: root,
+        deadline_ms: opts[:deadline_ms],
+        hang_ms: opts[:hang_ms],
+        env: [{"GATEHOUSE_PHASE_LOG", "1"} | Gatehouse.Config.child_env()],
+        on_tick: fn ->
+          now = System.monotonic_time(:millisecond)
+          rerun_beat(name, {started, active, beat}, now, {interval, sink})
 
-    {status, output} = collect(port, name, quiet, "", System.monotonic_time(:millisecond))
-    {status, output}
-  end
+          if now - :atomics.get(active, 1) >= quiet,
+            do: {:stop, :wait_notes},
+            else: :ok
+        end
+      )
 
-  defp collect(port, name, quiet, output, quiet_since) do
-    wait = max(quiet - (System.monotonic_time(:millisecond) - quiet_since), 0)
-
-    receive do
-      {^port, {:data, data}} ->
-        lines = data |> String.split("\n", trim: true)
+    {output, status, info} =
+      Gatehouse.Child.reduce(child, "", fn data, output ->
+        lines = String.split(data, "\n", trim: true)
 
         for line <- lines,
             String.starts_with?(line, "heavy run:"),
             do: Mix.shell().info("==> #{name}: #{line}")
 
-        active? = Enum.any?(lines, &(not String.starts_with?(&1, "heavy run:")))
-        since = if active?, do: System.monotonic_time(:millisecond), else: quiet_since
-        collect(port, name, quiet, output <> data, since)
+        if Enum.any?(lines, &(not String.starts_with?(&1, "heavy run:"))),
+          do: :atomics.put(active, 1, System.monotonic_time(:millisecond))
 
-      {^port, {:exit_status, status}} ->
-        {status, output}
-    after
-      wait ->
-        kill_child(port)
+        output <> data
+      end)
 
-        message =
-          "rerun of #{name} stopped: printed nothing but wait notes for #{Float.round(quiet / 60_000, 1)} min"
-
-        Mix.shell().info("==> #{name}: #{message}")
-        {124, output <> "\n" <> message}
-    end
+    stopped(output, status, info, name, quiet)
   end
 
-  defp kill_child(port) do
-    case Port.info(port, :os_pid) do
-      {:os_pid, pid} ->
-        System.cmd("pkill", ["-TERM", "-P", to_string(pid)], stderr_to_stdout: true)
-        System.cmd("kill", ["-KILL", to_string(pid)], stderr_to_stdout: true)
+  defp stopped(output, _status, %{ended_by: {:stop, :wait_notes}}, name, quiet) do
+    message =
+      "rerun of #{name} stopped: printed nothing but wait notes for #{Float.round(quiet / 60_000, 1)} min"
 
+    Mix.shell().info("==> #{name}: #{message}")
+    {124, output <> "\n" <> message}
+  end
+
+  defp stopped(output, status, info, name, _quiet) do
+    case Gatehouse.Child.bound_line(info) do
       nil ->
-        :ok
-    end
+        {status, output}
 
-    Port.close(port)
-  rescue
-    ArgumentError -> :ok
+      line ->
+        Mix.shell().info("==> #{name}: #{line}")
+        {status, output <> "\n" <> line}
+    end
   end
 
   defp selection(nil), do: ["--all"]

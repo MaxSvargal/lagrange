@@ -34,6 +34,29 @@ one when neither is set (`testing/FR-1094`). Container tests stay out of a
 plain `mix test` and `mix test.affected` (`testing/FR-936`).
 (check: ops/test/tier_lanes_test.exs)
 
+**A lane-gate seat runs on its share of the loop cluster's connections**
+(`deployment/FR-581`). The `loop_host` role writes `GATEHOUSE_DB_CONNECTIONS`
+into every lane-gate row's settings and `LANE_GATE_ENV`, so the run's unit has
+it: the inventory's `lagrange_loop_lane_gate_db_connections` when set, else the
+cluster's `max_connections` less its reserve, the loop database's limit and the
+stagings' pools, over the host's lane-gate seats (at least the heavy runs),
+rounded down. The defaults give two seats 66 each. A row whose `env` names
+`GATEHOUSE_DB_CONNECTIONS` keeps its own. A computed share under one gate's
+need is refused at load, beside the cluster budget (`deployment/FR-376`),
+naming every figure; an inventory share is the operator's and is not checked.
+(check: packages/lagrange_host/test/loop_connections_test.exs,
+packages/lagrange_host/test/loop_host_lane_gate_env_test.exs)
+
+**A lane-gate entry's wall time will count from its start**
+(`deployment/FR-582`, planned: task 3.1 of
+`bound-a-gate-runs-connections-by-its-cluster`, after
+`end-a-lane-gate-entry-within-its-wall-and-grace`). Today the clock starts with
+the unit, so a hung fetch or a client that never closes standard input is not
+bounded by it. Once built, the entry takes its deadline and arms its watchdog
+before it reads the bundle, the unit gets `RuntimeMaxSec` of the time left plus
+the grace, and an entry that reaches its deadline before its unit exits 124
+with the wall time line. (unenforced)
+
 **Gate commands take a gate slot before they compile** (`testing/FR-1181`).
 `mix precommit`, `mix test.affected`, the lane sets and `mix openspec.check`
 take any slot of the machine's pool; `mix prepush`, `mix test.lanes` and `mix
@@ -124,6 +147,18 @@ end; a pooled server idle for 30 minutes stops, and the account keeps at most
 `:real_schemas` sweep truncates only its own. Setting `LAGRANGE_DB_HOST`, to
 any value, opts out onto that server's one database; set it only on
 purpose. (unenforced)
+
+**A run's lanes stay within its database connection allowance**
+(`testing/FR-1525`). The lane budget reads the allowance from the lane table's
+`db_connections/0`, else `GATEHOUSE_DB_CONNECTIONS` (a positive integer;
+anything else is no allowance), and counts 2 connections a case. The pool,
+pinned by `GATEHOUSE_TEST_LANES` or not, admits a lane only while the held
+lanes' cases stay within the allowance over 2, counting a lane it does not size
+at the plan's cases; a lane that waits prints `held there by DB connections`.
+With no allowance the run is as it was. MEASURED 2026-11-24 on 178: 31 lanes of
+a pool of 10 asked for 310 connections of 200 and the run failed with
+`53300` ([`measurements.md`](measurements.md)).
+(check: packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs)
 
 **Every run prints the database cases that ran no query** (`FR-021`); move
 them to `ExUnit.Case`. A full run writes them to `_build/test/idle_db.tsv`,
@@ -226,6 +261,12 @@ false` would run in no shard at all.
   do not count as output; a holder that only waits ends as hung, and its
   last line names what it last waited for.
   (check: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs)
+* **A gate's child that printed nothing and used no CPU for `hang_minutes` ends with a `hung:` line** (`testing/FR-1397`). Every child the queue runner, the mutation runner, the overload rerun and the remote streams start runs under `Gatehouse.Child`: exit 124 and `hung: printed nothing and used no CPU for N minutes: COMMAND in DIR`, its process group ended with it. `heavy_run: [hang_minutes: 0]` turns the quiet bound off.
+  (check: packages/gatehouse/test/gatehouse/child_test.exs)
+* **A quiet gate prints a heartbeat** (`testing/FR-1399`). A gate that printed nothing for 60 s while it waits on running steps, on a seat for an overload rerun or on that rerun prints `gate: 12m30s; waiting on STEP 9m (last output 4m ago)`, one entry per step it waits on; a busy gate prints none. The heartbeat is output, so an outer `hang_minutes` watch counts it: the inner bound of `Gatehouse.Child` ends an inner hang. The precommit offload and the remote streams end a seat that goes quiet for `hang_minutes` as well.
+  (check: packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs)
+* **No gate code moves the VM's working directory** (`testing/FR-1400`). A Mix task Mix runs once per umbrella child runs as a child process; when a step lands with the VM's working directory moved, the gate puts it back and fails that step with `moved the VM's working directory to DIR`.
+  (check: packages/gatehouse/test/gatehouse/gates_working_directory_test.exs)
 
 ## A browser step that failed
 

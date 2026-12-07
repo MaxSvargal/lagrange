@@ -30,16 +30,20 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           dangling: [{String.t(), String.t()}]
         }
 
-  @doc "The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`, `without:`)."
+  @doc """
+  The roadmap of the tree under `root`; `opts` are those of `graph/3` (`rule:`,
+  `without:`) and `tree:`, a tree already loaded from `root` and `settings`
+  that is used as given (`coding-loop/FR-1581`).
+  """
   @spec build(Path.t(), keyword() | nil, keyword()) :: t()
   def build(root, settings \\ nil, opts \\ []) do
     settings = settings || Gatehouse.OpenSpec.settings(root)
-    tree = Tree.load(root, settings)
+    {tree, opts} = Keyword.pop_lazy(opts, :tree, fn -> Tree.load(root, settings) end)
     archived = ArchiveIndex.changes(root)
     graph = graph(tree, archived, Keyword.put(opts, :settings, settings))
     waves = waves(graph)
 
-    changes = for change <- tree.changes, do: row(root, change, settings, graph, waves)
+    changes = for change <- tree.changes, do: row(root, tree, change, settings, graph, waves)
 
     %{
       changes: changes,
@@ -52,10 +56,11 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     }
   end
 
-  defp row(root, change, settings, graph, waves) do
+  defp row(root, tree, change, settings, graph, waves) do
     unmet = graph.unmet[change.id]
     meta = change.metadata
     tasks = Gatehouse.OpenSpec.Tasks.parse(change.tasks)
+    held = if unmet == [], do: %{}, else: DependencyMet.held(tree, change, unmet, settings)
 
     %{
       id: change.id,
@@ -66,6 +71,9 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       open_dependencies: graph.open[change.id],
       unmet_dependencies: unmet,
       waiting_reasons: graph.reasons[change.id],
+      held: held,
+      free:
+        for(t <- tasks, t.box == :open and is_binary(t.id), not is_map_key(held, t.id), do: t.id),
       tasks: %{ticked: Enum.count(tasks, &(&1.box == :ticked)), total: length(tasks)},
       radius: Metadata.text(meta, "blast_radius"),
       stream: Metadata.text(meta, "stream"),

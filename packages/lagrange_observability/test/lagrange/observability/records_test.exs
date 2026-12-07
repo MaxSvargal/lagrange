@@ -255,7 +255,7 @@ defmodule Lagrange.Observability.RecordsTest do
         Enum.map_join(rows, "\n", &hd/1)
       end)
 
-    assert plan =~ "observability_events_kind_at_index"
+    assert plan =~ ~r/Index (Only )?Scan using observability_events_(repo_)?kind_at_index/
     refute plan =~ "observability_batches"
   end
 

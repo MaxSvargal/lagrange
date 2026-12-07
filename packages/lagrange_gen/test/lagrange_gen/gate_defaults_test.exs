@@ -52,14 +52,15 @@ defmodule LagrangeGen.GateDefaultsTest do
     {out, 0} =
       System.cmd("elixir", ["-e", script],
         cd: product,
-        env: [
-          {"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")}
-          | for(
-              name <-
-                ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH),
-              do: {name, nil}
-            )
-        ],
+        env:
+          Gatehouse.Tests.ChildEnv.env([
+            {"ERL_LIBS", Path.join(Mix.Project.build_path(), "lib")}
+            | for(
+                name <-
+                  ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_TARGET LAGRANGE_PATH),
+                do: {name, nil}
+              )
+          ]),
         stderr_to_stdout: true
       )
 

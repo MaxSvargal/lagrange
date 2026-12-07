@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-03
-status: draft
+status: approved
 level: platform
 depends_on: [serve-the-gateway-on-the-openai-protocol]
 blast_radius: coupled

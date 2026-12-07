@@ -30,6 +30,17 @@ Side effects of this resource's actions, run from the outbox.
  * [effect](#effects-effect)
 
 
+### Examples
+```
+effects do
+  effect :send_invitation,
+    on: [:invite, :reissue],
+    run: MyApp.Accounts.Effects.SendInvitation,
+    retry: 5
+end
+
+```
+
 
 
 

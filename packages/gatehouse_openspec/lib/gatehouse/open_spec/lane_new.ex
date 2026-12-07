@@ -179,6 +179,26 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp claim(_root, _branch, nil), do: :ok
 
   defp claim(root, branch, change) do
+    case claimer(root) do
+      nil -> ref_claim(root, branch, change)
+      section -> section_claim(section, root, branch, change)
+    end
+  end
+
+  # `coding-loop/FR-403`: the section that claims in place of the plain ref claim.
+  defp claimer(root) do
+    Enum.find(
+      Gatehouse.Config.get(:extensions, [], root),
+      &(Code.ensure_loaded?(&1) and function_exported?(&1, :lane_claim, 3))
+    )
+  end
+
+  defp section_claim(section, root, branch, change) do
+    with {:error, text} <- section.lane_claim(root, change, branch),
+         do: {:error, text <> "; nothing created"}
+  end
+
+  defp ref_claim(root, branch, change) do
     with remote when is_binary(remote) <- IdClaims.remote(root),
          :taken <- IdClaims.claim(root, remote, change, branch, "refs/claims/") do
       holder = IdClaims.holder(root, remote, change, "refs/claims/") || "an unknown holder"
@@ -280,7 +300,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
-  `packages/*` that `dir` holds too, replacing what `dir` had there.
+  Mix project two levels below `dir` that `root` holds too, replacing what
+  `dir` had there.
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -297,9 +318,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   end
 
   defp packages(root, dir) do
-    for path <- Path.wildcard(Path.join(root, "packages/*")),
-        rel = Path.relative_to(path, root),
-        File.dir?(Path.join(dir, rel)),
+    for mix_exs <- Path.wildcard(Path.join(dir, "*/*/mix.exs")),
+        rel = mix_exs |> Path.dirname() |> Path.relative_to(dir),
+        not String.starts_with?(rel, ["deps/", "_build/"]),
+        File.dir?(Path.join(root, rel)),
         do: rel
   end
 
@@ -343,16 +365,16 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
       _ ->
         File.rm_rf!(target)
-        {_, 0} = System.cmd("cp", ["-R", "-H", source, target], stderr_to_stdout: true)
+        {_, 0} = System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true)
         :ok
     end
   end
 
   defp fast_flags do
     case :os.type() do
-      {:unix, :darwin} -> ["-c", "-R", "-H"]
-      {:unix, :linux} -> ["-R", "-H", "--reflink=auto"]
-      _ -> ["-R", "-H"]
+      {:unix, :darwin} -> ["-c", "-p", "-R", "-H"]
+      {:unix, :linux} -> ["-p", "-R", "-H", "--reflink=auto"]
+      _ -> ["-p", "-R", "-H"]
     end
   end
 

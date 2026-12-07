@@ -1,6 +1,6 @@
 # SCR-001: the generated-application check runs no generated test, so `platform/FR-241`'s pages test is never run
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; once the runner of `platform/FR-233` exists, it also runs the generated `test/pages_test.exs` of the accounts fixture plan with a members' page, and requires exit 0.
 
@@ -63,3 +63,9 @@ Capabilities affected: platform
   SCR-001 of keep-members-pages-behind-sign-in: it builds this change's
   runner a second time and puts a database and a dependency fetch in a
   unit suite.
+
+## Decision
+
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; task 1.4 runs the generated `test/pages_test.exs` of the accounts plan with a members' page and requires exit 0. Reason: otherwise nothing ever runs the rendered pages test of `platform/FR-241`, so a page left open to signed-out visitors goes unseen.

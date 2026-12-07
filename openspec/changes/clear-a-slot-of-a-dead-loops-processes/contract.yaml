@@ -1,8 +1,0 @@
-requires: []
-
-resources: []
-
-scenarios:
-  - id: coding-loop/FR-1952/S1
-    test: test/lagrange/loop/slot_test.exs
-    app: lagrange_loop

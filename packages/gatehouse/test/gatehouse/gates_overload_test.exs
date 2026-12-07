@@ -9,6 +9,7 @@ defmodule Gatehouse.GatesOverloadTest do
   seat over its ceiling.
   """
   # protects: testing/FR-1349, an overload red that fails the gate, reruns on the loaded seat, or reruns a calm red
+  # protects: testing/FR-1349, an overload red whose green rerun leaves the steps that need it skipped, which fails the gate
   # protects: testing/FR-1476, a precommit step's rerun that waits in the check host's heavy queue
   # protects: testing/FR-1378, a load-steady red that reruns or waits, or a load-sensitive red that does not
   # protects: testing/FR-1379, overload reds that each wait their own bound, or a seat that does not answer read as under its ceiling
@@ -194,6 +195,112 @@ defmodule Gatehouse.GatesOverloadTest do
       refute out =~ "rerunning", out
       refute ssh_calls(seats.dir) =~ "step:sobelow"
       assert overload_events(root) == []
+    end
+  end
+
+  # A step that needs other steps, runs at a calm load and records each run in `ran`.
+  defp needing(root, name, needs, result \\ :ok) do
+    run = fn _argv ->
+      File.write!(Path.join(root, "ran"), name <> "\n", [:append])
+      File.write!(Path.join(root, "loadavg"), "12 12 12\n")
+      result
+    end
+
+    %Gatehouse.Step{name: name, run: run, fix: nil, after: [], needs: needs}
+  end
+
+  defp ran(root) do
+    case File.read(Path.join(root, "ran")) do
+      {:ok, text} -> String.split(text)
+      _ -> []
+    end
+  end
+
+  # Over the ceiling and red here; its rerun on `dev1` is green. The steps
+  # that run after it run on a calm seat.
+  defp held_back(root, last \\ :ok) do
+    prepush([
+      sobelow(root, 52),
+      needing(root, "affected", ["sobelow"]),
+      needing(root, "quarantine", ["sobelow", "affected"], last)
+    ])
+  end
+
+  describe "the steps an overload red held back run after it" do
+    @describetag scenario: "testing/FR-1401/S1"
+
+    test "the steps an overload red held back run after its green rerun", %{root: root} do
+      %{raised: raised, out: out} = held_back(root)
+
+      refute raised, out
+      assert ran(root) == ["affected", "quarantine"]
+      assert out =~ ~r/sobelow\s+ENVIRONMENT \(overload\)/, out
+      assert out =~ ~r/affected\s+ok/, out
+      assert out =~ ~r/quarantine\s+ok/, out
+      assert out =~ "==> held back by sobelow, which passed its rerun: affected, quarantine", out
+    end
+  end
+
+  describe "the steps an overload red held back and fail" do
+    test "a red of a step held back fails the gate", %{root: root} do
+      %{raised: raised, out: out} = held_back(root, {:error, "a real finding"})
+
+      assert raised, out
+      assert ran(root) == ["affected", "quarantine"]
+      assert out =~ ~r/quarantine\s+FAILED/, out
+      assert out =~ "a real finding", out
+    end
+  end
+
+  describe "the steps an overload red held back stay blocked" do
+    @describetag scenario: "testing/FR-1401/S2"
+
+    test "a step another red blocks too stays blocked by that red alone", %{root: root} do
+      %{raised: raised, out: out} =
+        prepush([
+          sobelow(root, 52),
+          failing(root, "calm_c", 52, load: :steady),
+          needing(root, "b", ["sobelow", "calm_c"])
+        ])
+
+      assert raised, out
+      assert ran(root) == []
+      assert out =~ ~r/calm_c\s+FAILED/, out
+      assert out =~ ~r/b\s+skipped, calm_c failed/, out
+    end
+
+    test "a step another red blocks too is not held back" do
+      red = fn name, status, kind ->
+        %Gatehouse.Result{
+          step: %Gatehouse.Step{name: name, run: nil, fix: nil},
+          status: status,
+          kind: kind
+        }
+      end
+
+      blocked = fn name, by ->
+        %{red.(name, :blocked, nil) | blocked_by: by}
+      end
+
+      results = [
+        red.("gettext", :environment, :overload),
+        red.("calm", :failed, nil),
+        blocked.("affected", ["gettext", "calm"]),
+        blocked.("quarantine", ["gettext", "affected"]),
+        blocked.("canary", ["gettext"]),
+        %{red.("text", :blocked, :cheap_red) | blocked_by: ["gettext"]}
+      ]
+
+      assert [%{name: "canary"}] = Gatehouse.Gates.Overload.held_back(results)
+    end
+
+    test "a red rerun runs no step it held back", %{seats: seats, root: root} do
+      File.write!(Path.join(seats.dir, "remote-exit"), "1\n")
+      %{raised: raised, out: out} = held_back(root)
+
+      assert raised, out
+      assert ran(root) == []
+      assert out =~ ~r/affected\s+skipped, sobelow failed/, out
     end
   end
 

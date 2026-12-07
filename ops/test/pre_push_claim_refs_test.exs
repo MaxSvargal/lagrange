@@ -1,6 +1,7 @@
 defmodule Ops.PrePushClaimRefsTest do
   @moduledoc "Gatehouse's pre-push hook checks no push of only claim refs (`testing/FR-1190/S4`)."
   use ExUnit.Case, async: true
+  # guards: packages/gatehouse/priv/githooks/pre-push
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @hook Path.expand("../../packages/gatehouse/priv/githooks/pre-push", __DIR__)
@@ -31,7 +32,11 @@ defmodule Ops.PrePushClaimRefsTest do
   test "a push of only claim refs runs no check, a tag push does", %{tmp_dir: repo} do
     assert hook(repo, ["refs/ids/testing/FR-1"]) == {0, []}
     assert hook(repo, ["refs/ids/testing/FR-1", "refs/claims/x"]) == {0, []}
-    assert hook(repo, ["refs/tags/v1"]) == {1, ["openspec.check"]}
-    assert hook(repo, ["refs/claims/x", "refs/heads/y"]) == {1, ["openspec.check"]}
+
+    assert hook(repo, ["refs/tags/v1"]) ==
+             {1, ["gatehouse.passed", "openspec.check", "openspec.check"]}
+
+    assert hook(repo, ["refs/claims/x", "refs/heads/y"]) ==
+             {1, ["gatehouse.passed", "openspec.check", "openspec.check"]}
   end
 end

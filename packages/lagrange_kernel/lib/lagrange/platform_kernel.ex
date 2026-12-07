@@ -280,9 +280,12 @@ defmodule Lagrange.Platform.Kernel do
     with endpoint when endpoint != nil <- Lagrange.Config.get_env(:lagrange_web_kit, :endpoint),
          app when app != nil <- Application.get_application(endpoint) do
       [
+        {:lagrange_web_kit, nil,
+         [domains: [type: {:list, :string}, variable: "LAGRANGE_DOMAINS", parse: &domains/1]]},
         {app, endpoint,
          [
            secret_key_base: [type: :string, variable: "SECRET_KEY_BASE", required_in: [:prod]],
+           url: [type: :keyword_list, variable: "LAGRANGE_DOMAINS", parse: &first_domain_url/1],
            url: [type: :keyword_list, variable: "PHX_HOST", parse: &public_url/1],
            http: [type: :keyword_list, variable: "PORT", parse: &listen/1],
            http: [
@@ -296,6 +299,25 @@ defmodule Lagrange.Platform.Kernel do
       ]
     else
       nil -> []
+    end
+  end
+
+  defp domains(value) do
+    value
+    |> String.split(",")
+    |> Enum.map(&(&1 |> String.trim() |> String.downcase()))
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
+    |> case do
+      [] -> nil
+      hosts -> hosts
+    end
+  end
+
+  defp first_domain_url(value) do
+    case domains(value) do
+      [first | _rest] -> public_url(first)
+      nil -> nil
     end
   end
 

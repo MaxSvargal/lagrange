@@ -75,7 +75,12 @@ defmodule Gatehouse.Tests.FailFastTest do
   # A lane whose script waits for the mark files of `wait`, then runs `body`.
   defp lane(ctx, name, wait, body, env \\ []) do
     path = Path.join(ctx.tmp, "#{name}.sh")
-    waits = for mark <- wait, do: "until [ -e #{mark(ctx, mark)} ]; do sleep 0.1; done\n"
+
+    waits =
+      for mark <- wait,
+          do:
+            "i=0; until [ -e #{mark(ctx, mark)} ] || [ $i -ge 600 ]; do sleep 0.1; i=$((i+1)); done\n"
+
     File.write!(path, ["#!/bin/sh\n", waits, body])
     File.chmod!(path, 0o755)
     {name, "", {:script, path}, env}
@@ -150,7 +155,7 @@ defmodule Gatehouse.Tests.FailFastTest do
         {"GATEHOUSE_HOST_HEAVY_RUNS", nil},
         {"GATEHOUSE_MACHINE_SLOT", nil},
         {"GATEHOUSE_TEST_PASSES", nil},
-        {"GATEHOUSE_KEEP_GOING", nil},
+        {"GATEHOUSE_KEEP_GOING", "0"},
         {"GATEHOUSE_ALL", nil},
         {"GATEHOUSE_FAIL_FAST", nil}
       ]
@@ -291,7 +296,7 @@ defmodule Gatehouse.Tests.FailFastTest do
   end
 
   @tag scenario: "testing/FR-1123/S4"
-  test "keep going after a cheap red starts neither scenario", ctx do
+  test "a cheap red of a run that stops at its first red starts neither scenario", ctx do
     write_cheap(ctx, "text")
     heavy = Ports.heavy_port()
     lanes = [scenario(ctx, "one", [], heavy), scenario(ctx, "two", [], heavy)]
@@ -306,12 +311,12 @@ defmodule Gatehouse.Tests.FailFastTest do
     }] ++ (#{suites(lanes, 2)} |> Enum.map(&%{&1 | after: ["text"]}))
     """
 
-    port = gate(ctx, steps, [{"GATEHOUSE_KEEP_GOING", "1"}])
+    port = gate(ctx, steps, [])
     until(port, "red: text failed after")
     out = ended(port)
     assert [_] = Events.read(ctx.root, kind: "step_red", with_test: true)
 
-    assert out =~ ~r/suites\s+not run: cheap red in text/
+    assert out =~ ~r/suites\s+skipped.*not run, the gate is red in step text/
     assert out =~ "exit: red"
     for name <- ~w(one two), do: refute(File.exists?(mark(ctx, name <> ".asking")))
   end

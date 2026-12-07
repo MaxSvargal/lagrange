@@ -165,7 +165,7 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
     assert File.read_link!(Path.join(ctx.gateway, "current")) == "0.9.0-000000000000"
   end
 
-  @tag scenario: "deployment/FR-342/S6"
+  @tag scenario: "deployment/FR-342/S6/switch-fails-after-link"
   test "a switch that fails after the link moved puts the gateway back and stops the cutover",
        ctx do
     File.write!(Path.join(ctx.release, "GATEWAY_WIRE"), "3\n")
@@ -248,7 +248,7 @@ defmodule Lagrange.Hosting.GatewayUpgradeTest do
     assert calls(ctx) == ["is-active --quiet #{@unit}"]
   end
 
-  @tag scenario: "deployment/FR-222/S3"
+  @tag scenario: "deployment/FR-222/S3/serving-release-version"
   test "a gateway that drops the serving release's version is not compatible", ctx do
     serving = Path.join(ctx.dir, "serving")
     next = Path.join(ctx.dir, "next")

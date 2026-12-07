@@ -103,8 +103,8 @@ hold: waiting for review   # keeps the loop off the change; a commit removing it
 hold_by: person            # person | orchestrator; absent counts as the person
 ```
 
-Beside these and `created`, `guards`, `skip_specs`, `version`, `goal` and
-`metric`, any top-level key is a check finding naming the nearest known key
+Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
+`metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
 `hold_by:`; the orchestrator lifts only its own holds.
@@ -126,7 +126,9 @@ An agent does not edit `openspec/lessons.tsv`, `openspec/specs/**`, a
 change's `contract.yaml`, `openspec/principles.md` or
 `packages/gatehouse_openspec/priv/openspec/principles.md`: the `readonly:`
 globs of `.gatehouse.exs` name them, an agent's diff is refused and a
-person's is reported. (check: readonly)
+person's is reported. An approved contract changes only by
+`mix gatehouse.openspec.approve CHANGE --commit`, which an agent runs in a
+person's name only on that person's explicit word. (check: readonly)
 
 A ticked task carries a `Fault-injection:` and a `Caught-by:` line under
 it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked

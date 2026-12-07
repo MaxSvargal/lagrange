@@ -23,3 +23,67 @@ timeout, and the tenant, user, run, billing, webhook and observability pages.
 - Do not call the kit's own live views, components or plugs from product
   code: they change without notice. Build on the declaration and the
   modules above.
+
+<!-- dsl:start: written by `mix gatehouse.dsl_rules --write`; edit the extension's docs -->
+
+## DSL reference
+
+### `LagrangeAdminWeb.ProductAdmin.Dsl`
+
+`pages`: The product's pages, in sidebar order.
+
+```elixir
+pages do
+  page "/promos", label: "Promos", icon: "hero-gift"
+end
+```
+
+`pages.page`: A sidebar entry, and the LiveResource mounted at its path when it names one.
+
+```elixir
+page "/promos", label: "Promos", icon: "hero-gift", live_resource: MyAppAdminWeb.Promos
+```
+
+`run_sections`: The sections the run page shows after the engine's run, in order.
+
+```elixir
+run_sections do
+  section :build, MyAppAdminWeb.BuildSection
+end
+```
+
+`run_sections.section`: A section of the run page, an `LagrangeAdminWeb.RunSection`.
+
+```elixir
+section :build, MyAppAdminWeb.BuildSection
+```
+
+`tenant_sections`: The sections the tenant page shows before its audit events, in order.
+
+```elixir
+tenant_sections do
+  section :projects, MyAppAdminWeb.ProjectsSection
+end
+```
+
+`tenant_sections.section`: A paged section of the tenant page, an `LagrangeAdminWeb.TenantSection`.
+
+```elixir
+section :projects, MyAppAdminWeb.ProjectsSection
+```
+
+`prompt_previews`: The prompt page's previews, an `LagrangeAdminWeb.PromptPreview` each.
+
+```elixir
+prompt_previews do
+  preview "brand.", MyAppAdminWeb.BrandPreview
+end
+```
+
+`prompt_previews.preview`: The preview of every prompt whose subject starts with the prefix.
+
+```elixir
+preview "brand.", MyAppAdminWeb.BrandPreview
+```
+
+<!-- dsl:end -->

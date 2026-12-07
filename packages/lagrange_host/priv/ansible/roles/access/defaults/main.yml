@@ -6,3 +6,33 @@ lagrange_sshd_effective:
   kbdinteractiveauthentication: "no"
   permitemptypasswords: "no"
   pubkeyauthentication: "yes"
+# People's accounts that may log in over ssh on top of the ones the roles manage (deployment/FR-2024).
+lagrange_ssh_extra_users: []
+# The AllowUsers of the hardening drop-in: the converge's own login, the loop owner, the loop operator, the agent
+# accounts, the egress exit account on an exit host (deployment/FR-2209) and lagrange_ssh_extra_users, root never; empty, and no AllowUsers line, on a host that is no loop host
+# and names no extra user (deployment/FR-2024).
+lagrange_ssh_allow_users: >-
+  {{ (([ansible_user | default(lookup('ansible.builtin.env', 'USER'))]
+        + ([lagrange_loop_owner.name] if lagrange_loop_owner is defined else [])
+        + [lagrange_loop_operator | default('')]
+        + (lagrange_loop_claude_accounts | default([]) | selectattr('user', 'defined') | map(attribute='user') | list)
+        + ([lagrange_egress_exit_user | default('lagrange-egress-exit')] if lagrange_egress_exit_clients | default([]) | length > 0 else [])
+        + lagrange_ssh_extra_users) | reject('in', ['', 'root']) | unique | list)
+     if lagrange_loop_owner is defined or lagrange_ssh_extra_users | length > 0 else [] }}
+# Where people's homes are: an account there holding an authorized key must be in AllowUsers (deployment/FR-2024).
+lagrange_ssh_home_root: /home
+# The account table read for the service accounts (uid 1 to 999) holding a key in their home, which every product's
+# roles provision for another host to log in, so AllowUsers keeps them whichever product converges (deployment/FR-2024).
+lagrange_ssh_passwd: /etc/passwd
+# The operator's addresses the brute-force guard never bans, on top of loopback and the fleet's hosts (deployment/FR-2029).
+lagrange_ssh_guard_allow: []
+# The inventory's own hosts, by ansible_host and WireGuard address, which the guard never bans either (deployment/FR-2029).
+lagrange_ssh_guard_inventory: >-
+  {{ (groups['all'] | map('extract', hostvars, 'ansible_host') | select('defined') | list)
+     + (groups['all'] | map('extract', hostvars, 'lagrange_wg_address') | select('defined') | list) }}
+lagrange_ssh_guard_own: >-
+  {{ (['127.0.0.1/8', '::1'] + ((lagrange_fleet.addresses | default([])) if lagrange_fleet is defined else [])
+      + lagrange_ssh_guard_inventory + lagrange_ssh_guard_allow) | reject('equalto', '') | unique | list }}
+# Each product's converge keeps its own list here, and the jail ignores the union, so one product's converge never
+# drops another's hosts (deployment/FR-2029).
+lagrange_ssh_guard_dir: /etc/lagrange/ssh-guard-allow.d

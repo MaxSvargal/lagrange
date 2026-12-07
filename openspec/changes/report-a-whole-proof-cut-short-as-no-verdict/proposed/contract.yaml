@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2217/S1
+    test: packages/lagrange_host/test/loop_host_green_deadline_test.exs
+    app: lagrange_host

@@ -45,6 +45,7 @@ defmodule LagrangeHost.LoopRows do
          :ok <- insteadofs(repos, path),
          :ok <- checkouts(repos, path),
          :ok <- assets(repos, path),
+         :ok <- headless_browsers(repos, path),
          {:ok, claude} <- rows(claude, "lagrange_loop_claude_accounts", path),
          :ok <- sign_ins(claude, path),
          :ok <- name(owner, path),
@@ -256,6 +257,52 @@ defmodule LagrangeHost.LoopRows do
 
         _ ->
           nil
+      end
+    end)
+  end
+
+  # A row's `headless_browser` (`deployment/FR-1609`): a Chrome for Testing version, its archive's sha256 and the
+  # command it puts on the PATH; one version per command on a host.
+  defp headless_browsers(repos, path) do
+    declared =
+      for {%{"headless_browser" => value} = row, index} <- Enum.with_index(repos, 1),
+          do: {label(row, index), value}
+
+    case Enum.find(declared, fn {_label, value} -> not headless_browser?(value) end) do
+      nil ->
+        one_version_per_command(declared, path)
+
+      {label, _value} ->
+        {:error,
+         "#{path}: row #{label} of lagrange_loop_repos has a headless_browser that is not " <>
+           "{source: chrome_for_testing, version: A.B.C.D, sha256: 64 hex digits, command: a name}; " <>
+           "give the version and the sha256 of its linux64 archive"}
+    end
+  end
+
+  defp headless_browser?(
+         %{"source" => "chrome_for_testing", "version" => version, "sha256" => sha} = value
+       )
+       when is_binary(version) and is_binary(sha) do
+    Map.keys(value) -- ~w(source version sha256 command) == [] and
+      Regex.match?(~r/\A\d+(\.\d+){3}\z/, version) and Regex.match?(~r/\A[0-9a-f]{64}\z/, sha) and
+      Regex.match?(~r/\A[a-z][a-z0-9_-]*\z/, to_string(Map.get(value, "command", "chrome")))
+  end
+
+  defp headless_browser?(_value), do: false
+
+  defp one_version_per_command(declared, path) do
+    declared
+    |> Enum.group_by(fn {_label, value} -> Map.get(value, "command", "chrome") end)
+    |> Enum.find_value(:ok, fn {command, rows} ->
+      case rows |> Enum.uniq_by(fn {_label, value} -> Map.delete(value, "command") end) do
+        [_] ->
+          nil
+
+        [{a, _}, {b, _} | _] ->
+          {:error,
+           "#{path}: rows #{a} and #{b} of lagrange_loop_repos declare different headless browsers " <>
+             "as #{command}; give them one version or different commands"}
       end
     end)
   end

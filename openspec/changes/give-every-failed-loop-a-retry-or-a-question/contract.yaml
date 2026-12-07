@@ -22,3 +22,6 @@ scenarios:
   - id: coding-loop/FR-571/S2
     test: test/lagrange/loop/failed_wait_line_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-570/S4
+    test: test/lagrange/loop/failed_triage_test.exs
+    app: lagrange_loop

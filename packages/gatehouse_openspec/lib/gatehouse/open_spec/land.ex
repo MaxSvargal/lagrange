@@ -37,7 +37,8 @@ defmodule Gatehouse.OpenSpec.Land do
   `:change` (the change it lands), `:lane` (its worktree; default the
   worktree that has the branch checked out), `:owner` (true: this OS
   process lands the entry itself through `run/2`'s `:own`, and other landers
-  leave it to it while it lives), `:fields` (more fields the entry carries,
+  leave it to it while it lives), `:priority` (`"urgent"` forms batches of
+  its own ahead of the queue, `coding-loop/FR-1966`; default normal), `:fields` (more fields the entry carries,
   such as a hand-back record's `rehearse`, `approve` and `priority`),
   `:no_carry` (true: a superseding entry keeps only its own `approve` names,
   `coding-loop/FR-1573`), `:base` (the branch whose approved changes are not
@@ -59,12 +60,22 @@ defmodule Gatehouse.OpenSpec.Land do
       entry = if opts[:owner], do: Map.put(entry, "owner", owner()), else: entry
       entry = Map.merge(Map.new(opts[:fields] || %{}), entry)
 
+      entry =
+        if opts[:priority] == "urgent",
+          do: Map.merge(entry, urgent_fields(opts)),
+          else: entry
+
       dir = Store.dir(root)
       queued = Store.put(dir, entry)
       {:ok, supersede_ancestors(root, dir, queued, opts)}
     else
       {:error, message} when is_binary(message) -> {:error, message}
     end
+  end
+
+  defp urgent_fields(opts) do
+    %{"priority" => "urgent", "grant" => opts[:grant], "reason" => opts[:reason]}
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
   end
 
   @doc """
@@ -637,9 +648,11 @@ defmodule Gatehouse.OpenSpec.Land do
 
   @doc """
   `mix gatehouse.land` at checkout `root`: `enqueue [BRANCH] [--change
-  CHANGE] [--lane PATH]`, `enqueue --from-handback PATH`, `run` or
-  `status`. `opts` go to `run/2`. Returns the exit status and the text to
-  print.
+  CHANGE] [--lane PATH] [--no-carry] [--urgent --grant ID --reason TEXT]`,
+  `enqueue --from-handback PATH`, `run` or `status`. `--urgent` (`coding-loop/FR-1966`) needs a grant that
+  `land: [hotfix_grants:]` holds for `hotfix` and a reason, and is refused
+  to an agent (`opts[:actor]`, default `GATEHOUSE_ACTOR`). `opts` go to
+  `run/2`. Returns the exit status and the text to print.
   """
   @spec command(Path.t(), [String.t()], keyword()) :: {non_neg_integer(), String.t()}
   def command(root, argv, opts) do
@@ -648,6 +661,9 @@ defmodule Gatehouse.OpenSpec.Land do
         strict: [
           change: :string,
           lane: :string,
+          urgent: :boolean,
+          grant: :string,
+          reason: :string,
           from_handback: :string,
           no_carry: :boolean
         ]
@@ -667,11 +683,17 @@ defmodule Gatehouse.OpenSpec.Land do
         end
 
       ["enqueue" | rest] when length(rest) <= 1 ->
-        case enqueue(root, List.first(rest), flags) do
-          {:ok, entry} ->
-            {0,
-             "queued #{entry["branch"]} at #{short(entry["head"])} (#{length(queue(root))} queued)"}
-
+        with {:ok, priority} <-
+               priority(root, flags, opts[:actor] || Gatehouse.Config.env("GATEHOUSE_ACTOR")),
+             {:ok, entry} <-
+               enqueue(
+                 root,
+                 List.first(rest),
+                 Keyword.take(flags, [:change, :lane, :no_carry]) ++ priority
+               ) do
+          {0,
+           "queued #{entry["branch"]} at #{short(entry["head"])}#{urgent_note(entry)} (#{length(queue(root))} queued)"}
+        else
           {:error, message} ->
             {1, "gatehouse.land enqueue: " <> message}
         end
@@ -697,9 +719,43 @@ defmodule Gatehouse.OpenSpec.Land do
 
       _ ->
         {2,
-         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] [--no-carry] | enqueue --from-handback PATH | run | status"}
+         "usage: mix gatehouse.land enqueue [BRANCH] [--change CHANGE] [--lane PATH] [--no-carry] [--urgent --grant ID --reason TEXT] | enqueue --from-handback PATH | run | status"}
     end
   end
+
+  # `coding-loop/FR-1966`: an urgent entry needs a hotfix grant and a reason,
+  # and never comes from an agent; until the grants table of
+  # `coding-loop/FR-904` is built the grants are `land: [hotfix_grants:]`.
+  defp priority(root, flags, actor) do
+    grant = flags[:grant]
+    grants = :land |> Gatehouse.Config.section(root) |> hotfix_grants()
+
+    cond do
+      not Keyword.get(flags, :urgent, false) ->
+        {:ok, []}
+
+      actor == "agent" ->
+        {:error, "--urgent: an agent session never queues an urgent entry"}
+
+      grant in [nil, ""] ->
+        {:error, "--urgent needs --grant ID, a grant held for hotfix"}
+
+      grant not in grants ->
+        {:error,
+         "--urgent: grant #{grant} is not held for hotfix (land: [hotfix_grants:] holds #{inspect(grants)})"}
+
+      flags[:reason] in [nil, ""] ->
+        {:error, "--urgent needs --reason TEXT"}
+
+      true ->
+        {:ok, [priority: "urgent", grant: grant, reason: flags[:reason]]}
+    end
+  end
+
+  defp hotfix_grants(land), do: land |> Keyword.get(:hotfix_grants, []) |> Enum.map(&to_string/1)
+
+  defp urgent_note(%{"priority" => "urgent", "grant" => grant}), do: " urgent by grant #{grant}"
+  defp urgent_note(_entry), do: ""
 
   defp render(%{lander: lander, queue: queue, outcomes: outcomes, lead: lead}) do
     lander_line =

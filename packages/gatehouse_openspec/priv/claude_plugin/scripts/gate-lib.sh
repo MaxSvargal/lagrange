@@ -209,6 +209,16 @@ gate_base() {
   (cd "$1" && kit_export "$1" && mix gatehouse.base --ref 2>/dev/null) || true
 }
 
+# Whether checkout $1 is on a lane (testing/FR-2063): a branch that is not the
+# base. A detached HEAD, or a base that cannot be read, is not a lane.
+on_lane() {
+  local base branch
+  base=$(gate_base "$1")
+  branch=$(git -C "$1" symbolic-ref -q --short HEAD 2>/dev/null) || return 1
+  [ -n "$base" ] && [ -n "$branch" ] || return 1
+  [ "$branch" != "$base" ] && [ "$branch" != "${base#origin/}" ]
+}
+
 # The kit checkout file of checkout $1 (verification/FR-1300): `lagrange-path`
 # in its own git directory, one per worktree and never tracked.
 kit_file() {

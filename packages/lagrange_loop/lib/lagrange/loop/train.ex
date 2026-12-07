@@ -187,8 +187,10 @@ defmodule Lagrange.Loop.Train do
   def handed_off(root, config) do
     %{lander: lander, queue: queue} = Queue.status(root)
     outcomes = Store.outcomes(Store.dir(root), @window)
+    waiting = waiting(root)
+    superseded(root, config, queue, outcomes, waiting)
 
-    for %{data: %{"branch" => branch, "head" => head}} = event <- waiting(root) do
+    for %{data: %{"branch" => branch, "head" => head}} = event <- waiting do
       settled = Enum.filter(outcomes, &(&1["branch"] == branch and &1["head"] == head))
 
       queued? =
@@ -214,6 +216,24 @@ defmodule Lagrange.Loop.Train do
     end
 
     :ok
+  end
+
+  # coding-loop/FR-2070: a failed entry whose change a newer hand-off took
+  # over would stay first in the queue and stop every landing behind it.
+  defp superseded(root, config, queue, outcomes, waiting) do
+    named = MapSet.new(waiting, & &1.data["branch"])
+    intake = get_in(config, [:land, :intake])
+
+    for %{"branch" => branch, "head" => head} = entry <- queue,
+        not MapSet.member?(named, branch),
+        not (is_binary(intake) and String.starts_with?(branch, intake)),
+        match?(
+          %{"outcome" => "failed"},
+          outcomes |> Enum.filter(&(&1["branch"] == branch and &1["head"] == head)) |> List.last()
+        ) do
+      Queue.dequeue(root, branch)
+      remove_lane(root, entry["lane"])
+    end
   end
 
   defp waiting(root) do

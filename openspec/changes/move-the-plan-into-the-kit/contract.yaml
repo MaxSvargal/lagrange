@@ -1,0 +1,57 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: platform/FR-366/S1
+    test: test/lagrange_gen/plan/vocabulary_test.exs
+    app: lagrange_gen
+  - id: platform/FR-366/S2
+    test: test/lagrange_gen/plan/vocabulary_test.exs
+    app: lagrange_gen
+  - id: platform/FR-367/S1
+    test: test/lagrange_gen/plan/structs_test.exs
+    app: lagrange_gen
+  - id: platform/FR-367/S2
+    test: test/lagrange_gen/plan/structs_test.exs
+    app: lagrange_gen
+  - id: platform/FR-368/S1
+    test: test/lagrange_gen/plan/rules_test.exs
+    app: lagrange_gen
+  - id: platform/FR-368/S2
+    test: test/lagrange_gen/plan/rules_test.exs
+    app: lagrange_gen
+  - id: platform/FR-369/S1
+    test: test/lagrange_gen/operations_support_test.exs
+    app: lagrange_gen
+  - id: platform/FR-369/S2
+    test: test/lagrange_gen/operations_support_test.exs
+    app: lagrange_gen
+  - id: platform/FR-370/S1
+    test: test/lagrange_gen/scope_test.exs
+    app: lagrange_gen
+  - id: platform/FR-370/S2
+    test: test/lagrange_gen/scope_test.exs
+    app: lagrange_gen
+  - id: platform/FR-370/S3
+    test: test/lagrange_gen/scope_test.exs
+    app: lagrange_gen
+  - id: platform/FR-371/S1
+    test: test/lagrange_gen/plan/invariants_test.exs
+    app: lagrange_gen
+  - id: platform/FR-371/S2
+    test: test/lagrange_gen/plan/property_test.exs
+    app: lagrange_gen
+  - id: platform/FR-372/S1
+    test: test/lagrange_gen/traits_requires_test.exs
+    app: lagrange_gen
+  - id: platform/FR-372/S2
+    test: test/lagrange_gen/traits_requires_test.exs
+    app: lagrange_gen
+  - id: platform/FR-372/S3
+    test: test/lagrange_gen/traits_requires_test.exs
+    app: lagrange_gen

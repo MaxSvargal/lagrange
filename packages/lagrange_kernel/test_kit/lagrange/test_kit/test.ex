@@ -8,8 +8,6 @@ if Mix.env() == :test do
     """
     @moduledoc tier: :public
 
-    import Ecto.Query, only: [from: 2]
-
     @surface [
       %{
         entry: {Lagrange.Platform.Test, :settle, 1},
@@ -33,7 +31,10 @@ if Mix.env() == :test do
     @spec settle(keyword()) :: :ok
     def settle(opts \\ []) do
       deadline = System.monotonic_time(:millisecond) + Keyword.get(opts, :deadline_ms, 5_000)
-      settle(queues(), deadline)
+      queues = queues()
+      result = settle(queues, deadline)
+      report_unattributed(queues)
+      result
     end
 
     @doc "The queues the kernel's, billing's and storage's workers declare."
@@ -54,6 +55,12 @@ if Mix.env() == :test do
     end
 
     defp settle(queues, deadline) do
+      LagrangeTestKit.Queries.stage_own_jobs(
+        &Oban.Repo.query!(Oban.config(), &1, &2),
+        names(queues),
+        DateTime.utc_now()
+      )
+
       ran = Enum.reduce(queues, 0, &(&2 + drain(&1)))
 
       cond do
@@ -71,17 +78,37 @@ if Mix.env() == :test do
       |> Enum.sum()
     end
 
-    defp left(queues) do
-      names = Enum.map(queues, &Atom.to_string/1)
+    defp names(queues), do: Enum.map(queues, &Atom.to_string/1)
 
-      Oban.Repo.all(
-        Oban.config(),
-        from(j in Oban.Job,
-          where: j.state == "available" and j.queue in ^names,
-          select: {j.queue, j.worker},
-          lock: "FOR UPDATE SKIP LOCKED"
+    defp left(queues) do
+      sql =
+        "SELECT queue, worker FROM oban_jobs WHERE state = 'available' AND queue = ANY($1) AND " <>
+          LagrangeTestKit.Queries.owned_jobs("$2") <> " FOR UPDATE SKIP LOCKED"
+
+      %{rows: rows} =
+        Oban.Repo.query!(Oban.config(), sql, [
+          names(queues),
+          LagrangeTestKit.Queries.owner_text() || ""
+        ])
+
+      Enum.map(rows, fn [queue, worker] -> {queue, worker} end)
+    end
+
+    defp report_unattributed(queues) do
+      sql =
+        "SELECT queue, worker, id FROM oban_jobs WHERE state = 'available' AND queue = ANY($1) " <>
+          "AND meta->>'lagrange_owner' IS NULL AND NOT (#{LagrangeTestKit.Queries.written_here()}) " <>
+          "ORDER BY id"
+
+      %{rows: rows} = Oban.Repo.query!(Oban.config(), sql, [names(queues)])
+
+      for [queue, worker, id] <- rows do
+        IO.puts(
+          "unattributed job: #{queue} #{worker} #{id} (carry the owner with Lagrange.Owner.carry/0)"
         )
-      )
+      end
+
+      :ok
     end
 
     defp left_message(left) do

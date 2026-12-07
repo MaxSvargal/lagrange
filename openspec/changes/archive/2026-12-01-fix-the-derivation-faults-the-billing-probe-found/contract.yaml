@@ -1,0 +1,72 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9111/S1
+    test: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9111/S2
+    test: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9111/S3
+    test: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9111/S4
+    test: packages/lagrange_resource/test/lagrange/examples/identity_examples_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9112/S1
+    test: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9112/S2
+    test: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9112/S3
+    test: packages/lagrange_resource/test/lagrange/examples/check_constraint_seed_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9113/S1
+    test: packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9113/S2
+    test: packages/lagrange_resource/test/lagrange/examples/failed_base_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9114/S1
+    test: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9114/S2
+    test: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9114/S3
+    test: packages/lagrange_resource/test/lagrange/examples/product_behaviour_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9115/S1
+    test: packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9115/S2
+    test: packages/lagrange_resource/test/lagrange/examples/value_constraints_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9116/S1
+    test: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9116/S2
+    test: packages/lagrange_resource/test/lagrange/examples/probe_scope_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9117/S1
+    test: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9117/S2
+    test: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs
+    app: lagrange_resource
+  - id: verification/FR-9117/S3
+    test: packages/lagrange_resource/test/lagrange/examples/another_tenant_kind_test.exs
+    app: lagrange_resource
+  - id: testing/FR-1641/S1
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1641/S2
+    test: packages/lagrange_test_kit/test/lagrange_test_kit/laws_uncovered_test.exs
+    app: lagrange_test_kit

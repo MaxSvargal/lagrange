@@ -42,7 +42,9 @@ defmodule Lagrange.ModelAccess.Cli.Events do
   Required: the wrapper stops sending after one stdio window of
   unacknowledged bytes, which would look like a silent harness.
   """
-  @spec acknowledge(port(), pos_integer()) :: :ok
+  @spec acknowledge(port() | pid(), pos_integer()) :: :ok
+  def acknowledge(runner, _byte_count) when is_pid(runner), do: :ok
+
   def acknowledge(port, byte_count) when byte_count > 0 do
     MuonTrap.Port.report_bytes_handled(port, byte_count)
   end

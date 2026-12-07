@@ -27,8 +27,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
   @doc """
   Every link and subject finding over the project at `root`. A finding's
-  rule is `unlinked`, `baselined_linked`, `stale_row`, `orphan_key` or
-  `subject`.
+  rule is `unlinked`, `baselined_linked`, `stale_row`, `coverage`,
+  `orphan_key` or `subject`.
   """
   @impl true
   @spec findings(Path.t()) :: [Finding.t()]
@@ -49,7 +49,8 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
     tests = tests(root, settings, cache?)
     baseline_file = settings[:unlinked]
     baseline = baseline(root, baseline_file)
-    linked_ids = linked_ids(tests)
+    {covered, coverage} = coverage(root, settings[:coverage], living, Enum.drop(held, 2))
+    linked_ids = MapSet.union(linked_ids(tests), covered)
     linked = &MapSet.member?(linked_ids, &1)
 
     unlinked =
@@ -78,8 +79,64 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
 
     keyed = key_findings(tests, known, defs)
     if cache?, do: Gatehouse.SourceCache.save()
-    read_none(settings, known, tests, unlinked) ++ unlinked ++ stale ++ baselined_linked ++ keyed
+
+    read_none(settings, known, tests, unlinked) ++
+      unlinked ++ stale ++ baselined_linked ++ coverage ++ keyed
   end
+
+  # The `coverage:` rows (`verification/FR-1006`, `verification/FR-1007`):
+  # the product scenarios a held platform id links, and a finding per row
+  # that is malformed or no longer holds.
+  defp coverage(_root, nil, _living, _upstream), do: {MapSet.new(), []}
+
+  defp coverage(root, file, living, upstream) do
+    platform = fn id ->
+      Enum.any?(
+        upstream,
+        &(Map.has_key?(&1.scenarios, id) or MapSet.member?(&1.requirements, id))
+      )
+    end
+
+    rows =
+      case File.read(Path.join(root, file)) do
+        {:ok, text} -> text |> String.split("\n") |> Enum.with_index(1)
+        {:error, _} -> []
+      end
+
+    results =
+      for {text, line} <- rows,
+          String.trim(text) != "" and not String.starts_with?(String.trim(text), "#"),
+          do: coverage_row(String.split(String.trim(text), "\t"), file, line, living, platform)
+
+    {for({:linked, id} <- results, into: MapSet.new(), do: id),
+     for({:finding, finding} <- results, do: finding)}
+  end
+
+  defp coverage_row([product, id], file, line, living, platform)
+       when product != "" and id != "" do
+    cond do
+      not Map.has_key?(living.scenarios, product) ->
+        {:finding,
+         finding(:coverage, file, line, "#{product} is in no living spec; the row is stale")}
+
+      not platform.(id) ->
+        {:finding,
+         finding(
+           :coverage,
+           file,
+           line,
+           "#{product}: no upstream living spec holds #{id}; the row no longer proves it"
+         )}
+
+      true ->
+        {:linked, product}
+    end
+  end
+
+  defp coverage_row(_columns, file, line, _living, _platform),
+    do:
+      {:finding,
+       finding(:coverage, file, line, "a row holds two tab-separated columns: product, platform")}
 
   defp read_none(settings, known, tests, unlinked) do
     trees = Enum.join(settings[:trees], ", ")
@@ -112,7 +169,7 @@ defmodule Gatehouse.OpenSpec.ScenarioLinks do
   defp input?(path, settings) do
     dir = settings[:root]
 
-    path == settings[:unlinked] or
+    path == settings[:unlinked] or path == settings[:coverage] or
       String.starts_with?(path, dir <> "/specs/") or
       Regex.match?(~r{^#{Regex.escape(dir)}/changes/(?!archive/)[^/]+/specs/}, path) or
       Enum.any?(settings[:sources], &under?(path, &1)) or

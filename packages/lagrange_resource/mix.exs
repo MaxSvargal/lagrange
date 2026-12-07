@@ -39,7 +39,9 @@ defmodule LagrangeResource.MixProject do
       else: []
   end
 
-  def application, do: [extra_applications: [:logger]]
+  # `mix fix` of a product runs each of these (`verification/FR-1245`).
+  def application,
+    do: [extra_applications: [:logger], env: [gatehouse_fixes: ["lagrange.golden.write"]]]
 
   defp lockfile do
     umbrella = Path.expand("../../mix.lock", __DIR__)

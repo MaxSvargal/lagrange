@@ -4,21 +4,25 @@ if Mix.env() == :test do
     A companion's properties (`verification/FR-008`, `verification/FR-016`,
     `verification/FR-019`): a generator filtered by the subject's `requires`,
     one run of the subject on a drawn input, the property each verified action
-    derives from its declared outcomes and `ensures`, and a failure printed as
-    a ready `example`.
+    derives from its declared outcomes and contract (`verification/FR-1248`: the
+    draws its `requires` keeps, held to its `ensures` and to each invariant whose
+    `after` names it), and a failure printed as a ready `example`.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Generator, Given, Info, Product, Runner, Step}
+    alias Lagrange.Examples.{Flows, Generator, Given, Info, Runner}
+    alias Lagrange.Resource.Invariants
     alias Lagrange.Resource.Verification
-
-    @compile {:no_warn_undefined, Step}
+    alias Lagrange.Verification.Violated
 
     @doc false
     @spec inputs(module(), StreamData.t(term())) :: StreamData.t(term())
     def inputs(companion, generator) do
       {module, name} = Info.subject(companion)
-      if Runner.flow?(module), do: Step.inputs(module, name, generator), else: generator
+
+      if Flows.flow?(module),
+        do: Flows.impl().inputs(module, name, generator),
+        else: generator
     end
 
     @doc false
@@ -27,7 +31,7 @@ if Mix.env() == :test do
       built =
         case Process.get({__MODULE__, companion}) do
           nil ->
-            built = Given.base(:member, Product.impl(companion))
+            built = Given.base(:member, Info.product(companion))
             Process.put({__MODULE__, companion}, built)
             built
 
@@ -43,21 +47,56 @@ if Mix.env() == :test do
     def derives?({resource, name}) do
       Ash.Resource.Info.resource?(resource) and Verification.Info.verified?(resource) and
         Ash.Resource.Info.action(resource, name) != nil and
-        Verification.Info.outcomes(resource, name) != nil
+        (Verification.Info.outcomes(resource, name) != nil or contract?(resource, name))
     end
 
     def derives?(_subject), do: false
+
+    # Whether the action declares a `requires` or an `ensures`, or can break an invariant.
+    defp contract?(resource, name) do
+      Enum.any?(
+        Verification.Info.requires(resource) ++ Verification.Info.ensures(resource),
+        &(&1.action == name)
+      ) or breakable(resource, name) != []
+    end
+
+    defp breakable(resource, name),
+      do: Enum.filter(Invariants.Info.invariants(resource), &(name in &1.after))
+
+    @doc "The actions of `resource` with a derived property."
+    @spec derived(module()) :: [atom()]
+    def derived(resource) do
+      for action <- Ash.Resource.Info.actions(resource),
+          derives?({resource, action.name}),
+          do: action.name
+    end
 
     @doc false
     @spec declared(module(), map()) :: :ok
     def declared(companion, context) do
       {resource, name} = Info.subject(companion)
+
+      outcome(resource, name, context,
+        product: Info.product(companion),
+        literals: literals(companion)
+      )
+    end
+
+    @doc """
+    The property of `resource`'s verified action `name`: every drawn input its
+    `requires` keeps ends in a declared outcome (`verification/FR-016`) and
+    breaks no `ensures` and no invariant (`verification/FR-1248`). A draw whose
+    row breaks an invariant beforehand proves nothing and is passed over; no
+    draw kept fails.
+    `product:` and `literals:` as for a companion.
+    """
+    @spec outcome(module(), atom(), map(), keyword()) :: :ok
+    def outcome(resource, name, context, opts \\ []) do
       action = Ash.Resource.Info.action(resource, name)
       declared = Verification.Info.outcomes(resource, name)
-      product = Product.impl(companion)
-      built = Given.base(:member, product)
-      pinned = Given.references(resource, built.tenant, product)
-      input = Generator.input(resource, name, pinned, literals(companion))
+      built = Given.base(:member, opts[:product])
+      pinned = Given.references(resource, built.tenant)
+      input = Generator.input(resource, name, pinned, Keyword.get(opts, :literals, %{}))
 
       draws =
         if action.type in [:update, :destroy],
@@ -66,6 +105,8 @@ if Mix.env() == :test do
 
       key = Info.key({resource, name}, :any_input)
 
+      kept = :counters.new(1, [])
+
       check(key, draws, context, &block(resource, pinned, &1), fn draw ->
         built =
           case draw do
@@ -73,7 +114,7 @@ if Mix.env() == :test do
               Map.put(
                 built,
                 :row,
-                Given.seed(resource, Generator.unique(row, resource), built.tenant, product)
+                Given.seed(resource, Generator.unique(row, resource), built.tenant)
               )
 
             _draw ->
@@ -81,26 +122,89 @@ if Mix.env() == :test do
           end
 
         example = %{key: key, on: :row, values: %{input: draw.input}}
-        result = Runner.action(resource, name, example, built)
-        outcome = with {:ok, _value} <- result, do: :ok
 
-        if outcome in declared,
-          do: :ok,
-          else: {:error, "returned #{inspect(result)}, not one of #{inspect(declared)}"}
+        case contracted(resource, name, example, built) do
+          {:passed_over, why} ->
+            Process.put({__MODULE__, key}, why)
+            :ok
+
+          result ->
+            :counters.add(kept, 1, 1)
+            declared!(result, declared)
+        end
       end)
+
+      why = Process.delete({__MODULE__, key})
+
+      if why != nil and :counters.get(kept, 1) == 0 do
+        raise ExUnit.AssertionError,
+          message: "#{inspect(resource)}.#{name}: no draw was kept in #{runs()} runs: #{why}"
+      end
+
+      :ok
+    end
+
+    defp contracted(resource, name, example, built) do
+      case Enum.find(breakable(resource, name), &broken?(&1, built)) do
+        nil ->
+          Invariants.Check.strict(fn -> Runner.action(resource, name, example, built) end)
+
+        invariant ->
+          {:passed_over, "the drawn row breaks #{invariant.name}"}
+      end
+    rescue
+      error in Violated ->
+        if error.check == :requires and error.subject == "#{inspect(resource)}.#{name}",
+          do: {:passed_over, "requires #{error.function} refuses it"},
+          else: reraise(error, __STACKTRACE__)
+    end
+
+    # The drawn row, or any row of another resource the invariant is about.
+    defp broken?(%{on: on, resource: resource} = invariant, built) do
+      keys =
+        cond do
+          on != resource -> :all
+          row = built[:row] -> [Invariants.Rows.key(on, row)]
+          true -> []
+        end
+
+      match?({:ok, [_ | _]}, Invariants.Rows.broken(invariant, built.tenant.id, keys))
+    end
+
+    defp declared!(_result, nil), do: :ok
+
+    defp declared!(result, declared) do
+      outcome = with {:ok, _value} <- result, do: :ok
+
+      if outcome in declared,
+        do: :ok,
+        else: {:error, "returned #{inspect(result)}, not one of #{inspect(declared)}"}
     end
 
     @doc false
     @type run :: (term() -> :ok | {:error, String.t()})
 
     @spec check(String.t(), StreamData.t(term()), map(), (term() -> String.t()), run()) :: :ok
-    def check(key, generator, context, reproduce, run) do
+    def check(key, generator, context, reproduce, run),
+      do: check_runs(runs(), key, generator, context, reproduce, run)
+
+    @doc false
+    @spec check_runs(
+            pos_integer(),
+            String.t(),
+            StreamData.t(term()),
+            map(),
+            (term() -> String.t()),
+            run()
+          ) ::
+            :ok
+    def check_runs(max_runs, key, generator, context, reproduce, run) do
       seed = ExUnit.configuration()[:seed]
 
       options = [
         initial_seed: {0, 0, seed},
         initial_size: Lagrange.Config.fetch_env!(:stream_data, :initial_size),
-        max_runs: runs(),
+        max_runs: max_runs,
         max_run_time: Lagrange.Config.fetch_env!(:stream_data, :max_run_time),
         max_shrinking_steps: Lagrange.Config.fetch_env!(:stream_data, :max_shrinking_steps)
       ]
@@ -208,6 +312,7 @@ if Mix.env() == :test do
       end
     end
 
+    defp referenced?(%Lagrange.Examples.Draw{}), do: true
     defp referenced?(value) when is_tuple(value) and elem(value, 0) == :given, do: true
     defp referenced?(value) when is_list(value), do: Enum.any?(value, &referenced?/1)
 

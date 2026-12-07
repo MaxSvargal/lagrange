@@ -4,3 +4,7 @@
     - name: Harden sshd
       ansible.builtin.import_tasks: sshd.yml
       tags: [sshd]
+
+    - name: Guard sshd against brute force
+      ansible.builtin.import_tasks: guard.yml
+      tags: [sshd, ssh_guard]

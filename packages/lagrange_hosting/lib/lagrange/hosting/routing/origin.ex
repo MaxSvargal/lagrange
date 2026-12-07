@@ -30,7 +30,7 @@ defmodule Lagrange.Hosting.Routing.Origin do
 
   def valid?(%URI{host: host, scheme: scheme}) when is_binary(host) and is_binary(scheme) do
     host = normalize(host)
-    configured?(host) or registered?(host)
+    configured?(host) or listed?(host) or registered?(host)
   end
 
   def valid?(%URI{}), do: false
@@ -61,6 +61,8 @@ defmodule Lagrange.Hosting.Routing.Origin do
       {:error, _reason} -> false
     end
   end
+
+  defp listed?(host), do: host in Lagrange.Config.get_env(:lagrange_web_kit, :domains, [])
 
   defp configured?(host) do
     :lagrange_hosting

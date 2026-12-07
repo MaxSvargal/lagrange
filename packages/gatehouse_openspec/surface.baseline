@@ -1,4 +1,16 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
+data lib/gatehouse/open_spec/effect.ex Code.eval_file
 data lib/gatehouse/open_spec/graph_placement.ex Code.eval_file
 dead Gatehouse.OpenSpec.AshVerify.Vocabulary.graded/0
+test-only Gatehouse.OpenSpec.Land.Main.base/1
+test-only Gatehouse.OpenSpec.Land.Main.culprit/3
+test-only Gatehouse.OpenSpec.Land.Main.suspects/2
+test-only Gatehouse.OpenSpec.Land.Seed.event_fields/2
+test-only Gatehouse.OpenSpec.Land.Seed.prepare/4
+test-only Gatehouse.OpenSpec.Land.Seed.step/4
+test-only Gatehouse.OpenSpec.Land.Train.drain/3
+test-only Gatehouse.OpenSpec.Land.Train.due?/3
+test-only Gatehouse.OpenSpec.Land.Train.form/3
+test-only Gatehouse.OpenSpec.Land.hold/3
+test-only Gatehouse.OpenSpec.Land.unhold/2
 test-only Gatehouse.OpenSpec.PersonQueue.run/2

@@ -1,0 +1,45 @@
+# The second path (deployment/FR-2209): an ssh SOCKS tunnel to the exit host under its own account and key.
+- name: The tunnel account's home and ssh directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ lagrange_egress_tunnel_user }}"
+    group: "{{ lagrange_egress_tunnel_group }}"
+    mode: "0700"
+  loop:
+    - "{{ lagrange_egress_tunnel_home }}"
+    - "{{ lagrange_egress_tunnel_home }}/.ssh"
+
+- name: The tunnel key, made when absent  # noqa command-instead-of-module
+  ansible.builtin.command:
+    argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "lagrange egress tunnel", -f, "{{ lagrange_egress_tunnel_home }}/.ssh/id_ed25519"]
+    creates: "{{ lagrange_egress_tunnel_home }}/.ssh/id_ed25519"
+
+- name: The tunnel key is the tunnel account's alone
+  ansible.builtin.file:
+    path: "{{ lagrange_egress_tunnel_home }}/.ssh/{{ item.name }}"
+    owner: "{{ lagrange_egress_tunnel_user }}"
+    group: "{{ lagrange_egress_tunnel_group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {name: id_ed25519, mode: "0600"}
+    - {name: id_ed25519.pub, mode: "0644"}
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: The tunnel key's public half, read once
+  ansible.builtin.slurp:
+    src: "{{ lagrange_egress_tunnel_home }}/.ssh/id_ed25519.pub"
+  register: lagrange_egress_tunnel_pub
+
+- name: The tunnel key's public half, for the exit host's lagrange_egress_exit_clients
+  ansible.builtin.debug:
+    msg: "{{ lagrange_egress_tunnel_pub.content | b64decode | trim }}"
+
+- name: The tunnel's unit
+  ansible.builtin.template:
+    src: lagrange-egress-tunnel.service.j2
+    dest: "{{ lagrange_egress_unit_dir }}/lagrange-egress-tunnel.service"
+    owner: "{{ lagrange_egress_file_owner }}"
+    mode: "0644"
+  register: lagrange_egress_tunnel_unit

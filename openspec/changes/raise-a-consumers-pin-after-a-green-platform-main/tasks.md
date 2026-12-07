@@ -12,6 +12,8 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/pin_raise.ex -- `lagrange` took the generic path (`raise`, `deps.get`, `precommit`), never calling the upgrade
   Caught-by: packages/lagrange_loop/test/lagrange/loop/pin_raise_test.exs:344 -- "a Lagrange pin is raised through the upgrade" (no upgrade ran; the generic `raise` rewrites `lagrange_source/1`'s `ref:` too, so the step names and the upgrade call are what S6 reads)
 
+- [ ] 1.4 After 1.3, write `platform/FR-317/S7` first in `packages/lagrange_loop/test/lagrange/loop/pin_raise_test.exs` with two bare fixture repositories, PUBLIC and INTERNAL, and an estate fixture naming INTERNAL; red on the base, where the target is read from the mirror the pin's URL resolves to and the URL stays PUBLIC. Then read the target from the estate's internal mirror and move the pin's `git:` URL to it in the `raise` step of `Lagrange.Loop.PinRaise`, for the upgrade path and the generic one. Verify S7 and S1 to S6 on the check host. Oracle: a raise that reads INTERNAL's `green` but keeps the PUBLIC URL writes a `mix.lock` whose ref PUBLIC does not hold, and S7's URL check fails. {tokens: 40000}
+
 ## 2. The watch (`coding-loop/FR-625`, `coding-loop/FR-626`)
 
 - [ ] 2.1 After 1.1, create `packages/lagrange_loop/test/lagrange/loop/watch_pin_raise_test.exs` with a `# protects:` header for `coding-loop/FR-625` and `coding-loop/FR-626`, an estate fixture read by `Gatehouse.Estate` of `declare-the-estate-and-check-every-connection` and a stub unit starter. Write `coding-loop/FR-625/S1` to `S4` first, red on the base, where the tick starts no raise. Then add the pin step to `Lagrange.Loop.Watch.tick/2` after `Pin.settings/3`: the `ls-remote` target of design D4, the start rules and one raise per dependency. Verify S1 to S4 and `watch_test.exs`. Oracle: a rule that skips a target only while a raise runs restarts S2's red target on every tick; one that raises every target in order starts G2 in S3. {tokens: 60000}
@@ -25,6 +27,7 @@
 
 - [ ] 4.1 {orchestrator: pin the host repository's Lagrange dependency by `lagrange_source(git: URL, ref: SHA)` with a lock line at the dev server's `green`, in the host repository, and mark it in the estate} After 2.1 lands, give the host repository the pin form of `platform/FR-271`, so its converge runs a locked Lagrange and its pin is reported and raised like any consumer's. Verify `mix lagrange.loop status` in a checkout of the host repository, or the estate check, names its pin and lag. {tokens: 15000}
 - [ ] 4.2 {orchestrator: decide Open Question 1 of design.md and, if (a), write the SCR to task 2.1 of `pin-products-to-a-stable-release-tag`} Before any consumer's pin is set to `after_green_main`, settle how a `green` commit and a `stable-*` tag relate. Verify the SCR is accepted or the question is answered in design.md. {tokens: 10000}
+  Decision: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: Open Question 1 is (a); `pin-products-to-a-stable-release-tag` SCR-002 (accepted) carries it to that change's task 2.1. Reason: `green` is the proof a tag asks for, so products get fixes without waiting for a tag.
 
 ## 5. Gates
 

@@ -43,8 +43,7 @@ defmodule Gatehouse.StepRun do
   end
 
   # `NAME ARGS...`: what follows the name besides `--format` and `--all` is the
-  # step's own arguments, which replace those its gate list gives it
-  # (`coding-loop/FR-360`).
+  # step's own arguments, which replace those its gate list gives it.
   defp parse(argv) do
     case argv do
       [name | rest] when binary_part(name, 0, 1) != "-" ->

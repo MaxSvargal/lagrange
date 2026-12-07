@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `use LagrangeTestKit.Laws` defines, for each resource no kit's law covers, one test skipped with a reason naming the resource and the extensions no kit lists, and one failing test instead when no resource of the domains has a law; `LagrangeTestKit.Kit.uncovered/2` is the set the kits check and the skip reason share (`testing/FR-1641`).
 - `LagrangeTestKit.start/1` gives the run an `XDG_CONFIG_HOME` of its own, so no host profile, seats or hosts file of the machine under `~/.config` reaches a test.
 - `mix lagrange_test_kit.inventory` lists each declaration fact the kits can hold with its checker, requirement and mutant, its `custom` reason, or no checker, and counts facts, covered and `custom` per resource; it fails on an uncovered fact only under `config :lagrange_test_kit, inventory: :gate` (`testing/FR-1268`).
 - `LagrangeTestKit.Kit` is the behaviour of a DSL package's verification kit, found among loaded modules; `use LagrangeTestKit.Laws, domains: [...]` runs every covering kit's laws per resource under their subject keys, and `LagrangeTestKit.Kit.findings/2` names an extension no kit covers and a kit or law missing a part (`testing/FR-1267`).
@@ -18,6 +19,7 @@
 - `LagrangeTestKit.Load` scales a run's waits by the host load: the factor is load per logical CPU at the run's first read, from 1 to 8. `exunit/1` and `repo/1` scale the ExUnit and repo waits, `start/1` scales its ExUnit options and prints the factor when it is over 1, and the default waits of `Within.until/2`, `Owner.allow/3` and the watchdog follow it. Ceilings are kept (`testing/FR-1484`, `FR-1485`, `FR-1486`).
 - `LagrangeTestKit.Owner` adopts a job's owner from `lagrange_owner`, and from `axonn_owner` until 2026-12-31 (`platform/FR-274`).
 
+- `LagrangeTestKit.start/1` takes `world: [product: P, domains: [...]]`: the template holds each tenant state of the product module with one member of each actor kind, built once per digest, read with `LagrangeTestKit.World.members/1`, and a write to a world tenant fails in the database (`testing/FR-1270`).
 - `LagrangeTestKit.start/1` and `LagrangeTestKit.Database.open/3` take `roles: [owner: o, app: a]`, also from `config :lagrange_test_kit, LagrangeTestKit.Database`: the template is built as the owner, named from both roles, and each run connects as the app role (`testing/FR-1182`).
 - `LagrangeTestKit.Database.grant/3` gives the app role read and write on every public table and sequence, now and as the owner creates more; `grants: {Module, :function}` in the kit's config replaces it, called with the superuser URL, the owner and the app role (`testing/FR-1182`).
 - With two roles, `LagrangeTestKit.DataCase`'s cleanup truncates as the owner (`testing/FR-1182`).

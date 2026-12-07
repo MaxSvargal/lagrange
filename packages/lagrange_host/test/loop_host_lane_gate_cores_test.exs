@@ -177,7 +177,7 @@ exit 0
     {out, 75} = entry(dir, "11.00 8.00 7.00", [], [])
 
     assert out =~
-             "3 idle cores of 14, below the floor of 4 (load 11.00; 14 effective cores of 32 vCPUs, 54% stolen)",
+             "3 idle cores of 14, below the floor of 4 (LANE_GATE_FLOOR, load 11.00; 14 effective cores of 32 vCPUs, 54% stolen)",
            out
 
     refute started?(dir), out

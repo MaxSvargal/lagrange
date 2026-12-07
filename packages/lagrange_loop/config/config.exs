@@ -13,6 +13,13 @@ if config_env() == :test do
         "lagrange_loop_test#{System.get_env("MIX_TEST_PARTITION")}",
     pool: Ecto.Adapters.SQL.Sandbox
 
+  config :lagrange_test_kit, LagrangeTestKit,
+    repos: [Lagrange.Loop.Repo],
+    migrations: [Path.expand("../priv/repo/migrations", __DIR__)],
+    derived: false,
+    reason: "the loop store is runner state its own tests prove; non-goal of testing/FR-1636",
+    sandbox: :manual
+
   config :logger, level: :warning
 
   # A test never appends to the host's verdict stream (`coding-loop/FR-362`);

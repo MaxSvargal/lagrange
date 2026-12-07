@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2063/S1
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2063/S2
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2063/S3
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2063/S4
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2064/S1
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2064/S2
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2064/S3
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2065/S1
+    test: test/claude_plugin/lane_protocol_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2145/S1
+    test: test/lagrange/loop/gate_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2145/S2
+    test: test/lagrange/loop/gate_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2146/S1
+    test: test/lagrange/loop/gate_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2146/S2
+    test: test/lagrange/loop/gate_once_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2147/S1
+    test: test/lagrange/loop/gate_once_test.exs
+    app: lagrange_loop

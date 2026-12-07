@@ -94,6 +94,11 @@ defmodule Lagrange.Hosting do
 
     resource Lagrange.Hosting.ApplicationSettingChange
 
+    resource Lagrange.Hosting.Mail.Outcome do
+      define(:record_mail_outcome, action: :record)
+      define(:list_mail_outcomes, action: :for_project, args: [:project_ref])
+    end
+
     resource Lagrange.Hosting.Installation do
       define(:record_installation, action: :record)
       define(:list_installations, action: :for_project, args: [:project_ref])

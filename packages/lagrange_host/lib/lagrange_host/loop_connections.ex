@@ -100,36 +100,42 @@ defmodule LagrangeHost.LoopConnections do
   end
 
   @doc """
-  The database connections one lane-gate run may hold (`deployment/FR-581`): the inventory's
-  `lagrange_loop_lane_gate_db_connections`, else the cluster less its reserve, the loop database
-  and the stagings, over the host's lane-gate seats and at least its heavy runs.
+  The connections one lane-gate run may hold on the loop cluster (`deployment/FR-581`), which
+  the loop_host role writes as `GATEHOUSE_DB_CONNECTIONS` into every lane-gate row's settings:
+  the inventory's `lagrange_loop_lane_gate_db_connections` when set, else the cluster's
+  `max_connections` less its reserve, the loop database's limit and the stagings' pools, over
+  the host's lane-gate seats, at least the heavy runs, rounded down.
   """
   @spec gate_share((String.t() -> term()), non_neg_integer()) :: integer()
   def gate_share(var, live \\ 0) do
     case var.("lagrange_loop_lane_gate_db_connections") do
-      pinned when pinned not in [nil, ""] -> int(pinned)
-      _ -> shared(budget(var, live), var)
+      set when set not in [nil, ""] -> int(set)
+      _none -> share_figures(var, live).share
     end
   end
 
-  defp shared(b, var), do: div(b.max_connections - b.reserve - b.owner - b.staging, seats(b, var))
+  # The computed share and its figures. The seats are each lane-gate row's
+  # `lagrange_loop_lane_gate_seats`; a lane-gate row is one with `lane_gate: true`, or
+  # `prepush: true` and no `lane_gate` (the loop_host role's `lagrange_loop_lane_gate_rows`).
+  defp share_figures(var, live) do
+    b = budget(var, live)
 
-  defp seats(b, var) do
     per_row =
       int(
         var.("lagrange_loop_lane_gate_seats") ||
           RoleDefaults.fetch!("loop_host", "lagrange_loop_lane_gate_seats")
       )
 
-    rows =
-      Enum.count(List.wrap(var.("lagrange_loop_repos")), fn row ->
-        if Map.has_key?(row, "lane_gate"),
-          do: row["lane_gate"] == true,
-          else: row["prepush"] == true
-      end)
+    rows = var.("lagrange_loop_repos") |> List.wrap() |> Enum.count(&lane_gate?/1)
+    seats = rows * per_row
+    over = Enum.max([seats, b.heavy_runs, 1])
+    room = b.max_connections - b.reserve - b.owner - b.staging
 
-    max(rows * per_row, b.heavy_runs)
+    Map.merge(b, %{seats: seats, over: over, room: room, share: div(room, over)})
   end
+
+  defp lane_gate?(%{"lane_gate" => gate}), do: gate not in [nil, false]
+  defp lane_gate?(row), do: row["prepush"] not in [nil, false]
 
   @doc "`:ok`, or the refusal naming `path` and every figure of a budget that does not fit."
   @spec check((String.t() -> term()), Path.t()) :: :ok | {:error, String.t()}
@@ -137,33 +143,34 @@ defmodule LagrangeHost.LoopConnections do
     b = budget(var)
     room = b.max_connections - b.reserve
 
-    cond do
-      b.budget > room ->
-        over(b, room, path)
-
-      var.("lagrange_loop_lane_gate_db_connections") in [nil, ""] and
-          shared(b, var) < b.gate_need ->
-        {:error,
-         "#{path}: a lane-gate run's share of the loop cluster's connections is " <>
-           "#{shared(b, var)}, under a gate's need of #{b.gate_need} (deployment/FR-581): " <>
-           "max_connections #{b.max_connections} less reserve #{b.reserve}, less the loop " <>
-           "database #{b.owner} and staging #{b.staging}, over #{seats(b, var)} seats; lower " <>
-           "lagrange_loop_lane_gate_seats or the turns, or raise " <>
-           "lagrange_loop_db_max_connections to what the cluster holds"}
-
-      true ->
-        :ok
+    if b.budget <= room do
+      check_share(var, path)
+    else
+      {:error,
+       "#{path}: the loop cluster's connection budget #{b.budget} exceeds #{room} " <>
+         "(max_connections #{b.max_connections} less reserve #{b.reserve}): the loop database " <>
+         "#{b.owner} (#{b.units} units (#{b.turns} turns, #{b.answers} answers) x #{b.run_pool}, " <>
+         "#{b.watches} watches x #{b.watch_pool}, #{b.commands} for commands), #{b.heavy_runs} heavy runs x #{b.gate_need}, staging " <>
+         "#{b.staging}; lower the turns or the heavy runs, or raise " <>
+         "lagrange_loop_db_max_connections to what the cluster holds"}
     end
   end
 
-  defp over(b, room, path) do
-    {:error,
-     "#{path}: the loop cluster's connection budget #{b.budget} exceeds #{room} " <>
-       "(max_connections #{b.max_connections} less reserve #{b.reserve}): the loop database " <>
-       "#{b.owner} (#{b.units} units (#{b.turns} turns, #{b.answers} answers) x #{b.run_pool}, " <>
-       "#{b.watches} watches x #{b.watch_pool}, #{b.commands} for commands), #{b.heavy_runs} heavy runs x #{b.gate_need}, staging " <>
-       "#{b.staging}; lower the turns or the heavy runs, or raise " <>
-       "lagrange_loop_db_max_connections to what the cluster holds"}
+  # deployment/FR-581: a computed share under what one gate needs is refused; an inventory
+  # share is the operator's figure.
+  defp check_share(var, path) do
+    s = share_figures(var, 0)
+
+    if var.("lagrange_loop_lane_gate_db_connections") not in [nil, ""] or s.share >= s.gate_need do
+      :ok
+    else
+      {:error,
+       "#{path}: each lane-gate seat's share of the loop cluster's connections is #{s.share}, " <>
+         "under the need of #{s.gate_need} (max_connections #{s.max_connections} less reserve " <>
+         "#{s.reserve}, the loop database #{s.owner} and staging #{s.staging}, over #{s.over} seats); " <>
+         "lower lagrange_loop_lane_gate_seats or the turns, or raise " <>
+         "lagrange_loop_db_max_connections to what the cluster holds"}
+    end
   end
 
   defp turns([], account_turns), do: account_turns

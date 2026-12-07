@@ -116,14 +116,14 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **WHEN** `mix gatehouse.land express fix` runs without `--reason`
 - **THEN** it exits non-zero naming `--reason`, no prepush starts and `fix` stays queued
 
-### Requirement: `coding-loop/FR-852` - a train runs its entries' approvals and rehearsals once, on the merged train branch
+### Requirement: `coding-loop/FR-852` - a train runs its entries' approvals once, on the merged train branch
 
-`mix gatehouse.land enqueue` SHALL accept `--approve CHANGE...` and `--rehearse CHANGE...` and keep them in the entry, accepting `--approve` only from an actor the approve command accepts. A formed train SHALL run the approve command once for each change its entries name, in entry order and without repeats, as commits on the train branch after the merges, then one rehearsal of the set of `coding-loop/FR-870` on the merged train branch, and only then its prepush. The approve command SHALL be the list `land: [approve:]` of the repository's `.gatehouse.exs` with `:change` replaced by the change (default `["mix", "gatehouse.openspec.approve", :change, "--commit"]`), run with the entry's recorded actor; a command that fails or adds no commit is a failed approval. The rehearsal SHALL run outside the forming step: the pass that starts it SHALL return without waiting, a later pass SHALL collect its exit, and a rehearsal that ended with no exit SHALL requeue the train. A failed approval SHALL hold the entries that named that change and rebuild the train without them; a red rehearsal SHALL end the train as a red train of `coding-loop/FR-850`.
+`mix gatehouse.land enqueue` SHALL accept `--approve CHANGE...` and keep it in the entry, accepting `--approve` only from an actor the approve command accepts. A formed train SHALL run the approve command once for each change its entries name, in entry order and without repeats, as commits on the train branch after the merges, and only then its prepush; a train starts no agent turn (`coding-loop/FR-1972`). The approve command SHALL be the list `land: [approve:]` of the repository's `.gatehouse.exs` with `:change` replaced by the change (default `["mix", "gatehouse.openspec.approve", :change, "--commit"]`), run with the entry's recorded actor; a command that fails or adds no commit is a failed approval. A failed approval SHALL hold the entries that named that change and rebuild the train without them.
 
 #### Scenario: a change named twice is approved once {#coding-loop/FR-852/S1}
-- **GIVEN** entries `a` and `b` that both name `--approve x` and `b` also `--approve y`, and both `--rehearse x`
+- **GIVEN** entries `a` and `b` that both name `--approve x` and `b` also `--approve y`
 - **WHEN** the train forms
-- **THEN** the train branch holds one approval commit of `x` then one of `y` after both merges, one rehearsal runs naming `x` once on the train branch's head, and then one prepush starts
+- **THEN** the train branch holds one approval commit of `x` then one of `y` after both merges, and then one prepush starts
 
 #### Scenario: a failed approval holds only its entries {#coding-loop/FR-852/S2}
 - **GIVEN** entries `a` naming `--approve x` and `b` naming none, where approving `x` fails
@@ -134,35 +134,6 @@ An entry whose merge onto the train fails SHALL leave the train and be held with
 - **GIVEN** a repository whose `.gatehouse.exs` sets `land: [approve: ["mix", "resher.approve", :change, "--commit"]]` and an entry queued by a person naming `--approve x`
 - **WHEN** the train forms
 - **THEN** `mix resher.approve x --commit` runs once in the train's worktree with `GATEHOUSE_ACTOR` unset, its commit with `Approved-By: person` is on the train branch, and `mix gatehouse.openspec.approve` does not run
-
-#### Scenario: a rehearsal holds no other repository {#coding-loop/FR-852/S4}
-- **GIVEN** a Lagrange train whose rehearsal is still running and a settled RESHER entry
-- **WHEN** one pass runs for both repositories
-- **THEN** the pass returns while the rehearsal runs, the RESHER train forms, the Lagrange prepush has not started, and a pass after the rehearsal's exit 0 starts it once
-
-### Requirement: `coding-loop/FR-870` - a train computes its rehearsal set on its merged tree
-
-With `land: [rehearsal_set: ARGV]` in the repository's `.gatehouse.exs`, a formed train SHALL run that command in its worktree after its approval commits, outside the forming step, with the base its gate uses and `:out` replaced by a file, and SHALL rehearse the union of the changes the file names and the `--rehearse` changes of its entries, each once; an empty union SHALL start no rehearsal, and without the key the set SHALL be the entries' changes alone. Lagrange's command SHALL name exactly the changes the `loop.rehearsal` step rejects at `--scope all` on that tree, archived ones included, and none when the diff touches no loop accounting file. A command that exits non-zero, ends with no exit, passes its time limit or writes a file without its closing line SHALL hold every entry of the train with step `rehearsal_set` and the last line of its log, and SHALL start no rehearsal and no prepush.
-
-#### Scenario: entries that name nothing are rehearsed {#coding-loop/FR-870/S1}
-- **GIVEN** entries `a` with no `--rehearse` and `b` with `--rehearse y`, and a command that writes `x` and `y`
-- **WHEN** the train forms
-- **THEN** the command runs on the merged head after the approval commits, the pass that starts it returns, one rehearsal runs naming `x` and `y` once each, and then one prepush starts
-
-#### Scenario: no set, no proof {#coding-loop/FR-870/S2}
-- **GIVEN** a command that exits 3, one killed before it exits, and one whose file lacks its closing line
-- **WHEN** a train forms with each
-- **THEN** each train's entries are held with step `rehearsal_set` and the command's last line, and no rehearsal and no prepush starts
-
-#### Scenario: Lagrange names what the step rejects {#coding-loop/FR-870/S3}
-- **GIVEN** a merged tree where one lane edits `runner.ex`, another commits with a `Change:` trailer of `c`, a third archives `d` named by its trailer, and an approval commit approves the draft `e`, none with a current record
-- **WHEN** the set command runs, and the records it names are then written
-- **THEN** it names `c`, `d` and `e`, and `Ops.LoopRehearsal.run/2` at scope `all`, red before, passes after
-
-#### Scenario: no accounting file, no set {#coding-loop/FR-870/S4}
-- **GIVEN** the same tree without the edit of `runner.ex`, and an open change with a stale record
-- **WHEN** the set command runs
-- **THEN** it exits 0 and the file names no change
 
 ### Requirement: `coding-loop/FR-853` - prepush_runs_per_landed_lane in the delivery vitals
 

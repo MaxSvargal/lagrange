@@ -11,6 +11,9 @@ defmodule Lagrange.ModelAccess.Api.Shell do
 
   alias Lagrange.ModelAccess.Cli
   alias Lagrange.ModelAccess.Cli.Events
+  alias Lagrange.ModelAccess.Cli.Env
+  alias Lagrange.ModelAccess.Cli.Launch
+  alias Lagrange.Storage.Backend, as: Files
 
   @output_cap 30_000
   @whole_limit 10_000_000
@@ -29,7 +32,48 @@ defmodule Lagrange.ModelAccess.Api.Shell do
   capped at #{@output_cap} characters.
   """
   @spec run([String.t()], place(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
-  def run([command | args], place, opts \\ []) do
+  def run([command | args] = argv, place, opts \\ []) do
+    if Files.remote?(place.storage_path),
+      do: run_at_home(argv, place, opts),
+      else: run_here(command, args, place, opts)
+  end
+
+  # ⚠️ At a remote home the gateway's own confinement applies; a command that
+  # needs a narrowed egress cannot be given one there, so it is refused.
+  defp run_at_home(argv, place, opts) do
+    cwd = place.cwd || place.storage_path
+
+    if Map.get(place, :egress) do
+      {:error,
+       "the command could not be started: egress limits are not enforced at a remote home"}
+    else
+      env =
+        Env.invocation_env(Map.get(place, :env, []),
+          home: Launch.agent_home(place.storage_path),
+          toolchain: nil
+        )
+
+      env = for {name, value} <- env, value != nil, do: {name, value}
+
+      case Files.start(cwd, argv, env: env, clean_env: true) do
+        {:ok, runner} ->
+          send(runner, {:write, Keyword.get(opts, :stdin, "")})
+          send(runner, :close)
+          deadline = Keyword.get(opts, :timeout_ms, @default_timeout_ms)
+
+          try do
+            collect(runner, "", deadline, Keyword.get(opts, :cap, @output_cap * 2))
+          after
+            Launch.terminate(runner)
+          end
+
+        {:error, reason} ->
+          {:error, "the command could not be started: " <> inspect(reason)}
+      end
+    end
+  end
+
+  defp run_here(command, args, place, opts) do
     stdin = Keyword.get(opts, :stdin)
 
     port =

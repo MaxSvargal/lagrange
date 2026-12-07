@@ -131,7 +131,10 @@ defmodule LagrangeHost.LoopHostTrainqTest do
 
     assert {out, 0} = trainq(dir, ["hotfix", "h1", "lane/a"], [{"TRAINQ_DRY", "1"}])
     assert out =~ "DRY hotfix h1: lane/a onto main #{main} by fast-forward -> #{lane_a};"
-    assert out =~ "start: echo gate lagrange prepush --wait --commit=#{lane_a}"
+
+    assert out =~
+             "start: echo gate lagrange prepush --wait --grant=orchestrator --commit=#{lane_a}"
+
     assert out =~ "would be requeued [ ] left held [ ]"
 
     assert {out, 0} = trainq(dir, ["hotfix", "h2", "lane/m"], [{"TRAINQ_DRY", "1"}])

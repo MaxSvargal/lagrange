@@ -9,6 +9,7 @@ env lib/lagrange_payments/provider.ex 1
 env lib/lagrange_payments/providers/ameriabank.ex 5
 env lib/lagrange_payments/providers/fake.ex 1
 env lib/lagrange_payments/providers/stripe.ex 1
+env lib/lagrange_payments/providers/tochka.ex 2
 env lib/lagrange_payments/providers/yookassa.ex 3
 env lib/lagrange_payments/remote_ip.ex 1
 env lib/lagrange_payments/stripe.ex 2

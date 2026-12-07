@@ -48,6 +48,7 @@ defmodule Gatehouse.HeavyRebootTest do
 
       kill(ticket(context, a)["pid"])
       assert_started("B", 5_000)
+      assert {_, 75} = heavy(context, ["wait", a])
       assert ticket(context, a)["state"] == "lost"
     end
   end

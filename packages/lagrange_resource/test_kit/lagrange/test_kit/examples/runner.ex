@@ -1,93 +1,121 @@
 if Mix.env() == :test do
   defmodule Lagrange.Examples.Runner do
     @moduledoc """
-    The body of an example's test: builds its state, pins the engine clock
-    to `at`, runs the action as the example's actor or the step in a context
+    The body of an example's test: builds its state, pins the flow engine's
+    clock to `at`, runs the action as the example's actor or the step in a context
     of that scope, classifies the result and asserts the outcome and `expect`
     (`verification/FR-001`, `verification/FR-004`, `verification/FR-007`).
-    A `steps` example drives its flow through `Lagrange.Engine.Test` and asserts
+    An example with a drawn field runs once per draw (`verification/FR-1246`).
+    A `steps` example drives its flow through `Lagrange.Examples.Flows` and asserts
     the run's final state and the roles it ran (`verification/FR-035`).
+    A derived `another_tenant` read also reads as the row's own member, which
+    must find a seeded row, else the other tenant's empty read fails.
     """
     @moduledoc tier: :internal
 
-    alias Lagrange.Examples.{Constraints, Fakes, Given, Info, References, Step, Steps}
+    alias Lagrange.Examples.{Draw, Fakes, Flows, Given, Info}
     alias Lagrange.Verification.Violated
 
-    @compile {:no_warn_undefined, [Step, Steps, Lagrange.Engine.Clock.Fake]}
+    @raw :lagrange_examples_raw_result
 
     @doc "Runs example `name` of `companion`."
     @spec run(module(), atom(), map()) :: :ok
-    def run(companion, name, _context) do
+    def run(companion, name, context) do
       example = Info.example(companion, name)
+      Draw.run(example, context, &run_values(companion, %{example | values: &1}))
+    end
 
+    defp run_values(companion, example) do
       pin(example.values[:at])
-      built = companion |> Given.build(name) |> escape(example.values[:setup])
+      built = companion |> Given.build(example) |> escape(example.values[:setup])
       values = Given.resolve(example.values, [:input, :state, :expect, :fakes, :steps], built)
       example = %{example | values: values}
       Fakes.prepare(values[:fakes] || [])
 
       case Info.subject(companion) do
         {flow, _step} when is_map_key(values, :steps) ->
-          Steps.run(flow, example, built)
+          Flows.impl!("a `steps` example").run_steps(flow, example, built)
 
         flow when is_atom(flow) ->
-          Steps.run(flow, example, built)
-
-        {module, declaration} = subject when is_map_key(example, :derived) ->
-          cond do
-            References.derived?(example) -> References.run(companion, subject, example, built)
-            Constraints.derived?(example) -> Constraints.run(companion, subject, example, built)
-            true -> assert_outcome!(example, run_subject(module, declaration, example, built))
-          end
+          Flows.impl!("a flow companion").run_steps(flow, example, built)
 
         {module, declaration} ->
-          assert_outcome!(example, run_subject(module, declaration, example, built))
+          assert_outcome!(
+            example,
+            run_subject(module, declaration, example, built),
+            Process.delete(@raw)
+          )
+
+          control!(example, {module, declaration}, built, Info.product(companion))
       end
     end
 
+    # `another_tenant` of a read: the same read as the row's own member must
+    # find a seeded row, else the other tenant's empty result proves nothing.
+    defp control!(
+           %{derived: {_base, {:actor, :read}}} = example,
+           {resource, name},
+           built,
+           product
+         ) do
+      {actor, scope} = Given.actor(:member, built.tenant, product)
+      seeded = for {_name, %^resource{} = row} <- built, do: key(resource, row)
+      own = %{built | actor: actor, scope: scope}
+      result = attempt(resource, Ash.Resource.Info.action(resource, name), example, own)
+
+      read =
+        case result do
+          {:ok, rows} when is_list(rows) -> Enum.map(rows, &key(resource, &1))
+          _other -> []
+        end
+
+      found = Enum.filter(seeded, &(&1 in read))
+
+      cond do
+        seeded == [] ->
+          raise ExUnit.AssertionError,
+            message:
+              "#{example.key}: no row of #{inspect(resource)} is seeded in the row's own tenant, " <>
+                "so the other tenant's empty read proves nothing"
+
+        found == [] ->
+          raise ExUnit.AssertionError,
+            message:
+              "#{example.key}: the same read as the row's own member found no seeded row " <>
+                "(#{inspect(result)}), so the other tenant's empty read proves nothing"
+
+        true ->
+          :ok
+      end
+    end
+
+    defp control!(_example, _subject, _built, _product), do: :ok
+
+    defp key(resource, row), do: Map.take(row, Ash.Resource.Info.primary_key(resource))
+
     defp run_subject(module, declaration, example, built) do
-      if flow?(module),
-        do: run_step(module, declaration, example, built),
+      if Flows.flow?(module),
+        do: Flows.impl().run_step(module, declaration, example, built),
         else: run_action(module, declaration, example, built)
     end
 
     defp pin(nil), do: :ok
-
-    defp pin(%DateTime{} = at) do
-      if not Code.ensure_loaded?(Lagrange.Engine.Clock.Fake),
-        do:
-          raise(
-            ArgumentError,
-            "an example's `at` pins the engine clock; add lagrange_engine in test"
-          )
-
-      Lagrange.Engine.Clock.Fake.bind(at)
-    end
-
-    @doc "Whether `module` is a flow; false without lagrange_engine."
-    @spec flow?(module()) :: boolean()
-    def flow?(module), do: Code.ensure_loaded?(Step) and Step.flow?(module)
+    defp pin(%DateTime{} = at), do: Flows.impl!("an `at:` field").pin(at)
 
     @doc false
     @spec action(module(), atom(), map(), map()) :: term()
     def action(resource, name, example, built), do: run_action(resource, name, example, built)
 
+    @doc false
+    @spec raw(module(), atom(), map(), map()) :: term()
+    def raw(resource, name, example, built),
+      do: attempt(resource, Ash.Resource.Info.action(resource, name), example, built)
+
     defp run_action(resource, name, example, built) do
       action = Ash.Resource.Info.action(resource, name)
-      classify(attempt(resource, action, example, built), example.key)
-    end
-
-    defp run_step(flow, name, example, built) do
-      {:ok, step} = Step.fetch(flow, name)
-      state = Step.state(example.values)
-      compensate? = example.outcome == :compensated
-
-      try do
-        context = Step.context(step, built, example.values[:waited] || 0)
-        Step.run(flow, step, state, context, compensate?)
-      rescue
-        violated in Violated -> reraise %{violated | example: example.key}, __STACKTRACE__
-      end
+      raw = attempt(resource, action, example, built)
+      Process.put(@raw, raw)
+      classify(raw, example.key)
     end
 
     @doc false
@@ -97,8 +125,8 @@ if Mix.env() == :test do
       key = Info.key({module, declaration}, :exercise)
       example = %{key: key, outcome: :ok, on: nil, values: %{input: input}}
 
-      if flow?(module),
-        do: run_step(module, declaration, example, built),
+      if Flows.flow?(module),
+        do: Flows.impl().run_step(module, declaration, example, built),
         else: run_action(module, declaration, example, built)
     end
 
@@ -125,33 +153,29 @@ if Mix.env() == :test do
       error -> {:error, error}
     end
 
-    @doc "Submits the example's call unclassified: `{:ok, value}`, `:ok` or `{:error, error}`."
-    @spec call(module(), struct(), map(), map()) :: term()
-    def call(resource, action, example, built), do: attempt(resource, action, example, built)
-
-    defp invoke(resource, action, example, built) do
-      case prepare(resource, action, example, built) do
-        %Ash.Changeset{action_type: :create} = changeset -> Ash.create(changeset)
-        %Ash.Changeset{action_type: :update} = changeset -> Ash.update(changeset)
-        %Ash.Changeset{} = changeset -> Ash.destroy(changeset, return_destroyed?: true)
-        %Ash.Query{} = query -> Ash.read(query)
-        %Ash.ActionInput{} = input -> Ash.run_action(input)
-      end
-    end
-
-    @doc "The changeset, query or action input example's call submits, unrun."
-    @spec prepare(module(), struct(), map(), map()) ::
-            Ash.Changeset.t() | Ash.Query.t() | Ash.ActionInput.t()
-    def prepare(resource, %{type: type} = action, example, built) do
+    defp invoke(resource, %{type: type} = action, example, built) do
       opts = [scope: built.scope]
       input = Map.new(example.values[:input] || %{})
 
       case type do
-        :create -> Ash.Changeset.for_create(resource, action.name, input, opts)
-        :update -> Ash.Changeset.for_update(record(example, built), action.name, input, opts)
-        :destroy -> Ash.Changeset.for_destroy(record(example, built), action.name, input, opts)
-        :read -> Ash.Query.for_read(resource, action.name, input, opts)
-        :action -> Ash.ActionInput.for_action(resource, action.name, input, opts)
+        :create ->
+          resource |> Ash.Changeset.for_create(action.name, input, opts) |> Ash.create()
+
+        :update ->
+          record(example, built)
+          |> Ash.Changeset.for_update(action.name, input, opts)
+          |> Ash.update()
+
+        :destroy ->
+          record(example, built)
+          |> Ash.Changeset.for_destroy(action.name, input, opts)
+          |> Ash.destroy(return_destroyed?: true)
+
+        :read ->
+          resource |> Ash.Query.for_read(action.name, input, opts) |> Ash.read()
+
+        :action ->
+          resource |> Ash.ActionInput.for_action(action.name, input, opts) |> Ash.run_action()
       end
     end
 
@@ -196,14 +220,15 @@ if Mix.env() == :test do
     defp violated(%{error: error}), do: violated(error)
     defp violated(_other), do: nil
 
-    defp assert_outcome!(example, result) do
+    defp assert_outcome!(example, result, raw) do
       expected = example.outcome
       actual = with {:ok, _value} <- result, do: :ok
 
       if not outcome?(expected, actual) do
         raise ExUnit.AssertionError,
           message:
-            "#{example.key}: expected outcome #{inspect(expected)}, got #{inspect(result)}",
+            "#{example.key}: expected outcome #{inspect(expected)}, got #{inspect(result)}" <>
+              cause(raw),
           left: expected,
           right: actual
       end
@@ -219,6 +244,27 @@ if Mix.env() == :test do
 
       :ok
     end
+
+    # The errors behind a classified result, by module, so a failure names its cause.
+    defp cause({:error, error}) do
+      errors =
+        case Ash.Error.to_error_class(error) do
+          %{errors: [_ | _] = errors} -> errors
+          error -> [error]
+        end
+
+      " from " <>
+        Enum.map_join(errors, "; ", &"#{inspect(&1.__struct__)}: #{message(&1)}")
+    end
+
+    defp cause(_raw), do: ""
+
+    # A policy refusal names the policies that decided it, whatever
+    # `show_policy_breakdowns?` says.
+    defp message(%Ash.Error.Forbidden.Policy{} = error),
+      do: Ash.Error.Forbidden.Policy.report(error, help_text?: false)
+
+    defp message(error), do: Exception.message(error)
 
     defp outcome?(:refused, actual), do: actual in [:forbidden, :not_found]
     defp outcome?(expected, actual), do: expected == actual

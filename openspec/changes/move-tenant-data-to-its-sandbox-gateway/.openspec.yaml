@@ -1,0 +1,12 @@
+schema: lagrange
+id: move-tenant-data-to-its-sandbox-gateway
+created: 2026-12-06
+status: approved
+level: platform
+origin: agent
+priority: 1
+capabilities: [hosting]
+blast_radius: critical
+autonomy: attended
+stream: runtime
+metric: platform_host_tenant_bytes lower

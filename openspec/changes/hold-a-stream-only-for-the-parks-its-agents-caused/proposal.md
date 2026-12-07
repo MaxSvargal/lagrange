@@ -34,6 +34,32 @@ Measured 2026-11-21 on dev1 from the loop database `lagrange_loop_dev1`
   journals: every loop command from a product checkout takes one build
   lock (fixed in code by `lane/loop-build-lock`); each such wait adds
   harness time a park can be blamed for.
+- Read by the orchestrator on 2026-12-02 from the RESHER loop on 130,
+  last 24 hours (23 task runs, 1 converged, 17 waiting, 91 failed
+  loops): stream `core` was held by `park_ceiling` at share 0.9 while
+  the parks in its window were harness faults, not coder parks. Not a
+  timed measurement; scenario `coding-loop/FR-715/S4` keeps it.
+- Read by lane loopanalysis-1202 on 2026-12-02 from `lagrange_loop_dev1`
+  (tables `events`, `holds`, `task_runs`), last 7 days. Not a timed
+  measurement:
+  - The RESHER `core` hold placed 2026-12-01 18:27Z (share 0.9) holds 16
+    startable changes (11, 14, 15, 151, 152, 166, 174, 176, 182, 184, 194,
+    195, 202, 207, 216, 239, 242); RESHER started no task run after
+    2026-12-01 21:05Z. Its window was filled by runs 8ff98246, e2163d53,
+    eafd6ed3, 3a877ecc, 4daf0d04 and 1a59d4d3, each ended `stalled` with
+    "the turn moved no line" after a resumed turn that produced 0 output
+    tokens in about 1.5 s: the agent never ran, so no coder caused them.
+  - `coder?/2` (`packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex:153`)
+    keeps every `stalled` verdict whose data has no `environment`,
+    `blocked_kind` or `hold` key, so a stall on an empty turn counts as a
+    coder park. 53 Lagrange and 8 RESHER runs stalled that way in 7 days,
+    29 Lagrange runs on 2026-12-02 alone.
+  - Lagrange tick of 2026-12-02 on base 195ca936: 113 changes held by
+    stream `gates` (share 0.5, since 2026-11-29 20:22Z) and 62 by stream
+    `loop` (share 0.7, since 2026-11-30 02:02Z); this change is itself in
+    stream `loop`, so the hold holds its own fix.
+  - Stream holds were lifted by hand 13 times in 10 days (`holds` rows
+    with `lifted_by` set to the orchestrator or a person).
 
 ## What Changes
 

@@ -17,6 +17,14 @@ The inline answer path is `answer/4` at `packages/lagrange_loop/lib/mix/tasks/la
 - **`answer` records and returns (`coding-loop/FR-461`).** The decision, its text, person and time are written as today, under the item's lock. The run stays `waiting` with the decision on its ask. The command prints `run ID: answer recorded; the watch resumes it` and exits 0 at once. The chat's answer tool and `decide ID ANSWER` on a run's ask do the same, since they share `Decide.decide/4`.
 - **The watch resumes the run (`coding-loop/FR-462`).** A tick finds each waiting run whose ask carries a decision and delivers it in a transient user unit in `Lagrange.Loop.Limits.slice/0`, as it starts a loop's unit (`coding-loop/FR-262`). A delivery counts as a live loop against the limit of loops and takes a turn slot, so deliveries start in order of decision time as room allows. A delivery that fails the way `coding-loop/FR-250` names leaves the run waiting with the answer kept; the watch delivers it again up to the orphan limit and then clears the decision and reopens the ask as an item that names the fault.
 - **Several runs, one text (`coding-loop/FR-463`).** `mix lagrange.loop answer --runs ID,ID,... TEXT` records the decision of each run and returns; a run that cannot be answered (not waiting, decided by another) is named and does not stop the others. `answer --cause ID TEXT` of `notice-a-loop-host-idle-behind-asks` records through the same path.
+- **A hung delivery ends (`coding-loop/FR-1976`).** A delivery whose command has not begun within `loop: [delivery_begin_minutes:]` (default 15) of its start, or that runs past `loop: [delivery_wall_minutes:]` (default 180, also the unit's `RuntimeMaxSec`), is ended by the watch: its unit is stopped, the failure is recorded, its answer is due again, its slot is free in the same tick, and the orchestrator is alerted.
+
+## Evidence
+
+- 2026-12-01, loop host dev1 (observed by the orchestrator): 8 transient units `lagrange-answer-<run8>` (6 RESHER, 2 Lagrange) were active since 2026-11-29 between 05:23 and 17:47 MSK, more than 2 days, each with a live sleeping main process. Their journals end with Mix's "Waiting for lock on the build directory (held by process N)" for `/home/dev1/loops/<repo>/_build/dev`, or after "==> muontrap"; no process N existed any more.
+- The host profile's answer slots were all taken (`Watch.answers_waiting/3`, `coding-loop/FR-733`), so 77 recorded answers waited, and the RESHER watch tick printed `started [], planning [], waiting 100` for days.
+- The orchestrator stopped the 8 units by hand; within a minute 4 new deliveries started and runs began on the free account. Nothing in the platform would have ended them.
+- Journal of `lagrange-answer-9db0bae7` (read 2026-12-01): its `mix lagrange.loop deliver` waited at 05:23:54 on the build lock of `/home/dev1/loops/lagrange/_build/dev` held by process 1153515, a `deliver` of unit `lagrange-answer-f893bc41` then compiling `muontrap`; that unit ended at 05:24:10. The waiter printed Mix's line once and never another line until it was stopped on 2026-12-01 17:35, after 1 h 18 min of CPU, about what the 1-second holder poll of `Lagrange.Loop.BuildLock.report/3` costs over two days, so it never left `configure/0`. Its restart then failed on a `mix.lock` mismatch of `rustler_precompiled`, `mdex_native` and `mdex`: the checkout's deps lagged its lock, so every delivery compiled deps under the lock.
 
 ## Non-Goals
 
@@ -38,7 +46,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-461` to `coding-loop/FR-463`.
+- `coding-loop`: adds `coding-loop/FR-461` to `coding-loop/FR-463` and `coding-loop/FR-1976`.
 
 ## Impact
 

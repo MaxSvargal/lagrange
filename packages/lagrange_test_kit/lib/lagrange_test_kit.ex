@@ -13,7 +13,7 @@ defmodule LagrangeTestKit do
   """
   @moduledoc tier: :public
 
-  alias LagrangeTestKit.{Database, Tiers}
+  alias LagrangeTestKit.{Database, Tiers, World}
 
   @standalone Lagrange.Platform.Standalone
   @suite Lagrange.Platform.Suite
@@ -135,6 +135,18 @@ defmodule LagrangeTestKit do
       example: "test/examples/events_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Queries, :own_count, 3},
+      practice: "owner-per-test",
+      replaces: [:unscoped_count],
+      example: "test/examples/own_count_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Queries, :written_here, 0},
+      practice: "owner-per-test",
+      replaces: [],
+      example: "test/examples/own_count_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Queries, :capture_queries, 2},
       practice: "wait-on-events",
       replaces: [],
@@ -175,6 +187,36 @@ defmodule LagrangeTestKit do
       practice: "lowest-layer",
       replaces: [],
       example: "test/examples/tenant_required_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_forbidden, 1},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Refusals, :assert_invalid, 2},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/lagrange_test_kit/refusals_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit, :start, 0},
+      practice: "owner-per-test",
+      replaces: [:sandbox],
+      example: "test/lagrange_test_kit/start_config_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.Fold, :run, 1},
+      practice: "lowest-layer",
+      replaces: [],
+      example: "test/mix/tasks/lagrange_test_kit.fold_test.exs"
+    },
+    %{
+      entry: {Mix.Tasks.LagrangeTestKit.HandLines, :run, 1},
+      practice: "declared-tiers",
+      replaces: [],
+      example: "test/mix/tasks/hand_lines_test.exs"
     },
     %{
       entry: {:tag, :quarantine},
@@ -226,6 +268,133 @@ defmodule LagrangeTestKit do
   def surface, do: @surface
 
   @doc """
+  Starts ExUnit for a suite from `config :lagrange_test_kit, LagrangeTestKit` (`testing/FR-1620`):
+  `start/1` over that list, so a product's `test/test_helper.exs` is this one call and its settings
+  sit in `config/test.exs`.
+
+  After `start/1` it mounts the derived suites of the app's `ash_domains` (`LagrangeTestKit.Mounted`, `testing/FR-1621`)
+  unless the config says `derived: false`; `app:` names the app when it is not the Mix project's.
+  """
+  @spec start() :: :ok
+  def start do
+    opts = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
+    mount = mount_options(opts)
+    result = start(opts)
+    mount_derived(mount)
+    result
+  end
+
+  # What the mount reads from the section (`LagrangeTestKit.Mounted.mount!/1`) and what `start/1`
+  # reads: a key of neither is a typo the run would otherwise ignore. `reason:` is the comment
+  # a `domains:` or `derived:` line carries; the mount hands it to the run's report.
+  @mount_keys [
+    :derived,
+    :app,
+    :domains,
+    :matrix_skip,
+    :domain_skip,
+    :derive,
+    :lock,
+    :product,
+    :files,
+    :reason
+  ]
+  @start_keys [
+    :repos,
+    :tiers,
+    :probes,
+    :exunit,
+    :reaper,
+    :sweeper,
+    :guard,
+    :watchdog,
+    :storage,
+    :after,
+    :objects,
+    :sandbox,
+    :migrations,
+    :template,
+    :build,
+    :world,
+    :roles,
+    :shares
+  ]
+
+  @doc false
+  @spec mount_options(keyword()) :: keyword()
+  def mount_options(opts) do
+    case Keyword.keys(opts) -- (@mount_keys ++ @start_keys) do
+      [] ->
+        Keyword.take(opts, @mount_keys)
+
+      unknown ->
+        raise ArgumentError,
+              "config :lagrange_test_kit, LagrangeTestKit has no option " <>
+                Enum.map_join(Enum.uniq(unknown), ", ", &inspect/1) <>
+                "; the mount reads " <>
+                Enum.map_join(@mount_keys, ", ", &inspect/1) <>
+                " and `start/1` reads " <> Enum.map_join(@start_keys, ", ", &inspect/1)
+    end
+  end
+
+  # A gate lane that names test files runs only those: the derived suites are not part of its
+  # selection, and their tests, defined by the helper, would pass with no record
+  # (`Gatehouse.Tests.Lanes.recorded/2` sets the variable). Full runs mount them.
+  defp mount_derived(mount) do
+    if mount?(), do: LagrangeTestKit.Mounted.mount!(mount)
+  end
+
+  # The switch is addressed to this run alone. It moves from the OS environment into the kit's
+  # own, so a fixture product a test of this run starts in a child VM mounts its derived suites
+  # instead of inheriting the lane's selection and running none. It holds only on a run that names
+  # test files, the lanes `recorded/2` gives it to: on any other run the derived suites are the
+  # selection, so the switch set by hand would leave it empty with no word of why.
+  defp mount? do
+    case System.get_env("LAGRANGE_TEST_KIT_MOUNT") do
+      "0" ->
+        System.delete_env("LAGRANGE_TEST_KIT_MOUNT")
+        mount_off(System.argv())
+
+      _other ->
+        not Application.get_env(:lagrange_test_kit, :mount_off, false)
+    end
+  end
+
+  defp mount_off(argv) do
+    if Enum.any?(argv, &(&1 =~ ~r/\.exs(:\d+)*$/)) do
+      Application.put_env(:lagrange_test_kit, :mount_off, true)
+      if only_derived?(argv), do: ExUnit.after_suite(&say_none_ran/1)
+      false
+    else
+      IO.puts(
+        "LAGRANGE_TEST_KIT_MOUNT=0 is ignored: the run names no test file, so the derived " <>
+          "suites are part of its selection (`Gatehouse.Tests.Lanes.recorded/2` sets it only " <>
+          "for a lane that names test files)"
+      )
+
+      not Application.get_env(:lagrange_test_kit, :mount_off, false)
+    end
+  end
+
+  defp only_derived?(["--only", "derived" <> _rest | _rest_args]), do: true
+  defp only_derived?(["--only=derived" <> _rest | _rest_args]), do: true
+  defp only_derived?([_arg | rest]), do: only_derived?(rest)
+  defp only_derived?([]), do: false
+
+  # Mix fails a `--only` run that executes no test, without saying why; this names the cause.
+  defp say_none_ran(result) do
+    ran = result.total - Map.get(result, :excluded, 0) - Map.get(result, :skipped, 0)
+
+    if ran == 0 do
+      IO.puts(
+        "\nThe run selects only derived tests and ran no test: LAGRANGE_TEST_KIT_MOUNT=0 " <>
+          "turned the derived suites off, so only derived tests in the named files could run. " <>
+          "Unset it, or name the files that hold derived suites."
+      )
+    end
+  end
+
+  @doc """
   Starts ExUnit for a suite. Options: `repos:`, `tiers:` (the tags it may
   hold), `probes:` (a tag's probe replaced, `fn env -> boolean end`),
   `exunit:` (further `ExUnit.start/1` options), the suite's `reaper:`,
@@ -244,17 +413,27 @@ defmodule LagrangeTestKit do
   run database cloned from a template on the test server and dropped after
   the suite. The template is named over those migrations and the `template:`
   files, and `build:`, given the template's URL, fills it in place of
-  running the migrations. `roles: [owner: o, app: a]`, or the same key of
+  running the migrations. `world: [product: P, domains: [...]]` adds the product's
+  world to it (`LagrangeTestKit.World`). `roles: [owner: o, app: a]`, or the same key of
   `config :lagrange_test_kit, LagrangeTestKit.Database`, builds the template as the
   owner and connects the repos as the application role (`testing/FR-1182`).
+
+  Whatever the options, `start/1` first removes the `GIT_*` variables a git hook sets from the VM,
+  sets ExUnit's `max_cases` to the first repo's `pool_size` unless the command line names
+  `--max-cases` or `exunit:` does, starts the shares of `shares:` (`{name, capacity}` rows), else of
+  `test/shares.exs` when that file exists, and makes the Mox mock of every port of
+  `config :lagrange_test_kit, ports:` before the first test (`testing/FR-1620`).
   """
   @spec start(keyword()) :: :ok
-  def start(opts \\ []) do
+  def start(opts) do
     mark(:helper)
+    drop_git_variables()
     env = System.get_env()
     isolate_config()
     check_tags!(Path.wildcard("test/**/*_test.exs"))
     repos = Keyword.get(opts, :repos, [])
+    if shares = shares(opts), do: start_shares(shares)
+    LagrangeTestKit.Ports.mock_all!()
     if repos != [], do: LagrangeTestKit.Queries.listen(repos)
     closer = if migrations = opts[:migrations], do: start_database(repos, migrations, opts, env)
     mark(:database)
@@ -262,7 +441,7 @@ defmodule LagrangeTestKit do
     excluded = exclusions(opts, env)
     banner(excluded)
     if guard = opts[:guard], do: install_guard(guard, repos, excluded)
-    start_exunit(opts, excluded)
+    start_exunit(opts, excluded, repos)
     Mix.shell(LagrangeTestKit.Shell)
     after_start(opts, repos, closer, env)
     mark(:ready)
@@ -282,6 +461,52 @@ defmodule LagrangeTestKit do
     dir = Path.join(System.tmp_dir!(), "lagrange-test-config-#{System.os_time()}")
     File.mkdir_p!(dir)
     System.put_env("XDG_CONFIG_HOME", dir)
+  end
+
+  # The variables a git hook sets: without a reset, `git init` and the commits of a test's
+  # temporary repository go into the real repository (`testing/FR-1620`).
+  @git_variables ~w(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX)
+
+  defp drop_git_variables, do: Enum.each(@git_variables, &System.delete_env/1)
+
+  # The first repo's pool, unless the command line names `--max-cases` (`testing/FR-1620`).
+  defp max_cases(repos) do
+    pool =
+      with [repo | _] <- repos,
+           false <- "--max-cases" in System.argv(),
+           size when is_integer(size) <- repo_pool_size(repo),
+           do: size,
+           else: (_ -> nil)
+
+    if pool, do: [max_cases: pool], else: []
+  end
+
+  defp repo_pool_size(repo) do
+    repo.config()[:pool_size]
+  rescue
+    _ -> nil
+  end
+
+  # `shares:` names the resources of the shares server, `{name, capacity}`; without it, the
+  # integer and machine capacities of `test/shares.exs` when that file exists.
+  defp shares(opts) do
+    cond do
+      Process.whereis(LagrangeTestKit.Shares) -> nil
+      opts[:shares] -> opts[:shares]
+      File.regular?("test/shares.exs") -> shares_file("test/shares.exs")
+      true -> nil
+    end
+  end
+
+  defp shares_file(path) do
+    for {name, capacity} <- path |> Code.eval_file() |> elem(0),
+        is_integer(capacity) or match?({:machine, _}, capacity),
+        do: {name, capacity}
+  end
+
+  defp start_shares(resources) do
+    {:ok, _pid} = LagrangeTestKit.Shares.start_link(resources: resources)
+    :ok
   end
 
   @doc """
@@ -342,17 +567,36 @@ defmodule LagrangeTestKit do
     )
   end
 
-  defp start_exunit(opts, excluded) do
-    formatters = [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])]
+  defp start_exunit(opts, excluded, repos) do
     preload()
+
+    formatters =
+      [ExUnit.CLIFormatter | List.wrap(opts[:watchdog] || [])] ++ coverage_formatter()
+
     if LagrangeTestKit.Load.factor() > 1.0, do: IO.puts(LagrangeTestKit.Load.line())
 
-    [exclude: excluded, formatters: formatters, timeout: 180_000, assert_receive_timeout: 3_000]
+    ([
+       exclude: excluded,
+       formatters: formatters,
+       timeout: 180_000,
+       assert_receive_timeout: 3_000
+     ] ++
+       max_cases(repos))
     |> Keyword.merge(Keyword.get(opts, :exunit, []))
     |> LagrangeTestKit.Load.exunit()
     |> ExUnit.start()
   end
 
+  # The kit's coverage formatter, whenever the derived suites are loaded: every run prints, per
+  # domain, what its derived suites could not check (`report-what-the-kit-could-not-check`). It
+  # lives in `lagrange_resource`, which depends on this package, so it is named, not called.
+  @coverage_formatter Lagrange.Examples.Formatter
+
+  defp coverage_formatter,
+    do: if(Code.ensure_loaded?(@coverage_formatter), do: [@coverage_formatter], else: [])
+
+  # The steps after ExUnit starts: the suite's end hooks, the pool listeners, then the
+  # suite's own `after:` and the sandbox mode, the mutant loader last.
   defp after_start(opts, repos, closer, env) do
     watchdog = opts[:watchdog]
     if closer, do: ExUnit.after_suite(after_last_run(closer))
@@ -376,11 +620,15 @@ defmodule LagrangeTestKit do
   guard and the watchdog are on unless `guard:` or `watchdog:` replaces one or is `false`.
   `reaper:` and `sweeper:` default to what the product's extensions name. `migrations:`
   defaults to the framework's and those of the apps of the product: its own, the project's and
-  the umbrella's siblings the project depends on, wherever the helper runs from.
+  the umbrella's siblings the project depends on, wherever the helper runs from. When
+  `config :lagrange_test_kit, LagrangeTestKit` is set, its rows join the options and the derived
+  suites mount after the start as `start/0` mounts them (`testing/FR-1636`).
   """
   @spec start_platform(keyword()) :: :ok
   def start_platform(opts) do
     {product, opts} = Keyword.pop!(opts, :product)
+    config = Application.get_env(:lagrange_test_kit, LagrangeTestKit, [])
+    opts = Keyword.merge(config, opts)
     logger_and_database()
 
     migrations =
@@ -403,16 +651,28 @@ defmodule LagrangeTestKit do
 
     {build_dir, build_args, build_env} = prepared[:build]
 
-    start(
-      [guard: LagrangeTestKit.NetworkGuard, watchdog: LagrangeTestKit.Watchdog, sandbox: :manual]
-      |> Keyword.merge(opts)
-      |> Keyword.merge(prepared)
-      |> Keyword.merge(
-        migrations: migrations,
-        build: Database.mix_build(build_dir, build_args, build_env),
-        start_repos?: false
+    result =
+      start(
+        [
+          guard: LagrangeTestKit.NetworkGuard,
+          watchdog: LagrangeTestKit.Watchdog,
+          sandbox: :manual
+        ]
+        |> Keyword.merge(opts)
+        |> Keyword.merge(prepared)
+        |> Keyword.merge(
+          migrations: migrations,
+          build: Database.mix_build(build_dir, build_args, build_env),
+          start_repos?: false
+        )
       )
-    )
+
+    # A helper whose package names no suite settings in `config :lagrange_test_kit, LagrangeTestKit`
+    # (the starter product of `lagrange_kernel.install`) mounts none: the derived suites need that
+    # config's `product:` or the engine's glue (`testing/FR-1636`).
+    if config != [], do: mount_derived(opts)
+
+    result
   end
 
   # ⚠️ The node has one code server: a module first called inside a test queues
@@ -564,6 +824,7 @@ defmodule LagrangeTestKit do
   defp start_database(repos, migrations, opts, env) do
     {:ok, _} = Application.ensure_all_started([:ecto_sql, :postgrex])
     files = Enum.flat_map(migrations, &Path.wildcard(Path.join(&1, "*.exs")))
+    world = use_world(opts[:world], repos)
     build = opts[:build] || (&migrate_into(repos, migrations, &1))
     name = to_string(Mix.Project.config()[:app])
     roles = use_roles(opts[:roles])
@@ -571,13 +832,15 @@ defmodule LagrangeTestKit do
     case Database.open(env, name,
            template: files ++ List.wrap(opts[:template]),
            role: role(repos),
-           build: build
+           world: World.digest(world),
+           build: World.building(build, repos, world)
          ) do
       {:named, url} ->
         if env["DATABASE_URL"],
           do: repos |> Enum.reject(&running?/1) |> Enum.each(&point(&1, url))
 
         Enum.each(repos, &migrate_named(&1, migrations, opts))
+        if world, do: World.restore!()
         nil
 
       {:run, run} ->
@@ -611,6 +874,13 @@ defmodule LagrangeTestKit do
 
   defp role([repo | _]), do: repo.config()[:username]
   defp role([]), do: nil
+
+  defp use_world(nil, _repos), do: nil
+
+  defp use_world(world, repos) do
+    Application.put_env(:lagrange_test_kit, World, {repos, world})
+    world
+  end
 
   defp use_roles(nil),
     do: Database.roles(LagrangeTestKit.Config.get_env(:lagrange_test_kit, Database, [])[:roles])

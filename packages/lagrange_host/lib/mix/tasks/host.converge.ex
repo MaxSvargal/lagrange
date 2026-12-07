@@ -10,6 +10,9 @@ defmodule Mix.Tasks.Host.Converge do
 
   `--tags access` converges the `access` role alone, sshd included, and the tasks tagged
   `always` (`deployment/FR-477`); its dry run names the roles the tags select.
+  `--tags lane_gate` converges a loop host's lane-gate scripts and each repository's
+  lane-gate settings and seat clones alone, so a changed `lagrange_loop_lane_gate_*`
+  value lands in minutes.
 
   Each converge prints the Lagrange commit it runs from and warns when it is not the
   `lagrange` pin of `mix.lock` (`deployment/FR-474`). `--host NAME --lagrange REF` converges

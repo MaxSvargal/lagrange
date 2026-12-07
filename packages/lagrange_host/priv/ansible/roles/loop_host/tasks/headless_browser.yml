@@ -1,0 +1,87 @@
+# deployment/FR-1609, deployment/FR-1610: the headless browsers the rows declare, their sandbox profile, and a start
+# as each loop account.
+- name: The headless browsers the rows of this host declare
+  ansible.builtin.set_fact:
+    lagrange_headless_browsers: "{{ lagrange_loop_repos | selectattr('headless_browser', 'defined') | map(attribute='headless_browser') | unique | list }}"
+
+- name: The unpacker of the browser archives
+  ansible.builtin.apt:
+    name: unzip
+    state: present
+  when: lagrange_headless_browsers | length > 0
+
+- name: The headless browser's AppArmor profile
+  ansible.builtin.template:
+    src: headless-browser.j2
+    dest: "{{ lagrange_browser_aa_dir }}/{{ lagrange_product }}-headless-browser"
+    mode: "0644"
+  register: lagrange_headless_profile
+  when: lagrange_headless_browsers | length > 0
+
+- name: The headless browser's profile is loaded in the kernel when it is new or its file changed
+  when:
+    - lagrange_headless_browsers | length > 0
+    - lagrange_kernel_apply | default(true) | bool
+    - not ansible_check_mode
+  block:
+    - name: Loaded, then the kernel's profiles read once
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - >-
+            if [ "$1" = changed ] || ! grep -q "^$2 " "$4" 2>/dev/null; then
+            apparmor_parser -r -W "$3" || exit 1; echo "loaded $2"; fi;
+            sed 's/^/profile /' "$4" 2>/dev/null; true
+          - sh
+          - "{{ 'changed' if lagrange_headless_profile is changed else 'unchanged' }}"
+          - "{{ lagrange_product }}-headless-browser"
+          - "{{ lagrange_browser_aa_dir }}/{{ lagrange_product }}-headless-browser"
+          - "{{ lagrange_browser_aa_profiles }}"
+      register: lagrange_headless_loaded
+      changed_when: lagrange_headless_loaded.stdout_lines | select('match', '^loaded ') | list | length > 0
+      check_mode: false
+
+    - name: Read-back, the headless browser's profile is loaded in the kernel
+      ansible.builtin.assert:
+        that: lagrange_headless_loaded.stdout_lines | select('match', '^profile ' ~ lagrange_product ~ '-headless-browser ') | list | length > 0
+        fail_msg: "{{ lagrange_product }}-headless-browser AppArmor profile is not loaded in the kernel"
+        quiet: true
+
+- name: Each declared version, verified, unpacked and linked
+  ansible.builtin.include_tasks:
+    file: headless_browser_install.yml
+    apply:
+      tags: [loop_host]
+  loop: "{{ lagrange_headless_browsers }}"
+  loop_control:
+    loop_var: lagrange_headless
+    label: "{{ lagrange_headless.command | default('chrome') }} {{ lagrange_headless.version }}"
+
+- name: The headless browsers are started as each loop account
+  when:
+    - lagrange_headless_browsers | length > 0
+    - lagrange_kernel_apply | default(true) | bool
+    - not ansible_check_mode
+  block:
+    - name: Started headless on a blank page
+      ansible.builtin.command:
+        argv: "{{ [lagrange_loop_as, '-n', item.0.item, 'timeout', '30', item.1, '--headless', '--dump-dom', 'about:blank'] }}"
+      loop: "{{ lagrange_loop_passwd.results | selectattr('rc', 'equalto', 0) | product(lagrange_headless_browsers | map(attribute='command', default='chrome') | unique) | list }}"
+      loop_control:
+        label: "{{ item.0.item }} {{ item.1 }}"
+      register: lagrange_headless_started
+      changed_when: false
+      failed_when: false
+
+    - name: Read-back, each headless browser starts with its sandbox as each account
+      ansible.builtin.assert:
+        that: item.rc == 0
+        fail_msg: >-
+          {{ item.item.1 }} does not start as {{ item.item.0.item }} (exit {{ item.rc }}):
+          {{ (item.stderr_lines | default([]) | last) | default('no output') }};
+          next: mix host.probe --loop --host {{ inventory_hostname }} names the missing library or the denied profile
+        quiet: true
+      loop: "{{ lagrange_headless_started.results }}"
+      loop_control:
+        label: "{{ item.item.0.item }} {{ item.item.1 }}"

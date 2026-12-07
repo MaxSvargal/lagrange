@@ -127,6 +127,18 @@ defmodule Gatehouse.OpenSpec.PromotedPointersTest do
       assert dangling =~ "#{@platform_test}, which does not exist"
     end
 
+    test "an id keyed by an upstream ops test counts", %{tmp_dir: root} do
+      row(root, @key)
+      File.mkdir_p!(Path.join(root, "platform/ops/test/promoted"))
+
+      File.rename!(
+        Path.join(root, "platform/#{@platform_test}"),
+        Path.join(root, "platform/ops/test/promoted/k_test.exs")
+      )
+
+      assert ArchivedScenarios.findings(root) == []
+    end
+
     test "an id row no test keys fails naming it", %{tmp_dir: root} do
       row(root, "#{@namespace}/FR-001/S2")
 

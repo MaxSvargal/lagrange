@@ -1,8 +1,8 @@
 schema: lagrange
 created: 2026-11-27
-status: draft
+status: approved
 level: process
-depends_on: [prove-green-only-on-the-check-host, forward-each-mirror-as-declared]
+depends_on: [prove-green-only-on-the-check-host]
 blast_radius: contained
 autonomy: attended
 stream: hosts

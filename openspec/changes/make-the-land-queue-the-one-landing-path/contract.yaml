@@ -1,0 +1,60 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-1966/S1
+    test: test/gatehouse/open_spec/land_urgent_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1966/S2
+    test: test/gatehouse/open_spec/land_urgent_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1966/S3
+    test: test/gatehouse/open_spec/land_urgent_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1967/S1
+    test: test/gatehouse/open_spec/land_policy_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1967/S2
+    test: test/gatehouse/open_spec/land_policy_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1967/S3
+    test: test/gatehouse/open_spec/land_policy_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1968/S1
+    test: test/gatehouse/open_spec/land_main_record_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1968/S2
+    test: test/gatehouse/open_spec/land_main_record_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1968/S3
+    test: test/gatehouse/open_spec/land_main_record_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1968/S4
+    test: test/gatehouse/open_spec/land_main_record_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1969/S1
+    test: test/gatehouse/open_spec/land_main_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1969/S2
+    test: test/gatehouse/open_spec/land_main_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1969/S3
+    test: test/gatehouse/open_spec/land_main_culprit_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-1970/S1
+    test: test/loop_host_lane_gate_class_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1970/S2
+    test: test/loop_host_lane_gate_class_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-1971/S1
+    test: test/gatehouse/source_rules/bridge_lines_test.exs
+    app: gatehouse
+  - id: coding-loop/FR-1971/S2
+    test: test/gatehouse/source_rules/bridge_lines_test.exs
+    app: gatehouse

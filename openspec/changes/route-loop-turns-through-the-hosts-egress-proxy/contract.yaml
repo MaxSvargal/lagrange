@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2135/S1
+    test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2135/S2
+    test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2136/S1
+    test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2136/S2
+    test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-2206/S1
+    test: packages/lagrange_host/test/toolchain_egress_proxy_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2206/S2
+    test: packages/lagrange_host/test/toolchain_egress_proxy_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2207/S1
+    test: packages/lagrange_host/test/loop_host_steward_checkout_test.exs
+    app: lagrange_host

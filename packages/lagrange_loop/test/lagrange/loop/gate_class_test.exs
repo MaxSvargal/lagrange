@@ -126,7 +126,10 @@ defmodule Lagrange.Loop.GateClassTest do
     }
 
     {_result, _script} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{}, %{}], check: once(first))
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{}, %{}],
+        check: once(first),
+        waits: [load: fn -> 0 end, budget: 1, sleep: fn _ms -> :ok end]
+      )
 
     %{data: d} = gate_run(first_loop(root), first.log)
     assert d["class"] == "harness"

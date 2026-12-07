@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9118/S1
+    test: test/gatehouse/mutation/worker_build_test.exs
+    app: gatehouse
+  - id: verification/FR-9118/S2
+    test: test/gatehouse/mutation/worker_build_test.exs
+    app: gatehouse
+  - id: verification/FR-9119/S1
+    test: test/gatehouse/mutation/infra_test.exs
+    app: gatehouse
+  - id: verification/FR-9119/S2
+    test: test/gatehouse/mutation/infra_test.exs
+    app: gatehouse
+  - id: verification/FR-9120/S1
+    test: test/gatehouse/mutation/tags_test.exs
+    app: gatehouse
+  - id: verification/FR-9120/S2
+    test: test/gatehouse/mutation/tags_test.exs
+    app: gatehouse

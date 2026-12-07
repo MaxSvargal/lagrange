@@ -13,7 +13,9 @@
 # checkout instead and a failure there refuses. For a session with no actor, the guards that judge
 # who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
 # `test_integrity`, and a failure blocks the commit with its report; the rest
-# of `mix precommit` runs after the commit, from background-gate.sh. A
+# of `mix precommit` runs after the commit, from background-gate.sh. On a lane (a branch that is not the base,
+# testing/FR-2063) the verdict is not read and nothing runs after the commit:
+# only these guards grade it. A
 # subagent's command (the input holds agent_id) runs with an actor
 # (actor-env.sh), so its commit is the gate (testing/FR-1344): the git
 # pre-commit hook runs those guards as steps of the gate, in the commit's own
@@ -63,7 +65,10 @@ grep -Eq '(^|[[:space:]])--amend([[:space:]]|$)' <<<"$command" && parent=HEAD^
 grade() {
   local dir=$1 tree record verdict step output
 
-  if tree=$(git -C "$dir" rev-parse -q --verify "$parent^{tree}" 2>/dev/null) &&
+  local lane=""
+  [ -n "$agent" ] || ! on_lane "$dir" || lane=1
+
+  if [ -z "$lane" ] && tree=$(git -C "$dir" rev-parse -q --verify "$parent^{tree}" 2>/dev/null) &&
     record=$(verdict_record "$dir"); then
     verdict=$(last_verdict "$record" "$tree" precommit)
 

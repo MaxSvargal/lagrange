@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.Rehearsal do
   @moduledoc """
   One real attended coder turn on a scratch repository, recorded as
-  `openspec/changes/CHANGE/rehearsal.txt` for the `loop.rehearsal` gate step
-  (`coding-loop/FR-246`). The turn never reads the change it is recorded
-  for, so one turn serves every change on one lib tree (`coding-loop/FR-351`).
+  `openspec/changes/CHANGE/rehearsal.txt` (`coding-loop/FR-246`). A person
+  starts it; no gate, finish, land or train does (`coding-loop/FR-1972`). The
+  turn never reads the change it is recorded for, so one turn serves every
+  change on one lib tree (`coding-loop/FR-351`).
   """
   @moduledoc tier: :internal
 
@@ -98,30 +99,6 @@ defmodule Lagrange.Loop.Rehearsal do
       {:error, _} ->
         []
     end
-  end
-
-  @doc """
-  The changes `mix lagrange.loop rehearse --stale` rehearses in `root`: what
-  `selector`, a `{module, function}` of arity 1 the product configures as
-  `config :lagrange_loop, rehearsal_pending:` (`Config.rehearsal_pending/0`),
-  returns for `root`, sorted, so
-  the host prepush derive phase rehearses exactly the set its
-  `loop.rehearsal` step rejects, missing records included
-  (`coding-loop/FR-389`); `stale/1` when the product configures none.
-  """
-  @spec pending(Path.t(), {module(), atom()} | nil) :: [String.t()]
-  def pending(root, nil), do: stale(root)
-
-  def pending(root, {module, function}) do
-    unless Code.ensure_loaded?(module) and function_exported?(module, function, 1),
-      do:
-        raise(
-          ArgumentError,
-          "config :lagrange_loop, rehearsal_pending: #{inspect({module, function})} " <>
-            "names no function of arity 1 here"
-        )
-
-    module |> apply(function, [root]) |> Enum.uniq() |> Enum.sort()
   end
 
   defp turn(root, changes, opts) do
@@ -306,38 +283,6 @@ defmodule Lagrange.Loop.Rehearsal do
     Enum.each(rows, fn {_resource, row} -> Ash.destroy!(row) end)
     rows
   end
-
-  @doc """
-  Whether `finding` is the `loop.rehearsal` gate step asking for a
-  rehearsal of `change` and of no other change (`coding-loop/FR-252`).
-  """
-  @spec wanted?(map(), String.t()) :: boolean()
-  def wanted?(%{step: "loop.rehearsal", message: message}, change) do
-    names = Regex.scan(~r/mix lagrange\.loop rehearse (\S+)/, message, capture: :all_but_first)
-    names != [] and Enum.all?(names, &(&1 == [change]))
-  end
-
-  def wanted?(_finding, _change), do: false
-
-  @doc """
-  Whether the `rehearsal.txt` of `change` in `root` records outcome
-  `converged` for the current `#{@lib}` tree (`coding-loop/FR-288`).
-  """
-  @spec current?(Path.t(), String.t()) :: boolean()
-  def current?(root, change) do
-    with {:ok, tree} <- tree(root),
-         {:ok, text} <- File.read(Path.join(dir(root, change), "rehearsal.txt")) do
-      lines = String.split(text, "\n")
-      "tree: #{tree}" in lines and "outcome: converged" in lines
-    else
-      _ -> false
-    end
-  end
-
-  @doc "The files a rehearsal of `change` writes in `root`, relative to it (`coding-loop/FR-298`)."
-  @spec written(Path.t(), String.t()) :: [String.t()]
-  def written(root, change),
-    do: [Path.relative_to(Path.join(dir(root, change), "rehearsal.txt"), root)]
 
   # A status report that cannot be read must not hide how the rehearsal ended.
   defp report(dirs, result, product, version, model, tree) do

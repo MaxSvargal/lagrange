@@ -1,0 +1,123 @@
+- name: Verify the smarthost login (deployment/FR-368/S1, S2)
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    log: /tmp/lagrange-smarthost.log
+    stub: "{{ playbook_dir }}/smarthost_stub.py"
+  tasks:
+    - name: The test client and a certificate for the stand-in
+      ansible.builtin.apt:
+        name: [swaks, openssl, python3]
+        state: present
+        install_recommends: false
+
+    - name: A self-signed certificate
+      ansible.builtin.command:
+        cmd: openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/smarthost.key -out /tmp/smarthost.crt -days 2 -subj /CN=smarthost.test
+        creates: /tmp/smarthost.crt
+
+    - name: The stand-in, accepting the login, on loopback 2587
+      ansible.builtin.shell:
+        cmd: nohup python3 {{ stub }} 2587 /tmp/smarthost.crt /tmp/smarthost.key {{ log }} accept >/dev/null 2>&1 & echo $! > /tmp/lagrange-smarthost.pid
+      changed_when: false
+
+    - name: The stand-in answers
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 2587
+        timeout: 30
+
+    # S1
+    - name: demo's relay password
+      ansible.builtin.slurp:
+        src: /etc/demo/secrets/LAGRANGE_MAIL_RELAY_PASSWORD
+      register: relay_password
+      no_log: true
+
+    - name: A product sends through the relay
+      ansible.builtin.command:
+        argv: [swaks, --server, 127.0.0.1, --port, "587", --auth, PLAIN, --auth-user, "demo@mail.lagrange.test",
+               --auth-password, "{{ relay_password.content | b64decode | trim }}", --from, noreply@demo.test,
+               --to, person@example.test, --header, "Subject: deployment/FR-368/S1", --body, "Through the smarthost."]
+      changed_when: false
+      no_log: true
+
+    - name: The stand-in received it once, as the configured login
+      ansible.builtin.command: cat {{ log }}
+      register: seen
+      until: seen.stdout_lines | select('equalto', 'MESSAGE') | list | length == 1
+      retries: 30
+      delay: 2
+      changed_when: false
+
+    - name: The login, and nothing else, authenticated
+      ansible.builtin.assert:
+        that:
+          - "'AUTH apikey' in seen.stdout_lines"
+          - "'AUTH refused' not in seen.stdout_lines"
+
+    - name: The converge log holds no password
+      ansible.builtin.command: grep -rl smarthost-secret-1 /var/log/ansible.log /root/.ansible
+      register: leaked
+      failed_when: leaked.rc == 0
+      changed_when: false
+
+    - name: The map files are root-only
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: [/etc/postfix/sasl_passwd, /etc/postfix/sasl_passwd.db]
+      register: maps
+
+    - name: Owner root, mode 0600
+      ansible.builtin.assert:
+        that:
+          - item.stat.pw_name == 'root'
+          - item.stat.mode == '0600'
+      loop: "{{ maps.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # S2
+    - name: The mail files, hashed
+      ansible.builtin.shell:
+        cmd: find /etc/postfix -type f | sort | xargs sha256sum
+      register: before
+      changed_when: false
+
+    - name: The password file removed
+      ansible.builtin.file:
+        path: /etc/demo/secrets/mail-smarthost-password
+        state: absent
+
+    - name: The role converged with a login and no password
+      block:
+        - name: The role
+          ansible.builtin.include_role:
+            name: mail
+        - name: Not reached
+          ansible.builtin.fail:
+            msg: the converge went on without a password file
+      rescue:
+        - name: The failure names the variable and the path
+          ansible.builtin.assert:
+            that:
+              - ansible_failed_result.msg is search('lagrange_mail_smarthost_login')
+              - ansible_failed_result.msg is search('/etc/demo/secrets/mail-smarthost-password')
+
+    - name: The mail files, hashed again
+      ansible.builtin.shell:
+        cmd: find /etc/postfix -type f | sort | xargs sha256sum
+      register: after
+      changed_when: false
+
+    - name: No file under /etc/postfix changed
+      ansible.builtin.assert:
+        that: before.stdout == after.stdout
+
+    - name: The password file back
+      ansible.builtin.copy:
+        dest: /etc/demo/secrets/mail-smarthost-password
+        content: "smarthost-secret-1\n"
+        mode: "0600"
+      no_log: true

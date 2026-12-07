@@ -35,3 +35,8 @@ generated `group_vars/all/extensions.yml` carries it as `lagrange_provisioner_ro
 so the release environment renders it with no host variable (`deployment/FR-199`).
 An inventory host variable of that name still outranks the table; remove it once
 the name is declared.
+
+It also ships the `mail` and `sms` items: an application sends mail through the
+platform's SMTP gate (`SMTP_*`, `MAIL_FROM`, `MAIL_REPLY_TO`, cap
+`MAIL_MONTHLY_MESSAGES`) and texts through `SMS_URL` with `SMS_TOKEN`. A product
+names the application sender with the optional `mail_sender/1` callback.

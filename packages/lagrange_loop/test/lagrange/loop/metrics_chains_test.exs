@@ -95,4 +95,23 @@ defmodule Lagrange.Loop.MetricsChainsTest do
     assert [%{closed_at: closed}] = chain_items(root)
     assert closed != nil
   end
+
+  @tag subject: "Lagrange.Loop.Status.chains/3"
+  test "the figures come from the roadmap the tick already built", %{dir: dir} do
+    root =
+      repo!(
+        dir,
+        %{"a" => planned(), "b" => planned("status: approved\ndepends_on: [a]\n")},
+        files: ceilings(30, 3)
+      )
+
+    settings = Gatehouse.OpenSpec.settings(root)
+    roadmap = Gatehouse.OpenSpec.Roadmap.build(root, settings)
+    File.rm_rf!(Path.join(root, "openspec/changes/b"))
+
+    assert %{"longest_chain" => %{"value" => 2, "from" => "b", "to" => "a"}} =
+             Lagrange.Loop.Status.chains(root, settings, roadmap)
+
+    assert %{"longest_chain" => %{"value" => 1}} = Lagrange.Loop.Status.chains(root, settings)
+  end
 end

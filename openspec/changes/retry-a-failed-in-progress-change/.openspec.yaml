@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+level: process
+depends_on: [give-every-failed-loop-a-retry-or-a-question]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: stalled_in_progress_hours lower

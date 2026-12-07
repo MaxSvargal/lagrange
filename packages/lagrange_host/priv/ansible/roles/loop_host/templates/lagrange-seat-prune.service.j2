@@ -5,6 +5,7 @@ Description=Remove the lane worktrees of {{ lagrange_acct.name }} whose work mai
 [Service]
 Type=oneshot
 WorkingDirectory={{ lagrange_acct_seat_prune_dir }}
+ExecStartPre=/bin/sh -lc 'exec mix deps.get'
 ExecStart=/bin/sh -lc 'exec mix gatehouse.seat.prune'
 TimeoutStartSec=1h
 Nice=10

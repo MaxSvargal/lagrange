@@ -13,23 +13,32 @@ option challenge_resource
 option event_sinks
 option passkey_resource
 option relying_party
+option stub?
 option test_database
-option urgent?
 test-only Lagrange.Accounts.GuidancePreference.kinds/0
 test-only Lagrange.Accounts.IdentityMail.deliver_now/1
+test-only Lagrange.Platform.JobKeeper.tick_now/1
 test-only Lagrange.Product.Upgrade.Defaults.read_defaults/1
+test-only Lagrange.Product.Wiring.findings/2
 test-only Lagrange.Tenancy.Stranded.conditions/0
 test-only Lagrange.Tenancy.Telemetry.events/0
 test-only Lagrange.Webhooks.Signature.verify/4
 env lib/lagrange/accounts/api_idempotency_key.ex 1
 env lib/lagrange/accounts/identity_url.ex 1
+env lib/lagrange/accounts/inbox_entry.ex 1
 env lib/lagrange/accounts/local_identity.ex 1
 env lib/lagrange/accounts/mail_layout.ex 1
 env lib/lagrange/accounts/notification/telegram.ex 1
 env lib/lagrange/accounts/user/senders/send_new_user_confirmation_email.ex 1
 env lib/lagrange/http/destination.ex 1
+env lib/lagrange/integrations.ex 2
+env lib/lagrange/integrations/channels/sms.ex 1
+env lib/lagrange/integrations/context.ex 1
+env lib/lagrange/integrations/exchange_log_entry.ex 1
+env lib/lagrange/integrations/providers/smtp.ex 1
 env lib/lagrange/mailer/capture_adapter.ex 2
 env lib/lagrange/mailer/identity.ex 1
+env lib/lagrange/mailer/relay.ex 1
 env lib/lagrange/mailer/unisender_go/credential.ex 1
 env lib/lagrange/metering/bounds.ex 1
 env lib/lagrange/metering/changes/deidentify_tenant_records.ex 1
@@ -45,9 +54,10 @@ env lib/lagrange/platform.ex 3
 env lib/lagrange/platform_application.ex 5
 env lib/lagrange/platform_config.ex 5
 env lib/lagrange/platform_drain.ex 1
-env lib/lagrange/platform_kernel.ex 3  # change: upgrade-a-product-that-does-not-compile-yet
+env lib/lagrange/platform_kernel.ex 4
 env lib/lagrange/platform_migrations.ex 1
 env lib/lagrange/platform_release.ex 3
+env lib/lagrange/platform_release_rehearsal_export.ex 1
 env lib/lagrange/platform_repo_pool_size.ex 1
 env lib/lagrange/platform_suite.ex 4
 env lib/lagrange/product/declaration.ex 1
@@ -60,6 +70,8 @@ env lib/lagrange/verification/resolver.ex 1
 env lib/lagrange/webhooks.ex 1
 env lib/lagrange/webhooks/effects/deliver_webhook.ex 1
 env lib/lagrange/webhooks/inbound.ex 1
+env lib/mix/tasks/host.env.example.ex 1
+env lib/mix/tasks/lagrange.codegen.ex 2
 env lib/mix/tasks/lagrange.db.preflight.ex 2
 env lib/mix/tasks/lagrange.headless.ex 1
 env lib/mix/tasks/lagrange.host.playbook.ex 1

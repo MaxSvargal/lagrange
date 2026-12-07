@@ -1,61 +1,111 @@
-defmodule LagrangeTestKit.KitTest do
-  # protects: a DSL package's verification kit is found by its behaviour, its laws run per resource under their own subject keys, and the kits check names an uncovered extension and a law missing a part
-  use ExUnit.Case, async: true
-  use LagrangeTestKit.Laws, domains: [KitTest.Lawful]
+defmodule LagrangeTestKit.KitTest.LedgerLaws do
+  @moduledoc false
+  use LagrangeTestKit.Laws, domains: [KitTest.Ledger]
+end
 
-  alias LagrangeTestKit.Kit
+defmodule LagrangeTestKit.KitTest do
+  @moduledoc """
+  `testing/FR-1267`: kits are found by the `LagrangeTestKit.Kit` behaviour,
+  `use LagrangeTestKit.Laws` runs every kit's laws under their subject keys,
+  and the kits check names an uncovered extension and a missing part.
+  """
+  # protects: testing/FR-1267
+  use ExUnit.Case, async: true
+
+  alias LagrangeTestKit.{Kit, Laws}
+  alias LagrangeTestKit.KitTest.LedgerLaws
+
+  @known MapSet.new(["testing/FR-1267"])
 
   @tag scenario: "testing/FR-1267/S1"
-  test "every kit covering the resource's extension runs its law here, under its subject key" do
-    tests = for {name, 1} <- __MODULE__.__info__(:functions), do: Atom.to_string(name)
+  @tag subject: "testing/FR-1267/S1/a-kit-is-found-by-its-behaviour"
+  test "every kit covering the resource's extension runs its laws under their subject keys" do
+    assert KitTest.ActionsKit in Kit.all()
+    assert KitTest.SecondKit in Kit.all()
 
-    assert "test KitTest.LawKit titled holds for KitTest.Lawful.Entry (testing/FR-1267)" in tests
+    tests = LedgerLaws.__ex_unit__().tests
+    subjects = tests |> Enum.map(& &1.tags.subject) |> Enum.sort()
 
-    assert "test KitTest.SecondLawKit keyed holds for KitTest.Lawful.Entry (testing/FR-1267)" in tests
+    assert subjects == ["KitTest.Entry/actions_read_back", "KitTest.Entry/strict_holds"]
+    assert Enum.uniq(Enum.map(tests, & &1.tags.derived)) == ["KitTest.Entry"]
 
-    assert [KitTest.LawKit, KitTest.SecondLawKit] =
-             KitTest.Lawful.Entry |> Kit.laws_for() |> Enum.map(&elem(&1, 0)) |> Enum.sort()
+    for test <- tests, do: apply(LedgerLaws, test.name, [%{}])
 
-    [{kit, _extension, law} | _rest] = Kit.laws_for(KitTest.Lawful.Entry)
+    assert_received {:law_ran, KitTest.ActionsKit, :actions_read_back, KitTest.Entry}
+    assert_received {:law_ran, KitTest.SecondKit, :strict_holds, KitTest.Entry}
+  end
 
-    assert Kit.subject(kit, law, KitTest.Lawful.Entry) ==
-             "#{inspect(kit)}##{law.key}/KitTest.Lawful.Entry"
+  @tag subject: "testing/FR-1267/one-call-runs-the-kits-that-answer-it"
+  test "one call asks each kit that answers it, and names every failing one" do
+    assert :ok = Laws.assert_laws([KitTest.Ledger], product: :shop)
+    assert_received {:asserted, KitTest.SecondKit, [KitTest.Ledger], [product: :shop]}
 
-    assert_raise ExUnit.AssertionError,
-                 ~r/KitTest.LawKit#titled\/KitTest.Label \(testing\/FR-1267\): no title/,
-                 fn ->
-                   Kit.run!(KitTest.LawKit, KitTest.LawExtension, KitTest.Label, :titled)
-                 end
+    Process.put({KitTest.SecondKit, :fails}, "strict? is off")
+
+    error =
+      assert_raise ExUnit.AssertionError, fn -> Laws.assert_laws(KitTest.Ledger) end
+
+    assert error.message =~ "KitTest.SecondKit: strict? is off"
+
+    assert_raise ArgumentError, ~r/no kit/, fn ->
+      Laws.assert_laws(KitTest.Ledger, [], [KitTest.ActionsKit])
+    end
   end
 
   @tag scenario: "testing/FR-1267/S2"
-  test "the kits check names a package's extension no kit covers" do
-    modules = [KitTest.BareExtension, KitTest.LawExtension, KitTest.LawKit]
+  @tag subject: "testing/FR-1267/S2/an-extension-without-a-kit"
+  test "the kits check reports a package's extension that no kit covers" do
+    app = :"kit_fixture_#{System.unique_integer([:positive])}"
 
-    assert [%{kind: :no_kit, package: :lagrange_test_kit, extension: KitTest.BareExtension}] =
-             Kit.findings(modules)
+    :ok =
+      :application.load(
+        {:application, app,
+         [
+           description: ~c"fixture",
+           vsn: ~c"0.0.0",
+           modules: [KitTest.Lawful, KitTest.Unkitted],
+           registered: [],
+           applications: [:kernel, :stdlib]
+         ]}
+      )
+
+    on_exit(fn -> :application.unload(app) end)
+
+    findings = Kit.check(apps: [app], kits: [KitTest.ActionsKit], requirements: @known)
+
+    assert findings == [%{part: :kit, package: app, extension: KitTest.Unkitted}]
+    assert Kit.describe(hd(findings)) == "#{app}: extension KitTest.Unkitted has no kit"
   end
 
   @tag scenario: "testing/FR-1267/S3"
-  @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
-  test "the kits check names a law without a mutant, and a requirement no spec declares", %{
-    tmp_dir: dir
-  } do
-    assert [
-             %{kind: :missing_part, kit: KitTest.MutantlessKit, law: :unproven, part: :mutant} =
-               finding
-           ] =
-             Kit.findings([KitTest.MutantlessExtension, KitTest.MutantlessKit])
+  @tag subject: "testing/FR-1267/S3/a-law-without-a-mutant"
+  test "the kits check reports a law with no mutant, naming the kit, the law and the part" do
+    Process.put({KitTest.SecondKit, :mutant}, nil)
 
-    assert finding.message =~ "KitTest.MutantlessKit: law :unproven has no mutant"
+    assert [finding] =
+             Kit.check(
+               apps: [],
+               kits: [KitTest.ActionsKit, KitTest.SecondKit],
+               requirements: @known
+             )
 
-    File.mkdir_p!(Path.join(dir, "testing"))
-    File.write!(Path.join(dir, "testing/spec.md"), "### Requirement: `testing/FR-1267` - kits\n")
-    assert [] = Kit.findings([KitTest.LawExtension, KitTest.LawKit], specs: dir)
+    assert %{kit: KitTest.SecondKit, law: :strict_holds, part: :mutant} = finding
 
-    File.write!(Path.join(dir, "testing/spec.md"), "### Requirement: `testing/FR-9` - other\n")
+    assert Kit.describe(finding) ==
+             "KitTest.SecondKit: law :strict_holds of KitTest.Lawful lacks mutant"
+  end
 
-    assert [%{kind: :unknown_requirement, law: :titled, requirement: "testing/FR-1267"}] =
-             Kit.findings([KitTest.LawExtension, KitTest.LawKit], specs: dir)
+  @tag scenario: "testing/FR-1267/S3"
+  @tag subject: "testing/FR-1267/S3/a-law-grading-an-undeclared-requirement"
+  test "the kits check reports a law whose requirement openspec does not declare" do
+    assert [%{kit: KitTest.ActionsKit, law: :actions_read_back, part: :requirement}, _second] =
+             Kit.check(
+               apps: [],
+               kits: [KitTest.ActionsKit, KitTest.SecondKit],
+               requirements: MapSet.new()
+             )
+
+    ids = Kit.requirements()
+    assert ids == :any or MapSet.member?(ids, "testing/FR-1267")
   end
 end

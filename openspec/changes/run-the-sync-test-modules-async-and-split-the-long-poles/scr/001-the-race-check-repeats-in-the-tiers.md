@@ -1,6 +1,6 @@
 # SCR-001: `testing/FR-1338` runs all 20 race-check runs in every gate that selects them
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; one split module of five runs stays in every gate that selects it, and the other modules carry the `:repeat` tier tag that `mix test.affected` and `prepush` hold back and `mix test.tiers` runs.
 
@@ -73,3 +73,9 @@ Capabilities affected: testing
 - Keep 20 runs in every gate. Rejected in SCR-001 of
   cut-the-cost-of-the-slowest-tests: 194 s of CPU per selecting gate for a
   race that has not recurred.
+
+## Decision
+
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; one module of five runs stays in every selecting gate and the others carry the `:repeat` tier tag, by the patch `lgasks-1203-run-the-sync-test-modules-async-and-split-the-long-poles.patch`. Reason: it saves about 200 s of CPU per selecting gate for a race that has not recurred, and `mix test.tiers` and the nightly proof still run all 20.

@@ -10,6 +10,13 @@ defmodule Gatehouse.GitFixture do
     File.write!(path, body)
   end
 
+  @doc "This VM's code path as `-pa` arguments of a `/bin/sh` command line, each path quoted."
+  def pa_args do
+    Enum.map_join(:code.get_path(), " ", fn path ->
+      "-pa '" <> String.replace(to_string(path), "'", "'\\''") <> "'"
+    end)
+  end
+
   @doc "Runs git in `dir`, raising with its output on failure."
   def git!(dir, args) do
     case System.cmd("git", args, cd: dir, stderr_to_stdout: true) do

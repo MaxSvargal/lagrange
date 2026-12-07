@@ -1,6 +1,6 @@
 ## 1. Client
 
-- [ ] 1.1 In `Gatehouse.HeavyRun.Remote.run/2`, build the gate's arguments from the ticket: `--keep-going` when `GATEHOUSE_KEEP_GOING=1`, the step's `--files` after `step:*`; oracle: `testing/FR-1504/S1` and S2 in `packages/gatehouse/test/gatehouse/heavy_run_remote_test.exs` against a stub `ssh`
+- [ ] 1.1 In `Gatehouse.HeavyRun.Remote.run/2`, build the gate's arguments from the ticket: `--keep-going` when `GATEHOUSE_KEEP_GOING=1`, the step's `--files` after `step:*`; oracle: `testing/FR-1835/S1` and S2 in `packages/gatehouse/test/gatehouse/heavy_run_remote_test.exs` against a stub `ssh`
 
 ## 2. Host
 

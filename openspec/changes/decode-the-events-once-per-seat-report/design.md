@@ -44,7 +44,7 @@ row sees and needs its own test.
 ### D2. What stays
 
 The samples, their order and the median are as today, so `source`,
-`samples` and `seconds` match a per-kind read (`testing/FR-1537/S1`).
+`samples` and `seconds` match a per-kind read (`testing/FR-1837/S1`).
 `testing/FR-1529` (approved) changes which history rows count by load; it
 does not touch the fallback read, and both can land in either order.
 
@@ -80,7 +80,7 @@ day.
 
 ## Enforcement
 
-- `testing/FR-1537/S1` and `S2` in
+- `testing/FR-1837/S1` and `S2` in
   `packages/gatehouse/test/gatehouse/heavy_seat_test.exs`.
 
 ## Risks / Trade-offs

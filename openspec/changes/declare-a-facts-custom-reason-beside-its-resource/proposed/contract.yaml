@@ -1,0 +1,12 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1543/S1
+    test: test/lagrange/resource/test_kit/custom_reason_test.exs
+    app: lagrange_resource
+  - id: testing/FR-1543/S2
+    test: test/lagrange/resource/test_kit/custom_reason_test.exs
+    app: lagrange_resource

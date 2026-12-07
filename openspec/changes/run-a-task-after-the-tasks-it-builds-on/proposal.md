@@ -24,6 +24,22 @@ The waste is a turn spent to learn that a task's predecessor is undone,
 a park that reads as a failing stream, and a hold that outlives its
 cause.
 
+## Evidence
+
+Read by lane loopanalysis-1202 on 2026-12-02 from `lagrange_loop_dev1`
+(`items` of kind `ask`, classed by their reason text), last 7 days. Not a
+timed measurement:
+
+- Asks that wait on a prerequisite or on an order ("blocked: task",
+  "waits on", "depends on", "has not landed"): Lagrange 72 asks on 67
+  runs held 4391 run-hours, median 3957 minutes, 12 still open; RESHER
+  31 asks on 29 runs held 1810 run-hours. Together they are the largest
+  class of run-hours parked in the week, ahead of harness faults (5817).
+- In RESHER about 60 changes wait on change 08, whose run 1300f65e waits
+  on an ask; change 154's run e6947dce waits the same way.
+- Every such run held a loop and, while it waited, a slot: the watch
+  then refused 118 startable Lagrange changes for want of a slot.
+
 ## What Changes
 
 - **A task runs only after the tasks it builds on converged

@@ -8,7 +8,7 @@ alias_database =
 inet_interfaces = loopback-only
 inet_protocols = all
 mynetworks = 127.0.0.0/8 [::1]/128
-relayhost = {{ lagrange_mail_relayhost }}
+relayhost = {{ lagrange_mail_relay_target }}
 biff = no
 append_dot_mydomain = no
 readme_directory = no
@@ -30,5 +30,12 @@ non_smtpd_milters = $smtpd_milters
 milter_default_action = tempfail
 milter_protocol = 6
 
+{% if lagrange_mail_smarthost_login | length > 0 %}
+smtp_sasl_auth_enable = yes
+smtp_sasl_security_options = noanonymous
+smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd
+smtp_tls_security_level = encrypt
+{% else %}
 smtp_tls_security_level = may
+{% endif %}
 smtp_tls_CApath = /etc/ssl/certs

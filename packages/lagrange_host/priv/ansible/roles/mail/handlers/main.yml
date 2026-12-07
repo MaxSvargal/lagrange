@@ -13,3 +13,8 @@
     name: postfix
     state: restarted
   when: lagrange_restart_services | bool
+
+- name: Rebuild the smarthost password map
+  ansible.builtin.shell: umask 077 && postmap /etc/postfix/sasl_passwd
+  changed_when: true
+  no_log: true

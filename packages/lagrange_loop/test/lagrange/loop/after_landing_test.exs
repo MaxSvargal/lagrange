@@ -95,4 +95,24 @@ defmodule Lagrange.Loop.AfterLandingTest do
     root = repo!(dir, %{}, config: ~s([after_landing: ["mix gatehouse.seat.install"]]))
     assert_raise ArgumentError, ~r/after_landing/, fn -> Config.load(root) end
   end
+
+  @tag subject: "Lagrange.Loop.AfterLanding.start/3"
+  test "the watch starts the commands off its tick, one run at a time", %{dir: dir} do
+    log = Path.join(dir, "ran.log")
+    fifo = Path.join(dir, "go")
+    {_, 0} = System.cmd("mkfifo", [fifo])
+    root = product!(dir, [["sh", "-c", "read x < #{fifo}; echo held >> #{log}"]])
+    head = commit(root, "main")
+
+    assert AfterLanding.start(root, Config.load(root), head) == :started
+    assert AfterLanding.start(root, Config.load(root), head) == :running
+    assert ran(log) == []
+
+    ref = Process.monitor(:global.whereis_name({AfterLanding, root}))
+    {_, 0} = System.cmd("sh", ["-c", "echo go > #{fifo}"])
+    assert_receive {:DOWN, ^ref, :process, _, _}, 15_000
+
+    assert ran(log) == [["held"]]
+    assert [%{data: %{"exit" => 0}}] = landing_events(root)
+  end
 end

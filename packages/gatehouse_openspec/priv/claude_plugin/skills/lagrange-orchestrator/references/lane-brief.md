@@ -6,7 +6,7 @@ brief's backticked commands on your machine), grep it for the gate command
 it must hold, then start the agent from the file. The house rules below
 are the same in every brief; the lane rules skill (`lagrange-lane-protocol`)
 holds the git, commit and gate rules, and the brief points to it. Once
-`mix gatehouse.lane.start` lands (`coding-loop/FR-830`), the house rules
+the lane start command of `coding-loop/FR-830` lands, the house rules
 move into its one rules file and the brief keeps only the task part.
 
 Placeholders are in capitals: NAME (the lane, unique: a reused name makes
@@ -22,7 +22,8 @@ House rules.
 - English only in the repository, ASCII punctuation, no em or en dashes.
   Never quote the person in another language: translate and mark it
   "(translated)".
-- Forbidden: prepush and converge by hand, --no-verify, approving,
+- Forbidden: prepush (the train runs it; hand back with prepush=skipped), the full suite
+  and converge by hand, --no-verify, approving,
   person trailers, running a person's accept script, editing approved
   specs, proposals, designs, contracts or principles, retries of a
   queued gate by hand, running the product's tools on the gate host,
@@ -70,7 +71,7 @@ Rules for the orchestrator around the brief:
 - Name the exact base sha; check `git remote get-url` before the agent
   pushes or fetches.
 - Never put an approval, a push to a product's public remote, or a person
-  step into a brief: those stay with the main session or the person.
+  step into a brief: those stay with the main session or the person. (advisory: an orchestrator's act is not scanned)
 - Read the report's last line, not the log, to learn the outcome; a lane
   with no DONE or FAILED line is still running or died: check its process
   by pid before you start it again under a new name.

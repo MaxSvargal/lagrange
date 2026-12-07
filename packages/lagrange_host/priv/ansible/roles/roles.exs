@@ -15,11 +15,14 @@
     {"objects", ~w(objects)},
     {"backups", ~w(backups)},
     {"mail", ~w(mail)},
+    {"host_backup", ~w(host_backup)},
     {"platform", ~w(platform)},
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
     {"alerting", ~w(alerting)},
     {"loop_host", ~w(loop_host)},
+    # The model egress proxy of a loop host and the exit of its second path (`deployment/FR-2208`).
+    {"egress_proxy", ~w(loop_host egress_proxy)},
     {"observe", ~w(observe)}
   ],
   host:
@@ -27,7 +30,7 @@
   tenant: ~w(accounts toolchain confinement storage objects backups platform escrow drift alerting),
   products: ~w(accounts storage platform escrow),
   # The apt packages a loop host needs on top of the base role's list (`deployment/FR-405`).
-  packages: ~w(tmux inotify-tools dbus-user-session zip),
+  packages: ~w(tmux inotify-tools dbus-user-session zip python3-yaml),
   loop: [
     "base",
     "toolchain",
@@ -36,7 +39,9 @@
     {"confinement", "kernel_facilities"},
     {"confinement", "swap"},
     "loop_host",
-    "observe"
+    "egress_proxy",
+    "observe",
+    "host_backup"
   ],
   vars: %{
     "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}",

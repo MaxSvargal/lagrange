@@ -72,6 +72,11 @@ lagrange_loop_mix: /usr/local/lib/lagrange/lagrange-mix
 lagrange_loop_mix_conf: /etc/lagrange/mix.env
 lagrange_loop_mix_link: /usr/local/sbin/mix
 lagrange_loop_mix_real: /usr/local/bin/mix
+# A fallback run here (`coding-loop/FR-1919`): admitted while the CPU is under this busy percent, at most this many at
+# once (empty: the cores / 4, at least 1), each holding a slot file under the slot directory.
+lagrange_loop_mix_cpu_ceil_pct: 80
+lagrange_loop_mix_local_slots: ""
+lagrange_loop_mix_slot_dir: /run/lagrange-mix
 # The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
 lagrange_loop_lane_run: /usr/local/bin/lagrange-lane-run
 # The git config file of the rows' `git_insteadof` rewrites, included by each loop account's global config (`deployment/FR-302`).
@@ -212,11 +217,16 @@ lagrange_loop_lane_gate_cpu_pressure: 20
 lagrange_loop_lane_gate_peak_mb_light: 6144
 lagrange_loop_lane_gate_peak_mb_heavy: 8192
 lagrange_loop_lane_gate_mem_reserve_mb: 4096
+# The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
+lagrange_loop_lane_gate_land_floor: 2
 # The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
 # `GATEHOUSE_LOAD_PER_CPU`), and the cores the load rules count, a whole number: 0 measures them as nproc less the stolen
 # share, more sets them and is the heavy seat's `GATEHOUSE_SEAT_CPUS` too (`deployment/FR-538`, `deployment/FR-539`).
 lagrange_loop_load_per_cpu: 1.5
 lagrange_loop_effective_cores: 0
+# The free seats a lane run leaves to landings, runs of `--class land` or `main`; at most the seats less one
+# (coding-loop/FR-1970).
+lagrange_loop_lane_gate_land_seats: 1
 # The wall time of a lane-gate run in seconds, `precommit:` for a precommit and `heavy:` for a prepush or a step, its
 # queue wait included; past it the entry stops the run with 124. 0 turns a limit off (deployment/FR-448).
 lagrange_loop_lane_gate_max_seconds:
@@ -228,15 +238,21 @@ lagrange_loop_lane_gate_orphan_seconds: 300
 # (deployment/FR-534).
 lagrange_loop_lane_gate_max_queue_seconds: 3600
 lagrange_loop_lane_gate_rows: "{{ lagrange_loop_repos | selectattr('lane_gate', 'defined') | selectattr('lane_gate') | list + (lagrange_loop_repos | rejectattr('lane_gate', 'defined') | selectattr('prepush', 'defined') | selectattr('prepush') | list) }}"
-# The database connections one lane-gate run may hold, written as `GATEHOUSE_DB_CONNECTIONS` (`deployment/FR-581`):
-# empty takes the loop cluster less its reserve, the loop database and the stagings, over the host's lane-gate seats
-# and at least its heavy runs. The databases role's figures, with its defaults where this play has none.
+# The connections one lane-gate run may hold on the loop cluster, written into every lane-gate row's settings as
+# GATEHOUSE_DB_CONNECTIONS (deployment/FR-581). Empty, it is the databases role's max_connections less its reserve,
+# the loop database's limit and the stagings' pools, over the lane-gate seats of every row, at least the heavy runs
+# (LagrangeHost.LoopConnections.gate_share/2, which refuses a share under lagrange_loop_db_gate_need); set, it
+# replaces that share. Without the databases role's figures the settings carry none.
 lagrange_loop_lane_gate_db_connections: ""
-lagrange_loop_lane_gate_db_room: "{{ (lagrange_loop_db_max_connections | default(200) | int) - (lagrange_loop_db_reserve | default(20) | int) }}"
-lagrange_loop_lane_gate_db_loop: "{{ lagrange_loop_db_conn_limit | default(((lagrange_loop_claude_accounts | default([]) or [{}]) | map(attribute='turns', default=none) | map('default', lagrange_loop_db_account_turns | default(16), true) | map('int') | sum) * (lagrange_loop_db_run_pool | default(2) | int) + (lagrange_loop_repos | default([]) | selectattr('watch', 'defined') | selectattr('watch', 'true') | rejectattr('checkout', 'false') | list | length) * (((lagrange_loop_owner | default({})).answers | default(lagrange_loop_db_answer_units | default(4), true) | int) * (lagrange_loop_db_run_pool | default(2) | int) + (lagrange_loop_db_watch_pool | default(4) | int)) + (lagrange_loop_db_commands | default(16) | int)) }}"
-lagrange_loop_lane_gate_db_staging: "{{ lagrange_loop_repos | default([]) | selectattr('serve', 'defined') | map(attribute='serve') | map(attribute='env', default={}) | map(attribute='POOL_SIZE', default=10) | map('int') | sum }}"
-lagrange_loop_lane_gate_db_seats: "{{ [(lagrange_loop_lane_gate_rows | length) * (lagrange_loop_lane_gate_seats | int), lagrange_loop_heavy_runs | int] | max }}"
-lagrange_loop_lane_gate_db_share: "{{ lagrange_loop_lane_gate_db_connections if (lagrange_loop_lane_gate_db_connections | string | length > 0) else (((lagrange_loop_lane_gate_db_room | int) - (lagrange_loop_lane_gate_db_loop | int) - (lagrange_loop_lane_gate_db_staging | int)) // (lagrange_loop_lane_gate_db_seats | int)) }}"
+lagrange_loop_lane_gate_db_share: >-
+  {%- if lagrange_loop_lane_gate_db_connections | string | length > 0 -%}
+  {{ lagrange_loop_lane_gate_db_connections | int }}
+  {%- elif lagrange_loop_db_max_connections is defined -%}
+  {{ ((lagrange_loop_db_max_connections | int) - (lagrange_loop_db_reserve | int) - (lagrange_loop_db_conn_limit | int)
+  - (lagrange_loop_repos | selectattr('serve', 'defined') | map(attribute='serve') | map(attribute='env', default={})
+  | map(attribute='POOL_SIZE', default=10) | map('int') | sum))
+  // ([(lagrange_loop_lane_gate_rows | length) * (lagrange_loop_lane_gate_seats | int), lagrange_loop_heavy_runs | int, 1] | max) }}
+  {%- endif -%}
 # How many heavy runs the machine holds at once (`GATEHOUSE_HEAVY_RUNS`, `testing/FR-935`, `deployment/FR-257`).
 lagrange_loop_heavy_runs: 2
 # The core budget the runs of a host share and the weight of a heavy and a light run in it (`testing/FR-1478`): a run's
@@ -255,8 +271,8 @@ lagrange_loop_host_heavy_runs: "{{ 1 if (lagrange_total_mb is defined and (lagra
 lagrange_loop_test_pg_idle_minutes: 0
 lagrange_loop_test_server_pool: "{{ (lagrange_loop_heavy_runs | int) * 2 }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
-# 0 stops a red proof at its first failure (`testing/FR-1302`); `lagrange-prepush --keep-going` and `--nightly` set 1.
-lagrange_loop_keep_going: 0
+# 1 runs every step and lane past a red (`testing/FR-1832`); 0 stops a red proof at its first failure (`testing/FR-1302`).
+lagrange_loop_keep_going: 1
 # The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
 # runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
@@ -376,10 +392,18 @@ lagrange_health_every: 2min
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"
+# The health pass's agent share check (coding-loop/FR-1955): an ExecStartPre run as root gives the steward read of
+# these accounts' agent CLI session records (their files changed in the last minutes given here), and nothing more.
+lagrange_agent_share_enabled: true
+lagrange_agent_share_access_script: "{{ lagrange_health_units_script | dirname }}/lagrange-agent-share-access"
+lagrange_agent_share_home_root: /home
+lagrange_agent_share_accounts: "{{ lagrange_loop_scratch_accounts }}"
+lagrange_agent_share_minutes: 180
 # The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
-# account. Off until the host names the account; its state stays in that account's ~/orch/trainq.
+# account. Off until the host names the account; its state stays in that account's ~/orch/trainq. In a fleet it runs
+# on the git primary alone, and a host that is not the primary has its units removed (deployment/FR-2045).
 lagrange_trainq_account: ""
-lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 }}"
+lagrange_trainq_enabled: "{{ lagrange_trainq_account | length > 0 and (lagrange_fleet.primary if lagrange_fleet is defined else true) }}"
 lagrange_trainq_home: "/home/{{ lagrange_trainq_account }}"
 lagrange_trainq_root: "{{ lagrange_trainq_home }}/orch"
 lagrange_trainq_state_dir: "{{ lagrange_trainq_root }}/trainq"
@@ -469,6 +493,13 @@ lagrange_loop_scratch_tmp_keep: [/tmp/mix_lock_*, /tmp/systemd-private-*, /tmp/t
 lagrange_browser_aa_dir: /etc/apparmor.d
 lagrange_browser_aa_profiles: /sys/kernel/security/apparmor/profiles
 lagrange_browser_rel: .cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
+# A row's `headless_browser` (`deployment/FR-1609`): the Chrome for Testing downloads, the directory each version is
+# unpacked in as `chrome-VERSION`, the browser's path inside the archive, and the directory on every account's PATH
+# its command links into.
+lagrange_headless_base_url: https://storage.googleapis.com/chrome-for-testing-public
+lagrange_headless_root: /opt/lagrange-browsers
+lagrange_headless_rel: chrome-linux64/chrome
+lagrange_headless_bin: /usr/local/bin
 # The fleet's links (`deployment/FR-480`): set only by `mix host.converge` from the host's fleet file.
 lagrange_fleet_key: /etc/lagrange/fleet.key
 lagrange_fleet_authorized_keys: "{{ '~' + lagrange_loop_owner.name }}/.ssh/authorized_keys"

@@ -84,7 +84,7 @@ defmodule Lagrange.Loop.MachineParks do
   end
 
   defp agent(run, runs) do
-    asked = (run.ask || "") |> String.split("\n") |> hd() |> String.slice(0, 200)
+    asked = run |> TaskRun.asked() |> String.split("\n") |> hd() |> String.slice(0, 200)
 
     %{
       case: :agent,

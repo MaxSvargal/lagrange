@@ -7,6 +7,9 @@ defmodule Lagrange.Loop.Delivery do
   still waiting records `delivery_failed`, keeps the decision for the
   watch to try again, and after the third failure of one decision clears
   it and names the fault on the item, so the ask waits for a new answer.
+  The delivery's command records `delivery_began` once Mix has started it,
+  before the run's turn, so the watch tells a delivery that never began
+  from one that runs (`coding-loop/FR-1976`).
   """
   @moduledoc tier: :internal
 
@@ -17,7 +20,7 @@ defmodule Lagrange.Loop.Delivery do
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @tries 3
-  @kinds ["delivery_started", "delivery_failed"]
+  @kinds ["delivery_started", "delivery_began", "delivery_failed"]
 
   @doc "The open, decided asks of `root` with their runs, oldest decision first: `[{run, item}]`."
   @spec recorded(Path.t()) :: [{struct(), struct()}]
@@ -65,12 +68,13 @@ defmodule Lagrange.Loop.Delivery do
   end
 
   defp answer(root, {run, item}, opts) do
+    began(root, {run, item})
     rule = if rule?(item.decided_by), do: [answered_by: item.decided_by], else: []
     cause = if id = item.data["cause"], do: [cause: id], else: []
 
-    case Runner.answer(root, run.id, item.decision, opts ++ rule ++ cause) do
+    case call_answer(root, run, item, opts ++ rule ++ cause) do
       {:error, reason} = error ->
-        failed(root, {run, item}, reason)
+        failed(root, {run, item}, reason, waits: Runner.slot_wait?(reason))
         error
 
       result ->
@@ -97,6 +101,14 @@ defmodule Lagrange.Loop.Delivery do
     )
   end
 
+  # A delivery that raises or exits still ends with a recorded result.
+  defp call_answer(root, run, item, opts) do
+    Runner.answer(root, run.id, item.decision, opts)
+  catch
+    kind, reason ->
+      {:error, "answer: #{Exception.format_banner(kind, reason, __STACKTRACE__)}"}
+  end
+
   @doc "Records that a delivery of `{run, item}` started under `owner`, a unit name or an OS pid."
   @spec started(Path.t(), {struct(), struct()}, String.t()) :: :ok
   def started(root, {run, item}, owner) do
@@ -105,16 +117,31 @@ defmodule Lagrange.Loop.Delivery do
     :ok
   end
 
+  @doc "Records that the delivery of `{run, item}` began its command, past Mix's start."
+  @spec began(Path.t(), {struct(), struct()}) :: :ok
+  def began(root, {run, item}) do
+    record(root, {run, item}, "delivery_began", %{"pid" => System.pid()})
+    :ok
+  end
+
   @doc """
   Records a failed delivery of `{run, item}` with `reason`; at the third
   failure of the decision, clears it and names the fault on the item.
-  `:retry` or `:reopened`.
+  With `waits: true` (no free slot, or the host ended it) the delivery
+  waits in line and counts towards no try. `:retry` or `:reopened`.
   """
-  @spec failed(Path.t(), {struct(), struct()}, String.t()) :: :retry | :reopened
-  def failed(root, {run, item}, reason) do
-    record(root, {run, item}, "delivery_failed", %{"reason" => reason})
+  @spec failed(Path.t(), {struct(), struct()}, String.t(), keyword()) :: :retry | :reopened
+  def failed(root, {run, item}, reason, opts \\ []) do
+    waits = opts[:waits] == true
+    record(root, {run, item}, "delivery_failed", %{"reason" => reason, "waits" => waits})
 
-    if length(for(e <- events(root, {run, item}), e.kind == "delivery_failed", do: e)) < @tries do
+    tries =
+      for e <- events(root, {run, item}),
+          e.kind == "delivery_failed",
+          e.data["waits"] != true,
+          do: e
+
+    if waits or length(tries) < @tries do
       mark(item, "queued")
       :retry
     else
@@ -148,9 +175,15 @@ defmodule Lagrange.Loop.Delivery do
     :ok
   end
 
-  @doc "The newest delivery event of the decision `item` holds on `run`, or `nil`."
+  @doc "The newest delivery event of the decision `item` holds on `run` but `delivery_began`, or `nil`."
   @spec last(Path.t(), {struct(), struct()}) :: struct() | nil
-  def last(root, {run, item}), do: List.last(events(root, {run, item}))
+  def last(root, {run, item}),
+    do: events(root, {run, item}) |> Enum.reject(&(&1.kind == "delivery_began")) |> List.last()
+
+  @doc "Whether the newest delivery of the decision `item` holds on `run` began its command."
+  @spec began?(Path.t(), {struct(), struct()}) :: boolean()
+  def began?(root, {run, item}),
+    do: match?(%{kind: "delivery_began"}, List.last(events(root, {run, item})))
 
   @doc "The owner of the newest delivery started for the decision `item` holds on `run`, or `nil`."
   @spec owner(Path.t(), {struct(), struct()}) :: String.t() | nil
@@ -187,7 +220,7 @@ defmodule Lagrange.Loop.Delivery do
   @spec ask_again(Path.t(), {struct(), struct()}) :: :ok
   def ask_again(root, {run, item}) do
     Decide.undecide(root, {:run, run.id})
-    Ash.update!(Ash.get!(Item, item.id), %{reason: run.ask || item.reason}, action: :revise)
+    Ash.update!(Ash.get!(Item, item.id), %{reason: TaskRun.asked(run)}, action: :revise)
 
     Logger.info(
       "run #{String.slice(run.id, 0, 8)} asked again after the answer #{inspect(item.decision)} by #{item.decided_by}"

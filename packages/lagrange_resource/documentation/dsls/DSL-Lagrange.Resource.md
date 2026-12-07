@@ -214,6 +214,15 @@ The resource's objectives, funnel steps and run edits.
  * [edit_of_run](#observability-edit_of_run)
 
 
+### Examples
+```
+observability do
+  slo :publish, p95: 800, success: 0.99
+  funnel :activation, step: :first_publish, on: :publish
+end
+
+```
+
 
 
 
@@ -226,6 +235,11 @@ slo target
 An objective on the action it names.
 
 
+
+### Examples
+```
+slo :publish, p95: 800, success: 0.99
+```
 
 
 
@@ -262,6 +276,11 @@ A funnel step reached when the action commits.
 
 
 
+### Examples
+```
+funnel :activation, step: :first_publish, on: :publish
+```
+
 
 
 ### Arguments
@@ -293,6 +312,11 @@ edit_of_run action
 The action edits a run's output; its size is measured.
 
 
+
+### Examples
+```
+edit_of_run :revise, run: :run_id, size: :edit_size
+```
 
 
 

@@ -12,27 +12,29 @@ defmodule LagrangeGen.Forms do
   def call(web, operation, listed? \\ true)
 
   def call(web, %{kind: :create} = operation, true) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page}#{links(operation)}#{uploads(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page}#{links(operation)}#{uploads(operation)}#{return_to()} />)
   end
 
   def call(web, %{kind: :create} = operation, false) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)}#{return_to()} />)
   end
 
   def call(web, operation, {:pinned, pinned}) do
     values = Enum.map_join(pinned, ", ", fn {input, value} -> ~s("#{input}" => #{value}) end)
     unpinned = %{operation | inputs: operation.inputs -- Map.keys(pinned)}
 
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} pinned={%{#{values}}}#{links(unpinned)}#{uploads(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} pinned={%{#{values}}}#{links(unpinned)}#{uploads(operation)}#{return_to()} />)
   end
 
   def call(web, operation, {:row, var}) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)}#{uploads(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={[#{var}]}#{links(operation)}#{uploads(operation)}#{return_to()} />)
   end
 
   def call(web, operation, _listed?) do
-    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)} />)
+    ~s(<#{inspect(module(web, operation))}.form values={@values} errors={@errors} page={@page} records={@#{operation.table}}#{links(operation)}#{uploads(operation)}#{return_to()} />)
   end
+
+  defp return_to, do: " return_to={assigns[:return_to]}"
 
   @doc "The `uploads` attribute a form sending files is given: the LiveView's, none on a plain page."
   def uploads(operation) do
@@ -57,6 +59,7 @@ defmodule LagrangeGen.Forms do
       attr :values, :map, default: %{}
       attr :errors, :map, default: %{}
       attr :page, :string, required: true
+      attr :return_to, :string, default: nil
       attr :links, :map, default: %{}
       attr :pinned, :map, default: %{}
     __UPLOADS_ATTR____RECORDS_ATTR__
@@ -318,6 +321,7 @@ defmodule LagrangeGen.Forms do
     ~s'''
             <input type="hidden" name="_csrf_token" value={Plug.CSRFProtection.get_csrf_token()} />
             <input type="hidden" name="_page" value={@page} />
+            <input type="hidden" name="_return" value={@return_to} />
     '''
   end
 

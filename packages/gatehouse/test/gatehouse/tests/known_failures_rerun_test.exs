@@ -34,7 +34,7 @@ defmodule Gatehouse.Tests.KnownFailuresRerunTest do
       ;;
   esac
   touch "$RERUNS.$LANE"
-  while [ "$(ls "$RERUNS".* | wc -l)" -lt "$LANES" ]; do sleep 0.1; done
+  i=0; while [ "$(ls "$RERUNS".* | wc -l)" -lt "$LANES" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
   printf '  1) test group A (One.Test)\\n     test/one_test.exs:3\\n\\n'
   printf '  2) test B (One.Test)\\n     test/one_test.exs:7\\n\\n2 tests, 2 failures\\n'
   exit 1

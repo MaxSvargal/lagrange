@@ -38,7 +38,11 @@ defmodule Gatehouse.OpenSpec.PromotedPointers do
   @id ~r/^[a-z][a-z0-9-]*\/FR-\d+\/S\d+$/
   @key_tag ~r/\b(?:subject|scenario):\s*(\[[^\]]*\]|"[^"]*")/
   @key_id ~r/^([a-z][a-z0-9-]*\/FR-\d+\/S\d+)(?:\/|$)/
-  @test_globs ["test/**/*_test.exs", "{apps,packages}/*/test/**/*_test.exs"]
+  @test_globs [
+    "test/**/*_test.exs",
+    "ops/test/**/*_test.exs",
+    "{apps,packages}/*/test/**/*_test.exs"
+  ]
 
   @doc "Whether a live column names a scenario id rather than a path."
   @spec id?(String.t()) :: boolean()

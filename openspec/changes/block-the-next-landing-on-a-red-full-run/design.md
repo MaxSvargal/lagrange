@@ -208,3 +208,11 @@ None blocking. For the person:
   fields, task 3.1 follows it.
 - Whether a `warned` head should also block is a choice made in
   Decision 4: it does not.
+
+## Evidence
+
+MEASURED 2026-12-06 by the orchestrator (brief of lane lgconveyor-1206): of
+the gate time of 2026-12-05, 77% ended not green and `red_agent` held 13.7
+hours. The owner asked the same day for the full suite after each landing,
+with the culprit found automatically; the search and the repair item are
+`deployment/FR-1585` of `eject-a-landings-culprit-by-its-failing-tests`.

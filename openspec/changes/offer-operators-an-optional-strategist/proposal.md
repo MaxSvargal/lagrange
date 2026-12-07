@@ -8,21 +8,21 @@ Not every operator needs help with this. One product and an operator who reads t
 
 ## What Changes
 
-An optional tool on the operator's side, the **strategist**. It is not a role in the loop and not a level above the orchestrators. It acts for one operator, through the operator's interfaces (`strategy`, `direction`, `fleet`, the inbox), with no more authority than that operator's grants (`coding-loop/FR-2043`). The orchestrators work the same without it.
+An optional tool on the operator's side, the **strategist**. It is not a role in the loop and not a level above the orchestrators. It acts for one operator, through the operator's interfaces (`strategy`, `direction`, `fleet`, the inbox), with no more authority than that operator's grants (`coding-loop/FR-2051`). The orchestrators work the same without it.
 
 It is a professional analyst and judge. Its knowledge of the operator is their decisions, grants and priorities, not their style, and it never answers as the operator.
 
-- **`coding-loop/FR-2049`: its pass.** It runs in a Claude Code session with automatic compaction and wakes each window (default 60 minutes) and on a trigger:
+- **`coding-loop/FR-2057`: its pass.** It runs in a Claude Code session with automatic compaction and wakes each window (default 60 minutes) and on a trigger:
   - a red base;
   - a host idle behind asks (`coding-loop/FR-431`);
-  - a `drift` item (`coding-loop/FR-2046`);
+  - a `drift` item (`coding-loop/FR-2054`);
   - a repeated directive (`coding-loop/FR-2042`);
   - a health item;
   - an orchestrator of the operator with no ledger entry for a window.
 
   Each pass reads `fleet`, may revise the operator's strategy and send directions, and appends one `strategy_pass` entry naming its trigger, what it read and what it did. Its state lives in the ledger, never only in its context; after a compaction its first call reads back the newest strategy and its open directions. When two of the operator's orchestrators work on one cause, it sends both one direction that names the owner.
-- **`coding-loop/FR-2050`: coaching.** When the same mistake shows twice, in one orchestrator or across two of the operator's products, it writes a lesson row in each product it touches and a draft that encodes the rule as a check, a policy entry or a skill edit. Sources are lesson repeats, reviewer findings, the operator's corrections and waste classes.
-- **The scorecard** is the platform's (`coding-loop/FR-2048`). A strategist whose hit rate stays below half for two weeks puts its own method to the operator.
+- **`coding-loop/FR-2058`: coaching.** When the same mistake shows twice, in one orchestrator or across two of the operator's products, it writes a lesson row in each product it touches and a draft that encodes the rule as a check, a policy entry or a skill edit. Sources are lesson repeats, reviewer findings, the operator's corrections and waste classes.
+- **The scorecard** is the platform's (`coding-loop/FR-2056`). A strategist whose hit rate stays below half for two weeks puts its own method to the operator.
 - **The `lagrange-strategist` skill** carries the pass, the reading order, the forms of a direction and a strategy revision, and a reference `owner-priorities.md`. That reference is built from the operator's own sessions in any language, written in English, scrubbed of addresses and secrets, and refreshed weekly. It holds decisions and priorities only, never phrasing.
 
 ## Non-Goals
@@ -49,7 +49,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2049` and `coding-loop/FR-2050` (added).
+- `coding-loop`: `coding-loop/FR-2057` and `coding-loop/FR-2058` (added).
 
 ## Metric
 

@@ -92,7 +92,12 @@ defmodule Ops.PrepareWorktreeTest do
         for name <- ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
             do: {name, nil}
 
-    {output, status} = System.cmd("mix", ["precommit"], cd: wt, env: env, stderr_to_stdout: true)
+    {output, status} =
+      System.cmd("mix", ["precommit"],
+        cd: wt,
+        env: Gatehouse.Tests.ChildEnv.env(env),
+        stderr_to_stdout: true
+      )
 
     refute output =~ "Unchecked dependencies"
     assert status == 0, output

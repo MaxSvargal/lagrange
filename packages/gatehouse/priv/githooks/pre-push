@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` needs a recorded `mix prepush` pass on its head and a clean id and status check of its own tree, any other push `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
+# A push to `main` needs a recorded `mix prepush` pass on its head, unless it changes only `.openspec.yaml` files on top of the remote's main, and a clean id and status check of its own tree; any other push `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
@@ -7,13 +7,15 @@ cd "$(git rev-parse --show-toplevel)"
 # Read all of stdin (one line per pushed ref) first: an unread stdin is a broken pipe for git.
 trunk_heads=""
 pushed=""
+draft_heads=""
 tree=""
-while read -r _local_ref local_sha remote_ref _remote_sha; do
+while read -r _local_ref local_sha remote_ref remote_sha; do
   case "$remote_ref" in refs/heads/* | refs/tags/*) tree=1 ;; esac
   # An all-zero sha deletes the ref and pushes no commit.
   case "$local_sha" in *[!0]*) ;; *) continue ;; esac
   case "$remote_ref" in
-    refs/heads/main | refs/heads/master) trunk_heads="$trunk_heads $local_sha" ;;
+    refs/heads/main | refs/heads/master) trunk_heads="$trunk_heads $local_sha:$remote_sha" ;;
+    refs/heads/draft/*) draft_heads="$draft_heads $local_sha" ;;
     refs/heads/* | refs/tags/*) pushed="$pushed $local_sha" ;;
   esac
 done
@@ -26,11 +28,27 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 unset GIT_QUARANTINE_PATH GIT_REFLOG_ACTION GIT_AUTHOR_DATE GIT_EDITOR
 
+# A steer such as a priority or an approval: commits that change only
+# `.openspec.yaml` files on top of what the remote's main already holds.
+metadata_only() {
+  case "$1" in *[!0]*) ;; *) return 1 ;; esac
+  git merge-base --is-ancestor "$1" "$2" 2>/dev/null || return 1
+  files=$(git diff --name-only "$1" "$2") || return 1
+  [ -n "$files" ] || return 1
+  ! printf '%s\n' "$files" | grep -qv '^openspec/changes/[^/]*/\.openspec\.yaml$'
+}
+
 if [ -n "$trunk_heads" ]; then
   # `mix prepush` recorded each clean pass; the hook reads the record and runs no suite.
-  for head in $trunk_heads; do
-    echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
-    mix gatehouse.passed prepush "$head"
+  for pair in $trunk_heads; do
+    head=${pair%%:*}
+    was=${pair#*:}
+    if metadata_only "$was" "$head"; then
+      echo "pre-push: $head changes only .openspec.yaml files on top of the remote's main; no prepush pass needed"
+    else
+      echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
+      mix gatehouse.passed prepush "$head"
+    fi
     # testing/FR-1403: the pushed commit's own ids and statuses, whatever pass is recorded or imported.
     echo "pre-push: mix gatehouse.openspec.tree_check $head"
     mix gatehouse.openspec.tree_check "$head"
@@ -38,9 +56,13 @@ if [ -n "$trunk_heads" ]; then
   exit 0
 fi
 
-# gates/FR-066: the lookup runs in the environment `openspec.check` builds its key in.
+# verification/FR-1429: the check reads each pushed draft head against the remote's main.
+GATEHOUSE_PUSH_DRAFT="${draft_heads# }" GATEHOUSE_PUSH_REMOTE="$1"
+export GATEHOUSE_PUSH_DRAFT GATEHOUSE_PUSH_REMOTE
+
+# gates/FR-066: the lookup runs in the environment `openspec.check` builds its key in; a draft head always runs the check.
 # shellcheck disable=SC2086
-if [ -n "$pushed" ] && MIX_ENV="${MIX_ENV:-test}" mix gatehouse.passed openspec.check $pushed; then
+if [ -z "$draft_heads" ] && [ -n "$pushed" ] && MIX_ENV="${MIX_ENV:-test}" mix gatehouse.passed openspec.check $pushed; then
   exit 0
 fi
 

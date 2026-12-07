@@ -1,0 +1,37 @@
+# Derived subject keys of the domain suites (verification/FR-1236); rows only join.
+Lagrange.Tenancy.ExportDownload.read/generated
+Lagrange.Tenancy.ExportDownload.record/export_id/required
+Lagrange.Tenancy.ExportDownload.record/generated
+Lagrange.Tenancy.ExportDownload.record/read_back
+Lagrange.Tenancy.ExportDownload.record/tenant_id/required
+Lagrange.Tenancy.ExportRun.before_purge/generated
+Lagrange.Tenancy.ExportRun.before_purge/read_back
+Lagrange.Tenancy.ExportRun.before_purge/tenant_id/required
+Lagrange.Tenancy.ExportRun.by_token_hash/generated
+Lagrange.Tenancy.ExportRun.expired/generated
+Lagrange.Tenancy.ExportRun.fail/generated
+Lagrange.Tenancy.ExportRun.fail/missing_row
+Lagrange.Tenancy.ExportRun.fail/read_back
+Lagrange.Tenancy.ExportRun.finish/generated
+Lagrange.Tenancy.ExportRun.finish/missing_row
+Lagrange.Tenancy.ExportRun.finish/read_back
+Lagrange.Tenancy.ExportRun.in_flight/generated
+Lagrange.Tenancy.ExportRun.latest/generated
+Lagrange.Tenancy.ExportRun.read/generated
+Lagrange.Tenancy.ExportRun.record_part/count/required
+Lagrange.Tenancy.ExportRun.record_part/generated
+Lagrange.Tenancy.ExportRun.record_part/missing_row
+Lagrange.Tenancy.ExportRun.record_part/read_back  # change: kit-1201b-read-back-not-decided
+Lagrange.Tenancy.ExportRun.record_part/table/required
+Lagrange.Tenancy.ExportRun.remove_archive/generated
+Lagrange.Tenancy.ExportRun.remove_archive/missing_row
+Lagrange.Tenancy.ExportRun.remove_archive/read_back  # change: kit-1201b-read-back-not-decided
+Lagrange.Tenancy.ExportRun.request/generated
+Lagrange.Tenancy.ExportRun.request/read_back
+Lagrange.Tenancy.ExportRun.request/tenant_id/required
+Lagrange.Tenancy.ExportRun.start/generated
+Lagrange.Tenancy.ExportRun.start/missing_row
+Lagrange.Tenancy.ExportRun.start/read_back  # change: kit-1201b-read-back-not-decided
+Lagrange.Tenancy.Tenant.active/generated
+Lagrange.Tenancy.Tenant.read/generated
+Lagrange.Tenancy.ExportRun.latest/without_argument/trigger

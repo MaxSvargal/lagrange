@@ -39,7 +39,9 @@ defmodule Gatehouse.Tests.Load do
 
   `:root` names the checkout whose `deps/` the run uses when it has one
   (default `Gatehouse.Config.root/0`). `:progress` receives `{:load, os_pids}`
-  once the load runs, then `{:run, index, seed, run}` as each run ends.
+  once the load runs, then `{:run, index, seed, run}` as each run ends. `:env` adds
+  `{name, value}` pairs to each run (`GATEHOUSE_TEST_PASSES` turns the recorder on), and `:runner`
+  (`fn dir, target, seed, env -> t:run/0`) stands in for the `mix test` of each run.
   """
   @spec run(String.t(), keyword()) :: %{
           dir: Path.t(),
@@ -54,7 +56,12 @@ defmodule Gatehouse.Tests.Load do
     {file, line} = split_line(path)
     dir = package_dir!(file)
     target = Path.relative_to(Path.expand(file), dir) <> line
-    env = env(dir, Keyword.get_lazy(opts, :root, &Gatehouse.Config.root/0))
+
+    env =
+      env(dir, Keyword.get_lazy(opts, :root, &Gatehouse.Config.root/0)) ++
+        Keyword.get(opts, :env, [])
+
+    runner = Keyword.get(opts, :runner, &run_once/4)
     seeds = Enum.take(Stream.uniq(Stream.repeatedly(fn -> :rand.uniform(999_999) end)), repeat)
 
     load = start_load(count)
@@ -64,7 +71,7 @@ defmodule Gatehouse.Tests.Load do
 
       runs =
         for {seed, index} <- Enum.with_index(seeds, 1) do
-          run = run_once(dir, target, seed, env)
+          run = runner.(dir, target, seed, env)
           progress.({:run, index, seed, run})
           run
         end

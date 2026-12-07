@@ -1,6 +1,6 @@
 # SCR-001: coding-loop/FR-796 reads a seat run out of database connections as seat output
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; a check whose output says the database server had no free connections ends `environment: :db_connections` and parks as that machine fault, with no local rerun.
 
@@ -33,6 +33,6 @@ A second recorded case, `8c6f3cf9-precommit-e88d095.log` (`lane-gate: seat 3 of 
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (on the owner's behalf, standing grant 13)
+Date: 2026-12-03
+Rationale: Decided by the orchestrator on the owner's behalf under standing grant 13, 2026-12-03: accepted as recommended; a check output carrying `PostgreSQL connections are not enough for the run` ends `environment: :db_connections` and parks as that machine fault with no local rerun, by the patch `lgasks-1203-retry-a-run-parked-on-a-machine-fault.patch`. Reason: the cause is the machine's, and a local rerun on a loaded host only delays the run it cannot fix.

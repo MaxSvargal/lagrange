@@ -6,4 +6,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `GATEHOUSE_LOCAL_ONLY=1 mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate read-create-extension-as-additive --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 20000}
+- [x] 2.1 Run `GATEHOUSE_LOCAL_ONLY=1 mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate read-create-extension-as-additive --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 20000}

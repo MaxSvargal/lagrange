@@ -5,6 +5,7 @@
 ## 2. The move (target: no lane ends on a limit refusal without a restart)
 
 - [ ] 2.1 Write `coding-loop/FR-912/S1` to `S3` first in the same file, with lane log fixtures ending in the CLI's refusal text; all three are red on the base. Then read the lane log tail, place the hold through `packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex` and restart by design D2 and D3. Verify the three and FR-911 S1 to S3. Fault-injection plan: restart without holding the account; S1's hold check fails and the next pick could take `dev1` again. Second: restart under the `lane_start` grant; S2's recording start sees a call. Third: count moves per pass instead of per lane; S3 starts a third time. Oracle: a move that resumes the old session id passes S1's start check and fails its `--again` check. {after: 1.1} {tokens: 40000}
+- [ ] 2.2 Write `coding-loop/FR-912/S4` first in the same file, with a lane log fixture ending in the billing refusal; red after 2.1 while the refusal words miss it. Then read the billing refusal as a limit refusal with no reset and keep the lane record without a hand-back. Verify S4 and S1 to S3 on the check host. Oracle: a reader that matches only "hit your ... limit" leaves S4's lane counted as finished and starts nothing. {after: 2.1} {tokens: 20000}
 
 ## 3. Gates and measurement
 

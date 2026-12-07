@@ -15,7 +15,9 @@ defmodule Gatehouse.ProjectKey do
   dependency outside its `test/`, `deps/` and `_build/`. A dependency
   declared `only:` `:dev` or `:test`, whatever its `runtime:`, enters only
   through the files the project's `mix.exs` names from it and the files of
-  its `lib` that define a module the project's `lib` names.
+  its `lib` that define a module the project's `lib` names. `dep_filter:`, a
+  predicate on a path relative to the root, keeps only the dependency files
+  it accepts.
   `deps: :none` reads no dependency.
 
   A project whose `mix.exs` cannot be read, declares a dependency path that
@@ -32,7 +34,7 @@ defmodule Gatehouse.ProjectKey do
   @unhashed ~w(test deps _build)
   @dev_envs [:dev, :test]
 
-  @typedoc "`deps:` `:runtime` or `:none`, `globs:`, `salt:` (strings), `tree:` (default the working tree)."
+  @typedoc "`deps:` `:runtime` or `:none`, `dep_filter:`, `globs:`, `salt:` (strings), `tree:` (default the working tree)."
   @type opts :: keyword()
 
   @doc """
@@ -43,9 +45,31 @@ defmodule Gatehouse.ProjectKey do
   @spec all?() :: boolean()
   def all?, do: Gatehouse.Config.env(@all_env) not in [nil, "", "0"]
 
-  @doc "Marks this VM's runs as whole, so no project is skipped on its hash."
-  @spec run_all() :: :ok
-  def run_all, do: System.put_env(@all_env, "1")
+  @doc """
+  Runs `fun`, with this VM's runs and their children marked whole when `all`
+  is true, so no project is skipped on its hash; the earlier
+  `GATEHOUSE_ALL` is back after it. A caller whose `:env` override names
+  `GATEHOUSE_ALL` keeps its own value and the OS environment untouched.
+  """
+  @spec run_all(boolean() | nil, (-> result)) :: result when result: term()
+  def run_all(all, fun) when all in [nil, false], do: fun.()
+
+  def run_all(_all, fun) do
+    if Map.has_key?(Gatehouse.Config.override(:env) || %{}, @all_env),
+      do: fun.(),
+      else: os_all(fun)
+  end
+
+  defp os_all(fun) do
+    previous = Gatehouse.Config.env(@all_env)
+    System.put_env(@all_env, "1")
+
+    try do
+      fun.()
+    after
+      if previous, do: System.put_env(@all_env, previous), else: System.delete_env(@all_env)
+    end
+  end
 
   @doc """
   `%{project => key}` for each project of `projects` (paths relative to
@@ -168,6 +192,7 @@ defmodule Gatehouse.ProjectKey do
 
       :runtime ->
         with {:ok, dep_files} <- dep_files(project, files, blobs, reader) do
+          dep_files = Enum.filter(dep_files, Keyword.get(opts, :dep_filter, fn _path -> true end))
           {:ok, ["project", project | pairs(own, blobs)] ++ ["deps" | pairs(dep_files, blobs)]}
         end
     end

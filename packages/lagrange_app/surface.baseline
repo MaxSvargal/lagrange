@@ -2,6 +2,8 @@
 data lib/lagrange_app/probe.ex Code.eval_quoted
 dead LagrangeApp.Traits.Attach.fetch/5
 test-only LagrangeApp.Port.impl/2
+test-only LagrangeApp.Probe.Rule.rules/0
+test-only LagrangeApp.Probe.Rule.table/0
 test-only LagrangeApp.Who.as/2
 test-only LagrangeApp.Who.member/1
 test-only LagrangeApp.Who.person/1

@@ -17,7 +17,7 @@ its seat lock. That clearing was a one-time bridge. This change makes the gate d
 
 ## What Changes
 
-- **`deployment/FR-1932`: the lane gate records each run per seat and finds a diverged seat.** Each run that ends appends
+- **`deployment/FR-2028`: the lane gate records each run per seat and finds a diverged seat.** Each run that ends appends
   one row to REPO's seat log, `lane-gate-REPO-seats.log` beside the seat locks: time, seat, gate, tree, exit and the
   failed steps the gate's verdict line names. A seat is suspect when a step it ran red on a tree passed on another seat
   for the same tree in the log, or when its run log shows a compile error raised by a dependency's option check (by
@@ -49,7 +49,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-1932`, `deployment/FR-1933` and `deployment/FR-1934`.
+- `deployment`: adds `deployment/FR-2028`, `deployment/FR-1933` and `deployment/FR-1934`.
 
 ## Metric
 

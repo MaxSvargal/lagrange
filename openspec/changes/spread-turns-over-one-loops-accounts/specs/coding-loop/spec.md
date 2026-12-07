@@ -215,6 +215,13 @@ three times in a row with no future reset from a rejected
 `rate_limit_event` (a reset past or none, or a refusal read only from the
 result text) SHALL end as a harness fault and a notice naming the
 refusal's text; a rejected event with a future reset SHALL keep waiting.
+A turn whose result text is the agent CLI's usage-limit line or a billing
+refusal (the account cannot use its subscription), whether or not the
+result is marked an error, SHALL be read as refused: `:quota` for a
+billing refusal and the limit's kind otherwise. Such a turn SHALL never
+count as a finished turn, a converged task or a run's result; its account
+SHALL be held as above and passed over by the pool, and the notice SHALL
+open within 5 minutes of the refusal, once per account and refusal.
 
 #### Scenario: a limit mid-change {#coding-loop/FR-013/S1}
 - **GIVEN** a task whose first check failed
@@ -245,6 +252,11 @@ refusal's text; a rejected event with a future reset SHALL keep waiting.
 - **GIVEN** the pool `one` and `two` and a new-session coder turn running on `one`
 - **WHEN** the turn is refused for `:quota` with a reset at 18:00
 - **THEN** `one` is held until 18:00, and the turn starts again at once on `two`
+
+#### Scenario: a billing refusal in a result not marked an error is no finished turn {#coding-loop/FR-013/S7}
+- **GIVEN** the pool `one`, `two` and `three`, none held, and a coder turn on `one` whose stream ends with a result, `is_error` false, whose text says the account cannot use its Claude subscription
+- **WHEN** the runner reads the turn, the turn starts again on `two`, and that turn ends with a result whose text says it hit the Claude limit
+- **THEN** neither turn counts as finished and no task converges or ticks from them, `one` is held as `:quota` and `two` as refused, the turn starts again on `three`, and the orchestrator's inbox holds one notice per held account within 5 minutes
 
 ### Requirement: `coding-loop/FR-140` - a host profile sets only where and how much, never how
 

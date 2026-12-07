@@ -28,11 +28,12 @@ command rejects.
 
 1. **Committed.** The lane's worktree has no uncommitted or untracked
    work: `git -C <lane> status --porcelain` is empty.
-2. **Trial merge and gates.** Run `mix gatehouse.handback` in the lane's
-   worktree: it merges the base into a throwaway worktree of the lane's
-   head, runs the whole-tree checks and records the verdict under the
-   merged tree's hash. Where it does not exist yet, follow
-   `references/checks.md`, "Trial merge by hand". A finding that also
+2. **Trial merge and gates.** Follow `references/checks.md`, "Trial
+   merge": a throwaway merge of the base and the lane's head, with
+   `openspec` checks and `mix precommit`. A reviewer runs no prepush, no
+   `mix gatehouse.handback` (a whole prepush) and no full suite: they are
+   refused with exit 77 (`gates/FR-1580`); the train or the loop runs the
+   one prepush. A finding that also
    fails on the base alone is not the lane's: note it, do not send it
    back. When the lane lands in a batch, skip this step:
    `mix lagrange.land` merges the batch and runs the whole-tree checks
@@ -70,6 +71,13 @@ the work, not the story about it.
   would fail if the behaviour broke. A test that cannot fail is a
   blocking finding.
 - No check, assertion or gate was weakened to pass.
+- The test sits on the highest rung of the ladder that fits (skill
+  `lagrange-test-kit`, "The ladder"). A hand-written test of something a
+  derived suite, a property or an example table could state is a finding:
+  name the rung and the declaration or table that replaces it. Plain
+  ExUnit whose `# protects:` or `# guards:` header gives no reason is a
+  finding. A table whose numbers were read from the code, not the spec or
+  a person, is a finding.
 - The code does what the requirement says, at its edges too.
 - No narrative comments; no code outside the change's write set.
 - Skip style: the gates own it.
