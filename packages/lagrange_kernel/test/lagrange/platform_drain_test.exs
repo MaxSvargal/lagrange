@@ -4,7 +4,8 @@ defmodule Lagrange.Platform.DrainTest do
   `available` and no longer runs here (`deployment/FR-071/S4`); the incoming
   release holds its queues until the outgoing one releases its jobs
   (`deployment/FR-071/S3`), on the old drain topic as on the new one
-  (`platform/FR-274/S2`).
+  (`platform/FR-274/S2`); a resumed release whose Oban restarts paused runs
+  its queues again (`deployment/FR-2219/S1`).
   """
   # Sync: shared_sandbox -- the test's Oban producer reads the job through the test's sandbox connection.
   use ExUnit.Case, async: false
@@ -221,5 +222,50 @@ defmodule Lagrange.Platform.DrainTest do
       :ok = stop_supervised(:held_drain)
       :ok = stop_supervised(:held_oban)
     end
+  end
+
+  @tag subject: "deployment/FR-2219/S1"
+  test "a resumed release runs its queue again after its Oban restarts paused" do
+    Process.register(self(), __MODULE__)
+
+    start_supervised!(
+      {Oban,
+       name: :restarted_oban,
+       repo: TestRepo,
+       queues: [drain_topic: [limit: 1, paused: true]],
+       notifier: Oban.Notifiers.PG,
+       peer: false,
+       plugins: false,
+       stage_interval: 50,
+       testing: :disabled},
+      id: :restarted_oban
+    )
+
+    start_supervised!(
+      {Lagrange.Platform.Drain,
+       name: :restarted_drain,
+       oban: :restarted_oban,
+       start_paused: true,
+       siblings: fn -> [] end,
+       health_interval_ms: 10,
+       job_window_ms: 60_000,
+       stage_window_ms: 10,
+       signal: false}
+    )
+
+    {:ok, first} = Oban.insert(:restarted_oban, Held.new(%{n: 1}))
+    assert_receive {:held_ran, id}, 5_000
+    assert id == first.id
+
+    old = Oban.whereis(:restarted_oban)
+    ref = Process.monitor(old)
+    Process.exit(old, :kill)
+    assert_receive {:DOWN, ^ref, :process, ^old, :killed}
+
+    second = TestRepo.insert!(Held.new(%{n: 2}))
+    assert_receive {:held_ran, id}, 5_000
+    assert id == second.id
+    :ok = stop_supervised(:restarted_drain)
+    :ok = stop_supervised(:restarted_oban)
   end
 end

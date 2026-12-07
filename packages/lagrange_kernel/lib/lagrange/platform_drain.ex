@@ -13,7 +13,8 @@ defmodule Lagrange.Platform.Drain do
   Incoming: with `start_paused` configured, `paused/1` starts every queue
   paused, and this process resumes them once the sibling has released its
   jobs, has gone, or the job window has passed; at once when no sibling is
-  connected.
+  connected. Once resumed and while not draining, it resumes them again
+  whenever its Oban instance restarts paused (`deployment/FR-2219`).
 
   Options: `:oban` (default `Oban`), `:stages`, a function returning the run
   ids whose stages run here (default none), `:health_interval_ms` (1 s),
@@ -95,8 +96,19 @@ defmodule Lagrange.Platform.Drain do
         do: :ok = Phoenix.PubSub.subscribe(Lagrange.Platform.Config.pubsub(), topic)
 
     if Keyword.get_lazy(opts, :start_paused, &start_paused?/0),
-      do: {:ok, hold(state)},
+      do: {:ok, state |> watch() |> hold()},
       else: {:ok, state}
+  end
+
+  defp watch(state) do
+    case Oban.whereis(state.oban) do
+      nil ->
+        _ = Process.send_after(self(), :oban_back, state.health_interval_ms)
+        state
+
+      pid ->
+        Map.put(state, :watch, Process.monitor(pid))
+    end
   end
 
   defp hold(state) do
@@ -118,6 +130,13 @@ defmodule Lagrange.Platform.Drain do
 
   def handle_info({:nodedown, _node}, state), do: {:noreply, resume(state)}
   def handle_info(:resume, state), do: {:noreply, resume(state)}
+
+  def handle_info({:DOWN, ref, :process, _pid, _reason}, %{watch: ref} = state) do
+    _ = Process.send_after(self(), :oban_back, state.health_interval_ms)
+    {:noreply, Map.delete(state, :watch)}
+  end
+
+  def handle_info(:oban_back, state), do: {:noreply, oban_back(state)}
   def handle_info(_message, state), do: {:noreply, state}
 
   defp resume(%{held: timer} = state) do
@@ -127,6 +146,35 @@ defmodule Lagrange.Platform.Drain do
   end
 
   defp resume(state), do: state
+
+  defp oban_back(state) do
+    state = if Map.has_key?(state, :watch), do: state, else: watch(state)
+
+    if Map.has_key?(state, :watch) and not Map.has_key?(state, :held) and
+         state[:started?] != true and not running?(state) do
+      _ = Process.send_after(self(), :oban_back, state.health_interval_ms)
+    end
+
+    state
+  end
+
+  defp running?(state) do
+    queues = Oban.check_all_queues(state.oban)
+
+    cond do
+      length(queues) < length(Oban.config(state.oban).queues) ->
+        false
+
+      Enum.any?(queues, & &1.paused) ->
+        _ = Oban.resume_all_queues(state.oban, local_only: true)
+        false
+
+      true ->
+        true
+    end
+  catch
+    _kind, _reason -> false
+  end
 
   @impl true
   def terminate(_reason, state) do

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: stalled_job_minutes lower
