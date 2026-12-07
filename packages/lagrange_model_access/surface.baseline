@@ -4,7 +4,6 @@ dead Lagrange.ModelAccess.Cli.Fallback.events/0
 dead Lagrange.ModelAccess.Cli.Servers.check/2
 dead Lagrange.ModelAccess.ProviderInputs.outbound_prefix/0
 test-only Lagrange.ModelAccess.Cli.Env.dev_credential_env/0
-test-only Lagrange.ModelAccess.Cli.Launch.sweep_bridge_dirs/2
 test-only Lagrange.ModelAccess.Cli.Launch.toolchain_candidates/0
 test-only Lagrange.ModelAccess.Cli.Launch.unmet_guarantees/0
 test-only Lagrange.ModelAccess.Cli.Provenance.verify_executable!/2
