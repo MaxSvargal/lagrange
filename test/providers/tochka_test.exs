@@ -1,10 +1,10 @@
 # Tochka Bank payment links in rubles, checked webhooks and refunds
-defmodule LagrangePayments.Providers.TochkaTest do
-  use ExUnit.Case, async: true
+defmodule PaymentProviders.Providers.TochkaTest do
+  use ExUnit.Case, async: false
 
-  import LagrangeTestKit.Config, only: [with_config: 2]
+  import PaymentProviders.TestConfig, only: [with_config: 2]
 
-  alias LagrangePayments.Providers.Tochka
+  alias PaymentProviders.Providers.Tochka
 
   @order %{
     id: "order-5",
@@ -31,7 +31,7 @@ defmodule LagrangePayments.Providers.TochkaTest do
       answer(conn, conn.method, path, body)
     end)
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       tochka_req_options: [plug: {Req.Test, __MODULE__}],
       tochka: [
         jwt: "live-jwt",
@@ -121,7 +121,7 @@ defmodule LagrangePayments.Providers.TochkaTest do
   test "billing/FR-1957/S4: the sandbox token means test mode and the sandbox host" do
     assert Tochka.mode() == :live
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       tochka: [jwt: "sandbox.jwt.token", customer_code: "1234567ab"]
     )
 
@@ -130,7 +130,7 @@ defmodule LagrangePayments.Providers.TochkaTest do
     assert {:ok, _started} = Tochka.start(@order, "https://shop.test/back", "k")
     assert_received {:tochka, "POST", _host, "/sandbox/v2/acquiring/v1.0/payments", _body, _auth}
 
-    with_config(:lagrange_payments, tochka: [jwt: "", customer_code: "1234567ab"])
+    with_config(:payment_providers, tochka: [jwt: "", customer_code: "1234567ab"])
     refute Tochka.configured?()
   end
 
@@ -172,7 +172,7 @@ defmodule LagrangePayments.Providers.TochkaTest do
   end
 
   test "billing/FR-1960/S1: under a VAT type the start carries a receipt" do
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       tochka: [jwt: "live-jwt", customer_code: "300000092", vat_type: "vat22"]
     )
 

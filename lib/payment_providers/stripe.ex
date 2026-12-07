@@ -1,21 +1,21 @@
-defmodule LagrangePayments.Stripe do
+defmodule PaymentProviders.Stripe do
   @moduledoc """
   The Stripe calls a checkout makes, over `Req`: create a Checkout Session
   for an order and retrieve it, and refund its payment.
 
-  The key is `config :lagrange_payments, :secret_key`, classified by
-  `LagrangePayments.Key`. Without one, or with a value that is not a secret key
+  The key is `config :payment_providers, :secret_key`, classified by
+  `PaymentProviders.Key`. Without one, or with a value that is not a secret key
   (a pasted publishable key, say), `mode/0` is `:not_set_up` and nothing here
   reaches Stripe.
 
-  Amounts are minor units as `LagrangePayments.Money` counts them. ISK and
+  Amounts are minor units as `PaymentProviders.Money` counts them. ISK and
   UGX, zero-decimal there, still go to Stripe as two-decimal values;
   `to_stripe/2` and `from_stripe/2` convert at this edge.
 
   Requests pin `Stripe-Version`, so a change to Stripe's API reaches an
   application only through a new version of this library.
-  `config :lagrange_payments, :req_options` is merged into every request; tests
-  set `plug: LagrangePayments.Fake` there.
+  `config :payment_providers, :req_options` is merged into every request; tests
+  set `plug: PaymentProviders.Fake` there.
   """
 
   @version "2025-08-27.basil"
@@ -23,7 +23,7 @@ defmodule LagrangePayments.Stripe do
 
   @hundredfold ~w(ISK UGX)
 
-  alias LagrangePayments.Http
+  alias PaymentProviders.Http
 
   @type mode :: :not_set_up | :test | :live
   @type line :: %{
@@ -41,7 +41,7 @@ defmodule LagrangePayments.Stripe do
   @doc """
   The options every request to Stripe under `key` starts from: the API's
   base URL, bearer auth, the pinned `stripe-version`, no retry, and
-  `config :lagrange_payments, :req_options` merged last.
+  `config :payment_providers, :req_options` merged last.
   """
   @spec request_options(String.t() | nil) :: keyword()
   def request_options(key) do
@@ -52,7 +52,7 @@ defmodule LagrangePayments.Stripe do
         headers: [{"stripe-version", @version}],
         retry: false
       ],
-      LagrangePayments.Config.get_env(:req_options, [])
+      PaymentProviders.Config.get_env(:req_options, [])
     )
   end
 
@@ -61,7 +61,7 @@ defmodule LagrangePayments.Stripe do
   def mode do
     case key() do
       nil -> :not_set_up
-      key -> key |> LagrangePayments.Key.mode() |> usable()
+      key -> key |> PaymentProviders.Key.mode() |> usable()
     end
   end
 
@@ -223,7 +223,7 @@ defmodule LagrangePayments.Stripe do
 
   def from_stripe(amount, _currency), do: amount
 
-  defp hundredfold?(currency), do: LagrangePayments.Money.normalize(currency) in @hundredfold
+  defp hundredfold?(currency), do: PaymentProviders.Money.normalize(currency) in @hundredfold
 
   defp stripe_amount(amount, currency), do: amount |> to_stripe(currency) |> Integer.to_string()
 
@@ -264,7 +264,7 @@ defmodule LagrangePayments.Stripe do
   end
 
   defp key do
-    case LagrangePayments.Config.get_env(:secret_key) do
+    case PaymentProviders.Config.get_env(:secret_key) do
       key when is_binary(key) and key != "" -> key
       _unset -> nil
     end

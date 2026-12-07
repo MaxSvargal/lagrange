@@ -1,23 +1,23 @@
 # a payment started on Tochka's sandbox answers with a payment link
-defmodule LagrangePayments.Live.TochkaSandboxTest do
+defmodule PaymentProviders.Live.TochkaSandboxTest do
   @moduledoc """
   One payment on Tochka's public sandbox, whose token and customer code are
   published in its documentation. The sandbox answers fixed examples, so a
   started link cannot be paid. Runs only under `mix test.live`.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
-  import LagrangeTestKit.Config, only: [with_config: 2]
+  import PaymentProviders.TestConfig, only: [with_config: 2]
 
-  alias LagrangePayments.Providers.Tochka
+  alias PaymentProviders.Providers.Tochka
 
   @moduletag :live
   @moduletag :tochka
   @moduletag timeout: 60_000
 
   setup do
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       tochka: [
         jwt: "sandbox.jwt.token",
         customer_code: "1234567ab",

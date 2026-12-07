@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Test.AmeriaBankStub do
+defmodule PaymentProviders.Test.AmeriaBankStub do
   @moduledoc """
   AmeriaBank's vPOS REST API and its `GetTransactionList` SOAP service as
   a `Req.Test` stub named after this module, for tests.
@@ -42,7 +42,7 @@ defmodule LagrangePayments.Test.AmeriaBankStub do
 
     Req.Test.stub(@name, &answer/1)
 
-    LagrangeTestKit.Config.with_config(:lagrange_payments,
+    PaymentProviders.TestConfig.with_config(:payment_providers,
       ameriabank_req_options: [plug: {Req.Test, @name}]
     )
   end

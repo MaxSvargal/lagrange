@@ -1,15 +1,15 @@
-defmodule LagrangePayments.Providers.Stripe do
+defmodule PaymentProviders.Providers.Stripe do
   @moduledoc """
   Stripe Checkout as a provider. A payment's ref is its
   Checkout Session id; a notification is a webhook event whose signature
-  verifies under `config :lagrange_payments, :webhook_secret`. A renewal is a PaymentIntent on the card the first payment saved,
+  verifies under `config :payment_providers, :webhook_secret`. A renewal is a PaymentIntent on the card the first payment saved,
   and its ref is the PaymentIntent id.
   """
 
-  @behaviour LagrangePayments.Provider
+  @behaviour PaymentProviders.Provider
 
-  alias LagrangePayments.Money
-  alias LagrangePayments.Stripe
+  alias PaymentProviders.Money
+  alias PaymentProviders.Stripe
 
   @events ~w(checkout.session.completed checkout.session.async_payment_succeeded)
 
@@ -29,7 +29,7 @@ defmodule LagrangePayments.Providers.Stripe do
   def currencies, do: :any
 
   @impl true
-  def secrets, do: [LagrangePayments.secret_key_name(), LagrangePayments.webhook_secret_name()]
+  def secrets, do: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]
 
   @impl true
   def hosts, do: ["api.stripe.com:443"]
@@ -61,9 +61,9 @@ defmodule LagrangePayments.Providers.Stripe do
   @impl true
   def notification(raw_body, headers, _ip) do
     signature = header(headers, "stripe-signature")
-    secret = LagrangePayments.Config.get_env(:webhook_secret)
+    secret = PaymentProviders.Config.get_env(:webhook_secret)
 
-    case LagrangePayments.Webhook.verify(raw_body, signature, secret) do
+    case PaymentProviders.Webhook.verify(raw_body, signature, secret) do
       {:ok, %{"type" => type, "data" => %{"object" => %{"id" => id}}}}
       when is_binary(id) ->
         if type in @events, do: {:ok, id}, else: :ignore

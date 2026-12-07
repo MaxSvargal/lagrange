@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Renewal do
+defmodule PaymentProviders.Renewal do
   @moduledoc """
   One charge per period, by construction.
 
@@ -27,7 +27,7 @@ defmodule LagrangePayments.Renewal do
 
   require Logger
 
-  alias LagrangePayments.Money
+  alias PaymentProviders.Money
 
   @day 86_400
   @grace_days 7

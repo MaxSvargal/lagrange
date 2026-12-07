@@ -1,21 +1,21 @@
 # periods, proration and one charge per period
-defmodule LagrangePayments.RecurringTest do
+defmodule PaymentProviders.RecurringTest do
   # Sync: node_global, app_env -- the fake provider and its :fake switch are shared by the whole run.
   use ExUnit.Case, async: false
 
-  alias LagrangePayments.{Clock, Period, Proration, Renewal}
-  alias LagrangePayments.Providers.Fake
+  alias PaymentProviders.{Clock, Period, Proration, Renewal}
+  alias PaymentProviders.Providers.Fake
 
   @order %{id: "sub-1", attempt: 1, currency: "usd", total_cents: 900, lines: []}
 
   setup do
-    Application.put_env(:lagrange_payments, :fake, true)
+    Application.put_env(:payment_providers, :fake, true)
     Fake.reset()
     Clock.reset()
 
     on_exit(fn ->
       Clock.reset()
-      Application.delete_env(:lagrange_payments, :fake)
+      Application.delete_env(:payment_providers, :fake)
     end)
 
     :ok
@@ -85,15 +85,15 @@ defmodule LagrangePayments.RecurringTest do
       assert {:ok, later} = Clock.travel(86_400)
       assert DateTime.diff(later, before) >= 86_400
 
-      Application.delete_env(:lagrange_payments, :fake)
+      Application.delete_env(:payment_providers, :fake)
       assert Clock.travel(60) == {:error, :not_fake}
       assert Clock.offset() == 0
     end
 
     test "stays at the system's time while a real provider is configured" do
       on_exit(fn ->
-        Application.delete_env(:lagrange_payments, :secret_key)
-        Application.delete_env(:lagrange_payments, :yookassa)
+        Application.delete_env(:payment_providers, :secret_key)
+        Application.delete_env(:payment_providers, :yookassa)
       end)
 
       for {key, value} <- [
@@ -102,7 +102,7 @@ defmodule LagrangePayments.RecurringTest do
           ] do
         Clock.reset()
         assert {:ok, _later} = Clock.travel(86_400)
-        Application.put_env(:lagrange_payments, key, value)
+        Application.put_env(:payment_providers, key, value)
 
         assert Clock.offset() == 0
         before = System.system_time(:second)
@@ -110,7 +110,7 @@ defmodule LagrangePayments.RecurringTest do
         assert DateTime.to_unix(now) in before..System.system_time(:second)
         assert Clock.travel(60) == {:error, :not_fake}
 
-        Application.delete_env(:lagrange_payments, key)
+        Application.delete_env(:payment_providers, key)
       end
     end
   end

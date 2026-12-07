@@ -1,14 +1,14 @@
 # AmeriaBank payments in exact dram under one order number
-defmodule LagrangePayments.Providers.AmeriaBankTest do
+defmodule PaymentProviders.Providers.AmeriaBankTest do
   # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
-  import LagrangeTestKit.Config, only: [with_config: 2, without_config: 2]
+  import PaymentProviders.TestConfig, only: [with_config: 2, without_config: 2]
 
-  alias LagrangePayments.Notification
-  alias LagrangePayments.Providers.AmeriaBank
-  alias LagrangePayments.Test.{AmeriaBankStub, MemoryOrderNumbers}
+  alias PaymentProviders.Notification
+  alias PaymentProviders.Providers.AmeriaBank
+  alias PaymentProviders.Test.{AmeriaBankStub, MemoryOrderNumbers}
 
   @password "s3cr3t-merchant-pass"
   @order %{
@@ -24,7 +24,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     @moduledoc false
     def number(key) do
       send(self(), {:number, key})
-      LagrangeTestKit.Config.get_env(:lagrange_payments, :counting_answer).(key)
+      PaymentProviders.TestConfig.get_env(:payment_providers, :counting_answer).(key)
     end
 
     def renumber(key) do
@@ -36,7 +36,8 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   defmodule Overflowing do
     @moduledoc false
     def number(_key),
-      do: {:ok, LagrangeTestKit.Config.get_env(:lagrange_payments, :overflowing_number), :new}
+      do:
+        {:ok, PaymentProviders.TestConfig.get_env(:payment_providers, :overflowing_number), :new}
 
     def renumber(_key), do: {:error, :unused}
   end
@@ -45,7 +46,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     AmeriaBankStub.start()
     start_supervised!(MemoryOrderNumbers)
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       ameriabank: [
         client_id: "5a44237f-0000-4000-8000-000000000001",
         username: "merchant",
@@ -131,10 +132,10 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
   describe "the order number's range" do
     test "a number outside 1..2147483647 starts nothing and sends nothing" do
-      with_config(:lagrange_payments, order_numbers: Overflowing)
+      with_config(:payment_providers, order_numbers: Overflowing)
 
       for n <- [2_147_483_648, 0] do
-        with_config(:lagrange_payments, overflowing_number: n)
+        with_config(:payment_providers, overflowing_number: n)
 
         assert AmeriaBank.start(@order, "https://shop.example/r", "order-k-4") ==
                  {:error, {:order_number_out_of_range, n}}
@@ -147,10 +148,10 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   test "it is offered only with all three credentials and an order-number source" do
     assert AmeriaBank.configured?()
 
-    without_config(:lagrange_payments, [:order_numbers])
+    without_config(:payment_providers, [:order_numbers])
     refute AmeriaBank.configured?()
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       order_numbers: MemoryOrderNumbers,
       ameriabank: [client_id: "c", username: "u", password: ""]
     )
@@ -160,7 +161,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
   describe "a payment started in test" do
     test "a payment started in test stays on the test host and its amount rule after a switch to live" do
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "test"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, "test"))
       {:ok, %{ref: ref}} = AmeriaBank.start(@order, "https://shop.example/r", "order-k-5")
       [_m, id, _expires] = String.split(ref, ".")
 
@@ -170,7 +171,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
         "Currency" => "051"
       })
 
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "live"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, "live"))
 
       assert {:ok, %{status: :succeeded, amount: 105_000, currency: "AMD"}} =
                AmeriaBank.payment(ref)
@@ -185,7 +186,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
   describe "the mode's host and amount" do
     setup do
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "test"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, "test"))
       :ok
     end
 
@@ -211,7 +212,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
 
     test "live mode reads the bank's 10 AMD and leaves the order unpaid" do
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "live"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, "live"))
       order = %{@order | total_cents: 250_000}
       {:ok, %{ref: ref}} = AmeriaBank.start(order, "https://shop.example/r", "order-t-2")
       [_m, id, _expires] = String.split(ref, ".")
@@ -229,7 +230,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
     test "an Opaque that does not parse leaves the order unpaid in both modes" do
       for mode <- ["test", "live"] do
-        with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, mode))
+        with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, mode))
 
         {:ok, %{ref: ref}} =
           AmeriaBank.start(@order, "https://shop.example/r", "order-t-3-" <> mode)
@@ -291,7 +292,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
   describe "a started payment naming another order" do
     test "a started payment that names another order, or none, is renumbered once and never sent to" do
-      with_config(:lagrange_payments,
+      with_config(:payment_providers,
         order_numbers: Counting,
         counting_answer: fn _key -> {:ok, 4242, :new} end
       )
@@ -333,7 +334,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
       for {minutes, renumbered?} <- [{21, true}, {5, false}] do
         taken_at = DateTime.add(DateTime.utc_now(), -minutes * 60, :second)
 
-        with_config(:lagrange_payments,
+        with_config(:payment_providers,
           order_numbers: Counting,
           counting_answer: fn _key -> {:ok, 99, {:existing, taken_at}} end
         )
@@ -389,7 +390,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
 
     test "a dollar price in cents is sent to the bank as it is" do
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :currencies, "AMD,USD"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :currencies, "AMD,USD"))
       order = %{@order | currency: "USD", total_cents: 1234}
 
       assert {:ok, _started} = AmeriaBank.start(order, "https://shop.example/r", "order-u-1")
@@ -418,7 +419,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
               local <- string(:alphanumeric, min_length: 1, max_length: 20),
               max_runs: 50
             ) do
-        with_config(:lagrange_payments, app_name: name)
+        with_config(:payment_providers, app_name: name)
         email = local <> "@buyer.example"
         key = "order-d-" <> Integer.to_string(System.unique_integer([:positive]))
 
@@ -439,7 +440,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
             {"Tasks", "order-d-latin", "Tasks order " <> id},
             {"Բարև խանութ", "order-d-armenian", "Order " <> id}
           ] do
-        with_config(:lagrange_payments, app_name: name)
+        with_config(:payment_providers, app_name: name)
         {:ok, _started} = AmeriaBank.start(@order, "https://shop.example/r", key)
         assert List.last(AmeriaBankStub.calls("InitPayment")).body["Description"] == shown
       end
@@ -552,7 +553,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
 
     test "a test payment is refunded on the test host after a switch to live" do
       ref = paid(250_000, "test")
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, "live"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, "live"))
 
       assert {:ok, _ref} =
                AmeriaBank.refund(ref, %{amount: 250_000, currency: "AMD", refunded: 0}, "r")
@@ -564,7 +565,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
 
     test "an unsettled whole refund within 72 hours is a void, a partial one waits" do
-      with_config(:lagrange_payments,
+      with_config(:payment_providers,
         ameriabank: Keyword.put(config(), :unsettled_codes, ["UNSETTLED"])
       )
 
@@ -614,7 +615,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   defp paid(total, mode) do
-    with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :mode, mode))
+    with_config(:payment_providers, ameriabank: Keyword.put(config(), :mode, mode))
     key = "order-p-" <> Integer.to_string(System.unique_integer([:positive]))
 
     {:ok, %{ref: ref}} =
@@ -638,10 +639,10 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "a currency the account takes" do
-    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/taken-currency-sent"
+    @describetag subject: "PaymentProviders.Providers.AmeriaBank.start/taken-currency-sent"
 
     test "a USD order on a merchant taking AMD and USD is sent as 20 in currency 840" do
-      with_config(:lagrange_payments, ameriabank: Keyword.put(config(), :currencies, "AMD, usd"))
+      with_config(:payment_providers, ameriabank: Keyword.put(config(), :currencies, "AMD, usd"))
       assert AmeriaBank.currencies() == ["AMD", "USD"]
 
       order = %{@order | currency: "USD", total_cents: 2000, lines: []}
@@ -655,7 +656,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "a currency the account does not take" do
-    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/currency-not-taken-refused"
+    @describetag subject: "PaymentProviders.Providers.AmeriaBank.start/currency-not-taken-refused"
 
     test "a EUR order on a merchant taking AMD alone is refused before any request" do
       assert AmeriaBank.currencies() == ["AMD"]
@@ -670,10 +671,10 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
   end
 
   describe "test mode's ten dram" do
-    @describetag subject: "LagrangePayments.Providers.AmeriaBank.start/test-mode-sends-ten-amd"
+    @describetag subject: "PaymentProviders.Providers.AmeriaBank.start/test-mode-sends-ten-amd"
 
     setup do
-      with_config(:lagrange_payments,
+      with_config(:payment_providers,
         ameriabank: config() |> Keyword.put(:mode, "test") |> Keyword.put(:currencies, "AMD,USD")
       )
 
@@ -703,7 +704,7 @@ defmodule LagrangePayments.Providers.AmeriaBankTest do
     end
   end
 
-  defp config, do: LagrangeTestKit.Config.get_env(:lagrange_payments, :ameriabank)
+  defp config, do: PaymentProviders.TestConfig.get_env(:payment_providers, :ameriabank)
 
   defp orders(ref, total) do
     order = %{id: @order.id, state: :pending, total_cents: total, currency: "AMD"}

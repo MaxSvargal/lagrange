@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Notification do
+defmodule PaymentProviders.Notification do
   @moduledoc """
   The one path by which an order becomes paid.
 
@@ -24,7 +24,7 @@ defmodule LagrangePayments.Notification do
 
   require Logger
 
-  alias LagrangePayments.Money
+  alias PaymentProviders.Money
 
   @type orders :: %{
           required(:find) => (String.t(), String.t() -> {:ok, map()} | :error),
@@ -45,13 +45,15 @@ defmodule LagrangePayments.Notification do
   `{status, {:error, reason}}`, where `status` is the HTTP status to
   answer. An unverified request changes nothing and is answered with the
   provider's `refused_status/0`; a payment that cannot be fetched is
-  answered 500, so the provider sends the notification again.
+  answered 500, so the provider sends the notification again. The sender's
+  address is `conn.remote_ip`, as the caller's proxy plug set it, or the
+  `:remote_ip` option.
   """
-  @spec handle(module(), Plug.Conn.t(), orders()) ::
+  @spec handle(module(), Plug.Conn.t(), orders(), keyword()) ::
           {Plug.Conn.status(), outcome() | {:error, term()}}
-  def handle(provider, %Plug.Conn{} = conn, orders) do
+  def handle(provider, %Plug.Conn{} = conn, orders, opts \\ []) do
     body = conn.assigns[:raw_body] || unparsed_body(conn)
-    ip = LagrangePayments.RemoteIp.client(conn)
+    ip = Keyword.get(opts, :remote_ip, conn.remote_ip)
 
     case provider.notification(body, conn.req_headers, ip) do
       {:ok, ref} ->

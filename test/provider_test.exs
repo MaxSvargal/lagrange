@@ -1,8 +1,8 @@
 # one idempotency key per payment attempt and per refund
-defmodule LagrangePayments.ProviderTest do
+defmodule PaymentProviders.ProviderTest do
   use ExUnit.Case, async: true
 
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Provider
 
   @uuid "0b8f6c1e-3a52-4d7e-9c41-5f2a8d9e7b13"
 

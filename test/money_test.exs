@@ -1,9 +1,9 @@
 # amounts are minor units converted exactly at the edge
-defmodule LagrangePayments.MoneyTest do
+defmodule PaymentProviders.MoneyTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  alias LagrangePayments.Money
+  alias PaymentProviders.Money
 
   @currencies ~w(RUB USD EUR GBP JPY KRW CLP BHD KWD TND rub usd jpy)
 

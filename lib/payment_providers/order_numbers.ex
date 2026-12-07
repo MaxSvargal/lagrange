@@ -1,11 +1,11 @@
-defmodule LagrangePayments.OrderNumbers do
+defmodule PaymentProviders.OrderNumbers do
   @moduledoc """
   Where a provider that keys payments by an integer order number takes it: one number per idempotency key, the same one every
   time, never shared with another key and never handed out again once
   retired. Numbers lie in `1..2_147_483_647`.
 
   A product configures its source as
-  `config :lagrange_payments, :order_numbers, Module`.
+  `config :payment_providers, :order_numbers, Module`.
   """
   @moduledoc tier: :extension
 

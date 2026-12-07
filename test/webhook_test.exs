@@ -1,8 +1,8 @@
 # Stripe's webhook signature, its tolerance and a byte-changed body
-defmodule LagrangePayments.WebhookTest do
+defmodule PaymentProviders.WebhookTest do
   use ExUnit.Case, async: true
 
-  alias LagrangePayments.Webhook
+  alias PaymentProviders.Webhook
 
   # Oracle: `openssl dgst -sha256 -hmac whsec_test_secret` over "<t>.<payload>".
   @secret "whsec_test_secret"

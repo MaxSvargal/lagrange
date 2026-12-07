@@ -1,17 +1,17 @@
 # a payment started on AmeriaBank's test server answers with a bank page
-defmodule LagrangePayments.Live.AmeriaBankSandboxTest do
+defmodule PaymentProviders.Live.AmeriaBankSandboxTest do
   @moduledoc """
   One payment of 10 AMD on the bank's public test merchant. Credentials come
   from the repo-root `.env`: AMERIABANK_CLIENT_ID, AMERIABANK_USERNAME and
   AMERIABANK_PASSWORD. Runs only under `mix test.live`.
   """
 
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
-  import LagrangeTestKit.Config, only: [with_config: 2]
+  import PaymentProviders.TestConfig, only: [with_config: 2]
 
-  alias LagrangePayments.Providers.AmeriaBank
-  alias LagrangePayments.Test.MemoryOrderNumbers
+  alias PaymentProviders.Providers.AmeriaBank
+  alias PaymentProviders.Test.MemoryOrderNumbers
 
   @moduletag :live
   @moduletag :ameriabank
@@ -33,7 +33,7 @@ defmodule LagrangePayments.Live.AmeriaBankSandboxTest do
 
     start_supervised!(MemoryOrderNumbers)
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       ameriabank: [
         client_id: values["AMERIABANK_CLIENT_ID"],
         username: values["AMERIABANK_USERNAME"],

@@ -1,15 +1,15 @@
-defmodule LagrangePayments.Fake.Checkout do
+defmodule PaymentProviders.Fake.Checkout do
   @moduledoc """
-  The page Stripe Checkout shows for an `LagrangePayments.Fake` session, as a
-  plug any HTTP server can serve: `LagrangePayments.Fake.checkout_at/1` names
+  The page Stripe Checkout shows for an `PaymentProviders.Fake` session, as a
+  plug any HTTP server can serve: `PaymentProviders.Fake.checkout_at/1` names
   where, and the sessions' `url` points there.
 
   As in Stripe's test mode, card `4242 4242 4242 4242` pays and
   `4000 0000 0000 0002` is declined; US bank account `000123456789`
   completes the session with its payment processing, until
-  `LagrangePayments.Fake.settle/1`. Either redirects to the `success_url` and
+  `PaymentProviders.Fake.settle/1`. Either redirects to the `success_url` and
   delivers `checkout.session.completed` behind it
-  (`LagrangePayments.Fake.deliver/2`); Back returns to its `cancel_url`.
+  (`PaymentProviders.Fake.deliver/2`); Back returns to its `cancel_url`.
   """
   @moduledoc tier: :public
 
@@ -17,7 +17,7 @@ defmodule LagrangePayments.Fake.Checkout do
 
   import Plug.Conn
 
-  alias LagrangePayments.{Fake, Money}
+  alias PaymentProviders.{Fake, Money}
 
   @paying "4242424242424242"
   @declined "4000000000000002"

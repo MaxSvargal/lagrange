@@ -1,9 +1,9 @@
-defmodule LagrangePayments.MemoryOrderNumbersTest do
-  # Sync: node_global -- LagrangePayments.Test.MemoryOrderNumbers is one named process for the whole run.
+defmodule PaymentProviders.MemoryOrderNumbersTest do
+  # Sync: node_global -- PaymentProviders.Test.MemoryOrderNumbers is one named process for the whole run.
   use ExUnit.Case, async: false
   use ExUnitProperties
 
-  alias LagrangePayments.Test.MemoryOrderNumbers
+  alias PaymentProviders.Test.MemoryOrderNumbers
 
   setup do
     start_supervised!(MemoryOrderNumbers)

@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Period do
+defmodule PaymentProviders.Period do
   @moduledoc """
   Subscription periods: a monthly period ends on its
   anchor's day of the month, clamped to the month's last day, and a yearly

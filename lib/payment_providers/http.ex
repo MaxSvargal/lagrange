@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Http do
+defmodule PaymentProviders.Http do
   @moduledoc """
   The one way a payment provider is called: the body is
   capped, the wait is capped, nothing is retried, and a failure names its

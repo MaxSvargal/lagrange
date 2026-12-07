@@ -1,11 +1,11 @@
-defmodule LagrangePayments.Fake do
+defmodule PaymentProviders.Fake do
   @moduledoc """
   Stripe for an application's tests, as a plug `Req` sends requests to:
-  `config :lagrange_payments, req_options: [plug: LagrangePayments.Fake]`.
+  `config :payment_providers, req_options: [plug: PaymentProviders.Fake]`.
 
   It answers `POST /v1/checkout/sessions` (one session per idempotency key)
   and `GET /v1/checkout/sessions/:id`. A session is `"unpaid"` until
-  `pay/1`, or until it is paid on `LagrangePayments.Fake.Checkout`, its
+  `pay/1`, or until it is paid on `PaymentProviders.Fake.Checkout`, its
   hosted page; `event/2` is the signed webhook request Stripe would then
   send, and `deliver/2` posts it to the address `deliver_to/1` names, in
   the background, as Stripe does. A session paid by
@@ -291,7 +291,7 @@ defmodule LagrangePayments.Fake do
       {body, signature} = event(id, type: type)
 
       Task.start(fn ->
-        LagrangePayments.Http.request(:fake, [],
+        PaymentProviders.Http.request(:fake, [],
           method: :post,
           url: url,
           body: body,
@@ -314,7 +314,7 @@ defmodule LagrangePayments.Fake do
 
     secret =
       Keyword.get_lazy(opts, :secret, fn ->
-        LagrangePayments.Config.get_env(:webhook_secret)
+        PaymentProviders.Config.get_env(:webhook_secret)
       end)
 
     at = Keyword.get_lazy(opts, :at, fn -> System.system_time(:second) end)
@@ -328,10 +328,10 @@ defmodule LagrangePayments.Fake do
         "data" => %{"object" => session(id) || %{"id" => id}}
       })
 
-    {body, LagrangePayments.Webhook.sign(body, secret, at)}
+    {body, PaymentProviders.Webhook.sign(body, secret, at)}
   end
 
-  @doc "Points new sessions' `url` at `base`, where `LagrangePayments.Fake.Checkout` is served."
+  @doc "Points new sessions' `url` at `base`, where `PaymentProviders.Fake.Checkout` is served."
   @spec checkout_at(String.t()) :: :ok
   def checkout_at(base) when is_binary(base) do
     :ets.insert(table(), {:checkout_url, base})

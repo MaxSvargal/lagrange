@@ -1,9 +1,9 @@
-defmodule LagrangePayments.Webhook do
+defmodule PaymentProviders.Webhook do
   @moduledoc """
   Verifies a Stripe webhook request: the `Stripe-Signature` header's `v1`
   HMAC-SHA256 of `"<t>.<raw body>"` under the endpoint's signing secret,
   compared in constant time, with `t` no older than five minutes, as Stripe
-  documents. The body must be the bytes Stripe sent; `LagrangePayments.BodyReader`
+  documents. The body must be the bytes Stripe sent; `PaymentProviders.BodyReader`
   keeps them.
   """
 

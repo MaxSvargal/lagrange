@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Clock do
+defmodule PaymentProviders.Clock do
   @moduledoc """
   The time renewals are scheduled by: the system's
   UTC time, which only a preview with the fake provider configured may move
@@ -7,8 +7,8 @@ defmodule LagrangePayments.Clock do
   """
   @moduledoc tier: :public
 
-  alias LagrangePayments.Provider
-  alias LagrangePayments.Providers.Fake
+  alias PaymentProviders.Provider
+  alias PaymentProviders.Providers.Fake
 
   @doc "Now, as renewals see it."
   @spec now() :: DateTime.t()
@@ -17,7 +17,7 @@ defmodule LagrangePayments.Clock do
   @doc "How far ahead of the system the clock is, in seconds."
   @spec offset() :: integer()
   def offset do
-    if movable?(), do: LagrangePayments.Config.get_env(:clock_offset, 0), else: 0
+    if movable?(), do: PaymentProviders.Config.get_env(:clock_offset, 0), else: 0
   end
 
   @doc "Whether the clock may move: the fake provider is configured and no real one is."
@@ -28,7 +28,7 @@ defmodule LagrangePayments.Clock do
   @spec travel(pos_integer()) :: {:ok, DateTime.t()} | {:error, :not_fake}
   def travel(seconds) when is_integer(seconds) and seconds > 0 do
     if movable?() do
-      Application.put_env(:lagrange_payments, :clock_offset, offset() + seconds)
+      Application.put_env(:payment_providers, :clock_offset, offset() + seconds)
       {:ok, now()}
     else
       {:error, :not_fake}
@@ -37,5 +37,5 @@ defmodule LagrangePayments.Clock do
 
   @doc "Puts the clock back to the system's time."
   @spec reset() :: :ok
-  def reset, do: Application.delete_env(:lagrange_payments, :clock_offset)
+  def reset, do: Application.delete_env(:payment_providers, :clock_offset)
 end

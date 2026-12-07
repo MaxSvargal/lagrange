@@ -1,11 +1,11 @@
-defmodule LagrangePayments.Test.MemoryOrderNumbers do
+defmodule PaymentProviders.Test.MemoryOrderNumbers do
   @moduledoc """
-  An `LagrangePayments.OrderNumbers` source held in one process, for tests:
+  An `PaymentProviders.OrderNumbers` source held in one process, for tests:
   numbers drawn at random over the whole range, retired ones kept so they
   are never drawn again.
   """
 
-  @behaviour LagrangePayments.OrderNumbers
+  @behaviour PaymentProviders.OrderNumbers
 
   use Agent
 

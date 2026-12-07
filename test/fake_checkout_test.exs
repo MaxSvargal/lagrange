@@ -1,13 +1,13 @@
 # the Fake's hosted page behaves as Stripe Checkout's
-defmodule LagrangePayments.Fake.CheckoutTest do
-  # Sync: node_global, app_env -- LagrangePayments.Fake and the provider keys are shared by the whole run.
+defmodule PaymentProviders.Fake.CheckoutTest do
+  # Sync: node_global, app_env -- PaymentProviders.Fake and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
 
   import Plug.Test
 
-  alias LagrangePayments.Fake
-  alias LagrangePayments.Fake.Checkout
-  alias LagrangePayments.Providers.Stripe
+  alias PaymentProviders.Fake
+  alias PaymentProviders.Fake.Checkout
+  alias PaymentProviders.Providers.Stripe
 
   @order %{
     id: "order-9",
@@ -20,7 +20,7 @@ defmodule LagrangePayments.Fake.CheckoutTest do
   setup do
     Fake.reset()
 
-    LagrangeTestKit.State.global_config(:lagrange_payments,
+    PaymentProviders.TestConfig.with_config(:payment_providers,
       req_options: [plug: Fake],
       secret_key: "sk_test_checkout",
       webhook_secret: "whsec_test_checkout"
@@ -29,7 +29,7 @@ defmodule LagrangePayments.Fake.CheckoutTest do
     Fake.checkout_at("http://pay.test")
 
     {:ok, %{ref: ref, redirect: redirect}} =
-      Stripe.start(@order, "https://shop.test/back", LagrangePayments.Provider.key(@order))
+      Stripe.start(@order, "https://shop.test/back", PaymentProviders.Provider.key(@order))
 
     %{ref: ref, path: URI.parse(redirect).path, redirect: redirect}
   end

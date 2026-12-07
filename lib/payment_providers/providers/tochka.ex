@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Providers.Tochka do
+defmodule PaymentProviders.Providers.Tochka do
   @moduledoc """
   Tochka Bank's internet acquiring API as a provider (`billing/FR-1957`).
   A payment's ref is Tochka's `operationId`. Calls carry the merchant's JWT
@@ -9,7 +9,7 @@ defmodule LagrangePayments.Providers.Tochka do
   Tochka's hosts chain to the Russian Trusted Root CA, trusted here beside
   the system's roots.
 
-  Config: `config :lagrange_payments, :tochka, jwt: ..., customer_code: ...,
+  Config: `config :payment_providers, :tochka, jwt: ..., customer_code: ...,
   merchant_id: ..., vat_type: ..., webhook_key: ...`. The key
   `sandbox.jwt.token` is Tochka's sandbox; `vat_type` turns on receipts
   (`billing/FR-1960`); `webhook_key` is a JWK replacing Tochka's published
@@ -17,11 +17,11 @@ defmodule LagrangePayments.Providers.Tochka do
   """
   @moduledoc tier: :public
 
-  @behaviour LagrangePayments.Provider
+  @behaviour PaymentProviders.Provider
 
   require Logger
 
-  alias LagrangePayments.{Config, Http, Money}
+  alias PaymentProviders.{Config, Http, Money}
 
   @sandbox_jwt "sandbox.jwt.token"
   @base_urls %{

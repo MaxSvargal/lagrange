@@ -1,10 +1,10 @@
 # only a fetched payment for the order's amount marks it paid
-defmodule LagrangePayments.NotificationTest do
+defmodule PaymentProviders.NotificationTest do
   use ExUnit.Case, async: true
 
   import ExUnit.CaptureLog
 
-  alias LagrangePayments.Notification
+  alias PaymentProviders.Notification
 
   defmodule Provider do
     @moduledoc false
@@ -17,7 +17,7 @@ defmodule LagrangePayments.NotificationTest do
     def notification(ref, _headers, _ip), do: {:ok, ref}
 
     def payment(ref) do
-      case Application.get_env(:lagrange_payments, :test_payments, %{}) do
+      case Application.get_env(:payment_providers, :test_payments, %{}) do
         %{^ref => payment} -> {:ok, payment}
         _none -> {:error, :unreachable}
       end
@@ -27,11 +27,11 @@ defmodule LagrangePayments.NotificationTest do
   @order %{id: "o-1", state: :pending, total_cents: 1050, currency: "rub"}
 
   setup do
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :test_payments) end)
+    on_exit(fn -> Application.delete_env(:payment_providers, :test_payments) end)
     :ok
   end
 
-  defp payments(map), do: Application.put_env(:lagrange_payments, :test_payments, map)
+  defp payments(map), do: Application.put_env(:payment_providers, :test_payments, map)
 
   defp orders(known \\ %{"pay-1" => @order}, by_id \\ %{"o-1" => @order}) do
     me = self()

@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Key do
+defmodule PaymentProviders.Key do
   @moduledoc """
   The one rule for whether a Stripe secret key moves real money
   (`billing/FR-012`). `sk_live_` and `rk_live_` are live, `sk_test_` and

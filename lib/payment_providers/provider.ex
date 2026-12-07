@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Provider do
+defmodule PaymentProviders.Provider do
   @moduledoc """
   The interface every payment provider shares, and which
   providers a checkout offers.
@@ -6,13 +6,13 @@ defmodule LagrangePayments.Provider do
   An order handed to a provider is a map with `id`, `attempt`, `currency`,
   `total_cents`, `lines` (`name`, `unit_cents`, `quantity`) and, when the
   visitor gave one, `email`. Amounts are minor units. A provider never marks
-  anything paid: `LagrangePayments.Notification` does, from `payment/1`.
+  anything paid: `PaymentProviders.Notification` does, from `payment/1`.
 
-  Which providers exist is `config :lagrange_payments, :providers`, a list or
+  Which providers exist is `config :payment_providers, :providers`, a list or
   a comma list of ids (`PAYMENT_PROVIDERS`), Stripe, YooKassa, AmeriaBank then
   Tochka when unset. A provider is offered when its secrets are set and it takes the
   order's currency. The fake provider is offered only when no real one is
-  and `config :lagrange_payments, :fake` is true.
+  and `config :payment_providers, :fake` is true.
   """
   @moduledoc tier: :extension
 
@@ -107,12 +107,12 @@ defmodule LagrangePayments.Provider do
   def recurring(currency), do: Enum.filter(offered(currency), &recurring?/1)
 
   @real [
-    LagrangePayments.Providers.Stripe,
-    LagrangePayments.Providers.YooKassa,
-    LagrangePayments.Providers.AmeriaBank,
-    LagrangePayments.Providers.Tochka
+    PaymentProviders.Providers.Stripe,
+    PaymentProviders.Providers.YooKassa,
+    PaymentProviders.Providers.AmeriaBank,
+    PaymentProviders.Providers.Tochka
   ]
-  @fakes [LagrangePayments.Providers.Fake]
+  @fakes [PaymentProviders.Providers.Fake]
 
   @doc "Every provider the package has."
   @spec all() :: [module()]
@@ -132,7 +132,7 @@ defmodule LagrangePayments.Provider do
   @doc "The real providers, in the configured order."
   @spec listed() :: [module()]
   def listed do
-    case LagrangePayments.Config.get_env(:providers) do
+    case PaymentProviders.Config.get_env(:providers) do
       ids when is_binary(ids) and ids != "" -> ids |> String.split(",") |> named()
       [_ | _] = ids -> ids |> Enum.map(&to_string/1) |> named()
       _unset -> @real
@@ -170,7 +170,7 @@ defmodule LagrangePayments.Provider do
   def takes?(provider, currency) do
     case provider.currencies() do
       :any -> true
-      currencies -> LagrangePayments.Money.normalize(currency) in currencies
+      currencies -> PaymentProviders.Money.normalize(currency) in currencies
     end
   end
 

@@ -1,4 +1,4 @@
-defmodule LagrangePayments.BodyReader do
+defmodule PaymentProviders.BodyReader do
   @moduledoc """
   A `Plug.Parsers` body reader that keeps the raw body in
   `conn.assigns.raw_body` for the notification paths only, so a provider
@@ -8,7 +8,7 @@ defmodule LagrangePayments.BodyReader do
       plug Plug.Parsers,
         parsers: [:urlencoded, :multipart, :json],
         body_reader:
-          {LagrangePayments.BodyReader, :read_body, [["/webhooks/stripe", "/payments/*/webhook"]]},
+          {PaymentProviders.BodyReader, :read_body, [["/webhooks/stripe", "/payments/*/webhook"]]},
         json_decoder: Jason
   """
 

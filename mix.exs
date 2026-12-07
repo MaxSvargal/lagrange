@@ -1,30 +1,28 @@
-defmodule LagrangePayments.MixProject do
+defmodule PaymentProviders.MixProject do
   use Mix.Project
 
   @version "0.1.0"
 
   def project do
     [
-      app: :lagrange_payments,
+      app: :payment_providers,
       version: @version,
-      test_ignore_filters: ["test/shares.exs"],
       elixir: "~> 1.17",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
-      compilers: [:boundary | Mix.compilers()],
       deps: deps(),
-      lockfile: lockfile(),
       description:
-        "Orders and subscription charges paid through Stripe, YooKassa, AmeriaBank or Tochka Bank, counted once the provider confirms the payment.",
+        "Hosted checkout, refunds and saved-method charges through Stripe, YooKassa, AmeriaBank and Tochka Bank, with a fake provider and a contract suite for providers.",
       package: [
         licenses: ["MIT"],
         links: %{},
-        files: ~w(lib priv mix.exs README.md usage-rules.md LICENSE)
+        files: ~w(lib priv mix.exs README.md CHANGELOG.md usage-rules.md LICENSE)
       ],
       docs: [
         main: "readme",
+        source_ref: "v#{@version}",
         filter_modules: fn _module, meta -> meta[:tier] in [:public, :extension] end,
-        extras: ["README.md", "usage-rules.md"],
+        extras: ["README.md", "CHANGELOG.md", "usage-rules.md"],
         groups_for_modules: groups()
       ]
     ]
@@ -35,50 +33,38 @@ defmodule LagrangePayments.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  defp lockfile do
-    umbrella = Path.expand("../../mix.lock", __DIR__)
-    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
-  end
-
   defp groups do
     [
-      Extension: &(&1[:tier] == :extension),
       Payments: [
-        LagrangePayments,
-        LagrangePayments.Money,
-        LagrangePayments.Notification,
-        LagrangePayments.Webhook,
-        LagrangePayments.Key,
-        LagrangePayments.BodyReader,
-        LagrangePayments.RemoteIp
+        PaymentProviders.Money,
+        PaymentProviders.Notification,
+        PaymentProviders.Webhook,
+        PaymentProviders.Key,
+        PaymentProviders.BodyReader
       ],
       Subscriptions: [
-        LagrangePayments.Renewal,
-        LagrangePayments.Period,
-        LagrangePayments.Proration
+        PaymentProviders.Renewal,
+        PaymentProviders.Period,
+        PaymentProviders.Proration
       ],
       Providers: [
-        LagrangePayments.Provider,
-        LagrangePayments.OrderNumbers,
-        LagrangePayments.Stripe,
-        ~r/^LagrangePayments\.Providers\./
+        PaymentProviders.Provider,
+        PaymentProviders.OrderNumbers,
+        PaymentProviders.Stripe,
+        ~r/^PaymentProviders\.Providers\./
       ],
-      Testing: [LagrangePayments.Fake, LagrangePayments.Clock, LagrangePayments.Config]
+      Testing: [PaymentProviders.Fake, PaymentProviders.Clock, PaymentProviders.Config]
     ]
   end
 
   defp deps do
     [
-      {:boundary, "~> 0.10", runtime: false},
-      {:gatehouse, path: "../gatehouse", only: :test},
-      {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test, optional: true},
       {:req, "~> 0.5"},
       {:plug, "~> 1.15"},
       {:jason, "~> 1.4"},
       {:decimal, "~> 2.0 or ~> 3.0"},
-      {:igniter, "~> 0.6", optional: true},
-      {:lagrange_gen, path: "../lagrange_gen", runtime: false, optional: true},
-      {:ex_doc, "~> 0.34", only: :dev, runtime: false, optional: true}
+      {:stream_data, "~> 1.1", only: :test},
+      {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end
 end

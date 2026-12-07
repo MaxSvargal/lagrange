@@ -1,8 +1,8 @@
 # YooKassa payments in exact rubles under one key
-defmodule LagrangePayments.Providers.YooKassaTest do
+defmodule PaymentProviders.Providers.YooKassaTest do
   use ExUnit.Case, async: true
 
-  alias LagrangePayments.Providers.YooKassa
+  alias PaymentProviders.Providers.YooKassa
 
   @order %{
     id: "order-5",
@@ -28,17 +28,17 @@ defmodule LagrangePayments.Providers.YooKassaTest do
       answer(conn, conn.method, conn.request_path, body)
     end)
 
-    Application.put_env(:lagrange_payments, :yookassa_req_options, plug: {Req.Test, __MODULE__})
+    Application.put_env(:payment_providers, :yookassa_req_options, plug: {Req.Test, __MODULE__})
 
-    Application.put_env(:lagrange_payments, :yookassa,
+    Application.put_env(:payment_providers, :yookassa,
       shop_id: 524_301,
       secret_key: "test_secret"
     )
 
     on_exit(fn ->
-      Application.delete_env(:lagrange_payments, :yookassa_req_options)
-      Application.delete_env(:lagrange_payments, :yookassa)
-      Application.delete_env(:lagrange_payments, :yookassa_answer)
+      Application.delete_env(:payment_providers, :yookassa_req_options)
+      Application.delete_env(:payment_providers, :yookassa)
+      Application.delete_env(:payment_providers, :yookassa_answer)
     end)
 
     :ok
@@ -82,7 +82,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
   defp answer(conn, "GET", "/v3/payments/pay-1", _body) do
     Req.Test.json(
       conn,
-      Application.get_env(:lagrange_payments, :yookassa_answer, %{
+      Application.get_env(:payment_providers, :yookassa_answer, %{
         "id" => "pay-1",
         "status" => "succeeded",
         "amount" => %{"value" => "16.50", "currency" => "RUB"},
@@ -119,14 +119,14 @@ defmodule LagrangePayments.Providers.YooKassaTest do
   end
 
   test "with a VAT code a start carries a receipt of each line at its unit price" do
-    Application.put_env(:lagrange_payments, :yookassa,
+    Application.put_env(:payment_providers, :yookassa,
       shop_id: "524301",
       secret_key: "test_secret",
       vat_code: "4"
     )
 
     assert YooKassa.receipts?()
-    assert LagrangePayments.Provider.asks_email?([LagrangePayments.Providers.Stripe, YooKassa])
+    assert PaymentProviders.Provider.asks_email?([PaymentProviders.Providers.Stripe, YooKassa])
     assert {:ok, _payment} = YooKassa.start(@order, "https://shop.test/back", "k")
     assert_received {:yookassa, "POST", "/v3/payments", %{"receipt" => receipt}, "k", _auth}
 
@@ -154,12 +154,12 @@ defmodule LagrangePayments.Providers.YooKassaTest do
 
   test "without a VAT code, or without an email, a start carries no receipt" do
     refute YooKassa.receipts?()
-    refute LagrangePayments.Provider.asks_email?([LagrangePayments.Providers.Stripe, YooKassa])
+    refute PaymentProviders.Provider.asks_email?([PaymentProviders.Providers.Stripe, YooKassa])
     assert {:ok, _payment} = YooKassa.start(@order, "https://shop.test/back", "k")
     assert_received {:yookassa, "POST", "/v3/payments", body, "k", _auth}
     refute Map.has_key?(body, "receipt")
 
-    Application.put_env(:lagrange_payments, :yookassa,
+    Application.put_env(:payment_providers, :yookassa,
       shop_id: "524301",
       secret_key: "test_secret",
       vat_code: 4
@@ -182,7 +182,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
   end
 
   test "an amount that is not whole kopecks is no amount, so it never matches" do
-    Application.put_env(:lagrange_payments, :yookassa_answer, %{
+    Application.put_env(:payment_providers, :yookassa_answer, %{
       "status" => "succeeded",
       "amount" => %{"value" => "16.505", "currency" => "RUB"}
     })
@@ -198,7 +198,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
       assert_received {:yookassa, "POST", "/v3/payments", %{"save_payment_method" => true}, "k",
                        _auth}
 
-      Application.put_env(:lagrange_payments, :yookassa_answer, %{
+      Application.put_env(:payment_providers, :yookassa_answer, %{
         "status" => "succeeded",
         "amount" => %{"value" => "16.50", "currency" => "RUB"},
         "payment_method" => %{"id" => "pm-1", "saved" => true}
@@ -208,7 +208,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
     end
 
     test "a method that is not saved is no method" do
-      Application.put_env(:lagrange_payments, :yookassa_answer, %{
+      Application.put_env(:payment_providers, :yookassa_answer, %{
         "status" => "succeeded",
         "amount" => %{"value" => "16.50", "currency" => "RUB"},
         "payment_method" => %{"id" => "pm-1", "saved" => false}
@@ -230,7 +230,7 @@ defmodule LagrangePayments.Providers.YooKassaTest do
 
     @tag :capture_log
     test "with a VAT code a charge carries a one-line receipt to the subscriber" do
-      Application.put_env(:lagrange_payments, :yookassa,
+      Application.put_env(:payment_providers, :yookassa,
         shop_id: "524301",
         secret_key: "test_secret",
         vat_code: "4"
@@ -328,10 +328,10 @@ defmodule LagrangePayments.Providers.YooKassaTest do
     assert YooKassa.mode() == :test
     assert YooKassa.currencies() == ["RUB"]
 
-    Application.put_env(:lagrange_payments, :yookassa, shop_id: "1", secret_key: "live_x")
+    Application.put_env(:payment_providers, :yookassa, shop_id: "1", secret_key: "live_x")
     assert YooKassa.mode() == :live
 
-    Application.put_env(:lagrange_payments, :yookassa, shop_id: "", secret_key: "live_x")
+    Application.put_env(:payment_providers, :yookassa, shop_id: "", secret_key: "live_x")
     refute YooKassa.configured?()
     assert YooKassa.start(@order, "https://shop.test/back", "k") == {:error, :not_set_up}
   end

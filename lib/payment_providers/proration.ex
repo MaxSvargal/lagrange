@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Proration do
+defmodule PaymentProviders.Proration do
   @moduledoc """
   What an upgrade charges now: the new price
   less the old for what is left of the period, rounded down to a minor

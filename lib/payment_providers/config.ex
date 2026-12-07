@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Config do
+defmodule PaymentProviders.Config do
   @moduledoc """
   The application environment as the package reads it (`testing/FR-025`).
   Compiled for the package's own `:test`, a value a test set with the test
@@ -8,13 +8,13 @@ defmodule LagrangePayments.Config do
   @moduledoc tier: :internal
 
   if Mix.env() == :test and Code.ensure_loaded?(LagrangeTestKit.Config) do
-    @doc "The value of `key` under `:lagrange_payments`, or `default`."
+    @doc "The value of `key` under `:payment_providers`, or `default`."
     @spec get_env(atom(), term()) :: term()
     def get_env(key, default \\ nil),
-      do: LagrangeTestKit.Config.get_env(:lagrange_payments, key, default)
+      do: LagrangeTestKit.Config.get_env(:payment_providers, key, default)
   else
-    @doc "The value of `key` under `:lagrange_payments`, or `default`."
+    @doc "The value of `key` under `:payment_providers`, or `default`."
     @spec get_env(atom(), term()) :: term()
-    def get_env(key, default \\ nil), do: Application.get_env(:lagrange_payments, key, default)
+    def get_env(key, default \\ nil), do: Application.get_env(:payment_providers, key, default)
   end
 end

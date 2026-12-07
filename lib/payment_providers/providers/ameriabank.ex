@@ -1,8 +1,8 @@
-defmodule LagrangePayments.Providers.AmeriaBank do
+defmodule PaymentProviders.Providers.AmeriaBank do
   @moduledoc """
   AmeriaBank's vPOS 3.1 REST API as a provider. A payment
   is keyed by an integer `OrderID` from the configured
-  `LagrangePayments.OrderNumbers` source, and its `Opaque` names the order.
+  `PaymentProviders.OrderNumbers` source, and its `Opaque` names the order.
   The bank sends no notifications: the return page and the reconfirm sweep
   ask it. Credentials go only in the JSON body the protocol requires.
 
@@ -10,7 +10,7 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   the payment was started in, which picks the host every later call uses;
   a charge has no page, so its ref is `"<m>.<PaymentID>"`.
 
-  Config: `config :lagrange_payments, :ameriabank, client_id: ..., username: ...,
+  Config: `config :payment_providers, :ameriabank, client_id: ..., username: ...,
   password: ..., mode: "test" | "live", language: "am" | "ru" | "en",
   currencies: "AMD,USD"` (`design/FR-446`; any of AMD, EUR, USD and RUB,
   AMD when unset);
@@ -24,11 +24,11 @@ defmodule LagrangePayments.Providers.AmeriaBank do
   """
   @moduledoc tier: :public
 
-  @behaviour LagrangePayments.Provider
+  @behaviour PaymentProviders.Provider
 
   require Logger
 
-  alias LagrangePayments.{Config, Http, Money}
+  alias PaymentProviders.{Config, Http, Money}
 
   @hosts %{test: "servicestest.ameriabank.am", live: "services.ameriabank.am"}
   @soap_hosts %{test: "testpayments.ameriabank.am", live: "payments.ameriabank.am"}

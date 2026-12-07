@@ -1,21 +1,21 @@
-defmodule LagrangePayments.Providers.YooKassa do
+defmodule PaymentProviders.Providers.YooKassa do
   @moduledoc """
   YooKassa's payments API v3 as a provider. A payment's
   ref is YooKassa's payment id. Requests carry Basic auth `shopId:secretKey`
   and an `Idempotence-Key`; amounts are decimal strings in rubles. Its
   notifications are unsigned, so one counts only from YooKassa's published
-  addresses, as `LagrangePayments.RemoteIp` reads the client (design D5).
+  addresses, as the caller's proxy plug sets `conn.remote_ip` (design D5).
 
-  Config: `config :lagrange_payments, :yookassa, shop_id: ..., secret_key: ...,
+  Config: `config :payment_providers, :yookassa, shop_id: ..., secret_key: ...,
   vat_code: ...`; `:yookassa_req_options` is merged into every request.
   """
   @moduledoc tier: :internal
 
-  @behaviour LagrangePayments.Provider
+  @behaviour PaymentProviders.Provider
 
   require Logger
 
-  alias LagrangePayments.{Http, Money}
+  alias PaymentProviders.{Http, Money}
 
   @events ["payment.succeeded", "payment.canceled", "payment.waiting_for_capture"]
   @ranges [
@@ -114,7 +114,7 @@ defmodule LagrangePayments.Providers.YooKassa do
 
   @doc "Whether `ip` is one of the addresses YooKassa sends notifications from."
   @spec from_yookassa?(:inet.ip_address()) :: boolean()
-  def from_yookassa?(ip), do: LagrangePayments.RemoteIp.in_any?(ip, @ranges)
+  def from_yookassa?(ip), do: PaymentProviders.IpRange.in_any?(ip, @ranges)
 
   @impl true
   def payment(ref) do
@@ -269,7 +269,7 @@ defmodule LagrangePayments.Providers.YooKassa do
   end
 
   defp vat_code do
-    case LagrangePayments.Config.get_env(:yookassa, [])[:vat_code] do
+    case PaymentProviders.Config.get_env(:yookassa, [])[:vat_code] do
       code when is_integer(code) and code in 1..12 ->
         code
 
@@ -317,12 +317,12 @@ defmodule LagrangePayments.Providers.YooKassa do
            base_url: "https://api.yookassa.ru",
            auth: {:basic, shop_id <> ":" <> secret_key}
          ]
-         |> Keyword.merge(LagrangePayments.Config.get_env(:yookassa_req_options, []))}
+         |> Keyword.merge(PaymentProviders.Config.get_env(:yookassa_req_options, []))}
     end
   end
 
   defp credentials do
-    config = LagrangePayments.Config.get_env(:yookassa, [])
+    config = PaymentProviders.Config.get_env(:yookassa, [])
 
     case {present(config[:shop_id]), present(config[:secret_key])} do
       {shop, secret} when is_binary(shop) and is_binary(secret) -> {shop, secret}

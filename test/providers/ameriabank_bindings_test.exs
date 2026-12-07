@@ -1,14 +1,14 @@
 # AmeriaBank renewals from a saved card
-defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
+defmodule PaymentProviders.Providers.AmeriaBankBindingsTest do
   # Sync: node_global -- MemoryOrderNumbers and the AmeriaBank stub are named processes shared by the whole run.
   use ExUnit.Case, async: false
 
   import ExUnit.CaptureLog
-  import LagrangeTestKit.Config, only: [with_config: 2]
+  import PaymentProviders.TestConfig, only: [with_config: 2]
 
-  alias LagrangePayments.{Provider, Renewal}
-  alias LagrangePayments.Providers.AmeriaBank
-  alias LagrangePayments.Test.{AmeriaBankStub, MemoryOrderNumbers}
+  alias PaymentProviders.{Provider, Renewal}
+  alias PaymentProviders.Providers.AmeriaBank
+  alias PaymentProviders.Test.{AmeriaBankStub, MemoryOrderNumbers}
 
   @return "https://shop.example/billing"
   @method "holder-0123456789abcdef0123456789abcdef"
@@ -16,7 +16,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
   defmodule Aged do
     @moduledoc false
     def number(key) do
-      taken_at = LagrangeTestKit.Config.get_env(:lagrange_payments, :aged_taken_at)
+      taken_at = PaymentProviders.TestConfig.get_env(:payment_providers, :aged_taken_at)
       {:ok, :erlang.phash2(key, 1_000_000) + 1, {:existing, taken_at}}
     end
 
@@ -27,7 +27,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
     AmeriaBankStub.start()
     start_supervised!(MemoryOrderNumbers)
 
-    with_config(:lagrange_payments,
+    with_config(:payment_providers,
       ameriabank: [
         client_id: "5a44237f-0000-4000-8000-000000000001",
         username: "merchant",
@@ -75,9 +75,12 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
 
   defp ameriabank(extra),
     do:
-      with_config(:lagrange_payments,
+      with_config(:payment_providers,
         ameriabank:
-          Keyword.merge(LagrangeTestKit.Config.get_env(:lagrange_payments, :ameriabank), extra)
+          Keyword.merge(
+            PaymentProviders.TestConfig.get_env(:payment_providers, :ameriabank),
+            extra
+          )
       )
 
   describe "bindings off" do
@@ -199,7 +202,7 @@ defmodule LagrangePayments.Providers.AmeriaBankBindingsTest do
     end
 
     test "a charge sent six hours after its number is found in the bank's Yerevan time" do
-      with_config(:lagrange_payments,
+      with_config(:payment_providers,
         order_numbers: Aged,
         aged_taken_at: DateTime.add(DateTime.utc_now(), -6 * 3600, :second)
       )

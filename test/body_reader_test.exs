@@ -1,10 +1,10 @@
 # the webhook's raw body kept for its signature
-defmodule LagrangePayments.BodyReaderTest do
+defmodule PaymentProviders.BodyReaderTest do
   use ExUnit.Case, async: true
 
   import Plug.Test
 
-  alias LagrangePayments.BodyReader
+  alias PaymentProviders.BodyReader
 
   @body ~s({"id":"evt_1"})
 

@@ -1,10 +1,10 @@
 # one capped request with a named failure kind for every provider
-defmodule LagrangePayments.HttpTest do
+defmodule PaymentProviders.HttpTest do
   use ExUnit.Case, async: true
 
   @moduletag :capture_log
 
-  alias LagrangePayments.Http
+  alias PaymentProviders.Http
 
   @base [base_url: "http://localhost", plug: {Req.Test, __MODULE__}]
 
@@ -61,10 +61,10 @@ defmodule LagrangePayments.HttpTest do
   end
 
   test "every Stripe request starts from the one pinned version, the key and no retry" do
-    options = LagrangePayments.Stripe.request_options("sk_test_1")
+    options = PaymentProviders.Stripe.request_options("sk_test_1")
 
-    assert {"stripe-version", LagrangePayments.Stripe.version()} in options[:headers]
-    assert LagrangePayments.Stripe.version() == "2025-08-27.basil"
+    assert {"stripe-version", PaymentProviders.Stripe.version()} in options[:headers]
+    assert PaymentProviders.Stripe.version() == "2025-08-27.basil"
     assert options[:auth] == {:bearer, "sk_test_1"}
     assert options[:retry] == false
   end

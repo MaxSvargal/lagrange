@@ -1,10 +1,10 @@
 # Stripe Checkout behind the provider interface
-defmodule LagrangePayments.Providers.StripeTest do
-  # Sync: node_global, app_env -- LagrangePayments.Fake and the provider keys are shared by the whole run.
+defmodule PaymentProviders.Providers.StripeTest do
+  # Sync: node_global, app_env -- PaymentProviders.Fake and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
 
-  alias LagrangePayments.Fake
-  alias LagrangePayments.Providers.Stripe
+  alias PaymentProviders.Fake
+  alias PaymentProviders.Providers.Stripe
 
   @order %{
     id: "order-7",
@@ -17,20 +17,20 @@ defmodule LagrangePayments.Providers.StripeTest do
 
   setup do
     Fake.reset()
-    Application.put_env(:lagrange_payments, :req_options, plug: LagrangePayments.Fake)
-    Application.put_env(:lagrange_payments, :secret_key, "sk_test_providers")
-    Application.put_env(:lagrange_payments, :webhook_secret, "whsec_test_providers")
+    Application.put_env(:payment_providers, :req_options, plug: PaymentProviders.Fake)
+    Application.put_env(:payment_providers, :secret_key, "sk_test_providers")
+    Application.put_env(:payment_providers, :webhook_secret, "whsec_test_providers")
 
     on_exit(fn ->
-      Application.delete_env(:lagrange_payments, :secret_key)
-      Application.delete_env(:lagrange_payments, :webhook_secret)
+      Application.delete_env(:payment_providers, :secret_key)
+      Application.delete_env(:payment_providers, :webhook_secret)
     end)
 
     :ok
   end
 
   test "a start opens one session per key and returns to the given page" do
-    key = LagrangePayments.Provider.key(@order)
+    key = PaymentProviders.Provider.key(@order)
 
     assert {:ok, %{ref: "cs_" <> _ = ref, redirect: "https://checkout.stripe.com/" <> _}} =
              Stripe.start(@order, "https://shop.test/order-confirmation?order=order-7", key)
@@ -158,7 +158,7 @@ defmodule LagrangePayments.Providers.StripeTest do
           {402, %{"error" => %{"code" => "authentication_required", "payment_intent" => intent}}}
         ] do
       plug = fn conn -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(body) end
-      Application.put_env(:lagrange_payments, :req_options, plug: plug)
+      Application.put_env(:payment_providers, :req_options, plug: plug)
 
       assert Stripe.charge("cus_x/pm_x", charge, "held-#{status}") ==
                {:requires_action, "pi_held", url}
@@ -190,8 +190,8 @@ defmodule LagrangePayments.Providers.StripeTest do
     assert %{"amount" => 90_000} = List.last(Fake.intents())
     assert {:ok, %{amount: 900, currency: "UGX"}} = Stripe.payment(intent)
 
-    assert LagrangePayments.Stripe.from_stripe(90_050, "ugx") == nil
-    assert LagrangePayments.Stripe.from_stripe(90_050, "usd") == 90_050
+    assert PaymentProviders.Stripe.from_stripe(90_050, "ugx") == nil
+    assert PaymentProviders.Stripe.from_stripe(90_050, "usd") == 90_050
   end
 
   test "a payment without saving keeps no card" do
@@ -202,20 +202,20 @@ defmodule LagrangePayments.Providers.StripeTest do
   end
 
   test "without a key it is not configured" do
-    Application.delete_env(:lagrange_payments, :secret_key)
+    Application.delete_env(:payment_providers, :secret_key)
     refute Stripe.configured?()
     assert {:error, :not_set_up} = Stripe.start(@order, "https://shop.test/r", "k")
   end
 
   @tag scenario: "billing/FR-012/S1"
   test "a pasted publishable key is kept, named, and calls no Stripe API" do
-    LagrangeTestKit.Config.with_config(:lagrange_payments, secret_key: "pk_live_pasted")
+    PaymentProviders.TestConfig.with_config(:payment_providers, secret_key: "pk_live_pasted")
 
-    assert LagrangePayments.Config.get_env(:secret_key) == "pk_live_pasted"
-    assert LagrangePayments.Stripe.mode() == :not_set_up
+    assert PaymentProviders.Config.get_env(:secret_key) == "pk_live_pasted"
+    assert PaymentProviders.Stripe.mode() == :not_set_up
     refute Stripe.configured?()
     assert {:error, :not_set_up} = Stripe.start(@order, "https://shop.test/r", "k")
     assert Fake.sessions() == []
-    assert LagrangePayments.Key.looks_like("pk_live_pasted") == :publishable_key
+    assert PaymentProviders.Key.looks_like("pk_live_pasted") == :publishable_key
   end
 end

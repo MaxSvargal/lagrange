@@ -1,4 +1,4 @@
-defmodule LagrangePayments.Money do
+defmodule PaymentProviders.Money do
   @moduledoc """
   Amounts are integers in a currency's minor unit everywhere in the package
   and the application. A provider that takes a decimal

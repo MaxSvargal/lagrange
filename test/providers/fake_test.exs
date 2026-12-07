@@ -1,21 +1,21 @@
 # a fake payment needs no keys and pays nothing in production
-defmodule LagrangePayments.Providers.FakeTest do
+defmodule PaymentProviders.Providers.FakeTest do
   # Sync: node_global, app_env -- the fake provider, its :fake switch, the clock offset and the provider keys are shared by the whole run.
   use ExUnit.Case, async: false
 
-  alias LagrangePayments.Provider
-  alias LagrangePayments.Providers.Fake
+  alias PaymentProviders.Provider
+  alias PaymentProviders.Providers.Fake
 
   @order %{id: "order-9", attempt: 1, currency: "usd", total_cents: 1800, lines: []}
 
   setup do
-    Application.put_env(:lagrange_payments, :fake, true)
+    Application.put_env(:payment_providers, :fake, true)
     Fake.reset()
 
     on_exit(fn ->
-      LagrangePayments.Clock.reset()
-      Application.delete_env(:lagrange_payments, :fake)
-      Application.delete_env(:lagrange_payments, :secret_key)
+      PaymentProviders.Clock.reset()
+      Application.delete_env(:payment_providers, :fake)
+      Application.delete_env(:payment_providers, :secret_key)
     end)
 
     :ok
@@ -53,7 +53,7 @@ defmodule LagrangePayments.Providers.FakeTest do
   test "unconfigured, it starts nothing and reports no payment" do
     {:ok, %{ref: ref}} = Fake.start(@order, "https://shop.test/back", "k")
     Fake.pay(ref)
-    Application.delete_env(:lagrange_payments, :fake)
+    Application.delete_env(:payment_providers, :fake)
 
     assert Fake.start(@order, "https://shop.test/back", "k2") == {:error, :not_set_up}
     assert Fake.payment(ref) == {:error, :not_set_up}
@@ -88,7 +88,7 @@ defmodule LagrangePayments.Providers.FakeTest do
       assert {:ok, ^ref} = Fake.charge(method, charge, "sub-1")
       assert [%{amount: 900, currency: "USD"}] = Fake.charges()
 
-      LagrangePayments.Clock.travel(25 * 3600)
+      PaymentProviders.Clock.travel(25 * 3600)
       assert {:ok, other} = Fake.charge(method, charge, "sub-1")
       assert other != ref
     end
@@ -120,11 +120,11 @@ defmodule LagrangePayments.Providers.FakeTest do
     assert Provider.offered("usd") == [Fake]
     assert Provider.fetch("fake") == {:ok, Fake}
 
-    Application.put_env(:lagrange_payments, :secret_key, "sk_test_fake")
+    Application.put_env(:payment_providers, :secret_key, "sk_test_fake")
     assert Fake not in Provider.offered("usd")
 
-    Application.delete_env(:lagrange_payments, :secret_key)
-    Application.delete_env(:lagrange_payments, :fake)
+    Application.delete_env(:payment_providers, :secret_key)
+    Application.delete_env(:payment_providers, :fake)
     assert Provider.offered("usd") == []
   end
 end
