@@ -40,7 +40,8 @@ defmodule Lagrange.Loop.BuildLock do
   end
 
   @doc """
-  Runs `fun`, printing through `:say` (default the Mix shell) the holder of
+  Runs `fun`, printing through `:say` (default the Mix shell's stderr, so
+  `--json` output stays parseable) the holder of
   the lock on `key` once `fun` has waited a second while another process
   holds it, then every `:repeat` milliseconds (default 60 s) while it still
   waits. Returns what `fun` returns.
@@ -48,7 +49,7 @@ defmodule Lagrange.Loop.BuildLock do
   @spec report(Path.t(), (-> result), keyword()) :: result when result: term()
   def report(key, fun, opts \\ []) do
     shell = Mix.shell()
-    say = Keyword.get(opts, :say, &shell.info/1)
+    say = Keyword.get(opts, :say, &shell.error/1)
     every = Keyword.get(opts, :repeat, @repeat)
     reporter = Task.async(fn -> watch(key, say, every, @first, nil) end)
 

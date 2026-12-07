@@ -795,11 +795,11 @@ defmodule Lagrange.Loop.Status do
   defp stops(events) do
     for %{kind: "loop_ended", data: %{"outcome" => "stopped"} = d} = e <- events,
         into: %{},
-        do: {e.loop_id, {d["by"] || "person", d["reason"] || "stopped"}}
+        do: {e.loop_id, %{by: d["by"] || "person", reason: d["reason"] || "stopped"}}
   end
 
   defp stopped_by(nil), do: ""
-  defp stopped_by({by, reason}), do: " by #{by}: #{reason}"
+  defp stopped_by(%{by: by, reason: reason}), do: " by #{by}: #{reason}"
 
   # Per arm the closed tasks and, from `kind_figures/2` over the sessions
   # that closed them, the sessions, ramp-up and tokens per closed task
