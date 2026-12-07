@@ -64,6 +64,37 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
     Ash.update!(run, %{ask: ask, kind: kind}, action: :park)
   end
 
+  defp held!(root, loop, hold) do
+    run =
+      Ash.create!(
+        TaskRun,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: "c",
+          task: "1.1",
+          branch: Worktree.branch("c", String.slice(loop.id, 0, 8))
+        },
+        action: :start
+      )
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: "c",
+        task: "1.1",
+        kind: "verdict",
+        data: %{"task" => "1.1", "verdict" => "held", "hold" => hold}
+      },
+      action: :record
+    )
+
+    Ash.update!(run, %{}, action: :hold)
+  end
+
   defp wait(decision, id), do: decision.waiting |> List.keyfind(id, 0) |> elem(1)
 
   # A systemctl that lists `units` as active run units, names one control group
@@ -218,6 +249,22 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       assert decision.start == []
       assert wait(decision, "c") =~ "which currency does it post?"
       assert wait(decision, "c") =~ String.slice(run.id, 0, 8)
+    end
+
+    @tag scenario: "coding-loop/FR-2235/S1"
+    test "a change whose run a blocked note holds names the hold, not an ask", %{dir: dir} do
+      root = repo!(dir, @one)
+      loop = loop!(root, :waiting)
+      run = held!(root, loop, "change:x")
+      move_main!(root)
+
+      decision = tick(root)
+      short = String.slice(run.id, 0, 8)
+
+      assert decision.start == []
+      assert wait(decision, "c") == "its run #{short} holds on change:x, which lifts by itself"
+      assert wait(decision, "d") =~ "c, whose run #{short} holds on change:x"
+      refute wait(decision, "d") =~ "ask"
     end
   end
 

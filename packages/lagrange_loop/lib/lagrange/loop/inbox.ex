@@ -474,12 +474,22 @@ defmodule Lagrange.Loop.Inbox do
   picker now skips (`coding-loop/FR-248`): the run ends with the ask
   `withdrawn: REASON` and a `skipped` event records the reason. The
   withdrawn runs. `:defined` is `tree`'s Mix tasks, passed to
-  `Lagrange.Loop.Tasks.pick/3` (`coding-loop/FR-417`).
+  `Lagrange.Loop.Tasks.pick/3` (`coding-loop/FR-417`). `:roadmap` is
+  `tree`'s, else built once for every run (`coding-loop/FR-2233`).
   """
   @spec withdraw(Path.t(), Path.t(), keyword()) :: [struct()]
   def withdraw(root, tree, opts \\ []) do
     {stale, runs} = superseded(root)
-    pick = Keyword.take(opts, [:defined])
+
+    pick =
+      if runs == [],
+        do: [],
+        else:
+          opts
+          |> Keyword.take([:defined])
+          |> Keyword.put_new_lazy(:roadmap, fn ->
+            opts[:roadmap] || Gatehouse.OpenSpec.Roadmap.build(tree)
+          end)
 
     stale ++
       for run <- runs,

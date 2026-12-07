@@ -62,6 +62,22 @@ defmodule Lagrange.Loop.WithdrawTest do
     assert {[%{id: "1.1"}], []} = Tasks.pick(root, "c")
   end
 
+  @tag scenario: "coding-loop/FR-2233/S1"
+  test "coding-loop/FR-2233/S1 the withdraw reads the roadmap it is given", %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Build it", "1.2 Wire it"])}})
+    parked!(root, "1.1")
+    parked!(root, "1.2")
+
+    assert Inbox.withdraw(root, root) == []
+
+    roadmap = %{
+      changes: [%{id: "c", held: %{"1.1" => ["x"]}, waiting_reasons: %{"x" => "has not landed"}}]
+    }
+
+    assert [%{task: "1.1", ask: "withdrawn: held by its dependency x, which has not landed"}] =
+             Inbox.withdraw(root, root, roadmap: roadmap)
+  end
+
   @tag scenario: "coding-loop/FR-248/S3"
   test "coding-loop/FR-248/S3 the watch's tick withdraws a stale ask", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 (attended) Sign in"])}})

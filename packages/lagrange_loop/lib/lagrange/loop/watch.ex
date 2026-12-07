@@ -206,7 +206,9 @@ defmodule Lagrange.Loop.Watch do
     warm(root, commit, opts)
 
     {_, withdraw_ms} =
-      timed(clock, fn -> Inbox.withdraw(root, view, defined: defined(view, commit)) end)
+      timed(clock, fn ->
+        Inbox.withdraw(root, view, defined: defined(view, commit), roadmap: roadmap)
+      end)
 
     Lagrange.Loop.Settle.tick(root, commit, config,
       now: opts[:settle_now],
@@ -1157,15 +1159,17 @@ defmodule Lagrange.Loop.Watch do
   defp ran_reason(_id, nil), do: []
 
   defp dependency_reason(r, by_id, ended),
-    do: "waiting on " <> blockers(r, by_id, ended, MapSet.new([r.id]))
+    do: "waiting on " <> elem(blockers(r, by_id, ended, MapSet.new([r.id])), 0)
 
+  # `coding-loop/FR-2234`: `seen` runs through the siblings, so a line spells
+  # each change's own wait once.
   defp blockers(r, by_id, ended, seen) do
     named = Enum.map(Map.get(r, :dangling, []), &"#{&1}, which names no change")
 
-    Enum.join(
-      Enum.map(Map.get(r, :open, []), &blocker(&1, r, by_id, ended, seen)) ++ named,
-      ", "
-    )
+    {parts, seen} =
+      Enum.map_reduce(Map.get(r, :open, []), seen, &blocker(&1, r, by_id, ended, &2))
+
+    {Enum.join(parts ++ named, ", "), seen}
   end
 
   # `dependent` waits on `id`; a reason that names what `dependent` cites
@@ -1181,27 +1185,28 @@ defmodule Lagrange.Loop.Watch do
 
     cond do
       r == nil or MapSet.member?(seen, id) ->
-        named
+        {named, seen}
 
       r.status in [nil, "draft"] ->
-        "#{id}, a draft"
+        {"#{id}, a draft", seen}
 
       match?({:wait, _, _}, ended[id]) ->
         {:wait, _line, blocker} = ended[id]
-        "#{id}, #{blocker}"
+        {"#{id}, #{blocker}", seen}
 
       ended[id] ->
         {loop, outcome, _at} = ended[id]
-        "#{id}, whose loop #{loop} ended #{outcome}"
+        {"#{id}, whose loop #{loop} ended #{outcome}", seen}
 
       Map.get(r, :tasks) == 0 ->
-        "#{id}, which has no open task and is not archived"
+        {"#{id}, which has no open task and is not archived", seen}
 
       Map.get(r, :open, []) != [] or Map.get(r, :dangling, []) != [] ->
-        "#{id}, which waits on " <> blockers(r, by_id, ended, MapSet.put(seen, id))
+        {text, seen} = blockers(r, by_id, ended, MapSet.put(seen, id))
+        {"#{id}, which waits on " <> text, seen}
 
       true ->
-        named
+        {named, seen}
     end
   end
 
@@ -1962,6 +1967,10 @@ defmodule Lagrange.Loop.Watch do
   # it starts again.
   defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
+
+    holds =
+      Map.new(Lagrange.Loop.Blocked.held(root), fn {run, data} -> {run.id, data["hold"]} end)
+
     tried = tried(root, commit)
     handed = Map.new(ran, &{&1, Lagrange.Loop.Train.handed(root, &1)})
 
@@ -1970,24 +1979,11 @@ defmodule Lagrange.Loop.Watch do
         match?(%{outcome: o} when o in [:converged, :waiting], newest[change]),
         reduce: {ran, resume, ended} do
       {ran, resume, ended} ->
+        runs = asking[change] || []
+
         cond do
-          run = List.first(asking[change] || []) ->
-            asked =
-              run
-              |> TaskRun.asked()
-              |> String.split("\n")
-              |> hd()
-              |> String.slice(0, 200)
-
-            short = String.slice(run.id, 0, 8)
-
-            {ran, resume,
-             Map.put(
-               ended,
-               change,
-               {:wait, "its run #{short} waits on its ask: #{asked}",
-                "whose run #{short} waits on its ask"}
-             )}
+          run = Enum.find(runs, &is_binary(&1.ask)) || List.first(runs) ->
+            {ran, resume, Map.put(ended, change, run_wait(run, holds))}
 
           match?(%{kind: "land_queued"}, handed[change]) ->
             %{"branch" => branch, "head" => head} = handed[change].data
@@ -2014,6 +2010,24 @@ defmodule Lagrange.Loop.Watch do
             {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
              ended}
         end
+    end
+  end
+
+  # `coding-loop/FR-2235`: a run a blocked note holds (`coding-loop/FR-779`)
+  # names its hold, not an ask.
+  defp run_wait(run, holds) do
+    short = String.slice(run.id, 0, 8)
+
+    case holds[run.id] do
+      hold when is_binary(hold) ->
+        {:wait, "its run #{short} holds on #{hold}, which lifts by itself",
+         "whose run #{short} holds on #{hold}"}
+
+      _ ->
+        asked = run |> TaskRun.asked() |> String.split("\n") |> hd() |> String.slice(0, 200)
+
+        {:wait, "its run #{short} waits on its ask: #{asked}",
+         "whose run #{short} waits on its ask"}
     end
   end
 
