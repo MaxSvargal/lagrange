@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: draft
+metric: decided_answers_waiting_behind_a_new_start_per_day lower
+level: process
+depends_on: [hand-an-answer-back-to-the-watch, size-the-loop-database-by-its-run-units]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+priority: 1
