@@ -9,10 +9,10 @@ print, is not a lane: today's behaviour holds, the hook never guesses.
   re-run are skipped; `readonly` and `test_integrity` still run.
 - `background-gate.sh`: on a lane `queue` returns before it writes a want
   file.
-- `pre-commit` (git hook): for `GATEHOUSE_ACTOR=agent` on a lane, run
+- `pre-commit` (git hook): for `GATEHOUSE_ACTOR=agent` or `runner` on a lane, run
   `mix gatehouse.step readonly` and `test_integrity` and exit with the first
-  failure; no `gatehouse.run`, no verdict. `runner` and `orchestrator` keep
-  the full gate.
+  failure; no `gatehouse.run`, no verdict. `runner` does the same (below);
+  `orchestrator` keeps the full gate.
 
 The hand-back is unchanged: `mix precommit` on the head records the verdict
 that `gatehouse.lane.push` and the lander read. The lane protocol skill says
@@ -21,13 +21,33 @@ more commit.
 
 ## Loop runner
 
-The runner commits each task with `GATEHOUSE_ACTOR=runner`, so its task
-commit runs the full gate through `Gatehouse.CommitGate`, and the runner
-reads that verdict as the task's check (`coding-loop` task records). The
-same rule could apply, but the check is also how the loop decides to go to
-the next task or ask the agent for a fix, so it needs its own change:
-a loop run would have to run `mix precommit` at the end of its last turn.
-Not done here.
+The owner widened the order on 2026-12-07 (translated from Russian):
+"everything is done for loops by default". The loop runner is the main
+target.
+
+Today the runner checks after every turn with `Lagrange.Loop.Gate.check/4`
+and commits the task with `GATEHOUSE_ACTOR=runner`, so the `pre-commit` hook
+runs `Gatehouse.CommitGate` and reuses or earns the full precommit verdict
+on the tree. The finish gate (`finish_change` in `Lagrange.Loop.Runner`)
+already runs the full gate once more at the end, repairs up to `repairs`
+and `finish_repairs`, then parks.
+
+New rule:
+
+- A task commit by the runner on a lane branch runs only the guards
+  (`readonly`, `test_integrity`, protected paths, the contract guard) and
+  records no verdict, as `testing/FR-2064` states for an agent.
+- What the runner uses as a task's check now that the per-task verdict is
+  gone: the task's own Verify tests, run on the task commit, plus the guards.
+  A red Verify goes back to the coder as today's repair prompt does.
+- At the end of the run, or of a batch of `batch_tasks` tasks, the runner
+  runs one full precommit on the head through the existing finish gate. All
+  its findings go to the coder in one fix turn; the gate reruns until it is
+  green or the `repairs`, `finish_repairs` and park limits stop it.
+- Landing keeps its recorded green verdict on the head as the single gate.
+
+The loop tasks come first, the lane tasks after: the loop side removes more
+runs per run and owns the shared `pre-commit` change.
 
 ## Forward review
 

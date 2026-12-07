@@ -24,9 +24,9 @@ On a lane branch, a branch other than the base `mix gatehouse.base --ref` prints
 - **WHEN** the session commits
 - **THEN** the hook refuses it naming the red commit
 
-### Requirement: `testing/FR-2064` - a subagent's lane commit runs only the guards
+### Requirement: `testing/FR-2064` - an agent's or the runner's lane commit runs only the guards
 
-With `GATEHOUSE_ACTOR=agent` on a lane branch, the `pre-commit` hook SHALL run the `readonly` and `test_integrity` steps on the commit and no other step, SHALL record no verdict, and SHALL make the commit when both pass. With `GATEHOUSE_ACTOR` `runner` or `orchestrator`, or on the base branch, `testing/FR-1344` holds unchanged.
+With `GATEHOUSE_ACTOR=agent` or `runner` on a lane branch, the `pre-commit` hook SHALL run the `readonly` and `test_integrity` steps on the commit and no other step, SHALL record no verdict, and SHALL make the commit when both pass. With `GATEHOUSE_ACTOR=orchestrator`, or on the base branch, `testing/FR-1344` holds unchanged.
 
 #### Scenario: a subagent's lane commit runs two guards {#testing/FR-2064/S1}
 - **GIVEN** a fixture checkout with the gatehouse hooks on branch `lane/x`, base `main`
@@ -38,9 +38,9 @@ With `GATEHOUSE_ACTOR=agent` on a lane branch, the `pre-commit` hook SHALL run t
 - **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=agent`
 - **THEN** no commit is made and the output names the step
 
-#### Scenario: the runner's commit is still the gate {#testing/FR-2064/S3}
+#### Scenario: the orchestrator's commit is still the gate {#testing/FR-2064/S3}
 - **GIVEN** the checkout of S1
-- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=runner`
+- **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=orchestrator`
 - **THEN** `gatehouse.run precommit --tree` runs
 
 ### Requirement: `testing/FR-2065` - a lane ends with one green precommit
