@@ -125,9 +125,9 @@
 #   argument sets the class; a ref name, `hotfix/NAME` among them, sets none.
 #   The landing mark is `--class land`: a caller's landing check, a hotfix's or a train's, passes it on every gate it
 #   sends. A run of class main or land is a landing: it may take the last LANE_GATE_LAND_SEATS (0) free seats, which a
-#   lane run may not; an attached one refused for seats waits for the next free seat while every lane claim is refused
-#   with "a landing check waits for the next free seat and goes first"; a light one runs below its idle floor while a
-#   lane run holds another seat; none yields to an aged heavy run; and its heavy run carries GATEHOUSE_HEAVY_CLASS, so it
+#   lane run may not; an attached one refused for seats (with --wait, also for the host) waits while every lane claim
+#   is refused with "a landing check waits for the next free seat and goes first"; a light one runs below its idle
+#   floor while a lane run holds another seat; none yields to an aged heavy run; and its heavy run carries GATEHOUSE_HEAVY_CLASS, so it
 #   heads `mix gatehouse.heavy`'s queue and takes a free heavy seat over the load ceiling.
 #   A prepush, `step:gatehouse.lanes` or a mix gate for a prepush or the full suite sent by an agent exits 77, starting
 #   nothing, without a grant: `--grant=HOLDER` (loop-train, loop-verdict, orchestrator or person) or, for the mix gate,
@@ -165,8 +165,10 @@
 #   LANE_GATE_MEM_RESERVE_MB (4096). K is the largest peak_mb of the last five rows of REPO and GATE in
 #   LANE_GATE_LOGS/runs.tsv, else LANE_GATE_PEAK_MB_LIGHT (6144) for a light gate, LANE_GATE_PEAK_MB_HEAVY (8192) for a
 #   heavy one; G sums over the admitted runs of the account's repositories their peak less their unit's MemoryCurrent,
-#   each admitted/PID holding "GATE COST PID PEAK UNIT". A claim with --wait is not refused for either, as for the
-#   ceiling. With LAGRANGE_LANE_GATE_LOADAVG set, a file whose variable is unset is not read.
+#   each admitted/PID holding "GATE COST PID PEAK UNIT". A heavy claim with --wait is not refused for either, as for the
+#   ceiling; an attached landing with --wait refused for the host waits as for seats, saying "place P, this landing
+#   check waits for the host", and exits 75 with "waited S s for the host" after LANE_GATE_LOAD_WAIT_S
+#   (coding-loop/FR-2229). With LAGRANGE_LANE_GATE_LOADAVG set, a file whose variable is unset is not read.
 #
 #   On a host with the filler's settings (lagrange-filler, deployment/FR-1589), a claim refused for a host reason, a line
 #   ending "the host is busy", first writes the time to LANE_GATE_LOGS/filler.waited, stops the unit filler.unit names
@@ -1982,13 +1984,25 @@ elif [ -n "$why" ] && [ -n "$main_prove" ]; then
     why="$(refusal "$gate")"
     pause_filler "$why" || true
   done
-elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] && seat_short "$why"; then
-  # An attached landing refused for seats waits for the next free seat; lane claims yield to its mark.
+elif [ -n "$why" ] && [ "$class" != lane ] && [ -z "$detached" ] &&
+  { seat_short "$why" || { [ -n "$load_wait" ] && [ "${why%; the host is busy}" != "$why" ]; }; }; then
+  # An attached landing refused for seats, or with --wait for the host (coding-loop/FR-2229), waits; lane claims yield
+  # to its mark. A host wait ends after LANE_GATE_LOAD_WAIT_S.
   mkdir -p "$land_wait"
   : > "$land_wait/$$"
   landing=1
-  printf 'lagrange-lane-gate: %s; this landing check waits for the next free seat\n' "$why" >&2
+  if seat_short "$why"; then
+    printf 'lagrange-lane-gate: %s; this landing check waits for the next free seat\n' "$why" >&2
+  else
+    printf 'lagrange-lane-gate: %s; place %s, this landing check waits for the host\n' "$why" \
+      "$(find "$land_wait" -type f | wc -l | tr -d '[:space:]')" >&2
+  fi
+  land_from="$(date +%s)"
   while [ -n "$why" ]; do
+    if ! seat_short "$why" && [ "$(($(date +%s) - land_from))" -ge "$load_wait_s" ]; then
+      printf 'lagrange-lane-gate: waited %s s for the host; %s\n' "$load_wait_s" "$why" >&2
+      exit "$busy"
+    fi
     release_claim
     sleep "$poll"
     client_here || exit 129
