@@ -245,12 +245,10 @@ defmodule Lagrange.Storage.Backend.Service do
     end
   end
 
-  defp answer(socket, tenants_root, ref, {:run, _root, _argv, opts} = request) do
-    on_output =
-      if Keyword.get(opts, :stream, false),
-        do: fn chunk -> send_frame(socket, {ref, {:output, chunk}}) end
-
-    send_frame(socket, {ref, handle(tenants_root, request, on_output)})
+  defp answer(socket, tenants_root, ref, {:run, root, argv, opts} = request) do
+    if Keyword.get(opts, :stdin, false),
+      do: running(socket, tenants_root, ref, request, root, argv, opts),
+      else: output(socket, tenants_root, ref, request, opts)
   end
 
   defp answer(socket, tenants_root, ref, {:watch, root, :on} = request) do
@@ -267,6 +265,53 @@ defmodule Lagrange.Storage.Backend.Service do
 
   defp answer(socket, tenants_root, ref, request),
     do: send_frame(socket, {ref, handle(tenants_root, request)})
+
+  defp output(socket, tenants_root, ref, request, opts) do
+    on_output =
+      if Keyword.get(opts, :stream, false),
+        do: fn chunk -> send_frame(socket, {ref, {:output, chunk}}) end
+
+    send_frame(socket, {ref, handle(tenants_root, request, on_output)})
+  end
+
+  # A run with a live input (`sandbox/FR-1560`): `{ref, {:stdin, bytes}}`,
+  # `{ref, :stdin_close}` and `{ref, :cancel}` frames reach the child while its
+  # output goes back as `{ref, {:output, chunk}}`; a dropped link kills it.
+  defp running(socket, tenants_root, ref, request, root, argv, opts) do
+    with {:ok, _request} <- confine(Path.expand(tenants_root), request),
+         {:ok, runner} <- Local.start(nil, {:run, root, argv, opts}, self()) do
+      relaying_run(socket, ref, runner)
+    else
+      {:error, _reason} = refused -> send_frame(socket, {ref, refused})
+    end
+  end
+
+  defp relaying_run(socket, ref, runner) do
+    :ok = :inet.setopts(socket, active: :once)
+
+    receive do
+      {:tcp, ^socket, frame} ->
+        case :erlang.binary_to_term(frame, [:safe]) do
+          {^ref, {:stdin, bytes}} -> send(runner, {:write, bytes})
+          {^ref, :stdin_close} -> send(runner, :close)
+          {^ref, :cancel} -> send(runner, :terminate)
+          _other -> :ok
+        end
+
+        relaying_run(socket, ref, runner)
+
+      {:tcp_closed, ^socket} ->
+        Process.exit(self(), :kill)
+
+      {^runner, {:data, chunk}} ->
+        send_frame(socket, {ref, {:output, chunk}})
+        relaying_run(socket, ref, runner)
+
+      {^runner, {:exit_status, status}} ->
+        :ok = :inet.setopts(socket, active: false)
+        send_frame(socket, {ref, {:ok, %{status: status, output: ""}}})
+    end
+  end
 
   # One watched workspace per connection (`sandbox/FR-1563`, design D6): the
   # changes of each interval go out as one frame, until `watch(off)` or the

@@ -332,17 +332,7 @@
       stop: "Lagrange.Engine.Test.stop_started_by"
     ],
     workspace_io: [
-      lib: "packages/*/lib/**/*.ex",
-      allowed: %{
-        "packages/lagrange_model_access/lib/lagrange/model_access/api.ex" => "harness, task 4.1",
-        "packages/lagrange_model_access/lib/lagrange/model_access/cli.ex" => "harness, task 4.1",
-        "packages/lagrange_model_access/lib/lagrange/model_access/cli/input.ex" =>
-          "harness, task 4.1",
-        "packages/lagrange_model_access/lib/lagrange/model_access/cli/launch.ex" =>
-          "harness, task 4.1",
-        "packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex" =>
-          "harness, task 4.1"
-      }
+      lib: "packages/*/lib/**/*.ex"
     ],
     hygiene: [
       rows: LagrangeGen.TestHygiene,

@@ -26,9 +26,12 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   alias Lagrange.ModelAccess.Backend.Availability
   alias Lagrange.ModelAccess.Cli.Codex
   alias Lagrange.ModelAccess.Cli.CodexAuth
+  alias Lagrange.ModelAccess.Cli.Env
+  alias Lagrange.ModelAccess.Cli.Host
   alias Lagrange.ModelAccess.Cli.Input
   alias Lagrange.ModelAccess.Cli.Interruption
   alias Lagrange.ModelAccess.Cli.Provenance
+  alias Lagrange.Storage.Backend, as: Files
 
   require Logger
 
@@ -121,8 +124,15 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     with :ok <- refuse_unavailable(opts),
          :ok <- refuse_unsupported_tools(opts),
          :ok <- ensure_storage(storage_path),
-         :ok <- ensure_confinable(storage_path, workspace_path, opts),
-         {:ok, input} <- Input.create(storage_path) do
+         :ok <- ensure_confinable(storage_path, workspace_path, opts) do
+      if Files.remote?(storage_path),
+        do: launch_at_home(prompt, storage_path, workspace_path, opts),
+        else: launch_here(prompt, storage_path, workspace_path, opts)
+    end
+  end
+
+  defp launch_here(prompt, storage_path, workspace_path, opts) do
+    with {:ok, input} <- Input.create(storage_path) do
       # ⚠️ The FIFO writer opens before the child; `Input.discard/1` releases it
       # on every path, including ones that never launch.
       input = Input.open(input)
@@ -134,6 +144,48 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
       after
         Input.discard(input)
       end
+    end
+  end
+
+  # ⚠️ The child runs at the workspace's home, in the gateway's own
+  # confinement, so nothing here wraps, confines or reaps it
+  # (`sandbox/FR-1560`). The model credential travels in the run's
+  # environment and is never written. A Codex sign-in is a file the platform
+  # copies into the agent home, so it is refused rather than staged remotely.
+  defp launch_at_home(prompt, storage_path, workspace_path, opts) do
+    if Keyword.get(opts, :kind) == :codex_cli do
+      {:error, {:launch_refused, "a codex_cli run at a remote home is not supported"}}
+    else
+      refuse_untiered_test_launch!(opts)
+      {args, env, _home_files} = child(prompt, storage_path, workspace_path, opts)
+      cwd = workspace_path || storage_path
+      home = Lagrange.ModelAccess.Cli.Launch.prepare_agent_home!(storage_path, cwd)
+
+      env =
+        for {name, value} <-
+              Env.invocation_env(env, home: home, bubblewrap?: false, toolchain: nil),
+            value != nil,
+            do: {name, value}
+
+      case Files.start(cwd, [command(opts) | args], env: env, clean_env: true) do
+        {:ok, relay} -> drive_at_home(relay, prompt, storage_path, opts)
+        {:error, reason} -> {:error, {:launch_refused, inspect(reason)}}
+      end
+    end
+  rescue
+    error in [ArgumentError, ErlangError, File.Error] ->
+      {:error, {:launch_refused, Exception.message(error)}}
+  end
+
+  defp drive_at_home(relay, prompt, storage_path, opts) do
+    input = send_prompt(Input.remote(relay), prompt, opts)
+    sink = open_sink(opts, storage_path)
+
+    try do
+      drive(relay, initial_state(opts, sink, input))
+    after
+      close_sink(sink)
+      Lagrange.ModelAccess.Cli.Launch.terminate(relay)
     end
   end
 
@@ -169,8 +221,7 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
     with {:ok, port_opts} <- port_options(storage_path, workspace_path, input.path, prompt, opts) do
       refuse_untiered_test_launch!(opts)
 
-      port =
-        Port.open({:spawn_executable, Lagrange.ModelAccess.Cli.Launch.wrapper_path()}, port_opts)
+      port = Host.open(port_opts)
 
       input = send_prompt(input, prompt, opts)
 
@@ -214,13 +265,17 @@ defmodule Lagrange.ModelAccess.Cli.Stream do
   end
 
   defp ensure_storage(storage_path) do
-    File.mkdir_p!(storage_path)
-    :ok
-  rescue
-    error in File.Error -> {:error, {:storage_unavailable, Exception.message(error)}}
+    case Files.mkdir_p(storage_path) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:storage_unavailable, inspect(reason)}}
+    end
   end
 
   defp ensure_confinable(storage_path, workspace_path, opts) do
+    if Files.remote?(storage_path), do: :ok, else: confinable(storage_path, workspace_path, opts)
+  end
+
+  defp confinable(storage_path, workspace_path, opts) do
     case ExSandbox.Hardening.Confinement.confine(
            {command(opts), []},
            Lagrange.ModelAccess.Cli.Launch.confinement_opts(
