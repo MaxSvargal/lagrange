@@ -74,27 +74,47 @@ defmodule Gatehouse.Ceilings do
   person commit and that the working tree leaves as committed, the shape
   the readonly gate lets through (`verification/FR-9121`). A person commit
   carries `Approved-By: person` and a `Person:` whose email authored it and
-  the base's `persons:` lists, the rule a raise commit meets.
+  the base's `persons:` lists, the rule a raise commit meets, and it counts
+  for a path only under its own rule (`verification/FR-9139`).
   """
   @spec by_person(Path.t(), String.t(), [String.t()]) :: [String.t()]
   def by_person(_root, _base, []), do: []
 
   def by_person(root, base, rels) do
     persons = persons(root, base)
-    shas = for c <- walk(root, base), person?(c, persons), into: MapSet.new(), do: c.sha
+    commits = for c <- walk(root, base), person?(c, persons), into: %{}, do: {c.sha, c}
 
     with {:ok, fork} <- Base.fork(root, base),
-         do: Enum.filter(rels, &only_by?(root, fork, &1, shas)),
+         do: Enum.filter(rels, &only_by?(root, fork, &1, commits)),
          else: (_ -> [])
   end
 
-  defp only_by?(root, fork, rel, shas) do
+  defp only_by?(root, fork, rel, commits) do
     with {:ok, ""} <- git(root, ["status", "--porcelain", "--", rel]),
          {:ok, log} <- git(root, ["log", "--format=%H", "#{fork}..HEAD", "--", rel]) do
-      commits = String.split(log, "\n", trim: true)
-      commits != [] and Enum.all?(commits, &MapSet.member?(shas, &1))
+      shas = String.split(log, "\n", trim: true)
+      shas != [] and Enum.all?(shas, &opens?(root, Map.get(commits, &1), rel))
     else
       _ -> false
+    end
+  end
+
+  defp opens?(_root, nil, _rel), do: false
+
+  defp opens?(root, %{trailers: trailers}, rel) do
+    case {trailer(trailers, "Approval-Rule"), trailer(trailers, "Ceiling-Raise")} do
+      {"instruction", _raise} ->
+        globs = String.split(trailer(trailers, "Covers") || "", ",", trim: true)
+        Gatehouse.Glob.match?(Enum.map(globs, &String.trim/1), rel)
+
+      {"by-name", _raise} ->
+        rel =~ ~r{^openspec/changes/[^/]+/}
+
+      {nil, raise} when is_binary(raise) ->
+        rel == path(root, raise |> String.split() |> List.first(""))
+
+      _other ->
+        false
     end
   end
 

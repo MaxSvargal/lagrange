@@ -11,7 +11,8 @@ defmodule Gatehouse.ReadonlyPersonTest do
 
   @person "P <p@example.com>"
   @agent "agent <agent@bot>"
-  @approved "Approved-By: person\nApproval-Rule: by-name\nPerson: P <p@example.com>\n"
+  @approved "Approved-By: person\nApproval-Rule: instruction\nPerson: P <p@example.com>\n" <>
+              "Instruction: archive ok\nCovers: openspec/specs/**\n"
 
   setup %{tmp_dir: dir} do
     repo!(dir, %{

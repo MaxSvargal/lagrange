@@ -13,7 +13,10 @@
 
 ## 3. One rule per person commit
 
-- [ ] 3.1 Write `verification/FR-9139/S1` and `S2` first in `packages/gatehouse/test/gatehouse/readonly_person_rule_test.exs`. Then replace `person?/2` in `Ceilings.by_person/3` with the per-rule check of design D3. Verify that file, `readonly_approval_commit_test.exs` and the ceiling tests pass. {tokens: 20000}
+- [x] 3.1 Write `verification/FR-9139/S1` and `S2` first in `packages/gatehouse/test/gatehouse/readonly_person_rule_test.exs`. Then replace `person?/2` in `Ceilings.by_person/3` with the per-rule check of design D3. Verify that file, `readonly_approval_commit_test.exs` and the ceiling tests pass. {tokens: 20000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/ceilings.ex -- opens?/3 let an instruction open every path, whatever its `Covers:`
+  Caught-by: packages/gatehouse/test/gatehouse/readonly_person_rule_test.exs -- "verification/FR-9139/S1 an instruction does not open what it does not cover"
+  Under D3 a by-name commit no longer opens `openspec/specs/**`. The draft `verification/FR-9121` fixtures in `readonly_person_test.exs` now carry an instruction rule whose `Covers:` names `openspec/specs/**`. Its S1 text, which names no rule, waits on its own draft change.
 
 ## 4. The commit-msg rule
 
