@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 level: process
 depends_on: [route-heavy-runs-to-the-seat-that-finishes-first, build-and-test-only-on-the-check-host]
 blast_radius: coupled

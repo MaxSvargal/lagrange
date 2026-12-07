@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 metric: loop_checkout_prepare_wall_median_s lower
 level: process
 depends_on: []
