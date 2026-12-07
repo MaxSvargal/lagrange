@@ -24,6 +24,7 @@ defmodule Lagrange.Hosting.Telemetry do
   | `[:lagrange, :hosting, :boot_recovery, :batch]` | boot recovery queues a batch of owed starts (`deployment/FR-344`) | `Lagrange.Hosting.BootRecovery` | `index`, `of`, `environments` |
   | `[:lagrange, :hosting, :wake, :sandbox_running]` | a cold start's sandbox runs (`sandbox/FR-333`) | `Lagrange.Hosting.Wakes` | `duration_ms`; `environment_id`, `cause`, `waited` |
   | `[:lagrange, :hosting, :wake, :ready]` | a woken sandbox's application first answers (`sandbox/FR-333`) | `Lagrange.Hosting.Wakes` | `duration_ms`; `environment_id`, `cause`, `waited` |
+  | `[:lagrange, :hosting, :rewind, :stop]` | a store's tables are put back to a snapshot (`hosting/FR-1957`) | `Lagrange.Hosting.StoreSnapshots` | `duration`, `changes`; `snapshot_id`, `store`, `counts` |
   """
   @moduledoc tier: :public
 
@@ -45,7 +46,8 @@ defmodule Lagrange.Hosting.Telemetry do
       [:lagrange, :hosting, :start_gate, :floor_passed],
       [:lagrange, :hosting, :boot_recovery, :batch],
       [:lagrange, :hosting, :wake, :sandbox_running],
-      [:lagrange, :hosting, :wake, :ready]
+      [:lagrange, :hosting, :wake, :ready],
+      [:lagrange, :hosting, :rewind, :stop]
     ] ++ preview_events()
   end
 

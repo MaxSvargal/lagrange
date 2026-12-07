@@ -301,6 +301,55 @@ defmodule Lagrange.Hosting.DataStore do
           :ok | {:error, term()}
   defdelegate restore(store, path, expected), to: Dump
 
+  @doc "Whether the dump at `path` still has the size and SHA-256 its capture recorded."
+  @spec verify(String.t(), %{size_bytes: integer(), sha256: String.t()}) :: :ok | {:error, term()}
+  defdelegate verify(path, expected), to: Dump
+
+  @doc """
+  The scratch database a rewind of `database` to snapshot `snapshot_id`
+  restores into (`hosting/FR-1957`), on the same server.
+  """
+  @spec scratch_name(String.t(), String.t()) :: String.t()
+  def scratch_name(database, snapshot_id),
+    do: "#{database}_rewind_#{snapshot_id |> String.replace("-", "") |> String.slice(0, 8)}"
+
+  @doc """
+  Creates the scratch database `name` that only `role` connects to, scoped
+  and with the extensions of a sandbox database.
+  """
+  @spec create_scratch(String.t(), String.t()) :: :ok | {:error, term()}
+  def create_scratch(name, role) do
+    with :ok <- validate_scratch(name),
+         :ok <- validate_identifier(role),
+         :ok <-
+           Connection.with_connection(:maintenance, fn conn ->
+             with :ok <- create_database(conn, name), do: grant_connect(conn, name, role)
+           end),
+         {:ok, _missing} <- Connection.with_connection({:database, name}, &scope_schema(&1, role)) do
+      :ok
+    end
+  end
+
+  @doc "Drops the scratch database `name`; one already gone is `:ok`."
+  @spec drop_scratch(String.t()) :: :ok | {:error, term()}
+  def drop_scratch(name) do
+    with :ok <- validate_scratch(name) do
+      Connection.with_connection(:maintenance, fn conn ->
+        _ = terminate_connections(conn, name)
+        run(conn, ~s(DROP DATABASE IF EXISTS "#{name}"))
+      end)
+    end
+  end
+
+  defp validate_scratch(name) do
+    if Regex.match?(~r/^sandbox_[0-9a-f_]{8,60}_rewind_[0-9a-f]{8}$/, name) and
+         byte_size(name) <= 63 do
+      :ok
+    else
+      {:error, {:invalid_identifier, "#{inspect(name)} is not a rewind scratch database name"}}
+    end
+  end
+
   @doc """
   Revokes `CONNECT` on the platform database from `PUBLIC`, on a connection
   the CALLER chooses.
@@ -422,11 +471,11 @@ defmodule Lagrange.Hosting.DataStore do
     end
   end
 
-  defp grant_connect(conn, name) do
+  defp grant_connect(conn, name, role \\ nil) do
     # ⚠️ The revoke matters more than the grant: PostgreSQL grants CONNECT on a new
     # database to PUBLIC, so without it every sandbox role connects to every database.
     with :ok <- run(conn, ~s(REVOKE ALL ON DATABASE "#{name}" FROM PUBLIC)),
-         :ok <- run(conn, ~s(GRANT CONNECT ON DATABASE "#{name}" TO "#{name}")) do
+         :ok <- run(conn, ~s(GRANT CONNECT ON DATABASE "#{name}" TO "#{role || name}")) do
       :ok
     end
   end

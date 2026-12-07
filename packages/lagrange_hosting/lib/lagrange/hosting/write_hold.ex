@@ -9,9 +9,11 @@ defmodule Lagrange.Hosting.WriteHold do
     data_layer: AshPostgres.DataLayer,
     fragments: [Lagrange.Resource.PlatformRepo],
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [Lagrange.Resource]
+    extensions: [Lagrange.Resource.OperatorAccess, Lagrange.Resource]
 
   require Ash.Query
+
+  alias Lagrange.Hosting.Actor
 
   @default_ttl_seconds 600
   @cache_ms 1_000
@@ -31,7 +33,8 @@ defmodule Lagrange.Hosting.WriteHold do
 
     reason(
       "platform-only hosting bookkeeping: no tenant column, every action " <>
-        "forbidden to every actor, reached only with authorize?: false"
+        "forbidden to every tenant actor -- reached only by the platform actor " <>
+        "and operators through OperatorAccess"
     )
   end
 
@@ -56,13 +59,19 @@ defmodule Lagrange.Hosting.WriteHold do
   end
 
   actions do
-    defaults([:read])
+    read :read do
+      primary?(true)
+      description("The holds, current or expired.")
+      pagination(keyset?: true, required?: false)
+    end
 
     create :hold do
+      description("Holds an environment's writes until `expires_at`.")
       accept([:environment_ref, :held_by, :reason, :expires_at])
     end
 
     destroy :release do
+      description("Releases an environment's hold.")
       require_atomic?(false)
     end
   end
@@ -83,7 +92,7 @@ defmodule Lagrange.Hosting.WriteHold do
       expires_at: DateTime.add(DateTime.utc_now(), ttl, :second)
     }
 
-    case Ash.create(__MODULE__, params, action: :hold, authorize?: false) do
+    case Ash.create(__MODULE__, params, action: :hold, actor: Actor.platform()) do
       {:ok, row} ->
         forget(environment_ref)
         {:ok, row}
@@ -121,7 +130,7 @@ defmodule Lagrange.Hosting.WriteHold do
 
     query(environment_ref)
     |> Ash.Query.filter(expires_at > ^now)
-    |> Ash.read_one!(authorize?: false)
+    |> Ash.read_one!(actor: Actor.platform())
   end
 
   defp clear_expired(environment_ref) do
@@ -135,7 +144,11 @@ defmodule Lagrange.Hosting.WriteHold do
 
   defp destroy_all(query) do
     %Ash.BulkResult{status: :success} =
-      Ash.bulk_destroy(query, :release, %{}, authorize?: false, strategy: [:stream])
+      Ash.bulk_destroy(query, :release, %{},
+        actor: Actor.platform(),
+        strategy: [:stream],
+        return_errors?: true
+      )
 
     :ok
   end

@@ -32,6 +32,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
 
   alias Lagrange.Hosting.Credentials
   alias Lagrange.Hosting.DataStore
+  alias Lagrange.Hosting.DataStore.Rewind
   alias Lagrange.Hosting.StoreSnapshot
 
   @typedoc "What `capture/2` is taking a snapshot of, and why."
@@ -164,6 +165,79 @@ defmodule Lagrange.Hosting.StoreSnapshots do
 
       {:ok, %{restored: row, previous: previous}}
     end
+  end
+
+  @typedoc "A row of a rewound table changed since the snapshot."
+  @type change :: %{
+          table: String.t(),
+          op: :insert | :update | :delete,
+          key: map(),
+          before: map() | nil,
+          after: map() | nil
+        }
+
+  @doc """
+  Puts the `tables:` of a store back to snapshot `snapshot_id` and leaves
+  every other table as it is (`hosting/FR-1957`). `opts`: `tables:`,
+  `credential:` and `hold:`, the environment whose writes the caller holds.
+
+  Refused with `{:error, :not_held}` unless `hold:` is held, and with
+  `{:error, :in_transaction}` inside a transaction of the platform repo
+  (`hosting/FR-1959`). Each change has `before` as the snapshot holds the
+  row and `after` as the live store held it.
+  """
+  @spec rewind(String.t(), keyword()) ::
+          {:ok, %{changes: [change()], previous: Ash.Resource.record()}} | {:error, term()}
+  def rewind(snapshot_id, opts) do
+    started = System.monotonic_time()
+    tables = Keyword.fetch!(opts, :tables)
+    credential = Keyword.fetch!(opts, :credential)
+
+    with :ok <- held(Keyword.fetch!(opts, :hold)),
+         :ok <- outside_transaction(),
+         {:ok, row} <- lookup(snapshot_id),
+         :ok <- restorable(row),
+         :ok <- DataStore.verify(StoreSnapshot.file(row), expected(row)),
+         {:ok, keys} <- Rewind.primary_keys(store(credential), tables),
+         {:ok, previous} <-
+           capture(%{
+             environment_ref: row.environment_ref,
+             sandbox_ref: row.sandbox_ref,
+             credential: credential,
+             reason: :pre_restore
+           }),
+         {:ok, changes} <-
+           Rewind.run(store(credential), StoreSnapshot.file(row), expected(row), row.id, keys) do
+      report(row, credential, changes, previous, started)
+      {:ok, %{changes: changes, previous: previous}}
+    end
+  end
+
+  defp held(environment_ref) do
+    if Lagrange.Hosting.WriteHold.held?(environment_ref), do: :ok, else: {:error, :not_held}
+  end
+
+  defp outside_transaction do
+    if Lagrange.Resource.repo().in_transaction?(), do: {:error, :in_transaction}, else: :ok
+  end
+
+  defp expected(row), do: %{size_bytes: row.size_bytes, sha256: row.sha256}
+
+  defp report(row, credential, changes, previous, started) do
+    counts = Enum.frequencies_by(changes, &{&1.table, &1.op})
+
+    :telemetry.execute(
+      [:lagrange, :hosting, :rewind, :stop],
+      %{duration: System.monotonic_time() - started, changes: length(changes)},
+      %{snapshot_id: row.id, store: credential.database, counts: counts}
+    )
+
+    summary = Enum.map_join(counts, ", ", fn {{table, op}, n} -> "#{table} #{op} #{n}" end)
+
+    Logger.warning(
+      "store #{credential.database} rewound to snapshot #{row.id} (#{summary}); " <>
+        "its state before the rewind is snapshot #{previous.id}"
+    )
   end
 
   # `:credential` serves a store with no sandbox row: one provisioned by hand, or a test's.

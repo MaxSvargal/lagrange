@@ -74,7 +74,7 @@ defmodule Lagrange.Hosting.DataStore.Dump do
     script = path <> ".restore.sql"
     list = path <> ".restore.list"
 
-    with :ok <- matches(path, expected),
+    with :ok <- verify(path, expected),
          {:ok, tools} <- tools_for(store),
          :ok <- tenant_entries(tools, path, list),
          {_, 0} <-
@@ -202,7 +202,9 @@ defmodule Lagrange.Hosting.DataStore.Dump do
     {host, own[:dump_port] || Keyword.fetch!(sandbox, :port)}
   end
 
-  defp matches(path, expected) do
+  @doc "`:ok` when the file at `path` has the size and SHA-256 `expected` recorded."
+  @spec verify(String.t(), %{size_bytes: integer(), sha256: String.t()}) :: :ok | {:error, term()}
+  def verify(path, expected) do
     case File.stat(path) do
       {:ok, %File.Stat{size: size}} when size != expected.size_bytes ->
         {:error,

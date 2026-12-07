@@ -117,10 +117,12 @@ fun Lagrange.Hosting.DataStore.close/1
 fun Lagrange.Hosting.DataStore.connect_as/3
 fun Lagrange.Hosting.DataStore.create/1
 fun Lagrange.Hosting.DataStore.create/2
+fun Lagrange.Hosting.DataStore.create_scratch/2
 fun Lagrange.Hosting.DataStore.destroy/1
 fun Lagrange.Hosting.DataStore.destroy/2
 fun Lagrange.Hosting.DataStore.drop_by_identifier/1
 fun Lagrange.Hosting.DataStore.drop_by_identifier/2
+fun Lagrange.Hosting.DataStore.drop_scratch/1
 fun Lagrange.Hosting.DataStore.extensions/0
 fun Lagrange.Hosting.DataStore.harden_platform_database/1
 fun Lagrange.Hosting.DataStore.identifier/1
@@ -132,6 +134,8 @@ fun Lagrange.Hosting.DataStore.platform_database_hardened?/1
 fun Lagrange.Hosting.DataStore.query/2
 fun Lagrange.Hosting.DataStore.restore/3
 fun Lagrange.Hosting.DataStore.rotate/1
+fun Lagrange.Hosting.DataStore.scratch_name/2
+fun Lagrange.Hosting.DataStore.verify/2
 fun Lagrange.Hosting.Declaration.drop/2
 fun Lagrange.Hosting.Declaration.drop/3
 fun Lagrange.Hosting.Declaration.file_name/0
@@ -456,6 +460,7 @@ fun Lagrange.Hosting.StoreSnapshots.list/1
 fun Lagrange.Hosting.StoreSnapshots.reap/0
 fun Lagrange.Hosting.StoreSnapshots.restore/1
 fun Lagrange.Hosting.StoreSnapshots.restore/2
+fun Lagrange.Hosting.StoreSnapshots.rewind/2
 fun Lagrange.Hosting.StripeConnect.account/1
 fun Lagrange.Hosting.StripeConnect.authorize_url/2
 fun Lagrange.Hosting.StripeConnect.configured?/0
@@ -517,6 +522,10 @@ fun Lagrange.Hosting.Workers.RestartSandbox.restart/1
 fun Lagrange.Hosting.Workers.SampleGateways.sample/1
 fun Lagrange.Hosting.Workers.StartApplication.request/2
 fun Lagrange.Hosting.Workers.StartApplication.request/3
+fun Lagrange.Hosting.WriteHold.held?/1
+fun Lagrange.Hosting.WriteHold.hold/1
+fun Lagrange.Hosting.WriteHold.hold/2
+fun Lagrange.Hosting.WriteHold.release/1
 fun Lagrange.Hosting.allowlist_refusal_message/1
 fun Lagrange.Hosting.announce_deployment/4
 fun Lagrange.Hosting.attach!/2
@@ -715,3 +724,4 @@ module Lagrange.Hosting.Workers.RestartApplication
 module Lagrange.Hosting.Workers.RestartSandbox
 module Lagrange.Hosting.Workers.SampleGateways
 module Lagrange.Hosting.Workers.StartApplication
+module Lagrange.Hosting.WriteHold
