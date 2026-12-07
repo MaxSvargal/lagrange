@@ -32,6 +32,14 @@ payment fetched paid afterwards takes the holds again, or the order stays
 released and a refund is started once (`OrderCore.payment_fetched/4`).
 The states are one table, `OrderCore.State`.
 
+## Payment modes
+
+`place/3` takes `pay: :full` (the default), `{:deposit, {:percent, 30}}`,
+`{:deposit, {:amount, 500}}` or `:on_receipt`. A deposit is never above
+the total; a deposit-paid order records the rest as received when
+`OrderCore.fulfil/2` runs. An order paid on receipt is `confirmed` at once
+and holds its lines until it is fulfilled or cancelled.
+
 ## Promo codes
 
 ```elixir

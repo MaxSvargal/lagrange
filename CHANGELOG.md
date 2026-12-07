@@ -12,3 +12,6 @@
   names, total and per-buyer limits, one code per order. A use is held at
   placement, counted at payment and given back on release; a code that
   does not apply leaves the order at full price with its reason.
+- Payment modes: in full, by a deposit (a fixed amount or a percentage,
+  never above the total) with the rest recorded at `fulfil/2`, or on
+  receipt, which confirms the order with its lines held.

@@ -15,7 +15,8 @@ defmodule OrderCore do
   every line in one transaction or nothing. Options: `:id`, `:buyer`,
   `:now`, `:hold_minutes` (30), `:delivery`, `:promo` (a code; one that
   does not apply leaves the order at full price with `{:promo, code,
-  reason}` in its `notes`).
+  reason}` in its `notes`), `:pay` (`:full`, `{:deposit, {:percent, p}}`,
+  `{:deposit, {:amount, a}}` or `:on_receipt`; `billing/FR-1964`).
   """
   @spec place(Store.t(), [map()], keyword()) ::
           {:ok, Order.t()} | {:error, {:sold_out | :taken | :unavailable, String.t()}}
@@ -24,12 +25,17 @@ defmodule OrderCore do
     id = Keyword.get_lazy(opts, :id, &new_id/0)
 
     with {:ok, lines} <- price(requests, store) do
-      {:ok, state} = State.next(nil, :place)
+      {:ok, placed} = State.next(nil, :place)
+      pay = Keyword.get(opts, :pay, :full)
+
+      {:ok, state} =
+        if pay == :on_receipt, do: State.next(placed, :on_receipt), else: {:ok, placed}
 
       Store.transaction(store, fn tx ->
         with :ok <- hold(lines, id, tx) do
           {promo, notes} = promo(tx, opts[:promo], id, opts[:buyer], lines, now)
           totals = Price.total(lines, promo: promo, delivery: opts[:delivery])
+          {mode, due} = mode(pay, totals.total)
 
           order = %Order{
             id: id,
@@ -37,11 +43,15 @@ defmodule OrderCore do
             buyer: opts[:buyer],
             lines: lines,
             totals: totals,
-            due: totals.total,
+            mode: mode,
+            due: due,
             promo: promo && promo.code,
             notes: notes,
             placed_at: now,
-            hold_until: DateTime.add(now, Keyword.get(opts, :hold_minutes, @hold_minutes) * 60)
+            hold_until:
+              if(mode != :on_receipt,
+                do: DateTime.add(now, Keyword.get(opts, :hold_minutes, @hold_minutes) * 60)
+              )
           }
 
           :ok = Store.put(tx, {:order, id}, order)
@@ -49,6 +59,14 @@ defmodule OrderCore do
         end
       end)
     end
+  end
+
+  defp mode(:full, total), do: {:full, total}
+  defp mode(:on_receipt, _total), do: {:on_receipt, 0}
+
+  defp mode({:deposit, deposit}, total) do
+    amount = Price.deposit(total, deposit)
+    {{:deposit, amount}, amount}
   end
 
   defp promo(_tx, nil, _id, _buyer, _lines, _now), do: {nil, []}
@@ -173,7 +191,7 @@ defmodule OrderCore do
   defp count_promo(tx, order), do: Promo.count(tx, order.promo, order.id)
 
   defp paid_state(%Order{mode: :full}), do: :paid
-  defp paid_state(%Order{mode: {:deposit, _}}), do: :deposit_paid
+  defp paid_state(%Order{mode: {:deposit, _amount}}), do: :deposit_paid
 
   defp settles?(order, %{status: status, amount: amount, currency: currency}) do
     status == :succeeded and amount == order.due and
@@ -205,6 +223,29 @@ defmodule OrderCore do
         DateTime.compare(until, now) != :gt,
         {:ok, %Order{state: :released} = order} <- [transition(store, id, :timeout, now)],
         do: order
+  end
+
+  @doc """
+  Fulfils a paid, deposit-paid or confirmed order; what was not paid online
+  is recorded as received.
+  """
+  @spec fulfil(Store.t(), String.t()) :: {:ok, Order.t()} | {:error, term()}
+  def fulfil(store, id) do
+    Store.transaction(store, fn tx ->
+      :ok = Store.lock(tx, {:order, id})
+
+      with %Order{} = order <- Store.get(tx, {:order, id}) || {:error, :not_found},
+           {:ok, state} <- State.next(order.state, :fulfil) do
+        if order.mode == :on_receipt do
+          :ok = confirm(order.lines, order.id, tx)
+          :ok = count_promo(tx, order)
+        end
+
+        order = %{order | state: state, received: order.totals.total - order.paid}
+        {:ok, {order, nil}} = save(tx, order)
+        {:ok, order}
+      end
+    end)
   end
 
   @doc "Cancels an order not yet paid, giving back what it holds."

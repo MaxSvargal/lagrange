@@ -38,6 +38,12 @@ defmodule OrderCore.Price do
     }
   end
 
+  @doc "A deposit of `total`: a fixed amount or a percentage, never above the total."
+  @spec deposit(non_neg_integer(), {:percent, non_neg_integer()} | {:amount, non_neg_integer()}) ::
+          non_neg_integer()
+  def deposit(total, {:percent, percent}), do: min(percent(total, percent), total)
+  def deposit(total, {:amount, amount}), do: min(amount, total)
+
   @doc "`amount * percent / 100`, rounded half up."
   @spec percent(non_neg_integer(), non_neg_integer()) :: non_neg_integer()
   def percent(amount, percent), do: div(amount * percent * 2 + 100, 200)
