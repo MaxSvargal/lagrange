@@ -481,9 +481,14 @@ defmodule Lagrange.Loop.Inbox do
     {stale, runs} = superseded(root)
     pick = Keyword.take(opts, [:defined])
 
+    held =
+      for change <- runs |> Enum.map(& &1.change) |> Enum.uniq(),
+          into: %{},
+          do: {change, elem(Tasks.pick(tree, change, pick), 1)}
+
     stale ++
       for run <- runs,
-          {task, reason} <- elem(Tasks.pick(tree, run.change, pick), 1),
+          {task, reason} <- held[run.change],
           task.id == run.task,
           do: withdrawn(root, run, reason)
   end
