@@ -17,6 +17,7 @@ defmodule Lagrange.Hosting.Extension do
 
     [
       Hosting.CredentialProbe.Secrets,
+      Hosting.WriteHold.Cache,
       Routing.Pacing,
       Routing.AuthorizationLedger,
       {Registry, keys: :unique, name: Hosting.StatusWatcher.Registry},

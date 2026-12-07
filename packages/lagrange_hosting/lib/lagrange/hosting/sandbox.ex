@@ -54,6 +54,7 @@ defmodule Lagrange.Hosting do
 
     # No `define` entries: every caller is `Lagrange.Hosting.StoreSnapshots` or the reaper.
     resource(Lagrange.Hosting.StoreSnapshot)
+    resource(Lagrange.Hosting.WriteHold)
 
     # No `define` entries: the deployment worker writes them and the product reads them.
     resource(Lagrange.Hosting.Artifact)

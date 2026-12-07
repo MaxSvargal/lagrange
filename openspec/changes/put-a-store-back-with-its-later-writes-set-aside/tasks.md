@@ -1,6 +1,9 @@
 ## 1. Write hold
 
-- [ ] 1.1 Write `hosting/FR-1958/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/write_hold_test.exs`. Then add the `Lagrange.Hosting.WriteHold` resource, its migration and `hold/2`, `release/1`, `held?/1`, as in design D2. Verify the file passes. {tokens: 20000}
+- [x] 1.1 Write `hosting/FR-1958/S1` and `S2` first in `packages/lagrange_hosting/test/lagrange/hosting/write_hold_test.exs`. Then add the `Lagrange.Hosting.WriteHold` resource, its migration and `hold/2`, `release/1`, `held?/1`, as in design D2. Verify the file passes. {tokens: 20000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/write_hold.ex -- hold/2 stopped clearing an expired row first
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/write_hold_test.exs -- "hosting/FR-1958/S2 a second hold is refused and an expired one is not"
+  The per-node cache is the ETS table `Lagrange.Hosting.WriteHold.Cache`, owned by a process under the hosting extension. Without the table, `held?/1` reads the row each time.
 
 ## 2. Rewind
 
