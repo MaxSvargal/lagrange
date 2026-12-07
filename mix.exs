@@ -9,6 +9,7 @@ defmodule OrderCore.MixProject do
       version: @version,
       elixir: "~> 1.17",
       start_permanent: false,
+      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       description:
         "Orders priced by their sources, held while the buyer pays, with promo codes, deposits, downloads and recurring plans.",
@@ -21,11 +22,16 @@ defmodule OrderCore.MixProject do
     ]
   end
 
-  def application, do: [extra_applications: [:logger]]
+  def application, do: [extra_applications: [:logger, :crypto]]
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_env), do: ["lib"]
 
   defp deps do
     [
       {:payment_providers, path: payment_providers()},
+      {:ecto_sql, "~> 3.12", optional: true},
+      {:postgrex, "~> 0.19", only: :test},
       {:stream_data, "~> 1.1", only: :test},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
