@@ -100,6 +100,8 @@ author is listed at the base.
 
 The refusals of `mix gatehouse.instruct`, the `approved_by_by_hand`
 commit-msg finding, and the narrower `by_person/3`.
+`GATEHOUSE_PERSON_TASK=1` marks a person task's own commit and is
+declared in `Gatehouse.Config`'s knob table.
 
 ### Observability
 

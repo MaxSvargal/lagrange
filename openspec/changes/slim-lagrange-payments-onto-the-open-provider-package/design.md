@@ -40,6 +40,30 @@ The package reads only its own config. `LagrangeTestKit` sets the
 package's application environment for a test and keeps the fake
 provider's movable clock, as the package's D2 describes.
 
+### D5 The platform's scans name the in-tree packages
+
+The first prepush with the three packages in the tree was red. These
+decisions were made on 2026-12-08:
+
+- Sobelow. The recorded-answer 404 in `ProviderCase` sends `text/plain`.
+  Each package has a `.sobelow-skips.tsv` row, with a reason, for the fake
+  checkout page that builds escaped HTML (the same reason
+  `lagrange_payments` gives) and for the `binary_to_term` calls in the
+  Ecto stores of `order_core` and `visitor_sign_in`. Each of those reads
+  a term the store itself wrote.
+- The Stripe-Version pin (`billing/FR-002`) lives in
+  `PaymentProviders.Stripe`. The one-key scan (`billing/FR-012`) exempts
+  `PaymentProviders.Key` because that module is the rule.
+- The auth scan (`SC-005`) names two credential exceptions. One is
+  `OrderCore.Fulfilment.Download`, which signs a paid line's row id. The
+  other is `VisitorSignIn.Session`, a tenant application's sign-in whose
+  session id lives in the package's store.
+- The Google sign-in draws its own nonce. The pinned `assent` 0.3 does
+  not generate one for `nonce: true`.
+- The generated subscription template keeps its DSL calls without
+  parentheses. Only its clock moves to `PaymentProviders.Providers.Fake`.
+- The docs group the package's `:extension` modules under `Extension`.
+
 ## Risks
 
 - A provider fix lands in the package before Lagrange bumps it; the

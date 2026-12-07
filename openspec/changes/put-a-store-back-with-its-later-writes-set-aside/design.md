@@ -96,6 +96,9 @@ The scratch database is created under the store's own role on its own
 server. Nothing crosses tenants. The returned rows go only to the
 caller.
 
+A member cannot hold, read or release a write hold. `test/access.matrix`
+pins those refusals so that the derived examples skip them.
+
 ### Public interface
 
 `StoreSnapshots.rewind/2` and `Lagrange.Hosting.WriteHold`.
