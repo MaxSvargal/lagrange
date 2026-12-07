@@ -56,3 +56,6 @@ Lagrange.Hosting.Template.destroy	member	active	refuse
 Lagrange.Hosting.Template.read	member	active	refuse
 Lagrange.Hosting.Template.register	member	active	refuse
 Lagrange.Hosting.Template.withdraw	member	active	refuse
+Lagrange.Hosting.WriteHold.hold	member	active	refuse
+Lagrange.Hosting.WriteHold.read	member	active	refuse
+Lagrange.Hosting.WriteHold.release	member	active	refuse
