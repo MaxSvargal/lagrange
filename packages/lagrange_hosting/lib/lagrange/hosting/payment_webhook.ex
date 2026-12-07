@@ -71,7 +71,7 @@ defmodule Lagrange.Hosting.PaymentWebhook do
 
   defp secret_key(project_ref) do
     with key when is_binary(key) <- key(project_ref),
-         mode when mode != :not_a_secret_key <- LagrangePayments.Key.mode(key) do
+         mode when mode != :not_a_secret_key <- PaymentProviders.Key.mode(key) do
       key
     else
       _none -> nil
@@ -162,7 +162,7 @@ defmodule Lagrange.Hosting.PaymentWebhook do
          %{id: id} = account,
          key
        ) do
-    if live == (LagrangePayments.Key.mode(key) == :live),
+    if live == (PaymentProviders.Key.mode(key) == :live),
       do: {:ok, connection},
       else: connect(project_ref, account, key)
   end
@@ -175,7 +175,7 @@ defmodule Lagrange.Hosting.PaymentWebhook do
       %{
         account_id: account.id,
         account_name: account.name,
-        livemode: LagrangePayments.Key.mode(key) == :live,
+        livemode: PaymentProviders.Key.mode(key) == :live,
         connected_by: :pasted_key
       },
       authorize?: false
@@ -209,7 +209,7 @@ defmodule Lagrange.Hosting.PaymentWebhook do
            StripeConnect.create_endpoint(
              key,
              url,
-             LagrangePayments.Providers.Stripe.events(),
+             PaymentProviders.Providers.Stripe.events(),
              project_ref
            ),
          {:ok, _secret} <-

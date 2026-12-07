@@ -29,7 +29,7 @@ defmodule Lagrange.Billing.Changes.CastPrices do
 
   defp cast(prices) do
     Enum.reduce_while(prices, {:ok, %{}}, fn {currency, amount}, {:ok, acc} ->
-      code = LagrangePayments.Money.normalize(currency)
+      code = PaymentProviders.Money.normalize(currency)
 
       cond do
         not Regex.match?(~r/\A[A-Z]{3}\z/, code) ->

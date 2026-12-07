@@ -1,13 +1,6 @@
 defmodule LagrangePayments.OrderNumbers do
-  @moduledoc """
-  Where a provider that keys payments by an integer order number takes it: one number per idempotency key, the same one every
-  time, never shared with another key and never handed out again once
-  retired. Numbers lie in `1..2_147_483_647`.
-
-  A product configures its source as
-  `config :lagrange_payments, :order_numbers, Module`.
-  """
-  @moduledoc tier: :extension
+  @moduledoc "Deprecated: `PaymentProviders.OrderNumbers`, kept until 2027-03-01."
+  @moduledoc tier: :public
 
   @doc """
   The key's current number: `:new` when this call took it, or

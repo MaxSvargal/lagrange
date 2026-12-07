@@ -1,313 +1,88 @@
 defmodule LagrangePayments.Providers.Fake do
-  @moduledoc """
-  A provider that takes no money: its
-  payment page is the application's own `/payments/fake/:ref`, where the
-  visitor pays or cancels. Offered only when
-  `config :lagrange_payments, fake: true` and no real provider is configured;
-  unconfigured, it reports no payment, so nothing is paid through it.
-  Payments live in memory for the life of the node.
-
-  A payment started with `save_method: true` saves a payment method when
-  paid, which `charge/3` charges off-session. An
-  idempotency key is remembered for 24 hours of `LagrangePayments.Clock`, as
-  Stripe remembers one. `fail_next/1` and `next_charges/2` make the next
-  charges fail the ways real ones do.
-  """
+  @moduledoc "Deprecated: `PaymentProviders.Providers.Fake`, kept until 2027-03-01."
   @moduledoc tier: :public
 
-  @behaviour LagrangePayments.Provider
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate cancel(arg1), to: PaymentProviders.Providers.Fake
 
-  alias LagrangePayments.Clock
-  alias LagrangePayments.Money
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate charge(arg1, arg2, arg3), to: PaymentProviders.Providers.Fake
 
-  @table __MODULE__
-  @key_seconds 24 * 3600
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate charges(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def id, do: "fake"
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate clock_offset(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def name, do: "Test payment"
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate configured?(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def configured?, do: LagrangePayments.Config.get_env(:fake) in [true, "true"]
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate currencies(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def mode, do: :test
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate fail_next(arg1), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def currencies, do: :any
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate get(arg1), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def refused_status, do: 400
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate hosts(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def secrets, do: []
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate id(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def hosts, do: []
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate mode(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def start(order, return_url, key), do: start(order, return_url, key, [])
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate movable?(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def start(order, return_url, key, opts) do
-    if configured?() do
-      payment =
-        case lookup({:key, key}) do
-          ref when is_binary(ref) ->
-            lookup({:payment, ref})
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate name(), to: PaymentProviders.Providers.Fake
 
-          nil ->
-            ref = "fake_" <> unique()
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate next_charges(arg1, arg2), to: PaymentProviders.Providers.Fake
 
-            payment = %{
-              ref: ref,
-              order_id: to_string(order.id),
-              amount: order.total_cents,
-              currency: Money.normalize(order.currency),
-              status: :pending,
-              return_url: return_url,
-              save_method: Keyword.get(opts, :save_method, false)
-            }
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate notification(arg1, arg2, arg3), to: PaymentProviders.Providers.Fake
 
-            :ets.insert(table(), [{{:payment, ref}, payment}, {{:key, key}, ref}])
-            payment
-        end
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate notifies?(), to: PaymentProviders.Providers.Fake
 
-      {:ok, %{ref: payment.ref, redirect: "/payments/fake/" <> payment.ref}}
-    else
-      {:error, :not_set_up}
-    end
-  end
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate now(), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def notification(_raw_body, _headers, _ip), do: :ignore
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate pay(arg1), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def notifies?, do: false
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate payment(arg1), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def payment(ref) do
-    with true <- configured?(),
-         false <- take_failure(:payment),
-         %{} = payment <- lookup({:payment, ref}) do
-      {:ok,
-       payment
-       |> Map.take([:status, :amount, :currency, :order_id, :method])
-       |> Map.reject(fn {key, value} -> key == :method and is_nil(value) end)}
-    else
-      true -> {:error, :timeout}
-      false -> {:error, :not_set_up}
-      nil -> {:error, :not_found}
-    end
-  end
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate refund(arg1, arg2, arg3), to: PaymentProviders.Providers.Fake
 
-  @impl true
-  def charge(method, %{amount: amount, currency: currency} = charge, key) do
-    cond do
-      not configured?() ->
-        {:error, :not_set_up}
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate refund_status(arg1), to: PaymentProviders.Providers.Fake
 
-      remembered = remembered(key) ->
-        answer(remembered)
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate refused_status(), to: PaymentProviders.Providers.Fake
 
-      lookup({:method, method}) == nil ->
-        {:declined, "unknown payment method"}
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate reset(), to: PaymentProviders.Providers.Fake
 
-      true ->
-        ref = "fake_ch_" <> unique()
-        status = take_outcome()
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate reset_clock(), to: PaymentProviders.Providers.Fake
 
-        payment = %{
-          ref: ref,
-          order_id: Map.get(charge, :reference),
-          amount: amount,
-          currency: Money.normalize(currency),
-          status: payment_status(status),
-          return_url: "/billing",
-          method: method,
-          save_method: false
-        }
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate secrets(), to: PaymentProviders.Providers.Fake
 
-        result =
-          case status do
-            :succeeded -> {:ok, ref}
-            :declined -> {:declined, "card_declined"}
-            :requires_action -> {:requires_action, ref, "/payments/fake/" <> ref}
-          end
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate start(arg1, arg2, arg3), to: PaymentProviders.Providers.Fake
 
-        taken = %{
-          ref: ref,
-          method: method,
-          amount: amount,
-          currency: payment.currency,
-          status: status,
-          key: key,
-          at: Clock.now(),
-          return_url: Map.get(charge, :return_url)
-        }
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate start(arg1, arg2, arg3, arg4), to: PaymentProviders.Providers.Fake
 
-        :ets.insert(table(), [
-          {{:payment, ref}, payment},
-          {{:charge_key, key}, {result, Clock.now()}},
-          {:charges, charges() ++ [taken]}
-        ])
-
-        answer(result)
-    end
-  end
-
-  defp remembered(key) do
-    case lookup({:charge_key, key}) do
-      {result, at} -> if DateTime.diff(Clock.now(), at) < @key_seconds, do: result
-      nil -> nil
-    end
-  end
-
-  defp answer(result), do: if(take_failure(:charge), do: {:error, :timeout}, else: result)
-
-  defp payment_status(:succeeded), do: :succeeded
-  defp payment_status(:declined), do: :canceled
-  defp payment_status(:requires_action), do: :pending
-
-  @doc "Every off-session charge taken, oldest first."
-  @spec charges() :: [map()]
-  def charges, do: lookup(:charges) || []
-
-  @doc """
-  Makes the next `:charge` go through with its answer lost, or the next
-  `:payment` lookup fail, as a timeout does.
-  """
-  @spec fail_next(:charge | :payment) :: :ok
-  def fail_next(what) when what in [:charge, :payment] do
-    :ets.insert(table(), {{:fail, what}, true})
-    :ok
-  end
-
-  @doc "Makes the next `n` charges come back `:declined` or `:requires_action`."
-  @spec next_charges(:declined | :requires_action, pos_integer()) :: :ok
-  def next_charges(outcome, n) when outcome in [:declined, :requires_action] and n > 0 do
-    :ets.insert(table(), {:outcomes, (lookup(:outcomes) || []) ++ List.duplicate(outcome, n)})
-    :ok
-  end
-
-  defp take_failure(what) do
-    case :ets.take(table(), {:fail, what}) do
-      [{_key, true}] -> true
-      [] -> false
-    end
-  end
-
-  defp take_outcome do
-    case lookup(:outcomes) do
-      [outcome | rest] ->
-        :ets.insert(table(), {:outcomes, rest})
-        outcome
-
-      _none ->
-        :succeeded
-    end
-  end
-
-  @doc "Payment `ref` with the page it returns to, while the fake is configured."
-  @spec get(String.t()) :: {:ok, map()} | :error
-  def get(ref) do
-    case configured?() && lookup({:payment, ref}) do
-      %{} = payment -> {:ok, payment}
-      _none -> :error
-    end
-  end
-
-  @doc "Pays payment `ref`, as the visitor does on its page. A canceled payment stays canceled."
-  @spec pay(String.t()) :: {:ok, map()} | :error
-  def pay(ref), do: settle(ref, :succeeded)
-
-  @doc "Cancels payment `ref`. A paid payment stays paid."
-  @spec cancel(String.t()) :: {:ok, map()} | :error
-  def cancel(ref), do: settle(ref, :canceled)
-
-  defp settle(ref, status) do
-    case get(ref) do
-      {:ok, %{status: :pending} = payment} ->
-        payment = %{payment | status: status} |> with_method(status)
-        :ets.insert(table(), [{{:payment, ref}, payment}] ++ method_row(payment))
-        {:ok, payment}
-
-      other ->
-        other
-    end
-  end
-
-  defp with_method(%{save_method: true} = payment, :succeeded),
-    do: Map.put(payment, :method, "fake_pm_" <> unique())
-
-  defp with_method(payment, _status), do: payment
-
-  defp method_row(%{save_method: true, method: method}) when is_binary(method),
-    do: [{{:method, method}, true}]
-
-  defp method_row(_payment), do: []
-
-  @impl true
-  def refund(ref, %{amount: amount}, key) do
-    case {get(ref), lookup({:refund_key, key})} do
-      {_payment, refund} when is_binary(refund) ->
-        {:ok, refund}
-
-      {{:ok, %{status: :succeeded}}, nil} ->
-        refund = "fake_refund_" <> unique()
-        :ets.insert(table(), [{{:refund, refund}, amount}, {{:refund_key, key}, refund}])
-        {:ok, refund}
-
-      {_unpaid, nil} ->
-        {:error, :not_paid}
-    end
-  end
-
-  @impl true
-  def refund_status(refund) do
-    if lookup({:refund, refund}), do: {:ok, :succeeded}, else: {:error, :not_found}
-  end
-
-  @doc "Forgets every payment and refund."
-  @spec reset() :: :ok
-  def reset do
-    :ets.delete_all_objects(table())
-    :ok
-  end
-
-  defp lookup(key) do
-    case :ets.lookup(table(), key) do
-      [{^key, value}] -> value
-      [] -> nil
-    end
-  end
-
-  defp unique, do: Base.encode16(:crypto.strong_rand_bytes(8), case: :lower)
-
-  defp table do
-    if :ets.whereis(@table) == :undefined do
-      parent = self()
-
-      spawn(fn ->
-        try do
-          :ets.new(@table, [:named_table, :public, :set])
-        rescue
-          ArgumentError -> :already_there
-        end
-
-        send(parent, {@table, :ready})
-        Process.sleep(:infinity)
-      end)
-
-      receive do
-        {@table, :ready} -> :ok
-      after
-        1_000 -> :ok
-      end
-    end
-
-    @table
-  end
+  @deprecated "Use PaymentProviders.Providers.Fake; removed after 2027-03-01"
+  defdelegate travel(arg1), to: PaymentProviders.Providers.Fake
 end

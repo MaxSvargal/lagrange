@@ -3,7 +3,7 @@ defmodule Lagrange.Billing.Changes.Renew do
   Applies what the provider answered for the subscription's renewal charge
   (`billing/FR-004`, `FR-006`): paid moves the period on, onto the plan
   the charge paid for, or ends a subscription set to cancel; declined makes
-  it past due with the next attempt from `LagrangePayments.Renewal.retry_at/3`;
+  it past due with the next attempt from `PaymentProviders.Renewal.retry_at/3`;
   a charge awaiting the customer's confirmation keeps its link until the
   grace period ends; past that, unpaid, it ends. Then schedules the next
   renewal.
@@ -14,7 +14,7 @@ defmodule Lagrange.Billing.Changes.Renew do
   require Ash.Query
 
   alias Lagrange.Billing.{Subscriptions, SubscriptionCharge}
-  alias LagrangePayments.Renewal
+  alias PaymentProviders.Renewal
 
   @impl true
   def change(changeset, _opts, _context) do

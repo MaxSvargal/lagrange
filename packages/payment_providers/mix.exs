@@ -11,6 +11,7 @@ defmodule PaymentProviders.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: false,
       deps: deps(),
+      lockfile: lockfile(),
       description:
         "Hosted checkout, refunds and saved-method charges through Stripe, YooKassa, AmeriaBank and Tochka Bank, with a fake provider and a contract suite for providers.",
       package: [
@@ -32,6 +33,11 @@ defmodule PaymentProviders.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp groups do
     [

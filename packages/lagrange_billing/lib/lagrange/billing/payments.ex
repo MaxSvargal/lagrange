@@ -1,10 +1,10 @@
 defmodule Lagrange.Billing.Payments do
   @moduledoc """
-  Platform billing's payments through `LagrangePayments.Provider`
+  Platform billing's payments through `PaymentProviders.Provider`
   (`billing/FR-001`): a hosted checkout that saves a payment method, a
   payment read, a refund and the provider's notification. Amounts are
   minor units; nothing here marks anything paid except through
-  `LagrangePayments.Notification`, from the fetched payment.
+  `PaymentProviders.Notification`, from the fetched payment.
 
   The provider is `config :lagrange_billing, Lagrange.Billing.Payments, provider:` when
   set, else the product declaration's `payments` when it is a payments
@@ -12,7 +12,7 @@ defmodule Lagrange.Billing.Payments do
   """
   @moduledoc tier: :internal
 
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Provider
 
   @doc "The release's payments provider, or nil when none is set up: the first `offered/0`."
   @spec provider() :: module() | nil
@@ -68,7 +68,7 @@ defmodule Lagrange.Billing.Payments do
   @doc """
   The provider for `id`: the offered one with that id, else the first
   fallback that answers, in order. `:default` is `provider/0`, the release's
-  provider. `:listed` is `LagrangePayments.Provider.fetch/1`, a listed
+  provider. `:listed` is `PaymentProviders.Provider.fetch/1`, a listed
   provider even when it is not configured. A nil or empty id skips the
   offered lookup.
   """
@@ -113,7 +113,7 @@ defmodule Lagrange.Billing.Payments do
            }}
           | {:error, :no_rate}
   def price(provider, amount, currency) do
-    currency = LagrangePayments.Money.normalize(currency)
+    currency = PaymentProviders.Money.normalize(currency)
 
     if Provider.takes?(provider, currency) do
       {:ok,
@@ -149,7 +149,7 @@ defmodule Lagrange.Billing.Payments do
 
   @doc """
   Starts the provider's hosted checkout for `order`
-  (`t:LagrangePayments.Provider.order/0`), returning to `return_url`. With
+  (`t:PaymentProviders.Provider.order/0`), returning to `return_url`. With
   `save_method: true` (the default) the payment saves a method later charges
   use; a provider that cannot save one is refused with `:not_recurring`.
   """
@@ -187,23 +187,28 @@ defmodule Lagrange.Billing.Payments do
 
   @doc """
   Handles the provider's notification request through
-  `LagrangePayments.Notification.handle/3`: `{status, outcome}`.
+  `PaymentProviders.Notification.handle/3`: `{status, outcome}`.
   """
-  @spec notification(Plug.Conn.t(), LagrangePayments.Notification.orders(), keyword()) ::
+  @spec notification(Plug.Conn.t(), PaymentProviders.Notification.orders(), keyword()) ::
           {Plug.Conn.status(), term()}
   def notification(conn, orders, opts \\ []) do
     case configured(opts) do
-      {:ok, provider} -> LagrangePayments.Notification.handle(provider, conn, orders)
-      {:error, :payments_disabled} -> {404, {:error, :payments_disabled}}
+      {:ok, provider} ->
+        PaymentProviders.Notification.handle(provider, conn, orders,
+          remote_ip: LagrangePayments.RemoteIp.client(conn)
+        )
+
+      {:error, :payments_disabled} ->
+        {404, {:error, :payments_disabled}}
     end
   end
 
   @doc "Fetches payment `ref` and marks its order paid when it succeeded for the order's amount."
-  @spec confirm(String.t(), LagrangePayments.Notification.orders(), keyword()) ::
-          {:ok, LagrangePayments.Notification.outcome()} | {:error, term()}
+  @spec confirm(String.t(), PaymentProviders.Notification.orders(), keyword()) ::
+          {:ok, PaymentProviders.Notification.outcome()} | {:error, term()}
   def confirm(ref, orders, opts \\ []) do
     with {:ok, provider} <- configured(opts),
-         do: LagrangePayments.Notification.confirm(provider, ref, orders)
+         do: PaymentProviders.Notification.confirm(provider, ref, orders)
   end
 
   defp configured(opts) do

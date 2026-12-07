@@ -3,7 +3,7 @@
 ## Money moves only at the payments provider
 
 - The provider is the product's declared `payments` module
-  (`LagrangePayments.Provider`), switched on by its credentials. With none,
+  (`PaymentProviders.Provider`), switched on by its credentials. With none,
   billing is off: every tenant keeps its plan and nothing is charged.
   Treat `{:error, :billing_disabled}` as a normal answer.
 - The platform owns the subscription: status, plan, period and the saved
@@ -16,7 +16,7 @@
 
 ## A second provider is one module
 
-Implement `LagrangePayments.Provider`: hosted checkout that saves a method,
+Implement `PaymentProviders.Provider`: hosted checkout that saves a method,
 verified payment notifications, an off-session charge of the saved method,
 reading a payment, and refund. Pass every charge's idempotency key to the
 provider.

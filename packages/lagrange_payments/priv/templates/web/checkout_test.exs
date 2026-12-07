@@ -5,7 +5,7 @@ defmodule MyAppWeb.CheckoutTest do
   import Plug.Conn, only: [put_req_header: 3]
   import LagrangeTestKit.ConnCase, only: [as_owner: 2]
 
-  alias LagrangePayments.Fake
+  alias PaymentProviders.Fake
 
   @endpoint MyAppWeb.Endpoint
   @lines [%{"name" => "Enamel Mug", "unit_cents" => 1800, "quantity" => 2, "currency" => "usd"}]
@@ -13,8 +13,8 @@ defmodule MyAppWeb.CheckoutTest do
   setup do
     :ok = Ecto.Adapters.SQL.Sandbox.checkout(MyApp.Repo)
     Ecto.Adapters.SQL.Sandbox.mode(MyApp.Repo, {:shared, self()})
-    Application.put_env(:lagrange_payments, :secret_key, "sk_test_application")
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :secret_key) end)
+    Application.put_env(:payment_providers, :secret_key, "sk_test_application")
+    on_exit(fn -> Application.delete_env(:payment_providers, :secret_key) end)
     :ok
   end
 
@@ -78,7 +78,7 @@ defmodule MyAppWeb.CheckoutTest do
   end
 
   test "without a key the checkout says payments are not set up and keeps the order" do
-    Application.delete_env(:lagrange_payments, :secret_key)
+    Application.delete_env(:payment_providers, :secret_key)
     conn = build_conn() |> init_test_session(checkout_lines: @lines) |> post("/checkout")
 
     assert redirected_to(conn, 302) == "/checkout"
@@ -202,7 +202,7 @@ defmodule MyAppWeb.CheckoutTest do
   test "a paid session for another application's order is answered 200 and changes nothing" do
     for order_id <- [Ecto.UUID.generate(), "another-app-order-7"] do
       {:ok, %{id: id}} =
-        LagrangePayments.Stripe.create_session(
+        PaymentProviders.Stripe.create_session(
           %{
             id: order_id,
             currency: "usd",
@@ -222,9 +222,9 @@ defmodule MyAppWeb.CheckoutTest do
   end
 
   test "without keys the fake provider's page pays the order, and a canceled one is not paid" do
-    Application.delete_env(:lagrange_payments, :secret_key)
-    Application.put_env(:lagrange_payments, :fake, true)
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :fake) end)
+    Application.delete_env(:payment_providers, :secret_key)
+    Application.put_env(:payment_providers, :fake, true)
+    on_exit(fn -> Application.delete_env(:payment_providers, :fake) end)
 
     for {outcome, state, says} <- [
           {"cancel", "pending", "did not complete"},
@@ -313,9 +313,9 @@ defmodule MyAppWeb.CheckoutTest do
   end
 
   defp fake_provider! do
-    Application.delete_env(:lagrange_payments, :secret_key)
-    Application.put_env(:lagrange_payments, :fake, true)
-    on_exit(fn -> Application.delete_env(:lagrange_payments, :fake) end)
+    Application.delete_env(:payment_providers, :secret_key)
+    Application.put_env(:payment_providers, :fake, true)
+    on_exit(fn -> Application.delete_env(:payment_providers, :fake) end)
     "/payments/fake/" <> ref = token() |> submit() |> redirected_to(302)
     ref
   end
@@ -347,7 +347,7 @@ defmodule MyAppWeb.CheckoutTest do
     assert html =~ ~s(http-equiv="refresh")
     refute html =~ "Back to checkout"
 
-    {:ok, _paid} = LagrangePayments.Providers.Fake.pay(ref)
+    {:ok, _paid} = PaymentProviders.Providers.Fake.pay(ref)
     assert :ok = MyApp.Payments.reconfirm_due(DateTime.add(DateTime.utc_now(), 120, :second))
     assert %{state: "paid", paid_at: %NaiveDateTime{} = paid_at, next_check_at: nil} = checks(ref)
 

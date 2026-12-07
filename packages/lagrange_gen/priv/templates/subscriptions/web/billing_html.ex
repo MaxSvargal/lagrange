@@ -71,7 +71,7 @@ defmodule MyAppWeb.BillingHTML do
   defp status(%{state: :past_due} = s, plan),
     do:
       "Your last payment for the #{Plans.title(plan)} plan did not go through. " <>
-        "You keep the plan until #{day(LagrangePayments.Renewal.lapses_at(s.current_period_end))} while we retry."
+        "You keep the plan until #{day(PaymentProviders.Renewal.lapses_at(s.current_period_end))} while we retry."
 
   defp status(%{state: :lapsed}, plan),
     do:

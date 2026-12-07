@@ -11,6 +11,7 @@ defmodule VisitorSignIn.MixProject do
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
+      lockfile: lockfile(),
       description:
         "Sign a web application's visitors in: mail link, Google and Telegram behind one provider behaviour.",
       package: [licenses: ["MIT"], files: ~w(lib mix.exs README.md CHANGELOG.md LICENSE)],
@@ -22,6 +23,11 @@ defmodule VisitorSignIn.MixProject do
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
+
+  defp lockfile do
+    umbrella = Path.expand("../../mix.lock", __DIR__)
+    if File.regular?(umbrella), do: umbrella, else: "mix.lock"
+  end
 
   defp deps do
     [

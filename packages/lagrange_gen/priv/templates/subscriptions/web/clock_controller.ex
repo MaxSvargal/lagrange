@@ -1,9 +1,9 @@
 defmodule MyAppWeb.FakeClockController do
-  @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`LagrangePayments.Clock.movable?/0`)."
+  @moduledoc "Moves the fake provider's clock, so renewals can be tried without waiting. Only while the fake provider alone is on (`PaymentProviders.Providers.Fake.movable?/0`)."
 
   use MyAppWeb, :controller
 
-  alias LagrangePayments.Clock
+  alias PaymentProviders.Providers.Fake, as: Clock
 
   @day 86_400
 

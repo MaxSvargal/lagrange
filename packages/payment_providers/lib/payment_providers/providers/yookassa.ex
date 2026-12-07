@@ -35,11 +35,11 @@ defmodule PaymentProviders.Providers.YooKassa do
   def name, do: "YooKassa"
 
   @impl true
-  def configured?, do: credentials() != nil
+  def configured?(opts \\ []), do: credentials(opts) != nil
 
   @impl true
-  def mode do
-    case credentials() do
+  def mode(opts \\ []) do
+    case credentials(opts) do
       {_shop, "test_" <> _rest} -> :test
       _live -> :live
     end
@@ -50,6 +50,18 @@ defmodule PaymentProviders.Providers.YooKassa do
 
   @impl true
   def secrets, do: ["YOOKASSA_SHOP_ID", "YOOKASSA_SECRET_KEY"]
+
+  @impl true
+  def credential_fields, do: [:shop_id, :secret_key]
+
+  @impl true
+  def settings_schema, do: [vat_code: [type: {:in, 1..12}]]
+
+  @impl true
+  def config(credentials),
+    do: [
+      yookassa: Enum.map(credential_fields() ++ [:vat_code], &{&1, credentials[&1]})
+    ]
 
   @impl true
   def hosts, do: ["api.yookassa.ru:443"]
@@ -71,20 +83,25 @@ defmodule PaymentProviders.Providers.YooKassa do
     }
 
     body =
-      case receipt(order) do
+      case receipt(order, opts) do
         nil -> body
         receipt -> Map.put(body, :receipt, receipt)
       end
 
     body = if opts[:save_method], do: Map.put(body, :save_payment_method, true), else: body
 
-    with {:ok, req} <- request(),
+    with {:ok, req} <- request(opts),
          {:ok, payment} <-
-           Http.request(:yookassa, req,
-             method: :post,
-             url: "/v3/payments",
-             json: body,
-             headers: key(key)
+           Http.request(
+             :yookassa,
+             req,
+             [
+               method: :post,
+               url: "/v3/payments",
+               json: body,
+               headers: key(key)
+             ],
+             opts
            ) do
       case payment do
         %{"id" => ref, "confirmation" => %{"confirmation_url" => url}} ->
@@ -97,7 +114,7 @@ defmodule PaymentProviders.Providers.YooKassa do
   end
 
   @impl true
-  def notification(raw_body, _headers, ip) do
+  def notification(raw_body, _headers, ip, _opts \\ []) do
     if from_yookassa?(ip) do
       case Jason.decode(raw_body) do
         {:ok, %{"event" => event, "object" => %{"id" => ref}}}
@@ -117,10 +134,15 @@ defmodule PaymentProviders.Providers.YooKassa do
   def from_yookassa?(ip), do: PaymentProviders.IpRange.in_any?(ip, @ranges)
 
   @impl true
-  def payment(ref) do
-    with {:ok, req} <- request(),
+  def payment(ref, opts \\ []) do
+    with {:ok, req} <- request(opts),
          {:ok, payment} <-
-           Http.request(:yookassa, req, method: :get, url: "/v3/payments/" <> segment(ref)) do
+           Http.request(
+             :yookassa,
+             req,
+             [method: :get, url: "/v3/payments/" <> segment(ref)],
+             opts
+           ) do
       currency = get_in(payment, ["amount", "currency"])
 
       {:ok,
@@ -147,7 +169,7 @@ defmodule PaymentProviders.Providers.YooKassa do
   needs the customer answers its confirmation page.
   """
   @impl true
-  def charge(method, %{amount: cents, currency: currency} = charge, key) do
+  def charge(method, %{amount: cents, currency: currency} = charge, key, opts \\ []) do
     body = %{
       amount: amount(cents, currency),
       capture: true,
@@ -157,18 +179,23 @@ defmodule PaymentProviders.Providers.YooKassa do
     }
 
     body =
-      case receipt(charge_order(charge)) do
+      case receipt(charge_order(charge), opts) do
         nil -> body
         receipt -> Map.put(body, :receipt, receipt)
       end
 
-    with {:ok, req} <- request(),
+    with {:ok, req} <- request(opts),
          {:ok, payment} <-
-           Http.request(:yookassa, req,
-             method: :post,
-             url: "/v3/payments",
-             json: body,
-             headers: key(key)
+           Http.request(
+             :yookassa,
+             req,
+             [
+               method: :post,
+               url: "/v3/payments",
+               json: body,
+               headers: key(key)
+             ],
+             opts
            ) do
       case payment do
         %{"status" => "canceled"} = payment ->
@@ -187,26 +214,36 @@ defmodule PaymentProviders.Providers.YooKassa do
   end
 
   @impl true
-  def refund(ref, %{amount: cents, currency: currency}, key) do
+  def refund(ref, %{amount: cents, currency: currency}, key, opts \\ []) do
     body = %{payment_id: ref, amount: amount(cents, currency)}
 
-    with {:ok, req} <- request(),
+    with {:ok, req} <- request(opts),
          {:ok, %{"id" => id}} <-
-           Http.request(:yookassa, req,
-             method: :post,
-             url: "/v3/refunds",
-             json: body,
-             headers: key(key)
+           Http.request(
+             :yookassa,
+             req,
+             [
+               method: :post,
+               url: "/v3/refunds",
+               json: body,
+               headers: key(key)
+             ],
+             opts
            ) do
       {:ok, id}
     end
   end
 
   @impl true
-  def refund_status(refund_ref) do
-    with {:ok, req} <- request(),
+  def refund_status(refund_ref, opts \\ []) do
+    with {:ok, req} <- request(opts),
          {:ok, refund} <-
-           Http.request(:yookassa, req, method: :get, url: "/v3/refunds/" <> segment(refund_ref)) do
+           Http.request(
+             :yookassa,
+             req,
+             [method: :get, url: "/v3/refunds/" <> segment(refund_ref)],
+             opts
+           ) do
       {:ok,
        case refund["status"] do
          "succeeded" -> :succeeded
@@ -217,17 +254,17 @@ defmodule PaymentProviders.Providers.YooKassa do
   end
 
   @doc "Whether payments carry a receipt (design D6), which needs the buyer's email."
-  @spec receipts?() :: boolean()
-  def receipts?, do: vat_code() != nil
+  @spec receipts?(keyword()) :: boolean()
+  def receipts?(opts \\ []), do: vat_code(opts) != nil
 
   @doc """
   The receipt YooKassa sends the buyer for `order`: one item per line at
   its unit price, under the configured VAT code. `nil` when receipts are
   off, or when the order has no email to send it to.
   """
-  @spec receipt(map()) :: map() | nil
-  def receipt(order) do
-    case {vat_code(), present(Map.get(order, :email))} do
+  @spec receipt(map(), keyword()) :: map() | nil
+  def receipt(order, opts \\ []) do
+    case {vat_code(opts), present(Map.get(order, :email))} do
       {nil, _email} ->
         nil
 
@@ -268,8 +305,8 @@ defmodule PaymentProviders.Providers.YooKassa do
     }
   end
 
-  defp vat_code do
-    case PaymentProviders.Config.get_env(:yookassa, [])[:vat_code] do
+  defp vat_code(opts) do
+    case PaymentProviders.Config.get(opts, :yookassa, [])[:vat_code] do
       code when is_integer(code) and code in 1..12 ->
         code
 
@@ -306,8 +343,8 @@ defmodule PaymentProviders.Providers.YooKassa do
 
   defp segment(id), do: URI.encode(id, &URI.char_unreserved?/1)
 
-  defp request do
-    case credentials() do
+  defp request(opts) do
+    case credentials(opts) do
       nil ->
         {:error, :not_set_up}
 
@@ -317,12 +354,12 @@ defmodule PaymentProviders.Providers.YooKassa do
            base_url: "https://api.yookassa.ru",
            auth: {:basic, shop_id <> ":" <> secret_key}
          ]
-         |> Keyword.merge(PaymentProviders.Config.get_env(:yookassa_req_options, []))}
+         |> Keyword.merge(PaymentProviders.Config.get(opts, :yookassa_req_options, []))}
     end
   end
 
-  defp credentials do
-    config = PaymentProviders.Config.get_env(:yookassa, [])
+  defp credentials(opts) do
+    config = PaymentProviders.Config.get(opts, :yookassa, [])
 
     case {present(config[:shop_id]), present(config[:secret_key])} do
       {shop, secret} when is_binary(shop) and is_binary(secret) -> {shop, secret}

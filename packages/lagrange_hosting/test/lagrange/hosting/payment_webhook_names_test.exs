@@ -25,7 +25,7 @@ defmodule Lagrange.Hosting.PaymentWebhookNamesTest do
     @tag subject:
            "Lagrange.Hosting.Workers.RegisterPaymentWebhook/registration-asks-events-application-confirms"
     test "registration asks for the events the application confirms" do
-      assert "checkout.session.completed" in LagrangePayments.Providers.Stripe.events()
+      assert "checkout.session.completed" in PaymentProviders.Providers.Stripe.events()
       assert LagrangePayments.webhook_path() == "/webhooks/stripe"
     end
   end

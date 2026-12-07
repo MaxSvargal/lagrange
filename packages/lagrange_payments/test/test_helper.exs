@@ -1,4 +1,3 @@
-Application.put_env(:lagrange_payments, :req_options, plug: LagrangePayments.Fake)
 ExUnit.start(exclude: [:live])
 
 Gatehouse.Tests.Recorder.attach()

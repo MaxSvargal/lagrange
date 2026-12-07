@@ -55,9 +55,14 @@ defmodule PaymentProviders.Notification do
     body = conn.assigns[:raw_body] || unparsed_body(conn)
     ip = Keyword.get(opts, :remote_ip, conn.remote_ip)
 
-    case provider.notification(body, conn.req_headers, ip) do
+    case PaymentProviders.Provider.apply_with(
+           provider,
+           :notification,
+           [body, conn.req_headers, ip],
+           opts
+         ) do
       {:ok, ref} ->
-        case confirm(provider, ref, orders) do
+        case confirm(provider, ref, orders, opts) do
           {:ok, outcome} ->
             {200, outcome}
 
@@ -82,25 +87,26 @@ defmodule PaymentProviders.Notification do
   end
 
   @doc """
-  Fetches payment `ref` from `provider` and marks its order paid when the
-  payment succeeded for the order's amount and currency.
+  Fetches payment `ref` from `provider` with `opts` and marks its order paid
+  when the payment succeeded for the order's amount and currency.
   """
-  @spec confirm(module(), String.t(), orders()) :: {:ok, outcome()} | {:error, term()}
-  def confirm(provider, ref, orders) when is_binary(ref) do
+  @spec confirm(module(), String.t(), orders(), keyword()) :: {:ok, outcome()} | {:error, term()}
+  def confirm(provider, ref, orders, opts \\ []) when is_binary(ref) do
     case orders.find.(provider.id(), ref) do
       {:ok, order} ->
-        with {:ok, payment} <- fetch(provider, ref), do: settle(provider, order, payment, orders)
+        with {:ok, payment} <- fetch(provider, ref, opts),
+             do: settle(provider, order, payment, orders)
 
       _not_current ->
-        case fetch(provider, ref) do
+        case fetch(provider, ref, opts) do
           {:ok, payment} -> earlier_attempt(provider, payment, orders)
           {:error, _not_ours} -> {:ok, :ignored}
         end
     end
   end
 
-  defp fetch(provider, ref) do
-    with {:ok, payment} <- provider.payment(ref),
+  defp fetch(provider, ref, opts) do
+    with {:ok, payment} <- PaymentProviders.Provider.apply_with(provider, :payment, [ref], opts),
          do: {:ok, Map.merge(payment, %{provider: provider.id(), ref: ref})}
   end
 

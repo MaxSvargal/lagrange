@@ -34,7 +34,7 @@ defmodule Lagrange.Billing.KeepPaidTenantsPaidTest do
 
   setup do
     LagrangeTestKit.Config.with_config(:lagrange_billing, [
-      {Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}
+      {Lagrange.Billing.Payments, provider: PaymentProviders.Providers.Fake}
     ])
   end
 

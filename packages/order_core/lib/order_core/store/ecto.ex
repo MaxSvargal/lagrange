@@ -71,13 +71,14 @@ if Code.ensure_loaded?(Ecto.Adapters.SQL) do
         )
 
       for [id, value] <- rows,
-          do: {{kind, id |> Base.url_decode64!() |> :erlang.binary_to_term()}, value(value)}
+          do:
+            {{kind, id |> Base.url_decode64!() |> :erlang.binary_to_term([:safe])}, value(value)}
     end
 
     defp encode(id), do: id |> :erlang.term_to_binary([:deterministic]) |> Base.url_encode64()
 
     defp value(nil), do: nil
-    defp value(binary), do: :erlang.binary_to_term(binary)
+    defp value(binary), do: :erlang.binary_to_term(binary, [:safe])
   end
 
   defmodule OrderCore.Migration do

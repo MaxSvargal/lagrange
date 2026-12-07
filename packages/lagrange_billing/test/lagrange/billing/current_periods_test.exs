@@ -44,7 +44,7 @@ defmodule Lagrange.Billing.CurrentPeriodsTest do
 
   @tag subject: "Lagrange.Billing.current_periods/1/live-subscription-period"
   test "a live subscription's period while billing is on", ctx do
-    bills(LagrangePayments.Providers.Fake)
+    bills(PaymentProviders.Providers.Fake)
     subscription = subscribe(ctx.tenant, ctx.plan, DateTime.add(DateTime.utc_now(), 3, :day))
 
     assert period(ctx.tenant) ==
@@ -61,7 +61,7 @@ defmodule Lagrange.Billing.CurrentPeriodsTest do
 
   @tag subject: "Lagrange.Billing.current_periods/1/calendar-month-after-period-ends"
   test "the calendar month once the subscription's period has ended", ctx do
-    bills(LagrangePayments.Providers.Fake)
+    bills(PaymentProviders.Providers.Fake)
     subscribe(ctx.tenant, ctx.plan, DateTime.add(DateTime.utc_now(), -60, :second))
 
     assert period(ctx.tenant) == Billing.calendar_month()

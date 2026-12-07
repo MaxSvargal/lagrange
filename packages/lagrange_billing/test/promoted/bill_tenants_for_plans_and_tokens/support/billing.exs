@@ -13,7 +13,7 @@ defmodule Lagrange.Promoted.BillTenantsForPlansAndTokens.Billing.Support do
   @doc "Turns billing on for the test, through the SDK's fake payments provider."
   def use_payments do
     LagrangeTestKit.Config.with_config(:lagrange_billing, [
-      {Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}
+      {Lagrange.Billing.Payments, provider: PaymentProviders.Providers.Fake}
     ])
   end
 

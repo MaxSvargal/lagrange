@@ -22,7 +22,7 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
 
   alias Lagrange.Billing
   alias Lagrange.Platform.TestSupport.Generators
-  alias LagrangePayments.Renewal
+  alias PaymentProviders.Renewal
 
   @hour 3_600
   @day 86_400
@@ -114,7 +114,7 @@ defmodule Lagrange.Billing.RenewalAnswersTest do
   ]
 
   setup do
-    with_config(:lagrange_billing, [{Billing.Payments, provider: LagrangePayments.Providers.Fake}])
+    with_config(:lagrange_billing, [{Billing.Payments, provider: PaymentProviders.Providers.Fake}])
 
     %{
       tenant: Generators.Tenancy.active_tenant(),

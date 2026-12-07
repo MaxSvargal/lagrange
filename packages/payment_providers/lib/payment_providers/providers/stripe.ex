@@ -20,16 +20,23 @@ defmodule PaymentProviders.Providers.Stripe do
   def name, do: "Stripe"
 
   @impl true
-  def configured?, do: Stripe.mode() != :not_set_up
+  def configured?(opts \\ []), do: Stripe.mode(opts) != :not_set_up
 
   @impl true
-  def mode, do: if(Stripe.mode() == :live, do: :live, else: :test)
+  def mode(opts \\ []), do: if(Stripe.mode(opts) == :live, do: :live, else: :test)
 
   @impl true
   def currencies, do: :any
 
   @impl true
   def secrets, do: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]
+
+  @impl true
+  def credential_fields, do: [:secret_key, :webhook_secret]
+
+  @impl true
+  def config(credentials),
+    do: [secret_key: credentials[:secret_key], webhook_secret: credentials[:webhook_secret]]
 
   @impl true
   def hosts, do: ["api.stripe.com:443"]
@@ -44,10 +51,15 @@ defmodule PaymentProviders.Providers.Stripe do
   def start(order, return_url, key, opts) do
     order = %{order | currency: String.downcase(order.currency)}
 
-    case Stripe.create_session(order, return_url, return_url,
-           key: key,
-           email: Map.get(order, :email),
-           save_method: Keyword.get(opts, :save_method, false)
+    case Stripe.create_session(
+           order,
+           return_url,
+           return_url,
+           Keyword.merge(opts,
+             key: key,
+             email: Map.get(order, :email),
+             save_method: Keyword.get(opts, :save_method, false)
+           )
          ) do
       {:ok, %{id: id, url: url}} -> {:ok, %{ref: id, redirect: url}}
       {:error, reason} -> {:error, reason}
@@ -59,9 +71,9 @@ defmodule PaymentProviders.Providers.Stripe do
   def events, do: @events
 
   @impl true
-  def notification(raw_body, headers, _ip) do
+  def notification(raw_body, headers, _ip, opts \\ []) do
     signature = header(headers, "stripe-signature")
-    secret = PaymentProviders.Config.get_env(:webhook_secret)
+    secret = PaymentProviders.Config.get(opts, :webhook_secret)
 
     case PaymentProviders.Webhook.verify(raw_body, signature, secret) do
       {:ok, %{"type" => type, "data" => %{"object" => %{"id" => id}}}}
@@ -77,8 +89,10 @@ defmodule PaymentProviders.Providers.Stripe do
   end
 
   @impl true
-  def payment("pi_" <> _id = ref) do
-    with {:ok, intent} <- Stripe.retrieve_intent(ref) do
+  def payment(ref, opts \\ [])
+
+  def payment("pi_" <> _id = ref, opts) do
+    with {:ok, intent} <- Stripe.retrieve_intent(ref, opts) do
       {:ok,
        %{
          status: intent_status(intent["status"]),
@@ -89,25 +103,29 @@ defmodule PaymentProviders.Providers.Stripe do
     end
   end
 
-  def payment(ref) do
-    with {:ok, session} <- Stripe.retrieve_session(ref) do
+  def payment(ref, opts) do
+    with {:ok, session} <- Stripe.retrieve_session(ref, opts) do
       %{
         status: status(session),
         amount: Stripe.from_stripe(session["amount_total"], session["currency"]),
         currency: session["currency"] && Money.normalize(session["currency"]),
         order_id: session["client_reference_id"]
       }
-      |> saved(session)
+      |> saved(session, opts)
     end
   end
 
-  defp saved(payment, %{
-         "payment_status" => "paid",
-         "customer" => customer,
-         "payment_intent" => intent
-       })
+  defp saved(
+         payment,
+         %{
+           "payment_status" => "paid",
+           "customer" => customer,
+           "payment_intent" => intent
+         },
+         opts
+       )
        when is_binary(customer) and is_binary(intent) do
-    case Stripe.retrieve_intent(intent) do
+    case Stripe.retrieve_intent(intent, opts) do
       {:ok, %{"payment_method" => method, "setup_future_usage" => "off_session"}}
       when is_binary(method) ->
         {:ok, Map.put(payment, :method, customer <> "/" <> method)}
@@ -120,7 +138,7 @@ defmodule PaymentProviders.Providers.Stripe do
     end
   end
 
-  defp saved(payment, _session), do: {:ok, payment}
+  defp saved(payment, _session, _opts), do: {:ok, payment}
 
   @doc """
   Charges the saved card `method`, `"<customer>/<payment method>"`, off-session
@@ -129,7 +147,7 @@ defmodule PaymentProviders.Providers.Stripe do
   refused one is declined with Stripe's reason.
   """
   @impl true
-  def charge(method, %{amount: amount, currency: currency} = charge, key) do
+  def charge(method, %{amount: amount, currency: currency} = charge, key, opts \\ []) do
     with [customer, card] <- String.split(method, "/", parts: 2),
          {:ok, intent} <-
            Stripe.charge_intent(
@@ -138,7 +156,8 @@ defmodule PaymentProviders.Providers.Stripe do
              amount,
              currency,
              Map.get(charge, :reference),
-             key
+             key,
+             opts
            ) do
       case intent do
         %{"id" => id, "status" => "requires_action"} -> {:requires_action, id, action_url(intent)}
@@ -178,11 +197,11 @@ defmodule PaymentProviders.Providers.Stripe do
   defp intent_status(_processing), do: :pending
 
   @impl true
-  def refund(ref, %{amount: amount}, key), do: Stripe.refund(ref, amount, key)
+  def refund(ref, %{amount: amount}, key, opts \\ []), do: Stripe.refund(ref, amount, key, opts)
 
   @impl true
-  def refund_status(refund_ref) do
-    with {:ok, refund} <- Stripe.retrieve_refund(refund_ref) do
+  def refund_status(refund_ref, opts \\ []) do
+    with {:ok, refund} <- Stripe.retrieve_refund(refund_ref, opts) do
       {:ok,
        case refund["status"] do
          "succeeded" -> :succeeded

@@ -4,6 +4,7 @@
 
 - Amounts are integers in the currency's minor unit (`total_cents`,
   `unit_cents`, `amount`): 1050 is 10.50 USD, 500 is 500 JPY. Never floats.
+  (advisory: an amount's type is the caller's; the providers' tests pin the unit)
 - Convert only through `PaymentProviders.Money`: `exponent/1`, `normalize/1`,
   `to_decimal_string/2`, `from_decimal_string/2`. A provider's own scale
   (ISK and UGX in hundredths at Stripe) stays inside the provider.
@@ -16,8 +17,10 @@
   `PaymentProviders.Renewal.step/3` for saved-method charges.
 - Never mark anything paid from a webhook body, a return URL parameter or a
   provider's `start/3` answer. They only say which payment to fetch.
+  (advisory: the paths that mark paid are this package's; `notification_test.exs` pins them)
 - `Renewal.step/3` answers `{:mismatch, charge, payment}` for a payment of
   another amount: keep the charge pending, never retry it.
+  (advisory: what a caller does with the answer is its own; `recurring_test.exs` pins the answer)
 
 ## Webhooks
 
@@ -33,6 +36,7 @@
   `Provider.refund_key/2` (an order's nth refund) and
   `PaymentProviders.Renewal.key/3` (a period's attempt). Never a random or
   time-based key: a retry must reuse the key so nothing is charged twice.
+  (advisory: a caller's key is its own; `provider_test.exs` pins the keys this package makes)
 
 ## Providers
 
@@ -81,6 +85,18 @@ A provider implements `PaymentProviders.Provider`: `id/0`, `name/0`,
   `tochka_req_options`: merged
   into every request.
 - `trusted_proxies`: CIDRs whose forwarded address is believed.
+
+## One account's credentials
+
+Every provider function takes trailing `opts`, read before
+`config :payment_providers`: `Stripe.payment/2`, like every provider's `payment/2`, is `payment/1` with them. `provider.config(credentials)` turns one
+account's credentials and settings (`credential_fields/0`,
+`settings_schema/0`) into such options, a missing credential `nil`, so a call
+for that account never reads the application's credentials.
+`PaymentProviders.Provider.apply_with(provider, function, args, opts)` calls
+a function with them, and `PaymentProviders.Notification.handle/4` takes
+them too. `on_exchange:` in `opts`, a one-argument function, is handed each
+HTTP exchange as `%{request:, answer:, outcome:, duration_ms:}`.
 
 ## Confirming a started payment
 

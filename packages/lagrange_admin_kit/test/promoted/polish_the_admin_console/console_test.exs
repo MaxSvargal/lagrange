@@ -50,7 +50,7 @@ defmodule Lagrange.Promoted.PolishTheAdminConsole.ConsoleTest do
 
     setup do
       with_config(:lagrange_billing, [
-        {Lagrange.Billing.Payments, provider: LagrangePayments.Providers.Fake}
+        {Lagrange.Billing.Payments, provider: PaymentProviders.Providers.Fake}
       ])
     end
 

@@ -55,11 +55,11 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   def name, do: "AmeriaBank"
 
   @impl true
-  def configured?, do: credentials() != nil and order_numbers() != nil
+  def configured?(opts \\ []), do: credentials(opts) != nil and order_numbers() != nil
 
   @impl true
-  def mode do
-    case config()[:mode] do
+  def mode(opts \\ []) do
+    case env(opts)[:mode] do
       mode when is_binary(mode) or is_atom(mode) ->
         if mode |> to_string() |> String.downcase() == "live", do: :live, else: :test
 
@@ -69,9 +69,9 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   end
 
   @impl true
-  def currencies do
+  def currencies(opts \\ []) do
     named =
-      case config()[:currencies] do
+      case env(opts)[:currencies] do
         list when is_list(list) -> list
         text when is_binary(text) -> String.split(text, ",")
         _unset -> []
@@ -91,18 +91,41 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   def secrets, do: ["AMERIABANK_CLIENT_ID", "AMERIABANK_USERNAME", "AMERIABANK_PASSWORD"]
 
   @impl true
+  def credential_fields, do: [:client_id, :username, :password]
+
+  @impl true
+  def settings_schema,
+    do: [
+      mode: [type: {:in, ["test", "live"]}, default: "test"],
+      currencies: [type: {:list, {:in, Map.keys(@codes)}}, default: ["AMD"]],
+      bindings: [type: :boolean, default: false],
+      language: [type: {:in, @languages}, default: "am"]
+    ]
+
+  @impl true
+  def config(credentials),
+    do: [
+      ameriabank:
+        Enum.map(
+          credential_fields() ++ [:mode, :currencies, :bindings, :language],
+          &{&1, credentials[&1]}
+        ) ++
+          Keyword.take(Config.get_env(:ameriabank, []), [:binding_gone_codes, :unsettled_codes])
+    ]
+
+  @impl true
   def hosts,
     do:
       (Map.values(@hosts) ++ Map.values(@soap_hosts)) |> Enum.sort() |> Enum.map(&(&1 <> ":443"))
 
   @impl true
-  def recurring?, do: to_string(config()[:bindings]) == "true"
+  def recurring?(opts \\ []), do: to_string(env(opts)[:bindings]) == "true"
 
   @impl true
   def refused_status, do: 200
 
   @impl true
-  def notification(_raw_body, _headers, _ip), do: :ignore
+  def notification(_raw_body, _headers, _ip, _opts \\ []), do: :ignore
 
   @impl true
   def notifies?, do: false
@@ -113,23 +136,23 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   @impl true
   def start(order, return_url, key, opts) do
     holder = if Keyword.get(opts, :save_method, false), do: holder_id(key)
-    begin(order, return_url, key, holder)
+    begin(order, return_url, key, holder, opts)
   end
 
   defp holder_id(key),
     do: "holder-" <> binary_part(Base.encode16(:crypto.hash(:sha256, key), case: :lower), 0, 32)
 
-  defp begin(order, return_url, key, holder) do
-    mode = mode()
+  defp begin(order, return_url, key, holder, opts) do
+    mode = mode(opts)
 
-    with :ok <- taken(order.currency),
+    with :ok <- taken(order.currency, opts),
          :ok <- payable(order),
-         {:ok, credentials} <- credentials_or_error(),
+         {:ok, credentials} <- credentials_or_error(opts),
          {:ok, number} <- order_number(key),
-         {:ok, id} <- init(mode, credentials, order, return_url, number, holder) do
-      case foreign(mode, credentials, id, order) do
+         {:ok, id} <- init(mode, credentials, order, return_url, number, holder, opts) do
+      case foreign(mode, credentials, id, order, opts) do
         nil ->
-          {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}}
+          {:ok, %{ref: ref(mode, id), redirect: page(mode, id, opts)}}
 
         opaque ->
           Logger.warning(
@@ -137,9 +160,9 @@ defmodule PaymentProviders.Providers.AmeriaBank do
           )
 
           with {:ok, number} <- renumbered(key),
-               {:ok, id} <- init(mode, credentials, order, return_url, number, holder) do
-            if foreign(mode, credentials, id, order) == nil,
-              do: {:ok, %{ref: ref(mode, id), redirect: page(mode, id)}},
+               {:ok, id} <- init(mode, credentials, order, return_url, number, holder, opts) do
+            if foreign(mode, credentials, id, order, opts) == nil,
+              do: {:ok, %{ref: ref(mode, id), redirect: page(mode, id, opts)}},
               else: {:error, :order_number_collision}
           end
       end
@@ -171,7 +194,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp init(mode, {client_id, username, password}, order, return_url, number, holder) do
+  defp init(mode, {client_id, username, password}, order, return_url, number, holder, opts) do
     body = %{
       ClientID: client_id,
       Username: username,
@@ -187,7 +210,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
 
     body = if holder, do: Map.put(body, :CardHolderID, holder), else: body
 
-    case post(mode, "InitPayment", body) do
+    case post(mode, "InitPayment", body, opts) do
       {:ok, %{"PaymentID" => id} = answer} when is_binary(id) and id != "" ->
         if code(answer) == "1", do: {:ok, id}, else: {:error, refusal(answer)}
 
@@ -199,8 +222,13 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp foreign(mode, {_client_id, username, password}, id, order) do
-    case post(mode, "GetPaymentDetails", %{PaymentID: id, Username: username, Password: password}) do
+  defp foreign(mode, {_client_id, username, password}, id, order, opts) do
+    case post(
+           mode,
+           "GetPaymentDetails",
+           %{PaymentID: id, Username: username, Password: password},
+           opts
+         ) do
       {:ok, details} ->
         opaque = details["Opaque"]
 
@@ -217,15 +245,16 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   defp blank?(value), do: value in [nil, ""]
 
   @impl true
-  def payment(ref) do
+  def payment(ref, opts \\ []) do
     with {:ok, mode, id} <- parse_ref(ref),
-         {:ok, {_client_id, username, password}} <- credentials_or_error(),
+         {:ok, {_client_id, username, password}} <- credentials_or_error(opts),
          {:ok, details} <-
-           post(mode, "GetPaymentDetails", %{
-             PaymentID: id,
-             Username: username,
-             Password: password
-           }) do
+           post(
+             mode,
+             "GetPaymentDetails",
+             %{PaymentID: id, Username: username, Password: password},
+             opts
+           ) do
       {amount, currency} = reported(mode, details)
 
       {:ok,
@@ -256,8 +285,8 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   end
 
   @impl true
-  def charge(method, %{amount: amount} = charge, key) do
-    mode = mode()
+  def charge(method, %{amount: amount} = charge, key, opts \\ []) do
+    mode = mode(opts)
 
     order = %{
       id: Map.get(charge, :reference) || key,
@@ -267,21 +296,21 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     }
 
     with {:ok, return_url} <- return_url(charge),
-         :ok <- taken(charge.currency),
+         :ok <- taken(charge.currency, opts),
          :ok <- payable(order),
-         {:ok, credentials} <- credentials_or_error(),
+         {:ok, credentials} <- credentials_or_error(opts),
          {:ok, number, taken} <- charge_number(key),
-         :none <- earlier(mode, credentials, number, taken) do
-      bind(mode, credentials, method, charge, order, return_url, number, key)
+         :none <- earlier(mode, credentials, number, taken, opts) do
+      bind(mode, credentials, method, charge, order, return_url, number, key, opts)
     end
   end
 
   defp return_url(%{return_url: url}) when is_binary(url) and url != "", do: {:ok, url}
   defp return_url(_charge), do: {:error, :return_url_required}
 
-  defp taken(currency) do
+  defp taken(currency, opts) do
     currency = Money.normalize(currency)
-    if currency in currencies(), do: :ok, else: {:error, {:currency, currency}}
+    if currency in currencies(opts), do: :ok, else: {:error, {:currency, currency}}
   end
 
   defp currency_code(:test, _currency), do: @codes["AMD"]
@@ -299,13 +328,13 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp earlier(_mode, _credentials, _number, :new), do: :none
+  defp earlier(_mode, _credentials, _number, :new, _opts), do: :none
 
-  defp earlier(mode, credentials, number, {:existing, %DateTime{} = taken_at}) do
+  defp earlier(mode, credentials, number, {:existing, %DateTime{} = taken_at}, opts) do
     from = DateTime.add(taken_at, -60, :second)
     to = DateTime.add(DateTime.utc_now(), 60, :second)
 
-    case transactions(mode, credentials, from, to) do
+    case transactions(mode, credentials, from, to, opts) do
       {:ok, rows} ->
         case Enum.find(rows, &(&1["OrderID"] == Integer.to_string(number))) do
           nil ->
@@ -327,7 +356,17 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp bind(mode, {client_id, username, password}, method, charge, order, return_url, number, key) do
+  defp bind(
+         mode,
+         {client_id, username, password},
+         method,
+         charge,
+         order,
+         return_url,
+         number,
+         key,
+         opts
+       ) do
     body = %{
       ClientID: client_id,
       Username: username,
@@ -342,20 +381,20 @@ defmodule PaymentProviders.Providers.AmeriaBank do
       Opaque: opaque(order)
     }
 
-    case post(mode, "MakeBindingPayment", body) do
+    case post(mode, "MakeBindingPayment", body, opts) do
       {:ok, answer} ->
         id = answer["PaymentID"]
 
         cond do
           not blank?(answer["AcsUrl"]) ->
-            action(order, return_url, key, method)
+            action(order, return_url, key, method, opts)
 
-          code(answer) in binding_gone_codes() ->
+          code(answer) in binding_gone_codes(opts) ->
             Logger.warning(
               "AmeriaBank no longer holds saved card #{method}; the subscriber is asked to pay on the bank's page"
             )
 
-            action(order, return_url, key, method)
+            action(order, return_url, key, method, opts)
 
           code(answer) == "00" and is_binary(id) and id != "" ->
             {:ok, charge_ref(mode, id)}
@@ -372,16 +411,16 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp action(order, return_url, key, method) do
-    case begin(order, return_url, key <> "/action", method) do
+  defp action(order, return_url, key, method, opts) do
+    case begin(order, return_url, key <> "/action", method, opts) do
       {:ok, %{ref: ref, redirect: page}} -> {:requires_action, ref, page}
       {:error, _reason} = error -> error
     end
   end
 
-  defp binding_gone_codes, do: Enum.map(config()[:binding_gone_codes] || [], &to_string/1)
+  defp binding_gone_codes(opts), do: Enum.map(env(opts)[:binding_gone_codes] || [], &to_string/1)
 
-  defp transactions(mode, {client_id, username, password}, from, to) do
+  defp transactions(mode, {client_id, username, password}, from, to, opts) do
     envelope =
       ~s(<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>) <>
         ~s(<GetTransactionList xmlns="http://payments.ameriabank.am/ITransactionsInformationService">) <>
@@ -396,7 +435,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
 
     base =
       [base_url: "https://" <> @soap_hosts[mode], decoders: false]
-      |> Keyword.merge(Config.get_env(:ameriabank_req_options, []))
+      |> Keyword.merge(Config.get(opts, :ameriabank_req_options, []))
 
     call = [
       method: :post,
@@ -405,7 +444,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
       headers: [{"content-type", "text/xml; charset=utf-8"}, {"soapaction", @soap_action}]
     ]
 
-    case Http.request(:ameriabank, base, call, cap: @soap_cap) do
+    case Http.request(:ameriabank, base, call, Keyword.put(opts, :cap, @soap_cap)) do
       {:error, {:ameriabank, status, body}} when status in 200..299 and is_binary(body) ->
         rows(body)
 
@@ -482,12 +521,12 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   defp row_event(_event, _location, state), do: state
 
   @impl true
-  def refund(ref, %{amount: amount} = money, _key) do
+  def refund(ref, %{amount: amount} = money, _key, opts \\ []) do
     refunded = Map.get(money, :refunded, 0)
 
     with {:ok, mode, id} <- parse_ref(ref),
-         {:ok, credentials} <- credentials_or_error(),
-         {:ok, details} <- details(mode, credentials, id),
+         {:ok, credentials} <- credentials_or_error(opts),
+         {:ok, details} <- details(mode, credentials, id, opts),
          {:ok, before, target} <- bank_refund(mode, details, refunded, amount) do
       done = "#{letter(mode)}.#{id}/#{target}"
 
@@ -505,7 +544,8 @@ defmodule PaymentProviders.Providers.AmeriaBank do
             refunded,
             amount,
             details,
-            done
+            done,
+            opts
           )
 
         total ->
@@ -520,12 +560,12 @@ defmodule PaymentProviders.Providers.AmeriaBank do
   end
 
   @impl true
-  def refund_status(refund_ref) do
+  def refund_status(refund_ref, opts \\ []) do
     with [_ref, m, id, target] <-
            Regex.run(~r{^([tl])\.([^/]+)/(void|\d+)$}, to_string(refund_ref)),
-         {:ok, credentials} <- credentials_or_error(),
+         {:ok, credentials} <- credentials_or_error(opts),
          mode = if(m == "t", do: :test, else: :live),
-         {:ok, details} <- details(mode, credentials, id) do
+         {:ok, details} <- details(mode, credentials, id, opts) do
       done? =
         case target do
           "void" -> to_string(details["OrderStatus"]) == "3"
@@ -539,8 +579,14 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp details(mode, {_client_id, username, password}, id),
-    do: post(mode, "GetPaymentDetails", %{PaymentID: id, Username: username, Password: password})
+  defp details(mode, {_client_id, username, password}, id, opts),
+    do:
+      post(
+        mode,
+        "GetPaymentDetails",
+        %{PaymentID: id, Username: username, Password: password},
+        opts
+      )
 
   defp bank_refund(:live, _details, refunded, amount), do: {:ok, refunded, refunded + amount}
 
@@ -555,19 +601,24 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp send_refund(_mode, _credentials, _id, _ref, 0, _refunded, _amount, _details, done),
+  defp send_refund(_mode, _credentials, _id, _ref, 0, _refunded, _amount, _details, done, _opts),
     do: {:ok, done}
 
-  defp send_refund(mode, credentials, id, ref, step, refunded, amount, details, done) do
+  defp send_refund(mode, credentials, id, ref, step, refunded, amount, details, done, opts) do
     {_client_id, username, password} = credentials
 
     answer =
-      post(mode, "RefundPayment", %{
-        PaymentID: id,
-        Username: username,
-        Password: password,
-        Amount: Jason.Fragment.new(Money.to_decimal_string(step, "AMD"))
-      })
+      post(
+        mode,
+        "RefundPayment",
+        %{
+          PaymentID: id,
+          Username: username,
+          Password: password,
+          Amount: Jason.Fragment.new(Money.to_decimal_string(step, "AMD"))
+        },
+        opts
+      )
 
     case answer do
       {:ok, answer} ->
@@ -575,11 +626,12 @@ defmodule PaymentProviders.Providers.AmeriaBank do
           code(answer) == "00" ->
             {:ok, done}
 
-          code(answer) in unsettled_codes() and refunded == 0 and whole?(mode, details, amount) and
+          code(answer) in unsettled_codes(opts) and refunded == 0 and
+            whole?(mode, details, amount) and
               voidable?(ref) ->
-            void(mode, credentials, id)
+            void(mode, credentials, id, opts)
 
-          code(answer) in unsettled_codes() ->
+          code(answer) in unsettled_codes(opts) ->
             {:error, :awaiting_settlement}
 
           true ->
@@ -607,8 +659,13 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp void(mode, {_client_id, username, password}, id) do
-    case post(mode, "CancelPayment", %{PaymentID: id, Username: username, Password: password}) do
+  defp void(mode, {_client_id, username, password}, id, opts) do
+    case post(
+           mode,
+           "CancelPayment",
+           %{PaymentID: id, Username: username, Password: password},
+           opts
+         ) do
       {:ok, answer} ->
         if code(answer) == "00",
           do: {:ok, "#{letter(mode)}.#{id}/void"},
@@ -619,7 +676,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp unsettled_codes, do: Enum.map(config()[:unsettled_codes] || [], &to_string/1)
+  defp unsettled_codes(opts), do: Enum.map(env(opts)[:unsettled_codes] || [], &to_string/1)
 
   defp order_number(key) do
     case order_numbers() do
@@ -692,8 +749,10 @@ defmodule PaymentProviders.Providers.AmeriaBank do
 
   defp charge_ref(mode, id), do: "#{letter(mode)}.#{id}"
 
-  defp page(mode, id),
-    do: "https://#{@hosts[mode]}/VPOS/Payments/Pay?" <> URI.encode_query(id: id, lang: language())
+  defp page(mode, id, opts),
+    do:
+      "https://#{@hosts[mode]}/VPOS/Payments/Pay?" <>
+        URI.encode_query(id: id, lang: language(opts))
 
   defp parse_ref(ref) do
     case Regex.run(~r/^([tl])\.(.+?)(?:\.\d+)?$/, to_string(ref)) do
@@ -780,15 +839,16 @@ defmodule PaymentProviders.Providers.AmeriaBank do
 
   defp refusal(answer), do: {:ameriabank, answer["ResponseCode"], answer["ResponseMessage"]}
 
-  defp post(mode, operation, body) do
+  defp post(mode, operation, body, opts) do
     base =
       [base_url: "https://" <> @hosts[mode], decoders: [json: &decode/1]]
-      |> Keyword.merge(Config.get_env(:ameriabank_req_options, []))
+      |> Keyword.merge(Config.get(opts, :ameriabank_req_options, []))
 
-    case Http.request(:ameriabank, base,
-           method: :post,
-           url: "/VPOS/api/VPOS/" <> operation,
-           json: body
+    case Http.request(
+           :ameriabank,
+           base,
+           [method: :post, url: "/VPOS/api/VPOS/" <> operation, json: body],
+           opts
          ) do
       {:error, {:ameriabank, status, body}} ->
         if status in [401, 403],
@@ -806,22 +866,22 @@ defmodule PaymentProviders.Providers.AmeriaBank do
 
   defp decode(body), do: Jason.decode(body, floats: :decimals)
 
-  defp language do
-    case config()[:language] do
+  defp language(opts) do
+    case env(opts)[:language] do
       language when language in @languages -> language
       _default -> "am"
     end
   end
 
-  defp credentials_or_error do
-    case credentials() do
+  defp credentials_or_error(opts) do
+    case credentials(opts) do
       nil -> {:error, :not_set_up}
       credentials -> {:ok, credentials}
     end
   end
 
-  defp credentials do
-    config = config()
+  defp credentials(opts) do
+    config = env(opts)
 
     case {present(config[:client_id]), present(config[:username]), present(config[:password])} do
       {client_id, username, password}
@@ -840,7 +900,7 @@ defmodule PaymentProviders.Providers.AmeriaBank do
     end
   end
 
-  defp config, do: Config.get_env(:ameriabank, [])
+  defp env(opts), do: Config.get(opts, :ameriabank, [])
 
   defp present(value) when is_integer(value), do: Integer.to_string(value)
   defp present(value) when is_binary(value) and value != "", do: value

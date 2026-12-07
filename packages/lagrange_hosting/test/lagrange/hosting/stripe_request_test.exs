@@ -74,11 +74,9 @@ defmodule Lagrange.Hosting.StripeRequestTest do
         |> then(&Path.wildcard(Path.join(@root, &1)))
         |> Enum.filter(&(File.read!(&1) =~ ~r/"stripe-version"/i))
 
-      assert pins == [
-               Path.join(@root, "packages/lagrange_payments/lib/lagrange_payments/stripe.ex")
-             ]
+      assert pins == []
 
-      assert Request.version() == LagrangePayments.Stripe.version()
+      assert Request.version() == PaymentProviders.Stripe.version()
     end
   end
 

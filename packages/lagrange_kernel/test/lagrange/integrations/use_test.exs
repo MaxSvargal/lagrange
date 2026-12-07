@@ -8,7 +8,6 @@ defmodule Lagrange.Integrations.UseTest do
   use Lagrange.Platform.DataCase, async: true
 
   import Lagrange.TestKit.Context, only: [scope_for: 2]
-  import LagrangeTestKit.Config, only: [with_config: 2]
 
   alias Lagrange.Integrations
   alias Lagrange.Integrations.Context
@@ -94,7 +93,6 @@ defmodule Lagrange.Integrations.UseTest do
 
     assert_received {:stripe, "POST", "Bearer sk_test_o"}
     refute_received {:stripe, _method, "Bearer sk_test_p"}
-    refute_received {:stripe, _method, "Bearer sk_test_release"}
 
     assert {:ok, %{results: entries}} =
              Integrations.exchanges_for_connection(o.tenant.id, stripe.id, scope: o.scope)
@@ -108,12 +106,7 @@ defmodule Lagrange.Integrations.UseTest do
   defp stripe_service do
     test = self()
 
-    with_config(:lagrange_payments,
-      secret_key: "sk_test_release",
-      req_options: [plug: {Req.Test, __MODULE__.Stripe}]
-    )
-
-    Req.Test.stub(__MODULE__.Stripe, fn conn ->
+    Req.Test.stub(Integrations, fn conn ->
       [auth] = Plug.Conn.get_req_header(conn, "authorization")
       send(test, {:stripe, conn.method, auth})
 
@@ -144,6 +137,17 @@ defmodule Lagrange.Integrations.UseTest do
     }
 
     adapter.call(ctx, :start, [order, "https://shop.test/done", "order-order-1-1"])
+  end
+
+  @tag subject: "Lagrange.Integrations.Inputs.credentials/2/missing-credential"
+  test "a payments connection missing a credential is refused", %{o: o} do
+    assert {:error, error} =
+             Integrations.create_connection(
+               %{provider: :stripe, name: "Stripe", credentials: %{secret_key: "sk_test_o"}},
+               scope: o.scope
+             )
+
+    assert Exception.message(error) =~ ~s(missing credential "webhook_secret")
   end
 
   @tag scenario: "platform/FR-362/S2"

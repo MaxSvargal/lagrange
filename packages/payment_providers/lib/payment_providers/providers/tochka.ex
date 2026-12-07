@@ -51,11 +51,11 @@ defmodule PaymentProviders.Providers.Tochka do
   def name, do: "Tochka Bank"
 
   @impl true
-  def configured?, do: credentials() != nil
+  def configured?(opts \\ []), do: credentials(opts) != nil
 
   @impl true
-  def mode do
-    case credentials() do
+  def mode(opts \\ []) do
+    case credentials(opts) do
       {@sandbox_jwt, _code} -> :test
       _live -> :live
     end
@@ -66,6 +66,18 @@ defmodule PaymentProviders.Providers.Tochka do
 
   @impl true
   def secrets, do: ["TOCHKA_JWT", "TOCHKA_CUSTOMER_CODE"]
+
+  @impl true
+  def credential_fields, do: [:jwt, :customer_code]
+
+  @impl true
+  def settings_schema, do: [vat_type: [type: {:in, @vat_types}], merchant_id: [type: :string]]
+
+  @impl true
+  def config(credentials),
+    do: [
+      tochka: Enum.map(credential_fields() ++ [:vat_type, :merchant_id], &{&1, credentials[&1]})
+    ]
 
   @impl true
   def hosts, do: ["enter.tochka.com:443"]
@@ -80,9 +92,9 @@ defmodule PaymentProviders.Providers.Tochka do
   def start(order, return_url, key), do: start(order, return_url, key, [])
 
   @impl true
-  def start(order, return_url, key, _opts) do
+  def start(order, return_url, key, opts) do
     with :ok <- taken(order.currency),
-         {:ok, req, {_jwt, code}} <- request() do
+         {:ok, req, {_jwt, code}} <- request(opts) do
       body =
         %{
           customerCode: code,
@@ -93,15 +105,15 @@ defmodule PaymentProviders.Providers.Tochka do
           paymentMode: ["card", "sbp"],
           paymentLinkId: link_id(order, key)
         }
-        |> put_present(:merchantId, present(config()[:merchant_id]))
+        |> put_present(:merchantId, present(env(opts)[:merchant_id]))
 
       {url, body} =
-        case receipt(order) do
+        case receipt(order, opts) do
           nil -> {"/acquiring/v1.0/payments", body}
           receipt -> {"/acquiring/v1.0/payments_with_receipt", Map.merge(body, receipt)}
         end
 
-      case Http.request(:tochka, req, method: :post, url: url, json: %{"Data" => body}) do
+      case Http.request(:tochka, req, [method: :post, url: url, json: %{"Data" => body}], opts) do
         {:ok, %{"Data" => %{"operationId" => ref, "paymentLink" => link}}}
         when is_binary(ref) and is_binary(link) ->
           {:ok, %{ref: ref, redirect: link}}
@@ -116,11 +128,11 @@ defmodule PaymentProviders.Providers.Tochka do
   end
 
   @impl true
-  def notification(raw_body, _headers, _ip) do
-    case verified(String.trim(raw_body)) do
+  def notification(raw_body, _headers, _ip, opts \\ []) do
+    case verified(String.trim(raw_body), opts) do
       {:ok, %{"webhookType" => "acquiringInternetPayment", "operationId" => ref} = claims}
       when is_binary(ref) ->
-        if ours?(claims), do: {:ok, ref}, else: :ignore
+        if ours?(claims, opts), do: {:ok, ref}, else: :ignore
 
       {:ok, _other} ->
         :ignore
@@ -131,8 +143,8 @@ defmodule PaymentProviders.Providers.Tochka do
   end
 
   @impl true
-  def payment(ref) do
-    with {:ok, operation} <- operation(ref) do
+  def payment(ref, opts \\ []) do
+    with {:ok, operation} <- operation(ref, opts) do
       {:ok,
        %{
          status: status(operation["status"]),
@@ -144,14 +156,19 @@ defmodule PaymentProviders.Providers.Tochka do
   end
 
   @impl true
-  def refund(ref, %{amount: cents, currency: currency}, _key) do
+  def refund(ref, %{amount: cents, currency: currency}, _key, opts \\ []) do
     with :ok <- taken(currency),
-         {:ok, req, _credentials} <- request(),
+         {:ok, req, _credentials} <- request(opts),
          {:ok, body} <-
-           Http.request(:tochka, req,
-             method: :post,
-             url: "/acquiring/v1.0/payments/" <> segment(ref) <> "/refund",
-             json: %{"Data" => %{amount: amount(cents)}}
+           Http.request(
+             :tochka,
+             req,
+             [
+               method: :post,
+               url: "/acquiring/v1.0/payments/" <> segment(ref) <> "/refund",
+               json: %{"Data" => %{amount: amount(cents)}}
+             ],
+             opts
            ) do
       case body do
         %{"Data" => %{"isRefund" => true, "orderId" => order_id}} when not is_nil(order_id) ->
@@ -164,10 +181,10 @@ defmodule PaymentProviders.Providers.Tochka do
   end
 
   @impl true
-  def refund_status(refund_ref) do
+  def refund_status(refund_ref, opts \\ []) do
     {ref, order_id} = split_refund(refund_ref)
 
-    with {:ok, operation} <- operation(ref) do
+    with {:ok, operation} <- operation(ref, opts) do
       listed? =
         Enum.any?(List.wrap(operation["Order"]), fn entry ->
           entry["type"] == "refund" and to_string(entry["orderId"]) == order_id
@@ -178,11 +195,11 @@ defmodule PaymentProviders.Providers.Tochka do
   end
 
   @doc "Whether payments carry a receipt (`billing/FR-1960`), which needs the buyer's email."
-  @spec receipts?() :: boolean()
-  def receipts?, do: vat_type() != nil
+  @spec receipts?(keyword()) :: boolean()
+  def receipts?(opts \\ []), do: vat_type(opts) != nil
 
-  defp receipt(order) do
-    case {vat_type(), present(Map.get(order, :email))} do
+  defp receipt(order, opts) do
+    case {vat_type(opts), present(Map.get(order, :email))} do
       {nil, _email} ->
         nil
 
@@ -206,12 +223,17 @@ defmodule PaymentProviders.Providers.Tochka do
     end
   end
 
-  defp operation(ref) do
-    with {:ok, req, _credentials} <- request(),
+  defp operation(ref, opts) do
+    with {:ok, req, _credentials} <- request(opts),
          {:ok, body} <-
-           Http.request(:tochka, req,
-             method: :get,
-             url: "/acquiring/v1.0/payments/" <> segment(ref)
+           Http.request(
+             :tochka,
+             req,
+             [
+               method: :get,
+               url: "/acquiring/v1.0/payments/" <> segment(ref)
+             ],
+             opts
            ) do
       case body do
         %{"Data" => %{"Operation" => [operation | _]}} when is_map(operation) -> {:ok, operation}
@@ -220,11 +242,11 @@ defmodule PaymentProviders.Providers.Tochka do
     end
   end
 
-  defp verified(jwt) do
+  defp verified(jwt, opts) do
     with [header, claims, signature] <- String.split(jwt, "."),
          {:ok, %{"alg" => "RS256"}} <- decode_segment(header),
          {:ok, signature} <- Base.url_decode64(signature, padding: false),
-         {:ok, key} <- public_key(),
+         {:ok, key} <- public_key(opts),
          true <- :public_key.verify(header <> "." <> claims, :sha256, signature, key),
          {:ok, %{} = claims} <- decode_segment(claims) do
       {:ok, claims}
@@ -237,9 +259,9 @@ defmodule PaymentProviders.Providers.Tochka do
     with {:ok, json} <- Base.url_decode64(segment, padding: false), do: Jason.decode(json)
   end
 
-  defp public_key do
+  defp public_key(opts) do
     jwk =
-      case config()[:webhook_key] do
+      case env(opts)[:webhook_key] do
         %{} = jwk -> jwk
         text when is_binary(text) and text != "" -> Jason.decode!(text)
         _unset -> @tochka_key
@@ -253,8 +275,8 @@ defmodule PaymentProviders.Providers.Tochka do
     Jason.DecodeError -> :error
   end
 
-  defp ours?(claims) do
-    case credentials() do
+  defp ours?(claims, opts) do
+    case credentials(opts) do
       {_jwt, code} -> to_string(claims["customerCode"]) == code
       nil -> false
     end
@@ -316,8 +338,8 @@ defmodule PaymentProviders.Providers.Tochka do
   defp status("AUTHORIZED"), do: :waiting_for_capture
   defp status(_pending), do: :pending
 
-  defp vat_type do
-    case config()[:vat_type] do
+  defp vat_type(opts) do
+    case env(opts)[:vat_type] do
       vat when is_binary(vat) or is_atom(vat) ->
         vat = vat |> to_string() |> String.trim() |> String.downcase()
         if vat in @vat_types, do: vat
@@ -332,8 +354,8 @@ defmodule PaymentProviders.Providers.Tochka do
   defp put_present(map, _key, nil), do: map
   defp put_present(map, key, value), do: Map.put(map, key, value)
 
-  defp request do
-    case credentials() do
+  defp request(opts) do
+    case credentials(opts) do
       nil ->
         {:error, :not_set_up}
 
@@ -346,7 +368,7 @@ defmodule PaymentProviders.Providers.Tochka do
            auth: {:bearer, jwt},
            connect_options: [timeout: 5_000, transport_opts: [cacerts: cacerts()]]
          ]
-         |> Keyword.merge(Config.get_env(:tochka_req_options, [])), credentials}
+         |> Keyword.merge(Config.get(opts, :tochka_req_options, [])), credentials}
     end
   end
 
@@ -361,8 +383,8 @@ defmodule PaymentProviders.Providers.Tochka do
     [@root_der | system]
   end
 
-  defp credentials do
-    config = config()
+  defp credentials(opts) do
+    config = env(opts)
 
     case {present(config[:jwt]), present(config[:customer_code])} do
       {jwt, code} when is_binary(jwt) and is_binary(code) -> {jwt, code}
@@ -370,7 +392,7 @@ defmodule PaymentProviders.Providers.Tochka do
     end
   end
 
-  defp config, do: Config.get_env(:tochka, [])
+  defp env(opts), do: Config.get(opts, :tochka, [])
 
   defp present(value) when is_integer(value), do: Integer.to_string(value)
 

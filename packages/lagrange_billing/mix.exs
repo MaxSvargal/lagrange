@@ -60,6 +60,7 @@ defmodule LagrangeBilling.MixProject do
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:lagrange_payments, path: "../../packages/lagrange_payments", env: Mix.env()},
+      {:payment_providers, path: "../payment_providers"},
       {:boundary, "~> 0.10", runtime: false},
       {:igniter, "~> 0.6", optional: true},
       {:ash, "~> 3.0"},

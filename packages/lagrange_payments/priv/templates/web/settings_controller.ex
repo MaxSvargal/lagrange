@@ -7,7 +7,7 @@ defmodule MyAppWeb.PaymentSettingsController do
 
   use MyAppWeb, :controller
 
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Provider
 
   def show(conn, _params) do
     origin = origin(conn)
@@ -28,7 +28,7 @@ defmodule MyAppWeb.PaymentSettingsController do
     render(conn, :show,
       providers: providers,
       vat_code: System.get_env("YOOKASSA_VAT_CODE"),
-      fake: LagrangePayments.Providers.Fake.configured?()
+      fake: PaymentProviders.Providers.Fake.configured?()
     )
   end
 

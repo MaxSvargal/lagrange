@@ -13,6 +13,13 @@ defmodule PaymentProviders.Provider do
   Tochka when unset. A provider is offered when its secrets are set and it takes the
   order's currency. The fake provider is offered only when no real one is
   and `config :payment_providers, :fake` is true.
+
+  Each provider function also takes a trailing `opts` keyword, read before
+  the application's environment: `config/1` turns one account's
+  credentials and settings into such options, which replace the
+  application's values for that provider whole, and `on_exchange:`, a
+  one-argument function, is handed each HTTP exchange. `apply_with/4` calls a
+  provider function with them.
   """
   @moduledoc tier: :extension
 
@@ -76,8 +83,50 @@ defmodule PaymentProviders.Provider do
 
   @callback recurring?() :: boolean()
   @callback notifies?() :: boolean()
+  @doc "The credential fields an account of this provider holds."
+  @callback credential_fields() :: [atom()]
+  @doc """
+  The options that hold one account's `credentials` and settings for a call,
+  no credential among them taken from the application's environment.
+  """
+  @callback config(credentials :: map()) :: keyword()
+  @doc "The per-account settings `config/1` reads, as an options schema."
+  @callback settings_schema() :: keyword()
 
-  @optional_callbacks start: 4, charge: 3, recurring?: 0, notifies?: 0
+  @optional_callbacks start: 4,
+                      charge: 3,
+                      recurring?: 0,
+                      notifies?: 0,
+                      credential_fields: 0,
+                      config: 1,
+                      settings_schema: 0
+
+  @doc """
+  Calls `provider`'s `function` with `args` and `opts` as its trailing
+  options, merged into `start`'s own; a function without that arity is
+  called with `args` alone.
+  """
+  @spec apply_with(module(), atom(), [term()], keyword()) :: term()
+  def apply_with(provider, :start, [order, return_url, key | rest], opts),
+    do: provider.start(order, return_url, key, Keyword.merge(List.first(rest, []), opts))
+
+  def apply_with(provider, function, args, opts) do
+    if Code.ensure_loaded?(provider) and function_exported?(provider, function, length(args) + 1),
+      do: apply(provider, function, args ++ [opts]),
+      else: apply(provider, function, args)
+  end
+
+  @doc """
+  What `provider` can do: `:one_time` always, `:recurring` as `recurring?/1`
+  answers, `:refund`, and `:receipt` when it sends receipts.
+  """
+  @spec features(module()) :: [atom()]
+  def features(provider) do
+    [:one_time] ++
+      if(recurring?(provider), do: [:recurring], else: []) ++
+      [:refund] ++
+      if(asks_email?([provider]), do: [:receipt], else: [])
+  end
 
   @doc """
   Whether `provider` saves a payment method at a first payment and charges

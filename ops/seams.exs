@@ -144,9 +144,9 @@
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex" =>
       "a tenant application's client of the platform's gateway; an " <>
         "installable package may not depend on Lagrange.Http (`platform/FR-011`)",
-    "packages/lagrange_payments/lib/lagrange_payments/http.ex" =>
-      "a tenant application's seam to its payment provider, with its own " <>
-        "body cap; an installable package may not depend on Lagrange.Http (`platform/FR-011`)"
+    "packages/payment_providers/lib/payment_providers/http.ex" =>
+      "an open package's one seam to its payment providers, with its own " <>
+        "body cap; it depends on no Lagrange package (`platform/FR-011`)"
   },
   "one_prose_payload" => [
     "packages/lagrange_engine/lib/lagrange/engine/roles/model/prose.ex"
@@ -167,6 +167,9 @@
     "packages/lagrange_engine/lib/lagrange/engine/stage_tools.ex"
   ],
   "raw_ecto" => %{
+    "packages/visitor_sign_in/lib/visitor_sign_in/store/ecto.ex" =>
+      "an open package's store for an application's own Ecto repo; it depends on " <>
+        "no Ash, and spending an entry is one conditional statement",
     "packages/lagrange_loop/lib/lagrange/loop/watch.ex" =>
       "`watching?/1` reads `pg_stat_activity` for the watch's `application_name` " <>
         "(`coding-loop/FR-461`); PostgreSQL owns that view and no Ash resource does",
@@ -356,7 +359,7 @@
     "packages/lagrange_storage/lib/lagrange/storage/objects.ex",
     "packages/lagrange_model_access/lib/lagrange/model_access/api/provider/anthropic.ex",
     "packages/lagrange_ai/lib/lagrange_ai/gateway.ex",
-    "packages/lagrange_payments/lib/lagrange_payments/http.ex"
+    "packages/payment_providers/lib/payment_providers/http.ex"
   ],
   "tenancy_names_no_participant" => %{
     "packages/lagrange_kernel/lib/lagrange/tenancy/tenant.ex" =>
