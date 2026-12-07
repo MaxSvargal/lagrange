@@ -1,6 +1,8 @@
 ## 1. Instruct bounds
 
-- [ ] 1.1 Write `verification/FR-9137/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_instruct_test.exs`. Then check the staged paths against `--covers` in `Gatehouse.Instruct.record/4`, and refuse covers over contracts and specs. Verify the file passes. {tokens: 15000}
+- [x] 1.1 Write `verification/FR-9137/S1` and `S2` first in `packages/gatehouse/test/mix/tasks/gatehouse_instruct_test.exs`. Then check the staged paths against `--covers` in `Gatehouse.Instruct.record/4`, and refuse covers over contracts and specs. Verify the file passes. {tokens: 15000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/instruct.ex -- dropped the `covered/2` step from record/4
+  Caught-by: packages/gatehouse/test/mix/tasks/gatehouse_instruct_test.exs -- "verification/FR-9137/S1 a staged path outside the covers is refused"
 
 ## 2. Author and persons
 

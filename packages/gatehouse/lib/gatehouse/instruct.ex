@@ -6,7 +6,10 @@ defmodule Gatehouse.Instruct do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Ceilings, Person}
+  alias Gatehouse.{Ceilings, Glob, Person}
+
+  @approval_paths ["openspec/changes/*/contract.yaml", "openspec/specs/**"]
+  @approval_probes ["openspec/changes/x/contract.yaml", "openspec/specs/x/spec.md"]
 
   @doc "Commits the index on HEAD with the instruction trailers and returns the new sha."
   @spec record(Path.t(), String.t(), [String.t()], keyword()) ::
@@ -18,6 +21,8 @@ defmodule Gatehouse.Instruct do
          :ok <- present(String.trim(words), "--words"),
          :ok <- present(Enum.join(covers), "--covers"),
          :ok <- listed(root, person),
+         :ok <- approval_free(covers),
+         :ok <- covered(root, covers),
          {:ok, _} <-
            git(root, [
              "-c",
@@ -59,6 +64,37 @@ defmodule Gatehouse.Instruct do
       else:
         {:error,
          "#{person} is not in `persons:` of .gatehouse.exs; only a listed person instructs"}
+  end
+
+  defp approval_free(covers) do
+    case Enum.find(covers, &approval_path?/1) do
+      nil ->
+        :ok
+
+      glob ->
+        {:error,
+         "--covers #{glob} reaches #{Enum.join(@approval_paths, " or ")}, which open only by " <>
+           "an approval; run `mix gatehouse.openspec.approve CHANGE --commit`"}
+    end
+  end
+
+  defp approval_path?(glob) do
+    probe = String.replace(glob, ~r/\*\*|\*|\?|\{[^}]*\}/, "contract")
+    Enum.any?(@approval_probes, &Glob.match?(glob, &1)) or Glob.match?(@approval_paths, probe)
+  end
+
+  defp covered(root, covers) do
+    with {:ok, staged} <- git(root, ["diff", "--cached", "--name-only", "--no-renames"]) do
+      case Enum.reject(String.split(staged, "\n", trim: true), &Glob.match?(covers, &1)) do
+        [] ->
+          :ok
+
+        outside ->
+          {:error,
+           "staged #{Enum.join(outside, ", ")} lies outside --covers #{Enum.join(covers, ",")}; " <>
+             "unstage it or name it in --covers"}
+      end
+    end
   end
 
   defp git(root, args) do

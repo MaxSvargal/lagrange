@@ -62,4 +62,33 @@ defmodule Mix.Tasks.Gatehouse.InstructTest do
     assert text =~ "persons:"
     assert head(dir) == before
   end
+
+  @tag scenario: "verification/FR-9137/S1"
+  test "verification/FR-9137/S1 a staged path outside the covers is refused", %{tmp_dir: dir} do
+    before = head(dir)
+    put!(dir, "test/a_test.exs", "b\n")
+    put!(dir, "openspec/changes/x/contract.yaml", "apps: []\n")
+    git!(dir, ["add", "test/a_test.exs", "openspec/changes/x/contract.yaml"])
+
+    assert {:error, text} = Instruct.record(dir, "rewrite ok", ["test/**"], actor: :person)
+    assert text =~ "openspec/changes/x/contract.yaml"
+    refute text =~ "test/a_test.exs"
+    assert head(dir) == before
+  end
+
+  @tag scenario: "verification/FR-9137/S2"
+  test "verification/FR-9137/S2 covers over an approval path are refused", %{tmp_dir: dir} do
+    before = head(dir)
+
+    for covers <- [
+          ["openspec/**"],
+          ["openspec/changes/foo/*.yaml"],
+          ["openspec/specs/verification/spec.md"]
+        ] do
+      assert {:error, text} = Instruct.record(dir, "ok", covers, actor: :person)
+      assert text =~ "mix gatehouse.openspec.approve CHANGE --commit"
+    end
+
+    assert head(dir) == before
+  end
 end
