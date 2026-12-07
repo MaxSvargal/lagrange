@@ -72,6 +72,13 @@ defmodule Lagrange.Storage.Backend do
   @doc "Answers a `:run` request, calling `on_output` with each chunk of output as it arrives."
   @callback stream(at :: term(), request(), on_output :: (binary() -> any())) :: term()
 
+  @doc """
+  Starts a `:run` whose input stays open, answering a runner that sends `owner`
+  `{runner, {:data, chunk}}` and `{runner, {:exit_status, status}}`, and takes
+  `{:write, iodata}`, `:close` (the child's EOF) and `:terminate`.
+  """
+  @callback start(at :: term(), request(), owner :: pid()) :: {:ok, pid()} | {:error, term()}
+
   @doc "Sends `subscriber` the workspace's file changes until `unwatch/1`."
   @callback watch(at :: term(), root :: String.t(), subscriber :: pid()) ::
               {:ok, pid()} | {:error, term()}
@@ -213,6 +220,19 @@ defmodule Lagrange.Storage.Backend do
       nil -> mod.call(at, request)
       fun -> mod.stream(at, request, fun)
     end
+  end
+
+  @doc """
+  Starts `argv` as `run/3` does, with its input held open (`sandbox/FR-1560`):
+  the answer is a handle that sends the calling process `{handle, {:data, chunk}}`
+  for each chunk of output and `{handle, {:exit_status, status}}` once, and takes
+  `{:write, iodata}`, `:close` (the child's EOF) and `:terminate`. `:clean_env`
+  starts the child from an empty environment plus `:env`.
+  """
+  @spec start(String.t(), [String.t()], keyword()) :: {:ok, pid()} | {:error, term()}
+  def start(path, argv, opts \\ []) do
+    {mod, at, root, rel} = resolve(path)
+    mod.start(at, {:run, root, argv, Keyword.put_new(opts, :cd, rel)}, self())
   end
 
   @doc "Sorted lines of path, size, mode and sha256 for every file of a workspace (`sandbox/FR-1561`)."

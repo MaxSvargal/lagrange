@@ -4,15 +4,18 @@
 # holding main at the forward URL while the mirror's green names another commit (`deployment/FR-443`; lagrange-green runs
 # this hook after it moves green) unless the row sets `forward_hold: false`, as a fleet forward to a check host does (`deployment/FR-1529`),
 # moving main and green by fast-forward only, a refusal written to forward.state and forward-diverged (`deployment/FR-1935`),
+# logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
+# A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`),
+# and sends none to a target that advertises no push options (`deployment/FR-2047`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
-{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1 if item.forward_hold | default(true) else 0]) %}
+{%   set _ = forwards.append([item.forward, item.forward_key | default(lagrange_mirror_owner_home.stat.path ~ '/.ssh/lagrange_forward'), 1 if item.forward_hold | default(true) else 0, item.forward_from | default('')]) %}
 {% endif %}
 {% for check in lagrange_loop_check_hosts if item.name in check.repos %}
-{%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key, 0]) %}
+{%   set _ = forwards.append([check.host ~ ':/srv/git/' ~ item.name ~ '.git', lagrange_loop_check_host_key, 0, '']) %}
 {% endfor %}
 dels=""
 landed=""
@@ -35,6 +38,9 @@ if [ -n "$landed" ] && git cat-file -p "$landed:.gatehouse.exs" 2>/dev/null | gr
 fi
 {% endif %}
 {% if forwards %}
+if [ -f forward.log ] && [ "$(wc -c <forward.log)" -gt 10485760 ]; then
+  tail -c 10485760 forward.log >forward.log.1.$$ && mv forward.log.1.$$ forward.log.1 && : >forward.log
+fi
 main="$(git rev-parse -q --verify refs/heads/main || true)"
 green="$(git rev-parse -q --verify refs/heads/green || true)"
 held=""
@@ -42,7 +48,7 @@ if [ -n "$main" ] && [ -n "$green" ] && [ "$main" != "$green" ]; then
   held=1
 fi
 state_url={{ (item.forward | default("")) | quote }}
-# forward URL KEY HOLD: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
+# forward URL KEY HOLD FROM: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
 # The row's own forward URL writes forward.state, one `REF<TAB>SHA<TAB>RESULT<TAB>TIME` line per fast-forward ref, by a rename.
 # Every other head and every tag is forced; main and green never are (`deployment/FR-1935`).
 # lagrange-green sets LAGRANGE_FORWARD_WAIT to wait for the forward, so its unit does not end it.
@@ -51,6 +57,7 @@ forward() {
   key=$2
   hold=""
   [ "$3" = 1 ] && hold=$held
+  from=$4
   state=""
   [ "$url" = "$state_url" ] && state=1
   if [ ! -f "$key" ]; then
@@ -58,27 +65,39 @@ forward() {
     return 0
   fi
   export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes"
+  # A target that advertises no push options takes the push without one (`deployment/FR-2047`).
+  send() {
+    sent="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" "$@" 2>&1)"
+    sent_rc=$?
+    case "$sent" in
+      *"does not support push options"*)
+        sent="$(git push --porcelain "$url" "$@" 2>&1)"
+        sent_rc=$?
+        ;;
+    esac
+    printf '%s\n' "$sent"
+    return "$sent_rc"
+  }
   # shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
   push() {
     now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    echo "$now forward to $url"
-    [ -z "$hold" ] || echo "main held at $main: green at $green"
-    git push --porcelain "$url" '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' \
-      '+refs/tags/*:refs/tags/*' $dels
-    echo "exit $?"
+    out="$(send '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' '+refs/tags/*:refs/tags/*' $dels)"
+    rc=$?
     fast=""
     [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
     [ -z "$green" ] || fast="$fast refs/heads/green:refs/heads/green"
     lines=""
     [ -z "$hold" ] || lines="refs/heads/main	$main	held	$now
 "
+    fout=""
     if [ -n "$fast" ]; then
-      out="$(git push --porcelain "$url" $fast 2>&1)"
-      echo "$out"
+      fout="$(send $fast)"
+      frc=$?
+      [ "$rc" != 0 ] || rc=$frc
       for spec in $fast; do
         ref=${spec%%:*}
         sha="$(git rev-parse -q --verify "$ref")"
-        row="$(printf '%s\n' "$out" | grep -F "	$spec	" || true)"
+        row="$(printf '%s\n' "$fout" | grep -F "	$spec	" || true)"
         case "$row" in
           '!'*'non-fast-forward'* | '!'*'fetch first'*)
             public="$(git ls-remote "$url" "$ref" 2>/dev/null | cut -f1)"
@@ -97,6 +116,17 @@ forward() {
     if [ "$state" = 1 ] && [ -n "$lines" ]; then
       printf '%s' "$lines" >forward.state.$$ && mv forward.state.$$ forward.state
     fi
+    { printf '%s\n' "$out"; printf '%s\n' "$fout"; } | awk -v at="$now" -v url="$url" -v rc="$rc" \
+      -v held="${hold:+main held at $main: green at $green}" '
+      /^=\t/ || /^To / || /^Done$/ || /^hint:/ || /^Everything up-to-date$/ || NF == 0 { next }
+      /^[ +*-]\t/ { pushed++ }
+      /^!\t/ { rejected++ }
+      { lines[n++] = $0 }
+      END {
+        printf "%s forward to %s pushed=%d rejected=%d exit=%d\n", at, url, pushed, rejected, rc
+        if (held != "") print held
+        for (i = 0; i < n; i++) print lines[i]
+      }'
   }
   if [ -n "${LAGRANGE_FORWARD_WAIT:-}" ]; then
     push </dev/null >>forward.log 2>&1
@@ -104,8 +134,8 @@ forward() {
     (push) </dev/null >>forward.log 2>&1 &
   fi
 }
-{% for url, key, hold in forwards %}
-forward {{ url | quote }} {{ key | quote }} {{ hold }}
+{% for url, key, hold, from in forwards %}
+forward {{ url | quote }} {{ key | quote }} {{ hold }} {{ from | quote }}
 {% endfor %}
 {% endif %}
 exit 0

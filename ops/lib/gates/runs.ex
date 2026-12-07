@@ -269,6 +269,7 @@ defmodule Ops.Gates.Runs do
     {due, keys} =
       Gatehouse.ProjectKey.split(root, @gettext, projects,
         deps: :runtime,
+        dep_filter: message_source(root),
         globs: ["mix.lock"],
         salt: [
           Gatehouse.Sobelow.lock_row(root, "gettext"),
@@ -292,6 +293,23 @@ defmodule Ops.Gates.Runs do
       [] -> Mix.shell().info("gettext: #{length(due)} catalogues fresh")
       problems -> Mix.raise("gettext report:\n" <> Enum.join(problems, "\n"))
     end
+  end
+
+  # A dependency's file can add a message to a package's catalogue only
+  # when it names gettext, as a macro emitting one must, or is its mix.exs.
+  defp message_source(root) do
+    named =
+      case System.cmd(
+             "git",
+             ["grep", "--untracked", "-l", "-i", "-I", "gettext", "--", "packages/*/lib/**"],
+             cd: root,
+             stderr_to_stdout: true
+           ) do
+        {out, 0} -> MapSet.new(String.split(out, "\n", trim: true))
+        _none -> MapSet.new()
+      end
+
+    &(MapSet.member?(named, &1) or Path.basename(&1) == "mix.exs")
   end
 
   defp catalogue(check, root, project) do
@@ -473,6 +491,36 @@ defmodule Ops.Gates.Runs do
           {output, _status} -> Mix.raise("tree_guards failed:\n" <> output)
         end
     end
+  end
+
+  @doc """
+  Runs `mix lagrange_test_kit.inventory` in each package whose `config/test.exs` sets
+  `inventory: :gate`; a fact no law covers fails the step naming the package (`testing/FR-1636`).
+  """
+  def platform_inventory do
+    packages =
+      for path <- Path.wildcard(Path.join(@root, "packages/*/config/test.exs")),
+          File.read!(path) =~ "inventory: :gate",
+          do: path |> Path.dirname() |> Path.dirname()
+
+    failed =
+      for package <- packages,
+          {output, status} =
+            System.cmd("mix", ["lagrange_test_kit.inventory"],
+              cd: package,
+              env: [
+                {"MIX_ENV", "test"},
+                {"MIX_DEPS_PATH", Path.join(@root, "deps")},
+                {"MIX_BUILD_PATH", nil}
+              ],
+              stderr_to_stdout: true
+            ),
+          status != 0,
+          do: "#{Path.relative_to(package, @root)}:\n#{output}"
+
+    if failed != [], do: Mix.raise("platform_inventory failed:\n" <> Enum.join(failed, "\n"))
+
+    Mix.shell().info("platform_inventory: #{length(packages)} packages hold")
   end
 
   def package_tests(argv, root \\ @root) do

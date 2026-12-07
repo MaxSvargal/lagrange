@@ -104,6 +104,9 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @step %Spark.Dsl.Entity{
     name: :step,
     describe: "A step that runs its executor once and records its result.",
+    examples: [
+      "step :reserve, run: MyApp.Steps.Reserve, compensate: MyApp.Steps.Reserve, queue: :stock"
+    ],
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :step],
@@ -113,6 +116,13 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @map %Spark.Dsl.Entity{
     name: :map,
     describe: "One child stage per item of an earlier step's list, joined once.",
+    examples: [
+      """
+      map :scripts, over: {:outline, "scenes"}, max_concurrency: 2 do
+        step :write, run: MyApp.Steps.Write
+      end
+      """
+    ],
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :map],
@@ -134,6 +144,9 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @wait %Spark.Dsl.Entity{
     name: :wait,
     describe: "Waits for a condition, a signal or a timer, checked by the engine's clock.",
+    examples: [
+      "wait :payment, on: {:signal, :paid}, deadline: :timer.hours(24), on_deadline: :remind"
+    ],
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :wait],
@@ -157,6 +170,7 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @branch %Spark.Dsl.Entity{
     name: :branch,
     describe: "Continues at the first arm whose `{module, function}` holds, else at `else`.",
+    examples: ["branch :size, when: [large: {MyApp.Orders, :large?}], else: :small"],
     target: Step,
     args: [:name],
     auto_set_fields: [kind: :branch, pure: true],
@@ -171,6 +185,7 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @child %Spark.Dsl.Entity{
     name: :flow,
     describe: "A child run of another flow on this run's input.",
+    examples: ["flow :invoice, MyApp.InvoiceFlow, parent: :cancel"],
     target: Step,
     args: [:name, :flow],
     auto_set_fields: [kind: :flow],
@@ -199,6 +214,7 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     name: :retire,
     describe:
       "A step the flow no longer has; runs recorded at it resume at `resume_at` (`agents/FR-543`).",
+    examples: ["retire :enrich, resume_at: :publish"],
     target: Dsl.Retire,
     args: [:name],
     schema: [
@@ -210,6 +226,15 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @flow %Spark.Dsl.Section{
     name: :flow,
     describe: "The steps of the flow, in run order.",
+    examples: [
+      """
+      flow do
+        step :reserve, run: MyApp.Steps.Reserve
+        wait :payment, on: {:signal, :paid}
+        step :ship, run: MyApp.Steps.Ship
+      end
+      """
+    ],
     entities: [@step, @map, @wait, @branch, @child, @retire]
   }
 
@@ -217,6 +242,14 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     name: :start_form,
     describe:
       "The form a person starts the flow from (`agents/FR-482`), in the inputs and choices of a gate.",
+    examples: [
+      """
+      start_form do
+        title "Write an ad"
+        input :topic, :string, label: "Topic"
+      end
+      """
+    ],
     schema: [
       title: [type: :string, doc: "What the catalog calls the flow."],
       description: [type: :string, default: ""]
@@ -232,6 +265,7 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
   @setting %Spark.Dsl.Entity{
     name: :setting,
     describe: "A typed key a tenant may set, with its code default (`engine/FR-552`).",
+    examples: ["setting :threshold, :decimal, default: 0"],
     target: Dsl.Setting,
     args: [:name, :type],
     schema:
@@ -247,6 +281,7 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     name: :choice,
     describe:
       "A choice among the flow's coded variants, which a `branch` reads from its context (`engine/FR-552`).",
+    examples: ["choice :route, [:single, :two_level], default: :single"],
     target: Dsl.Choice,
     args: [:name, :values],
     schema:
@@ -261,6 +296,14 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     name: :settings,
     describe:
       "What a tenant may set for the flow, as a versioned row a run pins at admission (`engine/FR-552`).",
+    examples: [
+      """
+      settings do
+        policy MyApp.Checks.Manager
+        setting :threshold, :decimal, default: 0
+      end
+      """
+    ],
     schema: [
       policy: [
         type: :atom,
@@ -271,12 +314,40 @@ defmodule Lagrange.Engine.Flow.Dsl.Extension do
     entities: [@setting, @choice]
   }
 
+  @compensates %Spark.Dsl.Entity{
+    name: :compensates,
+    target: Dsl.Compensates,
+    args: [:step],
+    describe:
+      "Running the step and its compensation, over a drawn sequence of inputs, leaves the state before it (`verification/FR-1244`).",
+    examples: ["compensates :reserve, input: {Stock.Generators, :reserve}, over: [Stock]"],
+    schema: [
+      step: [type: :atom, required: true, doc: "The step that declares a compensation."],
+      input: [
+        type: :any,
+        doc: "A `{Module, :fun}` answering a generator of the flow's input; `%{}` when absent."
+      ],
+      over: [
+        type: {:wrap_list, :atom},
+        doc:
+          "The domains or resources whose tenant rows are the state; every domain of the flow's application when absent."
+      ]
+    ]
+  }
+
+  @verification %Spark.Dsl.Section{
+    name: :verification,
+    describe: "The laws the flow's steps keep.",
+    examples: ["verification do\n  compensates :reserve\nend"],
+    entities: [@compensates]
+  }
+
   use Spark.Dsl.Extension,
-    sections: [@flow, @start_form, @settings],
+    sections: [@flow, @start_form, @settings, @verification],
     transformers: [
       Dsl.Transformers.BuildSteps,
       Dsl.Transformers.ProcessDefaults,
       Dsl.Transformers.Check
     ],
-    verifiers: [Dsl.Verifiers.StepsResolve]
+    verifiers: [Dsl.Verifiers.StepsResolve, Dsl.Verifiers.CompensatesResolve]
 end

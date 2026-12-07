@@ -11,16 +11,19 @@ defmodule Gatehouse.Complexity do
   (`verification/FR-1092`).
 
   The `complexity:` section of `.gatehouse.exs`: `packages:`, the glob of
-  package directories (default `packages/*`).
+  package directories (default `packages/*`); `declarations:` (default
+  `[]`), modules whose `use` makes a `lib` module a declaration, adds rows of
+  `lib` and `test` lines per declaration (`testing/FR-1015`).
   """
   @behaviour Gatehouse.Check
 
   alias Gatehouse.{Bookkeeping, Config, Finding, SourceCache, Touched}
 
   @file_name "complexity.ceiling"
-  @settings [packages: "packages/*"]
+  @settings [packages: "packages/*", declarations: []]
   @limits %{module: 400, function: 40, moduledoc: 15}
   @rows ~w(modules_over_400 functions_over_40 moduledocs_over_15 config_keys env_vars single_impl_behaviours)
+  @declaration_rows ~w(lines_per_declaration test_lines_per_declaration)
   @defs [:def, :defp, :defmacro, :defmacrop]
   @env_reads [:get_env, :fetch_env, :fetch_env!, :compile_env, :compile_env!]
   @mocks [:Mox, :Hammox]
@@ -40,8 +43,8 @@ defmodule Gatehouse.Complexity do
     for {dir, measures} <- measure(root),
         Touched.under?(touched, [dir]),
         ceilings = ceilings(Path.join(root, dir)),
-        row <- @rows,
-        {count, all} = Map.fetch!(measures, row),
+        row <- @rows ++ @declaration_rows,
+        {count, all} <- [Map.get(measures, row)],
         count > Map.get(ceilings, row, 0),
         named = touched_names(all, touched),
         named != [] do
@@ -68,8 +71,9 @@ defmodule Gatehouse.Complexity do
   @doc """
   Writes each package's `complexity.ceiling`: a row more than two bands
   of its `bookkeeping: [ratchets:]` entry above its measure is lowered to
-  the measure plus one band (`verification/FR-1090`), a missing row is
-  added at the measure, and no row is raised.
+  the measure plus one band (`verification/FR-1090`), a missing row
+  the package measured is added at the measure plus one band, and no row
+  is raised.
   """
   @spec write(Path.t()) :: [Path.t()]
   def write(root), do: write_rows(root, measure(root))
@@ -117,7 +121,13 @@ defmodule Gatehouse.Complexity do
       end)
 
     held = for line <- lines, %{key: key} <- [row(line)], into: MapSet.new(), do: key
-    added = for row <- @rows, row not in held, do: "#{row} #{elem(measures[row], 0)}"
+
+    added =
+      for row <- @rows ++ @declaration_rows,
+          {count, _} <- [measures[row]],
+          row not in held,
+          do: "#{row} #{count + Bookkeeping.band_width(band, count)}"
+
     Enum.join(kept ++ added, "\n") <> "\n"
   end
 
@@ -154,7 +164,8 @@ defmodule Gatehouse.Complexity do
 
       scans = Map.new(dirs, &{&1, scan_tree(root, &1)})
       impls = implementations(scans)
-      result = Enum.map(dirs, &{&1, measures(scans[&1].lib, impls)})
+      declared = Enum.map(settings(root)[:declarations], &inspect/1)
+      result = Enum.map(dirs, &{&1, measures(scans[&1], impls, declared)})
       SourceCache.save()
       result
     end)
@@ -169,7 +180,7 @@ defmodule Gatehouse.Complexity do
     %{lib: files.("lib/**/*.ex"), test: files.("test/**/*.{ex,exs}")}
   end
 
-  defp measures(lib, impls) do
+  defp measures(%{lib: lib, test: test}, impls, declared) do
     facts = fn key -> for {path, scan} <- lib, fact <- scan[key], do: {path, fact} end
 
     modules =
@@ -200,6 +211,34 @@ defmodule Gatehouse.Complexity do
       "env_vars" => counted(facts.(:env_vars) |> Enum.map(&elem(&1, 1)) |> Enum.uniq()),
       "single_impl_behaviours" => counted(Enum.uniq(behaviours))
     }
+    |> Map.merge(per_declaration(lib, test, declared))
+  end
+
+  # `testing/FR-1015`, `testing/FR-1016`: a declaration is a `lib` module
+  # that `use`s a module named in `declarations:`.
+  defp per_declaration(_lib, _test, []), do: %{}
+
+  defp per_declaration(lib, test, declared) do
+    modules =
+      for {_path, scan} <- lib,
+          {module, target} <- scan.uses,
+          target in declared,
+          uniq: true,
+          do: module
+
+    case length(modules) do
+      0 ->
+        %{}
+
+      n ->
+        lines = fn files -> Enum.sum(for {_path, scan} <- files, do: scan.lines) end
+        ratio = fn total -> {div(total, n), ["lines #{total}", "declarations #{n}"]} end
+
+        %{
+          "lines_per_declaration" => ratio.(lines.(lib)),
+          "test_lines_per_declaration" => ratio.(lines.(test))
+        }
+    end
   end
 
   defp counted(names), do: {length(names), Enum.sort(names)}
@@ -227,7 +266,9 @@ defmodule Gatehouse.Complexity do
       config_keys: [],
       env_vars: [],
       behaviours: [],
-      implements: []
+      implements: [],
+      uses: [],
+      lines: non_blank(source)
     }
 
     case Code.string_to_quoted(source,
@@ -237,8 +278,14 @@ defmodule Gatehouse.Complexity do
          ) do
       {:ok, ast} ->
         heredocs = heredoc_lines(ast)
-        facts = walk(ast, [], aliases(ast), heredocs, empty)
-        Map.new(facts, fn {key, list} -> {key, Enum.reverse(list)} end)
+        aliases = aliases(ast)
+        facts = walk(ast, [], aliases, heredocs, empty)
+        facts = %{facts | uses: uses(ast, [], aliases, [])}
+
+        Map.new(facts, fn
+          {key, list} when is_list(list) -> {key, Enum.reverse(list)}
+          pair -> pair
+        end)
 
       {:error, _} ->
         empty
@@ -364,6 +411,32 @@ defmodule Gatehouse.Complexity do
     do: Enum.reduce(list, facts, &walk(&1, scope, aliases, heredocs, &2))
 
   defp walk_children(_leaf, _scope, _aliases, _heredocs, facts), do: facts
+
+  defp non_blank(source),
+    do: source |> String.split("\n") |> Enum.count(&(String.trim(&1) != ""))
+
+  # Each `{module, used module}` outside a `quote` block.
+  defp uses({:defmodule, _, [name, [{_do, body}]]}, scope, aliases, acc),
+    do: uses(body, scope ++ alias_parts(name), aliases, acc)
+
+  defp uses({:quote, _, _}, _scope, _aliases, acc), do: acc
+
+  defp uses({:use, _, [target | _]}, scope, aliases, acc) when scope != [] do
+    case module_name(target, scope, aliases) do
+      nil -> acc
+      used -> [{Enum.join(scope, "."), used} | acc]
+    end
+  end
+
+  defp uses({form, _, args}, scope, aliases, acc) when is_list(args),
+    do: uses([form | args], scope, aliases, acc)
+
+  defp uses({left, right}, scope, aliases, acc), do: uses([left, right], scope, aliases, acc)
+
+  defp uses(list, scope, aliases, acc) when is_list(list),
+    do: Enum.reduce(list, acc, &uses(&1, scope, aliases, &2))
+
+  defp uses(_leaf, _scope, _aliases, acc), do: acc
 
   defp add(facts, key, fact), do: Map.update!(facts, key, &[fact | &1])
 

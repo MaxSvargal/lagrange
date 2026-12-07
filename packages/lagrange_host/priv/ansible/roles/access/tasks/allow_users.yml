@@ -1,0 +1,76 @@
+# The AllowUsers of the hardening drop-in, checked and shown before the drop-in is written (deployment/FR-2024).
+- name: The account table
+  ansible.builtin.slurp:
+    src: "{{ lagrange_ssh_passwd }}"
+  register: lagrange_ssh_passwd_now
+
+- name: The service accounts and their homes
+  ansible.builtin.set_fact:
+    lagrange_ssh_service_homes: >-
+      {{ (lagrange_ssh_passwd_now.content | b64decode).splitlines()
+         | select('match', '^[^:#]+:[^:]*:([1-9][0-9]{0,2}):')
+         | map('split', ':') | list }}
+
+- name: The service accounts' authorized keys
+  ansible.builtin.stat:
+    path: "{{ item[5] }}/.ssh/authorized_keys"
+  loop: "{{ lagrange_ssh_service_homes }}"
+  loop_control:
+    label: "{{ item[0] }}"
+  register: lagrange_ssh_service_keys
+
+- name: AllowUsers keeps every service account holding a key
+  ansible.builtin.set_fact:
+    lagrange_ssh_allow_users: >-
+      {{ (lagrange_ssh_allow_users
+          + (lagrange_ssh_service_keys.results | selectattr('stat.exists') | selectattr('stat.size', 'gt', 0)
+             | map(attribute='item') | map('first') | list))
+         | reject('in', ['', 'root']) | unique | list
+         if lagrange_ssh_allow_users | length > 0 else [] }}
+
+- name: The authorized keys under the people's homes
+  ansible.builtin.find:
+    paths: ["{{ lagrange_ssh_home_root }}"]
+    patterns: authorized_keys
+    hidden: true
+    recurse: true
+    depth: 3
+    size: "1"
+  register: lagrange_ssh_home_keys
+
+- name: The accounts holding a key that AllowUsers would refuse
+  ansible.builtin.set_fact:
+    lagrange_ssh_locked_out: >-
+      {{ lagrange_ssh_home_keys.files | map(attribute='path')
+         | select('match', '^' ~ (lagrange_ssh_home_root | regex_escape) ~ '/[^/]+/\.ssh/authorized_keys$')
+         | map('regex_replace', '^.*/([^/]+)/\.ssh/authorized_keys$', '\1')
+         | reject('in', lagrange_ssh_allow_users + ['root']) | sort | list }}
+
+- name: No account with a key is locked out
+  ansible.builtin.assert:
+    that: lagrange_ssh_allow_users | length == 0 or lagrange_ssh_locked_out | length == 0
+    fail_msg: >-
+      AllowUsers would lock out {{ lagrange_ssh_locked_out | join(', ') }}, who hold an authorized key under
+      {{ lagrange_ssh_home_root }}; add them to lagrange_ssh_extra_users in this host's variables, or remove their
+      keys, and converge again. Nothing was changed.
+    quiet: true
+
+- name: The drop-in as it is now
+  ansible.builtin.slurp:
+    src: "{{ lagrange_sshd_dropin }}"
+  register: lagrange_ssh_dropin_now
+  failed_when: false
+
+- name: The AllowUsers the drop-in holds now
+  ansible.builtin.set_fact:
+    lagrange_ssh_allow_users_now: >-
+      {{ ((lagrange_ssh_dropin_now.content | default('') | b64decode)
+          | regex_findall('(?mi)^\s*AllowUsers\s+(.*)$') | join(' ')).split() }}
+
+- name: The AllowUsers change this converge makes
+  ansible.builtin.debug:
+    msg: >-
+      AllowUsers: {{ 'unchanged' if lagrange_ssh_allow_users | sort == lagrange_ssh_allow_users_now | sort
+      else ('adds ' ~ (lagrange_ssh_allow_users | reject('in', lagrange_ssh_allow_users_now) | join(' ') or 'none')
+            ~ '; removes ' ~ (lagrange_ssh_allow_users_now | reject('in', lagrange_ssh_allow_users) | join(' ') or 'none')
+            ~ '; then ' ~ (lagrange_ssh_allow_users | join(' ') or 'every account')) }}

@@ -44,6 +44,7 @@ defmodule Lagrange.Product.Wiring do
     checkout(root) ++
       named ++
       Enum.reject(path_forms(root), &MapSet.member?(lines, {elem(&1, 0), elem(&1, 1)})) ++
+      dependency_forms(root) ++
       starting_suites(root) ++
       root_pin(root) ++
       Lagrange.Product.Shape.findings(root, opts)
@@ -66,6 +67,53 @@ defmodule Lagrange.Product.Wiring do
 
     configs ++ stylesheets
   end
+
+  @hand_path "takes a package from a path into the checkout; write it as {:PACKAGE, lagrange(:PACKAGE)} (platform/FR-318)"
+  @hand_env "writes an env beside lagrange(...); lagrange/1 sets env: Mix.env() itself, so " <>
+              "write {:PACKAGE, lagrange(:PACKAGE)} (platform/FR-318)"
+
+  defp dependency_forms(root) do
+    for path <- sources(root, [".exs"]),
+        Path.basename(path) == "mix.exs",
+        {:ok, ast} <- [parse(File.read!(Path.join(root, path)))],
+        node <- Macro.prewalker(ast),
+        message = dependency_form(node),
+        do: {path, line(node), message}
+  end
+
+  defp dependency_form({:__block__, _, [{{:__block__, _, [name]}, value}]})
+       when is_atom(name) and name != :lagrange do
+    cond do
+      checkout_path_option?(value) -> form(@hand_path, name)
+      env_beside_call?(value) -> form(@hand_env, name)
+      true -> nil
+    end
+  end
+
+  defp dependency_form(_node), do: nil
+
+  defp form(message, name), do: String.replace(message, "PACKAGE", Atom.to_string(name))
+
+  defp checkout_path_option?(opts) when is_list(opts) do
+    Enum.any?(opts, fn
+      {{:__block__, _, [:path]}, value} ->
+        text = Macro.to_string(value)
+        text =~ "deps/lagrange" or text =~ "@lagrange" or text =~ "lagrange("
+
+      _other ->
+        false
+    end)
+  end
+
+  defp checkout_path_option?(_value), do: false
+
+  defp env_beside_call?({:++, _, [{:lagrange, _, args}, opts]}) when is_list(args),
+    do: match?({:__block__, _, [list]} when is_list(list), opts) and env_key?(opts)
+
+  defp env_beside_call?(_value), do: false
+
+  defp env_key?({:__block__, _, [list]}),
+    do: Enum.any?(list, &match?({{:__block__, _, [:env]}, _}, &1))
 
   defp root_pin(root) do
     with {:ok, source} <- File.read(Path.join(root, "mix.exs")),

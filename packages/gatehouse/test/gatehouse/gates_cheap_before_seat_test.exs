@@ -19,6 +19,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @gib 1024 * 1024 * 1024
+  @stops %{"GATEHOUSE_KEEP_GOING" => "0"}
   @cheap ~w(loop.rehearsal text)
   @expensive ~w(compile affected)
 
@@ -38,7 +39,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
     Config.put_scoped(:disk_floor_env, :unset)
     Config.put_scoped(:root, dir)
     Config.put_scoped(:docker_free_bytes, {:ok, 100 * @gib})
-    Config.put_scoped(:cheap_env, %{})
+    Config.put_scoped(:cheap_env, @stops)
     GitFixture.repo!(dir, %{"a.txt" => "a\n", "b.txt" => "b\n", ".gitignore" => "/_build/\n"})
 
     on_exit(fn -> :persistent_term.erase(Gate) end)
@@ -135,6 +136,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
     Process.delete(:landed)
     Process.delete(:freeing)
     File.rm(Path.join(Config.root(), "_build/prepush.passed"))
+    Config.put_scoped(:env, %{"GATEHOUSE_ALL" => if(opts[:all], do: "1")})
 
     outcome =
       try do
@@ -253,7 +255,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
   @tag scenario: "testing/FR-1318/S4"
   test "--all and GATEHOUSE_CHEAP_STOP=0 wait for their seat first", %{holder: first} do
     for {opts, env} <- [{[all: true], %{}}, {[], %{"GATEHOUSE_CHEAP_STOP" => "0"}}] do
-      Config.put_scoped(:cheap_env, env)
+      Config.put_scoped(:cheap_env, Map.merge(@stops, env))
 
       holder =
         if Process.alive?(first), do: first, else: hold(Gatehouse.HeavyRun.Records.host_seats())

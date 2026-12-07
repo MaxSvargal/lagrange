@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Inbox do
 
   alias Gatehouse.OpenSpec.Tasks, as: TaskLines
   alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
-  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, InboxCursor, Item, Loop, TaskRun}
 
   @doc "Opens an item unless one with the same `key` exists; the item."
   @spec open(Path.t(), map()) :: struct()
@@ -162,6 +162,72 @@ defmodule Lagrange.Loop.Inbox do
     end
   end
 
+  @doc """
+  Blocks up to `seconds` until an item addressed to `addressee` opens or
+  changes after the cursor of `opts[:client]` (default `default`), prints
+  nothing itself and moves the cursor past the items it returns
+  (`coding-loop/FR-1618`). The cursor is a store row, so a new session with
+  the same client reads from where the last call stopped; a client with no
+  cursor starts from the items open now, and `from_start: true` from none.
+  A wait that times out returns `[]` and leaves the cursor. Reads every
+  `opts[:poll_ms]` (default 15000).
+  """
+  @spec wait_from(Path.t(), String.t(), non_neg_integer(), keyword()) :: [struct()]
+  def wait_from(root, addressee, seconds, opts \\ []) do
+    client = opts[:client] || "default"
+    poll = opts[:poll_ms] || 15_000
+    until = System.monotonic_time(:millisecond) + seconds * 1000
+    mine = for i <- items(root), i.addressee == addressee, do: i
+
+    seen =
+      cond do
+        opts[:from_start] -> put_cursor(root, addressee, client, %{})
+        cursor = read_cursor(root, addressee, client) -> cursor.seen
+        true -> put_cursor(root, addressee, client, fingerprints(mine))
+      end
+
+    waited_from(root, addressee, client, seen, until, poll)
+  end
+
+  defp waited_from(root, addressee, client, seen, until, poll) do
+    open = for i <- items(root), i.addressee == addressee, do: i
+    new = Enum.reject(open, &(seen[&1.id] == fingerprint(&1)))
+    left = until - System.monotonic_time(:millisecond)
+
+    cond do
+      new != [] ->
+        kept = Map.take(seen, Enum.map(open, & &1.id))
+        put_cursor(root, addressee, client, Map.merge(kept, fingerprints(new)))
+        new
+
+      left <= 0 ->
+        []
+
+      true ->
+        Process.sleep(min(poll, left))
+        waited_from(root, addressee, client, seen, until, poll)
+    end
+  end
+
+  defp fingerprint(item), do: :erlang.phash2({item.reason, item.data, item.addressee})
+  defp fingerprints(items), do: Map.new(items, &{&1.id, fingerprint(&1)})
+
+  defp read_cursor(root, addressee, client) do
+    InboxCursor
+    |> Ash.Query.filter(repo_root == ^root and addressee == ^addressee and client == ^client)
+    |> Ash.read_first!()
+  end
+
+  defp put_cursor(root, addressee, client, seen) do
+    Ash.create!(
+      InboxCursor,
+      %{repo_root: root, addressee: addressee, client: client, seen: seen},
+      action: :put
+    )
+
+    seen
+  end
+
   @doc "The open items kept under `repo_root` exactly, oldest first."
   @spec rows(String.t()) :: [struct()]
   def rows(repo_root),
@@ -185,6 +251,17 @@ defmodule Lagrange.Loop.Inbox do
         item.key == key,
         item.reason != reason or item.data != data,
         do: Ash.update!(item, %{reason: reason, data: data}, action: :fold)
+
+    :ok
+  end
+
+  @doc "Addresses the open item keyed `key` in `root` to the person."
+  @spec escalate(Path.t(), String.t()) :: :ok
+  def escalate(root, key) do
+    for item <- rows(root),
+        item.key == key,
+        item.addressee != "person",
+        do: Ash.update!(item, %{}, action: :escalate)
 
     :ok
   end
@@ -242,9 +319,9 @@ defmodule Lagrange.Loop.Inbox do
 
         reason =
           if others == [],
-            do: run.ask,
+            do: TaskRun.asked(run),
             else:
-              "#{run.ask} (#{length(group)} runs wait on this ask; also " <>
+              "#{TaskRun.asked(run)} (#{length(group)} runs wait on this ask; also " <>
                 Enum.map_join(others, ", ", &String.slice(&1.id, 0, 8)) <>
                 "; one answer settles all)"
 
@@ -342,7 +419,7 @@ defmodule Lagrange.Loop.Inbox do
           addressee: if(scr?(run.ask), do: "person", else: "orchestrator"),
           change: run.change,
           task: run.task,
-          reason: run.ask || "",
+          reason: TaskRun.asked(run),
           key: key,
           data: %{"raised" => 1, "first_raised" => at, "last_raised" => at, "run" => run.id}
         })
@@ -355,7 +432,7 @@ defmodule Lagrange.Loop.Inbox do
             "run" => run.id
           })
 
-        Ash.update!(item, %{reason: run.ask || item.reason, data: data}, action: :fold)
+        Ash.update!(item, %{reason: TaskRun.asked(run), data: data}, action: :fold)
     end
   end
 
@@ -693,6 +770,35 @@ defmodule Lagrange.Loop.Inbox do
         end
     end
   end
+
+  @doc """
+  The orchestrator's one push (`coding-loop/FR-2041`): with a question or a
+  block, one `notify/3` call batching them with every open person-addressed
+  item; with neither, nothing is sent and a `push_skipped` event is recorded.
+  """
+  @spec push(Path.t(), keyword() | nil, [String.t()], String.t() | nil) ::
+          :sent | :skipped | {:error, term()}
+  def push(root, config, questions, block) do
+    if questions == [] and block in [nil, ""] do
+      event(root, "push_skipped", %{"open_person" => length(person_items(root))})
+      :skipped
+    else
+      input = %{
+        "kind" => "push",
+        "questions" => questions,
+        "block" => block,
+        "person" =>
+          for(
+            i <- person_items(root),
+            do: %{"key" => i.key, "kind" => i.kind, "change" => i.change, "reason" => i.reason}
+          )
+      }
+
+      with :ok <- notify(root, config, input), do: :sent
+    end
+  end
+
+  defp person_items(root), do: Enum.filter(items(root), &(&1.addressee == "person"))
 
   defp event(root, kind, data),
     do: Ash.create!(Event, %{repo_root: root, kind: kind, data: data}, action: :record)

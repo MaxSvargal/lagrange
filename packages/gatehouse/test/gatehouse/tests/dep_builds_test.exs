@@ -1,5 +1,8 @@
 defmodule Gatehouse.Tests.DepBuildsTest do
+  # protects: a package build's stale or torn Hex dependencies lose their scm stamp before the directory compiles
   use ExUnit.Case, async: true
+
+  import ExUnit.CaptureIO
 
   alias Gatehouse.Tests.DepBuilds
 
@@ -67,6 +70,30 @@ defmodule Gatehouse.Tests.DepBuildsTest do
     assert Enum.all?(Map.keys(@lock), &manifest?(lib, &1))
   end
 
+  defp ebin(lib, app, modules, beams) do
+    dir = Path.join([lib, Atom.to_string(app), "ebin"])
+    File.mkdir_p!(dir)
+    app_file = {:application, app, [vsn: ~c"1.0.0", modules: modules]}
+    File.write!(Path.join(dir, "#{app}.app"), :io_lib.format("~p.~n", [app_file]))
+    for module <- beams, do: File.write!(Path.join(dir, "#{module}.beam"), "")
+  end
+
+  @tag scenario: "testing/FR-1731/S1"
+  test "a build missing a beam its app file names marks it and its readers", %{
+    package: package,
+    lib: lib
+  } do
+    for {app, at} <- [spark: 100, jason: 100, ash: 200, ash_backpex: 300],
+        do: built(lib, app, @lock[app], at)
+
+    ebin(lib, :spark, [:spark, :spark_dsl, Spark.Dsl], [Spark.Dsl])
+    ebin(lib, :jason, [:jason], [:jason])
+
+    assert DepBuilds.mark_stale(package, []) == %{lib => [:ash, :ash_backpex, :spark]}
+    refute manifest?(lib, :spark)
+    assert manifest?(lib, :jason)
+  end
+
   test "MIX_BUILD_PATH names the one build it reads", %{package: package, tmp_dir: root} do
     lib = Path.join(root, "elsewhere/lib")
     built(lib, :spark, put_elem(@lock.spark, 2, "2.7.9"), 100)
@@ -74,5 +101,33 @@ defmodule Gatehouse.Tests.DepBuildsTest do
 
     assert DepBuilds.mark_stale(package, [{"MIX_BUILD_PATH", Path.join(root, "elsewhere")}]) ==
              %{lib => [:ash]}
+  end
+
+  # protects: a gate step that marks a package build while another step's mix
+  # compiles its deps there, which fails that mix on its own recheck
+  test "it marks nothing while a mix holds the build's lock, and judges what that mix left", %{
+    package: package,
+    lib: lib
+  } do
+    built(lib, :spark, put_elem(@lock.spark, 2, "2.7.9"), 100)
+    for app <- [:ash, :ash_backpex, :jason], do: built(lib, app, @lock[app], 200)
+
+    capture_io(:stderr, fn ->
+      marking =
+        Mix.Project.with_build_lock([deps_build_path: Path.dirname(lib)], fn ->
+          task = Task.async(fn -> DepBuilds.mark_stale(package, [{"MIX_ENV", "test"}]) end)
+          assert Task.yield(task, 500) == nil
+          assert manifest?(lib, :ash)
+
+          for {app, at} <- [spark: 300, ash: 400, ash_backpex: 500],
+              do: built(lib, app, @lock[app], at)
+
+          task
+        end)
+
+      assert Task.await(marking) == %{lib => []}
+    end)
+
+    assert Enum.all?([:spark, :ash, :ash_backpex], &manifest?(lib, &1))
   end
 end

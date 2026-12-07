@@ -24,4 +24,22 @@ defmodule LagrangeHost.BaseLogrotateTest do
                false
            end)
   end
+
+  test "logrotate runs hourly, so the size bound holds within the day" do
+    dropin = File.read!(Path.join(@role, "files/logrotate-timer-hourly.conf"))
+    assert dropin =~ ~r/^OnCalendar=$/m
+    assert dropin =~ ~r/^OnCalendar=hourly$/m
+
+    tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/journal.yml"))
+
+    assert Enum.any?(tasks, fn
+             %{
+               "ansible.builtin.copy" => %{"src" => "logrotate-timer-hourly.conf", "dest" => dest}
+             } ->
+               dest == "/etc/systemd/system/logrotate.timer.d/10-hourly.conf"
+
+             _task ->
+               false
+           end)
+  end
 end

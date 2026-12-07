@@ -65,7 +65,9 @@ checkout has its own pool, so dev1 keeps up to 12 slots for each product.
 
 The orchestrator acts on one cause at a time, so the item names the first
 class that holds in a fixed order: a task everyone waits on is the
-cheapest to act on, a red gate next, then capacity, then refusals. It is
+cheapest to act on, then the park cause most ended runs share (added
+2026-12-02, when 91 failed loops in a day stalled RESHER on harness
+parks), a red gate next, then capacity, then refusals. It is
 held because a closed item with no converged task is the silence this
 change removes. It is keyed by repository, not change, so a product with
 many standing changes still opens one.

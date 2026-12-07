@@ -1,0 +1,152 @@
+# protects: coding-loop/FR-2128 a checkout on a host whose mix is lagrange-mix is prepared without a mix command, so no
+# preparation waits for a seat; coding-loop/FR-2129 each preparation records the wall of each of its steps and the
+# report prints each step's median
+defmodule Lagrange.Loop.PrepareOnSeatHostTest do
+  use Lagrange.Loop.Case, async: true
+
+  import ExUnit.CaptureIO
+
+  alias Lagrange.Loop.{Prepared, Worktree}
+  alias Lagrange.Loop.Store.Event
+
+  require Ash.Query
+
+  defp prepared(root) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(kind == "prepared")
+    |> Ash.read!()
+  end
+
+  # A mix runner whose clock moves 500 s on `compile` and 10 s on any other step.
+  defp stubs(test) do
+    {:ok, clock} = Agent.start_link(fn -> 0 end)
+
+    cmd = fn ["mix" | args], _dir, _env ->
+      send(test, {:mix, args})
+      Agent.update(clock, &(&1 + if(args == ["compile"], do: 500_000, else: 10_000)))
+      {"", 0}
+    end
+
+    [cmd: cmd, clock: fn -> Agent.get(clock, & &1) end, cpu: fn -> 0 end]
+  end
+
+  # A `mix` that resolves, through a link, to a file named `name`.
+  defp mix_named(_dir, name) do
+    bin = Path.join(System.tmp_dir!(), "prepare-mix-#{System.unique_integer([:positive])}")
+    on_exit(fn -> File.rm_rf(bin) end)
+    File.mkdir_p!(bin)
+    File.write!(Path.join(bin, name), "#!/bin/sh\nexit 0\n")
+    File.chmod!(Path.join(bin, name), 0o755)
+    File.ln_s!(name, Path.join(bin, "mix"))
+    Path.join(bin, "mix")
+  end
+
+  defp ran do
+    receive do
+      {:mix, args} -> [args | ran()]
+    after
+      0 -> []
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2128/S1"
+  test "a host whose mix is lagrange-mix prepares a checkout with no mix command", %{dir: dir} do
+    root = repo!(dir, %{})
+    path = Path.join(dir, "wt")
+    mix = mix_named(dir, "lagrange-mix")
+
+    assert :ok =
+             Worktree.create(
+               root,
+               path,
+               "loop/c/1",
+               "main",
+               stubs(self()) ++ [mix: mix, warm: nil]
+             )
+
+    assert ran() == []
+
+    assert [%{data: %{"wall_ms" => 0, "remote" => true, "steps_ms" => steps, "status" => "ok"}}] =
+             prepared(root)
+
+    assert steps == %{}
+  end
+
+  @tag scenario: "coding-loop/FR-2128/S2"
+  test "a host whose mix is the toolchain's prepares and checks the checkout as before", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+    path = Path.join(dir, "wt")
+    mix = mix_named(dir, "mix-1.20")
+
+    assert :ok =
+             Worktree.create(
+               root,
+               path,
+               "loop/c/1",
+               "main",
+               stubs(self()) ++ [mix: mix, warm: nil]
+             )
+
+    assert ran() == [
+             ["deps.get"],
+             ["compile"],
+             ["gatehouse.githooks"],
+             ["deps.loadpaths", "--no-compile"]
+           ]
+
+    assert [%{data: %{"remote" => false}}] = prepared(root)
+  end
+
+  @tag scenario: "coding-loop/FR-2129/S1"
+  test "a preparation records the wall of each step", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    assert :ok =
+             Worktree.prepare(
+               root,
+               stubs(self()) ++ [root: root, mix: mix_named(dir, "mix-1.20")]
+             )
+
+    assert [%{data: %{"wall_ms" => 520_000, "steps_ms" => steps}}] = prepared(root)
+
+    assert steps == %{"deps.get" => 10_000, "compile" => 500_000, "gatehouse.githooks" => 10_000}
+  end
+
+  @tag scenario: "coding-loop/FR-2129/S2"
+  test "the report prints each step's median beside the wall", %{dir: dir} do
+    root = repo!(dir, %{})
+
+    for n <- 1..4 do
+      Prepared.record(root, nil, %{
+        "wall_ms" => n * 100_000,
+        "cpu_ms" => 1_000,
+        "source" => "slot",
+        "hit" => true,
+        "steps_ms" => %{"deps.get" => n * 10_000, "compile" => n * 90_000}
+      })
+    end
+
+    Prepared.record(root, nil, %{
+      "wall_ms" => 0,
+      "cpu_ms" => 0,
+      "source" => "slot",
+      "remote" => true
+    })
+
+    report = Prepared.report(Prepared.events(root, DateTime.add(DateTime.utc_now(), -60)))
+
+    assert report["steps_median_ms"] == %{"compile" => 180_000, "deps.get" => 20_000}
+    assert report["remote"] == 1
+
+    out =
+      capture_io(fn ->
+        Mix.Tasks.Lagrange.Loop.command(["prepared", "--days", "1"], root: root)
+      end)
+
+    assert out =~ "steps: median compile 180.0 s, deps.get 20.0 s"
+    assert out =~ "without a mix command: 1"
+  end
+end

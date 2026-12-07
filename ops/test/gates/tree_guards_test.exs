@@ -55,4 +55,9 @@ defmodule Ops.Gates.TreeGuardsTest do
     assert match?({:run, _}, plan(["packages/lagrange_engine/lib/lagrange/a.ex"]))
     assert match?({:run, _}, plan(["packages/lagrange_kernel/test/b_test.exs"]))
   end
+
+  test "the step is load-steady: its red fails without the overload wait" do
+    step = Enum.find(Ops.Gates.list(:precommit), &(&1.name == "tree_guards"))
+    assert Gatehouse.Step.load(step) == :steady
+  end
 end

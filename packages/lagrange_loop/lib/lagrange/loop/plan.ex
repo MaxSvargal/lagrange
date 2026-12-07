@@ -36,6 +36,13 @@ defmodule Lagrange.Loop.Plan do
             "session #{i} on #{model}: " <> Enum.map_join(tasks, ", ", &"#{&1.change} #{&1.id}")
           end)
 
+        waits =
+          for task <- tasks, group = Schedule.waits_on(tasks, task) do
+            "#{task.change} #{task.id} waits on group #{group}"
+          end
+
+        body = body ++ waits
+
         first =
           case tasks do
             [] ->

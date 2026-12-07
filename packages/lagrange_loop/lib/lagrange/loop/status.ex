@@ -39,6 +39,7 @@ defmodule Lagrange.Loop.Status do
     text =
       red_main_line(root) <>
         untriaged_lines(root) <>
+        Lagrange.Loop.PlanItems.warnings(root) <>
         output_line(root) <>
         standing_line(root) <>
         gate_spend_line(root) <>
@@ -594,9 +595,10 @@ defmodule Lagrange.Loop.Status do
   `verification/FR-1295`): the waiting share, the longest chain with its
   ends, and the changes with every task ticked that are not archived.
   """
-  @spec chains(Path.t(), keyword() | nil) :: map()
-  def chains(root, settings \\ nil) do
-    f = Chains.figures(Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root)), :met)
+  @spec chains(Path.t(), keyword() | nil, map() | nil) :: map()
+  def chains(root, settings \\ nil, roadmap \\ nil) do
+    roadmap = roadmap || Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root))
+    f = Chains.figures(roadmap, :met)
     ceilings = Chains.ceilings(root)
     chain = f.longest_chain
 
@@ -782,6 +784,7 @@ defmodule Lagrange.Loop.Status do
       arms: arms(closed, sessions),
       skipped: skipped(events),
       crashes: for(e <- events, e.kind == "crashed", into: %{}, do: {e.loop_id, e.data["class"]}),
+      watched: for(e <- events, e.kind == "watch_started", uniq: true, do: e.loop_id),
       outcomes: outcome_counts(overflows, closed),
       stops: stops(events)
     }
@@ -1079,6 +1082,12 @@ defmodule Lagrange.Loop.Status do
 
   defp outcome(loop, _m), do: loop.outcome
 
+  defp plain_run(%{outcome: nil, id: id}, %{watched: watched}) do
+    if id in watched, do: "", else: " (plain run)"
+  end
+
+  defp plain_run(_loop, _m), do: ""
+
   @doc "The report's text."
   @spec format([struct()], [struct()], map()) :: String.t()
   def format(loops, runs, m) do
@@ -1089,7 +1098,7 @@ defmodule Lagrange.Loop.Status do
         Enum.flat_map(loops, fn loop ->
           [
             "  loop #{short(loop.id)} #{Enum.join(loop.changes, ", ")}: #{outcome(loop, m)}" <>
-              stopped_by(Map.get(m, :stops, %{})[loop.id])
+              plain_run(loop, m) <> stopped_by(Map.get(m, :stops, %{})[loop.id])
           ] ++
             for run <- runs, run.loop_id == loop.id do
               ask = if run.ask, do: " - #{run.ask}", else: ""

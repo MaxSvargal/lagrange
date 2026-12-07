@@ -5,33 +5,53 @@
 
 ## 1. Own-row queries (framework, class 2)
 
-- [ ] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
-- [ ] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
+- [x] 1.1 Add `LagrangeTestKit.Queries.written_here/0` and `own_count/3`, moved from axonn's `shared_helpers.ex:158-170`. Verify: `testing/FR-912/S1`. The oracle is a committed row from a `:committing` module, left out of the count.
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex -- flipped `=` to `<>` in the `written_here/0` predicate
+  Caught-by: packages/lagrange_test_kit/test/examples/own_count_test.exs -- "testing/FR-912/S1: a committed row from another test is not counted"
+- [x] 1.2 Add the `unscoped_count` row to `LagrangeGen.TestHygiene` (design D2):
   - Widen `except:` to a list.
   - Add the row's `docs/agents/testing-practices.md` anchor row.
   - Point its `instead:` at a kit `@surface` entry for `own_count/3`.
   - Seed `hygiene_unscoped_count` with the existing hits through `mix fix`.
 
   Verify: `testing/FR-913/S1` and `testing/FR-913/S2` in the hygiene rule test, plus `mix gates.check` for the anchor and surface checks.
+  Fault-injection: packages/lagrange_gen/lib/lagrange_gen/test_hygiene.ex -- removed `written_here` from the scoped-count exception regexes
+  Caught-by: packages/lagrange_gen/test/lagrange_gen/test_hygiene_unscoped_count_test.exs -- "a count scoped by tenant, scope, actor or written_here is not a hit"
 
 ## 2. Drains run only the caller's jobs (framework, class 4)
 
-- [ ] 2.1 Make FairEngine's `fetch_jobs/3` add the owner clause (design D1) to the `keys` CTE probes and to the `LATERAL`, but only while `Process.get(:oban_draining)` is set and an owner resolves. Rename the meta key to `lagrange_owner` in `carry_owner/1` and in `LagrangeTestKit.Owner.handle_event`. Verify:
+- [x] 2.1 Make FairEngine's `fetch_jobs/3` add the owner clause (design D1) to the `keys` CTE probes and to the `LATERAL`, but only while `Process.get(:oban_draining)` is set and an owner resolves. Rename the meta key to `lagrange_owner` in `carry_owner/1` and in `LagrangeTestKit.Owner.handle_event`. Verify:
   - `testing/FR-076/S4` and `testing/FR-076/S6`;
   - `fair_engine_locking_test.exs`, `fair_engine_test.exs` and axonn's `fair_fetch_test.exs` pass unchanged;
   - `git grep axonn_owner` is empty in Lagrange.
-- [ ] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- dropped the owner clause from the `LATERAL`
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "a FairEngine drain testing/FR-076/S4: another test's committed job is neither run nor counted"
+  Fault-injection: packages/lagrange_kernel/lib/lagrange/tenancy/fair_engine.ex -- applied the owner clause without the `:oban_draining` check
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "a FairEngine drain testing/FR-076/S6: a fetch outside a drain is the production query"
+  Result: the `lagrange_owner` rename landed earlier (`platform/FR-274`); `git grep axonn_owner` leaves only the read window of that change, dated 2026-12-31.
+- [x] 2.2 Change `Lagrange.Platform.Test.settle/2` and `Lagrange.Engine.Test.drain/3`:
   - Stage only their own scheduled and retryable jobs, with a scoped `update_all`.
   - Drain without `with_scheduled`.
   - Make `left/1` use the D1 condition.
   - Report each owner-less committed job once as `unattributed job: <queue> <worker> <id>`, and still return `:ok`.
 
   Verify: `testing/FR-076/S1`, `S2`, `S3`, `S5` and `S7`.
+  Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/test.ex -- dropped the owner clause from `left/1`
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "testing/FR-076/S4: another test's committed job is neither run nor counted"
+  Fault-injection: packages/lagrange_kernel/test_kit/lagrange/test_kit/test.ex -- removed the unattributed line print
+  Caught-by: packages/lagrange_kernel/test/lagrange/test_kit/settle_scope_test.exs -- "testing/FR-076/S7: an owner-less committed job is reported, not failed"
+  Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/queries.ex -- dropped the owner clause from `stage_own_jobs/3`
+  Caught-by: packages/lagrange_engine/test/lagrange/engine/settle_scope_test.exs -- "testing/FR-076/S5: another test's scheduled job is not staged"
 
 ## 3. Flake ledger and budget (framework)
 
-- [ ] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
-- [ ] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
+- [x] 3.1 Change `Gatehouse.Catches.path/1` to `path/2` (file name, default `ledger.tsv`). `retry_failures/6` appends one `flakes.tsv` row per test that passed on retry, including the passing part of a partial retry. The row's fields are listed in design D3, including the run's count of retry passes. The runner also writes one `unattributed` row per worker named by the settle's lines. A failed write is printed. Verify: `testing/FR-915/S1` to `S4`, with a stub `mix` whose first run fails two tests and whose retry fails one, and a log that holds an `unattributed job:` line.
+  Result: rows hold the file as a path from the checkout root, so the budget (3.2) matches it against the push's diff.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- recorded retry passes only when no retried test failed again
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S2 a partial retry records the tests that passed"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- dropped the call that records unattributed workers
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_ledger_test.exs -- "testing/FR-915/S4 an unattributed job is recorded against its worker"
+- [x] 3.2 `mix gatehouse.quarantine --check --gate <name>` reads the ledger:
   - It rewrites the file without rows older than 14 days.
   - It counts rows for the current blob, leaving out runs with three or more retry passes, which it reports as bursts.
   - It applies the same budget to workers with `unattributed` rows.
@@ -39,12 +59,23 @@
   - `GATEHOUSE_FLAKE_BUDGET=off` turns failures into reports.
 
   Pass `--gate` from `packages/gatehouse/lib/gatehouse/steps.ex:56-61` and Lagrange `ops/lib/gates.ex:301-306`. Verify: `testing/FR-916/S1` to `S6` against a fixture repo and ledger.
-- [ ] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- failed every over-budget entry in prepush without the touched check
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S2 an unrelated push only reports"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/flake_budget.ex -- counted a burst run's passes towards each test
+  Caught-by: packages/gatehouse/test/gatehouse/tests/flake_budget_test.exs -- "testing/FR-916/S5 a lane-wide burst charges no test"
+  Result: the generic `Steps` quarantine step passes `--gate precommit`; Lagrange's `prepush` list swaps in `--gate prepush` (`ops/lib/gates.ex`), and the step's cache key now holds the ledger stamp, head and dirty files.
+- [x] 3.3 Add `.lagrange_flakes` to `ci/gate.gitlab-ci.yml`:
   - `cache:` is a list with the toolchain's entry plus `gatehouse-flakes.tsv`.
   - `before_script` and `after_script` use `!reference` to the existing scripts, plus a best-effort copy.
   - `prepush` extends `.lagrange_flakes`.
 
   Verify: `glab ci lint` on the file, or, where that is not available, a test that renders the merged prepush job from the YAML and asserts the cache list and the scripts. {no-behavior: CI wiring that carries a file the gate already reads}
+  Fault-injection: .gitlab-ci.yml -- dropped `.lagrange_flakes` from the `prepush` job's `extends`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush caches the toolchain and the flake ledger"
+  Fault-injection: ci/gate.gitlab-ci.yml -- removed `|| true` from the ledger copy in `after_script`
+  Caught-by: ops/test/ci_flake_ledger_cache_test.exs -- "prepush restores the ledger before the gate and saves it after, best effort"
+  Result: `glab` is not installed;
+ `ops/test/ci_flake_ledger_cache_test.exs` renders the merged prepush job and asserts the cache list and both scripts. The YAML reader does not know `!reference`, so `Ops.CiYaml` reads it as a map for that test and for `ci_runs_the_gates_test.exs`.
 
 ## 4. Acts wait for the server and the page (framework, class 3)
 

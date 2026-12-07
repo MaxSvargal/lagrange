@@ -16,6 +16,11 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
   @package Path.expand("../../..", __DIR__)
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+  # The corpus runs every hook as a bash process; on a loaded CI host one answer can take longer
+  # than the product's 10 s bound and the whole corpus longer than ExUnit's minute. These tests
+  # judge the verdicts, so they get a wide bound; the bound itself has its own test below.
+  @moduletag timeout: 600_000
+  @corpus_bound 120_000
 
   @refuser """
   #!/usr/bin/env bash
@@ -72,7 +77,12 @@ defmodule Gatehouse.OpenSpec.HooksCheckTest do
   defp bash_hook(command, matcher \\ "Bash"),
     do: %{PreToolUse: [%{matcher: matcher, hooks: [%{type: "command", command: command}]}]}
 
-  defp check(ctx, opts \\ []), do: HooksCheck.run(ctx.root, [config_dir: ctx.config] ++ opts)
+  defp check(ctx, opts \\ []),
+    do:
+      HooksCheck.run(
+        ctx.root,
+        Keyword.merge([config_dir: ctx.config, bound: @corpus_bound], opts)
+      )
 
   @tag scenario: "verification/FR-1052/S1"
   test "verification/FR-1052/S1 the plugin's own hooks pass the corpus", ctx do

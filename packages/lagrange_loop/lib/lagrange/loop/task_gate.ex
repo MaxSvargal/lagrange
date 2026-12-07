@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.TaskGate do
   @moduledoc """
-  The per-task gate off the slot (`coding-loop/FR-2026`, `loop: [task_gate:
-  :async]`): `guards/2`, the cheap steps that stay in front of a task commit,
+  The per-task gate off the slot (`coding-loop/FR-2026`, `coding-loop/FR-2069`,
+  `loop: [task_gate: :async]`, the default): `guards/2`, the cheap steps that stay in front of a task commit,
   and a worker that runs the full gate on a snapshot worktree of each task
   commit while the next turn codes. A verdict reaches the runner process as
   `{:task_gate, job, check}`; a queued job a newer one of its change replaced
@@ -111,9 +111,14 @@ defmodule Lagrange.Loop.TaskGate do
 
   defp clone(from, to) do
     if File.dir?(from) do
-      Enum.find_value([["-c", "-R"], ["--reflink=auto", "-R"], ["-R"]], fn flags ->
-        match?({_, 0}, System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true))
-      end)
+      cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"cp"
+
+      Enum.find_value(
+        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
+        fn flags ->
+          match?({_, 0}, System.cmd(to_string(cp), flags ++ [from, to], stderr_to_stdout: true))
+        end
+      )
     end
   end
 

@@ -1,5 +1,5 @@
 defmodule Ops.KitSurfaceRowsTest do
-  @moduledoc "`testing/FR-055` S6 to S8: the kit check reads the configured hygiene rows."
+  @moduledoc "`testing/FR-055` S6 to S8 and `testing/FR-1537` S1: the kit check reads the configured hygiene rows."
   use ExUnit.Case, async: true
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -118,27 +118,26 @@ defmodule Ops.KitSurfaceRowsTest do
 
   defmodule Sleep do
     @moduledoc false
-    def rules, do: [%{name: :sleep, instead: "Clock.advance/1", hint: "", anchor: "a"}]
+    def rules, do: [%{name: :sleep, instead: "@tag :quiet", hint: "", anchor: "a"}]
   end
 
-  defp replaced(opts) do
-    for %{message: message} <- Ops.KitSurface.kit(opts), message =~ " replaces ", do: message
-  end
-
-  @tag scenario: "testing/FR-1637/S1"
-  test "a replaced name that is no rule fails, naming the entry and the name", %{tmp_dir: tmp} do
+  @tag scenario: "testing/FR-1537/S1"
+  test "a replaced name that is no rule fails", %{tmp_dir: tmp} do
     row = %{
-      entry: {LagrangeTestKit.Clock, :advance, 1},
+      entry: {:tag, :quiet},
+      doc: LagrangeTestKit,
       practice: "a",
       replaces: [:sleep, :naps],
-      example: "x"
+      example: "lib/lagrange_test_kit.ex"
     }
 
-    assert [message] = replaced(root(tmp, [row], Sleep))
-    assert message =~ "LagrangeTestKit.Clock.advance/1"
-    assert message =~ ":naps"
-    refute message =~ "replaces :sleep"
+    assert [%{file: "kit/lib/lagrange_test_kit.ex", message: message}] =
+             Ops.KitSurface.kit(root(tmp, [row], Sleep))
 
-    assert replaced(root(tmp, [%{row | replaces: [:sleep]}], Sleep)) == []
+    assert message =~ "@tag :quiet"
+    assert message =~ ":naps"
+    refute message =~ ":sleep"
+
+    assert Ops.KitSurface.kit(root(tmp, [%{row | replaces: [:sleep]}], Sleep)) == []
   end
 end

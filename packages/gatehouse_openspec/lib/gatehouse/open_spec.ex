@@ -16,6 +16,7 @@ defmodule Gatehouse.OpenSpec do
     source_dirs: ["lib", "test/support"],
     sources: [],
     unlinked: nil,
+    coverage: nil,
     bytes: nil,
     spec_cap: nil,
     design_bytes: nil,
@@ -63,7 +64,17 @@ defmodule Gatehouse.OpenSpec do
 
   @impl true
   def paths,
-    do: [[:root], [:trees], [:sources], [:unlinked], [:bytes], [:lock], [:refs], [:cited]]
+    do: [
+      [:root],
+      [:trees],
+      [:sources],
+      [:unlinked],
+      [:coverage],
+      [:bytes],
+      [:lock],
+      [:refs],
+      [:cited]
+    ]
 
   @doc false
   @spec stores() :: [map()]
@@ -82,6 +93,9 @@ defmodule Gatehouse.OpenSpec do
   * `source_dirs` -- each project's directories a test key may name a
     module in; `sources` -- further directories under the root.
   * `unlinked` -- the baseline of scenarios no test keys yet.
+  * `coverage` -- the map whose tab-separated rows, a product scenario id
+    and a platform id, count the scenario as linked while an `upstream:`
+    root's living specs hold the platform id (`verification/FR-1006`); `nil`, none.
   * `spec_cap` -- the one size, in bytes, every living `spec.md` is
     reported over (`verification/FR-071`); `bytes` -- the per-spec rows
     read while no cap is set; `design_bytes` -- the limit, in bytes, of
@@ -239,7 +253,8 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ArchivedScenarios,
       Gatehouse.OpenSpec.GraderRefs,
       Gatehouse.OpenSpec.PersonFiles,
-      Gatehouse.OpenSpec.ScrStatus
+      Gatehouse.OpenSpec.ScrStatus,
+      Gatehouse.OpenSpec.ApprovedEdits
     ]
   end
 end

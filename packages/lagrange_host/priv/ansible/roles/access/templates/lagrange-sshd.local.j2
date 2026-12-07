@@ -1,0 +1,15 @@
+# deployment/FR-2029. Managed by ops/ansible (role access, guard) - edit there, not here.
+[sshd]
+enabled = true
+backend = systemd
+mode = aggressive
+banaction = nftables
+banaction_allports = nftables[type=allports]
+maxretry = 3
+findtime = 1d
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 4w
+ignorecommand = /usr/local/sbin/lagrange-ssh-known-address <ip>
+ignorecache = key="<ip>", max-count=1000, max-time=1h
+ignoreip = {{ (lagrange_ssh_guard_own + (lagrange_ssh_guard_others | default([]))) | unique | join(' ') }}

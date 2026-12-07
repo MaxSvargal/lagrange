@@ -225,15 +225,15 @@ defmodule Lagrange.Loop.Silences do
   end
 
   defp cmd(name, args, path) do
-    exe =
-      case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
-        false -> name
-        found -> List.to_string(found)
-      end
+    case :os.find_executable(String.to_charlist(name), String.to_charlist(path)) do
+      false ->
+        {:error, "unavailable: #{name} is not on the path"}
 
-    case System.cmd(exe, args, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, out}
-      {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
+      found ->
+        case System.cmd(List.to_string(found), args, stderr_to_stdout: true) do
+          {out, 0} -> {:ok, out}
+          {out, code} -> {:error, "unavailable: #{name} exited #{code}: #{String.trim(out)}"}
+        end
     end
   rescue
     e in ErlangError -> {:error, "unavailable: #{name}: #{Exception.message(e)}"}

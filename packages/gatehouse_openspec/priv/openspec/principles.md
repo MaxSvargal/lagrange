@@ -1,10 +1,17 @@
 # Process Principles
 
-The process principles `gatehouse_openspec` ships as defaults: III and VIII to
-XIII, the process gates and Governance. A repository states its own principles
-in `openspec/principles.md` under the numerals these leave free (I, II and IV to
-VII), and both files bind. Numerals are permanent. A repository's amendment
-records live beside its own principles.
+The process principles `gatehouse_openspec` ships as defaults, with the
+process gates and Governance.
+
+Owned numerals: III, VIII, IX, X, XI, XII, XIII
+
+A repository states its own principles in `openspec/principles.md` under
+any numeral this line does not list, or under its own prefix, and both
+files bind. A repository heading that reuses an owned numeral with
+another title replaces the template's principle only through a declared
+override with a reason; `mix openspec.check` refuses it otherwise.
+Numerals are permanent. A repository's amendment records live beside its
+own principles.
 
 ## Core Principles
 

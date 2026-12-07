@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: red_markers_without_a_verdict lower

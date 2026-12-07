@@ -1,0 +1,8 @@
+#!/bin/sh
+# deployment/FR-2029: fail2ban's ignorecommand; exits 0, so the address is never banned, when it logged in with a key
+# within the last LAGRANGE_SSH_KNOWN_DAYS days (30).
+ip="$1"
+case "$ip" in '' | *[!0-9a-fA-F.:]*) exit 1 ;; esac
+re=$(printf '%s' "$ip" | sed 's/\./\\./g')
+journalctl -q -o cat -u ssh.service -u sshd.service --since "-${LAGRANGE_SSH_KNOWN_DAYS:-30}d" \
+  -g "^Accepted publickey for \S+ from ${re} port " 2>/dev/null | grep -q .

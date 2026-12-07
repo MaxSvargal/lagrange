@@ -1,5 +1,6 @@
 config unused lagrange_admin_kit.LagrangeAdminKit.TestGallery
 config unused lagrange_admin_kit.LagrangeAdminKit.TestStudio
+config unused lagrange_test_kit.inventory
 config unused lagrange_test_kit.greeting
 config unused lagrange_test_kit.ports
 queues foreign trigger_convergence Lagrange.ModelAccess.MediaJob

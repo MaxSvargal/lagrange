@@ -47,11 +47,14 @@ defmodule Ops.Gates do
     "readonly" => :reads,
     "shebang_mode" => :reads,
     "prompt_names" => :reads,
+    "rule_checks" => :reads,
+    "doctests" => :reads,
+    "dsl_examples" => :reads,
+    "dsl_rules" => :reads,
     "doc_links" => :reads,
     "task_ledger" => :reads,
     "mechanism_freeze" => :reads,
     "replay_keys" => :reads,
-    "loop.rehearsal" => :reads,
     "shellcheck" => :reads,
     "alias_check" => :reads,
     "ceilings" => :reads,
@@ -60,6 +63,7 @@ defmodule Ops.Gates do
     "role_render" => :reads,
     "package_tests" => :reads,
     "tree_guards" => :writes,
+    "platform_inventory" => :reads,
     "quarantine" => :reads,
     "gate_answers" => :reads,
     "test_put_env" => :reads,
@@ -87,7 +91,6 @@ defmodule Ops.Gates do
     "compile",
     "format",
     "replay_keys",
-    "loop.rehearsal",
     "tree_guards",
     "signal_listeners",
     "migrations.check",
@@ -119,12 +122,16 @@ defmodule Ops.Gates do
     "tier" => "Lagrange is the framework: no internal framework module is foreign to it",
     "connection" => "Lagrange is the framework: it sets no product config",
     "template_lock" => "Lagrange is the framework: its test template builds against its own lock",
+    "domain_boundaries" =>
+      "Lagrange is the framework: boundary.packages compiles every package's boundaries",
     "upstream_pins" =>
       "Lagrange is the framework: it is the upstream and overrides no upstream pin",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites",
     "Gatehouse.OpenSpec.Effect" =>
-      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time"
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; Lagrange.Loop.EffectCheck reads each landed effect at its due time",
+    "Gatehouse.OpenSpec.ApprovedEdits" =>
+      "the step freeze of end-every-gate-warning (verification/FR-1175) holds new steps; the draft-branch guard of verification/FR-1429 joins openspec.check when the freeze ends"
   }
 
   # verification/FR-1176: the owner and end of each warning, by the verdicts
@@ -242,11 +249,12 @@ defmodule Ops.Gates do
   def list(:prepush) do
     [compile | rest] = checks()
     compile = %{compile | needs: [@first_step]}
+    rest = Enum.map(rest, &flake_gate(&1, "prepush"))
 
     static =
       ([
          worktree_check(),
-         compile | Enum.map(rest, &(&1 |> fail_late_deprecations() |> all_scope()))
+         compile | Enum.map(rest, &fail_late_deprecations/1)
        ] ++
          [
            step("openspec.check", "every OpenSpec and docs process check",
@@ -647,6 +655,30 @@ defmodule Ops.Gates do
     }
   end
 
+  # Its names come from the gate lists, the rule modules and each package's Spark verifiers.
+  defp rule_checks do
+    %{
+      Gatehouse.Steps.step(:rule_checks)
+      | paths: [
+          ".gatehouse.exs",
+          "ops/baselines/unchecked_rules.ceiling",
+          "ops/lib/gates**",
+          "packages/*/usage-rules.md",
+          "packages/*/usage-rules/**",
+          "packages/*/priv/claude_plugin/skills/**",
+          "packages/gatehouse/lib/gatehouse/**",
+          "packages/*/lib/**/verifiers/**"
+        ]
+    }
+  end
+
+  defp doctests do
+    %{
+      Gatehouse.Steps.step(:doctests)
+      | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/test/**/*_test.exs"]
+    }
+  end
+
   defp worktree_check do
     step(
       @first_step,
@@ -682,6 +714,13 @@ defmodule Ops.Gates do
       Gatehouse.Steps.step(:readonly),
       shebang_mode(),
       prompt_names(),
+      rule_checks(),
+      doctests(),
+      %{Gatehouse.Steps.step(:dsl_examples) | paths: [".gatehouse.exs", "packages/*/lib/**"]},
+      %{
+        Gatehouse.Steps.step(:dsl_rules)
+        | paths: [".gatehouse.exs", "packages/*/lib/**", "packages/*/usage-rules.md"]
+      },
       doc_links(),
       task_ledger(),
       mechanism_freeze(),
@@ -696,15 +735,6 @@ defmodule Ops.Gates do
         fix:
           {:edit,
            "packages/lagrange_engine/CHANGELOG.md: add the line the step above names, `Replay keys move for roles that use X; re-record with mix fix --golden`"}
-      ),
-      step(
-        "loop.rehearsal",
-        "a diff to the loop's accounting carries a rehearsal of its tree (`coding-loop/FR-246`)",
-        command: "Ops.LoopRehearsal.run/1",
-        run: fn argv -> Ops.LoopRehearsal.step(@root, argv) end,
-        inputs: fn -> Gatehouse.Base.inputs(@root) end,
-        paths: ["packages/lagrange_loop/lib/**"],
-        fix: {:command, "mix lagrange.loop rehearse CHANGE"}
       ),
       Gatehouse.Steps.step(:shellcheck),
       Gatehouse.Steps.step(:alias_check),
@@ -743,9 +773,19 @@ defmodule Ops.Gates do
         fix: {:edit, "each file:line above; a reported ceiling overflow needs no edit"}
       ),
       step(
+        "platform_inventory",
+        "each platform package's domains pass `mix lagrange_test_kit.inventory` in gate mode (`testing/FR-1636`)",
+        run: fn _argv -> Runs.platform_inventory() end,
+        paths: ["packages/*/{lib,test_kit,config}/**", "mix.lock"],
+        fix:
+          {:edit,
+           "the resource fact the inventory above names: cover it with a kit law or give its kit's custom reason"}
+      ),
+      step(
         "tree_guards",
         "the ops guards that scan every package tree pass for this tree (`testing/FR-1119`)",
         run: fn _argv -> Runs.tree_guards() end,
+        load: :steady,
         paths: [
           "packages/*/{lib,test_kit,dev,test}/**",
           "ops/{lib,test}/**",
@@ -757,8 +797,8 @@ defmodule Ops.Gates do
       step(
         "quarantine",
         "quarantine tags are owned and dated; the cap is reported (`testing/FR-050`)",
-        run: task("gatehouse.quarantine", ["--check"]),
-        inputs: fn -> dated_base() end,
+        run: task("gatehouse.quarantine", ["--check", "--gate", "precommit"]),
+        inputs: fn -> dated_base() <> flake_ledger_stamp() end,
         reads: [
           content: [
             ".gatehouse.exs",
@@ -1048,6 +1088,33 @@ defmodule Ops.Gates do
     )
   end
 
+  defp flake_gate(%Step{name: "quarantine"} = step, gate),
+    do: %{step | run: task("gatehouse.quarantine", ["--check", "--gate", gate])}
+
+  defp flake_gate(step, _gate), do: step
+
+  # The flake ledger's size and time, and the checkout's head and dirty files:
+  # the budget reads the ledger and the push's diff (`testing/FR-916`).
+  defp flake_ledger_stamp do
+    ledger =
+      case Gatehouse.Catches.path(@root, "flakes.tsv") &&
+             File.stat(Gatehouse.Catches.path(@root, "flakes.tsv"), time: :posix) do
+        {:ok, %File.Stat{size: size, mtime: mtime}} -> "#{size}:#{mtime}"
+        _ -> "none"
+      end
+
+    {tree, _} =
+      System.cmd("git", ["status", "--porcelain", "--untracked-files=no"],
+        cd: @root,
+        stderr_to_stdout: true
+      )
+
+    {head, _} = System.cmd("git", ["rev-parse", "HEAD"], cd: @root, stderr_to_stdout: true)
+
+    " flakes " <>
+      ledger <> " " <> String.trim(head) <> " " <> Integer.to_string(:erlang.phash2(tree))
+  end
+
   # A step whose result depends on the date and the base it diffs from.
   defp dated_base, do: "#{Date.utc_today()} #{Gatehouse.Base.inputs(@root)}"
 
@@ -1113,12 +1180,6 @@ defmodule Ops.Gates do
     }
 
   defp fail_late_deprecations(step), do: step
-
-  # The prepush list judges every open change; the scope is an argument of the
-  # step, so the step run alone with the same arguments judges the same set
-  # (`coding-loop/FR-360`).
-  defp all_scope(%Step{name: "loop.rehearsal"} = step), do: %{step | args: ["--scope", "all"]}
-  defp all_scope(step), do: step
 
   defp step(name, checks, opts), do: struct!(Step, [name: name, checks: checks] ++ opts)
 

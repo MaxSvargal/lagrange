@@ -20,6 +20,8 @@ lagrange_cutover_step_dirs: "{{ lagrange_deploy_steps | default([]) | select('ma
 lagrange_cutover_root_ops: []
 lagrange_cutover_operations: []
 lagrange_cutover_root_steps: []
+# The host's people (deployment/FR-238), rows with a `name`; none may be one of the accounts above.
+lagrange_persons: []
 
 lagrange_restore_env_file: "/etc/{{ lagrange_product }}/{{ lagrange_product }}.env"
 lagrange_restore_escrow_file: ops/secrets/platform.sops.yaml

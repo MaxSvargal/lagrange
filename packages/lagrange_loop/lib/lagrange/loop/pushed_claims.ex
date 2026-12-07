@@ -1,0 +1,96 @@
+defmodule Lagrange.Loop.PushedClaims do
+  @moduledoc """
+  `coding-loop/FR-613`: the changes an unmerged branch pushed to the
+  mirror holds, `%{change => "branch, pushed"}`. A reading writes no claim
+  ref; a branch is diffed once per tip commit.
+  """
+
+  alias Gatehouse.OpenSpec.IdClaims
+  alias Lagrange.Loop.Git
+
+  @ns "refs/lagrange/pushed/"
+  @no_prompt [{"GIT_TERMINAL_PROMPT", "0"}]
+  @tasks ~r{^openspec/changes/(?!archive/)([^/]+)/tasks\.md$}
+
+  @doc """
+  Reads the mirror of `root`: branches other than `main`, the `:base` and
+  the loop's own run branches, unmerged and with a tip younger than
+  `:lapse_hours`. `:diff` replaces `changes/3` for a test.
+  """
+  @spec read(Path.t(), keyword()) :: %{String.t() => String.t()}
+  def read(root, opts \\ []) do
+    with remote when is_binary(remote) <- IdClaims.remote(root),
+         {:ok, _} <- fetch(root, remote),
+         {:ok, out} <- Git.run(root, listing(opts)) do
+      diff = opts[:diff] || (&changes/3)
+      limit = (opts[:lapse_hours] || 6) * 3600
+      now = System.os_time(:second)
+
+      out
+      |> String.split("\n", trim: true)
+      |> Enum.map(&String.split/1)
+      |> Enum.filter(fn [ref, _sha, time] ->
+        own?(ref, opts) and now - String.to_integer(time) <= limit
+      end)
+      |> Enum.flat_map(fn [ref, sha, _time] ->
+        branch = String.replace_prefix(ref, @ns, "")
+        for change <- cached(root, sha, fn -> diff.(root, sha, ref) end), do: {change, branch}
+      end)
+      |> Enum.sort()
+      |> Map.new(fn {change, branch} -> {change, "#{branch}, pushed"} end)
+    else
+      _ -> %{}
+    end
+  end
+
+  @doc false
+  @spec changes(Path.t(), String.t(), String.t()) :: [String.t()]
+  def changes(root, tip, _ref) do
+    with {:ok, base} <- Git.run(root, ["merge-base", @ns <> "main", tip]),
+         {:ok, out} <-
+           Git.run(root, ["diff", "--name-only", String.trim(base), tip, "--", "openspec/changes"]) do
+      for line <- String.split(out, "\n", trim: true),
+          [_, change] <- [Regex.run(@tasks, line)],
+          do: change
+    else
+      _ -> []
+    end
+  end
+
+  defp fetch(root, remote),
+    do:
+      Git.run(
+        root,
+        ["fetch", "-q", "--no-tags", "--prune", remote, "+refs/heads/*:" <> @ns <> "*"],
+        env: @no_prompt
+      )
+
+  defp listing(_opts) do
+    [
+      "for-each-ref",
+      "--no-merged=" <> @ns <> "main",
+      "--format=%(refname) %(objectname) %(committerdate:unix)",
+      @ns
+    ]
+  end
+
+  defp own?(ref, opts) do
+    branch = String.replace_prefix(ref, @ns, "")
+
+    branch not in ["main", opts[:base]] and not String.starts_with?(branch, ["loop/", "plan/"])
+  end
+
+  defp cached(root, sha, fun) do
+    key = {__MODULE__, Path.expand(root), sha}
+
+    case :persistent_term.get(key, nil) do
+      nil ->
+        value = fun.()
+        :persistent_term.put(key, value)
+        value
+
+      value ->
+        value
+    end
+  end
+end

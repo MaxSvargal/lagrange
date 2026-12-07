@@ -1,0 +1,27 @@
+# A host that names the train's account but is not the fleet's git primary runs no train: its timer and service are
+# stopped and their units removed; the queue's state in the account's home stays (deployment/FR-2045).
+- name: The train queue's timer and service, stopped and disabled
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: false
+    state: stopped
+  loop:
+    - lagrange-trainq.timer
+    - lagrange-trainq.service
+  register: lagrange_trainq_stop
+  failed_when: lagrange_trainq_stop is failed and 'Could not find the requested service' not in (lagrange_trainq_stop.msg | default(''))
+  when: lagrange_steward_create_account | bool
+
+- name: The train queue's units, removed
+  ansible.builtin.file:
+    path: "{{ lagrange_steward_unit_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - lagrange-trainq.service
+    - lagrange-trainq.timer
+  register: lagrange_trainq_removed
+
+- name: Systemd reads the unit directory again after a removal
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: lagrange_trainq_removed is changed and lagrange_steward_create_account | bool

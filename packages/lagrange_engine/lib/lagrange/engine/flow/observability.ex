@@ -26,6 +26,7 @@ defmodule Lagrange.Engine.Flow.Observability do
   @slo %Spark.Dsl.Entity{
     name: :slo,
     describe: "An objective on the run, or on the step it names.",
+    examples: ["slo :publish, p95: 800, success: 0.99"],
     target: Slo,
     args: [{:optional, :target}],
     schema: @slo_schema
@@ -34,6 +35,14 @@ defmodule Lagrange.Engine.Flow.Observability do
   @section %Spark.Dsl.Section{
     name: :observability,
     describe: "The flow's objectives.",
+    examples: [
+      """
+      observability do
+        slo p95: 60_000
+        slo :publish, p95: 800, success: 0.99
+      end
+      """
+    ],
     entities: [@slo]
   }
 

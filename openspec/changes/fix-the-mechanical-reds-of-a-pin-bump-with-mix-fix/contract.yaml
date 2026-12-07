@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9124/S1
+    test: test/mix/tasks/flow_steps_fix_test.exs
+    app: lagrange_engine
+  - id: verification/FR-9129/S1
+    test: test/gatehouse/tier_fix_test.exs
+    app: gatehouse
+  - id: verification/FR-9129/S2
+    test: test/gatehouse/tier_fix_test.exs
+    app: gatehouse
+  - id: verification/FR-9129/S3
+    test: test/gatehouse/tier_fix_test.exs
+    app: gatehouse
+  - id: verification/FR-9130/S1
+    test: test/mix/tasks/lagrange_upgrade_dry_run_test.exs
+    app: lagrange_gen

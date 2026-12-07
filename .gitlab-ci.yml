@@ -15,7 +15,7 @@ workflow:
     - if: $CI_COMMIT_TAG
 
 prepush:
-  extends: [.lagrange_gate]
+  extends: [.lagrange_gate, .lagrange_flakes]
   timeout: 90m
   script:
     - mix deps.get

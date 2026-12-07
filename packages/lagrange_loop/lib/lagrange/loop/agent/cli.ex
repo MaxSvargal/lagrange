@@ -12,7 +12,9 @@ defmodule Lagrange.Loop.Agent.Cli do
   looks under (default the user's home).
   Option `:silent_ms` (default 30 minutes, `nil` for none) is how long the
   CLI may write no line before the turn stops it and returns
-  `{:error, {:agent_silent, minutes, tail}}`.
+  `{:error, {:agent_silent, minutes, tail}}`. A turn that ended before any
+  tool call on an API it could not reach is `{:error, {:no_egress, text}}`
+  (`Stream.no_egress/1`, `coding-loop/FR-2135`).
   A request with `:as` runs the CLI as that Unix user through
   `sudo -n lagrange-as` (`coding-loop/FR-240`), in the worktree with umask
   0002, that user's own container engine and git trusting the owner's
@@ -25,6 +27,13 @@ defmodule Lagrange.Loop.Agent.Cli do
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
   made again when `mix.lock` differs from the one it was made with, or when
   an earlier copy did not finish, so no build of another lock stays.
+  Before that, each file under `deps/` another account owns becomes this
+  user's own copy, its content, mode and times kept, where its directory
+  lets this user write: Mix copying over a file and setting its mode needs
+  the file's ownership, and slots pass between the accounts of the loop
+  host (`coding-loop/FR-1979`). `_build/` stays as it is: the coder builds
+  in its own root, and a runner's build tree this user took would be
+  removed at the next switch (`deployment/FR-494`).
   """
   @moduledoc tier: :internal
 
@@ -35,6 +44,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   cd "$1" || exit 1
   shift
   umask 002
+  find deps -type f ! -user "$(id -u)" -print 2>/dev/null |
+    while IFS= read -r f; do
+      { cp -p "$f" "$f.own-$$" && mv -f "$f.own-$$" "$f"; } 2>/dev/null || rm -f "$f.own-$$" 2>/dev/null
+    done
   DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
   export DOCKER_HOST
   MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"
@@ -68,10 +81,26 @@ defmodule Lagrange.Loop.Agent.Cli do
     sed "s|^|pool files: kept its mode: |" >&2
   exit $s
   """
-  @as_check ~S"""
-  "$@" < /dev/null > /dev/null 2>&1
-  case $? in 0) exit 0 ;; 1) exit 3 ;; *) exit 4 ;; esac
+  @egress_probe ~S"""
+  [ -n "$url" ] || exit 0
+  url="${ANTHROPIC_BASE_URL:-$url}"
+  out=$(curl -sS --max-time 10 -w '\nHTTP %{http_code}' "$url" 2>&1)
+  case "$out" in
+    *"HTTP 000"|*"HTTP 403") printf '%s from %s' "$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-400)" "$url"; exit 5 ;;
+  esac
+  exit 0
   """
+  @as_check ~S"""
+            url="$1"
+            shift
+            "$@" < /dev/null > /dev/null 2>&1
+            case $? in 0) ;; 1) exit 3 ;; *) exit 4 ;; esac
+            """ <> @egress_probe
+  @own_probe ~S"""
+             url="$1"
+             """ <> @egress_probe
+  @api "https://api.anthropic.com"
+  @no_egress "no egress to the agent's API: "
 
   @share ~S"""
   s="$2/$1"
@@ -232,6 +261,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       cond do
         status == :silent -> {:error, {:agent_silent, silent_minutes(opts), tail(events)}}
         Stream.not_signed_in?(events) -> {:error, @not_signed_in}
+        text = Stream.no_egress(events) -> {:error, {:no_egress, text}}
         halted or result != %{} -> {:ok, turn}
         true -> {:error, {:agent_exit, status, tail(events)}}
       end
@@ -250,6 +280,13 @@ defmodule Lagrange.Loop.Agent.Cli do
   as the user's turn runs, and reads only the CLI's exit status: 0 is `:ok`,
   1 is not signed in, and any other status, a refused sudo among them, is
   `:unknown` (`coding-loop/FR-1893`).
+
+  A signed-in account then proves its egress (`coding-loop/FR-2136`): `curl`
+  of the option `:egress` (default the agent's API, `ANTHROPIC_BASE_URL`
+  when the environment sets it; `false` for none) in the same environment
+  and as the same user. No connection or an HTTP 403 is `{:error,
+  no_egress(detail)}`; any other answer, a 401 among them, is the API
+  reached.
   """
   @impl true
   def auth_status(opts \\ []) do
@@ -261,22 +298,41 @@ defmodule Lagrange.Loop.Agent.Cli do
     end
   end
 
+  defp egress_url(opts), do: Keyword.get(opts, :egress, @api) || ""
+
   defp user_auth_status(user, executable, opts) do
     unset = for {k, false} <- Keyword.get(opts, :env, []), do: ["-u", k]
 
     argv =
-      [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh"] ++
+      [sudo(opts), "-n", @lagrange_as, user, "sh", "-c", @as_check, "sh", egress_url(opts)] ++
         ["env" | List.flatten(unset)] ++ [executable, "auth", "status", "--json"]
 
-    {_out, status} =
-      System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null > /dev/null 2>&1) | argv])
+    {out, status} = System.cmd("sh", ["-c", ~s(exec "$0" "$@" < /dev/null 2> /dev/null) | argv])
 
     case status do
       0 -> :ok
       3 -> {:error, @not_signed_in}
+      5 -> {:error, no_egress(out)}
       _ -> :unknown
     end
   end
+
+  defp egress(opts) do
+    env = Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
+
+    case System.cmd("sh", ["-c", @own_probe, "sh", egress_url(opts)], env: env) do
+      {_out, 0} -> :ok
+      {out, _status} -> {:error, no_egress(out)}
+    end
+  end
+
+  @doc "The harness fault of an account or a turn that reached no API, with `detail`."
+  @spec no_egress(String.t()) :: String.t()
+  def no_egress(detail), do: @no_egress <> String.trim(detail)
+
+  @doc "Whether `reason` is a `no_egress/1` fault."
+  @spec no_egress?(term()) :: boolean()
+  def no_egress?(reason), do: is_binary(reason) and String.starts_with?(reason, @no_egress)
 
   defp own_auth_status(executable, opts) do
     with path when is_binary(path) <- locate(executable, home(opts)),
@@ -294,7 +350,7 @@ defmodule Lagrange.Loop.Agent.Cli do
              env: Enum.map(Keyword.get(opts, :env, []), fn {k, v} -> {k, v || nil} end)
            ),
          {:ok, %{"loggedIn" => logged_in}} <- JSON.decode(out) do
-      if logged_in == true, do: :ok, else: {:error, @not_signed_in}
+      if logged_in == true, do: egress(opts), else: {:error, @not_signed_in}
     else
       nil -> {:error, missing(executable)}
       _ -> :unknown
@@ -354,7 +410,12 @@ defmodule Lagrange.Loop.Agent.Cli do
   end
 
   defp fixed_env,
-    do: [{"GATEHOUSE_ACTOR", "agent"}, {"GATEHOUSE_LOOP", "1"}, {"CLAUDECODE", false}]
+    do: [
+      {"GATEHOUSE_ACTOR", "agent"},
+      {"GATEHOUSE_LOOP", "1"},
+      {"CLAUDECODE", false},
+      {"GATEHOUSE_PREPUSH_BY", false}
+    ]
 
   @doc """
   The turn's own variables: the request's `env`, then
@@ -377,7 +438,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   defp optional(flag, value), do: [flag, to_string(value)]
 
   defp env(request, prompt_file, opts) do
-    [{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env() ++ vm_env(opts) ++ turn_env(request)]
+    for({k, v} <- Lagrange.Env.child(), do: {k, v || false})
+    |> Enum.concat([{"LAGRANGE_LOOP_PROMPT", prompt_file} | fixed_env()])
+    |> Enum.concat(vm_env(opts) ++ turn_env(request))
+    |> Map.new()
     |> Enum.map(fn {k, v} -> {String.to_charlist(k), value(v)} end)
   end
 
@@ -429,10 +493,16 @@ defmodule Lagrange.Loop.Agent.Cli do
     :error, _ -> :ok
   end
 
+  # coding-loop/FR-013: a CLI that refuses a session before its first turn may
+  # print its usage limit line as plain text; it reads as the refused result.
   defp decode(line) do
     case JSON.decode(line) do
-      {:ok, %{} = event} -> event
-      _ -> nil
+      {:ok, %{} = event} ->
+        event
+
+      _ ->
+        if Regex.match?(Stream.limit_words(), line),
+          do: %{"type" => "result", "is_error" => true, "result" => String.trim(line)}
     end
   end
 

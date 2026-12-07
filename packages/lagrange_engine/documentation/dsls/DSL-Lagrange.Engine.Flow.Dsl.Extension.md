@@ -24,6 +24,16 @@ The steps of the flow, in run order.
  * [retire](#flow-retire)
 
 
+### Examples
+```
+flow do
+  step :reserve, run: MyApp.Steps.Reserve
+  wait :payment, on: {:signal, :paid}
+  step :ship, run: MyApp.Steps.Ship
+end
+
+```
+
 
 
 
@@ -36,6 +46,11 @@ step name
 A step that runs its executor once and records its result.
 
 
+
+### Examples
+```
+step :reserve, run: MyApp.Steps.Reserve, compensate: MyApp.Steps.Reserve, queue: :stock
+```
 
 
 
@@ -102,6 +117,14 @@ One child stage per item of an earlier step's list, joined once.
  * [step](#flow-map-step)
 
 
+### Examples
+```
+map :scripts, over: {:outline, "scenes"}, max_concurrency: 2 do
+  step :write, run: MyApp.Steps.Write
+end
+
+```
+
 
 
 ### Arguments
@@ -135,6 +158,11 @@ step name
 A step that runs its executor once and records its result.
 
 
+
+### Examples
+```
+step :reserve, run: MyApp.Steps.Reserve, compensate: MyApp.Steps.Reserve, queue: :stock
+```
 
 
 
@@ -206,6 +234,11 @@ Waits for a condition, a signal or a timer, checked by the engine's clock.
 
 
 
+### Examples
+```
+wait :payment, on: {:signal, :paid}, deadline: :timer.hours(24), on_deadline: :remind
+```
+
 
 
 ### Arguments
@@ -247,6 +280,11 @@ Continues at the first arm whose `{module, function}` holds, else at `else`.
 
 
 
+### Examples
+```
+branch :size, when: [large: {MyApp.Orders, :large?}], else: :small
+```
+
 
 
 ### Arguments
@@ -282,6 +320,11 @@ flow name, flow
 A child run of another flow on this run's input.
 
 
+
+### Examples
+```
+flow :invoice, MyApp.InvoiceFlow, parent: :cancel
+```
 
 
 
@@ -324,6 +367,11 @@ A step the flow no longer has; runs recorded at it resume at `resume_at` (`agent
 
 
 
+### Examples
+```
+retire :enrich, resume_at: :publish
+```
+
 
 
 ### Arguments
@@ -356,6 +404,15 @@ The form a person starts the flow from (`agents/FR-482`), in the inputs and choi
  * [choose](#start_form-choose)
 
 
+### Examples
+```
+start_form do
+  title "Write an ad"
+  input :topic, :string, label: "Topic"
+end
+
+```
+
 
 
 
@@ -377,6 +434,11 @@ input name, type
 A typed value the gate asks for, cast and constrained by its Ash type.
 
 
+
+### Examples
+```
+input :copies, :integer, constraints: [min: 1, max: 5], default: 1, label: "Copies"
+```
 
 
 
@@ -412,6 +474,11 @@ choose name
 A pick among options the gate reads from the run.
 
 
+
+### Examples
+```
+choose :tone, from: {MyApp.Tones, :options}, label: "Tone"
+```
 
 
 
@@ -449,6 +516,15 @@ What a tenant may set for the flow, as a versioned row a run pins at admission (
  * [choice](#settings-choice)
 
 
+### Examples
+```
+settings do
+  policy MyApp.Checks.Manager
+  setting :threshold, :decimal, default: 0
+end
+
+```
+
 
 
 
@@ -469,6 +545,11 @@ setting name, type
 A typed key a tenant may set, with its code default (`engine/FR-552`).
 
 
+
+### Examples
+```
+setting :threshold, :decimal, default: 0
+```
 
 
 
@@ -505,6 +586,11 @@ A choice among the flow's coded variants, which a `branch` reads from its contex
 
 
 
+### Examples
+```
+choice :route, [:single, :two_level], default: :single
+```
+
 
 
 ### Arguments
@@ -528,6 +614,63 @@ A choice among the flow's coded variants, which a `branch` reads from its contex
 ### Introspection
 
 Target: `Lagrange.Engine.Flow.Dsl.Choice`
+
+
+
+
+## verification
+The laws the flow's steps keep.
+
+### Nested DSLs
+ * [compensates](#verification-compensates)
+
+
+### Examples
+```
+verification do
+  compensates :reserve
+end
+```
+
+
+
+
+### verification.compensates
+```elixir
+compensates step
+```
+
+
+Running the step and its compensation, over a drawn sequence of inputs, leaves the state before it (`verification/FR-1244`).
+
+
+
+### Examples
+```
+compensates :reserve, input: {Stock.Generators, :reserve}, over: [Stock]
+```
+
+
+
+### Arguments
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`step`](#verification-compensates-step){: #verification-compensates-step .spark-required} | `atom` |  | The step that declares a compensation. |
+### Options
+
+| Name | Type | Default | Docs |
+|------|------|---------|------|
+| [`input`](#verification-compensates-input){: #verification-compensates-input } | `any` |  | A `{Module, :fun}` answering a generator of the flow's input; `%{}` when absent. |
+| [`over`](#verification-compensates-over){: #verification-compensates-over } | `atom \| list(atom)` |  | The domains or resources whose tenant rows are the state; every domain of the flow's application when absent. |
+
+
+
+
+
+### Introspection
+
+Target: `Lagrange.Engine.Flow.Dsl.Compensates`
 
 
 

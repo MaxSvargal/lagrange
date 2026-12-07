@@ -132,6 +132,24 @@ case "${GATEHOUSE_ACTOR:-}" in
 esac
 [ -f mix.exs ] && [ -f .gatehouse.exs ] || exit 0
 
+# testing/FR-2064: an agent's or runner's commit on a lane is not graded: the
+# guards that judge who wrote what, `readonly` and `test_integrity`, are all
+# it runs, and no verdict is recorded. The lane ends with one precommit.
+case "${GATEHOUSE_ACTOR:-}" in
+  agent | runner)
+    if [ -n "${branch:-}" ] && [ "$branch" != "${base:-main}" ]; then
+      for step in readonly test_integrity; do
+        if ! out=$(mix gatehouse.step "$step" 2>&1); then
+          printf '%s\n' "$out" >&2
+          printf '  pre-commit  the %s guard failed; the commit is refused\n' "$step" >&2
+          exit 1
+        fi
+      done
+      exit 0
+    fi
+    ;;
+esac
+
 unjudged() {
   if [ -n "$person" ]; then
     printf '  pre-commit  the gate on tree %s %s; no verdict is recorded and the commit goes on, the push gate judges it (log %s)\n' "$short" "$1" "$log" >&2

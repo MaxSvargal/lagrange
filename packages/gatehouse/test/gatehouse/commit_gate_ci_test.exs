@@ -97,6 +97,7 @@ defmodule Gatehouse.CommitGateCiTest do
     Config.put_scoped(:env, %{
       "PATH" => bin <> ":" <> System.get_env("PATH"),
       "GATEHOUSE_LOCAL_ONLY" => nil,
+      "GATEHOUSE_ALL" => "1",
       "GATEHOUSE_HEAVY_SEATS" => Path.join(dir, "no-seats.exs"),
       "STUB_DIR" => stub
     })

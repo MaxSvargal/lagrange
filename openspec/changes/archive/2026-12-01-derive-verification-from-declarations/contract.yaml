@@ -1,0 +1,193 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1267/S1
+    test: test/lagrange_test_kit/kit_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1267/S2
+    test: test/lagrange_test_kit/kit_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1267/S3
+    test: test/lagrange_test_kit/kit_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1268/S1
+    test: test/mix/tasks/lagrange_test_kit.inventory_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1268/S2
+    test: test/mix/tasks/lagrange_test_kit.inventory_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1268/S3
+    test: test/mix/tasks/lagrange_test_kit.inventory_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1269/S1
+    test: test/lagrange_test_kit/scope_case_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1269/S2
+    test: test/lagrange_test_kit/scope_case_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1269/S3
+    test: test/lagrange_test_kit/scope_case_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1270/S1
+    test: test/lagrange_test_kit/world_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1270/S2
+    test: test/lagrange_test_kit/world_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1270/S3
+    test: test/lagrange_test_kit/world_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1271/S1
+    test: test/gatehouse/tests/affected_declaration_test.exs
+    app: gatehouse
+  - id: testing/FR-1271/S2
+    test: test/gatehouse/tests/affected_declaration_test.exs
+    app: gatehouse
+  - id: testing/FR-1272/S1
+    test: test/mix/tasks/lagrange_test_kit.hand_lines_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1272/S2
+    test: test/mix/tasks/lagrange_test_kit.hand_lines_test.exs
+    app: lagrange_test_kit
+  - id: testing/FR-1272/S3
+    test: test/mix/tasks/lagrange_test_kit.hand_lines_test.exs
+    app: lagrange_test_kit
+  - id: verification/FR-1240/S1
+    test: test/lagrange/resource/kit_mutants_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1240/S2
+    test: test/lagrange/resource/kit_mutants_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1241/S1
+    test: test/gatehouse/mutation_kit_partitions_test.exs
+    app: gatehouse
+  - id: verification/FR-1242/S1
+    test: test/lagrange/resource/matrix_pairs_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1242/S2
+    test: test/lagrange/resource/matrix_pairs_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1242/S3
+    test: test/lagrange/resource/matrix_pairs_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1243/S1
+    test: test/lagrange/resource/identity_round_trip_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1243/S2
+    test: test/lagrange/resource/identity_round_trip_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1243/S3
+    test: test/lagrange/resource/identity_round_trip_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1244/S1
+    test: test/lagrange/engine/declared_laws_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1244/S2
+    test: test/lagrange/engine/declared_laws_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1244/S3
+    test: test/lagrange/engine/declared_laws_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1245/S1
+    test: test/lagrange/resource/golden_form_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1245/S2
+    test: test/lagrange/resource/golden_form_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1246/S1
+    test: test/lagrange/test_kit/examples_draw_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1246/S2
+    test: test/lagrange/test_kit/examples_draw_test.exs
+    app: lagrange_engine
+  - id: verification/FR-1247/S1
+    test: test/lagrange/resource/verification_requires_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1247/S2
+    test: test/lagrange/resource/verification_requires_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1247/S3
+    test: test/lagrange/resource/verification_requires_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1248/S1
+    test: test/lagrange/resource/contract_property_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1248/S2
+    test: test/lagrange/resource/contract_property_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1248/S3
+    test: test/lagrange/resource/contract_property_test.exs
+    app: lagrange_resource
+  - id: verification/FR-1249/S1
+    test: test/gatehouse/dsl_examples_test.exs
+    app: gatehouse
+  - id: verification/FR-1249/S2
+    test: test/gatehouse/dsl_examples_test.exs
+    app: gatehouse
+  - id: verification/FR-1249/S3
+    test: test/gatehouse/dsl_examples_test.exs
+    app: gatehouse
+  - id: verification/FR-1250/S1
+    test: test/gatehouse/usage_rules_generated_test.exs
+    app: gatehouse
+  - id: verification/FR-1250/S2
+    test: test/gatehouse/usage_rules_generated_test.exs
+    app: gatehouse
+  - id: verification/FR-1251/S1
+    test: test/gatehouse/doctest_purity_test.exs
+    app: gatehouse
+  - id: verification/FR-1251/S2
+    test: test/gatehouse/doctest_purity_test.exs
+    app: gatehouse
+  - id: verification/FR-1252/S1
+    test: test/lagrange_gen/domain_boundary_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1252/S2
+    test: test/lagrange_gen/domain_boundary_test.exs
+    app: lagrange_gen
+  - id: verification/FR-1253/S1
+    test: test/gatehouse/rule_checks_test.exs
+    app: gatehouse
+  - id: verification/FR-1253/S2
+    test: test/gatehouse/rule_checks_test.exs
+    app: gatehouse
+  - id: verification/FR-1253/S3
+    test: test/gatehouse/rule_checks_test.exs
+    app: gatehouse
+  - id: verification/FR-1254/S1
+    test: test/lagrange_gen/fresh_entity_gates_test.exs
+    app: lagrange_gen
+  - id: verification/FR-005/S1
+    test: test/lagrange/verification/production_mode_test.exs
+    app: lagrange_resource
+  - id: verification/FR-005/S2
+    test: test/lagrange/verification/production_mode_test.exs
+    app: lagrange_resource
+  - id: verification/FR-005/S3
+    test: test/lagrange/verification/production_mode_test.exs
+    app: lagrange_resource
+  - id: verification/FR-005/S4
+    test: test/lagrange/verification/production_mode_test.exs
+    app: lagrange_resource
+  - id: coding-loop/FR-402/S1
+    test: test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-402/S2
+    test: test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-402/S3
+    test: test/lagrange/loop/claim_derivation_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-403/S1
+    test: test/lagrange/loop/claim_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-403/S2
+    test: test/lagrange/loop/claim_check_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-403/S3
+    test: test/lagrange/loop/claim_check_test.exs
+    app: lagrange_loop

@@ -1,0 +1,38 @@
+## Why
+
+Owner rule 2026-12-04: a light gate (`precommit`, `precommit-step:NAME`, `files:...`, `mix:SPEC`) that the check host refuses as busy (`lagrange-lane-gate` exit 75, "every seat busy" or "the host is busy") runs on the caller's own host at once, instead of waiting or failing; a heavy gate (`prepush`, `step:NAME`) keeps waiting for the check host.
+
+The callers inside the VM already overflow at once: the precommit offload (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`), the overload rerun of a precommit step (`testing/FR-1476`), the loop's routed gate and `mix lagrange.focus` (`coding-loop/FR-1891`), and trainq's cheap check (`packages/lagrange_loop/lib/lagrange/loop/focused_tests.ex:99`). The one caller that waits is the mix of a loop host that builds nothing, `lagrange-mix` (`deployment/FR-1676`), which sends every mix command as `mix:SPEC`: on exit 75 it runs here only while the load is under the cores (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:238`), and 130 pins its load file high (`nofallback-1202`: fallback builds in each worktree wrote the wrong deps into the shared cache), so it waits. RESHER bridges this outside Lagrange with a host script on 130 that runs `format --check-formatted`, `credo --strict` and its cyrillic lint in a warm clone when 178 answers 75. This change makes that the platform's behaviour, so the bridge can go.
+
+## What Changes
+
+- **A busy light gate runs in the warm checkout here (`deployment/FR-2022`).** On exit 75 before a seat took the run, a mix command other than `lagrange.loop`, `prepush` and `gatehouse.heavy` runs at once in REPO's warm checkout, `LAGRANGE_MIX_WARM/REPO` (default `$LAGRANGE_MIX_CACHE/warm/REPO`): under the checkout's lock, one local run per repository, a second waiting on it; the sent work tree checked out detached; `lagrange-mix-seat` running it at nice 19 with `LAGRANGE_MIX_RUN=local:PID` and `GATEHOUSE_LOCAL_ONLY=1`; the checkout back at its HEAD afterwards. Its output, exit, changed files, index, commit and verdict rows come back as a seat's do.
+- **A local run that cannot start is no verdict.** No warm checkout, a `mix.lock` of the sent tree other than the warm checkout's, or a bundle the checkout cannot fetch: one line says why and the command waits for a seat as today.
+- **Each verdict row names where it ran.** A row the shim appends to `gatehouse/verdicts.jsonl` carries `host`: the check host, or `local`. Local rows land in the same record as remote ones, so the events import and the loop's metrics count them alike.
+- `lagrange-mix-seat` runs `LAGRANGE_MIX_SEAT_MIX` (default `mix`), so the local run uses the toolchain's mix, not the shim; the role installs it beside the shim on a host that builds nothing; the health pass leaves a `local:` beam out of its build alert.
+
+## Non-Goals
+
+- The callers that already overflow at once (above): unchanged.
+- A heavy gate, and the loop's own VM (`lagrange.loop`): unchanged; they wait for a seat or fall back as before.
+- Creating or refreshing the warm checkout: the operator places it (the RESHER bridge's clone serves); a stale one is refused by its `mix.lock`.
+- A nested `mix` the local run starts goes through the shim, as a fallback's does today.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `deployment`: `deployment/FR-2022` (added); it narrows the wait of `deployment/FR-1676` for a light gate.
+
+## Metric
+
+- Light gates on 130 that waited for a seat while 178 answered 75: today every one (the bridge covers one RESHER gate). Target: none that has a warm checkout with the same `mix.lock`.
+- Rows of `gatehouse/verdicts.jsonl` with `"host":"local"`: counted by the events import beside the remote ones.
+
+## Impact
+
+- `lagrange_host`: the `loop_host` role's `lagrange-mix`, `lagrange-mix-seat`, `lagrange-health-units` and `tasks/nobuild.yml`; `test/loop_host_mix_local_test.exs` (new) and the verdict-row assertion of `test/loop_host_mix_test.exs` (`testing/FR-1609/S3`), whose row now carries `host`.

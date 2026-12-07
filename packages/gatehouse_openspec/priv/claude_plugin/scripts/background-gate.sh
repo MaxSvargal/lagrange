@@ -27,6 +27,7 @@ roots=$(commit_dirs "$command" "$(jq -r '.cwd // ""' <<<"$input")" | gated_roots
 
 queue() {
   local dir=$1 commit tree record queue key
+  ! on_lane "$dir" || return 0
   commit=$(git -C "$dir" rev-parse -q --verify HEAD) || return 0
   tree=$(git -C "$dir" rev-parse "HEAD^{tree}") || return 0
   record=$(verdict_record "$dir") || return 0

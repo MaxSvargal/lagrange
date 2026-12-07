@@ -32,6 +32,25 @@ defmodule Gatehouse.ConfigTest do
     assert error.message =~ ":table"
   end
 
+  test "a read of one key leaves out a newer file's unknown keys and other sections", %{
+    tmp_dir: dir
+  } do
+    write(
+      dir,
+      "[extensions: [#{inspect(Extension)}], vm_schedulers: :off, metric: 1, extra: [nope: 1]]"
+    )
+
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert Config.get(:vm_schedulers, :share, dir) == :off
+        assert Config.section(:docs, dir) == []
+      end)
+
+    assert log =~ "unknown keys [:metric]"
+    assert_raise ArgumentError, ~r/:metric/, fn -> Config.read(dir) end
+    assert_raise ArgumentError, ~r/:nope/, fn -> Config.section(:extra, dir) end
+  end
+
   @tag scenario: "testing/FR-1284/S3"
   test "vm_schedulers is a known key", %{tmp_dir: dir} do
     write(dir, "[vm_schedulers: :off]")

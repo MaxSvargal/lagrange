@@ -267,6 +267,12 @@ defmodule LagrangeConsoleWeb.MetricsLive do
         "How many small programs run inside the platform at once; a steady rise can mean a leak."
       )
 
+  defp hint("memory-alarm"),
+    do: gettext("Whether the server ran short of memory, and when.")
+
+  defp hint("gate-step-summaries"),
+    do: gettext("The stages of each quality check sent in one report, counted one by one.")
+
   defp hint(_id), do: ""
 
   @impl Phoenix.LiveView

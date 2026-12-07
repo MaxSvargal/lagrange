@@ -17,7 +17,8 @@
   failed; a step whose fix is text prints it.
 - The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
   `mix prepush` records when it passes on a clean tree, which `mix
-  gatehouse.passed prepush <sha>` reads. Run `mix prepush`, then push. Only `mix gatehouse.run <gate>` records a pass
+  gatehouse.passed prepush <sha>` reads. The train, the loop or a person runs `mix prepush`, then pushes;
+  under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
   records nothing, so the push hook refuses and the whole suite reruns. Such
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
@@ -251,10 +252,21 @@
   `Gatehouse.Tests.TmpDir.run/0` puts the test's directory under
   `run-<os pid>`, removes it when the suite ends, and removes the
   directories of runs no longer alive.
+- A test that starts a child `mix` or `elixir` with `System.cmd/3` passes
+  `env: Gatehouse.Tests.ChildEnv.env([...])`, written in the call: it
+  clears `LAGRANGE_GATE`, `LAGRANGE_TEST_KIT_MOUNT`, `GATEHOUSE_TEST_PASSES`
+  and `MIX_TEST_PARTITION`, then the caller's pairs win. A product's source
+  rule can refuse a bare child run.
 - `mix gatehouse.flake PATH[:LINE] [--repeat N] [--load K]` runs a test file
   or one test N times (default 20) under fresh seeds beside K busy OS
   processes per online scheduler (default 2), and prints each failing run's
   seed and test. `Gatehouse.Tests.Load.run/2` is its library form.
+- `mix gatehouse.migration_report --base REF [--files GLOB] [--out PATH]` measures the test files a diff
+  changes, adds or removes, on the base and the tip tree: lines, tests, assertion lines, median seconds
+  of three runs, failed runs and surviving mutants. It writes `migration.report` and exits 1 naming each
+  file that is more than 5 percent slower, failed in a run, or lets more mutants survive. A change with
+  `migration: tests` lands only with the report's hash in a `Migration-Report:` trailer of its last
+  commit. (check: mix gatehouse.migration_report)
 - Commit an empty `openspec/lessons.tsv` with `openspec/lessons.tsv
   merge=union` in `.gitattributes` to keep lessons (`verification/FR-1013`):
   each failed gate step then appends, through `Gatehouse.Lessons.record/3`,

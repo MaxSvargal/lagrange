@@ -7,14 +7,15 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
 
       mix gatehouse.quarantine           # the report-only lane
       mix gatehouse.quarantine --check   # tags are owned and dated; the cap is reported
+      mix gatehouse.quarantine --check --gate prepush   # a flaky test the push touches fails
   """
   use Mix.Task
 
   alias Gatehouse.Tests.Quarantine
 
   @impl Mix.Task
-  def run(["--check"]) do
-    {failing, reported} = Quarantine.main(Gatehouse.Config.root())
+  def run(["--check" | rest]) do
+    {failing, reported} = Quarantine.main(Gatehouse.Config.root(), gate: gate(rest))
 
     for line <- reported, do: Mix.shell().info([:yellow, "  reported:" <> line])
 
@@ -35,7 +36,15 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
     Quarantine.report(suites, [root: root] ++ suite_opts(root))
   end
 
-  def run(_args), do: Mix.raise("usage: mix gatehouse.quarantine [--check]")
+  def run(_args),
+    do: Mix.raise("usage: mix gatehouse.quarantine [--check [--gate precommit|prepush]]")
+
+  defp gate(["--gate", "prepush"]), do: :prepush
+  defp gate(["--gate", "precommit"]), do: :precommit
+  defp gate([]), do: :precommit
+
+  defp gate(_other),
+    do: Mix.raise("usage: mix gatehouse.quarantine --check [--gate precommit|prepush]")
 
   defp suite_opts(root) do
     case Gatehouse.Tests.Settings.get(root).lanes do

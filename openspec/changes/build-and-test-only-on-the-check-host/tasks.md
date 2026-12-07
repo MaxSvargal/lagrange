@@ -2,6 +2,8 @@
 
 - [ ] 1.1 Write `coding-loop/FR-1919/S1` and `deployment/FR-1676/S1` to `S5` and `deployment/FR-1677/S1` first in `packages/lagrange_host/test/loop_host_mix_test.exs`; they are red on the base, which has no `lagrange-mix`. Then write `files/lagrange-mix`, `files/lagrange-mix-seat`, the `mix:SPEC` gate of `files/lagrange-lane-gate`, `tasks/nobuild.yml` and `templates/lagrange-mix.env.j2`. Fault-injection plan: leave `_build` in the sent tree (caught by S1, "seat has the sender's _build"); apply the whole work-tree commit back instead of its diff (caught by S1, the index and untracked file); treat exit 75 as a failure (caught by FR-1676/S2); fall back on any non-zero exit (caught by FR-1676/S2 and S3). {tokens: 80000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_test.exs` green on 178.
+- [ ] 1.2 Write `deployment/FR-1676/S7` first in `packages/lagrange_host/test/loop_host_mix_test.exs` with a stub ssh that records each call and an older cached build; red on the base, where only `lagrange.loop` runs here (`files/lagrange-mix`, `vm=1`). Then run the two hook tasks here on the tree's cached build, else the newest cached build of the repository, else the toolchain's mix at nice 19, in `files/lagrange-mix`. Fault-injection plan: keep the hook tasks on the seat path (caught by S7, the stub ssh records a call); take only the tree's own cached build (caught by S7, the bundle is sent). {tokens: 20000}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH=../../deps mix test test/loop_host_mix_test.exs` green on 178.
 
 ## 2. The health alerts
 

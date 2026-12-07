@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: verification
+origin: agent
+metric: designs_with_unmeasured_contrast lower

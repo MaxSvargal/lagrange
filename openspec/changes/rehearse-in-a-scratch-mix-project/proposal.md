@@ -2,7 +2,7 @@
 
 On 2026-11-25 train26-1124 went red in its rehearsal although no branch of it was at fault: the coder wrote the file the fixture task asks for, then ended its turn `partial` with `blocked: The checkout is not a Mix project: it has no mix.exs` (rows in design.md `## Evidence`). Five branches and eight changes waited on it.
 
-- The rehearsal's scratch repository holds `.gatehouse.exs`, a marker and the fixture change, and no `mix.exs` (`packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:426`).
+- The rehearsal's scratch repository holds `.gatehouse.exs`, a marker and the fixture change, and no `mix.exs` (`lagrange@c5bd47342e:packages/lagrange_loop/lib/lagrange/loop/rehearsal.ex:426`).
 - The coder's system prompt and its role prompt order `mix format` and `mix gatehouse.affected --since HEAD` before the end of every turn (`packages/lagrange_loop/lib/lagrange/loop/prompt.ex:20`, `packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex:19`). Neither can run there, so every rehearsal turn meets two failing commands and the rehearsal passes or fails by how the model words its closing note.
 - A `partial` note parks the task (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2087`), and a parked task ends the rehearsal `waiting` with no record.
 

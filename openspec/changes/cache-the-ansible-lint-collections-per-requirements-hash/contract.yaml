@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2049/S1
+    test: test/ansible_lint_script_test.exs
+    app: ops
+  - id: testing/FR-2049/S2
+    test: test/ansible_lint_script_test.exs
+    app: ops

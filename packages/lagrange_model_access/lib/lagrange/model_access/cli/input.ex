@@ -18,35 +18,26 @@ defmodule Lagrange.ModelAccess.Cli.Input do
   """
   @moduledoc tier: :internal
 
-  require Logger
+  alias Lagrange.ModelAccess.Cli.Fifo
 
   @enforce_keys [:path]
   defstruct [:path, :writer]
 
-  @type t :: %__MODULE__{path: String.t(), writer: pid() | nil}
+  @type t :: %__MODULE__{path: String.t() | nil, writer: pid() | nil}
 
-  @writer_script ~S([ -p "$1" ] && exec cat >"$1")
-  @release_script ~S(exec 3<>"$1"; rm -f "$1")
+  @doc "The channel of a child started at a remote home: written through `relay`, with no FIFO here."
+  @spec remote(pid()) :: t()
+  def remote(relay) when is_pid(relay), do: %__MODULE__{path: nil, writer: relay}
 
-  @doc "Creates the FIFO under `storage_path`, readable and writable by its owner only."
+  @doc "Creates the FIFO in `dir`, readable and writable by its owner only."
   @spec create(String.t()) :: {:ok, t()} | {:error, {:launch_refused, String.t()}}
-  def create(storage_path) when is_binary(storage_path) do
-    path = Path.join(storage_path, ".input-#{System.unique_integer([:positive])}")
-
-    case System.cmd("mkfifo", ["-m", "600", path], stderr_to_stdout: true) do
-      {_out, 0} -> {:ok, %__MODULE__{path: path}}
-      {out, status} -> {:error, {:launch_refused, "mkfifo exited #{status}: #{String.trim(out)}"}}
-    end
-  rescue
-    error in ErlangError -> {:error, {:launch_refused, Exception.message(error)}}
+  def create(dir) when is_binary(dir) do
+    with {:ok, path} <- Fifo.make(dir), do: {:ok, %__MODULE__{path: path}}
   end
 
   @doc "Starts the writer, linked to the calling process."
   @spec open(t()) :: t()
-  def open(%__MODULE__{path: path} = input) do
-    owner = self()
-    %{input | writer: spawn_link(fn -> writer(path, owner) end)}
-  end
+  def open(%__MODULE__{path: path} = input), do: %{input | writer: Fifo.open(path)}
 
   @doc "Writes `message` as one JSON line."
   @spec line(t(), map()) :: :ok
@@ -88,74 +79,7 @@ defmodule Lagrange.ModelAccess.Cli.Input do
       Process.exit(writer, :kill)
     end
 
-    release(path)
-  end
-
-  defp release(path) do
-    if File.exists?(path) do
-      _ = System.cmd("/bin/sh", ["-c", @release_script, "sh", path], stderr_to_stdout: true)
-      _ = File.rm(path)
-    end
-
+    if path, do: Fifo.release(path)
     :ok
-  rescue
-    error ->
-      Logger.warning("model-access: could not release input #{path}: #{Exception.message(error)}")
-      :ok
-  end
-
-  defp writer(path, owner) do
-    Process.flag(:trap_exit, true)
-
-    # ⚠️ `:exit_status` keeps the port alive as long as `cat`, whose stdout is the FIFO.
-    port =
-      Port.open({:spawn_executable, "/bin/sh"}, [
-        :binary,
-        :exit_status,
-        args: ["-c", @writer_script, "sh", path]
-      ])
-
-    loop(port, owner, path)
-  end
-
-  defp loop(port, owner, path) do
-    receive do
-      {:write, data} ->
-        loop(command(port, data), owner, path)
-
-      :close ->
-        close_port(port)
-
-      {:EXIT, ^owner, _reason} ->
-        close_port(port)
-        release(path)
-
-      {:EXIT, ^port, _reason} ->
-        loop(nil, owner, path)
-
-      {^port, {:exit_status, _status}} ->
-        loop(nil, owner, path)
-
-      _other ->
-        loop(port, owner, path)
-    end
-  end
-
-  defp command(nil, _data), do: nil
-
-  defp command(port, data) do
-    Port.command(port, data)
-    port
-  rescue
-    ArgumentError -> nil
-  end
-
-  defp close_port(nil), do: :ok
-
-  defp close_port(port) do
-    Port.close(port)
-    :ok
-  rescue
-    ArgumentError -> :ok
   end
 end

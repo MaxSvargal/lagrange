@@ -350,4 +350,8 @@ defmodule Gatehouse.OpenSpec.TaskLedgerNotesTest do
   test "with no required lines nothing is judged", %{tmp_dir: root} do
     assert TaskLedger.unnoted("- [x] 2.1 Guard {no-behavior: }\n", [], root) == []
   end
+
+  test "the step is load-steady: its red fails without the overload wait" do
+    assert Gatehouse.Step.load(TaskLedger.step()) == :steady
+  end
 end

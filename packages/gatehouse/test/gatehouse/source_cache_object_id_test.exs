@@ -9,6 +9,7 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
 
   # protects: verification/FR-1308, a warm scan of an unchanged tracked tree reads none of its files
   # guards: a fetch that reads before the lookup, and an object-id key used for a file git names modified
+  # guards: a read that queues on the node's file server
 
   alias Gatehouse.GitFixture
 
@@ -19,11 +20,18 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
     def scan(source), do: byte_size(source)
   end
 
-  # One run: lists the files, scans each and returns `{results, paths read}`.
-  # A trace session of its own (OTP 27) leaves any other tracer of the file
-  # server alone, and only the reads under `root` count, so a test beside it
-  # reading its own files adds none.
+  # One run: lists the files, scans each and returns `{results, paths read}`,
+  # the reads counted by the `:file_reader` seam. A trace session of its own
+  # (OTP 27) watches the node's file server, which a scan's reads bypass:
+  # one server holds every read of a run's parallel rules in a queue.
   defp run(root) do
+    read = :ets.new(:read, [:public, :bag])
+
+    Gatehouse.Config.put_scoped(:file_reader, fn path ->
+      :ets.insert(read, {Path.basename(path)})
+      :file.read_file(path, [:raw])
+    end)
+
     Gatehouse.SourceCache.memoized(fn _memo ->
       server = Process.whereis(:file_server_2)
       session = :trace.session_create(__MODULE__, self(), [])
@@ -39,7 +47,8 @@ defmodule Gatehouse.SourceCacheObjectIdTest do
         end
 
       Gatehouse.SourceCache.save()
-      {results, reads(root, [])}
+      assert reads(root, []) == []
+      {results, read |> :ets.tab2list() |> Enum.map(&elem(&1, 0)) |> Enum.sort()}
     end)
   end
 

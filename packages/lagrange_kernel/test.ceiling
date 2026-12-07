@@ -10,3 +10,4 @@ hygiene_tmp_dir 0 # change: consolidate-test-boilerplate
 hygiene_sandbox 4 # change: cut-coder-rework
 hygiene_sync_no_reason 25 # change: make-tests-fast-by-construction
 hygiene_git_init_branch 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_unscoped_count 6 # change: prevent-flaky-tests-at-the-platform

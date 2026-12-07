@@ -5,39 +5,31 @@ description: The working rules for any agent session in a Lagrange lane or codin
 
 # Lagrange lane protocol
 
-You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools.
-These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
+You are working in a worktree for one change, for an orchestrator or for the loop's runner. Your prompt names your role, the change, the tasks, your budget and your tools. These rules hold for every task, on every host. Your product's own skills and project rules still apply; where they say more, follow them too.
 
 ## Git
 
-- **One `-C` per git command, with the worktree's absolute path:** `git -C /abs/worktree status`. Never `cd` into a worktree and then run git: hooks keyed on a session's directory would act on the wrong checkout.
-- **Never chain a commit.** A `git commit` (or the task commit command below) runs alone in its shell call, never joined to another command by `&&`, `;` or a pipe.
-- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook. A red hook is a finding to fix, not an obstacle.
-- **Never a bare `git stash`.** The stash stack is shared by every worktree of the repository. If you must set work aside, prefer a temporary commit on your branch. If you must stash: `git -C <wt> stash push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`.
-- **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden.
-- Run other tools from the worktree in a subshell:
-  `(cd /abs/worktree && mix test)`. Never put a git command in it.
+- **One `-C` per git command, with the worktree's absolute path:** `git -C /abs/worktree status`. Never `cd` into a worktree and then run git: hooks keyed on a session's directory would act on the wrong checkout. (advisory: git invocation shape is reviewed; hooks key on the session directory)
+- **Never chain a commit.** A `git commit` (or the task commit command below) runs alone in its shell call, never joined to another command by `&&`, `;` or a pipe. (advisory: the commit hook gates a commit, but chaining is not scanned)
+- **Never `--no-verify`**, never `-n` on a commit, never bypass a hook. A red hook is a finding to fix, not an obstacle. (advisory: hooks run on every commit; skipping them is a person-visible act, not scanned)
+- **Never a bare `git stash`.** The stash stack is shared by every worktree of the repository. If you must set work aside, prefer a temporary commit on your branch. If you must stash: `git -C <wt> stash push -u -m "<unique-tag>"`, read its sha from `git -C <wt> stash list --format='%H %gs'`, restore with `stash apply <sha>`, never `pop`. (advisory: the shared stash stack is not scanned)
+- **Never `git push` by hand**, never a force, never a branch delete on a remote. The one push a lane makes is `mix gatehouse.lane.push`, run as the last step of the hand-back: it is the requested push of your lane branch to `server`, so run it and do not weigh it against this rule. It checks the branch is `lane/*`, the tree is clean and the precommit verdict on HEAD is green, then pushes only `lane/NAME` on `server`. Every other push stays forbidden. (advisory: push permission is held by the host and the lane tools, not by a gate step)
+- Run other tools from the worktree in a subshell: `(cd /abs/worktree && mix test)`. Never put a git command in it. (advisory: how a lane runs tools is not scanned)
 
 ## Committing a lane
 
-- **When your prompt says the runner commits each task, make no commit
-  at all.** Leave your work in the worktree; the runner checks,
-  commits and ticks; its `task_ledger` step refuses the tick of a task
-  without its record, so write the record before you end the turn.
-- **A ticked task holds its record**: under its line, indented,
-  `Fault-injection: <path>[:<line>] -- <what you broke>` and
-  `Caught-by: <path>[:<line>] -- <the test that failed>`, each path a file in the tree, or `{no-behavior: <reason>}` on the task line.
-  Check it with `mix gatehouse.openspec.task CHANGE ID --record` (seconds).
+- **When your prompt says the runner commits each task, make no commit at all.** Leave your work in the worktree; the runner checks, commits and ticks; its `task_ledger` step refuses the tick of a task without its record, so write the record before you end the turn.
+- **A ticked task holds its record**: under its line, indented, `Fault-injection: <path>[:<line>] -- <what you broke>` and `Caught-by: <path>[:<line>] -- <the test that failed>`, each path a file in the tree, or `{no-behavior: <reason>}` on the task line. Check it with `mix gatehouse.openspec.task CHANGE ID --record` (seconds).
 - **Otherwise (a lane), make one commit, at the lane's end.** Tick each
   task in `tasks.md` as you finish it, with its verify step stated and,
   for a task that changed behaviour, its `Fault-injection:` and
   `Caught-by:` lines under it. The ticks and those lines ride in the one
   commit; a gate that needs per-task history reads it from `tasks.md`,
-  never from the commit count.
+  never from the commit count. (advisory: the lane commit shape is read by the task commit tool, not by a gate step)
 - At the end, stage everything and commit once through
   `mix gatehouse.openspec.task_commit CHANGE --ticked`, alone in its
-  Bash call with `timeout` 600000: the commit is the gate and waits for
-  it. It commits every task the staged `tasks.md` ticks and HEAD leaves
+  Bash call with `timeout` 600000: the commit runs the guards and waits
+  for them. It commits every task the staged `tasks.md` ticks and HEAD leaves
   open, refuses a tick without its two lines, and writes one `Task:`
   trailer per task. The subject is English: `--subject "TEXT"`, else the
   task's `{subject: TEXT}` marker, else the change's title and the task
@@ -46,42 +38,39 @@ These rules hold for every task, on every host. Your product's own skills and pr
   Add trailers only with `--trailer`, and only `Test-Rewrite:` or
   `Co-Authored-By:`. For an approved change it takes the change's claim
   for your branch first; when it refuses naming another holder, stop and
-  name the holder in the hand-back.
+  name the holder in the hand-back. (advisory: the commit hook runs the guards; the call shape is not scanned)
 - **A mid-lane commit only as a checkpoint** before a risky step or a
   handover: `task_commit CHANGE TASK` for one ticked task, or `--ticked`.
   The step cache makes it cost the changed steps only.
 - Without that command, commit by hand: `references/handback.md`, "Task commit shape".
+- **Pick the highest rung of the test ladder that fits each check before writing it** (skill `lagrange-test-kit`, "The ladder"): derived, else a declaration and a property, else an example table with the spec's numbers, else the kit's compact case; plain ExUnit only with its reason in the `# protects:` or `# guards:` header. (advisory: which rung fits is a judgement the reviewer reads, no step scans it)
 
 ## Gates
 
 - **Runner commits (your prompt says so): run no `mix precommit`, `mix prepush` or `mix gatehouse.run` in the turn.** The runner runs the full gate after the turn and sends its findings as your next prompt; a turn that waits on a job holds its turn slot without working.
   - Calls that do not depend on each other go in one message: each message re-reads the cached prefix. Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/. Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep.
   - Finish with `mix format` and `mix gatehouse.affected --since HEAD` in the foreground, fix what fails, end the turn with the closing note. Good: mix gatehouse.affected --since HEAD; 2 failures; fix; rerun; closing note. Bad: mix precommit; sleep 60; read its log; closing note.
-  - Run each command in the foreground with an explicit `timeout`; for a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Stop your own queue run with `mix gatehouse.heavy cancel ID`, the id `enqueue` printed; never `pkill` or `killall` by name, which ends other sessions' runs. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`.
-  - When the task cannot be done in this checkout, change nothing and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its `evidence`: the command you ran and the line of its output, or the file and line you read. `kind` is one of four: `waits_on_task` (an earlier task of this change, named in `on`, is not on this branch), `waits_on_change` (another change, named in `on`, has not landed), `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service this checkout cannot reach). The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are never blockers: a gate queued behind another run (block on it with `mix gatehouse.heavy wait ID`, or end the turn and leave the proof to the runner's gate), a test result you have not seen (the runner's check is the proof), and an edit to a test file that this change's tasks or contract declare (`test_integrity` accepts it).
-- In a lane, **the commit is the gate.** With `GATEHOUSE_ACTOR` set
-  (agent, runner or orchestrator), the git `pre-commit` hook runs the
-  precommit steps on the staged tree, records the verdict and refuses a
-  red one with its findings. Each step is keyed on the blobs it reads,
-  so a step whose inputs did not change is reported `cached` and does
-  not run. The rest of this section is for lanes.
+  - Run each command in the foreground with an explicit `timeout`, and never wait on or poll a gate: end the turn, the runner gates your task's commit after it and a red comes back as your next prompt with its failing output (`coding-loop/FR-2066`). Never `pkill` or `killall` by name, which ends other sessions' runs. Good: Bash `mix test test/a_test.exs` with timeout 600000. Bad: Bash `mix test` with run_in_background, then `until grep -q "^exit " log; do sleep 5; done`. (advisory: a blocked record is read by the loop, not by a gate step)
+  - When the task cannot be done in this checkout, change nothing and set `blocked` to an object with its `kind`, the task or change it waits `on`, and its `evidence`: the command you ran and the line of its output, or the file and line you read. `kind` is one of four: `waits_on_task` (an earlier task of this change, named in `on`, is not on this branch), `waits_on_change` (another change, named in `on`, has not landed), `needs_person` (a step only a person may take) or `missing_machine` (a host, device or service this checkout cannot reach). The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`. These are never blockers: a gate queued behind another run (end the turn: the runner gates your task's commit after it), a test result you have not seen (the runner's check is the proof), and an edit to a test file that this change's tasks or contract declare (`test_integrity` accepts it). (advisory: the commit hook runs the gate; whether an agent sets the actor is not scanned)
+- In a lane, **a task commit runs no gate** (`testing/FR-2063`, `testing/FR-2064`). With `GATEHOUSE_ACTOR` set (agent or runner) on a branch that is not the base, the git `pre-commit` hook runs only the guards `readonly` and `test_integrity` and records no verdict; a red guard refuses the commit with its finding. The orchestrator's commit and a commit on the base branch are still the gate. The rest of this section is for lanes.
 - **While iterating, run only the steps a task touches:
   `mix gatehouse.step NAME`** (it runs the steps it needs first), or the
-  one `mix test FILE`. `mix precommit` is an optional dry run, at most
-  once before the commit when you want the findings first; its pass is
-  the verdict the commit reuses.
-- **Before the commit, run `mix format`** (and `mix gatehouse.fix`), so the gate does not fail on what a tool fixes alone.
-- A red commit is refused and nothing is committed: fix what it names,
-  stage, and run the same `task_commit` again. Never `--amend` past a
-  red verdict, never `--no-verify`.
-- End the lane with that one commit; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`.
-- **After the commit, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means.
+  one `mix test FILE`.
+- **End the lane with one `mix precommit` on the head** (`testing/FR-2065`): once the tasks are committed, run it once, fix every finding it prints in one pass, commit once more. Its green verdict on the head is what `mix gatehouse.lane.push` and the landing read. (advisory: the push refuses a head with no green verdict; the order of an agent's commands is not scanned)
+- **Lanes and agents never run a prepush or the full suite** (`gates/FR-1580`): no `mix prepush`, `mix gatehouse.run prepush`, `mix gatehouse.lanes`, `mix test.lanes`, `mix gatehouse.handback` or `lagrange-lane-gate REPO prepush`. Gatehouse and the lane gate refuse them with exit 77. Run the tests of the files you touched and `mix precommit` once on the head, and hand back with `prepush=skipped`: the loop's train, its main verdict or the orchestrator runs the one prepush. (advisory: refused by `Gatehouse.PrepushGrant` and `lagrange-lane-gate`)
+- **A gate run goes on past each red and says it at once** (`testing/FR-1832`, `testing/FR-1833`). Start a `mix precommit` dry run in the background, its output in a file: `(cd /abs/worktree && mix precommit > /tmp/NAME-precommit.log 2>&1)` with `run_in_background`. Every few minutes read `.gatehouse/reds.jsonl` (one row per red: `step`, `file`, `line`, `failure`, `at`) or `grep '^gatehouse: red' /tmp/NAME-precommit.log`; fix each red while the run goes on, rerun only the red steps with `mix gatehouse.step NAME`, then run the final gate. `--stop-at-first-red` (or `GATEHOUSE_KEEP_GOING=0`) stops a run at its first red when the task wants one red at a time. (advisory: how an agent waits on its gate is not scanned)
+- **Before the closing gate, run `mix format`** (and `mix gatehouse.fix`), so it does not fail on what a tool fixes alone.
+- A commit a guard refuses commits nothing: fix what it names, stage, and
+  commit again. Never `--amend` past a red verdict, never `--no-verify`. (advisory: the hook refuses a red verdict; an amend past it is not scanned)
+- End the lane with the commit of that one gate pass and `prepush=skipped` in the hand-back; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`. (advisory: landing is the orchestrator's act; no gate step reads a lane's commands)
+- **After the commit, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means. (advisory: lane.push refuses itself; other ways to push are not scanned)
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`
   (no collision) and `mix gatehouse.openspec.check`.
-- A finding that also fails on the base alone is not yours: name it in the hand-back, do not fix it unless your task says so.
+- A finding that also fails on the base alone is not yours: name it in
+  the hand-back, do not fix it unless your task says so.
   The step reruns a `package_repeat` failure in a file you did not touch at the base; red there is a `base-finding` note.
-- Never weaken a check, an assertion or a gate's configuration to pass.
+- Never weaken a check, an assertion or a gate's configuration to pass. (advisory: a weakened check shows in review; ceilings alone are ratcheted)
 - **Run gates with `MIX_ENV=test`.** A fresh worktree first needs `mix deps.get`
   and, where the product has Playwright assets, `npm ci` in `assets`; without
   them the gate fails on missing deps, not on your change.
@@ -93,29 +82,27 @@ These rules hold for every task, on every host. Your product's own skills and pr
   needs `proposed/contract.yaml` to be approvable.
 - **When the one local gate slot has been busy for about 10 minutes, hand
   back "gate not run, queued behind X"** instead of waiting. Never kill
-  another lane's gate.
+  another lane's gate. (advisory: a lane's waiting habit is not scanned)
 
 ## Harness
 
 - **Read a file with the read tool before you edit it**, and read it
   again after a formatter or a hook rewrote it. A file shown by `cat`
   or `sed` counts as unread, and the edit is refused.
-- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one foreground Bash call with an explicit `timeout`: 600000, up to 3600000.** No `run_in_background`, `sleep`, until-loop, Monitor or TaskStop to wait on it: each wake-up re-reads the context and pings the orchestrator. For a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Send exactly one hand-back.
+- **Give every gate or test command (`mix precommit`, `mix test`, `mix gatehouse.step`, `openspec`) one foreground Bash call with an explicit `timeout`: 600000, up to 3600000**, but the background gate run of "Gates", whose reds you read as they land. No `run_in_background`, `sleep`, until-loop, Monitor or TaskStop to wait on it: each wake-up re-reads the context and pings the orchestrator. For a heavy-run queue run, block with `mix gatehouse.heavy wait ID`. Send exactly one hand-back.
 - **A Monitor only in a lane, for state no command can block on** (an exit file another host writes): one Monitor whose loop exits on every terminal state, with a timeout that covers the wait; then no TaskStop. A loop turn has no Monitor.
 - **Send independent read-only calls (reads, greps, `git show`) in one message.**
 - **Read a file once.** When you need more than two slices of one file, read it whole or in one wider range.
 - **Do not re-read a file to check your own Edit**: the tool reports a failed edit. Re-read only after a formatter, hook, merge or checkout changed it.
-- **Never skip a gate, a verify step, or a read needed for a correct edit to save calls.**
+- **Never skip a gate, a verify step, or a read needed for a correct edit to save calls.** (advisory: skipping a gate or a read is not scanned)
 - **Never delete your worktree or your branch.** `mix gatehouse.lane.done`
-  removes them once the lane is on `origin/main`.
-- **Never end a turn while a job you started runs**, so start none in the background: a subagent that ends its turn is gone, and its job's result reaches no one.
-- **Stop every background job of yours before the hand-back.** After the
-  hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake
-  costs tokens.
+  removes them once the lane is on `origin/main`. (advisory: worktree removal is not scanned)
+- **Never end a turn while a job you started runs**, so start none in the background: a subagent that ends its turn is gone, and its job's result reaches no one. (advisory: a session's turn ending is not scanned)
+- **Stop every background job of yours before the hand-back.** After the hand-back, stop: no pacing timers, monitors or "waiting" turns; each wake costs tokens.
 - **On a server, never run a long command in the foreground under a
   timeout**: a killed `mix lagrange.loop run` is recorded as a failed loop.
-  Start it with `systemd-run --user`.
-- Never cite or describe a script you could not read.
+  Start it with `systemd-run --user`. (advisory: how a server job is started is not scanned)
+- Never cite or describe a script you could not read. (advisory: what an agent cites is not scanned)
 - Send long output to a file and read its tail, not the whole stream.
 - A subagent has no session tools; it waits as above.
 - Quote any shell word with `*`, `=` or `[` (`'--include=*.ex'`, `'a[0]'`): zsh refuses an unquoted one.
@@ -127,16 +114,17 @@ These rules hold for every task, on every host. Your product's own skills and pr
   messages, file names. Speak to a person in their language only in chat.
 - Never edit approved specs, an approved change's `contract.yaml` or the principles. If
   approved text cannot be met as written, write a spec change request where the product
-  keeps them and go on with independent tasks.
-- A change whose proposed contract lists an app names it in its proposal as a whole
-  word, and each resource module by its full name or its last segment in backticks.
+  keeps them and go on with independent tasks. (check: readonly)
+- A change whose proposed contract lists an app names it in its
+  proposal as a whole word, and each resource module by its full name
+  or its last segment in backticks.
 
 ## Requirement ids
 
 - **Run `mix gatehouse.openspec.id_next CAPABILITY` before you write a new
   requirement id**; never pick one by hand or count on from the highest id
   you see (other clones hold ids you cannot see). `--count N` for several;
-  it reserves what it prints, `--peek` only looks.
+  it reserves what it prints, `--peek` only looks. (check: unreserved ids)
 - **An id already written by hand: `mix gatehouse.openspec.id_next --claim ID`**
   reserves it here and on the shared remote, or names the holder and the next free id.
 - **Generators** (ids filled, failing stub, new files only; `--change C` appends the requirement):
@@ -152,7 +140,7 @@ These rules hold for every task, on every host. Your product's own skills and pr
   soft share, finish the step you are in, leave the tree at a stable
   point (gate green, or the task's diff kept and named), and hand back
   with a partial note. Never start a task you cannot finish inside the
-  budget.
+  budget. (advisory: a session's budget is read by the runner, not by a gate step)
 - Do not explore beyond your tasks. Read what the change and your
   brief name first; `mix gatehouse.brief --change <id>` prints the
   brief when your prompt carries none.
@@ -167,17 +155,18 @@ These rules hold for every task, on every host. Your product's own skills and pr
 
 ## Stop and escalate
 
-- Decide yourself and hand in finished work; never stop on a question. Only a needed
-  spec correction or a fatal environment fault (after the retries) stops you. Any other
-  open choice: take your pick, note it as a `decision` (below) and in the hand-back
-  with the options, and go on. Never ask a person directly.
-- You never approve a change, call the loop's tools, or decide for a person.
+- Decide yourself and hand in finished work; never stop on a question.
+  Only a needed spec correction or a fatal environment fault (after the
+  retries) stops you. Any other open choice: take your pick, note it as
+  a `decision` (below) and in the hand-back with the options, and go
+  on. Never ask a person directly. (advisory: a coder's stopping is a loop behaviour, not scanned)
+- You never approve a change, call the loop's tools, or decide for a person. (advisory: approval is held by the person's commit and the hook, not by a gate step)
 - **Note each one the moment it arises, in a lane:**
   `mix gatehouse.lane.note KIND "TEXT"`, KIND `decision`, `question`,
   `base-finding` or `blocker`. It lands at once in the lane's report,
   outside git, so a refused last call loses nothing.
 - A lesson goes through `mix lagrange.lessons add`, never an edit of
-  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer.
+  `openspec/lessons.tsv`; `mix gatehouse.stores` names every writer. (check: readonly)
 
 ## Hand-back
 

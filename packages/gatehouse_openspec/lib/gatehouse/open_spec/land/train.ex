@@ -7,6 +7,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   throwaway worktree, `drain/3` proves and lands a queue train by train, and
   `keep/4` keeps a flight whose base moved by paths it does not touch
   (`coding-loop/FR-1890`).
+
+  An entry whose `"priority"` is `"urgent"` (`coding-loop/FR-1966`) is due at
+  once, and while one is queued a train holds urgent entries only. The check
+  policy (`coding-loop/FR-1967`) is `land: [check:, prove:]`: with
+  `prove: :after` `drain/3` hands each landed train to its `:after` function,
+  which queues the full prove of the new base. With `base_red: :land`
+  (`coding-loop/FR-1968`) a train red only where the base's record is red
+  lands, each entry marked `"base_red"`.
   """
   @moduledoc tier: :internal
 
@@ -17,14 +25,22 @@ defmodule Gatehouse.OpenSpec.Land.Train do
     max_wait_s: 1200,
     max_lanes: 3,
     train_refs: ["land/", "train/"],
+    check: :full,
+    prove: :before,
+    base_red: :rerun,
     keep_flight: true
   }
+
+  @choices %{check: [:full, :affected], prove: [:before, :after], base_red: [:rerun, :land]}
 
   @type settings :: %{
           settle_s: pos_integer(),
           max_wait_s: pos_integer(),
           max_lanes: pos_integer(),
           train_refs: [String.t()],
+          check: :full | :affected,
+          prove: :before | :after,
+          base_red: :rerun | :land,
           keep_flight: boolean()
         }
 
@@ -51,8 +67,20 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   end
 
   defp check(:train_refs, refs), do: refuse(:train_refs, refs)
+
+  defp check(key, value) when is_map_key(@choices, key) do
+    if value in @choices[key],
+      do: value,
+      else:
+        raise(
+          ArgumentError,
+          "land: [#{key}:] must be one of #{inspect(@choices[key])}, got #{inspect(value)}"
+        )
+  end
+
   defp check(:keep_flight, value) when is_boolean(value), do: value
   defp check(:keep_flight, value), do: refuse(:keep_flight, value)
+
   defp check(_key, value) when is_integer(value) and value > 0, do: value
   defp check(key, value), do: refuse(key, value)
 
@@ -71,13 +99,17 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
   @doc """
   True when a train is due from `entries` at `now`: the newest was queued
-  `settle_s` or more ago, or the oldest `max_wait_s` or more ago. An entry
-  without a readable `"queued"` counts as queued long ago.
+  `settle_s` or more ago, or the oldest `max_wait_s` or more ago, or any is
+  urgent. An entry without a readable `"queued"` counts as queued long ago.
   """
   @spec due?([map()], DateTime.t(), settings()) :: boolean()
   def due?([], _now, _settings), do: false
 
   def due?(entries, now, settings) do
+    Enum.any?(entries, &urgent?/1) or settled?(entries, now, settings)
+  end
+
+  defp settled?(entries, now, settings) do
     ages = Enum.map(entries, &age(&1, now))
     Enum.min(ages) >= settings.settle_s or Enum.max(ages) >= settings.max_wait_s
   end
@@ -91,14 +123,18 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
   @doc """
   Splits `entries` (queue order) into the train's and the rest: at most
-  `max_lanes`, entries that name changes to approve first, then the oldest.
-  Both lists keep queue order.
+  `max_lanes`, of the urgent entries alone while any is queued, otherwise
+  entries that name changes to approve first, then the oldest. Both lists
+  keep queue order.
   """
   @spec pick([map()], settings()) :: {[map()], [map()]}
   def pick(entries, settings) do
+    urgent = Enum.any?(entries, &urgent?/1)
+
     chosen =
       entries
       |> Enum.with_index()
+      |> Enum.filter(fn {entry, _i} -> not urgent or urgent?(entry) end)
       |> Enum.sort_by(fn {entry, i} -> {if(approves?(entry), do: 0, else: 1), i} end)
       |> Enum.take(settings.max_lanes)
       |> MapSet.new(fn {_entry, i} -> i end)
@@ -108,6 +144,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   end
 
   defp approves?(entry), do: (entry["approve"] || []) != []
+
+  # `coding-loop/FR-1966`: an urgent entry forms batches of its own.
+  defp urgent?(entry), do: entry["priority"] == "urgent"
 
   @doc """
   Merges `entries` in turn at their queued heads onto `opts[:base]` in a new
@@ -140,7 +179,8 @@ defmodule Gatehouse.OpenSpec.Land.Train do
              path,
              Keyword.fetch!(opts, :base)
            ]) do
-      {merged, held} = Enum.reduce(entries, {[], []}, &merge(path, branch, &1, &2))
+      {merged, held} =
+        Enum.reduce(entries, {[], []}, &admit(root, opts[:base], path, branch, &1, &2))
 
       train = %{
         branch: branch,
@@ -156,6 +196,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
       else
         {:ok, train}
       end
+    end
+  end
+
+  # An entry of a `migration: tests` change rides only with its green report (`testing/FR-1623`).
+  defp admit(root, base, path, branch, entry, {merged, held} = acc) do
+    case migration_hold(root, base, entry) do
+      nil -> merge(path, branch, entry, acc)
+      reason -> {merged, [%{entry: entry, paths: [], reason: reason} | held]}
     end
   end
 
@@ -270,7 +318,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
       landed: [],
       held: [],
       proofs: 0,
-      stop: false
+      stop: false,
+      after: if(settings.prove == :after, do: opts[:after] || fn _train -> :ok end),
+      base_red: settings.base_red
     }
 
     run(state, settings, Keyword.fetch!(opts, :prove), Keyword.fetch!(opts, :land))
@@ -321,11 +371,14 @@ defmodule Gatehouse.OpenSpec.Land.Train do
 
     case verdict do
       :green ->
-        land.(train)
-        %{s | landed: Enum.reverse(train, s.landed)}
+        land(s, train, land)
 
       {:red, verdict} ->
-        case Split.red(train, verdict, reruns) do
+        case Split.red(train, verdict, reruns, s.base_red) do
+          {:land, train} ->
+            mark = verdict["base_sha"] || true
+            land(s, Enum.map(train, &Map.put(&1, "base_red", mark)), land)
+
           {:split, halves} ->
             %{s | groups: s.groups ++ halves}
 
@@ -344,8 +397,76 @@ defmodule Gatehouse.OpenSpec.Land.Train do
     end
   end
 
+  defp land(s, train, land) do
+    land.(train)
+    if s.after, do: s.after.(train)
+    %{s | landed: Enum.reverse(train, s.landed)}
+  end
+
   defp requeue(s, train, :group), do: %{s | groups: [train | s.groups]}
   defp requeue(s, train, :queue), do: %{s | queue: Enum.sort_by(train ++ s.queue, & &1["queued"])}
+
+  # The reason a change of `entry` that says `migration: tests` is held, or nil.
+  defp migration_hold(root, base, entry) do
+    head = entry["head"]
+
+    with {:ok, paths} <-
+           Steps.git(root, ["diff", "--name-only", "#{base}...#{head}", "--", "openspec/changes"]) do
+      paths
+      |> String.split("\n", trim: true)
+      |> Enum.flat_map(fn path ->
+        case String.split(path, "/") do
+          ["openspec", "changes", id | _] -> [id]
+          _ -> []
+        end
+      end)
+      |> Enum.uniq()
+      |> Enum.find_value(&migration_problem(root, head, &1))
+    else
+      _ -> nil
+    end
+  end
+
+  defp migration_problem(root, head, id) do
+    with {:ok, yaml} <- Steps.git(root, ["show", "#{head}:openspec/changes/#{id}/.openspec.yaml"]),
+         true <- Regex.match?(~r/^migration:\s*tests\s*$/m, yaml) do
+      report_problem(root, head, id)
+    else
+      _ -> nil
+    end
+  end
+
+  defp report_problem(root, head, id) do
+    path = "openspec/changes/#{id}/migration.report"
+    why = "change #{id} says migration: tests"
+
+    with {:ok, message} <- Steps.git(root, ["log", "-1", "--format=%B", head]),
+         [_, hash] <- Regex.run(~r/^Migration-Report:\s*(\S+)\s*$/m, message),
+         {:ok, text} <- Steps.git(root, ["show", "#{head}:#{path}"]) do
+      cond do
+        Gatehouse.Tests.MigrationReport.hash(text) != hash ->
+          "#{why}, and its Migration-Report trailer names a report that is not #{path}"
+
+        not String.contains?(text, "result: green") ->
+          "#{why}, and its report #{path} is red"
+
+        not String.contains?(text, "tip-tree: #{parent_tree(root, head)}\n") ->
+          "#{why}, and its report #{path} measured another tip tree than the parent of the last commit"
+
+        true ->
+          nil
+      end
+    else
+      _ -> "#{why}, and its last commit has no Migration-Report trailer naming #{path}"
+    end
+  end
+
+  defp parent_tree(root, head) do
+    case Steps.git(root, ["rev-parse", "#{head}~1^{tree}"]) do
+      {:ok, tree} -> String.trim(tree)
+      _ -> "none"
+    end
+  end
 
   defp hold(s, entry, why), do: %{s | held: [%{entry: entry, why: why} | s.held]}
 end

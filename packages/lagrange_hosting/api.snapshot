@@ -2,6 +2,7 @@
 callback Lagrange.Hosting.Product.build_env/1
 callback Lagrange.Hosting.Product.completion/2
 callback Lagrange.Hosting.Product.delete_project/2
+callback Lagrange.Hosting.Product.mail_sender/1
 callback Lagrange.Hosting.Product.preview/2
 callback Lagrange.Hosting.Product.workspace/2
 callback Lagrange.Hosting.Publish.Prover.environment/2
@@ -179,6 +180,15 @@ fun Lagrange.Hosting.ImageUser.check/1
 fun Lagrange.Hosting.ImageUser.container_user/1
 fun Lagrange.Hosting.KnownHosts.decide/2
 fun Lagrange.Hosting.KnownHosts.member?/2
+fun Lagrange.Hosting.Mail.Relay.deliver/3
+fun Lagrange.Hosting.Mail.Sender.resolve/1
+fun Lagrange.Hosting.Mail.Sender.rewrite/2
+fun Lagrange.Hosting.Mail.Submission.submit/3
+fun Lagrange.Hosting.Mail.authenticate/2
+fun Lagrange.Hosting.Mail.cap/2
+fun Lagrange.Hosting.Mail.deliverables/2
+fun Lagrange.Hosting.Mail.enabled?/0
+fun Lagrange.Hosting.Mail.sent_this_month/3
 fun Lagrange.Hosting.MaterializedApp.boot_mark/0
 fun Lagrange.Hosting.MaterializedApp.build_state/1
 fun Lagrange.Hosting.MaterializedApp.building?/1
@@ -432,6 +442,7 @@ fun Lagrange.Hosting.Slots.port/2
 fun Lagrange.Hosting.Slots.sandbox/1
 fun Lagrange.Hosting.Slots.serve/2
 fun Lagrange.Hosting.Slots.serving/1
+fun Lagrange.Hosting.Sms.deliverables/2
 fun Lagrange.Hosting.StatusWatcher.invalidate/1
 fun Lagrange.Hosting.StatusWatcher.subscribe/2
 fun Lagrange.Hosting.StatusWatcher.unsubscribe/1
@@ -613,6 +624,13 @@ module Lagrange.Hosting.Hosts
 module Lagrange.Hosting.ImageUser
 module Lagrange.Hosting.Installation
 module Lagrange.Hosting.KnownHosts
+module Lagrange.Hosting.Mail
+module Lagrange.Hosting.Mail.Gate
+module Lagrange.Hosting.Mail.Outcome
+module Lagrange.Hosting.Mail.Relay
+module Lagrange.Hosting.Mail.Release
+module Lagrange.Hosting.Mail.Sender
+module Lagrange.Hosting.Mail.Submission
 module Lagrange.Hosting.MaterializedApp
 module Lagrange.Hosting.MixCommand
 module Lagrange.Hosting.NetworkGrant
@@ -669,6 +687,7 @@ module Lagrange.Hosting.Schema
 module Lagrange.Hosting.Script
 module Lagrange.Hosting.Senders.SendEnvironmentStoppedEmail
 module Lagrange.Hosting.Slots
+module Lagrange.Hosting.Sms
 module Lagrange.Hosting.StatusWatcher
 module Lagrange.Hosting.StoreSnapshot
 module Lagrange.Hosting.StoreSnapshots

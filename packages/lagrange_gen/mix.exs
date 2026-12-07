@@ -67,6 +67,7 @@ defmodule LagrangeGen.MixProject do
       {:lagrange_app, path: "../lagrange_app"},
       {:lagrange_resource, path: "../lagrange_resource", only: :test, env: Mix.env()},
       {:lagrange_test_kit, path: "../lagrange_test_kit", only: :test},
+      {:sobelow, "~> 0.15", only: :test, runtime: false},
       {:gatehouse_openspec, path: "../gatehouse_openspec", only: :test},
       {:ash_postgres, "~> 2.0", only: :test},
       {:picosat_elixir, "~> 0.2", only: :test},

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, coding-loop/FR-1955).
+#
+# Let the steward read every account's agent CLI session records for the health pass's agent share check:
+#   lagrange-agent-share-access STEWARD HOMEROOT MINUTES ACCOUNT...
+#
+#   For each ACCOUNT it grants STEWARD execute on the directories from HOMEROOT/ACCOUNT down to each session tree
+#   (HOMEROOT/ACCOUNT/.claude/projects and HOMEROOT/ACCOUNT/.config/lagrange/claude/*/projects) and read on each
+#   tree: a default entry for what is made later, and read on its directories and on its files changed in the last
+#   MINUTES, since the agent CLI writes its records 0600 and their mask hides the default entry. Never write, and
+#   nothing beside the session trees (the account directories also hold the sign-ins). An account with no tree, or
+#   whose grant fails, is named on stderr as `unread ACCOUNT: why`, and the others are still granted. Runs as root
+#   (the health service's ExecStartPre=+), since the records belong to the accounts.
+set -uo pipefail
+
+[ $# -ge 4 ] || { printf 'usage: lagrange-agent-share-access STEWARD HOMEROOT MINUTES ACCOUNT...\n' >&2; exit 2; }
+steward="$1"
+root="$2"
+minutes="$3"
+shift 3
+setfacl="${LAGRANGE_SETFACL:-setfacl}"
+
+# grant TREE: execute from the home down to TREE's parent, read on TREE.
+grant() {
+  local tree="$1" dir="$home" part
+  local above=("$home")
+  local rel="${tree#"$home"/}"
+  IFS=/ read -ra parts <<<"${rel%/projects}"
+  for part in "${parts[@]}"; do
+    dir="$dir/$part"
+    above+=("$dir")
+  done
+  "$setfacl" -m "u:$steward:--x" "${above[@]}" &&
+    "$setfacl" -d -m "u:$steward:r-X" "$tree" &&
+    find "$tree" \( -type d -o -type f -mmin "-$minutes" \) -exec "$setfacl" -m "u:$steward:r-X" {} +
+}
+
+for account in "$@"; do
+  home="$root/$account"
+  trees=()
+  for tree in "$home/.claude/projects" "$home"/.config/lagrange/claude/*/projects; do
+    [ -d "$tree" ] && trees+=("$tree")
+  done
+  if [ ${#trees[@]} -eq 0 ]; then
+    printf 'unread %s: no session records under %s\n' "$account" "$home" >&2
+    continue
+  fi
+  err=""
+  for tree in "${trees[@]}"; do
+    out=$(grant "$tree" 2>&1) || { err="${out:-setfacl failed on $tree}"; break; }
+  done
+  if [ -n "$err" ]; then
+    printf 'unread %s: %s\n' "$account" "$(printf '%s' "$err" | head -n 1)" >&2
+  else
+    printf 'granted %s\n' "$account"
+  fi
+done
+exit 0

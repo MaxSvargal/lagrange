@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run the gates the loop runs for `lagrange_loop`.
+- [x] 2.1 Run the gates the loop runs for `lagrange_loop`. {no-behavior: gate runs; no logic}

@@ -1,8 +1,10 @@
 # protects: deployment/FR-458/S1, the converge writes a repository row's env into its lane-gate settings and
 # `lagrange-lane-gate REPO` passes each of it to the run's unit, so the gate there picks the same database or
 # toolchain as the loop checkout's runs; the heavy-queue answer `heavy seat` reads the same env, so its report names
-# the heavy seats the host runs (deployment/FR-458, testing/FR-1347); every row's settings carry the seat's share of
-# the loop cluster's connections as GATEHOUSE_DB_CONNECTIONS, and the unit has it (deployment/FR-581)
+# the heavy seats the host runs (deployment/FR-458, testing/FR-1347); every lane-gate row's settings carry
+# GATEHOUSE_DB_CONNECTIONS, the seat's share of the loop cluster, and the gate unit has it (deployment/FR-581);
+# a converge under `--tags lane_gate` rewrites the lane-gate entry and settings, LANE_GATE_LAND_SEATS among them,
+# and leaves the account's other files alone
 defmodule LagrangeHost.LoopHostLaneGateEnvTest do
   use ExUnit.Case, async: true
 
@@ -50,12 +52,22 @@ exit 0
     "env" => %{"RESHER_TEST_PG" => "container", "GATEHOUSE_HEAVY_RUNS" => "3"}
   }
 
-  defp converge(dir, extra \\ %{}) do
+  # The loop play imports the databases role before loop_host, so its defaults
+  # (the cluster's figures and the loop database's limit) are the play's.
+  @databases Path.join(LagrangeHost.package_roles(), "databases/defaults/main.yml")
+
+  defp converge(
+         dir,
+         vars \\ %{},
+         files \\ ~w(accounts_exist.yml mirrors.yml checkouts.yml),
+         args \\ []
+       ) do
     bin = write_bins(dir, @bins)
 
     play(
       dir,
-      %{
+      YamlElixir.read_from_file!(@databases)
+      |> Map.merge(%{
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
@@ -74,10 +86,11 @@ exit 0
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [@demo],
         "lagrange_loop_owner" => %{"name" => "dev1"}
-      }
-      |> Map.merge(extra),
-      ~w(accounts_exist.yml mirrors.yml checkouts.yml),
-      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}]
+      })
+      |> Map.merge(vars),
+      files,
+      [{"STUB_HOMES", Path.join(dir, "homes")}, {"STUB_LOG", Path.join(dir, "log")}],
+      args
     )
   end
 
@@ -145,6 +158,79 @@ exit 0
     assert File.read!(Path.join(dir, "log")) =~ "mix precommit pg=container", out
   end
 
+  defp settings(dir, repo),
+    do: File.read!(Path.join(home(dir), ".config/lagrange/lane-gate-#{repo}.env"))
+
+  # The figure the declaration's budget gives for the rows `converge/2` plays.
+  defp share(vars) do
+    rows = Map.merge(%{"lagrange_loop_repos" => [@demo]}, vars)
+    LagrangeHost.LoopConnections.gate_share(&rows[&1])
+  end
+
+  @tag scenario: "deployment/FR-581/S1"
+  test "the defaults give each of two seats 66, and the gate unit has it", %{
+    tmp_dir: dir,
+    first_converge: first
+  } do
+    settings = settings(dir, "demo")
+    assert settings =~ ~r/^GATEHOUSE_DB_CONNECTIONS="66"$/m, first
+    assert share(%{}) == 66
+    assert [_, names] = Regex.run(~r/^LANE_GATE_ENV=(.*)$/m, settings)
+    assert "GATEHOUSE_DB_CONNECTIONS" in String.split(String.trim(names, "'"))
+
+    File.write!(Path.join(dir, "log"), "")
+    assert {out, 0} = entry(dir, bundle(dir))
+    assert File.read!(Path.join(dir, "log")) =~ "mix precommit pg=container runs=3 db=66", out
+  end
+
+  test "a converge under --tags lane_gate rewrites the entry and its settings and nothing else",
+       %{tmp_dir: dir, first_converge: first} do
+    assert settings(dir, "demo") =~ ~r/^LANE_GATE_LAND_SEATS=1$/m, first
+    profile = Path.join(home(dir), ".config/lagrange/loop_host.exs")
+    assert File.exists?(profile), first
+    File.rm!(profile)
+    entry = Path.join(dir, "bin/lagrange-lane-gate")
+    File.write!(entry, "#!/bin/sh\n")
+
+    files = Enum.map(~w(accounts_exist.yml mirrors.yml checkouts.yml), &{&1, :imported})
+
+    {out, 0} =
+      converge(dir, %{"lagrange_loop_lane_gate_land_seats" => 0}, files, ~w(--tags lane_gate))
+
+    assert settings(dir, "demo") =~ ~r/^LANE_GATE_LAND_SEATS=0$/m, out
+    assert File.read!(entry) =~ "LANE_GATE_LAND_SEATS", out
+    refute File.exists?(profile), out
+  end
+
+  # A second lane-gate row with a mirror of its own, converged in `dir`.
+  defp converge_rows(dir, vars) do
+    mirror = seed_mirror(dir)
+    {_, 0} = System.cmd("cp", ["-R", mirror, Path.join(Path.dirname(mirror), "other.git")])
+    other = %{"name" => "other", "branch" => "develop", "prepush" => true}
+    vars = Map.put(vars, "lagrange_loop_repos", [@demo, other])
+    {out, status} = converge(dir, vars)
+    {out, status, share(vars)}
+  end
+
+  @tag scenario: "deployment/FR-581/S2"
+  test "a second repository's seats divide the same cluster", %{tmp_dir: dir} do
+    [two, twelve] = [Path.join(dir, "two"), Path.join(dir, "twelve")]
+
+    [{out, 0, 33}, {out12, 0, 12}] =
+      [
+        Task.async(fn -> converge_rows(two, %{}) end),
+        Task.async(fn ->
+          converge_rows(twelve, %{"lagrange_loop_lane_gate_db_connections" => 12})
+        end)
+      ]
+      |> Task.await_many(300_000)
+
+    for repo <- ~w(demo other) do
+      assert settings(two, repo) =~ ~r/^GATEHOUSE_DB_CONNECTIONS="33"$/m, out
+      assert settings(twelve, repo) =~ ~r/^GATEHOUSE_DB_CONNECTIONS="12"$/m, out12
+    end
+  end
+
   # check-178 runs GATEHOUSE_HEAVY_RUNS=2 from its row, and its report said
   # "1 heavy seats" (dev1 gate logs of 2026-11-21).
   @tag scenario: "deployment/FR-458/S1"
@@ -168,7 +254,7 @@ exit 0
   end
 
   @tag scenario: "deployment/FR-581/S1"
-  test "the defaults give each of two seats 66, and the gate unit has it", %{
+  test "the settings line reads 66 and the unit runs with db=66", %{
     tmp_dir: dir,
     first_converge: first
   } do
@@ -180,7 +266,9 @@ exit 0
   end
 
   @tag scenario: "deployment/FR-581/S2"
-  test "a second repository's seats divide the same cluster", %{tmp_dir: dir} do
+  test "a reconverge with a second mirror gives each row 33, and the inventory 12", %{
+    tmp_dir: dir
+  } do
     mirrors = Path.join(dir, "srv/git")
     File.cp_r!(Path.join(mirrors, "demo.git"), Path.join(mirrors, "second.git"))
     repos = [@demo, %{"name" => "second", "branch" => "develop", "prepush" => true}]

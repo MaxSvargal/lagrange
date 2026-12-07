@@ -33,6 +33,14 @@ defmodule Lagrange.Resource.Secrets do
   @secrets %Spark.Dsl.Section{
     name: :secrets,
     describe: "Attributes this resource keeps encrypted at rest.",
+    examples: [
+      """
+      secrets do
+        secret :api_key
+        secret :settings
+      end
+      """
+    ],
     entities: [@secret]
   }
 

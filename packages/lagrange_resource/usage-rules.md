@@ -80,3 +80,287 @@ to opt out, so the opt-out is counted by `mix gatehouse.boundary_opt_outs`.
   tenant, the issue sink and reconciliation.
 - `lagrange_resource:secrets`: declaring `secrets`, `reveal/2`, the key and
   its rotation.
+
+<!-- dsl:start: written by `mix gatehouse.dsl_rules --write`; edit the extension's docs -->
+
+## DSL reference
+
+### `Lagrange.Resource`
+
+`tenant_isolation`: States whether this resource's rows belong to one tenant, and is checked.
+
+```elixir
+tenant_isolation do
+  isolated?(true)
+end
+```
+
+```elixir
+tenant_isolation do
+  isolated?(false)
+  reason("the skill catalog is platform data: one row set serves every tenant")
+end
+```
+
+```elixir
+tenant_isolation do
+  isolated?(:by_check)
+  reason("the row is the tenant: reads compare id with ^context(:tenant_id)")
+end
+```
+
+`tenant_content`: States that this resource's rows are an organization's content: the column that holds the organization, and either that the offboarding removal deletes the rows, why they are kept, or that the product offboards them.
+
+```elixir
+tenant_content do
+  key :tenant_id
+end
+```
+
+```elixir
+tenant_content do
+  key :tenant_id
+  from :run
+  removed_with :run
+end
+```
+
+```elixir
+tenant_content do
+  key :tenant_id
+  kept "metering/FR-029: de-identified by finalize, kept for invoices and audits"
+end
+```
+
+```elixir
+tenant_content do
+  key :tenant_id
+  export false
+  export_reason "a cache rebuilt from the exported rows"
+end
+```
+
+```elixir
+tenant_content do
+  key :tenant_id
+  offboarding :product
+  offboarding_reason "the product's lifecycle participant removes and exports these rows"
+end
+```
+
+`row_level_security`: Opts this resource out of the derived row-level security policy.
+
+```elixir
+row_level_security do
+  derive?(false)
+  reason("the product keeps its own tenant_isolation policy on tenant_id")
+end
+```
+
+`observability`: The resource's objectives, funnel steps and run edits.
+
+```elixir
+observability do
+  slo :publish, p95: 800, success: 0.99
+  funnel :activation, step: :first_publish, on: :publish
+end
+```
+
+`observability.slo`: An objective on the action it names.
+
+```elixir
+slo :publish, p95: 800, success: 0.99
+```
+
+`observability.funnel`: A funnel step reached when the action commits.
+
+```elixir
+funnel :activation, step: :first_publish, on: :publish
+```
+
+`observability.edit_of_run`: The action edits a run's output; its size is measured.
+
+```elixir
+edit_of_run :revise, run: :run_id, size: :edit_size
+```
+
+`record_reference`: References by role to records of the kinds a registry knows.
+
+```elixir
+record_reference do
+  registry(MyApp.References)
+  reference(:owner)
+  kind_reference(:subject)
+end
+```
+
+`record_reference.reference`: Adds `<role>_type` and `<role>_id` and an index over the pair.
+
+```elixir
+reference(:owner)
+```
+
+```elixir
+reference(:target, id_type: :string)
+```
+
+`record_reference.kind_reference`: Adds `<role>_kind` alone.
+
+```elixir
+kind_reference(:subject)
+```
+
+### `Lagrange.Resource.Effects`
+
+`effects`: Side effects of this resource's actions, run from the outbox.
+
+```elixir
+effects do
+  effect :send_invitation,
+    on: [:invite, :reissue],
+    run: MyApp.Accounts.Effects.SendInvitation,
+    retry: 5
+end
+```
+
+`effects.effect`: One side effect of the actions `on:` names, recorded with their commit.
+
+```elixir
+effect :send_invitation, on: [:invite], run: MyApp.Effects.SendInvitation
+```
+
+### `Lagrange.Resource.Invariants`
+
+`invariants`: The business rules this resource's actions keep, and its action laws.
+
+```elixir
+invariants do
+  invariant :never_overdrawn,
+    holds: expr(credits_left >= 0),
+    after: [:draw],
+    enforce: :refuse,
+    explain: "This grant has no credits left."
+
+  idempotent :post
+end
+```
+
+`invariants.invariant`: A condition every row of `on` holds, and the actions that can break it.
+
+```elixir
+invariant :never_overdrawn,
+  holds: expr(credits_left >= 0),
+  after: [:draw],
+  enforce: :refuse,
+  explain: "This grant has no credits left."
+```
+
+`invariants.idempotent`: Running the action twice on a row leaves the row running it once leaves.
+
+```elixir
+idempotent :post
+```
+
+`invariants.inverse`: Running `of` and then this action returns `measure` to its value before `of`.
+
+```elixir
+inverse :reverse, of: :post, measure: expr(balance)
+```
+
+### `Lagrange.Resource.OperatorAccess`
+
+`operator_access`: How operators reach this resource.
+
+```elixir
+operator_access do
+  sensitive_actions [:suspend, :offboard]
+end
+```
+
+### `Lagrange.Resource.Secrets`
+
+`secrets`: Attributes this resource keeps encrypted at rest.
+
+```elixir
+secrets do
+  secret :api_key
+  secret :settings
+end
+```
+
+`secrets.secret`: An attribute kept encrypted at rest and revealed only by platform code.
+
+```elixir
+secret :api_key
+```
+
+### `Lagrange.Resource.TenantOwned`
+
+### `Lagrange.Resource.Verification`
+
+`verification`: Declared outcomes, preconditions, postconditions, untested reasons, named states, transitions, golden forms and laws of order and conservation.
+
+```elixir
+verification do
+  outcomes :withdraw, [:ok, {:invalid, :amount}]
+  requires :withdraw, {Ledger.Checks, :period_open?}
+  ensures :withdraw, {Ledger.Checks, :balance_dropped?}
+  untested :refund, "exercised only through the billing provider's sandbox"
+end
+```
+
+`verification.outcomes`: The paths `action` can take, each covered by an example.
+
+```elixir
+outcomes :withdraw, [:ok, {:invalid, :amount}]
+```
+
+`verification.ensures`: A check that holds after `action` succeeds: `fun(result, changeset)` on create, update and destroy, `fun(result, query_or_input)` on read and generic actions.
+
+```elixir
+ensures :withdraw, {Ledger.Checks, :balance_dropped?}
+```
+
+`verification.requires`: A check that holds before `action` runs: `fun(input, record)`, where `record` is the record before the write on update and destroy and `nil` otherwise.
+
+```elixir
+requires :post, {Ledger.Checks, :period_open?}
+```
+
+`verification.untested`: Why `action` has no examples; counted against `untested.ceiling`.
+
+```elixir
+untested :refund, "exercised only through the billing provider's sandbox"
+```
+
+`verification.state`: A row state examples build by name.
+
+```elixir
+state :pending_custom, kind: :custom, status: :pending
+```
+
+`verification.transition`: The values of `attribute` `action` may start from; every other value is refused.
+
+```elixir
+transition :expire_unverified, from: [:pending]
+```
+
+`verification.golden`: A printed form of this resource, rendered from a named state and compared with the committed `test/golden/<Resource>.<name>.form`.
+
+```elixir
+golden :invoice, render: {Sales.Forms, :invoice}, state: :issued, volatile: [:printed_at]
+```
+
+`verification.commutes`: Independent documents of these actions, run in either order from one state, leave the same state.
+
+```elixir
+commutes [:post, :void]
+```
+
+`verification.conserves`: The sum of `measure` over the tenant's rows is unchanged by the actions `over`.
+
+```elixir
+conserves :quantity, over: [:transfer]
+```
+
+<!-- dsl:end -->

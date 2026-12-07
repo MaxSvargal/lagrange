@@ -51,7 +51,16 @@ defmodule LagrangeConsole.OperatorRowsTest do
       Supervisor.stop(pid)
     end
 
-    assert admin!(here, "SELECT max(version) FROM schema_migrations").rows == [[@version]]
+    newest =
+      paths
+      |> Enum.flat_map(&Path.wildcard(Path.join(&1, "*.exs")))
+      |> Enum.map(&(&1 |> Path.basename() |> Integer.parse() |> elem(0)))
+      |> Enum.max()
+
+    assert admin!(here, "SELECT max(version) FROM schema_migrations").rows == [[newest]]
+
+    assert admin!(here, "SELECT count(*) FROM schema_migrations WHERE version = #{@version}").rows ==
+             [[1]]
 
     for table <- @operator_tables do
       assert admin!(here, "SELECT count(*) FROM #{table}").rows == [[0]], "#{table} is not empty"

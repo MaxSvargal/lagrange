@@ -1,6 +1,13 @@
 defmodule Lagrange.BoundaryTest do
   use ExUnit.Case, async: true
 
+  defmodule ChildEnv do
+    @moduledoc "The gate variables `Gatehouse.Tests.ChildEnv` clears, for a package that does not depend on gatehouse."
+    @cleared ~w(LAGRANGE_GATE LAGRANGE_TEST_KIT_MOUNT GATEHOUSE_TEST_PASSES MIX_TEST_PARTITION)
+
+    def env(extra), do: Enum.map(@cleared, &{&1, nil}) ++ extra
+  end
+
   @moduletag tmp_dir: "run-#{System.pid()}"
   @moduletag timeout: 300_000
 
@@ -105,7 +112,7 @@ defmodule Lagrange.BoundaryTest do
   defp compile(dir, root) do
     System.cmd("mix", ["compile", "--warnings-as-errors"],
       cd: dir,
-      env: [{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}],
+      env: ChildEnv.env([{"MIX_ENV", "test"}, {"MIX_DEPS_PATH", Path.join(root, "deps")}]),
       stderr_to_stdout: true
     )
   end

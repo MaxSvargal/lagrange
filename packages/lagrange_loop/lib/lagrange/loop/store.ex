@@ -21,5 +21,6 @@ defmodule Lagrange.Loop.Store do
     resource(Lagrange.Loop.Store.LedgerEntry)
     resource(Lagrange.Loop.Store.Subject)
     resource(Lagrange.Loop.Store.Presence)
+    resource(Lagrange.Loop.Store.InboxCursor)
   end
 end

@@ -7,13 +7,13 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-9106/S1
+  - id: verification/FR-9122/S1
     test: test/gatehouse/open_spec/graph_check_pinned_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9106/S2
+  - id: verification/FR-9122/S2
     test: test/gatehouse/open_spec/graph_check_pinned_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9106/S3
+  - id: verification/FR-9122/S3
     test: test/gatehouse/open_spec/graph_check_pinned_test.exs
     app: gatehouse_openspec
   - id: verification/FR-1430/S1

@@ -2,7 +2,7 @@
 
 ### Requirement: `deployment/FR-1576` - the check host keeps each product's pinned test images and the reclaim spares them
 
-A `lagrange_host` role SHALL take for each product a list of pins, each a `reference` and a `digest`, and after the role runs each digest SHALL be present on the host and SHALL answer to its reference: an image present under another name SHALL be tagged with the reference, and an absent one SHALL be pulled by digest. The role SHALL write the pins to a file the docker reclaim of `testing/FR-1502` reads, and the reclaim SHALL NOT remove an image whose digest or reference is on that file.
+A `lagrange_host` role SHALL take for each product a list of pins, each a `reference` and a `digest`, and after the role runs each digest SHALL be present on the host and SHALL answer to its reference: an image present under another name SHALL be tagged with the reference, and an absent one SHALL be pulled by digest. The role SHALL write the pins to a file the docker reclaim of `testing/FR-1531` reads, and the reclaim SHALL NOT remove an image whose digest or reference is on that file.
 
 #### Scenario: an image under another name answers to its reference {#deployment/FR-1576/S1}
 - **GIVEN** a pin `cgr.dev/chainguard/minio@sha256:D` and an image of digest D present only as `resher/minio-test`

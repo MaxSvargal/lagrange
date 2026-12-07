@@ -6,3 +6,4 @@ depends_on: [queue-heavy-runs-and-wait-on-them-by-id, report-every-failure-in-on
 blast_radius: coupled
 autonomy: attended
 stream: gates
+priority: 1

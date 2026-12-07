@@ -23,11 +23,23 @@ defmodule Mix.Tasks.Gatehouse.Run do
   when its working tree is SHA and in a shadow worktree at SHA otherwise, and the verdict is
   recorded, red included.
 
+  A run goes on past a red step or lane (`testing/FR-1832`); `--stop-at-first-red`, as
+  `GATEHOUSE_KEEP_GOING=0`, stops it there. Each red is said at once on stderr as
+  `gatehouse: red STEP: LINE` and appended to `.gatehouse/reds.jsonl`, which the run empties at
+  its start (`testing/FR-1833`).
+
   It prints a summary and raises naming each failed or skipped step.
   """
   use Mix.Task
 
-  @switches [all: :boolean, base: :string, since: :string, json: :boolean, tree: :string]
+  @switches [
+    all: :boolean,
+    base: :string,
+    since: :string,
+    json: :boolean,
+    tree: :string,
+    stop_at_first_red: :boolean
+  ]
   @at ~r/^\s*(?:\[[^\]]+\]\s+)?(?<file>[^\s:]+):(?<line>\d+)(?::\d+)?:?\s*(?<message>.*)$/
   @listed ~r/^\s*(?:\*\s+(?<file>\S+)|(?<path>\/\S+))\s*$/
   @ansi ~r/\e\[[0-9;]*m/
@@ -39,6 +51,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
     case OptionParser.parse(args, strict: @switches) do
       {opts, [gate], []} ->
+        if opts[:stop_at_first_red], do: Gatehouse.Reds.stop_at_first_red()
         printing = if opts[:json], do: [on_result: &print/1], else: []
         gate_opts = Keyword.take(opts, [:all, :base, :since, :json]) ++ printing
 
@@ -55,7 +68,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
       _other ->
         Mix.raise(
-          "usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json] [--tree SHA]"
+          "usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json] [--tree SHA] [--stop-at-first-red]"
         )
     end
   end

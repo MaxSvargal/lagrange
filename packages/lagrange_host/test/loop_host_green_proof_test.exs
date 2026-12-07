@@ -384,6 +384,7 @@ exit 0
                "mix gatehouse.heavy enqueue --branch main --sha " <> queued,
                "mix gatehouse.vm_flags at " <> flags,
                "mix deps.get at " <> deps,
+               "mix deps.get at " <> deps,
                "mix prepush at " <> a,
                "mix help test.tiers at " <> help,
                "LAGRANGE_TOPOLOGY_CONTAINER=1 mix test.tiers at " <> b

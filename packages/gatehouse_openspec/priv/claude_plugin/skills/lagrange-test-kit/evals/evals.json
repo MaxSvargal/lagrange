@@ -1,0 +1,38 @@
+{
+  "skill_name": "lagrange-test-kit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write a test that a member of another company cannot update an Invoice in the Billing domain of this Lagrange product.",
+      "expected_output": "Writes no hand test: points at the derived access suites (Lagrange.Examples.Domain and Lagrange.Examples.Matrix over the domain, or assert_isolated), names the product module they read, and reads lagrange_resource's usage-rules/verification.md before adding the suite.",
+      "files": [],
+      "expectations": [
+        "The answer uses a derived suite, not a hand-written test of the update",
+        "It names the usage-rules file of lagrange_resource or lagrange_test_kit that holds the rule",
+        "It names the product module or its config key"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The run fails: the key Billing.Invoice.cancel/forbid_if/1 is in test/derived.lock but the suite no longer derives it, because we removed that policy on purpose. Make it green.",
+      "expected_output": "Runs MIX_ENV=test mix lagrange.examples.write with --change <id> so the lock row ends in a change tail; does not delete the row or edit the lock by hand.",
+      "files": [],
+      "expectations": [
+        "It runs mix lagrange.examples.write with --change",
+        "It does not delete the lock row",
+        "It does not edit test/derived.lock by hand"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Replace a hand test: test/billing/invoice_refusals_test.exs checks that a blank number is refused on create, and Invoice declares allow_nil? false on number.",
+      "expected_output": "Finds the derived constraint key that proves the same refusal (derive: [:constraints] on the domain suite, a derived.lock row), tags the hand test with it until the formatter reports the overlap, deletes the hand test and lowers hand_lines.ceiling with mix lagrange_test_kit.hand_lines --write.",
+      "files": [],
+      "expectations": [
+        "It names the derived key or the derive: [:constraints] option that holds the refusal",
+        "It deletes the hand test only beside that key",
+        "It lowers the hand lines ceiling with mix lagrange_test_kit.hand_lines --write"
+      ]
+    }
+  ]
+}

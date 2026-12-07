@@ -30,6 +30,33 @@ consumer's own gate, and hand a green lane to the consumer's landing. The
 owner granted automatic dependency updates through the normal gates
 (standing permission 15).
 
+## Evidence
+
+Read by the orchestrator on 2026-12-02 (RESHER loop on 130, last 24
+hours: 23 task runs, 1 converged, 17 waiting, 91 failed loops): Lagrange
+fixes reach RESHER only through a pin to a GitHub ref, and the internal
+mirror's `main` (remote `dev1`) is 323 commits off GitHub `main`, so
+landed fixes sit undelivered. The owner decided on 2026-12-02 that the
+pin source is the internal mirror (`/srv/git`, remote `dev1`), not
+GitHub: a raise reads its target there and moves the pin's URL there
+(`platform/FR-317/S7`), with the consumer's own gates as the check.
+
+Measured by the orchestrator on 2026-12-06: the RESHER pin of Lagrange
+(a9b8feb4bb, raised by hand on 2026-12-04) was 1923 commits behind
+Lagrange main. The fix f96ff7e63 (the blank-ask crash) had landed on main
+and never reached the RESHER loop, so 7 runs could not be answered. Every
+pin raise is still made by hand; `coding-loop/FR-625` starts it from the
+watch.
+
+Read on 2026-12-06 (production host 130, the owner: "I agree with all the
+proposals, take them all into specs and implementation."): Axonn's pin
+lagged Lagrange `main`, so its loops lacked the slot release and the stale
+ask resolve that `main` already had, and held 8 of its 10 machine slots
+while nothing ran. A manual bump then hit a bug in the upgrade step, which
+a separate lane fixes. The watch step (task 2.1), the internal-mirror
+source (task 1.4) and the products' `after_green_main` mode are what keep
+the next lag from forming; this evidence moves them ahead of task 4.x.
+
 ## What Changes
 
 - **A raise lane (`platform/FR-317`).** `mix lagrange.loop raise DEP

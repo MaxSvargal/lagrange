@@ -2,11 +2,14 @@
 data lib/lagrange/observability/alert.ex attribute rule
 dead Lagrange.Observability.Health.events/0
 dead Lagrange.Observability.Metadata.keys/0
+test-only Lagrange.Observability.Commands.converge/2
+test-only Lagrange.Observability.Commands.merge/2
 test-only Lagrange.Observability.Metadata.new/1
 env lib/lagrange/observability/catalog.ex 1
 env lib/lagrange/observability/declarations.ex 1
 env lib/lagrange/observability/effects/notify_operators.ex 1
 env lib/lagrange/observability/host_drift.ex 1
+env lib/lagrange/observability/ingest.ex 1
 env lib/lagrange/observability/names.ex 1
 env lib/lagrange/observability/observability.ex 1
 env lib/lagrange/observability/queue_depth.ex 1

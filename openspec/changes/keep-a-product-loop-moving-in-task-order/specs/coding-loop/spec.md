@@ -82,7 +82,7 @@ of a task SHALL state that the tree is compiled at `HEAD` under
 At each tick the watch SHALL read the time since a task of its repository
 last converged (its last `verdict` event `converged`, else the watch's
 first start). When that time is at least `loop: [health:
-[progress_hours:]]` (default 6) and the repository holds an approved
+[progress_hours:]]` (default 2) and the repository holds an approved
 change with an open task, the watch SHALL keep one open item of kind
 `no_progress` addressed to the orchestrator and keyed by the repository,
 whether or not loops of the repository are live. The item SHALL be held:
@@ -94,6 +94,9 @@ class that holds and its evidence:
 - `same_task`, when every waiting run of the repository is queued after,
   or parked behind, one task: naming the change, the task and the number
   of runs;
+- `parked`, when more than half of the repository's runs that ended in
+  that time ended parked or failed: naming the park cause
+  (`coding-loop/FR-442`) with the most of those runs, and its count;
 - `red_gate`, when the base is red (`coding-loop/FR-274`) or the last three
   gate runs of the repository are red: naming the gate and its log;
 - `no_slot`, when more than half of the watch's waiting reasons for the
@@ -108,7 +111,9 @@ A later tick SHALL revise the item in place when its class or evidence
 changes and SHALL open no second one. The watch SHALL run `on_wait` once
 when it opens the item. The first tick after a task of the repository
 converged SHALL close it. With `progress_hours: nil` the watch SHALL open
-no `no_progress` item.
+no `no_progress` item. While the item is open the health pass SHALL keep
+one alert keyed `stall:REPO` with the item's question, raised once when
+the item opens and resolved when it closes.
 
 #### Scenario: the RESHER week names one task {#coding-loop/FR-530/S1}
 - **GIVEN** a repository whose last converged task is 7 hours old, an approved change `c` whose 1.1 stalled, and 11 waiting runs of `c` all queued after 1.1
@@ -121,7 +126,7 @@ no `no_progress` item.
 - **THEN** the item's class is `no_slot`, naming the limit 12, 12 run units and 0 of the repository's
 
 #### Scenario: under the threshold nothing opens {#coding-loop/FR-530/S3}
-- **GIVEN** the repository of S1 with its last converged task 5 hours and 59 minutes old
+- **GIVEN** the repository of S1 with its last converged task 1 hour and 59 minutes old
 - **WHEN** the watch ticks
 - **THEN** no `no_progress` item is open
 
@@ -134,6 +139,11 @@ no `no_progress` item.
 - **GIVEN** one live loop of the repository whose unit `systemctl` reads as `active`, running a gate, and no converged task for 6 hours
 - **WHEN** the watch ticks
 - **THEN** a `no_progress` item is open
+
+#### Scenario: harness parks stall the loop for two hours {#coding-loop/FR-530/S6}
+- **GIVEN** a repository whose last converged task is 2 hours and 10 minutes old, approved changes `a` and `b` with open tasks, and 12 runs ended in that time: 9 parked with cause `harness`, 2 parked with cause `own` and 1 failed on a crash, no waiting run queued behind one task
+- **WHEN** the watch ticks, and ticks again
+- **THEN** one `no_progress` item reads `no task converged in 2 hours: parked harness (9 runs)`, the health pass holds one `stall:` alert for the repository with the same text, and the second tick raises no second item or alert
 
 ### Requirement: `coding-loop/FR-531` - a waiting later task does not hold an earlier task of its change
 

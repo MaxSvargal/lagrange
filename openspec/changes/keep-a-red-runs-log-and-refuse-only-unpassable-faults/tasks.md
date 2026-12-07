@@ -11,11 +11,11 @@
 ## 2. Refuse only what a run cannot pass
 
 - [ ] 2.1 Write `coding-loop/FR-821/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/ready_followup_test.exs` (app `lagrange_loop`), with a fixture worktree whose `_build` has one dangling link and another with one `no_shared_object` dependency and `:cmd` and `:free` injected; red on the base, where S2 and S3 are refused. Then make `Lagrange.Loop.Ready.check/2` return `{:ok, warnings}` with `:no_shared_object` findings as warnings and refuse on `:dangling` only, and have `Lagrange.Loop.Gate.check/4` write the warning lines and the `ready: warnings KIND=N` line at the head of the log (D2). Verify: the file green, plus `ready_worktree_test.exs` and the 12 files that call `Gate.check` unchanged (the `ready_worktree_test.exs` case that expects a refusal for an unbuilt shared object is the one the owner's decision changes; it is listed in the hand-back, not edited here). Fault-injection plan: refuse every finding again; S2 fails. Oracle: a test that only checks `environment: nil` passes with the warning lines missing, so S2 and S3 read the log head. {tokens: 80000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/ready.ex -- `build/1` refuses on every finding kind as before
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/worktree_ready.ex -- the build part of `check/2` refuses on every finding kind as before, and `Lagrange.Loop.Ready.check/2` returns what it reports (SCR-001)
   Caught-by: coding-loop/FR-821/S2
 
 - [ ] 2.2 In the same file, a second fault for S1 and S3: the dangling kind treated as a warning, and the count line omitted. Verify S1 red on the first, S3 red on the second. Oracle: counting lines with `String.contains?` passes `ready: warnings no_shared_object=1`; S3 compares the whole line for a count of 2. {tokens: 30000}
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/ready.ex -- `:dangling` findings returned as warnings
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/worktree_ready.ex -- `:dangling` findings returned as warnings by the build part (SCR-001)
   Caught-by: coding-loop/FR-821/S1
 
 ## 3. The flag

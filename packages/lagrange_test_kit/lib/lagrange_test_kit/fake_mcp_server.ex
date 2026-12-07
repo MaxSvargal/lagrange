@@ -92,7 +92,7 @@ defmodule LagrangeTestKit.FakeMcpServer do
     Map.merge(
       %{
         command: System.find_executable("elixir"),
-        args: [program!(), script],
+        args: ["--erl", "+fnu", program!(), script],
         env: [{"PATH", System.get_env("PATH", "/usr/bin:/bin")}],
         read: [],
         write: [dir],

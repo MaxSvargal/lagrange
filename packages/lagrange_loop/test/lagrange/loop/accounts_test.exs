@@ -708,7 +708,7 @@ defmodule Lagrange.Loop.AccountsTest do
 
     for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
     pool = Accounts.pool(profile!(dir, [[name: "dev2", user: "dev2"]]))
-    check = [executable: cli, sudo: sudo]
+    check = [executable: cli, sudo: sudo, egress: false]
 
     answers =
       for status <- ["0", "1", "2"] do

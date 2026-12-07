@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-1932/S1
+  - id: deployment/FR-2028/S1
     test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
     app: lagrange_host
-  - id: deployment/FR-1932/S2
+  - id: deployment/FR-2028/S2
     test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
     app: lagrange_host
-  - id: deployment/FR-1932/S3
+  - id: deployment/FR-2028/S3
     test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
     app: lagrange_host
-  - id: deployment/FR-1932/S4
+  - id: deployment/FR-2028/S4
     test: packages/lagrange_host/test/loop_host_lane_gate_seat_health_test.exs
     app: lagrange_host
   - id: deployment/FR-1933/S1

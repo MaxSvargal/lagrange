@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2057/S1
+    test: packages/gatehouse/test/gatehouse/tree_test.exs
+    app: gatehouse
+  - id: testing/FR-2057/S2
+    test: packages/gatehouse/test/gatehouse/tree_test.exs
+    app: gatehouse
+  - id: testing/FR-2057/S3
+    test: packages/gatehouse/test/gatehouse/tree_test.exs
+    app: gatehouse
+  - id: testing/FR-2058/S1
+    test: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs
+    app: gatehouse
+  - id: testing/FR-2058/S2
+    test: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs
+    app: gatehouse
+  - id: testing/FR-2058/S3
+    test: packages/gatehouse/test/gatehouse/source_rules/tree_copy_test.exs
+    app: gatehouse

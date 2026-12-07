@@ -85,10 +85,16 @@ defmodule Gatehouse.Gates do
       warns: Keyword.get(opts, :warns),
       steps: steps,
       ready_at: %{},
-      red: nil
+      red: nil,
+      gate: to_string(Keyword.get(opts, :gate, "gate")),
+      cwd: File.cwd!(),
+      heartbeat_ms: Gatehouse.Heartbeat.interval_ms(opts),
+      heartbeat: Keyword.get(opts, :heartbeat, &IO.puts/1),
+      out: stamped(),
+      started: System.monotonic_time(:millisecond)
     }
 
-    started = System.monotonic_time(:millisecond)
+    started = ctx.started
 
     SourceCache.memoized(fn memo ->
       ctx = Map.put(ctx, :memo, memo)
@@ -214,6 +220,10 @@ defmodule Gatehouse.Gates do
           {ref, %Result{} = result} when is_map_key(running, ref) ->
             Process.demonitor(ref, [:flush])
             land(result, pending, Map.delete(running, ref), done, ctx)
+        after
+          ctx.heartbeat_ms ->
+            heartbeat(running, ctx)
+            schedule(pending, running, done, ctx)
         end
 
       pending == [] ->
@@ -222,6 +232,49 @@ defmodule Gatehouse.Gates do
       true ->
         raise ArgumentError,
               "steps that wait on each other: #{Enum.map_join(pending, ", ", & &1.name)}"
+    end
+  end
+
+  # testing/FR-1400: the VM's working directory is the gate's root as each step lands.
+  defp moved(result, ctx) do
+    case File.cwd!() do
+      cwd when cwd == ctx.cwd ->
+        result
+
+      cwd ->
+        File.cd!(ctx.cwd)
+
+        text =
+          "moved the VM's working directory to #{cwd}; the step that landed is the likely mover, not a proven one"
+
+        message = if result.message, do: result.message <> "\n" <> text, else: text
+        %{result | status: :failed, message: message}
+    end
+  end
+
+  defp stamped do
+    atomics = :atomics.new(1, [])
+    stamp(atomics)
+    atomics
+  end
+
+  defp stamp(atomics), do: :atomics.put(atomics, 1, System.monotonic_time(:millisecond))
+
+  defp since(atomics, now), do: now - :atomics.get(atomics, 1)
+
+  # testing/FR-1399: one line when nothing was printed for a heartbeat.
+  defp heartbeat(running, ctx) do
+    now = System.monotonic_time(:millisecond)
+
+    if since(ctx.out, now) >= ctx.heartbeat_ms do
+      waiting =
+        for {_ref, run} <- running do
+          seen = if :atomics.get(run.last, 1) != 0, do: since(run.last, now)
+          {run.step.name, now - run.started, seen}
+        end
+
+      ctx.heartbeat.(Gatehouse.Heartbeat.line(ctx.gate, now - ctx.started, waiting))
+      stamp(ctx.out)
     end
   end
 
@@ -299,11 +352,13 @@ defmodule Gatehouse.Gates do
     result = Gatehouse.Warns.judge(result, ctx.warns)
     Gatehouse.Tests.BuildRegistry.ended(result.step.name, result.status)
     ctx.on_result.(result)
+    stamp(ctx.out)
     Map.put(done, result.step.name, result)
   end
 
   defp land(result, pending, running, done, ctx) do
-    done = finish(result, done, ctx)
+    done = finish(moved(result, ctx), done, ctx)
+
     result = Map.fetch!(done, result.step.name)
     {running, done, ctx} = cheap_red(result, running, done, ctx)
     schedule(pending, running, done, ctx)
@@ -359,7 +414,8 @@ defmodule Gatehouse.Gates do
   # nothing else; the task links it, so it ends with the task.
   defp start(step, ctx) do
     target = Process.group_leader()
-    lines = spawn(fn -> prefix_lines(target, "[#{step.name}] ", "") end)
+    last = :atomics.new(1, [])
+    lines = spawn(fn -> prefix_lines(target, "[#{step.name}] ", "", [last, ctx.out]) end)
 
     task =
       Task.async(fn ->
@@ -379,22 +435,41 @@ defmodule Gatehouse.Gates do
         end
       end)
 
-    {task.ref, %{step: step, task: task, lines: lines}}
+    {task.ref,
+     %{
+       step: step,
+       task: task,
+       lines: lines,
+       last: last,
+       started: System.monotonic_time(:millisecond)
+     }}
   end
 
-  defp prefix_lines(target, prefix, partial) do
+  defp prefix_lines(target, prefix, partial, stamps) do
     receive do
       {:io_request, from, reply_as, {:put_chars, encoding, chars}} ->
         send(from, {:io_reply, reply_as, :ok})
-        prefix_lines(target, prefix, put_lines(target, prefix, partial, chars, encoding))
+
+        prefix_lines(
+          target,
+          prefix,
+          put_lines(target, prefix, partial, chars, encoding, stamps),
+          stamps
+        )
 
       {:io_request, from, reply_as, {:put_chars, encoding, m, f, a}} ->
         send(from, {:io_reply, reply_as, :ok})
-        prefix_lines(target, prefix, put_lines(target, prefix, partial, apply(m, f, a), encoding))
+
+        prefix_lines(
+          target,
+          prefix,
+          put_lines(target, prefix, partial, apply(m, f, a), encoding, stamps),
+          stamps
+        )
 
       {:io_request, _from, _reply_as, _request} = request ->
         send(target, request)
-        prefix_lines(target, prefix, partial)
+        prefix_lines(target, prefix, partial, stamps)
 
       {:flush, from} ->
         if partial != "", do: IO.write(target, [prefix, partial, "\n"])
@@ -402,7 +477,7 @@ defmodule Gatehouse.Gates do
     end
   end
 
-  defp put_lines(target, prefix, partial, chars, encoding) do
+  defp put_lines(target, prefix, partial, chars, encoding, stamps) do
     text =
       case :unicode.characters_to_binary(chars, encoding) do
         text when is_binary(text) -> text
@@ -410,7 +485,12 @@ defmodule Gatehouse.Gates do
       end
 
     {lines, [rest]} = (partial <> text) |> String.split("\n") |> Enum.split(-1)
-    if lines != [], do: IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+
+    if lines != [] do
+      IO.write(target, Enum.map(lines, &[prefix, &1, "\n"]))
+      Enum.each(stamps, &stamp/1)
+    end
+
     rest
   end
 
@@ -974,10 +1054,12 @@ defmodule Gatehouse.Gates do
   (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
+    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix prepush")
+
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
     try do
-      run_main(gate, config, opts)
+      Gatehouse.ProjectKey.run_all(opts[:all], fn -> run_main(gate, config, opts) end)
     after
       System.untrap_signal(:sigterm, id)
     end
@@ -993,7 +1075,7 @@ defmodule Gatehouse.Gates do
   defp run_main(gate, config, opts) do
     say_marked(Gatehouse.StaleDependents.mark(Config.root()))
     with_base = fn fun -> Gatehouse.Base.with_ref(opts[:base], fun) end
-    if opts[:all], do: Gatehouse.ProjectKey.run_all()
+    Gatehouse.Reds.reset(Config.root())
 
     if gate == :prepush do
       opts = with_base.(fn -> before_seat(config, opts) end)
@@ -1181,21 +1263,26 @@ defmodule Gatehouse.Gates do
         overload: over?
       ] ++ Gatehouse.Warns.option(gate, root, opts[:today])
 
-    run = gate_run(gate, config, steps, root, step_opts, opts)
     module = module(config)
 
     open = if gate == :prepush, do: &FailFast.with_open(root, gate, &1), else: & &1.()
 
+    run = fn steps ->
+      run = gate_run(gate, config, steps, root, step_opts, opts)
+
+      results =
+        open.(fn ->
+          if module && function_exported?(module, :wrap, 2),
+            do: module.wrap(gate, run),
+            else: run.()
+        end)
+
+      Overload.apply(results, overload, root)
+    end
+
     results =
       try do
-        results =
-          open.(fn ->
-            if module && function_exported?(module, :wrap, 2),
-              do: module.wrap(gate, run),
-              else: run.()
-          end)
-
-        Overload.apply(results, overload, root)
+        steps |> run.() |> run_held_back(run)
       after
         Overload.stop(overload)
       end
@@ -1228,6 +1315,26 @@ defmodule Gatehouse.Gates do
   # environment, an overload red that reran green aside (`testing/FR-1349`).
   defp green_result?(result),
     do: Overload.passed?(result) or result.status not in [:failed, :blocked, :environment]
+
+  # An overload red that reran green passes its gate (`testing/FR-1349`), so
+  # the steps that only it held back run then.
+  defp run_held_back(results, run) do
+    case Overload.held_back(results) do
+      [] ->
+        Overload.narrow(results)
+
+      held ->
+        red = for result <- results, Overload.passed?(result), do: result.step.name
+
+        Mix.shell().info(
+          "==> held back by #{Enum.join(red, ", ")}, which passed its rerun: " <>
+            Enum.map_join(held, ", ", & &1.name)
+        )
+
+        ran = Map.new(run.(held), &{&1.step.name, &1})
+        results |> Enum.map(&Map.get(ran, &1.step.name, &1)) |> Overload.narrow()
+    end
+  end
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
@@ -1272,6 +1379,8 @@ defmodule Gatehouse.Gates do
         Mix.shell().error(
           "red: #{result.step.name} failed after #{Float.round(result.seconds / 1, 1)}s; #{rest}"
         )
+
+        Gatehouse.Reds.record(root, result)
 
         with {:error, line} <- Gatehouse.Catches.step_red(root, gate, result),
              do: Mix.shell().error(line)
@@ -1824,8 +1933,38 @@ defmodule Gatehouse.Gates do
     if ("--dry-run" not in argv and module) && function_exported?(module, :fixes, 1),
       do: module.fixes(argv)
 
+    run_shipped(shipped_fixes(config), "--dry-run" in argv)
+
     with {:error, failed} <- apply_fixes(results, dry_run: "--dry-run" in argv) do
       Mix.raise("fix: these failed:\n  " <> Enum.join(failed, "\n  "))
+    end
+  end
+
+  @doc """
+  The Mix tasks the dependencies of a project under the product preset ship
+  as fixes, each app's `:gatehouse_fixes` (`verification/FR-1245`).
+  """
+  @spec shipped_fixes(keyword(), [atom()] | nil) :: [String.t()]
+  def shipped_fixes(config, apps \\ nil) do
+    gates = Keyword.get(config, :gates)
+
+    if is_list(gates) and Keyword.get(gates, :preset) == :product do
+      for app <- apps || Map.keys(Mix.Project.deps_paths()),
+          Application.load(app) in [:ok, {:error, {:already_loaded, app}}],
+          task <- Application.get_env(app, :gatehouse_fixes, []),
+          uniq: true,
+          do: task
+    else
+      []
+    end
+  end
+
+  # A fix that fails leaves its finding for the steps to name.
+  defp run_shipped(tasks, dry?) do
+    for task <- tasks do
+      if dry?,
+        do: Mix.shell().info("would run: mix " <> task),
+        else: rerun_in(["mix", task], [{"MIX_ENV", to_string(Mix.env())}])
     end
   end
 

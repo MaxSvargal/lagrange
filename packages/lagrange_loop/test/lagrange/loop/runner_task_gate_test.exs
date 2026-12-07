@@ -1,15 +1,16 @@
-# protects: coding-loop/FR-2026 and coding-loop/FR-2027, under
-# `loop: [task_gate: :async]` a task closes on its guards, the full gate runs
-# on its commit off the slot, and a red verdict reaches the next turn.
+# protects: coding-loop/FR-2026, coding-loop/FR-2027, coding-loop/FR-2069 and
+# coding-loop/FR-2067: a task closes on its guards, the full gate runs on its
+# commit off the slot, and a red verdict leads the next turn with its failure text.
 defmodule Lagrange.Loop.RunnerTaskGateTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Test.ScriptedAgent
 
-  @config "[models: [coder: \"opus\", fallback: \"sonnet\"], task_gate: :async]"
+  @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @told "The gate on the commit"
 
-  defp root!(dir, lines), do: repo!(dir, %{"c" => %{tasks: tasks(lines)}}, config: @config)
+  defp root!(dir, lines),
+    do: repo!(dir, %{"c" => %{tasks: tasks(lines)}}, config: @config, gate_default: true)
 
   defp snapshot?(dir), do: String.contains?(Path.basename(dir), ".gate-")
 
@@ -28,6 +29,7 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
         send(test, {:snapshot_gate, dir, gate})
         answer.(dir)
       else
+        send(test, {:slot_gate, dir, gate})
         check(dir)
       end
     end
@@ -46,6 +48,7 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     end
   end
 
+  @tag scenario: "coding-loop/FR-2069/S1"
   test "a task closes on its guards and the next turn starts while its gate runs", %{dir: dir} do
     root = root!(dir, ["1.1 One", "1.2 Two"])
     test = self()
@@ -67,6 +70,7 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert "c:1.1" in pending or "c:1.2" in pending
     assert_received {:snapshot_gate, _dir, "precommit"}
     assert_received {:guard, _}
+    refute_received {:slot_gate, _dir, "precommit"}
   end
 
   test "a red gate on a task commit reaches the next turn of its change", %{dir: dir} do
@@ -157,9 +161,9 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
       })
 
     config =
-      "[models: [coder: \"opus\", fallback: \"sonnet\"], land: [handoff: true], task_gate: :async]"
+      "[models: [coder: \"opus\", fallback: \"sonnet\"], land: [handoff: true]]"
 
-    root = repo!(dir, %{"c" => change}, config: config)
+    root = repo!(dir, %{"c" => change}, config: config, gate_default: true)
     test = self()
 
     {{:ok, :converged, loop}, _} =
@@ -173,15 +177,60 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert queued["task_gates"] == %{"red" => [], "pending" => ["1.1"]}
   end
 
-  test "the old path stays the default", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
+  @tag scenario: "coding-loop/FR-2069/S2"
+  test "the default task gate is off the slot and an unknown mode is refused" do
+    assert Lagrange.Loop.Config.validate([])[:task_gate] == :async
+
+    assert_raise ArgumentError, ~r/task_gate: :later/, fn ->
+      Lagrange.Loop.Config.validate(task_gate: :later)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2067/S1"
+  test "a red task commit leads the next turn with its whole failure text", %{dir: dir} do
+    root = root!(dir, ["1.1 One", "1.2 Two", "1.3 Three"])
     test = self()
 
-    {{:ok, :converged, loop}, _} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}], guard: guard(test))
+    failure =
+      "test the level is kept (LevelTest)\n" <>
+        "Assertion with == failed\n" <>
+        "code:  assert level(item) == 3\n" <>
+        "left:  " <> String.duplicate("2", 300) <> "\nright: 3"
 
-    assert events(loop, "task_gate_started") == []
-    refute Enum.any?(events(loop, "check"), & &1.data["front"])
-    refute_received {:guard, _}
+    {{:ok, :converged, _loop}, script} =
+      run_loop(
+        root,
+        ["c"],
+        [
+          %{write: %{"lib/a.ex" => "a"}},
+          %{write: %{"lib/b.ex" => "b"}, run: &(&1.prompt =~ @told or await_verdict())},
+          %{write: %{"lib/c.ex" => "c"}}
+        ],
+        guard: guard(test),
+        check:
+          gate(test, fn dir ->
+            red = check(dir)
+
+            if File.exists?(Path.join(dir, "lib/b.ex")),
+              do: red,
+              else: %{
+                red
+                | passed: false,
+                  failing: ["test"],
+                  findings: [
+                    %{step: "test", file: "test/level_test.exs", line: 12, message: failure}
+                  ]
+              }
+          end)
+      )
+
+    assert [told] =
+             script
+             |> ScriptedAgent.requests()
+             |> Enum.filter(&(&1.prompt =~ "#{@told} of task 1.1"))
+
+    assert told.prompt =~ "is red; fix these findings first"
+    assert told.prompt =~ "- test/level_test.exs:12 test the level is kept (LevelTest)\n"
+    assert told.prompt =~ String.replace(failure, "\n", "\n  ")
   end
 end

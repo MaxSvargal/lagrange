@@ -2,11 +2,27 @@
 
 - [x] 1.1 Write `testing/FR-1525/S1`, `S2` and `S3` first in `packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs`, with the fake clock, reader and lane helpers of `live_admission_test.exs` (the `db_cases: 20` pool at line 241): S1 admits 31 lanes of 10 cases on an allowance of 90 and asserts the held cases never pass 45, a lane waits, all finish and the hold reason is `:db`; S2 does the same under `GATEHOUSE_TEST_LANES=8` with an allowance of 40 and a bound of 20; S3 plans with a table callback of 40 and the variable 90 (20 database cases), with the variable alone, with neither, and with `0` and `abc` (none). All three are red on the base: no variable is read and the pinned pool has no `db_cases`. Then make `Lanes.budget/1` read `GATEHOUSE_DB_CONNECTIONS` through `pinned/3` (design D1), add `db_cases: plan.db_cases` to the pinned branch of `pool_opts/2` (D2) and add `held_by(:db)` and its reason to the admission (D3). Fault-injection plan: read the variable but leave the pinned branch alone; S2 starts 8 lanes of 10 cases and fails. Second: let the variable win over the table's callback; S3's first plan gives 45, not 20. Third: parse `abc` as 0 and plan 0 cases; S3's last plan fails. Oracle: an admission that counts one connection a case allows 90 cases and fails S1's bound of 45. {tokens: 60000}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/tests/db_allowance_test.exs test/gatehouse/tests/live_admission_test.exs test/gatehouse/budget_test.exs` green; S1 to S3 red on the base.
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- the pinned branch of `pool_opts/2` left as `[units: plan.units]`
+  Caught-by: packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs:148 -- "a pinned lane count keeps the allowance"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `db_connections/1` let the variable win over the table's callback
+  Caught-by: packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs:172 -- "a table's own figure wins and no figure leaves the run as it was"
+  Fault-injection: packages/gatehouse/lib/gatehouse/tests/lanes.ex -- `env_count/1` parsed an unparsable `GATEHOUSE_DB_CONNECTIONS` as 0
+  Caught-by: packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs:172 -- "a table's own figure wins and no figure leaves the run as it was"
+  Fault-injection: packages/gatehouse/lib/gatehouse/budget.ex -- `@db_pool 1`, one connection a case
+  Caught-by: packages/gatehouse/test/gatehouse/tests/db_allowance_test.exs:111 -- "31 lanes of a pool of 10 do not start together on an allowance of 90"
 
 ## 2. The host's share
 
 - [x] 2.1 Write `deployment/FR-581/S1`, `S2` and `S3` first in `packages/lagrange_host/test/loop_connections_test.exs` (the budget and the refusal) and `packages/lagrange_host/test/loop_host_lane_gate_env_test.exs` (the rendered file), with the rows and the role helpers they already use. S1 expects `GATEHOUSE_DB_CONNECTIONS="66"`, S2 expects 33 and, with `lagrange_loop_lane_gate_db_connections: 12`, 12, S3 expects the refusal naming 5 under 16 and each figure. All three are red on the base. Then add `LagrangeHost.LoopConnections.gate_share/2`, a `lagrange_loop_lane_gate_db_connections` default (empty) in the `loop_host` role, the line of `lane-gate.env.j2`, and the refusal beside `deployment/FR-376`'s (design D4); `deployment/FR-376/S1` to `S3` stay green unchanged. Fault-injection plan: divide by `lagrange_loop_heavy_runs` instead of the seats; S2 gives 66 for two repositories. Second: skip the loop database; S1 gives 90. Third: write the line only into the first row's env; S2's second row has none. Oracle: a share that ignores the inventory value passes S1 and S3 and fails S2's 12. {tokens: 50000}
   Verify: `cd packages/lagrange_host && mix test test/loop_connections_test.exs test/loop_host_lane_gate_env_test.exs` green; S1 to S3 red on the base.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- the share divided by `lagrange_loop_heavy_runs` instead of the seats
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:155 -- "a second repository's seats divide the same cluster"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- the share left the loop database out of the room
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:139 -- "the defaults give each of two seats 66"
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-gate.env.j2 -- the line written only into the first lane-gate row's settings
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_env_test.exs:177 -- "a second repository's seats divide the same cluster"
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/loop_connections.ex -- `gate_share/2` ignored `lagrange_loop_lane_gate_db_connections`
+  Caught-by: packages/lagrange_host/test/loop_connections_test.exs:155 -- "a second repository's seats divide the same cluster"
 
 ## 3. The wall time from the entry's start
 
@@ -15,4 +31,4 @@
 
 ## 4. Document and record
 
-- [ ] 4.1 Describe the allowance, the share and the entry's start-to-wall clock in the budget and lane-gate parts of `docs/agents/testing-runs.md`, add entries to `packages/gatehouse/CHANGELOG.md` and `packages/lagrange_host/CHANGELOG.md`, and add the 2026-11-24 figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: the three sections are there. {tokens: 8000} {no-behavior: documentation}
+- [x] 4.1 Describe the allowance, the share and the entry's start-to-wall clock in the budget and lane-gate parts of `docs/agents/testing-runs.md`, add entries to `packages/gatehouse/CHANGELOG.md` and `packages/lagrange_host/CHANGELOG.md`, and add the 2026-11-24 figures of design.md, Evidence, to `docs/agents/measurements.md` as `MEASURED 2026-11-24`. Verify: the three sections are there. {tokens: 8000} {no-behavior: documentation}

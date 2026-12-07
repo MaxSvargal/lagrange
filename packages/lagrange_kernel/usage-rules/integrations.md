@@ -54,7 +54,7 @@ end
 ```
 
 - The adapter gets a `Lagrange.Integrations.Context`, never the connection:
-  its `settings`, the revealed `secrets` and the message's `reference`.
+  its `settings`, the revealed `secrets` and the message's `reference`. (advisory: the adapter behaviour passes only the context)
 - Every outside call goes through `Context.request/3`. It leaves one
   exchange entry naming the connection and the reference, with the
   credentials masked (`platform/FR-292`, `platform/FR-284`);
@@ -126,7 +126,7 @@ end
 - TLS always verifies the certificate and its name against the relay name;
   there is no setting to turn it off (`platform/FR-307`). Authorities come
   from `config :lagrange_kernel, Lagrange.Integrations.Providers.Smtp,
-  cacerts:`, the system's when unset.
+  cacerts:`, the system's when unset. (advisory: the SMTP provider has no verify-off option to scan for)
 - `check/1` logs in and closes; a refused login keeps the connection in
   draft. `deliver/2` sends from `from_address`, with `Message-ID` built from
   the reference. A 5xx reply is permanent, 535 or 530 needs a person, a 4xx
@@ -151,7 +151,7 @@ end
   sent once through the platform's mailer instead; a failed delivery is
   logged.
 - Sign-in and account mail never pass through a notification channel and
-  always leave through the platform's mailer.
+  always leave through the platform's mailer. (advisory: the mailer path is the platform's, a product could still call a channel)
 
 ## What the product writes, what it gets
 

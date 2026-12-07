@@ -40,6 +40,7 @@ defmodule Lagrange.ModelAccess.Api do
   alias Lagrange.ModelAccess.Cli.Egress
   alias Lagrange.ModelAccess.Cli.Interruption
   alias Lagrange.ModelAccess.Credentials
+  alias Lagrange.Storage.Backend, as: Files
 
   @interrupt {Cli, :interrupt}
   @default_model "claude-sonnet-5-5"
@@ -75,7 +76,7 @@ defmodule Lagrange.ModelAccess.Api do
 
       key ->
         Cli.exclusively(storage_path, fn ->
-          File.mkdir_p!(storage_path)
+          :ok = Files.mkdir_p(storage_path)
           loop(prompt, paths, {provider, key}, opts)
         end)
     end
@@ -536,7 +537,7 @@ defmodule Lagrange.ModelAccess.Api do
       resumed ->
         resumed = to_string(resumed)
 
-        case File.read(session_file(storage_path, resumed)) do
+        case Files.read(session_file(storage_path, resumed)) do
           {:ok, json} -> {resumed, Jason.decode!(json)}
           {:error, _missing} -> {resumed, []}
         end
@@ -545,8 +546,8 @@ defmodule Lagrange.ModelAccess.Api do
 
   defp save(state) do
     path = session_file(state.storage_path, state.session_id)
-    File.mkdir_p!(Path.dirname(path))
-    File.write!(path, Jason.encode!(state.messages))
+    :ok = Files.mkdir_p(Path.dirname(path))
+    :ok = Files.write(path, Jason.encode!(state.messages))
     state
   end
 

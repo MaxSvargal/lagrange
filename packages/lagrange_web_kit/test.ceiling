@@ -1,3 +1,4 @@
 # packages/lagrange_web_kit's test-hygiene rows (testing/FR-053).
 hygiene_support_require 0 # change: extract-the-web-kit
 hygiene_sync_no_reason 6 # change: make-tests-fast-by-construction
+hygiene_unscoped_count 1 # change: prevent-flaky-tests-at-the-platform

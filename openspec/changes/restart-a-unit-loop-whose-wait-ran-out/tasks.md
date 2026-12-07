@@ -7,4 +7,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit` and `openspec validate restart-a-unit-loop-whose-wait-ran-out --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit` and `openspec validate restart-a-unit-loop-whose-wait-ran-out --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}

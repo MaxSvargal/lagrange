@@ -13,7 +13,9 @@ defmodule Gatehouse.Tests.Recorder do
   part, and is recorded once both parts have passed. A file every test of which was excluded or
   skipped is recorded as a skip, which `mix gatehouse.affected` does not select again and which is
   never a closure miss, and so is a file whose modules ran and define no test (`testing/FR-1510`).
-  A duration is stored under the tier of the parts that passed (`testing/FR-1511`). Every file whose tests ran and none failed, `machine_global` ones too, has
+  A file some of whose derived tests the run left out (`testing/FR-1271`) records neither a pass
+  nor a time. A duration is stored under the tier of the parts that passed (`testing/FR-1511`).
+  Every file whose tests ran and none failed, `machine_global` ones too, has
   its modules' wall time recorded (`Gatehouse.Tests.Store.record_duration/4`); each test that
   passed or failed has its own (`Gatehouse.Tests.Store.record_test_durations/3`) and one run in
   its week (`Gatehouse.Tests.FlakeRate.record_runs/3`).
@@ -21,27 +23,41 @@ defmodule Gatehouse.Tests.Recorder do
   @moduledoc tier: :extension
   use GenServer
 
+  alias Gatehouse.Tests.Derived
+
   @doc """
   Holds the test VM under `Gatehouse.Ceiling` with the heap cap
   (`verification/FR-1179`), and adds the recorder to ExUnit's formatters
   when `GATEHOUSE_TEST_PASSES` is set. A light run never waits on a heavy
   run (`testing/FR-935`). Every `git` the VM starts reads, in place of the
   host's user, XDG and system config, only `priv/test_gitconfig`, a fixed
-  identity (`testing/FR-1443`). First it clears the caller's gate and loop
-  variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
+  identity (`testing/FR-1443`), and no config the caller passed through
+  `GIT_CONFIG_PARAMETERS` or `GIT_CONFIG_COUNT`. First it clears the caller's
+  gate and loop variables (`Gatehouse.Tests.CallerEnv`, `testing/FR-1404`).
   """
   def attach do
     Gatehouse.Tests.CallerEnv.clear()
     Gatehouse.Ceiling.start(heap: true)
+
+    for {name, _} <- System.get_env(),
+        name in ["GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT"] or
+          String.starts_with?(name, ["GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"]),
+        do: System.delete_env(name)
 
     System.put_env(%{
       "GIT_CONFIG_GLOBAL" => Application.app_dir(:gatehouse, "priv/test_gitconfig"),
       "GIT_CONFIG_NOSYSTEM" => "1"
     })
 
-    if Gatehouse.Config.env("GATEHOUSE_TEST_PASSES") do
-      formatters = ExUnit.configuration()[:formatters] || [ExUnit.CLIFormatter]
-      ExUnit.configure(formatters: formatters ++ [__MODULE__])
+    if path = Gatehouse.Config.env("GATEHOUSE_TEST_PASSES") do
+      configuration = ExUnit.configuration()
+      formatters = configuration[:formatters] || [ExUnit.CLIFormatter]
+      run = path |> File.read!() |> :erlang.binary_to_term()
+
+      ExUnit.configure(
+        formatters: formatters ++ [__MODULE__],
+        exclude: Keyword.get(configuration, :exclude, []) ++ Derived.exclude(run)
+      )
     end
 
     :ok
@@ -79,6 +95,7 @@ defmodule Gatehouse.Tests.Recorder do
     {:noreply,
      acc
      |> note(tags[:file], outcome, tags[:machine_global])
+     |> narrow(tags)
      |> time_test(test, outcome)
      |> fail(test, outcome)}
   end
@@ -228,6 +245,15 @@ defmodule Gatehouse.Tests.Recorder do
     }
   end
 
+  # A file with a derived test left out proves only a part of itself.
+  defp narrow(acc, %{file: file} = tags) when is_binary(file) do
+    if Derived.skipped?(acc.run, tags),
+      do: put_in(acc.files[Path.expand(file)][:narrowed?], true),
+      else: acc
+  end
+
+  defp narrow(acc, _tags), do: acc
+
   defp note(acc, nil, _outcome, _machine_global), do: acc
 
   defp note(acc, file, outcome, machine_global) do
@@ -300,6 +326,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.passed > 0 and entry.failed == 0,
         ms = times[file] do
       tier = if "global" in entry.passed_parts, do: :machine_global, else: :plain
@@ -342,6 +369,7 @@ defmodule Gatehouse.Tests.Recorder do
     env = Gatehouse.Tests.HostEnvironment.capture(run.root)
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.failed == 0,
         entry.passed > 0,
         key = run.keys[file] do
@@ -349,6 +377,7 @@ defmodule Gatehouse.Tests.Recorder do
     end
 
     for {file, entry} <- files,
+        not narrowed?(entry),
         entry.failed + entry.passed == 0,
         entry.skipped > 0,
         "global" not in entry.parts,
@@ -356,6 +385,8 @@ defmodule Gatehouse.Tests.Recorder do
       Gatehouse.Tests.Store.record_skip(store, key)
     end
   end
+
+  defp narrowed?(entry), do: Map.get(entry, :narrowed?, false)
 
   # A file part that failed gets a failure record, and a part that passed
   # with no failure loses it (`testing/FR-1073`). By path, so a fix that

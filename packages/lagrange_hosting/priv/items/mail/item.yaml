@@ -1,0 +1,8 @@
+kind: integration
+name: Mail
+summary: >
+  Lets the application send mail to its customers from its own name on the
+  platform's mail domain, within a monthly cap.
+base: app
+runtime: true
+requires: [owner_area]

@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-1636/S1
+  - id: testing/FR-1838/S1
     test: packages/gatehouse/test/gatehouse/tests/retired_helpers_test.exs
     app: gatehouse
-  - id: testing/FR-1636/S2
+  - id: testing/FR-1838/S2
     test: packages/gatehouse/test/gatehouse/tests/retired_helpers_test.exs
     app: gatehouse
-  - id: testing/FR-1636/S3
+  - id: testing/FR-1838/S3
     test: packages/gatehouse/test/gatehouse/tests/retired_helpers_test.exs
     app: gatehouse
-  - id: testing/FR-1636/S4
+  - id: testing/FR-1838/S4
     test: packages/gatehouse/test/gatehouse/tests/retired_helpers_test.exs
     app: gatehouse

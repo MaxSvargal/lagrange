@@ -146,7 +146,8 @@ defmodule Gatehouse.GitPins do
   end
 
   defp fetch(cache, url) do
-    unless File.dir?(cache), do: git(File.cwd!(), ["init", "-q", "--bare", cache])
+    unless File.dir?(cache),
+      do: System.cmd("git", ["init", "-q", "--bare", cache], stderr_to_stdout: true)
 
     case git(cache, [
            "fetch",
@@ -190,5 +191,6 @@ defmodule Gatehouse.GitPins do
 
   defp short(ref), do: String.slice(ref, 0, 8)
 
-  defp git(dir, args), do: System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+  defp git(cache, args),
+    do: System.cmd("git", ["--git-dir=" <> cache | args], stderr_to_stdout: true)
 end

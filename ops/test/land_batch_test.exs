@@ -1,7 +1,7 @@
 defmodule Ops.LandBatchTest do
   @moduledoc """
   `coding-loop/FR-359`: `mix lagrange.land BRANCH... --batch NAME` plans,
-  merges in a throwaway tree, rehearses in one turn, queues the prepush and
+  merges in a throwaway tree, queues the prepush and
   waits on it by id, imports the pass and, with `--push`, moves `main` and
   `green` by compare-and-swap; a red batch bisects.
   """
@@ -26,8 +26,7 @@ defmodule Ops.LandBatchTest do
     if [ "$1" = lagrange.loop ] && [ "$2" = rehearse ]; then
       shift 2
       for name in "$@"; do
-        if [ -n "${STUB_SAME:-}" ]; then text="tree: stale"; else text="tree: fresh"; fi
-        echo "$text" > "openspec/changes/$name/rehearsal.txt"
+        echo "tree: fresh" > "openspec/changes/$name/rehearsal.txt"
       done
     fi
     if [ "$1" = gatehouse.heavy ] && [ "$2" = enqueue ]; then echo "compiling"; echo "run-7"; fi
@@ -109,7 +108,7 @@ defmodule Ops.LandBatchTest do
   defp waits(ctx), do: for({:wait, id} <- Agent.get(ctx.agent, & &1), do: id)
 
   @tag scenario: "coding-loop/FR-359/S1"
-  test "a green batch rehearses in one turn, imports its pass and lands", ctx do
+  test "a green batch imports its pass and lands, starting no agent turn", ctx do
     before = checkout(ctx)
 
     assert {{:ok, outcome}, _} =
@@ -121,30 +120,18 @@ defmodule Ops.LandBatchTest do
     assert rev(ctx.origin, "green") == outcome.head
     assert Gates.passed?(:prepush, outcome.head, ctx.root)
 
-    rehearsals = ctx.log |> File.read!() |> String.split("\n") |> Enum.filter(&(&1 =~ "rehearse"))
-    assert rehearsals == ["lagrange.loop rehearse x y"]
+    # coding-loop/FR-1972: the stale records land as they are; no turn starts.
+    mix_calls = with {:error, _} <- File.read(ctx.log), do: ""
+    refute mix_calls =~ "rehearse"
 
     assert git(ctx.origin, ["show", "#{outcome.head}:openspec/changes/y/rehearsal.txt"]) ==
-             "tree: fresh\n"
+             "tree: stale\n"
 
     assert [{:enqueue, ["mix", "prepush"]}] =
              for({:enqueue, _} = call <- Agent.get(ctx.agent, & &1), do: call)
 
     assert checkout(ctx) == before
     refute File.exists?(ctx.opts[:dir])
-  end
-
-  @tag scenario: "coding-loop/FR-359/S1"
-  test "a rehearsal that changes nothing is no commit and no failure", ctx do
-    opts = Keyword.update!(ctx.opts, :env, &[{"STUB_SAME", "1"} | &1])
-
-    assert {{:ok, outcome}, _} =
-             with_io(fn ->
-               Batch.run(ctx.root, ["lane/a"], [batch: "b1"] ++ queue(ctx) ++ opts)
-             end)
-
-    assert outcome.landed == ["lane/a"]
-    refute git(ctx.root, ["log", "--format=%s", outcome.head]) =~ "Rehearse"
   end
 
   @tag scenario: "coding-loop/FR-359/S2"
@@ -263,9 +250,8 @@ defmodule Ops.LandBatchTest do
   test "a pushed batch records one task_landed per task it lands", ctx do
     put(ctx.root, "openspec/changes/t/.openspec.yaml", "status: approved\n")
     put(ctx.root, "openspec/changes/t/tasks.md", "## 1. Work\n\n- [ ] 1.1 One\n")
-    # An approved change carries its rehearsal record, so the batch rehearses
-    # nothing and its head is the lane's ticking commit (`coding-loop/FR-608`).
-    put(ctx.root, "openspec/changes/t/rehearsal.txt", "tree: fresh\n")
+    # The batch starts no agent turn, so its head is the lane's ticking commit
+    # (`coding-loop/FR-1972`).
     git(ctx.root, ["add", "openspec"])
     git(ctx.root, ["commit", "-q", "-m", "approve t"])
     git(ctx.root, ["push", "-q", "origin", "main", "main:green"])

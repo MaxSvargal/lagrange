@@ -19,6 +19,77 @@ defmodule Lagrange.Storage.Backend.Gateway do
       round_trip(transport, ref, {:run, root, argv, Keyword.put(opts, :stream, true)}, on_output)
 
   @impl true
+  def start({transport, ref}, {:run, root, argv, opts}, owner) do
+    request = {:run, root, argv, opts |> Keyword.put(:stream, true) |> Keyword.put(:stdin, true)}
+
+    with {:ok, path} <- transport.socket(ref),
+         {:ok, socket} <-
+           :gen_tcp.connect({:local, path}, 0, [:binary, packet: 4, active: false], 5_000) do
+      tag = make_ref()
+
+      case :gen_tcp.send(socket, :erlang.term_to_binary({tag, request})) do
+        :ok ->
+          relay = spawn(fn -> receive(do: (:go -> run_relay(socket, tag, owner))) end)
+          :ok = :gen_tcp.controlling_process(socket, relay)
+          send(relay, :go)
+          {:ok, relay}
+
+        {:error, reason} ->
+          :gen_tcp.close(socket)
+          unreachable({:error, reason})
+      end
+    else
+      {:error, reason} -> unreachable({:error, reason})
+    end
+  end
+
+  # Relays the home's output frames to `owner` as a port's messages, and the
+  # owner's input, EOF and termination to the home as frames.
+  defp run_relay(socket, tag, owner) do
+    ref = Process.monitor(owner)
+    :ok = :inet.setopts(socket, active: :once)
+    running(socket, tag, owner, ref)
+  end
+
+  defp running(socket, tag, owner, ref) do
+    receive do
+      {:tcp, ^socket, frame} ->
+        case :erlang.binary_to_term(frame, [:safe]) do
+          {^tag, {:output, chunk}} ->
+            send(owner, {self(), {:data, chunk}})
+            :ok = :inet.setopts(socket, active: :once)
+            running(socket, tag, owner, ref)
+
+          {^tag, {:ok, %{status: status}}} ->
+            send(owner, {self(), {:exit_status, status}})
+            :gen_tcp.close(socket)
+
+          {^tag, {:error, _reason}} ->
+            send(owner, {self(), {:exit_status, 255}})
+            :gen_tcp.close(socket)
+        end
+
+      {:tcp_closed, ^socket} ->
+        send(owner, {self(), {:exit_status, 255}})
+
+      {:write, data} ->
+        :gen_tcp.send(socket, :erlang.term_to_binary({tag, {:stdin, IO.iodata_to_binary(data)}}))
+        running(socket, tag, owner, ref)
+
+      :close ->
+        :gen_tcp.send(socket, :erlang.term_to_binary({tag, :stdin_close}))
+        running(socket, tag, owner, ref)
+
+      :terminate ->
+        :gen_tcp.send(socket, :erlang.term_to_binary({tag, :cancel}))
+        running(socket, tag, owner, ref)
+
+      {:DOWN, ^ref, :process, _owner, _reason} ->
+        :gen_tcp.close(socket)
+    end
+  end
+
+  @impl true
   def watch({transport, ref}, root, subscriber) do
     with {:ok, path} <- transport.socket(ref),
          {:ok, socket} <-

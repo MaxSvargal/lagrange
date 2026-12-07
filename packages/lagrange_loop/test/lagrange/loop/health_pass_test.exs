@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.HealthPassTest do
   # is one `alert` item for the orchestrator, kept once, resolved with an event,
   # first in `status`, and `Inbox.wait/3` returns when one opens. coding-loop/FR-1920
   # a beam that compiles or tests on the loop host while a seat of the check host
-  # is free is `build:130`, a fallback `build:fallback:130`.
+  # is free is `build:130`, a fallback run then `build:fallback:130` (a routing
+  # fault); a fallback while every seat is busy raises nothing (coding-loop/FR-1919).
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.{HealthPass, Inbox}
@@ -281,17 +282,26 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert Inbox.wait(ctx.root, 1, poll_ms: 50) == []
 
       steward_log!(ctx.log, for(m <- 1..5, do: {m, "failed: no model runner"}))
+      snapshot = length(LagrangeTestKit.Queries.capture_queries(fn -> Inbox.items(ctx.root) end))
+      handler = "inbox-wait-#{inspect(self())}"
+      :telemetry.attach(handler, [:lagrange, :loop, :repo, :query], &__MODULE__.queried/4, self())
+      on_exit(fn -> :telemetry.detach(handler) end)
 
-      opener =
-        Task.async(fn ->
-          Process.sleep(200)
-          HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
-        end)
+      waiter = Task.async(fn -> Inbox.wait(ctx.root, 60, poll_ms: 50) end)
+      pid = waiter.pid
 
-      assert [item] = Inbox.wait(ctx.root, 5, poll_ms: 50)
+      for _ <- 1..snapshot,
+          do: assert_receive({:queried, ^pid}, LagrangeTestKit.Load.scale(10_000))
+
+      HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
+
+      assert [item] = Task.await(waiter, :infinity)
       assert item.key == "alert:steward:failing"
-      Task.await(opener)
     end
+  end
+
+  def queried(_event, _measurements, _meta, test) do
+    if test in Process.get(:"$callers", []), do: send(test, {:queried, self()})
   end
 
   describe "coding-loop/FR-1920 builds on the loop host" do
@@ -319,13 +329,16 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert build.cause =~ "/home/dev1/loops/_loop/slots/lagrange-1/3 (dev1, pid 101, 300 s)"
       assert build.cause =~ "free seats (3 of lagrange)"
       assert build.evidence == Path.join(ctx.units, "builds-host.txt")
+      fell = Enum.find(findings, &(&1.key == "build:fallback:130"))
+      assert fell.cause =~ "while the check host has free seats (3 of lagrange)"
 
       File.write!(Path.join(ctx.units, "builds-host.txt"), "")
       assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
     end
 
     @tag scenario: "coding-loop/FR-1920/S3"
-    test "no build:130 while every seat of the check host is busy or unreachable", ctx do
+    test "no build:130 and no build:fallback:130 while every seat of the check host is busy or unreachable",
+         ctx do
       File.mkdir_p!(ctx.units)
 
       File.write!(Path.join(ctx.units, "builds-host.txt"), """
@@ -338,8 +351,13 @@ defmodule Lagrange.Loop.HealthPassTest do
         "busy lagrange 0 16\nunreachable resher\n"
       )
 
+      File.write!(
+        Path.join(ctx.units, "fallback-host.txt"),
+        "dev2 2026-12-05T10:00:00Z /home/dev2/orch/train-1 every seat of lagrange on gate@ci is busy on 130\n"
+      )
+
       findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now())
-      assert keys(findings) == ["build:fallback:130"]
+      assert keys(findings) == []
     end
   end
 

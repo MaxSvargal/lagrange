@@ -4,12 +4,12 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: gates/FR-1580/S1
+  - id: gates/FR-1585/S1
     test: test/gates/product_names_test.exs
     app: lagrange_ops
-  - id: gates/FR-1580/S2
+  - id: gates/FR-1585/S2
     test: test/gates/product_names_test.exs
     app: lagrange_ops
-  - id: gates/FR-1580/S3
+  - id: gates/FR-1585/S3
     test: test/gates/product_names_test.exs
     app: lagrange_ops

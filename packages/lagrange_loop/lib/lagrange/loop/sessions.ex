@@ -150,11 +150,41 @@ defmodule Lagrange.Loop.Sessions do
   for a limit line with no reset, default 1800), and the seams `:mtime`
   (the log's last write), `:offset` (a zone's offset in seconds), `:hold`
   (an account's hold end) and `:runner` (starts a resume, `:ok` or
-  `{:error, reason}`).
+  `{:error, reason}`). `:accounts` is the turn pool (`dir` and `user` each):
+  a session stopped on its limit resumes at once on another of them with no
+  hold, and a `limited` slot turn's record moves off its reset while one has
+  room (`coding-loop/FR-013`).
   """
   @spec pass(keyword()) :: [{String.t(), String.t()}]
   def pass(opts \\ []) do
-    for r <- list(), r["state"] in @open, is_binary(r["log"]), state = step(r, opts), do: state
+    for r <- list(),
+        state = step_of(r, opts),
+        do: state
+  end
+
+  defp step_of(%{"state" => state, "log" => log} = r, opts)
+       when state in @open and is_binary(log),
+       do: step(r, opts)
+
+  # `coding-loop/FR-013`: a slot turn stopped on its limit moves to an account
+  # with room through its loop; it waits on no reset while one has room.
+  defp step_of(%{"state" => "limited"} = r, opts) do
+    case room(r, opts) do
+      nil -> nil
+      a -> moved(r, %{"state" => "moved", "reason" => "its loop runs the turn on #{a.dir}"})
+    end
+  end
+
+  defp step_of(_r, _opts), do: nil
+
+  # Another account of `:accounts` with no hold, or nil.
+  defp room(r, opts) do
+    hold = Keyword.get(opts, :hold, &LimitHold.until/1)
+
+    Enum.find(
+      Keyword.get(opts, :accounts, []),
+      &(is_binary(&1.dir) and &1.dir != r["account"] and hold.(&1.dir) == nil)
+    )
   end
 
   @doc """
@@ -208,6 +238,8 @@ defmodule Lagrange.Loop.Sessions do
     from = if hold && DateTime.after?(hold, reset), do: hold, else: reset
     due = DateTime.add(from, Keyword.get(opts, :margin, 120), :second)
 
+    other = room(r, opts)
+
     cond do
       (r["resumes"] || 0) >= max ->
         moved(r, %{
@@ -215,6 +247,11 @@ defmodule Lagrange.Loop.Sessions do
           "resume_at" => nil,
           "reason" => "stopped on the usage limit again after #{max} resumes: #{line}"
         })
+
+      DateTime.before?(now, due) and other != nil ->
+        r
+        |> Map.merge(%{"account" => other.dir, "user" => other.user})
+        |> resume(now, max, opts)
 
       DateTime.before?(now, due) ->
         moved(r, %{

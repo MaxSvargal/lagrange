@@ -14,7 +14,7 @@ the code.
 
 - Before a gate run, the host compares each path dependency's sources
   with what its build of the dependent app was made from, and removes a
-  build that is older, so Mix rebuilds it (`testing/FR-1505`).
+  build that is older, so Mix rebuilds it (`testing/FR-1836`).
 - A red that a clean build turns green is recorded as an environment
   fault, never as the change's red.
 

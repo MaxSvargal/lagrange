@@ -8,7 +8,7 @@ defmodule LagrangeGen.TestHygiene do
   A row's `match` is `{:call, mfas}`, `{:call, mfas, unless_arg: text}` or
   `{:call, mfas, with_arg: {key, value}}` (an AST call, so prose does not
   count; `with_arg` keeps calls given that keyword argument), `{:regex, sources}`,
-  `{:regex, sources, except: source}`, `{:host, []}` (a public URL host outside a
+  `{:regex, sources, except: source_or_list}`, `{:host, []}` (a public URL host outside a
   module, `describe` or test tagged `:integration_reference`), `{:sync, []}` (a kit
   case's `async: false` with no `reason:`, `testing/FR-1098`) or `{:setup, []}` (a
   `setup` that ignores its context and calls a `tests: [fixture_builders:]`
@@ -28,6 +28,15 @@ defmodule LagrangeGen.TestHygiene do
     ~S/\bgit init\b/
   ]
   @git_init_branch ~S/(?m)^.*(?:"-b"|[\s(]-b[\s)\]]|--initial-branch).*$/
+  @bare_count [
+    ~S/\b\w*[Rr]epo\.aggregate\(\s*[A-Z][\w.]*\s*,/,
+    ~S/\bAsh\.count!?\(\s*[A-Z][\w.]*\s*[,)]/,
+    ~S/(?i)count\(\*\)(?![^"]*\bwhere\b)/
+  ]
+  @scoped_count [
+    ~S/\b\w*[Rr]epo\.aggregate\((?:(?!Ash\.count|[Rr]epo\.aggregate|\n\s*\n)[\s\S]){0,400}?(?:tenant:|scope:|actor:|written_here)/,
+    ~S/\bAsh\.count!?\((?:(?!Ash\.count|[Rr]epo\.aggregate|\n\s*\n)[\s\S]){0,400}?(?:tenant:|scope:|actor:|written_here)/
+  ]
 
   @rules [
     %{
@@ -175,6 +184,16 @@ defmodule LagrangeGen.TestHygiene do
       hint: "naming what the module shares, or no `async:` so the module runs async",
       anchor: "owner-per-test",
       since: "make-tests-fast-by-construction"
+    },
+    %{
+      name: :unscoped_count,
+      match: {:regex, @bare_count, except: @scoped_count},
+      trees: :tests,
+      instead: "LagrangeTestKit.Queries.own_count/3",
+      hint:
+        "or pass `tenant:`, `scope:` or `actor:`; another test's committed rows are never counted",
+      anchor: "owner-per-test",
+      since: "prevent-flaky-tests-at-the-platform"
     },
     %{
       name: :setup_rebuilds,
@@ -423,7 +442,7 @@ defmodule LagrangeGen.TestHygiene do
     except =
       case opts[:except] do
         nil -> MapSet.new()
-        except -> MapSet.new(regex_lines(source, except))
+        except -> MapSet.new(Enum.flat_map(List.wrap(except), &regex_lines(source, &1)))
       end
 
     sources

@@ -11,15 +11,13 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.HeavyRun.Queue.{Tickets, Watch}
+  alias Gatehouse.Child
+  alias Gatehouse.HeavyRun.Queue.Tickets
   alias Gatehouse.HeavyRun.RawIO
 
-  @kill_grace_ms 10_000
-  @guard_grace_ms 20_000
   @timeout_exit 124
   @term_exit 143
   @cancel_exit 130
-  @tick_ms 1_000
   @notice "SIGTERM received - shutting down"
 
   @doc "Records `ticket` as launched now with no runner yet and starts its runner."
@@ -113,55 +111,34 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
   """
   @spec execute(map(), String.t(), keyword()) :: {integer(), map()}
   def execute(ticket, token, opts \\ []) do
-    record = opts[:queue] && Tickets.signal_path(opts[:queue], ticket["id"])
-    {path, args, guarded?} = command(ticket, record)
+    queue = opts[:queue]
+    record = queue && Tickets.signal_path(queue, ticket["id"])
+    [_ | args] = ticket["command"]
+    {path, args} = toolchain(ticket["path"], args)
 
-    port =
-      Port.open({:spawn_executable, path}, [
-        :binary,
-        :exit_status,
-        :stderr_to_stdout,
-        args: args,
+    child =
+      Child.open(path, args,
         cd: ticket["cwd"],
-        env:
+        record: record,
+        deadline_ms: ticket["timeout_ms"],
+        hang_ms: ticket["hang_ms"],
+        os_env:
           [{~c"GATEHOUSE_HEAVY_RUN", to_charlist(token)}] ++
             for(
               reason <- List.wrap(ticket["route_reason"]),
               do: {~c"GATEHOUSE_HEAVY_ROUTE", to_charlist(reason)}
-            )
-      ])
+            ),
+        on_tick: fn -> requested(queue, ticket["id"]) end,
+        on_stop: fn reason -> IO.puts("heavy run: #{stopping(reason)}; stopping it") end
+      )
 
-    # ⚠️ A command that ended at once has closed its port: no pid to stop.
-    pid = with {:os_pid, pid} <- Port.info(port, :os_pid), do: Integer.to_string(pid)
+    {{notice?, _tail}, status, info} =
+      Child.reduce(child, {false, ""}, fn data, acc ->
+        RawIO.write(data)
+        seen(acc, data)
+      end)
 
-    %{
-      port: port,
-      pid: pid,
-      guarded?: guarded?,
-      record: record,
-      deadline: ticket["timeout_ms"] && now_ms() + ticket["timeout_ms"],
-      stop: nil,
-      notice?: false,
-      tail: "",
-      queue: opts[:queue],
-      id: ticket["id"],
-      watch: Watch.new(ticket["hang_ms"], pid, now_ms())
-    }
-    |> tick()
-    |> collect()
-  end
-
-  # ⚠️ The guard's command line holds the command's words, so a kill by pattern reaches it
-  # too. The toolchain wrap goes inside the guard, so the guard stays the port's process.
-  defp command(ticket, record) do
-    [_ | args] = ticket["command"]
-    {path, args} = toolchain(ticket["path"], args)
-    perl = System.find_executable("perl")
-    guard = guard()
-
-    if record && perl && guard,
-      do: {perl, [guard, record, path | args], true},
-      else: {path, args, false}
+    ended(info, status, notice?, record)
   end
 
   # Under `mise exec --` where `mise` is on the PATH, so the run gets the
@@ -174,97 +151,43 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
     end
   end
 
-  defp guard do
-    case :code.priv_dir(:gatehouse) do
-      {:error, _} -> nil
-      dir -> dir |> Path.join("heavy_guard.pl") |> then(&if(File.regular?(&1), do: &1))
-    end
-  end
-
-  defp collect(%{port: port} = s) do
-    receive do
-      {^port, {:data, data}} ->
-        RawIO.write(data)
-        collect(%{seen(s, data) | watch: Watch.output(s.watch)})
-
-      {^port, {:exit_status, status}} ->
-        ended(s, status)
-
-      :tick ->
-        s |> requested() |> watched() |> tick() |> collect()
-
-      :kill ->
-        if Port.info(port, :os_pid), do: signal("KILL", s.pid)
-        collect(s)
-    after
-      remaining(s.deadline) -> collect(stop(s, :timeout))
-    end
-  end
-
   # ⚠️ The BEAM's notice of a TERM may span two reads.
-  defp seen(s, data) do
-    text = s.tail <> data
-    notice? = s.notice? or String.contains?(text, @notice)
+  defp seen({notice?, tail}, data) do
+    text = tail <> data
+    notice? = notice? or String.contains?(text, @notice)
     keep = min(byte_size(text), byte_size(@notice))
-    %{s | notice?: notice?, tail: binary_part(text, byte_size(text) - keep, keep)}
+    {notice?, binary_part(text, byte_size(text) - keep, keep)}
   end
-
-  defp stop(%{stop: nil} = s, reason) do
-    IO.puts("heavy run: #{stopping(reason)}; stopping it")
-    # ⚠️ A run that exited as the stop came has closed its port: `Port.info/2`
-    # answers nil, and its exit status waits in the mailbox.
-    if Port.info(s.port, :os_pid), do: signal("TERM", s.pid)
-    Process.send_after(self(), :kill, if(s.guarded?, do: @guard_grace_ms, else: @kill_grace_ms))
-    %{s | stop: reason, deadline: nil}
-  end
-
-  defp stop(s, _reason), do: %{s | deadline: nil}
 
   defp stopping(:timeout), do: "the run's timeout passed"
-  defp stopping({:cancel, request}), do: Gatehouse.HeavyRun.Queue.cancelled(request)
+  defp stopping({:stop, {:cancel, request}}), do: Gatehouse.HeavyRun.Queue.cancelled(request)
   defp stopping({:hang, quiet_ms}), do: "hung, quiet for #{div(quiet_ms, 1000)} s"
 
-  defp tick(s) do
-    Process.send_after(self(), :tick, min(@tick_ms, Watch.span(s.watch)))
-    s
-  end
-
   # A cancel request a `cancel` wrote into the running ticket (`testing/FR-1354`).
-  defp requested(%{stop: nil, queue: queue} = s) when is_binary(queue) do
-    case Tickets.read(queue, s.id) do
-      %{"cancel" => %{} = request} -> stop(s, {:cancel, request})
-      _ -> s
+  defp requested(queue, id) when is_binary(queue) do
+    case Tickets.read(queue, id) do
+      %{"cancel" => %{} = request} -> {:stop, {:cancel, request}}
+      _ -> :ok
     end
   end
 
-  defp requested(s), do: s
+  defp requested(_queue, _id), do: :ok
 
-  # The hang watch (`testing/FR-1356`): a run quiet for its `hang_ms` stops.
-  defp watched(%{stop: nil, pid: pid} = s) when is_binary(pid) do
-    case Watch.tick(s.watch, now_ms()) do
-      {:ok, watch} -> %{s | watch: watch}
-      {:hung, quiet_ms} -> stop(s, {:hang, quiet_ms})
-    end
-  end
-
-  defp watched(s), do: s
-
-  defp signal(name, pid), do: System.cmd("kill", ["-#{name}", pid], stderr_to_stdout: true)
-
-  defp ended(%{stop: :timeout}, _status),
+  defp ended(%{ended_by: :timeout}, _status, _notice?, _record),
     do: {@timeout_exit, %{"timed_out" => true, "ended_by" => "timeout"}}
 
-  defp ended(%{stop: {:cancel, _}}, _status), do: {@cancel_exit, %{"ended_by" => "cancel"}}
+  defp ended(%{ended_by: {:stop, {:cancel, _}}}, _status, _notice?, _record),
+    do: {@cancel_exit, %{"ended_by" => "cancel"}}
 
-  defp ended(%{stop: {:hang, quiet_ms}}, _status),
+  defp ended(%{ended_by: {:hang, quiet_ms}}, _status, _notice?, _record),
     do: {@timeout_exit, %{"hung" => true, "ended_by" => "hang", "quiet_ms" => quiet_ms}}
 
-  defp ended(s, status) do
-    case {signalled(s.record), status} do
+  defp ended(_info, status, notice?, record) do
+    case {signalled(record), status} do
       {%{} = sender, status} ->
         {status, %{"ended_by" => "signal", "signal" => sender}}
 
-      {nil, 0} when s.notice? ->
+      {nil, 0} when notice? ->
         {@term_exit, %{"ended_by" => "signal", "signal" => %{"name" => "SIGTERM"}}}
 
       {nil, status} ->
@@ -286,9 +209,4 @@ defmodule Gatehouse.HeavyRun.Queue.Runner do
 
   defp known("gone"), do: nil
   defp known(value), do: value
-
-  defp remaining(nil), do: :infinity
-  defp remaining(deadline), do: max(deadline - now_ms(), 0)
-
-  defp now_ms, do: System.monotonic_time(:millisecond)
 end

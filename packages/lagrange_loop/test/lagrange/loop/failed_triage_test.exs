@@ -67,6 +67,27 @@ defmodule Lagrange.Loop.FailedTriageTest do
     assert opts[:from] == %{"c" => branch}
   end
 
+  @tag scenario: "coding-loop/FR-2143/S1"
+  test "an in-progress change whose slot failed to prepare is retried", %{dir: dir} do
+    meta = "status: in-progress\n"
+
+    root =
+      repo!(dir, %{"c" => planned(meta, %{tasks: "## 1. Work\n\n- [x] 1.1 One\n- [ ] 1.2 Two\n"})})
+
+    failed!(root, "c", [
+      {"prepared", %{"source" => "cold", "status" => "failed", "wall_ms" => 320_338}},
+      {"loop_ended", %{"outcome" => "failed", "exit" => 20}}
+    ])
+
+    now = DateTime.utc_now()
+    first = tick(root, now: now)
+    assert first.start == []
+    assert wait(first, "c") =~ "failed (transient); retries at "
+
+    assert tick(root, now: DateTime.add(now, 11 * 60)).start == [["c"]]
+    assert_received {:started, "code", ["c"], _opts}
+  end
+
   @tag scenario: "coding-loop/FR-570/S2"
   test "a crash on merits asks once", %{dir: dir} do
     changes =

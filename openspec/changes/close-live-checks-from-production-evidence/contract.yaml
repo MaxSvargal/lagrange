@@ -1,0 +1,36 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2119/S1
+    test: test/gatehouse/open_spec/live_check_marker_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2119/S2
+    test: test/gatehouse/open_spec/live_check_marker_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2119/S3
+    test: test/gatehouse/open_spec/live_check_marker_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2120/S1
+    test: test/lagrange/loop/live_checks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2120/S2
+    test: test/mix/tasks/host_query_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2120/S3
+    test: test/lagrange/loop/live_checks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2121/S1
+    test: test/lagrange/loop/live_checks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2121/S2
+    test: test/lagrange/loop/live_checks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2121/S3
+    test: test/lagrange/loop/live_checks_test.exs
+    app: lagrange_loop

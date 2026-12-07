@@ -1,0 +1,73 @@
+# The host's daily backup of its bare repositories and Postgres (deployment/FR-2025, deployment/FR-2026).
+- name: No backup target, so no backup runs
+  ansible.builtin.debug:
+    msg: >-
+      host backup: lagrange_host_backup_target is not set, so this host backs up nothing; set it to user@host:/path
+      in this host's variables and converge again.
+  when: lagrange_host_backup_target | length == 0
+
+- name: The backup timer stops while no target is set
+  ansible.builtin.systemd_service:
+    name: lagrange-host-backup.timer
+    state: stopped
+    enabled: false
+  failed_when: false
+  when: lagrange_host_backup_target | length == 0 and lagrange_host_backup_start | bool
+
+- name: The backup, with a target
+  when: lagrange_host_backup_target | length > 0
+  block:
+    - name: The backup key's directory
+      ansible.builtin.file:
+        path: "{{ lagrange_host_backup_key | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: The backup key, made once
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "lagrange-host-backup", -f, "{{ lagrange_host_backup_key }}"]
+        creates: "{{ lagrange_host_backup_key }}"
+
+    - name: The backup key's public half
+      ansible.builtin.slurp:
+        src: "{{ lagrange_host_backup_key }}.pub"
+      register: lagrange_host_backup_pub
+
+    - name: The line the target authorizes
+      ansible.builtin.debug:
+        msg: >-
+          host backup: {{ lagrange_host_backup_target.split(':')[0] }} must hold this key in its authorized_keys:
+          {{ lagrange_host_backup_pub.content | b64decode | trim }}
+
+    - name: The backup script
+      ansible.builtin.copy:
+        src: lagrange-host-backup
+        dest: "{{ lagrange_host_backup_bin }}"
+        owner: "{{ lagrange_host_backup_file_owner }}"
+        mode: "0755"
+
+    - name: The backup's settings
+      ansible.builtin.template:
+        src: host-backup.env.j2
+        dest: "{{ lagrange_host_backup_env }}"
+        owner: "{{ lagrange_host_backup_file_owner }}"
+        mode: "0644"
+
+    - name: The backup's service and timer
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ lagrange_host_backup_units }}/{{ item }}"
+        owner: "{{ lagrange_host_backup_file_owner }}"
+        mode: "0644"
+      loop:
+        - lagrange-host-backup.service
+        - lagrange-host-backup.timer
+      register: lagrange_host_backup_unit_files
+
+    - name: The backup timer runs, and a reboot brings it back
+      ansible.builtin.systemd_service:
+        name: lagrange-host-backup.timer
+        enabled: true
+        state: started
+        daemon_reload: "{{ lagrange_host_backup_unit_files is changed }}"
+      when: lagrange_host_backup_start | bool

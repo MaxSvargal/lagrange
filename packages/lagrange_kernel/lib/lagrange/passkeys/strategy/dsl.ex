@@ -9,6 +9,14 @@ defmodule Lagrange.Passkeys.Strategy.Dsl do
       describe: "Sign in with a passkey through WebAuthn conditional mediation.",
       args: [{:optional, :name, :passkey}],
       hide: [:name],
+      examples: [
+        """
+        passkey do
+          passkey_resource MyApp.Accounts.Passkey
+          challenge_resource MyApp.Accounts.PasskeyChallenge
+        end
+        """
+      ],
       target: Lagrange.Passkeys.Strategy,
       no_depend_modules: [:passkey_resource, :challenge_resource],
       schema: [

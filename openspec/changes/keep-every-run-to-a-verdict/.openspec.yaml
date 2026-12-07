@@ -1,0 +1,10 @@
+schema: lagrange-minimal
+created: 2026-12-04
+status: approved
+level: platform
+skip_specs: true
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent

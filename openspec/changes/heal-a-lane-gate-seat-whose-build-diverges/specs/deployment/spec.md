@@ -1,28 +1,28 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-1932` - the lane gate records each run per seat and finds a diverged seat
+### Requirement: `deployment/FR-2028` - the lane gate records each run per seat and finds a diverged seat
 
 Each lane-gate run that ends SHALL append one row to REPO's seat log with its time, seat, gate, tree, exit and failed
 steps. A red run's seat SHALL be suspect when a step it failed passed for the same tree on another seat in that log, or
 when its run log matches the dependency error pattern of the seat settings. A red whose failed steps fail on every seat
 that ran the tree SHALL NOT make a seat suspect.
 
-#### Scenario: each run leaves one row naming its seat {#deployment/FR-1932/S1}
+#### Scenario: each run leaves one row naming its seat {#deployment/FR-2028/S1}
 - **GIVEN** two seats of a repository and a red precommit on seat 2 whose verdict line names `gettext`
 - **WHEN** the run ends
 - **THEN** the seat log holds one row with seat 2, the gate, the tree, exit 1 and `gettext`
 
-#### Scenario: the same tree green elsewhere makes the seat suspect {#deployment/FR-1932/S2}
+#### Scenario: the same tree green elsewhere makes the seat suspect {#deployment/FR-2028/S2}
 - **GIVEN** a seat log row of tree T green on seat 1
 - **WHEN** a run of tree T on seat 2 fails `gettext`
 - **THEN** seat 2 is suspect for `gettext`
 
-#### Scenario: a dependency option error makes the seat suspect {#deployment/FR-1932/S3}
+#### Scenario: a dependency option error makes the seat suspect {#deployment/FR-2028/S3}
 - **GIVEN** no other row of the tree
 - **WHEN** a run's log holds `required :repo option not found`
 - **THEN** its seat is suspect
 
-#### Scenario: a red on every seat is no divergence {#deployment/FR-1932/S4}
+#### Scenario: a red on every seat is no divergence {#deployment/FR-2028/S4}
 - **GIVEN** a seat log row of tree T red on seat 1 on `credo`
 - **WHEN** a run of tree T on seat 2 fails `credo` with no dependency error
 - **THEN** no seat is suspect and nothing is rerun

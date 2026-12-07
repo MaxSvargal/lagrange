@@ -1,5 +1,5 @@
 # protects: the loop_host play installs the prepush helper and writes an account's settings and clone only for a repository marked prepush, `lagrange-prepush` starts one transient user unit per account that fetches, checks out the sha detached, cleans, installs and proves and returns at once, refuses a second concurrent run, and `--wait` returns the recorded code with the failing lines (deployment/FR-256/S1 to S4), every seat clone of every prepush account and the loop checkout keep their recorded passes in one shared group-writable directory per repository, under the names the store setting gives (deployment/FR-263/S1 to S3), and the prepush runs since a SINCE it is given (deployment/FR-295/S1), a run of a branch other than main proves its commit merged with the mirror's main at its start and again on its gate's refresh, ends `stale base` on a conflict, and leaves a branch on main and main itself unmerged (deployment/FR-416/S1 to S4), and a green refreshed run names and publishes its merge, leased on its commit (deployment/FR-417/S1 to S3)
-# protects: a prepush unit stops at its first red unless its run was started with --keep-going, kept through the queue, or --nightly, and a settings file without the key stops too (deployment/FR-257/S2 to S4)
+# protects: a prepush unit keeps going past a red unless its settings say 0, which a run started with --keep-going, kept through the queue, or --nightly overrides, and a settings file without the key keeps going too (deployment/FR-257/S2 to S4, testing/FR-1832)
 # protects: a declared `lagrange_loop_canary_products` reaches the prepush run as LAGRANGE_CANARY_PRODUCTS, none is set without it, and a value that is not a list of names is refused (deployment/FR-413/S1 to S3)
 defmodule LagrangeHost.LoopHostPrepushTest do
   use ExUnit.Case, async: true
@@ -335,13 +335,22 @@ esac
     )
   end
 
+  # The settings with keep-going 0, the proof stopping at its first red.
+  defp stopping(dir),
+    do:
+      String.replace(
+        File.read!(settings(dir)),
+        ~r/^PREPUSH_KEEP_GOING=.*$/m,
+        "PREPUSH_KEEP_GOING=0"
+      )
+
   describe "deployment/FR-257/S2" do
     @describetag scenario: "deployment/FR-257/S2"
     setup :ready
 
-    test "a queued run started with --keep-going keeps going once admitted, a plain one stops",
+    test "a queued run started with --keep-going keeps going once admitted, a plain one on settings of 0 stops",
          %{tmp_dir: dir, sha: sha} do
-      File.write!(settings(dir), File.read!(settings(dir)) <> "PREPUSH_QUEUE=fakeq\n")
+      File.write!(settings(dir), stopping(dir) <> "PREPUSH_QUEUE=fakeq\n")
       queue = [{"STUB_Q", Path.join(dir, "queue")}]
 
       {out, 0} = helper(dir, ["--keep-going", "develop", sha], queue)
@@ -362,19 +371,18 @@ esac
     @describetag scenario: "deployment/FR-257/S3"
     setup :ready
 
-    test "the settings hold no keep-going and the prepush unit stops at the first red",
+    test "the settings keep going and so does the prepush unit, also when they hold no key",
          %{tmp_dir: dir, sha: sha} do
       body = File.read!(settings(dir))
-      assert body =~ ~r/^PREPUSH_KEEP_GOING=0$/m, body
+      assert body =~ ~r/^PREPUSH_KEEP_GOING=1$/m, body
 
       {_, 0} = helper(dir, ["develop", sha])
-      assert kept(dir, "prepush") == ["0"]
+      assert kept(dir, "prepush") == ["1"]
 
-      # A settings file written before the key existed holds none: the unit stops too.
       File.write!(settings(dir), String.replace(body, ~r/^PREPUSH_KEEP_GOING=.*\n/m, ""))
       File.rm!(Path.join(dir, "log"))
       {_, 0} = helper(dir, ["develop", sha])
-      assert kept(dir, "prepush") == ["0"]
+      assert kept(dir, "prepush") == ["1"]
     end
   end
 
@@ -383,7 +391,7 @@ esac
     setup :ready
 
     test "a nightly run keeps going through the prepush and the tiers", %{tmp_dir: dir, sha: sha} do
-      assert File.read!(settings(dir)) =~ ~r/^PREPUSH_KEEP_GOING=0$/m
+      File.write!(settings(dir), stopping(dir))
 
       {_, 0} = helper(dir, ["develop", sha, "--nightly"])
       assert kept(dir, "prepush") == ["1"]

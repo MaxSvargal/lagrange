@@ -9,9 +9,9 @@
 #                                         SINCE runs `mix prepush --since SINCE`, --nightly runs
 #                                         `mix prepush` and then `mix test.tiers` where `mix help test.tiers` exits 0,
 #                                         else logs `tiers: none defined` and exits with the exit of `mix prepush`
-#                                         The test step stops at its first red lane: the unit's GATEHOUSE_KEEP_GOING is
-#                                         PREPUSH_KEEP_GOING, 0 when the settings hold none. --keep-going, and every
-#                                         --nightly run, sets 1 and starts every lane; a queued run keeps --keep-going
+#                                         The unit's GATEHOUSE_KEEP_GOING is PREPUSH_KEEP_GOING, 1 when the settings
+#                                         hold none, so the proof runs past a red (testing/FR-1832); 0 stops it there.
+#                                         --keep-going, and every --nightly run, sets 1; a queued run keeps --keep-going
 #                                         until its unit starts (deployment/FR-257, testing/FR-1302)
 #                                         --deps-drift runs `mix lagrange.loop deps_drift --remote origin` instead of
 #                                         `mix prepush` (deployment/FR-431, coding-loop/FR-804): keyed by the first 8 hex
@@ -61,8 +61,8 @@
 #   A green run that merged names the merge R in its verdict row with refreshed_from SHA, `--wait` prints
 #   `refreshed S to R`, and the unit pushes R to the branch, leased on SHA (deployment/FR-417).
 #
-#   Before the steps the unit derives the gate records (coding-loop/FR-389): `mix lagrange.loop rehearse --stale` and
-#   `mix gatehouse.surface --drop-stale`, then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
+#   Before the steps the unit derives the gate records (coding-loop/FR-389) by `mix gatehouse.surface --drop-stale`,
+#   starting no real agent turn (coding-loop/FR-1972), then prepush-SHORTSHA.records.patch and prepush-SHORTSHA.tree beside the exit
 #   file; a green run of a derived tree records SHA under that tree. PREPUSH_DERIVE=0 in the settings turns it off.
 #
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager, in its prepush.slice.
@@ -133,8 +133,8 @@ cancel_unit() {
   fi
 }
 
-# The derive phase (coding-loop/FR-389), in the seat clone at the commit the steps prove: one rehearsal turn for every
-# open change whose record names another lib tree, the baseline rows that no longer hold dropped, then the patch that
+# The derive phase (coding-loop/FR-389), in the seat clone at the commit the steps prove: the baseline rows that no
+# longer hold dropped (no real agent turn, coding-loop/FR-1972), then the patch that
 # took that commit to the tree the steps prove, and that tree, at $1.records.patch and $1.tree. A failed turn or drop
 # leaves its records to the steps that judge them. PREPUSH_DERIVE=0, or a nightly run (gate $2), derives nothing.
 derive() {
@@ -142,7 +142,6 @@ derive() {
   local records="$stem.records.patch" proved="$stem.tree" index="$stem.index"
   rm -f "$records" "$proved" "$index"
   [ "${PREPUSH_DERIVE:-1}" != 0 ] && [ "$gate" = prepush ] || return 0
-  mix lagrange.loop rehearse --stale || echo "derive: the rehearsal turn failed; loop.rehearsal judges the records it left"
   mix gatehouse.surface --drop-stale || echo "derive: the baseline drop failed; package_surface judges the rows it left"
   GIT_INDEX_FILE="$index" git read-tree HEAD \
     && GIT_INDEX_FILE="$index" git add -A \
@@ -254,7 +253,8 @@ if [ "${1:-}" = "--refresh" ]; then
   git checkout -q -f --detach "$sha"
   clean_clone
   merge_main "$stem" "$branch" "$sha" "$gate" || exit 1
-  mix deps.get
+  # A second pass fetches what a git dependency the first one moved newly names.
+  mix deps.get && mix deps.get
   # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
   # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
   prepare_assets
@@ -654,7 +654,7 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
   --setenv=DOCKER_HOST="$PREPUSH_DOCKER_HOST" \
   --setenv=GATEHOUSE_HEAVY_RUNS="${PREPUSH_HEAVY_RUNS:-1}" \
   --setenv=GATEHOUSE_HOST_HEAVY_RUNS="${PREPUSH_HOST_HEAVY_RUNS:-}" \
-  --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-0}}" \
+  --setenv=GATEHOUSE_KEEP_GOING="${keep:-${PREPUSH_KEEP_GOING:-1}}" \
   --setenv=LAGRANGE_CANARY_MIRRORS="${PREPUSH_MIRRORS:-}" \
   --setenv=GATEHOUSE_PASS_STORE="${GATEHOUSE_PASS_STORE:-}" \
   ${unit_env[@]+"${unit_env[@]}"} \

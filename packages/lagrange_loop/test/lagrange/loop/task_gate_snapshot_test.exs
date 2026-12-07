@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.TaskGateSnapshotTest do
 
   alias Lagrange.Loop.TaskGate
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   setup %{tmp_dir: dir} do
     root = Path.join(dir, "wt")

@@ -63,10 +63,18 @@ defmodule LagrangeHost.LoopHostCase do
   Runs the loop_host task `files` on localhost from `dir` with `vars`.
   `env` is added to the play's environment and `args` to `ansible-playbook`.
   Flunks before the play when it would write a default under a real host
-  path that `vars` leave set (`real_paths/2`).
+  path that `vars` leave set (`real_paths/2`). A file given as
+  `{file, :imported}` is imported tagged `loop_host`, as the generated loop
+  play does.
   """
   def play(dir, vars, files, env, args \\ []) do
-    case real_paths(files, vars) do
+    names =
+      Enum.map(files, fn
+        {file, :imported} -> file
+        file -> file
+      end)
+
+    case real_paths(names, vars) do
       [] ->
         :ok
 
@@ -77,8 +85,15 @@ defmodule LagrangeHost.LoopHostCase do
         )
     end
 
-    include = fn file ->
-      %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
+    include = fn
+      {file, :imported} ->
+        %{
+          "ansible.builtin.import_role" => %{"name" => "loop_host", "tasks_from" => file},
+          "tags" => ["loop_host"]
+        }
+
+      file ->
+        %{"ansible.builtin.include_role" => %{"name" => "loop_host", "tasks_from" => file}}
     end
 
     run_play(dir, vars, Enum.map(files, include), env, args)
