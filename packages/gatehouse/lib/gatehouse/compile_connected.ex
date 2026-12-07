@@ -76,7 +76,11 @@ defmodule Gatehouse.CompileConnected do
     output
   end
 
-  @doc "The `{source, sink}` file pairs of `mix xref graph --format plain` output."
+  @doc """
+  The `{source, sink}` file pairs of `mix xref graph --format plain` output,
+  between the project's own files: a file compiled from outside the project
+  shows as an absolute path and is left out.
+  """
   @spec parse(String.t()) :: [edge()]
   def parse(output) do
     {_, edges} =
@@ -90,7 +94,11 @@ defmodule Gatehouse.CompileConnected do
         end
       end)
 
-    Enum.reverse(edges)
+    edges
+    |> Enum.reverse()
+    |> Enum.reject(fn {source, sink} ->
+      Path.type(source) == :absolute or Path.type(sink) == :absolute
+    end)
   end
 
   @doc "The accepted edges of each project in the baseline `text`."
