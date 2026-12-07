@@ -22,13 +22,13 @@ scenarios:
   - id: verification/FR-9127/S6
     test: test/gatehouse/open_spec/ready_check_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9128/S1
+  - id: verification/FR-9133/S1
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9128/S2
+  - id: verification/FR-9133/S2
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9128/S3
+  - id: verification/FR-9133/S3
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
   - id: verification/FR-1178/S5

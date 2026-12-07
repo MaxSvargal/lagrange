@@ -30,7 +30,7 @@ The figures and where they were read are in design.md, Evidence.
   findings and prints the rest as `base:`; a run with no change named prints a draft's readiness findings as
   warnings. `mix openspec.check --fix CHANGE...` first runs each mechanical fix: colliding ids re-taken
   (`verification/FR-1382`), unreserved ids claimed (`verification/FR-1158`), unbacked edges dropped.
-- **Approval refuses a change that is not ready (`verification/FR-9128`).** `approve` and `approve --check` call the
+- **Approval refuses a change that is not ready (`verification/FR-9133`).** `approve` and `approve --check` call the
   same rule module and refuse with `approve.not_ready`, naming each finding and the `mix openspec.check --fix CHANGE`
   that clears the mechanical ones. A wait on another change stays a note.
 - `verification/FR-1178` and `verification/FR-1294` change their approval sentence from "prints and does not refuse"
@@ -51,7 +51,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: `verification/FR-9127`, `verification/FR-9128` (added); `verification/FR-1178`,
+- `verification`: `verification/FR-9127`, `verification/FR-9133` (added); `verification/FR-1178`,
   `verification/FR-1294` (modified).
 
 ## Metric

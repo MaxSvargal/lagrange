@@ -48,24 +48,24 @@ another change, then run the checks. No other Mix task or alias SHALL run these 
 - **WHEN** `Gatehouse.OpenSpec.Ready.check/2` reads it
 - **THEN** the missing estimate and the unbacked edge are `error` findings naming their fixes, and the wait is a `note`
 
-### Requirement: `verification/FR-9128` - approval refuses a change that is not ready, by the rules of `mix openspec.check`
+### Requirement: `verification/FR-9133` - approval refuses a change that is not ready, by the rules of `mix openspec.check`
 
 `mix gatehouse.openspec.approve`, with or without `--check` and `--by`, SHALL call `Gatehouse.OpenSpec.Ready.check/2`
 of `verification/FR-9127` on each named change, SHALL refuse a change with an `error` with `approve.not_ready`, each
 error line and the command `mix openspec.check --fix CHANGE`, and SHALL approve the other named changes as before. A
 `note` SHALL be printed and SHALL NOT refuse. No flag SHALL approve a change with an `error`.
 
-#### Scenario: a not-ready change is refused and another approved {#verification/FR-9128/S1}
+#### Scenario: a not-ready change is refused and another approved {#verification/FR-9133/S1}
 - **GIVEN** the drafts of `verification/FR-9127/S1` and `verification/FR-9127/S2`
 - **WHEN** a person runs `mix gatehouse.openspec.approve` on both
 - **THEN** the first is approved, the second keeps `status: draft`, and the output names `approve.not_ready`, its two errors and `mix openspec.check --fix` with its name
 
-#### Scenario: a wait does not refuse {#verification/FR-9128/S2}
+#### Scenario: a wait does not refuse {#verification/FR-9133/S2}
 - **GIVEN** the draft of `verification/FR-9127/S1` with a task that waits for an open approved change
 - **WHEN** `mix gatehouse.openspec.approve --check` runs on it
 - **THEN** it would be approved and the wait is printed as a note
 
-#### Scenario: approval and the check name the same findings {#verification/FR-9128/S3}
+#### Scenario: approval and the check name the same findings {#verification/FR-9133/S3}
 - **GIVEN** the draft of `verification/FR-9127/S2`
 - **WHEN** `mix gatehouse.openspec.approve --check` and `mix openspec.check` run with it named
 - **THEN** both name the same two errors
@@ -84,7 +84,7 @@ estimate (`warning`). A Mix task SHALL count as defined when the tree
 defines it, when it is a built-in or alias, or when a task of the same
 change outside a Verify text names it. `mix gatehouse.openspec.approve`
 SHALL refuse a change with an undefined Mix task or a missing estimate
-with `approve.not_ready` (`verification/FR-9128`) and SHALL print a wait
+with `approve.not_ready` (`verification/FR-9133`) and SHALL print a wait
 without refusing. The loop SHALL start no model turn
 for a task with an `error` finding of the first two kinds, SHALL record a
 `skipped` event with the reason, and SHALL go on to the next task.
@@ -121,7 +121,7 @@ for a task with an `error` finding of the first two kinds, SHALL record a
 
 ### Requirement: `verification/FR-1294` - each dependency edge is backed by what the change cites
 
-The status check SHALL warn for each `depends_on` edge from a change C to an open change D when C cites no anchor of D (`verification/FR-1293`) and C's `proposal.md` does not name D, naming C, D and the anchors D has. `mix gatehouse.openspec.status --fix` SHALL drop each such edge from C's `depends_on` and leave every other line of C's metadata as it was. An edge to an archived change and a backed edge SHALL NOT be dropped. `mix gatehouse.openspec.approve` SHALL refuse a change with an unbacked edge with `approve.not_ready` (`verification/FR-9128`), naming the edge and `mix openspec.check --fix` with the change's name.
+The status check SHALL warn for each `depends_on` edge from a change C to an open change D when C cites no anchor of D (`verification/FR-1293`) and C's `proposal.md` does not name D, naming C, D and the anchors D has. `mix gatehouse.openspec.status --fix` SHALL drop each such edge from C's `depends_on` and leave every other line of C's metadata as it was. An edge to an archived change and a backed edge SHALL NOT be dropped. `mix gatehouse.openspec.approve` SHALL refuse a change with an unbacked edge with `approve.not_ready` (`verification/FR-9133`), naming the edge and `mix openspec.check --fix` with the change's name.
 
 #### Scenario: an unbacked edge {#verification/FR-1294/S1}
 - **GIVEN** approved B depending on open A, where B names no requirement id or module of A and B's proposal does not name A
