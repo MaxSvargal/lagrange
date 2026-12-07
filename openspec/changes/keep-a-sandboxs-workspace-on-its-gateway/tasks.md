@@ -29,8 +29,11 @@
   - Lane 2026-12-07: `workspace_watch_test.exs` S1 passes (2 tests).
   - Fault-injection: a service that sends events only on `watch(off)` or never coalesces (task oracle, not re-injected in this lane)
   - Caught-by: `sandbox/FR-1563/S1` one-second bound
-- [ ] 4.4 Make placement read the home and claim it for a workspace without one (design D1). Write `sandbox/FR-337/S4` and update S1 to S3 in `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_placement_test.exs`. Verify S1 to S4. Oracle: placing by free memory alone fails S4; a placement that does not claim the home fails S1.
-  - Written in `pressure_eviction_test.exs`, where S1 to S3 and the remote gateway fixture already live. Not run (operator mode).
+- [x] 4.4 Make placement read the home and claim it for a workspace without one (design D1). Write `sandbox/FR-337/S4` and update S1 to S3 in `packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_placement_test.exs`. Verify S1 to S4. Oracle: placing by free memory alone fails S4; a placement that does not claim the home fails S1.
+  - Written in `pressure_eviction_test.exs`, where S1 to S3 and the remote gateway fixture already live.
+  - Lane 2026-12-07: `pressure_eviction_test.exs` and `gateway_placement_test.exs` pass; S1 to S4 are tagged there.
+  - Fault-injection: placing by free memory alone; a placement that does not claim the home (task oracle, not re-injected in this lane)
+  - Caught-by: `sandbox/FR-337/S4`; `sandbox/FR-337/S1`
   - Orchestrator decision 2026-12-03 (option a): `Spec.workspace_path/1` only derives the path; `Spec.ensure_workspace/2` creates the workspace after placement claimed its home, in `Provision.provision_compute/4` and on each start in `Lifecycle`, so a remote home's workspace is never first made on the platform host.
 - [ ] 4.5 Confirm the `workspace_io` allowlist is empty in Lagrange and in Axonn, and delete the allowlist option. Verify `mix precommit` in both. {no-behavior: gate step}
   - Orchestrator decision 2026-12-03 (design D11): the seam's own files `backend/local.ex`, `filesystem.ex` and `repository.ex` stay permitted for good; this task deletes only the `allowed:` option.
