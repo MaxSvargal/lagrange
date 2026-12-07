@@ -25,11 +25,17 @@ defmodule Lagrange.Integrations.Inputs do
     end
   end
 
-  @doc "`credentials` keyed by atom, refusing a field `adapter` does not declare secret."
+  @doc """
+  `credentials` keyed by atom, refusing a field `adapter` does not declare
+  secret and a declared one left out or blank.
+  """
   @spec credentials(module(), map() | nil) :: {:ok, map()} | {:error, String.t()}
   def credentials(adapter, credentials) do
     with {:ok, keyword} <- keyed(credentials || %{}, adapter.secret_fields(), "credential") do
-      {:ok, Map.new(keyword)}
+      case Enum.find(adapter.secret_fields(), &(keyword[&1] in [nil, ""])) do
+        nil -> {:ok, Map.new(keyword)}
+        missing -> {:error, "missing credential #{inspect(to_string(missing))}"}
+      end
     end
   end
 

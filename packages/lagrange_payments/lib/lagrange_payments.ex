@@ -5,7 +5,7 @@ defmodule LagrangePayments do
   The names an installed application and the platform share
   (`sandbox/FR-245`): the environment variables holding the Stripe secret key
   and the webhook signing secret, and the webhook's path. The events the
-  webhook takes are `LagrangePayments.Providers.Stripe.events/0`.
+  webhook takes are `PaymentProviders.Providers.Stripe.events/0`.
   """
 
   @doc "The environment variable holding the Stripe secret key."

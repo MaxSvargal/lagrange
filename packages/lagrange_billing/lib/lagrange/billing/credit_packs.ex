@@ -46,7 +46,7 @@ defmodule Lagrange.Billing.CreditPacks do
   @doc "The packs priced in `currency` (default the release's), fewest credits first."
   @spec offered(String.t()) :: [CreditPack.t()]
   def offered(currency \\ Billing.currency()) do
-    code = LagrangePayments.Money.normalize(currency)
+    code = PaymentProviders.Money.normalize(currency)
 
     CreditPack
     |> Ash.Query.filter(not is_nil(prices[^code]))
@@ -139,14 +139,14 @@ defmodule Lagrange.Billing.CreditPacks do
   so a lost notification leaves no paid pack ungranted.
   """
   @spec confirm(CreditPurchase.t()) ::
-          {:ok, LagrangePayments.Notification.outcome()} | {:error, term()}
+          {:ok, PaymentProviders.Notification.outcome()} | {:error, term()}
   def confirm(%CreditPurchase{provider_ref: ref, provider: id}) when is_binary(ref),
     do: Payments.confirm(ref, orders(), provider: Payments.offered_provider(id))
 
   def confirm(%CreditPurchase{}), do: {:ok, :unpaid}
 
-  @doc "The order store `LagrangePayments.Notification` marks pack orders paid through."
-  @spec orders() :: LagrangePayments.Notification.orders()
+  @doc "The order store `PaymentProviders.Notification` marks pack orders paid through."
+  @spec orders() :: PaymentProviders.Notification.orders()
   def orders do
     %{
       find: fn provider, ref ->

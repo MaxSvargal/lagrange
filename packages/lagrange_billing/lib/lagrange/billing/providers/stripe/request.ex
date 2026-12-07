@@ -2,7 +2,7 @@ defmodule Lagrange.Billing.Providers.Stripe.Request do
   @moduledoc """
   The one request the platform makes to Stripe, for its own billing and for a
   person's connected account (`billing/FR-002`, `sandbox/FR-244`,
-  `agents/FR-318`): `LagrangePayments.Stripe.request_options/1`'s pinned
+  `agents/FR-318`): `PaymentProviders.Stripe.request_options/1`'s pinned
   `Stripe-Version` and bearer auth, through `Lagrange.Http`, and one error shape.
   """
 
@@ -10,7 +10,7 @@ defmodule Lagrange.Billing.Providers.Stripe.Request do
 
   @doc "The pinned API version."
   @spec version() :: String.t()
-  defdelegate version, to: LagrangePayments.Stripe
+  defdelegate version, to: PaymentProviders.Stripe
 
   @doc """
   Calls Stripe. `opts`: `:base_url` (the API by default), `:form`, `:params`,
@@ -19,7 +19,7 @@ defmodule Lagrange.Billing.Providers.Stripe.Request do
   @spec request(atom(), String.t(), String.t() | nil, keyword()) ::
           {:ok, term()} | {:error, error()}
   def request(method, path, key, opts \\ []) do
-    base = LagrangePayments.Stripe.request_options(key)
+    base = PaymentProviders.Stripe.request_options(key)
 
     base
     |> Keyword.update!(

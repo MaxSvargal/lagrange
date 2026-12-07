@@ -58,16 +58,16 @@ None.
 ## Evidence
 
 - **Lagrange**
-  - `packages/lagrange_payments/lib/lagrange_payments/config.ex:10-19` switches on the package's own `Mix.env()`.
+  - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/config.ex:10-19` switches on the package's own `Mix.env()`.
   - The direct reads are at:
-    - `packages/lagrange_payments/lib/lagrange_payments/provider.ex:134`;
-    - `packages/lagrange_payments/lib/lagrange_payments/providers/fake.ex:33`;
-    - `packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex:64`;
-    - `packages/lagrange_payments/lib/lagrange_payments/providers/yookassa.ex:272`, `:320` and `:325`;
-    - `packages/lagrange_payments/lib/lagrange_payments/stripe.ex:55`;
-    - `packages/lagrange_payments/lib/lagrange_payments/fake.ex:317`;
-    - `packages/lagrange_payments/lib/lagrange_payments/remote_ip.ex:72`;
-    - `packages/lagrange_payments/lib/lagrange_payments/clock.ex:20`.
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/provider.ex:134`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/providers/fake.ex:33`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/providers/stripe.ex:64`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/providers/yookassa.ex:272`, `:320` and `:325`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/stripe.ex:55`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/fake.ex:317`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/remote_ip.ex:72`;
+    - `lagrange@680b745292:packages/lagrange_payments/lib/lagrange_payments/clock.ex:20`.
   - `packages/lagrange_test_kit/lib/lagrange_test_kit/config.ex:19-24` sets a value for the calling process and its tree, and shares it only from an `async: false` test.
   - `packages/lagrange_test_kit/lib/lagrange_test_kit/owner.ex:22-28` resolves the test from the process's own dictionary and neighbours, so a process the test did not start cannot be pointed at it.
   - `packages/lagrange_kernel/lib/lagrange/platform_starter.ex:53` already writes `env: Mix.env()` for each runtime package of a new product.

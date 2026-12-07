@@ -2,7 +2,7 @@ defmodule Lagrange.Billing.CreditPurchase do
   @moduledoc """
   A tenant's order for one credit pack (`billing/FR-022`): the pack's
   credits, validity and price as they stood when bought, and the payment
-  started for it. `LagrangePayments.Notification` marks it paid from the
+  started for it. `PaymentProviders.Notification` marks it paid from the
   fetched payment, and only then is the grant made.
   """
   @moduledoc tier: :internal

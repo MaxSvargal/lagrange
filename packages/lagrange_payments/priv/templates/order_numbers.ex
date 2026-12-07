@@ -1,7 +1,7 @@
 defmodule MyApp.Payments.OrderNumbers do
-  @moduledoc "`LagrangePayments.OrderNumbers` over `MyApp.Content.OrderNumber`."
+  @moduledoc "`PaymentProviders.OrderNumbers` over `MyApp.Content.OrderNumber`."
 
-  @behaviour LagrangePayments.OrderNumbers
+  @behaviour PaymentProviders.OrderNumbers
 
   @max 2_147_483_647
   @tries 5

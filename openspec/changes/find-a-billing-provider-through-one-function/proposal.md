@@ -24,7 +24,7 @@ So a credit-pack purchase with a provider id that is no longer offered goes to t
 
 - Deciding whether a credit pack should fall back to the default where a checkout refuses. The tests pin today's answer. A change to it is a behaviour change for its own change, with the owner's answer.
 - Making renewals check `Provider.recurring?/1` the way `Payments.checkout/3` does.
-- The order and charge maps that `LagrangePayments.Provider` types as `map()` (`packages/lagrange_payments/lib/lagrange_payments/provider.ex:19-44`), the Stripe options billing takes from an internal payments module, and the split of `subscriptions.ex` (1087 lines). See this change's design for where each one stands.
+- The order and charge maps that `LagrangePayments.Provider` types as `map()` (`lagrange@4e4560150b:packages/lagrange_payments/lib/lagrange_payments/provider.ex:19-44`), the Stripe options billing takes from an internal payments module, and the split of `subscriptions.ex` (1087 lines). See this change's design for where each one stands.
 
 ## Impact
 

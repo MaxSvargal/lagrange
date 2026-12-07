@@ -4,15 +4,15 @@ defmodule MyApp.Payments do
   from the visitor's session, which the server signs: the cart when
   there is one, or `:checkout_lines` a page of this application put
   there. Prices are never read from what the browser posts. An order
-  is paid only through `LagrangePayments.Notification`, from the payment
+  is paid only through `PaymentProviders.Notification`, from the payment
   its provider reports.
   """
 
   require Logger
 
-  alias LagrangePayments.Clock
-  alias LagrangePayments.Notification
-  alias LagrangePayments.Provider
+  alias PaymentProviders.Providers.Fake, as: Clock
+  alias PaymentProviders.Notification
+  alias PaymentProviders.Provider
 
   @first_check 60
   @max_gap 3600
@@ -439,7 +439,7 @@ defmodule MyApp.Payments do
   defp refundable(order, amount) do
     amount = amount |> to_string() |> String.trim() |> String.replace(",", ".")
 
-    case LagrangePayments.Money.from_decimal_string(amount, order.currency) do
+    case PaymentProviders.Money.from_decimal_string(amount, order.currency) do
       {:ok, cents} when cents > 0 and cents <= order.total_cents - order.refunded_cents ->
         {:ok, cents}
 
@@ -511,7 +511,7 @@ defmodule MyApp.Payments do
     end
   end
 
-  @doc "This application's orders, as `LagrangePayments.Notification` reads and pays them."
+  @doc "This application's orders, as `PaymentProviders.Notification` reads and pays them."
   def orders do
     %{
       find: fn provider, ref ->

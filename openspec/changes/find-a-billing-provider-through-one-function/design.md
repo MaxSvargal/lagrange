@@ -57,13 +57,13 @@ Each site, today and after:
 
 ## Reuse record
 
-- `LagrangePayments.Provider.offered/1` (`packages/lagrange_payments/lib/lagrange_payments/provider.ex:153-164`) offers by currency only. Billing's `offered/0` adds the configured list, the product's declared provider and the operator's rates, so it cannot replace it.
-- `LagrangePayments.Provider.fetch/1` (`packages/lagrange_payments/lib/lagrange_payments/provider.ex:120-129`) is reused as the `:listed` fallback.
+- `LagrangePayments.Provider.offered/1` (`lagrange@4e4560150b:packages/lagrange_payments/lib/lagrange_payments/provider.ex:153-164`) offers by currency only. Billing's `offered/0` adds the configured list, the product's declared provider and the operator's rates, so it cannot replace it.
+- `LagrangePayments.Provider.fetch/1` (`lagrange@4e4560150b:packages/lagrange_payments/lib/lagrange_payments/provider.ex:120-129`) is reused as the `:listed` fallback.
 - `Payments.configured/1` (`packages/lagrange_billing/lib/lagrange/billing/payments.ex:194-199`) takes a provider module from `opts[:provider]`, not an id, so it is a different question and stays.
 
 ## Other findings in this package, and where they stand
 
-- **Order and charge maps.** `Provider` types `order`, `payment` and `charge` as `map()` with 6 keys each (`packages/lagrange_payments/lib/lagrange_payments/provider.ex:19-44`). Billing builds an order map at `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:143-151,251-261,431-446,804-816` and `credit_packs.ex:111-122`, and only one of them sets `:attempt`, which feeds the idempotency key (`Provider.key/1`). This is uncovered. It touches the payments package's public types, so it is a change of its own.
+- **Order and charge maps.** `Provider` types `order`, `payment` and `charge` as `map()` with 6 keys each (`lagrange@4e4560150b:packages/lagrange_payments/lib/lagrange_payments/provider.ex:19-44`). Billing builds an order map at `packages/lagrange_billing/lib/lagrange/billing/subscriptions.ex:143-151,251-261,431-446,804-816` and `credit_packs.ex:111-122`, and only one of them sets `:attempt`, which feeds the idempotency key (`Provider.key/1`). This is uncovered. It touches the payments package's public types, so it is a change of its own.
 - **Stripe options.** Billing calls `LagrangePayments.Stripe.version/0` and `request_options/1` (`providers/stripe/request.ex:13,22`), a module `state-the-public-surface` sorted as internal (`sort.tsv:570`). This is uncovered.
 - **`subscriptions.ex` at 1087 lines.** `fit-every-package-under-its-complexity-ceiling` task 21.2 plans a follow-up draft for it. This change shortens it by the removed helpers only.
 

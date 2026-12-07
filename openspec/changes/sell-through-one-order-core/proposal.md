@@ -71,7 +71,7 @@ None.
 
 ## Impact
 
-- A new open package `order_core` in its own repository, MIT, with
+- A new open package `order_core` in `packages/order_core`, MIT, with
   contract suites for sources and fulfilment.
 - `packages/lagrange_billing`: promo codes on plans and credit packs
   through `order_core`'s adjustments.

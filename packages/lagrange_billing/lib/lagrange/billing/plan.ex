@@ -141,12 +141,12 @@ defmodule Lagrange.Billing.Plan do
   @doc "The plan's monthly price in `currency`'s minor unit, or nil when it has none."
   @spec price(t(), String.t() | atom()) :: non_neg_integer() | nil
   def price(%__MODULE__{prices: prices}, currency),
-    do: Map.get(prices, LagrangePayments.Money.normalize(currency))
+    do: Map.get(prices, PaymentProviders.Money.normalize(currency))
 
   @doc "The price of one overage credit in `currency`'s minor unit, or nil when it has none."
   @spec overage_price(t(), String.t() | atom()) :: non_neg_integer() | nil
   def overage_price(%__MODULE__{overage_prices: prices}, currency),
-    do: Map.get(prices, LagrangePayments.Money.normalize(currency))
+    do: Map.get(prices, PaymentProviders.Money.normalize(currency))
 
   identities do
     identity(:unique_key, [:key])

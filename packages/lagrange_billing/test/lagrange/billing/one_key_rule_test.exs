@@ -1,6 +1,6 @@
 defmodule Lagrange.Billing.OneKeyRuleTest do
   @moduledoc """
-  `billing/FR-012`: `LagrangePayments.Key.mode/1` is total and says `:live` only
+  `billing/FR-012`: `PaymentProviders.Key.mode/1` is total and says `:live` only
   for the two live prefixes, and no other module in the platform or its
   packages decides a key's mode by its own prefix match.
 
@@ -12,11 +12,10 @@ defmodule Lagrange.Billing.OneKeyRuleTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  alias LagrangePayments.Key
+  alias PaymentProviders.Key
 
   @umbrella Path.expand("../../../../..", __DIR__)
   @prefixes ~w(sk_live_ rk_live_ sk_test_ rk_test_)
-  @rule "packages/lagrange_payments/lib/lagrange_payments/key.ex"
 
   describe "billing/FR-012/S2" do
     @tag subject: "Lagrange.Billing/mode-1-answers-one-three"
@@ -47,14 +46,13 @@ defmodule Lagrange.Billing.OneKeyRuleTest do
         ["apps/*/lib/**/*.ex", "packages/*/lib/**/*.ex"]
         |> Enum.flat_map(&Path.wildcard(Path.join(@umbrella, &1)))
         |> Enum.map(&Path.relative_to(&1, @umbrella))
-        |> Enum.reject(&(&1 == @rule))
         |> Enum.filter(&decides_prefix?(File.read!(Path.join(@umbrella, &1))))
 
       assert offenders == [],
              "these modules decide a Stripe key's mode themselves; call " <>
-               "LagrangePayments.Key.mode/1: #{inspect(offenders)}"
+               "PaymentProviders.Key.mode/1: #{inspect(offenders)}"
 
-      assert decides_prefix?(File.read!(Path.join(@umbrella, @rule)))
+      assert decides_prefix?(File.read!(to_string(Key.module_info(:compile)[:source])))
     end
 
     @tag subject: "Lagrange.Billing/scan-sees-shape-claims-see"

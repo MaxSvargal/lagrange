@@ -3,12 +3,12 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
     use Boundary, classify_to: LagrangePayments
     @example "mix igniter.install lagrange_payments"
     @moduledoc """
-    Adds one-off payments through the providers `LagrangePayments.Provider`
+    Adds one-off payments through the providers `PaymentProviders.Provider`
     offers: the `Order` resource in `<App>.Content` with an atomic
     `mark_paid`, `<App>.Payments`, the checkout with a choice of provider,
     the confirmation page, the notification route
     `/payments/:provider/webhook` (and `/webhooks/stripe`) with its raw-body
-    reader, the owner's orders page and their tests on `LagrangePayments.Fake`.
+    reader, the owner's orders page and their tests on `PaymentProviders.Fake`.
 
     An application whose `<App>.Payments` predates the providers keeps its
     checkout; its orders gain the provider fields, backfilled from
@@ -37,7 +37,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
           not LagrangeGen.contains?(
             igniter,
             LagrangeGen.module_path(igniter, names.payments),
-            "LagrangePayments.Notification"
+            "PaymentProviders.Notification"
           )
 
       igniter = Igniter.compose_task(igniter, "lagrange_gen.gen.backend", [])
@@ -99,7 +99,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
         "order_numbers:",
         ~S|import_config "#{config_env()}.exs"|,
         """
-        config :lagrange_payments,
+        config :payment_providers,
           order_numbers: #{inspect(n.numbers)},
           app_name: #{inspect(inspect(n.prefix))}
 
@@ -164,17 +164,17 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       )
       |> LagrangeGen.insert(
         n.dir <> "/endpoint.ex",
-        "LagrangePayments.BodyReader",
+        "PaymentProviders.BodyReader",
         "    pass: [\"*/*\"],\n",
         "    body_reader:\n" <>
-          "      {LagrangePayments.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n" <>
+          "      {PaymentProviders.BodyReader, :read_body, [[\"/webhooks/stripe\", \"/payments/*/webhook\"]]},\n" <>
           "    pass: [\"*/*\"],\n"
       )
       |> LagrangeGen.create_once("config/runtime.exs", "import Config\n")
       |> LagrangeGen.append("config/runtime.exs", "STRIPE_SECRET_KEY", """
 
       if config_env() != :test do
-        config :lagrange_payments,
+        config :payment_providers,
           secret_key: System.get_env("STRIPE_SECRET_KEY"),
           webhook_secret: System.get_env("STRIPE_WEBHOOK_SECRET")
       end
@@ -182,7 +182,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       |> LagrangeGen.append("config/runtime.exs", "YOOKASSA_SHOP_ID", """
 
       if config_env() != :test do
-        config :lagrange_payments,
+        config :payment_providers,
           yookassa: [
             shop_id: System.get_env("YOOKASSA_SHOP_ID"),
             secret_key: System.get_env("YOOKASSA_SECRET_KEY"),
@@ -193,7 +193,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       |> LagrangeGen.append("config/runtime.exs", "AMERIABANK_CLIENT_ID", """
 
       if config_env() != :test do
-        config :lagrange_payments,
+        config :payment_providers,
           ameriabank: [
             client_id: System.get_env("AMERIABANK_CLIENT_ID"),
             username: System.get_env("AMERIABANK_USERNAME"),
@@ -208,7 +208,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       |> LagrangeGen.append("config/runtime.exs", "TOCHKA_JWT", """
 
       if config_env() != :test do
-        config :lagrange_payments,
+        config :payment_providers,
           tochka: [
             jwt: System.get_env("TOCHKA_JWT"),
             customer_code: System.get_env("TOCHKA_CUSTOMER_CODE"),
@@ -220,15 +220,15 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       |> LagrangeGen.append("config/runtime.exs", "PAYMENT_PROVIDERS", """
 
       if config_env() != :test do
-        config :lagrange_payments,
+        config :payment_providers,
           providers: System.get_env("PAYMENT_PROVIDERS"),
           fake: config_env() == :dev or System.get_env("PAYMENTS_FAKE") == "true"
       end
       """)
-      |> LagrangeGen.append("config/test.exs", "LagrangePayments.Fake", """
+      |> LagrangeGen.append("config/test.exs", "PaymentProviders.Fake", """
 
-      config :lagrange_payments,
-        req_options: [plug: LagrangePayments.Fake],
+      config :payment_providers,
+        req_options: [plug: PaymentProviders.Fake],
         webhook_secret: "whsec_test_application"
       """)
       |> LagrangeGen.append("config/test.exs", "Payments.Sweep", """
@@ -276,7 +276,7 @@ if Code.ensure_loaded?(Igniter) and Code.ensure_loaded?(LagrangeGen) do
       |> Igniter.add_notice(
         "#{inspect(n.payments)} predates payment providers: its orders now record " <>
           "their provider, and its checkout stays on Stripe until it is rebuilt on " <>
-          "LagrangePayments.Notification."
+          "PaymentProviders.Notification."
       )
     end
 

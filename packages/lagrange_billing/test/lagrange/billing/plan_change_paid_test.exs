@@ -39,7 +39,7 @@ defmodule Lagrange.Billing.PlanChangePaidTest do
   ]
 
   setup do
-    with_config(:lagrange_billing, [{Billing.Payments, provider: LagrangePayments.Providers.Fake}])
+    with_config(:lagrange_billing, [{Billing.Payments, provider: PaymentProviders.Providers.Fake}])
 
     %{
       tenant: Generators.Tenancy.active_tenant(),

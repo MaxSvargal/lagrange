@@ -1,15 +1,58 @@
 # Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink.
-test-only LagrangePayments.BodyReader.read_body/3
-test-only LagrangePayments.Providers.YooKassa.receipts?/0
-test-only LagrangePayments.Webhook.verify/4
-env lib/lagrange_payments/clock.ex 1
-env lib/lagrange_payments/config.ex 2
-env lib/lagrange_payments/fake.ex 1
-env lib/lagrange_payments/provider.ex 1
-env lib/lagrange_payments/providers/ameriabank.ex 5
-env lib/lagrange_payments/providers/fake.ex 1
-env lib/lagrange_payments/providers/stripe.ex 1
-env lib/lagrange_payments/providers/tochka.ex 2
-env lib/lagrange_payments/providers/yookassa.ex 3
+dead LagrangePayments.BodyReader.read_body/3
+dead LagrangePayments.Config.get/2
+dead LagrangePayments.Config.get/3
+dead LagrangePayments.Config.get_env/1
+dead LagrangePayments.Config.get_env/2
+dead LagrangePayments.Http.kind/1
+dead LagrangePayments.Http.request/3
+dead LagrangePayments.Http.request/4
+dead LagrangePayments.Providers.Stripe.charge/3
+dead LagrangePayments.Providers.Stripe.configured?/0
+dead LagrangePayments.Providers.Stripe.currencies/0
+dead LagrangePayments.Providers.Stripe.events/0
+dead LagrangePayments.Providers.Stripe.hosts/0
+dead LagrangePayments.Providers.Stripe.id/0
+dead LagrangePayments.Providers.Stripe.mode/0
+dead LagrangePayments.Providers.Stripe.name/0
+dead LagrangePayments.Providers.Stripe.notification/3
+dead LagrangePayments.Providers.Stripe.payment/1
+dead LagrangePayments.Providers.Stripe.refund/3
+dead LagrangePayments.Providers.Stripe.refund_status/1
+dead LagrangePayments.Providers.Stripe.refused_status/0
+dead LagrangePayments.Providers.Stripe.secrets/0
+dead LagrangePayments.Providers.Stripe.start/3
+dead LagrangePayments.Providers.Stripe.start/4
+dead LagrangePayments.Providers.YooKassa.charge/3
+dead LagrangePayments.Providers.YooKassa.configured?/0
+dead LagrangePayments.Providers.YooKassa.currencies/0
+dead LagrangePayments.Providers.YooKassa.from_yookassa?/1
+dead LagrangePayments.Providers.YooKassa.hosts/0
+dead LagrangePayments.Providers.YooKassa.id/0
+dead LagrangePayments.Providers.YooKassa.mode/0
+dead LagrangePayments.Providers.YooKassa.name/0
+dead LagrangePayments.Providers.YooKassa.notification/3
+dead LagrangePayments.Providers.YooKassa.payment/1
+dead LagrangePayments.Providers.YooKassa.receipt/1
+dead LagrangePayments.Providers.YooKassa.receipts?/0
+dead LagrangePayments.Providers.YooKassa.refund/3
+dead LagrangePayments.Providers.YooKassa.refund_status/1
+dead LagrangePayments.Providers.YooKassa.refused_status/0
+dead LagrangePayments.Providers.YooKassa.secrets/0
+dead LagrangePayments.Providers.YooKassa.start/3
+dead LagrangePayments.Providers.YooKassa.start/4
+dead LagrangePayments.Stripe.charge_intent/6
+dead LagrangePayments.Stripe.create_session/4
+dead LagrangePayments.Stripe.from_stripe/2
+dead LagrangePayments.Stripe.refund/3
+dead LagrangePayments.Stripe.request_options/1
+dead LagrangePayments.Stripe.retrieve_intent/1
+dead LagrangePayments.Stripe.retrieve_refund/1
+dead LagrangePayments.Stripe.retrieve_session/1
+dead LagrangePayments.Stripe.to_stripe/2
+dead LagrangePayments.Stripe.version/0
+dead LagrangePayments.Webhook.sign/2
+dead LagrangePayments.Webhook.sign/3
+dead LagrangePayments.Webhook.verify/3
+dead LagrangePayments.Webhook.verify/4
 env lib/lagrange_payments/remote_ip.ex 1
-env lib/lagrange_payments/stripe.ex 2

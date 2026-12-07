@@ -7,7 +7,7 @@ defmodule Lagrange.Billing.CheckoutTest.Stub do
 
   defmacro __using__(opts) do
     quote do
-      @behaviour LagrangePayments.Provider
+      @behaviour PaymentProviders.Provider
 
       @impl true
       def id, do: unquote(opts[:id])

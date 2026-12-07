@@ -2,7 +2,7 @@ defmodule MyApp.Billing.Subscriptions do
   @moduledoc """
   Each subscriber's subscription and every change to it. A period is charged
   once: its charge row is unique per period and its provider key per
-  attempt (`LagrangePayments.Renewal`). A charge is paid only when its
+  attempt (`PaymentProviders.Renewal`). A charge is paid only when its
   provider, asked, says so for its amount. Nothing here removes a
   subscriber's records.
   """
@@ -10,7 +10,8 @@ defmodule MyApp.Billing.Subscriptions do
   require Ash.Query
   require Logger
 
-  alias LagrangePayments.{Clock, Notification, Period, Proration, Provider, Renewal}
+  alias PaymentProviders.{Notification, Period, Proration, Provider, Renewal}
+  alias PaymentProviders.Providers.Fake, as: Clock
   alias MyApp.Billing.{Charge, Notice, PaymentMethod, Plans, Subscription}
 
   @renewable [:trialing, :active, :past_due]
@@ -764,7 +765,7 @@ defmodule MyApp.Billing.Subscriptions do
     end
   end
 
-  @doc "Subscription charges, as `LagrangePayments.Notification` reads and pays them."
+  @doc "Subscription charges, as `PaymentProviders.Notification` reads and pays them."
   def orders do
     %{
       find: fn provider, ref ->

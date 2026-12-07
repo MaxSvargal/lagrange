@@ -8,7 +8,7 @@ Plans, subscriptions, credit packs and the payment provider boundary, as a
   its boot checks and the provider's notification route at
   `/billing/webhooks/:source`, which `lagrange_routes/1` mounts. Configure it under `config :lagrange_billing`, not
   `config :lagrange_platform`.
-- The provider is the product's `LagrangePayments.Provider` module, named in
+- The provider is the product's `PaymentProviders.Provider` module, named in
   `config :lagrange_billing, Lagrange.Billing.Payments, provider:`. With no
   credentials billing is off: treat `{:error, :billing_disabled}` as a normal
   answer.

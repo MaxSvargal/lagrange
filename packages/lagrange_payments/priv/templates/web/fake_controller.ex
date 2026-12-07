@@ -3,8 +3,8 @@ defmodule MyAppWeb.FakePaymentController do
 
   use MyAppWeb, :controller
 
-  alias LagrangePayments.Notification
-  alias LagrangePayments.Providers.Fake
+  alias PaymentProviders.Notification
+  alias PaymentProviders.Providers.Fake
 
   def show(conn, %{"ref" => ref}) do
     case Fake.get(ref) do
