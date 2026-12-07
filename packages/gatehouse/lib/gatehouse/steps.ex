@@ -373,7 +373,7 @@ defmodule Gatehouse.Steps do
       guards: :security,
       fix:
         {:edit,
-         "nothing under the path above: undo the change, and ask a person to make it if it is needed"}
+         "nothing under the path above: undo the change. An approved change's contract changes only by `mix gatehouse.openspec.approve CHANGE --commit`, which an agent runs only on the person's explicit word in the conversation; anything else, ask a person"}
     }
   end
 

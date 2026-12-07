@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-9128/S1
+    test: test/gatehouse/readonly_approval_commit_test.exs
+    app: gatehouse
+  - id: verification/FR-9128/S2
+    test: test/gatehouse/readonly_approval_commit_test.exs
+    app: gatehouse
+  - id: verification/FR-9128/S3
+    test: test/gatehouse/readonly_approval_commit_test.exs
+    app: gatehouse
+  - id: verification/FR-9128/S4
+    test: test/gatehouse/readonly_approval_commit_test.exs
+    app: gatehouse

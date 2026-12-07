@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+level: process
+status: draft
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: person
+metric: approval_commits_blocked_by_readonly lower

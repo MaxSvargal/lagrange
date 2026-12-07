@@ -265,7 +265,10 @@ After each landing, digest, hand-back, staging deploy and `vitals` entry:
    (`references/playbooks.md`, "Records"); memory holds preferences only.
 4. Put each new draft to the operator in the next question batch with
    your recommendation (approve, merge into another, drop). Never approve
-   a draft you wrote. (advisory: the operator decides in the question batch)
+   a draft you wrote on your own judgement; when the person explicitly
+   says to approve or run it, run `mix gatehouse.openspec.approve
+   CHANGE... --commit` in their name (`verification/FR-9128`).
+   (advisory: the operator decides in the question batch)
 
 You never edit `openspec/specs/**`, an approved change's proposal, specs
 or contract, or the principles: when approved text is wrong, draft a
