@@ -1,33 +1,33 @@
 ## 0. Order
 
 - [ ] 0.1 Wait for `slim-lagrange-payments-onto-the-open-provider-package` and Axonn's `share-the-payment-clients-as-an-open-library`: `order_core` depends on `payment_providers`. {tokens: 2000}
-  Done: `order_core` takes `payment_providers` as `{:payment_providers, path: "../payment_providers"}`, both in `packages/`; the slim is committed on `lane/payments` (`0b8d76fd`). Not ticked: the slim has not landed on main.
+  Done: `order_core` takes `payment_providers` as `{:payment_providers, path: "../payment_providers"}`, both in `packages/`; the slim is committed on `lane/payments` (`0b8d76fd`). Not ticked until the slim lands on main. In-tree run 2026-12-07: `cd packages/order_core && MIX_DEPS_PATH="$PWD/../../deps" mix test` 24 passed (1 property), 3 PostgreSQL tests excluded.
 
 ## 1. The package
 
-- [ ] 1.1 Create the `order_core` repository (MIT, docs, changelog) with `Money` from `payment_providers`. Write `billing/FR-1961/S1` and `S2` first in `test/order_core/price_test.exs` (S2 as a property), then add `OrderCore.Line`, `OrderCore.Price.total/2` (design D3). {tokens: 50000}
+- [x] 1.1 Create the `order_core` repository (MIT, docs, changelog) with `Money` from `payment_providers`. Write `billing/FR-1961/S1` and `S2` first in `test/order_core/price_test.exs` (S2 as a property), then add `OrderCore.Line`, `OrderCore.Price.total/2` (design D3). {tokens: 50000}
   Fault-injection: packages/order_core/lib/order_core/price.ex -- the percentage rounded per line instead of once
   Caught-by: packages/order_core/test/order_core/price_test.exs -- "billing/FR-1961/S2: totals add up"
   Done: `packages/order_core` (MIT, README, CHANGELOG, its history kept by a subtree merge) at `35003ce`; `price_test` FR-1961 S1 and S2 (property) red first, then green.
-- [ ] 1.2 Write `billing/FR-1962/S1` to `S4` first in `test/order_core/holds_test.exs`, then add the `Source` behaviour, `Stock`, `Hold`, `Seat`, `Unlimited`, `OrderCore.SourceCase`, `OrderCore.State.next/2` (design D1, D2) and the Ecto store. {tokens: 80000}
+- [x] 1.2 Write `billing/FR-1962/S1` to `S4` first in `test/order_core/holds_test.exs`, then add the `Source` behaviour, `Stock`, `Hold`, `Seat`, `Unlimited`, `OrderCore.SourceCase`, `OrderCore.State.next/2` (design D1, D2) and the Ecto store. {tokens: 80000}
   Fault-injection: packages/order_core/lib/order_core/sources/stock.ex -- the count read before the lock is taken
   Caught-by: packages/order_core/test/order_core/holds_test.exs -- "billing/FR-1962/S1: the last item is sold once"
   Fault-injection: packages/order_core/lib/order_core/state.ex -- a paid fetch for a released order moves it to paid
   Caught-by: packages/order_core/test/order_core/holds_test.exs -- "billing/FR-1962/S3: a late payment is refunded"
   Done: `51c8009`: sources `Stock`, `Hold`, `Seat`, `Unlimited`, `SourceCase`, `State.next/2`, memory and Ecto stores; `holds_test` FR-1962 S1-S4 green, the Ecto store's tests green on PostgreSQL (`ORDER_CORE_DATABASE_URL`).
-- [ ] 1.3 Write `billing/FR-1963/S1` and `S2` first in `test/order_core/promo_test.exs`, then add `OrderCore.Promo` with held and counted uses. {tokens: 40000}
+- [x] 1.3 Write `billing/FR-1963/S1` and `S2` first in `test/order_core/promo_test.exs`, then add `OrderCore.Promo` with held and counted uses. {tokens: 40000}
   Fault-injection: packages/order_core/lib/order_core/promo.ex -- the use counted at placement and never released
   Caught-by: packages/order_core/test/order_core/promo_test.exs -- "billing/FR-1963/S1: the last use is spent once"
   Done: `d7bfe94`: `OrderCore.Promo`, a use held at placement, counted at payment, released on release; a refused code leaves the order at full price with `{:promo, code, reason}` in `notes`; per-buyer by the `:buyer` option. `promo_test` FR-1963 S1/S2 green.
-- [ ] 1.4 Write `billing/FR-1964/S1` and `S2` first in `test/order_core/payment_modes_test.exs`, then add deposits and payment on receipt. {tokens: 30000}
+- [x] 1.4 Write `billing/FR-1964/S1` and `S2` first in `test/order_core/payment_modes_test.exs`, then add deposits and payment on receipt. {tokens: 30000}
   Fault-injection: packages/order_core/lib/order_core/price.ex -- a deposit allowed above the total
   Caught-by: packages/order_core/test/order_core/payment_modes_test.exs -- "billing/FR-1964/S1: a booking takes a deposit"
   Done: `b4b7f29`: `pay: :full | {:deposit, spec} | :on_receipt`; a fixed deposit above the total is capped at the total, not refused. `payment_modes_test` FR-1964 S1/S2 green. The deposit rule lives in `price.ex`, so the fault went there.
-- [ ] 1.5 Write `billing/FR-1965/S1` and `S2` first in `test/order_core/download_test.exs`, then add the `Fulfilment` behaviour and signed download links (design D4). {tokens: 30000}
+- [x] 1.5 Write `billing/FR-1965/S1` and `S2` first in `test/order_core/download_test.exs`, then add the `Fulfilment` behaviour and signed download links (design D4). {tokens: 30000}
   Fault-injection: packages/order_core/lib/order_core/fulfilment/download.ex -- the use count not checked
   Caught-by: packages/order_core/test/order_core/download_test.exs -- "billing/FR-1965/S1: the sixth download is refused"
   Done: `d787ef3`: `OrderCore.Fulfilment` (kinds `pickup`, `delivery`, `download`, `booking`, `access`, `none`), `Fulfilment.Download` signed with `Plug.Crypto` (7 days, 5 uses, `:days`/`:uses` in the line's opts), `renew/3`, `OrderCore.refund/2`. `download_test` FR-1965 S1/S2 red first, then green.
-- [ ] 1.6 Write `billing/FR-1966/S1` and `S2` first in `test/order_core/recurring_test.exs`, then add plan lines and access over `Renewal` and `Period` (design D5). {tokens: 60000}
+- [x] 1.6 Write `billing/FR-1966/S1` and `S2` first in `test/order_core/recurring_test.exs`, then add plan lines and access over `Renewal` and `Period` (design D5). {tokens: 60000}
   Fault-injection: packages/order_core/lib/order_core/recurring.ex -- a cancel ends access at once
   Caught-by: packages/order_core/test/order_core/recurring_test.exs -- "billing/FR-1966/S2: cancelling keeps the paid period"
   Done: `3d95d4b`: `OrderCore.Recurring` (`subscribe/5`, `renew_due/3`, `access/3`, `cancel/3`) over `PaymentProviders.Renewal.step/3` and `Period.shift/3`; 3-day grace with retries on days 1 and 3 is the core's own, apart from `Renewal.retry_at/3`. `recurring_test` FR-1966 S1/S2 red first, then green; the full suite passes (27 with PostgreSQL). Offering only `recurring?` providers stays with `platform/FR-363` (2.1).
