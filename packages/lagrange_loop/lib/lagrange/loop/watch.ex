@@ -109,8 +109,12 @@ defmodule Lagrange.Loop.Watch do
   defp watch_tick(root, opts) do
     clock = opts[:tick_clock] || fn -> System.monotonic_time(:millisecond) end
     from = clock.()
+    sampler = Lagrange.Loop.TickSampler.start(self())
     decision = read_base(Path.expand(root), opts, clock, from)
-    Map.put(decision, :times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+
+    decision
+    |> Map.put(:times, [{:tick, clock.() - from} | Map.get(decision, :times, [])])
+    |> Map.put(:hot, Lagrange.Loop.TickSampler.stop(sampler))
   end
 
   defp timed(clock, fun) do
@@ -133,7 +137,7 @@ defmodule Lagrange.Loop.Watch do
       train(root, config, opts)
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
-      _ = Lagrange.Loop.AfterLanding.run(root, config, commit)
+      _ = Lagrange.Loop.AfterLanding.start(root, config, commit)
       _ = Lagrange.Loop.EffectCheck.tick(root, config, effect_opts(opts))
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
@@ -183,7 +187,8 @@ defmodule Lagrange.Loop.Watch do
   defp ticked(root, opts, at) do
     %{base: base, config: config, commit: commit, view: view, settings: settings} = at
     %{clock: clock, times: times} = at
-    {rows, stacked} = stacked(root, read(view, settings))
+    roadmap = Roadmap.build(view, settings)
+    {rows, stacked} = stacked(root, read(view, settings, roadmap))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
     Crashes.settle(root)
@@ -268,10 +273,15 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, ended, stalled} = stalled(root, heads, {ran, resume, ended})
 
     failures =
-      Failures.held(root, {base, commit}, for(r <- rows, r.status == "approved", do: r.id), %{
-        now: crash.now,
-        health: config[:health]
-      })
+      Failures.held(
+        root,
+        {base, commit},
+        for(r <- rows, r.status in ["approved", "in-progress"], do: r.id),
+        %{
+          now: crash.now,
+          health: config[:health]
+        }
+      )
 
     dependants = Map.new(rows, fn row -> {row.id, for(r <- rows, row.id in r.open, do: r.id)} end)
     failures = Failures.alert(root, config, failures, dependants)
@@ -465,7 +475,7 @@ defmodule Lagrange.Loop.Watch do
 
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
-    Lagrange.Loop.Health.chains(root, view, settings, config)
+    Lagrange.Loop.Health.chains(root, view, settings, config, roadmap)
 
     Lagrange.Loop.Runway.tick(root, rows, config, %{
       lanes: limit,
@@ -1319,7 +1329,8 @@ defmodule Lagrange.Loop.Watch do
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
       changed(before, length(waiting)) <>
       slot_waits(decision[:slot_waiting]) <>
-      staging(decision[:staging]) <> times(decision[:times]) <> Enum.join(waiting) <> left
+      staging(decision[:staging]) <>
+      times(decision[:times]) <> hot(decision[:hot]) <> Enum.join(waiting) <> left
   end
 
   defp changed(nil, _count), do: ""
@@ -1329,6 +1340,12 @@ defmodule Lagrange.Loop.Watch do
 
   defp times(times),
     do: ", " <> Enum.map_join(times, " ", fn {phase, ms} -> "#{phase}=#{ms}ms" end)
+
+  defp hot(nil), do: ""
+  defp hot([]), do: ""
+
+  defp hot(frames),
+    do: ", hot " <> Enum.map_join(frames, " ", fn {frame, share} -> "#{frame}=#{share}%" end)
 
   defp slot_waits(nil), do: ""
   defp slot_waits([]), do: ""
@@ -1347,11 +1364,12 @@ defmodule Lagrange.Loop.Watch do
   defp staging({:failed, %{step: step}}), do: ", staging failed at #{step} and is held"
 
   @doc "The changes on the base under `view`, as rows of the start rule."
-  @spec read(Path.t(), keyword()) :: [row()]
-  def read(view, settings) do
-    roadmap = Roadmap.build(view, settings)
+  @spec read(Path.t(), keyword(), map() | nil) :: [row()]
+  def read(view, settings, roadmap \\ nil) do
+    roadmap = roadmap || Roadmap.build(view, settings)
     tree = Tree.load(view, settings)
     by_id = Map.new(tree.changes, &{&1.id, &1})
+    claims = Locks.claims(view, for(row <- roadmap.changes, by_id[row.id], do: row.id))
     dangling = Enum.group_by(roadmap.dangling, &elem(&1, 0), &elem(&1, 1))
 
     for row <- roadmap.changes, change = by_id[row.id] do
@@ -1371,7 +1389,7 @@ defmodule Lagrange.Loop.Watch do
         stream: Metadata.text(change.metadata, "stream"),
         lane_kind: Metadata.text(change.metadata, "lane_kind"),
         locks: Locks.of(keys, row.exclusive),
-        claim: Locks.claim(view, row.id),
+        claim: claims[row.id],
         apps: apps(keys),
         tasks: Enum.count(all, &Tasks.runnable?/1),
         ticked: Enum.any?(all, &(&1.box == :ticked)),

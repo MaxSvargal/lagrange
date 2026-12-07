@@ -416,12 +416,19 @@ defmodule Gatehouse.SourceRules do
 
     Gatehouse.SourceCache.objects(root, objects)
 
+    prefixes = for glob <- List.wrap(globs), do: literal_prefix(glob)
+
     files
-    |> Enum.filter(&Regex.match?(regex, &1))
+    |> Enum.filter(&(String.starts_with?(&1, prefixes) and Regex.match?(regex, &1)))
     |> Enum.reject(&(!opts[:excluded] && excluded?(&1)))
     |> Enum.uniq()
     |> Enum.sort()
   end
+
+  defp literal_prefix(glob) when is_binary(glob),
+    do: glob |> String.split(["*", "?", "{"], parts: 2) |> hd()
+
+  defp literal_prefix(_regex), do: ""
 
   @doc """
   `matcher`'s lines in the file at `rel`, cached by its blob, the rule set's

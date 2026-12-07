@@ -1,3 +1,10 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: `testing/FR-1471` - the failed tests of a partition rerun in one boot`
+- TO: `### Requirement: `testing/FR-1471` - the failed tests of a partition rerun in at most three boots`
+- FROM: `### Requirement: `testing/FR-1472` - the rerun partitions run in parallel`
+- TO: `### Requirement: `testing/FR-1472` - the rerun partitions run in parallel when every failure is rerun`
+
 ## MODIFIED Requirements
 
 ### Requirement: `testing/FR-1471` - the failed tests of a partition rerun in at most three boots

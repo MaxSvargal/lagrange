@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2071/S1
+    test: test/lagrange/loop/land_handoff_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2071/S2
+    test: test/gatehouse/open_spec/land_lane_build_test.exs
+    app: gatehouse_openspec

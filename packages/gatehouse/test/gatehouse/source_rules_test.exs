@@ -138,6 +138,18 @@ defmodule Gatehouse.SourceRulesTest do
                ~w(lib/keep.ex lib/link.ex lib/new.ex lib/to_link.ex)
     end
 
+    @tag subject: "Gatehouse.SourceRules.listed/2/literal-base"
+    test "listed/2 keeps every match of globs with a literal base, braces and a regex" do
+      dir = outside_tmp("listed-base")
+      for rel <- ~w(a/x.ex ab/x.ex b/a/x.ex c/y.md), do: put(dir, rel, "")
+      {_, 0} = System.cmd("git", ~w(init -b main -q), cd: dir)
+
+      assert SourceRules.listed(dir, "a/**/*.ex") == ~w(a/x.ex)
+      assert SourceRules.listed(dir, "a*/x.ex") == ~w(a/x.ex ab/x.ex)
+      assert SourceRules.listed(dir, ["{a,b}/**/x.ex", "c/*.md"]) == ~w(a/x.ex b/a/x.ex c/y.md)
+      assert SourceRules.listed(dir, [~r{b/.*}, "c/y.md"]) == ~w(b/a/x.ex c/y.md)
+    end
+
     @tag subject: "Gatehouse.SourceRules.listed/2/outside-a-checkout"
     test "listed/2 outside a checkout walks the tree with the same exclusions, not following a link" do
       dir = outside_tmp("listed")

@@ -1,8 +1,8 @@
 defmodule Lagrange.Loop.Failures do
   @moduledoc """
   The retry or the question of a failed change (`coding-loop/FR-665`,
-  `coding-loop/FR-570`, `coding-loop/FR-571`). For each approved change
-  whose newest code loop, refused, orphaned and slot-timed-out loops aside,
+  `coding-loop/FR-570`, `coding-loop/FR-571`). For each approved or
+  in-progress change (`coding-loop/FR-2143`) whose newest code loop, refused, orphaned and slot-timed-out loops aside,
   ended `failed` outside a platform crash (`coding-loop/FR-325` restarts
   those), `held/4` reads a head: the failed loop, its class from its events
   (`transient` or `merits`), the failed loops of that class in a row, and
@@ -128,8 +128,9 @@ defmodule Lagrange.Loop.Failures do
   @doc """
   The class of a failed loop from its `events` (`coding-loop/FR-570`):
   `transient` on an OOM kill or a signal, a harness fault or turn timeout,
-  a platform crash, a gate or a worktree placement that ended on the
-  environment, on load or with exit 75, or a host cause; `merits` otherwise.
+  a platform crash, a slot that failed to prepare, a gate or a worktree
+  placement that ended on the environment, on load or with exit 75, or a
+  host cause; `merits` otherwise.
   """
   @spec class([struct()]) :: String.t()
   def class(events) do
@@ -138,6 +139,7 @@ defmodule Lagrange.Loop.Failures do
 
   defp transient?(%{kind: "harness_fault"}), do: true
   defp transient?(%{kind: "crashed"} = event), do: Crashes.platform?(event)
+  defp transient?(%{kind: "prepared", data: %{"status" => "failed"}}), do: true
 
   defp transient?(%{data: data}) when is_map(data) do
     data["result"] in ["oom-kill", "signal"] or

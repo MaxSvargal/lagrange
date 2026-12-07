@@ -253,7 +253,8 @@ if [ "${1:-}" = "--refresh" ]; then
   git checkout -q -f --detach "$sha"
   clean_clone
   merge_main "$stem" "$branch" "$sha" "$gate" || exit 1
-  mix deps.get
+  # A second pass fetches what a git dependency the first one moved newly names.
+  mix deps.get && mix deps.get
   # The assets steps of the row (deployment/FR-360/S2, deployment/FR-358): npm ci when the lock file changed since the
   # last good run, then the browser the installed Playwright pins; a failed step is named in the log and the gate runs on.
   prepare_assets

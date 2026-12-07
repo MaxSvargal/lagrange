@@ -595,9 +595,10 @@ defmodule Lagrange.Loop.Status do
   `verification/FR-1295`): the waiting share, the longest chain with its
   ends, and the changes with every task ticked that are not archived.
   """
-  @spec chains(Path.t(), keyword() | nil) :: map()
-  def chains(root, settings \\ nil) do
-    f = Chains.figures(Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root)), :met)
+  @spec chains(Path.t(), keyword() | nil, map() | nil) :: map()
+  def chains(root, settings \\ nil, roadmap \\ nil) do
+    roadmap = roadmap || Roadmap.build(root, settings || Gatehouse.OpenSpec.settings(root))
+    f = Chains.figures(roadmap, :met)
     ceilings = Chains.ceilings(root)
     chain = f.longest_chain
 

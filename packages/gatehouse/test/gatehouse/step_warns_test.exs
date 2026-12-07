@@ -98,6 +98,7 @@ defmodule Gatehouse.StepWarnsTest do
     end
 
     assert Gatehouse.Steps.step(:"deps.audit").warns == :report
+    assert Gatehouse.Steps.step(:complexity).warns == :report
     assert Table.warns(%{prepush: [step]}) == ""
   end
 

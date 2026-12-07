@@ -100,18 +100,29 @@ defmodule Lagrange.Loop.Locks do
   that append to it merge without a conflict (`coding-loop/FR-2050`).
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
-  def claim(root, change) do
-    tasks = Lagrange.Loop.Tasks.open(root, change)
+  def claim(root, change), do: root |> claims([change]) |> Map.fetch!(change)
 
-    named =
-      for task <- tasks,
-          path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
-          uniq: true,
-          do: String.trim_trailing(path, "/")
+  @doc "`claim/2` of each of `changes`, with one `git check-attr` call for all of them."
+  @spec claims(Path.t(), [String.t()]) :: %{String.t() => [lock()]}
+  def claims(root, changes) do
+    named = Map.new(changes, &{&1, named(root, &1)})
+    unioned = named |> Map.values() |> Enum.concat() |> Enum.uniq() |> then(&union(root, &1))
+    unioned = MapSet.new(unioned)
+    settings = Gatehouse.OpenSpec.settings(root)
 
-    paths = for path <- named -- union(root, named), do: "path:" <> path
+    Map.new(named, fn {change, paths} ->
+      paths = for path <- paths, path not in unioned, do: "path:" <> path
 
-    Enum.uniq(paths ++ requirements(root, change) ++ contract_locks(root, change))
+      {change,
+       Enum.uniq(paths ++ requirements(root, change) ++ contract_locks(root, change, settings))}
+    end)
+  end
+
+  defp named(root, change) do
+    for task <- Lagrange.Loop.Tasks.open(root, change),
+        path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
+        uniq: true,
+        do: String.trim_trailing(path, "/")
   end
 
   # The regular files among `paths` whose `merge` attribute is `union`, read
@@ -134,8 +145,7 @@ defmodule Lagrange.Loop.Locks do
     end
   end
 
-  defp contract_locks(root, change) do
-    settings = Gatehouse.OpenSpec.settings(root)
+  defp contract_locks(root, change, settings) do
     dir = Path.join(["openspec", "changes", change])
     exclusive = Gatehouse.OpenSpec.Metadata.text(metadata(Path.join(root, dir)), "exclusive")
     of(contract_keys(root, dir, settings), exclusive == "true")
