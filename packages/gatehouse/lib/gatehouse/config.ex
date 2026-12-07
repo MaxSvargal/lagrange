@@ -146,6 +146,8 @@ defmodule Gatehouse.Config do
      "How long an overloaded seat is waited for."},
     {"GATEHOUSE_PASS_STORE", :path, nil,
      "The directory a relative pass store lives under; else the git dir."},
+    {"GATEHOUSE_PERSON_TASK", :flag, nil,
+     "1 marks a person task's own commit, whose Approved-By trailer commit-msg keeps."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
     {"GATEHOUSE_PREPUSH_BY", :text, nil,
      "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
