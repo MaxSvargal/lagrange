@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Settle do
 
   alias Lagrange.Loop.{Blocked, Causes, Decide, Git, Inbox}
   alias Gatehouse.OpenSpec.Tasks, as: TaskLine
-  alias Lagrange.Loop.Store.{Event, Item}
+  alias Lagrange.Loop.Store.{Event, Item, Loop}
 
   @by [by: :orchestrator, person: "runner", surface: "runner", session: nil]
   @derived ~r{(^|/)(mix\.lock|package-lock\.json)$|(^|/)priv/gettext/.*\.pot?$}
@@ -73,19 +73,36 @@ defmodule Lagrange.Loop.Settle do
 
     ctx = %{names: names, standing: standing, accepted: accepted}
 
+    judged = Enum.map(open, &{&1, own_base(root, &1, commit, ctx)})
+
     decisions =
-      for run <- open,
+      for {run, {at, run_ctx}} <- judged,
           is_binary(run.ask),
           old?(run, now),
           not String.starts_with?(run.ask, "withdrawn:"),
           Decide.addressee(root, run) == "orchestrator",
-          {class, action} = classify(root, commit, run, ctx),
+          {class, action} = classify(root, at, run, run_ctx),
           action != nil,
           decision = act(root, run, class, action),
           do: decision
 
-    close_stale(root, names, now)
+    close_stale(root, names ++ for({run, {at, _}} <- judged, at != commit, do: run.change), now)
     decisions
+  end
+
+  # A run whose change is open only on its loop's own base, such as an
+  # intake branch, is judged at that base rather than closed as gone.
+  defp own_base(root, run, commit, ctx) do
+    with false <- ctx.names == [] or run.change in ctx.names,
+         {:ok, %{base: base}} when is_binary(base) <- Ash.get(Loop, run.loop_id),
+         {:ok, sha} <- Git.run(root, ["rev-parse", "--verify", "--quiet", base <> "^{commit}"]),
+         sha = String.trim(sha),
+         names = names(root, sha),
+         true <- run.change in names do
+      {sha, %{ctx | names: names}}
+    else
+      _ -> {commit, ctx}
+    end
   end
 
   @doc """

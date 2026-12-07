@@ -481,30 +481,35 @@ defmodule Lagrange.Loop.Inbox do
   def withdraw(root, tree, opts \\ []) do
     {stale, runs} = superseded(root)
 
-    pick =
-      if runs == [],
-        do: [],
-        else:
-          opts
-          |> Keyword.take([:defined])
-          |> Keyword.put_new_lazy(:roadmap, fn ->
-            opts[:roadmap] || Gatehouse.OpenSpec.Roadmap.build(tree)
-          end)
+    held =
+      case runs |> Enum.map(& &1.change) |> Enum.uniq() do
+        [] ->
+          %{}
+
+        changes ->
+          pick =
+            opts
+            |> Keyword.take([:defined])
+            |> Keyword.put(:roadmap, opts[:roadmap] || Gatehouse.OpenSpec.Roadmap.build(tree))
+
+          Map.new(changes, &{&1, elem(Tasks.pick(tree, &1, pick), 1)})
+      end
 
     stale ++
       for run <- runs,
-          {task, reason} <- elem(Tasks.pick(tree, run.change, pick), 1),
+          {task, reason} <- held[run.change],
           task.id == run.task,
           do: withdrawn(root, run, reason)
   end
 
   # `coding-loop/FR-1946`: a waiting run whose change has a newer code loop than the
-  # run's own can no longer take an answer; it is withdrawn naming that loop.
+  # run's own can no longer take an answer; it is withdrawn naming that loop. A loop
+  # refused at start never ran, so it supersedes nothing.
   defp superseded(root) do
     newest =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(kind == "code")
+      |> Ash.Query.filter(kind == "code" and (is_nil(outcome) or outcome != :refused))
       |> Ash.read!()
       |> Enum.flat_map(fn l -> Enum.map(l.changes, &{&1, l}) end)
       |> Enum.reduce(%{}, fn {c, l}, acc ->

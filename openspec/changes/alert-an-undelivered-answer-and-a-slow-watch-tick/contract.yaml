@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2155/S1
+    test: test/lagrange/loop/health_pass_undelivered_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2155/S2
+    test: test/lagrange/loop/health_pass_undelivered_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2155/S3
+    test: test/lagrange/loop/health_pass_undelivered_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2156/S1
+    test: test/lagrange/loop/health_pass_slow_tick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2156/S2
+    test: test/lagrange/loop/health_pass_slow_tick_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2156/S3
+    test: test/lagrange/loop/health_pass_slow_tick_test.exs
+    app: lagrange_loop

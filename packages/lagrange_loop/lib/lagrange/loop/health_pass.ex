@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.HealthPass do
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
-  `main` (`coding-loop/FR-1968`) and the agent session share of each
+  `main` (`coding-loop/FR-1968`), a red main whose repair is late or failed twice
+  (`coding-loop/FR-2232`) and the agent session share of each
   workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
@@ -44,6 +45,7 @@ defmodule Lagrange.Loop.HealthPass do
     Idle,
     LandedDraft,
     MainRed,
+    MainRepair,
     Slo,
     Trainq,
     Units
@@ -230,6 +232,7 @@ defmodule Lagrange.Loop.HealthPass do
       Green.behind(opts[:mirrors] || [], now, limits) ++
       Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
       MainRed.findings(opts[:main]) ++
+      MainRepair.findings(now, opts[:config] || []) ++
       LandedDraft.findings(opts[:main]) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++
       heartbeat(opts[:heartbeat], now)

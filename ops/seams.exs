@@ -567,6 +567,8 @@
       "walks one archived change's directory"
   },
   "link" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`sandbox/FR-1564`)",
     "ops/test/platform/platform_laws_new_domain_test.exs" =>
       "links the other packages and the lock into a copy tree under its tmp_dir, and a copied build's `priv` to the sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1636`)",
     "ops/test/platform/platform_laws_billing_test.exs" =>
@@ -665,6 +667,8 @@
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
   "tmp_dir" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`sandbox/FR-1564`)",
     "packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs" =>
       "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
     "packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs" =>

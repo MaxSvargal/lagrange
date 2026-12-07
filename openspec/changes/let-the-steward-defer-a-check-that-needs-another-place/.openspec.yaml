@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+metric: check_only_asks_answered_by_hand_per_day lower
+level: process
+depends_on: [let-the-steward-answer-the-common-asks, tell-the-coder-what-is-not-a-blocker, address-machine-causes-to-the-steward]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+priority: 1

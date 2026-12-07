@@ -1,34 +1,29 @@
-- name: The profile files that attach /usr/bin/bwrap, with the package that owns each, or - for none
+- name: The enabled profile files that attach /usr/bin/bwrap, with the package that owns each, or - for none
   ansible.builtin.command:
-    argv:
+    argv: &lagrange_aa_list
       - sh
       - -c
-      - 'for f in $(grep -rlE "$1" "$2" | sort); do printf "%s|%s\n" "$f" "$(dpkg -S "$f" 2>/dev/null | head -n 1 | cut -d: -f1 | grep . || echo -)"; done; true'
+      - 'for f in $(grep -rlE "$1" "$2" | sort); do [ -e "$2/disable/${f##*/}" ] && continue; printf "%s|%s\n" "$f" "$(dpkg -S "$f" 2>/dev/null | head -n 1 | cut -d: -f1 | grep . || echo -)"; done; true'
       - sh
       - "{{ lagrange_aa_bwrap_attach }}"
       - "{{ lagrange_aa_dir }}"
-  vars:
+  vars: &lagrange_aa_list_vars
     lagrange_aa_bwrap_attach: '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?/usr/bin/bwrap([[:space:]]|\{|$)'
   register: lagrange_aa_bwrap_files
   changed_when: false
   check_mode: false
+
+- name: The platform's own profile files
+  ansible.builtin.set_fact:
+    lagrange_aa_own: >-
+      {{ ([lagrange_aa_bwrap_product | default(lagrange_product), lagrange_product] | unique)
+         | map('regex_replace', '^', lagrange_aa_dir ~ '/') | map('regex_replace', '$', '-bwrap') | list }}
 
 - name: The files other than the platform's, as [path, owning package or -]
   ansible.builtin.set_fact:
     lagrange_aa_foreign: >-
       {{ lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
          | rejectattr(0, 'in', lagrange_aa_own) | list }}
-    lagrange_aa_foreign_kept: >-
-      {{ (lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
-          | rejectattr(0, 'in', lagrange_aa_own)
-          | rejectattr(1, 'eq', '-') | list)
-         if lagrange_aa_remove_foreign | bool else
-         (lagrange_aa_bwrap_files.stdout_lines | map('split', '|')
-          | rejectattr(0, 'in', lagrange_aa_own) | list) }}
-  vars:
-    lagrange_aa_own: >-
-      {{ ([lagrange_aa_bwrap_product | default(lagrange_product), lagrange_product] | unique)
-         | map('regex_replace', '^', lagrange_aa_dir ~ '/') | map('regex_replace', '$', '-bwrap') | list }}
 
 - name: Unload a profile file no package owns that attaches bwrap, before its file goes
   ansible.builtin.command: apparmor_parser -R {{ item[0] | quote }}
@@ -52,20 +47,67 @@
   register: lagrange_aa_removed
   when: lagrange_aa_remove_foreign | bool
 
+- name: The directory of disabled profiles
+  ansible.builtin.file:
+    path: "{{ lagrange_aa_dir }}/disable"
+    state: directory
+    mode: "0755"
+  when:
+    - lagrange_aa_remove_foreign | bool
+    - lagrange_aa_foreign | rejectattr(1, 'eq', '-') | list | length > 0
+
+- name: Disable a profile file a package owns that attaches bwrap, as the package expects
+  ansible.builtin.file:
+    src: "{{ item[0] }}"
+    path: "{{ lagrange_aa_dir }}/disable/{{ item[0] | basename }}"
+    state: link
+  loop: "{{ lagrange_aa_foreign | rejectattr(1, 'eq', '-') | list }}"
+  loop_control:
+    label: "{{ item[0] }} ({{ item[1] }})"
+  register: lagrange_aa_disabled
+  when: lagrange_aa_remove_foreign | bool
+
+- name: Unload a disabled profile file
+  ansible.builtin.command: apparmor_parser -R {{ item.item[0] | quote }}
+  loop: "{{ lagrange_aa_disabled.results | default([]) | selectattr('changed') | list }}"
+  loop_control:
+    label: "{{ item.item[0] }}"
+  changed_when: true
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - lagrange_kernel_apply | default(true) | bool
+
+- name: The enabled profile files that attach /usr/bin/bwrap after the removals
+  ansible.builtin.command:
+    argv: *lagrange_aa_list
+  vars: *lagrange_aa_list_vars
+  register: lagrange_aa_bwrap_after
+  changed_when: false
+  check_mode: false
+  when:
+    - lagrange_aa_remove_foreign | bool
+    - not ansible_check_mode
+
 - name: Read-back, only the platform's file attaches bwrap
   ansible.builtin.assert:
-    that: lagrange_aa_foreign_kept | length == 0
+    that: lagrange_aa_left | length == 0
     fail_msg: >-
-      {{ lagrange_aa_foreign_kept | length }} other profile file(s) attach /usr/bin/bwrap:
-      {% for f in lagrange_aa_foreign_kept %}{{ f[0] }} ({{ ('owned by package ' ~ f[1]) if f[1] != '-' else 'no package owns it' }}){{ ', ' if not loop.last }}{% endfor %};
+      {{ lagrange_aa_left | length }} other profile file(s) attach /usr/bin/bwrap:
+      {% for f in lagrange_aa_left %}{{ f[0] }} ({{ ('owned by package ' ~ f[1]) if f[1] != '-' else 'no package owns it' }}){{ ', ' if not loop.last }}{% endfor %};
       two profiles on one binary leave neither attached, so bwrap cannot create a user namespace.
-      Keep {{ lagrange_aa_dir }}/{{ lagrange_aa_bwrap_product | default(lagrange_product) }}-bwrap and remove the others{{ '' if lagrange_aa_remove_foreign | bool else ' (this play does not remove a file it did not write)' }}
+      Keep {{ lagrange_aa_dir }}/{{ lagrange_aa_bwrap_product | default(lagrange_product) }}-bwrap and remove or disable the others{{ '' if lagrange_aa_remove_foreign | bool else ' (this play does not change a file it did not write)' }}
     quiet: true
+  vars:
+    lagrange_aa_left: >-
+      {{ (lagrange_aa_bwrap_after.stdout_lines | map('split', '|') | rejectattr(0, 'in', lagrange_aa_own) | list)
+         if lagrange_aa_bwrap_after.stdout_lines is defined else
+         ([] if lagrange_aa_remove_foreign | bool else lagrange_aa_foreign) }}
 
-- name: The platform's profile replaces the removed one in the kernel
+- name: The platform's profile replaces the removed or disabled one in the kernel
   ansible.builtin.command: apparmor_parser -r -W {{ (lagrange_aa_dir ~ '/' ~ lagrange_product ~ '-bwrap') | quote }}
   changed_when: true
   when:
-    - lagrange_aa_removed is changed
+    - lagrange_aa_removed is changed or lagrange_aa_disabled is changed
     - not ansible_check_mode
     - lagrange_kernel_apply | default(true) | bool

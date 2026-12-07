@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: disk_keeper_pass_seconds lower

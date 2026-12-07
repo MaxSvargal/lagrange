@@ -46,6 +46,8 @@ lagrange_backup_restic_env: "/etc/{{ lagrange_product }}/backup-restic.env"
 lagrange_backup_restic_lock_wait: 6h
 lagrange_backup_unlock: "/usr/local/sbin/{{ lagrange_product }}-restic-unlock"
 lagrange_backup_tenant_root: "{{ lagrange_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
+# A home gateway tags its snapshots with its host name (sandbox/FR-1562).
+lagrange_backup_files_tag: ""
 
 lagrange_backup_units:
   - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ lagrange_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}

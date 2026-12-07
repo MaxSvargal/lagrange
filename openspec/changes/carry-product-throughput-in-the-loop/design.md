@@ -84,6 +84,7 @@ The watch unit failed to start from 04:58 to 06:35 on `lock mismatch` for `lagra
 ### Related changes
 
 - `hold-only-the-tasks-a-dependency-touches`: added `Ready.held/2`, whose per-call roadmap build this change passes in. Required, already on main.
+- main's `26ec6261a` and `657ab5f09` (217's tick, 2088 s): one pick per change and one roadmap per withdraw. The merge keeps both, and `withdraw/3` reads the tick's roadmap when given (`coding-loop/FR-2233`).
 - `grade-staging-outside-the-watch-tick`: the staging hold seen all day. Independent.
 - `keep-every-startable-change-running-and-alert-every-silent-stop`: `coding-loop/FR-2105` names a blank ask. This change names a hold before falling back to it.
 

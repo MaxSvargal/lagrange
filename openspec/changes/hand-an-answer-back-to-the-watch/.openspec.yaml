@@ -5,3 +5,4 @@ status: approved
 depends_on: []
 stream: loop
 origin: agent
+priority: 1

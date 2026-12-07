@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+metric: minutes_from_a_decided_answer_to_its_alert_when_undelivered lower
+level: process
+depends_on: [alert-the-orchestrator-when-an-automaton-fails, hand-an-answer-back-to-the-watch]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+priority: 1

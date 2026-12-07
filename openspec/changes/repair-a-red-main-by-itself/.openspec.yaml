@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: agent
+metric: red_main_minutes_before_a_repair_starts lower

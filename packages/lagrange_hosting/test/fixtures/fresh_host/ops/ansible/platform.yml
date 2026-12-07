@@ -1,0 +1,5 @@
+- name: The platform host's firewall, which its own converge applies before the link
+  hosts: platform
+  gather_facts: true
+  roles:
+    - role: firewall
