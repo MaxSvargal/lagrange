@@ -121,11 +121,12 @@ defmodule Gatehouse.OpenSpec.Ready do
   @doc """
   The open tasks of `change` under `root` that an unmet dependency holds
   (`verification/FR-9123`), each with its holding dependencies and why
-  each is unmet.
+  each is unmet. `roadmap` is `Roadmap.build/1` of `root` when the caller
+  built it already.
   """
-  @spec held(Path.t(), String.t()) :: %{String.t() => [{String.t(), String.t()}]}
-  def held(root, change) do
-    case Enum.find(Roadmap.build(root).changes, &(&1.id == change)) do
+  @spec held(Path.t(), String.t(), map() | nil) :: %{String.t() => [{String.t(), String.t()}]}
+  def held(root, change, roadmap \\ nil) do
+    case Enum.find((roadmap || Roadmap.build(root)).changes, &(&1.id == change)) do
       nil ->
         %{}
 
