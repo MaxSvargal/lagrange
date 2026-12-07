@@ -410,8 +410,8 @@ defmodule Gatehouse.Base do
   The last person commit between where HEAD left `ref` and HEAD that touched
   `path`, as `{sha, person}`, or `nil` (`verification/FR-1302`). A person
   commit has one parent and the trailers `Approved-By: person`,
-  `Approval-Rule: by-name` and a non-empty `Person:`. Trailers are all the
-  proof there is: a commit records neither its actor nor a signature.
+  `Approval-Rule: by-name` and a non-empty `Person:` whose email authored it
+  and is in `persons:` at the base (`verification/FR-9138`).
   """
   @spec person_commit(Path.t(), String.t(), String.t()) :: {String.t(), String.t()} | nil
   def person_commit(root, ref, path) do
@@ -420,14 +420,16 @@ defmodule Gatehouse.Base do
            git(root, [
              "log",
              "--no-merges",
-             "--format=%H%x1f%P%x1f%(trailers:only,unfold)%x1e",
+             "--format=%H%x1f%P%x1f%ae%x1f%(trailers:only,unfold)%x1e",
              fork <> "..HEAD",
              "--",
              path
            ]) do
+      persons = Gatehouse.Ceilings.persons(root, ref)
+
       log
       |> String.split("\x1e", trim: true)
-      |> Enum.find_value(&person/1)
+      |> Enum.find_value(&person(&1, persons))
     else
       _ -> nil
     end
@@ -474,10 +476,11 @@ defmodule Gatehouse.Base do
 
   def person_trailers(_fields), do: nil
 
-  defp person(entry) do
-    with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
+  defp person(entry, persons) do
+    with [sha, parents, author, trailers] <- String.split(String.trim(entry), "\x1f", parts: 4),
          [_one] <- String.split(parents),
-         person when person != nil <- person_trailers(trailer_fields(trailers)) do
+         person when person != nil <- person_trailers(trailer_fields(trailers)),
+         true <- Gatehouse.Person.listed_author?(person, author, persons) do
       {sha, person}
     else
       _ -> nil
@@ -489,7 +492,9 @@ defmodule Gatehouse.Base do
   `Covers:` names `path`, as `{sha, person, words}`, or `nil`. An
   instruction commit has one parent and the trailers `Approved-By: person`,
   `Approval-Rule: instruction`, a non-empty `Person:`, `Instruction:` with
-  the person's words, and `Covers:` with comma-separated globs.
+  the person's words, and `Covers:` with comma-separated globs; the
+  `Person:` email authored it and is in `persons:` at the base
+  (`verification/FR-9138`).
   """
   @spec instruction(Path.t(), String.t(), String.t()) ::
           {String.t(), String.t(), String.t()} | nil
@@ -499,24 +504,27 @@ defmodule Gatehouse.Base do
            git(root, [
              "log",
              "--no-merges",
-             "--format=%H%x1f%P%x1f%(trailers:only,unfold)%x1e",
+             "--format=%H%x1f%P%x1f%ae%x1f%(trailers:only,unfold)%x1e",
              fork <> "..HEAD"
            ]) do
+      persons = Gatehouse.Ceilings.persons(root, ref)
+
       log
       |> String.split("\x1e", trim: true)
-      |> Enum.find_value(&instructed(&1, path))
+      |> Enum.find_value(&instructed(&1, path, persons))
     else
       _ -> nil
     end
   end
 
-  defp instructed(entry, path) do
-    with [sha, parents, trailers] <- String.split(String.trim(entry), "\x1f", parts: 3),
+  defp instructed(entry, path, persons) do
+    with [sha, parents, author, trailers] <- String.split(String.trim(entry), "\x1f", parts: 4),
          [_one] <- String.split(parents),
          fields = trailer_fields(trailers),
          "person" <- fields["approved-by"],
          "instruction" <- fields["approval-rule"],
          person when person not in [nil, ""] <- fields["person"],
+         true <- Gatehouse.Person.listed_author?(person, author, persons),
          words when words not in [nil, ""] <- fields["instruction"],
          globs = String.split(fields["covers"] || "", ",", trim: true) |> Enum.map(&String.trim/1),
          true <- Gatehouse.Glob.match?(globs, path) do

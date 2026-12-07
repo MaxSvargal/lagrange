@@ -43,7 +43,7 @@ defmodule Gatehouse.SourceRules.TestIntegrityInstructionTest do
 
   setup %{tmp_dir: dir} do
     repo!(dir, %{
-      ".gatehouse.exs" => "[]\n",
+      ".gatehouse.exs" => ~s([persons: ["ana@example.com"]]\n),
       "lib/shop.ex" => "defmodule Shop do\n  def total(xs), do: Enum.sum(xs)\nend\n",
       @test_file => @tests,
       @other_file => @cart
@@ -58,9 +58,9 @@ defmodule Gatehouse.SourceRules.TestIntegrityInstructionTest do
 
     git!(dir, [
       "-c",
-      "user.name=t",
+      "user.name=Ana",
       "-c",
-      "user.email=t@t",
+      "user.email=ana@example.com",
       "commit",
       "-q",
       "--allow-empty",

@@ -6,7 +6,10 @@
 
 ## 2. Author and persons
 
-- [ ] 2.1 Write `verification/FR-9138/S1` and `S2` first in `packages/gatehouse/test/gatehouse/person_commit_author_test.exs`. Then add `%ae` and one shared author-and-persons check to `Base.instruction/3`, `Base.person_commit/3` and `Ceilings.person?/2`. Verify that file, `readonly_approval_commit_test.exs` and the test_integrity tests pass. {tokens: 20000}
+- [x] 2.1 Write `verification/FR-9138/S1` and `S2` first in `packages/gatehouse/test/gatehouse/person_commit_author_test.exs`. Then add `%ae` and one shared author-and-persons check to `Base.instruction/3`, `Base.person_commit/3` and `Ceilings.person?/2`. Verify that file, `readonly_approval_commit_test.exs` and the test_integrity tests pass. {tokens: 20000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/person.ex -- listed_author?/3 stopped comparing the `Person:` email with the author
+  Caught-by: packages/gatehouse/test/gatehouse/person_commit_author_test.exs -- "verification/FR-9138/S1 trailers by another author do not count"
+  The test_integrity instruction and person fixtures now commit as the listed person `ana@example.com`, the author D2 requires.
 
 ## 3. One rule per person commit
 

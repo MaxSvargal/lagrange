@@ -27,6 +27,17 @@ defmodule Gatehouse.Person do
     end
   end
 
+  @doc """
+  Whether a `Person:` trailer's `person` is the commit's `author` email and
+  `persons` (lowercased emails, `persons:` at the base) lists it
+  (`verification/FR-9138`).
+  """
+  @spec listed_author?(String.t() | nil, String.t(), [String.t()]) :: boolean()
+  def listed_author?(person, author, persons) do
+    email = email(person || "")
+    email != nil and email == String.downcase(author) and email in persons
+  end
+
   defp config(root, key) do
     case System.cmd("git", ["config", key], cd: root, stderr_to_stdout: true) do
       {value, 0} -> String.trim(value)

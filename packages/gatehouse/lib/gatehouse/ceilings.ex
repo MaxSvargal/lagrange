@@ -231,10 +231,8 @@ defmodule Gatehouse.Ceilings do
   end
 
   defp person?(%{author: author, trailers: trailers}, persons) do
-    email = Person.email(trailer(trailers, "Person") || "")
-
-    trailer(trailers, "Approved-By") == "person" and email != nil and email == author and
-      email in persons
+    trailer(trailers, "Approved-By") == "person" and
+      Person.listed_author?(trailer(trailers, "Person"), author, persons)
   end
 
   defp trailer(trailers, key) do
