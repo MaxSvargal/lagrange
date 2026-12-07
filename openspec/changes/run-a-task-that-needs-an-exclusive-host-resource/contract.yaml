@@ -7,63 +7,63 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-2106/S1
+  - id: coding-loop/FR-2137/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_task_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2106/S2
+  - id: coding-loop/FR-2137/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_task_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2106/S3
+  - id: coding-loop/FR-2137/S3
     test: packages/lagrange_loop/test/lagrange/loop/resource_task_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S1
+  - id: coding-loop/FR-2138/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_lease_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S2
+  - id: coding-loop/FR-2138/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_lease_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S3
+  - id: coding-loop/FR-2138/S3
     test: packages/lagrange_loop/test/lagrange/loop/resource_lease_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S4
+  - id: coding-loop/FR-2138/S4
     test: packages/lagrange_loop/test/lagrange/loop/resource_lease_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2108/S1
+  - id: coding-loop/FR-2139/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_run_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2108/S2
+  - id: coding-loop/FR-2139/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_run_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2108/S3
+  - id: coding-loop/FR-2139/S3
     test: packages/lagrange_loop/test/lagrange/loop/resource_run_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2109/S1
+  - id: coding-loop/FR-2140/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_env_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2109/S2
+  - id: coding-loop/FR-2140/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_env_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2110/S1
+  - id: coding-loop/FR-2141/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_turn_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2110/S2
+  - id: coding-loop/FR-2141/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_turn_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2110/S3
+  - id: coding-loop/FR-2141/S3
     test: packages/lagrange_loop/test/lagrange/loop/resource_turn_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2110/S4
+  - id: coding-loop/FR-2141/S4
     test: packages/lagrange_loop/test/lagrange/loop/resource_turn_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2111/S1
+  - id: coding-loop/FR-2142/S1
     test: packages/lagrange_loop/test/lagrange/loop/resource_probe_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2111/S2
+  - id: coding-loop/FR-2142/S2
     test: packages/lagrange_loop/test/lagrange/loop/resource_probe_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2111/S3
+  - id: coding-loop/FR-2142/S3
     test: packages/lagrange_loop/test/lagrange/loop/resource_probe_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2111/S4
+  - id: coding-loop/FR-2142/S4
     test: packages/lagrange_loop/test/lagrange/loop/resource_probe_test.exs
     app: lagrange_loop
