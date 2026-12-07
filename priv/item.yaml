@@ -1,8 +1,0 @@
-kind: integration
-name: Payments
-summary: >
-  Takes payments at checkout through Stripe or YooKassa, and confirms
-  each order only when its provider reports the payment.
-base: app
-runtime: true
-requires: [owner_area]

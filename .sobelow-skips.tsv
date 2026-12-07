@@ -1,2 +1,0 @@
-check	file	line_text	reason
-XSS.SendResp	lib/lagrange_payments/fake/checkout.ex	|> send_resp(status, html(session, amount, error))	The fake Stripe checkout page for tests; html/3 passes every session value through Plug.HTML.html_escape.

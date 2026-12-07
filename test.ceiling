@@ -1,4 +1,0 @@
-# packages/lagrange_payments's test-hygiene rows (testing/FR-053).
-hygiene_put_env 39 # change: hold-every-test-tree-to-one-hygiene-rule-set
-hygiene_internet_host 6 # change: hold-every-test-tree-to-one-hygiene-rule-set
-hygiene_support_require 0 # change: hold-every-test-tree-to-one-hygiene-rule-set
