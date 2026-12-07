@@ -424,7 +424,7 @@ defmodule Lagrange.Loop.Warm do
   @doc """
   Hard-links `from` at `to`, else copies it, replacing a file already at
   `to`: a process still running in a reused slot may have written one there,
-  read only like a git pack (`coding-loop/FR-2069`).
+  read only like a git pack (`coding-loop/FR-2144`).
   """
   @spec link_file(Path.t(), Path.t()) :: :ok
   def link_file(from, to) do

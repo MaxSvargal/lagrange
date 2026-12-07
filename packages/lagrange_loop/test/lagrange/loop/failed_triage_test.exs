@@ -67,7 +67,7 @@ defmodule Lagrange.Loop.FailedTriageTest do
     assert opts[:from] == %{"c" => branch}
   end
 
-  @tag scenario: "coding-loop/FR-2068/S1"
+  @tag scenario: "coding-loop/FR-2143/S1"
   test "an in-progress change whose slot failed to prepare is retried", %{dir: dir} do
     meta = "status: in-progress\n"
 

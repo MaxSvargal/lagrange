@@ -2,7 +2,7 @@ defmodule Lagrange.Loop.Failures do
   @moduledoc """
   The retry or the question of a failed change (`coding-loop/FR-665`,
   `coding-loop/FR-570`, `coding-loop/FR-571`). For each approved or
-  in-progress change (`coding-loop/FR-2068`) whose newest code loop, refused, orphaned and slot-timed-out loops aside,
+  in-progress change (`coding-loop/FR-2143`) whose newest code loop, refused, orphaned and slot-timed-out loops aside,
   ended `failed` outside a platform crash (`coding-loop/FR-325` restarts
   those), `held/4` reads a head: the failed loop, its class from its events
   (`transient` or `merits`), the failed loops of that class in a row, and

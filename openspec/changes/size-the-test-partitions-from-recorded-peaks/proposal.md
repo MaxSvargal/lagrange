@@ -59,7 +59,7 @@ RESHER, product repository; `ResherGates.TestLanes.partitions/0` pins the count.
 
 ## Consumers
 
-- Axonn and Reelsberry: `LagrangeTestKit.Lanes` marks every plain lane `:partitioned` and pins nothing, so each
+- `packages/gatehouse/lib/gatehouse/tests/lanes.ex` (Axonn and Reelsberry): `LagrangeTestKit.Lanes` marks every plain lane `:partitioned` and pins nothing, so each
   lane's count follows its recorded peaks with no edit (`packages/gatehouse/lib/gatehouse/tests/lanes.ex`).
   Cost: none until a part's peak passes 80% of the cap.
   Escape hatch: `GATEHOUSE_TEST_PARTITIONS` or `tests: [partitions:]`.

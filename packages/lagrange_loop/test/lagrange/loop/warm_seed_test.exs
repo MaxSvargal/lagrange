@@ -30,7 +30,7 @@ defmodule Lagrange.Loop.WarmSeedTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-2069/S1"
+  @tag scenario: "coding-loop/FR-2144/S1"
   test "a read-only file already in the slot is replaced by the seed's", %{dir: dir} do
     from = Path.join(dir, "seed/deps/dep_a/.git/objects/pack/p.idx")
     to = Path.join(dir, "slot/deps/dep_a/.git/objects/pack/p.idx")
