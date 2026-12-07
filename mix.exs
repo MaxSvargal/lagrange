@@ -30,6 +30,8 @@ defmodule VisitorSignIn.MixProject do
       {:jason, "~> 1.4"},
       {:ecto, "~> 3.12", optional: true},
       {:assent, "~> 0.3", optional: true},
+      {:ecto_sql, "~> 3.12", only: :test},
+      {:postgrex, "~> 0.19", only: :test},
       {:jose, "~> 1.11", only: :test}
     ]
   end

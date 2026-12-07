@@ -32,3 +32,8 @@ end
 ## License
 
 MIT, see `LICENSE`.
+
+## Tests
+
+`mix test` runs every test but the database store's; set `DATABASE_URL`
+to a PostgreSQL server to run `VisitorSignIn.Store.Ecto`'s as well.
