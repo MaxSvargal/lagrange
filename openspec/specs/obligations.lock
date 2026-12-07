@@ -4108,10 +4108,12 @@ testing/FR-1457	cab698b7b011
 	testing/FR-1457/S1	87ba70ddd2f1
 	testing/FR-1457/S2	c0ec3141e4e2
 	testing/FR-1457/S3	ed36cb97ea93
-testing/FR-1471	71cb2dc22a0b
+testing/FR-1471	77e7d121d976
 	testing/FR-1471/S1	0672280fc3dd
-testing/FR-1472	925cbd8e9fbe
-	testing/FR-1472/S1	0e25d561b7bc
+	testing/FR-1471/S2	701b5b7fdb15
+testing/FR-1472	fe80097d1f7b
+	testing/FR-1472/S1	a58a6af6e66d
+	testing/FR-1472/S2	df4cae5388d9
 testing/FR-1473	cac1307f5eee
 	testing/FR-1473/S1	e065aacc37ee
 testing/FR-1476	93c226d38f57
