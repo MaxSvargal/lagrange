@@ -32,6 +32,11 @@ defmodule Gatehouse.StepsTest do
     def tables, do: [{:precommit, :steps, "`mix precommit`"}, {:checks, :checks, "`mix checks`"}]
   end
 
+  test "a check the project compiles itself needs compile; a loaded one does not" do
+    assert [%{needs: []}] = Steps.build([{:clean, Clean}])
+    assert [%{needs: ["compile"]}] = Steps.build([{:own, Gatehouse.StepsTest.NotCompiledYet}])
+  end
+
   test "a blocking check with findings fails, naming each" do
     assert {:failed, text} = Gates.run_check(Found, "/r")
     assert text =~ "/r/a_test.exs:3: sleep: no sleep"

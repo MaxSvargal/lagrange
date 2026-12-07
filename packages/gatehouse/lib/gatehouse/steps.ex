@@ -518,6 +518,7 @@ defmodule Gatehouse.Steps do
       check: check,
       checks: summary(check),
       run: fn _argv -> run_check(name, check) end,
+      needs: if(Code.ensure_loaded?(check), do: [], else: [@compile_step]),
       # A check of `gates:` may hold others that read the actor
       # (`Gatehouse.OpenSpec`), so its key holds it (`testing/FR-1343`).
       actor: true,
