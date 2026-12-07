@@ -59,7 +59,7 @@ defmodule Lagrange.Storage.BackendStartTest do
 
   for home <- [:local, :remote] do
     @tag scenario: "sandbox/FR-1560/S1"
-    test "input lines, EOF, cwd and environment reach the child at the #{home} home", ctx do
+    test "input lines, EOF, cwd and variables reach the child at the #{home} home", ctx do
       workspace = Map.fetch!(ctx, unquote(home))
       Backend.mkdir_p(Path.join(workspace, "app"))
 
@@ -77,19 +77,16 @@ defmodule Lagrange.Storage.BackendStartTest do
       assert output =~ Path.join(workspace, "app")
       assert output =~ "token=s3"
       assert output =~ "got:one\ngot:two\neof"
+
+      {:ok, endless} = Backend.start(workspace, ["/bin/sh", "-c", "while :; do sleep 1; done"])
+      send(endless, :terminate)
+      assert {status, _output} = collect(endless)
+      assert status != 0
     end
   end
 
-  @tag scenario: "sandbox/FR-1560/S1"
-  test "terminate ends a child that reads input forever", %{remote: remote} do
-    {:ok, handle} = Backend.start(remote, ["/bin/sh", "-c", "while :; do sleep 1; done"])
-    send(handle, :terminate)
-    assert {status, _output} = collect(handle)
-    assert status != 0
-  end
-
   @tag scenario: "sandbox/FR-1560/S2"
-  test "the environment a run carries is written to no file", %{remote: remote, tmp_dir: tmp_dir} do
+  test "the variables a run carries are written to no file", %{remote: remote, tmp_dir: tmp_dir} do
     {:ok, handle} =
       Backend.start(remote, ["/bin/sh", "-c", "cat >/dev/null"],
         env: [{"LG_SECRET", "hunter2-xyz"}]
