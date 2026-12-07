@@ -69,3 +69,68 @@ changes the same way.
 - A wrong guess at (c) puts a product's shape on the platform. The
   `Generic:` line makes the guess visible at review, and rule 7 makes
   reversal ordinary.
+
+## Forward review
+
+### Related changes
+
+- `extend-the-platform-never-copy-it`: extends it; that change sends a
+  product to an extension point instead of a copy, this one sends a
+  generic part to the platform at its first use.
+- `sell-through-one-order-core`, `sign-visitors-in-through-one-provider-behaviour`,
+  `offer-payments-and-sign-in-as-connections`: the first proposals that
+  pass `verification/FR-058` by a `Generic:` line or depend on rule 9.
+
+### Options
+
+Two-way door: a principle text, an ADR and one more pass branch in
+`Gatehouse.OpenSpec.Consumers`; reverting is restoring the text and
+deleting the branch, and no stored data or interface depends on it.
+
+### Load and time budget
+
+One more regex over a proposal's `## Consumers` section per change the
+check reads; no measurable cost in `openspec.check`.
+
+### Complexity
+
+O(changes) proposals read, as before; 1 changed module and its test.
+
+### Resource bounds
+
+n/a: no process, file or connection is started.
+
+### Recursion and re-entry
+
+n/a: the check reads proposals and starts no commit or gate.
+
+### Failure and degraded mode
+
+A proposal with one consumer and no or an empty `Generic:` line fails
+`verification/FR-058` as it does today; every other proposal is judged
+unchanged.
+
+### Security and tenancy
+
+n/a: a review rule; no secret, tenant data or trust boundary is touched.
+
+### Public interface
+
+A proposal's `## Consumers` may carry `Generic:`. Proposals with two
+consumers pass as before; `Cost:` and `Escape hatch:` stay required.
+
+### Observability
+
+The `verification/FR-058` finding in `openspec.check` names the change
+whose `Generic:` line is missing or empty.
+
+### Second and third step
+
+The order, sign-in and connection capabilities above move to the
+platform at their first use. At 10x products, a `Generic:` line that no
+second product ever took is reversed under rule 7.
+
+### Grounding
+
+`packages/gatehouse_openspec/lib/gatehouse/open_spec/consumers.ex:75`,
+`openspec/adr/0012-shared-code-moves-down-by-consumers.md:22`.
