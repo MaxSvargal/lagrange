@@ -7,7 +7,7 @@ defmodule Gatehouse.Warns do
   the warning, and so does every gate for a step keyed on the actor, whose
   warning is a non-agent's report (`testing/FR-1343`), and for a step with
   `warns: :report`, whose requirement makes its warning a standing report
-  (`deps.audit`, `testing/FR-297`).
+  (`deps.audit`, `testing/FR-297`; `complexity`, `testing/FR-299`).
   """
 
   alias Gatehouse.{Result, Step}

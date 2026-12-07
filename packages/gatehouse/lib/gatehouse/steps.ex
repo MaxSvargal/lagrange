@@ -163,6 +163,7 @@ defmodule Gatehouse.Steps do
       command: "gatehouse.complexity",
       check: Gatehouse.Complexity,
       run: task("gatehouse.complexity"),
+      warns: :report,
       fix:
         {:edit,
          "the files above only if you want a measure lower; `mix gatehouse.complexity --write` lowers rows"}
