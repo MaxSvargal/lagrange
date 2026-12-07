@@ -10,6 +10,9 @@ defmodule KitTest.Setup do
 
     for sql <- [
           "CREATE TABLE IF NOT EXISTS kit_subscribers (id bigserial PRIMARY KEY, email text NOT NULL)",
+          "CREATE TABLE IF NOT EXISTS kit_counted_rows (id bigserial PRIMARY KEY, email text NOT NULL)",
+          "INSERT INTO kit_counted_rows (email) SELECT 'committed-elsewhere@example.com' " <>
+            "WHERE NOT EXISTS (SELECT 1 FROM kit_counted_rows)",
           "CREATE TABLE IF NOT EXISTS kit_isolated_rows " <>
             "(id uuid PRIMARY KEY, tenant_id uuid NOT NULL, title text NOT NULL)",
           "DROP POLICY IF EXISTS lagrange_tenant ON kit_isolated_rows",

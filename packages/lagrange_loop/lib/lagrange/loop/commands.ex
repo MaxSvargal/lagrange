@@ -8,7 +8,10 @@ defmodule Lagrange.Loop.Commands do
   @moduledoc tier: :internal
 
   @types [
+    auto: :boolean,
     force: :boolean,
+    started: :string,
+    drafted: :string,
     base: :string,
     from: :string,
     loop: :string,
@@ -96,7 +99,27 @@ defmodule Lagrange.Loop.Commands do
     starts: :string,
     lane: :string,
     bridge: :string,
-    all: :boolean
+    all: :boolean,
+    owner: :string,
+    done: :string,
+    again: :string,
+    operator: :string,
+    file: :string,
+    tool: :string,
+    question: :keep,
+    block: :string,
+    decision: :string,
+    evidence: :string,
+    metric: :string,
+    predict: :string,
+    act: :string,
+    read: :string,
+    open: :boolean,
+    here: :boolean,
+    source: :string,
+    seconds: :integer,
+    trigger: :string,
+    did: :string
   ]
 
   @rows [
@@ -286,8 +309,10 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "vitals",
-      takes: [:week],
+      takes: [:week, :started, :drafted],
       usage: [
+        {"vitals acted KEY [--started A,B] [--drafted C,D]",
+         "records that the orchestrator acted on the vitals entry KEY: the changes it started and the drafts it wrote"},
         {"vitals --week",
          "the week's host and loop idle shares, MTTD, MTTR, the share healed without a person, tasks per day, hand acts and each clause of the lane-retirement condition"}
       ]
@@ -388,6 +413,22 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "push",
+      takes: [:question, :block],
+      usage: [
+        {"push [--question TEXT]... [--block TEXT]",
+         "the orchestrator's one push: its questions or block batched with every open person item; with neither it sends nothing and records push_skipped"}
+      ]
+    },
+    %{
+      name: "digest",
+      takes: [:json],
+      usage: [
+        {"digest [--json]",
+         "one read for the person: the check-in with its cursor left in place, the last vitals entry, the open plan items, the approved queue, the claimed changes and the estimates to a green base and to staging"}
+      ]
+    },
+    %{
       name: "checkin",
       takes: [:since, :json, :mirrors],
       usage: [
@@ -428,11 +469,13 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "claim",
-      takes: [:branch],
+      takes: [:branch, :auto],
       usage: [
         {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
         {"claim --branch NAME CHANGE",
-         "keeps the loop off CHANGE for branch NAME, from any checkout"}
+         "keeps the loop off CHANGE for branch NAME, from any checkout"},
+        {"claim --auto --branch NAME CHANGE",
+         "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
     },
     %{
@@ -462,6 +505,74 @@ defmodule Lagrange.Loop.Commands do
          "one turn for every open change whose rehearsal names another lib tree"},
         {"rehearse CHANGE... --on HOST",
          "the same on the loop host HOST names; the record returns as a lane commit"}
+      ]
+    },
+    %{
+      name: "strategy",
+      takes: [:operator, :file, :tool],
+      usage: [
+        {"strategy set --file PATH [--operator NAME] [--tool NAME]",
+         "writes the operator's next strategy revision: goals with metric, target and date, the priority of products and streams, the bets and the figures it read; a priority that differs from another operator's on one product opens strategy_conflict:PRODUCT for the person"},
+        {"strategy show [--operator NAME]", "the newest strategy revision of each operator"}
+      ]
+    },
+    %{
+      name: "directive",
+      takes: [:owner, :done, :again],
+      usage: [
+        {"directive add KEY TEXT --owner CHANGE --done TEXT",
+         "records a steering instruction of the person with its owner change and done criterion; a repeat of an open one raises its count and opens the item directive:KEY"},
+        {"directive add --again KEY", "counts one more arrival of the open directive KEY"},
+        {"directive done KEY", "closes the directive KEY"},
+        {"directive list", "the directives and their states"}
+      ]
+    },
+    %{
+      name: "direction",
+      takes: [
+        :to,
+        :decision,
+        :reason,
+        :done,
+        :evidence,
+        :metric,
+        :predict,
+        :source,
+        :act,
+        :tool,
+        :operator,
+        :read,
+        :open,
+        :policy
+      ],
+      usage: [
+        {"direction send [--to orchestrator] --decision TEXT --reason TEXT --done TEXT --evidence TEXT --metric NAME [--predict \"OP VALUE\"] [--source SOURCE] [--act VERB] [--tool NAME] [--operator NAME] [--policy PATH]",
+         "opens a direction to the orchestrator: a decision with its reason, done criterion, the evidence to return and the metric it moves"},
+        {"direction close ID --evidence TEXT --read REFS",
+         "closes a direction with the evidence and the records read, recording direction_closed"},
+        {"direction refuse ID --reason TEXT", "refuses a direction, recording direction_closed"},
+        {"direction revert ID [--operator NAME]", "records the operator's revert of a direction"},
+        {"direction list [--open] [--operator NAME]", "the directions and their states"}
+      ]
+    },
+    %{
+      name: "fleet",
+      takes: [:operator, :here, :json],
+      usage: [
+        {"fleet [--operator NAME] [--here] [--json]",
+         "one row per product of the operator on each loop host of the fleet file: digest, forecast, alerts, drift, waste, weekly figures and open decisions; a host that does not answer gives a row per product naming it; --here builds this checkout's row"}
+      ]
+    },
+    %{
+      name: "strategist",
+      takes: [:operator, :seconds, :trigger, :read, :did],
+      usage: [
+        {"strategist wait [--operator NAME] [--seconds N]",
+         "polls fleet every 60 s until a trigger newer than the operator's last pass shows (a red base, a host_idle, drift:, directive: or alert item, a product with no ledger entry for a window) or the time passes, and prints the triggers"},
+        {"strategist record [--operator NAME] --trigger T --read REFS [--did REFS]",
+         "writes the pass's strategy_pass entry: its trigger, the records it read and the acts it took; refused with no trigger or no --read"},
+        {"strategist coach [--operator NAME]",
+         "sends each orchestrator holding a cause open in two or more of the operator's products one direction naming the owner, the product whose item opened first; once per cause and product"}
       ]
     },
     %{

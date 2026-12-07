@@ -427,11 +427,13 @@ defmodule Gatehouse.Handback do
 
   defp clone(from, to) do
     flags =
-      if match?({:unix, :darwin}, :os.type()), do: ["-c", "-R"], else: ["--reflink=auto", "-R"]
+      if match?({:unix, :darwin}, :os.type()),
+        do: ["-c", "-p", "-R"],
+        else: ["--reflink=auto", "-p", "-R"]
 
     case System.cmd("cp", flags ++ [from, to], stderr_to_stdout: true) do
       {_, 0} -> :ok
-      _ -> System.cmd("cp", ["-R", from, to], stderr_to_stdout: true)
+      _ -> System.cmd("cp", ["-p", "-R", from, to], stderr_to_stdout: true)
     end
   end
 

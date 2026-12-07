@@ -55,6 +55,17 @@ defmodule Gatehouse.BriefTablesTest do
     assert table =~ "| `format` |"
   end
 
+  @tag scenario: "coding-loop/FR-612"
+  test "the gate brief names the claim command of githooks", %{tmp_dir: dir} do
+    GitFixture.repo!(dir, %{
+      ".gatehouse.exs" =>
+        ~s([gates: [precommit: [:format]], githooks: [claim: "mix lagrange.loop claim --auto"], table: "docs/agents/gates.md"]),
+      "docs/agents/gates.md" => "# Gates\n"
+    })
+
+    assert brief(["--gates"], dir) =~ "mix lagrange.loop claim --auto"
+  end
+
   test "the codemap brief prints the package rows", %{tmp_dir: dir} do
     GitFixture.repo!(dir, %{
       ".gatehouse.exs" => ~s([codemap: [doc: "docs/codemap.md", packages: "packages/*"]]),

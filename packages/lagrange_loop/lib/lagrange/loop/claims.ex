@@ -160,7 +160,7 @@ defmodule Lagrange.Loop.Claims do
   `{:taken, holder}`, `{:conflict, conflict}` when `check/3` refuses it,
   which writes no ref, or `:error` when the remote does not answer. The
   ref holds `:locks`, the change's claim under `root` by default;
-  `:except` is `check/3`'s, and `check: false` claims a change whose run
+  `:head` is the commit the claim records, else the branch's own; `:except` is `check/3`'s, and `check: false` claims a change whose run
   writes only its own texts. With `named: true` the claimant is a branch
   named from any checkout (`coding-loop/FR-391`): the claim records no
   checkout and belongs to the branch on any host.
@@ -176,7 +176,7 @@ defmodule Lagrange.Loop.Claims do
         locks = opts[:locks] || Locks.claim(root, change)
 
         with :ok <- checked(root, {change, locks}, opts),
-             do: take(root, remote, change, claimant, locks, opts[:named] == true)
+             do: take(root, remote, change, claimant, locks, opts)
     end
   end
 
@@ -184,16 +184,19 @@ defmodule Lagrange.Loop.Claims do
     if Keyword.get(opts, :check, true), do: check(live(root, opts), wanted, opts), else: :ok
   end
 
-  defp take(root, remote, change, claimant, locks, named?) do
-    fields = fields(root, remote, claimant, named?, nil) ++ [locks: locks]
+  defp take(root, remote, change, claimant, locks, opts) do
+    named? = opts[:named] == true
+    fields = fields(root, remote, claimant, named?, nil, opts[:head]) ++ [locks: locks]
 
     case IdClaims.claim(root, remote, change, claimant, @prefix, fields) do
-      :taken -> held(root, remote, change, claimant, locks, named?)
+      :taken -> held(root, remote, change, claimant, locks, opts)
       result -> result
     end
   end
 
-  defp held(root, remote, change, claimant, locks, named?) do
+  defp held(root, remote, change, claimant, locks, opts) do
+    named? = opts[:named] == true
+
     case IdClaims.info(root, remote, change, @prefix) do
       nil ->
         :error
@@ -203,7 +206,9 @@ defmodule Lagrange.Loop.Claims do
         mine? = owns?(holder, claimant, named?)
 
         if mine? or lapse(info, merged_test(root, remote, [info]), []) do
-          fields = fields(root, remote, claimant, named?, if(mine?, do: info)) ++ [locks: locks]
+          fields =
+            fields(root, remote, claimant, named?, if(mine?, do: info), opts[:head]) ++
+              [locks: locks]
 
           case IdClaims.replace(root, remote, change, claimant, info.sha, @prefix, fields) do
             :taken -> {:taken, holder}
@@ -218,7 +223,7 @@ defmodule Lagrange.Loop.Claims do
   # `coding-loop/FR-611`: the holder branch's commit as `head` and, at the
   # first take, the remote's `main` as `base`; a refresh keeps the `base`
   # and the checkout it recorded. The watch's own claims record neither.
-  defp fields(root, remote, claimant, named?, held) do
+  defp fields(root, remote, claimant, named?, held, commit) do
     checkout = if named?, do: [checkout: ""], else: []
 
     if String.starts_with?(claimant, "loop:") do
@@ -227,9 +232,11 @@ defmodule Lagrange.Loop.Claims do
       base = (held && held[:base]) || remote_commit(root, remote, "refs/heads/main")
 
       head =
-        if named?,
-          do: remote_commit(root, remote, "refs/heads/" <> claimant),
-          else: Git.commit(root, "refs/heads/" <> claimant)
+        commit ||
+          if(named?,
+            do: remote_commit(root, remote, "refs/heads/" <> claimant),
+            else: Git.commit(root, "refs/heads/" <> claimant)
+          )
 
       checkout ++ [head: head || base, base: base]
     end

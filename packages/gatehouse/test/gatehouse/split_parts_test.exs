@@ -26,6 +26,7 @@ defmodule Gatehouse.SplitPartsTest do
       names: [
         {nil, "a red step refuses the commit and records the red verdict"},
         {nil, "the shadow worktree holds the deps of the checkout"},
+        {nil, "the shadow worktree links the checkout deps and passes deps_own"},
         {nil, "a green commit is made and records an ok verdict on its tree"},
         {nil, "a verdict that stands on the staged tree runs no step"},
         {nil, "a red verdict that stands on the staged tree refuses the commit"},

@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-2128/S1
+    test: test/lagrange/loop/prepare_on_seat_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2128/S2
+    test: test/lagrange/loop/prepare_on_seat_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2129/S1
+    test: test/lagrange/loop/prepare_on_seat_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2129/S2
+    test: test/lagrange/loop/prepare_on_seat_host_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2130/S1
+    test: test/loop_host_mix_test.exs
+    app: lagrange_host

@@ -1,3 +1,20 @@
+- name: The smarthost password file, when a login is set (deployment/FR-368)
+  ansible.builtin.stat:
+    path: "{{ lagrange_mail_smarthost_password_file }}"
+  register: lagrange_mail_smarthost_password_stat
+  when: lagrange_mail_smarthost_login | length > 0
+  check_mode: false
+
+- name: A smarthost login needs its password, before any mail file is written (deployment/FR-368)
+  ansible.builtin.assert:
+    that:
+      - lagrange_mail_smarthost_password_stat.stat.exists
+      - lagrange_mail_smarthost_password_stat.stat.size > 0
+    fail_msg: >-
+      lagrange_mail_smarthost_login is set but {{ lagrange_mail_smarthost_password_file }} is missing or empty
+    quiet: true
+  when: lagrange_mail_smarthost_login | length > 0
+
 - name: Postfix installs with no configuration of its own
   ansible.builtin.debconf:
     name: postfix
@@ -193,6 +210,40 @@
     group: root
     mode: "0644"
   notify: Restart postfix
+
+- name: The smarthost password, read (deployment/FR-368)
+  ansible.builtin.slurp:
+    src: "{{ lagrange_mail_smarthost_password_file }}"
+  register: lagrange_mail_smarthost_password
+  when: lagrange_mail_smarthost_login | length > 0
+  no_log: true
+  check_mode: false
+
+- name: The smarthost's login map, readable by root only
+  ansible.builtin.copy:
+    dest: /etc/postfix/sasl_passwd
+    owner: root
+    group: root
+    mode: "0600"
+    content: "{{ lagrange_mail_relay_target }} {{ lagrange_mail_smarthost_login }}:{{ lagrange_mail_smarthost_password.content | b64decode | trim }}\n"
+  when: lagrange_mail_smarthost_login | length > 0
+  no_log: true
+  notify: Rebuild the smarthost password map
+
+- name: The smarthost's login map database exists
+  ansible.builtin.shell:
+    cmd: umask 077 && postmap /etc/postfix/sasl_passwd
+    creates: /etc/postfix/sasl_passwd.db
+  when: lagrange_mail_smarthost_login | length > 0
+  no_log: true
+
+- name: The smarthost's login map database, readable by root only
+  ansible.builtin.file:
+    path: /etc/postfix/sasl_passwd.db
+    owner: root
+    group: root
+    mode: "0600"
+  when: lagrange_mail_smarthost_login | length > 0 and not ansible_check_mode
 
 - name: Postfix as a send-only relay on loopback submission
   ansible.builtin.template:

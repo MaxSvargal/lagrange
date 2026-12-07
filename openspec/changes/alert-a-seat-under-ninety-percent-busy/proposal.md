@@ -11,7 +11,7 @@ The figures and where they were read are in design.md, Evidence.
 
 ## What Changes
 
-- **One item for a busy share under 90% with work waiting (`coding-loop/FR-2067`).** When a seat's coding share over
+- **One item for a busy share under 90% with work waiting (`coding-loop/FR-2132`).** When a seat's coding share over
   the last 60 minutes is under 90% and startable work existed in every one of those minutes, the loop opens one item
   for the seat naming the share, the idle slot-minutes by cause and the top cause, and closes it when the share over
   60 minutes is back at 90%.
@@ -28,7 +28,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2067` (added).
+- `coding-loop`: `coding-loop/FR-2132` (added).
 
 ## Metric
 

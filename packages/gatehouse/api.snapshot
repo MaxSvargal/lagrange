@@ -49,6 +49,7 @@ fun Gatehouse.Catches.cheap/3
 fun Gatehouse.Catches.medians/1
 fun Gatehouse.Catches.medians/2
 fun Gatehouse.Catches.path/1
+fun Gatehouse.Catches.path/2
 fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
 fun Gatehouse.Catches.step_red/3
@@ -264,6 +265,7 @@ fun Gatehouse.SourceCache.fetch/4
 fun Gatehouse.SourceCache.fetch/5
 fun Gatehouse.SourceCache.memoized/1
 fun Gatehouse.SourceCache.memoized/2
+fun Gatehouse.SourceCache.objects/2
 fun Gatehouse.SourceCache.once/2
 fun Gatehouse.SourceCache.read/1
 fun Gatehouse.SourceCache.save/0

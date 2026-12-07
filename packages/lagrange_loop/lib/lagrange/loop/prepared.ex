@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.Prepared do
   `wall_ms`, `cpu_ms` (the user and system time of its mix children),
   `source` (`slot`, `seed` or `cold`) and `hit` (the seed of its lock key was
   there and the offline fetch passed). `report/1` reads the median and 90th
-  percentile of the wall time and the hit rate over a window of them.
+  percentile of the wall time and the hit rate over a window of them, and
+  the median wall of each step (`coding-loop/FR-2129`).
   """
   @moduledoc tier: :internal
 
@@ -115,7 +116,9 @@ defmodule Lagrange.Loop.Prepared do
   @doc """
   The figures over the event data `events`: `count`, the median and 90th
   percentile of `wall_ms` and the median of `cpu_ms` (nearest rank), the
-  `hit_rate` in percent and the count by `source`.
+  `hit_rate` in percent, the count by `source`, the median wall of each
+  step over the events that ran it (`steps_median_ms`) and the count of
+  preparations that ran no mix command (`remote`, `coding-loop/FR-2129`).
   """
   @spec report([map()]) :: map()
   def report(events) do
@@ -123,8 +126,16 @@ defmodule Lagrange.Loop.Prepared do
     cpus = Enum.map(events, &(&1["cpu_ms"] || 0))
     hits = Enum.count(events, &(&1["hit"] == true))
 
+    steps =
+      events
+      |> Enum.flat_map(&Map.to_list(&1["steps_ms"] || %{}))
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
+      |> Map.new(fn {step, ms} -> {step, rank(ms, 0.5)} end)
+
     %{
       "count" => length(events),
+      "steps_median_ms" => steps,
+      "remote" => Enum.count(events, &(&1["remote"] == true)),
       "wall_median_ms" => rank(walls, 0.5),
       "wall_p90_ms" => rank(walls, 0.9),
       "cpu_median_ms" => rank(cpus, 0.5),
@@ -141,12 +152,19 @@ defmodule Lagrange.Loop.Prepared do
     sources =
       report["sources"] |> Enum.sort() |> Enum.map_join(", ", fn {s, n} -> "#{s} #{n}" end)
 
+    steps =
+      (report["steps_median_ms"] || %{})
+      |> Enum.sort()
+      |> Enum.map_join(", ", fn {step, ms} -> "#{step} #{seconds(ms)}" end)
+
     [
       "prepared: #{report["count"]} in #{days} days (#{sources})",
       "wall: median #{seconds(report["wall_median_ms"])}, 90th percentile #{seconds(report["wall_p90_ms"])}",
       "cpu: median #{seconds(report["cpu_median_ms"])}",
       "seed hit rate: #{report["hit_rate"]} percent"
-    ]
+    ] ++
+      if(steps == "", do: [], else: ["steps: median #{steps}"]) ++
+      ["without a mix command: #{report["remote"] || 0}"]
   end
 
   defp seconds(ms), do: "#{Float.round(ms / 1000, 1)} s"

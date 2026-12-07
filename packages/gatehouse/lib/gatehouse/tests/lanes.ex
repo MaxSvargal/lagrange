@@ -15,6 +15,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.BuildRegistry
   alias Gatehouse.Tests.DepBuilds
   alias Gatehouse.Tests.DirCompiles
+  alias Gatehouse.Tests.FlakeLedger
   alias Gatehouse.Tests.ItemMerge
   alias Gatehouse.Tests.LaneTotals
   alias Gatehouse.Tests.Nightly
@@ -840,10 +841,11 @@ defmodule Gatehouse.Tests.Lanes do
             end
           end)
 
+        # ⚠️ A waiter before its take, so a stop withdraws every lane the pool has a take from.
+        Agent.update(waiters, &[task.pid | &1])
         # testing/FR-1073: lanes ask for a slot in list order, so they start in it.
         if before == nil and board == nil, do: send(slots, take_message(task.pid, take))
 
-        Agent.update(waiters, &[task.pid | &1])
         {{name, log, task}, Map.put(tasks, index, task.pid)}
       end)
 
@@ -931,6 +933,11 @@ defmodule Gatehouse.Tests.Lanes do
     Agent.stop(partitions)
     Agent.stop(waiters)
     if totals, do: Agent.stop(totals)
+
+    for {name, app_dir, _args, _env} <- lanes,
+        {:ok, text} <- [File.read(Path.join(dir, "#{name}.log"))],
+        do: FlakeLedger.record_unattributed(root, name, text, Path.expand(app_dir, root))
+
     {statuses, failed_files, base_note} = base_findings(root, lanes, statuses, dir, opts)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
@@ -1723,6 +1730,8 @@ defmodule Gatehouse.Tests.Lanes do
         end
 
       for {test, verdict} <- verdicts, do: report_alone(name, test, verdict, reruns)
+
+      FlakeLedger.record_passes(root, name, text, cd, for({test, :passes} <- verdicts, do: test))
 
       case {known ++ for({test, {:fails, _rerun}} <- verdicts, do: test),
             Enum.any?(verdicts, &held?/1)} do

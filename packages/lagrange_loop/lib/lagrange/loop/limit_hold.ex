@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.LimitHold do
   @spec signed_out(String.t()) :: String.t()
   def signed_out(account), do: "not signed in on #{account}"
 
-  @doc "The reason of a hold on `account` for a host that reached no API (`coding-loop/FR-2106`)."
+  @doc "The reason of a hold on `account` for a host that reached no API (`coding-loop/FR-2135`)."
   @spec no_egress(String.t()) :: String.t()
   def no_egress(account), do: "no egress to the agent's API on #{account}"
 

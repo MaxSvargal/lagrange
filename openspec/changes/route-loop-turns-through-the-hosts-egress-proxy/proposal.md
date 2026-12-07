@@ -28,8 +28,8 @@ left its quarantine directory, mode 0700.
 ## What Changes
 
 - **`deployment/FR-2206`: the loop host's egress proxy is the inventory variable `lagrange_loop_egress_proxy`, which the toolchain role writes into the mise config's `[env]`; unset means no proxy line.**
-- **`coding-loop/FR-2106`: a turn whose stream ends in an API error before any tool call because the machine reached no API is a harness fault; the run parks uncharged, every account of the pool is held and the orchestrator gets one notice per host.**
-- **`coding-loop/FR-2107`: the start's sign-in check also requests the API with `curl` in the turn's environment; no account reaching it refuses the start, with the same one notice.**
+- **`coding-loop/FR-2135`: a turn whose stream ends in an API error before any tool call because the machine reached no API is a harness fault; the run parks uncharged, every account of the pool is held and the orchestrator gets one notice per host.**
+- **`coding-loop/FR-2136`: the start's sign-in check also requests the API with `curl` in the turn's environment; no account reaching it refuses the start, with the same one notice.**
 - **`deployment/FR-2207`: the steward's clones from a mirror run `git clone --no-local`.**
 
 ## Capabilities
@@ -40,7 +40,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: coding-loop/FR-2106, coding-loop/FR-2107 (added).
+- `coding-loop`: coding-loop/FR-2135, coding-loop/FR-2136 (added).
 - `loop-host`: deployment/FR-2206, deployment/FR-2207 (added).
 
 ## Non-Goals

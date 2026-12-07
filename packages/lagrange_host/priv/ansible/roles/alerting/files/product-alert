@@ -365,6 +365,15 @@ def deferred_domains(queue, now, age):
     return counts
 
 
+def login_refused(queue, now, age):
+    return any(
+        entry.get("queue_name") == "deferred"
+        and now - entry.get("arrival_time", now) > age
+        and any("SASL authentication failed" in (r.get("delay_reason") or "") for r in entry.get("recipients", []))
+        for entry in queue
+    )
+
+
 def check_mail(config, host, alerter, now):
     for unit in config.words("LAGRANGE_ALERT_MAIL_UNITS"):
         info = host.unit(unit)
@@ -379,7 +388,9 @@ def check_mail(config, host, alerter, now):
         return
     counts = deferred_domains(queue, now, int(age))
     lines = "\n".join(f"{domain}: {count}" for domain, count in sorted(counts.items()))
-    alerter.observe("mail-deferred", bool(counts), "warning", f"mail deferred for over {duration(int(age))}, by recipient domain:\n{lines}", "postqueue -p")
+    smarthost = config.get("LAGRANGE_ALERT_MAIL_SMARTHOST")
+    refused = f"smarthost login refused by {smarthost}\n" if smarthost and login_refused(queue, now, int(age)) else ""
+    alerter.observe("mail-deferred", bool(counts), "warning", f"mail deferred for over {duration(int(age))}, by recipient domain:\n{refused}{lines}", "postqueue -p")
 
 
 def check_rows(config, host, alerter, meta):

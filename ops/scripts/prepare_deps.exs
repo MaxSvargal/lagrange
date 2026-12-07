@@ -78,7 +78,7 @@ defmodule Ops.PrepareDeps do
   end
 
   defp copy(source, target) do
-    case System.cmd("cp", ["-c", "-R", source, target], stderr_to_stdout: true) do
+    case System.cmd("cp", ["-c", "-p", "-R", source, target], stderr_to_stdout: true) do
       {_, 0} ->
         :ok
 

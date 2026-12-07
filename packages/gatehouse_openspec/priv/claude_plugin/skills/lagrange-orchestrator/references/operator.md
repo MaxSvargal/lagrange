@@ -14,10 +14,17 @@ operator writes "help" or asks what you can do.
 | `stop` | stops the live loop units now (`stop --loop RUN`); worktrees and commits stay |
 | `why did you ...` | answers from the ledger's decisions and the loop's log, citing them |
 | `show the full picture` | prints the whole opening: hosts, metrics, observations, proposals, questions, unfinished work |
+| `goal: TEXT` | records the goal in your strategy (`strategy set`) with its metric, target and date, and the figures it read |
+| `show my products` | reads `fleet` and prints one row per product of yours on each loop host |
 | `help` | shows this card |
 
 Any other message is an answer to an open question, a steering command,
 new work, or a question it answers from the records.
+
+A tool you set up for yourself, such as a strategist, may send the
+orchestrator directions in your name. The orchestrator acts on them only
+within your standing grants and brings the rest to you with the tool's
+recommendation; the loop runs the same with no tool.
 
 ## Commands only you run
 

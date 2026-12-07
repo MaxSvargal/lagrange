@@ -14,6 +14,7 @@ defmodule Gatehouse.Steps do
   alias Gatehouse.Step
 
   @compile_step "compile"
+  @runs %{"compile" => ["compile.all"]}
   @tier_ceiling "openspec/internal-framework-references.ceiling"
   @connection_ceiling "connection.ceiling"
 
@@ -45,6 +46,7 @@ defmodule Gatehouse.Steps do
       checks: "no unused entry in mix.lock",
       command: "deps.unlock --check-unused",
       run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
+      load: :steady,
       fix: {:run, "mix deps.unlock --unused"}
     }
   end
@@ -67,7 +69,7 @@ defmodule Gatehouse.Steps do
       name: "quarantine",
       checks: "quarantine tags are owned and dated; the cap is reported",
       command: "gatehouse.quarantine --check",
-      run: task("gatehouse.quarantine", ["--check"]),
+      run: task("gatehouse.quarantine", ["--check", "--gate", "precommit"]),
       fix: {:edit, "fix the test above, drop its tag"}
     }
   end
@@ -122,6 +124,7 @@ defmodule Gatehouse.Steps do
       checks: "`deps` is this checkout's own and matches its `mix.lock` (`testing/FR-1024`)",
       command: "Gatehouse.DepsOwn.main/1",
       run: fn _argv -> Gatehouse.DepsOwn.main(Gatehouse.Config.root()) end,
+      load: :steady,
       tree: "reads `deps`, which no tracked file names",
       inputs: fn -> nil end,
       fix: {:command, "the command each finding above names"}
@@ -364,6 +367,7 @@ defmodule Gatehouse.Steps do
       checks: "an agent's diff leaves the `readonly:` paths alone (`verification/FR-1003`)",
       command: "Gatehouse.Readonly.run/1",
       run: fn _argv -> Gatehouse.Readonly.run(Gatehouse.Config.root()) end,
+      load: :steady,
       actor: true,
       guards: :security,
       fix:
@@ -407,6 +411,7 @@ defmodule Gatehouse.Steps do
       command: "Gatehouse.AliasCheck.run/1",
       paths: ["mix.exs"],
       run: fn _argv -> Gatehouse.AliasCheck.run(Mix.Project.config()) end,
+      load: :steady,
       after: [],
       fix: {:edit, "the alias above in mix.exs: end its list with `gatehouse.passed.record GATE`"}
     }
@@ -479,6 +484,7 @@ defmodule Gatehouse.Steps do
         "a tracked file that starts with `#!` is committed at mode 100755 (`testing/FR-1237`)",
       command: "Gatehouse.ShebangMode.run/1",
       run: fn _argv -> Gatehouse.ShebangMode.run(Gatehouse.Config.root()) end,
+      load: :steady,
       after: [],
       fix: {:edit, "each file above: run the `git update-index --chmod=+x` command it names"}
     }
@@ -547,17 +553,59 @@ defmodule Gatehouse.Steps do
 
   defp subprocess(name, args) do
     {output, status} =
-      System.cmd("mix", [name | args],
+      Gatehouse.Child.cmd("mix", [name | args],
         cd: Gatehouse.Config.root(),
-        env: [{"MIX_ENV", to_string(Mix.env())}],
-        stderr_to_stdout: true
+        env: [{"MIX_ENV", to_string(Mix.env())}]
       )
 
     Mix.shell().info(String.trim_trailing(output))
     if status != 0, do: Mix.raise("mix #{name} exited #{status}")
   end
 
-  @doc "A step's run: Mix task `name` with `args` and the step's argv, run again on every call."
+  @doc """
+  A step's run: Mix task `name` with `args` and the step's argv, run again on
+  every call. A task Mix runs once per umbrella child runs as a child process,
+  so Mix's `File.cd!` stays out of the gate's VM (`testing/FR-1400`); the VM
+  then counts it as run, so a later step's own `Mix.Task.run/2` of it is a
+  no-op there, and loads the project's apps and deps from the build, never
+  an app the build still holds but the project no longer has.
+  """
   @spec task(String.t(), [String.t()]) :: (list() -> term())
-  def task(name, args \\ []), do: fn argv -> Mix.Task.rerun(name, args ++ argv) end
+  def task(name, args \\ []) do
+    fn argv ->
+      if recursive?(name, Mix.Project.config()) do
+        subprocess(name, args ++ argv)
+        Code.prepend_paths(project_ebins())
+        project = Mix.Project.get()
+
+        for ran <- [name | Map.get(@runs, name, [])],
+            do: Mix.TasksServer.put({:task, ran, project})
+      else
+        Mix.Task.rerun(name, args ++ argv)
+      end
+    end
+  end
+
+  defp project_ebins do
+    build = Mix.Project.build_path()
+    apps = Map.keys(Mix.Project.deps_paths()) ++ Map.keys(Mix.Project.apps_paths() || %{})
+
+    for app <- Enum.uniq(apps),
+        ebin = Path.join([build, "lib", Atom.to_string(app), "ebin"]),
+        File.dir?(ebin),
+        do: ebin
+  end
+
+  @doc false
+  @spec recursive?(String.t(), keyword()) :: boolean()
+  def recursive?(name, config) do
+    config[:apps_path] != nil and Enum.any?([name | Map.get(@runs, name, [])], &recursive_task?/1)
+  end
+
+  defp recursive_task?(name) do
+    case Mix.Task.get(name) do
+      nil -> false
+      module -> Mix.Task.recursive(module)
+    end
+  end
 end

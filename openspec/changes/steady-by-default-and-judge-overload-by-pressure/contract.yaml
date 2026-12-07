@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2055/S1
+    test: packages/gatehouse/test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-2055/S2
+    test: packages/gatehouse/test/gatehouse/gates_overload_test.exs
+    app: gatehouse
+  - id: testing/FR-2055/S3
+    test: packages/gatehouse/test/gatehouse/gates_test.exs
+    app: gatehouse
+  - id: testing/FR-2056/S1
+    test: packages/gatehouse/test/gatehouse/gates_overload_pressure_test.exs
+    app: gatehouse
+  - id: testing/FR-2056/S2
+    test: packages/gatehouse/test/gatehouse/gates_overload_pressure_test.exs
+    app: gatehouse
+  - id: testing/FR-2056/S3
+    test: packages/gatehouse/test/gatehouse/gates_overload_pressure_test.exs
+    app: gatehouse

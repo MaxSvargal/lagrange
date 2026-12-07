@@ -32,9 +32,10 @@ defmodule Gatehouse.StepBlobCacheTest do
   end
 
   # A rule module whose one rule forbids `TODO` under `lib/` and adds each
-  # source it matches to `counter`; `version` changes its hash alone.
+  # source it matches to `counter`; `version` changes its hash alone. Its name
+  # is unique across runs, so no earlier run's scan in the build's store serves it.
   defp rules(counter) do
-    module = Module.concat(__MODULE__, "Rules#{System.unique_integer([:positive])}")
+    module = Module.concat(__MODULE__, "Rules" <> Base.encode16(:crypto.strong_rand_bytes(8)))
     :persistent_term.put(module, counter)
     on_exit(fn -> :persistent_term.erase(module) end)
     compile_rules(module, 1)

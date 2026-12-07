@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: coding-loop/FR-2106/S1
+  - id: coding-loop/FR-2135/S1
     test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2106/S2
+  - id: coding-loop/FR-2135/S2
     test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S1
+  - id: coding-loop/FR-2136/S1
     test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2107/S2
+  - id: coding-loop/FR-2136/S2
     test: packages/lagrange_loop/test/lagrange/loop/no_egress_test.exs
     app: lagrange_loop
   - id: deployment/FR-2206/S1

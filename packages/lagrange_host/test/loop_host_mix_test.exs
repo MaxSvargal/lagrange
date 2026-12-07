@@ -581,11 +581,27 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert File.read!(Path.join(build, "_build/dev/lib/dep/include/h.hrl")) == "hrl\n"
 
     assert log(dir) =~
-             "local mix lagrange.loop status run local-vm build #{build}/_build/dev only 1\n"
+             "local mix do deps.loadpaths --no-deps-check --no-compile + lagrange.loop status " <>
+               "run local-vm build #{build}/_build/dev only 1\n"
 
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "coding-loop/FR-2130/S1"
+  test "every loop VM on a seat build loads its paths with no deps check, so none takes the build lock",
+       %{
+         tmp_dir: dir
+       } do
+    for args <- [["lagrange.loop", "status"], ["lagrange.loop", "run", "--loop"]] do
+      File.write!(Path.join(dir, "stub.log"), "")
+      {out, 0} = mix(dir, args)
+
+      assert log(dir) =~
+               ~r/^local mix do deps\.loadpaths --no-deps-check --no-compile \+ #{Enum.join(args, " ")} run local-vm build /m,
+             out
+    end
   end
 
   @tag scenario: "deployment/FR-1676/S4"

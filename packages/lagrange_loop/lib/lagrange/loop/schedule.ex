@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Schedule do
   The order the runner takes a change's open tasks in under `batch_rule:
   :affinity` (`coding-loop/FR-348`): greedy list scheduling over each
   change's dependency graph. A task depends on every earlier task its
-  `{after: ...}` marker or its text names by number, every earlier task it
+  `{after: ...}` marker or its text names by number, every task of an earlier
+  `## N.` group when it has no `{after:}` marker (`coding-loop/FR-617`), every earlier task it
   shares a path with, and every earlier task when either of the two has an
   empty write set. At a task boundary the ready tasks are those whose
   dependencies have all run; the pick is the ready task of the first
@@ -57,8 +58,26 @@ defmodule Lagrange.Loop.Schedule do
   @spec depends?(map(), map()) :: boolean()
   def depends?(later, earlier) do
     empty?(later) or empty?(earlier) or earlier.id in named(later) or
+      earlier_group?(later, earlier) or
       not MapSet.disjoint?(MapSet.new(later.paths), MapSet.new(earlier.paths))
   end
+
+  @doc "The latest earlier group of `tasks` that `task` waits on (`coding-loop/FR-617`), or `nil`."
+  @spec waits_on([map()], map()) :: String.t() | nil
+  def waits_on(tasks, task) do
+    tasks
+    |> Enum.filter(&earlier_group?(task, &1))
+    |> Enum.map(&group/1)
+    |> Enum.max_by(&String.to_integer/1, fn -> nil end)
+  end
+
+  defp earlier_group?(later, earlier) do
+    not Map.has_key?(Map.get(later, :markers, %{}), "after") and later.change == earlier.change and
+      group_number(group(earlier)) < group_number(group(later))
+  end
+
+  defp group(task), do: task.id |> String.split(".") |> hd()
+  defp group_number(group), do: String.to_integer(group)
 
   defp empty?(task), do: task.paths == [] and task.apps == []
 

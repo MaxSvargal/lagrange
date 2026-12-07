@@ -3,7 +3,7 @@
 ### Requirement: `coding-loop/FR-2113` - a change is rehearsed once before approval with its plan and one cheap turn
 
 `mix lagrange.loop rehearse CHANGE --approval` SHALL run only on a change that `mix openspec.check` with it named finds ready
-(`verification/FR-9125`). It SHALL write the change's dry-run plan, then run one turn of the cheapest model of the loop's model table on
+(`verification/FR-9127`). It SHALL write the change's dry-run plan, then run one turn of the cheapest model of the loop's model table on
 the change's first startable task, in a scratch worktree of the base, with that task's prompt, a budget of its
 `{tokens:}`, and the instruction to change nothing and answer `doable` or `not_doable` with one `file:line - reason`
 per spec line it cannot meet. It SHALL remove the scratch worktree and write

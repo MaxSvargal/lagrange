@@ -18,6 +18,7 @@ defmodule LagrangeGen.PageController do
 
       defp page(conn, page) do
         conn
+        |> merge_assigns(return_to: current_path(conn))
         |> merge_assigns(Map.to_list(PageData.load(page, get_session(conn, :visitor_id))))
         |> refill()
       end
@@ -48,8 +49,20 @@ defmodule LagrangeGen.PageController do
         end
       end
 
-      defp back_to(params),
-        do: Map.get(@paths, params["_page"]) || record_page(params["_page"]) || "/"
+      defp back_to(params) do
+        own_address(params["_return"]) || Map.get(@paths, params["_page"]) ||
+          record_page(params["_page"]) || "/"
+      end
+
+      defp own_address("/" <> _ = address) do
+        path = address |> String.split("?") |> hd()
+
+        if not String.starts_with?(address, "//") and
+             (path in Map.values(@paths) or record_page(path)),
+           do: address
+      end
+
+      defp own_address(_address), do: nil
 
       defp record_page(page) when is_binary(page),
         do: if(page =~ ~r|\\A/[a-z0-9_]+/[0-9a-f-]{36}\\z|, do: page)

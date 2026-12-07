@@ -216,6 +216,16 @@ defmodule Lagrange.Loop.Watch do
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
     claimed = claimed(root, live, claims)
+
+    claimed =
+      Map.merge(
+        Lagrange.Loop.PushedClaims.read(
+          root,
+          lapse ++ [base: opts[:base]]
+        ),
+        claimed
+      )
+
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     Lagrange.Loop.PlanItems.tick(root, config, now: opts[:now], running: running)
 
@@ -375,6 +385,14 @@ defmodule Lagrange.Loop.Watch do
     Inbox.waits(root, decision.waiting)
     Lagrange.Loop.HostFaults.watch(root)
     running = holding(live) + length(started) + length(planned)
+
+    Lagrange.Loop.Vitals.watch(root, config, %{
+      now: crash.now,
+      limit: limit,
+      running: running,
+      decision: decision,
+      seams: opts[:vitals] || []
+    })
 
     if seat.lanes,
       do:
@@ -2649,7 +2667,7 @@ defmodule Lagrange.Loop.Watch do
   defp silenced?(silent, stop, events, now),
     do: silent > stop and not Enum.any?(events, &waits_until?(&1, now))
 
-  # `coding-loop/FR-2046`: one orchestrator item per run the watch ended.
+  # `coding-loop/FR-2054`: one orchestrator item per run the watch ended.
   defp run_ended(root, config, loop, reason) do
     run = String.slice(loop.id, 0, 8)
 

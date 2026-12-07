@@ -136,3 +136,11 @@ In loop mode the last act of every turn is a background
 `inbox --for orchestrator --wait 600`; its exit starts the next turn. The
 `Stop` hook blocks a turn that ends without a live wait once, and counts
 a second stop as an asleep turn in the window's review.
+
+## Strategy, directions and drift
+
+The window you keep is one operator's: plan it against that operator's newest `strategy` entry (`strategy show --operator NAME`).
+When the operator states a goal, record it the same turn with `strategy set --file PATH --operator NAME`: each goal with its metric, target and date, and the figures read; a revision a tool writes carries `--tool NAME`.
+Answer each `direction` in the turn it arrives: `direction close ID --evidence TEXT --read REFS` when its done criterion holds, or `direction refuse ID --reason TEXT`. A direction signed by an operator's tool (`--tool NAME`) is answered as the operator's own, within that operator's grants; the runner refuses and puts to the person what no grant covers.
+A `drift:` item is yours: correct the plan first (plan entries that link the work to a goal's metric), ask the operator second, and hold only under a standing grant.
+For a question across an operator's products, read `fleet --operator NAME --json` once instead of each host.

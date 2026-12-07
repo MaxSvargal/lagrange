@@ -135,6 +135,18 @@ defmodule LagrangeTestKit do
       example: "test/examples/events_test.exs"
     },
     %{
+      entry: {LagrangeTestKit.Queries, :own_count, 3},
+      practice: "owner-per-test",
+      replaces: [:unscoped_count],
+      example: "test/examples/own_count_test.exs"
+    },
+    %{
+      entry: {LagrangeTestKit.Queries, :written_here, 0},
+      practice: "owner-per-test",
+      replaces: [],
+      example: "test/examples/own_count_test.exs"
+    },
+    %{
       entry: {LagrangeTestKit.Queries, :capture_queries, 2},
       practice: "wait-on-events",
       replaces: [],

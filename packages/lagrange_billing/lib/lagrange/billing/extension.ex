@@ -124,7 +124,8 @@ defmodule Lagrange.Billing.Extension do
                "`config :lagrange_billing, Lagrange.Billing.Rates, rates:` is ignored: " <>
                  "`Lagrange.Billing, rates:` is set. Remove the old key."},
             else: :ok
-        end
+        end,
+        paid_plans_without_a_row: fn -> Lagrange.Billing.unlisted_paid_plans_check() end
       ]
   end
 end

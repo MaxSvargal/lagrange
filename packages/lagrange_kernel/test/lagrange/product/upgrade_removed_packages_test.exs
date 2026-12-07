@@ -133,6 +133,6 @@ defmodule Lagrange.Product.UpgradeRemovedPackagesTest do
       |> Enum.join("\n")
 
     assert printed =~ ~r/-.*\{:lagrange_platform, path: lagrange\("lagrange_platform"\)/
-    assert printed =~ ~r/\+.*\{:lagrange_billing, path: lagrange\("lagrange_billing"\)/
+    assert printed =~ ~r/\+.*\{:lagrange_billing, lagrange\(:lagrange_billing\)\}/
   end
 end

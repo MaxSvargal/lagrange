@@ -129,7 +129,7 @@ defmodule Gatehouse.GraphTest do
   describe "measure/2" do
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "counts references to other nodes off the AST", %{tmp_dir: dir} do
-      Gatehouse.Config.put_override(:cache_dir, Path.join(dir, "cache"))
+      Gatehouse.Config.put_scoped(:cache_dir, Path.join(dir, "cache"))
 
       a =
         put(dir, "a.ex", """
@@ -224,7 +224,7 @@ defmodule Gatehouse.GraphTest do
   describe "References" do
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "full_names/2 resolves aliases, multi-aliases and literal concat", %{tmp_dir: dir} do
-      Gatehouse.Config.put_override(:cache_dir, Path.join(dir, "cache"))
+      Gatehouse.Config.put_scoped(:cache_dir, Path.join(dir, "cache"))
 
       path =
         put(dir, "a.ex", """

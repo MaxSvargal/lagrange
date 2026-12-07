@@ -49,11 +49,11 @@ defmodule Mix.Tasks.LagrangeKernel.InstallTest do
       ])
 
     assert_has_patch(igniter, "mix.exs", """
-    + |      {:lagrange_engine, path: lagrange("lagrange_engine"), env: Mix.env()},
+    + |      {:lagrange_engine, lagrange(:lagrange_engine)},
     """)
 
     assert source(igniter, "mix.exs") =~
-             ~s|defp lagrange(package)|
+             ~s|defp lagrange(name)|
 
     assert source(igniter, "mix.exs") =~
              ~s|System.get_env("LAGRANGE_PATH") \|\| Path.expand("..", __DIR__)|

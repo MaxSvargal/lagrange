@@ -7,7 +7,10 @@ product built on it (`gatehouse`, `gatehouse_openspec`).
 ## Consuming Lagrange from a product
 
 A product pins this repository as one git dependency and takes each package
-it needs as a path dependency into that checkout.
+it needs with one call, `{:name, lagrange(:name)}`, which gives the path into that checkout
+and the `env:` the package needs; options of the line follow as `lagrange(:name) ++ [only: :test]`.
+`gatehouse` and `lagrange_test_kit` add `override: true`: the packages take them as test-only
+children without an `env:`, which the product's `env: Mix.env()` line would otherwise diverge from.
 
 The root `mix.exs` adds the pin through `lagrange_source/1` and resolves
 the checkout in `lagrange/1`, so a local clone named by `LAGRANGE_PATH`
@@ -18,19 +21,15 @@ defp deps do
   [
     {:lagrange,
      lagrange_source(git: "https://github.com/GravitinoUp/lagrange.git", ref: "<sha>")},
-    {:gatehouse, path: lagrange("gatehouse"), only: [:dev, :test], runtime: false},
-    {:gatehouse_openspec,
-     path: lagrange("gatehouse_openspec"), only: [:dev, :test], runtime: false}
+    {:gatehouse, lagrange(:gatehouse) ++ [only: [:dev, :test], runtime: false, override: true]},
+    {:gatehouse_openspec, lagrange(:gatehouse_openspec) ++ [only: [:dev, :test], runtime: false]}
   ]
 end
 
-defp lagrange(package),
-  do:
-    Path.join([
-      System.get_env("LAGRANGE_PATH") || Path.expand("deps/lagrange", __DIR__),
-      "packages",
-      package
-    ])
+defp lagrange(name) do
+  checkout = System.get_env("LAGRANGE_PATH") || Path.expand("deps/lagrange", __DIR__)
+  [path: Path.join([checkout, "packages", Atom.to_string(name)]), env: Mix.env()]
+end
 
 defp lagrange_source(pin) do
   case System.get_env("LAGRANGE_PATH") do
@@ -52,7 +51,7 @@ repository's workspace `mix.exs`, whose deps a product never needs; `app:
 false` keeps it out of the product's applications. An app under the product
 has the same `lagrange/1`, with `"../../deps/lagrange"`, and takes its
 runtime packages the same way, e.g.
-`{:lagrange_engine, path: lagrange("lagrange_engine")}`.
+`{:lagrange_engine, lagrange(:lagrange_engine)}`.
 
 That is the only place a product names the checkout (`platform/FR-079`).
 Each package carries its own defaults, so the product's config imports no

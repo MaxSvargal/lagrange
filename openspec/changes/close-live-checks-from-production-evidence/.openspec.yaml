@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent
+metric: live_check_tasks_open_over_a_day lower

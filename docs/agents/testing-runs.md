@@ -261,6 +261,12 @@ false` would run in no shard at all.
   do not count as output; a holder that only waits ends as hung, and its
   last line names what it last waited for.
   (check: packages/gatehouse/test/gatehouse/heavy_hold_bound_test.exs)
+* **A gate's child that printed nothing and used no CPU for `hang_minutes` ends with a `hung:` line** (`testing/FR-1397`). Every child the queue runner, the mutation runner, the overload rerun and the remote streams start runs under `Gatehouse.Child`: exit 124 and `hung: printed nothing and used no CPU for N minutes: COMMAND in DIR`, its process group ended with it. `heavy_run: [hang_minutes: 0]` turns the quiet bound off.
+  (check: packages/gatehouse/test/gatehouse/child_test.exs)
+* **A quiet gate prints a heartbeat** (`testing/FR-1399`). A gate that printed nothing for 60 s while it waits on running steps, on a seat for an overload rerun or on that rerun prints `gate: 12m30s; waiting on STEP 9m (last output 4m ago)`, one entry per step it waits on; a busy gate prints none. The heartbeat is output, so an outer `hang_minutes` watch counts it: the inner bound of `Gatehouse.Child` ends an inner hang. The precommit offload and the remote streams end a seat that goes quiet for `hang_minutes` as well.
+  (check: packages/gatehouse/test/gatehouse/gates_heartbeat_test.exs)
+* **No gate code moves the VM's working directory** (`testing/FR-1400`). A Mix task Mix runs once per umbrella child runs as a child process; when a step lands with the VM's working directory moved, the gate puts it back and fails that step with `moved the VM's working directory to DIR`.
+  (check: packages/gatehouse/test/gatehouse/gates_working_directory_test.exs)
 
 ## A browser step that failed
 

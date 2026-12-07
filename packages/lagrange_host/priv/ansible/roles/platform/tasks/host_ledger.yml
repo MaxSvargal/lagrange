@@ -72,6 +72,7 @@
 - name: A tenant's domains from its ledger row
   ansible.builtin.set_fact:
     lagrange_phx_host_default: "{{ lagrange_ledger_row.domains | first }}"
+    lagrange_slot_domains: "{{ lagrange_ledger_row.domains }}"
   when: lagrange_host is defined and lagrange_ledger_row.domains | default([]) | length > 0
 
 - name: The subordinate id lines on this host

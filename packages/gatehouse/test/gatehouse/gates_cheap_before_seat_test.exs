@@ -136,6 +136,7 @@ defmodule Gatehouse.GatesCheapBeforeSeatTest do
     Process.delete(:landed)
     Process.delete(:freeing)
     File.rm(Path.join(Config.root(), "_build/prepush.passed"))
+    Config.put_scoped(:env, %{"GATEHOUSE_ALL" => if(opts[:all], do: "1")})
 
     outcome =
       try do

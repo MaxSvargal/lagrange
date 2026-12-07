@@ -39,6 +39,7 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
         "an agent's diff keeps each change's tasks and ticks a task with its evidence (`verification/FR-1004`)",
       command: "Gatehouse.OpenSpec.TaskLedger.run/2",
       run: fn _argv -> run(Config.root()) end,
+      load: :steady,
       actor: true,
       guards: :security,
       fix:

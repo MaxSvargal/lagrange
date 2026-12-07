@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-06
+status: approved
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: orchestrator
+metric: hand_installed_product_instances lower

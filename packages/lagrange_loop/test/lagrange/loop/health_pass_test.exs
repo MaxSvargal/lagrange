@@ -282,17 +282,26 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert Inbox.wait(ctx.root, 1, poll_ms: 50) == []
 
       steward_log!(ctx.log, for(m <- 1..5, do: {m, "failed: no model runner"}))
+      snapshot = length(LagrangeTestKit.Queries.capture_queries(fn -> Inbox.items(ctx.root) end))
+      handler = "inbox-wait-#{inspect(self())}"
+      :telemetry.attach(handler, [:lagrange, :loop, :repo, :query], &__MODULE__.queried/4, self())
+      on_exit(fn -> :telemetry.detach(handler) end)
 
-      opener =
-        Task.async(fn ->
-          Process.sleep(200)
-          HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
-        end)
+      waiter = Task.async(fn -> Inbox.wait(ctx.root, 60, poll_ms: 50) end)
+      pid = waiter.pid
 
-      assert [item] = Inbox.wait(ctx.root, 5, poll_ms: 50)
+      for _ <- 1..snapshot,
+          do: assert_receive({:queried, ^pid}, LagrangeTestKit.Load.scale(10_000))
+
+      HealthPass.run(ctx.root, log: ctx.log, units: nil, now: at(10), config: [])
+
+      assert [item] = Task.await(waiter, :infinity)
       assert item.key == "alert:steward:failing"
-      Task.await(opener)
     end
+  end
+
+  def queried(_event, _measurements, _meta, test) do
+    if test in Process.get(:"$callers", []), do: send(test, {:queried, self()})
   end
 
   describe "coding-loop/FR-1920 builds on the loop host" do

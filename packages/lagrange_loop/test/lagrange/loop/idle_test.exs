@@ -46,7 +46,7 @@ defmodule Lagrange.Loop.IdleTest do
 
     assert [call] = calls(log)
     assert [%{"change" => "crit", "kind" => "approval"}] = call["person"]
-    assert call["orchestrator"] == 2
+    assert call["orchestrator"] == 3
     assert [_digest] = digests(root)
   end
 

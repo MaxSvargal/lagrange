@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2050/S1
+    test: packages/gatehouse/test/gatehouse/source_cache_test.exs
+    app: gatehouse
+  - id: testing/FR-2050/S2
+    test: packages/gatehouse/test/gatehouse/source_cache_test.exs
+    app: gatehouse
+  - id: testing/FR-2050/S3
+    test: packages/gatehouse/test/gatehouse/source_cache_test.exs
+    app: gatehouse
+  - id: testing/FR-2051/S1
+    test: packages/gatehouse/test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: testing/FR-2051/S2
+    test: packages/gatehouse/test/gatehouse/text_test.exs
+    app: gatehouse
+  - id: testing/FR-2052/S1
+    test: packages/gatehouse/test/gatehouse/report_test.exs
+    app: gatehouse

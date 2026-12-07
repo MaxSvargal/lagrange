@@ -27,6 +27,8 @@ defmodule Lagrange.Loop.Config do
     red harness (`coding-loop/FR-1590`); and `output_minutes:`, the window
     of the no-output item (`coding-loop/FR-578`).
   - `archive:`, run on the archived tree before its commit (`coding-loop/FR-270`);
+    `archive_gate:`, the commands that judge an archive run's archived tree
+    (`coding-loop/FR-269`);
     `finish: [merged:]`, run on the finish's rebased head before its landing gate,
     their changes committed (`coding-loop/FR-1543`);
     `prepare:`, mix commands a slot runs after `compile` (`coding-loop/FR-645`);
@@ -37,6 +39,8 @@ defmodule Lagrange.Loop.Config do
   - `lanes:`, `plan:` and `budget: [weekly_tokens:, reserve:]` (`coding-loop/FR-140`),
     and `load_per_core:`, shown by `status` beside the host profile's
     (`coding-loop/FR-523`); no turn waits on the load (`coding-loop/FR-1917`).
+  - `fleet:`: `file:`, the fleet file, and `checkouts:`, each product's directory on
+    its loop host (default `/srv/PRODUCT`), read by `fleet` (`coding-loop/FR-2055`).
   - `orchestrator:`: `brief_bytes:`, `presence_minutes:` (`coding-loop/FR-196`),
     `handoff: [on_compaction:, context_tokens:, landings:]` (`coding-loop/FR-198`),
     `window: [tokens:]` (`coding-loop/FR-753`), `runway_hours:`
@@ -65,6 +69,8 @@ defmodule Lagrange.Loop.Config do
     off, `coding-loop/FR-1993`); `agent_share: [window_s:, foreign_share:, loops_reserved:]`,
     the health pass's agent share check (`coding-loop/FR-1955`).
   - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
+  - `vitals:`: the autonomy targets (`coding-loop/FR-887`) and `minutes:`, the
+    clock of the watch's `vitals` entry (`coding-loop/FR-2039`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -93,6 +99,7 @@ defmodule Lagrange.Loop.Config do
     gate: "precommit",
     task_gate: :async,
     finish_gate: "prepush",
+    archive_gate: ["openspec validate --strict", "mix gatehouse.openspec.check"],
     repairs: 2,
     forbidden_env: [],
     tools: [],
@@ -151,6 +158,7 @@ defmodule Lagrange.Loop.Config do
     health: [],
     vitals: [],
     orchestrator: [],
+    fleet: [],
     archive: [],
     standing: [],
     prepare: [],
@@ -197,7 +205,8 @@ defmodule Lagrange.Loop.Config do
     loop_closed_share: 0.9,
     overload_recover_min: 30,
     diverged_recover_min: 30,
-    death_recover_min: 15
+    death_recover_min: 15,
+    minutes: 60
   ]
   @land [auto: true, intake: nil, handoff: false]
   @orchestrator [
@@ -209,6 +218,7 @@ defmodule Lagrange.Loop.Config do
     runway_hours: 4,
     objectives: [item_age_minutes: 10, runway_low_minutes: 0]
   ]
+  @fleet [file: nil, checkouts: %{}]
   @window [tokens: 200_000]
   @objectives [:item_age_minutes, :runway_low_minutes]
   @handoff [on_compaction: false, context_tokens: nil, landings: nil]
@@ -265,7 +275,9 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:health, &health!/1)
     |> Keyword.update!(:vitals, &vitals!/1)
     |> Keyword.update!(:orchestrator, &orchestrator!/1)
+    |> Keyword.update!(:fleet, &fleet!/1)
     |> Keyword.update!(:archive, &archive!/1)
+    |> Keyword.update!(:archive_gate, &archive_gate!/1)
     |> Keyword.update!(:standing, &standing!/1)
     |> Keyword.update!(:prepare, &prepare!/1)
     |> Keyword.update!(:after_landing, &after_landing!/1)
@@ -406,6 +418,16 @@ defmodule Lagrange.Loop.Config do
         )
   end
 
+  defp archive_gate!(commands) do
+    if is_list(commands) and Enum.all?(commands, &is_binary/1),
+      do: commands,
+      else:
+        raise(
+          ArgumentError,
+          "loop: [archive_gate: #{inspect(commands)}] is not a list of commands"
+        )
+  end
+
   defp prepare!(commands) do
     if is_list(commands) and Enum.all?(commands, &argv?/1),
       do: commands,
@@ -430,6 +452,23 @@ defmodule Lagrange.Loop.Config do
 
   defp public!(url),
     do: raise(ArgumentError, "loop: [public: #{inspect(url)}] is not a repository URL")
+
+  defp fleet!(section) do
+    section = Keyword.validate!(section, @fleet)
+
+    cond do
+      not (is_nil(section[:file]) or (is_binary(section[:file]) and section[:file] != "")) ->
+        raise ArgumentError, "loop: [fleet: [file: #{inspect(section[:file])}]] is not a path"
+
+      not (is_map(section[:checkouts]) and
+               Enum.all?(section[:checkouts], fn {k, v} -> is_binary(k) and is_binary(v) end)) ->
+        raise ArgumentError,
+              "loop: [fleet: [checkouts: #{inspect(section[:checkouts])}]] is not a map of product to directory"
+
+      true ->
+        section
+    end
+  end
 
   defp code_paths!(paths) do
     if is_list(paths) and Enum.all?(paths, &is_binary/1),
@@ -496,6 +535,13 @@ defmodule Lagrange.Loop.Config do
     for {key, value} <- section, not (is_number(value) and value >= 0) do
       raise ArgumentError, "loop: [vitals: [#{key}: #{inspect(value)}]] is not a number >= 0"
     end
+
+    unless is_integer(section[:minutes]) and section[:minutes] > 0,
+      do:
+        raise(
+          ArgumentError,
+          "loop: [vitals: [minutes: #{inspect(section[:minutes])}]] is not a positive whole number"
+        )
 
     section
   end

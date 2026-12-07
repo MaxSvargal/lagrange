@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.LanesStopQueueTest do
   @moduledoc "`testing/FR-1328`: a lane that will not start does not wait for a slot."
   # protects: a stopped run reports its queued lanes at once and takes no slot for them
-  # Sync: node_global -- it times a stopped run (1 s a withdrawal, 5 s the run), which the compile load of async neighbours outlasts.
+  # Sync: node_global -- S3 and S4 time withdrawals (1 s each, 300 ms for none), which the compile load of async neighbours outlasts.
   use ExUnit.Case, async: false
 
   alias Gatehouse.Tests.Lanes
@@ -58,6 +58,23 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
     end
   end
 
+  # The failed lane withdraws its run's lanes before it gives its slot back, so
+  # every withdrawal is in the mailbox when the give arrives.
+  defp withdrawn_by(lane) do
+    assert_receive {:give, ^lane}, 20_000
+    answer_withdrawals([])
+  end
+
+  defp answer_withdrawals(acc) do
+    receive do
+      {:withdraw, pid, ref} ->
+        send(pid, {ref, :withdrawn})
+        answer_withdrawals([pid | acc])
+    after
+      0 -> acc
+    end
+  end
+
   defp withdrawals(count, acc \\ []) do
     if length(acc) >= count do
       acc
@@ -76,15 +93,15 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
 
     send(first, {:slot, nil})
 
-    # Each withdrawal reaches the pool within the 1 s of `withdrawals/1`, and the pool
-    # answers it as the real pool does; the failed lane is on the run's list too.
-    withdrawn = withdrawals(61)
+    # Every queued lane is withdrawn at the stop, and the pool answers each
+    # withdrawal as the real pool does; no queued lane is ever given a slot.
+    withdrawn = withdrawn_by(first)
     assert Enum.all?(rest, fn {pid, _} -> pid in withdrawn end)
 
-    assert {{:raised, message}, %{"not_started" => 60}} = Task.await(task, 5_000)
+    assert {{:raised, message}, %{"not_started" => 60}} = Task.await(task, 20_000)
     assert message =~ "not started"
     # No lane of the run took a slot after the stop.
-    refute_received {:take, _, _, _, _}
+    refute_received {:take, _, _, _, _, _}
   end
 
   @tag scenario: "testing/FR-1328/S2"
@@ -151,11 +168,11 @@ defmodule Gatehouse.Tests.LanesStopQueueTest do
     send(first_pid, {:slot, nil})
     # Four lanes of the first run, the lane itself included, are withdrawn; the
     # other run's lane is not.
-    withdrawn = withdrawals(4)
+    withdrawn = withdrawn_by(first_pid)
     queued = for {pid, _} <- taken, pid not in withdrawn, do: pid
     assert [_other_run_lane] = queued
 
-    assert {{:raised, _}, %{"not_started" => 3}} = Task.await(first, 5_000)
+    assert {{:raised, _}, %{"not_started" => 3}} = Task.await(first, 20_000)
 
     send(hd(queued), {:slot, nil})
     assert {:ok, _} = Task.await(second, 20_000)

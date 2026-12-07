@@ -4,31 +4,31 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: verification/FR-9125/S1
+  - id: verification/FR-9127/S1
     test: test/openspec_check_change_test.exs
     app: lagrange_ops
-  - id: verification/FR-9125/S2
+  - id: verification/FR-9127/S2
     test: test/openspec_check_change_test.exs
     app: lagrange_ops
-  - id: verification/FR-9125/S3
+  - id: verification/FR-9127/S3
     test: test/openspec_check_change_test.exs
     app: lagrange_ops
-  - id: verification/FR-9125/S4
+  - id: verification/FR-9127/S4
     test: test/openspec_check_change_test.exs
     app: lagrange_ops
-  - id: verification/FR-9125/S5
+  - id: verification/FR-9127/S5
     test: test/openspec_check_change_test.exs
     app: lagrange_ops
-  - id: verification/FR-9125/S6
+  - id: verification/FR-9127/S6
     test: test/gatehouse/open_spec/ready_check_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9126/S1
+  - id: verification/FR-9128/S1
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9126/S2
+  - id: verification/FR-9128/S2
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9126/S3
+  - id: verification/FR-9128/S3
     test: test/gatehouse/open_spec/approve_ready_test.exs
     app: gatehouse_openspec
   - id: verification/FR-1178/S5

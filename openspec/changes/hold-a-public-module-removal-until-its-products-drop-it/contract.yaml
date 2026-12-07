@@ -1,0 +1,30 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: gates/FR-1588/S1
+    test: test/canary_removal_item_test.exs
+    app: lagrange_ops
+  - id: gates/FR-1588/S2
+    test: test/canary_removal_item_test.exs
+    app: lagrange_ops
+  - id: gates/FR-1588/S3
+    test: test/canary_removal_item_test.exs
+    app: lagrange_ops
+  - id: gates/FR-1588/S4
+    test: test/canary_removal_item_test.exs
+    app: lagrange_ops
+  - id: gates/FR-1589/S1
+    test: test/gatehouse/open_spec/land_removal_hold_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-1589/S2
+    test: test/gatehouse/open_spec/land_removal_hold_test.exs
+    app: gatehouse_openspec
+  - id: gates/FR-1589/S3
+    test: test/lagrange/loop/waive_removal_test.exs
+    app: lagrange_loop

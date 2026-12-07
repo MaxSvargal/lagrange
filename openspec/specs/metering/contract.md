@@ -84,6 +84,7 @@ Then:
 | `backend_kind` | `Atom` | no | yes | -- |
 | `backend_ref` | `String` | yes | yes | -- |
 | `call` | `String` | yes | yes | -- |
+| `credit_reservation_id` | `UUID` | yes | yes | -- |
 | `credits` | `Decimal` | yes | yes | -- |
 | `currency` | `String` | yes | yes | -- |
 | `funding_source` | `Atom` | no | yes | -- |
