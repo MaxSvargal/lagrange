@@ -12,4 +12,3 @@
     creates: "{{ lagrange_gateway_platform_ssh_dir }}/id_ed25519"
   become: true
   become_user: "{{ lagrange_gateway_platform_account }}"
-

@@ -1,9 +1,11 @@
 - name: Apply the tunnel's peers
   ansible.builtin.shell:
     cmd: >-
+      set -o pipefail &&
       wg syncconf {{ lagrange_wg_interface }} <(wg-quick strip {{ lagrange_wg_interface }}
       | awk -v key={{ lagrange_wg_key }} '{ print } /^\[Interface\]$/ { getline k < key; print "PrivateKey = " k }')
     executable: /bin/bash
+  changed_when: true
 
 - name: Reload systemd
   ansible.builtin.systemd_service:
