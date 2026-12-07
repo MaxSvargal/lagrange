@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: billing/FR-2223/S1
+    test: test/lagrange/billing/checkout_test.exs
+    app: lagrange_billing
+  - id: billing/FR-2223/S2
+    test: test/lagrange/billing/checkout_test.exs
+    app: lagrange_billing
