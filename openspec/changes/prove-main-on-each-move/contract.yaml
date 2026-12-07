@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2221/S1
+    test: test/loop_host_green_move_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2221/S2
+    test: test/loop_host_green_move_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2221/S3
+    test: test/loop_host_green_move_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2222/S1
+    test: test/loop_host_green_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2222/S2
+    test: test/loop_host_green_stop_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2222/S3
+    test: test/loop_host_green_stop_test.exs
+    app: lagrange_host

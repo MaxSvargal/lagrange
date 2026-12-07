@@ -6,3 +6,4 @@ depends_on: [restart-a-loop-that-crashed-on-the-platform]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop
+priority: 1

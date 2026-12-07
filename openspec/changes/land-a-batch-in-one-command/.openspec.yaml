@@ -6,3 +6,4 @@ depends_on: [queue-heavy-runs-and-wait-on-them-by-id, judge-every-verdict-agains
 blast_radius: critical
 autonomy: attended
 stream: gates
+priority: 1

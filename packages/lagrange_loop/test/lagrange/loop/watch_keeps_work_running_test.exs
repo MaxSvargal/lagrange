@@ -238,6 +238,17 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       assert Inbox.waiting(root) == []
     end
 
+    test "a loop refused at start supersedes no waiting run", %{dir: dir} do
+      root = repo!(dir, @one)
+      run = parked!(root, loop!(root, nil), "agent", "blocked: a live question")
+
+      Ash.create!(Loop, %{repo_root: root, changes: ["c"], base: "main"}, action: :refused)
+
+      tick(root)
+
+      assert Ash.get!(TaskRun, run.id).ask == "blocked: a live question"
+    end
+
     @tag scenario: "coding-loop/FR-1946/S2"
     test "a harness park is retried once the host's load is under its cores", %{dir: dir} do
       root = repo!(dir, @one)
