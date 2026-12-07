@@ -64,6 +64,9 @@ defmodule Lagrange.Platform.Test.FixtureProduct do
       direction: :payments,
       adapter: Lagrange.Integrations.Providers.Payments.Tochka
     )
+
+    provider(:ruble_pay, direction: :payments, adapter: Lagrange.Platform.TestSupport.RublePay)
+    provider(:dollar_pay, direction: :payments, adapter: Lagrange.Platform.TestSupport.DollarPay)
   end
 
   capabilities do

@@ -48,3 +48,53 @@ defmodule Lagrange.Platform.TestSupport.PagerGateway do
     )
   end
 end
+
+defmodule Lagrange.Platform.TestSupport.RublePay do
+  @moduledoc """
+  The fixture product's `:ruble_pay` payments adapter (`platform/FR-363`):
+  the stub provider's check, stating one-time payments in rubles.
+  """
+  @behaviour Lagrange.Integrations.Provider
+
+  alias Lagrange.Integrations.Providers.Stub
+
+  @impl true
+  defdelegate settings_schema(), to: Stub
+
+  @impl true
+  defdelegate secret_fields(), to: Stub
+
+  @impl true
+  defdelegate check(ctx), to: Stub
+
+  @impl true
+  def features, do: [:one_time]
+
+  @impl true
+  def currencies, do: ["RUB"]
+end
+
+defmodule Lagrange.Platform.TestSupport.DollarPay do
+  @moduledoc """
+  The fixture product's `:dollar_pay` payments adapter (`platform/FR-363`):
+  the stub provider's check, stating one-time payments in dollars.
+  """
+  @behaviour Lagrange.Integrations.Provider
+
+  alias Lagrange.Integrations.Providers.Stub
+
+  @impl true
+  defdelegate settings_schema(), to: Stub
+
+  @impl true
+  defdelegate secret_fields(), to: Stub
+
+  @impl true
+  defdelegate check(ctx), to: Stub
+
+  @impl true
+  def features, do: [:one_time]
+
+  @impl true
+  def currencies, do: ["USD"]
+end

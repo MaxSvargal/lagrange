@@ -11,7 +11,8 @@
 
 ## 2. Needs
 
-- [ ] 2.1 Write `platform/FR-363/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/integrations/missing_test.exs`, then add the optional `features/0` callback and `Lagrange.Integrations.missing/2` (design D2). {tokens: 30000}
+- [x] 2.1 Write `platform/FR-363/S1` to `S3` first in `packages/lagrange_kernel/test/lagrange/integrations/missing_test.exs`, then add the optional `features/0` callback and `Lagrange.Integrations.missing/2` (design D2). {tokens: 30000}
+  Verify: `cd packages/lagrange_kernel && mix test test/lagrange/integrations/missing_test.exs` green (S1 to S3). `features/0` and `currencies/0` landed with 1.1's `Provider` callbacks.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/integrations.ex -- currencies not compared
   Caught-by: packages/lagrange_kernel/test/lagrange/integrations/missing_test.exs -- "platform/FR-363/S1: rubles need a ruble provider"
 

@@ -114,6 +114,9 @@ end)
   `adapter.call(ctx, :start, [order, return_url, key])`: the provider reads
   the connection's credentials, never the release's, and each request is
   logged masked.
+- Before offering a paid feature, ask `Integrations.missing(tenant_id,
+  %{direction: :payments, features: [:recurring], currency: "RUB"})`: `[]`
+  means a connection already meets it, else the providers to offer.
 
 ## The SMS channel
 

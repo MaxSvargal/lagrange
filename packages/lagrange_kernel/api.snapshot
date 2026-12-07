@@ -270,6 +270,7 @@ fun Lagrange.Integrations.deliver/4
 fun Lagrange.Integrations.deliverable?/2
 fun Lagrange.Integrations.failure_limit/0
 fun Lagrange.Integrations.kernel_directions/0
+fun Lagrange.Integrations.missing/2
 fun Lagrange.Integrations.providers/1
 fun Lagrange.Integrations.release_env/0
 fun Lagrange.Integrations.use/3

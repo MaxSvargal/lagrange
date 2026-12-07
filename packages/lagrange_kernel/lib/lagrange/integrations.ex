@@ -152,6 +152,54 @@ defmodule Lagrange.Integrations do
     end
   end
 
+  @doc """
+  The needs of organization `tenant_id` that no active connection meets,
+  each with the declared providers that would meet it (`platform/FR-363`).
+  A need is `%{direction:, features:, currency:}`; a provider meets it when
+  its adapter's `features/0` hold every feature asked and, for a currency,
+  its `currencies/0` are `:any` or include it. A met need answers nothing.
+  """
+  @spec missing(Ash.UUID.t(), [map()]) :: [%{need: map(), offered: [atom()]}]
+  def missing(tenant_id, needs) when is_binary(tenant_id) and is_list(needs) do
+    for need <- needs,
+        offered = meeting(need),
+        not met?(tenant_id, need.direction, offered),
+        do: %{need: need, offered: offered}
+  end
+
+  defp meeting(need) do
+    for provider <- Declaration.providers(need.direction),
+        meets?(provider.adapter, need),
+        do: provider.name
+  end
+
+  defp met?(tenant_id, direction, providers) do
+    query =
+      Connection
+      |> Ash.Query.filter(direction == ^direction and state == :active and provider in ^providers)
+      |> Ash.Query.limit(1)
+
+    match?({:ok, _connection}, one(query, tenant_id))
+  end
+
+  defp meets?(adapter, need) do
+    Code.ensure_loaded?(adapter)
+    features = stated(adapter, :features, [])
+
+    Enum.all?(Map.get(need, :features, []), &(&1 in features)) and
+      currency?(stated(adapter, :currencies, []), Map.get(need, :currency))
+  end
+
+  defp currency?(_currencies, nil), do: true
+  defp currency?(:any, _currency), do: true
+
+  defp currency?(currencies, currency),
+    do: String.upcase(to_string(currency)) in Enum.map(currencies, &String.upcase/1)
+
+  defp stated(adapter, callback, default) do
+    if function_exported?(adapter, callback, 0), do: apply(adapter, callback, []), else: default
+  end
+
   defp used(direction, how) do
     case {Declaration.call?(direction), how} do
       {true, :call} ->
