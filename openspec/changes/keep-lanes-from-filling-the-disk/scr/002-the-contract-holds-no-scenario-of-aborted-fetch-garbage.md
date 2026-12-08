@@ -1,6 +1,6 @@
 # SCR-002: the contract holds no scenario of aborted-fetch garbage in seat clones
 
-Status: accepted (grant 13, 2026-12-08, orchestrator for MaxSvargal: rows appended to contract.yaml)
+Status: accepted
 
 Recommended: add the ten scenario rows below to `contract.yaml`, for the requirements `testing/FR-2067`, `deployment/FR-2301` and `coding-loop/FR-2242` that this change's tasks 8.1 to 8.4 added and built.
 
@@ -83,3 +83,9 @@ Capabilities affected: testing, deployment, coding-loop
 ## Alternatives considered
 
 - A new change for the incident: refused by the lane's brief, which names this change, and it would split disk-space work across two changes.
+
+## Decision
+
+By: orchestrator (for MaxSvargal, standing grant 13)
+Date: 2026-12-08
+Rationale: accepted as recommended; the ten rows are appended to contract.yaml.
