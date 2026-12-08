@@ -1,7 +1,9 @@
 ## 1. The tenants cluster leaves the platform host's backups
 
-- [ ] 1.1 Write `deployment/FR-2228/S1`, `S2` and `S3` first in `packages/lagrange_host/test/backups_tenant_cluster_test.exs` and `packages/lagrange_host/test/pg_live_cluster_test.exs`; red before the roles change. Then add `lagrange_db_unarchived_roles` to the databases role, `lagrange_backup_clusters` to the backups role, drop `tenants-full` and `tenants-diff` from its units, loop the stanza, WAL check, drill and restore templates over `lagrange_backup_clusters`, leave `archive_mode` and `archive_command` out of a tenant cluster's `cluster.conf.j2`, and make `lagrange-pg-dumps` skip the names in `LAGRANGE_PG_DUMP_SKIP`.
+- [x] 1.1 Write `deployment/FR-2228/S1`, `S2` and `S3` first in `packages/lagrange_host/test/backups_tenant_cluster_test.exs` and `packages/lagrange_host/test/pg_live_cluster_test.exs`; red before the roles change. Then add `lagrange_db_unarchived_roles` to the databases role, `lagrange_backup_clusters` to the backups role, drop `tenants-full` and `tenants-diff` from its units, loop the stanza, WAL check, drill and restore templates over `lagrange_backup_clusters`, leave `archive_mode` and `archive_command` out of a tenant cluster's `cluster.conf.j2`, and make `lagrange-pg-dumps` skip the names in `LAGRANGE_PG_DUMP_SKIP`.
   Verify: `cd packages/lagrange_host && mix test test/backups_tenant_cluster_test.exs test/pg_live_cluster_test.exs test/backups_size_test.exs test/host_cohost_test.exs` green.
+  Fault-injection: in `packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml`, dropped the `rejectattr('role', 'in', lagrange_db_unarchived_roles | default([]))` filter from `lagrange_backup_clusters`; four S1 tests went red, green again once restored.
+  Caught-by: `deployment/FR-2228/S1`
 
 ## 2. Tenant databases stream to another host
 

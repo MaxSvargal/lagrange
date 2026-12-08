@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Managed by Ansible (role backups). Restores both clusters into scratch and compares them with production.
+# Managed by Ansible (role backups). Restores the clusters into scratch and compares them with production.
 import hashlib
 import json
 import os
@@ -15,7 +15,7 @@ STATE = "{{ lagrange_backup_state_dir }}"
 SOCKET = "{{ lagrange_db_socket }}"
 PG_BIN = "/usr/lib/postgresql/{{ lagrange_pg_version }}/bin"
 CLUSTERS = {
-{% for cluster in lagrange_db_clusters %}
+{% for cluster in lagrange_backup_clusters %}
     "{{ cluster.name }}": {{ cluster.port }},
 {% endfor %}
 }

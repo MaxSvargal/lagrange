@@ -67,6 +67,22 @@
     ~ '  /etc/systemd/system/' ~ lagrange_product ~ '-backup-' ~ item.0.name ~ '.' ~ item.1) not in lagrange_backup_files_now.stdout_lines | default([])
   notify: Reload systemd
 
+- name: The tenants cluster's timers and services, which no backup on this host takes now
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      for name in tenants-full tenants-diff; do
+        unit={{ lagrange_product }}-backup-$name
+        [ -e "/etc/systemd/system/$unit.timer" ] || [ -e "/etc/systemd/system/$unit.service" ] || continue
+        systemctl disable --now "$unit.timer" || true
+        rm -f "/etc/systemd/system/$unit.timer" "/etc/systemd/system/$unit.service"
+        echo "removed $unit"
+      done
+    executable: /bin/bash
+  register: lagrange_backup_tenant_units_removed
+  changed_when: "'removed ' in lagrange_backup_tenant_units_removed.stdout"
+  notify: Reload systemd
+
 - name: Apply the units before enabling them
   ansible.builtin.meta: flush_handlers
 

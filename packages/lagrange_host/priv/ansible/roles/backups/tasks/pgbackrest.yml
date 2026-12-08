@@ -38,7 +38,7 @@
 
 - name: Each stanza exists, created where it does not
   ansible.builtin.command: pgbackrest --stanza={{ item.name }} --log-level-console=info stanza-create
-  loop: "{{ lagrange_db_clusters }}"
+  loop: "{{ lagrange_backup_clusters }}"
   loop_control:
     label: "{{ item.name }}"
   become: true
@@ -48,7 +48,7 @@
 
 - name: Archiving and the repository answer for each stanza
   ansible.builtin.command: pgbackrest --stanza={{ item.name }} --archive-timeout=60 check
-  loop: "{{ lagrange_db_clusters }}"
+  loop: "{{ lagrange_backup_clusters }}"
   loop_control:
     label: "{{ item.name }}"
   become: true

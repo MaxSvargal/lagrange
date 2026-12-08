@@ -28,6 +28,8 @@
       - "{{ lagrange_pg_dump_dir }}"
       - pre-change
       - "{{ lagrange_pg_dump_keep }}"
+  environment:
+    LAGRANGE_PG_DUMP_SKIP: "{{ lagrange_db_clusters | selectattr('role', 'in', lagrange_db_unarchived_roles | default([])) | map(attribute='name') | join(' ') }}"
   register: lagrange_pg_dumped
   changed_when: lagrange_pg_dumped.stdout is search('^dumped ', multiline=True)
   when:

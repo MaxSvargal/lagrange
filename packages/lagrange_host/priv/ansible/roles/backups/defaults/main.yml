@@ -38,6 +38,9 @@ lagrange_backup_release_current: "/opt/{{ lagrange_product }}/deployed/current"
 lagrange_rehearsal_recipient: ""
 lagrange_rehearsal_credential_key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
+# The clusters this host backs up; the tenants cluster is in none of them (deployment/FR-2228).
+lagrange_backup_clusters: "{{ lagrange_db_clusters | rejectattr('role', 'in', lagrange_db_unarchived_roles | default([])) | list }}"
+
 lagrange_backup_pgbackrest_conf: /etc/pgbackrest/pgbackrest.conf
 
 lagrange_backup_rclone_env: "/etc/{{ lagrange_product }}/backup-rclone.env"
@@ -68,10 +71,8 @@ lagrange_backup_units:
   - {name: objects-prune, signal: objects-sync, description: Drop object history past retention, env_file: "{{ lagrange_backup_rclone_env }}", calendar: "*-*-* 03:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-objects-prune"}
   - {name: platform-full, signal: backup-platform, description: Full backup of the platform cluster, user: postgres, calendar: "Sun *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=full backup && pgbackrest --stanza=platform expire"}
   - {name: platform-diff, signal: backup-platform, description: Differential backup of the platform cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:30:00 UTC", exec: "pgbackrest --stanza=platform --type=diff backup && pgbackrest --stanza=platform expire"}
-  - {name: tenants-full, signal: backup-tenants, description: Full backup of the tenants cluster, user: postgres, calendar: "Sun *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=full backup && pgbackrest --stanza=tenants expire"}
-  - {name: tenants-diff, signal: backup-tenants, description: Differential backup of the tenants cluster, user: postgres, calendar: "Mon..Sat *-*-* 02:45:00 UTC", exec: "pgbackrest --stanza=tenants --type=diff backup && pgbackrest --stanza=tenants expire"}
   - {name: product-dumps, signal: product-dumps, description: Dump every product database, calendar: "*-*-* 02:15:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-product-dumps"}
-  - {name: restore-drill, signal: restore-drill, description: Restore both clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-restore-drill"}
+  - {name: restore-drill, signal: restore-drill, description: Restore the clusters into scratch and compare them with production, calendar: "Sun *-*-1..7 04:00:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-restore-drill"}
   - {name: wal-archive, signal: wal-archive, description: WAL archive health check, calendar: "*-*-* *:00/5:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-wal-archive-check"}
 
 lagrange_backup_rehearsal_module: Lagrange.Platform.Release
@@ -85,7 +86,7 @@ lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_p
 lagrange_backup_guest: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 # On a shared host each dump also goes into the product's restic repository (deployment/FR-207/S3).
 lagrange_backup_dump_generations: "{{ lagrange_backup_guest | bool or lagrange_host_guests | default([]) | length > 0 }}"
-lagrange_backup_machine_units: [platform-full, platform-diff, tenants-full, tenants-diff, restore-drill, wal-archive, rehearsal-export]
+lagrange_backup_machine_units: [platform-full, platform-diff, restore-drill, wal-archive, rehearsal-export]
 lagrange_backup_machine_scripts: [wal-archive-check, restore, restore-drill, rehearsal-export]
 lagrange_backup_machine_secrets: [PGBACKREST_CIPHER_PASS]
 lagrange_backup_own_units: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | rejectattr('name', 'in', lagrange_backup_machine_units if lagrange_backup_guest | bool else []) | list }}"

@@ -13,9 +13,11 @@ log_line_prefix = '%m [%p] %q%u@%d '
 logging_collector = off
 {% if lagrange_backups_enabled | default(false) | bool %}
 wal_level = replica
+{% if lagrange_dbc.role not in lagrange_db_unarchived_roles | default([]) %}
 archive_mode = on
 archive_command = 'pgbackrest --stanza={{ lagrange_dbc.name }} archive-push %p'
 archive_timeout = 60s
+{% endif %}
 wal_compression = zstd
 {% endif %}
 {% if lagrange_dbc.role == 'platform' %}

@@ -6,7 +6,7 @@
 # Dumps every running PostgreSQL cluster of this host whole with pg_dumpall, gzipped, to
 # DIR/KIND/<UTC stamp>-<major>-<name>.sql.gz, under directories only root can enter, and
 # keeps the newest KEEP dumps of each cluster, each read as its owner through its own socket
-# directory. A cluster that is down is named and skipped:
+# directory. A cluster that is down, or named in LAGRANGE_PG_DUMP_SKIP, is named and skipped:
 # its data stays on disk. With --check, each new dump is restored into a scratch server on a
 # private socket, and its databases with their table counts are compared with what the
 # dump held: the running cluster's inventory is read before and after the dump, and a
@@ -110,6 +110,12 @@ while read -r ver name port state owner _ <&3; do
     online*) ;;
     *)
       echo "notice: $ver/$name is $state and not dumped; its data stays on disk"
+      continue
+      ;;
+  esac
+  case " ${LAGRANGE_PG_DUMP_SKIP:-} " in
+    *" $name "*)
+      echo "notice: $ver/$name is kept out of the host's backups and not dumped"
       continue
       ;;
   esac

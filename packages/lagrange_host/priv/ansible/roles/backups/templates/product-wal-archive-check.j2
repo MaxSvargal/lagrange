@@ -7,7 +7,7 @@
 set -u
 rc=0
 failing=""
-{% for cluster in lagrange_db_clusters %}
+{% for cluster in lagrange_backup_clusters %}
 state="{{ lagrange_backup_state_dir }}/wal-archive-{{ cluster.name }}"
 bad=$(runuser -u postgres -- psql -h {{ lagrange_db_socket }} -p {{ cluster.port }} -U postgres -Atc \
   "select coalesce(last_failed_time > coalesce(last_archived_time, '-infinity'), false) from pg_stat_archiver" 2>/dev/null)

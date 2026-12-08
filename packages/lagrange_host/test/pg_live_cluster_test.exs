@@ -465,6 +465,34 @@ defmodule LagrangeHost.PgLiveClusterTest do
     end
   end
 
+  describe "deployment/FR-2228/S3" do
+    @describetag scenario: "deployment/FR-2228/S3"
+
+    test "a package change dumps the platform cluster and skips the tenant cluster", %{
+      tmp_dir: dir
+    } do
+      clusters = [
+        %{"name" => "platform", "port" => 5432, "role" => "platform"},
+        %{"name" => "tenants", "port" => 5433, "role" => "tenant"}
+      ]
+
+      {out, 0, log} =
+        play(
+          dir,
+          ["package_dump.yml"],
+          %{"lagrange_db_clusters" => clusters},
+          [{"18", "platform", 5432, "online", @held}, {"18", "tenants", 5433, "online", @held}],
+          installed: @older
+        )
+
+      assert [platform] = dumps(dir), out
+      assert platform =~ "-18-platform.sql.gz"
+      assert log =~ "pg_dumpall -p 5432", out
+      refute log =~ "-p 5433", out
+      assert out =~ "18/tenants", out
+    end
+  end
+
   describe "deployment/FR-373/S3" do
     @describetag scenario: "deployment/FR-373/S3"
 

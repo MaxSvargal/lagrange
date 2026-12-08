@@ -4,6 +4,8 @@ lagrange_pgdg_list: /etc/apt/sources.list.d/pgdg.list
 lagrange_apt_sources_dir: /etc/apt/sources.list.d
 
 lagrange_db_extra_clusters: []
+# Roles whose clusters are kept out of every backup on this host (deployment/FR-2228).
+lagrange_db_unarchived_roles: [tenant]
 lagrange_db_clusters: "{{ [{'name': 'platform', 'port': 5432, 'role': 'platform', 'shared_mb': lagrange_platform_shared_mb, 'cache_mb': lagrange_platform_cache_mb, 'work_mb': lagrange_platform_work_mb, 'max_conn': lagrange_platform_max_connections}] + lagrange_db_extra_clusters }}"
 lagrange_tenant_pool_port: ""
 lagrange_db_absent_roles: []

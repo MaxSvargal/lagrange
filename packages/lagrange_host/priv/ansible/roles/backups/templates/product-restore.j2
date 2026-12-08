@@ -67,7 +67,7 @@ cluster)
   name=$1
   shift
   case "$name" in
-{% for cluster in lagrange_db_clusters %}
+{% for cluster in lagrange_backup_clusters %}
   {{ cluster.name }}) cluster_unit=postgresql@{{ lagrange_pg_version }}-{{ cluster.name }}.service; cluster_dir=/var/lib/postgresql/{{ lagrange_pg_version }}/{{ cluster.name }} ;;
 {% endfor %}
   *) refuse "unknown cluster $name" ;;

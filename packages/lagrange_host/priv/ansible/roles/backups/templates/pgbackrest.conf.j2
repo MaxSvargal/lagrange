@@ -27,7 +27,7 @@ archive-push-queue-max={{ lagrange_backup_archive_queue_max }}
 log-path={{ lagrange_backup_log_dir }}
 log-level-console=warn
 
-{% for cluster in lagrange_db_clusters %}
+{% for cluster in lagrange_backup_clusters %}
 [{{ cluster.name }}]
 pg1-path=/var/lib/postgresql/{{ lagrange_pg_version }}/{{ cluster.name }}
 pg1-port={{ cluster.port }}

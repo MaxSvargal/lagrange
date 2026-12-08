@@ -1457,7 +1457,7 @@ defmodule LagrangeHost.HostCohostTest do
       owner = rendered(root, "backups", units, owner())
 
       for unit <-
-            ~w(platform-full platform-diff tenants-full tenants-diff restore-drill wal-archive),
+            ~w(platform-full platform-diff restore-drill wal-archive),
           do: assert(owner =~ unit, unit)
     end
 
