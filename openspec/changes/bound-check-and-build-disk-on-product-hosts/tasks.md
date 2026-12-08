@@ -1,7 +1,9 @@
 ## 1. The image ceilings are checked against the disk
 
-- [ ] 1.1 Write `deployment/FR-2230/S1` and `S2` first in `packages/lagrange_host/test/storage_image_ceilings_test.exs`; red with no task file. Then add `image_ceilings.yml` to the storage role (`lagrange_image_floor_gb`, `lagrange_ceiling_images`, `lagrange_ceiling_probe`) and include it from `builder_storage/tasks/main.yml` before the loop with `lagrange_images`.
+- [x] 1.1 Write `deployment/FR-2230/S1` and `S2` first in `packages/lagrange_host/test/storage_image_ceilings_test.exs`; red with no task file. Then add `image_ceilings.yml` to the storage role (`lagrange_image_floor_gb`, `lagrange_ceiling_images`, `lagrange_ceiling_probe`) and include it from `builder_storage/tasks/main.yml` before the loop with `lagrange_images`.
   Verify: `cd packages/lagrange_host && mix test test/storage_image_ceilings_test.exs --include local_play` green.
+  Fault-injection: in `storage/tasks/image_ceilings.yml`, counted each ceiling whole instead of less its present size; `deployment/FR-2230/S2` and the partial-size case of `S1` went red, green again once restored.
+  Caught-by: `deployment/FR-2230/S1`, `deployment/FR-2230/S2`
 
 ## 2. A build writes on volumes of fixed size
 

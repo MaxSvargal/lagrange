@@ -6,3 +6,7 @@ lagrange_release_dirs:
   - {path: "{{ lagrange_releases_dir }}", owner: "{{ lagrange_product_accounts.build.name }}", group: "{{ lagrange_product_accounts.build.name }}", mode: "0755"}
   - {path: "{{ lagrange_deployed_dir }}", owner: "{{ lagrange_product_accounts.cutover.name }}", group: "{{ lagrange_product_accounts.cutover.name }}", mode: "0755"}
   - {path: "{{ lagrange_release_tmp_dir }}", owner: "{{ lagrange_product }}", group: "{{ lagrange_product }}", mode: "0700"}
+
+# A converge refuses to add image ceilings the disk cannot back, less this floor (deployment/FR-2230).
+lagrange_image_floor_gb: 10
+lagrange_ceiling_probe: "{{ lagrange_storage_dir | default('/var/lib/' ~ lagrange_product) }}"

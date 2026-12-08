@@ -1,3 +1,11 @@
+- name: The ceilings this converge adds fit the disk
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image_ceilings
+  vars:
+    lagrange_ceiling_images: "{{ lagrange_images }}"
+  tags: [tenant_storage, sandbox_storage, snapshot_storage]
+
 - name: Loopback filesystems
   ansible.builtin.include_role:
     name: storage

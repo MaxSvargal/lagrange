@@ -1,0 +1,32 @@
+# Takes lagrange_ceiling_images, a list of {image, size_gb}.
+- name: What each image's file holds now
+  ansible.builtin.stat:
+    path: "{{ item.image }}"
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop: "{{ lagrange_ceiling_images }}"
+  loop_control:
+    label: "{{ item.image }}"
+  register: lagrange_ceiling_stats
+  check_mode: false
+
+- name: The free space beside the images
+  ansible.builtin.command:
+    argv: [df, -B1G, --output=avail, "{{ lagrange_ceiling_probe }}"]
+  register: lagrange_ceiling_free
+  changed_when: false
+  check_mode: false
+
+- name: The ceilings this converge adds fit the free space less the floor
+  ansible.builtin.assert:
+    that: lagrange_ceiling_added | int <= lagrange_ceiling_free_gb | int - lagrange_image_floor_gb | int
+    fail_msg: >-
+      this converge adds {{ lagrange_ceiling_added }} GB of image ceilings, {{ lagrange_ceiling_free_gb }} GB free
+      leaves no room for the floor of {{ lagrange_image_floor_gb }} GB; nothing was changed. Free space, shrink a size,
+      or lower lagrange_image_floor_gb.
+    quiet: true
+  vars:
+    lagrange_ceiling_free_gb: "{{ lagrange_ceiling_free.stdout_lines | last | regex_replace('[^0-9]', '') }}"
+    lagrange_ceiling_added: >-
+      {% set t = namespace(gb=0) %}{% for i in lagrange_ceiling_images %}{% set held = (lagrange_ceiling_stats.results[loop.index0].stat.size | default(0)) // 1073741824 %}{% set t.gb = t.gb + ([i.size_gb | int - held, 0] | max) %}{% endfor %}{{ t.gb }}
