@@ -20,6 +20,16 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
     - [sh, -c, "install -d -m 0700 /etc/demo/secrets && umask 077 && for n in RESTIC_PASSWORD BACKUP_ACCESS_KEY_ID BACKUP_SECRET_ACCESS_KEY; do openssl rand -hex 16 > /etc/demo/secrets/$n; done"]
   """
 
+  @product_beam [
+    workspace_slots: ".slots",
+    wait_boot_timeout_ms: 15_000,
+    shutdown_timeout_ms: 5_000,
+    probe_timeout_ms: 5_000,
+    storage_root: "/var/lib/demo/sandboxes",
+    sandbox_uid_range: {2_000, 62_000},
+    templates: :any
+  ]
+
   defp vm(args) do
     remote = Enum.map_join(args, " ", &("'" <> String.replace(&1, "'", ~S('\'')) <> "'"))
 
@@ -159,6 +169,93 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
     )
   end
 
+  defp probe_through_platform(root, ports) do
+    path = "/tmp/lgw-#{System.unique_integer([:positive])}.sock"
+    on_exit(fn -> File.rm(path) end)
+    {:ok, listen} = :gen_tcp.listen(0, [:binary, ifaddr: {:local, path}, active: false])
+    spawn_link(fn -> accept(listen, platform_launcher(root, ports, "connect")) end)
+    LagrangeTestKit.State.global_config(:ex_sandbox, beam: @product_beam)
+
+    {:ok, client} =
+      ExSandbox.Mechanism.Gateway.start_link(socket_path: path, config_keys: [:beam])
+
+    try do
+      Lagrange.Hosting.SandboxProbe.probe(ExSandbox.Mechanism.Gateway)
+    after
+      GenServer.stop(client)
+      :gen_tcp.close(listen)
+    end
+  end
+
+  defp platform_launcher(root, ports, verb) do
+    ~w(-T -o BatchMode=yes -o LogLevel=ERROR -o StrictHostKeyChecking=no) ++
+      ~w(-o UserKnownHostsFile=/dev/null -i) ++
+      [Path.join(root, "id"), "-J", System.fetch_env!("LAGRANGE_CHECK_HOST")] ++
+      ["-p", ports["platform"], "lagrange@127.0.0.1"] ++
+      [
+        "sudo -n -u demo ssh -T -o BatchMode=yes -o LogLevel=ERROR -o StrictHostKeyChecking=accept-new demo-gw@10.99.0.2 -- #{verb}"
+      ]
+  end
+
+  defp accept(listen, argv) do
+    with {:ok, socket} <- :gen_tcp.accept(listen) do
+      bridge =
+        spawn(fn ->
+          receive do
+            :go ->
+              port =
+                Port.open({:spawn_executable, System.find_executable("ssh")}, [
+                  :binary,
+                  :exit_status,
+                  args: argv
+                ])
+
+              :ok = :inet.setopts(socket, active: true)
+              pump(socket, port)
+          end
+        end)
+
+      :ok = :gen_tcp.controlling_process(socket, bridge)
+      send(bridge, :go)
+      accept(listen, argv)
+    end
+  end
+
+  defp pump(socket, port) do
+    receive do
+      {:tcp, ^socket, data} ->
+        Port.command(port, data)
+        pump(socket, port)
+
+      {^port, {:data, data}} ->
+        :gen_tcp.send(socket, data)
+        pump(socket, port)
+
+      {^port, {:exit_status, _}} ->
+        :gen_tcp.close(socket)
+
+      {:tcp_closed, ^socket} ->
+        Port.close(port)
+
+      {:tcp_error, ^socket, _reason} ->
+        Port.close(port)
+    end
+  end
+
+  defp tenant_quota(root, ports) do
+    {out, 0} =
+      on_gateway(
+        root,
+        ports,
+        "sudo -n -u demo-gw mkdir -p /var/lib/demo/tenants/probe-tenant && " <>
+          "sudo -n systemctl start demo-tenant-quotas.service && " <>
+          "sudo -n xfs_quota -x -c 'report -p -b -N' /var/lib/demo/tenants && " <>
+          "! sudo -n -u demo-gw fallocate -l 11G /var/lib/demo/tenants/probe-tenant/over"
+      )
+
+    out
+  end
+
   describe "sandbox/FR-1564/S1" do
     @describetag scenario: "sandbox/FR-1564/S1"
 
@@ -197,6 +294,11 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
 
       {changed, failed, out} = play(config, root, "gateway.yml", "fresh-gw")
       assert {changed, failed} == {0, 0}, tasks(out, ~r/^(changed|fatal|failed):/)
+
+      assert {"pong\n", 0} = System.cmd("ssh", platform_launcher(root, ports, "ping"))
+
+      assert {:ok, _root} = probe_through_platform(root, ports)
+      assert tenant_quota(root, ports) =~ "10485760"
     end
   end
 end

@@ -124,6 +124,10 @@
       - mix local.hex --force --if-missing && mix local.rebar --force --if-missing
     chdir: "{{ lagrange_toolchain_root }}"
     creates: "{{ lagrange_toolchain_home.elixir }}/.mix/archives"
+  register: lagrange_toolchain_hex
+  until: lagrange_toolchain_hex is succeeded
+  retries: 3
+  delay: 10
   when: "'elixir' in lagrange_toolchain_tools"
 
 # A repository a gate or a test makes starts on main, as on a workstation (deployment/FR-473).
