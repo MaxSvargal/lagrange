@@ -1,6 +1,6 @@
 - name: The products this host was converged for
   ansible.builtin.find:
-    paths: "{{ lagrange_marker_root }}"
+    paths: ["{{ lagrange_marker_root }}"]
     patterns: production-host
     recurse: true
     depth: 2

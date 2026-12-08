@@ -168,7 +168,7 @@
 
     - name: No secret file was written
       ansible.builtin.find:
-        paths: "{{ lagrange_verify_secrets }}"
+        paths: ["{{ lagrange_verify_secrets }}"]
         file_type: file
       register: lagrange_verify_written
       failed_when: lagrange_verify_written.matched != 0

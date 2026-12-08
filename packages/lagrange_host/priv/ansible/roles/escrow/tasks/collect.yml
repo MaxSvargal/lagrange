@@ -1,6 +1,6 @@
 - name: The secret files on the host
   ansible.builtin.find:
-    paths: "{{ lagrange_escrow_secrets_dir }}"
+    paths: ["{{ lagrange_escrow_secrets_dir }}"]
     file_type: file
   register: lagrange_escrow_files
   check_mode: false

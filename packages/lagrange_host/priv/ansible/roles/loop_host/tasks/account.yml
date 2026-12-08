@@ -58,7 +58,7 @@
 # Only the role's own naming is swept: a directory under ~/.config/lagrange/claude that no row names any more.
 - name: The Claude account directories the role made, read once
   ansible.builtin.find:
-    paths: "{{ lagrange_acct_home }}/.config/lagrange/claude"
+    paths: ["{{ lagrange_acct_home }}/.config/lagrange/claude"]
     file_type: directory
     hidden: true
   register: lagrange_acct_claude_found
