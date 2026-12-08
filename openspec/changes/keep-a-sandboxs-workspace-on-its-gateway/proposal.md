@@ -20,7 +20,7 @@ shared them over NFS:
 Today every workspace lives on the platform host at
 `/var/lib/<product>/tenants`, and a remote gateway reaches it over NFS on the
 private link (`sandbox/FR-339`,
-`packages/lagrange_hosting/priv/ansible/roles/gateway/tasks/workspace.yml:10`). That design holds only while the link is
+`openspec/specs/hosting/spec.md:576`). That design holds only while the link is
 local: Axonn's first remote gateway answers in 0.3 ms. The new host answers in
 47 ms. A cold start of a Phoenix sandbox opens about 12,500 files and loads
 7,500 `.beam` files from its workspace; over NFS that costs several metadata
