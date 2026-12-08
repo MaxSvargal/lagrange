@@ -38,7 +38,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceHomes do
     |> Ash.read_one!()
   end
 
-  @doc "Whether the workspace service behind `transport`'s `ref` answers a request."
+  @doc false
   @spec served?(module(), term()) :: boolean()
   def served?(transport \\ __MODULE__, ref) do
     request = {:lstat, Lagrange.Storage.Filesystem.root() || "/", ""}

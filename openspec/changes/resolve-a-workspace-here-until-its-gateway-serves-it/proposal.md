@@ -5,13 +5,16 @@ production host (2026-12-07 19:37 UTC onward). Every start of their
 sandbox logged `opens without its workspace ... {:workspace_unreachable,
 :closed}`, the gateway's launcher logged `refused: connect takes no
 arguments`, the start recorded `nothing_to_start`, and the edge's dial to
-the sandbox was reset: the application had no files to run.
+the sandbox was reset: the application had no files to run
+(`packages/lagrange_hosting/lib/lagrange/hosting/provision.ex:148-160`).
 
 Since `keep-a-sandboxs-workspace-on-its-gateway` task 4.4, placement
 claims a home on the gateway a workspace first starts on
 (`sandbox/FR-1558`), and `Lagrange.Hosting.Beam.WorkspaceHomes.home/1`
 resolves any home on a remote gateway to `Lagrange.Storage.Backend.Gateway`
-over the `connect workspace` link. No released ex_sandbox launcher has that
+over the `connect workspace` link
+(`packages/lagrange_hosting/lib/lagrange/hosting/beam/workspace_homes.ex:22-30` before
+this change). No released ex_sandbox launcher has that
 target yet (design D11 puts it in ex_sandbox's own change), so every
 request to such a home fails, while the files sit on the platform host and
 the NFS-shared gateway sees them. Design D10 requires the NFS-shared
