@@ -503,6 +503,14 @@ defmodule Lagrange.Loop.Gc do
   end
 
   @doc """
+  Whether a take may return the slot at `path` that `owner` holds
+  (`coding-loop/FR-2245`): no live process holds it (`Slot.live?/1`) and
+  `gone_holder?/1`.
+  """
+  @spec reclaimable?(Path.t(), String.t()) :: boolean()
+  def reclaimable?(path, owner), do: not Slot.live?(path) and gone_holder?(owner)
+
+  @doc """
   Whether the loop `owner` holds its slot no more (`coding-loop/FR-1505`):
   it ended and no answer resumed it, or it runs with a recorded process that
   is gone. A holder with no loop row is kept.

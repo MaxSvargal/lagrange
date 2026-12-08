@@ -118,7 +118,9 @@ defmodule Lagrange.Loop.Slot do
   @doc """
   Takes a free slot of `pool` for `owner`: `{:ok, path}`, or `:full`. With
   `:reclaim`, `fn path, holder -> boolean end`, a held slot is taken when the
-  function returned it to the pool (`coding-loop/FR-1505`).
+  function returned it to the pool (`coding-loop/FR-1505`). With `:branch`,
+  `{repo, branch}`, a slot of the pool that has `branch` checked out is the
+  only one it may take (`coding-loop/FR-2244`).
   """
   @spec take(pool(), String.t(), keyword()) :: {:ok, Path.t()} | :full
   def take(pool, owner, opts \\ []) do
@@ -131,7 +133,7 @@ defmodule Lagrange.Loop.Slot do
     case Warm.take_lock(lock) do
       :ok ->
         try do
-          Enum.find_value(1..pool.size, :full, fn n ->
+          Enum.find_value(candidates(pool, opts[:branch]), :full, fn n ->
             path = path(pool, n)
 
             holder = owner(path)
@@ -148,6 +150,18 @@ defmodule Lagrange.Loop.Slot do
 
       :busy ->
         :full
+    end
+  end
+
+  defp candidates(pool, nil), do: 1..pool.size
+
+  defp candidates(pool, {repo, branch}) do
+    with at when is_binary(at) <- Lagrange.Loop.Land.checkout_of(repo, branch),
+         true <- Path.dirname(Path.expand(at)) == Path.expand(pool.dir),
+         {n, ""} <- Integer.parse(Path.basename(at)) do
+      [n]
+    else
+      _ -> 1..pool.size
     end
   end
 
@@ -200,7 +214,7 @@ defmodule Lagrange.Loop.Slot do
   waiting. Past `:deadline_ms` the wait ends `{:error, :timeout}`.
   `:pool_now`, `fn -> pool | {:error, reason} end`, reads the pool again
   before each try (`coding-loop/FR-589`); on an error the wait keeps the
-  last pool and writes one `warning:` line. `:reclaim` is `take/3`'s.
+  last pool and writes one `warning:` line. `:reclaim` and `:branch` are `take/3`'s.
   `:sleep`, `:every_ms` and `:clock` (milliseconds) pace the wait.
   """
   @spec wait(pool(), String.t(), keyword()) :: {:ok, Path.t()} | {:error, :timeout}
@@ -215,7 +229,7 @@ defmodule Lagrange.Loop.Slot do
   defp wait(pool, owner, opts, w) do
     {pool, w} = current(pool, opts[:pool_now], w)
 
-    case take(pool, owner, Keyword.take(opts, [:reclaim])) do
+    case take(pool, owner, Keyword.take(opts, [:reclaim, :branch])) do
       {:ok, path} ->
         if w.seen && opts[:taken], do: opts[:taken].(opts[:clock].() - w.start)
         {:ok, path}

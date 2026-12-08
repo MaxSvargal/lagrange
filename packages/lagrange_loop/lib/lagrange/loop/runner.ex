@@ -517,7 +517,7 @@ defmodule Lagrange.Loop.Runner do
     deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
 
     st = %{loop: loop, root: root}
-    live = &Gc.holders(Enum.reject(&1, fn {_path, holder} -> Gc.gone_holder?(holder) end))
+    live = &Gc.holders(Enum.reject(&1, fn {path, holder} -> Gc.reclaimable?(path, holder) end))
 
     waiting = fn held ->
       holders = live.(held)
@@ -546,7 +546,7 @@ defmodule Lagrange.Loop.Runner do
       end
 
     reclaim = fn path, holder ->
-      if Gc.gone_holder?(holder) do
+      if Gc.reclaimable?(path, holder) do
         [returned] = Gc.holders([{path, holder}])
         Gc.return_slot(root, path, loop.base, holder, locked: true)
         record(st, nil, nil, "slot_reclaimed", returned)

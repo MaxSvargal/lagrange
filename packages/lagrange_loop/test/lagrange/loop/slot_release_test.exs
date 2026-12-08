@@ -23,6 +23,7 @@ defmodule Lagrange.Loop.SlotReleaseTest do
       )
 
     {:ok, slot} = Slot.take(pool, loop.id)
+    Slot.hold(slot, "999999999")
     {Ash.update!(loop, %{worktree: slot}, action: :place), slot}
   end
 

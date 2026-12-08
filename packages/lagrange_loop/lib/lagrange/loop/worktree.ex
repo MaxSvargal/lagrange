@@ -30,7 +30,9 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. Files an ended loop left changed or untracked in the taken slot are
+  used. A slot of the pool that has the branch checked out is the one taken,
+  waited for while another loop holds it (`coding-loop/FR-2244`).
+  Files an ended loop left changed or untracked in the taken slot are
   first kept under `refs/loop/salvage/<slot>/<time>`, recorded `salvaged`. A
   slot `Lagrange.Loop.Slot.switch/4` leaves dirty, or whose files cannot be
   kept, is held as broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
@@ -105,7 +107,9 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp slotted(repo, pool, how, from, opts) do
-    waits = Keyword.take(opts, [:waiting, :sleep, :every_ms]) ++ (opts[:slot_waits] || [])
+    waits =
+      Keyword.take(opts, [:waiting, :sleep, :every_ms]) ++
+        (opts[:slot_waits] || []) ++ [branch: {repo, elem(how, 1)}]
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
