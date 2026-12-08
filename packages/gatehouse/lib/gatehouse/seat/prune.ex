@@ -3,8 +3,9 @@ defmodule Gatehouse.Seat.Prune do
   The seat's daily prune of finished lane worktrees (`testing/FR-1342`): the
   registry of repositories (`~/.config/lagrange/seat-repos`, one absolute
   path per line), the macOS LaunchAgent `dev.lagrange.seat.prune` that runs
-  `mix gatehouse.seat.prune`, and the run itself, which runs
-  `mix gatehouse.lanes.prune` in each registered repository.
+  `mix gatehouse.seat.prune`, and the run itself, which sweeps aborted-fetch
+  garbage in each registered repository (`testing/FR-2067`) and runs
+  `mix gatehouse.lanes.prune` in those with linked worktrees.
 
   The home directory, the operating system, the `launchctl` runner and the
   per-repository runner come from `Gatehouse.Config.override(:seat)` (a
@@ -199,23 +200,24 @@ defmodule Gatehouse.Seat.Prune do
 
   @doc """
   Runs the prune in every registered repository, printing one line per
-  event through `report`. A path that is not a repository is skipped, a
-  failing repository does not stop the next. Always returns `:ok`.
+  event through `report`: the sweep of aborted-fetch garbage and `git gc
+  --auto` (`testing/FR-2067`), then the lane prune where the repository has
+  linked worktrees. A path that is not a repository is skipped, a failing
+  repository does not stop the next. Always returns `:ok`.
   """
   @spec prune_all((String.t() -> any())) :: :ok
   def prune_all(report) do
     runner = setting(:runner) || (&run_prune/1)
     report.("seat prune at #{DateTime.utc_now() |> DateTime.to_iso8601()}")
+    bound = garbage_hours()
 
     for path <- repos() do
       if repository?(path) do
         report.("== #{path}")
 
         try do
-          case runner.(path) do
-            {out, 0} -> report.(String.trim_trailing(out))
-            {out, code} -> report.("#{path}: exit #{code}\n" <> String.trim_trailing(out))
-          end
+          report.(sweep(path, bound))
+          if worktrees?(path), do: lanes(runner, path, report)
         rescue
           error -> report.("#{path}: #{Exception.message(error)}")
         end
@@ -227,8 +229,65 @@ defmodule Gatehouse.Seat.Prune do
     :ok
   end
 
+  defp lanes(runner, path, report) do
+    case runner.(path) do
+      {out, 0} -> report.(String.trim_trailing(out))
+      {out, code} -> report.("#{path}: exit #{code}\n" <> String.trim_trailing(out))
+    end
+  end
+
+  defp garbage_hours do
+    case Config.env("GATEHOUSE_SEAT_GARBAGE_HOURS") do
+      nil ->
+        {:ok, 6}
+
+      value ->
+        case Integer.parse(value) do
+          {hours, ""} when hours > 0 -> {:ok, hours}
+          _ -> {:error, value}
+        end
+    end
+  end
+
+  defp sweep(path, {:error, value}),
+    do:
+      "garbage: kept in #{path}; GATEHOUSE_SEAT_GARBAGE_HOURS=#{value} is not a positive integer"
+
+  defp sweep(path, {:ok, hours}) do
+    {dir, 0} =
+      System.cmd("git", ["-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        stderr_to_stdout: true
+      )
+
+    objects = Path.join(String.trim(dir), "objects")
+    before = System.os_time(:second) - hours * 3600
+
+    removed =
+      for pattern <- ["pack/tmp_pack_*", "pack/tmp_idx_*", "tmp_obj_*"],
+          file <- Path.wildcard(Path.join(objects, pattern)),
+          {:ok, %{mtime: mtime, size: size}} <- [File.stat(file, time: :posix)],
+          mtime < before,
+          File.rm(file) == :ok,
+          do: size
+
+    gc =
+      case System.cmd("git", ["-C", path, "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"],
+             stderr_to_stdout: true
+           ) do
+        {_, 0} -> ""
+        {out, code} -> "; git gc --auto exit #{code}: #{String.trim(out)}"
+      end
+
+    "garbage: removed #{length(removed)} files, #{Enum.sum(removed)} bytes in #{path}" <> gc
+  end
+
   defp repository?(path),
     do: File.dir?(path) and File.exists?(Path.join(path, ".git"))
+
+  defp worktrees?(path) do
+    git = Path.join(path, ".git")
+    not File.dir?(git) or match?({:ok, [_ | _]}, File.ls(Path.join(git, "worktrees")))
+  end
 
   defp run_prune(path) do
     case mix() do

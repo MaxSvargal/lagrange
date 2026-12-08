@@ -174,6 +174,9 @@ lagrange_loop_deps_refresh_schedule: "Sun *-*-* 03:30:00"
 # and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
 lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
 lagrange_loop_seat_prune_repo: ""
+# The age in hours past which the seat prune and each seat fetch remove aborted-fetch files (`testing/FR-2067`,
+# `deployment/FR-2301`), well past the longest fetch, so a live fetch is never touched.
+lagrange_seat_garbage_hours: 6
 # The sweep of quiet worktrees (`deployment/FR-1622`): how often each account's timer runs, the roots whose
 # worktrees it sweeps (lane, train and loop worktrees) and how long a worktree stays quiet before its _build
 # and deps go. The health pass alerts when a path of lagrange_health_disk_paths has under 10% free.

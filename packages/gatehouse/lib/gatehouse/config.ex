@@ -158,6 +158,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
     {"GATEHOUSE_SEAT_CPUS", :integer, nil, "A CPU count in place of the machine's."},
+    {"GATEHOUSE_SEAT_GARBAGE_HOURS", :integer, "6",
+     "Age in hours past which the seat prune removes aborted-fetch files."},
     {"GATEHOUSE_SEAT_REPORT_MS", :integer, "20000",
      "Milliseconds after which a remote seat call fails."},
     {"GATEHOUSE_TEST_CASES", :integer, nil, "Pins the cases a test run is sized for."},
