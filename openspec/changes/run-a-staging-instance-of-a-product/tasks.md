@@ -18,7 +18,9 @@
 
 ## 3. Adoption keeps data
 
-- [ ] 3.1 Write `deployment/FR-2215/S1` to `S3` first in `packages/lagrange_host/test/instance_adoption_test.exs`, running the databases step through `LagrangeHost.LocalPlay` with a stubbed `psql` listing the cluster's databases and a scratch env file; red while S1 creates `axonnstage_prod`. Then add the check to the databases step for an instance row only, before any database or account task, by design D4. Verify S1 to S3 and the existing databases role tests. Oracle: S1's failure names `axonnstage_prod` and the stub records no `CREATE DATABASE`. Fault-injection plan: run the check after the database is created; S1 fails on the recorded `CREATE DATABASE`. {tokens: 25000}
+- [x] 3.1 Write `deployment/FR-2215/S1` to `S3` first in `packages/lagrange_host/test/instance_adoption_test.exs`, running the databases step through `LagrangeHost.LocalPlay` with a stubbed `psql` listing the cluster's databases and a scratch env file; red while S1 creates `axonnstage_prod`. Then add the check to the databases step for an instance row only, before any database or account task, by design D4. Verify S1 to S3 and the existing databases role tests. Oracle: S1's failure names `axonnstage_prod` and the stub records no `CREATE DATABASE`. Fault-injection plan: run the check after the database is created; S1 fails on the recorded `CREATE DATABASE`. {tokens: 25000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/databases/tasks/preflight.yml -- the instance data check moved after the platform database's creation in platform_db.yml
+  Caught-by: packages/lagrange_host/test/instance_adoption_test.exs -- "an adopted env file without its database stops before any database is created"
 
 ## 4. Axonn
 

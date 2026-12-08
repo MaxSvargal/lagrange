@@ -1,3 +1,11 @@
+- name: An instance's kept env file stops the converge without its database
+  ansible.builtin.include_tasks:
+    file: instance_data.yml
+    apply:
+      tags: [always]
+  when: lagrange_instance_release | default('') | length > 0
+  tags: [always]
+
 - name: The memory floors fit in half of MemTotal
   vars:
     lagrange_floor_names: "{{ (lagrange_host_rows or [{'name': lagrange_product}]) | map(attribute='name') | list }}"

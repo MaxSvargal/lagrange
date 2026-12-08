@@ -1,0 +1,28 @@
+- name: Is the instance's env file kept on the host
+  ansible.builtin.stat:
+    path: "{{ lagrange_db_instance_env }}"
+  register: lagrange_db_instance_env_file
+
+- name: The platform cluster's databases
+  ansible.builtin.command:
+    argv: [psql, -XAt, -p, "{{ lagrange_platform_pg_port | default(5432) }}", -d, postgres, -c, SELECT datname FROM pg_database]
+  become: true
+  become_user: postgres
+  register: lagrange_db_instance_databases
+  changed_when: false
+  check_mode: false
+  when: lagrange_db_instance_env_file.stat.exists
+
+- name: A kept env file has its database
+  vars:
+    lagrange_db_instance_name: "{{ lagrange_platform_db_name | default(lagrange_product ~ '_prod') }}"
+  ansible.builtin.assert:
+    that:
+      - lagrange_db_instance_name in lagrange_db_instance_databases.stdout_lines
+    fail_msg: >-
+      {{ lagrange_db_instance_env }} exists but the platform cluster holds no database {{ lagrange_db_instance_name }};
+      its databases are {{ lagrange_db_instance_databases.stdout_lines | join(', ') }} (sudo -u postgres psql -l).
+      Rename the instance's database to {{ lagrange_db_instance_name }} before converging, or this converge
+      would start the instance on an empty one
+    quiet: true
+  when: lagrange_db_instance_env_file.stat.exists
