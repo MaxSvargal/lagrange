@@ -48,6 +48,18 @@ lagrange_backup_unlock: "/usr/local/sbin/{{ lagrange_product }}-restic-unlock"
 lagrange_backup_tenant_root: "{{ lagrange_tenant_root | default('/var/lib/' ~ lagrange_product ~ '/tenants') }}"
 # A home gateway tags its snapshots with its host name (sandbox/FR-1562).
 lagrange_backup_files_tag: ""
+# A home gateway's own restic repository (s3:, sftp: or rest:), never on the platform host:
+# unset, the gateway renders no snapshot unit.
+lagrange_backup_gateway_repository: ""
+lagrange_backup_gateway_calendar: "*-*-* *:45:00 UTC"
+lagrange_backup_gateway_env: "/etc/{{ lagrange_product }}/backup-gateway-restic.env"
+lagrange_backup_platform_addresses: []
+lagrange_backup_repository_host: >-
+  {{ lagrange_backup_gateway_repository | regex_replace('^(s3|sftp|rest):', '') | regex_replace('^[a-z]+://', '')
+     | regex_replace('^[^@/]*@', '') | regex_replace('^\[([^]]*)\].*$', '\1') | regex_replace('[:/].*$', '') | lower }}
+lagrange_backup_repository_on_platform: >-
+  {{ lagrange_backup_repository_host in (lagrange_backup_platform_addresses | map('lower') | list)
+     or lagrange_backup_repository_host in ['localhost', '127.0.0.1', '::1'] }}
 
 lagrange_backup_units:
   - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files, env_file: "{{ lagrange_backup_restic_env }}", calendar: "*-*-* *:30:00 UTC", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}
@@ -92,3 +104,5 @@ lagrange_backup_secrets:
   - {name: RCLONE_CRYPT_PASSWORD, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
   - {name: RCLONE_CRYPT_SALT, encrypts_copies_via: "{{ lagrange_backup_rclone_env }}", gen: "openssl rand -base64 48 | tr -d '\\n'"}
 lagrange_backup_passphrases: "{{ lagrange_backup_own_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"
+lagrange_backup_gateway_units:
+  - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files this gateway is home to, env_file: "{{ lagrange_backup_gateway_env }}", calendar: "{{ lagrange_backup_gateway_calendar }}", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}

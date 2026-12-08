@@ -14,7 +14,3 @@
       when: lagrange_wg_on_platform | bool
       tags: [wireguard_pooler]
 
-    - name: The object store on the tunnel
-      ansible.builtin.import_tasks: object_store.yml
-      when: lagrange_wg_on_platform | bool
-      tags: [wireguard_object_store]

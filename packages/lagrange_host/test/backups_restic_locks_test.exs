@@ -249,7 +249,7 @@ defmodule LagrangeHost.BackupsResticLocksTest do
             steps --
               [
                 ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && restic --no-lock cat config),
-                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_restic_env }} && timeout 60 restic --no-lock cat config)
+                ~s(ansible.builtin.shell: set -a && . {{ lagrange_backup_gateway_env }} && timeout 60 restic --no-lock cat config)
               ],
             reads
           ) do

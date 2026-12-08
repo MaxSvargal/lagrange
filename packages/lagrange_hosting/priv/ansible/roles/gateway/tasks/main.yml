@@ -106,21 +106,31 @@
   when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
-- name: The workspaces this gateway is home to, snapshotted into the platform's repository over the link
+- name: The workspaces this gateway is home to, snapshotted into its own repository on its own timer
   ansible.builtin.include_role:
     name: backups
     tasks_from: gateway
     apply:
       tags: [gateway_backups]
   vars:
-    lagrange_backup_platform_host: "{{ lagrange_gateway_platform_host }}"
     lagrange_backup_tenant_root: "{{ lagrange_gateway_workspace }}"
     lagrange_backup_files_tag: "{{ inventory_hostname }}"
-    lagrange_backup_s3_endpoint: >-
-      http://{{ hostvars[lagrange_gateway_platform_host].lagrange_wg_address }}:{{ lagrange_backup_garage_s3_hostport | split(':') | last }}
-  when: lagrange_gateway_platform_host | length > 0 and not (lagrange_gateway_nfs_shared | bool)
+    lagrange_backup_platform_addresses: >-
+      {{ ([lagrange_gateway_platform_host]
+          + ([hostvars[lagrange_gateway_platform_host].ansible_host | default(''),
+              hostvars[lagrange_gateway_platform_host].lagrange_wg_address | default('')]
+             if lagrange_gateway_platform_host in hostvars else []))
+         | select | list }}
+  when: lagrange_backup_gateway_repository | default('') | length > 0 and not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_backups]
 
+- name: Warn, this gateway names no repository of its own, so its workspaces are not backed up
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: {{ inventory_hostname }} sets no lagrange_backup_gateway_repository; no snapshot unit is rendered and the
+      workspaces it is home to have no backup. Tenant backups are never kept on the platform host.
+  when: lagrange_backup_gateway_repository | default('') | length == 0 and not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_backups]
 - name: Prebuilt sandbox dependency set
   ansible.builtin.import_tasks: prewarm.yml
   tags: [gateway_prewarm]
