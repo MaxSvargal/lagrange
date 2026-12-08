@@ -14,8 +14,10 @@
 
 ## 3. The backup host
 
-- [ ] 3.1 Write `deployment/FR-2229/S1` and `S2` first in `packages/lagrange_host/test/tenant_backup_target_test.exs`; red with no role. Then add the `tenant_backup_target` role (space refusal, image through the storage role's `image.yml`, account, chroot, sshd drop-in, authorized key file), register it in `roles.exs` and in the `loop` list.
-  Verify: `cd packages/lagrange_host && mix test test/tenant_backup_target_test.exs test/host_loop_topology_test.exs test/host_declaration_test.exs` green.
+- [x] 3.1 Write `deployment/FR-2229/S1` and `S2` first in `packages/lagrange_host/test/tenant_backup_target_test.exs`; red with no role. Then add the `tenant_backup_target` role (space refusal, image through the storage role's `image.yml`, account, chroot, sshd drop-in, authorized key file), register it in `roles.exs` and in the `loop` list.
+  Verify: `cd packages/lagrange_host && mix test test/tenant_backup_target_test.exs test/host_loop_topology_test.exs test/host_declaration_test.exs test/host_plays_test.exs` with `--include local_play` green.
+  Fault-injection: in `tenant_backup_target/tasks/main.yml`, dropped the floor from the free-space comparison, and in `sshd.conf.j2` removed `ForceCommand internal-sftp`; `deployment/FR-2229/S2` and `S1` went red, green again once restored.
+  Caught-by: `deployment/FR-2229/S1`, `deployment/FR-2229/S2`
 
 ## 4. The host task
 

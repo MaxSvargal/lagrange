@@ -16,6 +16,7 @@
     {"backups", ~w(backups)},
     {"mail", ~w(mail)},
     {"host_backup", ~w(host_backup)},
+    {"tenant_backup_target", ~w(tenant_backup_target)},
     {"platform", ~w(platform)},
     {"escrow", ~w(never escrow)},
     {"drift", ~w(drift)},
@@ -41,7 +42,8 @@
     "loop_host",
     "egress_proxy",
     "observe",
-    "host_backup"
+    "host_backup",
+    "tenant_backup_target"
   ],
   vars: %{
     "lagrange_host_tenant" => "{{ lagrange_host is defined or lagrange_host_owner is defined }}",

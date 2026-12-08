@@ -1,0 +1,5 @@
+- name: Reload sshd
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+  when: lagrange_tenant_backup_reload | bool and not ansible_check_mode

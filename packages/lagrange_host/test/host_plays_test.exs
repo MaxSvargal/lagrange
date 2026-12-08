@@ -191,7 +191,8 @@ defmodule LagrangeHost.HostPlaysTest do
                {"loop_host", nil},
                {"egress_proxy", nil},
                {"observe", nil},
-               {"host_backup", nil}
+               {"host_backup", nil},
+               {"tenant_backup_target", nil}
              ]
 
       refute Enum.any?(loop_roles(play), &(elem(&1, 0) in ~w(firewall platform accounts)))

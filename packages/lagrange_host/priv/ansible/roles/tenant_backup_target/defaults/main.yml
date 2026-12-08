@@ -1,0 +1,26 @@
+# The host that holds the tenant databases' restic repository (deployment/FR-2229). Nothing happens until the
+# platform host's public key is set.
+lagrange_tenant_backup_pubkey: ""
+lagrange_tenant_backup_cap_gb: 10
+lagrange_tenant_backup_floor_gb: 5
+lagrange_tenant_backup_account: tenantbackup
+lagrange_tenant_backup_image: /srv/tenant-backup.img
+lagrange_tenant_backup_root: /srv/tenant-backup
+lagrange_tenant_backup_keys: /etc/ssh/tenant-backup.authorized_keys
+lagrange_tenant_backup_sshd_dropin: /etc/ssh/sshd_config.d/tenant-backup.conf
+lagrange_tenant_backup_file_owner: root
+lagrange_tenant_backup_reload: true
+
+lagrange_tenant_backup_img:
+  what: tenant-backup
+  image: "{{ lagrange_tenant_backup_image }}"
+  root: "{{ lagrange_tenant_backup_root }}"
+  label: tenant-backup
+  mkfs: mkfs.ext4 -q -F -m 0
+  sparse: true
+  size_gb: "{{ lagrange_tenant_backup_cap_gb }}"
+  opts: loop,nodev,nosuid,noexec,defaults
+  mode: "0755"
+  owner: root
+  group: root
+  loss: the repository grows past its cap into the host's root filesystem

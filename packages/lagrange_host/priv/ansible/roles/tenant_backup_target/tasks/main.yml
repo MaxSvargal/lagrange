@@ -1,0 +1,79 @@
+# The backup host's side of the tenant database backup (deployment/FR-2229).
+- name: No key, so no account and no repository
+  ansible.builtin.debug:
+    msg: >-
+      tenant backup target: lagrange_tenant_backup_pubkey is not set, so this host holds no tenant backup;
+      converge the platform host first, read /etc/axonn/tenant-backup.key.pub there, set it here and converge again.
+  when: lagrange_tenant_backup_pubkey | length == 0
+
+- name: The repository, behind its account and its cap
+  when: lagrange_tenant_backup_pubkey | length > 0
+  block:
+    - name: The image, when it exists
+      ansible.builtin.stat:
+        path: "{{ lagrange_tenant_backup_image }}"
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      register: lagrange_tenant_backup_image_stat
+      check_mode: false
+
+    - name: The free space beside the image
+      ansible.builtin.command:
+        argv: [df, -B1G, --output=avail, "{{ lagrange_tenant_backup_image | dirname }}"]
+      register: lagrange_tenant_backup_free
+      changed_when: false
+      check_mode: false
+      when: not lagrange_tenant_backup_image_stat.stat.exists
+
+    - name: A new image needs the cap and the floor free
+      ansible.builtin.assert:
+        that: (lagrange_tenant_backup_free.stdout_lines | last | regex_replace('[^0-9]', '') | int) >= lagrange_tenant_backup_cap_gb | int + lagrange_tenant_backup_floor_gb | int
+        fail_msg: >-
+          {{ lagrange_tenant_backup_free.stdout_lines | last | regex_replace('[^0-9]', '') }} GB free is below the cap
+          of {{ lagrange_tenant_backup_cap_gb }} GB plus the floor of {{ lagrange_tenant_backup_floor_gb }} GB;
+          no account and no image was made.
+        quiet: true
+      when: not lagrange_tenant_backup_image_stat.stat.exists
+
+    - name: The sftp-only account
+      ansible.builtin.user:
+        name: "{{ lagrange_tenant_backup_account }}"
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+        home: "{{ lagrange_tenant_backup_root }}"
+      tags: [tenant_backup_system]
+
+    - name: The repository image, mounted and capped
+      ansible.builtin.include_role:
+        name: storage
+        tasks_from: image
+        apply:
+          tags: [tenant_backup_system]
+      vars:
+        lagrange_img: "{{ lagrange_tenant_backup_img }}"
+      tags: [tenant_backup_system]
+
+    - name: The repository directory, the account's alone
+      ansible.builtin.file:
+        path: "{{ lagrange_tenant_backup_root }}/repo"
+        state: directory
+        owner: "{{ lagrange_tenant_backup_account }}"
+        mode: "0700"
+      tags: [tenant_backup_system]
+
+    - name: The one key the account accepts
+      ansible.builtin.template:
+        src: authorized_keys.j2
+        dest: "{{ lagrange_tenant_backup_keys }}"
+        owner: "{{ lagrange_tenant_backup_file_owner }}"
+        mode: "0644"
+
+    - name: sshd's drop-in for the account
+      ansible.builtin.template:
+        src: sshd.conf.j2
+        dest: "{{ lagrange_tenant_backup_sshd_dropin }}"
+        owner: "{{ lagrange_tenant_backup_file_owner }}"
+        mode: "0644"
+      notify: Reload sshd
