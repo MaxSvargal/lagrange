@@ -1,0 +1,21 @@
+- name: The volumes' ceilings fit the free space
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image_ceilings.yml
+  vars:
+    lagrange_ceiling_images: "{{ lagrange_ci_volumes }}"
+
+- name: The helper that moves a directory's entries onto its volume
+  ansible.builtin.copy:
+    src: lagrange-ci-volume
+    dest: /usr/local/sbin/lagrange-ci-volume
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Each volume
+  ansible.builtin.include_tasks: volume.yml
+  loop: "{{ lagrange_ci_volumes }}"
+  loop_control:
+    loop_var: lagrange_img
+    label: "{{ lagrange_img.root }}"

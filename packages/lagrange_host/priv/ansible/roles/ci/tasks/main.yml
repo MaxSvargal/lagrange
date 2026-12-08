@@ -42,3 +42,7 @@
 - name: The GitLab runners
   ansible.builtin.import_tasks: runners.yml
   tags: [ci_runners]
+
+- name: Volumes of fixed size for what a build writes
+  ansible.builtin.import_tasks: volumes.yml
+  tags: [ci_volumes]

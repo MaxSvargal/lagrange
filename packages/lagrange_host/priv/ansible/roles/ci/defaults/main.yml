@@ -24,3 +24,29 @@ lagrange_runner_bin: /usr/bin/gitlab-runner
 lagrange_runners:
   - {name: build, user: "{{ lagrange_product_accounts.build.name }}", tag: "{{ lagrange_product }}-build", unit_extra: ["Slice={{ lagrange_product }}-build.slice", "NoNewPrivileges=yes"]}
   - {name: deploy, user: "{{ lagrange_product_accounts.cutover.name }}", tag: "{{ lagrange_product }}-deploy", unit_extra: []}
+
+# What a CI build writes lives on a volume of fixed size (deployment/FR-2231).
+lagrange_ci_volume_gb: 10
+lagrange_ci_volumes:
+  - what: build checkout
+    root: "{{ lagrange_build_dir }}"
+    image: "{{ lagrange_storage_dir | default('/var/lib/' ~ lagrange_product) }}/ci-build.img"
+    size_gb: "{{ lagrange_ci_volume_gb }}"
+    label: "{{ lagrange_product[:6] }}-cib"
+    opts: loop,nodev,nosuid,defaults
+    owner: "{{ lagrange_product_accounts.build.name }}"
+    group: "{{ lagrange_product_accounts.build.name }}"
+    mode: "0755"
+    sparse: true
+    loss: a CI job writes to the root filesystem without a bound
+  - what: build account builds
+    root: "{{ lagrange_product_accounts.build.home }}/builds"
+    image: "{{ lagrange_storage_dir | default('/var/lib/' ~ lagrange_product) }}/ci-runner.img"
+    size_gb: "{{ lagrange_ci_volume_gb }}"
+    label: "{{ lagrange_product[:6] }}-cir"
+    opts: loop,nodev,nosuid,defaults
+    owner: "{{ lagrange_product_accounts.build.name }}"
+    group: "{{ lagrange_product_accounts.build.name }}"
+    mode: "0700"
+    sparse: true
+    loss: a CI job writes to the root filesystem without a bound

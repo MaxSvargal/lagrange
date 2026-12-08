@@ -1,0 +1,33 @@
+#!/bin/sh
+# park DIR: set aside a directory that is about to become a mountpoint. fill DIR: move it back in.
+set -u
+verb=${1:?verb}
+dir=${2:?dir}
+case "$verb" in
+park)
+  [ -d "$dir" ] || exit 0
+  mountpoint -q "$dir" && exit 0
+  [ -n "$(ls -A "$dir")" ] || exit 0
+  mv "$dir" "$dir.parked"
+  echo "parked $dir"
+  ;;
+fill)
+  [ -d "$dir.parked" ] || exit 0
+  failed=0
+  for e in "$dir.parked"/* "$dir.parked"/.[!.]* "$dir.parked"/..?*; do
+    [ -e "$e" ] || [ -L "$e" ] || continue
+    if ! mv "$e" "$dir"/; then
+      echo "could not move ${e##*/} onto $dir" >&2
+      failed=1
+      break
+    fi
+  done
+  [ "$failed" = 0 ] || exit 1
+  rmdir "$dir.parked"
+  echo "filled $dir"
+  ;;
+*)
+  echo "usage: lagrange-ci-volume park|fill DIR" >&2
+  exit 2
+  ;;
+esac

@@ -7,8 +7,10 @@
 
 ## 2. A build writes on volumes of fixed size
 
-- [ ] 2.1 Write `deployment/FR-2231/S1`, `S2`, `S3` first in `packages/lagrange_host/test/ci_volumes_test.exs`; red with no volumes. Then add `lagrange_ci_volumes`, `lagrange_ci_volume_gb`, the `lagrange-ci-volume` helper (`park`, `fill`) and `volumes.yml` to the `ci` role, which checks the ceilings, parks, mounts through the storage role's `image.yml` and fills.
+- [x] 2.1 Write `deployment/FR-2231/S1`, `S2`, `S3` first in `packages/lagrange_host/test/ci_volumes_test.exs`; red with no volumes. Then add `lagrange_ci_volumes`, `lagrange_ci_volume_gb`, the `lagrange-ci-volume` helper (`park`, `fill`) and `volumes.yml` to the `ci` role, which checks the ceilings, parks, mounts through the storage role's `image.yml` and fills.
   Verify: `cd packages/lagrange_host && mix test test/ci_volumes_test.exs test/host_plays_test.exs --include local_play` green.
+  Fault-injection: in `lagrange-ci-volume`, made a failed move of an entry not set the failure flag, and in `ci/defaults/main.yml` fixed `size_gb` instead of `lagrange_ci_volume_gb`; `deployment/FR-2231/S3` and `S1` went red, green again once restored.
+  Caught-by: `deployment/FR-2231/S3`, `deployment/FR-2231/S1`
 
 ## 3. A converge prunes
 

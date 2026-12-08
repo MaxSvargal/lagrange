@@ -1,0 +1,14 @@
+- name: Park what is in the directory
+  ansible.builtin.command: /usr/local/sbin/lagrange-ci-volume park {{ lagrange_img.root }}
+  register: lagrange_ci_parked
+  changed_when: "'parked' in lagrange_ci_parked.stdout"
+
+- name: The volume
+  ansible.builtin.include_role:
+    name: storage
+    tasks_from: image.yml
+
+- name: Move the parked entries onto the volume
+  ansible.builtin.command: /usr/local/sbin/lagrange-ci-volume fill {{ lagrange_img.root }}
+  register: lagrange_ci_filled
+  changed_when: "'filled' in lagrange_ci_filled.stdout"
