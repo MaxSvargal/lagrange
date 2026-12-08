@@ -88,6 +88,7 @@
   args:
     executable: /bin/bash
   register: lagrange_backup_restic_init
+  changed_when: lagrange_backup_restic_init.rc == 0
   when: lagrange_backup_restic_repo.rc | default(0) != 0 and not ansible_check_mode
   failed_when: false
   no_log: true

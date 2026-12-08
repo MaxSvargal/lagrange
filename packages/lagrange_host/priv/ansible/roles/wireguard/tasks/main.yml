@@ -13,4 +13,3 @@
       ansible.builtin.import_tasks: pooler.yml
       when: lagrange_wg_on_platform | bool
       tags: [wireguard_pooler]
-

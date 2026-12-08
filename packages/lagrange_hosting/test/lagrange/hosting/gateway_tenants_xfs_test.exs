@@ -49,7 +49,7 @@ defmodule Lagrange.Hosting.GatewayTenantsXfsTest do
     assert tasks =~ "fstype: \"{{ lagrange_img.fstype | default('ext4') }}\""
     assert tasks =~ "opts: \"{{ lagrange_img.opts }}\""
 
-    assert render(dir, image["label"], ["lagrange_product=axonn"]) == "axonn-tenant"
+    assert render(dir, image["label"], ["lagrange_product=acme"]) == "acme-tenants"
     assert String.length(render(dir, image["label"], ["lagrange_product=reelsberry"])) <= 12
   end
 

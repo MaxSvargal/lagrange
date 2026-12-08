@@ -93,7 +93,7 @@ defmodule LagrangeHost.BackupsGatewaySnapshotTest do
       File.write!(template, "{{ lagrange_backup_repository_on_platform | bool }}")
 
       platform =
-        ~S<{"lagrange_backup_platform_addresses": ["axonn-prod", "203.0.113.7", "10.77.0.1"]}>
+        ~S<{"lagrange_backup_platform_addresses": ["acme-prod", "203.0.113.7", "10.77.0.1"]}>
 
       on_platform? = fn repository ->
         dest = Path.join(dir, "on_platform.out")
@@ -113,7 +113,7 @@ defmodule LagrangeHost.BackupsGatewaySnapshotTest do
 
       assert on_platform?.("s3:http://10.77.0.1:9000/acme-backups/files")
       assert on_platform?.("s3:https://203.0.113.7/acme-gw2")
-      assert on_platform?.("sftp:restic@AXONN-PROD:/srv/restic")
+      assert on_platform?.("sftp:restic@ACME-PROD:/srv/restic")
       assert on_platform?.("rest:http://localhost:8000/")
       refute on_platform?.("s3:https://s3.example.net/acme-gw2/files")
       refute on_platform?.("sftp:backup@vault.example.net:/srv/restic/acme-gw2")
