@@ -40,7 +40,7 @@ defmodule Lagrange.Billing.Subscriptions do
   """
   @spec checkout(map(), Plan.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def checkout(tenant, plan, return_url, opts \\ []) do
-    currency = LagrangePayments.Money.normalize(opts[:currency] || Billing.currency())
+    currency = PaymentProviders.Money.normalize(opts[:currency] || Billing.currency())
 
     with :ok <- unsubscribed(tenant.id),
          {:ok, provider} <- chosen_provider(opts[:provider]),
