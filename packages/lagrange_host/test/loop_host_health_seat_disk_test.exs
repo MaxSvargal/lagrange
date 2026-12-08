@@ -29,7 +29,7 @@ echo "$2:x:1000:1000:$2:$STUB_HOMES/$2:/bin/sh"
     end
 
     clone = Path.join(dir, "homes/gate/lane-gate/demo")
-    {_, 0} = System.cmd("git", ["init", "-q", clone], env: @git_env)
+    {_, 0} = System.cmd("git", ["init", "-q", "--initial-branch=main", clone], env: @git_env)
     File.write!(Path.join(clone, ".git/objects/pack/tmp_pack_x"), String.duplicate("g", 3000))
     File.mkdir_p!(Path.join(dir, "homes/gate/lane-gate/not-a-clone"))
     units = Path.join(dir, "units")
