@@ -5,21 +5,21 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-2230/S1 storage_image_ceilings
-    test: test/_test.exs
+  - id: deployment/FR-2230/S1
+    test: test/storage_image_ceilings_test.exs
     app: lagrange_host
-  - id: deployment/FR-2230/S2 storage_image_ceilings
-    test: test/_test.exs
+  - id: deployment/FR-2230/S2
+    test: test/storage_image_ceilings_test.exs
     app: lagrange_host
-  - id: deployment/FR-2231/S1 ci_volumes
-    test: test/_test.exs
+  - id: deployment/FR-2231/S1
+    test: test/ci_volumes_test.exs
     app: lagrange_host
-  - id: deployment/FR-2231/S2 ci_volumes
-    test: test/_test.exs
+  - id: deployment/FR-2231/S2
+    test: test/ci_volumes_test.exs
     app: lagrange_host
-  - id: deployment/FR-2231/S3 ci_volumes
-    test: test/_test.exs
+  - id: deployment/FR-2231/S3
+    test: test/ci_volumes_test.exs
     app: lagrange_host
-  - id: deployment/FR-2232/S1 ci_prune
-    test: test/_test.exs
+  - id: deployment/FR-2232/S1
+    test: test/ci_prune_test.exs
     app: lagrange_host

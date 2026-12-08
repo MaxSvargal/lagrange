@@ -21,6 +21,7 @@ The owner's rule, 2026-12-08: "Check runs on the prod server must not fill the d
 
 ## Consumers
 
-- Axonn: `axonn-prod` converges with `--tags builder_storage,ci_volumes,ci_prune`. The first converge parks and moves the build checkout, which a running deploy must not be using.
+- Axonn: `ops/ansible/inventory` for `axonn-prod` converges with `--tags builder_storage,ci_volumes,ci_prune`. The first converge parks and moves the build checkout, which a running deploy must not be using.
+  Cost: two 10 GB sparse volumes for builds, a git gc and a release prune on each converge; no extra running process.
   Escape hatch: `lagrange_image_floor_gb: 0` lifts the refusal; `lagrange_ci_volumes: []` leaves the build directories as they are.
 - Reelsberry: converges the same roles; its images are untouched when its free space allows.
