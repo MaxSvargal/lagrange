@@ -45,3 +45,60 @@ Non-goal: any switch or trailer that opens read-only paths.
   rule (`verification/FR-9121`) still applies to it.
 - [The replay costs an `openspec archive` run] -> only when a read-only spec
   path changed and a move is in the diff.
+
+## Forward review
+
+### Related changes
+
+- `pass-a-readonly-path-only-persons-changed`: independent; it passes a
+  person's commits, this passes an archive's output whoever commits it.
+
+### Options
+
+Two-way door: one optional callback and one module.
+
+### Load and time budget
+
+Two `git ls-tree` calls per step run with a read-only change; one blob
+compare per held path under a moved change; one `openspec archive` run
+per archived change only when a read-only spec path changed.
+
+### Complexity
+
+O(held paths x archived changes in the diff).
+
+### Resource bounds
+
+One scratch copy of the base's OpenSpec tree, removed after the run.
+
+### Recursion and re-entry
+
+n/a.
+
+### Failure and degraded mode
+
+A git, tar or archive failure passes nothing: today's findings.
+
+### Security and tenancy
+
+Content is compared with the base, which the agent cannot write for the
+commit under check; no switch or trailer opens a path.
+
+### Public interface
+
+Optional callback `readonly_written/3`; public
+`Gatehouse.OpenSpec.ArchiveMove.written/3`. Compatible.
+
+### Observability
+
+A path the archive did not write keeps its finding, named as before.
+
+### Second and third step
+
+A product's own readonly step calls `ArchiveMove.written/3`.
+
+### Grounding
+
+`packages/gatehouse/lib/gatehouse/readonly.ex:49-71`,
+`packages/gatehouse/lib/gatehouse/base.ex:358-380`,
+`packages/lagrange_loop/lib/lagrange/loop/finish.ex:61-110`.

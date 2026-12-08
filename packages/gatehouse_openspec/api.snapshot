@@ -8,6 +8,7 @@ fun Gatehouse.OpenSpec.Archive.run/3
 fun Gatehouse.OpenSpec.ArchiveIndex.path/1
 fun Gatehouse.OpenSpec.ArchiveIndex.render/1
 fun Gatehouse.OpenSpec.ArchiveIndex.write/1
+fun Gatehouse.OpenSpec.ArchiveMove.written/3
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/2
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/3
 fun Gatehouse.OpenSpec.AshSync.project_domains/0
@@ -192,6 +193,7 @@ module Gatehouse.OpenSpec.Approve
 module Gatehouse.OpenSpec.Archive
 module Gatehouse.OpenSpec.ArchiveBinaries
 module Gatehouse.OpenSpec.ArchiveIndex
+module Gatehouse.OpenSpec.ArchiveMove
 module Gatehouse.OpenSpec.ArchiveReady
 module Gatehouse.OpenSpec.ArchivedScenarios
 module Gatehouse.OpenSpec.AshSync
