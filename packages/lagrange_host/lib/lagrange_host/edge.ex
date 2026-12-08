@@ -64,12 +64,22 @@ defmodule LagrangeHost.Edge do
   @doc """
   `:ok`, or the refusal naming both, when the product registers an extension whose part writes
   runtime routes and its release is not the product's name: the release writes under the
-  product's name, and the host reads the tenant's, the release, as the namespace.
+  product's name, and the host reads the tenant's, the release, as the namespace. A tenant row
+  of `rows` named `release` whose `release` is the product's name is an instance, which writes
+  under its own name (`deployment/FR-2214`).
   """
-  @spec namespace(String.t(), String.t(), [module()], [Path.t()]) :: :ok | {:error, String.t()}
-  def namespace(release, release, _registered, _dirs), do: :ok
+  @spec namespace(String.t(), String.t(), [module()], [Path.t()], [%{String.t() => term()}]) ::
+          :ok | {:error, String.t()}
+  def namespace(release, name, registered, dirs, rows \\ [])
+  def namespace(release, release, _registered, _dirs, _rows), do: :ok
 
-  def namespace(release, name, registered, dirs) do
+  def namespace(release, name, registered, dirs, rows) do
+    if Enum.any?(rows, &(&1["name"] == release and &1["release"] == name)),
+      do: :ok,
+      else: refuse_namespace(release, name, registered, dirs)
+  end
+
+  defp refuse_namespace(release, name, registered, dirs) do
     registered = Enum.map(registered, &inspect/1)
 
     writer =

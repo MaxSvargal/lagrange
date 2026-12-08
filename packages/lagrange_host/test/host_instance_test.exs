@@ -202,6 +202,43 @@ defmodule LagrangeHost.HostInstanceTest do
     end
   end
 
+  describe "deployment/FR-2214/S2: the edge accepts an instance of the route-writing product" do
+    @describetag scenario: "deployment/FR-2214/S2"
+
+    test "an instance row naming the runtime-routes part passes and a row with no release is refused",
+         %{tmp_dir: dir} do
+      roles = Path.join(dir, "routes/priv/ansible/roles")
+
+      write(
+        roles,
+        "roles.exs",
+        ~s([extension: Shop.Routes, edge: %{exclusive: true, runtime_routes: %{server: "srv0"}}])
+      )
+
+      rows = [
+        %{"name" => "axonn", "index" => 0, "domains" => ["axonn.io"]},
+        %{
+          "name" => "axonnstage",
+          "index" => 2,
+          "release" => "axonn",
+          "domains" => ["stage.axonn.io"],
+          "extensions" => ["Shop.Routes"]
+        },
+        %{"name" => "other", "index" => 3, "domains" => ["other.example"]}
+      ]
+
+      assert :ok = LagrangeHost.Edge.check(rows, %{})
+
+      assert :ok =
+               LagrangeHost.Edge.namespace("axonnstage", "axonn", [Shop.Routes], [roles], rows)
+
+      assert {:error, message} =
+               LagrangeHost.Edge.namespace("other", "axonn", [Shop.Routes], [roles], rows)
+
+      assert message =~ "the release is other"
+    end
+  end
+
   describe "deployment/FR-2213/S1: the push converges the instance it deploys" do
     @describetag scenario: "deployment/FR-2213/S1"
 
