@@ -39,6 +39,25 @@
   when: lagrange_backups_enabled | bool
   tags: [backups, backup_files]
 
+- name: The tenant databases' key, environment and repository check
+  ansible.builtin.include_tasks:
+    file: tenant_dumps.yml
+    apply:
+      tags: [backups, backup_tenant]
+  when:
+    - lagrange_backups_enabled | bool
+    - lagrange_tenant_backup_on | bool
+  tags: [backups, backup_tenant]
+
+- name: The tenant databases have no backup until lagrange_tenant_backup_repo is set
+  ansible.builtin.debug:
+    msg: "The {{ lagrange_tenant_backup_cluster.name }} cluster is in no backup on this host and lagrange_tenant_backup_repo is unset, so its databases have no backup."
+  when:
+    - lagrange_backups_enabled | bool
+    - not lagrange_tenant_backup_on | bool
+    - lagrange_tenant_backup_cluster | length > 0
+  tags: [backups, backup_tenant]
+
 - name: The backup slice, timers and signals
   ansible.builtin.include_tasks:
     file: units.yml

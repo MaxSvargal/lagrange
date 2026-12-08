@@ -86,12 +86,12 @@ lagrange_backup_scripts: ["{{ lagrange_product }}-backup-signal", "{{ lagrange_p
 lagrange_backup_guest: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
 # On a shared host each dump also goes into the product's restic repository (deployment/FR-207/S3).
 lagrange_backup_dump_generations: "{{ lagrange_backup_guest | bool or lagrange_host_guests | default([]) | length > 0 }}"
-lagrange_backup_machine_units: [platform-full, platform-diff, restore-drill, wal-archive, rehearsal-export]
-lagrange_backup_machine_scripts: [wal-archive-check, restore, restore-drill, rehearsal-export]
-lagrange_backup_machine_secrets: [PGBACKREST_CIPHER_PASS]
-lagrange_backup_own_units: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units) | rejectattr('name', 'in', lagrange_backup_machine_units if lagrange_backup_guest | bool else []) | list }}"
-lagrange_backup_own_scripts: "{{ lagrange_backup_scripts | reject('in', lagrange_backup_machine_scripts | map('regex_replace', '^', lagrange_product ~ '-') | list if lagrange_backup_guest | bool else []) | list }}"
-lagrange_backup_own_secrets: "{{ lagrange_backup_secrets | rejectattr('name', 'in', lagrange_backup_machine_secrets if lagrange_backup_guest | bool else []) | list }}"
+lagrange_backup_machine_units: [platform-full, platform-diff, restore-drill, wal-archive, rehearsal-export, tenant-dumps]
+lagrange_backup_machine_scripts: [wal-archive-check, restore, restore-drill, rehearsal-export, tenant-dumps]
+lagrange_backup_machine_secrets: [PGBACKREST_CIPHER_PASS, TENANT_BACKUP_RESTIC_PASSWORD]
+lagrange_backup_own_units: "{{ (lagrange_backup_units + lagrange_backup_rehearsal_units + lagrange_backup_tenant_units) | rejectattr('name', 'in', lagrange_backup_machine_units if lagrange_backup_guest | bool else []) | list }}"
+lagrange_backup_own_scripts: "{{ (lagrange_backup_scripts + lagrange_backup_tenant_scripts) | reject('in', lagrange_backup_machine_scripts | map('regex_replace', '^', lagrange_product ~ '-') | list if lagrange_backup_guest | bool else []) | list }}"
+lagrange_backup_own_secrets: "{{ (lagrange_backup_secrets + lagrange_backup_tenant_secrets) | rejectattr('name', 'in', lagrange_backup_machine_secrets if lagrange_backup_guest | bool else []) | list }}"
 
 lagrange_backup_timers: "{{ lagrange_backup_own_units | map(attribute='name') | map('regex_replace', '^', lagrange_product ~ '-backup-') | map('regex_replace', '$', '.timer') | list }}"
 
@@ -107,3 +107,13 @@ lagrange_backup_secrets:
 lagrange_backup_passphrases: "{{ lagrange_backup_own_secrets | selectattr('encrypts_copies_via', 'defined') | list }}"
 lagrange_backup_gateway_units:
   - {name: files-snapshot, signal: files-snapshot, description: Snapshot the tenant project files this gateway is home to, env_file: "{{ lagrange_backup_gateway_env }}", calendar: "{{ lagrange_backup_gateway_calendar }}", exec: "/usr/local/sbin/{{ lagrange_product }}-files-snapshot"}
+
+# The tenants cluster's databases stream into a restic repository on another host (deployment/FR-2226).
+lagrange_tenant_backup_repo: ""
+lagrange_tenant_backup_cluster: "{{ lagrange_db_clusters | selectattr('role', 'in', lagrange_db_unarchived_roles | default([])) | list | first | default({}) }}"
+lagrange_tenant_backup_env: "/etc/{{ lagrange_product }}/tenant-backup.env"
+lagrange_tenant_backup_key: "/etc/{{ lagrange_product }}/tenant-backup.key"
+lagrange_tenant_backup_on: "{{ lagrange_tenant_backup_repo | length > 0 and lagrange_tenant_backup_cluster | length > 0 }}"
+lagrange_backup_tenant_units: "{{ [{'name': 'tenant-dumps', 'signal': 'tenant-dumps', 'description': 'Stream each tenant database into the backup host repository', 'env_file': lagrange_tenant_backup_env, 'timeout': '2h', 'calendar': '*-*-* 01:45:00 UTC', 'exec': '/usr/local/sbin/' ~ lagrange_product ~ '-tenant-dumps'}] if lagrange_tenant_backup_on | bool else [] }}"
+lagrange_backup_tenant_scripts: "{{ [lagrange_product ~ '-tenant-dumps'] if lagrange_tenant_backup_on | bool else [] }}"
+lagrange_backup_tenant_secrets: "{{ [{'name': 'TENANT_BACKUP_RESTIC_PASSWORD', 'encrypts_copies_via': lagrange_tenant_backup_env, 'gen': \"openssl rand -base64 48 | tr -d '\\\\n'\"}] if lagrange_tenant_backup_on | bool else [] }}"

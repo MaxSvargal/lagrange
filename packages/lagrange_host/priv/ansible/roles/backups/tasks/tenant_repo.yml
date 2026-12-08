@@ -1,0 +1,15 @@
+- name: The tenant repository is an sftp repository on another host (deployment/FR-2227)
+  ansible.builtin.assert:
+    that:
+      - lagrange_tenant_backup_repo is match('^sftp:[^@/:]+@[^:/]+:/')
+      - lagrange_tenant_backup_repo_host not in lagrange_tenant_backup_local_names
+      - lagrange_tenant_backup_repo_host is not match('^127\.')
+    fail_msg: >-
+      lagrange_tenant_backup_repo is {{ lagrange_tenant_backup_repo }}, which is not an sftp:user@host:/path
+      repository on another host. Tenant backups are never kept on the platform host.
+    quiet: true
+  vars:
+    lagrange_tenant_backup_repo_host: "{{ lagrange_tenant_backup_repo | regex_replace('^sftp:[^@/:]+@([^:/]+):.*$', '\\1') }}"
+    lagrange_tenant_backup_local_names: >-
+      {{ [inventory_hostname, ansible_host | default(inventory_hostname), ansible_hostname | default(inventory_hostname),
+      'localhost', '::1'] + ansible_all_ipv4_addresses | default([]) }}

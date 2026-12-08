@@ -10,5 +10,8 @@ User={{ item.0.user | default('root') }}
 {% if item.0.env_file | default('') %}
 EnvironmentFile={{ item.0.env_file }}
 {% endif %}
+{% if item.0.timeout | default('') %}
+TimeoutStartSec={{ item.0.timeout }}
+{% endif %}
 ExecStart=/bin/sh -c '{{ item.0.exec }}'
 ExecStartPost=/usr/local/sbin/{{ lagrange_product }}-backup-signal ok-{{ item.0.signal }}

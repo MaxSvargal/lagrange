@@ -1,0 +1,31 @@
+#!/bin/bash
+# Managed by Ansible (role backups). Streams each tenant database to the repository on the backup host; nothing is written here.
+set -uo pipefail
+detail="{{ lagrange_backup_state_dir }}/tenant-dumps.detail"
+rs=(restic --retry-lock {{ lagrange_backup_restic_lock_wait }} -o "sftp.args=-i {{ lagrange_tenant_backup_key }} -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30")
+failed=""
+if ! "${rs[@]}" cat config >/dev/null 2>&1 && ! "${rs[@]}" init; then
+  echo "tenant repository is not reachable or cannot be initialised" | tee "$detail" >&2
+  exit 1
+fi
+if ! databases=$(runuser -u postgres -- psql -h "{{ lagrange_db_socket }}" -p "{{ lagrange_tenant_backup_cluster.port }}" -d postgres -At -c "select datname from pg_database where not datistemplate and datname <> 'postgres' order by 1"); then
+  echo "tenant databases cannot be listed" | tee "$detail" >&2
+  exit 1
+fi
+for db in $databases; do
+  if out=$(runuser -u postgres -- pg_dump -Fc -h "{{ lagrange_db_socket }}" -p "{{ lagrange_tenant_backup_cluster.port }}" -d "$db" | "${rs[@]}" backup --stdin --stdin-filename "/$db.dump" --tag "cluster:{{ lagrange_tenant_backup_cluster.name }}" 2>&1); then
+    echo "dumped $db"
+  else
+    echo "$out" >&2
+    id=$(printf '%s\n' "$out" | sed -n 's/^snapshot \([0-9a-f]*\) saved.*/\1/p' | tail -n 1)
+    if [ -n "$id" ]; then "${rs[@]}" forget "$id" >/dev/null || true; fi
+    failed="$failed $db"
+  fi
+done
+if ! "${rs[@]}" forget --keep-daily 7 --keep-weekly 4 --prune; then
+  failed="$failed (forget)"
+fi
+if [ -n "$failed" ]; then
+  echo "tenant dump failed for${failed}" | tee "$detail" >&2
+  exit 1
+fi

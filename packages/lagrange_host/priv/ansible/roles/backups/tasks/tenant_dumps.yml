@@ -1,0 +1,22 @@
+- name: The tenant repository is not on this host
+  ansible.builtin.import_tasks: tenant_repo.yml
+
+- name: The restic and ssh clients
+  ansible.builtin.apt:
+    name: [restic, openssh-client]
+    state: present
+    install_recommends: false
+
+- name: The key the dumps authenticate with, made once
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C "{{ lagrange_product }}-tenant-backup" -f {{ lagrange_tenant_backup_key }}
+    creates: "{{ lagrange_tenant_backup_key }}"
+
+- name: The tenant backup environment, readable by root only
+  ansible.builtin.template:
+    src: tenant-backup.env.j2
+    dest: "{{ lagrange_tenant_backup_env }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true

@@ -7,8 +7,10 @@
 
 ## 2. Tenant databases stream to another host
 
-- [ ] 2.1 Write `deployment/FR-2226/S1`, `S2`, `S3` in `packages/lagrange_host/test/backups_tenant_dumps_test.exs` and `deployment/FR-2227/S1`, `S2` in `packages/lagrange_host/test/backups_tenant_repo_test.exs`; red first. Then add the `product-tenant-dumps.j2` script, the `tenant-dumps` unit and secret behind `lagrange_tenant_backup_repo`, and `tenant_dumps.yml` (repository refusal, key made once, environment file, packages), included from `own.yml` and `host.yml`'s shared path; update `host_plays/single_play.tsv`.
-  Verify: `cd packages/lagrange_host && mix test test/backups_tenant_dumps_test.exs test/backups_tenant_repo_test.exs test/host_plays_test.exs test/host_cohost_test.exs` green.
+- [x] 2.1 Write `deployment/FR-2226/S1`, `S2`, `S3` in `packages/lagrange_host/test/backups_tenant_dumps_test.exs` and `deployment/FR-2227/S1`, `S2` in `packages/lagrange_host/test/backups_tenant_repo_test.exs`; red first. Then add the `product-tenant-dumps.j2` script, the `tenant-dumps` unit and secret behind `lagrange_tenant_backup_repo`, and `tenant_dumps.yml` (repository refusal, key made once, environment file, packages), included from `own.yml` (which `host.yml` imports), and `tenant_repo.yml` for the refusal.
+  Verify: `cd packages/lagrange_host && mix test test/backups_tenant_dumps_test.exs test/backups_tenant_repo_test.exs test/backups_restic_locks_test.exs test/host_plays_test.exs test/host_cohost_test.exs` with `--include local_play --include linux_host` green apart from two `host_cohost_test.exs` tests that fail on files outside this change (lines 1126 and 1792).
+  Fault-injection: in `product-tenant-dumps.j2`, removed the `forget "$id"` of a failed dump's snapshot, and in `tenant_repo.yml` the host-is-not-local assertion; `deployment/FR-2226/S2` and four `deployment/FR-2227/S1` cases went red, green again once restored.
+  Caught-by: `deployment/FR-2226/S2`, `deployment/FR-2227/S1`
 
 ## 3. The backup host
 
