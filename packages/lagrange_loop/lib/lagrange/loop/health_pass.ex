@@ -5,7 +5,8 @@ defmodule Lagrange.Loop.HealthPass do
   each watch's last tick, the runs that wait on an ask, the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
-  (`coding-loop/FR-1659`), the launches deferred by an account window
+  (`coding-loop/FR-1659`), the lane-gate seats over their size or garbage bound
+  (`coding-loop/FR-2241`), the launches deferred by an account window
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the token alerts and the daily token row
   (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the
@@ -48,6 +49,7 @@ defmodule Lagrange.Loop.HealthPass do
     LandedDraft,
     MainRed,
     MainRepair,
+    SeatDisk,
     Slo,
     Trainq,
     Units
@@ -70,6 +72,8 @@ defmodule Lagrange.Loop.HealthPass do
     trainq_red_minutes: 60,
     trainq_red_hours: 24,
     disk_free_percent: 10,
+    seat_max_gb: 20,
+    seat_garbage_mb: 1024,
     delivery_lag_hours: 2,
     killall_units: 10,
     gate_env_day: 3,
@@ -220,6 +224,7 @@ defmodule Lagrange.Loop.HealthPass do
       steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
       Trainq.findings(opts[:units], now, limits) ++
+      SeatDisk.findings(opts[:units], limits) ++
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++

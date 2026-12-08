@@ -336,7 +336,7 @@ echo "/dev/x 1000 900 100 90% /"
     assert timer =~ "Persistent=true\n"
 
     health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
-    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --slo"
+    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb"
     assert File.read!(Path.join(@role, "defaults/main.yml")) =~ "lagrange_health_disk_floor: 20\n"
   end
 end

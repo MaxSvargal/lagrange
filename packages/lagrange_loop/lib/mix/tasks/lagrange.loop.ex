@@ -1241,7 +1241,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
         log: opts[:log],
         units: opts[:units],
         disk: paths(opts[:disk]),
-        limits: if(opts[:disk_floor], do: [disk_free_percent: opts[:disk_floor]], else: []),
+        limits:
+          [
+            disk_free_percent: opts[:disk_floor],
+            seat_max_gb: opts[:seat_max_gb],
+            seat_garbage_mb: opts[:seat_garbage_mb]
+          ]
+          |> Enum.reject(&is_nil(elem(&1, 1))),
         canary: canary(opts[:canary]),
         slo: opts[:slo],
         agent_share: if(opts[:agent_share], do: []),

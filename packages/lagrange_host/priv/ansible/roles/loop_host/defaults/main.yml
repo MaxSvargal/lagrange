@@ -419,6 +419,10 @@ lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
 # The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
 lagrange_health_disk_floor: 20
+# The size in GiB and the aborted-fetch garbage in MiB of one lane-gate seat clone over which the health pass alerts
+# (`coding-loop/FR-2241`).
+lagrange_health_seat_max_gb: 20
+lagrange_health_seat_garbage_mb: 1024
 # On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
 # whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
 # at most 500. Each directory of _loop and of _loop/slots moves in on its own while no process uses it.

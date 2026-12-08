@@ -10,6 +10,7 @@ EnvironmentFile={{ lagrange_steward_etc }}/steward.env
 WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
+Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
 {% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
    + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]
       if lagrange_egress_proxy | default({}) | length > 0 else []) %}
@@ -23,6 +24,6 @@ ExecStartPre=+{{ lagrange_health_trainq_script }} {{ lagrange_health_units_dir }
 {% if lagrange_agent_share_enabled | bool %}
 ExecStartPre=+{{ lagrange_agent_share_access_script }} {{ lagrange_steward_account }} {{ lagrange_agent_share_home_root }} {{ lagrange_agent_share_minutes }} {{ lagrange_agent_share_accounts | join(' ') }}
 {% endif %}
-ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}{% if lagrange_agent_share_enabled | bool %} --agent-share{% endif %} --disk {{ lagrange_health_disk_paths | join(":") }} --disk-floor {{ lagrange_health_disk_floor }} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop health --units {{ lagrange_health_units_dir }}{% if lagrange_agent_share_enabled | bool %} --agent-share{% endif %} --disk {{ lagrange_health_disk_paths | join(":") }} --disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb {{ lagrange_health_seat_max_gb }} --seat-garbage-mb {{ lagrange_health_seat_garbage_mb }} --slo{% if lagrange_hourly_canary_repo %} --canary {{ lagrange_hourly_canary_checkout }}:{{ lagrange_loop_mirror_root }}/{{ lagrange_hourly_canary_repo }}.git{% endif %}'
 TimeoutStartSec=10min
 Nice=10
