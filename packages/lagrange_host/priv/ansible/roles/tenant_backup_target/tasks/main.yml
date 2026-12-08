@@ -3,7 +3,7 @@
   ansible.builtin.debug:
     msg: >-
       tenant backup target: lagrange_tenant_backup_pubkey is not set, so this host holds no tenant backup;
-      converge the platform host first, read /etc/axonn/tenant-backup.key.pub there, set it here and converge again.
+      converge the platform host first, read the .pub file beside lagrange_tenant_backup_key there, set it here and converge again.
   when: lagrange_tenant_backup_pubkey | length == 0
 
 - name: The repository, behind its account and its cap
@@ -70,7 +70,7 @@
         owner: "{{ lagrange_tenant_backup_file_owner }}"
         mode: "0644"
 
-    - name: sshd's drop-in for the account
+    - name: The sshd drop-in for the account
       ansible.builtin.template:
         src: sshd.conf.j2
         dest: "{{ lagrange_tenant_backup_sshd_dropin }}"

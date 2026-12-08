@@ -13,6 +13,6 @@
   check_mode: false
 
 - name: The checkout's unreachable objects are collected
-  ansible.builtin.command: git -C {{ lagrange_build_dir }} -c safe.directory=* gc --prune=now
+  ansible.builtin.command: git -C {{ lagrange_build_dir }} -c safe.directory=* gc --prune=now # noqa command-instead-of-module
   when: lagrange_ci_checkout.stat.exists
   changed_when: true

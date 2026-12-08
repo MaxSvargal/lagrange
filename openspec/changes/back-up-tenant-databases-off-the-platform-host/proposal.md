@@ -4,6 +4,11 @@ The owner's rule, 2026-12-08: "Tenant backups are never kept on the prod server 
 
 The owner also said: "The tenant backup server will be connected later, separately. For now, back up only the users' databases to the dev server; it should not take much space." The dev server is host loop-217 (217.194.148.240, 32 GB free on `/`).
 
+## Evidence
+
+- `packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml` listed `tenants-full` and `tenants-diff` among the platform host's backup units before this change.
+- `packages/lagrange_host/priv/ansible/roles/databases/templates/cluster.conf.j2` set `archive_command` for every cluster, the tenants cluster included.
+
 ## What Changes
 
 - The backups role gets a timer that dumps each database of the tenants cluster with `pg_dump -Fc` and streams it into a restic repository on another host over sftp, named by the inventory variable `lagrange_tenant_backup_repo`. No dump is written to the platform host. Retention is 7 daily and 4 weekly snapshots per database. A failed dump or upload fails the unit into the journal.

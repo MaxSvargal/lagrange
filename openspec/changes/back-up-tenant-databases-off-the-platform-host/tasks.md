@@ -2,22 +2,22 @@
 
 - [x] 1.1 Write `deployment/FR-2228/S1`, `S2` and `S3` first in `packages/lagrange_host/test/backups_tenant_cluster_test.exs` and `packages/lagrange_host/test/pg_live_cluster_test.exs`; red before the roles change. Then add `lagrange_db_unarchived_roles` to the databases role, `lagrange_backup_clusters` to the backups role, drop `tenants-full` and `tenants-diff` from its units, loop the stanza, WAL check, drill and restore templates over `lagrange_backup_clusters`, leave `archive_mode` and `archive_command` out of a tenant cluster's `cluster.conf.j2`, and make `lagrange-pg-dumps` skip the names in `LAGRANGE_PG_DUMP_SKIP`.
   Verify: `cd packages/lagrange_host && mix test test/backups_tenant_cluster_test.exs test/pg_live_cluster_test.exs test/backups_size_test.exs test/host_cohost_test.exs` green.
-  Fault-injection: in `packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml`, dropped the `rejectattr('role', 'in', lagrange_db_unarchived_roles | default([]))` filter from `lagrange_backup_clusters`; four S1 tests went red, green again once restored.
-  Caught-by: `deployment/FR-2228/S1`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml -- dropped the rejectattr filter on lagrange_db_unarchived_roles from lagrange_backup_clusters; four S1 tests went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/backups_tenant_cluster_test.exs -- deployment/FR-2228/S1
 
 ## 2. Tenant databases stream to another host
 
 - [x] 2.1 Write `deployment/FR-2226/S1`, `S2`, `S3` in `packages/lagrange_host/test/backups_tenant_dumps_test.exs` and `deployment/FR-2227/S1`, `S2` in `packages/lagrange_host/test/backups_tenant_repo_test.exs`; red first. Then add the `product-tenant-dumps.j2` script, the `tenant-dumps` unit and secret behind `lagrange_tenant_backup_repo`, and `tenant_dumps.yml` (repository refusal, key made once, environment file, packages), included from `own.yml` (which `host.yml` imports), and `tenant_repo.yml` for the refusal.
   Verify: `cd packages/lagrange_host && mix test test/backups_tenant_dumps_test.exs test/backups_tenant_repo_test.exs test/backups_restic_locks_test.exs test/host_plays_test.exs test/host_cohost_test.exs` with `--include local_play --include linux_host` green apart from two `host_cohost_test.exs` tests that fail on files outside this change (lines 1126 and 1792).
-  Fault-injection: in `product-tenant-dumps.j2`, removed the `forget "$id"` of a failed dump's snapshot, and in `tenant_repo.yml` the host-is-not-local assertion; `deployment/FR-2226/S2` and four `deployment/FR-2227/S1` cases went red, green again once restored.
-  Caught-by: `deployment/FR-2226/S2`, `deployment/FR-2227/S1`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/backups/templates/product-tenant-dumps.j2 -- removed the forget of a failed dump's snapshot, and in tenant_repo.yml the host-is-not-local assertion; deployment/FR-2226/S2 and four deployment/FR-2227/S1 cases went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/backups_tenant_dumps_test.exs -- deployment/FR-2226/S2, with deployment/FR-2227/S1 in backups_tenant_repo_test.exs
 
 ## 3. The backup host
 
 - [x] 3.1 Write `deployment/FR-2229/S1` and `S2` first in `packages/lagrange_host/test/tenant_backup_target_test.exs`; red with no role. Then add the `tenant_backup_target` role (space refusal, image through the storage role's `image.yml`, account, chroot, sshd drop-in, authorized key file), register it in `roles.exs` and in the `loop` list.
   Verify: `cd packages/lagrange_host && mix test test/tenant_backup_target_test.exs test/host_loop_topology_test.exs test/host_declaration_test.exs test/host_plays_test.exs` with `--include local_play` green.
-  Fault-injection: in `tenant_backup_target/tasks/main.yml`, dropped the floor from the free-space comparison, and in `sshd.conf.j2` removed `ForceCommand internal-sftp`; `deployment/FR-2229/S2` and `S1` went red, green again once restored.
-  Caught-by: `deployment/FR-2229/S1`, `deployment/FR-2229/S2`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/tenant_backup_target/tasks/main.yml -- dropped the floor from the free-space comparison, and in sshd.conf.j2 removed ForceCommand internal-sftp; deployment/FR-2229/S2 and S1 went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/tenant_backup_target_test.exs -- deployment/FR-2229/S1 and S2
 
 ## 4. The host task
 

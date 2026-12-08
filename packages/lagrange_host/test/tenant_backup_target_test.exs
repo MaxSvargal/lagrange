@@ -12,7 +12,7 @@ defmodule LagrangeHost.TenantBackupTargetTest do
   @pins Path.join(LagrangeHost.priv(), "ansible/tools.pin")
   @render Path.join(LagrangeHost.priv(), "bin/render.sh")
   @role Path.join(LagrangeHost.package_roles(), "tenant_backup_target")
-  @key "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyDemoKeyDemoKeyDemoKeyDemoKeyDemoKey1 axonn-tenant-backup"
+  @key "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyDemoKeyDemoKeyDemoKeyDemoKeyDemoKey1 demo-tenant-backup"
 
   defp user, do: "id" |> System.cmd(["-un"]) |> elem(0) |> String.trim()
 

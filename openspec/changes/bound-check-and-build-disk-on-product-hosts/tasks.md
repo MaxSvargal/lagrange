@@ -2,22 +2,22 @@
 
 - [x] 1.1 Write `deployment/FR-2230/S1` and `S2` first in `packages/lagrange_host/test/storage_image_ceilings_test.exs`; red with no task file. Then add `image_ceilings.yml` to the storage role (`lagrange_image_floor_gb`, `lagrange_ceiling_images`, `lagrange_ceiling_probe`) and include it from `builder_storage/tasks/main.yml` before the loop with `lagrange_images`.
   Verify: `cd packages/lagrange_host && mix test test/storage_image_ceilings_test.exs --include local_play` green.
-  Fault-injection: in `storage/tasks/image_ceilings.yml`, counted each ceiling whole instead of less its present size; `deployment/FR-2230/S2` and the partial-size case of `S1` went red, green again once restored.
-  Caught-by: `deployment/FR-2230/S1`, `deployment/FR-2230/S2`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/storage/tasks/image_ceilings.yml -- counted each ceiling whole instead of less its present size; deployment/FR-2230/S2 and the partial case of S1 went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/storage_image_ceilings_test.exs -- deployment/FR-2230/S1 and S2
 
 ## 2. A build writes on volumes of fixed size
 
 - [x] 2.1 Write `deployment/FR-2231/S1`, `S2`, `S3` first in `packages/lagrange_host/test/ci_volumes_test.exs`; red with no volumes. Then add `lagrange_ci_volumes`, `lagrange_ci_volume_gb`, the `lagrange-ci-volume` helper (`park`, `fill`) and `volumes.yml` to the `ci` role, which checks the ceilings, parks, mounts through the storage role's `image.yml` and fills.
   Verify: `cd packages/lagrange_host && mix test test/ci_volumes_test.exs test/host_plays_test.exs --include local_play` green.
-  Fault-injection: in `lagrange-ci-volume`, made a failed move of an entry not set the failure flag, and in `ci/defaults/main.yml` fixed `size_gb` instead of `lagrange_ci_volume_gb`; `deployment/FR-2231/S3` and `S1` went red, green again once restored.
-  Caught-by: `deployment/FR-2231/S3`, `deployment/FR-2231/S1`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/ci/files/lagrange-ci-volume -- made a failed move of an entry not set the failure flag, and in ci/defaults/main.yml fixed size_gb instead of lagrange_ci_volume_gb; deployment/FR-2231/S3 and S1 went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/ci_volumes_test.exs -- deployment/FR-2231/S3 and S1
 
 ## 3. A converge prunes
 
 - [x] 3.1 Write `deployment/FR-2232/S1` first in `packages/lagrange_host/test/ci_prune_test.exs`; red with no task. Then add `prune.yml` to the `ci` role and import it from `main.yml`.
   Verify: `cd packages/lagrange_host && mix test test/ci_prune_test.exs --include local_play` green.
-  Fault-injection: in `ci/tasks/prune.yml`, ran the gc whatever the checkout held, and pointed `LAGRANGE_ROOT` at another directory; the not-a-repository case and the root assertion of `deployment/FR-2232/S1` went red, green again once restored.
-  Caught-by: `deployment/FR-2232/S1`
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/ci/tasks/prune.yml -- ran the gc whatever the checkout held, and pointed LAGRANGE_ROOT at another directory; both cases of deployment/FR-2232/S1 went red, green again once restored.
+  Caught-by: packages/lagrange_host/test/ci_prune_test.exs -- deployment/FR-2232/S1
 
 ## 4. The host task
 
