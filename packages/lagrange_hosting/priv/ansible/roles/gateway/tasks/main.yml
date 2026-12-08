@@ -49,6 +49,14 @@
       loss: a sandbox filling it fills that filesystem
   tags: [gateway_storage]
 
+- name: The XFS tools the tenants image is made and bounded with
+  ansible.builtin.apt:
+    name: xfsprogs
+    state: present
+    install_recommends: false
+  when: not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_storage]
+
 - name: The workspaces this gateway is home to, a loopback filesystem at the platform's tenants path, as the gateway account's
   ansible.builtin.include_role:
     name: storage
@@ -60,12 +68,41 @@
       what: tenant
       image: "{{ lagrange_storage_dir }}/tenants.img"
       root: "{{ lagrange_gateway_workspace }}"
-      label: "{{ lagrange_product }}-tenants"
+      label: "{{ (lagrange_product ~ '-tenants')[:12] }}"
       size_gb: "{{ lagrange_tenants_size_gb }}"
-      opts: loop,nodev,nosuid,defaults
+      mkfs: mkfs.xfs -q -f -m reflink=1
+      fstype: xfs
+      opts: loop,nodev,nosuid,prjquota
       mode: "0751"
       owner: "{{ lagrange_gateway_account }}"
+      quota: true
+      quota_loss: a tenant filling it fills every tenant's room
       loss: a tenant filling it fills that filesystem
+  when: not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_storage]
+
+- name: What the tenants filesystem is and how it is mounted
+  ansible.builtin.command: findmnt -no FSTYPE,OPTIONS --target {{ lagrange_gateway_workspace }}
+  register: lagrange_tenants_mount
+  changed_when: false
+  check_mode: false
+  when: not (lagrange_gateway_nfs_shared | bool)
+  tags: [gateway_storage]
+
+- name: Read-back, the tenants filesystem is XFS with project quotas
+  ansible.builtin.assert:
+    that:
+      - lagrange_tenants_mount.stdout.split()[0] == 'xfs'
+      - "'prjquota' in lagrange_tenants_mount.stdout or 'pquota' in lagrange_tenants_mount.stdout"
+    fail_msg: >-
+      {{ lagrange_gateway_workspace }} is mounted as {{ lagrange_tenants_mount.stdout }}, not XFS with prjquota
+      -- no tenant's disk use is bounded; an older image must be removed before this converge makes it again
+    quiet: true
+  when: not (lagrange_gateway_nfs_shared | bool) and not ansible_check_mode
+  tags: [gateway_storage]
+
+- name: Each tenant directory with its own project quota
+  ansible.builtin.import_tasks: tenant_quotas.yml
   when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 

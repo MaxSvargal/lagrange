@@ -1,0 +1,49 @@
+- name: The tenant quota helper
+  ansible.builtin.copy:
+    src: lagrange-tenant-quotas
+    dest: "/usr/local/sbin/{{ lagrange_product }}-tenant-quotas"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The tenant quota service
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ lagrange_product }}-tenant-quotas.service"
+    content: |
+      [Unit]
+      Description=Give each tenant directory of {{ lagrange_gateway_workspace }} its XFS project quota
+      RequiresMountsFor={{ lagrange_gateway_workspace }}
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/{{ lagrange_product }}-tenant-quotas {{ lagrange_gateway_workspace }} {{ lagrange_tenant_quota_mb }} {{ lagrange_tenant_projects }}
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_tenant_quota_service
+
+- name: The tenant quota timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ lagrange_product }}-tenant-quotas.timer"
+    content: |
+      [Unit]
+      Description=Give new tenant directories their XFS project quota
+
+      [Timer]
+      OnBootSec=1min
+      OnUnitActiveSec=1min
+      AccuracySec=10s
+
+      [Install]
+      WantedBy=timers.target
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_tenant_quota_timer
+
+- name: The tenant quota timer runs
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_product }}-tenant-quotas.timer"
+    state: "{{ 'restarted' if (lagrange_tenant_quota_service is changed or lagrange_tenant_quota_timer is changed) else 'started' }}"
+    enabled: true
+    daemon_reload: "{{ lagrange_tenant_quota_service is changed or lagrange_tenant_quota_timer is changed }}"

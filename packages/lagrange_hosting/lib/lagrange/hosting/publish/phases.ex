@@ -275,7 +275,7 @@ defmodule Lagrange.Hosting.Publish.Phases do
   defp copy(run, {from, into}) do
     with true <- Backend.dir?(from),
          :ok <- Backend.mkdir_p(into),
-         {:ok, _ran} <- Backend.run(into, ["cp", "-an", from <> "/.", into]) do
+         {:ok, _ran} <- Backend.run(into, ["cp", "-an"] ++ reflink() ++ [from <> "/.", into]) do
       :ok
     else
       false ->
@@ -289,6 +289,8 @@ defmodule Lagrange.Hosting.Publish.Phases do
 
     :ok
   end
+
+  defp reflink, do: if(match?({:unix, :linux}, :os.type()), do: ["--reflink=auto"], else: [])
 
   @doc false
   def in_slot(%{slot: nil}), do: []

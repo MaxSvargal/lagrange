@@ -51,6 +51,9 @@ lagrange_gateway_nfs_port: 2049
 # holds no NFS-shared placement.
 lagrange_gateway_nfs_shared: "{{ (ansible_facts.mounts | default([])) | selectattr('mount', 'equalto', lagrange_gateway_workspace_staging) | list | length > 0 }}"
 lagrange_tenants_size_gb: 40
+# Each tenant directory's hard block limit on the XFS tenants image, by project quota.
+lagrange_tenant_quota_mb: 10240
+lagrange_tenant_projects: "/etc/{{ lagrange_product }}/tenant-projects"
 
 # The gateway release, built here from the ex_sandbox the controller's checkout locks.
 lagrange_gateway_source: "{{ lagrange_repo_root }}/deps/ex_sandbox"

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Usage: lagrange-tenant-quotas ROOT LIMIT_MB PROJECTS_FILE
+# Gives each tenant directory under ROOT, an XFS filesystem mounted with
+# prjquota, its own project id and a hard block limit of LIMIT_MB
+# (sandbox/FR-339). PROJECTS_FILE keeps the name:id pairs.
+set -eu
+
+root=$1
+limit=$2
+projects=$3
+
+mkdir -p "$(dirname "$projects")"
+touch "$projects"
+chmod 0644 "$projects"
+
+for dir in "$root"/*/; do
+  [ -d "$dir" ] || continue
+  name=$(basename "$dir")
+  id=$(awk -F: -v n="$name" '$1 == n { print $2 }' "$projects")
+
+  if [ -z "$id" ]; then
+    id=$(awk -F: 'BEGIN { m = 999 } $2 > m { m = $2 } END { print m + 1 }' "$projects")
+    xfs_quota -x -c "project -s -p $root/$name $id" "$root" >/dev/null
+    echo "$name:$id" >>"$projects"
+  fi
+
+  xfs_quota -x -c "limit -p bhard=${limit}m $id" "$root"
+done
