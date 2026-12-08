@@ -17,9 +17,9 @@ once when another fetch holds the lock. The fetch bound SHALL be
 `LANE_GATE_GARBAGE_HOURS` (default 6), both written into the entry's
 settings by the `loop_host` role from its settings
 `lagrange_loop_lane_gate_fetch_seconds` and `lagrange_seat_garbage_hours`.
-A seat report SHALL NOT stop its fetch before that bound: it starts the
-helper detached with `--no-wait` and answers from the refs the clone
-holds.
+A seat report SHALL NOT stop its fetch before that bound: it runs the
+helper with `--no-wait`, so it never waits behind another fetch and
+moves the clone only after a fetch that succeeded.
 
 #### Scenario: a fetch stopped at its bound leaves nothing {#deployment/FR-2301/S1}
 - **GIVEN** a seat clone and a fetch that writes a `tmp_pack_*` file and then hangs, with a fetch bound of 1 second

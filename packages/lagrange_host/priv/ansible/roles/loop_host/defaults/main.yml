@@ -237,6 +237,8 @@ lagrange_loop_lane_gate_max_seconds:
   heavy: 14400
 # How long a run with no client left goes on, so a rerun of the same tree can join it (deployment/FR-446).
 lagrange_loop_lane_gate_orphan_seconds: 300
+# The bound in seconds of one fetch into a lane-gate seat clone (`deployment/FR-2301`).
+lagrange_loop_lane_gate_fetch_seconds: 600
 # How long a detached lane-gate run waits in its repository's queue for a seat; past it the run expires with 75
 # (deployment/FR-534).
 lagrange_loop_lane_gate_max_queue_seconds: 3600

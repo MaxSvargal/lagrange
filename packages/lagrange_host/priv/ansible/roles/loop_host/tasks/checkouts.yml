@@ -99,6 +99,14 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the helper every fetch into a seat clone runs through, one at a time per clone (`deployment/FR-2301`)
+  ansible.builtin.copy:
+    src: lagrange-seat-fetch
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-seat-fetch"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+  tags: [lane_gate]
+
 - name: Beside it, the shield a run's command starts under, which refuses kill(-1) (`deployment/FR-1690`)
   ansible.builtin.copy:
     src: lagrange-killshield

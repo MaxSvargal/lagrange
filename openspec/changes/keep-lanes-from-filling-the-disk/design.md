@@ -302,11 +302,15 @@ orchestrator forgets is the incident again.
 - `lagrange-seat-fetch` (`deployment/FR-2301`) is a shell helper beside
   the entry, not Elixir, because the entry is a shell script and a seat
   clone 2..N has no build to run Elixir from. The lock is `flock` on a
-  file in the git directory, so it is freed with its holder. Under the
-  lock no other fetch writes into the clone, so the files newer than the
-  fetch's start are its own and may go when it fails. The seat report
-  starts it detached with `--no-wait`: the report stays fast and the
-  fetch is never cut at 5 s.
+  file in the git directory, so it is freed with its holder and its
+  fetch. Under the lock no other fetch writes into the clone, so the
+  garbage files that were not there when the fetch started are its own
+  and may go when it fails; a set difference, not an mtime, because a
+  file written in the same clock tick as a stamp would not read as newer.
+  The seat report runs it with `--no-wait` and no 5 s cut: a slow fetch
+  makes one report slow (its asker gives up at 20 s, and the fetch still
+  ends), which is cheaper than the garbage the cut made. Running it
+  detached would keep the report fast but move the clone a report late.
 - The collector measures as root (`du -sxb`, `git -c safe.directory=*
   count-objects -v`), because the steward account cannot read every seat;
   the pass decides on the bounds (`coding-loop/FR-2241`). A seat it cannot

@@ -410,6 +410,10 @@ conf="${LAGRANGE_LANE_GATE_CONF:-$HOME/.config/lagrange/lane-gate-$repo.env}"
 [ -r "$conf" ] || die "no $conf; $repo has no lane-gate seats on this host, converge the loop host"
 # shellcheck disable=SC1090
 . "$conf"
+# Every fetch into a seat clone runs through the helper beside this entry: one at a time per clone, bounded by
+# LANE_GATE_FETCH_S, leaving no aborted-fetch files (deployment/FR-2301).
+export LANE_GATE_FETCH_S LANE_GATE_GARBAGE_HOURS
+seat_fetch="${LANE_GATE_SEAT_FETCH:-$(dirname "$0")/lagrange-seat-fetch}"
 
 # `killed` (deployment/FR-1691), read only: per second, the units of this account that ended by SIGKILL.
 if [ "$gate" = killed ]; then
@@ -538,7 +542,7 @@ if [ "$gate" = heavy ]; then
       echo "$$" > "$first/pid"
       touch "$moved"
       lock_was="$(git hash-object mix.lock 2>/dev/null || true)"
-      if timeout 5 git fetch -q origin 2>/dev/null; then
+      if "$seat_fetch" --no-wait "$LANE_GATE_CLONE" -q origin 2>/dev/null; then
         git remote set-head origin --auto > /dev/null 2>&1 || true
         tip="$(git rev-parse -q --verify 'refs/remotes/origin/HEAD^{commit}' 2>/dev/null ||
           git rev-parse -q --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null || true)"
@@ -1696,7 +1700,7 @@ if [ -n "$named" ]; then
   # (120) seconds, before the refusal (deployment/FR-1627).
   waited=0
   until git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null; do
-    git -C "$LANE_GATE_CLONE" fetch -q origin 2>/dev/null || true
+    "$seat_fetch" "$LANE_GATE_CLONE" -q origin 2>/dev/null || true
     git -C "$LANE_GATE_CLONE" cat-file -e "$named^{commit}" 2>/dev/null && break
     [ "$waited" -lt "$mirror_wait" ] ||
       die "the mirror does not hold $named after $waited s of waiting for it; push it, or send it as a bundle"
@@ -1718,7 +1722,7 @@ bases="$(awk 'NR == 1 { next } /^$/ { exit } /^-/ { print substr($1, 2) }' "$inc
 fetched=""
 for base in $bases; do
   git -C "$LANE_GATE_CLONE" cat-file -e "$base^{commit}" 2>/dev/null && continue
-  [ -n "$fetched" ] || git -C "$LANE_GATE_CLONE" fetch -q origin
+  [ -n "$fetched" ] || "$seat_fetch" "$LANE_GATE_CLONE" -q origin
   fetched=1
   git -C "$LANE_GATE_CLONE" cat-file -e "$base^{commit}" 2>/dev/null ||
     die "the mirror does not hold $base, the bundle's base; bundle over a commit the mirror holds, or push it first"
@@ -1726,7 +1730,7 @@ done
 head_ref="$(git -C "$LANE_GATE_CLONE" bundle list-heads "$incoming" | awk 'NR == 1 { print $2 }')"
 [ -n "$head_ref" ] || die "the bundle names no ref"
 probed=1
-git -C "$LANE_GATE_CLONE" fetch -q "$incoming" "+$head_ref:refs/lane-gate/probe-$$"
+"$seat_fetch" "$LANE_GATE_CLONE" -q "$incoming" "+$head_ref:refs/lane-gate/probe-$$"
 tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
 commit="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
@@ -2093,8 +2097,8 @@ fi
 clone="$(seat_clone "$seat")"
 [ -d "$clone/.git" ] || die "no clone at $clone; converge the loop host"
 # The seat's branches are the mirror's, so a prepush judges against the base the mirror holds now (deployment/FR-471).
-git -C "$clone" fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'
-git -C "$clone" fetch -q "$incoming" "+$head_ref:refs/lane-gate/head"
+"$seat_fetch" "$clone" -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'
+"$seat_fetch" "$clone" -q "$incoming" "+$head_ref:refs/lane-gate/head"
 
 if [ -d "${LANE_GATE_PASSES:-}" ]; then
   "${LANE_GATE_PASS_LINKS:-$(dirname "$0")/lagrange-pass-links}" "$clone" "$LANE_GATE_PASSES" >/dev/null
@@ -2263,7 +2267,7 @@ else
 fi
 # A prepush whose main moved while it waited in the heavy queue fetches the seat's branches again when it compares
 # them, then runs on the mirror's main (deployment/FR-471, testing/FR-1316).
-refetch="git fetch -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
+refetch="LANE_GATE_FETCH_S='${LANE_GATE_FETCH_S:-}' LANE_GATE_GARBAGE_HOURS='${LANE_GATE_GARBAGE_HOURS:-}' '$seat_fetch' '$clone' -q --update-head-ok origin '+refs/heads/*:refs/heads/*' '+refs/heads/*:refs/remotes/origin/*'"
 mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
