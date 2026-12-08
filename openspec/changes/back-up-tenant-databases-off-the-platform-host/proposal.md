@@ -1,13 +1,10 @@
 ## Why
 
+The units this changes are defined in `packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml:1`.
+
 The owner's rule, 2026-12-08: "Tenant backups are never kept on the prod server at all." The tenants cluster of `axonn-prod` (PostgreSQL 18, port 5433, 125 databases, 1.06 GB in total, the largest 11 MB) is backed up today by the backups role's pgBackRest stanza `tenants`, whose full and differential timers, WAL archiving, drill and WAL check all write to the prod host's own Garage (`packages/lagrange_host/priv/ansible/roles/backups`), and the databases role's pre-change dump keeps whole-cluster dumps under `/var/backups/lagrange/postgresql`. A prod disk that fills (it did on 2026-12-06) takes the backups with it.
 
 The owner also said: "The tenant backup server will be connected later, separately. For now, back up only the users' databases to the dev server; it should not take much space." The dev server is host loop-217 (217.194.148.240, 32 GB free on `/`).
-
-## Evidence
-
-- `packages/lagrange_host/priv/ansible/roles/backups/defaults/main.yml` listed `tenants-full` and `tenants-diff` among the platform host's backup units before this change.
-- `packages/lagrange_host/priv/ansible/roles/databases/templates/cluster.conf.j2` set `archive_command` for every cluster, the tenants cluster included.
 
 ## What Changes
 
