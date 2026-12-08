@@ -63,8 +63,7 @@
 
 ## 8. Aborted-fetch garbage in seat and loop checkouts (incident 2026-12-08, host 178)
 
-- [x] 8.1 Write `testing/FR-2067`, `deployment/FR-2301` and `coding-loop/FR-2241` with their scenarios, the contract rows, the proposal's bullet and metric, and the design's host-178 measurements and D10. Verify `openspec validate keep-lanes-from-filling-the-disk --strict` and `mix gatehouse.openspec.ids`.
-  {no-behavior: specification only}
+- [x] 8.1 Write `testing/FR-2067`, `deployment/FR-2301` and `coding-loop/FR-2241` with their scenarios, `scr/002` for the contract rows (the approved contract is read-only to a lane), the proposal's bullet and metric, and the design's host-178 measurements and D10. Verify `openspec validate keep-lanes-from-filling-the-disk --strict` and `mix gatehouse.openspec.ids`. {no-behavior: specification only}
 - [x] 8.2 Write `testing/FR-2067/S1` to `S3` first in `packages/gatehouse/test/gatehouse/seat_garbage_test.exs` over fixture repositories whose garbage files get their mtimes through `File.touch!/2`; red on `main`, where the prune touches no garbage. Then add the sweep and `git gc --auto` to `Gatehouse.Seat.Prune.prune_all/1`, the knob `GATEHOUSE_SEAT_GARBAGE_HOURS`, the lane prune only where linked worktrees exist, and in the role the seat clones in the registry and the bound on the prune's service. Verify S1 to S3 and `gatehouse_seat_install_test.exs`. Oracle: the files left equal the young ones; a sweep without the age test removes S1's young file; a bound read as 0 on a bad value removes S2's files.
   Fault-injection: `packages/gatehouse/lib/gatehouse/seat/prune.ex` -- the age test `mtime < before` made always true, then a bad bound read as 0 hours.
   Caught-by: `packages/gatehouse/test/gatehouse/seat_garbage_test.exs` -- S1 failed on the young file, S2 on the removed files.

@@ -547,6 +547,8 @@
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/seat/prune.ex" =>
+      "lists the aborted-fetch files under a clone's `.git/objects`, which git never lists (`testing/FR-2067`)",
     "packages/gatehouse/lib/gatehouse/stale_dependents.ex" =>
       "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
