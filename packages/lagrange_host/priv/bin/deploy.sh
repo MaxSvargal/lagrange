@@ -33,6 +33,8 @@ PRODUCT="${LAGRANGE_PRODUCT:?LAGRANGE_PRODUCT names the product}"
 export LAGRANGE_PRODUCT="$PRODUCT"
 BUILD_DIR="${LAGRANGE_BUILD_DIR:-/opt/$PRODUCT/build}"
 ROOT="${LAGRANGE_ROOT:-/opt/$PRODUCT}"
+INSTANCE=()
+[ -z "${LAGRANGE_RELEASE:-}" ] || INSTANCE=("LAGRANGE_RELEASE=$LAGRANGE_RELEASE" "LAGRANGE_ROOT=$ROOT")
 export LAGRANGE_ACCOUNTS_ENV="${LAGRANGE_ACCOUNTS_ENV:-/etc/$PRODUCT/accounts.env}"
 PUSH_TARGET=""
 HOST_SHA=""
@@ -128,10 +130,10 @@ as_build git -C $build/deps/lagrange checkout -q --force --detach $FRAMEWORK_REV
 		:
 	elif ssh "$PUSH_TARGET" 'sudo -n -l true' </dev/null >/dev/null 2>&1; then
 		say "converging $LAGRANGE_PUSH_TAGS on ${LAGRANGE_HOST:-every host}"
-		(cd "$REPO_ROOT" && mix host.converge ${LAGRANGE_HOST:+--host "$LAGRANGE_HOST"} -- --tags "$LAGRANGE_PUSH_TAGS") ||
+		(cd "$REPO_ROOT" && mix host.converge ${LAGRANGE_HOST:+--host "$LAGRANGE_HOST"} ${LAGRANGE_RELEASE:+--instance "$PRODUCT"} -- --tags "$LAGRANGE_PUSH_TAGS") ||
 			die "the host roles did not converge (the failed task is in the output above); nothing was sent or built and the running release is untouched"
 	else
-		say "the roles tagged $LAGRANGE_PUSH_TAGS are not converged on ${LAGRANGE_HOST:-$PUSH_TARGET}: $PUSH_TARGET has no root there; the host admin converges them (mix host.converge${LAGRANGE_HOST:+ --host $LAGRANGE_HOST} -- --tags $LAGRANGE_PUSH_TAGS); deploying on"
+		say "the roles tagged $LAGRANGE_PUSH_TAGS are not converged on ${LAGRANGE_HOST:-$PUSH_TARGET}: $PUSH_TARGET has no root there; the host admin converges them (mix host.converge${LAGRANGE_HOST:+ --host $LAGRANGE_HOST}${LAGRANGE_RELEASE:+ --instance $PRODUCT} -- --tags $LAGRANGE_PUSH_TAGS); deploying on"
 	fi
 	LIB="$(sq "${LAGRANGE_HOST_BIN:-/usr/local/lib/lagrange/$PRODUCT/bin}")"
 	revision_check=""
@@ -147,6 +149,8 @@ AS=\"\${LAGRANGE_AS:-/usr/local/bin/lagrange-as}\"
 lib=$LIB
 if [ -x \"\$lib/deploy.sh\" ]; then sw=''; else sw='sudo -n'; fi
 as_build() { \$sw \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" \"\$@\"; }"
+	release=""
+	[ -z "${LAGRANGE_RELEASE:-}" ] || release="LAGRANGE_RELEASE=$(sq "$LAGRANGE_RELEASE")"
 	steps=""
 	[ -z "${LAGRANGE_DEPLOY_STEPS:-}" ] || steps="LAGRANGE_DEPLOY_STEPS=$(sq "$LAGRANGE_DEPLOY_STEPS")"
 	say "sending $sha to $PUSH_TARGET:$BUILD_DIR"
@@ -167,11 +171,11 @@ $seed
 cd $build && \$sw \"\$AS\" \"\$LAGRANGE_BUILD_USER\" env MIX_ENV=prod mix deps.get --only prod >/dev/null
 if [ -x \"\$lib/deploy.sh\" ]; then
 	$revision_check
-	exec \"\$AS\" -n \"\$LAGRANGE_CUTOVER_USER\" env LAGRANGE_PRODUCT=$PRODUCT $steps \"\$lib/deploy.sh\" --host $sha $NO_START
+	exec \"\$AS\" -n \"\$LAGRANGE_CUTOVER_USER\" env LAGRANGE_PRODUCT=$PRODUCT $release $steps \"\$lib/deploy.sh\" --host $sha $NO_START
 fi
 echo \"deploy: \$lib holds no deploy scripts; this deploy runs the checkout's as root until the host admin's converge (--tags accounts_env) installs them\" >&2
 for dir in $build/deps/lagrange/packages/lagrange_host/priv/bin $build/packages/lagrange_host/priv/bin; do
-	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT $steps \"\$dir/deploy.sh\" --host $sha $NO_START
+	[ -x \"\$dir/deploy.sh\" ] && exec sudo -n env LAGRANGE_PRODUCT=$PRODUCT $release $steps \"\$dir/deploy.sh\" --host $sha $NO_START
 done
 echo deploy: $build holds no lagrange_host after mix deps.get >&2
 exit 1"
@@ -205,7 +209,7 @@ in_build() {
 }
 
 cutover() {
-	"$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" LAGRANGE_DEPLOY_OUTCOME="$DEPLOY_OUTCOME" "$@"
+	"$AS" -n "$LAGRANGE_CUTOVER_USER" env LAGRANGE_PRODUCT="$PRODUCT" ${INSTANCE[@]+"${INSTANCE[@]}"} LAGRANGE_DEPLOY_OUTCOME="$DEPLOY_OUTCOME" "$@"
 }
 
 if [ -n "$ROLLBACK" ]; then
@@ -227,10 +231,10 @@ deploy_begin "$HOST_SHA" || exit 1
 
 build_lock
 say "build $HOST_SHA as $LAGRANGE_BUILD_USER"
-digest="$(in_build env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" build "$HOST_SHA")"
+digest="$(in_build env LAGRANGE_PRODUCT="$PRODUCT" ${INSTANCE[@]+"${INSTANCE[@]}"} "$BIN/release.sh" build "$HOST_SHA")"
 if grep -q '^after_build ' <<<"${LAGRANGE_DEPLOY_STEPS:-}"; then
 	run_steps after_build "$ROOT/releases/$HOST_SHA"
-	digest="$(as_build env LAGRANGE_PRODUCT="$PRODUCT" "$BIN/release.sh" digest "$ROOT/releases/$HOST_SHA")"
+	digest="$(as_build env LAGRANGE_PRODUCT="$PRODUCT" ${INSTANCE[@]+"${INSTANCE[@]}"} "$BIN/release.sh" digest "$ROOT/releases/$HOST_SHA")"
 fi
 build_unlock
 digest="${digest##*$'\n'}"

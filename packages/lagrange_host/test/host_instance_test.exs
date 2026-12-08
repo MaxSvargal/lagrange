@@ -32,6 +32,21 @@ defmodule LagrangeHost.HostInstanceTest do
       domains: [stage.axonn.io]
   """
 
+  @host_half "#!/bin/sh\necho \"host half $LAGRANGE_PRODUCT $LAGRANGE_RELEASE\"\n"
+  @ssh "#!/bin/sh\nexec sh -c \"$2\"\n"
+  @sudo """
+  #!/bin/sh
+  [ "$1" = -n ] && shift
+  [ "$1" = -l ] && exit 0
+  [ "$1" = -u ] && shift 2
+  if [ "$1" = install ]; then
+  \tfor last; do :; done
+  \texec mkdir -p "$last"
+  fi
+  exec "$@"
+  """
+  @lagrange_as "#!/bin/sh\n[ \"$1\" = -n ] && shift\nshift\nexec \"$@\"\n"
+
   setup %{tmp_dir: dir} do
     %{root: product(Path.join(dir, "product"), @production <> @staging)}
   end
@@ -184,6 +199,74 @@ defmodule LagrangeHost.HostInstanceTest do
 
       error = assert_raise Mix.Error, fn -> deploy(root, ["--instance", "axonnstage"]) end
       assert error.message =~ "--instance axonnstage"
+    end
+  end
+
+  describe "deployment/FR-2213/S1: the push converges the instance it deploys" do
+    @describetag scenario: "deployment/FR-2213/S1"
+
+    test "deploy.sh --push hands --instance to its converge and the release to the host half", %{
+      tmp_dir: dir
+    } do
+      repo = Path.join(dir, "shop")
+
+      write(
+        repo,
+        "mix.exs",
+        "defmodule Shop.MixProject, do: (use Mix.Project; def project, do: [app: :shop])\n"
+      )
+
+      write(repo, "packages/lagrange_host/priv/bin/deploy.sh", @host_half)
+      File.chmod!(Path.join(repo, "packages/lagrange_host/priv/bin/deploy.sh"), 0o755)
+      git = &System.cmd("git", &1, cd: repo, stderr_to_stdout: true)
+      {_, 0} = git.(["init", "-b", "main", "-q"])
+      {_, 0} = git.(["add", "."])
+      {_, 0} = git.(~w(-c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -q -m x))
+
+      bin = Path.join(dir, "bin")
+      argv = Path.join(dir, "mix.argv")
+
+      for {name, body} <- [
+            ssh: @ssh,
+            sudo: @sudo,
+            "lagrange-as": @lagrange_as,
+            mix: "#!/bin/sh\necho \"$*\" >>#{argv}\n"
+          ] do
+        write(bin, "#{name}", body)
+        File.chmod!(Path.join(bin, "#{name}"), 0o755)
+      end
+
+      write(dir, "accounts.env", "LAGRANGE_BUILD_USER=builder\nLAGRANGE_AS=#{bin}/lagrange-as\n")
+
+      env =
+        for(
+          var <- ~w(MIX_ENV MIX_DEPS_PATH MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS),
+          do: {var, nil}
+        ) ++
+          [
+            {"PATH", bin <> ":" <> System.get_env("PATH")},
+            {"LAGRANGE_PRODUCT", "axonnstage"},
+            {"LAGRANGE_RELEASE", "axonn"},
+            {"LAGRANGE_PUSH_TAGS", "runtime"},
+            {"LAGRANGE_HOST", "box"},
+            {"LAGRANGE_PRODUCT_ROOT", repo},
+            {"LAGRANGE_BUILD_DIR", Path.join(dir, "build")},
+            {"LAGRANGE_ACCOUNTS_ENV", Path.join(dir, "accounts.env")}
+          ]
+
+      {out, status} =
+        System.cmd("bash", [Path.join(LagrangeHost.priv(), "bin/deploy.sh"), "--push", "op@host"],
+          cd: repo,
+          env: env,
+          stderr_to_stdout: true
+        )
+
+      assert status == 0, out
+
+      assert File.read!(argv) =~
+               "host.converge --host box --instance axonnstage -- --tags runtime"
+
+      assert out =~ "host half axonnstage axonn"
     end
   end
 end
