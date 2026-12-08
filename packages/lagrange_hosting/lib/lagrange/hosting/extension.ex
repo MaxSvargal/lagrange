@@ -252,7 +252,8 @@ defmodule Lagrange.Hosting.Extension do
            variable: "LAGRANGE_PLATFORM_UPSTREAM",
            former: ["<APP>_PLATFORM_UPSTREAM"],
            parse: &String.split/1
-         ]
+         ],
+         instance: [type: :string, variable: "LAGRANGE_INSTANCE"]
        ]},
       {:lagrange_hosting, Routing.CaddyReconciler,
        [

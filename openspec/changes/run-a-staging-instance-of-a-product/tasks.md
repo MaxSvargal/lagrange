@@ -9,7 +9,9 @@
 
 ## 2. Routes per instance
 
-- [ ] 2.1 Write `deployment/FR-2214/S1` first in `packages/lagrange_hosting/test/lagrange/hosting/routing/instance_prefix_test.exs`; red while the prefix is the product slug. Then read `LAGRANGE_INSTANCE` in the hosting extension's config, make `CaddyClient.prefix/0` use it with the slug as fallback, and write `LAGRANGE_INSTANCE` into an instance row's release env in the platform role, by design D3. Verify S1 and the existing `deployment/FR-237` tests. Oracle: the route id. Fault-injection plan: keep the slug when the variable is set; S1 fails on `axonn-`. {tokens: 20000}
+- [x] 2.1 Write `deployment/FR-2214/S1` first in `packages/lagrange_hosting/test/lagrange/hosting/routing/instance_prefix_test.exs`; red while the prefix is the product slug. Then read `LAGRANGE_INSTANCE` in the hosting extension's config, make `CaddyClient.prefix/0` use it with the slug as fallback, and write `LAGRANGE_INSTANCE` into an instance row's release env in the platform role, by design D3. Verify S1 and the existing `deployment/FR-237` tests. Oracle: the route id. Fault-injection plan: keep the slug when the variable is set; S1 fails on `axonn-`. {tokens: 20000}
+  Fault-injection: packages/lagrange_hosting/lib/lagrange/hosting/routing/caddy_client.ex -- `prefix/0` took the product slug ahead of `LAGRANGE_INSTANCE`
+  Caught-by: packages/lagrange_hosting/test/lagrange/hosting/routing/instance_prefix_test.exs -- "a release started with LAGRANGE_INSTANCE prefixes its routes with the instance"
 - [ ] 2.2 Write `deployment/FR-2214/S2` first in `packages/lagrange_host/test/host_instance_test.exs`; red while `Edge.namespace/4` refuses `axonnstage`. Then accept a row whose `release` names the product, by design D3. Verify S2 and the existing edge tests. Oracle: the `other` row still refused. Fault-injection plan: accept any row name; S2's `other` row passes and the test fails. {tokens: 10000}
 
 ## 3. Adoption keeps data

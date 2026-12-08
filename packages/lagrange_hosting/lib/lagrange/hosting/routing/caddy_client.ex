@@ -184,11 +184,15 @@ defmodule Lagrange.Hosting.Routing.CaddyClient do
   defp platform_route?(_route), do: false
 
   # The namespace this release writes in: every route and error route whose `@id` starts
-  # with the product's name and `-` (`deployment/FR-237`). A tenant name holds no `-`, so
-  # one tenant's namespace never starts another's, and every route outside it is the host's.
+  # with its instance's name, else the product's, and `-` (`deployment/FR-237`, `FR-2214`).
+  # A tenant name holds no `-`, so one tenant's namespace never starts another's, and every
+  # route outside it is the host's.
   @doc false
   @spec prefix() :: String.t()
-  def prefix, do: Lagrange.Config.product_slug() <> "-"
+  def prefix,
+    do:
+      (Lagrange.Config.get_env(:lagrange_hosting, __MODULE__, [])[:instance] ||
+         Lagrange.Config.product_slug()) <> "-"
 
   defp read_server(path, opts) do
     case request(:get, path, nil, opts) do

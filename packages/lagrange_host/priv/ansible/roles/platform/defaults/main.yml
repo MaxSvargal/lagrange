@@ -2,7 +2,7 @@ lagrange_products_removed: []
 lagrange_epmd_port: "{{ (lagrange_ledger_row if lagrange_host is defined else lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
 lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
-lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if lagrange_host_tenant | bool else 'lagrange-status' }}"
+lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if (lagrange_host_tenant | bool or lagrange_instance_release) else 'lagrange-status' }}"
 lagrange_host_cohosted: "{{ lagrange_host is defined or lagrange_host_owner is defined or lagrange_host_guests | length > 0 or lagrange_host_allocation | default([]) | length > 1 }}"
 lagrange_host_ledger: /etc/lagrange/host.json
 lagrange_host_subuid: /etc/subuid
