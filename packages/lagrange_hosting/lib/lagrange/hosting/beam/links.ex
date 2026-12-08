@@ -22,6 +22,7 @@ defmodule Lagrange.Hosting.Beam.Links do
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Link
   alias Lagrange.Hosting.Beam.Placement
+  alias Lagrange.Hosting.Beam.WorkspaceHomes
   alias Lagrange.Hosting.Beam.WorkspaceProbe
   alias Lagrange.Hosting.Workers.AwaitCapacity
 
@@ -102,6 +103,7 @@ defmodule Lagrange.Hosting.Beam.Links do
     case probe.run(name(:client, gateway_id), gateway_id) do
       :ok ->
         :ets.insert(__MODULE__, {gateway_id})
+        serves_workspaces(gateway_id)
         Logger.info("hosting: the remote gateway #{gateway_id} answered its link")
         AwaitCapacity.wake()
 
@@ -118,7 +120,10 @@ defmodule Lagrange.Hosting.Beam.Links do
 
     Admission.take_out(gateway, :probe_failed)
 
-    if :ets.whereis(__MODULE__) != :undefined, do: :ets.delete(__MODULE__, gateway_id)
+    if :ets.whereis(__MODULE__) != :undefined do
+      :ets.delete(__MODULE__, gateway_id)
+      :ets.delete(__MODULE__, {:workspace_service, gateway_id})
+    end
 
     if Process.whereis(@registry) do
       for kind <- [:client, :link, :workspace],
@@ -141,6 +146,35 @@ defmodule Lagrange.Hosting.Beam.Links do
       {:ok, Link.path(gateway_id, :workspace)}
     else
       _ -> {:error, :no_link}
+    end
+  end
+
+  defp serves_workspaces(gateway_id) do
+    if WorkspaceHomes.served?(gateway_id) do
+      :ets.insert(__MODULE__, {{:workspace_service, gateway_id}, true})
+    else
+      :ets.delete(__MODULE__, {:workspace_service, gateway_id})
+
+      Logger.warning(
+        "hosting: the remote gateway #{gateway_id} has no workspace service; " <>
+          "its sandboxes reach their workspaces on this host"
+      )
+    end
+  end
+
+  @doc """
+  Whether remote gateway `gateway_id`'s workspace service answered on its
+  last `hello` (`sandbox/FR-1559`).
+  """
+  @spec workspace_service?(String.t()) :: boolean()
+  def workspace_service?(gateway_id) do
+    case Keyword.fetch(config(), :workspace_services) do
+      {:ok, ids} ->
+        gateway_id in ids
+
+      :error ->
+        :ets.whereis(__MODULE__) != :undefined and
+          :ets.member(__MODULE__, {:workspace_service, gateway_id})
     end
   end
 

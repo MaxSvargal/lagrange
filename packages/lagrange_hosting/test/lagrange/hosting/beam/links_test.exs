@@ -10,6 +10,9 @@ defmodule Lagrange.Hosting.Beam.LinksTest do
   alias Lagrange.Hosting.Beam.Gateway
   alias Lagrange.Hosting.Beam.Links
   alias Lagrange.Hosting.Beam.Placements
+  alias Lagrange.Hosting.Beam.WorkspaceHome
+  alias Lagrange.Hosting.Beam.WorkspaceHomes
+  alias Lagrange.Storage.Backend.Service, as: WorkspaceService
 
   defp available(attrs) do
     Gateway
@@ -88,5 +91,75 @@ defmodule Lagrange.Hosting.Beam.LinksTest do
     gateway = Ash.get!(Gateway, ctx.remote.id, authorize?: false)
     assert {gateway.status, gateway.unavailable_reason} == {:unavailable, :probe_failed}
     refute ctx.remote.id in Links.ready_ids()
+  end
+
+  defmodule SocketAt do
+    def socket(path), do: {:ok, path}
+  end
+
+  defp short_socket do
+    socket = Path.join(System.tmp_dir!(), "lgl-#{System.unique_integer([:positive])}.sock")
+    on_exit(fn -> File.rm(socket) end)
+    socket
+  end
+
+  defp homed_on(gateway) do
+    key = "tenant-#{System.unique_integer([:positive])}/workspaces/#{Ash.UUID.generate()}"
+
+    Ash.create!(WorkspaceHome, %{workspace: key, gateway_id: gateway.id},
+      action: :claim,
+      authorize?: false
+    )
+
+    key
+  end
+
+  describe "a workspace homed on a remote gateway" do
+    test "resolves to this host while the gateway's workspace service has not answered", ctx do
+      key = homed_on(ctx.remote)
+      with_config(:lagrange_hosting, [{Links, routing: true, workspace_services: []}])
+
+      assert WorkspaceHomes.home(key) == nil
+    end
+
+    @tag scenario: "sandbox/FR-1558/S1"
+    test "resolves to the gateway once its workspace service answered", ctx do
+      key = homed_on(ctx.remote)
+
+      with_config(:lagrange_hosting, [
+        {Links, routing: true, workspace_services: [ctx.remote.id]}
+      ])
+
+      assert WorkspaceHomes.home(key) == {:gateway, WorkspaceHomes, ctx.remote.id}
+    end
+  end
+
+  describe "a gateway's workspace service" do
+    @tag :tmp_dir
+    test "is served when it answers a request", ctx do
+      socket = short_socket()
+      start_supervised!({WorkspaceService, socket: socket, tenants_root: ctx.tmp_dir})
+
+      assert WorkspaceHomes.served?(SocketAt, socket)
+    end
+
+    test "is not served when its link closes as the launcher refuses the target" do
+      socket = short_socket()
+      {:ok, listen} = :gen_tcp.listen(0, [:binary, ifaddr: {:local, socket}, active: false])
+
+      start_supervised!(
+        {Task,
+         fn ->
+           {:ok, conn} = :gen_tcp.accept(listen)
+           :gen_tcp.close(conn)
+         end}
+      )
+
+      refute WorkspaceHomes.served?(SocketAt, socket)
+    end
+
+    test "is not served when the gateway has no workspace link", ctx do
+      refute WorkspaceHomes.served?(ctx.remote.id)
+    end
   end
 end
