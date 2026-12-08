@@ -23,7 +23,8 @@ defmodule LagrangeHost do
     settle: 120,
     published_sample: :all,
     deploy_remote: "origin",
-    fleet: nil
+    fleet: nil,
+    instance: nil
   }
 
   @type config :: %{
@@ -38,7 +39,8 @@ defmodule LagrangeHost do
           settle: non_neg_integer(),
           published_sample: :all | pos_integer(),
           deploy_remote: String.t(),
-          fleet: Path.t() | nil
+          fleet: Path.t() | nil,
+          instance: String.t() | nil
         }
 
   @doc "The term the Elixir data file at `path` evaluates to: a host file or a fleet file."
@@ -154,6 +156,53 @@ defmodule LagrangeHost do
         "#{path} sets kind #{inspect(kind)}; a kind is :product, :host or :loop_host"
       )
 
+  @doc """
+  `config` acting on the instance row `name` of the product's `lagrange_tenants`, or `config`
+  itself when `name` is nil (`deployment/FR-2213`). An instance row sets `release:` to the
+  product's release; any other name raises naming the product's instance rows.
+  """
+  @spec instance!(config(), Path.t(), String.t() | nil) :: config()
+  def instance!(config, _root, nil), do: config
+
+  def instance!(config, root, name) do
+    tenants =
+      case LagrangeHost.Inventory.get(
+             LagrangeHost.Inventory.load(config, root),
+             "lagrange_tenants"
+           ) do
+        rows when is_list(rows) -> rows
+        _none -> []
+      end
+
+    instances =
+      for %{"name" => row, "release" => release} <- tenants, release == config.release, do: row
+
+    if name in instances do
+      %{config | instance: name, status: "/usr/local/bin/#{name}-status"}
+    else
+      named = if instances == [], do: "none", else: Enum.join(instances, ", ")
+
+      Mix.raise(
+        "--instance #{name} names no instance row of release #{config.release} in " <>
+          "#{config.inventory}; its instances are #{named}, and production deploys without --instance"
+      )
+    end
+  end
+
+  @doc "The name every per-instance account, path and unit carries: the instance's, else the release's."
+  @spec name(config()) :: String.t()
+  def name(config), do: config.instance || config.release
+
+  @doc "The name of the host's live commit ref: the host's, with the instance's after a dot."
+  @spec trunk_host(config(), String.t()) :: String.t()
+  def trunk_host(%{instance: nil}, host), do: host
+  def trunk_host(config, host), do: "#{host}.#{config.instance}"
+
+  @doc false
+  @spec instance_env(config()) :: [{String.t(), String.t()}]
+  def instance_env(%{instance: nil}), do: []
+  def instance_env(config), do: [{"LAGRANGE_RELEASE", config.release}]
+
   @doc false
   @spec workstation_script(config(), Path.t(), String.t()) ::
           {Path.t(), [{String.t(), String.t()}]}
@@ -162,7 +211,9 @@ defmodule LagrangeHost do
 
     if File.regular?(own),
       do: {own, []},
-      else: {Path.join([priv(), "bin", name]), [{"LAGRANGE_PRODUCT", config.release}]}
+      else:
+        {Path.join([priv(), "bin", name]),
+         [{"LAGRANGE_PRODUCT", name(config)} | instance_env(config)]}
   end
 
   @doc false
@@ -180,8 +231,8 @@ defmodule LagrangeHost do
       "sudo",
       "-n",
       "env",
-      "LAGRANGE_PRODUCT=#{config.release}",
-      "/opt/#{config.release}/build/" <> @lagrange_bin <> script
+      "LAGRANGE_PRODUCT=#{name(config)}",
+      "/opt/#{name(config)}/build/" <> @lagrange_bin <> script
     ]
   end
 
@@ -189,7 +240,8 @@ defmodule LagrangeHost do
   @spec host_command(config(), :deploy | :rollback, Path.t()) :: [String.t()]
   def host_command(config, action, root) when action in [:deploy, :rollback] do
     flag = if action == :deploy, do: "--host", else: "--rollback"
-    build = "/opt/#{config.release}/build/"
+    name = name(config)
+    build = "/opt/#{name}/build/"
 
     if File.regular?(Path.join(root, @own_deploy)),
       do: ["sudo", "-n", build <> @own_deploy, flag],
@@ -198,11 +250,14 @@ defmodule LagrangeHost do
           "sudo",
           "-n",
           "-u",
-          "#{config.release}-deploy",
+          "#{name}-deploy",
           "env",
-          "LAGRANGE_PRODUCT=#{config.release}"
-          | for({key, value} <- steps_env(config, root), do: "#{key}=#{value}")
-        ] ++ ["/usr/local/lib/lagrange/#{config.release}/bin/deploy.sh", flag]
+          "LAGRANGE_PRODUCT=#{name}"
+          | for(
+              {key, value} <- instance_env(config) ++ steps_env(config, root),
+              do: "#{key}=#{value}"
+            )
+        ] ++ ["/usr/local/lib/lagrange/#{name}/bin/deploy.sh", flag]
   end
 
   @doc false
@@ -299,7 +354,7 @@ defmodule LagrangeHost do
       {"ANSIBLE_COLLECTIONS_PATH", collections_path(playbook)},
       {"LAGRANGE_HOST_ANSIBLE", Path.dirname(playbook)},
       {"LAGRANGE_REPO_ROOT", root},
-      {"LAGRANGE_PRODUCT", config.release},
+      {"LAGRANGE_PRODUCT", name(config)},
       {"LAGRANGE_SERVICES_FILE",
        Path.join(
          Map.get(vars, "LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),

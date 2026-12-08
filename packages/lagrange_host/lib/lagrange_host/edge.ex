@@ -16,7 +16,7 @@ defmodule LagrangeHost.Edge do
   @moduledoc tier: :internal
 
   @fields ~w(site handle env settings required exclusive catch_all runtime_routes globals contract)a
-  @row_keys ~w(name index domains extensions serving_path routes edge)
+  @row_keys ~w(name index release domains extensions serving_path routes edge)
   @host_name ~r/\A(?=.{1,253}\z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*\z/
 
   @duration ~r/\A[1-9][0-9]{0,5}(ms|s|m|h|d)\z/

@@ -20,10 +20,12 @@ defmodule Mix.Tasks.Host.Status do
   @doc false
   def run(argv, deps) do
     {opts, _, _} =
-      OptionParser.parse(argv, strict: [host: :string] ++ LagrangeHost.Report.switches())
+      OptionParser.parse(argv,
+        strict: [host: :string, instance: :string] ++ LagrangeHost.Report.switches()
+      )
 
     root = File.cwd!()
-    config = LagrangeHost.load(root)
+    config = LagrangeHost.instance!(LagrangeHost.load(root), root, opts[:instance])
     items = LagrangeHost.Report.status(config, root, opts[:host], deps)
     LagrangeHost.Report.finish("host.status", items, opts)
   end

@@ -21,9 +21,11 @@ defmodule Mix.Tasks.Host.Rollback do
 
   @doc false
   def run(argv, deps) do
-    {opts, _, _} = OptionParser.parse(argv, strict: [host: :string] ++ Report.switches())
+    {opts, _, _} =
+      OptionParser.parse(argv, strict: [host: :string, instance: :string] ++ Report.switches())
+
     root = File.cwd!()
-    config = LagrangeHost.load(root)
+    config = LagrangeHost.instance!(LagrangeHost.load(root), root, opts[:instance])
     host = opts[:host]
 
     if opts[:dry_run] do

@@ -540,7 +540,7 @@ defmodule LagrangeHost.Playbook do
   def steps(config, root) do
     for step <- generated(config, root, "lagrange_deploy_steps", []),
         [phase, path] = String.split(step, " ", parts: 2),
-        do: "#{phase} /opt/#{config.release}/build/#{path}"
+        do: "#{phase} /opt/#{LagrangeHost.name(config)}/build/#{path}"
   end
 
   @doc """
@@ -551,7 +551,7 @@ defmodule LagrangeHost.Playbook do
   def commands(config, root) do
     for {name, path} <- generated(config, root, "lagrange_host_commands", %{}),
         into: %{},
-        do: {name, "/opt/#{config.release}/build/#{path}"}
+        do: {name, "/opt/#{LagrangeHost.name(config)}/build/#{path}"}
   end
 
   @doc "The units the registered manifests declare as `lagrange_descriptor_units` (`deployment/FR-276`)."

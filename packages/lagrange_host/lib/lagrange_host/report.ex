@@ -45,7 +45,13 @@ defmodule LagrangeHost.Report do
 
     with sha when is_binary(sha) <- serving(items),
          {:ok, host} <- LagrangeHost.Inventory.resolve(config, root, name),
-         %{} = trunk <- LagrangeHost.Trunk.lacking(root, config.deploy_remote, host.name, sha) do
+         %{} = trunk <-
+           LagrangeHost.Trunk.lacking(
+             root,
+             config.deploy_remote,
+             LagrangeHost.trunk_host(config, host.name),
+             sha
+           ) do
       items ++ [trunk]
     else
       _none -> items

@@ -43,12 +43,18 @@ defmodule Mix.Tasks.Host.Deploy do
     {opts, _, _} =
       OptionParser.parse(argv,
         strict:
-          [host: :string, no_start: :boolean, allow_unmerged: :boolean, replaces: :string] ++
+          [
+            host: :string,
+            instance: :string,
+            no_start: :boolean,
+            allow_unmerged: :boolean,
+            replaces: :string
+          ] ++
             Report.switches()
       )
 
     root = File.cwd!()
-    config = LagrangeHost.load(root)
+    config = LagrangeHost.instance!(LagrangeHost.load(root), root, opts[:instance])
 
     accepted =
       case LagrangeHost.Logs.accepted(root) do
@@ -62,8 +68,9 @@ defmodule Mix.Tasks.Host.Deploy do
         {:error, message} -> Mix.raise("host.deploy: #{message}")
       end
 
+    trunk = LagrangeHost.trunk_host(config, host.name)
     sha = head(root)
-    sha = if opts[:dry_run], do: sha, else: live!(config, root, opts, deps, host.name, sha)
+    sha = if opts[:dry_run], do: sha, else: live!(config, root, opts, deps, trunk, sha)
     no_start = if opts[:no_start], do: ["--no-start"], else: []
     {script, env} = LagrangeHost.workstation_script(config, root, "deploy.sh")
 
@@ -88,7 +95,8 @@ defmodule Mix.Tasks.Host.Deploy do
           ),
           LagrangeHost.Remote.ssh(host.ssh, LagrangeHost.host_command(config, :status))
         ],
-        opts
+        opts,
+        instance_notes(config, trunk)
       )
     else
       recorded(root, host.name, sha, fn ->
@@ -96,7 +104,7 @@ defmodule Mix.Tasks.Host.Deploy do
           config,
           root,
           opts,
-          Keyword.merge(deps, accepted: accepted, host: host.name),
+          Keyword.merge(deps, accepted: accepted, host: trunk),
           sha,
           {script, args, env}
         )
@@ -283,6 +291,14 @@ defmodule Mix.Tasks.Host.Deploy do
       &is_nil/1
     )
   end
+
+  defp instance_notes(%{instance: nil}, _trunk), do: []
+
+  defp instance_notes(config, trunk),
+    do: [
+      "instance #{config.instance} of release #{config.release}",
+      "the live commit goes to #{LagrangeHost.Trunk.ref(trunk)}"
+    ]
 
   defp say(opts, line),
     do: if(opts[:json], do: IO.puts(:stderr, line), else: Mix.shell().info(line))

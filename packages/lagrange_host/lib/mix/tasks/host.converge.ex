@@ -164,25 +164,26 @@ defmodule Mix.Tasks.Host.Converge do
     {opts, forwarded} = own_options(own, [], [])
 
     root = File.cwd!()
-    config = LagrangeHost.load(root)
+    config = LagrangeHost.instance!(LagrangeHost.load(root), root, opts[:instance])
     inventory = LagrangeHost.Inventory.load(config, root)
     limit = limit(inventory, config, opts[:host])
 
     dirs = Keyword.get_lazy(deps, :dirs, &LagrangeHost.Playbook.package_dirs/0)
 
-    with {:ok, rows} <- LagrangeHost.Inventory.allocation(inventory, dirs),
-         {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
-         claims =
-           LagrangeHost.Inventory.reserved_ports() ++
-             LagrangeHost.Edge.contract_ports(rows, parts),
-         :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
-         :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows),
-         :ok <- LagrangeHost.LoopPins.check(config, root),
-         :ok <- LagrangeHost.MapKeys.check(config, root, dirs, limit) do
-      :ok
-    else
-      {:error, message} -> Mix.raise("host.converge: #{message}")
-    end
+    rows =
+      with {:ok, rows} <- LagrangeHost.Inventory.allocation(inventory, dirs),
+           {:ok, parts} <- LagrangeHost.Edge.parts(dirs),
+           claims =
+             LagrangeHost.Inventory.reserved_ports() ++
+               LagrangeHost.Edge.contract_ports(rows, parts),
+           :ok <- LagrangeHost.Inventory.port_overlap(rows, claims),
+           :ok <- LagrangeHost.Playbook.allocation_current(config, root, rows),
+           :ok <- LagrangeHost.LoopPins.check(config, root),
+           :ok <- LagrangeHost.MapKeys.check(config, root, dirs, limit) do
+        rows
+      else
+        {:error, message} -> Mix.raise("host.converge: #{message}")
+      end
 
     fleet = fleet_args(inventory, config, root, limit)
     Keyword.get(deps, :tools, &ensure_tools/2).(config, root)
@@ -197,8 +198,11 @@ defmodule Mix.Tasks.Host.Converge do
 
     lag = List.wrap(LagrangeHost.Source.lag(root))
 
+    {instance_args, instance_notes} = instance(config, rows)
+
     args =
       admin_verified(inventory, config, opts[:host]) ++
+        instance_args ++
         LagrangeHost.Source.extra_vars(source) ++
         Enum.flat_map(tags, &["--tags", &1]) ++ forwarded ++ Enum.drop(extra, 1) ++ fleet
 
@@ -213,6 +217,7 @@ defmodule Mix.Tasks.Host.Converge do
         [{exe, planned}],
         opts,
         plays(config, root) ++
+          instance_notes ++
           tags_note(config, root, tags) ++
           ["runs under --check --diff, which skips command and shell tasks"] ++
           proxy_note(LagrangeHost.Proxy.target())
@@ -345,7 +350,30 @@ defmodule Mix.Tasks.Host.Converge do
   defp own_options(["--host=" <> name | rest], opts, fwd),
     do: own_options(rest, [{:host, name} | opts], fwd)
 
+  defp own_options(["--instance", name | rest], opts, fwd),
+    do: own_options(rest, [{:instance, name} | opts], fwd)
+
+  defp own_options(["--instance=" <> name | rest], opts, fwd),
+    do: own_options(rest, [{:instance, name} | opts], fwd)
+
   defp own_options([arg | rest], opts, fwd), do: own_options(rest, opts, [arg | fwd])
+
+  defp instance(%{instance: nil}, _rows), do: {[], []}
+
+  defp instance(config, rows) do
+    row = Enum.find(rows, &(&1["name"] == config.instance)) || %{}
+    domain = row |> Map.get("domains", []) |> List.first()
+    port = get_in(row, ["slots", "a", "port_base"])
+
+    {[
+       "-e",
+       "lagrange_product=#{config.instance}",
+       "-e",
+       "lagrange_release_name=#{config.release}"
+     ] ++
+       if(domain, do: ["-e", "lagrange_phx_host_default=#{domain}"], else: []),
+     ["instance #{config.instance} of release #{config.release} serves on port #{port}"]}
+  end
 
   # A loop host's converge logs in by key as its `ansible_user` and becomes root by sudo, which
   # proves the replacement login the `access` role waits for (`deployment/FR-472`).

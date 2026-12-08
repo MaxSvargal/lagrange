@@ -35,7 +35,8 @@ defmodule LagrangeHost.Logs do
   # The units a deploy's window reads: the product's own and those the registered manifests
   # declare (`deployment/FR-276`).
   @spec units(LagrangeHost.config(), Path.t()) :: [String.t()]
-  def units(config, root), do: ["#{config.release}*" | LagrangeHost.Playbook.units(config, root)]
+  def units(config, root),
+    do: ["#{LagrangeHost.name(config)}*" | LagrangeHost.Playbook.units(config, root)]
 
   @doc false
   @spec window([String.t()], DateTime.t(), DateTime.t()) :: [String.t()]
