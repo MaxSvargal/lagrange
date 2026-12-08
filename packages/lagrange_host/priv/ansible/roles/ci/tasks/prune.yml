@@ -1,0 +1,18 @@
+- name: Releases nothing points at are removed
+  ansible.builtin.command: "{{ lagrange_deploy_lib }}/bin/release.sh prune"
+  environment:
+    LAGRANGE_ROOT: "/opt/{{ lagrange_product }}"
+    LAGRANGE_RELEASE: "{{ lagrange_product }}"
+  register: lagrange_ci_pruned
+  changed_when: "'pruning ' in lagrange_ci_pruned.stdout"
+
+- name: Whether the build checkout is a git repository
+  ansible.builtin.stat:
+    path: "{{ lagrange_build_dir }}/.git"
+  register: lagrange_ci_checkout
+  check_mode: false
+
+- name: The checkout's unreachable objects are collected
+  ansible.builtin.command: git -C {{ lagrange_build_dir }} -c safe.directory=* gc --prune=now
+  when: lagrange_ci_checkout.stat.exists
+  changed_when: true

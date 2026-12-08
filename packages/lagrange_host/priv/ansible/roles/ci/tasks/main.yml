@@ -46,3 +46,7 @@
 - name: Volumes of fixed size for what a build writes
   ansible.builtin.import_tasks: volumes.yml
   tags: [ci_volumes]
+
+- name: Prune releases and the build checkout
+  ansible.builtin.import_tasks: prune.yml
+  tags: [ci_prune]

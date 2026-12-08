@@ -14,8 +14,10 @@
 
 ## 3. A converge prunes
 
-- [ ] 3.1 Write `deployment/FR-2232/S1` first in `packages/lagrange_host/test/ci_prune_test.exs`; red with no task. Then add `prune.yml` to the `ci` role and import it from `main.yml`.
+- [x] 3.1 Write `deployment/FR-2232/S1` first in `packages/lagrange_host/test/ci_prune_test.exs`; red with no task. Then add `prune.yml` to the `ci` role and import it from `main.yml`.
   Verify: `cd packages/lagrange_host && mix test test/ci_prune_test.exs --include local_play` green.
+  Fault-injection: in `ci/tasks/prune.yml`, ran the gc whatever the checkout held, and pointed `LAGRANGE_ROOT` at another directory; the not-a-repository case and the root assertion of `deployment/FR-2232/S1` went red, green again once restored.
+  Caught-by: `deployment/FR-2232/S1`
 
 ## 4. The host task
 
