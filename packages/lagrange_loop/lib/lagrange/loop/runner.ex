@@ -73,6 +73,7 @@ defmodule Lagrange.Loop.Runner do
     Settle,
     Skills,
     Slot,
+    SlotDeps,
     Spend,
     StoppedRules,
     TaskGate,
@@ -2149,10 +2150,61 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
-    case presize(st, task, given) do
+    with :ok <- sync_deps(st, given, task.change),
+         nil <- presize(st, task, given) do
+      start_sized(st, task, switched, given)
+    else
       {:split, split} -> run_presplit(st, task, switched, split)
-      nil -> start_sized(st, task, switched, given)
+      {:error, reason} -> deps_park(st, task, given, reason)
     end
+  end
+
+  # `coding-loop/FR-2241`: a slot's git deps meet its `mix.lock` before any turn.
+  defp sync_deps(%{worktree: wt} = st, run, change) do
+    warm = with %{warm: warm} <- HostProfile.pool(st[:profile]), do: warm
+
+    sources = SlotDeps.sources(wt, st.root, warm)
+
+    case SlotDeps.sync(wt, sources: sources, fetch: st[:refetch]) do
+      {:ok, []} ->
+        :ok
+
+      {:ok, synced} ->
+        record(st, run, change, "slot_deps_synced", %{"dir" => wt, "deps" => synced})
+        :ok
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp deps_park(st, task, given, reason) do
+    run = given || started(st, task)
+
+    ask =
+      "harness:slot-deps: #{reason}; bring the slot's deps/ to its mix.lock on the host, " <>
+        "then answer with mix lagrange.loop answer"
+
+    Inbox.alert(st.root, st.config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: task.change,
+      task: task.id,
+      key: "harness:#{task.change}:#{task.id}:slot-deps",
+      reason: ask,
+      data: %{"cause" => "slot-deps"}
+    })
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "waiting",
+      "ask" => ask,
+      "environment" => "harness",
+      "cause" => "slot-deps"
+    })
+
+    Ash.update!(run, %{ask: ask, kind: "harness"}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
   end
 
   # `coding-loop/FR-1652`: a task whose estimate does not fit the session's soft share is
@@ -5551,6 +5603,8 @@ defmodule Lagrange.Loop.Runner do
          :ok <- settle_left(root, loop, run),
          aside = set_aside(worktree, run, config),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
+         deps = %{loop: loop, root: root, worktree: worktree, profile: profile},
+         :ok <- step("bring deps/ to mix.lock", sync_deps(deps, run, run.change)),
          {:ok, task} <- task_of(worktree, run) do
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
