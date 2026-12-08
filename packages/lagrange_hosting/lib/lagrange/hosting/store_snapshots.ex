@@ -28,6 +28,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
   """
   @moduledoc tier: :public
 
+  require Ash.Query
   require Logger
 
   alias Lagrange.Hosting.Credentials
@@ -286,15 +287,13 @@ defmodule Lagrange.Hosting.StoreSnapshots do
 
     beyond =
       StoreSnapshot
-      |> Ash.Query.for_read(:beyond_depth, %{depth: depth}, authorize?: false)
-      |> Ash.read!()
+      |> Ash.Query.for_read(:beyond_depth, %{depth: depth})
+      |> platform_read!()
 
     stale =
       StoreSnapshot
-      |> Ash.Query.for_read(:stale, %{stale_seconds: StoreSnapshot.stale_seconds()},
-        authorize?: false
-      )
-      |> Ash.read!()
+      |> Ash.Query.for_read(:stale, %{stale_seconds: StoreSnapshot.stale_seconds()})
+      |> platform_read!()
 
     results = Enum.map(beyond ++ stale, &reap_snapshot/1)
 
@@ -304,6 +303,12 @@ defmodule Lagrange.Hosting.StoreSnapshots do
        failed: Enum.count(results, &(&1 != :ok))
      }}
   end
+
+  @doc "Every snapshot whose file has not been reaped."
+  @spec unreaped() :: [Ash.Resource.record()]
+  def unreaped, do: StoreSnapshot |> Ash.Query.filter(state != :reaped) |> platform_read!()
+
+  defp platform_read!(query), do: Ash.read!(query, authorize?: false)
 
   @doc "Deletes one snapshot's file, then marks its row `:reaped`."
   @spec reap_snapshot(Ash.Resource.record()) :: :ok | {:error, term()}

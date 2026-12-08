@@ -8,14 +8,13 @@ defmodule Lagrange.Hosting.Wipe do
   """
   @moduledoc tier: :public
 
-  require Ash.Query
   require Logger
 
+  alias Lagrange.Hosting.Actor
   alias Lagrange.Hosting.Beam.WorkspaceHome
   alias Lagrange.Hosting.Destroy
   alias Lagrange.Hosting.Product
   alias Lagrange.Hosting.SandboxRecord
-  alias Lagrange.Hosting.StoreSnapshot
   alias Lagrange.Hosting.StoreSnapshots
   alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Filesystem
@@ -143,14 +142,10 @@ defmodule Lagrange.Hosting.Wipe do
 
   defp sandboxes, do: Ash.read(SandboxRecord, authorize?: false)
 
-  defp snapshots do
-    StoreSnapshot
-    |> Ash.Query.filter(state != :reaped)
-    |> Ash.read(authorize?: false)
-  end
+  defp snapshots, do: {:ok, StoreSnapshots.unreaped()}
 
   defp workspaces do
-    with {:ok, homes} <- Ash.read(WorkspaceHome, authorize?: false) do
+    with {:ok, homes} <- Ash.read(WorkspaceHome, actor: Actor.platform()) do
       {:ok, Enum.sort(Enum.uniq(local_workspaces() ++ Enum.map(homes, & &1.workspace)))}
     end
   end
@@ -202,11 +197,11 @@ defmodule Lagrange.Hosting.Wipe do
 
   defp forget_home(key) do
     WorkspaceHome
-    |> Ash.Query.for_read(:for_workspace, %{workspace: key}, authorize?: false)
+    |> Ash.Query.for_read(:for_workspace, %{workspace: key}, actor: Actor.platform())
     |> Ash.read_one()
     |> case do
       {:ok, nil} -> :ok
-      {:ok, home} -> Ash.destroy(home, authorize?: false)
+      {:ok, home} -> Ash.destroy(home, actor: Actor.platform())
       {:error, reason} -> {:error, reason}
     end
   end
