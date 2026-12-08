@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2241, the units collector writes one `seat BYTES GARBAGE_BYTES PATH` line per lane-gate seat
+# protects: coding-loop/FR-2242, the units collector writes one `seat BYTES GARBAGE_BYTES PATH` line per lane-gate seat
 # clone of each account, from du and git count-objects, for the health pass to hold to its bounds
 defmodule LagrangeHost.LoopHostHealthSeatDiskTest do
   use ExUnit.Case, async: true
@@ -18,7 +18,7 @@ echo "$2:x:1000:1000:$2:$STUB_HOMES/$2:/bin/sh"
 
   @git_env [{"GIT_CONFIG_GLOBAL", "/dev/null"}, {"GIT_CONFIG_SYSTEM", "/dev/null"}]
 
-  @tag scenario: "coding-loop/FR-2241/S3"
+  @tag scenario: "coding-loop/FR-2242/S3"
   test "the collector writes a seat line with the clone's bytes and garbage", %{tmp_dir: dir} do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)

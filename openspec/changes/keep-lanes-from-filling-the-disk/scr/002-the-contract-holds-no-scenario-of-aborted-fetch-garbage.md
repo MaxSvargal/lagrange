@@ -2,12 +2,12 @@
 
 Status: proposed
 
-Recommended: add the ten scenario rows below to `contract.yaml`, for the requirements `testing/FR-2067`, `deployment/FR-2301` and `coding-loop/FR-2241` that this change's tasks 8.1 to 8.4 added and built.
+Recommended: add the ten scenario rows below to `contract.yaml`, for the requirements `testing/FR-2067`, `deployment/FR-2301` and `coding-loop/FR-2242` that this change's tasks 8.1 to 8.4 added and built.
 
 ## Trigger
 
 Signature: gap
-Criterion: testing/FR-2067, deployment/FR-2301, coding-loop/FR-2241
+Criterion: testing/FR-2067, deployment/FR-2301, coding-loop/FR-2242
 Iterations affected: none (incident on host 178, MEASURED 2026-12-08: 3650 `tmp_pack_*` files, 290 GB, in the seat-1 clone `/home/gate/lane-gate/resher`; design "Measurements, host 178")
 Cost to date on this criterion: $0.00
 
@@ -51,13 +51,13 @@ Append to `scenarios:`:
   - id: deployment/FR-2301/S4
     test: test/lagrange_seat_fetch_test.exs
     app: lagrange_host
-  - id: coding-loop/FR-2241/S1
+  - id: coding-loop/FR-2242/S1
     test: test/lagrange/loop/health_pass/seat_disk_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2241/S2
+  - id: coding-loop/FR-2242/S2
     test: test/lagrange/loop/health_pass/seat_disk_test.exs
     app: lagrange_loop
-  - id: coding-loop/FR-2241/S3
+  - id: coding-loop/FR-2242/S3
     test: test/loop_host_health_seat_disk_test.exs
     app: lagrange_host
 ```

@@ -59,7 +59,7 @@ just landed (`lagrange-reviewer/references/landing.md`, step 6).
   first, a 600 s bound in place of the seat report's 5 s one, and its own
   leftovers removed when it fails (`deployment/FR-2301`). The health pass
   alerts on a seat directory over 20 GB or with over 1 GB of garbage
-  (`coding-loop/FR-2241`).
+  (`coding-loop/FR-2242`).
 
 ## Non-Goals
 
@@ -103,7 +103,7 @@ None.
 
 - `testing`: adds `testing/FR-1057` to `testing/FR-1061` and `testing/FR-2067`.
 - `deployment`: adds `deployment/FR-2301`.
-- `coding-loop`: adds `coding-loop/FR-2241`.
+- `coding-loop`: adds `coding-loop/FR-2242`.
 
 ## Impact
 

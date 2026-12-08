@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.HealthPass.SeatDiskTest do
-  # protects: coding-loop/FR-2241 a lane-gate seat directory over its size bound or
+  # protects: coding-loop/FR-2242 a lane-gate seat directory over its size bound or
   # with aborted-fetch garbage over its garbage bound is one seatdisk:PATH alert
   # naming both figures and both bounds, and a seat the collector could not read
   # alerts too
@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.HealthPass.SeatDiskTest do
 
   defp findings(dir), do: SeatDisk.findings(dir, HealthPass.limits())
 
-  @tag scenario: "coding-loop/FR-2241/S1"
+  @tag scenario: "coding-loop/FR-2242/S1"
   test "a seat over either bound alerts and one under both does not", %{tmp_dir: dir} do
     units!(dir, [
       "seat #{25 * @gib} 0 /home/gate/lane-gate/big",
@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.HealthPass.SeatDiskTest do
     assert garbage.cause =~ "1024 MiB"
   end
 
-  @tag scenario: "coding-loop/FR-2241/S2"
+  @tag scenario: "coding-loop/FR-2242/S2"
   test "a seat the collector could not read alerts with its reason", %{tmp_dir: dir} do
     units!(dir, ["unread /home/gate/lane-gate/x du failed"])
 

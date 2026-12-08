@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.HealthPass do
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
   (`coding-loop/FR-1659`), the lane-gate seats over their size or garbage bound
-  (`coding-loop/FR-2241`), the launches deferred by an account window
+  (`coding-loop/FR-2242`), the launches deferred by an account window
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the token alerts and the daily token row
   (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the

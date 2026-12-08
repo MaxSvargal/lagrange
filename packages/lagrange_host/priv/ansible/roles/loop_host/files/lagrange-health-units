@@ -25,7 +25,7 @@
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
 #   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
-#   (coding-loop/FR-2241).
+#   (coding-loop/FR-2242).
 #
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
 #   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
@@ -142,7 +142,7 @@ killed() {
   done
 }
 
-# The lane-gate seat clones of ACCOUNT (coding-loop/FR-2241): one line each under LAGRANGE_SEAT_ROOT (lane-gate) of its
+# The lane-gate seat clones of ACCOUNT (coding-loop/FR-2242): one line each under LAGRANGE_SEAT_ROOT (lane-gate) of its
 # home, `seat BYTES GARBAGE_BYTES PATH`, BYTES the clone's disk usage and GARBAGE_BYTES the size-garbage of
 # `git count-objects -v`, or `unread PATH REASON` when either cannot be read. A file that vanishes while du walks a
 # live seat leaves its total standing.

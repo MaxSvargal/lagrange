@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.HealthPass.SeatDisk do
   @moduledoc """
-  The lane-gate seat directories of the health pass (`coding-loop/FR-2241`):
+  The lane-gate seat directories of the health pass (`coding-loop/FR-2242`):
   the `seatdisk-ACCOUNT.txt` lines the units collector writes, `seat BYTES
   GARBAGE_BYTES PATH` or `unread PATH REASON`. A seat over `seat_max_gb`
   GiB, one whose aborted-fetch garbage is over `seat_garbage_mb` MiB, and

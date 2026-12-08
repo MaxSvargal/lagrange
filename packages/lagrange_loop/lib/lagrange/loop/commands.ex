@@ -310,7 +310,7 @@ defmodule Lagrange.Loop.Commands do
       ],
       usage: [
         {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
-         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2241)"}
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2242)"}
       ]
     },
     %{

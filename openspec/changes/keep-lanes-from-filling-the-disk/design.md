@@ -313,7 +313,7 @@ orchestrator forgets is the incident again.
   detached would keep the report fast but move the clone a report late.
 - The collector measures as root (`du -sxb`, `git -c safe.directory=*
   count-objects -v`), because the steward account cannot read every seat;
-  the pass decides on the bounds (`coding-loop/FR-2241`). A seat it cannot
+  the pass decides on the bounds (`coding-loop/FR-2242`). A seat it cannot
   measure alerts.
 - Bounds live in the role's defaults, one setting each, passed to the
   scripts and the pass. The Elixir and shell defaults equal them for a
