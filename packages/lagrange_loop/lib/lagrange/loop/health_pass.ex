@@ -14,7 +14,8 @@ defmodule Lagrange.Loop.HealthPass do
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
   `main` (`coding-loop/FR-1968`), a red main whose repair is late or failed twice
   (`coding-loop/FR-2232`) and the agent session share of each
-  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
+  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`) and the
+  debts that end within their notice days, each with a direction to pay it (`coding-loop/FR-2240`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -40,6 +41,7 @@ defmodule Lagrange.Loop.HealthPass do
   alias Lagrange.Loop.HealthPass.{
     Canary,
     Delivery,
+    Endings,
     GateEnv,
     Green,
     Idle,
@@ -115,6 +117,7 @@ defmodule Lagrange.Loop.HealthPass do
     new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
     channel = opts[:channel] || Invariants.channel(opts[:units])
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
+    Endings.tasks(root, findings)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
@@ -204,7 +207,8 @@ defmodule Lagrange.Loop.HealthPass do
   no share check), `:gate_env` (the gates' environment class stream, `nil`
   for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
   `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict
-  stream, default `AskStream.path/0`, `nil` for none), `:now` and `:limits`.
+  stream, default `AskStream.path/0`, `nil` for none), `:endings` (the options of
+  `Gatehouse.Endings.near/3` for the `:main` checkout), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -234,6 +238,7 @@ defmodule Lagrange.Loop.HealthPass do
       MainRed.findings(opts[:main]) ++
       MainRepair.findings(now, opts[:config] || []) ++
       LandedDraft.findings(opts[:main]) ++
+      Endings.findings(opts[:main], now, opts[:endings] || []) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++
       heartbeat(opts[:heartbeat], now)
   end

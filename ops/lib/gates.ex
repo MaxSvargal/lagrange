@@ -137,6 +137,7 @@ defmodule Ops.Gates do
   # verification/FR-1176: the owner and end of each warning, by the verdicts
   # of end-every-gate-warning (design D3).
   @warns %{
+    "bookkeeping.debt" => :report,
     "source_rules" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
     "prompt_names" => [
       change: "make-the-principles-template-product-neutral",

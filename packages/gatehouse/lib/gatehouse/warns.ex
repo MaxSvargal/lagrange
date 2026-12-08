@@ -25,8 +25,21 @@ defmodule Gatehouse.Warns do
   @spec option(atom(), Path.t(), Date.t() | nil) :: [warns: ending()] | []
   def option(gate, root, today \\ nil) do
     if ends?(gate),
-      do: [warns: [today: today || Date.utc_today(), openspec: Path.join(root, "openspec")]],
+      do: [warns: [today: today || today(), openspec: Path.join(root, "openspec")]],
       else: []
+  end
+
+  @doc """
+  The date a run judges end dates at: today, plus the days of
+  `GATEHOUSE_WARNS_AHEAD`, which the train sets to 1 so that a tree red by
+  tomorrow is red in the train before it is on `main` (`verification/FR-9137`).
+  """
+  @spec today(String.t() | nil) :: Date.t()
+  def today(ahead \\ Gatehouse.Config.env("GATEHOUSE_WARNS_AHEAD")) do
+    case ahead && Integer.parse(ahead) do
+      {days, ""} when days > 0 -> Date.add(Date.utc_today(), days)
+      _ -> Date.utc_today()
+    end
   end
 
   @doc """

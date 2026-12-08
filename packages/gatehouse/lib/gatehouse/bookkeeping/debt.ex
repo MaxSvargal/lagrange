@@ -6,32 +6,42 @@ defmodule Gatehouse.Bookkeeping.Debt do
   (`verification/FR-1090`), `headroom:` (a count) or `ratchet: :down`,
   and each row of a `debt: true` file names an owner and an end date. A
   row past its date or without either fails. A project with no
-  `ratchets:` table is not checked.
+  `ratchets:` table is not checked. Each ending of `Gatehouse.Endings` is a
+  finding that does not block (`verification/FR-9136`). "Today" is
+  `Gatehouse.Warns.today/1` (`verification/FR-9137`).
   """
 
   @behaviour Gatehouse.Check
 
-  alias Gatehouse.{Bookkeeping, Finding}
+  alias Gatehouse.{Bookkeeping, Endings, Finding}
   alias Gatehouse.Bookkeeping.Forced
 
   @impl true
   def blocking?, do: false
 
   @impl true
-  def findings(root), do: findings(root, Date.utc_today())
+  def findings(root), do: findings(root, Gatehouse.Warns.today())
 
   @doc false
-  @spec findings(Path.t(), Date.t()) :: [Finding.t()]
-  def findings(root, today) do
+  @spec findings(Path.t(), Date.t(), keyword()) :: [Finding.t()]
+  def findings(root, today, opts \\ []) do
     settings = Bookkeeping.settings(root)
 
-    if settings.ratchet_table do
-      for path <- tracked(root, settings),
-          finding <- file(root, path, Bookkeeping.ratchet(path, settings), settings, today),
-          do: finding
-    else
-      []
-    end
+    rows =
+      if settings.ratchet_table do
+        for path <- tracked(root, settings),
+            finding <- file(root, path, Bookkeeping.ratchet(path, settings), settings, today),
+            do: finding
+      else
+        []
+      end
+
+    rows ++ notices(root, today, opts)
+  end
+
+  defp notices(root, today, opts) do
+    for ending <- Endings.near(root, today, opts),
+        do: %Finding{rule: "debt", file: ending.file, message: Endings.text(ending)}
   end
 
   defp entry_problems(options) do

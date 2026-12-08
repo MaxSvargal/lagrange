@@ -169,6 +169,8 @@ defmodule Gatehouse.Config do
      "enforce lets the time budget refuse a hand-back."},
     {"GATEHOUSE_VM_CEILING", :integer, nil, "The VM memory ceiling in MB."},
     {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."},
+    {"GATEHOUSE_WARNS_AHEAD", :integer, "0",
+     "Days past today a run judges end dates at; the train sets 1."},
     {"GATEHOUSE_YAML_CACHE", :path, nil, "Where parsed contracts are kept; off keeps none."}
   ]
   @knob_names Map.new(@knobs, fn {name, kind, default, doc} ->
