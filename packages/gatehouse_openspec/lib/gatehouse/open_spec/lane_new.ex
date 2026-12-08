@@ -311,7 +311,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         File.dir?(from) do
       to = Path.join([dir, rel, name])
       File.rm_rf!(to)
-      copy(from, to)
+      :ok = copy(from, to)
     end
 
     :ok
@@ -328,8 +328,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @doc """
   Gives the worktree `dir` the `assets/node_modules` its gates need: a
   clone of `root`'s when it has one, else `npm ci` in `assets` when `dir`
-  holds a `package-lock.json`. Never fails: a missing `npm` or a failed
-  install is a note on stderr.
+  holds a `package-lock.json`. Never fails: a missing `npm`, a failed
+  install or a failed clone is a note on stderr. The clone replaces the
+  old directory whole or not at all (`testing/FR-2068`).
   """
   @spec node_modules(Path.t(), Path.t(), [{String.t(), String.t()}]) :: :ok
   def node_modules(root, dir, env \\ []) do
@@ -339,8 +340,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
     cond do
       File.dir?(source) and File.dir?(assets) ->
-        File.rm_rf!(target)
-        copy(source, target)
+        replace(source, target)
 
       File.regular?(Path.join(assets, "package-lock.json")) ->
         npm_ci(assets, env)
@@ -358,15 +358,47 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  defp copy(source, target) do
-    case System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
+  defp replace(source, target) do
+    id = "#{System.pid()}-#{System.unique_integer([:positive])}"
+    staged = "#{target}.new-#{id}"
+    old = "#{target}.old-#{id}"
 
-      _ ->
-        File.rm_rf!(target)
-        {_, 0} = System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true)
-        :ok
+    with :ok <- copy(source, staged),
+         :ok <- move_aside(target, old) do
+      case File.rename(staged, target) do
+        :ok -> :ok
+        {:error, :eexist} -> :ok
+        {:error, reason} -> note(target, :file.format_error(reason))
+      end
+    else
+      {:error, reason} -> note(target, reason)
+    end
+
+    File.rm_rf(staged)
+    File.rm_rf(old)
+    :ok
+  end
+
+  defp move_aside(target, old) do
+    case File.rename(target, old) do
+      :ok -> :ok
+      {:error, :enoent} -> :ok
+      {:error, reason} -> {:error, :file.format_error(reason)}
+    end
+  end
+
+  defp note(target, reason),
+    do: IO.puts(:stderr, "note: #{target} was not replaced: #{reason}")
+
+  defp copy(source, target) do
+    with {_, status} when status != 0 <-
+           System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true),
+         _ <- File.rm_rf(target),
+         {out, status} when status != 0 <-
+           System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true) do
+      {:error, String.trim(out)}
+    else
+      {_, 0} -> :ok
     end
   end
 
