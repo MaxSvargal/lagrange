@@ -76,6 +76,7 @@
   - Scans a tenants root on the host it runs on (`--root`, default the storage root) for `<workspace>.moved-<YYYY-MM-DD>`; 5.1 must name the copy so. Reaching a remote gateway's copies (over `host.eval` or the link) is open. Not run (operator mode).
   - Orchestrator decision 2026-12-03: `--gateways` runs `WorkspaceMove.prune/2` through `mix host.eval`; it reaches the platform host and every remote gateway with a ready link over the service's `moved_copies` verb.
   - Lane 2026-12-07: `lagrange_hosting_workspace_prune_test.exs` passes (lists without `--yes` and removes nothing; removes only old copies with it).
+  - Not needed: owner 2026-12-08 wiped test data instead of moving; no workspace to move. 5.1 and 5.2 stay as tools.
 
 ## 6. Hosts
 
@@ -103,6 +104,8 @@
 
 - [ ] 7.1 Converge `axonn-gw2` with tasks 6.1 to 6.3 landed and pinned in Axonn; add its WireGuard peer on the platform host live with `wg set` (no interface restart, so `axonn-gw1`'s sandboxes see no blip) and persist it in the role's config; admit it; move one internal workspace; run a studio session, an agent turn, a publish and a restore drill. Verify each by its own check and record the timings under this task. {no-behavior: rollout}
 - [ ] 7.2 Move idle workspaces from the platform host and `axonn-gw1` to `axonn-gw2` in batches of 20, then converge the platform host and the gateways without the NFS export, mount and reclaim helper, and delete `Lagrange.Hosting.Beam.WorkspaceReclaim`. Verify the move reports, the studio error rate between batches, and that `exportfs -v` on the platform host lists no tenants export. {no-behavior: rollout}
+  - Operator answer 2026-12-08: the existing workspaces are test data and are wiped, not moved. The moving part of this task is not needed. No NFS anywhere; `axonn-gw2` is the preferred home and `axonn-gw1` is not a default home.
+  - Lane 2026-12-08, code part: the deletion of `WorkspaceReclaim`, its test, its call in `Lifecycle`, the move's `:reclaim` option and the `gateway` role's NFS share (`workspace.yml`, the reclaim helper, `lagrange_gateway_nfs_shared` and the mount, staging and port variables) passes its tests (15 passed in `workspace_move_test`, `gateway_unit_test`, `gateway_tenants_xfs_test`, `lifecycle_port_taken_test`), but `test_integrity` refuses an agent's commit of it: the deleted `workspace_reclaim_test.exs` and the `:reclaim` test in `workspace_move_test.exs` remove assertions of the deleted code. It waits, uncommitted, for a recorded person's word (`mix gatehouse.instruct`).
 - [ ] 7.3 The operator runs the prune after 7 days. Verify the platform host's tenants usage dropped by the moved bytes. {no-behavior: operator step}
 
 ## 8. Gates
