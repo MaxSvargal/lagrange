@@ -20,6 +20,7 @@ defmodule Lagrange.Hosting.Slots do
   """
   @moduledoc tier: :public
 
+  alias Lagrange.Storage.Backend
   alias Lagrange.Storage.Workspace.Session
 
   @type slot :: String.t()
@@ -53,7 +54,7 @@ defmodule Lagrange.Hosting.Slots do
   @doc "The slot serving the workspace at host path `root`."
   @spec serving(String.t()) :: serving()
   def serving(root) do
-    case File.read(Path.join(root, @serving_file)) do
+    case Backend.read(Path.join(root, @serving_file)) do
       {:ok, contents} -> parse(String.trim(contents))
       {:error, _} -> :root
     end
@@ -68,14 +69,14 @@ defmodule Lagrange.Hosting.Slots do
   A rename, so a reader sees the old slot or the new one and never an empty
   file.
   """
-  @spec serve(String.t(), slot()) :: :ok | {:error, File.posix()}
+  @spec serve(String.t(), slot()) :: :ok | {:error, term()}
   def serve(root, slot) when slot in ["a", "b"] do
     path = Path.join(root, @serving_file)
     partial = path <> ".partial"
 
-    with :ok <- File.mkdir_p(Path.dirname(path)),
-         :ok <- File.write(partial, slot) do
-      File.rename(partial, path)
+    with :ok <- Backend.mkdir_p(Path.dirname(path)),
+         :ok <- Backend.write(partial, slot, mode: 0o600) do
+      Backend.rename(partial, path)
     end
   end
 

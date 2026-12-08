@@ -42,6 +42,7 @@ defmodule Lagrange.Hosting.Credentials do
   alias Lagrange.Hosting.DataStore
   alias Lagrange.Hosting.EnvFile
   alias Lagrange.Hosting.SandboxCredential
+  alias Lagrange.Storage.Backend
 
   require Ash.Query
   require Logger
@@ -152,7 +153,7 @@ defmodule Lagrange.Hosting.Credentials do
 
     text = env(credential) <> host
 
-    with :ok <- File.mkdir_p(workspace) do
+    with :ok <- Backend.mkdir_p(workspace) do
       EnvFile.write(workspace, @env_file, @old_env_file, text)
     end
   end
@@ -167,8 +168,8 @@ defmodule Lagrange.Hosting.Credentials do
   @spec ensure(struct()) :: :ok
   def ensure(%{id: id, workspace_path: workspace} = record)
       when is_binary(id) and is_binary(workspace) do
-    with false <- File.exists?(Path.join(workspace, @env_file)),
-         true <- File.dir?(workspace),
+    with false <- Backend.exists?(Path.join(workspace, @env_file)),
+         true <- Backend.dir?(workspace),
          {:ok, credential} <- fetch_or_repair(record) do
       install(workspace, credential)
     end
@@ -187,7 +188,7 @@ defmodule Lagrange.Hosting.Credentials do
   @doc false
   @spec reads_credential?(String.t()) :: boolean()
   def reads_credential?(workspace) do
-    case File.read(Path.join(workspace, "config/runtime.exs")) do
+    case Backend.read(Path.join(workspace, "config/runtime.exs")) do
       {:ok, source} -> String.contains?(source, ["LAGRANGE_DB_", "AXONN_DB_"])
       {:error, _absent} -> false
     end
