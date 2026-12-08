@@ -9,7 +9,9 @@ defmodule Gatehouse.Readonly do
   in the range is a person commit passes whoever runs the step
   (`Gatehouse.Ceilings.by_person/3`, `verification/FR-9121`), a ceiling a
   person raised among them (`verification/FR-1277`), and so does a draft's
-  `contract.yaml` (`draft_contract?/3`, `verification/FR-1342`). With no
+  `contract.yaml` (`draft_contract?/3`, `verification/FR-1342`), and a path
+  an extension's `readonly_written/3` says its tool wrote
+  (`verification/FR-9138`). With no
   `readonly:` the step finds nothing, and on the base it ends `skipped`. An
   `append_only:` path changed in place passes too (`coding-loop/FR-712`).
   """
@@ -56,17 +58,32 @@ defmodule Gatehouse.Readonly do
             not appended?(root, kind, path),
             do: {kind, path, glob}
 
-      persons = MapSet.new(Ceilings.by_person(root, base, for({_, path, _} <- held, do: path)))
+      paths = for {_, path, _} <- held, do: path
+      passed = MapSet.new(Ceilings.by_person(root, base, paths) ++ written(root, base, paths))
 
       findings =
         for {kind, path, glob} <- held,
-            not MapSet.member?(persons, path),
+            not MapSet.member?(passed, path),
             do: "#{path}: #{kind} against #{base}, and `readonly:` holds #{inspect(glob)}"
 
       Actor.outcome("readonly", findings, Keyword.get_lazy(opts, :actor, &Actor.current/0))
     else
       reason when is_binary(reason) -> {:skipped, reason}
       {:error, message} -> {:error, message}
+    end
+  end
+
+  defp written(_root, _base, []), do: []
+
+  defp written(root, base, paths) do
+    with {:ok, fork} <- Base.fork(root, base) do
+      for module <- List.wrap(Config.get(:extensions, [], root)),
+          Code.ensure_loaded?(module),
+          function_exported?(module, :readonly_written, 3),
+          path <- module.readonly_written(root, fork, paths),
+          do: path
+    else
+      _ -> []
     end
   end
 

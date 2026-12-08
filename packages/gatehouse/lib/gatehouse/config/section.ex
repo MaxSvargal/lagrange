@@ -33,5 +33,19 @@ defmodule Gatehouse.Config.Section do
   """
   @callback defaults() :: keyword()
 
-  @optional_callbacks key: 0, validate: 1, paths: 0, handback: 3, lane_claim: 3, defaults: 0
+  @doc """
+  The paths among `paths`, read-only paths the diff from `fork` under
+  `root` changes, that the section's own tool wrote, which the `readonly`
+  step passes (`verification/FR-9138`).
+  """
+  @callback readonly_written(root :: Path.t(), fork :: String.t(), paths :: [String.t()]) ::
+              [String.t()]
+
+  @optional_callbacks key: 0,
+                      validate: 1,
+                      paths: 0,
+                      handback: 3,
+                      lane_claim: 3,
+                      defaults: 0,
+                      readonly_written: 3
 end
