@@ -21,15 +21,15 @@ defmodule LagrangeHost.HostInstanceTest do
   @production """
   lagrange_host_name: box
   lagrange_tenants:
-    - name: axonn
+    - name: shop
       index: 0
-      domains: [axonn.io]
+      domains: [shop.io]
   """
   @staging """
-    - name: axonnstage
+    - name: shopstage
       index: 2
-      release: axonn
-      domains: [stage.axonn.io]
+      release: shop
+      domains: [stage.shop.io]
   """
 
   @host_half "#!/bin/sh\necho \"host half $LAGRANGE_PRODUCT $LAGRANGE_RELEASE\"\n"
@@ -52,7 +52,7 @@ defmodule LagrangeHost.HostInstanceTest do
   end
 
   defp product(root, tenants) do
-    write(root, "ops/host.exs", inspect(%{release: "axonn"}))
+    write(root, "ops/host.exs", inspect(%{release: "shop"}))
     write(root, "ops/ansible/inventory/hosts.yml", @inventory)
     write(root, "ops/ansible/inventory/group_vars/all/products.yml", tenants)
     git = &System.cmd("git", &1, cd: root, stderr_to_stdout: true)
@@ -115,45 +115,45 @@ defmodule LagrangeHost.HostInstanceTest do
     @describetag scenario: "deployment/FR-2213/S1"
 
     test "the converge names the instance and serves on its row's port", %{root: root} do
-      {out, args, env} = converge(root, ["--instance", "axonnstage"])
+      {out, args, env} = converge(root, ["--instance", "shopstage"])
 
       vars = extra_vars(args)
-      assert "lagrange_product=axonnstage" in vars
-      assert "lagrange_release_name=axonn" in vars
-      assert "lagrange_phx_host_default=stage.axonn.io" in vars
-      assert env["LAGRANGE_PRODUCT"] == "axonnstage"
-      assert out =~ ~r/^plan note instance axonnstage of release axonn serves on port 4400$/m
+      assert "lagrange_product=shopstage" in vars
+      assert "lagrange_release_name=shop" in vars
+      assert "lagrange_phx_host_default=stage.shop.io" in vars
+      assert env["LAGRANGE_PRODUCT"] == "shopstage"
+      assert out =~ ~r/^plan note instance shopstage of release shop serves on port 4400$/m
     end
 
     test "the deploy names the instance's paths and accounts and none of production's", %{
       root: root
     } do
-      out = deploy(root, ["--instance", "axonnstage"])
+      out = deploy(root, ["--instance", "shopstage"])
       commands = Enum.join(plan(out), "\n")
 
-      assert commands =~ "LAGRANGE_PRODUCT=axonnstage"
-      assert commands =~ "LAGRANGE_RELEASE=axonn"
-      assert commands =~ "axonnstage-deploy"
-      assert commands =~ "/usr/local/lib/lagrange/axonnstage/bin/deploy.sh"
-      assert commands =~ "/usr/local/bin/axonnstage-status"
+      assert commands =~ "LAGRANGE_PRODUCT=shopstage"
+      assert commands =~ "LAGRANGE_RELEASE=shop"
+      assert commands =~ "shopstage-deploy"
+      assert commands =~ "/usr/local/lib/lagrange/shopstage/bin/deploy.sh"
+      assert commands =~ "/usr/local/bin/shopstage-status"
 
       refute commands =~
-               ~r{/opt/axonn/|/etc/axonn/|/lagrange/axonn/|LAGRANGE_PRODUCT=axonn\b|axonn-deploy}
+               ~r{/opt/shop/|/etc/shop/|/lagrange/shop/|LAGRANGE_PRODUCT=shop\b|shop-deploy}
 
-      assert out =~ ~r{^plan note the live commit goes to refs/deployed/box\.axonnstage$}m
+      assert out =~ ~r{^plan note the live commit goes to refs/deployed/box\.shopstage$}m
     end
 
     test "the product's own deploy script and the host scripts run from the instance's build", %{
       root: root
     } do
       write(root, "ops/host/deploy.sh", "#!/bin/sh\n")
-      commands = root |> deploy(["--instance", "axonnstage"]) |> plan() |> Enum.join("\n")
-      assert commands =~ "sudo -n /opt/axonnstage/build/ops/host/deploy.sh --host"
+      commands = root |> deploy(["--instance", "shopstage"]) |> plan() |> Enum.join("\n")
+      assert commands =~ "sudo -n /opt/shopstage/build/ops/host/deploy.sh --host"
 
-      config = LagrangeHost.instance!(LagrangeHost.load(root), root, "axonnstage")
+      config = LagrangeHost.instance!(LagrangeHost.load(root), root, "shopstage")
       health = Enum.join(LagrangeHost.host_command(config, :health), " ")
-      assert health =~ "LAGRANGE_PRODUCT=axonnstage /opt/axonnstage/build/"
-      refute Enum.join(plan(deploy(root, ["--instance", "axonnstage"])), "\n") =~ "/opt/axonn/"
+      assert health =~ "LAGRANGE_PRODUCT=shopstage /opt/shopstage/build/"
+      refute Enum.join(plan(deploy(root, ["--instance", "shopstage"])), "\n") =~ "/opt/shop/"
     end
   end
 
@@ -175,7 +175,7 @@ defmodule LagrangeHost.HostInstanceTest do
       deployed = root |> deploy([]) |> plan() |> Enum.map(&neutral(&1, root))
       alone_deployed = alone |> deploy([]) |> plan() |> Enum.map(&neutral(&1, alone))
       assert deployed == alone_deployed
-      assert Enum.join(deployed) =~ "LAGRANGE_PRODUCT=axonn "
+      assert Enum.join(deployed) =~ "LAGRANGE_PRODUCT=shop "
     end
   end
 
@@ -183,10 +183,10 @@ defmodule LagrangeHost.HostInstanceTest do
     @describetag scenario: "deployment/FR-2213/S3"
 
     test "an unknown row and the production row are refused naming the instances", %{root: root} do
-      for name <- ["axonnqa", "axonn"] do
+      for name <- ["shopqa", "shop"] do
         error = assert_raise Mix.Error, fn -> deploy(root, ["--instance", name]) end
         assert error.message =~ "--instance #{name}"
-        assert error.message =~ "axonnstage"
+        assert error.message =~ "shopstage"
       end
     end
 
@@ -194,11 +194,11 @@ defmodule LagrangeHost.HostInstanceTest do
       root =
         product(
           Path.join(dir, "other"),
-          @production <> String.replace(@staging, "release: axonn", "release: reelsberry")
+          @production <> String.replace(@staging, "release: shop", "release: reelsberry")
         )
 
-      error = assert_raise Mix.Error, fn -> deploy(root, ["--instance", "axonnstage"]) end
-      assert error.message =~ "--instance axonnstage"
+      error = assert_raise Mix.Error, fn -> deploy(root, ["--instance", "shopstage"]) end
+      assert error.message =~ "--instance shopstage"
     end
   end
 
@@ -216,12 +216,12 @@ defmodule LagrangeHost.HostInstanceTest do
       )
 
       rows = [
-        %{"name" => "axonn", "index" => 0, "domains" => ["axonn.io"]},
+        %{"name" => "shop", "index" => 0, "domains" => ["shop.io"]},
         %{
-          "name" => "axonnstage",
+          "name" => "shopstage",
           "index" => 2,
-          "release" => "axonn",
-          "domains" => ["stage.axonn.io"],
+          "release" => "shop",
+          "domains" => ["stage.shop.io"],
           "extensions" => ["Shop.Routes"]
         },
         %{"name" => "other", "index" => 3, "domains" => ["other.example"]}
@@ -230,10 +230,10 @@ defmodule LagrangeHost.HostInstanceTest do
       assert :ok = LagrangeHost.Edge.check(rows, %{})
 
       assert :ok =
-               LagrangeHost.Edge.namespace("axonnstage", "axonn", [Shop.Routes], [roles], rows)
+               LagrangeHost.Edge.namespace("shopstage", "shop", [Shop.Routes], [roles], rows)
 
       assert {:error, message} =
-               LagrangeHost.Edge.namespace("other", "axonn", [Shop.Routes], [roles], rows)
+               LagrangeHost.Edge.namespace("other", "shop", [Shop.Routes], [roles], rows)
 
       assert message =~ "the release is other"
     end
@@ -282,8 +282,8 @@ defmodule LagrangeHost.HostInstanceTest do
         ) ++
           [
             {"PATH", bin <> ":" <> System.get_env("PATH")},
-            {"LAGRANGE_PRODUCT", "axonnstage"},
-            {"LAGRANGE_RELEASE", "axonn"},
+            {"LAGRANGE_PRODUCT", "shopstage"},
+            {"LAGRANGE_RELEASE", "shop"},
             {"LAGRANGE_PUSH_TAGS", "runtime"},
             {"LAGRANGE_HOST", "box"},
             {"LAGRANGE_PRODUCT_ROOT", repo},
@@ -301,9 +301,9 @@ defmodule LagrangeHost.HostInstanceTest do
       assert status == 0, out
 
       assert File.read!(argv) =~
-               "host.converge --host box --instance axonnstage -- --tags runtime"
+               "host.converge --host box --instance shopstage -- --tags runtime"
 
-      assert out =~ "host half axonnstage axonn"
+      assert out =~ "host half shopstage shop"
     end
   end
 end

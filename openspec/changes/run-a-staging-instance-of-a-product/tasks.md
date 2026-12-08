@@ -28,4 +28,4 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-a-staging-instance-of-a-product --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000}
+- [x] 5.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate run-a-staging-instance-of-a-product --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 5000}

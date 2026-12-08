@@ -27,17 +27,17 @@ defmodule Lagrange.Hosting.Routing.InstancePrefixTest do
     do: Lagrange.Product.Runtime.config(Product, :test)[:lagrange_hosting][CaddyClient][:instance]
 
   test "a release started with LAGRANGE_INSTANCE prefixes its routes with the instance" do
-    with_env([{"LAGRANGE_INSTANCE", "axonnstage"}])
-    assert instance_setting() == "axonnstage"
+    with_env([{"LAGRANGE_INSTANCE", "shopstage"}])
+    assert instance_setting() == "shopstage"
 
     with_config(:lagrange_hosting, [{CaddyClient, [instance: instance_setting()]}])
 
-    assert CaddyClient.prefix() == "axonnstage-"
-    assert CaddyClient.route_id("stage.axonn.io") == "axonnstage-route-stage-axonn-io"
+    assert CaddyClient.prefix() == "shopstage-"
+    assert CaddyClient.route_id("stage.shop.io") == "shopstage-route-stage-shop-io"
 
     assert Enum.all?(
-             CaddyClient.route_set([%{hostname: "stage.axonn.io", upstream: "127.0.0.1:4400"}]),
-             &String.starts_with?(&1["@id"], "axonnstage-")
+             CaddyClient.route_set([%{hostname: "stage.shop.io", upstream: "127.0.0.1:4400"}]),
+             &String.starts_with?(&1["@id"], "shopstage-")
            )
   end
 
@@ -46,6 +46,6 @@ defmodule Lagrange.Hosting.Routing.InstancePrefixTest do
     assert instance_setting() == nil
 
     assert CaddyClient.prefix() == Lagrange.Config.product_slug() <> "-"
-    assert CaddyClient.route_id("axonn.io") == Lagrange.Config.product_slug() <> "-route-axonn-io"
+    assert CaddyClient.route_id("shop.io") == Lagrange.Config.product_slug() <> "-route-shop-io"
   end
 end

@@ -21,7 +21,7 @@
       - lagrange_db_instance_name in lagrange_db_instance_databases.stdout_lines
     fail_msg: >-
       {{ lagrange_db_instance_env }} exists but the platform cluster holds no database {{ lagrange_db_instance_name }};
-      its databases are {{ lagrange_db_instance_databases.stdout_lines | join(', ') }} (sudo -u postgres psql -l).
+      its databases are {{ lagrange_db_instance_databases.stdout_lines | join(', ') }} (psql -l as postgres).
       Rename the instance's database to {{ lagrange_db_instance_name }} before converging, or this converge
       would start the instance on an empty one
     quiet: true

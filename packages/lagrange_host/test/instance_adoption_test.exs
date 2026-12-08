@@ -39,8 +39,8 @@ defmodule LagrangeHost.InstanceAdoptionTest do
 
     vars =
       JSON.encode!(%{
-        lagrange_product: "axonnstage",
-        lagrange_instance_release: "axonn",
+        lagrange_product: "shopstage",
+        lagrange_instance_release: "shop",
         lagrange_host_rows: [],
         lagrange_db_instance_env: env_file(dir),
         ansible_become: false
@@ -59,7 +59,7 @@ defmodule LagrangeHost.InstanceAdoptionTest do
     )
   end
 
-  defp env_file(dir), do: Path.join(dir, "axonnstage.env")
+  defp env_file(dir), do: Path.join(dir, "shopstage.env")
   defp psql_log(dir), do: Path.join(dir, "psql.log")
 
   defp psql_calls(dir),
@@ -71,10 +71,10 @@ defmodule LagrangeHost.InstanceAdoptionTest do
   } do
     File.write!(env_file(dir), "SECRET_KEY_BASE=kept\n")
 
-    {output, status} = converge(dir, ["axonn_prod", "axonn_staging"])
+    {output, status} = converge(dir, ["shop_prod", "shop_staging"])
 
     refute status == 0, output
-    assert output =~ "axonnstage_prod"
+    assert output =~ "shopstage_prod"
     assert output =~ "psql -l"
     refute psql_calls(dir) =~ "CREATE DATABASE"
     assert File.read!(env_file(dir)) == "SECRET_KEY_BASE=kept\n"
@@ -84,7 +84,7 @@ defmodule LagrangeHost.InstanceAdoptionTest do
   test "an adopted instance whose database carries its name converges", %{tmp_dir: dir} do
     File.write!(env_file(dir), "SECRET_KEY_BASE=kept\n")
 
-    {output, status} = converge(dir, ["axonn_prod", "axonnstage_prod"])
+    {output, status} = converge(dir, ["shop_prod", "shopstage_prod"])
 
     assert status == 0, output
     refute psql_calls(dir) =~ "DROP"
@@ -93,9 +93,9 @@ defmodule LagrangeHost.InstanceAdoptionTest do
 
   @tag scenario: "deployment/FR-2215/S3"
   test "a new instance with no env file and no database goes on to create it", %{tmp_dir: dir} do
-    {output, status} = converge(dir, ["axonn_prod"])
+    {output, status} = converge(dir, ["shop_prod"])
 
     assert status == 0, output
-    assert psql_calls(dir) =~ "CREATE DATABASE axonnstage_prod"
+    assert psql_calls(dir) =~ "CREATE DATABASE shopstage_prod"
   end
 end

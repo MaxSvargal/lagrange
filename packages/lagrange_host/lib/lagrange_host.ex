@@ -191,7 +191,7 @@ defmodule LagrangeHost do
 
   @doc "The name every per-instance account, path and unit carries: the instance's, else the release's."
   @spec name(config()) :: String.t()
-  def name(config), do: config.instance || config.release
+  def name(config), do: Map.get(config, :instance) || config.release
 
   @doc "The name of the host's live commit ref: the host's, with the instance's after a dot."
   @spec trunk_host(config(), String.t()) :: String.t()
