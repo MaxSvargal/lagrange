@@ -20,7 +20,6 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   alias Lagrange.Hosting.Beam.Placement
   alias Lagrange.Hosting.Beam.WorkspaceHome
   alias Lagrange.Hosting.Beam.WorkspaceHomes
-  alias Lagrange.Hosting.Beam.WorkspaceReclaim
   alias Lagrange.Hosting.SandboxRecord
   alias Lagrange.Storage.Backend.Gateway, as: Remote
   alias Lagrange.Storage.Backend.Local
@@ -39,15 +38,12 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
   failed, with the old home and the old copy kept.
 
   `:endpoint` maps a gateway and a key to the workspace's `t:endpoint/0` on
-  that gateway's disk; by default `endpoint/2`. `:reclaim` gives the source
-  root's files that a sandbox uid owns back to the gateway account before the
-  copy; by default `WorkspaceReclaim.reclaim/1`. A file still unreadable then
+  that gateway's disk; by default `endpoint/2`. A file the gateway account cannot read
   fails the move, naming it.
   """
   @spec move(String.t(), String.t(), keyword()) :: {:ok, WorkspaceHome.t()} | {:error, term()}
   def move(key, to_gateway_id, opts \\ []) do
     endpoint = Keyword.get(opts, :endpoint, &endpoint/2)
-    reclaim = Keyword.get(opts, :reclaim, &WorkspaceReclaim.reclaim/1)
 
     with {:ok, to} <- gateway(to_gateway_id),
          {:ok, home} <- home(key),
@@ -58,9 +54,7 @@ defmodule Lagrange.Hosting.Beam.WorkspaceMove do
          {:ok, moving} <- begin(home) do
       result =
         safely(fn ->
-          with :ok <- idle(key, source),
-               :ok <- reclaim.(elem(source, 2)),
-               do: copy(source, target)
+          with :ok <- idle(key, source), do: copy(source, target)
         end)
 
       finish(moving, to, source, result)

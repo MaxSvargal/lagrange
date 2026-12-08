@@ -29,7 +29,6 @@ env lib/lagrange/hosting/beam/eviction.ex 2
 env lib/lagrange/hosting/beam/links.ex 3
 env lib/lagrange/hosting/beam/placements.ex 1
 env lib/lagrange/hosting/beam/slice.ex 2
-env lib/lagrange/hosting/beam/workspace_reclaim.ex 1
 env lib/lagrange/hosting/boot_recovery.ex 1
 env lib/lagrange/hosting/credentials.ex 2
 env lib/lagrange/hosting/data_store.ex 1

@@ -18,3 +18,7 @@ lagrange_old_name_rows:
   - {old: lagrange_product_units, new: lagrange_product_units, until: "2026-12-31"}
   - {old: lagrange_wg_s3_port, new: lagrange_wg_s3_port, until: "2026-12-31"}
   - {old: lagrange_wg_s3_upstream, new: lagrange_wg_s3_upstream, until: "2026-12-31"}
+  - {old: lagrange_gateway_workspace_mounts, new: lagrange_gateway_workspace_mounts, until: "2026-12-31"}
+  - {old: lagrange_gateway_workspace_staging, new: lagrange_gateway_workspace_staging, until: "2026-12-31"}
+  - {old: lagrange_gateway_nfs_port, new: lagrange_gateway_nfs_port, until: "2026-12-31"}
+  - {old: lagrange_gateway_nfs_shared, new: lagrange_gateway_nfs_shared, until: "2026-12-31"}

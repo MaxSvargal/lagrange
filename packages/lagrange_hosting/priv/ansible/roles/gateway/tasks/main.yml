@@ -54,7 +54,6 @@
     name: xfsprogs
     state: present
     install_recommends: false
-  when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
 - name: The workspaces this gateway is home to, a loopback filesystem at the platform's tenants path, as the gateway account's
@@ -78,7 +77,6 @@
       quota: true
       quota_loss: a tenant filling it fills every tenant's room
       loss: a tenant filling it fills that filesystem
-  when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
 - name: What the tenants filesystem is and how it is mounted
@@ -86,7 +84,6 @@
   register: lagrange_tenants_mount
   changed_when: false
   check_mode: false
-  when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
 - name: Read-back, the tenants filesystem is XFS with project quotas
@@ -98,12 +95,11 @@
       {{ lagrange_gateway_workspace }} is mounted as {{ lagrange_tenants_mount.stdout }}, not XFS with prjquota
       -- no tenant's disk use is bounded; an older image must be removed before this converge makes it again
     quiet: true
-  when: not (lagrange_gateway_nfs_shared | bool) and not ansible_check_mode
+  when: not ansible_check_mode
   tags: [gateway_storage]
 
 - name: Each tenant directory with its own project quota
   ansible.builtin.import_tasks: tenant_quotas.yml
-  when: not (lagrange_gateway_nfs_shared | bool)
   tags: [gateway_storage]
 
 - name: The workspaces this gateway is home to, snapshotted into its own repository on its own timer
@@ -121,7 +117,7 @@
               hostvars[lagrange_gateway_platform_host].lagrange_wg_address | default('')]
              if lagrange_gateway_platform_host in hostvars else []))
          | select | list }}
-  when: lagrange_backup_gateway_repository | default('') | length > 0 and not (lagrange_gateway_nfs_shared | bool)
+  when: lagrange_backup_gateway_repository | default('') | length > 0
   tags: [gateway_backups]
 
 - name: Warn, this gateway names no repository of its own, so its workspaces are not backed up
@@ -129,8 +125,9 @@
     msg: >-
       WARNING: {{ inventory_hostname }} sets no lagrange_backup_gateway_repository; no snapshot unit is rendered and the
       workspaces it is home to have no backup. Tenant backups are never kept on the platform host.
-  when: lagrange_backup_gateway_repository | default('') | length == 0 and not (lagrange_gateway_nfs_shared | bool)
+  when: lagrange_backup_gateway_repository | default('') | length == 0
   tags: [gateway_backups]
+
 - name: Prebuilt sandbox dependency set
   ansible.builtin.import_tasks: prewarm.yml
   tags: [gateway_prewarm]
@@ -142,11 +139,6 @@
 - name: The platform reaches the launcher over the link
   ansible.builtin.import_tasks: link.yml
   tags: [gateway_link]
-
-- name: The platform's workspace, shared over the link
-  ansible.builtin.import_tasks: workspace.yml
-  when: lagrange_gateway_platform_host | length > 0 and lagrange_gateway_nfs_shared | bool
-  tags: [gateway_workspace]
 
 - name: The platform's sandbox pooler at its socket path, relayed over the link
   ansible.builtin.import_tasks: db_relay.yml
