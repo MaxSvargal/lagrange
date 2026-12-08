@@ -1,0 +1,37 @@
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2226/S1
+    test: test/backups_tenant_dumps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2226/S2
+    test: test/backups_tenant_dumps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2226/S3
+    test: test/backups_tenant_dumps_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2227/S1
+    test: test/backups_tenant_repo_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2227/S2
+    test: test/backups_tenant_repo_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2228/S1
+    test: test/backups_tenant_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2228/S2
+    test: test/backups_tenant_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2228/S3
+    test: test/pg_live_cluster_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2229/S1
+    test: test/tenant_backup_target_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2229/S2
+    test: test/tenant_backup_target_test.exs
+    app: lagrange_host
