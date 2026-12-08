@@ -62,6 +62,7 @@
   - Lane 2026-12-07: the Lagrange allowlist is empty (the `allowed:` key is gone from `.gatehouse.exs`; the rule scan flags only the exempt seam file `filesystem.ex`). The option stays in `LagrangeTestKit.SourceRules.WorkspaceIo` while Axonn's `.gatehouse.exs` may still use it.
   - Axonn side open: empty Axonn's `workspace_io` allowlist (Axonn group 3), then delete the `allowed:` option from the rule and run `mix precommit` in both.
   - Orchestrator decision 2026-12-03 (design D11): the seam's own files `backend/local.ex`, `filesystem.ex` and `repository.ex` stay permitted for good; this task deletes only the `allowed:` option.
+  - Lane 2026-12-08: the `allowed:` option is deleted from `LagrangeTestKit.SourceRules.WorkspaceIo`; the rule permits only the seam's files. Axonn's `.gatehouse.exs` still carries `allowed: %{}`, which the rule now ignores, so Axonn's gate needs no edit to pass; removing the dead key and running Axonn's `mix precommit` on the pin that holds this commit stays open there.
 
 ## 5. The move
 

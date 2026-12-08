@@ -8,10 +8,9 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
     `storage_path`, `RunWorkspace.path`) calls no `File.*`, `System.cmd/3` or
     `Port.open/2`, because at a remote home that path is not on this host.
 
-    `source_rules: [workspace_io: [lib:, allowed:]]` in `.gatehouse.exs` names
-    the globs scanned, else `source_rules: [lib:]`, and the callers not moved
-    yet with why; a permitted file that no longer matches is a finding. The
-    seam's own files are never findings.
+    `source_rules: [workspace_io: [lib:]]` in `.gatehouse.exs` names the globs
+    scanned, else `source_rules: [lib:]`. The seam's own files are never
+    findings, and no other file is permitted.
     """
     @moduledoc tier: :public
 
@@ -49,7 +48,7 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
           "workspace_io",
           List.wrap(Keyword.get(own, :lib, Keyword.get(config, :lib, "lib/**/*.ex"))),
           &io_lines/1,
-          allowed(Keyword.get(own, :allowed, %{})),
+          [],
           "touches a workspace path with File, System.cmd or Port.open; go through " <>
             "`Lagrange.Storage.Backend`, whose home may be a remote gateway (`sandbox/FR-1558`)",
           exact: Keyword.get(own, :exact, true),
@@ -57,9 +56,6 @@ if Code.ensure_loaded?(Gatehouse.SourceRules) do
         )
       ]
     end
-
-    defp allowed(allowed) when is_map(allowed), do: Map.keys(allowed)
-    defp allowed(allowed) when is_list(allowed), do: allowed
 
     @doc false
     def io_lines(source) do
