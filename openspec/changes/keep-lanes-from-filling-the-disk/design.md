@@ -66,6 +66,45 @@ of images, 5.2 GB of volumes (2.1 GB reclaimable) and 4.1 GB of build
 cache; Docker Desktop's VM disk lives on the same volume, which is how a
 full volume turned a container read-only.
 
+### Measurements, host 178 (aborted-fetch garbage)
+
+MEASURED 2026-12-08 by the orchestrator on 178: the seat-1 clone
+`/home/gate/lane-gate/resher` held 3650 `tmp_pack_*` files, 290 GB
+(`git count-objects -v`: garbage 3650, size-garbage 270.56 GiB), written
+2026-12-04 to 12-06; the disk went from 48% to 80% used. The
+orchestrator removed the files older than a day by hand.
+
+MEASURED 2026-12-08 10:45 by lane `lgtmppack-1208` on 178, read only:
+
+| What | Value |
+|---|---|
+| The mirror `/srv/git/resher.git` | 91 MB (`count-objects`: 63.9 MiB packed, 22.3 MiB loose) |
+| Mean size of one garbage file of the incident | 290 GB / 3650 = 79 MB, about a whole fetch of the mirror |
+| Seat clones holding garbage | the first only (`resher`), none of `resher-2` to `resher-24` |
+| Refs in the seat-1 clone | 2035 under `refs/heads`, 2040 under `refs/remotes` |
+| `lane-gate-resher-seat-moved` last written | 2026-12-06 20:54 |
+| Runs recorded under `lane-gate-resher-runs` | 393 on 12-04, 211 on 12-05, 18 on 12-06 |
+| Commits on the mirror's `main` | 332 on 12-04, 352 on 12-05, 53 on 12-06 |
+| `/home` at the measurement | 48% used, 446 GB free |
+
+Cause, read from the code against those figures. Every fetch the entry
+makes before a seat is taken (the seat report, the `--commit` wait, the
+bundle's base and probe) goes into the first clone, which is why only
+`resher` filled. Of those, one is stopped by design: the seat report's
+`timeout 5 git fetch -q origin` (`b2fd13e1a`, 2026-11-28), run at most
+once per five minutes. On 12-04 and 12-05 main moved several hundred
+times a day on a host at its load ceiling, so a fetch could take longer
+than 5 s; `timeout` killed `index-pack`, its `tmp_pack_*` stayed, and the
+next report started the same fetch from nothing. `git gc --auto` keeps
+such files for two weeks (`gc.pruneExpire`), so nothing removed them. Not
+verified: the account's journal for 12-05 and 12-06 is not readable by
+the lane's account (not in `adm` or `systemd-journal`), and the five-minute
+throttle bounds the report alone to 864 fetches over three days, so other
+fetches of the first clone stopped with their entry (a stale holder's
+SIGTERM, an orphan stop) likely add the rest. The fix does not depend on
+which killer: any fetch the helper runs cleans up after itself, and a
+fetch killed with the helper is swept by the next one or the daily prune.
+
 ## Decisions
 
 ### D1. A floor per kind of run, derived from the measured footprint
@@ -249,6 +288,35 @@ the prune after its `worktree remove`. The prompts name an existing task,
 so the `prompt_names` step of `mix precommit` holds the names. A test
 reads the shipped text (`testing/FR-1061`), because a sentence an
 orchestrator forgets is the incident again.
+
+### D10. Aborted-fetch garbage is swept daily and at each seat fetch, and alerted on
+
+- The daily `mix gatehouse.seat.prune` sweeps each registered checkout
+  (`testing/FR-2067`), with the same file names and age test as the
+  helper, then `git gc --auto`. The bound is 6 hours because the
+  longest fetch the helper allows is 600 s, so no live fetch is ever that
+  old. A bound that does not parse removes nothing: deletion fails
+  closed. The role registers each lane-gate seat clone, and the lane
+  prune runs only where linked worktrees exist, because a seat clone
+  2..N has no work tree and `mix` there fails.
+- `lagrange-seat-fetch` (`deployment/FR-2301`) is a shell helper beside
+  the entry, not Elixir, because the entry is a shell script and a seat
+  clone 2..N has no build to run Elixir from. The lock is `flock` on a
+  file in the git directory, so it is freed with its holder. Under the
+  lock no other fetch writes into the clone, so the files newer than the
+  fetch's start are its own and may go when it fails. The seat report
+  starts it detached with `--no-wait`: the report stays fast and the
+  fetch is never cut at 5 s.
+- The collector measures as root (`du -sxb`, `git -c safe.directory=*
+  count-objects -v`), because the steward account cannot read every seat;
+  the pass decides on the bounds (`coding-loop/FR-2241`). A seat it cannot
+  measure alerts.
+- Bounds live in the role's defaults, one setting each, passed to the
+  scripts and the pass. The Elixir and shell defaults equal them for a
+  run outside the role.
+- Not done: the loop's own checkouts fetch through `Lagrange.Loop.Git.run/3`
+  with no kill bound, so they are not a source; the daily sweep covers
+  them as registered checkouts.
 
 ## Reuse record
 

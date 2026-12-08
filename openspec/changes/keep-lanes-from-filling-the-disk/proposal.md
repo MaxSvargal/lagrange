@@ -49,6 +49,17 @@ just landed (`lagrange-reviewer/references/landing.md`, step 6).
   `--force`, then `git branch -d`. `--dry-run` lists first. The
   orchestrator skill runs it after each merge and `mix gatehouse.disk`
   before it starts a lane.
+- **No aborted-fetch garbage in a seat or loop checkout** (incident
+  2026-12-08, design "Measurements, host 178"). The daily seat prune
+  removes `tmp_pack_*`, `tmp_idx_*` and `tmp_obj_*` files older than 6
+  hours and runs `git gc --auto` in every registered checkout, the role
+  now registering every lane-gate seat clone (`testing/FR-2067`). Every
+  fetch of `lagrange-lane-gate` into a seat clone goes through
+  `lagrange-seat-fetch`: one fetch per clone under a lock, the same sweep
+  first, a 600 s bound in place of the seat report's 5 s one, and its own
+  leftovers removed when it fails (`deployment/FR-2301`). The health pass
+  alerts on a seat directory over 20 GB or with over 1 GB of garbage
+  (`coding-loop/FR-2241`).
 
 ## Non-Goals
 
@@ -79,6 +90,8 @@ just landed (`lagrange-reviewer/references/landing.md`, step 6).
   worktrees at the incident, 42 at the measurement; target 0 after each
   merge.
 - Gate runs that start below the floor: not counted today; target 0.
+- Aborted-fetch garbage in a seat clone: 270.56 GiB in 3650 files on
+  2026-12-08; target none older than 6 hours, and an alert past 1 GB.
 
 ## Capabilities
 
@@ -88,7 +101,9 @@ None.
 
 ### Modified Capabilities
 
-- `testing`: adds `testing/FR-1057` to `testing/FR-1061`.
+- `testing`: adds `testing/FR-1057` to `testing/FR-1061` and `testing/FR-2067`.
+- `deployment`: adds `deployment/FR-2301`.
+- `coding-loop`: adds `coding-loop/FR-2241`.
 
 ## Impact
 
