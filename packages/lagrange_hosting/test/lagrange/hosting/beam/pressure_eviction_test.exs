@@ -343,6 +343,38 @@ defmodule Lagrange.Hosting.Beam.PressureEvictionTest do
       assert home(third).gateway_id == local_gateway().id
     end
 
+    @tag scenario: "sandbox/FR-337/S1"
+    test "a new home on the platform gateway is a fallback, warned with its reason", ctx do
+      remote_log =
+        capture_log([level: :warning], fn ->
+          for _ <- 1..2, do: running(ctx, :free, idle_minutes: 1, via: @client)
+        end)
+
+      refute remote_log =~ "homes a workspace on the platform"
+
+      fallback_log =
+        capture_log([level: :warning], fn ->
+          start = running(ctx, :free, idle_minutes: 1, via: @client)
+          assert home(start).gateway_id == local_gateway().id
+          send(self(), {:workspace, start.owner_ref, start.environment_ref})
+        end)
+
+      assert_received {:workspace, owner, environment}
+      assert fallback_log =~ "[warning]"
+      assert fallback_log =~ "homes a workspace on the platform"
+      assert fallback_log =~ "#{owner}/workspaces/#{environment}"
+      assert fallback_log =~ "no remote gateway has room"
+
+      with_config(:lagrange_hosting, [{Links, routing: false}])
+
+      routing_log =
+        capture_log([level: :warning], fn ->
+          running(ctx, :free, idle_minutes: 1, via: @client)
+        end)
+
+      assert routing_log =~ "no gateway link routes"
+    end
+
     @tag scenario: "sandbox/FR-337/S2"
     test "with no room anywhere, evicts on the remote gateway and starts there", ctx do
       remote_idle = running(ctx, :free, idle_minutes: 30, via: @client)

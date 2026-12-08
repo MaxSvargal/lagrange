@@ -598,11 +598,28 @@ defmodule Lagrange.Hosting.Beam.Placements do
 
       {claim, scopes} ->
         case reserve_or_evict(sandbox.id, reservation_mb(sandbox), scopes, gate, claim) do
-          {:ok, _gateway} -> {:ok, sandbox}
-          {:error, reason} -> {:error, reason}
+          {:ok, gateway} ->
+            warn_local_home(gateway, claim, scopes)
+            {:ok, sandbox}
+
+          {:error, reason} ->
+            {:error, reason}
         end
     end
   end
+
+  # A workspace's home belongs on a remote gateway; the platform's own is the
+  # emergency fallback.
+  defp warn_local_home(%Gateway{launch_target: nil}, claim, scopes) when is_binary(claim) do
+    reason =
+      if :remote in scopes,
+        do: "no remote gateway has room for it",
+        else: "no gateway link routes, so only the platform gateway is tried"
+
+    Logger.warning("hosting: homes a workspace on the platform gateway, #{claim}: #{reason}")
+  end
+
+  defp warn_local_home(_gateway, _claim, _scopes), do: :ok
 
   # The scopes a start of `mechanism` reserves in, in order (`sandbox/FR-337`).
   defp scopes(mechanism) do
