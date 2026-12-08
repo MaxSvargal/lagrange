@@ -296,7 +296,7 @@ defmodule Lagrange.Hosting.StoreSnapshots do
       )
       |> Ash.read!()
 
-    results = Enum.map(beyond ++ stale, &reap_one/1)
+    results = Enum.map(beyond ++ stale, &reap_snapshot/1)
 
     {:ok,
      %{
@@ -305,8 +305,9 @@ defmodule Lagrange.Hosting.StoreSnapshots do
      }}
   end
 
-  # The file first, then the row: a `reaped` row names a file that is gone.
-  defp reap_one(row) do
+  @doc "Deletes one snapshot's file, then marks its row `:reaped`."
+  @spec reap_snapshot(Ash.Resource.record()) :: :ok | {:error, term()}
+  def reap_snapshot(row) do
     path = StoreSnapshot.file(row)
 
     with :ok <- remove(path),
