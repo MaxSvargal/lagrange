@@ -1,6 +1,6 @@
 schema: lagrange-minimal
 created: 2026-12-09
-status: draft
+status: approved
 metric: runner_lines lower
 level: structure
 skip_specs: true
