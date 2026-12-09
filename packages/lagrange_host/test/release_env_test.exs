@@ -128,7 +128,7 @@ defmodule LagrangeHost.ReleaseEnvTest do
     assert length(values(lines, "DATABASE_URL")) == 1
   end
 
-  @tag scenario: "deployment/FR-2234/S2"
+  @tag scenario: "deployment/FR-2238/S2"
   test "an instance's kernel lines name its own slots' ports", %{tmp_dir: dir} do
     slots = %{"a" => %{"port_base" => 4600}, "b" => %{"port_base" => 4700}}
 

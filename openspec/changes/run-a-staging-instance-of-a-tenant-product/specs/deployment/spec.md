@@ -24,16 +24,16 @@ A tenant product, one whose inventory names its host with `lagrange_host` or `la
 - **WHEN** the converge of S1 reads it on the host
 - **THEN** it goes on, and a ledger with no `shopstage` row, or with a `shopstage` row of another release or of none, stops it naming `shopstage` and release `shop` before any change
 
-### Requirement: `deployment/FR-2234` - an instance serves on its own row's ports
+### Requirement: `deployment/FR-2238` - an instance serves on its own row's ports
 
 An instance SHALL take its slot table and its epmd port from its own allocated row, read from the host's ledger for a tenant's instance and from the host's allocation for a host repo's instance, and SHALL never fall back to the default table that the product's production uses. The release env's `PORT`, `ADMIN_PORT` and `LAGRANGE_PLATFORM_UPSTREAM` SHALL name the ports of the slot table the converge serves on.
 
-#### Scenario: an instance serves on its own row's ports {#deployment/FR-2234/S1}
+#### Scenario: an instance serves on its own row's ports {#deployment/FR-2238/S1}
 - **GIVEN** rows `demo` (index 0), `shop` (index 1) and `shopstage` (index 3, `release: shop`)
 - **WHEN** the platform defaults resolve for `shopstage` as a tenant's instance from the ledger, and as a host repo's instance from the allocation
 - **THEN** both give slots at 4600 and 4700 and epmd port 4375, and `demo` keeps 4000, 4100 and 4369
 
-#### Scenario: the release env names the instance's ports {#deployment/FR-2234/S2}
+#### Scenario: the release env names the instance's ports {#deployment/FR-2238/S2}
 - **GIVEN** a converge serving on a slot table at 4600 and 4700
 - **WHEN** the release env renders
 - **THEN** `PORT` is 4600, `ADMIN_PORT` is 4605 and `LAGRANGE_PLATFORM_UPSTREAM` is `127.0.0.1:4600 127.0.0.1:4700`

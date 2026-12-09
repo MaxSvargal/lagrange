@@ -1,5 +1,5 @@
 defmodule LagrangeHost.TenantInstanceLedgerTest do
-  @moduledoc "`deployment/FR-2233/S4`, `deployment/FR-2234`: an instance converges only on its host's row and serves on that row's ports."
+  @moduledoc "`deployment/FR-2233/S4`, `deployment/FR-2238`: an instance converges only on its host's row and serves on that row's ports."
   use ExUnit.Case, async: true
 
   @moduletag :local_play
@@ -138,8 +138,8 @@ defmodule LagrangeHost.TenantInstanceLedgerTest do
     end
   end
 
-  describe "deployment/FR-2234/S1: an instance serves on its own row's ports" do
-    @describetag scenario: "deployment/FR-2234/S1"
+  describe "deployment/FR-2238/S1: an instance serves on its own row's ports" do
+    @describetag scenario: "deployment/FR-2238/S1"
 
     test "a tenant's instance takes its ledger row's ports", %{tmp_dir: root} do
       held = %{"lagrange_host_ledger_held" => ledger()}

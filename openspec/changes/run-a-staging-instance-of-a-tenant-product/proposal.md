@@ -7,7 +7,7 @@ Reading that path also showed that a host repo's instance (`axonnstage`) took th
 ## What Changes
 
 - **A tenant runs an instance on its host's row (`deployment/FR-2233`).** A tenant lists its instance names in `lagrange_instances`; `--instance NAME` accepts a name from that list. The converge names NAME as the only product of the run and passes the release, and the tenant play takes NAME's slots, ports, routes and domains from NAME's row in the host ledger, as it does for production. A ledger without NAME's row, or with a row of another release, stops the converge before any change.
-- **An instance serves on its own row's ports (`deployment/FR-2234`).** The platform defaults take an instance's slot table and epmd port from its allocated row; the release env's `PORT`, `ADMIN_PORT` and `LAGRANGE_PLATFORM_UPSTREAM` follow the slot table the converge serves on.
+- **An instance serves on its own row's ports (`deployment/FR-2238`).** The platform defaults take an instance's slot table and epmd port from its allocated row; the release env's `PORT`, `ADMIN_PORT` and `LAGRANGE_PLATFORM_UPSTREAM` follow the slot table the converge serves on.
 
 ## Non-Goals
 
@@ -23,7 +23,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: adds `deployment/FR-2233` and `deployment/FR-2234`.
+- `deployment`: adds `deployment/FR-2233` and `deployment/FR-2238`.
 
 ## Impact
 

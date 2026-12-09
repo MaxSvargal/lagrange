@@ -9,10 +9,10 @@
 
 ## 2. Ports of the instance's row
 
-- [x] 2.1 Write `deployment/FR-2234/S1` first in `packages/lagrange_host/test/tenant_instance_ledger_test.exs`, resolving the `host_context` and `platform` defaults through a local play; red while a host repo's instance gets 4000, 4100 and 4369. Then add `lagrange_instance_row` and `lagrange_instance_release` and take the slot table and epmd port from the row, by design D4. Verify S1 and S4. Oracle: `demo` keeps the default ports. Fault-injection plan: drop the `lagrange_instance_row` branch; the host repo case fails. {tokens: 15000}
+- [x] 2.1 Write `deployment/FR-2238/S1` first in `packages/lagrange_host/test/tenant_instance_ledger_test.exs`, resolving the `host_context` and `platform` defaults through a local play; red while a host repo's instance gets 4000, 4100 and 4369. Then add `lagrange_instance_row` and `lagrange_instance_release` and take the slot table and epmd port from the row, by design D4. Verify S1 and S4. Oracle: `demo` keeps the default ports. Fault-injection plan: drop the `lagrange_instance_row` branch; the host repo case fails. {tokens: 15000}
   Fault-injection: packages/lagrange_host/priv/ansible/roles/platform/defaults/main.yml -- `lagrange_slot_table` and `lagrange_epmd_port` looked the instance up in `lagrange_host_products`
   Caught-by: packages/lagrange_host/test/tenant_instance_ledger_test.exs -- "a host repo's instance takes its allocated row's ports, and production keeps its own"
-- [x] 2.2 Write `deployment/FR-2234/S2` first in `packages/lagrange_host/test/release_env_test.exs`; red while `kernel.env.j2` reads the default table. Then read `lagrange_slot_table` with the default as fallback, by design D4. Verify S2. Oracle: `PORT`, `ADMIN_PORT` and the upstream. Fault-injection plan: restore the default table in the template; S2 fails on 4000. {tokens: 10000}
+- [x] 2.2 Write `deployment/FR-2238/S2` first in `packages/lagrange_host/test/release_env_test.exs`; red while `kernel.env.j2` reads the default table. Then read `lagrange_slot_table` with the default as fallback, by design D4. Verify S2. Oracle: `PORT`, `ADMIN_PORT` and the upstream. Fault-injection plan: restore the default table in the template; S2 fails on 4000. {tokens: 10000}
   Fault-injection: packages/lagrange_host/priv/ansible/release_env/kernel.env.j2 -- `PORT`, `ADMIN_PORT` and `LAGRANGE_PLATFORM_UPSTREAM` read `lagrange_default_slot_table`
   Caught-by: packages/lagrange_host/test/release_env_test.exs -- "an instance's kernel lines name its own slots' ports"
 

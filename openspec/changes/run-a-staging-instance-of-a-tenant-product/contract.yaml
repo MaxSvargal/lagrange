@@ -19,9 +19,9 @@ scenarios:
   - id: deployment/FR-2233/S4
     test: test/tenant_instance_ledger_test.exs
     app: lagrange_host
-  - id: deployment/FR-2234/S1
+  - id: deployment/FR-2238/S1
     test: test/tenant_instance_ledger_test.exs
     app: lagrange_host
-  - id: deployment/FR-2234/S2
+  - id: deployment/FR-2238/S2
     test: test/release_env_test.exs
     app: lagrange_host
