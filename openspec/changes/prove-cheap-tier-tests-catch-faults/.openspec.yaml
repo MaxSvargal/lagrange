@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: surviving_mutants_per_cheap_task lower
+level: process
+depends_on: [route-each-task-by-its-tier]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

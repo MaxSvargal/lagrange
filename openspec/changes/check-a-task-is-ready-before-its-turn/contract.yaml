@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9148/S1
+    test: test/gatehouse/open_spec/scr_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9148/S2
+    test: test/gatehouse/open_spec/scr_ready_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9148/S3
+    test: test/gatehouse/open_spec/scr_ready_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2173/S1
+    test: test/lagrange/loop/tasks_scr_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2174/S1
+    test: test/lagrange/loop/verify_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2174/S2
+    test: test/lagrange/loop/verify_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2175/S1
+    test: test/lagrange/loop/triage_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2175/S2
+    test: test/lagrange/loop/triage_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2175/S3
+    test: test/lagrange/loop/triage_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2176/S1
+    test: test/gatehouse/open_spec/change_claim_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2176/S2
+    test: test/gatehouse/open_spec/change_claim_test.exs
+    app: gatehouse_openspec
