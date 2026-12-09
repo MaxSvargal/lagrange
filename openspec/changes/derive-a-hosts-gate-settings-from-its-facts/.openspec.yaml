@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-27
-status: draft
+status: approved
 level: process
 depends_on: [count-a-hosts-effective-cores-in-its-load-rules, size-the-run-slices-by-the-hosts-role]
 blast_radius: contained

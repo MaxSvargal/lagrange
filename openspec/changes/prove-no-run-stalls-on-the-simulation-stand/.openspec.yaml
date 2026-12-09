@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: stand_scenarios_ending_in_a_stall lower
 level: process
 depends_on: []

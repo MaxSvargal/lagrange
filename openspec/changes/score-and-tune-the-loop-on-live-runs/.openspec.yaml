@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: dollars_per_landed_task lower
 level: process
 depends_on: [prove-no-run-stalls-on-the-simulation-stand, price-each-call-by-its-model]

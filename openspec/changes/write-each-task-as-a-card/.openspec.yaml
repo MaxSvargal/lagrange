@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 level: process
 depends_on: [run-a-task-after-the-tasks-it-builds-on]
 blast_radius: contained

@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-29
-status: draft
+status: approved
 level: process
 depends_on: [spread-turns-over-one-loops-accounts, resume-a-session-the-usage-limit-stopped]
 blast_radius: coupled
