@@ -91,7 +91,7 @@ Metric `model_figure_copies`:
 
 ### Second and third step
 
-Next: `FR-2166` prices calls from the table, and `FR-2168` holds by the table's families. At 10x models, rows stay hand-written: a provider feed would be its own change with a review step.
+Next: `FR-2166` prices calls from the table, and `FR-2168` holds by the table's families. Then the CLI driving and stream parsing that the loop and model access each keep: `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex` (529 lines) and `packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex` (309) against `packages/lagrange_model_access/lib/lagrange/model_access/cli/args.ex` (357), `packages/lagrange_model_access/lib/lagrange/model_access/cli/stream.ex` (727) and `packages/lagrange_model_access/lib/lagrange/model_access/cli/events.ex` (813). Both build `claude -p` arguments and read the same stream-json events (usage, rate-limit rejections, result). A shared library-layer module for argument building and event parsing, beside this table, would remove the second copy. It is a change of its own, not a task here: about 2700 lines with different callers (tenant runs with grants and egress, loop turns with walls), so it is not small. At 10x models, rows stay hand-written: a provider feed would be its own change with a review step.
 
 ### Grounding
 

@@ -35,6 +35,7 @@ Products run mutation as a finish step for `critical` changes only (RESHER `.gat
 ### Related changes
 
 - `declare-each-turn-kind-once`: depended on. Mutation repair lands as a turn kind.
+- `declare-the-lane-finish-steps`: depended on. The scoped mutation lands as its `:scoped_mutation` finish step, with no runner code.
 - `route-each-task-by-its-tier`: depends. It records each task's last tier.
 - `check-a-task-is-ready-before-its-turn`: independent. Its verify turn's fault results pass through the same assertion check.
 

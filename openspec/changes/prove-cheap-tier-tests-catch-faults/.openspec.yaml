@@ -3,7 +3,7 @@ created: 2026-12-09
 status: approved
 metric: surviving_mutants_per_cheap_task lower
 level: process
-depends_on: [route-each-task-by-its-tier, declare-each-turn-kind-once]
+depends_on: [route-each-task-by-its-tier, declare-each-turn-kind-once, declare-the-lane-finish-steps]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

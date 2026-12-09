@@ -9,10 +9,10 @@
 
 ## 2. Scoped mutation (`coding-loop/FR-2177`)
 
-- [ ] 2.1 {tier: deep} {tokens: 50000} Write `coding-loop/FR-2177/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/scoped_mutation_test.exs` with a stubbed agent and a stubbed mutate command; then make `--file` repeatable in `packages/gatehouse/lib/gatehouse/mutation/cli.ex` if it is not, add the repair prompt to `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, the `scoped_mutation:` setting to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` compute the cheap-tier scope (changed `lib` files plus `Fault-injection:` files of ticked cheap-tier and verify tasks) before hand-back, run the mutation under the heavy-run slot, run one test-only repair turn on `standard`, run again, record survivors through `Gatehouse.OpenSpec.MutationRecorder`, and hand back on failure.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `deep` tasks' files included in the scope.
+- [ ] 2.1 {tier: deep} {tokens: 50000} Write `coding-loop/FR-2177/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/scoped_mutation_test.exs` with a stubbed agent and a stubbed mutate command; then make `--file` repeatable in `packages/gatehouse/lib/gatehouse/mutation/cli.ex` if it is not, add the repair prompt to `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, the `scoped_mutation:` setting to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and in the `:scoped_mutation` finish step of `coding-loop/FR-2185`, `packages/lagrange_loop/lib/lagrange/loop/finish/scoped_mutation.ex`, compute the cheap-tier scope (changed `lib` files plus `Fault-injection:` files of ticked cheap-tier and verify tasks) before hand-back, run the mutation under the heavy-run slot, run one test-only repair turn on `standard`, run again, record survivors through `Gatehouse.OpenSpec.MutationRecorder`, and hand back on failure.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/finish/scoped_mutation.ex -- `deep` tasks' files included in the scope.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/scoped_mutation_test.exs -- `coding-loop/FR-2177/S2` (a run for the `deep` lane).
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- a repair edit to `lib` kept.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/finish/scoped_mutation.ex -- a repair edit to `lib` kept.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/scoped_mutation_test.exs -- `coding-loop/FR-2177/S1` (`lib/a.ex` changed).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/scoped_mutation_test.exs` green.
 

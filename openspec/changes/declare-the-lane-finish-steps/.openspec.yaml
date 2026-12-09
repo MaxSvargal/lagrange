@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: finish_steps_in_runner lower
+level: process
+depends_on: [declare-each-turn-kind-once, check-access-in-every-review-and-task-record]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent
