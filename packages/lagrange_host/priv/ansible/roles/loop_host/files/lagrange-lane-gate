@@ -269,7 +269,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|admission GATE, or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|seat-health|admission GATE, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 # An account with no seats of REPO that may act as their owner runs the gate as that owner (deployment/FR-1937).
@@ -304,7 +304,7 @@ fi
 detach="" load_wait="" named="" class="" urgent="" fallback_claim=""
 hotfix="${LANE_GATE_HOTFIX:-}"
 case "$gate" in
-  heavy | attach | status | cancel | killed | admission) ;;
+  heavy | attach | status | cancel | killed | seat-health | admission) ;;
   *)
     while [ $# -ge 2 ]; do
       case "${!#}" in
@@ -346,7 +346,7 @@ if [ -n "$named" ]; then
 fi
 case "$gate" in
   heavy) ;;
-  seats | killed) [ $# -eq 1 ] || die "$usage" ;;
+  seats | killed | seat-health) [ $# -eq 1 ] || die "$usage" ;;
   admission)
     [ $# -eq 2 ] || die "$usage"
     case "$2" in precommit | prepush | step:* | precommit-step:*) ;; *) die "$2 is not a gate the admission decides" ;; esac
@@ -414,6 +414,40 @@ if [ "$gate" = killed ]; then
   journalctl --user -q --no-pager -o short-unix --since "-${LANE_GATE_KILLED_S:-3600}s" 2> /dev/null |
     awk '/: Main process exited, code=killed, status=9\/KILL$/ { n[int($1)]++ }
       END { for (s in n) print "killed", s, n[s] }' | sort -k2,2n
+  exit 0
+fi
+
+# REPO's seat log (deployment/FR-2028): one tab-separated row per ended run, "TIME SEAT GATE TREE EXIT STEPS MARK", TIME
+# in UTC, STEPS the failed steps joined by commas, MARK `suspect` on a diverged red and `healed` on its heal.
+seat_log="$LANE_GATE_LOGS/lane-gate-$repo-seats.log"
+# shellcheck disable=SC2016
+epoch_awk='function epoch(s,  y, m, d) {
+  y = substr(s, 1, 4) + 0; m = substr(s, 6, 2) + 0; d = substr(s, 9, 2) + 0
+  if (m <= 2) { y--; m += 12 }
+  d += 365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) - 719469
+  return d * 86400 + substr(s, 12, 2) * 3600 + substr(s, 15, 2) * 60 + substr(s, 18, 2)
+}'
+
+# `seat-health` (deployment/FR-1934), read only: per seat, its divergence events of the last 7 days and the minutes
+# from each event's first suspect row to its heal row.
+if [ "$gate" = seat-health ]; then
+  from="$seat_log"
+  [ -r "$from" ] || from=/dev/null
+  for n in $(seq 1 "${LANE_GATE_SEATS:-2}"); do
+    awk -F '\t' -v n="$n" -v r="$repo" -v now="$(date +%s)" "$epoch_awk"'
+      $2 != n { next }
+      $7 == "suspect" && first == "" { first = epoch($1) }
+      $7 == "healed" {
+        t = epoch($1)
+        if (now - t <= 7 * 86400) { k++; mins = mins (k > 1 ? ", " : "") int((t - (first == "" ? t : first)) / 60) }
+        first = ""
+      }
+      END {
+        printf "lane-gate: seat %s of %s: %d divergence event%s in the last 7 days", n, r, k, (k == 1 ? "" : "s")
+        if (k) printf "; minutes from the first suspect red to the heal: %s", mins
+        printf "\n"
+      }' "$from"
+  done
   exit 0
 fi
 
@@ -1576,8 +1610,45 @@ if [ "$gate" = seats ]; then
   exit 0
 fi
 
+# A red run's failed steps as "A,B" (deployment/FR-2028): its gate's "N failed, M skipped: STEPS" line, else the step a
+# step gate names.
+failed_steps() {
+  local s
+  s="$(sed -nE 's/^.*: [0-9]+ failed, [0-9]+ skipped: (.*)$/\1/p' "$lock/run.log" | tail -n 1 | sed 's/, */,/g' | tr -d '\t\r')"
+  [ -n "$s" ] || case "$gate" in step:* | precommit-step:*) s="${gate#*step:}" ;; esac
+  printf '%s' "$s"
+}
+
+# Appends this run's seat log row; the file drops its rows older than 30 days once its first row is that old.
+seat_row() {
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$seat" "$gate" "$tree" "$1" "$2" "$3" >> "$seat_log"
+  awk -F '\t' -v now="$(date +%s)" "$epoch_awk"' { exit !(now - epoch($1) > 30 * 86400) }' "$seat_log" || return 0
+  mkdir "$seat_log.prune" 2>/dev/null || return 0
+  awk -F '\t' -v now="$(date +%s)" "$epoch_awk"' now - epoch($1) <= 30 * 86400' "$seat_log" > "$seat_log.prune/rows" &&
+    mv -f "$seat_log.prune/rows" "$seat_log"
+  rm -rf "$seat_log.prune"
+}
+
+# The step a red run's seat is suspect on, empty when it is not (deployment/FR-2028, design D2): a failed step that a
+# row of the same tree and gate on another seat passed, else the dependency error pattern in its run log.
+suspect_on() {
+  local s
+  for s in $(printf '%s' "$1" | tr , ' '); do
+    if awk -F '\t' -v t="$tree" -v n="$seat" -v g="$gate" -v s="$s" '
+      $4 == t && $2 != n && $3 == g && $7 == "" && ($5 == 0 || ($6 != "" && index("," $6 ",", "," s ",") == 0)) {
+        found = 1; exit
+      }
+      END { exit !found }' "$seat_log" 2> /dev/null; then
+      printf '%s' "$s"
+      return 0
+    fi
+  done
+  grep -Eq "${LANE_GATE_SUSPECT_RE:-required :[a-z_]+ option not found}" "$lock/run.log" || return 0
+  if [ -n "$1" ]; then printf '%s' "${1%%,*}"; else printf 'a dependency option'; fi
+}
+
 seat="" lock="" clone="" restore="" unit="" child="" copier="" watchdog="" owned="" endline="" joined="" probed="" wall=0 deadline=0
-queued_until=0 reason="" stopped="" heavy=""
+queued_until=0 reason="" stopped="" heavy="" steps="" suspect_step=""
 incoming="$LANE_GATE_LOGS/lane-gate-$repo-incoming-$$.bundle"
 [ -z "$detached" ] || incoming="$rd/bundle"
 cleanup() {
@@ -1622,6 +1693,13 @@ cleanup() {
       awk -v g="$gate" -v u="$(head -n 1 "$lock/exit.cpu")" -v w="$(($(date +%s) - started_at))" \
         'BEGIN { if (w > 0) printf "%s %.1f %d\n", g, u / 1000000, w }' >> "$cost_dir/runs"
     fi
+    if [ -n "${tree:-}" ]; then
+      [ "$code" = 0 ] || steps="$(failed_steps)"
+      if [ "$code" != 0 ] && [ -z "$stopped" ] && [ -z "${LANE_GATE_RERUN_OF:-}" ]; then
+        case "$code:$gate" in 2:* | 75:* | 77:* | 124:* | 129:* | 130:* | 143:* | *:mix:*) ;; *) suspect_step="$(suspect_on "$steps")" ;; esac
+      fi
+      seat_row "$code" "$steps" "${suspect_step:+suspect}"
+    fi
     printf '%s\n' "$code" > "$lock/exit"
     stop_copier
     wait_attachers
@@ -1634,7 +1712,8 @@ cleanup() {
   fi
   stop_copier
   [ -z "$joined" ] || rm -f "$joined/clients/$$"
-  rm -f "$gone_mark" "$incoming"
+  rm -f "$gone_mark"
+  [ -n "$suspect_step" ] || rm -f "$incoming"
   [ -z "${mine:-}" ] || rm -f "$mine"
   rm -f "${admitted:-}" "${waiting:-}"
   [ -z "${main_prove:-}" ] || [ "$(awk '{ print $1; exit }' "$prove_mark" 2>/dev/null)" != "$$" ] || rm -f "$prove_mark"
@@ -1647,7 +1726,35 @@ cleanup() {
     clean_clone 2>/dev/null || true
   fi
   [ -z "$clone" ] || git -C "$clone" update-ref -d refs/lane-gate/head 2>/dev/null || true
+  # A suspect seat stays held while its test builds go, then the bundle reruns once on another seat (deployment/FR-1933).
+  if [ -n "$suspect_step" ]; then
+    printf 'diverged on %s\n' "$suspect_step" > "$lock/quarantined"
+    rm -rf "$clone/_build/test" "$clone"/packages/*/_build/test
+    seat_row "$code" "$steps" healed
+  fi
   [ -z "$lock" ] || rm -rf "$lock"
+  if [ -n "$suspect_step" ]; then
+    rerun_seat="$LANE_GATE_LOGS/lane-gate-$repo-rerun-$$"
+    : > "$rerun_seat"
+    if [ -n "$detached" ]; then
+      cp "$rd/run.log" "$rd/run.log.new" 2>/dev/null && mv -f "$rd/run.log.new" "$rd/run.log"
+      exec >> "$rd/run.log" 2>&1
+    fi
+    (
+      trap - USR1 USR2 ALRM
+      exec env -u LANE_GATE_RUN LANE_GATE_RERUN_OF="$seat" LANE_GATE_DIVERGED="$seat $suspect_step" \
+        LANE_GATE_RERUN_SEAT="$rerun_seat" LAGRANGE_LANE_GATE_CONF="$conf" LANE_GATE_HOTFIX="$hotfix" \
+        "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$repo" "$gate" --class="$class" ${urgent:+--urgent} \
+        ${grant:+--grant="$grant"} ${load_wait:+--wait} < "$incoming"
+    )
+    i=$?
+    if [ -s "$rerun_seat" ]; then
+      code="$i"
+    else
+      printf 'lane-gate: seat %s of %s diverged on %s; quarantined; no seat for a rerun\n' "$seat" "$repo" "$suspect_step"
+    fi
+    rm -f "$rerun_seat" "$incoming"
+  fi
   [ -z "$detached" ] || printf '%s\n' "$code" > "$rd/exit"
   exit "$code"
 }
@@ -1832,6 +1939,7 @@ take_ready_seat() {
 }
 
 take_seat() {
+  [ "$1" != "${LANE_GATE_RERUN_OF:-}" ] || return 1
   mkdir "$(seat_lock "$1")" 2>/dev/null || return 1
   seat="$1" lock="$(seat_lock "$1")"
   echo "$$" > "$lock/pid"
@@ -2045,6 +2153,7 @@ fi
 [ -z "$detached" ] || ln -f "$lock/run.log" "$rd/run.log"
 printf '%s\n' "$key" > "$lock/key"
 owned=1
+[ -z "${LANE_GATE_RERUN_SEAT:-}" ] || printf '%s\n' "$seat" > "$LANE_GATE_RERUN_SEAT"
 if [ -z "$queue_wait" ]; then
   cost_fits "$gate" || true
   admit
@@ -2215,6 +2324,11 @@ case "$gate" in
     run="$run; exec $(printf '%q' "$mix_seat") \"\$LANE_GATE_MIX/spec\" \"\$LANE_GATE_MIX/out\""
     ;;
 esac
+# A rerun names both seats in its run log (deployment/FR-1933).
+if [ -n "${LANE_GATE_DIVERGED:-}" ]; then
+  diverged="lane-gate: seat ${LANE_GATE_DIVERGED%% *} of $repo diverged on ${LANE_GATE_DIVERGED#* }; healed; rerun on seat $seat"
+  run="printf '%s\\n' '$(printf %s "$diverged" | tr -d "'")'; $run"
+fi
 
 # The unit writes the seat's run log, never the client's descriptor, and its exit to the lock; the copier sends the
 # log to the client and the watchdog watches it. In the background, so a hangup, a gone client or a stop reaches the
