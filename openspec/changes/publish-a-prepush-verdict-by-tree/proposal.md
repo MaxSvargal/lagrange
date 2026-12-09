@@ -9,8 +9,10 @@ missing for that route, and they are generic, so they belong here
 (Principle XIII):
 
 - A seat's prepush verdict lives in that checkout's `_build/prepush.passed`
-  and nowhere a pushing clone can read it.
-- `Gatehouse.Tests.Store` is per checkout or per seat group; a workstation
+  and nowhere a pushing clone can read it
+  (`packages/gatehouse/lib/gatehouse/gates.ex:1137`).
+- `Gatehouse.Tests.Store` is per checkout or per seat group
+  (`packages/gatehouse/lib/gatehouse/tests/store.ex:1`); a workstation
   reruns from cold a file a seat already passed under the same closure key.
 - A test file that fails on trees whose diffs never reach it fails its lane
   every time, and nothing remembers that the earlier red was unrelated too.
