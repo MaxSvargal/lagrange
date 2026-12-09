@@ -6,7 +6,8 @@
 # entry runs a mix gate in a seat and sends its result on stdout; testing/FR-1609/S3 the verdict a hook gate
 # recorded on the seat reaches the record of the checkout; testing/FR-1833/S3 the seat run's ignored record of
 # reds comes back; coding-loop/FR-1919 a fallback here waits for CPU under the ceiling, a free slot and disk over the
-# floor, and a second check host takes it with --fallback unless its CPU is at its ceiling
+# floor, and a second check host takes it with --fallback unless its CPU is at its ceiling; deployment/FR-2040/S1 a run
+# asks the class its caller names; deployment/FR-2041/S1 the installs run here
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -265,8 +266,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert git(dir, ["-C", work, "for-each-ref", "refs/lagrange-mix"]) == ""
   end
 
-  # guards: deployment/FR-1677 a run asks the seat class LAGRANGE_MIX_CLASS names, lane by default, so a
+  # guards: deployment/FR-2040 a run asks the seat class LAGRANGE_MIX_CLASS names, lane by default, so a
   # person's step or a main repair does not queue behind lane runs.
+  @tag scenario: "deployment/FR-2040/S1"
   test "a run asks the lane gate for the class LAGRANGE_MIX_CLASS names, lane by default", %{
     tmp_dir: dir
   } do
@@ -283,8 +285,9 @@ defmodule LagrangeHost.LoopHostMixTest do
     assert log(dir) =~ "gate arg --class=main\nseat mix test", out
   end
 
-  # guards: deployment/FR-1677 the commands that install into this account's mix run here at once, never
+  # guards: deployment/FR-2041 the commands that install into this account's mix run here at once, never
   # waiting on a seat.
+  @tag scenario: "deployment/FR-2041/S1"
   test "local.hex, local.rebar and archive tasks run here with the real mix", %{tmp_dir: dir} do
     for args <- [["local.hex", "--force"], ["local.rebar", "--force"], ["archive.install", "x"]] do
       {out, 0} = mix(dir, args)

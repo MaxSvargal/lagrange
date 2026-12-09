@@ -110,7 +110,10 @@ defmodule Gatehouse.HeavyRun.Remote do
     ci = ci(Gatehouse.Config.read(root))
     busy_s = opts[:busy_s] || ci[:busy_s] || 600
     retry_s = opts[:retry_s] || ci[:retry_s] || 30
-    start_opts = opts |> Keyword.take([:ref, :detach, :hotfix]) |> Keyword.put(:busy, true)
+
+    start_opts =
+      opts |> Keyword.take([:ref, :detach, :hotfix, :files]) |> Keyword.put(:busy, true)
+
     asked = System.monotonic_time(:millisecond)
 
     ask(seats, root, gate, start_opts, {busy_s, retry_s, asked})
@@ -324,6 +327,9 @@ defmodule Gatehouse.HeavyRun.Remote do
   defp files(%{"files" => [_ | _] = files}), do: ["--files", Enum.join(files, ",")]
   defp files(_ticket), do: []
 
+  defp keep_going,
+    do: if(Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1", do: ["--keep-going"], else: [])
+
   @doc "`seat`'s report, from this process's 30 s cache or asked now."
   @spec report(seat()) :: {:ok, map()} | {:error, String.t()}
   def report(seat) do
@@ -420,7 +426,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   Runs `ticket` on `seat` from its root: a clean HEAD as it is,
   else the working tree as a commit outside every branch, bundled over the
   newest base `seat.remote` holds and piped to `lagrange-lane-gate REPO GATE`
-  (and `--files F1,F2` for a ticket's `"files"`).
+  (and `--files F1,F2` for a ticket's `"files"`, `--keep-going` under
+  `GATEHOUSE_KEEP_GOING=1`, `testing/FR-1835`).
   A ticket naming `sha` and `repo` goes as that commit of `repo`, by name
   (`GATE --commit=SHA`, no bundle) when the seat's mirror holds it
   (`testing/FR-1524`).
@@ -449,7 +456,7 @@ defmodule Gatehouse.HeavyRun.Remote do
 
     with {:ok, tree, args, bundle} <- send_as(seat, gate, source, head, named) do
       try do
-        case stream(seat, args ++ files(ticket), bundle, started) do
+        case stream(seat, args ++ keep_going() ++ files(ticket), bundle, started) do
           # `ssh` exits 255 for its own failure: the host may still be running
           # the gate, but this end cannot know how it ends (`testing/FR-1405`).
           {:stopped, _host_tree, status} ->
@@ -556,7 +563,8 @@ defmodule Gatehouse.HeavyRun.Remote do
   else `{:refused, reason}` either way. With `busy: true` a host that
   answers exit 75 before it starts the run gives `{:busy, reason}` instead
   (`testing/FR-1455`). `hotfix: true` sends `--hotfix` with the gate, which marks
-  the host's heavy ticket (`testing/FR-1499`).
+  the host's heavy ticket (`testing/FR-1499`). `files: [PATH]` sends a step's
+  `--files`, and `GATEHOUSE_KEEP_GOING=1` sends `--keep-going` (`testing/FR-1835`).
   """
   @spec start(seat(), Path.t(), String.t(), keyword()) ::
           {:ran, integer()}
@@ -566,7 +574,10 @@ defmodule Gatehouse.HeavyRun.Remote do
   def start(seat, root, gate, opts \\ []) do
     head = Gatehouse.Gates.clean_head(root)
     busy? = opts[:busy] || false
-    flags = if opts[:hotfix], do: ["--hotfix"], else: []
+
+    flags =
+      if(opts[:hotfix], do: ["--hotfix"], else: []) ++
+        keep_going() ++ files(%{"files" => opts[:files] || []})
 
     with {:ok, rev} <- rev(root, opts[:ref], head),
          {:ok, tree, bundle} <- pack(seat, root, rev) do

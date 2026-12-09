@@ -39,6 +39,11 @@
             "type": "command",
             "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/contract-guard.sh",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/priv/claude_plugin/scripts/derived-region-guard.sh",
+            "timeout": 10
           }
         ]
       }

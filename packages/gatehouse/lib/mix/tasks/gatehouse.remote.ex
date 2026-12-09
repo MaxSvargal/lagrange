@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   A gate run on a remote seat that outlives this end's connection
   (`testing/FR-1446`, `deployment/FR-482`, `deployment/FR-483`).
 
-      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix]
+      mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] [--files PATH,...]
       mix gatehouse.remote attach ID [--seat NAME]
       mix gatehouse.remote status ID [--seat NAME]
       mix gatehouse.remote cancel ID [--seat NAME]
@@ -32,6 +32,8 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   with 1 (`coding-loop/FR-1503`).
 
   `--hotfix` marks the host's heavy ticket, admitted first (`testing/FR-1499`).
+  `--files PATH,...` runs a `step:NAME` on those paths, and `GATEHOUSE_KEEP_GOING=1`
+  sends `--keep-going` with the gate (`testing/FR-1835`).
 
   `--wait` sends the run through `Gatehouse.HeavyRun.Remote.submit/4`
   (`testing/FR-1457`): to the named seat, else to every seat of
@@ -55,7 +57,13 @@ defmodule Mix.Tasks.Gatehouse.Remote do
   def run(args) do
     {opts, rest} =
       OptionParser.parse!(args,
-        strict: [seat: :string, detach: :boolean, wait: :boolean, hotfix: :boolean]
+        strict: [
+          seat: :string,
+          detach: :boolean,
+          wait: :boolean,
+          hotfix: :boolean,
+          files: :string
+        ]
       )
 
     root = Gatehouse.Config.root()
@@ -78,7 +86,8 @@ defmodule Mix.Tasks.Gatehouse.Remote do
     case Remote.start(seat, root, gate,
            ref: ref,
            detach: opts[:detach],
-           hotfix: opts[:hotfix]
+           hotfix: opts[:hotfix],
+           files: files(opts)
          ) do
       {:detached, id} ->
         detached(seat, root, gate, ref, id)
@@ -91,6 +100,8 @@ defmodule Mix.Tasks.Gatehouse.Remote do
         exit({:shutdown, refused_status(reason)})
     end
   end
+
+  defp files(opts), do: String.split(opts[:files] || "", ",", trim: true)
 
   # coding-loop/FR-1503: a seat's refusal keeps the seat's exit status.
   defp refused_status(reason) do
@@ -108,7 +119,12 @@ defmodule Mix.Tasks.Gatehouse.Remote do
       exit({:shutdown, 2})
     end
 
-    case Remote.submit(seats, root, gate, ref: ref, detach: opts[:detach], hotfix: opts[:hotfix]) do
+    case Remote.submit(seats, root, gate,
+           ref: ref,
+           detach: opts[:detach],
+           hotfix: opts[:hotfix],
+           files: files(opts)
+         ) do
       {:detached, id, seat} ->
         detached(seat, root, gate, ref, id)
 
@@ -292,7 +308,7 @@ defmodule Mix.Tasks.Gatehouse.Remote do
 
   defp usage do
     Mix.shell().error(
-      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] | attach ID | status ID | cancel ID"
+      "usage: mix gatehouse.remote GATE [REF] [--seat NAME] [--detach] [--wait] [--hotfix] [--files PATH,...] | attach ID | status ID | cancel ID"
     )
 
     exit({:shutdown, 2})
