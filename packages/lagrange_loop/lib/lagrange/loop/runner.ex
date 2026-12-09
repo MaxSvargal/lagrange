@@ -46,6 +46,7 @@ defmodule Lagrange.Loop.Runner do
     Batch,
     Blocked,
     Config,
+    DesignChecklist,
     FileHold,
     Finish,
     Gate,
@@ -1147,6 +1148,7 @@ defmodule Lagrange.Loop.Runner do
         ctx
       )
 
+    v = checklist(st, change, v)
     Enum.each(v[:denials] || [], &record(st, nil, change, "tool_denied", &1))
     Enum.each(v.turns, &record(st, nil, change, "turn", &1))
     blocking = Enum.filter(v.findings, & &1.blocking)
@@ -1155,6 +1157,7 @@ defmodule Lagrange.Loop.Runner do
       "verdict" => Atom.to_string(v.verdict),
       "findings" => Enum.map(v.findings, &Finish.place/1),
       "blocking" => length(blocking),
+      "checklist" => v[:checklist] || [],
       "session" => v.session,
       "model" => v.model,
       "round" => k.rounds + 1,
@@ -1190,6 +1193,17 @@ defmodule Lagrange.Loop.Runner do
         fix(st, change, :review, blocking, k, &review/3)
     end
   end
+
+  defp checklist(st, change, %{verdict: verdict} = v) when verdict in [:pass, :block] do
+    subjects = DesignChecklist.subjects(st.worktree, change, since(st, st.worktree))
+
+    case DesignChecklist.findings(st.worktree, change, subjects, v[:checklist] || []) do
+      [] -> v
+      found -> %{v | verdict: :block, findings: v.findings ++ found}
+    end
+  end
+
+  defp checklist(_st, _change, v), do: v
 
   defp archive(st, change, k) do
     case Finish.archive(st.worktree, change, st.config[:archive]) do

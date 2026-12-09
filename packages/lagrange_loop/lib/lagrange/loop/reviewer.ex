@@ -40,7 +40,19 @@ defmodule Lagrange.Loop.Reviewer do
           "required" => ["message"]
         }
       },
-      "summary" => %{"type" => "string"}
+      "summary" => %{"type" => "string"},
+      "checklist" => %{
+        "type" => "array",
+        "items" => %{
+          "type" => "object",
+          "properties" => %{
+            "subject" => %{"type" => "string"},
+            "answer" => %{"type" => "string", "enum" => ["met", "scr", "departed", "missing"]},
+            "evidence" => %{"type" => "string"}
+          },
+          "required" => ["subject", "answer"]
+        }
+      }
     },
     "required" => ["verdict", "findings"]
   }
@@ -161,11 +173,12 @@ defmodule Lagrange.Loop.Reviewer do
     }
   end
 
-  defp verdict(%{"verdict" => v, "findings" => findings}, session, model)
+  defp verdict(%{"verdict" => v, "findings" => findings} = note, session, model)
        when v in ["pass", "block", "unknown"] and is_list(findings) do
     %{
       verdict: String.to_existing_atom(v),
       findings: Enum.map(findings, &finding/1),
+      checklist: List.wrap(note["checklist"]),
       session: session,
       model: model
     }
