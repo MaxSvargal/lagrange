@@ -138,7 +138,8 @@ defmodule Mix.Tasks.Lagrange.Stand do
             prices: prices,
             budget: opts[:budget],
             model: model,
-            spend: Live.spend()
+            spend: Live.spend(),
+            config_dir: dir
           ]
 
         reason ->

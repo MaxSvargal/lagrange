@@ -91,7 +91,7 @@ defmodule Lagrange.Loop.Stand.Catalog do
       [script: %{"c" => scenario.script}, once: true, stall_ticks: 3, live: live]
       |> Keyword.merge(scenario.world)
       |> Keyword.merge(opts)
-      |> coder_model(live[:model])
+      |> coder_model(live[:model], live[:config_dir])
 
     w = World.new(dir, changes, world)
 
@@ -115,13 +115,14 @@ defmodule Lagrange.Loop.Stand.Catalog do
     result |> halted(live) |> recorded(w)
   end
 
-  # A live run's coder runs on its one `model`; the fallback, which must
-  # differ, on the next cheapest.
-  defp coder_model(world, nil), do: world
+  # A live run's coder runs on its one `model` (the fallback, which must
+  # differ, on the next cheapest) and signs in from its `config_dir`.
+  defp coder_model(world, nil, _config_dir), do: world
 
-  defp coder_model(world, model) do
+  defp coder_model(world, model, config_dir) do
     models = ~s(models: [coder: "#{model}", fallback: "#{fallback(model)}"])
-    Keyword.update(world, :config, [models], &(List.wrap(&1) ++ [models]))
+    dir = if config_dir, do: [~s(config_dir: #{inspect(config_dir)})], else: []
+    Keyword.update(world, :config, [models | dir], &(List.wrap(&1) ++ [models | dir]))
   end
 
   @doc "The fallback model of a live run whose coder runs on `model`."
