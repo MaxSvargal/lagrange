@@ -24,4 +24,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate end-a-dead-or-silent-loop-run-and-free-its-slot --strict` and the lane gate. Verify that each exits 0. {no-behavior: gate runs}
+- [x] 5.1 Run `mix openspec.check`, `mix gatehouse.openspec.ids`, `openspec validate end-a-dead-or-silent-loop-run-and-free-its-slot --strict` and the lane gate. Verify that each exits 0. {no-behavior: gate runs}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean, advisories outside this change); `openspec validate end-a-dead-or-silent-loop-run-and-free-its-slot --strict` exit 0; `mix precommit` runs on the commit's tree through `task_commit`.
