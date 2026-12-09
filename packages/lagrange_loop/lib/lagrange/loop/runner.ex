@@ -3729,6 +3729,16 @@ defmodule Lagrange.Loop.Runner do
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
 
+      match?({:ask, _}, rule) ->
+        blocked_resume(
+          st,
+          run,
+          task,
+          Map.put(a, :blocked_rule, elem(rule, 1)),
+          note,
+          elem(rule, 1)
+        )
+
       overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
 
