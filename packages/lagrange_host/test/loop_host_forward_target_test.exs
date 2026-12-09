@@ -102,6 +102,28 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
     assert String.trim(sha) == git!(work, ["rev-parse", "HEAD"]), out
   end
 
+  @tag scenario: "deployment/FR-2043/S1"
+  test "an armed target takes a claim ref without the option, and still refuses a head beside it",
+       %{tmp_dir: dir, work: work} do
+    mirror = mirror!(dir, "claims", "primary=#{@primary}\nfrom=dev\n", "dev\n")
+    sha = git!(work, ["hash-object", "-w", "a.txt"])
+
+    assert {out, 0} = push_refs(work, mirror, ["#{sha}:refs/claims/a-change"])
+    assert {_, 0} = git(mirror, ["rev-parse", "-q", "--verify", "refs/claims/a-change"]), out
+
+    assert {out, status} = push_refs(work, mirror, ["main", "#{sha}:refs/claims/b"])
+    assert status != 0 and out =~ @primary, out
+    assert {_, 1} = head(mirror)
+  end
+
+  defp push_refs(work, mirror, refspecs) do
+    System.cmd("git", ["push", "--porcelain", mirror | refspecs],
+      cd: work,
+      stderr_to_stdout: true,
+      env: [{"GIT_CONFIG_GLOBAL", "/dev/null"}]
+    )
+  end
+
   @tag scenario: "deployment/FR-2043/S2"
   test "a mirror without the target file takes a push with or without the option",
        %{tmp_dir: dir, work: work} do
