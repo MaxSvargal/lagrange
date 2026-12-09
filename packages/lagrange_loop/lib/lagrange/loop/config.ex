@@ -83,7 +83,8 @@ defmodule Lagrange.Loop.Config do
   - `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`), `line_affinity:`
     (`coding-loop/FR-349`), `batch_rotate:` (`coding-loop/FR-254`, `coding-loop/FR-350`),
     `turn_waits:` (`coding-loop/FR-481`), `coder_rules:`, the product's `{name, fix}`
-    lines of the coder prompt (`coding-loop/FR-2187`), and `config_dir:`, the default account's
+    lines of the coder prompt (`coding-loop/FR-2187`), `bash_output_chars:`, the coder's Bash output cap
+    (`coding-loop/FR-2162`), and `config_dir:`, the default account's
     `CLAUDE_CONFIG_DIR`, unset when `nil` (`coding-loop/FR-471`).
   - `standing:`: the decisions the owner leaves to the loop, `overflow:`,
     `base_moved:`, `reserve:` and `split_depth:` (`coding-loop/FR-469`,
@@ -124,6 +125,7 @@ defmodule Lagrange.Loop.Config do
     plan_approval: :auto,
     turn_waits: :deny,
     coder_rules: [],
+    bash_output_chars: 15_000,
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -296,6 +298,7 @@ defmodule Lagrange.Loop.Config do
     |> worktree_ttl!()
     |> batching!()
     |> idle_rounds!()
+    |> bash_output_chars!()
     |> silent_stop_after!()
   end
 
@@ -320,6 +323,17 @@ defmodule Lagrange.Loop.Config do
       other ->
         raise ArgumentError,
               "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer nor false"
+    end
+  end
+
+  defp bash_output_chars!(section) do
+    case section[:bash_output_chars] do
+      n when is_integer(n) and n > 0 ->
+        section
+
+      other ->
+        raise ArgumentError,
+              "loop: [bash_output_chars: #{inspect(other)}] is not a positive integer"
     end
   end
 

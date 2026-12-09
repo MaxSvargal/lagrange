@@ -3523,7 +3523,7 @@ defmodule Lagrange.Loop.Runner do
     request = %{
       prompt: a.prompt,
       system: Prompt.system(st.config[:coder_rules] || []),
-      settings: Prompt.settings(st.config[:turn_waits]),
+      settings: Prompt.settings(st.config[:turn_waits], st.config[:bash_output_chars]),
       cwd: st.worktree,
       model: entry,
       resume: a.resume,

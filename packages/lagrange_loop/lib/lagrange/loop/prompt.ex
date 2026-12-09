@@ -132,9 +132,11 @@ defmodule Lagrange.Loop.Prompt do
   Bash that runs the hook `LAGRANGE_LOOP_TURN_HOOK` names, which refuses an
   in-turn gate, a waiting shell and a background job (`coding-loop/FR-480`,
   `coding-loop/FR-481`); `:allow` leaves it out.
+  The `env` map also keeps what varies out of the cached prefix and caps a
+  Bash output at `bash_output_chars` (`coding-loop/FR-2162`).
   """
-  @spec settings(:deny | :allow) :: String.t()
-  def settings(turn_waits \\ :deny) do
+  @spec settings(:deny | :allow, pos_integer()) :: String.t()
+  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000) do
     soft = %{
       "matcher" => "*",
       "hooks" => [
@@ -165,7 +167,10 @@ defmodule Lagrange.Loop.Prompt do
     JSON.encode!(%{
       "env" => %{
         "BASH_DEFAULT_TIMEOUT_MS" => "600000",
-        "BASH_MAX_TIMEOUT_MS" => "3600000"
+        "BASH_MAX_TIMEOUT_MS" => "3600000",
+        "BASH_MAX_OUTPUT_LENGTH" => to_string(bash_output_chars),
+        "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+        "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
       },
       "hooks" => hooks
     })

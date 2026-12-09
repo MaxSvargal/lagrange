@@ -17,11 +17,11 @@
 
 ## 3. The prefix (`coding-loop/FR-2162`)
 
-- [ ] 3.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2162/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs`; then add the flag to the coder's argv in `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the three variables to `settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and `bash_output_chars` to `packages/lagrange_loop/lib/lagrange/loop/config.ex`.
+- [x] 3.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2162/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs`; then add the flag to the coder's argv in `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the three variables to `settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and `bash_output_chars` to `packages/lagrange_loop/lib/lagrange/loop/config.ex`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the `env` map replaced, dropping `BASH_DEFAULT_TIMEOUT_MS`.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs -- `coding-loop/FR-2162/S1` (`BASH_DEFAULT_TIMEOUT_MS` missing).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/stable_prefix_test.exs` green.
-- [ ] 3.2 {no-behavior: a setting value} {tier: mechanical} {tokens: 3000} Remove `session_tokens: 400_000` from the `loop:` section of `.gatehouse.exs` so Lagrange takes the platform's `220_000`.
+- [x] 3.2 {no-behavior: a setting value} {tier: mechanical} {tokens: 3000} Remove `session_tokens: 400_000` from the `loop:` section of `.gatehouse.exs` so Lagrange takes the platform's `220_000`.
 
 ## 4. Gates
 

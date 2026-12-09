@@ -15,7 +15,10 @@ defmodule Lagrange.Loop.SettingsLayerTest do
 
     assert settings["env"] == %{
              "BASH_DEFAULT_TIMEOUT_MS" => "600000",
-             "BASH_MAX_TIMEOUT_MS" => "3600000"
+             "BASH_MAX_TIMEOUT_MS" => "3600000",
+             "BASH_MAX_OUTPUT_LENGTH" => "15000",
+             "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+             "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
            }
 
     assert [%{"hooks" => [%{"command" => command}]}] = settings["hooks"]["PostToolUse"]
