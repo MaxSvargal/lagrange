@@ -53,6 +53,9 @@ defmodule Gatehouse.OpenSpec do
     chain_ceilings: [],
     scr_statuses: %{},
     person_markers: [],
+    tiers: [:gate, :mechanical, :standard, :deep],
+    deep_capabilities: [],
+    tenant_fields: ["tenant_id"],
     id_remote: "server"
   ]
 
@@ -176,6 +179,10 @@ defmodule Gatehouse.OpenSpec do
     `["PERSON-COMMIT"]` (`coding-loop/FR-891`): the loop skips such a task
     as attended and `mix gatehouse.needs_person --migrate` rewrites the
     marker to `{person: person/<file>}`; `[]`, none.
+  * `tiers` -- the tier names a task's `{tier: NAME}` may carry
+    (`verification/FR-9144`); `deep_capabilities` and `tenant_fields` -- the
+    capabilities whose scenario ids and the fields whose names put a task on
+    `deep` (`verification/FR-9145`).
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))
@@ -236,6 +243,7 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.Effect,
       Gatehouse.OpenSpec.TickedWithoutContract,
+      Gatehouse.OpenSpec.TaskTiers,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.ChangePathRefs,
       Gatehouse.OpenSpec.PendingGraders,
