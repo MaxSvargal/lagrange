@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: weighted_tokens_per_closed_task lower
 level: process
 depends_on: []
