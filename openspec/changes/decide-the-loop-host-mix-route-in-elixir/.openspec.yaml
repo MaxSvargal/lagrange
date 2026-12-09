@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: loop_host_mix_routing_lines_in_bash lower
+level: process
+depends_on: [keep-loop-vms-out-of-the-fallback-slots]
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent
