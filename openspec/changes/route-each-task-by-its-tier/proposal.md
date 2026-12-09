@@ -1,0 +1,52 @@
+## Why
+
+Owner, 2026-12-09 (translated): "We need a task to mark tiers and a requirement in gatehouse openspec. Every project is set up for this by default, and products can override the settings in `.gatehouse.exs`." On effort per role: "it should be done, perhaps in the specs."
+
+`coding-loop/FR-1952` runs a task marked `{tier: mechanical}` on sonnet (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2712-2729`), but almost no task carries the marker. Open tasks on 2026-12-09 (`git grep` over `openspec/changes/*/tasks.md`):
+
+| Repository | Open tasks | `{tier:` | `{no-behavior:` | gate-run tasks |
+|---|---|---|---|---|
+| Lagrange | 3659 | 15 | 1163 | 565 |
+| RESHER | 5214 | 4 | 11 | 3 |
+| Axonn | 278 | 0 | 86 | 18 |
+
+So nearly every task runs on the radius's coder model (opus) at the CLI's default effort, the closing gate-run task included, which needs no model at all. Three markers name the same idea and none is used: `{kind:}` (`packages/lagrange_loop/lib/lagrange/loop/launch_window.ex:85-130`, 0 uses), `{class:}` (approved `pick-the-model-and-effort-by-task-class`, never started, 0 of its tasks done) and `{tier:}` (15 uses). Nothing checks a marker's value, nothing writes one, and `--model` on `mix lagrange.loop run` overrides the tier (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2725`).
+
+## What Changes
+
+- **`verification/FR-9144`: a task's tier is a checked marker.** `openspec: [tiers:]` names the tiers, default `[:gate, :mechanical, :standard, :deep]`; a product may add or drop names in its `.gatehouse.exs`. `mix openspec.check` reports a `{tier: NAME}` whose name the settings do not list; a task with no tier is a warning in `Gatehouse.OpenSpec.Ready`, like a missing `{tokens: N}`.
+- **`verification/FR-9145`: tiers are written, not hand-typed.** `Gatehouse.OpenSpec.Tier.assign/2` gives an open task without a tier one by rules over its text and the change: the closing gate-run task `gate`; a `{no-behavior:}` task or one whose named paths are all docs, seeds or settings `mechanical`; a task in a `critical` change or one naming a path of `openspec/guards.txt` `deep`; else `standard`. `mix gatehouse.openspec.approve` writes the tiers into `tasks.md` in its approval commit; `mix gatehouse.openspec.tier [CHANGE...] [--write]` prints or writes them for changes already approved. An author's or planner's tier is never overwritten.
+- **`coding-loop/FR-2157`: one table maps a tier to a model and effort.** `loop: [tiers: [NAME: entry]]`, where an entry is a model entry of `coding-loop/FR-022` or a radius keyword of entries. Platform defaults: `gate: :runner`, `mechanical: [model: "sonnet", effort: "medium"]`, `standard:` the radius's coder entry as today, `deep: [model: "opus", effort: "xhigh"]`; a product overrides any key. Planner and reviewer entries default to `effort: "high"`. A batch holds tasks of one tier; a tier change ends it. Two failed checks move a task one tier up (`mechanical` to `standard`, `standard` to `deep`). The short-window fallback of `launch_window.ex` reads the tier (`gate` and `mechanical` may fall back) and `{kind:}` goes. `--model` replaces the `standard` model only.
+- **`coding-loop/FR-2158`: a `gate` task runs with no model.** The runner runs the task's `Verify:` commands itself; green ticks it with their output as the note, red hands the output to a `standard` turn of the same task.
+- **`coding-loop/FR-2159`: figures per tier.** `metrics --tokens` (`coding-loop/FR-2107`) adds the tier to each row and, per tier over its last 20 closed tasks, the weighted tokens per closed task, the first-pass share and the escalations.
+
+Supersedes `pick-the-model-and-effort-by-task-class` (`coding-loop/FR-164` to `FR-167`): its class becomes the tier, its per-class entry the tier table, its per-class status the per-tier figures; its lane part (`FR-167`) is left out (Non-Goals). Task 1.1 removes that change and repoints the changes that cite it.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `spec-process`: `verification/FR-9144`, `verification/FR-9145` (added).
+- `coding-loop`: `coding-loop/FR-2157` to `coding-loop/FR-2159` (added).
+
+## Non-Goals
+
+- A model name or effort level in a spec or task. A spec names a tier; which model serves a tier changes with every model release and lives in `.gatehouse.exs`.
+- A per-task `{effort:}` marker. One table per tier is enough until the per-tier figures show a tier whose tasks differ.
+- A model-based classifier at approve. The rules above cover the measured classes (gate runs, no-behaviour tasks, critical changes); a classifier waits for the per-tier figures to show `standard` tasks that pass on `mechanical`.
+- Tiers in orchestrator lanes (`FR-167` of the superseded change, `route-each-task-to-the-cheapest-model-that-passes`). Lanes start from `mix gatehouse.lane.new` and are their own change.
+- Splitting a change by tier. Tiers are per task; a change stays one unit of review.
+
+## Metric
+
+- Today: 19 of 9151 open tasks in three repositories carry a tier; 586 gate-run tasks spend a model turn each. Target: every open task of an approved change carries a tier, `gate` tasks spend no model turn, and `metrics --tokens` shows weighted tokens per closed task per tier, falling against the 2026-12-09 figures.
+
+## Impact
+
+- `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex` (`tiers:` setting), new `packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`, `packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex`, new `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.tier.ex`, the `openspec.check` tree check.
+- `packages/lagrange_loop/lib/lagrange/loop/config.ex` (`tiers:` table and defaults), `packages/lagrange_loop/lib/lagrange/loop/runner.ex` (`coder_entry/2`, batching, escalation, gate tasks), `packages/lagrange_loop/lib/lagrange/loop/launch_window.ex`, `packages/lagrange_loop/lib/lagrange/loop/tokens.ex`.
+- Products: none must change; `.gatehouse.exs` may override `openspec: [tiers:]` and `loop: [tiers:]`. Lagrange, RESHER, Axonn and Reelsberry get their open tasks tiered by task 4.1.

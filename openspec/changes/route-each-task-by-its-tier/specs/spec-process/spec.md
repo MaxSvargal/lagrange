@@ -1,0 +1,34 @@
+## ADDED Requirements
+
+### Requirement: `verification/FR-9144` - a task's tier is a marker the settings name
+
+`openspec: [tiers:]` SHALL list the tier names a task may carry, default `[:gate, :mechanical, :standard, :deep]`, and a product's `.gatehouse.exs` SHALL be able to replace the list. `mix openspec.check` SHALL report each open task line whose `{tier: NAME}` names a tier the list does not hold, naming the change, the task and the allowed names. `Gatehouse.OpenSpec.Ready` SHALL report an open task with no `{tier:}` marker as a warning of kind `:tier`; a missing tier SHALL never refuse a check, an approval or a launch.
+
+#### Scenario: an unknown tier is reported {#verification/FR-9144/S1}
+- **GIVEN** a change whose task 1.1 carries `{tier: cheap}` and task 1.2 `{tier: mechanical}`, under the default settings
+- **WHEN** the tree check runs
+- **THEN** it names task 1.1, `cheap` and the four default names, and nothing for 1.2
+
+#### Scenario: a product's own list {#verification/FR-9144/S2}
+- **GIVEN** `openspec: [tiers: [:mechanical, :standard]]` and a task carrying `{tier: deep}`, and another task with no tier
+- **WHEN** the tree check and the readiness check run
+- **THEN** the tree check names the `deep` task, and readiness gives one `:tier` warning for the task with no tier
+
+### Requirement: `verification/FR-9145` - tiers are assigned by rule at approval and by command
+
+`Gatehouse.OpenSpec.Tier.assign/2` SHALL give each open task of a change that carries no `{tier:}` marker the first tier of these rules whose name the settings list: `gate` for a task whose `{no-behavior:}` reason starts with `gate`; `deep` for a task of a change whose `blast_radius` is `critical` or whose text names a path listed in `openspec/guards.txt`; `mechanical` for any other `{no-behavior:}` task, or a task whose named paths are all under `docs/`, `priv/repo/seeds`, `config/` or end in `.md`; else `standard`. A task that carries a tier SHALL keep it. `mix gatehouse.openspec.approve` SHALL write the assigned markers at the end of each task line in the approval's commit. `mix gatehouse.openspec.tier [CHANGE...]` SHALL print each assignment it would make over the named changes, or every open change, and with `--write` write them.
+
+#### Scenario: the rules {#verification/FR-9145/S1}
+- **GIVEN** a `coupled` change with task 1.1 naming only `docs/agents/testing.md`, task 2.1 naming `lib/foo.ex`, task 2.2 carrying `{tier: deep}`, and task 3.1 `{no-behavior: gate runs; no logic}`
+- **WHEN** tiers are assigned
+- **THEN** 1.1 is `mechanical`, 2.1 `standard`, 2.2 stays `deep` and 3.1 is `gate`
+
+#### Scenario: approval writes them {#verification/FR-9145/S2}
+- **GIVEN** a draft change whose two tasks carry no tier
+- **WHEN** it is approved with `commit: true`
+- **THEN** the approval commit holds `tasks.md` with a `{tier:}` marker on both lines, and the change is `approved`
+
+#### Scenario: the command over approved changes {#verification/FR-9145/S3}
+- **GIVEN** two approved changes with untiered open tasks and one ticked task
+- **WHEN** `mix gatehouse.openspec.tier` runs, then with `--write`
+- **THEN** the first run prints each assignment and writes nothing; the second writes the markers on the open tasks only
