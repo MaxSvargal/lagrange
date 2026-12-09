@@ -408,17 +408,27 @@ esac
       do: Path.join(home(dir), ".config/systemd/user/app.slice.d/10-lagrange.conf")
 
     @tag scenario: "deployment/FR-294/S1"
-    test "S1 the converge weighs the proof slice one to two under app.slice, and settles",
+    test "S1 the converge weighs the proof slice evenly with app.slice, and settles",
          %{tmp_dir: dir} do
       proof = File.read!(proof_slice(dir))
       work = File.read!(work_slice(dir))
 
       for body <- [proof, work], do: assert(body =~ ~r/^\[Slice\]$/m, body)
-      assert proof =~ ~r/^CPUWeight=50$/m, proof
-      assert proof =~ ~r/^IOWeight=50$/m, proof
+      assert proof =~ ~r/^CPUWeight=100$/m, proof
+      assert proof =~ ~r/^IOWeight=100$/m, proof
       assert work =~ ~r/^CPUWeight=100$/m, work
       assert work =~ ~r/^IOWeight=100$/m, work
       refute Path.basename(proof_slice(dir), ".slice") =~ "-"
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+
+    @tag scenario: "deployment/FR-2306/S1"
+    test "S1 the converge turns busy-wait off for the user manager's units, and settles",
+         %{tmp_dir: dir} do
+      env = File.read!(Path.join(home(dir), ".config/environment.d/62-lagrange-busy-wait.conf"))
+      assert env =~ ~r/^ERL_AFLAGS=\+sbwt none \+sbwtdcpu none \+sbwtdio none$/m, env
 
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out

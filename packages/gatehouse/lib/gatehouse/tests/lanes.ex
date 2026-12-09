@@ -2238,7 +2238,11 @@ defmodule Gatehouse.Tests.Lanes do
       held_by: nil,
       # testing/FR-1420: the seat's load reader, and why the queue's head waits now.
       load: Keyword.get(opts, :load),
-      wait: nil
+      wait: nil,
+      # testing/FR-2076: how long the load may hold a lane, since when it has, and its reason now.
+      load_hold: Keyword.get(opts, :load_hold, 300_000),
+      load_since: nil,
+      over: nil
     }
 
     spawn(fn ->
@@ -2428,9 +2432,12 @@ defmodule Gatehouse.Tests.Lanes do
 
       {item, waiting} ->
         %{lane: lane, cost: cost, sized?: sized?, scenarios: scenarios, settle: settle} = item
+        over = map_size(state.held) > 0 && state.load && state.load.()
+        state = %{state | over: over || nil, load_since: over && (state.load_since || now)}
 
         case room(state, cost, scenarios) do
           {:ok, cases, grant} ->
+            state = past_hold(state, now)
             send(lane, if(sized?, do: {:slot, cases}, else: :slot))
             held = map_size(state.held) + 1
 
@@ -2469,6 +2476,16 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
+  defp past_hold(%{over: nil} = state, _now), do: state
+
+  defp past_hold(state, now) do
+    Mix.shell().info(
+      "lanes: #{state.over} held a lane #{div(now - state.load_since, 1000)} s; starting it"
+    )
+
+    %{state | load_since: nil}
+  end
+
   defp recheck(%{timer: nil} = state),
     do: %{state | timer: Process.send_after(self(), :recheck, state.recheck)}
 
@@ -2484,15 +2501,32 @@ defmodule Gatehouse.Tests.Lanes do
     cases = grant && min(Gatehouse.Budget.lane_cases(grant), db_room(state))
 
     cond do
-      map_size(state.held) == 0 -> {:ok, cases && max(cases, 1), grant || 0}
-      reason = state.load && state.load.() -> {:wait, {:load_ceiling, reason}}
-      state.cap && map_size(state.held) >= state.cap -> {:wait, :cap}
-      not turns?(state, scenarios) -> {:wait, :turns}
-      not memory?(state, cost) -> {:wait, :memory}
-      db_short?(state) -> {:wait, :db}
-      cores == nil -> {:ok, nil, 0}
-      grant >= 2 and cases >= 2 -> {:ok, cases, grant}
-      true -> {:wait, :cores}
+      map_size(state.held) == 0 ->
+        {:ok, cases && max(cases, 1), grant || 0}
+
+      state.over && state.clock.() - state.load_since < state.load_hold ->
+        {:wait, {:load_ceiling, state.over}}
+
+      state.cap && map_size(state.held) >= state.cap ->
+        {:wait, :cap}
+
+      not turns?(state, scenarios) ->
+        {:wait, :turns}
+
+      not memory?(state, cost) ->
+        {:wait, :memory}
+
+      db_short?(state) ->
+        {:wait, :db}
+
+      cores == nil ->
+        {:ok, nil, 0}
+
+      grant >= 2 and cases >= 2 ->
+        {:ok, cases, grant}
+
+      true ->
+        {:wait, :cores}
     end
   end
 
