@@ -26,6 +26,7 @@ defmodule Lagrange.Loop.Store.TaskRun do
       transition(:stall, from: :running, to: :stalled)
       transition(:refuse, from: :running, to: :refused)
       transition(:fault, from: [:running, :waiting], to: :failed)
+      transition(:abandon, from: :waiting, to: :abandoned)
     end
   end
 
@@ -116,6 +117,16 @@ defmodule Lagrange.Loop.Store.TaskRun do
       accept([:ask])
       change(transition_state(:failed))
       change({Lagrange.Loop.Store.Announce, on: :fault})
+      require_atomic?(false)
+    end
+
+    update :abandon do
+      description(
+        "Ends a waiting run no host can take up again, its ask closed (`coding-loop/FR-2237`)."
+      )
+
+      accept([:ask])
+      change(transition_state(:abandoned))
       require_atomic?(false)
     end
 

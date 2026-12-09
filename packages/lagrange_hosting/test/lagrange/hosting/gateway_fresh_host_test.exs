@@ -6,7 +6,6 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
 
   @moduletag :integration_vm
   @moduletag timeout: :infinity
-  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @repo Path.expand("../../../../..", __DIR__)
   @fixture Path.expand("../../fixtures/fresh_host", __DIR__)
@@ -261,7 +260,11 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
 
     @tag subject: "sandbox/FR-1564/S1"
     test "gateway.yml converges a fresh gateway in one run and changes nothing on the second",
-         %{tmp_dir: root} do
+         _context do
+      root =
+        Path.join(System.tmp_dir!(), "gateway-fresh-host-#{System.unique_integer([:positive])}")
+
+      on_exit(fn -> File.rm_rf!(root) end)
       product(root)
       dir = "/tmp/lagrange-fresh-host-#{System.unique_integer([:positive])}"
       on_exit(fn -> vm(["down", dir]) end)

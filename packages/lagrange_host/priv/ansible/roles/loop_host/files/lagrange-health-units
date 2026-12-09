@@ -24,6 +24,9 @@
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
+#   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
+#   (coding-loop/FR-2242).
+#
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
 #   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
 #   person alert when it is older than 10 min.
@@ -139,6 +142,30 @@ killed() {
   done
 }
 
+# The lane-gate seat clones of ACCOUNT (coding-loop/FR-2242): one line each under LAGRANGE_SEAT_ROOT (lane-gate) of its
+# home, `seat BYTES GARBAGE_BYTES PATH`, BYTES the clone's disk usage and GARBAGE_BYTES the size-garbage of
+# `git count-objects -v`, or `unread PATH REASON` when either cannot be read. A file that vanishes while du walks a
+# live seat leaves its total standing.
+seatdisk() {
+  local home d bytes kib
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
+    d="${d%/}"
+    [ -e "$d/.git" ] || continue
+    bytes="$(timeout 600 du -sxb -- "$d" 2>/dev/null | awk 'NR == 1 { print $1 }')"
+    kib="$(git -c safe.directory='*' -C "$d" count-objects -v 2>/dev/null | awk '$1 == "size-garbage:" { print $2 }')"
+    if [ -z "$bytes" ]; then
+      printf 'unread %s du gave no total\n' "$d"
+    elif [ -z "$kib" ]; then
+      printf 'unread %s git count-objects failed\n' "$d"
+    else
+      printf 'seat %s %s %s\n' "$bytes" "$((kib * 1024))" "$d"
+    fi
+  done
+  return 0
+}
+
 fallbacks() {
   local account home since
   since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
@@ -191,6 +218,7 @@ for account in "$@"; do
   scope "$account" --user -M "$account@"
   write "$account" restarts restarts "$account" || true
   write "$account" units progress "$account" || true
+  write "$account" seatdisk seatdisk "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
   write system lasterr lasterr

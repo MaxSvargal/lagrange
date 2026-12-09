@@ -174,6 +174,9 @@ lagrange_loop_deps_refresh_schedule: "Sun *-*-* 03:30:00"
 # and the checkout (a row name, default the first row) whose `mix gatehouse.seat.prune` it runs.
 lagrange_loop_seat_prune_schedule: "*-*-* 04:30:00"
 lagrange_loop_seat_prune_repo: ""
+# The age in hours past which the seat prune and each seat fetch remove aborted-fetch files (`testing/FR-2074`,
+# `deployment/FR-2301`), well past the longest fetch, so a live fetch is never touched.
+lagrange_seat_garbage_hours: 6
 # The sweep of quiet worktrees (`deployment/FR-1622`): how often each account's timer runs, the roots whose
 # worktrees it sweeps (lane, train and loop worktrees) and how long a worktree stays quiet before its _build
 # and deps go. The health pass alerts when a path of lagrange_health_disk_paths has under 10% free.
@@ -234,6 +237,8 @@ lagrange_loop_lane_gate_max_seconds:
   heavy: 14400
 # How long a run with no client left goes on, so a rerun of the same tree can join it (deployment/FR-446).
 lagrange_loop_lane_gate_orphan_seconds: 300
+# The bound in seconds of one fetch into a lane-gate seat clone (`deployment/FR-2301`).
+lagrange_loop_lane_gate_fetch_seconds: 600
 # How long a detached lane-gate run waits in its repository's queue for a seat; past it the run expires with 75
 # (deployment/FR-534).
 lagrange_loop_lane_gate_max_queue_seconds: 3600
@@ -414,6 +419,10 @@ lagrange_health_trainq_script: /usr/local/bin/lagrange-health-trainq
 lagrange_health_disk_paths: ["/home"]
 # The free share of each of those paths under which the health pass alerts (coding-loop/FR-1908).
 lagrange_health_disk_floor: 20
+# The size in GiB and the aborted-fetch garbage in MiB of one lane-gate seat clone over which the health pass alerts
+# (`coding-loop/FR-2242`).
+lagrange_health_seat_max_gb: 20
+lagrange_health_seat_garbage_mb: 1024
 # On, the loop root's _loop lives on a sparse XFS image with reflink at lagrange_storage_dir/loop.img, for a host
 # whose root filesystem clones without reflink (ext4); its size in G, empty for 60% of the free space at creation,
 # at most 500. Each directory of _loop and of _loop/slots moves in on its own while no process uses it.

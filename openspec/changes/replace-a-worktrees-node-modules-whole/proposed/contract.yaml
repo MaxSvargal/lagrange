@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2068/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_node_modules_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-2068/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_node_modules_test.exs
+    app: gatehouse_openspec

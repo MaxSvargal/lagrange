@@ -84,6 +84,12 @@ defmodule Gatehouse.OpenSpec do
   @impl Gatehouse.Config.Section
   def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
 
+  @impl Gatehouse.Config.Section
+  def readonly_written(root, fork, paths),
+    do:
+      Gatehouse.OpenSpec.ArchiveMove.written(root, fork, paths) ++
+        Gatehouse.OpenSpec.ApproveReplay.written(root, fork, paths)
+
   @doc """
   The `openspec:` section under `root` with its defaults filled in. Keys:
 

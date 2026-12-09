@@ -1,10 +1,18 @@
-# The owner's daily prune of finished lane worktrees (`testing/FR-1342`): the seat registry lists every checkout,
-# and a user timer runs `mix gatehouse.seat.prune` in the first one. Nothing here prunes by hand.
+# The owner's daily prune of finished lane worktrees (`testing/FR-1342`): the seat registry lists every checkout
+# and every lane-gate seat clone (`testing/FR-2074`), and a user timer runs `mix gatehouse.seat.prune` in the first
+# checkout. Nothing here prunes by hand.
 - name: The seat registry, one absolute checkout path per line
   ansible.builtin.copy:
     content: |
       {% for row in lagrange_loop_checkout_repos | sort(attribute='name') %}
       {{ (row.path | default('~/loops/' ~ row.name)) | regex_replace('^~', lagrange_acct_home) }}
+      {% endfor %}
+      {% for row in lagrange_loop_lane_gate_rows | sort(attribute='name') %}
+      {% set base = (lagrange_loop_lane_gate_dir | regex_replace('^~', lagrange_acct_home)) ~ '/' ~ row.name %}
+      {{ base }}
+      {% for n in range(2, (lagrange_loop_lane_gate_seats | int) + 1) %}
+      {{ base }}-{{ n }}
+      {% endfor %}
       {% endfor %}
     dest: "{{ lagrange_acct_home }}/.config/lagrange/seat-repos"
     owner: "{{ lagrange_acct_uid }}"

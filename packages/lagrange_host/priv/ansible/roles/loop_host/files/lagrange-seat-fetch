@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-2301).
+#
+# Run one git fetch into a seat clone, one at a time per clone, leaving no aborted-fetch garbage:
+#   lagrange-seat-fetch [--no-wait] CLONE FETCH-ARGS...
+#
+# It holds an flock on GIT_DIR/lagrange-fetch.lock for the fetch, waiting for it at most LANE_GATE_FETCH_S (600)
+# seconds; with --no-wait it exits 75 at once while another fetch holds it, and a wait that runs out exits 75 too.
+# Under the lock it removes objects/pack/tmp_pack_*, objects/pack/tmp_idx_* and objects/tmp_obj_* older than
+# LANE_GATE_GARBAGE_HOURS (6), runs `git -C CLONE fetch FETCH-ARGS...` bounded by LANE_GATE_FETCH_S, and after a fetch
+# that fails or meets its bound removes the garbage files that were not there when it started: under the lock no other
+# fetch writes into the clone. It exits with the fetch's status, 124 at the bound. A garbage bound that is not a
+# positive whole number removes nothing; a fetch bound that is not one is 600.
+set -uo pipefail
+
+wait_lock=1
+if [ "${1:-}" = --no-wait ]; then
+  wait_lock=""
+  shift
+fi
+[ $# -ge 1 ] || { printf 'usage: lagrange-seat-fetch [--no-wait] CLONE FETCH-ARGS...\n' >&2; exit 2; }
+clone="$1"
+shift
+
+say() { printf 'lagrange-seat-fetch: %s\n' "$*" >&2; }
+
+bound="${LANE_GATE_FETCH_S:-600}"
+case "$bound" in '' | *[!0-9]* | 0) say "LANE_GATE_FETCH_S=$bound is not a positive whole number; 600 s"; bound=600 ;; esac
+hours="${LANE_GATE_GARBAGE_HOURS:-6}"
+case "$hours" in '' | *[!0-9]* | 0) say "LANE_GATE_GARBAGE_HOURS=$hours is not a positive whole number; no garbage removed"; hours="" ;; esac
+
+gitdir="$(git -C "$clone" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ||
+  { say "$clone is not a git clone"; exit 2; }
+objects="$gitdir/objects"
+
+garbage() {
+  find "$objects/pack" -maxdepth 1 -type f \( -name 'tmp_pack_*' -o -name 'tmp_idx_*' \) "$@" 2>/dev/null
+  find "$objects" -maxdepth 1 -type f -name 'tmp_obj_*' "$@" 2>/dev/null
+}
+
+exec 9>>"$gitdir/lagrange-fetch.lock" || { say "cannot open the fetch lock of $clone"; exit 2; }
+if [ -n "$wait_lock" ]; then
+  flock -w "$bound" 9 || { say "another fetch held $clone for $bound s"; exit 75; }
+else
+  flock -n 9 || exit 75
+fi
+
+[ -z "$hours" ] || garbage -mmin "+$((hours * 60))" -delete
+before="$(garbage | sort)"
+
+timeout --kill-after=10 "$bound" git -C "$clone" fetch "$@"
+status=$?
+
+if [ "$status" -ne 0 ]; then
+  comm -13 <(printf '%s\n' "$before") <(garbage | sort) | while IFS= read -r file; do
+    [ -n "$file" ] && rm -f -- "$file"
+  done
+  [ "$status" -ne 124 ] || say "the fetch into $clone met its bound of $bound s; its files are removed"
+fi
+exit "$status"

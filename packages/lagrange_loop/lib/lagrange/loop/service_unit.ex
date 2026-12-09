@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.ServiceUnit do
   @moduledoc """
   The OS service that keeps the loop running on a host (`coding-loop/FR-141`):
   for the profile's `service`, a `launchd` user agent or a `systemd` user
-  unit whose command is `mix lagrange.loop watch` in the checkout, with
+  unit whose command is the toolchain's `mix lagrange.loop watch`
+  (`coding-loop/FR-2228`) in the checkout, with
   only `MIX_ENV`, `PATH` and `LAGRANGE_LOOP_HOST` in its environment plus
   the operator's environment file for the agent CLI's credentials. It
   writes the unit and says how to enable it; it never enables it.
@@ -15,13 +16,17 @@ defmodule Lagrange.Loop.ServiceUnit do
 
   @doc """
   Writes the unit of `profile` and returns the lines `setup` prints. The
-  unit's `PATH` is `env`'s, its `mix` the first on that `PATH`, and its
-  home `env`'s `HOME`; the environment file is
-  `~/.config/lagrange/loop.env`.
+  unit's `mix` is the one in the `bin` directory of the Elixir whose
+  `lib/elixir` is `elixir_lib` (the running one), never a `mix` found on
+  `PATH`, where a loop host's `lagrange-mix` comes first; its `PATH` is
+  `env`'s with that directory appended when missing, and its home
+  `env`'s `HOME`; the environment file is `~/.config/lagrange/loop.env`.
   """
-  @spec write(HostProfile.t(), %{String.t() => String.t()}) ::
+  @spec write(HostProfile.t(), %{String.t() => String.t()}, Path.t()) ::
           {:ok, Path.t() | nil, [String.t()]} | {:error, String.t()}
-  def write(%HostProfile{service: :none}, _env) do
+  def write(profile, env, elixir_lib \\ to_string(:code.lib_dir(:elixir)))
+
+  def write(%HostProfile{service: :none}, _env, _elixir_lib) do
     {:ok, nil,
      [
        "service: none; no unit written",
@@ -29,39 +34,59 @@ defmodule Lagrange.Loop.ServiceUnit do
      ]}
   end
 
-  def write(%HostProfile{} = profile, env) do
+  def write(%HostProfile{} = profile, env, elixir_lib) do
     home = env["HOME"] || System.user_home!()
     path = env["PATH"] || ""
     env_file = Path.join([home, ".config", "lagrange", "loop.env"])
 
-    case executable("mix", path) do
-      nil ->
-        {:error, "no `mix` on PATH #{path}; the unit runs the `mix` the PATH it is given names"}
+    with {:ok, mix} <- mix(elixir_lib) do
+      bin = Path.dirname(mix)
 
-      mix ->
-        unit = %{
-          name: name(profile),
-          checkout: profile.checkout,
-          command: [mix | @args],
-          env: [{"MIX_ENV", "dev"}, {"PATH", path}, {"LAGRANGE_LOOP_HOST", profile.path}],
-          env_file: env_file
-        }
+      unit = %{
+        name: name(profile),
+        checkout: profile.checkout,
+        command: [mix | @args],
+        env: [
+          {"MIX_ENV", "dev"},
+          {"PATH", with_dir(path, bin)},
+          {"LAGRANGE_LOOP_HOST", profile.path}
+        ],
+        env_file: env_file
+      }
 
-        {file, body, enable} = render(profile.service, home, unit)
-        File.mkdir_p!(Path.dirname(file))
-        File.write!(file, body)
+      {file, body, enable} = render(profile.service, home, unit)
+      File.mkdir_p!(Path.dirname(file))
+      File.write!(file, body)
 
-        {:ok, file,
-         ["wrote the #{profile.service} unit #{file}", "enable it with: #{enable}"] ++
-           note(profile.service, env_file)}
+      {:ok, file,
+       ["wrote the #{profile.service} unit #{file}", "enable it with: #{enable}"] ++
+         note(profile.service, env_file)}
     end
   end
 
-  defp executable(name, path) do
-    path
-    |> String.split(":", trim: true)
-    |> Enum.map(&Path.join(&1, name))
-    |> Enum.find(&executable?/1)
+  @doc """
+  The `mix` of the `bin` directory of the Elixir whose `lib/elixir` is
+  `elixir_lib` (the running one) when an `elixir` is beside it
+  (`coding-loop/FR-2228`, `coding-loop/FR-2236`), else the error naming
+  that directory.
+  """
+  @spec mix(Path.t()) :: {:ok, Path.t()} | {:error, String.t()}
+  def mix(elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
+    bin = Path.expand("../../bin", elixir_lib)
+    mix = Path.join(bin, "mix")
+
+    if executable?(mix) and executable?(Path.join(bin, "elixir")) do
+      {:ok, mix}
+    else
+      {:error,
+       "no `mix` and `elixir` in #{bin}, the bin directory of the running Elixir; " <>
+         "no unit written: the unit runs the toolchain's mix, never one found on PATH"}
+    end
+  end
+
+  defp with_dir(path, dir) do
+    dirs = String.split(path, ":", trim: true)
+    Enum.join(if(dir in dirs, do: dirs, else: dirs ++ [dir]), ":")
   end
 
   defp executable?(file) do

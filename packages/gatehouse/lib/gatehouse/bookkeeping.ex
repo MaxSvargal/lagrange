@@ -24,7 +24,8 @@ defmodule Gatehouse.Bookkeeping do
       scalar: ["**/*.ceiling"]
     ],
     hints: %{},
-    ratchets: []
+    ratchets: [],
+    notice_days: 3
   ]
   @default_ratchets [
     {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down},
@@ -49,7 +50,8 @@ defmodule Gatehouse.Bookkeeping do
           globs: [String.t()],
           hints: map(),
           ratchets: [{Regex.t(), [String.t()], keyword()}],
-          ratchet_table: boolean()
+          ratchet_table: boolean(),
+          notice_days: non_neg_integer()
         }
   @type band :: {non_neg_integer(), non_neg_integer()}
   @type row :: %{
@@ -94,7 +96,9 @@ defmodule Gatehouse.Bookkeeping do
   and a debt row in `# owner: <handle or change id> until: <date>`
   (`testing/FR-929`). `ratchets:` lists `{globs, options}`, first match
   wins: each file's `owner:`, and `debt: true`, a `band: {pct, floor}`, a `headroom:` (a count) or
-  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`). After the
+  `ratchet: :down` (`testing/FR-930`, `verification/FR-1090`).
+  `notice_days:` (default 3) is how many days before its end a debt row or
+  a step's warning is named (`verification/FR-9153`). After the
   project's entries, `**/hand_lines.ceiling` and `**/unchecked_rules.ceiling` are always
   `ratchet: :down` limits (`testing/FR-1263`), and after the project's `kinds:`,
   `**/access.matrix` is a `:lock` that only tightens without a change
@@ -136,6 +140,7 @@ defmodule Gatehouse.Bookkeeping do
       globs: kinds |> Enum.flat_map(&List.wrap(elem(&1, 1))) |> Enum.filter(&is_binary/1),
       hints: Keyword.fetch!(section, :hints),
       ratchet_table: Keyword.fetch!(section, :ratchets) != [],
+      notice_days: Keyword.fetch!(section, :notice_days),
       ratchets:
         Enum.map(Keyword.fetch!(section, :ratchets) ++ @default_ratchets, fn {globs, options} ->
           {Gatehouse.Glob.to_regex(globs), List.wrap(globs), options}

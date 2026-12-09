@@ -55,3 +55,34 @@ defmodule Lagrange.Loop.RunnerFromTest do
     assert loops(root) == before
   end
 end
+
+defmodule Lagrange.Loop.RunnerFromBranchTest do
+  # protects: coding-loop/FR-2231 a run continued from a named branch validates its
+  # change in that branch's tree, so a change only the branch holds starts.
+  use Lagrange.Loop.Case, async: true
+
+  @tag scenario: "coding-loop/FR-2231/S4"
+  test "a change only the from branch holds passes the preflight", %{dir: dir} do
+    root = repo!(dir, %{})
+    git!(root, ["switch", "-q", "-c", "repair/r"])
+    write!(root, "openspec/changes/r/tasks.md", tasks(["1.1 Fix main"]))
+    write!(root, "openspec/changes/r/.openspec.yaml", "schema: lagrange\nstatus: approved\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "repair change"])
+    git!(root, ["switch", "-q", "main"])
+    test = self()
+
+    validate = fn extract, change ->
+      held = File.dir?(Path.join([extract, "openspec", "changes", change]))
+      send(test, {:validated, change, held})
+      if held, do: :ok, else: {:error, "#{change} is not in the tree"}
+    end
+
+    run_loop(root, ["r"], [%{write: %{"lib/a.ex" => "a"}}],
+      from: %{"r" => "repair/r"},
+      preflight: [validate: validate, database: fn -> :ok end]
+    )
+
+    assert_received {:validated, "r", true}
+  end
+end

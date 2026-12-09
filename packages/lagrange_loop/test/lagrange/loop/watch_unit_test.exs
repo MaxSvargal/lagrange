@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.WatchUnitTest do
   # `RestartForceExitStatus` code, up to `StartLimitBurst` starts; a
   # `systemctl` that answers from the unit's state file; a `mix` that
   # records its arguments, waits for a line on `release` and exits with
-  # `exit`'s code.
+  # `exit`'s code, beside an `elixir`: the toolchain of `toolchain/1`.
   defp fakes(dir, code) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(Path.join(bin, "units"))
@@ -59,7 +59,19 @@ defmodule Lagrange.Loop.WatchUnitTest do
     exit "$(cat #{bin}/exit)"
     """)
 
+    script!(bin, "elixir", "exit 0\n")
     bin
+  end
+
+  defp toolchain(dir), do: Path.join([dir, "lib", "elixir"])
+
+  # A loop host's `lagrange-mix` first on `PATH`: it records its call and
+  # dies as the lane-gate seat did.
+  defp wrapper(dir) do
+    wrap = Path.join(dir, "wrap")
+    File.mkdir_p!(wrap)
+    script!(wrap, "mix", "printf '%s\\n' \"$*\" >> #{wrap}/mix.calls\nexit 1\n")
+    wrap
   end
 
   defp script!(bin, name, body) do
@@ -68,11 +80,12 @@ defmodule Lagrange.Loop.WatchUnitTest do
     File.chmod!(path, 0o755)
   end
 
-  defp watch(root, bin) do
+  defp watch(root, bin, first \\ []) do
     Watch.tick(root,
       base: "main",
       worktrees: Path.join(Path.dirname(root), "worktrees"),
-      path: bin <> ":" <> System.get_env("PATH", "")
+      path: Enum.join(first ++ [bin, System.get_env("PATH", "")], ":"),
+      elixir_lib: toolchain(Path.dirname(bin))
     )
   end
 
@@ -103,6 +116,43 @@ defmodule Lagrange.Loop.WatchUnitTest do
     {_, 0} = System.cmd("sh", ["-c", "echo go > #{bin}/release"])
     assert done(bin) == "1\n"
     assert [_] = calls(bin, "mix.calls")
+  end
+
+  @tag scenario: "coding-loop/FR-2236/S1"
+  test "a wrapper first on PATH is not the mix a run unit runs", %{dir: dir} do
+    root = repo!(dir, @two)
+    bin = fakes(dir, 0)
+    wrap = wrapper(dir)
+
+    assert watch(root, bin, [wrap]).start == [["c"]]
+    [loop] = Watch.live(root) |> Enum.map(& &1.loop)
+    run = String.slice(loop.id, 0, 8)
+
+    [call] = calls(bin, "systemd-run.calls")
+    assert call =~ "ExecStopPost=-#{bin}/mix lagrange.loop reap --loop #{run}"
+    assert call =~ " -- #{bin}/mix lagrange.loop run c --loop #{run} --base main"
+
+    {_, 0} = System.cmd("sh", ["-c", "echo go > #{bin}/release"])
+    assert done(bin) == "1\n"
+    assert [_] = calls(bin, "mix.calls")
+    refute File.exists?(Path.join(wrap, "mix.calls"))
+    assert Ash.get!(Loop, loop.id).owner == "lagrange-loop-" <> run
+  end
+
+  @tag scenario: "coding-loop/FR-2236/S2"
+  test "no toolchain mix: no unit starts and the loop fails naming the directory",
+       %{dir: dir} do
+    root = repo!(dir, @two)
+    bin = fakes(dir, 0)
+    File.rm!(Path.join(bin, "mix"))
+
+    watch(root, bin, [wrapper(dir)])
+    [loop] = Ash.read!(Loop) |> Enum.filter(&(&1.repo_root == root))
+
+    refute File.exists?(Path.join(bin, "systemd-run.calls"))
+    refute File.exists?(Path.join([dir, "wrap", "mix.calls"]))
+    assert [crash] = events(loop, "crashed")
+    assert crash.data["error"] =~ "no `mix` and `elixir` in #{bin}"
   end
 
   @tag scenario: "coding-loop/FR-475/S1"

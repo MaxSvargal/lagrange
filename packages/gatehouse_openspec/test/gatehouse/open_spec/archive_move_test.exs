@@ -1,0 +1,134 @@
+defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
+  # protects: verification/FR-9155 the readonly step passes what an archive wrote
+  use ExUnit.Case, async: true
+
+  import Gatehouse.OpenSpec.TreeFixture
+
+  alias Gatehouse.OpenSpec.Archive
+  alias Gatehouse.Readonly
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @spec_path "openspec/specs/orders/spec.md"
+
+  @living """
+  # orders
+
+  ## Purpose
+
+  Orders settle and ship.
+
+  ## Requirements
+
+  ### Requirement: `fixture-orders/FR-001` - an order settles
+
+  The order SHALL settle.
+
+  #### Scenario: settled {#fixture-orders/FR-001/S1}
+  - **WHEN** an order is paid
+  - **THEN** it settles
+  """
+
+  @delta """
+  ## ADDED Requirements
+
+  ### Requirement: `fixture-orders/FR-002` - an order ships
+
+  The order SHALL ship.
+
+  #### Scenario: shipped {#fixture-orders/FR-002/S1}
+  - **WHEN** an order settles
+  - **THEN** it ships
+  """
+
+  defp repo!(root, readonly, files) do
+    put(
+      root,
+      ".gatehouse.exs",
+      inspect(extensions: [Gatehouse.OpenSpec], openspec: [], readonly: readonly)
+    )
+
+    put(root, @spec_path, @living)
+    put(root, "openspec/changes/archive/.keep", "")
+    put(root, "openspec/changes/c/.openspec.yaml", "status: approved\n")
+    put(root, "openspec/changes/c/proposal.md", "## Why\n\nShip.\n\n## What Changes\n\n- Ship.\n")
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [ ] 1.1 Ship\n")
+    for {path, body} <- files, do: put(root, "openspec/changes/c/#{path}", body)
+    git_init(root)
+    commit(root, "base")
+    git(root, ~w(checkout -q -b work))
+    put(root, "openspec/changes/c/tasks.md", "## 1. Work\n\n- [x] 1.1 Ship\n")
+    commit(root, "tick")
+    :ok = Archive.run(root, "c")
+    [dir] = File.ls!(Path.join(root, "openspec/changes/archive")) -- [".keep", "INDEX.tsv"]
+    "openspec/changes/archive/" <> dir
+  end
+
+  defp readonly(root), do: Readonly.run(root, base: "main", actor: :agent)
+
+  @contract [
+    "openspec/changes/*/contract.yaml",
+    "openspec/changes/archive/*/contract/**"
+  ]
+
+  @contract_files %{
+    "contract.yaml" => "status: approved\nscenarios: []\n",
+    "contract/c_test.exs" => "defmodule CTest do\nend\n"
+  }
+
+  @tag scenario: "verification/FR-9155/S1"
+  test "a pure move of a change into the archive passes", %{tmp_dir: root} do
+    repo!(root, @contract, @contract_files)
+    commit(root, "c: archive")
+
+    assert readonly(root) == :ok
+  end
+
+  @tag scenario: "verification/FR-9155/S2"
+  test "a contract file edited in the move blocks", %{tmp_dir: root} do
+    dir = repo!(root, @contract, @contract_files)
+    put(root, "#{dir}/contract/c_test.exs", "defmodule CTest do\n  @moduletag :skip\nend\n")
+    commit(root, "c: archive")
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{dir}/contract/c_test.exs: added"
+    refute text =~ "contract.yaml"
+  end
+
+  @tag scenario: "verification/FR-9155/S3"
+  test "specs synced by the archive tool pass", %{tmp_dir: root} do
+    repo!(
+      root,
+      @contract ++ ["openspec/specs/**"],
+      Map.put(@contract_files, "specs/orders/spec.md", @delta)
+    )
+
+    commit(root, "c: archive")
+
+    assert File.read!(Path.join(root, @spec_path)) =~ "fixture-orders/FR-002"
+    assert readonly(root) == :ok
+  end
+
+  @tag scenario: "verification/FR-9155/S4"
+  test "a spec edit the archive did not write blocks", %{tmp_dir: root} do
+    repo!(
+      root,
+      @contract ++ ["openspec/specs/**"],
+      Map.put(@contract_files, "specs/orders/spec.md", @delta)
+    )
+
+    synced = File.read!(Path.join(root, @spec_path))
+
+    put(
+      root,
+      @spec_path,
+      String.replace(synced, "The order SHALL settle.", "The order MAY settle.")
+    )
+
+    commit(root, "c: archive")
+
+    assert {:error, text} = readonly(root)
+    assert text =~ "#{@spec_path}: modified"
+    refute text =~ "contract"
+  end
+end

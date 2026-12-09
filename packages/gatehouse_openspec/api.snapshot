@@ -3,11 +3,13 @@ callback Gatehouse.OpenSpec.ContractComparator.section/3
 callback Gatehouse.OpenSpec.ContractComparator.test_file/3
 fun Gatehouse.OpenSpec.Approve.approve/2
 fun Gatehouse.OpenSpec.Approve.approve/3
+fun Gatehouse.OpenSpec.ApproveReplay.written/3
 fun Gatehouse.OpenSpec.Archive.run/2
 fun Gatehouse.OpenSpec.Archive.run/3
 fun Gatehouse.OpenSpec.ArchiveIndex.path/1
 fun Gatehouse.OpenSpec.ArchiveIndex.render/1
 fun Gatehouse.OpenSpec.ArchiveIndex.write/1
+fun Gatehouse.OpenSpec.ArchiveMove.written/3
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/2
 fun Gatehouse.OpenSpec.ArchiveReady.reasons/3
 fun Gatehouse.OpenSpec.AshSync.project_domains/0
@@ -189,9 +191,11 @@ fun Gatehouse.OpenSpec.steps/1
 fun Gatehouse.OpenSpec.steps/2
 module Gatehouse.OpenSpec
 module Gatehouse.OpenSpec.Approve
+module Gatehouse.OpenSpec.ApproveReplay
 module Gatehouse.OpenSpec.Archive
 module Gatehouse.OpenSpec.ArchiveBinaries
 module Gatehouse.OpenSpec.ArchiveIndex
+module Gatehouse.OpenSpec.ArchiveMove
 module Gatehouse.OpenSpec.ArchiveReady
 module Gatehouse.OpenSpec.ArchivedScenarios
 module Gatehouse.OpenSpec.AshSync

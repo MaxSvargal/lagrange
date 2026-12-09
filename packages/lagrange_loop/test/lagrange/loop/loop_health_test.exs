@@ -88,6 +88,30 @@ defmodule Lagrange.Loop.LoopHealthTest do
     assert waits(root)["c"] == "waiting on b, which waits on a, a draft"
   end
 
+  @tag scenario: "coding-loop/FR-2234/S1"
+  test "a line spells each dependency's own wait once", %{dir: dir} do
+    levels = 8
+
+    lattice =
+      for n <- 1..levels, side <- ["x", "y"], into: %{"a" => planned("status: draft\n")} do
+        deps = if n == 1, do: "a", else: "x#{n - 1}, y#{n - 1}"
+        {"#{side}#{n}", planned("status: approved\ndepends_on: [#{deps}]\n")}
+      end
+
+    root = repo!(dir, Map.put(lattice, "z", planned("status: approved\ndepends_on: [x8, y8]\n")))
+
+    tick(root)
+    line = waits(root)["z"]
+
+    for n <- 1..levels, side <- ["x", "y"] do
+      assert line |> String.split("#{side}#{n}, which waits on") |> length() == 2,
+             "#{side}#{n} is spelled once in #{line}"
+    end
+
+    assert line =~ "a, a draft"
+    assert byte_size(line) < 2_000
+  end
+
   @tag scenario: "coding-loop/FR-271/S3"
   test "a failed loop's change stays in the waiting list", %{dir: dir} do
     root = repo!(dir, %{"d" => planned()})

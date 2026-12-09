@@ -550,6 +550,8 @@
       "walks a context's own lib and test directories",
     "packages/gatehouse/lib/gatehouse/graph/tree.ex" =>
       "walks the graph's configured lib tree and its callers' directories",
+    "packages/gatehouse/lib/gatehouse/seat/prune.ex" =>
+      "lists the aborted-fetch files under a clone's `.git/objects`, which git never lists (`testing/FR-2074`)",
     "packages/gatehouse/lib/gatehouse/stale_dependents.ex" =>
       "lists the build directories under `_build`, which git ignores and so never lists",
     "packages/gatehouse/lib/gatehouse/tests/closure.ex" =>
@@ -570,6 +572,8 @@
       "walks one archived change's directory"
   },
   "link" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`sandbox/FR-1564`)",
     "ops/test/platform/platform_laws_new_domain_test.exs" =>
       "links the other packages and the lock into a copy tree under its tmp_dir, and a copied build's `priv` to the sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1636`)",
     "ops/test/platform/platform_laws_billing_test.exs" =>
@@ -596,6 +600,8 @@
       "links a checkout's `deps` to a sibling shared directory, never an ancestor (`testing/FR-1109`)",
     "ops/test/gates_worktree_check_test.exs" =>
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`gates/FR-026`)",
+    "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_node_modules_test.exs" =>
+      "links a `node_modules/.bin` entry to a sibling package file, as npm does, never an ancestor (`testing/FR-2068`)",
     "packages/gatehouse_openspec/test/gatehouse/open_spec/lane_new_warm_test.exs" =>
       "links a build's dependency `priv` to a sibling `deps/`, as Mix does, never an ancestor (`testing/FR-1339`)",
     "ops/test/starter_warm_check_test.exs" =>
@@ -668,6 +674,8 @@
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
   "tmp_dir" => %{
+    "packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs" =>
+      "builds its linked tree under the system temp directory and removes it on exit (`sandbox/FR-1564`)",
     "packages/lagrange_hosting/test/lagrange/hosting/beam/workspace_service_test.exs" =>
       "its unix socket sits under the system temp directory, as a test's own directory exceeds the socket path limit, and is removed on exit",
     "packages/lagrange_storage/test/lagrange/storage/backend_parity_test.exs" =>

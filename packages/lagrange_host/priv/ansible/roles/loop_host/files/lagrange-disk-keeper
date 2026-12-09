@@ -7,8 +7,9 @@
 # It empties the apt cache, prunes the build cache and the dangling images of the system container engine and of
 # every rootless one under /run/user/*/docker.sock (never a volume, a container or a tagged image); a socket no
 # engine answers within 10 s is skipped with "skipped: no engine at SOCK" and is no failure. It removes core
-# dumps older than N days (default 3) and *.log files older than N days (default 14) under each --logs DIR; a path
-# that vanishes while it walks is no failure. Each step prints the MiB it removed, the sum of what it deleted; a step
+# dumps older than N days (default 3) and *.log files older than N days (default 14) at most three levels under
+# each --logs DIR, never inside a git checkout, deps, _build or node_modules; a path that vanishes while it walks is
+# no failure. Each step prints the MiB it removed, the sum of what it deleted; a step
 # that fails is written to the journal at warning level and the pass goes on, then exits 1. The _build and deps of
 # quiet worktrees are the worktree sweep's, /tmp is the tmpfiles rules', the journal is journald's ceiling. With
 # --held it first writes CONF, a tmpfiles.d file
@@ -68,16 +69,46 @@ docker_prune() {
   count_docker <<<"$out"
 }
 
+# old_files DAYS PATTERN [--top] DIR...: with --top only the files directly in each DIR.
 # A path that vanishes during the walk is ENOENT from find, which is no failure; any other error of find is.
 old_files() {
-  local dir="$1" days="$2" pattern="$3" out rc=0 errors
-  [ -d "$dir" ] || return 0
-  out="$(LC_ALL=C find "$dir" -xdev -ignore_readdir_race -type f -name "$pattern" -mtime "+$days" \
-    -delete -printf 'size %s\n' 2>&1)" || rc=1
+  local days="$1" pattern="$2" depth=() dirs=() d out rc=0 errors
+  shift 2
+  [ "${1:-}" = --top ] && depth=(-maxdepth 1) && shift
+  for d; do [ -d "$d" ] && dirs+=("$d"); done
+  [ "${#dirs[@]}" -gt 0 ] || return 0
+  out="$(LC_ALL=C find "${dirs[@]}" -xdev -ignore_readdir_race "${depth[@]}" -type f -name "$pattern" \
+    -mtime "+$days" -delete -printf 'size %s\n' 2>&1)" || rc=1
   count < <(awk '$1 == "size" { print $2 }' <<<"$out")
   errors="$(grep -v -e '^size ' -e ': No such file or directory$' -e '^$' <<<"$out")"
   [ -n "$errors" ] && printf '%s\n' "$errors" >&2 && return 1
   [ "$rc" = 0 ] || grep -q ': No such file or directory$' <<<"$out"
+}
+
+# DIR and the directories at most two levels under it, NUL-separated, leaving out symlinks, git checkouts
+# (a directory holding .git) and every .git, deps, _build and node_modules with what is under them.
+log_dirs() {
+  local level=("$1") next d sub depth
+  shopt -s nullglob dotglob
+  for depth in 0 1 2; do
+    next=()
+    for d in "${level[@]}"; do
+      printf '%s\0' "$d"
+      [ "$depth" -lt 2 ] || continue
+      for sub in "$d"/*/; do
+        sub="${sub%/}"
+        case "${sub##*/}" in .git | deps | _build | node_modules) continue ;; esac
+        [ -L "$sub" ] || [ -e "$sub/.git" ] || next+=("$sub")
+      done
+    done
+    level=("${next[@]}")
+  done
+}
+
+old_logs() {
+  local dirs
+  mapfile -d '' dirs < <(log_dirs "$1")
+  old_files "$log_days" '*.log' --top "${dirs[@]}"
 }
 
 # The top entries of $tmp a live process has as its cwd or an open file, one tmpfiles `x` line each; a name
@@ -113,11 +144,11 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 for dir in $crash; do
-  step "core dumps in $dir" old_files "$dir" "$core_days" '*'
+  step "core dumps in $dir" old_files "$core_days" '*' "$dir"
 done
 
 for dir in "${logs[@]}"; do
-  step "logs in $dir" old_files "$dir" "$log_days" '*.log'
+  step "logs in $dir" old_logs "$dir"
 done
 
 df -Pm -- "$path" | awk -v p="$path" 'NR == 2 { printf "free %d MiB of %d MiB on %s\n", $4, $2, p }'

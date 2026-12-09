@@ -160,6 +160,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
     {"GATEHOUSE_SEAT_CPUS", :integer, nil, "A CPU count in place of the machine's."},
+    {"GATEHOUSE_SEAT_GARBAGE_HOURS", :integer, "6",
+     "Age in hours past which the seat prune removes aborted-fetch files."},
     {"GATEHOUSE_SEAT_REPORT_MS", :integer, "20000",
      "Milliseconds after which a remote seat call fails."},
     {"GATEHOUSE_TEST_CASES", :integer, nil, "Pins the cases a test run is sized for."},
@@ -171,6 +173,8 @@ defmodule Gatehouse.Config do
      "enforce lets the time budget refuse a hand-back."},
     {"GATEHOUSE_VM_CEILING", :integer, nil, "The VM memory ceiling in MB."},
     {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."},
+    {"GATEHOUSE_WARNS_AHEAD", :integer, "0",
+     "Days past today a run judges end dates at; the train sets 1."},
     {"GATEHOUSE_YAML_CACHE", :path, nil, "Where parsed contracts are kept; off keeps none."}
   ]
   @knob_names Map.new(@knobs, fn {name, kind, default, doc} ->

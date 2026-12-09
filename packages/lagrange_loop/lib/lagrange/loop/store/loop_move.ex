@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Store.LoopMove do
 
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
-  @ends [:converged, :stalled, :refused, :failed, :stopped]
+  @ends [:converged, :stalled, :refused, :failed, :stopped, :abandoned]
   @moves %{
     finish: %{running: [:waiting | @ends], waiting: @ends},
     park: %{running: [:waiting]},

@@ -474,12 +474,12 @@ defmodule Lagrange.Loop.Inbox do
   picker now skips (`coding-loop/FR-248`): the run ends with the ask
   `withdrawn: REASON` and a `skipped` event records the reason. The
   withdrawn runs. `:defined` is `tree`'s Mix tasks, passed to
-  `Lagrange.Loop.Tasks.pick/3` (`coding-loop/FR-417`).
+  `Lagrange.Loop.Tasks.pick/3` (`coding-loop/FR-417`). `:roadmap` is
+  `tree`'s, else built once for every run (`coding-loop/FR-2233`).
   """
   @spec withdraw(Path.t(), Path.t(), keyword()) :: [struct()]
   def withdraw(root, tree, opts \\ []) do
     {stale, runs} = superseded(root)
-    pick = Keyword.take(opts, [:defined])
 
     held =
       case runs |> Enum.map(& &1.change) |> Enum.uniq() do
@@ -487,7 +487,11 @@ defmodule Lagrange.Loop.Inbox do
           %{}
 
         changes ->
-          pick = Keyword.put(pick, :roadmap, Gatehouse.OpenSpec.Roadmap.build(tree))
+          pick =
+            opts
+            |> Keyword.take([:defined])
+            |> Keyword.put(:roadmap, opts[:roadmap] || Gatehouse.OpenSpec.Roadmap.build(tree))
+
           Map.new(changes, &{&1, elem(Tasks.pick(tree, &1, pick), 1)})
       end
 
@@ -627,6 +631,31 @@ defmodule Lagrange.Loop.Inbox do
   end
 
   @doc """
+  Ends the waiting `run` `abandoned` with `reason` and closes its open ask
+  (`coding-loop/FR-2237`); its loop is left to the caller to settle. The run.
+  """
+  @spec abandon_run(Path.t(), struct(), String.t()) :: struct()
+  def abandon_run(root, run, reason) do
+    Ash.create!(
+      Event,
+      %{
+        loop_id: run.loop_id,
+        task_run_id: run.id,
+        repo_root: root,
+        change: run.change,
+        task: run.task,
+        kind: "abandoned",
+        data: %{"task" => run.task, "reason" => reason, "ask" => run.ask}
+      },
+      action: :record
+    )
+
+    run = Ash.update!(run, %{ask: "abandoned: " <> reason}, action: :abandon)
+    close_ask(root, run)
+    run
+  end
+
+  @doc """
   Why the run `run` can no longer take an answer (`coding-loop/FR-737`):
   `its run is gone` for `nil`, `its run was withdrawn: REASON` for a
   withdrawn run, else `its run is STATE`.
@@ -636,6 +665,9 @@ defmodule Lagrange.Loop.Inbox do
 
   def ended(%{state: :failed, ask: "withdrawn: " <> reason}),
     do: "its run was withdrawn: " <> reason
+
+  def ended(%{state: :abandoned, ask: "abandoned: " <> reason}),
+    do: "its run was abandoned: " <> reason
 
   def ended(%{state: state}), do: "its run is #{state}"
 

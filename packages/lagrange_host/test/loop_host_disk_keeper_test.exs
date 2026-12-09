@@ -5,7 +5,9 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # ones, prints the MiB each step deleted, takes a path that vanishes mid-walk as
   # no failure, goes on past a failed step, and the loop_host role installs it with an
   # hourly timer; no /tmp sweep removes a mix lock dir or an entry a live process
-  # holds; coding-loop/FR-1908 the health service passes the role's disk floor.
+  # holds; deployment/FR-2300 the log pass stays within three levels and out of
+  # checkouts and build trees; coding-loop/FR-1908 the health service passes the
+  # role's disk floor.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -185,6 +187,41 @@ echo "/dev/x 1000 900 100 90% /"
     end
   end
 
+  @tag scenario: "deployment/FR-2300/S1"
+  test "the log pass removes old logs near the top and never walks a checkout or a build tree",
+       %{tmp_dir: dir} do
+    lanes = Path.join(dir, "logs")
+    gone = for f <- ["old.log", "tmp/lane/old.log", "x/y/old.log"], do: file!(lanes, f, 20)
+
+    kept =
+      for f <- [
+            "wt/old.log",
+            "wt/a/old.log",
+            "wt/deps/x/old.log",
+            "wt/a/b/c/d/e/old.log",
+            "x/y/z/old.log",
+            "x/y/z/w/old.log",
+            "x/node_modules/old.log",
+            "x/_build/old.log",
+            "x/deps/old.log"
+          ],
+          do: file!(lanes, f, 20)
+
+    new_log = file!(lanes, "new.log", 1)
+    File.write!(Path.join(lanes, "wt/.git"), "gitdir: /elsewhere\n")
+    locked = Path.join(lanes, "wt/locked")
+    File.mkdir_p!(locked)
+    File.chmod!(locked, 0)
+    on_exit(fn -> File.chmod(locked, 0o755) end)
+
+    {out, 0} = keep!(dir)
+
+    refute out =~ "lagrange-disk-keeper:", out
+    refute out =~ "Permission denied", out
+    for f <- gone, do: refute(File.exists?(f), f)
+    for f <- [new_log | kept], do: assert(File.exists?(f), f)
+  end
+
   @tag scenario: "deployment/FR-1682/S6"
   test "a socket no engine answers is skipped, not a failure, and a live engine is still pruned",
        %{tmp_dir: dir} do
@@ -299,7 +336,7 @@ echo "/dev/x 1000 900 100 90% /"
     assert timer =~ "Persistent=true\n"
 
     health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
-    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --slo"
+    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb"
     assert File.read!(Path.join(@role, "defaults/main.yml")) =~ "lagrange_health_disk_floor: 20\n"
   end
 end

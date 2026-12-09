@@ -73,6 +73,7 @@ defmodule Lagrange.Loop.Runner do
     Settle,
     Skills,
     Slot,
+    SlotDeps,
     Spend,
     StoppedRules,
     TaskGate,
@@ -144,7 +145,7 @@ defmodule Lagrange.Loop.Runner do
                %{
                  root: root,
                  changes: changes,
-                 base: opts[:start_at],
+                 base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
                  config: config,
                  env: opts[:env] || System.get_env(),
                  sign_ins: sign_ins
@@ -516,7 +517,7 @@ defmodule Lagrange.Loop.Runner do
     deadline = if m = config[:slot_wait_minutes], do: [deadline_ms: m * 60_000], else: []
 
     st = %{loop: loop, root: root}
-    live = &Gc.holders(Enum.reject(&1, fn {_path, holder} -> Gc.gone_holder?(holder) end))
+    live = &Gc.holders(Enum.reject(&1, fn {path, holder} -> Gc.reclaimable?(path, holder) end))
 
     waiting = fn held ->
       holders = live.(held)
@@ -545,7 +546,7 @@ defmodule Lagrange.Loop.Runner do
       end
 
     reclaim = fn path, holder ->
-      if Gc.gone_holder?(holder) do
+      if Gc.reclaimable?(path, holder) do
         [returned] = Gc.holders([{path, holder}])
         Gc.return_slot(root, path, loop.base, holder, locked: true)
         record(st, nil, nil, "slot_reclaimed", returned)
@@ -2149,10 +2150,61 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
-    case presize(st, task, given) do
+    with :ok <- sync_deps(st, given, task.change),
+         nil <- presize(st, task, given) do
+      start_sized(st, task, switched, given)
+    else
       {:split, split} -> run_presplit(st, task, switched, split)
-      nil -> start_sized(st, task, switched, given)
+      {:error, reason} -> deps_park(st, task, given, reason)
     end
+  end
+
+  # `coding-loop/FR-2241`: a slot's git deps meet its `mix.lock` before any turn.
+  defp sync_deps(%{worktree: wt} = st, run, change) do
+    warm = with %{warm: warm} <- HostProfile.pool(st[:profile]), do: warm
+
+    sources = SlotDeps.sources(wt, st.root, warm)
+
+    case SlotDeps.sync(wt, sources: sources, fetch: st[:refetch]) do
+      {:ok, []} ->
+        :ok
+
+      {:ok, synced} ->
+        record(st, run, change, "slot_deps_synced", %{"dir" => wt, "deps" => synced})
+        :ok
+
+      {:error, _} = error ->
+        error
+    end
+  end
+
+  defp deps_park(st, task, given, reason) do
+    run = given || started(st, task)
+
+    ask =
+      "harness:slot-deps: #{reason}; bring the slot's deps/ to its mix.lock on the host, " <>
+        "then answer with mix lagrange.loop answer"
+
+    Inbox.alert(st.root, st.config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: task.change,
+      task: task.id,
+      key: "harness:#{task.change}:#{task.id}:slot-deps",
+      reason: ask,
+      data: %{"cause" => "slot-deps"}
+    })
+
+    record(st, run, task.change, "verdict", %{
+      "task" => task.id,
+      "verdict" => "waiting",
+      "ask" => ask,
+      "environment" => "harness",
+      "cause" => "slot-deps"
+    })
+
+    Ash.update!(run, %{ask: ask, kind: "harness"}, action: :park)
+    {%{st | session: nil, last_check: nil}, :waiting}
   end
 
   # `coding-loop/FR-1652`: a task whose estimate does not fit the session's soft share is
@@ -5551,6 +5603,8 @@ defmodule Lagrange.Loop.Runner do
          :ok <- settle_left(root, loop, run),
          aside = set_aside(worktree, run, config),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
+         deps = %{loop: loop, root: root, worktree: worktree, profile: profile},
+         :ok <- step("bring deps/ to mix.lock", sync_deps(deps, run, run.change)),
          {:ok, task} <- task_of(worktree, run) do
       radius = run.radius || :coupled
       entry = Config.model(config, :coder, radius) |> Keyword.put(:model, run.model)
@@ -5918,27 +5972,26 @@ defmodule Lagrange.Loop.Runner do
   # parked on, else the base. A recorded slot whose owner file names another loop, or
   # none, is not the loop's any more: the answer takes a slot of the pool in the same
   # order (`coding-loop/FR-587`). So is one another run of the loop still runs in: the
-  # loop itself, or another answer (`coding-loop/FR-668`). `{:ok, restored | nil, loop}`.
-  defp restore_worktree(root, {loop, run, brings}, {_pool, config, _text} = slot, opts) do
+  # loop itself, or another answer (`coding-loop/FR-668`). A gone worktree outside this
+  # host's slot root takes a slot here, or ends the run abandoned when its kept work is
+  # not in this repository (`coding-loop/FR-2237`). `{:ok, restored | nil, loop}`.
+  defp restore_worktree(root, {loop, run, brings}, {pool, config, _text} = slot, opts) do
     path = loop.worktree
     prepare = [prepare: Keyword.get(opts, :prepare, true), steps: config[:prepare]]
 
+    taking =
+      prepare ++
+        [slot_waits: opts[:slot_waits], share: opts[:share], pool_profile: opts[:pool_profile]]
+
     cond do
       Slot.slot?(path) and not answer_holds?(loop, run, path) ->
-        take_slot(
-          root,
-          {loop, run, brings},
-          slot,
-          prepare ++
-            [
-              slot_waits: opts[:slot_waits],
-              share: opts[:share],
-              pool_profile: opts[:pool_profile]
-            ]
-        )
+        take_slot(root, {loop, run, brings}, slot, taking)
 
       File.dir?(path) ->
         {:ok, nil, loop}
+
+      pool && Path.dirname(path) != Path.expand(pool.dir) ->
+        rehome(root, {loop, run, brings}, slot, taking)
 
       true ->
         _ = Git.run(root, ["worktree", "prune"])
@@ -5951,6 +6004,25 @@ defmodule Lagrange.Loop.Runner do
 
         with :ok <- step("add the worktree #{path} from #{source} #{from}", added),
              do: {:ok, %{"source" => source, "from" => from, "worktree" => path}, loop}
+    end
+  end
+
+  defp rehome(root, {loop, run, _brings} = parked, {pool, _config, _text} = slot, taking) do
+    kept = run.ref || "refs/heads/" <> run.branch
+    from = loop.worktree
+
+    if Git.commit(root, kept) do
+      with {:ok, restored, loop} <- take_slot(root, parked, slot, taking),
+           do: {:ok, Map.put(restored, "rehomed_from", from), loop}
+    else
+      reason =
+        "its worktree #{loop.worktree} lies outside this host's slot root #{pool.dir} " <>
+          "and its kept work #{kept} is not in this repository"
+
+      Inbox.abandon_run(root, run, reason)
+      Lagrange.Loop.Store.LoopMove.settle_loop(loop.id)
+      IO.puts("run #{String.slice(run.id, 0, 8)} abandoned: #{reason}")
+      {:ok, :abandoned}
     end
   end
 

@@ -46,8 +46,8 @@ defmodule Lagrange.Loop.Tasks do
   `:base` is skipped with every open task after it, one marked `{skip: R}`
   alone (`coding-loop/FR-430`). `:defined` is the checkout's Mix tasks as
   `Gatehouse.OpenSpec.Ready.defined/1` read them; without it the checkout is
-  read (`coding-loop/FR-417`). `:roadmap` is a prebuilt
-  `Gatehouse.OpenSpec.Roadmap.build/1` of `root`; without it one is built.
+  read (`coding-loop/FR-417`). `:roadmap` is `root`'s roadmap, built when
+  absent.
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do

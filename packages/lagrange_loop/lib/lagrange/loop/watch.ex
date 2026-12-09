@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.Watch do
   alias Lagrange.Loop.{Pin, PriorityHold, Reap, Refusals, Slot, Spend, Stalls, StreamCost, Tasks}
   alias Lagrange.Loop.MachineParks
   alias Lagrange.Loop.Store.{Event, Hold, Item, Lease, Loop, LoopMove, TaskRun}
-  alias Lagrange.Loop.Units
+  alias Lagrange.Loop.{ServiceUnit, Units}
 
   @type row :: %{
           id: String.t(),
@@ -93,7 +93,8 @@ defmodule Lagrange.Loop.Watch do
   `:staging` (the options of `Lagrange.Loop.Staging.tick/4`), `:pin` and
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
-  options of `Lagrange.Loop.DepsRefresh.tick/3`), `:tick_clock` (`fn -> ms end`,
+  options of `Lagrange.Loop.DepsRefresh.tick/3`), `:main_repair` (the options of
+  `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:tick_clock` (`fn -> ms end`,
   the clock of the phase times, `coding-loop/FR-418`; default the monotonic
   clock), and the runner
   options passed through. Returns the decision with the commit read. A base
@@ -206,7 +207,9 @@ defmodule Lagrange.Loop.Watch do
     warm(root, commit, opts)
 
     {_, withdraw_ms} =
-      timed(clock, fn -> Inbox.withdraw(root, view, defined: defined(view, commit)) end)
+      timed(clock, fn ->
+        Inbox.withdraw(root, view, defined: defined(view, commit), roadmap: roadmap)
+      end)
 
     Lagrange.Loop.Settle.tick(root, commit, config,
       now: opts[:settle_now],
@@ -513,6 +516,31 @@ defmodule Lagrange.Loop.Watch do
       :deps_refresh,
       Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
     )
+    |> Map.put(
+      :main_repair,
+      Lagrange.Loop.MainRepair.watch(
+        root,
+        base,
+        Keyword.merge([now: tick.now, start: repair_start(opts)], opts[:main_repair] || [])
+      )
+    )
+  end
+
+  # `coding-loop/FR-2231`: a repair session starts in its unit as a loop does.
+  defp repair_start(opts) do
+    case opts[:start] do
+      :unit ->
+        &Lagrange.Loop.MainRepair.start/2
+
+      fun when is_function(fun, 3) ->
+        fn root, request ->
+          fun.("repair", [request.change], root: root, sha: request.sha, log: request.log)
+          {:ok, request.change}
+        end
+
+      _ ->
+        fn _root, _request -> {:error, "this watch starts no loop unit"} end
+    end
   end
 
   @doc """
@@ -1157,15 +1185,17 @@ defmodule Lagrange.Loop.Watch do
   defp ran_reason(_id, nil), do: []
 
   defp dependency_reason(r, by_id, ended),
-    do: "waiting on " <> blockers(r, by_id, ended, MapSet.new([r.id]))
+    do: "waiting on " <> elem(blockers(r, by_id, ended, MapSet.new([r.id])), 0)
 
+  # `coding-loop/FR-2234`: `seen` runs through the siblings, so a line spells
+  # each change's own wait once.
   defp blockers(r, by_id, ended, seen) do
     named = Enum.map(Map.get(r, :dangling, []), &"#{&1}, which names no change")
 
-    Enum.join(
-      Enum.map(Map.get(r, :open, []), &blocker(&1, r, by_id, ended, seen)) ++ named,
-      ", "
-    )
+    {parts, seen} =
+      Enum.map_reduce(Map.get(r, :open, []), seen, &blocker(&1, r, by_id, ended, &2))
+
+    {Enum.join(parts ++ named, ", "), seen}
   end
 
   # `dependent` waits on `id`; a reason that names what `dependent` cites
@@ -1181,27 +1211,28 @@ defmodule Lagrange.Loop.Watch do
 
     cond do
       r == nil or MapSet.member?(seen, id) ->
-        named
+        {named, seen}
 
       r.status in [nil, "draft"] ->
-        "#{id}, a draft"
+        {"#{id}, a draft", seen}
 
       match?({:wait, _, _}, ended[id]) ->
         {:wait, _line, blocker} = ended[id]
-        "#{id}, #{blocker}"
+        {"#{id}, #{blocker}", seen}
 
       ended[id] ->
         {loop, outcome, _at} = ended[id]
-        "#{id}, whose loop #{loop} ended #{outcome}"
+        {"#{id}, whose loop #{loop} ended #{outcome}", seen}
 
       Map.get(r, :tasks) == 0 ->
-        "#{id}, which has no open task and is not archived"
+        {"#{id}, which has no open task and is not archived", seen}
 
       Map.get(r, :open, []) != [] or Map.get(r, :dangling, []) != [] ->
-        "#{id}, which waits on " <> blockers(r, by_id, ended, MapSet.put(seen, id))
+        {text, seen} = blockers(r, by_id, ended, MapSet.put(seen, id))
+        {"#{id}, which waits on " <> text, seen}
 
       true ->
-        named
+        {named, seen}
     end
   end
 
@@ -1962,6 +1993,10 @@ defmodule Lagrange.Loop.Watch do
   # it starts again.
   defp ended_with_open_tasks(root, commit, {ran, resume, ended}, newest) do
     asking = Enum.group_by(Inbox.waiting(root), & &1.change)
+
+    holds =
+      Map.new(Lagrange.Loop.Blocked.held(root), fn {run, data} -> {run.id, data["hold"]} end)
+
     tried = tried(root, commit)
     handed = Map.new(ran, &{&1, Lagrange.Loop.Train.handed(root, &1)})
 
@@ -1970,24 +2005,11 @@ defmodule Lagrange.Loop.Watch do
         match?(%{outcome: o} when o in [:converged, :waiting], newest[change]),
         reduce: {ran, resume, ended} do
       {ran, resume, ended} ->
+        runs = asking[change] || []
+
         cond do
-          run = List.first(asking[change] || []) ->
-            asked =
-              run
-              |> TaskRun.asked()
-              |> String.split("\n")
-              |> hd()
-              |> String.slice(0, 200)
-
-            short = String.slice(run.id, 0, 8)
-
-            {ran, resume,
-             Map.put(
-               ended,
-               change,
-               {:wait, "its run #{short} waits on its ask: #{asked}",
-                "whose run #{short} waits on its ask"}
-             )}
+          run = Enum.find(runs, &is_binary(&1.ask)) || List.first(runs) ->
+            {ran, resume, Map.put(ended, change, run_wait(run, holds))}
 
           match?(%{kind: "land_queued"}, handed[change]) ->
             %{"branch" => branch, "head" => head} = handed[change].data
@@ -2014,6 +2036,24 @@ defmodule Lagrange.Loop.Watch do
             {MapSet.delete(ran, change), resume_from(root, resume, change, [newest[change]]),
              ended}
         end
+    end
+  end
+
+  # `coding-loop/FR-2235`: a run a blocked note holds (`coding-loop/FR-779`)
+  # names its hold, not an ask.
+  defp run_wait(run, holds) do
+    short = String.slice(run.id, 0, 8)
+
+    case holds[run.id] do
+      hold when is_binary(hold) ->
+        {:wait, "its run #{short} holds on #{hold}, which lifts by itself",
+         "whose run #{short} holds on #{hold}"}
+
+      _ ->
+        asked = run |> TaskRun.asked() |> String.split("\n") |> hd() |> String.slice(0, 200)
+
+        {:wait, "its run #{short} waits on its ask: #{asked}",
+         "whose run #{short} waits on its ask"}
     end
   end
 
@@ -3147,7 +3187,7 @@ defmodule Lagrange.Loop.Watch do
     start =
       case opts[:start] do
         :unit ->
-          fn -> lander_unit(root, path(opts)) end
+          fn -> lander_unit(root, opts) end
 
         :task ->
           fn ->
@@ -3174,19 +3214,30 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.lander(root, config, start)
   end
 
-  defp lander_unit(root, path) do
+  defp lander_unit(root, opts) do
     key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
 
-    args =
-      ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
-        ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
-        Enum.flat_map(@passed, &["--setenv", &1]) ++
-        ["--", find("mix", path) || "mix", "gatehouse.land", "run"]
+    with {:ok, mix} <- toolchain_mix(opts) do
+      args =
+        ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
+          ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
+          Enum.flat_map(@passed, &["--setenv", &1]) ++
+          ["--", mix, "gatehouse.land", "run"]
 
-    case System.cmd(find("systemd-run", path), args, stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
+      case System.cmd(find("systemd-run", path(opts)), args, stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {out, code} -> {:error, "systemd-run exited #{code}: #{out}"}
+      end
+    end
+  end
+
+  # `coding-loop/FR-2236`: a unit the watch starts runs the watch's own mix;
+  # `:elixir_lib` names another Elixir's `lib/elixir`.
+  defp toolchain_mix(opts) do
+    case opts[:elixir_lib] do
+      nil -> ServiceUnit.mix()
+      lib -> ServiceUnit.mix(lib)
     end
   end
 
@@ -3237,8 +3288,14 @@ defmodule Lagrange.Loop.Watch do
   # `name` for the loop `run`: the loop's slice, environment and
   # `ExecStopPost` reap, with `props` before them.
   defp systemd_run(root, {name, run}, props, command, opts) do
+    case toolchain_mix(opts) do
+      {:ok, mix} -> systemd_run(root, {name, run}, props, command, opts, mix)
+      {:error, why} -> {why, 127}
+    end
+  end
+
+  defp systemd_run(root, {name, run}, props, command, opts, mix) do
     path = path(opts)
-    mix = find("mix", path) || "mix"
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
     reap = Enum.join([mix, "lagrange.loop", "reap", "--loop", run], " ")
 

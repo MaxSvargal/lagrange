@@ -216,3 +216,36 @@ already has to exist (`prompt_names`), so the check holds.
 - **GIVEN** the shipped orchestrator skill
 - **WHEN** a test reads its lane-start steps
 - **THEN** they name `mix gatehouse.disk` before the worktree is created, and say a status of 75 means wait
+
+### Requirement: `testing/FR-2074` - the seat's daily prune removes aborted-fetch garbage
+
+`mix gatehouse.seat.prune` SHALL, in each registered repository and
+before its lane prune, remove every file of the repository's git
+directory named `objects/pack/tmp_pack_*`, `objects/pack/tmp_idx_*` or
+`objects/tmp_obj_*` whose modification time is older than the garbage
+bound, then run `git gc --auto` there, and print one line
+`garbage: removed N files, B bytes in PATH`. A file younger than the
+bound SHALL stay, so a live fetch is never touched. The bound SHALL be
+`GATEHOUSE_SEAT_GARBAGE_HOURS` when set, else 6 hours; a value that is
+not a positive integer SHALL remove nothing and print a line naming the
+value. The lane prune SHALL run only in a repository that has linked
+worktrees, so a lane-gate seat clone gets the sweep and no `mix` call.
+The registry the `loop_host` role writes SHALL hold every lane-gate seat
+clone of the account besides its loop checkouts, and the role SHALL set
+the bound of the prune's service from the one role setting that also
+bounds the seat fetch (`deployment/FR-2301`).
+
+#### Scenario: old garbage goes, young garbage and packs stay {#testing/FR-2074/S1}
+- **GIVEN** a registered repository holding a `tmp_pack_*` and a `tmp_obj_*` file aged 7 hours, a `tmp_pack_*` file aged 1 hour, and two packs with `gc.autoPackLimit` 1
+- **WHEN** `mix gatehouse.seat.prune` runs
+- **THEN** the two old files are gone, the young one stays, the output names 2 files and their summed bytes, and the repository holds one pack after `git gc --auto`
+
+#### Scenario: a bound that does not parse removes nothing {#testing/FR-2074/S2}
+- **GIVEN** the repository of S1 and `GATEHOUSE_SEAT_GARBAGE_HOURS=soon`
+- **WHEN** `mix gatehouse.seat.prune` runs
+- **THEN** all three garbage files stay and the output names the value `soon`
+
+#### Scenario: a seat clone gets the sweep and no lane prune {#testing/FR-2074/S3}
+- **GIVEN** a registered clone with no linked worktree and an old `tmp_pack_*` file
+- **WHEN** `mix gatehouse.seat.prune` runs
+- **THEN** the file is gone and the lane prune was not run in it

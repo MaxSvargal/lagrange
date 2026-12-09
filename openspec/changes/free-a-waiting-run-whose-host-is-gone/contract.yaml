@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2237/S1
+    test: packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2237/S2
+    test: packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2239/S1
+    test: packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2239/S2
+    test: packages/lagrange_loop/test/free_a_waiting_run_whose_host_is_gone_test.exs
+    app: lagrange_loop
