@@ -86,7 +86,8 @@ defmodule Lagrange.Loop.Config do
     (`coding-loop/FR-349`), `batch_rotate:` (`coding-loop/FR-254`, `coding-loop/FR-350`),
     `turn_waits:` (`coding-loop/FR-481`), `coder_rules:`, the product's `{name, fix}`
     lines of the coder prompt (`coding-loop/FR-2187`), `bash_output_chars:`, the coder's Bash output cap
-    (`coding-loop/FR-2162`), and `config_dir:`, the default account's
+    (`coding-loop/FR-2162`), `models: [scout:]`, the coder's read-only subagent model (default haiku,
+    `nil` drops it; `coding-loop/FR-2160`), and `config_dir:`, the default account's
     `CLAUDE_CONFIG_DIR`, unset when `nil` (`coding-loop/FR-471`).
   - `standing:`: the decisions the owner leaves to the loop, `overflow:`,
     `base_moved:`, `reserve:` and `split_depth:` (`coding-loop/FR-469`,
@@ -136,6 +137,7 @@ defmodule Lagrange.Loop.Config do
     turn_waits: :deny,
     coder_rules: [],
     bash_output_chars: 15_000,
+    scout_model: "haiku",
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -275,6 +277,7 @@ defmodule Lagrange.Loop.Config do
   @impl true
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
+    {section, scout} = scout_model!(section)
     models = models!(Keyword.fetch!(section, :models))
     tiers = tiers!(section[:tiers], models)
     Enum.each(@radii, &standard_independent!(models, tiers, &1))
@@ -282,6 +285,7 @@ defmodule Lagrange.Loop.Config do
 
     section
     |> Keyword.put(:models, models)
+    |> Keyword.put(:scout_model, scout)
     |> Keyword.put(:tiers, tiers)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
@@ -316,6 +320,14 @@ defmodule Lagrange.Loop.Config do
   end
 
   @doc """
+  The scout model of a coder turn under `config`, `nil` when it has none:
+  `models: [scout: nil]`, or `turn_waits: :allow`, which leaves out the hook
+  that confines the subagent (`coding-loop/FR-2160`).
+  """
+  @spec scout(keyword()) :: String.t() | nil
+  def scout(config), do: if(config[:turn_waits] != :allow, do: config[:scout_model])
+
+  @doc """
   The round cap of a coder turn under `config` (`coding-loop/FR-1650`,
   `coding-loop/FR-2068`): the `idle_rounds:` setting, whatever the session
   budget, `nil` when `false`.
@@ -337,6 +349,23 @@ defmodule Lagrange.Loop.Config do
         raise ArgumentError,
               "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer nor false"
     end
+  end
+
+  defp scout_model!(section) do
+    {scout, models} =
+      case Keyword.fetch(section[:models], :scout) do
+        {:ok, scout} -> {scout, Keyword.delete(section[:models], :scout)}
+        :error -> {section[:scout_model], section[:models]}
+      end
+
+    unless is_nil(scout) or (is_binary(scout) and scout != ""),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [models: [scout: #{inspect(scout)}]] is neither a model name nor nil"
+        )
+
+    {Keyword.put(section, :models, models), scout}
   end
 
   defp bash_output_chars!(section) do

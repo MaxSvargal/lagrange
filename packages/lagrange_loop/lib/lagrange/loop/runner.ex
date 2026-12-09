@@ -3757,16 +3757,20 @@ defmodule Lagrange.Loop.Runner do
       end
     end
 
+    scout = Config.scout(st.config)
+
     request = %{
       prompt: a.prompt,
-      system: Prompt.system(st.config[:coder_rules] || []),
-      settings: Prompt.settings(st.config[:turn_waits], st.config[:bash_output_chars]),
+      system: Prompt.system(st.config[:coder_rules] || [], scout != nil),
+      settings:
+        Prompt.settings(st.config[:turn_waits], st.config[:bash_output_chars], scout != nil),
       cwd: st.worktree,
       model: entry,
       resume: a.resume,
       schema: Prompt.note_schema(),
-      tools: RolePrompt.tools(:coder, st.config[:turn_waits]),
-      env: [{"LAGRANGE_LOOP_SOFT", soft_file}],
+      tools: RolePrompt.tools(:coder, st.config[:turn_waits], scout != nil),
+      agents: scout && Prompt.scout_agents(scout),
+      env: [{"LAGRANGE_LOOP_SOFT", soft_file}] ++ scout_env(scout),
       on_call: on_call,
       on_event: &subagent_run(runs, &1)
     }
@@ -3786,6 +3790,9 @@ defmodule Lagrange.Loop.Runner do
       :ets.delete(seen)
     end
   end
+
+  defp scout_env(nil), do: []
+  defp scout_env(model), do: [{"CLAUDE_CODE_SUBAGENT_MODEL", model}]
 
   # coding-loop/FR-1876: the launch the account window gate checks.
   defp launch(st, task, entry, kind) do

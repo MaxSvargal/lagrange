@@ -96,6 +96,10 @@ defmodule Lagrange.Loop.Prompt do
     "required" => ["done", "fragile", "next"]
   }
 
+  @scout_line "When a question needs more than three files read, start the `scout` agent with `Agent` (`subagent_type: scout`) and use its answer; read the lines you edit yourself. No other agent type runs.\n"
+
+  @scout_prompt "You read code for another agent and write nothing. Read at most eight files. Answer in at most 300 words, with file:line references and no code you were not asked for."
+
   @soft """
   The session is near its context budget. Reach a stable point now: finish the edit in hand, \
   stop, and end the turn with a closing note marked partial that says what is done, what is \
@@ -108,14 +112,31 @@ defmodule Lagrange.Loop.Prompt do
   the product's `coder_rules:` follow the `source_rules` list, one
   `- name: fix` line each (`coding-loop/FR-2187`).
   """
-  @spec system([{String.t(), String.t()}]) :: String.t()
-  def system(rules \\ [])
-  def system([]), do: @system
+  @spec system([{String.t(), String.t()}], boolean()) :: String.t()
+  def system(rules \\ [], scout \\ false), do: coder_rules(rules) <> scout_line(scout)
 
-  def system(rules) do
+  defp coder_rules([]), do: @system
+
+  defp coder_rules(rules) do
     anchor = "- `raw_ecto`: the Ash spelling, never `Repo` or `Ecto.Query`\n"
     lines = Enum.map_join(rules, fn {name, fix} -> "- #{name}: #{fix}\n" end)
     String.replace(@system, anchor, anchor <> lines, global: false)
+  end
+
+  defp scout_line(false), do: ""
+  defp scout_line(true), do: "\n" <> @scout_line
+
+  @doc "The `--agents` JSON of the scout on `model` (`coding-loop/FR-2160`)."
+  @spec scout_agents(String.t()) :: String.t()
+  def scout_agents(model) do
+    JSON.encode!(%{
+      "scout" => %{
+        "description" => "Reads files and answers with file:line references; writes nothing.",
+        "prompt" => @scout_prompt,
+        "tools" => ["Read", "Grep", "Glob"],
+        "model" => model
+      }
+    })
   end
 
   @doc "The closing note's JSON schema (`--json-schema`)."
@@ -132,11 +153,13 @@ defmodule Lagrange.Loop.Prompt do
   Bash that runs the hook `LAGRANGE_LOOP_TURN_HOOK` names, which refuses an
   in-turn gate, a waiting shell and a background job (`coding-loop/FR-480`,
   `coding-loop/FR-481`); `:allow` leaves it out.
+  With `scout`, a second `PreToolUse` entry on `Agent` runs the same hook, which
+  denies every agent type but `scout` (`coding-loop/FR-2160`).
   The `env` map also keeps what varies out of the cached prefix and caps a
   Bash output at `bash_output_chars` (`coding-loop/FR-2162`).
   """
-  @spec settings(:deny | :allow, pos_integer()) :: String.t()
-  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000) do
+  @spec settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
+  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false) do
     soft = %{
       "matcher" => "*",
       "hooks" => [
@@ -159,10 +182,14 @@ defmodule Lagrange.Loop.Prompt do
       ]
     }
 
+    agent = %{waits | "matcher" => "Agent|Task"}
+
     hooks =
-      if turn_waits == :allow,
-        do: %{"PostToolUse" => [soft]},
-        else: %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
+      cond do
+        turn_waits == :allow -> %{"PostToolUse" => [soft]}
+        scout -> %{"PostToolUse" => [soft], "PreToolUse" => [waits, agent]}
+        true -> %{"PostToolUse" => [soft], "PreToolUse" => [waits]}
+      end
 
     JSON.encode!(%{
       "env" => %{
@@ -214,7 +241,8 @@ defmodule Lagrange.Loop.Prompt do
       left: max(budget - peak, 0),
       turns: entry[:max_turns],
       worktree: worktree,
-      turn_waits: config[:turn_waits] || :deny
+      turn_waits: config[:turn_waits] || :deny,
+      scout: Config.scout(config) != nil
     }
   end
 

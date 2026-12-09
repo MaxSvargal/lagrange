@@ -386,6 +386,7 @@ defmodule Lagrange.Loop.Agent.Cli do
       optional("--max-turns", model[:max_turns]) ++
       optional("--max-budget-usd", model[:max_budget_usd]) ++
       optional("--tools", Map.get(request, :tools)) ++
+      optional("--agents", Map.get(request, :agents)) ++
       if(request.resume, do: ["--resume", session], else: ["--session-id", session])
   end
 
