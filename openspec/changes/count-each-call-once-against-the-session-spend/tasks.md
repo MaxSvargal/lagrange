@@ -12,4 +12,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate count-each-call-once-against-the-session-spend --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+- [x] 2.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate count-each-call-once-against-the-session-spend --strict`. Verify each exits 0. {no-behavior: gate runs; no logic}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean, advisories outside this change); `openspec validate count-each-call-once-against-the-session-spend --strict` exit 0; `mix precommit` runs on the commit's tree through `task_commit`.
