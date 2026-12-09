@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-04
-status: draft
+status: approved
 level: process
 depends_on: [keep-one-live-loop-per-change, free-the-slots-parked-loops-hold, restart-a-loop-that-crashed-on-the-platform]
 blast_radius: coupled

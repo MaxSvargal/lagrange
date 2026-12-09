@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-567/S1
+    test: test/lagrange/loop/launch_expected_parks_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-568/S1
+    test: test/lagrange/loop/launch_answers_test.exs
+    app: lagrange_loop

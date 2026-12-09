@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-990/S1
+    test: test/gatehouse/usage_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-990/S2
+    test: test/gatehouse/usage_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-990/S3
+    test: test/gatehouse/usage_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-990/S4
+    test: test/gatehouse/usage_rules_test.exs
+    app: gatehouse
+  - id: verification/FR-990/S5
+    test: test/mix/lagrange_gen_install_test.exs
+    app: lagrange_gen
