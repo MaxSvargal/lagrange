@@ -2,6 +2,8 @@
   ansible.builtin.include_role:
     name: storage
     tasks_from: image_ceilings.yml
+    apply:
+      tags: [ci_volumes]
   vars:
     lagrange_ceiling_images: "{{ lagrange_ci_volumes }}"
 
@@ -14,7 +16,10 @@
     mode: "0755"
 
 - name: Each volume
-  ansible.builtin.include_tasks: volume.yml
+  ansible.builtin.include_tasks:
+    file: volume.yml
+    apply:
+      tags: [ci_volumes]
   loop: "{{ lagrange_ci_volumes }}"
   loop_control:
     loop_var: lagrange_img
