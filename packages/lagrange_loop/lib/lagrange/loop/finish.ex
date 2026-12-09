@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.Finish do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.Git
+  alias Lagrange.Loop.{DesignChecklist, Git}
 
   @diff_bytes 60_000
 
@@ -39,9 +39,10 @@ defmodule Lagrange.Loop.Finish do
 
     """
     Review the finished change #{change} in #{worktree}.
-    What was approved: #{dir}/proposal.md, #{dir}/tasks.md, #{dir}/specs/ and the change's contract, if it has one.
+    What was approved: #{dir}/proposal.md, #{dir}/design.md, #{dir}/tasks.md, #{dir}/specs/ and the change's contract, if it has one.
     Block only on what the change gets wrong against them: a scenario not met, behaviour nobody approved, a test that does not test what it names. Skip style; the gates own it.
     Name each finding with its file and line.
+    #{DesignChecklist.prompt(DesignChecklist.subjects(worktree, change, base))}
 
     The diff against the base:
 
