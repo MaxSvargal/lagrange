@@ -95,7 +95,7 @@ defmodule Lagrange.Platform.Application do
   @type result :: %{check: String.t(), status: :ok | :warn | :fail | :skip, fix: String.t() | nil}
 
   @doc false
-  @deprecated "Use Lagrange.Platform.verify/0 instead"
+  @deprecated "Use Lagrange.Platform.verify/0 instead. Removed after 2027-03-09."
   @spec verify!() :: :ok
   def verify!, do: check_boot!()
 

@@ -87,6 +87,10 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
       {LagrangeWeb.Shell.Live.RunFeed, LagrangeWeb.RunFeed}
     ]
 
+    @migration_classifier [
+      {Lagrange.Hosting.Publish.MigrationClassifier, Lagrange.Platform.MigrationClassifier}
+    ]
+
     @outbox [
       {Lagrange.Effects.Outbox, Lagrange.Outbox},
       {Lagrange.Effects.Workers.RunEffect, Lagrange.Outbox.Workers.RunEffect},
@@ -478,7 +482,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
          covers: [
            "fun LagrangePayments.Provider.using/3",
            "fun LagrangePayments.Provider.using/4"
-         ]}
+         ]},
+        {"87ac5b07", &Upgrade.rename(&1, @migration_classifier),
+         covers: ["module Lagrange.Hosting.Publish.MigrationClassifier"]}
       ]
     end
 

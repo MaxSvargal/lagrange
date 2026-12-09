@@ -20,7 +20,8 @@ shared them over NFS:
 Today every workspace lives on the platform host at
 `/var/lib/<product>/tenants`, and a remote gateway reaches it over NFS on the
 private link (`sandbox/FR-339`,
-the gateway role `packages/lagrange_hosting/priv/ansible/roles/gateway/tasks/main.yml:1`, which ran `workspace.yml` until this change removed it in b6ce661c28). That design holds only while the link is
+its NFS task left `packages/lagrange_hosting/priv/ansible/roles/gateway/tasks/main.yml:1`
+in b6ce661c28). That design holds only while the link is
 local: Axonn's first remote gateway answers in 0.3 ms. The new host answers in
 47 ms. A cold start of a Phoenix sandbox opens about 12,500 files and loads
 7,500 `.beam` files from its workspace; over NFS that costs several metadata
@@ -121,7 +122,7 @@ None.
 ## Consumers
 
 - Axonn: `apps/axonn/lib/axonn/studio/workspace.ex` reads workspace trees
-  today, and `deps/lagrange/packages/lagrange_hosting/priv/ansible/roles/gateway/tasks/workspace.yml`
+  today, and the gateway role's former NFS workspace task
   shares them with `axonn-gw1`.
 - Reelsberry: its sandboxes run on the same gateways as Axonn's and need the
   same home and move rules.

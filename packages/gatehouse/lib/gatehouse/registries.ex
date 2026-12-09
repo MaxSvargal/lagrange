@@ -46,8 +46,8 @@ defmodule Gatehouse.Registries do
     {Keyword.merge(defaults, own), adapters}
   end
 
-  @doc "The rows every adapter finds under `root`, and the dynamic reads it could not key."
-  @spec rows(Path.t()) :: {[row()], [String.t()], [String.t()]}
+  @doc "The rows every adapter finds under `root`, and the unverified rows it reports."
+  @spec rows(Path.t()) :: {[row()], [String.t()]}
   def rows(root) do
     SourceCache.memoized(fn _memo ->
       {settings, sections} = settings(root)
@@ -58,7 +58,7 @@ defmodule Gatehouse.Registries do
             do: Path.relative_to(dir, root)
 
       result =
-        Enum.reduce(settings[:adapters], {[], [], []}, fn adapter, {rows, dynamic, reported} ->
+        Enum.reduce(settings[:adapters], {[], []}, fn adapter, {rows, reported} ->
           context = %{
             root: root,
             roots: roots,
@@ -68,8 +68,8 @@ defmodule Gatehouse.Registries do
               end)
           }
 
-          {found, reads, unverified} = adapter_rows(adapter, context)
-          {rows ++ found, dynamic ++ reads, reported ++ unverified}
+          {found, unverified} = adapter_rows(adapter, context)
+          {rows ++ found, reported ++ unverified}
         end)
 
       SourceCache.save()
@@ -79,7 +79,7 @@ defmodule Gatehouse.Registries do
 
   defp adapter_rows(adapter, context) do
     declared = adapter.declared(context)
-    {dynamic, used} = Map.pop(adapter.used(context), :dynamic, [])
+    {_dynamic, used} = Map.pop(adapter.used(context), :dynamic, [])
     {declared_word, used_word} = adapter.words()
     name = adapter.name()
     checks = optional(adapter, :checks, [], [:unused, :undeclared])
@@ -96,15 +96,13 @@ defmodule Gatehouse.Registries do
       )
 
     conflicts = optional(adapter, :conflicts, [context, declared, used], [])
-    reads = computed(name, dynamic)
 
     case optional(adapter, :unverified, [context], nil) do
       reason when is_binary(reason) ->
-        {undeclared ++ conflicts, reads,
-         Enum.map(unused, &"#{&1.message} (unverified: #{reason})")}
+        {undeclared ++ conflicts, Enum.map(unused, &"#{&1.message} (unverified: #{reason})")}
 
       _ ->
-        {unused ++ undeclared ++ conflicts, reads, []}
+        {unused ++ undeclared ++ conflicts, []}
     end
   end
 
@@ -113,13 +111,6 @@ defmodule Gatehouse.Registries do
       do: apply(adapter, fun, args),
       else: default
   end
-
-  defp computed(_name, []), do: []
-
-  defp computed(name, dynamic),
-    do: [
-      "#{name}: #{length(dynamic)} computed keys not checked: #{Enum.map_join(dynamic, ", ", &where/1)}"
-    ]
 
   defp missing(false, _name, _kind, _keys, _other, _words), do: []
 
@@ -141,7 +132,7 @@ defmodule Gatehouse.Registries do
   @doc "`{failing, reported}` lines under `root`: rows outside the baseline and stale baseline rows fail."
   @spec check(Path.t()) :: {[String.t()], [String.t()]}
   def check(root) do
-    {rows, dynamic, unverified} = rows(root)
+    {rows, unverified} = rows(root)
     {settings, _} = settings(root)
     baseline = baseline(root, settings[:baseline])
     current = MapSet.new(rows, &id/1)
@@ -153,13 +144,13 @@ defmodule Gatehouse.Registries do
           id not in current,
           do: "#{settings[:baseline]}:#{line}: #{id} matches nothing; remove the row"
 
-    {fresh ++ stale, unverified ++ dynamic}
+    {fresh ++ stale, unverified}
   end
 
   @doc "Writes the baseline under `root`: every row when it is absent, else its rows that still match. Returns the path written, if any."
   @spec write(Path.t()) :: [String.t()]
   def write(root) do
-    {rows, _, _} = rows(root)
+    {rows, _} = rows(root)
     {settings, _} = settings(root)
     path = settings[:baseline]
     current = rows |> Enum.map(&id/1) |> Enum.uniq()

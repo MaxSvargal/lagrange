@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Breaking
+
+- Removed `Lagrange.Hosting.Publish.MigrationClassifier` (`analyze/1`, `classify/1`, `version_from_path/1`), the alias past its 2026-12-07 removal date; neither Axonn nor Reelsberry calls it.
+
+### Changes
+
 - The `builder_storage` and `gateway` roles' includes hand their role's tag to the tasks they load (`builder_storage`, `gateway_prewarm`), so a converge under that tag runs them (`deployment/FR-444`).
 - Depends on `lagrange_boundary` at compile time: the `Lagrange.Hosting` domain, `Lagrange.Hosting.Release` and the install task have Boundary's checks on, no longer opted out, and export the modules tagged `tier: :public` or `tier: :extension` (`platform/FR-144`).
 - Each wake is measured from the cold start a request queued to the application's first answer: `[:lagrange, :hosting, :wake, :sandbox_running]` and `[:lagrange, :hosting, :wake, :ready]` carry `duration_ms`, `environment_id`, `cause` (`visitor`, `owed`, `warm`) and `waited`, and a successful `:start` operation record with detail `wake:<cause>` keeps the duration. `Wakes.summary/1` gives the p50 and p95 of the last 7 days and whether the p95 is under the 25 s webhook bound, `Wakes.line/1` its status line (`sandbox/FR-333`, `sandbox/FR-349`).

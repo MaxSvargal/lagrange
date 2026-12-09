@@ -25,7 +25,8 @@ defmodule LagrangeHost.ReleaseSbomTest do
 
       def project do
         [app: :demo, version: "0.1.0", deps_path: #{inspect(Path.join(@workspace, "deps"))},
-         deps: [{:sbom, "~> 0.12", runtime: false}]]
+         deps: [{:sbom, "~> 0.12", runtime: false},
+               {:hex_core, "~> 0.22", runtime: false, override: true}]]
       end
     end
     """)
@@ -73,7 +74,8 @@ defmodule LagrangeHost.ReleaseSbomTest do
       def project do
         [app: :demo, version: "0.1.0", build_path: "../../_build", lockfile: "../../mix.lock",
          deps_path: #{inspect(Path.join(@workspace, "deps"))},
-         deps: [{:sbom, "~> 0.12", runtime: false}]]
+         deps: [{:sbom, "~> 0.12", runtime: false},
+               {:hex_core, "~> 0.22", runtime: false, override: true}]]
       end
     end
     """)

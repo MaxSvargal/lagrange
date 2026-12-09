@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2170/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2170/S2
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2171/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2171/S2
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host

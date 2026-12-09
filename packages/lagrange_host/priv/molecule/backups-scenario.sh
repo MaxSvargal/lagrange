@@ -141,10 +141,14 @@ def resolve(v):
     if isinstance(v, dict):
         return {k: resolve(x) for k, x in v.items()}
     return v
-for _ in range(3):
+for n in range(4):
     for key in defaults:
         if key not in over:
-            ctx[key] = resolve(ctx[key])
+            try:
+                ctx[key] = resolve(ctx[key])
+            except (TypeError, jinja2.UndefinedError):
+                if n == 3:
+                    raise
 src, dest = sys.argv[1], sys.argv[2]
 extra = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
 open(dest, "w").write(env.from_string(open(src).read()).render(dict(ctx, **extra)))

@@ -116,7 +116,7 @@ defmodule Lagrange.Platform.JobKeeperTest do
     {:ok, job} =
       TestRepo.insert(%Oban.Job{
         worker: "Elsewhere",
-        queue: "keeper_probe",
+        queue: "keeper_elsewhere",
         args: %{},
         state: "executing",
         attempt: 1,

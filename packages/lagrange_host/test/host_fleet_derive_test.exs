@@ -1,5 +1,5 @@
 # protects: one fleet file derives each host's forwards, authorized keys, peers and seats, and refuses a malformed row (deployment/FR-478/S1 to S3)
-# protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3)
+# protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3, S5)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
@@ -310,6 +310,29 @@ defmodule LagrangeHost.HostFleetDeriveTest do
                "from" => ["other", "far"]
              }
            }
+  end
+
+  @tag scenario: "deployment/FR-2201/S5"
+  test "a loop row's checks keep its routes to the check hosts it names", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    [other, me, far] = @dual
+    hosts = [other, Map.put(me, :checks, ["self"]), Map.put(far, :checks, ["self"])]
+    File.write!(path, inspect(%{primary: "self", hosts: hosts}, limit: :infinity))
+    {:ok, fleet} = Fleet.read(path)
+
+    assert {:ok, self} = Fleet.derive(fleet, "self")
+    assert Enum.map(self.check_hosts, & &1["host"]) == ["gate@10.0.0.5"]
+    assert seats(self.seats) == %{"lagrange" => ["self"], "resher" => ["self"]}
+
+    assert {:ok, far} = Fleet.derive(fleet, "far")
+    assert Enum.map(far.check_hosts, & &1["host"]) == ["gate@10.0.0.5"]
+
+    assert {:ok, other} = Fleet.derive(fleet, "other")
+    assert other.authorized == ["restrict ssh-ed25519 KEYSELF"]
+
+    File.write!(path, inspect(%{hosts: [Map.put(me, :checks, "self")]}))
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("self") and message =~ "checks"
   end
 
   @tag scenario: "deployment/FR-2201/S3"

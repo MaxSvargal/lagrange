@@ -71,6 +71,7 @@
          Lagrange.Engine.StageProducts,
          Lagrange.Engine.Workers.RunReconcileWorker,
          Lagrange.Engine.Workers.StageWorker,
+         Lagrange.Hosting.Publish.MigrationClassifier,
          LagrangeWeb.Hooks,
          LagrangeWeb.Router,
          LagrangeWeb.RunFeed,

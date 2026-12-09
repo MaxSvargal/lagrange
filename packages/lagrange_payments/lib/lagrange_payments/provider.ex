@@ -12,55 +12,55 @@ defmodule LagrangePayments.Provider do
 
   @type status() :: PaymentProviders.Provider.status()
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate all(), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate asks_email?(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate features(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate fetch(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate key(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate listed(), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate listed(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate mode(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate mode(arg1, arg2), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate notifies?(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate offered(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate offered(arg1, arg2), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate recurring(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate recurring(arg1, arg2), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate recurring?(arg1), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate refund_key(arg1, arg2), to: PaymentProviders.Provider
 
-  @deprecated "Use PaymentProviders.Provider; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Provider. Removed after 2027-03-01."
   defdelegate takes?(arg1, arg2), to: PaymentProviders.Provider
 
   @callback id() :: String.t()

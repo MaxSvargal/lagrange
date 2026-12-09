@@ -1,0 +1,18 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: sandbox/FR-1591/S1
+    test: packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_admission_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1591/S2
+    test: packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_admission_test.exs
+    app: lagrange_hosting
+  - id: sandbox/FR-1591/S3
+    test: packages/lagrange_hosting/test/lagrange/hosting/beam/gateway_admission_test.exs
+    app: lagrange_hosting

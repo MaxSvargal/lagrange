@@ -283,12 +283,6 @@ How long each publish phase usually takes, as the median over the platform's rec
 - `Lagrange.Hosting.Publish.Estimate.fixed/0`
 - `Lagrange.Hosting.Publish.Estimate.medians/1`
 
-## `Lagrange.Hosting.Publish.MigrationClassifier`
-
-Categorises the top-level operations of what one migration applies going forward: its `up/0`, or its `change/0` when it has no `up/0`.
-
-- `Lagrange.Hosting.Publish.MigrationClassifier.classify/1`
-
 ## `Lagrange.Hosting.Publish.Phases`
 
 The work of the build, apply and smoke phases of a publish, each a function of the run map `Lagrange.Hosting.Workers.DeploymentWorker.deploy/3` threads through the walk, answering `{:ok, run}` or `{:error, {phase, output}}`.

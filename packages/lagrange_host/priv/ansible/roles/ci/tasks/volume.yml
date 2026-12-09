@@ -7,6 +7,8 @@
   ansible.builtin.include_role:
     name: storage
     tasks_from: image.yml
+    apply:
+      tags: [ci_volumes]
 
 - name: Move the parked entries onto the volume
   ansible.builtin.command: /usr/local/sbin/lagrange-ci-volume fill {{ lagrange_img.root }}

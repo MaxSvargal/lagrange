@@ -56,6 +56,7 @@ defmodule LagrangeHost.MixProject do
       {:yaml_elixir, "~> 2.11"},
       {:req, "~> 0.5"},
       {:sbom, "~> 0.12", runtime: false},
+      {:hex_core, "~> 0.22", runtime: false, override: true},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
     ]
   end

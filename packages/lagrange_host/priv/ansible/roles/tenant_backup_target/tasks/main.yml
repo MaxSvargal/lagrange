@@ -50,7 +50,7 @@
         name: storage
         tasks_from: image
         apply:
-          tags: [tenant_backup_system]
+          tags: [tenant_backup_target, tenant_backup_system]
       vars:
         lagrange_img: "{{ lagrange_tenant_backup_img }}"
       tags: [tenant_backup_system]

@@ -4,9 +4,9 @@ defmodule LagrangePayments.Period do
 
   @type interval() :: PaymentProviders.Period.interval()
 
-  @deprecated "Use PaymentProviders.Period; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Period. Removed after 2027-03-01."
   defdelegate following(arg1, arg2, arg3), to: PaymentProviders.Period
 
-  @deprecated "Use PaymentProviders.Period; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Period. Removed after 2027-03-01."
   defdelegate shift(arg1, arg2, arg3), to: PaymentProviders.Period
 end

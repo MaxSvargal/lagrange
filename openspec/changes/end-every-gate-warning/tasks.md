@@ -59,7 +59,8 @@
 
 ## 5. Deleted (verdict C)
 
-- [ ] 5.1 Needs the owner's yes first: removing a check is the owner's call under the standing permissions (design D8), so no code changes until the person file records the answer; on a no, this task becomes verdict B with an owner change and an end. On a yes, delete the computed-keys report of `Gatehouse.Registries` (`computed/2` and its use in `check/1`), with its tests. {person: person/003-delete-the-registries-computed-keys-report.md} {no-behavior: a report line no gate acts on} Verify `mix gatehouse.step registries` ends `ok` and the `registries` tests pass.
+- [x] 5.1 Needs the owner's yes first: removing a check is the owner's call under the standing permissions (design D8), so no code changes until the person file records the answer; on a no, this task becomes verdict B with an owner change and an end. On a yes, delete the computed-keys report of `Gatehouse.Registries` (`computed/2` and its use in `check/1`), with its tests. {person: person/003-delete-the-registries-computed-keys-report.md} {no-behavior: a report line no gate acts on} Verify `mix gatehouse.step registries` ends `ok` and the `registries` tests pass.
+  Done (2026-12-09): `computed/2` and its use removed from `Gatehouse.Registries`; `mix gatehouse.step registries --all` ends `passed`; registries_test, ignored_tree_walks_test, run_listing_test 11 pass.
 - [ ] 5.2 Delete the "no other package names it" class of `package_surface`, with its tests, or confirm `declare-the-public-surface-in-one-place` dropped it. {no-behavior: a report line no gate acts on} Verify `mix gatehouse.step package_surface` ends `ok`.
   Left (2026-12-03): the class is `own-package`, which `declare-the-public-surface-in-one-place` task 2.2 drops along with every `surface.baseline` rewrite; that task is still open (the change is in progress), so deleting it here would collide with its lane. Confirm after that change lands.
 

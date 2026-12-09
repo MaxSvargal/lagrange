@@ -6,12 +6,12 @@ defmodule LagrangePayments.Http do
 
   @type kind() :: PaymentProviders.Http.kind()
 
-  @deprecated "Use PaymentProviders.Http; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Http. Removed after 2027-03-01."
   defdelegate kind(arg1), to: PaymentProviders.Http
 
-  @deprecated "Use PaymentProviders.Http; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Http. Removed after 2027-03-01."
   defdelegate request(arg1, arg2, arg3), to: PaymentProviders.Http
 
-  @deprecated "Use PaymentProviders.Http; removed after 2027-03-01"
+  @deprecated "Use PaymentProviders.Http. Removed after 2027-03-01."
   defdelegate request(arg1, arg2, arg3, arg4), to: PaymentProviders.Http
 end
