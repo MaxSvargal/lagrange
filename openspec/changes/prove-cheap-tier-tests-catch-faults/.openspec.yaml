@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: surviving_mutants_per_cheap_task lower
 level: process
 depends_on: [route-each-task-by-its-tier]
