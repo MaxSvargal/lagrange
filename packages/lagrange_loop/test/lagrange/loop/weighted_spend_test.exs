@@ -19,8 +19,8 @@ defmodule Lagrange.Loop.WeightedSpendTest do
     assert {turn["input"], turn["cache_creation"], turn["cache_read"], turn["output"]} ==
              {1_000, 2_000, 100_000, 3_000}
 
-    assert turn["weighted"] == 28_500
-    assert [%{data: %{"weighted" => 28_500}}] = events(loop, "closed")
+    assert turn["weighted"] == 23_500
+    assert [%{data: %{"weighted" => 23_500}}] = events(loop, "closed")
   end
 
   @tag scenario: "coding-loop/FR-453/S2"
@@ -59,7 +59,7 @@ defmodule Lagrange.Loop.WeightedSpendTest do
 
   @tag scenario: "coding-loop/FR-376/S6"
   test "a call whose output grows counts its largest output once", %{dir: dir} do
-    root = root!(dir, "[session_tokens: 200_000, session_spend: 0.071]")
+    root = root!(dir, "[session_tokens: 200_000, session_spend: 0.046]")
     call = %{input: 1_000, cache_creation: 2_000, cache_read: 100_000, outputs: [10, 40, 120]}
 
     {{:ok, :converged, loop}, _} =
@@ -67,8 +67,8 @@ defmodule Lagrange.Loop.WeightedSpendTest do
 
     assert [%{data: turn}] = events(loop, "turn")
     assert turn["output"] == 120
-    assert turn["weighted"] == 14_100
-    # The session counter agrees: 14100 is under the 14200 cap (summing the events gives 14350).
+    assert turn["weighted"] == 9_100
+    # The session counter agrees: 9100 is under the 9200 cap (summing the events gives 9350).
     assert [run] = runs(loop)
     assert run.state == :converged
   end

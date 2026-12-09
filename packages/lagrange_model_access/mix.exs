@@ -100,6 +100,7 @@ defmodule LagrangeModelAccess.MixProject do
       {:lagrange_kernel, path: "../lagrange_kernel", env: Mix.env()},
       {:lagrange_billing, path: "../lagrange_billing", env: Mix.env()},
       {:lagrange_storage, path: "../lagrange_storage", env: Mix.env()},
+      {:lagrange_models, path: "../lagrange_models"},
       {:lagrange_resource, path: "../lagrange_resource", env: Mix.env()},
       {:req, "~> 0.5"},
       {:telemetry, "~> 1.0"},
