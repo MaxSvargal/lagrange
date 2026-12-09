@@ -7,8 +7,8 @@
   Verify: `mix test test/loop_host_mix_test.exs` in packages/lagrange_host passes.
   Verified: `--only scenario:deployment/FR-2040/S1 --only scenario:deployment/FR-2041/S1` 2 passed; the whole file
   is 21/28 on macOS, its 7 fallback tests needing `flock`, which macOS lacks (base finding).
-  Fault-injection: none, the task only tags existing tests (no behaviour change).
-  Caught-by: `mix gatehouse.openspec.check` scenario links.
+  Fault-injection: `packages/lagrange_host/test/loop_host_mix_test.exs` -- none, the task only tags existing tests (no behaviour change).
+  Caught-by: `packages/lagrange_host/test/loop_host_mix_test.exs` -- `mix gatehouse.openspec.check` scenario links.
 
 ## 2. Gates
 

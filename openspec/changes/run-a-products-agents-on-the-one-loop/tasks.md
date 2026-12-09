@@ -2,12 +2,12 @@
 
 - [x] 1.1 Write `testing/FR-1205/S1` and `S2` in `packages/gatehouse_openspec/test/claude_plugin/derived_region_guard_test.exs`, piping hook inputs to the scripts. Verify both fail before 1.2. Oracle: S1 passes when an edit wholly outside the region is also refused.
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/claude_plugin/derived_region_guard_test.exs` green (5/5), placing `testing/FR-1205/S1` and `testing/FR-1205/S2`.
-  Fault-injection: `derived-region-guard.sh` not registered in `hooks.json`.
-  Caught-by: `testing/FR-1205/S1` (both refusal tests) and the registration test, red (2/5).
+  Fault-injection: `packages/gatehouse_openspec/priv/claude_plugin/hooks/hooks.json` -- `derived-region-guard.sh` not registered in `hooks.json`.
+  Caught-by: `packages/gatehouse_openspec/test/claude_plugin/derived_region_guard_test.exs` -- `testing/FR-1205/S1` (both refusal tests) and the registration test, red (2/5).
 - [x] 1.2 Add `scripts/derived-region-guard.sh`, register it and `contract-guard.sh` in `hooks.json`, and drop the entry from Lagrange's `.claude/settings.json`. Add the registration test of design D4. Verify 1.1 and the plugin suite. Oracle: the registration test fails with `contract-guard.sh` removed from `hooks.json`.
   Verify: the plugin suite `mix test test/claude_plugin` green (97/97); `contract-guard.sh` was already registered and `.claude/settings.json` already held no entry (`testing/FR-1337/S4`).
-  Fault-injection: `contract-guard.sh` removed from `hooks.json`.
-  Caught-by: the registration test and `testing/FR-1205/S2`, red (3/5).
+  Fault-injection: `packages/gatehouse_openspec/priv/claude_plugin/hooks/hooks.json` -- `contract-guard.sh` removed from `hooks.json`.
+  Caught-by: `packages/gatehouse_openspec/test/claude_plugin/derived_region_guard_test.exs` -- the registration test and `testing/FR-1205/S2`, red (3/5).
 
 ## 2. Loop guard
 
