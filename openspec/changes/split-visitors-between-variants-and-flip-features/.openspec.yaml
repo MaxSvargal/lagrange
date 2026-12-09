@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: product_experiments_with_a_readable_result higher
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: runtime
+origin: person
