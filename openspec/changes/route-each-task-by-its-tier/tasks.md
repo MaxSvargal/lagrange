@@ -5,30 +5,38 @@
 
 ## 2. The marker and its assignment (`verification/FR-9144`, `verification/FR-9145`)
 
-- [ ] 2.1 {tier: standard} {tokens: 30000} Write `verification/FR-9144/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs`; then add `tiers:` to the defaults of `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex`, the unknown-tier finding to the tree check and the `:tier` warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`.
+- [ ] 2.1 {tier: standard} {tokens: 30000} Write `verification/FR-9144/S1`, `S2` and `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs`; then add `tiers:` to the defaults of `packages/gatehouse_openspec/lib/gatehouse/open_spec.ex`, the unknown-tier finding to the tree check, the `:tier` kind and the duplicate-marker warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`, and make the marker reader of `packages/lagrange_loop/lib/lagrange/loop/tasks.ex` skip braces inside backticks.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/tasks.ex -- a backticked brace read as a marker.
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9144/S3` (tier read from the quoted text).
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex -- the tier list read from the defaults, not the settings.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9144/S2` (`deep` not reported).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/task_tier_test.exs` green.
 - [ ] 2.2 {tier: standard} {tokens: 40000} Write `verification/FR-9145/S1` and `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs` and `S2` in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_tier_test.exs`; then add `Gatehouse.OpenSpec.Tier` (`assign/2`, `write/2`), call it from `packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex` before the commit, and add `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.tier.ex`.
-  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex -- an existing `{tier:}` marker replaced by the rule's.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex -- an existing tier marker replaced by the rule's.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9145/S1` (2.2 becomes `standard`).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/task_tier_test.exs test/gatehouse/open_spec/approve_tier_test.exs` green.
 
 ## 3. The loop routes by tier (`coding-loop/FR-2157` to `coding-loop/FR-2159`)
 
-- [ ] 3.1 {tier: deep} {tokens: 60000} Write `coding-loop/FR-2157/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs`; then add the `tiers:` table and its defaults to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, route `coder_entry/2`, batch formation and the two-failure escalation in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` by tier, read the tier in `packages/lagrange_loop/lib/lagrange/loop/launch_window.ex` in place of `{kind:}`, and update `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs` for `coding-loop/FR-1952/S1` to `S3` (the haiku default, the explicit sonnet setting, escalation to `standard`).
+- [ ] 3.1 {tier: deep} {tokens: 60000} Write `coding-loop/FR-2157/S1` to `S5` first in `packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs`, S1 loading the shipped defaults through config; then add the `tiers:` table and its defaults, the `standard_reviewer` role with its independence check, and drop the `mechanical` key's default in `packages/lagrange_loop/lib/lagrange/loop/config.ex`, pick the reviewer entry by the highest tier last run, route `coder_entry/2`, batch formation, `--model` and the two-failure escalation counted per task and tier from the event log in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` by tier, read the tier in `packages/lagrange_loop/lib/lagrange/loop/launch_window.ex` in place of the kind marker and never fall back to a dearer model, and update `packages/lagrange_loop/test/lagrange/loop/mechanical_tier_test.exs` for `coding-loop/FR-1952/S1` to `S3` (the haiku default, the explicit sonnet setting, escalation to `standard`).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `st.coder` applied to every tier.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs -- `coding-loop/FR-2157/S4` (the `mechanical` task on `sonnet` from `--model`, not its entry).
-  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tier_route_test.exs test/lagrange/loop/mechanical_tier_test.exs test/lagrange/loop/launch_window_test.exs` green.
-- [ ] 3.2 {tier: standard} {tokens: 40000} Write `coding-loop/FR-2158/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/gate_tier_test.exs`; then run a `gate` task's commands in the runner on the check seat, tick it on green and hand red to a `standard` turn.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the escalation count kept in memory only.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs -- `coding-loop/FR-2157/S4` (no `deep` turn after the restart).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/config.ex -- one opus reviewer for every change.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs -- `coding-loop/FR-2157/S1` (independence error at load).
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tier_route_test.exs test/lagrange/loop/mechanical_tier_test.exs test/lagrange/loop/launch_window_test.exs test/lagrange/loop/standing_config_test.exs` green.
+- [ ] 3.2 {tier: standard} {tokens: 40000} Write `coding-loop/FR-2158/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/gate_tier_test.exs`; then run a `gate` task's allowlisted commands in the runner without a shell on the check seat, tick it on green through the task commit, hand red to a `standard` turn, and send other text to a `mechanical` turn with a `gate_text` event.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- a red command ticks the task.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_tier_test.exs -- `coding-loop/FR-2158/S2` (task ticked).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the task text run through a shell.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/gate_tier_test.exs -- `coding-loop/FR-2158/S3` (the `rm` command runs).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/gate_tier_test.exs` green.
-- [ ] 3.3 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2159/S1` first in `packages/lagrange_loop/test/lagrange/loop/tokens_test.exs`; then add the tier to the rows and the tier lines in `packages/lagrange_loop/lib/lagrange/loop/tokens.ex`.
+- [ ] 3.3 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2159/S1` first in `packages/lagrange_loop/test/lagrange/loop/tokens_test.exs`; then add the tier and role to the rows and the tier lines, coder turns only, with cost per closed task when `turn` events carry `cost`, in `packages/lagrange_loop/lib/lagrange/loop/tokens.ex`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/tokens.ex -- an escalated task counted under its last tier.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/tokens_test.exs -- `coding-loop/FR-2159/S1` (escalation under `standard`).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tokens_test.exs` green.
-- [ ] 3.4 {no-behavior: prompt and docs text} {tier: mechanical} {tokens: 8000} Tell the planner prompt to write a `{tier:}` on each task and to keep same-tier tasks adjacent when order allows; document both tables in `packages/gatehouse_openspec/usage-rules/` and `docs/agents/conventions.md`.
+- [ ] 3.4 {no-behavior: prompt and docs text} {tier: mechanical} {tokens: 8000} Tell the planner prompt to write a tier marker on each task, with a `Verify:` line of allowlisted commands on each gate task, and to keep same-tier tasks adjacent when order allows; document both tables in `packages/gatehouse_openspec/usage-rules/` and `docs/agents/conventions.md`.
 
 ## 4. Tier the open tasks
 
@@ -36,4 +44,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} {tier: gate} Run `mix format --check-formatted`, `openspec validate route-each-task-by-its-tier --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`, and the precommit gate
+- [ ] 5.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
+  Verify: `mix format --check-formatted`, `openspec validate route-each-task-by-its-tier --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.

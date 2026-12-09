@@ -6,7 +6,7 @@ A refused usage limit holds the whole account (`coding-loop/FR-013`, `packages/l
 
 ## What Changes
 
-- **`coding-loop/FR-2168`: a per-model weekly limit holds only that model.** A rejection whose rate-limit type is `seven_day_<family>` (today `seven_day_opus`, `seven_day_sonnet`) places the hold `limit:<account>@<family>`, which holds only turns whose entry's model belongs to that family. `five_hour`, `seven_day` and a refusal read from text alone still hold the whole account, as today. When the next ready task's tier entry is held, the runner starts the next ready task whose entry is not held, and waits only when none is. Every reader of `limit:` targets (the account state, the forecast, the health pass, the token report) reads `@<family>` as a hold on that account for that family. The usage readings of `observe/2` keep a reading per window, the per-model ones included.
+- **`coding-loop/FR-2168`: a per-model weekly limit holds only that model.** A rejection whose rate-limit type is `seven_day_<family>` (today `seven_day_opus`, `seven_day_sonnet`) places the hold `limit:<account>@<family>`, which holds only turns whose entry's model belongs to that family. `five_hour`, `seven_day` and a refusal read from text alone still hold the whole account, as today. A held task holds the rest of its own change (later tasks build on it), recorded like a `{hold:}` marker; the run's other changes go ahead, and the run waits only when every picked task is held. A family no entry uses holds the whole account. Every reader of `limit:` targets (the account state, the forecast, the health pass, the token report) reads `@<family>` as a hold on that account for that family. The usage readings of `observe/2` keep a reading per window, the per-model ones included.
 
 ## Capabilities
 
@@ -26,7 +26,7 @@ None.
 
 ## Metric
 
-- Today: one opus weekly refusal stops every coder turn on the account. Target: in a week with a per-model refusal, sonnet and haiku turns keep starting on that account, and the account-wide held minutes in `metrics --tokens` fall below the per-model held minutes.
+- `limit_held_minutes_per_week` (`metrics --tokens --days 7`). Baseline: 4923 minutes in the week to 2026-12-08, all account-wide, one opus refusal stopping every turn. Target: in a week with a per-model refusal, `standard` and `mechanical` tasks wait 0 minutes on a family hold. Guard: account-wide `seven_day` held minutes stay at or below 4923 a week (sonnet spending while opus is held must not run the account window out sooner). Details in design.md, Observability.
 
 ## Impact
 

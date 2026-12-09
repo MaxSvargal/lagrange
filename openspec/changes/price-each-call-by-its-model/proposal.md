@@ -12,7 +12,7 @@ They are not, for three reasons, read on 2026-12-09:
 
 ## What Changes
 
-- **`coding-loop/FR-2166`: each call gets a cost from its model's price.** `loop: [budget: [prices:]]` maps a model family (`opus`, `sonnet`, `haiku`, matched in the call's model id) to per-MTok prices for input, output, cache read, five-minute write and one-hour write, with an optional context step (`above: N` and the prices beyond it). Defaults are the published 2026-11-03 list: opus `4 / 20`, sonnet `2 / 10`, cache read `0.05×` input, writes `1.25×` (5m) and `2×` (1h); haiku `0.10 / 0.50`, `0.50 / 2.50` above 100K. Each `turn` event carries `cost`, the sum of its calls. `metrics --tokens` and the per-tier lines of `FR-2159` add cost per closed task beside weighted tokens.
+- **`coding-loop/FR-2166`: each call gets a cost from its model's price.** `loop: [budget: [prices:]]` maps a model family (`opus`, `sonnet`, `haiku`, matched in the call's model id) to per-MTok prices for input, output, cache read, five-minute write and one-hour write, with an optional context step (`above: N` and the prices beyond it). Defaults are the published 2026-11-03 list: opus `4 / 20`, sonnet `2 / 10`, cache read `0.05×` input, writes `1.25×` (5m) and `2×` (1h); haiku `0.10 / 0.50`, `0.50 / 2.50` above 100K, cache read `0.1×` input. A call on a model no key matches adds to `cost_unpriced_tokens`, not to `cost`; subagent calls are priced by their own model. Each `turn` event carries `cost`, the sum of its calls. `metrics --tokens` and the per-tier lines of `FR-2159` add cost per closed task beside weighted tokens.
 - **`coding-loop/FR-2167`: computed cost is checked against the CLI's.** When a turn's `cost` and `total_cost_usd` differ by more than 5% of the larger, the turn event records `cost_gap` with both figures and `metrics --tokens` lists the gaps of the week. A gap is a warning; it never stops a turn.
 
 Weighted tokens (`coding-loop/FR-453`) stay as they are: they bound sessions and changes in tokens, and their caps were tuned on today's weights. Price is a new figure beside them, not a new meaning for them.
@@ -35,7 +35,7 @@ None.
 
 ## Metric
 
-- Today: no figure gives the loop's spend by model; tier comparison uses model-blind tokens. Target: every `turn` event carries `cost`; `metrics --tokens` shows cost per closed task per tier; fewer than 5% of turns in a week carry `cost_gap` after the defaults are corrected.
+- `cost_usd_per_closed_task`. Baseline: no figure gives the loop's spend by model; the week to 2026-12-09 on 217 comes to about $767 at opus list price, 44% of it one-hour cache writes. Target: every `turn` event carries `cost`, and cost per closed task falls by at least 40% once tier routing and briefs land. Guards: under 5% of turns with `cost_gap`, `cost_unpriced_tokens` under 1% of tokens, first-pass share per tier within 10 points. Details in design.md, Observability.
 
 ## Impact
 

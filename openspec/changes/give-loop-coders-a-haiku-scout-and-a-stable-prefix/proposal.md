@@ -30,7 +30,7 @@ None.
 
 ## Metric
 
-- Today: 0 subagent calls in loop turns; first call of a session writes about 14.5 k tokens. Target: the scout's share of a turn's calls above 0 with weighted tokens per closed task down against 2026-12-09, and first-call cache read up, both read from `metrics --tokens`.
+- `scout_share_and_first_call_write` (`metrics --tokens`). Baseline: 0 subagent calls in loop turns; the first call of a session writes about 14.5 k tokens; one-hour cache writes are already 100% of writes on 217. Target: scout calls above 10% of a coder turn's calls, weighted tokens per closed task down against 2026-12-09, first-call write below 10 k. Guards: coder first-pass share within 5 points, scout below 15% of a turn's weighted tokens, TTL back to five minutes if first-call read does not rise within a week. Details in design.md, Observability.
 
 ## Impact
 
