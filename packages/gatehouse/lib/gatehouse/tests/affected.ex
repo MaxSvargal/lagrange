@@ -13,10 +13,13 @@ defmodule Gatehouse.Tests.Affected do
   whole-file skip; with either and `--unpassed`, that selection less the
   files with such a record (`testing/FR-1532`). A diff also narrows the
   derived tests of a selected file to the declarations it touched
-  (`testing/FR-1271`).
+  (`testing/FR-1271`). Before it selects, the passes of the read-only shared store
+  `GATEHOUSE_SHARED_PASSES` (or `shared:`) join the local one, and an
+  unreachable one is said in one line (`testing/FR-2079`).
   """
   @moduledoc tier: :public
 
+  alias Gatehouse.Config
   alias Gatehouse.Tests.Closure, as: TestClosure
   alias Gatehouse.Tests.Derived
   alias Gatehouse.Tests.Risk
@@ -63,9 +66,29 @@ defmodule Gatehouse.Tests.Affected do
       Mix.shell().info("Pruned #{Store.prune(steps, @prune_days)} recorded step keys")
     end
 
-    if args == ["--prune"],
-      do: :none,
-      else: chosen(opts[:graph] || graph(root, store), store, flags)
+    if args == ["--prune"] do
+      :none
+    else
+      share(
+        store,
+        Keyword.get_lazy(opts, :shared, fn -> Config.env("GATEHOUSE_SHARED_PASSES") end)
+      )
+
+      chosen(opts[:graph] || graph(root, store), store, flags)
+    end
+  end
+
+  # testing/FR-2079: the shared passes join the local store before a selection reads it.
+  defp share(_store, source) when source in [nil, ""], do: :ok
+
+  defp share(store, source) do
+    case Store.merge_shared(store, source) do
+      {:ok, merged} ->
+        Mix.shell().info("shared passes: #{merged} merged from #{source}")
+
+      {:unreachable, why} ->
+        Mix.shell().info("shared passes unreachable, selecting on the local store: #{why}")
+    end
   end
 
   defp chosen(graph, store, opts) do
