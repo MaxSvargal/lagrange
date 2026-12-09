@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Gatehouse.Registries do
   @moduledoc """
   Checks each registry's declared keys against the keys code uses
   (`testing/FR-307`): rows outside `registries.baseline` and stale
-  baseline rows fail; computed keys and unverified rows are reported.
+  baseline rows fail; unverified rows are reported.
 
       mix gatehouse.registries
       mix gatehouse.registries --write   # first run: baseline every row; later: drop stale rows
