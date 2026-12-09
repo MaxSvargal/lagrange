@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+level: process
+blast_radius: coupled
+autonomy: attended
+stream: deployment
+origin: agent
+metric: lane_branches_missing_on_a_declared_mirror lower

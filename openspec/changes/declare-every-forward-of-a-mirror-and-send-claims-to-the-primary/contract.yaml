@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2302/S1
+    test: packages/lagrange_host/test/loop_host_forward_list_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2302/S2
+    test: packages/lagrange_host/test/loop_host_forward_list_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2303/S1
+    test: packages/lagrange_host/test/host_fleet_primary_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2303/S2
+    test: packages/lagrange_host/test/host_fleet_primary_test.exs
+    app: lagrange_host

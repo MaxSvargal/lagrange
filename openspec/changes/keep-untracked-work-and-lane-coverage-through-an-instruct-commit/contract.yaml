@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9157/S1
+    test: packages/gatehouse/test/gatehouse/instruct_worktree_test.exs
+    app: gatehouse
+  - id: verification/FR-9157/S2
+    test: packages/gatehouse/test/gatehouse/instruct_worktree_test.exs
+    app: gatehouse
+  - id: verification/FR-9158/S1
+    test: packages/gatehouse/test/gatehouse/test_integrity_instruction_test.exs
+    app: gatehouse
+  - id: verification/FR-9158/S2
+    test: packages/gatehouse/test/gatehouse/test_integrity_instruction_test.exs
+    app: gatehouse
