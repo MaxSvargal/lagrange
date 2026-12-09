@@ -160,7 +160,7 @@ Violations by rule:
 - **Rule 11, versions and windows.** Three versioned behaviours of 54.
   Deprecation windows only on functions (`@deprecated "... Removed after
   2026-12-31"` at `packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex:663`,
-  `packages/lagrange_hosting/lib/lagrange/hosting/publish/migration_classifier.ex:11-19`, `packages/lagrange_kernel/lib/lagrange/platform_config.ex:98,104`,
+  `packages/lagrange_kernel/lib/lagrange/platform_config.ex:98,104`,
   `packages/lagrange_resource/lib/lagrange/resource/config.ex:69,84`, `packages/lagrange_gen/lib/mix/tasks/lagrange.install.ex:6`).
 
 ### D2. The rules as Lagrange conventions
