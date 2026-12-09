@@ -4,7 +4,7 @@ Owner, 2026-12-09 (translated): "We need a test stand to test the behaviour of t
 
 The loop already has the pieces of a stand, all in `packages/lagrange_loop/test/support`:
 - `Lagrange.Loop.Test.World` runs whole-loop ticks with a mirror, clones, a systemd stub and the scripted coder (`testing/FR-1189`). Its simulation checks spend, parks, prompt size and duplicate live loops (`coding-loop/FR-307`).
-- `World.faults/0` knows one fault, `:move_main` (`packages/lagrange_loop/test/support/world.ex:118`).
+- `World.faults/0` knows one fault, `:move_main` (`packages/lagrange_loop/lib/lagrange/loop/stand/world.ex:137`).
 - `ScriptedAgent` and `ReplayCli` play scripts and recorded sessions.
 - `Lagrange.Loop.Drill` injects faults on a copy of a host loop (`coding-loop/FR-1961`), and the hourly canary times one fixed change (`coding-loop/FR-1913`).
 

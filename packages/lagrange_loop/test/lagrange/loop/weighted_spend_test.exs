@@ -52,7 +52,7 @@ defmodule Lagrange.Loop.WeightedSpendTest do
         }
       ])
 
-    [first] = Lagrange.Loop.Test.ScriptedAgent.requests(script)
+    [first] = Lagrange.Loop.Stand.ScriptedAgent.requests(script)
     assert first.halted
     assert [%{data: %{"kind" => "hard"}}] = events(loop, "overflow")
   end

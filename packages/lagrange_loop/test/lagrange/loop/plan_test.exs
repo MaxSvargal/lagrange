@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.PlanTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @human "[plan_approval: :human, models: [coder: \"opus\", planner: \"opus\", fallback: \"sonnet\"]]"
   @proposed "[proposed_contract: \"proposed/contract.yaml\"]"

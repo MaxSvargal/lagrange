@@ -1,4 +1,4 @@
-defmodule Lagrange.Loop.ReplayCli do
+defmodule Lagrange.Loop.Stand.ReplayCli do
   @moduledoc """
   A stub agent CLI that replays recorded `stream-json` sessions through
   the real `Lagrange.Loop.Agent.Cli` (`coding-loop/FR-142`). Turn N
@@ -6,6 +6,7 @@ defmodule Lagrange.Loop.ReplayCli do
   recorded stream, and keeps the prompt bytes it read on stdin, so a
   test can assert what the runner sent on each host.
   """
+  @moduledoc tier: :internal
 
   @doc """
   Installs the stub under `dir` for `turns`, each `%{stream: [event],

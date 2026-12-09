@@ -1,14 +1,15 @@
-defmodule Lagrange.Loop.Test.WorldCoder do
+defmodule Lagrange.Loop.Stand.WorldCoder do
   @moduledoc """
-  The world's coder (`coding-loop/FR-307`): `Lagrange.Loop.Test.ScriptedAgent`
+  The world's coder (`coding-loop/FR-307`): `Lagrange.Loop.Stand.ScriptedAgent`
   that also logs each turn to the world's `log:` as `%{changes:, spent:,
   prompt_bytes:}`, `spent` the input, cache-creation and output tokens its
   calls reported, each call counted once, and `prompt_bytes` the size of the
   prompt it received.
   """
+  @moduledoc tier: :internal
   @behaviour Lagrange.Loop.Agent
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @impl true
   def auth_status(opts), do: ScriptedAgent.auth_status(opts)

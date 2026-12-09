@@ -315,6 +315,9 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/stand/world.ex" =>
+      "`Enum.uniq_by/2` counts one park per run, keyed by `task_run_id` or, for an " <>
+        "event with no run, by its `seq`; no single column carries that key for `distinct`",
     "packages/lagrange_hosting/lib/lagrange/hosting/gateway_adoption.ex" =>
       "a sandbox's mechanism counts as the moved gateway's by what the configured " <>
         "registry resolves it to at run time; no column holds that",

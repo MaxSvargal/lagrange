@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.RehearsalOnceTest do
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.ReplayCli
+  alias Lagrange.Loop.Stand.ReplayCli
 
   @changes ~w(alpha bravo charlie)
 

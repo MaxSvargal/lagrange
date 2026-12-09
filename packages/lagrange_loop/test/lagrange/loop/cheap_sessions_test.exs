@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.CheapSessionsTest do
   alias Lagrange.Loop.Agent.Stream
   alias Lagrange.Loop.{Config, Prompt}
   alias Lagrange.Loop.Store.Event
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @progress "openspec/changes/c/tasks.md"
 

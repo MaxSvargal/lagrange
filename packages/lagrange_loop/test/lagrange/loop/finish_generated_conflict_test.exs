@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.FinishGeneratedConflictTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @index "openspec/changes/archive/INDEX.tsv"
   @header "date\tchange\tlevel\tcapabilities\tadded\tmodified\tremoved\trenamed\twhy\n"
