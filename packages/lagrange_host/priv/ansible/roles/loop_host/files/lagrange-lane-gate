@@ -269,7 +269,7 @@ files_of() {
 # The directory whose `mix test` runs FILE: the one holding its first `test/`, `.` for the tree's own.
 app_of() { case "$1" in test/*) printf . ;; *) printf '%s' "${1%%/test/*}" ;; esac; }
 
-usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME|precommit-step:NAME|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|seat-health|admission GATE, or lagrange-lane-gate REPO load; $stamp"
+usage="usage: lagrange-lane-gate REPO [precommit|prepush|step:NAME [--files PATH[,PATH...]]|precommit-step:NAME [--files PATH[,PATH...]]|files:PATH[:LINE][,PATH...]|mix:SPEC] [--detach|--wait] [--class main|land|lane [--urgent]] [--grant=HOLDER] [--hotfix] [--keep-going] [--fallback] < BUNDLE, lagrange-lane-gate REPO GATE [--wait] --commit=SHA, lagrange-lane-gate REPO attach|status|cancel ID, lagrange-lane-gate REPO cancel, or lagrange-lane-gate REPO heavy seat|claim|renew|settle|status|cancel [ARGS], or lagrange-lane-gate REPO seats [--class main|land|lane]|killed|seat-health|admission GATE, or lagrange-lane-gate REPO load; $stamp"
 [ $# -ge 1 ] || die "$usage"
 repo="$1"
 # An account with no seats of REPO that may act as their owner runs the gate as that owner (deployment/FR-1937).
@@ -301,7 +301,7 @@ if [ "$gate" = load ]; then
   printf '%s %s\n' "$(cut -d' ' -f1 "${LAGRANGE_LANE_GATE_LOADAVG:-/proc/loadavg}")" "$(nproc)"
   exit 0
 fi
-detach="" load_wait="" named="" class="" urgent="" fallback_claim=""
+detach="" load_wait="" named="" class="" urgent="" fallback_claim="" step_files="" keep_going=""
 hotfix="${LANE_GATE_HOTFIX:-}"
 case "$gate" in
   heavy | attach | status | cancel | killed | seat-health | admission) ;;
@@ -315,10 +315,15 @@ case "$gate" in
         --hotfix) hotfix=1 ;;
         --fallback) fallback_claim=1 ;;
         --commit=*) named="${!#}" named="${named#--commit=}" ;;
+        --keep-going) keep_going=1 ;;
         *)
           before=$(($# - 1))
-          [ "$#" -ge 3 ] && [ "${!before}" = --class ] || break
-          class="${!#}"
+          [ "$#" -ge 3 ] || break
+          case "${!before}" in
+            --class) class="${!#}" ;;
+            --files) step_files="${!#}" ;;
+            *) break ;;
+          esac
           set -- "${@:1:$before}"
           ;;
       esac
@@ -344,6 +349,7 @@ if [ -n "$named" ]; then
   [ "${#named}" -ge 7 ] || die "$named is not a commit sha"
   [ -z "$detach" ] || die "--commit runs attached only"
 fi
+case "$gate" in step:* | precommit-step:*) ;; *) [ -z "$step_files" ] || die "--files goes with step:NAME or precommit-step:NAME" ;; esac
 case "$gate" in
   heavy) ;;
   seats | killed | seat-health) [ $# -eq 1 ] || die "$usage" ;;
@@ -363,6 +369,12 @@ case "$gate" in
   step:* | precommit-step:*)
     [ $# -eq 1 ] || die "$usage"
     case "${gate#*step:}" in '' | *[!A-Za-z0-9._-]*) die "$gate names no step" ;; esac
+    if [ -n "$step_files" ]; then
+      case "$step_files" in ,* | *, | *,,* | *[!A-Za-z0-9._/,-]*) die "--files $step_files names no list of paths" ;; esac
+      for p in $(printf '%s' "$step_files" | tr ',' ' '); do
+        case "$p" in /* | *..*) die "$p is not a path inside the tree" ;; esac
+      done
+    fi
     ;;
   files:*)
     [ $# -eq 1 ] || die "$usage"
@@ -1744,8 +1756,8 @@ cleanup() {
       trap - USR1 USR2 ALRM
       exec env -u LANE_GATE_RUN LANE_GATE_RERUN_OF="$seat" LANE_GATE_DIVERGED="$seat $suspect_step" \
         LANE_GATE_RERUN_SEAT="$rerun_seat" LAGRANGE_LANE_GATE_CONF="$conf" LANE_GATE_HOTFIX="$hotfix" \
-        "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$repo" "$gate" --class="$class" ${urgent:+--urgent} \
-        ${grant:+--grant="$grant"} ${load_wait:+--wait} < "$incoming"
+        "$(cd "$(dirname "$0")" && pwd)/$(basename "$0")" "$repo" "$gate" ${step_files:+--files "$step_files"} --class="$class" ${urgent:+--urgent} \
+        ${grant:+--grant="$grant"} ${load_wait:+--wait} ${keep_going:+--keep-going} < "$incoming"
     )
     i=$?
     if [ -s "$rerun_seat" ]; then
@@ -1836,7 +1848,7 @@ tree="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$^{tree}")"
 commit="$(git -C "$LANE_GATE_CLONE" rev-parse "refs/lane-gate/probe-$$")"
 git -C "$LANE_GATE_CLONE" update-ref -d "refs/lane-gate/probe-$$"
 probed=""
-key="$tree $gate"
+key="$tree $gate${step_files:+ --files $step_files}"
 # A mix gate's run is its own: another of the same tree and command needs its own result (deployment/FR-1677).
 case "$gate" in mix:*) key="$tree $gate $$" ;; esac
 [ -z "$detached" ] || printf '%s\n' "$tree" > "$rd/tree"
@@ -1855,7 +1867,7 @@ superseded_line() { printf 'lane-gate: main moved on from %s; this prove is supe
 # A green run's log is kept for its tree, gate and the main tip it started on; a claim of the same three is answered
 # from it with no run (deployment/FR-1680). Records older than a day go.
 verdicts="$LANE_GATE_LOGS/lane-gate-$repo-green" main_at="$(main_tip)"
-verdict_of() { printf '%s/%s-%s-%s.log' "$verdicts" "$tree" "$main_at" "$(printf %s "$gate" | cksum | cut -d ' ' -f 1)"; }
+verdict_of() { printf '%s/%s-%s-%s.log' "$verdicts" "$tree" "$main_at" "$(printf %s "$gate${step_files:+ --files $step_files}" | cksum | cut -d ' ' -f 1)"; }
 if [ -n "$main_at" ] && [ -s "$(verdict_of)" ]; then
   printf 'lane-gate: tree %s passed gate %s on main %s; answered from that verdict\n' "$tree" "$gate" "$main_at"
   cat "$(verdict_of)"
@@ -2306,11 +2318,14 @@ files_run() {
   printf '%s; awk -v status="$status" %s "$log"; exit "$status"' "$cmd" "'$files_filter'"
 }
 
+# A step runs on the caller's files when it names them, else on the whole tree (testing/FR-1835).
+scope="--all"
+[ -z "$step_files" ] || scope="--files $step_files"
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
   prepush) run="$prepare && mix gatehouse.heavy ${hotfix:+--hotfix} -- mix prepush" ;;
-  step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} --all" ;;
-  precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} --all" ;;
+  step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} $scope" ;;
+  precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} $scope" ;;
   files:*)
     run="{ $prepare; } > .lane-gate-prepare.log 2>&1 || { tail -n 20 .lane-gate-prepare.log; exit 1; }; $(files_run)"
     ;;
@@ -2324,6 +2339,7 @@ case "$gate" in
     run="$run; exec $(printf '%q' "$mix_seat") \"\$LANE_GATE_MIX/spec\" \"\$LANE_GATE_MIX/out\""
     ;;
 esac
+[ -z "$keep_going" ] || run="export GATEHOUSE_KEEP_GOING=1; $run"
 # A rerun names both seats in its run log (deployment/FR-1933).
 if [ -n "${LANE_GATE_DIVERGED:-}" ]; then
   diverged="lane-gate: seat ${LANE_GATE_DIVERGED%% *} of $repo diverged on ${LANE_GATE_DIVERGED#* }; healed; rerun on seat $seat"

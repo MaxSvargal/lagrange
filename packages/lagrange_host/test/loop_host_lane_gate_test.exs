@@ -9,7 +9,8 @@
 # while other light gates keep LANE_GATE_FLOOR and a heavy gate of class land keeps its ceiling;
 # a landing check (`--class land`) never waits behind lane runs: it takes the LANE_GATE_LAND_SEATS seats a lane claim
 # leaves free, runs below its idle floor while a lane run holds a seat, waits for the next free seat while lane claims
-# yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue
+# yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue;
+# testing/FR-1835/S1 and S2, --keep-going reaches the run and a step's --files run it on those paths only
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -32,6 +33,7 @@ exec "$@"
     "mix" => ~S"""
     #!/bin/sh
     echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) local_only=$GATEHOUSE_LOCAL_ONLY" >> "$STUB_LOG"
+    [ -z "$GATEHOUSE_KEEP_GOING" ] || echo "keep going $GATEHOUSE_KEEP_GOING"
     if [ "$1" = precommit ]; then
       echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
       [ -e "$STUB_MIX_FAIL" ] && { echo "** (Mix) precommit failed"; exit 3; }
@@ -403,6 +405,62 @@ exit 0
     mirror = Path.join(dir, "srv/git/demo.git")
     for n <- 3..count//1, do: git(~w(clone -q #{mirror} #{seat(dir, n)}))
     [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  describe "testing/FR-1835/S2" do
+    @describetag scenario: "testing/FR-1835/S2"
+
+    test "a step with --files runs on those files, not --all", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["step:format", "--files", "lib/a.ex,lib/b.ex"])
+
+      assert out =~
+               "heavy runs gatehouse.heavy -- mix gatehouse.step format --files lib/a.ex,lib/b.ex",
+             out
+
+      refute out =~ "--all", out
+    end
+
+    test "a precommit-step with --files runs light on those files", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {_out, 0} = entry(dir, bundle, [], ["precommit-step:format", "--files", "lib/a.ex"])
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~ ~r/^mix gatehouse.step format --files lib\/a.ex in /)
+             ),
+             Enum.join(log_lines(dir), "\n")
+    end
+
+    test "--files outside the tree or on another gate is refused before any run", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      for args <- [
+            ["step:format", "--files", "../etc/passwd"],
+            ["step:format", "--files", "/etc/passwd"],
+            ["step:format", "--files", "lib/a.ex;rm"],
+            ["precommit", "--files", "lib/a.ex"]
+          ] do
+        {out, 2} = entry(dir, bundle, [], args)
+        assert out =~ "lagrange-lane-gate: ", out
+      end
+
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix /)), Enum.join(log_lines(dir), "\n")
+    end
+  end
+
+  describe "testing/FR-1835/S1" do
+    @describetag scenario: "testing/FR-1835/S1"
+
+    test "--keep-going reaches the gate's run as GATEHOUSE_KEEP_GOING=1", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["precommit", "--keep-going"])
+
+      assert out =~ "keep going 1", out
+    end
   end
 
   describe "deployment/FR-527/S1" do
