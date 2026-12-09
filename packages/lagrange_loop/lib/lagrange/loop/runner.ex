@@ -53,6 +53,7 @@ defmodule Lagrange.Loop.Runner do
     Gc,
     Git,
     Handoff,
+    Health,
     HostProfile,
     Inbox,
     Pack,
@@ -2965,6 +2966,10 @@ defmodule Lagrange.Loop.Runner do
         record(st, run, task.change, "harness_fault", %{"reason" => text, "cause" => "egress"})
         park(st, run, task, Settle.limit_ask(text), %{})
 
+      {{:error, {:agent_exit, status, tail}}, _} ->
+        said = %{"session" => a.resume, "status" => status, "error" => error_line(tail)}
+        empty_turn(st, run, task, a, said)
+
       {{:error, reason}, nil} when is_binary(a.fresh) ->
         text = if is_binary(reason), do: reason, else: inspect(reason, limit: 5)
         record(st, run, task.change, "harness_fault", %{"reason" => text, "fresh" => true})
@@ -2999,27 +3004,116 @@ defmodule Lagrange.Loop.Runner do
 
       {{:ok, turn}, _} ->
         figures = edited(Stream.figures(turn.events, Weights.from(st.config)), st, before)
-        session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
-        prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
-        weights = Weights.from(st.config)
 
-        calls =
-          turn.events |> Stream.calls() |> Enum.map(&Weights.weigh(&1, weights)) |> Enum.sum()
-
-        session = Map.put(session, :spent, prior + calls)
-        st = %{st | session: session}
-        record_turn(st, run, task, a, turn, figures)
-
-        run =
-          if run.session_id == turn.session_id,
-            do: run,
-            else: Ash.update!(run, %{session_id: turn.session_id}, action: :note_session)
-
-        case left_conflict(st, a[:answer]) do
-          nil -> checked(st, run, task, a, turn, figures, before)
-          conflict -> parked_on_conflict(st, run, task, conflict, turn.session_id)
+        if empty?(figures) do
+          record_turn(st, run, task, a, turn, figures)
+          said = %{"session" => turn.session_id, "account" => Map.get(turn, :account)}
+          empty_turn(st, run, task, a, Map.put(said, "error", error_line(turn.text)))
+        else
+          ran(st, run, task, a, {turn, figures}, before)
         end
     end
+  end
+
+  defp ran(st, run, task, a, {turn, figures}, before) do
+    session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
+    prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
+    weights = Weights.from(st.config)
+
+    calls =
+      turn.events |> Stream.calls() |> Enum.map(&Weights.weigh(&1, weights)) |> Enum.sum()
+
+    session = Map.put(session, :spent, prior + calls)
+    st = %{st | session: session}
+    record_turn(st, run, task, a, turn, figures)
+
+    run =
+      if run.session_id == turn.session_id,
+        do: run,
+        else: Ash.update!(run, %{session_id: turn.session_id}, action: :note_session)
+
+    case left_conflict(st, a[:answer]) do
+      nil -> checked(st, run, task, a, turn, figures, before)
+      conflict -> parked_on_conflict(st, run, task, conflict, turn.session_id)
+    end
+  end
+
+  # `coding-loop/FR-2048`: no output, no tool call and no spend: the agent never ran.
+  defp empty?(figures),
+    do: figures.output == 0 and figures.tool_calls == 0 and (figures.cost_usd || 0) == 0
+
+  defp error_line(text) when is_binary(text) do
+    lines =
+      text
+      |> String.split(["\\n", "\n"])
+      |> Enum.map(&String.trim(&1, " \"[]"))
+      |> Enum.reject(&(&1 == ""))
+
+    Enum.find(Enum.reverse(lines), &(&1 =~ ~r/\*\*|error/i)) || List.last(lines)
+  end
+
+  defp error_line(_text), do: nil
+
+  # `coding-loop/FR-2048`: a turn the agent never ran is a harness fault, not a
+  # verdict. The first calls the task once more in a fresh session from the
+  # handoff; the second parks the run on the harness ask with no session to
+  # resume, and keeps one alert per loop host.
+  defp empty_turn(st, run, task, a, said) do
+    tries = Map.get(a, :empty, 0) + 1
+
+    said =
+      Map.merge(said, %{
+        "task" => task.id,
+        "class" => "empty_turn",
+        "try" => tries,
+        "reason" =>
+          "the agent did not run: no output, no tool call and no spend" <>
+            if(said["error"], do: "; #{said["error"]}", else: "")
+      })
+
+    record(st, run, task.change, "harness_fault", said)
+    st = %{st | session: %{st.session | id: nil, peak: 0}}
+
+    if tries == 1 do
+      attempt(
+        st,
+        run,
+        task,
+        Map.merge(a, %{prompt: fresh_prompt(st, task, a), resume: nil, empty: 1})
+      )
+    else
+      Health.empty_turn(st.root, st.config, said)
+
+      ask =
+        "the agent did not run: two turns of task #{task.id} reported no output, no tool call " <>
+          "and no spend (session #{said["session"] || "none"}, account " <>
+          "#{said["account"] || "default"}; last error: #{said["error"] || "none"}); the next " <>
+          "answer starts a new session; fix the agent's seat, then answer with mix lagrange.loop answer"
+
+      data = %{"environment" => "harness", "class" => "empty_turn"}
+
+      case a[:answer] do
+        nil ->
+          park(st, run, task, ask, data)
+
+        answer ->
+          Git.run!(st.worktree, ["reset", "-q", "--hard", answer.head])
+          Git.run!(st.worktree, ["clean", "-q", "-fd"])
+          park_kept(st, run, task, ask, run.ref, data)
+      end
+    end
+  end
+
+  defp fresh_prompt(st, task, a) do
+    Enum.join(
+      [
+        a.prompt,
+        "The earlier session did not run; this is a new session. It starts from the run's handoff.",
+        Handoff.brief(st.worktree, task.change, task.text),
+        Handoff.build(st.worktree, task.change, since(st, st.worktree), [], st.last_note)
+      ],
+      "\n"
+    )
   end
 
   @gate_reds {__MODULE__, :gate_reds}
