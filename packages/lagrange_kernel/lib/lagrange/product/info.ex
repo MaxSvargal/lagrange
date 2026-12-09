@@ -33,7 +33,7 @@ defmodule Lagrange.Product.Info do
       for(%Subject{} = subject <- Extension.get_entities(product, [:notifications]), do: subject)
 
   @doc false
-  @deprecated "Use Lagrange.Product.channels(product, all: true) instead"
+  @deprecated "Use Lagrange.Product.channels(product, all: true) instead. Removed after 2027-03-09."
   @spec channels(module()) :: [Channel.t()]
   def channels(product), do: Lagrange.Product.channels(product, all: true)
 

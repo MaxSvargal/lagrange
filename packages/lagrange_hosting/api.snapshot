@@ -253,9 +253,6 @@ fun Lagrange.Hosting.Provision.template_ref/1
 fun Lagrange.Hosting.Provision.undo_destroy/1
 fun Lagrange.Hosting.Provision.workspace_path/1
 fun Lagrange.Hosting.Provisioner.run/0
-fun Lagrange.Hosting.Publish.MigrationClassifier.analyze/1
-fun Lagrange.Hosting.Publish.MigrationClassifier.classify/1
-fun Lagrange.Hosting.Publish.MigrationClassifier.version_from_path/1
 fun Lagrange.Hosting.Publish.Prover.module!/0
 fun Lagrange.Hosting.Publish.Prover.verify_configured!/0
 fun Lagrange.Hosting.Publish.Steps.bind/2
@@ -655,7 +652,6 @@ module Lagrange.Hosting.Project
 module Lagrange.Hosting.ProvenVersion
 module Lagrange.Hosting.Provision
 module Lagrange.Hosting.Provisioner
-module Lagrange.Hosting.Publish.MigrationClassifier
 module Lagrange.Hosting.Publish.Prover
 module Lagrange.Hosting.Publish.Steps
 module Lagrange.Hosting.Publish.Walker

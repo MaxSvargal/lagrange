@@ -22,7 +22,7 @@ defmodule Lagrange.Platform.Release.Template do
   @kernel_lock Path.expand("../../mix.lock", @package)
   @build Path.join(@package, "_build/template")
 
-  @deprecated "Use Lagrange.Platform.Release.template_files/0 instead"
+  @deprecated "Use Lagrange.Platform.Release.template_files/0 instead. Removed after 2027-03-09."
   @spec files() :: [Path.t()]
   def files, do: Lagrange.Platform.Release.template_files()
 
