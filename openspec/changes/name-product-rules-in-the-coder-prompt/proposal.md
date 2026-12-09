@@ -6,7 +6,7 @@ The coder's system prompt lists the platform's `source_rules` with each one's fi
 
 ## What Changes
 
-- **`coding-loop/FR-2179`: the coder prompt names the product's rules.**
+- **`coding-loop/FR-2187`: the coder prompt names the product's rules.**
   - A product lists rules under `loop: [coder_rules: [...]]`, each a name and its fix in one line.
   - The coder's system prompt appends them after the platform's `source_rules` list.
   - The list is read once per loop start, so every session of a product keeps the same cached prefix.
@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2179` (added).
+- `coding-loop`: `coding-loop/FR-2187` (added).
 
 ## Non-Goals
 

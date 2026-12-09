@@ -1,6 +1,6 @@
 ## Context
 
-The scripted stand (`prove-no-run-stalls-on-the-simulation-stand`, `coding-loop/FR-2180`) runs catalog scenarios through `Lagrange.Loop.Agent`. `Lagrange.Loop.Agent.Cli` is the real adapter (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:40`). Settings live in `Lagrange.Loop.Store.Setting` (`packages/lagrange_loop/lib/lagrange/loop/store/setting.ex`), with key and value as strings. Prices per model come from `price-each-call-by-its-model` (`coding-loop/FR-2159`).
+The scripted stand (`prove-no-run-stalls-on-the-simulation-stand`, `coding-loop/FR-2188`) runs catalog scenarios through `Lagrange.Loop.Agent`. `Lagrange.Loop.Agent.Cli` is the real adapter (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:40`). Settings live in `Lagrange.Loop.Store.Setting` (`packages/lagrange_loop/lib/lagrange/loop/store/setting.ex`), with key and value as strings. Prices per model come from `price-each-call-by-its-model` (`coding-loop/FR-2159`).
 
 ## Evidence
 

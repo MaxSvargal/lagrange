@@ -12,8 +12,8 @@ Nothing asserts liveness: that every run ends, or parks with a named reason and 
 
 ## What Changes
 
-- **`coding-loop/FR-2180`: the stand is library code.** `World`, `WorldCoder`, `ScriptedAgent` and `ReplayCli` move from `test/support` to `Lagrange.Loop.Stand.*` in `packages/lagrange_loop/lib`. The package's tests use them from there. `mix lagrange.stand run [SCENARIO...]` runs scenarios in a scratch directory and prints one line per scenario.
-- **`coding-loop/FR-2181`: no run stalls in any scenario.** After each tick the stand checks every run: it is terminal, or it is parked with a named reason and the next step's owner (watch, person or orchestrator), or its last event is younger than the scenario's bound. Otherwise the check fails, naming the run, its state, its last event and the tick.
+- **`coding-loop/FR-2188`: the stand is library code.** `World`, `WorldCoder`, `ScriptedAgent` and `ReplayCli` move from `test/support` to `Lagrange.Loop.Stand.*` in `packages/lagrange_loop/lib`. The package's tests use them from there. `mix lagrange.stand run [SCENARIO...]` runs scenarios in a scratch directory and prints one line per scenario.
+- **`coding-loop/FR-2189`: no run stalls in any scenario.** After each tick the stand checks every run: it is terminal, or it is parked with a named reason and the next step's owner (watch, person or orchestrator), or its last event is younger than the scenario's bound. Otherwise the check fails, naming the run, its state, its last event and the tick.
 - **A catalog of edge-case faults** for the world, each a scenario:
   - a limit refusal;
   - an empty resumed turn;
@@ -38,7 +38,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2180`, `coding-loop/FR-2181` (added).
+- `coding-loop`: `coding-loop/FR-2188`, `coding-loop/FR-2189` (added).
 
 ## Non-Goals
 

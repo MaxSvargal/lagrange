@@ -6,12 +6,12 @@ Owner, 2026-12-09 (translated): a stand "to judge the quality and efficiency of 
 
 ## What Changes
 
-- **`coding-loop/FR-2182`: live stand runs, opt-in, under a budget.** `mix lagrange.stand run SCENARIO --live --budget USD` plays a catalog scenario on the real agent CLI with the configured model table.
+- **`coding-loop/FR-2190`: live stand runs, opt-in, under a budget.** `mix lagrange.stand run SCENARIO --live --budget USD` plays a catalog scenario on the real agent CLI with the configured model table.
   - Live runs are refused without both flags.
   - A live run uses the account of `CLAUDE_CONFIG_DIR` and never a loop account.
   - It stops at the first call that takes spend past the budget.
   - Live tests carry the tag `:live`, which every suite excludes by default.
-- **`coding-loop/FR-2183`: one score for every run, stand or real.** `mix lagrange.stand report` scores runs from the store:
+- **`coding-loop/FR-2191`: one score for every run, stand or real.** `mix lagrange.stand report` scores runs from the store:
   - outcome;
   - turns;
   - tokens and dollars per model;
@@ -21,7 +21,7 @@ Owner, 2026-12-09 (translated): a stand "to judge the quality and efficiency of 
   - liveness failures.
 
   It filters by scenario, by window (real host runs) or by setting variant, and compares two groups side by side with each figure's change.
-- **`coding-loop/FR-2184`: hot tuning with a guard and automatic rollback.** `mix lagrange.stand tune KEY=VALUE --guard METRIC<=LIMIT --runs N` changes a loop setting, which the next turn reads, and records a tuning row with the baseline score.
+- **`coding-loop/FR-2192`: hot tuning with a guard and automatic rollback.** `mix lagrange.stand tune KEY=VALUE --guard METRIC<=LIMIT --runs N` changes a loop setting, which the next turn reads, and records a tuning row with the baseline score.
   - After `N` runs that read the new value, it compares the score with the baseline.
   - A guard breach restores the old value and raises the finding `tuning:<key>`.
   - The orchestrator skill gets a reference page for these three commands.
@@ -34,7 +34,7 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: `coding-loop/FR-2182`, `coding-loop/FR-2183`, `coding-loop/FR-2184` (added).
+- `coding-loop`: `coding-loop/FR-2190`, `coding-loop/FR-2191`, `coding-loop/FR-2192` (added).
 
 ## Non-Goals
 
