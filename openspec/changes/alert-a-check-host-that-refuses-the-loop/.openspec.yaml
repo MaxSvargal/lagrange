@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: hours_a_check_host_refused_the_loop_unalerted lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent
