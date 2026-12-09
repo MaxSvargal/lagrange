@@ -135,7 +135,7 @@ defmodule Lagrange.Hosting.Beam.LinksTest do
   end
 
   describe "a gateway's workspace service" do
-    @tag :tmp_dir
+    @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "is served when it answers a request", ctx do
       socket = short_socket()
       start_supervised!({WorkspaceService, socket: socket, tenants_root: ctx.tmp_dir})
