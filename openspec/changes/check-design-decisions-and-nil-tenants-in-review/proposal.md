@@ -43,4 +43,5 @@ None.
 
 - `packages/lagrange_loop/lib/lagrange/loop/finish.ex`: the prompt and the verdict handling.
 - `packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-reviewer/SKILL.md`: two items in section 2.
+- Depends on `route-each-task-by-its-tier`: `verification/FR-9145` adds `openspec: [tenant_fields:]`.
 - Products: none has to change. A product names further tenant fields under `openspec: [tenant_fields:]`.
