@@ -55,7 +55,7 @@ defmodule Lagrange.Loop.Reviewer do
 
   @doc """
   Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`) and
+  `:agent` and `:agent_opts`, and optionally `:role` (the model role, `:reviewer` by default), `:pool` (`Lagrange.Loop.Accounts`) and
   `:machine` (`{turns dir, lanes}`). `%{verdict:, findings:, session:, model:, turns:}`
   where `verdict` is `:pass`, `:block` or `:unknown` and `turns` the data of each
   turn's `turn` event.
@@ -64,7 +64,7 @@ defmodule Lagrange.Loop.Reviewer do
   def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2, [])
 
   defp ask(worktree, prompt, ctx, left, turns) do
-    entry = Config.model(ctx.config, :reviewer, ctx.radius)
+    entry = Config.model(ctx.config, Map.get(ctx, :role, :reviewer), ctx.radius)
     budget = ctx.config[:session_tokens]
 
     request = %{

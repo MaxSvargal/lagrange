@@ -205,7 +205,7 @@ defmodule Lagrange.Loop.TokensRecordTest do
 
     assert [json] = Enum.take(said(), -1)
 
-    assert ~w(affinity breaks days rows top windows) ==
+    assert ~w(affinity breaks days rows tiers top windows) ==
              json |> JSON.decode!() |> Map.keys() |> Enum.sort()
   end
 

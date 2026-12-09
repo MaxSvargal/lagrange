@@ -254,6 +254,7 @@ defmodule Lagrange.Loop.Prompt do
           body(ctx),
           ctx[:pack] || "",
           stall(ctx[:stall]),
+          gate_red(ctx[:gate_red]),
           passing(ctx),
           check(ctx),
           rules(ctx),
@@ -277,6 +278,7 @@ defmodule Lagrange.Loop.Prompt do
         body(ctx),
         ctx[:pack] || "",
         stall(ctx[:stall]),
+        gate_red(ctx[:gate_red]),
         passing(ctx),
         check(ctx),
         rules(ctx),
@@ -448,6 +450,27 @@ defmodule Lagrange.Loop.Prompt do
     #{ctx.task.text}
     #{ctx.brief}
     """
+  end
+
+  # `coding-loop/FR-2158`: the gate command that failed on the runner and its output.
+  defp gate_red(nil), do: ""
+
+  defp gate_red(red) do
+    Enum.join(
+      [
+        "## Gate command failed",
+        "",
+        "The runner ran `#{red["command"]}` for this task and it exited #{red["exit"]}:",
+        "",
+        "```",
+        red["output"],
+        "```",
+        "",
+        "Make it pass; the task closes when it does.",
+        ""
+      ],
+      "\n"
+    )
   end
 
   # `coding-loop/FR-477`: an earlier loop stalled on this task; its finding

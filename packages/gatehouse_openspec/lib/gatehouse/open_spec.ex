@@ -243,7 +243,6 @@ defmodule Gatehouse.OpenSpec do
       Gatehouse.OpenSpec.ProposedContract,
       Gatehouse.OpenSpec.Effect,
       Gatehouse.OpenSpec.TickedWithoutContract,
-      Gatehouse.OpenSpec.TaskTiers,
       Gatehouse.OpenSpec.ContractTestLocation,
       Gatehouse.OpenSpec.ChangePathRefs,
       Gatehouse.OpenSpec.PendingGraders,

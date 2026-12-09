@@ -6,10 +6,12 @@ defmodule Lagrange.Loop.Config do
   `@defaults`, `@land`, `@staging`, `@health`, `@orchestrator` and `@standing`;
   `nil` turns a limit off.
 
-  - `models:`: `coder:`, `planner:`, `reviewer:`, `fallback:` and `mechanical:` (a task
-    marked `{tier: mechanical}`, default `"sonnet"`, `coding-loop/FR-1952`), each a model name
+  - `models:`: `coder:`, `planner:` (default opus, high), `reviewer:`, `fallback:`,
+    `standard_reviewer:` (opus, medium; high when critical) and `mechanical:`, which when set
+    stands for the `mechanical` tier (`coding-loop/FR-1952`), each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
-    or one per blast radius. `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
+    or one per blast radius. `tiers:`: a task tier to an entry, an entry per radius or
+    `:runner`, over the defaults `@tiers` (`coding-loop/FR-2157`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
   - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
     (`coding-loop/FR-045`), and `deploy:`, the argv run for `mix host.deploy`
     (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`, `build:`, `env:`),
@@ -95,7 +97,14 @@ defmodule Lagrange.Loop.Config do
   @behaviour Gatehouse.Config.Section
 
   @radii [:contained, :coupled, :critical]
-  @roles [:coder, :planner, :reviewer, :fallback, :mechanical]
+  @roles [:coder, :planner, :reviewer, :fallback, :mechanical, :standard_reviewer]
+
+  @tiers [
+    gate: :runner,
+    mechanical: [model: "haiku", effort: "medium"],
+    standard: [model: "sonnet", effort: "medium"],
+    deep: [model: "opus", effort: "high"]
+  ]
 
   @defaults [
     gate: "precommit",
@@ -111,6 +120,7 @@ defmodule Lagrange.Loop.Config do
     budget: [],
     tier: :delegated_cli,
     models: [coder: "opus", fallback: "sonnet"],
+    tiers: [],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
     batch_tasks: 6,
     forecast: [],
@@ -266,10 +276,13 @@ defmodule Lagrange.Loop.Config do
   def validate(section) do
     section = Keyword.validate!(section, @defaults)
     models = models!(Keyword.fetch!(section, :models))
+    tiers = tiers!(section[:tiers], models)
+    Enum.each(@radii, &standard_independent!(models, tiers, &1))
     budget!(section[:session_tokens], models)
 
     section
     |> Keyword.put(:models, models)
+    |> Keyword.put(:tiers, tiers)
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
@@ -782,11 +795,34 @@ defmodule Lagrange.Loop.Config do
   @spec model(keyword(), atom(), atom()) :: keyword()
   def model(config, role, radius), do: config |> Keyword.fetch!(:models) |> get_in([role, radius])
 
+  @doc """
+  The entry of `tier` for a change of blast radius `radius` (`coding-loop/FR-2157`):
+  a model entry, `:runner`, or `nil` for a tier the table does not name.
+  """
+  @spec tier(keyword(), String.t() | atom() | nil, atom()) :: keyword() | :runner | nil
+  def tier(_config, nil, _radius), do: nil
+
+  def tier(config, name, radius) when is_binary(name) do
+    case Enum.find(Keyword.keys(config[:tiers] || []), &(Atom.to_string(&1) == name)) do
+      nil -> nil
+      atom -> tier(config, atom, radius)
+    end
+  end
+
+  def tier(config, name, radius) when is_atom(name) do
+    case (config[:tiers] || [])[name] do
+      :runner -> :runner
+      nil -> nil
+      by_radius -> by_radius[radius]
+    end
+  end
+
   @doc "Whether `name` is a model some role of `config` runs on."
   @spec named_model?(keyword(), String.t()) :: boolean()
   def named_model?(config, name) do
-    Enum.any?(config[:models], fn {_role, by_radius} ->
-      Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
+    Enum.any?(config[:models] ++ (config[:tiers] || []), fn
+      {_role, :runner} -> false
+      {_role, by_radius} -> Enum.any?(by_radius, fn {_radius, entry} -> entry[:model] == name end)
     end)
   end
 
@@ -839,20 +875,115 @@ defmodule Lagrange.Loop.Config do
         models[:fallback] || raise(ArgumentError, "loop: [models: [fallback:]] is required")
       )
 
-    planner = if models[:planner], do: per_radius!(:planner, models[:planner]), else: coder
+    planner = per_radius!(:planner, models[:planner] || [model: "opus", effort: "high"])
     reviewer = if models[:reviewer], do: per_radius!(:reviewer, models[:reviewer]), else: fallback
-    mechanical = per_radius!(:mechanical, models[:mechanical] || "sonnet")
 
-    resolved = [
-      coder: coder,
-      planner: planner,
-      reviewer: reviewer,
-      fallback: fallback,
-      mechanical: mechanical
-    ]
+    standard_reviewer =
+      per_radius!(
+        :standard_reviewer,
+        models[:standard_reviewer] ||
+          [
+            contained: [model: "opus", effort: "medium"],
+            coupled: [model: "opus", effort: "medium"],
+            critical: [model: "opus", effort: "high"]
+          ]
+      )
+
+    mechanical =
+      if models[:mechanical],
+        do: [mechanical: per_radius!(:mechanical, models[:mechanical])],
+        else: []
+
+    resolved =
+      [
+        coder: coder,
+        planner: planner,
+        reviewer: reviewer,
+        fallback: fallback,
+        standard_reviewer: standard_reviewer
+      ] ++ mechanical
 
     Enum.each(@radii, &independent!(resolved, &1))
     resolved
+  end
+
+  # `coding-loop/FR-2157`: the tier table, each tier's entry by radius or `:runner`.
+  defp tiers!(tiers, models) do
+    unless Keyword.keyword?(tiers),
+      do: raise(ArgumentError, "loop: [tiers:] is a keyword of tier entries: #{inspect(tiers)}")
+
+    tiers =
+      case models[:mechanical] do
+        nil -> tiers
+        by_radius -> Keyword.put(tiers, :mechanical, by_radius)
+      end
+
+    names = Enum.uniq(Keyword.keys(@tiers) ++ Keyword.keys(tiers))
+    Enum.map(names, &{&1, tier!(&1, tiers[&1], @tiers[&1])})
+  end
+
+  defp tier!(_tier, nil, :runner), do: :runner
+  defp tier!(_tier, :runner, _default), do: :runner
+  defp tier!(tier, nil, default), do: tier!(tier, default, nil)
+
+  defp tier!(tier, entry, default) do
+    if radius_list?(entry) do
+      unknown = Keyword.keys(entry) -- @radii
+
+      if unknown != [],
+        do:
+          raise(
+            ArgumentError,
+            "loop: [tiers: [#{tier}:]] names radii #{inspect(unknown)}; the radii are #{inspect(@radii)}"
+          )
+
+      Enum.map(@radii, fn radius ->
+        case entry[radius] || radius_default(default, radius) do
+          nil ->
+            raise ArgumentError,
+                  "loop: [tiers: [#{tier}:]] names no entry for the radius #{radius} and the tier has no default"
+
+          e ->
+            {radius, tier_entry!(tier, e)}
+        end
+      end)
+    else
+      Enum.map(@radii, &{&1, tier_entry!(tier, entry)})
+    end
+  end
+
+  defp radius_default(nil, _radius), do: nil
+  defp radius_default(:runner, _radius), do: nil
+
+  defp radius_default(default, radius) do
+    if radius_list?(default), do: default[radius], else: default
+  end
+
+  defp tier_entry!(tier, entry) do
+    entry!(:tier, entry)
+  rescue
+    ArgumentError ->
+      reraise ArgumentError,
+              "loop: [tiers: [#{tier}:]] is not a model entry naming a model: #{inspect(entry)}",
+              __STACKTRACE__
+  end
+
+  defp standard_independent!(models, tiers, radius) do
+    reviewer = get_in(models, [:standard_reviewer, radius, :model])
+
+    case tiers[:standard] do
+      :runner ->
+        :ok
+
+      standard ->
+        if reviewer == standard[radius][:model],
+          do:
+            raise(
+              ArgumentError,
+              "loop: [models: [standard_reviewer:]] and [tiers: [standard:]] both run on #{reviewer} for the radius #{radius}; " <>
+                "the standard_reviewer must run on another model than the tier it checks"
+            )
+    end
   end
 
   defp per_radius!(role, entry) do

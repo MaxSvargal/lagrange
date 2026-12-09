@@ -338,7 +338,7 @@ defmodule Ops.Gates do
       spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
         fix:
           {:edit,
-           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
+           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/; each task printed above: name a tier `openspec: [tiers:]` lists"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
         paths: ["openspec/changes/**"],
@@ -401,9 +401,6 @@ defmodule Ops.Gates do
       ),
       spec_check("ticked without a contract", Gatehouse.OpenSpec.TickedWithoutContract,
         fix: {:edit, "each change printed above: approve its proposed contract"}
-      ),
-      spec_check("unknown task tier", Gatehouse.OpenSpec.TaskTiers,
-        fix: {:edit, "each task printed above: name a tier `openspec: [tiers:]` lists"}
       ),
       spec_check("contract test location", Gatehouse.OpenSpec.ContractTestLocation,
         fix: {:edit, "each contract test printed above: move it to the path it names"}

@@ -4,7 +4,7 @@ defmodule Gatehouse.OpenSpec.TaskTierTest do
 
   import Gatehouse.OpenSpec.TreeFixture
 
-  alias Gatehouse.OpenSpec.{Ready, TaskTiers, Tasks, Tier, Tree}
+  alias Gatehouse.OpenSpec.{ChangeShape, Ready, TaskTiers, Tasks, Tier, Tree}
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -29,6 +29,7 @@ defmodule Gatehouse.OpenSpec.TaskTierTest do
     })
 
     assert [finding] = TaskTiers.findings(root)
+    assert [finding] == Enum.filter(ChangeShape.findings(root), &(&1.rule == "unknown task tier"))
     assert finding.message =~ "c 1.1"
     assert finding.message =~ "`cheap`"
 
@@ -71,19 +72,19 @@ defmodule Gatehouse.OpenSpec.TaskTierTest do
 
   @tag scenario: "verification/FR-9145/S1"
   test "the rules", %{tmp_dir: root} do
-    config(root, deep_capabilities: ["access"])
+    config(root, deep_capabilities: ["model-access"])
 
     change(root, "c", %{
       "tasks.md" =>
         tasks([
           "- [ ] 1.1 Update `docs/agents/testing.md`.",
-          "- [ ] 2.1 Write `cap/FR-1/S1` in `lib/foo.ex`.",
+          "- [ ] 2.1 Write `verification/FR-1002/S1` in `lib/foo.ex`.",
           "- [ ] 2.2 Change `lib/bar.ex`.",
           "- [ ] 2.3 {tier: mechanical} Change `lib/baz.ex`.",
           "- [ ] 2.4 Decide the shape.",
-          "- [ ] 2.5 Write `cap/FR-2/S1` in `lib/qux.ex`.",
+          "- [ ] 2.5 Write `verification/FR-1003/S1` in `lib/qux.ex`.",
           "  Scope rows by `tenant_id`.",
-          "- [ ] 2.6 {tier: standard} Write `access/FR-3/S1` in `lib/acl.ex`.",
+          "- [ ] 2.6 {tier: standard} Write `model-access/FR-079/S1` in `lib/acl.ex`.",
           "- [ ] 3.1 {no-behavior: gate runs; no logic} Run the gates."
         ])
     })

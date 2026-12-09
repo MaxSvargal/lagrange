@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.LaunchWindow do
   alias Lagrange.Loop.Store.{Event, Setting}
 
   @window_s 5 * 3600
-  @mechanical [:draft, :merge_main, :id, :doc]
+  @mechanical [:gate, :mechanical]
   @prefix "launch.deferred:"
   @history 10
 
@@ -82,17 +82,17 @@ defmodule Lagrange.Loop.LaunchWindow do
     end
   end
 
-  @kinds %{"draft" => :draft, "merge-main" => :merge_main, "id" => :id, "doc" => :doc}
+  @kinds %{"gate" => :gate, "mechanical" => :mechanical}
 
   @doc """
-  The kind of a task: its `{kind: ...}` marker (draft, merge-main, id or doc)
-  names mechanical work, any other task is `:code`.
+  The kind of a task: its `{tier: ...}` marker, `gate` or `mechanical`, names
+  mechanical work (`coding-loop/FR-2157`); any other task is `:code`.
   """
   @spec kind(map()) :: atom()
-  def kind(%{markers: %{"kind" => kind}}), do: Map.get(@kinds, kind, :code)
+  def kind(%{markers: %{"tier" => tier}}), do: Map.get(@kinds, tier, :code)
   def kind(_task), do: :code
 
-  @doc "Whether `kind` is mechanical work (draft, merge, id or doc) that sonnet may take."
+  @doc "Whether `kind` is mechanical work (a `gate` or `mechanical` task) that sonnet may take."
   @spec mechanical?(atom()) :: boolean()
   def mechanical?(kind), do: kind in @mechanical
 
@@ -119,7 +119,7 @@ defmodule Lagrange.Loop.LaunchWindow do
         fits?(used, cost, size) ->
           launched(brief, brief.model)
 
-        not String.contains?(brief.model, "sonnet") and mechanical?(brief.kind) and
+        rank(brief.model) > rank("sonnet") and mechanical?(brief.kind) and
           is_number(ratio) and fits?(used, round(cost * ratio), size) ->
           launched(brief, "sonnet")
 
@@ -137,6 +137,15 @@ defmodule Lagrange.Loop.LaunchWindow do
 
   defp launched(brief, model),
     do: {:launch, model, %{model: model, briefed: brief.model, kind: brief.kind}}
+
+  # The short-window fallback never moves a task to a dearer model than its own.
+  defp rank(model) do
+    cond do
+      String.contains?(model, "opus") -> 2
+      String.contains?(model, "sonnet") -> 1
+      true -> 0
+    end
+  end
 
   @doc "Keeps launch `id` deferred on `account` until `reset` (the window's end) for `reason`."
   @spec defer(String.t(), String.t(), DateTime.t(), String.t(), DateTime.t()) :: :ok

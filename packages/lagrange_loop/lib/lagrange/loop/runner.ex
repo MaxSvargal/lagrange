@@ -50,6 +50,7 @@ defmodule Lagrange.Loop.Runner do
     Finish,
     Gate,
     GateClass,
+    GateTask,
     Gc,
     Git,
     Handoff,
@@ -619,6 +620,7 @@ defmodule Lagrange.Loop.Runner do
       check: if(mode == :plan, do: PlanRun.check(check, config, first, opts), else: check),
       guard: Keyword.get(opts, :guard, &TaskGate.guards/2),
       verify: Keyword.get(opts, :verify, &Lagrange.Loop.TaskVerify.run/3),
+      gate_command: Keyword.get(opts, :gate_command, &GateTask.here/2),
       fingerprint: Keyword.get(opts, :fingerprint, &Gatehouse.Environment.fingerprint/1),
       agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
       agent_opts: Keyword.get(opts, :agent_opts, []),
@@ -1125,6 +1127,18 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-2157`: a change whose tasks last ran at most at `standard` is reviewed on
+  # `standard_reviewer:`; one `deep` or untiered task takes the reviewer entry.
+  defp review_role(st, change) do
+    tiers =
+      for task <- Tasks.all(st.worktree, change),
+          do: tier_of(st, Map.put(task, :change, change))
+
+    if tiers != [] and Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])),
+      do: :standard_reviewer,
+      else: :reviewer
+  end
+
   defp review(st, change, k) do
     ctx =
       Map.merge(
@@ -1136,7 +1150,8 @@ defmodule Lagrange.Loop.Runner do
           limit_notify: limit_notify(st, change),
           pool: Accounts.pool(st.profile, st.config),
           machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]},
-          seats: HostProfile.seats_dir(st.profile)
+          seats: HostProfile.seats_dir(st.profile),
+          role: review_role(st, change)
         },
         Map.new(st.review)
       )
@@ -2151,6 +2166,114 @@ defmodule Lagrange.Loop.Runner do
 
   # `given` is a run a rule answered (`coding-loop/FR-364`): the task goes on in it.
   defp start_task(st, task, switched, given \\ nil) do
+    if gate_run?(st, task),
+      do: gate_task(st, task, switched, given),
+      else: start_model(st, task, switched, given)
+  end
+
+  # `coding-loop/FR-2158`: a `gate` task on `:runner` runs its commands with no model turn.
+  defp gate_run?(st, task) do
+    Map.get(st, :mode) != :plan and is_nil(task[:repair]) and tier_of(st, task) == "gate" and
+      Config.tier(st.config, :gate, st.radius[task.change]) == :runner
+  end
+
+  defp gate_task(st, task, switched, given) do
+    case GateTask.plan(task.text, Gatehouse.OpenSpec.Ready.defined(st.worktree)) do
+      {:refused, refused} ->
+        record(st, nil, task.change, "gate_text", %{"task" => task.id, "refused" => refused})
+        start_model(st, task, switched, given)
+
+      {:run, argvs} ->
+        case GateTask.run(argvs, st.worktree, st.gate_command) do
+          {:green, results} ->
+            gate_close(st, task, results)
+
+          {:red, command, out, status, _done} ->
+            record(st, nil, task.change, "check_failed", %{
+              "task" => task.id,
+              "tier" => "gate",
+              "command" => command,
+              "exit" => status
+            })
+
+            red = %{
+              "task" => task.id,
+              "command" => command,
+              "exit" => status,
+              "output" => GateTask.tail(out, 40)
+            }
+
+            start_model(Map.put(st, :gate_red, red), task, switched, given)
+        end
+    end
+  end
+
+  defp gate_close(st, task, results) do
+    run = started(st, task)
+
+    note = %{
+      "done" => "ran " <> Enum.map_join(results, ", ", &"`#{elem(&1, 0)}`"),
+      "fragile" => "",
+      "next" => "",
+      "output" => Enum.map_join(results, "\n", fn {c, o} -> c <> ":\n" <> GateTask.tail(o) end)
+    }
+
+    untick = tick(st, task)
+
+    commit = fn ->
+      close_commit(st.worktree, "task", task,
+        env: if(guarded?(st), do: [{"GATEHOUSE_IN_HOOK", "1"}], else: [])
+      )
+    end
+
+    case commit_or_park(st, run, task, {"task", commit, %{"note" => note}}, %{untick: untick}) do
+      {:ok, sha, dropped} ->
+        zero =
+          Map.new(
+            ~w(input cache_creation cache_read output weighted tokens size peak cost_usd wall_ms repairs),
+            &{&1, 0}
+          )
+
+        record(
+          st,
+          run,
+          task.change,
+          "turn",
+          Map.merge(zero, %{
+            "task" => task.id,
+            "role" => "runner",
+            "tier" => "gate",
+            "start_tier" => "gate",
+            "radius" => Atom.to_string(st.radius[task.change])
+          })
+        )
+
+        record(
+          st,
+          run,
+          task.change,
+          "closed",
+          Map.merge(zero, %{
+            "task" => task.id,
+            "note" => note,
+            "commit" => sha,
+            "role" => "runner",
+            "radius" => Atom.to_string(st.radius[task.change]),
+            "first_pass" => true,
+            "dropped" => dropped
+          })
+        )
+
+        Ash.update!(run, %{session_id: nil}, action: :converge)
+        if async_gate?(st), do: submit_gate(st, task, sha)
+        {st, :converged}
+
+      {:parked, parked} ->
+        parked
+    end
+  end
+
+  defp start_model(st, task, switched, given) do
     case presize(st, task, given) do
       {:split, split} -> run_presplit(st, task, switched, split)
       nil -> start_sized(st, task, switched, given)
@@ -2283,6 +2406,7 @@ defmodule Lagrange.Loop.Runner do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
+    ctx = Map.put(ctx, :gate_red, gate_red(st, task))
     prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
 
     attempt(st, run, task, %{
@@ -2301,6 +2425,13 @@ defmodule Lagrange.Loop.Runner do
       ctx: ctx,
       fresh: if(mode == :same, do: Prompt.first(fresh(st, task, ctx, start_check)))
     })
+  end
+
+  defp gate_red(st, task) do
+    case Map.get(st, :gate_red) do
+      %{"task" => id} = red when id == task.id -> red
+      _ -> nil
+    end
   end
 
   # `coding-loop/FR-477`: the stall a retry carries goes to the first turn on
@@ -2711,24 +2842,76 @@ defmodule Lagrange.Loop.Runner do
         "(heavy_run); the loop keeps its slot, and the next watch tick or run --from runs the " <>
         "gate again by #{Lagrange.Loop.SeatWait.rule()}"
 
-  # `coding-loop/FR-1952`: a task marked `{tier: mechanical}` runs on the mechanical model.
+  # `coding-loop/FR-2157`, `coding-loop/FR-1952`: a tiered task runs on its tier's entry;
+  # `--model` replaces only the standard entry and untiered turns.
   defp coder_entry(st, task) do
-    role =
-      cond do
-        Map.get(st, :mode) == :plan -> :planner
-        mechanical?(task) -> :mechanical
-        true -> :coder
+    radius = st.radius[task.change]
+
+    if Map.get(st, :mode) == :plan do
+      Config.model(st.config, :planner, radius)
+    else
+      tier = tier_of(st, task)
+
+      case tier_entry(st.config, tier, radius) do
+        nil -> operator(st, Config.model(st.config, :coder, radius))
+        entry when tier == "standard" -> operator(st, entry)
+        entry -> entry
       end
-
-    entry = Config.model(st.config, role, st.radius[task.change])
-
-    case st.coder do
-      nil -> entry
-      name -> Keyword.put(entry, :model, name)
     end
   end
 
-  defp mechanical?(task), do: Map.get(Map.get(task, :markers) || %{}, "tier") == "mechanical"
+  defp operator(%{coder: name}, entry) when is_binary(name), do: Keyword.put(entry, :model, name)
+  defp operator(_st, entry), do: entry
+
+  defp tier_entry(config, tier, radius) do
+    case Config.tier(config, tier, radius) do
+      :runner ->
+        case Config.tier(config, :mechanical, radius) do
+          :runner -> nil
+          entry -> entry
+        end
+
+      entry ->
+        entry
+    end
+  end
+
+  @up %{"gate" => "standard", "mechanical" => "standard", "standard" => "deep"}
+
+  # The tier a task runs at: its marker, one tier up for each tier its check failed twice on,
+  # counted from the event log so a restart keeps the count (`coding-loop/FR-2157`).
+  defp tier_of(st, task) do
+    case Map.get(Map.get(task, :markers) || %{}, "tier") do
+      tier when is_map_key(@up, tier) -> climb(tier, failed_checks(st, task))
+      tier -> tier
+    end
+  end
+
+  defp tiered(st, task),
+    do:
+      Map.put(task, :markers, Map.put(Map.get(task, :markers) || %{}, "tier", tier_of(st, task)))
+
+  defp climb(tier, failed) do
+    case @up[tier] do
+      nil -> tier
+      up -> if Map.get(failed, tier, 0) >= limit(tier), do: climb(up, failed), else: tier
+    end
+  end
+
+  # A red gate command sends its task to `standard` at once (`coding-loop/FR-2158`).
+  defp limit("gate"), do: 1
+  defp limit(_tier), do: 2
+
+  defp failed_checks(st, task) do
+    Event
+    |> Ash.Query.for_read(:failed_checks_of_task, %{
+      repo_root: st.root,
+      change: task.change,
+      task: task.id
+    })
+    |> Ash.read!()
+    |> Enum.frequencies_by(& &1.data["tier"])
+  end
 
   defp running(st, task) do
     TaskRun
@@ -2777,7 +2960,8 @@ defmodule Lagrange.Loop.Runner do
           peak: 0,
           sizes: [],
           ended: nil,
-          arm: arm
+          arm: arm,
+          tier: tier_of(st, task)
         }
 
         {Map.put(%{st | session: session}, :started, started + 1), :new}
@@ -2785,16 +2969,27 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp join_refusal(st, session, task, model) do
-    Batch.refusal(
-      session.batch,
-      task,
-      model,
-      :line,
-      session_cap(st, session),
-      rule(st, session),
-      st.config[:batch_affinity]
-    )
+    tier_refusal(st, session, task) ||
+      Batch.refusal(
+        session.batch,
+        task,
+        model,
+        :line,
+        session_cap(st, session),
+        rule(st, session),
+        st.config[:batch_affinity]
+      )
   end
+
+  # `coding-loop/FR-2157`: a batch holds tasks of one tier.
+  defp tier_refusal(st, %{tier: tier}, task) do
+    case tier_of(st, task) do
+      ^tier -> nil
+      other -> "the task runs at tier #{other || "none"}, the batch at #{tier || "none"}"
+    end
+  end
+
+  defp tier_refusal(_st, _session, _task), do: nil
 
   # The join test of `session`: its arm's rule under `batch_rotate: :rule`
   # (`coding-loop/FR-350`), else `batch_rule`.
@@ -3557,7 +3752,7 @@ defmodule Lagrange.Loop.Runner do
       brief: %{
         tokens: st.config[:session_tokens],
         model: entry[:model],
-        kind: kind || LaunchWindow.kind(task)
+        kind: kind || LaunchWindow.kind(tiered(st, task))
       }
     }
   end
@@ -3726,7 +3921,10 @@ defmodule Lagrange.Loop.Runner do
       "model" => get_in(turn, [:launch, :model]) || entry[:model],
       "briefed_model" => entry[:model],
       "account" => Map.get(turn, :account),
-      "task_kind" => Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(task)),
+      "task_kind" =>
+        Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(tiered(st, task))),
+      "tier" => Map.get_lazy(st.session, :tier, fn -> tier_of(st, task) end),
+      "start_tier" => get_in(task, [:markers, "tier"]),
       "effort" => entry[:effort],
       "session" => turn.session_id,
       "arm" => Map.get(st.session, :arm),
@@ -3881,6 +4079,9 @@ defmodule Lagrange.Loop.Runner do
     a = %{a | failures: failures}
     moved? = Worktree.snapshot_tree(st.worktree) != before
     thrice = Enum.find(failures, fn {_k, n} -> n >= 3 end)
+    from = tier_of(st, task)
+    record(st, run, task.change, "check_failed", %{"task" => task.id, "tier" => from})
+    to = tier_of(st, task)
 
     cond do
       not moved? ->
@@ -3893,6 +4094,9 @@ defmodule Lagrange.Loop.Runner do
           task,
           "one finding failed three times: #{inspect(elem(thrice, 0))}" <> cited(check)
         )
+
+      to != from ->
+        escalate(st, run, task, a, findings, from, to)
 
       a.repairs < st.config[:repairs] ->
         repair(st, run, task, a, turn, findings)
@@ -3914,34 +4118,29 @@ defmodule Lagrange.Loop.Runner do
   defp cited(check), do: if(check[:log], do: " (log: #{check.log})", else: "")
 
   defp repair(st, run, task, a, turn, findings) do
-    if mechanical?(task) and a.repairs >= 1 and
-         st.session.model[:model] == mechanical_model(st, task) do
-      escalate(st, run, task, a, findings)
-    else
-      record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
-      fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    record(st, run, task.change, "repair", %{"task" => task.id, "round" => a.repairs + 1})
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
 
-      attempt(st, run, task, %{
-        a
-        | prompt: Prompt.repair(fields, findings, turn.text),
-          resume: st.session.id,
-          repairs: a.repairs + 1
-      })
-    end
+    attempt(st, run, task, %{
+      a
+      | prompt: Prompt.repair(fields, findings, turn.text),
+        resume: st.session.id,
+        repairs: a.repairs + 1
+    })
   end
 
-  defp mechanical_model(st, task),
-    do: Config.model(st.config, :mechanical, st.radius[task.change])[:model]
-
-  # After two failed checks a mechanical task goes on the coder model, in a session of its own
-  # (`coding-loop/FR-1952`); each turn record names its model.
-  defp escalate(st, run, task, a, findings) do
-    entry = coder_entry(st, %{task | markers: Map.delete(task.markers, "tier")})
+  # After two failed checks on its tier a task runs one tier up, in a session of its own
+  # (`coding-loop/FR-2157`, `coding-loop/FR-1952`); the record names both models.
+  defp escalate(st, run, task, a, findings, from, to) do
+    entry = coder_entry(st, task)
 
     record(st, run, task.change, "repair", %{
       "task" => task.id,
       "round" => a.repairs + 1,
-      "model" => entry[:model]
+      "model" => entry[:model],
+      "from_model" => st.session.model[:model],
+      "tier" => to,
+      "from_tier" => from
     })
 
     session = %{
@@ -3950,7 +4149,8 @@ defmodule Lagrange.Loop.Runner do
       batch: Batch.new(task, entry[:model], :line),
       peak: 0,
       sizes: [],
-      ended: "the mechanical task moved to the coder model"
+      ended: "the task moved one tier up",
+      tier: to
     }
 
     st = %{st | session: session}
@@ -3960,7 +4160,13 @@ defmodule Lagrange.Loop.Runner do
     prompt =
       Prompt.restart(ctx, %{findings: findings, files: Git.changed(st.worktree), failing: failing})
 
-    attempt(st, run, task, %{a | prompt: prompt, resume: nil, repairs: a.repairs + 1})
+    attempt(st, run, task, %{
+      a
+      | prompt: prompt,
+        resume: nil,
+        repairs: a.repairs + 1,
+        role: :coder
+    })
   end
 
   defp restart(st, run, task, a, findings, check) do

@@ -32,6 +32,7 @@ defmodule Lagrange.Loop.Tokens do
   @type data :: %{
           optional(:closed) => [DateTime.t()],
           optional(:landed) => [DateTime.t()],
+          optional(:tasks) => [map()],
           turns: [map()],
           holds: [map()]
         }
@@ -51,7 +52,9 @@ defmodule Lagrange.Loop.Tokens do
 
     events =
       Event
-      |> Ash.Query.filter(kind in ["turn", "closed", "landed"] and inserted_at >= ^since)
+      |> Ash.Query.filter(
+        kind in ["turn", "closed", "landed", "check_failed"] and inserted_at >= ^since
+      )
       |> Ash.Query.filter(inserted_at < ^to)
       |> Ash.Query.sort(seq: :asc)
       |> Ash.read!()
@@ -64,8 +67,24 @@ defmodule Lagrange.Loop.Tokens do
       turns: for(e <- events, e.kind == "turn", do: turn(e)),
       holds: holds(since),
       closed: times.("closed"),
-      landed: times.("landed")
+      landed: times.("landed"),
+      tasks: closed_tasks(events, from)
     }
+  end
+
+  defp closed_tasks(events, from) do
+    failed =
+      for(
+        e <- events,
+        e.kind == "check_failed",
+        do: {e.repo_root, e.change, e.task || e.data["task"]}
+      )
+      |> Enum.frequencies()
+
+    for e <- events, e.kind == "closed", not before?(e.inserted_at, from) do
+      key = {e.repo_root, e.change, e.data["task"] || e.task}
+      %{key: key, at: e.inserted_at, failed: Map.get(failed, key, 0)}
+    end
   end
 
   defp turn(e) do
@@ -76,6 +95,9 @@ defmodule Lagrange.Loop.Tokens do
       account: d["account"],
       role: d["role"],
       model: d["model"],
+      tier: d["tier"],
+      start_tier: d["start_tier"] || d["tier"],
+      cost: d["cost_usd"],
       repo: e.repo_root,
       change: e.change,
       task: d["task"] || e.task,
@@ -131,17 +153,18 @@ defmodule Lagrange.Loop.Tokens do
       "windows" => windows(data, turns, from, to),
       "affinity" => affinity(data.turns, from, to),
       "breaks" => breaks(data.turns, from, to),
+      "tiers" => tiers(data.turns, Map.get(data, :tasks, []), from, to),
       "top" => top(turns)
     }
   end
 
   defp rows(turns) do
     turns
-    |> Enum.group_by(&{day(&1.at), &1.account, &1.role, &1.model})
+    |> Enum.group_by(&{day(&1.at), &1.account, &1.role, &1.model, Map.get(&1, :tier)})
     |> Enum.sort()
-    |> Enum.map(fn {{day, account, role, model}, group} ->
+    |> Enum.map(fn {{day, account, role, model, tier}, group} ->
       Map.merge(
-        %{"day" => day, "account" => account, "role" => role, "model" => model},
+        %{"day" => day, "account" => account, "role" => role, "model" => model, "tier" => tier},
         sums(group)
       )
     end)
@@ -196,6 +219,47 @@ defmodule Lagrange.Loop.Tokens do
       "per_closed" => per(s["weighted"], closed),
       "per_landed" => per(s["weighted"], landed)
     })
+  end
+
+  @tier_window 20
+
+  # `coding-loop/FR-2159`: per start tier, its last 20 closed tasks: coder tokens and cost
+  # per task, the first-pass share and the tasks that moved up a tier.
+  defp tiers(turns, tasks, from, to) do
+    by_task = Enum.group_by(turns, &{&1.repo, &1.change, &1.task})
+
+    tasks
+    |> Enum.filter(&inside?(&1.at, from, to))
+    |> Enum.uniq_by(& &1.key)
+    |> Enum.group_by(&start_tier(Map.get(by_task, &1.key, [])))
+    |> Enum.sort()
+    |> Enum.map(fn {tier, closed} ->
+      closed = closed |> Enum.sort_by(& &1.at, DateTime) |> Enum.take(-@tier_window)
+      coder = for t <- closed, c <- Map.get(by_task, t.key, []), c.role == "coder", do: c
+      costs = for c <- coder, is_number(Map.get(c, :cost)), do: c.cost
+      n = length(closed)
+
+      %{
+        "tier" => tier,
+        "closed" => n,
+        "per_closed" => per(Enum.sum(Enum.map(coder, & &1.weighted)), n),
+        "cost_per_closed" => if(costs != [], do: Float.round(Enum.sum(costs) / n, 4)),
+        "first_pass" => share(Enum.count(closed, &(&1.failed == 0)), n),
+        "escalations" => Enum.count(closed, &escalated?(Map.get(by_task, &1.key, [])))
+      }
+    end)
+  end
+
+  defp start_tier(turns) do
+    case Enum.sort_by(turns, & &1.at, DateTime) do
+      [first | _] -> Map.get(first, :start_tier) || "untiered"
+      [] -> "untiered"
+    end
+  end
+
+  defp escalated?(turns) do
+    start = start_tier(turns)
+    Enum.any?(turns, &(&1.role == "coder" and Map.get(&1, :tier) not in [nil, start]))
   end
 
   defp count_by_day(times, from, to),
@@ -466,7 +530,7 @@ defmodule Lagrange.Loop.Tokens do
         "#{r["day"]}  #{r["account"] || "-"}  #{r["role"]}  #{r["model"]}  turns #{r["turns"]}  calls #{r["calls"]}  " <>
           "input #{r["input"]}  write #{r["cache_write"]} (5m #{r["cache_write_5m"]}, 1h #{r["cache_write_1h"]})  " <>
           "read #{r["cache_read"]}  output #{r["output"]}  read share #{percent(r["read_share"])}  " <>
-          "context/call #{r["context_per_call"] || "n/a"}  peak #{r["peak"]}"
+          "context/call #{r["context_per_call"] || "n/a"}  peak #{r["peak"]}#{if r["tier"], do: "  tier #{r["tier"]}"}"
       end
 
     days =
@@ -495,12 +559,19 @@ defmodule Lagrange.Loop.Tokens do
           do:
             "prefix break #{b["at"]}  #{b["repo"]}  #{b["account"]}  #{b["change"]} #{b["task"]}  read #{b["first_read"]} of #{b["prefix"]}"
 
+    tiers =
+      for t <- Map.get(report, "tiers", []),
+          do:
+            "tier #{t["tier"]}  closed #{t["closed"]}  per closed task #{t["per_closed"] || "n/a"}  " <>
+              "cost per closed task #{t["cost_per_closed"] || "n/a"}  first pass #{percent(t["first_pass"])}  " <>
+              "escalations #{t["escalations"]}"
+
     top =
       for t <- report["top"],
           do:
             "top #{t["weighted"]}  #{t["change"] || "-"} #{t["task"] || "-"}  #{t["account"] || "-"}  #{t["role"]}  calls #{t["calls"] || "n/a"}  peak #{t["peak"]}"
 
-    rows ++ days ++ windows ++ affinity ++ breaks ++ top
+    rows ++ days ++ tiers ++ windows ++ affinity ++ breaks ++ top
   end
 
   defp now_line(%{"capacity" => nil}), do: "no capacity"

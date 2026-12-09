@@ -107,7 +107,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
   describe "coding-loop/FR-1877 the model pick" do
     @tag scenario: "coding-loop/FR-1877/S1"
     test "a short window moves a mechanical task to sonnet" do
-      mechanical = %{tokens: 400_000, model: "opus", kind: :draft}
+      mechanical = %{tokens: 400_000, model: "opus", kind: :mechanical}
       coding = %{tokens: 400_000, model: "opus", kind: :code}
 
       assert {:launch, "sonnet", record} = ask(mechanical, @now, uses: uses(0.7))
@@ -118,6 +118,9 @@ defmodule Lagrange.Loop.LaunchWindowTest do
 
       # Too short even for sonnet: the mechanical task waits as well.
       assert {:defer, @reset, _} = ask(mechanical, @now, uses: uses(0.98))
+
+      # A task briefed on haiku never moves to the dearer sonnet.
+      assert {:defer, @reset, _} = ask(%{mechanical | model: "haiku"}, @now, uses: uses(0.7))
     end
   end
 
@@ -162,7 +165,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
       do: Ash.create!(Event, %{repo_root: "/r", kind: "turn", data: data}, action: :record)
 
     test "the window size and the sonnet ratio are per-account settings; unset, nothing defers" do
-      brief = %{tokens: 400_000, model: "opus", kind: :draft}
+      brief = %{tokens: 400_000, model: "opus", kind: :mechanical}
       assert {:launch, "opus", _} = LaunchWindow.decide("acc", brief, @now, uses: uses(0.7))
 
       set!("launch.window_size:acc", "1000000")
@@ -176,7 +179,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
       now = DateTime.utc_now()
       turn!(%{"account" => "acc", "weighted" => 300_000, "task_kind" => "code"})
       turn!(%{"account" => "other", "weighted" => 900_000, "task_kind" => "code"})
-      turn!(%{"account" => "acc", "weighted" => 100_000, "task_kind" => "doc"})
+      turn!(%{"account" => "acc", "weighted" => 100_000, "task_kind" => "gate"})
 
       assert [%{tokens: 300_000}, %{tokens: 100_000}] = LaunchWindow.turns("acc", now)
       assert LaunchWindow.turns("acc", DateTime.add(now, 6 * 3600)) == []
@@ -186,7 +189,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
       brief = %{model: "opus", kind: :code}
       # 400000 used by the records of acc, the median of the kind (600000) as cost
       assert {:defer, _, _} = LaunchWindow.decide("acc", brief, now, [])
-      assert {:launch, "opus", _} = LaunchWindow.decide("acc", %{brief | kind: :id}, now, [])
+      assert {:launch, "opus", _} = LaunchWindow.decide("acc", %{brief | kind: :gate}, now, [])
     end
   end
 
@@ -243,7 +246,11 @@ defmodule Lagrange.Loop.LaunchWindowTest do
     @tag scenario: "coding-loop/FR-1877/S1"
     test "a mechanical task starts at once on sonnet and the record names the model",
          %{dir: dir} do
-      root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One {kind: doc}"])}}, config: @config)
+      root =
+        repo!(dir, %{"c" => %{tasks: tasks(["1.1 One {tier: mechanical}"])}},
+          config: String.replace_prefix(@config, "[", ~s([tiers: [mechanical: "opus"], ))
+        )
+
       reset = window!(0.7, 600)
 
       {{:ok, :converged, loop}, script} =
