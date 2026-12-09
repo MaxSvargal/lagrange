@@ -294,7 +294,7 @@ for arg in "$@"; do
     *) rest+=("$arg") ;;
   esac
 done
-set -- "${rest[@]}"
+set -- ${rest[@]+"${rest[@]}"}
 gate="${1:-precommit}"
 # `load` prints this host's one-minute load and its CPUs and takes no seat (deployment/FR-1686).
 if [ "$gate" = load ]; then

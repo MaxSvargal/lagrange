@@ -756,6 +756,7 @@ exit 0
       {out, 0} = entry(dir, bundle, env, ["precommit", "--class", "land"])
       assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
 
+      File.rm_rf!(Path.join(logs(dir), "lane-gate-demo-green"))
       File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
       {out, 75} = entry(dir, bundle, env, ["precommit", "--class", "land"])
       assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_LAND_FLOOR", out
