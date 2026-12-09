@@ -79,6 +79,15 @@ the work, not the story about it.
   finding. A table whose numbers were read from the code, not the spec or
   a person, is a finding.
 - The code does what the requirement says, at its edges too.
+- Each design decision (`D1`, `D2`, ...) a task of the diff cites is
+  met (name the file and line) or covered by an accepted SCR of the
+  change. A silent departure is a blocking finding, even when the
+  hand-back names it; a departure that touches access or tenancy is an
+  escalation item.
+- Each struct field, attribute or argument the diff adds or changes
+  whose name is in `openspec: [tenant_fields:]` (default `tenant_id`)
+  has a test that refuses `nil` and a malformed value. A constructor or
+  actor that accepts a missing tenant is a blocking finding.
 - No narrative comments; no code outside the change's write set.
 - Skip style: the gates own it.
 - Each risk a closing note or hand-back names gets a decision: fixed,

@@ -34,14 +34,14 @@ The runner SHALL keep the turn's edit only if the edit touches nothing but `task
 
 Unless `loop: [triage: false]` is set, before the first coder turn of a task tiered `standard` or `deep`, in a change that is not `critical` and whose task names no path of `openspec/guards.txt`, the loop SHALL run one `triage` turn on the scout entry of `coding-loop/FR-2160`, under that entry's caps.
 
-The triage SHALL read the task's text, the design decisions it cites, and the files it names. It SHALL answer `ready` or `blocked: REASON` naming at least one `path:line`. On a `blocked` answer that names a `path:line` existing on the base, the loop SHALL park the task as `blocked_park` (`coding-loop/FR-779`) with the reason, open an orchestrator notice, and start no coder turn for it.
+The triage SHALL read the task's text, the design decisions it cites, and the files it names. Its prompt SHALL tell it, for each cited decision that states a rule over existing code (a word such as `only`, `every`, `all`, `never`, or a required field), to search the base for one counterexample and cite it. It SHALL answer `ready` or `blocked: REASON` naming at least one `path:line`. On a `blocked` answer that names a `path:line` existing on the base, the loop SHALL park the task as `blocked_park` (`coding-loop/FR-779`) with the reason, open an orchestrator notice, and start no coder turn for it. The same park SHALL apply to every open task of the change whose text cites the decision the answer names, without a triage turn of its own.
 
 A `blocked` answer without an existing `path:line`, or a triage that fails, times out or is refused, SHALL count as `ready`. A task SHALL be triaged once per base commit. Triage tokens SHALL be counted under the tier `triage` in the figures of `coding-loop/FR-2159`.
 
 #### Scenario: a stale premise parks the task {#coding-loop/FR-2175/S1}
-- **GIVEN** a `standard` task whose design decision says every `%SystemActor{}` literal can take a tenant, and a triage answer `blocked: 23 literals without a tenant, lib/resher/integrations/system_actor.ex:12`
+- **GIVEN** a `standard` task 1.1 whose cited design decision D1 says every `%SystemActor{}` literal can take a tenant, an open task 1.3 citing D1, and a triage answer `blocked: D1: 23 literals without a tenant, lib/resher/integrations/system_actor.ex:12`
 - **WHEN** the loop picks the task
-- **THEN** a `triage` turn runs on the scout entry, the task is parked with that reason, a notice is opened, and no coder turn starts
+- **THEN** a `triage` turn runs on the scout entry, the task is parked with that reason, a notice is opened, no coder turn starts, and task 1.3 of the change, which cites the same decision, is parked with it and gets no triage turn
 
 #### Scenario: a block without evidence runs the coder {#coding-loop/FR-2175/S2}
 - **GIVEN** a triage answer `blocked: looks risky` naming no file

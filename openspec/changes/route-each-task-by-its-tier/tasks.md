@@ -11,9 +11,11 @@
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex -- the tier list read from the defaults, not the settings.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9144/S2` (`deep` not reported).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/task_tier_test.exs` green.
-- [ ] 2.2 {tier: standard} {tokens: 40000} Write `verification/FR-9145/S1` and `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs` and `S2` in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_tier_test.exs`; then add `Gatehouse.OpenSpec.Tier` (`assign/2`, `write/2`), call it from `packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex` before the commit, and add `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.tier.ex`.
+- [ ] 2.2 {tier: standard} {tokens: 40000} Write `verification/FR-9145/S1` and `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs` and `S2` in `packages/gatehouse_openspec/test/gatehouse/open_spec/approve_tier_test.exs`; then add `Gatehouse.OpenSpec.Tier` (`assign/2`, `write/2`; the `deep` rule reads `openspec: [deep_capabilities:, tenant_fields:]` and raises a lower carried tier), call it from `packages/gatehouse_openspec/lib/gatehouse/open_spec/approve.ex` before the commit, and add `packages/gatehouse_openspec/lib/mix/tasks/gatehouse.openspec.tier.ex`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex -- an existing tier marker replaced by the rule's.
-  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9145/S1` (2.2 becomes `standard`).
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9145/S1` (2.3 becomes `standard`).
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex -- a carried `standard` kept when the `deep` rule matches.
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/task_tier_test.exs -- `verification/FR-9145/S1` (2.6 stays `standard`).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/task_tier_test.exs test/gatehouse/open_spec/approve_tier_test.exs` green.
 
 ## 3. The loop routes by tier (`coding-loop/FR-2157` to `coding-loop/FR-2159`)
