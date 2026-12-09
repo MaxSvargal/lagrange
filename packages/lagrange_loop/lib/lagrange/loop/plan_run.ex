@@ -313,7 +313,8 @@ defmodule Lagrange.Loop.PlanRun do
           agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
           agent_opts: Keyword.get(opts, :agent_opts, []),
           pool: Accounts.pool(profile, config),
-          machine: profile && {HostProfile.turns_dir(profile), config[:lanes]}
+          machine: profile && {HostProfile.turns_dir(profile), config[:lanes]},
+          seats: HostProfile.seats_dir(profile)
         },
         Map.new(Keyword.get(opts, :review, []))
       )

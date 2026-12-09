@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.Probe do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Accounts, Prompt}
+  alias Lagrange.Loop.{Accounts, AgentSeat, Prompt}
   alias Lagrange.Loop.Agent.{Cli, Stream}
 
   @prompt "Answer with the single word ok."
@@ -18,7 +18,9 @@ defmodule Lagrange.Loop.Probe do
   @doc """
   Whether one probe session in `cwd` under the loop settings `config` ended
   with an answer and no limit refusal. Options: `:agent` (default the agent
-  CLI), `:agent_opts`, `:pool` (default the default account of `config`).
+  CLI), `:agent_opts`, `:pool` (default the default account of `config`) and
+  `:seats`, the host's seat store, which seats sessions again once the probe
+  is accepted (`coding-loop/FR-1954`).
   """
   @spec accepted?(Path.t(), keyword(), keyword()) :: boolean()
   def accepted?(cwd, config, opts \\ []) do
@@ -51,7 +53,11 @@ defmodule Lagrange.Loop.Probe do
         notify: fn _ -> :ok end
       )
 
-    match?({:ok, %{events: events}} when is_list(events), result) and
-      Stream.limit(elem(result, 1).events) == nil
+    accepted? =
+      match?({:ok, %{events: events}} when is_list(events), result) and
+        Stream.limit(elem(result, 1).events) == nil
+
+    if accepted?, do: AgentSeat.accept(opts[:seats])
+    accepted?
   end
 end

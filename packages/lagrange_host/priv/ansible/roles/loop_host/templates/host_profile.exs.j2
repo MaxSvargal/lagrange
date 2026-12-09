@@ -27,6 +27,9 @@
 {% if (lagrange_steward_enabled | default(false) | bool) and lagrange_acct.name == (lagrange_loop_owner | default({})).get('name') %}
   steward: [every_minutes: {{ ((lagrange_steward_period[:-1] | int) * 60) if lagrange_steward_period is match('^[0-9]+h$') else ([lagrange_steward_period | regex_replace('[^0-9]', '') | int, 1] | max) }}],
 {% endif %}
+{% if (lagrange_agent_seats | default(0) | int) > 0 %}
+  agent_seats: "{{ lagrange_agent_seats_dir }}",
+{% endif %}
 {% if lagrange_acct.order is defined and lagrange_acct.order %}
   order: {{ lagrange_acct.order | to_json }},
 {% endif %}

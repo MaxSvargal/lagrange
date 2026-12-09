@@ -1,0 +1,62 @@
+#!/bin/sh
+# lagrange-agent-seat WORKLOAD -- CLI ARGS (coding-loop/FR-1954): takes a seat of the host's agent session scheduler
+# (Lagrange.Loop.AgentSeat's store, $LAGRANGE_AGENT_SEATS), runs the CLI unchanged once seated, gives the seat back
+# and exits with the CLI's status. A store with no limit file seats nothing and the CLI runs at once.
+set -u
+[ $# -ge 2 ] || { echo "usage: lagrange-agent-seat WORKLOAD -- CLI ARGS" >&2; exit 64; }
+workload=$1
+shift
+[ "$1" = "--" ] && shift
+dir=${LAGRANGE_AGENT_SEATS:-/var/lib/lagrange/agent-seats}
+poll=${LAGRANGE_AGENT_SEAT_POLL:-2}
+
+[ -r "$dir/limit" ] || exec "$@"
+read -r seats share < "$dir/limit" || exec "$@"
+case $seats in '' | *[!0-9]*) exec "$@" ;; esac
+reserved=$(awk -v s="$seats" -v r="$share" 'BEGIN { v = s * r; c = int(v); if (c < v) c++; if (c > s) c = s; print c }')
+first=$reserved
+[ "$workload" = loop ] && first=0
+unit=$(sed -n 's|^0::.*/\([^/]*\.service\).*|\1|p' /proc/$$/cgroup 2>/dev/null | tail -n 1)
+body="$workload $$ ${USER:-$(id -un)} ${unit:--} $(pwd)"
+
+live() { kill -0 "$1" 2>/dev/null; }
+
+loop_waiting() {
+  for w in "$dir"/wait-loop-*; do
+    [ -e "$w" ] || continue
+    live "$(cat "$w" 2>/dev/null)" && return 0
+  done
+  return 1
+}
+
+claim() {
+  n=$first
+  while [ "$n" -lt "$seats" ]; do
+    seat="$dir/seat-$n"
+    if (set -C; printf '%s' "$body" > "$seat") 2>/dev/null; then
+      return 0
+    fi
+    pid=$(cut -d' ' -f2 "$seat" 2>/dev/null)
+    if [ -n "$pid" ] && ! live "$pid"; then
+      rm -f "$seat"
+      (set -C; printf '%s' "$body" > "$seat") 2>/dev/null && return 0
+    fi
+    n=$((n + 1))
+  done
+  return 1
+}
+
+seat=
+while :; do
+  if [ ! -e "$dir/refused" ]; then
+    if [ "$workload" = loop ] || ! loop_waiting; then
+      claim && break
+    fi
+  fi
+  sleep "$poll"
+done
+
+trap 'rm -f "$seat"' EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+"$@"

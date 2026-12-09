@@ -1134,7 +1134,8 @@ defmodule Lagrange.Loop.Runner do
           agent_opts: st.agent_opts,
           limit_notify: limit_notify(st, change),
           pool: Accounts.pool(st.profile, st.config),
-          machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]}
+          machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]},
+          seats: HostProfile.seats_dir(st.profile)
         },
         Map.new(st.review)
       )
@@ -3522,6 +3523,7 @@ defmodule Lagrange.Loop.Runner do
         launch: launch,
         pool: Accounts.pool(st.profile, st.config),
         machine: {HostProfile.turns_dir(st.profile), lanes},
+        seats: HostProfile.seats_dir(st.profile),
         waiting: fn ->
           source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})

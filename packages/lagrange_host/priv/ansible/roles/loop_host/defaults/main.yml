@@ -399,6 +399,13 @@ lagrange_agent_share_access_script: "{{ lagrange_health_units_script | dirname }
 lagrange_agent_share_home_root: /home
 lagrange_agent_share_accounts: "{{ lagrange_loop_scratch_accounts }}"
 lagrange_agent_share_minutes: 180
+# The host's agent session scheduler (coding-loop/FR-1954): every headless agent session takes one of these seats,
+# loop turns through the loop, other workloads through `lagrange-agent-seat WORKLOAD -- claude ARGS`; the loops alone
+# take the reserved share. 0 seats keeps the scheduler off and every session unseated.
+lagrange_agent_seats: 0
+lagrange_agent_seats_dir: /var/lib/lagrange/agent-seats
+lagrange_agent_loops_reserved: 0.10
+lagrange_agent_seat_command: /usr/local/bin/lagrange-agent-seat
 # The train queue (deployment/FR-1624): the daemon of ~/orch/trainq.sh, tracked and run as a system unit of its
 # account. Off until the host names the account; its state stays in that account's ~/orch/trainq. In a fleet it runs
 # on the git primary alone, and a host that is not the primary has its units removed (deployment/FR-2045).

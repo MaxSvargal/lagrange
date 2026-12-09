@@ -40,6 +40,9 @@ defmodule Lagrange.Loop.HostProfile do
   (`coding-loop/FR-1620`).
   `lanes_min` is the floor the watch narrows its target of running loops to
   while the load is over the bound, default `lanes` (`coding-loop/FR-561`).
+  `agent_seats` is the absolute directory of the host's agent session
+  scheduler (`Lagrange.Loop.AgentSeat`, `coding-loop/FR-1954`); without it no
+  turn takes a seat.
   """
   @moduledoc tier: :internal
 
@@ -67,7 +70,8 @@ defmodule Lagrange.Loop.HostProfile do
     :route_wait,
     :order,
     :effect_commands,
-    :ignore_units
+    :ignore_units,
+    :agent_seats
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -185,6 +189,11 @@ defmodule Lagrange.Loop.HostProfile do
   @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
+
+  @doc "The host's agent session seat store, or `nil` when the profile names none (`coding-loop/FR-1954`)."
+  @spec seats_dir(t() | nil) :: Path.t() | nil
+  def seats_dir(%__MODULE__{agent_seats: dir}), do: dir
+  def seats_dir(_profile), do: nil
 
   @doc """
   The machine's one-minute load, its cores, whether a proof runs and the
@@ -590,6 +599,11 @@ defmodule Lagrange.Loop.HostProfile do
        do: {:ok, v}
 
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
+
+  defp value(:agent_seats, v) when is_binary(v) and v != "" do
+    if Path.type(v) == :absolute, do: {:ok, v}, else: :error
+  end
+
   defp value(:service, v) when v in @services, do: {:ok, v}
 
   defp value(key, v)
@@ -696,6 +710,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:route_wait), do: "expected a number of seconds, 0 or more"
   defp expected(:ignore_units), do: "expected a list of unit names"
   defp expected(:order), do: "expected a list of distinct repository names"
+  defp expected(:agent_seats), do: "expected an absolute directory"
 
   defp expected(:effect_commands),
     do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"
