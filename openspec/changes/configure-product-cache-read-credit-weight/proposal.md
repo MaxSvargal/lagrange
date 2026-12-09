@@ -2,7 +2,7 @@
 
 ## Why
 
-A single Axonn Studio build recorded 17,152,854 platform-funded cache-read tokens and 922,928 other tokens. Equal weighting turned that usage into 361.51564 credits against a 125-credit allowance. At one tenth of the ordinary input rate for cache reads, the same aggregate represents 52.764268 credits before rounding. The shared accounting path needs a product policy so that an opted-in product applies the same rate to what its users see and to the hard limit that determines whether their work can continue.
+A single Axonn Studio build recorded 17,152,854 platform-funded cache-read tokens and 922,928 other tokens. The aggregate in `packages/lagrange_kernel/lib/lagrange/metering/actions/period_totals.ex:35` turned that usage into 361.51564 credits against a 125-credit allowance. At one tenth of the ordinary input rate for cache reads, the same aggregate represents 52.764268 credits before rounding. The shared accounting path needs a product policy so that an opted-in product applies the same rate to what its users see and to the hard limit that determines whether their work can continue.
 
 ## What Changes
 
@@ -28,7 +28,7 @@ The Lagrange kernel owns the credit aggregates and the billing package consumes 
 
 ## Source
 
-Axonn. On 2026-12-08 the operator set the rate: “Попадание в кеш нужно считать за 10% от полной стоимости”.
+Axonn. On 2026-12-08 the operator set the rate: “A cache hit should count as 10% of the full cost” (translated).
 
 ## Evidence
 
