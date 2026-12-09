@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: fallback_slot_hours_held_by_loop_vms lower
 level: process
 depends_on: []
