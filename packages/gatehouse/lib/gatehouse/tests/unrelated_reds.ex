@@ -13,6 +13,8 @@ defmodule Gatehouse.Tests.UnrelatedReds do
   alias Gatehouse.Tests.Closure
   alias Gatehouse.Tests.Store
 
+  @fields ~w(file tree reached message item reds)
+
   @type red :: %{file: Path.t(), tree: String.t(), reached: boolean(), message: String.t()}
 
   @doc """
@@ -138,13 +140,26 @@ defmodule Gatehouse.Tests.UnrelatedReds do
 
   defp write(dir, name, term) do
     File.mkdir_p!(dir)
-    Gatehouse.AtomicFile.write!(Path.join(dir, name), :erlang.term_to_binary(term))
+    Gatehouse.AtomicFile.write!(Path.join(dir, name), JSON.encode!(term))
   end
 
   defp read(path) do
     case File.read(path) do
-      {:ok, binary} -> :erlang.binary_to_term(binary, [:safe])
+      {:ok, text} -> text |> JSON.decode() |> record()
       {:error, _} -> nil
     end
   end
+
+  defp record({:ok, map}) when is_map(map),
+    do:
+      for(
+        {k, v} <- map,
+        k in @fields,
+        into: %{},
+        do: {String.to_existing_atom(k), record({:ok, v})}
+      )
+
+  defp record({:ok, list}) when is_list(list), do: Enum.map(list, &record({:ok, &1}))
+  defp record({:ok, value}), do: value
+  defp record({:error, _}), do: nil
 end

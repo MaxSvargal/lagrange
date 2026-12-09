@@ -2,7 +2,7 @@
 
 Axonn's approved change `run-the-main-prepush-on-the-loop-seats` moves the
 prepush of a push to `main` from the workstation onto the loop host's
-lane-gate seats. On 2026-12-09 the workstation prepush of Axonn's
+lane-gate seats (`## Evidence`). On 2026-12-09 the workstation prepush of Axonn's
 `a1c29c634f` ran for more than two hours, 7900 s of it in the affected-test
 lanes, while four seats sat built for that load. Three gatehouse parts are
 missing for that route, and they are generic, so they belong here
@@ -14,6 +14,12 @@ missing for that route, and they are generic, so they belong here
   reruns from cold a file a seat already passed under the same closure key.
 - A test file that fails on trees whose diffs never reach it fails its lane
   every time, and nothing remembers that the earlier red was unrelated too.
+
+## Evidence
+
+- `packages/gatehouse/lib/gatehouse/gates.ex` on bbf267b70a: `close/6` writes the prepush pass to `_build/prepush.passed` only.
+- `packages/gatehouse/lib/gatehouse/tests/store.ex` on bbf267b70a: the pass store reads one local directory.
+- Axonn `openspec/changes/run-the-main-prepush-on-the-loop-seats/proposal.md`: the 2026-12-09 prepush of `a1c29c634f`, 7900 s in the affected-test lanes.
 
 ## What Changes
 

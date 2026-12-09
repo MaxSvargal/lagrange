@@ -68,6 +68,18 @@ A failed publish prints a line and leaves the run's verdict as it was; an
 unreachable shared store degrades to the local one; a lookup that cannot
 fetch reads no verdict.
 
+### Observability
+
+Each published run prints one `verdict ... published` or `not published`
+line; each selection prints one `shared passes` line; `mix gatehouse.quarantine`
+lists every quarantined file with its item and trees.
+
+### Second and third step
+
+Axonn tasks 2.x wire `--publish` into the seats and the verdict lookup into
+`.githooks/pre-push`; a later step may let the seats write the shared store
+directly.
+
 ### Security and tenancy
 
 A forged verdict ref admits an unchecked push; the mirror restricts
