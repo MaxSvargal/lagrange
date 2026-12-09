@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: review_missed_design_departures lower
 level: process
 depends_on: [check-access-in-every-review-and-task-record, route-each-task-by-its-tier]
