@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: loop_host_runs_routed_to_unnamed_check_hosts lower
 level: process
 depends_on: [route-a-loop-host-to-its-own-seats-first]
