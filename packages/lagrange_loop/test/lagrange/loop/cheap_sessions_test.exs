@@ -62,7 +62,7 @@ defmodule Lagrange.Loop.CheapSessionsTest do
     ]
 
     figures = Stream.figures(events)
-    assert figures.before_first_edit == 1000 + 2500 + 10_000 + 500
+    assert figures.before_first_edit == 1000 + 2500 + 5000 + 500
     assert figures.before_first_edit_raw == 103_100
     assert figures.edited
   end
@@ -77,7 +77,7 @@ defmodule Lagrange.Loop.CheapSessionsTest do
            %{
              "input" => 0,
              "cache_creation" => 1_200_000,
-             "cache_read" => 130_000_000,
+             "cache_read" => 260_000_000,
              "output" => 300_000
            }}
         ],
@@ -87,8 +87,8 @@ defmodule Lagrange.Loop.CheapSessionsTest do
           )
 
     reason = Lagrange.Loop.Spend.check(root, "c", Config.load(root))
-    assert reason =~ "spent 16000000 tokens weighted by price (131500000 raw)"
-    assert reason =~ "= 15840000"
+    assert reason =~ "spent 16000000 tokens weighted by price (261500000 raw)"
+    assert reason =~ "= 13838000"
   end
 
   @tag scenario: "coding-loop/FR-1650/S1"

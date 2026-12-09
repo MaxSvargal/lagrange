@@ -120,6 +120,7 @@ defmodule Lagrange.Loop.Agent.Stream do
     counts = %{
       input: sum.(:input),
       cache_creation: sum.(:cache_creation),
+      cache_write_1h: sum.(:cache_write_1h),
       cache_read: sum.(:cache_read),
       output: output
     }
@@ -130,7 +131,6 @@ defmodule Lagrange.Loop.Agent.Stream do
       weighted: Lagrange.Loop.Weights.weigh(counts, weights),
       calls: length(calls),
       cache_write_5m: sum.(:cache_write_5m),
-      cache_write_1h: sum.(:cache_write_1h),
       first_read: first.cache_read,
       first_write: first.cache_creation,
       readings: readings(events),
@@ -231,12 +231,12 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   @doc """
   The usage or rate limit that refused the turn `events` end, or `nil`:
-  `%{kind:, family:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
-  limit and `:rate_limit` for any other, `resets_at` in epoch seconds or
+  `%{kind:, family:, resets_at:, source:, text:}` with `kind` `:quota` for a weekly
+  limit and `:rate_limit` for any other, `family` the model family its
+  rate-limit type names through `Lagrange.Models.limit_family/1` or `nil` for
+  a whole-account limit (`coding-loop/FR-2184`), `resets_at` in epoch seconds or
   `nil`, `source` `:event` for a rejected `rate_limit_event` and `:text` for
-  a result message alone, and the refusal's words. `family` is the model family a
-  weekly refusal of one family names (`seven_day_opus` gives `"opus"`), else
-  `nil` (`coding-loop/FR-2168`).
+  a result message alone, and the refusal's words (`coding-loop/FR-2168`).
   """
   @spec limit([map()]) :: map() | nil
   def limit(events) do
@@ -277,9 +277,6 @@ defmodule Lagrange.Loop.Agent.Stream do
     end
   end
 
-  defp family("seven_day_" <> family) when family != "", do: family
-  defp family(_type), do: nil
-
   @doc "The words of the agent CLI's usage limit line, also read from a plain-text log."
   @spec limit_words() :: Regex.t()
   def limit_words, do: ~r/(hit|reached).{0,20}limit|limit reached|usage limit/i
@@ -288,6 +285,15 @@ defmodule Lagrange.Loop.Agent.Stream do
     do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)
 
   defp kind(_), do: :rate_limit
+
+  defp family(type) when is_binary(type) do
+    case Lagrange.Models.limit_family(type) do
+      :unknown -> nil
+      family -> family
+    end
+  end
+
+  defp family(_), do: nil
 
   defp reset_in(text) do
     case Regex.run(~r/\|(\d{10})\b/, text) do

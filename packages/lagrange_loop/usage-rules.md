@@ -19,3 +19,11 @@
   with `mix lagrange.loop log` and the figures with `mix lagrange.loop status`.
 - Each turn, repair, verdict and outcome is also a `loop_*` event in
   `gatehouse/events.jsonl` under actor `loop`, read by `mix gatehouse.events`.
+- `loop: [budget: [weights:]]` weighs five token classes: `input`,
+  `cache_creation` (five-minute writes), `cache_creation_1h`, `cache_read`
+  and `output`. The defaults are the opus price shares of
+  `Lagrange.Models.shares/0`; a setting with the four older keys stays valid.
+  Writes the stream does not split by TTL weigh as five-minute writes.
+- Config load refuses a model entry whose `effort` its `Lagrange.Models` row
+  does not accept, and warns on a model the table does not know. A new model
+  goes into `packages/lagrange_models` first.

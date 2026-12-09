@@ -97,6 +97,8 @@ defmodule Lagrange.Loop.Config do
 
   @behaviour Gatehouse.Config.Section
 
+  require Logger
+
   @radii [:contained, :coupled, :critical]
   @roles [:coder, :planner, :reviewer, :fallback, :mechanical, :standard_reviewer]
 
@@ -167,8 +169,8 @@ defmodule Lagrange.Loop.Config do
     stale_after: 300,
     cost_ceiling: nil,
     park_ceiling: 0.3,
-    change_spend: 72,
-    session_spend: 18,
+    change_spend: 62.9,
+    session_spend: 15.7,
     idle_rounds: 22,
     staging: [],
     health: [],
@@ -1046,17 +1048,35 @@ defmodule Lagrange.Loop.Config do
     do:
       Keyword.keyword?(entry) and entry != [] and Enum.any?(Keyword.keys(entry), &(&1 in @radii))
 
-  defp entry!(_role, name) when is_binary(name), do: entry!(nil, model: name)
+  defp entry!(role, name) when is_binary(name), do: entry!(role, model: name)
 
   defp entry!(role, entry) when is_list(entry) do
     unless is_binary(entry[:model]),
       do: raise(ArgumentError, "loop: [models: [#{role}:]] names no model: #{inspect(entry)}")
 
+    effort!(role, entry[:model], entry[:effort])
     Keyword.merge([effort: nil, window: 1_000_000, max_output: 64_000], entry)
   end
 
   defp entry!(role, other),
     do: raise(ArgumentError, "loop: [models: [#{role}:]] is not a model entry: #{inspect(other)}")
+
+  defp effort!(role, model, effort) do
+    case Lagrange.Models.row(model) do
+      :unknown ->
+        Logger.warning(
+          "loop: [models: [#{role}:]] runs #{model}, which the model table does not know"
+        )
+
+      %{efforts: efforts} ->
+        if effort != nil and to_string(effort) not in efforts,
+          do:
+            raise(
+              ArgumentError,
+              "loop: [models: [#{role}:]] effort #{inspect(effort)} is not one #{model} accepts: #{inspect(efforts)}"
+            )
+    end
+  end
 
   defp independent!(models, radius) do
     for {role, checked} <- [reviewer: :coder, fallback: :coder, reviewer: :planner],
