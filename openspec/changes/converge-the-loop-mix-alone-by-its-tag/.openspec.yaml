@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: loop_mix_converge_seconds lower
 level: process
 depends_on: []
