@@ -146,6 +146,17 @@ defmodule Lagrange.Loop.TokensTest do
       assert {weekly["hits"], weekly["held_minutes"]} == {0, 0}
     end
 
+    @tag scenario: "coding-loop/FR-2168/S4"
+    test "a family hold counts under its family window, not the account-wide one or a new account" do
+      r = report(data([], [hold("A@opus", at(10), at(12), "quota")]))
+
+      assert Enum.all?(r["windows"], &(&1["account"] == "A"))
+      by = Map.new(r["windows"], &{&1["window"], {&1["hits"], &1["held_minutes"]}})
+      assert by["seven_day_opus"] == {1, 120}
+      assert by["seven_day"] == {0, 0}
+      assert Enum.any?(Tokens.lines(r), &(&1 =~ "window A seven_day_opus  hits 1  held 120 min"))
+    end
+
     @tag scenario: "coding-loop/FR-2108/S2"
     test "the capacity is learned from a hit and the run-out read with no plan" do
       reading = %{
@@ -241,6 +252,72 @@ defmodule Lagrange.Loop.TokensTest do
                  "first_read" => 8000,
                  "prefix" => 30_000
                }
+    end
+  end
+
+  describe "coding-loop/FR-2159 the tier lines" do
+    @tag scenario: "coding-loop/FR-2159/S1"
+    test "one line per start tier, coder turns only, the escalated task under mechanical" do
+      tier = fn tier, start -> %{tier: tier, start_tier: start} end
+
+      turns = [
+        turn(
+          at(1),
+          "A",
+          Map.merge(tier.("mechanical", "mechanical"), %{task: "1.1", weighted: 100, cost: 0.5})
+        ),
+        turn(
+          at(2),
+          "A",
+          Map.merge(tier.("standard", "mechanical"), %{task: "1.1", weighted: 300, cost: 1.5})
+        ),
+        turn(
+          at(3),
+          "A",
+          Map.merge(tier.("mechanical", "mechanical"), %{task: "1.2", weighted: 50})
+        ),
+        turn(at(4), "A", Map.merge(tier.("standard", "standard"), %{task: "2.1", weighted: 200})),
+        turn(at(5), "A", %{
+          role: "reviewer",
+          task: nil,
+          weighted: 1000,
+          tier: nil,
+          start_tier: nil
+        })
+      ]
+
+      tasks = [
+        %{key: {"r", "c", "1.1"}, at: at(2, 30), failed: 2},
+        %{key: {"r", "c", "1.2"}, at: at(3, 30), failed: 0},
+        %{key: {"r", "c", "2.1"}, at: at(4, 30), failed: 0}
+      ]
+
+      report = report(Map.put(data(turns), :tasks, tasks))
+
+      assert report["tiers"] == [
+               %{
+                 "tier" => "mechanical",
+                 "closed" => 2,
+                 "per_closed" => 225,
+                 "cost_per_closed" => 1.0,
+                 "first_pass" => 0.5,
+                 "escalations" => 1
+               },
+               %{
+                 "tier" => "standard",
+                 "closed" => 1,
+                 "per_closed" => 200,
+                 "cost_per_closed" => nil,
+                 "first_pass" => 1.0,
+                 "escalations" => 0
+               }
+             ]
+
+      assert Enum.any?(report["rows"], &(&1["role"] == "reviewer" and &1["tier"] == nil))
+
+      assert "tier mechanical  closed 2  per closed task 225  cost per closed task 1.0  first pass 50.0%  escalations 1" in Tokens.lines(
+               report
+             )
     end
   end
 end

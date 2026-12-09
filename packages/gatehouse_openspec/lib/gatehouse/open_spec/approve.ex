@@ -66,6 +66,7 @@ defmodule Gatehouse.OpenSpec.Approve do
     Ready,
     Status,
     Tasks,
+    Tier,
     Tree,
     Validity
   }
@@ -376,7 +377,9 @@ defmodule Gatehouse.OpenSpec.Approve do
          do: [change.yaml_path],
          else: []
 
-    yaml ++ Plan.apply!(root, plan)
+    applied = Plan.apply!(root, plan)
+    tiered = if Tier.write(root, change) == [], do: [], else: [change.tasks_path]
+    yaml ++ applied ++ tiered
   end
 
   defp commit(root, changes, by, person, extra) do

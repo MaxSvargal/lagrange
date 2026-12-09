@@ -174,10 +174,14 @@ fun Gatehouse.OpenSpec.TaskLedger.tasks/1
 fun Gatehouse.OpenSpec.TaskLedger.unnoted/3
 fun Gatehouse.OpenSpec.TaskLedger.unnoted_once_ticked/4
 fun Gatehouse.OpenSpec.Tasks.current/2
+fun Gatehouse.OpenSpec.Tasks.duplicates/1
 fun Gatehouse.OpenSpec.Tasks.holds/1
 fun Gatehouse.OpenSpec.Tasks.line/1
 fun Gatehouse.OpenSpec.Tasks.parse/1
 fun Gatehouse.OpenSpec.Tasks.paths/1
+fun Gatehouse.OpenSpec.Tier.assign/2
+fun Gatehouse.OpenSpec.Tier.describe/2
+fun Gatehouse.OpenSpec.Tier.write/2
 fun Gatehouse.OpenSpec.Tree.changes_dir/1
 fun Gatehouse.OpenSpec.Tree.load/0
 fun Gatehouse.OpenSpec.Tree.load/1
@@ -240,8 +244,10 @@ module Gatehouse.OpenSpec.SpecBytes
 module Gatehouse.OpenSpec.SpecRefs
 module Gatehouse.OpenSpec.Status
 module Gatehouse.OpenSpec.TaskLedger
+module Gatehouse.OpenSpec.TaskTiers
 module Gatehouse.OpenSpec.Tasks
 module Gatehouse.OpenSpec.TickedWithoutContract
+module Gatehouse.OpenSpec.Tier
 module Gatehouse.OpenSpec.Tree
 module Gatehouse.OpenSpec.UnreservedIds
 module Gatehouse.OpenSpec.Validity

@@ -177,6 +177,7 @@ defmodule Lagrange.Loop.Watch do
       fn ->
         Lagrange.Loop.Probe.accepted?(root, config,
           pool: Lagrange.Loop.Accounts.pool(opts[:profile], config),
+          seats: Lagrange.Loop.HostProfile.seats_dir(opts[:profile]),
           agent_opts: opts[:agent_opts] || []
         )
       end

@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.PlanRun do
       id: "plan",
       change: change,
       text:
-        "Plan change #{change}: write its design.md, tasks.md and contract from its proposal and specs. Change no other file. Give each open task a {tokens: N} estimate of the context its coder adds to a session. Mark a task that needs an earlier task's work but shares no path with it {after: N.M}, naming that task, so the runner never takes it first.",
+        "Plan change #{change}: write its design.md, tasks.md and contract from its proposal and specs. Change no other file. Give each open task a {tokens: N} estimate of the context its coder adds to a session. Mark a task that needs an earlier task's work but shares no path with it {after: N.M}, naming that task, so the runner never takes it first. Give each open task a {tier: gate|mechanical|standard|deep} marker; a gate task carries a Verify: line whose backticked commands are only `mix` tasks the checkout defines or `openspec validate`, with plain arguments. Keep tasks of one tier next to each other when their order allows.",
       estimate: nil,
       line: nil,
       paths: ["openspec/changes/#{change}"],
@@ -313,7 +313,8 @@ defmodule Lagrange.Loop.PlanRun do
           agent: Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
           agent_opts: Keyword.get(opts, :agent_opts, []),
           pool: Accounts.pool(profile, config),
-          machine: profile && {HostProfile.turns_dir(profile), config[:lanes]}
+          machine: profile && {HostProfile.turns_dir(profile), config[:lanes]},
+          seats: HostProfile.seats_dir(profile)
         },
         Map.new(Keyword.get(opts, :review, []))
       )

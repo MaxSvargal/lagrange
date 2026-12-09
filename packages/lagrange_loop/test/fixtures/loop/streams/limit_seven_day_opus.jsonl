@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-4-1"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1700000000,"rateLimitType":"seven_day_opus","utilization":1.0},"session_id":"s1"}
+{"type":"result","subtype":"success","is_error":true,"result":"You've hit your Opus limit","session_id":"s1"}

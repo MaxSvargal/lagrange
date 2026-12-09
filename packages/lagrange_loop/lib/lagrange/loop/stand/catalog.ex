@@ -33,7 +33,7 @@ defmodule Lagrange.Loop.Stand.Catalog do
         expect: {:converged, nil},
         open: "call-an-empty-resumed-turn-a-harness-fault"
       ),
-      scenario("cli_exit", [%{exit: 1}], expect: {:failed, "agent_exit"}),
+      scenario("cli_exit", [%{exit: 1}, %{exit: 1}], expect: {:waiting, "harness"}),
       scenario("silent_session", [%{note: @partial}, %{silent: 30}],
         expect: {:waiting, "silent"},
         open: "end-a-dead-or-silent-loop-run-and-free-its-slot"

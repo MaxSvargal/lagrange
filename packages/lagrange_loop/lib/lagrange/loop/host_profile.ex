@@ -4,10 +4,9 @@ defmodule Lagrange.Loop.HostProfile do
   between two hosts running one product's loop, read from the file
   `LAGRANGE_LOOP_HOST` names, else `$XDG_CONFIG_HOME/lagrange/loop_host.exs`.
   A missing file gives every default; a key of the `loop:` settings refuses,
-  and a key this loop knows neither way is ignored with a warning
-  (`coding-loop/FR-2038`). A `docker_host`
-  is the account's own container engine socket and reaches every process the
-  loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
+  and an unknown key is ignored with a warning (`coding-loop/FR-2038`).
+  A `docker_host` is the account's container engine socket, given to every
+  process the loop starts as `DOCKER_HOST` (`export/1`). `accounts` is the pool of agent
   CLI accounts every loop reading the profile spreads its turns over
   (`coding-loop/FR-240`). `run_memory` is the bytes one run may take, which
   with the cores sets the default turn limit (`coding-loop/FR-321`, default
@@ -16,11 +15,9 @@ defmodule Lagrange.Loop.HostProfile do
   `slots` is the size of the pool of warm slots a loop takes its checkout
   from (`coding-loop/FR-447`); without it the pool has as many slots as the
   profile's `lanes`, and 0 keeps the cold worktree of each loop.
-  `answers` is how many recorded answers a watch delivers at once
-  (`coding-loop/FR-733`, default 4); the loop database's limit counts them.
+  `answers` is how many recorded answers a watch delivers at once (`coding-loop/FR-733`, default 4).
   `load_per_core` replaces the `loop:` load per core of the gate's route floor
-  on that host (`coding-loop/FR-523`); no turn waits on it
-  (`coding-loop/FR-1917`).
+  on that host (`coding-loop/FR-523`); no turn waits on it (`coding-loop/FR-1917`).
   `steward` holds `every_minutes: N`, the steward's timer on the account whose
   loop database it writes (`deployment/FR-441`), and `checkouts: DIR`, the
   directory of the steward's checkouts (`coding-loop/FR-622`).
@@ -30,16 +27,17 @@ defmodule Lagrange.Loop.HostProfile do
   `route_wait` is how many seconds a gate a remote seat refused waits for
   that seat while this host is the busier per core (`coding-loop/FR-1503`,
   default 900; 0 runs it here at once).
-  `order` lists the repositories of the loop database by name (the base
-  name of each checkout), first served first: a repository's watch starts
-  no code loop while one listed before it waits for a slot
-  (`coding-loop/FR-1918`).
+  `order` lists the loop database's repositories by checkout base name, first
+  served first: a repository's watch starts no code loop while one listed
+  before it waits for a slot (`coding-loop/FR-1918`).
   `effect_commands` names the read-only commands a change's `effect:` may
   read as `command:NAME`, name to argv (`coding-loop/FR-1625`).
   `ignore_units` lists the failed units the watch does not raise as items
-  (`coding-loop/FR-1620`).
-  `lanes_min` is the floor the watch narrows its target of running loops to
-  while the load is over the bound, default `lanes` (`coding-loop/FR-561`).
+  (`coding-loop/FR-1620`). `lanes_min` is the floor of running loops while the
+  load is over the bound, default `lanes` (`coding-loop/FR-561`).
+  `agent_seats` is the absolute directory of the host's agent session
+  scheduler (`Lagrange.Loop.AgentSeat`, `coding-loop/FR-1954`); without it no
+  turn takes a seat.
   """
   @moduledoc tier: :internal
 
@@ -67,7 +65,8 @@ defmodule Lagrange.Loop.HostProfile do
     :route_wait,
     :order,
     :effect_commands,
-    :ignore_units
+    :ignore_units,
+    :agent_seats
   ]
   @budgets [:lanes, :plan, :weekly_tokens, :reserve, :load_per_core]
   @services [:launchd, :systemd, :none]
@@ -185,6 +184,11 @@ defmodule Lagrange.Loop.HostProfile do
   @doc "Where the profile's machine keeps one file per running turn (`coding-loop/FR-012`)."
   @spec turns_dir(t()) :: Path.t()
   def turns_dir(%__MODULE__{root: root}), do: Path.join(root, "turns")
+
+  @doc "The host's agent session seat store, or `nil` when the profile names none (`coding-loop/FR-1954`)."
+  @spec seats_dir(t() | nil) :: Path.t() | nil
+  def seats_dir(%__MODULE__{agent_seats: dir}), do: dir
+  def seats_dir(_profile), do: nil
 
   @doc """
   The machine's one-minute load, its cores, whether a proof runs and the
@@ -590,6 +594,11 @@ defmodule Lagrange.Loop.HostProfile do
        do: {:ok, v}
 
   defp value(:root, v) when is_binary(v) and v != "", do: {:ok, Path.expand(v)}
+
+  defp value(:agent_seats, v) when is_binary(v) and v != "" do
+    if Path.type(v) == :absolute, do: {:ok, v}, else: :error
+  end
+
   defp value(:service, v) when v in @services, do: {:ok, v}
 
   defp value(key, v)
@@ -696,6 +705,7 @@ defmodule Lagrange.Loop.HostProfile do
   defp expected(:route_wait), do: "expected a number of seconds, 0 or more"
   defp expected(:ignore_units), do: "expected a list of unit names"
   defp expected(:order), do: "expected a list of distinct repository names"
+  defp expected(:agent_seats), do: "expected an absolute directory"
 
   defp expected(:effect_commands),
     do: "expected [name: [\"executable\", \"arg\", ...]], each argv a non-empty list of strings"

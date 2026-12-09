@@ -15,7 +15,10 @@ defmodule Lagrange.Loop.SettingsLayerTest do
 
     assert settings["env"] == %{
              "BASH_DEFAULT_TIMEOUT_MS" => "600000",
-             "BASH_MAX_TIMEOUT_MS" => "3600000"
+             "BASH_MAX_TIMEOUT_MS" => "3600000",
+             "BASH_MAX_OUTPUT_LENGTH" => "15000",
+             "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+             "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
            }
 
     assert [%{"hooks" => [%{"command" => command}]}] = settings["hooks"]["PostToolUse"]
@@ -34,12 +37,17 @@ defmodule Lagrange.Loop.SettingsLayerTest do
     request = first_request(dir, nil)
     settings = JSON.decode!(request.settings)
 
-    assert [%{"matcher" => "Bash", "hooks" => [%{"command" => command}]}] =
+    assert [
+             %{"matcher" => "Bash", "hooks" => [%{"command" => command}]},
+             %{"matcher" => "Agent|Task"}
+           ] =
              settings["hooks"]["PreToolUse"]
 
     assert command =~ "LAGRANGE_LOOP_TURN_HOOK"
-    assert request.tools == "Read,Edit,Write,Bash,Grep,Glob,Skill,TaskStop"
-    assert request.prompt =~ "\nTools: Read, Edit, Write, Bash, Grep, Glob, Skill, TaskStop\n"
+    assert request.tools == "Read,Edit,Write,Bash,Grep,Glob,Skill,Agent,TaskStop"
+
+    assert request.prompt =~
+             "\nTools: Read, Edit, Write, Bash, Grep, Glob, Skill, Agent, TaskStop\n"
 
     # The CLI hands the hook's path to the turn, and the path is the shipped script.
     {_, hook} = List.keyfind(Cli.env_vars(request), "LAGRANGE_LOOP_TURN_HOOK", 0)

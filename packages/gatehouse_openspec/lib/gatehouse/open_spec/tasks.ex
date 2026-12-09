@@ -3,7 +3,8 @@ defmodule Gatehouse.OpenSpec.Tasks do
   Reads the task lines of a change's `tasks.md`: `- [ ]` open, `- [x]`
   ticked, `- [~]` in progress, each with its number when it has one, its
   text with the indented lines under it, and its `{key: value}` markers
-  (`{operator: ...}`, `{tokens: N}`).
+  (`{operator: ...}`, `{tokens: N}`); a marker inside backticks is text
+  (`verification/FR-9144`).
   """
   @moduledoc tier: :public
 
@@ -90,7 +91,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
   end
 
   defp markers(text) do
-    for %{"key" => key, "value" => value} <- Enum.map(Regex.scan(@marker, text), &capture/1),
+    for %{"key" => key, "value" => value} <- Enum.map(scan(text), &capture/1),
         into: %{},
         do: {key, String.trim(value)}
   end
@@ -101,7 +102,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
   """
   @spec holds(String.t()) :: [%{kind: String.t(), reason: String.t()}]
   def holds(text) do
-    for [_, key, value] <- Regex.scan(@marker, text),
+    for [_, key, value] <- scan(text),
         key in ["hold", "skip"],
         do: %{kind: key, reason: String.trim(value)}
   end
@@ -132,6 +133,21 @@ defmodule Gatehouse.OpenSpec.Tasks do
   end
 
   def current(tasks, id), do: Enum.find(tasks, &(&1.id == id))
+
+  @doc """
+  The marker keys a task's `text` carries more than once (`verification/FR-9144`).
+  """
+  @spec duplicates(String.t()) :: [String.t()]
+  def duplicates(text) do
+    text
+    |> scan()
+    |> Enum.frequencies_by(fn [_, key, _] -> key end)
+    |> Enum.filter(fn {_, n} -> n > 1 end)
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.sort()
+  end
+
+  defp scan(text), do: Regex.scan(@marker, Regex.replace(~r/`[^`]*`/, text, ""))
 
   defp capture([_, key, value]), do: %{"key" => key, "value" => value}
 

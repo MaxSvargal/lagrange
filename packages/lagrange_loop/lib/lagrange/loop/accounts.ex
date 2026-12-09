@@ -18,6 +18,7 @@ defmodule Lagrange.Loop.Accounts do
 
   alias Lagrange.Loop.{
     AccountState,
+    AgentSeat,
     HostProfile,
     LaunchWindow,
     LimitHold,
@@ -26,7 +27,7 @@ defmodule Lagrange.Loop.Accounts do
     TurnSlots
   }
 
-  alias Lagrange.Loop.Agent.Cli
+  alias Lagrange.Loop.Agent.{Cli, Stream}
 
   require Logger
 
@@ -143,16 +144,25 @@ defmodule Lagrange.Loop.Accounts do
   A turn whose every account is held for a usage limit starts no session
   and never waits in the turn: it answers `{:error, {:limited, text}}` at
   once, so its caller frees the slot (`coding-loop/FR-013`).
+  `:seats`, the host's seat store (`Lagrange.Loop.AgentSeat`), seats each
+  turn as a loop turn and answers `{:error, {:limited, text}}` at once while a
+  refusal stopped new seats (`coding-loop/FR-1954`).
+  `:models`, the model names of the run's entries, lets a weekly refusal of
+  one family they run hold that family alone, and a turn waits only on the
+  holds of its own model's family (`coding-loop/FR-2168`).
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
     forget_unnamed(opts[:pool])
+    model = turn_model(Map.get(request, :model))
+    opts = Keyword.put(opts, :turn_model, model)
 
     LimitHold.guard(
       fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
       opts[:limit_wait],
-      opts[:notify]
+      opts[:notify],
+      [model | Keyword.get(opts, :models, [])]
     )
   end
 
@@ -194,6 +204,10 @@ defmodule Lagrange.Loop.Accounts do
   defp with_model(request, model, _briefed),
     do: %{request | model: put_model(request.model, model)}
 
+  defp turn_model(entry) when is_list(entry) or is_map(entry), do: entry[:model]
+  defp turn_model(model) when is_binary(model), do: model
+  defp turn_model(_entry), do: nil
+
   defp put_model(entry, model) when is_list(entry), do: Keyword.put(entry, :model, model)
   defp put_model(entry, model), do: Map.put(entry, :model, model)
 
@@ -201,7 +215,17 @@ defmodule Lagrange.Loop.Accounts do
     candidates = opts[:pool]
     signed = Enum.filter(candidates, &signed_in?/1)
 
-    case if(signed == [], do: :signed_out, else: take(signed, opts, nil)) do
+    taken =
+      cond do
+        AgentSeat.refused?(opts[:seats]) -> :seats_refused
+        signed == [] -> :signed_out
+        true -> take(signed, opts, nil)
+      end
+
+    case taken do
+      :seats_refused ->
+        {hd(candidates).dir, {:error, {:limited, seats_refused()}}}
+
       {:held, at} ->
         opts[:notify].({:waiting, at})
         {hd(candidates).dir, {:error, {:limited, held(at)}}}
@@ -243,8 +267,15 @@ defmodule Lagrange.Loop.Accounts do
         request = if account.user, do: Map.put(request, :as, account.user), else: request
         request = sessions(request, account)
 
-        run.(request)
-        |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
+        seat = AgentSeat.seat(opts[:seats], request.cwd, Keyword.take(opts, [:sleep]))
+
+        try do
+          run.(request)
+          |> tap(&Sessions.turn(account, request, &1, opts[:kind] || "coder"))
+          |> tap(&refuse_seats(&1, opts[:seats]))
+        after
+          AgentSeat.give(seat)
+        end
       after
         Enum.each(slots, &File.rm/1)
       end
@@ -338,6 +369,17 @@ defmodule Lagrange.Loop.Accounts do
   defp login(%{dir: nil}), do: "claude /login"
   defp login(%{dir: dir}), do: "CLAUDE_CONFIG_DIR=#{dir} claude /login"
 
+  # coding-loop/FR-1954: a CLI refusal stops every new seat of the host until a probe is accepted.
+  defp refuse_seats({:ok, %{events: events}}, dir) when is_list(events) and is_binary(dir) do
+    if Stream.limit(events), do: AgentSeat.refuse(dir)
+  end
+
+  defp refuse_seats(_result, _dir), do: :ok
+
+  defp seats_refused,
+    do:
+      "the host's agent session scheduler seats no session until a probe is accepted after a usage limit refusal"
+
   @doc "The text of a turn that ended because every account it may use is held until `at`."
   @spec held(DateTime.t()) :: String.t()
   def held(at),
@@ -345,7 +387,7 @@ defmodule Lagrange.Loop.Accounts do
       "every agent CLI account the turn may use is held for a usage limit until #{DateTime.to_iso8601(at)}"
 
   defp take(candidates, opts, since) do
-    holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
+    holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir, opts[:turn_model])})
 
     case for({a, nil} <- holds, do: a) do
       [] ->

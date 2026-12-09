@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.RolePrompt do
   @escalation "A question the files cannot answer goes into the closing note, never to a person directly."
 
   @tools %{
-    coder: "Read,Edit,Write,Bash,Grep,Glob,Skill,TaskStop",
+    coder: "Read,Edit,Write,Bash,Grep,Glob,Skill,Agent,TaskStop",
     planner: nil,
     reviewer: "Read,Grep,Glob"
   }
@@ -39,15 +39,20 @@ defmodule Lagrange.Loop.RolePrompt do
   @doc """
   The agent CLI's `--tools` list of a role, or nil when the role takes
   every tool. The coder gets Monitor only under `turn_waits: :allow`
-  (`coding-loop/FR-481`).
+  (`coding-loop/FR-481`), and `Agent` for the scout only under `:deny` and
+  when `scout` is true (`coding-loop/FR-2160`).
   """
-  @spec tools(atom(), :deny | :allow) :: String.t() | nil
-  def tools(role, turn_waits \\ :deny)
-  def tools(:coder, :allow), do: String.replace(@tools.coder, ",TaskStop", ",Monitor,TaskStop")
-  def tools(role, _turn_waits), do: Map.fetch!(@tools, role)
+  @spec tools(atom(), :deny | :allow, boolean()) :: String.t() | nil
+  def tools(role, turn_waits \\ :deny, scout \\ true)
 
-  defp tools_line(role, turn_waits) do
-    case tools(role, turn_waits) do
+  def tools(:coder, :allow, _scout),
+    do: String.replace(@tools.coder, ",Agent,TaskStop", ",Monitor,TaskStop")
+
+  def tools(:coder, :deny, false), do: String.replace(@tools.coder, ",Agent", "")
+  def tools(role, _turn_waits, _scout), do: Map.fetch!(@tools, role)
+
+  defp tools_line(role, turn_waits, scout) do
+    case tools(role, turn_waits, scout) do
       nil -> "every tool the product's project settings allow"
       list -> String.replace(list, ",", ", ")
     end
@@ -65,6 +70,7 @@ defmodule Lagrange.Loop.RolePrompt do
             turns: nil,
             worktree: nil,
             turn_waits: :deny,
+            scout: true,
             data: []
 
   @type t :: %__MODULE__{}
@@ -84,7 +90,7 @@ defmodule Lagrange.Loop.RolePrompt do
       Enum.map(Map.fetch!(@stop, p.role), &{:stop, "Stop: " <> stop(&1, p)}) ++
       [
         {:escalation, "Escalation: " <> @escalation},
-        {:tools, "Tools: " <> tools_line(p.role, p.turn_waits)},
+        {:tools, "Tools: " <> tools_line(p.role, p.turn_waits, p.scout)},
         {:protocol, @protocol}
       ]
   end
