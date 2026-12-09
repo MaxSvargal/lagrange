@@ -81,10 +81,10 @@ Capabilities affected: coding-loop, loop-resources
 
 ## Downstream regeneration required
 
-- [ ] contract.yaml (FR-1922 S1 and S2 tests already point at `load_admission_test.exs`; FR-523 S2 at the steal test)
-- [ ] specs/coding-loop/spec.md (FR-1922 and FR-523 text and scenarios)
-- [ ] tasks.md (task 1.1 to the swap-only room, covered by the base)
-- [ ] tests for `coding-loop/FR-1922/S1`, `S2`, `coding-loop/FR-523/S1` (already on the base)
+- [x] contract.yaml: unchanged; its rows already point FR-1922 S1 and S2 at `load_admission_test.exs` and FR-523 S1 at the steal test
+- [x] specs/coding-loop/spec.md (FR-1922 and FR-523 text and scenarios)
+- [x] tasks.md (task 1.1 to the swap-only room, covered by the base)
+- [x] tests for `coding-loop/FR-1922/S1`, `S2`, `coding-loop/FR-523/S1` (already on the base)
 
 ## Alternatives considered
 
