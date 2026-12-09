@@ -3,8 +3,10 @@ defmodule LagrangeWeb.Extension do
   The web kit as a product registers it (`web-shell/FR-431`): the identity
   announcement, the sign-in and v1 API counters, the loopback
   `LagrangeWeb.InternalEndpoint` when its port is configured, and the v1
-  JSON API under `/api/v1`. A product without an `extensions` section runs
-  it by default.
+  JSON API under `/api/v1`, the experiment declarations' boot check, the
+  `LAGRANGE_EXPERIMENTS` setting and the assignment plug (`web-shell/FR-1950`,
+  `web-shell/FR-1951`). A product without an
+  `extensions` section runs it by default.
   """
   @moduledoc tier: :public
   @behaviour Lagrange.Extension
@@ -51,7 +53,28 @@ defmodule LagrangeWeb.Extension do
   end
 
   @impl Lagrange.Extension
+  def endpoint_plugs, do: [{LagrangeWeb.Experiments.Plug, []}]
+
+  @impl Lagrange.Extension
+  def boot_checks, do: [experiments: &LagrangeWeb.Experiments.Config.check/0]
+
+  @impl Lagrange.Extension
   def config_keys do
+    [
+      {:lagrange_web_kit, LagrangeWeb.Experiments,
+       [
+         conclusions: [
+           type: {:list, {:tuple, [:string, :string]}},
+           variable: "LAGRANGE_EXPERIMENTS",
+           parse: &LagrangeWeb.Experiments.Config.parse/1,
+           default: []
+         ]
+       ]}
+      | endpoint_keys()
+    ]
+  end
+
+  defp endpoint_keys do
     with endpoint when endpoint != nil <- Lagrange.Config.get_env(:lagrange_web_kit, :endpoint),
          app when app != nil <- Application.get_application(endpoint) do
       [

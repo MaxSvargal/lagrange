@@ -98,6 +98,7 @@ defmodule LagrangeAdminWeb.Routes do
           live "/agents/map/:subject", AtlasLive.Inspector, :show
           live "/agents/flow", AtlasLive.Flow, :index
           live "/agents/live", AtlasLive.Server, :index
+          live "/experiments/web", WebExperimentLive, :index
 
           scope "/", alias: false do
             scope "/", unquote(root) do
