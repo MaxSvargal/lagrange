@@ -10,7 +10,8 @@ defmodule LagrangeHost.Fleet do
   of its products; `check_hosts` names those check hosts in the shape of
   `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). A row of both roles
   routes to its own seats first, then to the other check hosts in row order, and admits its own
-  fleet key as a check host does (`deployment/FR-2201`). `workstations`, each
+  fleet key as a check host does (`deployment/FR-2201`). A loop row's `checks`, a list of row
+  names, keeps its routes to those check hosts alone. `workstations`, each
   a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
   """
 
@@ -187,6 +188,9 @@ defmodule LagrangeHost.Fleet do
       not (is_list(row[:products] || []) and Enum.all?(row[:products] || [], &is_binary/1)) ->
         {:error, "has `products` that are not a list of names"}
 
+      not (is_list(row[:checks] || []) and Enum.all?(row[:checks] || [], &is_binary/1)) ->
+        {:error, "has `checks` that are not a list of names"}
+
       true ->
         :ok
     end
@@ -287,7 +291,13 @@ defmodule LagrangeHost.Fleet do
 
   defp seats_of(fleet, me) do
     if role?(me, :loop) do
-      checks = Enum.filter(fleet.hosts, &(role?(&1, :check) and shared(&1, me) != []))
+      checks =
+        Enum.filter(
+          fleet.hosts,
+          &(role?(&1, :check) and shared(&1, me) != [] and
+              &1.name in Map.get(me, :checks, [&1.name]))
+        )
+
       if me in checks, do: [me | checks -- [me]], else: checks
     else
       []
