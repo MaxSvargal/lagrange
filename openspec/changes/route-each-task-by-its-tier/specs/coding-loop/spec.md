@@ -2,12 +2,12 @@
 
 ### Requirement: `coding-loop/FR-2157` - one table maps a task's tier to its model and effort
 
-`loop: [tiers: [NAME: entry]]` SHALL map a tier to a model entry of `coding-loop/FR-022`, a keyword of such entries by blast radius, or `:runner`. The platform defaults SHALL be `gate: :runner`, `mechanical: [model: "sonnet", effort: "medium"]`, `standard:` the coder entry of the change's radius, and `deep: [model: "opus", effort: "xhigh"]`, and a product's `.gatehouse.exs` SHALL be able to replace any of them. The planner and reviewer entries SHALL default to `effort: "high"`. A coder turn SHALL launch on the entry of its task's tier, a task with no tier or an unknown one on `standard`; `loop: [models: [mechanical:]]` of `coding-loop/FR-1952`, when set, SHALL stand for the `mechanical` entry. A batch SHALL hold tasks of one tier, ending where the next task's tier differs. A task whose check failed twice SHALL launch one tier up, `mechanical` to `standard` and `standard` to `deep`. The short-window fallback of `coding-loop/FR-1877` SHALL apply to `gate` and `mechanical` tasks only, read from the tier. `--model` on `mix lagrange.loop` SHALL replace the model of the `standard` entry only. Config load SHALL refuse a tier entry naming a model it does not validate, naming the tier.
+`loop: [tiers: [NAME: entry]]` SHALL map a tier to a model entry of `coding-loop/FR-022`, a keyword of such entries by blast radius, or `:runner`. The platform defaults SHALL be `gate: :runner`, `mechanical: [model: "haiku", effort: "medium"]`, `standard: [model: "sonnet", effort: "high"]` and `deep: [model: "opus", effort: "high"]`, and a product's `.gatehouse.exs` SHALL be able to replace any of them. The planner entry SHALL default to `[model: "opus", effort: "high"]` and the reviewer entry to `[model: "opus", effort: "medium"]`, with `effort: "high"` for a `critical` change. A coder turn of a tiered task SHALL launch on its tier's entry, whatever `loop: [models: [coder:]]` names; a task with no tier or an unknown one SHALL launch on the radius's coder entry of `coding-loop/FR-022`. `loop: [models: [mechanical:]]` of `coding-loop/FR-1952`, when set, SHALL stand for the `mechanical` entry. A batch SHALL hold tasks of one tier, ending where the next task's tier differs. A task whose check failed twice SHALL launch one tier up, `mechanical` to `standard` and `standard` to `deep`. The short-window fallback of `coding-loop/FR-1877` SHALL apply to `gate` and `mechanical` tasks only, read from the tier. `--model` on `mix lagrange.loop` SHALL replace the model of the `standard` entry only. Config load SHALL refuse a tier entry naming a model it does not validate, naming the tier.
 
 #### Scenario: each tier on its entry {#coding-loop/FR-2157/S1}
 - **GIVEN** a `coupled` change with tasks tiered `mechanical`, `standard` and `deep`, a task with no tier, and no `tiers:` setting
 - **WHEN** the loop launches them
-- **THEN** the launch records name `sonnet`/`medium`, the radius's coder entry, `opus`/`xhigh`, and the radius's coder entry
+- **THEN** the launch records name `haiku`/`medium`, `sonnet`/`high`, `opus`/`high`, and the radius's coder entry, and the change's review launches on `opus`/`medium`
 
 #### Scenario: a product's override {#coding-loop/FR-2157/S2}
 - **GIVEN** `loop: [tiers: [mechanical: [model: "haiku", effort: "low"], deep: [critical: [model: "opus", effort: "max"]]]]`
@@ -46,3 +46,24 @@ For a task of tier `gate` whose entry is `:runner`, the runner SHALL run, in the
 - **GIVEN** closed tasks of tiers `mechanical` and `standard`, one `mechanical` task escalated after two failed checks
 - **WHEN** the report is taken
 - **THEN** each tier has one line with its weighted tokens per closed task, first-pass share and escalation count, and the escalated task counts once, under `mechanical`
+
+## MODIFIED Requirements
+
+### Requirement: `coding-loop/FR-1952` - a task marked mechanical runs on the mechanical model
+
+A task line of `tasks.md` that carries `{tier: mechanical}` SHALL launch on the model of `loop: [models: [mechanical:]]`, which SHALL default to `"haiku"`, whatever the account window holds. When its check has failed twice, its next turn SHALL launch one tier up, on the `standard` entry of `coding-loop/FR-2157`. The launch record SHALL name the model of each turn. A task without the marker SHALL launch as before, and `coding-loop/FR-1877` SHALL still apply to it.
+
+#### Scenario: a marked task on sonnet {#coding-loop/FR-1952/S1}
+- **GIVEN** a change with task 1.1 marked `{tier: mechanical}` and task 1.2 unmarked, `models: [coder: "opus", mechanical: "sonnet"]`
+- **WHEN** the loop launches both
+- **THEN** 1.1's launch record names `sonnet` and 1.2's names `opus`
+
+#### Scenario: two failed checks move it to the coder model {#coding-loop/FR-1952/S2}
+- **GIVEN** task 1.1 of S1 whose check fails twice, and `tiers: [standard: [model: "opus"]]`
+- **WHEN** the loop launches its third turn
+- **THEN** the turn runs on `opus`, the `standard` entry, and the record names both models
+
+#### Scenario: haiku by default {#coding-loop/FR-1952/S3}
+- **GIVEN** a task marked `{tier: mechanical}` and no `models: [mechanical:]` setting
+- **WHEN** the loop launches it
+- **THEN** its launch record names `haiku`

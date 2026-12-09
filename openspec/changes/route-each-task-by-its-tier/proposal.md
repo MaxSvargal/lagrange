@@ -1,6 +1,6 @@
 ## Why
 
-Owner, 2026-12-09 (translated): "We need a task to mark tiers and a requirement in gatehouse openspec. Every project is set up for this by default, and products can override the settings in `.gatehouse.exs`." On effort per role: "it should be done, perhaps in the specs."
+Owner, 2026-12-09 (translated): "We need a task to mark tiers and a requirement in gatehouse openspec. Every project is set up for this by default, and products can override the settings in `.gatehouse.exs`." On effort per role: "it should be done, perhaps in the specs." On the first draft's defaults: "we have not moved load from Opus to Sonnet. I expect about half the code, or more, written on sonnet, and more use of haiku; once the specs are written it takes little intelligence."
 
 `coding-loop/FR-1952` runs a task marked `{tier: mechanical}` on sonnet (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2712-2729`), but almost no task carries the marker. Open tasks on 2026-12-09 (`git grep` over `openspec/changes/*/tasks.md`):
 
@@ -10,13 +10,13 @@ Owner, 2026-12-09 (translated): "We need a task to mark tiers and a requirement 
 | RESHER | 5214 | 4 | 11 | 3 |
 | Axonn | 278 | 0 | 86 | 18 |
 
-So nearly every task runs on the radius's coder model (opus) at the CLI's default effort, the closing gate-run task included, which needs no model at all. Three markers name the same idea and none is used: `{kind:}` (`packages/lagrange_loop/lib/lagrange/loop/launch_window.ex:85-130`, 0 uses), `{class:}` (approved `pick-the-model-and-effort-by-task-class`, never started, 0 of its tasks done) and `{tier:}` (15 uses). Nothing checks a marker's value, nothing writes one, and `--model` on `mix lagrange.loop run` overrides the tier (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2725`).
+So nearly every task runs on the radius's coder model at the CLI's default effort: in the Lagrange loop on 217 over 2026-12-02 to 2026-12-08, 1351 coder turns ran on opus and 34 on sonnet (`mix lagrange.loop metrics --tokens --days 7`), and each of the 40 newest coder transcripts reads `claude-opus-5-5` at effort `medium`. The account was held on its seven-day limit for 4923 minutes that week. The closing gate-run task runs on that model too, though it needs no model at all. Three markers name the same idea and none is used: `{kind:}` (`packages/lagrange_loop/lib/lagrange/loop/launch_window.ex:85-130`, 0 uses), `{class:}` (approved `pick-the-model-and-effort-by-task-class`, never started, 0 of its tasks done) and `{tier:}` (15 uses). Nothing checks a marker's value, nothing writes one, and `--model` on `mix lagrange.loop run` overrides the tier (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2725`).
 
 ## What Changes
 
 - **`verification/FR-9144`: a task's tier is a checked marker.** `openspec: [tiers:]` names the tiers, default `[:gate, :mechanical, :standard, :deep]`; a product may add or drop names in its `.gatehouse.exs`. `mix openspec.check` reports a `{tier: NAME}` whose name the settings do not list; a task with no tier is a warning in `Gatehouse.OpenSpec.Ready`, like a missing `{tokens: N}`.
-- **`verification/FR-9145`: tiers are written, not hand-typed.** `Gatehouse.OpenSpec.Tier.assign/2` gives an open task without a tier one by rules over its text and the change: the closing gate-run task `gate`; a `{no-behavior:}` task or one whose named paths are all docs, seeds or settings `mechanical`; a task in a `critical` change or one naming a path of `openspec/guards.txt` `deep`; else `standard`. `mix gatehouse.openspec.approve` writes the tiers into `tasks.md` in its approval commit; `mix gatehouse.openspec.tier [CHANGE...] [--write]` prints or writes them for changes already approved. An author's or planner's tier is never overwritten.
-- **`coding-loop/FR-2157`: one table maps a tier to a model and effort.** `loop: [tiers: [NAME: entry]]`, where an entry is a model entry of `coding-loop/FR-022` or a radius keyword of entries. Platform defaults: `gate: :runner`, `mechanical: [model: "sonnet", effort: "medium"]`, `standard:` the radius's coder entry as today, `deep: [model: "opus", effort: "xhigh"]`; a product overrides any key. Planner and reviewer entries default to `effort: "high"`. A batch holds tasks of one tier; a tier change ends it. Two failed checks move a task one tier up (`mechanical` to `standard`, `standard` to `deep`). The short-window fallback of `launch_window.ex` reads the tier (`gate` and `mechanical` may fall back) and `{kind:}` goes. `--model` replaces the `standard` model only.
+- **`verification/FR-9145`: tiers are written, not hand-typed.** `Gatehouse.OpenSpec.Tier.assign/2` gives an open task without a tier one by rules over its text and the change: the closing gate-run task `gate`; a task in a `critical` change or one naming a path of `openspec/guards.txt` `deep`; a `{no-behavior:}` task or one whose named paths are all docs, seeds or settings `mechanical`; a task that names a file and a scenario id (the spec already says what to write and how it is proved) `standard`; any other task `deep`. On 2026-12-09 these rules give Lagrange's 3675 open tasks 15% `gate`, 16% `mechanical`, 37% `standard` and at most 30% `deep` (a task's scenario on an indented line is not counted, so `deep` is an upper bound). `mix gatehouse.openspec.approve` writes the tiers into `tasks.md` in its approval commit; `mix gatehouse.openspec.tier [CHANGE...] [--write]` prints or writes them for changes already approved. An author's or planner's tier is never overwritten.
+- **`coding-loop/FR-2157`: one table maps a tier to a model and effort.** `loop: [tiers: [NAME: entry]]`, where an entry is a model entry of `coding-loop/FR-022` or a radius keyword of entries. Platform defaults: `gate: :runner`, `mechanical: [model: "haiku", effort: "medium"]`, `standard: [model: "sonnet", effort: "high"]`, `deep: [model: "opus", effort: "high"]`; a product overrides any key, and a tiered task's entry wins over `models: [coder:]`, which stays the entry of untiered tasks. The planner defaults to `[model: "opus", effort: "high"]` and the reviewer to `[model: "opus", effort: "medium"]`, `high` for `critical`: the planner's text is what lets sonnet write the code, and the reviewer must be stronger than the coder it reviews. `coding-loop/FR-1952`'s `mechanical` default moves from sonnet to haiku. A batch holds tasks of one tier; a tier change ends it. Two failed checks move a task one tier up (`mechanical` to `standard`, `standard` to `deep`). The short-window fallback of `launch_window.ex` reads the tier (`gate` and `mechanical` may fall back) and `{kind:}` goes. `--model` replaces the `standard` model only.
 - **`coding-loop/FR-2158`: a `gate` task runs with no model.** The runner runs the task's `Verify:` commands itself; green ticks it with their output as the note, red hands the output to a `standard` turn of the same task.
 - **`coding-loop/FR-2159`: figures per tier.** `metrics --tokens` (`coding-loop/FR-2107`) adds the tier to each row and, per tier over its last 20 closed tasks, the weighted tokens per closed task, the first-pass share and the escalations.
 
@@ -31,7 +31,7 @@ None.
 ### Modified Capabilities
 
 - `spec-process`: `verification/FR-9144`, `verification/FR-9145` (added).
-- `coding-loop`: `coding-loop/FR-2157` to `coding-loop/FR-2159` (added).
+- `coding-loop`: `coding-loop/FR-2157` to `coding-loop/FR-2159` (added), `coding-loop/FR-1952` (modified: the `mechanical` default is haiku).
 
 ## Non-Goals
 
@@ -43,7 +43,7 @@ None.
 
 ## Metric
 
-- Today: 19 of 9151 open tasks in three repositories carry a tier; 586 gate-run tasks spend a model turn each. Target: every open task of an approved change carries a tier, `gate` tasks spend no model turn, and `metrics --tokens` shows weighted tokens per closed task per tier, falling against the 2026-12-09 figures.
+- Today: 19 of 9151 open tasks in three repositories carry a tier; 586 gate-run tasks spend a model turn each; 97.5% of the Lagrange loop's coder turns run on opus. Target: at least half of the coder turns on sonnet or haiku, every open task of an approved change carries a tier, `gate` tasks spend no model turn, and `metrics --tokens` shows weighted tokens per closed task per tier, falling against the 2026-12-09 figures.
 
 ## Impact
 

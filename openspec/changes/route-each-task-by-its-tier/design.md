@@ -18,6 +18,9 @@ Goals: one marker, checked and written by the process; one table in the platform
 
 - **Abstract tier in the spec, model in the settings.** A spec outlives a model release; `opus`/`sonnet` and effort levels change monthly. The tier says how hard the task is, the table says what that costs today.
 - **Rules, not a model, assign tiers.** The three measured classes (gate runs, no-behaviour tasks, critical changes) are visible in text. A rule is free, deterministic and testable; a classifier is a later change once `FR-2159` shows misplaced tasks.
+- **Sonnet writes the code the spec already describes; opus thinks.** A task that names its files and its scenario leaves the coder little to decide: what to write is in the spec, and the test proves it. Such a task is `standard`, on sonnet at `high`. `deep` (opus at `high`) keeps what needs judgement: `critical` changes, guarded paths and tasks the spec leaves open. Opus's intelligence moves to the planner (opus `high`), whose task text is what lets sonnet succeed, and to the reviewer (opus `medium`, `high` for `critical`), which must be stronger than the coder it reviews. In the week to 2026-12-08 the reviewer ran 81 turns against 1385 coder turns, so its upgrade costs little.
+- **Why `high`, not `xhigh`, for `deep`.** `xhigh` buys thinking tokens on every call of a long session; no measured task needed it. A `deep` task that fails twice goes to the stuck-task path of `coding-loop/FR-004`, not to a costlier setting.
+- **Haiku for `mechanical`.** Docs, seeds, settings and prompt text need no judgement; two failed checks move such a task to sonnet. The current coder runs at effort `medium` (40 of 40 newest coder transcripts on 217, 2026-12-09), so `high` on sonnet is not a step down in effort.
 - **Escalation climbs one tier.** Two failed checks already move `mechanical` up (`FR-1952`); the same rule for `standard` to `deep` raises effort where the model struggled, without a person.
 - **Batches end at a tier change, in task order.** Reordering tasks would break the dependencies authors write by order. Model change costs a fresh cache prefix (about 15 k tokens written), so the planner is asked to group same-tier tasks when order allows; nothing enforces it.
 - **`--model` keeps working for `standard`.** It is the operator's knob for a rehearsal; it no longer flattens the table. Nothing on 217 passes it (`lagrange-loop-*.service` units and `loop-start.sh` read on 2026-12-09).
@@ -25,7 +28,8 @@ Goals: one marker, checked and written by the process; one table in the platform
 
 ## Risks / Trade-offs
 
-- [`mechanical` on sonnet fails more often] -> two failed checks escalate; `FR-2159` shows the first-pass share per tier, and a product moves `mechanical` back to opus in one line.
+- [`standard` on sonnet or `mechanical` on haiku fails more often] -> two failed checks escalate one tier; `FR-2159` shows the first-pass share per tier, and a product moves a tier back up in one line of `.gatehouse.exs`.
+- [A task names a file and a scenario but is hard] -> the planner or author marks it `deep`, which the rule never overwrites; escalation catches the rest.
 - [A rule tiers a hard task `mechanical`] -> only `{no-behavior:}` and doc/seed/settings-only tasks qualify; their checks are the same gates, and escalation catches the rest.
 - [The gate runner ticks a task whose commands are not the real gate] -> the task's own commands run; the lane's commit still runs precommit (`coding-loop` gate rule), so a missed step is refused at commit.
 

@@ -16,12 +16,12 @@
 
 ### Requirement: `verification/FR-9145` - tiers are assigned by rule at approval and by command
 
-`Gatehouse.OpenSpec.Tier.assign/2` SHALL give each open task of a change that carries no `{tier:}` marker the first tier of these rules whose name the settings list: `gate` for a task whose `{no-behavior:}` reason starts with `gate`; `deep` for a task of a change whose `blast_radius` is `critical` or whose text names a path listed in `openspec/guards.txt`; `mechanical` for any other `{no-behavior:}` task, or a task whose named paths are all under `docs/`, `priv/repo/seeds`, `config/` or end in `.md`; else `standard`. A task that carries a tier SHALL keep it. `mix gatehouse.openspec.approve` SHALL write the assigned markers at the end of each task line in the approval's commit. `mix gatehouse.openspec.tier [CHANGE...]` SHALL print each assignment it would make over the named changes, or every open change, and with `--write` write them.
+`Gatehouse.OpenSpec.Tier.assign/2` SHALL give each open task of a change that carries no `{tier:}` marker the first tier of these rules whose name the settings list: `gate` for a task whose `{no-behavior:}` reason starts with `gate`; `deep` for a task of a change whose `blast_radius` is `critical` or whose text names a path listed in `openspec/guards.txt`; `mechanical` for any other `{no-behavior:}` task, or a task whose named paths are all under `docs/`, `priv/repo/seeds`, `config/` or end in `.md`; `standard` for a task whose text, its indented lines included, names a file path and a scenario id; else `deep`. A task that carries a tier SHALL keep it. `mix gatehouse.openspec.approve` SHALL write the assigned markers at the end of each task line in the approval's commit. `mix gatehouse.openspec.tier [CHANGE...]` SHALL print each assignment it would make over the named changes, or every open change, and with `--write` write them.
 
 #### Scenario: the rules {#verification/FR-9145/S1}
-- **GIVEN** a `coupled` change with task 1.1 naming only `docs/agents/testing.md`, task 2.1 naming `lib/foo.ex`, task 2.2 carrying `{tier: deep}`, and task 3.1 `{no-behavior: gate runs; no logic}`
+- **GIVEN** a `coupled` change with task 1.1 naming only `docs/agents/testing.md`, task 2.1 naming `lib/foo.ex` and `cap/FR-1/S1`, task 2.2 naming `lib/bar.ex` and no scenario, task 2.3 carrying `{tier: mechanical}` and naming `lib/baz.ex`, and task 3.1 `{no-behavior: gate runs; no logic}`
 - **WHEN** tiers are assigned
-- **THEN** 1.1 is `mechanical`, 2.1 `standard`, 2.2 stays `deep` and 3.1 is `gate`
+- **THEN** 1.1 is `mechanical`, 2.1 `standard`, 2.2 `deep`, 2.3 stays `mechanical` and 3.1 is `gate`
 
 #### Scenario: approval writes them {#verification/FR-9145/S2}
 - **GIVEN** a draft change whose two tasks carry no tier
