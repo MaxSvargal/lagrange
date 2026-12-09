@@ -1,0 +1,39 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2246/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_live_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2246/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stand_live_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2247/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2247/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2248/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2248/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2249/S1
+    test: packages/lagrange_loop/test/lagrange/loop/runner_gate_task_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2250/S1
+    test: packages/lagrange_loop/test/lagrange/loop/runner_gate_task_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2251/S1
+    test: packages/lagrange_loop/test/lagrange/loop/agent/stream_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2252/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_liveness_test.exs
+    app: lagrange_loop
