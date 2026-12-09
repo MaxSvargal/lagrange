@@ -82,7 +82,8 @@ defmodule Lagrange.Loop.Config do
     turn's round cap without an edit (`coding-loop/FR-1650`).
   - `batch_rule:`, `batch_affinity:` (`coding-loop/FR-347`), `line_affinity:`
     (`coding-loop/FR-349`), `batch_rotate:` (`coding-loop/FR-254`, `coding-loop/FR-350`),
-    `turn_waits:` (`coding-loop/FR-481`) and `config_dir:`, the default account's
+    `turn_waits:` (`coding-loop/FR-481`), `coder_rules:`, the product's `{name, fix}`
+    lines of the coder prompt (`coding-loop/FR-2187`), and `config_dir:`, the default account's
     `CLAUDE_CONFIG_DIR`, unset when `nil` (`coding-loop/FR-471`).
   - `standing:`: the decisions the owner leaves to the loop, `overflow:`,
     `base_moved:`, `reserve:` and `split_depth:` (`coding-loop/FR-469`,
@@ -122,6 +123,7 @@ defmodule Lagrange.Loop.Config do
     interval: 60,
     plan_approval: :auto,
     turn_waits: :deny,
+    coder_rules: [],
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -288,6 +290,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.update!(:land, &land!/1)
     |> Keyword.update!(:agent_share, &agent_share!/1)
     |> Keyword.update!(:task_gate, &task_gate!/1)
+    |> Keyword.update!(:coder_rules, &coder_rules!/1)
     |> plan_approval!()
     |> turn_waits!()
     |> worktree_ttl!()
@@ -319,6 +322,32 @@ defmodule Lagrange.Loop.Config do
               "loop: [idle_rounds: #{inspect(other)}] is neither a positive integer nor false"
     end
   end
+
+  defp coder_rules!(rules) when is_list(rules) and length(rules) > 30,
+    do: raise(ArgumentError, "loop: [coder_rules:] lists #{length(rules)} rules, more than 30")
+
+  defp coder_rules!(rules) when is_list(rules) do
+    for rule <- rules do
+      case rule do
+        {name, fix} when is_binary(name) and is_binary(fix) ->
+          if String.length(fix) > 200,
+            do:
+              raise(
+                ArgumentError,
+                "loop: [coder_rules:] #{name}: its fix is longer than 200 characters"
+              )
+
+          rule
+
+        other ->
+          raise ArgumentError,
+                "loop: [coder_rules:] #{inspect(other)} is not a pair of strings {name, fix}"
+      end
+    end
+  end
+
+  defp coder_rules!(other),
+    do: raise(ArgumentError, "loop: [coder_rules: #{inspect(other)}] is not a list")
 
   @doc """
   The silence bound of a live run under the load hold (`coding-loop/FR-1993`),

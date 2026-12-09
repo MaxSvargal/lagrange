@@ -103,9 +103,20 @@ defmodule Lagrange.Loop.Prompt do
   of the tokens the rest needs.\
   """
 
-  @doc "The coder's system prompt, the same for every session."
-  @spec system() :: String.t()
-  def system, do: @system
+  @doc """
+  The coder's system prompt, the same for every session of a loop start:
+  the product's `coder_rules:` follow the `source_rules` list, one
+  `- name: fix` line each (`coding-loop/FR-2187`).
+  """
+  @spec system([{String.t(), String.t()}]) :: String.t()
+  def system(rules \\ [])
+  def system([]), do: @system
+
+  def system(rules) do
+    anchor = "- `raw_ecto`: the Ash spelling, never `Repo` or `Ecto.Query`\n"
+    lines = Enum.map_join(rules, fn {name, fix} -> "- #{name}: #{fix}\n" end)
+    String.replace(@system, anchor, anchor <> lines, global: false)
+  end
 
   @doc "The closing note's JSON schema (`--json-schema`)."
   @spec note_schema() :: map()
