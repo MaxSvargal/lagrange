@@ -198,7 +198,10 @@ defmodule Mix.Tasks.Host.Converge do
 
     lag = List.wrap(LagrangeHost.Source.lag(root))
 
-    {instance_args, instance_notes} = instance(config, rows)
+    {instance_args, instance_notes} =
+      if LagrangeHost.tenant?(inventory, config),
+        do: tenant_instance(config),
+        else: instance(config, rows)
 
     args =
       admin_verified(inventory, config, opts[:host]) ++
@@ -373,6 +376,24 @@ defmodule Mix.Tasks.Host.Converge do
      ] ++
        if(domain, do: ["-e", "lagrange_phx_host_default=#{domain}"], else: []),
      ["instance #{config.instance} of release #{config.release} serves on port #{port}"]}
+  end
+
+  defp tenant_instance(%{instance: nil}), do: {[], []}
+
+  defp tenant_instance(config) do
+    {[
+       "-e",
+       "lagrange_product=#{config.instance}",
+       "-e",
+       "lagrange_release_name=#{config.release}",
+       "-e",
+       "lagrange_instance_release=#{config.release}",
+       "-e",
+       JSON.encode!(%{"lagrange_products" => [%{"name" => config.instance}]})
+     ],
+     [
+       "instance #{config.instance} of release #{config.release} serves on its row in the host's ledger"
+     ]}
   end
 
   # A loop host's converge logs in by key as its `ansible_user` and becomes root by sudo, which
