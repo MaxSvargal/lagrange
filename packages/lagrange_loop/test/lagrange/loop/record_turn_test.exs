@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.RecordTurnTest do
   # carry a credential, and replays to the transcript's peak.
   use Lagrange.Loop.Case, async: false
 
-  alias Lagrange.Loop.ReplayCli
+  alias Lagrange.Loop.Stand.ReplayCli
 
   @note %{"done" => "wrote lib/a.ex", "fragile" => "nothing", "next" => "the next task"}
 

@@ -86,6 +86,7 @@ defmodule Lagrange.Loop.Runner do
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.{Cli, Stream}
+  alias Lagrange.Loop.Stand.Tuning
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, stopped: 14, refused: 16, failed: 20}
@@ -2784,7 +2785,7 @@ defmodule Lagrange.Loop.Runner do
         true -> :coder
       end
 
-    entry = Config.model(st.config, role, st.radius[task.change])
+    entry = st.config |> Config.model(role, st.radius[task.change]) |> Tuning.apply(role)
 
     case st.coder do
       nil -> entry

@@ -8,7 +8,7 @@ defmodule Lagrange.Loop.LaunchWindowTest do
 
   alias Lagrange.Loop.{HealthPass, Inbox, LaunchWindow, LimitHold}
   alias Lagrange.Loop.Store.{Event, Setting}
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @now ~U[2026-11-28 18:00:00Z]
   @reset ~U[2026-11-28 20:30:00Z]

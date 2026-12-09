@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
   # coding-loop/FR-1981 its repair names every red lane.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @req "x/FR-#{300 + 1}"
   @spec_text """

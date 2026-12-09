@@ -3,7 +3,7 @@
 defmodule Lagrange.Loop.SessionSpendTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @tag scenario: "coding-loop/FR-285/S1"
   test "a session over its total halts and parks blocked", %{dir: dir} do

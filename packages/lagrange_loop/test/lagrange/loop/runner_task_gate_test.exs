@@ -4,7 +4,7 @@
 defmodule Lagrange.Loop.RunnerTaskGateTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @told "The gate on the commit"

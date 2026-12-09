@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.RecordedTurnTest do
   # on any machine in seconds.
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.ReplayCli
+  alias Lagrange.Loop.Stand.ReplayCli
 
   @turns Path.expand("../../fixtures/loop/turns", __DIR__)
   @budget "[session_tokens: 220_000, soft_share: 0.8]"

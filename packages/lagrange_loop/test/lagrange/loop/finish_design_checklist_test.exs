@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.FinishDesignChecklistTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @req "x/FR-#{200 + 1}"

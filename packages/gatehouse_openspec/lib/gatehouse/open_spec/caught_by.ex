@@ -137,9 +137,11 @@ defmodule Gatehouse.OpenSpec.CaughtBy do
         []
 
       i ->
-        Path.wildcard(
-          Path.join([root | Enum.take(parts, i + 1)] ++ ["support", "**", "*.{ex,exs}"])
-        )
+        glob = Path.join(Enum.take(parts, i + 1) ++ ["support", "**", "*.{ex,exs}"])
+
+        root
+        |> Gatehouse.SourceRules.listed(glob, excluded: true)
+        |> Enum.map(&Path.join(root, &1))
     end
   end
 

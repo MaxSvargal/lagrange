@@ -11,7 +11,8 @@ defmodule Lagrange.Loop.HostParityTest do
 
   import LagrangeTestKit.Env, only: [with_env: 1]
 
-  alias Lagrange.Loop.{HostProfile, Parity, ReplayCli, ServiceManagerStub, Watch}
+  alias Lagrange.Loop.{HostProfile, Parity, ServiceManagerStub, Watch}
+  alias Lagrange.Loop.Stand.ReplayCli
 
   @skill ".claude/skills/openspec-apply-change/SKILL.md"
   @req "x/FR-#{200 + 2}"

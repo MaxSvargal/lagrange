@@ -3,7 +3,7 @@
 defmodule Lagrange.Loop.PlanApprovalTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @models "models: [coder: \"opus\", planner: \"opus\", reviewer: \"sonnet\", fallback: \"sonnet\"]"
   @openspec "[proposed_contract: \"proposed/contract.yaml\", validate: [\"true\"]]"

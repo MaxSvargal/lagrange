@@ -1,4 +1,4 @@
-defmodule Lagrange.Loop.Test.ScriptedAgent do
+defmodule Lagrange.Loop.Stand.ScriptedAgent do
   @moduledoc """
   A coder that plays a script instead of a model: each turn takes the next
   step, writes its files into the worktree, reports its calls' usage as
@@ -21,15 +21,22 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
   `stream-json` events the turn reports instead of its own, each call's
   context passed to `on_call`; or a function of the request that returns
   them when the turn runs, for events that hold a time relative to it).
+  `note: :malformed` closes with a note lacking its fields. A step with
+  `refused:` (the limit text), `exit:` (a status) or `silent:` (minutes)
+  fails the turn as the CLI adapter does: `{:error, {:limited, text}}`,
+  `{:error, {:agent_exit, status, tail}}` or `{:error, {:agent_silent,
+  minutes, tail}}`.
 
   `auth_status/1` answers the option `:auth` (default `:ok`), or, when it is
   a function, its answer for the option `:env`, the checked account's
   environment.
   """
+  @moduledoc tier: :internal
 
   @behaviour Lagrange.Loop.Agent
 
   @note %{"done" => "did the task", "fragile" => "nothing", "next" => "the next task"}
+  @malformed %{"summary" => "a closing note without its fields"}
 
   @doc "A script of `steps`; pass it as `agent_opts: [script: script]`."
   def start(steps) do
@@ -74,6 +81,31 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
 
     if fun = step[:run], do: fun.(request)
 
+    case failed(step) do
+      nil ->
+        play(request, script, step, session)
+
+      error ->
+        log(script, request, session, false, true)
+        error
+    end
+  end
+
+  defp failed(%{refused: text}), do: {:error, {:limited, text}}
+  defp failed(%{exit: status}), do: {:error, {:agent_exit, status, "[]"}}
+  defp failed(%{silent: minutes}), do: {:error, {:agent_silent, minutes, "[]"}}
+  defp failed(_step), do: nil
+
+  defp log(script, request, session, soft, halted) do
+    Elixir.Agent.update(script, fn state ->
+      %{
+        state
+        | log: [Map.merge(request, %{session: session, soft: soft, halted: halted}) | state.log]
+      }
+    end)
+  end
+
+  defp play(request, script, step, session) do
     step =
       case step[:replay] do
         replay when is_function(replay, 1) -> %{step | replay: replay.(request)}
@@ -185,6 +217,7 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
       cond do
         soft and Map.has_key?(step, :soft_note) -> step.soft_note
         Map.get(step, :note) == :none -> nil
+        Map.get(step, :note) == :malformed -> @malformed
         true -> Map.get(step, :note, @note)
       end
 
@@ -204,12 +237,7 @@ defmodule Lagrange.Loop.Test.ScriptedAgent do
         true -> Enum.reverse([result | events])
       end
 
-    Elixir.Agent.update(script, fn state ->
-      %{
-        state
-        | log: [Map.merge(request, %{session: session, soft: soft, halted: halted}) | state.log]
-      }
-    end)
+    log(script, request, session, soft, halted)
 
     {:ok,
      %{

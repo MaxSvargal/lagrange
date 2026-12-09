@@ -4,7 +4,7 @@
 defmodule Lagrange.Loop.GateOnceTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @config "[task_gate: :end, models: [coder: \"opus\", fallback: \"sonnet\"], repairs: 2]"
 
