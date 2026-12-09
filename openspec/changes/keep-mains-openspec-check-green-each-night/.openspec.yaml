@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: days_main_openspec_check_red lower
 level: process
 depends_on: []
