@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 level: platform
 depends_on: [run-a-staging-instance-of-a-product]
 blast_radius: coupled
