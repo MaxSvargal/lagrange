@@ -18,6 +18,9 @@ defmodule Mix.Tasks.Gatehouse.Run do
   `owner`, `agent` or `person`, who clears its red (`gates/FR-035`); a step the memory hold turns
   red prints a second line. A step that ended `environment` adds its `kind` (`disk`, `read-only`, `docker`, `deps` or `heavy_run`), and the run exits 75 (`testing/FR-1059`).
 
+  `--publish REMOTE` pushes a prepush's verdict on its tree, red or green, to REMOTE as
+  `refs/verdicts/prepush/<tree>` (`testing/FR-2078`, `Gatehouse.Verdict`).
+
   `--tree SHA` judges the staged tree SHA for the `pre-commit` hook (`testing/FR-1344`,
   `Gatehouse.CommitGate`): a verdict that stands on it decides, else the steps run in the checkout
   when its working tree is SHA and in a shadow worktree at SHA otherwise, and the verdict is
@@ -38,7 +41,8 @@ defmodule Mix.Tasks.Gatehouse.Run do
     since: :string,
     json: :boolean,
     tree: :string,
-    stop_at_first_red: :boolean
+    stop_at_first_red: :boolean,
+    publish: :string
   ]
   @at ~r/^\s*(?:\[[^\]]+\]\s+)?(?<file>[^\s:]+):(?<line>\d+)(?::\d+)?:?\s*(?<message>.*)$/
   @listed ~r/^\s*(?:\*\s+(?<file>\S+)|(?<path>\/\S+))\s*$/
@@ -53,7 +57,10 @@ defmodule Mix.Tasks.Gatehouse.Run do
       {opts, [gate], []} ->
         if opts[:stop_at_first_red], do: Gatehouse.Reds.stop_at_first_red()
         printing = if opts[:json], do: [on_result: &print/1], else: []
-        gate_opts = Keyword.take(opts, [:all, :base, :since, :json]) ++ printing
+        gate_opts = Keyword.take(opts, [:all, :base, :since, :json, :publish]) ++ printing
+
+        if opts[:publish] && gate != "prepush",
+          do: Mix.raise("--publish pushes a prepush verdict and takes the prepush gate only")
 
         case {gate, opts[:tree]} do
           {_gate, nil} ->
@@ -68,7 +75,7 @@ defmodule Mix.Tasks.Gatehouse.Run do
 
       _other ->
         Mix.raise(
-          "usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json] [--tree SHA] [--stop-at-first-red]"
+          "usage: mix gatehouse.run GATE [--all] [--base REF] [--since REF] [--json] [--tree SHA] [--stop-at-first-red] [--publish REMOTE]"
         )
     end
   end
