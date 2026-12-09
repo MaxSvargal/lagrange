@@ -11,5 +11,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
+- [ ] 2.1 {no-behavior: gate runs; no logic} {tier: gate} {tokens: 2000} Run the gates.
   Verify: `mix format --check-formatted`, `openspec validate check-design-decisions-and-nil-tenants-in-review --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.

@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2179/S1
+    test: test/lagrange/loop/coder_rules_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2179/S2
+    test: test/lagrange/loop/coder_rules_test.exs
+    app: lagrange_loop

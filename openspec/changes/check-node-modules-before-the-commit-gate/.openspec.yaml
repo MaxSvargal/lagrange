@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: commit_gate_reds_from_missing_node_modules lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

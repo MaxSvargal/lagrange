@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1839/S1
+    test: test/gatehouse/commit_gate_packages_test.exs
+    app: gatehouse
+  - id: testing/FR-1839/S2
+    test: test/gatehouse/commit_gate_packages_test.exs
+    app: gatehouse
