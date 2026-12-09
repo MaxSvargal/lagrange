@@ -7,6 +7,7 @@ fun Lagrange.Loop.Config.load/1
 fun Lagrange.Loop.Config.model/3
 fun Lagrange.Loop.Config.named_model?/2
 fun Lagrange.Loop.Config.silent_stop_after/1
+fun Lagrange.Loop.Config.tier/3
 module Lagrange.Loop
 module Lagrange.Loop.Agent
 module Lagrange.Loop.Config

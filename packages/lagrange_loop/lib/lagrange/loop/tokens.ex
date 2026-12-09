@@ -289,14 +289,24 @@ defmodule Lagrange.Loop.Tokens do
 
   @doc """
   The limit hits of `holds`: each hold placed for a refusal (`quota` or
-  `rate_limit`, `coding-loop/FR-013`) with its window, its time and its reset.
+  `rate_limit`, `coding-loop/FR-013`) with its window, its time and its reset. A hold on
+  `<account>@<family>` is a hit of that account's `seven_day_<family>` window
+  (`coding-loop/FR-2168`).
   """
   @spec hits([map()]) :: [map()]
   def hits(holds) do
-    for h <- holds, [_, kind] <- [Regex.run(~r/^(quota|rate_limit) refused/, h.reason || "")] do
-      window = if kind == "quota", do: "seven_day", else: "five_hour"
+    for h <- holds,
+        [_, kind] <- [Regex.run(~r/^(quota|rate_limit) refused/, h.reason || "")],
+        [account | family] = String.split(h.account, "@", parts: 2) do
+      window =
+        cond do
+          kind != "quota" -> "five_hour"
+          family != [] -> "seven_day_" <> hd(family)
+          true -> "seven_day"
+        end
+
       ends = if h[:lifted], do: Enum.min([h.until, h.lifted], DateTime), else: h.until
-      %{account: h.account, window: window, at: h.at, until: h.until, ends: ends}
+      %{account: account, window: window, at: h.at, until: h.until, ends: ends}
     end
   end
 
@@ -307,7 +317,17 @@ defmodule Lagrange.Loop.Tokens do
     accounts =
       (Enum.map(turns, & &1.account) ++ Enum.map(inside, & &1.account)) |> Enum.reject(&is_nil/1)
 
-    for account <- accounts |> Enum.uniq() |> Enum.sort(), window <- ["five_hour", "seven_day"] do
+    for account <- accounts |> Enum.uniq() |> Enum.sort(),
+        window <-
+          [
+            "five_hour",
+            "seven_day"
+            | hits
+              |> Enum.filter(&(&1.account == account))
+              |> Enum.map(& &1.window)
+              |> Enum.uniq()
+          ]
+          |> Enum.uniq() do
       mine = Enum.filter(hits, &(&1.account == account and &1.window == window))
       in_span = Enum.filter(mine, &inside?(&1.at, from, to))
       replays = Enum.map(in_span, &replay(data, &1))
@@ -357,8 +377,13 @@ defmodule Lagrange.Loop.Tokens do
 
   # The absolute minutes between each hourly forecast of the hit's window
   # before the hit and the hit.
+  defp window_s(window), do: @windows[base_window(window)]
+
+  defp base_window("seven_day_" <> _family), do: "seven_day"
+  defp base_window(window), do: window
+
   defp replay(data, hit) do
-    first = hit.at |> DateTime.add(-@windows[hit.window]) |> ceil_hour()
+    first = hit.at |> DateTime.add(-window_s(hit.window)) |> ceil_hour()
 
     first
     |> Stream.iterate(&DateTime.add(&1, @hour))
@@ -383,7 +408,7 @@ defmodule Lagrange.Loop.Tokens do
   """
   @spec forecast(data(), String.t(), String.t(), DateTime.t()) :: map()
   def forecast(data, account, window, t) do
-    len = @windows[window]
+    len = window_s(window)
     turns = Enum.filter(data.turns, &(&1.account == account and not after?(&1.at, t)))
 
     hits =
@@ -394,7 +419,7 @@ defmodule Lagrange.Loop.Tokens do
     reset = reset(turns, hits, window, t)
     start = DateTime.add(reset || t, -len)
     used = tokens(turns, start, t)
-    span = @rate_span[window]
+    span = @rate_span[base_window(window)]
     rate = round(tokens(turns, DateTime.add(t, 1 - span), t) * @hour / span)
     capacity = capacity(turns, hits, window, t)
 
@@ -435,7 +460,7 @@ defmodule Lagrange.Loop.Tokens do
   # Median over the lookback of the hits' window tokens and the readings'
   # tokens scaled by their utilization.
   defp capacity(turns, hits, window, t) do
-    len = @windows[window]
+    len = window_s(window)
     since = DateTime.add(t, -@lookback)
 
     from_hits =

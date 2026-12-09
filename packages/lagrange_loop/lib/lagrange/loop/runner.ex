@@ -839,9 +839,11 @@ defmodule Lagrange.Loop.Runner do
 
     case Enum.find(st.depends[task.change] || [], &MapSet.member?(st.held, &1)) do
       nil ->
-        if needs_wait?(task, waits[task.change]),
-          do: waits_held(st, task, rest, done),
-          else: run_one(st, task, rest, done)
+        cond do
+          needs_wait?(task, waits[task.change]) -> waits_held(st, task, rest, done)
+          held = family_held(st, task) -> family_skip(st, task, rest, done, held)
+          true -> run_one(st, task, rest, done)
+        end
 
       parked ->
         unless MapSet.member?(st.held, task.change),
@@ -854,6 +856,39 @@ defmodule Lagrange.Loop.Runner do
         st = %{st | held: MapSet.put(st.held, task.change)}
         run_tasks(st, rest, [{task.change, :waiting} | done])
     end
+  end
+
+  # `coding-loop/FR-2168`: a task whose model family every account holds is
+  # skipped with the later tasks of its change; the other changes go on.
+  defp family_held(st, task) do
+    model =
+      case coder_entry(st, task) do
+        entry when is_list(entry) or is_map(entry) -> entry[:model]
+        _ -> nil
+      end
+
+    holds =
+      if is_binary(model),
+        do:
+          for(
+            a <- Accounts.pool(st.profile, st.config),
+            do: {a.dir, LimitHold.family_hold(a.dir, model)}
+          ),
+        else: []
+
+    if holds != [] and Enum.all?(holds, &elem(&1, 1)), do: hd(holds)
+  end
+
+  defp family_skip(st, task, rest, done, held) do
+    {st, rest, done} = skip_change(st, task.change, [task], rest, done, held)
+    run_tasks(st, rest, done)
+  end
+
+  defp skip_change(st, change, first, rest, done, {dir, {family, until}}) do
+    reason = "held by limit:#{dir}@#{family} until #{DateTime.to_iso8601(until)}"
+    {mine, rest} = Enum.split_with(rest, &(&1.change == change))
+    {st, skipped} = skip(st, Enum.map(first ++ mine, &{&1, reason}))
+    {st, rest, skipped ++ done}
   end
 
   # `coding-loop/FR-779`: a later task of a change whose task holds on a wait
@@ -898,6 +933,13 @@ defmodule Lagrange.Loop.Runner do
       if outcome in [:waiting, :stalled],
         do: %{st | held: MapSet.put(st.held, task.change)},
         else: st
+
+    {st, rest, done} =
+      with :waiting <- outcome, {_, _} = held <- family_held(st, task) do
+        skip_change(st, task.change, [], rest, done, held)
+      else
+        _ -> {st, rest, done}
+      end
 
     if outcome in [:refused, :failed, :stopped],
       do: {st, Enum.reverse(done)},
@@ -3821,10 +3863,19 @@ defmodule Lagrange.Loop.Runner do
         load_wait: st.config[:load_wait],
         session_resumes: st.config[:session_resumes],
         root: st.root,
-        notify: limit_notify(st, st.change)
+        notify: limit_notify(st, st.change),
+        models: entry_models(st.config)
       ] ++ st.waits
     )
   end
+
+  defp entry_models(config), do: [config[:models], config[:tiers]] |> models_in() |> Enum.uniq()
+
+  defp models_in({:model, model}) when is_binary(model), do: [model]
+  defp models_in({_key, value}), do: models_in(value)
+  defp models_in(list) when is_list(list), do: Enum.flat_map(list, &models_in/1)
+  defp models_in(%{} = map), do: map |> Map.to_list() |> models_in()
+  defp models_in(_value), do: []
 
   defp limit_notify(st, change) do
     fn
@@ -3851,7 +3902,18 @@ defmodule Lagrange.Loop.Runner do
       {:held, account, kind, until, _text} ->
         at = DateTime.to_iso8601(until)
         reason = "#{kind} refused on #{account}; coder turns resume at #{at}"
-        record(st, nil, change, "limit_hold", %{"kind" => Atom.to_string(kind), "until" => at})
+        family = account |> String.split("@", parts: 2) |> Enum.at(1)
+
+        record(
+          st,
+          nil,
+          change,
+          "limit_hold",
+          Map.merge(
+            %{"kind" => Atom.to_string(kind), "until" => at},
+            if(family, do: %{"family" => family}, else: %{})
+          )
+        )
 
         Inbox.open(st.root, %{
           kind: "notice",

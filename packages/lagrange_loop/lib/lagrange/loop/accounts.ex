@@ -147,16 +147,22 @@ defmodule Lagrange.Loop.Accounts do
   `:seats`, the host's seat store (`Lagrange.Loop.AgentSeat`), seats each
   turn as a loop turn and answers `{:error, {:limited, text}}` at once while a
   refusal stopped new seats (`coding-loop/FR-1954`).
+  `:models`, the model names of the run's entries, lets a weekly refusal of
+  one family they run hold that family alone, and a turn waits only on the
+  holds of its own model's family (`coding-loop/FR-2168`).
   `:clock` and `:sleep` are the seams a test moves time through.
   """
   @spec turn(map(), (map() -> term()), keyword()) :: term()
   def turn(request, run, opts) do
     forget_unnamed(opts[:pool])
+    model = turn_model(Map.get(request, :model))
+    opts = Keyword.put(opts, :turn_model, model)
 
     LimitHold.guard(
       fn refused -> attempt(request, run, Keyword.put(opts, :refused, refused)) end,
       opts[:limit_wait],
-      opts[:notify]
+      opts[:notify],
+      [model | Keyword.get(opts, :models, [])]
     )
   end
 
@@ -197,6 +203,10 @@ defmodule Lagrange.Loop.Accounts do
 
   defp with_model(request, model, _briefed),
     do: %{request | model: put_model(request.model, model)}
+
+  defp turn_model(entry) when is_list(entry) or is_map(entry), do: entry[:model]
+  defp turn_model(model) when is_binary(model), do: model
+  defp turn_model(_entry), do: nil
 
   defp put_model(entry, model) when is_list(entry), do: Keyword.put(entry, :model, model)
   defp put_model(entry, model), do: Map.put(entry, :model, model)
@@ -377,7 +387,7 @@ defmodule Lagrange.Loop.Accounts do
       "every agent CLI account the turn may use is held for a usage limit until #{DateTime.to_iso8601(at)}"
 
   defp take(candidates, opts, since) do
-    holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir)})
+    holds = Enum.map(candidates, &{&1, LimitHold.until(&1.dir, opts[:turn_model])})
 
     case for({a, nil} <- holds, do: a) do
       [] ->

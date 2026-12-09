@@ -214,6 +214,8 @@ defmodule Lagrange.Loop.LaunchWindow do
     :ok
   end
 
+  defp fresh_row(%{"five_hour" => row}, now), do: fresh_row(row, now)
+
   defp fresh_row(%{"window" => "five_hour", "used" => u, "resets_at" => at}, now)
        when is_number(u) and is_integer(at) do
     reset = DateTime.from_unix!(at)

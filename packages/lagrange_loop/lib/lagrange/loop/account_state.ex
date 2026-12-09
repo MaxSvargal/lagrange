@@ -120,7 +120,8 @@ defmodule Lagrange.Loop.AccountState do
   @spec forget_unnamed([String.t()]) :: [String.t()]
   def forget_unnamed(dirs) do
     holds =
-      for %{target: @hold <> dir} = hold <- Ash.read!(Ash.Query.for_read(Hold, :active)),
+      for %{target: @hold <> target} = hold <- Ash.read!(Ash.Query.for_read(Hold, :active)),
+          dir = target |> String.split("@", parts: 2) |> hd(),
           dir not in dirs do
         Ash.update!(hold, %{lifted_by: "loop"}, action: :lift)
         Logger.warning("lifted the hold #{inspect(hold.reason)} on #{dir}: no account names it")
@@ -152,7 +153,7 @@ defmodule Lagrange.Loop.AccountState do
     |> Ash.Query.for_read(:active)
     |> Ash.read!()
     |> Enum.flat_map(fn
-      %{target: @hold <> dir} -> [dir]
+      %{target: @hold <> dir} -> if String.contains?(dir, "@"), do: [], else: [dir]
       _ -> []
     end)
     |> Enum.uniq()

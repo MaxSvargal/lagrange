@@ -231,10 +231,12 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   @doc """
   The usage or rate limit that refused the turn `events` end, or `nil`:
-  `%{kind:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
+  `%{kind:, family:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
   limit and `:rate_limit` for any other, `resets_at` in epoch seconds or
   `nil`, `source` `:event` for a rejected `rate_limit_event` and `:text` for
-  a result message alone, and the refusal's words.
+  a result message alone, and the refusal's words. `family` is the model family a
+  weekly refusal of one family names (`seven_day_opus` gives `"opus"`), else
+  `nil` (`coding-loop/FR-2168`).
   """
   @spec limit([map()]) :: map() | nil
   def limit(events) do
@@ -254,6 +256,7 @@ defmodule Lagrange.Loop.Agent.Stream do
       {%{} = info, _} ->
         %{
           kind: kind(info["rateLimitType"]),
+          family: family(info["rateLimitType"]),
           resets_at: info["resetsAt"],
           source: :event,
           text: text || "rate limit rejected (#{info["rateLimitType"]})"
@@ -261,12 +264,21 @@ defmodule Lagrange.Loop.Agent.Stream do
 
       {nil, %{"is_error" => true}} when is_binary(text) ->
         if Regex.match?(limit_words(), text),
-          do: %{kind: kind(text), resets_at: reset_in(text), source: :text, text: text}
+          do: %{
+            kind: kind(text),
+            family: nil,
+            resets_at: reset_in(text),
+            source: :text,
+            text: text
+          }
 
       _ ->
         nil
     end
   end
+
+  defp family("seven_day_" <> family) when family != "", do: family
+  defp family(_type), do: nil
 
   @doc "The words of the agent CLI's usage limit line, also read from a plain-text log."
   @spec limit_words() :: Regex.t()

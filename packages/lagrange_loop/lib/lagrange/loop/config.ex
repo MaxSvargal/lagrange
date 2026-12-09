@@ -782,7 +782,17 @@ defmodule Lagrange.Loop.Config do
   end
 
   defp config_dir!(nil), do: nil
-  defp config_dir!(dir) when is_binary(dir) and dir != "", do: Path.expand(dir)
+
+  defp config_dir!(dir) when is_binary(dir) and dir != "" do
+    if String.contains?(dir, "@"),
+      do:
+        raise(
+          ArgumentError,
+          "loop: [config_dir:] may not contain @, which separates an account from a model family in a limit hold (coding-loop/FR-2168): #{dir}"
+        )
+
+    Path.expand(dir)
+  end
 
   defp config_dir!(other),
     do:

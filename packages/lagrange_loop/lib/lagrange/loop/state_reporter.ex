@@ -457,7 +457,9 @@ defmodule Lagrange.Loop.StateReporter do
   end
 
   defp limits do
-    for {account, use} <- LimitHold.uses(), is_number(use["used"]) do
+    for {account, windows} <- LimitHold.uses(),
+        use = windows |> Map.values() |> Enum.max_by(&(&1["at"] || ""), fn -> %{} end),
+        is_number(use["used"]) do
       {"account.limit/#{key(account)}",
        %{"status" => "known", "used" => use["used"], "window" => key(use["window"])}}
     end

@@ -146,6 +146,17 @@ defmodule Lagrange.Loop.TokensTest do
       assert {weekly["hits"], weekly["held_minutes"]} == {0, 0}
     end
 
+    @tag scenario: "coding-loop/FR-2168/S4"
+    test "a family hold counts under its family window, not the account-wide one or a new account" do
+      r = report(data([], [hold("A@opus", at(10), at(12), "quota")]))
+
+      assert Enum.all?(r["windows"], &(&1["account"] == "A"))
+      by = Map.new(r["windows"], &{&1["window"], {&1["hits"], &1["held_minutes"]}})
+      assert by["seven_day_opus"] == {1, 120}
+      assert by["seven_day"] == {0, 0}
+      assert Enum.any?(Tokens.lines(r), &(&1 =~ "window A seven_day_opus  hits 1  held 120 min"))
+    end
+
     @tag scenario: "coding-loop/FR-2108/S2"
     test "the capacity is learned from a hit and the run-out read with no plan" do
       reading = %{
