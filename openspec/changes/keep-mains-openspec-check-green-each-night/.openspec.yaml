@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: days_main_openspec_check_red lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
