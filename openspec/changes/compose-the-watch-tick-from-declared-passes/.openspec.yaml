@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-09
+status: draft
+metric: watch_lines lower
+level: structure
+skip_specs: true
+depends_on: [split-the-watch-by-responsibility]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
