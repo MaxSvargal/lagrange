@@ -26,6 +26,7 @@ defmodule Gatehouse.Tests.Lanes do
   alias Gatehouse.Tests.StartOverhead
   alias Gatehouse.Tests.Store
   alias Gatehouse.Tests.SuiteChecks
+  alias Gatehouse.Tests.UnrelatedReds
   alias Gatehouse.Tests.Watch
 
   @type lane ::
@@ -939,6 +940,8 @@ defmodule Gatehouse.Tests.Lanes do
         do: FlakeLedger.record_unattributed(root, name, text, Path.expand(app_dir, root))
 
     {statuses, failed_files, base_note} = base_findings(root, lanes, statuses, dir, opts)
+    {statuses, unrelated_note} = unrelated_reds(root, statuses, failed_files, runs, opts)
+    base_note = notes(base_note, unrelated_note)
     Enum.each(runs, fn {name, log, _task} -> report_side_by_side(name, log, statuses[name]) end)
     check_predictions(root)
     StartOverhead.finish(Store.default(root), lane_starts([]))
@@ -973,6 +976,7 @@ defmodule Gatehouse.Tests.Lanes do
           statuses[name] not in [0, :not_started],
           not match?({:passes_alone, _}, statuses[name]),
           not match?({:base, _}, statuses[name]),
+          not match?({:quarantined, _}, statuses[name]),
           not match?({:env, _, _}, statuses[name]),
           do: name
 
@@ -1173,6 +1177,52 @@ defmodule Gatehouse.Tests.Lanes do
          files, note}
     end
   end
+
+  # testing/FR-2080: a lane whose every red file is quarantined passes with a note.
+  defp unrelated_reds(root, statuses, files, runs, opts) do
+    red = for {name, log, _task} <- runs, red_lane?(statuses[name]), do: {name, log}
+
+    reds =
+      for {name, log} <- red,
+          file <- Map.get(files, name, []),
+          into: %{},
+          do: {file, first_error(lane_log(log)) || ""}
+
+    tree = if reds != %{}, do: Gatehouse.Gates.tree_hash(root)
+
+    if tree do
+      base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
+      reached = UnrelatedReds.reached(root, Map.keys(reds), base)
+      held = MapSet.new(UnrelatedReds.judge(Store.default(root), tree, reds, reached).quarantined)
+
+      quarantined =
+        for {name, _log} <- red,
+            [_ | _] = fs <- [Map.get(files, name, [])],
+            Enum.all?(fs, &MapSet.member?(held, &1)),
+            do: name
+
+      note =
+        if MapSet.size(held) > 0,
+          do:
+            "quarantined, red on unrelated trees: " <>
+              Enum.map_join(held, ", ", &"#{&1} (#{UnrelatedReds.item(&1)})")
+
+      {Enum.reduce(quarantined, statuses, &Map.update!(&2, &1, fn s -> {:quarantined, s} end)),
+       note}
+    else
+      {statuses, nil}
+    end
+  end
+
+  defp red_lane?(status),
+    do:
+      status not in [0, :not_started, nil] and
+        not match?({tag, _} when tag in [:passes_alone, :base], status) and
+        not match?({:env, _, _}, status)
+
+  defp notes(nil, note), do: note
+  defp notes(note, nil), do: note
+  defp notes(one, two), do: one <> "\n" <> two
 
   defp failed_files(app_dir, status, log) do
     tests =
@@ -3458,6 +3508,12 @@ defmodule Gatehouse.Tests.Lanes do
 
   defp report_side_by_side(lane, log, {:passes_alone, _tests}) do
     Mix.shell().error("  #{lane}: warned, its failed tests pass alone, full log at #{log}")
+  end
+
+  defp report_side_by_side(lane, log, {:quarantined, _status}) do
+    Mix.shell().error(
+      "  #{lane}: quarantined, each red file failed on an unrelated tree before, full log at #{log}"
+    )
   end
 
   defp report_side_by_side(lane, log, {:base, _status}) do

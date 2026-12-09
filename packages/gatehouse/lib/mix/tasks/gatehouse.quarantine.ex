@@ -3,7 +3,8 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
   @shortdoc "Runs quarantined tests and checks their tags"
   @moduledoc """
   Runs each suite's quarantined tests and prints their outcomes; it never
-  fails.
+  fails. It first lists the files quarantined for reds on unrelated trees
+  (`testing/FR-2080`).
 
       mix gatehouse.quarantine           # the report-only lane
       mix gatehouse.quarantine --check   # tags are owned and dated; the cap is reported
@@ -32,6 +33,10 @@ defmodule Mix.Tasks.Gatehouse.Quarantine do
   def run([]) do
     Mix.Task.run("compile")
     root = Gatehouse.Config.root()
+
+    for line <- Gatehouse.Tests.UnrelatedReds.lines(Gatehouse.Tests.Store.default(root)),
+        do: Mix.shell().info("  " <> line)
+
     suites = Enum.map(Quarantine.suites(root), &Path.join(root, &1))
     Quarantine.report(suites, [root: root] ++ suite_opts(root))
   end
