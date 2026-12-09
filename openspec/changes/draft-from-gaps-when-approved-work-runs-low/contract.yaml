@@ -1,0 +1,20 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2131/S1
+    test: test/lagrange/loop/gap_drafts_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-2131/S2
+    test: test/lagrange/loop/gap_drafts_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-2131/S3
+    test: test/lagrange/loop/gap_drafts_test.exs
+    app: lagrange_loop

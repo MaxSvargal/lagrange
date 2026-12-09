@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1491/S1
+    test: test/gatehouse/tests/item_merge_memory_test.exs
+    app: gatehouse

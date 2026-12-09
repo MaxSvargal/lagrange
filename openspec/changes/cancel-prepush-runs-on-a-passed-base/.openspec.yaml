@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-15
-status: draft
+status: approved
 level: process
 depends_on: [queue-heavy-runs-and-wait-on-them-by-id]
 blast_radius: contained

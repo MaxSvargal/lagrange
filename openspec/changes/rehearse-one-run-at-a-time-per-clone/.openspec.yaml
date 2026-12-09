@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-11-29
-status: draft
+status: approved
 level: process
 depends_on: [rehearse-a-change-on-the-loop-host]
 blast_radius: contained

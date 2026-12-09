@@ -1,6 +1,7 @@
 ## 1. Client
 
 - [ ] 1.1 In `Gatehouse.HeavyRun.Remote.run/2`, build the gate's arguments from the ticket: `--keep-going` when `GATEHOUSE_KEEP_GOING=1`, the step's `--files` after `step:*`; oracle: `testing/FR-1835/S1` and S2 in `packages/gatehouse/test/gatehouse/heavy_run_remote_test.exs` against a stub `ssh`
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_run_remote_test.exs` green, placing `testing/FR-1835/S1` and `testing/FR-1835/S2`.
 
 ## 2. Host
 

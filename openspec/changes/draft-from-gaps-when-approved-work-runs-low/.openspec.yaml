@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 level: process
 depends_on: [keep-each-seat-full-of-coding-sessions, check-a-change-ready-before-it-is-approved]
 blast_radius: contained

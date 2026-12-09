@@ -20,7 +20,10 @@
 ## 2. Open
 
 - [ ] 2.1 Write `coding-loop/FR-2013/S2` over a pool whose slot 2 directory was removed; make `Slot.take/2` and `Slot.switch/4` pass it.
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/slot_rebuild_test.exs` green, placing `coding-loop/FR-2013/S2`.
 - [ ] 2.2 Retry a failed change once on a base commit that changed a file or step its failure names (`coding-loop/FR-2014`), with its scenario first.
 - [ ] 2.3 Take no exclusive lock for append-only paths and narrow a package path lock to the files the open tasks name (`coding-loop/FR-2015/S1`, `S2`), scenarios first; `Lagrange.Loop.Locks`.
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/locks_test.exs` green, placing `coding-loop/FR-2015/S1` and `coding-loop/FR-2015/S2`.
 - [ ] 2.4 Lapse the watch's claim kept at a stop after `claim_lapse_hours` (`coding-loop/FR-2016/S1`), scenario first; `Watch.claimed/3`.
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_claim_lapse_test.exs` green, placing `coding-loop/FR-2016/S1`.
 - [ ] 2.5 After the deploy, read the proposal's Metric on 130 for 7 days and add a `MEASURED` row to `docs/agents/measurements.md`. {no-behavior: a measurement}

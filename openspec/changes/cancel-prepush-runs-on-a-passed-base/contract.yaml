@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-402/S1
+    test: test/prepush_stale_base_test.exs
+    app: lagrange_host
+  - id: deployment/FR-402/S2
+    test: test/prepush_stale_base_test.exs
+    app: lagrange_host
+  - id: deployment/FR-402/S3
+    test: test/prepush_stale_base_test.exs
+    app: lagrange_host
+  - id: deployment/FR-403/S1
+    test: test/prepush_cancel_queued_test.exs
+    app: lagrange_host
+  - id: deployment/FR-403/S2
+    test: test/prepush_cancel_queued_test.exs
+    app: lagrange_host
