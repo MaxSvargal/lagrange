@@ -127,4 +127,23 @@ defmodule LagrangeHost.ReleaseEnvTest do
     assert values(lines, "PRODUCT_ONLY") == ["1"]
     assert length(values(lines, "DATABASE_URL")) == 1
   end
+
+  @tag scenario: "deployment/FR-2234/S2"
+  test "an instance's kernel lines name its own slots' ports", %{tmp_dir: dir} do
+    slots = %{"a" => %{"port_base" => 4600}, "b" => %{"port_base" => 4700}}
+
+    lines =
+      render(
+        dir,
+        Map.merge(@vars, %{
+          "lagrange_release_env_template" => "",
+          "lagrange_prewarm_dir" => "/opt/shop/prewarm",
+          "lagrange_slot_table" => slots
+        })
+      )
+
+    assert values(lines, "LAGRANGE_PLATFORM_UPSTREAM") == [~s|"127.0.0.1:4600 127.0.0.1:4700"|]
+    assert values(lines, "PORT") == ["4600"]
+    assert values(lines, "ADMIN_PORT") == ["4605"]
+  end
 end

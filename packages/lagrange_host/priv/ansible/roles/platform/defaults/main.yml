@@ -1,5 +1,5 @@
 lagrange_products_removed: []
-lagrange_epmd_port: "{{ (lagrange_ledger_row if lagrange_host is defined else lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
+lagrange_epmd_port: "{{ (lagrange_ledger_row if lagrange_host is defined else lagrange_instance_row if lagrange_instance_release else lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).epmd_port | default(4369) }}"
 lagrange_epmd_loopback: "(127\\.0\\.0\\.1|\\[::1\\]):{{ lagrange_epmd_port }}"
 lagrange_epmd_names_bin: "/usr/local/bin/{{ lagrange_product }}-epmd-names"
 lagrange_status_reader: "/usr/local/bin/{{ (lagrange_product ~ '-status') if (lagrange_host_tenant | bool or lagrange_instance_release) else 'lagrange-status' }}"
@@ -37,7 +37,7 @@ lagrange_release_module: Lagrange.Platform.Release
 lagrange_release_bin: "{{ lagrange_release_root }}/bin/{{ lagrange_release_name }}"
 lagrange_release_tmp: "/var/lib/{{ lagrange_product }}/release-tmp"
 lagrange_slot_bin: "/opt/{{ lagrange_product }}/deployed/slot-%i/bin/{{ lagrange_release_name }}"
-lagrange_slot_table: "{{ lagrange_ledger_row.slots if lagrange_host is defined else (lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).slots | default(lagrange_default_slot_table) }}"
+lagrange_slot_table: "{{ lagrange_ledger_row.slots if lagrange_host is defined else (lagrange_instance_row if lagrange_instance_release else lagrange_product_item | default(lagrange_host_products | selectattr('name', 'equalto', lagrange_product) | first | default({}))).slots | default(lagrange_default_slot_table) }}"
 lagrange_slots: "{{ lagrange_slot_table | list }}"
 lagrange_slot_stop_timeout: 720
 lagrange_generated_env_secrets: []
