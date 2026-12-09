@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.Stand.Catalog do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.Stand.{Failure, Fixture, World}
+  alias Lagrange.Loop.Stand.{Failure, Fixture, Live, World}
 
   @limit "You've hit your limit · resets 3pm (UTC)"
   @partial %{
@@ -84,44 +84,78 @@ defmodule Lagrange.Loop.Stand.Catalog do
   """
   def run(scenario, dir, opts \\ []) do
     changes = %{"c" => Fixture.planned("status: approved\n", %{spec: nil})}
+    {live, opts} = Keyword.pop(opts, :live)
+    live = live && Keyword.put(live, :spend, Live.spend())
 
     world =
-      [script: %{"c" => scenario.script}, once: true, stall_ticks: 3]
+      [script: %{"c" => scenario.script}, once: true, stall_ticks: 3, live: live]
       |> Keyword.merge(scenario.world)
       |> Keyword.merge(opts)
 
     w = World.new(dir, changes, world)
 
-    try do
-      World.steps(w, scenario.ticks)
-    rescue
-      e in Failure ->
-        World.stop(w)
-        report(scenario, nil, e.message)
-    else
-      w ->
-        ending = ending(w)
+    {result, w} =
+      try do
+        World.steps(w, scenario.ticks)
+      rescue
+        e in Failure -> {report(scenario, w, nil, e.message), w}
+      else
+        w ->
+          ending = ending(w)
 
-        failure =
-          if not ended?(ending, scenario.expect),
-            do: "ended #{show(ending)}, expected #{show(scenario.expect)}"
+          failure =
+            if not ended?(ending, scenario.expect),
+              do: "ended #{show(ending)}, expected #{show(scenario.expect)}"
 
-        result = report(scenario, w, failure)
-        World.stop(w)
-        result
-    end
+          {report(scenario, w, ending, failure), w}
+      end
+
+    World.stop(w)
+    result |> halted(live) |> recorded(w)
   end
 
-  defp report(scenario, w, failure) do
+  defp report(scenario, w, ending, failure) do
     %{
       name: scenario.name,
       result: if(failure, do: :fail, else: :pass),
-      ticks: if(w, do: w.tick, else: nil),
-      spent: if(w, do: World.spent(w), else: 0),
-      ending: if(w, do: ending(w)),
+      ticks: if(ending, do: w.tick),
+      spent: if(ending, do: World.spent(w), else: 0),
+      ending: ending,
       failure: failure,
-      open: scenario.open
+      open: scenario.open,
+      usd: nil
     }
+  end
+
+  # A live run reports its dollars, and `budget` or `unpriced` when its spend halted it.
+  defp halted(result, nil), do: result
+
+  defp halted(result, live) do
+    case Live.spent(live[:spend]) do
+      {usd, nil} ->
+        %{result | usd: usd}
+
+      {usd, why} ->
+        %{result | usd: usd, result: why, failure: "#{why}: spent #{usd} of #{live[:budget]} USD"}
+    end
+  end
+
+  # Each loop of the run gets a `stand` event, the source of its score (`coding-loop/FR-2191`).
+  defp recorded(result, w) do
+    for loop <- World.loops(w.root) do
+      Ash.create!(
+        Lagrange.Loop.Store.Event,
+        %{
+          loop_id: loop.id,
+          repo_root: w.root,
+          kind: "stand",
+          data: %{"scenario" => result.name, "failure" => result.failure}
+        },
+        action: :record
+      )
+    end
+
+    result
   end
 
   @doc "The newest loop's outcome and, unless it converged, the reason its run waits or ended."

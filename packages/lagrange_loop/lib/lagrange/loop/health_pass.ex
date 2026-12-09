@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.HealthPass do
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
   `main` (`coding-loop/FR-1968`) and the agent session share of each
-  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
+  workload (`coding-loop/FR-1955`), a direction open past a vitals window with no answer (`coding-loop/FR-2053`) and a reverted tuning (`coding-loop/FR-2192`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.HealthPass do
     Units
   }
 
+  alias Lagrange.Loop.Stand.Tuning
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
@@ -232,7 +233,13 @@ defmodule Lagrange.Loop.HealthPass do
       MainRed.findings(opts[:main]) ++
       LandedDraft.findings(opts[:main]) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++
-      heartbeat(opts[:heartbeat], now)
+      heartbeat(opts[:heartbeat], now) ++
+      tunings()
+  end
+
+  defp tunings do
+    Tuning.check()
+    Tuning.findings()
   end
 
   # `coding-loop/FR-1958`: the lift checks a machine hold names.

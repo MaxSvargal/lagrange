@@ -75,6 +75,7 @@ defmodule Lagrange.Loop.Stand.World do
           do: ScriptedAgent.start(Enum.map(r, &verdict/1) ++ List.duplicate(verdict("pass"), 9))
         ),
       stall_ticks: opts[:stall_ticks],
+      live: opts[:live],
       activity: %{},
       began: DateTime.utc_now(),
       bounds: %{
@@ -492,9 +493,11 @@ defmodule Lagrange.Loop.Stand.World do
     reviewer =
       w.review || ScriptedAgent.start(Enum.map(loop.changes, fn _ -> verdict("pass") end))
 
+    {agent, agent_opts} = coder(w.live, script: ScriptedAgent.start(steps), log: log)
+
     [
-      agent: WorldCoder,
-      agent_opts: [script: ScriptedAgent.start(steps), log: log],
+      agent: agent,
+      agent_opts: agent_opts,
       review: [agent_opts: [script: reviewer, log: log]],
       check: gate(test, run, w.gate),
       prepare: false,
@@ -504,6 +507,18 @@ defmodule Lagrange.Loop.Stand.World do
       worktrees: worktrees(w),
       plan_validate: fn _dir, _change -> [] end
     ]
+  end
+
+  # The scripted coder, or, for a live run (`coding-loop/FR-2190`), its
+  # `adapter:` (the scripted coder when it names none) behind the priced
+  # `Lagrange.Loop.Stand.Live`.
+  defp coder(nil, scripted), do: {WorldCoder, scripted}
+
+  defp coder(live, scripted) do
+    {adapter, opts} = if a = live[:adapter], do: {a, []}, else: {WorldCoder, scripted}
+
+    {Lagrange.Loop.Stand.Live,
+     [adapter: adapter] ++ Keyword.take(live, [:spend, :prices, :budget]) ++ opts}
   end
 
   # The coder's steps for change `c` in a loop of `kind`: the scenario's
