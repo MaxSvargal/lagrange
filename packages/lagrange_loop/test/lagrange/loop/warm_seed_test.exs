@@ -203,6 +203,29 @@ defmodule Lagrange.Loop.WarmSeedTest do
     assert File.read!(Path.join(slot, "_build/test/lib/dep_a/.mix/compile.lock")) == "not a term"
   end
 
+  @tag scenario: "coding-loop/FR-1903/S1"
+  test "a reseeded slot drops the build of a dependency the new lock no longer has",
+       %{dir: dir} do
+    warm = Path.join(dir, "warm")
+    src = source!(dir, "src")
+    key = Warm.key(@new, [])
+    assert :built = Warm.ensure(warm, key, &Warm.fill(&1, src, key))
+    slot = Path.join(dir, "slot")
+    write!(slot, "deps/orphan/src/o.erl", "o")
+    write!(slot, "packages/own/lib/own.ex", "own")
+
+    for {app, into} <- [{"orphan", "deps/orphan/src"}, {"own", "packages/own/lib"}] do
+      lib = Path.join(slot, "_build/test/lib/#{app}")
+      File.mkdir_p!(lib)
+      File.ln_s!(Path.relative_to(Path.join(slot, into), lib, force: true), Path.join(lib, "src"))
+    end
+
+    assert :hit = Warm.seed_slot(warm, key, slot)
+    assert Gatehouse.OpenSpec.Warm.check(slot) == []
+    refute File.exists?(Path.join(slot, "_build/test/lib/orphan"))
+    assert File.exists?(Path.join(slot, "_build/test/lib/own/src/own.ex"))
+  end
+
   @tag scenario: "coding-loop/FR-446/S2"
   test "a fill that stops part way leaves no COMPLETE", %{dir: dir} do
     warm = Path.join(dir, "warm")

@@ -897,9 +897,26 @@ defmodule Lagrange.Loop.Runner do
         do: %{st | held: MapSet.put(st.held, task.change)},
         else: st
 
-    if outcome in [:refused, :failed, :stopped],
-      do: {st, Enum.reverse(done)},
-      else: run_tasks(code_moved(st, task, rest), rest, done)
+    cond do
+      outcome in [:refused, :failed, :stopped] -> {st, Enum.reverse(done)}
+      outcome == :waiting and Map.has_key?(st, :machine_park) -> machine_held(st, rest, done)
+      true -> run_tasks(code_moved(st, task, rest), rest, done)
+    end
+  end
+
+  defp machine_held(st, rest, done) do
+    {parked, kind} = st.machine_park
+    firsts = rest |> Enum.reject(&(&1.change == parked.change)) |> Enum.uniq_by(& &1.change)
+
+    for task <- firsts,
+        do:
+          record(st, nil, task.change, "held", %{
+            "task" => task.id,
+            "reason" => "the machine failed the gate (#{kind}) on #{parked.change} #{parked.id}"
+          })
+
+    held = for task <- firsts, do: {task.change, :waiting}
+    {st, Enum.reverse(done, held)}
   end
 
   # `coding-loop/FR-1916`: a run whose loaded code is older than the installed
@@ -3750,13 +3767,16 @@ defmodule Lagrange.Loop.Runner do
         retry_check(st, run, task, a, turn, figures, check, before)
 
       kind = Map.get(check, :environment) ->
-        park(
-          st,
-          run,
-          task,
-          machine(kind, check) <> by_cause(kind, check, a),
-          %{"environment" => to_string(kind)}
-        )
+        {st, outcome} =
+          park(
+            st,
+            run,
+            task,
+            machine(kind, check) <> by_cause(kind, check, a),
+            %{"environment" => to_string(kind)}
+          )
+
+        {machine_parked(st, task, kind), outcome}
 
       Map.get(check, :class) == "harness" ->
         harness_red(st, run, task, a, turn, figures, check, before)
@@ -3780,6 +3800,16 @@ defmodule Lagrange.Loop.Runner do
 
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
+
+      match?({:ask, _}, rule) ->
+        blocked_resume(
+          st,
+          run,
+          task,
+          Map.put(a, :blocked_rule, elem(rule, 1)),
+          note,
+          elem(rule, 1)
+        )
 
       overflow == nil and note != nil and (partial?(note) or Blocked.read(note) != nil) ->
         stopped(st, run, task, figures, note, soft)
@@ -4146,6 +4176,10 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp by_cause(_kind, _check, _a), do: ""
+
+  # ⚠️ A wall time can come from the diff; any other machine park ends the run.
+  defp machine_parked(st, _task, :wall_time), do: st
+  defp machine_parked(st, task, kind), do: Map.put(st, :machine_park, {task, kind})
 
   defp park(st, run, task, ask, data) do
     {:ok, ref} = keep(st, run, task)
