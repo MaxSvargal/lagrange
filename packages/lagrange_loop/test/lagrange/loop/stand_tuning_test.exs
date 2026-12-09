@@ -37,6 +37,19 @@ defmodule Lagrange.Loop.StandTuningTest do
     assert Tuning.findings() == []
   end
 
+  @tag scenario: "coding-loop/FR-2192/S1"
+  test "a run that works and lands nothing breaches a per-landed guard", %{dir: dir} do
+    Ash.create!(Setting, %{key: "coder_effort", value: "high"}, action: :put)
+    {:ok, _} = Tuning.open(dir, "coder_effort", "low", "usd_per_landed_task<=1.0")
+
+    loop = Ash.create!(Loop, %{repo_root: dir, changes: ["c"], base: "main"}, action: :start)
+    event!(loop, "turn", %{"role" => "coder", "model" => "opus", "effort" => "low"})
+    Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+
+    assert [%{kind: "tuning_reverted"}] = Tuning.check()
+    assert setting("coder_effort") == "high"
+  end
+
   defp run!(root, effort, sendbacks) do
     loop = Ash.create!(Loop, %{repo_root: root, changes: ["c"], base: "main"}, action: :start)
     event!(loop, "turn", %{"role" => "coder", "model" => "opus", "effort" => effort})

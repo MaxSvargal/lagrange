@@ -4,9 +4,11 @@ defmodule Lagrange.Loop.Stand.Live do
   `:adapter` of its options, each call priced by the turn's model from
   `:prices` (USD per million tokens of `input`, `output`, `cache_read` and
   `cache_write_1h`, keyed by a substring of the model id, the longest
-  winning) and added to `:spend`. The call that takes the spend past
+  winning), else by its `Lagrange.Models` row at the call's context, and
+  added to `:spend`. The call that takes the spend past
   `:budget`, or a call of a model with no price, halts the session; every
-  later turn is refused before an agent starts.
+  later turn is refused before an agent starts. One `:spend` serves every
+  scenario of a run, so the budget is the run's.
   """
   @moduledoc tier: :internal
   @behaviour Lagrange.Loop.Agent
@@ -42,14 +44,23 @@ defmodule Lagrange.Loop.Stand.Live do
     end
   end
 
-  @doc "The price set of `model`: the entry of the longest key of `prices` it contains, or nil."
+  @doc """
+  The price set of `model`: the entry of the longest key of `prices` it
+  contains, else `{:row, row}` of its model table row, else nil.
+  """
   def price(prices, model) do
     prices
     |> Enum.filter(fn {key, _p} -> String.contains?(model, to_string(key)) end)
     |> Enum.max_by(fn {key, _p} -> String.length(to_string(key)) end, fn -> nil end)
     |> case do
-      nil -> nil
-      {_key, p} -> Map.new(p)
+      {_key, p} ->
+        Map.new(p)
+
+      nil ->
+        case Lagrange.Models.row(model) do
+          :unknown -> nil
+          row -> {:row, row}
+        end
     end
   end
 
@@ -109,10 +120,14 @@ defmodule Lagrange.Loop.Stand.Live do
               calls: Map.put(s.calls, call.key, usd)
           }
 
-          if s.usd > budget, do: {:halt, %{s | halted: :budget}}, else: {:cont, s}
+          if s.usd >= budget, do: {:halt, %{s | halted: :budget}}, else: {:cont, s}
       end
     end)
   end
+
+  defp cost({:row, row}, call),
+    do:
+      cost(Lagrange.Models.prices(row, call.input + call.cache_read + call.cache_creation), call)
 
   defp cost(p, call) do
     (call.input * rate(p, :input) + call.output * rate(p, :output) +

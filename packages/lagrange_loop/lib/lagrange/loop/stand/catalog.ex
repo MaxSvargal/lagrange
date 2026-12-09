@@ -85,12 +85,13 @@ defmodule Lagrange.Loop.Stand.Catalog do
   def run(scenario, dir, opts \\ []) do
     changes = %{"c" => Fixture.planned("status: approved\n", %{spec: nil})}
     {live, opts} = Keyword.pop(opts, :live)
-    live = live && Keyword.put(live, :spend, Live.spend())
+    live = live && Keyword.put_new_lazy(live, :spend, &Live.spend/0)
 
     world =
       [script: %{"c" => scenario.script}, once: true, stall_ticks: 3, live: live]
       |> Keyword.merge(scenario.world)
       |> Keyword.merge(opts)
+      |> coder_model(live[:model])
 
     w = World.new(dir, changes, world)
 
@@ -113,6 +114,19 @@ defmodule Lagrange.Loop.Stand.Catalog do
     World.stop(w)
     result |> halted(live) |> recorded(w)
   end
+
+  # A live run's coder runs on its one `model`; the fallback, which must
+  # differ, on the next cheapest.
+  defp coder_model(world, nil), do: world
+
+  defp coder_model(world, model) do
+    models = ~s(models: [coder: "#{model}", fallback: "#{fallback(model)}"])
+    Keyword.update(world, :config, [models], &(List.wrap(&1) ++ [models]))
+  end
+
+  @doc "The fallback model of a live run whose coder runs on `model`."
+  def fallback("haiku"), do: "sonnet"
+  def fallback(_model), do: "haiku"
 
   defp report(scenario, w, ending, failure) do
     %{

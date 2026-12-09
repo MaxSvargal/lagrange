@@ -102,8 +102,10 @@ defmodule Lagrange.Loop.Stand.Tuning do
 
     breach =
       Enum.find(runs, fn s ->
-        v = Score.metric(s, t.data["metric"])
-        v != nil and v > t.data["limit"]
+        case Score.metric(s, t.data["metric"]) do
+          nil -> s.turns > 0 and s.landed == 0
+          v -> v > t.data["limit"]
+        end
       end)
 
     cond do

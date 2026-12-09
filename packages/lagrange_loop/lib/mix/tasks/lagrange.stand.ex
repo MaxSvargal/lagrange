@@ -5,7 +5,7 @@ defmodule Mix.Tasks.Lagrange.Stand do
   @moduledoc """
   The loop's simulation stand (`coding-loop/FR-2188`):
 
-      mix lagrange.stand run [SCENARIO...] [--scratch DIR] [--live --budget USD]
+      mix lagrange.stand run [SCENARIO...] [--scratch DIR] [--live --budget USD [--model M]]
       mix lagrange.stand report [--scenario NAME] [--window 14d] [--compare KEY]
       mix lagrange.stand tune KEY=VALUE --guard METRIC<=LIMIT [--runs N]
 
@@ -33,7 +33,9 @@ defmodule Mix.Tasks.Lagrange.Stand do
   @impl Mix.Task
   def run(["run" | args]) do
     {opts, names} =
-      OptionParser.parse!(args, strict: [scratch: :string, live: :boolean, budget: :float])
+      OptionParser.parse!(args,
+        strict: [scratch: :string, live: :boolean, budget: :float, model: :string]
+      )
 
     scenarios = scenarios(names)
     live = live(opts)
@@ -102,14 +104,15 @@ defmodule Mix.Tasks.Lagrange.Stand do
 
   def run(_args) do
     Mix.raise("""
-    usage: mix lagrange.stand run [SCENARIO...] [--scratch DIR] [--live --budget USD]
+    usage: mix lagrange.stand run [SCENARIO...] [--scratch DIR] [--live --budget USD [--model M]]
            mix lagrange.stand report [--scenario NAME] [--window 14d] [--compare KEY]
            mix lagrange.stand tune KEY=VALUE --guard METRIC<=LIMIT [--runs N]\
     """)
   end
 
-  # A live run (`coding-loop/FR-2190`): both flags, every model of the
-  # caller's table priced, and a sign-in that is no loop account's.
+  # A live run (`coding-loop/FR-2190`): both flags, the world's one coder
+  # model (`--model`, default haiku) priced by `loop: [budget: [prices:]]` or
+  # the model table, and a sign-in that is no loop account's.
   defp live(opts) do
     if opts[:live] || opts[:budget] do
       unless opts[:live] && opts[:budget],
@@ -120,18 +123,28 @@ defmodule Mix.Tasks.Lagrange.Stand do
       prices = get_in(config, [:budget, :prices]) || %{}
       dir = System.get_env("CLAUDE_CONFIG_DIR")
 
-      case Live.refusal(opts[:budget], models(config), prices, dir, loop_dirs(root, config)) do
-        nil -> [adapter: Lagrange.Loop.Agent.Cli, prices: prices, budget: opts[:budget]]
-        reason -> Mix.raise("the live run refused to start: " <> reason)
+      model = opts[:model] || "haiku"
+
+      case Live.refusal(
+             opts[:budget],
+             [model, Catalog.fallback(model)],
+             prices,
+             dir,
+             loop_dirs(root, config)
+           ) do
+        nil ->
+          [
+            adapter: Lagrange.Loop.Agent.Cli,
+            prices: prices,
+            budget: opts[:budget],
+            model: model,
+            spend: Live.spend()
+          ]
+
+        reason ->
+          Mix.raise("the live run refused to start: " <> reason)
       end
     end
-  end
-
-  defp models(config) do
-    for {_role, radii} <- config[:models],
-        {_radius, entry} <- radii,
-        uniq: true,
-        do: entry[:model]
   end
 
   defp loop_dirs(root, config) do

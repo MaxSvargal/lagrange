@@ -37,4 +37,21 @@ defmodule Lagrange.Loop.StandLiveTest do
     assert result.usd == 1.2
     assert result.failure =~ "budget: spent 1.2 of 1.0 USD"
   end
+
+  @tag scenario: "coding-loop/FR-2190/S2"
+  test "a live run prices its one coder model by the model table", %{dir: dir} do
+    scenario = %{
+      Catalog.fetch("empty_resumed_turn")
+      | script: [%{calls: [1000, 1000, 1000, 1000], output: 0}]
+    }
+
+    sup = start_supervised!(Supervisor.child_spec(Task.Supervisor, id: make_ref()))
+    live = [prices: %{}, budget: 1.0, model: "haiku"]
+
+    result = Catalog.run(scenario, dir, sup: sup, live: live)
+
+    assert result.usd == 0.0004
+    refute result.result in [:budget, :unpriced]
+    assert Lagrange.Loop.Stand.Live.refusal(1.0, ["mythic-9"], %{}, nil, []) =~ "no price"
+  end
 end
