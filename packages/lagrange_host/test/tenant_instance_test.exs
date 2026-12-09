@@ -1,5 +1,5 @@
 defmodule LagrangeHost.TenantInstanceTest do
-  @moduledoc "`deployment/FR-2233`: a tenant product runs an instance on its host by the host's row."
+  @moduledoc "`deployment/FR-2304`: a tenant product runs an instance on its host by the host's row."
   # Sync: cwd -- the host tasks read the product from the working directory
   use ExUnit.Case, async: false
 
@@ -89,8 +89,8 @@ defmodule LagrangeHost.TenantInstanceTest do
         do: value
       )
 
-  describe "deployment/FR-2233/S1: a tenant's instance acts on the instance alone" do
-    @describetag scenario: "deployment/FR-2233/S1"
+  describe "deployment/FR-2304/S1: a tenant's instance acts on the instance alone" do
+    @describetag scenario: "deployment/FR-2304/S1"
 
     test "the converge names the instance as the only product and leaves the port to the ledger",
          %{root: root} do
@@ -120,8 +120,8 @@ defmodule LagrangeHost.TenantInstanceTest do
     end
   end
 
-  describe "deployment/FR-2233/S2: the tenant's production without the switch is unchanged" do
-    @describetag scenario: "deployment/FR-2233/S2"
+  describe "deployment/FR-2304/S2: the tenant's production without the switch is unchanged" do
+    @describetag scenario: "deployment/FR-2304/S2"
 
     test "commands and extra vars equal those of the inventory without lagrange_instances", %{
       root: root,
@@ -141,8 +141,8 @@ defmodule LagrangeHost.TenantInstanceTest do
     end
   end
 
-  describe "deployment/FR-2233/S3: a tenant's switch naming no instance is refused" do
-    @describetag scenario: "deployment/FR-2233/S3"
+  describe "deployment/FR-2304/S3: a tenant's switch naming no instance is refused" do
+    @describetag scenario: "deployment/FR-2304/S3"
 
     test "an undeclared name and the production name are refused naming the instances", %{
       root: root

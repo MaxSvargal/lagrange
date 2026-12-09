@@ -7,16 +7,16 @@ requires: []
 resources: []
 
 scenarios:
-  - id: deployment/FR-2233/S1
+  - id: deployment/FR-2304/S1
     test: test/tenant_instance_test.exs
     app: lagrange_host
-  - id: deployment/FR-2233/S2
+  - id: deployment/FR-2304/S2
     test: test/tenant_instance_test.exs
     app: lagrange_host
-  - id: deployment/FR-2233/S3
+  - id: deployment/FR-2304/S3
     test: test/tenant_instance_test.exs
     app: lagrange_host
-  - id: deployment/FR-2233/S4
+  - id: deployment/FR-2304/S4
     test: test/tenant_instance_ledger_test.exs
     app: lagrange_host
   - id: deployment/FR-2238/S1

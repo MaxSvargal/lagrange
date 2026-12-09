@@ -160,7 +160,7 @@ defmodule LagrangeHost do
   `config` acting on the instance `name`, or `config` itself when `name` is nil. A host repo's
   instance is a `lagrange_tenants` row whose `release:` is the product's (`deployment/FR-2213`);
   a tenant's is a name its `lagrange_instances` lists, whose row the host's ledger holds
-  (`deployment/FR-2233`). Any other name raises naming the product's instances.
+  (`deployment/FR-2304`). Any other name raises naming the product's instances.
   """
   @spec instance!(config(), Path.t(), String.t() | nil) :: config()
   def instance!(config, _root, nil), do: config

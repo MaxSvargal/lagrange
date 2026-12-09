@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-08
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: hand_made_host_db_roles lower

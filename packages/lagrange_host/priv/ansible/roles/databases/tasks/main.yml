@@ -44,6 +44,11 @@
       when: lagrange_db_loop | default(false) | bool
       tags: [databases]
 
+    - name: The read-only database readers
+      ansible.builtin.import_tasks: db_readers.yml
+      when: lagrange_db_readers | length > 0
+      tags: [databases, db_readers]
+
     - name: The registered extensions' database parts
       ansible.builtin.include_role:
         name: "{{ item }}"
