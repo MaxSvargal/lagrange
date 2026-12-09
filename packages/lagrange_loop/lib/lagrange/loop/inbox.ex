@@ -280,14 +280,14 @@ defmodule Lagrange.Loop.Inbox do
 
   @doc """
   Records the watch's waiting approved changes as items addressed to the
-  orchestrator, one per change and reason, closing the ones that no
-  longer wait.
+  orchestrator, one per change with its current reason, closing the ones
+  that no longer wait.
   """
   @spec waits(Path.t(), [{String.t(), String.t()}]) :: :ok
   def waits(root, waiting) do
     keys =
       for {change, reason} <- waiting do
-        key = "wait:#{change}:#{:erlang.phash2(reason)}"
+        key = "wait:#{change}"
 
         open(root, %{
           kind: "wait",
@@ -297,6 +297,7 @@ defmodule Lagrange.Loop.Inbox do
           key: key
         })
 
+        revise(root, key, reason)
         key
       end
 

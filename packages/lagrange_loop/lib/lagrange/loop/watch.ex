@@ -1318,20 +1318,30 @@ defmodule Lagrange.Loop.Watch do
     was = Map.new((before && before.waiting) || [])
     now = Map.new(decision.waiting)
 
+    shown =
+      Enum.filter(decision.waiting, fn {id, reason} -> before == nil or was[id] != reason end)
+
     waiting =
-      for {id, reason} <- decision.waiting,
-          before == nil or was[id] != reason,
-          do: "\n  #{id}: #{reason}"
+      shown
+      |> Enum.group_by(&elem(&1, 1), &elem(&1, 0))
+      |> Enum.sort_by(fn {reason, ids} -> {-length(ids), reason} end)
+      |> Enum.map(fn
+        {reason, [id]} -> "\n  #{id}: #{reason}"
+        {reason, ids} -> "\n  #{length(ids)} changes (#{named(ids)}): #{reason}"
+      end)
 
     gone = if before, do: map_size(Map.drop(was, Map.keys(now))), else: 0
     left = if gone > 0, do: "\n  #{gone} no longer wait", else: ""
 
     "#{String.slice(decision.commit, 0, 12)}: started #{inspect(decision.start)}, planning #{inspect(decision.plan)}, waiting #{length(decision.waiting)}" <>
-      changed(before, length(waiting)) <>
+      changed(before, length(shown)) <>
       slot_waits(decision[:slot_waiting]) <>
       staging(decision[:staging]) <>
       times(decision[:times]) <> hot(decision[:hot]) <> Enum.join(waiting) <> left
   end
+
+  defp named(ids) when length(ids) > 3, do: Enum.join(Enum.take(ids, 3), ", ") <> ", ..."
+  defp named(ids), do: Enum.join(ids, ", ")
 
   defp changed(nil, _count), do: ""
   defp changed(_before, count), do: ", #{count} changed"
