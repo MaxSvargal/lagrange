@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: model_figure_copies lower
 level: platform
 depends_on: [weigh-the-session-spend-by-token-price, hold-only-the-model-a-weekly-limit-names]

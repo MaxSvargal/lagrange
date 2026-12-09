@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: unanswered_subjects_passed lower
 level: process
 depends_on: [declare-each-turn-kind-once, check-access-in-every-review-and-task-record]
