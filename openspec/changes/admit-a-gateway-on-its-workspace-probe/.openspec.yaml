@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: gateways_admitted_then_failed_by_probe lower
 level: platform
 depends_on: []
