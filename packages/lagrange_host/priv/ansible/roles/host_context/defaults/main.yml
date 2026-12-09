@@ -3,7 +3,9 @@ lagrange_accounts:
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
+lagrange_build_dir: "/opt/{{ lagrange_product }}/build"
 lagrange_db_socket: /var/run/postgresql
+lagrange_deploy_lib: "/usr/local/lib/lagrange/{{ lagrange_product }}"
 lagrange_default_slot_table:
   a: {port_base: 4000, dist_port: 4370}
   b: {port_base: 4100, dist_port: 4470}

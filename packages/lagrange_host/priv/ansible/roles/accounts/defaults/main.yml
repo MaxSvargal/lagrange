@@ -11,9 +11,7 @@ lagrange_ci_forbidden_groups: ["{{ lagrange_product }}", caddy, sudo, admin, pos
 
 # deployment/FR-1499, FR-1500: who deploys, and the root-owned scripts and steps the cutover account runs.
 lagrange_deployers_group: "{{ lagrange_product }}-deployers"
-lagrange_build_dir: "/opt/{{ lagrange_product }}/build"
 lagrange_deploy_state_dir: "/var/lib/lagrange/{{ lagrange_product }}/deploy"
-lagrange_deploy_lib: "/usr/local/lib/lagrange/{{ lagrange_product }}"
 lagrange_deploy_scripts: [deploy.sh, deploy-lock.sh, release.sh, accounts.sh, host-eval.sh]
 lagrange_deploy_revision: "{{ lookup('ansible.builtin.pipe', 'git -c safe.directory=' ~ ('*' | quote) ~ ' -C ' ~ (role_path | quote) ~ ' rev-parse HEAD 2>/dev/null || echo unknown') }}"
 lagrange_cutover_step_dirs: "{{ lagrange_deploy_steps | default([]) | select('match', '^before_cutover ') | map('regex_replace', '^before_cutover ', '') | map('dirname') | union(lagrange_cutover_root_steps | map('dirname')) | unique | list }}"
