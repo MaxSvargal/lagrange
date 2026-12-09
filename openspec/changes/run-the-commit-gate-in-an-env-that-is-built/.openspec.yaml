@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-09
-status: draft
+status: approved
 metric: commit_gate_crashes_on_unbuilt_env lower
 level: process
 depends_on: []
