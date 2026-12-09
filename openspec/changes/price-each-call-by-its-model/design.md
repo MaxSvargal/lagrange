@@ -36,6 +36,7 @@ Goals: a list-price cost per call and turn that tells models apart; a check that
 
 ### Related changes
 
+- `keep-one-model-table`: depended on. `Prices.defaults/0` reads `Lagrange.Models` and holds no figures of its own.
 - `weigh-the-session-spend-by-token-price`: depends; it owns `FR-453` and the weights this change leaves alone.
 - `route-each-task-by-its-tier`: `FR-2159` per-tier lines gain cost per closed task.
 - `give-loop-coders-a-haiku-scout-and-a-stable-prefix`: its one-hour TTL makes the 2× write price matter; its scout calls are priced as haiku.

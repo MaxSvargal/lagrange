@@ -1,0 +1,39 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: model-access/FR-082/S1
+    test: test/lagrange/models_test.exs
+    app: lagrange_models
+  - id: model-access/FR-082/S2
+    test: test/lagrange/models_test.exs
+    app: lagrange_models
+  - id: model-access/FR-082/S3
+    test: test/lagrange/models_test.exs
+    app: lagrange_models
+  - id: model-access/FR-082/S4
+    test: test/lagrange/models_test.exs
+    app: lagrange_models
+  - id: model-access/FR-083/S1
+    test: test/lagrange/model_access/catalog_table_test.exs
+    app: lagrange_model_access
+  - id: model-access/FR-083/S2
+    test: test/lagrange/model_access/catalog_table_test.exs
+    app: lagrange_model_access
+  - id: coding-loop/FR-2184/S1
+    test: test/lagrange/loop/weights_table_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2184/S2
+    test: test/lagrange/loop/weights_table_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2184/S3
+    test: test/lagrange/loop/limit_family_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2184/S4
+    test: test/lagrange/loop/entry_effort_test.exs
+    app: lagrange_loop

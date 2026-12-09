@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: draft
+metric: model_figure_copies lower
+level: platform
+depends_on: [weigh-the-session-spend-by-token-price, hold-only-the-model-a-weekly-limit-names]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

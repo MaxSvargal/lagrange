@@ -3,7 +3,7 @@ created: 2026-12-09
 status: approved
 metric: weighted_tokens_per_closed_task lower
 level: process
-depends_on: [route-each-task-by-its-tier, give-loop-coders-a-haiku-scout-and-a-stable-prefix]
+depends_on: [route-each-task-by-its-tier, give-loop-coders-a-haiku-scout-and-a-stable-prefix, declare-each-turn-kind-once, check-every-verdict-by-its-subjects]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

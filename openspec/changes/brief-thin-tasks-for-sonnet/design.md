@@ -38,6 +38,7 @@ Goals: detail written once, by the planner, where it is cheapest; a fallback for
 
 ### Related changes
 
+- `declare-each-turn-kind-once`, `check-every-verdict-by-its-subjects`: depended on. The brief and the light reviewer land as turn kinds, and the brief answers through the subjects schema.
 - `route-each-task-by-its-tier`: depends; supplies the tiers, the planner entry and the per-tier figures.
 - `give-loop-coders-a-haiku-scout-and-a-stable-prefix`: depends; supplies the scout.
 - `price-each-call-by-its-model`: related; its cost per turn measures whether the brief pays.

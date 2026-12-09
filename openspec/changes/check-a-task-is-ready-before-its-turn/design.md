@@ -43,6 +43,7 @@ The manual run of 2026-12-09 on RESHER main `1ad871ee4` used desktop subagents w
 
 ### Related changes
 
+- `declare-each-turn-kind-once`, `check-every-verdict-by-its-subjects`: depended on. Triage and verify land as turn kinds, and triage answers through the subjects schema.
 - `route-each-task-by-its-tier`: depends. It supplies the tier entries and the gate runner (`coding-loop/FR-2158`) that the verify turn uses.
 - `give-loop-coders-a-haiku-scout-and-a-stable-prefix`: depends. It supplies the scout entry and its caps.
 - `prove-cheap-tier-tests-catch-faults`: independent. It checks test strength after the commit. This change acts before the turn.

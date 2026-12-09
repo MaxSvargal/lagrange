@@ -26,6 +26,7 @@ Two reviewers judge a change:
 
 ### Related changes
 
+- `check-every-verdict-by-its-subjects`: depended on. The decision and tenant_field checklists are subject classes of that schema.
 - `check-access-in-every-review-and-task-record`: depends. It adds the checklist and the blocking rule this change extends.
 - `route-each-task-by-its-tier`: depends. It adds `openspec: [tenant_fields:]`.
 - `check-a-task-is-ready-before-its-turn`: independent. Its triage catches a decision that cannot hold before coding; this change catches a departure after.
