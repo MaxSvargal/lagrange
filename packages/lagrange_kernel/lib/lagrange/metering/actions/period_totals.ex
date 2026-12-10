@@ -5,8 +5,10 @@ defmodule Lagrange.Metering.Actions.PeriodTotals do
 
   Agents' tokens are their token rows; a platform tool's call counts as its
   credits in tokens (`billing/FR-010`), so its own token rows are never
-  counted. `platform_supplied` holds both; `image_tokens`, `image_credits`
-  and `images` break the platform tools' share out.
+  counted. `platform_supplied` holds both, its cache reads weighted by the
+  product (`metering/FR-043`); `agent_tokens` is the agents' weighted share
+  unrounded, `cache_read_tokens` their raw cache reads; `image_tokens`,
+  `image_credits` and `images` break the platform tools' share out.
   """
   @moduledoc tier: :internal
   use Ash.Resource.Actions.Implementation
@@ -51,9 +53,16 @@ defmodule Lagrange.Metering.Actions.PeriodTotals do
 
     tools = Ash.Expr.expr(backend_kind == :platform_tool and unit == :requests)
 
+    cache_read =
+      Ash.Expr.expr(
+        funding_source == :platform_supplied and unit == :cached_input_tokens and
+          backend_kind != :platform_tool
+      )
+
     aggregates =
       agents ++
         [
+          {:cache_read, :sum, field: :quantity, default: 0, query: [filter: cache_read]},
           {:image_credits, :sum, field: :credits, default: 0, query: [filter: tools]},
           {:images, :count, query: [filter: tools]}
         ]
@@ -86,11 +95,14 @@ defmodule Lagrange.Metering.Actions.PeriodTotals do
   def totals(sums) do
     credits = sums[:image_credits] || Decimal.new(0)
     image_tokens = credit_tokens(credits)
+    agent_tokens = Lagrange.Metering.weighted_tokens(sums[:platform_supplied], sums[:cache_read])
 
     @sources
     |> Map.new(&{&1, to_integer(sums[&1])})
-    |> Map.update!(:platform_supplied, &(&1 + image_tokens))
+    |> Map.put(:platform_supplied, to_integer(agent_tokens) + image_tokens)
     |> Map.merge(%{
+      agent_tokens: agent_tokens,
+      cache_read_tokens: to_integer(sums[:cache_read]),
       image_tokens: image_tokens,
       image_credits: credits,
       images: to_integer(sums[:images])

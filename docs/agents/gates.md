@@ -133,7 +133,10 @@ from them; `mix gates.check` fails on a step with no fix.
   head** (`testing/FR-1190`, `testing/FR-9158`): the hook runs `mix
   gatehouse.passed precommit <sha>`, which reads the precommit verdict of the
   commit's tree (`testing/FR-1113`), and a recorded `prepush` pass counts too.
-  The whole `mix prepush` never gates a push: it proves `main` after the move
+  No push waits on a `prepush` pass, but a range that deletes or renames a
+  package reads it, since only its canary step proves no product still names
+  the package (`testing/FR-1043`). The whole `mix prepush` otherwise proves
+  `main` after the move
   (`deployment/FR-295`, `prove-main-on-each-move`), and its red files a
   repair item (`coding-loop/FR-238`, `repair-a-red-main-by-itself`). Owner
   rule of 2026-12-10.

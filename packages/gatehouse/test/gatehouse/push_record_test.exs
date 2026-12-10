@@ -128,10 +128,11 @@ defmodule Gatehouse.PushRecordTest do
   end
 
   @tag subject: ["testing/FR-940/S1", "testing/FR-940/S2"]
-  test "the hook asks the record about each pushed trunk head, and runs no suite", %{
-    tmp_dir: repo,
-    head: head
-  } do
+  test "a trunk push reads the precommit record, checks its own tree, and waits on no prepush pass",
+       %{
+         tmp_dir: repo,
+         head: head
+       } do
     trunk = "refs/heads/x #{head} refs/heads/main #{String.duplicate("0", 40)}\n"
 
     assert hook(repo, trunk, 0) ==

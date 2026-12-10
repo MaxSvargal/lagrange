@@ -158,12 +158,14 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
     end
   end
 
-  defp on_gateway(root, ports, command) do
+  defp on_gateway(root, ports, command), do: on_vm(root, ports["gateway"], command)
+
+  defp on_vm(root, port, command) do
     System.cmd(
       "ssh",
       ~w(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null) ++
         ["-i", Path.join(root, "id"), "-J", System.fetch_env!("LAGRANGE_CHECK_HOST")] ++
-        ["-p", ports["gateway"], "lagrange@127.0.0.1", command],
+        ["-p", port, "lagrange@127.0.0.1", command],
       stderr_to_stdout: true
     )
   end
@@ -299,6 +301,10 @@ defmodule Lagrange.Hosting.GatewayFreshHostTest do
       assert {changed, failed} == {0, 0}, tasks(out, ~r/^(changed|fatal|failed):/)
 
       assert {"pong\n", 0} = System.cmd("ssh", platform_launcher(root, ports, "ping"))
+
+      assert {_, 0} =
+               on_vm(root, ports["platform"], "timeout 5 bash -c '</dev/tcp/10.78.0.2/4369'"),
+             "the platform reaches the gateway's epmd over the link"
 
       assert {:ok, _root} = probe_through_platform(root, ports)
       assert tenant_quota(root, ports) =~ "10485760"

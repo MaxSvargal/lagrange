@@ -1,0 +1,15 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: metering/FR-043/S1
+    test: test/contract/cache_read_credit_weight_test.exs
+    app: lagrange_billing
+  - id: metering/FR-043/S2
+    test: test/contract/cache_read_credit_weight_test.exs
+    app: lagrange_billing
+  - id: metering/FR-043/S3
+    test: test/contract/cache_read_credit_weight_test.exs
+    app: lagrange_billing

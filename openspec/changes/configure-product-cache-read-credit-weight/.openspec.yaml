@@ -1,0 +1,6 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+level: platform
+blast_radius: coupled
+metric: credit_weighting_discrepancies lower

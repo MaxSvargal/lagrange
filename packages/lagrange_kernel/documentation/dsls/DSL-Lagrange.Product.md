@@ -178,6 +178,7 @@ end
 | Name | Type | Default | Docs |
 |------|------|---------|------|
 | [`payments`](#billing-payments){: #billing-payments } | `module` |  | The payment provider module the billing extension charges through. |
+| [`cache_read_weight`](#billing-cache_read_weight){: #billing-cache_read_weight } | `any` |  | What one platform-funded cache-read token counts in credit usage, in `(0, 1]` of an ordinary input token; full weight when unset (`metering/FR-043`). |
 
 
 

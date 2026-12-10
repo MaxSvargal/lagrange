@@ -55,5 +55,17 @@ defmodule LagrangeWeb.ExtensionOriginTest do
     test "without domains nothing is written, and never false" do
       refute Keyword.has_key?(endpoint_config(), :check_origin)
     end
+
+    @tag subject: "platform/FR-334/S3/own-forms"
+    test "an endpoint's own check_origin may take each form Phoenix accepts" do
+      spec =
+        Enum.find_value(Lagrange.Extension.get(LagrangeWeb.Extension, :config_keys), fn
+          {_app, @endpoint, schema} -> Lagrange.Product.Names.schema(schema[:check_origin])
+          _other -> nil
+        end)
+
+      for value <- [false, true, ["//localhost"], {LagrangeWebKit.Origin, :listed?, [@endpoint]}],
+          do: assert({:ok, _} = Spark.Options.validate([check_origin: value], check_origin: spec))
+    end
   end
 end
