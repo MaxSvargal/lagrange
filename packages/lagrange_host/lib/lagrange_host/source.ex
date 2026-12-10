@@ -188,16 +188,15 @@ defmodule LagrangeHost.Source do
       with {_, 0} <- scratch_repo(scratch),
            {_, 0} <-
              run_git([
-               "-C",
-               scratch,
+               "--git-dir=" <> scratch,
                "fetch",
                "--quiet",
                "--no-tags",
                url,
                "+refs/heads/main:refs/heads/main"
              ]),
-           {n, 0} <- run_git(["-C", scratch, "rev-list", "--count", range]),
-           {k, 0} <- run_git(["-C", scratch, "rev-list", "--count", range, "--", @deployed]) do
+           {n, 0} <- run_git(["--git-dir=" <> scratch, "rev-list", "--count", range]),
+           {k, 0} <- run_git(["--git-dir=" <> scratch, "rev-list", "--count", range, "--", @deployed]) do
         "#{String.trim(n)} commits behind, #{String.trim(k)} touch #{@deployed} (roles and gate scripts)"
       else
         {out, _status} -> "the commits behind are unknown: #{last_line(out)}"

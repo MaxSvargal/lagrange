@@ -96,6 +96,25 @@ defmodule LagrangeHost.HostConvergePinLagTest do
     refute File.exists?(Path.join(root, "deps"))
   end
 
+  @tag scenario: "deployment/FR-1601/S1"
+  test "the commits behind are counted where git refuses implicit bare repositories", %{
+    tmp_dir: dir
+  } do
+    {url, work, a, _main} = remote(dir)
+    root = root(dir, url, a)
+
+    env = [
+      {"GIT_CONFIG_COUNT", "1"},
+      {"GIT_CONFIG_KEY_0", "safe.bareRepository"},
+      {"GIT_CONFIG_VALUE_0", "explicit"}
+    ]
+
+    System.put_env(env)
+    on_exit(fn -> Enum.each(env, fn {key, _} -> System.delete_env(key) end) end)
+
+    assert converge(root, work, ["--check"]) =~ "3 commits behind, 1 touch"
+  end
+
   @tag scenario: "deployment/FR-1601/S2"
   test "a pin at main is ok", %{tmp_dir: dir} do
     {url, work, _a, main} = remote(dir)
