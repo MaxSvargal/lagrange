@@ -10,4 +10,5 @@
 ## 2. Figures and gates
 
 - [ ] 2.1 {no-behavior: a measurement} Before 1.1 lands, count the seat-hours of the 7 days before with a share under 90% and no `no_work` minute, from `mix lagrange.loop metrics`, as `MEASURED <date>` in `docs/agents/measurements.md`. Verify: the figure and the command are written there. {tokens: 10000}
-- [ ] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-seat-under-ninety-percent-busy --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 2.2 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate alert-a-seat-under-ninety-percent-busy --strict`. Verify each exits 0. {tokens: 10000}
+  Verified 2026-12-11: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0), `mix openspec.check` exit 0, `openspec validate alert-a-seat-under-ninety-percent-busy --strict` valid.
