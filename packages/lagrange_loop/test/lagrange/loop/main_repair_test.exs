@@ -165,6 +165,22 @@ defmodule Lagrange.Loop.MainRepairTest do
              "Approval-Rule: coding-loop/FR-2231"
   end
 
+  test "the generated change names the schema of the product's openspec config", ctx do
+    File.mkdir_p!(Path.join(ctx.root, "openspec"))
+    File.write!(Path.join(ctx.root, "openspec/config.yaml"), "# product\nschema: resher\n")
+    git!(ctx.root, ["add", "openspec/config.yaml"])
+    git!(ctx.root, ["commit", "-q", "-m", "Name the product schema"])
+    request = %{sha: "abc124", log: "/nowhere.log", base: "main", change: "repair-main-abc124-1"}
+
+    assert {:ok, branch} = MainRepair.prepare(ctx.root, request)
+
+    yaml =
+      git!(ctx.root, ["show", branch <> ":openspec/changes/repair-main-abc124-1/.openspec.yaml"])
+
+    assert yaml =~ ~r/^schema: resher$/m
+    assert yaml =~ "skip_specs: true"
+  end
+
   @tag scenario: "coding-loop/FR-2232/S1"
   test "the health pass alerts on a late repair and on two failed sessions", ctx do
     failed!(ctx, "abc123")
