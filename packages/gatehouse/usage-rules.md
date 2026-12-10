@@ -199,6 +199,10 @@
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
   reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A prepush verdict published by tree (`testing/FR-2078`) is a
+  `Gatehouse.Verdict`: `Gatehouse.Verdict.lookup/3` fetches the one a
+  remote holds for a tree, `Gatehouse.Verdict.failed/1` names its steps
+  that did not pass.
 - A lane's hand-back report is `lagrange/handback.json` under the
   worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
   every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`

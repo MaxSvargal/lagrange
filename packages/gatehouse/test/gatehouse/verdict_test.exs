@@ -16,7 +16,7 @@ defmodule Gatehouse.VerdictTest do
     seat = Path.join(tmp, "seat")
     desk = Path.join(tmp, "desk")
     File.mkdir_p!(seat)
-    GitFixture.git!(tmp, ["init", "-q", "--bare", mirror])
+    GitFixture.git!(tmp, ["init", "-q", "-b", "main", "--bare", mirror])
     GitFixture.repo!(seat, %{"lib/a.ex" => "a\n"})
     GitFixture.git!(tmp, ["clone", "-q", mirror, desk])
     %{mirror: mirror, seat: seat, desk: desk}
