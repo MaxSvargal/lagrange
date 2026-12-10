@@ -56,6 +56,11 @@
 #   and each mix the beam starts comes back through this shim (testing/FR-1616).
 set -uo pipefail
 
+# `sudo -u ACCOUNT` sets neither variable, so the `--user` systemd calls would find no bus though the account lingers:
+# an unset one comes from this account's own uid (deployment/FR-256).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+
 conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$conf" ] || . "$conf"
