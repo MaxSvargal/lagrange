@@ -1194,16 +1194,28 @@ defmodule Lagrange.Loop.Runner do
   end
 
   # `coding-loop/FR-2157`: a change whose tasks last ran at most at `standard` is reviewed on
-  # `standard_reviewer:`; one `deep` or untiered task takes the reviewer entry.
+  # `standard_reviewer:`; one `deep` or untiered task takes the reviewer entry. A change whose
+  # tasks all last ran at `gate` or `mechanical`, not `critical`, is reviewed on
+  # `light_reviewer:` when the loop has one (`coding-loop/FR-2165`).
   defp review_role(st, change) do
     tiers =
       for task <- Tasks.all(st.worktree, change),
           do: tier_of(st, Map.put(task, :change, change))
 
-    if tiers != [] and Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])),
-      do: :standard_reviewer,
-      else: :reviewer
+    radius = st.radius[change]
+
+    cond do
+      tiers == [] -> :reviewer
+      light_review?(st.config, tiers, radius) -> :light_reviewer
+      Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])) -> :standard_reviewer
+      true -> :reviewer
+    end
   end
+
+  defp light_review?(config, tiers, radius),
+    do:
+      radius != :critical and Config.model(config, :light_reviewer, radius) != nil and
+        Enum.all?(tiers, &(&1 in ["gate", "mechanical"]))
 
   defp review(st, change, k) do
     ctx =

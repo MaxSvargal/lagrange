@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.TierRouteTest do
     lines = [
       "1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}",
       "1.2 Edit `lib/c2.ex` {tier: standard} {tokens: 1000}",
-      "1.3 Edit `lib/c3.ex` {tier: deep} {tokens: 1000}",
+      "1.3 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep} {tokens: 1000}",
       "1.4 Edit `lib/c4.ex` {tokens: 1000}"
     ]
 
@@ -70,7 +70,7 @@ defmodule Lagrange.Loop.TierRouteTest do
     assert [%{model: model}] = ScriptedAgent.requests(review)
     assert {model[:model], model[:effort]} == {"opus", "medium"}
 
-    deep = standard ++ ["1.3 Edit `lib/c3.ex` {tier: deep} {tokens: 1000}"]
+    deep = standard ++ ["1.3 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep} {tokens: 1000}"]
     root = repo!(Path.join(dir, "b"), %{"c" => change(deep)})
     review = ScriptedAgent.start([verdict("pass")])
     {{:ok, :converged, _}, _} = run_loop(root, ["c"], edits(3), review: review)
@@ -91,7 +91,10 @@ defmodule Lagrange.Loop.TierRouteTest do
     root =
       repo!(
         dir,
-        %{"a" => change(lines, "critical"), "b" => change(["1.1 Edit `lib/c3.ex` {tier: deep}"])},
+        %{
+          "a" => change(lines, "critical"),
+          "b" => change(["1.1 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep}"])
+        },
         config: config
       )
 
@@ -195,5 +198,115 @@ defmodule Lagrange.Loop.TierRouteTest do
       run_plan(plan, "p", [%{write: plan_files("p")}], model: "sonnet")
 
     assert [{"opus", "high"} | _] = launched(script)
+  end
+
+  @task_def %{
+    "lib/mix/tasks/openspec.check.ex" => "defmodule Mix.Tasks.Openspec.Check do\nend\n"
+  }
+
+  defp gated(lines, radius),
+    do:
+      planned("status: approved\n", %{
+        tasks: tasks(lines),
+        radius: radius,
+        spec: @spec_text,
+        files: @task_def
+      })
+
+  defp green_gate(_argv, _dir), do: {"ok", 0}
+
+  defp reviewed_on(root) do
+    review = ScriptedAgent.start([verdict("pass")])
+
+    {{:ok, :converged, loop}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok"}}],
+        review: review,
+        gate_command: &green_gate/2
+      )
+
+    assert [%{model: model}] = ScriptedAgent.requests(review)
+    assert [%{data: %{"model" => recorded}}] = events(loop, "reviewed")
+    assert recorded == model[:model]
+    {model[:model], model[:effort]}
+  end
+
+  @gate_line "1.2 Run the gates {tier: gate}\n  Verify: `mix openspec.check` green."
+
+  @tag scenario: "coding-loop/FR-2165/S1"
+  test "a change of one mechanical and one gate task is reviewed on the light reviewer, sonnet at medium; a critical one keeps the standard reviewer",
+       %{dir: dir} do
+    lines = ["1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}", @gate_line]
+
+    root = repo!(Path.join(dir, "a"), %{"c" => gated(lines, "coupled")})
+    assert reviewed_on(root) == {"sonnet", "medium"}
+
+    root = repo!(Path.join(dir, "b"), %{"c" => gated(lines, "critical")})
+    assert reviewed_on(root) == {"opus", "high"}
+  end
+
+  @tag scenario: "coding-loop/FR-2165/S2"
+  test "two mechanical tasks and one standard task keep the standard reviewer, opus at medium",
+       %{dir: dir} do
+    lines = [
+      "1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}",
+      "1.2 Edit `lib/c2.ex` {tier: mechanical} {tokens: 1000}",
+      "1.3 Edit `lib/c3.ex` {tier: standard} {tokens: 1000}"
+    ]
+
+    root = repo!(dir, %{"c" => change(lines)})
+    review = ScriptedAgent.start([verdict("pass")])
+    {{:ok, :converged, _}, _} = run_loop(root, ["c"], edits(3), review: review)
+    assert [%{model: model}] = ScriptedAgent.requests(review)
+    assert {model[:model], model[:effort]} == {"opus", "medium"}
+  end
+
+  @tag scenario: "coding-loop/FR-2165/S3"
+  test "a mechanical task that escalated and closed on the standard entry keeps the standard reviewer",
+       %{dir: dir} do
+    lines = [
+      "1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}",
+      "1.2 Edit `lib/c2.ex` {tier: mechanical} {tokens: 1000}"
+    ]
+
+    root = repo!(dir, %{"c" => change(lines)})
+    review = ScriptedAgent.start([verdict("pass")])
+
+    {{:ok, :converged, _}, script} =
+      run_loop(
+        root,
+        ["c"],
+        [
+          %{write: %{"lib/c1.ex" => "RED 1"}},
+          %{write: %{"lib/c1.ex" => "RED 2"}},
+          %{write: %{"lib/c1.ex" => "ok"}},
+          %{write: %{"lib/c2.ex" => "ok"}}
+        ],
+        review: review
+      )
+
+    assert {"sonnet", "medium"} in launched(script)
+    assert [%{model: model}] = ScriptedAgent.requests(review)
+    assert {model[:model], model[:effort]} == {"opus", "medium"}
+  end
+
+  test "config load refuses a light reviewer on the mechanical entry's model and drops a default that would be",
+       %{dir: dir} do
+    root =
+      repo!(Path.join(dir, "a"), %{},
+        config: ~s([models: [coder: "opus", fallback: "sonnet", light_reviewer: "haiku"]])
+      )
+
+    assert_raise ArgumentError, ~r/light_reviewer/, fn -> Config.load(root) end
+
+    root =
+      repo!(Path.join(dir, "b"), %{},
+        config: ~s([models: [coder: "opus", fallback: "haiku", mechanical: "sonnet"]])
+      )
+
+    assert Config.model(Config.load(root), :light_reviewer, :coupled) == nil
+
+    root = repo!(Path.join(dir, "c"), %{})
+    entry = Config.model(Config.load(root), :light_reviewer, :coupled)
+    assert {entry[:model], entry[:effort]} == {"sonnet", "medium"}
   end
 end

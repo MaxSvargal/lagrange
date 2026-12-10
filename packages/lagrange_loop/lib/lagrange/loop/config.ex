@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Config do
   `nil` turns a limit off.
 
   - `models:`: `coder:`, `planner:` (default opus, high), `reviewer:`, `fallback:`,
-    `standard_reviewer:` (opus, medium; high when critical) and `mechanical:`, which when set
+    `standard_reviewer:` (opus, medium; high when critical), `light_reviewer:` (sonnet, medium),
+    the reviewer of a change whose tasks all ran at `gate` or `mechanical`, never on the
+    `mechanical` entry's model (`coding-loop/FR-2165`), and `mechanical:`, which when set
     stands for the `mechanical` tier (`coding-loop/FR-1952`), each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
     or one per blast radius. `tiers:`: a task tier to an entry, an entry per radius or
@@ -103,7 +105,17 @@ defmodule Lagrange.Loop.Config do
   require Logger
 
   @radii [:contained, :coupled, :critical]
-  @roles [:coder, :planner, :reviewer, :fallback, :mechanical, :standard_reviewer]
+  @roles [
+    :coder,
+    :planner,
+    :reviewer,
+    :fallback,
+    :mechanical,
+    :standard_reviewer,
+    :light_reviewer
+  ]
+
+  @light_reviewer [model: "sonnet", effort: "medium"]
 
   @tiers [
     gate: :runner,
@@ -287,6 +299,7 @@ defmodule Lagrange.Loop.Config do
     {section, scout} = scout_model!(section)
     models = models!(Keyword.fetch!(section, :models))
     tiers = tiers!(section[:tiers], models)
+    models = light_reviewer!(models, tiers, Keyword.fetch!(section, :models)[:light_reviewer])
     Enum.each(@radii, &standard_independent!(models, tiers, &1))
     budget!(section[:session_tokens], models)
 
@@ -852,7 +865,7 @@ defmodule Lagrange.Loop.Config do
       )
 
   @doc "The model entry of `role` for a change of blast radius `radius`."
-  @spec model(keyword(), atom(), atom()) :: keyword()
+  @spec model(keyword(), atom(), atom()) :: keyword() | nil
   def model(config, role, radius), do: config |> Keyword.fetch!(:models) |> get_in([role, radius])
 
   @doc """
@@ -1043,6 +1056,36 @@ defmodule Lagrange.Loop.Config do
               "loop: [models: [standard_reviewer:]] and [tiers: [standard:]] both run on #{reviewer} for the radius #{radius}; " <>
                 "the standard_reviewer must run on another model than the tier it checks"
             )
+    end
+  end
+
+  # `coding-loop/FR-2165`: the light reviewer checks `gate` and `mechanical` work, so it must
+  # run on another model than the `mechanical` entry. A set one on that model is refused; the
+  # default on it is dropped, and those reviews take the entry `coding-loop/FR-2157` picks.
+  defp light_reviewer!(models, tiers, given) do
+    light = per_radius!(:light_reviewer, given || @light_reviewer)
+
+    same =
+      for radius <- @radii,
+          mechanical = tiers[:mechanical],
+          mechanical != :runner,
+          light[radius][:model] == mechanical[radius][:model],
+          do: radius
+
+    cond do
+      same == [] ->
+        models ++ [light_reviewer: light]
+
+      given ->
+        radius = hd(same)
+
+        raise ArgumentError,
+              "loop: [models: [light_reviewer:]] and the mechanical entry both run on " <>
+                "#{light[radius][:model]} for the radius #{radius}; " <>
+                "the light_reviewer must run on another model than the tier it checks"
+
+      true ->
+        models
     end
   end
 

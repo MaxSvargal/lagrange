@@ -19,9 +19,9 @@
 
 ## 3. The light reviewer (`coding-loop/FR-2165`)
 
-- [ ] 3.1 {tier: standard} {tokens: 25000} Write `coding-loop/FR-2165/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs`; then add `light_reviewer` to `@roles` and its default in `packages/lagrange_loop/lib/lagrange/loop/config.ex` and pick it in the review launch when every covered task last ran at `gate` or `mechanical` and the change is not `critical`; refuse a `light_reviewer` on the `mechanical` entry's model in `independent!`.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/config.ex -- the light reviewer picked when any task is `mechanical`.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs -- `coding-loop/FR-2165/S2` (sonnet reviewer).
+- [x] 3.1 {tier: standard} {tokens: 25000} Write `coding-loop/FR-2165/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs`; then add `light_reviewer` to `@roles` and its default in `packages/lagrange_loop/lib/lagrange/loop/config.ex` and pick it in the review launch when every covered task last ran at `gate` or `mechanical` and the change is not `critical`; refuse a `light_reviewer` on the `mechanical` entry's model in `independent!`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1218 -- the light reviewer picked when any task is `mechanical` (`Enum.all?` turned `Enum.any?` in `light_review?`; the pick lives in the runner's review launch, the role and default in `config.ex`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs:248 -- `coding-loop/FR-2165/S2` (sonnet/medium reviewer, opus/medium expected); also :60 and :264.
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tier_route_test.exs` green.
 - [ ] 3.2 {no-behavior: docs text} {tier: mechanical} {tokens: 5000} Document `brief:`, `light_reviewer` and the briefed marker in `packages/gatehouse_openspec/usage-rules/` and `docs/agents/conventions.md`.
 
