@@ -344,11 +344,20 @@ defmodule Lagrange.Loop.Warm do
           for dep <- copied, do: relocate(Path.join(into, dep), roots, slot)
         end
 
+        prune_orphans(slot, envs)
         :hit
 
       other ->
         other
     end
+  end
+
+  # ⚠️ A dependency the new lock dropped keeps its build, linked into the `deps/` just replaced.
+  defp prune_orphans(slot, envs) do
+    for %{dep: dep, kind: :dangling} <- Gatehouse.OpenSpec.Warm.check(slot),
+        not File.dir?(Path.join([slot, "deps", dep])),
+        env <- envs,
+        do: File.rm_rf!(Path.join([slot, "_build", env, "lib", dep]))
   end
 
   defp copy_libs(from, into) do

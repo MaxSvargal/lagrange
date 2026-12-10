@@ -497,6 +497,8 @@
     root: "openspec",
     # The notes a ticked behaviour task carries (verification/FR-1337).
     tick_requires: ["Fault-injection:", "Caught-by:"],
+    # Tasks the loop leaves to a person or the orchestrator (coding-loop/FR-891).
+    person_markers: ["Person step", "by the orchestrator"],
     trees: ["packages", "ops"],
     source_dirs: ["lib", "test_kit", "dev", "priv/repo", "test/support"],
     sources: ["ops/lib"],

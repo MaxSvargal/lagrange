@@ -1,9 +1,9 @@
 # Written by the loop_host role (deployment/FR-294); a hand edit is restored.
 [Unit]
-Description=Prepush proofs, below the loop's sessions and attended runs
+Description=Prepush proofs, sharing the CPU evenly with the loop's sessions and attended runs
 
 [Slice]
-CPUWeight=50
-IOWeight=50
+CPUWeight=100
+IOWeight=100
 MemoryHigh={{ lagrange_loop_proof_memory_high }}
 MemoryMax={{ lagrange_loop_proof_memory_max }}

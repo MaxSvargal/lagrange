@@ -25,7 +25,15 @@ defmodule Lagrange.Hosting.Product do
   @callback mail_sender(project :: struct()) ::
               %{name: String.t(), address: String.t(), reply_to: String.t() | nil} | nil
 
-  @optional_callbacks mail_sender: 1
+  @doc """
+  Counts, and with `yes: true` removes, the product's tenant work on this host, such
+  as its projects and sites, through its own delete paths: one report per kind,
+  built with `Lagrange.Hosting.Wipe.sweep/5` (`hosting/FR-1961`). Accounts,
+  organizations and billing stay.
+  """
+  @callback wipe_tenant_work(keyword()) :: [Lagrange.Hosting.Wipe.report()]
+
+  @optional_callbacks mail_sender: 1, wipe_tenant_work: 1
 
   @doc "The module the product registered under the extension's `:product` option, or `nil`."
   @spec impl() :: module() | nil

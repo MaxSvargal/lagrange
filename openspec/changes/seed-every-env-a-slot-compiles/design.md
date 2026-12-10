@@ -66,3 +66,11 @@ read only (the loop database in a `BEGIN READ ONLY` transaction).
   a test sees the same argv.
 - Left out: running the seed build outside the watch's VM so a restart
   does not end it; that is a change to how the watch starts work.
+
+## Decision: one more linking test in the loop package
+
+`packages/lagrange_loop/test.ceiling` raises `hygiene_link` from 3 to 4 for
+`packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs`
+(`coding-loop/FR-1903/S1`): pruning a slot's orphans is only observable through
+a real symlink from the slot's `src` to a sibling directory in the test's own
+tmp dir. The person agreed to the raise on 2026-12-09.

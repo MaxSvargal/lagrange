@@ -669,6 +669,8 @@
       "links a toolchain version to a sibling install in its own tmp dir, never an ancestor",
     "packages/lagrange_loop/test/lagrange/loop/warm_package_seed_test.exs" =>
       "links a built dependency's `priv` to a sibling deps directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs" =>
+      "links a slot's built library `src` to a sibling source directory in its own tmp dir, never an ancestor",
     "packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs" =>
       "links a worktree's `deps` to a sibling directory in its own tmp dir, never an ancestor"
   },

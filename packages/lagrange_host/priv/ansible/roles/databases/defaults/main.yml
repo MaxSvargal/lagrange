@@ -51,3 +51,15 @@ lagrange_pg_dbdirs_sh: >-
   d="$1"; [ -d "$d/base" ] || { echo "$d has no base directory" >&2; exit 3; };
   ls -1A "$d/base" | grep -E '^[0-9]+$' | sort -n | tr '\n' ' '; echo;
   ls -1A "$d/pg_tblspc" 2>/dev/null | grep -cE '^[0-9]+$' || true
+
+# deployment/FR-2233: host accounts that read databases through their peer login, as
+# `{account: NAME, databases: [DB, ...]}`; `state: absent` drops a reader's grants and login.
+lagrange_db_readers: []
+lagrange_db_reader_port: 5432
+lagrange_db_reader_grants:
+  - {type: database, privs: CONNECT}
+  - {type: schema, objs: public, privs: USAGE}
+  - {type: table, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT}
+  - {type: sequence, objs: ALL_IN_SCHEMA, schema: public, privs: SELECT}
+  - {type: default_privs, objs: TABLES, schema: public, privs: SELECT}
+  - {type: default_privs, objs: SEQUENCES, schema: public, privs: SELECT}

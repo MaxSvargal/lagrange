@@ -34,6 +34,18 @@
   ignore_errors: false
   when: lagrange_host is defined
 
+- name: An instance whose ledger row names another release stops the converge before any change
+  ansible.builtin.assert:
+    that: lagrange_ledger_row.release | default('') == lagrange_instance_release
+    fail_msg: >-
+      {{ lagrange_host_ledger }} holds {{ lagrange_product }} with release {{ lagrange_ledger_row.release | default('none') }},
+      and this converge runs it as an instance of release {{ lagrange_instance_release }}: set release
+      {{ lagrange_instance_release }} on {{ lagrange_product }}'s row in lagrange_tenants of the host repo that declares
+      {{ lagrange_host }} and converge it first
+    quiet: true
+  ignore_errors: false
+  when: lagrange_host is defined and lagrange_instance_release | default('') | length > 0
+
 - name: A guest whose pin holds another host contract than the ledger stops the converge before any change
   ansible.builtin.assert:
     that: lagrange_host_contract_held | int == lagrange_host_contract | int
