@@ -77,6 +77,7 @@ defmodule Lagrange.Loop.Config do
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
+  - `budget: [prices:]` sets USD per million tokens by model key (`coding-loop/FR-2166`).
     `session_spend:` halts a turn past that many `session_tokens` of weighted
     tokens (`coding-loop/FR-285`), continued up to `repairs:` times
     (`coding-loop/FR-377`); `change_spend:` holds a change past that many since
@@ -1132,8 +1133,11 @@ defmodule Lagrange.Loop.Config do
   end
 
   defp budget_setting!(budget) do
-    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
-    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [], prices: [])
+
+    budget
+    |> Keyword.update!(:weights, &Lagrange.Loop.Weights.validate!/1)
+    |> Keyword.update!(:prices, &Lagrange.Loop.Prices.validate!/1)
   end
 
   defp budget!(tokens, models) do
