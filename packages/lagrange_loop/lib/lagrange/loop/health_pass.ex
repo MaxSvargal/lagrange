@@ -41,6 +41,7 @@ defmodule Lagrange.Loop.HealthPass do
   }
 
   alias Lagrange.Loop.HealthPass.{
+    BareCheckout,
     Canary,
     Delivery,
     Endings,
@@ -227,6 +228,7 @@ defmodule Lagrange.Loop.HealthPass do
       Units.findings(opts[:units], now, limits) ++
       Trainq.findings(opts[:units], now, limits) ++
       SeatDisk.findings(opts[:units], limits) ++
+      BareCheckout.findings(opts[:units]) ++
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++

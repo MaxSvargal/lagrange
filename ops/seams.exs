@@ -679,6 +679,16 @@
     "packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs" =>
       "holds the forms the row refuses as source text for `testing/FR-1442/S1`"
   },
+  "git_init_bare_pathless" => %{
+    "packages/lagrange_gen/test/lagrange_gen/test_hygiene_bare_init_test.exs" =>
+      "holds the forms the row refuses as source text for `testing/FR-9161/S1`",
+    "packages/lagrange_gen/test/lagrange_gen/test_hygiene_git_init_test.exs" =>
+      "holds a branchless bare init as source text for the sibling row's `testing/FR-1442/S1`",
+    "packages/gatehouse/test/gatehouse/tests/hermetic_git_test.exs" =>
+      "runs the path-less bare init in a child under a caller's GIT_DIR, the oracle of `testing/FR-9160/S1`",
+    "packages/lagrange_host/test/loop_host_bare_checkout_test.exs" =>
+      "reproduces the flip of a loop checkout with a path-less bare init under its GIT_DIR (`deployment/FR-2625`)"
+  },
   "tmp_dir" => %{
     "packages/lagrange_hosting/test/lagrange/hosting/gateway_fresh_host_test.exs" =>
       "builds its linked tree under the system temp directory and removes it on exit (`sandbox/FR-1564`)",
