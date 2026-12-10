@@ -122,7 +122,11 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
        %{tmp_dir: root} do
     repo(root, %{
       "c" => %{
-        "tasks.md" => tasks(["1.1 Plain {tier: deep}", "1.2 Sized {tokens: 20000} {tier: deep}"])
+        "tasks.md" =>
+          tasks([
+            "1.1 Plain in `lib/a.ex` proves `x/FR-1/S1` {tier: deep}",
+            "1.2 Sized in `lib/a.ex` proves `x/FR-1/S1` {tokens: 20000} {tier: deep}"
+          ])
       }
     })
 
@@ -133,7 +137,7 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
   test "verification/FR-1178/S5 approval carries the findings and still approves", %{
     tmp_dir: root
   } do
-    line = "1.1 Build. Verify `mix gatehouse.flake` passes. {tokens: 1000}"
+    line = "1.1 Build. Verify `mix gatehouse.flake` passes. {no-behavior: build} {tokens: 1000}"
 
     repo(root, %{
       "c" => %{

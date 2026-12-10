@@ -1,10 +1,10 @@
 ## 1. The thin-task warning (`verification/FR-9146`)
 
-- [ ] 1.1 {tier: standard} {tokens: 20000} Write `verification/FR-9146/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/thin_task_test.exs`; then add the `:thin` warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`, reusing the path and scenario-id patterns of `Gatehouse.OpenSpec.Tier`.
+- [x] 1.1 {tier: standard} {tokens: 20000} Write `verification/FR-9146/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/thin_task_test.exs`; then add the `:thin` warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`, reusing the path and scenario-id patterns of `Gatehouse.OpenSpec.Tier`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex -- the no-behavior exemption dropped.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/thin_task_test.exs -- `verification/FR-9146/S2` (warning reported).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/thin_task_test.exs` green.
-- [ ] 1.2 {no-behavior: prompt text} {tier: mechanical} {tokens: 6000} Tell the planner prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` to name, on every task it writes, the files it touches and the scenario ids it proves.
+- [x] 1.2 {no-behavior: prompt text} {tier: mechanical} {tokens: 6000} Tell the planner prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` to name, on every task it writes, the files it touches and the scenario ids it proves.
 
 ## 2. The brief turn (`coding-loop/FR-2164`)
 

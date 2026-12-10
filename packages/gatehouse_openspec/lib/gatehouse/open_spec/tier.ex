@@ -120,7 +120,13 @@ defmodule Gatehouse.OpenSpec.Tier do
     |> Enum.filter(& &1)
   end
 
-  defp no_behavior(text) do
+  @doc false
+  @spec scenario?(String.t()) :: boolean()
+  def scenario?(text), do: Regex.match?(@scenario, text)
+
+  @doc false
+  @spec no_behavior(String.t()) :: String.t() | nil
+  def no_behavior(text) do
     case Regex.run(~r/\{no-behavior:([^}]*)\}/, Regex.replace(~r/`[^`]*`/, text, "")) do
       [_, reason] -> String.trim(reason)
       nil -> nil

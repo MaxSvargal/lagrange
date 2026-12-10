@@ -10,14 +10,15 @@ defmodule Gatehouse.OpenSpec.Ready do
   A finding is `%{change:, task:, kind:, level:, message:}`, `kind` one of
   `:mix_task`, `:waits`, `:depends`, `:estimate`, `:tier` (no `{tier:}`
   marker, `verification/FR-9144`), `:marker` (one key marked twice), `:scr` (an open SCR names the task, `verification/FR-9148`),
-  `:scr_unread` (an open SCR that names no task), and `level` `:error` when
+  `:scr_unread` (an open SCR that names no task), `:thin` (no file path or no
+  scenario id, `verification/FR-9146`), and `level` `:error` when
   the task cannot run on the tree or `:warning`. Nothing is compiled and
   nothing leaves the machine; in a tree git does not read, no Mix task is
   reported.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{DependencyMet, Roadmap, Scr, Tasks}
+  alias Gatehouse.OpenSpec.{DependencyMet, Roadmap, Scr, Tasks, Tier}
 
   @type finding :: %{
           change: String.t(),
@@ -30,7 +31,8 @@ defmodule Gatehouse.OpenSpec.Ready do
             | :tier
             | :marker
             | :scr
-            | :scr_unread,
+            | :scr_unread
+            | :thin,
           level: :error | :warning,
           message: String.t()
         }
@@ -67,6 +69,7 @@ defmodule Gatehouse.OpenSpec.Ready do
       waits(root, change, task) ++
         mix_tasks(change, task, defined, outside) ++
         estimate(change, task) ++
+        thin(change, task) ++
         tier(change, task) ++ duplicates(change, task) ++ scr_errors(change, task, scrs)
     end) ++ scr_unread(change, scrs)
   end
@@ -112,6 +115,32 @@ defmodule Gatehouse.OpenSpec.Ready do
     if Map.has_key?(task.markers, "tokens"),
       do: [],
       else: [finding(change, task, :estimate, :warning, "has no {tokens: N} estimate")]
+  end
+
+  # A task a Sonnet turn cannot start from: no file path or no scenario id
+  # (`verification/FR-9146`). A warning only.
+  defp thin(change, task) do
+    tier = task.markers["tier"]
+
+    if Tier.no_behavior(task.text) || tier in ["gate", "mechanical"] do
+      []
+    else
+      missing =
+        [Tasks.paths(task.text) == [] && "file path", !Tier.scenario?(task.text) && "scenario id"]
+        |> Enum.filter(& &1)
+
+      if missing == [],
+        do: [],
+        else: [
+          finding(
+            change,
+            task,
+            :thin,
+            :warning,
+            "is thin: it names no #{Enum.join(missing, " and no ")}"
+          )
+        ]
+    end
   end
 
   defp tier(change, task) do
