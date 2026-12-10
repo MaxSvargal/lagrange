@@ -1,0 +1,4 @@
+## 1. Forward keep-going to the seat (target: one remote prepush names every red lane)
+
+- [ ] 1.1 Write `testing/FR-1752/S1` to `S3` first, red on the base: S1 and S3 in the test of `Gatehouse.HeavyRun.Remote` with a fake `ssh` that records its arguments, S2 in the role's shell test of `lagrange-lane-gate`. Then make `Remote.start/4` and `Remote.submit/4` add `--keep-going` when `Gatehouse.Config.env("GATEHOUSE_KEEP_GOING") == "1"`, and make `lagrange-lane-gate` accept `--keep-going` next to `--hotfix` and export `GATEHOUSE_KEEP_GOING=1` for that run. Fault-injection plan: drop the flag from the detached path only; S1's detached case then sends no `--keep-going`. Second: accept the flag in the script but do not export it; S2 then sees the variable unset. {tokens: 45000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/heavy_run/remote_test.exs` green, and the role's script test green.
