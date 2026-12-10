@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: unattended
+stream: testing
+origin: agent
+metric: seat_prepush_reds_hidden_by_fail_fast lower

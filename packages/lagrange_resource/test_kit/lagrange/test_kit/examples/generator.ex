@@ -185,12 +185,12 @@ if Mix.env() == :test do
       resource
       |> identity_keys()
       |> Enum.reduce(row, fn key, row ->
-        case Map.get(row, key) do
-          value when is_binary(value) ->
-            Map.put(row, key, "#{value}-#{Lagrange.Examples.Given.unique_suffix()}")
-
-          _other ->
-            row
+        with value when is_binary(value) <- Map.get(row, key),
+             %{type: type} when type in [Ash.Type.String, Ash.Type.CiString] <-
+               Ash.Resource.Info.attribute(resource, key) do
+          Map.put(row, key, "#{value}-#{Lagrange.Examples.Given.unique_suffix()}")
+        else
+          _other -> row
         end
       end)
     end

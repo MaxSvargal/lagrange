@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-04
+status: draft
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: unattended
+stream: runtime
+origin: agent
+metric: kernel_named_product_tables lower

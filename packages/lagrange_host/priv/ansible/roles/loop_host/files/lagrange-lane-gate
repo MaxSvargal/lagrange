@@ -1258,30 +1258,61 @@ wait_attachers() {
 }
 
 # Two claims of one new tree would both find no run to join and take two seats; the claim lock makes the match and
-# the claim one step. A dead claimer's lock is taken over.
-claim_lock="$LANE_GATE_LOGS/lane-gate-$repo-claim.lock" claiming=""
+# the claim one step. A dead claimer's lock is taken over. Nothing in the claim ends the entry with 1, which reads as
+# red: a lock lost before its pid landed is claimed again, and a claim past its bound ends busy (deployment/FR-1939).
+claim_lock="$LANE_GATE_LOGS/lane-gate-$repo-claim.lock" claiming="" breaking=""
+claim_pid() { tr -d '[:space:]' 2>/dev/null < "$claim_lock/pid" || true; }
+# A claim lock is stale when its pid is dead, or when it names no pid and is older than a minute.
+claim_stale() {
+  if [ -n "$1" ]; then
+    ! kill -0 "$1" 2>/dev/null
+  else
+    [ -n "$(find "$claim_lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+  fi
+}
+# Removes the stale lock that named PID, under a removal lock one waiter holds at a time, after reading it again there:
+# another waiter may have removed the same stale lock and a new claimer taken it since PID was read. A removal lock
+# older than a minute belonged to a waiter that died inside it, as a removal takes milliseconds. Succeeds when it
+# removed the lock.
+break_claim() {
+  local seen="$1" gone=1
+  if ! mkdir "$claim_lock.break" 2>/dev/null; then
+    [ -z "$(find "$claim_lock.break" -maxdepth 0 -mmin +1 2>/dev/null)" ] || rm -rf "$claim_lock.break"
+    return 1
+  fi
+  breaking=1
+  if [ "$(claim_pid)" = "$seen" ] && claim_stale "$seen"; then
+    rm -rf "$claim_lock"
+    gone=0
+  fi
+  rm -rf "$claim_lock.break"
+  breaking=""
+  return "$gone"
+}
 take_claim() {
-  local i=0 pid
-  until mkdir "$claim_lock" 2>/dev/null; do
-    pid="$(tr -d '[:space:]' 2>/dev/null < "$claim_lock/pid" || true)"
-    if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } ||
-      { [ -z "$pid" ] && [ -n "$(find "$claim_lock" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
-      rm -rf "$claim_lock"
-      continue
+  local i=0 pid=""
+  while :; do
+    if mkdir "$claim_lock" 2>/dev/null; then
+      if { echo "$$" > "$claim_lock/pid"; } 2>/dev/null && [ "$(claim_pid)" = "$$" ]; then
+        claiming=1
+        return 0
+      fi
+    else
+      pid="$(claim_pid)"
+      ! claim_stale "$pid" || ! break_claim "$pid" || continue
     fi
     if [ "$i" -ge 3600 ]; then
-      printf 'lagrange-lane-gate: the claim lock of %s is held by pid %s; the host is busy\n' "$repo" "$pid" >&2
+      printf 'lagrange-lane-gate: the claim lock of %s is held by pid %s; the host is busy\n' "$repo" "${pid:--}" >&2
       exit "$busy"
     fi
     sleep 0.1
     i=$((i + 1))
   done
-  echo "$$" > "$claim_lock/pid"
-  claiming=1
 }
 release_claim() {
-  [ -z "$claiming" ] || rm -rf "$claim_lock"
-  claiming=""
+  [ -z "$breaking" ] || rm -rf "$claim_lock.break"
+  if [ -n "$claiming" ] && [ "$(claim_pid)" = "$$" ]; then rm -rf "$claim_lock"; fi
+  claiming="" breaking=""
 }
 
 prove_mark="$LANE_GATE_LOGS/lane-gate-$repo-main-prove" main_prove=""
