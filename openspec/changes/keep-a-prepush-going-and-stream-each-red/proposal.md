@@ -6,6 +6,14 @@ Today a run stops at its first red unless `GATEHOUSE_KEEP_GOING=1` is set (desig
 
 This change supersedes the stop-at-first-red bullets of `bound-the-prepush-plan-and-stop-it-at-the-first-red` (the server proof's default of 0 in `deployment/FR-257`, and the run-wide stop of `testing/FR-1123` as the default) and the default of `testing/FR-1308` and `testing/FR-1073`: the stop stays, as an opt-in per run.
 
+## Evidence
+
+- 2026-12-10, orchestrator readings of the verdict stream on 178 and the prepush logs on 130: a healthy RESHER prepush
+  takes about 3000-3700 s (`test-N` partitions 650-1164 s, `browser` about 773 s, `committed` about 680 s), so an agent
+  that sees one red per pass waits up to an hour per red. Since 2026-12-06 prepushes started on 130 stalled about
+  8000 s on a refused key before their first step (RESHER `0c2949aa` 7993 s, Lagrange `3f66f59c` 11929 s); the order
+  of the levers is in `cut-the-prepush-wall-to-a-third`.
+
 ## What Changes
 
 - **A gate keeps going past a red by default** (`testing/FR-1832`). `GATEHOUSE_KEEP_GOING` is 1 when unset: every step runs, each step's test lanes all start, and the cheap stage and fast reds of `testing/FR-1308` and `testing/FR-1321` stop nothing. A run opts out with `mix prepush --stop-at-first-red` (any `mix gatehouse.run GATE`) or `GATEHOUSE_KEEP_GOING=0`, which restores the stop rules as they are. The verdict stays red when any step was red, and the summary lists every red step.

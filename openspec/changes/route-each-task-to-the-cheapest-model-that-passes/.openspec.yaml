@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: approved
 level: process
-depends_on: [pick-the-model-and-effort-by-task-class, route-turns-by-measured-results, record-agent-work-in-one-event-shape, ship-the-orchestrator-skill]
+depends_on: [route-each-task-by-its-tier, route-turns-by-measured-results, record-agent-work-in-one-event-shape, ship-the-orchestrator-skill]
 blast_radius: contained
 autonomy: attended
 stream: coding-loop

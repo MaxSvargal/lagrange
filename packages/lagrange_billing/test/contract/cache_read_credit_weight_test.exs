@@ -169,6 +169,7 @@ defmodule Lagrange.Billing.CacheReadCreditWeightTest do
   end
 
   @tag scenario: "metering/FR-043/S3"
+  @tag subject: "metering/FR-043/S3/hard-limit-at-weighted-allowance"
   test "the hard limit falls at the allowance in weighted usage", ctx do
     with_config(:lagrange_kernel, %{product: TenthRelease})
     mixed(ctx, 2_461_785)
@@ -187,6 +188,7 @@ defmodule Lagrange.Billing.CacheReadCreditWeightTest do
   end
 
   @tag scenario: "metering/FR-043/S3"
+  @tag subject: "metering/FR-043/S3/renewal-overage-weighted"
   test "the renewal's overage counts the standing's weighted usage", ctx do
     with_config(:lagrange_kernel, %{product: TenthRelease})
     Ash.Seed.update!(ctx.plan, %{overage_prices: %{"USD" => 20}})

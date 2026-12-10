@@ -12,11 +12,17 @@ defmodule Mix.Tasks.Gatehouse.Passed do
   this checkout is clean, and the answer names that worktree (`testing/FR-1411`).
   It runs no step, so the pre-push hook calls it.
 
+  `precommit`, the gate the trunk pre-push reads (`testing/FR-1190`), also
+  passes on a green `precommit` verdict of the commit's tree
+  (`testing/FR-1113`) and on a recorded `prepush` pass of the commit
+  (`testing/FR-9158`).
+
   With `openspec.check` it takes the commits a push sends and exits 0 when
   the tree of each has a green `openspec.check` verdict of the current check
   build, the `build/0` of the project's `openspec.check` task, printing one
   line per tree (`gates/FR-066`).
 
+      mix gatehouse.passed precommit <commit>
       mix gatehouse.passed prepush <commit>
       mix gatehouse.passed openspec.check <commit>...
   """
@@ -31,21 +37,81 @@ defmodule Mix.Tasks.Gatehouse.Passed do
       do: exit({:shutdown, 1})
   end
 
+  def run(["precommit", commit]) do
+    root = Gatehouse.Config.root()
+
+    case precommit_passed(commit, root) do
+      {:ok, how} ->
+        Mix.shell().info("precommit: passed on #{commit}, #{how}")
+
+      {:error, reason} ->
+        Mix.shell().error(
+          message("precommit", commit, root) <> if(reason, do: " (#{reason})", else: "")
+        )
+
+        exit({:shutdown, 1})
+    end
+  end
+
   def run([gate, commit]) do
     root = Gatehouse.Config.root()
 
-    with false <- Gatehouse.Gates.passed?(gate, commit, root),
-         {:error, reason} <- Gatehouse.PassImport.sibling(gate, commit, root) do
-      Mix.shell().error(message(gate, commit, root) <> if(reason, do: " (#{reason})", else: ""))
+    case recorded(gate, commit, root) do
+      {:ok, nil} ->
+        Mix.shell().info("#{gate}: passed on #{commit}")
 
-      exit({:shutdown, 1})
-    else
-      true -> Mix.shell().info("#{gate}: passed on #{commit}")
-      {:ok, worktree} -> Mix.shell().info("#{gate}: passed on #{commit}, recorded in #{worktree}")
+      {:ok, worktree} ->
+        Mix.shell().info("#{gate}: passed on #{commit}, recorded in #{worktree}")
+
+      {:error, reason} ->
+        Mix.shell().error(message(gate, commit, root) <> if(reason, do: " (#{reason})", else: ""))
+        exit({:shutdown, 1})
     end
   end
 
   def run(_argv), do: Mix.raise("Usage: mix gatehouse.passed <gate> <commit>")
+
+  # A ledger row of `gate` for `commit` here or in a sibling worktree
+  # (`testing/FR-940`, `testing/FR-1411`): `{:ok, nil | worktree}`.
+  defp recorded(gate, commit, root) do
+    with false <- Gatehouse.Gates.passed?(gate, commit, root),
+         {:error, reason} <- Gatehouse.PassImport.sibling(gate, commit, root) do
+      {:error, reason}
+    else
+      true -> {:ok, nil}
+      {:ok, worktree} -> {:ok, worktree}
+    end
+  end
+
+  # The trunk pre-push reads this (`testing/FR-1190`): a green `precommit`
+  # verdict on the commit's tree (`testing/FR-1113`), a `precommit` ledger
+  # row, or a recorded `prepush` pass, which runs every precommit step
+  # and more (`testing/FR-9158`).
+  defp precommit_passed(commit, root) do
+    with :none <- precommit_verdict(commit, root),
+         {:error, reason} <- recorded("precommit", commit, root),
+         {:error, _prepush} <- recorded("prepush", commit, root) do
+      {:error, reason}
+    else
+      {:verdict, at} -> {:ok, "green verdict #{at} on its tree"}
+      {:ok, nil} -> {:ok, "recorded"}
+      {:ok, worktree} -> {:ok, "recorded in #{worktree}"}
+    end
+  end
+
+  defp precommit_verdict(commit, root) do
+    with {out, 0} <-
+           System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{tree}"],
+             cd: root,
+             stderr_to_stdout: true
+           ),
+         %{"status" => "ok", "at" => at} <-
+           Gatehouse.Verdicts.fetch(root, String.trim(out), "precommit") do
+      {:verdict, at}
+    else
+      _ -> :none
+    end
+  end
 
   defp check_passed?(commit, build, root) do
     case System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{tree}"],

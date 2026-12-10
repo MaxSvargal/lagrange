@@ -320,4 +320,79 @@ defmodule Lagrange.Loop.TokensTest do
              )
     end
   end
+
+  describe "coding-loop/FR-2166 cost per closed task, coding-loop/FR-2167 the gap list" do
+    test "the day's cost over its closed tasks, not over all turns" do
+      turns = [
+        turn(at(1), "A", %{cost: 0.6, cost_unpriced: 5}),
+        turn(at(2), "A", %{cost: 0.4, cost_gap: %{"computed" => 0.4, "cli" => 0.5}}),
+        turn(at(3), "A", %{cost: nil})
+      ]
+
+      [day] = report(data(turns, [], [at(2, 30), at(3, 30)]))["days"]
+      assert day["cost"] == 1.0
+      assert day["cost_per_closed"] == 0.5
+      assert day["unpriced_tokens"] == 5
+
+      assert Enum.any?(
+               Tokens.lines(report(data(turns, [], [at(2, 30)]))),
+               &String.contains?(&1, "cost 1.0 (1.0 per closed task")
+             )
+    end
+
+    test "the week's gaps are listed with their share of turns" do
+      turns = [
+        turn(at(1), "A", %{cost: 0.4, cost_gap: %{"computed" => 0.4, "cli" => 0.5}}),
+        turn(at(2), "A", %{cost: 0.4})
+      ]
+
+      report = report(data(turns))
+      assert %{"turns" => [%{"computed" => 0.4, "cli" => 0.5}], "share" => 0.5} = report["gaps"]
+      lines = Tokens.lines(report)
+      assert Enum.any?(lines, &String.contains?(&1, "computed 0.4  cli 0.5"))
+      assert "cost gaps 50.0% of turns" in lines
+    end
+  end
+
+  describe "coding-loop/FR-2161 the scout rows" do
+    test "a turn's scout figures become a row of role scout" do
+      d = %{
+        "scout_calls" => 3,
+        "scout_input" => 6,
+        "scout_cache_creation" => 100,
+        "scout_cache_read" => 200,
+        "scout_output" => 28,
+        "scout_weighted" => 77,
+        "scout_over_100k" => 1
+      }
+
+      turns = [
+        turn(at(1), "A", %{calls: 2, input: 4, weighted: 500}) |> Map.put(:scout, scout_of(d))
+      ]
+
+      rows = report(data(turns))["rows"]
+      assert [coder, scout] = Enum.sort_by(rows, & &1["role"])
+      assert coder["role"] == "coder" and coder["weighted"] == 500
+      assert %{"calls" => 3, "weighted" => 77, "input" => 6, "scout_over_100k" => 1} = scout
+
+      assert Enum.any?(
+               Tokens.lines(report(data(turns))),
+               &String.contains?(&1, "calls over 100K 1")
+             )
+    end
+
+    defp scout_of(d) do
+      %{
+        calls: d["scout_calls"],
+        input: d["scout_input"],
+        cache_creation: d["scout_cache_creation"],
+        cache_write_5m: 0,
+        cache_write_1h: 0,
+        cache_read: d["scout_cache_read"],
+        output: d["scout_output"],
+        weighted: d["scout_weighted"],
+        over_100k: d["scout_over_100k"]
+      }
+    end
+  end
 end

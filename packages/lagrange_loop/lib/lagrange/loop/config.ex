@@ -11,7 +11,9 @@ defmodule Lagrange.Loop.Config do
     stands for the `mechanical` tier (`coding-loop/FR-1952`), each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
     or one per blast radius. `tiers:`: a task tier to an entry, an entry per radius or
-    `:runner`, over the defaults `@tiers` (`coding-loop/FR-2157`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
+    `:runner`, over the defaults `@tiers` (`coding-loop/FR-2157`). `turn_kinds:`: modules that
+    implement `Lagrange.Loop.Turn`, added to the platform's kinds (`coding-loop/FR-2179`). `ladder:`: a tier to
+    `{AFTER, NEXT}` over `Lagrange.Loop.Turn.Ladder.defaults/0` (`coding-loop/FR-2181`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
   - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
     (`coding-loop/FR-045`), and `deploy:`, the argv run for `mix host.deploy`
     (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`, `build:`, `env:`),
@@ -77,6 +79,7 @@ defmodule Lagrange.Loop.Config do
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
   - `budget: [weights:]` weighs each token class (`coding-loop/FR-453`).
+  - `budget: [prices:]` sets USD per million tokens by model key (`coding-loop/FR-2166`).
     `session_spend:` halts a turn past that many `session_tokens` of weighted
     tokens (`coding-loop/FR-285`), continued up to `repairs:` times
     (`coding-loop/FR-377`); `change_spend:` holds a change past that many since
@@ -140,6 +143,8 @@ defmodule Lagrange.Loop.Config do
     coder_rules: [],
     bash_output_chars: 15_000,
     scout_model: "haiku",
+    turn_kinds: [],
+    ladder: nil,
     task_share: 0.25,
     line_tasks: 12,
     line_affinity: 0.5,
@@ -289,6 +294,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:models, models)
     |> Keyword.put(:scout_model, scout)
     |> Keyword.put(:tiers, tiers)
+    |> Keyword.put(:ladder, Lagrange.Loop.Turn.Ladder.check!(section[:ladder], tiers))
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
@@ -319,6 +325,7 @@ defmodule Lagrange.Loop.Config do
     |> idle_rounds!()
     |> bash_output_chars!()
     |> silent_stop_after!()
+    |> turn_kinds!()
   end
 
   @doc """
@@ -339,6 +346,18 @@ defmodule Lagrange.Loop.Config do
     case config[:idle_rounds] do
       false -> nil
       n when is_integer(n) -> n
+    end
+  end
+
+  # coding-loop/FR-2179: the product's turn kinds, checked with the platform's before a task is picked.
+  defp turn_kinds!(section) do
+    case section[:turn_kinds] do
+      kinds when is_list(kinds) ->
+        Lagrange.Loop.Turn.Registry.check!(section)
+        section
+
+      other ->
+        raise ArgumentError, "loop: [turn_kinds: #{inspect(other)}] is not a list of modules"
     end
   end
 
@@ -1132,8 +1151,11 @@ defmodule Lagrange.Loop.Config do
   end
 
   defp budget_setting!(budget) do
-    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [])
-    Keyword.update!(budget, :weights, &Lagrange.Loop.Weights.validate!/1)
+    budget = Keyword.validate!(budget, weekly_tokens: nil, reserve: nil, weights: [], prices: [])
+
+    budget
+    |> Keyword.update!(:weights, &Lagrange.Loop.Weights.validate!/1)
+    |> Keyword.update!(:prices, &Lagrange.Loop.Prices.validate!/1)
   end
 
   defp budget!(tokens, models) do

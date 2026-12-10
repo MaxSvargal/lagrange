@@ -196,7 +196,8 @@ defmodule LagrangeHost.Source do
                "+refs/heads/main:refs/heads/main"
              ]),
            {n, 0} <- run_git(["--git-dir=" <> scratch, "rev-list", "--count", range]),
-           {k, 0} <- run_git(["--git-dir=" <> scratch, "rev-list", "--count", range, "--", @deployed]) do
+           {k, 0} <-
+             run_git(["--git-dir=" <> scratch, "rev-list", "--count", range, "--", @deployed]) do
         "#{String.trim(n)} commits behind, #{String.trim(k)} touch #{@deployed} (roles and gate scripts)"
       else
         {out, _status} -> "the commits behind are unknown: #{last_line(out)}"

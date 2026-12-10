@@ -1,5 +1,5 @@
 defmodule Ops.PrePushHookTest do
-  @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's prepush record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
+  @moduledoc "The repository's hooks are gatehouse's: a push to main reads the landing's precommit record, any other push runs the process check, and no other hook directory exists (`testing/FR-1190`)."
   use ExUnit.Case, async: true
   # guards: packages/gatehouse/priv/githooks/pre-push
 
@@ -44,8 +44,8 @@ defmodule Ops.PrePushHookTest do
   end
 
   @tag scenario: "testing/FR-1190/S1"
-  test "a push to main reads the prepush record and runs no suite", %{tmp_dir: repo} do
-    trunk = ["gatehouse.passed prepush #{@sha}", "gatehouse.openspec.tree_check #{@sha}"]
+  test "a push to main reads the precommit record and runs no suite", %{tmp_dir: repo} do
+    trunk = ["gatehouse.passed precommit #{@sha}", "gatehouse.openspec.tree_check #{@sha}"]
     assert hook(repo, "refs/heads/main", @sha) == {0, trunk}
     assert hook(repo, "refs/heads/master", @sha) == {0, trunk}
   end
@@ -57,7 +57,7 @@ defmodule Ops.PrePushHookTest do
              {1, ["gatehouse.passed openspec.check #{@sha}", "openspec.check", "openspec.check"]}
 
     assert hook(repo, "refs/heads/main", @sha, ["gatehouse.passed"]) ==
-             {1, ["gatehouse.passed prepush #{@sha}"]}
+             {1, ["gatehouse.passed precommit #{@sha}"]}
 
     assert hook(repo, "refs/heads/main", @zero, ["openspec.check"]) ==
              {1, ["openspec.check", "openspec.check"]}

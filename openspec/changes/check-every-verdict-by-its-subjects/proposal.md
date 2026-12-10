@@ -1,6 +1,6 @@
 ## Why
 
-The reviewer answers with one verdict schema (`packages/lagrange_loop/lib/lagrange/loop/reviewer.ex:25-46`): `verdict`, free `findings` and `summary`. A model can answer `pass` without saying anything about a point the runner cared about, and nothing notices. Four approved requirements each fix this for themselves with a list the runner computes and the model must answer item by item:
+The reviewer answers with one verdict schema (`packages/lagrange_loop/lib/lagrange/loop/turn/review.ex:28-61`): `verdict`, free `findings` and `summary`. A model can answer `pass` without saying anything about a point the runner cared about, and nothing notices. Four approved requirements each fix this for themselves with a list the runner computes and the model must answer item by item:
 
 - `coding-loop/FR-1630` (`check-access-in-every-review-and-task-record`): a `checklist` of access subjects answered `met`, `missing` or `n/a`.
 - `coding-loop/FR-2178` (`check-design-decisions-and-nil-tenants-in-review`): design decisions answered `met`, `scr` or `departed`, and tenant fields answered `met` or `missing`.

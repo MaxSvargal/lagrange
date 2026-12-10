@@ -81,11 +81,14 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
   describe "captured lines" do
     for {{line, decoder, expected}, index} <- Enum.with_index(@captured) do
       @tag captured: index
+      @tag subject: "Lagrange.ModelAccess.Cli.Events/captured-#{index}"
       test "#{index}: #{decoder} of #{String.slice(line, 0, 60)}" do
         assert decode(unquote(decoder), unquote(line)) == unquote(Macro.escape(expected))
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/the-opening-report-travels-under-its-subtype-parse-is-open-o"
     test "the opening report travels under its subtype; parse is open over type" do
       assert [{:harness_event, "init", %{"model" => "claude-opus-4-6"} = fields}] =
                decode(:harness_events, @system_init)
@@ -101,6 +104,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
   end
 
   describe "invocation" do
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Args/argv-is-the-stream-json-contract-whatever-the-options"
     property "argv is the stream-json contract, whatever the options" do
       check all(prompt <- prompt(), opts <- invocation_opts()) do
         args = Args.invocation_args(prompt, opts)
@@ -124,6 +129,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
   end
 
   describe "decoding untrusted envelopes" do
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/no-envelope-makes-a-decoder-raise-and-the-readers-stay-disjo"
     property "no envelope makes a decoder raise, and the readers stay disjoint" do
       check all(envelope <- envelope(), max_runs: 400) do
         deltas = Events.block_deltas(envelope)
@@ -155,6 +162,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/a-delta-s-text-is-carried-byte-for-byte-under-its-block-pare"
     property "a delta's text is carried byte for byte under its block, parent or not" do
       check all(
               kind <-
@@ -182,6 +191,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/a-system-subtype-is-a-lifecycle-row-only-when-it-is-in-the-c"
     property "a system subtype is a lifecycle row only when it is in the closed set" do
       check all(
               subtype <-
@@ -206,6 +217,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
   end
 
   describe "labels and sub-agent turns" do
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/a-label-is-the-trimmed-text-after-a-leading-marker-at-most-6"
     property "a label is the trimmed text after a leading marker, at most 60 graphemes" do
       check all(
               rest <- string(:printable, max_length: 120),
@@ -221,6 +234,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/only-the-tool-use-right-after-a-closing-label-line-is-named"
     property "only the tool_use right after a closing label line is named" do
       check all(
               lines <- list_of(string(:alphanumeric), max_length: 3),
@@ -255,6 +270,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/a-turn-is-a-parented-assistant-or-user-message-s-text-never"
     property "a turn is a parented assistant or user message's text, never empty" do
       check all(
               role <- member_of(["assistant", "user", "stream_event", "system"]),
@@ -286,6 +303,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
   end
 
   describe "the terminal event" do
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/the-cause-comes-from-the-subtype-and-the-harness-account-tra"
     property "the cause comes from the subtype and the harness account travels beside it" do
       check all(
               subtype <-
@@ -336,6 +355,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/usage-is-self-reported-snake-case-counts-and-an-empty-readin"
     property "usage is self-reported snake_case counts, and an empty reading is unmeterable" do
       fields = ~w(input_tokens output_tokens cache_creation_input_tokens cache_read_input_tokens)
 
@@ -374,6 +395,8 @@ defmodule Lagrange.ModelAccess.DelegatedProtocolKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Events/the-key-is-session-id-plus-the-result-s-own-uuid-origin-by-t"
     property "the key is session id plus the result's own uuid, origin by the preset" do
       check all(
               session <- one_of([constant(nil), string(:alphanumeric, min_length: 1)]),

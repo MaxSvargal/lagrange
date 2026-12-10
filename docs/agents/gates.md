@@ -129,15 +129,26 @@ from them; `mix gates.check` fails on a step with no fix.
   passed on its content key is reported as passed earlier, and a check that
   reads the whole tree runs; `mix prepush --all` passes `--all` through
   (`testing/FR-1290`).
-  A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
-  returns at once on a tree that already passed (`testing/FR-1113`).
-  `pre-push` reads no `prepush` pass.
-- **A product's `prepush` alias ends with `gatehouse.passed.record
-  prepush`** (`testing/FR-1286`), or a green run leaves no pass for the
-  loops and the lander to read; no push waits on it. The product preset's
-  `alias_check` step in `precommit` (`mix gatehouse.alias.check`) fails on
-  such an alias before any push, and the hook's refusal names the missing
-  step. RESHER's `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
+- **A push to `main` needs only the landing's green `precommit` on its
+  head** (`testing/FR-1190`, `testing/FR-9158`): the hook runs `mix
+  gatehouse.passed precommit <sha>`, which reads the precommit verdict of the
+  commit's tree (`testing/FR-1113`), and a recorded `prepush` pass counts too.
+  No push waits on a `prepush` pass, but a range that deletes or renames a
+  package reads it, since only its canary step proves no product still names
+  the package (`testing/FR-1043`). The whole `mix prepush` otherwise proves
+  `main` after the move
+  (`deployment/FR-295`, `prove-main-on-each-move`), and its red files a
+  repair item (`coding-loop/FR-238`, `repair-a-red-main-by-itself`). Owner
+  rule of 2026-12-10.
+  (check: packages/gatehouse/test/gatehouse/passed_precommit_test.exs)
+- **A product's `precommit` and `prepush` aliases end with
+  `gatehouse.passed.record GATE`** (`testing/FR-1286`), or a green run
+  leaves no pass and the trunk `pre-push` hook refuses the push. A
+  `precommit` record is a verdict on the working tree, kept on a dirty tree
+  (`testing/FR-1191`). The product preset's `alias_check` step in
+  `precommit` (`mix gatehouse.alias.check`) fails on such an alias before
+  any push, and the hook's refusal names the missing step. RESHER's
+  `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
   (check: packages/gatehouse/test/gatehouse/alias_check_test.exs)
 - **A served product answers health and runs one-off commands through the
   release kit** (`deployment/FR-390` to `FR-392`):

@@ -138,6 +138,8 @@ An open task carries `{tier: gate|mechanical|standard|deep}`; `loop: [tiers:]`
 maps it to a coder model and `standard_reviewer` reviews a change with no
 deep task (`coding-loop/FR-2157`, the apply-change skill). (check: openspec_check)
 
+A turn's `cost` is its calls' USD at `loop: [budget: [prices:]]`, each call priced by its model (`coding-loop/FR-2166`; defaults from `Lagrange.Models`, list prices of 2026-11-03). `cost_gap` marks a turn whose `cost` and the CLI's `total_cost_usd` differ by more than 5% (`coding-loop/FR-2167`); weighted tokens (`coding-loop/FR-453`) stay the unit of caps.
+
 A new field of the gate step struct, a new read of a `GATEHOUSE_` or
 `LAGRANGE_` environment variable, or a new file under `ops/baselines/`
 belongs to its owner change: a commit of the range names one of the

@@ -4,6 +4,15 @@ Owner rule 2026-12-04: a light gate (`precommit`, `precommit-step:NAME`, `files:
 
 The callers inside the VM already overflow at once: the precommit offload (`Gatehouse.GateSlot.Offload`, `testing/FR-1247`), the overload rerun of a precommit step (`testing/FR-1476`), the loop's routed gate and `mix lagrange.focus` (`coding-loop/FR-1891`), and trainq's cheap check (`packages/lagrange_loop/lib/lagrange/loop/focused_tests.ex:99`). The one caller that waits is the mix of a loop host that builds nothing, `lagrange-mix` (`deployment/FR-1676`), which sends every mix command as `mix:SPEC`: on exit 75 it runs here only while the load is under the cores (`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:238`), and 130 pins its load file high (`nofallback-1202`: fallback builds in each worktree wrote the wrong deps into the shared cache), so it waits. RESHER bridges this outside Lagrange with a host script on 130 that runs `format --check-formatted`, `credo --strict` and its cyrillic lint in a warm clone when 178 answers 75. This change makes that the platform's behaviour, so the bridge can go.
 
+## Evidence
+
+- 2026-12-10, prepush logs on 130 (`prepush-0c2949aa.log`, `prepush-1ad871ee.log`): every mix call printed
+  "gate@178.172.172.255: Permission denied (publickey)", which the shim counts as busy, then "all 4 fallback slots of
+  this host are taken" and "waited 7200 s for a seat of resher; stopped"; in `1ad871ee` the stopped call was
+  `mix assets.build`, so the prepush ended as a missing-input red. A light gate there never reached the local run of
+  this change, which starts on exit 75 only; `coding-loop/FR-2253` of `cut-the-prepush-wall-to-a-third` sends it here
+  on a refused key too. Red `green-full` rows of those days: RESHER 7993-8832 s, Lagrange 7998-11929 s and one 83083 s.
+
 ## What Changes
 
 - **A busy light gate runs in the warm checkout here (`deployment/FR-2022`).** On exit 75 before a seat took the run, a mix command other than `lagrange.loop`, `prepush` and `gatehouse.heavy` runs at once in REPO's warm checkout, `LAGRANGE_MIX_WARM/REPO` (default `$LAGRANGE_MIX_CACHE/warm/REPO`): under the checkout's lock, one local run per repository, a second waiting on it; the sent work tree checked out detached; `lagrange-mix-seat` running it at nice 19 with `LAGRANGE_MIX_RUN=local:PID` and `GATEHOUSE_LOCAL_ONLY=1`; the checkout back at its HEAD afterwards. Its output, exit, changed files, index, commit and verdict rows come back as a seat's do.

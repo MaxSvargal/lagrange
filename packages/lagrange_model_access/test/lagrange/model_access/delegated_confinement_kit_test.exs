@@ -35,6 +35,7 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementKitTest do
 
   describe "a launch confined to tenant A" do
     for {label, target, expected} <- @reach do
+      @tag subject: "Lagrange.ModelAccess.Cli.Launch/reach-#{target}"
       test "#{expected}: #{label}", %{a: a, b: b} = layout do
         {command, args} = reach(unquote(target), layout)
         {status, out} = launch(command, args, storage_path: a)
@@ -49,6 +50,8 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Launch/still-reaches-the-credential-it-was-given-and-none-launches"
     test "still reaches the credential it was given, and none launches unconfined", layout do
       sentinel = "fake-key-sentinel-#{System.unique_integer([:positive])}"
       env = [{"CLAUDE_CODE_OAUTH_TOKEN", sentinel}]
@@ -60,6 +63,8 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.ModelAccess.Cli.Launch/any-tenant-names-and-any-spelling-of-the-sibling-path-stay-r"
     property "any tenant names and any spelling of the sibling path stay refused", %{root: root} do
       check all(
               [name_a, name_b] <-
@@ -89,6 +94,7 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementKitTest do
     end
 
     for {egress, expected} <- [{nil, :reaches}, {{:loopback_only, 9}, :refused}] do
+      @tag subject: "Lagrange.ModelAccess.Cli.Launch/direct-dial-#{expected}"
       test "#{inspect(egress)} #{expected} a direct dial", %{curl: curl, url: url, a: a} do
         {status, out} =
           launch(curl, ["-sS", "--noproxy", "*", "-m", "5", url],
@@ -115,6 +121,7 @@ defmodule Lagrange.ModelAccess.DelegatedConfinementKitTest do
     ]
 
     for {label, kind, opts} <- @reaped do
+      @tag subject: "Lagrange.ModelAccess.Cli.Launch/teardown-#{String.replace(label, " ", "-")}"
       test "🔒 #{label} and its confiner do not survive teardown", %{a: a} do
         d = 7_200 + System.unique_integer([:positive])
         {command, args, expected} = probe(unquote(kind), d, d + 1)
