@@ -135,11 +135,11 @@
       lagrange_wireguard_enabled set, or set lagrange_gateway_launch_key to the platform's public key
     quiet: true
 
-- name: The launch key may run the launcher and nothing else
+- name: The launch key may run the forced command and nothing else
   ansible.posix.authorized_key:
     user: "{{ lagrange_gateway_account }}"
     key: "{{ lagrange_gateway_launch_key }}"
-    key_options: 'restrict,command="{{ lagrange_gateway_userns | join(" ") }} {{ lagrange_gateway_launcher }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }} {{ lagrange_gateway_socket }}"'
+    key_options: 'restrict,command="{{ lagrange_gateway_userns | join(" ") }} {{ lagrange_gateway_command }} {{ lagrange_gateway_slice_dir }} {{ lagrange_gateway_systemd_run }} {{ lagrange_gateway_socket }}"'
     exclusive: true
     manage_dir: true
 
@@ -150,11 +150,11 @@
   failed_when: false
   check_mode: false
 
-- name: Read-back, every accepted key is restricted to the launcher
+- name: Read-back, every accepted key is restricted to the forced command
   ansible.builtin.assert:
     that: >-
       (lagrange_gateway_authorized.content | default('') | b64decode).splitlines() | reject('match', '^\s*(#|$)')
-      | reject('match', '^restrict,command="' ~ (lagrange_gateway_userns + [lagrange_gateway_launcher]) | join(' ') ~ ' ') | list | length == 0
-    fail_msg: "{{ lagrange_gateway_home }}/.ssh/authorized_keys holds a key not restricted to {{ lagrange_gateway_launcher }}"
+      | reject('match', '^restrict,command="' ~ (lagrange_gateway_userns + [lagrange_gateway_command]) | join(' ') ~ ' ') | list | length == 0
+    fail_msg: "{{ lagrange_gateway_home }}/.ssh/authorized_keys holds a key not restricted to {{ lagrange_gateway_command }}"
     quiet: true
   when: not ansible_check_mode

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Managed by ops/ansible (role gateway). The forced command of the launch key
+# (sandbox/FR-1559): `connect workspace` relays stdin and stdout to the
+# workspace service's socket; every other verb goes to the ex_sandbox
+# launcher with this command's arguments.
+set -eu
+
+if [ "${SSH_ORIGINAL_COMMAND:-}" = "connect workspace" ]; then
+  socket='{{ lagrange_gateway_workspace_socket }}'
+  if [ ! -S "$socket" ]; then
+    printf '%s-gateway-command: refused: no workspace socket at %s\n' '{{ lagrange_product }}' "$socket" >&2
+    exit 64
+  fi
+  exec socat STDIO "UNIX-CONNECT:$socket"
+fi
+
+exec '{{ lagrange_gateway_launcher }}' "$@"
