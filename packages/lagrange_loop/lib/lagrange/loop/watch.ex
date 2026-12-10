@@ -436,6 +436,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
       Lagrange.Loop.Seat.item(root, crash.now, config, rows, decision.waiting)
+      Lagrange.Loop.Seat.busy_item(root, crash.now, config)
     end
 
     decision =
