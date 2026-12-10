@@ -7,4 +7,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate land-on-precommit-and-prove-main-after --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000}
+- [x] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check`, `openspec validate land-on-precommit-and-prove-main-after --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000}
+  Verify: `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` exit 0, `openspec validate land-on-precommit-and-prove-main-after --strict` valid, `mix precommit` passed on tree c81657736708.
