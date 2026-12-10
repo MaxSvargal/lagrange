@@ -80,6 +80,7 @@ exit "$code"
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),

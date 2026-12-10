@@ -12,6 +12,23 @@
     append: true
   loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users }}"
 
+# `deployment/FR-2627`: the shared client keys are this account's, which runs nothing, so ssh never sees its own
+# group-readable key; the mirror owner, which used to own them, reads them through the loop group.
+- name: The account that owns the loop group's shared client keys, which logs in to nothing
+  ansible.builtin.user:
+    name: "{{ lagrange_loop_key_owner }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+  when: lagrange_loop_key_owner != 'root'
+
+- name: The mirror owner is in the loop group, through which it reads the shared client keys
+  ansible.builtin.user:
+    name: "{{ lagrange_loop_mirror_owner }}"
+    groups: "{{ lagrange_loop_group }}"
+    append: true
+  when: lagrange_loop_mirror_owner != 'root'
+
 - name: Each loop account lingers
   ansible.builtin.command:
     cmd: loginctl enable-linger {{ item.name }}

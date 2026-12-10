@@ -263,6 +263,7 @@ defmodule LagrangeHost.LoopHostDeployAfterLandingTest do
           "lagrange_loop_group" => group(),
           "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
           "lagrange_loop_mirror_owner" => user(),
+          "lagrange_loop_key_owner" => user(),
           "lagrange_loop_mirror_root_group" => group(),
           "lagrange_loop_repos" => @repos,
           "lagrange_loop_deploy" => Path.join(dir, "bin/lagrange-deploy"),

@@ -1,8 +1,13 @@
-# Written by the loop_host role (deployment/FR-345); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-345, deployment/FR-2626); a hand edit is restored.
 [Unit]
 Description=The {{ lagrange_serve_name }} staging release
 After=network-online.target postgresql.service
 Wants=network-online.target
+# No installed release, no start: the unit stays inactive until `lagrange-serve` installs one (deployment/FR-2626).
+ConditionFileIsExecutable={{ lagrange_serve_root }}/current/bin/{{ lagrange_serve.release }}
+# A release that keeps failing stops after 5 starts in 10 min and stays failed, which the health pass reports.
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 User={{ lagrange_serve_user }}
