@@ -15,5 +15,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
+- [x] 2.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
   Verify: `mix format --check-formatted`, `openspec validate hold-only-the-model-a-weekly-limit-names --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.
