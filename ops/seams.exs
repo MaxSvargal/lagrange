@@ -515,6 +515,7 @@
     Lagrange.ModelAccess.Cli.Fallback,
     Lagrange.ModelAccess.Media,
     Lagrange.Resource.Secrets.Reveal,
+    LagrangeWeb.Experiments,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Interaction.Telemetry,

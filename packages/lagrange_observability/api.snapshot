@@ -35,6 +35,7 @@ fun Lagrange.Observability.series/4
 fun Lagrange.Observability.source_status/1
 fun Lagrange.Observability.source_status/2
 fun Lagrange.Observability.span/3
+fun Lagrange.Observability.totals/2
 module Lagrange.Observability
 module Lagrange.Observability.AshTracer
 module Lagrange.Observability.FunnelEvent

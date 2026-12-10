@@ -78,6 +78,7 @@ defmodule LagrangeAdminWeb.Pages do
       group: :agents
     },
     %{path: "/agents/map", label: "System map", icon: "hero-map", group: :agents},
+    %{path: "/experiments/web", label: "Web experiments", icon: "hero-beaker", group: :agents},
     %{
       path: "/billing/subscriptions",
       label: "Subscriptions",

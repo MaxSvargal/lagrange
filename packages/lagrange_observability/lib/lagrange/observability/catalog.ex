@@ -1,7 +1,8 @@
 defmodule Lagrange.Observability.Catalog do
   @moduledoc """
   Every event the platform emits (`observability/FR-001`): one
-  family per declaration, and the hand-written events the configured
+  family per declaration, the web experiments' enrolment and goal events
+  (`observability/FR-047`), and the hand-written events the configured
   `Telemetry` modules list.
   """
   @moduledoc tier: :internal
@@ -47,7 +48,17 @@ defmodule Lagrange.Observability.Catalog do
       Enum.map(all.effects, &entry(:effect, &1)) ++
       Enum.map(all.funnels, &entry(:funnel, &1)) ++
       Enum.map(all.queues, &entry(:queue, &1)) ++
+      experiments() ++
       [%{kind: :health, prefix: [:lagrange, :health, :swept], target: :swept, flow: nil}]
+  end
+
+  defp experiments do
+    declarations =
+      :lagrange_web_kit
+      |> Lagrange.Config.get_env(LagrangeWeb.Experiments, [])
+      |> Keyword.get(:declarations, [])
+
+    if declarations == [], do: [], else: [entry(:experiment, :experiment)]
   end
 
   defp entry(kind, target, flow \\ nil),
@@ -68,6 +79,7 @@ defmodule Lagrange.Observability.Catalog do
   def events(%{kind: :funnel, prefix: prefix}), do: [prefix]
   def events(%{kind: :queue, prefix: prefix}), do: [prefix]
   def events(%{kind: :health, prefix: prefix}), do: [prefix]
+  def events(%{kind: :experiment, prefix: prefix}), do: [prefix ++ [:enrolled], prefix ++ [:goal]]
 
   @doc """
   The events the platform itself declares: every hand-written one and the

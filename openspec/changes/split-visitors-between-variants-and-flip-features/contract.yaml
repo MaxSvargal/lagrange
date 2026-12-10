@@ -1,0 +1,69 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: web-shell/FR-1950/S1 test/lagrange_web/experiments/declaration_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1950/S2 test/lagrange_web/experiments/declaration_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1951/S1 test/lagrange_web/experiments/assignment_order_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1951/S2 test/lagrange_web/experiments/plug_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1951/S3 test/lagrange_web/experiments/plug_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1951/S4 test/lagrange_web/experiments/plug_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1951/S5 test/lagrange_web/experiments/plug_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1952/S1 test/lagrange_web/experiments/bucket_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1952/S2 test/lagrange_web/experiments/bucket_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1952/S3 test/lagrange_web/experiments/plug_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1953/S1 test/lagrange_web/experiments/cookie_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1953/S2 test/lagrange_web/experiments/cookie_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1953/S3 test/lagrange_web/experiments/cookie_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1953/S4 test/lagrange_web/experiments/cookie_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1954/S1 test/lagrange_web/experiments/bucket_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: web-shell/FR-1954/S2 test/lagrange_web/experiments/config_test.exs
+    test: 
+    app: lagrange_web_kit
+  - id: observability/FR-047/S1
+    test: test/lagrange/observability/experiment_counts_test.exs
+    app: lagrange_observability
+  - id: observability/FR-047/S2
+    test: test/lagrange/observability/experiment_counts_test.exs
+    app: lagrange_observability
+  - id: admin-console/FR-064/S1
+    test: test/lagrange_admin_web/live/web_experiment_live_test.exs
+    app: lagrange_admin_kit
+  - id: admin-console/FR-064/S2
+    test: test/lagrange_admin_web/live/web_experiment_live_test.exs
+    app: lagrange_admin_kit
+  - id: admin-console/FR-064/S3
+    test: test/lagrange_admin_web/live/web_experiment_live_test.exs
+    app: lagrange_admin_kit
