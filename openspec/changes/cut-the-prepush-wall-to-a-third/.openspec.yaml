@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-10
-status: draft
+status: approved
 metric: prepush_wall_seconds_p90 lower
 level: platform
 depends_on: []
