@@ -97,7 +97,10 @@ defmodule Lagrange.Loop.Tokens do
       model: d["model"],
       tier: d["tier"],
       start_tier: d["start_tier"] || d["tier"],
-      cost: d["cost_usd"],
+      cost: d["cost"] || d["cost_usd"],
+      cost_unpriced: d["cost_unpriced_tokens"] || 0,
+      cost_gap: d["cost_gap"],
+      scout: scout(d),
       repo: e.repo_root,
       change: e.change,
       task: d["task"] || e.task,
@@ -154,12 +157,13 @@ defmodule Lagrange.Loop.Tokens do
       "affinity" => affinity(data.turns, from, to),
       "breaks" => breaks(data.turns, from, to),
       "tiers" => tiers(data.turns, Map.get(data, :tasks, []), from, to),
+      "gaps" => gaps(turns),
       "top" => top(turns)
     }
   end
 
   defp rows(turns) do
-    turns
+    (turns ++ scout_turns(turns))
     |> Enum.group_by(&{day(&1.at), &1.account, &1.role, &1.model, Map.get(&1, :tier)})
     |> Enum.sort()
     |> Enum.map(fn {{day, account, role, model, tier}, group} ->
@@ -168,6 +172,46 @@ defmodule Lagrange.Loop.Tokens do
         sums(group)
       )
     end)
+  end
+
+  # `coding-loop/FR-2161`: a turn's scout calls as a turn of role `scout`, the
+  # rows' model the scout's (the model of its calls is not in the event).
+  defp scout_turns(turns) do
+    for t <- turns, s = Map.get(t, :scout), s != nil do
+      Map.merge(t, %{
+        role: "scout",
+        model: "scout",
+        tier: nil,
+        calls: s.calls,
+        input: s.input,
+        cache_creation: s.cache_creation,
+        cache_write_5m: s.cache_write_5m,
+        cache_write_1h: s.cache_write_1h,
+        cache_read: s.cache_read,
+        output: s.output,
+        weighted: s.weighted,
+        peak: 0,
+        first_read: nil,
+        scout_over_100k: s.over_100k,
+        scout: nil
+      })
+    end
+  end
+
+  defp scout(d) do
+    if (d["scout_calls"] || 0) > 0 do
+      %{
+        calls: d["scout_calls"],
+        input: d["scout_input"] || 0,
+        cache_creation: d["scout_cache_creation"] || 0,
+        cache_write_5m: d["scout_cache_write_5m"] || 0,
+        cache_write_1h: d["scout_cache_write_1h"] || 0,
+        cache_read: d["scout_cache_read"] || 0,
+        output: d["scout_output"] || 0,
+        weighted: d["scout_weighted"] || 0,
+        over_100k: d["scout_over_100k"] || 0
+      }
+    end
   end
 
   defp sums(turns) do
@@ -187,6 +231,7 @@ defmodule Lagrange.Loop.Tokens do
       "cache_read" => read,
       "output" => sum.(:output),
       "weighted" => sum.(:weighted),
+      "scout_over_100k" => sum.(:scout_over_100k),
       "peak" => turns |> Enum.map(& &1.peak) |> Enum.max(fn -> 0 end),
       "read_share" => share(read, input + write + read),
       "context_per_call" => if(calls > 0, do: round(context / calls))
@@ -210,9 +255,19 @@ defmodule Lagrange.Loop.Tokens do
   defp totals(turns, closed, landed) do
     s = sums(turns)
 
+    cost =
+      turns
+      |> Enum.map(&(Map.get(&1, :cost) || 0))
+      |> Enum.sum()
+      |> Kernel.*(1.0)
+      |> Float.round(4)
+
     Map.take(s, ~w(turns calls input cache_write cache_write_5m cache_write_1h cache_read output
                  weighted read_share context_per_call))
     |> Map.merge(%{
+      "cost" => cost,
+      "cost_per_closed" => cost_per(cost, closed),
+      "unpriced_tokens" => turns |> Enum.map(&Map.get(&1, :cost_unpriced, 0)) |> Enum.sum(),
       "no_usage" => Enum.count(turns, &(not &1.usage_reported)),
       "closed" => closed,
       "landed" => landed,
@@ -264,6 +319,28 @@ defmodule Lagrange.Loop.Tokens do
 
   defp count_by_day(times, from, to),
     do: times |> Enum.filter(&inside?(&1, from, to)) |> Enum.frequencies_by(&day/1)
+
+  defp cost_per(_cost, 0), do: nil
+  defp cost_per(cost, n), do: Float.round(cost / n, 4)
+
+  # `coding-loop/FR-2167`: the turns whose computed cost differs from the CLI's
+  # by more than 5%, and their share of all turns.
+  defp gaps(turns) do
+    gaps =
+      for t <- turns, is_map(Map.get(t, :cost_gap)) do
+        %{
+          "at" => DateTime.to_iso8601(t.at),
+          "account" => t.account,
+          "repo" => t.repo,
+          "change" => t.change,
+          "task" => t.task,
+          "computed" => t.cost_gap["computed"],
+          "cli" => t.cost_gap["cli"]
+        }
+      end
+
+    %{"turns" => gaps, "share" => share(length(gaps), length(turns))}
+  end
 
   defp per(_tokens, 0), do: nil
   defp per(tokens, n), do: round(tokens / n)
@@ -555,14 +632,14 @@ defmodule Lagrange.Loop.Tokens do
         "#{r["day"]}  #{r["account"] || "-"}  #{r["role"]}  #{r["model"]}  turns #{r["turns"]}  calls #{r["calls"]}  " <>
           "input #{r["input"]}  write #{r["cache_write"]} (5m #{r["cache_write_5m"]}, 1h #{r["cache_write_1h"]})  " <>
           "read #{r["cache_read"]}  output #{r["output"]}  read share #{percent(r["read_share"])}  " <>
-          "context/call #{r["context_per_call"] || "n/a"}  peak #{r["peak"]}#{if r["tier"], do: "  tier #{r["tier"]}"}"
+          "context/call #{r["context_per_call"] || "n/a"}  peak #{r["peak"]}#{if r["role"] == "scout", do: "  calls over 100K #{r["scout_over_100k"]}"}#{if r["tier"], do: "  tier #{r["tier"]}"}"
       end
 
     days =
       for d <- report["days"] do
         "#{d["day"]}  turns #{d["turns"]}  no usage #{d["no_usage"]}  weighted #{d["weighted"]}  " <>
           "read share #{percent(d["read_share"])}  context/call #{d["context_per_call"] || "n/a"}  " <>
-          "per closed task #{d["per_closed"] || "n/a"} (#{d["closed"]})  per landed commit #{d["per_landed"] || "n/a"} (#{d["landed"]})"
+          "per closed task #{d["per_closed"] || "n/a"} (#{d["closed"]})  cost #{d["cost"]} (#{d["cost_per_closed"] || "n/a"} per closed task, unpriced tokens #{d["unpriced_tokens"]})  per landed commit #{d["per_landed"] || "n/a"} (#{d["landed"]})"
       end
 
     windows =
@@ -596,7 +673,18 @@ defmodule Lagrange.Loop.Tokens do
           do:
             "top #{t["weighted"]}  #{t["change"] || "-"} #{t["task"] || "-"}  #{t["account"] || "-"}  #{t["role"]}  calls #{t["calls"] || "n/a"}  peak #{t["peak"]}"
 
-    rows ++ days ++ tiers ++ windows ++ affinity ++ breaks ++ top
+    gaps =
+      for g <- get_in(report, ["gaps", "turns"]) || [],
+          do:
+            "cost gap #{g["at"]}  #{g["repo"]}  #{g["change"]} #{g["task"]}  computed #{g["computed"]}  cli #{g["cli"]}"
+
+    gap_share =
+      case get_in(report, ["gaps", "share"]) do
+        nil -> []
+        share -> ["cost gaps #{percent(share)} of turns"]
+      end
+
+    rows ++ days ++ tiers ++ gaps ++ gap_share ++ windows ++ affinity ++ breaks ++ top
   end
 
   defp now_line(%{"capacity" => nil}), do: "no capacity"

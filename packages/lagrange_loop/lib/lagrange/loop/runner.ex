@@ -1898,7 +1898,12 @@ defmodule Lagrange.Loop.Runner do
              :merge_main
            ) do
         {:ok, turn} ->
-          figures = Stream.figures(turn.events, Weights.from(st.config))
+          figures =
+            Stream.figures(
+              turn.events,
+              Weights.from(st.config),
+              Lagrange.Loop.Prices.from(st.config)
+            )
 
           record_turn(
             %{st | session: session},
@@ -3332,7 +3337,16 @@ defmodule Lagrange.Loop.Runner do
         {%{st | session: nil}, {:undelivered, text}}
 
       {{:ok, turn}, _} ->
-        figures = edited(Stream.figures(turn.events, Weights.from(st.config)), st, before)
+        figures =
+          edited(
+            Stream.figures(
+              turn.events,
+              Weights.from(st.config),
+              Lagrange.Loop.Prices.from(st.config)
+            ),
+            st,
+            before
+          )
 
         if empty?(figures) do
           record_turn(st, run, task, a, turn, figures)
@@ -4107,6 +4121,18 @@ defmodule Lagrange.Loop.Runner do
       "peak" => st.session.peak,
       "budget" => st.config[:session_tokens],
       "cost_usd" => figures.cost_usd,
+      "cost" => figures.cost,
+      "cost_unpriced_tokens" => figures.cost_unpriced_tokens,
+      "cost_gap" => figures.cost_gap,
+      "scout_calls" => figures.scout_calls,
+      "scout_input" => figures.scout_input,
+      "scout_cache_creation" => figures.scout_cache_creation,
+      "scout_cache_write_5m" => figures.scout_cache_write_5m,
+      "scout_cache_write_1h" => figures.scout_cache_write_1h,
+      "scout_cache_read" => figures.scout_cache_read,
+      "scout_output" => figures.scout_output,
+      "scout_weighted" => figures.scout_weighted,
+      "scout_over_100k" => figures.scout_over_100k,
       "wall_ms" => turn.wall_ms,
       "tool_calls" => figures.tool_calls,
       "tool_messages" => figures.tool_messages,
@@ -5334,7 +5360,13 @@ defmodule Lagrange.Loop.Runner do
   defp planner_turn(st, run, task, prompt) do
     case turn(st, %{prompt: prompt, resume: nil, role: :planner}, task) do
       {:ok, turn} ->
-        figures = Stream.figures(turn.events, Weights.from(st.config))
+        figures =
+          Stream.figures(
+            turn.events,
+            Weights.from(st.config),
+            Lagrange.Loop.Prices.from(st.config)
+          )
+
         record_turn(st, run, task, %{role: :planner, resume: nil}, turn, figures)
         if turn.halted, do: {:error, "the planner turn halted at the context budget"}, else: :ok
 

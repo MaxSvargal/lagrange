@@ -72,7 +72,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
 
   @org [:lagrange, :accounts, :organization]
   @bound OC.organizations_per_account()
-
+  @tag subject:
+         "Lagrange.Accounts.OrganizationCreation/a-refused-name-is-refused-with-its-reason-emits-refused-and"
   property "a refused name is refused with its reason, emits :refused and stores nothing" do
     user = user()
     before = count()
@@ -86,6 +87,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
     assert count() == before
   end
 
+  @tag subject:
+         "Lagrange.Accounts.OrganizationCreation/a-padded-name-founds-once-its-trimmed-form-re-enters-the-sam"
   property "a padded name founds once; its trimmed form re-enters the same organization" do
     check all(
             core <- Names.core(),
@@ -106,6 +109,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
     end
   end
 
+  @tag subject:
+         "Lagrange.Accounts.OrganizationCreation/founding-writes-both-rows-linked-active-and-bindable-an-anon"
   test "founding writes both rows, linked, active and bindable; an anonymous caller writes nothing" do
     user = user()
     assert {:ok, %{tenant: tenant, membership: membership}} = OC.create(user, name())
@@ -122,6 +127,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
              :name_too_long
   end
 
+  @tag subject:
+         "Lagrange.Accounts.OrganizationCreation/a-stranger-founds-their-own-under-a-taken-name-a-torn-down-o"
   test "a stranger founds their own under a taken name; a torn-down organization costs nothing" do
     [owner, stranger] = users(2)
     name = name()
@@ -136,7 +143,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
 
   describe "races (FR-047)" do
     @describetag timeout: 120_000
-
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/accounts-racing-with-distinct-names-each-get-their-own-organ"
     test "accounts racing with distinct names each get their own organization only" do
       created = race(users(3), fn user -> {user, OC.create(user, name())} end)
       ids = for {_user, {:ok, %{tenant: t}}} <- created, do: t.id
@@ -149,6 +157,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/one-account-racing-itself-founds-one-organization-and-leaves"
     test "one account racing itself founds one organization and leaves nothing partial" do
       {user, name} = {user(), name()}
       results = race(List.duplicate(user, 5), &OC.create(&1, name))
@@ -160,6 +170,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       assert {count(name), memberships(user)} == {1, 1}
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/strangers-racing-for-one-name-each-found-their-own"
     test "strangers racing for one name each found their own" do
       {accounts, name} = {users(3), name()}
       results = race(accounts, fn user -> {user, OC.create(user, name)} end)
@@ -171,7 +183,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
 
   describe "the founding bound (FR-049)" do
     @describetag timeout: 180_000
-
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/past-the-bound-create-2-and-provision-refuse-writing-nothing"
     test "past the bound create/2 and :provision refuse, writing nothing" do
       user = user()
       for _ <- 1..@bound, do: assert({:ok, _} = OC.create(user, name()))
@@ -185,6 +198,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       assert count() == before
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/at-the-bound-an-account-re-enters-its-own-name-and-reclaims"
     test "at the bound an account re-enters its own name and reclaims its own wreckage" do
       user = user()
       names = for _ <- 1..@bound, do: name()
@@ -199,6 +214,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       assert stored_tenant(t.id).state == :active and member(wrecked, t)
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/operator-provisions-and-memberships-do-not-count-against-the"
     test "operator provisions and memberships do not count against the bound" do
       for _ <- 1..(@bound + 2),
           do: assert({:ok, _} = Tenancy.provision_tenant(name(), %{}, authorize?: false))
@@ -211,6 +228,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
   end
 
   describe "wreckage (FR-052)" do
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/the-stranding-account-reclaims-the-name-a-stranger-leaves-th"
     test "the stranding account reclaims the name; a stranger leaves the wreck to the sweep" do
       [user, stranger] = users(2)
       wreck = strand(user)
@@ -231,6 +250,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       assert is_nil(stored_tenant(other.id))
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/a-provision-that-returned-releases-its-claim-and-creates-no"
     test "a provision that returned releases its claim and creates no schema" do
       user = user()
       schemas = schema_count()
@@ -239,6 +260,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       assert Tenancy.Stranded.abandoned_provision?(backdate(row))
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/a-live-provision-fresh-or-claimed-is-neither-reclaimed-activ"
     test "a live provision, fresh or claimed, is neither reclaimed, activated, swept nor discarded" do
       [user, stranger] = users(2)
       fresh = seed_tenant(user, name(), inserted_at: DateTime.utc_now())
@@ -263,6 +286,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/reconciliation-sees-every-wreck-with-or-without-an-actor-and"
     test "reconciliation sees every wreck, with or without an actor, and reports it on its timer" do
       wreck = strand(user())
       listen(Tenancy.Telemetry.events())
@@ -292,6 +317,7 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
           {"without an actor", nil, :stranded},
           {"by another account", :stranger, :stranded}
         ] do
+      @tag subject: "Lagrange.Accounts.OrganizationCreation/refuses-a-tenant-label"
       test "refuses a tenant #{label}" do
         [user, stranger] = users(2)
         row = row(unquote(setup), user)
@@ -301,6 +327,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
       end
     end
 
+    @tag subject:
+           "Lagrange.Accounts.OrganizationCreation/goes-through-for-its-owner-attributed-and-for-the-platform-s"
     test "goes through for its owner, attributed, and for the platform sweep" do
       user = user()
       listen(Tenancy.Telemetry.events())
@@ -314,6 +342,8 @@ defmodule Lagrange.Accounts.OrganizationCreationKitTest do
     end
   end
 
+  @tag subject:
+         "Lagrange.Accounts.OrganizationCreation/an-infrastructure-failure-emits-failed-naming-its-wreck-whic"
   test "an infrastructure failure emits :failed naming its wreck, which the sweep frees (FR-048)" do
     ghost = %Accounts.User{id: Ash.UUID.generate()}
     name = name()

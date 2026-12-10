@@ -144,7 +144,12 @@ defmodule Lagrange.Loop.Reviewer do
   end
 
   defp figures(turn, entry, budget, config) do
-    f = Stream.figures(turn.events, Lagrange.Loop.Weights.from(config))
+    f =
+      Stream.figures(
+        turn.events,
+        Lagrange.Loop.Weights.from(config),
+        Lagrange.Loop.Prices.from(config)
+      )
 
     %{
       "task" => "review",
@@ -168,6 +173,9 @@ defmodule Lagrange.Loop.Reviewer do
       "start_context" => f.start_context,
       "budget" => budget,
       "cost_usd" => f.cost_usd,
+      "cost" => f.cost,
+      "cost_unpriced_tokens" => f.cost_unpriced_tokens,
+      "cost_gap" => f.cost_gap,
       "wall_ms" => turn.wall_ms,
       "tool_calls" => f.tool_calls,
       "usage_reported" => f.usage_reported
