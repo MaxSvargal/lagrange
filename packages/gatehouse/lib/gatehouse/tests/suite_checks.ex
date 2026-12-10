@@ -5,12 +5,14 @@ defmodule Gatehouse.Tests.SuiteChecks do
   (`testing/FR-081`), a key two tests hold, a private path, address or
   credential, the rows of `dir/test.ceiling` (`lines N`, `sync N`,
   `unkeyed N`, `quarantine N`) and a row there no check reads
-  (`testing/FR-303`). A tree is `dir/test`; one that holds no test is a
+  (`testing/FR-303`), and the retired helpers of
+  `dir/retired_helpers.ceiling` (`:retired`, `Gatehouse.Tests.RetiredHelpers`,
+  `testing/FR-1838`). A tree is `dir/test`; one that holds no test is a
   reported finding of `:overlap`, not a pass (`verification/FR-1001`).
   """
   @moduledoc tier: :public
 
-  @checks [:overlap, :sync, :private, :stale]
+  @checks [:overlap, :sync, :private, :stale, :retired]
   @ceiling_keys ~w(lines sync unkeyed quarantine wall polls)
   @source_exts ~w(.ex .exs)
   @sync_use ~r/^\s*use\s+[\w.]+.*\basync:\s*false/
@@ -50,6 +52,8 @@ defmodule Gatehouse.Tests.SuiteChecks do
   def findings(dir, check, opts \\ [])
 
   def findings(dir, :private, _opts), do: line_scan(dir, text_files(dir), &private/1)
+
+  def findings(dir, :retired, opts), do: Gatehouse.Tests.RetiredHelpers.found(dir, opts)
 
   def findings(dir, :stale, _opts) do
     with {:ok, text} <- File.read(Path.join(dir, "test.ceiling")),

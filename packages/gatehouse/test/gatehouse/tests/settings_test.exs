@@ -56,6 +56,12 @@ defmodule Gatehouse.Tests.SettingsTest do
     end
   end
 
+  # protects: testing/FR-1838 - `retired_helpers:` is a known key that keys no test
+  test "retired_helpers: is accepted and changes no test's key" do
+    listed = Settings.build("/r", retired_helpers: [{"sign_in", {:call, :sign_in}, "the kit"}])
+    assert listed.digest == Settings.build("/r", []).digest
+  end
+
   # protects: testing/FR-1100 - `fixture_builders:` is a known key that keys no test
   test "fixture_builders: is accepted and changes no test's key" do
     plain = Settings.build("/r", [])

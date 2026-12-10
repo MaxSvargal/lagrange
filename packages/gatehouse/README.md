@@ -47,6 +47,14 @@ Three built-in steps read a section of their own and check nothing without it:
 ]
 ```
 
+`tests: [retired_helpers: [{key, matcher, replacement}]]` names the test
+helpers a product retires; each key's row in `retired_helpers.ceiling`
+(`<key> <count>`, beside `test.ceiling`; a commented row is not checked) only
+falls. The `retired_helpers` step fails on a count over its row, on a changed
+test file that gains a call, and on a row raised without `# change: <id>`
+(`testing/FR-1838`). It keys no test. The matchers and an example:
+`packages/lagrange_test_kit/guides/migrating-a-product.md`, section 8.
+
 | Task | Does |
 | --- | --- |
 | `mix gatehouse.run GATE` | runs a gate's steps |
