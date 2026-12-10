@@ -1,6 +1,6 @@
 schema: axonn
 created: 2026-12-10
-status: draft
+status: approved
 level: platform
 depends_on: [refuse-cyrillic-in-commit-messages-on-every-landing-path]
 blast_radius: contained
