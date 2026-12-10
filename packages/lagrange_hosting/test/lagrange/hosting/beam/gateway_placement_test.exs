@@ -119,4 +119,17 @@ defmodule Lagrange.Hosting.Beam.GatewayPlacementTest do
     boot()
     assert local_gateway().memory_reserved_mb == 1024
   end
+
+  test "a boot leaves a drained local gateway draining and logs no refusal" do
+    boot()
+
+    local_gateway()
+    |> Ash.Changeset.for_update(:drain, %{}, authorize?: false)
+    |> Ash.update!()
+
+    log = capture_log(fn -> :ok = Placements.register_local() end)
+
+    assert local_gateway().status == :draining
+    refute log =~ "not admitted"
+  end
 end

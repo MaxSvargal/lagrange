@@ -1276,6 +1276,7 @@ defmodule Lagrange.Hosting.Beam.Placements do
   end
 
   defp admit_local(%Gateway{status: :available}), do: AwaitCapacity.wake()
+  defp admit_local(%Gateway{status: :draining}), do: :ok
 
   defp admit_local(gateway) do
     case gateway
