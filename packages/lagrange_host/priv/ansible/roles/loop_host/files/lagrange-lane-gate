@@ -2277,6 +2277,22 @@ printf 'lane-gate: seat %s of %s runs tree %s in lagrange-runs.slice as %s; /tmp
 # hash of the lock of the last good fetch, and a missing or other one fetches once, through lagrange-hex-deps-get where
 # the host installs it, so a hex.pm that does not answer falls back to the host's Hex cache (deployment/FR-432). A failed
 # fetch is the seat's environment, exit 75 before any gate step.
+# A git dependency's checkout in deps/ that lacks the commit mix.lock pins fetches its own origin first, through
+# lagrange-seat-fetch, by its refs and then by the pinned commit: a raised pin the origin holds never strands the seat
+# on "reference is not a tree" (deployment/FR-1619). The line names the dependency and the pin; a fetch that does not
+# bring the pin leaves the refusal to the deps fetch below.
+sed -nE 's/^ *"([^"]+)": \{:git, "[^"]*", "([0-9a-f]+)".*/\1 \2/p' "$clone/mix.lock" 2>/dev/null | while read -r name want; do
+  dep="$clone/deps/$name"
+  [ -d "$dep/.git" ] || [ -f "$dep/.git" ] || continue
+  git -C "$dep" cat-file -e "$want^{commit}" 2>/dev/null && continue
+  "$seat_fetch" "$dep" -q origin 2>/dev/null || true
+  git -C "$dep" cat-file -e "$want^{commit}" 2>/dev/null || "$seat_fetch" "$dep" -q origin "$want" 2>/dev/null || true
+  if git -C "$dep" cat-file -e "$want^{commit}" 2>/dev/null; then
+    printf 'lane-gate: seat %s of %s fetched deps/%s from its origin for pin %s\n' "$seat" "$repo" "$name" "$want"
+  else
+    printf 'lane-gate: seat %s of %s: deps/%s origin does not hold pin %s\n' "$seat" "$repo" "$name" "$want"
+  fi
+done || true
 lock_hash="$(git -C "$clone" hash-object mix.lock 2>/dev/null || true)"
 if [ -n "$lock_hash" ] && { [ "$(tr -d '[:space:]' 2>/dev/null < "$clone/deps/.lock-hash" || true)" != "$lock_hash" ] ||
   [ -n "$(deps_differ "$clone")" ]; }; then
