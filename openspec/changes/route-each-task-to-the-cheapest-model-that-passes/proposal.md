@@ -10,7 +10,7 @@ transcripts that would measure it.
 
 Two approved changes already choose models by kind of work:
 
-- `pick-the-model-and-effort-by-task-class` (`coding-loop/FR-164` to
+- `route-each-task-by-its-tier` (`coding-loop/FR-164` to
   `FR-167`) gives a task a class, keeps a model and effort per class in
   `loop: [models: [classes:]]`, escalates after two failed checks, shows
   cost and outcome per class in `status`, and prints the entry for a
@@ -66,7 +66,7 @@ class table and the measured table that those two changes define.
   entries are the settings of `coding-loop/FR-165` and are edited as they
   are; the arm choice is `coding-loop/FR-173`'s, replayable from events.
   There is no maintenance draft that moves a row.
-- The loop's own turns and a lane's tasks: `pick-the-model-and-effort-by-task-class`
+- The loop's own turns and a lane's tasks: `route-each-task-by-its-tier`
   and `route-turns-by-measured-results`.
 - Denying a dispatch. The hook warns, as the waste hook of
   `learn-agent-practices-from-run-metrics` does, and has no override:

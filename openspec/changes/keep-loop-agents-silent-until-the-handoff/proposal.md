@@ -148,7 +148,7 @@ so writing it again is output spent on a fact the tooling could print.
   `loop-host`, not on this tree) adds `tools:` to `Gatehouse.Step` and
   the kind `tool`. `coding-loop/FR-224` adds `services:`, the hint for an
   agent's own commands, and what the wait becomes.
-- `pick-the-model-and-effort-by-task-class`, `route-turns-by-measured-results`
+- `route-each-task-by-its-tier`, `route-turns-by-measured-results`
   and `route-each-task-to-the-cheapest-model-that-passes` choose the
   model and effort. This change spends fewer tokens at whatever model
   they choose and touches no choice.

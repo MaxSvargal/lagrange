@@ -58,7 +58,7 @@ used:
    runner sets them for its gate runs).
 2. The lane context file `gatehouse-lane.json` in the worktree's
    private git directory (`git rev-parse --git-dir`), written by `mix
-   gatehouse.lane.new` (`pick-the-model-and-effort-by-task-class`)
+   gatehouse.lane.new` (`route-each-task-by-its-tier`)
    with change, task class, model, effort and actor. Until that lands
    the file is written by `mix gatehouse.events context --change C
    --task T --actor A --model M --effort E`, which the orchestrator's

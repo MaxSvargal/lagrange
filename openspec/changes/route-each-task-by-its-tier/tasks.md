@@ -1,6 +1,6 @@
 ## 1. Supersede the class change
 
-- [ ] 1.1 {no-behavior: removes a superseded change; no logic} {tier: mechanical} {tokens: 8000} Remove `openspec/changes/pick-the-model-and-effort-by-task-class/` and repoint the citations in `openspec/changes/keep-loop-agents-silent-until-the-handoff/`, `openspec/changes/record-agent-work-in-one-event-shape/design.md` and `openspec/changes/report-cost-speed-and-quality-each-week/` to `route-each-task-by-its-tier`.
+- [x] 1.1 {no-behavior: removes a superseded change; no logic} {tier: mechanical} {tokens: 8000} Remove `openspec/changes/pick-the-model-and-effort-by-task-class/` and repoint the citations in `openspec/changes/keep-loop-agents-silent-until-the-handoff/`, `openspec/changes/record-agent-work-in-one-event-shape/design.md` and `openspec/changes/report-cost-speed-and-quality-each-week/` to `route-each-task-by-its-tier`.
   Verify: `mix openspec.check` green.
 
 ## 2. The marker and its assignment (`verification/FR-9144`, `verification/FR-9145`)
@@ -46,5 +46,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
+- [x] 5.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
   Verify: `mix format --check-formatted`, `openspec validate route-each-task-by-its-tier --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.
