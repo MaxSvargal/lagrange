@@ -81,7 +81,7 @@ defmodule LagrangeWeb.Extension do
         {app, endpoint,
          [
            check_origin: [
-             type: :mfa,
+             type: {:or, [:mfa, :boolean, {:list, :string}]},
              variable: "LAGRANGE_DOMAINS",
              parse: &listed_origin_check(app, endpoint, &1)
            ]
