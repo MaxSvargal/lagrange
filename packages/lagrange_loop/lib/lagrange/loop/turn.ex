@@ -16,6 +16,7 @@ defmodule Lagrange.Loop.Turn do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Config, LaunchWindow, Prompt, RolePrompt, Weights}
+  alias Lagrange.Loop.Turn.Subjects
 
   @typedoc """
   The entry a turn launches on: a model role of `coding-loop/FR-022`, a tier
@@ -56,7 +57,19 @@ defmodule Lagrange.Loop.Turn do
   @doc "Whether the idle-round wall of `coding-loop/FR-1650` holds for the kind."
   @callback idle_rounds?() :: boolean()
 
-  @optional_callbacks system: 1, settings: 1, agents: 1, launch_kind: 0, idle_rounds?: 0
+  @doc """
+  The subjects the turn must answer, each checked by
+  `Lagrange.Loop.Turn.Subjects` (`coding-loop/FR-2182`); none when the kind
+  does not declare it.
+  """
+  @callback subjects(task :: map(), ctx :: map()) :: [Lagrange.Loop.Turn.Subjects.subject()]
+
+  @optional_callbacks system: 1,
+                      settings: 1,
+                      agents: 1,
+                      launch_kind: 0,
+                      idle_rounds?: 0,
+                      subjects: 2
 
   @callbacks [name: 0, entry: 2, tools: 1, prompt: 2, schema: 0, check: 2, next: 2]
 
@@ -192,14 +205,17 @@ defmodule Lagrange.Loop.Turn do
     seen = :ets.new(:turn_calls, [:set, :public])
     on_call = on_call(spent, seen, weights, {budget, total, cap, soft, soft_file})
 
+    subjects = subjects(kind, task, seat)
+
     request = %{
-      prompt: a.prompt,
+      prompt:
+        if(subjects == [], do: a.prompt, else: a.prompt <> "\n\n" <> Subjects.prompt(subjects)),
       system: kind.system(seat),
       settings: kind.settings(seat),
       cwd: seat.worktree,
       model: entry,
       resume: a.resume,
-      schema: kind.schema(),
+      schema: if(subjects == [], do: kind.schema(), else: Subjects.schema(kind.schema())),
       tools: kind.tools(seat),
       agents: kind.agents(seat),
       env: env(soft_file, config),
@@ -221,13 +237,15 @@ defmodule Lagrange.Loop.Turn do
         {:ok, turn} ->
           wall = Enum.at([nil, :budget, :total, :rounds], :counters.get(spent, 2))
 
-          {:ok,
-           Map.merge(turn, %{
-             halt: wall,
-             idle_capped: :counters.get(spent, 4) == 1,
-             entry: entry,
-             kind: kind.name()
-           })}
+          turn =
+            Map.merge(turn, %{
+              halt: wall,
+              idle_capped: :counters.get(spent, 4) == 1,
+              entry: entry,
+              kind: kind.name()
+            })
+
+          {:ok, answered(turn, kind, subjects, seat)}
 
         other ->
           other
@@ -235,6 +253,31 @@ defmodule Lagrange.Loop.Turn do
     after
       :ets.delete(seen)
     end
+  end
+
+  defp subjects(kind, task, seat) do
+    if function_exported?(kind, :subjects, 2), do: kind.subjects(task, seat), else: []
+  end
+
+  # The subject check of `coding-loop/FR-2182`, before the kind's own `check/2`: the findings the
+  # answers leave, a `pass` with one turned to `block`, each extra answer recorded and ignored.
+  defp answered(turn, _kind, [], _seat), do: turn
+
+  defp answered(turn, kind, subjects, seat) do
+    answers = List.wrap(is_map(turn[:note]) && turn.note["answers"])
+    {findings, extra} = Subjects.check(subjects, answers, seat.worktree)
+    record = seat[:record] || fn _kind, _data -> :ok end
+
+    for a <- extra,
+        do: record.("extra_answer", %{"subject" => a["subject"], "answer" => a["answer"]})
+
+    note = Subjects.verdict(turn[:note], findings)
+
+    Map.merge(turn, %{
+      note: note,
+      findings: findings ++ kind.check(note, seat),
+      subjects: %{subjects: subjects, answers: answers, findings: findings, extra: extra}
+    })
   end
 
   @doc "The launch kind of `task` for the account window gate."

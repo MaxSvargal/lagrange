@@ -3795,6 +3795,9 @@ defmodule Lagrange.Loop.Runner do
       launch_id: "#{task.change}/#{task.id}",
       task_kind: fn -> LaunchWindow.kind(tiered(st, task)) end,
       on_event: &subagent_run(runs, &1),
+      record: fn kind, data ->
+        record(st, nil, task.change, kind, Map.put(data, "task", task.id))
+      end,
       account: fn request, launch -> account_turn(request, st, lanes, launch) end
     }
   end
@@ -3973,55 +3976,72 @@ defmodule Lagrange.Loop.Runner do
   defp record_turn(st, run, task, a, turn, figures) do
     entry = Map.get(turn, :entry) || st.session.model
 
-    record(st, run, task.change, "turn", %{
-      "task" => task.id,
-      "kind" => Atom.to_string(Map.get(turn, :kind) || Turn.First.name()),
-      "role" => Atom.to_string(a.role),
-      "radius" => Atom.to_string(st.radius[task.change]),
-      "model" => get_in(turn, [:launch, :model]) || entry[:model],
-      "briefed_model" => entry[:model],
-      "account" => Map.get(turn, :account),
-      "task_kind" =>
-        Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(tiered(st, task))),
-      "tier" => Map.get_lazy(st.session, :tier, fn -> tier_of(st, task) end),
-      "start_tier" => get_in(task, [:markers, "tier"]),
-      "effort" => entry[:effort],
-      "session" => turn.session_id,
-      "arm" => Map.get(st.session, :arm),
-      "ahead_of" => Map.get(st, :ahead),
-      "new_session" => is_nil(a.resume),
-      "input" => figures.input,
-      "cache_creation" => figures.cache_creation,
-      "cache_write_5m" => figures.cache_write_5m,
-      "cache_write_1h" => figures.cache_write_1h,
-      "cache_read" => figures.cache_read,
-      "output" => figures.output,
-      "weighted" => figures.weighted,
-      "calls" => figures.calls,
-      "first_read" => figures.first_read,
-      "first_write" => figures.first_write,
-      "readings" => figures.readings,
-      "turn_peak" => figures.peak,
-      "start_context" => figures.start_context,
-      "peak" => st.session.peak,
-      "budget" => st.config[:session_tokens],
-      "cost_usd" => figures.cost_usd,
-      "wall_ms" => turn.wall_ms,
-      "tool_calls" => figures.tool_calls,
-      "tool_messages" => figures.tool_messages,
-      "tool_wait_ms" => figures.tool_wait_ms,
-      "refused_waits" => figures.refused_waits,
-      "polls" => figures.polls,
-      "before_first_edit" => figures.before_first_edit,
-      "before_first_edit_raw" => figures.before_first_edit_raw,
-      "idle_capped" => Map.get(turn, :idle_capped, false),
-      "edited" => figures.edited,
-      "first_edit_round" => figures.first_edit_round,
-      "compacted" => figures.compacted,
-      "usage_reported" => figures.usage_reported,
-      "halted" => turn.halted
-    })
+    record(
+      st,
+      run,
+      task.change,
+      "turn",
+      %{
+        "task" => task.id,
+        "kind" => Atom.to_string(Map.get(turn, :kind) || Turn.First.name()),
+        "role" => Atom.to_string(a.role),
+        "radius" => Atom.to_string(st.radius[task.change]),
+        "model" => get_in(turn, [:launch, :model]) || entry[:model],
+        "briefed_model" => entry[:model],
+        "account" => Map.get(turn, :account),
+        "task_kind" =>
+          Atom.to_string(get_in(turn, [:launch, :kind]) || LaunchWindow.kind(tiered(st, task))),
+        "tier" => Map.get_lazy(st.session, :tier, fn -> tier_of(st, task) end),
+        "start_tier" => get_in(task, [:markers, "tier"]),
+        "effort" => entry[:effort],
+        "session" => turn.session_id,
+        "arm" => Map.get(st.session, :arm),
+        "ahead_of" => Map.get(st, :ahead),
+        "new_session" => is_nil(a.resume),
+        "input" => figures.input,
+        "cache_creation" => figures.cache_creation,
+        "cache_write_5m" => figures.cache_write_5m,
+        "cache_write_1h" => figures.cache_write_1h,
+        "cache_read" => figures.cache_read,
+        "output" => figures.output,
+        "weighted" => figures.weighted,
+        "calls" => figures.calls,
+        "first_read" => figures.first_read,
+        "first_write" => figures.first_write,
+        "readings" => figures.readings,
+        "turn_peak" => figures.peak,
+        "start_context" => figures.start_context,
+        "peak" => st.session.peak,
+        "budget" => st.config[:session_tokens],
+        "cost_usd" => figures.cost_usd,
+        "wall_ms" => turn.wall_ms,
+        "tool_calls" => figures.tool_calls,
+        "tool_messages" => figures.tool_messages,
+        "tool_wait_ms" => figures.tool_wait_ms,
+        "refused_waits" => figures.refused_waits,
+        "polls" => figures.polls,
+        "before_first_edit" => figures.before_first_edit,
+        "before_first_edit_raw" => figures.before_first_edit_raw,
+        "idle_capped" => Map.get(turn, :idle_capped, false),
+        "edited" => figures.edited,
+        "first_edit_round" => figures.first_edit_round,
+        "compacted" => figures.compacted,
+        "usage_reported" => figures.usage_reported,
+        "halted" => turn.halted
+      }
+      |> Map.merge(subject_record(turn))
+    )
   end
+
+  # The subjects of `coding-loop/FR-2182` a kind declared, and their answers, on the turn event.
+  defp subject_record(%{subjects: %{subjects: subjects, answers: answers}}) do
+    %{
+      "subjects" => Enum.map(subjects, &Map.new(&1, fn {k, v} -> {Atom.to_string(k), v} end)),
+      "answers" => answers
+    }
+  end
+
+  defp subject_record(_turn), do: %{}
 
   @retried [:harness, :slot, :not_ready, :build_race]
   @retries 2

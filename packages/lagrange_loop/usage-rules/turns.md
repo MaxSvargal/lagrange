@@ -30,3 +30,24 @@ the kind as `kind`.
   a tier `tiers:` lacks and a ladder with a cycle.
 - `test/fixtures/turn_requests/` holds each kind's recorded request. A change
   that means to alter one records again with `LAGRANGE_RECORD_TURN_REQUESTS=1`.
+
+## Subjects
+
+A kind that declares `subjects(task, ctx)` (`coding-loop/FR-2182`) lists what
+its turn answers one by one. Each subject is a map with `id`, `class`, `text`,
+`answers` (the answers its class allows), `blocking`, `evidence` (answers that
+need a `path:line`) and `reason` (answers that need a reason). A class is the
+set of those lists shared by its subjects, for example `access` with `met`,
+`missing` and `n/a`, where `missing` blocks, `met` needs evidence and `n/a`
+needs a reason.
+
+- `Turn.run/4` lists the subjects in the prompt and adds an `answers` array
+  (`subject`, `answer`, `evidence`, `reason`) to the kind's schema; a new
+  subject class adds no schema field of its own.
+- `Lagrange.Loop.Turn.Subjects.check/3` runs before the kind's `check/2` and
+  returns one blocking finding per subject left unanswered, answered twice,
+  answered outside its set, answered with a blocking answer, with a `path:line`
+  the worktree lacks, or with an empty reason. A `pass` with a finding becomes
+  `block`.
+- An answer naming no listed subject is recorded as an `extra_answer` event and
+  otherwise ignored. The `turn` event holds the subjects and the answers.
