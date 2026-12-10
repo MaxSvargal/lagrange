@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-10
+status: draft
+level: process
+metric: minutes_a_landing_waits_for_its_push_gate lower
+depends_on: [stabilize-the-loop-and-main-gate]
+blast_radius: coupled
+autonomy: attended
+stream: gates
+origin: person
