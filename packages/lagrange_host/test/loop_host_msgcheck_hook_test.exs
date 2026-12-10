@@ -1,4 +1,4 @@
-# protects: deployment/FR-604 a mirror's pre-receive hook refuses a push whose new commits hold Cyrillic in a message, for every product mirror, and lets existing history and English pushes through
+# protects: deployment/FR-604 a mirror's pre-receive hook refuses a push whose new commits hold Cyrillic in a message unless the pushed tip chooses `cyrillic: :allow`, for every product mirror, and lets existing history and English pushes through
 defmodule LagrangeHost.LoopHostMsgcheckHookTest do
   use ExUnit.Case, async: true
 
@@ -84,6 +84,88 @@ defmodule LagrangeHost.LoopHostMsgcheckHookTest do
 
   @tag scenario: "deployment/FR-604/S4"
   test "a new branch with no new commit and a deletion pass", ctx do
+    assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main:refs/heads/copy"])
+    assert {_, 0} = git(ctx.work, ["push", "-q", "origin", ":refs/heads/copy"])
+  end
+
+  # A tip's own choice: the pushed `.gatehouse.exs` text list (deployment/FR-604/S7 to S11).
+  defp config!(work, text) do
+    File.write!(
+      Path.join(work, ".gatehouse.exs"),
+      "[\n  gates: [preset: :product],\n#{text}\n]\n"
+    )
+
+    git!(work, ["add", "-A"])
+  end
+
+  defp commit_config!(work, text, message) do
+    config!(work, text)
+    git!(work, ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", message])
+    git!(work, ["rev-parse", "HEAD"])
+  end
+
+  @tag scenario: "deployment/FR-604/S7"
+  test "a tip that chooses cyrillic allow passes Cyrillic messages, the choice's own commit too",
+       ctx do
+    commit_config!(ctx.work, "  text: [cyrillic: :allow]", "Allow " <> @russian)
+    commit!(ctx.work, "b.txt", "Second " <> @russian)
+
+    assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main"])
+  end
+
+  @tag scenario: "deployment/FR-604/S8"
+  test "no setting, forbid, a comment, another key, a longer name or two lists keep the check",
+       ctx do
+    refused = [
+      "  gates: []",
+      "  text: [cyrillic: :forbid]",
+      "  text: [cyrillic: :forbid, cyrillic: :allow]",
+      "  # text: [cyrillic: :allow]\n  text: []",
+      "  other: [cyrillic: :allow]",
+      "  text: [cyrillic: :allowed]",
+      "  text: [cyrillic: :allow],\n  text: [cyrillic: :forbid]"
+    ]
+
+    for {text, i} <- Enum.with_index(refused) do
+      commit_config!(ctx.work, text, "Config #{i}")
+      sha = commit!(ctx.work, "c#{i}.txt", "Reply " <> @russian)
+
+      assert {out, status} = git(ctx.work, ["push", "origin", "main"])
+      assert status != 0, "pushed with #{inspect(text)}"
+      assert out =~ "commit #{sha} holds Cyrillic"
+      git!(ctx.work, ["reset", "-q", "--hard", "origin/main"])
+    end
+  end
+
+  @tag scenario: "deployment/FR-604/S9"
+  test "the tip decides: a push that turns the choice off is judged whole", ctx do
+    first = commit_config!(ctx.work, "  text: [cyrillic: :allow]", "Allow " <> @russian)
+    commit_config!(ctx.work, "  text: [cyrillic: :forbid]", "Forbid again")
+
+    assert {out, status} = git(ctx.work, ["push", "origin", "main"])
+    assert status != 0
+    assert out =~ "commit #{first} holds Cyrillic"
+  end
+
+  @tag scenario: "deployment/FR-604/S10"
+  test "the choice is read per ref: an allowing branch passes, a plain one in the same push is refused",
+       ctx do
+    git!(ctx.work, ["switch", "-q", "-c", "open"])
+    commit_config!(ctx.work, "  text: [cyrillic: :allow]", "Open " <> @russian)
+    git!(ctx.work, ["switch", "-q", "main"])
+    bad = commit!(ctx.work, "m.txt", "Closed " <> @russian)
+
+    assert {out, status} = git(ctx.work, ["push", "origin", "main", "open"])
+    assert status != 0
+    assert out =~ "commit #{bad} holds Cyrillic"
+    assert out =~ "(refs/heads/main)"
+    refute out =~ "(refs/heads/open)"
+  end
+
+  @tag scenario: "deployment/FR-604/S11"
+  test "a new branch and a deletion behave as before on an allowing tip", ctx do
+    commit_config!(ctx.work, "  text: [cyrillic: :allow]", "Allow")
+    assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main"])
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main:refs/heads/copy"])
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", ":refs/heads/copy"])
   end
