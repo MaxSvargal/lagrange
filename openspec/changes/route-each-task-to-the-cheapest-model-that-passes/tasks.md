@@ -3,7 +3,7 @@
 - [ ] 1.1 Write `coding-loop/FR-200/S1`, `S6` and `S7` first over fixture settings, then accept `radii: []` in the class entry schema without changing `coding-loop/FR-165`'s other rules, add the six dispatch class names, `route: [dispatch_arms:]` with its validation, and `mix lagrange.loop dispatch CLASS` for an unrouted class and a refusal of an unknown one; verify S1, S6 and S7 and that `coding-loop/FR-165/S1` to `S4` still pass. Oracle: treating an empty `radii:` as "use the default radii" passes S2 later and fails S1, where the `coupled` task must stay on its radius's entry; refusing an unrouted class instead of printing the line fails S6.
 - [ ] 1.2 Write `coding-loop/FR-200/S2` to `S5` and `S8` first over fixture events, then build the dispatch cell and its arms, call `Lagrange.Loop.Route.choose/2`, print the arm with its step and effort, append the `dispatch_choice` event, and handle `--radius critical`; verify S2 to S5 and S8. Oracle: reading the entry's model and skipping the choice passes S2 and fails S3; letting `critical` explore passes S3 and fails S5; computing the choice from a clock instead of the recorded events passes S2 and fails S8.
 - [ ] 1.3 Write `coding-loop/FR-200/S9` first as a settings test, then add the `merge`, `draft` and `gate_fix` entries with `radii: []` to the repository's loop settings (starting guesses, see the design); verify S9. Oracle: adding a `review` entry fails S9.
-  Blocked: needs `pick-the-model-and-effort-by-task-class` and `route-turns-by-measured-results` on the tree (tasks 1.x of each).
+  Blocked: needs `route-each-task-by-its-tier` and `route-turns-by-measured-results` on the tree (tasks 1.x of each).
 
 ## 2. The warning
 

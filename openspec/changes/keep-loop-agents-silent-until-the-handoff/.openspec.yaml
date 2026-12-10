@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-07
 status: approved
 level: process
-depends_on: [record-agent-work-in-one-event-shape, learn-agent-practices-from-run-metrics, run-a-change-through-a-coding-loop, run-the-loop-the-same-on-every-host, start-and-hand-back-a-lane-by-command, keep-lanes-from-filling-the-disk, pick-the-model-and-effort-by-task-class, route-turns-by-measured-results, run-fewer-quieter-gates-within-a-budget]
+depends_on: [record-agent-work-in-one-event-shape, learn-agent-practices-from-run-metrics, run-a-change-through-a-coding-loop, run-the-loop-the-same-on-every-host, start-and-hand-back-a-lane-by-command, keep-lanes-from-filling-the-disk, route-each-task-by-its-tier, route-turns-by-measured-results, run-fewer-quieter-gates-within-a-budget]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop

@@ -57,7 +57,7 @@ defmodule Lagrange.Loop.Tasks do
     unready =
       for %{level: :error, kind: kind} = f <-
             Ready.tasks(root, change, all, Keyword.take(opts, [:defined])),
-          kind in [:mix_task, :waits],
+          kind in [:mix_task, :waits, :scr],
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
 
@@ -72,6 +72,7 @@ defmodule Lagrange.Loop.Tasks do
 
     unready = Map.merge(held, unready)
     tasks = Enum.filter(all, &runnable?/1)
+    unready = Map.merge(group_holds(tasks, unready), unready)
 
     tasks =
       Enum.reject(tasks, fn t -> Enum.any?(tasks, &String.starts_with?(&1.id, t.id <> ".")) end)
@@ -86,6 +87,21 @@ defmodule Lagrange.Loop.Tasks do
 
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
+
+  # A task an open SCR names holds the later open tasks of its group (`coding-loop/FR-2173`).
+  defp group_holds(tasks, unready) do
+    scr = for t <- tasks, Map.has_key?(unready, t.id), scr?(unready[t.id]), do: t
+
+    for t <- scr,
+        later <- tasks,
+        later.line > t.line,
+        group(later.id) == group(t.id),
+        into: %{},
+        do: {later.id, "held behind #{t.id}, " <> unready[t.id]}
+  end
+
+  defp scr?(reason), do: String.starts_with?(reason, "an open SCR names it")
+  defp group(id), do: id |> String.split(".") |> hd()
 
   defp held_reason(deps),
     do:

@@ -11,7 +11,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
   """
 
   alias Gatehouse.Verdicts
-  alias Gatehouse.OpenSpec.Lane
+  alias Gatehouse.OpenSpec.{ChangeClaim, Lane}
 
   @remote "server"
 
@@ -27,6 +27,7 @@ defmodule Gatehouse.OpenSpec.LanePush do
          :ok <- clean(path, git),
          {:ok, head} <- green(path, git),
          :ok <- remote(path, git),
+         :ok <- claim_deferred(path, branch, git),
          :ok <- send_head(path, branch, head, git) do
       {:ok, block(path, branch, head)}
     end
@@ -92,6 +93,34 @@ defmodule Gatehouse.OpenSpec.LanePush do
       {_, 0} -> :ok
       _ -> {:error, "no remote #{@remote}; nothing pushed\nfix: git remote add #{@remote} URL"}
     end
+  end
+
+  @doc false
+  @spec claim_deferred(Path.t()) :: :ok | {:error, String.t()}
+  def claim_deferred(path) do
+    case git(path, ["symbolic-ref", "--short", "-q", "HEAD"], "git") do
+      {branch, 0} -> claim_deferred(path, branch, "git")
+      _ -> :ok
+    end
+  end
+
+  # The claims a task commit could not take because the remote was silent
+  # (`coding-loop/FR-2176`) are taken before the push; another holder refuses it.
+  defp claim_deferred(path, branch, _git) do
+    openspec = Gatehouse.OpenSpec.settings(path)[:root]
+
+    changes =
+      for %{"data" => %{"branch" => ^branch, "change" => change}} <-
+            Gatehouse.Events.read(path, with_test: true, kind: "claim_deferred"),
+          uniq: true,
+          do: change
+
+    Enum.find_value(changes, :ok, fn change ->
+      case ChangeClaim.take(path, openspec, change) do
+        {:error, reason} -> {:error, reason <> "; nothing pushed"}
+        _ -> nil
+      end
+    end)
   end
 
   defp send_head(path, branch, head, git) do

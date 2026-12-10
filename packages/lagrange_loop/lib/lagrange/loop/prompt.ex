@@ -402,6 +402,8 @@ defmodule Lagrange.Loop.Prompt do
     )
   end
 
+  @thin "Name on every task you write the files it touches, in backticks, and the scenario ids it proves. "
+
   @doc """
   The planner's split of an overflowed task (`coding-loop/FR-469`): the
   rest as open subtasks from `first` under the task's line, each within `cap`.
@@ -416,6 +418,7 @@ defmodule Lagrange.Loop.Prompt do
         "The worktree holds the earlier session's diff of task #{task.id}. Split the rest of the task into subtasks: " <>
           "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
           "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          @thin <>
           "Change no other line and no other file."
       ],
       "\n"
@@ -437,6 +440,7 @@ defmodule Lagrange.Loop.Prompt do
           "works in before its stable point, and it has not started. Split it into subtasks one session each can finish: " <>
           "write them as new open task lines directly under its line in `openspec/changes/#{task.change}/tasks.md`, " <>
           "numbered from #{first}, each with a Verify step and a `{tokens: N}` estimate of at most #{cap}. " <>
+          @thin <>
           "Change no other line and no other file."
       ],
       "\n"

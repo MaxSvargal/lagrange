@@ -1,8 +1,0 @@
-schema: lagrange
-created: 2026-11-06
-status: approved
-level: process
-depends_on: [run-a-change-through-a-coding-loop, pace-the-loop-to-a-weekly-budget-and-tune-it-live, give-every-repository-one-gate-ladder-and-lane-worker, start-and-hand-back-a-lane-by-command]
-blast_radius: coupled
-autonomy: attended
-stream: coding-loop
