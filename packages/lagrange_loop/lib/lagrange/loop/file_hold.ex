@@ -67,44 +67,71 @@ defmodule Lagrange.Loop.FileHold do
   end
 
   @doc """
-  Sets `hold: reason` and `hold_by:` in the metadata of `change` in the
-  checkout `root`, in one commit with `Hold-Set-By:` (`coding-loop/FR-429`).
-  Options: `:by` (`:person` or `:orchestrator`), `:actor` (default the one
-  `GATEHOUSE_ACTOR` names). `{:ok, sha}` or `{:error, reason}`.
+  Sets `hold: reason` and `hold_by:` in the metadata of each of `changes`
+  (one name or a list) in the checkout `root`, in one commit with one
+  `Change:` trailer per change and `Hold-Set-By:` (`coding-loop/FR-429`,
+  `coding-loop/FR-2254`). Every change is checked before any file is
+  written: one refusal refuses them all. Options: `:by` (`:person` or
+  `:orchestrator`), `:actor` (default the one `GATEHOUSE_ACTOR` names).
+  `{:ok, sha}` or `{:error, reason}`.
   """
-  @spec hold(Path.t(), String.t(), String.t(), keyword()) ::
+  @spec hold(Path.t(), String.t() | [String.t()], String.t(), keyword()) ::
           {:ok, String.t()} | {:error, String.t()}
-  def hold(root, change, reason, opts \\ []) do
+  def hold(root, changes, reason, opts \\ []) do
     by = Keyword.get(opts, :by, :person)
+    changes = List.wrap(changes)
 
     with :ok <- actor(opts, "holds"),
-         {:ok, _base} <- base(root, change) do
-      write(root, change, "Hold #{change}", "Hold-Set-By: #{by}", fn text ->
+         :ok <- each(changes, &with({:ok, _base} <- base(root, &1), do: :ok)) do
+      write(root, changes, subject("Hold", changes), "Hold-Set-By: #{by}", fn text ->
         text |> Metadata.put("hold", reason) |> Metadata.put("hold_by", to_string(by))
       end)
     end
   end
 
   @doc """
-  Removes `hold:` and `hold_by:` from the metadata of `change` in `root`, in
-  one commit with `Hold-Lifted-By:`. The orchestrator lifts only a hold whose
-  `hold_by` on the base is `orchestrator`. Options as `hold/4`.
+  Removes `hold:` and `hold_by:` from the metadata of each of `changes` in
+  `root`, in one commit with `Hold-Lifted-By:`. The orchestrator lifts only a
+  hold whose `hold_by` on the base is `orchestrator`. Options and the
+  all-or-nothing check as `hold/4`.
   """
-  @spec unhold(Path.t(), String.t(), keyword()) :: {:ok, String.t()} | {:error, String.t()}
-  def unhold(root, change, opts \\ []) do
+  @spec unhold(Path.t(), String.t() | [String.t()], keyword()) ::
+          {:ok, String.t()} | {:error, String.t()}
+  def unhold(root, changes, opts \\ []) do
     by = Keyword.get(opts, :by, :person)
+    changes = List.wrap(changes)
 
     with :ok <- actor(opts, "lifts a hold"),
-         {:ok, base} <- base(root, change),
-         :ok <- liftable(change, base, by) do
-      write(root, change, "Lift the hold on #{change}", "Hold-Lifted-By: #{by}", fn text ->
-        text
-        |> String.split("\n")
-        |> Enum.reject(&String.match?(&1, ~r/^hold(_by)?:/))
-        |> Enum.join("\n")
-      end)
+         :ok <- each(changes, &with({:ok, base} <- base(root, &1), do: liftable(&1, base, by))) do
+      write(
+        root,
+        changes,
+        subject("Lift the hold on", changes),
+        "Hold-Lifted-By: #{by}",
+        fn text ->
+          text
+          |> String.split("\n")
+          |> Enum.reject(&String.match?(&1, ~r/^hold(_by)?:/))
+          |> Enum.join("\n")
+        end
+      )
     end
   end
+
+  # All-or-nothing: every change is checked, and every refusal named, before
+  # any file is written.
+  defp each([], _check), do: {:error, "no change named"}
+
+  defp each(changes, check) do
+    refusals =
+      Enum.map(Enum.uniq(changes -- Enum.uniq(changes)), &"#{&1} is named twice") ++
+        for change <- Enum.uniq(changes), {:error, reason} <- [check.(change)], do: reason
+
+    if refusals == [], do: :ok, else: {:error, Enum.join(refusals, "\n")}
+  end
+
+  defp subject(verb, [change]), do: "#{verb} #{change}"
+  defp subject(verb, changes), do: "#{verb} #{length(changes)} changes"
 
   defp actor(opts, what) do
     actor =
@@ -145,21 +172,20 @@ defmodule Lagrange.Loop.FileHold do
 
   defp liftable(change, _meta, _by), do: {:error, "the metadata of #{change} does not parse"}
 
-  defp write(root, change, subject, trailer, edit) do
-    path = path(change)
-    file = Path.join(root, path)
-    original = File.read!(file)
-    File.write!(file, edit.(original))
+  defp write(root, changes, subject, trailer, edit) do
+    paths = Enum.map(changes, &path/1)
+    originals = for path <- paths, file = Path.join(root, path), do: {file, File.read!(file)}
+    for {file, original} <- originals, do: File.write!(file, edit.(original))
     subject = if String.length(subject) <= 72, do: subject, else: String.slice(subject, 0, 72)
-    message = "#{subject}\n\nChange: #{change}\n#{trailer}"
+    message = "#{subject}\n\n#{Enum.map_join(changes, "\n", &"Change: #{&1}")}\n#{trailer}"
 
-    case Git.run(root, ["commit", "-q", "-m", message, "--", path]) do
+    case Git.run(root, ["commit", "-q", "-m", message, "--" | paths]) do
       {:ok, _} ->
         {:ok, Git.run!(root, ["rev-parse", "HEAD"])}
 
       {:error, {_, out}} ->
-        File.write!(file, original)
-        _ = Git.run(root, ["reset", "-q", "--", path])
+        for {file, original} <- originals, do: File.write!(file, original)
+        _ = Git.run(root, ["reset", "-q", "--" | paths])
         {:error, "the commit was refused: " <> String.trim(out)}
     end
   end

@@ -259,22 +259,26 @@ defmodule Lagrange.Loop.Commands do
       name: "priority",
       takes: [:by, :rev],
       usage: [
-        {"priority CHANGE N|none [--by orchestrator] [--rev R]", "the order of startable changes"}
+        {"priority CHANGE N|none [--by orchestrator] [--rev R]",
+         "the order of startable changes"},
+        {"priority CHANGE=N|none... [--by orchestrator] [--rev R]",
+         "several priorities in one commit; one bad value refuses all"}
       ]
     },
     %{
       name: "hold",
       takes: [:reason, :by],
       usage: [
-        {"hold CHANGE --reason TEXT [--by orchestrator]", "sets `hold:` in the change's file"}
+        {"hold CHANGE... --reason TEXT [--by orchestrator]",
+         "sets `hold:` in each change's file, in one commit; one unknown change refuses all"}
       ]
     },
     %{
       name: "unhold",
       takes: [:by],
       usage: [
-        {"unhold CHANGE [--by orchestrator]",
-         "removes `hold:`; the orchestrator lifts only its own"}
+        {"unhold CHANGE... [--by orchestrator]",
+         "removes `hold:` in one commit; the orchestrator lifts only its own"}
       ]
     },
     %{
@@ -485,10 +489,11 @@ defmodule Lagrange.Loop.Commands do
       name: "claim",
       takes: [:branch, :auto],
       usage: [
-        {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
-        {"claim --branch NAME CHANGE",
+        {"claim CHANGE...",
+         "keeps the loop off each CHANGE for this branch; one refusal takes none"},
+        {"claim --branch NAME CHANGE...",
          "keeps the loop off CHANGE for branch NAME, from any checkout"},
-        {"claim --auto --branch NAME CHANGE",
+        {"claim --auto --branch NAME CHANGE...",
          "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
     },
@@ -496,9 +501,11 @@ defmodule Lagrange.Loop.Commands do
       name: "release",
       takes: [:force, :branch],
       usage: [
-        {"release CHANGE", "drops this branch's claim on CHANGE"},
-        {"release --force CHANGE", "drops the claim on CHANGE whoever holds it"},
-        {"release --branch NAME CHANGE", "drops branch NAME's claim on CHANGE, made on any host"}
+        {"release CHANGE...",
+         "drops this branch's claim on each CHANGE; one held by another drops none"},
+        {"release --force CHANGE...", "drops the claim on CHANGE whoever holds it"},
+        {"release --branch NAME CHANGE...",
+         "drops branch NAME's claim on CHANGE, made on any host"}
       ]
     },
     %{
