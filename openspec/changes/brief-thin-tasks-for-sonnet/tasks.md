@@ -8,13 +8,13 @@
 
 ## 2. The brief turn (`coding-loop/FR-2164`)
 
-- [ ] 2.1 {tier: deep} {tokens: 60000} Write `coding-loop/FR-2164/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs` with a stubbed agent; then add the brief prompt to `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, the `brief:` setting to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` run the brief turn before a thin `deep` task under the planner entry's limits, check its edit (only `tasks.md`, only that task, every old word kept, tier `standard` or `deep`) or discard it with `brief_rejected`, count brief attempts per task from the event store (at most two), keep a kept edit uncommitted in the worktree for the task's own commit, re-read the tier, and count brief tokens under the tier `brief` in the `coding-loop/FR-2159` figures.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the coder launched on the tier read before the brief.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs -- `coding-loop/FR-2164/S1` (coder on `deep`).
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the edit check skipped.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs -- `coding-loop/FR-2164/S4` (task 2.2 rewritten).
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the brief edit committed before the coder turn.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs -- `coding-loop/FR-2164/S1` (a commit between brief and coder).
+- [x] 2.1 {tier: deep} {tokens: 60000} Write `coding-loop/FR-2164/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs` with a stubbed agent; then add the brief prompt to `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, the `brief:` setting to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, and in `packages/lagrange_loop/lib/lagrange/loop/runner.ex` run the brief turn before a thin `deep` task under the planner entry's limits, check its edit (only `tasks.md`, only that task, every old word kept, tier `standard` or `deep`) or discard it with `brief_rejected`, count brief attempts per task from the event store (at most two), keep a kept edit uncommitted in the worktree for the task's own commit, re-read the tier, and count brief tokens under the tier `brief` in the `coding-loop/FR-2159` figures.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2377 -- the coder launched on the tier read before the brief (`start_sized` given the task as picked, the brief run for its side effect only).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:49 -- `coding-loop/FR-2164/S1` (coder launched on opus/high, sonnet/medium expected).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2462 -- the edit check skipped (`brief_check` replaced by `{:kept, task}`).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:168 -- `coding-loop/FR-2164/S4` (task 2.2 rewritten, no `brief_rejected`); also :49 and :195.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2474 -- the brief edit committed before the coder turn (`git commit -qam brief` in the kept outcome).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:49 -- `coding-loop/FR-2164/S1` (the coder's HEAD differs from the brief's).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/brief_turn_test.exs` green.
 
 ## 3. The light reviewer (`coding-loop/FR-2165`)

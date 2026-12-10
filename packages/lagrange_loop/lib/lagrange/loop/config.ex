@@ -15,7 +15,7 @@ defmodule Lagrange.Loop.Config do
     or one per blast radius. `tiers:`: a task tier to an entry, an entry per radius or
     `:runner`, over the defaults `@tiers` (`coding-loop/FR-2157`). `turn_kinds:`: modules that
     implement `Lagrange.Loop.Turn`, added to the platform's kinds (`coding-loop/FR-2179`). `ladder:`: a tier to
-    `{AFTER, NEXT}` over `Lagrange.Loop.Turn.Ladder.defaults/0` (`coding-loop/FR-2181`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
+    `{AFTER, NEXT}` over `Lagrange.Loop.Turn.Ladder.defaults/0` (`coding-loop/FR-2181`). `brief:`, false to start a thin `deep` task without its brief turn (`coding-loop/FR-2164`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
   - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
     (`coding-loop/FR-045`), and `deploy:`, the argv run for `mix host.deploy`
     (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`, `build:`, `env:`),
@@ -137,6 +137,7 @@ defmodule Lagrange.Loop.Config do
     plan: nil,
     budget: [],
     tier: :delegated_cli,
+    brief: true,
     models: [coder: "opus", fallback: "sonnet"],
     tiers: [],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
@@ -300,6 +301,7 @@ defmodule Lagrange.Loop.Config do
     models = models!(Keyword.fetch!(section, :models))
     tiers = tiers!(section[:tiers], models)
     models = light_reviewer!(models, tiers, Keyword.fetch!(section, :models)[:light_reviewer])
+    brief!(section[:brief])
     Enum.each(@radii, &standard_independent!(models, tiers, &1))
     budget!(section[:session_tokens], models)
 
@@ -1088,6 +1090,15 @@ defmodule Lagrange.Loop.Config do
         models
     end
   end
+
+  defp brief!(on) when is_boolean(on), do: :ok
+
+  defp brief!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [brief:] is true to brief a thin deep task before its coder, or false: #{inspect(other)}"
+      )
 
   defp per_radius!(role, entry) do
     if radius_list?(entry) do

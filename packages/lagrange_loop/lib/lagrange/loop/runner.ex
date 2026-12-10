@@ -2374,7 +2374,272 @@ defmodule Lagrange.Loop.Runner do
   defp start_model(st, task, switched, given) do
     case presize(st, task, given) do
       {:split, split} -> run_presplit(st, task, switched, split)
-      nil -> start_sized(st, task, switched, given)
+      nil -> start_sized(st, brief(st, task, given), switched, given)
+    end
+  end
+
+  @brief_attempts 2
+
+  # `coding-loop/FR-2164`: a thin task declared `deep`, in a change that is not `critical` and
+  # names no guarded path, gets one brief turn on the planner entry before its first coder
+  # turn. The task returned is the one the coder starts on, re-read after a kept edit.
+  defp brief(st, task, given) do
+    case brief_missing(st, task, given) do
+      [] -> task
+      missing -> run_brief(st, task, missing)
+    end
+  end
+
+  defp brief_missing(st, task, given) do
+    with true <- st.config[:brief] != false,
+         true <- is_nil(given) and Map.get(st, :mode) != :plan and is_nil(task[:repair]),
+         true <- get_in(task, [:markers, "tier"]) == "deep" and tier_of(st, task) == "deep",
+         false <- Map.has_key?(task.markers, "briefed"),
+         [_ | _] = missing <- Gatehouse.OpenSpec.Ready.thin(task),
+         true <- st.radius[task.change] != :critical,
+         false <- guarded_change?(st, task.change),
+         true <- brief_attempts(st, task) < @brief_attempts,
+         true <- is_nil(running(st, task)),
+         "" <- Git.run!(st.worktree, ["status", "--porcelain"]) do
+      missing
+    else
+      _ -> []
+    end
+  end
+
+  defp guarded_change?(st, change) do
+    st.worktree
+    |> Tasks.all(change)
+    |> Enum.any?(&Gatehouse.OpenSpec.Tier.names_guarded?(st.worktree, &1.text))
+  end
+
+  # Attempts from the event store, so a restart keeps the count: each `brief` and
+  # `brief_rejected` event of the task.
+  defp brief_attempts(st, task) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+    |> Ash.Query.filter(
+      change == ^task.change and task == ^task.id and kind in ["brief", "brief_rejected"]
+    )
+    |> Ash.read!()
+    |> length()
+  end
+
+  defp run_brief(st, task, missing) do
+    wt = st.worktree
+    head = Git.run!(wt, ["rev-parse", "HEAD"])
+    entry = Turn.entry(Turn.Brief, seat(st, task), task)
+    fields = Prompt.fields(wt, Map.put(task, :plan, true), st.config, entry, 0)
+    prompt = Turn.Brief.prompt(task, %{fields: fields, missing: missing})
+    before = File.read!(Tasks.file(wt, task.change))
+
+    session = %{
+      id: nil,
+      model: entry,
+      batch: Batch.new(task, entry[:model], :line),
+      peak: 0,
+      sizes: [],
+      ended: "the brief turn ended",
+      tier: "brief"
+    }
+
+    a = %{prompt: prompt, resume: nil, role: :brief, kind: Turn.Brief}
+
+    outcome =
+      case turn(%{st | session: session}, a, task) do
+        {:ok, turn} ->
+          figures =
+            Stream.figures(
+              turn.events,
+              Weights.from(st.config),
+              Lagrange.Loop.Prices.from(st.config)
+            )
+
+          record_turn(%{st | session: session}, nil, task, a, turn, figures)
+
+          if turn.halted,
+            do: {:failed, "the brief turn halted at the context budget"},
+            else: brief_check(wt, task, head, before)
+
+        {:error, {:limited, text}} ->
+          {:refused, "the brief turn was refused: #{one_line(text)}"}
+
+        {:error, reason} ->
+          {:failed, "the brief turn failed: #{one_line(reason)}"}
+      end
+
+    brief_outcome(st, task, head, outcome)
+  end
+
+  defp brief_outcome(st, task, _head, {:kept, briefed}) do
+    record(st, nil, task.change, "brief", %{
+      "task" => task.id,
+      "outcome" => "kept",
+      "tier" => briefed.markers["tier"]
+    })
+
+    briefed
+  end
+
+  defp brief_outcome(st, task, head, {:rejected, reason}) do
+    brief_reset(st.worktree, head)
+    record(st, nil, task.change, "brief_rejected", %{"task" => task.id, "reason" => reason})
+    task
+  end
+
+  defp brief_outcome(st, task, head, {outcome, reason}) do
+    brief_reset(st.worktree, head)
+
+    record(st, nil, task.change, "brief", %{
+      "task" => task.id,
+      "outcome" => Atom.to_string(outcome),
+      "reason" => reason
+    })
+
+    task
+  end
+
+  defp brief_reset(wt, head) do
+    Git.run!(wt, ["reset", "-q", "--hard", head])
+    Git.run!(wt, ["clean", "-q", "-fd"])
+  end
+
+  # The runner's check of a brief edit: no commit, only `tasks.md`, only the task's line and
+  # its indented lines, every word kept (the tier marker aside), a tier of `standard` or
+  # `deep`, and `deep` only with `{briefed:}`.
+  defp brief_check(wt, task, head, before) do
+    progress = Path.relative_to(Tasks.file(wt, task.change), wt)
+
+    changed =
+      [["diff", "--name-only", "HEAD"], ["ls-files", "--others", "--exclude-standard"]]
+      |> Enum.flat_map(&String.split(Git.run!(wt, &1), "\n", trim: true))
+      |> Enum.uniq()
+
+    after_ = File.read!(Tasks.file(wt, task.change))
+
+    cond do
+      Git.run!(wt, ["rev-parse", "HEAD"]) != head ->
+        {:rejected, "the brief turn committed; a brief stays in the worktree"}
+
+      (stray = changed -- [progress]) != [] ->
+        {:rejected,
+         "the brief turn changed #{Enum.join(stray, ", ")}; a brief changes only #{progress}"}
+
+      true ->
+        brief_text(wt, task, before, after_)
+    end
+  end
+
+  defp brief_text(wt, task, before, after_) do
+    old = String.split(before, "\n")
+    new = String.split(after_, "\n")
+
+    with {:ok, {prefix, old_block, suffix}} <- task_block(old, task.id),
+         {:ok, new_block} <- same_frame(new, prefix, suffix, task),
+         :ok <- words_kept(old_block, new_block, task),
+         {:ok, briefed} <- briefed_task(wt, task) do
+      {:kept, briefed}
+    else
+      {:error, reason} -> {:rejected, reason}
+    end
+  end
+
+  # The lines before the task, its line with the indented lines under it, and the rest.
+  defp task_block(lines, id) do
+    case Enum.find_index(lines, &match?(%{id: ^id}, Gatehouse.OpenSpec.Tasks.line(&1))) do
+      nil ->
+        {:error, "task #{id} is not in tasks.md"}
+
+      at ->
+        {prefix, [line | rest]} = Enum.split(lines, at)
+        {under, suffix} = Enum.split_while(rest, &Regex.match?(~r/^\s+\S/, &1))
+        {:ok, {prefix, [line | under], suffix}}
+    end
+  end
+
+  defp same_frame(new, prefix, suffix, task) do
+    {head, tail} = Enum.split(new, length(prefix))
+    block_len = length(new) - length(prefix) - length(suffix)
+
+    cond do
+      head != prefix or block_len < 1 or Enum.take(new, -length(suffix)) != suffix ->
+        {:error,
+         "the brief turn changed lines outside task #{task.id}: " <>
+           other_tasks(new, prefix ++ suffix, task)}
+
+      true ->
+        block = Enum.take(tail, block_len)
+
+        id = task.id
+
+        case block do
+          [line | under] ->
+            if match?(%{id: ^id, box: :open}, Gatehouse.OpenSpec.Tasks.line(line)) and
+                 Enum.all?(under, &Regex.match?(~r/^\s+\S/, &1)),
+               do: {:ok, block},
+               else: {:error, "the brief turn changed lines outside task #{task.id}"}
+        end
+    end
+  end
+
+  defp other_tasks(new, kept, task) do
+    old_ids = ids(kept)
+    new_ids = ids(new) -- [task.id]
+
+    touched =
+      for id <- Enum.uniq(old_ids ++ new_ids),
+          id != task.id,
+          line_of(kept, id) != line_of(new, id),
+          do: id
+
+    if touched == [], do: "lines between tasks", else: "task " <> Enum.join(touched, ", ")
+  end
+
+  defp ids(lines),
+    do:
+      for(l <- lines, %{id: id} when is_binary(id) <- [Gatehouse.OpenSpec.Tasks.line(l)], do: id)
+
+  defp line_of(lines, id),
+    do: Enum.find(lines, &match?(%{id: ^id}, Gatehouse.OpenSpec.Tasks.line(&1)))
+
+  defp words_kept(old_block, new_block, task) do
+    old = words(old_block)
+    new = words(new_block)
+
+    case Enum.find(old, fn {w, n} -> Map.get(new, w, 0) < n end) do
+      nil -> :ok
+      {w, _} -> {:error, "the brief turn dropped the word `#{w}` of task #{task.id}"}
+    end
+  end
+
+  defp words(lines) do
+    lines
+    |> Enum.join(" ")
+    |> String.replace(~r/\{tier:[^}]*\}/, " ")
+    |> String.split(~r/\s+/, trim: true)
+    |> Enum.frequencies()
+  end
+
+  defp briefed_task(wt, task) do
+    briefed = Enum.find(Tasks.all(wt, task.change), &(&1.id == task.id))
+    tier = briefed && briefed.markers["tier"]
+
+    cond do
+      is_nil(briefed) ->
+        {:error, "task #{task.id} is not in tasks.md after the brief"}
+
+      tier == "standard" ->
+        {:ok, Map.merge(task, Map.take(briefed, [:text, :markers, :line]))}
+
+      tier == "deep" and Map.has_key?(briefed.markers, "briefed") ->
+        {:ok, Map.merge(task, Map.take(briefed, [:text, :markers, :line]))}
+
+      tier == "deep" ->
+        {:error, "the brief kept tier deep without {briefed: REASON} on task #{task.id}"}
+
+      true ->
+        {:error,
+         "the brief set tier #{inspect(tier)} on task #{task.id}; a brief sets standard or deep"}
     end
   end
 

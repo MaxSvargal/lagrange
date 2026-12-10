@@ -448,6 +448,32 @@ defmodule Lagrange.Loop.Prompt do
   end
 
   @doc """
+  The brief turn of `coding-loop/FR-2164`: `task` is tiered `deep` and thin, naming
+  no `missing` (file path, scenario id). Before its coder starts, the planner finds
+  what the task concerns and appends it to the task's text, then re-tiers it
+  `standard` or keeps `deep` with `{briefed: REASON}`.
+  """
+  @spec brief(RolePrompt.t(), map(), [String.t()]) :: String.t()
+  def brief(fields, task, missing) do
+    Enum.join(
+      [
+        RolePrompt.fixed(fields),
+        "## Brief task #{task.id} of change #{task.change}\n\n#{task.text}\n",
+        "Task #{task.id} is tiered `deep` and names no #{Enum.join(missing, " and no ")}. No coder has started it. " <>
+          "Read the change's proposal, design and specs and the code (send the reads to the scout), then write into " <>
+          "`openspec/changes/#{task.change}/tasks.md`, on task #{task.id}'s line or on new lines indented under it, " <>
+          "the files it touches in backticks, the functions it changes and the scenario ids it proves. " <>
+          "Keep every word the task has; add, do not reword. " <>
+          "When that leaves the coder little to decide, change its `{tier: deep}` to `{tier: standard}`; " <>
+          "otherwise keep `{tier: deep}` and add `{briefed: REASON}`, REASON the decision a strong model must make. " <>
+          "Never write `{tier: mechanical}` or `{tier: gate}`. Change no other task, no other line and no other file, " <>
+          "and commit nothing: the runner checks the edit and keeps it for the task's own commit."
+      ],
+      "\n"
+    )
+  end
+
+  @doc """
   The merge turn of a standing setting (`coding-loop/FR-470`): resolve the
   conflicted `paths` of the merge of `base` the runner left in `worktree` and commit it.
   """

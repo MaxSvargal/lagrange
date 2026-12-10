@@ -124,6 +124,16 @@ defmodule Gatehouse.OpenSpec.Tier do
   @spec scenario?(String.t()) :: boolean()
   def scenario?(text), do: Regex.match?(@scenario, text)
 
+  @doc """
+  Whether `text` names a path of `openspec/guards.txt` under `root`, by the
+  match the `deep` rule uses (`verification/FR-9145`, `coding-loop/FR-2164`).
+  """
+  @spec names_guarded?(Path.t(), String.t()) :: boolean()
+  def names_guarded?(root, text) do
+    guards = Guards.ids(root)
+    Enum.any?(Tasks.paths(text), fn p -> Enum.any?(guards, &guarded?(p, &1)) end)
+  end
+
   @doc false
   @spec no_behavior(String.t()) :: String.t() | nil
   def no_behavior(text) do

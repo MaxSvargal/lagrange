@@ -279,7 +279,8 @@ defmodule Lagrange.Loop.Tokens do
   @tier_window 20
 
   # `coding-loop/FR-2159`: per start tier, its last 20 closed tasks: coder tokens and cost
-  # per task, the first-pass share and the tasks that moved up a tier.
+  # per task, the first-pass share and the tasks that moved up a tier. A task with a brief turn
+  # (`coding-loop/FR-2164`) is shown apart under the tier `brief`, its brief tokens counted there.
   defp tiers(turns, tasks, from, to) do
     by_task = Enum.group_by(turns, &{&1.repo, &1.change, &1.task})
 
@@ -290,7 +291,10 @@ defmodule Lagrange.Loop.Tokens do
     |> Enum.sort()
     |> Enum.map(fn {tier, closed} ->
       closed = closed |> Enum.sort_by(& &1.at, DateTime) |> Enum.take(-@tier_window)
-      coder = for t <- closed, c <- Map.get(by_task, t.key, []), c.role == "coder", do: c
+
+      coder =
+        for t <- closed, c <- Map.get(by_task, t.key, []), c.role in ["coder", "brief"], do: c
+
       costs = for c <- coder, is_number(Map.get(c, :cost)), do: c.cost
       n = length(closed)
 
@@ -306,6 +310,10 @@ defmodule Lagrange.Loop.Tokens do
   end
 
   defp start_tier(turns) do
+    if Enum.any?(turns, &(&1.role == "brief")), do: "brief", else: first_tier(turns)
+  end
+
+  defp first_tier(turns) do
     case Enum.sort_by(turns, & &1.at, DateTime) do
       [first | _] -> Map.get(first, :start_tier) || "untiered"
       [] -> "untiered"
@@ -313,7 +321,14 @@ defmodule Lagrange.Loop.Tokens do
   end
 
   defp escalated?(turns) do
-    start = start_tier(turns)
+    coder = turns |> Enum.filter(&(&1.role == "coder")) |> Enum.sort_by(& &1.at, DateTime)
+
+    start =
+      case {start_tier(turns), coder} do
+        {"brief", [first | _]} -> Map.get(first, :tier)
+        {start, _} -> start
+      end
+
     Enum.any?(turns, &(&1.role == "coder" and Map.get(&1, :tier) not in [nil, start]))
   end
 
