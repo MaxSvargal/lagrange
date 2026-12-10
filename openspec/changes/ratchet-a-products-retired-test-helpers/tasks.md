@@ -5,8 +5,11 @@
   Verified 2026-12-11: 24 tests, 0 failures.
   Fault-injection: (1) `found/3` without `gained/4` (tree count only); (2) every listed entry active with a 0 row when its row is commented; (3) `first?/2` always true.
   Caught-by: (1) S1 and S2 fail, file B unnamed; (2) S3 fails, the `sign_in` call found; (3) S1 fails on the `:other_key` call and the `first: :other` table row fails.
-- [ ] 1.2 Add step `retired_helpers` to the product preset's precommit after `ceilings` and to the gate table (design D4), with a test in `packages/gatehouse/test/gatehouse/preset_test.exs` that the product precommit lists it and that it skips on a diff with no test file, no `.gatehouse.exs` and no `retired_helpers.ceiling`. Fault-injection plan: leave the step out of the preset; the preset test fails naming it. {tokens: 15000}
+- [x] 1.2 Add step `retired_helpers` to the product preset's precommit after `ceilings` and to the gate table (design D4), with a test in `packages/gatehouse/test/gatehouse/preset_test.exs` that the product precommit lists it and that it skips on a diff with no test file, no `.gatehouse.exs` and no `retired_helpers.ceiling`. Fault-injection plan: leave the step out of the preset; the preset test fails naming it. {tokens: 15000}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/preset_test.exs` green.
+  Verified 2026-12-11: 5 tests, 0 failures. The gate table: `Ops.Gates.preset_skips/0` names why Lagrange's own gate does not run the step.
+  Fault-injection: `:retired_helpers` left out of `@product_precommit`.
+  Caught-by: the preset test fails, `["ceilings", "upstream_pins"]` against `["ceilings", "retired_helpers"]`.
 
 ## 2. Docs and gates
 
