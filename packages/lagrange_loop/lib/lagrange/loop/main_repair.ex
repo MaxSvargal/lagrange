@@ -271,8 +271,21 @@ defmodule Lagrange.Loop.MainRepair do
     branch = "repair/" <> request.change
 
     with {:ok, head} <- Git.run(root, ["rev-parse", request.base <> "^{commit}"]),
+         request = Map.put_new(request, :schema, schema(root, head)),
          {:ok, _} <- branch(root, branch, head, files(request)),
          do: {:ok, branch}
+  end
+
+  # The schema the product names in `openspec/config.yaml` at `head`: a change whose
+  # `skip_specs` names a schema the product does not know fails
+  # `openspec validate --strict`, and preflight refuses its start.
+  defp schema(root, head) do
+    with {:ok, body} <- Git.run(root, ["show", head <> ":openspec/config.yaml"]),
+         [_, name] <- Regex.run(~r/^schema:\s*"?([A-Za-z0-9_.-]+)"?\s*$/m, body) do
+      name
+    else
+      _ -> "lagrange"
+    end
   end
 
   defp units do
@@ -281,7 +294,11 @@ defmodule Lagrange.Loop.MainRepair do
       else: {:error, "no systemd-run on this host, so no repair session starts"}
   end
 
-  @doc "The files of the generated repair change of `request`, by path."
+  @doc """
+  The files of the generated repair change of `request`, by path; its
+  `.openspec.yaml` names `request`'s `:schema` (`prepare/2` reads the
+  product's `openspec/config.yaml`), else `lagrange`.
+  """
   @spec files(map()) :: %{String.t() => String.t()}
   def files(request) do
     dir = "openspec/changes/" <> request.change
@@ -289,7 +306,7 @@ defmodule Lagrange.Loop.MainRepair do
 
     %{
       (dir <> "/.openspec.yaml") =>
-        "schema: lagrange\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
+        "schema: #{request[:schema] || "lagrange"}\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
       (dir <> "/contract.yaml") =>
         "status: approved\nlevel: platform\nversion: 1\nrequires: []\nresources: []\nscenarios: []\n",
       (dir <> "/proposal.md") =>
