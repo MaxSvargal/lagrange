@@ -13,5 +13,6 @@
 
 ## 2. Docs and gates
 
-- [ ] 2.1 Document `retired_helpers:` and `retired_helpers.ceiling` in `packages/gatehouse/README.md` (the `tests:` keys) and in `packages/lagrange_test_kit/guides/migrating-a-product.md` (how a product holds its old helpers while it moves). Verify `mix gatehouse.step doc_links` green. {no-behavior: docs}
+- [x] 2.1 Document `retired_helpers:` and `retired_helpers.ceiling` in `packages/gatehouse/README.md` (the `tests:` keys) and in `packages/lagrange_test_kit/guides/migrating-a-product.md` (how a product holds its old helpers while it moves). Verify `mix gatehouse.step doc_links` green. {no-behavior: docs}
+  Verified 2026-12-11: `mix gatehouse.step doc_links` passed.
 - [ ] 2.2 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate ratchet-a-products-retired-test-helpers --strict`. Verify that each exits 0. {no-behavior: gate runs}
