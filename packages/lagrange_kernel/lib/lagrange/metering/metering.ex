@@ -53,20 +53,58 @@ defmodule Lagrange.Metering do
   What a period's `period_totals/4` amount to in credits of `per_credit`
   tokens (`metering/FR-002`): agents by their tokens, images by their price,
   rounded up, with the number of images. The one place a figure becomes
-  credits, so the usage and billing sections cannot disagree.
+  credits, so the usage and billing sections cannot disagree. `exact` is the
+  unrounded sum, cache reads weighted (`metering/FR-043`).
   """
   @spec credits(map(), pos_integer()) :: %{
           agents: non_neg_integer(),
           images: non_neg_integer(),
           image_count: non_neg_integer(),
-          used: non_neg_integer()
+          used: non_neg_integer(),
+          exact: Decimal.t()
         }
   def credits(totals, per_credit) do
     agents = div(totals.platform_supplied - totals.image_tokens, per_credit)
     images = totals.image_credits |> Decimal.round(0, :up) |> Decimal.to_integer()
 
-    %{agents: agents, images: images, image_count: totals.images, used: agents + images}
+    agent_tokens =
+      Map.get_lazy(totals, :agent_tokens, fn ->
+        Decimal.new(totals.platform_supplied - totals.image_tokens)
+      end)
+
+    exact = agent_tokens |> Decimal.div(per_credit) |> Decimal.add(totals.image_credits)
+
+    %{
+      agents: agents,
+      images: images,
+      image_count: totals.images,
+      used: agents + images,
+      exact: exact
+    }
   end
+
+  defp cache_read_weight do
+    case Lagrange.Config.product_fact([:billing], :cache_read_weight) do
+      nil -> Decimal.new(1)
+      weight when is_float(weight) -> Decimal.from_float(weight)
+      weight -> Decimal.new(weight)
+    end
+  end
+
+  @doc """
+  Platform-funded agent `tokens`, `cache_read` of them cache reads, as the
+  exact tokens credit usage counts, the cache reads at `weight`.
+  """
+  @spec weighted_tokens(Decimal.t() | number() | nil, Decimal.t() | number() | nil, Decimal.t()) ::
+          Decimal.t()
+  def weighted_tokens(tokens, cache_read, weight \\ cache_read_weight()) do
+    discount = Decimal.mult(decimal(cache_read), Decimal.sub(1, weight))
+    Decimal.sub(decimal(tokens), discount)
+  end
+
+  defp decimal(nil), do: Decimal.new(0)
+  defp decimal(%Decimal{} = sum), do: sum
+  defp decimal(sum), do: Decimal.new(sum)
 
   @doc "The run `run_ref`'s tokens and cost per model, by model, in one grouped query."
   @spec run_totals_by_model(String.t()) :: [
@@ -130,6 +168,7 @@ defmodule Lagrange.Metering do
     {refs, bounds} = Enum.unzip(periods)
     {froms, tos} = Enum.unzip(bounds)
     token_units = Enum.map(Lagrange.Metering.ConsumptionRecord.token_units(), &to_string/1)
+    weight = cache_read_weight()
 
     sums =
       from(r in "consumption_records",
@@ -151,40 +190,54 @@ defmodule Lagrange.Metering do
            filter(
              sum(r.quantity),
              r.unit in ^token_units and r.backend_kind != "platform_tool"
+           ),
+           filter(
+             sum(r.quantity),
+             r.unit == "cached_input_tokens" and r.backend_kind != "platform_tool"
            ), filter(sum(r.credits), r.unit == "requests" and r.backend_kind == "platform_tool")}
       )
       |> Lagrange.Resource.repo().all()
-      |> Map.new(fn {ref, tokens, credits} -> {ref, {tokens, credits}} end)
+      |> Map.new(fn {ref, tokens, cache_read, credits} ->
+        {ref, {tokens, cache_read, credits}}
+      end)
 
     Map.new(refs, fn ref ->
-      {tokens, credits} = Map.get(sums, ref, {nil, nil})
+      {tokens, cache_read, credits} = Map.get(sums, ref, {nil, nil, nil})
 
       {ref,
-       to_tokens(tokens) +
+       to_tokens(weighted_tokens(tokens, cache_read, weight)) +
          Lagrange.Metering.Actions.PeriodTotals.credit_tokens(credits || Decimal.new(0))}
     end)
   end
 
   @doc """
   Platform-funded tokens one application of `tenant_ref` spent over the
-  half-open `[from, to)`: the figure its monthly cap is held against
-  (`metering/FR-028`).
+  half-open `[from, to)`, cache reads weighted (`metering/FR-043`): the
+  figure its monthly cap is held against (`metering/FR-028`).
   """
   @spec project_tokens(String.t(), String.t(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   def project_tokens(tenant_ref, project_ref, from, to) do
+    require Ash.Expr
     require Ash.Query
 
     token_units = Lagrange.Metering.ConsumptionRecord.token_units()
 
-    {:ok, sum} =
+    {:ok, sums} =
       Lagrange.Metering.ConsumptionRecord
       |> Ash.Query.filter(
         tenant_ref == ^tenant_ref and project_ref == ^project_ref and unit in ^token_units and
           funding_source == :platform_supplied and occurred_at >= ^from and occurred_at < ^to
       )
-      |> Ash.sum(:quantity, authorize?: false)
+      |> Ash.aggregate(
+        [
+          {:tokens, :sum, field: :quantity},
+          {:cache_read, :sum,
+           field: :quantity, query: [filter: Ash.Expr.expr(unit == :cached_input_tokens)]}
+        ],
+        authorize?: false
+      )
 
-    to_tokens(sum)
+    to_tokens(weighted_tokens(sums.tokens, sums.cache_read))
   end
 
   defp to_tokens(nil), do: 0
