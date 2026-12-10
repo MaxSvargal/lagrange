@@ -13,7 +13,7 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskCommit do
   (`coding-loop/FR-237`) is the first sentence of `--subject TEXT`, else of
   the task's `{subject: TEXT}` marker, else the change's title and the task
   id; a product whose commit-msg hook refuses the task's language takes the
-  title, or `--subject` in English. A refused commit names both ways out. The commit runs the repository's hooks, and the `test_integrity` guard runs first as an agent (`coding-loop/FR-267`). For an approved change it first takes the claim on the change for the branch checked out, and refuses, naming the holder, when another branch holds it (`coding-loop/FR-515`).
+  title, or `--subject` in English. A refused commit names both ways out. The commit runs the repository's hooks, and the `test_integrity` guard runs first as an agent (`coding-loop/FR-267`). For an approved change it first takes the claim on the change for the branch checked out, and refuses, naming the holder, when another branch holds it (`coding-loop/FR-515`); a remote that does not answer defers the claim and the commit goes ahead (`coding-loop/FR-2176`).
 
       mix gatehouse.openspec.task_commit CHANGE TASK
       mix gatehouse.openspec.task_commit CHANGE --ticked

@@ -9,19 +9,28 @@ defmodule Gatehouse.OpenSpec.Ready do
 
   A finding is `%{change:, task:, kind:, level:, message:}`, `kind` one of
   `:mix_task`, `:waits`, `:depends`, `:estimate`, `:tier` (no `{tier:}`
-  marker, `verification/FR-9144`), `:marker` (one key marked twice), and `level` `:error` when
+  marker, `verification/FR-9144`), `:marker` (one key marked twice), `:scr` (an open SCR names the task, `verification/FR-9148`),
+  `:scr_unread` (an open SCR that names no task), and `level` `:error` when
   the task cannot run on the tree or `:warning`. Nothing is compiled and
   nothing leaves the machine; in a tree git does not read, no Mix task is
   reported.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.{DependencyMet, Roadmap, Tasks}
+  alias Gatehouse.OpenSpec.{DependencyMet, Roadmap, Scr, Tasks}
 
   @type finding :: %{
           change: String.t(),
           task: String.t() | nil,
-          kind: :mix_task | :waits | :depends | :estimate | :tier | :marker,
+          kind:
+            :mix_task
+            | :waits
+            | :depends
+            | :estimate
+            | :tier
+            | :marker
+            | :scr
+            | :scr_unread,
           level: :error | :warning,
           message: String.t()
         }
@@ -52,13 +61,14 @@ defmodule Gatehouse.OpenSpec.Ready do
     open = Enum.filter(tasks, &(&1.box == :open and is_binary(&1.id)))
     defined = Keyword.get_lazy(opts, :defined, fn -> defined(root) end)
     outside = Enum.map_join(tasks, "\n", &without_verify(&1.text))
+    scrs = scrs(root, change, tasks)
 
     Enum.flat_map(open, fn task ->
       waits(root, change, task) ++
         mix_tasks(change, task, defined, outside) ++
         estimate(change, task) ++
-        tier(change, task) ++ duplicates(change, task)
-    end)
+        tier(change, task) ++ duplicates(change, task) ++ scr_errors(change, task, scrs)
+    end) ++ scr_unread(change, scrs)
   end
 
   @doc "A finding as one line."
@@ -113,6 +123,43 @@ defmodule Gatehouse.OpenSpec.Ready do
   defp duplicates(change, task) do
     for key <- Tasks.duplicates(task.text),
         do: finding(change, task, :marker, :warning, "carries more than one {#{key}:} marker")
+  end
+
+  # Each SCR file of the change that is open: its task ids and whether it names any.
+  defp scrs(root, change, tasks) do
+    settings = Gatehouse.OpenSpec.settings(root)
+    headers = List.wrap(Keyword.get(settings[:scr] || [], :task_headers, []))
+    statuses = settings[:scr_statuses] || %{}
+    ids = for t <- tasks, is_binary(t.id), do: t.id
+    dir = Path.join([root, "openspec", "changes", change, "scr"])
+
+    for name <- Enum.sort(ls(dir)),
+        String.ends_with?(name, ".md"),
+        {:ok, text} <- [File.read(Path.join(dir, name))],
+        Scr.open?(text, statuses),
+        do: {"scr/" <> name, Scr.tasks(text, headers, ids), named?(text, headers)}
+  end
+
+  defp named?(text, headers) do
+    Regex.match?(~r/^Tasks:/m, text) or Scr.covers(text) != [] or
+      Enum.any?(headers, &Regex.match?(~r/^#{Regex.escape(&1)}/m, text))
+  end
+
+  defp scr_errors(change, task, scrs) do
+    for {file, ids, _named} <- scrs,
+        task.id in ids,
+        do: finding(change, task, :scr, :error, "an open SCR names it: #{file}")
+  end
+
+  defp scr_unread(change, scrs) do
+    for {file, [], false} <- scrs,
+        do: %{
+          change: change,
+          task: nil,
+          kind: :scr_unread,
+          level: :warning,
+          message: "#{file} names no task by `Covers: tasks.md#N` or a `Tasks:` line"
+        }
   end
 
   defp depends(root, change) do

@@ -52,6 +52,7 @@ defmodule Gatehouse.OpenSpec do
     metrics_targets: "metrics.tsv",
     chain_ceilings: [],
     scr_statuses: %{},
+    scr: [],
     person_markers: [],
     tiers: [:gate, :mechanical, :standard, :deep],
     deep_capabilities: [],
@@ -181,6 +182,8 @@ defmodule Gatehouse.OpenSpec do
   * `scr_statuses` -- a map from a product's own word on an SCR's
     `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
     (`verification/FR-1121`); `%{}`, the four words only.
+  * `scr` -- `[task_headers: [...]]`, the header lines besides `Tasks:` whose
+    items name tasks an SCR covers (`verification/FR-9148`); `[]`, none.
   * `person_markers` -- literal texts that mark a task a person does, as
     `["PERSON-COMMIT"]` (`coding-loop/FR-891`): the loop skips such a task
     as attended and `mix gatehouse.needs_person --migrate` rewrites the

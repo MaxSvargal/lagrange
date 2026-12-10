@@ -35,11 +35,13 @@ defmodule Gatehouse.OpenSpec.ChangeClaim do
   Takes the claim on an approved `change` for the branch checked out
   before its task commit (`coding-loop/FR-515`): `:ok` when taken, already
   held by that branch, the change is not approved, or the clone has no
-  claims remote; `{:error, reason}` naming the holder when another holds
-  it, when HEAD names no branch, or when the remote does not answer.
+  claims remote; `:deferred` when the remote does not answer, recorded as a `claim_deferred`
+  event (`coding-loop/FR-2176`; the lane push takes the claim then);
+  `{:error, reason}` naming the holder when another holds it, or when
+  HEAD names no branch.
   `openspec` is the OpenSpec root relative to `root`.
   """
-  @spec take(Path.t(), String.t(), String.t()) :: :ok | {:error, String.t()}
+  @spec take(Path.t(), String.t(), String.t()) :: :ok | :deferred | {:error, String.t()}
   def take(root, openspec, change) do
     with true <- approved?(Path.join([root, openspec, "changes", change, ".openspec.yaml"])),
          remote when is_binary(remote) <- IdClaims.remote(root) do
@@ -61,15 +63,26 @@ defmodule Gatehouse.OpenSpec.ChangeClaim do
         :ok
 
       :error ->
-        {:error, "no claim taken: remote did not answer"}
+        defer(root, remote, change, branch)
 
       :taken ->
         case IdClaims.info(root, remote, change, @prefix) do
           %{branch: ^branch} -> :ok
-          nil -> {:error, "no claim taken: remote did not answer"}
+          nil -> defer(root, remote, change, branch)
           info -> inherit(root, remote, change, branch, info, main, fields)
         end
     end
+  end
+
+  defp defer(root, remote, change, branch) do
+    Gatehouse.Events.append(
+      root,
+      "claim_deferred",
+      %{"change" => change, "branch" => branch, "remote" => remote},
+      source: "change_claim"
+    )
+
+    :deferred
   end
 
   # A claim whose head landed on the remote's main has lapsed

@@ -1,12 +1,12 @@
 ## 1. SCR readiness (`verification/FR-9148`, `coding-loop/FR-2173`)
 
-- [ ] 1.1 {tier: standard} {tokens: 25000} Write `verification/FR-9148/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/scr_ready_test.exs`; then add `tasks/2` (`Covers:`, `Tasks:` and the product's `scr: [task_headers:]` headers read from the gatehouse config, ranges across groups, open-status rule) to `packages/gatehouse_openspec/lib/gatehouse/open_spec/scr.ex` and the `:scr` error and `:scr_unread` warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`.
+- [x] 1.1 {tier: standard} {tokens: 25000} Write `verification/FR-9148/S1` to `S3` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/scr_ready_test.exs`; then add `tasks/2` (`Covers:`, `Tasks:` and the product's `scr: [task_headers:]` headers read from the gatehouse config, ranges across groups, open-status rule) to `packages/gatehouse_openspec/lib/gatehouse/open_spec/scr.ex` and the `:scr` error and `:scr_unread` warning to `packages/gatehouse_openspec/lib/gatehouse/open_spec/ready.ex`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/scr.ex -- a range read only within its own group.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scr_ready_test.exs -- `verification/FR-9148/S1` (no error for 3.4).
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/scr.ex -- accepted SCRs counted as open.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/scr_ready_test.exs -- `verification/FR-9148/S2` (an error reported).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/scr_ready_test.exs` green.
-- [ ] 1.2 {tier: standard} {tokens: 15000} Write `coding-loop/FR-2173/S1` first in `packages/lagrange_loop/test/lagrange/loop/tasks_scr_test.exs`; then add `:scr` to the kinds `Tasks.pick/3` skips in `packages/lagrange_loop/lib/lagrange/loop/tasks.ex` and hold the later open tasks of its group.
+- [x] 1.2 {tier: standard} {tokens: 15000} Write `coding-loop/FR-2173/S1` first in `packages/lagrange_loop/test/lagrange/loop/tasks_scr_test.exs`; then add `:scr` to the kinds `Tasks.pick/3` skips in `packages/lagrange_loop/lib/lagrange/loop/tasks.ex` and hold the later open tasks of its group.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/tasks.ex -- `:scr` left out of the skipped kinds.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/tasks_scr_test.exs -- `coding-loop/FR-2173/S1` (2.1 picked).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tasks_scr_test.exs` green.
@@ -31,7 +31,7 @@
 
 ## 4. Deferred claim (`coding-loop/FR-2176`)
 
-- [ ] 4.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2176/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/change_claim_test.exs`; then in `packages/gatehouse_openspec/lib/gatehouse/open_spec/change_claim.ex` return a deferred claim instead of `no claim taken: remote did not answer`, record `claim_deferred`, and take the claim in the lane push in `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_push.ex`.
+- [x] 4.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2176/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/change_claim_test.exs`; then in `packages/gatehouse_openspec/lib/gatehouse/open_spec/change_claim.ex` return a deferred claim instead of `no claim taken: remote did not answer`, record `claim_deferred`, and take the claim in the lane push in `packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_push.ex`.
   Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/change_claim.ex -- another holder's answer treated as deferred.
   Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/change_claim_test.exs -- `coding-loop/FR-2176/S2` (commit made).
   Verify: `cd packages/gatehouse_openspec && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/open_spec/change_claim_test.exs` green.
