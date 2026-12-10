@@ -71,7 +71,6 @@ defmodule Lagrange.Loop.Runner do
     Prompt,
     Reap,
     Reviewer,
-    RolePrompt,
     Schedule,
     Settle,
     Skills,
@@ -82,6 +81,7 @@ defmodule Lagrange.Loop.Runner do
     TaskGate,
     Tasks,
     Train,
+    Turn,
     Weights,
     Worktree
   }
@@ -89,13 +89,12 @@ defmodule Lagrange.Loop.Runner do
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.Agent.{Cli, Stream}
   alias Lagrange.Loop.Stand.Tuning
+  alias Lagrange.Loop.Turn.Ladder
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
   @codes %{converged: 0, waiting: 10, stalled: 12, stopped: 14, refused: 16, failed: 20}
   @rank [:failed, :stopped, :refused, :stalled, :waiting, :converged]
   @keeper :lagrange_loop_keeper
-  # The rounds a turn may take past the round cap to write its closing note (`coding-loop/FR-1650`).
-  @idle_grace 10
 
   @doc "The exit code of a loop's outcome."
   @spec exit_code(atom()) :: non_neg_integer()
@@ -1888,15 +1887,11 @@ defmodule Lagrange.Loop.Runner do
     run = started(st, task)
 
     fields = Prompt.fields(wt, task, st.config, entry, 0)
-    prompt = Prompt.merge(fields, base_ref(st), wt, paths)
+    args = %{fields: fields, base: base_ref(st), worktree: wt, paths: paths}
+    a = %{prompt: Turn.Merge.prompt(task, args), resume: nil, role: :coder, kind: Turn.Merge}
 
     finding =
-      case turn(
-             %{st | session: session},
-             %{prompt: prompt, resume: nil, role: :coder},
-             task,
-             :merge_main
-           ) do
+      case turn(%{st | session: session}, a, task) do
         {:ok, turn} ->
           figures = Stream.figures(turn.events, Weights.from(st.config))
 
@@ -1904,7 +1899,7 @@ defmodule Lagrange.Loop.Runner do
             %{st | session: session},
             run,
             task,
-            %{role: :coder, resume: nil},
+            a,
             turn,
             figures
           )
@@ -2431,9 +2426,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp presplit(st, task, soft) do
     result =
-      by_planner(st, nil, task, nil, fn fields, first, cap ->
-        Prompt.presplit(fields, task, soft, first, cap)
-      end)
+      by_planner(st, nil, task, nil, %{presplit: soft})
 
     data = %{"task" => task.id, "estimate" => task.estimate, "soft" => soft}
 
@@ -2541,12 +2534,13 @@ defmodule Lagrange.Loop.Runner do
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
     ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
     ctx = Map.put(ctx, :gate_red, gate_red(st, task))
-    prompt = if mode == :same, do: Prompt.next(ctx), else: Prompt.first(ctx)
+    kind = if mode == :same, do: Turn.Next, else: Turn.First
 
     attempt(st, run, task, %{
-      prompt: prompt,
+      prompt: kind.prompt(task, %{ctx: ctx}),
       resume: if(mode == :same, do: st.session.id),
       role: :coder,
+      kind: kind,
       repairs: 0,
       restarted: false,
       continues: 0,
@@ -2557,7 +2551,8 @@ defmodule Lagrange.Loop.Runner do
       turns: [],
       scrs: scrs(st.worktree, task.change),
       ctx: ctx,
-      fresh: if(mode == :same, do: Prompt.first(fresh(st, task, ctx, start_check)))
+      fresh:
+        if(mode == :same, do: Turn.First.prompt(task, %{ctx: fresh(st, task, ctx, start_check)}))
     })
   end
 
@@ -3010,31 +3005,20 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  @up %{"gate" => "standard", "mechanical" => "standard", "standard" => "deep"}
-
-  # The tier a task runs at: its marker, one tier up for each tier its check failed twice on,
-  # counted from the event log so a restart keeps the count (`coding-loop/FR-2157`).
+  # The tier a task runs at: its marker, climbed by the ladder for each tier whose failed checks
+  # reached its rung, counted from the event log so a restart keeps the count
+  # (`coding-loop/FR-2157`, `coding-loop/FR-2181`).
   defp tier_of(st, task) do
-    case Map.get(Map.get(task, :markers) || %{}, "tier") do
-      tier when is_map_key(@up, tier) -> climb(tier, failed_checks(st, task))
-      tier -> tier
-    end
+    tier = Map.get(Map.get(task, :markers) || %{}, "tier")
+    if Ladder.climbs?(st.config, tier), do: ladder_tier(st, task, tier), else: tier
   end
 
   defp tiered(st, task),
     do:
       Map.put(task, :markers, Map.put(Map.get(task, :markers) || %{}, "tier", tier_of(st, task)))
 
-  defp climb(tier, failed) do
-    case @up[tier] do
-      nil -> tier
-      up -> if Map.get(failed, tier, 0) >= limit(tier), do: climb(up, failed), else: tier
-    end
-  end
-
-  # A red gate command sends its task to `standard` at once (`coding-loop/FR-2158`).
-  defp limit("gate"), do: 1
-  defp limit(_tier), do: 2
+  # coding-loop/FR-2181: the rung the declared ladder reaches from the event log's count.
+  defp ladder_tier(st, task, tier), do: Ladder.next(st.config, tier, failed_checks(st, task))
 
   defp failed_checks(st, task) do
     Event
@@ -3308,7 +3292,8 @@ defmodule Lagrange.Loop.Runner do
           a
           | prompt: a.fresh,
             resume: nil,
-            fresh: nil
+            fresh: nil,
+            kind: Turn.First
         })
 
       {{:error, reason}, nil} ->
@@ -3791,110 +3776,26 @@ defmodule Lagrange.Loop.Runner do
   defp untick({path, body}), do: File.write!(path, body)
   defp untick(nil), do: :ok
 
-  defp turn(st, a, task, kind \\ nil) do
-    entry =
-      if a.role == :fallback,
-        do: Config.model(st.config, :fallback, st.radius[st.change]),
-        else: st.session.model
-
-    budget = st.config[:session_tokens]
-    soft = round(budget * st.config[:soft_share])
-    soft_file = st.soft
-    total = session_total(st.config)
-    # Slot 1 holds the session's spend, slot 2 the wall that halted the turn (1 budget, 2 total,
-    # 3 rounds), slot 3 the rounds since the last edit or commit, slot 4 whether they reached the
-    # round cap (`coding-loop/FR-1650`).
-    spent = :counters.new(4, [])
-    :counters.put(spent, 1, if(a.resume, do: Map.get(st.session, :spent, 0), else: 0))
-    weights = Weights.from(st.config)
-    cap = if a.role == :planner, do: nil, else: Config.idle_rounds(st.config)
-    # The call keys counted so far (`coding-loop/FR-376`), the identity `Stream.calls/1` folds by,
-    # each with the output counted for it: a call's input classes count once and its output by
-    # the increase its later events report (design D5).
-    seen = :ets.new(:turn_calls, [:set, :public])
-    runs = subagent_dir(st.worktree)
-
-    on_call = fn context, %{key: key} = call ->
-      new? = :ets.member(seen, key) == false
-      :counters.add(spent, 1, counted(seen, key, call, weights))
-      rounds = idle_round(spent, new?, call)
-
-      cond do
-        context >= budget ->
-          :counters.put(spent, 2, 1)
-          :halt
-
-        total && :counters.get(spent, 1) >= total ->
-          :counters.put(spent, 2, 2)
-          :halt
-
-        cap && rounds >= cap + @idle_grace ->
-          :counters.put(spent, 2, 3)
-          :halt
-
-        cap && rounds >= cap ->
-          :counters.put(spent, 4, 1)
-
-          unless File.exists?(soft_file),
-            do: File.write!(soft_file, Prompt.soft_output(Prompt.rounds_message(cap)))
-
-          :cont
-
-        context >= soft ->
-          unless File.exists?(soft_file), do: File.write!(soft_file, Prompt.soft_output())
-          :cont
-
-        true ->
-          :cont
-      end
-    end
-
-    scout = Config.scout(st.config)
-
-    request = %{
-      prompt: a.prompt,
-      system: Prompt.system(st.config[:coder_rules] || [], scout != nil),
-      settings:
-        Prompt.settings(st.config[:turn_waits], st.config[:bash_output_chars], scout != nil),
-      cwd: st.worktree,
-      model: entry,
-      resume: a.resume,
-      schema: Prompt.note_schema(),
-      tools: RolePrompt.tools(:coder, st.config[:turn_waits], scout != nil),
-      agents: scout && Prompt.scout_agents(scout),
-      env: [{"LAGRANGE_LOOP_SOFT", soft_file}] ++ scout_env(scout),
-      on_call: on_call,
-      on_event: &subagent_run(runs, &1)
-    }
-
-    lanes = st.config[:lanes]
-
-    try do
-      case account_turn(request, st, lanes, launch(st, task, entry, kind)) do
-        {:ok, turn} ->
-          wall = Enum.at([nil, :budget, :total, :rounds], :counters.get(spent, 2))
-          {:ok, Map.merge(turn, %{halt: wall, idle_capped: :counters.get(spent, 4) == 1})}
-
-        other ->
-          other
-      end
-    after
-      :ets.delete(seen)
-    end
+  # coding-loop/FR-2179: every model turn runs from its kind's declaration.
+  defp turn(st, a, task) do
+    Turn.run(Map.get(a, :kind, Turn.First), seat(st, task), a, task)
   end
 
-  defp scout_env(nil), do: []
-  defp scout_env(model), do: [{"CLAUDE_CODE_SUBAGENT_MODEL", model}]
+  defp seat(st, task) do
+    lanes = st.config[:lanes]
+    runs = subagent_dir(st.worktree)
 
-  # coding-loop/FR-1876: the launch the account window gate checks.
-  defp launch(st, task, entry, kind) do
     %{
-      id: "#{task.change}/#{task.id}",
-      brief: %{
-        tokens: st.config[:session_tokens],
-        model: entry[:model],
-        kind: kind || LaunchWindow.kind(tiered(st, task))
-      }
+      config: st.config,
+      worktree: st.worktree,
+      radius: st.radius[st.change],
+      session_entry: st.session[:model],
+      spent: (st.session || %{})[:spent] || 0,
+      soft: st.soft,
+      launch_id: "#{task.change}/#{task.id}",
+      task_kind: fn -> LaunchWindow.kind(tiered(st, task)) end,
+      on_event: &subagent_run(runs, &1),
+      account: fn request, launch -> account_turn(request, st, lanes, launch) end
     }
   end
 
@@ -4070,13 +3971,11 @@ defmodule Lagrange.Loop.Runner do
     do: %{figures | edited: figures.edited or Worktree.snapshot_tree(st.worktree) != before}
 
   defp record_turn(st, run, task, a, turn, figures) do
-    entry =
-      if a.role == :fallback,
-        do: Config.model(st.config, :fallback, st.radius[st.change]),
-        else: st.session.model
+    entry = Map.get(turn, :entry) || st.session.model
 
     record(st, run, task.change, "turn", %{
       "task" => task.id,
+      "kind" => Atom.to_string(Map.get(turn, :kind) || Turn.First.name()),
       "role" => Atom.to_string(a.role),
       "radius" => Atom.to_string(st.radius[task.change]),
       "model" => get_in(turn, [:launch, :model]) || entry[:model],
@@ -4203,6 +4102,9 @@ defmodule Lagrange.Loop.Runner do
       overflow && !(note && not partial?(note) && check.passed) ->
         overflowed(st, run, task, a, {overflow, figures}, note, check)
 
+      follow = check.passed and note != nil and follow(st, task, a, note) ->
+        attempt(st, run, task, follow)
+
       check.passed and note != nil ->
         close(st, run, task, {a, turn, figures, before}, note, overflow)
 
@@ -4289,6 +4191,23 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  @follows 3
+
+  # coding-loop/FR-2179: a passing turn whose kind names a next kind starts that kind's turn in
+  # a fresh session before the task ticks, at most `@follows` times a task.
+  defp follow(st, task, a, note) do
+    kind = Map.get(a, :kind, Turn.First)
+    follows = Map.get(a, :follows, 0)
+
+    with true <- follows < @follows,
+         next when next != nil <- Turn.Registry.follow(st.config, kind, :pass, a.ctx) do
+      prompt = next.prompt(task, %{ctx: a.ctx, note: note})
+      Map.merge(a, %{kind: next, prompt: prompt, resume: nil, follows: follows + 1, fresh: nil})
+    else
+      _ -> nil
+    end
+  end
+
   defp cited(check), do: if(check[:log], do: " (log: #{check.log})", else: "")
 
   defp repair(st, run, task, a, turn, findings) do
@@ -4297,9 +4216,10 @@ defmodule Lagrange.Loop.Runner do
 
     attempt(st, run, task, %{
       a
-      | prompt: Prompt.repair(fields, findings, turn.text),
+      | prompt: Turn.Repair.prompt(task, %{fields: fields, findings: findings, last: turn.text}),
         resume: st.session.id,
-        repairs: a.repairs + 1
+        repairs: a.repairs + 1,
+        kind: Turn.Repair
     })
   end
 
@@ -4331,20 +4251,20 @@ defmodule Lagrange.Loop.Runner do
     ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
     failing = findings |> Enum.map(& &1.step) |> Enum.uniq()
 
-    prompt =
-      Prompt.restart(ctx, %{findings: findings, files: Git.changed(st.worktree), failing: failing})
+    failure = %{findings: findings, files: Git.changed(st.worktree), failing: failing}
 
     attempt(st, run, task, %{
       a
-      | prompt: prompt,
+      | prompt: Turn.Escalate.prompt(task, %{ctx: ctx, failure: failure}),
         resume: nil,
         repairs: a.repairs + 1,
-        role: :coder
+        role: :coder,
+        kind: Turn.Escalate
     })
   end
 
   defp restart(st, run, task, a, findings, check) do
-    entry = Config.model(st.config, :fallback, st.radius[task.change])
+    entry = Turn.entry(Turn.Restart, seat(st, task), task)
     record(st, run, task.change, "restart", %{"task" => task.id, "model" => entry[:model]})
     files = Git.changed(st.worktree)
 
@@ -4359,8 +4279,10 @@ defmodule Lagrange.Loop.Runner do
 
     st = %{st | session: session}
     ctx = %{a.ctx | fixed: Prompt.fields(st.worktree, task, st.config, entry, 0)}
-    prompt = Prompt.restart(ctx, %{findings: findings, files: files, failing: check.failing})
-    attempt(st, run, task, %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true})
+    failure = %{findings: findings, files: files, failing: check.failing}
+    prompt = Turn.Restart.prompt(task, %{ctx: ctx, failure: failure})
+    a = %{a | prompt: prompt, resume: nil, role: :fallback, restarted: true}
+    attempt(st, run, task, Map.put(a, :kind, Turn.Restart))
   end
 
   # `coding-loop/FR-476`: the stall keeps the base commit its branch held
@@ -5197,11 +5119,12 @@ defmodule Lagrange.Loop.Runner do
 
         attempt(st, run, task, %{
           a
-          | prompt: Prompt.continue(ctx, note || %{}),
+          | prompt: Turn.Continue.prompt(task, %{ctx: ctx, note: note || %{}}),
             resume: nil,
             continues: a.continues + 1,
             from_tree: kept_tree,
-            start_peak: 0
+            start_peak: 0,
+            kind: Turn.Continue
         })
 
       {_, "split"} ->
@@ -5269,21 +5192,20 @@ defmodule Lagrange.Loop.Runner do
   defp levels(id), do: length(String.split(id, "."))
 
   defp plan_split(st, run, task, ref, note) do
-    by_planner(st, run, task, ref, fn fields, first, cap ->
-      Prompt.split(fields, task, note, first, cap)
-    end)
+    by_planner(st, run, task, ref, %{note: note})
   end
 
   # The planner turn that writes `task`'s subtasks, on the kept diff `ref` or, for nil, the
   # clean tree; the split commit when the plan check accepts them.
-  defp by_planner(st, run, task, ref, prompt_of) do
+  defp by_planner(st, run, task, ref, args) do
     wt = st.worktree
     head = Git.run!(wt, ["rev-parse", "HEAD"])
     first = subtasks(wt, task) + 1
     cap = round(st.config[:session_tokens] * st.config[:task_share])
-    entry = Config.model(st.config, :planner, st.radius[task.change])
+    entry = Turn.entry(Turn.PlanSplit, seat(st, task), task)
     fields = Prompt.fields(wt, Map.put(task, :plan, true), st.config, entry, 0)
-    prompt = prompt_of.(fields, "#{task.id}.#{first}", cap)
+    args = Map.merge(args, %{fields: fields, first: "#{task.id}.#{first}", cap: cap})
+    prompt = Turn.PlanSplit.prompt(task, args)
 
     session = %{
       id: nil,
@@ -5332,10 +5254,12 @@ defmodule Lagrange.Loop.Runner do
   end
 
   defp planner_turn(st, run, task, prompt) do
-    case turn(st, %{prompt: prompt, resume: nil, role: :planner}, task) do
+    a = %{prompt: prompt, resume: nil, role: :planner, kind: Turn.PlanSplit}
+
+    case turn(st, a, task) do
       {:ok, turn} ->
         figures = Stream.figures(turn.events, Weights.from(st.config))
-        record_turn(st, run, task, %{role: :planner, resume: nil}, turn, figures)
+        record_turn(st, run, task, a, turn, figures)
         if turn.halted, do: {:error, "the planner turn halted at the context budget"}, else: :ok
 
       {:error, reason} ->
@@ -5497,7 +5421,8 @@ defmodule Lagrange.Loop.Runner do
       })
 
       fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
-      a = %{a | prompt: Prompt.blocked(fields, reason), resume: st.session.id}
+      prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: reason})
+      a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
       attempt(st, run, task, Map.put(a, :ask_refused, true))
     end
   end
@@ -5511,7 +5436,8 @@ defmodule Lagrange.Loop.Runner do
     else
       record(st, run, task.change, "blocked_check", %{"task" => task.id, "rule" => rule})
       fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
-      a = %{a | prompt: Prompt.blocked(fields, rule), resume: st.session.id}
+      prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: rule})
+      a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
       attempt(st, run, task, Map.put(a, :blocked_rule, rule))
     end
   end
@@ -5625,37 +5551,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp over_budget(_kind, _figures, _budget), do: nil
 
-  # The weighted tokens one event adds to the session's spend (`coding-loop/FR-453`).
-  defp counted(seen, key, call, weights) do
-    case :ets.lookup(seen, key) do
-      [] ->
-        :ets.insert(seen, {key, call.output})
-        Weights.weigh(call, weights)
-
-      [{_, prior}] when call.output > prior ->
-        :ets.insert(seen, {key, call.output})
-        Weights.weigh(%{output: call.output - prior}, weights)
-
-      _ ->
-        0
-    end
-  end
-
-  # The model rounds since the turn's last edit or commit (`coding-loop/FR-1650`): a new call
-  # counts one, an event whose tool calls edit or commit sets it back to 0.
-  defp idle_round(spent, new?, call) do
-    cond do
-      call[:progress] -> :counters.put(spent, 3, 0)
-      new? -> :counters.add(spent, 3, 1)
-      true -> :ok
-    end
-
-    :counters.get(spent, 3)
-  end
-
-  defp session_total(config) do
-    if n = config[:session_spend], do: round(n * config[:session_tokens])
-  end
+  defp session_total(config), do: Turn.session_total(config)
 
   # A halt that cannot continue: at the session spend it parks `blocked` with the ask of
   # `coding-loop/FR-285`, at the context budget it parks `choose` (`coding-loop/FR-377`).
@@ -6566,13 +6462,13 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp deliver_turn(st, {run, task, fixed}, {prompt, resume}, {head, text, conflict}) do
+  defp deliver_turn(st, {run, task, fixed}, {{kind, prompt}, resume}, {head, text, conflict}) do
     worktree = st.worktree
 
     prompt =
       if match?(%{"source" => "base"}, st.restored), do: prompt <> "\n" <> gone(st), else: prompt
 
-    prompt = if conflict, do: prompt <> "\n" <> conflict_turn(st, run, conflict), else: prompt
+    {kind, prompt} = conflict_prompt(st, run, task, {kind, prompt}, conflict)
 
     prompt =
       if line = Map.get(st, :base_line), do: prompt <> "\n" <> line, else: prompt
@@ -6597,6 +6493,7 @@ defmodule Lagrange.Loop.Runner do
         prompt: prompt,
         resume: resume,
         role: :coder,
+        kind: kind,
         repairs: 0,
         restarted: false,
         continues: 0,
@@ -6621,27 +6518,19 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp conflict_turn(st, run, %{kind: "merge", paths: paths}) do
-    wt = st.worktree
+  # coding-loop/FR-382: an answer that met a conflict hands it to its coder as the conflict kind.
+  defp conflict_prompt(_st, _run, _task, kind_prompt, nil), do: kind_prompt
 
-    "The base #{st.brings} conflicts with the branch: the runner left its merge in progress " <>
-      "with conflicts in #{Enum.join(paths, ", ")}. Resolve these paths, stage them and commit " <>
-      "the merge with `git -C #{wt} commit --no-edit`; then put the task's kept diff back with " <>
-      "`git -C #{wt} cherry-pick --no-commit #{run.ref} && git -C #{wt} reset -q` " <>
-      "and go on with the task, leaving its changes uncommitted."
-  end
+  defp conflict_prompt(st, run, task, {_kind, prompt}, conflict) do
+    args = %{
+      prompt: prompt,
+      conflict: conflict,
+      worktree: st.worktree,
+      brings: st.brings,
+      ref: run.ref
+    }
 
-  defp conflict_turn(_st, _run, %{kind: "kept", paths: paths}) do
-    "The task's kept diff conflicts with the branch: the runner put it back with conflict " <>
-      "markers in #{Enum.join(paths, ", ")} and nothing staged. Resolve the markers and go on " <>
-      "with the task, leaving its changes uncommitted."
-  end
-
-  defp conflict_turn(_st, _run, %{kind: "uncommitted", paths: paths, ref: ref}) do
-    "The files the worktree held uncommitted when the answer came, saved under #{ref}, " <>
-      "conflict with the task's kept diff: the runner put them back with conflict markers in " <>
-      "#{Enum.join(paths, ", ")} and nothing staged. Resolve the markers and go on with the task, " <>
-      "leaving its changes uncommitted."
+    {Turn.Conflict, Turn.Conflict.prompt(task, args)}
   end
 
   defp kept_scrs(_wt, %{ref: nil}), do: []
@@ -6762,13 +6651,14 @@ defmodule Lagrange.Loop.Runner do
       handoff: Handoff.build(st.worktree, task.change, since(st, st.worktree), [], note)
     }
 
-    scr = if file, do: "Change request: `#{file}`\n", else: ""
-    prompt = Prompt.continue(ctx, note) <> "\nA person answered your ask.\n#{scr}Answer:\n#{text}"
-    {%{st | session: %{st.session | id: nil}}, prompt, nil}
+    prompt = Turn.Answer.prompt(task, %{overflow: note, ctx: ctx, text: text, file: file})
+    {%{st | session: %{st.session | id: nil}}, {Turn.Answer, prompt}, nil}
   end
 
-  defp answer_prompt(st, run, _task, nil, fixed, text, file),
-    do: {st, Prompt.answer(fixed, text, file), run.session_id}
+  defp answer_prompt(st, run, task, nil, fixed, text, file) do
+    prompt = Turn.Answer.prompt(task, %{fixed: fixed, text: text, file: file})
+    {st, {Turn.Answer, prompt}, run.session_id}
+  end
 
   # `coding-loop/FR-606`: a refused revert commit parks the run on the ref
   # that still holds the overflow's kept tree.
@@ -6800,7 +6690,8 @@ defmodule Lagrange.Loop.Runner do
         Handoff.build(st.worktree, task.change, since(st, st.worktree), [], List.last(notes))
     }
 
-    {%{st | session: %{st.session | id: nil}}, Prompt.rewrite(ctx, notes, reason), nil}
+    prompt = Turn.Rewrite.prompt(task, %{ctx: ctx, notes: notes, reason: reason})
+    {%{st | session: %{st.session | id: nil}}, {Turn.Rewrite, prompt}, nil}
   end
 
   defp overflow_notes(run) do

@@ -1,6 +1,6 @@
 ## Context
 
-The reviewer's schema (`packages/lagrange_loop/lib/lagrange/loop/reviewer.ex:25-46`) has `verdict`, `findings` and `summary`. `verdict/3` (`reviewer.ex:85-96`) trusts the model's `blocking` flag and its verdict. `check-access-in-every-review-and-task-record` adds a `checklist` field and a runner rule that a missing answer blocks (its design, "the schema gains `checklist`"). Three later changes add the same shape for design decisions and tenant fields (`FR-2178`), premises (`FR-2175`) and briefs (`FR-2164`). `declare-each-turn-kind-once` gives each kind a `schema/0` and a `check/2`, and this change gives those a shared subject part.
+The reviewer's schema (`packages/lagrange_loop/lib/lagrange/loop/turn/review.ex:28-61`) has `verdict`, `findings` and `summary`. `verdict/3` (`turn/review.ex:207-225`) trusts the model's `blocking` flag and its verdict. `check-access-in-every-review-and-task-record` adds a `checklist` field and a runner rule that a missing answer blocks (its design, "the schema gains `checklist`"). Three later changes add the same shape for design decisions and tenant fields (`FR-2178`), premises (`FR-2175`) and briefs (`FR-2164`). `declare-each-turn-kind-once` gives each kind a `schema/0` and a `check/2`, and this change gives those a shared subject part.
 
 ## Goals / Non-Goals
 
@@ -77,6 +77,6 @@ The later classes land as data in their own changes. A class reused by a lane re
 
 ### Grounding
 
-`packages/lagrange_loop/lib/lagrange/loop/reviewer.ex:25-46`,
-`packages/lagrange_loop/lib/lagrange/loop/reviewer.ex:85-111`,
+`packages/lagrange_loop/lib/lagrange/loop/turn/review.ex:28-61`,
+`packages/lagrange_loop/lib/lagrange/loop/turn/review.ex:207-236`,
 `openspec/changes/check-access-in-every-review-and-task-record/design.md`.
