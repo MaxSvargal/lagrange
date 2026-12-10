@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Declared web experiments derive `lagrange.experiment.enrolled.count` and `lagrange.experiment.goal.count`, tagged by experiment, variant and goal (`observability/FR-047`). `Lagrange.Observability.totals/2` sums a counter across nodes per tag set.
 - `Lagrange.Observability.Telemetry` is the metric list a dashboard mounts:
   Phoenix, the VM, the repo's queries, every derived metric and the `metrics/0`
   of each `telemetry_modules` module (`platform/FR-094`). A product deletes its

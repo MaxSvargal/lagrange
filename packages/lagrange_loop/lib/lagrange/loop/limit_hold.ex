@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.LimitHold do
   (`coding-loop/FR-013`): the target `limit:<account>`, where the account
   is the agent CLI's configuration directory, and its end in `lifts`. A
   turn waits for it before it starts (`Lagrange.Loop.Accounts`), never once
-  running.
+  running. A weekly refusal of one model family (`seven_day_<family>`)
+  holds `limit:<account>@<family>`, which stops only turns on that family's
+  models (`coding-loop/FR-2168`).
   """
   @moduledoc tier: :internal
 
@@ -62,12 +64,48 @@ defmodule Lagrange.Loop.LimitHold do
   @doc "When `account`'s turns may start again, or `nil` when no hold stands; lifts the ended ones."
   @spec until(String.t()) :: DateTime.t() | nil
   def until(account) do
-    now = DateTime.utc_now()
-
     Hold
     |> Ash.Query.for_read(:active)
     |> Ash.Query.filter(target == ^(@prefix <> account))
     |> Ash.read!()
+    |> latest()
+  end
+
+  @doc """
+  When a turn of `model` may start on `account` again: the later of the
+  account-wide hold and the hold of the family `model` names, or `nil`;
+  `until/1` for a `nil` model (`coding-loop/FR-2168`).
+  """
+  @spec until(String.t(), String.t() | nil) :: DateTime.t() | nil
+  def until(account, nil), do: until(account)
+
+  def until(account, model) do
+    family = with {_, at} <- family_hold(account, model), do: at
+
+    [until(account), family]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.max(DateTime, fn -> nil end)
+  end
+
+  @doc "The `{family, until}` of the standing family hold on `account` that stops `model`, or `nil`."
+  @spec family_hold(String.t(), String.t()) :: {String.t(), DateTime.t()} | nil
+  def family_hold(account, model) do
+    families =
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(contains(target, ^(@prefix <> account <> "@")))
+      |> Ash.read!()
+      |> Enum.group_by(&String.replace_prefix(&1.target, @prefix <> account <> "@", ""))
+
+    Enum.find_value(families, fn {family, holds} ->
+      if String.contains?(model, family), do: (at = latest(holds)) && {family, at}
+    end)
+  end
+
+  defp latest(holds) do
+    now = DateTime.utc_now()
+
+    holds
     |> Enum.flat_map(fn hold ->
       {:ok, at, _} =
         hold.lifts |> String.replace_prefix("itself at ", "") |> DateTime.from_iso8601()
@@ -86,9 +124,10 @@ defmodule Lagrange.Loop.LimitHold do
   @windows %{"seven_day" => "weekly"}
 
   @doc """
-  Keeps `account`'s last reported use of its limit window from the turn
-  `events`: the `utilization` and `rateLimitType` of its last
-  `rate_limit_event` that carries one (`observability/FR-022`).
+  Keeps `account`'s last reported use of each limit window from the turn
+  `events`: the `utilization` and `rateLimitType` of the last
+  `rate_limit_event` of each window that carries one, stamped `at`
+  (`observability/FR-022`, `coding-loop/FR-2168`).
   """
   @spec observe(String.t(), [map()]) :: :ok
   def observe(account, events) do
@@ -99,30 +138,32 @@ defmodule Lagrange.Loop.LimitHold do
           do: %{
             "used" => u,
             "window" => Map.get(@windows, info["rateLimitType"], info["rateLimitType"]),
-            "resets_at" => info["resetsAt"]
+            "resets_at" => info["resetsAt"],
+            "at" => DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.to_iso8601()
           }
 
-    case List.last(used) do
-      nil ->
-        :ok
+    if used != [] do
+      kept = Map.merge(Map.get(uses(), account, %{}), Map.new(used, &{&1["window"], &1}))
 
-      use ->
-        Ash.create!(Setting, %{key: @use_prefix <> account, value: JSON.encode!(use)},
-          action: :put
-        )
-
-        :ok
+      Ash.create!(Setting, %{key: @use_prefix <> account, value: JSON.encode!(kept)},
+        action: :put
+      )
     end
+
+    :ok
   end
 
-  @doc "Each account's last reported use of its limit window, by account."
-  @spec uses() :: %{String.t() => map()}
+  @doc "Each account's last reported use of each limit window, by account and window."
+  @spec uses() :: %{String.t() => %{String.t() => map()}}
   def uses do
     for %{key: @use_prefix <> account, value: value} <- Ash.read!(Setting),
         {:ok, %{} = use} <- [JSON.decode(value || "")],
         into: %{},
-        do: {account, use}
+        do: {account, windows(use)}
   end
+
+  defp windows(%{"window" => window} = reading), do: %{window => reading}
+  defp windows(windows), do: windows
 
   @doc """
   Runs `call` (an agent turn that answers `{account, result}`), and again
@@ -139,9 +180,10 @@ defmodule Lagrange.Loop.LimitHold do
           pos_integer(),
           (term() -> any())
         ) :: term()
-  def guard(call, limit_wait, notify), do: guard(call, limit_wait, notify, 0, nil)
+  def guard(call, limit_wait, notify, models \\ []),
+    do: guard(call, {limit_wait, models}, notify, 0, nil)
 
-  defp guard(call, limit_wait, notify, strikes, refused) do
+  defp guard(call, {limit_wait, models} = limits, notify, strikes, refused) do
     {account, result} = if is_function(call, 1), do: call.(refused), else: call.()
 
     with {:ok, turn} <- result,
@@ -158,23 +200,31 @@ defmodule Lagrange.Loop.LimitHold do
           {:error, "usage limit refusal repeated past its reset: #{refusal.text}"}
 
         future? ->
-          hold(account, refusal, reset, notify)
-          guard(call, limit_wait, notify, strikes, {account, result})
+          hold(account, refusal, reset, notify, models)
+          guard(call, limits, notify, strikes, {account, result})
 
         is_nil(reset) ->
-          hold(account, refusal, DateTime.add(now, limit_wait, :second), notify)
-          guard(call, limit_wait, notify, strikes, {account, result})
+          hold(account, refusal, DateTime.add(now, limit_wait, :second), notify, models)
+          guard(call, limits, notify, strikes, {account, result})
 
         true ->
-          guard(call, limit_wait, notify, strikes, {account, result})
+          guard(call, limits, notify, strikes, {account, result})
       end
     else
       _ -> result
     end
   end
 
-  defp hold(account, refusal, until, notify) do
-    place(account, until, "#{refusal.kind} refused on #{account}", "loop")
-    notify.({:held, account, refusal.kind, until, refusal.text})
+  # `coding-loop/FR-2168`: a family's weekly refusal holds that family only when an entry runs it.
+  defp hold(account, refusal, until, notify, models) do
+    family = Map.get(refusal, :family)
+
+    target =
+      if family && Enum.any?(models, &(is_binary(&1) and String.contains?(&1, family))),
+        do: account <> "@" <> family,
+        else: account
+
+    place(target, until, "#{refusal.kind} refused on #{target}", "loop")
+    notify.({:held, target, refusal.kind, until, refusal.text})
   end
 end

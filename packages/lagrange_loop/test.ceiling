@@ -6,5 +6,5 @@ hygiene_put_env 1 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_os_env 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_process_internals 4 # change: hold-every-test-tree-to-one-hygiene-rule-set
 hygiene_tmp_dir 2 # change: hold-every-test-tree-to-one-hygiene-rule-set
-hygiene_link 3 # change: hold-every-test-tree-to-one-hygiene-rule-set
+hygiene_link 4 # change: seed-every-env-a-slot-compiles
 hygiene_unscoped_count 2 # change: prevent-flaky-tests-at-the-platform

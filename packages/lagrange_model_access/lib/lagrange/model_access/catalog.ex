@@ -2,7 +2,8 @@ defmodule Lagrange.ModelAccess.Catalog do
   @moduledoc """
   The models the platform may bind a tier to (`model-access/FR-028`): the
   Claude models, and the OpenAI models the Codex CLI serves under a ChatGPT
-  sign-in. Adding a model is a reviewed change to `@models`.
+  sign-in. Adding a model is a reviewed change to `@listed`; a Claude
+  model's efforts and prices come from `Lagrange.Models` (`model-access/FR-083`).
 
   For each model it records:
 
@@ -34,7 +35,7 @@ defmodule Lagrange.ModelAccess.Catalog do
   @providers [:anthropic, :bedrock, :vertex, :openai]
   @adapter_model "openai-compatible"
 
-  @models %{
+  @listed %{
     "claude-opus-5-5" => %{
       providers: %{
         anthropic: "claude-opus-5-5",
@@ -42,10 +43,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         vertex: "claude-opus-5-5"
       },
       kind: :claude_cli,
-      efforts: ~w(low medium high xhigh max),
-      tools?: true,
-      usd_per_mtok: %{input: 4, output: 20},
-      fast_usd_per_mtok: %{input: 8, output: 40}
+      tools?: true
     },
     "claude-sonnet-5-5" => %{
       providers: %{
@@ -54,9 +52,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         vertex: "claude-sonnet-5-5"
       },
       kind: :claude_cli,
-      efforts: ~w(low medium high xhigh max),
-      tools?: true,
-      usd_per_mtok: %{input: 2, output: 10}
+      tools?: true
     },
     "claude-sonnet-5" => %{
       providers: %{
@@ -65,9 +61,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         vertex: "claude-sonnet-5"
       },
       kind: :claude_cli,
-      efforts: ~w(low medium high),
-      tools?: true,
-      usd_per_mtok: %{input: 2, output: 10}
+      tools?: true
     },
     "claude-haiku-4-5-20251001" => %{
       providers: %{
@@ -76,9 +70,7 @@ defmodule Lagrange.ModelAccess.Catalog do
         vertex: "claude-haiku-4-5@20251001"
       },
       kind: :claude_cli,
-      efforts: ~w(low medium high),
-      tools?: true,
-      usd_per_mtok: %{input: 1, output: 5}
+      tools?: true
     },
     "gpt-6-sol" => %{
       providers: %{openai: "gpt-6-sol"},
@@ -105,6 +97,22 @@ defmodule Lagrange.ModelAccess.Catalog do
       tools?: true
     }
   }
+
+  @models Map.new(@listed, fn {id, entry} ->
+            case Lagrange.Models.row(id) do
+              :unknown ->
+                {id, entry}
+
+              row ->
+                rates = Map.take(row.prices, [:input, :output])
+                figures = %{efforts: row.efforts, usd_per_mtok: rates}
+
+                figures =
+                  if row[:fast], do: Map.put(figures, :fast_usd_per_mtok, row.fast), else: figures
+
+                {id, Map.merge(entry, figures)}
+            end
+          end)
 
   @adapter_models %{
     @adapter_model => %{
@@ -158,20 +166,27 @@ defmodule Lagrange.ModelAccess.Catalog do
   and `{:estimated, price}` at the catalog's highest input and output prices
   when the deployment sets none (`model-access/FR-070`). Cache reads cost a
   tenth of an input token and cache writes a quarter more. `fast: true`
-  prices a call that ran with fast output at the model's fast rates.
+  prices a call that ran with fast output at the model's fast rates. The
+  rates are the `Lagrange.Models` row's; `:table` replaces its rows (tests).
   """
   @spec price(model(), map(), keyword()) :: {:ok | :estimated, Decimal.t()}
   def price(model, usage, opts \\ []) do
     fast = Keyword.get(opts, :fast) == true
+    table = Keyword.get(opts, :table, Lagrange.Models.rows())
 
-    case Enum.find(@models, fn {id, entry} -> model in [id | Map.values(entry.providers)] end) do
-      {_id, %{fast_usd_per_mtok: rates}} when fast ->
+    listed =
+      Enum.find_value(@listed, fn {id, entry} ->
+        if model in [id | Map.values(entry.providers)], do: id
+      end)
+
+    case if(listed, do: Lagrange.Models.row(listed, table), else: :unknown) do
+      %{fast: rates} when fast ->
         {:ok, priced(usage, rates)}
 
-      {_id, %{usd_per_mtok: rates}} ->
+      %{prices: rates} ->
         {:ok, priced(usage, rates)}
 
-      _unpriced ->
+      :unknown ->
         case Lagrange.ModelAccess.Config.unpriced_usd_per_mtok() do
           nil -> {:estimated, priced(usage, @highest_usd_per_mtok)}
           rates -> {:ok, priced(usage, rates)}

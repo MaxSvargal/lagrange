@@ -4,7 +4,7 @@ defmodule Lagrange.Loop.FileHoldTest do
 
   alias Lagrange.Loop.{Claims, Inbox, Status, Stop}
   alias Lagrange.Loop.Store.Hold
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @held "status: approved\nhold: waiting for the owner's review\n"
 

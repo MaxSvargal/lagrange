@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.EmptyLandRepairTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @req "x/FR-#{300 + 5}"
   @spec_text """

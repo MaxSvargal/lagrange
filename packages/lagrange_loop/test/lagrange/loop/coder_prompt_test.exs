@@ -208,6 +208,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
              ~r/Good: mix lagrange\.focus test\/a_test\.exs.*closing note/
 
     assert body["finish_the_turn"] =~ ~r/Bad: mix precommit; sleep/
+    assert body["finish_the_turn"] =~ "mix gatehouse.step source_rules"
     assert body["long_jobs"] =~ ~r/Good: .*with timeout \d+/
     assert body["long_jobs"] =~ ~r/Bad: .*run_in_background.*until .*sleep/
     assert body["long_jobs"] =~ "runner's gate"

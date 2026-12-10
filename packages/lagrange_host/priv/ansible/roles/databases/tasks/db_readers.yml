@@ -1,0 +1,150 @@
+# Read-only database readers (`deployment/FR-2233`): each row of `lagrange_db_readers` names a host
+# account and the databases it reads through its peer login, now and on tables their owner creates later.
+- name: Which reader accounts exist on this host
+  ansible.builtin.command:
+    argv: [getent, passwd, "{{ item.account }}"]
+  loop: "{{ lagrange_db_readers | selectattr('state', 'undefined') | list + lagrange_db_readers | selectattr('state', 'defined') | rejectattr('state', 'equalto', 'absent') | list }}"
+  loop_control:
+    label: "{{ item.account }}"
+  register: lagrange_db_reader_passwd
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: The databases the readers name, with their owners
+  community.postgresql.postgresql_query:
+    query: SELECT datname, pg_get_userbyid(datdba) AS owner FROM pg_database WHERE NOT datistemplate
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  register: lagrange_db_reader_dbs
+  changed_when: false
+  check_mode: false
+  become: true
+  become_user: postgres
+
+- name: One row per present reader and database that exists
+  ansible.builtin.set_fact:
+    lagrange_db_reader_owners: "{{ lagrange_db_reader_dbs.query_result | items2dict(key_name='datname', value_name='owner') }}"
+    lagrange_db_reader_present: "{{ lagrange_db_reader_passwd.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+
+- name: A database a reader names that does not exist yet waits for a later converge
+  ansible.builtin.debug:
+    msg: "reader {{ item.0.account }}: database {{ item.1 }} does not exist yet; granted on a later converge"
+  loop: "{{ lagrange_db_reader_present | subelements('databases') }}"
+  loop_control:
+    label: "{{ item.0.account }}/{{ item.1 }}"
+  when: item.1 not in lagrange_db_reader_owners
+
+- name: A reader account the host lacks is skipped
+  ansible.builtin.debug:
+    msg: "reader {{ item.item.account }}: no such account on this host; skipped"
+  loop: "{{ lagrange_db_reader_passwd.results | rejectattr('rc', 'equalto', 0) | list }}"
+  loop_control:
+    label: "{{ item.item.account }}"
+
+- name: Each reader's peer login, which holds no attribute and no password
+  community.postgresql.postgresql_user:
+    name: "{{ item.account }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE,NOREPLICATION,NOBYPASSRLS
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  loop: "{{ lagrange_db_reader_present }}"
+  loop_control:
+    label: "{{ item.account }}"
+  become: true
+  become_user: postgres
+
+- name: Which readers lack the read-only default
+  community.postgresql.postgresql_query:
+    query: >-
+      SELECT 1 FROM pg_roles WHERE rolname = %(role)s
+      AND NOT 'default_transaction_read_only=on' = ANY(coalesce(rolconfig, '{}'))
+    named_args:
+      role: "{{ item.account }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  loop: "{{ lagrange_db_reader_present }}"
+  loop_control:
+    label: "{{ item.account }}"
+  register: lagrange_db_reader_rw
+  changed_when: lagrange_db_reader_rw.rowcount | default(0) > 0
+  check_mode: false
+  become: true
+  become_user: postgres
+
+- name: Every transaction of a reader is read-only by default
+  community.postgresql.postgresql_query:
+    query: ALTER ROLE "{{ item.item.account }}" SET default_transaction_read_only = on
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  loop: "{{ lagrange_db_reader_rw.results | default([]) | selectattr('changed', 'defined') | selectattr('changed') | list }}"
+  loop_control:
+    label: "{{ item.item.account }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode
+
+- name: Each reader connects to its databases and selects, nothing else
+  community.postgresql.postgresql_privs:
+    database: "{{ item.0.1 }}"
+    roles: "{{ item.0.0.account }}"
+    type: "{{ item.1.type }}"
+    objs: "{{ item.0.1 if item.1.type == 'database' else item.1.objs }}"
+    privs: "{{ item.1.privs }}"
+    schema: "{{ item.1.schema | default(omit) }}"
+    target_roles: "{{ lagrange_db_reader_owners[item.0.1] if item.1.type == 'default_privs' else omit }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+  loop: "{{ lagrange_db_reader_present | subelements('databases') | selectattr('1', 'in', lagrange_db_reader_owners) | list | product(lagrange_db_reader_grants) | list }}"
+  loop_control:
+    label: "{{ item.0.0.account }}/{{ item.0.1 }} {{ item.1.type }} {{ item.1.objs | default('') }}"
+  become: true
+  become_user: postgres
+
+- name: Which removed readers still hold a role
+  community.postgresql.postgresql_query:
+    query: SELECT 1 FROM pg_roles WHERE rolname = %(role)s
+    named_args:
+      role: "{{ item.account }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  loop: "{{ lagrange_db_readers | selectattr('state', 'defined') | selectattr('state', 'equalto', 'absent') | list }}"
+  loop_control:
+    label: "{{ item.account }}"
+  register: lagrange_db_reader_removed
+  changed_when: false
+  check_mode: false
+  become: true
+  become_user: postgres
+
+- name: A removed reader's grants are dropped in each database it named
+  community.postgresql.postgresql_query:
+    query: DROP OWNED BY "{{ item.0.account }}"
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: "{{ item.1 }}"
+  loop: "{{ lagrange_db_reader_removed.results | selectattr('rowcount', 'defined') | selectattr('rowcount', 'gt', 0) | map(attribute='item') | list | subelements('databases') | selectattr('1', 'in', lagrange_db_reader_owners) | list }}"
+  loop_control:
+    label: "{{ item.0.account }}/{{ item.1 }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode
+
+- name: A removed reader's login is dropped
+  community.postgresql.postgresql_user:
+    name: "{{ item.account }}"
+    state: absent
+    login_unix_socket: "{{ lagrange_db_socket }}"
+    port: "{{ lagrange_db_reader_port }}"
+    db: postgres
+  loop: "{{ lagrange_db_reader_removed.results | selectattr('rowcount', 'defined') | selectattr('rowcount', 'gt', 0) | map(attribute='item') | list }}"
+  loop_control:
+    label: "{{ item.account }}"
+  become: true
+  become_user: postgres
+  when: not ansible_check_mode

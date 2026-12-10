@@ -35,6 +35,7 @@ This file is the map; the steps are in its references. Before an act, read its f
 | a lane brief for a host | `references/lane-brief.md` |
 | a new peer orchestrator; a peer that stalls on a policy, a route or access | `references/peers.md` |
 | the budget, pacing, the weekly report | `references/pacing.md` |
+| the stand: a scripted or live run, the score report, tuning a setting | `references/stand.md` |
 
 ## Mode
 

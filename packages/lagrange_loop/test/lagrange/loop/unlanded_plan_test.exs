@@ -45,7 +45,7 @@ defmodule Lagrange.Loop.UnlandedPlanTest do
 
   defmodule GoneSession do
     @behaviour Lagrange.Loop.Agent
-    alias Lagrange.Loop.Test.ScriptedAgent
+    alias Lagrange.Loop.Stand.ScriptedAgent
 
     def turn(%{resume: id}, _opts) when is_binary(id),
       do: {:error, "No conversation found with session ID: #{id}"}
@@ -71,7 +71,7 @@ defmodule Lagrange.Loop.UnlandedPlanTest do
     {{:ok, :converged, loop}, script} =
       run_plan(root, "c", [%{write: revised}], agent: GoneSession)
 
-    [fresh] = Lagrange.Loop.Test.ScriptedAgent.requests(script)
+    [fresh] = Lagrange.Loop.Stand.ScriptedAgent.requests(script)
     assert fresh.resume == nil
     assert fresh.prompt =~ "planned the lot task"
     assert [_] = events(loop, "harness_fault")

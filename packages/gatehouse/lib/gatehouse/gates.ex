@@ -1159,7 +1159,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, {started, tree}, on_result)
+      close(:prepush, root, results, {started, tree}, on_result, opts[:publish])
     end
   end
 
@@ -1299,7 +1299,8 @@ defmodule Gatehouse.Gates do
         root,
         results,
         {started, tree},
-        Keyword.get(opts, :on_result, fn _result -> :ok end)
+        Keyword.get(opts, :on_result, fn _result -> :ok end),
+        opts[:publish]
       )
 
     if gate == :precommit, do: record_tree_pass(root, checked)
@@ -1338,7 +1339,7 @@ defmodule Gatehouse.Gates do
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
-  defp close(gate, root, results, {started, tree}, on_result) do
+  defp close(gate, root, results, {started, tree}, on_result, publish) do
     Gatehouse.Memory.record(root, results)
     held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
@@ -1354,8 +1355,28 @@ defmodule Gatehouse.Gates do
     )
 
     Gatehouse.Lessons.record(root, results)
+    publish_verdict(publish, root, results, tree)
     report(Atom.to_string(gate), results)
     results
+  end
+
+  # testing/FR-2078: the verdict on the tree, red or green, pushed for the seats' clients.
+  defp publish_verdict(nil, _root, _results, _tree), do: :ok
+  defp publish_verdict(_remote, _root, _results, nil), do: :ok
+
+  defp publish_verdict(remote, root, results, tree) do
+    passed? = &(green_result?(&1) and &1.status != :skipped)
+    verdict = Gatehouse.Verdict.build(results, tree, passed?: passed?, commit: clean_head(root))
+
+    case Gatehouse.Verdict.publish(root, remote, verdict) do
+      :ok ->
+        Mix.shell().info(
+          "prepush: verdict #{verdict["status"]} published to #{remote} as #{Gatehouse.Verdict.ref(tree)}"
+        )
+
+      {:error, why} ->
+        Mix.shell().error("prepush: verdict not published to #{remote}: #{why}")
+    end
   end
 
   # A failing step is said and recorded as it ends, not at the summary

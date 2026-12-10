@@ -134,6 +134,10 @@ A ticked task carries a `Fault-injection:` and a `Caught-by:` line under
 it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked
 `{no-behavior: ...}`. (check: task_ledger)
 
+An open task carries `{tier: gate|mechanical|standard|deep}`; `loop: [tiers:]`
+maps it to a coder model and `standard_reviewer` reviews a change with no
+deep task (`coding-loop/FR-2157`, the apply-change skill). (check: openspec_check)
+
 A new field of the gate step struct, a new read of a `GATEHOUSE_` or
 `LAGRANGE_` environment variable, or a new file under `ops/baselines/`
 belongs to its owner change: a commit of the range names one of the

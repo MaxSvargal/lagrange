@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.CoderToolsTest do
   alias Lagrange.Loop.{Reviewer, RolePrompt}
 
   # No Monitor under the default `turn_waits` (`coding-loop/FR-481`).
-  @list "Read,Edit,Write,Bash,Grep,Glob,Skill,TaskStop"
+  @list "Read,Edit,Write,Bash,Grep,Glob,Skill,Agent,TaskStop"
 
   @tag scenario: "coding-loop/FR-247/S1"
   test "the coder's CLI arguments carry the allow-list", %{dir: dir} do
@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.CoderToolsTest do
     args = Cli.args(first, "id")
 
     assert [@list] == args |> Enum.drop_while(&(&1 != "--tools")) |> Enum.drop(1) |> Enum.take(1)
-    assert first.prompt =~ "Tools: Read, Edit, Write, Bash, Grep, Glob, Skill, TaskStop"
+    assert first.prompt =~ "Tools: Read, Edit, Write, Bash, Grep, Glob, Skill, Agent, TaskStop"
   end
 
   @tag scenario: "coding-loop/FR-247/S2"

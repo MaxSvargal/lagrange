@@ -91,5 +91,33 @@ defmodule Lagrange.Observability.Series do
     end
   end
 
+  @doc """
+  Each tag set's summed count of counter `metric` across every node between
+  `from` and `to`: minute rollups while they are kept, hour rollups before.
+  """
+  @spec totals(String.t(), {DateTime.t(), DateTime.t()}) :: [%{tags: map(), count: integer()}]
+  def totals(metric, {from, to}) do
+    kept = Lagrange.Observability.Rollup.prune_cutoff() |> DateTime.to_unix() |> div(3600)
+    boundary = DateTime.from_unix!((kept + 1) * 3600)
+
+    %{rows: rows} =
+      query!(
+        """
+        SELECT (array_agg(tags))[1], sum(count)::bigint FROM (
+          SELECT tags, tags_key, count FROM observability_rollups
+          WHERE metric = $1 AND minute >= GREATEST($2::timestamp, $4::timestamp) AND minute < $3
+          UNION ALL
+          SELECT tags, tags_key, count FROM observability_hour_rollups
+          WHERE metric = $1 AND hour >= $2 AND hour < LEAST($3::timestamp, $4::timestamp)
+        ) counted
+        GROUP BY tags_key
+        ORDER BY tags_key
+        """,
+        [metric, DateTime.to_naive(from), DateTime.to_naive(to), DateTime.to_naive(boundary)]
+      )
+
+    for [tags, count] <- rows, do: %{tags: tags, count: count}
+  end
+
   defp query!(sql, params), do: Lagrange.Resource.repo().query!(sql, params)
 end

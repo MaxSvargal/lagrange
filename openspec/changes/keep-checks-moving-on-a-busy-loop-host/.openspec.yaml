@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+level: process
+depends_on: [admit-a-starved-heavy-run-within-a-bound]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: heavy_run_seconds_held_with_no_lane_running lower

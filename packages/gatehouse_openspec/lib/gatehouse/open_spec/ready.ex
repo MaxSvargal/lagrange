@@ -4,11 +4,12 @@ defmodule Gatehouse.OpenSpec.Ready do
   them (`verification/FR-1178`): a `mix` task named in a task's Verify text
   that the tree does not define, a task that waits for a change still under
   `openspec/changes/` with an open task (or no task), a `depends_on` change
-  not met (`verification/FR-1293`), and a task with no `{tokens: N}`
-  estimate.
+  not met (`verification/FR-1293`), a task with no `{tokens: N}`
+  estimate, and a task with no tier or a marker key twice.
 
   A finding is `%{change:, task:, kind:, level:, message:}`, `kind` one of
-  `:mix_task`, `:waits`, `:depends`, `:estimate`, and `level` `:error` when
+  `:mix_task`, `:waits`, `:depends`, `:estimate`, `:tier` (no `{tier:}`
+  marker, `verification/FR-9144`), `:marker` (one key marked twice), and `level` `:error` when
   the task cannot run on the tree or `:warning`. Nothing is compiled and
   nothing leaves the machine; in a tree git does not read, no Mix task is
   reported.
@@ -20,7 +21,7 @@ defmodule Gatehouse.OpenSpec.Ready do
   @type finding :: %{
           change: String.t(),
           task: String.t() | nil,
-          kind: :mix_task | :waits | :depends | :estimate,
+          kind: :mix_task | :waits | :depends | :estimate | :tier | :marker,
           level: :error | :warning,
           message: String.t()
         }
@@ -54,7 +55,9 @@ defmodule Gatehouse.OpenSpec.Ready do
 
     Enum.flat_map(open, fn task ->
       waits(root, change, task) ++
-        mix_tasks(change, task, defined, outside) ++ estimate(change, task)
+        mix_tasks(change, task, defined, outside) ++
+        estimate(change, task) ++
+        tier(change, task) ++ duplicates(change, task)
     end)
   end
 
@@ -99,6 +102,17 @@ defmodule Gatehouse.OpenSpec.Ready do
     if Map.has_key?(task.markers, "tokens"),
       do: [],
       else: [finding(change, task, :estimate, :warning, "has no {tokens: N} estimate")]
+  end
+
+  defp tier(change, task) do
+    if Map.has_key?(task.markers, "tier"),
+      do: [],
+      else: [finding(change, task, :tier, :warning, "has no {tier: NAME} marker")]
+  end
+
+  defp duplicates(change, task) do
+    for key <- Tasks.duplicates(task.text),
+        do: finding(change, task, :marker, :warning, "carries more than one {#{key}:} marker")
   end
 
   defp depends(root, change) do

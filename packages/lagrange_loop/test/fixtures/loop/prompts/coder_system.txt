@@ -16,7 +16,7 @@ Good: one message holding Read lib/a.ex, Read lib/b.ex and Grep "def run" lib/
 Bad: a message with Read lib/a.ex, then a message with Read lib/b.ex, then a message with the Grep
 </use_parallel_tool_calls>
 <finish_the_turn>
-After your edits run `mix format` and the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
+After your edits run `mix format`, `mix gatehouse.step source_rules` (the gate's static rules), and the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground, fix what fails, and end the turn with the closing note: the runner runs the full gate after the turn and sends its findings as your next prompt.
 Good: mix lagrange.focus test/a_test.exs; 2 failures; fix; rerun; closing note
 Bad: mix precommit; sleep 60; read its log; closing note
 </finish_the_turn>

@@ -15,8 +15,9 @@ defmodule Lagrange.Loop.HealthPass do
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
   `main` (`coding-loop/FR-1968`), a red main whose repair is late or failed twice
   (`coding-loop/FR-2232`) and the agent session share of each
-  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`) and the
-  debts that end within their notice days, each with a direction to pay it (`coding-loop/FR-2240`). Each finding is one `alert` item for the orchestrator
+  workload (`coding-loop/FR-1955`), a direction open past a vitals window with no answer (`coding-loop/FR-2053`),
+  the debts that end within their notice days, each with a direction to pay it (`coding-loop/FR-2240`), and a reverted
+  tuning (`coding-loop/FR-2192`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -55,6 +56,7 @@ defmodule Lagrange.Loop.HealthPass do
     Units
   }
 
+  alias Lagrange.Loop.Stand.Tuning
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
@@ -245,7 +247,13 @@ defmodule Lagrange.Loop.HealthPass do
       LandedDraft.findings(opts[:main]) ++
       Endings.findings(opts[:main], now, opts[:endings] || []) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++
-      heartbeat(opts[:heartbeat], now)
+      heartbeat(opts[:heartbeat], now) ++
+      tunings()
+  end
+
+  defp tunings do
+    Tuning.check()
+    Tuning.findings()
   end
 
   # `coding-loop/FR-1958`: the lift checks a machine hold names.

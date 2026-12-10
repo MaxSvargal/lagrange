@@ -28,7 +28,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   another subject.
   """
 
-  alias Gatehouse.OpenSpec.{TaskLedger, Tasks}
+  alias Gatehouse.OpenSpec.{CaughtBy, TaskLedger, Tasks}
 
   @trailers ~w(Test-Rewrite Co-Authored-By)
   @text_limit 50
@@ -208,7 +208,8 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
          :ok <- staged(root),
          {:ok, body} <- staged_tasks(root, change, tasks_md),
          {:ok, tasks} <- newly_ticked(root, body, change, tasks_md),
-         :ok <- evidence(tasks) do
+         :ok <- evidence(tasks),
+         :ok <- caught_by(root, tasks) do
       found = Map.new(Tasks.parse(body), &{&1.id, &1})
       ordered = Enum.map(tasks, &(found[&1.key] || %{id: &1.key, text: &1.text}))
       message = ticked_message(change, ordered, trailers, Keyword.take(opts, [:subject, :note]))
@@ -238,6 +239,13 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
 
       tasks ->
         {:ok, tasks}
+    end
+  end
+
+  defp caught_by(root, tasks) do
+    case Enum.flat_map(tasks, &CaughtBy.problems(&1.key, &1.notes, root)) do
+      [] -> :ok
+      problems -> {:error, Enum.join(problems, "; ")}
     end
   end
 

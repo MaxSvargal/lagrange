@@ -1,6 +1,6 @@
 ## Context
 
-The world (`packages/lagrange_loop/test/support/world.ex:24` `new/3`, `:182` `step/1`, `:520` `check!/2`) ticks the real watch against a bare mirror with the scripted coder. Its fault list is `[:move_main]` (`packages/lagrange_loop/test/support/world.ex:118`). The simulation suite (`packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`) bounds spend, parks, prompt size and live loops (`coding-loop/FR-307`). The agent seam is `Lagrange.Loop.Agent` (`packages/lagrange_loop/lib/lagrange/loop/agent.ex:56`, `turn/2`).
+The world (`packages/lagrange_loop/lib/lagrange/loop/stand/world.ex:27` `new/3`, `:218` `step/1`, `:712` `check!/2`) ticks the real watch against a bare mirror with the scripted coder. Its fault list is `[:move_main]` (`packages/lagrange_loop/lib/lagrange/loop/stand/world.ex:137`). The simulation suite (`packages/lagrange_loop/test/lagrange/loop/simulation_test.exs`) bounds spend, parks, prompt size and live loops (`coding-loop/FR-307`). The agent seam is `Lagrange.Loop.Agent` (`packages/lagrange_loop/lib/lagrange/loop/agent.ex:56`, `turn/2`).
 
 ## Evidence
 
@@ -76,12 +76,14 @@ No tenant data, no credentials. Scripted runs only.
 
 The metric is the count of red liveness scenarios on main, from the suite's results.
 
+Baseline, first run of the catalog on 2026-12-09: 3 of 12 red, each tagged with its open change. `empty_resumed_turn` parks on the partial note's ask instead of retrying in a fresh session (`call-an-empty-resumed-turn-a-harness-fault`). `silent_session` parks on the partial note's ask with no silence reason (`end-a-dead-or-silent-loop-run-and-free-its-slot`). `db_restart` ends the loop `failed` with no reason and no restart (`restart-a-loop-that-crashed-on-the-platform`). The other nine end as declared; `mirror_push_refused` converges with its landing recorded unpushed, and `disk_floor` parks on an orchestrator ask naming the disk. The database restart is modelled as `DBConnection.ConnectionError` raised inside a coder turn, and the disk floor as the gate stub's refused readiness check. An open scenario's test asserts it is still red, so the change that fixes it drops its tag in the same commit.
+
 ### Second and third step
 
 Second: live runs, scores and tuning (`score-and-tune-the-loop-on-live-runs`). Third: each new incident adds its fault to the catalog before its fix lands (`reproduce-each-incident-as-a-real-boundary-test`).
 
 ### Grounding
 
-`packages/lagrange_loop/test/support/world.ex:118`,
-`packages/lagrange_loop/test/support/world.ex:520`,
+`packages/lagrange_loop/lib/lagrange/loop/stand/world.ex:137`,
+`packages/lagrange_loop/lib/lagrange/loop/stand/world.ex:712`,
 `packages/lagrange_loop/lib/lagrange/loop/agent.ex:56`.

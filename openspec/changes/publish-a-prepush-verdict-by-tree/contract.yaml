@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2078/S1
+    test: test/gatehouse/verdict_test.exs
+    app: gatehouse
+  - id: testing/FR-2078/S2
+    test: test/gatehouse/verdict_test.exs
+    app: gatehouse
+  - id: testing/FR-2078/S3
+    test: test/gatehouse/verdict_test.exs
+    app: gatehouse
+  - id: testing/FR-2079/S1
+    test: test/gatehouse/tests/shared_passes_test.exs
+    app: gatehouse
+  - id: testing/FR-2079/S2
+    test: test/gatehouse/tests/shared_passes_test.exs
+    app: gatehouse
+  - id: testing/FR-2079/S3
+    test: test/gatehouse/tests/shared_passes_test.exs
+    app: gatehouse
+  - id: testing/FR-2080/S1
+    test: test/gatehouse/tests/unrelated_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-2080/S2
+    test: test/gatehouse/tests/unrelated_reds_test.exs
+    app: gatehouse
+  - id: testing/FR-2080/S3
+    test: test/gatehouse/tests/unrelated_reds_test.exs
+    app: gatehouse

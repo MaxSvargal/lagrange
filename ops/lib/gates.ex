@@ -339,7 +339,7 @@ defmodule Ops.Gates do
       spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
         fix:
           {:edit,
-           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
+           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/; each task printed above: name a tier `openspec: [tiers:]` lists"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
         paths: ["openspec/changes/**"],

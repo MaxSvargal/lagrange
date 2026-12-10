@@ -23,6 +23,7 @@ defmodule Lagrange.Observability.Names do
     queue: [:available, :scheduled, :retryable],
     health: [:stuck_runs, :failed_compensations, :effect_delivery_lag],
     funnel: [:count],
+    experiment: [:count],
     contract: [:violations]
   }
 
@@ -38,6 +39,7 @@ defmodule Lagrange.Observability.Names do
           | :port
           | :effect
           | :funnel
+          | :experiment
           | :queue
           | :health
           | :contract
@@ -64,6 +66,7 @@ defmodule Lagrange.Observability.Names do
   def prefix(:funnel, {funnel, step}), do: [:lagrange, :funnel, funnel, step]
   def prefix(:queue, queue), do: [:lagrange, :queue, queue]
   def prefix(:health, _), do: [:lagrange, :health]
+  def prefix(:experiment, _), do: [:lagrange, :experiment]
 
   @doc "A metric name: the prefix and the measure joined by `.`."
   @spec name([atom()], atom()) :: String.t()
@@ -176,11 +179,14 @@ defmodule Lagrange.Observability.Names do
 
   defp parse(["health", measure], _index), do: {:ok, :health, measure}
 
+  defp parse(["experiment", event, measure], _index) when event in ["enrolled", "goal"],
+    do: {:ok, :experiment, measure}
+
   defp parse(["contract" | rest], _index) when length(rest) >= 2,
     do: {:ok, :contract, List.last(rest)}
 
   defp parse([kind | _rest], _index)
-       when kind in ~w(action flow model tool port effect funnel queue health contract),
+       when kind in ~w(action flow model tool port effect funnel queue health contract experiment),
        do: {:error, "`#{kind}` names take a different number of segments"}
 
   defp parse(_rest, _index), do: {:error, "no declared kind"}

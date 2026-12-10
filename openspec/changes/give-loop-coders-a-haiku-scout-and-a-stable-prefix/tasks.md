@@ -4,8 +4,8 @@
 
 ## 2. The scout (`coding-loop/FR-2160`, `coding-loop/FR-2161`)
 
-- [ ] 2.1 {tier: standard} {tokens: 30000} Write `coding-loop/FR-2160/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/scout_test.exs`; then add `Agent` to the coder's tools in `packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex`, the scout model (and `nil` to drop it) and the `scout` role to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, the `--agents` argument with the scout's capped prompt to `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the deny of every `Agent` type but `scout` to the `PreToolUse` hook in `packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex`, the subagent model variable to the turn's environment and the scout line to the coder's system prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex -- an `Agent` call allowed whatever its type.
+- [x] 2.1 {tier: standard} {tokens: 30000} Write `coding-loop/FR-2160/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/scout_test.exs`; then add `Agent` to the coder's tools in `packages/lagrange_loop/lib/lagrange/loop/role_prompt.ex`, the scout model (and `nil` to drop it) and the `scout` role to `packages/lagrange_loop/lib/lagrange/loop/config.ex`, the `--agents` argument with the scout's capped prompt to `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the deny of every `Agent` type but `scout` to the `PreToolUse` hook in `packages/lagrange_loop/lib/lagrange/loop/turn_waits.ex`, the subagent model variable to the turn's environment and the scout line to the coder's system prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`.
+  Fault-injection: packages/lagrange_loop/priv/hooks/turn-waits.sh -- an `Agent` call allowed whatever its type.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/scout_test.exs -- `coding-loop/FR-2160/S3` (`writer` allowed).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex -- the scout arguments added for every role.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/scout_test.exs -- `coding-loop/FR-2160/S1` (reviewer argv holds `Agent`).
@@ -17,11 +17,11 @@
 
 ## 3. The prefix (`coding-loop/FR-2162`)
 
-- [ ] 3.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2162/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs`; then add the flag to the coder's argv in `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the three variables to `settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and `bash_output_chars` to `packages/lagrange_loop/lib/lagrange/loop/config.ex`.
+- [x] 3.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2162/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs`; then add the flag to the coder's argv in `packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex`, the three variables to `settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` and `bash_output_chars` to `packages/lagrange_loop/lib/lagrange/loop/config.ex`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the `env` map replaced, dropping `BASH_DEFAULT_TIMEOUT_MS`.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/stable_prefix_test.exs -- `coding-loop/FR-2162/S1` (`BASH_DEFAULT_TIMEOUT_MS` missing).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/stable_prefix_test.exs` green.
-- [ ] 3.2 {no-behavior: a setting value} {tier: mechanical} {tokens: 3000} Remove `session_tokens: 400_000` from the `loop:` section of `.gatehouse.exs` so Lagrange takes the platform's `220_000`.
+- [x] 3.2 {no-behavior: a setting value} {tier: mechanical} {tokens: 3000} Remove `session_tokens: 400_000` from the `loop:` section of `.gatehouse.exs` so Lagrange takes the platform's `220_000`.
 
 ## 4. Gates
 

@@ -260,7 +260,7 @@ defmodule Lagrange.Loop.Forecast do
   defp held(row, inputs) do
     Enum.find(inputs.holds, fn target ->
       target == "change:" <> row.id or target == "stream:" <> row.stream or
-        String.starts_with?(target, "limit:")
+        (String.starts_with?(target, "limit:") and not String.contains?(target, "@"))
     end)
   end
 

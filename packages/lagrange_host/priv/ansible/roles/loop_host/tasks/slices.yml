@@ -1,8 +1,9 @@
-# The owner's user manager weighs a prepush proof ten to one over app.slice, where it places the loop units
+# The owner's user manager weighs a prepush proof evenly with app.slice, where it places the loop units
 # and attended `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
 # The watch starts its run and gate units in lagrange-runs.slice, capped below app.slice (`deployment/FR-349`).
 # The heavy-run queue admits its runs into heavy.slice, weighed and capped as the proofs are (`testing/FR-1239`).
 # The account's rootless engine holds the test databases, so systemd-oomd picks it last (`deployment/FR-1493`).
+# Every VM a user unit starts runs with scheduler busy-wait off (`deployment/FR-2306`).
 - name: The account's user unit directories for the slices
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -16,6 +17,7 @@
     - .config/systemd/user/app.slice.d
     - .config/systemd/user/docker.service.d
     - .config/systemd/user/user.slice.d
+    - .config/environment.d
 
 - name: Whether this host weighs the container slice
   ansible.builtin.set_fact:
@@ -40,6 +42,17 @@
     label: "{{ item.dest }}"
   register: lagrange_acct_slices
 
+- name: Busy-wait off for every VM the user manager starts
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-2306); a hand edit is restored.
+      ERL_AFLAGS=+sbwt none +sbwtdcpu none +sbwtdio none
+    dest: "{{ lagrange_acct_home }}/.config/environment.d/62-lagrange-busy-wait.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_acct_busy_wait
+
 # The test containers of the lane gates run in the user manager's user.slice (`deployment/FR-1596`): a host with no
 # lane-gate row, or an empty key, has none to weigh, and a file the role wrote before is removed.
 - name: The user slice file the host no longer wants, removed
@@ -60,5 +73,5 @@
       - systemctl
       - --user
       - daemon-reload
-  when: lagrange_acct_slices is changed or lagrange_acct_user_slice_removed is changed
+  when: lagrange_acct_slices is changed or lagrange_acct_user_slice_removed is changed or lagrange_acct_busy_wait is changed
   changed_when: true

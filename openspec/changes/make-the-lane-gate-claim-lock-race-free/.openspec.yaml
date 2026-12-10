@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-03
+status: approved
+level: process
+depends_on: [end-a-lane-gate-run-when-its-client-hangs-up]
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

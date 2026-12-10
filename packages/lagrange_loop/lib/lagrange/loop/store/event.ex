@@ -76,6 +76,25 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :failed_checks_of_task do
+      description(
+        "The `check_failed` events of one task of one change of one repository, in order (`coding-loop/FR-2157`)."
+      )
+
+      argument(:repo_root, :string, allow_nil?: false)
+      argument(:change, :string, allow_nil?: false)
+      argument(:task, :string, allow_nil?: false)
+
+      filter(
+        expr(
+          repo_root == ^arg(:repo_root) and change == ^arg(:change) and task == ^arg(:task) and
+            kind == "check_failed"
+        )
+      )
+
+      prepare(build(sort: [seq: :asc]))
+    end
+
     read :in_repo do
       description("The events of one repository, in order.")
       argument(:repo_root, :string, allow_nil?: false)

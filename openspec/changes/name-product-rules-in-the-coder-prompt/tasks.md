@@ -1,6 +1,6 @@
 ## 1. Product rules in the coder prompt (`coding-loop/FR-2187`)
 
-- [ ] 1.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2187/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/coder_rules_test.exs`; then add `coder_rules:` with its checks to `packages/lagrange_loop/lib/lagrange/loop/config.ex` and append the rules after the `source_rules` list of the system prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, built once per loop start.
+- [x] 1.1 {tier: standard} {tokens: 20000} Write `coding-loop/FR-2187/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/coder_rules_test.exs`; then add `coder_rules:` with its checks to `packages/lagrange_loop/lib/lagrange/loop/config.ex` and append the rules after the `source_rules` list of the system prompt in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex`, built once per loop start.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- rules left out of the system prompt.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/coder_rules_test.exs -- `coding-loop/FR-2187/S1` (no `kit_case` line).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/config.ex -- a non-string fix accepted.

@@ -147,10 +147,22 @@ defmodule Lagrange.Loop.StreamCost do
     )
     |> since(lifted_at(root, stream))
     |> Ash.read!()
+    |> ran()
     |> Enum.reverse()
     |> Enum.uniq_by(&(&1.task_run_id || &1.seq))
     |> own()
     |> Enum.take(size)
+  end
+
+  # `coding-loop/FR-2048`: a run with a turn the agent never ran leaves the window.
+  defp ran(events) do
+    empty =
+      for %{kind: "harness_fault", task_run_id: id, data: %{"class" => "empty_turn"}} <- events,
+          id,
+          into: MapSet.new(),
+          do: id
+
+    Enum.reject(events, &MapSet.member?(empty, &1.task_run_id))
   end
 
   # `coding-loop/FR-1944`: only a coder's park holds a stream. A harness fault, a

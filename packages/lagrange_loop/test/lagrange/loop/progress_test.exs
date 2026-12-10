@@ -113,7 +113,7 @@ defmodule Lagrange.Loop.ProgressTest do
     }
 
     assert Progress.line("turn", turn) ==
-             "  coder turn ended: 28500 weighted tokens, peak context 103000"
+             "  coder turn ended: 23500 weighted tokens, peak context 103000"
   end
 
   @tag scenario: "coding-loop/FR-237/S2"

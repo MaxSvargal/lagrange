@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: live_stand_spend_overshoot_and_open_tunings lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

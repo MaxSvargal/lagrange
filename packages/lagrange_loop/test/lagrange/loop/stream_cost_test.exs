@@ -93,6 +93,41 @@ defmodule Lagrange.Loop.StreamCostTest do
     assert item.reason =~ "0.4" and item.reason =~ "0.3"
   end
 
+  @tag scenario: "coding-loop/FR-2048/S4"
+  test "runs whose only turns were empty leave the stream window", %{dir: dir} do
+    root =
+      repo!(dir, %{"next" => planned("status: approved\nstream: empty\n")})
+
+    closed!(root, "gone", 9, 1000, %{"stream" => "empty"})
+
+    for i <- 1..4 do
+      run = Ash.UUID.generate()
+
+      for {kind, data} <- [
+            {"harness_fault", %{"class" => "empty_turn", "reason" => "the agent did not run"}},
+            {"verdict", %{"verdict" => "stalled", "reason" => "the turn moved no line"}}
+          ] do
+        Ash.create!(
+          Event,
+          %{
+            repo_root: root,
+            change: "gone",
+            task_run_id: run,
+            kind: kind,
+            data: Map.merge(data, %{"task" => "8.#{i}", "stream" => "empty"})
+          },
+          action: :record
+        )
+      end
+    end
+
+    held = tick(root)
+
+    assert held.start == [["next"]]
+    assert active(root) == []
+    assert fix_items(root) == []
+  end
+
   @tag scenario: "coding-loop/FR-031/S3"
   test "with no cost_ceiling a change with no stream holds nothing on its tokens", %{dir: dir} do
     root =

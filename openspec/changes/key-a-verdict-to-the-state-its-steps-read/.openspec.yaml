@@ -1,0 +1,9 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+level: process
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+metric: refused_commits_on_a_stale_red lower

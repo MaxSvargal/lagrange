@@ -6,6 +6,8 @@ defmodule Gatehouse.OpenSpec.ChangeShape do
   holding only screenshots is usually a test that wrote into a change by a
   constant path after the change was archived; anything else is a change
   someone started and did not finish, so look before deleting it.
+  An open task naming a tier `openspec: [tiers:]` does not list is a defect of
+  the tree too (`verification/FR-9144`).
   """
   @moduledoc tier: :public
 
@@ -15,7 +17,8 @@ defmodule Gatehouse.OpenSpec.ChangeShape do
   alias Gatehouse.OpenSpec.Tree
 
   @impl true
-  def findings(root), do: root |> Tree.load() |> tree_findings()
+  def findings(root),
+    do: tree_findings(Tree.load(root)) ++ Gatehouse.OpenSpec.TaskTiers.findings(root)
 
   @doc "The strays of an already read `tree`."
   @spec tree_findings(Tree.t()) :: [Finding.t()]

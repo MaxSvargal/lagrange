@@ -123,6 +123,17 @@ Implement tasks from an OpenSpec change.
      Caught-by: test/app/lease_test.exs:18 -- "refuses a stale lease" fails
    ```
 
+   **Tiers.** Each open task line carries `{tier: gate|mechanical|standard|deep}`,
+   which picks the model of its turn from the `loop: [tiers:]` table: `gate`
+   runs on the runner with no model, `mechanical` on haiku at medium effort,
+   `standard` on sonnet at medium, `deep` on opus at high. A `gate` task has a
+   `Verify:` line whose backticked commands are only `mix` tasks the checkout
+   defines or `openspec validate`, with plain arguments (no `&&`, `;`, pipe,
+   redirection or substitution); any other text goes to a `mechanical` turn.
+   A task whose check fails twice moves one tier up. Tasks of one tier sit
+   next to each other when order allows, since a tier change ends a batch.
+   `mix gatehouse.openspec.tier CHANGE` assigns the markers a change lacks.
+
    A task that changed no behaviour carries `{no-behavior: <reason>}` on its
    line instead. `mix gatehouse.openspec.task CHANGE ID --record` runs the
    same check on that task as if it were ticked and exits 1 on a finding.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `/experiments/web` lists the product's experiments and flags with their conclusions and shows per variant enrolments, goal rates with Wilson intervals, lift, p-value and a sample ratio warning (`admin-console/FR-064`).
 - Opening the audit log, its list or the page of one entry, leaves a `read`
   entry for the operator, once an hour (`operators/FR-020`).
 - `use LagrangeAdminKit.Endpoint` answers `GET /health` ahead of the session and

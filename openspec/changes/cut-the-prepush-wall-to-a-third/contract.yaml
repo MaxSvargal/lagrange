@@ -1,0 +1,48 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2253/S1
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2253/S2
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2253/S3
+    test: packages/lagrange_host/test/loop_host_mix_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2253/S4
+    test: packages/lagrange_loop/test/lagrange/loop/health_pass_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-2307/S1
+    test: packages/lagrange_host/test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2307/S2
+    test: packages/lagrange_host/test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2307/S3
+    test: packages/lagrange_host/test/host_fleet_derive_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2308/S1
+    test: packages/gatehouse/test/gatehouse/heavy_queue_land_seats_test.exs
+    app: gatehouse
+  - id: deployment/FR-2308/S2
+    test: packages/gatehouse/test/gatehouse/heavy_queue_land_seats_test.exs
+    app: gatehouse
+  - id: testing/FR-2082/S1
+    test: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs
+    app: gatehouse
+  - id: testing/FR-2082/S2
+    test: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs
+    app: gatehouse
+  - id: testing/FR-2082/S3
+    test: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs
+    app: gatehouse
+  - id: testing/FR-2082/S4
+    test: packages/gatehouse/test/gatehouse/tests/lanes_deferred_test.exs
+    app: gatehouse

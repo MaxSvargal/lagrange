@@ -461,6 +461,7 @@ fun Gatehouse.Tests.Store.environment/2
 fun Gatehouse.Tests.Store.failed?/2
 fun Gatehouse.Tests.Store.forget/2
 fun Gatehouse.Tests.Store.load_factor/0
+fun Gatehouse.Tests.Store.merge_shared/2
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
@@ -507,6 +508,12 @@ fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
 fun Gatehouse.Tests.TmpDir.run/0
+fun Gatehouse.Verdict.build/3
+fun Gatehouse.Verdict.failed/1
+fun Gatehouse.Verdict.lookup/2
+fun Gatehouse.Verdict.lookup/3
+fun Gatehouse.Verdict.publish/3
+fun Gatehouse.Verdict.ref/1
 fun Gatehouse.Verdicts.all/1
 fun Gatehouse.Verdicts.describe/1
 fun Gatehouse.Verdicts.fetch/2
@@ -592,6 +599,7 @@ module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Tests.TmpDir
 module Gatehouse.Text
 module Gatehouse.UpstreamPins
+module Gatehouse.Verdict
 module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

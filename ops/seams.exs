@@ -315,6 +315,9 @@
         "no Ash resource owns `oban_jobs`"
   },
   "read_then_filter" => %{
+    "packages/lagrange_loop/lib/lagrange/loop/stand/world.ex" =>
+      "`Enum.uniq_by/2` counts one park per run, keyed by `task_run_id` or, for an " <>
+        "event with no run, by its `seq`; no single column carries that key for `distinct`",
     "packages/lagrange_hosting/lib/lagrange/hosting/gateway_adoption.ex" =>
       "a sandbox's mechanism counts as the moved gateway's by what the configured " <>
         "registry resolves it to at run time; no column holds that",
@@ -512,6 +515,7 @@
     Lagrange.ModelAccess.Cli.Fallback,
     Lagrange.ModelAccess.Media,
     Lagrange.Resource.Secrets.Reveal,
+    LagrangeWeb.Experiments,
     Lagrange.Observability.Health,
     Lagrange.Observability.Catalog,
     LagrangeWeb.Interaction.Telemetry,
@@ -666,6 +670,8 @@
       "links a toolchain version to a sibling install in its own tmp dir, never an ancestor",
     "packages/lagrange_loop/test/lagrange/loop/warm_package_seed_test.exs" =>
       "links a built dependency's `priv` to a sibling deps directory in its own tmp dir, never an ancestor",
+    "packages/lagrange_loop/test/lagrange/loop/warm_seed_test.exs" =>
+      "links a slot's built library `src` to a sibling source directory in its own tmp dir, never an ancestor",
     "packages/lagrange_loop/test/lagrange/loop/worktree_sweep_test.exs" =>
       "links a worktree's `deps` to a sibling directory in its own tmp dir, never an ancestor"
   },

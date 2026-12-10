@@ -15,6 +15,27 @@ defmodule Lagrange.Loop.Health do
   alias Lagrange.Loop.Store.Event
 
   @doc """
+  Opens, once per loop host, the alert of class `empty_turn`
+  (`coding-loop/FR-2048`): a run parked because the agent did not run twice;
+  `said` is its `harness_fault` data. `:new` or `:open`.
+  """
+  @spec empty_turn(Path.t(), keyword() | nil, map()) :: :new | :open
+  def empty_turn(root, config, said) do
+    {:ok, host} = :inet.gethostname()
+
+    Inbox.alert(root, config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      reason:
+        "host #{host}, class empty_turn: the agent did not run in a resumed and a fresh " <>
+          "session (session #{said["session"] || "none"}, account #{said["account"] || "default"}, " <>
+          "last error: #{said["error"] || "none"})",
+      key: "empty_turn:#{host}",
+      data: said
+    })
+  end
+
+  @doc """
   Opens or closes the `stall` item of `root` after a tick: `tick` holds
   the tick's `:start`, `:plan`, `:waiting` and `:live`, `:now`, and `:red`,
   the red base as `red/3` gives it.

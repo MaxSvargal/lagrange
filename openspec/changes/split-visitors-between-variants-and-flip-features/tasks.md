@@ -1,0 +1,39 @@
+## 1. Declarations and the bucket (web kit)
+
+- [x] 1.1 Add `LagrangeWeb.Experiments.Declaration` (the `use` macro of design D1, experiments and flags) and `LagrangeWeb.Experiments.Config` (the `declarations:` list and the parsed `LAGRANGE_EXPERIMENTS` conclusions), and register the FR-1950 validation as a boot check and the setting in `LagrangeWeb.Extension.config_keys/0`. Verify: `test/lagrange_web/experiments/declaration_test.exs` passes for `web-shell/FR-1950/S1` and `S2` — rung `table` (one row per fault: duplicate key, weights 9 999, control outside, `Big Blue`, each expecting the module name and the fault in the message). {tier: standard}
+- [x] 1.2 Add `LagrangeWeb.Experiments.Bucket` (design D3: `phash2` over `{key, version, visitor_id}` into 10 000, cumulative weights in declaration order). Verify: `test/lagrange_web/experiments/bucket_test.exs` passes `web-shell/FR-1952/S1` as rung `property` (for all generated visitor ids, keys, versions and weight lists summing to 10 000, two calls agree and the result is a declared variant), and `web-shell/FR-1952/S2` and `web-shell/FR-1954/S1` as rung `table` (weights 5000/5000, 9000/1000, 3334/3333/3333 and a 2000 rollout over 100 000 ids, each share within the spec's tolerance). {tier: standard}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/experiments/bucket.ex -- default_return `bucket = :erlang.phash2({key, version, visitor_id}, 10000) Enum.reduce_while(variants, 0, fn {name, weight}, floor -> if bucket < floor + weight do {:halt, name} else {:cont, floor + weight} end end)` -> `nil` in LagrangeWeb.Experiments.Bucket.variant/4, line 11
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/experiments/bucket_test.exs:55 -- "a 20% rollout turns on for between 19% and 21% of 100 000 visitors"
+
+## 2. Assignment, cookie and headers (web kit)
+
+- [x] 2.1 Add `LagrangeWeb.Experiments.Plug` and the reading API (`variant/2`, `enabled?/2`, `peek/2`, `goal/3`, `assignments/1`) with the FR-1951 order, the forced mark, the crawler rule and the cookie codec of design D4, and register the plug in `LagrangeWeb.Extension.endpoint_plugs/0`. Verify: `test/lagrange_web/experiments/assignment_order_test.exs` passes `web-shell/FR-1951/S1` as rung `property` (for every generated combination of query, conclusion, stored and bucket sources, the variant is the first present and `forced` is true exactly for query and conclusion); `plug_test.exs` passes `FR-1951/S2`–`S5` and `FR-1952/S3` as rung `case` through `Plug.Test` requests carrying the previous response's cookie. {tier: standard}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/experiments.ex -- `forced?(:bucket, _, _)` returns `true` instead of `false`, line 156; restored by an edit
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/experiments/plug_test.exs:83 -- "an unknown query variant is ignored"
+- [x] 2.2 Make the `before_send` callback write the cookie only when its content changed, drop undeclared and older-version entries, replace a cookie whose signature fails, and set `cache-control: private` and `vary: cookie` when a key was read. Verify: `test/lagrange_web/experiments/cookie_test.exs` passes `web-shell/FR-1953/S1`–`S4` as rung `case` (cookie attributes read from the response's `set-cookie`; the tampered case flips one byte of the value). {tier: standard}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/experiments.ex -- `http_only: true` -> `false` in the cookie write, line 202; restored by an edit
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/experiments/cookie_test.exs:40 -- "a first visit over HTTPS writes one cookie with the required attributes"
+- [x] 2.3 Parse `LAGRANGE_EXPERIMENTS` (`key=variant` pairs) at boot, apply each pair as a forced conclusion, and log one warning per pair naming an undeclared key or variant. Verify: `test/lagrange_web/experiments/config_test.exs` passes `web-shell/FR-1954/S2` as rung `case` with `ExUnit.CaptureLog` asserting the single `ghost` warning. {tier: standard}
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/experiments/config.ex -- the undeclared-pair filter `variant not in Map.get(declared, key, [])` -> `false`, line 66, so no warning is logged; restored by an edit
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/experiments/config_test.exs:23 -- "the setting concludes and forces, and the boot warns once about the undeclared key"
+
+## 3. Counts (observability)
+
+- [x] 3.1 Emit `[:lagrange, :experiment, :enrolled]` on the first unforced store and `[:lagrange, :experiment, :goal]` once per browser and declared goal from the web kit; add the `:experiment` catalog kind reading the web kit's declaration list through `Lagrange.Config`, and derive `lagrange.experiment.enrolled.count` and `lagrange.experiment.goal.count` tagged `experiment`, `variant`, `goal` (design D5). Verify: `test/lagrange/observability/experiment_counts_test.exs` passes `observability/FR-047/S1` and `S2` as rung `case`, flushing the rollup reporter and reading `Lagrange.Observability.series/4`; it also asserts no tag value equals the visitor id; `mix gatehouse.brief --gates` shows the name check green over the two new names. {tier: standard}
+  Fault-injection: packages/lagrange_observability/lib/lagrange/observability/metrics.ex -- the goal counter tagged `[:experiment, :variant]`, dropping `:goal`, line 125; restored by an edit
+  Caught-by: packages/lagrange_observability/test/lagrange/observability/experiment_counts_test.exs:19 -- "one enrolment and one goal under the variant, and no tag holds the visitor id"
+
+## 4. Results page (admin kit)
+
+- [x] 4.1 Add `LagrangeAdminWeb.WebExperimentLive.Stats` (Wilson interval, pooled two-proportion z-test, chi-square sample ratio with k−1 degrees of freedom). Verify: `test/lagrange_admin_web/live/web_experiment_stats_test.exs` as rung `table` with the spec's published values (100/1000 vs 130/1000 → 8.29%–12.02%, 11.06%–15.23%, p 0.0355; 1000 vs 1200 at 5000/5000 → SRM p < 0.001) and three more rows computed with scipy and pasted with their source command in the test's moduledoc. {tier: deep}
+  Fault-injection: packages/lagrange_admin_kit/lib/lagrange_admin_web/live/web_experiment_live/stats.ex -- `@z 1.96` -> `1.645`, line 9; restored by an edit
+  Caught-by: packages/lagrange_admin_kit/test/lagrange_admin_web/live/web_experiment_stats_test.exs:28 -- "closed-form rows"
+- [x] 4.2 Add `LagrangeAdminWeb.WebExperimentLive` at `/experiments/web` in `LagrangeAdminWeb.Routes`, listing declarations with conclusions and showing the per-variant figures for a chosen period from the two counters, with the fixed-horizon note. Verify: `test/lagrange_admin_web/live/web_experiment_live_test.exs` passes `admin-console/FR-064/S1`–`S3` as rung `case` over seeded rollup rows, and an anonymous request is redirected to sign-in. {tier: standard}
+  Fault-injection: packages/lagrange_admin_kit/lib/lagrange_admin_web/live/web_experiment_live.ex -- `@ratio_alarm 0.001` -> `1.0e-12`, line 17; restored by an edit
+  Caught-by: packages/lagrange_admin_kit/test/lagrange_admin_web/live/web_experiment_live_test.exs:84 -- "a skewed split raises the ratio warning"
+
+## 5. Surface and docs
+
+- [x] 5.1 Update `api.snapshot` of `lagrange_web_kit`, `lagrange_observability` and `lagrange_admin_kit`, the web kit's `options.ceiling` if the declaration options raise it, its `usage-rules.md` (how to declare, read, force by query and conclude by setting), and each package's `CHANGELOG.md`. Verify: `mix precommit` green, including `package_surface` and the API snapshot step. {tier: mechanical}
+  Fault-injection: packages/lagrange_web_kit/api.snapshot -- the line `fun LagrangeWeb.Experiments.variant/2` removed; restored by a copy
+  Caught-by: packages/gatehouse/lib/mix/tasks/gatehouse.api.ex -- `mix gatehouse.api` exits with "api.snapshot differs from the source: +fun LagrangeWeb.Experiments.variant/2"

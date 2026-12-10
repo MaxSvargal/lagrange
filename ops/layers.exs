@@ -28,6 +28,11 @@
   mode: :blocking,
   ceiling: 0,
   reaches: %{
+    "packages/lagrange_observability/lib/lagrange/observability/catalog.ex" =>
+      {[LagrangeWeb.Experiments],
+       "the experiment counters exist when the web kit's config declares experiments; the " <>
+         "module is that config's key, read as data through `Lagrange.Config`, and the web kit " <>
+         "does not depend on observability, so a dependency either way would join two layers"},
     "packages/lagrange_model_access/lib/lagrange/model_access/platform_ports/workspace.ex" =>
       {[Lagrange.Hosting.Extension, Lagrange.Hosting.PlatformPort],
        "the platform's hosting port resolves to hosting's own adapter when hosting is registered; " <>
@@ -199,6 +204,7 @@
   layers: [
     library: [
       "packages/lagrange_boundary/",
+      "packages/lagrange_models/",
       "packages/lagrange_resource/",
       "packages/live_optimistic/",
       "packages/lagrange_site/",

@@ -40,7 +40,19 @@ defmodule Lagrange.Loop.Reviewer do
           "required" => ["message"]
         }
       },
-      "summary" => %{"type" => "string"}
+      "summary" => %{"type" => "string"},
+      "checklist" => %{
+        "type" => "array",
+        "items" => %{
+          "type" => "object",
+          "properties" => %{
+            "subject" => %{"type" => "string"},
+            "answer" => %{"type" => "string", "enum" => ["met", "scr", "departed", "missing"]},
+            "evidence" => %{"type" => "string"}
+          },
+          "required" => ["subject", "answer"]
+        }
+      }
     },
     "required" => ["verdict", "findings"]
   }
@@ -55,7 +67,7 @@ defmodule Lagrange.Loop.Reviewer do
 
   @doc """
   Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`) and
+  `:agent` and `:agent_opts`, and optionally `:role` (the model role, `:reviewer` by default), `:pool` (`Lagrange.Loop.Accounts`) and
   `:machine` (`{turns dir, lanes}`). `%{verdict:, findings:, session:, model:, turns:}`
   where `verdict` is `:pass`, `:block` or `:unknown` and `turns` the data of each
   turn's `turn` event.
@@ -64,7 +76,7 @@ defmodule Lagrange.Loop.Reviewer do
   def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2, [])
 
   defp ask(worktree, prompt, ctx, left, turns) do
-    entry = Config.model(ctx.config, :reviewer, ctx.radius)
+    entry = Config.model(ctx.config, Map.get(ctx, :role, :reviewer), ctx.radius)
     budget = ctx.config[:session_tokens]
 
     request = %{
@@ -84,6 +96,7 @@ defmodule Lagrange.Loop.Reviewer do
       Accounts.turn(request, &ctx.agent.turn(&1, Agent.opts(ctx.agent_opts, ctx.config)),
         pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil, ctx.config) end),
         machine: Map.get(ctx, :machine),
+        seats: Map.get(ctx, :seats),
         load_reader: Map.get(ctx, :load_reader),
         waiting: fn -> :ok end,
         limit_wait: ctx.config[:limit_wait],
@@ -161,11 +174,12 @@ defmodule Lagrange.Loop.Reviewer do
     }
   end
 
-  defp verdict(%{"verdict" => v, "findings" => findings}, session, model)
+  defp verdict(%{"verdict" => v, "findings" => findings} = note, session, model)
        when v in ["pass", "block", "unknown"] and is_list(findings) do
     %{
       verdict: String.to_existing_atom(v),
       findings: Enum.map(findings, &finding/1),
+      checklist: List.wrap(note["checklist"]),
       session: session,
       model: model
     }

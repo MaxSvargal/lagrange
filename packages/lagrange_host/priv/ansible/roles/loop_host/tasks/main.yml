@@ -150,6 +150,13 @@
     quiet: true
   when: lagrange_steward_enabled | bool
 
+- name: The host's agent session scheduler and its wrapper (coding-loop/FR-1954)
+  ansible.builtin.include_tasks:
+    file: agent_seats.yml
+    apply:
+      tags: [loop_host]
+  when: (lagrange_agent_seats | int) > 0
+
 - name: The health pass of the loop host, every two minutes, each finding an alert for the orchestrator (deployment/FR-1616)
   ansible.builtin.include_tasks:
     file: health.yml

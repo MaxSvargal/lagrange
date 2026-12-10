@@ -2,7 +2,7 @@
 defmodule Lagrange.Loop.OverflowContinueTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @budget "[session_tokens: 220_000, soft_share: 0.8]"
   @halt [100_000, 230_000, 240_000]

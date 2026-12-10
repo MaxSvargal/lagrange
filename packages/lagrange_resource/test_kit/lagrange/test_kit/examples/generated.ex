@@ -175,9 +175,12 @@ if Mix.env() == :test do
     @spec values(module(), atom(), map() | nil) :: map()
     def values(resource, name, drawn \\ nil) do
       action = Ash.Resource.Info.action(resource, name)
-      fields = fields(resource, action)
 
-      input = Map.merge(drawn || input(resource, name), references(resource, fields))
+      input =
+        (drawn || input(resource, name))
+        |> Map.drop(optional_references(resource, action))
+        |> Map.merge(references(resource, action))
+
       %{given: given(resource, action), input: input}
     end
 
@@ -233,7 +236,7 @@ if Mix.env() == :test do
       input = input(resource, action.name)
 
       filled =
-        for {key, _} <- references(resource, Map.keys(input)), into: input do
+        for {key, _} <- references(resource, action), into: input do
           {key, Map.get(keys, key, Ash.UUID.generate())}
         end
 
@@ -284,7 +287,7 @@ if Mix.env() == :test do
 
     defp given(resource, action) do
       parents =
-        for relationship <- parents(resource, fields(resource, action)),
+        for relationship <- parents(resource, action),
             do: {relationship.name, {relationship.destination, %{}}}
 
       row =
@@ -292,27 +295,56 @@ if Mix.env() == :test do
           do: [],
           else: [row: {resource, Map.new(Derive.allowed(resource, action.name), &start/1)}]
 
-      parents ++ row
+      version = if versions(resource, action), do: [version: {:version, :row}], else: []
+
+      parents ++ row ++ version
     end
 
     defp start({attribute, [from | _]}), do: {attribute, from}
 
-    defp references(resource, fields) do
+    defp references(resource, action) do
+      fields = fields(resource, action)
+
       tenant =
         for key <- Given.tenant_keys(resource), key in fields, into: %{} do
           {key, {:given, :tenant, :id}}
         end
 
       parents =
-        for relationship <- parents(resource, fields), into: %{} do
+        for relationship <- parents(resource, action), into: %{} do
           {relationship.source_attribute,
            {:given, relationship.name, relationship.destination_attribute}}
         end
 
-      Map.merge(parents, tenant)
+      version =
+        case versions(resource, action) do
+          nil ->
+            %{}
+
+          relationship ->
+            [key] = Ash.Resource.Info.primary_key(relationship.destination)
+            %{version_id: {:given, :version, key}}
+        end
+
+      parents |> Map.merge(tenant) |> Map.merge(version)
     end
 
-    defp parents(resource, fields) do
+    # `verification/FR-9122`: a reference the action does not require stays unset.
+    defp parents(resource, action) do
+      required = required(resource, action)
+      Enum.filter(belongs_to(resource, action), &(&1.source_attribute in required))
+    end
+
+    defp optional_references(resource, action) do
+      required = required(resource, action)
+
+      for relationship <- belongs_to(resource, action),
+          relationship.source_attribute not in required,
+          do: relationship.source_attribute
+    end
+
+    defp belongs_to(resource, action) do
+      fields = fields(resource, action)
       tenant_keys = Given.tenant_keys(resource)
 
       resource
@@ -322,6 +354,31 @@ if Mix.env() == :test do
           relationship.source_attribute not in tenant_keys
       end)
     end
+
+    # The fields `action` cannot run without: an argument that allows no nil, an attribute it
+    # requires, and on a create an attribute that allows no nil and has no default.
+    defp required(resource, action) do
+      require = Map.get(action, :require_attributes, [])
+      allow = Map.get(action, :allow_nil_input, [])
+
+      attributes =
+        for name <- Map.get(action, :accept) || [],
+            attribute = Ash.Resource.Info.attribute(resource, name),
+            name in require or
+              (action.type == :create and not attribute.allow_nil? and
+                 is_nil(attribute.default) and name not in allow),
+            do: name
+
+      arguments = for argument <- action.arguments, not argument.allow_nil?, do: argument.name
+      attributes ++ arguments
+    end
+
+    # `verification/FR-9121`: an update's `version_id` argument names a version of its row.
+    defp versions(resource, %{type: :update, arguments: arguments}) do
+      if Enum.any?(arguments, &(&1.name == :version_id)), do: Given.versions(resource)
+    end
+
+    defp versions(_resource, _action), do: nil
 
     defp fields(resource, action), do: Enum.map(declared(resource, action), & &1.name)
 
@@ -336,7 +393,7 @@ if Mix.env() == :test do
     end
 
     defp unseedable(given) do
-      Enum.find_value(given, fn {_name, {resource, _attributes}} ->
+      Enum.find_value(rows(given), fn resource ->
         keys = resource |> Ash.Resource.Info.identities() |> Enum.flat_map(& &1.keys)
 
         Enum.find_value(keys, fn key ->
@@ -352,7 +409,7 @@ if Mix.env() == :test do
     # `verification/FR-9112`: a row under a database check no builder answers.
     defp unchecked(given, product) do
       given
-      |> Enum.map(fn {_name, {resource, _attributes}} -> resource end)
+      |> rows()
       |> needed(MapSet.new())
       |> Enum.find_value(fn resource ->
         case Given.unbuilt_checks(resource, product) do
@@ -365,6 +422,8 @@ if Mix.env() == :test do
         end
       end)
     end
+
+    defp rows(given), do: for({_name, {resource, %{}}} <- given, do: resource)
 
     # The resources seeding `resources` writes: each and its required parents.
     defp needed([], seen), do: MapSet.to_list(seen)

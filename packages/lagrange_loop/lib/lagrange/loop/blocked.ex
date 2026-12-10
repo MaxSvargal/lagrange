@@ -16,6 +16,8 @@ defmodule Lagrange.Loop.Blocked do
   @kinds ~w(waits_on_task waits_on_change needs_person missing_machine)
   @gate_words ["gatehouse.heavy", "queued behind", "heavy_run", "waiting for a seat"]
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
+  @task_id ~r/\d+(?:\.\d+)+/
+  @change_id ~r/(?<![\w\/.-])[a-z0-9]+(?:-[a-z0-9]+)+(?![\w\/-])/
 
   @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
@@ -69,11 +71,37 @@ defmodule Lagrange.Loop.Blocked do
 
   defp field(_v), do: nil
 
-  @doc "The hold a wait places, `after:TASK` or `change:NAME`, or nil when the note asks."
+  @doc """
+  The hold a wait places, or nil when the note asks: `after:TASK`, or
+  `after:CHANGE TASK` when the wait names another change's task, and
+  `change:NAME`, each read out of the coder's free text.
+  """
   @spec hold(t()) :: String.t() | nil
-  def hold(%{kind: "waits_on_task", on: on}) when is_binary(on), do: "after:" <> on
-  def hold(%{kind: "waits_on_change", on: on}) when is_binary(on), do: "change:" <> on
+  def hold(%{kind: "waits_on_task", on: on}) when is_binary(on) do
+    case task_wait(on) do
+      {nil, id} -> "after:" <> id
+      {change, id} -> "after:#{change} #{id}"
+    end
+  end
+
+  def hold(%{kind: "waits_on_change", on: on}) when is_binary(on),
+    do: "change:" <> change_wait(on)
+
   def hold(_b), do: nil
+
+  defp task_wait(on) do
+    case Regex.scan(@task_id, on) do
+      [] -> {nil, on}
+      ids -> {List.first(Regex.run(@change_id, on) || []), ids |> List.last() |> hd()}
+    end
+  end
+
+  defp change_wait(on) do
+    case Regex.run(~r/^[a-z0-9][a-z0-9-]*/, on) do
+      [name] -> name
+      nil -> on
+    end
+  end
 
   @doc "The ask a note that is not a wait parks with."
   @spec ask(String.t(), t()) :: String.t()
@@ -85,11 +113,13 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc """
   The check of `coding-loop/FR-780` on a note's `blocked`, first match wins:
-  `{:resume, line}` sends the session back with `line`, `:gate` judges the
-  turn as finished, `:route` routes the note. `wt` is the run's worktree on
+  `{:resume, line}` sends the session back with `line`, `{:ask, line}` parks
+  it with an ask quoting `line`, `:gate` judges the turn as finished,
+  `:route` routes the note. `wt` is the run's worktree on
   its branch, `change` its change.
   """
-  @spec check(t() | nil, Path.t(), String.t()) :: {:resume, String.t()} | :gate | :route
+  @spec check(t() | nil, Path.t(), String.t()) ::
+          {:resume, String.t()} | {:ask, String.t()} | :gate | :route
   def check(nil, _wt, _change), do: :route
   def check(%{kind: "unclassified"}, _wt, _change), do: :route
   def check(%{evidence: nil}, _wt, _change), do: {:resume, @no_evidence}
@@ -124,13 +154,31 @@ defmodule Lagrange.Loop.Blocked do
   end
 
   defp here(%{kind: "waits_on_task", on: on}, wt, change) when is_binary(on) do
-    case task_commit(wt, "HEAD", change, on) do
+    {named, id} = task_wait(on)
+
+    case task_commit(wt, "HEAD", named || change, id) do
+      nil when named in [nil, change] -> elsewhere(wt, change, id)
       nil -> :route
-      sha -> {:resume, "task #{on} is on this branch at #{String.slice(sha, 0, 7)}"}
+      sha -> {:resume, "task #{id} is on this branch at #{String.slice(sha, 0, 7)}"}
     end
   end
 
   defp here(_b, _wt, _change), do: :route
+
+  defp elsewhere(wt, change, id) do
+    with {:ok, out} <-
+           Git.run(wt, ["for-each-ref", "--format=%(refname:short)", "refs/heads/loop/#{change}/"]),
+         {branch, sha} <-
+           out
+           |> String.split("\n", trim: true)
+           |> Enum.find_value(&if sha = task_commit(wt, &1, change, id), do: {&1, sha}) do
+      {:ask,
+       "task #{id} of #{change} is committed at #{String.slice(sha, 0, 7)} only on #{branch}, " <>
+         "which has not landed; a hold on it would not lift"}
+    else
+      _ -> :route
+    end
+  end
 
   defp declared_tests("tasks.md", text), do: List.flatten(Regex.scan(@test_file, text))
 
@@ -183,11 +231,15 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc "Whether the hold `target` of a run of `change` lifts at `commit` of `root`."
   @spec lifted?(Path.t(), String.t(), String.t(), String.t()) :: boolean()
-  def lifted?(root, commit, change, "after:" <> id),
-    do: task_commit(root, commit, change, id) != nil
+  def lifted?(root, commit, change, "after:" <> on) do
+    {named, id} = task_wait(on)
+    task_commit(root, commit, named || change, id) != nil
+  end
 
-  def lifted?(root, commit, _change, "change:" <> name),
-    do: archived?(root, commit, name) or landed?(root, commit, name)
+  def lifted?(root, commit, _change, "change:" <> on) do
+    name = change_wait(on)
+    archived?(root, commit, name) or landed?(root, commit, name)
+  end
 
   def lifted?(root, _commit, _change, "load:" <> dir),
     do: Lagrange.Loop.LoadAdmission.lifted?(dir, root: root)

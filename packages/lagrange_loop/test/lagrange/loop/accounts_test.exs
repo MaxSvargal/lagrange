@@ -20,13 +20,13 @@ defmodule Lagrange.Loop.AccountsTest do
 
       case opts[:refuse][dir] do
         nil ->
-          Lagrange.Loop.Test.ScriptedAgent.turn(request, opts)
+          Lagrange.Loop.Stand.ScriptedAgent.turn(request, opts)
 
         :signin ->
           {:error, Cli.not_signed_in()}
 
         events ->
-          Lagrange.Loop.Test.ScriptedAgent.turn(request, Keyword.put(opts, :replay, events))
+          Lagrange.Loop.Stand.ScriptedAgent.turn(request, Keyword.put(opts, :replay, events))
       end
     end
   end
