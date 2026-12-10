@@ -36,3 +36,6 @@
 - Config load refuses a model entry whose `effort` its `Lagrange.Models` row
   does not accept, and warns on a model the table does not know. A new model
   goes into `packages/lagrange_models` first.
+- A model turn is a turn kind: one module under `Lagrange.Loop.Turn`, a
+  product's own under `loop: [turn_kinds:]`, escalating on `loop: [ladder:]`.
+  Details: `usage-rules/turns.md`.

@@ -30,6 +30,14 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `ops/scripts/` | The merge driver `bookkeeping_merge.exs`, `ansible-lint.sh` |
 | `ci/gate.gitlab-ci.yml` | GitLab gate jobs a product extends |
 
+## Loop turns
+
+| Path | What |
+|---|---|
+| `packages/lagrange_loop/lib/lagrange/loop/turn.ex` | `Lagrange.Loop.Turn`: the turn kind behaviour and `run/4`, the walls every kind keeps (`coding-loop/FR-2179`) |
+| `packages/lagrange_loop/lib/lagrange/loop/turn/` | One module per kind, `registry.ex` (the kinds and `turn_kinds:`) and `ladder.ex` (`ladder:`, `coding-loop/FR-2181`) |
+| `packages/lagrange_loop/usage-rules/turns.md` | How to declare a kind, add a product kind and set the ladder |
+
 ## Orchestrator commands
 
 | Verb | Does |

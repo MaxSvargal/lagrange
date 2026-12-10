@@ -1,6 +1,6 @@
 ## Context
 
-`Lagrange.Loop.Agent.Stream.call/1` gives each model call's input, cache-creation, cache-read and output tokens (`packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:64-78`); `figures/2` sums them, splits the cache writes by TTL over the turn and takes `cost_usd` from the CLI result (`packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:107-139`). `Lagrange.Loop.Weights` weighs four classes (`packages/lagrange_loop/lib/lagrange/loop/weights.ex:10-11`). The `turn` event is written by the runner (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1804`) and the reviewer (`packages/lagrange_loop/lib/lagrange/loop/reviewer.ex:134-157`).
+`Lagrange.Loop.Agent.Stream.call/1` gives each model call's input, cache-creation, cache-read and output tokens (`packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:64-78`); `figures/2` sums them, splits the cache writes by TTL over the turn and takes `cost_usd` from the CLI result (`packages/lagrange_loop/lib/lagrange/loop/agent/stream.ex:107-139`). `Lagrange.Loop.Weights` weighs four classes (`packages/lagrange_loop/lib/lagrange/loop/weights.ex:10-11`). The `turn` event is written by the runner (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1804`) and the reviewer (`packages/lagrange_loop/lib/lagrange/loop/turn/review.ex:175-205`).
 
 ## Evidence
 
