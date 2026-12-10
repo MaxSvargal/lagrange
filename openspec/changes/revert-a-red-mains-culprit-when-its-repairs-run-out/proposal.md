@@ -11,6 +11,7 @@ the attempts are spent it leaves an item for the orchestrator. Until someone
 answers, `main` stays red and every lane built on it inherits the red: on
 2026-12-03 main stood red at `f462d58437` for hours while its fix waited in
 a batch.
+The loop reads a red main in `packages/lagrange_loop/lib/lagrange/loop/health.ex:207`.
 
 ## What Changes
 

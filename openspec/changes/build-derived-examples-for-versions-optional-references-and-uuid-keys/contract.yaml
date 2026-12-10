@@ -7,15 +7,15 @@ requires: []
 resources: []
 
 scenarios:
-  - id: verification/FR-9121/S1
+  - id: verification/FR-9159/S1
     test: test/lagrange/examples/derived_inputs_test.exs
     app: lagrange_resource
-  - id: verification/FR-9122/S1
+  - id: verification/FR-9160/S1
     test: test/lagrange/examples/derived_inputs_test.exs
     app: lagrange_resource
-  - id: verification/FR-9122/S2
+  - id: verification/FR-9160/S2
     test: test/lagrange/examples/derived_inputs_test.exs
     app: lagrange_resource
-  - id: verification/FR-9123/S1
+  - id: verification/FR-9161/S1
     test: test/lagrange/examples/derived_inputs_test.exs
     app: lagrange_resource

@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: unattended
 stream: testing
 origin: agent
+metric: gates_not_ready_on_dropped_libraries lower

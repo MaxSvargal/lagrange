@@ -10,7 +10,7 @@ defmodule Gatehouse.OpenSpec.CaughtByAssertionTest do
 
   @change "pace-calls"
   @tasks "openspec/changes/#{@change}/tasks.md"
-  @id "x/FR-1/S1"
+  @id "fixture-x/FR-1/S1"
 
   defp tasks(box, fault, caught) do
     """

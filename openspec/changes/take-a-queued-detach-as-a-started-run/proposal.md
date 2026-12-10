@@ -10,6 +10,7 @@ deployment/FR-533). `Gatehouse.HeavyRun.Remote.detach/5` only accepts a line
 ending in `detached`, so the client says `refused the run (exit 0)` and exits 1
 although the run is queued and runs later. On 2026-12-03 the orchestrator read
 that as a refusal and started the same gate again.
+The client matches only `{:detached, id}` (`packages/gatehouse/lib/gatehouse/heavy_run/remote.ex:127`).
 
 ## What Changes
 

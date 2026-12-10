@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: unattended
 stream: testing
 origin: agent
+metric: seat_prepush_reds_hidden_by_fail_fast lower

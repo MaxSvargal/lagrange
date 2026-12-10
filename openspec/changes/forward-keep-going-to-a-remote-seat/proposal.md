@@ -17,7 +17,7 @@ local run of every package suite, about an hour of wall time on a laptop, while 
 
 ## What Changes
 
-- **`testing/FR-1752`: a remote gate keeps going when asked.** With
+- **`testing/FR-2081`: a remote gate keeps going when asked.** With
   `GATEHOUSE_KEEP_GOING=1` set, `mix gatehouse.remote` (attached, `--detach` and
   `--wait`) sends `--keep-going` with the gate, and `lagrange-lane-gate` runs that
   gate with `GATEHOUSE_KEEP_GOING=1`. Without it nothing changes.

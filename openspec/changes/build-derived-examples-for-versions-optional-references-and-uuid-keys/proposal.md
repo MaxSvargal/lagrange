@@ -3,7 +3,7 @@
 RESHER main went red on 2026-12-02 because the derived-example kit could not build the generated input of some cells of its inventory domain, and the RESHER fix had to skip them with reasons. The kit has three gaps:
 
 1. An update action that restores a version (an argument `version_id`) gets a random uuid from the draw (`Generated.values/3`, `packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generated.ex:176`). No version of the seeded row has that id, so the action always refuses "version not found" and its generated base can never pass.
-2. The kit seeds a parent row for every `belongs_to` whose attribute the action accepts, optional ones included (`parents/2`, `generated.ex:315`, merged into the input by `references/2`, `generated.ex:300`). The drawn parent is unrelated to the row, so a product validation such as "the parent bin is at the same warehouse" refuses the generated create or move as invalid.
+2. The kit seeds a parent row for every `belongs_to` whose attribute the action accepts, optional ones included (`parents/2`, `examples/generated.ex:315`, merged into the input by `references/2`, `examples/generated.ex:300`). The drawn parent is unrelated to the row, so a product validation such as "the parent bin is at the same warehouse" refuses the generated create or move as invalid.
 3. `Generator.unique/2` (`packages/lagrange_resource/test_kit/lagrange/test_kit/examples/generator.ex:184`) appends `-n` to every binary identity value, a uuid key such as `warehouse_id` included, which yields an invalid uuid.
 
 ## Evidence
@@ -14,9 +14,9 @@ RESHER main went red on 2026-12-02 because the derived-example kit could not bui
 
 ## What Changes
 
-- **`verification/FR-9121`: the generated base of an update action with a `version_id` argument, on a resource with a version history, updates the seeded row once and passes the id of the version that update wrote.**
-- **`verification/FR-9122`: the generated base seeds a parent and names it in the input only for a reference the action requires; an optional reference stays unset.**
-- **`verification/FR-9123`: a row made unique keeps its uuid identity keys whole; only string identity values get the suffix.**
+- **`verification/FR-9159`: the generated base of an update action with a `version_id` argument, on a resource with a version history, updates the seeded row once and passes the id of the version that update wrote.**
+- **`verification/FR-9160`: the generated base seeds a parent and names it in the input only for a reference the action requires; an optional reference stays unset.**
+- **`verification/FR-9161`: a row made unique keeps its uuid identity keys whole; only string identity values get the suffix.**
 
 ## Capabilities
 
@@ -26,7 +26,7 @@ None.
 
 ### Modified Capabilities
 
-- `verification`: verification/FR-9121, verification/FR-9122, verification/FR-9123 (added).
+- `verification`: verification/FR-9159, verification/FR-9160, verification/FR-9161 (added).
 
 ## Non-Goals
 
