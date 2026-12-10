@@ -25,7 +25,10 @@ defmodule Lagrange.Platform.MigrationClassifier do
   answers `:unclassifiable`, and no `true ->` clause lets anything through.
 
   ⚠️ `modify` is `:narrow_type` unconditionally, even when it widens: the
-  `alter` block does not carry the column's real old type.
+  `alter` block does not carry the column's real old type. The one exception is
+  a table the same migration created earlier by a plain `create table`
+  (`deployment/FR-2310`), which no serving release reads; there `modify` and
+  `create constraint` are additive, and `remove` stays a drop.
 
   Deciding it would mean reading the target store's schema, making
   classification depend on the environment being reachable. A safe `ALTER TYPE`
@@ -122,7 +125,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   def analyze(source) when is_binary(source) do
     with {:ok, quoted} <- parse(source),
          {:ok, body} <- forward_body(quoted) do
-      {:ok, body |> statements() |> Enum.flat_map(&entries/1) |> admit_row_level_security()}
+      {:ok, body |> statements() |> Enum.flat_map(&entries/1) |> admit_on_created_tables()}
     end
   end
 
@@ -246,28 +249,89 @@ defmodule Lagrange.Platform.MigrationClassifier do
     end
   end
 
-  # Row level security on a table this migration created earlier, by a plain
+  # What the migration does to a table it created earlier, by a plain
   # `create table`, is part of creating it: no serving release reads the table
-  # yet. The same statements on any other table change who may read existing
-  # rows and stay unclassifiable (`deployment/FR-383`).
-  defp admit_row_level_security(entries) do
+  # yet. That covers row level security (`deployment/FR-383`) and, in
+  # `deployment/FR-2310`, `modify` inside `alter table`, and `create constraint`.
+  # The same operations on any other table stay as classified.
+  defp admit_on_created_tables(entries) do
     {admitted, _created} =
       Enum.map_reduce(entries, MapSet.new(), fn entry, created ->
-        {if(rls_on?(entry, created), do: %{entry | category: :additive}, else: entry),
+        {if(admitted_on?(entry, created), do: %{entry | category: :additive}, else: entry),
          remember_created(entry, created)}
       end)
 
     admitted
   end
 
-  defp remember_created(%Entry{node: {:create, _, [{:table, _, [table | _]} | _]}}, created) do
+  defp admitted_on?(entry, created),
+    do: rls_on?(entry, created) or modify_on?(entry, created) or constraint_on?(entry, created)
+
+  defp remember_created(
+         %Entry{node: {:create, _, [{:table, _, [table | _] = args} | _]}},
+         created
+       ) do
     case literal(table) do
-      {:ok, name} when is_atom(name) or is_binary(name) -> MapSet.put(created, to_string(name))
-      _other -> created
+      {:ok, name} when (is_atom(name) or is_binary(name)) and name not in [nil, true, false] ->
+        if no_prefix?(args), do: MapSet.put(created, to_string(name)), else: created
+
+      _other ->
+        created
     end
   end
 
   defp remember_created(_entry, created), do: created
+
+  defp modify_on?(
+         %Entry{
+           category: :narrow_type,
+           node: {:modify, _, _},
+           container: {:alter, _, [{:table, _, [table | _] = args} | _]}
+         },
+         created
+       ),
+       do: created_table?(table, args, created)
+
+  defp modify_on?(_entry, _created), do: false
+
+  defp constraint_on?(
+         %Entry{
+           category: :unclassifiable,
+           container: nil,
+           node: {:create, _, [{:constraint, _, [table | _] = args} | _]}
+         },
+         created
+       ),
+       do: created_table?(table, args, created)
+
+  defp constraint_on?(_entry, _created), do: false
+
+  defp created_table?(table, args, created) do
+    case literal(table) do
+      {:ok, name} when is_atom(name) or is_binary(name) ->
+        no_prefix?(args) and MapSet.member?(created, to_string(name))
+
+      _other ->
+        false
+    end
+  end
+
+  # A `prefix:` names another schema, so it is not the table that was created.
+  defp no_prefix?(args) do
+    not Enum.any?(args, fn
+      {:__block__, _, [list]} when is_list(list) -> prefix_key?(list)
+      list when is_list(list) -> prefix_key?(list)
+      _other -> false
+    end)
+  end
+
+  defp prefix_key?(list) do
+    Enum.any?(list, fn
+      {{:__block__, _, [:prefix]}, _value} -> true
+      {:prefix, _value} -> true
+      _other -> false
+    end)
+  end
 
   defp rls_on?(
          %Entry{category: :unclassifiable, container: nil, node: {:execute, _, [statement | _]}},

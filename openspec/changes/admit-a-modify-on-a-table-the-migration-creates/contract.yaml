@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2310/S1
+    test: test/lagrange/platform/migration_classifier_created_table_test.exs
+    app: lagrange_kernel
+
+  - id: deployment/FR-2310/S2
+    test: test/lagrange/platform/migration_classifier_created_table_test.exs
+    app: lagrange_kernel
+
+  - id: deployment/FR-2310/S3
+    test: test/lagrange/platform/migration_classifier_created_table_test.exs
+    app: lagrange_kernel
+
+  - id: deployment/FR-2310/S4
+    test: test/lagrange/platform/migration_classifier_created_table_test.exs
+    app: lagrange_kernel
