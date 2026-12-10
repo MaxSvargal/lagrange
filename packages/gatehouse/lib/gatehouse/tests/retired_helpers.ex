@@ -144,11 +144,8 @@ defmodule Gatehouse.Tests.RetiredHelpers do
 
   defp test_files(dir) do
     dir
-    |> Path.join("test/**/*.{ex,exs}")
-    |> Path.wildcard()
-    |> Enum.map(&Path.relative_to(&1, dir))
+    |> Gatehouse.SourceRules.listed("test/**/*.{ex,exs}", excluded: true)
     |> Enum.filter(&test_file?/1)
-    |> Enum.sort()
   end
 
   defp test_file?(rel),

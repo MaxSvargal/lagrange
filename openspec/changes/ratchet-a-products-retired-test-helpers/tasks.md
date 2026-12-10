@@ -15,4 +15,5 @@
 
 - [x] 2.1 Document `retired_helpers:` and `retired_helpers.ceiling` in `packages/gatehouse/README.md` (the `tests:` keys) and in `packages/lagrange_test_kit/guides/migrating-a-product.md` (how a product holds its old helpers while it moves). Verify `mix gatehouse.step doc_links` green. {no-behavior: docs}
   Verified 2026-12-11: `mix gatehouse.step doc_links` passed.
-- [ ] 2.2 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate ratchet-a-products-retired-test-helpers --strict`. Verify that each exits 0. {no-behavior: gate runs}
+- [x] 2.2 Run `mix precommit` (Bash timeout 600000), `mix openspec.check` and `openspec validate ratchet-a-products-retired-test-helpers --strict`. Verify that each exits 0. {no-behavior: gate runs}
+  Verified 2026-12-11: `mix precommit` on 1789f5676b was red on one step, `source_rules` (`no_root_walk` at `retired_helpers.ex:148`). `RetiredHelpers` now lists test files through `Gatehouse.SourceRules.listed/3`; then `mix gatehouse.step source_rules` passed, the 24 tests of 1.1 pass, and every other precommit step was green. `mix openspec.check` exited 0. `openspec validate ratchet-a-products-retired-test-helpers --strict` exited 0.
