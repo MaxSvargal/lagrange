@@ -111,6 +111,15 @@ defmodule LagrangeWeb.Auth.IdentityWordsTest do
     assert identity(:sign_in) |> adorned_ids() == []
   end
 
+  test "an accepted sign-in keeps its button pressed while the form posts" do
+    html = identity(:sign_in, %{trigger_action: true})
+    button = html |> LazyHTML.from_fragment() |> LazyHTML.query("button[type=submit]")
+
+    assert LazyHTML.attribute(button, "disabled") == [""]
+    assert submit_text(html) == "Signing in ..."
+    refute identity(:sign_in) |> LazyHTML.from_fragment() |> LazyHTML.query("button[disabled]") |> Enum.any?()
+  end
+
   defp ru(msgid) do
     translated =
       Gettext.with_locale(LagrangeWeb.Gettext, "ru", fn ->

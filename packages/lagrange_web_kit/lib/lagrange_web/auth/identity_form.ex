@@ -128,11 +128,18 @@ defmodule LagrangeWeb.Auth.IdentityForm do
         <button
           type="submit"
           class={override(@overrides, :submit_class)}
+          disabled={@trigger_action}
           phx-disable-with={
             translate(override(@overrides, form_component(@action), :disable_button_text))
           }
         >
-          {translate(override(@overrides, form_component(@action), :button_text))}
+          {translate(
+            override(
+              @overrides,
+              form_component(@action),
+              if(@trigger_action, do: :disable_button_text, else: :button_text)
+            )
+          )}
         </button>
       </.form>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".PasskeyAutofill">
