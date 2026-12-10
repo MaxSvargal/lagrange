@@ -124,8 +124,8 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
       "c" => %{
         "tasks.md" =>
           tasks([
-            "1.1 Plain in `lib/a.ex` proves `x/FR-1/S1` {tier: deep}",
-            "1.2 Sized in `lib/a.ex` proves `x/FR-1/S1` {tokens: 20000} {tier: deep}"
+            "1.1 Plain in `lib/a.ex` proves `verification/FR-1178/S4` {tier: deep}",
+            "1.2 Sized in `lib/a.ex` proves `verification/FR-1178/S4` {tokens: 20000} {tier: deep}"
           ])
       }
     })
