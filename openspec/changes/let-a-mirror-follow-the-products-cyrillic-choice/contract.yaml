@@ -1,0 +1,14 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - {id: deployment/FR-604/S7, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S8, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S9, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S10, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-604/S11, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
