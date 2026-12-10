@@ -2,7 +2,7 @@ defmodule LagrangeHost.MapKeys do
   @moduledoc """
   The keys an inventory sets for a `lagrange_` map variable, checked against the keys of its role default before
   Ansible runs (`deployment/FR-1613`). Ansible replaces a map default whole, so a renamed or dropped key is an
-  undefined one in the middle of the play. A default whose values are all maps is a table of named rows, and its
+  undefined one in the middle of the play; a key added beside all of the default's is an extension and passes. A default whose values are all maps is a table of named rows, and its
   keys are not checked.
   """
 
@@ -84,7 +84,7 @@ defmodule LagrangeHost.MapKeys do
     set = keys(value)
 
     case {set -- default.keys, default.keys -- set} do
-      {[], []} ->
+      {_unknown, []} ->
         nil
 
       {unknown, missing} ->
