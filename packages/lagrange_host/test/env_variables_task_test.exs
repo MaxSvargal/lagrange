@@ -93,4 +93,17 @@ defmodule LagrangeHost.EnvVariablesTaskTest do
                "lagrange_env_required_variables" => []
              })
   end
+
+  test "the platform names the kernel and instance lines write pass without a product extension", %{tmp_dir: dir} do
+    {:ok, defaults} =
+      YamlElixir.read_from_file(Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml"))
+
+    assert {_out, 0} =
+             converge(
+               dir,
+               "LAGRANGE_NEEDED=x\nLAGRANGE_BASE_DOMAIN=a\nLAGRANGE_CADDY_RECONCILER=0\n" <>
+                 "LAGRANGE_PLATFORM_UPSTREAM=b\nLAGRANGE_INSTANCE=c\n",
+               %{"lagrange_env_extra_variables" => defaults["lagrange_env_extra_variables"]}
+             )
+  end
 end

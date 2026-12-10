@@ -5,6 +5,8 @@ lagrange_gateway_subid_count: 65536
 
 lagrange_gateway_launcher: /usr/local/libexec/ex-sandbox-launcher
 lagrange_gateway_launcher_src: "{{ lagrange_repo_root }}/deps/ex_sandbox/priv/gateway/launcher"
+# The launch key's forced command: `connect workspace` to the workspace service, every other verb to the launcher.
+lagrange_gateway_command: "/usr/local/libexec/{{ lagrange_product }}-gateway-command"
 lagrange_gateway_systemd_run: /usr/bin/systemd-run
 lagrange_gateway_userns: [/usr/bin/unshare, --user, --map-auto, --map-root-user]
 lagrange_gateway_launch_key: ""
@@ -51,3 +53,16 @@ lagrange_gateway_socket: "/run/user/{{ lagrange_gateway_uid | default('none') }}
 lagrange_gateway_db_socket_dir: "{{ lagrange_pgb_socket_dir | default('/run/' ~ lagrange_product ~ '-db') }}"
 lagrange_gateway_db_port: "{{ lagrange_pgb_port | default(6432) }}"
 lagrange_gateway_db_upstream: "{{ hostvars[lagrange_gateway_platform_host].lagrange_wg_address | default('') if lagrange_gateway_platform_host | length > 0 else '' }}"
+
+# sandbox/FR-1559: the workspace service, Lagrange.Storage.Backend.Service over this
+# gateway's tenants image, run from the platform release's beams under the gateway release's VM.
+lagrange_gateway_workspace_dir: "/opt/{{ lagrange_product }}/workspace-service"
+lagrange_gateway_workspace_runtime: "/run/user/{{ lagrange_gateway_uid | default('none') }}/{{ lagrange_product }}-workspace"
+lagrange_gateway_workspace_socket: "{{ lagrange_gateway_workspace_runtime }}/workspace.sock"
+lagrange_gateway_workspace_release: "/opt/{{ lagrange_product }}/current"
+lagrange_gateway_workspace_modules:
+  - lagrange_storage/Elixir.Lagrange.Storage.Backend.Service
+  - lagrange_storage/Elixir.Lagrange.Storage.Backend.Local
+  - lagrange_storage/Elixir.Lagrange.Storage.Backend.Runner
+  - lagrange_storage/Elixir.Lagrange.Storage.Repository
+  - lagrange_resource/Elixir.Lagrange.Env

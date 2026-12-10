@@ -1,0 +1,130 @@
+- name: The workspace service's beams in the platform release
+  ansible.builtin.command:
+    argv: "{{ ['sh', '-c', lagrange_gateway_workspace_ls, lagrange_gateway_workspace_release] + lagrange_gateway_workspace_modules }}"
+  vars:
+    lagrange_gateway_workspace_ls: for m; do ls -d "$0"/lib/"${m%%/*}"-*/ebin/"${m#*/}.beam"; done
+  delegate_to: "{{ lagrange_gateway_platform_host }}"
+  become: true
+  run_once: true
+  register: lagrange_gateway_workspace_beams
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the platform release holds each of the workspace service's beams once
+  ansible.builtin.assert:
+    that:
+      - lagrange_gateway_workspace_beams.rc == 0
+      - lagrange_gateway_workspace_beams.stdout_lines | length == lagrange_gateway_workspace_modules | length
+    fail_msg: >-
+      {{ lagrange_gateway_platform_host }}:{{ lagrange_gateway_workspace_release }} holds
+      {{ lagrange_gateway_workspace_beams.stdout_lines }} {{ lagrange_gateway_workspace_beams.stderr }}
+      for {{ lagrange_gateway_workspace_modules }}; deploy the platform before this part
+    quiet: true
+
+- name: An empty directory on the controller for them
+  ansible.builtin.file:
+    path: "/tmp/{{ lagrange_product }}-workspace-service"
+    state: absent
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+
+- name: The beams, fetched to the controller
+  ansible.builtin.fetch:
+    src: "{{ item }}"
+    dest: "/tmp/{{ lagrange_product }}-workspace-service/ebin/"
+    flat: true
+  loop: "{{ lagrange_gateway_workspace_beams.stdout_lines }}"
+  delegate_to: "{{ lagrange_gateway_platform_host }}"
+  become: true
+  run_once: true
+
+- name: The workspace service's directory
+  ansible.builtin.file:
+    path: "{{ lagrange_gateway_workspace_dir }}/ebin"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: The beams the service runs
+  ansible.builtin.copy:
+    src: "/tmp/{{ lagrange_product }}-workspace-service/ebin/"
+    dest: "{{ lagrange_gateway_workspace_dir }}/ebin/"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_workspace_code
+
+- name: The script that starts the service
+  ansible.builtin.copy:
+    src: workspace-service.exs
+    dest: "{{ lagrange_gateway_workspace_dir }}/workspace-service.exs"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_workspace_script
+
+- name: The workspace service unit
+  ansible.builtin.template:
+    src: workspace.service.j2
+    dest: "/etc/systemd/system/{{ lagrange_product }}-workspace.service"
+    owner: root
+    group: root
+    mode: "0644"
+  register: lagrange_gateway_workspace_unit
+
+- name: Refuse a workspace service unit systemd cannot load
+  ansible.builtin.command: systemd-analyze verify /etc/systemd/system/{{ lagrange_product }}-workspace.service
+  changed_when: false
+  check_mode: false
+
+- name: The workspace service runs the current beams
+  ansible.builtin.systemd_service:
+    name: "{{ lagrange_product }}-workspace.service"
+    enabled: true
+    daemon_reload: "{{ lagrange_gateway_workspace_unit.changed }}"
+    state: >-
+      {{ 'restarted' if (lagrange_gateway_workspace_code.changed or lagrange_gateway_workspace_script.changed
+         or lagrange_gateway_workspace_unit.changed or lagrange_gateway_current.changed | default(false)) else 'started' }}
+
+- name: Read-back, the workspace service listens on its socket
+  ansible.builtin.wait_for:
+    path: "{{ lagrange_gateway_workspace_socket }}"
+    timeout: 30
+    msg: "no {{ lagrange_gateway_workspace_socket }} 30 s after the start (journalctl -u {{ lagrange_product }}-workspace.service)"
+  when: not ansible_check_mode
+
+- name: One request through the forced command, as the platform's workspace link sends it
+  ansible.builtin.command:
+    argv: >-
+      {{ ['runuser', '-u', lagrange_gateway_account, '--', 'env', 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_gateway_uid,
+          'RELEASE_TMP=' ~ lagrange_gateway_workspace_runtime, 'HOME=' ~ lagrange_gateway_home]
+         + lagrange_gateway_userns
+         + [lagrange_gateway_root ~ '/current/bin/ex_sandbox_gateway', 'eval', lagrange_gateway_workspace_ask,
+            lagrange_gateway_command, lagrange_gateway_workspace]
+         + [lagrange_gateway_slice_dir, lagrange_gateway_systemd_run, lagrange_gateway_socket] }}
+    chdir: /
+  vars:
+    lagrange_gateway_workspace_ask: >-
+      [command, root | args] = System.argv();
+      port = Port.open({:spawn_executable, command}, [:binary, :exit_status, {:packet, 4}, args: args,
+        env: [{~c"SSH_ORIGINAL_COMMAND", ~c"connect workspace"}]]);
+      Port.command(port, :erlang.term_to_binary({1, {:lstat, root, ""}}));
+      receive do {^port, {:data, frame}} -> IO.inspect(:erlang.binary_to_term(frame))
+      after 15_000 -> IO.puts("no answer") end
+  register: lagrange_gateway_workspace_answer
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read-back, the workspace service answers through connect workspace
+  ansible.builtin.assert:
+    that: "'{1, {:error, {:path_escapes_workspace, ' in lagrange_gateway_workspace_answer.stdout"
+    fail_msg: >-
+      connect workspace answered {{ lagrange_gateway_workspace_answer.stdout }}{{ lagrange_gateway_workspace_answer.stderr }};
+      the platform would find no workspace service on this gateway and reach its workspaces on its own disk
+    quiet: true
+  when: not ansible_check_mode

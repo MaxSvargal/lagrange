@@ -1,0 +1,24 @@
+# sandbox/FR-1559. Managed by ops/ansible (role gateway).
+[Unit]
+Description=The workspace service of the workspaces this gateway is home to
+Wants=user@{{ lagrange_gateway_uid }}.service
+After=user@{{ lagrange_gateway_uid }}.service
+ConditionPathExists={{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway
+ConditionPathExists={{ lagrange_gateway_workspace_dir }}/workspace-service.exs
+RequiresMountsFor={{ lagrange_gateway_workspace }}
+
+[Service]
+User={{ lagrange_gateway_account }}
+Group={{ lagrange_gateway_account }}
+Slice={{ lagrange_product }}-gateway.slice
+Environment=LANG=C.UTF-8
+Environment=XDG_RUNTIME_DIR=/run/user/{{ lagrange_gateway_uid }}
+Environment=RELEASE_TMP={{ lagrange_gateway_workspace_runtime }}
+ExecStart=/usr/bin/unshare --user --map-auto --map-root-user -- {{ lagrange_gateway_root }}/current/bin/ex_sandbox_gateway eval 'Code.eval_file("{{ lagrange_gateway_workspace_dir }}/workspace-service.exs")' {{ lagrange_gateway_workspace_socket }} {{ lagrange_gateway_workspace }}
+LimitNOFILE=65536
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

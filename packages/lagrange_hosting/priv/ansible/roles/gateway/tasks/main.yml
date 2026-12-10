@@ -148,3 +148,8 @@
 - name: The gateway release and its unit, reached through the launcher's connect
   ansible.builtin.import_tasks: release.yml
   tags: [gateway_release]
+
+- name: The workspace service of the workspaces this gateway is home to, reached through connect workspace
+  ansible.builtin.import_tasks: workspace.yml
+  when: lagrange_gateway_platform_host | length > 0
+  tags: [gateway_workspace_service]
