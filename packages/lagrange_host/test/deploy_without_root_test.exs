@@ -200,6 +200,19 @@ defmodule LagrangeHost.DeployWithoutRootTest do
     assert [^sha, "op", _start, _end, "ok"] = String.split(line, " ")
   end
 
+  test "a push while another deploy holds the lock leaves the build checkout untouched", ctx do
+    stub(Path.join(ctx.dir, "stubs"), "flock", "#!/bin/sh\nexit 1\n")
+    File.mkdir_p!(Path.join(ctx.dir, "state"))
+    File.write!(Path.join(ctx.dir, "state/deploy.lock"), "#{String.duplicate("b", 40)} earlier\n")
+
+    {out, status} = push(ctx)
+
+    assert status != 0, out
+    assert out =~ "another deploy is running: #{String.duplicate("b", 40)} since earlier"
+    refute File.exists?(Path.join(ctx.dir, "build/.git")), out
+    assert calls(ctx) == [], out
+  end
+
   @tag scenario: "deployment/FR-1499/S2"
   test "a deployer rolls back under the lock with no root call", ctx do
     config = LagrangeHost.load(ctx.product)
