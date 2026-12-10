@@ -44,12 +44,12 @@ defmodule LagrangeHost.LoopHostHealthTest do
     "ssh" => "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\necho \"3.5 64\"\n"
   }
 
-  defp collect(dir, accounts) do
+  defp collect(dir, accounts, overrides \\ %{}) do
     stub = Path.join(dir, "systemctl")
     File.write!(stub, @systemctl)
     File.chmod!(stub, 0o755)
 
-    for {name, body} <- @stubs do
+    for {name, body} <- Map.merge(@stubs, overrides) do
       File.write!(Path.join(dir, name), body)
       File.chmod!(Path.join(dir, name), 0o755)
     end
@@ -87,13 +87,68 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {status, out}
   end
 
+  @refusing_ssh "#!/bin/sh\necho 'gate@130.0.0.1: Permission denied (publickey).' >&2\nexit 255\n"
+
+  defp checkhost_line(out),
+    do: out |> Path.join("checkhost-gate@ci.txt") |> File.read!() |> String.split(" ")
+
+  @tag scenario: "coding-loop/FR-2169/S1"
+  test "the collector counts a check host's consecutive publickey refusals and carries the first failure's time",
+       %{tmp_dir: dir} do
+    refusing = %{"ssh" => @refusing_ssh}
+
+    {0, out} = collect(dir, [], refusing)
+    [t1, "255", "publickey", first, "1", "3\n"] = checkhost_line(out)
+    assert first == t1
+
+    {0, ^out} = collect(dir, [], refusing)
+    [_, "255", "publickey", ^first, "2", "3\n"] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [], refusing)
+    [_, "255", "publickey", ^first, "3", "3\n"] = checkhost_line(out)
+
+    refute File.exists?(Path.join(out, "unread-gate@ci.txt")),
+           "a refusing check host is not a units fault"
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S1"
+  test "the collector tells host-key, timeout, unreachable and other failures apart", %{
+    tmp_dir: dir
+  } do
+    for {body, class} <- [
+          {"echo 'REMOTE HOST IDENTIFICATION HAS CHANGED!' >&2; exit 255", "host-key"},
+          {"echo 'ssh: connect to host x port 22: Connection timed out' >&2; exit 255",
+           "timeout"},
+          {"echo 'ssh: connect to host x port 22: Connection refused' >&2; exit 255",
+           "unreachable"},
+          {"echo 'boom' >&2; exit 1", "other"}
+        ] do
+      File.rm_rf!(Path.join(dir, "units"))
+      {0, out} = collect(dir, [], %{"ssh" => "#!/bin/sh\n" <> body <> "\n"})
+      assert [_, _, ^class, _, "1", _] = checkhost_line(out)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S2"
+  test "a successful probe resets the count and names the class ok", %{tmp_dir: dir} do
+    {0, out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    {0, ^out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    assert [_, _, "publickey", _, "2", _] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [])
+    assert [_, "0", "ok", "-", "0", "3\n"] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    assert [_, _, "publickey", _, "1", _] = checkhost_line(out)
+  end
+
   @tag scenario: "deployment/FR-1616/S1"
   @tag :linux_host
   test "the collector writes each scope's failed units and timers, in UTC", %{tmp_dir: dir} do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
+             ~w(agents-host.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"

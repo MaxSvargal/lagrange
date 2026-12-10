@@ -24,6 +24,9 @@
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
+#   DIR/checkhost-HOST.txt (coding-loop/FR-2169) holds the last probe of each check host of /etc/lagrange/mix.env and the
+#   streak of its failures; a check host that cannot be read is never an unread-HOST file.
+#
 #   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
 #   (coding-loop/FR-2242).
 #
@@ -198,6 +201,45 @@ scope() {
   return 0
 }
 
+# One probe of the check host HOST (coding-loop/FR-2169): `ssh true` with the check-host key, written whole as
+# DIR/checkhost-HOST.txt, "TIME EXIT CLASS FIRST COUNT LIMIT": the probe's UTC time, ssh's exit, CLASS (ok, publickey,
+# host-key, timeout, unreachable or other), FIRST the time of the streak's first failure (`-` for ok), COUNT the
+# consecutive failures (0 for ok) and LIMIT the count at which the health pass raises the alert. The streak is carried
+# from the previous file.
+checkhost() {
+  local host="$1" file now err rc class first=- count=0 pclass pfirst pcount
+  file="$dir/checkhost-$host.txt"
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  err="$(timeout 30 "${LAGRANGE_MIX_SSH:-ssh}" -n ${LAGRANGE_MIX_KEY:+-i "$LAGRANGE_MIX_KEY"} -o BatchMode=yes \
+    -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$host" true 2>&1 > /dev/null)"
+  rc=$?
+  if [ "$rc" = 0 ]; then
+    class=ok
+  elif [ "$rc" = 124 ]; then
+    class=timeout
+  else
+    case "$err" in
+      *"Permission denied"*) class=publickey ;;
+      *"HOST IDENTIFICATION HAS CHANGED"*) class="host-key" ;;
+      *"Host key verification failed"*) class="host-key" ;;
+      *"timed out"*) class=timeout ;;
+      *) if [ "$rc" = 255 ]; then class=unreachable; else class=other; fi ;;
+    esac
+  fi
+  if [ "$class" != ok ]; then
+    pclass="" pfirst="" pcount=""
+    read -r _ _ pclass pfirst pcount _ < "$file" 2> /dev/null || true
+    case "$pcount" in '' | *[!0-9]*) pcount=0 ;; esac
+    if [ "$pclass" != ok ] && [ "$pcount" -gt 0 ] && [ -n "$pfirst" ]; then
+      first="$pfirst" count=$((pcount + 1))
+    else
+      first="$now" count=1
+    fi
+  fi
+  printf '%s %s %s %s %s %s\n' "$now" "$rc" "$class" "$first" "$count" "${LAGRANGE_HEALTH_CHECKHOST_REFUSALS:-3}" > "$file.$$" &&
+    mv -f "$file.$$" "$file"
+}
+
 # UNIT=PATH pairs in LAGRANGE_UNIT_LOGS (deployment/FR-1931): the last line of the log file of each failed system unit,
 # written as DIR/lasterr-system.txt for the health pass to put in the unit's finding.
 lasterr() {
@@ -228,15 +270,24 @@ fi
 mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
 # shellcheck disable=SC1090
 [ ! -r "$mix_conf" ] || . "$mix_conf"
-# The primary check host, the first of the list (coding-loop/FR-1919).
+# The primary check host, the first of the list (coding-loop/FR-1919); every host of the list is probed (coding-loop/FR-2169).
+check_hosts="${LAGRANGE_MIX_HOST:-}"
 read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
 if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
   write host seats seats || true
   write host killed killed || rm -f "$dir/killed-host.txt"
-  write "$LAGRANGE_MIX_HOST" checkload checkload && rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
+  # A check host that cannot be read is the probe's finding, never a units fault (coding-loop/FR-2169).
+  write "$LAGRANGE_MIX_HOST" checkload checkload
+  rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
 else
   rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
 fi
+for f in "$dir"/checkhost-*.txt; do
+  [ -e "$f" ] || continue
+  h="${f##*/checkhost-}"
+  case " $check_hosts " in *" ${h%.txt} "*) ;; *) rm -f "$f" ;; esac
+done
+for h in $check_hosts; do checkhost "$h"; done
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
 date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0
