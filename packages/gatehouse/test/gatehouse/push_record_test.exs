@@ -135,9 +135,9 @@ defmodule Gatehouse.PushRecordTest do
     trunk = "refs/heads/x #{head} refs/heads/main #{String.duplicate("0", 40)}\n"
 
     assert hook(repo, trunk, 0) ==
-             {0, ["gatehouse.passed prepush #{head}", "gatehouse.openspec.tree_check #{head}"]}
+             {0, ["gatehouse.passed precommit #{head}", "gatehouse.openspec.tree_check #{head}"]}
 
-    assert {1, ["gatehouse.passed prepush " <> _]} = hook(repo, trunk, 1)
+    assert {1, ["gatehouse.passed precommit " <> _]} = hook(repo, trunk, 1)
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 0) ==
              {0, ["gatehouse.passed openspec.check #{head}"]}
@@ -147,7 +147,7 @@ defmodule Gatehouse.PushRecordTest do
   end
 
   @tag subject: "testing/FR-940/S1"
-  test "a push of only .openspec.yaml edits on top of the remote main needs no prepush pass",
+  test "a push of only .openspec.yaml edits on top of the remote main needs no precommit pass",
        %{tmp_dir: repo, head: head} do
     git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
     yaml = Path.join(repo, "openspec/changes/c-one/.openspec.yaml")
@@ -160,14 +160,48 @@ defmodule Gatehouse.PushRecordTest do
     assert hook(repo, "refs/heads/x #{steer} refs/heads/main #{head}\n", 0) ==
              {0, ["gatehouse.openspec.tree_check #{steer}"]}
 
-    assert {1, ["gatehouse.passed prepush " <> _]} =
+    assert {1, ["gatehouse.passed precommit " <> _]} =
              hook(repo, "refs/heads/x #{steer} refs/heads/main #{String.duplicate("0", 40)}\n", 1)
 
     File.write!(Path.join(repo, "a.txt"), "c\n")
     for args <- [~w(add -A), ~w(commit -q -m code)], do: {_, 0} = git.(args)
     {code, 0} = git.(~w(rev-parse HEAD))
 
-    assert {1, ["gatehouse.passed prepush " <> _]} =
+    assert {1, ["gatehouse.passed precommit " <> _]} =
              hook(repo, "refs/heads/x #{String.trim(code)} refs/heads/main #{head}\n", 1)
+  end
+
+  @tag scenario: "testing/FR-1190/S5"
+  test "a range that deletes or renames a package reads the prepush pass, any other the precommit",
+       %{tmp_dir: repo} do
+    git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
+    rev = fn -> git.(~w(rev-parse HEAD)) |> elem(0) |> String.trim() end
+
+    commit = fn message ->
+      for args <- [~w(add -A), ["commit", "-q", "-m", message]], do: {_, 0} = git.(args)
+    end
+
+    push = fn from, to -> hook(repo, "refs/heads/x #{to} refs/heads/main #{from}\n", 0) end
+
+    File.mkdir_p!(Path.join(repo, "packages/old/lib"))
+    File.write!(Path.join(repo, "packages/old/mix.exs"), "old\n")
+    File.write!(Path.join(repo, "packages/old/lib/old.ex"), "old\n")
+    commit.("package")
+    base = rev.()
+
+    File.write!(Path.join(repo, "packages/old/lib/old.ex"), "changed\n")
+    commit.("edit")
+    edit = rev.()
+    assert {0, ["gatehouse.passed precommit " <> _, _]} = push.(base, edit)
+
+    {_, 0} = git.(~w(mv packages/old packages/new))
+    commit.("rename")
+    renamed = rev.()
+    assert {0, ["gatehouse.passed prepush " <> _, _]} = push.(edit, renamed)
+
+    {_, 0} = git.(~w(rm -r -q packages/new))
+    commit.("remove")
+    assert {0, ["gatehouse.passed prepush " <> _, _]} = push.(renamed, rev.())
+    assert {0, ["gatehouse.passed precommit " <> _, _]} = push.(String.duplicate("0", 40), rev.())
   end
 end

@@ -22,7 +22,7 @@ registry for the tiers, `mix.exs`'s aliases for the gates. Where these pages dis
 | about to commit | nothing: the commit runs `precommit` on the staged tree; `mix precommit` is an optional dry run | 2.07s on a clean tree, MEASURED 2026-09-26 |
 | checking what a diff can break | `mix test.affected --since main` | the tests whose closure holds a changed file; `--dry-run --explain` says why |
 | rerunning a diff selection on the same tree | `mix gatehouse.affected --since-base --unpassed` | only the selected files with no recorded pass or whole-file skip; `--explain` names each dropped one |
-| about to push to `main` (the train, the loop or the orchestrator; never a lane or an agent, `gates.md`) | `mix prepush` | steps in [`gates.md`](gates.md). The whole tree took 1678s, MEASURED 2026-09-26 |
+| about to push to `main` (the train, the loop or the orchestrator; never a lane or an agent, `gates.md`) | `mix precommit` on the landed tree; the hook reads its green verdict (`testing/FR-1190`) | `mix prepush` never gates the push: it proves `main` after the move (`deployment/FR-295`). The whole tree took 1678s, MEASURED 2026-09-26 |
 | after changing `ops/engine_ports.exs` or `Gatehouse.Tests.Closure` (the orchestrator; a lane names it in its hand-back) | `mix test.lanes --full` | every suite; records passes and fails on a closure miss |
 | touching the sandbox or generation | `mix test --only machine_global:true` | ~250s, needs Docker |
 

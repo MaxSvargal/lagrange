@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# A push to `main` needs a recorded `mix prepush` pass on its head, unless it changes only `.openspec.yaml` files on top of the remote's main, and a clean id and status check of its own tree; any other push `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
+# A push to `main` needs the recorded `mix precommit` pass on its head (the whole `mix prepush` proves main after it lands, testing/FR-1190), unless it changes only `.openspec.yaml` files on top of the remote's main, and a clean id and status check of its own tree; any other push `mix openspec.check` on each pushed tree with no green verdict. Bypass: --no-verify.
 set -e
 
 cd "$(git rev-parse --show-toplevel)"
@@ -38,16 +38,29 @@ metadata_only() {
   ! printf '%s\n' "$files" | grep -qv '^openspec/changes/[^/]*/\.openspec\.yaml$'
 }
 
+# testing/FR-1043: a range that deletes or renames a package directory; only
+# the prepush's canary step proves no product still names it.
+removes_package() {
+  case "$1" in *[!0]*) ;; *) return 1 ;; esac
+  git diff --name-only --diff-filter=DR -M "$1" "$2" -- packages 2>/dev/null |
+    grep -qE '^packages/[^/]+/mix\.exs$'
+}
+
 if [ -n "$trunk_heads" ]; then
-  # `mix prepush` recorded each clean pass; the hook reads the record and runs no suite.
+  # testing/FR-1190: the landing's green precommit on the head is the gate; the hook reads its
+  # record and runs no suite. The whole proof of main runs after the push and refuses none,
+  # but a range that removes a package, which only its canary step checks.
   for pair in $trunk_heads; do
     head=${pair%%:*}
     was=${pair#*:}
     if metadata_only "$was" "$head"; then
-      echo "pre-push: $head changes only .openspec.yaml files on top of the remote's main; no prepush pass needed"
-    else
-      echo "pre-push: mix gatehouse.passed prepush $head (pushing to trunk)"
+      echo "pre-push: $head changes only .openspec.yaml files on top of the remote's main; no precommit pass needed"
+    elif removes_package "$was" "$head"; then
+      echo "pre-push: $head removes a package; mix gatehouse.passed prepush $head (testing/FR-1043)"
       mix gatehouse.passed prepush "$head"
+    else
+      echo "pre-push: mix gatehouse.passed precommit $head (pushing to trunk)"
+      mix gatehouse.passed precommit "$head"
     fi
     # testing/FR-1403: the pushed commit's own ids and statuses, whatever pass is recorded or imported.
     echo "pre-push: mix gatehouse.openspec.tree_check $head"

@@ -3,8 +3,8 @@ defmodule Mix.Tasks.Gatehouse.Githooks do
   @shortdoc "Points git's hooks at the ones gatehouse ships"
   @moduledoc """
   Sets `core.hooksPath` to `Gatehouse.Githooks.dir/0`, whose `pre-push` runs
-  `mix gatehouse.passed prepush <sha>` for each head pushed to `main`, which
-  needs the pass `mix prepush` recorded on it (`testing/FR-940`), and
+  `mix gatehouse.passed precommit <sha>` for each head pushed to `main`, which
+  needs the green `mix precommit` recorded on it (`testing/FR-1190`), and
   `mix openspec.check` otherwise. A
   repository that keeps hooks of its own (a `core.hooksPath` outside any
   gatehouse) is left as it is, and so is a directory that is no git checkout.

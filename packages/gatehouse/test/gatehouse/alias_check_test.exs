@@ -101,6 +101,21 @@ defmodule Gatehouse.AliasCheckTest do
     assert refused =~ "gatehouse.passed.record prepush"
   end
 
+  @tag scenario: "testing/FR-1286/S5"
+  test "a precommit alias, the gate the trunk pre-push reads, without the record step fails", %{
+    tmp_dir: dir
+  } do
+    app = product!(dir, ~s([precommit: ["compile", "test"]]))
+
+    assert check(app, dir) == {:shutdown, 1}
+    assert_received {:mix_shell, :error, [text]}
+    assert text =~ "`precommit` alias"
+    assert text =~ ~s("gatehouse.passed.record precommit")
+
+    app = product!(dir, ~s([precommit: ["compile", "gatehouse.passed.record precommit"]]))
+    refute check(app, dir)
+  end
+
   test "a single task, a plain function and no alias" do
     assert AliasCheck.status([aliases: [prepush: "test"]], "prepush") ==
              {:missing, ~s(is the single task "test")}
