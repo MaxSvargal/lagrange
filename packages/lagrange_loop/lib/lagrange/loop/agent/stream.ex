@@ -216,14 +216,17 @@ defmodule Lagrange.Loop.Agent.Stream do
         end
       end)
 
-    short = max(output - (calls |> Enum.map(& &1.output) |> Enum.sum()), 0)
-
     {usd, unpriced} =
-      case short > 0 and Lagrange.Loop.Prices.price(prices, entry, 0) do
-        false -> {usd, unpriced}
-        nil -> {usd, unpriced + short}
-        p -> {usd + short * p.output / 1_000_000, unpriced}
-      end
+      Enum.reduce(shortfalls(events, all_calls, calls, output, entry), {usd, unpriced}, fn
+        {_model, 0}, acc ->
+          acc
+
+        {model, short}, {usd, unpriced} ->
+          case Lagrange.Loop.Prices.price(prices, model, 0) do
+            nil -> {usd, unpriced + short}
+            p -> {usd + short * p.output / 1_000_000, unpriced}
+          end
+      end)
 
     usd = Float.round(usd, 10)
     cli = for %{"type" => "result", "total_cost_usd" => n} <- events, is_number(n), do: n
@@ -238,6 +241,36 @@ defmodule Lagrange.Loop.Agent.Stream do
       end
 
     %{cost: usd, cost_unpriced_tokens: unpriced, cost_gap: gap}
+  end
+
+  # Output the stream under-reports, per model. The result's `modelUsage` names
+  # each model's billed output (the scout's too, recorded stream
+  # `scout_call.jsonl`); each model's excess over its calls' sum is priced at its
+  # own output price. Without `modelUsage`, the result's usage output beyond the
+  # coder's calls goes to the entry model.
+  defp shortfalls(events, all_calls, calls, output, entry) do
+    billed =
+      Enum.reduce(events, %{}, fn
+        %{"type" => "result", "modelUsage" => mu}, acc when is_map(mu) ->
+          Enum.reduce(mu, acc, fn {model, u}, acc ->
+            n = if is_map(u) and is_integer(u["outputTokens"]), do: u["outputTokens"], else: 0
+            Map.update(acc, model, n, &(&1 + n))
+          end)
+
+        _, acc ->
+          acc
+      end)
+
+    if billed == %{} do
+      [{entry, max(output - (calls |> Enum.map(& &1.output) |> Enum.sum()), 0)}]
+    else
+      streamed =
+        Enum.reduce(all_calls, %{}, fn c, acc ->
+          Map.update(acc, c.model || entry, c.output, &(&1 + c.output))
+        end)
+
+      for {model, n} <- billed, do: {model, max(n - Map.get(streamed, model, 0), 0)}
+    end
   end
 
   # Cache writes the usage does not split by TTL are priced as one-hour writes.

@@ -96,4 +96,16 @@ defmodule Lagrange.Loop.TurnTokensTest do
     assert f.cost_unpriced_tokens == 0
     assert f.cost > 0
   end
+
+  # `result.modelUsage` bills the scout 1506 output tokens against 28 streamed;
+  # the shortfall is priced at the scout's own model, so the computed cost
+  # lands within 5% of the CLI's total_cost_usd (0.0606) and no gap is recorded.
+  test "the scout's output shortfall from modelUsage closes the cost gap" do
+    events = scout_events()
+    f = Stream.figures(events)
+    cli = for %{"type" => "result", "total_cost_usd" => n} <- events, do: n
+
+    assert f.cost_gap == nil
+    assert_in_delta f.cost, Enum.sum(cli), 0.05 * Enum.sum(cli)
+  end
 end
