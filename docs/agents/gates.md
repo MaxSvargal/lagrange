@@ -133,8 +133,8 @@ from them; `mix gates.check` fails on a step with no fix.
   returns at once on a tree that already passed (`testing/FR-1113`).
   `pre-push` reads no `prepush` pass.
 - **A product's `prepush` alias ends with `gatehouse.passed.record
-  prepush`** (`testing/FR-1286`), or a green run leaves no pass and the
-  trunk `pre-push` hook refuses the push. The product preset's
+  prepush`** (`testing/FR-1286`), or a green run leaves no pass for the
+  loops and the lander to read; no push waits on it. The product preset's
   `alias_check` step in `precommit` (`mix gatehouse.alias.check`) fails on
   such an alias before any push, and the hook's refusal names the missing
   step. RESHER's `prepush` alias lacked it on 2026-11-14: 1 blocked landing.

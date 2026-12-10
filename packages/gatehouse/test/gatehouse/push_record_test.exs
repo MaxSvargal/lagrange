@@ -128,46 +128,19 @@ defmodule Gatehouse.PushRecordTest do
   end
 
   @tag subject: ["testing/FR-940/S1", "testing/FR-940/S2"]
-  test "the hook asks the record about each pushed trunk head, and runs no suite", %{
+  test "a trunk push checks the ids and statuses of its own tree and waits on no prepush pass", %{
     tmp_dir: repo,
     head: head
   } do
     trunk = "refs/heads/x #{head} refs/heads/main #{String.duplicate("0", 40)}\n"
 
-    assert hook(repo, trunk, 0) ==
-             {0, ["gatehouse.passed prepush #{head}", "gatehouse.openspec.tree_check #{head}"]}
-
-    assert {1, ["gatehouse.passed prepush " <> _]} = hook(repo, trunk, 1)
+    assert hook(repo, trunk, 0) == {0, ["gatehouse.openspec.tree_check #{head}"]}
+    assert {1, ["gatehouse.openspec.tree_check " <> _]} = hook(repo, trunk, 1)
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 0) ==
              {0, ["gatehouse.passed openspec.check #{head}"]}
 
     assert hook(repo, "refs/heads/x #{head} refs/heads/feature #{head}\n", 1) ==
              {1, ["gatehouse.passed openspec.check #{head}", "openspec.check", "openspec.check"]}
-  end
-
-  @tag subject: "testing/FR-940/S1"
-  test "a push of only .openspec.yaml edits on top of the remote main needs no prepush pass",
-       %{tmp_dir: repo, head: head} do
-    git = &System.cmd("git", ["-c", "user.email=t@t", "-c", "user.name=T" | &1], cd: repo)
-    yaml = Path.join(repo, "openspec/changes/c-one/.openspec.yaml")
-    File.mkdir_p!(Path.dirname(yaml))
-    File.write!(yaml, "status: approved\npriority: 1\n")
-    for args <- [~w(add -A), ~w(commit -q -m priority)], do: {_, 0} = git.(args)
-    {steer, 0} = git.(~w(rev-parse HEAD))
-    steer = String.trim(steer)
-
-    assert hook(repo, "refs/heads/x #{steer} refs/heads/main #{head}\n", 0) ==
-             {0, ["gatehouse.openspec.tree_check #{steer}"]}
-
-    assert {1, ["gatehouse.passed prepush " <> _]} =
-             hook(repo, "refs/heads/x #{steer} refs/heads/main #{String.duplicate("0", 40)}\n", 1)
-
-    File.write!(Path.join(repo, "a.txt"), "c\n")
-    for args <- [~w(add -A), ~w(commit -q -m code)], do: {_, 0} = git.(args)
-    {code, 0} = git.(~w(rev-parse HEAD))
-
-    assert {1, ["gatehouse.passed prepush " <> _]} =
-             hook(repo, "refs/heads/x #{String.trim(code)} refs/heads/main #{head}\n", 1)
   end
 end

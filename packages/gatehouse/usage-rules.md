@@ -15,12 +15,12 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
-- The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
-  `mix prepush` records when it passes on a clean tree, which `mix
-  gatehouse.passed prepush <sha>` reads. The train, the loop or a person runs `mix prepush`, then pushes;
-  under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
+- The shipped `pre-push` hook runs no suite and waits on no `prepush` pass: a
+  push to `main` runs `mix gatehouse.openspec.tree_check <sha>` alone, and
+  `mix prepush` is an asynchronous check run after the push, a red one fixed
+  forward. `mix gatehouse.passed prepush <sha>` reads a recorded pass; under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
-  records nothing, so the push hook refuses and the whole suite reruns. Such
+  records nothing, so `gatehouse.passed prepush` finds no pass. Such
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
   and exits 1 on a dirty tree (`testing/FR-1191`). `Gatehouse.GateAlias.wrap/2`
   appends it: the `mix.exs` loads `deps/gatehouse/priv/mix/gate_alias.exs`
