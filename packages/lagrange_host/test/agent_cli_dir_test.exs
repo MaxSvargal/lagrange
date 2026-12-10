@@ -10,7 +10,9 @@ defmodule LagrangeHost.AgentCliDirTest do
     dir =
       Enum.find_value(tasks, fn task ->
         file = task["ansible.builtin.file"]
-        if file && String.ends_with?(file["path"], "/bin") && file["state"] == "directory", do: file
+
+        if file && String.ends_with?(file["path"], "/bin") && file["state"] == "directory",
+          do: file
       end)
 
     assert dir["owner"] == "{{ lagrange_accounts.serve.name }}"
