@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The trunk `pre-push` reads `mix gatehouse.passed precommit <sha>`, not the `prepush` pass (`testing/FR-1190`, change `land-on-precommit-and-prove-main-after`): a green `precommit` verdict on the pushed tree passes, and a recorded `prepush` pass still does (`testing/FR-9158`). `mix gatehouse.passed.record precommit` records a verdict on the working tree, dirty or not (`testing/FR-1191`), and `mix gatehouse.alias.check` reads `precommit` beside `prepush` (`testing/FR-1286`).
+
 - Every tree copy keeps mtimes (`cp -p`): the commit gate's shadow tree, the hand-back, `Gatehouse.Tests.Repeat` and `mix gatehouse.worktree.add`. GNU `cp -c` copies a SELinux context, not timestamps, so on Linux each copy left every dependency's `mix.exs` newer than its build manifest and Mix recompiled the dependencies before any step ran (`coding-loop/FR-2026`).
 - `deps_own`, `readonly`, `alias_check`, `shebang_mode` and `deps.unlock` declare `load: :steady` (`testing/FR-1378`): their result does not depend on the machine's load, so a red fails at once instead of waiting up to `GATEHOUSE_OVERLOAD_WAIT_MS` for a seat under its ceiling. On a host whose load stays over the ceiling that wait was ten minutes per red precommit and never ended in a rerun.
 - `Gatehouse.ProjectKey` takes `dep_filter:`, a predicate keeping only the dependency files a step's key reads (`testing/FR-1125`). Lagrange's `gettext` step keys each package on its own files and on the files of its dependencies that name gettext, so a change elsewhere in the kernel no longer re-extracts every catalogue.
@@ -495,6 +497,8 @@
   without following links and with the scan exclusions, instead of raising.
 
 ### Breaking
+
+- A product whose `precommit` is a plain mix alias appends `"gatehouse.passed.record precommit"` to it, or its pushes to `main` need a recorded `prepush` pass as before (`testing/FR-1190`, `testing/FR-1286`).
 
 - `gatehouse/*`: a module whose text moduledoc carries no `tier:` tag is
   internal now (`platform/FR-088`, change `state-the-public-surface`), so its

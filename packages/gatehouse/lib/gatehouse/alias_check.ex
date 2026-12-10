@@ -10,8 +10,9 @@ defmodule Gatehouse.AliasCheck do
   """
   @moduledoc tier: :public
 
-  # The gates the trunk pre-push hook reads a recorded pass of.
-  @gates ["prepush"]
+  # The gates the trunk pre-push hook reads a recorded pass of: `precommit`, or
+  # `prepush`, whose pass also lets a push to main through (`testing/FR-1190`).
+  @gates ["precommit", "prepush"]
 
   @typedoc "How a gate's alias records its pass."
   @type status :: :none | :gatehouse | :recorded | {:missing, String.t()}
