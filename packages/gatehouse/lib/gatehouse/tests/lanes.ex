@@ -889,7 +889,7 @@ defmodule Gatehouse.Tests.Lanes do
               statuses[name]
             )
 
-          env_retry(lane, table, paths, status, opts[:gate])
+          env_retry(lane, table, paths, status, {opts[:gate], rss_cap})
         end
 
         for name <- order,
@@ -995,7 +995,8 @@ defmodule Gatehouse.Tests.Lanes do
           unrecorded?(root, lane, log),
           do: "#{name}: #{Settings.in_app(elem(lane, 1), "test/test_helper.exs")}"
 
-    left = left_behind(root, lanes, untracked) ++ leftovers([]) ++ over_cap(root, rss_cap)
+    left =
+      left_behind(root, lanes, untracked) ++ leftovers([]) ++ over_cap(root, rss_cap, statuses)
 
     Enum.each(misses, &Mix.shell().error("  " <> &1))
 
@@ -1690,12 +1691,15 @@ defmodule Gatehouse.Tests.Lanes do
     end
   end
 
-  defp over_cap(root, cap) do
+  # testing/FR-904 names a lane killed over its cap; a lane whose testing/FR-1615
+  # rerun then passed is green (FR-1615/S1), so its first kill is not reported.
+  defp over_cap(root, cap, statuses) do
     peaks = collect_peaks([])
     top = peaks |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 0 end)
     if top > 0, do: Gatehouse.Memory.record_unit(root, "lane", top)
 
     for {name, peak, :killed} <- peaks,
+        statuses[name] != 0,
         do:
           "#{name}: killed at #{div(peak, 1024 * 1024)} MB RSS, over its cap of #{div(cap, 1024 * 1024)} MB"
   end
@@ -1797,7 +1801,9 @@ defmodule Gatehouse.Tests.Lanes do
   defp retry_failures(_lane, _table, _paths, _reruns, _known, status), do: status
 
   # testing/FR-1615: a lane red of a named environment class runs once more, whole.
-  defp env_retry({name, app_dir, lane_args, env}, table, {root, dir, tmp}, status, gate) do
+  # The rerun runs under the lane RSS cap (testing/FR-904), so a lane killed over
+  # it twice stays red.
+  defp env_retry({name, app_dir, lane_args, env}, table, {root, dir, tmp}, status, {gate, cap}) do
     again = Path.join(dir, "#{name}-env.log")
 
     command =
@@ -1809,10 +1815,14 @@ defmodule Gatehouse.Tests.Lanes do
     rerun = fn ->
       Mix.shell().info("  #{name}: rerunning once for an environment class, #{again}")
 
-      {_out, again_status} =
-        System.cmd("/bin/sh", ["-c", ~S(exec "$@" >"$0" 2>&1), again | command],
-          cd: Path.expand(app_dir, root),
-          env: [{"TMPDIR", tmp <> "/"} | FailFast.lane_env(env)] ++ ports(table, env)
+      {again_status, _peak, _watched} =
+        Watch.cmd(
+          ["/bin/sh", "-c", ~S(exec "$@" >"$0" 2>&1), again | command],
+          [
+            cd: Path.expand(app_dir, root),
+            env: [{"TMPDIR", tmp <> "/"} | FailFast.lane_env(env)] ++ ports(table, env)
+          ],
+          cap
         )
 
       {again_status, lane_log(again)}

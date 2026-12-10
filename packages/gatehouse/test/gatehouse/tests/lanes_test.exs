@@ -485,5 +485,26 @@ defmodule Gatehouse.Tests.LanesTest do
         Lanes.run(lanes, nil, root: root, compile: false, rss_cap: 100 * 1024 * 1024)
       end
     end
+
+    @tag scenario: "testing/FR-1615/S1"
+    test "a lane killed over its cap whose environment rerun passes leaves the run green", %{
+      root: root
+    } do
+      marker = Path.join(System.tmp_dir!(), "lane-cap-once-#{System.unique_integer([:positive])}")
+
+      lanes =
+        script(
+          root,
+          "once.sh",
+          "if [ -e \"#{marker}\" ]; then echo \"1 test, 0 failures\"; exit 0; fi\n" <>
+            "touch \"#{marker}\"\nexec perl -e '$x = \"a\" x 300_000_000; sleep 30'\n"
+        )
+
+      try do
+        assert :ok = Lanes.run(lanes, nil, root: root, compile: false, rss_cap: 100 * 1024 * 1024)
+      after
+        File.rm(marker)
+      end
+    end
   end
 end
