@@ -317,14 +317,14 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["withdraw", run] ->
         with_repo(fn -> withdraw(run, opts) end)
 
-      ["priority", change, value] ->
-        with_repo(fn -> priority(change, value, opts) end)
+      ["priority" | [_ | _] = args] ->
+        with_repo(fn -> priority(args, opts) end)
 
-      ["hold", change] ->
-        with_repo(fn -> file_hold(change, opts) end)
+      ["hold" | [_ | _] = changes] ->
+        with_repo(fn -> file_hold(changes, opts) end)
 
-      ["unhold", change] ->
-        with_repo(fn -> file_unhold(change, opts) end)
+      ["unhold" | [_ | _] = changes] ->
+        with_repo(fn -> file_unhold(changes, opts) end)
 
       ["follow", name] ->
         with_repo(fn -> follow(name, opts) end)
@@ -430,11 +430,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["steward"] ->
         with_repo(fn -> steward(opts) end)
 
-      ["claim", change] ->
-        claim(change, opts[:branch], opts[:auto] == true)
+      ["claim" | [_ | _] = changes] ->
+        claim(changes, opts[:branch], opts[:auto] == true)
 
-      ["release", change] ->
-        release(change, opts[:force] == true, opts[:branch])
+      ["release" | [_ | _] = changes] ->
+        release(changes, opts[:force] == true, opts[:branch])
 
       ["record_turn", transcript, name] ->
         record_turn(transcript, name)
@@ -706,7 +706,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp intervention(["answer", _, _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
 
-  defp intervention(["release", _], opts), do: if(opts[:force], do: "release --force")
+  defp intervention(["release" | _], opts), do: if(opts[:force], do: "release --force")
   defp intervention(["pause"], _opts), do: "pause"
   defp intervention(["resume"], _opts), do: "resume"
 
@@ -1122,47 +1122,90 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp priority(change, value, opts) do
+  # `coding-loop/FR-2254`: `priority CHANGE N` or `priority A=N B=M ...`,
+  # every value parsed before anything is written.
+  defp priority(args, opts) do
     root = cwd()
+    pairs = priority_pairs!(args)
 
-    with {:ok, value} <- Lagrange.Loop.Priority.parse(value),
-         {:ok, how, subject} <- Lagrange.Loop.Steer.priority(root, change, value, steer(opts)) do
-      case how do
-        :applied ->
-          sha = String.slice(Git.run!(root, ["rev-parse", Gatehouse.Base.ref(root)]), 0, 12)
+    case Lagrange.Loop.Steer.priorities(root, pairs, steer(opts)) do
+      {:ok, :applied, subject} ->
+        sha = String.slice(Git.run!(root, ["rev-parse", Gatehouse.Base.ref(root)]), 0, 12)
 
-          Mix.shell().info(
-            "#{change}: priority #{value} in #{sha}, priority at rev #{subject.rev}"
-          )
+        for {change, value} <- pairs,
+            do:
+              Mix.shell().info(
+                "#{change}: priority #{value} in #{sha}, priority at rev #{subject.rev}"
+              )
 
-        :already_applied ->
-          Mix.shell().info(
-            "#{change}: priority #{value} already applied, priority at rev #{subject.rev}"
-          )
-      end
-    else
-      :error -> Mix.raise("priority takes a non-negative integer or none")
-      {:error, reason} -> Mix.raise(reason)
+      {:ok, :already_applied, subject} ->
+        for {change, value} <- pairs,
+            do:
+              Mix.shell().info(
+                "#{change}: priority #{value} already applied, priority at rev #{subject.rev}"
+              )
+
+      {:error, reason} ->
+        Mix.raise(reason)
     end
   end
 
-  # coding-loop/FR-429
-  defp file_hold(change, opts) do
+  defp priority_pairs!([change, value] = args) do
+    if String.contains?(change <> value, "="),
+      do: named_pairs!(args),
+      else: named_pairs!(["#{change}=#{value}"])
+  end
+
+  defp priority_pairs!(args), do: named_pairs!(args)
+
+  defp named_pairs!(args) do
+    parsed =
+      for arg <- args do
+        with [change, text] when change != "" <- String.split(arg, "=", parts: 2),
+             {:ok, value} <- Lagrange.Loop.Priority.parse(text) do
+          {:ok, {change, value}}
+        else
+          _ -> {:error, arg}
+        end
+      end
+
+    case for {:error, arg} <- parsed, do: arg do
+      [] ->
+        for {:ok, pair} <- parsed, do: pair
+
+      bad ->
+        Mix.raise(
+          "priority takes CHANGE N|none or CHANGE=N|none... with N a non-negative integer; " <>
+            "not #{Enum.join(bad, ", ")}"
+        )
+    end
+  end
+
+  # coding-loop/FR-429, coding-loop/FR-2254
+  defp file_hold(changes, opts) do
     reason = opts[:reason] || Mix.raise("hold takes --reason TEXT")
     by = String.to_existing_atom(by(opts))
 
-    case Lagrange.Loop.FileHold.hold(cwd(), change, reason, by: by) do
-      {:ok, sha} -> Mix.shell().info("#{change}: held in #{String.slice(sha, 0, 12)}: #{reason}")
-      {:error, reason} -> Mix.raise(reason)
+    case Lagrange.Loop.FileHold.hold(cwd(), changes, reason, by: by) do
+      {:ok, sha} ->
+        for change <- changes,
+            do: Mix.shell().info("#{change}: held in #{String.slice(sha, 0, 12)}: #{reason}")
+
+      {:error, reason} ->
+        Mix.raise(reason)
     end
   end
 
-  defp file_unhold(change, opts) do
+  defp file_unhold(changes, opts) do
     by = String.to_existing_atom(by(opts))
 
-    case Lagrange.Loop.FileHold.unhold(cwd(), change, by: by) do
-      {:ok, sha} -> Mix.shell().info("#{change}: hold lifted in #{String.slice(sha, 0, 12)}")
-      {:error, reason} -> Mix.raise(reason)
+    case Lagrange.Loop.FileHold.unhold(cwd(), changes, by: by) do
+      {:ok, sha} ->
+        for change <- changes,
+            do: Mix.shell().info("#{change}: hold lifted in #{String.slice(sha, 0, 12)}")
+
+      {:error, reason} ->
+        Mix.raise(reason)
     end
   end
 
@@ -2111,41 +2154,87 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp claim(change, name, true) do
+  defp claim(changes, name, true) do
     root = cwd()
     branch = name!(root, name) || branch!(root)
+    distinct!("claim", changes)
 
-    case Lagrange.Loop.ClaimAuto.run(root, change, branch) do
-      :taken -> Mix.shell().info("#{change} is claimed by #{branch}")
-      :refreshed -> Mix.shell().info("#{change} claim refreshed for #{branch}")
-      :conflict -> Mix.shell().info("#{change} is held by another; not taken")
-      :error -> Mix.shell().info("no claim taken: remote did not answer")
+    for change <- changes do
+      case Lagrange.Loop.ClaimAuto.run(root, change, branch) do
+        :taken -> Mix.shell().info("#{change} is claimed by #{branch}")
+        :refreshed -> Mix.shell().info("#{change} claim refreshed for #{branch}")
+        :conflict -> Mix.shell().info("#{change} is held by another; not taken")
+        :error -> Mix.shell().info("no claim taken: remote did not answer")
+      end
     end
   end
 
-  defp claim(change, name, false) do
+  # `coding-loop/FR-2255`: one line per change; a refusal found before any
+  # ref is pushed refuses them all.
+  defp claim(changes, name, false) do
     root = cwd()
     branch = name!(root, name) || branch!(root)
+    distinct!("claim", changes)
 
-    case Lagrange.Loop.Claims.claim(root, change, branch, named: name != nil) do
-      :ok -> Mix.shell().info("#{change} is claimed by #{branch}")
-      {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}")
-      {:conflict, conflict} -> Mix.raise("#{change} is not claimed: " <> Claims.refusal(conflict))
-      :error -> Mix.raise("no claim taken: remote did not answer")
-    end
+    {status, results} = Lagrange.Loop.Claims.claim_all(root, changes, branch, named: name != nil)
+
+    lines =
+      for {change, result} <- results do
+        case result do
+          :ok -> {:ok, "#{change} is claimed by #{branch}"}
+          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}"}
+          {:conflict, c} -> {:error, "#{change} is not claimed: " <> Claims.refusal(c)}
+          :error -> {:error, "no claim taken: remote did not answer"}
+        end
+      end
+
+    settle!(status, changes, lines, "nothing claimed")
   end
 
   # A forced release drops whoever holds the claim, so it names no claimant
   # and needs no branch: it works from a detached checkout too.
-  defp release(change, force?, name) do
+  defp release(changes, force?, name) do
     root = cwd()
     branch = name!(root, name) || if(force?, do: "release --force", else: branch!(root))
+    distinct!("release", changes)
 
-    case Lagrange.Loop.Claims.release(root, change, branch, force?, named: name != nil) do
-      :ok -> Mix.shell().info("#{change} is not claimed")
-      {:dropped, holder} -> Mix.shell().info("dropped the claim on #{change} held by #{holder}")
-      {:taken, holder} -> Mix.raise("#{change} is claimed by #{holder}, not #{branch}")
-      :error -> Mix.raise("no claim dropped: remote did not answer")
+    {status, results} =
+      Lagrange.Loop.Claims.release_all(root, changes, branch, force?, named: name != nil)
+
+    lines =
+      for {change, result} <- results do
+        case result do
+          :ok -> {:ok, "#{change} is not claimed"}
+          {:dropped, holder} -> {:ok, "dropped the claim on #{change} held by #{holder}"}
+          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}, not #{branch}"}
+          :error -> {:error, "no claim dropped: remote did not answer"}
+        end
+      end
+
+    settle!(status, changes, lines, "nothing dropped")
+  end
+
+  defp distinct!(command, changes) do
+    case Enum.uniq(changes -- Enum.uniq(changes)) do
+      [] -> :ok
+      twice -> Mix.raise("#{command}: #{Enum.join(twice, ", ")} named twice; nothing done")
+    end
+  end
+
+  # Each change's line; any refusal raises naming every one, and a batch
+  # refused before it wrote says that nothing was done.
+  defp settle!(status, changes, lines, none) do
+    for {:ok, line} <- lines, do: Mix.shell().info(line)
+
+    case for {:error, line} <- lines, do: line do
+      [] ->
+        :ok
+
+      errors when status == :refused and length(changes) > 1 ->
+        Mix.raise(Enum.join(errors ++ [none], "\n"))
+
+      errors ->
+        Mix.raise(Enum.join(errors, "\n"))
     end
   end
 

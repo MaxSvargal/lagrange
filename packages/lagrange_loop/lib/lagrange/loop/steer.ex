@@ -86,7 +86,16 @@ defmodule Lagrange.Loop.Steer do
   that applies the record's changeset (default `Ash.update/1`).
   """
   @spec priority(Path.t(), String.t(), non_neg_integer() | :none, keyword()) :: outcome()
-  def priority(root, change, value, opts \\ []) do
+  def priority(root, change, value, opts \\ []),
+    do: priorities(root, [{change, value}], opts)
+
+  @doc """
+  Sets the priority of each `{change, value}` of `pairs` as `priority/4`
+  does, as one steer of the `priority` order and one commit
+  (`coding-loop/FR-2254`).
+  """
+  @spec priorities(Path.t(), [{String.t(), non_neg_integer() | :none}], keyword()) :: outcome()
+  def priorities(root, pairs, opts \\ []) do
     by = if orchestrator?(opts), do: :orchestrator, else: :person
     base = Gatehouse.Base.ref(root)
 
@@ -94,8 +103,8 @@ defmodule Lagrange.Loop.Steer do
          {:ok, tip} <- reconcile(root, base, opts) do
       prepare_opts = Keyword.take(opts, [:actor]) ++ [by: by, base: base, tip: tip]
 
-      steer(root, "priority", order_at(root, tip, %{change => value}), opts, %{
-        prepare: fn -> Priority.prepare(root, change, value, prepare_opts) end,
+      steer(root, "priority", order_at(root, tip, Map.new(pairs)), opts, %{
+        prepare: fn -> Priority.prepare_all(root, pairs, prepare_opts) end,
         finish: &publish(root, base, &1, opts)
       })
     end

@@ -168,20 +168,67 @@ defmodule Lagrange.Loop.Claims do
   @spec claim(Path.t(), String.t(), String.t(), keyword()) ::
           :ok | {:taken, String.t()} | {:conflict, conflict()} | :error
   def claim(root, change, claimant, opts \\ []) do
+    {_, [{^change, result}]} = claim_all(root, [change], claimant, opts)
+    result
+  end
+
+  @doc """
+  Claims each of `changes` for `claimant` as `claim/4` does, in one call
+  (`coding-loop/FR-2255`): every change is checked against one read of the
+  live claims before any ref is pushed, and a change of the batch does not
+  conflict with another of it. `{:refused, [{change, refusal}]}` when one
+  is held by another or conflicts, with no ref written; otherwise
+  `{:ok, [{change, result}]}` in the order given. Options as `claim/4`.
+  """
+  @spec claim_all(Path.t(), [String.t()], String.t(), keyword()) ::
+          {:ok | :refused,
+           [{String.t(), :ok | {:taken, String.t()} | {:conflict, conflict()} | :error}]}
+  def claim_all(root, changes, claimant, opts \\ []) do
     case IdClaims.remote(root) do
       nil ->
-        :ok
+        {:ok, Enum.map(changes, &{&1, :ok})}
 
       remote ->
-        locks = opts[:locks] || Locks.claim(root, change)
+        locks =
+          if l = opts[:locks], do: Map.new(changes, &{&1, l}), else: Locks.claims(root, changes)
 
-        with :ok <- checked(root, {change, locks}, opts),
-             do: take(root, remote, change, claimant, locks, opts)
+        opts = Keyword.update(opts, :except, changes, &(&1 ++ changes))
+
+        case precheck(root, changes, claimant, locks, opts) do
+          [] ->
+            {:ok, for(c <- changes, do: {c, take(root, remote, c, claimant, locks[c], opts)})}
+
+          refusals ->
+            {:refused, refusals}
+        end
     end
   end
 
-  defp checked(root, wanted, opts) do
-    if Keyword.get(opts, :check, true), do: check(live(root, opts), wanted, opts), else: :ok
+  # One read of the live claims checks every change. A change held by
+  # another is refused here only in a batch: alone, its take answers the
+  # same, under its own lapse.
+  defp precheck(root, changes, claimant, locks, opts) do
+    if Keyword.get(opts, :check, true) do
+      live = live(root, opts)
+      named? = opts[:named] == true
+
+      for change <- changes,
+          refusal = refusal(live, change, locks[change], claimant, named?, changes, opts),
+          do: {change, refusal}
+    else
+      []
+    end
+  end
+
+  defp refusal(live, change, locks, claimant, named?, changes, opts) do
+    with :ok <- check(live, {change, locks}, opts),
+         %{holder: holder} <- length(changes) > 1 && Enum.find(live, &(&1.change == change)),
+         false <- owns?(holder, claimant, named?) do
+      {:taken, holder}
+    else
+      {:conflict, _} = conflict -> conflict
+      _ -> nil
+    end
   end
 
   defp take(root, remote, change, claimant, locks, opts) do
@@ -251,26 +298,47 @@ defmodule Lagrange.Loop.Claims do
   @spec release(Path.t(), String.t(), String.t(), boolean(), keyword()) ::
           :ok | {:dropped, String.t()} | {:taken, String.t()} | :error
   def release(root, change, claimant, force? \\ false, opts \\ []) do
-    case IdClaims.remote(root) do
-      nil -> :ok
-      remote -> drop(root, remote, change, claimant, force?, opts[:named] == true)
+    {_, [{^change, result}]} = release_all(root, [change], claimant, force?, opts)
+    result
+  end
+
+  @doc """
+  Drops the claim on each of `changes` as `release/5` does, in one call
+  (`coding-loop/FR-2255`): the claims are read first, and when another
+  holds one and `force?` is not set, `{:refused, [{change, {:taken,
+  holder}}]}` drops none; otherwise `{:ok, [{change, result}]}` in the
+  order given.
+  """
+  @spec release_all(Path.t(), [String.t()], String.t(), boolean(), keyword()) ::
+          {:ok | :refused,
+           [{String.t(), :ok | {:dropped, String.t()} | {:taken, String.t()} | :error}]}
+  def release_all(root, changes, claimant, force? \\ false, opts \\ []) do
+    named? = opts[:named] == true
+
+    with remote when is_binary(remote) <- IdClaims.remote(root),
+         {:ok, listed} <- IdClaims.list(root, remote, @prefix) do
+      infos =
+        for change <- changes,
+            do: {change, if(change in listed, do: IdClaims.info(root, remote, change, @prefix))}
+
+      case for {change, %{} = info} <- infos,
+               not (force? or owns?(holder(info), claimant, named?)),
+               do: {change, {:taken, holder(info)}} do
+        [] -> {:ok, Enum.map(infos, &drop(root, remote, &1, listed))}
+        refusals -> {:refused, refusals}
+      end
+    else
+      nil -> {:ok, Enum.map(changes, &{&1, :ok})}
+      _ -> {:ok, Enum.map(changes, &{&1, :error})}
     end
   end
 
-  defp drop(root, remote, change, claimant, force?, named?) do
-    with {:ok, changes} <- IdClaims.list(root, remote, @prefix),
-         true <- change in changes,
-         %{} = info <- IdClaims.info(root, remote, change, @prefix) do
-      holder = holder(info)
-
-      cond do
-        not (force? or owns?(holder, claimant, named?)) -> {:taken, holder}
-        IdClaims.release(root, remote, change, @prefix) == :ok -> {:dropped, holder}
-        true -> :error
-      end
-    else
-      false -> :ok
-      _ -> :error
+  defp drop(root, remote, {change, info}, listed) do
+    cond do
+      change not in listed -> {change, :ok}
+      info == nil -> {change, :error}
+      IdClaims.release(root, remote, change, @prefix) == :ok -> {change, {:dropped, holder(info)}}
+      true -> {change, :error}
     end
   end
 
