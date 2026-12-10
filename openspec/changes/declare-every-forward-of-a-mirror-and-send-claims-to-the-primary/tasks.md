@@ -8,10 +8,11 @@
 
 ## 2. Claims to the primary (`deployment/FR-2303`)
 
-- [ ] 2.1 Write `deployment/FR-2303/S1` and `S2` in `packages/lagrange_host/test/host_fleet_primary_test.exs`; then derive the `claims` and `ids` remotes from the primary, set them in the converge and name the primary in a target's refusal of such a ref. {after: 1.1} {tokens: 40000}
-  Fault-injection: packages/lagrange_host/lib/lagrange_host/fleet.ex -- derive the claim remote from the checkout's `origin`.
-  Caught-by: packages/lagrange_host/test/host_fleet_primary_test.exs -- `deployment/FR-2303/S1` (the remote is the CI mirror) and `deployment/FR-2303/S2`.
+- [x] 2.1 Write `deployment/FR-2303/S1` and `S2` in `packages/lagrange_host/test/host_fleet_primary_test.exs`; then derive the `claims` and `ids` remotes from the primary, set them in the converge and name the primary in a target's refusal of such a ref. {after: 1.1} {tokens: 40000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/host_fleet_primary_test.exs` green.
+  Verified: `mix test --include local_play test/host_fleet_primary_test.exs test/loop_host_forward_target_test.exs` all passed (primary 6/6, S1 is `:local_play`); red on the base 0/2 (S1: no `claim_remotes`; S2: the claim and the id admitted). `Fleet.derive/2` gives `claim_remotes`, per product the host holds behind another chain head, that head's mirror; repo.yml and prepush.yml set each checkout's `server` remote (the `id_remote` of claims and ids) to it, else to the own mirror; the pre-receive guard holds `refs/claims/` and `refs/ids/` beside heads and tags and its refusal names the primary's url. The primary's ssh access for a claimant: SCR-002.
+  Fault-injection: packages/lagrange_host/lib/lagrange_host/fleet.ex -- derive the claim remote from the checkout's `origin` (the host's own mirror, `url(me, product)`); packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive -- the guard on `refs/(heads|tags)/` alone.
+  Caught-by: packages/lagrange_host/test/host_fleet_primary_test.exs -- `deployment/FR-2303/S1` "the claims and ids remote of a CI host checkout is the mirror of the primary and a claim lands there", red (left `ci@10.0.0.2:/srv/git/demo.git`, the CI mirror); `deployment/FR-2303/S2` "an armed forward target refuses a claim or an id ref, naming the primary's url", red (4/6).
 - [ ] 2.2 {no-behavior: docs} Record both rules in `packages/lagrange_host/usage-rules/hosts.md`. Verify `git grep -n "refs/claims" -- packages/lagrange_host/usage-rules` finds them. {after: 2.1} {tokens: 4000}
 
 ## 3. Gates

@@ -6,7 +6,10 @@ defmodule LagrangeHost.Fleet do
   primary, a loop row, else the first loop row is it (`deployment/FR-2042`). A product's chain
   starts at the primary when it holds the product, then its other hosts in row order; every
   host after a chain's head is a forward target of the product (`targets`, its head's mirror
-  and the hosts that forward to it). A loop host routes heavy runs to each check host holding one
+  and the hosts that forward to it). `claim_remotes` names, per product the host holds behind
+  another head, that head's mirror: the `server` remote of the host's checkouts, where
+  `refs/claims/*` and `refs/ids/*` go whatever the checkout's `origin` is (`deployment/FR-2303`);
+  the head itself keeps its own mirror. A loop host routes heavy runs to each check host holding one
   of its products; `check_hosts` names those check hosts in the shape of
   `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). A row of both roles
   routes to its own seats first, then to the other check hosts in row order, and admits its own
@@ -26,6 +29,7 @@ defmodule LagrangeHost.Fleet do
           name: String.t(),
           primary: boolean(),
           products: [String.t()],
+          claim_remotes: %{String.t() => String.t()},
           targets: %{String.t() => %{String.t() => String.t() | [String.t()]}},
           forwards: %{String.t() => String.t()},
           forward_holds: %{String.t() => boolean()},
@@ -244,6 +248,13 @@ defmodule LagrangeHost.Fleet do
            name: me.name,
            primary: Enum.all?(me.products, &(head(fleet, &1) == me)),
            products: me.products,
+           claim_remotes:
+             for(
+               product <- me.products,
+               head(fleet, product) != me,
+               into: %{},
+               do: {product, url(head(fleet, product), product)}
+             ),
            targets:
              for(
                product <- me.products,

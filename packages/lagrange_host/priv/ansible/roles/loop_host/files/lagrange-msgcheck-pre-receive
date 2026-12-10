@@ -14,11 +14,12 @@ cyrillic=$(printf '([\320-\323][\200-\277]|\324[\200-\257]|\341\262[\200-\217]|\
 # option lagrange-forward names a host the file lists as `from=NAME`, and else names the git primary (`primary=URL`).
 # deployment/FR-2047: the guard arms when a listed forwarder first sends the option (lagrange-forward-armed); until then
 # a push without it is admitted with a warning, so a forwarder converged after its target is not refused.
-# The guard holds heads and tags alone: claims and other refs the primary never forwards are written here directly.
+# deployment/FR-2303: the guard holds heads, tags, claims and ids alike: a claim or an id written here would split from the
+# primary, which never forwards one, so it goes to the git primary the refusal names; other refs are written here directly.
 target="${GIT_DIR:-.}/lagrange-forward-target"
 armed="${GIT_DIR:-.}/lagrange-forward-armed"
 updates=$(cat)
-if [ -e "$target" ] && printf '%s\n' "$updates" | grep -qE ' refs/(heads|tags)/'; then
+if [ -e "$target" ] && printf '%s\n' "$updates" | grep -qE ' refs/(heads|tags|claims|ids)/'; then
   from=""
   opt=""
   i=0

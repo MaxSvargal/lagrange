@@ -103,17 +103,19 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
   end
 
   @tag scenario: "deployment/FR-2043/S1"
-  test "an armed target takes a claim ref without the option, and still refuses a head beside it",
+  test "an armed target refuses a claim ref without the option, and a head beside one, naming the primary",
        %{tmp_dir: dir, work: work} do
     mirror = mirror!(dir, "claims", "primary=#{@primary}\nfrom=dev\n", "dev\n")
     sha = git!(work, ["hash-object", "-w", "a.txt"])
 
-    assert {out, 0} = push_refs(work, mirror, ["#{sha}:refs/claims/a-change"])
-    assert {_, 0} = git(mirror, ["rev-parse", "-q", "--verify", "refs/claims/a-change"]), out
+    assert {out, status} = push_refs(work, mirror, ["#{sha}:refs/claims/a-change"])
+    assert status != 0 and out =~ @primary, out
+    assert {_, 1} = git(mirror, ["rev-parse", "-q", "--verify", "refs/claims/a-change"]), out
 
     assert {out, status} = push_refs(work, mirror, ["main", "#{sha}:refs/claims/b"])
     assert status != 0 and out =~ @primary, out
     assert {_, 1} = head(mirror)
+    assert {_, 1} = git(mirror, ["rev-parse", "-q", "--verify", "refs/claims/b"])
   end
 
   defp push_refs(work, mirror, refspecs) do

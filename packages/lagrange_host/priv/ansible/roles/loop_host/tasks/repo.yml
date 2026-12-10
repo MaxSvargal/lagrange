@@ -2,6 +2,7 @@
   ansible.builtin.set_fact:
     lagrange_repo: "{{ lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first }}"
     lagrange_repo_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_repo_name }}.git"
+    lagrange_repo_claims: "{{ ((lagrange_fleet.claim_remotes | default({})) if lagrange_fleet is defined else {}).get(lagrange_repo_name, lagrange_loop_mirror_root ~ '/' ~ lagrange_repo_name ~ '.git') }}"
     lagrange_repo_path: "{{ (lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first).path | default('~/loops/' ~ lagrange_repo_name) | regex_replace('^~', lagrange_acct_home) }}"
     lagrange_repo_stamp: "{{ lagrange_acct_home }}/.local/state/lagrange/loop_setup.{{ lagrange_repo_name }}"
 
@@ -47,7 +48,7 @@
     - lagrange_repo_origin is not skipped
     - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
 
-- name: The loop checkout's server remote points at the mirror, for shared requirement-id claims
+- name: The loop checkout's server remote points at the git primary's mirror, its own mirror on the primary or without a fleet, for shared claims and ids (deployment/FR-2303)
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -61,7 +62,7 @@
         [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
       - sh
       - "{{ lagrange_repo_path }}"
-      - "{{ lagrange_repo_mirror }}"
+      - "{{ lagrange_repo_claims }}"
   register: lagrange_repo_server
   changed_when: lagrange_repo_server.stdout | trim != ''
   when: lagrange_repo_git.stat.exists
