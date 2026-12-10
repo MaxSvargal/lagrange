@@ -18,12 +18,14 @@ defmodule LagrangeHost.Fleet do
   @roles [:loop, :check]
   @key "/etc/lagrange/fleet.key"
   @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
+  @forward_fields ~w(forward forward_key forward_hold forward_from)
 
   @type row :: %{required(:name) => String.t(), optional(atom()) => term()}
   @type t :: %{hosts: [row()], path: Path.t()}
   @type derived :: %{
           name: String.t(),
           primary: boolean(),
+          products: [String.t()],
           targets: %{String.t() => %{String.t() => String.t() | [String.t()]}},
           forwards: %{String.t() => String.t()},
           forward_holds: %{String.t() => boolean()},
@@ -38,7 +40,7 @@ defmodule LagrangeHost.Fleet do
   @doc """
   The extra variables of host `name`'s converge, read from its loaded `inventory`, when
   `config` names a fleet (`deployment/FR-479`): `lagrange_fleet` with the derived values, and
-  `lagrange_loop_repos` with the derived forward in each row that sets none
+  `lagrange_loop_repos` with the fleet's forward in each row of a product this host holds
   (`forward_rows/2`). Nil without a fleet. A row whose own `forward` names a host of the fleet
   is refused: only the fleet forwards between its hosts (`deployment/FR-2045`).
   """
@@ -64,25 +66,32 @@ defmodule LagrangeHost.Fleet do
   end
 
   @doc """
-  `rows` with the derived forward, the fleet key and `forward_hold` in each row that sets no
-  `forward`: false when the forward's target is a check host, which takes every head, main
-  included (`deployment/FR-1529`). `forward_from` names this host, the push option the
-  target's mirror admits (`deployment/FR-2043`).
+  `rows` with the fleet's forward in each row of a product this host holds in the fleet
+  (`deployment/FR-2302`): the derived next holder's url, the fleet key and `forward_hold`, false
+  when the next holder is a check host, which takes every head, main included
+  (`deployment/FR-1529`), and `forward_from`, this host, the push option the target's mirror
+  admits (`deployment/FR-2043`). The fleet is the one source of such a row's forward: a row's
+  own `forward` is replaced, and dropped where the chain ends here, so the mirror forwards to
+  exactly the fleet's next holder. A row of a product the fleet does not place here keeps its own.
   """
   @spec forward_rows(derived(), [map()]) :: [map()]
   def forward_rows(derived, rows) do
     for row <- rows do
       case derived.forwards[row["name"]] do
-        url when is_binary(url) and not is_map_key(row, "forward") ->
-          Map.merge(row, %{
+        url when is_binary(url) ->
+          row
+          |> Map.drop(@forward_fields)
+          |> Map.merge(%{
             "forward" => url,
             "forward_key" => @key,
             "forward_hold" => Map.get(derived.forward_holds, row["name"], true),
             "forward_from" => derived.name
           })
 
-        _ ->
-          row
+        nil ->
+          if row["name"] in Map.get(derived, :products, []),
+            do: Map.drop(row, @forward_fields),
+            else: row
       end
     end
   end
@@ -234,6 +243,7 @@ defmodule LagrangeHost.Fleet do
          %{
            name: me.name,
            primary: Enum.all?(me.products, &(head(fleet, &1) == me)),
+           products: me.products,
            targets:
              for(
                product <- me.products,
