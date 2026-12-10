@@ -97,6 +97,8 @@ if Mix.env() == :test do
 
     defp apart_input(values, _default, _change), do: values
 
+    defp apart_row({_name, {:version, _of}} = version, _change, _on, _default), do: version
+
     defp apart_row({name, entry}, change, on, default) do
       {resource, attributes} = Given.record(entry, default)
       kept = if name == on, do: kept(change), else: nil
