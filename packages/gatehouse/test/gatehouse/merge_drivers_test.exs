@@ -188,38 +188,38 @@ defmodule Gatehouse.MergeDriversTest do
   @tag scenario: "coding-loop/FR-2690/S1"
   test "entries each side added or changed alone merge by msgid, sorted", %{tmp_dir: dir} do
     repo = repo(dir, "priv/gettext/**/*.po merge=po\n", %{@po => po(Save: "Save", Open: "")})
-    commit(repo, "a", %{@po => po(Save: "Save", Open: "Открыть", Close: "Закрыть")})
-    commit(repo, "b", %{@po => po(Save: "Сохранить", Open: "", Add: "Добавить")})
+    commit(repo, "a", %{@po => po(Save: "Save", Open: "Otkryt", Close: "Zakryt")})
+    commit(repo, "b", %{@po => po(Save: "Sokhranit", Open: "", Add: "Dobavit")})
 
     assert {_, 0} = git(repo, ~w(merge -q --no-edit a))
     assert git!(repo, ["diff", "--name-only", "--diff-filter=U"]) == ""
 
     assert File.read!(Path.join(repo, @po)) ==
-             po(Add: "Добавить", Close: "Закрыть", Open: "Открыть", Save: "Сохранить")
+             po(Add: "Dobavit", Close: "Zakryt", Open: "Otkryt", Save: "Sokhranit")
   end
 
   @tag scenario: "coding-loop/FR-2690/S2"
   test "a msgid both sides changed differently stays marked, the rest merges", %{tmp_dir: dir} do
     repo = repo(dir, "priv/gettext/**/*.po merge=po\n", %{@po => po(Save: "", Open: "")})
-    commit(repo, "a", %{@po => po(Save: "Сохранить", Open: "Открыть")})
-    commit(repo, "b", %{@po => po(Save: "Записать", Open: "")})
+    commit(repo, "a", %{@po => po(Save: "Sokhranit", Open: "Otkryt")})
+    commit(repo, "b", %{@po => po(Save: "Zapisat", Open: "")})
 
     assert {_, status} = git(repo, ~w(merge -q --no-edit a))
     assert status != 0
     assert git!(repo, ["diff", "--name-only", "--diff-filter=U"]) == @po
     text = File.read!(Path.join(repo, @po))
-    assert text =~ ~s(<<<<<<< ours\n#, elixir-autogen\nmsgid "Save"\nmsgstr "Записать"\n=======)
-    assert text =~ ~s(msgstr "Сохранить"\n>>>>>>> theirs)
-    assert text =~ ~s(msgid "Open"\nmsgstr "Открыть")
+    assert text =~ ~s(<<<<<<< ours\n#, elixir-autogen\nmsgid "Save"\nmsgstr "Zapisat"\n=======)
+    assert text =~ ~s(msgstr "Sokhranit"\n>>>>>>> theirs)
+    assert text =~ ~s(msgid "Open"\nmsgstr "Otkryt")
   end
 
   @tag scenario: "coding-loop/FR-2690/S3"
   test "a msgid both sides changed alike is kept once, and msgctxt keys apart" do
     base = po(Save: "")
-    same = po(Save: "Сохранить")
+    same = po(Save: "Sokhranit")
     assert Po.merge(base, same, same) == {:ok, same}
 
-    ctxt = ~s(msgctxt "menu"\nmsgid "Save"\nmsgstr "Меню")
+    ctxt = ~s(msgctxt "menu"\nmsgid "Save"\nmsgstr "Menyu")
     theirs = String.trim_trailing(base) <> "\n\n" <> ctxt <> "\n"
     assert {:ok, text} = Po.merge(base, same, theirs)
     assert text == String.trim_trailing(same) <> "\n\n" <> ctxt <> "\n"
