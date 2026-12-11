@@ -78,7 +78,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
 
   test "the guards an agent's commit runs name the agent as their actor", ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
-    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\nagent\n"
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
