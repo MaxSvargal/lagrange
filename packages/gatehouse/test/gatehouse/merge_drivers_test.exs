@@ -3,11 +3,16 @@ defmodule Gatehouse.MergeDriversTest do
   `coding-loop/FR-358/S1` -- ticks on both sides of a `tasks.md` merge both kept.
   `coding-loop/FR-358/S2` -- a reworded task still conflicts.
   `coding-loop/FR-358/S3` -- a generated snapshot is its writer's output on the merged tree.
+  `coding-loop/FR-2690` -- a gettext catalog merges by msgctxt and msgid.
+  `coding-loop/FR-2691` -- a product's `merge_writers:` task rewrites its generated file.
   """
   # protects: coding-loop/FR-358
+  # protects: coding-loop/FR-2690
+  # protects: coding-loop/FR-2691
   use ExUnit.Case, async: true
 
   alias Gatehouse.MergeDrivers
+  alias Gatehouse.MergeDrivers.Po
   alias Gatehouse.PackageSurface.Api
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
@@ -169,5 +174,97 @@ defmodule Gatehouse.MergeDriversTest do
 
     assert {:error, message} = MergeDrivers.regenerate(repo, before)
     assert message =~ "gen.txt"
+    assert message =~ "merge_writers:"
+  end
+
+  @po "priv/gettext/ru/LC_MESSAGES/ui.po"
+  @header ~s(msgid ""\nmsgstr ""\n"Language: ru\\n")
+
+  defp po(entries) do
+    blocks = for {id, str} <- entries, do: ~s(#, elixir-autogen\nmsgid "#{id}"\nmsgstr "#{str}")
+    Enum.join([@header | blocks], "\n\n") <> "\n"
+  end
+
+  @tag scenario: "coding-loop/FR-2690/S1"
+  test "entries each side added or changed alone merge by msgid, sorted", %{tmp_dir: dir} do
+    repo = repo(dir, "priv/gettext/**/*.po merge=po\n", %{@po => po(Save: "Save", Open: "")})
+    commit(repo, "a", %{@po => po(Save: "Save", Open: "Открыть", Close: "Закрыть")})
+    commit(repo, "b", %{@po => po(Save: "Сохранить", Open: "", Add: "Добавить")})
+
+    assert {_, 0} = git(repo, ~w(merge -q --no-edit a))
+    assert git!(repo, ["diff", "--name-only", "--diff-filter=U"]) == ""
+
+    assert File.read!(Path.join(repo, @po)) ==
+             po(Add: "Добавить", Close: "Закрыть", Open: "Открыть", Save: "Сохранить")
+  end
+
+  @tag scenario: "coding-loop/FR-2690/S2"
+  test "a msgid both sides changed differently stays marked, the rest merges", %{tmp_dir: dir} do
+    repo = repo(dir, "priv/gettext/**/*.po merge=po\n", %{@po => po(Save: "", Open: "")})
+    commit(repo, "a", %{@po => po(Save: "Сохранить", Open: "Открыть")})
+    commit(repo, "b", %{@po => po(Save: "Записать", Open: "")})
+
+    assert {_, status} = git(repo, ~w(merge -q --no-edit a))
+    assert status != 0
+    assert git!(repo, ["diff", "--name-only", "--diff-filter=U"]) == @po
+    text = File.read!(Path.join(repo, @po))
+    assert text =~ ~s(<<<<<<< ours\n#, elixir-autogen\nmsgid "Save"\nmsgstr "Записать"\n=======)
+    assert text =~ ~s(msgstr "Сохранить"\n>>>>>>> theirs)
+    assert text =~ ~s(msgid "Open"\nmsgstr "Открыть")
+  end
+
+  @tag scenario: "coding-loop/FR-2690/S3"
+  test "a msgid both sides changed alike is kept once, and msgctxt keys apart" do
+    base = po(Save: "")
+    same = po(Save: "Сохранить")
+    assert Po.merge(base, same, same) == {:ok, same}
+
+    ctxt = ~s(msgctxt "menu"\nmsgid "Save"\nmsgstr "Меню")
+    theirs = String.trim_trailing(base) <> "\n\n" <> ctxt <> "\n"
+    assert {:ok, text} = Po.merge(base, same, theirs)
+    assert text == String.trim_trailing(same) <> "\n\n" <> ctxt <> "\n"
+  end
+
+  @tag scenario: "coding-loop/FR-2690/S2"
+  test "a side that does not parse takes git's text merge" do
+    assert {:conflict, text} = Po.merge(po(Save: ""), "msgstr \"a\"\n", "msgstr \"b\"\n")
+    assert text =~ "<<<<<<< ours"
+  end
+
+  @writer ~s|File.write!("gen.txt", Enum.map_join(Enum.sort(Path.wildcard("src/*.txt")), &File.read!/1))|
+
+  @tag scenario: "coding-loop/FR-2691/S1"
+  test "a file merge_writers names is rewritten by its task on the merged tree", %{tmp_dir: dir} do
+    config = inspect(merge_writers: [{"gen.txt", ["run", "--no-mix-exs", "-e", @writer]}])
+
+    repo =
+      repo(dir, "gen.txt merge=regenerate\n", %{
+        ".gatehouse.exs" => config,
+        "src/a.txt" => "a\n",
+        "gen.txt" => "a\n"
+      })
+
+    commit(repo, "a", %{"src/b.txt" => "b\n", "gen.txt" => "a\nb\n"})
+    commit(repo, "c", %{"src/c.txt" => "c\n", "gen.txt" => "a\nc\n"})
+    before = git!(repo, ~w(rev-parse HEAD))
+
+    assert {_, 0} = git(repo, ~w(merge -q --no-edit a))
+    assert MergeDrivers.regenerate(repo, before) == :ok
+
+    assert File.read!(Path.join(repo, "gen.txt")) == "a\nb\nc\n"
+    assert git!(repo, ~w(status --porcelain)) == ""
+    assert length(String.split(git!(repo, ~w(rev-list --parents -n 1 HEAD)))) == 3
+  end
+
+  @tag scenario: "coding-loop/FR-2691/S2"
+  test "a writer that fails stops the regeneration naming it", %{tmp_dir: dir} do
+    config = inspect(merge_writers: [{"*.gen", ["run", "--no-mix-exs", "-e", "System.halt(3)"]}])
+    repo = repo(dir, "*.gen merge=regenerate\n", %{".gatehouse.exs" => config, "x.gen" => "a\n"})
+    before = git!(repo, ~w(rev-parse HEAD))
+    commit(repo, "a", %{"x.gen" => "b\n"})
+
+    assert {:error, message} = MergeDrivers.regenerate(repo, before)
+    assert message =~ "mix run --no-mix-exs -e System.halt(3)"
+    assert message =~ "exited 3"
   end
 end
