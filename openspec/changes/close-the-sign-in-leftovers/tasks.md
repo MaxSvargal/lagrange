@@ -1,6 +1,8 @@
 ## 1. Idle page
 
-- [ ] 1.1 Write the LiveView test for `accounts/FR-067/S1` and `S2` first in `packages/lagrange_web_kit/test/lagrange_web/live/idle_page_test.exs`, on the session clock the idle tests bind; fix `LagrangeWeb.Live.SessionHook` if it fails; verify both scenarios; oracle: with the `:idle_due` timer never armed, S1 keeps the page open, which the request-path tests of `accounts/FR-062` do not notice.
+- [x] 1.1 Write the LiveView test for `accounts/FR-067/S1` and `S2` first in `packages/lagrange_web_kit/test/lagrange_web/live/idle_page_test.exs`, on the session clock the idle tests bind; fix `LagrangeWeb.Live.SessionHook` if it fails; verify both scenarios; oracle: with the `:idle_due` timer never armed, S1 keeps the page open, which the request-path tests of `accounts/FR-062` do not notice.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/live/session_hook.ex -- `schedule/2` never arms the `:idle_due` timer (a deadline sets `nil`)
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/live/idle_page_test.exs:88 -- "a page left open with nothing sent leaves at the deadline"
 
 ## 2. Password change
 
@@ -8,7 +10,9 @@
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/user.ex -- the `:change_password` policy authorizes any actor (`authorize_if(always())`)
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/change_password_actor_test.exs:51 -- "someone else is refused and the password stays"
 - [ ] 2.2 Add the password page under the signed-in settings and point `:password_change_required` at it (D2); verify `web-shell/FR-424/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/live/password_live_test.exs`; oracle: a refusal that still links the reset mail fails S1, which expects the binding to complete without a new sign-in.
-- [ ] 2.3.1 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`); verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
+- [x] 2.3.1 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`); verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
+  Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex -- the step's call list keeps only `Ash.update`/`Ash.update!`, dropping `Ash.Changeset.for_update/2,3,4`
+  Caught-by: packages/lagrange_kernel/test/mix/tasks/change_password_upgrade_test.exs:57 -- "each run of :change_password for another actor gets a notice naming its line"
 - [ ] 2.3.2 {person: person/002-run-the-upgrade-dry-run-on-the-products.md} After 2.3.1, run the step's dry run on Axonn, Reelsberry and RESHER read-only and record the calls it names. A person's task: the loop host has no GitHub access to Axonn or Reelsberry. {no-behavior: a recorded read-only run; the step is graded by 2.3.1}
 
 ## 3. Isolation and coupling

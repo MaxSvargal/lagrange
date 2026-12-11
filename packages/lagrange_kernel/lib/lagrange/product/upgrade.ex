@@ -310,14 +310,28 @@ if Code.ensure_loaded?(Igniter) do
 
     # Adds one notice per call of `module.function/arity` in the product's Elixir
     # sources, naming its file and line, the call, and `answer`: what the caller
-    # changes by hand. Rewrites nothing, and a product without such a call gets
-    # no notice.
+    # changes by hand. `keep?` takes the call's arguments, a piped value first,
+    # and answers whether the call is named. Rewrites nothing, and a product
+    # without such a call gets no notice.
     @doc false
-    @spec notice_calls(Igniter.t(), {module(), atom(), arity()}, String.t()) :: Igniter.t()
-    def notice_calls(igniter, {module, function, arity} = call, answer) do
+    @spec notice_calls(
+            Igniter.t(),
+            {module(), atom(), arity()},
+            String.t(),
+            ([Macro.t()] -> boolean())
+          ) :: Igniter.t()
+    def notice_calls(igniter, {module, function, arity}, answer, keep? \\ fn _ -> true end) do
       igniter = include_sources(igniter)
+      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
 
-      for {path, line, count} <- call_sites(igniter, call), reduce: igniter do
+      kept? = fn zipper ->
+        case arguments(zipper) do
+          {:ok, args} -> call?.(zipper) and keep?.(args)
+          :piped -> false
+        end
+      end
+
+      for {path, line, count} <- sites(igniter, kept?), reduce: igniter do
         igniter ->
           Igniter.add_notice(
             igniter,
@@ -410,9 +424,21 @@ if Code.ensure_loaded?(Igniter) do
 
     defp defines?(_head, _function, _arity), do: false
 
-    defp call_sites(igniter, {module, function, arity}) do
-      call? = &Igniter.Code.Function.function_call?(&1, {module, function}, arity)
+    defp arguments(%Zipper{node: {:|>, _, [left, {_call, _, args}]}}), do: {:ok, [left | args]}
 
+    defp arguments(%Zipper{node: {_call, _, args} = node} = zipper) when is_list(args) do
+      case Zipper.up(zipper) do
+        %Zipper{node: {:|>, _, [_left, ^node]}} -> :piped
+        _parent -> {:ok, args}
+      end
+    end
+
+    defp arguments(_zipper), do: {:ok, []}
+
+    defp call_sites(igniter, {module, function, arity}),
+      do: sites(igniter, &Igniter.Code.Function.function_call?(&1, {module, function}, arity))
+
+    defp sites(igniter, call?) do
       for source <- Rewrite.sources(igniter.rewrite),
           path = Rewrite.Source.get(source, :path),
           String.ends_with?(path, [".ex", ".exs"]),
