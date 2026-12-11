@@ -43,6 +43,13 @@
 #   the sent tree other than the checkout's, a bundle it cannot fetch) is no verdict: the command waits for a seat as
 #   above. Each verdict row the shim appends names where its gate ran, "host" the check host or "local".
 #
+#   A check host whose ssh exits 255 with "Permission denied (publickey" or "Host key verification failed" in its error
+#   output refuses this host's key (coding-loop/FR-2253): that is no busy host. It is left out of the run's hosts, said
+#   once with the fix, and logged as the row "build:refused:HOST CLASS" (publickey or host-key) in build-fallback.log, which
+#   the health pass raises at once. A light gate then goes to the warm checkout as on exit 75; when every host refused and
+#   the run cannot start here, the command exits 69 before its first poll and never waits LAGRANGE_MIX_MAX_WAIT_S. Any
+#   other 255 stays a host that does not answer.
+#
 #   `mix lagrange.loop ...` runs here, as the loop's own VM, on a build the seat compiled for the same tree and env and
 #   sent back: kept under LAGRANGE_MIX_CACHE by tree, its deps by the hash of mix.lock, the newest four builds of a
 #   repository and every build a running VM holds (coding-loop/FR-324). The VM loads its paths with no deps check, so
@@ -390,16 +397,39 @@ warm_run() {
   where=local
 }
 
+# The class of a refused key in an ssh error file ($1): publickey, host-key, or empty for any other failure.
+refusal_class() {
+  if grep -qF 'Permission denied (publickey' "$1"; then
+    echo publickey
+  elif grep -qF 'Host key verification failed' "$1"; then
+    echo host-key
+  fi
+}
+
+# A check host that refuses this host's key stays out of the run's hosts (coding-loop/FR-2253): one line, one row
+# "build:refused:HOST CLASS" in the fallback log, and the host is never asked again by this run.
+gone=" "
+refused() {
+  gone="$gone$1 "
+  say "the check host $1 refuses this host's key ($2); fix: authorize the public half of LAGRANGE_MIX_KEY on $1"
+  if mkdir -p "$state" 2>/dev/null; then
+    printf '%s %s build:refused:%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PWD" "$1" "$2" >> "$state/build-fallback.log" \
+      2>/dev/null || true
+  fi
+}
+
 # Runs SPEC on a seat of the first check host that takes it, the primary first and each other as a fallback, waiting
 # while none does; leaves the seat's result in $tmp/out and returns its exit. A light gate the primary refuses as busy
 # runs in the warm checkout here instead, and any run here as a fallback, while this host has room and a slot.
 remote() {
-  local spec="$1" code waited=0 said="" why pwhy first i h flag rc
+  local spec="$1" code waited=0 said="" why pwhy first i h flag rc live rclass
   while :; do
-    first="" why="" pwhy="" rc=3
+    first="" why="" pwhy="" rc=3 live=0
     for i in "${!hosts[@]}"; do
       h="${hosts[$i]}" flag=()
-      [ "$i" = 0 ] || flag=(--fallback)
+      case "$gone" in *" $h "*) continue ;; esac
+      live=$((live + 1))
+      [ "$live" = 1 ] || flag=(--fallback)
       while :; do
         : > "$tmp/out.tar"
         rm -f "$tmp/ssh.pid" "$tmp/ssh.exit"
@@ -421,14 +451,22 @@ remote() {
       if grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err"; then
         git update-ref "$accepted" "$wc"
         where="$h"
-        [ "$i" = 0 ] || fell "$h" "$pwhy"
+        [ "$live" = 1 ] || fell "$h" "$pwhy"
         break 2
+      fi
+      rclass=""
+      [ "$code" != 255 ] || rclass="$(refusal_class "$tmp/err")"
+      if [ -n "$rclass" ]; then
+        refused "$h" "$rclass"
+        [ -n "$first" ] || first=75 pwhy="the check host $h refuses this host's key ($rclass)"
+        live=$((live - 1))
+        continue
       fi
       case "$code" in
         255) why="the check host $h does not answer: $(tail -n 1 "$tmp/err" | head -c 200)" ;;
         75) why="every seat of $repo on $h is busy" ;;
         *)
-          [ "$i" = 0 ] && return "$code"
+          [ "$live" = 1 ] && return "$code"
           why="the check host $h refused with exit $code: $(tail -n 1 "$tmp/err" | head -c 200)"
           ;;
       esac
@@ -440,6 +478,11 @@ remote() {
       case "$rc" in 0) return "$(cat "$tmp/warm.exit")" ;; 1) cold=1 ;; esac
     fi
     [ "$rc" = 2 ] || ! admit_here || run_here "$pwhy"
+    # Every host refused this host's key: waiting for a seat cannot help (coding-loop/FR-2253).
+    if [ "$live" = 0 ]; then
+      say "every check host refuses this host's key and the run cannot start here ($room_why); stopped"
+      return 69
+    fi
     [ "$waited" -lt "$max_wait" ] || { say "waited $waited s for a seat of $repo; stopped"; return 75; }
     [ -n "$said" ] || say "$pwhy and $room_why; this run waits for the first free seat"
     said=1

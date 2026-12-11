@@ -454,4 +454,29 @@ defmodule Lagrange.Loop.HealthPassTest do
              HealthPass.findings(log: ctx.log, units: ctx.units, now: at(1))
            )
   end
+
+  @tag scenario: "coding-loop/FR-2253/S4"
+  test "the first refusal row raises the alert", ctx do
+    File.mkdir_p!(ctx.units)
+    File.write!(Path.join(ctx.units, "heartbeat.txt"), "#{DateTime.to_unix(@t0)}\n")
+
+    File.write!(
+      Path.join(ctx.units, "fallback-host.txt"),
+      "dev1 2026-11-28T08:59:00Z /home/dev1/loops/demo build:refused:#{@host} publickey\n"
+    )
+
+    assert %{opened: ["alert:checkhost:refused:" <> @host]} = pass(ctx)
+    assert_received {:person, message}
+    assert message =~ "checkhost:refused:#{@host}"
+    assert message =~ "publickey"
+    assert message =~ "authorize the loop's fleet key on #{@host}"
+
+    # a row older than the collector's hour raises nothing
+    File.write!(
+      Path.join(ctx.units, "fallback-host.txt"),
+      "dev1 2026-11-28T06:00:00Z /home/dev1/loops/demo build:refused:#{@host} publickey\n"
+    )
+
+    assert pass(ctx).resolved == ["alert:checkhost:refused:" <> @host]
+  end
 end

@@ -26,6 +26,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
     Enum.uniq_by(
       stale(dir, files, now, limits) ++
         checkhost(files, limits) ++
+        refused(files, now) ++
         unread(files) ++
         failed(files) ++
         timers(files, now, limits) ++
@@ -158,6 +159,35 @@ defmodule Lagrange.Loop.HealthPass.Units do
         act: "the next probe of #{host} that succeeds resolves this alert"
       }
     end
+  end
+
+  # `fallback-host.txt` rows "ACCOUNT TIME DIR build:refused:HOST CLASS" of the last hour: `lagrange-mix` found HOST
+  # refusing its key (`coding-loop/FR-2253`). The first row raises the alert, without waiting for three probes.
+  defp refused(files, now) do
+    since = DateTime.to_unix(now) - 3600
+
+    for {file, [_account, time, _dir, "build:refused:" <> host, class]} <- refused_rows(files),
+        {:ok, at, _} <- [DateTime.from_iso8601(time)],
+        DateTime.to_unix(at) >= since do
+      %{
+        key: "checkhost:refused:" <> host,
+        person: true,
+        cause:
+          "lagrange-mix found the check host #{host} refusing this host's key (#{class}) at #{time}; fix: #{checkhost_fix(class, host)}",
+        evidence: file,
+        act: "the first hour without a refusal row resolves this alert"
+      }
+    end
+    |> Enum.uniq_by(& &1.key)
+  end
+
+  defp refused_rows(files) do
+    for file <- files,
+        String.starts_with?(Path.basename(file), "fallback-"),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        row = String.split(line, " ", parts: 5),
+        match?([_, _, _, "build:refused:" <> _, _], row),
+        do: {file, row}
   end
 
   defp refusal_limit([limit | _], limits) do

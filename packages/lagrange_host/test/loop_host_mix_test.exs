@@ -7,7 +7,9 @@
 # recorded on the seat reaches the record of the checkout; testing/FR-1833/S3 the seat run's ignored record of
 # reds comes back; coding-loop/FR-1919 a fallback here waits for CPU under the ceiling, a free slot and disk over the
 # floor, and a second check host takes it with --fallback unless its CPU is at its ceiling; deployment/FR-2040/S1 a run
-# asks the class its caller names; deployment/FR-2041/S1 the installs run here
+# asks the class its caller names; deployment/FR-2041/S1 the installs run here; coding-loop/FR-2253 a check host that
+# refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
+# left exits 69 before its first poll
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -128,6 +130,28 @@ defmodule LagrangeHost.LoopHostMixTest do
     cat > "$STUB_LOG.in"
     wc -c < "$STUB_LOG.in" >> "$STUB_LOG.sizes"
     exec ssh "$@" < "$STUB_LOG.in"
+    """,
+    "refuse-ssh" => ~S"""
+    #!/bin/bash
+    echo "asked" >> "$STUB_LOG.asks"
+    echo "gate@10.0.0.9: ${REFUSE_TEXT:-Permission denied (publickey).}" >&2
+    exit 255
+    """,
+    "refuse-primary-ssh" => ~S"""
+    #!/bin/bash
+    args=("$@")
+    while [ "${1#-}" != "$1" ]; do case "$1" in -i | -o) shift ;; esac; shift; done
+    echo "asked $1" >> "$STUB_LOG.asks"
+    if [ "$1" = gate@seat ]; then
+      echo "gate@seat: Permission denied (publickey)." >&2
+      exit 255
+    fi
+    if [ ! -e "$STUB_LOG.busy2" ]; then
+      : > "$STUB_LOG.busy2"
+      echo "lagrange-lane-gate: all 1 lane-gate seats of demo are busy: seat 1" >&2
+      exit 75
+    fi
+    exec ssh "${args[@]}"
     """,
     "hung-ssh" => ~S"""
     #!/bin/sh
@@ -863,6 +887,72 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     assert status == 143, out
     assert File.ls!(tmp) == []
+  end
+
+  defp asks(dir) do
+    case File.read(Path.join(dir, "stub.log.asks")) do
+      {:ok, text} -> String.split(text, "\n", trim: true)
+      _ -> []
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2253/S1"
+  test "a prepush on a refusing check host ends in seconds", %{tmp_dir: dir} do
+    # a route that waited would end by the 5 s wait bound with another status, not 69
+    {out, status} =
+      mix(dir, ["prepush"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/refuse-ssh")},
+        {"LAGRANGE_MIX_HOST", "gate@10.0.0.9"},
+        {"LAGRANGE_MIX_POLL_S", "30"},
+        {"LAGRANGE_MIX_MAX_WAIT_S", "5"}
+      ])
+
+    assert status == 69, out
+    assert asks(dir) == ["asked"]
+
+    assert out =~
+             "refuses this host's key (publickey); fix: authorize the public half of LAGRANGE_MIX_KEY",
+           out
+
+    refute out =~ "waits for the first free seat"
+
+    assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
+             ~r/Z .* build:refused:gate@10.0.0.9 publickey\n/
+  end
+
+  @tag scenario: "coding-loop/FR-2253/S2"
+  test "a refusing primary is skipped for the next host", %{tmp_dir: dir} do
+    {out, 3} =
+      mix(dir, ["test"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/refuse-primary-ssh")},
+        {"LAGRANGE_MIX_HOST", "gate@seat gate2@seat"}
+      ])
+
+    assert out =~ "gate@seat refuses this host's key (publickey)", out
+    assert log(dir) =~ "seat mix test in clone"
+    assert Enum.count(asks(dir), &(&1 == "asked gate@seat")) == 1
+    assert "asked gate2@seat" in asks(dir)
+  end
+
+  @tag scenario: "coding-loop/FR-2253/S3"
+  test "a light gate runs here at once when its only host refuses", %{tmp_dir: dir} do
+    git(dir, ["clone", "-q", Path.join(dir, "demo.git"), Path.join(dir, "cache/warm/demo")])
+
+    {out, 0} =
+      mix(dir, ["format", "--check-formatted"], [
+        {"LAGRANGE_MIX_SSH", Path.join(dir, "bin/refuse-ssh")},
+        {"REFUSE_TEXT", "Host key verification failed."},
+        {"LAGRANGE_MIX_STAT", stat(dir, 79)},
+        {"LAGRANGE_MIX_POLL_S", "30"}
+      ])
+
+    assert out =~ "refuses this host's key (host-key)", out
+    assert out =~ "the light run goes to the warm checkout", out
+    refute out =~ "waits for the first free seat"
+    assert log(dir) =~ "local mix format --check-formatted run local"
+
+    assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
+             "build:refused:gate@seat host-key"
   end
 
   defp render(src, dest, vars) do
