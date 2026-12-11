@@ -30,7 +30,7 @@
 
 ## 4. The browser bench (`web-shell/FR-1955`, `FR-1958/S1`, `S2`, `FR-1960/S2`, `S3`)
 
-- [ ] 4.1 Add `packages/live_optimistic/bench/harness.html`, `harness.js` and `paint.mjs` (Chromium over CDP, no dependency), run by `test/live_optimistic/paint_bench_test.exs` under `:benchmark` (`LAGRANGE_BENCHMARK=1`). Record the timings in design.md's Measurement. Verify: `cd packages/live_optimistic && node bench/paint.mjs` exits 0. {tier: standard} {tokens: 60000}
+- [x] 4.1 Add `packages/live_optimistic/bench/harness.html`, `harness.js` and `paint.mjs` (Chromium over CDP, no dependency), run by `test/live_optimistic/paint_bench_test.exs` under `:benchmark` (`LAGRANGE_BENCHMARK=1`). Record the timings in design.md's Measurement. Verify: `cd packages/live_optimistic && node bench/paint.mjs` exits 0. {tier: standard} {tokens: 60000}
   Fault-injection: packages/live_optimistic/assets/js/shell.js:144 -- never insert the painted snapshot
   Caught-by: packages/live_optimistic/bench/paint.mjs:272 -- "the bench ran to its end" fails with "no navigation was painted"
   Fault-injection: packages/live_optimistic/assets/js/snapshots.js:65 -- keep a sensitive element's content
