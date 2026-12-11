@@ -1,6 +1,6 @@
 ## 1. The watch builds with its own mix (`coding-loop/FR-2358`)
 
-- [x] 1.1 `Lagrange.Loop.ProductBuild.ensure/2` and the compile of `Lagrange.Loop.CodeFollow.tick/4` run the `mix` of `Lagrange.Loop.ServiceUnit.mix/1` (option `:elixir_lib`), and a missing toolchain is a build that exited 127 naming the directory. {tokens: 10000}
+- [ ] 1.1 `Lagrange.Loop.ProductBuild.ensure/2` and the compile of `Lagrange.Loop.CodeFollow.tick/4` run the `mix` of `Lagrange.Loop.ServiceUnit.mix/1` (option `:elixir_lib`), and a missing toolchain is a build that exited 127 naming the directory. {tokens: 10000}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/product_build.ex -- run `System.cmd("mix", ...)` again; and in packages/lagrange_loop/lib/lagrange/loop/code_follow.ex take the first `mix` on `:path` again.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_build_mix_test.exs -- `coding-loop/FR-2358/S1`: the boot build test got `:held` for `:ok`, the code follow test read `wrapper compile` for `toolchain compile`.
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/watch_build_mix_test.exs,packages/lagrange_loop/test/lagrange/loop/product_build_test.exs,packages/lagrange_loop/test/lagrange/loop/code_follow_test.exs,packages/lagrange_loop/test/lagrange/loop/status_checkout_lag_test.exs --wait 1800`: 17 passed.

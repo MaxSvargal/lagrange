@@ -3,8 +3,9 @@
 Host 178 (64 cores) at load 190 on 2026-12-11 08:15: the lane-gate seats held about 19 cores, the pool lanes of dev1bel
 and dev3bel about 25, the steward about 4. The loop unit `lagrange-loop-resher` started at 07:50 and spent more than
 25 minutes in `mix compile` of its checkout. That compile ran in the `lagrange-mix` fallback slot
-`/run/lagrange-mix/slot-14` at nice 19 in a `CPUWeight=idle` scope (`deployment/FR-1676`), below the seats (nice 10)
-and the lanes, so the loop starved. The owner on 2026-12-11 (translated): loops first, remote lanes next, local last.
+`/run/lagrange-mix/slot-14` at nice 19 in a `CPUWeight=idle` scope (`deployment/FR-1676`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-mix:189`), below the seats (nice 10) and the
+lanes, so the loop starved: the watch's build took the first `mix` on `PATH`, that wrapper (see Evidence). The owner on 2026-12-11 (translated): loops first, remote lanes next, local last.
 
 ## Evidence
 
