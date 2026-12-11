@@ -17,11 +17,17 @@ defmodule Lagrange.Loop.TurnRequestsTest do
 
   defp requests(script), do: ScriptedAgent.requests(script)
 
-  # The request as the agent received it, in the fields a kind declares.
+  # The request as the agent received it, in the fields a kind declares, in
+  # one fixed order: a small map prints its atom keys in the order the VM
+  # created the atoms, which differs between runs, so the fields are a
+  # keyword list printed as the map they were recorded as.
+  @fields [:system, :prompt, :tools, :settings, :schema, :model]
+
   defp shape(request, dir) do
-    request
-    |> Map.take([:prompt, :model, :tools, :schema, :system, :settings])
+    for(key <- @fields, Map.has_key?(request, key), do: {key, Map.fetch!(request, key)})
     |> inspect(pretty: true, limit: :infinity, printable_limit: :infinity, width: 100)
+    |> String.replace_prefix("[", "%{")
+    |> String.replace_suffix("]", "}")
     |> String.replace(dir, "<tmp>")
     |> String.replace(~r/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-z])/, "<sha>")
     |> String.replace(

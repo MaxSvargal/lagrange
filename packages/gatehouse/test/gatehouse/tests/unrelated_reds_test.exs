@@ -6,7 +6,7 @@ defmodule Gatehouse.Tests.UnrelatedRedsTest do
   alias Gatehouse.GitFixture
   alias Gatehouse.Tests.UnrelatedReds
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @pane "apps/web/test/composer_pane_test.exs"
   @none MapSet.new()

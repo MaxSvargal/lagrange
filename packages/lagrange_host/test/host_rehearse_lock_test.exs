@@ -1,13 +1,23 @@
+# protects: testing/FR-1008, a rehearsal and a push gate take turns on the heavy-run seat
 defmodule LagrangeHost.HostRehearseLockTest do
   # Sync: each test holds a loopback port it found by closing a probe.
   use ExUnit.Case, async: false
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
-  @moduletag timeout: 60_000
+  @moduletag timeout: 120_000
 
   @prelude """
   Application.ensure_all_started(:mix)
   Gatehouse.Config.put_override(:docker_free_bytes, {:ok, 1_000_000_000_000})
+  """
+
+  # A child prints `booted` once its VM is up and the modules it runs are
+  # loaded, and `beam/2` returns only then, so the waits that follow time
+  # the heavy-run lock and not a VM boot under load.
+  @booted """
+  Code.ensure_loaded!(Gatehouse.HeavyRun)
+  Code.ensure_loaded!(Mix.Tasks.Host.Rehearse)
+  IO.puts("booted")
   """
 
   setup %{tmp_dir: root} do
@@ -52,16 +62,31 @@ defmodule LagrangeHost.HostRehearseLockTest do
     port =
       Port.open({:spawn_executable, System.find_executable("elixir")}, [
         :binary,
+        :exit_status,
         :stderr_to_stdout,
         {:line, 65_536},
-        {:args, paths ++ ["-e", @prelude <> script]},
+        {:args, paths ++ ["-e", @prelude <> @booted <> script]},
         {:cd, root},
         {:env, env}
       ])
 
     {:os_pid, pid} = Port.info(port, :os_pid)
     on_exit(fn -> System.cmd("kill", ["-9", to_string(pid)], stderr_to_stdout: true) end)
+    booted(port, [])
     port
+  end
+
+  defp booted(port, lines) do
+    receive do
+      {^port, {:data, {:eol, "booted"}}} ->
+        :ok
+
+      {^port, {:data, {:eol, line}}} ->
+        booted(port, [line | lines])
+
+      {^port, {:exit_status, status}} ->
+        flunk("exited #{status} before booting:\n#{Enum.join(Enum.reverse(lines), "\n")}")
+    end
   end
 
   defp rehearse(context), do: beam(context, ~s|Mix.Tasks.Host.Rehearse.run(["demo"])|)
@@ -75,17 +100,22 @@ defmodule LagrangeHost.HostRehearseLockTest do
     """)
   end
 
-  defp heard(port, text) do
+  # The waits below take as long as the work under the seat does, a copy of
+  # the fixture under load among them: the module's timeout bounds a hang,
+  # and a child that exits first fails at once.
+  defp heard(port, text, lines \\ []) do
     receive do
-      {^port, {:data, {:eol, line}}} -> if line =~ text, do: line, else: heard(port, text)
-    after
-      30_000 -> flunk("nothing said #{text}")
+      {^port, {:data, {:eol, line}}} ->
+        if line =~ text, do: line, else: heard(port, text, [line | lines])
+
+      {^port, {:exit_status, status}} ->
+        flunk("exited #{status} before saying #{text}:\n#{Enum.join(Enum.reverse(lines), "\n")}")
     end
   end
 
   defp git_called(%{signal: signal}) do
-    {:ok, git} = :gen_tcp.accept(signal, 30_000)
-    {:ok, args} = :gen_tcp.recv(git, 0, 30_000)
+    {:ok, git} = :gen_tcp.accept(signal)
+    {:ok, args} = :gen_tcp.recv(git, 0)
     {git, args}
   end
 

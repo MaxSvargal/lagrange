@@ -90,7 +90,7 @@ defmodule Lagrange.Observability.NotifyOperatorsTest do
     refute_received {:telegram, _body}
   end
 
-  @tag scenario: "deployment/FR-033/S1"
+  @tag subject: "Lagrange.Observability.Effects.NotifyOperators/drift-names-role-and-task"
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a drift alert names the role and task, never the diff", %{tmp_dir: dir} do
     path = Path.join(dir, "drift.json")

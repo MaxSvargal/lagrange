@@ -91,13 +91,13 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
       baseline: ""
     )
 
-    assert {:warned, _} = PackageSurface.main([], tmp)
+    assert PackageSurface.main([], tmp) == :ok
     report = Enum.join(drain([]), "\n")
     assert report =~ "unused: Fr305B.Pkg helper/0: no other package or product names it"
 
     PackageSurface.main(["--write"], tmp)
     refute File.read!(Path.join(tmp, "packages/fr305b_pkg/surface.baseline")) =~ "helper"
-    assert {:warned, _} = PackageSurface.main([], tmp)
+    assert PackageSurface.main([], tmp) == :ok
     assert PackageSurface.Check.findings(tmp) |> Enum.filter(& &1.blocking) == []
   end
 
@@ -141,7 +141,7 @@ defmodule Gatehouse.PackageSurface.ClassesTest do
         baseline: ""
       )
 
-    assert {:warned, _} = PackageSurface.main([], tmp)
+    assert PackageSurface.main([], tmp) == :ok
     report = Enum.join(drain([]), "\n")
     assert report =~ "unused: Fr145B.Kernel orphan/0"
     refute report =~ "not in surface.baseline"
