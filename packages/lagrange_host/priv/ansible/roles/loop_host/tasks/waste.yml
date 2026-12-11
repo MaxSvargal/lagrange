@@ -9,11 +9,11 @@
     owner: "{{ lagrange_steward_file_owner }}"
     mode: "0755"
 
-- name: The drafts directory of the waste pass
+- name: The drafts directory of the waste pass, the steward's, which the pass writes as
   ansible.builtin.file:
     path: "{{ lagrange_waste_drafts_dir }}"
     state: directory
-    owner: "{{ lagrange_steward_file_owner }}"
+    owner: "{{ lagrange_steward_account }}"
     mode: "0755"
 
 - name: The waste pass's log directory, shared with the loop group (deployment/FR-1931)

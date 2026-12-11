@@ -84,6 +84,7 @@ defmodule LagrangeHost.LoopHostWasteTest do
       %{
         "lagrange_steward_create_account" => false,
         "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_account" => user(),
         "lagrange_steward_unit_dir" => units,
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
@@ -97,13 +98,14 @@ defmodule LagrangeHost.LoopHostWasteTest do
 
     assert File.stat!(script).mode |> Bitwise.band(0o111) != 0
     assert File.dir?(drafts)
+    assert File.stat!(drafts).uid == File.stat!(dir).uid
     service = File.read!(Path.join(units, "lagrange-waste.service"))
     assert service =~ "ExecStartPre=+#{script} lagrange-steward /home dev1 dev2\n"
 
     assert service =~
              "exec mix lagrange.loop metrics --waste --scan /home --accounts dev1,dev2 --drafts #{drafts}"
 
-    assert service =~ "User=lagrange-steward\n"
+    assert service =~ "User=#{user()}\n"
     timer = File.read!(Path.join(units, "lagrange-waste.timer"))
     assert timer =~ "OnCalendar=*-*-* 05:10:00\n"
     assert timer =~ "Persistent=true\n"
@@ -131,6 +133,7 @@ defmodule LagrangeHost.LoopHostWasteTest do
       %{
         "lagrange_steward_create_account" => false,
         "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_account" => user(),
         "lagrange_steward_unit_dir" => units,
         "lagrange_steward_etc" => Path.join(dir, "etc"),
         "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
