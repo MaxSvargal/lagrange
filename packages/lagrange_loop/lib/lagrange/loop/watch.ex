@@ -311,7 +311,7 @@ defmodule Lagrange.Loop.Watch do
     refusals = Refusals.held(root, commit, opts[:now] || DateTime.utc_now())
     Refusals.alert(root, config, refusals)
     others = Lagrange.Loop.Limits.holders(root)
-    seat = Lagrange.Loop.Seat.settings(opts[:profile], config)
+    seat = Lagrange.Loop.Seat.settings(opts[:profile], config, limit)
 
     target =
       Lagrange.Loop.Seat.target(
@@ -322,7 +322,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
     ctx = %{
-      target: target["target"],
+      target: Lagrange.Loop.Seat.cap(seat, target),
       lanes: seat.lanes,
       paused: paused(root),
       unprioritized: PriorityHold.reason(root),
@@ -408,26 +408,16 @@ defmodule Lagrange.Loop.Watch do
       seams: opts[:vitals] || []
     })
 
-    if seat.lanes,
-      do:
-        Lagrange.Loop.Seat.record(
-          root,
-          Map.merge(target, %{
-            "seat" => seat.name,
-            "at" => DateTime.to_iso8601(crash.now),
-            "lanes" => seat.lanes,
-            "running" => running,
-            "idle" =>
-              Lagrange.Loop.Seat.idle(%{
-                lanes: seat.lanes,
-                running: running,
-                parked: length((ctx.slots || %{parked: []}).parked),
-                waiting: Enum.map(decision.waiting, &elem(&1, 1))
-              })
-          })
-        )
-
     if seat.lanes do
+      Lagrange.Loop.Seat.record(
+        root,
+        Lagrange.Loop.Seat.tick(seat, target, crash.now, %{
+          running: running,
+          parked: length((ctx.slots || %{parked: []}).parked),
+          waiting: Enum.map(decision.waiting, &elem(&1, 1))
+        })
+      )
+
       Lagrange.Loop.Seat.refill(
         root,
         crash.now,

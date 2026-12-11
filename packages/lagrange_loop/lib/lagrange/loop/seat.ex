@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Seat do
   A seat's target of running loops (`coding-loop/FR-561`): the profile's
   `lanes` while the load is under the bound, one less per tick while it is
   over, down to `lanes_min`, and one more per tick after 10 minutes under it.
-  Each watch tick of a seat with `lanes` records one `seat_tick` event, which
+  Each watch tick of a seat with `lanes`, or else counted at the watch's run
+  limit (`coding-loop/FR-2257`), records one `seat_tick` event, which
   carries the target to the next tick. A seat below its target writes the
   rows the steward refills it on (`refill/4`, `coding-loop/FR-563`) and,
   later, one inbox item (`item/5`, `coding-loop/FR-564`); a seat coding
@@ -33,6 +34,7 @@ defmodule Lagrange.Loop.Seat do
           name: String.t(),
           lanes: pos_integer() | nil,
           lanes_min: pos_integer() | nil,
+          lanes_from: String.t() | nil,
           per_core: number()
         }
 
@@ -42,19 +44,63 @@ defmodule Lagrange.Loop.Seat do
 
   @doc """
   The seat of `profile` (or none) under the `loop:` settings `config`: its
-  name, `lanes` (the profile's over the loop's, nil for none), `lanes_min`
-  (default and at most `lanes`) and the load per core of its bound.
+  name, `lanes` (the profile's over the loop's, else the watch's run `limit`
+  (`coding-loop/FR-2257`), nil for none), `lanes_from` (`"profile"`, `"loop"`
+  or `"limit"`), `lanes_min` (default and at most `lanes`; the limit itself
+  on the limit) and the load per core of its bound.
   """
-  @spec settings(Lagrange.Loop.HostProfile.t() | nil, keyword()) :: settings()
-  def settings(profile, config) do
-    lanes = (profile && profile.lanes) || config[:lanes]
+  @spec settings(Lagrange.Loop.HostProfile.t() | nil, keyword(), pos_integer() | nil) ::
+          settings()
+  def settings(profile, config, limit \\ nil) do
+    {lanes, from} = lanes(profile, config, limit)
 
     %{
       name: (profile && profile.name) || hostname(),
       lanes: lanes,
-      lanes_min: lanes && min((profile && profile.lanes_min) || lanes, lanes),
+      lanes_from: from,
+      lanes_min:
+        cond do
+          is_nil(lanes) -> nil
+          from == "limit" -> lanes
+          true -> min((profile && profile.lanes_min) || lanes, lanes)
+        end,
       per_core: (profile && profile.load_per_core) || config[:load_per_core] || @per_core
     }
+  end
+
+  defp lanes(profile, config, limit) do
+    cond do
+      profile && profile.lanes -> {profile.lanes, "profile"}
+      config[:lanes] -> {config[:lanes], "loop"}
+      is_integer(limit) and limit > 0 -> {limit, "limit"}
+      true -> {nil, nil}
+    end
+  end
+
+  @doc """
+  The target the watch's start rule obeys: this tick's target, or none on a
+  seat counted at the run limit, which the limit already caps with its own
+  wait line (`coding-loop/FR-2257`).
+  """
+  @spec cap(settings(), map()) :: pos_integer() | nil
+  def cap(%{lanes_from: "limit"}, _target), do: nil
+  def cap(_seat, target), do: target["target"]
+
+  @doc """
+  The `seat_tick` data of one watch tick at `now`: the `target` map, the
+  seat, its lanes and their source, the `running` loops and the idle slots
+  by cause (`idle/1`) of `counts`, `%{running, parked, waiting}`.
+  """
+  @spec tick(settings(), map(), DateTime.t(), map()) :: map()
+  def tick(seat, target, now, %{running: running, parked: parked, waiting: waiting}) do
+    Map.merge(target, %{
+      "seat" => seat.name,
+      "at" => DateTime.to_iso8601(now),
+      "lanes" => seat.lanes,
+      "lanes_from" => seat.lanes_from,
+      "running" => running,
+      "idle" => idle(%{lanes: seat.lanes, running: running, parked: parked, waiting: waiting})
+    })
   end
 
   @doc """
