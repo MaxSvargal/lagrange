@@ -75,6 +75,9 @@ lagrange_loop_mix_real: /usr/local/bin/mix
 # A fallback run here (`coding-loop/FR-1919`): admitted while the CPU is under this busy percent, at most this many at
 # once (empty: the cores / 4, at least 1), each holding a slot file under the slot directory.
 lagrange_loop_mix_cpu_ceil_pct: 80
+# A fallback run another host sends to a lane-gate seat here runs under a CPU quota that keeps this host's CPU busy share
+# at or under this percent, as read at its start (`testing/FR-9162`); empty: no quota.
+lagrange_loop_fallback_cpu_max_pct: 85
 lagrange_loop_mix_local_slots: ""
 lagrange_loop_mix_slot_dir: /run/lagrange-mix
 # The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).

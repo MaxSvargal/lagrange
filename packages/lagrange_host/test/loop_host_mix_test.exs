@@ -9,7 +9,7 @@
 # floor, and a second check host takes it with --fallback unless its CPU is at its ceiling; deployment/FR-2040/S1 a run
 # asks the class its caller names; deployment/FR-2041/S1 the installs run here; coding-loop/FR-2253 a check host that
 # refuses the key is no busy host: the run drops it, a light gate runs in the warm checkout here and a run with no host
-# left exits 69 before its first poll
+# left exits 69 before its first poll; testing/FR-9162/S4 an admitted fallback run gets the CPU quota of the host bound
 defmodule LagrangeHost.LoopHostMixTest do
   use ExUnit.Case, async: true
 
@@ -68,6 +68,7 @@ defmodule LagrangeHost.LoopHostMixTest do
     while [ "${1#--}" != "$1" ]; do
       case "$1" in
         --scope) echo scope >> "$STUB_LOG" ;;
+        --property=CPUQuota=*) echo "quota ${1#--property=CPUQuota=}" >> "$STUB_LOG" ;;
         --working-directory=*) cd "${1#--working-directory=}" ;;
         --setenv=*) export "${1#--setenv=}" ;;
       esac
@@ -595,6 +596,27 @@ defmodule LagrangeHost.LoopHostMixTest do
 
     assert File.read!(Path.join(dir, "state/lagrange/build-fallback.log")) =~
              ~r/Z .*work every seat of demo on gate@seat is busy on gate@second\n/
+  end
+
+  @tag scenario: "testing/FR-9162/S4"
+  test "a fallback run at 79% CPU runs under the quota that leaves the host at 85%, a primary run under none", %{
+    tmp_dir: dir
+  } do
+    bound = [{"LANE_GATE_FALLBACK_CPU_MAX_PCT", "85"}]
+    {out, 3} = mix(dir, ["test"], pair(dir, 79) ++ bound)
+
+    {n, 0} = System.cmd("nproc", [])
+    quota = max(6 * String.to_integer(String.trim(n)), 100)
+    assert log(dir) =~ "quota #{quota}%\n"
+
+    assert out =~
+             "a fallback run at CPU 79.0% busy gets a quota of #{quota}%, under the host bound of 85%",
+           out
+
+    File.write!(Path.join(dir, "stub.log"), "")
+    {_out, 3} = mix(dir, ["test"], bound)
+    assert log(dir) =~ "seat mix test in clone"
+    refute log(dir) =~ "quota"
   end
 
   @tag scenario: "deployment/FR-1676/S4"
