@@ -7,7 +7,7 @@ Recommended: FR-2302 wins for a product the fleet places on the host: the row's 
 ## Trigger
 
 Signature: contradiction
-Criterion: deployment/FR-1529/S3, deployment/FR-2302/S1, deployment/FR-2302/S2
+Criterion: deployment/FR-1529/S3, deployment/FR-479/S1, deployment/FR-2302/S1, deployment/FR-2302/S2
 Iterations affected: lane lghost-1211, task 1.1
 Cost to date on this criterion: $0.00
 
@@ -48,6 +48,7 @@ Capabilities affected: deployment
 - [x] specs/deployment/spec.md (FR-1529/S3 text in `forward-current-main-to-a-check-host`)
 - [ ] tasks.md (regenerate, do not hand-patch)
 - [x] tests for deployment/FR-1529/S3 (rewritten on the lane, `Test-Rewrite:` trailer)
+- [x] tests for deployment/FR-479/S1 (its fleet no longer places `resher`, the row that keeps its own forward; the assertions are unchanged)
 
 ## Alternatives considered
 

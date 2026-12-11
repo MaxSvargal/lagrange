@@ -125,9 +125,24 @@ defmodule LagrangeHost.HostFleetPrimaryTest do
   end
 
   @claim_hosts [
-    %{name: "a", ssh: "git@10.0.0.1", role: :loop, products: ["demo"]},
-    %{name: "ci", ssh: "ci@10.0.0.2", role: :check, products: ["demo"]}
+    %{
+      name: "a",
+      ssh: "git@10.0.0.1",
+      role: :loop,
+      products: ["demo"],
+      host_key: "ssh-ed25519 HOSTA",
+      fleet_key: "ssh-ed25519 KEYA"
+    },
+    %{
+      name: "ci",
+      ssh: "ci@10.0.0.2",
+      role: :check,
+      products: ["demo"],
+      host_key: "ssh-ed25519 HOSTCI",
+      fleet_key: "ssh-ed25519 KEYCI"
+    }
   ]
+  @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
   @primary_url "git@10.0.0.1:/srv/git/demo.git"
 
   defp claim_fleet(dir) do
@@ -151,8 +166,14 @@ defmodule LagrangeHost.HostFleetPrimaryTest do
        %{tmp_dir: dir} do
     {:ok, derived} = Fleet.derive(claim_fleet(dir), "ci")
     assert derived.claim_remotes == %{"demo" => @primary_url}
-    assert {:ok, %{claim_remotes: claims}} = Fleet.derive(claim_fleet(dir), "a")
+    assert {:ok, %{claim_remotes: claims} = primary} = Fleet.derive(claim_fleet(dir), "a")
     assert claims == %{}
+
+    # the ssh leg (deployment/FR-478): the primary's mirror owner admits the CI host's fleet key
+    # under git-shell, and the CI host offers that key to the primary and knows its host key
+    assert primary.authorized == [@git_shell <> " ssh-ed25519 KEYCI"]
+    assert derived.peers == ["10.0.0.1"]
+    assert derived.known_hosts == ["10.0.0.1 ssh-ed25519 HOSTA"]
 
     mirror = seed_mirror(dir)
     seed_clone(dir, mirror)

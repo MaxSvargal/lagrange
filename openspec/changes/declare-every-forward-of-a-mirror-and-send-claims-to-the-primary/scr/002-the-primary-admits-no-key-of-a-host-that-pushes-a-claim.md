@@ -1,6 +1,6 @@
 # SCR-002: the primary admits no key of a host that only pushes claims to it
 
-Status: proposed
+Status: accepted
 
 Recommended: add to `deployment/FR-478` `authorized` the `fleet_key` of each host holding a product whose chain the host heads, with the `git-shell` prefix, and to that host's `peers` and `known_hosts` the head, so a claim push of `deployment/FR-2303` reaches the primary over ssh with the fleet key.
 
@@ -43,9 +43,9 @@ Capabilities affected: deployment
 ## Downstream regeneration required
 
 - [ ] contract.yaml
-- [ ] specs/deployment/spec.md (FR-478)
+- [x] specs/deployment/spec.md (FR-478, MODIFIED in this change's delta)
 - [ ] tasks.md (regenerate, do not hand-patch)
-- [ ] tests for deployment/FR-478/S1 and deployment/FR-2303/S1 (an ssh-shaped check of `authorized` and `peers`)
+- [x] tests for deployment/FR-478/S1 and deployment/FR-2303/S1 (an ssh-shaped check of `authorized` and `peers`)
 
 ## Alternatives considered
 
@@ -54,6 +54,6 @@ Capabilities affected: deployment
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator (grant 13)
+Date: 2026-12-11
+Rationale: claims from the CI host must reach the primary; a git-shell restricted fleet key is least privilege, and the alternatives fail silently or break the non-goal.
