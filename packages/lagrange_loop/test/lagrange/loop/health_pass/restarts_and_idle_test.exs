@@ -1,6 +1,7 @@
 defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
   # protects: coding-loop/FR-1962 a loop unit that restarts more than 3 times in
-  # 15 min is an alert naming its last error line; coding-loop/FR-1947 a check
+  # 15 min is an alert naming its last error line, a system unit too with its
+  # system journal (deployment/FR-2629); coding-loop/FR-1947 a check
   # host idle while work waits is an `idle:HOST` alert naming the top cause.
   use Lagrange.Loop.Case, async: true
 
@@ -37,6 +38,21 @@ defmodule Lagrange.Loop.HealthPass.RestartsAndIdleTest do
 
     File.write!(Path.join(ctx.units, "restarts-dev1.txt"), "")
     assert keyed(pass(ctx, DateTime.utc_now()), "restarts:") == []
+  end
+
+  @tag scenario: "deployment/FR-2629/S2"
+  test "a system unit past 3 restarts is named with its exit status and its system journal",
+       ctx do
+    File.write!(Path.join(ctx.units, "restarts-system.txt"), """
+    lagrange-console-serve.service 4 lagrange-console-serve.service: Main process exited, code=exited, status=203/EXEC
+    """)
+
+    assert [finding] = keyed(pass(ctx, DateTime.utc_now()), "restarts:")
+    assert finding.key == "restarts:system:lagrange-console-serve.service"
+    assert finding.cause =~ "restarted 4 times in 15 min"
+    assert finding.cause =~ "status=203/EXEC"
+    assert finding.act =~ "`journalctl -u lagrange-console-serve.service`"
+    refute finding.act =~ "--user"
   end
 
   defp idle_files!(units, load, agents) do
