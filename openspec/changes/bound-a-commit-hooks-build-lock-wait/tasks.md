@@ -20,4 +20,5 @@
 ## 2. Docs and gates
 
 - [x] 2.1 Document `GATEHOUSE_LOCK_WAIT_S` and the refusal in `packages/gatehouse/README.md`, next to the commit hook. Verify `mix gatehouse.step doc_links` green. {no-behavior: docs} {tier: mechanical}
-- [ ] 2.2 Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate bound-a-commit-hooks-build-lock-wait --strict` and the lane's `mix precommit`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}
+- [x] 2.2 Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate bound-a-commit-hooks-build-lock-wait --strict` and the lane's `mix precommit`. Verify each exits 0. {no-behavior: gate runs} {tier: gate}
+  All four exit 0; `mix precommit` green on tree d0d83bf7f97e (base main 6acb1fb7c) after two fixes: the hook signals its group through Perl, not a shell `kill` with a negative target (`testing/FR-1634`), and the FR-2143 test starts its `mix` children with `Gatehouse.Tests.ChildEnv.env/1`.
