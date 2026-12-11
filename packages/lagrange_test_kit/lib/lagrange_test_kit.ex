@@ -934,7 +934,7 @@ defmodule LagrangeTestKit do
           [url: url]
 
         true ->
-          [hostname: host, port: port, database: database] ++ login
+          [hostname: host, port: port, database: database] ++ Database.socket_opts(uri) ++ login
       end
 
     Application.put_env(otp_app, repo, Keyword.merge(config, settings))
