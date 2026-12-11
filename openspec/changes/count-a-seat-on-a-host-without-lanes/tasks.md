@@ -10,5 +10,6 @@
 
 ## 2. Gates and the host
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate count-a-seat-on-a-host-without-lanes --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000} {tier: gate}
+- [x] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate count-a-seat-on-a-host-without-lanes --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000} {tier: gate}
+  Verified 2026-12-11: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0), `mix openspec.check` exit 0, `openspec validate count-a-seat-on-a-host-without-lanes --strict` valid, `mix precommit` (GATEHOUSE_BASE=daf0e09745, detached, done marker 0) passed on tree a1f786e93b1a.
 - [ ] 2.2 {needs: host 178} {no-behavior: a measurement} {after: 1.1} One hour after the pin carrying 1.1 runs on 178, count the `seat_tick` events of that hour in `lagrange_loop_gate.events` and record the figure here as `MEASURED <date>`, against 0. {tokens: 5000} {tier: mechanical}
