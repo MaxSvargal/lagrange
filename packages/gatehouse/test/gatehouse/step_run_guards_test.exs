@@ -14,7 +14,9 @@ defmodule Gatehouse.StepRunGuardsTest do
   @faults %{
     clean: %{"lib/a.ex" => "defmodule A do\n  def go, do: 1\nend\n# lane\n"},
     readonly: %{"locked/a.txt" => "edited\n"},
-    test_integrity: %{"test/a_test.exs" => String.replace(@test_body, "    assert A.go() > 0\n", "")},
+    test_integrity: %{
+      "test/a_test.exs" => String.replace(@test_body, "    assert A.go() > 0\n", "")
+    },
     both: %{
       "locked/a.txt" => "edited\n",
       "test/a_test.exs" => String.replace(@test_body, "    assert A.go() > 0\n", "")
@@ -77,7 +79,9 @@ defmodule Gatehouse.StepRunGuardsTest do
   test "a name list takes no step arguments and no --files", %{tmp_dir: dir} do
     lane(dir, %{})
 
-    assert_raise Mix.Error, ~r/usage/, fn -> StepRun.main(["readonly,test_integrity", "x"], dir) end
+    assert_raise Mix.Error, ~r/usage/, fn ->
+      StepRun.main(["readonly,test_integrity", "x"], dir)
+    end
 
     assert_raise Mix.Error, ~r/usage/, fn ->
       StepRun.main(["readonly,test_integrity", "--files", "test/a_test.exs"], dir)

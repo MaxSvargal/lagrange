@@ -30,7 +30,13 @@ defmodule Gatehouse.GatesGateEnvGuessTest do
 
     bin = Path.join(dir, "bin")
     log = Path.join(dir, "mix.log")
-    put!(bin, "mix", "#!/bin/sh\nprintf 'MIX_ENV=%s GUESS=%s %s\\n' \"${MIX_ENV-unset}\" \"${GATEHOUSE_GATE_ENV_GUESS-unset}\" \"$*\" >> '#{log}'\n")
+
+    put!(
+      bin,
+      "mix",
+      "#!/bin/sh\nprintf 'MIX_ENV=%s GUESS=%s %s\\n' \"${MIX_ENV-unset}\" \"${GATEHOUSE_GATE_ENV_GUESS-unset}\" \"$*\" >> '#{log}'\n"
+    )
+
     File.chmod!(Path.join(bin, "mix"), 0o755)
 
     path = System.get_env("PATH")
