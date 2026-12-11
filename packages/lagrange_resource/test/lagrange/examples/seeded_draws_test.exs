@@ -66,4 +66,15 @@ defmodule Lagrange.Examples.SeededDrawsTest do
     assert WithoutArgument.values(attribute, 2) == WithoutArgument.values(attribute, 2)
     assert length(WithoutArgument.values(attribute, 2)) == 2
   end
+
+  # A draw such as "\b\n" (RESHER `StorageBin.archive/any_input`, seed 550717): the string type
+  # trims it to "\b" on the way in, and the row holds the value as the type stores it.
+  @tag subject: "verification/FR-9112/a-given-value-is-held-as-the-type-stores-it"
+  test "a given string the type trims is held trimmed, not refused" do
+    resource = Module.concat([@fx, "Doc"])
+    product = Lagrange.Resource.Test.ExamplesProduct
+    tenant = Given.base(:member, product).tenant
+
+    assert %{note: "\b"} = Given.seed(resource, %{note: "\b\n"}, tenant, product)
+  end
 end

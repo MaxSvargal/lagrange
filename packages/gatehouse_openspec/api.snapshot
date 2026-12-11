@@ -181,6 +181,7 @@ fun Gatehouse.OpenSpec.Tasks.parse/1
 fun Gatehouse.OpenSpec.Tasks.paths/1
 fun Gatehouse.OpenSpec.Tier.assign/2
 fun Gatehouse.OpenSpec.Tier.describe/2
+fun Gatehouse.OpenSpec.Tier.names_guarded?/2
 fun Gatehouse.OpenSpec.Tier.write/2
 fun Gatehouse.OpenSpec.Tree.changes_dir/1
 fun Gatehouse.OpenSpec.Tree.load/0
