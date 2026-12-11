@@ -93,7 +93,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
+             ~w(agents-host.txt bare-dev1.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
