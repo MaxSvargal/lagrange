@@ -76,6 +76,7 @@ defmodule Gatehouse.Githooks do
       {top, 0} ->
         script = Path.relative_to(Path.join(package, "priv/bookkeeping_merge.exs"), top)
         driver = "elixir #{script} %O %A %B %P %L"
+
         bookkeeping = [
           {"merge.bookkeeping.name", "Bookkeeping rows"},
           {"merge.bookkeeping.driver", driver}

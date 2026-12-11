@@ -72,8 +72,10 @@ defmodule Ops.Ship do
         list ->
           names = Enum.map_join(list, " ", &elem(&1, 0))
 
-          ["conflicted, for one agent: merge origin/main into each branch, resolve, commit, " <>
-             "then `mix lagrange.ship #{names}`"] ++
+          [
+            "conflicted, for one agent: merge origin/main into each branch, resolve, commit, " <>
+              "then `mix lagrange.ship #{names}`"
+          ] ++
             for({branch, paths} <- list, do: "  #{branch}: #{Enum.join(paths, ", ")}")
       end
 
@@ -99,7 +101,11 @@ defmodule Ops.Ship do
             ship(ctx, branch, report, tries - 1)
 
           :moved ->
-            red(report, branch, "origin/main moved twice while it shipped; run this command again")
+            red(
+              report,
+              branch,
+              "origin/main moved twice while it shipped; run this command again"
+            )
 
           {:error, message} ->
             red(report, branch, message)
@@ -187,13 +193,22 @@ defmodule Ops.Ship do
     args = ["gatehouse.affected", "--since", main]
 
     case Land.run_mix(ctx.mix, ctx.dir, args, ctx.env) do
-      0 -> :ok
-      status -> {:red, "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+      0 ->
+        :ok
+
+      status ->
+        {:red,
+         "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
     end
   end
 
   defp push(ctx, head, main) do
-    args = ["push", "--force-with-lease=refs/heads/main:#{main}", "origin", "#{head}:refs/heads/main"]
+    args = [
+      "push",
+      "--force-with-lease=refs/heads/main:#{main}",
+      "origin",
+      "#{head}:refs/heads/main"
+    ]
 
     case cmd(ctx.root, args, [Land.keepalive() | ctx.env]) do
       {_, 0} ->
@@ -202,7 +217,8 @@ defmodule Ops.Ship do
       {out, _} ->
         with :ok <- fetch(ctx) do
           if rev(ctx.root, "origin/main") == main,
-            do: {:error, "the push of #{head} failed and main did not move:\n" <> String.trim(out)},
+            do:
+              {:error, "the push of #{head} failed and main did not move:\n" <> String.trim(out)},
             else: :moved
         end
     end
