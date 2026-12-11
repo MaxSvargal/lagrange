@@ -113,6 +113,8 @@ exit 0
     end
 
     {out, 0} = converge(dir, %{})
-    assert File.read!(settings(dir, "lane-gate-demo.env")) =~ ~r/^LANE_GATE_MEM_FULL_AVG10=5$/m, out
+
+    assert File.read!(settings(dir, "lane-gate-demo.env")) =~ ~r/^LANE_GATE_MEM_FULL_AVG10=5$/m,
+           out
   end
 end

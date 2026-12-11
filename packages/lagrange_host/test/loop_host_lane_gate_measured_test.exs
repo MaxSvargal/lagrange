@@ -211,7 +211,9 @@ exec "$@"
 
     {out, 75} = entry(dir, [])
 
-    assert out =~ "memory pressure 5.00 at or over the bound 5 (full avg10); the host is busy", out
+    assert out =~ "memory pressure 5.00 at or over the bound 5 (full avg10); the host is busy",
+           out
+
     refute started?(dir), out
   end
 
