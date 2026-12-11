@@ -2,9 +2,9 @@
 
 The owner, 2026-12-11 (chat, translated): "Fix all the problems", about the load of the check host 178.
 
-Three causes keep 178 over its bound while the second check host, 130, sits idle:
+Three causes keep 178 over its bound while the second check host, 130, sits idle (the numbers and paths in `## Evidence`):
 
-- `lagrange-lane-run` asks only the first check host. The role writes `LANE_RUN_HOST` from the first row of `lagrange_check_hosts` (`testing/FR-1554`), so a focused run waits on 178 and never goes to 130. `lagrange-mix` already overflows to the next host with `--fallback` (`coding-loop/FR-1919`); the focused-run client does not.
+- `lagrange-lane-run` asks only the first check host. The role writes `LANE_RUN_HOST` from the first row of `lagrange_check_hosts` (`testing/FR-1554`), so a focused run waits on 178 and never goes to 130 (`lagrange@e5652cefe0:packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-run.env.j2:3`). `lagrange-mix` already overflows to the next host with `--fallback` (`coding-loop/FR-1919`); the focused-run client does not.
 - VMs started outside the loop owner's user manager busy-wait. `testing/FR-908` turns busy-wait off only for a gate's child VMs and `deployment/FR-2306` only for the owner's user units. `lagrange-as` resets the environment of every command it starts (seats, `gatehouse.heavy`, a check host's mix runs), and a pool account's login shell sets nothing.
 - A queued heavy run has no wall time unless its enqueuer passes `--timeout`. `lagrange-prepush` enqueues without one, and the quiet bound of `testing/FR-1356` (adopted by `bound-every-gate-wait`, `testing/FR-1397`) fires only on a run that prints nothing and uses no CPU, so a run spinning one core never ends.
 
