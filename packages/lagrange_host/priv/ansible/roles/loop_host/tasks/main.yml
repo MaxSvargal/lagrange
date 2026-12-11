@@ -125,6 +125,23 @@
       tags: [loop_host]
   when: lagrange_serve_rows | length > 0 or lagrange_serve_static_sites | length > 0
 
+# On every converge, with no serving row too: a dropped row's unit would restart forever on a missing release.
+- name: A row that no longer serves loses its unit, and its account, data and release stay (`deployment/FR-2628`)
+  ansible.builtin.script:
+    cmd: lagrange-serve-units {{ lagrange_serve_units }} {{ lagrange_serve_names | join(' ') }}
+  environment:
+    LAGRANGE_SERVE_UNITS_DRY: "{{ '1' if ansible_check_mode else '0' }}"
+  check_mode: false
+  changed_when: lagrange_serve_units_retired.stdout is search('^retired ', multiline=True)
+  register: lagrange_serve_units_retired
+
+- name: A foreign serve unit stays, and the converge names it
+  ansible.builtin.debug:
+    msg: >-
+      {{ lagrange_serve_units_retired.stdout_lines | select('match', '^kept-foreign ') | list }}
+      are not written by this role and stay as they are
+  when: lagrange_serve_units_retired.stdout is search('^kept-foreign ', multiline=True)
+
 - name: The steward's account, policy, sudoers lines and timer, with no production key (coding-loop/FR-366)
   ansible.builtin.include_tasks:
     file: steward.yml

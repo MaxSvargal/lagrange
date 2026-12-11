@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-2628).
+#
+# Retire the serve units the loop_host role wrote for rows that no longer serve:
+#   lagrange-serve-units DIR [KEEP...]
+#
+# KEEP names the current serving rows (the unit is KEEP-serve.service). Any other DIR/*-serve.service whose first line
+# starts with the role's header is stopped, disabled, cleared of its failed state and removed, and the daemon reloads
+# once after the last one; a unit file without the header is the host owner's and stays. Each file is one output line,
+# `retired PATH` or `kept-foreign PATH`. The row's account, database, release directory and secrets stay. With
+# LAGRANGE_SERVE_UNITS_DRY=1 nothing changes, and the `retired` lines say what would be. LAGRANGE_SYSTEMCTL stands in
+# for systemctl.
+set -euo pipefail
+
+[ $# -ge 1 ] || { echo 'usage: lagrange-serve-units DIR [KEEP...]' >&2; exit 2; }
+dir="$1"
+shift
+prefix='# Written by the loop_host role'
+systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
+dry="${LAGRANGE_SERVE_UNITS_DRY:-}"
+
+[ -d "$dir" ] || exit 0
+shopt -s nullglob
+retired=0
+for path in "$dir"/*-serve.service; do
+  unit="$(basename "$path")"
+  stem="${unit%-serve.service}"
+  keep=0
+  for name in "$@"; do
+    [ "$name" = "$stem" ] && keep=1
+  done
+  [ "$keep" = 1 ] && continue
+  first=''
+  IFS= read -r first < "$path" || true
+  if [[ "$first" != "$prefix"* ]]; then
+    echo "kept-foreign $path"
+    continue
+  fi
+  if [ "$dry" != 1 ]; then
+    "$systemctl" disable --now "$unit" || true
+    "$systemctl" reset-failed "$unit" 2> /dev/null || true
+    rm -f -- "$path"
+  fi
+  retired=1
+  echo "retired $path"
+done
+if [ "$retired" = 1 ] && [ "$dry" != 1 ]; then
+  "$systemctl" daemon-reload
+fi

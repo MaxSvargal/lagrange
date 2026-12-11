@@ -1,6 +1,6 @@
 ## 1. The dropped row's unit (`deployment/FR-2628`)
 
-- [ ] 1.1 Write `deployment/FR-2628/S1` and `S2` first in `packages/lagrange_host/test/lagrange_serve_units_script_test.exs` over a temporary unit directory and a logging systemctl stub; red on the base, which has no script. Then add `files/lagrange-serve-units` and its task in `tasks/main.yml` with no `when` (design D1, D2). {tokens: 30000} {tier: standard}
+- [x] 1.1 Write `deployment/FR-2628/S1` and `S2` first in `packages/lagrange_host/test/lagrange_serve_units_script_test.exs` over a temporary unit directory and a logging systemctl stub; red on the base, which has no script. Then add `files/lagrange-serve-units` and its task in `tasks/main.yml` with no `when` (design D1, D2). {tokens: 30000} {tier: standard}
   Verify: `MIX_DEPS_PATH=../../deps mix test test/lagrange_serve_units_script_test.exs` in packages/lagrange_host, 5 passed.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-serve-units -- the `rm -f -- "$path"` line replaced by a no-op.
   Caught-by: deployment/FR-2628/S1 (the unit file still existed).
