@@ -402,6 +402,29 @@
   changed_when: lagrange_repo_unit_dropin.stdout | trim == 'removed'
   when: lagrange_repo_unit_file.stat.exists
 
+# deployment/FR-2630: the loop unit, and the build it runs, is first on the CPU; a moved unit restarts below.
+- name: The loop unit's drop-in directory
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when: lagrange_repo_unit_file.stat.exists
+
+- name: The loop unit runs in loop.slice
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-2630); a hand edit is restored.
+      [Service]
+      Slice=loop.slice
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/10-loop-slice.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_unit_slice
+  when: lagrange_repo_unit_file.stat.exists
+
 - name: Whether the unit is enabled and active, read as the account
   ansible.builtin.command:
     argv:
@@ -476,7 +499,8 @@
       (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
       (lagrange_repo_moved is not skipped and lagrange_repo_moved.stdout | trim == 'moved') or
       (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
-      (lagrange_repo_env_removed is changed) or (lagrange_repo_unit_dropin is changed)
+      (lagrange_repo_env_removed is changed) or (lagrange_repo_unit_dropin is changed) or
+      (lagrange_repo_unit_slice is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:
