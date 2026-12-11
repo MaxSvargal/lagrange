@@ -94,9 +94,12 @@ defmodule LagrangeHost.EnvVariablesTaskTest do
              })
   end
 
-  test "the platform names the kernel and instance lines write pass without a product extension", %{tmp_dir: dir} do
+  test "the platform names the kernel and instance lines write pass without a product extension",
+       %{tmp_dir: dir} do
     {:ok, defaults} =
-      YamlElixir.read_from_file(Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml"))
+      YamlElixir.read_from_file(
+        Path.join(LagrangeHost.package_roles(), "platform/defaults/main.yml")
+      )
 
     assert {_out, 0} =
              converge(
