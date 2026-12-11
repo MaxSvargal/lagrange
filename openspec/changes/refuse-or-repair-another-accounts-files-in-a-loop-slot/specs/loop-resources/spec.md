@@ -14,11 +14,11 @@ When the loop prepares a slot, every file of the slot outside `deps/` and `_buil
 - **WHEN** the slot is prepared
 - **THEN** the prepare returns an error naming that path and its owner
 
-### Requirement: `coding-loop/FR-1979` - a turn run as a pool account owns the slot's deps files it meets
+### Requirement: `coding-loop/FR-1979` - a turn run as a pool account copies none of the slot's deps tree
 
-Before a coder turn runs as a pool account in a slot (`coding-loop/FR-240`), each file under `deps/` of the slot that another account owns SHALL become that account's own copy, with its content, mode and modification time kept, wherever its directory lets the account write. A file whose directory it cannot write SHALL stay as it is and the turn SHALL still run. Files the account already owns SHALL be left in place. Files under `_build/` SHALL stay as they are: the turn builds in its own root (`deployment/FR-494`), and a runner's build tree the turn took would be removed at the slot's next switch.
+A coder turn run as a pool account in a slot (`coding-loop/FR-240`) SHALL use the slot's `deps/` as the pool's one tree, in place: it SHALL copy, move and re-own no file there, whoever owns it, and the worktree's group gives every pool account read and write on it (`coding-loop/FR-514`). Files under `_build/` SHALL stay as they are: the turn builds in its own root (`deployment/FR-494`).
 
-#### Scenario: another account's deps files become the turn's own, its build files stay {#coding-loop/FR-1979/S1}
-- **GIVEN** a slot whose `deps/lagrange/.fetch` and `_build/test/lib/app/ebin/a.beam` another account owns, a file of `_build/as-dev2`, and a file of another account in a directory no account may write
+#### Scenario: another account's deps and build files stay the same files {#coding-loop/FR-1979/S1}
+- **GIVEN** a slot whose `deps/lagrange/.fetch` and `_build/test/lib/app/ebin/a.beam` another account owns, and a file of `_build/as-dev2`
 - **WHEN** a turn runs as `dev2`
-- **THEN** `.fetch` is a new file with the same content, mode and modification time, and `a.beam`, the `_build/as-dev2` file and the file in the closed directory are the same files as before
+- **THEN** each of the three is the same file as before, with the same content
