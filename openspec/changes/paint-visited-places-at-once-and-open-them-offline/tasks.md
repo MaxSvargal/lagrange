@@ -4,7 +4,7 @@
 
 ## 2. Snapshots and their invalidation (`web-shell/FR-1956`, `FR-1957`, `FR-1960/S1`, `S2`)
 
-- [ ] 2.1 Test first: `packages/live_optimistic/assets/js/snapshots.test.js` (`FR-1956/S1`, `S2`, `FR-1957/S1`, `S2`, `FR-1960/S1`, `S2`) over an in-memory backend, run per scenario by `packages/live_optimistic/test/live_optimistic/js_test.exs`. Then `assets/js/snapshots.js` (D2, D3). Verify: `cd packages/live_optimistic && node --test assets/js/*.test.js`. {tier: standard} {tokens: 40000}
+- [x] 2.1 Test first: `packages/live_optimistic/assets/js/snapshots.test.js` (`FR-1956/S1`, `S2`, `FR-1957/S1`, `S2`, `FR-1960/S1`, `S2`) over an in-memory backend, run per scenario by `packages/live_optimistic/test/live_optimistic/js_test.exs`. Then `assets/js/snapshots.js` (D2, D3). Verify: `cd packages/live_optimistic && node --test assets/js/*.test.js`. {tier: standard} {tokens: 40000}
   Fault-injection: packages/live_optimistic/assets/js/snapshots.js:34 -- evict nothing past the limit (`slice(0, 0)`)
   Caught-by: packages/live_optimistic/assets/js/snapshots.test.js:34 -- "web-shell/FR-1956/S2 the least recently visited location leaves past the limit" fails
   Fault-injection: packages/live_optimistic/assets/js/snapshots.js:40 -- drop only on `all`, ignoring the records
