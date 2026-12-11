@@ -80,7 +80,7 @@ defmodule Gatehouse.GatePreflightTest do
   test "a lock that moved after the install ends the prepush at 75 before any step", %{dir: dir} do
     assets!(dir, %{"node_modules/a" => package("2.0.0")}, %{"node_modules/a" => package("1.0.0")})
 
-    assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+    assert catch_exit(prepush([free: 40 * @gib], BrowserGate)) == {:shutdown, 75}
 
     assert_received {:mix_shell, :error, [text]}
     assert text =~ "environment:"
@@ -110,7 +110,7 @@ defmodule Gatehouse.GatePreflightTest do
       "a.txt" => "a\n"
     })
 
-    assert catch_exit(prepush(free: 40 * @gib)) == {:shutdown, 75}
+    assert catch_exit(prepush([free: 40 * @gib], BrowserGate)) == {:shutdown, 75}
 
     assert_received {:mix_shell, :error, [text]}
     assert text =~ "assets/node_modules is missing"
@@ -388,6 +388,60 @@ defmodule Gatehouse.GatePreflightTest do
       assert micros < 10_000_000
       Task.shutdown(answer, :brutal_kill)
     end
+  end
+
+  defp tools!(dir) do
+    GitFixture.repo!(dir, %{
+      "tools/package-lock.json" => lock(%{"node_modules/a" => package("1.0.0")}),
+      "a.txt" => "a\n"
+    })
+  end
+
+  defp step(npm),
+    do: %Gatehouse.Step{name: "s", run: fn _ -> :ok end, fix: {:edit, "x"}, npm: npm}
+
+  @tag scenario: "testing/FR-1236/S5"
+  test "a lock no step lists passes unnamed, one a step lists exits 75 naming it", %{dir: dir} do
+    tools!(dir)
+
+    assert {:ok, text} = Preflight.run(root: dir, free: 40 * @gib, steps: [step([])])
+    refute text =~ "tools/package-lock.json"
+
+    assert {:ok, _} = Preflight.run(root: dir, free: 40 * @gib, steps: [step(["assets"])])
+
+    assert {:gaps, [_head, line]} =
+             Preflight.run(root: dir, free: 40 * @gib, steps: [step(["tools"])])
+
+    assert line =~ "tools/node_modules is missing"
+    assert line =~ "npm ci --prefix tools"
+  end
+
+  @tag scenario: "testing/FR-1236/S5"
+  test "a caller that passes no steps has every tracked lock checked", %{dir: dir} do
+    tools!(dir)
+
+    assert {:gaps, [_head, line]} = Preflight.run(root: dir, free: 40 * @gib)
+    assert line =~ "npm ci --prefix tools"
+  end
+
+  @tag scenario: "testing/FR-1236/S5"
+  test "the browser of a lock no step lists is not asked for", %{dir: dir} do
+    GitFixture.repo!(dir, %{
+      "tools/package-lock.json" => lock(%{}),
+      "tools/node_modules/.package-lock.json" => lock(%{}),
+      "tools/node_modules/playwright-core/browsers.json" =>
+        JSON.encode!(%{"browsers" => [%{"name" => "chromium", "revision" => "9999"}]}),
+      ".gitignore" => "node_modules/\n",
+      "a.txt" => "a\n"
+    })
+
+    cache = Path.join(dir, "empty-cache")
+    File.mkdir_p!(cache)
+    opts = [root: dir, free: 40 * @gib, browsers_path: cache]
+
+    assert {:ok, _} = Preflight.run([steps: [step([])]] ++ opts)
+    assert {:gaps, lines} = Preflight.run([steps: [step(["tools"])]] ++ opts)
+    assert Enum.any?(lines, &(&1 =~ "Playwright browser"))
   end
 
   describe "testing/FR-1412 static assets" do
