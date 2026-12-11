@@ -1,5 +1,6 @@
 # protects: deployment/FR-1587/S1 and S2, the loop_host role renders the CPU pressure bound, the two fallback peaks and
-# the memory reserve into every lane-gate env file, and fails the play on a value out of range, naming the variable
+# the memory reserve into every lane-gate env file, and fails the play on a value out of range, naming the variable;
+# deployment/FR-9175/S1, the same for the memory pressure bound
 defmodule LagrangeHost.LoopHostLaneGatePressureEnvTest do
   use ExUnit.Case, async: true
 
@@ -97,5 +98,21 @@ exit 0
       assert out =~ name, out
       refute File.exists?(settings(dir, "lane-gate-demo.env")), out
     end
+  end
+
+  @tag scenario: "deployment/FR-9175/S1"
+  test "the memory pressure bound renders and a bad one fails the play", %{tmp_dir: dir} do
+    seed_mirror(dir)
+
+    for value <- [0, 101, "high"] do
+      {out, status} = converge(dir, %{"lagrange_loop_lane_gate_mem_full_avg10" => value})
+
+      assert status != 0, out
+      assert out =~ "lagrange_loop_lane_gate_mem_full_avg10", out
+      refute File.exists?(settings(dir, "lane-gate-demo.env")), out
+    end
+
+    {out, 0} = converge(dir, %{})
+    assert File.read!(settings(dir, "lane-gate-demo.env")) =~ ~r/^LANE_GATE_MEM_FULL_AVG10=5$/m, out
   end
 end
