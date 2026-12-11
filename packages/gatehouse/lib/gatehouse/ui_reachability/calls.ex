@@ -27,7 +27,9 @@ defmodule Gatehouse.UiReachability.Calls do
   @doc "`[{module, bytecode}]` of the `.beam` files of `dir`."
   def ebin_beams(dir) do
     for path <- Path.wildcard(Path.join(dir, "*.beam")),
-        do: {path |> Path.basename(".beam") |> String.to_atom(), File.read!(path)}
+        binary = File.read!(path),
+        {:ok, {module, []}} <- [:beam_lib.chunks(binary, [])],
+        do: {module, binary}
   end
 
   @doc """

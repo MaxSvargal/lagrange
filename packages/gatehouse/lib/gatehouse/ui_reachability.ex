@@ -1,22 +1,10 @@
 defmodule Gatehouse.UiReachability do
   @moduledoc """
   The UI reachability check of an Ash and Phoenix product
-  (`verification/FR-9162`, `verification/FR-9163`, `verification/FR-9164`,
-  `verification/FR-9165`). `check/1` takes every input as an argument and
-  returns `%{findings:, notes:}`.
-
-  The screen entry points are the GET routes of the routers outside the
-  excluded prefixes and outside modules compiled from `test/`: a LiveView's
-  callbacks and its `live_session` `on_mount/4` hooks, every public function
-  of a controller. A module literal in a reached function adds a live
-  component's callbacks, a Reactor saga's steps and a UI declaration's
-  actions (`Gatehouse.UiReachability.Declarations`). A LiveView whose
-  `mount/3` names a UI declaration is a derived screen, and its route is
-  reached. Other LiveView routes are reached from `/`, the navigation paths
-  and the `public` rows, through the screen modules and their `~p` links.
-
-  An exemption row is `<target> | <kind> | <proof> | <reason>`, the target
-  `Module#action`, `route <path>` or `task <name>`.
+  (`verification/FR-9162` to `verification/FR-9165`): the actions the screen
+  entry points reach, a derived screen's declaration included, the LiveView
+  routes the navigation reaches, and the exemption rows
+  `<target> | <kind> | <proof> | <reason>` checked against both.
   """
   @moduledoc tier: :internal
   @compile {:no_warn_undefined,
@@ -363,7 +351,7 @@ defmodule Gatehouse.UiReachability do
   defp paper_trail_version?(resource) do
     case resource |> Module.split() |> Enum.split(-1) do
       {[_ | _] = parent, ["Version"]} ->
-        parent = Module.concat(parent)
+        parent = existing(Enum.join(parent, "."))
 
         resource?(parent) and AshPaperTrail.Resource in Ash.Resource.Info.extensions(parent)
 
@@ -713,14 +701,14 @@ defmodule Gatehouse.UiReachability do
 
   defp proven?(%{kind: "called_by", via: via} = row, context) do
     case String.split(via, "#") do
-      [resource, host] -> names_action?(Module.concat([resource]), host, row, context)
+      [resource, host] -> names_action?(existing(resource), host, row, context)
       [_module] -> module_reaches?(row, context)
       _other -> false
     end
   end
 
   defp proven?(%{kind: "dispatch", via: via} = row, context) do
-    module = Module.concat([via])
+    module = existing(via)
     {_resource, action} = context.actions[row.target]
 
     Enum.any?(context.found.ambiguous, fn {{caller, _name, _arity}, name} ->
@@ -730,7 +718,7 @@ defmodule Gatehouse.UiReachability do
 
   defp proven?(%{kind: "loaded", via: via} = row, context) do
     {resource, action} = context.actions[row.target]
-    source = Module.concat([via])
+    source = existing(via)
 
     match?(%{name: ^action}, Ash.Resource.Info.primary_action(resource, :read)) and
       resource?(source) and
@@ -739,7 +727,7 @@ defmodule Gatehouse.UiReachability do
 
   defp proven?(%{kind: "library", via: via} = row, context) do
     {resource, _action} = context.actions[row.target]
-    Module.concat([via]) in Ash.Resource.Info.extensions(resource)
+    existing(via) in Ash.Resource.Info.extensions(resource)
   end
 
   defp proven?(%{kind: "api_only", via: "-"} = row, context) do
@@ -765,7 +753,7 @@ defmodule Gatehouse.UiReachability do
   defp proven?(_row, _context), do: false
 
   defp module_reaches?(%{via: via, target: target}, context) do
-    module = Module.concat([via])
+    module = existing(via)
     entries = if saga?(module), do: [], else: public_functions(context.definitions, module)
     context.actions[target] in reach_from(entries, [module], context).actions
   end
@@ -795,7 +783,15 @@ defmodule Gatehouse.UiReachability do
 
   defp mentions?(term, atom), do: term == atom
 
-  defp resource?(module), do: Code.ensure_loaded?(module) and Ash.Resource.Info.resource?(module)
+  defp resource?(module),
+    do: module != nil and Code.ensure_loaded?(module) and Ash.Resource.Info.resource?(module)
+
+  # A row names a module that exists or none: an unknown name stays unproven, and no atom is made for it.
+  defp existing(name) do
+    String.to_existing_atom("Elixir." <> name)
+  rescue
+    ArgumentError -> nil
+  end
 
   defp unproven(%{kind: "background", via: "AshOban"}, _context),
     do: "the action is not in the AshOban triggers of its resource"

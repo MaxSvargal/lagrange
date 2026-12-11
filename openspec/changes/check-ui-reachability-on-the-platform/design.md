@@ -23,3 +23,50 @@ See proposal.md, Why. Read on RESHER `main`: `ResherGates.UiReachability.check/1
 
 - The walk reads every beam of the app on every `source_rules` run; on RESHER's tree that was a prepush cost. If the step's time grows past its budget, the follow-up is a cache keyed by the ebin's digests, not a toggle.
 - RESHER's 130 baselined findings would fail its precommit once it adopts the rule; it lists each as a `debt` row with its change first (or the derived reach clears them).
+
+## Forward review
+
+### Related changes
+
+- The stopped lane `lgreach-1211` started a new extension point for this gate; its work is discarded and this change replaces it with a module of the existing `source_rules:` mechanism.
+- `verification/FR-1252` (`Gatehouse.DomainBoundaries`): the other product-facing check over a product's Ash domains; it reads source text, this rule reads bytecode, and neither calls the other.
+
+### Options
+
+Two-way door: a product drops the module from `source_rules: [modules:]` and the rule is gone; the rows stay as data. The rejected option was a new extension point for UI libraries (the owner: the existing mechanisms suffice).
+
+### Load and time budget
+
+One read of the app's beams' `debug_info` per `source_rules` run, one call graph, one walk from the entry points and one per proven row; RESHER ran the same walk in its prepush. Without the section the rule reads nothing.
+
+### Complexity
+
+Four modules: the rule (settings and inputs), the check, the call graph and the declaration reader. No new step, behaviour, callback or setting outside the rule's section.
+
+### Resource bounds
+
+Bounded by the app's beams: each function node is walked once (`state.functions`), each module expanded once (`state.modules`). The rule runs under the source rule heap cap (`verification/FR-904`).
+
+### Recursion and re-entry
+
+The walk and the route follow keep visited sets, so a cycle of calls, links or nested sagas ends. A second run on the same tree gives the same findings.
+
+### Failure and degraded mode
+
+A module without `debug_info` is a finding naming it, not a silent gap. A missing optional library (Reactor, AshOban, AshJsonApi, `ash_sdui`) leaves its proof or reach unused: the rows that need it are named unproven, the person sees why.
+
+### Security and tenancy
+
+Reads the product's own bytecode, rows and git history; writes nothing; makes no atom from a row (`no_runtime_atoms`).
+
+### Public interface
+
+New public module `Gatehouse.SourceRules.UiReachability` (`rules/0`, `check/1`) and its `source_rules: [ui_reachability:]` keys: `routers:`, `exemptions:`, `navigation:`, `release:`, `excluded:`, `app:`.
+
+### Observability
+
+Each finding names its target, file and line and the fix; a new non-debt row is printed as reported, for review.
+
+### Second and third step
+
+RESHER adopts the rule and deletes its copy (task 3.3). If the walk's time grows past the step's budget, cache the read by the ebin's digests.
