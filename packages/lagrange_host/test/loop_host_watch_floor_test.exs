@@ -80,7 +80,7 @@ echo "systemctl $*" >> "$STUB_LOG"
   end
 
   @tag scenario: "deployment/FR-2637/S2"
-  test "S2 a floor over app.slice's MemoryHigh is refused and no slice is written", %{tmp_dir: dir} do
+  test "S2 a floor over app.slice's MemoryHigh is refused, no slice written", %{tmp_dir: dir} do
     {out, code} = slices(dir, %{"lagrange_loop_watch_memory_min_pct" => 30})
 
     assert code != 0, out
@@ -91,7 +91,7 @@ echo "systemctl $*" >> "$STUB_LOG"
   end
 
   @tag scenario: "deployment/FR-2637/S3"
-  test "S3 a watched loop unit is avoided by oomd above its floor, an unwatched one is left alone",
+  test "S3 a watched loop unit is avoided by oomd above its floor, an unwatched one is not",
        %{tmp_dir: dir} do
     mirror = seed_mirror(dir)
     mirror_copy(dir, "fresh")
@@ -117,6 +117,7 @@ echo "systemctl $*" >> "$STUB_LOG"
     assert body =~ ~r/^\[Service\]$/m, body
     assert body =~ ~r/^ManagedOOMPreference=avoid$/m, body
     assert body =~ ~r/^MemoryMin=2%$/m, body
-    refute File.exists?(Path.join(units, "lagrange-loop-fresh.service.d/10-lagrange-oom.conf")), out
+    fresh = Path.join(units, "lagrange-loop-fresh.service.d/10-lagrange-oom.conf")
+    refute File.exists?(fresh), out
   end
 end

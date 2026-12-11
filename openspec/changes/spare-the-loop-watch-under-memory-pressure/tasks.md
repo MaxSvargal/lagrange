@@ -15,7 +15,7 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/repo.yml -- the watch drop-in written with
   `ManagedOOMPreference=prefer`
   Caught-by: packages/lagrange_host/test/loop_host_watch_floor_test.exs:94 -- "S3 a watched loop unit is avoided by oomd
-  above its floor, an unwatched one is left alone" finds no `ManagedOOMPreference=avoid`
+  above its floor, an unwatched one is not" finds no `ManagedOOMPreference=avoid`
 
 ## 2. No run starts into memory pressure (`deployment/FR-2638`)
 
@@ -31,11 +31,11 @@
   tests run in the next `mix test.tiers` on a host that is not converged.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- `mem_pressure` read
   `avg10=` of the `full` line as `avg60=`; the fixture at `full avg10=10.00` was refused at 39.00
-  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs:180 -- "S1 memory pressure over the
-  bound refuses a claim, at the bound it runs"
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs:182 -- "S1 memory pressure over the
+  bound refuses, at the bound it runs"
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the heavy queue waits
   on the cost alone (`heavy_wait` without `mem_pressed`)
-  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs:227 -- "S2 the heavy run's wait on
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs:230 -- "S2 the heavy run's wait on
   memory is bounded" runs the prepush at once
 
 ## 3. Gates

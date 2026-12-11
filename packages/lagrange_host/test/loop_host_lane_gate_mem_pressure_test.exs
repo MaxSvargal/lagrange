@@ -125,7 +125,8 @@ exec "$@"
   defp cpu(dir) do
     File.write!(
       Path.join(dir, "pressure"),
-      "some avg10=1.00 avg60=1.00 avg300=1.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
+      "some avg10=1.00 avg60=1.00 avg300=1.00 total=1\n" <>
+        "full avg10=0.00 avg60=0.00 avg300=0.00 total=0\n"
     )
   end
 
@@ -145,7 +146,8 @@ exec "$@"
   end
 
   defp entry(dir, extra, args) do
-    path = if File.exists?(Path.join(dir, "tree.bundle")), do: Path.join(dir, "tree.bundle"), else: bundle(dir)
+    saved = Path.join(dir, "tree.bundle")
+    path = if File.exists?(saved), do: saved, else: bundle(dir)
 
     System.cmd(
       "sh",
@@ -177,7 +179,7 @@ exec "$@"
   end
 
   @tag scenario: "deployment/FR-2638/S1"
-  test "S1 memory pressure over the bound refuses a claim, at the bound it runs", %{tmp_dir: dir} do
+  test "S1 memory pressure over the bound refuses, at the bound it runs", %{tmp_dir: dir} do
     settings = File.read!(Path.join(home(dir), ".config/lagrange/lane-gate-demo.env"))
     assert settings =~ "LANE_GATE_MEM_PRESSURE=10\n", settings
 
@@ -217,7 +219,8 @@ exec "$@"
     {out, 0} = Task.await(run, 120_000)
 
     assert out =~
-             "place 1, memory pressure 25.00 over the bound 10 (full avg10); the run waits in the heavy queue",
+             "place 1, memory pressure 25.00 over the bound 10 (full avg10); " <>
+               "the run waits in the heavy queue",
            out
 
     assert out =~ "heavy runs gatehouse.heavy -- mix prepush", out
