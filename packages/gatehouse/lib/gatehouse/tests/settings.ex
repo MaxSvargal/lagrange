@@ -21,7 +21,9 @@ defmodule Gatehouse.Tests.Settings do
   lane pool averages (`testing/FR-1305`). `fixture_builders:`
   (`[{module, function}]`, none) names the builders a `setup` that ignores
   its context may not call, read by `LagrangeGen.TestHygiene`'s
-  `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
+  `setup_rebuilds` rule (`testing/FR-1100`). `retired_helpers:`
+  (`[{key, matcher, replacement}]`, none) names the helpers
+  `Gatehouse.Tests.RetiredHelpers` holds to their rows (`testing/FR-1838`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`).
 
@@ -114,6 +116,7 @@ defmodule Gatehouse.Tests.Settings do
     admission_window: 5,
     inert_uses: [],
     fixture_builders: [],
+    retired_helpers: [],
     partitions: :auto,
     scenario_tags: [:scenario],
     scenario_results: nil,
@@ -239,6 +242,7 @@ defmodule Gatehouse.Tests.Settings do
     :long_pole,
     :admission_window,
     :fixture_builders,
+    :retired_helpers,
     :partitions,
     :scenario_tags,
     :scenario_results

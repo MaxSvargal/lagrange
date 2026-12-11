@@ -66,6 +66,23 @@ defmodule Gatehouse.PresetTest do
     end
   end
 
+  # protects: testing/FR-1838 - the product precommit holds retired_helpers after ceilings, scoped to its inputs
+  test "the product precommit runs retired_helpers after ceilings and skips a diff it cannot affect" do
+    steps = :product |> Gatehouse.Preset.steps(:precommit) |> Gatehouse.Steps.build()
+    names = Enum.map(steps, & &1.name)
+
+    assert Enum.drop_while(names, &(&1 != "ceilings")) |> Enum.take(2) ==
+             ~w(ceilings retired_helpers)
+
+    step = Enum.find(steps, &(&1.name == "retired_helpers"))
+    plan = &Gatehouse.Planner.plan(step, &1, fn _, _ -> flunk("no planner") end)
+
+    assert plan.(["lib/shop.ex", "config/config.exs", "README.md"]) == :skip
+
+    for path <- ~w(.gatehouse.exs retired_helpers.ceiling test/shop/order_test.exs),
+        do: assert(plan.([path]) == {:run, []}, path)
+  end
+
   test "gates: without a preset lists only its own steps" do
     assert [:format] |> Gatehouse.Steps.build() |> Enum.map(& &1.name) == ["format"]
 

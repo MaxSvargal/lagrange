@@ -21,6 +21,7 @@ defmodule Gatehouse.Preset do
     :template_lock,
     :domain_boundaries,
     :ceilings,
+    :retired_helpers,
     :upstream_pins
   ]
   @product_prepush [:connection, :sobelow, :"deps.audit", :"test.affected"]

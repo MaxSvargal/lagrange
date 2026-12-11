@@ -379,6 +379,8 @@ fun Gatehouse.Tests.Closure.unpassed/2
 fun Gatehouse.Tests.Closure.unpassed/3
 fun Gatehouse.Tests.Closure.unpassed_in/2
 fun Gatehouse.Tests.Closure.unpassed_in/3
+fun Gatehouse.Tests.GitEnv.isolate/0
+fun Gatehouse.Tests.GitEnv.location/0
 fun Gatehouse.Tests.HostEnvironment.capture/1
 fun Gatehouse.Tests.HostEnvironment.differences/2
 fun Gatehouse.Tests.Lanes.affected/1
@@ -582,6 +584,7 @@ module Gatehouse.Steps
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.ChildEnv
 module Gatehouse.Tests.Closure
+module Gatehouse.Tests.GitEnv
 module Gatehouse.Tests.HostEnvironment
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table

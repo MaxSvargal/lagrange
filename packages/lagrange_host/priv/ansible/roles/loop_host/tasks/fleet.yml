@@ -11,10 +11,10 @@
     argv: [ssh-keygen, -q, -t, ed25519, -N, "", -C, "lagrange-fleet", -f, "{{ lagrange_fleet_key }}"]
     creates: "{{ lagrange_fleet_key }}"
 
-- name: The fleet key, the mirror owner's and readable by the loop group
+- name: The fleet key, owned by no account that uses it and readable by the loop group (`deployment/FR-2627`)
   ansible.builtin.file:
     path: "{{ lagrange_fleet_key }}"
-    owner: "{{ lagrange_loop_mirror_owner }}"
+    owner: "{{ lagrange_loop_key_owner }}"
     group: "{{ lagrange_loop_group }}"
     mode: "0640"
 
