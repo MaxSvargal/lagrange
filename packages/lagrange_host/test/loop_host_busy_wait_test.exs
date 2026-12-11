@@ -30,6 +30,7 @@ defmodule LagrangeHost.LoopHostBusyWaitTest do
       "getent",
       "#!/bin/sh\nprintf '%s:x:1000:1000::%s:/bin/bash\\n' \"$2\" \"$ACCOUNT_HOME\"\n"
     )
+
     stub(bin, "mise", "#!/bin/sh\nshift\nshift\nexec \"$@\"\n")
     File.chmod!(helper, 0o755)
     {user, 0} = System.cmd("id", ["-un"])
