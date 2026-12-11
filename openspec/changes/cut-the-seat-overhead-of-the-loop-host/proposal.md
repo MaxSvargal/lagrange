@@ -1,8 +1,8 @@
 ## Why
 
-The loop host 178 (64 vCPU) ran at load 65 to 147 on 2026-12-11 while 130 (16 cores) sat at 2.5. Four costs of its own seats feed that load, and the specs allow each:
+The loop host 178 (64 vCPU) ran at load 65 to 147 on 2026-12-11 while 130 (16 cores) sat at 2.5. Four costs of its own seats feed that load (numbers in `## Evidence`), and the specs allow each:
 
-- `coding-loop/FR-1979` (draft `refuse-or-repair-another-accounts-files-in-a-loop-slot`) has a pool account's turn copy, before it runs, every `deps/` file another pool account owns. The accounts take turns in one slot, so each turn copies the whole tree the last account copied.
+- `coding-loop/FR-1979` (draft `refuse-or-repair-another-accounts-files-in-a-loop-slot`) has a pool account's turn copy, before it runs (`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:47`), every `deps/` file another pool account owns. The accounts take turns in one slot, so each turn copies the whole tree the last account copied.
 - `deployment/FR-1681` (`make-the-check-host-judge-each-tree-once`) prefers the free seat on the bundle's base and then takes the first free seat, whatever lock its deps were fetched for. A seat on an old lock fetches and compiles every dependency.
 - `testing/FR-019` and `testing/FR-1498` start the test PostgreSQL in the account's rootless Docker and reach it over a published port, so every query crosses rootlesskit and `docker-proxy`.
 - `testing/FR-1284` and `testing/FR-1478` give a VM the cores over its seats or its weight, but no lane-gate run gets a seat count or a weight, so each takes every core unless its row pins `+S`.
