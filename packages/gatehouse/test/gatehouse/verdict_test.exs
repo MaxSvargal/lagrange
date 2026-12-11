@@ -7,7 +7,7 @@ defmodule Gatehouse.VerdictTest do
   alias Gatehouse.Step
   alias Gatehouse.Verdict
 
-  @moduletag :tmp_dir
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   @author ["-c", "user.name=t", "-c", "user.email=t@t"]
 
