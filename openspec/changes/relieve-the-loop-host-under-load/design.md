@@ -53,7 +53,7 @@ No new key or grant: every host is reached with the first row's key, as today's 
 
 ### Observability
 
-The client says which host refused and which it asks next; a run at its wall ends with `timed out after N minutes` and a `timed_out` ticket.
+The client says which host refused and which it asks next; a run at its wall says `the run's timeout passed; stopping it`, exits 124 and leaves a `timed_out` ticket.
 
 ### Second and third step
 

@@ -28,7 +28,7 @@ defmodule Gatehouse.HeavyWallTest do
     b = enqueue(context, "B", hold: false)
 
     assert {out, 124} = heavy(context, ["wait", a])
-    assert out =~ "timed out after"
+    assert out =~ "the run's timeout passed; stopping it"
     assert ticket(context, a)["timed_out"]
     assert ticket(context, a)["timeout_ms"] == 3000
 
