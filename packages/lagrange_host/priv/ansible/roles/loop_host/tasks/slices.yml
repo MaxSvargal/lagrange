@@ -23,6 +23,19 @@
   ansible.builtin.set_fact:
     lagrange_acct_container_weighed: "{{ (lagrange_loop_lane_gate_rows | length > 0) and (lagrange_loop_container_cpu_weight | string | length > 0) }}"
 
+- name: The watches' memory floor fits under app.slice's MemoryHigh (`deployment/FR-2637`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_watch_memory_min_pct | string is match('^[0-9]+$')
+      - >-
+        lagrange_loop_work_memory_high is not match('^[0-9]+%$') or
+        lagrange_loop_watch_memory_min_total_pct | int < lagrange_loop_work_memory_high[:-1] | int
+    fail_msg: >-
+      the watches' memory floor, {{ lagrange_loop_watch_memory_min_total_pct }}% of physical memory
+      ({{ lagrange_loop_watch_memory_min_pct }}% each), does not fit under app.slice's MemoryHigh
+      {{ lagrange_loop_work_memory_high }}; lower lagrange_loop_watch_memory_min_pct (deployment/FR-2637)
+    quiet: true
+
 - name: The proof slice, the run slice and the loop's slice settings, written from the role
   ansible.builtin.template:
     src: "{{ item.src }}"
@@ -41,6 +54,44 @@
   loop_control:
     label: "{{ item.dest }}"
   register: lagrange_acct_slices
+
+# The watches' floor on every ancestor of app.slice up to user.slice (deployment/FR-2637).
+- name: The drop-in directories of the owner's user manager and the slices above it
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_watch_units }}/{{ item }}.d"
+    state: directory
+    mode: "0755"
+  loop: &lagrange_acct_watch_floor_units
+    - user.slice
+    - "user-{{ lagrange_acct_uid }}.slice"
+    - "user@{{ lagrange_acct_uid }}.service"
+  when: lagrange_loop_watch_memory_min_total_pct | int > 0
+
+- name: The watches' memory floor on the owner's user manager and the slices above it
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-2637); a hand edit is restored.
+      [{{ 'Service' if item.endswith('.service') else 'Slice' }}]
+      MemoryMin={{ lagrange_loop_watch_memory_min_total_pct }}%
+    dest: "{{ lagrange_loop_watch_units }}/{{ item }}.d/20-lagrange-watch-floor.conf"
+    mode: "0644"
+  loop: *lagrange_acct_watch_floor_units
+  when: lagrange_loop_watch_memory_min_total_pct | int > 0
+  register: lagrange_acct_watch_floor
+
+- name: Without a watch, no floor above the user manager
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_watch_units }}/{{ item }}.d/20-lagrange-watch-floor.conf"
+    state: absent
+  loop: *lagrange_acct_watch_floor_units
+  when: lagrange_loop_watch_memory_min_total_pct | int == 0
+  register: lagrange_acct_watch_floor_gone
+
+- name: The system manager reads the floor
+  ansible.builtin.command:
+    argv: [systemctl, --system, daemon-reload]
+  when: lagrange_acct_watch_floor is changed or lagrange_acct_watch_floor_gone is changed
+  changed_when: true
 
 - name: Busy-wait off for every VM the user manager starts
   ansible.builtin.copy:

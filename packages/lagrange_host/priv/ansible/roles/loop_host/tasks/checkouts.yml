@@ -19,16 +19,19 @@
       0 to measure the cores (deployment/FR-539)
     quiet: true
 
-- name: The lane-gate admission reads a CPU pressure bound over 0 and at most 100 (`deployment/FR-1587`)
+- name: The lane-gate admission reads pressure bounds over 0 and at most 100 (`deployment/FR-1587`, `deployment/FR-2638`)
   ansible.builtin.assert:
     that:
-      - lagrange_loop_lane_gate_cpu_pressure | string is match('^[0-9]+(\.[0-9]+)?$')
-      - lagrange_loop_lane_gate_cpu_pressure | float > 0
-      - lagrange_loop_lane_gate_cpu_pressure | float <= 100
+      - lookup('vars', item) | string is match('^[0-9]+(\.[0-9]+)?$')
+      - lookup('vars', item) | float > 0
+      - lookup('vars', item) | float <= 100
     fail_msg: >-
-      lagrange_loop_lane_gate_cpu_pressure is {{ lagrange_loop_lane_gate_cpu_pressure }}; it takes a number over 0 and at
-      most 100, the CPU pressure some avg60 at or over which a lane-gate claim waits (deployment/FR-1587)
+      {{ item }} is {{ lookup('vars', item) }}; it takes a number over 0 and at most 100, the pressure past which a
+      lane-gate claim waits (deployment/FR-1587, deployment/FR-2638)
     quiet: true
+  loop:
+    - lagrange_loop_lane_gate_cpu_pressure
+    - lagrange_loop_lane_gate_mem_pressure
 
 - name: The lane-gate fallback peaks and memory reserve are whole numbers of MB over 0 (`deployment/FR-1587`)
   ansible.builtin.assert:

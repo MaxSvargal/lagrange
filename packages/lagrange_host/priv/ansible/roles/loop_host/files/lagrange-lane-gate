@@ -170,6 +170,11 @@
 #   check waits for the host", and exits 75 with "waited S s for the host" after LANE_GATE_LOAD_WAIT_S
 #   (coding-loop/FR-2229). With LAGRANGE_LANE_GATE_LOADAVG set, a file whose variable is unset is not read.
 #
+#   deployment/FR-2638: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) is readable, a claim is refused
+#   first with "memory pressure P over the bound B (full avg10); the host is busy" while its `full avg10` is over
+#   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A seat run carries
+#   ManagedOOMPreference=prefer and OOMScoreAdjust=500 (deployment/FR-2637).
+#
 #   On a host with the filler's settings (lagrange-filler, deployment/FR-1589), a claim refused for a host reason, a line
 #   ending "the host is busy", first writes the time to LANE_GATE_LOGS/filler.waited, stops the unit filler.unit names
 #   for a memory reason (a line starting "MemAvailable") or freezes lagrange-filler.slice for any other, and judges the
@@ -726,6 +731,8 @@ max_queue="${LANE_GATE_MAX_QUEUE_S:-3600}"
 mirror_wait="${LANE_GATE_MIRROR_WAIT_S:-120}"
 pressure_bound="${LANE_GATE_CPU_PRESSURE:-20}"
 case "$pressure_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_CPU_PRESSURE=$pressure_bound is not a number" ;; esac
+mem_pressure_bound="${LANE_GATE_MEM_PRESSURE:-10}"
+case "$mem_pressure_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_PRESSURE=$mem_pressure_bound is not a number" ;; esac
 peak_light="${LANE_GATE_PEAK_MB_LIGHT:-6144}"
 peak_heavy="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
 mem_reserve="${LANE_GATE_MEM_RESERVE_MB:-4096}"
@@ -1498,6 +1505,19 @@ cpu_pressure() {
   [ -n "$f" ] || return 0
   awk '$1 == "some" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true
 }
+mem_pressure() {
+  local f
+  f="$(host_file "${LAGRANGE_LANE_GATE_MEM_PRESSURE:-}" /proc/pressure/memory)"
+  [ -n "$f" ] || return 0
+  awk '$1 == "full" { for (i = 2; i <= NF; i++) if ($i ~ /^avg10=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true
+}
+# deployment/FR-2638: the refusal while memory pressure `full avg10` is over LANE_GATE_MEM_PRESSURE, empty otherwise.
+mem_pressed() {
+  local p
+  p="$(mem_pressure)"
+  [ -n "$p" ] && awk -v p="$p" -v b="$mem_pressure_bound" 'BEGIN { exit !(p + 0 > b + 0) }' || return 0
+  printf 'memory pressure %s over the bound %s (full avg10); the host is busy' "$p" "$mem_pressure_bound"
+}
 mem_available() {
   local f
   f="$(host_file "${LAGRANGE_LANE_GATE_MEMINFO:-}" /proc/meminfo)"
@@ -1536,6 +1556,11 @@ growth_due() {
 # heavy gate and the idle core floor MIN (from setting NAME) of a light one of CLASS CLS, then the free memory.
 host_busy() {
   local p avail due left peak
+  p="$(mem_pressed)"
+  if [ -n "$p" ]; then
+    printf '%s' "$p"
+    return 0
+  fi
   p="$(cpu_pressure)"
   if [ -n "$p" ]; then
     if awk -v p="$p" -v b="$pressure_bound" 'BEGIN { exit !(p + 0 >= b + 0) }'; then
@@ -2030,7 +2055,7 @@ pause_filler() {
   case "$1" in *"; the host is busy") ;; *) return 1 ;; esac
   date +%s > "$LANE_GATE_LOGS/filler.waited" || true
   case "$1" in
-    MemAvailable*)
+    MemAvailable* | "memory pressure "*)
       if read -r unit _ < "$LANE_GATE_LOGS/filler.unit" 2> /dev/null && [ -n "$unit" ]; then
         rm -f "$LANE_GATE_LOGS/filler.unit"
         systemctl --user stop "$unit" 2> /dev/null || true
@@ -2229,20 +2254,30 @@ if [ -z "$queue_wait" ]; then
 fi
 release_claim
 
-# A run with --wait whose cost does not fit waits in the heavy queue until it does, at most LANE_GATE_LOAD_WAIT_S
-# (testing/FR-1571).
+# A run with --wait whose cost does not fit, or that meets memory pressure (deployment/FR-2638), waits in the heavy
+# queue until neither holds, at most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
+heavy_wait() {
+  local m
+  m="$(mem_pressed)"
+  if [ -n "$m" ]; then
+    printf '%s' "${m%; the host is busy}"
+  elif ! cost_fits "$gate"; then
+    printf 'cost %s, %s of %s cores in use' "$cost" "$used" "$cores"
+  fi
+}
 if [ -n "$queue_wait" ]; then
-  if ! cost_fits "$gate"; then
+  held_by="$(heavy_wait)"
+  if [ -n "$held_by" ]; then
     mkdir -p "$cost_dir/waiting"
     waiting="$cost_dir/waiting/$$"
     place=$(($(find "$cost_dir/waiting" -type f | wc -l) + 1))
     : > "$waiting"
-    printf 'lagrange-lane-gate: place %s, cost %s, %s of %s cores in use; the run waits in the heavy queue\n' \
-      "$place" "$cost" "$used" "$cores" >&2
+    printf 'lagrange-lane-gate: place %s, %s; the run waits in the heavy queue\n' "$place" "$held_by" >&2
     cost_from="$(date +%s)"
-    until cost_fits "$gate"; do
+    while held_by="$(heavy_wait)" && [ -n "$held_by" ]; do
       if [ "$(($(date +%s) - cost_from))" -ge "$load_wait_s" ]; then
-        printf 'lagrange-lane-gate: waited %s s in the heavy queue on the cost; the host is busy\n' "$load_wait_s" >&2
+        printf 'lagrange-lane-gate: waited %s s in the heavy queue on the %s; the host is busy\n' "$load_wait_s" \
+          "$(case "$held_by" in "memory pressure "*) echo "memory pressure" ;; *) echo cost ;; esac)" >&2
         exit "$busy"
       fi
       sleep "$poll"
@@ -2251,6 +2286,7 @@ if [ -n "$queue_wait" ]; then
     rm -f "$waiting"
     waiting=""
   fi
+  cost_fits "$gate" || true
   admit
 fi
 
@@ -2456,6 +2492,7 @@ refetch="LANE_GATE_FETCH_S='${LANE_GATE_FETCH_S:-}' LANE_GATE_GARBAGE_HOURS='${L
 mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+  --property=ManagedOOMPreference=prefer --property=OOMScoreAdjust=500 \
   ${limit[@]+"${limit[@]}"} \
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \

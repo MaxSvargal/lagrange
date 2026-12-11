@@ -65,9 +65,12 @@ defmodule LagrangeHost.LoopHostCase do
   Flunks before the play when it would write a default under a real host
   path that `vars` leave set (`real_paths/2`). A file given as
   `{file, :imported}` is imported tagged `loop_host`, as the generated loop
-  play does.
+  play does. The watch floor's system drop-ins go under `dir/systemd` unless
+  `vars` name a place.
   """
   def play(dir, vars, files, env, args \\ []) do
+    vars = Map.put_new(vars, "lagrange_loop_watch_units", Path.join(dir, "systemd"))
+
     names =
       Enum.map(files, fn
         {file, :imported} -> file

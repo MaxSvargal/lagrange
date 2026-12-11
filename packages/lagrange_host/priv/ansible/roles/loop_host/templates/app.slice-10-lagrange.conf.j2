@@ -1,6 +1,9 @@
-# Written by the loop_host role (deployment/FR-294); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-294, deployment/FR-2637); a hand edit is restored.
 [Slice]
 CPUWeight=100
 IOWeight=100
 MemoryHigh={{ lagrange_loop_work_memory_high }}
 MemoryMax={{ lagrange_loop_work_memory_max }}
+{% if lagrange_loop_watch_memory_min_total_pct | int > 0 %}
+MemoryMin={{ lagrange_loop_watch_memory_min_total_pct }}%
+{% endif %}
