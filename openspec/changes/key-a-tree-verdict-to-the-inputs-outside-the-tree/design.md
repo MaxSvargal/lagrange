@@ -23,6 +23,7 @@
 
 - A seat's row carries the seat's digest; a seat whose environment differs from the checkout's no longer passes the checkout's commit, and the gate runs here. That is the gate the checkout would have run.
 - A module of another Lagrange package that a product's gate runs (not `:gatehouse`) changes the digest only through `mix.lock` or the settings, not through a `LAGRANGE_PATH` edit.
+- A shadow worktree reads its own root, so its `mix.lock` is the tree's: an unstaged lock edit in the checkout is seen by the hook's first read, not by the shadow's. The settings and the environment are the same in both.
 - A record holding rows of this change and rows without `inputs` keeps trusting the old ones until a new run on that tree.
 
 ## Forward review

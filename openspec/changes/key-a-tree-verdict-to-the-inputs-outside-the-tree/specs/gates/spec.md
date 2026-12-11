@@ -29,7 +29,7 @@
 - **WHEN** the verdict of T is fetched
 - **THEN** that row is returned
 
-#### Scenario: the commit gate runs again under another lock {#gates/FR-1594/S6}
-- **GIVEN** a gated fixture checkout with a green precommit verdict recorded on the staged tree, and an untracked `mix.lock` written after it
+#### Scenario: the commit gate runs again under other settings {#gates/FR-1594/S6}
+- **GIVEN** a gated fixture checkout whose `.gatehouse.exs` reads a variable, a green precommit verdict recorded on the staged tree, and the variable set to another value after it
 - **WHEN** `git commit` runs with `GATEHOUSE_ACTOR=orchestrator`
 - **THEN** the hook does not print `precommit: passed on tree <short>`, the gate's step runs and the commit is made

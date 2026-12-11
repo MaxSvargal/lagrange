@@ -520,6 +520,7 @@ fun Gatehouse.Verdicts.all/1
 fun Gatehouse.Verdicts.describe/1
 fun Gatehouse.Verdicts.fetch/2
 fun Gatehouse.Verdicts.fetch/3
+fun Gatehouse.Verdicts.inputs/2
 fun Gatehouse.Verdicts.path/1
 fun Gatehouse.Verdicts.record/2
 module Gatehouse.AliasCheck

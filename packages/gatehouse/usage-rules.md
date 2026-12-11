@@ -198,7 +198,8 @@
   Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
   by the tree hash it judged under the common git directory:
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
-  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  reads a tree's last verdict when its `inputs` digest matches the reader's
+  (`gates/FR-1594`), `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
 - A prepush verdict published by tree (`testing/FR-2078`) is a
   `Gatehouse.Verdict`: `Gatehouse.Verdict.lookup/3` fetches the one a
