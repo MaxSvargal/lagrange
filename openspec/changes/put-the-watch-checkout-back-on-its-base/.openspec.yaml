@@ -8,3 +8,4 @@ autonomy: attended
 stream: coding-loop
 origin: agent
 priority: 1
+metric: watch_restarts_without_pin_change lower

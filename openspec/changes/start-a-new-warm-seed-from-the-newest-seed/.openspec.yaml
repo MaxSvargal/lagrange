@@ -8,3 +8,4 @@ autonomy: attended
 stream: coding-loop
 origin: agent
 priority: 1
+metric: warm_seed_build_minutes_per_pin_bump lower
