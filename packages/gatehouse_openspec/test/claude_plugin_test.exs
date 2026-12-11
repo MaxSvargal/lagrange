@@ -58,7 +58,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     test "`#{command}` blocks on a failing guard with its report", ctx do
       assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
       assert output =~ "lib/broken.ex: fix: run mix format"
-      assert File.read!(ctx.log) == "gatehouse.step readonly\n"
+      assert File.read!(ctx.log) == "gatehouse.step readonly,test_integrity\n"
     end
   end
 
@@ -73,7 +73,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
 
     assert File.read!(ctx.log) ==
-             "gatehouse.step readonly\ngatehouse.step test_integrity\n"
+             "gatehouse.step readonly,test_integrity\n"
   end
 
   test "the guards an agent's commit runs name the agent as their actor", ctx do

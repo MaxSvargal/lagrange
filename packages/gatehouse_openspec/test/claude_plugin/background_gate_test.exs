@@ -30,7 +30,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     #!/usr/bin/env bash
     printf '%s|%s|%s\\n' "$PWD" "${GATEHOUSE_ACTOR:-unset}" "$*" >> "#{log}"
     case "$*" in
-      "gatehouse.step readonly")
+      "gatehouse.step readonly,test_integrity")
         if git diff --cached --name-only | grep -q '^locked/'; then
           echo 'readonly: locked/a.txt: modified against main, and `readonly:` holds "locked/**"'
           exit 1
@@ -223,7 +223,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.BackgroundGateTest do
     assert output =~ "locked/a.txt"
     assert output =~ "readonly"
     assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
-    assert File.read!(ctx.log) =~ "|agent|gatehouse.step readonly\n"
+    assert File.read!(ctx.log) =~ "|agent|gatehouse.step readonly,test_integrity\n"
     assert gate_runs(ctx) == []
   end
 

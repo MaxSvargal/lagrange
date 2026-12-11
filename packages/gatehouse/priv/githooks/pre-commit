@@ -263,25 +263,25 @@ holder_report() {
 
 # testing/FR-2064: an agent's or runner's commit on a lane is not graded: the
 # guards that judge who wrote what, `readonly` and `test_integrity`, are all
-# it runs, and no verdict is recorded. The lane ends with one precommit.
+# it runs, in one `mix gatehouse.step` (testing/FR-2170), and no verdict is
+# recorded. The lane ends with one precommit.
 case "${GATEHOUSE_ACTOR:-}" in
   agent | runner)
     if [ -n "${branch:-}" ] && [ "$branch" != "${base:-main}" ]; then
       out="$log.step"
-      for step in readonly test_integrity; do
-        step_status=0
-        run_step "$out" mix gatehouse.step "$step" || step_status=$?
-        if [ "$step_status" -ne 0 ]; then
-          cat "$out" >&2
-          if [ -n "$holder" ]; then
-            holder_report "the $step guard"
-            printf '  pre-commit  no verdict is recorded and the commit is refused\n' >&2
-            exit 75
-          fi
-          printf '  pre-commit  the %s guard failed; the commit is refused\n' "$step" >&2
-          exit 1
+      step_status=0
+      run_step "$out" mix gatehouse.step readonly,test_integrity || step_status=$?
+      if [ "$step_status" -ne 0 ]; then
+        cat "$out" >&2
+        if [ -n "$holder" ]; then
+          holder_report "the readonly and test_integrity guards"
+          printf '  pre-commit  no verdict is recorded and the commit is refused\n' >&2
+          exit 75
         fi
-      done
+        failed=$(sed -n -e 's/^readonly: blocked$/readonly/p' -e 's/^test_integrity: blocked$/test_integrity/p' "$out" | tr '\n' ' ')
+        printf '  pre-commit  the %sguard failed; the commit is refused\n' "${failed:-readonly or test_integrity }" >&2
+        exit 1
+      fi
       rm -f "$out"
       exit 0
     fi
