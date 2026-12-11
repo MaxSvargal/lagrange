@@ -9,5 +9,6 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} {tier: gate} {tokens: 2000} Run the gates.
+- [x] 2.1 {no-behavior: gate runs; no logic} {tier: gate} {tokens: 2000} Run the gates.
   Verify: `mix format --check-formatted`, `openspec validate name-product-rules-in-the-coder-prompt --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.
+  Verified 2026-12-11: `mix format --check-formatted` exit 0 after formatting two base test files of `lagrange_host` it reported; `openspec validate name-product-rules-in-the-coder-prompt --strict` valid; `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix openspec.check` exit 0; `mix precommit` green (base 467565d783); `coder_rules_test.exs` green (28 passed, run together with five loop test files).

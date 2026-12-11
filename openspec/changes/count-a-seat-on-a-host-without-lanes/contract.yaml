@@ -1,0 +1,16 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2257/S1
+    test: test/lagrange/loop/seat_lanes_fallback_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-2257/S2
+    test: test/lagrange/loop/seat_lanes_fallback_test.exs
+    app: lagrange_loop

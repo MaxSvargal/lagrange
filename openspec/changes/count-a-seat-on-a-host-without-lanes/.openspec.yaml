@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+level: process
+depends_on: [keep-each-seat-full-of-coding-sessions]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: seat_tick_rows_per_hour_on_a_host_without_lanes higher
