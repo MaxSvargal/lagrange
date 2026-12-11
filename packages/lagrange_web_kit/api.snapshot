@@ -224,6 +224,7 @@ module LagrangeWeb.InternalEndpoint.Guard
 module LagrangeWeb.Layouts
 module LagrangeWeb.Live.PasskeyOffer
 module LagrangeWeb.Live.PasskeysLive
+module LagrangeWeb.Live.PasswordLive
 module LagrangeWeb.Passkeys
 module LagrangeWeb.Passkeys.Backend
 module LagrangeWeb.Plugs.BackgroundAnswer
