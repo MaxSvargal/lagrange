@@ -134,6 +134,22 @@ Implement tasks from an OpenSpec change.
    next to each other when order allows, since a tier change ends a batch.
    `mix gatehouse.openspec.tier CHANGE` assigns the markers a change lacks.
 
+   **Thin tasks and the brief.** A task that is not `{no-behavior:}`, `gate` or
+   `mechanical` names the files it touches (in backticks) and the scenario ids
+   it proves; without them readiness warns `:thin`. When the loop picks a thin
+   `{tier: deep}` task (not in a `critical` change, no guarded path), one
+   `brief` turn on the planner entry first appends the files, functions and
+   scenario ids to the task's text and re-tiers it `standard`, or keeps `deep`
+   with `{briefed: REASON}`. Write `{briefed: REASON}` yourself to keep a thin
+   task on `deep` unbriefed. The runner keeps a brief only when it changed
+   that task alone and dropped no word; the edit stays uncommitted and lands
+   with the task's own commit. `loop: [brief: false]` turns the brief off.
+
+   **Reviewer by tier.** A change whose tasks all last ran at `gate` or
+   `mechanical`, not `critical`, is reviewed on `loop: [models:
+   [light_reviewer:]]` (sonnet at medium by default, never on the `mechanical`
+   model); any other change takes the reviewer its highest tier picks.
+
    A task that changed no behaviour carries `{no-behavior: <reason>}` on its
    line instead. `mix gatehouse.openspec.task CHANGE ID --record` runs the
    same check on that task as if it were ticked and exits 1 on a finding.

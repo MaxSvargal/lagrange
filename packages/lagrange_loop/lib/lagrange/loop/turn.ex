@@ -75,7 +75,7 @@ defmodule Lagrange.Loop.Turn do
 
   @idle_grace 10
 
-  @roles [:coder, :planner, :reviewer, :fallback, :standard_reviewer]
+  @roles [:coder, :planner, :reviewer, :fallback, :standard_reviewer, :light_reviewer]
 
   defmacro __using__(_opts) do
     quote do

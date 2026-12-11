@@ -22,6 +22,7 @@ defmodule Lagrange.Loop.Turn.Registry do
     Turn.Merge,
     Turn.Conflict,
     Turn.PlanSplit,
+    Turn.Brief,
     Turn.Review,
     Turn.Gate
   ]

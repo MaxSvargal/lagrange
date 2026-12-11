@@ -117,21 +117,32 @@ defmodule Gatehouse.OpenSpec.Ready do
       else: [finding(change, task, :estimate, :warning, "has no {tokens: N} estimate")]
   end
 
+  @doc """
+  What makes `task`, a parsed open task, thin (`verification/FR-9146`):
+  `"file path"` and `"scenario id"` when its text, indented lines included,
+  names none; `[]` for a task that is not thin, a `{no-behavior:}` task or one
+  tiered `gate` or `mechanical`. The brief turn of `coding-loop/FR-2164` takes
+  exactly the tasks this names.
+  """
+  @spec thin(map()) :: [String.t()]
+  def thin(task) do
+    if Tier.no_behavior(task.text) || task.markers["tier"] in ["gate", "mechanical"] do
+      []
+    else
+      [Tasks.paths(task.text) == [] && "file path", !Tier.scenario?(task.text) && "scenario id"]
+      |> Enum.filter(& &1)
+    end
+  end
+
   # A task a Sonnet turn cannot start from: no file path or no scenario id
   # (`verification/FR-9146`). A warning only.
   defp thin(change, task) do
-    tier = task.markers["tier"]
+    case thin(task) do
+      [] ->
+        []
 
-    if Tier.no_behavior(task.text) || tier in ["gate", "mechanical"] do
-      []
-    else
-      missing =
-        [Tasks.paths(task.text) == [] && "file path", !Tier.scenario?(task.text) && "scenario id"]
-        |> Enum.filter(& &1)
-
-      if missing == [],
-        do: [],
-        else: [
+      missing ->
+        [
           finding(
             change,
             task,

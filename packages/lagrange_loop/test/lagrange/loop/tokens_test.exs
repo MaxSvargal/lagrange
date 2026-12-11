@@ -321,6 +321,32 @@ defmodule Lagrange.Loop.TokensTest do
     end
   end
 
+  describe "coding-loop/FR-2164 brief tokens in the tier lines" do
+    test "a briefed task is shown apart under brief, its brief and coder tokens counted, its standard coder no escalation" do
+      turns = [
+        turn(at(1), "A", %{
+          role: "brief",
+          tier: "brief",
+          start_tier: "deep",
+          task: "1.1",
+          weighted: 40
+        }),
+        turn(at(2), "A", %{tier: "standard", start_tier: "standard", task: "1.1", weighted: 60}),
+        turn(at(3), "A", %{tier: "deep", start_tier: "deep", task: "1.2", weighted: 500})
+      ]
+
+      tasks = [
+        %{key: {"r", "c", "1.1"}, at: at(2, 30), failed: 0},
+        %{key: {"r", "c", "1.2"}, at: at(3, 30), failed: 0}
+      ]
+
+      assert [%{"tier" => "brief"} = brief, %{"tier" => "deep", "per_closed" => 500}] =
+               report(Map.put(data(turns), :tasks, tasks))["tiers"]
+
+      assert {brief["closed"], brief["per_closed"], brief["escalations"]} == {1, 100, 0}
+    end
+  end
+
   describe "coding-loop/FR-2166 cost per closed task, coding-loop/FR-2167 the gap list" do
     test "the day's cost over its closed tasks, not over all turns" do
       turns = [
