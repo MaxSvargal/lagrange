@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-2228/S1
+    test: test/service_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2228/S2
+    test: test/service_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2228/S3
+    test: test/loop_host_unit_dropin_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2229/S1
+    test: test/loop_host_lane_gate_pressure_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2229/S2
+    test: test/loop_host_lane_gate_pressure_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2229/S3
+    test: test/loop_host_lane_gate_pressure_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2236/S1
+    test: test/lagrange/loop/watch_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2236/S2
+    test: test/lagrange/loop/watch_unit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2236/S3
+    test: test/lagrange/loop/pin_deps_get_test.exs
+    app: lagrange_loop
+  - id: testing/FR-2073/S1
+    test: test/lagrange/env_without_kit_test.exs
+    app: lagrange_resource
