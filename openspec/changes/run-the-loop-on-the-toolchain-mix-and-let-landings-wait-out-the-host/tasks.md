@@ -22,6 +22,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- make `toolchain_mix/1` return the first `mix` on `PATH` again.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_unit_test.exs -- `coding-loop/FR-2236/S1` (the unit's command is the wrapper) and `S2` (`systemd-run` is called).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/watch_unit_test.exs test/service_unit_test.exs`.
+- [x] 3.2 `Lagrange.Loop.Pin.deps_get/2` runs `deps.get` with `ServiceUnit.mix/1`, never the first `mix` on `PATH`, for the watch's pin and lock moves and the run's base move. {tokens: 8000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/pin.ex -- run `System.cmd("mix", ["deps.get"], ...)` again.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/pin_deps_get_test.exs -- `coding-loop/FR-2236/S3` (the toolchain's `mix` never ran).
+  Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/pin_deps_get_test.exs test/lagrange/loop/watch_pin_test.exs test/lagrange/loop/run_fetches_base_test.exs`.
 
 ## 4. The environment reader without the test kit (`testing/FR-2073`)
 

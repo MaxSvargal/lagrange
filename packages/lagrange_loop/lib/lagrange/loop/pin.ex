@@ -13,7 +13,7 @@ defmodule Lagrange.Loop.Pin do
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Inbox}
+  alias Lagrange.Loop.{Config, Git, Inbox, ServiceUnit}
 
   @doc "The git ref of `dep` the `mix.lock` text `lock` pins; `nil` when it pins none."
   @spec of(String.t() | nil, String.t()) :: String.t() | nil
@@ -207,12 +207,18 @@ defmodule Lagrange.Loop.Pin do
     ArgumentError -> []
   end
 
-  @doc "Runs `mix deps.get` in `root`: `:ok`, or `{:error, output}`."
-  @spec deps_get(Path.t()) :: :ok | {:error, String.t()}
-  def deps_get(root) do
-    case System.cmd("mix", ["deps.get"], cd: root, stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {out, _} -> {:error, out}
+  @doc """
+  Runs `mix deps.get` in `root` with the watch's mix (`ServiceUnit.mix/1` of
+  `elixir_lib`, `coding-loop/FR-2236`), never a `mix` found on `PATH`: `:ok`,
+  or `{:error, output}`.
+  """
+  @spec deps_get(Path.t(), Path.t()) :: :ok | {:error, String.t()}
+  def deps_get(root, elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
+    with {:ok, mix} <- ServiceUnit.mix(elixir_lib) do
+      case System.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {out, _} -> {:error, out}
+      end
     end
   rescue
     e in ErlangError -> {:error, Exception.message(e)}

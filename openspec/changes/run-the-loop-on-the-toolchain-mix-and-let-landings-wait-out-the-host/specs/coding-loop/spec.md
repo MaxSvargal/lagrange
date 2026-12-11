@@ -56,7 +56,10 @@ delivery unit (`coding-loop/FR-1976`) and the lander's unit (`coding-loop/FR-598
 `ExecStopPost` reap, the `mix` of the `bin` directory of the Elixir that runs the watch, as `coding-loop/FR-2228` takes
 it, never a `mix` found on `PATH`. The unit's `PATH` SHALL stay the watch's, so the commands the loop starts still reach a
 loop host's `lagrange-mix` first. With no executable `mix` and `elixir` in that directory, the watch SHALL start no unit
-and SHALL record the start as failed, naming the directory.
+and SHALL record the start as failed, naming the directory. The `mix deps.get` the watch runs on a moved pin or
+`mix.lock` (`coding-loop/FR-319`, `coding-loop/FR-569`, `coding-loop/FR-1940`) and a run runs on a moved base
+(`coding-loop/FR-1504`) SHALL run that same `mix`, so it fetches into the checkout's own `deps/`, which the restarted
+watch's toolchain mix checks at boot; with no such `mix` it SHALL fail naming the directory.
 
 #### Scenario: a wrapper first on PATH is not the mix a run unit runs {#coding-loop/FR-2236/S1}
 - **GIVEN** a `PATH` whose first `mix` is a wrapper that exits 1, and a toolchain `bin` holding `mix` and `elixir`
@@ -67,3 +70,8 @@ and SHALL record the start as failed, naming the directory.
 - **GIVEN** the `PATH` of S1 and a toolchain `bin` without `mix`
 - **WHEN** the watch starts a loop
 - **THEN** no `systemd-run` is called, the wrapper is never called, and the loop records one `crashed` event naming that directory
+
+#### Scenario: a moved pin fetches with the toolchain mix {#coding-loop/FR-2236/S3}
+- **GIVEN** a checkout and a toolchain `bin` holding a `mix` that records its directory and arguments, and `elixir`
+- **WHEN** the watch runs `mix deps.get` for a moved pin, and again with a toolchain `bin` without `mix`
+- **THEN** the toolchain's `mix` ran `deps.get` once in the checkout, and without it the fetch fails naming that directory
