@@ -66,6 +66,14 @@ defmodule LiveOptimisticTest do
              attrs(LiveOptimistic.pick("select", "rows", "a", exec: exec, refused: refused))
   end
 
+  @tag scenario: "web-shell/FR-1959/S3"
+  test "a declining control says so to the hook" do
+    assert %{"data-optimistic-offline": "decline"} =
+             attrs(LiveOptimistic.flip("toggle", "switch", offline: "decline"))
+
+    refute Map.has_key?(attrs(LiveOptimistic.flip("toggle", "switch")), :"data-optimistic-offline")
+  end
+
   test "an unknown option raises" do
     assert_raise ArgumentError, fn ->
       LiveOptimistic.pick("select", "rows", "a", atribute: "x")
