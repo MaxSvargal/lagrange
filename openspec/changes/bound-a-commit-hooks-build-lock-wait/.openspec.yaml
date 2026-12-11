@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-11
-status: draft
+status: approved
 metric: lane_commit_hook_minutes_waiting_on_build_lock lower
 level: process
 depends_on: []
