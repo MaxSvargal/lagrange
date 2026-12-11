@@ -7,16 +7,19 @@
 #   The worktree's tree, its staged, unstaged and untracked unignored files included, goes as one commit over the
 #   newest base the mirror holds (origin's main, else the local main, else HEAD), made with a temporary index, so the
 #   worktree's index, branch and refs stay as they were. The bundle is piped to `lagrange-lane-gate REPO GATE` on
-#   LANE_RUN_HOST over LANE_RUN_SSH (ssh), with LANE_RUN_KEY when set; the seat's output streams here and its exit is
-#   this one's. A seat that answers 75 (every seat busy) is asked again every LANE_RUN_POLL_S (30) seconds until the
-#   wait, --wait S (0 by default), ends; then this exits 75. The gate never runs on this host.
+#   the hosts of LANE_RUN_HOST, space-separated, in order, over LANE_RUN_SSH (ssh), with LANE_RUN_KEY when set; the seat's
+#   output streams here and its exit is this one's. A host after the first is asked with --fallback, so its entry refuses
+#   the run while its CPU is at or over its fallback ceiling (coding-loop/FR-1919); a host that answers 75 (busy) or 255
+#   (no answer) passes the run to the next (testing/FR-9162). When every host answers busy the round is asked again
+#   every LANE_RUN_POLL_S (30) seconds until the wait, --wait S (0 by default), ends; then this exits 75. The gate never
+#   runs on this host.
 #   Settings: $LAGRANGE_LANE_RUN_CONF, default ~/.config/lagrange/lane-run.env, written by the role.
 set -uo pipefail
 
 conf="${LAGRANGE_LANE_RUN_CONF:-$HOME/.config/lagrange/lane-run.env}"
 # shellcheck disable=SC1090
 [ ! -r "$conf" ] || . "$conf"
-host="${LANE_RUN_HOST:-}"
+read -r -a hosts <<< "${LANE_RUN_HOST:-}"
 ssh_cmd="${LANE_RUN_SSH:-ssh}"
 key="${LANE_RUN_KEY:-}"
 poll="${LANE_RUN_POLL_S:-30}"
@@ -35,7 +38,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$repo" ] && [ -n "$gate" ] || usage
 case "$wait_s" in '' | *[!0-9]*) say "--wait takes whole seconds, not $wait_s"; exit 2 ;; esac
-[ -n "$host" ] || { say "no seat is set: LANE_RUN_HOST is empty in $conf"; exit 2; }
+[ "${#hosts[@]}" -gt 0 ] || { say "no seat is set: LANE_RUN_HOST is empty in $conf"; exit 2; }
 
 top="$(git rev-parse --show-toplevel 2>/dev/null)" || { say "$PWD is not in a git work tree"; exit 2; }
 head="$(git rev-parse -q --verify 'HEAD^{commit}')" || { say "$top has no commit"; exit 2; }
@@ -68,14 +71,26 @@ git --git-dir="$scratch" bundle create -q "$tmp/run.bundle" refs/heads/lane-run 
 
 waited=0
 while :; do
-  "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "$host" lagrange-lane-gate "$repo" "$gate" < "$tmp/run.bundle"
-  code=$?
-  [ "$code" -eq 75 ] || exit "$code"
+  answered=""
+  for i in "${!hosts[@]}"; do
+    flag=()
+    [ "$i" -eq 0 ] || flag=(--fallback)
+    "$ssh_cmd" ${key:+-i "$key"} -o BatchMode=yes "${hosts[$i]}" lagrange-lane-gate "$repo" "$gate" \
+      ${flag[@]+"${flag[@]}"} < "$tmp/run.bundle"
+    code=$?
+    case "$code" in
+      75) answered=1 ;;
+      255) say "${hosts[$i]} did not answer" ;;
+      *) exit "$code" ;;
+    esac
+    [ "$i" -eq $((${#hosts[@]} - 1)) ] || say "${hosts[$i]} cannot take the run; asking ${hosts[$((i + 1))]}"
+  done
+  [ -n "$answered" ] || { say "no check host answered: ${hosts[*]}"; exit 255; }
   if [ "$waited" -ge "$wait_s" ]; then
-    say "every seat of $repo on $host is busy and the wait of $wait_s s is over; nothing ran here"
+    say "every seat of $repo on ${hosts[*]} is busy and the wait of $wait_s s is over; nothing ran here"
     exit 75
   fi
-  say "every seat of $repo on $host is busy; asking again in $poll s"
+  say "every seat of $repo on ${hosts[*]} is busy; asking again in $poll s"
   sleep "$poll"
   waited=$((waited + (poll > 0 ? poll : 1)))
 done

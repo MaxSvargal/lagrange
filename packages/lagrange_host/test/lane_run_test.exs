@@ -1,6 +1,7 @@
 # protects: testing/FR-1554 an agent sends a focused run of its worktree to a lane-gate seat without a build:
 # the bundle holds the tree with its uncommitted files, the worktree's index, branch and refs stay, a busy seat is
-# waited on, and nothing runs here.
+# waited on, a busy first check host passes the run to the next as a fallback (testing/FR-9162), and nothing runs
+# here.
 defmodule LagrangeHost.LaneRunTest do
   use ExUnit.Case, async: true
 
@@ -148,5 +149,91 @@ defmodule LagrangeHost.LaneRunTest do
 
     assert code == 2
     assert length(asks(log)) == 1
+  end
+
+  defp second_host(%{tmp_dir: dir, bin: bin}) do
+    File.write!(Path.join(dir, "lane-run.env"), """
+    LANE_RUN_HOST="seat second"
+    LANE_RUN_SSH=#{Path.join(bin, "ssh")}
+    LANE_RUN_POLL_S=0
+    """)
+  end
+
+  @gate "test:packages/p/test/a_test.exs"
+
+  @tag scenario: "testing/FR-9162/S1"
+  test "a busy first host passes the run to the next as a fallback", %{log: log} = ctx do
+    second_host(ctx)
+
+    {out, 0} = run(ctx, [75, 0], [@gate])
+
+    assert asks(log) == [
+             "ask 1 seat lagrange-lane-gate p #{@gate}",
+             "ask 2 second lagrange-lane-gate p #{@gate} --fallback"
+           ]
+
+    assert out =~ "seat cannot take the run; asking second"
+    refute File.exists?(log <> ".local")
+  end
+
+  @tag scenario: "testing/FR-9162/S2"
+  test "a first host that takes the run or reds it is the only one asked", %{log: log} = ctx do
+    second_host(ctx)
+
+    assert {_, 2} = run(ctx, [2], [@gate])
+    assert asks(log) == ["ask 1 seat lagrange-lane-gate p #{@gate}"]
+  end
+
+  @tag scenario: "testing/FR-9162/S3"
+  test "every host busy waits the round and then refuses", %{log: log} = ctx do
+    second_host(ctx)
+
+    {out, 75} = run(ctx, [75], [@gate, "--wait", "0"])
+
+    assert asks(log) == [
+             "ask 1 seat lagrange-lane-gate p #{@gate}",
+             "ask 2 second lagrange-lane-gate p #{@gate} --fallback"
+           ]
+
+    assert out =~ "every seat of p on seat second is busy"
+    refute File.exists?(log <> ".local")
+  end
+
+  @tag scenario: "testing/FR-9162/S3"
+  test "a first host that does not answer passes the run on, and none answering is 255",
+       %{log: log} = ctx do
+    second_host(ctx)
+
+    assert {_, 0} = run(ctx, [255, 0], [@gate])
+    assert length(asks(log)) == 2
+    File.rm!(log <> ".asks")
+    assert {out, 255} = run(ctx, [255], [@gate, "--wait", "60"])
+    assert length(asks(log)) == 2
+    assert out =~ "no check host answered: seat second"
+  end
+
+  @tag scenario: "testing/FR-9162/S4"
+  test "the role writes every check host in order, the first the primary", %{tmp_dir: dir} do
+    dest = Path.join(dir, "out.env")
+
+    {out, 0} =
+      System.cmd(
+        Path.join(LagrangeHost.priv(), "bin/render.sh"),
+        [
+          Path.join(@role, "templates/lane-run.env.j2"),
+          dest,
+          "@" <> Path.join(@role, "defaults/main.yml"),
+          JSON.encode!(%{
+            "lagrange_loop_check_hosts" => [
+              %{"host" => "gate@178.0.0.1", "repos" => ["lagrange"]},
+              %{"host" => "gate@130.0.0.1", "repos" => ["lagrange"]}
+            ]
+          })
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert File.read!(dest) =~ "LANE_RUN_HOST=\"gate@178.0.0.1 gate@130.0.0.1\"\n", out
   end
 end

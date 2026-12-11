@@ -80,6 +80,14 @@ else
   switch=(sudo -n -u "$account")
 fi
 
+# Every VM it starts runs with scheduler busy-wait off, a kept environment's own +sbwt staying (deployment/FR-2637).
+aflags=""
+[ "${switch[0]}" != env ] && [ "$keep" -eq 0 ] || aflags="${ERL_AFLAGS:-}"
+case " $aflags " in
+  *" +sbwt "*) ;;
+  *) aflags="${aflags:+$aflags }+sbwt none +sbwtdcpu none +sbwtdio none" ;;
+esac
+
 if [ "${switch[0]}" != env ] && ! "${switch[@]}" test -r . -a -x . 2>/dev/null; then
   cd "$home" 2>/dev/null || cd /
 fi
@@ -87,6 +95,6 @@ fi
 with_local_bin='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH" ;; esac; export PATH; exec "$@"'
 
 if [ "$plain" -eq 1 ]; then
-  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "${egress_vars[@]}" sh -c "$with_local_bin" sh "$@"
+  exec "${switch[@]}" env -u LC_ALL "HOME=$home" "LANG=C.UTF-8" "ERL_AFLAGS=$aflags" "${egress_vars[@]}" sh -c "$with_local_bin" sh "$@"
 fi
-exec "${switch[@]}" env -u LC_ALL "HOME=$home" "${env_vars[@]}" "${egress_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"
+exec "${switch[@]}" env -u LC_ALL "HOME=$home" "ERL_AFLAGS=$aflags" "${env_vars[@]}" "${egress_vars[@]}" sh -c "$with_local_bin" sh mise exec -- "$@"

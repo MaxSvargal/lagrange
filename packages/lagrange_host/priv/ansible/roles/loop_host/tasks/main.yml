@@ -234,6 +234,14 @@
 - name: Each pool user's own narrow sudoers file, and blanket rules elsewhere reported (deployment/FR-571)
   ansible.builtin.import_tasks: pool_sudoers.yml
 
+- name: Every login shell here, a pool user's too, runs its VMs with busy-wait off (`deployment/FR-2637`)
+  ansible.builtin.copy:
+    src: lagrange-busy-wait.sh
+    dest: /etc/profile.d/lagrange-busy-wait.sh
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: The gate environment holds for the loop owner (`deployment/FR-486`)
   ansible.builtin.import_tasks: gate_env.yml
 
