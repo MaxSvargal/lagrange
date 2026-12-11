@@ -280,10 +280,15 @@ if Mix.env() == :test do
           do: {attribute, value}
     end
 
+    # A builder keeps a given value as the type stores it: cast, then constrained. A string's
+    # default `trim?` stores "\b\n" as "\b", and that row holds what it was given.
     defp held!(row, own, resource, builder) do
       changed =
         for {attribute, value} <- own,
             {:ok, cast} <- [Ash.Type.cast_input(attribute.type, value, attribute.constraints)],
+            {:ok, cast} <- [
+              Ash.Type.apply_constraints(attribute.type, cast, attribute.constraints)
+            ],
             not Ash.Type.equal?(attribute.type, cast, Map.get(row, attribute.name)),
             do:
               "#{inspect(attribute.name)} #{inspect(Map.get(row, attribute.name))}, given #{inspect(value)}"
