@@ -12,4 +12,4 @@
 
 ## 2. Gates
 
-- [x] 2.1 `mix precommit` and `mix openspec.check` green.
+- [x] 2.1 {no-behavior: gate runs; no logic} `mix precommit` and `mix openspec.check` green.
