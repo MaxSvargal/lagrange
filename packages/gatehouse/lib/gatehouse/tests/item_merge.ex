@@ -6,8 +6,9 @@ defmodule Gatehouse.Tests.ItemMerge do
   and arguments other than test files whose predicted time is below the
   directory's floor merge, across ranks, into items of at most that floor.
   A merged item holds its files in rank order and runs at its lowest rank.
-  An item of the floor or more, and an item of another kind or
-  environment, stays as it is. Pure: it reads and changes nothing.
+  An item of the floor or more, an item of another kind or environment,
+  and an item none of whose files has a recorded time (`testing/FR-1605`)
+  stays as it is. Pure: it reads and changes nothing.
   """
   @moduledoc tier: :internal
 
@@ -33,7 +34,10 @@ defmodule Gatehouse.Tests.ItemMerge do
   defp base_args(args, files), do: Enum.take(args, length(args) - length(files))
 
   defp pack(members, floor) do
-    {small, large} = Enum.split_with(members, fn {_rank, ms, _lane, _check} -> ms < floor end)
+    {small, large} =
+      Enum.split_with(members, fn {_rank, ms, _lane, _check} = item ->
+        ms < floor and not unrecorded?(item)
+      end)
 
     bins =
       small
@@ -52,6 +56,13 @@ defmodule Gatehouse.Tests.ItemMerge do
 
     large ++ bins
   end
+
+  @doc "Whether none of `item`'s test files has a recorded time: each is in its `check.missing`."
+  @spec unrecorded?(item()) :: boolean()
+  def unrecorded?({_rank, _ms, _lane, %{files: [_ | _] = files} = check}),
+    do: Enum.all?(files, &(&1 in Map.get(check, :missing, [])))
+
+  def unrecorded?(_item), do: false
 
   defp combine([only]), do: only
 

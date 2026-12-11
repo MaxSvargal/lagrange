@@ -6,15 +6,13 @@ defmodule Gatehouse.Tests.Prediction do
   its actual wall time, the last five kept. The directory's next prediction
   is its files' time scaled by the median of those rows' actual over files'
   prediction. A file with no recorded time counts its tests times the median
-  per-test time of its directory, else of the store. A lane whose actual time
+  per-test time of its directory, else of the store, else the
+  `fallback_test_ms:` setting (`testing/FR-1606`). A lane whose actual time
   is more than the factor above or below its scaled prediction is named.
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.Tests.{Affected, Store}
-
-  # The per-test time of a store with no recorded test at all.
-  @fallback_test_ms 100
 
   @type row ::
           {base_ms :: non_neg_integer(), predicted_ms :: non_neg_integer(),
@@ -55,16 +53,17 @@ defmodule Gatehouse.Tests.Prediction do
   @doc """
   The per-test time a file with no row of directory `app_dir` counts: the
   median of the recorded tests of the files under it in `tests` (the store's
-  `:tests` rows, by root-relative path), else of every recorded test. A test
+  `:tests` rows, by root-relative path), else of every recorded test, else
+  `fallback_ms`, the `fallback_test_ms:` setting (`testing/FR-1606`). A test
   recorded under 1 ms counts as 1 ms (`testing/FR-1303`).
   """
-  def per_test(tests, app_dir) do
+  def per_test(tests, app_dir, fallback_ms) do
     times = fn rows -> for {_file, times} <- rows, {_name, ms} <- times, do: max(ms, 1) end
     own = tests |> Enum.filter(fn {file, _} -> Affected.in_dir?(file, app_dir) end) |> times.()
 
     case own do
-      [] -> tests |> times.() |> median(@fallback_test_ms)
-      own -> median(own, @fallback_test_ms)
+      [] -> tests |> times.() |> median(fallback_ms)
+      own -> median(own, fallback_ms)
     end
   end
 

@@ -3073,7 +3073,12 @@ defmodule Gatehouse.Tests.Lanes do
 
         base =
           relative
-          |> Prediction.fill(files, app_root, Prediction.per_test(tests, app_dir), own)
+          |> Prediction.fill(
+            files,
+            app_root,
+            Prediction.per_test(tests, app_dir, settings.fallback_test_ms),
+            own
+          )
           |> Affected.async_weighted(files, app_root, max_cases)
 
         weighted =
@@ -3116,6 +3121,12 @@ defmodule Gatehouse.Tests.Lanes do
     floor = {settings.item_floor[:files], floor_ms}
     items = Enum.flat_map(groups, &items(&1, share, floor))
     merge_floor = &StartOverhead.floor_ms(store, &1, settings)
+
+    unmerged =
+      Enum.count(items, fn {_rank, ms, {_name, dir, _args, _env}, _check} = item ->
+        ItemMerge.unrecorded?(item) and ms < merge_floor.(dir)
+      end)
+
     items = ItemMerge.merge(items, merge_floor)
 
     # testing/FR-1563: an item's planned cost is its prediction plus its directory's start overhead.
@@ -3160,6 +3171,8 @@ defmodule Gatehouse.Tests.Lanes do
           "about #{div(round(wall * load), 1000)} s of wall time on #{cap} lanes (#{bound})" <>
           factor_text(load) <> poles_text(moved)
       )
+
+      if unmerged > 0, do: Mix.shell().info("  #{unmerged} unrecorded items left unmerged")
     end
 
     Enum.map(queue, &elem(&1, 2))
