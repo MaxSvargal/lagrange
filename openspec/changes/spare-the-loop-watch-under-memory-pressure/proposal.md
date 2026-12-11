@@ -1,11 +1,14 @@
 ## Why
 
-`deployment/FR-017` (host-hardening) says memory pressure kills the build or the sandbox, never the platform. On a loop
-host the platform is the loop watch, `lagrange-loop-REPO.service` of the loop owner, and the build is a lane-gate seat
-run in `lagrange-runs.slice`. No requirement says which of them systemd-oomd and the kernel pick first, or that the
-lane gate holds a run back while memory is already pressed: `deployment/FR-1586` admits by CPU pressure and
-`MemAvailable` only, and `deployment/FR-349` caps the run slice without a floor under the watch. This change fills
-that gap of `deployment/FR-017` for the loop host.
+`deployment/FR-017` (`openspec/specs/host-hardening/spec.md:283`) says memory pressure kills the build or the sandbox,
+never the platform. On a loop host the platform is the loop watch, `lagrange-loop-REPO.service` of the loop owner, and
+the build is a lane-gate seat run in `lagrange-runs.slice`. No requirement says which of them systemd-oomd and the
+kernel pick first, or that the lane gate holds a run back while memory is already pressed: `deployment/FR-1586` admits
+by CPU pressure and `MemAvailable` only (`host_busy`,
+`packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1557`), and `deployment/FR-349` caps the
+run slice without a floor under the watch
+(`packages/lagrange_host/priv/ansible/roles/loop_host/templates/lagrange-runs.slice.j2:5`). This change fills that gap
+of `deployment/FR-017` for the loop host; see `## Evidence`.
 
 ## Evidence
 
