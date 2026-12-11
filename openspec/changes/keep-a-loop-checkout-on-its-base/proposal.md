@@ -1,6 +1,6 @@
 ## Why
 
-A loop owner's checkout (`~/loops/<repo>`, the repository root of the loop's watch) is meant to follow its mirror. On 178 on 2026-12-11 both `/home/gate/loops/resher` and `/home/gate/loops/lagrange` had `HEAD` detached. The watch moves `refs/heads/main` with `git update-ref` while `HEAD` is detached (`Lagrange.Loop.Git.move/3`), so the work tree, and its `mix.lock`, stayed at the old commit; every push to `main` then restarted the watch (exit 75) and recompiled it. On 2026-12-10 the orchestrator ran `mix lagrange.loop hold` in `/home/gate/loops/resher`, which left local commits the mirror lacked.
+A loop owner's checkout (`~/loops/<repo>`, the repository root of the loop's watch) is meant to follow its mirror. On 178 on 2026-12-11 both `/home/gate/loops/resher` and `/home/gate/loops/lagrange` had `HEAD` detached. The watch moves `refs/heads/main` with `git update-ref` while `HEAD` is detached (`Lagrange.Loop.Git.move/3`), in `packages/lagrange_loop/lib/lagrange/loop/git.ex:233`, so the work tree, and its `mix.lock`, stayed at the old commit; every push to `main` then restarted the watch (exit 75) and recompiled it. On 2026-12-10 the orchestrator ran `mix lagrange.loop hold` in `/home/gate/loops/resher`, which left local commits the mirror lacked.
 
 ## Evidence
 
