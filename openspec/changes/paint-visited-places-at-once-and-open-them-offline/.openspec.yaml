@@ -7,3 +7,4 @@ blast_radius: contained
 autonomy: attended
 stream: platform
 origin: agent
+metric: visited_navigation_paint_ms lower

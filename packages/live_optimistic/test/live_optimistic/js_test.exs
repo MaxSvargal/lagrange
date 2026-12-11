@@ -15,7 +15,9 @@ defmodule LiveOptimistic.JSTest do
       pattern = "^" <> unquote(scenario) <> " "
 
       {output, status} =
-        System.cmd(node, ["--test", "--test-name-pattern", pattern | files], stderr_to_stdout: true)
+        System.cmd(node, ["--test", "--test-name-pattern", pattern | files],
+          stderr_to_stdout: true
+        )
 
       assert status == 0, output
       assert output =~ ~r/^ok \d+ - #{unquote(scenario)} /m, output

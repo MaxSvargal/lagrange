@@ -14,7 +14,7 @@
 
 - `deps/phoenix_live_view/priv/static/phoenix_live_view.esm.js` 1.2.16: live links carry `data-phx-link` (`PHX_LIVE_LINK`); the click handler runs on `window` in the bubble phase; `historyRedirect` and `pushHistoryPatch` wrap navigation in `phx:page-loading-start`/`-stop`; `replaceMain` clones the outgoing main element with its attributes and replaces it after join; the popstate path calls `replaceMain` or `pushLinkPatch` without page-loading events; a disconnected socket makes a link a full page load (`browser.redirect`).
 - Hooks mount only on a connected view, so the shell's code runs from `install()` at page load and reads the root layout's attributes, not a hook.
-- RESHER `assets/js/app.js:29` imports the hook from `live_optimistic/assets/js`; RESHER `app-shell/FR-047/S3` declines a press offline.
+- RESHER's JavaScript entry point (its line 29) imports the hook from `live_optimistic/assets/js`; RESHER `app-shell/FR-047/S3` declines a press offline.
 - `Gatehouse.PackageSurface`: a new public function with no caller outside the package is a surface row the baseline refuses; the API therefore adds attributes, an event name and one Plug, no function.
 
 ## Decisions
@@ -74,3 +74,39 @@ A one-frame target (17 ms) failed once in six runs (press 18.6 ms) on the loaded
 ### Options
 
 Two-way door: without `data-optimistic-shell` nothing new runs.
+
+### Load and time budget
+
+Per page: one SHA-256 of the scope, one IndexedDB read of at most 50 rows at `install()`, one write per settled change (debounced 250 ms), one Cache Storage write per page view. Per navigation: one map lookup and one `innerHTML` of a stored snapshot. Server: one dead render per prefetched link, only with `data-optimistic-prefetch`.
+
+### Complexity
+
+Four small modules (`snapshots.js`, `outbox.js`, `shell.js`, `sw.js`), each one job; the hook gains a queue path beside its push path; one Plug.
+
+### Resource bounds
+
+At most 50 snapshots per origin and one scope; one stored shell; static assets of the current build; the outbox in memory, emptied on reconnect or reload.
+
+### Recursion and re-entry
+
+One replay runs at a time (`replay()` returns the running one); a paint ends any paint before it; capture is debounced.
+
+### Failure and degraded mode
+
+Storage, SubtleCrypto or a worker unavailable, or no secure context: `install()` returns null and the page behaves as today. A failed write leaves the live page untouched. A paint that never ends is cleared after 5 s. A failed replay restores and tells the person (fail closed).
+
+### Security and tenancy
+
+One scope stored at a time, keyed by the scope's digest and checked again on every write; another tenant's rows are wiped before any read and filtered by key prefix after (`web-shell/FR-1960/S1`). Snapshots and the shell hold no sensitive content, password, CSRF token, script, id or LiveView binding. Painted snapshots are inert. The worker answers same-origin GETs only and caches no API response or image.
+
+### Public interface
+
+The attributes and event of D1, `install()`, the `:offline` option, `optimistic_key` in a queued press's payload, `reason` in a refusal reply, `LiveOptimistic.ServiceWorker` at `/live_optimistic_sw.js`.
+
+### Observability
+
+A `live_optimistic:paint` performance mark per paint; `data-optimistic-painting` on the shell and `data-optimistic-queued` on a queued control; the bench's timings.
+
+### Second and third step
+
+RESHER adopts the shell and amends `app-shell/FR-047/S3`; ash_sdui emits D1's attributes and marks AshCloak attributes sensitive; a persisted outbox if reloads with queued presses prove common.

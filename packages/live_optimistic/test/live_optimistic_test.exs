@@ -71,7 +71,10 @@ defmodule LiveOptimisticTest do
     assert %{"data-optimistic-offline": "decline"} =
              attrs(LiveOptimistic.flip("toggle", "switch", offline: "decline"))
 
-    refute Map.has_key?(attrs(LiveOptimistic.flip("toggle", "switch")), :"data-optimistic-offline")
+    refute Map.has_key?(
+             attrs(LiveOptimistic.flip("toggle", "switch")),
+             :"data-optimistic-offline"
+           )
   end
 
   test "an unknown option raises" do
