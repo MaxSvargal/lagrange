@@ -17,7 +17,7 @@ defmodule Mix.Tasks.Gatehouse.InstallProjectTest do
     assert_creates(
       igniter,
       ".gitattributes",
-      "test.ceiling merge=bookkeeping\ntime.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\nhand_lines.ceiling merge=bookkeeping\nunchecked_rules.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\n"
+      "test.ceiling merge=bookkeeping\ntime.ceiling merge=bookkeeping\ncomplexity.ceiling merge=bookkeeping\nhand_lines.ceiling merge=bookkeeping\nunchecked_rules.ceiling merge=bookkeeping\n*.ceiling merge=bookkeeping\npriv/gettext/**/*.po merge=po\n"
     )
 
     assert_has_task(igniter, "gatehouse.merge_driver", [])
@@ -109,7 +109,7 @@ defmodule Mix.Tasks.Gatehouse.InstallProjectTest do
     assert_unchanged(igniter, ".gatehouse.exs")
 
     assert source(igniter, ".gitattributes") ==
-             "*.png binary\nops/baselines/*.tsv merge=bookkeeping\n"
+             "*.png binary\nops/baselines/*.tsv merge=bookkeeping\npriv/gettext/**/*.po merge=po\n"
   end
 
   test "a second install changes nothing" do
