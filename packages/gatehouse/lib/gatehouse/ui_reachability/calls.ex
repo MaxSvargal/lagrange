@@ -85,7 +85,7 @@ defmodule Gatehouse.UiReachability.Calls do
         acc ->
           node = {module, name, arity}
 
-          case Map.get(interfaces, {module, name}) do
+          case Map.get(interfaces, {module, Atom.to_string(name)}) do
             nil -> scan_actions(node, clauses, index, acc)
             :no_call -> acc
             call -> add_calls(acc, node, [call])
@@ -101,7 +101,7 @@ defmodule Gatehouse.UiReachability.Calls do
       for domain <- domains,
           function <- @writes ++ @reads ++ @bulk_changes ++ @bulk_creates,
           into: %{},
-          do: {{domain, function}, :no_call}
+          do: {{domain, Atom.to_string(function)}, :no_call}
 
     for domain <- domains,
         reference <- Ash.Domain.Info.resource_references(domain),
@@ -125,11 +125,11 @@ defmodule Gatehouse.UiReachability.Calls do
             ["can_#{base}", "can_#{base}?"] ++
               Enum.map(~w(changeset query input), &"#{&1}_to_#{name}"),
           into: %{},
-          do: {{module, String.to_atom(function)}, :no_call}
+          do: {{module, function}, :no_call}
 
     for function <- [name, base, "#{base}!"],
         into: no_call,
-        do: {{module, String.to_atom(function)}, call}
+        do: {{module, function}, call}
   end
 
   defp action_index(domains) do
