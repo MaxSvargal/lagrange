@@ -1,29 +1,31 @@
 defmodule LagrangeHost.Fleet do
   @moduledoc """
-  The fleet file and what each host takes from it (`deployment/FR-478`): `%{hosts: [row]}`,
-  each row a host's `name`, `ssh` (`owner@address`), `role` (`:loop`, `:check` or both as a list), `products`,
-  `dir`, and the recorded public keys `host_key` and `fleet_key`. `primary` names the git
-  primary, a loop row, else the first loop row is it (`deployment/FR-2042`). A product's chain
-  starts at the primary when it holds the product, then its other hosts in row order; every
-  host after a chain's head is a forward target of the product (`targets`, its head's mirror
-  and the hosts that forward to it). A loop host routes heavy runs to each check host holding one
-  of its products; `check_hosts` names those check hosts in the shape of
-  `lagrange_loop_check_hosts`, with the fleet key (`deployment/FR-1676`). A row of both roles
-  routes to its own seats first, then to the other check hosts in row order, and admits its own
-  fleet key as a check host does (`deployment/FR-2201`). A loop row's `checks`, a list of row
-  names, keeps its routes to those check hosts alone. `workstations`, each
-  a `name` and a public `key`, are authorized on every check host (`deployment/FR-484`).
+  The fleet file and what each host takes from it (`deployment/FR-478`): `%{hosts: [row]}`, each
+  row a host's `name`, `ssh` (`owner@address`), `role` (`:loop`, `:check` or both), `products`,
+  `dir`, and the public keys `host_key` and `fleet_key`. `primary` names the git primary, a loop
+  row, else the first loop row (`deployment/FR-2042`). A product's chain starts at the primary
+  when it holds the product, then its other hosts in row order; every later host is a forward
+  target (`targets`, its head's mirror and its forwarders). `claim_remotes` is that head's mirror,
+  the `server` remote for `refs/claims/*` and `refs/ids/*`; the head is its peer and admits its
+  fleet key (`deployment/FR-2303`). A loop host routes heavy runs to each check host holding one of
+  its products, named in `check_hosts` with the fleet key (`deployment/FR-1676`); a row of both
+  roles routes to its own seats first and admits its own key (`deployment/FR-2201`); a loop row's
+  `checks` keeps its routes to those check hosts alone. `workstations`, each a `name` and a public
+  `key`, are authorized on every check host (`deployment/FR-484`).
   """
 
   @roles [:loop, :check]
   @key "/etc/lagrange/fleet.key"
   @git_shell ~s(restrict,command="git-shell -c \\"$SSH_ORIGINAL_COMMAND\\"")
+  @forward_fields ~w(forward forward_key forward_hold forward_from)
 
   @type row :: %{required(:name) => String.t(), optional(atom()) => term()}
   @type t :: %{hosts: [row()], path: Path.t()}
   @type derived :: %{
           name: String.t(),
           primary: boolean(),
+          products: [String.t()],
+          claim_remotes: %{String.t() => String.t()},
           targets: %{String.t() => %{String.t() => String.t() | [String.t()]}},
           forwards: %{String.t() => String.t()},
           forward_holds: %{String.t() => boolean()},
@@ -38,7 +40,7 @@ defmodule LagrangeHost.Fleet do
   @doc """
   The extra variables of host `name`'s converge, read from its loaded `inventory`, when
   `config` names a fleet (`deployment/FR-479`): `lagrange_fleet` with the derived values, and
-  `lagrange_loop_repos` with the derived forward in each row that sets none
+  `lagrange_loop_repos` with the fleet's forward in each row of a product this host holds
   (`forward_rows/2`). Nil without a fleet. A row whose own `forward` names a host of the fleet
   is refused: only the fleet forwards between its hosts (`deployment/FR-2045`).
   """
@@ -64,25 +66,32 @@ defmodule LagrangeHost.Fleet do
   end
 
   @doc """
-  `rows` with the derived forward, the fleet key and `forward_hold` in each row that sets no
-  `forward`: false when the forward's target is a check host, which takes every head, main
-  included (`deployment/FR-1529`). `forward_from` names this host, the push option the
-  target's mirror admits (`deployment/FR-2043`).
+  `rows` with the fleet's forward in each row of a product this host holds in the fleet
+  (`deployment/FR-2302`): the derived next holder's url, the fleet key and `forward_hold`, false
+  when the next holder is a check host, which takes every head, main included
+  (`deployment/FR-1529`), and `forward_from`, this host, the push option the target's mirror
+  admits (`deployment/FR-2043`). The fleet is the one source of such a row's forward: a row's
+  own `forward` is replaced, and dropped where the chain ends here, so the mirror forwards to
+  exactly the fleet's next holder. A row of a product the fleet does not place here keeps its own.
   """
   @spec forward_rows(derived(), [map()]) :: [map()]
   def forward_rows(derived, rows) do
     for row <- rows do
       case derived.forwards[row["name"]] do
-        url when is_binary(url) and not is_map_key(row, "forward") ->
-          Map.merge(row, %{
+        url when is_binary(url) ->
+          row
+          |> Map.drop(@forward_fields)
+          |> Map.merge(%{
             "forward" => url,
             "forward_key" => @key,
             "forward_hold" => Map.get(derived.forward_holds, row["name"], true),
             "forward_from" => derived.name
           })
 
-        _ ->
-          row
+        nil ->
+          if row["name"] in Map.get(derived, :products, []),
+            do: Map.drop(row, @forward_fields),
+            else: row
       end
     end
   end
@@ -228,24 +237,22 @@ defmodule LagrangeHost.Fleet do
         {:error, "#{fleet.path} names no host #{inspect(name)}; add it with `mix host.fleet add`"}
 
       me ->
-        targets = Enum.uniq(Enum.map(successors(fleet, me), &elem(&1, 1)) ++ seats_of(fleet, me))
+        behind = for p <- me.products, head(fleet, p) != me, do: {p, head(fleet, p)}
+        next = Enum.map(successors(fleet, me), &elem(&1, 1))
+        targets = Enum.uniq(next ++ seats_of(fleet, me) ++ Enum.map(behind, &elem(&1, 1)))
 
         {:ok,
          %{
            name: me.name,
            primary: Enum.all?(me.products, &(head(fleet, &1) == me)),
+           products: me.products,
+           claim_remotes:
+             Map.new(behind, fn {product, head} -> {product, url(head, product)} end),
            targets:
-             for(
-               product <- me.products,
-               head(fleet, product) != me,
-               into: %{},
-               do:
-                 {product,
-                  %{
-                    "primary" => url(head(fleet, product), product),
-                    "from" => Enum.map(forwarders(fleet, me, product), & &1.name)
-                  }}
-             ),
+             Map.new(behind, fn {product, head} ->
+               from = Enum.map(forwarders(fleet, me, product), & &1.name)
+               {product, %{"primary" => url(head, product), "from" => from}}
+             end),
            forwards:
              Map.new(successors(fleet, me), fn {product, to} -> {product, url(to, product)} end),
            forward_holds:
@@ -317,7 +324,8 @@ defmodule LagrangeHost.Fleet do
       Enum.filter(fleet.hosts, &Enum.any?(me.products, fn p -> next(fleet, &1, p) == me end))
 
     routers = Enum.filter(fleet.hosts, &(me in seats_of(fleet, &1)))
-    Enum.filter(fleet.hosts, &(&1 in forwarders or &1 in routers))
+    claimants = for p <- me.products, head(fleet, p) == me, h <- chain(fleet, p), h != me, do: h
+    Enum.filter(fleet.hosts, &(&1 in forwarders or &1 in routers or &1 in claimants))
   end
 
   defp authorized(fleet, me) do

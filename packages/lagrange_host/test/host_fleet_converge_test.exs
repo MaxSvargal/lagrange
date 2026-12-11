@@ -30,12 +30,13 @@ defmodule LagrangeHost.HostFleetConvergeTest do
       Path.join(dir, "fleet.exs"),
       inspect(%{
         hosts: [
-          %{name: "dev", ssh: "dev1@192.0.2.20", role: :loop, products: ["lagrange", "resher"]},
+          # resher is no fleet product here, so its row keeps its own forward (SCR-001)
+          %{name: "dev", ssh: "dev1@192.0.2.20", role: :loop, products: ["lagrange"]},
           %{
             name: "check",
             ssh: "gate@192.0.2.30",
             role: :check,
-            products: ["lagrange", "resher"],
+            products: ["lagrange"],
             host_key: "ssh-ed25519 HOSTCHECK"
           }
         ]

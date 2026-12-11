@@ -15,4 +15,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
+- [x] 3.1 Run `mix precommit` and `mix openspec.check`; oracle: both exit 0
+  Verified: precommit (`GATEHOUSE_BASE=train/1210b env -u LAGRANGE_ORCHESTRATOR mix precommit`, the lane's one gate run) exit 0: "precommit: green on base train/1210b at 467565d78, tree 15b975aab34c" (HEAD 328d8b4b23; 0 failed, 3 warned, none of them this lane's); `mix openspec.check` exit 0; `mix gatehouse.openspec.ids` exit 0, 0 id collisions; `openspec validate carry-a-runs-switches-to-the-gate-host --strict` exit 0.

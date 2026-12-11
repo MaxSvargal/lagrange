@@ -399,7 +399,8 @@ done
         "lagrange_loop_claude_accounts" => opts[:claude] || [],
         "lagrange_loop_retired" => opts[:retired] || [],
         "lagrange_loop_retire_wait" => opts[:wait] || 30
-      },
+      }
+      |> Map.merge(opts[:vars] || %{}),
       opts[:tasks] || ~w(accounts_exist.yml retire.yml mirrors.yml checkouts.yml),
       [
         {"STUB_HOMES", Path.join(dir, "homes")},

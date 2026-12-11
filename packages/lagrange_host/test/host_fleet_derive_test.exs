@@ -67,10 +67,18 @@ defmodule LagrangeHost.HostFleetDeriveTest do
 
     assert check.authorized == ["restrict ssh-ed25519 KEYDEV", "restrict ssh-ed25519 KEYLOOP2"]
     assert loop2.authorized == [@git_shell <> " ssh-ed25519 KEYCHECK"]
-    assert dev.authorized == []
+    # dev heads both chains, so the hosts that hold its products push their claims and ids
+    # to it (deployment/FR-2303) under git-shell, and know it as a peer
+    assert dev.authorized == [
+             @git_shell <> " ssh-ed25519 KEYCHECK",
+             @git_shell <> " ssh-ed25519 KEYLOOP2"
+           ]
 
     assert dev.known_hosts == ["10.0.0.2 ssh-ed25519 HOSTCHECK"]
-    assert check.peers == ["10.0.0.3"]
+    assert check.peers == ["10.0.0.3", "10.0.0.1"]
+    assert "10.0.0.1 ssh-ed25519 HOSTDEV" in check.known_hosts
+    assert loop2.peers == ["10.0.0.2", "10.0.0.1"]
+    assert "10.0.0.1 ssh-ed25519 HOSTDEV" in loop2.known_hosts
   end
 
   @tag scenario: "deployment/FR-478/S2"
@@ -153,11 +161,20 @@ defmodule LagrangeHost.HostFleetDeriveTest do
   end
 
   @tag scenario: "deployment/FR-1529/S3"
-  test "a row with its own forward gets no forward_hold", %{tmp_dir: dir} do
+  test "a row the fleet does not place keeps its own forward and gets no forward_hold", %{
+    tmp_dir: dir
+  } do
     {:ok, dev} = Fleet.derive(fleet(dir), "dev")
-    row = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
+    row = %{"name" => "shop", "branch" => "main", "forward" => "git@github.com:o/s.git"}
 
     assert [^row] = Fleet.forward_rows(dev, [row])
+
+    # SCR-001 of declare-every-forward-of-a-mirror-and-send-claims-to-the-primary: a fleet product's own forward is
+    # replaced by the fleet's next holder (deployment/FR-2302).
+    own = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
+
+    assert [%{"forward" => "gate@10.0.0.2:/srv/git/lagrange.git", "forward_hold" => false}] =
+             Fleet.forward_rows(dev, [own])
   end
 
   @tag scenario: "deployment/FR-2042/S1"

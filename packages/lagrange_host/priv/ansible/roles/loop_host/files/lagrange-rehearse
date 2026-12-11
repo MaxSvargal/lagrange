@@ -21,6 +21,11 @@
 # Run by the loop account itself; the unit lives in its own `systemd --user` manager.
 set -euo pipefail
 
+# `sudo -u ACCOUNT` sets neither variable, so the `--user` systemd calls would find no bus though the account lingers:
+# an unset one comes from this account's own uid (deployment/FR-256).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+
 die() { printf 'lagrange-rehearse: %s\n' "$*" >&2; exit 2; }
 
 usage="usage: lagrange-rehearse REPO LANE CHANGE... | --wait REPO ID"

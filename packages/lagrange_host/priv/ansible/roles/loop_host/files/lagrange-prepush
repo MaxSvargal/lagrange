@@ -70,6 +70,11 @@ set -euo pipefail
 
 die() { printf 'lagrange-prepush: %s\n' "$*" >&2; exit 2; }
 
+# `sudo -u ACCOUNT` sets neither variable, so `systemctl --user` and `systemd-run --user` would find no bus though the
+# account lingers: an unset one comes from this account's own uid (deployment/FR-256).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 # Started by the heavy-run queue once a seat is free (deployment/FR-361): the run itself, waited for here.
@@ -760,7 +765,16 @@ systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" --sl
     [ -z "$note" ] || set -- "$@" note="$note"
     [ -z "$verdict" ] || "$verdict" end "$gate" "$proved_commit" "$run" "$code" base="$base" "$@" || true
   ' sh "$branch" "$sha" "$log" "$done_file" "$since" "$nightly" "$wrap" "${PREPUSH_REPO:-}" "$vfile" "$verdict" "$gate" \
-  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift"
+  "${LAGRANGE_VERDICTS:-}" "$self" "$conf" "$s" "$route_line" "$drift" || started=$?
+# A unit the user manager never took fails closed (deployment/FR-256): with the manager unreachable the run's files go,
+# so nothing waits as queued for a unit that never starts, and the line names the bus.
+if [ "${started:-0}" -ne 0 ]; then
+  if ! systemctl --user show-environment > /dev/null 2>&1; then
+    rm -f "$stem.seat" "$stem.branch" "$stem.repo" "$stem.after" "$stem.queue" "$stem.run"
+    die "the user manager of $(id -un) is unreachable over $DBUS_SESSION_BUS_ADDRESS (XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR); $unit did not start and nothing is queued"
+  fi
+  exit "$started"
+fi
 
 printf 'unit %s\nlog %s\nexit %s\n' "$unit" "$log" "$done_file"
 
