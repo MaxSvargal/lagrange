@@ -1294,8 +1294,10 @@ break_claim() {
   breaking=""
   return "$gone"
 }
+# A waiter backs off from 0.1 s to 2 s between tries, each nap with up to half again of jitter, and gives up after
+# 360 s (deployment/FR-2636).
 take_claim() {
-  local i=0 pid=""
+  local pid="" ms=100 nap until=$((SECONDS + 360))
   while :; do
     if mkdir "$claim_lock" 2>/dev/null; then
       if { echo "$$" > "$claim_lock/pid"; } 2>/dev/null && [ "$(claim_pid)" = "$$" ]; then
@@ -1306,12 +1308,13 @@ take_claim() {
       pid="$(claim_pid)"
       ! claim_stale "$pid" || ! break_claim "$pid" || continue
     fi
-    if [ "$i" -ge 3600 ]; then
+    if [ "$SECONDS" -ge "$until" ]; then
       printf 'lagrange-lane-gate: the claim lock of %s is held by pid %s; the host is busy\n' "$repo" "${pid:--}" >&2
       exit "$busy"
     fi
-    sleep 0.1
-    i=$((i + 1))
+    nap=$((ms + RANDOM % (ms / 2 + 1)))
+    sleep "$((nap / 1000)).$(printf '%03d' $((nap % 1000)))"
+    ms=$((ms * 2 > 2000 ? 2000 : ms * 2))
   done
 }
 release_claim() {

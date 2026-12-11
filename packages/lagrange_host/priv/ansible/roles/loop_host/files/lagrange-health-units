@@ -28,7 +28,7 @@
 #   streak of its failures; a check host that cannot be read is never an unread-HOST file.
 #
 #   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
-#   (coding-loop/FR-2242). DIR/bare-ACCOUNT.txt names each loop checkout of the account the collector found marked
+#   (coding-loop/FR-2242), each measured at most once an hour (coding-loop/FR-2633). DIR/bare-ACCOUNT.txt names each loop checkout of the account the collector found marked
 #   bare and set back to a work tree (deployment/FR-2625).
 #
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
@@ -164,14 +164,26 @@ killed() {
 # The lane-gate seat clones of ACCOUNT (coding-loop/FR-2242): one line each under LAGRANGE_SEAT_ROOT (lane-gate) of its
 # home, `seat BYTES GARBAGE_BYTES PATH`, BYTES the clone's disk usage and GARBAGE_BYTES the size-garbage of
 # `git count-objects -v`, or `unread PATH REASON` when either cannot be read. A file that vanishes while du walks a
-# live seat leaves its total standing.
+# live seat leaves its total standing. A seat line is measured at most once per LAGRANGE_SEATDISK_SECONDS (3600) and
+# reprinted from DIR/.seatdisk-ACCOUNT.cache, "EPOCH<TAB>PATH<TAB>LINE", in between; an unread line is not kept
+# (coding-loop/FR-2633).
 seatdisk() {
-  local home d bytes kib
+  local home d bytes kib line cache now kept
   home="$(getent passwd "$1" | cut -d : -f 6)"
   [ -n "$home" ] || return 0
+  cache="$dir/.seatdisk-$1.cache"
+  now="$(date +%s)"
+  : > "$cache.$$" || return 1
   for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
     d="${d%/}"
     [ -e "$d/.git" ] || continue
+    kept="$(seat="$d" since="$((now - ${LAGRANGE_SEATDISK_SECONDS:-3600}))" \
+      awk -F '\t' '$2 == ENVIRON["seat"] && $1 > ENVIRON["since"] + 0 && NF == 3 { print; exit }' "$cache" 2>/dev/null)"
+    if [ -n "$kept" ]; then
+      printf '%s\n' "$kept" >> "$cache.$$"
+      printf '%s\n' "${kept##*$'\t'}"
+      continue
+    fi
     bytes="$(timeout 600 du -sxb -- "$d" 2>/dev/null | awk 'NR == 1 { print $1 }')"
     kib="$(git -c safe.directory='*' -C "$d" count-objects -v 2>/dev/null | awk '$1 == "size-garbage:" { print $2 }')"
     if [ -z "$bytes" ]; then
@@ -179,10 +191,12 @@ seatdisk() {
     elif [ -z "$kib" ]; then
       printf 'unread %s git count-objects failed\n' "$d"
     else
-      printf 'seat %s %s %s\n' "$bytes" "$((kib * 1024))" "$d"
+      line="$(printf 'seat %s %s %s' "$bytes" "$((kib * 1024))" "$d")"
+      printf '%s\t%s\t%s\n' "$now" "$d" "$line" >> "$cache.$$"
+      printf '%s\n' "$line"
     fi
   done
-  return 0
+  mv -f "$cache.$$" "$cache"
 }
 
 # The loop checkouts of ACCOUNT marked bare (deployment/FR-2625): each ~/loops/NAME whose .git/config sets

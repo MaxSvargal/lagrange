@@ -190,13 +190,17 @@
         # An entry is unshared when it has another group, when it lacks a group bit its owner
         # has (git writes objects 0444, so a read-only entry needs only group read), or when
         # a directory is not set-group-ID. The repair adds exactly those bits; the guard is
-        # their union, so a tree that is already shared is only read.
-        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o \( -perm -0400 ! -perm -0040 \) -o \( -perm -0200 ! -perm -0020 \) -o \( -perm -0100 ! -perm -0010 \) -o \( -type d ! -perm -2000 \) \) -print -quit)" ]; then
-          find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
-          find "$shared" -user "$me" ! -type l -perm -0400 ! -perm -0040 -exec chmod g+r {} +
-          find "$shared" -user "$me" ! -type l -perm -0200 ! -perm -0020 -exec chmod g+w {} +
-          find "$shared" -user "$me" ! -type l -perm -0100 ! -perm -0010 -exec chmod g+x {} +
-          find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
+        # their union, so a tree that is already shared is only read. A shared directory three
+        # or more levels down is not entered (deployment/FR-2635).
+        walk() {
+          find "$shared" \( -path "$shared/*/*/*" -type d -group "$grp" -perm -2000 ! \( -perm -0400 ! -perm -0040 \) ! \( -perm -0200 ! -perm -0020 \) ! \( -perm -0100 ! -perm -0010 \) -prune \) -o -user "$me" ! -type l "$@"
+        }
+        if [ -n "$(walk \( ! -group "$grp" -o \( -perm -0400 ! -perm -0040 \) -o \( -perm -0200 ! -perm -0020 \) -o \( -perm -0100 ! -perm -0010 \) -o \( -type d ! -perm -2000 \) \) -print -quit)" ]; then
+          walk ! -group "$grp" -exec chgrp "$grp" {} +
+          walk -perm -0400 ! -perm -0040 -exec chmod g+r {} +
+          walk -perm -0200 ! -perm -0020 -exec chmod g+w {} +
+          walk -perm -0100 ! -perm -0010 -exec chmod g+x {} +
+          walk -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
         if [ -e "$repo/.git" ] && [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then

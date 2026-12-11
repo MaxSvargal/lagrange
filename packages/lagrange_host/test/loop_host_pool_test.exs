@@ -1,8 +1,6 @@
-# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts and the rehearsal directory shared with the loop group, a later converge changing only the entries not shared yet (deployment/FR-264/S3)
+# protects: one owner holds a checkout of every repository row and each Claude account gets a 0700 directory, its plugins and a sign-in notice (deployment/FR-264/S1); a listed retired account's units stop once its running work ends and its data stays, a wait that runs out or a silent user manager fails the converge, and the owner listed as retired is refused; a live loop and an agent turn are waited for after a pause, and only the units found are stopped; a retired account a pool row names as user keeps its engine (deployment/FR-265/S1 to S5); a pool row naming another user writes no directory, a sudoers rule for lagrange-as alone, and the checkouts and the rehearsal directory shared with the loop group, a later converge changing only the entries not shared yet (deployment/FR-264/S3); a shared directory three levels down is not entered and an unshared one is repaired (deployment/FR-2635/S1, S2)
 defmodule LagrangeHost.LoopHostPoolTest do
   use ExUnit.Case, async: true
-
-  @moduletag :local_play
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
@@ -11,6 +9,7 @@ defmodule LagrangeHost.LoopHostPoolTest do
 
   describe "deployment/FR-264/S1" do
     @describetag scenario: "deployment/FR-264/S1"
+    @describetag :local_play
 
     test "one owner holds a checkout of every product and a directory per Claude account",
          %{tmp_dir: dir} do
@@ -91,6 +90,7 @@ defmodule LagrangeHost.LoopHostPoolTest do
 
   describe "deployment/FR-264/S3" do
     @describetag scenario: "deployment/FR-264/S3"
+    @describetag :local_play
 
     defp tree(root) do
       root
@@ -311,6 +311,7 @@ exit 127
 
   describe "deployment/FR-265/S1" do
     @describetag scenario: "deployment/FR-265/S1"
+    @describetag :local_play
 
     @former ~w(lagrange-loop-demo.service lagrange-green.path docker.service)
 
@@ -363,6 +364,7 @@ exit 127
 
   describe "deployment/FR-265/S5" do
     @describetag scenario: "deployment/FR-265/S5"
+    @describetag :local_play
 
     test "a retired account that stays a pool account keeps its engine and its sign-in",
          %{tmp_dir: dir} do
@@ -408,6 +410,7 @@ exit 127
 
   describe "deployment/FR-265/S2" do
     @describetag scenario: "deployment/FR-265/S2"
+    @describetag :local_play
 
     test "a running proof is waited for: the path stops first, the engine after it, the owner checkouts last",
          %{tmp_dir: dir} do
@@ -444,6 +447,7 @@ exit 127
 
   describe "deployment/FR-265/S4" do
     @describetag scenario: "deployment/FR-265/S4"
+    @describetag :local_play
 
     @loop "lagrange-loop-demo.service"
 
@@ -510,6 +514,7 @@ exit 127
 
   describe "deployment/FR-265/S3" do
     @describetag scenario: "deployment/FR-265/S3"
+    @describetag :local_play
 
     test "the owner listed as retired fails the converge before any task changes the host",
          %{tmp_dir: dir} do
@@ -520,6 +525,57 @@ exit 127
       assert out =~ ~r/lagrange_loop_retired names the loop owner dev1/, out
       assert File.read!(Path.join(dir, "log")) == "", out
       refute File.exists?(home(dir, "dev1")), out
+    end
+  end
+
+  # The sharing task's own script, run as this test's user over a shared tree whose checkout `demo` holds `a/b/c`:
+  # every directory shared but `b`, which has MODE, and `c` a 0644 file. No converge: a play refuses a converged host.
+  defp deep_drift(dir, mode) do
+    shared = Path.join(dir, "loops")
+    b = Path.join(shared, "demo/a/b")
+    File.mkdir_p!(b)
+    for d <- [shared, Path.join(shared, "demo"), Path.dirname(b)], do: File.chmod!(d, 0o2775)
+    File.chmod!(b, mode)
+    c = Path.join(b, "c")
+    File.write!(c, "")
+    File.chmod!(c, 0o644)
+
+    task =
+      LagrangeHost.package_roles()
+      |> Path.join("loop_host/tasks/repo.yml")
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(&(&1["name"] =~ "rehearsal directory are shared with the loop group"))
+
+    [script, "sh" | _] =
+      task["ansible.builtin.command"]["argv"] |> Enum.drop_while(&(&1 != "-c")) |> tl()
+
+    args = [group(), Path.join(dir, "elsewhere"), shared, Path.join(shared, "demo")]
+    {out, 0} = System.cmd("sh", ["-c", script, "sh" | args], stderr_to_stdout: true)
+    {b, c, out}
+  end
+
+  defp mode(path), do: Bitwise.band(File.stat!(path).mode, 0o7777)
+
+  describe "deployment/FR-2635/S1" do
+    @describetag scenario: "deployment/FR-2635/S1"
+
+    test "a settled directory three levels down is not entered", %{tmp_dir: dir} do
+      {_, c, out} = deep_drift(dir, 0o2775)
+
+      assert mode(c) == 0o644, out
+      assert out == ""
+    end
+  end
+
+  describe "deployment/FR-2635/S2" do
+    @describetag scenario: "deployment/FR-2635/S2"
+
+    test "an unshared directory three levels down is entered and repaired", %{tmp_dir: dir} do
+      {b, c, out} = deep_drift(dir, 0o755)
+
+      assert mode(b) == 0o2775, out
+      assert mode(c) == 0o664, out
+      assert out =~ "changed: #{Path.join(dir, "loops")} is shared with #{group()}"
     end
   end
 end
