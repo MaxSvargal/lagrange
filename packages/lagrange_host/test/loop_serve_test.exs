@@ -447,6 +447,30 @@ defmodule LagrangeHost.LoopServeTest do
       grants = task("serve_row.yml", "app role connects")
       assert grants["when"] == "lagrange_serve_db_made is changed"
     end
+
+    test "a plain env value the row adds lands in the env file and restarts the running release",
+         %{tmp_dir: dir} do
+      values = %{"db_app" => "0a1b"}
+      before = render(template("serve.env.j2"), dir, row_vars(@serve, values))
+      toggled = Map.put(@serve, "env", %{"SHOP_DEMO_SEED" => "enabled"})
+      assert {:ok, _rows} = check(toggled)
+      now = render(template("serve.env.j2"), dir, row_vars(toggled, values))
+
+      refute before =~ "SHOP_DEMO_SEED"
+      assert now =~ ~r/^SHOP_DEMO_SEED="enabled"$/m
+
+      runs = task("serve_row.yml", "installed release runs")
+      assert runs["when"] == "lagrange_serve_current.stat.exists"
+      state_src = Path.join(dir, "state.j2")
+      File.write!(state_src, runs["ansible.builtin.systemd_service"]["state"])
+
+      for {env_changed, state} <- [{true, "restarted"}, {false, "started"}] do
+        assert render(state_src, dir, %{
+                 "lagrange_serve_env_written" => %{"changed" => env_changed},
+                 "lagrange_serve_unit_written" => %{"changed" => false}
+               }) == state
+      end
+    end
   end
 
   describe "deployment/FR-2626/S1" do
