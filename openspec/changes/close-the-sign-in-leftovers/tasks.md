@@ -34,4 +34,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate close-the-sign-in-leftovers --strict`.
+- [x] 5.1 Run `mix precommit`, `mix openspec.check` and `openspec validate close-the-sign-in-leftovers --strict`. {no-behavior: gate runs; no logic}
+  Verify: `openspec validate close-the-sign-in-leftovers --strict` is valid; `mix precommit` and `mix openspec.check` run on the lane head lg151-1211 before hand-back.

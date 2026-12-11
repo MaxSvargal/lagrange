@@ -24,4 +24,5 @@
 
 ## 4. Gates
 
-- [ ] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate journal-and-end-an-organizations-sessions --strict`.
+- [x] 4.1 Run `mix precommit`, `mix openspec.check` and `openspec validate journal-and-end-an-organizations-sessions --strict`. {no-behavior: gate runs; no logic}
+  Verify: `openspec validate journal-and-end-an-organizations-sessions --strict` is valid; `mix precommit` and `mix openspec.check` run on the lane head lg151-1211 before hand-back.
