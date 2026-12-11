@@ -248,6 +248,7 @@ defmodule Lagrange.Accounts.Membership do
       require_atomic?(false)
 
       change(Lagrange.Accounts.Membership.Changes.RecordAuditSubject)
+      change(Lagrange.Accounts.Membership.Changes.EndBoundSessions)
 
       change(
         {Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange,

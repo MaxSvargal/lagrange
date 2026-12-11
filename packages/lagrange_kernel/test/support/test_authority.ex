@@ -13,7 +13,8 @@ defmodule Lagrange.Platform.Test.Authority do
   `sign_in/3` stores the organization's answer to `admit/2` or
   `judge_password/2` (`accounts/FR-060`, `FR-061`): `admit` takes
   `:admit`, `:change_password`, `{:refuse, message}` or `:raise`, and may
-  be set for one user as `{:user, user_id, answer}`; `judge_password`
+  be set for one user as `{:user, user_id, answer}`, or per user as a map
+  of user ids to answers, `:admit` for a user it does not name; `judge_password`
   takes a minimum length or `:raise` and records each call for `judge_calls/1`, and
   `idle_after` a `Duration` (`accounts/FR-062`).
   Unset, each keeps the platform's behaviour.
@@ -74,6 +75,7 @@ defmodule Lagrange.Platform.Test.Authority do
       nil -> :admit
       {:user, user_id, answer} when user_id == user.id -> answer
       {:user, _other, _answer} -> :admit
+      %{} = answers -> Map.get(answers, user.id, :admit)
       :raise -> raise "refused by the test authority"
       answer -> answer
     end
