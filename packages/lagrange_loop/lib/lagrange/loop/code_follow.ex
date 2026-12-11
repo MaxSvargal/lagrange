@@ -36,8 +36,8 @@ defmodule Lagrange.Loop.CodeFollow do
   The follow step of one watch tick. Options: `:units` (a module with
   `turns(root, opts)`, the live turns of the loop's units, and
   `run(argv, opts)`, `systemd-run` with `argv`; default the user manager),
-  `:compile` (the compile argv, default `mix compile` from `:path`) and
-  `:path`. Returns `:idle`, `:waiting`, `:held`, `:failed` or `:restarted`.
+  `:compile` (the compile argv, default `mix compile` with the watch's mix,
+  `ServiceUnit.mix/1` of `:elixir_lib`, `coding-loop/FR-2358`) and `:path`. Returns `:idle`, `:waiting`, `:held`, `:failed` or `:restarted`.
   """
   @spec tick(Path.t(), keyword(), String.t(), keyword()) ::
           :idle | :waiting | :held | :failed | :restarted
@@ -230,14 +230,11 @@ defmodule Lagrange.Loop.CodeFollow do
   end
 
   defp compile(root, opts) do
-    [exe | args] =
-      opts[:compile] ||
-        case :os.find_executable(~c"mix", String.to_charlist(path(opts))) do
-          false -> ["mix", "compile"]
-          mix -> [List.to_string(mix), "compile"]
-        end
-
-    System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+    case opts[:compile] || ServiceUnit.mix(opts[:elixir_lib] || to_string(:code.lib_dir(:elixir))) do
+      {:ok, mix} -> System.cmd(mix, ["compile"], cd: root, stderr_to_stdout: true)
+      {:error, reason} -> {reason, 127}
+      [exe | args] -> System.cmd(exe, args, cd: root, stderr_to_stdout: true)
+    end
   rescue
     error -> {Exception.message(error), 127}
   end
