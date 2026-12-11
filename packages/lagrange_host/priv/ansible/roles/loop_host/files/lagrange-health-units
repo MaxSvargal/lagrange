@@ -29,7 +29,8 @@
 #
 #   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
 #   (coding-loop/FR-2242). DIR/bare-ACCOUNT.txt names each loop checkout of the account the collector found marked
-#   bare and set back to a work tree (deployment/FR-2625).
+#   bare and set back to a work tree (deployment/FR-2625). DIR/checkout-ACCOUNT.txt names each loop checkout of the
+#   account off its row's branch or holding commits its mirror lacks (deployment/FR-2767).
 #
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
 #   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
@@ -205,6 +206,26 @@ barecheckouts() {
   return 0
 }
 
+# The loop checkouts of ACCOUNT off their base (deployment/FR-2767): each ~/loops/NAME whose HEAD is not the branch
+# LAGRANGE_LOOP_BRANCHES gives NAME ("NAME=BRANCH ..."), `off PATH HEAD BRANCH`, HEAD `detached` or the branch it is
+# on, and each whose HEAD holds commits no ref of its mirror's remote holds, `ahead PATH COUNT`.
+loopcheckouts() {
+  local home d name want on count
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  for d in "$home/loops"/*/; do
+    d="${d%/}"
+    [ -e "$d/.git" ] || continue
+    name="${d##*/}"
+    want="$(tr ' ' '\n' <<< "${LAGRANGE_LOOP_BRANCHES:-}" | awk -F = -v n="$name" '$1 == n { print $2; exit }')"
+    on="$(git -c safe.directory='*' -C "$d" symbolic-ref -q --short HEAD 2>/dev/null || echo detached)"
+    [ -z "$want" ] || [ "$on" = "$want" ] || printf 'off %s %s %s\n' "$d" "$on" "$want"
+    count="$(git -c safe.directory='*' -C "$d" rev-list --count HEAD --not --remotes=origin 2>/dev/null)"
+    [ -z "$count" ] || [ "$count" = 0 ] || printf 'ahead %s %s\n' "$d" "$count"
+  done
+  return 0
+}
+
 fallbacks() {
   local account home since
   since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
@@ -299,6 +320,7 @@ for account in "$@"; do
   write "$account" units progress "$account" || true
   write "$account" seatdisk seatdisk "$account" || true
   write "$account" bare barecheckouts "$account" || true
+  write "$account" checkout loopcheckouts "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
   write system lasterr lasterr

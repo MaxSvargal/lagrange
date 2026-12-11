@@ -1,4 +1,4 @@
-# protects: a commit only a detached HEAD holds is kept under refs/kept/ and named, a missing checkout is cloned, set up once and a second converge changes nothing (deployment/FR-523/S1 to S3, deployment/FR-247/S1), and a checkout runs the hooks gatehouse ships while a repository keeps its own (testing/FR-1190/S3)
+# protects: a commit only a detached HEAD holds is kept under refs/kept/ and named, a detached checkout is put on its row branch at the mirror's by the step's script, on any host (deployment/FR-253/S9), a missing checkout is cloned, set up once and a second converge changes nothing (deployment/FR-523/S1 to S3, deployment/FR-247/S1), and a checkout runs the hooks gatehouse ships while a repository keeps its own (testing/FR-1190/S3)
 defmodule LagrangeHost.LoopHostCheckoutsTest do
   use ExUnit.Case, async: true
 
@@ -33,7 +33,7 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
 
       assert git(["rev-parse", "refs/kept/" <> sha12], cd: path) == commit, out
       assert git(~w(rev-parse HEAD), cd: path) == want, out
-      assert detached?(path), out
+      assert git(~w(symbolic-ref HEAD), cd: path) == "refs/heads/develop", out
       refute git(["for-each-ref", "--format=%(refname)", "refs/heads"], cd: path) =~ "kept"
 
       assert out =~
@@ -119,5 +119,67 @@ defmodule LagrangeHost.LoopHostCheckoutsTest do
       {out, 0} = converge(dir, @accounts)
       assert git(~w(config core.hooksPath), cd: clone(dir, "dev1")) == "own", out
     end
+  end
+end
+
+defmodule LagrangeHost.LoopHostCheckoutsStepTest do
+  use ExUnit.Case, async: true
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @repo_yml Path.join(LagrangeHost.package_roles(), "loop_host/tasks/repo.yml")
+
+  defp git(args, dir) do
+    {out, 0} = System.cmd("git", args, cd: dir, stderr_to_stdout: true)
+    String.trim(out)
+  end
+
+  # The step's own script, run as this test's user on a scratch clone of a scratch mirror.
+  defp step(path, branch) do
+    task =
+      @repo_yml
+      |> YamlElixir.read_from_file!()
+      |> Enum.find(&(&1["name"] =~ "put on the row's branch at the mirror's"))
+
+    [script, "sh" | _] =
+      task["ansible.builtin.command"]["argv"] |> Enum.drop_while(&(&1 != "-c")) |> tl()
+
+    System.cmd("sh", ["-c", script, "sh", path, branch], stderr_to_stdout: true)
+  end
+
+  defp commit(dir, file) do
+    File.write!(Path.join(dir, file), file)
+    git(["add", file], dir)
+    git(~w(-c user.name=t -c user.email=t@t commit -q -m) ++ [file], dir)
+  end
+
+  @tag scenario: "deployment/FR-253/S9"
+  test "a clean checkout detached at an old commit while its row branch moved is put on the row branch at the mirror's",
+       %{tmp_dir: dir} do
+    seed = Path.join(dir, "seed")
+    File.mkdir_p!(seed)
+    git(~w(init -q -b develop), seed)
+    commit(seed, "one.txt")
+    mirror = Path.join(dir, "mirror.git")
+    {_, 0} = System.cmd("git", ["clone", "-q", "--bare", seed, mirror])
+    path = Path.join(dir, "loops/demo")
+    {_, 0} = System.cmd("git", ["clone", "-q", mirror, path])
+    git(~w(checkout -q --detach), path)
+
+    commit(seed, "second.txt")
+    git(["push", "-q", mirror, "develop"], seed)
+    want = git(~w(rev-parse develop), mirror)
+    git(~w(fetch -q origin), path)
+    git(["update-ref", "refs/heads/develop", want], path)
+
+    assert {"moved\n", 0} = step(path, "develop")
+
+    assert git(~w(symbolic-ref HEAD), path) == "refs/heads/develop"
+    assert git(~w(rev-parse HEAD), path) == want
+    assert File.exists?(Path.join(path, "second.txt"))
+    assert git(~w(status --porcelain --untracked-files=no), path) == ""
+    assert git(~w(rev-parse --abbrev-ref develop@{upstream}), path) == "origin/develop"
+
+    assert {"", 0} = step(path, "develop")
   end
 end

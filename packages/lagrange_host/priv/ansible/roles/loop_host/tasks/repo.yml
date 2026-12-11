@@ -16,7 +16,6 @@
     get_checksum: false
   register: lagrange_repo_git
 
-# The clone holds no branch of its own: a clean checkout is detached at the mirror's row branch and every local branch is left as it is (design D5).
 - name: A missing checkout is cloned from the mirror, as the account
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
@@ -94,7 +93,8 @@
   changed_when: lagrange_repo_server.stdout | trim != ''
   when: lagrange_repo_git.stat.exists
 
-- name: A clean checkout is fetched and detached at the mirror's row branch, as the account
+# `deployment/FR-253`: a clean checkout is put on the row's branch at the mirror's; a local row branch holding a commit the mirror lacks by patch stays and is named.
+- name: A clean checkout is fetched and put on the row's branch at the mirror's, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -110,18 +110,22 @@
         up=refs/remotes/origin/$branch
         want=$(git rev-parse --quiet --verify "$up^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
         was=$(git rev-parse HEAD)
-        if ! git symbolic-ref -q HEAD >/dev/null && [ "$was" = "$want" ]; then exit 0; fi
-        if ! git symbolic-ref -q HEAD >/dev/null && [ -z "$(git for-each-ref --contains HEAD refs/heads refs/remotes refs/tags)" ]; then
+        on=$(git symbolic-ref -q --short HEAD || true)
+        if [ "$on" = "$branch" ] && [ "$was" = "$want" ]; then exit 0; fi
+        if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null && git cherry "$want" "refs/heads/$branch" | grep -q '^+'; then
+          echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0
+        fi
+        if [ -z "$on" ] && [ -z "$(git for-each-ref --contains HEAD refs/heads refs/remotes refs/tags)" ]; then
           kept=$(printf '%.12s' "$was")
           git update-ref "refs/kept/$kept" "$was" && echo "kept: $kept $(git log -1 --format=%s "$was")"
         fi
-        err=$(git checkout --quiet --detach "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
-        if [ "$was" = "$want" ]; then echo detached; else echo moved; fi
+        err=$(git checkout --quiet -B "$branch" --track "$up" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        if [ "$was" = "$want" ]; then echo attached; else echo moved; fi
       - sh
       - "{{ lagrange_repo_path }}"
       - "{{ lagrange_repo.branch }}"
   register: lagrange_repo_moved
-  changed_when: "lagrange_repo_moved.stdout_lines | select('match', '(moved|detached)$|kept: ') | list | length > 0"
+  changed_when: "lagrange_repo_moved.stdout_lines | select('match', '(moved|attached)$|kept: ') | list | length > 0"
   failed_when: false
   when:
     - lagrange_repo_git.stat.exists
