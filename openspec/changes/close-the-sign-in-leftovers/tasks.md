@@ -9,7 +9,10 @@
 - [x] 2.1 Add the policy of D3 to `:change_password`; verify `accounts/FR-068/S1` and `S2` in `packages/lagrange_kernel/test/lagrange/accounts/change_password_actor_test.exs`; oracle: a policy that authorizes any member of the person's organization passes S1 and fails S2.
   Fault-injection: packages/lagrange_kernel/lib/lagrange/accounts/user.ex -- the `:change_password` policy authorizes any actor (`authorize_if(always())`)
   Caught-by: packages/lagrange_kernel/test/lagrange/accounts/change_password_actor_test.exs:51 -- "someone else is refused and the password stays"
-- [ ] 2.2 Add the password page under the signed-in settings and point `:password_change_required` at it (D2); verify `web-shell/FR-424/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/live/password_live_test.exs`; oracle: a refusal that still links the reset mail fails S1, which expects the binding to complete without a new sign-in.
+- [x] 2.2 Add the password page under the signed-in settings and point `:password_change_required` at it (D2); verify `web-shell/FR-424/S1` and `S2` in `packages/lagrange_web_kit/test/lagrange_web/live/password_live_test.exs`; oracle: a refusal that still links the reset mail fails S1, which expects the binding to complete without a new sign-in.
+  Verify: `password_live_test.exs` passes on a lane-gate seat (2 of 2); `sign_in_closure_test.exs`'s `accounts/FR-060/S2` now expects `/account/password`.
+  Fault-injection: packages/lagrange_web_kit/lib/lagrange_web/plugs/bind_organization.ex -- `:password_change_required` unbinds and sends the person to `/organizations` again
+  Caught-by: packages/lagrange_web_kit/test/lagrange_web/live/password_live_test.exs:79 -- "an organization asking for a new password gets one in place, then its page"
 - [x] 2.3.1 Add an upgrade step that names every product call of `:change_password` whose actor is not the record (`Upgrade.notice_calls/3`); verify the step's test with a fixture product holding one such call; oracle: a step that matches only `Ash.update/3` misses `Ash.Changeset.for_update(..., :change_password, ...)` and the fixture has both.
   Fault-injection: packages/lagrange_kernel/lib/mix/tasks/lagrange_kernel.upgrade.ex -- the step's call list keeps only `Ash.update`/`Ash.update!`, dropping `Ash.Changeset.for_update/2,3,4`
   Caught-by: packages/lagrange_kernel/test/mix/tasks/change_password_upgrade_test.exs:57 -- "each run of :change_password for another actor gets a notice naming its line"
@@ -26,7 +29,8 @@
 
 ## 4. For a person
 
-- [ ] 4.1 {person: person/001-answer-scr-002-scr-002-fr.md} Answer SCR-002 (`scr/002-fr-063-s1-is-graded-in-the-web-kit.md`, written with this change) of the sign-in change and apply it to that change's `contract.yaml`; verify `mix openspec.check` links `accounts/FR-063/S1` to the path the answer names; oracle: none, no behaviour changes.
+- [x] 4.1 {person: person/001-answer-scr-002-scr-002-fr.md} Answer SCR-002 (`scr/002-fr-063-s1-is-graded-in-the-web-kit.md`, written with this change) of the sign-in change and apply it to that change's `contract.yaml`; verify `mix openspec.check` links `accounts/FR-063/S1` to the path the answer names; oracle: none, no behaviour changes. {no-behavior: a person's answer, recorded Done in person/001 on 2026-12-03}
+  Verify: person/001 holds the orchestrator's decision and `Done:` line; the archived sign-in contract names `test/lagrange_web/auth/binding_journal_test.exs` for `accounts/FR-063/S1`.
 
 ## 5. Gates
 

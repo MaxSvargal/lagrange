@@ -14,6 +14,10 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
     * The product's authority no longer admits the person to it
       (`accounts/FR-060`) -- the session is unbound, the person stays signed
       in, and is sent to `/organizations` with the authority's message.
+    * The organization asks for a new password -- the person is sent to
+      `/account/password`, which brings them back to this page once a
+      password passes (`web-shell/FR-424`); until then every request here is
+      refused again.
     * The session went idle past the organization's limit
       (`accounts/FR-062`) -- it has ended; the person is sent to sign-in,
       which brings them back to this page.
@@ -33,7 +37,7 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
   alias Lagrange.Accounts.Binding
   alias Lagrange.Accounts.BoundSessions
 
-  @product_refusals [:refused_by_product, :password_change_required]
+  @product_refusals [:refused_by_product]
 
   @impl Plug
   def init(opts), do: opts
@@ -53,6 +57,14 @@ defmodule LagrangeWeb.Plugs.BindOrganization do
             conn
             |> assign(:organizations, organizations)
             |> seen(user, tenant_id)
+
+          {:error, :password_change_required} ->
+            conn
+            |> remember_path()
+            |> Phoenix.Controller.fetch_flash()
+            |> put_flash(:info, refusal_message(:password_change_required))
+            |> redirect(to: "/account/password")
+            |> halt()
 
           {:error, reason} when reason in @product_refusals ->
             unbind(conn, user, tenant_id, reason)
