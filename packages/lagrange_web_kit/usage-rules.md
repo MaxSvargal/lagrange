@@ -59,6 +59,9 @@ security headers.
 - A product's sign-in page reads `LagrangeWeb.AuthController.pending_unconfirmed_key/0`
   from the session to tell a person their address awaits confirmation, and
   offers a fresh link through `LagrangeWeb.Auth.IdentityForm.resend_confirmation/2`.
+- A product's registration page passes the session's `"return_to"` to
+  `LagrangeWeb.Auth.IdentityForm` as `return_to`, so a registration from an
+  invitation link is judged by the inviting organization.
 - Send a person back to the studio with
   `LagrangeWeb.Live.PasskeysLive.studio_path/1`; it keeps a `return_to` only
   when it points under `/workspace/studio`.

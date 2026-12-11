@@ -67,6 +67,7 @@ defmodule Lagrange.Accounts.Membership do
 
   events do
     event_log(Lagrange.Accounts.Event)
+    only_actions([:grant, :withdraw])
   end
 
   tenant_isolation do
@@ -95,6 +96,13 @@ defmodule Lagrange.Accounts.Membership do
     attribute :granted_at, :utc_datetime_usec do
       allow_nil?(false)
       default(&DateTime.utc_now/0)
+      public?(true)
+    end
+
+    # Set when the organization refused the password at a sign-in, until
+    # the person sets a new one (`accounts/FR-070`).
+    attribute :password_held_at, :utc_datetime_usec do
+      allow_nil?(true)
       public?(true)
     end
   end
@@ -217,6 +225,19 @@ defmodule Lagrange.Accounts.Membership do
         {Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange,
          message: :membership_granted}
       )
+    end
+
+    update :hold_password do
+      description("Holds this binding as a required password change (`accounts/FR-070`).")
+
+      accept([])
+      change(set_attribute(:password_held_at, &DateTime.utc_now/0))
+    end
+
+    update :release_password do
+      description("Ends a password hold once a new password is set (`accounts/FR-070`).")
+      accept([])
+      change(set_attribute(:password_held_at, nil))
     end
 
     destroy :withdraw do

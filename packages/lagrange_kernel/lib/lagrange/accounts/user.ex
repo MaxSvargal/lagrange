@@ -374,6 +374,7 @@ defmodule Lagrange.Accounts.User do
       change(Lagrange.Accounts.User.Changes.JudgePassword)
 
       change({AshAuthentication.Strategy.Password.HashPasswordChange, strategy_name: :password})
+      change({Lagrange.Accounts.User.Changes.PasswordSet, via: :change})
       change(Lagrange.Accounts.User.Changes.EndOtherSessions)
     end
 
@@ -492,6 +493,7 @@ defmodule Lagrange.Accounts.User do
       prepare({Lagrange.Accounts.User.Preparations.RefuseUnlistedMethod, method: :password})
       prepare(Lagrange.Accounts.User.Preparations.RefuseLocked)
       prepare(Lagrange.Accounts.User.Preparations.NotOperatorAccount)
+      prepare(Lagrange.Accounts.User.Preparations.JudgeSignIn)
       prepare(AshAuthentication.Strategy.Password.SignInPreparation)
 
       metadata :token, :string do
@@ -565,6 +567,11 @@ defmodule Lagrange.Accounts.User do
         sensitive?(true)
       end
 
+      argument :invitation_id, :uuid do
+        description("The invitation the person registers from, if any (`accounts/FR-071`).")
+        allow_nil?(true)
+      end
+
       change(set_attribute(:email, arg(:email)))
       change(set_attribute(:locale, &Lagrange.Accounts.Locale.current/0))
 
@@ -578,7 +585,11 @@ defmodule Lagrange.Accounts.User do
       # Registration by invitation only admits an invited address (`accounts/FR-059`).
       validate(Lagrange.Accounts.User.Validations.RegistrationOpen)
 
+      # The inviting organization judges it (`accounts/FR-071`).
+      change(Lagrange.Accounts.User.Changes.JudgePassword)
+
       change(AshAuthentication.Strategy.Password.HashPasswordChange)
+      change({Lagrange.Accounts.User.Changes.PasswordSet, via: :registration})
 
       change(AshAuthentication.GenerateTokenChange)
 
@@ -741,6 +752,7 @@ defmodule Lagrange.Accounts.User do
       change(Lagrange.Accounts.User.Changes.JudgePassword)
 
       change(AshAuthentication.Strategy.Password.HashPasswordChange)
+      change({Lagrange.Accounts.User.Changes.PasswordSet, via: :reset})
 
       change(AshAuthentication.GenerateTokenChange)
       change(Lagrange.Accounts.User.Changes.NoteFirstConfirmation)

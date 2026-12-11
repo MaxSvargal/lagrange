@@ -14,7 +14,8 @@ defmodule Lagrange.Platform.Test.Authority do
   `judge_password/2` (`accounts/FR-060`, `FR-061`): `admit` takes
   `:admit`, `:change_password`, `{:refuse, message}` or `:raise`, and may
   be set for one user as `{:user, user_id, answer}`; `judge_password`
-  takes a minimum length, and `idle_after` a `Duration` (`accounts/FR-062`).
+  takes a minimum length or `:raise` and records each call for `judge_calls/1`, and
+  `idle_after` a `Duration` (`accounts/FR-062`).
   Unset, each keeps the platform's behaviour.
   """
   @behaviour Lagrange.Accounts.Authority
@@ -78,13 +79,19 @@ defmodule Lagrange.Platform.Test.Authority do
     end
   end
 
+  def judge_calls(organization),
+    do: for({_, password} <- :ets.lookup(@table, {:judge_call, organization}), do: password)
+
   def admit_calls(user),
     do: for({_, call} <- :ets.lookup(@table, {:admit_call, user.id}), do: call)
 
   @impl true
   def judge_password(password, organization) do
+    :ets.insert(@table, {{:judge_call, organization}, password})
+
     case sign_in_answer(organization, :judge_password) do
       nil -> :ok
+      :raise -> raise "refused by the test authority"
       min when byte_size(password) >= min -> :ok
       min -> {:error, "must be at least #{min} characters in this organization"}
     end
