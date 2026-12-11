@@ -1,6 +1,6 @@
 # SCR-001: task 2.1 measures 7 days of seat ticks that the loop host never recorded
 
-Status: proposed
+Status: accepted
 
 Recommended: run the measurement of task 2.1 seven days after 178 records its first `seat_tick`, not before 1.1 lands.
 
@@ -58,7 +58,7 @@ Capabilities affected: coding-loop (the metric baseline of this change only)
 
 - [ ] contract.yaml (no change)
 - [ ] specs/coding-loop/spec.md (no change)
-- [ ] tasks.md (task 2.1 reworded as above, on acceptance)
+- [x] tasks.md (task 2.1 reworded as above)
 - [ ] tests for `coding-loop/FR-2132` (no change)
 
 ## Alternatives considered
@@ -71,6 +71,6 @@ Capabilities affected: coding-loop (the metric baseline of this change only)
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: orchestrator
+Date: 2026-12-11
+Rationale: process only; the measurement waits for data (as recommended)
