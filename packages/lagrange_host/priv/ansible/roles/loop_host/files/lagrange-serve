@@ -76,9 +76,15 @@ systemd-run --wait --pipe --collect --quiet --expand-environment=no \
   "$releases/$name/bin/$SERVE_RELEASE" eval "$SERVE_MIGRATE" ||
   { rm -rf "${releases:?}/$name"; fail "the migrate of $name failed; current is unchanged"; }
 
+# A unit its start limit stopped refuses a plain restart: each install starts the count afresh (deployment/FR-2626).
+restart() {
+  systemctl reset-failed "$SERVE_UNIT" 2>/dev/null || true
+  systemctl restart "$SERVE_UNIT" || true
+}
+
 previous="$(readlink "$current" || true)"
 ln -sfn "releases/$name" "$current"
-systemctl restart "$SERVE_UNIT" || true
+restart
 
 answers() {
   local code
@@ -92,7 +98,7 @@ until answers; do
   if [ "$waited" -ge "$probe_seconds" ]; then
     if [ -n "$previous" ]; then
       ln -sfn "$previous" "$current"
-      systemctl restart "$SERVE_UNIT" || true
+      restart
       fail "$name did not answer on port $SERVE_PORT in ${probe_seconds}s; current is $previous again"
     fi
     rm -f "$current"

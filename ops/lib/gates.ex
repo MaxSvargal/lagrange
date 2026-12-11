@@ -126,6 +126,8 @@ defmodule Ops.Gates do
       "Lagrange is the framework: boundary.packages compiles every package's boundaries",
     "upstream_pins" =>
       "Lagrange is the framework: it is the upstream and overrides no upstream pin",
+    "retired_helpers" =>
+      "Lagrange retires no product's test helpers; SuiteChecks.report/2 runs the :retired check over each package",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites",
     "Gatehouse.OpenSpec.Effect" =>

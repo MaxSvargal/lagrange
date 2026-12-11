@@ -184,11 +184,11 @@
   loop_control:
     label: "{{ item.name }}"
 
-- name: An installed forward key is the mirror owner's, readable by the loop group, its content untouched
+- name: An installed forward key, owned by no account that uses it and readable by the loop group, its content untouched (`deployment/FR-2627`)
   ansible.builtin.file:
     path: "{{ item.stat.path }}"
     state: file
-    owner: "{{ lagrange_loop_mirror_owner }}"
+    owner: "{{ lagrange_loop_key_owner }}"
     group: "{{ lagrange_loop_group }}"
     mode: "0640"
   loop: "{{ lagrange_forward_keys.results | selectattr('stat.exists') | list }}"

@@ -16,11 +16,11 @@
     creates: "{{ lagrange_loop_check_host_key }}"
   when: lagrange_loop_check_hosts | length > 0
 
-- name: The check-host key is the mirror owner's, readable by the loop group that pushes
+- name: The check-host key, owned by no account that uses it and readable by the loop group that pushes (`deployment/FR-2627`)
   ansible.builtin.file:
     path: "{{ lagrange_loop_check_host_key }}"
     state: file
-    owner: "{{ lagrange_loop_mirror_owner }}"
+    owner: "{{ lagrange_loop_key_owner }}"
     group: "{{ lagrange_loop_group }}"
     mode: "0640"
   when: lagrange_loop_check_hosts | length > 0

@@ -25,7 +25,8 @@
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
 #   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
-#   (coding-loop/FR-2242).
+#   (coding-loop/FR-2242). DIR/bare-ACCOUNT.txt names each loop checkout of the account the collector found marked
+#   bare and set back to a work tree (deployment/FR-2625).
 #
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
 #   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
@@ -166,6 +167,26 @@ seatdisk() {
   return 0
 }
 
+# The loop checkouts of ACCOUNT marked bare (deployment/FR-2625): each ~/loops/NAME whose .git/config sets
+# core.bare = true, which refuses every commit of the loop, is set back to false as the account, one line each,
+# `repaired PATH`, or `unrepaired PATH REASON` when the write fails, for the health pass to raise.
+barecheckouts() {
+  local home d err
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  for d in "$home/loops"/*/; do
+    d="${d%/}"
+    [ -f "$d/.git/config" ] || continue
+    [ "$(git config --file "$d/.git/config" --get core.bare 2>/dev/null)" = true ] || continue
+    if err="$(runuser -u "$1" -- git config --file "$d/.git/config" core.bare false 2>&1)"; then
+      printf 'repaired %s\n' "$d"
+    else
+      printf 'unrepaired %s %s\n' "$d" "$(printf '%s' "$err" | tail -n 1 | head -c 200)"
+    fi
+  done
+  return 0
+}
+
 fallbacks() {
   local account home since
   since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
@@ -219,6 +240,7 @@ for account in "$@"; do
   write "$account" restarts restarts "$account" || true
   write "$account" units progress "$account" || true
   write "$account" seatdisk seatdisk "$account" || true
+  write "$account" bare barecheckouts "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
   write system lasterr lasterr

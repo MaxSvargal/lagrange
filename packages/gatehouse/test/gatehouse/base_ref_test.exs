@@ -150,7 +150,7 @@ defmodule Gatehouse.BaseRefTest do
       origin = dir <> "_origin"
       File.rm_rf!(origin)
       File.mkdir_p!(origin)
-      git!(origin, ["init", "-q", "--bare", "-b", "main"])
+      git!(origin, ["init", "-q", "--bare", "-b", "main", origin])
       repo!(dir, %{"lib/a.ex" => "a\n"})
       git!(dir, ["remote", "add", "origin", origin])
       git!(dir, ["push", "-q", "-u", "origin", "main"])

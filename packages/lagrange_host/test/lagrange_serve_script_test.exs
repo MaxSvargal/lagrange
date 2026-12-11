@@ -321,4 +321,22 @@ defmodule LagrangeHost.LagrangeServeScriptTest do
       end
     end
   end
+
+  describe "deployment/FR-2626/S2" do
+    @describetag scenario: "deployment/FR-2626/S2"
+
+    test "an install clears the start limit of the unit before each restart", %{tmp_dir: tmp} do
+      host = host(tmp)
+      assert {_out, 0} = serve(host, release(host, "r1", true))
+
+      assert [
+               "systemctl reset-failed shop-serve.service on releases/000001-" <> _,
+               "systemctl restart shop-serve.service on releases/000001-" <> _
+             ] =
+               host.log
+               |> File.read!()
+               |> String.split("\n", trim: true)
+               |> Enum.filter(&(&1 =~ "systemctl"))
+    end
+  end
 end

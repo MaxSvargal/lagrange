@@ -3,10 +3,13 @@ defmodule Lagrange.Loop.Seat do
   A seat's target of running loops (`coding-loop/FR-561`): the profile's
   `lanes` while the load is under the bound, one less per tick while it is
   over, down to `lanes_min`, and one more per tick after 10 minutes under it.
-  Each watch tick of a seat with `lanes` records one `seat_tick` event, which
+  Each watch tick of a seat with `lanes`, or else counted at the watch's run
+  limit (`coding-loop/FR-2257`), records one `seat_tick` event, which
   carries the target to the next tick. A seat below its target writes the
   rows the steward refills it on (`refill/4`, `coding-loop/FR-563`) and,
-  later, one inbox item (`item/5`, `coding-loop/FR-564`).
+  later, one inbox item (`item/5`, `coding-loop/FR-564`); a seat coding
+  under 90% of the last hour while work waits writes another
+  (`busy_item/3`, `coding-loop/FR-2132`).
   """
   @moduledoc tier: :internal
 
@@ -24,11 +27,14 @@ defmodule Lagrange.Loop.Seat do
   @refill_after 10
   @alert_after 30
   @refills ~w(no_work ask dependency)
+  @busy_s 3600
+  @busy_share 90
 
   @type settings :: %{
           name: String.t(),
           lanes: pos_integer() | nil,
           lanes_min: pos_integer() | nil,
+          lanes_from: String.t() | nil,
           per_core: number()
         }
 
@@ -38,19 +44,63 @@ defmodule Lagrange.Loop.Seat do
 
   @doc """
   The seat of `profile` (or none) under the `loop:` settings `config`: its
-  name, `lanes` (the profile's over the loop's, nil for none), `lanes_min`
-  (default and at most `lanes`) and the load per core of its bound.
+  name, `lanes` (the profile's over the loop's, else the watch's run `limit`
+  (`coding-loop/FR-2257`), nil for none), `lanes_from` (`"profile"`, `"loop"`
+  or `"limit"`), `lanes_min` (default and at most `lanes`; the limit itself
+  on the limit) and the load per core of its bound.
   """
-  @spec settings(Lagrange.Loop.HostProfile.t() | nil, keyword()) :: settings()
-  def settings(profile, config) do
-    lanes = (profile && profile.lanes) || config[:lanes]
+  @spec settings(Lagrange.Loop.HostProfile.t() | nil, keyword(), pos_integer() | nil) ::
+          settings()
+  def settings(profile, config, limit \\ nil) do
+    {lanes, from} = lanes(profile, config, limit)
 
     %{
       name: (profile && profile.name) || hostname(),
       lanes: lanes,
-      lanes_min: lanes && min((profile && profile.lanes_min) || lanes, lanes),
+      lanes_from: from,
+      lanes_min:
+        cond do
+          is_nil(lanes) -> nil
+          from == "limit" -> lanes
+          true -> min((profile && profile.lanes_min) || lanes, lanes)
+        end,
       per_core: (profile && profile.load_per_core) || config[:load_per_core] || @per_core
     }
+  end
+
+  defp lanes(profile, config, limit) do
+    cond do
+      profile && profile.lanes -> {profile.lanes, "profile"}
+      config[:lanes] -> {config[:lanes], "loop"}
+      is_integer(limit) and limit > 0 -> {limit, "limit"}
+      true -> {nil, nil}
+    end
+  end
+
+  @doc """
+  The target the watch's start rule obeys: this tick's target, or none on a
+  seat counted at the run limit, which the limit already caps with its own
+  wait line (`coding-loop/FR-2257`).
+  """
+  @spec cap(settings(), map()) :: pos_integer() | nil
+  def cap(%{lanes_from: "limit"}, _target), do: nil
+  def cap(_seat, target), do: target["target"]
+
+  @doc """
+  The `seat_tick` data of one watch tick at `now`: the `target` map, the
+  seat, its lanes and their source, the `running` loops and the idle slots
+  by cause (`idle/1`) of `counts`, `%{running, parked, waiting}`.
+  """
+  @spec tick(settings(), map(), DateTime.t(), map()) :: map()
+  def tick(seat, target, now, %{running: running, parked: parked, waiting: waiting}) do
+    Map.merge(target, %{
+      "seat" => seat.name,
+      "at" => DateTime.to_iso8601(now),
+      "lanes" => seat.lanes,
+      "lanes_from" => seat.lanes_from,
+      "running" => running,
+      "idle" => idle(%{lanes: seat.lanes, running: running, parked: parked, waiting: waiting})
+    })
   end
 
   @doc """
@@ -239,6 +289,87 @@ defmodule Lagrange.Loop.Seat do
 
   defp changes(1), do: "1 change"
   defp changes(n), do: "#{n} changes"
+
+  @doc """
+  The seat in `root` over the #{div(@busy_s, 60)} minutes up to `now`
+  (`coding-loop/FR-2132`): its `"share"` (whole percent of the `lanes`
+  slot-minutes spent coding, as `days/3` counts it, rounded down), `"under"`
+  (the share is under #{@busy_share}%), `"no_work"` (an idle minute of the
+  window counts under `no_work`), the `"idle_minutes"` by cause and the top
+  `"cause"`; nil with no tick record in the window.
+  """
+  @spec busy(Path.t(), DateTime.t()) :: map() | nil
+  def busy(root, now) do
+    from = DateTime.add(now, -@busy_s)
+
+    with [_ | _] = spans <- ticks(root, DateTime.add(from, -@span_s), now),
+         {slots, coding, idle} when slots > 0 <- sums(spans, waits(root, from, now), from, now) do
+      {_a, _b, last} = List.last(spans)
+      share = 100 * coding / slots
+
+      %{
+        "seat" => last["seat"],
+        "share" => trunc(share),
+        "under" => share < @busy_share,
+        "no_work" => (idle["no_work"] || 0) > 0,
+        "idle_minutes" => for({c, m} <- idle, round(m) > 0, into: %{}, do: {c, round(m)}),
+        "cause" => top(Map.delete(idle, "no_work"))
+      }
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The seat's inbox item of `coding-loop/FR-2132` (design D1-D3) at `now`:
+  while `busy/2` gives a share under #{@busy_share}% with no `no_work` minute,
+  one item keyed `seat-busy:<seat>` naming the share, the idle slot-minutes
+  by cause and the top cause, rewritten each tick while it stays open; closed
+  at the first tick whose share is at least #{@busy_share}%. A window with a
+  `no_work` minute leaves an open item as it is. `:open`, `:closed` or
+  `:none`.
+  """
+  @spec busy_item(Path.t(), DateTime.t(), keyword() | nil) :: :open | :closed | :none
+  def busy_item(root, now, config) do
+    case busy(root, now) do
+      %{"under" => false, "seat" => seat} ->
+        Lagrange.Loop.Inbox.close(root, "seat-busy:#{seat}")
+        :closed
+
+      %{"under" => true, "no_work" => false} = busy ->
+        open_busy(root, config, busy)
+
+      _ ->
+        :none
+    end
+  end
+
+  defp open_busy(root, config, busy) do
+    key = "seat-busy:#{busy["seat"]}"
+
+    idle =
+      busy["idle_minutes"]
+      |> Enum.sort_by(fn {c, m} -> {-m, rank(c)} end)
+      |> Enum.map_join(", ", fn {c, m} -> "#{c} #{m}" end)
+
+    reason =
+      "Seat #{busy["seat"]} coded #{busy["share"]}% of its slot-minutes over the last " <>
+        "#{div(@busy_s, 60)} minutes while work waited; idle slot-minutes: #{idle}; " <>
+        "mostly #{busy["cause"]}"
+
+    data = Map.take(busy, ~w(seat share idle_minutes cause))
+
+    Lagrange.Loop.Inbox.alert(root, config, %{
+      kind: "notice",
+      addressee: "orchestrator",
+      key: key,
+      reason: reason,
+      data: data
+    })
+
+    Lagrange.Loop.Inbox.revise(root, key, reason, data)
+    :open
+  end
 
   @doc """
   The one decision that would start the most changes (design D5): approving
@@ -508,6 +639,17 @@ defmodule Lagrange.Loop.Seat do
   defp figures([], _waits, _lo, _hi), do: %{"coding_share" => nil, "idle_minutes" => %{}}
 
   defp figures(spans, waits, lo, hi) do
+    {slots, coding, idle} = sums(spans, waits, lo, hi)
+
+    %{
+      "coding_share" => if(slots > 0, do: round(100 * coding / slots)),
+      "idle_minutes" => for({c, m} <- idle, round(m) > 0, into: %{}, do: {c, round(m)})
+    }
+  end
+
+  # The `lanes` slot-minutes, the coding slot-minutes and the idle
+  # slot-minutes by cause of `spans` and `waits` inside [lo, hi).
+  defp sums(spans, waits, lo, hi) do
     {slots, holding, idle} =
       Enum.reduce(spans, {0.0, 0.0, %{}}, fn {a, b, d}, {slots, holding, idle} ->
         m = overlap(a, b, lo, hi)
@@ -526,12 +668,7 @@ defmodule Lagrange.Loop.Seat do
       end)
 
     coding = max(holding - Enum.sum(Map.values(waited)), 0.0)
-    idle = Map.merge(idle, waited, fn _c, x, y -> x + y end)
-
-    %{
-      "coding_share" => if(slots > 0, do: round(100 * coding / slots)),
-      "idle_minutes" => for({c, m} <- idle, round(m) > 0, into: %{}, do: {c, round(m)})
-    }
+    {slots, coding, Map.merge(idle, waited, fn _c, x, y -> x + y end)}
   end
 
   # The minutes of [a, b) inside [lo, hi).

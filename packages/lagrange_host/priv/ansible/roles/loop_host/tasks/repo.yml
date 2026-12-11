@@ -29,6 +29,33 @@
     get_checksum: false
   register: lagrange_repo_git
 
+# `deployment/FR-2625`: a path-less `git init --bare` under an inherited GIT_DIR marks a work tree bare, and every
+# commit of the loop then fails with "this operation must be run in a work tree".
+- name: A loop checkout marked bare is a work tree again, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        config=$1/.git/config
+        [ "$(git config --file "$config" --get core.bare)" = true ] || exit 0
+        git config --file "$config" core.bare false && echo unbared
+      - sh
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_unbared
+  changed_when: lagrange_repo_unbared.stdout | trim == 'unbared'
+  when: lagrange_repo_git.stat.exists and lagrange_repo_git.stat.isdir
+
+- name: A checkout that was marked bare is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} had core.bare = true, which refuses every
+      commit; set back to false (deployment/FR-2625). A test or script ran a path-less git init --bare under its GIT_DIR.
+  when: lagrange_repo_unbared is changed
+
 - name: The checkout's origin, read as the account
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', '-C', lagrange_repo_path, 'remote', 'get-url', 'origin'] }}"

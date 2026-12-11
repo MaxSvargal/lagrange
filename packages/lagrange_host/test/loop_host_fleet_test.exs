@@ -22,6 +22,7 @@ defmodule LagrangeHost.LoopHostFleetTest do
           vars: %{
             "lagrange_loop_group" => group(),
             "lagrange_loop_mirror_owner" => user(),
+            "lagrange_loop_key_owner" => user(),
             "lagrange_loop_owner" => %{"name" => user()},
             "lagrange_fleet" => fleet,
             "lagrange_fleet_key" => Path.join(dir, "etc/lagrange/fleet.key"),

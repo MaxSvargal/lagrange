@@ -28,6 +28,13 @@ defmodule LagrangeGen.TestHygiene do
     ~S/\bgit init\b/
   ]
   @git_init_branch ~S/(?m)^.*(?:"-b"|[\s(]-b[\s)\]]|--initial-branch).*$/
+  # A bare init with only flags after it re-initialises whatever repository the caller's
+  # GIT_DIR names and sets its core.bare (`testing/FR-9161`).
+  @git_init_bare_pathless [
+    ~S/\[\s*"init"(?=[^\]]*"--bare")(?:\s*,\s*(?:"-b"\s*,\s*"[^"]*"|"-[^"]*"))*\s*\]/,
+    ~S/~w[(\[]init(?=[^)\]]*--bare)(?:\s+(?:-b\s+[^\s)\]]+|-[^\s)\]]*))*\s*[)\]]/,
+    ~S{(?m)\bgit init(?=[^\n]*--bare)(?:[ \t]+(?:-b[ \t]+[\w./-]+|-[\w=-]+))*(?:[ \t]*(?:$|[;&|)])|["'`])}
+  ]
   @bare_count [
     ~S/\b\w*[Rr]epo\.aggregate\(\s*[A-Z][\w.]*\s*,/,
     ~S/\bAsh\.count!?\(\s*[A-Z][\w.]*\s*[,)]/,
@@ -174,6 +181,17 @@ defmodule LagrangeGen.TestHygiene do
       hint: "or `--initial-branch=main`; a host's `init.defaultBranch` must not pick the branch",
       anchor: "hermetic",
       since: "keep-the-hosts-git-config-out-of-tests",
+      kit: false
+    },
+    %{
+      name: :git_init_bare_pathless,
+      match: {:regex, @git_init_bare_pathless},
+      trees: :tests,
+      instead: "git init --bare -b main PATH",
+      hint:
+        "name the repository's path; with only flags, an inherited GIT_DIR's repository is re-initialised and made bare",
+      anchor: "hermetic",
+      since: "keep-the-git-environment-out-of-tests",
       kit: false
     },
     %{

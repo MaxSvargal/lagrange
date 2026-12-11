@@ -91,6 +91,11 @@ lagrange_source_ref: main
 # The Lagrange commit, ref and tags of the last converge (`deployment/FR-474`).
 lagrange_loop_source_file: /etc/lagrange/lagrange-source
 lagrange_loop_mirror_owner: root
+# The owner of the client keys the loop group shares (the fleet key, the check-host key, a forward key), each 0640
+# with the loop group: ssh refuses a key its own user owns that the group can read ("UNPROTECTED PRIVATE KEY FILE"),
+# so they belong to a system account that runs nothing, root included (the health collector runs ssh as root); every
+# account that uses one reads it through the group (deployment/FR-2627).
+lagrange_loop_key_owner: lagrange-keys
 lagrange_loop_mirror_root_group: root
 
 # The loop owner's rootless Docker engine, one per host (`deployment/FR-252`, `deployment/FR-264`).

@@ -7,13 +7,15 @@ defmodule Lagrange.Loop.Config do
   `nil` turns a limit off.
 
   - `models:`: `coder:`, `planner:` (default opus, high), `reviewer:`, `fallback:`,
-    `standard_reviewer:` (opus, medium; high when critical) and `mechanical:`, which when set
+    `standard_reviewer:` (opus, medium; high when critical), `light_reviewer:` (sonnet, medium),
+    the reviewer of a change whose tasks all ran at `gate` or `mechanical`, never on the
+    `mechanical` entry's model (`coding-loop/FR-2165`), and `mechanical:`, which when set
     stands for the `mechanical` tier (`coding-loop/FR-1952`), each a model name
     or `[model:, effort:, window:, max_output:, max_turns:, max_budget_usd:]`,
     or one per blast radius. `tiers:`: a task tier to an entry, an entry per radius or
     `:runner`, over the defaults `@tiers` (`coding-loop/FR-2157`). `turn_kinds:`: modules that
     implement `Lagrange.Loop.Turn`, added to the platform's kinds (`coding-loop/FR-2179`). `ladder:`: a tier to
-    `{AFTER, NEXT}` over `Lagrange.Loop.Turn.Ladder.defaults/0` (`coding-loop/FR-2181`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
+    `{AFTER, NEXT}` over `Lagrange.Loop.Turn.Ladder.defaults/0` (`coding-loop/FR-2181`). `brief:`, false to start a thin `deep` task without its brief turn (`coding-loop/FR-2164`). `skills:`: `code:` and `review:` (`coding-loop/FR-144`).
   - `staging:`: `host:` (none deploys nothing), `quiet_minutes:`, `smoke:`
     (`coding-loop/FR-045`), and `deploy:`, the argv run for `mix host.deploy`
     (`coding-loop/FR-309`), or `release:` (`row:`, `dir:`, `build:`, `env:`),
@@ -103,7 +105,17 @@ defmodule Lagrange.Loop.Config do
   require Logger
 
   @radii [:contained, :coupled, :critical]
-  @roles [:coder, :planner, :reviewer, :fallback, :mechanical, :standard_reviewer]
+  @roles [
+    :coder,
+    :planner,
+    :reviewer,
+    :fallback,
+    :mechanical,
+    :standard_reviewer,
+    :light_reviewer
+  ]
+
+  @light_reviewer [model: "sonnet", effort: "medium"]
 
   @tiers [
     gate: :runner,
@@ -125,6 +137,7 @@ defmodule Lagrange.Loop.Config do
     plan: nil,
     budget: [],
     tier: :delegated_cli,
+    brief: true,
     models: [coder: "opus", fallback: "sonnet"],
     tiers: [],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
@@ -287,6 +300,8 @@ defmodule Lagrange.Loop.Config do
     {section, scout} = scout_model!(section)
     models = models!(Keyword.fetch!(section, :models))
     tiers = tiers!(section[:tiers], models)
+    models = light_reviewer!(models, tiers, Keyword.fetch!(section, :models)[:light_reviewer])
+    brief!(section[:brief])
     Enum.each(@radii, &standard_independent!(models, tiers, &1))
     budget!(section[:session_tokens], models)
 
@@ -852,7 +867,7 @@ defmodule Lagrange.Loop.Config do
       )
 
   @doc "The model entry of `role` for a change of blast radius `radius`."
-  @spec model(keyword(), atom(), atom()) :: keyword()
+  @spec model(keyword(), atom(), atom()) :: keyword() | nil
   def model(config, role, radius), do: config |> Keyword.fetch!(:models) |> get_in([role, radius])
 
   @doc """
@@ -1045,6 +1060,45 @@ defmodule Lagrange.Loop.Config do
             )
     end
   end
+
+  # `coding-loop/FR-2165`: the light reviewer checks `gate` and `mechanical` work, so it must
+  # run on another model than the `mechanical` entry. A set one on that model is refused; the
+  # default on it is dropped, and those reviews take the entry `coding-loop/FR-2157` picks.
+  defp light_reviewer!(models, tiers, given) do
+    light = per_radius!(:light_reviewer, given || @light_reviewer)
+
+    same =
+      for radius <- @radii,
+          mechanical = tiers[:mechanical],
+          mechanical != :runner,
+          light[radius][:model] == mechanical[radius][:model],
+          do: radius
+
+    cond do
+      same == [] ->
+        models ++ [light_reviewer: light]
+
+      given ->
+        radius = hd(same)
+
+        raise ArgumentError,
+              "loop: [models: [light_reviewer:]] and the mechanical entry both run on " <>
+                "#{light[radius][:model]} for the radius #{radius}; " <>
+                "the light_reviewer must run on another model than the tier it checks"
+
+      true ->
+        models
+    end
+  end
+
+  defp brief!(on) when is_boolean(on), do: :ok
+
+  defp brief!(other),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [brief:] is true to brief a thin deep task before its coder, or false: #{inspect(other)}"
+      )
 
   defp per_radius!(role, entry) do
     if radius_list?(entry) do

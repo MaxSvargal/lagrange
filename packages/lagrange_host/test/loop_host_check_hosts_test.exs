@@ -19,6 +19,7 @@ defmodule LagrangeHost.LoopHostCheckHostsTest do
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_repos" => repos,
         "lagrange_loop_check_hosts" => [%{"host" => @host, "repos" => ["lagrange", "resher"]}],
@@ -45,6 +46,7 @@ defmodule LagrangeHost.LoopHostCheckHostsTest do
       "lagrange_loop_group" => group(),
       "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
       "lagrange_loop_mirror_owner" => user(),
+      "lagrange_loop_key_owner" => user(),
       "lagrange_loop_mirror_root_group" => group(),
       "lagrange_loop_repos" => LagrangeHost.Fleet.forward_rows(derived, rows),
       "lagrange_loop_check_hosts" => []
