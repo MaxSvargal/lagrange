@@ -2,7 +2,8 @@ defmodule Gatehouse.Preflight do
   @moduledoc """
   The inputs a gate needs, checked in seconds before its first step
   (`testing/FR-1236`): `deps` against `mix.lock`, each tracked
-  `package-lock.json` against its `node_modules`, the Playwright browser,
+  `package-lock.json` against its `node_modules`, the Playwright browser (both only for a lock whose
+  directory a step of the run lists in `npm`, SCR-002),
   the test database, free disk, the `mise.toml` pins and the refs git's gc
   cannot parse (`testing/FR-1557`). The checks run side
   by side with a 2-second timeout each; one that times out is a gap, and one
@@ -13,8 +14,8 @@ defmodule Gatehouse.Preflight do
   Options: `root:`, `gate:`, `free:`, `database:` as `{host, port}` (else
   `preflight: [database: ...]` in `.gatehouse.exs`, `DATABASE_URL`, `PGHOST`),
   `browsers_path:`, `timeout:` in ms and `steps:`, the run's `Gatehouse.Step`s:
-  with them, an unlocked Playwright `package.json` is required only when a
-  step lists its directory in `npm`; without them, every one is.
+  with them, a lock, the browser of its package and an unlocked Playwright `package.json` are
+  required only when a step lists their directory in `npm`; without them, every one is.
 
   Before the checks, each app (the root or `apps/*`) with an `assets/` directory whose `mix.exs`
   has an `assets.build` alias and whose `priv/static/assets` is missing or older than
@@ -158,16 +159,21 @@ defmodule Gatehouse.Preflight do
   defp needed(nil), do: :all
   defp needed(steps), do: steps |> Enum.flat_map(&(Map.get(&1, :npm) || [])) |> Enum.uniq()
 
+  # Only the locks whose directory a step of the run lists in `npm` are checked, every one when no steps are given
+  # (`testing/FR-1236`, SCR-002).
+  defp in_run(dirs, :all), do: dirs
+  defp in_run(dirs, needed), do: Enum.filter(dirs, &(&1 in needed))
+
   defp npm(root, needed) do
     locked = lock_dirs(root)
 
     gaps =
-      Enum.flat_map(locked, &lock_gap(root, &1)) ++
+      Enum.flat_map(in_run(locked, needed), &lock_gap(root, &1)) ++
         Gatehouse.Preflight.Unlocked.gaps(root, locked, needed)
 
     cond do
       gaps != [] -> {:gaps, gaps}
-      locked == [] -> {:skip, "no package-lock.json"}
+      in_run(locked, needed) == [] -> {:skip, "no package-lock.json for a step of the run"}
       true -> :ok
     end
   end
@@ -233,7 +239,7 @@ defmodule Gatehouse.Preflight do
 
   defp browser(root, opts) do
     needing =
-      for dir <- lock_dirs(root),
+      for dir <- in_run(lock_dirs(root), needed(opts[:steps])),
           file = Path.join([root, dir, "node_modules", "playwright-core", "browsers.json"]),
           File.regular?(file),
           revisions = browser_revisions(file),

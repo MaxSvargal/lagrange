@@ -9,9 +9,11 @@ defmodule LagrangeHost.Fleet do
   the `server` remote for `refs/claims/*` and `refs/ids/*`; the head is its peer and admits its
   fleet key (`deployment/FR-2303`). A loop host routes heavy runs to each check host holding one of
   its products, named in `check_hosts` with the fleet key (`deployment/FR-1676`); a row of both
-  roles routes to its own seats first and admits its own key (`deployment/FR-2201`); a loop row's
-  `checks` keeps its routes to those check hosts alone. `workstations`, each a `name` and a public
-  `key`, are authorized on every check host (`deployment/FR-484`).
+  roles routes to its own seats first and admits its own key (`deployment/FR-2201`); a row's
+  `checks` keeps its routes to those check hosts alone, and a row of any role with `checks` is a
+  client of each (`deployment/FR-2307`); it needs a `fleet_key` and names check hosts only.
+  `workstations`, each a `name` and a public `key`, are authorized on every check host
+  (`deployment/FR-484`).
   """
 
   @roles [:loop, :check]
@@ -132,8 +134,38 @@ defmodule LagrangeHost.Fleet do
     with {:ok, data} <- eval(path),
          {:ok, hosts} <- hosts(data, path),
          :ok <- unique(hosts, path),
+         :ok <- routing(hosts, path),
          :ok <- primary_row(data[:primary], hosts, path) do
       {:ok, Map.merge(data, %{hosts: hosts, path: path})}
+    end
+  end
+
+  # A row with `checks:` routes to those check hosts, so each must be one and the row
+  # needs the recorded fleet key they authorize (`deployment/FR-2307`).
+  defp routing(hosts, path) do
+    Enum.find_value(hosts, :ok, fn row ->
+      case row[:checks] || [] do
+        [] -> nil
+        names -> routing_row(row, names, hosts, path)
+      end
+    end)
+  end
+
+  defp routing_row(row, names, hosts, path) do
+    bad =
+      Enum.find(names, fn n -> not Enum.any?(hosts, &(&1.name == n and role?(&1, :check))) end)
+
+    cond do
+      bad ->
+        {:error,
+         "#{path}: row #{inspect(row.name)} routes to #{inspect(bad)} in `checks`, which is no check host of the fleet"}
+
+      not is_binary(row[:fleet_key]) ->
+        {:error,
+         "#{path}: row #{inspect(row.name)} has `checks` and no `fleet_key`; record it with `mix host.fleet add`"}
+
+      true ->
+        nil
     end
   end
 
@@ -297,15 +329,19 @@ defmodule LagrangeHost.Fleet do
   end
 
   defp seats_of(fleet, me) do
-    if role?(me, :loop) do
+    names = Map.get(me, :checks)
+
+    if is_list(names) or role?(me, :loop) do
       checks =
         Enum.filter(
           fleet.hosts,
-          &(role?(&1, :check) and shared(&1, me) != [] and
-              &1.name in Map.get(me, :checks, [&1.name]))
+          &(role?(&1, :check) and &1.name != me.name and shared(&1, me) != [] and
+              (is_nil(names) or &1.name in names))
         )
 
-      if me in checks, do: [me | checks -- [me]], else: checks
+      if role?(me, :check) and (is_nil(names) or me.name in names) and shared(me, me) != [],
+        do: [me | checks],
+        else: checks
     else
       []
     end

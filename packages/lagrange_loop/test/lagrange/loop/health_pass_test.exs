@@ -382,4 +382,101 @@ defmodule Lagrange.Loop.HealthPassTest do
       assert HealthPass.findings(log: ctx.log, units: ctx.units, now: DateTime.utc_now()) == []
     end
   end
+
+  @host "gate@130.0.0.1"
+  @first "2026-11-28T08:57:00Z"
+
+  defp probe!(units, count, class \\ "publickey") do
+    File.mkdir_p!(units)
+    File.write!(Path.join(units, "heartbeat.txt"), "#{DateTime.to_unix(@t0)}\n")
+    ok? = class == "ok"
+
+    File.write!(
+      Path.join(units, "checkhost-#{@host}.txt"),
+      "2026-11-28T09:00:00Z #{if ok?, do: 0, else: 255} #{class} #{if ok?, do: "-", else: @first} #{count} 3\n"
+    )
+  end
+
+  defp pass(ctx) do
+    me = self()
+
+    HealthPass.run(ctx.root,
+      log: ctx.log,
+      units: ctx.units,
+      now: at(1),
+      config: [],
+      channel: &send(me, {:person, &1})
+    )
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S1"
+  test "the alert waits for the third refusal, then names the class and the key fix", ctx do
+    for count <- [1, 2] do
+      probe!(ctx.units, count)
+      assert pass(ctx).opened == []
+      refute_received {:person, _}
+    end
+
+    probe!(ctx.units, 3)
+    assert %{opened: ["alert:checkhost:refused:" <> @host]} = pass(ctx)
+
+    assert_received {:person, message}
+    assert message =~ "checkhost:refused:#{@host}"
+    assert message =~ "publickey"
+    assert message =~ @first
+    assert message =~ "authorize the loop's fleet key on #{@host}"
+
+    assert [item] = for(i <- Inbox.items(ctx.root), i.kind == "alert", do: i)
+    assert item.addressee == "orchestrator"
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S2"
+  test "a successful probe resolves the item", ctx do
+    probe!(ctx.units, 3)
+    assert %{opened: [key]} = pass(ctx)
+
+    probe!(ctx.units, 0, "ok")
+    assert pass(ctx).resolved == [key]
+    assert for(i <- Inbox.items(ctx.root), i.kind == "alert", do: i) == []
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S3"
+  test "a refusing check host is not reported as an unread units scope", ctx do
+    probe!(ctx.units, 3)
+    File.write!(Path.join(ctx.units, "unread-#{@host}.txt"), "checkload #{@host}: denied\n")
+
+    findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: at(1))
+    assert keys(findings) == ["checkhost:refused:#{@host}"]
+
+    File.write!(Path.join(ctx.units, "unread-dev2.txt"), "restarts dev2: no bus\n")
+
+    assert "health:unread:dev2" in keys(
+             HealthPass.findings(log: ctx.log, units: ctx.units, now: at(1))
+           )
+  end
+
+  @tag scenario: "coding-loop/FR-2253/S4"
+  test "the first refusal row raises the alert", ctx do
+    File.mkdir_p!(ctx.units)
+    File.write!(Path.join(ctx.units, "heartbeat.txt"), "#{DateTime.to_unix(@t0)}\n")
+
+    File.write!(
+      Path.join(ctx.units, "fallback-host.txt"),
+      "dev1 2026-11-28T08:59:00Z /home/dev1/loops/demo build:refused:#{@host} publickey\n"
+    )
+
+    assert %{opened: ["alert:checkhost:refused:" <> @host]} = pass(ctx)
+    assert_received {:person, message}
+    assert message =~ "checkhost:refused:#{@host}"
+    assert message =~ "publickey"
+    assert message =~ "authorize the loop's fleet key on #{@host}"
+
+    # a row older than the collector's hour raises nothing
+    File.write!(
+      Path.join(ctx.units, "fallback-host.txt"),
+      "dev1 2026-11-28T06:00:00Z /home/dev1/loops/demo build:refused:#{@host} publickey\n"
+    )
+
+    assert pass(ctx).resolved == ["alert:checkhost:refused:" <> @host]
+  end
 end

@@ -58,9 +58,64 @@ defmodule Gatehouse.HeavyRun.Remote do
   def ci_seats(root) do
     cond do
       Gatehouse.Config.env("GATEHOUSE_LOCAL_ONLY") == "1" -> []
+      (fleet = fleet_seats(root)) != [] -> fleet
       (own = ci_configured(root)) != [] -> own
       true -> configured(root, [])
     end
+  end
+
+  # `testing/FR-2075`: when the host's seats file, derived from the fleet's check hosts
+  # (`mix host.fleet seats`), declares the repository, its seats are the CI seats in the
+  # fleet's order. A `ci: [seats:]` entry only overrides the `repo:` and `remote:` of the
+  # fleet seat of its name; an entry on a host the fleet does not list is refused with a
+  # line naming the host.
+  defp fleet_seats(root) do
+    config = Gatehouse.Config.read(root)
+
+    case host_seats(root) do
+      [] ->
+        []
+
+      fleet ->
+        overrides =
+          ci(config)[:seats] |> List.wrap() |> Map.new(fn {n, o} -> {to_string(n), o} end)
+
+        refuse_unlisted(root, overrides, fleet)
+        here = this_machine()
+
+        for seat <- fleet,
+            seat = override(seat, overrides[seat.name]),
+            seat = %{seat | host: target(root, seat.host)},
+            machine(seat.host) not in here,
+            resolves?(seat),
+            do: seat
+    end
+  rescue
+    _ -> []
+  end
+
+  defp override(seat, nil), do: seat
+
+  defp override(seat, opts) when is_list(opts),
+    do: %{seat | repo: opts[:repo] || seat.repo, remote: opts[:remote] || seat.remote}
+
+  defp override(seat, _opts), do: seat
+
+  defp refuse_unlisted(root, overrides, fleet) do
+    listed = MapSet.new(fleet, &machine(target(root, &1.host)))
+    names = MapSet.new(fleet, & &1.name)
+
+    for {name, opts} <- overrides,
+        not MapSet.member?(names, name),
+        host = machine(target(root, (is_list(opts) && opts[:host]) || name)),
+        not MapSet.member?(listed, host) do
+      IO.puts(
+        "ci seat #{name}: host #{host} is not a check host of the fleet; " <>
+          "list it in the fleet file or drop the seat from .gatehouse.exs"
+      )
+    end
+
+    :ok
   end
 
   defp ci_configured(root) do
@@ -119,13 +174,21 @@ defmodule Gatehouse.HeavyRun.Remote do
     ask(seats, root, gate, start_opts, {busy_s, retry_s, asked})
   end
 
-  defp ask(seats, root, gate, opts, {busy_s, retry_s, asked} = bound) do
+  defp ask(seats, root, gate, opts, {busy_s, retry_s, asked} = bound, unfit \\ []) do
     answers =
       Enum.reduce_while(seats, [], fn seat, said ->
         case start(seat, root, gate, opts) do
-          {:ran, status} -> {:halt, {:ran, status, seat}}
-          {:detached, id} -> {:halt, {:detached, id, seat}}
-          {kind, reason} -> {:cont, [{seat, kind, reason} | said]}
+          {:ran, status} ->
+            {:halt, {:ran, status, seat}}
+
+          {:detached, id} ->
+            {:halt, {:detached, id, seat}}
+
+          {kind, reason} ->
+            if kind == :unfit,
+              do: IO.puts("ci: #{seat.name} is unfit (#{reason}); no run goes there")
+
+            {:cont, [{seat, kind, reason} | said]}
         end
       end)
 
@@ -133,6 +196,15 @@ defmodule Gatehouse.HeavyRun.Remote do
       said = Enum.reverse(said)
       waited = div(System.monotonic_time(:millisecond) - asked, 1000)
       busy = for {seat, :busy, reason} <- said, do: {seat, reason}
+
+      # `testing/FR-2075`: a seat that cannot fetch the repository's deps is unfit, said once
+      # and never asked again.
+      unfit_now = for {seat, :unfit, reason} <- said, do: {seat, reason}
+
+      unfit = unfit ++ unfit_now
+
+      seats =
+        for seat <- seats, seat.name not in Enum.map(unfit, fn {u, _} -> u.name end), do: seat
 
       if busy != [] and waited < busy_s do
         for {seat, reason} <- busy,
@@ -147,9 +219,12 @@ defmodule Gatehouse.HeavyRun.Remote do
           retry_s * 1000 -> :ok
         end
 
-        ask(seats, root, gate, opts, bound)
+        ask(seats, root, gate, opts, bound, unfit)
       else
-        {:unavailable, for({seat, _kind, reason} <- said, do: "#{seat.name}: #{reason}")}
+        reasons = for {seat, kind, reason} <- said, kind != :unfit, do: "#{seat.name}: #{reason}"
+
+        {:unavailable,
+         for({seat, reason} <- unfit, do: "#{seat.name}: unfit, #{reason}") ++ reasons}
       end
     end
   end
@@ -487,7 +562,23 @@ defmodule Gatehouse.HeavyRun.Remote do
 
   # A run the host did not start: busy for an exit 75 when the caller asked
   # to tell it apart (`testing/FR-1455`), else refused with the host's words.
-  defp refusal(@busy, said, true), do: {:busy, said || "exit #{@busy}"}
+  defp refusal(@busy, said, true) do
+    if is_binary(said) and said =~ ~r/ is not ready: /,
+      do: {:unfit, said},
+      else: {:busy, said || "exit #{@busy}"}
+  end
+
+  # `gates/FR-077/S2`: a host that exits 0 and never started a run answered with something other than
+  # a verdict, often another run's `heavy run ID: exit 0` line. It is no pass, and no refusal that sends
+  # the run on to overflow: the run is red and the line is named.
+  defp refusal(0, said, _busy?) do
+    IO.puts(
+      "remote run: the check host answered exit 0 without a run of its own" <>
+        "#{if said, do: " (" <> said <> ")"}; no pass is recorded"
+    )
+
+    {:ran, 1}
+  end
 
   defp refusal(status, said, _busy?),
     do: {:refused, "refused the run (exit #{status}#{if said, do: ": " <> said})"}
@@ -824,7 +915,13 @@ defmodule Gatehouse.HeavyRun.Remote do
         label: "ssh #{seat.name} lagrange-lane-gate #{gate}"
       )
 
-    run = %{tree: nil, before: [], partial: "", table?: gate not in ["precommit", "prepush"]}
+    run = %{
+      tree: nil,
+      before: [],
+      partial: "",
+      unfit: nil,
+      table?: gate not in ["precommit", "prepush"]
+    }
 
     {run, status, info} =
       Child.reduce(child, run, fn data, run -> lines(run, data, gate, started) end)
@@ -845,6 +942,10 @@ defmodule Gatehouse.HeavyRun.Remote do
     RawIO.write(line <> "\n")
 
     cond do
+      # `testing/FR-2075`: the seat's own end line of a failed deps fetch, before any gate step.
+      run.tree != nil and line =~ ~r/^lane-gate: seat \S+ of \S+ is not ready: / ->
+        %{run | unfit: line}
+
       run.tree != nil ->
         %{run | tree: end_tree(line, run.tree), table?: run.table? or table?(gate, line)}
 
@@ -857,6 +958,9 @@ defmodule Gatehouse.HeavyRun.Remote do
         %{run | before: [line | run.before]}
     end
   end
+
+  defp ended_stream(%{unfit: line}, @busy, _info) when is_binary(line),
+    do: {:not_started, @busy, line}
 
   defp ended_stream(%{tree: tree, table?: table?}, status, _info)
        when tree != nil and status in [0, @stopped] do

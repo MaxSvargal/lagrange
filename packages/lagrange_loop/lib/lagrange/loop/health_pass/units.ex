@@ -10,7 +10,9 @@ defmodule Lagrange.Loop.HealthPass.Units do
   and the runs `lagrange-mix` sent back to it, raised only while the first
   check host has a free seat, `seats-host.txt` the free
   seats of the check host (`coding-loop/FR-1920`), `killed-host.txt` the
-  seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`).
+  seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`). `checkhost-HOST.txt` holds the last probe of a check
+  host and its failure streak (`coding-loop/FR-2169`); a host with that file is
+  never reported as `unread-HOST`.
   """
   @moduledoc tier: :internal
 
@@ -21,13 +23,18 @@ defmodule Lagrange.Loop.HealthPass.Units do
   def findings(dir, now, limits) do
     files = Path.wildcard(Path.join(dir, "*.txt"))
 
-    stale(dir, files, now, limits) ++
-      unread(files) ++
-      failed(files) ++
-      timers(files, now, limits) ++
-      builds(files) ++
-      killed(files, limits) ++
-      restarts(files, limits)
+    Enum.uniq_by(
+      stale(dir, files, now, limits) ++
+        checkhost(files, limits) ++
+        refused(files, now) ++
+        unread(files) ++
+        failed(files) ++
+        timers(files, now, limits) ++
+        builds(files) ++
+        killed(files, limits) ++
+        restarts(files, limits),
+      & &1.key
+    )
   end
 
   # `killed-host.txt`: "killed EPOCH COUNT" per second of the last hour in
@@ -133,8 +140,87 @@ defmodule Lagrange.Loop.HealthPass.Units do
     end
   end
 
+  # `checkhost-HOST.txt` (`coding-loop/FR-2169`): "TIME EXIT CLASS FIRST COUNT LIMIT" of the collector's last probe of
+  # a check host. At LIMIT consecutive failures (default `limits[:checkhost_refusals]`) the alert is raised, marked for
+  # the person channel at once.
+  defp checkhost(files, limits) do
+    for file <- files,
+        "checkhost-" <> host <- [Path.basename(file, ".txt")],
+        [_time, _exit, class, first, count | rest] <- [file |> File.read!() |> String.split()],
+        class != "ok",
+        {n, ""} <- [Integer.parse(count)],
+        n >= refusal_limit(rest, limits) do
+      %{
+        key: "checkhost:refused:" <> host,
+        person: true,
+        cause:
+          "the check host #{host} refused the loop's probe #{n} times in a row (#{class}), the first at #{first}; fix: #{checkhost_fix(class, host)}",
+        evidence: file,
+        act: "the next probe of #{host} that succeeds resolves this alert"
+      }
+    end
+  end
+
+  # `fallback-host.txt` rows "ACCOUNT TIME DIR build:refused:HOST CLASS" of the last hour: `lagrange-mix` found HOST
+  # refusing its key (`coding-loop/FR-2253`). The first row raises the alert, without waiting for three probes.
+  defp refused(files, now) do
+    since = DateTime.to_unix(now) - 3600
+
+    for {file, [_account, time, _dir, "build:refused:" <> host, class]} <- refused_rows(files),
+        {:ok, at, _} <- [DateTime.from_iso8601(time)],
+        DateTime.to_unix(at) >= since do
+      %{
+        key: "checkhost:refused:" <> host,
+        person: true,
+        cause:
+          "lagrange-mix found the check host #{host} refusing this host's key (#{class}) at #{time}; fix: #{checkhost_fix(class, host)}",
+        evidence: file,
+        act: "the first hour without a refusal row resolves this alert"
+      }
+    end
+    |> Enum.uniq_by(& &1.key)
+  end
+
+  defp refused_rows(files) do
+    for file <- files,
+        String.starts_with?(Path.basename(file), "fallback-"),
+        line <- file |> File.read!() |> String.split("\n", trim: true),
+        row = String.split(line, " ", parts: 5),
+        match?([_, _, _, "build:refused:" <> _, _], row),
+        do: {file, row}
+  end
+
+  defp refusal_limit([limit | _], limits) do
+    case Integer.parse(limit) do
+      {n, ""} when n > 0 -> n
+      _ -> limits[:checkhost_refusals]
+    end
+  end
+
+  defp refusal_limit([], limits), do: limits[:checkhost_refusals]
+
+  defp checkhost_fix("publickey", host),
+    do:
+      "authorize the loop's fleet key on #{host} (its authorized_keys) or drop #{host} from the loop row's `checks`"
+
+  defp checkhost_fix("host-key", host),
+    do: "replace the loop host's known_hosts line for #{host} after checking its new host key"
+
+  defp checkhost_fix("timeout", host),
+    do: "check that #{host} is up and that its ssh port answers from the loop host"
+
+  defp checkhost_fix("unreachable", host),
+    do: "check the route and the firewall from the loop host to #{host}, port 22"
+
+  defp checkhost_fix(_class, host),
+    do: "run `ssh -o BatchMode=yes #{host} true` as the loop account and read its error"
+
   defp unread(files) do
-    for file <- files, "unread-" <> scope <- [Path.basename(file, ".txt")] do
+    hosts = for f <- files, "checkhost-" <> host <- [Path.basename(f, ".txt")], do: host
+
+    for file <- files,
+        "unread-" <> scope <- [Path.basename(file, ".txt")],
+        scope not in hosts do
       %{
         key: "health:unread:" <> scope,
         cause: "the units of #{scope} cannot be read: #{String.trim(File.read!(file))}",

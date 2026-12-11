@@ -1,5 +1,6 @@
 # protects: one fleet file derives each host's forwards, authorized keys, peers and seats, and refuses a malformed row (deployment/FR-478/S1 to S3)
 # protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3, S5)
+# protects: a fleet row whose checks: names a check host is that host's client, and a routing row with no key or a checks: entry that is no check host is refused (deployment/FR-2307/S1 to S3)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
@@ -373,5 +374,73 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     File.write!(path, inspect(%{hosts: [Map.delete(hd(@hosts), :ssh)]}))
     assert {:error, message} = Fleet.read(path)
     assert message =~ "dev" and message =~ "ssh"
+  end
+
+  defp routing(ovf \\ %{}) do
+    [
+      hd(@hosts),
+      Enum.at(@hosts, 1),
+      Map.merge(
+        %{
+          name: "ovf",
+          ssh: "gate@10.0.0.9",
+          role: :check,
+          products: ["lagrange", "resher"],
+          host_key: "ssh-ed25519 HOSTOVF",
+          fleet_key: "ssh-ed25519 KEYOVF",
+          checks: ["check"]
+        },
+        ovf
+      )
+    ]
+  end
+
+  @tag scenario: "deployment/FR-2307/S1"
+  test "a check-only host that routes to the CI host is its client", %{tmp_dir: dir} do
+    fleet = fleet(dir, routing())
+
+    assert {:ok, ci} = Fleet.derive(fleet, "check")
+    assert {:ok, ovf} = Fleet.derive(fleet, "ovf")
+
+    assert ci.authorized == [
+             "restrict ssh-ed25519 KEYDEV",
+             "restrict ssh-ed25519 KEYOVF"
+           ]
+
+    assert [%{"host" => "gate@10.0.0.2", "repos" => ["lagrange", "resher"]}] = ovf.check_hosts
+    assert seats(ovf.seats) == %{"lagrange" => ["check"], "resher" => ["check"]}
+  end
+
+  @tag scenario: "deployment/FR-2307/S2"
+  test "a routing row with no fleet key is refused", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    File.write!(
+      path,
+      inspect(%{hosts: List.update_at(routing(), 2, &Map.delete(&1, :fleet_key))})
+    )
+
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("ovf") and message =~ "mix host.fleet add", message
+  end
+
+  @tag scenario: "deployment/FR-2307/S2"
+  test "a checks entry that is no check host is refused", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{hosts: routing(%{checks: ["dev"]})}))
+
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("ovf") and message =~ ~s("dev") and message =~ "check host", message
+  end
+
+  @tag scenario: "deployment/FR-2307/S3"
+  test "a check host without checks derives as before", %{tmp_dir: dir} do
+    fleet = fleet(dir, List.update_at(routing(), 2, &Map.delete(&1, :checks)))
+
+    assert {:ok, ci} = Fleet.derive(fleet, "check")
+    assert {:ok, ovf} = Fleet.derive(fleet, "ovf")
+    assert ci.authorized == ["restrict ssh-ed25519 KEYDEV"]
+    assert ovf.check_hosts == []
+    assert ovf.seats == nil
   end
 end

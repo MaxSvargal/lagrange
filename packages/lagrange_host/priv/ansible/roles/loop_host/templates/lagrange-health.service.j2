@@ -11,6 +11,7 @@ WorkingDirectory={{ lagrange_steward_checkout }}
 RuntimeDirectory={{ lagrange_health_units_dir | basename }}
 RuntimeDirectoryPreserve=yes
 Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
+Environment="LAGRANGE_HEALTH_CHECKHOST_REFUSALS={{ lagrange_health_checkhost_refusals }}"
 {% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
    + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]
       if lagrange_egress_proxy | default({}) | length > 0 else []) %}

@@ -438,6 +438,11 @@ done
     |> Enum.count(&(&1 =~ "lagrange.loop setup"))
   end
 
+  def detached?(path) do
+    {_, status} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: path)
+    status != 0
+  end
+
   def home(dir, name), do: Path.join([dir, "homes", name])
   def clone(dir, name), do: Path.join([home(dir, name), "loops", "demo"])
   def profile(dir, name), do: Path.join([home(dir, name), ".config/lagrange/loop_host.exs"])

@@ -399,6 +399,8 @@ lagrange_steward_env: {}
 # collector writes the failed units and timers of the system and of these accounts into the units directory.
 lagrange_health_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_health_every: 2min
+# Consecutive failed probes of a check host after which the health pass raises checkhost:refused:HOST (coding-loop/FR-2169).
+lagrange_health_checkhost_refusals: 3
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"

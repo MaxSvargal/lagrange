@@ -81,7 +81,8 @@ defmodule Lagrange.Loop.HealthPass do
     killall_units: 10,
     gate_env_day: 3,
     green_age_hours: 24,
-    green_reds: 2
+    green_reds: 2,
+    checkhost_refusals: 3
   ]
   @tick "watch_tick:"
   @prefix "alert:"
