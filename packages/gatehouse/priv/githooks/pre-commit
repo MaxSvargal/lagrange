@@ -132,19 +132,157 @@ case "${GATEHOUSE_ACTOR:-}" in
 esac
 [ -f mix.exs ] && [ -f .gatehouse.exs ] || exit 0
 
+log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
+
+# testing/FR-2141: a step ends with its commit. Git forwards no signal to its
+# hook, so a killed commit would leave the hook and its steps running, one
+# of them holding the build lock. Each step runs in a process group of its
+# own; the hook watches the git process that ran it and its own HUP, INT and
+# TERM, and on either ends the group: TERM, then KILL after 5 seconds.
+# testing/FR-2142: a step whose last output is Mix's build lock line, with
+# nothing after it for GATEHOUSE_LOCK_WAIT_S seconds, is ended the same way
+# and the commit refused with the holder named. The hook never signals the
+# holder: it may be another session's live run.
+git_pid=$PPID
+lock_wait=${GATEHOUSE_LOCK_WAIT_S:-300}
+group=""
+holder=""
+leader_status=""
+
+group_alive() {
+  # The leader is the hook's child: once it is a zombie, reap it and keep
+  # its status, so a group of zombies only reads as ended.
+  if [ -z "$leader_status" ]; then
+    case $(ps -o stat= -p "$group" 2>/dev/null | tr -d ' ') in
+      Z*) leader_status=0 && wait "$group" 2>/dev/null || leader_status=$? ;;
+      '') kill -0 "$group" 2>/dev/null || { leader_status=0 && wait "$group" 2>/dev/null || leader_status=$?; } ;;
+    esac
+  fi
+  kill -0 -- "-$group" 2>/dev/null
+}
+
+# signal_group SIG: signals the step's group through kill(2) from Perl, with
+# the group id checked to be a number above 1. No `kill` command gets a
+# negative target: procps reads one as every process (testing/FR-1634).
+# Without Perl only the leader is signalled.
+signal_group() {
+  [ "$group" -gt 0 ] 2>/dev/null || return 0
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'my ($sig, $g) = @ARGV; $g =~ /^[1-9][0-9]*$/ && $g > 1 or exit 1; CORE::kill("-$sig", $g)' "$1" "$group" 2>/dev/null || true
+  else
+    kill -"$1" "$group" 2>/dev/null || true
+  fi
+}
+
+end_group() {
+  [ -n "$group" ] || return 0
+  signal_group TERM
+  waited=0
+  while group_alive && [ "$waited" -lt 5 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  signal_group KILL
+  wait "$group" 2>/dev/null || true
+  group=""
+}
+
+trap 'end_group; printf "  pre-commit  stopped by a signal; its steps are ended and the commit is refused\n" >&2; exit 1' HUP INT TERM
+
+# run_step OUT COMMAND...: runs COMMAND in its own group with its output in
+# OUT and returns its status. A lock wait past the bound returns 75 with
+# `holder` set to the pid Mix named.
+run_step() {
+  out=$1
+  shift
+  : >"$out"
+  if command -v perl >/dev/null 2>&1; then
+    perl -e 'setpgrp(0, 0); exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"' "$@" >"$out" 2>&1 </dev/null &
+  elif command -v setsid >/dev/null 2>&1; then
+    setsid "$@" >"$out" 2>&1 </dev/null &
+  else
+    "$@" >"$out" 2>&1 </dev/null &
+  fi
+  group=$!
+  leader_status=""
+  size=-1
+  since=$(date +%s)
+  while group_alive; do
+    parent_now=$(ps -o ppid= -p $$ 2>/dev/null | tr -d ' ' || true)
+    if [ -n "$parent_now" ] && [ "$parent_now" != "$git_pid" ]; then
+      end_group
+      printf '%s pre-commit: git process %s is gone; the step `%s` is ended\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$git_pid" "$*" >>"$log" 2>/dev/null || true
+      exit 1
+    fi
+    now=$(wc -c <"$out" | tr -d ' ')
+    if [ "$now" != "$size" ]; then
+      size=$now
+      since=$(date +%s)
+    elif [ $(($(date +%s) - since)) -ge "$lock_wait" ] &&
+      tail -n 1 "$out" | grep -q 'Waiting for lock on the build directory (held by process'; then
+      holder=$(tail -n 1 "$out" | sed -n 's/.*held by process \([0-9][0-9]*\).*/\1/p')
+      end_group
+      return 75
+    fi
+    sleep 1
+  done
+  [ -n "$leader_status" ] || { leader_status=0 && wait "$group" || leader_status=$?; }
+  group=""
+  return "$leader_status"
+}
+
+# holder_report WHAT: names the lock holder and prints the fix; a holder
+# whose parent is gone is a leftover, and only then the fix is `kill`.
+holder_report() {
+  printf '  pre-commit  %s waited %s s on the build lock held by process %s and was ended\n' "$1" "$lock_wait" "$holder" >&2
+  described=$(ps -o ppid=,etime=,command= -p "$holder" 2>/dev/null || true)
+  if [ -z "$described" ]; then
+    printf '              process %s could not be described (it may have ended)\n' "$holder" >&2
+    "$fixes" pre_commit.build_lock >&2
+    return 0
+  fi
+  ppid=$(printf '%s\n' "$described" | awk '{ print $1 }')
+  age=$(printf '%s\n' "$described" | awk '{ print $2 }')
+  cmd=$(printf '%s\n' "$described" | awk '{ $1 = ""; $2 = ""; sub(/^ +/, ""); print }')
+  cwd=$(lsof -a -p "$holder" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1 || true)
+  [ -n "$cwd" ] || cwd=$(readlink "/proc/$holder/cwd" 2>/dev/null || true)
+  parent=$(ps -o comm= -p "$ppid" 2>/dev/null | sed 's|.*/||' || true)
+  printf '              holder %s: %s\n' "$holder" "$cmd" >&2
+  printf '              age %s, cwd %s\n' "$age" "${cwd:-unknown}" >&2
+  case "$ppid:$parent" in
+    1:* | *:launchd | *:init | *:systemd | *:)
+      printf '              its parent %s is gone, so it is a leftover\n' "$ppid" >&2
+      printf 'fix: kill %s\n' "$holder" >&2
+      ;;
+    *)
+      printf '              its parent %s (%s) is alive, so its run is live\n' "$ppid" "$parent" >&2
+      "$fixes" pre_commit.build_lock >&2
+      ;;
+  esac
+}
+
 # testing/FR-2064: an agent's or runner's commit on a lane is not graded: the
 # guards that judge who wrote what, `readonly` and `test_integrity`, are all
 # it runs, and no verdict is recorded. The lane ends with one precommit.
 case "${GATEHOUSE_ACTOR:-}" in
   agent | runner)
     if [ -n "${branch:-}" ] && [ "$branch" != "${base:-main}" ]; then
+      out="$log.step"
       for step in readonly test_integrity; do
-        if ! out=$(mix gatehouse.step "$step" 2>&1); then
-          printf '%s\n' "$out" >&2
+        step_status=0
+        run_step "$out" mix gatehouse.step "$step" || step_status=$?
+        if [ "$step_status" -ne 0 ]; then
+          cat "$out" >&2
+          if [ -n "$holder" ]; then
+            holder_report "the $step guard"
+            printf '  pre-commit  no verdict is recorded and the commit is refused\n' >&2
+            exit 75
+          fi
           printf '  pre-commit  the %s guard failed; the commit is refused\n' "$step" >&2
           exit 1
         fi
       done
+      rm -f "$out"
       exit 0
     fi
     ;;
@@ -161,15 +299,20 @@ unjudged() {
 }
 
 tree=$(git write-tree)
-log="$(git rev-parse --absolute-git-dir)/gatehouse-commit.log"
+short=$(printf '%s' "$tree" | cut -c1-12)
 status=0
-(
+# shellcheck disable=SC2016 # expanded by the step's own shell
+run_step "$log" sh -c '
   unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_PREFIX GIT_OBJECT_DIRECTORY
   unset MIX_BUILD_PATH MIX_BUILD_ROOT MIX_LOCKFILE MIX_EXS MIX_ENV
   export GATEHOUSE_IN_HOOK=1
-  exec mix gatehouse.run precommit --tree "$tree"
-) >"$log" 2>&1 || status=$?
+  exec mix gatehouse.run precommit --tree "$1"
+' sh "$tree" || status=$?
 cat "$log" >&2
+if [ -n "$holder" ]; then
+  holder_report "the gate"
+  unjudged "waited on the build lock held by process $holder"
+fi
 
 # testing/FR-1344, testing/FR-1217: only a green verdict recorded on this
 # tree passes. A BEAM stopped by SIGTERM exits 0, a KILL or the OOM killer
