@@ -187,11 +187,13 @@ Then:
 
 | Name | Type | Nullable | Public | Default |
 |---|---|---|---|---|
+| `client_address` | `String` | yes | yes | -- |
 | `id` | `UUIDv7` | no | yes | _opaque (function)_ |
 | `jti` | `String` | no | no | -- |
 | `last_request_at` | `UtcDatetimeUsec` | no | yes | -- |
 | `started_at` | `UtcDatetimeUsec` | no | yes | -- |
 | `tenant_id` | `UUID` | no | yes | -- |
+| `user_agent` | `String` | yes | yes | -- |
 | `user_id` | `UUID` | no | yes | -- |
 
 #### Identities
@@ -639,6 +641,7 @@ Then:
   - change `AshEvents.Events.Changes.StoreChangesetParams`
   - change `AshEvents.Events.Changes.ApplyReplayPrimaryKey`
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.RecordAuditSubject, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
+  - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.EndBoundSessions, []}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Accounts.Membership.Changes.BroadcastMembershipChange, [message: :membership_withdrawn]}, on: nil, only_when_valid?: false, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.ReplayChangeWrapper`(change: `%Ash.Resource.Change{change: {Lagrange.Resource.Changes.ReportTenant, []}, on: nil, only_when_valid?: true, description: nil, always_atomic?: false, where: [], __spark_metadata__: :_elided}`)
   - change `AshEvents.Events.Changes.ApplyChangedAttributes`(replay_config: `[]`)
@@ -1322,6 +1325,11 @@ When:
   action in [:grant_platform_role, :revoke_platform_role]
 Then:
   authorize_if: actor.platform_role_grant? == true
+  
+When:
+  action == :change_password
+Then:
+  authorize_if: id == {:_actor, :id}
   
 When:
   actor.platform_admin? == true

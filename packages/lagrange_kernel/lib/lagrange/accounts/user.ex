@@ -49,6 +49,12 @@ defmodule Lagrange.Accounts.User do
       authorize_if(actor_attribute_equals(:platform_role_grant?, true))
     end
 
+    # Ahead of the operator bypass: nobody changes another person's password
+    # (`accounts/FR-068`).
+    policy action(:change_password) do
+      authorize_if(expr(id == ^actor(:id)))
+    end
+
     # Platform operators, by the same check `Lagrange.Tenancy.Tenant` uses.
     bypass(actor_attribute_equals(:platform_admin?, true)) do
       authorize_if(always())
