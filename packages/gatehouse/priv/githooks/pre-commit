@@ -264,13 +264,23 @@ holder_report() {
 # testing/FR-2064: an agent's or runner's commit on a lane is not graded: the
 # guards that judge who wrote what, `readonly` and `test_integrity`, are all
 # it runs, in one `mix gatehouse.step` (testing/FR-2170), and no verdict is
-# recorded. The lane ends with one precommit.
+# recorded. The lane ends with one precommit. The run starts in the gate
+# environment its last rerun recorded, which it checks (testing/FR-2171).
 case "${GATEHOUSE_ACTOR:-}" in
   agent | runner)
     if [ -n "${branch:-}" ] && [ "$branch" != "${base:-main}" ]; then
       out="$log.step"
       step_status=0
-      run_step "$out" mix gatehouse.step readonly,test_integrity || step_status=$?
+      gate_env=""
+      if [ -z "${MIX_ENV:-}" ]; then
+        gate_env=$(cat "$(git rev-parse --path-format=absolute --git-common-dir)/gatehouse/gate_env" 2>/dev/null || true)
+        case "$gate_env" in *[!a-z0-9_]*) gate_env="" ;; esac
+      fi
+      if [ -n "$gate_env" ]; then
+        run_step "$out" env MIX_ENV="$gate_env" GATEHOUSE_GATE_ENV_GUESS=1 mix gatehouse.step readonly,test_integrity || step_status=$?
+      else
+        run_step "$out" mix gatehouse.step readonly,test_integrity || step_status=$?
+      fi
       if [ "$step_status" -ne 0 ]; then
         cat "$out" >&2
         if [ -n "$holder" ]; then

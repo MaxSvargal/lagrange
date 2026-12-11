@@ -10,3 +10,15 @@ scenarios:
   - id: testing/FR-2170/S2
     test: test/claude_plugin/lane_commit_test.exs
     app: gatehouse_openspec
+  - id: testing/FR-2171/S1
+    test: test/gatehouse/gates_gate_env_guess_test.exs
+    app: gatehouse
+  - id: testing/FR-2171/S2
+    test: test/gatehouse/gates_gate_env_guess_test.exs
+    app: gatehouse
+  - id: testing/FR-2171/S3
+    test: test/gatehouse/gates_gate_env_guess_test.exs
+    app: gatehouse
+  - id: testing/FR-2171/S4
+    test: test/claude_plugin/lane_commit_test.exs
+    app: gatehouse_openspec
