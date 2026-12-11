@@ -1,9 +1,9 @@
 ## 1. The fallback (`coding-loop/FR-2257`)
 
-- [ ] 1.1 Write `coding-loop/FR-2257/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/seat_lanes_fallback_test.exs` with a fake run limit and no host profile `lanes`; S1 is red on the base, where no tick is recorded. Then give `Lagrange.Loop.Seat.settings` the watch's run limit as the fallback lanes and `lanes_min`, with `lanes_from`, and record `lanes_from` in the tick. Fault-injection plan: take the limit even when the profile sets `lanes` (caught by S2); leave `lanes_min` at nil on the fallback (caught by S1's target). {tokens: 30000}
+- [ ] 1.1 Write `coding-loop/FR-2257/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/seat_lanes_fallback_test.exs` with a fake run limit and no host profile `lanes`; S1 is red on the base, where no tick is recorded. Then give `Lagrange.Loop.Seat.settings` the watch's run limit as the fallback lanes and `lanes_min`, with `lanes_from`, and record `lanes_from` in the tick. Fault-injection plan: take the limit even when the profile sets `lanes` (caught by S2); leave `lanes_min` at nil on the fallback (caught by S1's target). {tokens: 30000} {tier: standard}
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/seat_lanes_fallback_test.exs test/lagrange/loop/watch_target_test.exs test/lagrange/loop/seat_item_test.exs test/lagrange/loop/seat_busy_item_test.exs` green.
 
 ## 2. Gates and the host
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate count-a-seat-on-a-host-without-lanes --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000}
-- [ ] 2.2 {needs: host 178} {no-behavior: a measurement} {after: 1.1} One hour after the pin carrying 1.1 runs on 178, count the `seat_tick` events of that hour in `lagrange_loop_gate.events` and record the figure here as `MEASURED <date>`, against 0. {tokens: 5000}
+- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check`, `openspec validate count-a-seat-on-a-host-without-lanes --strict` and `mix precommit`. Verify each exits 0. {tokens: 10000} {tier: gate}
+- [ ] 2.2 {needs: host 178} {no-behavior: a measurement} {after: 1.1} One hour after the pin carrying 1.1 runs on 178, count the `seat_tick` events of that hour in `lagrange_loop_gate.events` and record the figure here as `MEASURED <date>`, against 0. {tokens: 5000} {tier: mechanical}
