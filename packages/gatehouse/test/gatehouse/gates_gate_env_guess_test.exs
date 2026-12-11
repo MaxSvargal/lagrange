@@ -10,19 +10,16 @@ defmodule Gatehouse.GatesGateEnvGuessTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
   defmodule Prod do
-    use Mix.Project
     def project, do: [app: :gate_env_guess_prod, version: "0.1.0"]
     def cli, do: [preferred_envs: [precommit: :prod]]
   end
 
   defmodule Current do
-    use Mix.Project
     def project, do: [app: :gate_env_guess_current, version: "0.1.0"]
     def cli, do: [preferred_envs: [precommit: Mix.env()]]
   end
 
   defmodule Undeclared do
-    use Mix.Project
     def project, do: [app: :gate_env_guess_undeclared, version: "0.1.0"]
   end
 
@@ -50,7 +47,7 @@ defmodule Gatehouse.GatesGateEnvGuessTest do
 
   defp run(project, guess) do
     if guess, do: System.put_env("GATEHOUSE_GATE_ENV_GUESS", "1")
-    Mix.Project.push(project)
+    Mix.Project.push(project, "#{inspect(project)}/mix.exs")
 
     try do
       ExUnit.CaptureIO.capture_io(fn ->
