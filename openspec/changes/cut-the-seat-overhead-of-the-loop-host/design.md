@@ -22,7 +22,7 @@ The four costs and their numbers are in `proposal.md` (`## Evidence`). Each fix 
 
 ### Options
 
-Per-account deps copied once per lock (still a copy, and one per account); a shared deps directory per pin under `_loop/warm` (moves Mix's deps path, larger change); host networking for the container (rootless Docker's host network is its own namespace, so it does not reach the host).
+Two-way door: each part reverts alone; the claim order, the socket mount and the budget env leave no state behind. Per-account deps copied once per lock (still a copy, and one per account); a shared deps directory per pin under `_loop/warm` (moves Mix's deps path, larger change); host networking for the container (rootless Docker's host network is its own namespace, so it does not reach the host).
 
 ### Load and time budget
 
