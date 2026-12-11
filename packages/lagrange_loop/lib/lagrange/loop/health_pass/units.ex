@@ -175,7 +175,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   end
 
   # `coding-loop/FR-1962`: a loop unit that restarted more than `restarts_15min` times in
-  # the last 15 min, with its last error line (`restarts-ACCOUNT.txt`).
+  # the last 15 min, with its last error line (`restarts-ACCOUNT.txt`); a system lagrange or
+  # serve unit likewise (`restarts-system.txt`, `deployment/FR-2629`).
   defp restarts(files, limits) do
     for file <- files,
         "restarts-" <> scope <- [Path.basename(file, ".txt")],
@@ -189,11 +190,14 @@ defmodule Lagrange.Loop.HealthPass.Units do
         key: "restarts:#{scope}:#{unit}",
         cause: "#{unit} of #{scope} restarted #{n} times in 15 min; last error: #{error}",
         evidence: file,
-        act:
-          "read `journalctl --user -u #{unit}` (as #{scope}), fix the cause; the unit keeps restarting until then"
+        act: "read #{journal(scope, unit)}, fix the cause; the unit keeps restarting until then"
       }
     end
   end
+
+  # `deployment/FR-2629`: a system unit's journal is read without `--user`.
+  defp journal("system", unit), do: "`journalctl -u #{unit}`"
+  defp journal(scope, unit), do: "`journalctl --user -u #{unit}` (as #{scope})"
 
   defp timers(files, now, limits) do
     for file <- files,

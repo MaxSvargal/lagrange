@@ -7,7 +7,7 @@
 
 ## 2. The restart alert for a system unit (`deployment/FR-2629`)
 
-- [ ] 2.1 Write `deployment/FR-2629/S1` first in `packages/lagrange_host/test/loop_host_health_system_restarts_test.exs` over systemctl and journalctl stubs, and `S2` in `packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs`; both red on the base. Then add `sysrestarts()` and its `restarts-system.txt` to `files/lagrange-health-units` and the system act to `health_pass/units.ex` (design D3); add the file to the `deployment/FR-1616/S1` list. {tokens: 30000} {tier: standard}
+- [x] 2.1 Write `deployment/FR-2629/S1` first in `packages/lagrange_host/test/loop_host_health_system_restarts_test.exs` over systemctl and journalctl stubs, and `S2` in `packages/lagrange_loop/test/lagrange/loop/health_pass/restarts_and_idle_test.exs`; both red on the base. Then add `sysrestarts()` and its `restarts-system.txt` to `files/lagrange-health-units` and the system act to `health_pass/units.ex` (design D3); add the file to the `deployment/FR-1616/S1` list. {tokens: 30000} {tier: standard}
   Verify: `MIX_DEPS_PATH=../../deps mix test test/loop_host_health_system_restarts_test.exs test/loop_host_health_test.exs` in packages/lagrange_host, passed (the `:linux_host` test excluded on the Mac); `mix test test/lagrange/loop/health_pass/restarts_and_idle_test.exs` in packages/lagrange_loop, 4 passed.
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units -- the `write system restarts sysrestarts` line removed; packages/lagrange_loop/lib/lagrange/loop/health_pass/units.ex -- the `journal("system", unit)` clause removed.
   Caught-by: deployment/FR-2629/S1 (no `restarts-system.txt`); deployment/FR-2629/S2 (the act named `--user`).

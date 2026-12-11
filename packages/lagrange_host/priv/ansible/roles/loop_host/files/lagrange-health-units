@@ -8,7 +8,7 @@
 #   `systemctl show` of the lagrange*.timer units with times in UTC; SCOPE is `system` or the account. Each file is
 #   replaced whole, so the pass never reads half of one. When a scope's systemctl fails, DIR/unread-SCOPE.txt names
 #   the failure instead, and the pass reports it. DIR/restarts-ACCOUNT.txt lists the loop units that restarted in the
-#   last 15 min, DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of the check
+#   last 15 min, DIR/restarts-system.txt the system's lagrange-* and *-serve units that did (deployment/FR-2629), DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of the check
 #   host of /etc/lagrange/mix.env, read through `lagrange-lane-gate REPO load`. Runs as root (the service's
 #   ExecStartPre=+) to reach each account's user manager through `--user -M ACCOUNT@`.
 #
@@ -64,6 +64,21 @@ restarts() {
     [ "${n:-0}" -gt 0 ] || continue
     line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
       grep -E '\*\* \(|error' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
+    printf '%s %s %s\n' "$u" "$n" "$line"
+  done
+}
+
+# The system's lagrange and serve units that restarted in the last 15 min (deployment/FR-2629): one line each,
+# `UNIT COUNT LINE`, as restarts() writes for an account, LINE the last line naming an error or an exit status. A
+# unit restarting on failure is activating, never failed, so the failed list alone misses it.
+sysrestarts() {
+  local units u n line
+  units=$("$systemctl" list-units --all --plain --no-legend 'lagrange-*.service' '*-serve.service' | awk '{ print $1 }') || return 1
+  for u in $units; do
+    n=$("$journalctl" --since=-15min -o cat --no-pager -u "$u" | grep -c 'Scheduled restart job')
+    [ "${n:-0}" -gt 0 ] || continue
+    line=$("$journalctl" --since=-15min -o cat --no-pager -u "$u" |
+      grep -E '\*\* \(|error|status=[0-9]' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
     printf '%s %s %s\n' "$u" "$n" "$line"
   done
 }
@@ -234,6 +249,7 @@ lasterr() {
 }
 
 scope system
+write system restarts sysrestarts || true
 write host agents agents && rm -f "$dir/unread-host.txt"
 for account in "$@"; do
   scope "$account" --user -M "$account@"
