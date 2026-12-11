@@ -137,14 +137,18 @@ it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked
 An open task carries `{tier: gate|mechanical|standard|deep}`; `loop: [tiers:]`
 maps it to a coder model and `standard_reviewer` reviews a change with no
 deep task (`coding-loop/FR-2157`, the apply-change skill). (check: openspec_check)
+
 A change whose tasks all last ran at `gate` or `mechanical`, not `critical`, is
 reviewed on `loop: [models: [light_reviewer:]]` (sonnet at medium; never the
-`mechanical` model, `coding-loop/FR-2165`). A task that names no file or no
-scenario id is thin, a readiness warning (`verification/FR-9146`); a thin
-`{tier: deep}` task gets one `brief` turn on the planner entry before its coder,
-which appends what it concerns and re-tiers it `standard` or adds
-`{briefed: REASON}`, the marker that also keeps a thin task `deep` unbriefed;
-`loop: [brief: false]` turns it off (`coding-loop/FR-2164`).
+`mechanical` model, `coding-loop/FR-2165`).
+(check: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs)
+
+A task that names no file or no scenario id is thin, a readiness warning
+(`verification/FR-9146`); a thin `{tier: deep}` task gets one `brief` turn on
+the planner entry before its coder, which appends what it concerns and re-tiers
+it `standard` or adds `{briefed: REASON}`, the marker that also keeps a thin
+task `deep` unbriefed; `loop: [brief: false]` turns it off
+(`coding-loop/FR-2164`). (check: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs)
 
 A turn's `cost` is its calls' USD at `loop: [budget: [prices:]]`, each call priced by its model (`coding-loop/FR-2166`; defaults from `Lagrange.Models`, list prices of 2026-11-03). `cost_gap` marks a turn whose `cost` and the CLI's `total_cost_usd` differ by more than 5% (`coding-loop/FR-2167`); weighted tokens (`coding-loop/FR-453`) stay the unit of caps.
 

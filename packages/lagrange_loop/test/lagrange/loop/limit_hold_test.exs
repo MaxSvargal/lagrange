@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.LimitHoldTest do
       "a" => %{
         tasks:
           tasks([
-            "1.1 Edit `lib/a.ex` for `x/FR-1/S1` {tier: deep}",
+            "1.1 Edit `lib/a.ex` for `fixture-x/FR-1/S1` {tier: deep}",
             "1.2 Edit `lib/b.ex` {tier: standard}"
           ])
       },

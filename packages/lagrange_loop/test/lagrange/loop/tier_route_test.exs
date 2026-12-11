@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.TierRouteTest do
     lines = [
       "1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}",
       "1.2 Edit `lib/c2.ex` {tier: standard} {tokens: 1000}",
-      "1.3 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep} {tokens: 1000}",
+      "1.3 Edit `lib/c3.ex` for `fixture-x/FR-201/S1` {tier: deep} {tokens: 1000}",
       "1.4 Edit `lib/c4.ex` {tokens: 1000}"
     ]
 
@@ -70,7 +70,9 @@ defmodule Lagrange.Loop.TierRouteTest do
     assert [%{model: model}] = ScriptedAgent.requests(review)
     assert {model[:model], model[:effort]} == {"opus", "medium"}
 
-    deep = standard ++ ["1.3 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep} {tokens: 1000}"]
+    deep =
+      standard ++ ["1.3 Edit `lib/c3.ex` for `fixture-x/FR-201/S1` {tier: deep} {tokens: 1000}"]
+
     root = repo!(Path.join(dir, "b"), %{"c" => change(deep)})
     review = ScriptedAgent.start([verdict("pass")])
     {{:ok, :converged, _}, _} = run_loop(root, ["c"], edits(3), review: review)
@@ -93,7 +95,7 @@ defmodule Lagrange.Loop.TierRouteTest do
         dir,
         %{
           "a" => change(lines, "critical"),
-          "b" => change(["1.1 Edit `lib/c3.ex` for `x/FR-201/S1` {tier: deep}"])
+          "b" => change(["1.1 Edit `lib/c3.ex` for `fixture-x/FR-201/S1` {tier: deep}"])
         },
         config: config
       )

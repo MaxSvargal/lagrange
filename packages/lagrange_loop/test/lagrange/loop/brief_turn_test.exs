@@ -6,7 +6,7 @@ defmodule Lagrange.Loop.BriefTurnTest do
 
   @tasks_md "openspec/changes/c/tasks.md"
   @thin "2.1 Hold the account per model {tier: deep} {tokens: 1000}"
-  @other "2.2 Edit `lib/other.ex` for `x/FR-201/S1` {tier: standard} {tokens: 1000}"
+  @other "2.2 Edit `lib/other.ex` for `fixture-x/FR-201/S1` {tier: standard} {tokens: 1000}"
   @file_named "packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex"
   @scenario "coding-loop/FR-2168/S1"
 
@@ -103,7 +103,8 @@ defmodule Lagrange.Loop.BriefTurnTest do
        %{"openspec/guards.txt" => "lib/guarded.ex\n"}},
       {"marker", ["2.1 Hold the account per model {tier: deep} {briefed: hard} {tokens: 1000}"],
        "[]", %{}},
-      {"full", ["2.1 Hold in `lib/hold.ex` for `x/FR-201/S1` {tier: deep} {tokens: 1000}"], "[]",
+      {"full",
+       ["2.1 Hold in `lib/hold.ex` for `fixture-x/FR-201/S1` {tier: deep} {tokens: 1000}"], "[]",
        %{}},
       {"off", [@thin], "[brief: false]", %{}}
     ]

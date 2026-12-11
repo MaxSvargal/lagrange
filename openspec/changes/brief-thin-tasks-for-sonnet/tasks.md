@@ -12,7 +12,7 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2377 -- the coder launched on the tier read before the brief (`start_sized` given the task as picked, the brief run for its side effect only).
   Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:49 -- `coding-loop/FR-2164/S1` (coder launched on opus/high, sonnet/medium expected).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2462 -- the edit check skipped (`brief_check` replaced by `{:kept, task}`).
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:168 -- `coding-loop/FR-2164/S4` (task 2.2 rewritten, no `brief_rejected`); also :49 and :195.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:169 -- `coding-loop/FR-2164/S4` (task 2.2 rewritten, no `brief_rejected`); also :49 and :196.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:2474 -- the brief edit committed before the coder turn (`git commit -qam brief` in the kept outcome).
   Caught-by: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs:49 -- `coding-loop/FR-2164/S1` (the coder's HEAD differs from the brief's).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/brief_turn_test.exs` green.
@@ -21,11 +21,11 @@
 
 - [x] 3.1 {tier: standard} {tokens: 25000} Write `coding-loop/FR-2165/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs`; then add `light_reviewer` to `@roles` and its default in `packages/lagrange_loop/lib/lagrange/loop/config.ex` and pick it in the review launch when every covered task last ran at `gate` or `mechanical` and the change is not `critical`; refuse a `light_reviewer` on the `mechanical` entry's model in `independent!`.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:1218 -- the light reviewer picked when any task is `mechanical` (`Enum.all?` turned `Enum.any?` in `light_review?`; the pick lives in the runner's review launch, the role and default in `config.ex`).
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs:248 -- `coding-loop/FR-2165/S2` (sonnet/medium reviewer, opus/medium expected); also :60 and :264.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs:250 -- `coding-loop/FR-2165/S2` (sonnet/medium reviewer, opus/medium expected); also :60 and :266.
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH="$PWD/../../deps" mix test test/lagrange/loop/tier_route_test.exs` green.
 - [x] 3.2 {no-behavior: docs text} {tier: mechanical} {tokens: 5000} Document `brief:`, `light_reviewer` and the briefed marker in `packages/gatehouse_openspec/usage-rules/` and `docs/agents/conventions.md`.
 
 ## 4. Gates
 
-- [ ] 4.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
+- [x] 4.1 {no-behavior: gate runs; no logic} {tier: gate} Run the gates.
   Verify: `mix format --check-formatted`, `openspec validate brief-thin-tasks-for-sonnet --strict`, `mix gatehouse.openspec.ids`, `mix openspec.check`, `mix precommit` green.
