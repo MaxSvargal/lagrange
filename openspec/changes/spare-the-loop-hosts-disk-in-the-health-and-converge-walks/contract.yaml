@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-2633/S1
+    test: test/loop_host_health_seat_disk_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2633/S2
+    test: test/loop_host_health_seat_disk_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2635/S1
+    test: test/loop_host_pool_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2635/S2
+    test: test/loop_host_pool_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2636/S1
+    test: test/loop_host_lane_gate_claim_lock_test.exs
+    app: lagrange_host

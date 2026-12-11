@@ -1,6 +1,6 @@
 # protects: deployment/FR-1939, the lane-gate claim lock removes a stale lock only when it still names the dead pid
 # its waiter read, a claimer whose lock vanished before its pid landed claims again instead of ending with exit 1,
-# and a dead claimer's lock is taken over
+# and a dead claimer's lock is taken over; deployment/FR-2636, a waiter backs off from 0.1 s to 2 s with jitter
 defmodule LagrangeHost.LoopHostLaneGateClaimLockTest do
   use ExUnit.Case, async: true
 
@@ -215,5 +215,51 @@ defmodule LagrangeHost.LoopHostLaneGateClaimLockTest do
     assert status == 0, out
     assert ran(dir) =~ "mix test test/ok_test.exs", out
     refute File.exists?(claim(dir))
+  end
+
+  # `sleep` logs each nap taken while the claim lock names STUB_LIVE_PID.
+  @sleep ~S"""
+  #!/bin/sh
+  if [ "$(cat "$STUB_CLAIM/pid" 2>/dev/null)" = "$STUB_LIVE_PID" ]; then echo "$1" >> "$STUB_NAPS"; fi
+  exec /bin/sleep "$@"
+  """
+
+  @tag scenario: "deployment/FR-2636/S1"
+  test "a waiter on a held lock naps longer each try", %{tmp_dir: dir} do
+    File.write!(Path.join(dir, "bin/sleep"), @sleep)
+    File.chmod!(Path.join(dir, "bin/sleep"), 0o755)
+    live = Port.open({:spawn_executable, "/bin/sleep"}, [:binary, args: ["60"]])
+    {:os_pid, live_pid} = Port.info(live, :os_pid)
+    live_pid = Integer.to_string(live_pid)
+    File.mkdir_p!(claim(dir))
+    File.write!(Path.join(claim(dir), "pid"), live_pid <> "\n")
+    naps = Path.join(dir, "naps")
+
+    entry =
+      Task.async(fn ->
+        gate(dir, [
+          {"STUB_LIVE_PID", live_pid},
+          {"STUB_CLAIM", claim(dir)},
+          {"STUB_NAPS", naps}
+        ])
+      end)
+
+    Process.sleep(6_000)
+    {_, 0} = System.cmd("kill", [live_pid])
+    {out, status} = Task.await(entry, 60_000)
+
+    assert status == 0, out
+    assert ran(dir) =~ "mix test test/ok_test.exs", out
+
+    taken =
+      naps |> File.read!() |> String.split("\n", trim: true) |> Enum.map(&String.to_float/1)
+
+    assert length(taken) in 2..10, inspect(taken)
+    assert hd(taken) < 0.2
+    assert Enum.all?(taken, &(&1 <= 3.0)), inspect(taken)
+
+    for [a, b] <- Enum.chunk_every(taken, 2, 1, :discard),
+        a < 2.0,
+        do: assert(b > a, inspect(taken))
   end
 end
