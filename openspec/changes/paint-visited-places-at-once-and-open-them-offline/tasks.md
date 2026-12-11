@@ -36,7 +36,7 @@
   Fault-injection: packages/live_optimistic/assets/js/snapshots.js:65 -- keep a sensitive element's content
   Caught-by: packages/live_optimistic/bench/paint.mjs:174 -- "web-shell/FR-1960/S3 a sensitive field never reaches storage" fails naming `IBAN DE00`
 
-- [ ] 4.2 {no-behavior: README, usage rules, CHANGELOG and package description} Document the shell, its attributes, the invalidation event, the plug and `install()`. Verify: the README's snippets name only attributes the code reads. {tier: mechanical} {tokens: 10000}
+- [x] 4.2 {no-behavior: README, usage rules, CHANGELOG and package description} Document the shell, its attributes, the invalidation event, the plug and `install()`. Verify: the README's snippets name only attributes the code reads. {tier: mechanical} {tokens: 10000}
 
 ## 5. Gates
 
