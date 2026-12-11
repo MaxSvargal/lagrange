@@ -599,9 +599,7 @@ defmodule LagrangeHost.LoopHostMixTest do
   end
 
   @tag scenario: "testing/FR-9162/S4"
-  test "a fallback run at 79% CPU runs under the quota that leaves the host at 85%, a primary run under none", %{
-    tmp_dir: dir
-  } do
+  test "a fallback run gets the quota of the host bound, a primary run none", %{tmp_dir: dir} do
     bound = [{"LANE_GATE_FALLBACK_CPU_MAX_PCT", "85"}]
     {out, 3} = mix(dir, ["test"], pair(dir, 79) ++ bound)
 

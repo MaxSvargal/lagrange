@@ -160,7 +160,7 @@ defmodule LagrangeHost.LaneRunTest do
   @gate_arg "test:packages/p/test/a_test.exs"
 
   @tag scenario: "testing/FR-9162/S1"
-  test "a busy first host spills the run to the next with --fallback, its output and exit here", %{log: log} = ctx do
+  test "a busy first host spills the run to the next with --fallback", %{log: log} = ctx do
     {out, code} = run(ctx, [75, 3], [@gate_arg], "seat other")
 
     assert code == 3
@@ -182,7 +182,7 @@ defmodule LagrangeHost.LaneRunTest do
   end
 
   @tag scenario: "testing/FR-9162/S3"
-  test "with every host busy each round asks the first host first, until the wait ends", %{log: log} = ctx do
+  test "every host busy: each round asks the first host first", %{log: log} = ctx do
     {out, code} = run(ctx, [75, 75, 75, 255], [@gate_arg, "--wait", "1"], "seat other")
 
     assert code == 75
@@ -211,7 +211,7 @@ defmodule LagrangeHost.LaneRunTest do
   end
 
   @tag scenario: "testing/FR-9162/S5"
-  test "the role writes every check host, the first the primary, into the client's settings", %{tmp_dir: dir} do
+  test "the role writes every check host into the client's settings", %{tmp_dir: dir} do
     dest = Path.join(dir, "rendered.env")
 
     {out, 0} =
@@ -235,10 +235,10 @@ defmodule LagrangeHost.LaneRunTest do
     assert File.read!(dest) =~ "LANE_RUN_HOST=\"gate@178.0.0.1 dev1@130.0.0.1\"\n", out
     assert File.read!(dest) =~ "LANE_RUN_KEY=/etc/lagrange/check-host.key\n"
 
-    gate_env =
-      File.read!(Path.join(@role, "templates/lane-gate.env.j2"))
-
+    gate_env = File.read!(Path.join(@role, "templates/lane-gate.env.j2"))
     assert gate_env =~ "LANE_GATE_FALLBACK_CPU_MAX_PCT={{ lagrange_loop_fallback_cpu_max_pct"
-    assert YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))["lagrange_loop_fallback_cpu_max_pct"] == 85
+
+    defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
+    assert defaults["lagrange_loop_fallback_cpu_max_pct"] == 85
   end
 end
