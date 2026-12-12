@@ -3035,6 +3035,38 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  @root_key "lagrange.watchRoot"
+
+  @doc "Marks `root` in its git config as the repository root a watch runs in (`coding-loop/FR-2768`)."
+  @spec mark_root(Path.t()) :: :ok
+  def mark_root(root) do
+    _ = Git.run(root, ["config", @root_key, "true"])
+    :ok
+  end
+
+  @doc """
+  `:ok`, or the refusal of a commit `what` in `root` when `root` is marked a
+  watch's repository root or its mark cannot be read (`coding-loop/FR-2768`).
+  """
+  @spec commit_refusal(Path.t(), String.t()) :: :ok | {:error, String.t()}
+  def commit_refusal(root, what) do
+    case Git.run(root, ["config", "--type=bool", "--get", @root_key]) do
+      {:ok, "false"} -> :ok
+      {:error, {1, _}} -> :ok
+      found -> {:error, root_refusal(root, what, found)}
+    end
+  end
+
+  defp root_refusal(root, what, {:ok, _}),
+    do:
+      "#{root} is the repository root of a loop's watch, which stays on its base and holds no commit " <>
+        "its mirror lacks; #{what} belongs in a work checkout pushed to the mirror: run it there"
+
+  defp root_refusal(root, what, {:error, {_, out}}),
+    do:
+      "cannot read #{@root_key} of #{root} (#{String.trim(out)}), so it may be a watch's repository " <>
+        "root; #{what} belongs in a work checkout pushed to the mirror: run it there"
+
   @doc "The reason starts are held in `root`, or `nil`: a pause of every loop or of this repository."
   @spec paused(Path.t()) :: String.t() | nil
   def paused(root) do

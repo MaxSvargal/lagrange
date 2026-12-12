@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: draft
+metric: loop_checkouts_off_their_base lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent
