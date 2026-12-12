@@ -194,7 +194,9 @@ defmodule Lagrange.Loop.FailedTriageTest do
     for _ <- 1..2 do
       decision = tick(root, now: later)
       assert decision.start == []
-      assert wait(decision, "f") =~ "started 3 times in 24 hours after a failure, at the ceiling of 3"
+
+      assert wait(decision, "f") =~
+               "started 3 times in 24 hours after a failure, at the ceiling of 3"
     end
 
     assert [item] = for(i <- Inbox.items(root), i.key == "ceiling:f", do: i)
@@ -262,7 +264,8 @@ defmodule Lagrange.Loop.FailedTriageTest do
     root = repo!(dir, Map.new([approved("p")]))
 
     crash = [
-      {"crashed", %{"class" => "platform", "identity" => "a", "error" => "UndefinedFunctionError"}}
+      {"crashed",
+       %{"class" => "platform", "identity" => "a", "error" => "UndefinedFunctionError"}}
     ]
 
     for _ <- 1..3, do: failed!(root, "p", crash)
