@@ -288,8 +288,8 @@ case "${GATEHOUSE_ACTOR:-}" in
       if [ "$step_status" -ne 0 ]; then
         cat "$out" >&2
         if [ -n "$holder" ]; then
-          holder_report "the readonly and test_integrity guards"
           printf '  pre-commit  no verdict is recorded and the commit is refused\n' >&2
+          holder_report "the readonly and test_integrity guards"
           exit 75
         fi
         failed=$(sed -n -e 's/^readonly: blocked$/readonly/p' -e 's/^test_integrity: blocked$/test_integrity/p' "$out" | tr '\n' ' ')

@@ -665,6 +665,9 @@ defmodule Gatehouse.GithooksPreCommitTest do
     fixes = out |> String.split("\n") |> Enum.filter(&String.starts_with?(&1, "fix:"))
     assert fixes != []
     refute Enum.any?(fixes, &(&1 =~ "kill"))
+    assert out |> String.trim_trailing() |> String.split("\n") |> List.last() ==
+             Gatehouse.Refusal.fix("pre_commit.build_lock")
+
     assert alive?(holder)
     assert commits(fx) == "2"
   end

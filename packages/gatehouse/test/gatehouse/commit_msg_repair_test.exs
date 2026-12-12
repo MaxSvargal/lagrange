@@ -258,12 +258,13 @@ defmodule Gatehouse.CommitMsgRepairTest do
         assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
       end
 
+      # pre_commit.build_lock ends testing/FR-2142/S2 in githooks_pre_commit_test.exs.
       table =
         for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "pre_commit."), do: key
 
       assert Enum.sort(table) ==
-               ~w(pre_commit.base_branch pre_commit.format_failed pre_commit.gate_environment
-                  pre_commit.gate_red pre_commit.partly_staged)
+               ~w(pre_commit.base_branch pre_commit.build_lock pre_commit.format_failed
+                  pre_commit.gate_environment pre_commit.gate_red pre_commit.partly_staged)
     end
   end
 end
