@@ -1,6 +1,6 @@
 ## Why
 
-Owner 2026-12-11: cut the load of the checks so the loops take more tasks at once. Of the static steps of RESHER lane commits, the two lane guards of `testing/FR-2064` cost the most. The `pre-commit` hook and the plugin's `precommit.sh` run them as two `mix gatehouse.step` runs. Each run boots a VM in `dev` whose only job is to re-run itself in the gate environment through `Gatehouse.Gates.in_gate_env/4`. So one lane commit boots four VMs for the guards, and each loads the project and runs RESHER's `gatehouse.step` alias (`compile`, then the task). The guards themselves are a few `git` reads. The specs say which guards run (`testing/FR-2064`, `testing/FR-1033`) and nothing about how many VMs they take.
+Owner 2026-12-11: cut the load of the checks so the loops take more tasks at once. Of the static steps of RESHER lane commits, the two lane guards of `testing/FR-2064` cost the most (`## Evidence`). The `pre-commit` hook and the plugin's `precommit.sh` run them as two `mix gatehouse.step` runs. Each run boots a VM in `dev` whose only job is to re-run itself in the gate environment through `Gatehouse.Gates.in_gate_env/4`. So one lane commit boots four VMs for the guards, and each loads the project and runs RESHER's `gatehouse.step` alias (`compile`, then the task). The guards themselves are a few `git` reads. The specs say which guards run (`testing/FR-2064`, `testing/FR-1033`) and nothing about how many VMs they take.
 
 ## Evidence
 
