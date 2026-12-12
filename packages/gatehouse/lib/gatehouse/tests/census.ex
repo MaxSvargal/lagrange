@@ -31,17 +31,24 @@ defmodule Gatehouse.Tests.Census do
   @doc "One row per package of `root` with a test directory, by package name."
   @spec rows(Path.t()) :: [row()]
   def rows(root) do
-    for dir <- Path.wildcard(Path.join(root, "{packages,apps}/*/test")) |> Enum.sort(),
-        texts = Enum.map(Path.wildcard(Path.join(dir, "**/*_test.exs")), &File.read!/1),
-        texts != [] do
+    root
+    |> Gatehouse.SourceRules.listed(
+      ["packages/*/test/**/*_test.exs", "apps/*/test/**/*_test.exs"],
+      excluded: true
+    )
+    |> Enum.group_by(&Enum.at(Path.split(&1), 1))
+    |> Enum.sort()
+    |> Enum.map(fn {package, paths} ->
+      texts = Enum.map(paths, &File.read!(Path.join(root, &1)))
+
       %{
-        package: dir |> Path.dirname() |> Path.basename(),
+        package: package,
         files: length(texts),
         stand_in: Enum.count(texts, &any?(@stand_in, &1)),
         real: Enum.count(texts, &any?(@real, &1)),
         real_boundary: Enum.count(texts, &Regex.match?(@real_boundary, &1))
       }
-    end
+    end)
   end
 
   @doc "The rows as text: a header, then one tab-separated line per package."

@@ -11,7 +11,7 @@ defmodule Lagrange.Loop.Review do
   @moduledoc tier: :internal
 
   alias Lagrange.Loop.{Accounts, Config, Git, Inbox, Prompt}
-  alias Lagrange.Loop.Review.{Figures, Findings}
+  alias Lagrange.Loop.Review.{Figures, Findings, Paths, Weekly}
   alias Lagrange.Loop.Steward.{Drafts, Repository}
 
   @caps %{daily: 2, weekly: 3}
@@ -19,7 +19,6 @@ defmodule Lagrange.Loop.Review do
   @lines 60
   @report "REVIEW.md"
   @tools "Read,Grep,Glob,Write,Edit"
-  @status ~r/^status:\s*(\S+)\s*$/m
   @schema %{"type" => "object", "properties" => %{"summary" => %{"type" => "string"}}}
 
   @prompts %{
@@ -109,106 +108,10 @@ defmodule Lagrange.Loop.Review do
      ], %{findings: findings, effects: effects}}
   end
 
-  defp inputs(:weekly, root, dir, date, now, _opts) do
-    daily = Path.join(Path.dirname(dir), "daily")
-
-    reports =
-      for path <- Path.wildcard(Path.join(daily, "*.md")) |> Enum.sort() |> Enum.take(-7),
-          do: "### #{Path.basename(path)}\n" <> File.read!(path)
-
-    census = Gatehouse.Tests.Census.rows(root)
-    File.write!(Path.join(dir, date <> ".census.tsv"), Gatehouse.Tests.Census.render(census))
-
-    before =
-      case Path.wildcard(Path.join(dir, "*.census.tsv"))
-           |> Enum.sort()
-           |> Enum.filter(&(Path.basename(&1) < date)) do
-        [] -> "none"
-        older -> File.read!(List.last(older))
-      end
-
-    debt = debt(root, now)
-    changed = changed(root)
-    packages = MapSet.new(changed, &package/1)
-    rows = for r <- census, r.package in packages, do: r
-
-    recur =
-      for i <- Inbox.rows(Repository.name(root)),
-          String.starts_with?(i.key || "", "alert:recur:"),
-          do: "- #{i.key}: #{i.reason}"
-
-    {[
-       "Daily reports of the week:\n" <> lines_or_none(reports),
-       "Recurring findings:\n" <> lines_or_none(recur),
-       "The 10 library files with the most commits in 7 days:\n" <>
-         lines_or_none(Enum.map(changed, &"- #{&1}")),
-       "Census rows of their packages:\n" <> Gatehouse.Tests.Census.render(rows),
-       "Census of the week before:\n" <> before,
-       "The five nearest debt rows:\n" <> lines_or_none(debt)
-     ], %{findings: [], effects: [], debt: debt}}
-  end
-
-  defp endings(root, now) do
-    Gatehouse.Endings.near(root, DateTime.to_date(now), days: 36_500)
-  rescue
-    error ->
-      [
-        %{
-          key: "unread",
-          item: "the debt rows do not read: #{Exception.message(error)}",
-          file: nil,
-          until: DateTime.to_date(now),
-          owner: "none",
-          days: 0
-        }
-      ]
-  end
-
-  # Design D10: the five nearest debt rows of `root`, each with the open draft naming its
-  # file or the open item the health pass opened for it.
-  defp debt(root, now) do
-    drafts = Findings.open_drafts(root)
-    items = Inbox.rows(Repository.name(root))
-
-    for e <- Enum.take(endings(root, now), 5) do
-      pays =
-        Enum.find_value(drafts, fn {id, text} ->
-          if e.file && text =~ e.file, do: "draft #{id}"
-        end) ||
-          Enum.find_value(items, fn i ->
-            if String.ends_with?(i.key || "", e.key), do: "item #{i.key}"
-          end) ||
-          "none"
-
-      "- #{e.until} (#{e.days} days): #{e.item}, owner #{e.owner}; paid by #{pays}"
-    end
-  end
+  defp inputs(:weekly, root, dir, date, now, _opts), do: Weekly.inputs(root, dir, date, now)
 
   defp lines_or_none([]), do: "none"
   defp lines_or_none(lines), do: Enum.join(lines, "\n")
-
-  defp changed(root) do
-    case Git.run(root, ["log", "--since=7.days", "--name-only", "--format=", "refs/heads/main"]) do
-      {:ok, out} ->
-        out
-        |> String.split("\n", trim: true)
-        |> Enum.filter(&(String.contains?(&1, "lib/") and String.ends_with?(&1, ".ex")))
-        |> Enum.frequencies()
-        |> Enum.sort_by(fn {path, n} -> {-n, path} end)
-        |> Enum.take(10)
-        |> Enum.map(&elem(&1, 0))
-
-      {:error, _} ->
-        []
-    end
-  end
-
-  defp package(path) do
-    case Path.split(path) do
-      [top, name | _] when top in ["packages", "apps"] -> name
-      _ -> nil
-    end
-  end
 
   defp prompt(kind, data, report) do
     rules =
@@ -255,7 +158,7 @@ defmodule Lagrange.Loop.Review do
     text = if File.regular?(written), do: File.read!(written)
     if text, do: File.rm!(written)
 
-    {accepted, extended, drafts, refused} = sort(kind, root, worktree, base)
+    {accepted, extended, drafts, refused} = Paths.sort(@caps[kind], root, worktree, base)
 
     report =
       if text do
@@ -268,22 +171,12 @@ defmodule Lagrange.Loop.Review do
         report
       end
 
-    if accepted != [] do
-      Git.run!(worktree, ["add", "--" | accepted])
-
-      Git.run!(
-        worktree,
-        [
-          "commit",
-          "-q",
-          "-m",
-          "Review #{kind} #{Path.basename(branch)}: #{length(drafts)} drafts"
-        ],
-        env: Git.runner_env()
-      )
-
-      Git.run(worktree, ["push", "-q", "origin", branch])
-    end
+    commit(
+      worktree,
+      accepted,
+      branch,
+      "Review #{kind} #{Path.basename(branch)}: #{length(drafts)} drafts"
+    )
 
     result = %{
       report: report,
@@ -297,6 +190,14 @@ defmodule Lagrange.Loop.Review do
     open_item(root, kind, result)
     ready(root, worktree, drafts)
     result
+  end
+
+  defp commit(_worktree, [], _branch, _message), do: :ok
+
+  defp commit(worktree, accepted, branch, message) do
+    Git.run!(worktree, ["add", "--" | accepted])
+    Git.run!(worktree, ["commit", "-q", "-m", message], env: Git.runner_env())
+    Git.run(worktree, ["push", "-q", "origin", branch])
   end
 
   defp effects([]), do: []
@@ -346,96 +247,6 @@ defmodule Lagrange.Loop.Review do
             "(coding-loop/FR-594) passes it, so it needs no person",
         evidence: "mix gatehouse.openspec.approve #{id} --check"
       })
-    end
-  end
-
-  # The paths the session wrote: `{accepted paths, extended drafts, new drafts, refused}`.
-  defp sort(kind, root, worktree, base) do
-    paths = written(worktree)
-
-    {changes, outside} =
-      Enum.split_with(
-        paths,
-        &match?(["openspec", "changes", id | _] when id != "archive", Path.split(&1))
-      )
-
-    by_id = Enum.group_by(changes, &Enum.at(Path.split(&1), 2))
-
-    {extended, new, refused} =
-      Enum.reduce(
-        Enum.sort(by_id),
-        {[], [], Enum.map(outside, &{&1, "outside openspec/changes"})},
-        fn
-          {id, files}, {ext, new, ref} ->
-            case status(Git.run(root, ["show", "#{base}:openspec/changes/#{id}/.openspec.yaml"])) do
-              :none ->
-                {ext, [{id, files} | new], ref}
-
-              "draft" ->
-                {[{id, files} | ext], new, ref}
-
-              other ->
-                {ext, new, ref ++ Enum.map(files, &{&1, "edits the #{other} change #{id}"})}
-            end
-        end
-      )
-
-    {fit, unfit} =
-      new
-      |> Enum.reverse()
-      |> Enum.map(fn {id, files} -> {id, files, unfit(worktree, id)} end)
-      |> Enum.split_with(&is_nil(elem(&1, 2)))
-
-    {kept, over} = Enum.split(Enum.map(fit, fn {id, files, _} -> {id, files} end), @caps[kind])
-
-    refused =
-      refused ++
-        for({id, files, why} <- unfit, f <- files, do: {f, "the new change #{id} #{why}"}) ++
-        for {_id, files} <- over, f <- files, do: {f, "over the cap of #{@caps[kind]} drafts"}
-
-    extended = Enum.reverse(extended)
-    accepted = Enum.flat_map(kept ++ extended, &elem(&1, 1))
-    {accepted, Enum.map(extended, &elem(&1, 0)), Enum.map(kept, &elem(&1, 0)), refused}
-  end
-
-  defp written(worktree) do
-    [["diff", "--name-only", "-z", "HEAD"], ["ls-files", "--others", "--exclude-standard", "-z"]]
-    |> Enum.flat_map(fn args ->
-      {:ok, out} = Git.run(worktree, args)
-      String.split(out, <<0>>, trim: true)
-    end)
-    |> Enum.uniq()
-  end
-
-  defp status({:ok, meta}) do
-    case Regex.run(@status, meta) do
-      [_, status] -> status
-      nil -> "draft"
-    end
-  end
-
-  defp status({:error, _}), do: :none
-
-  # Why the new change `id` may not be committed, or nil.
-  defp unfit(worktree, id) do
-    dir = Path.join([worktree, "openspec/changes", id])
-
-    cond do
-      status(File.read(Path.join(dir, ".openspec.yaml"))) != "draft" ->
-        "is not status draft"
-
-      Findings.section(read(Path.join(dir, "proposal.md"))) == "" ->
-        "has no ## Metric"
-
-      true ->
-        nil
-    end
-  end
-
-  defp read(path) do
-    case File.read(path) do
-      {:ok, text} -> text
-      {:error, _} -> ""
     end
   end
 
