@@ -222,9 +222,11 @@ defmodule Lagrange.Loop.Watch do
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
-    root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
+    stopped = stopped(root)
+    kept = Map.keys(stopped) -- for(l <- live, c <- l.changes, do: c)
+    root |> Claims.tend(lapse ++ [unlock: kept]) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
-    claimed = claimed(root, live, claims)
+    claimed = claimed(root, live, claims, stopped)
 
     claimed =
       Map.merge(
@@ -1655,10 +1657,9 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp claimed(root, live, claims) do
+  defp claimed(root, live, claims, stopped) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
-    stopped = if claims == [], do: %{}, else: stopped(root)
 
     for %{change: change, holder: holder} <- claims, reduce: %{} do
       acc ->

@@ -64,7 +64,8 @@ defmodule Lagrange.Loop.Health do
         do:
           IO.puts(
             :stderr,
-            "warning: the loop is idle with work since #{at}: #{length(waits)} changes wait"
+            "warning: the loop is idle with work since #{at}: #{length(waits)} changes wait" <>
+              reasons(tick.waiting)
           )
 
       Inbox.close(root, "stall:", [key])
@@ -73,6 +74,26 @@ defmodule Lagrange.Loop.Health do
       Inbox.close(root, "stall:")
       :moving
     end
+  end
+
+  @top_reasons 10
+
+  # `coding-loop/FR-10009`: one line per reason, the most frequent first, each
+  # with its count and the first changes it holds.
+  defp reasons(waiting) do
+    groups =
+      waiting
+      |> Enum.group_by(&(elem(&1, 1) || "no reason recorded"), &elem(&1, 0))
+      |> Enum.sort_by(fn {reason, changes} -> {-length(changes), reason} end)
+
+    lines =
+      for {reason, changes} <- Enum.take(groups, @top_reasons) do
+        more = if length(changes) > 3, do: " and #{length(changes) - 3} more", else: ""
+        "\n  #{length(changes)} #{reason}: #{Enum.join(Enum.take(changes, 3), ", ")}#{more}"
+      end
+
+    rest = length(groups) - @top_reasons
+    Enum.join(lines) <> if(rest > 0, do: "\n  and #{rest} more reasons", else: "")
   end
 
   @doc """

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-12
+status: draft
+level: process
+metric: changes_waiting_on_a_stopped_loops_lock lower
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
