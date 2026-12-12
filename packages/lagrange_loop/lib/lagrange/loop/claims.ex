@@ -5,8 +5,9 @@ defmodule Lagrange.Loop.Claims do
   requirement id claims, pushed without force, so a loop and a lane never
   both start one change. Each take and refresh records the holder branch's
   commit as `head` and the remote's `main` at the first take as `base`.
-  A claim lapses and counts as none for every reader: `merged` once its
-  `head` is on the remote's `main` and is not its `base`
+  A claim lapses and counts as none for every reader: `merged` once the
+  remote's `main` holds its `head` (`Gatehouse.OpenSpec.Carried.landed?/4`)
+  and it is not its `base`
   (`coding-loop/FR-611`), `idle` when not refreshed for `claim_lapse_hours`
   (`coding-loop/FR-344`), and `gone` when older than an hour, held on this
   host and its holder gone (for a loop, its checkout or its watch process).
@@ -17,7 +18,7 @@ defmodule Lagrange.Loop.Claims do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.OpenSpec.IdClaims
+  alias Gatehouse.OpenSpec.{Carried, IdClaims}
   alias Lagrange.Loop.Git
   alias Lagrange.Loop.Locks
 
@@ -430,10 +431,7 @@ defmodule Lagrange.Loop.Claims do
     if Enum.any?(infos, &(&1[:head] && &1[:base] && &1.head != &1.base)) do
       main = fetched_main(root, remote)
 
-      fn head ->
-        main != nil and
-          match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", head, main]))
-      end
+      fn head -> main != nil and Carried.landed?(root, main, head, []) end
     else
       fn _head -> false end
     end

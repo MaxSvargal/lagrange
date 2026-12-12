@@ -62,6 +62,38 @@ defmodule Lagrange.Loop.WatchPushedClaimsTest do
     assert PushedClaims.read(root) == %{}
   end
 
+  @tag scenario: "coding-loop/FR-613/S4"
+  test "a branch whose commits main holds by patch or by a Progress line holds nothing", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => planned()})
+    lane = shared!(dir, root)
+    tick_c!(lane, 1)
+    picked = git!(lane, ["rev-parse", "HEAD"])
+    assert %{"c" => _} = PushedClaims.read(root)
+
+    git!(lane, ["checkout", "-q", "-b", "land", "server/main"])
+    git!(lane, ["commit", "-q", "--allow-empty", "-m", "elsewhere"])
+    git!(lane, ["cherry-pick", picked])
+    git!(lane, ["push", "-q", "server", "land:main"])
+    assert PushedClaims.read(root) == %{}
+
+    git!(lane, ["checkout", "-q", "lane/c"])
+    File.write!(Path.join(lane, "notes.md"), "part of 9.9\n")
+    git!(lane, ["add", "-A"])
+    git!(lane, ["commit", "-q", "-m", "part"])
+    part = git!(lane, ["rev-parse", "HEAD"])
+    git!(lane, ["push", "-q", "server", "lane/c"])
+    assert %{"c" => _} = PushedClaims.read(root)
+
+    git!(lane, ["checkout", "-q", "land"])
+    path = Path.join(lane, "openspec/changes/c/tasks.md")
+    File.write!(path, File.read!(path) <> "  Progress: #{String.slice(part, 0, 12)}\n")
+    git!(lane, ["commit", "-q", "-am", "progress"])
+    git!(lane, ["push", "-q", "server", "land:main"])
+    assert PushedClaims.read(root) == %{}
+  end
+
   @tag scenario: "coding-loop/FR-613/S3"
   test "a branch is read once per tip", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})

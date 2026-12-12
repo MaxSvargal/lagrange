@@ -1,7 +1,8 @@
 defmodule Gatehouse.OpenSpec.Carried do
   @moduledoc """
   What already carries a change (`coding-loop/FR-10011`): the hand-back branches,
-  `lane/*` branches `origin` still holds whose head `origin/BASE` does not hold, with a
+  `lane/*` branches `origin` still holds whose work `origin/BASE` does not hold
+  (`landed?/4`, `coding-loop/FR-613`), with a
   commit outside it naming the change in a `Change:` trailer, and the commits
   on `origin/BASE` changing a path outside `openspec/` that name a task the
   base's `tasks.md` leaves open, or name the change with no task while none of
@@ -18,7 +19,7 @@ defmodule Gatehouse.OpenSpec.Carried do
         }
   @type landed :: %{commit: String.t(), subject: String.t(), tasks: [String.t()]}
 
-  @doc "The `lane/*` branches of `origin` that `origin/BASE` does not hold, oldest head first."
+  @doc "The `lane/*` branches of `origin` whose work `origin/BASE` does not hold, oldest head first."
   @spec handbacks(Path.t()) :: [handback()]
   def handbacks(root) do
     main = main(root)
@@ -35,19 +36,67 @@ defmodule Gatehouse.OpenSpec.Carried do
         for line <- String.split(out, "\n", trim: true),
             [ref, head, at] <- [String.split(line, "\t")],
             live?(live, ref),
-            not match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main])),
-            {:ok, log} <- [git(root, ["log", "--format=%B%x1e", main <> ".." <> head])] do
+            not ancestor?(root, head, main),
+            {:ok, log} <- [git(root, ["log", "--format=%B%x1e", main <> ".." <> head])],
+            changes = log |> trailers("Change") |> Enum.uniq() |> Enum.sort(),
+            not landed?(root, main, head, changes) do
           %{
             branch: String.replace_prefix(ref, "refs/remotes/origin/", ""),
             head: head,
             committed: String.to_integer(at),
-            changes: log |> trailers("Change") |> Enum.uniq() |> Enum.sort()
+            changes: changes
           }
         end
 
       Enum.sort_by(found, & &1.committed)
     else
       _ -> []
+    end
+  end
+
+  @doc """
+  Whether `main` already holds what `head` carries: `head` is on `main`,
+  merging it into `main` would change no file, or each commit of
+  `main..head` is a merge-free commit whose patch `main` holds or that a
+  `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
+  that cannot be read holds nothing back: the answer is false.
+  """
+  @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
+  def landed?(root, main, head, changes) do
+    ancestor?(root, head, main) or no_op_merge?(root, main, head) or
+      covered?(root, main, head, changes)
+  end
+
+  defp ancestor?(root, head, main),
+    do: match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main]))
+
+  defp no_op_merge?(root, main, head) do
+    with {:ok, merged} <- git(root, ["merge-tree", "--write-tree", main, head]),
+         {:ok, tree} <- git(root, ["rev-parse", main <> "^{tree}"]) do
+      merged |> String.split("\n") |> hd() |> String.trim() == String.trim(tree)
+    else
+      _ -> false
+    end
+  end
+
+  defp covered?(root, main, head, changes) do
+    with {:ok, merges} <- git(root, ["rev-list", "--merges", main <> ".." <> head]),
+         "" <- String.trim(merges),
+         {:ok, cherry} <- git(root, ["cherry", main, head]) do
+      progress = Enum.flat_map(changes, &progress_on(root, main, &1))
+
+      for(["+", sha] <- Enum.map(String.split(cherry, "\n", trim: true), &String.split/1),
+          do: sha)
+      |> Enum.all?(&progress?(progress, &1))
+    else
+      _ -> false
+    end
+  end
+
+  defp progress_on(root, main, change) do
+    case git(root, ["show", "#{main}:openspec/changes/#{change}/tasks.md"]) do
+      {:ok, body} -> progress(body)
+      :error -> []
     end
   end
 

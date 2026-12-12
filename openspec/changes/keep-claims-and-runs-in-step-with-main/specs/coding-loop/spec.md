@@ -91,7 +91,14 @@ with `main` and its tip. The start rule SHALL treat each such C as claimed
 by that branch, starting no loop and no plan run of it, and `status` SHALL
 list it with the branch and `pushed`. The watch SHALL read a branch's
 changes once per tip commit. A branch claim SHALL write no ref and SHALL
-end when its tip is reachable from `main` or ages past `claim_lapse`.
+end when its tip is reachable from `main` or ages past `claim_lapse`, or
+when `main` already holds its work: merging the tip into `main` would
+change no file, or each commit between `main` and the tip is a commit
+without a merge whose patch `main` holds or that a `Progress: SHA` line of
+the change's `tasks.md` on `main` names (`coding-loop/FR-10011/S4`). The same
+test SHALL decide the `merged` lapse of `coding-loop/FR-611` and the
+hand-back branches of `coding-loop/FR-10011`; a ref it cannot read SHALL
+count as not landed.
 
 #### Scenario: a pushed lane holds its change {#coding-loop/FR-613/S1}
 - **GIVEN** an approved, prioritized change C with no claim ref, and a branch `lane/c` on the mirror, unmerged, last commit an hour ago, that ticks a task of C
@@ -107,6 +114,27 @@ end when its tip is reachable from `main` or ages past `claim_lapse`.
 - **GIVEN** the branch of S1 with an unchanged tip
 - **WHEN** the watch ticks three times
 - **THEN** it diffs the branch once
+
+#### Scenario: a branch whose work main holds holds nothing {#coding-loop/FR-613/S4}
+- **GIVEN** the branch of S1 after its commit was cherry-picked onto `main`, and then the branch with one more commit that a `Progress: SHA` line of C's `tasks.md` on `main` names
+- **WHEN** the watch reads the mirror each time
+- **THEN** the branch holds C in neither case, though its tip is not reachable from `main`
+
+### Requirement: `coding-loop/FR-10016` - landing a lane archives its branch
+
+After a landing pushes `main` (`mix lagrange.ship`, `coding-loop/FR-256`, and
+the landing batch), each landed branch whose head on `origin` is reachable
+from `origin`'s `main` SHALL move on `origin` from `refs/heads/BRANCH` to
+`refs/archive/BRANCH` in one atomic push leased on that head, so no reader of
+lane branches (`coding-loop/FR-613`, `coding-loop/FR-10011`) sees it as work
+in flight. A branch whose head on `origin` `main` does not hold SHALL stay,
+with one line naming it; a failed move SHALL print one line and SHALL NOT
+change the landing.
+
+#### Scenario: a landed branch moves to the archive and one with more work stays {#coding-loop/FR-10016/S1}
+- **GIVEN** `lane/x` and `lane/y` on `origin`, both merged into a pushed `main`, and then one more commit pushed to `lane/y`
+- **WHEN** the landing prunes `lane/x` and `origin/lane/y`
+- **THEN** `origin` holds `refs/archive/lane/x` at its head and no `refs/heads/lane/x`, keeps `refs/heads/lane/y`, and one line says `lane/y` is not on main
 
 ### Requirement: `coding-loop/FR-614` - a running loop stops and keeps its work when the base closes its task
 
