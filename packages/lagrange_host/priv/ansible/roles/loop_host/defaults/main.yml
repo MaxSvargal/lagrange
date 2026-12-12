@@ -214,7 +214,8 @@ lagrange_loop_lane_gate_dir: "~/lane-gate"
 # loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
 lagrange_loop_rehearse: /usr/local/bin/lagrange-rehearse
 lagrange_loop_rehearse_dir: "~/rehearse"
-# How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
+# The most lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on; under it the
+# measured admission decides (`deployment/FR-9174`).
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
@@ -227,6 +228,9 @@ lagrange_loop_lane_gate_peak_mb_heavy: 8192
 lagrange_loop_lane_gate_mem_reserve_mb: 4096
 # The memory pressure `full avg10` over which a lane-gate claim waits, a number over 0 and at most 100 (deployment/FR-2638).
 lagrange_loop_lane_gate_mem_pressure: 10
+# The memory pressure `full avg10` at or over which a claim waits, a number over 0 and at most 100; with it and
+# `/proc/stat` the measured admission decides and `lagrange_loop_lane_gate_seats` is only a ceiling (`deployment/FR-9175`).
+lagrange_loop_lane_gate_mem_full_avg10: 5
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
 # The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
