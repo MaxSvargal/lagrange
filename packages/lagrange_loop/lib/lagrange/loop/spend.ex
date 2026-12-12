@@ -80,14 +80,13 @@ defmodule Lagrange.Loop.Spend do
       Item
       |> Ash.Query.filter(repo_root == ^root and like(target, "ask:%") and not is_nil(decision))
       |> Ash.read!()
-      |> MapSet.new(fn %{target: "ask:" <> run} -> run end)
+      |> Enum.map(fn %{target: "ask:" <> run} -> run end)
 
     waiting =
       TaskRun
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-      |> Ash.Query.filter(state == :waiting and not is_nil(ask))
+      |> Ash.Query.filter(state == :waiting and not is_nil(ask) and id not in ^decided)
       |> Ash.read!()
-      |> Enum.reject(&MapSet.member?(decided, &1.id))
       |> Enum.group_by(& &1.change, &shape(&1.ask))
 
     for %{target: "change:" <> change} = hold <- holds,

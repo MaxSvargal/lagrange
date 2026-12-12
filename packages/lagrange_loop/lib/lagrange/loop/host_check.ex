@@ -71,9 +71,8 @@ defmodule Lagrange.Loop.HostCheck do
   def passes(root) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
-    |> Ash.Query.filter(kind == "steward_pass")
+    |> Ash.Query.filter(kind == "steward_pass" and not is_nil(data[:host]))
     |> Ash.read!()
-    |> Enum.filter(&is_map(&1.data["host"]))
     |> Enum.sort_by(& &1.inserted_at, DateTime)
   end
 

@@ -303,9 +303,13 @@ defmodule Lagrange.Loop.Steward do
       "ended" => DateTime.to_iso8601(DateTime.utc_now()),
       "shadow" => opts[:shadow] == true,
       "hold" => hold,
-      "outcomes" => Enum.frequencies_by(results, &outcome(elem(&1, 1))),
-      "host" => if(opts[:shadow] != true, do: Lagrange.Loop.HostCheck.read())
+      "outcomes" => Enum.frequencies_by(results, &outcome(elem(&1, 1)))
     }
+
+    data =
+      if opts[:shadow] == true,
+        do: data,
+        else: Map.put(data, "host", Lagrange.Loop.HostCheck.read())
 
     Ash.create(
       Lagrange.Loop.Store.Event,
