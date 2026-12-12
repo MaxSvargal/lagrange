@@ -1,13 +1,19 @@
 // A press drawn at once across its group and settled on the server's
 // `{ok, value?}` reply. `LiveOptimistic`'s helpers write the attributes read here.
 import { createOptimistic } from "./optimistic.js"
+import { createOutbox } from "./outbox.js"
 
 const groups = new Map()
+const outbox = createOutbox()
 const shownNotices = new Set()
 let hiddenAt = -Infinity
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = performance.now() }
+})
+
+window.addEventListener("beforeunload", (event) => {
+  if (outbox.size() > 0) { event.preventDefault() }
 })
 
 function groupOf(name) {
@@ -96,6 +102,13 @@ function showNotice(notice) {
   shownNotices.add(notice)
 }
 
+function showRefusal(reason) {
+  const notice = document.querySelector("[data-optimistic-refusal]")
+  if (!notice) { return }
+  if (typeof reason === "string" && reason !== "") { notice.textContent = reason }
+  showNotice(notice)
+}
+
 function hideNotices() {
   for (const notice of shownNotices) {
     notice.hidden = true
@@ -124,10 +137,14 @@ export default {
 
   reconnected() {
     hideNotices()
-    for (const token of [...this.group.pending.keys()]) { this.settle(token, "refused") }
+    for (const token of [...this.group.pending.keys()]) {
+      if (!outbox.holds(this.group, token)) { this.settle(token, "refused") }
+    }
+    outbox.replay()
   },
 
   destroyed() {
+    this.gone = true
     if (this.onPress) { this.el.removeEventListener(this.el.dataset.optimisticOn || "click", this.onPress) }
     this.leave()
   },
@@ -149,7 +166,8 @@ export default {
     event.stopPropagation()
     if (this.el.dataset.optimisticOn === "submit") { event.preventDefault() }
 
-    if (this.el.closest(".phx-client-error") || !this.liveSocket.isConnected()) { return this.decline() }
+    const offline = Boolean(this.el.closest(".phx-client-error")) || !this.liveSocket.isConnected()
+    if (offline && !this.queues()) { return this.decline() }
 
     const group = this.group
     if (!group.model) {
@@ -162,17 +180,41 @@ export default {
     group.pending.set(token, this)
     if (next !== before) {
       group.busy = true
-      group.report = reportOf(this.el)
+      group.report = offline ? null : reportOf(this.el)
     }
     draw(group, group.model.shown(), group.busy)
     if (this.el.dataset.optimisticExec) { this.js().exec(this.el.dataset.optimisticExec) }
 
-    this.push(payload).then(
-      (reply) => {
-        if (reply && reply.ok === true) { this.settle(token, "accepted", reply.value) } else { this.settle(token, "refused") }
-      },
-      () => this.settle(token, "refused")
-    )
+    if (offline) { return this.queue(token, payload) }
+    this.push(payload).then((reply) => this.answer(token, reply), () => this.answer(token, null))
+  },
+
+  queues() {
+    return window.isSecureContext && this.el.dataset.optimisticOffline !== "decline" &&
+      document.querySelector("[data-optimistic-shell]") !== null
+  },
+
+  queue(token, payload) {
+    payload.optimistic_key = crypto.randomUUID()
+    this.el.setAttribute("data-optimistic-queued", "true")
+    outbox.add({
+      group: this.group,
+      token,
+      send: () => (this.gone ? Promise.reject(new Error("the pressed element left")) : this.push(payload)),
+      done: (reply) => this.answer(token, reply)
+    })
+  },
+
+  answer(token, reply) {
+    if (reply && reply.ok === true) {
+      this.settle(token, "accepted", reply.value)
+    } else {
+      this.settle(token, "refused")
+      showRefusal(reply && reply.reason)
+    }
+    if (![...this.group.pending.keys()].some((pending) => outbox.holds(this.group, pending))) {
+      this.el.removeAttribute("data-optimistic-queued")
+    }
   },
 
   nextValue(shown) {
