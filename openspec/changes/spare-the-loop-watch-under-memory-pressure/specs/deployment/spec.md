@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: `deployment/FR-2637` - memory pressure on a loop host ends a seat run before a watch
+### Requirement: `deployment/FR-9176` - memory pressure on a loop host ends a seat run before a watch
 
 The `loop_host` role SHALL give each watched row's loop unit `ManagedOOMPreference=avoid` and a `MemoryMin` of
 `lagrange_loop_watch_memory_min_pct` (2) percent of physical memory, and SHALL hold the sum over the watched rows as
@@ -10,19 +10,19 @@ naming the floor and the ceiling, when that sum is not under `app.slice`'s `Memo
 `OOMScoreAdjust=500`. A row without watch SHALL keep no such drop-in. This is the loop host's part of
 `deployment/FR-017`.
 
-#### Scenario: the watches' floor holds up to user.slice {#deployment/FR-2637/S1}
+#### Scenario: the watches' floor holds up to user.slice {#deployment/FR-9176/S1}
 - **GIVEN** two watched rows and one row without watch
 - **WHEN** the role writes the account's slices
 - **THEN** `app.slice` and the drop-ins of `user.slice`, `user-UID.slice` and `user@UID.service` set `MemoryMin=4%`,
   `lagrange-runs.slice` sets `ManagedOOMPreference=prefer`, the system manager reloads, and a second converge reports
   no change
 
-#### Scenario: a floor that does not fit is refused {#deployment/FR-2637/S2}
+#### Scenario: a floor that does not fit is refused {#deployment/FR-9176/S2}
 - **GIVEN** two watched rows at 30% each and `app.slice`'s `MemoryHigh` of 50%
 - **WHEN** the role writes the account's slices
 - **THEN** the play fails naming 60% and 50%, and no slice file is written
 
-#### Scenario: a watched loop unit is the one oomd avoids {#deployment/FR-2637/S3}
+#### Scenario: a watched loop unit is the one oomd avoids {#deployment/FR-9176/S3}
 - **GIVEN** a watched row and a row without watch, each with its loop unit
 - **WHEN** the role converges the owner's checkouts
 - **THEN** the watched unit's drop-in sets `ManagedOOMPreference=avoid` and `MemoryMin=2%`, and the other unit has none

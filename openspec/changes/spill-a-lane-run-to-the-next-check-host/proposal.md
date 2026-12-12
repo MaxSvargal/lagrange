@@ -23,7 +23,7 @@ The platform already routes runs between check hosts:
 The gap: `lagrange-lane-run` (`testing/FR-1554`, change
 `bound-a-focused-run-and-send-it-without-a-build`), the client a lane
 runs its gates with, reads only the first check host
-(`templates/lane-run.env.j2`: `lagrange_check_hosts | first`) and waits
+(`packages/lagrange_host/priv/ansible/roles/loop_host/templates/lane-run.env.j2:2`: `lagrange_check_hosts | first`) and waits
 on it. No path caps an admitted fallback run, so 80% at admission is not
 "never past 85%".
 

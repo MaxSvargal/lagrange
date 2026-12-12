@@ -1,7 +1,7 @@
-# protects: deployment/FR-2637/S1 the loop_host role holds the watches' memory floor on app.slice, the owner's user
+# protects: deployment/FR-9176/S1 the loop_host role holds the watches' memory floor on app.slice, the owner's user
 # manager and the slices above it, and marks lagrange-runs.slice for systemd-oomd to prefer, a second converge
-# changing nothing; deployment/FR-2637/S2 a floor that does not fit under app.slice's MemoryHigh fails the play and
-# writes no slice; deployment/FR-2637/S3 a watched row's loop unit gets ManagedOOMPreference=avoid and its floor, an
+# changing nothing; deployment/FR-9176/S2 a floor that does not fit under app.slice's MemoryHigh fails the play and
+# writes no slice; deployment/FR-9176/S3 a watched row's loop unit gets ManagedOOMPreference=avoid and its floor, an
 # unwatched one neither
 defmodule LagrangeHost.LoopHostWatchFloorTest do
   use ExUnit.Case, async: true
@@ -55,7 +55,7 @@ echo "systemctl $*" >> "$STUB_LOG"
 
   defp user_unit(dir, name), do: Path.join([dir, "home/.config/systemd/user", name])
 
-  @tag scenario: "deployment/FR-2637/S1"
+  @tag scenario: "deployment/FR-9176/S1"
   test "S1 the floor of two watches holds up to user.slice and oomd prefers the run slice",
        %{tmp_dir: dir} do
     {out, 0} = slices(dir)
@@ -79,7 +79,7 @@ echo "systemctl $*" >> "$STUB_LOG"
     assert again =~ "changed=0", again
   end
 
-  @tag scenario: "deployment/FR-2637/S2"
+  @tag scenario: "deployment/FR-9176/S2"
   test "S2 a floor over app.slice's MemoryHigh is refused, no slice written", %{tmp_dir: dir} do
     {out, code} = slices(dir, %{"lagrange_loop_watch_memory_min_pct" => 30})
 
@@ -90,7 +90,7 @@ echo "systemctl $*" >> "$STUB_LOG"
     refute File.exists?(Path.join(dir, "systemd/user.slice.d/20-lagrange-watch-floor.conf"))
   end
 
-  @tag scenario: "deployment/FR-2637/S3"
+  @tag scenario: "deployment/FR-9176/S3"
   test "S3 a watched loop unit is avoided by oomd above its floor, an unwatched one is not",
        %{tmp_dir: dir} do
     mirror = seed_mirror(dir)

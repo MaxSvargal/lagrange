@@ -1,6 +1,6 @@
 ## Why
 
-The owner, 2026-12-11 (translated): "merge what is ready even faster".
+The owner, 2026-12-11 (translated): "merge what is ready even faster". The landing is `ops/lib/ship.ex:1` and the drivers `packages/gatehouse/lib/gatehouse/merge_drivers.ex:118`.
 
 ## Evidence
 

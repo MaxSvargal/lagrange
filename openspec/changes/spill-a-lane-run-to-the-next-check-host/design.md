@@ -37,3 +37,49 @@ fallback claim by its CPU (`files/lagrange-lane-gate`, `refusal()`).
   is slow, not refused.
 - 130's lane-gate seats of `lagrange` must exist: `mix.env` already
   routes `lagrange` there.
+
+## Forward review
+
+### Related changes
+
+`run-loop-checks-on-a-check-host` (`deployment/FR-455`), `admit-a-fallback-run-under-a-cpu-ceiling` (`coding-loop/FR-1919`, `deployment/FR-1677`), `admit-a-gate-run-by-cpu-pressure-and-free-memory` (`deployment/FR-1586`) and `bound-a-focused-run-and-send-it-without-a-build` (`testing/FR-1554`).
+
+### Options
+
+Two-way door: a host list of one is today's behaviour, so taking 130 out of `check_hosts` undoes the spill. Rejected: a client-side CPU probe (D1) and a wait before the spill (D2).
+
+### Load and time budget
+
+One more ssh claim to the next host per round when the primary refuses with 75 or 255; no extra probe. The quota is set once when the unit starts.
+
+### Complexity
+
+Linear in the check hosts, two today.
+
+### Resource bounds
+
+A spilled run is capped at `CPUQuota=(85 - B) x nproc %`, at least one core (D4); the bundle is built once and sent to each host asked.
+
+### Recursion and re-entry
+
+None: a round asks each host in order once; a run that reached a seat ends with that seat's exit and never runs twice (D3).
+
+### Failure and degraded mode
+
+Every host refusing leaves the client waiting on the primary as today. A run spilled at one core is slow, not refused.
+
+### Security and tenancy
+
+Unchanged: the same account's lane-gate seats on each host, over the ssh keys the role already installs.
+
+### Public interface
+
+`lane-run.env.j2` writes every check host in order instead of the first; `lagrange-lane-gate` sets the quota on an admitted fallback run.
+
+### Observability
+
+The run's output names the host and seat that ran it (`lane-gate: seat N of`).
+
+### Second and third step
+
+Spill by measured resources of the receiving host (`admit-a-lane-gate-run-by-measured-resources`); add more overflow hosts through `check_hosts`.

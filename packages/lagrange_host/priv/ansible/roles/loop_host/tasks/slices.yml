@@ -24,7 +24,7 @@
   ansible.builtin.set_fact:
     lagrange_acct_container_weighed: "{{ (lagrange_loop_lane_gate_rows | length > 0) and (lagrange_loop_container_cpu_weight | string | length > 0) }}"
 
-- name: The watches' memory floor fits under app.slice's MemoryHigh (`deployment/FR-2637`)
+- name: The watches' memory floor fits under app.slice's MemoryHigh (`deployment/FR-9176`)
   ansible.builtin.assert:
     that:
       - lagrange_loop_watch_memory_min_pct | string is match('^[0-9]+$')
@@ -34,7 +34,7 @@
     fail_msg: >-
       the watches' memory floor, {{ lagrange_loop_watch_memory_min_total_pct }}% of physical memory
       ({{ lagrange_loop_watch_memory_min_pct }}% each), does not fit under app.slice's MemoryHigh
-      {{ lagrange_loop_work_memory_high }}; lower lagrange_loop_watch_memory_min_pct (deployment/FR-2637)
+      {{ lagrange_loop_work_memory_high }}; lower lagrange_loop_watch_memory_min_pct (deployment/FR-9176)
     quiet: true
 
 - name: The proof slice, the run slice and the loop's slice settings, written from the role
@@ -57,7 +57,7 @@
     label: "{{ item.dest }}"
   register: lagrange_acct_slices
 
-# The watches' floor on every ancestor of app.slice up to user.slice (deployment/FR-2637).
+# The watches' floor on every ancestor of app.slice up to user.slice (deployment/FR-9176).
 - name: The drop-in directories of the owner's user manager and the slices above it
   ansible.builtin.file:
     path: "{{ lagrange_loop_watch_units }}/{{ item }}.d"
@@ -72,7 +72,7 @@
 - name: The watches' memory floor on the owner's user manager and the slices above it
   ansible.builtin.copy:
     content: |
-      # Written by the loop_host role (deployment/FR-2637); a hand edit is restored.
+      # Written by the loop_host role (deployment/FR-9176); a hand edit is restored.
       [{{ 'Service' if item.endswith('.service') else 'Slice' }}]
       MemoryMin={{ lagrange_loop_watch_memory_min_total_pct }}%
     dest: "{{ lagrange_loop_watch_units }}/{{ item }}.d/20-lagrange-watch-floor.conf"

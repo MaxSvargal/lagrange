@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2258 the watch's wait items and crash alerts are
+# protects: coding-loop/FR-10010 the watch's wait items and crash alerts are
 # kept with one read and batched writes per tick; plain ExUnit because the
 # check counts store queries, which no example table of a resource action reads
 defmodule Lagrange.Loop.InboxSyncTest do
@@ -14,7 +14,7 @@ defmodule Lagrange.Loop.InboxSyncTest do
 
   defp queries(fun), do: length(LagrangeTestKit.Queries.capture_queries(fun))
 
-  @tag scenario: "coding-loop/FR-2258/S1"
+  @tag scenario: "coding-loop/FR-10010/S1"
   test "an unchanged tick reads the wait items once, however many wait", %{dir: dir} do
     root = Path.join(dir, "repo")
 
@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.InboxSyncTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-2258/S2"
+  @tag scenario: "coding-loop/FR-10010/S2"
   test "a tick opens the new waits, revises a changed reason and closes the rest", %{dir: dir} do
     cost = fn root, n ->
       Inbox.waits(root, waits(n))
@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.InboxSyncTest do
     assert {^few, true} = cost.(Path.join(dir, "many"), 300)
   end
 
-  @tag scenario: "coding-loop/FR-2258/S2"
+  @tag scenario: "coding-loop/FR-10010/S2"
   test "the crash alerts of many changes cost the same reads as of one", %{dir: dir} do
     root = Path.join(dir, "repo")
 

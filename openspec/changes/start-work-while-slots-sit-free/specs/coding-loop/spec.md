@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
-### Requirement: `coding-loop/FR-2258` - the watch keeps its wait items and crash alerts with one read per tick
+### Requirement: `coding-loop/FR-10010` - the watch keeps its wait items and crash alerts with one read per tick
 
 The watch SHALL keep its `wait:`, `crashed:` and `orphaned:` items each with one read of the open items, the missing ones opened in one insert, a changed reason revised, and every other item under the prefix closed in one update. The number of reads SHALL NOT grow with the number of waiting changes.
 
-#### Scenario: an unchanged tick reads once {#coding-loop/FR-2258/S1}
+#### Scenario: an unchanged tick reads once {#coding-loop/FR-10010/S1}
 - **GIVEN** 10, then 1000 changes waiting with unchanged reasons
 - **WHEN** the watch records its waits
 - **THEN** each record costs one store query
 
-#### Scenario: a tick opens, revises and closes in batches {#coding-loop/FR-2258/S2}
+#### Scenario: a tick opens, revises and closes in batches {#coding-loop/FR-10010/S2}
 - **GIVEN** five open wait items and a tick whose waits keep one, change the reason of another and add a new one
 - **WHEN** the watch records its waits
 - **THEN** exactly the three wanted items are open with the wanted reasons, and the crash alerts of 200 changes cost the queries of one

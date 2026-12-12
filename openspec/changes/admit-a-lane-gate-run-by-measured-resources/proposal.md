@@ -1,6 +1,6 @@
 ## Why
 
-The owner, 2026-12-11: the lane gate admits a run by measured resources, not a fixed seat count. The loop host 178 (64 vCPU, 62 GB, steal about 25%) swings between idle seats and memory thrash (memory PSI `full avg60` 39%, swap full, `systemd-oomd` killing loops) at `LANE_GATE_SEATS` 10 to 16.
+The owner, 2026-12-11: the lane gate admits a run by measured resources, not a fixed seat count. The loop host 178 (64 vCPU, 62 GB, steal about 25%) swings between idle seats and memory thrash (memory PSI `full avg60` 39%, swap full, `systemd-oomd` killing loops) at `LANE_GATE_SEATS` 10 to 16. The admission is `refusal()`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1706`.
 
 The specs that hold the lane-gate admission today:
 

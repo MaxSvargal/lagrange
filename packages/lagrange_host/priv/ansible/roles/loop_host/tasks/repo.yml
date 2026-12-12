@@ -392,7 +392,7 @@
     get_checksum: false
   register: lagrange_repo_unit_file
 
-# deployment/FR-2637: systemd-oomd avoids a watch, and its floor holds while the run slice is reclaimed.
+# deployment/FR-9176: systemd-oomd avoids a watch, and its floor holds while the run slice is reclaimed.
 - name: The watch's drop-in directory, as the account
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
@@ -405,7 +405,7 @@
 - name: The watch is the unit oomd picks last, above its memory floor
   ansible.builtin.copy:
     content: |
-      # Written by the loop_host role (deployment/FR-2637); a hand edit is restored.
+      # Written by the loop_host role (deployment/FR-9176); a hand edit is restored.
       [Service]
       ManagedOOMPreference=avoid
       MemoryMin={{ lagrange_loop_watch_memory_min_pct }}%

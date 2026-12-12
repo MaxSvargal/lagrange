@@ -317,7 +317,7 @@ lagrange_loop_work_memory_max: "60%"
 lagrange_loop_runs_memory_high: "40%"
 lagrange_loop_runs_memory_max: "45%"
 # The memory floor of each loop watch unit, a whole percent of physical memory; the sum over the watched rows is held on
-# app.slice and on the owner's user manager and slices above it, under app.slice's MemoryHigh (deployment/FR-2637).
+# app.slice and on the owner's user manager and slices above it, under app.slice's MemoryHigh (deployment/FR-9176).
 lagrange_loop_watch_memory_min_pct: 2
 lagrange_loop_watch_memory_min_total_pct: "{{ (lagrange_loop_checkout_repos | selectattr('watch', 'defined') | selectattr('watch') | list | length) * (lagrange_loop_watch_memory_min_pct | int) }}"
 lagrange_loop_watch_units: /etc/systemd/system

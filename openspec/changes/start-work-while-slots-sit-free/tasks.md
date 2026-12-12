@@ -1,8 +1,8 @@
-## 1. Start work while slots sit free (`coding-loop/FR-2258` to `coding-loop/FR-2262`)
+## 1. Start work while slots sit free (`coding-loop/FR-10010` and `coding-loop/FR-2259` to `coding-loop/FR-2262`)
 
-- [x] 1.1 `Inbox.sync/3`: one read of the open items under a prefix, the missing ones in one bulk insert, a changed reason revised, the rest closed in one atomic update; `Inbox.waits/2`, `Crashes.alert/4` and the watch's `orphaned:` items use it (`coding-loop/FR-2258`). {tokens: 30000} {tier: standard}
+- [x] 1.1 `Inbox.sync/3`: one read of the open items under a prefix, the missing ones in one bulk insert, a changed reason revised, the rest closed in one atomic update; `Inbox.waits/2`, `Crashes.alert/4` and the watch's `orphaned:` items use it (`coding-loop/FR-10010`). {tokens: 30000} {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/inbox.ex -- `waits/2` back to `open/2` and `revise/3` per waiting change.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/inbox_sync_test.exs -- `coding-loop/FR-2258/S1` (an unchanged tick of 10 waits costs 21 queries, not 1).
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/inbox_sync_test.exs -- `coding-loop/FR-10010/S1` (an unchanged tick of 10 waits costs 21 queries, not 1).
   Verify: `cd packages/lagrange_loop && MIX_DEPS_PATH=../../deps mix test test/lagrange/loop/inbox_sync_test.exs` green.
 - [x] 1.2 `Spend`: a same-ask hold on a usage-limit refusal records its window as `until`; `Spend.lapse/2`, run each tick after `HoldLift.lift/3`, lifts it once the window passed with a `lifted` event and a log line; only a later window holds again (`coding-loop/FR-2259`). {tokens: 20000} {tier: standard}
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/spend.ex -- `lapse/2` reads only `hold.until`, never the reason.

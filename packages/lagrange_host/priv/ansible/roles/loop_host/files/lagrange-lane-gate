@@ -174,7 +174,7 @@
 #   deployment/FR-2638: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) is readable, a claim is refused
 #   first with "memory pressure P over the bound B (full avg10); the host is busy" while its `full avg10` is over
 #   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A seat run carries
-#   ManagedOOMPreference=prefer and OOMScoreAdjust=500 (deployment/FR-2637).
+#   ManagedOOMPreference=prefer and OOMScoreAdjust=500 (deployment/FR-9176).
 #   deployment/FR-9174: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) and two `cpu` lines of /proc/stat
 #   are readable, they decide in place of the cost, the CPU pressure, the floor and the ceiling, and LANE_GATE_SEATS is
 #   only the ceiling of seats. A claim is refused with "memory pressure P at or over the bound B (full avg10); the host

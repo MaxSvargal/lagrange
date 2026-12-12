@@ -73,7 +73,7 @@ defmodule Lagrange.Loop.Inbox do
 
   @doc """
   Keeps open exactly the items of `root` keyed under `prefix` that `wanted`
-  names (`coding-loop/FR-2258`): one read of the open items, the missing
+  names (`coding-loop/FR-10010`): one read of the open items, the missing
   ones opened in one insert, a differing reason revised, every other item
   under `prefix` closed in one update. The wanted items that were not open.
   """

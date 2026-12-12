@@ -40,3 +40,49 @@ commands are `Ops.Land` (`coding-loop/FR-249`), `Ops.Land.Batch` (`coding-loop/F
 - A catalog where both lanes shift the same entry's `#:` line numbers stays conflicted (D1). Measure it on RESHER's
   next landings before relaxing.
 - Affected tests miss what the closure does not see; the queued full run catches it and is fixed forward.
+
+## Forward review
+
+### Related changes
+
+`land-a-batch-in-one-command` (`coding-loop/FR-358`, the drivers), `eject-a-landings-culprit-by-its-failing-tests` (land on affected tests, fix forward) and the queued prepush of the heavy-run queue. `coding-loop/FR-1972` is not used: ship starts no agent turn (D8).
+
+### Options
+
+One-way door: the old ship (one tree, one whole prepush, one push) is removed, not kept behind a flag (D7). Rejected: keeping both, which leaves two landing paths to keep green.
+
+### Load and time budget
+
+Per branch: one merge, one `mix gatehouse.affected --since` run and one push, with one more build when `main` moved (D9). One whole prepush is queued after the last landing and never waited on.
+
+### Complexity
+
+Linear in the branches given; each is built at most twice (D9).
+
+### Resource bounds
+
+One throwaway detached tree at a time, removed after each branch; the caller's checkout is unchanged.
+
+### Recursion and re-entry
+
+None: a branch is retried once on a moved `main`, then named red (D9). A second ship of the same branches lands only what is not on `main`.
+
+### Failure and degraded mode
+
+A red or conflicted branch is named, with its failing step or paths, and the next branch goes on; the command exits non-zero when a branch did not land. A failed queue of the prepush is printed and does not undo the landings.
+
+### Security and tenancy
+
+Unchanged: pushes go to `main` alone, leased on the main the branch was built on, as `GATEHOUSE_ACTOR=orchestrator`.
+
+### Public interface
+
+`mix lagrange.ship BRANCH... [--log PATH]` (`coding-loop/FR-256`); `merge_writers:` in `.gatehouse.exs` (`coding-loop/FR-2691`); the `po` merge driver (`coding-loop/FR-2690`).
+
+### Observability
+
+One `--log` row per landed branch with the pushed sha and the undo command; the queued prepush's id is printed.
+
+### Second and third step
+
+Relax D1 for `#:` reference lines once RESHER's landings are measured; ship branches as they turn ready, from the loop.

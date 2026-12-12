@@ -36,7 +36,7 @@ at 10.00 a claim runs.
 
 - `admit-a-gate-run-by-cpu-pressure-and-free-memory` (`deployment/FR-1586`): the host refusal this extends.
 - `size-the-run-slices-by-the-hosts-role` (approved): sizes `lagrange-runs.slice` and `app.slice` per host role; the
-  fit check of `deployment/FR-2637` reads `app.slice`'s `MemoryHigh` whatever it sets.
+  fit check of `deployment/FR-9176` reads `app.slice`'s `MemoryHigh` whatever it sets.
 
 ### Options
 

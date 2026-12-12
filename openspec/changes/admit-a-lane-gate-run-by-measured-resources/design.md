@@ -26,3 +26,49 @@ See proposal.md, Why. Read on base `79ad306af9`: `refusal()` in `lagrange-lane-g
 - `lagrange-lane-gate` `cpu_due`: return 0; S3 admits.
 - `lagrange-lane-gate` `measured_busy`: drop the memory pressure test; S2 starts the run.
 - `lane-gate.env.j2`: drop `LANE_GATE_MEM_FULL_AVG10`; `FR-9175/S1` fails.
+
+## Forward review
+
+### Related changes
+
+`count-a-hosts-effective-cores-in-its-load-rules` (`deployment/FR-538`), `admit-a-gate-run-by-cpu-pressure-and-free-memory` (`deployment/FR-1586`, `FR-1587`), `admit-check-host-gate-runs-by-their-measured-cost` (`testing/FR-1571`), `give-a-landing-gate-its-own-idle-floor` (`deployment/FR-2027`) and `cut-the-seat-overhead-of-the-loop-host` (`deployment/FR-9173`): their rules decide when the readings of D1 are missing; this change reuses their cost, floor and weight.
+
+### Options
+
+Two-way door: the measured path engages only while its readings are readable (D1), and dropping it restores the rules of `FR-1586`, `FR-538` and `FR-1571`. Rejected: a lower fixed `LANE_GATE_SEATS`, which leaves cores idle when runs wait on I/O.
+
+### Load and time budget
+
+One read of `/proc/pressure/memory`, `/proc/meminfo` and `/proc/stat` per claim, and one `systemctl show` per admitted run for its `CPUUsageNSec`; at most one second of sleep when the account's last reading is stale (D7).
+
+### Complexity
+
+Linear in the runs admitted on the account: one cores-still-due term each (D4).
+
+### Resource bounds
+
+One `cpu.stat` line per account in `LANE_GATE_LOGS`, rewritten whole on each claim. No new process stays behind a claim.
+
+### Recursion and re-entry
+
+None: a claim reads, decides and exits. Two claims in the same second share one reading, and D4 counts each run they admitted.
+
+### Failure and degraded mode
+
+An unreadable PSI or `/proc/stat` file falls back to the rules of `FR-1586`, `FR-538` and `FR-1571` (D1). A refusal exits 75 with the reading, as a refusal for load does today.
+
+### Security and tenancy
+
+Unchanged: the entry reads host files any account may read and the account's own units only.
+
+### Public interface
+
+New settings `LANE_GATE_MEM_FULL_AVG10` (default 5) and `LAGRANGE_LANE_GATE_MEM_PRESSURE` (the PSI file, for tests), written by `lane-gate.env.j2`; the `admission` facts gain `memory full avg10=F` (D9).
+
+### Observability
+
+Each refusal names the reading it waited on, and the `admission` facts carry the memory pressure the train sees (D9).
+
+### Second and third step
+
+Admit by measured I/O pressure once the disk walks are bounded; move the readings into a sampler shared by the lane gate and `lagrange-mix`.

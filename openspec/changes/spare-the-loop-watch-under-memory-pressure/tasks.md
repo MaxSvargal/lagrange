@@ -1,6 +1,6 @@
-## 1. The watch outlives the runs (`deployment/FR-2637`)
+## 1. The watch outlives the runs (`deployment/FR-9176`)
 
-- [ ] 1.1 Write `deployment/FR-2637/S1` to `S3` first in `packages/lagrange_host/test/loop_host_watch_floor_test.exs`, {tier: standard}
+- [ ] 1.1 Write `deployment/FR-9176/S1` to `S3` first in `packages/lagrange_host/test/loop_host_watch_floor_test.exs`, {tier: standard}
   then add `lagrange_loop_watch_memory_min_pct`, its sum and `lagrange_loop_watch_units` to the role defaults, the fit
   check and the floor drop-ins of `user.slice`, `user-UID.slice` and `user@UID.service` to `slices.yml`, `MemoryMin` to
   `app.slice-10-lagrange.conf.j2`, `ManagedOOMPreference=prefer` to `lagrange-runs.slice.j2`, the watch unit's

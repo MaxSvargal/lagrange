@@ -23,7 +23,7 @@ of `deployment/FR-017` for the loop host; see `## Evidence`.
 
 ## What Changes
 
-- **`deployment/FR-2637`: the watch outlives the runs.** The `loop_host` role writes a drop-in for each watched
+- **`deployment/FR-9176`: the watch outlives the runs.** The `loop_host` role writes a drop-in for each watched
   row's loop unit with `ManagedOOMPreference=avoid` and `MemoryMin` of `lagrange_loop_watch_memory_min_pct` (2)
   percent of physical memory. The sum over the watched rows is the floor of `app.slice`, `user@UID.service`,
   `user-UID.slice` and `user.slice`, since a floor holds only as far as its ancestors' do; the play fails when the sum

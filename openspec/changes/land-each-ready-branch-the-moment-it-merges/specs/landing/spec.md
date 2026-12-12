@@ -16,15 +16,15 @@ stops the next BRANCH. After the last BRANCH, when one landed, the whole prepush
 queued on the heavy-run queue and SHALL NOT be waited on. The command SHALL start no agent turn, SHALL leave the
 caller's checkout unchanged and SHALL exit non-zero when a BRANCH did not land.
 
-#### Scenario: a red branch stays, the next lands {#coding-loop/FR-256/S1}
+#### Scenario: a red land pushes nothing {#coding-loop/FR-256/S1}
 - **WHEN** `mix lagrange.ship lane/red lane/one --log PATH` runs and the affected tests of `lane/red` fail
 - **THEN** `lane/red` is named with `mix gatehouse.affected`, origin's `main` is `lane/one` landed without `lane/red`, and PATH gains one row, for `lane/one`
 
-#### Scenario: each green branch is pushed and logged {#coding-loop/FR-256/S2}
+#### Scenario: a green land is pushed and logged {#coding-loop/FR-256/S2}
 - **WHEN** `mix lagrange.ship lane/one lane/two --log PATH` runs and every step passes
 - **THEN** `main` moved twice, first to `lane/one`'s head and then to a head whose first parent is it, the affected tests of each ran since the main it was built on, no prepush ran, `green` is unchanged, and PATH gains one row per branch with `push main <sha>` and a command that restores the previous `main`'s content
 
-#### Scenario: main moved under a branch {#coding-loop/FR-256/S3}
+#### Scenario: main moved after the land {#coding-loop/FR-256/S3}
 - **WHEN** origin's `main` gains a commit while a branch's affected tests run
 - **THEN** the lease fails, the branch is built once more on the new main and pushed, and origin's `main` holds both
 

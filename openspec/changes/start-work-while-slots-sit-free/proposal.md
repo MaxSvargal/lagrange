@@ -12,7 +12,7 @@ On 2026-12-11 the Lagrange loop on 178 started nothing for hours although 10 of 
 
 ## What Changes
 
-- **One read per tick (`coding-loop/FR-2258`).** `Inbox.sync/3` keeps the open items under a key prefix to a wanted list: one read, the missing ones opened in one insert, a changed reason revised, the rest closed in one update. `Inbox.waits/2`, `Crashes.alert/4` and the watch's `orphaned:` items use it.
+- **One read per tick (`coding-loop/FR-10010`).** `Inbox.sync/3` keeps the open items under a key prefix to a wanted list: one read, the missing ones opened in one insert, a changed reason revised, the rest closed in one update. `Inbox.waits/2`, `Crashes.alert/4` and the watch's `orphaned:` items use it.
 - **A usage-limit hold lifts at its window (`coding-loop/FR-2259`).** A same-ask hold whose ask is a usage-limit refusal records the window's end as its `until`; each tick lifts such a hold once that time passed (read from the reason for a hold placed before), with a `lifted` event and a log line. Only a refusal naming a later window holds the change again.
 - **A crash breaker retries once on new code (`coding-loop/FR-2260`).** Past the crash limit, a newest platform crash recorded under other code than the watch runs (a new build or a new pin), or under none named, starts the change once; a crash on that code keeps the breaker.
 - **gc ends dead loop rows (`coding-loop/FR-2261`).** An interrupted loop (no live owner) that holds no lease ends `failed` with an `orphaned` event `by: gc`, as `mix lagrange.loop reap` ends one, and its open runs are reaped.
@@ -32,4 +32,4 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-2258` to `coding-loop/FR-2262`.
+- `coding-loop`: adds `coding-loop/FR-10010` and `coding-loop/FR-2259` to `coding-loop/FR-2262`.
