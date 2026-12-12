@@ -283,13 +283,20 @@ lagrange_loop_test_server_pool: "{{ (lagrange_loop_heavy_runs | int) * 2 }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
 # 1 runs every step and lane past a red (`testing/FR-1832`); 0 stops a red proof at its first failure (`testing/FR-1302`).
 lagrange_loop_keep_going: 1
-# The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
-# runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
+# The memory ceilings of the owner's prepush.slice and of app.slice and loop.slice, which hold attended
+# runs and the loop units (`deployment/FR-294`, `deployment/FR-2630`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
 # The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 100
 # (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
 lagrange_loop_container_cpu_weight: 2000
+# The CPU order of a loop host (`deployment/FR-2630`): the owner's loop.slice, which holds the loop units with their
+# boot build and code follow, outweighs every other slice of its user manager (the seats and runs 100, the containers
+# 2000); the owner's system user-<uid>.slice, which holds its loops and every lane-gate seat, outweighs a pool lane
+# account's 100. The drop-in lives under lagrange_loop_slice_units.
+lagrange_loop_watch_cpu_weight: 5000
+lagrange_loop_owner_cpu_weight: 1000
+lagrange_loop_slice_units: /etc/systemd/system
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
 # Sized from physical memory: 35% a run up to 70%, and 10% more as the hard ceiling (`deployment/FR-1493`).
 lagrange_loop_heavy_memory_high: "{{ [35 * (lagrange_loop_heavy_runs | int), 70] | min }}%"

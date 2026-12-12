@@ -1,5 +1,6 @@
-# The owner's user manager weighs a prepush proof evenly with app.slice, where it places the loop units
-# and attended `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
+# The owner's user manager weighs a prepush proof evenly with app.slice, where it places attended
+# `systemd-run --user` runs, and caps the memory of both (`deployment/FR-294`).
+# The loop units run in loop.slice, first on the CPU, and the owner's system slice outweighs a pool lane's (`deployment/FR-2630`).
 # The watch starts its run and gate units in lagrange-runs.slice, capped below app.slice (`deployment/FR-349`).
 # The heavy-run queue admits its runs into heavy.slice, weighed and capped as the proofs are (`testing/FR-1239`).
 # The account's rootless engine holds the test databases, so systemd-oomd picks it last (`deployment/FR-1493`).
@@ -32,6 +33,7 @@
     mode: "0644"
   loop:
     - {src: prepush.slice.j2, dest: prepush.slice}
+    - {src: loop.slice.j2, dest: loop.slice}
     - {src: app.slice-10-lagrange.conf.j2, dest: app.slice.d/10-lagrange.conf}
     - {src: lagrange-runs.slice.j2, dest: lagrange-runs.slice}
     - {src: heavy.slice.j2, dest: heavy.slice}
@@ -74,4 +76,23 @@
       - --user
       - daemon-reload
   when: lagrange_acct_slices is changed or lagrange_acct_user_slice_removed is changed or lagrange_acct_busy_wait is changed
+  changed_when: true
+
+- name: The owner's system slice directory
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_slice_units }}/user-{{ lagrange_acct_uid }}.slice.d"
+    state: directory
+    mode: "0755"
+
+- name: The owner's system slice outweighs a pool lane account's
+  ansible.builtin.template:
+    src: user-slice-10-lagrange-loop.conf.j2
+    dest: "{{ lagrange_loop_slice_units }}/user-{{ lagrange_acct_uid }}.slice.d/10-lagrange-loop.conf"
+    mode: "0644"
+  register: lagrange_acct_owner_slice
+
+- name: The system manager reads the owner's slice weight
+  ansible.builtin.command:
+    argv: [systemctl, daemon-reload]
+  when: lagrange_acct_owner_slice is changed
   changed_when: true

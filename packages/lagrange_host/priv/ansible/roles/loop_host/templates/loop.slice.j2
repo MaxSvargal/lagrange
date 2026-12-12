@@ -1,0 +1,9 @@
+# Written by the loop_host role (deployment/FR-2630); a hand edit is restored.
+[Unit]
+Description=The loop units, their boot build and code follow, first on the CPU of the user manager
+
+[Slice]
+CPUWeight={{ lagrange_loop_watch_cpu_weight }}
+IOWeight=1000
+MemoryHigh={{ lagrange_loop_work_memory_high }}
+MemoryMax={{ lagrange_loop_work_memory_max }}

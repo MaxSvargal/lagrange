@@ -32,7 +32,8 @@ echo "systemctl $*" >> "$STUB_LOG"
         "lagrange_acct" => %{"name" => user()},
         "lagrange_acct_home" => Path.join(dir, "home"),
         "lagrange_acct_uid" => String.trim(uid),
-        "lagrange_acct_gid" => String.trim(gid)
+        "lagrange_acct_gid" => String.trim(gid),
+        "lagrange_loop_slice_units" => Path.join(dir, "system")
       },
       ~w(slices.yml),
       [{"STUB_LOG", Path.join(dir, "log")}]
