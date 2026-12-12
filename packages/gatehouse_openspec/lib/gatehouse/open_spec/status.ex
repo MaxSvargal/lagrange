@@ -17,11 +17,14 @@ defmodule Gatehouse.OpenSpec.Status do
   for anyone else (`chain_findings/3`, `verification/FR-1295`).
   A top-level `.openspec.yaml` key outside `metadata_keys/1`, a bad `hold:` or
   `hold_by:`, and a `{hold:}` or `{skip:}` marker with no reason are findings
-  (`verification/FR-1271`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
+  (`verification/FR-1271`), as is a `{later:}` marker with no reason
+  (`verification/FR-9162`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
   that places or lifts a hold is a finding (`hold_findings/3`, `verification/FR-1272`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
-  it apart from open work, and a marker with no text is a finding.
+  it apart from open work, and a marker with no text is a finding. Its open
+  count leaves out the tasks deferred by `{later:}` and gives them apart
+  (`verification/FR-9162`).
   """
   @moduledoc tier: :public
 
@@ -258,7 +261,7 @@ defmodule Gatehouse.OpenSpec.Status do
 
   @metadata_keys ~w(schema id status created priority capabilities depends_on blast_radius
                     autonomy level stream exclusive milestone plan origin hold hold_by guards
-                    skip_specs version goal metric migration)
+                    skip_specs version goal metric migration deferred)
 
   @doc """
   The top-level keys a change's `.openspec.yaml` may carry: the dialect's
@@ -453,22 +456,46 @@ defmodule Gatehouse.OpenSpec.Status do
         }
       end
 
-    operator ++ held
+    later =
+      for change <- tree.changes,
+          %{text: text, later: ""} <- tasks(change.tasks) do
+        %Finding{
+          rule: "change metadata",
+          file: change.tasks_path,
+          message: "`#{text}` carries `{later: }` with no reason"
+        }
+      end
+
+    operator ++ held ++ later
   end
 
   @doc false
-  @spec waiting(Tree.t()) :: [%{id: String.t(), operator: [map()], open: non_neg_integer()}]
+  @spec waiting(Tree.t()) :: [
+          %{
+            id: String.t(),
+            operator: [map()],
+            open: non_neg_integer(),
+            deferred: non_neg_integer()
+          }
+        ]
   def waiting(%Tree{} = tree) do
     for change <- tree.changes,
-        unticked = for(task <- tasks(change.tasks), not task.ticked?, do: task.text),
-        unticked != [] do
+        {later, unticked} =
+          change.tasks |> tasks() |> Enum.reject(& &1.ticked?) |> Enum.split_with(& &1.later),
+        unticked = Enum.map(unticked, & &1.text),
+        unticked != [] or later != [] do
       operator =
         for text <- unticked,
             what = operator_what(text),
             what != "",
             do: %{task: strip_marker(text), what: what}
 
-      %{id: change.id, operator: operator, open: length(unticked) - length(operator)}
+      %{
+        id: change.id,
+        operator: operator,
+        open: length(unticked) - length(operator),
+        deferred: length(later)
+      }
     end
   end
 
@@ -485,6 +512,7 @@ defmodule Gatehouse.OpenSpec.Status do
     for %{box: box} = task <- Gatehouse.OpenSpec.Tasks.parse(body), box != :in_progress do
       %{
         ticked?: box == :ticked,
+        later: task.markers["later"],
         text: Enum.join(Enum.reject([task.id, task.text], &(&1 in [nil, ""])), " ")
       }
     end

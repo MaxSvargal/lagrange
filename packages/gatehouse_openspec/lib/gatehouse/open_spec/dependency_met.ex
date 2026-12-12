@@ -1,13 +1,14 @@
 defmodule Gatehouse.OpenSpec.DependencyMet do
   @moduledoc """
   Whether a dependency between two open changes is met
-  (`verification/FR-1293`): it has tasks and all are ticked, or the
+  (`verification/FR-1293`): it has tasks and each is ticked or deferred
+  (`verification/FR-9162`), or the
   dependent cites an anchor of it and every cited anchor has landed.
 
   An anchor is a requirement id the delta adds or modifies, or a contract
   `resources:` module; a change cites it when its proposal, design, tasks
   or delta names it. A cited id has landed when a task of the dependency
-  names it and every task that does is ticked; a cited module, when
+  names it and every task that does and is not deferred is ticked; a cited module, when
   `ScenarioLinks.definitions/3` finds it. Names match whole: `FR-90`
   is not named by `FR-900` nor `App.Ledger` by `App.Ledger.Entry`,
   while `FR-90/S2` and `App.Ledger.post/2` name them. Nothing is
@@ -64,9 +65,10 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
     end)
   end
 
-  @doc "Whether `tasks`, parsed from a change's `tasks.md`, hold at least one task and every one is ticked."
+  @doc "Whether `tasks`, parsed from a change's `tasks.md`, hold at least one task and every one is ticked or deferred."
   @spec finished?([Tasks.task()]) :: boolean()
-  def finished?(tasks), do: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
+  def finished?(tasks),
+    do: tasks != [] and Enum.all?(tasks, &(&1.box == :ticked or Tasks.deferred?(&1)))
 
   @doc "The anchors of `change`: the ids its delta adds or modifies and its contract's `resources:` modules."
   @spec anchors(Tree.t(), Tree.change(), keyword()) :: anchors()
@@ -146,7 +148,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   defp marks(_tree, nil, _settings), do: :unknown
 
   defp marks(tree, dep, settings) do
-    open = for t <- Tasks.parse(dep.tasks), t.box != :ticked, do: t
+    open = for t <- Tasks.parse(dep.tasks), t.box != :ticked, not Tasks.deferred?(t), do: t
     paths = Enum.map(open, &Tasks.paths(&1.text))
 
     if open == [] or [] in paths,
@@ -199,7 +201,11 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
 
   defp id_missing(id, tasks) do
     naming = Enum.filter(tasks, &names_id?(&1.text, id))
-    open = for task <- naming, task.box != :ticked, do: task.id || "on line #{task.line}"
+
+    open =
+      for task <- naming,
+          task.box != :ticked and not Tasks.deferred?(task),
+          do: task.id || "on line #{task.line}"
 
     cond do
       naming == [] -> ["`#{id}`, which no task of it names"]
