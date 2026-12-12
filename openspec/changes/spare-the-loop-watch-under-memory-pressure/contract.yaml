@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-9176/S1
+    test: packages/lagrange_host/test/loop_host_watch_floor_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9176/S2
+    test: packages/lagrange_host/test/loop_host_watch_floor_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9176/S3
+    test: packages/lagrange_host/test/loop_host_watch_floor_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2638/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2638/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs
+    app: lagrange_host

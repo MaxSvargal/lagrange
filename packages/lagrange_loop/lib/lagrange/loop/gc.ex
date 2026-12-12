@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.Gc do
   Finds what the loop left behind (`coding-loop/FR-026`): the worktrees
   and branches of runs that ended, and `loop/` branches the base already
   holds. A parked run, a live run and a branch the loop did not make are
-  kept; a run whose runner died is named as interrupted and kept. A warm
+  kept; a run whose runner died is named as interrupted and kept, its row ended
+  once it holds no lease. A warm
   slot (`Lagrange.Loop.Slot`) is never removed as a worktree: the slot of
   a loop that ended goes back to its pool (`coding-loop/FR-449`), a parked
   run's changes kept under its ref first (`coding-loop/FR-587`).
@@ -14,7 +15,7 @@ defmodule Lagrange.Loop.Gc do
   require Ash.Query
   require Logger
 
-  alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop, LoopMove, TaskRun}
 
   @parked [:waiting, :stalled]
 
@@ -214,8 +215,9 @@ defmodule Lagrange.Loop.Gc do
   end
 
   @doc """
-  Applies `plan`'s removals in `root`; interrupted, parked and unclean
-  entries are left in place. Before a worktree goes, the files under it its
+  Applies `plan`'s removals in `root`; parked and unclean entries are left
+  in place, and an interrupted loop that holds no lease and whose owner is
+  gone ends `failed` (`coding-loop/FR-2261`). Before a worktree goes, the files under it its
   own account cannot remove are listed: each one owned by an account of
   `accounts:` is removed as that account through `lagrange-as`, never
   `sudo rm`; a file of any other owner, or a failed removal, keeps the
@@ -266,12 +268,43 @@ defmodule Lagrange.Loop.Gc do
 
     Git.run(root, ["worktree", "prune"])
 
+    closed = for {:interrupted, id} = a <- actions, close(root, id), do: a
+    if closed != [], do: Lagrange.Loop.Reap.reap(root)
+
     done =
       done_trees ++
         for({a, _, :ok} <- attics, do: a) ++
-        for({a, :ok} <- branches, do: a) ++ done_slots
+        for({a, :ok} <- branches, do: a) ++ done_slots ++ closed
 
     %{done: done, failed: failed, errors: for({a, {:error, line}} <- branches, do: {a, line})}
+  end
+
+  # `coding-loop/FR-2261`: an interrupted loop that holds no lease ends failed
+  # with an `orphaned` event, as `mix lagrange.loop reap` ends one.
+  defp close(root, id) do
+    with {:ok, %{outcome: nil} = loop} <- Ash.get(Loop, id),
+         false <- loop.owner != nil and Watch.alive?(loop.owner, Lagrange.Env.get("PATH", "")),
+         false <-
+           Lease
+           |> Ash.Query.filter(loop_id == ^id and (is_nil(expires_at) or expires_at > now()))
+           |> Ash.exists?() do
+      Ash.create!(
+        Event,
+        %{
+          loop_id: id,
+          repo_root: root,
+          change: List.first(loop.changes),
+          kind: "orphaned",
+          data: %{"owner" => loop.owner, "by" => "gc"}
+        },
+        action: :record
+      )
+
+      LoopMove.finish(loop, :failed)
+      true
+    else
+      _ -> false
+    end
   end
 
   defp delete_branch(root, b) do

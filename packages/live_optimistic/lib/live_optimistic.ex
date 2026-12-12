@@ -29,6 +29,8 @@ defmodule LiveOptimistic do
       stand: refused, unanswered at a reconnect, or declined while offline.
     * `:declined` - the id of a notice shown when pressed offline. Without it,
       the first element marked `data-optimistic-notice`.
+    * `:offline` - `"decline"` declines a press made offline under a
+      `data-optimistic-shell`, which otherwise queues it (`web-shell/FR-1959`).
 
   An element whose `data-optimistic-painted` lists events by space has a press
   of them that changes what is shown report how long it waited. Two frames after
@@ -40,7 +42,7 @@ defmodule LiveOptimistic do
   use Lagrange.Boundary, check: [in: false, out: false]
 
   @hook "LiveOptimistic"
-  @shared [:attribute, :toggle, :on, :exec, :refused, :declined]
+  @shared [:attribute, :toggle, :on, :exec, :refused, :declined, :offline]
 
   @doc """
   One value of a group, shown on `:attribute` (default `data-selected`), or on
@@ -121,7 +123,8 @@ defmodule LiveOptimistic do
       {:"data-optimistic-toggle", opts[:toggle]},
       {:"data-optimistic-exec", opts[:exec]},
       {:"data-optimistic-refused", opts[:refused]},
-      {:"data-optimistic-declined", opts[:declined]}
+      {:"data-optimistic-declined", opts[:declined]},
+      {:"data-optimistic-offline", opts[:offline]}
     ]
   end
 end

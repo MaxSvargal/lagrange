@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: draft
+metric: loop_host_load_net_of_steal lower
+level: process
+depends_on: [bound-a-focused-run-and-send-it-without-a-build, admit-a-fallback-run-under-a-cpu-ceiling, keep-checks-moving-on-a-busy-loop-host]
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

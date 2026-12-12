@@ -1,30 +1,36 @@
 defmodule Mix.Tasks.Lagrange.Ship do
-  @shortdoc "Lands branches, pushes the green land tree to origin main and confirms it"
+  @shortdoc "Lands each branch that merges and compiles on main, then queues the full suite"
   @moduledoc """
-  Ships BRANCH... through `Ops.Ship` (`coding-loop/FR-256`): `mix
-  lagrange.land` with the same arguments, then, only on its green result,
-  a fetch, the check that `origin/main` is an ancestor of the land tree's
-  head, the atomic leased push of `HEAD` to `main` and `green` with ssh
-  keepalives and the `ls-remote`
-  check that origin's `main` is that head. With `--log`, it appends one
-  decisions row with the undo command. Any failing step stops it with its
-  fix before the push.
+  Ships BRANCH... through `Ops.Ship` (`coding-loop/FR-256`): each branch,
+  in order, merged alone onto the current `origin/main` with the merge
+  drivers, its generated files rewritten and compiled, is pushed to `main`
+  at once; no heavy check runs before a landing. A branch still conflicted
+  is listed for one agent and one that does not compile is named; the
+  others go on. The whole prepush of the
+  last landed head is queued, not waited on. With `--log`, each landing
+  appends one decisions row with its undo command. It exits non-zero when a
+  branch did not land.
 
-      mix lagrange.ship BRANCH... [--name NAME] [--log PATH]
+      mix lagrange.ship BRANCH... [--log PATH]
   """
 
   use Mix.Task
 
   @impl Mix.Task
   def run(argv) do
-    {opts, branches} = OptionParser.parse!(argv, strict: [name: :string, log: :string])
+    {opts, branches} = OptionParser.parse!(argv, strict: [log: :string])
 
-    if branches == [],
-      do: Mix.raise("usage: mix lagrange.ship BRANCH... [--name NAME] [--log PATH]")
+    if branches == [], do: Mix.raise("usage: mix lagrange.ship BRANCH... [--log PATH]")
 
     case Ops.Ship.run(Ops.Gates.root(), branches, opts) do
-      {:ok, head} -> Mix.shell().info("lagrange.ship: pushed #{head} to origin main")
-      {:error, message} -> Mix.raise("lagrange.ship: " <> message)
+      {:ok, %{conflicted: [], red: []} = report} ->
+        Mix.shell().info(Ops.Ship.format(report))
+
+      {:ok, report} ->
+        Mix.raise("lagrange.ship:\n" <> Ops.Ship.format(report))
+
+      {:error, message} ->
+        Mix.raise("lagrange.ship: " <> message)
     end
   end
 end

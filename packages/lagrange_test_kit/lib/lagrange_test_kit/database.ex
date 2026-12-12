@@ -23,6 +23,10 @@ defmodule LagrangeTestKit.Database do
   With `roles: [owner: o, app: a]` the migrations run as the owner, which keeps every
   table and sequence, the application role holds only its grants, and both names are
   part of the template's name (`testing/FR-1182`).
+  On Linux a server's socket directory is a host directory (`socket_dir/1`),
+  and a run reaches the server through its Unix socket, the URL's `socket`
+  parameter, when the socket answers; else over the published TCP port
+  (`testing/FR-9172`).
   """
   @moduledoc tier: :public
 
@@ -153,7 +157,7 @@ defmodule LagrangeTestKit.Database do
         restart = if own?, do: fn -> own_server(env) end, else: fn -> shared_server(env) end
         server = restart.()
         {server, database} = clone_with_retry(server, template, build, name, restart, roles)
-        {:run, %{url: url(server.port, database), database: database, server: server}}
+        {:run, %{url: url(server, database), database: database, server: server}}
     end
   end
 
@@ -299,7 +303,7 @@ defmodule LagrangeTestKit.Database do
 
       owner ->
         repo.config()
-        |> Keyword.take([:hostname, :port, :database, :socket_dir, :ssl])
+        |> Keyword.take([:hostname, :port, :database, :socket_dir, :socket, :ssl])
         |> Keyword.merge(owner)
         |> with_conn(&Postgrex.query!(&1, sql, [], timeout: :infinity))
     end
@@ -312,8 +316,9 @@ defmodule LagrangeTestKit.Database do
     app = roles.app[:username]
 
     fn url ->
-      "/" <> database = URI.parse(url).path
-      maintenance = String.replace_suffix(url, "/" <> database, "/postgres")
+      uri = URI.parse(url)
+      "/" <> database = uri.path
+      maintenance = URI.to_string(%{uri | path: "/postgres"})
 
       with_url(maintenance, fn conn ->
         Enum.each([roles.owner, roles.app], &upsert_role(conn, &1))
@@ -361,11 +366,13 @@ defmodule LagrangeTestKit.Database do
   end
 
   defp with_url(url, fun) do
-    %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = URI.parse(url)
+    uri = URI.parse(url)
+    %URI{host: host, port: port, path: "/" <> database, userinfo: userinfo} = uri
     [username, password] = String.split(userinfo, ":", parts: 2)
 
     with_conn(
-      [hostname: host, port: port, username: username, password: password, database: database],
+      [hostname: host, port: port, username: username, password: password, database: database] ++
+        socket_opts(uri),
       fun
     )
   end
@@ -539,7 +546,26 @@ defmodule LagrangeTestKit.Database do
     "ecto://#{user}:#{pass}@#{env["LAGRANGE_TEST_DB_HOST"] || host}:#{port}/#{database}"
   end
 
-  defp url(port, database), do: "ecto://postgres:postgres@localhost:#{port}/#{database}"
+  defp url(%{port: port} = server, database) do
+    query = if socket = server[:socket], do: "?" <> URI.encode_query(socket: socket), else: ""
+    "ecto://postgres:postgres@localhost:#{port}/#{database}#{query}"
+  end
+
+  @doc false
+  def socket_opts(%URI{query: query}) do
+    case query && URI.decode_query(query)["socket"] do
+      nil -> []
+      socket -> [socket: socket]
+    end
+  end
+
+  @doc false
+  def socket_dir(name) do
+    if match?({:unix, :linux}, :os.type()) do
+      runtime = System.get_env("XDG_RUNTIME_DIR") || System.tmp_dir!()
+      Path.join([runtime, "lagrange-test-pg", name])
+    end
+  end
 
   defp read_or_empty(path) do
     case File.read(path) do
@@ -702,6 +728,8 @@ defmodule LagrangeTestKit.Database do
   defp setting(env, key), do: Map.get_lazy(env, key, fn -> System.get_env(key) end)
 
   defp start_server_container(name, labels, sizes, env, attempts \\ 3) do
+    if dir = socket_dir(name), do: File.mkdir_p(dir)
+
     case docker(server_args(name, labels, free_port(), sizes, env), &System.cmd/3) do
       {:ok, _} ->
         await_server(name)
@@ -727,8 +755,11 @@ defmodule LagrangeTestKit.Database do
     label_args = Enum.flat_map(labels, fn {key, value} -> ["--label", "#{key}=#{value}"] end)
     settings = Enum.flat_map(@settings, &["-c", &1])
 
+    mount = if dir = socket_dir(name), do: ["-v", "#{dir}:/var/run/postgresql"], else: []
+
     ["run", "-d", "--rm", "--name", name] ++
       label_args ++
+      mount ++
       [
         "--tmpfs",
         "/var/lib/postgresql:rw,size=#{tmpfs}",
@@ -811,8 +842,32 @@ defmodule LagrangeTestKit.Database do
   defp probe(name, run) do
     with {:ok, _} <- docker(["exec", name, "pg_isready", "-q", "-h", "127.0.0.1"], run),
          {:ok, port} <- published_port(name, run),
-         {:ok, conn} <- connect(port) do
-      {:ok, %{id: name, port: port, conn: conn}}
+         {:ok, conn, socket} <- reach(port, mounted_socket(name, run)) do
+      {:ok, %{id: name, port: port, conn: conn, socket: socket}}
+    end
+  end
+
+  defp reach(port, socket) do
+    with false <- is_nil(socket),
+         {:ok, conn} <- connect(socket: socket) do
+      {:ok, conn, socket}
+    else
+      _ ->
+        with {:ok, conn} <- connect(port), do: {:ok, conn, nil}
+    end
+  end
+
+  @socket_format ~S({{range .Mounts}}{{if eq .Destination "/var/run/postgresql"}}) <>
+                   ~S({{.Source}}{{end}}{{end}})
+
+  defp mounted_socket(name, run) do
+    with {:ok, out} <- docker(["inspect", "--format", @socket_format, name], run),
+         dir when dir != "" <- String.trim(out),
+         file = Path.join(dir, ".s.PGSQL.5432"),
+         true <- File.exists?(file) do
+      file
+    else
+      _ -> nil
     end
   end
 
@@ -827,10 +882,12 @@ defmodule LagrangeTestKit.Database do
   end
 
   @doc false
-  def connect(port) do
+  def connect(port) when is_integer(port), do: connect(hostname: "localhost", port: port)
+
+  def connect(endpoint) do
     {:ok, _} = Application.ensure_all_started(:postgrex)
 
-    with {:ok, conn} <- start_unlinked(port) do
+    with {:ok, conn} <- start_unlinked(endpoint) do
       case Postgrex.query(conn, "SELECT 1", []) do
         {:ok, _} ->
           {:ok, conn}
@@ -846,20 +903,21 @@ defmodule LagrangeTestKit.Database do
     :exit, _ -> :error
   end
 
-  defp start_unlinked(port) do
+  defp start_unlinked(endpoint) do
     trapping = Process.flag(:trap_exit, true)
 
     try do
       with {:ok, conn} <-
              Postgrex.start_link(
-               hostname: "localhost",
-               port: port,
-               username: "postgres",
-               password: "postgres",
-               database: "postgres",
-               pool_size: 1,
-               backoff_type: :stop,
-               timeout: :timer.minutes(5)
+               endpoint ++
+                 [
+                   username: "postgres",
+                   password: "postgres",
+                   database: "postgres",
+                   pool_size: 1,
+                   backoff_type: :stop,
+                   timeout: :timer.minutes(5)
+                 ]
              ) do
         Process.unlink(conn)
 
@@ -898,7 +956,7 @@ defmodule LagrangeTestKit.Database do
     try do
       query!(server, ~s(DROP DATABASE IF EXISTS "#{building}" WITH \(FORCE\)))
       Mix.shell().info("==> building the test template #{template}")
-      build.(url(server.port, building))
+      build.(url(server, building))
 
       query!(
         server,

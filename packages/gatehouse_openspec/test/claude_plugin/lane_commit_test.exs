@@ -6,7 +6,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-2063, testing/FR-2064
+  # protects: testing/FR-2063, testing/FR-2064, testing/FR-2170, testing/FR-2171
 
   alias Gatehouse.Verdicts
 
@@ -20,10 +20,10 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
 
     File.write!(Path.join(bin, "mix"), """
     #!/usr/bin/env bash
-    printf '%s|%s\\n' "${GATEHOUSE_ACTOR:-unset}" "$*" >> "#{log}"
+    printf '%s|%s %s|%s\\n' "${GATEHOUSE_ACTOR:-unset}" "${MIX_ENV-unset}" "${GATEHOUSE_GATE_ENV_GUESS-unset}" "$*" >> "#{log}"
     case "$*" in
       "gatehouse.base --ref") echo main ;;
-      "gatehouse.step readonly")
+      "gatehouse.step readonly,test_integrity")
         if git diff --cached --name-only | grep -q '^locked/'; then
           echo 'readonly: locked/a.txt: held'
           exit 1
@@ -140,7 +140,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
     assert output =~ "locked/a.txt"
     assert output =~ "readonly"
     assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
-    assert File.read!(ctx.log) =~ "|gatehouse.step readonly\n"
+    assert File.read!(ctx.log) =~ "|gatehouse.step readonly,test_integrity\n"
   end
 
   @tag scenario: "testing/FR-2063/S4"
@@ -183,8 +183,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
 
     assert {_, 0} = agent_commit(ctx, "agent")
     refute git!(ctx.project, ["rev-parse", "HEAD"]) == head
-    assert "gatehouse.step readonly" in calls(ctx)
-    assert "gatehouse.step test_integrity" in calls(ctx)
+    assert "gatehouse.step readonly,test_integrity" in calls(ctx)
     refute Enum.any?(calls(ctx), &String.starts_with?(&1, "gatehouse.run"))
 
     tree = git!(ctx.project, ["rev-parse", "HEAD^{tree}"])
@@ -200,6 +199,35 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneCommitTest do
     assert status != 0
     assert output =~ "readonly"
     assert git!(ctx.project, ["rev-parse", "HEAD"]) == head
+  end
+
+  @tag scenario: "testing/FR-2170/S2"
+  test "testing/FR-2170/S2 a lane commit starts one guard run", ctx do
+    lane!(ctx)
+
+    assert {_, 0} = agent_commit(ctx, "agent")
+
+    assert Enum.filter(calls(ctx), &String.starts_with?(&1, "gatehouse.step")) ==
+             ["gatehouse.step readonly,test_integrity"]
+  end
+
+  @tag scenario: "testing/FR-2171/S4"
+  test "testing/FR-2171/S4 the guards start in the recorded gate environment", ctx do
+    lane!(ctx)
+    common = git!(ctx.project, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    File.mkdir_p!(Path.join(common, "gatehouse"))
+    File.write!(Path.join([common, "gatehouse", "gate_env"]), "test\n")
+    File.write!(Path.join(ctx.project, "a.txt"), "x\n")
+    git!(ctx.project, ["add", "-A"])
+
+    assert {_, 0} =
+             System.cmd("git", ["commit", "-q", "-m", "x"],
+               cd: ctx.project,
+               env: env(ctx, [{"GATEHOUSE_ACTOR", "agent"}, {"MIX_ENV", nil}]),
+               stderr_to_stdout: true
+             )
+
+    assert File.read!(ctx.log) =~ "|test 1|gatehouse.step readonly,test_integrity\n"
   end
 
   @tag scenario: "testing/FR-2064/S3"

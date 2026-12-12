@@ -5,6 +5,8 @@ defmodule Lagrange.Loop.WatchPinTest do
   # and restarts the watch before it runs on them.
   # protects: coding-loop/FR-1940 a checkout at another pin than the running
   # code restarts the watch, whoever moved it.
+  # protects: coding-loop/FR-2258 a checkout off its base branch goes back on
+  # it or holds, and a restart that changed no pin holds instead of exiting.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Git, Inbox}
@@ -222,5 +224,76 @@ defmodule Lagrange.Loop.WatchPinTest do
     assert [item] = pin_items(clone)
     assert item.reason =~ @a
     assert item.reason =~ @b
+  end
+
+  defp detach!(clone), do: git!(clone, ["checkout", "-q", "--detach", "HEAD"])
+  defp head(clone), do: Git.run(clone, ["symbolic-ref", "-q", "--short", "HEAD"])
+
+  @tag scenario: "coding-loop/FR-2258/S1"
+  test "a detached clean checkout goes back on its base and follows it", %{dir: dir} do
+    # landed files                 | restarts
+    for {row, files, restarts?} <- [
+          {"notes", %{"notes.txt" => "no lock change\n"}, false},
+          {"pin", %{"mix.lock" => lock(@b)}, true}
+        ] do
+      {seed, clone} = clone!(Path.join(dir, row))
+      detach!(clone)
+      new = land!(seed, files)
+      run = fn -> tick(clone, pin: @a, deps_get: deps_get(:ok)) end
+
+      if restarts? do
+        assert catch_exit(run.()) == {:shutdown, 75}, row
+        assert_received {:deps_get, ^new}
+      else
+        run.()
+        refute_received {:deps_get, _}
+      end
+
+      assert head(clone) == {:ok, "main"}, row
+      assert Git.commit(clone, "HEAD") == new, row
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2258/S2"
+  test "a detached dirty checkout holds the tick with one item and no restart", %{dir: dir} do
+    {seed, clone} = clone!(dir)
+    old = Git.commit(clone, "HEAD")
+    detach!(clone)
+    write!(clone, "mix.lock", lock(@a) <> "\n")
+    land!(seed, %{"mix.lock" => lock(@b)})
+
+    for _ <- 1..2 do
+      decision = tick(clone, pin: @a, deps_get: deps_get(:ok))
+      assert [{"HEAD", reason}] = decision.waiting
+      assert reason =~ clone
+      assert decision.start == []
+      assert Git.commit(clone, "HEAD") == old
+      assert [item] = pin_items(clone)
+      assert item.reason =~ clone
+    end
+
+    refute_received {:deps_get, _}
+    refute_received {:started, _, _, _}
+  end
+
+  @tag scenario: "coding-loop/FR-2258/S3"
+  test "a restart onto the pins of the last one holds instead of exiting", %{dir: dir} do
+    {seed, clone} = clone!(dir)
+    new = land!(seed, %{"mix.lock" => lock(@b)})
+    moved!(clone)
+
+    assert catch_exit(tick(clone, pin: @a, deps_get: deps_get(:ok))) == {:shutdown, 75}
+    assert_received {:deps_get, ^new}
+
+    decision = tick(clone, pin: @a, deps_get: deps_get(:ok))
+    assert [{"mix.lock", reason}] = decision.waiting
+    assert reason =~ "same pins"
+    assert_received {:deps_get, ^new}
+    refute_received {:started, _, _, _}
+    assert [item] = pin_items(clone)
+    assert item.reason =~ "same pins"
+
+    tick(clone, pin: @b, deps_get: deps_get(:ok))
+    assert pin_items(clone) == []
   end
 end

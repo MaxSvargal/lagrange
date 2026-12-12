@@ -42,6 +42,29 @@
       repo: "lagrange",
       trigger: [row: "ask", addressee: "orchestrator"],
       limits: [options: ["continue", "split", "rewrite"]]
+    ],
+    # coding-loop/FR-1653: answer a base conflict with the merge to make.
+    [
+      id: "answer-base-conflict",
+      action: :answer,
+      repo: "lagrange",
+      trigger: [row: "ask", addressee: "orchestrator"],
+      limits: [rule: "base_conflict"]
+    ],
+    # coding-loop/FR-2262: close a run_ended or orphaned item a later loop or a landing carries.
+    [
+      id: "close-run-ended",
+      action: :close,
+      repo: "lagrange",
+      trigger: [row: "item", kind: "run_ended"],
+      limits: [rule: "run_ended"]
+    ],
+    [
+      id: "close-orphaned",
+      action: :close,
+      repo: "lagrange",
+      trigger: [row: "item", kind: "orphaned"],
+      limits: [rule: "orphaned"]
     ]
     # coding-loop/FR-594: approve a process draft that passes the fixed rule;
     # any other draft goes to the orchestrator with the test that failed.

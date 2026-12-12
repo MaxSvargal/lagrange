@@ -194,7 +194,9 @@ defmodule Lagrange.Loop.Crashes do
   code identity the watch reads now, or a function that reads it. The limit
   counts every one of `loops`, so orphanings and platform crashes together
   stay under it (`coding-loop/FR-346`); the backoff doubles per platform
-  crash.
+  crash. Past the limit, a newest platform crash recorded under other code
+  than `identity`, or none named, starts once more; a crash on that code keeps the limit
+  (`coding-loop/FR-2260`).
   """
   @spec decide([struct()], map(), String.t() | (-> String.t()), DateTime.t()) ::
           :start | {:wait, String.t(), String.t()} | {:exhausted, pos_integer(), struct()}
@@ -203,6 +205,9 @@ defmodule Lagrange.Loop.Crashes do
     event = crashed[newest.id]
 
     cond do
+      length(loops) >= @limit and platform?(event) and event.data["identity"] != read(identity) ->
+        :start
+
       length(loops) >= @limit ->
         {:exhausted, length(loops), newest}
 
@@ -241,29 +246,26 @@ defmodule Lagrange.Loop.Crashes do
   def alert(root, config, exhausted, approved) do
     crashed = if exhausted == %{}, do: %{}, else: events(root)
 
-    keys =
+    wanted =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
-        key = "crashed:#{change}:#{loop.id}"
         run = String.slice(loop.id, 0, 8)
 
         first =
           (crashed[loop.id] && crashed[loop.id].data["error"]) |> to_string() |> first_line()
 
-        Inbox.alert(root, config, %{
+        %{
           kind: "crashed",
           addressee: "person",
           change: change,
-          key: key,
+          key: "crashed:#{change}:#{loop.id}",
           reason:
             "its last #{n} loops ended in a platform crash or orphaned; the watch no longer restarts it. " <>
               "The last error: #{first}. Run it by hand with mix lagrange.loop run #{change} --from #{run}",
           evidence: "mix lagrange.loop log #{run}"
-        })
-
-        key
+        }
       end
 
-    Inbox.close(root, "crashed:", keys)
+    root |> Inbox.sync("crashed:", wanted) |> Enum.each(&Inbox.announce(root, config, &1))
   end
 
   defp first_line(text), do: text |> String.split("\n", trim: true) |> List.first("")

@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+metric: ready_branch_minutes_to_main lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent
+approved_by: owner 2026-12-12 chat

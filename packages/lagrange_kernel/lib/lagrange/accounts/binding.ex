@@ -18,7 +18,9 @@ defmodule Lagrange.Accounts.Binding do
       `:tenant_offboarding` — `Lagrange.Scope`'s own, passed through unchanged
     * `:refused_by_product` / `:password_change_required` — the product's
       authority answered `admit/2` so (`accounts/FR-060`); asked only after
-      the membership check, and never for an operator
+      the membership check, and never for an operator. A membership whose
+      password is held answers `:password_change_required` before
+      `admit/2` is asked (`accounts/FR-070`)
 
   Membership decides only whether a scope may be built; nothing here filters
   data. Every read fails toward refusing, and is authorized as the user, so a
@@ -30,6 +32,7 @@ defmodule Lagrange.Accounts.Binding do
 
   alias Lagrange.Accounts
   alias Lagrange.Accounts.Authority
+  alias Lagrange.Accounts.Membership
   alias Lagrange.Accounts.Telemetry
   alias Lagrange.Accounts.User
   alias Lagrange.Scope
@@ -105,10 +108,9 @@ defmodule Lagrange.Accounts.Binding do
   """
   @spec verify(User.t() | nil, Ash.UUID.t() | nil) :: :ok | {:error, refusal()}
   def verify(%User{} = user, tenant_id) when is_binary(tenant_id) do
-    if member?(user, tenant_id) do
-      admitted(user, tenant_id)
-    else
-      refuse(user.id, tenant_id, :not_a_member)
+    case Accounts.membership_for(user.id, tenant_id, actor: user) do
+      {:ok, %Membership{} = membership} -> admitted(user, membership)
+      _none -> refuse(user.id, tenant_id, :not_a_member)
     end
   end
 
@@ -125,10 +127,9 @@ defmodule Lagrange.Accounts.Binding do
   def verify_organizations(%User{} = user, tenant_id) when is_binary(tenant_id) do
     memberships = memberships(user)
 
-    if Enum.any?(memberships, &(&1.tenant_id == tenant_id)) do
-      with :ok <- admitted(user, tenant_id), do: {:ok, name(memberships)}
-    else
-      refuse(user.id, tenant_id, :not_a_member)
+    case Enum.find(memberships, &(&1.tenant_id == tenant_id)) do
+      nil -> refuse(user.id, tenant_id, :not_a_member)
+      membership -> with :ok <- admitted(user, membership), do: {:ok, name(memberships)}
     end
   end
 
@@ -222,10 +223,13 @@ defmodule Lagrange.Accounts.Binding do
   end
 
   # The product's authority, for a member who is not an operator.
-  defp admitted(%User{operator_id: operator_id}, _tenant_id) when not is_nil(operator_id),
+  defp admitted(%User{operator_id: operator_id}, _membership) when not is_nil(operator_id),
     do: :ok
 
-  defp admitted(user, tenant_id) do
+  defp admitted(user, %Membership{password_held_at: %DateTime{}, tenant_id: tenant_id}),
+    do: refuse(user.id, tenant_id, :password_change_required)
+
+  defp admitted(user, %Membership{tenant_id: tenant_id}) do
     case Authority.admit(user, tenant_id) do
       :admit -> :ok
       :change_password -> refuse(user.id, tenant_id, :password_change_required)

@@ -21,7 +21,8 @@
 #   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
 #   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
 #   joins another run, runs attached only and takes no --commit. Another host sends its fallback run here with --fallback
-#   (coding-loop/FR-1919), refused with exit 75 while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT (80) busy or more.
+#   (coding-loop/FR-1919), refused with exit 75 while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT (80) busy or more;
+#   an admitted one runs under the CPU quota that leaves the host at LANE_GATE_FALLBACK_CPU_MAX_PCT (testing/FR-9162).
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
 #   take now, none while the idle cores are under the floor; `seats --class land` counts against a landing's floor.
 #   `admission GATE` (coding-loop/FR-1593), takes no seat: "admit GATE; FACTS" (exit 0) when a claim of GATE
@@ -169,6 +170,23 @@
 #   ceiling; an attached landing with --wait refused for the host waits as for seats, saying "place P, this landing
 #   check waits for the host", and exits 75 with "waited S s for the host" after LANE_GATE_LOAD_WAIT_S
 #   (coding-loop/FR-2229). With LAGRANGE_LANE_GATE_LOADAVG set, a file whose variable is unset is not read.
+#
+#   deployment/FR-2638: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) is readable, a claim is refused
+#   first with "memory pressure P over the bound B (full avg10); the host is busy" while its `full avg10` is over
+#   LANE_GATE_MEM_PRESSURE (10); a heavy claim with --wait waits it out in the heavy queue. A seat run carries
+#   OOMScoreAdjust=500 and takes ManagedOOMPreference=prefer from lagrange-runs.slice: a user manager refuses
+#   that property on a transient unit with "Invalid argument" (deployment/FR-9176).
+#   deployment/FR-9174: while /proc/pressure/memory (LAGRANGE_LANE_GATE_MEM_PRESSURE) and two `cpu` lines of /proc/stat
+#   are readable, they decide in place of the cost, the CPU pressure, the floor and the ceiling, and LANE_GATE_SEATS is
+#   only the ceiling of seats. A claim is refused with "memory pressure P at or over the bound B (full avg10); the host
+#   is busy" while `full avg10` is at or over LANE_GATE_MEM_FULL_AVG10 (5), then with "MemAvailable A MB less the reserve
+#   R MB, under the peak K MB of REPO GATE; the host is busy", K as above, no growth still due, then with "I idle
+#   cores of V vCPUs less D still due to admitted runs, under the weight W of REPO GATE; the host is busy": I the vCPUs
+#   times the idle and iowait share of the ticks between the readings, steal busy; D over the admitted runs of the
+#   account's repositories, each one's cost (its gate's weight when 0) less its unit's CPUUsageNSec over its seconds
+#   since admission, at least 0; W the gate's cost, else LANE_GATE_LIGHT_WEIGHT or LANE_GATE_HEAVY_WEIGHT, for a light
+#   landing at most its floor. The readings are the account's last one in LANE_GATE_LOGS/cpu.stat and the current one,
+#   or two one second apart.
 #
 #   On a host with the filler's settings (lagrange-filler, deployment/FR-1589), a claim refused for a host reason, a line
 #   ending "the host is busy", first writes the time to LANE_GATE_LOGS/filler.waited, stops the unit filler.unit names
@@ -726,6 +744,10 @@ max_queue="${LANE_GATE_MAX_QUEUE_S:-3600}"
 mirror_wait="${LANE_GATE_MIRROR_WAIT_S:-120}"
 pressure_bound="${LANE_GATE_CPU_PRESSURE:-20}"
 case "$pressure_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_CPU_PRESSURE=$pressure_bound is not a number" ;; esac
+mem_pressure_bound="${LANE_GATE_MEM_PRESSURE:-10}"
+case "$mem_pressure_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_PRESSURE=$mem_pressure_bound is not a number" ;; esac
+full_bound="${LANE_GATE_MEM_FULL_AVG10:-5}"
+case "$full_bound" in '' | *[!0-9.]* | *.*.*) die "LANE_GATE_MEM_FULL_AVG10=$full_bound is not a number" ;; esac
 peak_light="${LANE_GATE_PEAK_MB_LIGHT:-6144}"
 peak_heavy="${LANE_GATE_PEAK_MB_HEAVY:-8192}"
 mem_reserve="${LANE_GATE_MEM_RESERVE_MB:-4096}"
@@ -743,6 +765,8 @@ if command -v timeout > /dev/null 2>&1 && [ "$grace" -gt 0 ]; then bound_to=(tim
 # A light gate, a precommit, one of its steps alone (testing/FR-1476) or named test files (deployment/FR-1623), runs
 # outside `mix gatehouse.heavy`.
 light_gate() { case "$1" in precommit | precommit-step:* | files:* | mix:*) return 0 ;; *) return 1 ;; esac; }
+# A gate's share of the core budget (testing/FR-1478, deployment/FR-9173).
+weight_of() { if light_gate "$1"; then printf '%s' "${LANE_GATE_LIGHT_WEIGHT:-4}"; else printf '%s' "${LANE_GATE_HEAVY_WEIGHT:-13}"; fi; }
 # The wall time of a gate, 0 for none (deployment/FR-448): a prepush and a step run inside `mix gatehouse.heavy`.
 max_of() { if light_gate "$1"; then printf '%s' "$max_precommit"; else printf '%s' "$max_heavy"; fi; }
 mkdir -p "$LANE_GATE_LOGS"
@@ -1498,6 +1522,19 @@ cpu_pressure() {
   [ -n "$f" ] || return 0
   awk '$1 == "some" { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true
 }
+mem_pressure() {
+  local f
+  f="$(host_file "${LAGRANGE_LANE_GATE_MEM_PRESSURE:-}" /proc/pressure/memory)"
+  [ -n "$f" ] || return 0
+  awk '$1 == "full" { for (i = 2; i <= NF; i++) if ($i ~ /^avg10=/) { print substr($i, 7); exit } }' "$f" 2> /dev/null || true
+}
+# deployment/FR-2638: the refusal while memory pressure `full avg10` is over LANE_GATE_MEM_PRESSURE, empty otherwise.
+mem_pressed() {
+  local p
+  p="$(mem_pressure)"
+  [ -n "$p" ] && awk -v p="$p" -v b="$mem_pressure_bound" 'BEGIN { exit !(p + 0 > b + 0) }' || return 0
+  printf 'memory pressure %s over the bound %s (full avg10); the host is busy' "$p" "$mem_pressure_bound"
+}
 mem_available() {
   local f
   f="$(host_file "${LAGRANGE_LANE_GATE_MEMINFO:-}" /proc/meminfo)"
@@ -1532,10 +1569,114 @@ growth_due() {
   done
   printf '%s' "$total"
 }
-# Why the host cannot take a run of GATE now, empty when it can: the CPU pressure, or without it the load ceiling of a
-# heavy gate and the idle core floor MIN (from setting NAME) of a light one of CLASS CLS, then the free memory.
+ticks() { printf '%s\n%s\n' "$1" "$2" | awk 'NR == 1 { for (i = 2; i <= 9; i++) p[i] = $i } NR == 2 { for (i = 2; i <= 9; i++) t += $i - p[i]; printf "%d", t }'; }
+# deployment/FR-9174: the vCPUs times the idle and iowait share of all ticks between two `cpu` lines of /proc/stat,
+# steal busy; empty when a reading fails. The first reading is the account's last one in LANE_GATE_LOGS/cpu.stat when
+# under a minute old and half a second of ticks behind, else one taken a second before.
+idle_cores() {
+  local first="" second="" f="$LANE_GATE_LOGS/cpu.stat"
+  if [ -n "${LAGRANGE_LANE_GATE_STAT:-}" ]; then
+    first="$(cpu_line "${LAGRANGE_LANE_GATE_STAT%%:*}")"
+    second="$(cpu_line "${LAGRANGE_LANE_GATE_STAT#*:}")"
+  elif [ -z "${LAGRANGE_LANE_GATE_LOADAVG:-}" ]; then
+    [ -z "$(find "$f" -mmin -1 2> /dev/null)" ] || first="$(cpu_line "$f")"
+    second="$(cpu_line /proc/stat)"
+    if [ -z "$first" ] || [ "$(ticks "$first" "$second")" -lt $((vcpus * 50)) ]; then
+      first="$second"
+      sleep 1
+      second="$(cpu_line /proc/stat)"
+    fi
+    { printf '%s\n' "$second" > "$f.$$" && mv -f "$f.$$" "$f"; } 2> /dev/null || true
+  fi
+  [ -n "$first" ] && [ -n "$second" ] || return 0
+  printf '%s\n%s\n' "$first" "$second" | awk -v v="$vcpus" '
+    NR == 1 { for (i = 2; i <= 9; i++) p[i] = $i }
+    NR == 2 {
+      for (i = 2; i <= 9; i++) { d[i] = $i - p[i]; all += d[i] }
+      if (all > 0) printf "%.2f", v * (d[5] + d[6]) / all
+    }'
+}
+# The cores the admitted runs of the account's repositories may still take: each live one's cost, or its gate's weight
+# with none, less its unit's CPU seconds over its seconds since admission, at least 0.
+cpu_due() {
+  local d f g c p k u ns age now seen=" " total=0
+  now="$(date +%s)"
+  for d in "$cost_dir/admitted" "$LANE_GATE_LOGS"/lane-gate-*-cost/admitted; do
+    case "$seen" in *" $d "*) continue ;; esac
+    seen="$seen$d "
+    for f in "$d"/*; do
+      [ -f "$f" ] && [ "$f" != "${admitted:-}" ] || continue
+      k="" u=""
+      read -r g c p k u _ < "$f" || continue
+      kill -0 "$p" 2> /dev/null || continue
+      ns=""
+      [ -z "$u" ] || ns="$(systemctl --user show -p CPUUsageNSec --value "$u" 2> /dev/null || true)"
+      age=$((now - $(stat -c %Y "$f" 2> /dev/null || echo "$now")))
+      total="$(awk -v t="$total" -v c="$c" -v w="$(weight_of "$g")" -v n="$ns" -v a="$age" 'BEGIN {
+        if (c + 0 <= 0) c = w; u = (n ~ /^[0-9]+$/ && a > 0) ? n / 1e9 / a : 0; d = c - u; if (d < 0) d = 0
+        printf "%g", t + d }')"
+    done
+  done
+  printf '%s' "$total"
+}
+# The free memory a run of GATE needs: MemAvailable less the growth still due, at least its peak plus the reserve.
+memory_short() {
+  local avail due left peak
+  avail="$(mem_available)"
+  [ -n "$avail" ] || return 0
+  peak="$(expected_peak "$1")"
+  due="$(growth_due)"
+  left=$((avail - due))
+  [ "$left" -lt $((peak + mem_reserve)) ] || return 0
+  printf 'MemAvailable %s MB less %s MB still due to admitted runs leaves %s MB, under the peak %s MB of %s %s plus the reserve %s MB; the host is busy' \
+    "$avail" "$due" "$left" "$peak" "$repo" "$1" "$mem_reserve"
+}
+# deployment/FR-9174: with /proc/pressure/memory and two /proc/stat readings, a run of GATE is admitted while the
+# memory pressure full avg10 is under LANE_GATE_MEM_FULL_AVG10, MemAvailable less the reserve holds its peak, and the idle cores less
+# the cores still due cover its weight, its measured cost or else its budget weight, at most the floor MIN of a light
+# landing. Prints the refusal, empty to admit; fails when a reading is missing.
+measured_busy() {
+  local full idle owed need avail peak
+  full="$(mem_pressure)"
+  [ -n "$full" ] || return 1
+  idle="$(idle_cores)"
+  [ -n "$idle" ] || return 1
+  if awk -v f="$full" -v b="$full_bound" 'BEGIN { exit !(f + 0 >= b + 0) }'; then
+    printf 'memory pressure %s at or over the bound %s (full avg10); the host is busy' "$full" "$full_bound"
+    return 0
+  fi
+  avail="$(mem_available)"
+  peak="$(expected_peak "$1")"
+  if [ -n "$avail" ] && [ $((avail - mem_reserve)) -lt "$peak" ]; then
+    printf 'MemAvailable %s MB less the reserve %s MB, under the peak %s MB of %s %s; the host is busy' \
+      "$avail" "$mem_reserve" "$peak" "$repo" "$1"
+    return 0
+  fi
+  need="$(cost_of "$1")"
+  awk -v c="$need" 'BEGIN { exit !(c + 0 > 0) }' || need="$(weight_of "$1")"
+  if light_gate "$1" && [ "$cls" != lane ]; then need="$(awk -v n="$need" -v m="$min" 'BEGIN { printf "%g", n < m ? n : m }')"; fi
+  owed="$(cpu_due)"
+  if awk -v i="$idle" -v o="$owed" -v n="$need" 'BEGIN { exit !(i - o < n) }'; then
+    printf '%s idle cores of %s vCPUs less %s still due to admitted runs, under the weight %s of %s %s; the host is busy' \
+      "$idle" "$vcpus" "$owed" "$need" "$repo" "$1"
+  fi
+  return 0
+}
+# Why the host cannot take a run of GATE now, empty when it can: the measured admission, else the cost, the CPU pressure
+# or without it the load ceiling of a heavy gate and the idle core floor MIN (from setting NAME) of a light one of CLASS
+# CLS, then the free memory.
 host_busy() {
-  local p avail due left peak
+  local p
+  p="$(mem_pressed)"
+  if [ -n "$p" ]; then
+    printf '%s' "$p"
+    return 0
+  fi
+  measured_busy "$1" && return 0
+  if ! cost_fits "$1"; then
+    printf 'cost %s of %s does not fit, %s of %s cores in use; the host is busy' "$cost" "$1" "$used" "$cores"
+    return 0
+  fi
   p="$(cpu_pressure)"
   if [ -n "$p" ]; then
     if awk -v p="$p" -v b="$pressure_bound" 'BEGIN { exit !(p + 0 >= b + 0) }'; then
@@ -1553,14 +1694,7 @@ host_busy() {
       "$idle" "$cores" "$min" "$name" "$load" "$cores" "$vcpus" "$stolen"
     return 0
   fi
-  avail="$(mem_available)"
-  [ -n "$avail" ] || return 0
-  peak="$(expected_peak "$1")"
-  due="$(growth_due)"
-  left=$((avail - due))
-  [ "$left" -lt $((peak + mem_reserve)) ] || return 0
-  printf 'MemAvailable %s MB less %s MB still due to admitted runs leaves %s MB, under the peak %s MB of %s %s plus the reserve %s MB; the host is busy' \
-    "$avail" "$due" "$left" "$peak" "$repo" "$1" "$mem_reserve"
+  memory_short "$1"
 }
 
 # Why a claim of GATE cannot take a seat of REPO now, empty when it can: heavy gates leave one seat to light runs
@@ -1620,8 +1754,6 @@ refusal() {
   elif [ "$cls" = lane ] && [ "$free" -le "$land_seats" ]; then
     printf '%s free lane-gate seats of %s are kept for landings (LANE_GATE_LAND_SEATS=%s): %s' "$free" "$repo" \
       "$land_seats" "$(holders)"
-  elif [ -z "$queue_wait" ] && ! cost_fits "$g"; then
-    printf 'cost %s of %s does not fit, %s of %s cores in use; the host is busy' "$cost" "$g" "$used" "$cores"
   elif [ -z "$queue_wait" ] && line="$(host_busy "$g")" && [ -n "$line" ]; then
     printf '%s' "$line"
   elif light_gate "$g" && [ "$cls" = lane ]; then
@@ -1635,10 +1767,11 @@ refusal() {
 # `admission GATE` (coding-loop/FR-1593), read only: the decision of `refusal` for a claim of GATE now and the host facts
 # beside it, so a waiter outside this host (the train queue) starts on this admission, not on a rule of its own.
 host_facts() {
-  printf 'pressure some avg60=%s, free memory %s MB' \
+  printf 'pressure some avg60=%s, free memory %s MB, memory full avg10=%s' \
     "$(awk '/^some / { for (i = 2; i <= NF; i++) if ($i ~ /^avg60=/) { print substr($i, 7); exit } }' \
       "${LAGRANGE_LANE_GATE_PRESSURE:-/proc/pressure/cpu}" 2>/dev/null || true)" \
-    "$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024; exit }' "${LAGRANGE_LANE_GATE_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)"
+    "$(awk '/^MemAvailable:/ { printf "%d", $2 / 1024; exit }' "${LAGRANGE_LANE_GATE_MEMINFO:-/proc/meminfo}" 2>/dev/null || true)" \
+    "$(mem_pressure)"
 }
 if [ "$gate" = admission ]; then
   queue_wait="" seat=""
@@ -2030,7 +2163,7 @@ pause_filler() {
   case "$1" in *"; the host is busy") ;; *) return 1 ;; esac
   date +%s > "$LANE_GATE_LOGS/filler.waited" || true
   case "$1" in
-    MemAvailable*)
+    MemAvailable* | "memory pressure "*)
       if read -r unit _ < "$LANE_GATE_LOGS/filler.unit" 2> /dev/null && [ -n "$unit" ]; then
         rm -f "$LANE_GATE_LOGS/filler.unit"
         systemctl --user stop "$unit" 2> /dev/null || true
@@ -2182,16 +2315,24 @@ elif [ -n "$why" ]; then
 fi
 # Free and dead holders' seats first, so a claim never waits on a stale seat while another is free. A free seat whose
 # clone sits on the bundle's base goes first: its _build holds a tree of that base, so the run compiles only the diff
-# (deployment/FR-1681).
-for n in $(seq 1 "$seats"); do
-  reclaim "$n"
-  [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
-  take_ready_seat "$n" && break
-done
-for n in $(seq 1 "$seats"); do
-  [ -z "$seat" ] || break
-  take_ready_seat "$n" && break
-done
+# (deployment/FR-1681). Ahead of it goes a free seat on the base whose deps were fetched for the bundle's mix.lock, and
+# after it a seat on that lock alone: its deps and their builds are warm, so the run compiles no dependency
+# (deployment/FR-9171).
+pin="$(git -C "$LANE_GATE_CLONE" rev-parse -q --verify "$commit:mix.lock" 2>/dev/null || true)"
+on_base() { [ "$(git -C "$(seat_clone "$1")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ]; }
+on_pin() { [ -n "$pin" ] && [ "$(tr -d '[:space:]' 2>/dev/null < "$(seat_clone "$1")/deps/.lock-hash")" = "$pin" ]; }
+warm_seat() { on_base "$1" && { [ -z "$pin" ] || on_pin "$1"; }; }
+any_seat() { :; }
+claim_where() {
+  for n in $(seq 1 "$seats"); do
+    [ -z "$seat" ] || return 0
+    "$1" "$n" || continue
+    take_ready_seat "$n" && return 0
+  done
+  return 0
+}
+for n in $(seq 1 "$seats"); do reclaim "$n"; done
+for pass in warm_seat on_pin on_base any_seat; do claim_where "$pass"; done
 if [ -z "$seat" ]; then
   for n in $(seq 1 "$seats"); do
     stale "$n" || continue
@@ -2229,20 +2370,30 @@ if [ -z "$queue_wait" ]; then
 fi
 release_claim
 
-# A run with --wait whose cost does not fit waits in the heavy queue until it does, at most LANE_GATE_LOAD_WAIT_S
-# (testing/FR-1571).
+# A run with --wait whose cost does not fit, or that meets memory pressure (deployment/FR-2638), waits in the heavy
+# queue until neither holds, at most LANE_GATE_LOAD_WAIT_S (testing/FR-1571).
+heavy_wait() {
+  local m
+  m="$(mem_pressed)"
+  if [ -n "$m" ]; then
+    printf '%s' "${m%; the host is busy}"
+  elif ! cost_fits "$gate"; then
+    printf 'cost %s, %s of %s cores in use' "$cost" "$used" "$cores"
+  fi
+}
 if [ -n "$queue_wait" ]; then
-  if ! cost_fits "$gate"; then
+  held_by="$(heavy_wait)"
+  if [ -n "$held_by" ]; then
     mkdir -p "$cost_dir/waiting"
     waiting="$cost_dir/waiting/$$"
     place=$(($(find "$cost_dir/waiting" -type f | wc -l) + 1))
     : > "$waiting"
-    printf 'lagrange-lane-gate: place %s, cost %s, %s of %s cores in use; the run waits in the heavy queue\n' \
-      "$place" "$cost" "$used" "$cores" >&2
+    printf 'lagrange-lane-gate: place %s, %s; the run waits in the heavy queue\n' "$place" "$held_by" >&2
     cost_from="$(date +%s)"
-    until cost_fits "$gate"; do
+    while held_by="$(heavy_wait)" && [ -n "$held_by" ]; do
       if [ "$(($(date +%s) - cost_from))" -ge "$load_wait_s" ]; then
-        printf 'lagrange-lane-gate: waited %s s in the heavy queue on the cost; the host is busy\n' "$load_wait_s" >&2
+        printf 'lagrange-lane-gate: waited %s s in the heavy queue on the %s; the host is busy\n' "$load_wait_s" \
+          "$(case "$held_by" in "memory pressure "*) echo "memory pressure" ;; *) echo cost ;; esac)" >&2
         exit "$busy"
       fi
       sleep "$poll"
@@ -2251,6 +2402,7 @@ if [ -n "$queue_wait" ]; then
     rm -f "$waiting"
     waiting=""
   fi
+  cost_fits "$gate" || true
   admit
 fi
 
@@ -2433,6 +2585,16 @@ elif [ "$wall" -gt 0 ]; then
   deadline=$(($(date +%s) + wall))
   limit=(--property=RuntimeMaxSec=$((wall + grace)))
 fi
+# A fallback run of another host gets what is left of this host's CPU under LANE_GATE_FALLBACK_CPU_MAX_PCT as read
+# now, at least one core (testing/FR-9162).
+if [ -n "$fallback_claim" ] && [ -n "${LANE_GATE_FALLBACK_CPU_MAX_PCT:-}" ]; then
+  busy_now="$(cpu_busy)"
+  quota="$(awk -v m="$LANE_GATE_FALLBACK_CPU_MAX_PCT" -v b="${busy_now:-0}" -v n="$(nproc 2> /dev/null || echo 1)" \
+    'BEGIN { q = int((m - b) * n); if (q < 100) q = 100; print q }')"
+  limit+=(--property=CPUQuota="$quota%")
+  printf 'lane-gate: a fallback run at CPU %s%% busy gets a quota of %s%%, under the host bound of %s%%\n' \
+    "${busy_now:-unread}" "$quota" "$LANE_GATE_FALLBACK_CPU_MAX_PCT" >&2
+fi
 # The bound a claim judges this holder by: the wall time, plus the longest heavy queue wait for a run that may wait
 # there (deployment/FR-1605).
 if [ -n "$queue_wait" ] && [ "$wall" -gt 0 ]; then
@@ -2440,7 +2602,10 @@ if [ -n "$queue_wait" ] && [ "$wall" -gt 0 ]; then
 else
   printf '%s\n' "$wall" > "$lock/bound"
 fi
-row_env=()
+# A run's VMs share the host's cores by its weight, as a prepush's do (testing/FR-1478, deployment/FR-9173); a row's
+# own setting comes after and wins.
+weight="$(weight_of "$gate")"
+row_env=(--setenv=GATEHOUSE_BUDGET_CORES="$cores" --setenv=GATEHOUSE_RUN_WEIGHT="$weight")
 for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
 # No process of the run signals every process of the account (deployment/FR-1690).
 shield=()
@@ -2456,6 +2621,7 @@ refetch="LANE_GATE_FETCH_S='${LANE_GATE_FETCH_S:-}' LANE_GATE_GARBAGE_HOURS='${L
 mkdir -p "$lock/progress"
 started_at="$(date +%s)"
 systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --unit="$unit" --slice=lagrange-runs.slice \
+  --property=OOMScoreAdjust=500 \
   ${limit[@]+"${limit[@]}"} \
   ${row_env[@]+"${row_env[@]}"} \
   --working-directory="$clone" \

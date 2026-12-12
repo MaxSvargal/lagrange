@@ -331,10 +331,9 @@ defmodule LagrangeWeb.AuthController do
 
     # ⚠️ Emitted before `clear_session/2`, which takes the user off the connection.
     Telemetry.session_ended(user && user.id)
-    ended_binding(user, get_session(conn, "tenant_id"))
 
     conn
-    |> LagrangeWeb.TenantSession.unbind()
+    |> LagrangeWeb.TenantSession.unbind(:sign_out)
     # ⚠️ `:lagrange_kernel`, whose `ash_domains` hold `Lagrange.Accounts`: under any
     # other app `clear_session/2` finds no token resource and revokes nothing,
     # leaving the discarded JWT valid in `Lagrange.Accounts.Token`.
@@ -342,10 +341,6 @@ defmodule LagrangeWeb.AuthController do
     |> put_flash(:info, gettext("You are now signed out"))
     |> redirect(to: return_to)
   end
-
-  defp ended_binding(nil, _tenant_id), do: :ok
-  defp ended_binding(_user, nil), do: :ok
-  defp ended_binding(user, tenant_id), do: Telemetry.binding_ended(user.id, tenant_id, :sign_out)
 
   defp unconfirmed?(%AshAuthentication.Errors.UnconfirmedUser{}), do: true
 

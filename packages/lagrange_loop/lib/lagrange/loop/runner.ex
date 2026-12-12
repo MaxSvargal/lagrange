@@ -1145,10 +1145,9 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp finished?(worktree, change) do
-    tasks = Tasks.all(worktree, change)
-    tasks != [] and Enum.all?(tasks, &(&1.box == :ticked))
-  end
+  # `coding-loop/FR-2635`: a deferred task does not hold the finish.
+  defp finished?(worktree, change),
+    do: Gatehouse.OpenSpec.DependencyMet.finished?(Tasks.all(worktree, change))
 
   # `coding-loop/FR-640`: graded by the finish gate before its archive.
   defp arrived(st, change, done) do

@@ -1,78 +1,272 @@
 defmodule Ops.Ship do
   @moduledoc """
-  The orchestrator's landing through the push (`coding-loop/FR-256`):
-  `Ops.Land`, then on its green result a fetch, the check that
-  `origin/main` is an ancestor of the land tree's head, the atomic leased
-  push of `HEAD` to `main` and `green` with ssh keepalives, `ls-remote` proof that origin's `main`
-  is that head and, with a log path, one decisions row. The first failing
-  step stops it with its fix, and nothing is pushed before every check
-  passed.
+  The ship queue (`coding-loop/FR-256`): each branch, in the order given,
+  lands on `main` the moment it alone merges onto the current `origin/main`
+  with the repository's merge drivers and compiles: no heavy check runs
+  before a landing. In a throwaway detached tree on the fetched
+  `origin/main` it merges the branch, rewrites the generated files
+  (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
+  and runs `mix compile`; a green head is pushed to `main` alone, leased on the main it
+  was built on, confirmed by `ls-remote` and, with a log path, logged. A
+  lease that fails because `main` moved builds the branch once more on the
+  new main. A branch still conflicted after the drivers is left for one
+  agent, a red one stays where it is, and the next branch goes on. Once a
+  branch landed, the whole prepush of the last head is queued on the
+  heavy-run queue and not waited on: a red there is fixed forward or ejects
+  its culprit (`coding-loop/FR-1586`). It
+  starts no real agent turn (`coding-loop/FR-1972`) and never changes the
+  caller's checkout.
   """
+
+  alias Gatehouse.MergeDrivers
+  alias Gatehouse.OpenSpec.LaneNew
+  alias Ops.Land
+  alias Ops.Land.Queue
+
+  @type report :: %{
+          landed: [{String.t(), String.t()}],
+          conflicted: [{String.t(), [String.t()]}],
+          red: [{String.t(), String.t()}],
+          full: String.t() | nil
+        }
 
   @doc """
-  Ships `branches` from checkout `root`. Options: those of `Ops.Land.run/3`,
-  `:log` (a decisions TSV to append the row to) and `:land` (the landing
-  function, default `&Ops.Land.run/3`).
+  Ships `branches` from checkout `root`. Options: `:log` (a decisions TSV,
+  one row per landed branch), `:mix` (the executable, default `mix`), `:env`
+  (extra environment for every step), `:dir` (the throwaway tree, default
+  `<repo>-wt/ship`) and `:enqueue` (the heavy-run queue, default
+  `Ops.Land.Queue.enqueue/5`).
   """
-  @spec run(Path.t(), [String.t()], keyword()) :: {:ok, String.t()} | {:error, String.t()}
+  @spec run(Path.t(), [String.t()], keyword()) :: {:ok, report()} | {:error, String.t()}
   def run(root, branches, opts \\ []) do
-    land = opts[:land] || (&Ops.Land.run/3)
-    dir = Ops.Land.dir(root, branches, opts)
-    env = Ops.Land.env(opts)
+    mix = opts[:mix] || "mix"
 
-    with {:ok, _push} <- land.(root, branches, opts),
-         :ok <- git(dir, ["fetch", "origin"], env, "fetch origin"),
-         {:ok, main} <- rev(dir, "origin/main", env),
-         :ok <- ancestor(dir, env),
-         {:ok, head} <- rev(dir, "HEAD", env),
-         :ok <- git(dir, Ops.Land.push(dir, env), [Ops.Land.keepalive() | env], "push"),
-         :ok <- confirm(dir, head, env),
-         :ok <- log(opts[:log], root, branches, head, main) do
-      Ops.Land.prune(root, branches)
-      {:ok, head}
+    ctx = %{
+      root: root,
+      env: Land.env(opts),
+      mix: mix,
+      log: opts[:log],
+      dir: Path.expand(opts[:dir] || LaneNew.default_dir(root, "ship")),
+      enqueue: opts[:enqueue] || (&Queue.enqueue(&1, &2, &3, mix, &4))
+    }
+
+    with :ok <- fetch(ctx),
+         :ok <- known(root, branches) do
+      empty = %{landed: [], conflicted: [], red: [], full: nil}
+      report = Enum.reduce(branches, empty, &ship(ctx, &1, &2))
+      remove(ctx)
+      {:ok, %{report | full: full(ctx, report.landed)}}
     end
   end
 
-  defp ancestor(dir, env) do
-    case Ops.Land.ancestor(dir, env) do
-      :moved ->
-        {:error,
-         "origin/main moved after the gates; nothing pushed.\n" <>
-           "fix: run this command again: the land tree merges origin/main and reruns the gates"}
+  @doc "The report as the lines a person reads."
+  @spec format(report()) :: String.t()
+  def format(report) do
+    landed = for {branch, sha} <- report.landed, do: "landed: #{branch} at #{sha}"
+    red = for {branch, why} <- report.red, do: "red: #{branch}\n" <> indent(why)
 
-      other ->
-        other
+    conflicted =
+      case report.conflicted do
+        [] ->
+          []
+
+        list ->
+          names = Enum.map_join(list, " ", &elem(&1, 0))
+
+          [
+            "conflicted, for one agent: merge origin/main into each branch, resolve, commit, " <>
+              "then `mix lagrange.ship #{names}`"
+          ] ++
+            for({branch, paths} <- list, do: "  #{branch}: #{Enum.join(paths, ", ")}")
+      end
+
+    full =
+      case report.full do
+        nil -> []
+        "error: " <> _ = error -> ["full suite not queued, " <> error]
+        id -> ["full suite queued as heavy run #{id}, not waited on; a red is fixed forward"]
+      end
+
+    Enum.join(landed ++ red ++ conflicted ++ full, "\n")
+  end
+
+  defp ship(ctx, branch, report, tries \\ 2) do
+    case build(ctx, branch) do
+      {:green, head, main} ->
+        case push(ctx, head, main) do
+          :ok ->
+            landed(ctx, branch, head, main)
+            %{report | landed: report.landed ++ [{branch, head}]}
+
+          :moved when tries > 1 ->
+            ship(ctx, branch, report, tries - 1)
+
+          :moved ->
+            red(
+              report,
+              branch,
+              "origin/main moved twice while it shipped; run this command again"
+            )
+
+          {:error, message} ->
+            red(report, branch, message)
+        end
+
+      {:conflict, paths} ->
+        %{report | conflicted: report.conflicted ++ [{branch, paths}]}
+
+      {:red, message} ->
+        red(report, branch, message)
+
+      {:error, message} ->
+        red(report, branch, message)
     end
   end
 
-  defp confirm(dir, head, env) do
-    case cmd(dir, ["ls-remote", "origin", "refs/heads/main"], env) do
+  defp red(report, branch, message), do: %{report | red: report.red ++ [{branch, message}]}
+
+  defp build(ctx, branch) do
+    with :ok <- fetch(ctx),
+         main = rev(ctx.root, "origin/main"),
+         :ok <- tree(ctx, main),
+         :ok <- merge(ctx, branch),
+         :ok <- regenerate(ctx, main),
+         :ok <- deps(ctx, main),
+         :ok <- compile(ctx, branch) do
+      {:green, rev(ctx.dir, "HEAD"), main}
+    end
+  end
+
+  defp tree(ctx, main) do
+    remove(ctx)
+    File.mkdir_p!(Path.dirname(ctx.dir))
+
+    case cmd(ctx.root, ["worktree", "add", "-q", "--detach", ctx.dir, main], ctx.env) do
+      {_, 0} ->
+        LaneNew.clone_in(ctx.root, ctx.dir)
+        LaneNew.node_modules(ctx.root, ctx.dir, ctx.env)
+
+      {out, _} ->
+        {:red, "git worktree add failed in #{ctx.root}:\n" <> String.trim(out)}
+    end
+  end
+
+  defp remove(ctx) do
+    if File.exists?(ctx.dir) do
+      cmd(ctx.root, ["worktree", "remove", "--force", ctx.dir], ctx.env)
+      File.rm_rf!(ctx.dir)
+    end
+
+    cmd(ctx.root, ["worktree", "prune"], ctx.env)
+  end
+
+  defp merge(ctx, branch) do
+    case cmd(ctx.dir, ["merge", "--no-edit", branch], ctx.env) do
+      {_, 0} ->
+        :ok
+
+      {out, _} ->
+        {paths, _} = cmd(ctx.dir, ["diff", "--name-only", "--diff-filter=U"], ctx.env)
+        cmd(ctx.dir, ["merge", "--abort"], ctx.env)
+
+        case String.split(paths, "\n", trim: true) do
+          [] -> {:red, "merging #{branch} failed:\n" <> String.trim(out)}
+          paths -> {:conflict, paths}
+        end
+    end
+  end
+
+  defp regenerate(ctx, main) do
+    case MergeDrivers.regenerate(ctx.dir, main, ctx.env) do
+      :ok -> :ok
+      {:error, message} -> {:red, message}
+    end
+  end
+
+  defp deps(ctx, main) do
+    case Land.deps(ctx.mix, ctx.dir, main, ctx.env) do
+      :ok -> :ok
+      {:error, message} -> {:red, message}
+    end
+  end
+
+  defp compile(ctx, branch) do
+    args = ["compile"]
+
+    case Land.run_mix(ctx.mix, ctx.dir, args, ctx.env) do
+      0 ->
+        :ok
+
+      status ->
+        {:red,
+         "`mix #{Enum.join(args, " ")}` exited #{status} for #{branch}; its output is above"}
+    end
+  end
+
+  defp push(ctx, head, main) do
+    args = [
+      "push",
+      "--force-with-lease=refs/heads/main:#{main}",
+      "origin",
+      "#{head}:refs/heads/main"
+    ]
+
+    case cmd(ctx.root, args, [Land.keepalive() | ctx.env]) do
+      {_, 0} ->
+        confirm(ctx, head)
+
+      {out, _} ->
+        with :ok <- fetch(ctx) do
+          if rev(ctx.root, "origin/main") == main,
+            do:
+              {:error, "the push of #{head} failed and main did not move:\n" <> String.trim(out)},
+            else: :moved
+        end
+    end
+  end
+
+  defp confirm(ctx, head) do
+    case cmd(ctx.root, ["ls-remote", "origin", "refs/heads/main"], ctx.env) do
       {out, 0} ->
         case String.split(out) do
-          [^head | _] ->
-            :ok
-
-          _ ->
-            {:error,
-             "pushed, but origin's main is not #{head}:\n#{String.trim(out)}\n" <>
-               "fix: `git -C #{dir} fetch origin` and compare origin/main with HEAD"}
+          [^head | _] -> :ok
+          _ -> {:error, "pushed, but origin's main is not #{head}:\n" <> String.trim(out)}
         end
 
       {out, _} ->
-        {:error, "pushed, but ls-remote failed in #{dir}:\n" <> String.trim(out)}
+        {:error, "pushed, but ls-remote failed in #{ctx.root}:\n" <> String.trim(out)}
     end
   end
 
-  defp log(nil, _root, _branches, _head, _main), do: :ok
+  defp landed(ctx, branch, head, main) do
+    with {:error, message} <- log(ctx.log, ctx.root, branch, head, main),
+         do: Mix.shell().error(message)
 
-  defp log(path, root, branches, head, main) do
+    Land.prune(ctx.root, [branch])
+  end
+
+  defp full(_ctx, []), do: nil
+
+  defp full(ctx, landed) do
+    {_branch, head} = List.last(landed)
+    flags = ["--branch", "main", "--sha", head, "--repo", ctx.root]
+
+    case ctx.enqueue.(ctx.root, ["mix", "prepush"], ctx.env, flags) do
+      {:ok, id} -> id
+      {:error, message} -> "error: " <> message
+    end
+  end
+
+  defp log(nil, _root, _branch, _head, _main), do: :ok
+
+  defp log(path, root, branch, head, main) do
     row = [
       Date.to_iso8601(Date.utc_today()),
       "lagrange.ship",
       repo(root),
       "push main " <> head,
-      "land " <> Enum.join(branches, " "),
-      "prepush green; ls-remote origin main = " <> head,
+      "land " <> branch,
+      "compiled; ls-remote origin main = " <> head,
       "git diff --binary #{head} #{main} | git apply --3way --index && " <>
         ~s(git commit -m "Undo push #{head}")
     ]
@@ -88,24 +282,28 @@ defmodule Ops.Ship do
     common |> String.trim() |> Path.dirname() |> Path.basename()
   end
 
-  defp rev(dir, ref, env) do
-    case cmd(dir, ["rev-parse", "--verify", ref], env) do
-      {out, 0} -> {:ok, String.trim(out)}
-      {out, _} -> {:error, "no #{ref} in #{dir}:\n" <> String.trim(out)}
+  defp known(root, branches) do
+    case Enum.reject(branches, &rev(root, &1)) do
+      [] -> :ok
+      missing -> {:error, "no such branch: #{Enum.join(missing, ", ")}; nothing shipped"}
     end
   end
 
-  defp git(dir, args, env, step) do
-    case cmd(dir, args, env) do
-      {_, 0} ->
-        :ok
-
-      {out, _} ->
-        {:error,
-         "#{step} failed in #{dir}; nothing pushed past this step:\n#{String.trim(out)}\n" <>
-           "fix: resolve what it reports, then run this command again"}
+  defp fetch(ctx) do
+    case cmd(ctx.root, ["fetch", "--prune", "origin"], ctx.env) do
+      {_, 0} -> :ok
+      {out, _} -> {:error, "fetch origin failed in #{ctx.root}:\n" <> String.trim(out)}
     end
   end
+
+  defp rev(dir, ref) do
+    case cmd(dir, ["rev-parse", "--verify", "-q", ref <> "^{commit}"], []) do
+      {out, 0} -> String.trim(out)
+      _ -> nil
+    end
+  end
+
+  defp indent(text), do: text |> String.split("\n") |> Enum.map_join("\n", &("  " <> &1))
 
   defp cmd(dir, args, env),
     do: System.cmd("git", ["-C", dir | args], env: env, stderr_to_stdout: true)

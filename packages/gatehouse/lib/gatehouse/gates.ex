@@ -1996,38 +1996,56 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec gate_env(module() | nil, atom()) :: atom() | nil
   def gate_env(project, current) do
-    declared =
-      if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
-        do: project.cli()[:preferred_envs][:precommit]
-
+    declared = declared_env(project)
     if declared not in [nil, current], do: declared
   end
 
+  defp declared_env(project) do
+    if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
+      do: project.cli()[:preferred_envs][:precommit]
+  end
+
   # `result_line: true` keeps stdout to the rerun's last line, its result; the
-  # rest, the gate environment's compile output included, goes to stderr.
+  # rest, the gate environment's compile output included, goes to stderr. Each rerun
+  # records its environment in `<git common dir>/gatehouse/gate_env`, from which the commit
+  # hook starts its guards with `GATEHOUSE_GATE_ENV_GUESS` set; a guess `cli/0` does not
+  # declare reruns in the environment the task takes by name (`testing/FR-2171`).
   @doc false
   @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
   def in_gate_env(task, args, run, opts \\ []) do
-    case gate_env(Mix.Project.get(), Mix.env()) do
-      nil ->
-        run.()
+    guessed = Config.env("GATEHOUSE_GATE_ENV_GUESS") not in [nil, ""]
+    System.delete_env("GATEHOUSE_GATE_ENV_GUESS")
+    declared = declared_env(Mix.Project.get())
 
-      env ->
-        env = [{"MIX_ENV", to_string(env)}]
+    if declared == Mix.env() or (declared == nil and not guessed) do
+      run.()
+    else
+      record_gate_env(declared)
+      env = [{"MIX_ENV", declared && to_string(declared)}]
 
-        status =
-          if opts[:result_line],
-            do: rerun_result_line(task, args, env),
-            else: rerun_in(["mix", task | args], env)
+      status =
+        if opts[:result_line],
+          do: rerun_result_line(task, args, env),
+          else: rerun_in(["mix", task | args], env)
 
-        if status != 0, do: exit({:shutdown, status})
+      if status != 0, do: exit({:shutdown, status})
+    end
+  end
+
+  defp record_gate_env(env) do
+    with path when is_binary(path) <- Gatehouse.Verdicts.path(Config.root()),
+         file = Path.join(Path.dirname(path), "gate_env"),
+         false <- File.read(file) == {:ok, "#{env}\n"} do
+      if env,
+        do: File.mkdir_p(Path.dirname(file)) == :ok and File.write(file, "#{env}\n"),
+        else: File.rm(file)
     end
   end
 
   # ⚠️ `command` runs as its argv, never through a shell, so an argument with a space stays
   # one (`testing/FR-1349`).
   @doc false
-  @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
+  @spec rerun_in([String.t()], [{String.t(), String.t() | nil}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do
     path = System.find_executable(executable) || executable
     {_out, status} = System.cmd(path, args, env: env, into: IO.binstream(:stdio, :line))

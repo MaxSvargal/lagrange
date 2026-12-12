@@ -26,7 +26,10 @@ defmodule Lagrange.Loop.Prompt do
   never blockers: a gate queued behind another run (end the turn: the \
   runner gates your task's commit after it), a \
   test result you have not seen (the runner's check is the proof), and an edit to a test file \
-  that this change's tasks or contract declare (`test_integrity` accepts it). Before you end a task's turn, run `mix format` and \
+  that this change's tasks or contract declare (`test_integrity` accepts it). An external service or \
+  live source this checkout cannot reach is not a missing machine: build on fixtures made from its \
+  published schemas or documents, mark the live part of the task `{later: live check SOURCE}` and \
+  finish the rest. Before you end a task's turn, run `mix format` and \
   the focused `mix test` of the test files your task edits or names (run it as `mix lagrange.focus FILE ...`) in the foreground and fix what fails: the runner's \
   check after the turn is the task's proof and runs the affected selection. The runner ticks your \
   task in `tasks.md` when it closes it, and its `task_ledger` step refuses the tick of a task \

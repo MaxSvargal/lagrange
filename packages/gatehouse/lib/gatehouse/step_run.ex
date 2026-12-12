@@ -22,13 +22,24 @@ defmodule Gatehouse.StepRun do
   Runs the step `argv` names (`<name> [--format text|json] [--all] [--files F1,F2]`) and
   returns the exit status. A step that reads a check's findings reads the whole tree, so
   `--all` only says so. `--files` runs a suites step over exactly those test files and is
-  refused for any other step (`testing/FR-1422`).
+  refused for any other step (`testing/FR-1422`). `NAME,NAME...` runs each named step in
+  this VM, reports each, and returns 1 when any blocks (`testing/FR-2170`); it takes no
+  step arguments and no `--files`.
   """
   @spec main([String.t()], Path.t()) :: 0 | 1
   def main(argv, root \\ Config.root()) do
     {name, format, args, files} = parse(argv)
+    names = String.split(name, ",", trim: true)
+    if names != [name] and (args != [] or files), do: usage()
     config = Config.read(root)
     steps = all_steps(config)
+
+    names
+    |> Enum.map(&run_named(&1, steps, root, format, args, files))
+    |> Enum.max()
+  end
+
+  defp run_named(name, steps, root, format, args, files) do
     step = fetch!(steps, name, root)
     step = if args == [], do: step, else: %{step | args: args}
     step = with_files(step, files)
@@ -71,7 +82,7 @@ defmodule Gatehouse.StepRun do
   defp usage,
     do:
       Mix.raise(
-        "usage: mix gatehouse.step NAME [ARGS...] [--format text|json] [--all] [--files F1,F2]"
+        "usage: mix gatehouse.step NAME [ARGS...] [--format text|json] [--all] [--files F1,F2] | NAME,NAME... [--format text|json]"
       )
 
   defp with_files(step, nil), do: step

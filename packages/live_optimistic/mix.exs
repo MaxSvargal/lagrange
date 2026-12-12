@@ -14,7 +14,7 @@ defmodule LiveOptimistic.MixProject do
       lockfile: lockfile(),
       deps_path: deps_path(),
       description:
-        "Draws a LiveView press at once and settles it on the server's reply, with no client store.",
+        "Draws a LiveView press at once, paints visited locations from a client cache and opens them offline; the server owns state.",
       package: [
         licenses: ["MIT"],
         links: %{},

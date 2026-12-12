@@ -282,6 +282,7 @@ fun Gatehouse.SourceRules.Telemetry.rules/1
 fun Gatehouse.SourceRules.TestHygiene.lower/1
 fun Gatehouse.SourceRules.TestHygiene.lower/2
 fun Gatehouse.SourceRules.TestHygiene.rules/1
+fun Gatehouse.SourceRules.UiReachability.check/1
 fun Gatehouse.SourceRules.ast/1
 fun Gatehouse.SourceRules.code/1
 fun Gatehouse.SourceRules.code_of/1
@@ -579,6 +580,7 @@ module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
+module Gatehouse.SourceRules.UiReachability
 module Gatehouse.StaleDependents
 module Gatehouse.Step
 module Gatehouse.Steps

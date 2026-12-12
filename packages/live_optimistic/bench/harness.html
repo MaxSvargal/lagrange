@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="csrf-token" content="csrf-meta-secret">
+<title>live_optimistic bench</title>
+<link rel="stylesheet" href="/bench/harness.css">
+<script type="module" src="/bench/harness.js"></script>
+</head>
+<body>
+<p data-optimistic-offline-badge hidden>Offline: a saved copy</p>
+<p data-optimistic-unsaved hidden>Not saved for offline</p>
+<p data-optimistic-refusal hidden>Refused</p>
+<p data-optimistic-notice hidden>No connection</p>
+<form><input type="hidden" name="_csrf_token" value="csrf-form-secret"><a href="#" data-optimistic-forget>Sign out</a></form>
+<div data-optimistic-shell data-optimistic-scope="u1:t1" data-optimistic-build="v1">
+<div id="phx-main" data-phx-main data-phx-session="session-secret"></div>
+</div>
+</body>
+</html>

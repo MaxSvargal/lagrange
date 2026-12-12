@@ -13,6 +13,9 @@ RuntimeDirectoryPreserve=yes
 Environment="LAGRANGE_HEALTH_STEP_SECONDS={{ lagrange_health_step_seconds }}"
 Environment="LAGRANGE_HEALTH_PROBE_BOUND={{ lagrange_health_probe_bound_s }}"
 Environment="LAGRANGE_HEALTH_DISK_BOUND={{ lagrange_health_disk_bound_s }}"
+Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
+Environment="LAGRANGE_HEALTH_CHECKHOST_REFUSALS={{ lagrange_health_checkhost_refusals }}"
+Environment="LAGRANGE_LOOP_BRANCHES={% for r in lagrange_loop_repos %}{{ (r.path | default(r.name)) | basename }}={{ r.branch }}{{ ' ' if not loop.last else '' }}{% endfor %}"
 {% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
    + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]
       if lagrange_egress_proxy | default({}) | length > 0 else []) %}

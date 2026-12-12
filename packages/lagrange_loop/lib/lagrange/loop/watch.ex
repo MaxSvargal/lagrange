@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.Watch do
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`), and starts the dependency
   refresh for each new audit finding on the base (`Lagrange.Loop.DepsRefresh`,
-  `coding-loop/FR-577`). A landing of the loop's
+  `coding-loop/FR-577`), and raises the pins the estate marks for raising
+  (`Lagrange.Loop.PinWatch`, `coding-loop/FR-625`). A landing of the loop's
   own code moves the loop's checkout and unit onto it between turns
   (`Lagrange.Loop.CodeFollow`, `coding-loop/FR-966`). A base diverged from its
   upstream only by the runner's commits is healed in the tick
@@ -139,6 +140,7 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.start(root, config, commit)
+      _ = Lagrange.Loop.Handbacks.tick(root, config)
       _ = Lagrange.Loop.EffectCheck.tick(root, config, effect_opts(opts))
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)
@@ -205,6 +207,7 @@ defmodule Lagrange.Loop.Watch do
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
+    Spend.lapse(root, opts[:now] || DateTime.utc_now())
     warm(root, commit, opts)
 
     {_, withdraw_ms} =
@@ -222,9 +225,11 @@ defmodule Lagrange.Loop.Watch do
     Spend.same_ask(root, config)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
-    root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
+    stopped = stopped(root)
+    kept = Map.keys(stopped) -- for(l <- live, c <- l.changes, do: c)
+    root |> Claims.tend(lapse ++ [unlock: kept]) |> Enum.each(&claim_lapsed(root, &1))
     claims = Claims.live(root, lapse)
-    claimed = claimed(root, live, claims)
+    claimed = claimed(root, live, claims, stopped)
 
     claimed =
       Map.merge(
@@ -504,6 +509,7 @@ defmodule Lagrange.Loop.Watch do
         Keyword.merge([worktrees: opts[:worktrees]], opts[:pin_bump] || [])
       )
     )
+    |> Map.put(:pin_raise, Lagrange.Loop.PinWatch.tick(root, base, config, pin_watch(root, opts)))
     |> Map.put(
       :deps_refresh,
       Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
@@ -1056,9 +1062,12 @@ defmodule Lagrange.Loop.Watch do
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
-  # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`).
+  # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`),
+  # that is not deferred (`coding-loop/FR-2635`).
   defp startable?(r, ctx),
-    do: r.status == "approved" or MapSet.member?(ctx[:in_progress] || MapSet.new(), r.id)
+    do:
+      Map.get(r, :state) != :deferred and
+        (r.status == "approved" or MapSet.member?(ctx[:in_progress] || MapSet.new(), r.id))
 
   @in_progress "an in-progress change with no live run"
 
@@ -1075,7 +1084,10 @@ defmodule Lagrange.Loop.Watch do
     running = Enum.into(Inbox.waiting(root), running, & &1.change)
 
     orphans =
-      for r <- rows, r.status == "in-progress", not MapSet.member?(running, r.id), do: r.id
+      for r <- rows,
+          r.status == "in-progress" and Map.get(r, :state) != :deferred,
+          not MapSet.member?(running, r.id),
+          do: r.id
 
     {candidates, reported} =
       Enum.split_with(orphans, fn id ->
@@ -1205,6 +1217,9 @@ defmodule Lagrange.Loop.Watch do
       r == nil or MapSet.member?(seen, id) ->
         {named, seen}
 
+      Map.get(r, :state) == :deferred ->
+        {"#{id}, which #{why || "is deferred"}", seen}
+
       r.status in [nil, "draft"] ->
         {"#{id}, a draft", seen}
 
@@ -1242,6 +1257,7 @@ defmodule Lagrange.Loop.Watch do
   defp plan?(r, ctx) do
     cond do
       MapSet.member?(ctx.planning, r.id) -> false
+      Map.get(r, :state) == :deferred -> false
       r.status not in [nil, "draft", "approved"] -> false
       Map.get(r, :ticked, false) -> false
       r.status == "approved" and Map.get(r, :tasks_file, false) -> false
@@ -1432,7 +1448,7 @@ defmodule Lagrange.Loop.Watch do
         person: Escalation.reasons(view, settings, change),
         radius: row.radius,
         origin: row.origin,
-        finished: all != [] and Enum.all?(all, &(&1.box == :ticked)),
+        finished: Gatehouse.OpenSpec.DependencyMet.finished?(all),
         hold: Metadata.text(change.metadata, "hold"),
         hold_by: Metadata.text(change.metadata, "hold_by"),
         metadata: metadata_finding(change, settings)
@@ -1655,10 +1671,9 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  defp claimed(root, live, claims) do
+  defp claimed(root, live, claims, stopped) do
     running = for l <- live, c <- l.changes, into: MapSet.new(), do: c
     loop = Claims.loop(root)
-    stopped = if claims == [], do: %{}, else: stopped(root)
 
     for %{change: change, holder: holder} <- claims, reduce: %{} do
       acc ->
@@ -2095,46 +2110,40 @@ defmodule Lagrange.Loop.Watch do
     crashes = for {change, {:crashed, n, loop}} <- exhausted, into: %{}, do: {change, {n, loop}}
     Crashes.alert(root, config, crashes, approved)
 
-    keys =
+    wanted =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
-        key = "orphaned:#{change}:#{loop.id}"
         run = String.slice(loop.id, 0, 8)
         by_hand = "run it by hand with mix lagrange.loop run #{change} --from #{run}"
-        item = %{kind: "orphaned", change: change, key: key}
+        item = %{kind: "orphaned", change: change, key: "orphaned:#{change}:#{loop.id}"}
         evidence = "mix lagrange.loop log #{run}"
 
         case loop.owner do
           @unit <> _ = unit ->
             data = unit_failure(loop)
 
-            Inbox.alert(
-              root,
-              config,
-              Map.merge(item, %{
-                addressee: "orchestrator",
-                reason:
-                  "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
-                evidence: evidence,
-                data: data
-              })
-            )
+            Map.merge(item, %{
+              addressee: "orchestrator",
+              reason:
+                "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
+              evidence: evidence,
+              data: data
+            })
 
           _ ->
-            Inbox.open(
-              root,
-              Map.merge(item, %{
-                addressee: "person",
-                reason:
-                  "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
-                evidence: evidence
-              })
-            )
+            Map.merge(item, %{
+              addressee: "person",
+              reason:
+                "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
+              evidence: evidence
+            })
         end
-
-        key
       end
 
-    Inbox.close(root, "orphaned:", keys)
+    for item <- Inbox.sync(root, "orphaned:", wanted),
+        item.addressee == "orchestrator",
+        do: Inbox.announce(root, config, item)
+
+    :ok
   end
 
   defp critical(root, rows) do
@@ -3035,6 +3044,38 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
+  @root_key "lagrange.watchRoot"
+
+  @doc "Marks `root` in its git config as the repository root a watch runs in (`coding-loop/FR-2768`)."
+  @spec mark_root(Path.t()) :: :ok
+  def mark_root(root) do
+    _ = Git.run(root, ["config", @root_key, "true"])
+    :ok
+  end
+
+  @doc """
+  `:ok`, or the refusal of a commit `what` in `root` when `root` is marked a
+  watch's repository root or its mark cannot be read (`coding-loop/FR-2768`).
+  """
+  @spec commit_refusal(Path.t(), String.t()) :: :ok | {:error, String.t()}
+  def commit_refusal(root, what) do
+    case Git.run(root, ["config", "--type=bool", "--get", @root_key]) do
+      {:ok, "false"} -> :ok
+      {:error, {1, _}} -> :ok
+      found -> {:error, root_refusal(root, what, found)}
+    end
+  end
+
+  defp root_refusal(root, what, {:ok, _}),
+    do:
+      "#{root} is the repository root of a loop's watch, which stays on its base and holds no commit " <>
+        "its mirror lacks; #{what} belongs in a work checkout pushed to the mirror: run it there"
+
+  defp root_refusal(root, what, {:error, {_, out}}),
+    do:
+      "cannot read #{@root_key} of #{root} (#{String.trim(out)}), so it may be a watch's repository " <>
+        "root; #{what} belongs in a work checkout pushed to the mirror: run it there"
+
   @doc "The reason starts are held in `root`, or `nil`: a pause of every loop or of this repository."
   @spec paused(Path.t()) :: String.t() | nil
   def paused(root) do
@@ -3216,16 +3257,49 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.lander(root, config, start)
   end
 
-  defp lander_unit(root, opts) do
-    key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+  defp lander_unit(root, opts),
+    do: own_unit(root, "lagrange-land-" <> unit_key(root), ["gatehouse.land", "run"], opts)
+
+  defp unit_key(root),
+    do: :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+
+  # `coding-loop/FR-625`: a raise runs as the lander does, in a unit of its own, without a wait.
+  defp pin_watch(root, opts) do
+    unit = fn dep -> "lagrange-pin-raise-#{unit_key(root)}-#{dep}" end
+
+    starter =
+      case opts[:start] do
+        :unit ->
+          systemctl = find("systemctl", path(opts))
+
+          [
+            start: &own_unit(root, unit.(&1), ["lagrange.loop", "raise", &1, "--to", &2], opts),
+            live: &match?({_, 0}, System.cmd(systemctl, ["--user", "is-active", unit.(&1)]))
+          ]
+
+        :task ->
+          [
+            start: fn dep, target ->
+              Task.start(fn -> Lagrange.Loop.PinRaise.run(root, dep, to: target) end)
+            end
+          ]
+
+        fun when is_function(fun, 3) ->
+          [start: &fun.("raise", [&1], root: root, to: &2)]
+      end
+
+    [now: opts[:now]] ++ starter
+  end
+
+  defp own_unit(root, name, command, opts) do
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
 
     with {:ok, mix} <- toolchain_mix(opts) do
       args =
-        ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
+        ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice()] ++
           ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
           Enum.flat_map(@passed, &["--setenv", &1]) ++
-          ["--", mix, "gatehouse.land", "run"]
+          ["--", mix | command]
 
       case System.cmd(find("systemd-run", path(opts)), args, stderr_to_stdout: true) do
         {_, 0} -> :ok

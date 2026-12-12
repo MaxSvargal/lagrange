@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-253/S1
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S2
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S3
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S4
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S6
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S7
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S8
+    test: test/loop_host_checkouts_mirror_test.exs
+    app: lagrange_host
+  - id: deployment/FR-253/S9
+    test: test/loop_host_checkouts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2767/S1
+    test: test/loop_host_health_loop_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2767/S2
+    test: test/lagrange/loop/health_pass/loop_checkout_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2768/S1
+    test: test/lagrange/loop/watch_root_commit_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2768/S2
+    test: test/lagrange/loop/watch_root_commit_test.exs
+    app: lagrange_loop

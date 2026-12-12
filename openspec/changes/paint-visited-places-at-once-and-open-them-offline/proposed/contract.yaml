@@ -1,0 +1,54 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: web-shell/FR-1955/S1
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1955/S2
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1955/S3
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1956/S1
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1956/S2
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1957/S1
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1957/S2
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1958/S1
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1958/S2
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1958/S3
+    test: test/live_optimistic/service_worker_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1959/S1
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1959/S2
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1959/S3
+    test: test/live_optimistic_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1960/S1
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1960/S2
+    test: test/live_optimistic/js_test.exs
+    app: live_optimistic
+  - id: web-shell/FR-1960/S3
+    test: test/live_optimistic/paint_bench_test.exs
+    app: live_optimistic
