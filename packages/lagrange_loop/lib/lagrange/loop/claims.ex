@@ -68,6 +68,8 @@ defmodule Lagrange.Loop.Claims do
   `coding-loop/FR-611`): refreshes each claim the watch of `root` holds,
   then deletes under its lease each claim that lapsed `merged` or `idle`,
   and returns those as `%{change, holder, host, reason, head, time}`.
+  A claim of the watch on a change of `:unlock` is refreshed without
+  its locks (`coding-loop/FR-10008`).
   """
   @spec tend(Path.t(), keyword()) :: [map()]
   def tend(root, opts \\ []) do
@@ -75,10 +77,12 @@ defmodule Lagrange.Loop.Claims do
       {:ok, remote, infos} ->
         mine = loop(root)
         merged? = merged_test(root, remote, Map.values(infos))
+        unlock = opts[:unlock] || []
 
         Enum.flat_map(infos, fn {change, info} ->
           cond do
             info.branch == mine and info.host == host() ->
+              info = if change in unlock, do: Map.put(info, :locks, []), else: info
               refresh(root, remote, change, info)
               []
 
