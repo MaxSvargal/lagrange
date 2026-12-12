@@ -196,6 +196,7 @@ exec "$@"
     refute out =~ "the host is busy", out
     log = File.read!(Path.join(dir, "log"))
     assert log =~ "property OOMScoreAdjust=500", log
+
     # A user manager refuses ManagedOOMPreference on a transient unit; the seat takes it from its slice.
     refute log =~ "ManagedOOMPreference", log
   end
