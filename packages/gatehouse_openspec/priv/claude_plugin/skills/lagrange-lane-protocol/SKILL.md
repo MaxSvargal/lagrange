@@ -62,7 +62,7 @@ You are working in a worktree for one change, for an orchestrator or for the loo
 - **Before the closing gate, run `mix format`** (and `mix gatehouse.fix`), so it does not fail on what a tool fixes alone.
 - A commit a guard refuses commits nothing: fix what it names, stage, and
   commit again. Never `--amend` past a red verdict, never `--no-verify`. (advisory: the hook refuses a red verdict; an amend past it is not scanned)
-- End the lane with the commit of that one gate pass and `prepush=skipped` in the hand-back; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.land BRANCH... --batch NAME --push`. (advisory: landing is the orchestrator's act; no gate step reads a lane's commands)
+- End the lane with the commit of that one gate pass and `prepush=skipped` in the hand-back; never `mix gatehouse.handback` or `mix prepush` in a lane: the orchestrator lands it with `mix lagrange.ship BRANCH...` the moment it merges and compiles; the checks run after the landing. (advisory: landing is the orchestrator's act; no gate step reads a lane's commands)
 - **After the commit, run `mix gatehouse.lane.push`** (Bash timeout 600000), then write the hand-back from the block it prints. If it refuses, fix what it names and run it again; never push by other means. (advisory: lane.push refuses itself; other ways to push are not scanned)
 - Before handing back a change that edits specs:
   `openspec validate <change> --strict`, `mix gatehouse.openspec.ids`

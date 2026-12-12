@@ -139,6 +139,7 @@ defmodule Lagrange.Loop.Watch do
       _ = Lagrange.Loop.Land.follow(root, base, config[:push] == true and base == "main")
       commit = Git.run!(root, ["rev-parse", base <> "^{commit}"])
       _ = Lagrange.Loop.AfterLanding.start(root, config, commit)
+      _ = Lagrange.Loop.Handbacks.tick(root, config)
       _ = Lagrange.Loop.EffectCheck.tick(root, config, effect_opts(opts))
       follow = Keyword.merge([path: path(opts)], opts[:code_follow] || [])
       _ = Lagrange.Loop.CodeFollow.tick(root, config, base, follow)

@@ -267,6 +267,21 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
         refute File.read!(file) =~ ~r/\p{Cyrillic}/u, Path.relative_to(file, @package)
       end
     end
+
+    @tag scenario: "coding-loop/FR-10013/S1"
+    test "it lands before it re-briefs and waits on no heavy check" do
+      text = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      [_, delivery] = String.split(text, "## Delivery and effect\n", parts: 2)
+      [delivery | _] = String.split(delivery, "\n## ", parts: 2)
+
+      [before_lane] = Regex.run(~r/\*\*Before any new fix lane\*\*[^\n]+/, delivery)
+      assert before_lane =~ "unlanded hand-backs"
+      assert before_lane =~ "git log --grep"
+      assert before_lane =~ "instead of re-briefing"
+      assert delivery =~ "`mix lagrange.ship BRANCH...`"
+      assert delivery =~ "No train or landing waits on a heavy check"
+      assert text =~ "## Hotfixes"
+    end
   end
 
   describe "the reviewer skill" do

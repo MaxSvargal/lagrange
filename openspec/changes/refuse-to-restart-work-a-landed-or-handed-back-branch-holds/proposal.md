@@ -3,6 +3,9 @@
 The owner, 2026-12-12 (translated): "How do we prevent re-fixing again and again what was already fixed, when the
 orchestrator just forgot?"
 
+`mix gatehouse.lane.new` (`packages/gatehouse_openspec/lib/gatehouse/open_spec/lane_new.ex:59`) and the loop's preflight
+(`packages/lagrange_loop/lib/lagrange/loop/preflight.ex:57`) read no branch but their own before they start work.
+
 ## Evidence
 
 Incident 2026-12-12: 14 loop-fix lanes handed back on 2026-12-11 sat about 24 h unlanded in train `lgtrain5` and

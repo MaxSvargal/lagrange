@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.Status do
         holds(root) <>
         held_runs(root) <>
         backoff(root) <>
+        handbacks(root) <>
         claims(root) <>
         in_progress(root) <>
         answers_waiting(root, profile) <>
@@ -688,6 +689,13 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
+  defp handbacks(root) do
+    case Lagrange.Loop.Handbacks.lines(root) do
+      [] -> ""
+      lines -> Enum.join(lines, "\n") <> "\n\n"
+    end
+  end
+
   # `coding-loop/FR-395/S2`: the live claims on the remote, with their holders.
   defp claims(root) do
     case Lagrange.Loop.Claims.read(root) |> Enum.sort() do
@@ -726,7 +734,8 @@ defmodule Lagrange.Loop.Status do
           }
         ),
       "metrics" => metrics(events),
-      "output" => output(root)
+      "output" => output(root),
+      "handbacks" => Lagrange.Loop.Handbacks.json(root)
     }
   end
 

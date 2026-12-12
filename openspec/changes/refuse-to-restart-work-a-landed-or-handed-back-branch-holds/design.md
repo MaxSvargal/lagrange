@@ -34,7 +34,7 @@ See `proposal.md`, "Evidence". The task commit writes `Change: CHANGE` and one `
 
 ### Options
 
-Rejected: a flag that skips the refusal; the refusal names the one command that clears it.
+Two-way door: the refusal and the alert are removed by one revert. Rejected: a flag that skips the refusal; the refusal names the one command that clears it.
 
 ### Load and time budget
 
