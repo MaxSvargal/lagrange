@@ -305,7 +305,7 @@ defmodule Lagrange.Loop.Failures do
       reason:
         "its loops failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
           "the watch starts it again once its base moves past its commit; " <>
-            "run it by hand now with mix lagrange.loop run #{change} --from #{run}",
+          "run it by hand now with mix lagrange.loop run #{change} --from #{run}",
       evidence: "mix lagrange.loop log #{run}"
     }
   end
