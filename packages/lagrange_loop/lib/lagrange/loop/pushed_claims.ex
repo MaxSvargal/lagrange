@@ -2,10 +2,11 @@ defmodule Lagrange.Loop.PushedClaims do
   @moduledoc """
   `coding-loop/FR-613`: the changes an unmerged branch pushed to the
   mirror holds, `%{change => "branch, pushed"}`. A reading writes no claim
-  ref; a branch is diffed once per tip commit.
+  ref; a branch is diffed once per tip commit, and a branch whose commits
+  `main` holds already (`Gatehouse.OpenSpec.Carried.landed?/4`) holds nothing.
   """
 
-  alias Gatehouse.OpenSpec.IdClaims
+  alias Gatehouse.OpenSpec.{Carried, IdClaims}
   alias Lagrange.Loop.Git
 
   @ns "refs/lagrange/pushed/"
@@ -25,6 +26,7 @@ defmodule Lagrange.Loop.PushedClaims do
       diff = opts[:diff] || (&changes/3)
       limit = (opts[:lapse_hours] || 6) * 3600
       now = System.os_time(:second)
+      main = Git.commit(root, @ns <> "main")
 
       out
       |> String.split("\n", trim: true)
@@ -34,7 +36,9 @@ defmodule Lagrange.Loop.PushedClaims do
       end)
       |> Enum.flat_map(fn [ref, sha, _time] ->
         branch = String.replace_prefix(ref, @ns, "")
-        for change <- cached(root, sha, fn -> diff.(root, sha, ref) end), do: {change, branch}
+        changes = cached(root, sha, fn -> diff.(root, sha, ref) end)
+        landed? = changes != [] and landed?(root, main, sha, changes)
+        for change <- changes, not landed?, do: {change, branch}
       end)
       |> Enum.sort()
       |> Map.new(fn {change, branch} -> {change, "#{branch}, pushed"} end)
@@ -79,6 +83,13 @@ defmodule Lagrange.Loop.PushedClaims do
 
     branch not in ["main", opts[:base]] and not String.starts_with?(branch, ["loop/", "plan/"])
   end
+
+  # `coding-loop/FR-613/S4`: a branch whose commits `main` holds already,
+  # by patch or by a `Progress:` line, holds nothing; read once per tip and main.
+  defp landed?(_root, nil, _sha, _changes), do: false
+
+  defp landed?(root, main, sha, changes),
+    do: cached(root, {:landed, sha, main}, fn -> Carried.landed?(root, main, sha, changes) end)
 
   defp cached(root, sha, fun) do
     key = {__MODULE__, Path.expand(root), sha}
