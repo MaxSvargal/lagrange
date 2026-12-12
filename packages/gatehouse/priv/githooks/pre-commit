@@ -151,38 +151,42 @@ leader_status=""
 
 group_alive() {
   # The leader is the hook's child: once it is a zombie, reap it and keep
-  # its status, so a group of zombies only reads as ended.
+  # its status, so a group of zombies only reads as ended. A running leader
+  # is alive before it has made its group.
   if [ -z "$leader_status" ]; then
     case $(ps -o stat= -p "$group" 2>/dev/null | tr -d ' ') in
       Z*) leader_status=0 && wait "$group" 2>/dev/null || leader_status=$? ;;
       '') kill -0 "$group" 2>/dev/null || { leader_status=0 && wait "$group" 2>/dev/null || leader_status=$?; } ;;
+      *) return 0 ;;
     esac
   fi
-  kill -0 -- "-$group" 2>/dev/null
+  signal_group 0
 }
 
 # signal_group SIG: signals the step's group through kill(2) from Perl, with
-# the group id checked to be a number above 1. No `kill` command gets a
-# negative target: procps reads one as every process (testing/FR-1634).
-# Without Perl only the leader is signalled.
+# the group id checked to be a number above 1, and fails when no process
+# took it; SIG 0 asks whether the group has a process. No `kill` command
+# gets a negative target: procps reads one as every process, and dash's
+# builtin takes no `--` (testing/FR-1634). Without Perl only the leader is
+# signalled.
 signal_group() {
-  [ "$group" -gt 0 ] 2>/dev/null || return 0
+  [ "$group" -gt 0 ] 2>/dev/null || return 1
   if command -v perl >/dev/null 2>&1; then
-    perl -e 'my ($sig, $g) = @ARGV; $g =~ /^[1-9][0-9]*$/ && $g > 1 or exit 1; CORE::kill("-$sig", $g)' "$1" "$group" 2>/dev/null || true
+    perl -e 'my ($sig, $g) = @ARGV; $g =~ /^[1-9][0-9]*$/ && $g > 1 or exit 1; exit(CORE::kill("-$sig", $g) ? 0 : 1)' "$1" "$group" 2>/dev/null
   else
-    kill -"$1" "$group" 2>/dev/null || true
+    kill -"$1" "$group" 2>/dev/null
   fi
 }
 
 end_group() {
   [ -n "$group" ] || return 0
-  signal_group TERM
+  signal_group TERM || true
   waited=0
   while group_alive && [ "$waited" -lt 5 ]; do
     sleep 1
     waited=$((waited + 1))
   done
-  signal_group KILL
+  signal_group KILL || true
   wait "$group" 2>/dev/null || true
   group=""
 }
