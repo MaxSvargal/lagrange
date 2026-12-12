@@ -116,48 +116,5 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
     [{:comment, elem(hd(run), 0), elem(List.last(run), 0), Enum.map(run, &elem(&1, 1))} | acc]
   end
 
-  defp added(root) do
-    with {:ok, diff} <-
-           git(root, ["diff", "-U0", "--no-color", "--no-renames", "HEAD", "--", "*.ex", "*.exs"]),
-         {:ok, new} <-
-           git(root, ["ls-files", "--others", "--exclude-standard", "--", "*.ex", "*.exs"]) do
-      hunks(diff) ++ for(file <- String.split(new, "\n", trim: true), do: {file, :all})
-    else
-      {:error, _} -> []
-    end
-  end
-
-  defp hunks(diff) do
-    {files, _file} =
-      diff
-      |> String.split("\n")
-      |> Enum.reduce({%{}, nil}, fn
-        "+++ b/" <> file, {acc, _} ->
-          {Map.put_new(acc, file, []), file}
-
-        "+++ " <> _, {acc, _} ->
-          {acc, nil}
-
-        "@@ " <> rest, {acc, file} when file != nil ->
-          [start, count] =
-            case Regex.run(~r/\+(\d+)(?:,(\d+))?/, rest, capture: :all_but_first) do
-              [start] -> [String.to_integer(start), 1]
-              [start, count] -> [String.to_integer(start), String.to_integer(count)]
-            end
-
-          {Map.update!(acc, file, &(Enum.to_list(start..(start + count - 1)//1) ++ &1)), file}
-
-        _line, acc ->
-          acc
-      end)
-
-    Map.to_list(files)
-  end
-
-  defp git(root, args) do
-    case System.cmd("git", args, cd: root, stderr_to_stdout: true) do
-      {out, 0} -> {:ok, out}
-      {out, _} -> {:error, out}
-    end
-  end
+  defp added(root), do: Gatehouse.ChangedFiles.added_lines(root, ["*.ex", "*.exs"])
 end

@@ -18,6 +18,48 @@ defmodule Gatehouse.ChangedFiles do
     end
   end
 
+  @doc """
+  The lines added since `HEAD` in the files of `root` that `pathspecs`
+  select, as `{file, [line]}`, a renamed file under its new path, and each
+  untracked file as `{file, :all}`; `[]` when git fails.
+  """
+  @spec added_lines(Path.t(), [String.t()]) :: [{String.t(), [pos_integer()] | :all}]
+  def added_lines(root, pathspecs) do
+    with {:ok, diff} <- git(["diff", "-U0", "--no-color", "-M", "HEAD", "--" | pathspecs], root),
+         {:ok, new} <- git(["ls-files", "--others", "--exclude-standard", "--" | pathspecs], root) do
+      hunks(diff) ++ for(file <- String.split(new, "\n", trim: true), do: {file, :all})
+    else
+      {:error, _} -> []
+    end
+  end
+
+  defp hunks(diff) do
+    {files, _file} =
+      diff
+      |> String.split("\n")
+      |> Enum.reduce({%{}, nil}, fn
+        "+++ b/" <> file, {acc, _} ->
+          {Map.put_new(acc, file, []), file}
+
+        "+++ " <> _, {acc, _} ->
+          {acc, nil}
+
+        "@@ " <> rest, {acc, file} when file != nil ->
+          {start, count} =
+            case Regex.run(~r/\+(\d+)(?:,(\d+))?/, rest, capture: :all_but_first) do
+              [start] -> {String.to_integer(start), 1}
+              [start, count] -> {String.to_integer(start), String.to_integer(count)}
+            end
+
+          {Map.update!(acc, file, &(Enum.to_list(start..(start + count - 1)//1) ++ &1)), file}
+
+        _line, acc ->
+          acc
+      end)
+
+    Map.to_list(files)
+  end
+
   @doc "The repository root."
   @spec root() :: String.t()
   def root do

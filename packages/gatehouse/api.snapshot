@@ -54,6 +54,7 @@ fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
 fun Gatehouse.Catches.step_red/3
 fun Gatehouse.Catches.step_red/4
+fun Gatehouse.ChangedFiles.added_lines/2
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2
@@ -77,6 +78,9 @@ fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Config.with_scoped/3
+fun Gatehouse.DebtMarkers.Annotation.at/2
+fun Gatehouse.DebtMarkers.Annotation.strip/1
+fun Gatehouse.DebtMarkers.marker/1
 fun Gatehouse.DocLinks.findings/2
 fun Gatehouse.DocLinks.globs/1
 fun Gatehouse.DocLinks.globs/2
@@ -534,6 +538,8 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
+module Gatehouse.DebtMarkers
+module Gatehouse.DebtMarkers.Annotation
 module Gatehouse.DocLinks
 module Gatehouse.DocsReads
 module Gatehouse.Estate

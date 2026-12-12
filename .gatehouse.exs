@@ -291,6 +291,7 @@
       Gatehouse.SourceRules.Shell,
       Gatehouse.SourceRules.ClaimFetch,
       Gatehouse.SourceRules.NewExports,
+      Gatehouse.DebtMarkers,
       Ops.Gates.SourceRules.CommentBudget,
       Gatehouse.SourceRules.Templates,
       Gatehouse.SourceRules.TestCodeInLib,
