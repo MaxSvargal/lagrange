@@ -6250,9 +6250,21 @@ defmodule Lagrange.Loop.Runner do
              opts
              |> Keyword.put(:share, share_slot?(profile, config))
              |> Keyword.put(:pool_profile, opts[:slots] == nil && profile)
-           ),
-         worktree = loop.worktree,
-         :ok <- settle_left(root, loop, run),
+           ) do
+      # `coding-loop/FR-587`: a slot the answer took goes back when the answer
+      # ends, however it ends, while it is still the loop's (`coding-loop/FR-835`).
+      try do
+        resume(root, {loop, run, brings}, {restored, rewrite, profile, config}, {text, opts})
+      after
+        if restored["slot"], do: Gc.return_slot(root, loop.worktree, loop.base, loop.id)
+      end
+    end
+  end
+
+  defp resume(root, {loop, run, brings}, {restored, rewrite, profile, config}, {text, opts}) do
+    worktree = loop.worktree
+
+    with :ok <- settle_left(root, loop, run),
          aside = set_aside(worktree, run, config),
          :ok <- step("switch to #{run.branch}", Worktree.switch(worktree, run.branch)),
          deps = %{loop: loop, root: root, worktree: worktree, profile: profile},
@@ -6319,12 +6331,7 @@ defmodule Lagrange.Loop.Runner do
 
       kept = if rewrite || match?(%{"source" => "base"}, restored), do: nil, else: run.ref
 
-      result = answered(st, {run, task, asked}, {rewrite, text, file}, kept)
-
-      # `coding-loop/FR-587`: a slot the answer took goes back when its turn
-      # ends, while it is still the loop's (`coding-loop/FR-835`).
-      if restored["slot"], do: Gc.return_slot(root, worktree, loop.base, loop.id)
-      result
+      answered(st, {run, task, asked}, {rewrite, text, file}, kept)
     end
   end
 

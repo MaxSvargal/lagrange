@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-587 a parked loop keeps its uncommitted changes under the run's kept ref and returns its slot, and an answer takes a slot of its own that gc leaves to it through its turn; guards: coding-loop/FR-449 and coding-loop/FR-374 gc returns a parked loop's slot after its changes are kept, its branch and run left as they were
+# protects: coding-loop/FR-587 a parked loop keeps its uncommitted changes under the run's kept ref and returns its slot, and an answer takes a slot of its own that gc leaves to it through its turn and that goes back however the answer ends; guards: coding-loop/FR-449 and coding-loop/FR-374 gc returns a parked loop's slot after its changes are kept, its branch and run left as they were
 defmodule Lagrange.Loop.ParkedSlotTest do
   use Lagrange.Loop.Case,
     async: false,
@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.ParkedSlotTest do
 
   import ExUnit.CaptureIO
 
-  alias Lagrange.Loop.{HostProfile, Runner, Slot}
+  alias Lagrange.Loop.{HostProfile, Limits, Runner, Slot}
   alias Lagrange.Loop.Store.{Loop, TaskRun}
 
   @scr "openspec/changes/c/scr/001-why.md"
@@ -18,25 +18,31 @@ defmodule Lagrange.Loop.ParkedSlotTest do
     LagrangeTestKit.Env.with_env(%{"LAGRANGE_LOOP_HOST" => profile})
 
     root =
-      repo!(dir, %{"c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])}},
+      repo!(
+        dir,
+        %{
+          "c" => %{tasks: tasks(["2.1 Edit `lib/a.ex`", "2.2 Edit `lib/b.ex`"])},
+          "d" =>
+            planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/d.ex` {tokens: 1000}"])})
+        },
         config: "[slot_wait_minutes: 1]"
       )
 
     {:ok, root: root, pool: HostProfile.pool(HostProfile.load!(root))}
   end
 
-  # A loop of change `c` in the pool's slot, one task committed on its branch,
+  # A loop of `change` in the pool's slot, one task committed on its branch,
   # `lib/c.ex` edited, uncommitted, and a run of it parked on `ask` under its kept ref.
   # The process that took the slot is gone: its hold file is removed.
-  defp parked_in_slot!(root, pool, outcome, ask) do
+  defp parked_in_slot!(root, pool, outcome, ask, change \\ "c") do
     loop =
       Ash.create!(
         Loop,
-        %{repo_root: root, changes: ["c"], base: "main", kind: "code", owner: System.pid()},
+        %{repo_root: root, changes: [change], base: "main", kind: "code", owner: System.pid()},
         action: :start
       )
 
-    branch = "loop/c/#{String.slice(loop.id, 0, 8)}"
+    branch = "loop/#{change}/#{String.slice(loop.id, 0, 8)}"
     {:ok, slot} = Slot.take(pool, loop.id)
     File.rm!(slot <> ".hold")
     :ok = Slot.switch(root, slot, {:create, branch, "main"})
@@ -49,7 +55,7 @@ defmodule Lagrange.Loop.ParkedSlotTest do
     run =
       Ash.create!(
         TaskRun,
-        %{loop_id: loop.id, repo_root: root, change: "c", task: "2.1", branch: branch},
+        %{loop_id: loop.id, repo_root: root, change: change, task: "2.1", branch: branch},
         action: :start
       )
 
@@ -271,5 +277,51 @@ defmodule Lagrange.Loop.ParkedSlotTest do
 
     assert {:ok, :converged} = answer(root, run, script, slots: pool)
     assert_received {:turn, _prompt, ^held, {:ok, "wip"}, _branch}
+  end
+
+  # A pool of 2 slots, each still held by a parked loop whose process is gone,
+  # and a startable change.
+  test "a pool held by parked loops starts a change, and an answer takes a slot back", %{
+    root: root,
+    pool: pool
+  } do
+    Limits.set_turns(2)
+    pool = %{pool | size: 2}
+    {loop, run, script} = parked_and_returned!(root, pool)
+    {:ok, first} = Slot.take(pool, loop.id)
+    File.rm!(first <> ".hold")
+    other = parked_in_slot!(root, pool, :waiting, "which key?", "y")
+    assert [_, _] = Slot.held(pool.dir)
+
+    tick(root, slots: pool)
+
+    assert_received {:started, "code", ["d"], _}
+    assert Slot.held(pool.dir) == []
+    assert git!(root, ["show", other.run.ref <> ":lib/c.ex"]) == "wip"
+
+    assert {:ok, :converged} = answer(root, run, script, slots: pool)
+
+    assert_received {:turn, _prompt, cwd, {:ok, "wip"}, branch}
+    assert Slot.slot?(cwd)
+    assert branch == run.branch
+    assert Ash.get!(Loop, loop.id).worktree == cwd
+    assert Slot.held(pool.dir) == []
+  end
+
+  # The answer runs in a process that outlives it, as a loop delivering a
+  # recorded answer before its own tasks does, so gc leaves a slot its hold names.
+  test "an answer that fails after taking a slot gives the slot back", %{root: root, pool: pool} do
+    {_loop, run, script} = parked_and_returned!(root, pool)
+    edit = Path.join(Path.dirname(root), "edit")
+    git!(root, ["worktree", "add", "-q", edit, run.branch])
+    write!(edit, "openspec/changes/c/tasks.md", tasks(["2.1 Edit `lib/a.ex`"]))
+    git!(edit, ["commit", "-qam", "c: drop 2.2"])
+    git!(root, ["worktree", "remove", "--force", edit])
+
+    assert {:error, _} = answer(root, run, script, slots: pool)
+
+    refute_received {:turn, _, _, _, _}
+    assert Slot.held(pool.dir) == []
+    assert Ash.get!(TaskRun, run.id).state == :waiting
   end
 end
