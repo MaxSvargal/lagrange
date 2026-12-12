@@ -32,14 +32,15 @@ One `du` per seat and hour instead of 30. A settled converge reads three levels 
 ### Complexity
 
 The cache is one line per seat; the share walk tests a fixed three levels plus every unsettled directory below them; the backoff is at most 2 s a nap.
+One cache file read and written per collector run, one `-prune` clause in the share walk, one doubling nap in `take_claim`.
 
 ### Resource bounds
 
-One cache file per loop account in the health run directory, one line per seat clone.
+One cache file per loop account in the health run directory, one line per seat clone. A claim waits at most 360 s.
 
 ### Recursion and re-entry
 
-None: each walk and each waiter loop is bounded, and a second collector run rewrites the cache whole.
+None: each walk and each waiter loop is bounded, and a second collector run rewrites the cache whole. A second converge on a settled host reports no change, and a cache older than an hour is measured again.
 
 ### Failure and degraded mode
 
@@ -59,4 +60,4 @@ Unchanged: the seat lines and the sharing task's `changed:` lines.
 
 ### Second and third step
 
-`deployment/FR-524`, `FR-564` and `FR-577` bound the share walk further once approved.
+`deployment/FR-524`, `FR-564` and `FR-577` bound the share walk further once approved: prune the cache, repair in one walk, time-bound the converge.

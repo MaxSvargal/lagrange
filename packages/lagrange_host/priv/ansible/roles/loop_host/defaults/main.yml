@@ -225,6 +225,8 @@ lagrange_loop_lane_gate_cpu_pressure: 20
 lagrange_loop_lane_gate_peak_mb_light: 6144
 lagrange_loop_lane_gate_peak_mb_heavy: 8192
 lagrange_loop_lane_gate_mem_reserve_mb: 4096
+# The memory pressure `full avg10` over which a lane-gate claim waits, a number over 0 and at most 100 (deployment/FR-2638).
+lagrange_loop_lane_gate_mem_pressure: 10
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
 # The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
@@ -307,6 +309,11 @@ lagrange_loop_work_memory_max: "60%"
 # pressure throttles or kills a run before a watch (`deployment/FR-349`).
 lagrange_loop_runs_memory_high: "40%"
 lagrange_loop_runs_memory_max: "45%"
+# The memory floor of each loop watch unit, a whole percent of physical memory; the sum over the watched rows is held on
+# app.slice and on the owner's user manager and slices above it, under app.slice's MemoryHigh (deployment/FR-2637).
+lagrange_loop_watch_memory_min_pct: 2
+lagrange_loop_watch_memory_min_total_pct: "{{ (lagrange_loop_checkout_repos | selectattr('watch', 'defined') | selectattr('watch') | list | length) * (lagrange_loop_watch_memory_min_pct | int) }}"
+lagrange_loop_watch_units: /etc/systemd/system
 # A check host's idle work (`deployment/FR-1589`): the ceilings of lagrange-filler.slice, the seconds no lane-gate claim
 # may have waited before a job starts or a frozen slice thaws (`deployment/FR-1590`), the repeat count of a changed test
 # file's flake run, and the entry the timer runs. A host whose `lagrange_loop_host_kind` is not `check` gets none of it.

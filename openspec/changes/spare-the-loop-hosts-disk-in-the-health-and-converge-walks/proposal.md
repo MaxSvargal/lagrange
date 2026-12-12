@@ -12,7 +12,7 @@ What the specs hold today:
 - `deployment/FR-414` says which entry is unshared and that a converged host reports no change. It says nothing of how deep the walk reads. The open drafts `deployment/FR-524` (`share-only-what-drifted-in-a-loop-host-converge`), `deployment/FR-564` and `deployment/FR-577` would bound the walk, but none is approved or built.
 - `deployment/FR-1939` (open change `make-the-lane-gate-claim-lock-race-free`) says how a stale lock is removed and that the claim is bounded. It says nothing of the pace of a waiter.
 
-The gap: none of the three walks is bounded by what changed since the last one.
+The gap: none of the three walks is bounded by what changed since the last one (`seatdisk`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units:170`; `take_claim`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate:1306`).
 
 ## What Changes
 
