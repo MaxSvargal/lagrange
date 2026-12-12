@@ -23,6 +23,8 @@ defmodule Lagrange.Loop.Warm do
 
   @complete "COMPLETE"
   @used "USED"
+  @configs "CONFIGS"
+  @stamp "_build/SEED"
   @env "test"
   @envs ["test", "dev"]
   @keep 3
@@ -155,7 +157,7 @@ defmodule Lagrange.Loop.Warm do
       ["key " <> key, "source " <> source | rest] ->
         manifest =
           for line <- rest,
-              [size, rel] <- [String.split(line, " ", parts: 2)],
+              [_, size, rel] <- [Regex.run(~r/^(\d+) (.+)$/, line)],
               do: {rel, String.to_integer(size)}
 
         {key, source, manifest}
@@ -178,20 +180,25 @@ defmodule Lagrange.Loop.Warm do
       :present
     else
       File.mkdir_p!(warm)
-      lock = dir(warm, key) <> ".lock"
 
-      case take_lock(lock) do
-        :ok ->
-          try do
-            if match?({:ok, _}, seed(warm, key)), do: :present, else: build(warm, key, build)
-          after
-            File.rm(lock)
-          end
+      holding(dir(warm, key) <> ".lock", opts, fn ->
+        if match?({:ok, _}, seed(warm, key)), do: :present, else: build(warm, key, build)
+      end)
+    end
+  end
 
-        :busy ->
-          (opts[:sleep] || (&Process.sleep/1)).(opts[:wait_ms] || @wait_ms)
-          ensure(warm, key, build, opts)
-      end
+  defp holding(lock, opts, fun) do
+    case take_lock(lock) do
+      :ok ->
+        try do
+          fun.()
+        after
+          File.rm(lock)
+        end
+
+      :busy ->
+        (opts[:sleep] || (&Process.sleep/1)).(opts[:wait_ms] || @wait_ms)
+        holding(lock, opts, fun)
     end
   end
 
@@ -250,7 +257,8 @@ defmodule Lagrange.Loop.Warm do
           ) != [],
           do: File.write!(Path.join([seed, rel, "KEY"]), pkey)
 
-      seal(seed, source, key)
+      if configs = opts[:configs], do: File.write!(Path.join(seed, @configs), configs)
+      seal(seed, source, key, opts[:failed] || [])
     else
       {:error, "#{source} holds no deps/"}
     end
@@ -275,17 +283,33 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  defp seal(seed, source, key) do
-    manifest =
+  defp seal(seed, source, key, failed) do
+    sizes =
       for rel <- files(seed), rel not in [@complete, @used] do
         {:ok, %File.Stat{size: size}} = File.lstat(Path.join(seed, rel))
-        "#{size} #{rel}\n"
+        {size, rel}
       end
 
     Gatehouse.AtomicFile.write!(
       Path.join(seed, @complete),
-      ["key #{key}\nsource #{source}\n" | manifest]
+      [
+        "key #{key}\nsource #{source}\n",
+        for({size, rel} <- sizes, do: "#{size} #{rel}\n"),
+        "bytes #{sizes |> Enum.map(&elem(&1, 0)) |> Enum.sum()}\n",
+        for(rel <- failed, do: "FAILED #{rel}\n")
+      ]
     )
+  end
+
+  @doc "The total bytes the `COMPLETE` of the seed at `dir` names, `0` when it names none."
+  @spec bytes(Path.t()) :: non_neg_integer()
+  def bytes(dir) do
+    with {:ok, text} <- File.read(Path.join(dir, @complete)),
+         [_, n] <- Regex.run(~r/^bytes (\d+)$/m, text) do
+      String.to_integer(n)
+    else
+      _ -> 0
+    end
   end
 
   # Every regular file and link under `dir`, relative, not following links.
@@ -322,19 +346,20 @@ defmodule Lagrange.Loop.Warm do
   @spec seed_slot(Path.t(), String.t(), Path.t(), keyword()) :: :hit | :none | :damaged
   def seed_slot(warm, key, slot, opts \\ []) do
     envs = opts[:envs] || @envs
+    scratch? = opts[:scratch] == true
 
     case seed(warm, key) do
       {:ok, %{dir: seed, source: source}} ->
         touch(seed)
         roots = [seed, source]
         File.rm_rf!(Path.join(slot, "deps"))
-        link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot)
+        link_tree(Path.join(seed, "deps"), Path.join(slot, "deps"), roots, slot, scratch?)
 
         packages =
           for file <- Path.wildcard(Path.join(seed, "{apps,packages}/*/KEY")),
               rel = Path.relative_to(Path.dirname(file), seed),
               File.regular?(Path.join([slot, rel, "mix.exs"])),
-              File.read!(file) == key_of_package(slot, rel),
+              scratch? or File.read!(file) == key_of_package(slot, rel),
               do: rel
 
         for env <- envs, rel <- ["" | packages] do
@@ -413,17 +438,20 @@ defmodule Lagrange.Loop.Warm do
     end
   end
 
-  defp link_tree(from, to, roots, slot) do
+  defp link_tree(from, to, roots, slot, copy?) do
     case File.lstat(from) do
       {:ok, %File.Stat{type: :directory}} ->
         File.mkdir_p!(to)
 
         for name <- File.ls!(from),
-            do: link_tree(Path.join(from, name), Path.join(to, name), roots, slot)
+            do: link_tree(Path.join(from, name), Path.join(to, name), roots, slot, copy?)
 
       {:ok, %File.Stat{type: :symlink}} ->
         {:ok, target} = :file.read_link(from)
         File.ln_s!(moved(to_string(target), roots, slot), to)
+
+      {:ok, _} when copy? ->
+        File.cp!(from, to)
 
       {:ok, _} ->
         link_file(from, to)
@@ -477,27 +505,56 @@ defmodule Lagrange.Loop.Warm do
 
   @doc """
   Drops the seeds under `warm` past the 3 newest, and any unused for 7 days,
-  never a key in `live`; the keys dropped. `now` is the clock.
+  then the oldest while all seeds hold more than `bound` bytes (default 4
+  times the newest seed's, `coding-loop/FR-1633`), never a key in `live`, the
+  newest key, nor any when `bound` is below the newest seed's bytes; the keys
+  dropped. `now` is the clock.
   """
-  @spec prune(Path.t(), [String.t()], DateTime.t()) :: [String.t()]
-  def prune(warm, live, now \\ DateTime.utc_now()) do
+  @spec prune(Path.t(), [String.t()], DateTime.t(), non_neg_integer() | nil) :: [String.t()]
+  def prune(warm, live, now \\ DateTime.utc_now(), bound \\ nil) do
     keys =
       for name <- ls(warm),
           not String.starts_with?(name, "."),
           File.dir?(Path.join(warm, name)),
           do: {name, used(Path.join(warm, name))}
 
-    newest =
-      keys |> Enum.sort_by(&elem(&1, 1), :desc) |> Enum.take(@keep) |> Enum.map(&elem(&1, 0))
-
+    by_use = keys |> Enum.sort_by(&elem(&1, 1), :desc) |> Enum.map(&elem(&1, 0))
+    newest = Enum.take(by_use, @keep)
     cutoff = DateTime.to_unix(now) - @unused_days * 86_400
+    droppable = fn key -> key not in live and not File.exists?(dir(warm, key) <> ".lock") end
 
-    for {key, at} <- keys,
-        key not in live,
-        key not in newest or at < cutoff,
-        not File.exists?(dir(warm, key) <> ".lock") do
-      File.rm_rf!(dir(warm, key))
-      key
+    old =
+      for {key, at} <- keys, key not in newest or at < cutoff, droppable.(key) do
+        File.rm_rf!(dir(warm, key))
+        key
+      end
+
+    old ++ over_bound(warm, by_use -- old, bound, droppable)
+  end
+
+  defp over_bound(_warm, [], _bound, _droppable), do: []
+
+  defp over_bound(warm, [first | _] = keys, bound, droppable) do
+    sizes = Map.new(keys, &{&1, bytes(dir(warm, &1))})
+    bound = bound || 4 * sizes[first]
+
+    if bound < sizes[first] do
+      []
+    else
+      keys
+      |> tl()
+      |> Enum.reverse()
+      |> Enum.filter(droppable)
+      |> Enum.reduce_while({Enum.sum(Map.values(sizes)), []}, fn key, {total, dropped} ->
+        if total > bound do
+          File.rm_rf!(dir(warm, key))
+          {:cont, {total - sizes[key], [key | dropped]}}
+        else
+          {:halt, {total, dropped}}
+        end
+      end)
+      |> elem(1)
+      |> Enum.reverse()
     end
   end
 
@@ -529,7 +586,13 @@ defmodule Lagrange.Loop.Warm do
 
         start.(fn ->
           ensure(warm, key, &from_commit(repo, commit, key, &1, opts), opts)
-          prune(warm, [key | live_keys(pool)], opts[:now] || DateTime.utc_now())
+
+          prune(
+            warm,
+            [key | live_keys(pool)],
+            opts[:now] || DateTime.utc_now(),
+            pool[:warm_bytes]
+          )
         end)
 
         :started
@@ -553,47 +616,136 @@ defmodule Lagrange.Loop.Warm do
   end
 
   # The seed's source: a scratch checkout of `commit` at a fixed path per
-  # repository, prepared, each package's dependencies built, then copied
-  # into the seed. Its `deps/` and every `_build/` stay for the next key.
+  # repository, one build at a time, prepared, each package's dependencies
+  # built, then copied into the seed, its cost recorded (`coding-loop/FR-1633`).
+  # Its `deps/` and every `_build/` stay for the next key; `_build/SEED` names
+  # the seed they match, and a scratch without it is first seeded from the
+  # newest whole seed it built. With the configuring files of that seed, only
+  # the dependencies Mix finds stale compile (`coding-loop/FR-446`).
   defp from_commit(repo, commit, key, seed, opts) do
-    scratch = Path.join([Path.dirname(seed), ".scratch", Path.basename(repo)])
+    warm = Path.dirname(seed)
+    scratch = Path.join([warm, ".scratch", Path.basename(repo)])
     opts = Keyword.put(opts, :cmd, niced(opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3)))
 
-    with :ok <- scratch(repo, scratch, commit),
-         :ok <- Lagrange.Loop.Worktree.prepare(scratch, Keyword.take(opts, [:cmd])) do
-      deps_compile(scratch, opts[:cmd], @envs -- [@env], [])
-      build_packages(scratch, opts)
-      fill(seed, scratch, key, opts)
+    holding(scratch <> ".lock", opts, fn ->
+      {{result, from, built, failed}, cost} =
+        Lagrange.Loop.Prepared.measure(
+          fn -> build_scratch(repo, scratch, commit, {warm, key, seed}, opts) end,
+          Keyword.take(opts, [:clock, :cpu])
+        )
+
+      Lagrange.Loop.Prepared.record(
+        repo,
+        nil,
+        Map.merge(cost, %{
+          "source" => "seed_build",
+          "key" => key,
+          "from" => from,
+          "packages" => built,
+          "failed" => failed,
+          "status" => if(result == :ok, do: "ok", else: "failed")
+        })
+      )
+
+      result
+    end)
+  end
+
+  defp build_scratch(repo, scratch, commit, {warm, key, seed}, opts) do
+    with :ok <- scratch(repo, scratch, commit) do
+      stamp = Path.join(scratch, @stamp)
+      matched = File.read(stamp)
+      File.rm(stamp)
+      from = newest(warm, scratch, key)
+      if from && matched != {:ok, from}, do: seed_slot(warm, from, scratch, scratch: true)
+      configs = configs(scratch)
+
+      task =
+        if from && File.read(Path.join(dir(warm, from), @configs)) == {:ok, configs},
+          do: "deps.loadpaths",
+          else: "deps.compile"
+
+      case Lagrange.Loop.Worktree.prepare(scratch, Keyword.take(opts, [:cmd])) do
+        :ok ->
+          deps_compile(scratch, opts[:cmd], task, @envs -- [@env], [])
+          {built, failed} = build_packages(scratch, task, opts)
+          for rel <- failed, do: say("warm seed #{key}: #{rel} failed mix #{task}, left out")
+          result = fill(seed, scratch, key, Keyword.merge(opts, configs: configs, failed: failed))
+          if result == :ok, do: File.write!(stamp, key)
+          {result, from, built, failed}
+
+        error ->
+          {error, from, 0, []}
+      end
+    else
+      error -> {error, nil, 0, []}
     end
   end
+
+  # The newest whole seed under `warm` built from `scratch`, other than `key`.
+  defp newest(warm, scratch, key) do
+    for name <- ls(warm),
+        name != key,
+        {:ok, %{source: ^scratch}} <- [seed(warm, name)],
+        {:ok, %File.Stat{mtime: at}} <- [
+          File.stat(Path.join([warm, name, @complete]), time: :posix)
+        ] do
+      {at, name}
+    end
+    |> Enum.max(fn -> {0, nil} end)
+    |> elem(1)
+  end
+
+  # A digest of the config files of `dir` and its packages that configure a
+  # dependency their `mix.lock` locks: Mix rebuilds no dependency they change.
+  defp configs(dir) do
+    for rel <- ["" | packages(dir)],
+        pkg = Path.join(dir, rel),
+        lock = if(File.regular?(Path.join(pkg, "mix.lock")), do: pkg, else: dir),
+        deps = locked(String.trim(File.read!(Path.join(lock, "mix.lock")))),
+        file <- Path.wildcard(Path.join([pkg, "config", "*.exs"])),
+        bytes = File.read!(file),
+        configures?(bytes, deps),
+        do: [rel, 0, Path.basename(file), 0, String.trim(bytes), 0]
+  rescue
+    File.Error -> []
+  else
+    parts -> :sha256 |> :crypto.hash(parts) |> Base.encode16(case: :lower)
+  end
+
+  defp say(line), do: IO.puts(:stderr, "loop: " <> line)
 
   # Every mix command of a seed build runs at the lowest CPU priority
   # (`coding-loop/FR-1903`).
   defp niced(run), do: fn argv, dir, env -> run.(["nice", "-n", "19" | argv], dir, env) end
 
-  # `mix deps.compile` in each package of `dir`, one at a time, in each env
+  # `mix <task>` in each package of `dir`, one at a time, in each env
   # (`coding-loop/FR-1902`), on the root's `deps/` unless the package has
   # its own (`coding-loop/FR-1600`); a package whose build fails loses that
-  # env's build, so the seed leaves it out.
-  defp build_packages(dir, opts) do
-    for rel <- packages(dir) do
-      pkg = Path.join(dir, rel)
+  # env's build, so the seed leaves it out. The packages built and failed.
+  defp build_packages(dir, task, opts) do
+    {ok, failed} =
+      dir
+      |> packages()
+      |> Enum.split_with(fn rel ->
+        pkg = Path.join(dir, rel)
 
-      deps =
-        if File.dir?(Path.join(pkg, "deps")),
-          do: [],
-          else: [{"MIX_DEPS_PATH", Path.join(dir, "deps")}]
+        deps =
+          if File.dir?(Path.join(pkg, "deps")),
+            do: [],
+            else: [{"MIX_DEPS_PATH", Path.join(dir, "deps")}]
 
-      deps_compile(pkg, opts[:cmd], @envs, deps)
-    end
+        deps_compile(pkg, opts[:cmd], task, @envs, deps) == []
+      end)
+
+    {length(ok), failed}
   end
 
-  defp deps_compile(dir, run, envs, extra) do
-    for env <- envs do
-      case run.(["mix", "deps.compile"], dir, [{"MIX_ENV", env} | extra]) do
-        {_, 0} -> :ok
-        _ -> File.rm_rf!(Path.join([dir, "_build", env, "lib"]))
-      end
+  # The envs whose build failed.
+  defp deps_compile(dir, run, task, envs, extra) do
+    for env <- envs, not match?({_, 0}, run.(["mix", task], dir, [{"MIX_ENV", env} | extra])) do
+      File.rm_rf!(Path.join([dir, "_build", env, "lib"]))
+      env
     end
   end
 

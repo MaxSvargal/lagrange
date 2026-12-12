@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-446/S4
+    test: packages/lagrange_loop/test/lagrange/loop/warm_package_seed_cost_test.exs
+    app: lagrange_loop
