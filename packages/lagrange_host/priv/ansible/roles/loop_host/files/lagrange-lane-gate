@@ -21,7 +21,8 @@
 #   the seat. Everything the entry prints goes to stderr. Once the command ends, stdout gets one tar archive of its
 #   result (the work tree, index and HEAD it left, as a bundle, and a build when SPEC asks for one). A mix gate never
 #   joins another run, runs attached only and takes no --commit. Another host sends its fallback run here with --fallback
-#   (coding-loop/FR-1919), refused with exit 75 while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT (80) busy or more.
+#   (coding-loop/FR-1919), refused with exit 75 while this host's CPU is LAGRANGE_MIX_CPU_CEIL_PCT (80) busy or more;
+#   an admitted one runs under the CPU quota that leaves the host at LANE_GATE_FALLBACK_CPU_MAX_PCT (testing/FR-9162).
 #   `seats` (coding-loop/FR-1920), read only, prints "lane-gate: F of N seats of REPO free": the seats a light run could
 #   take now, none while the idle cores are under the floor; `seats --class land` counts against a landing's floor.
 #   `admission GATE` (coding-loop/FR-1593), takes no seat: "admit GATE; FACTS" (exit 0) when a claim of GATE
@@ -2582,6 +2583,16 @@ if [ -n "$queue_wait" ]; then
 elif [ "$wall" -gt 0 ]; then
   deadline=$(($(date +%s) + wall))
   limit=(--property=RuntimeMaxSec=$((wall + grace)))
+fi
+# A fallback run of another host gets what is left of this host's CPU under LANE_GATE_FALLBACK_CPU_MAX_PCT as read
+# now, at least one core (testing/FR-9162).
+if [ -n "$fallback_claim" ] && [ -n "${LANE_GATE_FALLBACK_CPU_MAX_PCT:-}" ]; then
+  busy_now="$(cpu_busy)"
+  quota="$(awk -v m="$LANE_GATE_FALLBACK_CPU_MAX_PCT" -v b="${busy_now:-0}" -v n="$(nproc 2> /dev/null || echo 1)" \
+    'BEGIN { q = int((m - b) * n); if (q < 100) q = 100; print q }')"
+  limit+=(--property=CPUQuota="$quota%")
+  printf 'lane-gate: a fallback run at CPU %s%% busy gets a quota of %s%%, under the host bound of %s%%\n' \
+    "${busy_now:-unread}" "$quota" "$LANE_GATE_FALLBACK_CPU_MAX_PCT" >&2
 fi
 # The bound a claim judges this holder by: the wall time, plus the longest heavy queue wait for a run that may wait
 # there (deployment/FR-1605).
