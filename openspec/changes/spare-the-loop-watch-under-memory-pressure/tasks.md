@@ -1,6 +1,6 @@
 ## 1. The watch outlives the runs (`deployment/FR-2637`)
 
-- [ ] 1.1 Write `deployment/FR-2637/S1` to `S3` first in `packages/lagrange_host/test/loop_host_watch_floor_test.exs`,
+- [ ] 1.1 Write `deployment/FR-2637/S1` to `S3` first in `packages/lagrange_host/test/loop_host_watch_floor_test.exs`, {tier: standard}
   then add `lagrange_loop_watch_memory_min_pct`, its sum and `lagrange_loop_watch_units` to the role defaults, the fit
   check and the floor drop-ins of `user.slice`, `user-UID.slice` and `user@UID.service` to `slices.yml`, `MemoryMin` to
   `app.slice-10-lagrange.conf.j2`, `ManagedOOMPreference=prefer` to `lagrange-runs.slice.j2`, the watch unit's
@@ -19,7 +19,7 @@
 
 ## 2. No run starts into memory pressure (`deployment/FR-2638`)
 
-- [ ] 2.1 Write `deployment/FR-2638/S1` and `S2` first in
+- [ ] 2.1 Write `deployment/FR-2638/S1` and `S2` first in {tier: standard}
   `packages/lagrange_host/test/loop_host_lane_gate_mem_pressure_test.exs`, then read `full avg10` of
   `/proc/pressure/memory` (`LAGRANGE_LANE_GATE_MEM_PRESSURE` in tests) in `lagrange-lane-gate`, refuse in `host_busy`
   over `LANE_GATE_MEM_PRESSURE` (default 10), hold a heavy `--wait` claim in the heavy queue on it, stop the filler on
@@ -40,5 +40,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `lagrange-lane-run lagrange precommit --wait 7000` on the head and `mix openspec.check`. Verify each exits
+- [ ] 3.1 Run `lagrange-lane-run lagrange precommit --wait 7000` on the head and `mix openspec.check`. Verify each exits {tier: gate}
   0. {no-behavior: gate runs}
