@@ -12,7 +12,7 @@
   Fault-injection plan: the review module -- commit every file the session wrote; S2's approved edit is committed and S2 fails.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/health_pass/reviews.ex -- read the report directory's mtime instead of the newest report's; S3 fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/review_daily_test.exs` green on the 178 lane gate.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review.ex:397 -- every path the session wrote accepted and committed
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review/paths.ex:49 -- every path the session wrote accepted and committed
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_daily_test.exs:139 -- coding-loop/FR-1906/S2 found the approved proposal rewritten on the branch
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/health_pass/reviews.ex:26 -- the mtime of the daily directory read instead of the newest report's
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_daily_test.exs:157 -- coding-loop/FR-1906/S3 found no review:missed:daily
@@ -23,7 +23,7 @@
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/review_figures_test.exs` green on the 178 lane gate.
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review/figures.ex:207 -- a lease whose loop runs under a live holder counted as stale
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_figures_test.exs:137 -- coding-loop/FR-1906/S4 read stale_leases 3, not 2
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review.ex:427 -- a new draft without `## Metric` passed as fit and committed
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review/paths.ex:90 -- a new draft without `## Metric` passed as fit and committed
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_figures_test.exs:203 -- coding-loop/FR-1906/S5 committed no-metric beside stale-leases
 
 ## 3. The weekly review and the timers (`coding-loop/FR-1907`)
@@ -31,13 +31,13 @@
 - [x] 3.1 After 2.1, write `coding-loop/FR-1907/S2` and `S3` first in `packages/lagrange_loop/test/lagrange/loop/review_weekly_test.exs`; red on the base. Then add `--weekly`, its prompt and the `review:missed:weekly` check, and the two timers and services in the `loop_host` role beside `lagrange-steward.timer.j2`, with their render tests. {after: 2.1} {tokens: 50000}
   Fault-injection plan: the review module -- cap weekly drafts at the daily cap; S2 holds two drafts and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/review_weekly_test.exs` and the `loop_host` role's render tests green on the 178 lane gate.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review.ex:389 -- weekly drafts capped at the daily cap of 2
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review/paths.ex:41 -- weekly drafts capped at the daily cap of 2
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_weekly_test.exs:65 -- coding-loop/FR-1907/S2 held w1 and w2 only
 
 - [x] 3.2 After 3.1, write `coding-loop/FR-1907/S4` first in `packages/lagrange_loop/test/lagrange/loop/review_weekly_test.exs`; red on 3.1. Then add the five nearest debt rows of design D10 to the weekly prompt and the report's `Process` section. {after: 3.1} {tokens: 20000}
   Fault-injection plan: the review module -- take the five farthest rows; S4 fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/review_weekly_test.exs` green on the 178 lane gate.
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review.ex:173 -- the five farthest debt rows taken
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/review/weekly.ex:77 -- the five farthest debt rows taken
   Caught-by: packages/lagrange_loop/test/lagrange/loop/review_weekly_test.exs:127 -- coding-loop/FR-1907/S4 read d3, due 2027-03-01, first
 
 ## 4. Gates and the probe

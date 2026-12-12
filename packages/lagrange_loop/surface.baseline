@@ -28,7 +28,6 @@ test-only Lagrange.Loop.HealthPass.limits/0
 test-only Lagrange.Loop.HostProfile.restore/1
 test-only Lagrange.Loop.Inbox.wait/3
 test-only Lagrange.Loop.Locks.migrates?/2
-test-only Lagrange.Loop.Prepared.kind/0
 test-only Lagrange.Loop.Priority.set/4
 test-only Lagrange.Loop.Prompt.findings_shown/0
 test-only Lagrange.Loop.Prompt.reviewer/6
