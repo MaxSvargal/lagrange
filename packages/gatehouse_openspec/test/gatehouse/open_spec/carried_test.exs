@@ -70,6 +70,22 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     assert Carried.of(ctx.main, "fix-it", except: "lane/fix-1") == []
   end
 
+  @tag scenario: "coding-loop/FR-10011/S1"
+  test "a hand-back branch deleted on origin carries nothing, though its tracking ref stays", ctx do
+    head =
+      handback(
+        ctx.main,
+        "lane/fix-2",
+        %{"lib/a.ex" => "a"},
+        "Fix it\n\nChange: fix-it\nTask: 1.1"
+      )
+
+    git(ctx.main, ~w(push -q origin --delete lane/fix-2))
+    git(ctx.main, ["update-ref", "refs/remotes/origin/lane/fix-2", head])
+
+    assert Carried.of(ctx.main, "fix-it") == []
+  end
+
   @tag scenario: "coding-loop/FR-10011/S2"
   test "a landed code commit naming an open task carries the change", ctx do
     put(ctx.main, "lib/a.ex", "a")
