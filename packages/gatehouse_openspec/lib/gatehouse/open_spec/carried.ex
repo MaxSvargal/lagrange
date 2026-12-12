@@ -1,7 +1,7 @@
 defmodule Gatehouse.OpenSpec.Carried do
   @moduledoc """
   What already carries a change (`coding-loop/FR-10011`): the hand-back branches,
-  `lane/*` branches of `origin` whose head `origin/BASE` does not hold, with a
+  `lane/*` branches `origin` still holds whose head `origin/BASE` does not hold, with a
   commit outside it naming the change in a `Change:` trailer, and the commits
   on `origin/BASE` changing a path outside `openspec/` that name a task the
   base's `tasks.md` leaves open, or name the change with no task while none of
@@ -22,6 +22,7 @@ defmodule Gatehouse.OpenSpec.Carried do
   @spec handbacks(Path.t()) :: [handback()]
   def handbacks(root) do
     main = main(root)
+    live = live_lanes(root)
 
     with {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", main <> "^{commit}"]),
          {:ok, out} <-
@@ -33,6 +34,7 @@ defmodule Gatehouse.OpenSpec.Carried do
       found =
         for line <- String.split(out, "\n", trim: true),
             [ref, head, at] <- [String.split(line, "\t")],
+            live?(live, ref),
             not match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main])),
             {:ok, log} <- [git(root, ["log", "--format=%B%x1e", main <> ".." <> head])] do
           %{
@@ -108,6 +110,25 @@ defmodule Gatehouse.OpenSpec.Carried do
       _ -> []
     end
   end
+
+  # The lane branches origin holds now: a remote-tracking ref of a branch
+  # deleted or archived on origin is stale and carries nothing. Unreadable
+  # origin keeps every tracking ref (the check stays as strict as before).
+  defp live_lanes(root) do
+    case git(root, ["ls-remote", "--heads", "origin", "refs/heads/lane/*"]) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n", trim: true),
+            [_sha, "refs/heads/" <> name] <- [String.split(line, "\t")],
+            into: MapSet.new(),
+            do: name
+
+      :error ->
+        :unknown
+    end
+  end
+
+  defp live?(:unknown, _ref), do: true
+  defp live?(live, "refs/remotes/origin/" <> name), do: MapSet.member?(live, name)
 
   defp openspec?(path), do: String.starts_with?(path, "openspec/")
 
