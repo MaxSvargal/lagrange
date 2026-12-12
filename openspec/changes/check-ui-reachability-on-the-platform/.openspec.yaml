@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-11
-status: draft
+status: approved
 metric: product_ui_reachability_gate_copies lower
 level: process
 depends_on: []
