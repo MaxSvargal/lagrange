@@ -7,3 +7,4 @@ blast_radius: coupled
 autonomy: attended
 stream: loop
 origin: agent
+metric: task_time_waiting_on_a_dependency_pct lower
