@@ -32,7 +32,7 @@ defmodule Gatehouse.Endings do
     days = Keyword.get(opts, :days, settings.notice_days)
     steps = Keyword.get_lazy(opts, :steps, fn -> steps(Gatehouse.Config.read(root)) end)
 
-    for ending <- windows(steps) ++ debt(root, settings),
+    for ending <- windows(steps) ++ groups(root, settings),
         left = Date.diff(ending.until, today),
         left in 0..days//1 do
       Map.put(ending, :days, left)
@@ -76,9 +76,14 @@ defmodule Gatehouse.Endings do
     end
   end
 
-  defp debt(_root, %{ratchet_table: false}), do: []
+  @doc """
+  The debt rows of `root` grouped by file, owner and end date, each as an
+  ending without `days`, with `rows`, its row count.
+  """
+  @spec groups(Path.t(), Bookkeeping.settings()) :: [map()]
+  def groups(_root, %{ratchet_table: false}), do: []
 
-  defp debt(root, settings) do
+  def groups(root, settings) do
     rows =
       for path <- Debt.tracked(root, settings),
           options = Bookkeeping.ratchet(path, settings),
@@ -99,7 +104,8 @@ defmodule Gatehouse.Endings do
         item: "#{rows(length(keys))} of `#{path}` (#{shown}#{more})",
         file: path,
         until: date,
-        owner: owner
+        owner: owner,
+        rows: length(keys)
       }
     end
   end

@@ -7,7 +7,9 @@ defmodule Gatehouse.Bookkeeping.Debt do
   and each row of a `debt: true` file names an owner and an end date. A
   row past its date or without either fails. A project with no
   `ratchets:` table is not checked. Each ending of `Gatehouse.Endings` is a
-  finding that does not block (`verification/FR-9153`). "Today" is
+  finding that does not block (`verification/FR-9153`), as is each group of
+  rows ending within `warn_days:` (`testing/FR-1070`) and each end date more
+  than `cliff:` rows share across the debt files (`testing/FR-1071`). "Today" is
   `Gatehouse.Warns.today/1` (`verification/FR-9154`).
   """
 
@@ -36,12 +38,51 @@ defmodule Gatehouse.Bookkeeping.Debt do
         []
       end
 
-    rows ++ notices(root, today, opts)
+    notices = Endings.near(root, today, opts)
+    groups = if settings.ratchet_table, do: Endings.groups(root, settings), else: []
+
+    rows ++
+      for(ending <- notices, do: notice(ending.file, Endings.text(ending))) ++
+      warnings(groups, MapSet.new(notices, & &1.key), today, settings.warn_days) ++
+      cliffs(groups, today, settings.cliff)
   end
 
-  defp notices(root, today, opts) do
-    for ending <- Endings.near(root, today, opts),
-        do: %Finding{rule: "debt", file: ending.file, message: Endings.text(ending)}
+  defp notice(file, message), do: %Finding{rule: "debt", file: file, message: message}
+
+  defp warnings(groups, named, today, days) do
+    for group <- Enum.sort_by(groups, &{Date.to_iso8601(&1.until), &1.file, &1.owner}),
+        left = Date.diff(group.until, today),
+        days > 0 and left in 0..days//1,
+        not MapSet.member?(named, group.key) do
+      notice(
+        group.file,
+        "#{group.item}: ends on #{group.until}, #{left(left)} (owner #{group.owner}); " <>
+          "pay before then, or move the date in a commit (testing/FR-1070)"
+      )
+    end
+  end
+
+  defp left(0), do: "today"
+  defp left(1), do: "in 1 day"
+  defp left(days), do: "in #{days} days"
+
+  defp cliffs(groups, today, cliff) do
+    for {until, dated} <- groups |> Enum.group_by(& &1.until) |> Enum.sort_by(&elem(&1, 0), Date),
+        not Date.before?(until, today),
+        count = dated |> Enum.map(& &1.rows) |> Enum.sum(),
+        count > cliff do
+      files =
+        dated
+        |> Enum.group_by(& &1.file, & &1.rows)
+        |> Enum.sort()
+        |> Enum.map_join(", ", fn {file, rows} -> "#{file} #{Enum.sum(rows)}" end)
+
+      notice(
+        nil,
+        "#{count} debt rows end on #{until}, over the cliff of #{cliff} (#{files}): " <>
+          "move some to a date with fewer (testing/FR-1071)"
+      )
+    end
   end
 
   defp entry_problems(options) do

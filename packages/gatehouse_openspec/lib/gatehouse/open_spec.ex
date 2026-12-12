@@ -57,7 +57,8 @@ defmodule Gatehouse.OpenSpec do
     tiers: [:gate, :mechanical, :standard, :deep],
     deep_capabilities: [],
     tenant_fields: ["tenant_id"],
-    id_remote: "server"
+    id_remote: "server",
+    debt: []
   ]
 
   @impl true
@@ -172,6 +173,8 @@ defmodule Gatehouse.OpenSpec do
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
   * `id_remote` -- the git remote that holds the id claims, `refs/ids/*`
     (`verification/FR-1158`), `"server"` by default; `nil`, none.
+  * `debt` -- the debt ledger's keys (`testing/FR-1439`, `FR-1441`), listed
+    at `Gatehouse.OpenSpec.Debt.settings/1`; `[]`, the defaults.
   * `metrics_targets` -- the file, relative to the root, holding the
     weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
     default.

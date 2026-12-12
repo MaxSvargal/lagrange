@@ -126,6 +126,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `lagrange-prepush --attach [REPO] BRANCH`, `--wait SHA` | reattach to the newest run of a branch, or wait on a run again after a lost wait; a killed waiter leaves the run alone, and `--wait` can repeat (`deployment/FR-394`) |
 | `mix gatehouse.heavy cancel ID [--note TEXT]` | stop your own heavy run by the id `enqueue` printed: a queued one before it starts, a running one with every process it started, exit 130; an ended run is refused. Never `pkill` or `killall` a run by name |
 | `mix gatehouse.metrics [--repo PATH]...` | the weekly report: cost, speed and quality against their targets; each `MISSED` becomes a lane or a person item |
+| `mix gatehouse.debt [--json]`, `mix gatehouse.debt due [--write]` | the debt ledger: entries by origin, cost per metric, the budget, the expired entries and the 7- and 28-day trend; `due` lists what is due and `--write` drafts `pay-the-debt-due-<date>` at `priority: 0` for your approval |
 | `mix host.status` | staging host state |
 | `openspec validate CHANGE --strict` | a draft you wrote |
 
