@@ -139,6 +139,7 @@ defmodule Lagrange.Loop.WarmPackageSeedCostTest do
     old = Warm.key_of_commit(root, "main")
     assert {:ok, _} = Warm.seed(pool.warm, old)
     assert_received {:compiled_dep, ^scratch}
+    assert_received {:compiled_dep, ^pkg}
 
     File.rm_rf!(scratch)
     write!(root, "mix.lock", @new)

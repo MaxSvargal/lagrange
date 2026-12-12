@@ -56,8 +56,8 @@ defmodule Lagrange.Loop.WatchBuildMixTest do
     git!(root, ["add", "-A"])
     git!(root, ["commit", "-q", "-m", "land"])
     b = commit(root, "main")
-    git!(root, ["checkout", "-q", "--detach", a])
     git!(root, ["update-ref", "refs/remotes/origin/green", b])
+    git!(root, ["reset", "-q", "--hard", a])
     Store.log(Store.dir(root), %{"branch" => "loop/x", "outcome" => "landed", "merge" => b})
     calls = Path.join(dir, "mix.calls")
 

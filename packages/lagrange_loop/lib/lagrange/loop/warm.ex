@@ -626,6 +626,7 @@ defmodule Lagrange.Loop.Warm do
     warm = Path.dirname(seed)
     scratch = Path.join([warm, ".scratch", Path.basename(repo)])
     opts = Keyword.put(opts, :cmd, niced(opts[:cmd] || (&Lagrange.Loop.Prepared.run_mix/3)))
+    File.mkdir_p!(Path.dirname(scratch))
 
     holding(scratch <> ".lock", opts, fn ->
       {{result, from, built, failed}, cost} =
