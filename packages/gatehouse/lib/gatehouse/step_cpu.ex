@@ -213,7 +213,7 @@ defmodule Gatehouse.StepCpu do
   defp read(state) do
     server = self()
     roots = for {port, leader} <- state.live, os_pid = os_pid(port), do: {port, leader, os_pid}
-    spawn(fn -> send(server, {:read, roots, table()}) end)
+    spawn(fn -> send(server, {:read, roots, table(for {_, _, pid} <- roots, do: pid)}) end)
     %{state | reading: true}
   end
 
@@ -251,14 +251,45 @@ defmodule Gatehouse.StepCpu do
   end
 
   @doc false
-  # Every OS process as `pid => {ppid, cpu_ms}`, or `:error`.
-  def table do
+  # The OS processes under `pids` as `pid => {ppid, cpu_ms}`, or `:error`;
+  # on Linux only that tree is read.
+  def table(pids) do
     case :os.type() do
-      {:unix, :linux} -> proc_table()
-      _ -> ps_table()
+      {:unix, :linux} ->
+        if File.exists?("/proc/thread-self/children"),
+          do: proc_tree(pids, clock_tick(), %{}),
+          else: proc_table()
+
+      _ ->
+        ps_table()
     end
   rescue
     _ -> :error
+  end
+
+  defp proc_tree([], _tick, acc), do: acc
+
+  defp proc_tree([pid | rest], tick, acc) when is_map_key(acc, pid),
+    do: proc_tree(rest, tick, acc)
+
+  defp proc_tree([pid | rest], tick, acc) do
+    case File.read("/proc/#{pid}/stat") do
+      {:ok, line} -> proc_tree(children(pid) ++ rest, tick, Map.put(acc, pid, stat(line, tick)))
+      {:error, _} -> proc_tree(rest, tick, acc)
+    end
+  end
+
+  defp children(pid) do
+    case File.ls("/proc/#{pid}/task") do
+      {:ok, tids} ->
+        for tid <- tids,
+            {:ok, text} <- [File.read("/proc/#{pid}/task/#{tid}/children")],
+            child <- String.split(text),
+            do: String.to_integer(child)
+
+      {:error, _} ->
+        []
+    end
   end
 
   defp ps_table do
