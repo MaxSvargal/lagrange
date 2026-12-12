@@ -220,6 +220,7 @@ defmodule Lagrange.Loop.Watch do
     Inbox.withdraw_done(root, commit)
     Inbox.close_ended(root)
     Spend.same_ask(root, config)
+    Spend.lift_same_ask(root)
     live = live(root, pool(opts))
     lapse = [lapse_hours: config[:claim_lapse_hours]]
     root |> Claims.tend(lapse) |> Enum.each(&claim_lapsed(root, &1))
@@ -284,7 +285,9 @@ defmodule Lagrange.Loop.Watch do
         for(r <- rows, r.status in ["approved", "in-progress"], do: r.id),
         %{
           now: crash.now,
-          health: config[:health]
+          health: config[:health],
+          passes: Lagrange.Loop.HostCheck.passes(root),
+          load_per_core: config[:load_per_core]
         }
       )
 

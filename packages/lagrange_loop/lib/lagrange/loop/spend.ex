@@ -5,15 +5,16 @@ defmodule Lagrange.Loop.Spend do
   (`coding-loop/FR-453`) since its last `closed`, `landed` or `plan_landed`
   event and the last lift of its hold gets the hold `change:<id>` and one
   alert. Three or more runs of a change waiting on the same ask, ids and
-  numbers aside, place the same hold and one alert (`coding-loop/FR-286`).
-  `mix lagrange.loop resume --change NAME` lifts it.
+  numbers aside, place the same hold and one alert (`coding-loop/FR-286`);
+  the watch lifts it once fewer than 3 still wait (`coding-loop/FR-717`).
+  `mix lagrange.loop resume --change NAME` lifts either.
   """
   @moduledoc tier: :internal
 
   require Ash.Query
 
   alias Lagrange.Loop.{Inbox, Weights}
-  alias Lagrange.Loop.Store.{Event, Hold, TaskRun}
+  alias Lagrange.Loop.Store.{Event, Hold, Item, TaskRun}
 
   @ends ["closed", "landed", "plan_landed"]
 
@@ -54,6 +55,70 @@ defmodule Lagrange.Loop.Spend do
   end
 
   @doc """
+  Lifts with `lifted_by: watch` each active same-ask hold of `root` whose
+  change has fewer than 3 runs still waiting on one ask shape, closes its
+  `same_ask` items and records one `hold_lifted` event with the counts
+  read (`coding-loop/FR-717`). A run waits while it is `waiting` on an ask
+  no item decided. The holds lifted.
+  """
+  @spec lift_same_ask(Path.t()) :: [struct()]
+  def lift_same_ask(root) do
+    holds =
+      Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(
+        repo_root == ^root and like(target, "change:%") and by == "loop" and
+          contains(reason, "wait on the same ask")
+      )
+      |> Ash.read!()
+
+    if holds == [], do: [], else: lift_same_ask(root, holds)
+  end
+
+  defp lift_same_ask(root, holds) do
+    decided =
+      Item
+      |> Ash.Query.filter(repo_root == ^root and like(target, "ask:%") and not is_nil(decision))
+      |> Ash.read!()
+      |> MapSet.new(fn %{target: "ask:" <> run} -> run end)
+
+    waiting =
+      TaskRun
+      |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+      |> Ash.Query.filter(state == :waiting and not is_nil(ask))
+      |> Ash.read!()
+      |> Enum.reject(&MapSet.member?(decided, &1.id))
+      |> Enum.group_by(& &1.change, &shape(&1.ask))
+
+    for %{target: "change:" <> change} = hold <- holds,
+        counts = Enum.frequencies(Map.get(waiting, change, [])),
+        Enum.all?(counts, fn {_, n} -> n < 3 end) do
+      lifted = Ash.update!(hold, %{lifted_by: "watch"}, action: :lift)
+      Inbox.close(root, "same-ask:#{change}:")
+      most = counts |> Map.values() |> Enum.max(fn -> 0 end)
+
+      Ash.create!(
+        Event,
+        %{
+          repo_root: root,
+          change: change,
+          kind: "hold_lifted",
+          data: %{
+            "hold" => hold.target,
+            "lifted_by" => "watch",
+            "rule" => "same_ask",
+            "waiting" => most,
+            "reason" => "#{most} runs of #{change} still wait on one ask, fewer than 3"
+          }
+        },
+        action: :record
+      )
+
+      lifted
+    end
+  end
+
+  @doc """
   The shape of `text`: uuids and hex shas become `ID` and other digit runs
   `N`, so two texts that differ only in ids and counts share one shape.
   """
@@ -70,7 +135,7 @@ defmodule Lagrange.Loop.Spend do
 
     reason =
       "held: #{length(runs)} runs of change #{change} wait on the same ask (#{ids}): " <>
-        "#{hd(runs).ask}; answer one, then lift it with mix lagrange.loop resume --change #{change}"
+        "#{hd(runs).ask}; answer one: the watch lifts the hold once fewer than 3 runs wait on it"
 
     alert =
       Inbox.alert(root, config, %{

@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.Failures do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Crashes, Git, Inbox}
+  alias Lagrange.Loop.{Crashes, Git, HostCheck, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @oom "Failed with result 'oom-kill'"
@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.Failures do
           now: DateTime.t(),
           health: keyword()
         }) :: %{String.t() => head()}
-  def held(root, {base, commit}, approved, %{now: now, health: health}) do
+  def held(root, {base, commit}, approved, %{now: now, health: health} = at) do
     {loops, aside} = read(root)
 
     platform = platform(root)
@@ -68,11 +68,13 @@ defmodule Lagrange.Loop.Failures do
           do: {change, Enum.take_while(ls, failed?)}
 
     events = loop_events(root, for({_, ls} <- newest, l <- ls, do: l.id))
-    tick = %{base: base, now: now}
+    limit = at[:load_per_core]
+    tick = %{base: base, now: now, passes: at[:passes] || [], limit: limit}
+    class_of = &if(HostCheck.class(&1, limit), do: "transient", else: class(&1))
 
     Map.new(newest, fn {change, [loop | _] = row} ->
       mine = Map.get(events, loop.id, [])
-      class = class(mine)
+      class = class_of.(mine)
 
       head = %{
         change: change,
@@ -81,7 +83,11 @@ defmodule Lagrange.Loop.Failures do
         class: class,
         error: error(mine),
         placement: Enum.any?(mine, &(&1.kind == "worktree_failed")),
-        count: row |> Enum.take_while(&(class(Map.get(events, &1.id, [])) == class)) |> length(),
+        host: HostCheck.class(mine, limit),
+        count:
+          row
+          |> Enum.take_while(&(class_of.(Map.get(events, &1.id, [])) == class))
+          |> length(),
         of: health[:failed_retries] || 2,
         hours: health[:failed_retry_hours] || 6
       }
@@ -188,6 +194,17 @@ defmodule Lagrange.Loop.Failures do
           {:final,
            "failed #{count} times in a row, #{retries} of #{retries} retries used; " <>
              "the watch does not start it again until mix lagrange.loop resume --change #{head.change} hands it back"}
+
+        head.class == "transient" and head[:host] != nil and tick[:passes] not in [nil, []] ->
+          case HostCheck.green(tick.passes, head.at, tick[:limit], tick.now) do
+            nil ->
+              {:waiting,
+               "retries at the first steward pass that reads the host green (#{head.host}) #{of}"}
+
+            pass ->
+              {:due,
+               "retries now: the steward read the host green at #{iso(pass.inserted_at)} #{of}"}
+          end
 
         head.class == "transient" ->
           until = DateTime.add(head.at, backoff(head, count))
