@@ -54,6 +54,7 @@ defmodule Lagrange.Loop.Status do
         in_progress(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
+        Lagrange.Loop.PinWatch.lines(root) <>
         approved(root) <> text
 
     case profile do
@@ -735,7 +736,8 @@ defmodule Lagrange.Loop.Status do
         ),
       "metrics" => metrics(events),
       "output" => output(root),
-      "handbacks" => Lagrange.Loop.Handbacks.json(root)
+      "handbacks" => Lagrange.Loop.Handbacks.json(root),
+      "pins" => Lagrange.Loop.PinWatch.json(root)
     }
   end
 

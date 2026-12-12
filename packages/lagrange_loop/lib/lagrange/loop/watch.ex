@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.Watch do
   behind it (`Lagrange.Loop.Reap`, `coding-loop/FR-381`). Last, it hands the base head to the staging deploy
   (`Lagrange.Loop.Staging`, `coding-loop/FR-045`), and starts the dependency
   refresh for each new audit finding on the base (`Lagrange.Loop.DepsRefresh`,
-  `coding-loop/FR-577`). A landing of the loop's
+  `coding-loop/FR-577`), and raises the pins the estate marks for raising
+  (`Lagrange.Loop.PinWatch`, `coding-loop/FR-625`). A landing of the loop's
   own code moves the loop's checkout and unit onto it between turns
   (`Lagrange.Loop.CodeFollow`, `coding-loop/FR-966`). A base diverged from its
   upstream only by the runner's commits is healed in the tick
@@ -508,6 +509,7 @@ defmodule Lagrange.Loop.Watch do
         Keyword.merge([worktrees: opts[:worktrees]], opts[:pin_bump] || [])
       )
     )
+    |> Map.put(:pin_raise, Lagrange.Loop.PinWatch.tick(root, base, config, pin_watch(root, opts)))
     |> Map.put(
       :deps_refresh,
       Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
@@ -3245,16 +3247,49 @@ defmodule Lagrange.Loop.Watch do
     Lagrange.Loop.Train.lander(root, config, start)
   end
 
-  defp lander_unit(root, opts) do
-    key = :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+  defp lander_unit(root, opts),
+    do: own_unit(root, "lagrange-land-" <> unit_key(root), ["gatehouse.land", "run"], opts)
+
+  defp unit_key(root),
+    do: :crypto.hash(:sha256, root) |> Base.encode16(case: :lower) |> binary_part(0, 8)
+
+  # `coding-loop/FR-625`: a raise runs as the lander does, in a unit of its own, without a wait.
+  defp pin_watch(root, opts) do
+    unit = fn dep -> "lagrange-pin-raise-#{unit_key(root)}-#{dep}" end
+
+    starter =
+      case opts[:start] do
+        :unit ->
+          systemctl = find("systemctl", path(opts))
+
+          [
+            start: &own_unit(root, unit.(&1), ["lagrange.loop", "raise", &1, "--to", &2], opts),
+            live: &match?({_, 0}, System.cmd(systemctl, ["--user", "is-active", unit.(&1)]))
+          ]
+
+        :task ->
+          [
+            start: fn dep, target ->
+              Task.start(fn -> Lagrange.Loop.PinRaise.run(root, dep, to: target) end)
+            end
+          ]
+
+        fun when is_function(fun, 3) ->
+          [start: &fun.("raise", [&1], root: root, to: &2)]
+      end
+
+    [now: opts[:now]] ++ starter
+  end
+
+  defp own_unit(root, name, command, opts) do
     env_file = Path.join([System.user_home!(), ".config", "lagrange", "loop.env"])
 
     with {:ok, mix} <- toolchain_mix(opts) do
       args =
-        ["--user", "--unit", "lagrange-land-" <> key, "--slice", Lagrange.Loop.Limits.slice()] ++
+        ["--user", "--unit", name, "--slice", Lagrange.Loop.Limits.slice()] ++
           ["--collect", "--working-directory", root, "-p", "EnvironmentFile=-" <> env_file] ++
           Enum.flat_map(@passed, &["--setenv", &1]) ++
-          ["--", mix, "gatehouse.land", "run"]
+          ["--", mix | command]
 
       case System.cmd(find("systemd-run", path(opts)), args, stderr_to_stdout: true) do
         {_, 0} -> :ok

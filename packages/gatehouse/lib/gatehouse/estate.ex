@@ -14,7 +14,7 @@ defmodule Gatehouse.Estate do
   @host_keys ~w(address user loop_owner mirror_root loops prepush steward)a
   @repo_keys ~w(role host branch public forward pins loop prepush checkout staging steward dir)a
   @roles ~w(platform product library)a
-  @raises ~w(manual after_green_main)a
+  @raises ~w(manual after_green_main after_main)a
   @pointer_keys ~w(estate root dirs)a
 
   @type repo :: %{
@@ -475,7 +475,8 @@ defmodule Gatehouse.Estate do
                file,
                lines,
                path ++ [dep],
-               "is not `[raise: :manual]` or `[raise: :after_green_main]`"
+               "is not `[raise: :manual]`, `[raise: :after_green_main]` or " <>
+                 "`[raise: :after_main]`"
              )}
 
           error ->
