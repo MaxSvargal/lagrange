@@ -26,7 +26,8 @@ defmodule Gatehouse.Bookkeeping do
     hints: %{},
     ratchets: [],
     notice_days: 3,
-    warn_days: 30
+    warn_days: 30,
+    cliff: 200
   ]
   @default_ratchets [
     {["**/hand_lines.ceiling"], owner: "lagrange_test_kit", ratchet: :down},
@@ -53,7 +54,8 @@ defmodule Gatehouse.Bookkeeping do
           ratchets: [{Regex.t(), [String.t()], keyword()}],
           ratchet_table: boolean(),
           notice_days: non_neg_integer(),
-          warn_days: non_neg_integer()
+          warn_days: non_neg_integer(),
+          cliff: non_neg_integer()
         }
   @type band :: {non_neg_integer(), non_neg_integer()}
   @type row :: %{
@@ -102,7 +104,9 @@ defmodule Gatehouse.Bookkeeping do
   `notice_days:` (default 3) is how many days before its end a debt row or
   a step's warning is named (`verification/FR-9153`); `warn_days:` (default
   30) how many days before its end a group of debt rows is reported
-  (`testing/FR-1070`). After the
+  (`testing/FR-1070`), and `cliff:` (default 200) how many rows one end
+  date may hold across the debt files before it is reported
+  (`testing/FR-1071`). After the
   project's entries, `**/hand_lines.ceiling` and `**/unchecked_rules.ceiling` are always
   `ratchet: :down` limits (`testing/FR-1263`), and after the project's `kinds:`,
   `**/access.matrix` is a `:lock` that only tightens without a change
@@ -146,6 +150,7 @@ defmodule Gatehouse.Bookkeeping do
       ratchet_table: Keyword.fetch!(section, :ratchets) != [],
       notice_days: Keyword.fetch!(section, :notice_days),
       warn_days: Keyword.fetch!(section, :warn_days),
+      cliff: Keyword.fetch!(section, :cliff),
       ratchets:
         Enum.map(Keyword.fetch!(section, :ratchets) ++ @default_ratchets, fn {globs, options} ->
           {Gatehouse.Glob.to_regex(globs), List.wrap(globs), options}

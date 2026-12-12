@@ -152,4 +152,48 @@ defmodule Gatehouse.BookkeepingDebtTest do
 
     assert Debt.findings(root, @today) == []
   end
+
+  @cliff_config """
+  [
+    bookkeeping: [
+      kinds: [baseline: ["baselines/*.tsv"]],
+      ratchets: [{"baselines/*.tsv", owner: "@ana", debt: true}]
+    ]
+  ]
+  """
+
+  @tag scenario: "testing/FR-1071/S1"
+  test "a date more than 200 rows share across files is one cliff finding", %{tmp_dir: root} do
+    date = in_days(60)
+
+    project(
+      root,
+      [
+        {"baselines/a.tsv", Enum.join(rows(150, "@o", date))},
+        {"baselines/b.tsv", Enum.join(rows(90, "@p", date))}
+      ],
+      @cliff_config
+    )
+
+    assert [cliff] = Debt.findings(root, @today)
+    refute cliff.blocking
+    assert cliff.message =~ "#{date}"
+    assert cliff.message =~ "240 debt rows"
+    assert cliff.message =~ "baselines/a.tsv 150"
+    assert cliff.message =~ "baselines/b.tsv 90"
+  end
+
+  @tag scenario: "testing/FR-1071/S2"
+  test "a spread schedule reports no cliff", %{tmp_dir: root} do
+    project(
+      root,
+      [
+        {"baselines/a.tsv", Enum.join(rows(150, "@o", in_days(60)))},
+        {"baselines/b.tsv", Enum.join(rows(150, "@p", in_days(67)))}
+      ],
+      @cliff_config
+    )
+
+    assert Debt.findings(root, @today) == []
+  end
 end

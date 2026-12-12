@@ -8,7 +8,8 @@ defmodule Gatehouse.Bookkeeping.Debt do
   row past its date or without either fails. A project with no
   `ratchets:` table is not checked. Each ending of `Gatehouse.Endings` is a
   finding that does not block (`verification/FR-9153`), as is each group of
-  rows ending within `warn_days:` (`testing/FR-1070`). "Today" is
+  rows ending within `warn_days:` (`testing/FR-1070`) and each end date more
+  than `cliff:` rows share across the debt files (`testing/FR-1071`). "Today" is
   `Gatehouse.Warns.today/1` (`verification/FR-9154`).
   """
 
@@ -42,7 +43,8 @@ defmodule Gatehouse.Bookkeeping.Debt do
 
     rows ++
       for(ending <- notices, do: notice(ending.file, Endings.text(ending))) ++
-      warnings(groups, MapSet.new(notices, & &1.key), today, settings.warn_days)
+      warnings(groups, MapSet.new(notices, & &1.key), today, settings.warn_days) ++
+      cliffs(groups, today, settings.cliff)
   end
 
   defp notice(file, message), do: %Finding{rule: "debt", file: file, message: message}
@@ -63,6 +65,25 @@ defmodule Gatehouse.Bookkeeping.Debt do
   defp left(0), do: "today"
   defp left(1), do: "in 1 day"
   defp left(days), do: "in #{days} days"
+
+  defp cliffs(groups, today, cliff) do
+    for {until, dated} <- groups |> Enum.group_by(& &1.until) |> Enum.sort_by(&elem(&1, 0), Date),
+        not Date.before?(until, today),
+        count = dated |> Enum.map(& &1.rows) |> Enum.sum(),
+        count > cliff do
+      files =
+        dated
+        |> Enum.group_by(& &1.file, & &1.rows)
+        |> Enum.sort()
+        |> Enum.map_join(", ", fn {file, rows} -> "#{file} #{Enum.sum(rows)}" end)
+
+      notice(
+        nil,
+        "#{count} debt rows end on #{until}, over the cliff of #{cliff} (#{files}): " <>
+          "move some to a date with fewer (testing/FR-1071)"
+      )
+    end
+  end
 
   defp entry_problems(options) do
     headroom = options[:headroom]

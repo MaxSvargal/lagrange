@@ -78,7 +78,7 @@ defmodule Gatehouse.Endings do
 
   @doc """
   The debt rows of `root` grouped by file, owner and end date, each as an
-  ending without `days`.
+  ending without `days`, with `rows`, its row count.
   """
   @spec groups(Path.t(), Bookkeeping.settings()) :: [map()]
   def groups(_root, %{ratchet_table: false}), do: []
@@ -104,7 +104,8 @@ defmodule Gatehouse.Endings do
         item: "#{rows(length(keys))} of `#{path}` (#{shown}#{more})",
         file: path,
         until: date,
-        owner: owner
+        owner: owner,
+        rows: length(keys)
       }
     end
   end
