@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.Claims do
   A claim lapses and counts as none for every reader: `merged` once its
   `head` is on the remote's `main` and is not its `base`
   (`coding-loop/FR-611`), `idle` when not refreshed for `claim_lapse_hours`
-  (`coding-loop/FR-344`), and `gone` when older than an hour, held on this
+  (`coding-loop/FR-344`) by its holder or by the watch on its heartbeat,
+  and `gone` when older than an hour, held on this
   host and its holder gone (for a loop, its checkout or its watch process).
   A `freeze/` holder never lapses. A lapsed claim is replaced under a lease
   by the next taker; `tend/2` deletes the merged and idle ones for the watch.
@@ -43,11 +44,19 @@ defmodule Lagrange.Loop.Claims do
 
   @doc """
   The live claims of `root`'s remote with their holders and the locks they
-  hold (`coding-loop/FR-402`), by change; none when it does not answer.
-  `:lapse_hours` as for `read/2`.
+  hold (`coding-loop/FR-402`), and the holder's `branch`, `host` and the
+  `time` of the last take or refresh (`coding-loop/FR-392`), by change;
+  none when it does not answer. `:lapse_hours` as for `read/2`.
   """
   @spec live(Path.t(), keyword()) :: [
-          %{change: String.t(), holder: String.t(), locks: [Locks.lock()]}
+          %{
+            change: String.t(),
+            holder: String.t(),
+            locks: [Locks.lock()],
+            branch: String.t(),
+            host: String.t(),
+            time: DateTime.t() | nil
+          }
         ]
   def live(root, opts \\ []) do
     case infos(root) do
@@ -56,7 +65,14 @@ defmodule Lagrange.Loop.Claims do
 
         for {change, info} <- Enum.sort(infos),
             is_nil(lapse(info, merged?, opts)),
-            do: %{change: change, holder: holder(info), locks: info[:locks] || []}
+            do: %{
+              change: change,
+              holder: holder(info),
+              locks: info[:locks] || [],
+              branch: info.branch,
+              host: info.host,
+              time: info[:time]
+            }
 
       :error ->
         []
@@ -66,8 +82,11 @@ defmodule Lagrange.Loop.Claims do
   @doc """
   The watch's pass over the claims (`coding-loop/FR-344`,
   `coding-loop/FR-611`): refreshes each claim the watch of `root` holds,
-  then deletes under its lease each claim that lapsed `merged` or `idle`,
-  and returns those as `%{change, holder, host, reason, head, time}`.
+  and, for its holder, each claim older than an hour whose holder shows a
+  heartbeat: its branch moved past the claim's `head` (in the checkout it
+  recorded on this host, else on the remote), or a process works in that
+  checkout. Then deletes under its lease each claim that lapsed `merged` or
+  `idle`, and returns those as `%{change, holder, host, reason, head, time}`.
   """
   @spec tend(Path.t(), keyword()) :: [map()]
   def tend(root, opts \\ []) do
@@ -76,13 +95,28 @@ defmodule Lagrange.Loop.Claims do
         mine = loop(root)
         merged? = merged_test(root, remote, Map.values(infos))
 
+        alive =
+          if Enum.any?(infos, fn {_, info} -> beats?(info) end),
+            do: %{heads: remote_heads(root, remote), cwds: cwds()},
+            else: %{heads: %{}, cwds: []}
+
         Enum.flat_map(infos, fn {change, info} ->
+          reason = lapse(info, merged?, opts)
+          beat = reason != :merged and beats?(info) and beat(info, alive)
+
           cond do
             info.branch == mine and info.host == host() ->
               refresh(root, remote, change, info)
               []
 
-            (reason = lapse(info, merged?, opts)) in [:merged, :idle] ->
+            reason == :merged ->
+              dropped(root, remote, change, info, reason)
+
+            beat ->
+              refresh(root, remote, change, info, beat)
+              []
+
+            reason == :idle ->
               dropped(root, remote, change, info, reason)
 
             true ->
@@ -92,6 +126,57 @@ defmodule Lagrange.Loop.Claims do
 
       :error ->
         []
+    end
+  end
+
+  defp beats?(%{branch: "loop:" <> _}), do: false
+  defp beats?(%{branch: "freeze/" <> _}), do: false
+
+  defp beats?(info) do
+    is_struct(info[:time], DateTime) and DateTime.diff(DateTime.utc_now(), info.time) > @gone
+  end
+
+  # The holder's heartbeat: `{:alive, head}`, the head to record, or false.
+  defp beat(info, alive) do
+    local? = info.host == host() and is_binary(info.root) and File.dir?(info.root)
+
+    tip =
+      (local? && Git.commit(info.root, "refs/heads/" <> info.branch)) ||
+        alive.heads[info.branch]
+
+    dir = if local?, do: Path.expand(info.root) <> "/"
+
+    cond do
+      tip && info[:head] && tip != info.head -> {:alive, tip}
+      local? and Enum.any?(alive.cwds, &String.starts_with?(&1, dir)) -> {:alive, info[:head]}
+      true -> false
+    end
+  end
+
+  # The working directory of each process this account may read, `/` ended.
+  defp cwds do
+    case File.ls("/proc") do
+      {:ok, entries} ->
+        for pid <- entries,
+            String.match?(pid, ~r/\A\d+\z/),
+            {:ok, cwd} <- [:file.read_link(~c"/proc/#{pid}/cwd")],
+            do: to_string(cwd) <> "/"
+
+      _ ->
+        []
+    end
+  end
+
+  defp remote_heads(root, remote) do
+    case Git.run(root, ["ls-remote", "--heads", remote], env: @no_prompt) do
+      {:ok, out} ->
+        for line <- String.split(out, "\n", trim: true),
+            [sha, "refs/heads/" <> branch] <- [String.split(line)],
+            into: %{},
+            do: {branch, sha}
+
+      _ ->
+        %{}
     end
   end
 
@@ -118,6 +203,15 @@ defmodule Lagrange.Loop.Claims do
     fields =
       [checkout: info.root || "", locks: info[:locks] || []] ++
         if(info[:head], do: [head: info.head, base: info[:base]], else: [])
+
+    IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
+  end
+
+  # A refresh for another holder keeps its host and pid.
+  defp refresh(root, remote, change, info, {:alive, head}) do
+    fields =
+      [checkout: info.root || "", locks: info[:locks] || [], host: info.host, pid: info[:pid] || ""] ++
+        if(head, do: [head: head, base: info[:base]], else: [])
 
     IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
   end
@@ -296,7 +390,7 @@ defmodule Lagrange.Loop.Claims do
   `named: true` the claimant is a branch, matched on any host.
   """
   @spec release(Path.t(), String.t(), String.t(), boolean(), keyword()) ::
-          :ok | {:dropped, String.t()} | {:taken, String.t()} | :error
+          :ok | {:dropped | :taken | :frozen, String.t()} | :error
   def release(root, change, claimant, force? \\ false, opts \\ []) do
     {_, [{^change, result}]} = release_all(root, [change], claimant, force?, opts)
     result
@@ -307,11 +401,15 @@ defmodule Lagrange.Loop.Claims do
   (`coding-loop/FR-2255`): the claims are read first, and when another
   holds one and `force?` is not set, `{:refused, [{change, {:taken,
   holder}}]}` drops none; otherwise `{:ok, [{change, result}]}` in the
-  order given.
+  order given, going on past a failed drop. A `freeze/` holder's claim is
+  `{:frozen, holder}` and stays (`coding-loop/FR-345`).
   """
   @spec release_all(Path.t(), [String.t()], String.t(), boolean(), keyword()) ::
           {:ok | :refused,
-           [{String.t(), :ok | {:dropped, String.t()} | {:taken, String.t()} | :error}]}
+           [
+             {String.t(),
+              :ok | {:dropped | :taken | :frozen, String.t()} | :error}
+           ]}
   def release_all(root, changes, claimant, force? \\ false, opts \\ []) do
     named? = opts[:named] == true
 
@@ -337,8 +435,32 @@ defmodule Lagrange.Loop.Claims do
     cond do
       change not in listed -> {change, :ok}
       info == nil -> {change, :error}
+      String.starts_with?(info.branch, "freeze/") -> {change, {:frozen, holder(info)}}
       IdClaims.release(root, remote, change, @prefix) == :ok -> {change, {:dropped, holder(info)}}
       true -> {change, :error}
+    end
+  end
+
+  @doc """
+  Drops every claim whose holder branch is exactly `name`, on any host and
+  whoever runs it (`coding-loop/FR-345`), a `freeze/` one included:
+  `{:ok, [{change, :dropped | :error}]}`, or `:error` when the remote does
+  not answer.
+  """
+  @spec release_holder(Path.t(), String.t()) :: {:ok, [{String.t(), :dropped | :error}]} | :error
+  def release_holder(root, name) do
+    case infos(root) do
+      {:ok, remote, infos} ->
+        {:ok,
+         for {change, %{branch: ^name} = info} <- Enum.sort(infos) do
+           case IdClaims.release(root, remote, change, @prefix, info.sha) do
+             :ok -> {change, :dropped}
+             _ -> {change, :error}
+           end
+         end}
+
+      :error ->
+        :error
     end
   end
 

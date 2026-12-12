@@ -66,8 +66,9 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   Claims `id` for `branch` on `remote`: `:ok`, `:taken` when a ref already
   holds it, or `:error` when the remote does not answer. `fields` may set
   `checkout:` (the claimant checkout recorded, `""` for none), `head:` and
-  `base:` (commits recorded with the claim), and `locks:` (the locks the
-  claim holds, one a line, `coding-loop/FR-402`).
+  `base:` (commits recorded with the claim), `locks:` (the locks the
+  claim holds, one a line, `coding-loop/FR-402`), and `host:` and `pid:`
+  (the holder's, when another refreshes its claim, `coding-loop/FR-344`).
   """
   @spec claim(Path.t(), String.t(), String.t(), String.t(), String.t(), keyword()) ::
           :ok | :taken | :error
@@ -194,7 +195,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
   # A blob that differs per claimant: pushing one object twice would
   # succeed twice.
   defp blob(root, branch, fields) do
-    {host, _} = System.cmd("hostname", [])
+    host = Keyword.get_lazy(fields, :host, fn -> System.cmd("hostname", []) |> elem(0) end)
     nonce = Base.encode16(:crypto.strong_rand_bytes(8))
     time = DateTime.utc_now() |> DateTime.to_iso8601()
 
@@ -206,7 +207,7 @@ defmodule Gatehouse.OpenSpec.IdClaims do
           Keyword.get_lazy(fields, :checkout, fn -> Path.expand(root) end),
           time,
           nonce,
-          System.pid()
+          Keyword.get_lazy(fields, :pid, &System.pid/0)
         ] ++ commits(fields) ++ (fields[:locks] || []),
         "\n"
       ) <> "\n"

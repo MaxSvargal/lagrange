@@ -78,9 +78,11 @@ for a moved base, the paths an agent resolved and the merge commit.
 | `priority CHANGE N` or `priority A=N B=M ...` (N as none clears it) | order of startable changes; several in one commit |
 | `pause LOOP` / `pause --all` / `pause --staging` | stop starts on a loop, the machine, or staging deploys |
 | `resume LOOP` / `resume --all` / `resume --staging` | lift a hold you set, or the staging hold once its cause is fixed |
-| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running |
+| `pause --change CHANGE [--reason TEXT]` | hold one change and stop the loops that run it, their work kept and claims released; every other change keeps running. For a change a lane runs, take `claim --branch lane/X CHANGE`, not a free-text hold |
+| `pause --change CHANGE --until-event EVENT` | hold until EVENT (`on-base:REF`, `archived:CHANGE`, ...); the watch lifts it when the event happens |
+| `claim --branch lane/X CHANGE...` / `release --branch lane/X CHANGE...` | keep the loop off a change a lane runs, from any checkout; the claim lapses when the lane stops; `release --holder lane/X` drops all of one lane's |
 | `resume --change CHANGE` | lift that change's hold; the plain `resume` leaves it |
-| `hold CHANGE... --reason TEXT --by orchestrator` | hold changes in git (`hold:` in each `.openspec.yaml`, one commit for all; one unknown change refuses all): every host that reads the base keeps off it, and a loop running it stops before its next turn; use `pause --change` when it must stop on this machine now |
+| `hold CHANGE... --reason TEXT --by orchestrator` | hold changes in git (`hold:` in each `.openspec.yaml`, one commit for all; one unknown change refuses all): every host that reads the base keeps off it, and a loop running it stops before its next turn; use `pause --change` when it must stop on this machine now; never for a change a lane runs (take `claim --branch lane/X CHANGE`) |
 | `unhold CHANGE... --by orchestrator` | lift the `hold:` you set, one commit for all; one whose hold_by field is person or absent is the person's to lift, and `resume --change` never lifts a file hold |
 | `{hold: R}` / `{skip: R}` on a task line | a person's marker: a hold keeps that task and every later one from running, a skip passes over that task alone; the change ends waiting. Never add or remove one in a lane or a loop diff |
 | `deploy --staging` | deploy the stable base head to staging out of turn |

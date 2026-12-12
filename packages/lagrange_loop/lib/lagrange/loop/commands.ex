@@ -100,6 +100,11 @@ defmodule Lagrange.Loop.Commands do
     due: :string,
     starts: :string,
     lane: :string,
+    until_event: :string,
+    holder: :string,
+    then: :string,
+    entry: :string,
+    draft: :string,
     bridge: :string,
     all: :boolean,
     owner: :string,
@@ -270,7 +275,7 @@ defmodule Lagrange.Loop.Commands do
       takes: [:reason, :by],
       usage: [
         {"hold CHANGE... --reason TEXT [--by orchestrator]",
-         "sets `hold:` in each change's file, in one commit; one unknown change refuses all"}
+         "sets `hold:` in each change's file, in one commit; one unknown change refuses all; for a change a lane runs, take claim --branch lane/X CHANGE instead"}
       ]
     },
     %{
@@ -386,11 +391,27 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "pause",
-      takes: [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward, :repo],
+      takes: [
+        :by,
+        :reason,
+        :change,
+        :lifts,
+        :staging,
+        :unprioritized,
+        :steward,
+        :repo,
+        :until_event,
+        :then,
+        :lane,
+        :entry,
+        :draft
+      ],
       usage: [
         {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
         {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
-         "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it"},
+         "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it; for a change a lane runs, take claim --branch lane/X CHANGE instead"},
+        {"pause --change NAME|--lane NAME|--entry BRANCH|--draft CHANGE|--unprioritized --until-event EVENT [--then ACT] [--by orchestrator] [--reason TEXT]",
+         "holds until EVENT (on-base:REF, verdict:REF:green|red, lane:NAME:done|failed, archived:CHANGE, item:KEY:closed), then ACT (requeue BRANCH, resume TARGET, lane_start PLAN)"},
         {"pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "holds staging deploys only; NAME: the steward's checkout of it"},
         {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
@@ -401,9 +422,11 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "resume",
-      takes: [:by, :change, :staging, :unprioritized, :stream, :steward, :repo],
+      takes: [:by, :change, :staging, :unprioritized, :stream, :steward, :repo, :lane, :entry, :draft],
       usage: [
         {"resume [--by orchestrator]", "lifts the hold"},
+        {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",
+         "lifts the holds of that lane, queued entry or draft"},
         {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},
         {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
         {"resume --steward [--repo NAME] [--by orchestrator]",
@@ -499,11 +522,13 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "release",
-      takes: [:force, :branch],
+      takes: [:force, :branch, :holder],
       usage: [
         {"release CHANGE...",
          "drops this branch's claim on each CHANGE; one held by another drops none"},
-        {"release --force CHANGE...", "drops the claim on CHANGE whoever holds it"},
+        {"release --force CHANGE...",
+         "drops the claim on CHANGE whoever holds it, but a freeze/ holder's"},
+        {"release --holder NAME", "drops every claim held by branch NAME, on any host"},
         {"release --branch NAME CHANGE...",
          "drops branch NAME's claim on CHANGE, made on any host"}
       ]

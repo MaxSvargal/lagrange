@@ -4,7 +4,9 @@ defmodule Lagrange.Loop.FileHold do
   (`coding-loop/FR-427`, `coding-loop/FR-428`): the watch mirrors it into a
   `change:` hold `by: "file"` and lifts the mirror once the base no longer
   sets it. A change whose metadata the check rejects (`verification/FR-1271`)
-  is held the same way, with one item for the orchestrator. `hold/4` and
+  is held the same way, with one item for the orchestrator. A `hold:` naming
+  the lanes that run the change is not mirrored once their branches are on
+  the base (`coding-loop/FR-906`). `hold/4` and
   `unhold/3` write and remove the key (`coding-loop/FR-429`).
   """
   @moduledoc tier: :internal
@@ -13,6 +15,7 @@ defmodule Lagrange.Loop.FileHold do
 
   alias Gatehouse.OpenSpec.Metadata
   alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.Steward.HoldEvents
   alias Lagrange.Loop.Store.Hold
 
   @by "file"
@@ -27,7 +30,14 @@ defmodule Lagrange.Loop.FileHold do
   def mirror(root, rows, commit, config) do
     at = String.slice(commit, 0, 8)
     mirrors = active(root)
-    wanted = for row <- rows, reason = reason(row, at), into: %{}, do: {row.id, {row, reason}}
+    landed = landed(root, rows, commit)
+
+    wanted =
+      for row <- rows,
+          not Map.has_key?(landed, row.id),
+          reason = reason(row, at),
+          into: %{},
+          do: {row.id, {row, reason}}
 
     for {change, {row, reason}} <- wanted, not Map.has_key?(mirrors, change) do
       Ash.create!(
@@ -40,11 +50,25 @@ defmodule Lagrange.Loop.FileHold do
     end
 
     for {change, hold} <- mirrors, not Map.has_key?(wanted, change) do
-      Ash.update!(hold, %{lifted_by: "file at " <> at}, action: :lift)
+      by = if e = landed[change], do: "watch: " <> Enum.join(e, " "), else: "file at " <> at
+      Ash.update!(hold, %{lifted_by: by}, action: :lift)
       Inbox.close(root, "metadata:" <> change)
     end
 
     :ok
+  end
+
+  # `coding-loop/FR-906`: a `hold:` that says lanes run the change holds it
+  # only until every such lane's branch is on `commit`.
+  defp landed(root, rows, commit) do
+    read = HoldEvents.reader(root, commit)
+
+    for %{hold: hold} = row when is_binary(hold) <- rows,
+        events = Enum.map(HoldEvents.branches(hold), &("on-base:" <> &1)),
+        events != [],
+        Enum.all?(events, &match?({:met, _}, read.(&1))),
+        into: %{},
+        do: {row.id, events}
   end
 
   @doc "The active mirrors of `root` by change."
