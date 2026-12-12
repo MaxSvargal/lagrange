@@ -258,6 +258,7 @@ defmodule Lagrange.Loop.Watch do
     delivering = deliveries(root, max(limit - flight, 0), opts, config)
 
     crash = %{
+      commit: commit,
       now: opts[:now] || DateTime.utc_now(),
       identity: fn -> Keyword.get_lazy(opts, :identity, &Crashes.identity/0) end
     }
@@ -305,6 +306,7 @@ defmodule Lagrange.Loop.Watch do
     {ran, resume, ended} = machine_parks(root, parks, {ran, resume, ended}, newest)
     {ran, resume} = held_lifts(root, commit, {ran, resume}, newest)
     {ran, resume, ended} = ended_with_open_tasks(root, commit, {ran, resume, ended}, newest)
+    {ran, ended} = ceiling(root, config, rows, {ran, ended}, crash.now)
     exhausted(root, exhausted, rows, config)
     {in_progress, ended} = in_progress(root, rows, {live, claimed}, {ran, ended, newest})
     critical(root, rows)
@@ -1742,7 +1744,7 @@ defmodule Lagrange.Loop.Watch do
     host =
       for e <- marked,
           e.kind == "orphaned",
-          e.data["class"] == "platform",
+          Crashes.host_orphan?(e),
           into: %{},
           do: {e.loop_id, e}
 
@@ -1812,6 +1814,9 @@ defmodule Lagrange.Loop.Watch do
           streak == [] or (streak != ls and not platform?) ->
             {MapSet.put(ran, change), resume, exhausted, waits}
 
+          moved?(root, newest, crash) ->
+            {ran, resume_from(root, resume, change, streak), exhausted, waits}
+
           wait = host_wait(ls, host, crash.now) ->
             {MapSet.put(ran, change), resume, exhausted, Map.put(waits, change, wait)}
 
@@ -1843,6 +1848,15 @@ defmodule Lagrange.Loop.Watch do
     newest = Map.new(by_change, fn {change, [l | _]} -> {change, l} end)
     {ran, resume, exhausted, Map.merge(ended(root, ran, by_change), waits), newest}
   end
+
+  # A change stopped on the host, an orphaning or a platform crash starts again
+  # once the base moved past its newest loop's commit, past any backoff or limit
+  # (`coding-loop/FR-570`'s ceiling still bounds it).
+  defp moved?(root, %{commit: from}, %{commit: commit})
+       when is_binary(from) and is_binary(commit) and from != commit,
+       do: Git.ancestor?(root, from, commit)
+
+  defp moved?(_root, _newest, _crash), do: false
 
   # `coding-loop/FR-015`, `coding-loop/FR-324`: a loop the host or its build ended
   # (an orphan of class platform) counts towards no limit; its change waits the
@@ -1943,6 +1957,22 @@ defmodule Lagrange.Loop.Watch do
       at = (last[l.id] || l.inserted_at) |> DateTime.truncate(:second) |> DateTime.to_iso8601()
       {change, {String.slice(l.id, 0, 8), l.outcome, at}}
     end)
+  end
+
+  # `coding-loop/FR-570`: after every path chose, a change at its daily ceiling
+  # stays in `ran` with the ceiling's wait line and item.
+  defp ceiling(root, config, rows, {ran, ended}, now) do
+    ids =
+      for r <- rows,
+          r.status in ["approved", "in-progress"],
+          not MapSet.member?(ran, r.id),
+          do: r.id
+
+    parked = Failures.ceiling(root, ids, %{now: now, health: config[:health]})
+    Failures.park(root, config, parked)
+
+    {Enum.into(Map.keys(parked), ran),
+     Enum.reduce(parked, ended, fn {c, h}, acc -> Map.put(acc, c, {:wait, h.line, h.blocker}) end)}
   end
 
   # `coding-loop/FR-524`: a run parked on a person-owned red holds its change

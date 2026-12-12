@@ -177,8 +177,12 @@ defmodule Lagrange.Loop.Failures do
 
     {kind, text} =
       cond do
+        count > retries and head.class == "transient" and moved? ->
+          {:due, "retries now: #{tick.base} moved past its last try #{of}"}
+
         count > retries and head.class == "transient" ->
-          {:final, "#{count} retries used of #{retries}"}
+          {:final,
+           "#{count} retries used of #{retries}; retries again when #{moves(tick.base, head.loop.commit)}"}
 
         count > retries ->
           {:final,
@@ -367,6 +371,84 @@ defmodule Lagrange.Loop.Failures do
     end
 
     Enum.map(dates, fn d -> row.(&(&1 == d)) end) ++ [row.(&(&1 in dates))]
+  end
+
+  @doc """
+  The changes of `changes` at the daily ceiling of `coding-loop/FR-570` at
+  `tick.now`: the newest code loop ended `failed`, and `failed_retries:`
+  plus one loops of it that each followed a failed loop of it started in
+  the 24 hours before. `change => %{count, of, loop, until, line,
+  blocker}`, where `until` is when the oldest of those starts leaves the
+  window.
+  """
+  @spec ceiling(Path.t(), [String.t()], %{now: DateTime.t(), health: keyword()}) :: %{
+          String.t() => map()
+        }
+  def ceiling(root, changes, %{now: now, health: health}) do
+    {loops, _aside} = read(root)
+    of = (health[:failed_retries] || 2) + 1
+    since = DateTime.add(now, -86_400)
+
+    for change <- changes,
+        [newest | _] = ls <- [Enum.filter(loops, &(change in &1.changes))],
+        newest.outcome == :failed,
+        starts =
+          for([l, prev] <- Enum.chunk_every(ls, 2, 1, :discard), prev.outcome == :failed, do: l),
+        starts = Enum.filter(starts, &(DateTime.compare(&1.inserted_at, since) == :gt)),
+        length(starts) >= of,
+        into: %{} do
+      until = starts |> List.last() |> Map.fetch!(:inserted_at) |> DateTime.add(86_400)
+      run = String.slice(newest.id, 0, 8)
+
+      text =
+        "loop #{run} ended failed; it started #{length(starts)} times in 24 hours after a failure, " <>
+          "at the ceiling of #{of}; starts again at #{iso(until)}"
+
+      {change,
+       %{
+         count: length(starts),
+         of: of,
+         loop: newest,
+         until: until,
+         line: "its " <> text,
+         blocker: "whose " <> text
+       }}
+    end
+  end
+
+  @doc """
+  Keeps one orchestrator item `ceiling:<change>` for each change of
+  `parked` (`ceiling/3`'s heads the tick holds), naming the count, the
+  class and the first line of the last error, and closes the other
+  `ceiling:` items (`coding-loop/FR-570`).
+  """
+  @spec park(Path.t(), keyword() | nil, %{String.t() => map()}) :: :ok
+  def park(root, config, parked) do
+    events = loop_events(root, for({_, h} <- parked, do: h.loop.id))
+
+    keys =
+      for {change, head} <- parked do
+        mine = Map.get(events, head.loop.id, [])
+        run = String.slice(head.loop.id, 0, 8)
+        key = "ceiling:#{change}"
+
+        Inbox.alert(root, config, %{
+          kind: "failed",
+          addressee: "orchestrator",
+          change: change,
+          key: key,
+          reason:
+            "#{change}: started #{head.count} times in 24 hours after a failure, at the ceiling of " <>
+              "#{head.of}; failed (#{class(mine)}); the watch starts it again at #{iso(head.until)}. " <>
+              "The last error: #{error(mine)}",
+          evidence: "mix lagrange.loop log #{run}",
+          data: %{"class" => class(mine), "count" => head.count}
+        })
+
+        key
+      end
+
+    Inbox.close(root, "ceiling:", keys)
   end
 
   defp platform(root),

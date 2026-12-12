@@ -183,6 +183,104 @@ defmodule Lagrange.Loop.FailedTriageTest do
     assert [%{key: "failed:p:transient"}] = orchestrator(root)
   end
 
+  @tag scenario: "coding-loop/FR-570/S4"
+  test "a loop that fails at every start stops at the daily ceiling", %{dir: dir} do
+    root = repo!(dir, Map.new([approved("f")]), config: "[health: [failed_retries: 2]]")
+    harness = [{"harness_fault", %{"reason" => "session ended"}}]
+    crash = [{"crashed", %{"class" => "change", "error" => "boom"}}]
+    for events <- [crash, harness, crash, harness], do: failed!(root, "f", events)
+    later = DateTime.add(DateTime.utc_now(), 11 * 60)
+
+    for _ <- 1..2 do
+      decision = tick(root, now: later)
+      assert decision.start == []
+      assert wait(decision, "f") =~ "started 3 times in 24 hours after a failure, at the ceiling of 3"
+    end
+
+    assert [item] = for(i <- Inbox.items(root), i.key == "ceiling:f", do: i)
+    assert item.addressee == "orchestrator"
+    assert item.reason =~ "started 3 times in 24 hours"
+
+    assert tick(root, now: DateTime.add(DateTime.utc_now(), 25 * 3600)).start == [["f"]]
+    assert for(i <- Inbox.items(root), i.key == "ceiling:f", do: i) == []
+  end
+
+  test "a change whose last three loops lapsed starts on the next tick once its base moved",
+       %{dir: dir} do
+    root = repo!(dir, Map.new([approved("k")]))
+
+    lapse = [
+      {"orphaned",
+       %{
+         "owner" => "lagrange-loop-1a2b3c4d",
+         "holder" => "lagrange-loop-1a2b3c4d",
+         "renewed_at" => "2026-12-08T03:10:00Z",
+         "reason" => "lease lapsed"
+       }}
+    ]
+
+    for _ <- 1..2, do: failed!(root, "k", lapse)
+    branch = branch!(root, "k", failed!(root, "k", lapse))
+
+    first = tick(root)
+    assert first.start == []
+    assert wait(first, "k") =~ "the host or its build ended it"
+
+    move!(root)
+    assert tick(root).start == [["k"]]
+    assert_received {:started, "code", ["k"], opts}
+    assert opts[:from] == %{"k" => branch}
+    assert for(i <- Inbox.items(root), i.kind in ["orphaned", "crashed", "failed"], do: i) == []
+  end
+
+  test "a change whose loop failed on its code twice gets an ask", %{dir: dir} do
+    root = repo!(dir, Map.new([approved("x")]))
+    crash = [{"crashed", %{"class" => "change", "error" => "FunctionClauseError in X.y/1"}}]
+    for _ <- 1..2, do: failed!(root, "x", crash)
+
+    decision = tick(root)
+    assert decision.start == []
+    assert wait(decision, "x") =~ "failed (merits); parked, item "
+    assert [%{key: "failed:x:merits", change: "x"}] = orchestrator(root)
+  end
+
+  test "a transient change past its retries starts again once its base moves", %{dir: dir} do
+    root = repo!(dir, Map.new([approved("e")]), config: "[health: [failed_retries: 2]]")
+    oom = [{"unit_ended", %{"result" => "oom-kill"}}]
+    for _ <- 1..3, do: failed!(root, "e", oom)
+    later = DateTime.add(DateTime.utc_now(), 2 * 3600)
+
+    assert tick(root, now: later).start == []
+    assert [%{key: "failed:e:transient"}] = orchestrator(root)
+
+    move!(root)
+    assert tick(root, now: later).start == [["e"]]
+    assert orchestrator(root) == []
+  end
+
+  test "a change past its platform crashes starts again once its base moves", %{dir: dir} do
+    root = repo!(dir, Map.new([approved("p")]))
+
+    crash = [
+      {"crashed", %{"class" => "platform", "identity" => "a", "error" => "UndefinedFunctionError"}}
+    ]
+
+    for _ <- 1..3, do: failed!(root, "p", crash)
+
+    assert tick(root, identity: "a").start == []
+    assert [_] = for(i <- Inbox.items(root), i.kind == "crashed", do: i)
+
+    move!(root)
+    assert tick(root, identity: "a").start == [["p"]]
+    assert for(i <- Inbox.items(root), i.kind == "crashed", do: i) == []
+  end
+
+  defp move!(root) do
+    write!(root, "base.txt", "moved\n")
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "move the base"])
+  end
+
   defp newest_id(root, change) do
     Loop
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})

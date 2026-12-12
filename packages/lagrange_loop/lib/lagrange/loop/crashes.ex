@@ -187,6 +187,17 @@ defmodule Lagrange.Loop.Crashes do
   def platform?(_event), do: false
 
   @doc """
+  Whether the `orphaned` event `event` names a host cause
+  (`coding-loop/FR-570`): a unit of class platform, a lapsed key, or a run
+  silent past its turn bound with no agent process left.
+  """
+  @spec host_orphan?(struct()) :: boolean()
+  def host_orphan?(%{data: %{"class" => "platform"}}), do: true
+  def host_orphan?(%{data: %{"reason" => "lease lapsed"}}), do: true
+  def host_orphan?(%{data: %{"reason" => "no record for " <> _}}), do: true
+  def host_orphan?(_event), do: false
+
+  @doc """
   The restart decision for a change whose code loops `loops` (newest
   first, refused ones aside) all ended orphaned or in a platform crash, at
   least one of them a crash (`crashed`, by loop id): `:start`, `{:wait,
