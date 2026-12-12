@@ -6,8 +6,9 @@ defmodule Lagrange.Loop.Stalls do
   a head: the stalled loop, its task and finding, the base the stall saw,
   the run of identical stalls and the case, `:moved` (the tick may start
   it again), `:cooling`, `:unmoved` or `:final`, with the wait line and
-  the dependants' blocker text. `alert/3` keeps the person item of each
-  final head.
+  the dependants' blocker text. A head past its retries is `:final` until
+  its base moves (`coding-loop/FR-570`). `alert/3` keeps the person item
+  of each final head.
   """
   @moduledoc tier: :internal
 
@@ -139,8 +140,9 @@ defmodule Lagrange.Loop.Stalls do
 
     {kind, text} =
       cond do
-        head.count > head.of ->
-          {:final, "stalled #{head.of} of #{head.of}; asks a person"}
+        head.count > head.of and not moved? ->
+          {:final,
+           "stalled #{head.of} of #{head.of}; asks a person; retries when #{tick.base} moves past #{short}"}
 
         parked? ->
           {:unmoved, "stalled; a run of it waits on an answer #{of}"}

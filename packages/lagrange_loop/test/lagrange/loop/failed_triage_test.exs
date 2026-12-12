@@ -278,6 +278,62 @@ defmodule Lagrange.Loop.FailedTriageTest do
     assert for(i <- Inbox.items(root), i.kind == "crashed", do: i) == []
   end
 
+  @tag scenario: "coding-loop/FR-570/S5"
+  test "a change past its retries comes back on a moved base", %{dir: dir} do
+    root =
+      repo!(dir, Map.new([approved("h"), approved("s")]),
+        config: "[health: [failed_retries: 2, stall_retries: 2]]"
+      )
+
+    crash = [{"crashed", %{"class" => "change", "error" => "boom"}}]
+    for _ <- 1..2, do: failed!(root, "h", crash)
+    h = failed!(root, "h", crash)
+    for _ <- 1..2, do: stalled!(root, "s")
+    s = stalled!(root, "s")
+    h_branch = branch!(root, "h", h)
+    s_branch = branch!(root, "s", s)
+    later = DateTime.add(DateTime.utc_now(), 3600)
+
+    assert tick(root, now: later).start == []
+    refute_received {:started, _, _, _}
+    persons = for i <- Inbox.items(root), i.addressee == "person", do: i.change
+    assert Enum.sort(persons) == ["h", "s"]
+
+    move!(root)
+    decision = tick(root, now: later)
+    assert Enum.sort(decision.start) == [["h"], ["s"]]
+    assert_received {:started, "code", ["h"], h_opts}
+    assert_received {:started, "code", ["s"], s_opts}
+    assert h_opts[:from] == %{"h" => h_branch}
+    assert s_opts[:from] == %{"s" => s_branch}
+    assert for(e <- Ash.read!(Event), e.kind == "handed_back", do: e) == []
+  end
+
+  defp stalled!(root, change) do
+    commit = git!(root, ["rev-parse", "HEAD"])
+
+    loop =
+      Ash.create!(
+        Loop,
+        %{repo_root: root, changes: [change], base: "main", kind: "code", commit: commit},
+        action: :start
+      )
+
+    Ash.create!(
+      Event,
+      %{
+        loop_id: loop.id,
+        repo_root: root,
+        change: change,
+        kind: "verdict",
+        data: %{"task" => "1.1", "verdict" => "stalled", "reason" => "gate red", "base" => commit}
+      },
+      action: :record
+    )
+
+    Ash.update!(loop, %{outcome: :stalled}, action: :finish)
+  end
+
   defp move!(root) do
     write!(root, "base.txt", "moved\n")
     git!(root, ["add", "-A"])

@@ -17,8 +17,12 @@ item addressed to the orchestrator that names the change, the class, the
 first line of the last error, the changes waiting on it, and a recommended
 answer: `mix lagrange.loop run CHANGE --from RUN` for `transient`, an SCR or a
 task edit for `merits`. A failed loop SHALL never be left with neither a
-pending retry nor an open item. Over every path that starts a change whose
-newest loop ended `failed` (this rule, `coding-loop/FR-273`,
+pending retry nor an open item. A change whose newest loop ended `failed` or
+`stalled` past its retries (`coding-loop/FR-665`, `coding-loop/FR-478`) SHALL
+keep its item and SHALL start again from that loop's branch once the base
+moves past that loop's commit (a pin raise moves it too), with no hand-back
+(`coding-loop/FR-609`), under the ceiling below. Over every path that starts
+a change whose newest loop ended `failed` or `stalled` (this rule, `coding-loop/FR-273`,
 `coding-loop/FR-325`, `coding-loop/FR-385`, `coding-loop/FR-476` and a
 tick's fresh start of an approved change), the watch SHALL start at most
 `failed_retries` plus one loops of that change in any 24 hours; past that
@@ -44,6 +48,11 @@ with the one item above, naming the count, until the item is answered.
 - **GIVEN** change `f` whose every loop ends `failed` within a minute of its start, alternately on a harness fault whose hold lifts at once (`coding-loop/FR-385`) and on an orphaned unit (`coding-loop/FR-273`), and `failed_retries` 2
 - **WHEN** the watch ticks every minute for 24 hours
 - **THEN** at most 3 loops of `f` start in those 24 hours, and one orchestrator item names `f` and the count 3, and no later tick starts `f` until the item is answered
+
+#### Scenario: a change past its retries comes back on a moved base {#coding-loop/FR-570/S5}
+- **GIVEN** change `h` whose three newest loops failed on their merits with `failed_retries: 2`, and change `s` whose three newest loops stalled on one task with one finding with `stall_retries: 2`, all at the base's head
+- **WHEN** the watch ticks, then main moves past those loops' commit and the watch ticks again
+- **THEN** the first tick starts neither and keeps each one's person item, and the second starts both from their newest loops' branches with no `handed_back` event
 
 ### Requirement: `coding-loop/FR-571` - a failed change's wait line and the metrics say what happens next
 

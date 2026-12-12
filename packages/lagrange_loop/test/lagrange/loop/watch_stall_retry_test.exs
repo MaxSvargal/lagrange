@@ -214,9 +214,8 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
 
     loops =
       for sha <- ["abc1234", "def5678", "0a1b2c3"] do
-        loop = stalled!(root, "c", finding: "gate red at #{sha}: shard race\nmore")
         move_main!(root)
-        loop
+        stalled!(root, "c", finding: "gate red at #{sha}: shard race\nmore")
       end
 
     newest = List.last(loops)
@@ -257,7 +256,6 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
   test "no retries asks at the first stall", %{dir: dir} do
     root = repo!(dir, @one, config: "[health: [stall_retries: 0]]")
     loop = stalled!(root, "c")
-    move_main!(root)
 
     decision = tick(root, now: after_stall(loop, 40))
     assert decision.start == []
@@ -269,7 +267,6 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
   test "a run by hand closes the ask", %{dir: dir} do
     root = repo!(dir, @one, config: "[health: [stall_retries: 0]]")
     loop = stalled!(root, "c")
-    move_main!(root)
     tick(root, now: after_stall(loop, 40))
     assert [_item] = items(root, "stalled")
 
@@ -303,11 +300,11 @@ defmodule Lagrange.Loop.WatchStallRetryTest do
         "d" => planned("status: approved\ndepends_on: [c1]\n", %{tasks: tasks(["1.1 First"])})
       })
 
-    c3 = for _ <- 1..3, do: stalled!(root, "c3")
     c2 = stalled!(root, "c2")
     move_main!(root)
     head = git!(root, ["rev-parse", "HEAD"])
     c1 = stalled!(root, "c1")
+    c3 = for _ <- 1..3, do: stalled!(root, "c3")
 
     decision = tick(root, now: after_stall(c2, 10))
     assert decision.start == []

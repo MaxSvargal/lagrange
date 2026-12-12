@@ -76,11 +76,11 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
   end
 
   @tag scenario: "coding-loop/FR-665/S3"
-  test "retries used up ask a person once and start nothing", %{dir: dir} do
+  test "retries used up ask a person once, then start on a moved base", %{dir: dir} do
     root = repo!(dir, @one, config: "[health: [failed_retries: 1]]")
     failed!(root)
     newest = failed!(root)
-    move_main!(root)
+    branch = branch!(root, newest)
 
     for _ <- 1..2 do
       decision = tick(root, now: hours_after(newest, 8))
@@ -93,16 +93,23 @@ defmodule Lagrange.Loop.WatchFailedRetryTest do
     assert item.key == "failed:c:#{newest.id}"
     assert item.addressee == "person"
     assert item.reason =~ "--from #{String.slice(newest.id, 0, 8)}"
+
+    move_main!(root)
+    assert tick(root, now: hours_after(newest, 8)).start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert opts[:from] == %{"c" => branch}
   end
 
   @tag scenario: "coding-loop/FR-665/S3"
-  test "no retries keeps a failed change for a person", %{dir: dir} do
+  test "no retries keeps a failed change for a person until the base moves", %{dir: dir} do
     root = repo!(dir, @one, config: "[health: [failed_retries: 0]]")
     loop = failed!(root)
-    move_main!(root)
 
     assert tick(root, now: hours_after(loop, 8)).start == []
     assert [_item] = failed_items(root)
+
+    move_main!(root)
+    assert tick(root, now: hours_after(loop, 8)).start == [["c"]]
   end
 
   test "the retry settings default to two tries after six hours" do
