@@ -75,6 +75,9 @@ lagrange_loop_mix_real: /usr/local/bin/mix
 # A fallback run here (`coding-loop/FR-1919`): admitted while the CPU is under this busy percent, at most this many at
 # once (empty: the cores / 4, at least 1), each holding a slot file under the slot directory.
 lagrange_loop_mix_cpu_ceil_pct: 80
+# A fallback run another host sends to a lane-gate seat here runs under a CPU quota that keeps this host's CPU busy share
+# at or under this percent, as read at its start (`testing/FR-9162`); empty: no quota.
+lagrange_loop_fallback_cpu_max_pct: 85
 lagrange_loop_mix_local_slots: ""
 lagrange_loop_mix_slot_dir: /run/lagrange-mix
 # The focused-run client an agent sends a test to a lane-gate seat with, building nothing here (`testing/FR-1554`).
@@ -214,7 +217,8 @@ lagrange_loop_lane_gate_dir: "~/lane-gate"
 # loop unit's environment, and pushes the record back to the lane (`coding-loop/FR-473`).
 lagrange_loop_rehearse: /usr/local/bin/lagrange-rehearse
 lagrange_loop_rehearse_dir: "~/rehearse"
-# How many lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on.
+# The most lane gates a repository runs at once, each in its own clone: `<repo>`, `<repo>-2` and so on; under it the
+# measured admission decides (`deployment/FR-9174`).
 lagrange_loop_lane_gate_seats: 2
 # The fewest idle cores, the cores less the one-minute load, at which a lane gate starts; below it the entry exits 75.
 lagrange_loop_lane_gate_floor: 4
@@ -225,6 +229,11 @@ lagrange_loop_lane_gate_cpu_pressure: 20
 lagrange_loop_lane_gate_peak_mb_light: 6144
 lagrange_loop_lane_gate_peak_mb_heavy: 8192
 lagrange_loop_lane_gate_mem_reserve_mb: 4096
+# The memory pressure `full avg10` over which a lane-gate claim waits, a number over 0 and at most 100 (deployment/FR-2638).
+lagrange_loop_lane_gate_mem_pressure: 10
+# The memory pressure `full avg10` at or over which a claim waits, a number over 0 and at most 100; with it and
+# `/proc/stat` the measured admission decides and `lagrange_loop_lane_gate_seats` is only a ceiling (`deployment/FR-9175`).
+lagrange_loop_lane_gate_mem_full_avg10: 5
 # The floor of a light gate of `--class land`, a landing's fast check; at most the floor (deployment/FR-2027).
 lagrange_loop_lane_gate_land_floor: 2
 # The load per CPU at or over which a prepush or a step waits, a positive number (`LANE_GATE_LOAD_PER_CPU` and
@@ -283,13 +292,20 @@ lagrange_loop_test_server_pool: "{{ (lagrange_loop_heavy_runs | int) * 2 }}"
 # Whether the server proof starts every test lane after a failure (`GATEHOUSE_KEEP_GOING`, `testing/FR-1073`, `deployment/FR-257`):
 # 1 runs every step and lane past a red (`testing/FR-1832`); 0 stops a red proof at its first failure (`testing/FR-1302`).
 lagrange_loop_keep_going: 1
-# The memory ceilings of the owner's prepush.slice and of app.slice, which holds the loop units and attended
-# runs (`deployment/FR-294`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
+# The memory ceilings of the owner's prepush.slice and of app.slice and loop.slice, which hold attended
+# runs and the loop units (`deployment/FR-294`, `deployment/FR-2630`), as systemd takes them: bytes with a K, M, G suffix or a share of physical memory.
 lagrange_loop_proof_memory_high: "14G"
 lagrange_loop_proof_memory_max: "18G"
 # The CPUWeight of the user manager's user.slice, where a rootless docker runs the test containers, above heavy.slice's 100
 # (`deployment/FR-1596`). Empty turns it off; a host with no lane-gate row gets none.
 lagrange_loop_container_cpu_weight: 2000
+# The CPU order of a loop host (`deployment/FR-2630`): the owner's loop.slice, which holds the loop units with their
+# boot build and code follow, outweighs every other slice of its user manager (the seats and runs 100, the containers
+# 2000); the owner's system user-<uid>.slice, which holds its loops and every lane-gate seat, outweighs a pool lane
+# account's 100. The drop-in lives under lagrange_loop_slice_units.
+lagrange_loop_watch_cpu_weight: 5000
+lagrange_loop_owner_cpu_weight: 1000
+lagrange_loop_slice_units: /etc/systemd/system
 # The ceilings of heavy.slice, where the heavy-run queue starts the runs it admits (`testing/FR-1239`, design D3).
 # Sized from physical memory: 35% a run up to 70%, and 10% more as the hard ceiling (`deployment/FR-1493`).
 lagrange_loop_heavy_memory_high: "{{ [35 * (lagrange_loop_heavy_runs | int), 70] | min }}%"
@@ -300,6 +316,11 @@ lagrange_loop_work_memory_max: "60%"
 # pressure throttles or kills a run before a watch (`deployment/FR-349`).
 lagrange_loop_runs_memory_high: "40%"
 lagrange_loop_runs_memory_max: "45%"
+# The memory floor of each loop watch unit, a whole percent of physical memory; the sum over the watched rows is held on
+# app.slice and on the owner's user manager and slices above it, under app.slice's MemoryHigh (deployment/FR-2637).
+lagrange_loop_watch_memory_min_pct: 2
+lagrange_loop_watch_memory_min_total_pct: "{{ (lagrange_loop_checkout_repos | selectattr('watch', 'defined') | selectattr('watch') | list | length) * (lagrange_loop_watch_memory_min_pct | int) }}"
+lagrange_loop_watch_units: /etc/systemd/system
 # A check host's idle work (`deployment/FR-1589`): the ceilings of lagrange-filler.slice, the seconds no lane-gate claim
 # may have waited before a job starts or a frozen slice thaws (`deployment/FR-1590`), the repeat count of a changed test
 # file's flake run, and the entry the timer runs. A host whose `lagrange_loop_host_kind` is not `check` gets none of it.

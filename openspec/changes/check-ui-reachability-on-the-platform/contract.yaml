@@ -1,0 +1,30 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-9162/S1
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9162/S2
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9163/S1
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9163/S2
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9164/S1
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9164/S2
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9165/S1
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse
+  - id: verification/FR-9165/S2
+    test: test/gatehouse/ui_reachability_test.exs
+    app: gatehouse

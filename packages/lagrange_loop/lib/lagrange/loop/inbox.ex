@@ -19,6 +19,8 @@ defmodule Lagrange.Loop.Inbox do
   alias Lagrange.Loop.{Causes, Config, Git, Spend, Steward, Tasks}
   alias Lagrange.Loop.Store.{Event, InboxCursor, Item, Loop, TaskRun}
 
+  @fields ~w(kind addressee change task reason evidence key data)a
+
   @doc "Opens an item unless one with the same `key` exists; the item."
   @spec open(Path.t(), map()) :: struct()
   def open(root, attrs) do
@@ -35,10 +37,7 @@ defmodule Lagrange.Loop.Inbox do
     existing ||
       Ash.create!(
         Item,
-        Map.merge(
-          %{repo_root: root, data: %{}},
-          Map.take(attrs, ~w(kind addressee change task reason evidence key data)a)
-        ),
+        Map.merge(%{repo_root: root, data: %{}}, Map.take(attrs, @fields)),
         action: :open
       )
   end
@@ -56,15 +55,68 @@ defmodule Lagrange.Loop.Inbox do
     if before do
       :open
     else
-      notify(root, config, %{
-        "kind" => attrs.kind,
-        "change" => attrs[:change],
-        "reason" => attrs.reason,
-        "data" => attrs[:data] || %{}
-      })
-
+      announce(root, config, attrs)
       :new
     end
+  end
+
+  @doc "Runs `on_wait` for the item `attrs` with its kind, change, reason and data."
+  @spec announce(Path.t(), keyword() | nil, map()) :: :ok | {:error, term()}
+  def announce(root, config, attrs) do
+    notify(root, config, %{
+      "kind" => attrs.kind,
+      "change" => attrs[:change],
+      "reason" => attrs.reason,
+      "data" => attrs[:data] || %{}
+    })
+  end
+
+  @doc """
+  Keeps open exactly the items of `root` keyed under `prefix` that `wanted`
+  names (`coding-loop/FR-2258`): one read of the open items, the missing
+  ones opened in one insert, a differing reason revised, every other item
+  under `prefix` closed in one update. The wanted items that were not open.
+  """
+  @spec sync(Path.t(), String.t(), [map()]) :: [map()]
+  def sync(root, prefix, wanted) do
+    open =
+      root
+      |> rows()
+      |> Enum.filter(&(is_binary(&1.key) and String.starts_with?(&1.key, prefix)))
+      |> Enum.group_by(& &1.key)
+
+    wanted = Enum.uniq_by(wanted, & &1.key)
+    new = Enum.reject(wanted, &Map.has_key?(open, &1.key))
+
+    if new != [] do
+      new
+      |> Enum.map(&Map.merge(%{repo_root: root, data: %{}}, Map.take(&1, @fields)))
+      |> Ash.bulk_create!(Item, :open,
+        batch_size: length(new),
+        stop_on_error?: true,
+        return_errors?: true
+      )
+    end
+
+    for %{key: key, reason: reason} <- wanted,
+        [item | _] <- [open[key] || []],
+        item.reason != reason,
+        do: Ash.update!(item, %{reason: reason}, action: :revise)
+
+    keep = MapSet.new(wanted, & &1.key)
+
+    stale =
+      for {key, [first | rest]} <- open,
+          item <- if(MapSet.member?(keep, key), do: rest, else: [first | rest]),
+          do: item.id
+
+    if stale != [],
+      do:
+        Item
+        |> Ash.Query.filter(id in ^stale)
+        |> Ash.bulk_update!(:close, %{}, strategy: :atomic, return_errors?: true)
+
+    new
   end
 
   @doc """
@@ -281,27 +333,26 @@ defmodule Lagrange.Loop.Inbox do
   @doc """
   Records the watch's waiting approved changes as items addressed to the
   orchestrator, one per change with its current reason, closing the ones
-  that no longer wait.
+  that no longer wait, through `sync/3`.
   """
   @spec waits(Path.t(), [{String.t(), String.t()}]) :: :ok
   def waits(root, waiting) do
-    keys =
-      for {change, reason} <- waiting do
-        key = "wait:#{change}"
-
-        open(root, %{
+    sync(
+      root,
+      "wait:",
+      for(
+        {change, reason} <- waiting,
+        do: %{
           kind: "wait",
           addressee: "orchestrator",
           change: change,
           reason: reason,
-          key: key
-        })
+          key: "wait:#{change}"
+        }
+      )
+    )
 
-        revise(root, key, reason)
-        key
-      end
-
-    close(root, "wait:", keys)
+    :ok
   end
 
   @doc """
@@ -722,7 +773,9 @@ defmodule Lagrange.Loop.Inbox do
     reason
   end
 
-  defp close_item(item, reason) do
+  @doc "Closes the open item `item`, its `reason` kept under `\"closed\"`."
+  @spec close_item(struct(), String.t()) :: struct()
+  def close_item(item, reason) do
     item
     |> Ash.update!(%{reason: item.reason, data: Map.put(item.data, "closed", reason)},
       action: :fold

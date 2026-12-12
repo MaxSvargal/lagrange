@@ -1077,6 +1077,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     else
       interval = opts[:interval] || Lagrange.Loop.Config.load(root)[:interval]
 
+      :ok = Watch.mark_root(root)
       {:ok, _} = Lagrange.Loop.StateReporter.start_link(root: root)
       Watch.Stop.on_sigterm(self())
       watch_ticks(root, tick_opts, interval * 1000, nil)
@@ -2433,7 +2434,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
             "unclean: worktree #{path} has uncommitted changes (kept)"
 
           {:interrupted, id} ->
-            "interrupted: loop #{id} (its runner is gone; kept)"
+            if action in done and !opts[:dry_run],
+              do: "closed: loop #{id} (its runner is gone and it holds no lease; ended failed)",
+              else: "interrupted: loop #{id} (its runner is gone; kept)"
 
           {:parked, run, id, ask} ->
             "parked: run #{run} of loop #{id} waits on: #{ask} (kept)"
@@ -3051,6 +3054,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   # approval commit. A failed commit clears the winners' decisions.
   defp approve(names, opts) do
     root = cwd()
+
+    with {:error, reason} <- Watch.commit_refusal(root, "the approval commit"),
+         do: Mix.raise(reason)
+
     head = Git.run!(root, ["rev-parse", "HEAD"])
     remote = if detached?(root), do: push_remote!(root, head, names)
     view = Watch.view(root, head, [])

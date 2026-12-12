@@ -10,7 +10,9 @@
 # a landing check (`--class land`) never waits behind lane runs: it takes the LANE_GATE_LAND_SEATS seats a lane claim
 # leaves free, runs below its idle floor while a lane run holds a seat, waits for the next free seat while lane claims
 # yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue;
-# testing/FR-1835/S1 and S2, --keep-going reaches the run and a step's --files run it on those paths only
+# testing/FR-1835/S1 and S2, --keep-going reaches the run and a step's --files run it on those paths only;
+# deployment/FR-9171/S1, a claim takes the free seat whose deps were fetched for the bundle's mix.lock first;
+# deployment/FR-9173/S1, a run's VMs get the host's cores over the weight of its gate
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -33,6 +35,7 @@ exec "$@"
     "mix" => ~S"""
     #!/bin/sh
     echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) local_only=$GATEHOUSE_LOCAL_ONLY" >> "$STUB_LOG"
+    echo "budget ${GATEHOUSE_BUDGET_CORES:-none} over ${GATEHOUSE_RUN_WEIGHT:-none}"
     [ -z "$GATEHOUSE_KEEP_GOING" ] || echo "keep going $GATEHOUSE_KEEP_GOING"
     if [ "$1" = precommit ]; then
       echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
@@ -920,6 +923,35 @@ exit 0
 
       {out, 0} = entry(dir, bundle)
       assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
+
+  describe "deployment/FR-9171/S1" do
+    @describetag scenario: "deployment/FR-9171/S1"
+
+    test "a claim takes the free seat on the base whose deps match the bundle's mix.lock",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
+      pin = git(["rev-parse", "#{commit}:mix.lock"], cd: Path.join(dir, "lane"))
+      File.mkdir_p!(Path.join(seat(dir, 2), "deps"))
+      File.write!(Path.join(seat(dir, 2), "deps/.lock-hash"), pin <> "\n")
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
+
+  describe "deployment/FR-9173/S1" do
+    @describetag scenario: "deployment/FR-9173/S1"
+
+    test "a precommit's VMs get the host's cores over the light weight", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      body = File.read!(settings(dir))
+      assert body =~ "LANE_GATE_LIGHT_WEIGHT=4\n", body
+      assert body =~ "LANE_GATE_HEAVY_WEIGHT=13\n", body
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ ~r/^budget [1-9][0-9]* over 4$/m, out
     end
   end
 end

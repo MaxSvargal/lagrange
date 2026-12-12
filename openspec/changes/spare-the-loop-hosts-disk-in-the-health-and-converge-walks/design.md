@@ -32,14 +32,15 @@ One `du` per seat and hour instead of 30. A settled converge reads three levels 
 ### Complexity
 
 One cache lookup in `seatdisk()`, one prune in the share walk and one backoff loop in `take_claim`.
+The cache is one line per seat; the share walk tests a fixed three levels plus every unsettled directory below them; the backoff is at most 2 s a nap.
 
 ### Resource bounds
 
-A seat line is at most `LAGRANGE_SEATDISK_SECONDS` old. The share walk reads at most three levels of a settled tree. A claim waiter waits at most 360 s.
+A seat line is at most `LAGRANGE_SEATDISK_SECONDS` old. The share walk reads at most three levels of a settled tree. A claim waiter waits at most 360 s. One cache file per loop account in the health run directory, one line per seat clone.
 
 ### Recursion and re-entry
 
-None. The cache file is replaced whole on each run, and a waiter's backoff starts again on each claim.
+None: each walk and each waiter loop is bounded, and a second collector run rewrites the cache whole. A second converge on a settled host reports no change, and a cache older than an hour is measured again.
 
 ### Failure and degraded mode
 
@@ -60,3 +61,5 @@ Unchanged: the seat lines and the sharing task's `changed:` lines.
 ### Second and third step
 
 Move the seat walk out of the health pass altogether: `bound-the-health-pass-to-seconds` (`deployment/FR-2637`).
+
+`deployment/FR-524`, `FR-564` and `FR-577` bound the share walk further once approved: prune the cache, repair in one walk, time-bound the converge.

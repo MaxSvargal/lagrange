@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+metric: lane_gate_wait_seconds lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent

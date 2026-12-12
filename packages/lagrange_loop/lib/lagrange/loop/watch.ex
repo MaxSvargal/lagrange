@@ -205,6 +205,7 @@ defmodule Lagrange.Loop.Watch do
     asks = Reap.orphan_asks(root)
     Reap.reap(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
+    Spend.lapse(root, opts[:now] || DateTime.utc_now())
     warm(root, commit, opts)
 
     {_, withdraw_ms} =
@@ -2095,46 +2096,40 @@ defmodule Lagrange.Loop.Watch do
     crashes = for {change, {:crashed, n, loop}} <- exhausted, into: %{}, do: {change, {n, loop}}
     Crashes.alert(root, config, crashes, approved)
 
-    keys =
+    wanted =
       for {change, {n, loop}} <- exhausted, MapSet.member?(approved, change) do
-        key = "orphaned:#{change}:#{loop.id}"
         run = String.slice(loop.id, 0, 8)
         by_hand = "run it by hand with mix lagrange.loop run #{change} --from #{run}"
-        item = %{kind: "orphaned", change: change, key: key}
+        item = %{kind: "orphaned", change: change, key: "orphaned:#{change}:#{loop.id}"}
         evidence = "mix lagrange.loop log #{run}"
 
         case loop.owner do
           @unit <> _ = unit ->
             data = unit_failure(loop)
 
-            Inbox.alert(
-              root,
-              config,
-              Map.merge(item, %{
-                addressee: "orchestrator",
-                reason:
-                  "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
-                evidence: evidence,
-                data: data
-              })
-            )
+            Map.merge(item, %{
+              addressee: "orchestrator",
+              reason:
+                "its loop ran in unit #{unit}, which failed #{n} times in a row (result #{data["result"]}); the watch no longer restarts it: #{by_hand}. The unit's last lines:\n#{data["tail"]}",
+              evidence: evidence,
+              data: data
+            })
 
           _ ->
-            Inbox.open(
-              root,
-              Map.merge(item, %{
-                addressee: "person",
-                reason:
-                  "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
-                evidence: evidence
-              })
-            )
+            Map.merge(item, %{
+              addressee: "person",
+              reason:
+                "its loops were orphaned #{n} times in a row; the watch no longer restarts it: #{by_hand}",
+              evidence: evidence
+            })
         end
-
-        key
       end
 
-    Inbox.close(root, "orphaned:", keys)
+    for item <- Inbox.sync(root, "orphaned:", wanted),
+        item.addressee == "orchestrator",
+        do: Inbox.announce(root, config, item)
+
+    :ok
   end
 
   defp critical(root, rows) do
@@ -3034,6 +3029,38 @@ defmodule Lagrange.Loop.Watch do
       {:error, _} -> false
     end
   end
+
+  @root_key "lagrange.watchRoot"
+
+  @doc "Marks `root` in its git config as the repository root a watch runs in (`coding-loop/FR-2768`)."
+  @spec mark_root(Path.t()) :: :ok
+  def mark_root(root) do
+    _ = Git.run(root, ["config", @root_key, "true"])
+    :ok
+  end
+
+  @doc """
+  `:ok`, or the refusal of a commit `what` in `root` when `root` is marked a
+  watch's repository root or its mark cannot be read (`coding-loop/FR-2768`).
+  """
+  @spec commit_refusal(Path.t(), String.t()) :: :ok | {:error, String.t()}
+  def commit_refusal(root, what) do
+    case Git.run(root, ["config", "--type=bool", "--get", @root_key]) do
+      {:ok, "false"} -> :ok
+      {:error, {1, _}} -> :ok
+      found -> {:error, root_refusal(root, what, found)}
+    end
+  end
+
+  defp root_refusal(root, what, {:ok, _}),
+    do:
+      "#{root} is the repository root of a loop's watch, which stays on its base and holds no commit " <>
+        "its mirror lacks; #{what} belongs in a work checkout pushed to the mirror: run it there"
+
+  defp root_refusal(root, what, {:error, {_, out}}),
+    do:
+      "cannot read #{@root_key} of #{root} (#{String.trim(out)}), so it may be a watch's repository " <>
+        "root; #{what} belongs in a work checkout pushed to the mirror: run it there"
 
   @doc "The reason starts are held in `root`, or `nil`: a pause of every loop or of this repository."
   @spec paused(Path.t()) :: String.t() | nil

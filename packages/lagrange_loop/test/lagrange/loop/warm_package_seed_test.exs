@@ -10,9 +10,9 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
   @reconfigured "import Config\nconfig :dep_a, mode: :slow\n"
   @mix_exs "defmodule Pkg.MixProject do\nend\n"
 
-  # A mix stand-in: `compile` and `deps.compile` build `dep_a` into the
-  # project's `_build` only when it is not there, telling the test, as Mix
-  # builds a dependency it finds unbuilt; `deps.compile` of `broken` fails.
+  # A mix stand-in: `compile`, `deps.compile` and `deps.loadpaths` build
+  # `dep_a` into the project's `_build` only when it is not there, telling the
+  # test, as Mix builds a dependency it finds unbuilt; `broken` fails to build.
   defp mix(test) do
     fn
       ["nice", "-n", "19" | argv], dir, env ->
@@ -28,10 +28,10 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
             write!(dir, "deps/dep_a/priv/data.txt", "data")
             {"", 0}
 
-          args == ["deps.compile"] and Path.basename(dir) == "broken" ->
+          args in [["deps.compile"], ["deps.loadpaths"]] and Path.basename(dir) == "broken" ->
             {"** (Mix) broken", 1}
 
-          args in [["compile"], ["deps.compile"]] ->
+          args in [["compile"], ["deps.compile"], ["deps.loadpaths"]] ->
             unless File.exists?(Path.join(dir, "_build/test/lib/dep_a/ebin/dep_a.app")) do
               built!(dir, deps_dir(dir, env))
               send(test, {:compiled_dep, dir})
@@ -176,7 +176,7 @@ defmodule Lagrange.Loop.WarmPackageSeedTest do
     tick(root, slots: pool, warm: warm)
     new = Warm.key_of_commit(root, "main")
     assert {:ok, %{dir: seed}} = Warm.seed(pool.warm, new)
-    assert_received {:mix, ["deps.compile"], ^pkg, _}
+    assert_received {:mix, ["deps.loadpaths"], ^pkg, _}
     refute_received {:compiled_dep, ^pkg}
     assert File.read!(Path.join(seed, "packages/pkg/KEY")) == Warm.key(@new, [])
   end

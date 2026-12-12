@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-9171/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9173/S1
+    test: test/loop_host_lane_gate_test.exs
+    app: lagrange_host
+  - id: testing/FR-9172/S1
+    test: test/lagrange_test_kit/database_socket_test.exs
+    app: lagrange_test_kit

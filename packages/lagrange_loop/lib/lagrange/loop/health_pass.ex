@@ -49,6 +49,7 @@ defmodule Lagrange.Loop.HealthPass do
     Green,
     Idle,
     LandedDraft,
+    LoopCheckout,
     MainRed,
     MainRepair,
     SeatDisk,
@@ -230,6 +231,7 @@ defmodule Lagrange.Loop.HealthPass do
       Trainq.findings(opts[:units], now, limits) ++
       SeatDisk.findings(opts[:units], limits) ++
       BareCheckout.findings(opts[:units]) ++
+      LoopCheckout.findings(opts[:units]) ++
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
