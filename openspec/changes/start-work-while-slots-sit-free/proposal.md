@@ -1,11 +1,11 @@
 ## Why
 
-On 2026-12-11 the Lagrange loop on 178 started nothing for hours although 10 of its 12 slots were free. The orchestrator measured five causes; the specs are silent on each, so the watch, the hold, the crash breaker, gc and the steward keep a change stopped that the platform could start again.
+On 2026-12-11 the Lagrange loop on 178 started nothing for hours although 10 of its 12 slots were free. The orchestrator measured five causes, each in `## Evidence` of the design; the specs are silent on each, so the watch, the hold, the crash breaker, gc and the steward keep a change stopped that the platform could start again.
 
 ## Evidence
 
 - A watch tick took 570 to 590 s. The tick profile on 178: `Lagrange.Loop.Inbox.waits/2` (`packages/lagrange_loop/lib/lagrange/loop/inbox.ex:287` on base `3e5c412258`) was 43% of the tick. It calls `open/2` (a keyed read) and `revise/3` (a read of every open item) per waiting change, 842 open `wait` items, every tick. `Lagrange.Loop.Crashes.alert/4` (`crashes.ex:240`, `coding-loop/FR-326`) was 11%: one `Inbox.alert/3` per exhausted change, each a read of every open item.
-- 42 changes stayed held by `held: N runs ... wait on the same ask: limit refused ... until 2026-12-10T13:00Z` (`spend.ex:72`, `coding-loop/FR-286`): the window passed and the hold, lifted only by `resume --change`, stayed.
+- 42 changes stayed held by `held: N runs ... wait on the same ask: limit refused ... until 2026-12-10T13:00Z` (`packages/lagrange_loop/lib/lagrange/loop/spend.ex:72`, `coding-loop/FR-286`): the window passed and the hold, lifted only by `resume --change`, stayed.
 - 197 crash breakers (`UndefinedFunctionError ... module not available`, from the code reloads of 2026-12-06 to 2026-12-08) stayed open after the code changed: `Crashes.decide/4` returns `:exhausted` on the loop count before it compares the code identity (`crashes.ex:206`).
 - The `loops` table held 312 Lagrange and 134 RESHER rows with `finished_at` null whose runs ended long ago. `Gc.plan/3` names them `interrupted` and `gc` keeps them (`gc.ex:563`, `lagrange.loop.ex:2436`).
 - The orchestrator inbox held 842 `wait`, 633 `run_ended`, 234 `notice` and 42 `orphaned` open items. The steward reads only stream rows (`steward.ex:360`) and its rules take only `ask` rows of a run (`steward.ex:713`), so no rule reaches a `run_ended` or `orphaned` item.

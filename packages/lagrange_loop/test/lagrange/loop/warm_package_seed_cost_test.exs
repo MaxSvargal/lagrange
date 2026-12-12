@@ -1,7 +1,7 @@
 # protects: coding-loop/FR-1633 the package seed build is measured, bounded in bytes and names what it left out
 # protects: coding-loop/FR-446 a new key's seed starts from the newest whole seed and compiles only the stale dependencies
 defmodule Lagrange.Loop.WarmPackageSeedCostTest do
-  use Lagrange.Loop.Case, async: true
+  use Lagrange.Loop.Case, async: false
 
   import ExUnit.CaptureIO
 
@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.WarmPackageSeedCostTest do
         send(test, {:niced, argv, dir})
         mix(test).(argv, dir, env)
 
-      ["mix" | args], dir, env ->
+      ["mix" | args], dir, _env ->
         send(test, {:mix, args, dir})
 
         cond do

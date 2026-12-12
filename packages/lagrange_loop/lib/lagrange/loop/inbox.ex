@@ -112,7 +112,9 @@ defmodule Lagrange.Loop.Inbox do
 
     if stale != [],
       do:
-        Item |> Ash.Query.filter(id in ^stale) |> Ash.bulk_update!(:close, %{}, strategy: :atomic)
+        Item
+        |> Ash.Query.filter(id in ^stale)
+        |> Ash.bulk_update!(:close, %{}, strategy: :atomic, return_errors?: true)
 
     new
   end
