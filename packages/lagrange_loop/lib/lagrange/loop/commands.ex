@@ -29,6 +29,9 @@ defmodule Lagrange.Loop.Commands do
     staging: :boolean,
     unprioritized: :boolean,
     steward: :boolean,
+    daily: :boolean,
+    weekly: :boolean,
+    seats: :string,
     policy: :string,
     log: :string,
     stream: :string,
@@ -517,6 +520,14 @@ defmodule Lagrange.Loop.Commands do
          "exit 0 when the steward is not held, 1 when held (prints who and why), 255 when the holds cannot be read; the unit's ExecCondition"},
         {"steward [--dry-run] [--policy PATH] [--log PATH] [--checkouts DIR]",
          "one pass per repository its policy file names, in its checkout beside this one or in DIR; --dry-run records what it would do and runs nothing"}
+      ]
+    },
+    %{
+      name: "review",
+      takes: [:daily, :weekly, :dir, :seats],
+      usage: [
+        {"review --daily|--weekly [--dir DIR] [--seats GLOB:GLOB]",
+         "one reviewer session over the figures of the day or the reports of the week: the report under DIR (default the host's reviews directory), the lane seats of GLOB read for a stale index.lock, at most 2 or 3 drafts on the branch review/KIND-DATE, one inbox item for the orchestrator (coding-loop/FR-1906, coding-loop/FR-1907)"}
       ]
     },
     %{

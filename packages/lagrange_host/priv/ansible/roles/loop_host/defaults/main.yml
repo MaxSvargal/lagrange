@@ -367,6 +367,12 @@ lagrange_serve_static_sites: []
 # The first-line prefix of every file the role writes into the site directory; pruning and adoption read it (`deployment/FR-400`, `deployment/FR-401`).
 lagrange_serve_header_prefix: "# Written by the loop_host role"
 
+# The scheduled platform review (`coding-loop/FR-1906`, `coding-loop/FR-1907`): a reviewer session as the
+# steward, from the steward's checkout, each day and each Monday; the lane seats it reads for a stale index.lock.
+lagrange_review_daily_at: "*-*-* 05:30:00 UTC"
+lagrange_review_weekly_at: "Mon *-*-* 06:00:00 UTC"
+lagrange_review_wall: 2h
+lagrange_review_seats: "/home/*/{{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}/*"
 # The steward (`coding-loop/FR-365` to `FR-368`, design D3): its own account in the loop
 # group, its policy (the owner's, as data; `lagrange_steward_policy` is the file's text and
 # nothing is written while it is unset), its environment, its sudoers lines (lagrange-serve

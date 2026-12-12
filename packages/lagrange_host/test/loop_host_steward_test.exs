@@ -125,6 +125,10 @@ exit 0
              "etc/lagrange/steward.env",
              "etc/lagrange/steward.exs",
              "sudoers.d/lagrange-steward",
+             "units/lagrange-review-daily.service",
+             "units/lagrange-review-daily.timer",
+             "units/lagrange-review-weekly.service",
+             "units/lagrange-review-weekly.timer",
              "units/lagrange-steward.service",
              "units/lagrange-steward.timer"
            ],
@@ -139,6 +143,24 @@ exit 0
     refute files["sudoers.d/lagrange-steward"] =~ "lagrange-serve product *"
     assert files["units/lagrange-steward.service"] =~ "User=lagrange-steward"
     assert files["etc/lagrange/steward.env"] =~ "GATEHOUSE_ACTOR=steward"
+  end
+
+  test "the review timers run the daily and the weekly review as the steward, from its checkout",
+       %{tmp_dir: dir} do
+    {out, 0} = converge(dir, %{})
+    files = files(dir)
+
+    assert files["units/lagrange-review-daily.timer"] =~ "OnCalendar=*-*-* 05:30:00 UTC\n", out
+    assert files["units/lagrange-review-weekly.timer"] =~ "OnCalendar=Mon *-*-* 06:00:00 UTC\n"
+
+    for kind <- ["daily", "weekly"] do
+      unit = files["units/lagrange-review-#{kind}.service"]
+      assert unit =~ "User=lagrange-steward\n"
+      assert unit =~ "WorkingDirectory=#{checkout(dir)}\n"
+
+      assert unit =~
+               ~s(ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --#{kind} --seats "/home/*/lane-gate/*"'\n)
+    end
   end
 
   test "an environment naming a production host is refused", %{tmp_dir: dir} do

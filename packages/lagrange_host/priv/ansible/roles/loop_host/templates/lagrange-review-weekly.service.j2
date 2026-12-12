@@ -1,0 +1,13 @@
+# Written by the loop_host role (coding-loop/FR-1907); a hand edit is restored.
+[Unit]
+Description=One weekly architecture and test-quality review of the loop repository, its report and drafts
+
+[Service]
+Type=oneshot
+User={{ lagrange_steward_account }}
+Group={{ lagrange_loop_group }}
+EnvironmentFile={{ lagrange_steward_etc }}/steward.env
+WorkingDirectory={{ lagrange_steward_checkout }}
+ExecStart=/bin/sh -lc 'exec mix lagrange.loop review --weekly --seats "{{ lagrange_review_seats }}"'
+TimeoutStartSec={{ lagrange_review_wall }}
+Nice=10

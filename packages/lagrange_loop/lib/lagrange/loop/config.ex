@@ -75,8 +75,9 @@ defmodule Lagrange.Loop.Config do
     off, `coding-loop/FR-1993`); `agent_share: [window_s:, foreign_share:, loops_reserved:]`,
     the health pass's agent share check (`coding-loop/FR-1955`).
   - `forecast: [wip:, window_days:]`, a stream's slots and the days of the delivery rate (`coding-loop/FR-934`).
-  - `vitals:`: the autonomy targets (`coding-loop/FR-887`) and `minutes:`, the
-    clock of the watch's `vitals` entry (`coding-loop/FR-2039`).
+  - `vitals:`: the autonomy targets (`coding-loop/FR-887`), `tasks_per_day:`, the
+    ticked tasks a day the daily review holds the loop to (0 for none, `coding-loop/FR-1906`),
+    and `minutes:`, the clock of the watch's `vitals` entry (`coding-loop/FR-2039`).
   - `cost_window:` and `cost_ceiling:` hold a stream that spends without
     converging (`coding-loop/FR-031`); `park_ceiling:` opens a fix item for
     a stream that parks (`coding-loop/FR-1958`).
@@ -236,6 +237,7 @@ defmodule Lagrange.Loop.Config do
   ]
   @vitals [
     hand_acts_per_day: 2,
+    tasks_per_day: 0,
     longest_without_hand_h: 72,
     stalled_run_h_per_day: 24,
     loop_closed_share: 0.9,

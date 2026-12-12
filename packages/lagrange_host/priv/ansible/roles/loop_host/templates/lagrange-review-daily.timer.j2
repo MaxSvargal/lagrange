@@ -1,0 +1,10 @@
+# Written by the loop_host role (coding-loop/FR-1906); a hand edit is restored.
+[Unit]
+Description=The loop host's daily metrics review, at {{ lagrange_review_daily_at }}
+
+[Timer]
+OnCalendar={{ lagrange_review_daily_at }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
