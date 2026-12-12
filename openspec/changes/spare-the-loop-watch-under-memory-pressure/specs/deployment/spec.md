@@ -6,8 +6,8 @@ The `loop_host` role SHALL give each watched row's loop unit `ManagedOOMPreferen
 `lagrange_loop_watch_memory_min_pct` (2) percent of physical memory, and SHALL hold the sum over the watched rows as
 `MemoryMin` on the owner's `app.slice`, `user@UID.service`, `user-UID.slice` and `user.slice`. It SHALL fail the play,
 naming the floor and the ceiling, when that sum is not under `app.slice`'s `MemoryHigh`, before it writes a slice.
-`lagrange-runs.slice` and each lane-gate seat run SHALL carry `ManagedOOMPreference=prefer`, and a seat run
-`OOMScoreAdjust=500`. A row without watch SHALL keep no such drop-in. This is the loop host's part of
+`lagrange-runs.slice` SHALL carry `ManagedOOMPreference=prefer`, which each lane-gate seat run takes from its slice
+(a user manager refuses that property on a transient unit), and a seat run SHALL carry `OOMScoreAdjust=500`. A row without watch SHALL keep no such drop-in. This is the loop host's part of
 `deployment/FR-017`.
 
 #### Scenario: the watches' floor holds up to user.slice {#deployment/FR-9176/S1}
@@ -39,8 +39,8 @@ out. A heavy claim with `--wait` SHALL wait in the heavy queue while memory is p
 #### Scenario: a claim waits out memory pressure {#deployment/FR-2638/S1}
 - **GIVEN** a converged lane gate and `full avg10` of 39.12
 - **WHEN** a precommit arrives, and again at `full avg10` of 10.00
-- **THEN** the first exits 75 naming 39.12 and the bound 10 and starts nothing, the second runs in a seat whose unit
-  carries `ManagedOOMPreference=prefer`
+- **THEN** the first exits 75 naming 39.12 and the bound 10 and starts nothing, the second runs in a seat of `lagrange-runs.slice` whose unit
+  carries `OOMScoreAdjust=500` and no `ManagedOOMPreference` of its own
 
 #### Scenario: a heavy run with --wait waits in the heavy queue {#deployment/FR-2638/S2}
 - **GIVEN** `full avg10` of 25.00
