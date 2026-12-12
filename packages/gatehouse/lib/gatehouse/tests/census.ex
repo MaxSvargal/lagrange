@@ -1,7 +1,7 @@
 defmodule Gatehouse.Tests.Census do
   @moduledoc """
-  The test boundary census (`coding-loop/FR-1907`): per package under
-  `packages/` and `apps/`, its test files, those that replace a tool
+  The test boundary census (`coding-loop/FR-1907`): per package, a directory
+  two levels under the root with a `test/` directory, its test files, those that replace a tool
   boundary with a stand-in, those that drive a real tool and those tagged
   `real_boundary`.
   """
@@ -32,10 +32,7 @@ defmodule Gatehouse.Tests.Census do
   @spec rows(Path.t()) :: [row()]
   def rows(root) do
     root
-    |> Gatehouse.SourceRules.listed(
-      ["packages/*/test/**/*_test.exs", "apps/*/test/**/*_test.exs"],
-      excluded: true
-    )
+    |> Gatehouse.SourceRules.listed("*/*/test/**/*_test.exs", excluded: true)
     |> Enum.group_by(&Enum.at(Path.split(&1), 1))
     |> Enum.sort()
     |> Enum.map(fn {package, paths} ->
