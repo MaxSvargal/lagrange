@@ -154,6 +154,108 @@ defmodule LagrangeHost.LoopHostOperatorTest do
     end
   end
 
+  describe "the lane answer route (deployment/FR-9177)" do
+    # The wrapper as converged, reading `host.conf` at its fixed path, run by
+    # sudo for `caller`.
+    defp as_caller(host, dir, caller, args) do
+      File.write!(host.conf, File.read!(host.conf) <> "LANES=\"lane1 lane3\"\n")
+      copy = Path.join(dir, "lagrange-loopops")
+
+      File.write!(
+        copy,
+        String.replace(File.read!(@wrapper), "/etc/lagrange/loopops.conf", host.conf)
+      )
+
+      File.chmod!(copy, 0o755)
+
+      System.cmd(copy, args,
+        stderr_to_stdout: true,
+        env: [
+          {"STUB_LOG", host.log},
+          {"SUDO_USER", caller},
+          {"PATH", host.bin <> ":" <> System.get_env("PATH")}
+        ]
+      )
+    end
+
+    @tag scenario: "deployment/FR-9177/S1"
+    test "a lane account records an answer as the orchestrator, as the loop owner", %{
+      tmp_dir: dir
+    } do
+      host = operator_host(dir)
+      assert {_, 0} = as_caller(host, dir, "lane1", ~w(lagrange answer 4ac5e6ae go))
+
+      [owner, "sh", "-c", script, "sh", cwd | rest] = called(host)
+      assert owner == "dev1"
+      assert cwd == Path.join(host.home, "loops/lagrange")
+      assert script =~ "GATEHOUSE_ACTOR=orchestrator"
+      assert Enum.drop(rest, 1) == ~w(answer 4ac5e6ae go --by orchestrator)
+
+      assert {_, 0} = as_caller(host, dir, "lane3", ~w(lagrange inbox))
+      assert Enum.take(called(host), -1) == ["inbox"]
+    end
+
+    @tag scenario: "deployment/FR-9177/S1"
+    test "a lane account runs nothing but status, inbox and answer", %{tmp_dir: dir} do
+      host = operator_host(dir)
+
+      for args <- [~w(lagrange decide 12 yes), ~w(lagrange priority c 4), ~w(repair)] do
+        assert {out, 1} = as_caller(host, dir, "lane1", args)
+        assert out =~ "for lane lane1"
+      end
+
+      assert {out, 1} = as_caller(host, dir, "lane1", ~w(lagrange answer 12 yes --by person))
+      assert out =~ "refused --by"
+      assert called(host) == []
+
+      assert {_, 0} = as_caller(host, dir, "loopops", ~w(lagrange priority c 4))
+      assert Enum.take(called(host), -5) == ~w(priority c 4 --by orchestrator)
+    end
+
+    @tag scenario: "deployment/FR-9177/S2"
+    test "the role gives each listed lane the wrapper through sudo, and no lane when none is listed" do
+      lines =
+        @role
+        |> Path.join("templates/lane-answer.sudoers.j2")
+        |> File.read!()
+        |> String.split("\n", trim: true)
+        |> Enum.reject(&String.starts_with?(&1, ["#", "{%"]))
+
+      assert lines == [
+               "{{ account }} ALL=(root) NOPASSWD: {{ lagrange_loop_operator_wrapper }} *"
+             ]
+
+      defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
+      assert defaults["lagrange_loop_lane_answerers"] == []
+
+      main = tasks("main.yml")
+
+      include = fn file ->
+        Enum.find(main, &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == file))
+      end
+
+      assert include.("lane_answer.yml")["when"] == "lagrange_loop_lane_answerers | length > 0"
+
+      assert include.("loopops.yml")["when"] ==
+               "lagrange_loop_operator | length > 0 or lagrange_loop_lane_answerers | length > 0"
+
+      off =
+        Enum.find(main, fn t ->
+          get_in(t, ["ansible.builtin.file", "path"]) == "{{ lagrange_loop_lane_answer_sudoers }}"
+        end)
+
+      assert off["ansible.builtin.file"]["state"] == "absent"
+      assert off["when"] == "lagrange_loop_lane_answerers | length == 0"
+
+      sudoers = task("lane_answer.yml", "ansible.builtin.template")["ansible.builtin.template"]
+      assert sudoers["validate"] =~ "visudo -cf"
+      assert sudoers["mode"] == "0440"
+
+      conf = task("loopops.yml", "ansible.builtin.copy")["ansible.builtin.copy"]["content"]
+      assert conf =~ "LANES=\"{{ lagrange_loop_lane_answerers | join(' ') }}\""
+    end
+  end
+
   describe "the role's operator files (deployment/FR-1521)" do
     defp tasks(file), do: YamlElixir.read_from_file!(Path.join([@role, "tasks", file]))
     defp task(file, module), do: Enum.find(tasks(file), &is_map(&1[module]))

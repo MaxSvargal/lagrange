@@ -47,3 +47,10 @@
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs,...` on the lane head: exit 0, 22 passed in `lagrange_loop` (watch_orphan, watch_orphan_resume, steward_ask_rules) and 15 in `lagrange_host` (loop_host_operator); on the base the test fails (7 of 8 passed, the heavy_seat test red).
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/ask_rules.ex:155 -- the rule dropped its check of the acts a person keeps (`@not_heavy`)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs:143 -- "a heavy check on a seat is authorised by standing rule, nothing else is" (the converge and sudo asks were answered)
+
+## 5. The lane answer route (deployment/FR-9177)
+
+- [x] 5.1 Test first: `deployment/FR-9177/S1` and `S2` in `packages/lagrange_host/test/loop_host_operator_test.exs`, red on the base, whose wrapper runs any verb for any caller and whose role has no lane answerers. Then `LANES` in `lagrange-loopops` and its settings, the wrapper tasks moved from `tasks/operator.yml` to `tasks/loopops.yml`, `tasks/lane_answer.yml`, `templates/lane-answer.sudoers.j2`, the includes in `tasks/main.yml` and `lagrange_loop_lane_answerers` in the defaults (design D9).
+  Verify: the same run: exit 0, 22 passed in `lagrange_loop` (watch_orphan, watch_orphan_resume, steward_ask_rules) and 15 in `lagrange_host` (loop_host_operator); on the base 13 of 15 passed, "a lane account runs nothing but status, inbox and answer" and the role test red; a lane's own answer already ran on the base.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-loopops:33 -- the wrapper skipped its lane check (`if false`)
+  Caught-by: packages/lagrange_host/test/loop_host_operator_test.exs:199 -- "a lane account runs nothing but status, inbox and answer"

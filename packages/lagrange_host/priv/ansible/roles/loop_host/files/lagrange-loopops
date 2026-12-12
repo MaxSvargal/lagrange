@@ -8,7 +8,9 @@
 # A command runs as `mix lagrange.loop VERB ARGS` in the owner's checkout of REPO, with the row's env
 # file read and GATEHOUSE_ACTOR=orchestrator; `answer`, `priority` and `decide` record `--by orchestrator`.
 # Any other verb, and a caller's own `--by`, is refused with exit 1 and nothing runs. `repair` gives each
-# of the owner's loop roots' worktree build and deps back to their owners (deployment/FR-1522).
+# of the owner's loop roots' worktree build and deps back to their owners (deployment/FR-1522). A caller
+# sudo names (SUDO_USER) among the settings' LANES, a lane account, runs only status, inbox and answer
+# (deployment/FR-9177).
 set -euo pipefail
 
 if [ -n "${SUDO_USER:-}" ]; then
@@ -19,10 +21,23 @@ conf="${LAGRANGE_LOOPOPS_CONF:-/etc/lagrange/loopops.conf}"
 die() { printf 'lagrange-loopops: %s\n' "$1" >&2; exit "${2:-2}"; }
 
 usage="usage: lagrange-loopops REPO status|inbox|answer|priority|decide [ARGS...], or lagrange-loopops repair"
-[ -r "$conf" ] || die "no settings at $conf; converge the loop_host role with lagrange_loop_operator set"
+[ -r "$conf" ] || die "no settings at $conf; converge the loop_host role with lagrange_loop_operator or lagrange_loop_lane_answerers set"
 # shellcheck disable=SC1090
 . "$conf"
 [ $# -ge 1 ] || die "$usage"
+
+lane=""
+for account in ${LANES:-}; do
+  if [ "$account" = "${SUDO_USER:-}" ]; then lane=$account; fi
+done
+if [ -n "$lane" ]; then
+  verb="${2:-$1}"
+  [ "$1" != repair ] || verb=repair
+  case "$verb" in
+    status|inbox|answer) ;;
+    *) die "refused $verb for lane $lane: a lane account runs status, inbox and answer" 1 ;;
+  esac
+fi
 
 home="$(getent passwd "$OWNER" | cut -d: -f6)" || die "no account $OWNER"
 [ -n "$home" ] || die "account $OWNER has no home"

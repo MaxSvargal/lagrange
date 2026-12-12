@@ -27,3 +27,28 @@ source file or a branch, SHALL keep `*-base` clones and the train queue
 - **GIVEN** a loop account with checkouts
 - **WHEN** the `loop_host` role converges
 - **THEN** the sweep's service runs over the lane, train and loop roots with 3 quiet hours, its timer runs every 30 minutes and is enabled; a host with no checkout gets no timer
+
+### Requirement: `deployment/FR-9177` - a lane account records an answer through the loop command wrapper
+
+The `loop_host` role SHALL give each account of `lagrange_loop_lane_answerers`
+one sudoers line that runs the loop command wrapper of `deployment/FR-1521`
+and nothing else, validated before it is written, and SHALL install the
+wrapper and its settings, naming those accounts as `LANES`, when that list or
+the loop operator is set; with an empty list it SHALL remove that sudoers
+file. Called through sudo by a lane account, the wrapper SHALL run only
+`status`, `inbox` and `answer`, as the loop owner in its checkout with the
+owner's loop env and actor orchestrator, an answer recorded `--by
+orchestrator`; any other verb, `repair` and a caller's own `--by` SHALL be
+refused with exit 1 and nothing run. The route SHALL hold no key, password or
+other secret in the repository: the loop owner reaches its database role by
+peer authentication as before.
+
+#### Scenario: a lane answers through the wrapper {#deployment/FR-9177/S1}
+- **GIVEN** wrapper settings naming the lanes lane1 and lane3 and a stub `lagrange-as`
+- **WHEN** lane1 runs the wrapper through sudo with `answer RUN go`, lane3 with `inbox`, lane1 with `decide`, `priority`, `repair` and `answer` with its own `--by`, and the operator with `priority`
+- **THEN** the answer runs as the owner in its checkout with `--by orchestrator`, the inbox runs, each other lane command is refused with exit 1 and nothing runs, and the operator's priority runs
+
+#### Scenario: the converge gives the route only to listed lanes {#deployment/FR-9177/S2}
+- **GIVEN** the role's defaults, tasks and templates
+- **WHEN** the role converges with lane answerers, and with none
+- **THEN** each listed account's one sudoers line names the wrapper, written with mode 0440 after `visudo -cf`, the wrapper's settings name the lanes, and with none the sudoers file is removed
