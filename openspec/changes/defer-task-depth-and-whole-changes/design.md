@@ -15,3 +15,51 @@
 
 - A note that names a public host in passing while the real blocker is local would be sent back once; the coder then names the local evidence, which routes as before.
 - A product that relied on a deferred task staying open in the totals now sees smaller open counts; the deferred figure beside them keeps the work visible.
+
+## Forward review
+
+### Related changes
+
+- `hold-a-change-from-its-spec-file` (`coding-loop/FR-430`): `{hold:}` and `{skip:}` keep a change open; `{later:}` is read by the same task reader and does the opposite.
+- `hold-only-the-tasks-a-dependency-touches` (`verification/FR-9123`): its `held/4` marks now leave deferred tasks out.
+- `tell-the-coder-what-is-not-a-blocker` (`coding-loop/FR-777`): the list of what is never a blocker gains an unreachable public source, beside the existing items.
+
+### Options
+
+Two-way door: deleting a `{later:}` marker or a `deferred:` line puts the work back in the plan; nothing is migrated or stored.
+
+### Load and time budget
+
+One map lookup per task and per change on reads that already parse every `tasks.md` and `.openspec.yaml`; one regex pass over a blocked note.
+
+### Complexity
+
+One reader predicate, one shared finish rule, one roadmap state and one blocked-check clause.
+
+### Resource bounds
+
+None new: the deferred list is bounded by the open changes.
+
+### Recursion and re-entry
+
+None. The chain walk stops where a dependency is deferred and left out of the rows.
+
+### Failure and degraded mode
+
+An unreadable `deferred:` value is treated as no deferral, so the change stays in the plan; a blocked note the host rule does not recognise is routed to a person as before.
+
+### Security and tenancy
+
+None: only spec-tree metadata and a coder's closing note are read; no host is dialled.
+
+### Observability
+
+The roadmap's text, JSON and markdown, the chain figures of `metrics` and `openspec status --waiting` print the deferred changes and tasks; a sent-back note is the session's next prompt in the run's events.
+
+### Public interface
+
+New `Gatehouse.OpenSpec.Tasks.deferred?/1`; roadmap row keys `deferred` and `tasks.deferred`, roadmap key `deferred:`, state `:deferred`; chain figure keys `deferred_changes` and `deferred_tasks`; `.openspec.yaml` key `deferred:`; task marker `{later: REASON}`.
+
+### Second and third step
+
+A `{later:}` read on the base the watch last read, as `coding-loop/FR-430` does for `{hold:}`; a register for the deferred tasks of archived changes if the archive grep proves too thin.
