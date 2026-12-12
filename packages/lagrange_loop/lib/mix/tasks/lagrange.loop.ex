@@ -2434,7 +2434,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
             "unclean: worktree #{path} has uncommitted changes (kept)"
 
           {:interrupted, id} ->
-            "interrupted: loop #{id} (its runner is gone; kept)"
+            if action in done and !opts[:dry_run],
+              do: "closed: loop #{id} (its runner is gone and it holds no lease; ended failed)",
+              else: "interrupted: loop #{id} (its runner is gone; kept)"
 
           {:parked, run, id, ask} ->
             "parked: run #{run} of loop #{id} waits on: #{ask} (kept)"

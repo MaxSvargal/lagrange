@@ -361,7 +361,7 @@ defmodule Lagrange.Loop.Steward do
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
         candidates =
-          for trigger <- triggers(ctx, rows) ++ drafts(ctx),
+          for trigger <- triggers(ctx, rows) ++ drafts(ctx) ++ items(ctx, rows),
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
@@ -493,6 +493,21 @@ defmodule Lagrange.Loop.Steward do
       end)
 
     if wanted, do: Drafts.rows(ctx.root, ctx.repo), else: []
+  end
+
+  # coding-loop/FR-2262: the open `run_ended` and `orphaned` items of the loop
+  # repositories the repository's ask rows name, read when an entry takes them.
+  defp items(ctx, rows) do
+    if Enum.any?(
+         ctx.policy.entries,
+         &(&1.repo == ctx.repo and "item" in List.wrap(&1.trigger["row"]))
+       ),
+       do:
+         AskRules.items(
+           ctx.repo,
+           for(r <- rows, r["repo"] == ctx.repo, is_binary(r["root"]), uniq: true, do: r["root"])
+         ),
+       else: []
   end
 
   defp consider({entry, trigger}, {state, results}, ctx) do
@@ -711,8 +726,11 @@ defmodule Lagrange.Loop.Steward do
       not rule?(entry) ->
         nil
 
+      trigger["row"] == "item" and entry.action == :close ->
+        nil
+
       trigger["row"] != "ask" or not is_binary(run) ->
-        {:skip, "a rule takes an ask row of a run"}
+        {:skip, "a rule takes an ask row of a run, or an item row for a close"}
 
       not AskRules.open?(trigger, ctx.rows) ->
         {:skip, "the ask is closed, or a later ask of its run replaced it"}
@@ -771,8 +789,9 @@ defmodule Lagrange.Loop.Steward do
 
   defp skip(_entry, _trigger, _key, _why, acc, _ctx), do: acc
 
+  # coding-loop/FR-2262: an item close counts against no answer cap.
   defp counted(state, entry, trigger, ctx) do
-    if rule?(entry),
+    if rule?(entry) and is_binary(trigger["run"]),
       do:
         state
         |> Budget.spend(ctx.now, %{answers: 1}, ctx.repo)
