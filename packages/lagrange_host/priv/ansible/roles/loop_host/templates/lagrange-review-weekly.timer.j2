@@ -1,0 +1,10 @@
+# Written by the loop_host role (coding-loop/FR-1907); a hand edit is restored.
+[Unit]
+Description=The loop host's weekly architecture and test-quality review, at {{ lagrange_review_weekly_at }}
+
+[Timer]
+OnCalendar={{ lagrange_review_weekly_at }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

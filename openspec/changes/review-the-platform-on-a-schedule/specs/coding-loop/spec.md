@@ -26,7 +26,7 @@ A change named in an earlier report's top five that has since landed SHALL be me
 - **THEN** it finds `review:missed:daily`, and a report written afterwards resolves it
 
 #### Scenario: the daily figures name the loop repository's lost time {#coding-loop/FR-1906/S4}
-- **GIVEN** a fixture loop store with a change refused at 14:34 and not started again until 19:10 while no code loop ran and `main` moved at 15:00, a lease of a loop that ended, a lease whose holder process on this host is gone, a loop holding the `migration` lock for 240 minutes, 2 tasks ticked against `tasks_per_day: 10`, a lane seat whose `.git/index.lock` is 17 hours old and a forward push running for 69 minutes
+- **GIVEN** a fixture loop store with two changes refused at 14:34, one started again at 19:10 and still running and the other never, while no code loop ran between and `main` moved after the refusal, a lease of the running loop, a lease of a loop that ended, a lease whose holder process on this host is gone, a loop holding the `migration` lock for 240 minutes, 2 tasks ticked against `tasks_per_day: 10`, a lane seat whose `.git/index.lock` is 17 hours old and a forward push running for 69 minutes
 - **WHEN** `mix lagrange.loop review --daily` runs
 - **THEN** the figures file and the prompt hold 276 idle minutes, 1 refused loop never retried, 2 stale leases with their ages, 240 migration lock minutes for that loop, 2 of 10 tasks, 1 refusing seat and 1 hung forward push
 

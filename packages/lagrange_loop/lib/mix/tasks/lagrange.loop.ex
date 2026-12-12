@@ -430,6 +430,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["steward"] ->
         with_repo(fn -> steward(opts) end)
 
+      ["review"] ->
+        with_repo(fn -> review(opts, profile) end)
+
       ["claim" | [_ | _] = changes] ->
         claim(changes, opts[:branch], opts[:auto] == true)
 
@@ -1298,7 +1301,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         heartbeat: heartbeat(opts[:heartbeat]),
         delivery: cwd(),
         main: cwd(),
-        mirrors: paths(opts[:mirrors])
+        mirrors: paths(opts[:mirrors]),
+        reviews: Path.join(profile.root, "reviews")
       )
 
     for f <- pass.findings, do: Mix.shell().info("alert\t#{f.key}\t#{f.cause}\t#{f.evidence}")
@@ -1549,6 +1553,38 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info(
             "today's steward digest of #{repo} lists #{length(held)} escalation(s)"
           )
+  end
+
+  defp review(opts, profile) do
+    kind =
+      case {opts[:daily], opts[:weekly]} do
+        {true, nil} -> :daily
+        {nil, true} -> :weekly
+        _ -> Mix.raise("review takes one of --daily and --weekly")
+      end
+
+    runner = Keyword.get(Process.get(@context, []), :runner) || []
+    root = cwd()
+    config = HostProfile.on_host(profile, Lagrange.Loop.Config.load(root))
+
+    r =
+      Lagrange.Loop.Review.run(kind,
+        root: root,
+        dir: opts[:dir] || Path.join(profile.root, "reviews"),
+        config: config,
+        pool: Lagrange.Loop.Accounts.pool(profile, config),
+        agent: runner[:agent] || Lagrange.Loop.Agent.Cli,
+        agent_opts: runner[:agent_opts] || [],
+        seats:
+          if(globs = opts[:seats], do: Enum.flat_map(String.split(globs, ":"), &Path.wildcard/1))
+      )
+
+    Mix.shell().info("report\t#{r.report || "not written"}")
+    Mix.shell().info("branch\t#{r.branch}")
+    for d <- r.drafts, do: Mix.shell().info("draft\t#{d}")
+    for d <- r.extended, do: Mix.shell().info("extended\t#{d}")
+    for {path, why} <- r.refused, do: Mix.shell().info("refused\t#{path}\t#{why}")
+    if is_nil(r.report), do: exit({:shutdown, 1})
   end
 
   # coding-loop/FR-497, design D6: each record, the counts, and whether the log took them.
