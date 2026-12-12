@@ -40,3 +40,10 @@
   Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/tasks/worktree_sweep.yml -- the wants link is not made
   Caught-by: packages/lagrange_host/test/loop_host_seat_prune_test.exs:213 -- "the converge installs the worktree sweep's timer over the lane, train and loop roots"
 - [ ] 3.2 After the lane lands and `loop_host` converges on 130, the orchestrator drops `~/lanes/.lanesweep.sh` from its lane launcher and records under this task the first sweep's summary line. {no-behavior: host converge and one observed sweep}
+
+## 4. A heavy check on a seat (coding-loop/FR-10016)
+
+- [x] 4.1 Test first: `coding-loop/FR-10016/S1` in `packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs`, red on the base, which has no `heavy_seat` rule and whose policy refuses one. Then the `heavy_seat` rule in `steward/ask_rules.ex` (design D8) and its row in the proposal's policy rows.
+  Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs,...` on the lane head: exit 0, 22 passed in `lagrange_loop` (watch_orphan, watch_orphan_resume, steward_ask_rules) and 15 in `lagrange_host` (loop_host_operator); on the base the test fails (7 of 8 passed, the heavy_seat test red).
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/steward/ask_rules.ex:155 -- the rule dropped its check of the acts a person keeps (`@not_heavy`)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/steward_ask_rules_test.exs:143 -- "a heavy check on a seat is authorised by standing rule, nothing else is" (the converge and sudo asks were answered)
