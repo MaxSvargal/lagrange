@@ -4,7 +4,8 @@ defmodule Gatehouse.OpenSpec.Tasks do
   ticked, `- [~]` in progress, each with its number when it has one, its
   text with the indented lines under it, and its `{key: value}` markers
   (`{operator: ...}`, `{tokens: N}`); a marker inside backticks is text
-  (`verification/FR-9144`).
+  (`verification/FR-9144`). A task marked `{later: REASON}` is deferred
+  (`verification/FR-9162`).
   """
   @moduledoc tier: :public
 
@@ -107,6 +108,10 @@ defmodule Gatehouse.OpenSpec.Tasks do
         do: %{kind: key, reason: String.trim(value)}
   end
 
+  @doc "Whether `task` is deferred by a `{later: REASON}` marker (`verification/FR-9162`)."
+  @spec deferred?(task()) :: boolean()
+  def deferred?(task), do: Map.has_key?(task.markers, "later")
+
   @doc "The repository paths `text` names in backticks: a path with a slash or a source file name."
   @spec paths(String.t()) :: [String.t()]
   def paths(text) do
@@ -118,18 +123,13 @@ defmodule Gatehouse.OpenSpec.Tasks do
 
   @doc """
   The task of `tasks` a coder works on (`coding-loop/FR-1651`): the one
-  numbered `id`, or, for `nil`, the first open numbered task with no open
-  subtask; `nil` when there is none.
+  numbered `id`, or, for `nil`, the first open numbered task that is not
+  deferred and has no open subtask that is not; `nil` when there is none.
   """
   @spec current([task()], String.t() | nil) :: task() | nil
   def current(tasks, nil) do
-    Enum.find(tasks, fn t ->
-      t.box == :open and is_binary(t.id) and
-        not Enum.any?(
-          tasks,
-          &(&1.box == :open and is_binary(&1.id) and String.starts_with?(&1.id, t.id <> "."))
-        )
-    end)
+    todo = Enum.filter(tasks, &(&1.box == :open and is_binary(&1.id) and not deferred?(&1)))
+    Enum.find(todo, fn t -> not Enum.any?(todo, &String.starts_with?(&1.id, t.id <> ".")) end)
   end
 
   def current(tasks, id), do: Enum.find(tasks, &(&1.id == id))

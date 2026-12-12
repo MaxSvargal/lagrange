@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.Tasks do
   The task picker (`coding-loop/FR-002`): a change's open tasks in
   `tasks.md` order, skipping a task that waits on someone
   (`{operator: ...}`), each with its write set (`coding-loop/FR-051`) and
-  its estimate (`{tokens: N}`, `coding-loop/FR-052`).
+  its estimate (`{tokens: N}`, `coding-loop/FR-052`). A task deferred by
+  `{later: R}` gets no run and no `skipped` event, so it holds nothing
+  (`coding-loop/FR-2635`).
   """
   @moduledoc tier: :internal
 
@@ -28,7 +30,7 @@ defmodule Lagrange.Loop.Tasks do
     |> Enum.map(&enrich(&1, change, contract))
   end
 
-  @doc "The tasks of `change` the loop starts a run for: open, numbered and waiting on no one."
+  @doc "The tasks of `change` the loop starts a run for: open, numbered, not deferred and waiting on no one."
   @spec open(Path.t(), String.t()) :: [map()]
   def open(root, change), do: Enum.filter(all(root, change), &runnable?/1)
 
@@ -142,7 +144,9 @@ defmodule Lagrange.Loop.Tasks do
   @doc "Whether the loop starts a run for `task`."
   @spec runnable?(map()) :: boolean()
   def runnable?(task),
-    do: task.box == :open and is_binary(task.id) and not Map.has_key?(task.markers, "operator")
+    do:
+      task.box == :open and is_binary(task.id) and not Map.has_key?(task.markers, "operator") and
+        not Parser.deferred?(task)
 
   @doc "Ticks task `id` in `change`'s `tasks.md` under `root`; ticking a ticked task changes nothing."
   @spec tick(Path.t(), String.t(), String.t()) :: :ok

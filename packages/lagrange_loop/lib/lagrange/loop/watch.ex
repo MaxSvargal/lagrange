@@ -1056,9 +1056,12 @@ defmodule Lagrange.Loop.Watch do
 
   defp holder(changes), do: Enum.join(changes, "+") <> "'s loop"
 
-  # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`).
+  # An approved change, or an in-progress one the tick may resume (`coding-loop/FR-346`),
+  # that is not deferred (`coding-loop/FR-2635`).
   defp startable?(r, ctx),
-    do: r.status == "approved" or MapSet.member?(ctx[:in_progress] || MapSet.new(), r.id)
+    do:
+      Map.get(r, :state) != :deferred and
+        (r.status == "approved" or MapSet.member?(ctx[:in_progress] || MapSet.new(), r.id))
 
   @in_progress "an in-progress change with no live run"
 
@@ -1075,7 +1078,10 @@ defmodule Lagrange.Loop.Watch do
     running = Enum.into(Inbox.waiting(root), running, & &1.change)
 
     orphans =
-      for r <- rows, r.status == "in-progress", not MapSet.member?(running, r.id), do: r.id
+      for r <- rows,
+          r.status == "in-progress" and Map.get(r, :state) != :deferred,
+          not MapSet.member?(running, r.id),
+          do: r.id
 
     {candidates, reported} =
       Enum.split_with(orphans, fn id ->
@@ -1205,6 +1211,9 @@ defmodule Lagrange.Loop.Watch do
       r == nil or MapSet.member?(seen, id) ->
         {named, seen}
 
+      Map.get(r, :state) == :deferred ->
+        {"#{id}, which #{why || "is deferred"}", seen}
+
       r.status in [nil, "draft"] ->
         {"#{id}, a draft", seen}
 
@@ -1242,6 +1251,7 @@ defmodule Lagrange.Loop.Watch do
   defp plan?(r, ctx) do
     cond do
       MapSet.member?(ctx.planning, r.id) -> false
+      Map.get(r, :state) == :deferred -> false
       r.status not in [nil, "draft", "approved"] -> false
       Map.get(r, :ticked, false) -> false
       r.status == "approved" and Map.get(r, :tasks_file, false) -> false
@@ -1432,7 +1442,7 @@ defmodule Lagrange.Loop.Watch do
         person: Escalation.reasons(view, settings, change),
         radius: row.radius,
         origin: row.origin,
-        finished: all != [] and Enum.all?(all, &(&1.box == :ticked)),
+        finished: Gatehouse.OpenSpec.DependencyMet.finished?(all),
         hold: Metadata.text(change.metadata, "hold"),
         hold_by: Metadata.text(change.metadata, "hold_by"),
         metadata: metadata_finding(change, settings)

@@ -3,8 +3,10 @@ defmodule Lagrange.Loop.Blocked do
   The closing note's `blocked` field: read as a kind (`coding-loop/FR-778`),
   routed to a hold or an ask (`coding-loop/FR-779`), checked before the route
   (`coding-loop/FR-780`), an ask for a contract approval refused on a
-  change with no contract (`coding-loop/FR-808`), and the holds it places
-  lifted when what they wait on reaches the base.
+  change with no contract (`coding-loop/FR-808`), a `missing_machine` note
+  on an unreachable public source sent back to build on fixtures
+  (`coding-loop/FR-2636`), and the holds it places lifted when what they
+  wait on reaches the base.
   """
   @moduledoc tier: :internal
 
@@ -22,6 +24,12 @@ defmodule Lagrange.Loop.Blocked do
   @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
   @no_contract "this change has no contract and no resources; there is nothing to approve"
+  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: live check HOST}` and end the turn"
+  @network ~r/curl: \((?:5|6|7|28|35|52|56|60)\)|could not resolve host|name or service not known|temporary failure in name resolution|nxdomain|connection (?:refused|reset|timed out)|operation timed out|network is unreachable|no route to host|ssl_connect|ssl_error|tls handshake|handshake failure|econnrefused|econnreset|etimedout/i
+  @host ~r/(?<![\w.@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])/i
+  @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
+  @file_ext ~w(ex exs md yaml yml json js ts sh txt log lock heex sql toml conf env py rb go rs)
+  @gtld ~w(com net org io dev app gov edu info biz cloud ai co me site online tech xyz eu int)
 
   @type t :: %{
           kind: String.t(),
@@ -132,6 +140,9 @@ defmodule Lagrange.Loop.Blocked do
       b.kind == "needs_person" and declared_edit?(b.evidence, wt, change) ->
         {:resume, @declared}
 
+      host = b.kind == "missing_machine" && public_source(b) ->
+        {:resume, String.replace(@live_source, "HOST", host)}
+
       true ->
         here(b, wt, change)
     end
@@ -151,6 +162,27 @@ defmodule Lagrange.Loop.Blocked do
     if text =~ ~r/\bcontract/i and text =~ ~r/\b(re)?approv|\bamend/i and
          Tasks.contract_state(wt, change) != :present and Tasks.resources(wt, change) == [],
        do: @no_contract
+  end
+
+  # `coding-loop/FR-2636`: the first public host name a network failure names,
+  # when the note names no address, `localhost` nor an ssh connection.
+  defp public_source(b) do
+    text = Enum.join([b.on, b.text, b.evidence] |> Enum.reject(&is_nil/1), " ")
+    hosts = for [h] <- Regex.scan(@host, text), public?(h), do: String.downcase(h)
+
+    with true <- Regex.match?(@network, b.evidence),
+         false <- Regex.match?(@ipv4, text),
+         false <- text =~ ~r/\blocalhost\b|\bssh\b/i,
+         [host | _] <- hosts do
+      host
+    else
+      _ -> nil
+    end
+  end
+
+  defp public?(name) do
+    tld = name |> String.split(".") |> List.last() |> String.downcase()
+    tld not in @file_ext and (byte_size(tld) == 2 or tld in @gtld)
   end
 
   defp here(%{kind: "waits_on_task", on: on}, wt, change) when is_binary(on) do
@@ -258,7 +290,8 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
-  # Landed, not yet archived: the base's tasks.md of `name` ticks every task.
+  # Landed, not yet archived: the base's tasks.md of `name` ticks every task
+  # that is not deferred (`coding-loop/FR-2635`).
   defp landed?(root, commit, name) do
     case Git.run(root, ["show", "#{commit}:openspec/changes/#{name}/tasks.md"]) do
       {:ok, text} -> all_ticked?(text)
@@ -268,15 +301,8 @@ defmodule Lagrange.Loop.Blocked do
 
   # `coding-loop/FR-2045`: through the one reader, so an open or in-progress
   # task at any indent keeps the change unlanded.
-  defp all_ticked?(text) do
-    boxes =
-      for line <- String.split(text, "\n"),
-          task = Gatehouse.OpenSpec.Tasks.line(line),
-          task,
-          do: task.box
-
-    boxes != [] and Enum.all?(boxes, &(&1 == :ticked))
-  end
+  defp all_ticked?(text),
+    do: text |> Gatehouse.OpenSpec.Tasks.parse() |> Gatehouse.OpenSpec.DependencyMet.finished?()
 
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
   @spec held(Path.t()) :: [{struct(), map()}]

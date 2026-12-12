@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: verification/FR-9162/S1
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9162/S2
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9162/S3
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9162/S4
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9163/S1
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9163/S2
+    test: test/gatehouse/open_spec/deferred_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2635/S1
+    test: test/lagrange/loop/deferred_task_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2635/S2
+    test: test/lagrange/loop/deferred_task_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2636/S1
+    test: test/lagrange/loop/deferred_task_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2636/S2
+    test: test/lagrange/loop/deferred_task_test.exs
+    app: lagrange_loop
