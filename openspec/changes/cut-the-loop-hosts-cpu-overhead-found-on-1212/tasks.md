@@ -1,0 +1,19 @@
+## 1. Commit guards without a compile (`testing/FR-9162`)
+
+- [ ] 1.1 Write `testing/FR-9162/S1` and `S2` in `packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs` on a copied fixture checkout. Then make `Mix.Tasks.Gatehouse.Step` run the guards of `Gatehouse.StepRun` (`readonly`, `test_integrity`, `task_ledger`) after `deps.loadpaths --no-deps-check --no-compile` on the build in place, with `Gatehouse.Budget` child flags. Fall back to the compile with its count line when no Gatehouse beam is on the path. {tokens: 30000}
+  Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/step_run_guard_build_test.exs test/gatehouse/step_run_test.exs` green.
+
+## 2. The shim's run here (`deployment/FR-2638`)
+
+- [ ] 2.1 Write `deployment/FR-2638/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a recording `systemd-run` stand-in. Then make `idle_run` in `lagrange-mix` plain `nice -n 19`, and drop `idle()`. No living requirement names the idle scope. The draft `admit-a-fallback-run-under-a-cpu-ceiling` does (its FR-1919 text), so drop the scope from that draft's text as well. {tokens: 20000}
+  Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_mix_test.exs test/loop_host_mix_local_test.exs` green.
+
+## 3. Measurements for the follow-ups
+
+- [ ] 3.1 {no-behavior: a measurement} On 178, split the 2.7 cores of `gate`'s ssh session scopes between lane-gate entries that were refused and entries that ran, from one hour of `lane-gate-REPO-seats.log` and the session scopes' `cpu.stat`. Record the result as MEASURED in `docs/measurements/2026.md`, and draft proposal 4 if the refusals hold more than 0.5 cores. {tokens: 10000}
+- [ ] 3.2 {no-behavior: a measurement} Profile the `lagrange` loop watch (0.96 cores) and one steward pass (218 CPU s): reductions per process over 60 s. Record the top 5 processes as MEASURED and put the fix in `cut-the-orchestrators-load-found-on-1122` or a new change. {tokens: 15000}
+
+## 4. Gates and the host
+
+- [ ] 4.1 {no-behavior: gate runs; no logic} Run `mix openspec.check`, `openspec validate cut-the-loop-hosts-cpu-overhead-found-on-1212 --strict` and the lane's precommit gate. Verify each exits 0. {tokens: 8000}
+- [ ] 4.2 {needs: person} {no-behavior: a converge and a measurement} After landing, the orchestrator converges 178. Then rerun the 21-minute sampler of `docs/measurements/2026.md`, "Where the CPU of loop host 178 goes", and record the guard class under 0.5 cores, no `beam.smp` in a `run-r*.scope` of `gate`'s `app.slice`, and the busy cores outside tests. {after: 1.1, 2.1} {tokens: 8000}

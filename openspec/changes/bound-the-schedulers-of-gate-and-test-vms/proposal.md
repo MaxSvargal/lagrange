@@ -15,6 +15,18 @@ with `+S 2:2` and busy-wait off took 28% less CPU, 6% less wall time and
 `docs/measurements/2026.md`, "From the VM schedulers of gates and
 tests"). Sixteen idle schedulers per VM cost CPU the other seats need.
 
+## Evidence
+
+MEASURED 2026-12-12 on 178 (64 vCPU), the census of task 2.2 taken by
+`cut-the-loop-hosts-cpu-overhead-found-on-1212`: 53 `beam.smp` VMs. 21
+ran `+S 64`, 11 ran `+S 8` and 21 ran `+S 2`, and every VM whose
+`ERL_AFLAGS` could be read had busy-wait off. 16 of the `+S 64` VMs were
+idle loop `run` and `deliver` VMs, at 0.0% CPU and 3 to 5 context switches
+a second each. The busy `+S 64` VMs were commit guards run outside a seat
+and the steward. Over 20 s the `+S 2`, `+S 8` and `+S 64` VMs made
+92,248, 52,986 and 22,289 context switches a second, of 264,138 on the
+host (`vmstat` mean over 21 min). Run queue 72.5, load 86.4.
+
 ## What Changes
 
 - The gate and lane runners add `+S N:N` to the child env of

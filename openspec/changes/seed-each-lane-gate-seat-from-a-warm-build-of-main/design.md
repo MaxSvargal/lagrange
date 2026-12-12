@@ -35,6 +35,14 @@ All MEASURED 2026-11-23, read only.
 - ESTIMATED: about 18% of about 100 seat runs a day recompile 600 to
   1,500 s of CPU. Seeding them saves 3 to 7 core-hours a day on 178, less
   the warm build itself (at most 48 incremental compiles a day).
+- MEASURED 2026-12-12 on 178, now 64 vCPU at load 86 with 18% steal
+  (`cut-the-loop-hosts-cpu-overhead-found-on-1212`, `## Evidence`):
+  `mix compile`, `deps.get` and `deps.compile` VMs used 3.8 of about 33
+  busy cores over 21 min, and one warm-run compile used 867 CPU s. 4 of 33
+  non-empty seat last logs (2026-12-05 to 12-12) rebuilt 63 to 141
+  dependency apps, 3,748 to 5,130 files each. A read-only
+  `mix gatehouse.openspec.id_next` in a fresh lane worktree compiled 116
+  dependency apps (4,155 files) in 900 s before its timeout.
 
 ## Goals / Non-Goals
 
