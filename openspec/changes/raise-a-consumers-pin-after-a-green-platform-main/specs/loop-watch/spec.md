@@ -59,3 +59,49 @@ never read SHALL say so in place of N.
 - **GIVEN** the checkout of S1 with a second pin marked `after_green_main` whose last raise failed at `precommit`
 - **WHEN** `mix lagrange.loop status --json` runs
 - **THEN** `pins` holds both, each with its dependency, pinned commit, target ref and commit, commits behind, mode and fetch time, and the `after_green_main` pin names the failed step `precommit`
+
+### Requirement: `coding-loop/FR-10014` - an `after_main` pin follows its dependency's main on every move and lands on compile
+
+The estate SHALL accept the raise mode `after_main`. For a pin whose mode is `after_main`, the target of
+`platform/FR-317` and `coding-loop/FR-625` SHALL be the `main` of the dependency's mirror on every move, never its
+`green`, and the watch SHALL start its raise as `coding-loop/FR-625` says. The raise lane of such a pin SHALL run the
+steps `raise`, `deps.get`, `compile` and `land`, and no precommit: `land` SHALL commit the lane once with the
+`Pin-Raise:` trailer and push it onto the consumer's base branch on `origin`, leased on the base commit it was cut
+from, with no train, land queue, intake branch or heavy check before it; a lease that fails because the base moved
+SHALL fail the step and keep the `pin-raise:DEP` item, and the next tick raises again. The consumer's own precommit,
+prepush and full suite SHALL run after the landing, never before it. The watch tick that next reads the base SHALL
+move the loop checkout and its services onto the raised pin and restart the watch (`coding-loop/FR-319`,
+`coding-loop/FR-569`).
+
+#### Scenario: an after_main raise lands on compile {#coding-loop/FR-10014/S1}
+- **GIVEN** a fixture consumer with a bare mirror whose `main` pins commit A of a bare fixture dependency, the estate marking the pin `after_main`, the dependency's `main` at M, a descendant of A, its `green` at A, intake prefix `train/`, a stub compile that exits 0 and a stub precommit that exits 1
+- **WHEN** `mix lagrange.loop raise dep` runs in the consumer
+- **THEN** the consumer's mirror's `main` gained one commit whose `mix.exs` and `mix.lock` pin M with `Pin-Raise: dep A..M`, the steps are `raise`, `deps.get`, `compile` and `land`, no precommit ran, and the mirror holds no `train/` branch
+
+#### Scenario: an after_main raise that does not compile keeps the pin {#coding-loop/FR-10014/S2}
+- **GIVEN** the consumer of S1 and a stub compile that exits 1
+- **WHEN** the raise runs
+- **THEN** the mirror's `main` is unchanged and one `pin-raise:dep` item names M and step `compile`
+
+#### Scenario: the watch raises an after_main pin to main, not green {#coding-loop/FR-10014/S3}
+- **GIVEN** the checkout of `coding-loop/FR-625/S1` with the pin marked `after_main`, the dependency's `green` at G and `main` at M, a descendant of G
+- **WHEN** the watch ticks
+- **THEN** one unit starts running `mix lagrange.loop raise dep --to M`
+
+### Requirement: `coding-loop/FR-10015` - a pin behind its target for over an hour alerts
+
+Each pin line of `coding-loop/FR-626` SHALL say how long the pin has been behind its target, counted from the
+committer time of the oldest target commit the pin lacks, as `behind for AGE`, and `--json` SHALL hold it as
+`behind_s`. For a pin whose mode is not `manual` and that has been behind its target for over one hour, the watch
+SHALL keep one open `pin-lag:DEP` alert item for the orchestrator naming the pin, the target, the commits behind and
+the age, announced once, and SHALL close it when the pin reaches its target or is behind for an hour or less.
+
+#### Scenario: a pin behind for two hours alerts {#coding-loop/FR-10015/S1}
+- **GIVEN** the checkout of `coding-loop/FR-625/S1` whose pin A is behind `main` M by commits the oldest of which was committed two hours ago, the pin marked `after_main`
+- **WHEN** the watch ticks and `mix lagrange.loop status` runs
+- **THEN** one `pin-lag:dep` item is open naming A, M and `2 h`, and the status line holds `behind for 2 h`
+
+#### Scenario: a fresh lag or a raised pin closes nothing open {#coding-loop/FR-10015/S2}
+- **GIVEN** the checkout of S1, once with the oldest missing commit committed 20 minutes ago, and once with the pin raised to M after the item of S1 opened
+- **WHEN** the watch ticks
+- **THEN** no `pin-lag:dep` item is open in either case

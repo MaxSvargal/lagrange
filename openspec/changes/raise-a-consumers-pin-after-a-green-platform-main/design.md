@@ -213,6 +213,9 @@ view; this is the host's, in the status the orchestrator already reads.
    Recommended: (a). D4 raises a dependency without `green` to its `main`,
    so the name is slightly narrow for `ash_sdui`; the estate change may
    rename it before approval, and this change follows by one word.
+   Superseded for the platform pin by the owner, 2026-12-12: the estate adds `after_main` beside
+   `after_green_main` and `manual`; `after_main` follows `main` on every move and is gated by compile alone
+   (`coding-loop/FR-10014`). `after_green_main` keeps its meaning for a consumer that wants the proof first.
 3. Should a consumer with no watch (a workstation-only checkout) be raised
    by the orchestrator with the same command? Recommended: yes, by hand
    with `mix lagrange.loop raise DEP`; no scheduler for it in this change.

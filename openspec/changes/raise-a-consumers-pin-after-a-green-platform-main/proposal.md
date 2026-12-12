@@ -57,6 +57,14 @@ a separate lane fixes. The watch step (task 2.1), the internal-mirror
 source (task 1.4) and the products' `after_green_main` mode are what keep
 the next lag from forming; this evidence moves them ahead of task 4.x.
 
+The owner, 2026-12-12 (translated): "You must not wait for checks! Land everything ready at once! Heavy checks are
+FULLY asynchronous! [...] How do we prevent such delivery situations at all? Automate it." On 2026-12-12 the loop
+host ran a Lagrange pin 14 commits behind `main`; the pin raise and the host restart were made by hand. The rule
+this change follows from then on: the pin follows platform `main` on every move (raise mode `after_main`), not after
+a green full suite; compile is the only gate. The watch raises the consumer's pin, lands it, and the loop checkout
+and services move to it at the next tick, restarting the watch; status shows the pin's lag, and a lag over one hour
+alerts.
+
 ## What Changes
 
 - **A raise lane (`platform/FR-317`).** `mix lagrange.loop raise DEP
@@ -76,6 +84,11 @@ the next lag from forming; this evidence moves them ahead of task 4.x.
   has no `green`) and, when it moved past the pin, starts one raise in its
   own unit. A target whose raise went red is not raised again; the next
   one is.
+- **An `after_main` pin follows main and lands on compile (`coding-loop/FR-10014`).** Its target is the
+  dependency mirror's `main` on every move; the raise lane runs `raise`, `deps.get`, `compile` and `land`, pushing
+  onto the consumer's base branch leased, with no precommit, train or queue before it.
+- **A lagging pin alerts (`coding-loop/FR-10015`).** Each pin line says how long the pin has been behind; one
+  `pin-lag:DEP` alert item is open while a non-manual pin is behind for over one hour.
 - **A manual pin is reported (`coding-loop/FR-626`).** For raise mode
   `manual` nothing is started, and `mix lagrange.loop status` prints how
   many commits the pin is behind the dependency's `green`.
