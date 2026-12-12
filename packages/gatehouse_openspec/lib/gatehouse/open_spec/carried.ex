@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.Carried do
   commit outside it naming the change in a `Change:` trailer, and the commits
   on `origin/BASE` changing a path outside `openspec/` that name a task the
   base's `tasks.md` leaves open, or name the change with no task while none of
-  it is ticked. It reads refs only; a ref that cannot be read is skipped.
+  it is ticked, unless `tasks.md` names the commit in a `Progress: SHA` line. It reads refs only; a ref that cannot be read is skipped.
   """
 
   alias Gatehouse.OpenSpec.Tasks
@@ -97,10 +97,12 @@ defmodule Gatehouse.OpenSpec.Carried do
       tasks = Tasks.parse(body)
       open = for t <- tasks, t.box != :ticked, t.id, into: MapSet.new(), do: t.id
       ticked? = Enum.any?(tasks, &(&1.box == :ticked))
+      progress = progress(body)
 
       for entry <- String.split(out, "\x1e", trim: true),
           [sha, subject, message, files] <- [String.split(entry, "\x1f")],
           change in trailers(message, "Change"),
+          not progress?(progress, sha),
           Enum.any?(String.split(files, "\n", trim: true), &(not openspec?(&1))),
           ids = trailers(message, "Task"),
           left = Enum.filter(ids, &MapSet.member?(open, &1)),
@@ -131,6 +133,14 @@ defmodule Gatehouse.OpenSpec.Carried do
   defp live?(live, "refs/remotes/origin/" <> name), do: MapSet.member?(live, name)
 
   defp openspec?(path), do: String.starts_with?(path, "openspec/")
+
+  # A `Progress: SHA` line in tasks.md names a landed commit as part of an open
+  # task, not its whole: that commit carries nothing (coding-loop/FR-10011/S4).
+  defp progress(body) do
+    for [_, sha] <- Regex.scan(~r/^[ \t-]*Progress:[ \t]*([0-9a-f]{7,40})\b/m, body), do: sha
+  end
+
+  defp progress?(shas, sha), do: Enum.any?(shas, &String.starts_with?(sha, &1))
 
   defp trailers(text, key) do
     for [_, value] <- Regex.scan(~r/^#{key}:[ \t]*(\S+)[ \t]*$/m, text), do: value

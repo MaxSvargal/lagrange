@@ -102,6 +102,24 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     assert text =~ "task 1.1"
   end
 
+  @tag scenario: "coding-loop/FR-10011/S4"
+  test "a landed commit tasks.md names as progress of an open task carries nothing", ctx do
+    put(ctx.main, "lib/a.ex", "a")
+    commit(ctx.main, "Part of the thing\n\nChange: fix-it\nTask: 1.1")
+    sha = rev(ctx.main, "HEAD")
+
+    put(
+      ctx.main,
+      "openspec/changes/fix-it/tasks.md",
+      "## 1. Fix\n\n- [ ] 1.1 Fix it\n  Progress: #{String.slice(sha, 0, 12)}\n"
+    )
+
+    commit(ctx.main, "Note the progress of 1.1")
+    git(ctx.main, ~w(push -q origin main))
+
+    assert Carried.of(ctx.main, "fix-it") == []
+  end
+
   @tag scenario: "coding-loop/FR-10011/S3"
   test "another change's hand-back, a landed branch and a spec-only commit carry nothing", ctx do
     handback(ctx.main, "lane/other", %{"lib/o.ex" => "o"}, "Other\n\nChange: other\nTask: 1.1")

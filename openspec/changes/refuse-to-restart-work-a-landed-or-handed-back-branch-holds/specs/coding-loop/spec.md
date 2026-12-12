@@ -7,7 +7,8 @@ worktree, claim or loop, refuse CHANGE when it is carried: by a hand-back branch
 head `origin/main` does not hold, other than the branch the command would create, with a commit outside
 `origin/main` naming CHANGE in its `Change:` trailer; or by a commit on `origin/main` that changes a path outside
 `openspec/`, names CHANGE in its `Change:` trailer and names in a `Task:` trailer a task of CHANGE that `main`'s `tasks.md` leaves open, or names
-CHANGE in a `Change:` trailer with no `Task:` trailer while no task of CHANGE is ticked on `main`. The refusal SHALL
+CHANGE in a `Change:` trailer with no `Task:` trailer while no task of CHANGE is ticked on `main`, unless `main`'s
+`tasks.md` names that commit in a `Progress: SHA` line (a part of an open task, not its whole). The refusal SHALL
 name each branch with its head and `mix lagrange.ship BRANCH`, and each commit with its short sha, subject and task
 ids. A ref that cannot be read SHALL be skipped.
 
@@ -20,6 +21,11 @@ ids. A ref that cannot be read SHALL be skipped.
 - **GIVEN** `main` holds a commit changing `lib/a.ex` with `Change: fix-it` and `Task: 1.1`, and `fix-it`'s `tasks.md` on `main` leaves 1.1 open
 - **WHEN** the reader runs for `fix-it`
 - **THEN** it names that commit's short sha, its subject and task 1.1
+
+#### Scenario: a commit tasks.md names as progress carries nothing {#coding-loop/FR-10011/S4}
+- **GIVEN** `main` holds a commit changing `lib/a.ex` with `Change: fix-it` and `Task: 1.1`, and `fix-it`'s `tasks.md` on `main` leaves 1.1 open with a line `Progress: SHA` naming that commit
+- **WHEN** the reader runs for `fix-it`
+- **THEN** it names nothing and the command goes on
 
 #### Scenario: nothing carries the change {#coding-loop/FR-10011/S3}
 - **GIVEN** a hand-back of another change, a landed `lane/*` branch carrying `fix-it`, and a commit on `main` that only edits `openspec/changes/fix-it/`
