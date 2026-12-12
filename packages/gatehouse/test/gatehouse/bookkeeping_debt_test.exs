@@ -115,4 +115,41 @@ defmodule Gatehouse.BookkeepingDebtTest do
     assert finding.blocking
     assert finding.message =~ "neither `band:`, `headroom:` nor `ratchet: :down`"
   end
+
+  defp rows(count, owner, date, prefix \\ "r"),
+    do: for(i <- 1..count, do: "app\t#{prefix}#{i}\t1  # owner: #{owner} until: #{date}\n")
+
+  defp in_days(days), do: Date.add(@today, days)
+
+  @tag scenario: "testing/FR-1070/S1"
+  test "each group of rows within 30 days is one warning naming its file, owner, date, rows and days",
+       %{tmp_dir: root} do
+    debt(root, Enum.join(rows(12, "@o", in_days(20), "o") ++ rows(3, "@p", in_days(25), "p")))
+
+    assert [o, p] = Debt.findings(root, @today)
+    refute o.blocking or p.blocking
+    assert o.file == "baselines/opt_outs.tsv"
+    assert o.message =~ "12 debt rows"
+    assert o.message =~ "@o"
+    assert o.message =~ "#{in_days(20)}"
+    assert o.message =~ "in 20 days"
+    assert p.message =~ "3 debt rows"
+    assert p.message =~ "@p"
+    assert p.message =~ "in 25 days"
+  end
+
+  @tag scenario: "testing/FR-1070/S2"
+  test "rows 31 days out are not reported", %{tmp_dir: root} do
+    debt(root, Enum.join(rows(5, "@o", in_days(31))))
+
+    assert Debt.findings(root, @today) == []
+  end
+
+  @tag scenario: "testing/FR-1070/S3"
+  test "a project's own warn_days window", %{tmp_dir: root} do
+    config = String.replace(@config, "kinds:", "warn_days: 7,\n      kinds:")
+    project(root, [{"baselines/opt_outs.tsv", Enum.join(rows(1, "@o", in_days(20)))}], config)
+
+    assert Debt.findings(root, @today) == []
+  end
 end
