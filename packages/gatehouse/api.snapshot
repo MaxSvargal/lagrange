@@ -79,7 +79,6 @@ fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Config.with_scoped/3
 fun Gatehouse.DebtMarkers.Annotation.at/2
-fun Gatehouse.DebtMarkers.Annotation.strip/1
 fun Gatehouse.DebtMarkers.marker/1
 fun Gatehouse.DocLinks.findings/2
 fun Gatehouse.DocLinks.globs/1

@@ -31,8 +31,4 @@ defmodule Gatehouse.DebtMarkers.Annotation do
         nil
     end
   end
-
-  @doc "`text` without its annotation."
-  @spec strip(String.t()) :: String.t()
-  def strip(text), do: text |> String.replace(~r/\s*\bdebt:\s+\S+\s+\S+.*$/, "") |> String.trim()
 end

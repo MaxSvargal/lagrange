@@ -46,7 +46,8 @@ defmodule Mix.Tasks.Gatehouse.Debt do
     due = Due.list(report)
 
     Mix.shell().info(
-      "Due debt: #{length(due)} entries\n" <> Enum.map_join(due, "", &("  " <> Report.line(&1) <> "\n"))
+      "Due debt: #{length(due)} entries\n" <>
+        Enum.map_join(due, "", &("  " <> Report.line(&1) <> "\n"))
     )
 
     case write? && Due.write(root, due, report.today) do

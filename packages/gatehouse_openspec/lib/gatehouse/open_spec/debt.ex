@@ -8,7 +8,7 @@ defmodule Gatehouse.OpenSpec.Debt do
   and the manual rows of `openspec: [debt: [ledger:]]`. A manual row whose
   `where` a source also yields names that entry in `duplicate_of`.
   """
-  @moduledoc tier: :public
+  @moduledoc tier: :internal
 
   alias Gatehouse.{Bookkeeping, DebtMarkers}
   alias Gatehouse.DebtMarkers.Annotation
@@ -79,8 +79,13 @@ defmodule Gatehouse.OpenSpec.Debt do
         {line, n} <- Enum.with_index(lines, 1),
         {origin, what} <- [DebtMarkers.marker(line)] do
       annotation = Annotation.at(lines, n) || %{}
-      entry(to_string(origin), marker_what(origin, what, line, lines, n, file), "#{file}:#{n}",
-        marker_metric(origin), 1,
+
+      entry(
+        to_string(origin),
+        marker_what(origin, what, line, lines, n, file),
+        "#{file}:#{n}",
+        marker_metric(origin),
+        1,
         expiry: annotation[:date],
         closing: annotation[:closing] && closing(changes, annotation.closing)
       )
@@ -156,8 +161,8 @@ defmodule Gatehouse.OpenSpec.Debt do
   defp parked(root, now) do
     last =
       for event <- Gatehouse.Events.read(root),
-        event["kind"] in ["park", "loop_outcome"],
-        is_binary(event["change"]) and is_binary(event["task"]),
+          event["kind"] in ["park", "loop_outcome"],
+          is_binary(event["change"]) and is_binary(event["task"]),
           reduce: %{} do
         acc -> Map.put(acc, {event["change"], event["task"]}, event)
       end
@@ -172,7 +177,11 @@ defmodule Gatehouse.OpenSpec.Debt do
             _ -> 0
           end
 
-        [entry("parked", "task #{task}", "#{change}/#{task}", "parked_hours", hours, closing: change)]
+        [
+          entry("parked", "task #{task}", "#{change}/#{task}", "parked_hours", hours,
+            closing: change
+          )
+        ]
 
       _ ->
         []

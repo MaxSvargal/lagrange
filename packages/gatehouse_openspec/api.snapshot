@@ -37,9 +37,6 @@ fun Gatehouse.OpenSpec.ChangeClaim.refresh/2
 fun Gatehouse.OpenSpec.ChangeClaim.take/3
 fun Gatehouse.OpenSpec.ChangePathRefs.refs/1
 fun Gatehouse.OpenSpec.ChangeShape.tree_findings/1
-fun Gatehouse.OpenSpec.Debt.entries/1
-fun Gatehouse.OpenSpec.Debt.entries/2
-fun Gatehouse.OpenSpec.Debt.settings/1
 fun Gatehouse.OpenSpec.Effect.met?/2
 fun Gatehouse.OpenSpec.Effect.parse/1
 fun Gatehouse.OpenSpec.Effect.parse/2
@@ -219,7 +216,6 @@ module Gatehouse.OpenSpec.Consumers
 module Gatehouse.OpenSpec.ContractComparator
 module Gatehouse.OpenSpec.ContractComparator.Lines
 module Gatehouse.OpenSpec.ContractTestLocation
-module Gatehouse.OpenSpec.Debt
 module Gatehouse.OpenSpec.Effect
 module Gatehouse.OpenSpec.Evidence
 module Gatehouse.OpenSpec.Freeze

@@ -67,11 +67,14 @@ defmodule Gatehouse.DebtMarkers do
   def marker(line) do
     Enum.find_value(@markers, fn {origin, regex} ->
       case Regex.run(regex, line, capture: :all_but_first) do
-        [what] -> {origin, Annotation.strip(what)}
+        [what] -> {origin, strip(what)}
         nil -> nil
       end
     end)
   end
+
+  defp strip(text),
+    do: text |> String.replace(~r/\s*\bdebt:\s+\S+\s+\S+.*$/, "") |> String.trim()
 
   defp problem(_root, nil, _today), do: "has no debt annotation"
 

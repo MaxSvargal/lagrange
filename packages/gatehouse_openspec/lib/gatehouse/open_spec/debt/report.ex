@@ -102,7 +102,8 @@ defmodule Gatehouse.OpenSpec.Debt.Report do
       "count" => report.count,
       "budget" => report.budget,
       "cost" => report.cost,
-      "origins" => Map.new(report.origins, fn {o, v} -> {o, %{"count" => v.count, "cost" => v.cost}} end),
+      "origins" =>
+        Map.new(report.origins, fn {o, v} -> {o, %{"count" => v.count, "cost" => v.cost}} end),
       "trend" => %{"now" => report.trend.now, "d7" => report.trend.d7, "d28" => report.trend.d28},
       "entries" => Enum.map(report.entries, &entry_json/1),
       "expired" => Enum.map(report.expired, & &1.id)

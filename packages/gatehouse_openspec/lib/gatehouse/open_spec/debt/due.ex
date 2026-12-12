@@ -22,7 +22,9 @@ defmodule Gatehouse.OpenSpec.Debt.Due do
 
   defp costliest(entries) do
     dearest =
-      Enum.reduce(entries, %{}, fn e, acc -> Map.update(acc, e.metric, e.cost, &max(&1, e.cost)) end)
+      Enum.reduce(entries, %{}, fn e, acc ->
+        Map.update(acc, e.metric, e.cost, &max(&1, e.cost))
+      end)
 
     Enum.sort_by(entries, &{share(&1.cost, dearest[&1.metric]), &1.cost}, :desc)
   end
@@ -40,7 +42,12 @@ defmodule Gatehouse.OpenSpec.Debt.Due do
 
   def write(root, due, today) do
     dir =
-      Path.join([root, Gatehouse.OpenSpec.settings(root)[:root], "changes", "pay-the-debt-due-#{today}"])
+      Path.join([
+        root,
+        Gatehouse.OpenSpec.settings(root)[:root],
+        "changes",
+        "pay-the-debt-due-#{today}"
+      ])
 
     File.mkdir_p!(dir)
 
