@@ -400,8 +400,8 @@ defmodule Gatehouse.GithooksPreCommitTest do
              Enum.find(mix_calls(fx), &(&1 =~ "gatehouse.run"))
   end
 
-  # testing/FR-2141, testing/FR-2142: a lane checkout whose `readonly` guard
-  # runs `step` (sh), whose `test_integrity` guard passes, and whose every
+  # testing/FR-2141, testing/FR-2142: a lane checkout whose one guard run
+  # (`readonly,test_integrity`) runs `step` (sh), and whose every
   # other `mix` call is the real one. The holders and the waiting step take
   # the fixture's real Mix build lock; nothing waits longer than the bound
   # each test sets.
@@ -416,7 +416,7 @@ defmodule Gatehouse.GithooksPreCommitTest do
 
     put!(fx.bin, "mix", """
     #!/bin/sh
-    if [ "$1 $2" = "gatehouse.step readonly" ]; then
+    if [ "$1 $2" = "gatehouse.step readonly,test_integrity" ]; then
     #{step}
     exit 0
     fi
