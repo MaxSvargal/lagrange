@@ -29,6 +29,18 @@ Two-way door: `LAGRANGE_SEATDISK_SECONDS=0` measures every pass as before; remov
 
 One `du` per seat and hour instead of 30. A settled converge reads three levels of the shared tree. 20 waiters make about 10 tries a second instead of 200.
 
+### Complexity
+
+One cache lookup in `seatdisk()`, one prune in the share walk and one backoff loop in `take_claim`.
+
+### Resource bounds
+
+A seat line is at most `LAGRANGE_SEATDISK_SECONDS` old. The share walk reads at most three levels of a settled tree. A claim waiter waits at most 360 s.
+
+### Recursion and re-entry
+
+None. The cache file is replaced whole on each run, and a waiter's backoff starts again on each claim.
+
 ### Failure and degraded mode
 
 An unreadable or missing cache measures every seat, as before. A `find` that cannot read a directory reports it as before.
@@ -44,3 +56,7 @@ New environment variable `LAGRANGE_SEATDISK_SECONDS` (seconds, default 3600).
 ### Observability
 
 Unchanged: the seat lines and the sharing task's `changed:` lines.
+
+### Second and third step
+
+Move the seat walk out of the health pass altogether: `bound-the-health-pass-to-seconds` (`deployment/FR-2637`).

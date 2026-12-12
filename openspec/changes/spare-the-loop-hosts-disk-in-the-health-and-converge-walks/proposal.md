@@ -1,6 +1,6 @@
 ## Why
 
-On 2026-12-11 the loop host 178 was I/O bound, not CPU bound: load 134 with 17% of the CPU used, iowait 47 to 50%, `/proc/pressure/io` full avg10 61%, and about 3400 metadata reads a second. Three of the platform's own walks feed that load:
+The seat walk is `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-health-units:183`. On 2026-12-11 the loop host 178 was I/O bound, not CPU bound: load 134 with 17% of the CPU used, iowait 47 to 50%, `/proc/pressure/io` full avg10 61%, and about 3400 metadata reads a second. Three of the platform's own walks feed that load:
 
 - The units collector `lagrange-health-units` runs every 2 minutes. For each loop account its `seatdisk()` (`coding-loop/FR-2242`) runs `du -sxb` over every lane-gate seat clone. On 178 that is tens of clones over 4 accounts, hundreds of GB of small files, walked 30 times an hour.
 - Each converge of the `loop_host` role runs the sharing task of `tasks/repo.yml`, the group modes `deployment/FR-414` asks for. It runs `find "$shared" -user ...` over the whole tree that holds the checkouts (`/home/gate/loops`, hundreds of GB), once as a guard and up to five more times to repair. On 178 one walk ran for hours and was killed.
