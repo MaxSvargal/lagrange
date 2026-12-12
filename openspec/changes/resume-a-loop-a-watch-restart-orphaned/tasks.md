@@ -7,9 +7,9 @@
 
 - [x] 1.2 Write `coding-loop/FR-381/S6` as modified here and `S8` first in `packages/lagrange_loop/test/lagrange/loop/watch_orphan_resume_test.exs`, replacing the test of the old S6 ("a run reaped again after the watch's answer waits for a person"); S6 is red on the base, where `Reap.orphan_asks/1` skips a run any `rule:orphaned` answer names. Then have `orphan_asks/1` return each waiting run on its orphan ask with no decision waiting for delivery, `:resume` while fewer than `Reap.limit/0` (3) `rule:orphaned` answers name it, else `:person`; have the watch answer the first and address the second to the person; say the ceiling in the orphan ask and the watch's wait line; and take the watch's change ceiling of `coding-loop/FR-015` from the same `Reap.limit/0`. Verify FR-381/S5 to S8 and FR-015/S4 to S7. Oracle: a reap that keeps the old once-only skip fails S6's second delivery; one that answers every waiting orphaned run fails S8; a limit compared with `<=` fails S6's ceiling.
   Verify: the same run: exit 0, 22 passed in `lagrange_loop` (watch_orphan, watch_orphan_resume, steward_ask_rules) and 15 in `lagrange_host` (loop_host_operator). On the base the new S6 tests fail: no second delivery (`assert [call] = calls(bin)`, left `[]`) and the ask stays the orchestrator's (`Decide.addressee` `"orchestrator"`).
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/reap.ex:184 -- `orphan_asks/1` kept every waiting orphaned run, not only those on their orphan ask
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/reap.ex:191 -- `orphan_asks/1` kept every waiting orphaned run, not only those on their orphan ask (run on the in-memory filter the closing gate moved into this query)
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_orphan_resume_test.exs:270 -- "an ask the coder parked on after the watch's answer is not the rule's"
-  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/reap.ex:185 -- the ceiling compared with `<=` instead of `<`
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/reap.ex:194 -- the ceiling compared with `<=` instead of `<`
   Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_orphan_resume_test.exs:245 -- "a run the watch resumed three times, each ended the same way, waits for a person"
 
 ## 2. Gates

@@ -178,10 +178,19 @@ defmodule Lagrange.Loop.Reap do
         []
 
       ids ->
+        held = Enum.map(ids, &("ask:" <> &1))
+
+        decided =
+          Item
+          |> Ash.Query.filter(target in ^held and is_nil(closed_at) and not is_nil(decision))
+          |> Ash.read!()
+          |> Enum.map(fn %{target: "ask:" <> id} -> id end)
+
         TaskRun
-        |> Ash.Query.filter(id in ^ids and state == :waiting)
+        |> Ash.Query.filter(
+          id in ^(ids -- decided) and state == :waiting and like(ask, ^(@lead <> "%"))
+        )
         |> Ash.read!()
-        |> Enum.filter(&(String.starts_with?(&1.ask || "", @lead) and not decided?(&1)))
         |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :person)})
     end
   end

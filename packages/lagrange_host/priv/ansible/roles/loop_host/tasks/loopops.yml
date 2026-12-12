@@ -20,4 +20,3 @@
     dest: "{{ lagrange_loop_operator_wrapper }}"
     owner: "{{ lagrange_loop_operator_file_owner }}"
     mode: "0755"
-
