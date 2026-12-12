@@ -26,7 +26,9 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     runner, the stage worker, admission or the request refusal on `Flow` and
     `Port.AgentRuns`, a match on the refusal's `reason` reading `detail`
     (`engine/FR-574`). A notice names each call of `Lagrange.Outbox.recorded?/2`,
-    which raises for an effect the outbox holds per tenant (`platform/FR-140`).
+    which raises for an effect the outbox holds per tenant (`platform/FR-140`),
+    and each run of `:change_password` whose actor is not the person it
+    changes, which the action now refuses (`accounts/FR-068`).
     `mix lagrange.upgrade` runs it. When it cannot finish, it names each place by
     file and line, writes nothing and exits non-zero (`platform/FR-090`).
 
@@ -172,6 +174,18 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
 
     @reconcile_answer "enqueue the sweep with `Lagrange.Engine.Runs.reconcile/1`, which takes " <>
                         "the same job options"
+    @change_password_calls [
+      {{Ash.Changeset, :for_update, 2}, :argument},
+      {{Ash.Changeset, :for_update, 3}, :argument},
+      {{Ash.Changeset, :for_update, 4}, :argument},
+      {{Ash, :update, 2}, :option},
+      {{Ash, :update, 3}, :option},
+      {{Ash, :update!, 2}, :option},
+      {{Ash, :update!, 3}, :option}
+    ]
+    @change_password_answer "`:change_password` now refuses every actor but the person whose " <>
+                              "password it changes; pass that person as `actor:`, or send them " <>
+                              "a reset mail (`accounts/FR-068`)"
 
     @impl Mix.Task
     def run(argv) do
@@ -484,7 +498,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
            "fun LagrangePayments.Provider.using/4"
          ]},
         {"87ac5b07", &Upgrade.rename(&1, @migration_classifier),
-         covers: ["module Lagrange.Hosting.Publish.MigrationClassifier"]}
+         covers: ["module Lagrange.Hosting.Publish.MigrationClassifier"]},
+        {"56969b97", &notice_change_password/1}
       ]
     end
 
@@ -530,6 +545,56 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
           )
       end
     end
+
+    defp notice_change_password(igniter),
+      do:
+        Enum.reduce(@change_password_calls, igniter, fn {call, action_at}, igniter ->
+          Upgrade.notice_calls(
+            igniter,
+            call,
+            @change_password_answer,
+            &changes_another?(&1, action_at)
+          )
+        end)
+
+    defp changes_another?([record, action | rest], :argument),
+      do: literal(action) == :change_password and actor(Enum.at(rest, 1)) != plain(record)
+
+    defp changes_another?([record | rest], :option) do
+      options = List.last(rest)
+
+      literal(option(options, :action)) == :change_password and
+        actor(options) != plain(record)
+    end
+
+    defp changes_another?(_args, _action_at), do: false
+
+    defp actor(options), do: options |> option(:actor) |> plain()
+
+    defp option(options, key) do
+      case literal(options) do
+        pairs when is_list(pairs) ->
+          Enum.find_value(pairs, &pair_value(&1, key))
+
+        _other ->
+          nil
+      end
+    end
+
+    defp pair_value({:|, _, [head, _tail]}, key), do: pair_value(head, key)
+
+    defp pair_value(pair, key) do
+      case literal(pair) do
+        {name, value} -> if literal(name) == key, do: value
+        _other -> nil
+      end
+    end
+
+    defp literal({:__block__, _, [value]}), do: value
+    defp literal(node), do: node
+
+    defp plain(nil), do: nil
+    defp plain(node), do: Sourceror.strip_meta(node)
 
     defp move_run_internals(igniter) do
       igniter =

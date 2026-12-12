@@ -265,6 +265,18 @@ defmodule LagrangeWeb.Router do
 
         get "/confirm_new_user/:token", ConfirmationController, :show
       end
+
+      scope "/", LagrangeWeb do
+        pipe_through unquote(pipes(opts, []))
+
+        require AshAuthentication.Phoenix.LiveSession
+
+        AshAuthentication.Phoenix.LiveSession.ash_authentication_live_session :lagrange_account,
+          otp_app: :lagrange_kernel,
+          on_mount: [{LagrangeWeb.LiveUserAuth, :live_user_required}] do
+          live "/account/password", Live.PasswordLive
+        end
+      end
     end
   end
 

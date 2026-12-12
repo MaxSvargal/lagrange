@@ -10,11 +10,11 @@ defmodule Lagrange.Accounts.Telemetry do
   | `[:lagrange, :accounts, :session, :refused]` | a sign-in did not succeed | `activity`, `reason` |
   | `[:lagrange, :accounts, :session, :ended]` | a sign-out completed | `user_id` |
   | `[:lagrange, :accounts, :access, :refused]` | a surface refused an unauthenticated request | `surface`, `reason` |
-  | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id` |
+  | `[:lagrange, :accounts, :binding, :established]` | a session bound to an organization | `user_id`, `tenant_id`, `session_id` |
   | `[:lagrange, :accounts, :binding, :seen]` | a request on a bound session was recorded | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :switched]` | a bound session moved to another organization | `user_id`, `from_tenant_id`, `tenant_id` |
   | `[:lagrange, :accounts, :binding, :refused]` | a binding was refused | `user_id`, `tenant_id`, `reason` |
-  | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason`, and `ended_by` when a member ended it |
+  | `[:lagrange, :accounts, :binding, :ended]` | a bound session left its organization | `user_id`, `tenant_id`, `reason`, `session_id`, and `ended_by` when a member ended it |
   | `[:lagrange, :accounts, :organization, :created]` | an account **founded** an organization | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :existing]` | a re-submission returned one already founded | `user_id`, `tenant_id` |
   | `[:lagrange, :accounts, :organization, :refused]` | a creation was refused, with a reason | `user_id`, `reason` |
@@ -23,12 +23,16 @@ defmodule Lagrange.Accounts.Telemetry do
   Every refusal is its own event with a bare-atom reason (as in `Lagrange.Scope`),
   so "nobody was refused" is distinguishable from "nobody arrived".
 
-  No email address, password, token, JWT claim or session identifier reaches
-  these functions; they take a user id and a reason. A refused sign-in carries
-  no user attribution, since the only identifier is a typed address that may
-  belong to someone else.
+  No email address, password, token, JWT claim or token identifier reaches
+  these functions; they take a user id, a reason and, for a binding, the
+  bound session's row id as `session_id` (`accounts/FR-072`), `nil` when the
+  session holds no token. A switch ends one row and starts another, so each
+  organization's journal pairs a start with its end by that id. A refused
+  sign-in carries no user attribution, since the only identifier is a typed
+  address that may belong to someone else.
 
-  `:binding, :established` fires where the session is written, not in
+  `:binding, :established` fires where the bound session is recorded
+  (`Lagrange.Accounts.BoundSessions.bound/5`), not in
   `Lagrange.Accounts.Binding.bind/2`, which reruns on every mount and reconnect;
   binding refusals do fire from `bind/2`.
   """
@@ -78,12 +82,18 @@ defmodule Lagrange.Accounts.Telemetry do
   @doc """
   A session bound to an organization.
 
-  Emitted where the binding is written into the session; re-verifying at mount
-  or reconnect emits nothing.
+  Emitted where the bound session is recorded, for a first binding and for
+  the organization a switch enters; re-verifying at mount or reconnect, or
+  re-binding the organization already bound, emits nothing. `session_id`
+  is the bound session's row id, `nil` for a session that holds no token.
   """
-  @spec binding_established(term(), term()) :: :ok
-  def binding_established(user_id, tenant_id) do
-    emit([:binding, :established], %{user_id: user_id, tenant_id: tenant_id})
+  @spec binding_established(term(), term(), term()) :: :ok
+  def binding_established(user_id, tenant_id, session_id \\ nil) do
+    emit([:binding, :established], %{
+      user_id: user_id,
+      tenant_id: tenant_id,
+      session_id: session_id
+    })
   end
 
   @doc "A request on a bound session was recorded, at most once per interval."
@@ -126,9 +136,12 @@ defmodule Lagrange.Accounts.Telemetry do
   product's authority stopped admitting the person), `:idle` (no request
   from the person within the organization's idle limit, `accounts/FR-062`),
   `:ended_by_member` (a member ended it, `accounts/FR-066`; `ended_by`
-  names that member) or `:password_changed` (the person changed the
-  password in another session, `accounts/FR-065`). A product keeps its
-  journal by attaching a handler here.
+  names that member), `:password_changed` (the person changed the
+  password in another session, `accounts/FR-065`) or `:membership_withdrawn`
+  (the person's membership in the organization ended, `accounts/FR-073`;
+  the person stays signed in). A product keeps its journal by attaching a
+  handler here; `session_id` is the row id its start carried, or `nil`
+  (`accounts/FR-072`).
   """
   @type ended_reason ::
           :sign_out
@@ -138,28 +151,37 @@ defmodule Lagrange.Accounts.Telemetry do
           | :idle
           | :ended_by_member
           | :password_changed
+          | :membership_withdrawn
   @ended_reasons [
     :sign_out,
     :switch,
     :refused_by_product,
     :password_change_required,
     :idle,
-    :password_changed
+    :password_changed,
+    :membership_withdrawn
   ]
-  @spec binding_ended(term(), term(), ended_reason()) :: :ok
-  def binding_ended(user_id, tenant_id, reason) when reason in @ended_reasons do
-    emit([:binding, :ended], %{user_id: user_id, tenant_id: tenant_id, reason: reason})
+  @spec binding_ended(term(), term(), ended_reason(), term()) :: :ok
+  def binding_ended(user_id, tenant_id, reason, session_id \\ nil)
+      when reason in @ended_reasons do
+    emit([:binding, :ended], %{
+      user_id: user_id,
+      tenant_id: tenant_id,
+      reason: reason,
+      session_id: session_id
+    })
   end
 
   # `:ended_by_member` with the member who ended the session; only
   # `Lagrange.Accounts.BoundSession` ends one so.
   @doc false
-  def binding_ended_by(user_id, tenant_id, ended_by) do
+  def binding_ended_by(user_id, tenant_id, ended_by, session_id \\ nil) do
     emit([:binding, :ended], %{
       user_id: user_id,
       tenant_id: tenant_id,
       reason: :ended_by_member,
-      ended_by: ended_by
+      ended_by: ended_by,
+      session_id: session_id
     })
   end
 

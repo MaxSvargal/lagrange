@@ -137,11 +137,14 @@ fun Lagrange.Accounts.Binding.resolve_default/1
 fun Lagrange.Accounts.Binding.verify/2
 fun Lagrange.Accounts.Binding.verify_organizations/2
 fun Lagrange.Accounts.BoundSessions.bound/4
+fun Lagrange.Accounts.BoundSessions.bound/5
 fun Lagrange.Accounts.BoundSessions.due/2
 fun Lagrange.Accounts.BoundSessions.due/3
+fun Lagrange.Accounts.BoundSessions.end_refused/1
 fun Lagrange.Accounts.BoundSessions.forget/2
 fun Lagrange.Accounts.BoundSessions.interval/0
 fun Lagrange.Accounts.BoundSessions.jti/1
+fun Lagrange.Accounts.BoundSessions.left/4
 fun Lagrange.Accounts.BoundSessions.seen/3
 fun Lagrange.Accounts.BoundSessions.seen/4
 fun Lagrange.Accounts.BoundSessions.topic/1
@@ -210,7 +213,9 @@ fun Lagrange.Accounts.SignIn.method?/1
 fun Lagrange.Accounts.SignIn.open_registration?/0
 fun Lagrange.Accounts.Telemetry.access_refused/2
 fun Lagrange.Accounts.Telemetry.binding_ended/3
+fun Lagrange.Accounts.Telemetry.binding_ended/4
 fun Lagrange.Accounts.Telemetry.binding_established/2
+fun Lagrange.Accounts.Telemetry.binding_established/3
 fun Lagrange.Accounts.Telemetry.binding_refused/3
 fun Lagrange.Accounts.Telemetry.binding_seen/2
 fun Lagrange.Accounts.Telemetry.events/0

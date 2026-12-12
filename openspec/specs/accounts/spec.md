@@ -1834,6 +1834,203 @@ interface, which builds and sends its own mail, SHALL keep working unchanged.
 - **WHEN** the platform's `member_joined` notification is sent through its existing sender
 - **THEN** recipients and mail content equal those before this change
 
+### Requirement: `accounts/FR-078` - an existing account gains a membership, and a current member is not invited again
+
+Accepting an invitation with an account that already holds the invited address SHALL grant a membership to that account and SHALL create no second account. Inviting an address that already belongs to a member of the organization SHALL be refused as already a member, and no invitation SHALL be written or mailed.
+
+#### Scenario: an address with an account accepts {#accounts/FR-078/S1}
+- **GIVEN** an account holding x@example.com and a pending invitation from organization O to that address
+- **WHEN** the account accepts the invitation
+- **THEN** the account is a member of O and there is still exactly one account for x@example.com
+
+#### Scenario: a current member is invited {#accounts/FR-078/S2}
+- **GIVEN** member M of organization O holding x@example.com
+- **WHEN** an owner of O invites x@example.com
+- **THEN** the invitation is refused as already a member, no invitation is written and no mail is queued
+
+### Requirement: `accounts/FR-079` - a reset request mails only an existing account and answers alike
+
+A password-reset request SHALL be answered the same way whether or not the address has an account, and SHALL queue a reset mail only for an address that has one, in that account's language. A blank address SHALL be answered the same way and SHALL look nothing up.
+
+#### Scenario: an unknown address {#accounts/FR-079/S1}
+- **GIVEN** no account holds nobody@example.com
+- **WHEN** a reset is requested for nobody@example.com
+- **THEN** the answer is the one a registered address gets, and no mail is queued
+
+#### Scenario: a registered address {#accounts/FR-079/S2}
+- **GIVEN** an account holding x@example.com whose chosen language L is not the platform default
+- **WHEN** a reset is requested for x@example.com
+- **THEN** one reset mail is queued to x@example.com in L
+
+### Requirement: `accounts/FR-080` - a reset link works once and expires
+
+A password-reset link SHALL set a password at most once, and SHALL NOT set one after three days from when it was issued.
+
+#### Scenario: a used link {#accounts/FR-080/S1}
+- **GIVEN** a reset link that has set a new password
+- **WHEN** the same link is used again with another password
+- **THEN** the reset is refused and the first new password still signs in
+
+#### Scenario: an expired link {#accounts/FR-080/S2}
+- **GIVEN** a reset link issued more than three days ago and never used
+- **WHEN** it is used to set a password
+- **THEN** the reset is refused and the earlier password still signs in
+
+### Requirement: `accounts/FR-081` - invitation mail escapes names
+
+The invitation mail SHALL show the inviter's name and the organization's name as text: markup in either SHALL be escaped in the HTML body and SHALL NOT be interpreted.
+
+#### Scenario: an organization named with markup {#accounts/FR-081/S1}
+- **GIVEN** organization `<b>Acme</b>` and an inviter named `<img src=x>`
+- **WHEN** an invitation from that inviter is mailed
+- **THEN** the HTML body contains `&lt;b&gt;Acme&lt;/b&gt;` and `&lt;img src=x&gt;`, and neither tag
+
+### Requirement: `accounts/FR-082` - a product declares the per-address sign-in limit
+
+A product SHALL be able to declare, in its `sign_in` declaration, how many sign-in attempts an address takes within a number of minutes from one hour or less. The declared limit SHALL replace the platform's per-address sign-in limit of `accounts/FR-049`; the other limits, the remembered browser's exemption and the hour's ceiling SHALL apply as before. A declaration of more than sixty minutes SHALL be refused when the product compiles. A product that declares no limit SHALL keep the platform's.
+
+#### Scenario: five in fifteen minutes {#accounts/FR-082/S1}
+- **GIVEN** a product that declares 5 attempts in 15 minutes per address
+- **WHEN** six different clients each try to sign in to x@example.com once within 15 minutes
+- **THEN** the sixth is refused with a wait of at most 15 minutes, without being tried
+
+#### Scenario: the owner's browser {#accounts/FR-082/S2}
+- **GIVEN** the same product, and the per-address limit of x@example.com used up by other clients
+- **WHEN** a browser that signed in to x@example.com before tries again
+- **THEN** its sign-in is tried
+
+#### Scenario: no declaration {#accounts/FR-082/S3}
+- **GIVEN** a product that declares no per-address limit
+- **WHEN** fifty-one different clients each try to sign in to x@example.com once within an hour
+- **THEN** the fiftieth is tried and the fifty-first is refused, as `accounts/FR-049` says
+
+### Requirement: `accounts/FR-069` - the judge sees the person and the product is told when a password is set
+
+When a product's authority exports `judge_password/3`, the platform SHALL ask it with the person (or `nil` before the account exists), the new password and the organization, in preference to `judge_password/2`. When the authority exports `password_set/2`, the platform SHALL ask it once per registration, change or reset that sets a password, inside the same transaction and after the new hash is written; any answer but `:ok`, a raise included, SHALL roll the write back and leave the earlier password in force.
+
+#### Scenario: a reused password is refused {#accounts/FR-069/S1}
+- **GIVEN** organization O whose authority records each hash from `password_set/2` and refuses any of a person's last three passwords, and member P who set passwords A, B and C in that order
+- **WHEN** P changes the password from C to A
+- **THEN** the change is refused with the authority's message on the password field and C still signs P in
+
+#### Scenario: a failed notice rolls the reset back {#accounts/FR-069/S2}
+- **GIVEN** member P with password A and an authority whose `password_set/2` answers `{:error, :unavailable}`
+- **WHEN** P resets the password to B with a valid reset token
+- **THEN** the reset fails, A still signs P in and B does not
+
+#### Scenario: an authority with only the two-argument judge {#accounts/FR-069/S3}
+- **GIVEN** an authority that exports `judge_password/2` and neither new callback
+- **WHEN** member P changes the password
+- **THEN** `judge_password/2` is asked with the password and each of P's organizations, as before this change
+
+### Requirement: `accounts/FR-070` - a password sign-in is judged
+
+On a sign-in with a password, the platform SHALL judge the entered password for each organization the person belongs to. An explicit refusal SHALL hold that organization's binding as a required password change until the person sets a new password, and a successful password set SHALL clear every hold of that person. A raise or a malformed answer at sign-in SHALL be logged and SHALL hold nothing. A sign-in without a password SHALL judge nothing.
+
+#### Scenario: a rule tightened after the password was set {#accounts/FR-070/S1}
+- **GIVEN** member P of organizations O and Q with a 10-character password, and O's authority now refusing passwords shorter than 12
+- **WHEN** P signs in with the password and binds O
+- **THEN** P is sent to set a new password, and after P sets a 14-character password P binds O and Q with no hold
+
+#### Scenario: a passkey sign-in {#accounts/FR-070/S2}
+- **GIVEN** the same P and rule, with no hold recorded
+- **WHEN** P signs in with a passkey and binds O
+- **THEN** P is bound to O and no judge was asked
+
+#### Scenario: a broken judge holds nothing {#accounts/FR-070/S3}
+- **GIVEN** member P of O, whose judge raises
+- **WHEN** P signs in with the password and binds O
+- **THEN** P is bound to O and the raise is logged with the organization
+
+### Requirement: `accounts/FR-071` - registration from an invitation is judged by the inviting organization
+
+A registration that names a pending invitation to the same address SHALL have its password judged by the inviting organization before the account is created; a refusal SHALL create no account and leave the invitation pending. A registration that names no invitation, or one that is not pending for that address, SHALL be judged by no organization.
+
+#### Scenario: a refused password from an invitation link {#accounts/FR-071/S1}
+- **GIVEN** organization O, whose authority refuses passwords shorter than 12, with a pending invitation to x@example.com
+- **WHEN** x@example.com registers from the invitation link with a 9-character password
+- **THEN** registration is refused with O's message on the password field, no account exists for the address and the invitation is still pending
+
+#### Scenario: a registration with no invitation {#accounts/FR-071/S2}
+- **GIVEN** the same O and invitation
+- **WHEN** x@example.com registers from the sign-in page, naming no invitation, with a 9-character password
+- **THEN** the account is created and no judge was asked
+
+### Requirement: `accounts/FR-072` - a session records its client and its start and end carry it
+
+A bound session SHALL record the client address and the user agent it bound from, and an organization's live session list SHALL show them. The binding's start and end events SHALL carry the bound session's row id as `session_id`, and a start SHALL be emitted for every binding to an organization, the organization a switch enters included. No token or token identifier SHALL be emitted.
+
+#### Scenario: an owner sees where a session came from {#accounts/FR-072/S1}
+- **GIVEN** member M of organization O whose browser at 203.0.113.7 sends the user agent "Firefox/140" through the trusted proxy
+- **WHEN** M binds O and the owner of O lists O's live sessions
+- **THEN** M's session shows 203.0.113.7 and "Firefox/140"
+
+#### Scenario: a journal pairs a start with its end {#accounts/FR-072/S2}
+- **GIVEN** a handler on the binding events and member M bound to O on two devices
+- **WHEN** M signs out on the second device
+- **THEN** the handler saw two starts with different `session_id` values and one end whose `session_id` is the second start's, with the reason `:sign_out` and no token in any event
+
+#### Scenario: a switch starts a session in the organization entered {#accounts/FR-072/S3}
+- **GIVEN** a handler on the binding events and member M of O and Q, bound to O
+- **WHEN** M switches to Q
+- **THEN** the handler saw an end in O with the reason `:switch` and a start in Q with a new `session_id`
+
+### Requirement: `accounts/FR-073` - a withdrawal ends the member's sessions in that organization
+
+Withdrawing a membership SHALL end every session of that person bound to that organization at once: it leaves the organization's live session list, its open pages leave, and an end with the reason `:membership_withdrawn` is emitted for each. Sessions bound to other organizations SHALL be untouched, and the person SHALL NOT be signed out.
+
+#### Scenario: a dismissed member's open pages {#accounts/FR-073/S1}
+- **GIVEN** member M bound to organization O on two devices, one with a live page open
+- **WHEN** the owner of O withdraws M's membership
+- **THEN** the live page leaves at once, O's live session list no longer shows M, and two ends with the reason `:membership_withdrawn` are emitted
+
+#### Scenario: another organization's session {#accounts/FR-073/S2}
+- **GIVEN** member M bound to O on one device and to organization Q on another
+- **WHEN** the owner of O withdraws M's membership in O
+- **THEN** M's session in Q still serves requests, and M's device that was bound to O can bind Q without signing in again
+
+### Requirement: `accounts/FR-074` - a product ends the sessions it no longer admits, and idle sessions are not listed
+
+A product SHALL be able to end, in one call, every session bound to an organization whose next request its authority would refuse; each is ended with the reason `:refused_by_product`, and a session the authority holds for a password change SHALL be left open. An organization's live session list SHALL leave out sessions past the organization's idle limit.
+
+#### Scenario: a changed rule reaches open sessions {#accounts/FR-074/S1}
+- **GIVEN** members M, N and P bound to organization O, and O's authority now answering `{:refuse, "access closed"}` for M, `:change_password` for N and `:admit` for P
+- **WHEN** the product ends O's refused sessions
+- **THEN** M's session is ended with the reason `:refused_by_product`, and N's and P's sessions are still open
+
+#### Scenario: an idle session is not listed {#accounts/FR-074/S2}
+- **GIVEN** organization O with an idle limit of 15 minutes, and member M whose last request was 20 minutes ago
+- **WHEN** the owner of O lists O's live sessions
+- **THEN** M's session is not in the list
+
+### Requirement: `accounts/FR-067` - an open page leaves at the idle deadline
+
+A live page of a session bound to an organization with an idle limit SHALL end the session and leave for sign-in when the deadline passes with no request from the person, without waiting for a request or an event. The person SHALL return to that page after signing in.
+
+#### Scenario: a page left open on a shared screen {#accounts/FR-067/S1}
+- **GIVEN** organization O with an idle limit of 15 minutes, and member M's live page of O, connected, sending only heartbeats
+- **WHEN** 16 minutes pass on the session clock and M sends nothing
+- **THEN** the page leaves for sign-in with the page remembered, M's session token is revoked, and no request from M was needed
+
+#### Scenario: an event moves the deadline {#accounts/FR-067/S2}
+- **GIVEN** the same page
+- **WHEN** M sends an event at minute 10 and nothing after it
+- **THEN** the page is still open at minute 16 and leaves at minute 25
+
+### Requirement: `accounts/FR-068` - only the person changes their own password
+
+`:change_password` SHALL succeed only when the actor is the person whose password it changes. Any other actor, including another member, an organization's manager and an API token, SHALL be refused and the password SHALL stay as it was.
+
+#### Scenario: the person changes it {#accounts/FR-068/S1}
+- **GIVEN** person P signed in, with the current password
+- **WHEN** P runs `:change_password` as actor for P with the current and a new password
+- **THEN** the new password is set
+
+#### Scenario: someone else tries {#accounts/FR-068/S2}
+- **GIVEN** person Q, a manager of P's organization, holding P's current password
+- **WHEN** Q runs `:change_password` on P as actor Q
+- **THEN** the call is refused as forbidden and P's password is unchanged
+
 ## Declared contract
 
 The declared contract is in [`contract.md`](contract.md), generated by `mix openspec.ash.sync` from the Ash DSL.
