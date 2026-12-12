@@ -5,27 +5,29 @@
 `mix lagrange.ship BRANCH... [--log PATH]` SHALL fetch `origin`, refuse a BRANCH that does not resolve before it
 ships any, and then ship each BRANCH in the order given: in a throwaway detached tree on the fetched `origin/main`
 it SHALL merge the BRANCH alone with the repository's merge drivers, rewrite its generated files as
-`coding-loop/FR-2691` says, fetch deps after a merge that changed a `mix.lock`, and run
-`mix gatehouse.affected --since` that main, each step with `GATEHOUSE_ACTOR=orchestrator`. A green head SHALL be
+`coding-loop/FR-2691` says, fetch deps after a merge that changed a `mix.lock`, and run `mix compile`, each step
+with `GATEHOUSE_ACTOR=orchestrator`; compile SHALL be the only check before the push, and no precommit step, affected
+test or prepush SHALL run before it. A green head SHALL be
 pushed to `main` alone with ssh keepalives, leased on the main it was built on, and checked with `git ls-remote`;
 with `--log`, one tab-separated row SHALL then be appended to PATH naming the date, the pushed sha, the BRANCH and a
 command that undoes the push. When the lease fails because `main` moved, the BRANCH SHALL be built once more on
 the new main. A BRANCH still conflicted after the drivers SHALL be listed, with its paths, for one agent together
-with the one command that ships those branches again; a red BRANCH SHALL be named with its failing step; neither
+with the one command that ships those branches again; a BRANCH that does not merge or compile SHALL be named with its failing step; neither
 stops the next BRANCH. After the last BRANCH, when one landed, the whole prepush of the last pushed head SHALL be
-queued on the heavy-run queue and SHALL NOT be waited on. The command SHALL start no agent turn, SHALL leave the
+queued on the heavy-run queue and SHALL NOT be waited on; its red SHALL produce fix-forward work or the eject of
+the culprit by its failing tests (`coding-loop/FR-1586`), never a hold of the next landing. The command SHALL start no agent turn, SHALL leave the
 caller's checkout unchanged and SHALL exit non-zero when a BRANCH did not land.
 
 #### Scenario: a red land pushes nothing {#coding-loop/FR-256/S1}
-- **WHEN** `mix lagrange.ship lane/red lane/one --log PATH` runs and the affected tests of `lane/red` fail
-- **THEN** `lane/red` is named with `mix gatehouse.affected`, origin's `main` is `lane/one` landed without `lane/red`, and PATH gains one row, for `lane/one`
+- **WHEN** `mix lagrange.ship lane/red lane/one --log PATH` runs and `mix compile` fails on `lane/red`
+- **THEN** `lane/red` is named with `mix compile`, origin's `main` is `lane/one` landed without `lane/red`, and PATH gains one row, for `lane/one`
 
 #### Scenario: a green land is pushed and logged {#coding-loop/FR-256/S2}
 - **WHEN** `mix lagrange.ship lane/one lane/two --log PATH` runs and every step passes
-- **THEN** `main` moved twice, first to `lane/one`'s head and then to a head whose first parent is it, the affected tests of each ran since the main it was built on, no prepush ran, `green` is unchanged, and PATH gains one row per branch with `push main <sha>` and a command that restores the previous `main`'s content
+- **THEN** `main` moved twice, first to `lane/one`'s head and then to a head whose first parent is it, `mix compile` ran once for each, no affected test, precommit or prepush ran before a push, `green` is unchanged, and PATH gains one row per branch with `push main <sha>` and a command that restores the previous `main`'s content
 
 #### Scenario: main moved after the land {#coding-loop/FR-256/S3}
-- **WHEN** origin's `main` gains a commit while a branch's affected tests run
+- **WHEN** origin's `main` gains a commit while a branch compiles
 - **THEN** the lease fails, the branch is built once more on the new main and pushed, and origin's `main` holds both
 
 #### Scenario: a conflict after the drivers {#coding-loop/FR-256/S4}

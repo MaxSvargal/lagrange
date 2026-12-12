@@ -25,8 +25,8 @@ commands are `Ops.Land` (`coding-loop/FR-249`), `Ops.Land.Batch` (`coding-loop/F
   `mix gatehouse.merge_driver`, and its `merge.*` keys are copied to the other seats, so the values have one source,
   `Gatehouse.MergeDrivers.config/1`. A held first seat is left to its run.
 - **D7. Ship replaces its train.** The old ship (one tree, one whole prepush, one push) is removed, not kept
-  behind a flag. A branch lands on its affected tests (`mix gatehouse.affected --since` the main it was built on)
-  and only `main` moves; `green` stays for the whole proof, which is queued after the last landing with
+  behind a flag. A branch lands once it merges and compiles (owner, 2026-12-12: no landing waits on a heavy check)
+  and only `main` moves; its affected tests and the precommit steps run in the queued prepush; `green` stays for the whole proof, which is queued after the last landing with
   `--branch main --sha HEAD --repo ROOT` and not waited on.
 - **D8. One agent, no agent turn.** A branch conflicted after the drivers is not merged by an agent inside ship
   (`coding-loop/FR-1972`): ship lists every such branch with its paths and the one command that ships them again,
@@ -39,7 +39,9 @@ commands are `Ops.Land` (`coding-loop/FR-249`), `Ops.Land.Batch` (`coding-loop/F
 
 - A catalog where both lanes shift the same entry's `#:` line numbers stays conflicted (D1). Measure it on RESHER's
   next landings before relaxing.
-- Affected tests miss what the closure does not see; the queued full run catches it and is fixed forward.
+- A landed branch may fail a test or a precommit step; the queued prepush catches it and it is fixed forward or its
+  culprit ejected (`coding-loop/FR-1586`). The cost of a red `main` for minutes is lower than a day of held branches
+  (incident of 2026-12-12 in the proposal).
 
 ## Forward review
 
@@ -53,7 +55,7 @@ One-way door: the old ship (one tree, one whole prepush, one push) is removed, n
 
 ### Load and time budget
 
-Per branch: one merge, one `mix gatehouse.affected --since` run and one push, with one more build when `main` moved (D9). One whole prepush is queued after the last landing and never waited on.
+Per branch: one merge, one `mix compile` and one push, with one more build when `main` moved (D9). One whole prepush is queued after the last landing and never waited on.
 
 ### Complexity
 
