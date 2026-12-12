@@ -27,7 +27,7 @@
 
 ## 4. Docs and gates
 
-- [ ] 4.1 Document the `debt:` section, the annotation and `mix gatehouse.debt` in `docs/agents/gates.md` and the orchestrator skill's tool reference. Verify `mix precommit`'s `doc_links` step passes and `mix gatehouse.doc_rules` reports every rule naming its check, 34 unenforced at its ceiling of 34. {no-behavior: docs} {tokens: 8000}
+- [x] 4.1 Document the `debt:` section, the annotation and `mix gatehouse.debt` in `docs/agents/gates.md` and the orchestrator skill's tool reference. Verify `mix precommit`'s `doc_links` step passes and `mix gatehouse.doc_rules` reports every rule naming its check, 34 unenforced at its ceiling of 34. {no-behavior: docs} {tokens: 8000}
   Verify: `docs/agents/gates.md` has a Debt section (the annotation, the computed ledger, the due draft, the `debt:` keys) and the orchestrator's `references/tools.md` lists `mix gatehouse.debt` and `due`; `mix precommit`'s `doc_links` step passes and `mix gatehouse.doc_rules` reports every rule naming its check, 34 unenforced at its ceiling of 34.
 - [ ] 4.2 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate keep-a-debt-ledger-the-gates-fill --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 8000}
   Verify: on 2026-11-21 `mix precommit` green, `mix gatehouse.openspec.ids` 0 collisions, `mix gatehouse.openspec.check` exit 0 (the known ScrStatus report of another change only) and `openspec validate keep-a-debt-ledger-the-gates-fill --strict` valid.

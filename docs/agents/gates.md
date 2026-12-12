@@ -127,6 +127,34 @@ from them; `mix gates.check` fails on a step with no fix.
   pass line names that commit. A lost task stays a finding.
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
+### Debt
+
+- **A debt marker the work adds carries its annotation**
+  (`testing/FR-1440`): a `TODO`, `FIXME`, `XXX` or `HACK` comment, a
+  `:skip` tag, a `# sobelow_skip`, `# credo:disable-for-` or
+  `@dialyzer {:nowarn` line added to an `.ex` or `.exs` file needs
+  `debt: CLOSING YYYY-MM-DD` in a comment on its line or the line above,
+  CLOSING an open change or a `@handle`, the date after today. The
+  `debt_markers` rule of `source_rules` refuses one without; a line that was
+  there before the work is not judged.
+  (check: packages/gatehouse/test/gatehouse/debt_markers_test.exs)
+- **The debt ledger is computed, never stored** (`testing/FR-1439`):
+  `mix gatehouse.debt` reads quarantine tags, markers, `debt: true` ratchet
+  rows, blocked and measurement tasks of approved changes, open parks, test
+  files over `slow_ms`, pins and the manual TSV at each run, prints the
+  entries by origin with their cost per metric, the budget, the expired
+  entries and the trend, and appends one `debt_total` event a day.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/debt_test.exs)
+- **Due debt becomes one draft** (`testing/FR-1441`): `mix gatehouse.debt
+  due --write` writes `pay-the-debt-due-<date>` at `priority: 0`, a task per
+  expired entry and, over the budget, per costliest entry until the rest
+  fits. Both commands exit 0. Keys under `openspec: [debt:]`: `budget`
+  (none by default), `slow_ms` (10000), `default_days` (30, how long an
+  entry with no end date runs from its first `debt_total`), `ledger` (the
+  manual TSV: what, where, metric, cost, expiry, closing) and `pins`
+  (`[{dep, checkout}]`).
+  (check: packages/gatehouse_openspec/test/mix/tasks/gatehouse_debt_test.exs)
+
 ### Push
 
 - **`mix openspec.check --all` runs once per push**: `pre-push` on every
