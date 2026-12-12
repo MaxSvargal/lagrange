@@ -788,7 +788,9 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-363`: a change one of whose picked tasks has a waiting
   # run is held for this run on that run, read from the store, and no
   # session starts on it; an answered run no longer waits, so it holds nothing.
+  # A run this loop supersedes holds nothing either (`coding-loop/FR-954`).
   defp hold_parked(st, tasks, done) do
+    Inbox.withdraw_superseded(st.root)
     waiting = Inbox.waiting(st.root)
 
     parked =

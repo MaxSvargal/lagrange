@@ -531,7 +531,8 @@ defmodule Lagrange.Loop.Inbox do
   """
   @spec withdraw(Path.t(), Path.t(), keyword()) :: [struct()]
   def withdraw(root, tree, opts \\ []) do
-    {stale, runs} = superseded(root)
+    stale = withdraw_superseded(root)
+    runs = waiting(root)
 
     held =
       case runs |> Enum.map(& &1.change) |> Enum.uniq() do
@@ -554,10 +555,13 @@ defmodule Lagrange.Loop.Inbox do
           do: withdrawn(root, run, reason)
   end
 
-  # `coding-loop/FR-1946`: a waiting run whose change has a newer code loop than the
-  # run's own can no longer take an answer; it is withdrawn naming that loop. A loop
-  # refused at start never ran, so it supersedes nothing.
-  defp superseded(root) do
+  @doc """
+  Withdraws each waiting run of `root` whose change has a newer code loop
+  than the run's own, naming that loop (`coding-loop/FR-1946`); a loop
+  refused at start supersedes nothing. The withdrawn runs.
+  """
+  @spec withdraw_superseded(Path.t()) :: [struct()]
+  def withdraw_superseded(root) do
     newest =
       Loop
       |> Ash.Query.for_read(:in_repo, %{repo_root: root})
@@ -573,21 +577,14 @@ defmodule Lagrange.Loop.Inbox do
         )
       end)
 
-    {stale, runs} =
-      root
-      |> waiting()
-      |> Enum.split_with(fn run ->
-        match?(%{id: id} when id != run.loop_id, newest[run.change])
-      end)
-
-    {Enum.map(
-       stale,
-       &withdrawn(
-         root,
-         &1,
-         "its loop was superseded by loop #{String.slice(newest[&1.change].id, 0, 8)}"
-       )
-     ), runs}
+    for run <- waiting(root),
+        match?(%{id: id} when id != run.loop_id, newest[run.change]),
+        do:
+          withdrawn(
+            root,
+            run,
+            "its loop was superseded by loop #{String.slice(newest[run.change].id, 0, 8)}"
+          )
   end
 
   @doc """

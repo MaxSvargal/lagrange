@@ -6,6 +6,11 @@
 - [x] 1.2 After 1.1, write `coding-loop/FR-954/S1` and `S2` first in `packages/gatehouse_openspec/test/gatehouse/open_spec/land_hold_cause_test.exs`; then record a hold's cause as a ref or text and lift ref holds after each landing (design D2). Verify S1, S2 and the 1.1 file. Fault-injection: requeue a lifted entry at the time of the lift; S1 must see it behind newer entries and fail. {tokens: 25000}
   - Fault-injection: requeue a lifted entry at the time of the lift (remove and put) instead of keeping its file.
   - Caught-by: `coding-loop/FR-954/S1` in `land_hold_cause_test.exs` (order lane/a, lane/c, lane/b instead of lane/a, lane/b, lane/c; 20 of 20 pass without the fault).
+- [x] 1.3 After 1.2, write `coding-loop/FR-954/S3` first in `packages/lagrange_loop/test/lagrange/loop/parked_task_hold_test.exs`, red on the base, where the new loop holds task 2.1 on the old loop's waiting run and the next watch tick withdraws that run as superseded. Then `Lagrange.Loop.Inbox.withdraw_superseded/1` is the one `coding-loop/FR-1946` withdrawal, and the runner calls it before it reads the waiting runs it holds on. {tokens: 15000} {subject: Lift a hold on a run the loop supersedes}
+  Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/parked_task_hold_test.exs` green, S3 red on the base.
+  Hand case (owner 2026-12-13): loop 3f6ab2b9 of RESHER 151 held task 4.1 on run 24b785c7, then the watch withdrew that run as superseded by the same loop, and the loop ended with no work.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex:793 -- `hold_parked/3` without `Inbox.withdraw_superseded/1` (run on the base, exit 2, 3 of 4)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/parked_task_hold_test.exs:84 -- the new loop recorded a `held` event on the run it supersedes
 
 ## 2. Measure
 
