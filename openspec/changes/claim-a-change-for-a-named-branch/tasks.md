@@ -6,9 +6,9 @@
 
 ## 2. Claims in status and inbox
 
-- [ ] 2.1 Write `coding-loop/FR-392/S1` to `S3` first in the same file; red while `status` and `inbox` name no claim. Then add a listing with details to `Claims`, the claims section and the `claims` JSON list to `Status`, and the `claim` rows to `Inbox`, leaving the loop's own claims and lapsed ones out. Verify the test file and the status and inbox tests. {tokens: 50000}
-  Fault-injection: the loop's own claim is listed in `inbox`, and then a lapsed claim is listed.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs`.
+- [x] 2.1 Write `coding-loop/FR-392/S1` to `S3` first in the same file; red while `status` and `inbox` name no claim. Then add a listing with details to `Claims`, the claims section and the `claims` JSON list to `Status`, and the `claim` rows to `Inbox`, leaving the loop's own claims and lapsed ones out. Verify the test file and the status and inbox tests. {tokens: 50000}
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the inbox claim rows keep the loop's own claim (`c.branch != loop` dropped)
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/claim_branch_test.exs -- "inbox shows a lane's claim, not the loop's, and runs no on_wait" (coding-loop/FR-392/S2)
 
 ## 3. Gates
 

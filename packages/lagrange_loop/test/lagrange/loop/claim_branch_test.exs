@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.ClaimBranchTest do
   # protects: an orchestrator keeps the server loop off a change a lane works
   # on with one command from any checkout, the loop's detached clone
-  # included, and the lane drops that claim from its own host.
+  # included, and the lane drops that claim from its own host; status and
+  # inbox show who holds what before anyone starts.
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.Claims
@@ -24,8 +25,12 @@ defmodule Lagrange.Loop.ClaimBranchTest do
     do:
       git!(Path.dirname(remote), ["--git-dir", remote, "cat-file", "-p", "refs/claims/#{change}"])
 
-  defp plant!(dir, remote, change, branch, host, root, hours_ago) do
-    time = DateTime.utc_now() |> DateTime.add(-hours_ago * 3600, :second) |> DateTime.to_iso8601()
+  defp plant!(dir, remote, change, branch, host, root, hours_ago, minutes_ago \\ 0) do
+    time =
+      DateTime.utc_now()
+      |> DateTime.add(-(hours_ago * 3600 + minutes_ago * 60), :second)
+      |> DateTime.to_iso8601()
+
     file = Path.join(dir, "blob-#{change}")
     File.write!(file, Enum.join([branch, host, root, time, "n#{change}"], "\n") <> "\n")
     sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
@@ -135,6 +140,80 @@ defmodule Lagrange.Loop.ClaimBranchTest do
     assert error.message =~ "lane/x on #{host()}"
     assert claim_text(remote, "c") =~ "lane/x\n"
     assert Claims.read(host)["c"] == "lane/x on #{host()}"
+  end
+
+  defp said do
+    receive do
+      {:mix_shell, :info, [line]} -> [line | said()]
+    after
+      0 -> []
+    end
+  end
+
+  defp lane_and_loop_claims!(dir) do
+    root =
+      repo!(dir, %{"c" => planned(), "d" => planned()},
+        config: "[on_wait: \"cat >> #{dir}/on_wait.log\"]"
+      )
+
+    {remote, _host} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/x", "laptop", "", 0, 10)
+    assert tick(root).start == [["d"]]
+    root
+  end
+
+  @tag scenario: "coding-loop/FR-392/S1"
+  test "status lists each claim with its branch, host and age", %{dir: dir} do
+    root = lane_and_loop_claims!(dir)
+
+    report = Lagrange.Loop.Status.report(root)
+    assert report =~ ~r/^  c: claimed by lane\/x on laptop, (9|10|11)m old$/m
+    assert report =~ ~r/^  d: claimed by #{Regex.escape(Claims.loop(root))} on /m
+
+    claims = Lagrange.Loop.Status.json(root, Lagrange.Loop.HostProfile.load!(root))["claims"]
+    assert [lane, loop] = claims
+    assert %{"change" => "c", "branch" => "lane/x", "host" => "laptop"} = lane
+    assert lane["age_minutes"] in 9..11
+    assert %{"change" => "d", "host" => _} = loop
+    assert loop["branch"] == Claims.loop(root)
+  end
+
+  @tag scenario: "coding-loop/FR-392/S2"
+  test "inbox shows a lane's claim, not the loop's, and runs no on_wait", %{dir: dir} do
+    root = lane_and_loop_claims!(dir)
+
+    mix_loop(root, ["inbox"])
+
+    rows = Enum.filter(said(), &String.starts_with?(&1, "none\tclaim\t"))
+    assert [row] = rows
+    assert row =~ "\tc\t"
+    assert row =~ "lane/x on laptop"
+    assert row =~ "mix lagrange.loop release --branch lane/x c"
+    refute File.exists?(Path.join(dir, "on_wait.log"))
+  end
+
+  @tag scenario: "coding-loop/FR-392/S3"
+  test "no claim, a lapsed claim and a silent remote list no claim", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, _host} = shared!(dir, root)
+
+    plain = fn ->
+      assert Lagrange.Loop.Status.report(root) =~ "Claims: none"
+
+      assert Lagrange.Loop.Status.json(root, Lagrange.Loop.HostProfile.load!(root))["claims"] ==
+               []
+
+      mix_loop(root, ["inbox"])
+      lines = said()
+      assert "nothing waits on a decision" in lines
+      refute Enum.any?(lines, &String.contains?(&1, "\tclaim\t"))
+    end
+
+    plain.()
+    plant!(dir, remote, "c", "lane/old", "laptop", "", 7)
+    plain.()
+    git!(root, ["remote", "set-url", "server", Path.join(dir, "gone.git")])
+    plain.()
   end
 
   @tag scenario: "coding-loop/FR-391/S7"

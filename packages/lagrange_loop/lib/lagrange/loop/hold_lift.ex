@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.HoldLift do
   require Ash.Query
 
   alias Lagrange.Loop.{Git, Orchestrator}
+  alias Lagrange.Loop.Steward.HoldEvents
   alias Lagrange.Loop.Store.Hold
 
   @forms "landed:<change>, handed_back:<change>, at:<ISO 8601 time> or person:<text>"
@@ -43,7 +44,10 @@ defmodule Lagrange.Loop.HoldLift do
   Lifts with `lifted_by: watch` each active hold of `root` whose condition
   is met: a `landed:` change archived on `base`, a `handed_back:` change
   whose ledger `lane` entry is `handed_back`, an `at:` time passed by
-  `:now`. Returns the holds lifted.
+  `:now`. A hold not mirrored from a file that waits for `on-base:` or
+  `archived:` events (`HoldEvents.of/1`, its free text included) is lifted
+  once all are met, `lifted_by` naming them; otherwise its event's value
+  read is kept. Returns the holds lifted.
   """
   @spec lift(Path.t(), String.t(), keyword()) :: [struct()]
   def lift(root, base, opts \\ []) do
@@ -52,22 +56,51 @@ defmodule Lagrange.Loop.HoldLift do
     holds =
       Hold
       |> Ash.Query.for_read(:active)
-      |> Ash.Query.filter(
-        repo_root == ^root and
-          (like(lifts, "landed:%") or like(lifts, "handed_back:%") or like(lifts, "at:%"))
-      )
+      |> Ash.Query.filter(repo_root == ^root and by != "file")
       |> Ash.read!()
 
     if holds == [] do
       []
     else
-      met = met(root, base, now)
+      met =
+        if Enum.any?(holds, &condition?(&1.lifts)),
+          do: met(root, base, now),
+          else: fn _ -> false end
 
-      for hold <- holds,
-          met.(hold.lifts),
-          do: Ash.update!(hold, %{lifted_by: "watch"}, action: :lift)
+      read = HoldEvents.reader(root, base)
+
+      Enum.flat_map(holds, fn hold ->
+        cond do
+          condition?(hold.lifts) ->
+            if met.(hold.lifts),
+              do: [Ash.update!(hold, %{lifted_by: "watch"}, action: :lift)],
+              else: []
+
+          (events = HoldEvents.of(hold)) != [] ->
+            on_events(hold, events, read)
+
+          true ->
+            []
+        end
+      end)
     end
   end
+
+  defp on_events(hold, events, read) do
+    values = Enum.map(events, read)
+
+    if Enum.all?(values, &match?({:met, _}, &1)),
+      do: [Ash.update!(hold, %{lifted_by: "watch: " <> Enum.join(events, " ")}, action: :lift)],
+      else: seen(hold, values)
+  end
+
+  defp seen(%{event: event, event_value: last} = hold, [{_, value}])
+       when is_binary(event) and value != last do
+    Ash.update!(hold, %{event_value: value}, action: :read_event)
+    []
+  end
+
+  defp seen(_hold, _values), do: []
 
   defp met(root, base, now) do
     archived = archived(root, base)

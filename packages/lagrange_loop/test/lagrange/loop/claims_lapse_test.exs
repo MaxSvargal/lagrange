@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.ClaimsLapseTest do
   # protects: a claim whose holder stopped refreshing it stops keeping the
   # loop off its change on every host, the orchestrator hears of it once,
-  # and a freeze holds whatever its age.
+  # a holder at work keeps it, a freeze holds whatever its age, and one
+  # release drops many claims or all of one holder's.
   use Lagrange.Loop.Case, async: false, reason: "changes the process working directory"
 
   alias Lagrange.Loop.{Claims, Inbox}
@@ -17,12 +18,17 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
     {remote, lane}
   end
 
-  defp plant!(dir, remote, change, branch, host, root, minutes_ago, pid \\ "") do
+  defp plant!(dir, remote, change, branch, host, root, minutes_ago, pid \\ "", commits \\ []) do
     time =
       DateTime.utc_now() |> DateTime.add(-minutes_ago * 60, :second) |> DateTime.to_iso8601()
 
     file = Path.join(dir, "blob-#{change}")
-    File.write!(file, Enum.join([branch, host, root, time, "n#{change}", pid], "\n") <> "\n")
+
+    File.write!(
+      file,
+      Enum.join([branch, host, root, time, "n#{change}", pid] ++ commits, "\n") <> "\n"
+    )
+
     sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
     git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
   end
@@ -110,6 +116,151 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
       assert held_by == holder
       assert DateTime.diff(DateTime.utc_now(), at) < 60
     end
+  end
+
+  @tag scenario: "coding-loop/FR-344/S2"
+  test "a lane at work in its checkout keeps its claim without a refresh of its own", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/c", host(), lane, 7 * 60)
+
+    port =
+      Port.open({:spawn_executable, System.find_executable("sleep")}, [
+        :binary,
+        args: ["60"],
+        cd: lane
+      ])
+
+    try do
+      assert tick(root).start == []
+    after
+      System.cmd("kill", ["#{Port.info(port, :os_pid) |> elem(1)}"])
+    end
+
+    {holder, at} = claim_time(remote, "c")
+    assert holder == "lane/c"
+    assert DateTime.diff(DateTime.utc_now(), at) < 60
+    assert lapse_items(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-344/S2"
+  test "a lane of another host that pushed a commit keeps its claim", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    main = git!(root, ["rev-parse", "main"])
+    git!(lane, ["checkout", "-q", "-b", "lane/old"])
+    git!(lane, ["commit", "-q", "--allow-empty", "-m", "first"])
+    first = git!(lane, ["rev-parse", "HEAD"])
+    git!(lane, ["commit", "-q", "--allow-empty", "-m", "second"])
+    git!(lane, ["push", "-q", "server", "lane/old"])
+    plant!(dir, remote, "c", "lane/old", "laptop", "/elsewhere/lane", 7 * 60, "", [first, main])
+
+    assert tick(root).start == []
+
+    assert Claims.read(root)["c"] == "lane/old on laptop"
+    {_holder, at} = claim_time(remote, "c")
+    assert DateTime.diff(DateTime.utc_now(), at) < 60
+    assert lapse_items(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-344/S1"
+  test "a claim of this host with no commit and no process past the lapse lapses", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "c", "lane/c", host(), lane, 7 * 60)
+
+    assert tick(root).start == [["c"]]
+    assert [_item] = lapse_items(root)
+  end
+
+  @tag scenario: "coding-loop/FR-345/S1"
+  test "several changes in one release, each named with its holder", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "lane/old", "laptop", "", 10)
+    plant!(dir, remote, "b", "lane/old", "laptop", "", 10)
+    plant!(dir, remote, "c", "lane/live", "laptop", "", 10)
+
+    mix_loop(lane, ["release", "--force", "a", "b", "c", "d"])
+
+    lines = said()
+    assert "dropped the claim on a held by lane/old on laptop" in lines
+    assert "dropped the claim on b held by lane/old on laptop" in lines
+    assert "dropped the claim on c held by lane/live on laptop" in lines
+    assert "d is not claimed" in lines
+    assert claims(remote) == []
+  end
+
+  @tag scenario: "coding-loop/FR-345/S2"
+  test "release --holder drops exactly that holder's claims", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    old = for n <- 1..40, do: "old#{n}"
+    for c <- old, do: plant!(dir, remote, c, "lane/old", "laptop", "", 10)
+    for c <- ["live1", "live2"], do: plant!(dir, remote, c, "lane/live", "laptop", "", 10)
+
+    mix_loop(lane, ["release", "--holder", "lane/old"])
+
+    lines = said()
+    for c <- old, do: assert("dropped the claim on #{c} held by lane/old" in lines)
+    assert length(lines) == 40
+    assert claims(remote) == ["live1", "live2"]
+
+    mix_loop(lane, ["release", "--holder", "lane/none"])
+    assert said() == ["no claim names lane/none"]
+    assert claims(remote) == ["live1", "live2"]
+  end
+
+  @tag scenario: "coding-loop/FR-345/S3"
+  test "a freeze is dropped only by its exact holder", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "freeze/foundations", "laptop", "", 10)
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--force", "a"]) end
+    assert error.message =~ "freeze/foundations"
+    assert claims(remote) == ["a"]
+
+    mix_loop(lane, ["release", "--holder", "freeze/foundations"])
+    assert claims(remote) == []
+  end
+
+  @tag scenario: "coding-loop/FR-345/S4"
+  test "one refused deletion does not stop the rest", %{dir: dir} do
+    root = repo!(dir, %{"c" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "lane/old", "laptop", "", 10)
+    plant!(dir, remote, "b", "lane/old", "laptop", "", 10)
+    hook = Path.join([remote, "hooks", "update"])
+
+    File.write!(hook, """
+    #!/bin/sh
+    [ "$1" = refs/claims/a ] && [ "$3" = 0000000000000000000000000000000000000000 ] && exit 1
+    exit 0
+    """)
+
+    File.chmod!(hook, 0o755)
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--force", "a", "b"]) end
+    assert error.message =~ "a: no claim dropped"
+    assert claims(remote) == ["a"]
+  end
+
+  defp said do
+    receive do
+      {:mix_shell, :info, [line]} -> [line | said()]
+    after
+      0 -> []
+    end
+  end
+
+  defp claims(remote) do
+    Path.dirname(remote)
+    |> git!(["--git-dir", remote, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/claims/"])
+    |> String.split("\n", trim: true)
+    |> Enum.sort()
   end
 
   @tag scenario: "coding-loop/FR-344/S2"

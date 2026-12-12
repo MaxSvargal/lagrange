@@ -107,7 +107,10 @@ Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
 `metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
-`hold_by:`; the orchestrator lifts only its own holds.
+`hold_by:`; the orchestrator lifts only its own holds. A change a lane
+runs takes `mix lagrange.loop claim --branch lane/X CHANGE`, not a
+`hold:`; a `hold:` that says "lane X runs it" stops holding once `lane/X`
+is on the base.
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
 `mix gatehouse.openspec.roadmap` derives waves, states and milestones from
