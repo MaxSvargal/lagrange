@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Gatehouse.SourceRules.UiReachability`, the UI reachability rule of an Ash and Phoenix product (change `check-ui-reachability-on-the-platform`, `verification/FR-9162` to `verification/FR-9165`): listed in `source_rules: [modules:]` with a `source_rules: [ui_reachability: [routers: [...]]]` section, it walks the app's bytecode from the screen entry points and names each action no screen calls, each LiveView route no navigation path or link reaches and each task, unless a row of `config/ui_reachability/*.txt` lists it with a proven kind. A screen derived from an `sdui` UI declaration reaches every action the declaration targets and its route, with no row.
+
 - The trunk `pre-push` reads `mix gatehouse.passed precommit <sha>`, not the `prepush` pass (`testing/FR-1190`, change `land-on-precommit-and-prove-main-after`): a green `precommit` verdict on the pushed tree passes, and a recorded `prepush` pass still does (`testing/FR-9158`). `mix gatehouse.passed.record precommit` records a verdict on the working tree, dirty or not (`testing/FR-1191`), and `mix gatehouse.alias.check` reads `precommit` beside `prepush` (`testing/FR-1286`).
 
 - Every tree copy keeps mtimes (`cp -p`): the commit gate's shadow tree, the hand-back, `Gatehouse.Tests.Repeat` and `mix gatehouse.worktree.add`. GNU `cp -c` copies a SELinux context, not timestamps, so on Linux each copy left every dependency's `mix.exs` newer than its build manifest and Mix recompiled the dependencies before any step ran (`coding-loop/FR-2026`).
