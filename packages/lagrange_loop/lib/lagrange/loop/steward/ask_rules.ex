@@ -7,8 +7,9 @@ defmodule Lagrange.Loop.Steward.AskRules do
   when its trigger does not hold.
 
   Answer rules: `base_conflict`, `waits_on_task`, `harness_fixed`,
-  `overflow` and `waits_on_change`, whose answer holds the run until another
-  change lands (`coding-loop/FR-1879`). Close rules: `no_answer`, and
+  `overflow`, `waits_on_change`, whose answer holds the run until another
+  change lands (`coding-loop/FR-1879`), and `heavy_seat`, the standing
+  authorisation of a heavy check on a seat (`coding-loop/FR-10016`). Close rules: `no_answer`, and
   `run_ended` and `orphaned` over the inbox item rows of `items/2`
   (`coding-loop/FR-2262`).
   """
@@ -21,10 +22,13 @@ defmodule Lagrange.Loop.Steward.AskRules do
   alias Lagrange.Loop.Steward.Repository
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
-  @answers ~w(base_conflict waits_on_task harness_fixed overflow waits_on_change)
+  @answers ~w(base_conflict waits_on_task harness_fixed overflow waits_on_change heavy_seat)
   @closes ~w(no_answer run_ended orphaned)
   @item_kinds ~w(run_ended orphaned)
   @harness ["the gate failed and named no step, a harness fault", "the machine failed the gate ("]
+  @authorise ~r/\b(authori[sz]\w*|approv\w*|allow\w*|permi\w*|go-ahead|sign-off)\b/i
+  @heavy ~r/\b(heavy|prepush|full suite|compiled|compile|seats?)\b/i
+  @not_heavy ~r/\b(deploy\w*|converge\w*|sudo|root|production|credentials?|secrets?|tokens?|sign(?:ed)?[ -]in|login|contract|push|merge|land\w*|spend|money|billing|delete\w*|drop\w*)\b/i
 
   @type outcome ::
           {:answer, String.t()} | {:hold, String.t(), String.t()} | {:close, String.t()} | nil
@@ -140,6 +144,22 @@ defmodule Lagrange.Loop.Steward.AskRules do
       {:hold, change,
        "hold: #{change} has not landed on main #{String.slice(sha, 0, 12)}; make no edit and end " <>
          "the turn: the steward resumes this run when it lands (steward rule waits_on_change)"}
+    else
+      _ -> nil
+    end
+  end
+
+  defp rule("heavy_seat", "blocked: task " <> _ = text, _ask, _rows, _root) do
+    with [_, task, what] <-
+           Regex.run(~r/^blocked: task (\S+): needs_person: (.*?)(?: \(evidence: .*)?$/s, text),
+         true <- what =~ @authorise and what =~ @heavy and not (what =~ @not_heavy) do
+      {:answer,
+       "authorised by standing rule: heavy work runs on a seat of the loop host, never in this " <>
+         "checkout, so it needs no person; run the check in the foreground through the host's " <>
+         "`mix` or `mix lagrange.focus`, which send it to a seat and queue while every seat is " <>
+         "busy; a prepush or the full suite is the loop's own run on a seat after the task " <>
+         "(`gates/FR-1580`): start none, finish task #{task} and end the turn " <>
+         "(steward rule heavy_seat)"}
     else
       _ -> nil
     end

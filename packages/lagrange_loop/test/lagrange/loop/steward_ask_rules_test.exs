@@ -136,6 +136,50 @@ defmodule Lagrange.Loop.StewardAskRulesTest do
     end
   end
 
+  describe "the heavy_seat rule" do
+    setup %{dir: dir}, do: {:ok, steward_setup(dir)}
+
+    @tag scenario: "coding-loop/FR-10016/S1"
+    test "a heavy check on a seat is authorised by standing rule, nothing else is", ctx do
+      prepush =
+        ask(
+          "r207",
+          "blocked: task 3.2: needs_person: authorise a heavy prepush measurement on a seat of " <>
+            "the loop host (evidence: mix prepush exits 77, gates/FR-1580; deploy notes say so)"
+        )
+
+      build =
+        ask(
+          "r203",
+          "blocked: task 5.1: needs_person: authorise a compiled test build on a seat " <>
+            "(evidence: lagrange-lane-run resher files:test/a_test.exs)"
+        )
+
+      assert {:answer, text} = AskRules.decide("heavy_seat", prepush, [], ctx.root)
+      assert text =~ "authorised by standing rule" and text =~ "finish task 3.2"
+      assert text =~ "start none" and String.ends_with?(text, "(steward rule heavy_seat)")
+      assert {:answer, other} = AskRules.decide("heavy_seat", build, [], ctx.root)
+      assert other =~ "finish task 5.1"
+
+      for text <- [
+            "blocked: task 4.2: needs_person: record a measurement on the loop host after the " <>
+              "deploy (evidence: tasks.md:12)",
+            "blocked: task 2.1: needs_person: approve a converge of loop_host on the seat host " <>
+              "(evidence: tasks.md:3)",
+            "blocked: task 2.1: needs_person: authorise sudo for the heavy seat (evidence: x)",
+            "blocked: task 2.1: needs_person: approve the contract (evidence: contract.yaml:1)",
+            "blocked: task 2.1: missing_machine: a heavy seat (evidence: ssh: no route)",
+            @conflict,
+            @split,
+            @harness
+          ],
+          do: assert(AskRules.decide("heavy_seat", ask("n", text), [], ctx.root) == nil, text)
+
+      policy!(ctx, [entry("heavy", :answer, "heavy_seat")])
+      assert {:ok, _} = Policy.read(ctx.policy)
+    end
+  end
+
   defp rule_kind(@conflict), do: "base_conflict"
   defp rule_kind(@split), do: "overflow"
   defp rule_kind(@harness), do: "harness_fixed"

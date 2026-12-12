@@ -92,6 +92,22 @@ The skipped passes and the person-addressed errors are taken by the drafts
   branch. It replaces `~/lanes/.lanesweep.sh`. The health pass alerts on a
   path under 10% free (`disk:PATH`).
 
+- **A heavy check on a seat is authorised by standing rule**
+  (`coding-loop/FR-10016`, hotfixed 2026-12-13 from the RESHER asks of
+  runs 207 task 3.2 and 203 task 5.1, "needs_person: authorise a heavy
+  prepush measurement / a compiled test build on a seat"). The seats route
+  heavy work, so no person authorises it: the `heavy_seat` rule answers such
+  an ask with how the check reaches a seat, and skips any ask that names a
+  deploy, a converge, root, a secret, a contract, a push or a landing.
+- **A lane answers through the loop command wrapper**
+  (`deployment/FR-9177`, hotfixed 2026-12-13). Lanes run as their own
+  accounts (dev1bel, dev3bel), which the loop database's peer authentication
+  refuses, so `mix lagrange.loop answer` in a lane records nothing. The
+  `loop_host` role gives each account of `lagrange_loop_lane_answerers` one
+  sudoers line for `lagrange-loopops` (`deployment/FR-1521`), which runs a
+  lane's `answer`, `status` and `inbox`, and nothing else, as the loop owner:
+  `sudo -n lagrange-loopops REPO answer RUN TEXT`. No secret is added.
+
 ## Policy rows the host inventory needs
 
 The orchestrator adds these to `lagrange_steward_policy` in dev-server-host
@@ -106,9 +122,12 @@ caps: [turns_per_day: 40, tokens_per_day: 4_000_000, answers_per_day: 60, action
 [id: "harness-fixed-REPO", action: :answer, repo: "REPO", trigger: [row: "ask", addressee: "orchestrator"], limits: [rule: "harness_fixed"]],
 [id: "overflow-REPO", action: :answer, repo: "REPO", trigger: [row: "ask", addressee: "orchestrator"], limits: [rule: "overflow"]],
 [id: "no-answer-REPO", action: :close, repo: "REPO", trigger: [row: "ask", addressee: "orchestrator"], limits: [rule: "no_answer"]],
+[id: "heavy-seat-REPO", action: :answer, repo: "REPO", trigger: [row: "ask", addressee: "orchestrator"], limits: [rule: "heavy_seat"]],
 ```
 
-and `lagrange_health_disk_paths: ["/home"]` where the default does not fit.
+and `lagrange_health_disk_paths: ["/home"]` where the default does not fit, and
+`lagrange_loop_lane_answerers: [dev1bel, dev3bel]` on each loop host whose lanes
+answer asks.
 
 ## Non-Goals
 
@@ -126,8 +145,9 @@ None.
 
 ### Modified Capabilities
 
-- `coding-loop`: adds `coding-loop/FR-1653` to `coding-loop/FR-1659`.
-- `deployment`: adds `deployment/FR-1622`.
+- `coding-loop`: adds `coding-loop/FR-1653` to `coding-loop/FR-1659` and
+  `coding-loop/FR-10016`.
+- `deployment`: adds `deployment/FR-1622` and `deployment/FR-9177`.
 
 ## Impact
 
@@ -136,5 +156,6 @@ None.
 `Steward.Actions`, `Lagrange.Loop.AccountState`, `Accounts`, `Preflight`,
 `Runner`, `HealthPass`, `WorktreeSweep` and the `health` and `sweep` verbs of
 `mix lagrange.loop`. `lagrange_host`: the `loop_host` role's
-`worktree_sweep.yml`, its timer and service, and the health service's
-`--disk`.
+`worktree_sweep.yml`, its timer and service, the health service's
+`--disk`, and the lane answer route: `lane_answer.yml`, `loopops.yml`,
+`lane-answer.sudoers.j2` and `lagrange-loopops`.

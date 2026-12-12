@@ -215,7 +215,7 @@
     apply:
       tags: [loop_host]
 
-- name: The loop operator's account, keys, wrapper and sudoers lines (deployment/FR-1521)
+- name: The loop operator's account, keys and sudoers lines (deployment/FR-1521)
   ansible.builtin.include_tasks:
     file: operator.yml
     apply:
@@ -227,6 +227,26 @@
     path: "{{ lagrange_loop_operator_sudoers }}"
     state: absent
   when: lagrange_loop_operator | length == 0
+
+- name: The loop command wrapper and its settings, for the operator and the lane answerers (deployment/FR-1521, deployment/FR-9177)
+  ansible.builtin.include_tasks:
+    file: loopops.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_loop_operator | length > 0 or lagrange_loop_lane_answerers | length > 0
+
+- name: The lane accounts' answer route through the wrapper (deployment/FR-9177)
+  ansible.builtin.include_tasks:
+    file: lane_answer.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_loop_lane_answerers | length > 0
+
+- name: With no lane answerer named, no lane account may run the wrapper
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_lane_answer_sudoers }}"
+    state: absent
+  when: lagrange_loop_lane_answerers | length == 0
 
 - name: The read-only loop database role of the operator and the pool users (deployment/FR-570)
   ansible.builtin.import_tasks: reader.yml

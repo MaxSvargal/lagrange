@@ -102,6 +102,30 @@ removed as a link. Roots default to `~/lanes`, `~/trains`, `~/orch` and
 `~/loops/_loop/worktrees` (role defaults). The health pass's disk check
 reads `df -Pk` of each `--disk` path and alerts under 10% free.
 
+### D8. A heavy check on a seat is a standing authorisation
+
+`heavy_seat` reads the `needs_person` note of a blocked ask ("blocked: task
+T: needs_person: TEXT (evidence: ...)") and answers when TEXT asks to
+authorise, approve or allow a heavy, prepush, full-suite, compiled or seat
+run, and names none of the acts a person keeps (deploy, converge, root,
+secrets, contracts, pushes, landings, spending, deletions). The seats already
+route heavy work and queue it (`testing/FR-1554`, `deployment/FR-1676`), and a
+prepush stays the loop's (`gates/FR-1580`), so the answer tells the coder how
+the check reaches a seat and to finish its task. The evidence is not read: it
+quotes commands, not the act asked for. Rejected: a model choice per ask,
+which the host has no runner for.
+
+### D9. The lane answer route is the operator's wrapper
+
+`lagrange-loopops` (`deployment/FR-1521`) already runs `answer` as the loop
+owner, whose database role peer authentication admits, with actor
+orchestrator. A lane account gets one sudoers line for that wrapper, and the
+wrapper reads `LANES` from its settings: a caller sudo names among them runs
+only `status`, `inbox` and `answer`. The wrapper and its settings are
+installed when the operator or a lane is set. Rejected: a database password
+for the lane accounts, a secret the repository would have to carry or a host
+would have to hand out; and a second wrapper, a copy of the first.
+
 ## Risks / Trade-offs
 
 - A rule answer is text a later session reads; a wrong answer costs one turn

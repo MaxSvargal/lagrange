@@ -15,8 +15,9 @@ defmodule Lagrange.Loop.Reap do
   `refs/loop/<run8>/<task>` (or, on a clean worktree, the ref an earlier
   reap kept is used as it is), and it is parked on an ask naming the owner
   that ended, with `orphaned: true` in the `reaped` event. The watch answers
-  that ask once, as `rule:orphaned` (`Lagrange.Loop.Watch`); a second orphan
-  of the same run waits for a person.
+  that ask as `rule:orphaned` (`Lagrange.Loop.Watch`) each time the run is
+  reaped back to it, while it answered fewer than `limit/0` times; past that
+  the ask is the person's.
   """
   @moduledoc tier: :internal
 
@@ -26,6 +27,8 @@ defmodule Lagrange.Loop.Reap do
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @rule "rule:orphaned"
+  @limit 3
+  @lead "the loop's process (owner "
 
   @doc "The fields that name this OS process in an `answered` event: its pid, start time and host."
   @spec mark() :: %{String.t() => String.t() | nil}
@@ -151,10 +154,11 @@ defmodule Lagrange.Loop.Reap do
   end
 
   @doc """
-  The waiting task runs of `root` parked on an orphan ask (`coding-loop/FR-381`)
-  that no `answered` event by `rule:orphaned` names: the ones the watch answers.
+  The waiting task runs of `root` on their orphan ask (`coding-loop/FR-381`)
+  with no decision waiting for delivery: `{run, :resume}` while fewer than
+  `limit/0` `answered` events by `rule:orphaned` name it, else `{run, :person}`.
   """
-  @spec orphan_asks(Path.t()) :: [struct()]
+  @spec orphan_asks(Path.t()) :: [{struct(), :resume | :person}]
   def orphan_asks(root) do
     events =
       Event
@@ -164,23 +168,40 @@ defmodule Lagrange.Loop.Reap do
 
     parked = for e <- events, e.kind == "reaped", e.data["orphaned"] == true, do: e.task_run_id
 
-    answered =
-      for e <- events, e.kind == "answered", e.data["answered_by"] == @rule, do: e.task_run_id
+    answers =
+      Enum.frequencies(
+        for e <- events, e.kind == "answered", e.data["answered_by"] == @rule, do: e.task_run_id
+      )
 
-    case Enum.uniq(parked) -- answered do
+    case Enum.uniq(parked) do
       [] ->
         []
 
       ids ->
+        held = Enum.map(ids, &("ask:" <> &1))
+
+        decided =
+          Item
+          |> Ash.Query.filter(target in ^held and is_nil(closed_at) and not is_nil(decision))
+          |> Ash.read!()
+          |> Enum.map(fn %{target: "ask:" <> id} -> id end)
+
         TaskRun
-        |> Ash.Query.filter(id in ^ids and state == :waiting)
+        |> Ash.Query.filter(
+          id in ^(ids -- decided) and state == :waiting and like(ask, ^(@lead <> "%"))
+        )
         |> Ash.read!()
+        |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :person)})
     end
   end
 
   @doc "Who answers an orphan ask: `rule:orphaned`."
   @spec rule() :: String.t()
   def rule, do: @rule
+
+  @doc "How many times the watch resumes a run, or a change, its process left before a person decides."
+  @spec limit() :: pos_integer()
+  def limit, do: @limit
 
   # `coding-loop/FR-381`: a run with no ask whose loop was orphaned and whose
   # worktree still exists; `{worktree, owner}` or `nil`.
@@ -220,8 +241,9 @@ defmodule Lagrange.Loop.Reap do
     case kept do
       :ok ->
         ask =
-          "the loop's process (owner #{owner}) ended while #{run.task} was open; " <>
-            "the work so far is kept at #{ref} and the watch resumes it once"
+          @lead <>
+            "#{owner}) ended while #{run.task} was open; the work so far is kept at #{ref} " <>
+            "and the watch resumes it, up to #{@limit} times, before a person decides"
 
         {"waiting", Ash.update!(run, %{ask: ask, ref: ref}, action: :park),
          %{"orphaned" => true, "owner" => owner}}

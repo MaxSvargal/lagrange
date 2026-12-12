@@ -34,6 +34,10 @@ lagrange_loop_operator_sudoers: /etc/sudoers.d/lagrange-loop-operator
 lagrange_loop_operator_wrapper: /usr/local/bin/lagrange-loopops
 lagrange_loop_operator_conf: /etc/lagrange/loopops.conf
 lagrange_loop_operator_targets: "{{ ([lagrange_loop_owner.name] + (lagrange_loop_claude_accounts | selectattr('user', 'defined') | map(attribute='user') | list) + (lagrange_loop_claude_accounts | selectattr('name', 'defined') | map(attribute='name') | list) + lagrange_loop_pool_users) | unique | list }}"
+# The lane accounts that record an answer to a loop's ask (deployment/FR-9177): each may run the loop command
+# wrapper through sudo, which lets it run only answer, status and inbox, as the orchestrator. Empty for none.
+lagrange_loop_lane_answerers: []
+lagrange_loop_lane_answer_sudoers: /etc/sudoers.d/lagrange-lane-answer
 # The read-only loop database role (deployment/FR-570): a role name, or empty for none, which drops
 # lagrange_loop_reader_former. Its members are the loop operator and each pool user that exists here.
 lagrange_loop_reader: ""

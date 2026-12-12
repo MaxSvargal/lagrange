@@ -1,0 +1,5 @@
+# Written by the loop_host role (deployment/FR-9177) from lagrange_loop_lane_answerers; a hand edit is restored.
+# The wrapper lets a lane account run only answer, status and inbox.
+{% for account in lagrange_loop_lane_answerers %}
+{{ account }} ALL=(root) NOPASSWD: {{ lagrange_loop_operator_wrapper }} *
+{% endfor %}
