@@ -1,7 +1,8 @@
 defmodule Lagrange.Accounts.BoundSession do
   @moduledoc """
-  One session bound to an organization: its person, its start and the time
-  of the person's last request (`accounts/FR-066`).
+  One session bound to an organization: its person, the client address and
+  user agent it bound from, its start and the time of the person's last
+  request (`accounts/FR-066`, `accounts/FR-072`).
 
   A row is keyed by the session token's `jti`, so a person's two devices
   are two rows and a switch to another organization moves the session to a
@@ -88,6 +89,14 @@ defmodule Lagrange.Accounts.BoundSession do
       allow_nil?(false)
       public?(true)
     end
+
+    attribute :client_address, :string do
+      public?(true)
+    end
+
+    attribute :user_agent, :string do
+      public?(true)
+    end
   end
 
   relationships do
@@ -143,7 +152,7 @@ defmodule Lagrange.Accounts.BoundSession do
       on one already recorded.
       """)
 
-      accept([:user_id, :jti])
+      accept([:user_id, :jti, :client_address, :user_agent])
       upsert?(true)
       upsert_identity(:session)
       upsert_fields([:last_request_at])

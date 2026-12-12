@@ -21,6 +21,10 @@ defmodule LagrangeWeb.Auth.IdentityForm do
 
   A sign-in or registration is counted by `LagrangeWeb.Auth.Throttle` first,
   against the `client` source the parent passes.
+
+  The parent passes the session's `return_to`; when it is an invitation's
+  page, a registration names that invitation, so the inviting organization
+  judges the password (`accounts/FR-071`).
   """
   @moduledoc tier: :public
   use LagrangeWeb, :live_component
@@ -61,6 +65,7 @@ defmodule LagrangeWeb.Auth.IdentityForm do
       |> assign(:fields, @fields[assigns.action])
       |> assign(:path, strategy_path(assigns.strategy, assigns.action))
       |> assign(:passkey?, passkey?(assigns.action))
+      |> assign(:invitation_id, invitation_id(assigns.action, assigns[:return_to]))
 
     ~H"""
     <div>
@@ -114,6 +119,13 @@ defmodule LagrangeWeb.Auth.IdentityForm do
             {message}
           </p>
         </div>
+
+        <input
+          :if={@invitation_id}
+          type="hidden"
+          name={@form[:invitation_id].name}
+          value={@invitation_id}
+        />
 
         <p
           phx-no-format
@@ -334,6 +346,15 @@ defmodule LagrangeWeb.Auth.IdentityForm do
         match?({:ok, _rp}, Lagrange.Passkeys.relying_party(:studio))
 
   defp passkey?(_register), do: false
+
+  defp invitation_id(:register, "/invitations/" <> id) do
+    case Ecto.UUID.cast(URI.decode(id)) do
+      {:ok, id} -> id
+      :error -> nil
+    end
+  end
+
+  defp invitation_id(_action, _return_to), do: nil
 
   defp form_component(:sign_in), do: Password.SignInForm
   defp form_component(:register), do: Password.RegisterForm

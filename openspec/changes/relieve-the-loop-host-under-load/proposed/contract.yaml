@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-9163/S1
+    test: test/gatehouse/heavy_wall_test.exs
+    app: gatehouse
+  - id: testing/FR-9163/S2
+    test: test/gatehouse/heavy_wall_test.exs
+    app: gatehouse
+  - id: deployment/FR-2639/S1
+    test: test/loop_host_busy_wait_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2639/S2
+    test: test/loop_host_busy_wait_test.exs
+    app: lagrange_host
