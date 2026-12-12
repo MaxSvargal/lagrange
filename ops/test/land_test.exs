@@ -5,8 +5,8 @@ defmodule Ops.LandTest do
   atomic leased push to `main` and `green` without pushing; the first
   failing step stops it with its fix.
 
-  `coding-loop/FR-256`: the ship queue lands each branch alone on its
-  affected tests and queues the full prepush after.
+  `coding-loop/FR-256`: the ship queue lands each branch alone once it
+  merges and compiles and queues the full prepush after.
   """
   use ExUnit.Case, async: true
 
@@ -25,8 +25,9 @@ defmodule Ops.LandTest do
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
-    if [ "$1" = gatehouse.affected ] && [ -f red.txt ]; then echo "affected is red"; exit 1; fi
-    if { [ "$1" = prepush ] || [ "$1" = gatehouse.affected ]; } && [ -n "${STUB_MOVE:-}" ]; then
+    if [ "$1" = compile ] && [ -f red.txt ]; then echo "compile is red"; exit 1; fi
+    if { [ "$1" = prepush ] || { [ "$1" = compile ] && [ "$(basename "$PWD")" = ship ]; }; } &&
+      [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
     fi
     if [ "$1" = prepush ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
@@ -317,14 +318,14 @@ defmodule Ops.LandTest do
   end
 
   @tag scenario: "coding-loop/FR-256/S1"
-  test "ship: a branch red on its affected tests stays, the next one lands", ctx do
+  test "ship: a branch that does not compile stays, the next one lands", ctx do
     branch(ctx, "lane/red", %{"red.txt" => "red"})
     log = Path.join(ctx.tmp_dir, "decisions.tsv")
 
     assert {{:ok, report}, _} = ship(ctx, ["lane/red", "lane/one"], log: log)
 
     assert [{"lane/red", why}] = report.red
-    assert why =~ "`mix gatehouse.affected --since"
+    assert why =~ "`mix compile`"
     assert [{"lane/one", sha}] = report.landed
     assert String.trim(rev(ctx.origin, "main")) == sha
     assert git(ctx.origin, ["ls-tree", "--name-only", "main"]) =~ "one.txt"
@@ -334,7 +335,7 @@ defmodule Ops.LandTest do
   end
 
   @tag scenario: "coding-loop/FR-256/S2"
-  test "ship: each green branch is pushed on its own affected tests and logged", ctx do
+  test "ship: each branch that compiles is pushed at once and logged", ctx do
     before = String.trim(rev(ctx.origin, "main"))
     log = Path.join(ctx.tmp_dir, "decisions.tsv")
 
@@ -346,9 +347,14 @@ defmodule Ops.LandTest do
     assert String.trim(rev(ctx.origin, "green")) == before
     assert gates(ctx) == []
 
-    affected = ctx.log |> File.read!() |> String.split("\n", trim: true)
-    assert "ship orchestrator gatehouse.affected --since #{before}" in affected
-    assert "ship orchestrator gatehouse.affected --since #{one}" in affected
+    ran =
+      ctx.log
+      |> File.read!()
+      |> String.split("\n", trim: true)
+      |> Enum.map(&Enum.at(String.split(&1, " "), 2))
+
+    assert Enum.count(ran, &(&1 == "compile")) == 2
+    refute Enum.any?(ran, &(&1 in ["gatehouse.affected", "precommit", "prepush"]))
 
     assert [first, second] = log |> File.read!() |> String.split("\n", trim: true)
     assert Enum.at(String.split(first, "\t"), 3) == "push main " <> one

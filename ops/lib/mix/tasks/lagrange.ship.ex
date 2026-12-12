@@ -1,11 +1,12 @@
 defmodule Mix.Tasks.Lagrange.Ship do
-  @shortdoc "Lands each ready branch on main on its affected tests, then queues the full suite"
+  @shortdoc "Lands each branch that merges and compiles on main, then queues the full suite"
   @moduledoc """
   Ships BRANCH... through `Ops.Ship` (`coding-loop/FR-256`): each branch,
   in order, merged alone onto the current `origin/main` with the merge
-  drivers, its generated files rewritten and its affected tests run, is
-  pushed to `main` at once. A branch still conflicted is listed for one
-  agent and a red one is named; the others go on. The whole prepush of the
+  drivers, its generated files rewritten and compiled, is pushed to `main`
+  at once; no heavy check runs before a landing. A branch still conflicted
+  is listed for one agent and one that does not compile is named; the
+  others go on. The whole prepush of the
   last landed head is queued, not waited on. With `--log`, each landing
   appends one decisions row with its undo command. It exits non-zero when a
   branch did not land.

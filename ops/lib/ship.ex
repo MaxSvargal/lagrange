@@ -2,17 +2,18 @@ defmodule Ops.Ship do
   @moduledoc """
   The ship queue (`coding-loop/FR-256`): each branch, in the order given,
   lands on `main` the moment it alone merges onto the current `origin/main`
-  with the repository's merge drivers and passes its affected tests. In a
-  throwaway detached tree on the fetched `origin/main` it merges the branch,
-  rewrites the generated files (`Gatehouse.MergeDrivers.regenerate/3`),
-  fetches deps after a lock change and runs `mix gatehouse.affected --since`
-  that main; a green head is pushed to `main` alone, leased on the main it
+  with the repository's merge drivers and compiles: no heavy check runs
+  before a landing. In a throwaway detached tree on the fetched
+  `origin/main` it merges the branch, rewrites the generated files
+  (`Gatehouse.MergeDrivers.regenerate/3`), fetches deps after a lock change
+  and runs `mix compile`; a green head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
   new main. A branch still conflicted after the drivers is left for one
   agent, a red one stays where it is, and the next branch goes on. Once a
   branch landed, the whole prepush of the last head is queued on the
-  heavy-run queue and not waited on: a red there is fixed forward. It
+  heavy-run queue and not waited on: a red there is fixed forward or ejects
+  its culprit (`coding-loop/FR-1586`). It
   starts no real agent turn (`coding-loop/FR-1972`) and never changes the
   caller's checkout.
   """
@@ -131,7 +132,7 @@ defmodule Ops.Ship do
          :ok <- merge(ctx, branch),
          :ok <- regenerate(ctx, main),
          :ok <- deps(ctx, main),
-         :ok <- affected(ctx, branch, main) do
+         :ok <- compile(ctx, branch) do
       {:green, rev(ctx.dir, "HEAD"), main}
     end
   end
@@ -189,8 +190,8 @@ defmodule Ops.Ship do
     end
   end
 
-  defp affected(ctx, branch, main) do
-    args = ["gatehouse.affected", "--since", main]
+  defp compile(ctx, branch) do
+    args = ["compile"]
 
     case Land.run_mix(ctx.mix, ctx.dir, args, ctx.env) do
       0 ->
@@ -265,7 +266,7 @@ defmodule Ops.Ship do
       repo(root),
       "push main " <> head,
       "land " <> branch,
-      "affected green; ls-remote origin main = " <> head,
+      "compiled; ls-remote origin main = " <> head,
       "git diff --binary #{head} #{main} | git apply --3way --index && " <>
         ~s(git commit -m "Undo push #{head}")
     ]
