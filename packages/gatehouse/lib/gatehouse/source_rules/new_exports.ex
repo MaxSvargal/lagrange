@@ -34,15 +34,20 @@ defmodule Gatehouse.SourceRules.NewExports do
   end
 
   defp added(root, packages) do
-    with {:ok, moves} <-
+    with {:ok, diff} <-
+           git(root, ["diff", "-U0", "--no-color", "--no-renames", "HEAD", "--", "*.ex"]),
+         {:ok, new} <- git(root, ["ls-files", "--others", "--exclude-standard", "--", "*.ex"]),
+         {:ok, moves} <-
            git(root, ["diff", "-M", "--name-status", "--no-color", "HEAD", "--", "*.ex"]) do
+      untracked = for file <- String.split(new, "\n", trim: true), do: {file, :all}
+
       renamed =
         for line <- String.split(moves, "\n", trim: true),
             ["R" <> _, from, to] <- [String.split(line, "\t")],
             into: %{},
             do: {to, from}
 
-      for {file, lines} <- Gatehouse.ChangedFiles.added_lines(root, ["*.ex"]),
+      for {file, lines} <- hunks(diff) ++ untracked,
           package = owner(root, packages, file),
           package != nil,
           File.regular?(Path.join(root, file)),
@@ -61,6 +66,34 @@ defmodule Gatehouse.SourceRules.NewExports do
     else
       {:error, _} -> []
     end
+  end
+
+  defp hunks(diff) do
+    {files, _file} =
+      diff
+      |> String.split("\n")
+      |> Enum.reduce({%{}, nil}, fn
+        "+++ b/" <> file, {acc, _} ->
+          {Map.put_new(acc, file, []), file}
+
+        "+++ " <> _, {acc, _} ->
+          {acc, nil}
+
+        "@@ " <> rest, {acc, file} when file != nil ->
+          {start, count} =
+            case Regex.run(~r/\+(\d+)(?:,(\d+))?/, rest, capture: :all_but_first) do
+              [start] -> {String.to_integer(start), 1}
+              [start, count] -> {String.to_integer(start), String.to_integer(count)}
+            end
+
+          lines = Enum.to_list(start..(start + count - 1)//1)
+          {Map.update!(acc, file, &(lines ++ &1)), file}
+
+        _line, acc ->
+          acc
+      end)
+
+    Map.to_list(files)
   end
 
   defp owner(root, packages, file) do

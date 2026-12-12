@@ -5,7 +5,7 @@
   Fault-injection: packages/gatehouse/lib/gatehouse/debt_markers.ex -- every line of a changed file judged; second: an annotation naming a missing change accepted
   Caught-by: packages/gatehouse/test/gatehouse/debt_markers_test.exs:92 -- "an old marker"; packages/gatehouse/test/gatehouse/debt_markers_test.exs:74 -- "a closed or past annotation"
   Fault runs 2026-12-12 (`lagrange-lane-run lagrange files:packages/gatehouse/test/gatehouse/debt_markers_test.exs`): every line judged, 4/5, "an old marker" failed; a missing change accepted, 4/5, "a closed or past annotation" failed; red on the base 0/5 (no `Gatehouse.DebtMarkers`), green 5/5.
-  Wired as the `debt_markers` rule of the `source_rules` precommit step (`.gatehouse.exs`), not a step of its own: the step freeze of `end-every-gate-warning` (`verification/FR-1175`, `ops/baselines/gate_steps.tsv`) refuses a new step while that change is open. Its added-lines scope is `Gatehouse.ChangedFiles.added_lines/2`, now shared with `new_exports` and `comment_budget`.
+  Wired as the `debt_markers` rule of the `source_rules` precommit step (`.gatehouse.exs`), not a step of its own: the step freeze of `end-every-gate-warning` (`verification/FR-1175`, `ops/baselines/gate_steps.tsv`) refuses a new step while that change is open. Its added-lines scope is `Gatehouse.ChangedFiles.added_lines/2`, shared with `comment_budget`; `new_exports` keeps its own, which `run-the-gates-git-calls-through-one-module` cites by line.
 
 ## 2. The ledger
 
