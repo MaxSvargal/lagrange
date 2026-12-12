@@ -151,6 +151,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
   require Ash.Query
 
   alias Lagrange.Loop.{Claims, Git, HostProfile, Log, Runner, ServiceUnit, Status, Watch}
+  alias Lagrange.Loop.Steward.HoldEvents
 
   @repo_child :lagrange_loop_repo_child
   @context :lagrange_loop_context
@@ -213,6 +214,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {opts, rest, invalid} = OptionParser.parse(args, strict: Lagrange.Loop.Commands.types())
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
+    event!(opts)
 
     if context[:read_only],
       do: runtime_config(),
@@ -228,6 +230,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     runs = opts[:runs]
     wait = opts[:wait]
     change = opts[:change]
+    held_target = held_target(opts)
+    holder = opts[:holder]
     orchestrator = opts[:orchestrator] == true
     profile = HostProfile.load!(cwd())
 
@@ -386,6 +390,12 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["resume"] when change != nil ->
         with_repo(fn -> resume_change(opts) end)
 
+      ["pause"] when held_target != nil ->
+        with_repo(fn -> pause_target(held_target, opts) end)
+
+      ["resume"] when held_target != nil ->
+        with_repo(fn -> resume_target(held_target, opts) end)
+
       ["pause"] when change != nil ->
         with_repo(fn -> pause_change(opts) end)
 
@@ -432,6 +442,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
       ["claim" | [_ | _] = changes] ->
         claim(changes, opts[:branch], opts[:auto] == true)
+
+      ["release"] when is_binary(holder) ->
+        release_holder(holder)
 
       ["release" | [_ | _] = changes] ->
         release(changes, opts[:force] == true, opts[:branch])
@@ -785,6 +798,31 @@ defmodule Mix.Tasks.Lagrange.Loop do
              do: Mix.raise("pause --change #{opts[:change]}: " <> r)
     end
   end
+
+  # `coding-loop/FR-906`: an event or act that does not parse places no hold.
+  defp event!(opts) do
+    event = opts[:until_event]
+    act = opts[:then]
+
+    if act && is_nil(event),
+      do: Mix.raise("pause: --then ACT takes --until-event EVENT", exit_status: 2)
+
+    for {value, parse} <- [{event, &HoldEvents.parse/1}, {act, &HoldEvents.parse_act/1}],
+        value != nil,
+        {:error, reason} <- [parse.(value)],
+        do: Mix.raise("pause: " <> reason, exit_status: 2)
+
+    :ok
+  end
+
+  defp held_target(opts) do
+    Enum.find_value([lane: "lane:", entry: "entry:", draft: "draft:"], fn {key, prefix} ->
+      if name = opts[key], do: prefix <> name
+    end)
+  end
+
+  defp event_attrs(opts),
+    do: [event: opts[:until_event], act: opts[:then]] |> Enum.reject(&is_nil(elem(&1, 1)))
 
   defp intervene(command, by) do
     Ash.create!(
@@ -1250,6 +1288,23 @@ defmodule Mix.Tasks.Lagrange.Loop do
           Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
         end
     end
+
+    if addressee in [nil, "none"], do: claim_rows(root)
+  end
+
+  # `coding-loop/FR-392`: each live claim the watch of `root` does not hold,
+  # one informational row.
+  defp claim_rows(root) do
+    loop = Claims.loop(root)
+
+    for c <- Claims.live(root), c.branch != loop do
+      age = if c.time, do: Lagrange.Loop.HoldLift.age(c.time), else: "?"
+
+      Mix.shell().info(
+        "none\tclaim\t#{c.change}\tclaimed by #{c.branch} on #{c.host} for #{age}\t" <>
+          "mix lagrange.loop release --branch #{c.branch} #{c.change}"
+      )
+    end
   end
 
   defp follow(change, opts) do
@@ -1392,11 +1447,56 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp pause(opts) do
     Ash.create!(
       Lagrange.Loop.Store.Hold,
-      %{repo_root: cwd(), target: "all", reason: opts[:reason] || "paused", by: by(opts)},
+      Map.merge(
+        %{repo_root: cwd(), target: "all", reason: opts[:reason] || "paused", by: by(opts)},
+        event_hold(opts)
+      ),
       action: :place
     )
 
-    Mix.shell().info("every start is held until mix lagrange.loop resume")
+    Mix.shell().info("every start is held until #{until(opts, "mix lagrange.loop resume")}")
+  end
+
+  defp pause_target(target, opts) do
+    Ash.create!(
+      Lagrange.Loop.Store.Hold,
+      Map.merge(
+        %{repo_root: cwd(), target: target, reason: opts[:reason] || "paused", by: by(opts)},
+        event_hold(opts)
+      ),
+      action: :place
+    )
+
+    [kind, name] = String.split(target, ":", parts: 2)
+
+    Mix.shell().info(
+      "#{target}: held until #{until(opts, "mix lagrange.loop resume --#{kind} #{name}")}"
+    )
+  end
+
+  defp resume_target(target, opts) do
+    holds =
+      Lagrange.Loop.Store.Hold
+      |> Ash.Query.for_read(:active)
+      |> Ash.Query.filter(target == ^target and repo_root == ^cwd())
+      |> Ash.read!()
+
+    Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
+    Mix.shell().info("lifted #{length(holds)} hold(s) of #{target}")
+  end
+
+  defp event_hold(opts) do
+    case opts[:until_event] do
+      nil -> %{}
+      event -> Map.new([lifts: event] ++ event_attrs(opts))
+    end
+  end
+
+  defp until(opts, resume) do
+    case opts[:until_event] do
+      nil -> resume
+      event -> event <> if(act = opts[:then], do: ", then #{act}", else: "")
+    end
   end
 
   defp resume(opts) do
@@ -1564,10 +1664,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp pause_unprioritized(opts) do
-    Lagrange.Loop.PriorityHold.pause(cwd(), by(opts), opts[:reason] || "paused")
+    Lagrange.Loop.PriorityHold.pause(cwd(), by(opts), opts[:reason] || "paused", event_hold(opts))
 
     Mix.shell().info(
-      "only changes with a priority start until mix lagrange.loop resume --unprioritized"
+      "only changes with a priority start until #{until(opts, "mix lagrange.loop resume --unprioritized")}"
     )
   end
 
@@ -1600,7 +1700,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Stop.pause_change(
            cwd(),
            change,
-           [by: by(opts)] ++ Keyword.take(opts, [:reason, :lifts])
+           [by: by(opts)] ++ Keyword.take(opts, [:reason, :lifts]) ++ event_attrs(opts)
          ) do
       {:ok, stopped} ->
         loops =
@@ -1609,7 +1709,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
             else:
               "stopped loop(s) #{Enum.join(stopped, ", ")}, their work kept and claims released"
 
-        until = if l = opts[:lifts], do: l, else: "mix lagrange.loop resume --change #{change}"
+        until =
+          if l = opts[:lifts],
+            do: l,
+            else: until(opts, "mix lagrange.loop resume --change #{change}")
+
         Mix.shell().info("#{change}: held until #{until}; #{loops}")
 
       {:error, reason} ->
@@ -2205,15 +2309,48 @@ defmodule Mix.Tasks.Lagrange.Loop do
     lines =
       for {change, result} <- results do
         case result do
-          :ok -> {:ok, "#{change} is not claimed"}
-          {:dropped, holder} -> {:ok, "dropped the claim on #{change} held by #{holder}"}
-          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}, not #{branch}"}
-          :error -> {:error, "no claim dropped: remote did not answer"}
+          :ok ->
+            {:ok, "#{change} is not claimed"}
+
+          {:dropped, holder} ->
+            {:ok, "dropped the claim on #{change} held by #{holder}"}
+
+          {:taken, holder} ->
+            {:error, "#{change} is claimed by #{holder}, not #{branch}"}
+
+          {:frozen, holder} ->
+            {:error, "#{change} is held by the freeze #{holder}; #{frozen(holder)}"}
+
+          :error ->
+            {:error, "#{change}: no claim dropped: remote did not answer"}
         end
       end
 
     settle!(status, changes, lines, "nothing dropped")
   end
+
+  defp frozen(holder),
+    do: "only mix lagrange.loop release --holder #{hd(String.split(holder, " on "))} drops it"
+
+  # `coding-loop/FR-345`: every claim of one holder, on any host.
+  defp release_holder(name) do
+    case Lagrange.Loop.Claims.release_holder(cwd(), name) do
+      :error ->
+        Mix.raise("no claim dropped: remote did not answer")
+
+      {:ok, []} ->
+        Mix.shell().info("no claim names #{name}")
+
+      {:ok, results} ->
+        settle!(:ok, Enum.map(results, &elem(&1, 0)), Enum.map(results, &held_line(&1, name)), "")
+    end
+  end
+
+  defp held_line({change, :dropped}, name),
+    do: {:ok, "dropped the claim on #{change} held by #{name}"}
+
+  defp held_line({change, :error}, _name),
+    do: {:error, "#{change}: no claim dropped: the remote refused"}
 
   defp distinct!(command, changes) do
     case Enum.uniq(changes -- Enum.uniq(changes)) do

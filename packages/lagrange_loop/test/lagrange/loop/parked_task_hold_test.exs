@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, Runner}
-  alias Lagrange.Loop.Store.{Item, LoopMove, TaskRun}
+  alias Lagrange.Loop.Store.{Item, Loop, LoopMove, TaskRun}
 
   require Ash.Query
 
@@ -58,6 +58,32 @@ defmodule Lagrange.Loop.ParkedTaskHoldTest do
     assert held.data["run"] == parked.id
     assert Enum.map(runs(loop), &{&1.change, &1.state}) == [{"y", :converged}]
     assert Ash.get!(TaskRun, parked.id).state == :waiting
+  end
+
+  @tag scenario: "coding-loop/FR-954/S3"
+  test "a new loop lifts the hold on a run it supersedes and runs the task", %{dir: dir} do
+    root = root!(dir)
+
+    old =
+      Ash.create!(Loop, %{repo_root: root, changes: ["x"], base: "main", kind: "code"},
+        action: :start
+      )
+
+    parked =
+      TaskRun
+      |> Ash.create!(%{loop_id: old.id, repo_root: root, change: "x", task: "2.1", branch: "b"},
+        action: :start
+      )
+      |> Ash.update!(%{ask: overflow(223_401)}, action: :park)
+
+    LoopMove.finish(old, :failed)
+
+    {{:ok, _outcome, loop}, script} =
+      run_loop(root, ["x"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
+
+    assert events(loop, "held") == []
+    assert Ash.get!(TaskRun, parked.id).ask =~ "superseded by loop #{short(loop)}"
+    assert Enum.any?(ScriptedAgent.requests(script), &(&1.prompt =~ "Build the lot"))
   end
 
   @tag scenario: "coding-loop/FR-363/S2"

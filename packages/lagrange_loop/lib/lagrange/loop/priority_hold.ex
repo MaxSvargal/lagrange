@@ -20,18 +20,24 @@ defmodule Lagrange.Loop.PriorityHold do
     end)
   end
 
-  @doc "Sets the hold in `root` for `by`, the person or the orchestrator."
-  @spec pause(Path.t(), String.t(), String.t()) :: :ok
-  def pause(root, by, reason) do
+  @doc """
+  Sets the hold in `root` for `by`, the person or the orchestrator; `extra`
+  the event, act and lift of an event hold (`coding-loop/FR-906`).
+  """
+  @spec pause(Path.t(), String.t(), String.t(), map()) :: :ok
+  def pause(root, by, reason, extra \\ %{}) do
     Ash.create!(
       Hold,
-      %{
-        repo_root: root,
-        target: @target,
-        reason: reason,
-        by: by,
-        lifts: "resume --unprioritized"
-      },
+      Map.merge(
+        %{
+          repo_root: root,
+          target: @target,
+          reason: reason,
+          by: by,
+          lifts: "resume --unprioritized"
+        },
+        extra
+      ),
       action: :place
     )
 
@@ -58,14 +64,21 @@ defmodule Lagrange.Loop.PriorityHold do
         cond do
           String.starts_with?(hold.lifts, "itself") -> "lifts "
           hold.by == "file" -> "lifts on a "
+          hold.event != nil -> "lifts on "
           Lagrange.Loop.HoldLift.condition?(hold.lifts) -> "lifts on "
           true -> "lift with mix lagrange.loop "
         end
 
-      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}; placed #{Lagrange.Loop.HoldLift.age(hold.inserted_at)} ago" <>
+      "  #{hold.target}: set by #{hold.by}: #{hold.reason}; #{lift}#{hold.lifts}#{event(hold)}; placed #{Lagrange.Loop.HoldLift.age(hold.inserted_at)} ago" <>
         source(hold)
     end)
   end
+
+  # coding-loop/FR-906: an event hold names the value last read and its act.
+  defp event(%{event: nil}), do: ""
+
+  defp event(hold),
+    do: " (#{hold.event_value || "unmet"})" <> if(hold.act, do: ", then #{hold.act}", else: "")
 
   # coding-loop/FR-428: a `change:` hold names its source, the file or the database.
   defp source(%{target: "change:" <> _, by: by}) when by != "file", do: "; source database"

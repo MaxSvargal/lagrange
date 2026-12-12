@@ -13,7 +13,8 @@ defmodule Lagrange.Loop.Failures do
   retry up to 60, one that ended placing its worktree at once
   (`coding-loop/FR-1599`); a `merits` one once the base moved past the loop's commit
   or `failed_retry_hours:` passed since its last event. Either retries at
-  most `failed_retries:` times in a row. `alert/4` keeps one orchestrator
+  most `failed_retries:` times in a row; past them it is due again once the
+  base moved past the newest loop's commit. `alert/4` keeps one orchestrator
   item per change and class (`failed:<change>:<class>`) for a waiting
   `merits` head and a final `transient` one, and the person item of a final
   `merits` head, and writes the parked item into the wait lines.
@@ -27,6 +28,7 @@ defmodule Lagrange.Loop.Failures do
 
   @oom "Failed with result 'oom-kill'"
   @transient_outcomes ["harness", "capped"]
+  @ended [:failed, :stalled]
 
   @typedoc "One failed change's head."
   @type head :: %{
@@ -183,7 +185,7 @@ defmodule Lagrange.Loop.Failures do
 
     {kind, text} =
       cond do
-        count > retries and head.class == "transient" and moved? ->
+        count > retries and moved? ->
           {:due, "retries now: #{tick.base} moved past its last try #{of}"}
 
         count > retries and head.class == "transient" ->
@@ -193,7 +195,7 @@ defmodule Lagrange.Loop.Failures do
         count > retries ->
           {:final,
            "failed #{count} times in a row, #{retries} of #{retries} retries used; " <>
-             "the watch does not start it again until mix lagrange.loop resume --change #{head.change} hands it back"}
+             "retries when #{moves(tick.base, head.loop.commit)} or when mix lagrange.loop resume --change #{head.change} hands it back"}
 
         head.class == "transient" and head[:host] != nil and tick[:passes] not in [nil, []] ->
           case HostCheck.green(tick.passes, head.at, tick[:limit], tick.now) do
@@ -302,7 +304,8 @@ defmodule Lagrange.Loop.Failures do
       key: "failed:#{change}:#{head.loop.id}",
       reason:
         "its loops failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
-          "the watch no longer starts it: run it by hand with mix lagrange.loop run #{change} --from #{run}",
+          "the watch starts it again once its base moves past its commit; " <>
+          "run it by hand now with mix lagrange.loop run #{change} --from #{run}",
       evidence: "mix lagrange.loop log #{run}"
     }
   end
@@ -392,8 +395,8 @@ defmodule Lagrange.Loop.Failures do
 
   @doc """
   The changes of `changes` at the daily ceiling of `coding-loop/FR-570` at
-  `tick.now`: the newest code loop ended `failed`, and `failed_retries:`
-  plus one loops of it that each followed a failed loop of it started in
+  `tick.now`: the newest code loop ended `failed` or `stalled`, and
+  `failed_retries:` plus one loops of it that each followed such a loop started in
   the 24 hours before. `change => %{count, of, loop, until, line,
   blocker}`, where `until` is when the oldest of those starts leaves the
   window.
@@ -408,9 +411,9 @@ defmodule Lagrange.Loop.Failures do
 
     for change <- changes,
         [newest | _] = ls <- [Enum.filter(loops, &(change in &1.changes))],
-        newest.outcome == :failed,
+        newest.outcome in @ended,
         starts =
-          for([l, prev] <- Enum.chunk_every(ls, 2, 1, :discard), prev.outcome == :failed, do: l),
+          for([l, prev] <- Enum.chunk_every(ls, 2, 1, :discard), prev.outcome in @ended, do: l),
         starts = Enum.filter(starts, &(DateTime.compare(&1.inserted_at, since) == :gt)),
         length(starts) >= of,
         into: %{} do
@@ -418,7 +421,7 @@ defmodule Lagrange.Loop.Failures do
       run = String.slice(newest.id, 0, 8)
 
       text =
-        "loop #{run} ended failed; it started #{length(starts)} times in 24 hours after a failure, " <>
+        "loop #{run} ended #{newest.outcome}; it started #{length(starts)} times in 24 hours after a failure, " <>
           "at the ceiling of #{of}; starts again at #{iso(until)}"
 
       {change,

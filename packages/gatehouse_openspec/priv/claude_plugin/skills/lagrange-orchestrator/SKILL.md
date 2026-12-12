@@ -126,7 +126,10 @@ At `due: window`, run `window close --note "<what held the window back>"`, write
 
 A loop that stands still raises no item, so look for silence yourself.
 Hold with `pause --change NAME --lifts COND` and claim with `claim`; the
-loop store keeps both and the watch lifts a met condition. Each cycle
+loop store keeps both and the watch lifts a met condition. A change a
+lane runs takes `claim --branch lane/X CHANGE`, not a free-text hold: the
+claim lapses once the lane stops and lands, a hold "lane X runs it" waits
+for its branch on the base. Each cycle
 read `status`, the held reasons and the host load; lift what is due. A landing
 includes its archive; a park counts as a failure only when the change
 itself caused it. Rules and why: `references/holds.md`.

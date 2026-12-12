@@ -71,7 +71,8 @@ change, refused and orphaned ones aside, that ended `stalled` on the same
 task with the same finding, ids and numbers aside as asks fold under
 `coding-loop/FR-313`; a stall on another task or with another finding
 SHALL start a new count. When that count exceeds `stall_retries`, the
-watch SHALL NOT start the change again and SHALL keep one inbox item
+watch SHALL NOT start the change again until the base moves past the newest
+stall's base (`coding-loop/FR-570`) and SHALL keep one inbox item
 addressed to the person, opened through the alert path that runs
 `on_wait` once, naming the change, the task, the count, the first line of
 the finding and the command `mix lagrange.loop run CHANGE --from RUN`.
@@ -80,7 +81,7 @@ a new loop of it starts. See design.md D6 and D7.
 
 #### Scenario: the same stall after two retries {#coding-loop/FR-478/S1}
 - **GIVEN** change C whose three newest code loops stalled on task 2.1 with findings that differ only in a sha, and `stall_retries: 2`
-- **WHEN** the watch ticks twice with main moved past every stall
+- **WHEN** the watch ticks twice with main moved past every stall but the newest
 - **THEN** no loop of C starts, one open item for the person names C, 2.1, the count 3 and the run command, and `on_wait` ran once
 
 #### Scenario: a stall on another task is a new count {#coding-loop/FR-478/S2}
