@@ -154,7 +154,7 @@ defmodule Lagrange.Loop.WatchOrphanTest do
     tail = "lagrange-lane-gate: 0 idle cores of 64, below the floor of 16 (load 64.02)\n"
 
     # As many host orphans as the orphan limit, under the daily ceiling of `coding-loop/FR-570`.
-    for _ <- 1..3 do
+    for _ <- 1..Lagrange.Loop.Reap.limit() do
       loop = loop!(root, ["c"], "lagrange-loop-00000000")
 
       Ash.create!(

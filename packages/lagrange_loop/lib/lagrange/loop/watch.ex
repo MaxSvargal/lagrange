@@ -1723,7 +1723,6 @@ defmodule Lagrange.Loop.Watch do
     |> Map.new(fn {change, l} -> {change, String.slice(l.id, 0, 8)} end)
   end
 
-  @orphan_limit 3
   @oom "Failed with result 'oom-kill'"
   @unit "lagrange-loop-"
   @restart ["RestartForceExitStatus=75", "StartLimitBurst=4", "StartLimitIntervalSec=infinity"]
@@ -1732,7 +1731,7 @@ defmodule Lagrange.Loop.Watch do
 
   # `{ran, resume, exhausted}`: the changes a code loop ran, refused loops aside
   # (`Lagrange.Loop.Refusals` holds those), less those whose every loop was orphaned fewer than
-  # `@orphan_limit` times; `resume`, the branch of the newest such loop by change;
+  # `Reap.limit/0` times; `resume`, the branch of the newest such loop by change;
   # `exhausted`, the changes orphaned that often, with the newest loop; `ended`, the
   # changes in `ran` whose newest loop ended failed or stalled, as `{run, outcome, at}`.
   # `coding-loop/FR-015`, `coding-loop/FR-325`: a change is finished for the tick
@@ -1743,7 +1742,7 @@ defmodule Lagrange.Loop.Watch do
   # stopped); `crash` holds the tick's time
   # and a reader of the code identity. A loop stopped by `stop` (`coding-loop/FR-397`)
   # counts as orphaned for the start again, from its branch, and not towards
-  # `@orphan_limit`; so does one that waited out its slot wait (`coding-loop/FR-586`).
+  # `Reap.limit/0`; so does one that waited out its slot wait (`coding-loop/FR-586`).
   defp ran(root, unit_retries, crash) do
     loops =
       Loop
@@ -1814,7 +1813,8 @@ defmodule Lagrange.Loop.Watch do
                waits,
                change,
                {:wait,
-                "its run #{run} was orphaned and waits on its ask; the watch answers it once, then a person",
+                "its run #{run} was orphaned and waits on its ask; the watch resumes its kept tree, " <>
+                  "up to #{Reap.limit()} times, before a person decides",
                 "whose run #{run} waits on its orphan ask"}
              )}
 
@@ -2136,7 +2136,7 @@ defmodule Lagrange.Loop.Watch do
   end
 
   defp orphan_limit(%{owner: @unit <> _}, unit_retries), do: unit_retries + 1
-  defp orphan_limit(_loop, _unit_retries), do: @orphan_limit
+  defp orphan_limit(_loop, _unit_retries), do: Reap.limit()
 
   defp exhausted(root, exhausted, rows, config) do
     approved = for r <- rows, r.status == "approved", into: MapSet.new(), do: r.id
@@ -3422,14 +3422,25 @@ defmodule Lagrange.Loop.Watch do
     System.cmd(find("systemd-run", path), args, stderr_to_stdout: true)
   end
 
-  # `coding-loop/FR-381`: the one answer `resume` to a run's orphan ask, by
-  # `rule:orphaned`, recorded for the tick's delivery pass.
-  defp answer_orphan(root, run) do
+  # `coding-loop/FR-381`: the answer `resume` to a run's orphan ask, by
+  # `rule:orphaned`, recorded for the tick's delivery pass; past the limit the
+  # ask goes to the person.
+  defp answer_orphan(root, {run, :resume}) do
     Lagrange.Loop.Decide.decide(root, {:run, run.id}, "resume",
       by: :orchestrator,
       person: Reap.rule(),
       surface: "watch"
     )
+  end
+
+  defp answer_orphan(root, {run, :person}) do
+    if Lagrange.Loop.Decide.addressee(root, run) != "person",
+      do:
+        Lagrange.Loop.Decide.escalate(root, {:run, run.id},
+          by: :orchestrator,
+          person: Reap.rule(),
+          surface: "watch"
+        )
   end
 
   # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest
