@@ -366,7 +366,7 @@ slow() {
   [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
 }
 
-export -f timers failed agents builds barecheckouts fallbacks lasterr slow
+export -f timers failed agents builds barecheckouts loopcheckouts fallbacks lasterr slow
 
 stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
 
