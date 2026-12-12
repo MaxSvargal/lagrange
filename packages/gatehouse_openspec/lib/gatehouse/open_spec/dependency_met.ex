@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.DependencyMet do
   @moduledoc """
   Whether a dependency between two open changes is met
   (`verification/FR-1293`): it has tasks and each is ticked or deferred
-  (`verification/FR-9162`), or the
+  (`verification/FR-9167`), or the
   dependent cites an anchor of it and every cited anchor has landed.
 
   An anchor is a requirement id the delta adds or modifies, or a contract

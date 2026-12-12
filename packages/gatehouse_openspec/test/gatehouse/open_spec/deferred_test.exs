@@ -1,5 +1,5 @@
 defmodule Gatehouse.OpenSpec.DeferredTest do
-  # protects: a {later:} task and a deferred change hold nothing and leave the totals (verification/FR-9162, verification/FR-9163)
+  # protects: a {later:} task and a deferred change hold nothing and leave the totals (verification/FR-9167, verification/FR-9168)
   use ExUnit.Case, async: true
 
   import Gatehouse.OpenSpec.TreeFixture, only: [put: 3, config: 2]
@@ -27,16 +27,16 @@ defmodule Gatehouse.OpenSpec.DeferredTest do
     open(root, "B", "status: approved\ndepends_on: [A]\n", %{"tasks.md" => "- [ ] 1.1 Use it\n"})
   end
 
-  @tag scenario: "verification/FR-9162/S1"
-  test "verification/FR-9162/S1 a later task does not hold a dependent", %{tmp_dir: root} do
+  @tag scenario: "verification/FR-9167/S1"
+  test "verification/FR-9167/S1 a later task does not hold a dependent", %{tmp_dir: root} do
     later_task(root)
 
     assert %{wave: 0, state: :startable, unmet_dependencies: []} = row(Roadmap.build(root), "B")
     assert for(%{kind: :depends} = f <- Ready.change(root, "B"), do: f) == []
   end
 
-  @tag scenario: "verification/FR-9162/S1"
-  test "verification/FR-9162/S1 a cited id whose only open task is deferred has landed",
+  @tag scenario: "verification/FR-9167/S1"
+  test "verification/FR-9167/S1 a cited id whose only open task is deferred has landed",
        %{tmp_dir: root} do
     config(root, [])
 
@@ -54,8 +54,8 @@ defmodule Gatehouse.OpenSpec.DeferredTest do
     assert %{state: :startable} = row(Roadmap.build(root), "B")
   end
 
-  @tag scenario: "verification/FR-9162/S2"
-  test "verification/FR-9162/S2 totals leave a later task out", %{tmp_dir: root} do
+  @tag scenario: "verification/FR-9167/S2"
+  test "verification/FR-9167/S2 totals leave a later task out", %{tmp_dir: root} do
     later_task(root)
     roadmap = Roadmap.build(root)
 
@@ -66,16 +66,16 @@ defmodule Gatehouse.OpenSpec.DeferredTest do
     assert %{open: 0, deferred: 1} = Enum.find(Status.waiting(tree), &(&1.id == "A"))
   end
 
-  @tag scenario: "verification/FR-9162/S3"
-  test "verification/FR-9162/S3 a change with a later task can be archived", %{tmp_dir: root} do
+  @tag scenario: "verification/FR-9167/S3"
+  test "verification/FR-9167/S3 a change with a later task can be archived", %{tmp_dir: root} do
     later_task(root)
 
     refute Enum.any?(ArchiveReady.reasons(root, "A"), &(&1 =~ "not ticked"))
     assert ArchiveReady.reasons(root, "B") |> Enum.any?(&(&1 =~ "1 of 1 tasks"))
   end
 
-  @tag scenario: "verification/FR-9162/S4"
-  test "verification/FR-9162/S4 a later marker states its reason", %{tmp_dir: root} do
+  @tag scenario: "verification/FR-9167/S4"
+  test "verification/FR-9167/S4 a later marker states its reason", %{tmp_dir: root} do
     config(root, [])
     open(root, "A", "status: approved\n", %{"tasks.md" => "- [ ] 1.1 Probe {later: }\n"})
 
@@ -93,8 +93,8 @@ defmodule Gatehouse.OpenSpec.DeferredTest do
     open(root, "B", "status: approved\ndepends_on: [A]\n", %{"tasks.md" => "- [ ] 1.1 Use it\n"})
   end
 
-  @tag scenario: "verification/FR-9163/S1"
-  test "verification/FR-9163/S1 a deferred change is not startable and its dependent is reported",
+  @tag scenario: "verification/FR-9168/S1"
+  test "verification/FR-9168/S1 a deferred change is not startable and its dependent is reported",
        %{tmp_dir: root} do
     deferred_change(root)
     roadmap = Roadmap.build(root)
@@ -108,8 +108,8 @@ defmodule Gatehouse.OpenSpec.DeferredTest do
     assert Roadmap.render(roadmap, :text) =~ "deferred until v3: A, waited on by B"
   end
 
-  @tag scenario: "verification/FR-9163/S2"
-  test "verification/FR-9163/S2 a deferred change leaves the open count", %{tmp_dir: root} do
+  @tag scenario: "verification/FR-9168/S2"
+  test "verification/FR-9168/S2 a deferred change leaves the open count", %{tmp_dir: root} do
     deferred_change(root)
     figures = Chains.figures(Roadmap.build(root), :met)
 

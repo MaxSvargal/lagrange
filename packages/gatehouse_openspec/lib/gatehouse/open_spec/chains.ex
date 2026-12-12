@@ -8,8 +8,8 @@ defmodule Gatehouse.OpenSpec.Chains do
   unmet dependencies, the changes with every task ticked that are not
   archived, and the five changes the most changes wait on transitively.
   A deferred change is left out of every figure and listed apart, with the
-  deferred tasks of the open changes (`verification/FR-9162`,
-  `verification/FR-9163`).
+  deferred tasks of the open changes (`verification/FR-9167`,
+  `verification/FR-9168`).
   The roadmap's rule decides what is met; nothing is written but by
   `write/2`, which only lowers the two scalar ceilings of `ceilings/1`.
   """

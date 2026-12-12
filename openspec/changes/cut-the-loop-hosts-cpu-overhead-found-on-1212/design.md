@@ -1,14 +1,14 @@
 ## Context
 
-The measurements and the ranking are in `proposal.md`, `## Evidence`, and in `docs/measurements/2026.md`, "Where the CPU of loop host 178 goes". This change specifies the two fixes no open change holds: guards that compile (`testing/FR-9162`) and the shim's run here that escapes its caller (`deployment/FR-2638`). The other three proposals point at open changes or at the measurements of task 3.
+The measurements and the ranking are in `proposal.md`, `## Evidence`, and in `docs/measurements/2026.md`, "Where the CPU of loop host 178 goes". This change specifies the two fixes no open change holds: guards that compile (`testing/FR-9166`) and the shim's run here that escapes its caller (`deployment/FR-2640`). The other three proposals point at open changes or at the measurements of task 3.
 
 ## Decisions
 
-### D1. A guard runs on the build in place (`testing/FR-9162`)
+### D1. A guard runs on the build in place (`testing/FR-9166`)
 
 A guard is a read step over the tree's files. The code that judges is Gatehouse, and any build of the checkout already holds it. Loading those paths without a compile judges a commit with the build's Gatehouse, which is the base's. That is the right judge for a commit hook, and the precommit on the head still runs the tree's own code. With no Gatehouse beam on the path, the guard compiles as today and says so: it never passes without running.
 
-### D2. The run here stays in its caller's cgroup (`deployment/FR-2638`)
+### D2. The run here stays in its caller's cgroup (`deployment/FR-2640`)
 
 The idle `systemd-run --scope` was added to lower the run's priority, but it moves the run out of its caller's unit, so the unit's stop does not reach it. The orphans on 178 are the result. `nice -n 19` keeps a low priority without the escape. This removes the wrong mechanism, where a reaper would be a second one.
 

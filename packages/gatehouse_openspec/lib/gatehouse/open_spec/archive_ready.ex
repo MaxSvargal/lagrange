@@ -2,7 +2,7 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   @moduledoc """
   Whether one change can be archived, as the reasons it cannot
   (`verification/FR-1073`): an unticked task that is not deferred
-  (`verification/FR-9162`) in the file its schema's
+  (`verification/FR-9167`) in the file its schema's
   `apply: tracks:` names, a strict validation failure, a MODIFIED, REMOVED
   or RENAMED title the living spec lacks (naming the unarchived change
   that ADDs it, when one does), an ADDED title the living spec already

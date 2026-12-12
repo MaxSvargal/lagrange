@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
   text with the indented lines under it, and its `{key: value}` markers
   (`{operator: ...}`, `{tokens: N}`); a marker inside backticks is text
   (`verification/FR-9144`). A task marked `{later: REASON}` is deferred
-  (`verification/FR-9162`).
+  (`verification/FR-9167`).
   """
   @moduledoc tier: :public
 
@@ -108,7 +108,7 @@ defmodule Gatehouse.OpenSpec.Tasks do
         do: %{kind: key, reason: String.trim(value)}
   end
 
-  @doc "Whether `task` is deferred by a `{later: REASON}` marker (`verification/FR-9162`)."
+  @doc "Whether `task` is deferred by a `{later: REASON}` marker (`verification/FR-9167`)."
   @spec deferred?(task()) :: boolean()
   def deferred?(task), do: Map.has_key?(task.markers, "later")
 

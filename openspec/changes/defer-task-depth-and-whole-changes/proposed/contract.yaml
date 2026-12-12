@@ -4,22 +4,22 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: verification/FR-9162/S1
+  - id: verification/FR-9167/S1
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9162/S2
+  - id: verification/FR-9167/S2
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9162/S3
+  - id: verification/FR-9167/S3
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9162/S4
+  - id: verification/FR-9167/S4
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9163/S1
+  - id: verification/FR-9168/S1
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
-  - id: verification/FR-9163/S2
+  - id: verification/FR-9168/S2
     test: test/gatehouse/open_spec/deferred_test.exs
     app: gatehouse_openspec
   - id: coding-loop/FR-2635/S1

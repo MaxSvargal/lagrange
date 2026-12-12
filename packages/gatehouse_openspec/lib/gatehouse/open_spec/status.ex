@@ -18,13 +18,13 @@ defmodule Gatehouse.OpenSpec.Status do
   A top-level `.openspec.yaml` key outside `metadata_keys/1`, a bad `hold:` or
   `hold_by:`, and a `{hold:}` or `{skip:}` marker with no reason are findings
   (`verification/FR-1271`), as is a `{later:}` marker with no reason
-  (`verification/FR-9162`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
+  (`verification/FR-9167`). Under `GATEHOUSE_ACTOR` `agent` or `runner`, a diff
   that places or lifts a hold is a finding (`hold_findings/3`, `verification/FR-1272`).
 
   A task carrying `{operator: <what>}` waits on the operator: `waiting/1` lists
   it apart from open work, and a marker with no text is a finding. Its open
   count leaves out the tasks deferred by `{later:}` and gives them apart
-  (`verification/FR-9162`).
+  (`verification/FR-9167`).
   """
   @moduledoc tier: :public
 

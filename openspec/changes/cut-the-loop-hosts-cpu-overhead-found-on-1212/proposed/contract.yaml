@@ -4,15 +4,15 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: testing/FR-9162/S1
+  - id: testing/FR-9166/S1
     test: test/gatehouse/step_run_guard_build_test.exs
     app: gatehouse
-  - id: testing/FR-9162/S2
+  - id: testing/FR-9166/S2
     test: test/gatehouse/step_run_guard_build_test.exs
     app: gatehouse
-  - id: deployment/FR-2638/S1
+  - id: deployment/FR-2640/S1
     test: test/loop_host_mix_test.exs
     app: lagrange_host
-  - id: deployment/FR-2638/S2
+  - id: deployment/FR-2640/S2
     test: test/loop_host_mix_test.exs
     app: lagrange_host

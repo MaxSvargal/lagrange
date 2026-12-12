@@ -14,9 +14,9 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
   A change whose metadata sets `deferred: WHEN` is in state `:deferred`,
   listed under `deferred:` with its dependents, and a dependency on it that
-  is not met waits "is deferred until WHEN" (`verification/FR-9163`). A
+  is not met waits "is deferred until WHEN" (`verification/FR-9168`). A
   row counts its tasks without those deferred by `{later:}`, and gives
-  their count apart (`verification/FR-9162`).
+  their count apart (`verification/FR-9167`).
 
   `planned?/3` and `maintenance?/3` say once, for every command that
   asks, whether a draft is planned and whether it is maintenance.

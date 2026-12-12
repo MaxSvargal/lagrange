@@ -1,11 +1,11 @@
-## 1. Commit guards without a compile (`testing/FR-9162`)
+## 1. Commit guards without a compile (`testing/FR-9166`)
 
-- [ ] 1.1 Write `testing/FR-9162/S1` and `S2` in `packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs` on a copied fixture checkout. Then make `Mix.Tasks.Gatehouse.Step` run the guards of `Gatehouse.StepRun` (`readonly`, `test_integrity`, `task_ledger`) after `deps.loadpaths --no-deps-check --no-compile` on the build in place, with `Gatehouse.Budget` child flags. Fall back to the compile with its count line when no Gatehouse beam is on the path. {tokens: 30000}
+- [ ] 1.1 Write `testing/FR-9166/S1` and `S2` in `packages/gatehouse/test/gatehouse/step_run_guard_build_test.exs` on a copied fixture checkout. Then make `Mix.Tasks.Gatehouse.Step` run the guards of `Gatehouse.StepRun` (`readonly`, `test_integrity`, `task_ledger`) after `deps.loadpaths --no-deps-check --no-compile` on the build in place, with `Gatehouse.Budget` child flags. Fall back to the compile with its count line when no Gatehouse beam is on the path. {tokens: 30000}
   Verify: `cd packages/gatehouse && MIX_DEPS_PATH="$PWD/../../deps" mix test test/gatehouse/step_run_guard_build_test.exs test/gatehouse/step_run_test.exs` green.
 
-## 2. The shim's run here (`deployment/FR-2638`)
+## 2. The shim's run here (`deployment/FR-2640`)
 
-- [ ] 2.1 Write `deployment/FR-2638/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a recording `systemd-run` stand-in. Then make `idle_run` in `lagrange-mix` plain `nice -n 19`, and drop `idle()`. No living requirement names the idle scope. The draft `admit-a-fallback-run-under-a-cpu-ceiling` does (its FR-1919 text), so drop the scope from that draft's text as well. {tokens: 20000}
+- [ ] 2.1 Write `deployment/FR-2640/S1` and `S2` in `packages/lagrange_host/test/loop_host_mix_test.exs` with a recording `systemd-run` stand-in. Then make `idle_run` in `lagrange-mix` plain `nice -n 19`, and drop `idle()`. No living requirement names the idle scope. The draft `admit-a-fallback-run-under-a-cpu-ceiling` does (its FR-1919 text), so drop the scope from that draft's text as well. {tokens: 20000}
   Verify: `cd packages/lagrange_host && MIX_DEPS_PATH="$PWD/../../deps" mix test test/loop_host_mix_test.exs test/loop_host_mix_local_test.exs` green.
 
 ## 3. Measurements for the follow-ups
