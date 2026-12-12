@@ -717,6 +717,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       true -> nil
     end
   end
+
   defp intervention(["pause"], _opts), do: "pause"
   defp intervention(["resume"], _opts), do: "resume"
 

@@ -85,9 +85,12 @@ defmodule Gatehouse.OpenSpec.Carried do
          {:ok, cherry} <- git(root, ["cherry", main, head]) do
       progress = Enum.flat_map(changes, &progress_on(root, main, &1))
 
-      for(["+", sha] <- Enum.map(String.split(cherry, "\n", trim: true), &String.split/1),
-          do: sha)
-      |> Enum.all?(&progress?(progress, &1))
+      unlanded =
+        for line <- String.split(cherry, "\n", trim: true),
+            ["+", sha] <- [String.split(line)],
+            do: sha
+
+      Enum.all?(unlanded, &progress?(progress, &1))
     else
       _ -> false
     end

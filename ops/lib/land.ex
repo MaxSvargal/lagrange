@@ -295,9 +295,14 @@ defmodule Ops.Land do
         {out, _} -> report.("#{branch} not archived: " <> String.trim(out))
       end
     else
-      {:landed, _} -> report.("#{branch} not archived: origin's #{branch} is not on main")
-      {out, status} when is_integer(status) -> report.("#{branch} not archived: " <> String.trim(out))
-      _ -> :ok
+      {:landed, _} ->
+        report.("#{branch} not archived: origin's #{branch} is not on main")
+
+      {out, status} when is_integer(status) ->
+        report.("#{branch} not archived: " <> String.trim(out))
+
+      _ ->
+        :ok
     end
   end
 

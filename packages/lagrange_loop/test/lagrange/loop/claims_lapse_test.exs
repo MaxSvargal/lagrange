@@ -158,13 +158,17 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
     {remote, lane} = shared!(dir, root)
     old = for n <- 1..40, do: "old#{n}"
     for change <- old, do: plant!(dir, remote, change, "lane/old", "laptop", "/x", 10)
-    for change <- ["live1", "live2"], do: plant!(dir, remote, change, "lane/live", host(), "/y", 10)
+
+    for change <- ["live1", "live2"],
+        do: plant!(dir, remote, change, "lane/live", host(), "/y", 10)
 
     mix_loop(lane, ["release", "--holder", "lane/old"])
 
     assert Enum.sort(claimed(remote)) == ["live1", "live2"]
     lines = shell_lines()
-    for change <- old, do: assert("dropped the claim on #{change} held by lane/old on laptop" in lines)
+
+    for change <- old,
+        do: assert("dropped the claim on #{change} held by lane/old on laptop" in lines)
 
     error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--holder", "lane/none"]) end
     assert error.message =~ "no claim names lane/none"
