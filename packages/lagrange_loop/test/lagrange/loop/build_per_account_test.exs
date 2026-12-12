@@ -1,4 +1,4 @@
-# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; coding-loop/FR-1979 a turn owns the deps files another account left in the slot and never takes a build file
+# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; coding-loop/FR-1979 a turn copies none of the slot's deps tree nor a build file
 defmodule Lagrange.Loop.BuildPerAccountTest do
   @moduledoc """
   On dev1 on 2026-11-21 RESHER run 91 failed to prepare its slot: "could not
@@ -118,40 +118,23 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
   describe "coding-loop/FR-1979/S1" do
     @describetag scenario: "coding-loop/FR-1979/S1"
 
-    # RESHER slots on host 130 on 2026-12-02 held deps and _build files of
-    # claude3, dev1 and dev2; a claude3 `mix format` failed with
-    # File.CopyError "not owner": copying over a file and setting its mode
-    # needs its ownership. The runner's `_build/test` stays the runner's: a
-    # tree the coder took would be removed at the next switch (FR-494/S2).
-    test "a turn makes its own copy of each deps file another account owns, never a _build file",
+    test "a turn copies no deps file another account owns, nor a _build file",
          %{tmp_dir: dir} do
       work = Path.join(dir, "work")
       fetch = Path.join(work, "deps/lagrange/.fetch")
       beam = Path.join(work, "_build/test/lib/app/ebin/a.beam")
       mine = Path.join(work, "_build/as-dev2/test/lib/app/ebin/a.beam")
-      locked = Path.join(work, "deps/locked/mix.exs")
 
-      for {file, text} <- [{fetch, "lock"}, {beam, "beam"}, {mine, "coder's"}, {locked, "x"}],
+      for {file, text} <- [{fetch, "lock"}, {beam, "beam"}, {mine, "coder's"}],
           do: put(file, text)
 
-      File.chmod!(fetch, 0o640)
-      old = {{2026, 11, 1}, {10, 0, 0}}
-      File.touch!(fetch, old)
-      File.chmod!(Path.dirname(locked), 0o555)
-      on_exit(fn -> File.chmod(Path.dirname(locked), 0o755) end)
-      before = for f <- [fetch, beam, mine, locked], into: %{}, do: {f, File.stat!(f).inode}
+      before = for f <- [fetch, beam, mine], into: %{}, do: {f, File.stat!(f).inode}
 
       turn(dir, work, foreign: true)
 
-      assert File.stat!(fetch).inode != before[fetch]
-      assert File.stat!(beam).inode == before[beam]
+      for f <- [fetch, beam, mine], do: assert(File.stat!(f).inode == before[f], f)
       assert File.read!(fetch) == "lock"
-      assert File.stat!(fetch).mtime == old
-      assert Bitwise.band(File.stat!(fetch).mode, 0o777) == 0o640
-      assert File.stat!(mine).inode == before[mine]
-      assert File.stat!(locked).inode == before[locked]
       assert File.ls!(Path.dirname(fetch)) == [".fetch"]
-      assert File.ls!(Path.dirname(locked)) == ["mix.exs"]
     end
 
     test "files the turn's account owns are left as they are", %{tmp_dir: dir} do

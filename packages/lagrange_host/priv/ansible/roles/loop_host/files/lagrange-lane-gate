@@ -2182,16 +2182,24 @@ elif [ -n "$why" ]; then
 fi
 # Free and dead holders' seats first, so a claim never waits on a stale seat while another is free. A free seat whose
 # clone sits on the bundle's base goes first: its _build holds a tree of that base, so the run compiles only the diff
-# (deployment/FR-1681).
-for n in $(seq 1 "$seats"); do
-  reclaim "$n"
-  [ "$(git -C "$(seat_clone "$n")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ] || continue
-  take_ready_seat "$n" && break
-done
-for n in $(seq 1 "$seats"); do
-  [ -z "$seat" ] || break
-  take_ready_seat "$n" && break
-done
+# (deployment/FR-1681). Ahead of it goes a free seat on the base whose deps were fetched for the bundle's mix.lock, and
+# after it a seat on that lock alone: its deps and their builds are warm, so the run compiles no dependency
+# (deployment/FR-9171).
+pin="$(git -C "$LANE_GATE_CLONE" rev-parse -q --verify "$commit:mix.lock" 2>/dev/null || true)"
+on_base() { [ "$(git -C "$(seat_clone "$1")" rev-parse -q --verify HEAD 2>/dev/null)" = "${bases%%[[:space:]]*}" ]; }
+on_pin() { [ -n "$pin" ] && [ "$(tr -d '[:space:]' 2>/dev/null < "$(seat_clone "$1")/deps/.lock-hash")" = "$pin" ]; }
+warm_seat() { on_base "$1" && { [ -z "$pin" ] || on_pin "$1"; }; }
+any_seat() { :; }
+claim_where() {
+  for n in $(seq 1 "$seats"); do
+    [ -z "$seat" ] || return 0
+    "$1" "$n" || continue
+    take_ready_seat "$n" && return 0
+  done
+  return 0
+}
+for n in $(seq 1 "$seats"); do reclaim "$n"; done
+for pass in warm_seat on_pin on_base any_seat; do claim_where "$pass"; done
 if [ -z "$seat" ]; then
   for n in $(seq 1 "$seats"); do
     stale "$n" || continue
@@ -2440,7 +2448,11 @@ if [ -n "$queue_wait" ] && [ "$wall" -gt 0 ]; then
 else
   printf '%s\n' "$wall" > "$lock/bound"
 fi
-row_env=()
+# A run's VMs share the host's cores by its weight, as a prepush's do (testing/FR-1478, deployment/FR-9173); a row's
+# own setting comes after and wins.
+weight="${LANE_GATE_HEAVY_WEIGHT:-13}"
+! light_gate "$gate" || weight="${LANE_GATE_LIGHT_WEIGHT:-4}"
+row_env=(--setenv=GATEHOUSE_BUDGET_CORES="$cores" --setenv=GATEHOUSE_RUN_WEIGHT="$weight")
 for name in ${LANE_GATE_ENV:-}; do row_env+=(--setenv="$name=${!name}"); done
 # No process of the run signals every process of the account (deployment/FR-1690).
 shield=()
