@@ -224,6 +224,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     check = opts[:check] == true
     stream = opts[:stream]
     stale = opts[:stale] == true
+    holder = opts[:holder]
     cause = opts[:cause]
     runs = opts[:runs]
     wait = opts[:wait]
@@ -433,7 +434,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       ["claim" | [_ | _] = changes] ->
         claim(changes, opts[:branch], opts[:auto] == true)
 
-      ["release" | [_ | _] = changes] ->
+      ["release"] when is_binary(holder) ->
+        release_holder(holder)
+
+      ["release" | [_ | _] = changes] when is_nil(holder) ->
         release(changes, opts[:force] == true, opts[:branch])
 
       ["record_turn", transcript, name] ->
@@ -706,7 +710,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp intervention(["answer", _, _], opts),
     do: if(!String.starts_with?(to_string(opts[:by]), "rule:"), do: "answer")
 
-  defp intervention(["release" | _], opts), do: if(opts[:force], do: "release --force")
+  defp intervention(["release" | _], opts) do
+    cond do
+      opts[:holder] -> "release --holder"
+      opts[:force] -> "release --force"
+      true -> nil
+    end
+  end
   defp intervention(["pause"], _opts), do: "pause"
   defp intervention(["resume"], _opts), do: "resume"
 
@@ -2202,17 +2212,36 @@ defmodule Mix.Tasks.Lagrange.Loop do
     {status, results} =
       Lagrange.Loop.Claims.release_all(root, changes, branch, force?, named: name != nil)
 
-    lines =
-      for {change, result} <- results do
-        case result do
-          :ok -> {:ok, "#{change} is not claimed"}
-          {:dropped, holder} -> {:ok, "dropped the claim on #{change} held by #{holder}"}
-          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}, not #{branch}"}
-          :error -> {:error, "no claim dropped: remote did not answer"}
-        end
-      end
+    settle!(status, changes, Enum.map(results, &release_line(&1, branch)), "nothing dropped")
+  end
 
-    settle!(status, changes, lines, "nothing dropped")
+  defp release_holder(name) do
+    case Lagrange.Loop.Claims.release_holder(cwd(), name) do
+      {:ok, []} -> Mix.raise("no claim names #{name}; nothing dropped")
+      {:ok, results} -> settle!(:ok, [], Enum.map(results, &release_line(&1, name)), "")
+      :error -> Mix.raise("no claim dropped: remote did not answer")
+    end
+  end
+
+  defp release_line({change, result}, branch) do
+    case result do
+      :ok ->
+        {:ok, "#{change} is not claimed"}
+
+      {:dropped, holder} ->
+        {:ok, "dropped the claim on #{change} held by #{holder}"}
+
+      {:taken, holder} ->
+        {:error, "#{change} is claimed by #{holder}, not #{branch}"}
+
+      {:frozen, holder} ->
+        {:error,
+         "#{change} is held by the freeze #{holder}; only `release --holder " <>
+           "#{hd(String.split(holder, " on "))}` drops it"}
+
+      :error ->
+        {:error, "#{change}: not dropped, no claim dropped: remote did not answer"}
+    end
   end
 
   defp distinct!(command, changes) do

@@ -6,9 +6,9 @@
 
 ## 2. Release in bulk
 
-- [ ] 2.1 Write `coding-loop/FR-345/S1` to `S4` first in the same file; red while `release` takes one change. Then take `CHANGE...` and `--holder NAME` in `Mix.Tasks.Lagrange.Loop` and a holder filter in `Claims`, continuing past a failure and refusing a `freeze/` claim without its exact holder. Verify the test file. {tokens: 40000}
-  Fault-injection: the loop stops at the first failure, and then `--force` drops a freeze claim.
-  Caught-by: `packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs`.
+- [x] 2.1 Write `coding-loop/FR-345/S1` to `S4` first in the same file; red while `release` takes one change. Then take `CHANGE...` and `--holder NAME` in `Mix.Tasks.Lagrange.Loop` and a holder filter in `Claims`, continuing past a failure and refusing a `freeze/` claim without its exact holder. Verify the test file. {tokens: 40000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/claims.ex -- `release_all/5` stopped at the first change the remote refused, and the `freeze/` refusal was removed so `--force` dropped a freeze claim
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs:207 -- a release the remote refuses for one change still drops the others (S4); packages/lagrange_loop/test/lagrange/loop/claims_lapse_test.exs:180 -- a freeze is dropped only by its exact holder name (S3)
 
 ## 3. Gates
 

@@ -124,4 +124,89 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
     assert holder == "lane/c"
     assert DateTime.diff(DateTime.utc_now(), at) < 60
   end
+
+  defp claimed(remote) do
+    Path.dirname(remote)
+    |> git!(["--git-dir", remote, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/claims/"])
+    |> String.split("\n", trim: true)
+  end
+
+  defp shell_lines do
+    for {:mix_shell, :info, [line]} <- Process.info(self(), :messages) |> elem(1), do: line
+  end
+
+  @tag scenario: "coding-loop/FR-345/S1"
+  test "a forced release drops several changes in one call", %{dir: dir} do
+    root = repo!(dir, %{"a" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "lane/old", "laptop", "/x", 10)
+    plant!(dir, remote, "b", "lane/old", "laptop", "/x", 10)
+    plant!(dir, remote, "c", "lane/live", "laptop", "/y", 10)
+
+    mix_loop(lane, ["release", "--force", "a", "b", "c", "d"])
+
+    assert claimed(remote) == []
+    lines = shell_lines()
+    assert "dropped the claim on a held by lane/old on laptop" in lines
+    assert "dropped the claim on c held by lane/live on laptop" in lines
+    assert "d is not claimed" in lines
+  end
+
+  @tag scenario: "coding-loop/FR-345/S2"
+  test "release --holder drops exactly one holder's claims", %{dir: dir} do
+    root = repo!(dir, %{"a" => planned()})
+    {remote, lane} = shared!(dir, root)
+    old = for n <- 1..40, do: "old#{n}"
+    for change <- old, do: plant!(dir, remote, change, "lane/old", "laptop", "/x", 10)
+    for change <- ["live1", "live2"], do: plant!(dir, remote, change, "lane/live", host(), "/y", 10)
+
+    mix_loop(lane, ["release", "--holder", "lane/old"])
+
+    assert Enum.sort(claimed(remote)) == ["live1", "live2"]
+    lines = shell_lines()
+    for change <- old, do: assert("dropped the claim on #{change} held by lane/old on laptop" in lines)
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--holder", "lane/none"]) end
+    assert error.message =~ "no claim names lane/none"
+    assert Enum.sort(claimed(remote)) == ["live1", "live2"]
+  end
+
+  @tag scenario: "coding-loop/FR-345/S3"
+  test "a freeze is dropped only by its exact holder name", %{dir: dir} do
+    root = repo!(dir, %{"a" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "freeze/foundations", "laptop", "/x", 10)
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--force", "a"]) end
+    assert error.message =~ "freeze/foundations"
+    assert claimed(remote) == ["a"]
+
+    mix_loop(lane, ["release", "--holder", "freeze/foundations"])
+    assert claimed(remote) == []
+  end
+
+  @tag scenario: "coding-loop/FR-345/S4"
+  test "a release the remote refuses for one change still drops the others", %{dir: dir} do
+    root = repo!(dir, %{"a" => planned()})
+    {remote, lane} = shared!(dir, root)
+    plant!(dir, remote, "a", "lane/old", "laptop", "/x", 10)
+    plant!(dir, remote, "b", "lane/old", "laptop", "/x", 10)
+
+    hook = Path.join([remote, "hooks", "pre-receive"])
+
+    File.write!(hook, """
+    #!/bin/sh
+    while read old new ref; do
+      [ "$ref" = refs/claims/a ] && { echo "refs/claims/a is kept" >&2; exit 1; }
+    done
+    exit 0
+    """)
+
+    File.chmod!(hook, 0o755)
+
+    error = assert_raise Mix.Error, fn -> mix_loop(lane, ["release", "--force", "a", "b"]) end
+    assert error.message =~ "a: not dropped"
+    assert claimed(remote) == ["a"]
+    assert "dropped the claim on b held by lane/old on laptop" in shell_lines()
+  end
 end

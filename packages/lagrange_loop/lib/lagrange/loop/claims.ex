@@ -311,11 +311,19 @@ defmodule Lagrange.Loop.Claims do
   (`coding-loop/FR-2255`): the claims are read first, and when another
   holds one and `force?` is not set, `{:refused, [{change, {:taken,
   holder}}]}` drops none; otherwise `{:ok, [{change, result}]}` in the
-  order given.
+  order given. A `freeze/` claim is refused as `{:frozen, holder}` to all
+  but its holder, `force?` or not (`coding-loop/FR-345`).
   """
   @spec release_all(Path.t(), [String.t()], String.t(), boolean(), keyword()) ::
           {:ok | :refused,
-           [{String.t(), :ok | {:dropped, String.t()} | {:taken, String.t()} | :error}]}
+           [
+             {String.t(),
+              :ok
+              | {:dropped, String.t()}
+              | {:taken, String.t()}
+              | {:frozen, String.t()}
+              | :error}
+           ]}
   def release_all(root, changes, claimant, force? \\ false, opts \\ []) do
     named? = opts[:named] == true
 
@@ -326,14 +334,48 @@ defmodule Lagrange.Loop.Claims do
             do: {change, if(change in listed, do: IdClaims.info(root, remote, change, @prefix))}
 
       case for {change, %{} = info} <- infos,
-               not (force? or owns?(holder(info), claimant, named?)),
-               do: {change, {:taken, holder(info)}} do
+               refusal = release_refusal(info, claimant, force?, named?),
+               do: {change, refusal} do
         [] -> {:ok, Enum.map(infos, &drop(root, remote, &1, listed))}
         refusals -> {:refused, refusals}
       end
     else
       nil -> {:ok, Enum.map(changes, &{&1, :ok})}
       _ -> {:ok, Enum.map(changes, &{&1, :error})}
+    end
+  end
+
+  defp release_refusal(info, claimant, force?, named?) do
+    cond do
+      owns?(holder(info), claimant, named?) -> nil
+      String.starts_with?(info.branch, "freeze/") -> {:frozen, holder(info)}
+      force? -> nil
+      true -> {:taken, holder(info)}
+    end
+  end
+
+  @doc """
+  Drops every claim whose holder branch is exactly `name`, on any host and
+  whoever asks (`coding-loop/FR-345`): `{:ok, [{change, result}]}` by
+  change, results as `release_all/5`'s, an empty list when no claim names
+  `name`, or `:error` when the remote does not answer.
+  """
+  @spec release_holder(Path.t(), String.t()) ::
+          {:ok, [{String.t(), {:dropped, String.t()} | :error}]} | :error
+  def release_holder(root, name) do
+    case infos(root) do
+      {:ok, remote, infos} ->
+        listed = Map.keys(infos)
+
+        dropped =
+          for {change, info} <- Enum.sort(infos),
+              info.branch == name,
+              do: drop(root, remote, {change, info}, listed)
+
+        {:ok, dropped}
+
+      :error ->
+        if IdClaims.remote(root), do: :error, else: {:ok, []}
     end
   end
 

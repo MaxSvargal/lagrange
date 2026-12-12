@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Commands do
   @types [
     auto: :boolean,
     force: :boolean,
+    holder: :string,
     started: :string,
     drafted: :string,
     base: :string,
@@ -499,13 +500,15 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "release",
-      takes: [:force, :branch],
+      takes: [:force, :branch, :holder],
       usage: [
         {"release CHANGE...",
          "drops this branch's claim on each CHANGE; one held by another drops none"},
         {"release --force CHANGE...", "drops the claim on CHANGE whoever holds it"},
         {"release --branch NAME CHANGE...",
-         "drops branch NAME's claim on CHANGE, made on any host"}
+         "drops branch NAME's claim on CHANGE, made on any host"},
+        {"release --holder NAME",
+         "drops every claim whose holder is exactly NAME, a freeze included"}
       ]
     },
     %{
