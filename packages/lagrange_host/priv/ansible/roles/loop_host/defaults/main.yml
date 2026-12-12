@@ -401,6 +401,16 @@ lagrange_health_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_health_every: 2min
 # Consecutive failed probes of a check host after which the health pass raises checkhost:refused:HOST (coding-loop/FR-2169).
 lagrange_health_checkhost_refusals: 3
+# The pass's wall, its collector's and each collector step's (deployment/FR-2637): what may walk a tree, cross the network or read the
+# journal runs in lagrange-health-probe (every lagrange_health_probe_every) and lagrange-health-disk (every
+# lagrange_health_disk_every), at idle priority; the pass raises health:slow:KIND for a stamp older than its bound.
+lagrange_health_wall: 5min
+lagrange_health_collector_wall_s: 20
+lagrange_health_step_seconds: 5
+lagrange_health_probe_every: 1min
+lagrange_health_probe_bound_s: 600
+lagrange_health_disk_every: 10min
+lagrange_health_disk_bound_s: 10800
 lagrange_health_units_script: /usr/local/bin/lagrange-health-units
 lagrange_health_units_dir: /run/lagrange-health
 lagrange_health_accounts: "{{ lagrange_loop_scratch_accounts }}"

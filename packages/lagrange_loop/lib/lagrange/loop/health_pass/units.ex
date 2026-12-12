@@ -12,7 +12,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   seats of the check host (`coding-loop/FR-1920`), `killed-host.txt` the
   seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`). `checkhost-HOST.txt` holds the last probe of a check
   host and its failure streak (`coding-loop/FR-2169`); a host with that file is
-  never reported as `unread-HOST`.
+  never reported as `unread-HOST`. `slow-host.txt` names a late probe service
+  or pass (`deployment/FR-2637`).
   """
   @moduledoc tier: :internal
 
@@ -28,6 +29,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
         checkhost(files, limits) ++
         refused(files, now) ++
         unread(files) ++
+        slow(files) ++
         failed(files) ++
         timers(files, now, limits) ++
         builds(files) ++
@@ -214,6 +216,19 @@ defmodule Lagrange.Loop.HealthPass.Units do
 
   defp checkhost_fix(_class, host),
     do: "run `ssh -o BatchMode=yes #{host} true` as the loop account and read its error"
+
+  # `slow-host.txt` (`deployment/FR-2637`): "KIND DETAIL", a probe service whose last run is past its bound, or
+  # `pass` for a pass that ended other than success.
+  defp slow(files) do
+    for {file, [kind | rest]} <- rows(files, "slow-") do
+      %{
+        key: "health:slow:" <> kind,
+        cause: "the health #{kind} is late: #{Enum.join(rest, " ")}",
+        evidence: file,
+        act: "read the journal of lagrange-health#{if kind != "pass", do: "-" <> kind}.service"
+      }
+    end
+  end
 
   defp unread(files) do
     hosts = for f <- files, "checkhost-" <> host <- [Path.basename(f, ".txt")], do: host

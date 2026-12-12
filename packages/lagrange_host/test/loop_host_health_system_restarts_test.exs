@@ -45,7 +45,7 @@ defmodule LagrangeHost.LoopHostHealthSystemRestartsTest do
     out = Path.join(dir, "units")
 
     {_, 0} =
-      System.cmd(@collector, [out],
+      System.cmd(@collector, ["--probe", out],
         env: [
           {"LAGRANGE_SYSTEMCTL", stub!(dir, "systemctl", @systemctl)},
           {"LAGRANGE_JOURNALCTL", stub!(dir, "journalctl", @journalctl)},

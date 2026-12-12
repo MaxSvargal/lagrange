@@ -74,10 +74,11 @@ defmodule LagrangeHost.LoopHostAgentShareTest do
   end
 
   @tag scenario: "coding-loop/FR-1955/S1"
-  test "the health service grants before the pass and runs it with the share check" do
+  test "the probe service grants beside the pass, and the pass runs the share check" do
     service = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
+    probe = File.read!(Path.join(@role, "templates/lagrange-health-probe.service.j2"))
 
-    assert service =~
+    assert probe =~
              "ExecStartPre=+{{ lagrange_agent_share_access_script }} {{ lagrange_steward_account }} " <>
                "{{ lagrange_agent_share_home_root }} {{ lagrange_agent_share_minutes }} " <>
                "{{ lagrange_agent_share_accounts | join(' ') }}\n"

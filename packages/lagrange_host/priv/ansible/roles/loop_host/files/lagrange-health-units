@@ -2,7 +2,16 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-1616).
 #
 # Write the failed units and the lagrange timers of the system and of each loop account for the health pass:
-#   lagrange-health-units DIR ACCOUNT...
+#   lagrange-health-units [--probe | --disk] DIR ACCOUNT...
+#
+#   Without a mode it is the pass's own step and only reads what answers at once (deployment/FR-2637): failed,
+#   timers, agents, bare, lasterr, builds and fallback, each step under LAGRANGE_HEALTH_STEP_SECONDS (5); a step past
+#   it is its scope's unread file. --probe (lagrange-health-probe.service) writes what crosses the network or reads
+#   the journal: restarts, units, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
+#   seatdisk. Each mode stamps DIR/.stamp-probe or DIR/.stamp-disk with the Unix time it finished; the pass writes
+#   DIR/slow-host.txt, one line "KIND DETAIL" for a stamp older than LAGRANGE_HEALTH_PROBE_BOUND (600) or
+#   LAGRANGE_HEALTH_DISK_BOUND (10800) s, and one "pass ended RESULT" when DIR/.pass-result, the last pass's
+#   SERVICE_RESULT, is not success. A missing stamp is written with the pass's time, so its bound counts from then.
 #
 #   DIR/failed-SCOPE.txt holds `systemctl list-units --failed --plain --no-legend`, DIR/timers-SCOPE.txt the
 #   `systemctl show` of the lagrange*.timer units with times in UTC; SCOPE is `system` or the account. Each file is
@@ -36,12 +45,15 @@
 #   person alert when it is older than 10 min.
 set -uo pipefail
 
-[ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
+mode=pass
+case "${1:-}" in --probe | --disk) mode="${1#--}" && shift ;; esac
+[ $# -ge 1 ] || { printf 'usage: lagrange-health-units [--probe | --disk] DIR ACCOUNT...\n' >&2; exit 2; }
 dir="$1"
 shift
 export TZ=UTC LC_ALL=C
 systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
 journalctl="${LAGRANGE_JOURNALCTL:-journalctl}"
+step="${LAGRANGE_HEALTH_STEP_SECONDS:-5}"
 mkdir -p "$dir" || exit 1
 
 timers() {
@@ -123,6 +135,7 @@ checkload() {
 }
 
 ps_cmd="${LAGRANGE_PS:-ps}" proc="${LAGRANGE_PROC:-/proc}"
+export dir systemctl journalctl ps_cmd proc
 builds() {
   local pid secs user comm cwd run kind
   "$ps_cmd" -e -o pid=,etimes=,user=,comm= | while read -r pid secs user comm; do
@@ -234,11 +247,19 @@ write() {
   local scope="$1" kind="$2" tmp
   shift 2
   tmp="$dir/.$kind-$scope.$$"
-  if "$@" >"$tmp" 2>"$tmp.err"; then
-    mv -f "$tmp" "$dir/$kind-$scope.txt"
-    rm -f "$tmp.err"
-    return 0
+  if [ "$mode" = pass ]; then
+    timeout "$step" bash -c '"$@"' _ "$@" >"$tmp" 2>"$tmp.err"
+  else
+    "$@" >"$tmp" 2>"$tmp.err"
   fi
+  case $? in
+    0)
+      mv -f "$tmp" "$dir/$kind-$scope.txt"
+      rm -f "$tmp.err"
+      return 0
+      ;;
+    124) printf 'timed out after %s s\n' "$step" >>"$tmp.err" ;;
+  esac
   { printf '%s %s: ' "$kind" "$scope"; head -c 300 "$tmp.err"; } >"$dir/unread-$scope.txt"
   rm -f "$tmp" "$tmp.err"
   return 1
@@ -304,14 +325,73 @@ lasterr() {
   return 0
 }
 
+# The slow probes' stamps and the last pass's result (deployment/FR-2637), as DIR/slow-host.txt.
+slow() {
+  local kind bound at now result
+  now="$(date +%s)"
+  for kind in probe disk; do
+    case "$kind" in
+      probe) bound="${LAGRANGE_HEALTH_PROBE_BOUND:-600}" ;;
+      disk) bound="${LAGRANGE_HEALTH_DISK_BOUND:-10800}" ;;
+    esac
+    if ! read -r at <"$dir/.stamp-$kind" 2>/dev/null || [ -z "${at##*[!0-9]*}" ]; then
+      printf '%s\n' "$now" >"$dir/.stamp-$kind"
+      continue
+    fi
+    [ $((now - at)) -le "$bound" ] ||
+      printf '%s last finished %s s ago, over its bound of %s s\n' "$kind" "$((now - at))" "$bound"
+  done
+  read -r result <"$dir/.pass-result" 2>/dev/null || return 0
+  [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
+}
+
+export -f timers failed agents builds barecheckouts fallbacks lasterr slow
+
+stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
+
+mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
+# shellcheck disable=SC1090
+[ ! -r "$mix_conf" ] || . "$mix_conf"
+# The primary check host, the first of the list (coding-loop/FR-1919); every host of the list is probed (coding-loop/FR-2169).
+check_hosts="${LAGRANGE_MIX_HOST:-}"
+read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
+
+case "$mode" in
+  disk)
+    for account in "$@"; do write "$account" seatdisk seatdisk "$account" || true; done
+    stamp disk
+    exit 0
+    ;;
+  probe)
+    write system restarts sysrestarts || true
+    for account in "$@"; do
+      write "$account" restarts restarts "$account" || true
+      write "$account" units progress "$account" || true
+    done
+    if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
+      write host seats seats || true
+      write host killed killed || rm -f "$dir/killed-host.txt"
+      # A check host that cannot be read is the probe's finding, never a units fault (coding-loop/FR-2169).
+      write "$LAGRANGE_MIX_HOST" checkload checkload
+      rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
+    else
+      rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
+    fi
+    for f in "$dir"/checkhost-*.txt; do
+      [ -e "$f" ] || continue
+      h="${f##*/checkhost-}"
+      case " $check_hosts " in *" ${h%.txt} "*) ;; *) rm -f "$f" ;; esac
+    done
+    for h in $check_hosts; do checkhost "$h"; done
+    stamp probe
+    exit 0
+    ;;
+esac
+
 scope system
-write system restarts sysrestarts || true
 write host agents agents && rm -f "$dir/unread-host.txt"
 for account in "$@"; do
   scope "$account" --user -M "$account@"
-  write "$account" restarts restarts "$account" || true
-  write "$account" units progress "$account" || true
-  write "$account" seatdisk seatdisk "$account" || true
   write "$account" bare barecheckouts "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
@@ -319,27 +399,7 @@ if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
 else
   rm -f "$dir/lasterr-system.txt"
 fi
-mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
-# shellcheck disable=SC1090
-[ ! -r "$mix_conf" ] || . "$mix_conf"
-# The primary check host, the first of the list (coding-loop/FR-1919); every host of the list is probed (coding-loop/FR-2169).
-check_hosts="${LAGRANGE_MIX_HOST:-}"
-read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
-if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
-  write host seats seats || true
-  write host killed killed || rm -f "$dir/killed-host.txt"
-  # A check host that cannot be read is the probe's finding, never a units fault (coding-loop/FR-2169).
-  write "$LAGRANGE_MIX_HOST" checkload checkload
-  rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
-else
-  rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
-fi
-for f in "$dir"/checkhost-*.txt; do
-  [ -e "$f" ] || continue
-  h="${f##*/checkhost-}"
-  case " $check_hosts " in *" ${h%.txt} "*) ;; *) rm -f "$f" ;; esac
-done
-for h in $check_hosts; do checkhost "$h"; done
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
+write host slow slow || true
 date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0

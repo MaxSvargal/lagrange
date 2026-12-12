@@ -1,0 +1,22 @@
+# Written by the loop_host role (deployment/FR-2637); a hand edit is restored.
+[Unit]
+Description=The health pass's network and journal probes, outside the pass
+
+[Service]
+Type=oneshot
+User={{ lagrange_steward_account }}
+Group={{ lagrange_loop_group }}
+EnvironmentFile={{ lagrange_steward_etc }}/steward.env
+WorkingDirectory={{ lagrange_steward_checkout }}
+RuntimeDirectory={{ lagrange_health_units_dir | basename }}
+RuntimeDirectoryPreserve=yes
+Environment="LAGRANGE_HEALTH_CHECKHOST_REFUSALS={{ lagrange_health_checkhost_refusals }}"
+{% if lagrange_agent_share_enabled | bool %}
+ExecStartPre=+{{ lagrange_agent_share_access_script }} {{ lagrange_steward_account }} {{ lagrange_agent_share_home_root }} {{ lagrange_agent_share_minutes }} {{ lagrange_agent_share_accounts | join(' ') }}
+{% endif %}
+ExecStartPre=-/usr/bin/timeout 120 /usr/bin/git fetch --quiet origin +refs/heads/green:refs/remotes/origin/green
+ExecStart=+{{ lagrange_health_units_script }} --probe {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
+TimeoutStartSec=15min
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch

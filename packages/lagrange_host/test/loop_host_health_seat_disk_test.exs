@@ -1,6 +1,7 @@
 # protects: coding-loop/FR-2242, the units collector writes one `seat BYTES GARBAGE_BYTES PATH` line per lane-gate seat
 # clone of each account, from du and git count-objects, for the health pass to hold to its bounds; coding-loop/FR-2633,
-# it measures a seat at most once per LAGRANGE_SEATDISK_SECONDS and reprints the kept line in between
+# it measures a seat at most once per LAGRANGE_SEATDISK_SECONDS and reprints the kept line in between;
+# deployment/FR-2637, only the --disk mode walks the seats, never the pass
 defmodule LagrangeHost.LoopHostHealthSeatDiskTest do
   use ExUnit.Case, async: true
 
@@ -41,25 +42,28 @@ exit 127
   defp collect(dir, bin, extra \\ []) do
     units = Path.join(dir, "units")
 
-    {out, 0} =
-      System.cmd(@script, [units, "gate"],
-        env:
-          @git_env ++
-            [
-              {"PATH", bin <> ":" <> System.get_env("PATH")},
-              {"STUB_HOMES", Path.join(dir, "homes")},
-              {"STUB_DU", Path.join(dir, "du.log")},
-              {"LAGRANGE_ID", Path.join(bin, "id")},
-              {"LAGRANGE_MIX_CONF", Path.join(dir, "no-mix.env")}
-            ] ++ extra,
-        stderr_to_stdout: true
-      )
+    {out, 0} = run(dir, bin, extra, ["--disk", units, "gate"])
 
     units
     |> Path.join("seatdisk-gate.txt")
     |> File.read!()
     |> String.split("\n", trim: true)
     |> then(&{&1, out})
+  end
+
+  defp run(dir, bin, extra, args) do
+    System.cmd(@script, args,
+      env:
+        @git_env ++
+          [
+            {"PATH", bin <> ":" <> System.get_env("PATH")},
+            {"STUB_HOMES", Path.join(dir, "homes")},
+            {"STUB_DU", Path.join(dir, "du.log")},
+            {"LAGRANGE_ID", Path.join(bin, "id")},
+            {"LAGRANGE_MIX_CONF", Path.join(dir, "no-mix.env")}
+          ] ++ extra,
+      stderr_to_stdout: true
+    )
   end
 
   defp du_calls(dir) do
@@ -113,5 +117,20 @@ exit 127
     bytes = fn line -> line |> String.split(" ") |> Enum.at(1) |> String.to_integer() end
     assert du_calls(dir) == 2, out
     assert bytes.(second) - bytes.(first) >= 50_000
+  end
+
+  @tag scenario: "deployment/FR-2637/S1"
+  test "the pass walks no seat and leaves the disk mode's lines standing", %{
+    tmp_dir: dir,
+    bin: bin
+  } do
+    {[line], _} = collect(dir, bin)
+    units = Path.join(dir, "units")
+
+    assert {out, 0} = run(dir, bin, [{"LAGRANGE_SEATDISK_SECONDS", "0"}], [units, "gate"])
+
+    assert du_calls(dir) == 1, out
+    assert File.read!(Path.join(units, "seatdisk-gate.txt")) == line <> "\n"
+    assert File.exists?(Path.join(units, "heartbeat.txt"))
   end
 end

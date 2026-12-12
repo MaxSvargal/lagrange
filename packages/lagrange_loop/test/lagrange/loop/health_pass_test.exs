@@ -455,6 +455,26 @@ defmodule Lagrange.Loop.HealthPassTest do
            )
   end
 
+  @tag scenario: "deployment/FR-2637/S5"
+  test "each line of the slow file is its own health:slow alert", ctx do
+    File.mkdir_p!(ctx.units)
+
+    File.write!(
+      Path.join(ctx.units, "slow-host.txt"),
+      "disk last finished 11000 s ago, over its bound of 10800 s\npass ended timeout\n"
+    )
+
+    findings = HealthPass.findings(log: ctx.log, units: ctx.units, now: at(1))
+
+    slow =
+      for f <- findings, String.starts_with?(f.key, "health:slow:"), into: %{}, do: {f.key, f}
+
+    assert Map.keys(slow) |> Enum.sort() == ["health:slow:disk", "health:slow:pass"]
+    assert slow["health:slow:disk"].cause =~ "11000 s ago, over its bound of 10800 s"
+    assert slow["health:slow:disk"].act =~ "lagrange-health-disk.service"
+    assert slow["health:slow:pass"].act =~ "lagrange-health.service"
+  end
+
   @tag scenario: "coding-loop/FR-2253/S4"
   test "the first refusal row raises the alert", ctx do
     File.mkdir_p!(ctx.units)

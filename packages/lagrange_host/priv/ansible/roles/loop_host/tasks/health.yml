@@ -25,7 +25,7 @@
     mode: "0755"
   when: lagrange_agent_share_enabled | bool
 
-- name: The health pass's service and timer
+- name: The health pass's service and timer, and its probe and disk services outside the pass (deployment/FR-2637)
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "{{ lagrange_steward_unit_dir }}/{{ item }}"
@@ -34,12 +34,20 @@
   loop:
     - lagrange-health.service
     - lagrange-health.timer
+    - lagrange-health-probe.service
+    - lagrange-health-probe.timer
+    - lagrange-health-disk.service
+    - lagrange-health-disk.timer
   register: lagrange_health_units
 
-- name: The health pass's timer runs, and a reboot brings it back
+- name: The health pass's timers run, and a reboot brings them back
   ansible.builtin.systemd:
-    name: lagrange-health.timer
+    name: "{{ item }}"
     enabled: true
     state: started
     daemon_reload: "{{ lagrange_health_units is changed }}"
+  loop:
+    - lagrange-health.timer
+    - lagrange-health-probe.timer
+    - lagrange-health-disk.timer
   when: lagrange_steward_create_account | bool
