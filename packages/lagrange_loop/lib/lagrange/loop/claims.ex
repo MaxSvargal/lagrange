@@ -210,7 +210,12 @@ defmodule Lagrange.Loop.Claims do
   # A refresh for another holder keeps its host and pid.
   defp refresh(root, remote, change, info, {:alive, head}) do
     fields =
-      [checkout: info.root || "", locks: info[:locks] || [], host: info.host, pid: info[:pid] || ""] ++
+      [
+        checkout: info.root || "",
+        locks: info[:locks] || [],
+        host: info.host,
+        pid: info[:pid] || ""
+      ] ++
         if(head, do: [head: head, base: info[:base]], else: [])
 
     IdClaims.replace(root, remote, change, info.branch, info.sha, @prefix, fields)
@@ -407,8 +412,7 @@ defmodule Lagrange.Loop.Claims do
   @spec release_all(Path.t(), [String.t()], String.t(), boolean(), keyword()) ::
           {:ok | :refused,
            [
-             {String.t(),
-              :ok | {:dropped | :taken | :frozen, String.t()} | :error}
+             {String.t(), :ok | {:dropped | :taken | :frozen, String.t()} | :error}
            ]}
   def release_all(root, changes, claimant, force? \\ false, opts \\ []) do
     named? = opts[:named] == true

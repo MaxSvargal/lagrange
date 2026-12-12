@@ -30,6 +30,7 @@ defmodule Lagrange.Loop.ClaimBranchTest do
       DateTime.utc_now()
       |> DateTime.add(-(hours_ago * 3600 + minutes_ago * 60), :second)
       |> DateTime.to_iso8601()
+
     file = Path.join(dir, "blob-#{change}")
     File.write!(file, Enum.join([branch, host, root, time, "n#{change}"], "\n") <> "\n")
     sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
@@ -198,7 +199,10 @@ defmodule Lagrange.Loop.ClaimBranchTest do
 
     plain = fn ->
       assert Lagrange.Loop.Status.report(root) =~ "Claims: none"
-      assert Lagrange.Loop.Status.json(root, Lagrange.Loop.HostProfile.load!(root))["claims"] == []
+
+      assert Lagrange.Loop.Status.json(root, Lagrange.Loop.HostProfile.load!(root))["claims"] ==
+               []
+
       mix_loop(root, ["inbox"])
       lines = said()
       assert "nothing waits on a decision" in lines

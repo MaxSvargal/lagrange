@@ -92,7 +92,9 @@ defmodule Lagrange.Loop.StewardHoldEventsTest do
     assert hold.target == "entry:lane/a"
     assert hold.event == "lane:kitclose:done"
     assert hold.act == "requeue lane/a"
-    assert Status.report(root) =~ "entry:lane/a: set by orchestrator: accept first; lifts on lane:kitclose:done (unmet), then requeue lane/a"
+
+    assert Status.report(root) =~
+             "entry:lane/a: set by orchestrator: accept first; lifts on lane:kitclose:done (unmet), then requeue lane/a"
   end
 
   @tag scenario: "coding-loop/FR-906/S2"
@@ -101,7 +103,15 @@ defmodule Lagrange.Loop.StewardHoldEventsTest do
 
     error =
       assert_raise Mix.Error, fn ->
-        loop!(root, ["pause", "--draft", "x", "--until-event", "landed-soon:x", "--by", "orchestrator"])
+        loop!(root, [
+          "pause",
+          "--draft",
+          "x",
+          "--until-event",
+          "landed-soon:x",
+          "--by",
+          "orchestrator"
+        ])
       end
 
     assert error.mix == 2
@@ -134,7 +144,16 @@ defmodule Lagrange.Loop.StewardHoldEventsTest do
   test "an on-base hold not yet met keeps the value it read", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
     branch!(root, "lane/q")
-    loop!(root, ["pause", "--change", "c", "--until-event", "on-base:lane/q", "--by", "orchestrator"])
+
+    loop!(root, [
+      "pause",
+      "--change",
+      "c",
+      "--until-event",
+      "on-base:lane/q",
+      "--by",
+      "orchestrator"
+    ])
 
     tick(root)
 

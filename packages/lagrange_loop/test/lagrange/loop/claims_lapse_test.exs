@@ -28,6 +28,7 @@ defmodule Lagrange.Loop.ClaimsLapseTest do
       file,
       Enum.join([branch, host, root, time, "n#{change}", pid] ++ commits, "\n") <> "\n"
     )
+
     sha = git!(dir, ["--git-dir", remote, "hash-object", "-w", file])
     git!(dir, ["--git-dir", remote, "update-ref", "refs/claims/#{change}", sha])
   end

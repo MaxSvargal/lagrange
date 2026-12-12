@@ -128,9 +128,12 @@ defmodule Lagrange.Loop.Steward.HoldEvents do
   defp archived(root, base, change) do
     case Git.run(root, ["ls-tree", "--name-only", "#{base}:openspec/changes/archive"]) do
       {:ok, out} ->
-        if Enum.any?(String.split(out, "\n"), &(&1 == change or String.ends_with?(&1, "-" <> change))),
-          do: {:met, "archived"},
-          else: {:unmet, "not archived"}
+        if Enum.any?(
+             String.split(out, "\n"),
+             &(&1 == change or String.ends_with?(&1, "-" <> change))
+           ),
+           do: {:met, "archived"},
+           else: {:unmet, "not archived"}
 
       _ ->
         {:unmet, "not archived"}

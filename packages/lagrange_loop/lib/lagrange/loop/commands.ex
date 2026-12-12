@@ -422,7 +422,18 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "resume",
-      takes: [:by, :change, :staging, :unprioritized, :stream, :steward, :repo, :lane, :entry, :draft],
+      takes: [
+        :by,
+        :change,
+        :staging,
+        :unprioritized,
+        :stream,
+        :steward,
+        :repo,
+        :lane,
+        :entry,
+        :draft
+      ],
       usage: [
         {"resume [--by orchestrator]", "lifts the hold"},
         {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",

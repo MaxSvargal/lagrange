@@ -72,7 +72,9 @@ defmodule Lagrange.Loop.HoldLift do
       Enum.flat_map(holds, fn hold ->
         cond do
           condition?(hold.lifts) ->
-            if met.(hold.lifts), do: [Ash.update!(hold, %{lifted_by: "watch"}, action: :lift)], else: []
+            if met.(hold.lifts),
+              do: [Ash.update!(hold, %{lifted_by: "watch"}, action: :lift)],
+              else: []
 
           (events = HoldEvents.of(hold)) != [] ->
             on_events(hold, events, read)

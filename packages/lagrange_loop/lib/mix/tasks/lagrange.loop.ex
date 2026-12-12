@@ -804,7 +804,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
     event = opts[:until_event]
     act = opts[:then]
 
-    if act && is_nil(event), do: Mix.raise("pause: --then ACT takes --until-event EVENT", exit_status: 2)
+    if act && is_nil(event),
+      do: Mix.raise("pause: --then ACT takes --until-event EVENT", exit_status: 2)
 
     for {value, parse} <- [{event, &HoldEvents.parse/1}, {act, &HoldEvents.parse_act/1}],
         value != nil,
@@ -1466,7 +1467,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     )
 
     [kind, name] = String.split(target, ":", parts: 2)
-    Mix.shell().info("#{target}: held until #{until(opts, "mix lagrange.loop resume --#{kind} #{name}")}")
+
+    Mix.shell().info(
+      "#{target}: held until #{until(opts, "mix lagrange.loop resume --#{kind} #{name}")}"
+    )
   end
 
   defp resume_target(target, opts) do
@@ -1708,6 +1712,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
           if l = opts[:lifts],
             do: l,
             else: until(opts, "mix lagrange.loop resume --change #{change}")
+
         Mix.shell().info("#{change}: held until #{until}; #{loops}")
 
       {:error, reason} ->
@@ -2303,11 +2308,20 @@ defmodule Mix.Tasks.Lagrange.Loop do
     lines =
       for {change, result} <- results do
         case result do
-          :ok -> {:ok, "#{change} is not claimed"}
-          {:dropped, holder} -> {:ok, "dropped the claim on #{change} held by #{holder}"}
-          {:taken, holder} -> {:error, "#{change} is claimed by #{holder}, not #{branch}"}
-          {:frozen, holder} -> {:error, "#{change} is held by the freeze #{holder}; #{frozen(holder)}"}
-          :error -> {:error, "#{change}: no claim dropped: remote did not answer"}
+          :ok ->
+            {:ok, "#{change} is not claimed"}
+
+          {:dropped, holder} ->
+            {:ok, "dropped the claim on #{change} held by #{holder}"}
+
+          {:taken, holder} ->
+            {:error, "#{change} is claimed by #{holder}, not #{branch}"}
+
+          {:frozen, holder} ->
+            {:error, "#{change} is held by the freeze #{holder}; #{frozen(holder)}"}
+
+          :error ->
+            {:error, "#{change}: no claim dropped: remote did not answer"}
         end
       end
 
@@ -2331,8 +2345,11 @@ defmodule Mix.Tasks.Lagrange.Loop do
     end
   end
 
-  defp held_line({change, :dropped}, name), do: {:ok, "dropped the claim on #{change} held by #{name}"}
-  defp held_line({change, :error}, _name), do: {:error, "#{change}: no claim dropped: the remote refused"}
+  defp held_line({change, :dropped}, name),
+    do: {:ok, "dropped the claim on #{change} held by #{name}"}
+
+  defp held_line({change, :error}, _name),
+    do: {:error, "#{change}: no claim dropped: the remote refused"}
 
   defp distinct!(command, changes) do
     case Enum.uniq(changes -- Enum.uniq(changes)) do
