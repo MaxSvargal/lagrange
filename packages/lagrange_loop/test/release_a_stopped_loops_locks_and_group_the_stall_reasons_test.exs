@@ -7,7 +7,7 @@ defmodule Lagrange.Loop.StoppedLocksTest do
   import ExUnit.CaptureIO
 
   alias Lagrange.Loop.{Claims, Health}
-  alias Lagrange.Loop.Store.{Event, Loop}
+  alias Lagrange.Loop.Store.{Event, Lease, Loop}
 
   defp remote!(dir, root) do
     remote = Path.join(dir, "shared.git")
@@ -43,6 +43,33 @@ defmodule Lagrange.Loop.StoppedLocksTest do
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
     assert reason =~ "release --force c"
     assert %{locks: []} = Enum.find(Claims.live(root), &(&1.change == "c"))
+  end
+
+  @tag scenario: "coding-loop/FR-10008/S2"
+  test "a key an ended loop kept is given back on the next tick", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/c.ex`"])})
+      })
+
+    ended =
+      Ash.create!(Loop, %{repo_root: root, changes: ["c"], base: "main"}, action: :refused)
+
+    Ash.create!(
+      Lease,
+      %{repo_root: root, change: "c", loop_id: ended.id, holder: "gone/boot/1"},
+      action: :take
+    )
+
+    tick(root)
+
+    assert_received {:started, "code", ["c"], _opts}
+    assert for(l <- Ash.read!(Lease), l.loop_id == ended.id, do: l) == []
+
+    assert [%{change: "c", data: %{"loop" => loop}}] =
+             for(e <- Ash.read!(Event), e.kind == "key_given_back", do: e)
+
+    assert loop == ended.id
   end
 
   @tag scenario: "coding-loop/FR-10009/S1"

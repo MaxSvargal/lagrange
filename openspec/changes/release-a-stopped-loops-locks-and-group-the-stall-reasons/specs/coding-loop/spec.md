@@ -9,12 +9,20 @@ that claim with no locks before it reads the live claims. The change
 itself SHALL still wait on the kept claim until it is released, and
 another change whose `path:`, `req:` or contract locks overlap the locks
 the claim held SHALL NOT wait on them (`coding-loop/FR-403`). A claim of
-a live loop SHALL keep its locks.
+a live loop SHALL keep its locks. Before it reads the keys of
+`coding-loop/FR-293`, each tick SHALL give back every key whose loop ended
+with an outcome other than `waiting`, and record one `key_given_back` event
+naming the change and the loop.
 
 #### Scenario: a kept claim does not block other changes {#coding-loop/FR-10008/S1}
 - **GIVEN** approved changes C, with a task naming `lib/c.ex`, and D, with a task naming `lib/d.ex`, C's newest code loop stopped and the watch's claim on C held with the lock `path:lib`
 - **WHEN** the watch ticks
 - **THEN** D starts, C waits on the kept claim naming `release --force C`, and C's claim holds no lock
+
+#### Scenario: an ended loop's key is given back {#coding-loop/FR-10008/S2}
+- **GIVEN** approved change C and a key on C whose loop ended `refused`
+- **WHEN** the watch ticks
+- **THEN** C starts, the key is gone and one `key_given_back` event names C and that loop
 
 ### Requirement: `coding-loop/FR-10009` - the stall warning names why the waiting changes wait
 

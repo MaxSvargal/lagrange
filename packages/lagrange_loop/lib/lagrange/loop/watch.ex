@@ -195,6 +195,7 @@ defmodule Lagrange.Loop.Watch do
     {rows, stacked} = stacked(root, read(view, settings, roadmap))
     :ok = Lagrange.Loop.FileHold.mirror(root, rows, commit, config)
     LoopMove.settle(root)
+    LoopMove.give_back_ended(root)
     Crashes.settle(root)
     LoopMove.adopt(root)
     duplicates(root, path(opts))
