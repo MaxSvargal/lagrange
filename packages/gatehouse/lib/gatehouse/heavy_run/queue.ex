@@ -51,6 +51,8 @@ defmodule Gatehouse.HeavyRun.Queue do
   @aged_refresh_ms 15_000
   @aged_fresh_s 60
   @abandon_after_s 300
+  # The heavy wall time of a lane-gate seat (deployment/FR-448), a run's bound when its enqueuer gives none.
+  @wall_s 14_400
   @reproof_streak 2
 
   @doc "This machine's queue directory, one per first seat port."
@@ -60,7 +62,9 @@ defmodule Gatehouse.HeavyRun.Queue do
   @doc """
   Records a run and starts its runner, returning its id at once. `after:` an
   id of a run that must end first; `timeout_ms:` the run's time from its
-  admission; `root:` the checkout its wait event and disk floor are read in;
+  admission, else `heavy: [wall_s:]` (14400, `nil` for none,
+  `testing/FR-9163`); `root:` the checkout its wait event and disk floor are
+  read in;
   `cwd:` the directory it runs in, the working directory by default; `pulled:`
   the seat it was pulled from, which keeps it here (`testing/FR-1350`);
   `branch:` and `sha:` the commit, superseding the queued runs of an ancestor
@@ -86,9 +90,12 @@ defmodule Gatehouse.HeavyRun.Queue do
          {:ok, hang_ms} <- hang_ms(opts[:root]),
          {:ok, starve} <- heavy_seconds(opts[:root], :starve_after_s, @starve_after_s),
          {:ok, abandon} <- heavy_seconds(opts[:root], :abandon_after_s, @abandon_after_s),
+         {:ok, wall} <- heavy_seconds(opts[:root], :wall_s, @wall_s),
          :ok <- toolchain(opts[:root] || opts[:cwd] || File.cwd!()) do
       opts =
-        Keyword.merge(opts, hang_ms: hang_ms, starve_after_s: starve, abandon_after_s: abandon)
+        opts
+        |> Keyword.merge(hang_ms: hang_ms, starve_after_s: starve, abandon_after_s: abandon)
+        |> Keyword.put(:timeout_ms, opts[:timeout_ms] || (wall && wall * 1000))
 
       {result, stops} =
         Tickets.locked(queue, fn ->
