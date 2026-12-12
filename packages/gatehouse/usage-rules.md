@@ -142,6 +142,14 @@
 - A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
   `Calendar.strftime(` out of its `*_web` apps' `lib/`
   (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- An Ash and Phoenix product lists `Gatehouse.SourceRules.UiReachability`
+  with `source_rules: [ui_reachability: [routers: [MyAppWeb.Router]]]`:
+  each action is called from a screen or listed, each LiveView route is
+  reachable, each task is listed. A screen derived from an `sdui` UI
+  declaration reaches its actions and route by construction; the rest goes
+  in rows `<target> | <kind> | <proof> | <reason>` under `exemptions:`
+  (`config/ui_reachability/*.txt`). `navigation:`, `release:`, `excluded:`
+  and `app:` set the rest (`verification/FR-9162`).
 - `kit: [paths:]` names the kit modules' globs: `mix gatehouse.kit` prints
   each module's components and purpose, and `{:kit, Gatehouse.Kit}` in
   `gates:` fails a kit module whose `@moduledoc` states none.

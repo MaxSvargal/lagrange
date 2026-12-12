@@ -89,8 +89,8 @@ defmodule LagrangeWeb.Auth.SignInClosureTest do
     assert Plug.Conn.get_session(conn, "tenant_id") == nil
 
     conn = next_request(ctx.member, ctx.tenant.id)
-    assert redirected_to(conn) == "/organizations"
-    assert Plug.Conn.get_session(conn, "tenant_id") == nil
+    assert conn.halted
+    assert redirected_to(conn) == "/account/password"
   end
 
   test "a person of another organization gets the platform's refusal, not the product's", ctx do

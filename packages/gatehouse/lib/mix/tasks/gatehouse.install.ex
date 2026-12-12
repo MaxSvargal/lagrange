@@ -7,7 +7,8 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     `lib/<app>`, whose `readonly:` holds itself (`verification/FR-1003`) and
     whose `precommit` runs the graph and read-only steps, the `precommit`,
     `prepush` and `fix` aliases in the `test` environment, a
-    `.gitattributes` line for each bookkeeping glob, and the merge driver and
+    `.gitattributes` line for each bookkeeping glob and for the gettext
+    catalogs (`coding-loop/FR-2690`), and the merge driver and
     git hooks (`testing/FR-1002`) set in this clone and by `mix setup`. Its
     `gatehouse.githooks` run, after the aliases are written, warns about a gate
     alias that still records no pass (`testing/FR-1228`). With
@@ -32,6 +33,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     @plugin "gatehouse-openspec@gatehouse"
     @marketplace %{"source" => %{"source" => "github", "repo" => "GravitinoUp/lagrange"}}
 
+    @po "priv/gettext/**/*.po merge=po"
     @gates [precommit: "gatehouse.run precommit", prepush: "gatehouse.run prepush"]
 
     @impl Igniter.Mix.Task
@@ -108,7 +110,7 @@ if Code.ensure_loaded?(Igniter.Mix.Task) do
     end
 
     defp attributes(igniter) do
-      lines = igniter |> kinds() |> Attributes.lines()
+      lines = (igniter |> kinds() |> Attributes.lines()) ++ [@po]
 
       Igniter.create_or_update_file(
         igniter,

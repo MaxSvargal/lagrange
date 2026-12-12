@@ -7,9 +7,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   is no `node_modules` to clone, then the session hook's once-per-lock
   preparation (`testing/FR-1003`) run on it, which also installs the githooks.
   Refuses an existing branch or directory before touching anything. With a
-  change, claims it for the lane on the claims remote first
-  (`coding-loop/FR-241`) and creates nothing when the claim is taken or the
-  remote does not answer, dropping the claim when the worktree is not added. A
+  change, refuses it after the base's fetch when another branch or a landed
+  commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
+  claims it for the lane on the claims remote (`coding-loop/FR-241`) and
+  creates nothing when the claim is taken or the remote does not answer,
+  dropping the claim when the worktree is not added. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
   starts the lane at the invoking checkout's HEAD. A kit that is no directory
@@ -56,9 +58,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- check_name(name),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
+         {:ok, from} <- base(root, base),
+         :ok <- carried(root, branch, opts[:change]),
          :ok <- claim(root, branch, opts[:change]),
          {:ok, worktree_s} <-
-           timed(fn -> root |> start(branch, dir, base) |> unclaim(root, opts[:change]) end),
+           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
          warm? = warm?(root, dir),
          {:ok, copy_s} <-
            timed(fn ->
@@ -176,6 +180,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
+  defp carried(_root, _branch, nil), do: :ok
+
+  defp carried(root, branch, change) do
+    case Gatehouse.OpenSpec.Carried.of(root, change, except: branch) do
+      [] -> :ok
+      found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
+    end
+  end
+
   defp claim(_root, _branch, nil), do: :ok
 
   defp claim(root, branch, change) do
@@ -216,10 +229,6 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp unclaim(error, root, change) do
     if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
     error
-  end
-
-  defp start(root, branch, dir, base) do
-    with {:ok, from} <- base(root, base), do: add(root, branch, dir, from)
   end
 
   defp base(_root, "local"), do: {:ok, "HEAD"}

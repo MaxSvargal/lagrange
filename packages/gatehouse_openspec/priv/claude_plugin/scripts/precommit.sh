@@ -12,7 +12,7 @@
 # (its environment failed), `mix gatehouse.run precommit` runs in the
 # checkout instead and a failure there refuses. For a session with no actor, the guards that judge
 # who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
-# `test_integrity`, and a failure blocks the commit with its report; the rest
+# `test_integrity` in one `mix gatehouse.step` (testing/FR-2170), and a failure blocks the commit with its report; the rest
 # of `mix precommit` runs after the commit, from background-gate.sh. On a lane (a branch that is not the base,
 # testing/FR-2063) the verdict is not read and nothing runs after the commit:
 # only these guards grade it. A
@@ -101,13 +101,15 @@ grade() {
 
   [ -z "$agent" ] || return 0
 
-  for step in readonly test_integrity; do
-    if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step "$step" 2>&1); then
+  if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step readonly,test_integrity 2>&1); then
+    local step blocked
+    blocked=$(sed -n -e 's/^readonly: blocked$/readonly/p' -e 's/^test_integrity: blocked$/test_integrity/p' <<<"$output")
+    for step in ${blocked:-readonly,test_integrity}; do
       friction "$step" "fix the failed step above; \`mix fix\` runs the mechanical ones"
-      printf '%s\n' "$output" >&2
-      return 2
-    fi
-  done
+    done
+    printf '%s\n' "$output" >&2
+    return 2
+  fi
 }
 
 status=0

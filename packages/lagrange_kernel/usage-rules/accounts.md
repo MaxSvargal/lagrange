@@ -18,15 +18,22 @@
   `Lagrange.Accounts.bound_sessions(scope: scope)` and ends one with
   `Lagrange.Accounts.end_bound_session(id, scope: scope)`. They see and end
   their own; every member's only when the product's access model lets
-  them manage sessions.
+  them manage sessions. The list leaves out sessions past the idle limit,
+  and each row carries the `client_address` and `user_agent` it bound from.
 - The product's authority sets the idle limit with `idle_after/1`, a
   `Duration` or `:never` (the default).
+- When a rule the authority answers on changes, the product calls
+  `Lagrange.Accounts.BoundSessions.end_refused(tenant_id)` once: it ends
+  every live session the authority now refuses and leaves a held password
+  change open.
 - `LagrangeWeb.Hooks` and `LagrangeWeb.Plugs.BindOrganization` count
   the person's requests. A route or live view outside them calls
   `Lagrange.Accounts.BoundSessions.seen/4` on each request the person
   sends, never on a heartbeat.
 - An ended session is told on `[:lagrange, :accounts, :binding, :ended]`
-  with its reason (`Lagrange.Accounts.Telemetry`).
+  with its reason (`Lagrange.Accounts.Telemetry`), and a start on
+  `[:binding, :established]`; both carry the row id as `session_id`, so a
+  journal pairs them.
 
 ## Notifications go to the people who asked
 

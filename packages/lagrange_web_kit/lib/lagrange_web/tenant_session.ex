@@ -42,20 +42,32 @@ defmodule LagrangeWeb.TenantSession do
       conn.assigns[:current_user],
       tenant_id,
       Plug.Conn.get_session(conn, @token),
-      Plug.Conn.get_session(conn, @key)
+      Plug.Conn.get_session(conn, @key),
+      client(conn)
     )
 
     Plug.Conn.put_session(conn, @key, tenant_id)
   end
 
-  # Unbinds this session, as when the product's authority stops admitting its
-  # organization (`accounts/FR-060`), or on sign-out.
+  defp client(conn) do
+    address = LagrangeWeb.Auth.Throttle.source(conn).client
+
+    %{
+      client_address: if(address != "unknown", do: address),
+      user_agent: conn |> Plug.Conn.get_req_header("user-agent") |> List.first()
+    }
+  end
+
+  # Unbinds this session for `reason`, as when the product's authority stops
+  # admitting its organization (`accounts/FR-060`), or on sign-out (`accounts/FR-072`).
   @doc false
-  @spec unbind(Plug.Conn.t()) :: Plug.Conn.t()
-  def unbind(conn) do
-    Lagrange.Accounts.BoundSessions.forget(
+  @spec unbind(Plug.Conn.t(), Lagrange.Accounts.Telemetry.ended_reason()) :: Plug.Conn.t()
+  def unbind(conn, reason) do
+    Lagrange.Accounts.BoundSessions.left(
+      conn.assigns[:current_user],
       Plug.Conn.get_session(conn, @key),
-      Plug.Conn.get_session(conn, @token)
+      Plug.Conn.get_session(conn, @token),
+      reason
     )
 
     Plug.Conn.delete_session(conn, @key)

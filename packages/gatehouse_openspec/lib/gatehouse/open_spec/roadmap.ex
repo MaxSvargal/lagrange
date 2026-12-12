@@ -12,6 +12,12 @@ defmodule Gatehouse.OpenSpec.Roadmap do
   whose id starts with that number and `-`. `rule: :archived` reads a
   dependency as met only when it is archived.
 
+  A change whose metadata sets `deferred: WHEN` is in state `:deferred`,
+  listed under `deferred:` with its dependents, and a dependency on it that
+  is not met waits "is deferred until WHEN" (`verification/FR-9168`). A
+  row counts its tasks without those deferred by `{later:}`, and gives
+  their count apart (`verification/FR-9167`).
+
   `planned?/3` and `maintenance?/3` say once, for every command that
   asks, whether a draft is planned and whether it is maintenance.
   """
@@ -19,7 +25,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
   alias Gatehouse.OpenSpec.{ArchiveIndex, DependencyMet, Metadata, Tree}
 
-  @type state :: :to_plan | :awaiting_approval | :startable | :waiting
+  @type state :: :to_plan | :awaiting_approval | :startable | :waiting | :deferred
   @type t :: %{
           changes: [map()],
           archived: [String.t()],
@@ -27,7 +33,8 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           unwaved: [String.t()],
           milestones: [map()],
           cycles: [[String.t()]],
-          dangling: [{String.t(), String.t()}]
+          dangling: [{String.t(), String.t()}],
+          deferred: [%{id: String.t(), until: String.t(), dependents: [String.t()]}]
         }
 
   @doc """
@@ -52,14 +59,20 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       unwaved: for(change <- changes, change.wave == nil, do: change.id),
       milestones: milestones(settings[:milestones], tree, graph),
       cycles: cycles(graph),
-      dangling: graph.dangling
+      dangling: graph.dangling,
+      deferred: deferred(changes)
     }
   end
 
   defp row(root, tree, change, settings, graph, waves) do
     unmet = graph.unmet[change.id]
     meta = change.metadata
-    tasks = Gatehouse.OpenSpec.Tasks.parse(change.tasks)
+
+    {later, tasks} =
+      change.tasks
+      |> Gatehouse.OpenSpec.Tasks.parse()
+      |> Enum.split_with(&Gatehouse.OpenSpec.Tasks.deferred?/1)
+
     held = if unmet == [], do: %{}, else: DependencyMet.held(tree, change, unmet, settings)
 
     %{
@@ -74,7 +87,12 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       held: held,
       free:
         for(t <- tasks, t.box == :open and is_binary(t.id), not is_map_key(held, t.id), do: t.id),
-      tasks: %{ticked: Enum.count(tasks, &(&1.box == :ticked)), total: length(tasks)},
+      tasks: %{
+        ticked: Enum.count(tasks, &(&1.box == :ticked)),
+        total: length(tasks),
+        deferred: length(later)
+      },
+      deferred: deferred_until(change),
       radius: Metadata.text(meta, "blast_radius"),
       stream: Metadata.text(meta, "stream"),
       exclusive: Metadata.text(meta, "exclusive") == "true",
@@ -83,6 +101,13 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       maintenance: maintenance?(root, change, settings),
       proposal: Path.join(change.dir, "proposal.md")
     }
+  end
+
+  defp deferred(changes) do
+    for %{state: :deferred} = row <- changes do
+      dependents = for c <- changes, row.id in c.unmet_dependencies, do: c.id
+      %{id: row.id, until: row.deferred, dependents: dependents}
+    end
   end
 
   defp wave_rows(changes) do
@@ -132,9 +157,17 @@ defmodule Gatehouse.OpenSpec.Roadmap do
         _ -> DependencyMet.verdicts(tree, pairs, opts[:settings])
       end
 
+    deferred = for c <- tree.changes, until = deferred_until(c), into: %{}, do: {c.id, until}
+
     reasons =
       Map.new(open, fn {id, deps} ->
-        {id, for(dep <- deps, {:unmet, why} <- [verdicts[{id, dep}]], into: %{}, do: {dep, why})}
+        {id,
+         for(
+           dep <- deps,
+           {:unmet, why} <- [verdicts[{id, dep}]],
+           into: %{},
+           do: {dep, if(until = deferred[dep], do: "is deferred until #{until}", else: why)}
+         )}
       end)
 
     %{
@@ -212,6 +245,9 @@ defmodule Gatehouse.OpenSpec.Roadmap do
 
   defp state(root, %{metadata: metadata} = change, settings, unmet) do
     cond do
+      deferred_until(change) ->
+        :deferred
+
       Metadata.text(metadata, "status") in [nil, "draft"] ->
         if planned?(root, change, settings), do: :awaiting_approval, else: :to_plan
 
@@ -278,6 +314,13 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       "archived: #{if roadmap.archived == [], do: "none", else: Enum.join(roadmap.archived, ", ")}\n"
     ]
 
+    deferred =
+      for d <- roadmap.deferred do
+        "deferred until #{d.until}: #{d.id}" <>
+          if(d.dependents == [], do: "", else: ", waited on by " <> Enum.join(d.dependents, ", ")) <>
+          "\n"
+      end
+
     milestones =
       for m <- roadmap.milestones do
         "milestone #{m.name} (#{m.text}): " <>
@@ -285,7 +328,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
           "\n"
       end
 
-    Enum.join(waves ++ unwaved ++ archived ++ milestones)
+    Enum.join(waves ++ unwaved ++ archived ++ deferred ++ milestones)
   end
 
   def render(roadmap, :markdown) do
@@ -337,12 +380,20 @@ defmodule Gatehouse.OpenSpec.Roadmap do
     |> Enum.join("  ")
   end
 
+  defp label(%{state: :deferred, deferred: until}), do: "deferred until #{until}"
   defp label(%{state: :to_plan}), do: "draft to plan"
   defp label(%{state: :awaiting_approval}), do: "planned, waiting for approval"
   defp label(%{state: :startable, status: status}), do: "#{status}, startable"
 
   defp label(%{state: :waiting, status: status, unmet_dependencies: deps}),
     do: "#{status}, waiting on #{Enum.join(deps, ", ")}"
+
+  defp deferred_until(change) do
+    case Metadata.text(change.metadata, "deferred") do
+      "" -> nil
+      until -> until
+    end
+  end
 
   @doc """
   Whether `change` is planned: it holds `design.md`, `tasks.md` and a

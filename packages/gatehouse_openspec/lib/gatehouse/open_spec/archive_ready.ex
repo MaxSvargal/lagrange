@@ -1,7 +1,8 @@
 defmodule Gatehouse.OpenSpec.ArchiveReady do
   @moduledoc """
   Whether one change can be archived, as the reasons it cannot
-  (`verification/FR-1073`): an unticked task in the file its schema's
+  (`verification/FR-1073`): an unticked task that is not deferred
+  (`verification/FR-9167`) in the file its schema's
   `apply: tracks:` names, a strict validation failure, a MODIFIED, REMOVED
   or RENAMED title the living spec lacks (naming the unarchived change
   that ADDs it, when one does), an ADDED title the living spec already
@@ -155,8 +156,10 @@ defmodule Gatehouse.OpenSpec.ArchiveReady do
   defp tasks(tracked, nil), do: "no #{tracked}"
 
   defp tasks(tracked, body) do
-    boxes = for %{box: box} <- Tasks.parse(body), box != :in_progress, do: box
-    open = Enum.count(boxes, &(&1 == :open))
+    boxes =
+      for %{box: box} = t <- Tasks.parse(body), box != :in_progress, do: {box, Tasks.deferred?(t)}
+
+    open = Enum.count(boxes, &(&1 == {:open, false}))
 
     cond do
       boxes == [] -> "#{tracked} holds no task"

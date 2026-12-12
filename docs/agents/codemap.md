@@ -48,6 +48,6 @@ and names only L1 directories of lower rank. (check: ops/test/promoted/rank_the_
 | `mix lagrange.lanes` | One table of the lane worktrees: ahead, merged, age, dirty, change status (`coding-loop/FR-258`) |
 | `mix gatehouse.openspec.approve CHANGE` | Approves a draft change |
 | `mix lagrange.land BRANCH...` | Merges and proves in a `land/` tree, prints the push to `main` and `green` (`coding-loop/FR-249`) |
-| `mix lagrange.ship BRANCH... [--log PATH]` | The land, then push, `ls-remote` check and a decisions row (`coding-loop/FR-256`) |
+| `mix lagrange.ship BRANCH... [--log PATH]` | Each branch merged alone on `origin/main`, its affected tests, the push, `ls-remote` check and a decisions row; the full prepush queued after (`coding-loop/FR-256`) |
 | `mix gatehouse.lane.done NAME` | Removes a lane merged into `origin/main`; refuses an unmerged one (`coding-loop/FR-257`) |
 | `mix lagrange.loop status` | The loop's runs, figures and host profile |

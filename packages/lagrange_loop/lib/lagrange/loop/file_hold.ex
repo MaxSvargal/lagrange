@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.FileHold do
   require Ash.Query
 
   alias Gatehouse.OpenSpec.Metadata
-  alias Lagrange.Loop.{Git, Inbox}
+  alias Lagrange.Loop.{Git, Inbox, Watch}
   alias Lagrange.Loop.Store.Hold
 
   @by "file"
@@ -73,6 +73,7 @@ defmodule Lagrange.Loop.FileHold do
   `coding-loop/FR-2254`). Every change is checked before any file is
   written: one refusal refuses them all. Options: `:by` (`:person` or
   `:orchestrator`), `:actor` (default the one `GATEHOUSE_ACTOR` names).
+  A watch's repository root refuses it (`coding-loop/FR-2768`).
   `{:ok, sha}` or `{:error, reason}`.
   """
   @spec hold(Path.t(), String.t() | [String.t()], String.t(), keyword()) ::
@@ -82,6 +83,7 @@ defmodule Lagrange.Loop.FileHold do
     changes = List.wrap(changes)
 
     with :ok <- actor(opts, "holds"),
+         :ok <- Watch.commit_refusal(root, "the hold commit"),
          :ok <- each(changes, &with({:ok, _base} <- base(root, &1), do: :ok)) do
       write(root, changes, subject("Hold", changes), "Hold-Set-By: #{by}", fn text ->
         text |> Metadata.put("hold", reason) |> Metadata.put("hold_by", to_string(by))
@@ -102,6 +104,7 @@ defmodule Lagrange.Loop.FileHold do
     changes = List.wrap(changes)
 
     with :ok <- actor(opts, "lifts a hold"),
+         :ok <- Watch.commit_refusal(root, "the commit lifting the hold"),
          :ok <- each(changes, &with({:ok, base} <- base(root, &1), do: liftable(&1, base, by))) do
       write(
         root,

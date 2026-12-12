@@ -39,7 +39,7 @@ This file is the map; the steps are in its references. Before an act, read its f
 
 ## Mode
 
-1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own green lanes (the brief's `lanes`) with `mix lagrange.land`.
+1. **Loop mode.** A loop host answers: the MCP server `lagrange-loop` (tools `mcp__lagrange-loop__<command>`, one per `mix lagrange.loop` command; another host's server is `lagrange-loop-NAME`), or `Mix.Tasks.Lagrange.Loop` loads here and you run `mix lagrange.loop <command>`. The runner lands its runs; you decide items, steer, and land your own lanes (the brief's `lanes`) with `mix lagrange.ship` the moment they merge and compile.
 2. **Lane mode.** Only while no host answers and `Mix.Tasks.Lagrange.Loop` does not load. You run approved changes as lanes yourself (worktree per change, sub-agent per lane) and land each hand-back the way the runner would, leaving the same records. Playbook: `references/lanes.md`.
 
 Never mix: in loop mode do not spawn coders for a change the loop runs.
@@ -77,8 +77,8 @@ the operator's one window, a compaction included (`references/handoff.md`).
 **Placement.** Remote first: runs, `prepush`, full suites, release builds and staging deploys go to the loop host. Here: reads, reviews, drafts, short fixes, a person-gated script after a yes, and, after `claim CHANGE`, a lane the host has no room for or that needs the operator's checkout, logged as a `lane` ledger entry with its reason. One heavy gate here at most; with load above the core count, place on the host.
 
 **Waits.** A wait is a background command, never a sleep loop: `inbox
---for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA`. Act on each verdict that cycle: green lands the next queued item, red gets a
-lane or a draft at once. In loop mode the last act of every turn starts the background inbox wait; the Stop hook blocks a turn that ends without one.
+--for orchestrator --wait 600` per host, the host's prepush command with `--wait SHA` for a verdict, never for a landing. Act on each verdict that cycle:
+a red after a landing gets a fix-forward lane or its culprit's eject at once; no landing waits on one. In loop mode the last act of every turn starts the background inbox wait; the Stop hook blocks a turn that ends without one.
 
 Always: the ledger in the step of the act; the `rev` you read on each steering command; on `stale` or `already decided`, read the brief again,
 never retry or undo; after a compaction, the brief is your first call, before any Read, then repository files by range, never whole.
@@ -155,7 +155,7 @@ at once; waiting one out is no action (`references/holds.md`, "Anomalies").
 5. **Brief like a peer:** goal, what is ruled out, files, what done looks like, a reply length cap; never your conclusion to confirm.
    Lane briefs: `references/lane-brief.md`.
    Before product code is written, the brief sends the lane to `mix gatehouse.tier --points`: a seam it bridges is a contribution to a listed point, never a copy. (advisory: brief wording, no gate reads a brief)
-6. **Batch landings:** one `prepush` on the merged tree, not one per lane.
+6. **Land at once:** `mix lagrange.ship BRANCH...` lands each hand-back that merges and compiles, one by one; the prepush of the last head is queued after it and never waited on (`coding-loop/FR-256`).
 7. **Measure as you go.** Each turn, turn the largest waste you saw (a
    gate rerun, a repeated refusal, a duplicate inbox item, a retry on
    unchanged input) into a draft with the measurement as evidence.
@@ -168,12 +168,17 @@ at once; waiting one out is no action (`references/holds.md`, "Anomalies").
 
 ## Delivery and effect
 
-A landed fix is done when it is live where it acts and its number moved. After a landing that changes a role,
-a gate or a host knob: compare each host's platform pin and deployed command with main and bump a lagging pin
-the same cycle; name the expected number and a check about two hours later as a plan item; act on a lane
-finding that names a gap the same cycle. Three stopgaps on one knob in a day mean the cause is upstream: trace
-the delivery chain. When a rule costs more than the risk it covers, propose its change to the person unasked,
-with the measured cost.
+A landed fix is done when it is live where it acts and its number moved. Delivery is the platform's, not your memory's:
+
+- **Landing.** A hand-back that merges and compiles lands at once with `mix lagrange.ship BRANCH...` (`coding-loop/FR-256`); precommit, prepush and the full suite run after it on the heavy-run queue, and a red there is a fix-forward lane or the culprit's eject (`coding-loop/FR-1586`), never a hold. No train or landing waits on a heavy check.
+- **Pins.** A consumer pin marked `after_main` in the estate follows platform `main` on every move: the watch raises it, lands it on compile, and the next tick moves the loop checkout and its services onto it and restarts the watch (`coding-loop/FR-625`, `coding-loop/FR-10014`, `coding-loop/FR-319`). `status` prints each pin's lag; a `pin-lag:DEP` item is a pin behind for over an hour (`coding-loop/FR-10015`): fix the step its `pin-raise:DEP` item names, never bump by hand. A host repository's pin: `mix host.converge --follow-main` (`deployment/FR-1602`).
+- **Before any new fix lane**, list the unlanded hand-backs (`status`, the `handback:BRANCH` items) and the landed commits for the symptom (`git log --grep`, the change's task records); land or tick what you find instead of re-briefing (`coding-loop/FR-10013`). `mix gatehouse.lane.new --change` and `run` refuse a change a hand-back or a landed commit already carries, naming the command that lands it (`coding-loop/FR-10011`).
+
+After a landing, name the expected number and a check about two hours later as a plan item; act on a lane finding that names a gap the same cycle. Three stopgaps on one knob in a day mean the cause is upstream: trace the delivery chain. When a rule costs more than the risk it covers, propose its change to the person unasked, with the measured cost.
+
+## Hotfixes
+
+A hotfix is a lane like any other, landed by `mix lagrange.ship` the moment it merges and compiles; its checks run after. Its effect reaches the hosts through the pin watch (`after_main`) and `mix host.converge --follow-main`, never a hand bump, restart or script copy: a step done by hand is a failed mechanism, so draft its fix in the same turn with the measurement as evidence.
 
 ## Decide or ask
 

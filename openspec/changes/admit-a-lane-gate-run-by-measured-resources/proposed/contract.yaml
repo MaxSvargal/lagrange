@@ -1,0 +1,27 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-9174/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_measured_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9174/S2
+    test: packages/lagrange_host/test/loop_host_lane_gate_measured_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9174/S3
+    test: packages/lagrange_host/test/loop_host_lane_gate_measured_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9174/S4
+    test: packages/lagrange_host/test/loop_host_lane_gate_measured_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9174/S5
+    test: packages/lagrange_host/test/loop_host_lane_gate_measured_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9175/S1
+    test: packages/lagrange_host/test/loop_host_lane_gate_pressure_env_test.exs
+    app: lagrange_host

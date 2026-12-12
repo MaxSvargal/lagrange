@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-12
+status: approved
+metric: rebriefed_fixed_problems lower
+level: process
+depends_on: [land-each-ready-branch-the-moment-it-merges]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+approved_by: owner 2026-12-12 chat

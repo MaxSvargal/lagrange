@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Worktree do
   @moduledoc """
   A change's worktree and branch `loop/<change>/<run>` (`coding-loop/FR-001`),
   its task commits, and a parked task's diff kept under a ref of its run
-  (`coding-loop/FR-033`).
+  (`coding-loop/FR-033`). Every worktree or slot it places has the merge
+  drivers of `mix setup` registered (`coding-loop/FR-2692`).
   """
   @moduledoc tier: :internal
 
@@ -75,6 +76,7 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp placed(repo, path, opts) do
+    drivers(path)
     LaneNew.node_modules(repo, path)
     source = seeded(path, opts[:warm])
 
@@ -85,6 +87,31 @@ defmodule Lagrange.Loop.Worktree do
            do: ready(path, opts)
     else
       :ok
+    end
+  end
+
+  # The drivers name the scripts of the checkout's own gatehouse, at the place
+  # it has in the loop's project, so every worktree of the repository finds them.
+  defp drivers(path) do
+    case gatehouse() do
+      nil ->
+        :ok
+
+      package ->
+        rel = Path.relative_to(package, File.cwd!())
+        Gatehouse.MergeDrivers.register(path, Path.join(rel, "priv/tasks_merge.exs"))
+    end
+  rescue
+    error -> Logger.warning("merge drivers of #{path}: " <> Exception.message(error))
+  end
+
+  defp gatehouse do
+    key = {__MODULE__, :gatehouse, File.cwd!()}
+
+    with :unset <- :persistent_term.get(key, :unset) do
+      package = Mix.Project.deps_paths()[:gatehouse]
+      :persistent_term.put(key, package)
+      package
     end
   end
 
@@ -201,6 +228,7 @@ defmodule Lagrange.Loop.Worktree do
   """
   @spec warm(Path.t(), Path.t(), keyword()) :: :ok | {:error, term()}
   def warm(repo, dir, opts \\ []) do
+    drivers(dir)
     LaneNew.node_modules(repo, dir)
     key = Warm.key_of_dir(dir)
     file = dir <> ".key"

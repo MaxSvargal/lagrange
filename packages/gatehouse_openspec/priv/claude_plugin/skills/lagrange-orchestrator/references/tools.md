@@ -115,6 +115,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix gatehouse.openspec.id_next` | the next free requirement id of a capability, for a draft you write |
 | `mix gatehouse.brief --change CHANGE` | a lane's brief |
 | `mix gatehouse.handback` | trial merge of one lane with the base and whole-tree checks, when it lands alone |
+| `mix lagrange.ship BRANCH...` | land each finished lane that merges and compiles at once; queue the prepush after, never wait on it |
 | `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
 | `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
 | `mix precommit` | the one gate of a lane, run once on the head when its tasks are committed; a lane task commit runs only the guards, and an orchestrator commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |

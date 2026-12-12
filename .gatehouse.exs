@@ -495,6 +495,8 @@
   extensions: [Gatehouse.OpenSpec, Lagrange.Loop.Config],
   openspec: [
     root: "openspec",
+    # The person and channel of an approval given outside git (verification/FR-1271).
+    metadata_keys: ["approved_by"],
     # The notes a ticked behaviour task carries (verification/FR-1337).
     tick_requires: ["Fault-injection:", "Caught-by:"],
     # Tasks the loop leaves to a person or the orchestrator (coding-loop/FR-891).

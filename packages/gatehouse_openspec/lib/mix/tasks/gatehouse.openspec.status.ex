@@ -115,7 +115,12 @@ defmodule Mix.Tasks.Gatehouse.Openspec.Status do
 
   defp print_waiting(rows) do
     Mix.shell().info("open work:")
-    for %{id: id, open: open} <- rows, open > 0, do: Mix.shell().info("  #{id}: #{open} open")
+
+    for %{id: id, open: open, deferred: later} <- rows, open > 0 or later > 0 do
+      Mix.shell().info(
+        "  #{id}: #{open} open" <> if(later > 0, do: ", #{later} deferred", else: "")
+      )
+    end
 
     Mix.shell().info("operator-waiting:")
 

@@ -1,0 +1,60 @@
+defmodule Lagrange.Loop.Handbacks do
+  @moduledoc """
+  The unlanded hand-back branches (`coding-loop/FR-10012`, `Gatehouse.OpenSpec.Carried`):
+  their status lines and JSON, each aged from its head's committer time, and
+  the watch's `handback:BRANCH` alert item for each one older than 30 minutes,
+  closed once the branch is landed or gone.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.OpenSpec.Carried
+  alias Lagrange.Loop.Inbox
+
+  @alert_after 30 * 60
+
+  @doc "One `handback BRANCH: SHORT, AGE old, CHANGES` line per hand-back, `now` in unix seconds."
+  @spec lines(Path.t(), integer()) :: [String.t()]
+  def lines(root, now \\ System.os_time(:second)) do
+    for h <- Carried.handbacks(root) do
+      changes = if h.changes == [], do: "no change named", else: Enum.join(h.changes, ", ")
+      "handback #{h.branch}: #{short(h.head)}, #{age(now - h.committed)} old, #{changes}"
+    end
+  end
+
+  @doc "The hand-backs as data for `status --json`."
+  @spec json(Path.t(), integer()) :: [map()]
+  def json(root, now \\ System.os_time(:second)) do
+    for h <- Carried.handbacks(root) do
+      %{
+        "branch" => h.branch,
+        "head" => h.head,
+        "age_s" => now - h.committed,
+        "changes" => h.changes
+      }
+    end
+  end
+
+  @doc "Keeps the `handback:` alert items of the hand-backs older than 30 minutes."
+  @spec tick(Path.t(), keyword() | nil, integer()) :: :ok
+  def tick(root, config, now \\ System.os_time(:second)) do
+    wanted =
+      for h <- Carried.handbacks(root), now - h.committed > @alert_after do
+        %{
+          kind: "alert",
+          addressee: "orchestrator",
+          key: "handback:" <> h.branch,
+          reason:
+            "#{h.branch} at #{short(h.head)} is handed back and not on main; " <>
+              "land it with mix lagrange.ship #{h.branch}",
+          data: %{"branch" => h.branch, "head" => h.head, "changes" => h.changes}
+        }
+      end
+
+    root |> Inbox.sync("handback:", wanted) |> Enum.each(&Inbox.announce(root, config, &1))
+  end
+
+  defp age(seconds) when seconds < 7200, do: "#{max(div(seconds, 60), 0)} min"
+  defp age(seconds), do: "#{div(seconds, 3600)} h"
+
+  defp short(sha), do: String.slice(sha, 0, 12)
+end

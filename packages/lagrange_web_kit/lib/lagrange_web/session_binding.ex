@@ -25,14 +25,17 @@ defmodule LagrangeWeb.SessionBinding do
 
     case Binding.bind(user, tenant_id) do
       {:ok, _scope} ->
-        announce(user, previous, tenant_id)
         return_to = Plug.Conn.get_session(conn, :return_to) || Declaration.identity().home
 
+        # The start, and on a switch the end, are told where the bound
+        # session is recorded (`accounts/FR-072`), for `user`.
         conn =
           conn
+          |> Plug.Conn.assign(:current_user, user)
           |> LagrangeWeb.TenantSession.bind(tenant_id)
           |> Plug.Conn.delete_session(:return_to)
 
+        announce(user, previous, tenant_id)
         {:ok, conn, return_to}
 
       {:error, reason} ->
@@ -40,13 +43,10 @@ defmodule LagrangeWeb.SessionBinding do
     end
   end
 
-  defp announce(user, previous, tenant_id) when previous in [nil, "", tenant_id],
-    do: Telemetry.binding_established(user.id, tenant_id)
+  defp announce(_user, previous, tenant_id) when previous in [nil, "", tenant_id], do: :ok
 
-  defp announce(user, previous, tenant_id) do
-    Telemetry.binding_ended(user.id, previous, :switch)
-    Telemetry.organization_switched(user.id, previous, tenant_id)
-  end
+  defp announce(user, previous, tenant_id),
+    do: Telemetry.organization_switched(user.id, previous, tenant_id)
 
   @doc "The status for a refused binding, the same `LagrangeWeb.Plugs.LoadScope` uses."
   @spec refusal_status(atom()) :: pos_integer()

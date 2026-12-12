@@ -29,6 +29,16 @@ defmodule Lagrange.Accounts.Authority do
   when registration, a reset or a change sets a new password: `:ok`
   accepts, `{:error, message}` refuses it with `message` on the password
   field. A raise, an exit or any other answer refuses, and is logged.
+  `judge_password/3` is asked instead when exported, with the person first
+  (`nil` before the account exists) (`accounts/FR-069`). It is also asked
+  with the password a person signs in with (`accounts/FR-070`): a refusal
+  holds that organization's binding until a new password is set, and a
+  raise or any other answer is logged and holds nothing.
+
+  `password_set/2` is asked once per registration, change or reset that
+  sets a password, inside its transaction and after the new hash is
+  written, with the person and how the password was set (`accounts/FR-069`).
+  Anything but `:ok`, a raise included, rolls the write back.
 
   `idle_after/1` is asked for an organization's idle limit
   (`accounts/FR-062`): a `Duration` ends a session bound to it once no
@@ -44,6 +54,7 @@ defmodule Lagrange.Accounts.Authority do
   alias Lagrange.Accounts.User
 
   @type via :: :creation | :invitation | :platform
+  @type password_via :: :registration | :change | :reset
 
   @callback allow?(
               actor :: User.t(),
@@ -61,9 +72,21 @@ defmodule Lagrange.Accounts.Authority do
   @callback judge_password(password :: String.t(), organization :: Ash.UUID.t()) ::
               :ok | {:error, String.t()}
 
+  @callback judge_password(
+              user :: User.t() | nil,
+              password :: String.t(),
+              organization :: Ash.UUID.t()
+            ) :: :ok | {:error, String.t()}
+
+  @callback password_set(user :: User.t(), via :: password_via()) :: :ok | {:error, term()}
+
   @callback idle_after(organization :: Ash.UUID.t()) :: Duration.t() | :never
 
-  @optional_callbacks admit: 2, judge_password: 2, idle_after: 1
+  @optional_callbacks admit: 2,
+                      judge_password: 2,
+                      judge_password: 3,
+                      password_set: 2,
+                      idle_after: 1
 
   defp configured, do: Lagrange.Config.product_fact([:identity], :authority)
 
@@ -134,16 +157,68 @@ defmodule Lagrange.Accounts.Authority do
   end
 
   # The configured authority's judgement of a new password for
-  # `organization` (`accounts/FR-061`): `:ok` when it names none or leaves
-  # `judge_password/2` out.
+  # `organization` (`accounts/FR-061`, `FR-069`): `judge_password/3` when
+  # exported, else `judge_password/2`, else `:ok`.
   @doc false
-  @spec judge_password(String.t(), Ash.UUID.t()) :: :ok | {:error, String.t() | nil}
-  def judge_password(password, organization) do
-    case answer(:judge_password, [password, organization]) do
+  @spec judge_password(User.t() | nil, String.t(), Ash.UUID.t()) ::
+          :ok | {:error, String.t() | nil}
+  def judge_password(user, password, organization) do
+    case judgement(user, password, organization) do
+      {:failed, outcome} -> failed(:judge_password, organization, outcome, {:error, nil})
+      judged -> judged
+    end
+  end
+
+  # The same judgement of the password a person signs in with
+  # (`accounts/FR-070`): a raise or a malformed answer is logged and read
+  # as `:failed`, which holds nothing.
+  @doc false
+  @spec judge_sign_in(User.t(), String.t(), Ash.UUID.t()) ::
+          :ok | {:error, String.t()} | :failed
+  def judge_sign_in(user, password, organization) do
+    case judgement(user, password, organization) do
+      {:failed, outcome} -> failed(:judge_password, organization, outcome, :failed)
+      judged -> judged
+    end
+  end
+
+  defp judgement(user, password, organization) do
+    outcome =
+      case answer(:judge_password, [user, password, organization]) do
+        :none -> answer(:judge_password, [password, organization])
+        outcome -> outcome
+      end
+
+    case outcome do
       :none -> :ok
       {:ok, :ok} -> :ok
       {:ok, {:error, message}} when is_binary(message) -> {:error, message}
-      outcome -> failed(:judge_password, organization, outcome, {:error, nil})
+      outcome -> {:failed, outcome}
+    end
+  end
+
+  # Tells the configured authority that `user`'s password was set
+  # (`accounts/FR-069`): `:ok` when it names none or leaves `password_set/2`
+  # out.
+  @doc false
+  @spec password_set(User.t(), password_via()) :: :ok | :error
+  def password_set(user, via) do
+    case answer(:password_set, [user, via]) do
+      :none ->
+        :ok
+
+      {:ok, :ok} ->
+        :ok
+
+      outcome ->
+        Logger.warning(
+          "product authority password_set refused for user #{user.id}: " <> describe(outcome),
+          authority: inspect(configured()),
+          callback: :password_set,
+          via: via
+        )
+
+        :error
     end
   end
 

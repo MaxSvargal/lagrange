@@ -8,11 +8,11 @@ defmodule Ops.Land.Queue do
 
   @tail 40
 
-  @doc "Queues `command` from `dir` and returns its run id."
-  @spec enqueue(Path.t(), [String.t()], [{String.t(), String.t() | nil}], String.t()) ::
+  @doc "Queues `command` from `dir` with the enqueue `flags` and returns its run id."
+  @spec enqueue(Path.t(), [String.t()], [{String.t(), String.t() | nil}], String.t(), [String.t()]) ::
           {:ok, String.t()} | {:error, String.t()}
-  def enqueue(dir, command, env, mix \\ "mix") do
-    case System.cmd(mix, ["gatehouse.heavy", "enqueue", "--" | command],
+  def enqueue(dir, command, env, mix \\ "mix", flags \\ []) do
+    case System.cmd(mix, ["gatehouse.heavy", "enqueue" | flags] ++ ["--" | command],
            cd: dir,
            env: Ops.Land.child_env(env)
          ) do

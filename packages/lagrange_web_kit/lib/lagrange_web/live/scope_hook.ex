@@ -87,10 +87,11 @@ defmodule LagrangeWeb.Live.ScopeHook do
               :not_a_member,
               :not_bound,
               :no_memberships,
-              :refused_by_product,
-              :password_change_required
+              :refused_by_product
             ],
        do: "/organizations"
+
+  defp refusal_destination(:password_change_required), do: "/account/password"
 
   defp refusal_destination(_tenant_state), do: "/"
 end
