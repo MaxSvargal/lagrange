@@ -68,6 +68,7 @@ exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
+[ "$2" = list-units ] && echo "$6 loaded"
 exit 0
 |
   }

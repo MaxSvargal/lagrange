@@ -83,6 +83,7 @@ exit "$code"
     "systemctl" => ~S"""
     #!/bin/sh
     echo "systemctl $*" >> "$STUB_LOG"
+    [ "$2" = list-units ] && { [ -e "$STUB_UNITS/${6%.service}.gone" ] || echo "$6 loaded"; exit 0; }
     if [ "$1" = --user ] && [ "$2" = stop ] && [ -r "$STUB_UNITS/$3.pid" ]; then
       pid=$(cat "$STUB_UNITS/$3.pid")
       kill -TERM -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null

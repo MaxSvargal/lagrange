@@ -29,7 +29,7 @@ defmodule Lagrange.Accounts.User.Preparations.JudgeSignIn do
   end
 
   defp judge(user, password) do
-    case Lagrange.Accounts.memberships_for_user(user.id, authorize?: false) do
+    case Lagrange.Accounts.memberships_for_user(user.id, actor: user) do
       {:ok, memberships} ->
         for membership <- memberships,
             match?(

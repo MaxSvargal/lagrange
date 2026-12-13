@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: approved
+metric: lane_gate_green_share higher
+level: process
+depends_on: [record-each-gate-runs-memory-peak-and-cpu-seconds]
+blast_radius: contained
+autonomy: attended
+stream: hosts
+origin: agent
