@@ -3343,7 +3343,7 @@ defmodule Lagrange.Loop.Runner do
           join_refusal(st, session, task, entry[:model]) ||
             Batch.over_budget(
               session.peak,
-              task.estimate || mean(session),
+              estimate(st, session, task),
               st.config[:session_tokens]
             )
       end
@@ -3381,9 +3381,7 @@ defmodule Lagrange.Loop.Runner do
         task,
         model,
         :line,
-        session_cap(st, session),
-        rule(st, session),
-        st.config[:batch_affinity]
+        session_cap(st, session)
       )
   end
 
@@ -3451,8 +3449,27 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp mean(%{sizes: []}), do: nil
-  defp mean(%{sizes: sizes}), do: div(Enum.sum(sizes), length(sizes))
+  defp estimate(_st, %{sizes: [_ | _] = sizes}, task), do: Batch.estimate(task, sizes, [])
+
+  defp estimate(_st, _session, %{estimate: n} = task) when is_integer(n),
+    do: Batch.estimate(task, [], [])
+
+  defp estimate(st, _session, task), do: Batch.estimate(task, [], closed_sizes(st))
+
+  # The sizes of the product's last closed tasks (`coding-loop/FR-052`).
+  defp closed_sizes(st) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
+    |> Ash.Query.filter(kind == "closed")
+    |> Ash.read!()
+    |> Enum.take(-200)
+    |> Enum.flat_map(fn e ->
+      case e.data["size"] do
+        n when is_integer(n) and n > 0 -> [n]
+        _ -> []
+      end
+    end)
+  end
 
   # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
   defp session_skills(st, task) do

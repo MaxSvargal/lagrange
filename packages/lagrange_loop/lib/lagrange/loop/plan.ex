@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Plan do
         header = [
           "base: #{base}",
           "gate: #{config[:gate]}, finish gate: #{config[:finish_gate]}, repairs: #{config[:repairs]}",
-          "batch_tasks: #{config[:batch_tasks]}, session_tokens: #{config[:session_tokens]}, soft_share: #{config[:soft_share]}",
+          "batch_tasks: #{config[:batch_tasks] || "unset"}, session_tokens: #{config[:session_tokens]}, soft_share: #{config[:soft_share]}",
           ""
         ]
 
@@ -91,48 +91,14 @@ defmodule Lagrange.Loop.Plan do
     e in ArgumentError -> {:error, Exception.message(e)}
   end
 
-  # The runner's order (`coding-loop/FR-348`): `Schedule.next/4` picks each
-  # task against the open batch, as the runner does at a task boundary.
   defp batches(root, tasks, config) do
-    model_of = fn task ->
-      Config.model(config, :coder, Tasks.radius(root, task.change))[:model]
-    end
-
-    refusal = fn batch, task ->
-      Batch.refusal(
-        batch,
-        task,
-        model_of.(task),
-        :line,
-        config[:batch_tasks],
-        config[:batch_rule],
-        config[:batch_affinity]
-      )
-    end
-
     tasks
-    |> fold(nil, [], refusal, model_of, config[:batch_rule])
-    |> Enum.map(fn {batch, list} -> {batch.model, list} end)
-  end
-
-  defp fold([], _open, acc, _refusal, _model_of, _rule), do: Enum.reverse(acc)
-
-  defp fold(tasks, open, acc, refusal, model_of, rule) do
-    batch = if open, do: elem(open, 0)
-    {task, rest, _ahead} = Schedule.next(tasks, batch, rule, &is_nil(refusal.(batch, &1)))
-
-    {open, acc} =
-      if open && is_nil(refusal.(batch, task)) do
-        {batch, list} = open
-        {{Batch.add(batch, task), list ++ [task]}, acc}
-      else
-        acc = if open, do: [open | acc], else: acc
-        {{Batch.new(task, model_of.(task), :line), [task]}, acc}
-      end
-
-    case rest do
-      [] -> Enum.reverse([open | acc])
-      _ -> fold(rest, open, acc, refusal, model_of, rule)
-    end
+    |> Batch.plan(
+      model_of: &Config.model(config, :coder, Tasks.radius(root, &1.change))[:model],
+      rule: config[:batch_rule],
+      cap: config[:batch_tasks],
+      budget: config[:session_tokens]
+    )
+    |> Enum.map(&{&1.model, &1.tasks})
   end
 end

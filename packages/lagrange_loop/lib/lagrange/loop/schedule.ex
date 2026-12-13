@@ -8,8 +8,8 @@ defmodule Lagrange.Loop.Schedule do
   shares a path with, and every earlier task when either of the two has an
   empty write set. At a task boundary the ready tasks are those whose
   dependencies have all run; the pick is the ready task of the first
-  change that joins the open batch with the highest affinity
-  (`coding-loop/FR-347`), the earlier on a tie, and the first task when
+  change that joins the open batch and overlaps it, else of the highest
+  affinity (`coding-loop/FR-051`, `coding-loop/FR-347`), the earlier on a tie, and the first task when
   none joins or no batch is open. Under `:overlap` the pick is always the
   first task.
   """
@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.Schedule do
       |> ready()
       |> Enum.filter(joins?)
       |> Enum.with_index()
-      |> Enum.max_by(fn {t, i} -> {Batch.affinity(batch, t), -i} end, fn -> {first, 0} end)
+      |> Enum.max_by(fn {t, i} -> {Batch.rank(batch, t), -i} end, fn -> {first, 0} end)
       |> elem(0)
 
     ahead = change |> Enum.take_while(&(&1 != pick)) |> Enum.map(& &1.id)

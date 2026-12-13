@@ -96,6 +96,64 @@ defmodule Lagrange.Loop.LineAffinityTest do
     assert from == "loop/c/#{run}"
   end
 
+  defp pathed(paths), do: planned("status: approved\n", %{tasks: tasks(paths)})
+
+  @tag scenario: "coding-loop/FR-349/S5"
+  test "changes of a product that names no app share a line by their paths", %{dir: dir} do
+    g =
+      pathed([
+        "1.1 Edit `lib/shop/orders/g1.ex` {tokens: 1000}",
+        "1.2 Edit `lib/shop/orders/g2.ex` {tokens: 1000}",
+        "1.3 Edit `test/shop/orders/g_test.exs` {tokens: 1000}"
+      ])
+
+    h =
+      pathed([
+        "1.1 Edit `lib/shop/orders/h1.ex` {tokens: 1000}",
+        "1.2 Edit `lib/shop/orders/h2.ex` {tokens: 1000}",
+        "1.3 Edit `lib/shop/orders/h3.ex` {tokens: 1000}",
+        "1.4 Edit `test/shop/h_test.exs` {tokens: 1000}"
+      ])
+
+    # G: lib/, lib/shop/, lib/shop/orders/, test/, test/shop/, test/shop/orders/; H: 5 of those.
+    assert jaccard(
+             ~w(lib/ lib/shop/ lib/shop/orders/ test/ test/shop/ test/shop/orders/),
+             ~w(lib/ lib/shop/ lib/shop/orders/ test/ test/shop/)
+           ) > 0.5
+
+    root = repo!(dir, %{"g" => g, "h" => h}, config: config())
+    assert tick(root).start == [["g", "h"]]
+  end
+
+  @tag scenario: "coding-loop/FR-349/S6"
+  test "a change with no app and no path starts in a line of its own", %{dir: dir} do
+    g = pathed(["1.1 Edit `lib/shop/orders/g1.ex` {tokens: 1000}"])
+    h = pathed(["1.1 Edit `lib/shop/orders/h1.ex` {tokens: 1000}"])
+    k = pathed(["1.1 Do the work {tokens: 1000}"])
+
+    root = repo!(dir, %{"g" => g, "h" => h, "k" => k}, config: config())
+    assert tick(root).start == [["g", "h"], ["k"]]
+  end
+
+  test "two lines whose paths collide never start side by side", %{dir: dir} do
+    a =
+      pathed([
+        "1.1 Edit `lib/a/one.ex` {tokens: 1000}",
+        "1.2 Edit `lib/a/b/c/d.ex` {tokens: 1000}"
+      ])
+
+    b =
+      pathed([
+        "1.1 Edit `lib/a/one.ex` {tokens: 1000}",
+        "1.2 Edit `test/x/y/z.exs` {tokens: 1000}"
+      ])
+
+    root = repo!(dir, %{"a" => a, "b" => b}, config: config(", line_affinity: 1.0"))
+    tick = tick(root)
+    assert tick.start == [["a"]]
+    assert {"b", "waiting on " <> _} = List.keyfind(tick.waiting, "b", 0)
+  end
+
   test "config load refuses a line_affinity out of range", %{dir: dir} do
     root = repo!(dir, %{"c" => change("c", ~w(stock), 1)}, config: config(", line_affinity: 1.5"))
 

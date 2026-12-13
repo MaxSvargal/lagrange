@@ -142,7 +142,7 @@ defmodule Lagrange.Loop.Config do
     models: [coder: "opus", fallback: "sonnet"],
     tiers: [],
     skills: [code: "openspec-apply-change", review: "lagrange-reviewer"],
-    batch_tasks: 6,
+    batch_tasks: nil,
     forecast: [],
     batch_rotate: false,
     batch_rule: :affinity,

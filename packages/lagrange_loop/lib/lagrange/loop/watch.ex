@@ -774,6 +774,7 @@ defmodule Lagrange.Loop.Watch do
       end)
 
     {lines, waiting} = lines(starts, waiting, by_id, ctx)
+    {lines, waiting} = apart(lines, waiting, by_id)
     {lines, waiting} = fit_slots(lines, waiting, ctx[:slots])
 
     parked = ctx[:parked] || %{}
@@ -1325,6 +1326,25 @@ defmodule Lagrange.Loop.Watch do
     end)
   end
 
+  # `coding-loop/FR-349`: a line whose claim overlaps an earlier line's waits for it.
+  defp apart(lines, waiting, by_id) do
+    {lines, waiting, _held} =
+      Enum.reduce(lines, {[], waiting, []}, fn line, {lines, waiting, held} ->
+        locks = Enum.flat_map(line, &(Map.get(by_id[&1], :claim) || []))
+
+        case Locks.conflict(locks, held) do
+          nil ->
+            {lines ++ [line], waiting, held ++ [{holder(line), locks}]}
+
+          {lock, holder} ->
+            reason = "waiting on #{Locks.describe(lock)} held by #{holder}"
+            {lines, Enum.map(line, &{&1, reason}) ++ waiting, held}
+        end
+      end)
+
+    {lines, waiting}
+  end
+
   # Two changes share a line when the Jaccard index of their app sets
   # reaches `line_affinity` (`coding-loop/FR-349`); 1.0 is the equal-set rule.
   defp alike?(a, b, ctx),
@@ -1445,7 +1465,7 @@ defmodule Lagrange.Loop.Watch do
         lane_kind: Metadata.text(change.metadata, "lane_kind"),
         locks: Locks.of(keys, row.exclusive),
         claim: claims[row.id],
-        apps: apps(keys),
+        apps: with([] <- apps(keys), do: written_keys(all)),
         tasks: Enum.count(all, &Tasks.runnable?/1),
         ticked: Enum.any?(all, &(&1.box == :ticked)),
         tasks_file: File.exists?(Path.join([view, change.dir, "tasks.md"])),
@@ -1492,6 +1512,16 @@ defmodule Lagrange.Loop.Watch do
       {n, ""} -> n
       _ -> nil
     end
+  end
+
+  # `coding-loop/FR-349`: the keys of the open tasks' write sets (`coding-loop/FR-347`),
+  # an app by its name and a directory by its path and a trailing `/`.
+  defp written_keys(tasks) do
+    for task <- tasks,
+        Tasks.runnable?(task),
+        key <- Batch.keys(task),
+        uniq: true,
+        do: if(match?({:app, _}, key), do: elem(key, 1), else: elem(key, 1) <> "/")
   end
 
   defp apps(nil), do: []

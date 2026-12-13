@@ -29,6 +29,20 @@ defmodule Lagrange.Loop.BatchSizeTest do
     end
   end
 
+  # {the task's {tokens:}, the session's closed sizes, the product's closed sizes, the estimate}
+  @estimates [
+    {50_000, [90_000], [70_000], 50_000},
+    {nil, [90_000, 30_000], [70_000], 60_000},
+    {nil, [], [70_000, 50_000], 60_000},
+    {nil, [], [], 80_000}
+  ]
+
+  test "a task's estimate is its tokens, else the session's mean, else the product's, else the static figure" do
+    for {tokens, sizes, history, estimate} <- @estimates do
+      assert Batch.estimate(%{estimate: tokens}, sizes, history) == estimate
+    end
+  end
+
   @a "4.2 `after_accept/1`, `FR-003/S1` in `production/report_accept_test.exs` and `production/stock_property_test.exs`"
   @b "4.3 `production_volume/2` and `capacity_remaining/3`, `FR-004/S1` in `production/volume_test.exs` and `volume_property_test.exs`"
 
@@ -38,6 +52,6 @@ defmodule Lagrange.Loop.BatchSizeTest do
     assert a.paths == ["production/report_accept_test.exs", "production/stock_property_test.exs"]
     assert b.paths == ["production/volume_test.exs", "volume_property_test.exs"]
     assert Batch.affinity(Batch.new(a, "opus", :line), b) == 1.0
-    assert Batch.refusal(Batch.new(a, "opus", :line), b, "opus", :line, 6, :affinity, 0.2) == nil
+    assert Batch.refusal(Batch.new(a, "opus", :line), b, "opus", :line, nil) == nil
   end
 end
