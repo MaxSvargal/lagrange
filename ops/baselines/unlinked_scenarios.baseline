@@ -1054,3 +1054,4 @@ coding-loop/FR-1980/S1  # owner: replace-prepush-with-an-async-mix-check until: 
 deployment/FR-295/S2  # owner: replace-prepush-with-an-async-mix-check until: 2027-01-13
 deployment/FR-295/S3  # owner: replace-prepush-with-an-async-mix-check until: 2027-01-13
 deployment/FR-295/S4  # owner: replace-prepush-with-an-async-mix-check until: 2027-01-13
+deployment/FR-349/S3  # owner: replace-prepush-with-an-async-mix-check until: 2027-01-13

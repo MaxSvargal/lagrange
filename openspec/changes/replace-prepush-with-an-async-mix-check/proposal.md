@@ -52,6 +52,7 @@ None.
 ### Modified Capabilities
 
 - `deployment`: `deployment/FR-295` (removed), `deployment/FR-9182` and `deployment/FR-9181` (added).
+- `loop-host`: `deployment/FR-349` (removed: staging runs no prepush), `deployment/FR-9339` (added: the slice and its run units, as before).
 - `coding-loop`: `coding-loop/FR-10017` (added), `coding-loop/FR-1648` (modified), `coding-loop/FR-1980` (removed).
 - `staging-deploy`: `coding-loop/FR-045` (modified), `coding-loop/FR-320` (removed).
 - `verification`: `verification/FR-066` (modified).

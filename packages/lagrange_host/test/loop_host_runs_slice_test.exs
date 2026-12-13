@@ -46,6 +46,7 @@ echo "systemctl $*" >> "$STUB_LOG"
   end
 
   @tag scenario: "deployment/FR-349/S1"
+  @tag scenario: "deployment/FR-9339/S1"
   test "S1 the runs slice holds both ceilings below app.slice's and settles", %{tmp_dir: dir} do
     {out, 0} = converge(dir)
     assert out =~ ~r/changed=[1-9]/, out
