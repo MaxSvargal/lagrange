@@ -128,7 +128,7 @@ defmodule Lagrange.Loop.Config do
   @defaults [
     gate: "precommit",
     task_gate: :async,
-    finish_gate: "prepush",
+    finish_gate: "precommit",
     archive_gate: ["openspec validate --strict", "mix gatehouse.openspec.check"],
     repairs: 2,
     forbidden_env: [],

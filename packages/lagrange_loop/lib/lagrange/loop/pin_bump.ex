@@ -195,7 +195,7 @@ defmodule Lagrange.Loop.PinBump do
   defp landed(root, dir, branch, base, tag, config, opts) do
     grade =
       opts[:grade] ||
-        fn wt -> Gate.check(wt, config[:finish_gate] || "prepush", base, env: []) end
+        fn wt -> Gate.check(wt, config[:finish_gate] || "precommit", base, env: []) end
 
     case Land.queued(root, dir, branch, Land.branch_of(root, base),
            subject: "Move the Lagrange pin to #{tag}",

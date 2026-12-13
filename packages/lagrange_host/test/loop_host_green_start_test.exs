@@ -93,7 +93,7 @@ esac
       on_exit(fn -> File.chmod(mirror, 0o755) end)
 
       {out, code} =
-        System.cmd(@green, [mirror, helper, "demo"],
+        System.cmd(@green, ["--all-tiers", mirror, helper, "demo"],
           stderr_to_stdout: true,
           env: [
             {"XDG_STATE_HOME", state},

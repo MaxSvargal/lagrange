@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Managed by ops/ansible (role loop_host, deployment/FR-9181).
+#
+# Rerun a red check's failing steps and test files on one commit, for lagrange-green's bisect:
+#   lagrange-check-probe MIRROR SHA [STEP...] -- [FILE...]
+#
+#   Checks SHA out detached in the probe worktree of the mirror's repository, kept between probes so its _build and
+#   deps stay warm ($LAGRANGE_CHECK_PROBE_DIR/REPO, default $XDG_CACHE_HOME/lagrange-check/REPO), and runs there, at
+#   nice 19 with MIX_ENV=test: `mix deps.get`; `mix test` on each FILE, in the directory above its `test/` with the
+#   tree's deps when that directory has none; and `mix gatehouse.step STEP --all` for each STEP whose name does not begin
+#   with `test`. Exit 0 when every command passed, 1 when one failed, 2 when the commit could not be checked out.
+set -uo pipefail
+
+[ $# -ge 2 ] || { printf 'usage: lagrange-check-probe MIRROR SHA [STEP...] -- [FILE...]\n' >&2; exit 2; }
+mirror="$1" sha="$2"
+shift 2
+steps=()
+while [ $# -gt 0 ] && [ "$1" != -- ]; do steps+=("$1"); shift; done
+[ "${1:-}" != -- ] || shift
+files=("$@")
+
+name="$(basename "$mirror" .git)"
+wt="${LAGRANGE_CHECK_PROBE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/lagrange-check}/$name"
+say() { printf 'lagrange-check-probe: %s\n' "$*" >&2; }
+
+if [ -e "$wt/.git" ]; then
+  git -C "$wt" fetch -q "$mirror" "$sha" 2> /dev/null || true
+  git -C "$wt" checkout -q --detach --force "$sha" || { say "$sha cannot be checked out in $wt"; exit 2; }
+  git -C "$wt" clean -q -fd -e deps -e _build || true
+else
+  mkdir -p "$(dirname "$wt")"
+  git --git-dir="$mirror" worktree prune 2> /dev/null || true
+  git --git-dir="$mirror" worktree add -q --detach --force "$wt" "$sha" || { say "no worktree of $sha at $wt"; exit 2; }
+fi
+
+cd "$wt" || exit 2
+export MIX_ENV=test
+status=0
+nice -n 19 mix deps.get > /dev/null || { say "mix deps.get failed at ${sha:0:8}"; exit 1; }
+
+declare -A by_dir=()
+for f in ${files[@]+"${files[@]}"}; do
+  case "$f" in
+    */test/*) d="${f%%/test/*}" rel="test/${f#*/test/}" ;;
+    *) d=. rel="$f" ;;
+  esac
+  by_dir[$d]="${by_dir[$d]:-} $rel"
+done
+for d in "${!by_dir[@]}"; do
+  # shellcheck disable=SC2086 # one word per test file
+  (cd "$d" && { [ -d deps ] || [ ! -d "$wt/deps" ] || export MIX_DEPS_PATH="$wt/deps"; } && nice -n 19 mix test ${by_dir[$d]}) ||
+    { say "mix test${by_dir[$d]} in $d failed at ${sha:0:8}"; status=1; }
+done
+
+for s in ${steps[@]+"${steps[@]}"}; do
+  case "$s" in test*) continue ;; esac
+  nice -n 19 mix gatehouse.step "$s" --all || { say "step $s failed at ${sha:0:8}"; status=1; }
+done
+exit "$status"

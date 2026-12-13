@@ -13,7 +13,7 @@ defmodule Gatehouse.GateSlot do
       )
       # in aliases/0:
       precommit: Gatehouse.GateSlot.alias("gatehouse.run precommit"),
-      prepush: Gatehouse.GateSlot.alias("gatehouse.run prepush", heavy: true)
+      check: Gatehouse.GateSlot.alias("gatehouse.run prepush", heavy: true)
 
   A slot is a listening loopback port the command's process holds, so the
   kernel frees it when the process dies. The slots are the ports from

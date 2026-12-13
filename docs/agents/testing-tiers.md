@@ -38,7 +38,7 @@ A generated app's tests (`Lagrange.TestKit.GeneratedApp`) resolve their
 dependencies offline from the run's cache (`testing/FR-042`): one directory
 per lockfile hash under `$LAGRANGE_GENERATED_DEPS` (default
 `$TMPDIR/lagrange-generated-deps`), copied into each app with `HEX_OFFLINE=1`.
-`mix prepush` fills it before the machine-global lanes start;
+`mix check` fills it before the machine-global lanes start;
 Axonn's `mix test.generated_deps` fills it by hand, network up. A lockfile
 with no cache gets one built from this checkout's `deps`, fetching only what
 they lack; a fill that fails names the lockfile hash and that task. Only

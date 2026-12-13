@@ -9,11 +9,11 @@ run hangs, or before recording a speed. The run table is in
 **Lines code in parallel; heavy runs take turns** (`testing/FR-935`). While
 iterating run the failing tests, then `mix test.affected`, then the
 steps you touched with `mix gatehouse.step NAME`; the commit runs the
-cheap gates on the staged tree. [`mix prepush`](gates.md#push) runs the full suite.
+cheap gates on the staged tree. [`mix check`](gates.md#push) runs the full suite.
 
 **A machine runs `GATEHOUSE_HEAVY_RUNS` heavy runs at a time, one unless set**
 (`testing/FR-935`; a loop host sets 2). `mix test.lanes`, `mix test.lanes
---full`, `mix prepush`, a Molecule scenario and an image-building test hold a
+--full`, `mix check`, a Molecule scenario and an image-building test hold a
 seat, a loopback port from 47047 down in steps of two; one beyond the count
 waits and prints who holds the first. A light run, `mix test`, `mix
 precommit` or the commit's own gate, takes no seat and waits on no seat. A
@@ -59,7 +59,7 @@ with the wall time line. (unenforced)
 
 **Gate commands take a gate slot before they compile** (`testing/FR-1181`).
 `mix precommit`, `mix test.affected`, the lane sets and `mix openspec.check`
-take any slot of the machine's pool; `mix prepush`, `mix test.lanes` and `mix
+take any slot of the machine's pool; `mix check`, `mix test.lanes` and `mix
 gatehouse.handback` take all but the last, so a light run always has one. The
 pool is `GATEHOUSE_GATE_SLOTS`, else the larger of 1 and the smaller of the
 schedulers over 4 and the free GiB over 6. A slot is a loopback port from 46947
@@ -111,7 +111,7 @@ path dependency declared `only:` within `[:dev, :test]` enters only through
 the files its `mix.exs` evaluates from it and the modules its `lib` names.
 A project whose inputs cannot be hashed always runs, a failure records no
 pass, and a step whose every project passed ends before its tool starts,
-counted as passed earlier. `mix prepush --all` ignores the skip and runs
+counted as passed earlier. `mix check --all` ignores the skip and runs
 every project.
 (check: ops/test/gates/static_skip_test.exs)
 

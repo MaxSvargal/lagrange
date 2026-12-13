@@ -121,7 +121,7 @@ setting `limits`. The loop runs `watch` as a service; you do not call it.
 | `mix lagrange.land BRANCH... --name NAME` | land a batch of finished lanes: merge in a `land/` tree, one prepush, print the push |
 | `mix gatehouse.openspec.task_commit CHANGE --ticked` | a lane's one commit at its end, of every task the staged `tasks.md` ticks (`CHANGE TASK`: one task, the runner's shape and a lane's checkpoint) |
 | `mix precommit` | the one gate of a lane, run once on the head when its tasks are committed; a lane task commit runs only the guards, and an orchestrator commit runs it in the `pre-commit` hook on the staged tree, reusing step passes by key |
-| `mix prepush` | the whole-tree gate, before a merge into the base |
+| `mix check` | the whole-tree proof the check host runs after each move of main, never before a landing |
 | `lagrange-prepush [--supersede] [REPO] BRANCH [SHA]` on the loop host | one prepush runs per repository and branch: a start of a sibling sha is refused with exit 2 naming the live run, `--supersede` cancels it, and a start of a sha already queued or running attaches to it (`deployment/FR-393`) |
 | `lagrange-prepush --attach [REPO] BRANCH`, `--wait SHA` | reattach to the newest run of a branch, or wait on a run again after a lost wait; a killed waiter leaves the run alone, and `--wait` can repeat (`deployment/FR-394`) |
 | `mix gatehouse.heavy cancel ID [--note TEXT]` | stop your own heavy run by the id `enqueue` printed: a queued one before it starts, a running one with every process it started, exit 130; an ended run is refused. Never `pkill` or `killall` a run by name |

@@ -3,8 +3,8 @@ defmodule Ops.Land do
   The orchestrator's landing of branches up to the push
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
-  `origin/main` merged in, one whole `mix prepush`, then `origin/main` fetched again: when it
-  moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
+  `origin/main` merged in, one whole `mix check`, then `origin/main` fetched again: when it
+  moved, it is merged and the check reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
   lock's directory before the prepush (`coding-loop/FR-255`). It starts no
   real agent turn (`coding-loop/FR-1972`). It returns
@@ -108,7 +108,7 @@ defmodule Ops.Land do
          before = head(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
-         :ok <- gate(mix, dir, ["prepush"], env),
+         :ok <- gate(mix, dir, ["check"], env),
          :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
         :moved when rounds > 1 -> gated(mix, dir, env, rounds - 1)

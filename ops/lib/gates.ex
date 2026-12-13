@@ -188,7 +188,7 @@ defmodule Ops.Gates do
   def tables do
     [
       {:precommit, :steps, "`mix precommit`"},
-      {:prepush, :steps, "`mix prepush`"},
+      {:prepush, :steps, "`mix check`"},
       {:openspec_check, :checks, "`mix openspec.check`"},
       {:live, :steps, "`mix gatehouse.run live`"}
     ]

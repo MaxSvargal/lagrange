@@ -183,7 +183,7 @@ defmodule Gatehouse.HeavyRun.Seat do
       end
 
     case words do
-      ["mix", "prepush" | _] -> "prepush"
+      ["mix", p | _] when p in ["check", "prepush"] -> "prepush"
       ["mix", "gatehouse.step", name | _] -> same_kind("step:" <> name)
       words -> words |> Enum.take(2) |> Enum.join(" ")
     end

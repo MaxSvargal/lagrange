@@ -27,7 +27,7 @@ defmodule Example.MixProject do
 
   def cli do
     [
-      preferred_envs: [precommit: :test, prepush: :test, fix: :test, "openspec.check": :test]
+      preferred_envs: [precommit: :test, check: :test, fix: :test, "openspec.check": :test]
     ]
   end
 
@@ -75,7 +75,7 @@ defmodule Example.MixProject do
     [
       setup: ["deps.get", "gatehouse.merge_driver", "gatehouse.openspec.schemas"],
       precommit: ["gatehouse.run precommit"],
-      prepush: ["gatehouse.run prepush"],
+      check: ["gatehouse.run prepush"],
       fix: ["gatehouse.fix"],
       "openspec.check": ["gatehouse.openspec.check"]
     ]

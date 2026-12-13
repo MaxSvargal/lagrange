@@ -6,7 +6,7 @@ defmodule Gatehouse.GateAlias do
 
       Code.require_file("deps/gatehouse/priv/mix/gate_alias.exs", __DIR__)
       # in aliases/0:
-      prepush: Gatehouse.GateAlias.wrap(:prepush, ["compile", "test"])
+      check: Gatehouse.GateAlias.wrap(:prepush, ["compile", "test"])
 
   Mix stops an alias at its first failing step, so the appended
   `gatehouse.passed.record GATE` runs only after the steps before it passed.

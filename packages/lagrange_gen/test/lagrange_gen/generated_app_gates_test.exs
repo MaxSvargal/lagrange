@@ -44,7 +44,8 @@ defmodule LagrangeGen.GeneratedAppGatesTest do
 
     mix = File.read!(Path.join(@base, "mix.exs.eex"))
     assert mix =~ ~s(precommit: [&fetch_locked/1, "gatehouse.run precommit"])
-    assert mix =~ ~s(prepush: [&fetch_locked/1, "gatehouse.run prepush"])
+    assert mix =~ ~s(check: [&fetch_locked/1, "gatehouse.run prepush"])
+    refute mix =~ "prepush:"
   end
 
   @tag subject: "LagrangeGen.Lanes.base_lanes/one-lane-runs-the-app-suite"

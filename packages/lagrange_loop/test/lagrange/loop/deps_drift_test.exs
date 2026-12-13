@@ -79,7 +79,7 @@ defmodule Lagrange.Loop.DepsDriftTest do
 
           0
 
-        "mix " <> gate when gate in ["precommit", "prepush"] ->
+        "mix " <> gate when gate == "precommit" ->
           Map.get(gates, gate, 0)
 
         "git " <> args ->
@@ -118,20 +118,20 @@ defmodule Lagrange.Loop.DepsDriftTest do
   end
 
   @tag scenario: "coding-loop/FR-804/S2"
-  test "a red bump is pushed and opens one keyed item naming the prepush and its log", ctx do
-    assert {:ok, [{"deps-jason-2.0.0", {:failed, "prepush", log}}]} =
-             drift(ctx, [@jason], %{"prepush" => 1})
+  test "a red bump is pushed and opens one keyed item naming the precommit and its log", ctx do
+    assert {:ok, [{"deps-jason-2.0.0", {:failed, "precommit", log}}]} =
+             drift(ctx, [@jason], %{"precommit" => 1})
 
     lane = "lane/deps-jason-2.0.0"
     assert git!(ctx.server, ["show", lane <> ":mix.exs"]) =~ ~s|{:jason, "~> 2.0"}|
-    assert File.read!(log) =~ "ran mix prepush"
+    assert File.read!(log) =~ "ran mix precommit"
 
-    assert [%{data: %{"outcome" => "failed", "step" => "prepush", "log" => ^log}}] =
+    assert [%{data: %{"outcome" => "failed", "step" => "precommit", "log" => ^log}}] =
              bumps(ctx.root)
 
     assert [item] = items(ctx.root)
     assert item.key == "deps:jason:2.0.0"
-    assert item.reason =~ "prepush"
+    assert item.reason =~ "precommit"
     assert item.evidence == log
   end
 
@@ -139,7 +139,7 @@ defmodule Lagrange.Loop.DepsDriftTest do
   test "a lane the server holds is not opened again", ctx do
     git!(ctx.root, ["push", "-q", "server", "main:refs/heads/lane/deps-idna-6.1.2"])
 
-    assert {:ok, [{"deps-idna-6.1.2", :held}]} = drift(ctx, [@idna], %{"prepush" => 1})
+    assert {:ok, [{"deps-idna-6.1.2", :held}]} = drift(ctx, [@idna], %{"precommit" => 1})
 
     refute_received {:lane, _}
     refute_received {:ran, _}
