@@ -179,7 +179,8 @@ defmodule LagrangeHost.LoopHostMsgcheckHookTest do
       {"the listed forwarder", target, ["lagrange-forward=dev"], :admitted},
       {"no option on an unarmed target", target, [], :judged},
       {"a host the target does not list", target, ["lagrange-forward=intruder"], :judged},
-      {"the forwarder's option on a mirror that is no target", nil, ["lagrange-forward=dev"], :judged}
+      {"the forwarder's option on a mirror that is no target", nil, ["lagrange-forward=dev"],
+       :judged}
     ]
 
     for {{label, file, options, result}, i} <- Enum.with_index(rows) do
@@ -193,7 +194,8 @@ defmodule LagrangeHost.LoopHostMsgcheckHookTest do
 
       case result do
         :admitted ->
-          assert status == 0 and git!(ctx.mirror, ["rev-parse", "main"]) == sha, "#{label}: #{out}"
+          assert status == 0 and git!(ctx.mirror, ["rev-parse", "main"]) == sha,
+                 "#{label}: #{out}"
 
         :judged ->
           assert status != 0 and out =~ "commit #{sha} holds Cyrillic", "#{label}: #{out}"

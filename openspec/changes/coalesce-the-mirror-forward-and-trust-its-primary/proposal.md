@@ -5,10 +5,11 @@ hung `hooks/pre-receive` and as many `git-receive-pack /srv/git/resher.git`, 207
 37 h), 2176 ssh sessions, 50% system CPU from fork churn and 7 GB of swap. 130's RESHER main stayed at ee220221e
 (2026-12-10), 1078 commits behind 178.
 
-- 178, the git primary, forwards every push to 130's mirror from the background forward of `post-receive.j2`
-  (`deployment/FR-303`, `deployment/FR-455`, `deployment/FR-1529`, `deployment/FR-2302`): one forward per push, with no
+- 178, the git primary, forwards every push to 130's mirror from the background forward of
+  `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2` (`deployment/FR-303`, `deployment/FR-455`, `deployment/FR-1529`, `deployment/FR-2302`): one forward per push, with no
   timeout and no coalescing.
-- 130's mirror runs `lagrange-msgcheck-pre-receive` (`deployment/FR-604`) on every push, the forwarded ones included.
+- 130's mirror runs `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive`
+  (`deployment/FR-604`) on every push, the forwarded ones included.
   Since 2026-12-10 18:50 RESHER main holds Cyrillic commit messages (the owner lifted the English-only rule for RESHER
   that day, `verification/FR-1041`), and every forward of main was refused.
 - Each refused forward judged all 1078 new commits again, one `git log | grep | cut | tr` chain per sha. With over
@@ -16,7 +17,7 @@ hung `hooks/pre-receive` and as many `git-receive-pack /srv/git/resher.git`, 207
 - Nobody noticed for 2.5 days: no alert follows a forward that a target refuses again and again.
 
 The forward target already admits a forwarded push only from the forwarders it lists (`deployment/FR-2043`,
-`deployment/FR-2047`). The primary judged the commits when they landed there, so the target judged them a second
+`deployment/FR-2047`, `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-msgcheck-pre-receive:13-16`). The primary judged the commits when they landed there, so the target judged them a second
 time, with no extra protection.
 
 ## What Changes
@@ -67,11 +68,13 @@ on 178.
 
 ## Consumers
 
+- Lagrange's `packages/lagrange_host/priv/ansible/roles/loop_host/templates/post-receive.j2`, for every product mirrored
+  on a fleet: no visible change while forwards land; a target that refuses three times raises one person alert.
 - RESHER: its forwards from 178 land on 130 again; 130's main follows 178's main.
-- Lagrange and every product mirrored on a fleet: no visible change while forwards land; a target that refuses three
-  times raises one person alert.
 
-Cost: a converge of `loop_host` on each mirror host. Escape hatch: restore the previous hook files from git.
+Cost: a converge of `loop_host` on each mirror host.
+
+Escape hatch: restore the previous hook files from git.
 
 ## Metric
 

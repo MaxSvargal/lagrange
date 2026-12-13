@@ -277,7 +277,8 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
     mark = Path.join(f.mirror, "forward-pending-#{f.id}")
 
     rows = [
-      {"a new main while a forward runs", fn -> commit!(work, "n1.txt") && ["main", "main:side"] end,
+      {"a new main while a forward runs",
+       fn -> commit!(work, "n1.txt") && ["main", "main:side"] end,
        %{"main" => :mirror, "side" => :mirror}},
       {"a deleted branch while a forward runs", fn -> [":side"] end, %{"side" => nil}}
     ]
@@ -288,7 +289,9 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
       {out, status} = forward!(work, f.mirror, refspecs, lock)
       assert status == 0, "#{label}: #{out}"
       assert File.exists?(mark), label
-      assert before == for(name <- Map.keys(expect), into: %{}, do: {name, ref(f.target, name)}), label
+
+      assert before == for(name <- Map.keys(expect), into: %{}, do: {name, ref(f.target, name)}),
+             label
 
       {out, status} = drain!(f.mirror)
       assert status == 0, "#{label}: #{out}"
@@ -296,7 +299,9 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
 
       for {name, want} <- expect do
         want = if want == :mirror, do: ref(f.mirror, name), else: want
-        assert ref(f.target, name) == want, "#{label}, #{name}: " <> File.read!(Path.join(f.mirror, "forward.log"))
+
+        assert ref(f.target, name) == want,
+               "#{label}, #{name}: " <> File.read!(Path.join(f.mirror, "forward.log"))
       end
     end
   end
@@ -355,7 +360,10 @@ defmodule LagrangeHost.LoopHostForwardTargetTest do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
-    for {name, body} <- [{"systemctl", "#!/bin/sh\nexit 0\n"}, {"journalctl", "#!/bin/sh\nexit 0\n"}] do
+    for {name, body} <- [
+          {"systemctl", "#!/bin/sh\nexit 0\n"},
+          {"journalctl", "#!/bin/sh\nexit 0\n"}
+        ] do
       File.write!(Path.join(bin, name), body)
       File.chmod!(Path.join(bin, name), 0o755)
     end
