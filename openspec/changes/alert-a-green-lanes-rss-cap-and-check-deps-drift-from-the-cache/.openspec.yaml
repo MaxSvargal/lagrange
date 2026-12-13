@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: draft
+metric: gate_red_runs_after_green_tests lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

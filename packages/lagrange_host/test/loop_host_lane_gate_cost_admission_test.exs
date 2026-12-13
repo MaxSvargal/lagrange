@@ -1,5 +1,6 @@
 # protects: testing/FR-1571/S1 to S3, a lane gate run is admitted only while its measured cost and the costs of the runs
 # already admitted fit the host's cores, and otherwise waits in the heavy queue naming its place, cost and cores in use;
+# a gate with no history counts as its kind's median;
 # testing/FR-1572/S1, a run at its wall with alone reruns pending or an overloaded host ends in overload with 75, not 124
 defmodule LagrangeHost.LoopHostLaneGateCostAdmissionTest do
   use ExUnit.Case, async: true
@@ -259,16 +260,17 @@ exit "$code"
   describe "testing/FR-1571/S3" do
     @describetag scenario: "testing/FR-1571/S3"
 
-    test "a run with no history counts as the largest cost", %{tmp_dir: dir} do
+    test "a run with no history counts as its kind's median, an outlier left out", %{tmp_dir: dir} do
       bundle = lane_bundle(dir)
       gate(dir, "echo 'gate ran'\n")
-      history(dir, ["precommit 50 10", "precommit 200 10"])
-      admitted(dir, [{"a", "precommit", 14}])
+      history(dir, ["step:a 50 10", "step:b 60 10", "step:c 14578 100", "precommit 2000 10"])
+      admitted(dir, [{"a", "precommit", 28}])
 
-      {out, 75} = entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], ["prepush", "--wait"])
+      {out, 75} =
+        entry(dir, bundle, [{"LANE_GATE_LOAD_WAIT_S", "3"}], ["step:credo", "--wait"])
 
       assert out =~
-               "lagrange-lane-gate: place 1, cost 20, 14 of 32 cores in use; the run waits in the heavy queue",
+               "lagrange-lane-gate: place 1, cost 5.5, 28 of 32 cores in use; the run waits in the heavy queue",
              out
 
       refute out =~ "gate ran", out

@@ -76,7 +76,8 @@
 #   with that exit, and its own waits on the unit's stop end within the grace (deployment/FR-1606).
 #
 #   A run is admitted by its cost too (testing/FR-1571): the median cpu_s / wall_s of the last five runs of its gate,
-#   or the largest cost of REPO with none, in lane-gate-REPO-cost/runs (LANE_GATE_COST_DIR), one "GATE CPU_S WALL_S"
+#   else of the recent runs of its kind (files, mix, precommit, precommit-step, step, prepush), a run over twice its
+#   kind's median left out, else 2 cores for a light gate and its weight for a heavy one, in lane-gate-REPO-cost/runs (LANE_GATE_COST_DIR), one "GATE CPU_S WALL_S"
 #   line per finished run, its CPU from the unit's cgroup. The admitted runs each hold admitted/PID ("GATE COST PID"),
 #   removed at exit. A run fits while their costs and its own are at most the cores times LANE_GATE_COST_PER_CPU (1.0;
 #   0 turns the rule off); one that does not fit is refused with "cost C of GATE does not fit, U of N cores in use",
@@ -1470,19 +1471,37 @@ read_load() {
 }
 over_ceiling() { awk -v l="${five:-0}" -v c="$ceiling" 'BEGIN { exit !(l >= c) }'; }
 
-# The cost of a run of GATE in cores (testing/FR-1571): the median cpu_s / wall_s of the last five runs of GATE, or,
-# with none, the largest cost of any gate of REPO, 0 with no history.
+# The cost of a run of GATE in cores (testing/FR-1571): of the last 25 runs of its kind (the name before its first
+# ":"), those at most twice their median, the median cpu_s / wall_s of the last five of GATE, else of them all; with
+# none, 2 for a light gate and its weight for a heavy one.
 cost_dir="${LANE_GATE_COST_DIR:-$LANE_GATE_LOGS/lane-gate-$repo-cost}"
 cost_of() {
-  awk -v g="$1" '
-    $3 > 0 { r = $2 / $3; if (r > top) top = r; if ($1 == g) { last[n % 5] = r; n++ } }
-    END {
-      k = n < 5 ? n : 5
-      if (k == 0) { printf "%g", top + 0; exit }
-      for (i = 0; i < k; i++) v[i] = last[i]
+  local fallback=2
+  light_gate "$1" || fallback="$(weight_of "$1")"
+  awk -v g="$1" -v f="$fallback" '
+    function kind(s) { sub(/:.*/, "", s); return s }
+    function median(a, from, to,    i, j, k, t, v) {
+      k = 0
+      for (i = from; i < to; i++) v[k++] = a[i]
       for (i = 1; i < k; i++) for (j = i; j > 0 && v[j - 1] > v[j]; j--) { t = v[j]; v[j] = v[j - 1]; v[j - 1] = t }
-      printf "%g", (k % 2) ? v[int(k / 2)] : (v[k / 2 - 1] + v[k / 2]) / 2
-    }' "$cost_dir/runs" 2> /dev/null || printf 0
+      return (k % 2) ? v[int(k / 2)] : (v[k / 2 - 1] + v[k / 2]) / 2
+    }
+    BEGIN { gk = kind(g) }
+    $3 > 0 && kind($1) == gk { name[n % 25] = $1; r[n % 25] = $2 / $3; n++ }
+    END {
+      if (n == 0) { printf "%g", f; exit }
+      k = n < 25 ? n : 25
+      for (i = 0; i < k; i++) all[i] = r[(n - k + i) % 25]
+      m = median(all, 0, k)
+      for (i = 0; i < k; i++) {
+        x = all[i]
+        if (x > 2 * m) continue
+        kept[a++] = x
+        if (name[(n - k + i) % 25] == g) own[o++] = x
+      }
+      if (o > 0) printf "%g", median(own, o > 5 ? o - 5 : 0, o)
+      else printf "%g", median(kept, 0, a)
+    }' "$cost_dir/runs" 2> /dev/null || printf '%s' "$fallback"
 }
 # The cores the admitted runs of REPO hold: a file per run, "GATE COST PID", dropped once its entry is gone.
 cost_in_use() {
@@ -1653,7 +1672,6 @@ measured_busy() {
     return 0
   fi
   need="$(cost_of "$1")"
-  awk -v c="$need" 'BEGIN { exit !(c + 0 > 0) }' || need="$(weight_of "$1")"
   if light_gate "$1" && [ "$cls" != lane ]; then need="$(awk -v n="$need" -v m="$min" 'BEGIN { printf "%g", n < m ? n : m }')"; fi
   owed="$(cpu_due)"
   if awk -v i="$idle" -v o="$owed" -v n="$need" 'BEGIN { exit !(i - o < n) }'; then
@@ -2637,7 +2655,8 @@ systemd-run --user --quiet --collect --expand-environment=no --pipe --wait --uni
   --setenv=LANE_GATE_BROWSER_DIR="$browser_dir" \
   --setenv=LANE_GATE_ASSETS_KEY="lane-gate-$repo-$seat" \
   --setenv=LANE_GATE_BROWSER="${LANE_GATE_BROWSER:-}" \
-  ${shield[@]+"${shield[@]}"} "$LANE_GATE_AS" -e -s sh -c "$run"'
+  ${shield[@]+"${shield[@]}"} "$LANE_GATE_AS" -e -s sh -c "( $run
+)"'
 c=$?
 u=$(sed -n "s/^usage_usec //p" "/sys/fs/cgroup$(sed -n "s/^0:://p" /proc/self/cgroup 2>/dev/null)/cpu.stat" 2>/dev/null)
 [ -z "$u" ] || printf "%s\n" "$u" > "$LANE_GATE_EXIT.cpu"

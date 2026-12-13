@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-904/S2
+    test: test/gatehouse/tests/watch_test.exs
+    app: gatehouse

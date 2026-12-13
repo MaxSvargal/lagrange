@@ -10,7 +10,8 @@
 #   first host of LANE_RUN_HOST (space-separated check hosts) over LANE_RUN_SSH (ssh), with LANE_RUN_KEY when set; the
 #   seat's output streams here and its exit is this one's. When the first host answers 75 (every seat busy, or busy
 #   for load) or does not answer (ssh's 255), the run spills to each next host in order with --fallback, which that
-#   host refuses with 75 while its CPU is at its ceiling (testing/FR-9162, coding-loop/FR-1919). When no host takes
+#   host refuses with 75 while its CPU is at its ceiling (testing/FR-9162, coding-loop/FR-1919); any other exit of a
+#   next host with no seat ends the run with that exit and one line naming the host (testing/FR-9162/S6). When no host takes
 #   it, every host is asked again, the first first, every LANE_RUN_POLL_S (30) seconds until the wait, --wait S (0 by
 #   default), ends; then this exits with the first host's code. The gate never runs on this host.
 #   Settings: $LAGRANGE_LANE_RUN_CONF, default ~/.config/lagrange/lane-run.env, written by the role.
@@ -93,14 +94,15 @@ while :; do
     ! grep -q '^lane-gate: seat [0-9]* of ' "$tmp/err" || exit "$code"
     case "$code" in
       75 | 255) [ -n "$first" ] || first="$code" why="$(busy "$code" "$h")" ;;
-      *) [ "$i" -gt 0 ] || exit "$code" ;;
+      *)
+        [ "$i" -gt 0 ] || exit "$code"
+        say "$h refused the spilled run with exit $code and took no seat: its lagrange-lane-gate does not know the flags this client sends (--fallback); converge $h or drop it from the check hosts"
+        exit "$code"
+        ;;
     esac
     next=$((i + 1))
     [ "$next" -lt "${#hosts[@]}" ] || continue
-    case "$code" in
-      75 | 255) say "$(busy "$code" "$h"); the run spills to ${hosts[$next]}" ;;
-      *) say "$h refused with exit $code; the run spills to ${hosts[$next]}" ;;
-    esac
+    say "$(busy "$code" "$h"); the run spills to ${hosts[$next]}"
   done
   if [ "$waited" -ge "$wait_s" ]; then
     say "$why and the wait of $wait_s s is over; nothing ran here"
