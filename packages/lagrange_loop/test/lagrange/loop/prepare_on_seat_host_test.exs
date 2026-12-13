@@ -115,8 +115,10 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
         |> Enum.take_while(&(&1 != :done))
 
       assert seen == fetches, inspect(row)
+
       assert %{data: %{"hit" => ^hit, "miss" => ^miss, "status" => "ok"}} =
-               root |> prepared() |> Enum.max_by(& &1.seq), inspect(row)
+               root |> prepared() |> Enum.max_by(& &1.seq),
+             inspect(row)
     end
   end
 
