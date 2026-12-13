@@ -1,4 +1,4 @@
-# The account's nightly whole proof of every repository marked prepush, in turn (`deployment/FR-295`).
+# The account's whole proof of every repository marked prepush, in turn, nightly only on a set schedule (`deployment/FR-295`).
 - name: The account's user unit directories
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -15,15 +15,24 @@
   loop: [paths.target.wants/lagrange-green.path, timers.target.wants/lagrange-green.timer, lagrange-green.path, lagrange-green.service, lagrange-green.timer]
   register: lagrange_acct_green_old
 
-- name: The account's nightly whole proof's timer and service, written from every prepush row (`deployment/FR-295`)
+- name: The account's whole proof service, written from every prepush row (`deployment/FR-295`)
   ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    src: lagrange-green-full.service.j2
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/lagrange-green-full.service"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
-  loop: [lagrange-green-full.timer, lagrange-green-full.service]
   register: lagrange_acct_green_units
+
+- name: The nightly timer, only on a set `lagrange_loop_green_full_schedule`
+  ansible.builtin.template:
+    src: lagrange-green-full.timer.j2
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/lagrange-green-full.timer"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  when: lagrange_loop_green_full_schedule | length > 0
+  register: lagrange_acct_green_timer
 
 - name: The timer is enabled, so a reboot brings it back
   ansible.builtin.file:
@@ -32,9 +41,18 @@
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     state: link
+  when: lagrange_loop_green_full_schedule | length > 0
   register: lagrange_acct_green_wants
 
-- name: The user manager stops the old green units, reads the units and runs the timer
+- name: Without a schedule the timer and its link are gone
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: [timers.target.wants/lagrange-green-full.timer, lagrange-green-full.timer]
+  when: lagrange_loop_green_full_schedule | length == 0
+  register: lagrange_acct_green_off
+
+- name: The user manager stops the old green units, reads the units and runs or stops the timer
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -45,7 +63,9 @@
       - sh
       - -c
       - |
-        systemctl --user stop lagrange-green.path lagrange-green.timer 2>/dev/null
-        systemctl --user daemon-reload && systemctl --user enable --now lagrange-green-full.timer
-  when: lagrange_acct_green_units is changed or lagrange_acct_green_wants is changed or lagrange_acct_green_old is changed
+        systemctl --user stop lagrange-green.path lagrange-green.timer {{ '' if lagrange_loop_green_full_schedule else 'lagrange-green-full.timer' }} 2>/dev/null
+        systemctl --user daemon-reload {{ '&& systemctl --user enable --now lagrange-green-full.timer' if lagrange_loop_green_full_schedule else '' }}
+  when: >-
+    lagrange_acct_green_units is changed or lagrange_acct_green_timer is changed or lagrange_acct_green_wants is changed
+    or lagrange_acct_green_old is changed or lagrange_acct_green_off is changed
   changed_when: true

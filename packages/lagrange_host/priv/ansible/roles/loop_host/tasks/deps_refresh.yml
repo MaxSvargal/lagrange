@@ -1,33 +1,12 @@
-# The account's weekly refresh of every prepush repository's locks, landed on green (`deployment/FR-1498`).
-- name: The account's user unit directories
+# The retired weekly lock refresh: its units are removed and its timer stopped.
+- name: The lock refresh units are gone
   ansible.builtin.file:
-    path: "{{ lagrange_acct_home }}/{{ item }}"
-    state: directory
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
+    state: absent
+  loop: [timers.target.wants/lagrange-deps-refresh.timer, lagrange-deps-refresh.timer, lagrange-deps-refresh.service]
+  register: lagrange_acct_refresh_gone
 
-- name: The account's weekly refresh timer and service, written from every prepush row
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    mode: "0644"
-  loop: [lagrange-deps-refresh.timer, lagrange-deps-refresh.service]
-  register: lagrange_acct_refresh_units
-
-- name: The refresh timer is enabled, so a reboot brings it back
-  ansible.builtin.file:
-    src: ../lagrange-deps-refresh.timer
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/timers.target.wants/lagrange-deps-refresh.timer"
-    owner: "{{ lagrange_acct_uid }}"
-    group: "{{ lagrange_acct_gid }}"
-    state: link
-  register: lagrange_acct_refresh_wants
-
-- name: The user manager reads the units and runs the refresh timer
+- name: The user manager stops the refresh timer and forgets its units
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -37,6 +16,6 @@
       - "XDG_RUNTIME_DIR=/run/user/{{ lagrange_acct_uid }}"
       - sh
       - -c
-      - systemctl --user daemon-reload && systemctl --user enable --now lagrange-deps-refresh.timer
-  when: lagrange_acct_refresh_units is changed or lagrange_acct_refresh_wants is changed
+      - systemctl --user stop lagrange-deps-refresh.timer lagrange-deps-refresh.service 2>/dev/null; systemctl --user daemon-reload
+  when: lagrange_acct_refresh_gone is changed
   changed_when: true

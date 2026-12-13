@@ -76,7 +76,6 @@ fi
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_prepush_owner" => user(),
         "lagrange_loop_repos" => [%{"name" => "demo", "branch" => "develop", "prepush" => true}],
