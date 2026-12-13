@@ -109,6 +109,25 @@ defmodule Gatehouse.OpenSpec.ArchiveMoveTest do
     assert readonly(root) == :ok
   end
 
+  @tag scenario: "verification/FR-9155/S3"
+  test "an archive staged for its commit passes, and a spec edit staged beside it blocks",
+       %{tmp_dir: root} do
+    repo!(
+      root,
+      @contract ++ ["openspec/specs/**"],
+      Map.put(@contract_files, "specs/orders/spec.md", @delta)
+    )
+
+    git(root, ~w(add -A))
+    assert readonly(root) == :ok
+
+    put(root, "openspec/specs/other/spec.md", @living)
+    git(root, ~w(add -A))
+    assert {:error, text} = readonly(root)
+    assert text =~ "openspec/specs/other/spec.md: added"
+    refute text =~ @spec_path
+  end
+
   @tag scenario: "verification/FR-9155/S4"
   test "a spec edit the archive did not write blocks", %{tmp_dir: root} do
     repo!(
