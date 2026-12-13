@@ -7,7 +7,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   (`deployment/FR-072`).
 
   Additive DDL, concurrent index creation, and row level security
-  (`deployment/FR-383`) and partitions (`deployment/FR-9339`) of a table the same
+  (`deployment/FR-383`) and partitions (`deployment/FR-9341`) of a table the same
   migration creates apply. A drop, a rename or a
   narrowing type change is withheld and recorded against the environment. So is
   anything this module cannot read — **including any `execute` whose argument is
@@ -255,7 +255,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
   # yet. That covers row level security (`deployment/FR-383`) and, in
   # `deployment/FR-2310`, `modify` inside `alter table`, and `create constraint`.
   # The same operations on any other table stay as classified. Partitions of a
-  # created table (`deployment/FR-9339`) count as created from there on.
+  # created table (`deployment/FR-9341`) count as created from there on.
   defp admit_on_created_tables(entries) do
     {admitted, _created} =
       Enum.map_reduce(entries, MapSet.new(), fn entry, created ->
@@ -394,7 +394,7 @@ defmodule Lagrange.Platform.MigrationClassifier do
     end
   end
 
-  # `deployment/FR-9339`: an `execute` string, bare or wrapped in one
+  # `deployment/FR-9341`: an `execute` string, bare or wrapped in one
   # `DO $$ BEGIN ... END $$`, every statement of which is a partition of a
   # created table, row level security on a created table, or `DROP POLICY IF
   # EXISTS` on a partition an earlier statement of the same string made, and at

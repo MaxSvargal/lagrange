@@ -2,7 +2,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
   @moduledoc """
   A partition of a table the same migration creates, with its row level
   security, is additive; a partition of any other table is not
-  (`deployment/FR-9339`).
+  (`deployment/FR-9341`).
   """
   # protects: a generated partitioned ledger is not refused, and a partition of a live table is never waved through
   use ExUnit.Case, async: true
@@ -49,7 +49,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
     "DO $$ BEGIN CREATE TABLE moves_default PARTITION OF moves DEFAULT; ALTER TABLE moves ENABLE ROW LEVEL SECURITY; END $$;"
   ]
 
-  @tag scenario: "deployment/FR-9339/S1"
+  @tag scenario: "deployment/FR-9341/S1"
   @tag subject: "Lagrange.Platform.MigrationClassifier/partition-of-created-table-additive"
   test "a partition of a table created earlier in the migration is additive" do
     for sql <- @additive, form <- ["up", "change"] do
@@ -58,7 +58,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
     end
   end
 
-  @tag scenario: "deployment/FR-9339/S3"
+  @tag scenario: "deployment/FR-9341/S3"
   @tag subject: "Lagrange.Platform.MigrationClassifier/partition-counts-as-created"
   test "a partition made earlier counts as created: attach and row level security on it" do
     assert categories("""
@@ -74,7 +74,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
            """) == [:additive, :additive, :additive]
   end
 
-  @tag scenario: "deployment/FR-9339/S2"
+  @tag scenario: "deployment/FR-9341/S2"
   @tag subject: "Lagrange.Platform.MigrationClassifier/partition-generated-ledger-additive"
   test "the generated partitioned ledger migration is additive throughout" do
     assert {:ok, ops} = @fixture |> File.read!() |> MigrationClassifier.classify()
@@ -82,7 +82,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
     assert Enum.any?(ops, &(&1.statement =~ "PARTITION OF inventory_stock_demand_movements"))
   end
 
-  @tag scenario: "deployment/FR-9339/S4"
+  @tag scenario: "deployment/FR-9341/S4"
   @tag subject: "Lagrange.Platform.MigrationClassifier/partition-of-existing-table-unclassifiable"
   test "a partition of a table the migration did not create, or before its create, stays unclassifiable" do
     for sql <- @additive do
@@ -105,7 +105,7 @@ defmodule Lagrange.Platform.MigrationClassifierPartitionTest do
     end
   end
 
-  @tag scenario: "deployment/FR-9339/S5"
+  @tag scenario: "deployment/FR-9341/S5"
   @tag subject: "Lagrange.Platform.MigrationClassifier/partition-block-extras-unclassifiable"
   test "a block holding anything else, or no partition, stays unclassifiable" do
     partition = "CREATE TABLE moves_default PARTITION OF moves DEFAULT;"

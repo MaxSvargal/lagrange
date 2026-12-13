@@ -11,7 +11,7 @@ Marking the migration `@contraction true` would be a false claim: it drops and n
 
 ## What Changes
 
-- **A partition of a table the migration creates is additive (`deployment/FR-9339`).** One literal `execute` string, bare or in one `DO $$ BEGIN ... END $$`, is additive when it holds a partition statement and every statement is a `CREATE TABLE [IF NOT EXISTS] p PARTITION OF t` or `ALTER TABLE t ATTACH PARTITION p` on created tables, row level security of `deployment/FR-383` on a created table, or `DROP POLICY IF EXISTS` on a partition the same string made. A partition so made counts as created for the rest of the body.
+- **A partition of a table the migration creates is additive (`deployment/FR-9341`).** One literal `execute` string, bare or in one `DO $$ BEGIN ... END $$`, is additive when it holds a partition statement and every statement is a `CREATE TABLE [IF NOT EXISTS] p PARTITION OF t` or `ALTER TABLE t ATTACH PARTITION p` on created tables, row level security of `deployment/FR-383` on a created table, or `DROP POLICY IF EXISTS` on a partition the same string made. A partition so made counts as created for the rest of the body.
 - Anything else in the string, a partition of a table that exists before, and a string without a partition stay unclassifiable; the one-statement rule of `deployment/FR-383` holds for every other string.
 
 ## Non-Goals
@@ -27,7 +27,7 @@ None.
 
 ### Modified Capabilities
 
-- `deployment`: `deployment/FR-9339` (added), extending the rule of `deployment/FR-383`.
+- `deployment`: `deployment/FR-9341` (added), extending the rule of `deployment/FR-383`.
 
 ## Metric
 
