@@ -22,7 +22,7 @@ defmodule Lagrange.Loop.OutcomeFiguresTest do
       })
 
     {{:ok, :converged, loop}, _} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, calls: [41_000]}])
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, calls: [20_000, 41_000]}])
 
     [closed] = events(loop, "closed")
     data = outcome(root)
@@ -39,7 +39,7 @@ defmodule Lagrange.Loop.OutcomeFiguresTest do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
 
     {{:ok, :converged, _loop}, _} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, calls: [12_000]}])
+      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}, calls: [5_000, 12_000]}])
 
     data = outcome(root)
 

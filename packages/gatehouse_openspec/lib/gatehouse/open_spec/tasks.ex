@@ -112,11 +112,15 @@ defmodule Gatehouse.OpenSpec.Tasks do
   @spec deferred?(task()) :: boolean()
   def deferred?(task), do: Map.has_key?(task.markers, "later")
 
-  @doc "The repository paths `text` names in backticks: a path with a slash or a source file name."
+  @doc """
+  The repository paths `text` names in backticks: a path with a slash or a
+  source file name, not a scenario id nor a function reference
+  (`open_items/2`).
+  """
   @spec paths(String.t()) :: [String.t()]
   def paths(text) do
     for [_, path] <- Regex.scan(@path, text),
-        not Regex.match?(~r/^[a-z0-9-]+\/FR-\d+/, path),
+        not Regex.match?(~r/^(?:[a-z0-9-]+\/)?FR-\d+|\/\d+$/, path),
         uniq: true,
         do: path
   end
