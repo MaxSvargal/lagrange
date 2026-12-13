@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: person_asks_per_50_closed_tasks lower
