@@ -3459,16 +3459,9 @@ defmodule Lagrange.Loop.Runner do
   # The sizes of the product's last closed tasks (`coding-loop/FR-052`).
   defp closed_sizes(st) do
     Event
-    |> Ash.Query.for_read(:in_repo, %{repo_root: st.root})
-    |> Ash.Query.filter(kind == "closed")
+    |> Ash.Query.for_read(:sized_closes_in_repo, %{repo_root: st.root})
     |> Ash.read!()
-    |> Enum.take(-200)
-    |> Enum.flat_map(fn e ->
-      case e.data["size"] do
-        n when is_integer(n) and n > 0 -> [n]
-        _ -> []
-      end
-    end)
+    |> Enum.map(&trunc(&1.data["size"]))
   end
 
   # The skills a new session is given, with source and hash (`coding-loop/FR-144`).
