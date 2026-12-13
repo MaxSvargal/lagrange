@@ -636,6 +636,16 @@ defmodule LagrangeHost.LoopHostMixTest do
     refute log(dir) =~ "seat mix"
   end
 
+  @tag scenario: "deployment/FR-1676/S4"
+  test "the lane push runs here on a seat build, in this checkout on its branch", %{tmp_dir: dir} do
+    {out, 0} = mix(dir, ["gatehouse.lane.push"])
+    assert log(dir) =~ "seat mix compile in clone env none deps none\n", out
+    refute log(dir) =~ "seat mix gatehouse.lane.push"
+
+    assert log(dir) =~
+             ~r/^local mix do deps\.loadpaths --no-deps-check --no-compile \+ gatehouse\.lane\.push run local-vm build /m
+  end
+
   @tag scenario: "coding-loop/FR-2130/S1"
   test "every loop VM on a seat build loads its paths with no deps check, so none takes the build lock",
        %{
