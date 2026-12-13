@@ -14,7 +14,8 @@
 #   relative to the tree, with an optional :LINE; `mix test` runs exactly those files in the directory that holds that
 #   `test/`, with the tree's deps/ when the directory has none. Its deps are fetched quietly (the last 20 lines when
 #   that fails), and it prints only the failures, the last 20 lines of a directory whose run printed no test summary,
-#   and one line "files: T tests, F failures in D directories, exit S".
+#   and one line "files: T tests, F failures in D directories, exit S"; S is 1, not 0, when a directory printed
+#   no summary or no test ran.
 #   A mix gate, mix:SPEC (deployment/FR-1677), is light too. The mix of a loop host that builds nothing
 #   (`lagrange-mix`, deployment/FR-1676) sends its work tree as the bundle and SPEC, base64 (- and _ for + and /) of
 #   the command's directory, arguments and environment; `lagrange-mix-seat` beside this entry runs that mix command in
@@ -2619,13 +2620,15 @@ prepare='for d in $LANE_GATE_ASSETS_DIRS; do
   "$LANE_GATE_BROWSER" "$LANE_GATE_CLONE_DIR/$d" "$HOME/.local/state/lagrange" "$key" "$HOME" $only || true
 done'
 # A files gate's report (deployment/FR-1623): each failure block of ExUnit, the last 20 lines of a directory whose run
-# printed no test summary, and one summary line. A directory's output begins with its "lane-gate-files: dir" line.
+# printed no test summary, and one summary line. A directory's output begins with its "lane-gate-files: dir" line. A
+# directory with no summary, or no test run but excluded ones, turns an exit 0 into 1.
 # shellcheck disable=SC2016
 files_filter='
 function flush(  i) {
   if (dir == "" || summed) return
   for (i = (c > 20 ? c - 20 : 0); i < c; i++) print tail[i % 20]
   printf "files: %s printed no test summary\n", dir
+  unsummed++
 }
 function sum(  i, n, w) {
   for (i = 1; i < NF; i++) {
@@ -2633,6 +2636,7 @@ function sum(  i, n, w) {
     if (n !~ /^[0-9]+$/) continue
     if (w ~ /^(tests?|doctests?|propert(y|ies))$/) tests += n
     else if (w ~ /^(failures?|invalid)$/) failures += n
+    else if (w == "excluded") excluded += n
   }
 }
 /^lane-gate-files: dir / { flush(); dir = $3; c = 0; summed = 0; block = 0; dirs++; next }
@@ -2643,11 +2647,14 @@ block { print; next }
 /^[0-9]+ .*failures?/ { sum(); summed = 1 }
 END {
   flush()
+  if (status == 0 && (unsummed || tests - excluded <= 0)) status = 1
   printf "files: %d tests, %d failures in %d directories, exit %s\n", tests, failures, dirs, status
+  exit status
 }'
 
 # The shell of a files gate: one `mix test` per directory of its files, in their order, its output in one log the
-# filter reads; it exits with the last non-zero status of those runs.
+# filter reads; it exits with the filter's status: the last non-zero status of those runs, else 1 when the filter finds no
+# summary or no test run, else 0.
 files_run() {
   local dirs="" d p args cmd
   for p in $focus; do
@@ -2668,7 +2675,7 @@ files_run() {
     cmd="$cmd; ( cd $d && { [ -d deps ] || [ ! -d \"\$root/deps\" ] || export MIX_DEPS_PATH=\"\$root/deps\"; } &&"
     cmd="$cmd MIX_ENV=test exec mix test$args ) >> \"\$log\" 2>&1 < /dev/null || status=\$?"
   done
-  printf '%s; awk -v status="$status" %s "$log"; exit "$status"' "$cmd" "'$files_filter'"
+  printf '%s; awk -v status="$status" %s "$log"; exit $?' "$cmd" "'$files_filter'"
 }
 
 # A step runs on the caller's files when it names them, else on the whole tree (testing/FR-1835).

@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.BlockedCheckTest do
   @tag scenario: "coding-loop/FR-780/S1"
   test "a note with no evidence resumes once, then parks quoting the rule", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-    machine = note(%{"kind" => "missing_machine", "text" => "no GPU host", "evidence" => ""})
+    machine = note(%{"kind" => "data_loss", "text" => "drops the users table", "evidence" => ""})
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [%{note: machine}, %{note: machine}, %{write: %{"lib/a.ex" => "a"}}])
@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.BlockedCheckTest do
 
     [run] = runs(loop)
     assert run.state == :waiting
-    assert run.ask =~ "blocked: task 1.1: missing_machine: no GPU host (evidence: none)"
+    assert run.ask =~ "blocked: task 1.1: data_loss: drops the users table (evidence: none)"
     assert run.ask =~ "the runner's rule: a blocked note names its evidence"
     assert [_] = events(loop, "blocked_check")
   end

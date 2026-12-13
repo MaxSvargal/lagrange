@@ -129,6 +129,15 @@ defmodule Lagrange.Loop.Batch do
   end
 
   @doc """
+  A closed task's size (`coding-loop/FR-052`): the session's `peak` less
+  its context when the task started, the peak before the task or, for the
+  session's first task, the context of its first call (`start`), so the
+  session's fixed prefix is not counted as the task's.
+  """
+  @spec size(non_neg_integer(), non_neg_integer(), non_neg_integer() | nil) :: non_neg_integer()
+  def size(peak, start_peak, start), do: max(peak - max(start_peak, start || 0), 0)
+
+  @doc """
   Why the session rotates before a task estimated at `estimate`, or `nil`:
   its peak context plus the estimate exceeds `budget`.
   """

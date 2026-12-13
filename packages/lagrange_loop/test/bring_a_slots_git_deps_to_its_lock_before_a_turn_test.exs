@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2241 a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run parks for the orchestrator
+# protects: coding-loop/FR-2241 a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018)
 defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   @moduledoc """
   On host 178 on 2026-12-08 slot 3 took a branch whose `mix.lock` pinned
@@ -7,7 +7,8 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   """
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.SlotDeps
+  alias Lagrange.Loop.{Blocked, SlotDeps}
+  alias Lagrange.Loop.Store.{Event, Loop}
 
   @tag scenario: "coding-loop/FR-2241/S1"
   test "the action follows the lock ref, the deps ref and a local source" do
@@ -77,10 +78,67 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   end
 
   @tag scenario: "coding-loop/FR-2241/S3"
-  test "a mismatch the refetch cannot mend parks the run for the orchestrator before its turn",
+  test "a mismatch the refetch cannot mend holds the run with no ask before its turn",
        %{dir: dir} do
     {upstream, old, new} = upstream!(dir)
     root = product!(dir, new)
+    {loop, script} = offline(root, upstream, old)
+
+    assert length(ScriptedAgent.requests(script)) == 1
+    assert_received {:refetch, _}
+
+    [run] = Enum.filter(runs(loop), &(&1.task == "1.2"))
+    assert {run.state, run.ask} == {:waiting, nil}
+
+    assert [%{data: data}] =
+             Enum.filter(events(loop, "verdict"), &(&1.data["task"] == "1.2"))
+
+    assert data["hold"] == "env:slot-deps"
+    assert data["blocked_kind"] == "environment"
+    assert data["evidence"] =~ "dep holds #{old}, locked #{new}"
+    assert data["evidence"] =~ "offline"
+    assert Blocked.lifted?(root, "main", "c", data["hold"])
+    assert Enum.map(Blocked.held(root), &elem(&1, 0).id) == [run.id]
+    assert slot_alerts(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-10018/S2"
+  test "the third environment hold of a task alerts the orchestrator", %{dir: dir} do
+    {upstream, old, new} = upstream!(dir)
+    root = product!(dir, new)
+
+    before =
+      Ash.create!(
+        Loop,
+        %{repo_root: root, changes: ["c"], base: "main", kind: "code", owner: "1"},
+        action: :start
+      )
+      |> Ash.update!(%{outcome: :failed}, action: :finish)
+
+    for _ <- 1..(Blocked.env_limit() - 1),
+        do:
+          Ash.create!(
+            Event,
+            %{
+              loop_id: before.id,
+              repo_root: root,
+              change: "c",
+              task: "1.2",
+              kind: "verdict",
+              data: %{"task" => "1.2", "verdict" => "held", "blocked_kind" => "environment"}
+            },
+            action: :record
+          )
+
+    {loop, _script} = offline(root, upstream, old)
+
+    assert [%{ask: nil, state: :waiting}] = Enum.filter(runs(loop), &(&1.task == "1.2"))
+    assert [item] = slot_alerts(root)
+    assert item.addressee == "orchestrator"
+    assert item.reason =~ "held #{Blocked.env_limit()} times"
+  end
+
+  defp offline(root, upstream, old) do
     test = self()
 
     {{:ok, :waiting, loop}, script} =
@@ -91,22 +149,11 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
         end
       )
 
-    assert length(ScriptedAgent.requests(script)) == 1
-    assert_received {:refetch, _}
-
-    [run] = Enum.filter(runs(loop), &(&1.task == "1.2"))
-    assert run.state == :waiting
-    assert run.kind == "harness"
-    assert run.ask =~ "harness:slot-deps"
-    assert run.ask =~ "dep holds #{old}, locked #{new}"
-    assert run.ask =~ "offline"
-
-    assert [item] =
-             Lagrange.Loop.Inbox.items(root)
-             |> Enum.filter(&(&1.key == "harness:c:1.2:slot-deps"))
-
-    assert item.addressee == "orchestrator"
+    {loop, script}
   end
+
+  defp slot_alerts(root),
+    do: Enum.filter(Lagrange.Loop.Inbox.items(root), &(&1.key == "harness:c:1.2:slot-deps"))
 
   # The first turn leaves `deps/dep` at `old` in the worktree, as a branch
   # switch leaves a slot's deps at the previous branch's lock.

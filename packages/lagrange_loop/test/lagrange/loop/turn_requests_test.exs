@@ -133,7 +133,7 @@ defmodule Lagrange.Loop.TurnRequestsTest do
       "done" => "nothing",
       "fragile" => "nothing",
       "next" => "wait",
-      "blocked" => %{"kind" => "missing_machine", "text" => "no GPU host", "evidence" => ""}
+      "blocked" => %{"kind" => "data_loss", "text" => "drops the users table", "evidence" => ""}
     }
 
     {{:ok, :waiting, _loop}, script} =

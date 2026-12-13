@@ -2663,32 +2663,37 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-10018`: deps the refetch left off the lock hold the run with no
+  # ask; the hold lifts on the next pass, which refetches, and the orchestrator is
+  # alerted once the task met `Blocked.env_limit/0` holds.
   defp deps_park(st, task, given, reason) do
     run = given || started(st, task)
-
-    ask =
-      "harness:slot-deps: #{reason}; bring the slot's deps/ to its mix.lock on the host, " <>
-        "then answer with mix lagrange.loop answer"
-
-    Inbox.alert(st.root, st.config, %{
-      kind: "alert",
-      addressee: "orchestrator",
-      change: task.change,
-      task: task.id,
-      key: "harness:#{task.change}:#{task.id}:slot-deps",
-      reason: ask,
-      data: %{"cause" => "slot-deps"}
-    })
+    held = Blocked.env_holds(st.root, task.change, task.id) + 1
 
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
-      "verdict" => "waiting",
-      "ask" => ask,
-      "environment" => "harness",
+      "verdict" => "held",
+      "hold" => "env:slot-deps",
+      "blocked_kind" => "environment",
+      "evidence" => "harness:slot-deps: " <> reason,
       "cause" => "slot-deps"
     })
 
-    Ash.update!(run, %{ask: ask, kind: "harness"}, action: :park)
+    if held >= Blocked.env_limit(),
+      do:
+        Inbox.alert(st.root, st.config, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          change: task.change,
+          task: task.id,
+          key: "harness:#{task.change}:#{task.id}:slot-deps",
+          reason:
+            "harness:slot-deps: #{reason}; held #{held} times, each pass refetches; bring " <>
+              "the slot's deps/ to its mix.lock on the host",
+          data: %{"cause" => "slot-deps", "held" => held}
+        })
+
+    Ash.update!(run, %{}, action: :hold)
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
@@ -3623,6 +3628,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp ran(st, run, task, a, {turn, figures}, before) do
     session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
+    session = Map.put_new(session, :start, figures.start_context)
     prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
     weights = Weights.from(st.config)
 
@@ -4353,6 +4359,8 @@ defmodule Lagrange.Loop.Runner do
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
     rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
+    # `coding-loop/FR-10017`: a kind refused once is gated the second time, never asked.
+    rule = if refused_again?(rule, a), do: :gate, else: rule
     note = if rule == :gate, do: Map.delete(note, "blocked"), else: note
     soft = round(st.config[:session_tokens] * st.config[:soft_share])
     overflow = overflow(turn, figures, note, soft)
@@ -4406,6 +4414,9 @@ defmodule Lagrange.Loop.Runner do
 
       refused = Blocked.contract_ask(Blocked.read(note), st.worktree, task.change) ->
         ask_refused(st, run, task, a, note, refused)
+
+      match?({:decide, _}, rule) ->
+        decide_resume(st, run, task, a, note, elem(rule, 1))
 
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
@@ -5219,7 +5230,7 @@ defmodule Lagrange.Loop.Runner do
           "commit" => sha
         })
 
-    size = st.session.peak - a.start_peak
+    size = Batch.size(st.session.peak, a.start_peak, st.session[:start])
     tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
 
     record(
@@ -5408,7 +5419,7 @@ defmodule Lagrange.Loop.Runner do
         "task" => task.id,
         "kind" => kind,
         "estimate" => task.estimate,
-        "size" => st.session.peak - a.start_peak,
+        "size" => Batch.size(st.session.peak, a.start_peak, st.session[:start]),
         "outcome" => recorded,
         "reason" => reason,
         "ref" => ref,
@@ -5779,6 +5790,24 @@ defmodule Lagrange.Loop.Runner do
       a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
       attempt(st, run, task, Map.put(a, :ask_refused, true))
     end
+  end
+
+  defp refused_again?({:decide, _}, a), do: a[:decided] == true or a[:ask_refused] == true
+  defp refused_again?(_rule, _a), do: false
+
+  # `coding-loop/FR-10017`: a kind off the escalation list goes back to its session
+  # with the line to decide by best practice; `refused_again?/2` gates the next one.
+  defp decide_resume(st, run, task, a, note, line) do
+    record(st, run, task.change, "block_refused", %{
+      "task" => task.id,
+      "blocked_kind" => Blocked.read(note).kind,
+      "rule" => line
+    })
+
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
+    a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
+    attempt(st, run, task, Map.put(a, :decided, true))
   end
 
   # `coding-loop/FR-780`: a blocked note that is not one goes back to its session
