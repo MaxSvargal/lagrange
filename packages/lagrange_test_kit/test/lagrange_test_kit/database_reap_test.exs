@@ -36,7 +36,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     "lagrange_test_111_aaaa_shop",
     "lagrange_test_222_bbbb_shop",
     "lagrange_test_333_cccc",
-    "axonn_test_444_dddd"
+    "lagrange_test_444_dddd"
   ]
 
   @tag scenario: "testing/FR-9173/S1"
@@ -45,7 +45,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     sql = server(["lagrange_test_2745242_45da2457"], ["lagrange_test_111_aaaa_shop"])
 
     assert Database.drop_dead_runs(@names, fn _pid -> false end, sql) ==
-             ["lagrange_test_222_bbbb_shop", "lagrange_test_333_cccc", "axonn_test_444_dddd"]
+             ["lagrange_test_222_bbbb_shop", "lagrange_test_333_cccc", "lagrange_test_444_dddd"]
 
     refute_received {:sql,
                      ~s(DROP DATABASE IF EXISTS "lagrange_test_2745242_45da2457_resher") <> _, _}
