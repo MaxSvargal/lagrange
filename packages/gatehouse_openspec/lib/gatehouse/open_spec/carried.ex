@@ -19,26 +19,46 @@ defmodule Gatehouse.OpenSpec.Carried do
         }
   @type landed :: %{commit: String.t(), subject: String.t(), tasks: [String.t()]}
 
+  @lanes "refs/remotes/origin/lane/"
+  @landed __MODULE__.Landed
+  @landed_max 20_000
+  @empty_tree "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
   @doc "The `lane/*` branches of `origin` whose work `origin/BASE` does not hold, oldest head first."
   @spec handbacks(Path.t()) :: [handback()]
   def handbacks(root) do
-    main = main(root)
-    live = live_lanes(root)
+    case main_sha(root) do
+      {:ok, main} -> handbacks(root, main, :all)
+      :error -> []
+    end
+  end
 
-    with {:ok, _} <- git(root, ["rev-parse", "--verify", "-q", main <> "^{commit}"]),
-         {:ok, out} <-
+  # `wanted` (`:all` or a list of changes) filters on the `Change:` trailers
+  # before origin or `landed?/4` is asked anything.
+  defp handbacks(root, main, wanted) do
+    with {:ok, refs} <-
            git(root, [
              "for-each-ref",
+             "--no-merged=" <> main,
              "--format=%(refname)%09%(objectname)%09%(committerdate:unix)",
-             "refs/remotes/origin/lane/"
-           ]) do
-      found =
-        for line <- String.split(out, "\n", trim: true),
+             @lanes
+           ]),
+         {:ok, log} <-
+           git(root, ["log", "--format=%H%x1f%P%x1f%B%x1e", "--glob=" <> @lanes <> "*", "--not", main]) do
+      graph = graph(log)
+
+      candidates =
+        for line <- String.split(refs, "\n", trim: true),
             [ref, head, at] <- [String.split(line, "\t")],
+            changes = changes_of(graph, head),
+            wanted == :all or Enum.any?(changes, &(&1 in wanted)),
+            do: {ref, head, at, changes}
+
+      live = if candidates == [], do: :unknown, else: live_lanes(root)
+
+      found =
+        for {ref, head, at, changes} <- candidates,
             live?(live, ref),
-            not ancestor?(root, head, main),
-            {:ok, log} <- [git(root, ["log", "--format=%B%x1e", main <> ".." <> head])],
-            changes = log |> trailers("Change") |> Enum.uniq() |> Enum.sort(),
             not landed?(root, main, head, changes) do
           %{
             branch: String.replace_prefix(ref, "refs/remotes/origin/", ""),
@@ -54,24 +74,82 @@ defmodule Gatehouse.OpenSpec.Carried do
     end
   end
 
+  # Each lane commit off `main`: its parents and the changes its `Change:` trailers name.
+  defp graph(log) do
+    for entry <- String.split(log, "\x1e", trim: true),
+        [sha, parents, body] <- [entry |> String.trim_leading() |> String.split("\x1f", parts: 3)],
+        into: %{},
+        do: {sha, {String.split(parents), trailers(body, "Change")}}
+  end
+
+  # The changes `main..head` names, walked in `graph`.
+  defp changes_of(graph, head), do: walk([head], graph, MapSet.new(), [])
+
+  defp walk([], _graph, _seen, acc), do: acc |> Enum.uniq() |> Enum.sort()
+
+  defp walk([sha | rest], graph, seen, acc) do
+    case graph do
+      %{^sha => {parents, changes}} ->
+        if MapSet.member?(seen, sha),
+          do: walk(rest, graph, seen, acc),
+          else: walk(parents ++ rest, graph, MapSet.put(seen, sha), changes ++ acc)
+
+      _ ->
+        walk(rest, graph, seen, acc)
+    end
+  end
+
   @doc """
   Whether `main` already holds what `head` carries: `head` is on `main`,
-  merging it into `main` would change no file, or each commit of
+  merging it into `main` with git's text merge, no merge driver run, would
+  change no file, or each commit of
   `main..head` is a merge-free commit whose patch `main` holds or that a
   `Progress: SHA` line of a `tasks.md` of `changes` on `main` names. A ref
-  that cannot be read holds nothing back: the answer is false.
+  that cannot be read holds nothing back: the answer is false. A true answer
+  for full shas is kept for the BEAM's life.
   """
   @spec landed?(Path.t(), String.t(), String.t(), [String.t()]) :: boolean()
   def landed?(root, main, head, changes) do
+    key = {Path.expand(root), main, head, changes}
+
+    cond do
+      not (sha?(main) and sha?(head)) -> landed_now?(root, main, head, changes)
+      known?(key) -> true
+      landed_now?(root, main, head, changes) -> remember(key)
+      true -> false
+    end
+  end
+
+  defp landed_now?(root, main, head, changes) do
     ancestor?(root, head, main) or no_op_merge?(root, main, head) or
       covered?(root, main, head, changes)
+  end
+
+  defp sha?(ref), do: ref =~ ~r/\A(?:[0-9a-f]{40}|[0-9a-f]{64})\z/
+
+  defp known?(key) do
+    :ets.member(@landed, key)
+  rescue
+    ArgumentError -> false
+  end
+
+  defp remember(key) do
+    if :ets.whereis(@landed) == :undefined,
+      do: :ets.new(@landed, [:set, :public, :named_table, read_concurrency: true])
+
+    if :ets.info(@landed, :size) >= @landed_max, do: :ets.delete_all_objects(@landed)
+    :ets.insert(@landed, {key})
+    true
+  rescue
+    ArgumentError -> true
   end
 
   defp ancestor?(root, head, main),
     do: match?({:ok, _}, git(root, ["merge-base", "--is-ancestor", head, main]))
 
   defp no_op_merge?(root, main, head) do
-    with {:ok, merged} <- git(root, ["merge-tree", "--write-tree", main, head]),
+    with {:ok, merged} <-
+           git(root, ["--attr-source=" <> @empty_tree, "merge-tree", "--write-tree", main, head]),
          {:ok, tree} <- git(root, ["rev-parse", main <> "^{tree}"]) do
       merged |> String.split("\n") |> hd() |> String.trim() == String.trim(tree)
     else
@@ -108,9 +186,30 @@ defmodule Gatehouse.OpenSpec.Carried do
   the caller would create), then its landed commits whose tasks stay open.
   """
   @spec of(Path.t(), String.t(), keyword()) :: [handback() | landed()]
-  def of(root, change, opts \\ []) do
-    branches = for h <- handbacks(root), change in h.changes, h.branch != opts[:except], do: h
-    branches ++ landed(root, change)
+  def of(root, change, opts \\ []), do: root |> each([change], opts) |> Map.get(change, [])
+
+  @doc """
+  `of/3` for each of `changes` at once, as a map; a change nothing carries is
+  absent. Only lane refs a commit of which names one of `changes` in a
+  `Change:` trailer are tested against `main`.
+  """
+  @spec each(Path.t(), [String.t()], keyword()) :: %{String.t() => [handback() | landed()]}
+  def each(_root, [], _opts), do: %{}
+
+  def each(root, changes, opts) do
+    branches =
+      case main_sha(root) do
+        {:ok, main} -> handbacks(root, main, changes)
+        :error -> []
+      end
+
+    for change <- changes,
+        found =
+          for(h <- branches, change in h.changes, h.branch != opts[:except], do: h) ++
+            landed(root, change),
+        found != [],
+        into: %{},
+        do: {change, found}
   end
 
   @doc "The refusal naming what carries `change`, each with the way to land or tick it."
@@ -202,6 +301,13 @@ defmodule Gatehouse.OpenSpec.Carried do
     case Gatehouse.Base.ref(root) do
       "origin/" <> _ = ref -> ref
       base -> "origin/" <> base
+    end
+  end
+
+  defp main_sha(root) do
+    case git(root, ["rev-parse", "--verify", "-q", main(root) <> "^{commit}"]) do
+      {:ok, sha} -> {:ok, String.trim(sha)}
+      :error -> :error
     end
   end
 

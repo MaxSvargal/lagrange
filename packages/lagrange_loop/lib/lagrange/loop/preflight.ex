@@ -116,10 +116,11 @@ defmodule Lagrange.Loop.Preflight do
   defp needs_cli(_start, _sign_in), do: []
 
   defp carried(start) do
+    found = Gatehouse.OpenSpec.Carried.each(start.root, start.changes, [])
+
     for change <- start.changes,
-        found = Gatehouse.OpenSpec.Carried.of(start.root, change),
-        found != [],
-        do: Gatehouse.OpenSpec.Carried.refusal(change, found)
+        Map.has_key?(found, change),
+        do: Gatehouse.OpenSpec.Carried.refusal(change, found[change])
   end
 
   @doc """

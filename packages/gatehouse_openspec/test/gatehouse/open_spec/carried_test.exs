@@ -120,6 +120,77 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     assert Carried.of(ctx.main, "fix-it") == []
   end
 
+  defp git_calls(fun) do
+    me = self()
+    :erlang.trace_pattern({System, :cmd, 3}, true, [:global])
+    pid = spawn_link(fn -> receive do: (:go -> send(me, {:result, self(), fun.()})) end)
+    :erlang.trace(pid, true, [:call, {:tracer, me}])
+    send(pid, :go)
+    result = receive do: ({:result, ^pid, result} -> result)
+    ref = :erlang.trace_delivered(pid)
+    receive do: ({:trace_delivered, ^pid, ^ref} -> :ok)
+    {result, drain([])}
+  end
+
+  defp drain(acc) do
+    receive do
+      {:trace, _, :call, {System, :cmd, ["git", ["-C", _ | args], _]}} -> drain([args | acc])
+    after
+      0 -> Enum.reverse(acc)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-10011/S1"
+  test "only the lane naming the change is tested against main, among thirty", ctx do
+    for i <- 1..29 do
+      git(ctx.main, ["checkout", "-q", "-b", "lane/other-#{i}", "main"])
+      put(ctx.main, "lib/o#{i}.ex", "o")
+      commit(ctx.main, "Other #{i}\n\nChange: other-#{i}")
+    end
+
+    git(ctx.main, ["checkout", "-q", "-b", "lane/fix-30", "main"])
+    put(ctx.main, "lib/a.ex", "a")
+    commit(ctx.main, "Fix it\n\nChange: fix-it\nTask: 1.1")
+    put(ctx.main, "lib/b.ex", "b")
+    commit(ctx.main, "More of it")
+    git(ctx.main, ["checkout", "-q", "main"])
+    git(ctx.main, ~w(push -q origin refs/heads/lane/*:refs/heads/lane/*))
+    git(ctx.main, ~w(fetch -q origin))
+    head = rev(ctx.main, "origin/lane/fix-30")
+
+    {found, calls} = git_calls(fn -> Carried.of(ctx.main, "fix-it") end)
+
+    assert [%{branch: "lane/fix-30", head: ^head, changes: ["fix-it"]}] = found
+    assert found == for(h <- Carried.handbacks(ctx.main), "fix-it" in h.changes, do: h)
+
+    assert [[_, _, _, _, ^head]] = for([_, "merge-tree" | _] = c <- calls, do: c)
+    assert Enum.count(calls, &match?(["ls-remote" | _], &1)) == 1
+    assert length(calls) < 15
+
+    {[], calls} = git_calls(fn -> Carried.of(ctx.main, "nobody-names-it") end)
+    refute Enum.any?(calls, &match?([verb | _] when verb in ~w(cherry ls-remote), &1))
+    refute Enum.any?(calls, &match?([_, "merge-tree" | _], &1))
+  end
+
+  @tag scenario: "coding-loop/FR-10011/S1"
+  test "landed?/4 runs no merge driver of .gitattributes", ctx do
+    marker = Path.join(Path.dirname(ctx.main), "driver-ran")
+    put(ctx.main, ".gitattributes", "*.tsv merge=mark\n")
+    put(ctx.main, "rows.tsv", "base\n")
+    commit(ctx.main, "Rows")
+    git(ctx.main, ["config", "merge.mark.driver", "touch #{marker}"])
+
+    git(ctx.main, ~w(checkout -q -b lane/rows))
+    put(ctx.main, "rows.tsv", "lane\n")
+    commit(ctx.main, "Lane rows")
+    git(ctx.main, ~w(checkout -q main))
+    put(ctx.main, "rows.tsv", "main\n")
+    commit(ctx.main, "Main rows")
+
+    refute Carried.landed?(ctx.main, rev(ctx.main, "main"), rev(ctx.main, "lane/rows"), [])
+    refute File.exists?(marker)
+  end
+
   @tag scenario: "coding-loop/FR-10011/S3"
   test "another change's hand-back, a landed branch and a spec-only commit carry nothing", ctx do
     handback(ctx.main, "lane/other", %{"lib/o.ex" => "o"}, "Other\n\nChange: other\nTask: 1.1")
