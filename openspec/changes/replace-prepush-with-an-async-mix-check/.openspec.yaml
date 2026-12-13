@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-13
-status: draft
+status: approved
 level: process
 depends_on: [stop-the-nightly-whole-proof-and-the-lock-refresh]
 blast_radius: coupled
