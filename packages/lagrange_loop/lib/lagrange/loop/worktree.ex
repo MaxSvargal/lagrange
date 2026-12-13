@@ -12,7 +12,7 @@ defmodule Lagrange.Loop.Worktree do
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Gatehouse.OpenSpec.WorktreeReady
-  alias Lagrange.Loop.{Git, Prepared, Slot, Warm}
+  alias Lagrange.Loop.{Git, Pin, Prepared, ServiceUnit, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
 
@@ -311,7 +311,7 @@ defmodule Lagrange.Loop.Worktree do
       Prepared.measure(
         fn ->
           if remote,
-            do: {:ok, nil, %{}},
+            do: shim_deps(path, run, offline, clock, ServiceUnit.mix()),
             else: steps(path, run, offline, opts[:steps] || [], clock)
         end,
         Keyword.take(opts, [:clock, :cpu])
@@ -367,8 +367,32 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
-  defp steps(path, run, offline, extra, clock) do
-    Enum.reduce_while(@prepare ++ extra, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
+  # `coding-loop/FR-448`, `coding-loop/FR-2128`: on a shim host `deps.get` alone
+  # runs, with the toolchain's mix, so `deps/` holds every dependency `mix.lock`
+  # locks; the seat builds, so a failed fetch is logged and fails no preparation.
+  defp shim_deps(path, run, offline, clock, {:ok, mix}) do
+    local = fn ["mix" | args], dir, env -> run.([mix | args], dir, env) end
+
+    case run_steps([["deps.get"]], path, local, offline, clock) do
+      {{:error, {:prepare, _, out}}, fetch, walls} ->
+        Logger.warning("prepare #{path}: deps.get failed on a shim host:\n" <> Pin.tail(out))
+        {:ok, fetch, walls}
+
+      done ->
+        done
+    end
+  end
+
+  defp shim_deps(path, _run, _offline, _clock, {:error, why}) do
+    Logger.warning("prepare #{path}: no deps.get on a shim host: #{why}")
+    {:ok, nil, %{}}
+  end
+
+  defp steps(path, run, offline, extra, clock),
+    do: run_steps(@prepare ++ extra, path, run, offline, clock)
+
+  defp run_steps(list, path, run, offline, clock) do
+    Enum.reduce_while(list, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
       t0 = clock.()
       done = step(run, path, args, offline)
       name = Enum.join(args, " ")
