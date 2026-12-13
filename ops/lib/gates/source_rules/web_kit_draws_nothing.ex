@@ -38,6 +38,7 @@ defmodule Ops.Gates.SourceRules.WebKitDrawsNothing do
     "#{@lib}/lagrange_web/live/new_version_hook.ex" => @shared,
     "#{@lib}/lagrange_web/live/passkey_offer.ex" => @shared,
     "#{@lib}/lagrange_web/live/passkeys_live.ex" => @shared,
+    "#{@lib}/lagrange_web/live/password_live.ex" => @shared,
     "#{@lib}/lagrange_web/shell/core_components.ex" => @fields,
     "#{@lib}/lagrange_web/shell/draft.ex" => @fields,
     "#{@lib}/lagrange_web/shell/ui/button.ex" => @fields,

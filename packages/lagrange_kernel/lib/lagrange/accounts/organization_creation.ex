@@ -323,7 +323,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
         {:ok, membership}
 
       {:error, error} ->
-        case Accounts.membership_for(user.id, tenant.id, authorize?: false) do
+        case Accounts.membership_for(user.id, tenant.id, actor: user) do
           {:ok, %{} = membership} -> {:ok, membership}
           _absent -> {:error, error}
         end
@@ -351,7 +351,7 @@ defmodule Lagrange.Accounts.OrganizationCreation do
   # before the grant.
 
   defp member?(user, tenant_id) do
-    case Accounts.membership_for(user.id, tenant_id, authorize?: false) do
+    case Accounts.membership_for(user.id, tenant_id, actor: user) do
       {:ok, nil} -> false
       {:ok, _membership} -> true
       {:error, _reason} -> false
