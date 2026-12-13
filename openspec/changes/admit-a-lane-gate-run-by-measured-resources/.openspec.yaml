@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-11
-status: draft
+status: approved
 metric: lane_gate_refusals_with_idle_resources lower
 level: process
 depends_on: []
