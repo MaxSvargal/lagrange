@@ -71,7 +71,8 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
   end
 
   @tag scenario: "coding-loop/FR-10011/S1"
-  test "a hand-back branch deleted on origin carries nothing, though its tracking ref stays", ctx do
+  test "a hand-back branch deleted on origin carries nothing, though its tracking ref stays",
+       ctx do
     head =
       handback(
         ctx.main,

@@ -44,7 +44,13 @@ defmodule Gatehouse.OpenSpec.Carried do
              @lanes
            ]),
          {:ok, log} <-
-           git(root, ["log", "--format=%H%x1f%P%x1f%B%x1e", "--glob=" <> @lanes <> "*", "--not", main]) do
+           git(root, [
+             "log",
+             "--format=%H%x1f%P%x1f%B%x1e",
+             "--glob=" <> @lanes <> "*",
+             "--not",
+             main
+           ]) do
       graph = graph(log)
 
       candidates =

@@ -11,4 +11,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 `mix openspec.check` clean and one lane-gate precommit green; converge 178 and check `systemctl --user list-timers` of the gate account names neither timer. {tokens: 5000} {no-behavior: gate runs; no logic}
+- [ ] 2.1 `mix openspec.check` clean and one lane-gate precommit green; converge 178 and check `systemctl --user list-timers` of the gate account names neither timer. {tokens: 5000} {no-behavior: gate runs; no logic} {tier: gate}
