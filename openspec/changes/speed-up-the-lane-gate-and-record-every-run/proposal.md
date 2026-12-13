@@ -10,6 +10,8 @@ The owner, 2026-12-13: "how fast and effective are checks and precommit; optimiz
 - A lane's waiter `until grep ...; do read -t 5 < /dev/zero; done` holds a core at 100% (measured: 2.0 s of CPU in a 2.0 s wait).
 - The user journal repeats "Failed to open /run/user/1000/systemd/transient/lagrange-lane-gate-resher-N.service": the entry stops the unit of a dead holder whose transient unit was collected.
 
+The gate is `packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate`, its step scheduler `packages/gatehouse/lib/gatehouse/gates.ex`, the watch's limit `packages/lagrange_loop/lib/lagrange/loop/limits.ex`.
+
 Checked and left: no check is red over 90% of 2 days with one finding on main. `source_rules` was red in 38 of 170 loop precommits, 29 of them the main finding "lagrange_kernel has 176 unauthorized calls over its row of 171", green again in the newest runs; so nothing is switched off. A deps tree out of `mix.lock` is already a harness park (`coding-loop/FR-1943`), and its fetch with the toolchain's mix is lane `lgloopstop-1213`'s.
 
 ## What Changes

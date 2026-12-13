@@ -15,6 +15,7 @@
 - [ ] 3.1 Write `coding-loop/FR-10018/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/base_changed_answer_test.exs` and `coding-loop/FR-10019/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/memory_hold_test.exs`, then `removed_on_base?/2` in `Lagrange.Loop.Runner`, `removed/3` in `Lagrange.Loop.BaseChanged`, `memory_hold/1` and `under_memory/3` in `Lagrange.Loop.Limits` and the held limit in `Lagrange.Loop.Watch`.
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/memory_hold_test.exs,packages/lagrange_loop/test/lagrange/loop/base_changed_answer_test.exs`: 13 passed (2026-12-13).
 - [ ] 3.2 Write `coding-loop/FR-10020/S1` in `packages/gatehouse_openspec/test/claude_plugin/lane_protocol_test.exs`, then the waiter rule in the `lagrange-lane-protocol` skill.
+  Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin/lane_protocol_test.exs`: 2 passed (2026-12-13).
 
 ## 4. Gates and measurement
 
