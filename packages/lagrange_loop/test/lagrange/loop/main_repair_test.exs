@@ -83,6 +83,47 @@ defmodule Lagrange.Loop.MainRepairTest do
     assert items(ctx) == []
   end
 
+  @tag scenario: "coding-loop/FR-10017/S1"
+  test "the culprit the check named reaches the repair item and its change", ctx do
+    culprit = Path.join(ctx.mirror, "lagrange-green-culprit")
+    full!(ctx, "fee1234567890\tfailed /srv/full.log")
+    File.write!(culprit, "0ther1234567890\tc0ffee1234567890\tbeta\n")
+
+    assert {:started, _} = repair(ctx)
+    assert [item] = items(ctx)
+    refute Map.has_key?(item.data, "culprit")
+    assert_received {:repair, %{culprit: nil}}
+
+    File.write!(culprit, "fee1234567890\tc0ffee1234567890\talpha\n")
+    repair(ctx)
+
+    assert [item] = items(ctx)
+    assert item.data["culprit"] == "c0ffee1234567890"
+    assert item.data["culprit_changes"] == ["alpha"]
+    assert item.reason =~ "culprit c0ffee123456 of alpha"
+
+    request = %{
+      sha: "fee1234567890",
+      log: "/srv/full.log",
+      change: "repair-main-fee123456-2",
+      culprit: "c0ffee1234567890",
+      culprit_changes: ["alpha"]
+    }
+
+    files = MainRepair.files(request)
+    proposal = files["openspec/changes/repair-main-fee123456-2/proposal.md"]
+    tasks = files["openspec/changes/repair-main-fee123456-2/tasks.md"]
+
+    for text <- [proposal, tasks] do
+      assert text =~ "culprit commit `c0ffee1234567890` of `alpha`"
+      assert text =~ "never revert it"
+    end
+
+    refute MainRepair.files(%{request | culprit: nil})[
+             "openspec/changes/repair-main-fee123456-2/proposal.md"
+           ] =~ "culprit"
+  end
+
   @tag scenario: "coding-loop/FR-2230/S3"
   test "a newer failing sha supersedes the item and keeps the time main turned red", ctx do
     failed!(ctx, "aaa111")

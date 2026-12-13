@@ -1,9 +1,10 @@
 defmodule Lagrange.Loop.MainRepair do
   @moduledoc """
-  The repair of a red main (`coding-loop/FR-2230`, `coding-loop/FR-2231`).
+  The repair of a red main (`coding-loop/FR-2230`, `coding-loop/FR-2231`), addressed
+  to the culprit the check named (`coding-loop/FR-10017`).
   Each watch tick reads the proof markers of the checkout's mirror: the
   `lagrange-green-failed` marker (`deployment/FR-258`) and a `failed` row of
-  `lagrange-green-full` (`deployment/FR-295`). A red sha keeps one
+  `lagrange-green-full` (`deployment/FR-9182`). A red sha keeps one
   `main_repair` item keyed `main-repair:SHA`, holding the failure log; an item
   of another sha is closed as superseded, and no marker closes every item.
 
@@ -47,12 +48,15 @@ defmodule Lagrange.Loop.MainRepair do
   @doc "Keeps the repair item of `root` to its mirror's proof and starts its session."
   @spec tick(Path.t(), String.t(), keyword()) :: result()
   def tick(root, base, opts \\ []) do
-    case red(opts[:mirror] || mirror(root)) do
+    mirror = opts[:mirror] || mirror(root)
+
+    case red(mirror) do
       nil ->
         for item <- items(root), do: close(root, item, "main_repair_green", %{})
         :green
 
       red ->
+        red = Map.merge(red, culprit(mirror, red.sha))
         item = keep(root, red, opts[:now] || DateTime.utc_now())
         attempt(root, base, item, opts)
     end
@@ -94,6 +98,51 @@ defmodule Lagrange.Loop.MainRepair do
     end
   end
 
+  @doc """
+  The culprit `lagrange-green-culprit` in `mirror` names for the red `sha`
+  (`coding-loop/FR-10017`, `deployment/FR-9181`): `%{culprit: COMMIT,
+  culprit_changes: [CHANGE]}`, or an empty map for no file or another sha.
+  """
+  @spec culprit(Path.t() | nil, String.t()) :: map()
+  def culprit(nil, _sha), do: %{}
+
+  def culprit(mirror, sha) do
+    with {:ok, text} <- File.read(Path.join(mirror, "lagrange-green-culprit")),
+         [^sha, commit, changes] <- text |> String.trim() |> String.split("\t") do
+      %{culprit: commit, culprit_changes: String.split(changes, ",", trim: true) -- ["-"]}
+    else
+      _ -> %{}
+    end
+  end
+
+  defp blame(%{culprit: commit, culprit_changes: changes}),
+    do: %{"culprit" => commit, "culprit_changes" => changes}
+
+  defp blame(_red), do: %{}
+
+  # A culprit named after the item opened reaches its data and its reason.
+  defp blamed(root, item, red) do
+    known = item.data["culprit"]
+
+    case blame(red) do
+      %{"culprit" => commit} = blame when commit != known ->
+        data = Map.merge(item.data, blame)
+        Inbox.revise(root, item.key, "#{red_at(data)}; the loop repairs it forward", data)
+        %{item | data: data}
+
+      _ ->
+        item
+    end
+  end
+
+  defp red_at(%{"culprit" => commit} = data),
+    do: "main is red at #{short(data["sha"])}, culprit #{short(commit)}#{of(data["culprit_changes"])}"
+
+  defp red_at(data), do: "main is red at #{short(data["sha"])}"
+
+  defp of([_ | _] = changes), do: " of #{Enum.join(changes, ", ")}"
+  defp of(_changes), do: ""
+
   defp mirror(root) do
     case Git.run(root, ["remote", "get-url", "origin"]) do
       {:ok, url} -> if File.dir?(url), do: url
@@ -113,7 +162,7 @@ defmodule Lagrange.Loop.MainRepair do
 
     case mine do
       [item | _] ->
-        item
+        blamed(root, item, red)
 
       [] ->
         since =
@@ -128,15 +177,16 @@ defmodule Lagrange.Loop.MainRepair do
           kind: @kind,
           addressee: "loop",
           key: key,
-          reason: "main is red at #{short(red.sha)}; the loop repairs it forward",
+          reason: "#{red_at(Map.put(blame(red), "sha", red.sha))}; the loop repairs it forward",
           evidence: red.log,
-          data: %{
-            "sha" => red.sha,
-            "log" => red.log,
-            "red_since" => since,
-            "failures" => 0,
-            "changes" => []
-          }
+          data:
+            Map.merge(blame(red), %{
+              "sha" => red.sha,
+              "log" => red.log,
+              "red_since" => since,
+              "failures" => 0,
+              "changes" => []
+            })
         })
     end
   end
@@ -165,7 +215,7 @@ defmodule Lagrange.Loop.MainRepair do
         Inbox.revise(
           root,
           item.key,
-          "main is red at #{short(item.data["sha"])}; #{failures} repair sessions ended unlanded, " <>
+          "#{red_at(item.data)}; #{failures} repair sessions ended unlanded, " <>
             "so none starts again until a person acts or a newer sha fails"
         )
 
@@ -181,7 +231,9 @@ defmodule Lagrange.Loop.MainRepair do
       sha: item.data["sha"],
       log: item.data["log"],
       base: base,
-      change: "repair-main-#{String.slice(item.data["sha"], 0, 9)}-#{n}"
+      change: "repair-main-#{String.slice(item.data["sha"], 0, 9)}-#{n}",
+      culprit: item.data["culprit"],
+      culprit_changes: item.data["culprit_changes"] || []
     }
 
     case (opts[:start] || (&start/2)).(root, request) do
@@ -192,7 +244,7 @@ defmodule Lagrange.Loop.MainRepair do
         Inbox.revise(
           root,
           item.key,
-          "main is red at #{short(request.sha)}; repair session #{n} runs #{change}"
+          "#{red_at(item.data)}; repair session #{n} runs #{change}"
         )
 
         {:started, change}
@@ -201,7 +253,7 @@ defmodule Lagrange.Loop.MainRepair do
         Inbox.revise(
           root,
           item.key,
-          "main is red at #{short(request.sha)}; the repair session did not start, " <>
+          "#{red_at(item.data)}; the repair session did not start, " <>
             "tried again next tick: #{reason}"
         )
 
@@ -311,15 +363,27 @@ defmodule Lagrange.Loop.MainRepair do
         "status: approved\nlevel: platform\nversion: 1\nrequires: []\nresources: []\nscenarios: []\n",
       (dir <> "/proposal.md") =>
         "## Why\n\nThe proof of main at `#{sha}` failed (log `#{request.log}`). " <>
-          "The loop repairs a red main forward by itself (`coding-loop/FR-2231`).\n\n" <>
+          "The loop repairs a red main forward by itself (`coding-loop/FR-2231`)." <>
+          culprit_text(request) <> "\n\n" <>
           "## What Changes\n\n- Fix forward what the proof's log names, so the next proof of main is green.\n",
       (dir <> "/tasks.md") =>
         "## 1. Repair\n\n- [ ] 1.1 Make main green again: the proof of `#{sha}` failed. " <>
           "Fix forward the cause the log names; never skip, quarantine or exclude a test, " <>
-          "and never raise a timeout. Log: `#{request.log}`.\n\n" <>
+          "and never raise a timeout. Log: `#{request.log}`." <> culprit_text(request) <> "\n\n" <>
           indent(log_tail(request.log)) <> "\n"
     }
   end
+
+  # coding-loop/FR-10017: the culprit the check's bisect named, never reverted.
+  defp culprit_text(%{culprit: commit} = request) when is_binary(commit) do
+    changes = request[:culprit_changes] || []
+    of = if changes == [], do: "", else: " of `#{Enum.join(changes, "`, `")}`"
+
+    " The check's bisect names the culprit commit `#{commit}`#{of} (`deployment/FR-9181`): " <>
+      "fix forward in its change; never revert it."
+  end
+
+  defp culprit_text(_request), do: ""
 
   defp log_tail(log) do
     path = log |> String.split() |> List.first() |> to_string()
