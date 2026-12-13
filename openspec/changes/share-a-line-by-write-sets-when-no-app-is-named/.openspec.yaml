@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-13
-status: draft
+status: approved
 metric: loops_holding_two_or_more_changes_share higher
 level: process
 depends_on: []
