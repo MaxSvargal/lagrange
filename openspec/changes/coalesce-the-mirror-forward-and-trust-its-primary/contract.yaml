@@ -1,0 +1,16 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - {id: deployment/FR-9178/S1, test: test/loop_host_forward_target_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9178/S2, test: test/loop_host_forward_target_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9178/S3, test: test/loop_host_forward_target_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9179/S1, test: test/loop_host_msgcheck_hook_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9180/S1, test: test/loop_host_forward_target_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9180/S2, test: test/loop_host_forward_target_test.exs, app: lagrange_host}
+  - {id: deployment/FR-9180/S3, test: test/lagrange/loop/health_pass/forward_test.exs, app: lagrange_loop}

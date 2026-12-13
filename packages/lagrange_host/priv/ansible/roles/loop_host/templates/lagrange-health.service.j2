@@ -1,4 +1,4 @@
-# Written by the loop_host role (deployment/FR-1616, deployment/FR-1673, deployment/FR-2637); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-1616, deployment/FR-1673, deployment/FR-2637, deployment/FR-9180); a hand edit is restored.
 [Unit]
 Description=One health pass of the loop host, each finding an alert for the orchestrator
 
@@ -15,6 +15,9 @@ Environment="LAGRANGE_HEALTH_PROBE_BOUND={{ lagrange_health_probe_bound_s }}"
 Environment="LAGRANGE_HEALTH_DISK_BOUND={{ lagrange_health_disk_bound_s }}"
 Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
 Environment="LAGRANGE_HEALTH_CHECKHOST_REFUSALS={{ lagrange_health_checkhost_refusals }}"
+Environment="LAGRANGE_HEALTH_FORWARD_REFUSALS={{ lagrange_health_forward_refusals }}"
+Environment="LAGRANGE_HEALTH_FORWARD_BEHIND_S={{ lagrange_health_forward_behind_s }}"
+Environment="LAGRANGE_MIRROR_ROOT={{ lagrange_loop_mirror_root }}"
 Environment="LAGRANGE_LOOP_BRANCHES={% for r in lagrange_loop_repos %}{{ (r.path | default(r.name)) | basename }}={{ r.branch }}{{ ' ' if not loop.last else '' }}{% endfor %}"
 {% set unit_logs = (['lagrange-waste.service=' ~ lagrange_waste_log] if lagrange_waste_enabled | bool else [])
    + (['lagrange-egress-probe.service=' ~ (lagrange_egress_probe_status | default('/run/lagrange-egress-probe/status'))]

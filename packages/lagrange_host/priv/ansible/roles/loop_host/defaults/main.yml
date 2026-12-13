@@ -7,6 +7,8 @@ lagrange_loop_group: loopers
 # `forward_hold: false`, a forward that carries main even while green names another commit (default true, `deployment/FR-1529`),
 # and `canary: true`, a landing on the mirror's main that starts the product canary on the host (`deployment/FR-418`).
 lagrange_loop_repos: []
+# Each git call of a mirror's forward ends after this many seconds, a refusal of that forward (`deployment/FR-9178`).
+lagrange_forward_timeout_s: 300
 # A row with `checkout: false` keeps its mirror and `git_insteadof` rewrites and gets no clone, setup or loop (`deployment/FR-305`).
 lagrange_loop_checkout_repos: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_loop_repos | selectattr('checkout', 'defined') | rejectattr('checkout') | map(attribute='name') | list) | list }}"
 # Each checkout's gate events file, which the machine's observe agent forwards (`observability/FR-029`).
@@ -429,6 +431,10 @@ lagrange_health_enabled: "{{ lagrange_steward_enabled }}"
 lagrange_health_every: 2min
 # Consecutive failed probes of a check host after which the health pass raises checkhost:refused:HOST (coding-loop/FR-2169).
 lagrange_health_checkhost_refusals: 3
+# A mirror's forward target refused this many times in a row, or refused for longer than this many seconds, raises
+# forward:refused:REPO:URL (`deployment/FR-9180`).
+lagrange_health_forward_refusals: 3
+lagrange_health_forward_behind_s: 1800
 # The pass's wall, its collector's and each collector step's (deployment/FR-2637): what may walk a tree, cross the network or read the
 # journal runs in lagrange-health-probe (every lagrange_health_probe_every) and lagrange-health-disk (every
 # lagrange_health_disk_every), at idle priority; the pass raises health:slow:KIND for a stamp older than its bound.

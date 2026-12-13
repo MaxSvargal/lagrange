@@ -33,6 +33,8 @@
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
+#   DIR/forward-host.txt (deployment/FR-9180) names each forward target of a mirror past its refusal or time bound.
+#
 #   DIR/checkhost-HOST.txt (coding-loop/FR-2169) holds the last probe of each check host of /etc/lagrange/mix.env and the
 #   streak of its failures; a check host that cannot be read is never an unread-HOST file.
 #
@@ -346,6 +348,24 @@ lasterr() {
   return 0
 }
 
+# The forward targets of the mirrors under LAGRANGE_MIRROR_ROOT that refused LAGRANGE_HEALTH_FORWARD_REFUSALS (3) forwards
+# in a row, or have refused for over LAGRANGE_HEALTH_FORWARD_BEHIND_S (1800) s (deployment/FR-9180), as
+# DIR/forward-host.txt: one line "REPO COUNT SINCE URL" per forward-refused-ID file the forward writes.
+forwards() {
+  local f repo count since url now
+  now="$(date +%s)"
+  for f in "${LAGRANGE_MIRROR_ROOT:-/srv/git}"/*.git/forward-refused-*; do
+    [ -f "$f" ] || continue
+    read -r count since url <"$f" || continue
+    case "$count:$since" in *[!0-9:]* | *: | :*) continue ;; esac
+    [ "$count" -ge "${LAGRANGE_HEALTH_FORWARD_REFUSALS:-3}" ] ||
+      [ $((now - since)) -gt "${LAGRANGE_HEALTH_FORWARD_BEHIND_S:-1800}" ] || continue
+    repo="${f%/forward-refused-*}"
+    repo="${repo##*/}"
+    printf '%s %s %s %s\n' "${repo%.git}" "$count" "$since" "$url"
+  done
+}
+
 # The slow probes' stamps and the last pass's result (deployment/FR-2637), as DIR/slow-host.txt.
 slow() {
   local kind bound at now result
@@ -366,7 +386,7 @@ slow() {
   [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
 }
 
-export -f timers failed agents builds barecheckouts loopcheckouts fallbacks lasterr slow
+export -f timers failed agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
 
 stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
 
@@ -423,5 +443,6 @@ else
 fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
 write host slow slow || true
+write host forward forwards || true
 date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0
