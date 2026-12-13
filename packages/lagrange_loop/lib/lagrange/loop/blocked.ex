@@ -20,15 +20,7 @@ defmodule Lagrange.Loop.Blocked do
 
   @waits ~w(waits_on_task waits_on_change)
   @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
-  @gate_words [
-    "gatehouse.heavy",
-    "queued behind",
-    "heavy_run",
-    "waiting for a seat",
-    "no gate seat",
-    "seat is busy",
-    "seats are busy"
-  ]
+  @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
   @change_id ~r/(?<![\w\/.-])[a-z0-9]+(?:-[a-z0-9]+)+(?![\w\/-])/
@@ -43,8 +35,6 @@ defmodule Lagrange.Loop.Blocked do
   @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
   @file_ext ~w(ex exs md yaml yml json js ts sh txt log lock heex sql toml conf env py rb go rs)
   @gtld ~w(com net org io dev app gov edu info biz cloud ai co me site online tech xyz eu int)
-
-  @env_limit 3
 
   @type t :: %{
           kind: String.t(),
@@ -148,7 +138,7 @@ defmodule Lagrange.Loop.Blocked do
 
   def check(b, wt, change) do
     cond do
-      is_binary(b.evidence) and Enum.any?(@gate_words, &String.contains?(b.evidence, &1)) ->
+      is_binary(b.evidence) and b.evidence =~ @gate ->
         :gate
 
       host = b.kind == "missing_machine" && is_binary(b.evidence) && public_source(b) ->
@@ -307,7 +297,7 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc "How many environment holds of one task alert the orchestrator (`coding-loop/FR-10018`)."
   @spec env_limit() :: pos_integer()
-  def env_limit, do: @env_limit
+  def env_limit, do: 3
 
   @doc "The environment holds task `id` of `change` met in `root`."
   @spec env_holds(Path.t(), String.t(), String.t()) :: non_neg_integer()

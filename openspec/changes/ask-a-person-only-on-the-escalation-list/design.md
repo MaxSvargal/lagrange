@@ -45,8 +45,40 @@ None: the owner approved the direction on 2026-12-13.
 
 ### Options
 
-Two-way door for tasks 1 and 2: the kinds list and two runner paths.
+Two-way door: tasks 1 and 2 change the kinds list and two runner paths; reverting them restores the asks.
 
 ### Load and time budget
 
 No new process: one count of a task's events on an environment hold.
+
+### Complexity
+
+Tasks 1 and 2: two lists and one check clause in `Lagrange.Loop.Blocked`, one resume and one hold in `Lagrange.Loop.Runner`, a reorder and an alert in `Lagrange.Loop.Watch`.
+
+### Resource bounds
+
+A refused note costs at most one extra turn of the same session; an environment hold costs no turn, and its alert opens once per task by key.
+
+### Recursion and re-entry
+
+A refused note is resumed once, then gated; a held run lifts on the next pass and its new loop may hold again, each hold counted toward `Blocked.env_limit/0`.
+
+### Failure and degraded mode
+
+A kind off the list never parks as an ask (fail closed); when the alert cannot announce, the item still opens in the inbox.
+
+### Security and tenancy
+
+The escalation list keeps `security`, `tenant_isolation`, `data_loss`, `money` and `irreversible` as person asks; no grant widens what a coder may do.
+
+### Public interface
+
+The closing note's `blocked.kind` enum; `Blocked.env_limit/0` and `Blocked.env_holds/3`; the hold form `env:CAUSE`; the alert keys `harness:CHANGE:TASK:slot-deps` and `harness:CHANGE:TASK:orphaned`.
+
+### Observability
+
+`block_refused` events, `verdict` events with `blocked_kind` `environment`, and the `blocked` per-kind figure of `metrics` (`coding-loop/FR-779`).
+
+### Second and third step
+
+Tasks 3.1 to 6.1: granted acts by the steward, questions ahead, decisions and proposals, the metric.

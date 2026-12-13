@@ -1,6 +1,6 @@
 ## Why
 
-The owner set the direction on 2026-12-13 and approved it for this draft: "agents must not and need not stop and ask questions (except critical or important product ones); they apply best practices themselves, and if needed write proposals at the end of the work, at the hand-back." The orchestrator already works that way (`coding-loop/FR-122`, `coding-loop/FR-123`, `coding-loop/FR-699`, `coding-loop/FR-702`); nothing holds a coder session to it. A coder may set `blocked` to `needs_person` or `missing_machine` for anything (`coding-loop/FR-777` to `coding-loop/FR-780`), and the runner parks it as an ask.
+The owner set the direction on 2026-12-13 and approved it for this draft: "agents must not and need not stop and ask questions (except critical or important product ones); they apply best practices themselves, and if needed write proposals at the end of the work, at the hand-back." The orchestrator already works that way (`coding-loop/FR-122`, `coding-loop/FR-123`, `coding-loop/FR-699`, `coding-loop/FR-702`); nothing holds a coder session to it. A coder may set `blocked` to `needs_person` or `missing_machine` for anything (`coding-loop/FR-777` to `coding-loop/FR-780`, `packages/lagrange_loop/lib/lagrange/loop/blocked.ex`), and the runner parks it as an ask. See design.md, `## Evidence`.
 
 MEASURED on RESHER over the 48 h to 2026-12-13 (items table, kind `ask` or `crashed`): about 98 stops.
 
