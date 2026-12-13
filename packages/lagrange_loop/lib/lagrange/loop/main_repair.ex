@@ -136,7 +136,8 @@ defmodule Lagrange.Loop.MainRepair do
   end
 
   defp red_at(%{"culprit" => commit} = data),
-    do: "main is red at #{short(data["sha"])}, culprit #{short(commit)}#{of(data["culprit_changes"])}"
+    do:
+      "main is red at #{short(data["sha"])}, culprit #{short(commit)}#{of(data["culprit_changes"])}"
 
   defp red_at(data), do: "main is red at #{short(data["sha"])}"
 
@@ -364,12 +365,15 @@ defmodule Lagrange.Loop.MainRepair do
       (dir <> "/proposal.md") =>
         "## Why\n\nThe proof of main at `#{sha}` failed (log `#{request.log}`). " <>
           "The loop repairs a red main forward by itself (`coding-loop/FR-2231`)." <>
-          culprit_text(request) <> "\n\n" <>
+          culprit_text(request) <>
+          "\n\n" <>
           "## What Changes\n\n- Fix forward what the proof's log names, so the next proof of main is green.\n",
       (dir <> "/tasks.md") =>
         "## 1. Repair\n\n- [ ] 1.1 Make main green again: the proof of `#{sha}` failed. " <>
           "Fix forward the cause the log names; never skip, quarantine or exclude a test, " <>
-          "and never raise a timeout. Log: `#{request.log}`." <> culprit_text(request) <> "\n\n" <>
+          "and never raise a timeout. Log: `#{request.log}`." <>
+          culprit_text(request) <>
+          "\n\n" <>
           indent(log_tail(request.log)) <> "\n"
     }
   end

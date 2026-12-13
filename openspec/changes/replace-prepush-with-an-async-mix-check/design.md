@@ -44,7 +44,7 @@ The watch deploys `origin/green`; the stability rule is unchanged and no grade r
 
 ### Options
 
-Rejected: a new runner script beside `lagrange-green` (a second mechanism); renaming the gate key now (D1); bisecting with full proofs (hours per probe).
+Two-way door: the check, its bisect and the loop's defaults are scripts and settings a later change can replace; the alias rename is undone by adding the alias back. Rejected: a new runner script beside `lagrange-green` (a second mechanism); renaming the gate key now (D1); bisecting with full proofs (hours per probe).
 
 ### Load and time budget
 

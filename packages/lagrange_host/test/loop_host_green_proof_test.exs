@@ -210,6 +210,7 @@ exit 0
       File.mkdir_p!(Path.dirname(Path.join(work(dir), path)))
       File.write!(Path.join(work(dir), path), body)
     end
+
     git(["add", "-A"], cd: work(dir))
     git(["commit", "-q", "-m", message], cd: work(dir))
     git(~w(rev-parse HEAD), cd: work(dir))
@@ -575,7 +576,10 @@ exit 0
       assert File.read!(check(mirror)) == "#{c}\tpassed\n"
     end
 
-    test "a start while a live proof holds the lock exits at once", %{tmp_dir: dir, mirror: mirror} do
+    test "a start while a live proof holds the lock exits at once", %{
+      tmp_dir: dir,
+      mirror: mirror
+    } do
       lock = Path.join(mirror, "lagrange-green.lock.d")
       File.mkdir_p!(lock)
       File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
@@ -655,7 +659,11 @@ exit 0
       probed =
         dir |> Path.join("probe.log") |> File.read!() |> String.split("\n", trim: true)
 
-      assert probed == ["#{mirror} #{c2} test -- test/a_test.exs", "#{mirror} #{c1} test -- test/a_test.exs"]
+      assert probed == [
+               "#{mirror} #{c2} test -- test/a_test.exs",
+               "#{mirror} #{c1} test -- test/a_test.exs"
+             ]
+
       refute Enum.any?(probed, &(&1 =~ c4))
       assert File.read!(culprit(mirror)) == "#{c4}\t#{c2}\tbeta\n"
 

@@ -2,22 +2,22 @@
 
 The owner decided three times that the full proof never holds a landing:
 
-- 2026-12-10: "Prepush никак не должен влиять на посадку задач, это полностью асинхронная проверка." (Prepush must not affect the landing of tasks in any way; it is a fully asynchronous check.)
+- 2026-12-10, translated from the owner's Russian: "Prepush must not affect the landing of tasks in any way; it is a fully asynchronous check."
 - 2026-12-12, accepted rules: the full proof is `mix check`, run by the host on every main move and nightly; it coalesces (one run at a time on the newest main tip), a pass moves the green pointer, a red bisects only the batch and the failing tests and files a fix-forward task to the culprit; no revert; nightly runs all tiers.
-- 2026-12-13: "Prepush уже нет. Теперь асинхронный mix check." (There is no prepush any more. Now it is an asynchronous `mix check`.)
+- 2026-12-13, translated from the owner's Russian: "There is no prepush any more. Now it is an asynchronous `mix check`."
 
-Main `04ffe4b3e3` still runs the full proof inside the loop, and nothing named `mix check` exists. See `## Evidence`.
+Main `04ffe4b3e3` still runs the full proof inside the loop (`packages/lagrange_loop/lib/lagrange/loop/config.ex:131`), and nothing named `mix check` exists. See `## Evidence`.
 
 ## Evidence
 
-- The loop's finish gate is the full proof by default: `packages/lagrange_loop/lib/lagrange/loop/config.ex:131` `finish_gate: "prepush"`; the runner moves green from the loop when it is (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1485`, `:main_and_green`) and keeps every suite lane going for it (`runner.ex:3199`, `coding-loop/FR-1980`).
+- The loop's finish gate is the full proof by default: `packages/lagrange_loop/lib/lagrange/loop/config.ex:131` `finish_gate: "prepush"`; the runner moves green from the loop when it is (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:1485`, `:main_and_green`) and keeps every suite lane going for it (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:3199`, `coding-loop/FR-1980`).
 - The pin bump lands on the full proof when no finish gate is set: `packages/lagrange_loop/lib/lagrange/loop/pin_bump.ex:198`.
 - Staging grades a head on the full proof before it deploys: `packages/lagrange_loop/lib/lagrange/loop/staging.ex:46` `@gate "prepush"`, run in a scratch worktree when no verdict exists (`coding-loop/FR-045/S4`).
 - The nightly dependency lane runs `mix prepush` before its push: `packages/lagrange_loop/lib/lagrange/loop/deps_drift.ex:145`.
 - The steward's `land` needs a green `prepush` row: `packages/lagrange_loop/lib/lagrange/loop/steward.ex:625` and `:1154`.
-- RESHER main `.gatehouse.exs:43` sets `finish_gate: "prepush"`, and its loop ran the full proof at the end of a change on 2026-12-13 (`gates/abedd222-prepush-6fa3169.log`, red on `test_integrity`).
+- RESHER main's .gatehouse.exs (line 43, in the RESHER repository) sets `finish_gate: "prepush"`, and its loop ran the full proof at the end of a change on 2026-12-13 (`gates/abedd222-prepush-6fa3169.log`, red on `test_integrity`).
 - The only asynchronous proof of main was `lagrange-green-full.timer`, which `stop-the-nightly-whole-proof-and-the-lock-refresh` (approved) turned off because it ran four hours on stale bases and never moved green (green of resher last moved 2026-12-07, of lagrange 2026-12-04). The draft `prove-main-whole-at-least-daily-on-a-busy-check-host` (`lane/lgland12-1213`, `a88e91f221`) proposed a filler floor proof (`deployment/FR-2791`) as the replacement.
-- The root `mix.exs:69` alias `prepush` runs `gatehouse.run prepush`; the generated app's preset holds the same alias (`verification/FR-066`).
+- The root `./mix.exs:69` alias `prepush` runs `gatehouse.run prepush`; the generated app's preset holds the same alias (`verification/FR-066`).
 
 ## What Changes
 

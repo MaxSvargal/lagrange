@@ -86,8 +86,11 @@ defmodule Lagrange.Loop.Staging do
 
   defp green(root) do
     case Git.commit(root, @green) do
-      nil -> {:wait, "no green pointer (#{@green}) yet: the host's check moves it after a main move"}
-      green -> {:ok, green}
+      nil ->
+        {:wait, "no green pointer (#{@green}) yet: the host's check moves it after a main move"}
+
+      green ->
+        {:ok, green}
     end
   end
 

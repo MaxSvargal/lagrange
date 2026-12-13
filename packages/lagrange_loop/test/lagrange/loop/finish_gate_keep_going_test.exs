@@ -52,8 +52,10 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
     assert text =~ "lane a" and text =~ "lane b"
   end
 
-  test "a loop that names no finish gate finishes on precommit", %{dir: dir} do
-    assert Lagrange.Loop.Config.load(dir)[:finish_gate] == "precommit"
+  test "a loop that names no finish gate finishes on its affected gate, precommit", %{dir: dir} do
+    config = Lagrange.Loop.Config.load(dir)
+    assert config[:finish_gate] == "precommit"
+    assert config[:finish_gate] == config[:gate]
   end
 
   defp run(dir) do
