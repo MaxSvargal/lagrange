@@ -123,27 +123,28 @@ exit 0
         %{
           hosts: "localhost",
           gather_facts: false,
-          vars: %{
-            "lagrange_loop_group" => group(),
-            "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
-            "lagrange_loop_mirror_owner" => user(),
-            "lagrange_loop_key_owner" => user(),
-            "lagrange_loop_mirror_root_group" => group(),
-            "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
-            "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
-            "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
-            "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
-            "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
-            "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
-            "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
-            "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
-            "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-            "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
-            "lagrange_loop_prepush_owner" => user(),
-            "lagrange_loop_repos" => repos,
-            "lagrange_loop_owner" => @owner
-          }
-          |> Map.merge(vars),
+          vars:
+            %{
+              "lagrange_loop_group" => group(),
+              "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
+              "lagrange_loop_mirror_owner" => user(),
+              "lagrange_loop_key_owner" => user(),
+              "lagrange_loop_mirror_root_group" => group(),
+              "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
+              "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
+              "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
+              "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
+              "lagrange_loop_prepush" => Path.join(bin, "lagrange-prepush"),
+              "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
+              "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
+              "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
+              "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
+              "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
+              "lagrange_loop_prepush_owner" => user(),
+              "lagrange_loop_repos" => repos,
+              "lagrange_loop_owner" => @owner
+            }
+            |> Map.merge(vars),
           tasks: [
             include.("accounts_exist.yml"),
             include.("mirrors.yml"),
@@ -421,7 +422,9 @@ exit 0
       assert out =~ "changed=0", out
     end
 
-    test "a set schedule writes and enables the timer, and an empty one removes it", %{tmp_dir: dir} do
+    test "a set schedule writes and enables the timer, and an empty one removes it", %{
+      tmp_dir: dir
+    } do
       timer = Path.join(units(dir), "lagrange-green-full.timer")
       wants = Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
       nightly = %{"lagrange_loop_green_full_schedule" => "*-*-* 03:00:00"}

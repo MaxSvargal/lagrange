@@ -1,11 +1,13 @@
 ## Why
 
-The owner, 2026-12-13: "Отключай проверки которые так и не работают нормально" (turn off the checks that never work properly).
+The owner, 2026-12-13, translated: "turn off the checks that never work properly".
 
-Two timers of the gate account on the check host 178 ran every night and never finished:
+Two timers of the gate account on the check host 178 ran every night and never finished. On the base the loop_host role wrote and enabled both on every converge; the lines below are where this change turns them off:
 
-- `lagrange-green-full.timer` (03:00, `deployment/FR-295`): "prove the main of lagrange, resher whole with every tier and move green".
-- `lagrange-deps-refresh.timer` (Sundays 03:30, the draft `deployment/FR-1498` of `refresh-dependencies-weekly-on-the-loop-host`): "refresh the dependency locks and land them on green".
+- `lagrange-green-full.timer` (03:00, `deployment/FR-295`), from `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/green_full.yml:27` on `lagrange_loop_green_full_schedule` (`packages/lagrange_host/priv/ansible/roles/loop_host/defaults/main.yml:179`): "prove the main of lagrange, resher whole with every tier and move green".
+- `lagrange-deps-refresh.timer` (Sundays 03:30, the draft `deployment/FR-1498` of `refresh-dependencies-weekly-on-the-loop-host`), from `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/deps_refresh.yml:1`, included at `packages/lagrange_host/priv/ansible/roles/loop_host/tasks/account.yml:190`: "refresh the dependency locks and land them on green".
+
+## Evidence
 
 Measured on 178:
 

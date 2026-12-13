@@ -24,3 +24,5 @@ lagrange_old_name_rows:
   - {old: lagrange_gateway_nfs_shared, new: lagrange_gateway_nfs_shared, until: "2026-12-31"}
   - {old: lagrange_build_dir, new: lagrange_build_dir, until: "2026-12-31"}
   - {old: lagrange_deploy_lib, new: lagrange_deploy_lib, until: "2026-12-31"}
+  - {old: lagrange_loop_deps_refresh, new: lagrange_loop_deps_refresh, until: "2026-12-31"}
+  - {old: lagrange_loop_deps_refresh_schedule, new: lagrange_loop_deps_refresh_schedule, until: "2026-12-31"}
