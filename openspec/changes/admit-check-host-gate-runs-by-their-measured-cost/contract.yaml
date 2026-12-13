@@ -16,6 +16,9 @@ scenarios:
   - id: testing/FR-1571/S3
     test: test/loop_host_lane_gate_cost_admission_test.exs
     app: lagrange_host
+  - id: testing/FR-1571/S4
+    test: test/loop_host_lane_gate_files_test.exs
+    app: lagrange_host
   - id: testing/FR-1572/S1
     test: test/gatehouse/tests/alone_rerun_wall_test.exs
     app: gatehouse

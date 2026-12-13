@@ -22,3 +22,6 @@ scenarios:
   - id: testing/FR-9162/S5
     test: test/lane_run_test.exs
     app: lagrange_host
+  - id: testing/FR-9162/S6
+    test: test/lane_run_test.exs
+    app: lagrange_host

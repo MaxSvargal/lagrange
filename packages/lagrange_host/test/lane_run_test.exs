@@ -1,6 +1,6 @@
 # protects: testing/FR-1554 an agent sends a focused run of its worktree to a lane-gate seat without a build:
 # the bundle holds the tree with its uncommitted files, the worktree's index, branch and refs stay, a busy seat is
-# waited on, and nothing runs here.
+# waited on, and nothing runs here; a spill host that refuses without a seat fails closed (testing/FR-9162/S6).
 defmodule LagrangeHost.LaneRunTest do
   use ExUnit.Case, async: true
 
@@ -32,7 +32,11 @@ defmodule LagrangeHost.LaneRunTest do
     code=${!#}
     [ "$n" -gt $# ] || code=${!n}
     echo "seat output $n"
-    case "${STUB_SEAT:-}:$code" in :75 | :255) ;; *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;; esac
+    case "${STUB_SEAT:-}:$code" in
+      :75 | :255) ;;
+      :2) echo "lagrange-lane-gate: usage: lagrange-lane-gate REPO GATE" >&2 ;;
+      *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;;
+    esac
     exit "$code"
     """,
     "mix" => "#!/bin/sh\necho \"mix $*\" >> \"$STUB_LOG.local\"\nexit 0\n",
@@ -193,6 +197,22 @@ defmodule LagrangeHost.LaneRunTest do
     {out, 0} = run(ctx, [255, 75, 0], [@gate_arg, "--wait", "1"], "seat other")
     assert out =~ "seat does not answer; the run spills to other"
     assert hosts_asked(log) == ~w(seat other seat)
+  end
+
+  @tag scenario: "testing/FR-9162/S6"
+  test "a next host whose lane-gate does not know --fallback fails closed", %{log: log} = ctx do
+    {out, code} = run(ctx, [75, 2], [@gate_arg, "--wait", "60"], "seat other")
+
+    assert code == 2
+
+    assert [_] =
+             Regex.scan(
+               ~r/^lagrange-lane-run: other refused the spilled run with exit 2 and took no seat: .*--fallback.*converge other or drop it from the check hosts$/m,
+               out
+             ),
+           out
+
+    assert hosts_asked(log) == ~w(seat other)
   end
 
   defp hosts_asked(log), do: Enum.map(asks(log), &(&1 |> String.split() |> Enum.at(2)))

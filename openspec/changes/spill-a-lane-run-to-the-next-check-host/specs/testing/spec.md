@@ -12,6 +12,11 @@ SHALL stream its output here and its exit SHALL be this one's, a 75 after
 a seat took the run included. When no host takes it, every host SHALL be
 asked again, the primary first, every `LANE_RUN_POLL_S` until the wait
 ends; then it SHALL exit with the primary's code of the last round. A
+next host that answers any other exit before a seat took the run (a
+lane-gate that does not know `--fallback` answers 2 with its usage line)
+SHALL end the run at once with that exit and one line naming the host and
+telling to converge it or drop it from the check hosts, and SHALL NOT be
+asked again. A
 lane-gate entry that admits a fallback claim SHALL run it under a
 `CPUQuota` of `(LANE_GATE_FALLBACK_CPU_MAX_PCT - B) x nproc` percent, B the
 host's CPU busy percent read at its start, at least 100. The loop role
@@ -43,3 +48,8 @@ lane-gate settings.
 - **GIVEN** check hosts `gate@178.0.0.1` then `dev1@130.0.0.1`
 - **WHEN** the role renders `lane-run.env`
 - **THEN** it holds `LANE_RUN_HOST="gate@178.0.0.1 dev1@130.0.0.1"`, and the lane-gate settings carry the bound 85
+
+#### Scenario: a next host whose lane-gate does not know the flags fails closed {#testing/FR-9162/S6}
+- **GIVEN** check hosts `seat other`, a primary that answers 75 and a second host that answers 2 with its usage line and takes no seat
+- **WHEN** `lagrange-lane-run p GATE --wait 60` runs
+- **THEN** it exits 2 after one round, with one line naming `other` and `--fallback`, and no host is asked again
