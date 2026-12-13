@@ -2,12 +2,17 @@
 
 ### Requirement: `coding-loop/FR-2128` - a checkout on a host whose mix is lagrange-mix is prepared without a mix command
 
-When the `mix` a checkout's preparation would run resolves, through its links, to `lagrange-mix` (`coding-loop/FR-1919`), the preparation SHALL run no mix command: no `deps.get`, no `compile`, no `gatehouse.githooks`, none of the product's `prepare:` steps and no ready check (`coding-loop/FR-832`). It SHALL be `:ok` and SHALL record its `prepared` event (`coding-loop/FR-451`) with `remote: true`. The seat that runs a later command SHALL refresh its own deps for that command's `mix.lock` (`deployment/FR-1619`). On a host whose `mix` is any other executable, the preparation SHALL run its steps and the ready check as before, and SHALL record `remote: false`. The test SHALL be the one `Lagrange.Loop.Gate` uses for its bundle route (`coding-loop/FR-764/S4`).
+When the `mix` a checkout's preparation would run resolves, through its links, to `lagrange-mix` (`coding-loop/FR-1919`), the preparation SHALL run no build: no `compile`, no `gatehouse.githooks`, none of the product's `prepare:` steps and no ready check (`coding-loop/FR-832`). It SHALL run `deps.get` alone, with the toolchain's mix (`coding-loop/FR-2236`), never the shim, offline first as `coding-loop/FR-448` says, so the checkout's `deps/` holds every dependency its `mix.lock` locks, a git dependency the seed lacks among them. A failed `deps.get` there SHALL be logged and SHALL NOT fail the preparation, since the seat builds. It SHALL be `:ok` and SHALL record its `prepared` event (`coding-loop/FR-451`) with `remote: true`. The seat that runs a later command SHALL refresh its own deps for that command's `mix.lock` (`deployment/FR-1619`). On a host whose `mix` is any other executable, the preparation SHALL run its steps and the ready check as before, and SHALL record `remote: false`. The test SHALL be the one `Lagrange.Loop.Gate` uses for its bundle route (`coding-loop/FR-764/S4`).
 
-#### Scenario: a shim host prepares a checkout with no mix command {#coding-loop/FR-2128/S1}
+#### Scenario: a shim host prepares a checkout with deps.get alone {#coding-loop/FR-2128/S1}
 - **GIVEN** a repository and a `mix` that is a link to a file named `lagrange-mix`
 - **WHEN** a worktree is created and prepared with a stubbed mix runner
-- **THEN** the runner is never called, the result is `:ok`, and one `prepared` event holds `remote: true`, wall 0 and no step walls
+- **THEN** the runner gets `deps.get` alone, through the toolchain's mix, the result is `:ok`, and one `prepared` event holds `remote: true` and the wall of `deps.get` alone
+
+#### Scenario: a shim host fetches a dependency its seed lacks and never fails on it {#coding-loop/FR-2128/S3}
+- **GIVEN** a `mix` that is a link to `lagrange-mix` and a stubbed `deps.get` whose offline and online exits vary by row
+- **WHEN** a checkout is prepared with and without a whole seed
+- **THEN** with a seed one offline `deps.get` runs and an offline failure runs one online, without one only the online runs, the event records the hit or the miss, and every row is `:ok`
 
 #### Scenario: a building host prepares and checks the checkout as before {#coding-loop/FR-2128/S2}
 - **GIVEN** the same repository and a `mix` that is a link to a file named `mix-1.20`

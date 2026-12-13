@@ -16,12 +16,17 @@ The loop host SHALL evaluate the invariant set of `Lagrange.Loop.Invariants` eve
 
 ### Requirement: `coding-loop/FR-1957` - every active unit makes progress and every held resource has a lease
 
-A loop, run or answer unit SHALL be an alert when its restart count rose by 3 or more in 15 minutes or when it wrote no progress line for 30 minutes. The checker SHALL heal it at most twice per incident by stopping it, rebuilding the app's build when the last failure names a module that is not available, and starting it. Every lock, claim and check-host seat SHALL carry a lease that progress renews, and a lease 30 minutes past its renewal SHALL be released with the holder's run parked as `harness`.
+A loop, run or answer unit SHALL be an alert when its restart count rose by 3 or more in 15 minutes or when it wrote no progress line for 30 minutes. The checker SHALL heal it at most twice per incident by stopping it, rebuilding the app's build when the last failure names a module that is not available, and starting it. The transient unit of one run or answer (`lagrange-loop-<run8>`, `lagrange-loop-run-<id>`, `lagrange-run-*`, `lagrange-answer-*`) holds an open task: the checker SHALL NOT stop it, SHALL NOT count its silence as stuck, since an agent turn writes no journal line for as long as it runs, and SHALL raise a rising restart count as an alert with no heal; the watch ends such a unit once it is dead or silent with no agent process (`coding-loop/FR-1963`). Every lock, claim and check-host seat SHALL carry a lease that progress renews, and a lease 30 minutes past its renewal SHALL be released with the holder's run parked as `harness`.
 
 #### Scenario: a crash loop the failed list cannot see is healed twice, then escalated {#coding-loop/FR-1957/S1}
 - **GIVEN** collector files that show a unit `active` with NRestarts 12 now and 3 fifteen minutes ago, a last failure "module Resher.Extensions.Expr.CustomEq is not available", and a fake systemctl and build runner
 - **WHEN** the checker runs three times as the count keeps rising
 - **THEN** the first two runs stop, rebuild and start the unit once each, and the third raises a person alert and runs no heal
+
+#### Scenario: a run's unit is never stopped, a watch's unit still heals {#coding-loop/FR-1957/S3}
+- **GIVEN** collector files with a run unit `lagrange-loop-0652844d.service` silent for 38 minutes, an answer unit silent for 160 minutes, a run unit whose restarts rose by 4, and the watch unit `lagrange-loop-resher.service` silent for 31 minutes
+- **WHEN** the checker runs
+- **THEN** no run or answer unit is stopped and the silent ones raise nothing, the rising run unit raises an alert with no heal, and the watch unit is stopped and started
 
 #### Scenario: a lock held by a run with no progress is released {#coding-loop/FR-1957/S2}
 - **GIVEN** the migration lock held by a run whose newest event is 31 minutes old
