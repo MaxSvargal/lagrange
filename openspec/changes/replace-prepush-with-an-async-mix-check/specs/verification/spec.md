@@ -11,7 +11,7 @@ packages. A generated app SHALL get a `.gatehouse.exs` and the aliases
 compile with warnings as errors, unused-dependency check, format check,
 the test-hygiene check, the restated-dependencies check
 (`platform/FR-105`) and quarantine. Its check, the full proof the host runs
-after a main move (`deployment/FR-295`), SHALL run the same steps
+after a main move (`deployment/FR-9182`), SHALL run the same steps
 over the whole tree, then the affected tests. In a generated app the
 test-hygiene step SHALL print its findings and SHALL NOT fail the gate
 (`testing/FR-054`: a generated app gets advice, never a refusal).

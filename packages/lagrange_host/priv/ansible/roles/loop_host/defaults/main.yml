@@ -155,6 +155,7 @@ lagrange_loop_browser_packages:
   - fonts-liberation
 # Proves the mirror's main whole each night and moves its green forward on a pass (`deployment/FR-258`).
 lagrange_loop_green: /usr/local/bin/lagrange-green
+lagrange_loop_check_probe: "{{ lagrange_loop_green | dirname }}/lagrange-check-probe"
 # Opens a lane for each dependency bump the mirror's main needs, nightly (`deployment/FR-431`); beside lagrange-green.
 lagrange_loop_deps_drift: "{{ lagrange_loop_green | dirname }}/lagrange-deps-drift"
 # Tags a commit `stable-YYYY-MM-DD` in the mirror once its green move and its canary row agree (`deployment/FR-487`).
@@ -174,9 +175,9 @@ lagrange_verdicts_writer: /usr/local/bin/lagrange-verdict
 lagrange_verdicts_reader: /usr/local/bin/lagrange-verdicts
 lagrange_verdicts_stream: /var/lib/lagrange/verdicts/stream.jsonl
 lagrange_verdicts_units: /etc/systemd/system
-# When each account's lagrange-green-full.timer proves the tip of main whole with every tier (`deployment/FR-295`);
-# empty installs no timer.
-lagrange_loop_green_full_schedule: ""
+# When each account's lagrange-green-full.timer proves the newest tip of main with every tier, through the same
+# coalescing lagrange-green as each main move (`deployment/FR-9182`); empty installs no timer.
+lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 # When each account's lagrange-deps-drift.timer checks the dependency drift of main (`deployment/FR-431`).
 lagrange_loop_deps_drift_schedule: "*-*-* 02:00:00"
 # When the owner's lagrange-seat-prune.timer removes the lane worktrees main already holds (`testing/FR-1342`),

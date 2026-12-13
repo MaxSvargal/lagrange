@@ -1,5 +1,5 @@
 # protects: the one nightly lagrange-green-full service of an account proves the main of every repository marked prepush, each in its own clone with its own settings, and a red one does not stop the next
-# protects: the loop_host play installs lagrange-green and the lagrange-green-full service for a repository marked prepush, its nightly timer only on a set schedule, removes the mirror hook and the green path, service and retry timer units, and a push of main starts no proof (deployment/FR-258/S1, S5, deployment/FR-295/S3); lagrange-green proves the mirror's main tip once with `lagrange-prepush main SHA --nightly`, records the verdict in lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-295/S2 to S4)
+# protects: the loop_host play installs lagrange-green, the lagrange-check path unit and service and the lagrange-green-full service for a repository marked prepush, its nightly timer on the default schedule, removes the mirror hook and the green path, service and retry timer units, and a push of main writes the check request and starts no proof (deployment/FR-258/S1, S5, deployment/FR-9182/S1, S3); lagrange-green proves the newest main tip once with `lagrange-prepush main SHA` (`mix check`, `mix prepush` without the alias) or with `--nightly` under --all-tiers, coalesces pushes during a proof, records the verdict in lagrange-check or lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-9182/S2 to S6); a red proof bisects its batch on the failing steps and tests and names the culprit (deployment/FR-9181/S1, S2)
 # protects: deployment/FR-443 lagrange-green forwards a held main once green reaches it
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: true
@@ -20,7 +20,7 @@ exec "$@"
 |,
     "mix" => ~S|#!/bin/sh
 echo "${LAGRANGE_TOPOLOGY_CONTAINER:+LAGRANGE_TOPOLOGY_CONTAINER=$LAGRANGE_TOPOLOGY_CONTAINER }mix $* at $(git rev-parse HEAD 2>/dev/null)" >> "$STUB_LOG"
-[ "$1" = prepush ] && [ -x "$STUB_MIX_HOOK" ] && exec "$STUB_MIX_HOOK"
+[ "$1" = prepush -o "$1" = check ] && [ -x "$STUB_MIX_HOOK" ] && exec "$STUB_MIX_HOOK"
 [ -s "$STUB_MIX_FAIL" ] && [ "$1" = "$(cat "$STUB_MIX_FAIL")" ] && { echo "** (Mix) $1 failed"; exit 1; }
 exit 0
 |,
@@ -178,13 +178,62 @@ exit 0
         do: String.trim_leading(command, "-")
   end
 
-  defp prove(dir, mirror) do
+  defp prove(dir, mirror, flags \\ [], extra \\ []) do
     bin = Path.join(dir, "bin")
 
-    System.cmd(Path.join(bin, "lagrange-green"), [mirror, Path.join(bin, "lagrange-prepush")],
+    System.cmd(
+      Path.join(bin, "lagrange-green"),
+      flags ++ [mirror, Path.join(bin, "lagrange-prepush")],
       stderr_to_stdout: true,
-      env: env(dir)
+      env: extra ++ env(dir)
     )
+  end
+
+  defp request(mirror), do: Path.join(mirror, "lagrange-check-request")
+  defp check(mirror), do: Path.join(mirror, "lagrange-check")
+  defp culprit(mirror), do: Path.join(mirror, "lagrange-green-culprit")
+
+  @check_alias """
+  defmodule Demo.MixProject do
+    use Mix.Project
+    def project, do: [app: :demo, version: "0.1.0", aliases: aliases()]
+    defp aliases do
+      [
+        check: ["gatehouse.run prepush"]
+      ]
+    end
+  end
+  """
+
+  defp commit_files(dir, files, message) do
+    for {path, body} <- files do
+      File.mkdir_p!(Path.dirname(Path.join(work(dir), path)))
+      File.write!(Path.join(work(dir), path), body)
+    end
+    git(["add", "-A"], cd: work(dir))
+    git(["commit", "-q", "-m", message], cd: work(dir))
+    git(~w(rev-parse HEAD), cd: work(dir))
+  end
+
+  defp hook(dir, body) do
+    hook = Path.join(dir, "mix_hook")
+    File.write!(hook, "#!/bin/sh\n" <> body)
+    File.chmod!(hook, 0o755)
+  end
+
+  # A probe that logs its arguments and is red on each commit that holds $STUB_RED_FROM.
+  defp probe_env(dir) do
+    probe = Path.join(dir, "bin/probe")
+
+    File.write!(probe, """
+    #!/bin/sh
+    echo "$*" >> #{Path.join(dir, "probe.log")}
+    if git --git-dir="$1" merge-base --is-ancestor "$STUB_RED_FROM" "$2"; then exit 1; fi
+    exit 0
+    """)
+
+    File.chmod!(probe, 0o755)
+    [{"LAGRANGE_CHECK_PROBE", probe}]
   end
 
   defp push(dir, refspecs) do
@@ -245,6 +294,8 @@ exit 0
       {out, 0} = converge(dir, @marked)
 
       assert File.exists?(Path.join(dir, "bin/lagrange-green")), out
+      assert File.exists?(Path.join(dir, "bin/lagrange-check-probe")), out
+      assert File.exists?(Path.join(units(dir), "lagrange-check.service")), out
       refute File.read!(hook) =~ "lagrange-green-request", out
       for unit <- @old_units, do: refute(File.exists?(Path.join(units(dir), unit)), unit)
 
@@ -262,6 +313,7 @@ exit 0
       refute File.exists?(Path.join(mirror, "hooks/post-receive")), out
       refute File.exists?(Path.join(units(dir), "lagrange-green-full.service")), out
       refute File.exists?(Path.join(units(dir), "lagrange-green-full.timer")), out
+      refute File.exists?(Path.join(units(dir), "lagrange-check.path")), out
     end
   end
 
@@ -316,7 +368,7 @@ exit 0
 
       assert {_, 0} = prove(dir, mirror)
       assert ref(mirror, "green") == next
-      assert File.read!(full(mirror)) == "#{next}\tpassed\n"
+      assert File.read!(check(mirror)) == "#{next}\tpassed\n"
       refute File.exists?(marker(mirror))
     end
   end
@@ -374,13 +426,48 @@ exit 0
     end
   end
 
-  describe "deployment/FR-295/S2" do
-    @describetag scenario: "deployment/FR-295/S2"
+  describe "deployment/FR-9182/S1" do
+    @describetag scenario: "deployment/FR-9182/S1"
     setup :ready
 
-    test "the night proves the tip with prepush and then every tier, and leaves green",
+    test "a main move writes the request, and the check service proves it with mix check and moves green",
+         %{tmp_dir: dir, mirror: mirror} do
+      tip = commit_files(dir, %{"mix.exs" => @check_alias}, "add the check alias")
+      assert {_, 0} = push(dir, ["#{tip}:refs/heads/main"])
+
+      assert File.read!(request(mirror)) == tip <> "\n"
+      assert mix_lines(dir) == []
+
+      path = File.read!(Path.join(units(dir), "lagrange-check.path"))
+      assert path =~ "PathChanged=#{mirror}/lagrange-check-request\n"
+      assert path =~ "Unit=lagrange-check.service\n"
+
+      assert File.read_link!(Path.join(units(dir), "paths.target.wants/lagrange-check.path")) ==
+               "../lagrange-check.path"
+
+      assert File.read!(Path.join(units(dir), "lagrange-check.service")) =~ "Nice=19\n"
+      [command] = exec_starts(dir, "lagrange-check.service")
+      refute command =~ "--all-tiers"
+      assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
+
+      assert [_] = Enum.filter(mix_lines(dir), &(&1 == "mix check at #{tip}"))
+      refute Enum.any?(mix_lines(dir), &(&1 =~ "mix prepush"))
+      assert File.read!(check(mirror)) == "#{tip}\tpassed\n"
+      assert ref(mirror, "green") == tip
+      refute File.exists?(request(mirror))
+
+      {out, 0} = converge(dir, @marked)
+      assert out =~ "changed=0", out
+    end
+  end
+
+  describe "deployment/FR-9182/S2" do
+    @describetag scenario: "deployment/FR-9182/S2"
+    setup :ready
+
+    test "a tree without the check alias runs prepush, and with every tier the tiers after it",
          %{tmp_dir: dir, mirror: mirror, first: tip} do
-      assert {_, 0} = prove(dir, mirror)
+      assert {_, 0} = prove(dir, mirror, ["--all-tiers"])
 
       assert [
                "mix gatehouse.heavy enqueue --branch main --sha " <> queued,
@@ -400,67 +487,212 @@ exit 0
     end
   end
 
-  describe "deployment/FR-295/S3" do
-    @describetag scenario: "deployment/FR-295/S3"
+  describe "deployment/FR-9182/S3" do
+    @describetag scenario: "deployment/FR-9182/S3"
     setup :ready
 
-    test "the converge writes the service without a timer, and the service proves a tip once",
+    test "the default converge links the nightly timer, and its service proves the tip with every tier once",
          %{tmp_dir: dir, mirror: mirror, first: tip} do
       timer = Path.join(units(dir), "lagrange-green-full.timer")
       wants = Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
-      refute File.exists?(timer)
-      refute File.exists?(wants)
+      assert File.read!(timer) =~ "OnCalendar=*-*-* 03:00:00"
+      assert File.read!(timer) =~ "Persistent=true"
+      assert File.read_link!(wants) == "../lagrange-green-full.timer"
 
       [command] = exec_starts(dir, "lagrange-green-full.service")
+      assert command =~ "--all-tiers"
       assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
       assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
 
-      assert [_] = Enum.filter(mix_lines(dir), &(&1 =~ "mix prepush"))
+      assert [_] = Enum.filter(mix_lines(dir), &(&1 =~ "mix test.tiers"))
       assert File.read!(full(mirror)) == "#{tip}\tpassed\n"
 
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out
     end
 
-    test "a set schedule writes and enables the timer, and an empty one removes it", %{
-      tmp_dir: dir
-    } do
+    test "an empty schedule removes the timer and keeps the service", %{tmp_dir: dir} do
       timer = Path.join(units(dir), "lagrange-green-full.timer")
       wants = Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
-      nightly = %{"lagrange_loop_green_full_schedule" => "*-*-* 03:00:00"}
 
-      {out, 0} = converge(dir, @marked, nightly)
-      assert File.read!(timer) =~ "OnCalendar=*-*-* 03:00:00", out
-      assert File.read!(timer) =~ "Persistent=true", out
-      assert File.read_link!(wants) == "../lagrange-green-full.timer"
-
-      {out, 0} = converge(dir, @marked, nightly)
-      assert out =~ "changed=0", out
-
-      {out, 0} = converge(dir, @marked)
+      {out, 0} = converge(dir, @marked, %{"lagrange_loop_green_full_schedule" => ""})
       refute File.exists?(timer), out
       refute File.exists?(wants), out
       assert File.exists?(Path.join(units(dir), "lagrange-green-full.service")), out
+      assert File.exists?(Path.join(units(dir), "lagrange-check.path")), out
     end
   end
 
-  describe "deployment/FR-295/S4" do
-    @describetag scenario: "deployment/FR-295/S4"
+  describe "deployment/FR-9182/S4" do
+    @describetag scenario: "deployment/FR-9182/S4"
     setup :ready
 
-    test "a failed tier marks main red, leaves green, and holds no landing",
-         %{tmp_dir: dir, mirror: mirror, first: tip} do
-      File.write!(Path.join(dir, "mix_fails"), "test.tiers")
+    test "a red check marks main red and leaves green; the next move is proved and moves it",
+         %{tmp_dir: dir, mirror: mirror, first: first} do
+      tip = commit(dir, "%{b: 1}\n")
+      {_, 0} = push(dir, ["#{tip}:refs/heads/main"])
+      File.write!(Path.join(dir, "mix_fails"), "prepush")
       log = "#{logs(dir)}/prepush-#{String.slice(tip, 0, 8)}.log"
 
       assert {_, 1} = prove(dir, mirror)
-      assert File.read!(full(mirror)) == "#{tip}\tfailed #{log}\n"
+      assert File.read!(check(mirror)) == "#{tip}\tfailed #{log}\n"
       assert File.read!(marker(mirror)) == "#{tip}\t#{log}\n"
-      assert ref(mirror, "green") == tip
+      assert ref(mirror, "green") == first
 
-      landed = commit(dir, "%{b: 1}\n")
-      assert {_, 0} = push(dir, ["#{landed}:refs/heads/main", "#{landed}:refs/heads/green"])
-      assert ref(mirror, "main") == landed
+      File.rm!(Path.join(dir, "mix_fails"))
+      next = commit(dir, "%{c: 1}\n")
+      {_, 0} = push(dir, ["#{next}:refs/heads/main"])
+
+      assert {_, 0} = prove(dir, mirror)
+      assert File.read!(check(mirror)) == "#{next}\tpassed\n"
+      assert ref(mirror, "green") == next
+      refute File.exists?(marker(mirror))
+    end
+  end
+
+  describe "deployment/FR-9182/S5" do
+    @describetag scenario: "deployment/FR-9182/S5"
+    setup :ready
+
+    test "two pushes during a proof are proved once, at the newest tip",
+         %{tmp_dir: dir, mirror: mirror} do
+      a = commit(dir, "%{a: 1}\n")
+      b = commit(dir, "%{b: 1}\n")
+      c = commit(dir, "%{c: 1}\n")
+      {_, 0} = push(dir, ["#{a}:refs/heads/main", "#{c}:refs/heads/next"])
+
+      hook(dir, """
+      rm -f "$0"
+      git --git-dir=#{mirror} update-ref refs/heads/main #{b}
+      git --git-dir=#{mirror} update-ref refs/heads/main #{c}
+      exit 0
+      """)
+
+      assert {_, 0} = prove(dir, mirror)
+      proved = for "mix prepush at " <> sha <- mix_lines(dir), do: sha
+      assert proved == [a, c]
+      assert ref(mirror, "green") == c
+      assert File.read!(check(mirror)) == "#{c}\tpassed\n"
+    end
+
+    test "a start while a live proof holds the lock exits at once", %{tmp_dir: dir, mirror: mirror} do
+      lock = Path.join(mirror, "lagrange-green.lock.d")
+      File.mkdir_p!(lock)
+      File.write!(Path.join(lock, "pid"), System.pid() <> "\n")
+
+      assert {out, 0} = prove(dir, mirror)
+      assert out =~ "already proves"
+      assert mix_lines(dir) == []
+    end
+  end
+
+  describe "deployment/FR-9182/S6" do
+    @describetag scenario: "deployment/FR-9182/S6"
+    setup :ready
+
+    test "a green check of a tree that names deploy: asks for the deploy; a red one does not",
+         %{tmp_dir: dir, mirror: mirror} do
+      deploy = Path.join(mirror, "lagrange-deploy-request")
+      red = commit_files(dir, %{".gatehouse.exs" => "[deploy: [host: :web]]\n"}, "deploy")
+      {_, 0} = push(dir, ["#{red}:refs/heads/main"])
+      File.rm(deploy)
+      File.write!(Path.join(dir, "mix_fails"), "prepush")
+
+      assert {_, 1} = prove(dir, mirror)
+      refute File.exists?(deploy)
+
+      File.rm!(Path.join(dir, "mix_fails"))
+      tip = commit(dir, "%{d: 1}\n")
+      {_, 0} = push(dir, ["#{tip}:refs/heads/main"])
+      File.rm(deploy)
+
+      assert {_, 0} = prove(dir, mirror)
+      assert File.read!(deploy) == tip <> "\n"
+    end
+  end
+
+  describe "deployment/FR-9181/S1" do
+    @describetag scenario: "deployment/FR-9181/S1"
+    setup :ready
+
+    test "a red batch of one names its commit and runs no probe", %{tmp_dir: dir, mirror: mirror} do
+      tip = commit_files(dir, %{"a.txt" => "a\n"}, "alpha work\n\nChange: alpha")
+      {_, 0} = push(dir, ["#{tip}:refs/heads/main"])
+
+      hook(dir, """
+      echo "gatehouse: red credo: lib/a.ex:1 a finding"
+      exit 1
+      """)
+
+      assert {_, 1} = prove(dir, mirror)
+      assert File.read!(culprit(mirror)) == "#{tip}\t#{tip}\talpha\n"
+      refute File.exists?(Path.join(dir, "probe.log"))
+    end
+  end
+
+  describe "deployment/FR-9181/S2" do
+    @describetag scenario: "deployment/FR-9181/S2"
+    setup :ready
+
+    test "a red batch is bisected on its failing step and test file, never on the tip",
+         %{tmp_dir: dir, mirror: mirror} do
+      c1 = commit(dir, "%{c1: 1}\n")
+      c2 = commit_files(dir, %{"b.txt" => "b\n"}, "beta work\n\nChange: beta")
+      commit(dir, "%{c3: 1}\n")
+      c4 = commit(dir, "%{c4: 1}\n")
+      {_, 0} = push(dir, ["#{c4}:refs/heads/main"])
+
+      hook(dir, """
+      rm -f "$0"
+      echo "gatehouse: red test: 1 failure"
+      echo "     test/a_test.exs:12"
+      exit 1
+      """)
+
+      env = [{"STUB_RED_FROM", c2} | probe_env(dir)]
+      assert {_, 1} = prove(dir, mirror, [], env)
+
+      probed =
+        dir |> Path.join("probe.log") |> File.read!() |> String.split("\n", trim: true)
+
+      assert probed == ["#{mirror} #{c2} test -- test/a_test.exs", "#{mirror} #{c1} test -- test/a_test.exs"]
+      refute Enum.any?(probed, &(&1 =~ c4))
+      assert File.read!(culprit(mirror)) == "#{c4}\t#{c2}\tbeta\n"
+
+      next = commit(dir, "%{c5: 1}\n")
+      {_, 0} = push(dir, ["#{next}:refs/heads/main"])
+      assert {_, 0} = prove(dir, mirror, [], env)
+      refute File.exists?(culprit(mirror))
+    end
+  end
+
+  describe "deployment/FR-9181/S2 the probe" do
+    @describetag scenario: "deployment/FR-9181/S2"
+
+    test "the probe runs only the named test files and the steps that are not tests, at the commit",
+         %{tmp_dir: dir} do
+      mirror = seed_mirror(dir)
+      sha = commit_files(dir, %{"packages/a/test/a_test.exs" => "", "mix.exs" => ""}, "tests")
+      {_, 0} = push(dir, ["#{sha}:refs/heads/probe"])
+      bin = Path.join(dir, "bin")
+      File.mkdir_p!(bin)
+      File.write!(Path.join(bin, "mix"), Map.fetch!(@bins, "mix"))
+      File.chmod!(Path.join(bin, "mix"), 0o755)
+      File.touch!(Path.join(dir, "log"))
+      probe = Path.join(LagrangeHost.priv(), "ansible/roles/loop_host/files/lagrange-check-probe")
+      args = [mirror, sha, "test", "credo", "--", "packages/a/test/a_test.exs"]
+      env = [{"LAGRANGE_CHECK_PROBE_DIR", Path.join(dir, "probes")} | env(dir)]
+
+      assert {_, 0} = System.cmd(probe, args, stderr_to_stdout: true, env: env)
+
+      assert mix_lines(dir) == [
+               "mix deps.get at #{sha}",
+               "mix test test/a_test.exs at #{sha}",
+               "mix gatehouse.step credo --all at #{sha}"
+             ]
+
+      File.write!(Path.join(dir, "mix_fails"), "gatehouse.step")
+      assert {_, 1} = System.cmd(probe, args, stderr_to_stdout: true, env: env)
     end
   end
 

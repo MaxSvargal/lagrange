@@ -1,4 +1,5 @@
-# The account's whole proof of every repository marked prepush, in turn, nightly only on a set schedule (`deployment/FR-295`).
+# The account's check of every repository marked prepush (`deployment/FR-9182`): a path unit on each mirror's check
+# request starts the coalescing proof after each main move, and the nightly timer runs it with every tier.
 - name: The account's user unit directories
   ansible.builtin.file:
     path: "{{ lagrange_acct_home }}/{{ item }}"
@@ -6,7 +7,7 @@
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0755"
-  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants]
+  loop: [.config/systemd, .config/systemd/user, .config/systemd/user/timers.target.wants, .config/systemd/user/paths.target.wants]
 
 - name: The green path, service and retry timer units are gone (`deployment/FR-258`)
   ansible.builtin.file:
@@ -15,14 +16,24 @@
   loop: [paths.target.wants/lagrange-green.path, timers.target.wants/lagrange-green.timer, lagrange-green.path, lagrange-green.service, lagrange-green.timer]
   register: lagrange_acct_green_old
 
-- name: The account's whole proof service, written from every prepush row (`deployment/FR-295`)
+- name: The account's check path unit and service and its nightly whole proof service, written from every prepush row
   ansible.builtin.template:
-    src: lagrange-green-full.service.j2
-    dest: "{{ lagrange_acct_home }}/.config/systemd/user/lagrange-green-full.service"
+    src: "{{ item }}.j2"
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ item }}"
     owner: "{{ lagrange_acct_uid }}"
     group: "{{ lagrange_acct_gid }}"
     mode: "0644"
+  loop: [lagrange-check.path, lagrange-check.service, lagrange-green-full.service]
   register: lagrange_acct_green_units
+
+- name: The check path unit is enabled, so a reboot brings it back
+  ansible.builtin.file:
+    src: ../lagrange-check.path
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/paths.target.wants/lagrange-check.path"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    state: link
+  register: lagrange_acct_check_wants
 
 - name: The nightly timer, only on a set `lagrange_loop_green_full_schedule`
   ansible.builtin.template:
@@ -52,7 +63,7 @@
   when: lagrange_loop_green_full_schedule | length == 0
   register: lagrange_acct_green_off
 
-- name: The user manager stops the old green units, reads the units and runs or stops the timer
+- name: The user manager stops the old green units, reads the units, starts the check path unit and runs or stops the timer
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -64,8 +75,8 @@
       - -c
       - |
         systemctl --user stop lagrange-green.path lagrange-green.timer {{ '' if lagrange_loop_green_full_schedule else 'lagrange-green-full.timer' }} 2>/dev/null
-        systemctl --user daemon-reload {{ '&& systemctl --user enable --now lagrange-green-full.timer' if lagrange_loop_green_full_schedule else '' }}
+        systemctl --user daemon-reload && systemctl --user enable --now lagrange-check.path {{ '&& systemctl --user enable --now lagrange-green-full.timer' if lagrange_loop_green_full_schedule else '' }}
   when: >-
     lagrange_acct_green_units is changed or lagrange_acct_green_timer is changed or lagrange_acct_green_wants is changed
-    or lagrange_acct_green_old is changed or lagrange_acct_green_off is changed
+    or lagrange_acct_green_old is changed or lagrange_acct_green_off is changed or lagrange_acct_check_wants is changed
   changed_when: true

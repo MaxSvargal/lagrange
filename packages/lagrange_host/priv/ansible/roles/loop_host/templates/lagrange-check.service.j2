@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-295); a hand edit is restored.
+[Unit]
+Description=Prove the newest main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} with mix check and move green
+
+[Service]
+Type=oneshot
+Nice=19
+{% for row in lagrange_acct_prepush_rows %}
+ExecStart=-{{ lagrange_loop_green | quote }} {{ (lagrange_loop_mirror_root ~ '/' ~ row.name ~ '.git') | quote }} {{ lagrange_loop_prepush | quote }} {{ row.name | quote }}
+{% endfor %}

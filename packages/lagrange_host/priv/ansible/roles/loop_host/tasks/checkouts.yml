@@ -153,6 +153,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The probe that reruns a red check's failing steps and tests on one commit (`deployment/FR-9181`)
+  ansible.builtin.copy:
+    src: lagrange-check-probe
+    dest: "{{ lagrange_loop_check_probe }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The entry that opens a lane for each dependency bump the mirror's main needs (`deployment/FR-431`)
   ansible.builtin.copy:
     src: lagrange-deps-drift

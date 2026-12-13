@@ -4,22 +4,22 @@ version: 1
 requires: []
 resources: []
 scenarios:
-  - id: deployment/FR-295/S1
+  - id: deployment/FR-9182/S1
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
-  - id: deployment/FR-295/S2
+  - id: deployment/FR-9182/S2
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
-  - id: deployment/FR-295/S3
+  - id: deployment/FR-9182/S3
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
-  - id: deployment/FR-295/S4
+  - id: deployment/FR-9182/S4
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
-  - id: deployment/FR-295/S5
+  - id: deployment/FR-9182/S5
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
-  - id: deployment/FR-295/S6
+  - id: deployment/FR-9182/S6
     test: test/loop_host_green_proof_test.exs
     app: lagrange_host
   - id: deployment/FR-9181/S1

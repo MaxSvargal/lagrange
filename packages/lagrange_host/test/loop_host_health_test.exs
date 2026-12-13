@@ -340,6 +340,35 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
   @tag :local_play
   @tag timeout: 300_000
+  @tag scenario: "coding-loop/FR-1648/S5"
+  test "the health unit reads the mirror of every loop repository", %{tmp_dir: dir} do
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    root = Path.join(dir, "srv/git")
+
+    play(
+      dir,
+      %{
+        "lagrange_steward_create_account" => false,
+        "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_unit_dir" => units,
+        "lagrange_steward_etc" => Path.join(dir, "etc"),
+        "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
+        "lagrange_health_units_script" => Path.join(dir, "bin/lagrange-health-units"),
+        "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
+        "lagrange_loop_mirror_root" => root,
+        "lagrange_loop_repos" => [%{"name" => "demo"}, %{"name" => "other"}]
+      },
+      ["health.yml"],
+      []
+    )
+
+    service = File.read!(Path.join(units, "lagrange-health.service"))
+    assert service =~ " --mirrors #{root}/demo.git:#{root}/other.git --slo"
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
   @tag scenario: "deployment/FR-2637/S4"
   test "the role walls the pass and runs the walks and the network probes beside it", %{
     tmp_dir: dir

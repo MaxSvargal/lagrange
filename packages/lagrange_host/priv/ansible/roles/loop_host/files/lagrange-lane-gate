@@ -2566,7 +2566,7 @@ scope="--all"
 [ -z "$step_files" ] || scope="--files $step_files"
 case "$gate" in
   precommit) run="$prepare && mix precommit" ;;
-  prepush) run="$prepare && mix gatehouse.heavy ${hotfix:+--hotfix} -- mix prepush" ;;
+  prepush) run="$prepare && mix gatehouse.heavy ${hotfix:+--hotfix} -- mix \$(grep -Eq '^[[:space:]]*check:' mix.exs 2>/dev/null && echo check || echo prepush)" ;;
   step:*) run="$prepare && mix gatehouse.heavy -- mix gatehouse.step ${gate#step:} $scope" ;;
   precommit-step:*) run="$prepare && mix gatehouse.step ${gate#precommit-step:} $scope" ;;
   files:*)

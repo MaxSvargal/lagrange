@@ -2,7 +2,7 @@
 
 ### Requirement: `coding-loop/FR-10017` - the repair of a red main names the culprit the check found
 
-When the mirror's `lagrange-green-culprit` (`deployment/FR-9181`) names the red sha of the repair item (`coding-loop/FR-2230`), `Lagrange.Loop.MainRepair` SHALL store its culprit commit and changes in the item's data as `"culprit"` and `"culprit_changes"`, SHALL name both in the item's reason, and SHALL name both in the generated repair change's proposal and task, so the fix-forward goes to the culprit's change. A file naming another sha, a `-` change list or no file SHALL leave the item as before. The repair SHALL never revert the culprit.
+When the mirror's `lagrange-green-culprit` (`deployment/FR-9181`) names the red sha of the repair item (`coding-loop/FR-2230`), `Lagrange.Loop.MainRepair` SHALL store its culprit commit and changes in the item's data as `"culprit"` and `"culprit_changes"`, SHALL name both in the item's reason, and SHALL name both in the generated repair change's proposal and task, so the fix-forward goes to the culprit's change. A file naming another sha or no file SHALL leave the item as before; a `-` change list SHALL name the culprit commit alone. A culprit written after the item opened SHALL reach it on the next tick. The repair SHALL never revert the culprit.
 
 #### Scenario: the culprit reaches the repair item and its change {#coding-loop/FR-10017/S1}
 - **GIVEN** a mirror whose `lagrange-green-full` records sha R failed and whose `lagrange-green-culprit` holds R, culprit commit C and change `alpha`
@@ -46,4 +46,4 @@ The health pass (`coding-loop/FR-1616`) SHALL, for each loop repository whose mi
 
 **Reason**: the loop runs no full proof (owner, 2026-12-13); its finish gate is `precommit`, which this requirement never covered.
 
-**Migration**: the host's check runs every suite lane past a red one (`lagrange-prepush` sets `GATEHOUSE_KEEP_GOING=1` for every proof, `testing/FR-1832`, `deployment/FR-295`).
+**Migration**: the host's check runs every suite lane past a red one (`lagrange-prepush` sets `GATEHOUSE_KEEP_GOING=1` for every proof, `testing/FR-1832`, `deployment/FR-9182`).
