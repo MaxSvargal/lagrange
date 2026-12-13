@@ -3623,6 +3623,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp ran(st, run, task, a, {turn, figures}, before) do
     session = %{st.session | id: turn.session_id, peak: max(st.session.peak, figures.peak)}
+    session = Map.put_new(session, :start, figures.start_context)
     prior = if a.resume, do: Map.get(st.session, :spent, 0), else: 0
     weights = Weights.from(st.config)
 
@@ -5195,7 +5196,7 @@ defmodule Lagrange.Loop.Runner do
           "commit" => sha
         })
 
-    size = st.session.peak - a.start_peak
+    size = Batch.size(st.session.peak, a.start_peak, st.session[:start])
     tokens = Enum.sum(for t <- a.turns, do: t.input + t.cache_creation + t.cache_read + t.output)
 
     record(
@@ -5384,7 +5385,7 @@ defmodule Lagrange.Loop.Runner do
         "task" => task.id,
         "kind" => kind,
         "estimate" => task.estimate,
-        "size" => st.session.peak - a.start_peak,
+        "size" => Batch.size(st.session.peak, a.start_peak, st.session[:start]),
         "outcome" => recorded,
         "reason" => reason,
         "ref" => ref,
