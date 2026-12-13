@@ -59,7 +59,7 @@ A fault of the machine and not of the diff SHALL NOT park a run on a
 question. A run whose process died with its work kept
 (`coding-loop/FR-381`) SHALL be answered `resume` by the watch in the
 tick that reaps it; past `Reap.limit/0` such answers the run SHALL stay
-parked for the orchestrator with an alert keyed `orphaned:RUN`, and SHALL
+parked for the orchestrator with an alert keyed `harness:CHANGE:TASK:orphaned`, and SHALL
 NOT be escalated to a person. A slot whose git deps stay off `mix.lock`
 after the runner's refetch (`coding-loop/FR-2241`) SHALL hold its run with
 no ask on the hold `env:slot-deps`, which lifts on the next watch pass so

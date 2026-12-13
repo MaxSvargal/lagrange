@@ -7,7 +7,9 @@ defmodule Lagrange.Loop.Blocked do
   change with no contract (`coding-loop/FR-808`), a `missing_machine` note
   on an unreachable public source sent back to build on fixtures
   (`coding-loop/FR-2636`), and the holds it places lifted when what they
-  wait on reaches the base.
+  wait on reaches the base. An environment fault holds its run on `env:CAUSE`,
+  which lifts on the next pass, and alerts the orchestrator at `env_limit/0`
+  holds of one task (`coding-loop/FR-10018`).
   """
   @moduledoc tier: :internal
 
@@ -41,6 +43,8 @@ defmodule Lagrange.Loop.Blocked do
   @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
   @file_ext ~w(ex exs md yaml yml json js ts sh txt log lock heex sql toml conf env py rb go rs)
   @gtld ~w(com net org io dev app gov edu info biz cloud ai co me site online tech xyz eu int)
+
+  @env_limit 3
 
   @type t :: %{
           kind: String.t(),
@@ -166,9 +170,8 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
-  @doc "Whether a coder may name `kind`: a wait or an escalation (`coding-loop/FR-10017`)."
-  @spec admitted?(String.t()) :: boolean()
-  def admitted?(kind), do: kind in @waits or kind in @escalations
+  # `coding-loop/FR-10017`: a wait or an escalation.
+  defp admitted?(kind), do: kind in @waits or kind in @escalations
 
   @doc """
   The reason a note's `blocked` that asks to approve, reapprove or amend a
@@ -298,7 +301,25 @@ defmodule Lagrange.Loop.Blocked do
   def lifted?(root, _commit, _change, "load:" <> dir),
     do: Lagrange.Loop.LoadAdmission.lifted?(dir, root: root)
 
+  def lifted?(_root, _commit, _change, "env:" <> _cause), do: true
+
   def lifted?(_root, _commit, _change, _target), do: false
+
+  @doc "How many environment holds of one task alert the orchestrator (`coding-loop/FR-10018`)."
+  @spec env_limit() :: pos_integer()
+  def env_limit, do: @env_limit
+
+  @doc "The environment holds task `id` of `change` met in `root`."
+  @spec env_holds(Path.t(), String.t(), String.t()) :: non_neg_integer()
+  def env_holds(root, change, id) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "verdict" and change == ^change and task == ^id and
+        fragment("?->>'blocked_kind'", data) == "environment"
+    )
+    |> Ash.count!()
+  end
 
   defp archived?(root, commit, name) do
     case Git.run(root, ["ls-tree", "--name-only", commit, "openspec/changes/archive/"]) do

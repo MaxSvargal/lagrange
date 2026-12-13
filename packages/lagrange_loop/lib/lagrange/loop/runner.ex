@@ -2663,32 +2663,37 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-10018`: deps the refetch left off the lock hold the run with no
+  # ask; the hold lifts on the next pass, which refetches, and the orchestrator is
+  # alerted once the task met `Blocked.env_limit/0` holds.
   defp deps_park(st, task, given, reason) do
     run = given || started(st, task)
-
-    ask =
-      "harness:slot-deps: #{reason}; bring the slot's deps/ to its mix.lock on the host, " <>
-        "then answer with mix lagrange.loop answer"
-
-    Inbox.alert(st.root, st.config, %{
-      kind: "alert",
-      addressee: "orchestrator",
-      change: task.change,
-      task: task.id,
-      key: "harness:#{task.change}:#{task.id}:slot-deps",
-      reason: ask,
-      data: %{"cause" => "slot-deps"}
-    })
+    held = Blocked.env_holds(st.root, task.change, task.id) + 1
 
     record(st, run, task.change, "verdict", %{
       "task" => task.id,
-      "verdict" => "waiting",
-      "ask" => ask,
-      "environment" => "harness",
+      "verdict" => "held",
+      "hold" => "env:slot-deps",
+      "blocked_kind" => "environment",
+      "evidence" => "harness:slot-deps: " <> reason,
       "cause" => "slot-deps"
     })
 
-    Ash.update!(run, %{ask: ask, kind: "harness"}, action: :park)
+    if held >= Blocked.env_limit(),
+      do:
+        Inbox.alert(st.root, st.config, %{
+          kind: "alert",
+          addressee: "orchestrator",
+          change: task.change,
+          task: task.id,
+          key: "harness:#{task.change}:#{task.id}:slot-deps",
+          reason:
+            "harness:slot-deps: #{reason}; held #{held} times, each pass refetches; bring " <>
+              "the slot's deps/ to its mix.lock on the host",
+          data: %{"cause" => "slot-deps", "held" => held}
+        })
+
+    Ash.update!(run, %{}, action: :hold)
     {%{st | session: nil, last_check: nil}, :waiting}
   end
 
