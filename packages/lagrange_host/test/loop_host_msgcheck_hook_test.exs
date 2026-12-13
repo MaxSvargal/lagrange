@@ -1,4 +1,4 @@
-# protects: deployment/FR-604 a mirror's pre-receive hook refuses a push whose new commits hold Cyrillic in a message unless the pushed tip chooses `cyrillic: :allow`, for every product mirror, and lets existing history and English pushes through
+# protects: deployment/FR-604 a mirror's pre-receive hook refuses a push whose new commits hold Cyrillic in a message unless the pushed tip chooses `cyrillic: :allow`, for every product mirror, and lets existing history and English pushes through; deployment/FR-9179 a forward target's mirror does not judge a push its listed forwarder sends
 defmodule LagrangeHost.LoopHostMsgcheckHookTest do
   use ExUnit.Case, async: true
 
@@ -168,6 +168,40 @@ defmodule LagrangeHost.LoopHostMsgcheckHookTest do
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main"])
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", "main:refs/heads/copy"])
     assert {_, 0} = git(ctx.work, ["push", "-q", "origin", ":refs/heads/copy"])
+  end
+
+  @tag scenario: "deployment/FR-9179/S1"
+  test "a target's listed forwarder is not judged again, a direct push is", ctx do
+    git!(ctx.mirror, ["config", "receive.advertisePushOptions", "true"])
+    target = "primary=dev1@10.0.0.1:/srv/git/resher.git\nfrom=dev\n"
+
+    rows = [
+      {"the listed forwarder", target, ["lagrange-forward=dev"], :admitted},
+      {"no option on an unarmed target", target, [], :judged},
+      {"a host the target does not list", target, ["lagrange-forward=intruder"], :judged},
+      {"the forwarder's option on a mirror that is no target", nil, ["lagrange-forward=dev"],
+       :judged}
+    ]
+
+    for {{label, file, options, result}, i} <- Enum.with_index(rows) do
+      path = Path.join(ctx.mirror, "lagrange-forward-target")
+      if file, do: File.write!(path, file), else: File.rm_rf!(path)
+      File.rm_rf!(Path.join(ctx.mirror, "lagrange-forward-armed"))
+      sha = commit!(ctx.work, "fw#{i}.txt", "Reply " <> @russian)
+
+      {out, status} =
+        git(ctx.work, ["push"] ++ Enum.map(options, &"--push-option=#{&1}") ++ ["origin", "main"])
+
+      case result do
+        :admitted ->
+          assert status == 0 and git!(ctx.mirror, ["rev-parse", "main"]) == sha,
+                 "#{label}: #{out}"
+
+        :judged ->
+          assert status != 0 and out =~ "commit #{sha} holds Cyrillic", "#{label}: #{out}"
+          git!(ctx.work, ["reset", "-q", "--hard", "origin/main"])
+      end
+    end
   end
 
   @tag scenario: "deployment/FR-604/S5"

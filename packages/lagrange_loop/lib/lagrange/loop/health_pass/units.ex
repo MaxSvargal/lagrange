@@ -13,7 +13,8 @@ defmodule Lagrange.Loop.HealthPass.Units do
   seconds in which its account's units ended by SIGKILL (`deployment/FR-1692`). `checkhost-HOST.txt` holds the last probe of a check
   host and its failure streak (`coding-loop/FR-2169`); a host with that file is
   never reported as `unread-HOST`. `slow-host.txt` names a late probe service
-  or pass (`deployment/FR-2637`).
+  or pass (`deployment/FR-2637`). `forward-host.txt` names a mirror's forward
+  target past its refusal or time bound (`deployment/FR-9180`).
   """
   @moduledoc tier: :internal
 
@@ -27,6 +28,7 @@ defmodule Lagrange.Loop.HealthPass.Units do
     Enum.uniq_by(
       stale(dir, files, now, limits) ++
         checkhost(files, limits) ++
+        forwards(files) ++
         refused(files, now) ++
         unread(files) ++
         slow(files) ++
@@ -159,6 +161,26 @@ defmodule Lagrange.Loop.HealthPass.Units do
           "the check host #{host} refused the loop's probe #{n} times in a row (#{class}), the first at #{first}; fix: #{checkhost_fix(class, host)}",
         evidence: file,
         act: "the next probe of #{host} that succeeds resolves this alert"
+      }
+    end
+  end
+
+  # `forward-host.txt` (`deployment/FR-9180`): "REPO COUNT SINCE URL", a forward target the collector found past its bound.
+  defp forwards(files) do
+    for {file, [repo, count, since, url]} <- rows(files, "forward-"),
+        {_, ""} <- [Integer.parse(count)],
+        {epoch, ""} <- [Integer.parse(since)],
+        {:ok, first} <- [DateTime.from_unix(epoch)] do
+      %{
+        key: "forward:refused:#{repo}:#{url}",
+        person: true,
+        cause:
+          "the forward of #{repo} to #{url} was refused #{count} times in a row since " <>
+            "#{DateTime.to_iso8601(first)}; the target falls behind its primary",
+        evidence: "#{file}; the forward.log of the #{repo} mirror",
+        act:
+          "read the newest lines for #{url} in the #{repo} mirror's forward.log and fix what the target " <>
+            "refuses; the next forward that lands resolves this alert"
       }
     end
   end

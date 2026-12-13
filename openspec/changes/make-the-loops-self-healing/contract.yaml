@@ -19,6 +19,9 @@ scenarios:
   - id: coding-loop/FR-1957/S2
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop
+  - id: coding-loop/FR-1957/S3
+    test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
+    app: lagrange_loop
   - id: coding-loop/FR-1958/S1
     test: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs
     app: lagrange_loop

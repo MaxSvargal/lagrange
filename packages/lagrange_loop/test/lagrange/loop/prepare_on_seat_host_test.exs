@@ -1,5 +1,5 @@
-# protects: coding-loop/FR-2128 a checkout on a host whose mix is lagrange-mix is prepared without a mix command, so no
-# preparation waits for a seat; coding-loop/FR-2129 each preparation records the wall of each of its steps and the
+# protects: coding-loop/FR-2128 a checkout on a host whose mix is lagrange-mix runs only deps.get, with the toolchain's
+# mix, so no preparation waits for a seat and deps/ holds what mix.lock locks (coding-loop/FR-448); coding-loop/FR-2129 each preparation records the wall of each of its steps and the
 # report prints each step's median
 defmodule Lagrange.Loop.PrepareOnSeatHostTest do
   use Lagrange.Loop.Case, async: true
@@ -22,8 +22,9 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
   defp stubs(test) do
     {:ok, clock} = Agent.start_link(fn -> 0 end)
 
-    cmd = fn ["mix" | args], _dir, _env ->
+    cmd = fn [exe | args], _dir, env ->
       send(test, {:mix, args})
+      send(test, {:exe, exe, env})
       Agent.update(clock, &(&1 + if(args == ["compile"], do: 500_000, else: 10_000)))
       {"", 0}
     end
@@ -51,7 +52,7 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
   end
 
   @tag scenario: "coding-loop/FR-2128/S1"
-  test "a host whose mix is lagrange-mix prepares a checkout with no mix command", %{dir: dir} do
+  test "a host whose mix is lagrange-mix prepares a checkout with deps.get alone", %{dir: dir} do
     root = repo!(dir, %{})
     path = Path.join(dir, "wt")
     mix = mix_named(dir, "lagrange-mix")
@@ -65,12 +66,60 @@ defmodule Lagrange.Loop.PrepareOnSeatHostTest do
                stubs(self()) ++ [mix: mix, warm: nil]
              )
 
-    assert ran() == []
+    assert ran() == [["deps.get"]]
+    {:ok, toolchain} = Lagrange.Loop.ServiceUnit.mix()
+    assert_received {:exe, ^toolchain, _env}
 
-    assert [%{data: %{"wall_ms" => 0, "remote" => true, "steps_ms" => steps, "status" => "ok"}}] =
+    assert [%{data: %{"remote" => true, "steps_ms" => steps, "status" => "ok"}}] =
              prepared(root)
 
-    assert steps == %{}
+    assert steps == %{"deps.get" => 10_000}
+  end
+
+  # {seed whole?, offline exit, online exit, fetches as HEX_OFFLINE values, hit?, miss?}
+  @fetches [
+    {true, 0, 0, ["1"], true, false},
+    {true, 1, 0, ["1", nil], false, true},
+    {true, 1, 1, ["1", nil], false, true},
+    {false, 0, 0, [nil], false, false},
+    {false, 0, 1, [nil], false, false}
+  ]
+
+  @tag scenario: "coding-loop/FR-2128/S3"
+  test "a shim host fetches a dependency its seed lacks, offline first, and never fails on it", %{
+    dir: dir
+  } do
+    root = repo!(dir, %{})
+    mix = mix_named(dir, "lagrange-mix")
+    {:ok, toolchain} = Lagrange.Loop.ServiceUnit.mix()
+
+    for {whole, offline, online, fetches, hit, miss} = row <- @fetches do
+      test = self()
+
+      cmd = fn [exe | ["deps.get"]], _dir, env ->
+        hex = Enum.find_value(env, fn {k, v} -> if k == "HEX_OFFLINE", do: v end)
+        send(test, {:fetch, exe, hex})
+        {"could not fetch ash_sdui_daisyui", if(hex, do: offline, else: online)}
+      end
+
+      assert :ok = Worktree.prepare(root, cmd: cmd, mix: mix, offline: whole, root: root)
+
+      seen =
+        Stream.repeatedly(fn ->
+          receive do
+            {:fetch, ^toolchain, hex} -> hex
+          after
+            0 -> :done
+          end
+        end)
+        |> Enum.take_while(&(&1 != :done))
+
+      assert seen == fetches, inspect(row)
+
+      assert %{data: %{"hit" => ^hit, "miss" => ^miss, "status" => "ok"}} =
+               root |> prepared() |> Enum.max_by(& &1.seq),
+             inspect(row)
+    end
   end
 
   @tag scenario: "coding-loop/FR-2128/S2"
