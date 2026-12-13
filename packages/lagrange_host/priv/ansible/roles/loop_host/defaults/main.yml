@@ -500,6 +500,13 @@ lagrange_disk_keeper_log_days: 14
 # The tmpfiles.d file the keeper rewrites each pass with an `x` line per /tmp entry a live process holds.
 lagrange_disk_keeper_held: /run/tmpfiles.d/lagrange-held-tmp.conf
 lagrange_disk_keeper_logs: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/loops/logs') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/orch') | list + lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1/lanes') | list }}"
+# Below this free share of the keeper's path (deployment/FR-9183) each pass also reclaims under these homes: worktrees
+# whose gitdir is gone, quiet for the dead days, and the build caches, aborted git writes, lagrange-mix deps caches and
+# /tmp/lagrange-mix scratch quiet for the quiet days; still under it, the pass fails and the health pass reports the unit.
+lagrange_disk_keeper_floor: 25
+lagrange_disk_keeper_quiet_days: 2
+lagrange_disk_keeper_dead_days: 7
+lagrange_disk_keeper_homes: "{{ lagrange_loop_scratch_accounts | map('regex_replace', '^(.+)$', '/home/\\1') | list }}"
 # The hourly end-to-end canary (deployment/FR-1673, coding-loop/FR-1913): the name of a lagrange_loop_repos row whose
 # mirror the role seeds with one fixed change and reopens every lagrange_hourly_canary_every as the loop owner; the
 # health pass times its stages and checks the host SLOs. Empty: no canary, and the health pass checks the SLOs only.
