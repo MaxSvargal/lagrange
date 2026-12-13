@@ -204,9 +204,9 @@ defmodule Lagrange.Loop.Watch do
     if opts[:start] == :unit,
       do: ended_units(root, path(opts), config, opts[:cgroups] || "/sys/fs/cgroup")
 
-    # A run this tick's reap parks is answered on the next tick (`coding-loop/FR-381/S5`).
-    asks = Reap.orphan_asks(root)
+    # `coding-loop/FR-10018`: a run this tick's reap parks is answered in the same tick.
     Reap.reap(root)
+    asks = Reap.orphan_asks(root)
     Lagrange.Loop.HoldLift.lift(root, base, Keyword.take(opts, [:now]))
     Spend.lapse(root, opts[:now] || DateTime.utc_now())
     warm(root, commit, opts)
@@ -249,7 +249,7 @@ defmodule Lagrange.Loop.Watch do
     if host, do: own_kills(root, config, host, Keyword.get_lazy(opts, :unit, &own_unit/0))
     # After `orphans/3`, which reads the units it orphans.
     if host, do: Units.collect(root, host)
-    Enum.each(asks, &answer_orphan(root, &1))
+    Enum.each(asks, &answer_orphan(root, &1, config))
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
     # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
     Lagrange.Loop.SeatWait.answer(root)
@@ -1815,7 +1815,7 @@ defmodule Lagrange.Loop.Watch do
                change,
                {:wait,
                 "its run #{run} was orphaned and waits on its ask; the watch resumes its kept tree, " <>
-                  "up to #{Reap.limit()} times, before a person decides",
+                  "up to #{Reap.limit()} times, then alerts the orchestrator",
                 "whose run #{run} waits on its orphan ask"}
              )}
 
@@ -3425,8 +3425,8 @@ defmodule Lagrange.Loop.Watch do
 
   # `coding-loop/FR-381`: the answer `resume` to a run's orphan ask, by
   # `rule:orphaned`, recorded for the tick's delivery pass; past the limit the
-  # ask goes to the person.
-  defp answer_orphan(root, {run, :resume}) do
+  # orchestrator is alerted and no person is asked (`coding-loop/FR-10018`).
+  defp answer_orphan(root, {run, :resume}, _config) do
     Lagrange.Loop.Decide.decide(root, {:run, run.id}, "resume",
       by: :orchestrator,
       person: Reap.rule(),
@@ -3434,14 +3434,18 @@ defmodule Lagrange.Loop.Watch do
     )
   end
 
-  defp answer_orphan(root, {run, :person}) do
-    if Lagrange.Loop.Decide.addressee(root, run) != "person",
-      do:
-        Lagrange.Loop.Decide.escalate(root, {:run, run.id},
-          by: :orchestrator,
-          person: Reap.rule(),
-          surface: "watch"
-        )
+  defp answer_orphan(root, {run, :alert}, config) do
+    Inbox.alert(root, config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      change: run.change,
+      task: run.task,
+      key: "harness:#{run.change}:#{run.task}:orphaned",
+      reason:
+        "the process of run #{String.slice(run.id, 0, 8)} (#{run.change} #{run.task}) ended " <>
+          "#{Reap.limit()} times after the watch resumed it; its work is kept at #{run.ref}",
+      data: %{"cause" => "orphaned"}
+    })
   end
 
   # `coding-loop/FR-462`: the recorded answers start their deliveries, oldest

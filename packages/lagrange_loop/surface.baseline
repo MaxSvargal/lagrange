@@ -20,7 +20,6 @@ dead Lagrange.Loop.TurnWaits.rules/0
 dead Lagrange.Loop.Waste.limits/0
 dead Lagrange.Loop.Worktree.commit_paths/3
 test-only Lagrange.Loop.Agent.Cli.env_vars/1
-test-only Lagrange.Loop.Blocked.kinds/0
 test-only Lagrange.Loop.Database.prepare/3
 test-only Lagrange.Loop.Gate.yielding/3
 test-only Lagrange.Loop.HarnessClass.judge/3

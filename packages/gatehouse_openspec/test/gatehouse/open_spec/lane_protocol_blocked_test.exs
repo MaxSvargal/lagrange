@@ -17,11 +17,13 @@ defmodule Gatehouse.OpenSpec.LaneProtocolBlockedTest do
 
     assert branch =~ "set `blocked` to an object with its `kind`"
 
-    for kind <- ~w(waits_on_task waits_on_change needs_person missing_machine),
+    for kind <-
+          ~w(waits_on_task waits_on_change data_loss money security tenant_isolation irreversible spec_contradiction product_question),
         do: assert(branch =~ "`#{kind}`", kind)
 
-    assert branch =~
-             "The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`"
+    assert branch =~ "an escalation, the only kinds that ask a person"
+    assert branch =~ "Any other kind is refused: decide with the best practice"
+    refute branch =~ "`needs_person`"
 
     assert branch =~ "These are never blockers: a gate queued behind another run"
     assert branch =~ "end the turn: the runner gates your task's commit after it"

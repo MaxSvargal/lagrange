@@ -12,9 +12,9 @@ the commit, by a `git fetch` from it and a detached checkout. When no local
 source holds it, the runner itself SHALL run its refetch (`mix deps.get`). It
 SHALL record one `slot_deps_synced` event naming each dependency moved, its
 old and new commit and its source. A mismatch left after the refetch SHALL
-park the run before any turn with an ask that starts `harness:slot-deps`,
-names each dependency and both commits, and opens an alert addressed to the
-orchestrator; it SHALL NOT reach an agent's turn. A dependency `deps/` lacks
+hold the run before any turn with no ask, as `coding-loop/FR-10018` states,
+its `verdict` event naming each dependency and both commits; it SHALL NOT
+reach an agent's turn. A dependency `deps/` lacks
 is left to the preparation (`coding-loop/FR-447`, `coding-loop/FR-448`).
 
 #### Scenario: a stale dependency is taken from a local source {#coding-loop/FR-2241/S1}
@@ -27,7 +27,7 @@ is left to the preparation (`coding-loop/FR-447`, `coding-loop/FR-448`).
 - **WHEN** the slot's deps are brought to the lock
 - **THEN** the refetch runs once, `deps/dep` holds N, the move names `deps.get` as its source, and a second pass fetches nothing
 
-#### Scenario: a mismatch the refetch cannot mend parks for the orchestrator {#coding-loop/FR-2241/S3}
+#### Scenario: a mismatch the refetch cannot mend holds the run with no ask {#coding-loop/FR-2241/S3}
 - **GIVEN** a worktree whose `deps/dep` holds O against a lock at N, no local source holding N, and a refetch that fails
 - **WHEN** the runner starts the next task
-- **THEN** the task's run is `waiting` of kind `harness` with an ask that starts `harness:slot-deps` and names `dep`, O and N, an alert addressed to the orchestrator is open, and the coder got no turn for that task
+- **THEN** the task's run is `waiting` with no ask on the hold `env:slot-deps` of `coding-loop/FR-10018`, its `verdict` event names `dep`, O and N, and the coder got no turn for that task

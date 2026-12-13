@@ -15,9 +15,9 @@ defmodule Lagrange.Loop.Reap do
   `refs/loop/<run8>/<task>` (or, on a clean worktree, the ref an earlier
   reap kept is used as it is), and it is parked on an ask naming the owner
   that ended, with `orphaned: true` in the `reaped` event. The watch answers
-  that ask as `rule:orphaned` (`Lagrange.Loop.Watch`) each time the run is
-  reaped back to it, while it answered fewer than `limit/0` times; past that
-  the ask is the person's.
+  that ask as `rule:orphaned` (`Lagrange.Loop.Watch`) in the tick that reaps
+  it, while it answered fewer than `limit/0` times; past that it alerts the
+  orchestrator and asks no person (`coding-loop/FR-10018`).
   """
   @moduledoc tier: :internal
 
@@ -156,9 +156,9 @@ defmodule Lagrange.Loop.Reap do
   @doc """
   The waiting task runs of `root` on their orphan ask (`coding-loop/FR-381`)
   with no decision waiting for delivery: `{run, :resume}` while fewer than
-  `limit/0` `answered` events by `rule:orphaned` name it, else `{run, :person}`.
+  `limit/0` `answered` events by `rule:orphaned` name it, else `{run, :alert}`.
   """
-  @spec orphan_asks(Path.t()) :: [{struct(), :resume | :person}]
+  @spec orphan_asks(Path.t()) :: [{struct(), :resume | :alert}]
   def orphan_asks(root) do
     events =
       Event
@@ -191,7 +191,7 @@ defmodule Lagrange.Loop.Reap do
           id in ^(ids -- decided) and state == :waiting and like(ask, ^(@lead <> "%"))
         )
         |> Ash.read!()
-        |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :person)})
+        |> Enum.map(&{&1, if(Map.get(answers, &1.id, 0) < @limit, do: :resume, else: :alert)})
     end
   end
 
@@ -199,7 +199,7 @@ defmodule Lagrange.Loop.Reap do
   @spec rule() :: String.t()
   def rule, do: @rule
 
-  @doc "How many times the watch resumes a run, or a change, its process left before a person decides."
+  @doc "How many times the watch resumes a run, or a change, its process left before it alerts the orchestrator."
   @spec limit() :: pos_integer()
   def limit, do: @limit
 
@@ -243,7 +243,7 @@ defmodule Lagrange.Loop.Reap do
         ask =
           @lead <>
             "#{owner}) ended while #{run.task} was open; the work so far is kept at #{ref} " <>
-            "and the watch resumes it, up to #{@limit} times, before a person decides"
+            "and the watch resumes it, up to #{@limit} times, then alerts the orchestrator"
 
         {"waiting", Ash.update!(run, %{ask: ask, ref: ref}, action: :park),
          %{"orphaned" => true, "owner" => owner}}

@@ -71,16 +71,19 @@ defmodule Lagrange.Loop.DeferredTaskTest do
   end
 
   @tag scenario: "coding-loop/FR-2636/S2"
-  test "coding-loop/FR-2636/S2 a private machine still goes to a person", %{dir: dir} do
+  test "coding-loop/FR-2636/S2 a private machine goes to the runner's gate, never to a person",
+       %{dir: dir} do
     for {on, evidence} <- [
           {"the build host", "ssh: connect to host 10.0.0.5 port 22: Connection refused"},
           {"the radio dongle", "lsusb: no device 0bda:2838"},
           {"the check host", "mix lagrange.focus test/a_test.exs: connection refused"}
         ] do
-      assert Blocked.check(note("missing_machine", on, evidence), dir, "c") == :route, evidence
+      assert Blocked.check(note("missing_machine", on, evidence), dir, "c") == :gate, evidence
     end
 
     b = note("needs_person", "the vendor key", "curl: (6) Could not resolve host: api.vendor.com")
-    assert Blocked.check(b, dir, "c") == :route
+
+    assert {:decide, "decide with the best practice and record it" <> _} =
+             Blocked.check(b, dir, "c")
   end
 end

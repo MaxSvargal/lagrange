@@ -3,14 +3,15 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
   # its working tree under its ref and waits on an ask naming the owner that
   # ended, when its worktree exists, and fails when it does not; the watch
   # answers that ask, in a unit of its own, by `rule:orphaned`, each time the
-  # run is reaped back to it up to `Reap.limit/0` answers, starts no other
-  # loop of the change, then leaves the ask to a person, and never answers
-  # an ask the coder parked on.
+  # run is reaped back to it up to `Reap.limit/0` answers, in the tick that
+  # reaps it, starts no other loop of the change, then alerts the orchestrator
+  # and asks no person (coding-loop/FR-10018), and never answers an ask the
+  # coder parked on.
   use Lagrange.Loop.Case,
     async: false,
     reason: "the answer runs mix lagrange.loop in the repository, which changes the process cwd"
 
-  alias Lagrange.Loop.{Decide, Reap, Worktree}
+  alias Lagrange.Loop.{Decide, Inbox, Reap, Worktree}
   alias Lagrange.Loop.Store.{Event, Loop, TaskRun}
 
   @one %{"c" => planned("status: approved\n", %{tasks: tasks(["1.1 Edit `lib/a.ex`"])})}
@@ -69,6 +70,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert id == run.id
     assert data["to"] == "waiting"
     assert data["orphaned"] == true
+    assert_received {:started, "deliver", ["c"], _}
     refute_received {:started, _, _, _}
   end
 
@@ -149,15 +151,13 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
   defp code_loops(root),
     do: Loop |> Ash.Query.for_read(:in_repo, %{repo_root: root}) |> Ash.read!()
 
-  @tag scenario: "coding-loop/FR-381/S5"
-  test "the second tick answers the orphan ask once and delivers it in its own unit, starting no loop",
+  @tag scenario: "coding-loop/FR-10018/S1"
+  test "the reap tick answers the orphan ask once and delivers it in its own unit, starting no loop",
        %{dir: dir} do
     {root, loop, run, _worktree} = orphan!(dir)
     short = String.slice(run.id, 0, 8)
     bin = fakes(dir)
 
-    tick(root)
-    assert calls(bin) == []
     unit_tick(root, bin)
 
     assert [call] = calls(bin)
@@ -222,7 +222,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     {root, loop, run, _worktree} = orphan!(dir)
     short = String.slice(run.id, 0, 8)
     bin = fakes(dir)
-    tick(root)
+    Reap.reap(root)
     parked = Ash.get!(TaskRun, run.id)
     answered_and_gone(root, run)
 
@@ -241,13 +241,13 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert_received {:turn_on, "half done"}
   end
 
-  @tag scenario: "coding-loop/FR-381/S6"
-  test "a run the watch resumed three times, each ended the same way, waits for a person",
+  @tag scenario: "coding-loop/FR-10018/S3"
+  test "a run the watch resumed three times, each ended the same way, alerts the orchestrator and asks no person",
        %{dir: dir} do
     {root, loop, run, _worktree} = orphan!(dir)
     short = String.slice(run.id, 0, 8)
     bin = fakes(dir)
-    tick(root)
+    Reap.reap(root)
     parked = Ash.get!(TaskRun, run.id)
     for _ <- 1..Reap.limit(), do: answered_and_gone(root, run)
 
@@ -258,7 +258,12 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
     assert {again.state, again.ask, again.ref} == {:waiting, parked.ask, parked.ref}
     assert length(events(loop, "answered")) == Reap.limit()
     assert calls(bin) == []
-    assert Decide.addressee(root, again) == "person"
+    assert Decide.addressee(root, again) == "orchestrator"
+
+    assert [%{addressee: "orchestrator", reason: reason}] =
+             Enum.filter(Inbox.items(root), &(&1.key == "harness:c:1.1:orphaned"))
+
+    assert reason =~ "ended #{Reap.limit()} times"
     assert Enum.map(code_loops(root), & &1.id) == [loop.id]
 
     loop!(root, ["answer", short, "go on"])
@@ -270,7 +275,7 @@ defmodule Lagrange.Loop.WatchOrphanResumeTest do
   test "an ask the coder parked on after the watch's answer is not the rule's", %{dir: dir} do
     {root, loop, run, _worktree} = orphan!(dir)
     bin = fakes(dir)
-    tick(root)
+    Reap.reap(root)
     answered_and_gone(root, run)
     asked = Ash.update!(Ash.get!(TaskRun, run.id), %{}, action: :resume)
     Ash.update!(asked, %{ask: "which sku do the tests use?", ref: asked.ref}, action: :park)
