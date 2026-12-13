@@ -106,11 +106,28 @@ defmodule Lagrange.Loop.HealthPass.Canary do
   @spec times(Path.t(), Path.t(), Path.t()) :: keyword(DateTime.t() | nil)
   def times(root, mirror, log) do
     started = started(mirror)
-    picked = started && first_run(root, started)
-    coded = picked && first_event(root, picked, &(&1.kind == "turn"))
-    gated = coded && first_event(root, coded, &remote_green?/1)
-    landed = gated && first_event(root, gated, &(&1.kind == "train_landed"))
-    seen = landed && seen(log, Path.basename(mirror, ".git"), landed)
+    runs = if started, do: runs(root, started), else: []
+    events = if started, do: events(root, started), else: []
+    text = if started, do: read(log), else: ""
+    stage_times(started, runs, events, text, Path.basename(mirror, ".git"))
+  end
+
+  @doc """
+  The time of each stage of the round `started`, from the task run times
+  `runs`, the loop events `events` (`kind`, `data`, `inserted_at`) and the
+  steward decision log `text` of `repo`. Each stage is the first record at
+  or after the stage before it.
+  """
+  @spec stage_times(DateTime.t() | nil, [DateTime.t()], [map()], String.t(), String.t()) ::
+          keyword(DateTime.t() | nil)
+  def stage_times(started, runs, events, text, repo) do
+    events = Enum.sort_by(events, & &1.inserted_at, DateTime)
+    runs = Enum.reject(runs, &(started && DateTime.before?(&1, started)))
+    picked = started && Enum.min(runs, DateTime, fn -> nil end)
+    coded = picked && first_event(events, picked, &(&1.kind == "turn"))
+    gated = coded && first_event(events, coded, &remote_green?/1)
+    landed = gated && first_event(events, gated, &(&1.kind == "train_landed"))
+    seen = landed && seen_in(text, repo, landed)
     [started: started, picked: picked, coded: coded, gated: gated, landed: landed, seen: seen]
   end
 
@@ -122,20 +139,24 @@ defmodule Lagrange.Loop.HealthPass.Canary do
     end
   end
 
-  defp first_run(root, since) do
+  defp runs(root, since) do
     TaskRun
     |> Ash.Query.filter(repo_root == ^root and inserted_at >= ^since)
     |> Ash.read!()
     |> Enum.map(& &1.inserted_at)
-    |> Enum.min(DateTime, fn -> nil end)
   end
 
-  defp first_event(root, since, keep) do
+  defp events(root, since) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(inserted_at >= ^since)
     |> Ash.read!()
-    |> Enum.find_value(&(keep.(&1) && &1.inserted_at))
+  end
+
+  defp first_event(events, since, keep) do
+    Enum.find_value(events, fn event ->
+      if !DateTime.before?(event.inserted_at, since) and keep.(event), do: event.inserted_at
+    end)
   end
 
   defp remote_green?(%{kind: "gate_run", data: %{"outcome" => "green"} = d}),
@@ -155,10 +176,10 @@ defmodule Lagrange.Loop.HealthPass.Canary do
     end)
   end
 
-  defp seen(log, repo, since) do
+  defp read(log) do
     case File.read(log) do
-      {:ok, text} -> seen_in(text, repo, since)
-      {:error, _} -> nil
+      {:ok, text} -> text
+      {:error, _} -> ""
     end
   end
 
