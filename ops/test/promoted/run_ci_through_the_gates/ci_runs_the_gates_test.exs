@@ -56,7 +56,7 @@ defmodule Axonn.Promoted.RunCiThroughTheGates.CiRunsTheGatesTest do
           job != "conformance",
           do: job
 
-    assert "prepush" in jobs
+    assert "check" in jobs
 
     for job <- jobs do
       commands = commands(doc, job)

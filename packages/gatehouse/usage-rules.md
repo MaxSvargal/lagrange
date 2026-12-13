@@ -18,7 +18,7 @@
 - The shipped `pre-push` hook runs no suite and waits on no `prepush` pass: a
   push to `main` reads the recorded `precommit` pass with `mix gatehouse.passed
   precommit <sha>` (a range that removes a package reads the `prepush` pass)
-  and runs `mix gatehouse.openspec.tree_check <sha>`; `mix prepush` is an
+  and runs `mix gatehouse.openspec.tree_check <sha>`; `mix check` is an
   asynchronous check run after the push, a red one fixed forward. `mix gatehouse.passed prepush <sha>` reads a recorded pass; under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
   records nothing, so `gatehouse.passed prepush` finds no pass. Such
@@ -75,7 +75,7 @@
   side left it as the base had it. After a merge, a landing calls
   `Gatehouse.MergeDrivers.regenerate/3` on the merged tree to rewrite each
   `merge=regenerate` file from its writer and commit it into the merge.
-- `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
+- `mix check` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`. It answers `:cancelled`, the

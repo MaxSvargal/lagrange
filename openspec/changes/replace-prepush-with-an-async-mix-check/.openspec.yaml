@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: draft
+level: process
+depends_on: [stop-the-nightly-whole-proof-and-the-lock-refresh]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: loop_finish_wait_on_full_proof_minutes lower

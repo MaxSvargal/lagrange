@@ -11,7 +11,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
 | T3 | per change | `mix gatehouse.openspec.ash_verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | the train's one prepush (`mix lagrange.land`, the loop's train or main verdict): trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host. Lanes and agents never run it |
+| T4 | pre-merge | the train's one prepush (`mix lagrange.land`, the loop's train or main verdict): trial merge with the base in a throwaway worktree, re-run T2 (`mix check`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host. Lanes and agents never run it |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
@@ -19,7 +19,7 @@ Compiler warnings fail. An unexpected migration is a spec
 violation.
 
 **Lanes and agents never run a prepush or the full suite** (`gates/FR-1580`,
-`deployment/FR-2023`): `mix prepush`, `mix gatehouse.lanes`, `mix test.lanes`,
+`deployment/FR-2023`): `mix check`, `mix gatehouse.lanes`, `mix test.lanes`,
 `mix gatehouse.handback` and `lagrange-lane-gate REPO prepush` exit 77 for
 `GATEHOUSE_ACTOR=agent` without a grant. A lane runs the tests of the files it
 touched and `mix precommit` once, and hands back with `prepush=skipped`. The
@@ -160,9 +160,9 @@ from them; `mix gates.check` fails on a step with no fix.
 - **`mix openspec.check --all` runs once per push**: `pre-push` on every
   branch, `main` included, and `verify`. Without `--all` it
   returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
-  `mix prepush` runs it without `--all`: a check that declares `paths:` and
+  `mix check` runs it without `--all`: a check that declares `paths:` and
   passed on its content key is reported as passed earlier, and a check that
-  reads the whole tree runs; `mix prepush --all` passes `--all` through
+  reads the whole tree runs; `mix check --all` passes `--all` through
   (`testing/FR-1290`).
 - **A push to `main` needs only the landing's green `precommit` on its
   head** (`testing/FR-1190`, `testing/FR-9158`): the hook runs `mix
@@ -170,7 +170,7 @@ from them; `mix gates.check` fails on a step with no fix.
   commit's tree (`testing/FR-1113`), and a recorded `prepush` pass counts too.
   No push waits on a `prepush` pass, but a range that deletes or renames a
   package reads it, since only its canary step proves no product still names
-  the package (`testing/FR-1043`). The whole `mix prepush` otherwise proves
+  the package (`testing/FR-1043`). The whole `mix check` otherwise proves
   `main` after the move
   (`deployment/FR-295`, `prove-main-on-each-move`), and its red files a
   repair item (`coding-loop/FR-238`, `repair-a-red-main-by-itself`). Owner
@@ -243,7 +243,7 @@ from them; `mix gates.check` fails on a step with no fix.
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
   runs, for each repository marked prepush in turn, `lagrange-prepush <repo>
-  main <tip> --nightly`, which is `mix prepush` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
+  main <tip> --nightly`, which is `mix check` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
   only; a failure writes the log path to `lagrange-green-failed` in the
   mirror, which `mix lagrange.loop status` shows as `Red main:`
   (`coding-loop/FR-238`), and holds no landing. Each run records its verdict

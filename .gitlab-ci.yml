@@ -14,10 +14,10 @@ workflow:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_COMMIT_TAG
 
-prepush:
+check:
   extends: [.lagrange_gate, .lagrange_flakes]
   timeout: 90m
   script:
     - mix deps.get
     - mix archive.install hex phx_new --force
-    - mix prepush
+    - mix check

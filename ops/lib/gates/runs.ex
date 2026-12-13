@@ -258,7 +258,7 @@ defmodule Ops.Gates.Runs do
 
   A package whose project hash holds a pass is printed passed on its hash
   and not extracted, and a fresh package records its hash
-  (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix prepush --all` extracts
+  (`testing/FR-1290`, `Gatehouse.ProjectKey`); `mix check --all` extracts
   every one. Each package is reported to the build registry, a skipped one at
   once (`testing/FR-1426`). `opts`: `check:` judges one package, `(root, project ->
   [problem])`, and replaces the build seeding and the extract. `mix:` names the `mix` executable of the extract.
@@ -359,7 +359,7 @@ defmodule Ops.Gates.Runs do
   Installs, boots and runs the starter product (`Ops.Starter.check/1`),
   unless the hashes of all its packages together hold a pass: then it
   returns `:earlier`, counted with the steps passed earlier
-  (`testing/FR-1289`, `testing/FR-1306`). A pass records them; `mix prepush
+  (`testing/FR-1289`, `testing/FR-1306`). A pass records them; `mix check
   --all` always runs it. `opts`: `packages:` (names under `packages/`) and
   `check:` `(root -> :ok)`.
   """

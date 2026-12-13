@@ -38,7 +38,7 @@ defmodule Ops.GateSlotAliasesTest do
         assert {:slot, [_command, [heavy: true]]} = rows[name], "#{name} takes no heavy gate slot"
       end
 
-      assert [:prepare_deps, {:slot, ["gatehouse.run prepush", [heavy: true]]}] = rows["prepush"]
+      assert [:prepare_deps, {:slot, ["gatehouse.run prepush", [heavy: true]]}] = rows["check"]
 
       assert ["gatehouse.door openspec.check --kind light", "openspec.check"] =
                rows["openspec.check"]

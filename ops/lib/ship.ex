@@ -251,7 +251,7 @@ defmodule Ops.Ship do
     {_branch, head} = List.last(landed)
     flags = ["--branch", "main", "--sha", head, "--repo", ctx.root]
 
-    case ctx.enqueue.(ctx.root, ["mix", "prepush"], ctx.env, flags) do
+    case ctx.enqueue.(ctx.root, ["mix", "check"], ctx.env, flags) do
       {:ok, id} -> id
       {:error, message} -> "error: " <> message
     end
