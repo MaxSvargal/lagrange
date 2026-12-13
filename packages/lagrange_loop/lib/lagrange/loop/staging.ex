@@ -1,11 +1,12 @@
 defmodule Lagrange.Loop.Staging do
   @moduledoc """
   The staging deploy (`coding-loop/FR-045`, `coding-loop/FR-046`). Each
-  watch tick passes the base head here; with `loop: [staging: [host:]]`
-  set and the head stable, it runs `mix host.deploy --host HOST --json`
-  as the runner in a clean scratch worktree at the head, then each
-  `smoke:` command, and on success moves `refs/deploy/staging` to the
-  head and tags it `staging-YYYY-MM-DD-N` with the release's digest, the
+  watch tick asks here; with `loop: [staging: [host:]]` set it takes the
+  green pointer, `refs/remotes/origin/green`, which only the host's check
+  moves (`deployment/FR-9182`), and when it is stable runs `mix host.deploy
+  --host HOST --json` as the runner in a clean scratch worktree at it, then
+  each `smoke:` command, and on success moves `refs/deploy/staging` to it
+  and tags it `staging-YYYY-MM-DD-N` with the release's digest, the
   changes landed since the previous deploy and each smoke's exit; both
   are pushed only with `push: true`.
 
@@ -18,13 +19,9 @@ defmodule Lagrange.Loop.Staging do
   (`coding-loop/FR-398`): the digest is the head, a failed build or install
   holds staging and never rolls back (`coding-loop/FR-399`).
 
-  The head is stable when no hold `staging` or `all` is set, no revert or
-  landing is in progress, something landed since the ref, no landing
-  came within `quiet_minutes`, and `prepush` passed on its tree: read
-  from the verdict record, or run in the scratch worktree and recorded.
-  The scratch worktree is prepared as a loop worktree is before that run;
-  a failed preparation, or a run that names no failing step, records no
-  verdict and waits, retried after a backoff (`coding-loop/FR-320`).
+  The green pointer is stable when no hold `staging` or `all` is set, no
+  revert or landing is in progress, something landed since the ref and no
+  landing came within `quiet_minutes`. Staging runs no gate.
 
   A failure leaves the ref unchanged. Exit 1 means the cutover failed and
   the previous release still serves, so nothing rolls back; exit 3 or a
@@ -38,16 +35,15 @@ defmodule Lagrange.Loop.Staging do
   require Ash.Query
 
   alias Gatehouse.Verdicts
-  alias Lagrange.Loop.{Gate, Git, HostProfile, Inbox, Worktree}
+  alias Lagrange.Loop.{Git, Inbox}
   alias Lagrange.Loop.Store.{Event, Hold, Loop}
 
   @ref "refs/deploy/staging"
   @serve ["sudo", "-n", "/usr/local/sbin/lagrange-serve"]
   @gate "prepush"
   @hold "staging"
+  @green "refs/remotes/origin/green"
   @tail 20
-  @backoff 5
-  @backoff_cap 60
 
   @type result ::
           :off
@@ -56,24 +52,15 @@ defmodule Lagrange.Loop.Staging do
           | {:failed, %{commit: String.t(), step: String.t()}}
 
   @doc """
-  Deploys `head` to the staging host of `config` when it is stable.
+  Deploys the green pointer of `root` to the staging host of `config` when
+  it is stable; `_head`, the base head the watch passes, is not deployed.
   Options: `:now`, `:cmd` (`fn argv, dir, env -> {output, status} end`,
-  the commands the deploy and the scratch worktree's preparation run),
-  `:grade` (`fn dir -> Gate.check() end`, the `prepush` run on a head the
-  verdict record does not hold; by default routed to the seat that finishes
-  first, `coding-loop/FR-729`, and to the host profile's `verify_host`). That
-  `prepush` runs in a process of its own, one per candidate: the tick
-  returns `{:waiting, "prepush runs on SHORTSHA"}` and a later tick reads its
-  verdict. `:check` (the 4-arity gate check, default `Gate.check/4`) and
-  `:profile` (the host profile, default `HostProfile.load/1` of `root`) shape
-  the default grade. `:scope` (the `systemd-run` that runs that
-  `prepush` in a scope unit of its own, `deployment/FR-349`), `:base`,
-  `:worktrees` and `:served?` (a boolean or a 0-arity function: whether
-  this machine has `lagrange-serve`; with `release:` set and none, the
-  tick is `:off`, `coding-loop/FR-1987`).
+  the commands the deploy runs), `:worktrees` and `:served?` (a boolean or
+  a 0-arity function: whether this machine has `lagrange-serve`; with
+  `release:` set and none, the tick is `:off`, `coding-loop/FR-1987`).
   """
   @spec tick(Path.t(), String.t(), keyword(), keyword()) :: result()
-  def tick(root, head, config, opts \\ []) do
+  def tick(root, _head, config, opts \\ []) do
     staging = config[:staging] || []
 
     host = staging[:host]
@@ -88,12 +75,19 @@ defmodule Lagrange.Loop.Staging do
       true ->
         now = opts[:now] || DateTime.utc_now()
 
-        with :ok <- stable(root, head, staging, now, opts[:out_of_turn] == true),
-             :ok <- prepush(root, head, Keyword.put(opts, :now, now)) do
-          deploy(root, head, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
+        with {:ok, green} <- green(root),
+             :ok <- stable(root, green, staging, now, opts[:out_of_turn] == true) do
+          deploy(root, green, host, staging, Keyword.merge(opts, now: now, push: config[:push]))
         else
           {:wait, reason} -> {:waiting, reason}
         end
+    end
+  end
+
+  defp green(root) do
+    case Git.commit(root, @green) do
+      nil -> {:wait, "no green pointer (#{@green}) yet: the host's check moves it after a main move"}
+      green -> {:ok, green}
     end
   end
 
@@ -109,7 +103,7 @@ defmodule Lagrange.Loop.Staging do
   The deploy out of turn (`coding-loop/FR-045`): `deploy --staging` for `by`, the
   person or the orchestrator, at the base head. It runs the stability rule of
   `tick/4` without the quiet window, so a hold, a revert, a landing in progress,
-  an unchanged base and a head not green on `prepush` still refuse it, as
+  an unchanged green pointer and a missing one still refuse it, as
   `{:waiting, reason}`; the tag names `by`. `:off` when no host is set.
   Options as `tick/4`.
   """
@@ -123,8 +117,8 @@ defmodule Lagrange.Loop.Staging do
   end
 
   @doc """
-  Stages the commit of a green `prepush` row of the verdict stream
-  (`coding-loop/FR-361`), whether or not the row is watched: with
+  Stages the commit of a green `prepush` row of the verdict stream, the
+  check that moves green (`coding-loop/FR-361`, `deployment/FR-9182`), whether or not the row is watched: with
   `staging: [deploy: ARGV]` set and no hold, it runs the deploy command once
   for that commit and appends a `serve` verdict row naming it. The commit
   must be on the base, no older than the staged one and not staged yet, so a
@@ -207,8 +201,7 @@ defmodule Lagrange.Loop.Staging do
     })
   end
 
-  # The rule of `coding-loop/FR-045`, cheapest first; `prepush/3` runs last
-  # because it may grade the head.
+  # The rule of `coding-loop/FR-045`, cheapest first.
   defp stable(root, head, staging, now, out_of_turn) do
     deployed = Git.commit(root, @ref)
 
@@ -306,215 +299,6 @@ defmodule Lagrange.Loop.Staging do
 
     if since < minutes,
       do: "the quiet window: the last landing was #{since} of #{minutes} minutes ago"
-  end
-
-  # The `prepush` verdict on the head's tree; with none recorded, `prepush`
-  # runs in the prepared scratch worktree at the head, apart from the tick,
-  # and a later tick reads the verdict it recorded (`coding-loop/FR-320`). A
-  # `precommit` or `handback` verdict on the same tree does not count.
-  defp prepush(root, head, opts) do
-    tree = Git.run!(root, ["rev-parse", head <> "^{tree}"])
-
-    case Verdicts.fetch(root, tree, @gate) do
-      %{"status" => "ok"} -> :ok
-      %{"status" => _} -> {:wait, red(head)}
-      nil -> grade(root, head, tree, opts)
-    end
-  end
-
-  defp red(head),
-    do: "#{@gate} failed on #{short(head)}'s tree; mix gatehouse.run #{@gate} names the findings"
-
-  defp running(head), do: {:wait, "#{@gate} runs on #{short(head)}"}
-
-  # One grade per candidate: a grade of this head still running is waited on,
-  # and a grade of an older head of the same root is stopped.
-  defp grade(root, head, tree, opts) do
-    cond do
-      grading?(root, head) ->
-        running(head)
-
-      (wait = backoff(root, head, opts[:now])) != :ok ->
-        wait
-
-      true ->
-        cancel_older(root, head, opts)
-        start_grade(root, head, tree, opts)
-        running(head)
-    end
-  end
-
-  @doc false
-  @spec grader(Path.t(), String.t()) :: pid() | nil
-  def grader(root, head) do
-    case :global.whereis_name({__MODULE__, root, head}) do
-      :undefined -> nil
-      pid -> pid
-    end
-  end
-
-  defp grading?(root, head), do: grader(root, head) != nil
-
-  defp start_grade(root, head, tree, opts) do
-    name = {__MODULE__, root, head}
-    started = self()
-
-    {:ok, pid} =
-      Task.start(fn ->
-        registered = :global.register_name(name, self())
-        send(started, {:grade_registered, self()})
-        if registered == :yes, do: run_grade(root, head, tree, opts)
-      end)
-
-    receive do
-      {:grade_registered, ^pid} -> :ok
-    after
-      5_000 -> :ok
-    end
-  end
-
-  defp run_grade(root, head, tree, opts) do
-    with {:ok, dir} <- prepare(root, head, opts),
-         {:ok, check} <- graded(root, dir, head, opts) do
-      failed =
-        for f <- Map.get(check, :findings, []), do: %{"step" => f.step, "finding" => f.message}
-
-      :ok =
-        Verdicts.record(root, %{
-          tree: tree,
-          gate: @gate,
-          status: if(check.passed, do: "ok", else: "failed"),
-          commit: head,
-          failed: failed
-        })
-    else
-      {:ungraded, reason, output} -> ungraded(root, head, reason, output)
-    end
-  rescue
-    error -> ungraded(root, head, "#{@gate} stopped", Exception.message(error))
-  end
-
-  defp cancel_older(root, head, opts) do
-    for {__MODULE__, ^root, older} = name <- :global.registered_names(), older != head do
-      with pid when is_pid(pid) <- :global.whereis_name(name), do: Process.exit(pid, :kill)
-      :global.unregister_name(name)
-      stop_unit(older, opts[:scope])
-    end
-
-    :ok
-  end
-
-  # The scope unit of a stopped grade (`deployment/FR-349`) outlives its caller.
-  defp stop_unit(_head, nil), do: :ok
-
-  defp stop_unit(head, systemd_run) do
-    systemctl = Path.join(Path.dirname(systemd_run), "systemctl")
-
-    System.cmd(systemctl, ["--user", "stop", "lagrange-gate-#{short(head)}-*"],
-      stderr_to_stdout: true
-    )
-
-    :ok
-  rescue
-    _ -> :ok
-  end
-
-  # The scratch worktree at its fixed path, prepared as a warm slot is: from the seed of
-  # its lock key under `:warm`, offline when that is whole, its cost recorded
-  # (`coding-loop/FR-447`, `coding-loop/FR-451`).
-  defp prepare(root, head, opts) do
-    dir = scratch(root, head, opts)
-
-    case Worktree.warm(root, dir, cmd: opts[:cmd], warm: opts[:warm]) do
-      :ok ->
-        {:ok, dir}
-
-      {:error, {:prepare, step, out}} ->
-        {:ungraded, "preparing the scratch worktree failed at `mix #{step}`", out}
-    end
-  end
-
-  # A run that names no failing step, or ended `environment`, graded nothing. With
-  # `:scope` the run is a scope unit of its own in the run slice (`deployment/FR-349`).
-  defp graded(root, dir, head, opts) do
-    scope =
-      if exe = opts[:scope],
-        do: [scope: {exe, "lagrange-gate-#{short(head)}-#{System.os_time(:second)}"}],
-        else: []
-
-    # coding-loop/FR-729: the prepush runs on the seat that finishes first, and on the
-    # profile's verify host when it names one.
-    grade =
-      opts[:grade] ||
-        fn dir ->
-          check = Gate.on_host(opts[:check] || (&Gate.check/4), profile(root, opts))
-          check.(dir, @gate, opts[:base] || "main", [route: true] ++ scope)
-        end
-
-    check = grade.(dir)
-
-    cond do
-      check.passed ->
-        {:ok, check}
-
-      check[:environment] == :harness ->
-        {:ungraded, "#{@gate} ended before any step ran", check[:tail] || ""}
-
-      kind = check[:environment] ->
-        {:ungraded, "#{@gate} could not run on this machine (#{kind})", check[:fix] || ""}
-
-      Map.get(check, :failing, []) == [] ->
-        {:ungraded, "#{@gate} ended before any step ran",
-         Enum.map_join(Map.get(check, :findings, []), "\n", & &1.message)}
-
-      true ->
-        {:ok, check}
-    end
-  end
-
-  defp profile(root, opts) do
-    with :error <- Keyword.fetch(opts, :profile),
-         {:ok, profile} <- HostProfile.load(root) do
-      profile
-    else
-      {:ok, profile} -> profile
-      {:error, _} -> nil
-    end
-  end
-
-  defp ungraded(root, head, reason, output) do
-    said = output |> String.split("\n", trim: true) |> List.last()
-    reason = if said, do: "#{reason}: #{String.trim(said)}", else: reason
-
-    event(root, "staging_not_graded", %{
-      "commit" => head,
-      "reason" => reason,
-      "output" => tail(output)
-    })
-
-    {:wait,
-     "#{reason}; no verdict is recorded for #{short(head)}'s tree and the next try follows a backoff"}
-  end
-
-  # The next try at a head's ungraded run waits 5 minutes after the first
-  # one, doubling with each further one up to an hour.
-  defp backoff(root, head, now) do
-    tries =
-      for e <- events(root, ["staging_not_graded"]), e.data["commit"] == head, do: e
-
-    if tries == [] do
-      :ok
-    else
-      last = Enum.max_by(tries, & &1.inserted_at, DateTime)
-      minutes = min(@backoff * 2 ** (length(tries) - 1), @backoff_cap)
-      next = DateTime.add(last.inserted_at, minutes * 60, :second)
-
-      if DateTime.compare(now, next) == :lt,
-        do:
-          {:wait,
-           "#{last.data["reason"]}; the next try of #{short(head)} is at #{Calendar.strftime(next, "%Y-%m-%d %H:%M")} UTC"},
-        else: :ok
-    end
   end
 
   @doc "Why staging deploys are held in `root`, or nil."
