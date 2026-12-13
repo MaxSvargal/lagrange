@@ -7,10 +7,10 @@ requires: []
 resources: []
 
 scenarios:
-  - id: testing/FR-9173/S1
+  - id: testing/FR-9175/S1
     test: packages/lagrange_test_kit/test/lagrange_test_kit/database_reap_test.exs
     app: lagrange_test_kit
-  - id: testing/FR-9173/S2
+  - id: testing/FR-9175/S2
     test: packages/lagrange_test_kit/test/lagrange_test_kit/database_reap_test.exs
     app: lagrange_test_kit
   - id: deployment/FR-9182/S1

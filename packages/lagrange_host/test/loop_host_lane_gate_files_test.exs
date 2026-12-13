@@ -31,6 +31,8 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
       *dropped_test.exs*) echo "FATAL 3D000 (invalid_catalog_name) database \"lagrange_test_1_ab_x\" does not exist"; exit 0 ;;
       *none_test.exs*) printf "\nFinished in 0.0 seconds\n0 tests, 0 failures\n"; exit 0 ;;
       *excluded_test.exs*) printf "\nFinished in 0.0 seconds\n2 tests, 0 failures, 2 excluded\n"; exit 0 ;;
+      *modern_test.exs*) printf "\nFinished in 0.0 seconds\nResult: 3 passed (1 doctest, 2 tests)\n"; exit 0 ;;
+      *modern_empty_test.exs*) printf "\nFinished in 0.0 seconds\nResult: 0 tests, 2 excluded\n"; exit 0 ;;
       *fail_test.exs*)
         printf '..\n\n  1) test it fails (Demo.FailTest)\n     test/fail_test.exs:5\n'
         printf '     Assertion with == failed\n\n     code: assert 1 == 2\n\n'
@@ -70,7 +72,8 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     work = Path.join(dir, "work")
 
     files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs
-                   test/dropped_test.exs test/none_test.exs test/excluded_test.exs)
+                   test/dropped_test.exs test/none_test.exs test/excluded_test.exs
+                   test/modern_test.exs test/modern_empty_test.exs)
 
     for file <- files do
       File.mkdir_p!(Path.dirname(Path.join(work, file)))
@@ -178,6 +181,13 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
 
     {out, 0} = gate(dir, "files:packages/a/test/ok_test.exs,test/excluded_test.exs")
     assert out =~ ~r/\nfiles: 5 tests, 0 failures in 2 directories, exit 0\n/, out
+
+    {out, 1} = gate(dir, "files:test/modern_empty_test.exs")
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 0} = gate(dir, "files:test/modern_test.exs")
+    refute out =~ "printed no test summary", out
+    assert out =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, out
   end
 
   @tag scenario: ["deployment/FR-1623/S3", "testing/FR-1593/S2"]

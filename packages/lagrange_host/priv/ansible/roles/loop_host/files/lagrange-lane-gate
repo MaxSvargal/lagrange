@@ -2639,12 +2639,19 @@ function sum(  i, n, w) {
     else if (w == "excluded") excluded += n
   }
 }
+function result(  s, f, n, i, p) {
+  s = $0; sub(/ \([^)]*\)/, "", s); gsub(/,/, "", s); n = split(s, f, " ")
+  split(f[2], p, "/")
+  if (2 in p) { tests += p[2]; failures += p[2] - p[1] } else tests += p[1]
+  for (i = 3; i < n; i++) if (f[i + 1] == "invalid") failures += f[i]
+}
 /^lane-gate-files: dir / { flush(); dir = $3; c = 0; summed = 0; block = 0; dirs++; next }
 { tail[c % 20] = $0; c++ }
 block && /^[^ \t]/ { block = 0 }
 /^ +[0-9]+\) / { block = 1 }
 block { print; next }
 /^[0-9]+ .*failures?/ { sum(); summed = 1 }
+/^Result: [0-9]/ { result(); summed = 1 }
 END {
   flush()
   if (status == 0 && (unsummed || tests - excluded <= 0)) status = 1

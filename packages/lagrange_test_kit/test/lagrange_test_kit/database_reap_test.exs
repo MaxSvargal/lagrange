@@ -1,7 +1,7 @@
 defmodule LagrangeTestKit.DatabaseReapTest do
   @moduledoc """
   A run database whose pid reads as gone stays while its run holds its run lock or a
-  backend is connected to it (`testing/FR-020`, `testing/FR-9173`). Every case drives a stub server: the
+  backend is connected to it (`testing/FR-020`, `testing/FR-9175`). Every case drives a stub server: the
   shared one holds other runs' live databases.
   """
   use ExUnit.Case, async: true
@@ -39,7 +39,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     "lagrange_test_444_dddd"
   ]
 
-  @tag scenario: "testing/FR-9173/S1"
+  @tag scenario: "testing/FR-9175/S1"
   @tag subject: "LagrangeTestKit.Database.drop_dead_runs/3/live-run"
   test "a run another namespace's pid hides keeps its databases while it holds its lock or a connection" do
     sql = server(["lagrange_test_2745242_45da2457"], ["lagrange_test_111_aaaa_shop"])
@@ -55,7 +55,7 @@ defmodule LagrangeTestKit.DatabaseReapTest do
     refute_received {:sql, "SELECT pg_advisory_unlock" <> _, ["lagrange_test_2745242_45da2457"]}
   end
 
-  @tag scenario: "testing/FR-9173/S2"
+  @tag scenario: "testing/FR-9175/S2"
   @tag subject: "LagrangeTestKit.Database.drop_dead_runs/3/alive-pid"
   test "a run whose pid is alive here is not touched" do
     assert Database.drop_dead_runs(@names, fn _pid -> true end, server([], [])) == []
