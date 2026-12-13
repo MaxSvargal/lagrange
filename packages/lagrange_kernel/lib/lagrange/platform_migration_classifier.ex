@@ -6,8 +6,9 @@ defmodule Lagrange.Platform.MigrationClassifier do
   forward: its `up/0`, or its `change/0` when it has no `up/0`
   (`deployment/FR-072`).
 
-  Additive DDL, concurrent index creation, and row level security on a table the
-  same migration creates (`deployment/FR-383`) apply. A drop, a rename or a
+  Additive DDL, concurrent index creation, and row level security
+  (`deployment/FR-383`) and partitions (`deployment/FR-9339`) of a table the same
+  migration creates apply. A drop, a rename or a
   narrowing type change is withheld and recorded against the environment. So is
   anything this module cannot read — **including any `execute` whose argument is
   not a literal string**.
@@ -253,12 +254,19 @@ defmodule Lagrange.Platform.MigrationClassifier do
   # `create table`, is part of creating it: no serving release reads the table
   # yet. That covers row level security (`deployment/FR-383`) and, in
   # `deployment/FR-2310`, `modify` inside `alter table`, and `create constraint`.
-  # The same operations on any other table stay as classified.
+  # The same operations on any other table stay as classified. Partitions of a
+  # created table (`deployment/FR-9339`) count as created from there on.
   defp admit_on_created_tables(entries) do
     {admitted, _created} =
       Enum.map_reduce(entries, MapSet.new(), fn entry, created ->
-        {if(admitted_on?(entry, created), do: %{entry | category: :additive}, else: entry),
-         remember_created(entry, created)}
+        case partitions_on(entry, created) do
+          {:ok, created} ->
+            {%{entry | category: :additive}, created}
+
+          :error ->
+            {if(admitted_on?(entry, created), do: %{entry | category: :additive}, else: entry),
+             remember_created(entry, created)}
+        end
       end)
 
     admitted
@@ -367,10 +375,13 @@ defmodule Lagrange.Platform.MigrationClassifier do
   defp rls_table(sql) do
     sql = String.trim(sql)
 
-    cond do
-      String.contains?(String.trim_trailing(sql, ";"), ";") ->
-        :error
+    if String.contains?(String.trim_trailing(sql, ";"), ";"),
+      do: :error,
+      else: security_table(sql)
+  end
 
+  defp security_table(sql) do
+    cond do
       match = Regex.run(rls_alter(), sql) ->
         {:ok, Enum.at(match, 1) |> String.downcase()}
 
@@ -382,6 +393,112 @@ defmodule Lagrange.Platform.MigrationClassifier do
         :error
     end
   end
+
+  # `deployment/FR-9339`: an `execute` string, bare or wrapped in one
+  # `DO $$ BEGIN ... END $$`, every statement of which is a partition of a
+  # created table, row level security on a created table, or `DROP POLICY IF
+  # EXISTS` on a partition an earlier statement of the same string made, and at
+  # least one of which is a partition. Answers the created tables after it.
+  defp partitions_on(
+         %Entry{category: :unclassifiable, container: nil, node: {:execute, _, [statement | _]}},
+         created
+       ) do
+    with {:ok, sql} when is_binary(sql) <- rls_sql(statement),
+         {:ok, pieces} <- partition_statements(sql),
+         {:ok, {created, _made, true}} <-
+           reduce_ok(pieces, {created, MapSet.new(), false}, &partition_step/2) do
+      {:ok, created}
+    else
+      _other -> :error
+    end
+  end
+
+  defp partitions_on(_entry, _created), do: :error
+
+  defp partition_statements(sql) do
+    body =
+      case Regex.run(do_block(), sql) do
+        [_all, inner] -> inner
+        nil -> sql
+      end
+
+    if String.contains?(body, "$"),
+      do: :error,
+      else:
+        {:ok, body |> String.split(";") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))}
+  end
+
+  defp reduce_ok(list, acc, fun) do
+    Enum.reduce_while(list, {:ok, acc}, fn item, {:ok, acc} ->
+      case fun.(item, acc) do
+        {:ok, acc} -> {:cont, {:ok, acc}}
+        :error -> {:halt, :error}
+      end
+    end)
+  end
+
+  defp partition_step(sql, {created, made, _partitioned?} = state) do
+    case partition_form(sql) do
+      {:partition_of, child, parent} ->
+        if MapSet.member?(created, parent),
+          do: {:ok, {MapSet.put(created, child), MapSet.put(made, child), true}},
+          else: :error
+
+      {:attach, parent, child} ->
+        if MapSet.member?(created, parent) and MapSet.member?(created, child),
+          do: {:ok, {created, made, true}},
+          else: :error
+
+      {:drop_policy, table} ->
+        if MapSet.member?(made, table), do: {:ok, state}, else: :error
+
+      {:security, table} ->
+        if MapSet.member?(created, table), do: {:ok, state}, else: :error
+
+      :error ->
+        :error
+    end
+  end
+
+  defp partition_form(sql) do
+    cond do
+      match = Regex.run(partition_of(), sql) ->
+        [_all, child, parent] = Enum.map(match, &String.downcase/1)
+        {:partition_of, child, parent}
+
+      match = Regex.run(attach_partition(), sql) ->
+        [_all, parent, child] = Enum.map(match, &String.downcase/1)
+        {:attach, parent, child}
+
+      match = Regex.run(drop_policy_if_exists(), sql) ->
+        {:drop_policy, match |> Enum.at(1) |> String.downcase()}
+
+      true ->
+        with {:ok, table} <- security_table(sql), do: {:security, table}
+    end
+  end
+
+  defp do_block,
+    do: ~r/\A\s*DO\s+\$\$\s*BEGIN\s(.*)\sEND\s*;?\s*\$\$\s*;?\s*\z/is
+
+  @partition_bound ~S{(?:DEFAULT|FOR\s+VALUES\s+(?:FROM|IN|WITH)\s*\(.*\))}
+
+  defp partition_of,
+    do:
+      Regex.compile!(
+        "\\ACREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?#{@rls_table}\\s+PARTITION\\s+OF\\s+#{@rls_table}\\s+#{@partition_bound}\\z",
+        "is"
+      )
+
+  defp attach_partition,
+    do:
+      Regex.compile!(
+        "\\AALTER\\s+TABLE\\s+(?:ONLY\\s+)?#{@rls_table}\\s+ATTACH\\s+PARTITION\\s+#{@rls_table}\\s+#{@partition_bound}\\z",
+        "is"
+      )
+
+  defp drop_policy_if_exists,
+    do: Regex.compile!("\\ADROP\\s+POLICY\\s+IF\\s+EXISTS\\s+\\S+\\s+ON\\s+#{@rls_table}\\z", "i")
 
   # Positively recognised, and nothing else. Concurrent index creation is the
   # one raw statement a publish applies, so it is the one raw
