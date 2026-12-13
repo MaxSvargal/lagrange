@@ -25,7 +25,7 @@ Two gaps, neither named by a spec:
 
 ## What Changes
 
-- **`testing/FR-9173`: a run holds a lock on its run key from before its `CREATE DATABASE`; a reaper drops a database whose pid reads as gone only when it takes that lock and no backend is connected.**
+- **`testing/FR-9175`: a run holds a lock on its run key from before its `CREATE DATABASE`; a reaper drops a database whose pid reads as gone only when it takes that lock and no backend is connected.**
 - **`deployment/FR-9182`: a files gate exits 1 when a directory printed no test summary or no test ran but excluded ones.**
 
 ## Capabilities
@@ -36,7 +36,7 @@ None.
 
 ### Modified Capabilities
 
-- `test-kit`: testing/FR-9173 (added).
+- `test-kit`: testing/FR-9175 (added).
 - `deployment`: deployment/FR-9182 (added).
 
 ## Non-Goals

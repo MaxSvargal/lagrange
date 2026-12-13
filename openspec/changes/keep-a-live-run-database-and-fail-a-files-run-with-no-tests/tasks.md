@@ -1,6 +1,6 @@
 ## 1. Behaviour
 
-- [x] 1.1 Write `testing/FR-9173/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/database_reap_test.exs`, then the run lock in `clone/5` and `drop_dead_runs/3` in `packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex`. Fault-injection plan: drop the lock check in `drop_unheld/2`; S1 fails. {tokens: 40000} {tier: standard}
+- [x] 1.1 Write `testing/FR-9175/S1` and `S2` in `packages/lagrange_test_kit/test/lagrange_test_kit/database_reap_test.exs`, then the run lock in `clone/5` and `drop_dead_runs/3` in `packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex`. Fault-injection plan: drop the lock check in `drop_unheld/2`; S1 fails. {tokens: 40000} {tier: standard}
   Verify: `mix test test/lagrange_test_kit/database_reap_test.exs` in `packages/lagrange_test_kit` green.
   Fault-injection: packages/lagrange_test_kit/lib/lagrange_test_kit/database.ex -- `drop_unheld/2` dropped without taking the run lock
   Caught-by: packages/lagrange_test_kit/test/lagrange_test_kit/database_reap_test.exs:44 -- "keeps its databases while it holds its lock or a connection"
@@ -11,4 +11,4 @@
 
 ## 2. Gates
 
-- [ ] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-a-live-run-database-and-fail-a-files-run-with-no-tests --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
+- [x] 2.1 {no-behavior: gate runs; no logic} Run `mix gatehouse.openspec.ids`, `mix openspec.check` and `openspec validate keep-a-live-run-database-and-fail-a-files-run-with-no-tests --strict`, and the 178 precommit gate. Verify each exits 0. {tokens: 10000} {tier: gate}
