@@ -5,7 +5,7 @@
 When `loop: [staging: [host:]]` names a host from the product's host
 inventory, the watch SHALL deploy the green pointer G, the commit
 `refs/remotes/origin/green` of the checkout names, which only the host's
-check moves (`deployment/FR-9182`), to that host when G is stable: no hold
+check moves (`deployment/FR-9340`), to that host when G is stable: no hold
 on the base and no revert started and not yet landed
 (`coding-loop/FR-044`); no landing in progress; at least one change
 landed since the commit `refs/deploy/staging` names, or that ref absent;
@@ -69,4 +69,4 @@ any other condition above, the hold `staging` included
 
 **Reason**: staging deploys the green pointer the host's check moved (`coding-loop/FR-045`) and runs no gate, so it has no scratch worktree to prepare and no verdict to record.
 
-**Migration**: `deployment/FR-9182` (the check that moves green) and `deployment/FR-2217` (a run cut short is no verdict).
+**Migration**: `deployment/FR-9340` (the check that moves green) and `deployment/FR-2217` (a run cut short is no verdict).

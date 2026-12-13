@@ -23,4 +23,4 @@ converge SHALL report no change.
 
 **Reason**: staging runs no `prepush` any more (`coding-loop/FR-045`, owner 2026-12-13), so the staging prepush unit of S3 no longer exists.
 
-**Migration**: `deployment/FR-9339` keeps the slice and the run units (S1 and S2 unchanged); the full proof runs on the check host under `lagrange-check.service` (`deployment/FR-9182`).
+**Migration**: `deployment/FR-9339` keeps the slice and the run units (S1 and S2 unchanged); the full proof runs on the check host under `lagrange-check.service` (`deployment/FR-9340`).

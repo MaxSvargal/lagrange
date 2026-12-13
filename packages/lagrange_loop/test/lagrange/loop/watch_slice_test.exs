@@ -74,8 +74,7 @@ defmodule Lagrange.Loop.WatchSliceTest do
   defp lines(bin, name),
     do: bin |> Path.join(name) |> File.read!() |> String.split("\n", trim: true)
 
-  @tag scenario: "deployment/FR-349/S2"
-  @tag scenario: "deployment/FR-9339/S2"
+  @tag scenario: ["deployment/FR-349/S2", "deployment/FR-9339/S2"]
   test "a run unit lives in the run slice and the watch unit does not", %{dir: dir} do
     root = repo!(dir, %{"c" => planned()})
     bin = manager!(dir)

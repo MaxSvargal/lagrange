@@ -1478,7 +1478,7 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `deployment/FR-9182`: only the host's check moves `green`.
+  # `deployment/FR-9340`: only the host's check moves `green`.
   defp push_mode(config, "main"), do: if(config[:push] == true, do: :main)
 
   defp push_mode(_config, _base), do: nil

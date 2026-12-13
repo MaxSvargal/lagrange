@@ -178,7 +178,7 @@ lagrange_verdicts_reader: /usr/local/bin/lagrange-verdicts
 lagrange_verdicts_stream: /var/lib/lagrange/verdicts/stream.jsonl
 lagrange_verdicts_units: /etc/systemd/system
 # When each account's lagrange-green-full.timer proves the newest tip of main with every tier, through the same
-# coalescing lagrange-green as each main move (`deployment/FR-9182`); empty installs no timer.
+# coalescing lagrange-green as each main move (`deployment/FR-9340`); empty installs no timer.
 lagrange_loop_green_full_schedule: "*-*-* 03:00:00"
 # When each account's lagrange-deps-drift.timer checks the dependency drift of main (`deployment/FR-431`).
 lagrange_loop_deps_drift_schedule: "*-*-* 02:00:00"

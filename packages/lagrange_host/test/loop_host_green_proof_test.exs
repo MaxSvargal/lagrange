@@ -1,5 +1,5 @@
 # protects: the one nightly lagrange-green-full service of an account proves the main of every repository marked prepush, each in its own clone with its own settings, and a red one does not stop the next
-# protects: the loop_host play installs lagrange-green, the lagrange-check path unit and service and the lagrange-green-full service for a repository marked prepush, its nightly timer on the default schedule, removes the mirror hook and the green path, service and retry timer units, and a push of main writes the check request and starts no proof (deployment/FR-258/S1, S5, deployment/FR-9182/S1, S3); lagrange-green proves the newest main tip once with `lagrange-prepush main SHA` (`mix check`, `mix prepush` without the alias) or with `--nightly` under --all-tiers, coalesces pushes during a proof, records the verdict in lagrange-check or lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-9182/S2 to S6); a red proof bisects its batch on the failing steps and tests and names the culprit (deployment/FR-9181/S1, S2)
+# protects: the loop_host play installs lagrange-green, the lagrange-check path unit and service and the lagrange-green-full service for a repository marked prepush, its nightly timer on the default schedule, removes the mirror hook and the green path, service and retry timer units, and a push of main writes the check request and starts no proof (deployment/FR-258/S1, S5, deployment/FR-9340/S1, S3); lagrange-green proves the newest main tip once with `lagrange-prepush main SHA` (`mix check`, `mix prepush` without the alias) or with `--nightly` under --all-tiers, coalesces pushes during a proof, records the verdict in lagrange-check or lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-9340/S2 to S6); a red proof bisects its batch on the failing steps and tests and names the culprit (deployment/FR-9181/S1, S2)
 # protects: deployment/FR-443 lagrange-green forwards a held main once green reaches it
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: true
@@ -427,8 +427,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S1" do
-    @describetag scenario: "deployment/FR-9182/S1"
+  describe "deployment/FR-9340/S1" do
+    @describetag scenario: "deployment/FR-9340/S1"
     setup :ready
 
     test "a main move writes the request, and the check service proves it with mix check and moves green",
@@ -462,8 +462,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S2" do
-    @describetag scenario: "deployment/FR-9182/S2"
+  describe "deployment/FR-9340/S2" do
+    @describetag scenario: "deployment/FR-9340/S2"
     setup :ready
 
     test "a tree without the check alias runs prepush, and with every tier the tiers after it",
@@ -488,8 +488,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S3" do
-    @describetag scenario: "deployment/FR-9182/S3"
+  describe "deployment/FR-9340/S3" do
+    @describetag scenario: "deployment/FR-9340/S3"
     setup :ready
 
     test "the default converge links the nightly timer, and its service proves the tip with every tier once",
@@ -524,8 +524,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S4" do
-    @describetag scenario: "deployment/FR-9182/S4"
+  describe "deployment/FR-9340/S4" do
+    @describetag scenario: "deployment/FR-9340/S4"
     setup :ready
 
     test "a red check marks main red and leaves green; the next move is proved and moves it",
@@ -551,8 +551,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S5" do
-    @describetag scenario: "deployment/FR-9182/S5"
+  describe "deployment/FR-9340/S5" do
+    @describetag scenario: "deployment/FR-9340/S5"
     setup :ready
 
     test "two pushes during a proof are proved once, at the newest tip",
@@ -590,8 +590,8 @@ exit 0
     end
   end
 
-  describe "deployment/FR-9182/S6" do
-    @describetag scenario: "deployment/FR-9182/S6"
+  describe "deployment/FR-9340/S6" do
+    @describetag scenario: "deployment/FR-9340/S6"
     setup :ready
 
     test "a green check of a tree that names deploy: asks for the deploy; a red one does not",

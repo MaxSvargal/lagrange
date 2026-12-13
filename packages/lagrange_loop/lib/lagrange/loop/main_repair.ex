@@ -1,10 +1,10 @@
 defmodule Lagrange.Loop.MainRepair do
   @moduledoc """
   The repair of a red main (`coding-loop/FR-2230`, `coding-loop/FR-2231`), addressed
-  to the culprit the check named (`coding-loop/FR-10017`).
+  to the culprit the check named (`coding-loop/FR-10023`).
   Each watch tick reads the proof markers of the checkout's mirror: the
   `lagrange-green-failed` marker (`deployment/FR-258`) and a `failed` row of
-  `lagrange-green-full` (`deployment/FR-9182`). A red sha keeps one
+  `lagrange-green-full` (`deployment/FR-9340`). A red sha keeps one
   `main_repair` item keyed `main-repair:SHA`, holding the failure log; an item
   of another sha is closed as superseded, and no marker closes every item.
 
@@ -100,7 +100,7 @@ defmodule Lagrange.Loop.MainRepair do
 
   @doc """
   The culprit `lagrange-green-culprit` in `mirror` names for the red `sha`
-  (`coding-loop/FR-10017`, `deployment/FR-9181`): `%{culprit: COMMIT,
+  (`coding-loop/FR-10023`, `deployment/FR-9181`): `%{culprit: COMMIT,
   culprit_changes: [CHANGE]}`, or an empty map for no file or another sha.
   """
   @spec culprit(Path.t() | nil, String.t()) :: map()
@@ -378,7 +378,7 @@ defmodule Lagrange.Loop.MainRepair do
     }
   end
 
-  # coding-loop/FR-10017: the culprit the check's bisect named, never reverted.
+  # coding-loop/FR-10023: the culprit the check's bisect named, never reverted.
   defp culprit_text(%{culprit: commit} = request) when is_binary(commit) do
     changes = request[:culprit_changes] || []
     of = if changes == [], do: "", else: " of `#{Enum.join(changes, "`, `")}`"

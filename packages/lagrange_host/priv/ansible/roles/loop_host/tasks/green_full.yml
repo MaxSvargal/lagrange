@@ -1,4 +1,4 @@
-# The account's check of every repository marked prepush (`deployment/FR-9182`): a path unit on each mirror's check
+# The account's check of every repository marked prepush (`deployment/FR-9340`): a path unit on each mirror's check
 # request starts the coalescing proof after each main move, and the nightly timer runs it with every tier.
 - name: The account's user unit directories
   ansible.builtin.file:

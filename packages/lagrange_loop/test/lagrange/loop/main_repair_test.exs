@@ -83,7 +83,7 @@ defmodule Lagrange.Loop.MainRepairTest do
     assert items(ctx) == []
   end
 
-  @tag scenario: "coding-loop/FR-10017/S1"
+  @tag scenario: "coding-loop/FR-10023/S1"
   test "the culprit the check named reaches the repair item and its change", ctx do
     culprit = Path.join(ctx.mirror, "lagrange-green-culprit")
     full!(ctx, "fee1234567890\tfailed /srv/full.log")

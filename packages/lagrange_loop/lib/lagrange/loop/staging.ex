@@ -3,7 +3,7 @@ defmodule Lagrange.Loop.Staging do
   The staging deploy (`coding-loop/FR-045`, `coding-loop/FR-046`). Each
   watch tick asks here; with `loop: [staging: [host:]]` set it takes the
   green pointer, `refs/remotes/origin/green`, which only the host's check
-  moves (`deployment/FR-9182`), and when it is stable runs `mix host.deploy
+  moves (`deployment/FR-9340`), and when it is stable runs `mix host.deploy
   --host HOST --json` as the runner in a clean scratch worktree at it, then
   each `smoke:` command, and on success moves `refs/deploy/staging` to it
   and tags it `staging-YYYY-MM-DD-N` with the release's digest, the
@@ -121,7 +121,7 @@ defmodule Lagrange.Loop.Staging do
 
   @doc """
   Stages the commit of a green `prepush` row of the verdict stream, the
-  check that moves green (`coding-loop/FR-361`, `deployment/FR-9182`), whether or not the row is watched: with
+  check that moves green (`coding-loop/FR-361`, `deployment/FR-9340`), whether or not the row is watched: with
   `staging: [deploy: ARGV]` set and no hold, it runs the deploy command once
   for that commit and appends a `serve` verdict row naming it. The commit
   must be on the base, no older than the staged one and not staged yet, so a

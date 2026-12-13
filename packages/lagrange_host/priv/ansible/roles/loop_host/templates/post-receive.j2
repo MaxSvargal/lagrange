@@ -7,7 +7,7 @@
 # logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
 # and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`),
-# and, for a row marked prepush, writes the sha a push moved main to as lagrange-check-request, which lagrange-check.path proves (`deployment/FR-9182`).
+# and, for a row marked prepush, writes the sha a push moved main to as lagrange-check-request, which lagrange-check.path proves (`deployment/FR-9340`).
 # A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`),
 # and sends none to a target that advertises no push options (`deployment/FR-2047`).
 # With a fleet, a row of a product the fleet places here carries the fleet's next holder as its forward and nothing else,

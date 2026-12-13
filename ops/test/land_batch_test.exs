@@ -206,7 +206,7 @@ defmodule Ops.LandBatchTest do
     assert tail =~ "prepush is red"
 
     assert File.read!(ctx.log) =~
-             "gatehouse.heavy enqueue -- mix prepush\ngatehouse.heavy wait run-7\n"
+             "gatehouse.heavy enqueue -- mix check\ngatehouse.heavy wait run-7\n"
 
     red = [enqueue: fn _, _, _ -> {:ok, "run-1"} end, wait: fn _, _, _ -> {:ok, 3, "red"} end]
     main = rev(ctx.origin, "main")

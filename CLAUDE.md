@@ -31,7 +31,7 @@ fits one line. Each long form, with its measurements, lives once in docs/agents/
 
 - An agent's, runner's or orchestrator's commit is the gate: the `pre-commit` hook runs `precommit` on the staged tree, refusing a red one. A lane commits once, at its end (`mix gatehouse.openspec.task_commit CHANGE --ticked`, Bash timeout 600000); iterate with `mix gatehouse.step NAME`, and run `mix precommit` only as an optional dry run. Fix what it reports. Steps the diff cannot affect skip; a step on unchanged inputs is `cached`. One run reports every failing step with its fix; `mix fix` applies the mechanical ones. Its steps are `Ops.Gates` in `ops/lib/gates.ex`, tabled by `mix gatehouse.brief --gates`.
 - `precommit` checks the packages; `mix openspec.check` checks the process (OpenSpec tree, ids, status, scenario links, doc references) and gatehouse's `pre-push` hook runs it on every push. Run it yourself before pushing a change to `openspec/`.
-- `mix check`, the full proof the check host runs after each move of `main` and nightly, never before a landing, runs `precommit`'s steps over the whole tree plus `openspec.check` and the packages' and `ops`' suites, side by side. A lane or an agent is refused with exit 77 (`gates/FR-1580`). Sobelow runs in both, over changed packages or all. CI runs `.gitlab-ci.yml`; a product extends `ci/gate.gitlab-ci.yml`.
+- The check host runs `mix check` after a `main` move: `precommit`'s steps on the whole tree, `openspec.check` and the packages' and `ops`' suites. A lane or agent gets exit 77 (`gates/FR-1580`). Sobelow runs in both, on changed packages or all. CI runs `.gitlab-ci.yml`; a product extends `ci/gate.gitlab-ci.yml`.
 
 ### Long forms, in `docs/agents/`
 

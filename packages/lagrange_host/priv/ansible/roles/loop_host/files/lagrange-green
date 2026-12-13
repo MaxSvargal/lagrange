@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9182, deployment/FR-359, deployment/FR-443,
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9340, deployment/FR-359, deployment/FR-443,
 # deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181).
 #
 # Prove the mirror's main and move green forward on a pass, one proof of the mirror at a time:
@@ -13,7 +13,7 @@
 # is not proved; with it, `lagrange-prepush REPO main SHA --nightly` (every tier) recorded in MIRROR/lagrange-green-full,
 # and only a tip lagrange-green-full names is skipped. Each record is SHA and `passed` or `failed LOG`.
 #
-# Coalescing (deployment/FR-9182): a lock per mirror holds one proof at a time; a start that finds a live holder exits
+# Coalescing (deployment/FR-9340): a lock per mirror holds one proof at a time; a start that finds a live holder exits
 # 0, since the holder proves the newest tip next. Each round removes the request and proves main's newest tip; the
 # rounds go on while main has moved to a tip not judged, so pushes during a proof cost one more proof, at the newest.
 # The exit is that of the last proof.

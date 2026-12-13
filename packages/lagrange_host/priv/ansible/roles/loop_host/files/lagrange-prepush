@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-9182, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
+# Managed by ops/ansible (role loop_host, deployment/FR-256, deployment/FR-259, deployment/FR-263, deployment/FR-294, deployment/FR-9340, deployment/FR-317, deployment/FR-318, deployment/FR-358, deployment/FR-359, deployment/FR-386, deployment/FR-408, deployment/FR-410, deployment/FR-416, deployment/FR-417, deployment/FR-423, deployment/FR-431, coding-loop/FR-389, testing/FR-1231, deployment/FR-395).
 #
 # Run the full proof for a branch in a free seat's prepush clone, detached: `mix check` where the clone's mix.exs defines
-# a `check:` alias, else `mix prepush` (deployment/FR-9182); below, `mix prepush` names that command:
+# a `check:` alias, else `mix prepush` (deployment/FR-9340); below, `mix prepush` names that command:
 #   lagrange-prepush [--keep-going] [REPO] BRANCH [SHA [SINCE|--nightly|--deps-drift]]  start; print the unit, log and exit file,
 #                                         return at once;
 #                                         REPO names a repository marked prepush (settings in
