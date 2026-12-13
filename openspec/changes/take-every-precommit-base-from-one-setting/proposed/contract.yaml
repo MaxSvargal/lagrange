@@ -1,0 +1,21 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1556/S1
+    test: test/gatehouse/base_origin_default_test.exs
+    app: gatehouse
+  - id: testing/FR-1556/S2
+    test: test/gatehouse/base_origin_default_test.exs
+    app: gatehouse
+  - id: testing/FR-1556/S3
+    test: test/gatehouse/base_origin_default_test.exs
+    app: gatehouse
+  - id: testing/FR-1556/S4
+    test: test/gatehouse/base_disagree_test.exs
+    app: gatehouse
+  - id: testing/FR-1556/S5
+    test: test/lagrange/migrations_check_test.exs
+    app: lagrange_kernel
