@@ -160,12 +160,10 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
-- name: The helper that refreshes the mirror's locks and lands them on green (deployment/FR-1498)
-  ansible.builtin.copy:
-    src: lagrange-deps-refresh
-    dest: "{{ lagrange_loop_deps_refresh }}"
-    owner: "{{ lagrange_loop_prepush_owner }}"
-    mode: "0755"
+- name: The retired lock refresh helper is gone
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_green | dirname }}/lagrange-deps-refresh"
+    state: absent
 
 - name: The helper that cuts the day's stable tag once green and the canary agree (deployment/FR-487)
   ansible.builtin.copy:

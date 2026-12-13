@@ -589,14 +589,13 @@
           [ "$pid" -gt 0 ] && kill "$pid"
       changed_when: true
 
-    # deployment/FR-1498 : the refresh helper is installed, and a host with no row marked prepush has no refresh timer
-    - name: The lock refresh helper and no refresh units without a prepush row
+    # the retired lock refresh: no helper and no refresh units
+    - name: No lock refresh helper and no refresh units
       ansible.builtin.shell:
         executable: /bin/bash
         cmd: |
           set -euo pipefail
-          test -x /usr/local/bin/lagrange-deps-refresh
-          grep -q 'deployment/FR-1498' /usr/local/bin/lagrange-deps-refresh
+          test ! -e /usr/local/bin/lagrange-deps-refresh
           for u in lagrange-deps-refresh.timer lagrange-deps-refresh.service timers.target.wants/lagrange-deps-refresh.timer; do
             test ! -e "/home/dev1/.config/systemd/user/$u"
           done

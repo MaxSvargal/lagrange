@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: gate_account_cpu_hours_per_night lower

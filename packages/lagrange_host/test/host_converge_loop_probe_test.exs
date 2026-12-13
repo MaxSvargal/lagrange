@@ -179,9 +179,9 @@ defmodule LagrangeHost.HostConvergeLoopProbeTest do
       assert proof(units(dir, nil, true)) =~ ~r/^fail dev1:proof:lagrange .*absent/m
     end
 
-    test "a timer not linked under timers.target.wants fails", %{tmp_dir: dir} do
+    test "a service with no timer linked is ok and says the schedule is empty", %{tmp_dir: dir} do
       assert proof(units(dir, @exec, false)) =~
-               ~r/^fail dev1:proof:lagrange .*timers.target.wants/m
+               ~r/^ok dev1:proof:lagrange .*lagrange_loop_green_full_schedule is empty/m
     end
   end
 end

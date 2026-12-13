@@ -1,5 +1,5 @@
 # protects: the one nightly lagrange-green-full service of an account proves the main of every repository marked prepush, each in its own clone with its own settings, and a red one does not stop the next
-# protects: the loop_host play installs lagrange-green and the nightly lagrange-green-full timer and service for a repository marked prepush, removes the mirror hook and the green path, service and retry timer units, and a push of main starts no proof (deployment/FR-258/S1, S5, deployment/FR-295/S3); lagrange-green proves the mirror's main tip once with `lagrange-prepush main SHA --nightly`, records the verdict in lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-295/S2 to S4)
+# protects: the loop_host play installs lagrange-green and the lagrange-green-full service for a repository marked prepush, its nightly timer only on a set schedule, removes the mirror hook and the green path, service and retry timer units, and a push of main starts no proof (deployment/FR-258/S1, S5, deployment/FR-295/S3); lagrange-green proves the mirror's main tip once with `lagrange-prepush main SHA --nightly`, records the verdict in lagrange-green-full, moves green only forward on a pass and writes lagrange-green-failed on a failure (deployment/FR-258/S2 to S4, deployment/FR-295/S2 to S4)
 # protects: deployment/FR-443 lagrange-green forwards a held main once green reaches it
 defmodule LagrangeHost.LoopHostGreenProofTest do
   use ExUnit.Case, async: true
@@ -101,7 +101,7 @@ exit 0
     ]
   end
 
-  defp converge(dir, repos) do
+  defp converge(dir, repos, vars \\ %{}) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
 
@@ -138,12 +138,12 @@ exit 0
             "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
             "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
             "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-            "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
             "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
             "lagrange_loop_prepush_owner" => user(),
             "lagrange_loop_repos" => repos,
             "lagrange_loop_owner" => @owner
-          },
+          }
+          |> Map.merge(vars),
           tasks: [
             include.("accounts_exist.yml"),
             include.("mirrors.yml"),
@@ -403,16 +403,12 @@ exit 0
     @describetag scenario: "deployment/FR-295/S3"
     setup :ready
 
-    test "the converge writes and enables the timer, and the service proves a tip once",
+    test "the converge writes the service without a timer, and the service proves a tip once",
          %{tmp_dir: dir, mirror: mirror, first: tip} do
-      timer = File.read!(Path.join(units(dir), "lagrange-green-full.timer"))
-      assert timer =~ "OnCalendar=*-*-* 03:00:00", timer
-      assert timer =~ "Persistent=true", timer
-
-      assert File.read_link!(
-               Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
-             ) ==
-               "../lagrange-green-full.timer"
+      timer = Path.join(units(dir), "lagrange-green-full.timer")
+      wants = Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
+      refute File.exists?(timer)
+      refute File.exists?(wants)
 
       [command] = exec_starts(dir, "lagrange-green-full.service")
       assert {_, 0} = System.cmd("sh", ["-c", command], stderr_to_stdout: true, env: env(dir))
@@ -423,6 +419,25 @@ exit 0
 
       {out, 0} = converge(dir, @marked)
       assert out =~ "changed=0", out
+    end
+
+    test "a set schedule writes and enables the timer, and an empty one removes it", %{tmp_dir: dir} do
+      timer = Path.join(units(dir), "lagrange-green-full.timer")
+      wants = Path.join(units(dir), "timers.target.wants/lagrange-green-full.timer")
+      nightly = %{"lagrange_loop_green_full_schedule" => "*-*-* 03:00:00"}
+
+      {out, 0} = converge(dir, @marked, nightly)
+      assert File.read!(timer) =~ "OnCalendar=*-*-* 03:00:00", out
+      assert File.read!(timer) =~ "Persistent=true", out
+      assert File.read_link!(wants) == "../lagrange-green-full.timer"
+
+      {out, 0} = converge(dir, @marked, nightly)
+      assert out =~ "changed=0", out
+
+      {out, 0} = converge(dir, @marked)
+      refute File.exists?(timer), out
+      refute File.exists?(wants), out
+      assert File.exists?(Path.join(units(dir), "lagrange-green-full.service")), out
     end
   end
 
