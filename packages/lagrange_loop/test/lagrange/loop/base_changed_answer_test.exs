@@ -144,6 +144,44 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     end
   end
 
+  describe "coding-loop/FR-10018" do
+    @gone ".claude/skills/lagrange-lane-protocol/SKILL.md"
+
+    defp parked_on_gone!(dir) do
+      note = %{
+        @contract_ask
+        | "blocked" => ~s(one finding failed three times: {"#{@gone}", "red"})
+      }
+
+      root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 Edit `lib/app.ex`"]), contract: @contract}})
+      steps = [%{write: %{"lib/app.ex" => "wip\n"}, note: note}, %{note: @contract_ask}]
+      {{:ok, :waiting, loop}, _script} = run_loop(root, ["c"], steps)
+      {root, loop, parked_run(loop)}
+    end
+
+    @tag scenario: "coding-loop/FR-10018/S1"
+    test "a base that removed a file the parked red names is answered and merged", %{dir: dir} do
+      {root, loop, run} = parked_on_gone!(dir)
+      git!(root, ["rm", "-q", @gone])
+      git!(root, ["commit", "-q", "-m", "remove the skill"])
+      removed = git!(root, ["rev-parse", "HEAD"])
+
+      assert [id] = BaseChanged.answer(root, "main")
+      assert id == run.id
+      assert ask_item(root, run).decision =~ "removed #{@gone}"
+      assert [%{data: %{"commit" => ^removed, "paths" => [@gone]}}] = events(loop, "base_changed")
+    end
+
+    @tag scenario: "coding-loop/FR-10018/S2"
+    test "a red on a file the base still holds answers nothing", %{dir: dir} do
+      {root, loop, _run} = parked_on_gone!(dir)
+      land!(root, "lib/other.ex", "defmodule Other do\nend\n")
+
+      assert BaseChanged.answer(root, "main") == []
+      assert events(loop, "base_changed") == []
+    end
+  end
+
   describe "coding-loop/FR-798" do
     @tag scenario: "coding-loop/FR-798/S1"
     test "an answer over an unchanged base says so", %{dir: dir} do

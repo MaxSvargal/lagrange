@@ -4478,6 +4478,16 @@ defmodule Lagrange.Loop.Runner do
       not moved? ->
         stall(st, run, task, "the turn moved no line" <> cited(check))
 
+      thrice && removed_on_base?(st, elem(elem(thrice, 0), 0)) ->
+        park(
+          st,
+          run,
+          task,
+          "one finding failed three times: #{inspect(elem(thrice, 0))}, on a file the base removed" <>
+            cited(check),
+          %{}
+        )
+
       thrice ->
         stall(
           st,
@@ -4505,6 +4515,20 @@ defmodule Lagrange.Loop.Runner do
         )
     end
   end
+
+  # coding-loop/FR-10018: a finding's file the worktree's fork point holds and its base no longer does: the base
+  # removed it, so the finding is the branch's age, not the turn's work.
+  defp removed_on_base?(%{worktree: wt, base: base}, file)
+       when is_binary(wt) and is_binary(base) and is_binary(file) do
+    with {:ok, fork} <- Git.run(wt, ["merge-base", "HEAD", base]),
+         {:ok, _} <- Git.run(wt, ["cat-file", "-e", String.trim(fork) <> ":" <> file]) do
+      match?({:error, _}, Git.run(wt, ["cat-file", "-e", base <> ":" <> file]))
+    else
+      _ -> false
+    end
+  end
+
+  defp removed_on_base?(_st, _file), do: false
 
   @follows 3
 

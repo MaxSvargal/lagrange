@@ -1,8 +1,9 @@
 ## 1. The run's cost (target: every finished lane-gate run on 178 has a runs.tsv row with a peak)
 
-- [ ] 1.1 Write `testing/FR-1586/S1` to `S3` first in `packages/lagrange_host/test/loop_host_lane_gate_cost_test.exs` with a fixture cgroup tree named by `LAGRANGE_LANE_GATE_CGROUP_ROOT` and a stub `systemd-run` and `systemctl`, in the way of `packages/lagrange_host/test/loop_host_lane_gate_test.exs`. S1 is red on the base, which writes no cost line. Then add the reads, the sampler and the row of design D1 to D3. Oracle: anon taken from the last sample instead of the highest gives 2048 MB in S1. {tokens: 40000}
-  Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- read `memory.peak` in `cleanup` after the unit ended; the collected unit gives `-` in S1.
-  Fault-injection plan: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- write the row only on exit 0; S2 has no row.
+- [x] 1.1 Write `testing/FR-1586/S1` to `S3` first in `packages/lagrange_host/test/loop_host_lane_gate_cost_test.exs` with a fixture cgroup tree named by `LAGRANGE_LANE_GATE_CGROUP_ROOT` and a stub `systemd-run` and `systemctl`, in the way of `packages/lagrange_host/test/loop_host_lane_gate_test.exs`. S1 is red on the base, which writes no cost line. Then add the reads, the sampler and the row of design D1 to D3. Oracle: anon taken from the last sample instead of the highest gives 2048 MB in S1. {tokens: 40000}
+  Verify: `bash -n` and `shellcheck -S warning` on the script. The `:local_play` tier is held back on 178, so on 2026-12-13 S1 to S3 ran against the script in a scratch world of the test's stubs: S1 wrote `0 4600 3994 912`, S2 exit 124 with `4400 3994 -`, S3 exit 1 with dashes.
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-lane-gate -- the sampler keeps the last sample instead of the highest; write the row only on exit 0.
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_cost_test.exs -- `testing/FR-1586/S1` (anon 2048 MB) and `testing/FR-1586/S3` (a red run has no row), both seen in the scratch world.
 
 ## 2. The status (target: heavy status names each holder's memory)
 

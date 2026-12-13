@@ -90,6 +90,7 @@ defmodule Gatehouse.Gates do
       cwd: File.cwd!(),
       heartbeat_ms: Gatehouse.Heartbeat.interval_ms(opts),
       heartbeat: Keyword.get(opts, :heartbeat, &IO.puts/1),
+      silent_ms: silent_ms(opts),
       out: stamped(),
       started: System.monotonic_time(:millisecond)
     }
@@ -222,8 +223,14 @@ defmodule Gatehouse.Gates do
             land(result, pending, Map.delete(running, ref), done, ctx)
         after
           ctx.heartbeat_ms ->
-            heartbeat(running, ctx)
-            schedule(pending, running, done, ctx)
+            case silent(running, ctx) do
+              nil ->
+                heartbeat(running, ctx)
+                schedule(pending, running, done, ctx)
+
+              {ref, result} ->
+                land(result, pending, Map.delete(running, ref), done, ctx)
+            end
         end
 
       pending == [] ->
@@ -276,6 +283,53 @@ defmodule Gatehouse.Gates do
       ctx.heartbeat.(Gatehouse.Heartbeat.line(ctx.gate, now - ctx.started, waiting))
       stamp(ctx.out)
     end
+  end
+
+  # The silence a running step may keep: `:silent_ms`, else GATEHOUSE_STEP_SILENT_S
+  # (900 s), nil for none.
+  defp silent_ms(opts) do
+    case Keyword.fetch(opts, :silent_ms) do
+      {:ok, ms} ->
+        ms
+
+      :error ->
+        case Integer.parse(Config.env("GATEHOUSE_STEP_SILENT_S") || "900") do
+          {s, ""} when s > 0 -> s * 1000
+          _ -> nil
+        end
+    end
+  end
+
+  # testing/FR-9173: the first running step that printed nothing for its silence, stopped and red with its name.
+  defp silent(_running, %{silent_ms: nil}), do: nil
+
+  defp silent(running, ctx) do
+    now = System.monotonic_time(:millisecond)
+
+    Enum.find_value(running, fn {ref, run} ->
+      quiet = if :atomics.get(run.last, 1) != 0, do: since(run.last, now), else: now - run.started
+
+      if quiet >= ctx.silent_ms do
+        stop(run, ctx)
+        Process.demonitor(ref, [:flush])
+        seconds = div(quiet, 1000)
+
+        message =
+          "#{run.step.name} printed nothing for #{seconds} s, past its silence of " <>
+            "#{div(ctx.silent_ms, 1000)} s (GATEHOUSE_STEP_SILENT_S); stopped"
+
+        Mix.shell().error(message)
+
+        {ref,
+         %Result{
+           step: run.step,
+           status: :failed,
+           seconds: (now - run.started) / 1000,
+           message: message,
+           owner: owner(run.step.fix)
+         }}
+      end
+    end)
   end
 
   defp ready_at(ctx, ready) do

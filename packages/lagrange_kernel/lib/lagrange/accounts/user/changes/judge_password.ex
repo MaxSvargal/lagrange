@@ -58,8 +58,8 @@ defmodule Lagrange.Accounts.User.Changes.JudgePassword do
     end
   end
 
-  defp organizations(%{data: %{id: user_id}}) when is_binary(user_id) do
-    case Lagrange.Accounts.memberships_for_user(user_id, authorize?: false) do
+  defp organizations(%{data: %{id: user_id} = person}) when is_binary(user_id) do
+    case Lagrange.Accounts.memberships_for_user(user_id, actor: person) do
       {:ok, memberships} -> Enum.map(memberships, & &1.tenant_id)
       {:error, _reason} -> []
     end

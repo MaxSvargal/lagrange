@@ -49,6 +49,50 @@ defmodule Lagrange.Loop.Limits do
       )
   end
 
+  @doc """
+  Why the host's memory holds every new turn back (`coding-loop/FR-10019`), or `nil`: MemAvailable
+  under `:floor_mb` (8192), or swap in use over `:swap_pct` (50) of SwapTotal
+  while MemAvailable is under twice the floor. `:meminfo` is the file read;
+  one that cannot be read holds nothing.
+  """
+  @spec memory_hold(keyword()) :: String.t() | nil
+  def memory_hold(opts \\ []) do
+    floor = Keyword.get(opts, :floor_mb, 8192)
+    bound = Keyword.get(opts, :swap_pct, 50)
+
+    with {:ok, text} <- File.read(opts[:meminfo] || "/proc/meminfo"),
+         %{"MemAvailable" => kb} = info <- meminfo(text) do
+      available = div(kb, 1024)
+      total = Map.get(info, "SwapTotal", 0)
+      used = total - Map.get(info, "SwapFree", total)
+
+      cond do
+        available < floor ->
+          "MemAvailable #{available} MB under the floor #{floor} MB"
+
+        total > 0 and used * 100 > bound * total and available < 2 * floor ->
+          "swap #{div(used * 100, total)}% in use, over the bound #{bound}%, " <>
+            "with MemAvailable #{available} MB under #{2 * floor} MB"
+
+        true ->
+          nil
+      end
+    else
+      _ -> nil
+    end
+  end
+
+  @doc "The limit `limit` while `memory_hold/1` holds: no slot beyond the `flight` already running."
+  @spec under_memory(non_neg_integer(), non_neg_integer(), keyword()) :: non_neg_integer()
+  def under_memory(limit, flight, opts \\ []),
+    do: if(memory_hold(opts), do: min(limit, flight), else: limit)
+
+  defp meminfo(text) do
+    for [_, key, kb] <- Regex.scan(~r/^(\w+):\s+(\d+) kB$/m, text),
+        into: %{},
+        do: {key, String.to_integer(kb)}
+  end
+
   @doc "The smaller of `:cores` and `:memory` over `:run_memory`, at least 1; `:cores` with no memory."
   @spec default(keyword()) :: pos_integer()
   def default(opts) do

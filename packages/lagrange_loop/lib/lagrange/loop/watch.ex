@@ -339,7 +339,11 @@ defmodule Lagrange.Loop.Watch do
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
-      limit: limit,
+      limit:
+        if(host,
+          do: Lagrange.Loop.Limits.under_memory(limit, flight + delivering),
+          else: limit
+        ),
       kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
       in_flight:
         flight + delivering +

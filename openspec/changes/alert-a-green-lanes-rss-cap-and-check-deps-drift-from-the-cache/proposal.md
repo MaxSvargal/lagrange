@@ -7,7 +7,9 @@ done: a prepush whose every test passed went red on the lane RSS cap of
 after their load waits, each a network call to Hex.
 
 `testing/FR-904` says a lane over the cap SHALL fail, so making the cap an
-alert is a spec change, not a code change. No requirement says where
+alert is a spec change, not a code change. The verdict is
+`packages/gatehouse/lib/gatehouse/tests/lanes.ex:1696`; design.md, `## Evidence`,
+cites the rest. No requirement says where
 `deps_drift` reads Hex from; `coding-loop/FR-448` covers only `mix
 deps.get` in a slot.
 

@@ -1,0 +1,56 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10017/S1
+    test: test/lagrange/loop/escalation_list_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10017/S2
+    test: test/lagrange/loop/escalation_list_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10017/S3
+    test: test/lagrange/loop/escalation_list_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10018/S1
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10018/S2
+    test: test/bring_a_slots_git_deps_to_its_lock_before_a_turn_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10018/S3
+    test: test/lagrange/loop/watch_orphan_resume_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10019/S1
+    test: test/lagrange/loop/steward_granted_acts_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10019/S2
+    test: test/lagrange/loop/steward_granted_acts_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10020/S1
+    test: test/lagrange/loop/questions_ahead_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10020/S2
+    test: test/lagrange/loop/questions_ahead_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10021/S1
+    test: test/lagrange/loop/hand_back_proposals_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-10022/S1
+    test: test/lagrange/loop/asks_per_50_closed_test.exs
+    app: lagrange_loop
