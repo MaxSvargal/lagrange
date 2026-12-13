@@ -42,11 +42,12 @@ defmodule Lagrange.Loop.BaseChanged do
   end
 
   defp answered(root, run, {base, commit}) do
-    with at when is_binary(at) and at != commit <- parked_at(run),
-         [_ | _] = paths <- changed(root, {at, commit}, run.change),
+    with at when is_binary(at) <- parked_at(run),
+         removed = removed(root, run, commit),
+         [_ | _] = paths <- changed(root, {at, commit}, run.change) ++ removed,
          false <- held?(root, commit, run.branch),
          false <- answered_at?(run, commit),
-         text = text(root, {at, commit}, {base, run.change}, paths),
+         text = text(root, {at, commit}, {base, run.change}, {paths, removed}),
          {:ok, :decided, _} <- decide(root, run, text) do
       record(root, run, %{"base" => base, "commit" => commit, "from" => at, "paths" => paths})
       [run.id]
@@ -92,13 +93,33 @@ defmodule Lagrange.Loop.BaseChanged do
     end
   end
 
+  # coding-loop/FR-10018: the files the run's ask names (`inspect` of a finding's `{file, message}`)
+  # that its branch's fork point holds and the base commit no longer does.
+  defp removed(root, run, commit) do
+    with ask when is_binary(ask) <- run.ask,
+         {:ok, fork} <- Git.run(root, ["merge-base", commit, run.branch]) do
+      for [_, file] <- Regex.scan(~r/\{"([^"]+)", /, ask),
+          match?({:ok, _}, Git.run(root, ["cat-file", "-e", fork <> ":" <> file])),
+          not match?({:ok, _}, Git.run(root, ["cat-file", "-e", commit <> ":" <> file])),
+          uniq: true,
+          do: file
+    else
+      _ -> []
+    end
+  end
+
   defp held?(root, commit, branch),
     do: match?({:ok, _}, Git.run(root, ["merge-base", "--is-ancestor", commit, branch]))
 
   defp answered_at?(run, commit),
     do: Enum.any?(events(run), &(&1.kind == "base_changed" and &1.data["commit"] == commit))
 
-  defp text(root, {at, commit}, {base, change}, paths) do
+  defp text(_root, {_at, commit}, {base, _change}, {_paths, [_ | _] = removed}),
+    do:
+      "The base #{base} removed #{Enum.join(removed, ", ")} at #{String.slice(commit, 0, 8)}, which " <>
+        "this run's red names. The base is merged into the branch before this turn; go on with the task."
+
+  defp text(root, {at, commit}, {base, change}, {paths, []}) do
     log =
       case Git.run(root, [
              "log",
