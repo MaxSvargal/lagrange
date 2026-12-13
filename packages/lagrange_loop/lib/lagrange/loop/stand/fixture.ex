@@ -9,13 +9,12 @@ defmodule Lagrange.Loop.Stand.Fixture do
 
   alias Lagrange.Loop.{Git, Worktree}
 
-  defp in_slot_gate(loop, true), do: loop
-
-  defp in_slot_gate(loop, _default) do
-    if loop =~ "task_gate:",
-      do: loop,
-      else: String.replace_prefix(String.trim(loop), "[", "[task_gate: :sync, ")
+  defp in_slot_gate(loop, default) do
+    loop = if loop =~ "finish_gate:", do: loop, else: prefixed(loop, ~s(finish_gate: "prepush"))
+    if default == true or loop =~ "task_gate:", do: loop, else: prefixed(loop, "task_gate: :sync")
   end
+
+  defp prefixed(loop, entry), do: String.replace_prefix(String.trim(loop), "[", "[#{entry}, ")
 
   @doc """
   A git repository under `dir` on `main` with `changes`: `%{name =>
@@ -24,8 +23,10 @@ defmodule Lagrange.Loop.Stand.Fixture do
   section's source) and `files:`. A change may also carry `meta:` (more
   metadata lines), `design:`, and `tasks: nil` for no `tasks.md`. The
   checkout holds a `lagrange-lane-protocol` skill unless `protocol: false`.
-  A `config:` that names no `task_gate:` gets `task_gate: :sync` unless
-  `gate_default: true` keeps the loop's default (`coding-loop/FR-2069`).
+  A `config:` that names no `finish_gate:` gets `finish_gate: "prepush"`, a
+  finish gate apart from the task gate, and one that names no `task_gate:`
+  gets `task_gate: :sync` unless `gate_default: true` keeps the loop's
+  default (`coding-loop/FR-2069`).
   """
   def repo!(dir, changes, opts \\ []) do
     root = Path.join(dir, "product")

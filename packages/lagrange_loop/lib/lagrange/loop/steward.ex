@@ -622,8 +622,9 @@ defmodule Lagrange.Loop.Steward do
   # action's context when they hold.
   defp check(%{action: :land}, trigger, ctx) do
     cond do
-      not green_prepush?(trigger) ->
-        {:escalate, "precondition", "land needs a green prepush row; #{trigger["id"]} is not one"}
+      not green?(trigger, ["precommit", "prepush"]) ->
+        {:escalate, "precondition",
+         "land needs a green precommit or prepush row; #{trigger["id"]} is not one"}
 
       Authorship.branches(trigger) == [] ->
         {:escalate, "precondition", "the green row #{trigger["id"]} names no branches to land"}
@@ -655,7 +656,7 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp check(%{action: :deploy}, trigger, ctx) do
-    if green_prepush?(trigger) and is_binary(trigger["commit"]),
+    if green?(trigger, ["prepush"]) and is_binary(trigger["commit"]),
       do: {:ok, &ctx.actions.deploy(trigger, &1)},
       else:
         {:escalate, "precondition",
@@ -1150,8 +1151,8 @@ defmodule Lagrange.Loop.Steward do
 
   defp action_ctx(ctx, entry), do: %{root: ctx.root, repo: ctx.repo, entry: entry, opts: ctx.opts}
 
-  defp green_prepush?(row),
-    do: row["row"] == "verdict" and row["gate"] == "prepush" and Verdicts.passed?(row)
+  defp green?(row, gates),
+    do: row["row"] == "verdict" and row["gate"] in gates and Verdicts.passed?(row)
 
   defp add_usage(a, b),
     do: %{

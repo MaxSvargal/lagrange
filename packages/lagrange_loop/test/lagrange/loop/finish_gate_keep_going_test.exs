@@ -1,6 +1,6 @@
 defmodule Lagrange.Loop.FinishGateKeepGoingTest do
-  # protects: coding-loop/FR-1980 a loop prepush runs with GATEHOUSE_KEEP_GOING=1;
-  # coding-loop/FR-1981 its repair names every red lane.
+  # protects: coding-loop/FR-1981 the repair of a product's full-proof finish gate names every red lane;
+  # a loop that names none finishes on precommit.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Stand.ScriptedAgent
@@ -31,7 +31,7 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
     ticked = String.replace(tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}"]), "- [ ]", "- [x]")
 
     repo!(dir, %{"c" => planned("status: approved\n", %{tasks: ticked, spec: @spec_text})},
-      config: "[models: [coder: \"opus\", fallback: \"sonnet\"]]",
+      config: "[finish_gate: \"prepush\", models: [coder: \"opus\", fallback: \"sonnet\"]]",
       files: %{"lib/c1.ex" => "ok\n", "test/c_test.exs" => @keyed}
     )
   end
@@ -40,14 +40,6 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
     %{step: "test", file: "test/a_test.exs", line: 3, message: "lane a: ** (RuntimeError) a"},
     %{step: "test", file: "test/b_test.exs", line: 7, message: "lane b: ** (RuntimeError) b"}
   ]
-
-  @tag scenario: "coding-loop/FR-1980/S1"
-  test "a loop prepush runs with every suite lane kept going", %{dir: dir} do
-    {envs, _loop, _script} = run(dir)
-
-    assert envs != []
-    assert Enum.all?(envs, &({"GATEHOUSE_KEEP_GOING", "1"} in &1))
-  end
 
   @tag scenario: "coding-loop/FR-1981/S1"
   test "the repair of a two-lane red names both lanes", %{dir: dir} do
@@ -58,6 +50,10 @@ defmodule Lagrange.Loop.FinishGateKeepGoingTest do
     assert repair.prompt =~ "test/b_test.exs:7 lane b: ** (RuntimeError) b"
     assert [%{data: %{"text" => text}}] = events(loop, "finish_repair")
     assert text =~ "lane a" and text =~ "lane b"
+  end
+
+  test "a loop that names no finish gate finishes on precommit", %{dir: dir} do
+    assert Lagrange.Loop.Config.load(dir)[:finish_gate] == "precommit"
   end
 
   defp run(dir) do

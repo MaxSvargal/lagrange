@@ -11,16 +11,16 @@
 [
   caps: [turns_per_day: 40, tokens_per_day: 4_000_000, action_timeout_seconds: 1800],
   allow: [
-    # Land a batch the host proved green.
+    # Land a batch whose precommit is green; the host's check proves main after it.
     [
       id: "land-lagrange",
       action: :land,
       repo: "lagrange",
-      trigger: [row: "verdict", gate: "prepush", status: "green"]
+      trigger: [row: "verdict", gate: "precommit", status: "green"]
     ],
     # Rerun a step the reactor classified as flaky or lost.
     [id: "rerun-lagrange", action: :rerun, repo: "lagrange", trigger: [row: "classified"]],
-    # Deploy a green main to staging; production is never a steward target.
+    # Deploy the main the host's check proved green to staging; production is never a steward target.
     [
       id: "stage-lagrange",
       action: :deploy,

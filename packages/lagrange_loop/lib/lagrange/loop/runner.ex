@@ -1478,14 +1478,8 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # `coding-loop/FR-600`: `green` moves with `main` only after a prepush.
-  defp push_mode(config, "main") do
-    cond do
-      config[:push] != true -> nil
-      config[:finish_gate] == "prepush" -> :main_and_green
-      true -> :main
-    end
-  end
+  # `deployment/FR-9182`: only the host's check moves `green`.
+  defp push_mode(config, "main"), do: if(config[:push] == true, do: :main)
 
   defp push_mode(_config, _base), do: nil
 
@@ -1534,7 +1528,7 @@ defmodule Lagrange.Loop.Runner do
 
   defp graded(st, wt, change) do
     gate = st.config[:finish_gate]
-    # coding-loop/FR-729: the finish and landing prepush is routed.
+    # coding-loop/FR-729: a finish gate a product sets to the full proof is routed.
     pin_forward(st, wt, change)
 
     check =
@@ -3181,8 +3175,6 @@ defmodule Lagrange.Loop.Runner do
   # `testing/FR-1479`: a gate that ended `load-red` runs once more after the
   # host's load is under its budget; a second one is the task's park.
   defp gated(st, dir, gate, opts) do
-    opts = keep_going(gate, opts)
-
     case st.check.(dir, gate, st.base, opts) do
       %{environment: :load_red} = first ->
         case under_budget(Map.get(st, :waits, [])) do
@@ -3194,18 +3186,6 @@ defmodule Lagrange.Loop.Runner do
         check
     end
   end
-
-  # `coding-loop/FR-1980`: a loop prepush runs every suite lane past a red one.
-  defp keep_going("prepush", opts),
-    do:
-      Keyword.update(
-        opts,
-        :env,
-        [{"GATEHOUSE_KEEP_GOING", "1"}],
-        &[{"GATEHOUSE_KEEP_GOING", "1"} | &1]
-      )
-
-  defp keep_going(_gate, opts), do: opts
 
   @load_poll 5_000
 
