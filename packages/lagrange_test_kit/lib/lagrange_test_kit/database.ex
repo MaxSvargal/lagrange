@@ -9,7 +9,11 @@ defmodule LagrangeTestKit.Database do
   `template_name/1` over the files that define it, is built once under an
   advisory lock; each run clones it with `STRATEGY FILE_COPY` and drops the
   clone at the end. Every run first drops the databases of runs whose OS
-  process is gone and templates unused for three days.
+  process is gone, whose run lock is free and to which no backend is
+  connected, and templates unused for three days. The run lock, `hashtext` of
+  `lagrange_test_<pid>_<suffix>`, is held on the run's server connection from
+  before its `CREATE DATABASE` to its end: a pid from another account or PID
+  namespace reads as gone while its run lives.
   `LAGRANGE_TEST_FRESH_SERVER=1` gives a run a server of its own, at a sixth
   of the Docker VM up to 1.5 GB of tmpfs and 128 MB of shared memory, where
   the shared one takes half up to 8 GB and 256 MB (`testing/FR-906`). A run
@@ -598,8 +602,10 @@ defmodule LagrangeTestKit.Database do
   defp clone(server, template, build, name, roles) do
     suffix = if name in [nil, ""], do: "", else: "_" <> name
 
-    full = @run_prefix <> "#{System.pid()}_#{random_suffix()}" <> suffix
+    run = @run_prefix <> "#{System.pid()}_#{random_suffix()}"
+    full = run <> suffix
     database = binary_part(full, 0, min(63, byte_size(full)))
+    query!(server, "SELECT pg_advisory_lock(hashtext($1))", [run])
 
     if template do
       ensure_template(server, template, build)
@@ -1080,9 +1086,7 @@ defmodule LagrangeTestKit.Database do
 
     names = for [name, _, _] <- rows, do: name
 
-    for name <- dead_run_databases(names, &os_pid_alive?/1) do
-      query!(server, ~s(DROP DATABASE IF EXISTS "#{name}" WITH \(FORCE\)))
-    end
+    drop_dead_runs(names, &os_pid_alive?/1, &query!(server, &1, &2).rows)
 
     case stale_templates(templates(rows), live, System.os_time(:second)) do
       [] -> :ok
@@ -1109,6 +1113,26 @@ defmodule LagrangeTestKit.Database do
         ],
         not alive?.(String.to_integer(pid)),
         do: name
+  end
+
+  @doc false
+  def drop_dead_runs(names, alive?, sql) do
+    for name <- dead_run_databases(names, alive?), drop_unheld(sql, name), do: name
+  end
+
+  defp drop_unheld(sql, name) do
+    [key] = Regex.run(~r/\A(?:#{@run_prefix}|#{@old_run_prefix})\d+_[0-9a-f]+/, name)
+
+    if sql.("SELECT pg_try_advisory_lock(hashtext($1))", [key]) == [[true]] do
+      try do
+        if sql.("SELECT 1 FROM pg_stat_activity WHERE datname = $1", [name]) == [] do
+          sql.(~s(DROP DATABASE IF EXISTS "#{name}" WITH \(FORCE\)), [])
+          true
+        end
+      after
+        sql.("SELECT pg_advisory_unlock(hashtext($1))", [key])
+      end
+    end
   end
 
   @doc """

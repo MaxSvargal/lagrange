@@ -28,6 +28,9 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     case "$*" in
       *ok_test.exs) sleep 1 ;;
       *boom_test.exs*) echo "** (CompileError) test/boom_test.exs:1: boom"; exit 1 ;;
+      *dropped_test.exs*) echo "FATAL 3D000 (invalid_catalog_name) database \"lagrange_test_1_ab_x\" does not exist"; exit 0 ;;
+      *none_test.exs*) printf "\nFinished in 0.0 seconds\n0 tests, 0 failures\n"; exit 0 ;;
+      *excluded_test.exs*) printf "\nFinished in 0.0 seconds\n2 tests, 0 failures, 2 excluded\n"; exit 0 ;;
       *fail_test.exs*)
         printf '..\n\n  1) test it fails (Demo.FailTest)\n     test/fail_test.exs:5\n'
         printf '     Assertion with == failed\n\n     code: assert 1 == 2\n\n'
@@ -66,7 +69,8 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
 
     work = Path.join(dir, "work")
 
-    files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs)
+    files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs
+                   test/dropped_test.exs test/none_test.exs test/excluded_test.exs)
 
     for file <- files do
       File.mkdir_p!(Path.dirname(Path.join(work, file)))
@@ -158,6 +162,22 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     {green, 0} = gate(dir, "files:packages/a/test/ok_test.exs")
     refute green =~ "warning: a compile warning", green
     assert green =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, green
+  end
+
+  @tag scenario: ["deployment/FR-9182/S1", "deployment/FR-9182/S2"]
+  test "a run with no summary or no test run fails though mix exits 0", %{tmp_dir: dir} do
+    {out, 1} = gate(dir, "files:test/dropped_test.exs")
+    assert out =~ "does not exist\nfiles: . printed no test summary\n", out
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 1} = gate(dir, "files:test/none_test.exs")
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 1} = gate(dir, "files:test/excluded_test.exs:9")
+    assert out =~ ~r/\nfiles: 2 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 0} = gate(dir, "files:packages/a/test/ok_test.exs,test/excluded_test.exs")
+    assert out =~ ~r/\nfiles: 5 tests, 0 failures in 2 directories, exit 0\n/, out
   end
 
   @tag scenario: ["deployment/FR-1623/S3", "testing/FR-1593/S2"]
