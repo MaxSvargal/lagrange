@@ -1,6 +1,7 @@
 defmodule Lagrange.Loop.Blocked do
   @moduledoc """
   The closing note's `blocked` field: read as a kind (`coding-loop/FR-778`),
+  admitted only for the waits and the escalation list (`coding-loop/FR-10017`),
   routed to a hold or an ask (`coding-loop/FR-779`), checked before the route
   (`coding-loop/FR-780`), an ask for a contract approval refused on a
   change with no contract (`coding-loop/FR-808`), a `missing_machine` note
@@ -15,14 +16,24 @@ defmodule Lagrange.Loop.Blocked do
   alias Lagrange.Loop.{Git, Inbox, Tasks}
   alias Lagrange.Loop.Store.Event
 
-  @kinds ~w(waits_on_task waits_on_change needs_person missing_machine)
-  @gate_words ["gatehouse.heavy", "queued behind", "heavy_run", "waiting for a seat"]
+  @waits ~w(waits_on_task waits_on_change)
+  @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
+  @gate_words [
+    "gatehouse.heavy",
+    "queued behind",
+    "heavy_run",
+    "waiting for a seat",
+    "no gate seat",
+    "seat is busy",
+    "seats are busy"
+  ]
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
   @change_id ~r/(?<![\w\/.-])[a-z0-9]+(?:-[a-z0-9]+)+(?![\w\/-])/
 
   @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
+  @decide "decide with the best practice and record it: KIND is not on the escalation list (#{Enum.join(@escalations, ", ")}); take the choice the specs, the design or best practice give, write it with its source in the closing note, finish the task and end the turn; the runner gates the tree"
   @no_contract "this change has no contract and no resources; there is nothing to approve"
   @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: live check HOST}` and end the turn"
   @network ~r/curl: \((?:5|6|7|28|35|52|56|60)\)|could not resolve host|name or service not known|temporary failure in name resolution|nxdomain|connection (?:refused|reset|timed out)|operation timed out|network is unreachable|no route to host|ssl_connect|ssl_error|tls handshake|handshake failure|econnrefused|econnreset|etimedout/i
@@ -38,9 +49,9 @@ defmodule Lagrange.Loop.Blocked do
           text: String.t() | nil
         }
 
-  @doc "The four kinds a coder names."
+  @doc "The kinds a coder may name: the two waits and the escalation list."
   @spec kinds() :: [String.t()]
-  def kinds, do: @kinds
+  def kinds, do: @waits ++ @escalations
 
   @doc """
   The note's `blocked` as `%{kind, on, evidence, text}`, or nil when it sets
@@ -56,7 +67,7 @@ defmodule Lagrange.Loop.Blocked do
   end
 
   def read(%{"blocked" => %{} = b}) do
-    kind = if b["kind"] in @kinds, do: b["kind"], else: "unclassified"
+    kind = if is_binary(b["kind"]) and b["kind"] != "", do: b["kind"], else: "unclassified"
 
     read = %{
       kind: kind,
@@ -120,33 +131,44 @@ defmodule Lagrange.Loop.Blocked do
       "blocked: task #{task}: #{b.kind}: #{b.text || b.on || "no text"} (evidence: #{b.evidence || "none"})"
 
   @doc """
-  The check of `coding-loop/FR-780` on a note's `blocked`, first match wins:
-  `{:resume, line}` sends the session back with `line`, `{:ask, line}` parks
-  it with an ask quoting `line`, `:gate` judges the turn as finished,
-  `:route` routes the note. `wt` is the run's worktree on
-  its branch, `change` its change.
+  The check of `coding-loop/FR-780` and `coding-loop/FR-10017` on a note's
+  `blocked`, first match wins: `:gate` judges the turn as finished,
+  `{:decide, line}` refuses a kind off the escalation list and sends the
+  session back with `line`, `{:resume, line}` sends it back with `line`,
+  `{:ask, line}` parks it with an ask quoting `line`, `:route` routes the
+  note. `wt` is the run's worktree on its branch, `change` its change.
   """
   @spec check(t() | nil, Path.t(), String.t()) ::
-          {:resume, String.t()} | {:ask, String.t()} | :gate | :route
+          {:resume, String.t()} | {:decide, String.t()} | {:ask, String.t()} | :gate | :route
   def check(nil, _wt, _change), do: :route
-  def check(%{kind: "unclassified"}, _wt, _change), do: :route
-  def check(%{evidence: nil}, _wt, _change), do: {:resume, @no_evidence}
 
   def check(b, wt, change) do
     cond do
-      Enum.any?(@gate_words, &String.contains?(b.evidence, &1)) ->
+      is_binary(b.evidence) and Enum.any?(@gate_words, &String.contains?(b.evidence, &1)) ->
         :gate
 
-      b.kind == "needs_person" and declared_edit?(b.evidence, wt, change) ->
-        {:resume, @declared}
-
-      host = b.kind == "missing_machine" && public_source(b) ->
+      host = b.kind == "missing_machine" && is_binary(b.evidence) && public_source(b) ->
         {:resume, String.replace(@live_source, "HOST", host)}
+
+      b.kind == "missing_machine" ->
+        :gate
+
+      not admitted?(b.kind) ->
+        if is_binary(b.evidence) and declared_edit?(b.evidence, wt, change),
+          do: {:decide, @declared},
+          else: {:decide, String.replace(@decide, "KIND", "`#{b.kind}`")}
+
+      is_nil(b.evidence) ->
+        {:resume, @no_evidence}
 
       true ->
         here(b, wt, change)
     end
   end
+
+  @doc "Whether a coder may name `kind`: a wait or an escalation (`coding-loop/FR-10017`)."
+  @spec admitted?(String.t()) :: boolean()
+  def admitted?(kind), do: kind in @waits or kind in @escalations
 
   @doc """
   The reason a note's `blocked` that asks to approve, reapprove or amend a

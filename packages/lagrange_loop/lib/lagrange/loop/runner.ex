@@ -4353,6 +4353,8 @@ defmodule Lagrange.Loop.Runner do
   defp judge(st, run, task, a, turn, figures, check, before) do
     note = valid_note(turn.note)
     rule = Blocked.check(Blocked.read(note), st.worktree, task.change)
+    # `coding-loop/FR-10017`: a kind refused once is gated the second time, never asked.
+    rule = if refused_again?(rule, a), do: :gate, else: rule
     note = if rule == :gate, do: Map.delete(note, "blocked"), else: note
     soft = round(st.config[:session_tokens] * st.config[:soft_share])
     overflow = overflow(turn, figures, note, soft)
@@ -4406,6 +4408,9 @@ defmodule Lagrange.Loop.Runner do
 
       refused = Blocked.contract_ask(Blocked.read(note), st.worktree, task.change) ->
         ask_refused(st, run, task, a, note, refused)
+
+      match?({:decide, _}, rule) ->
+        decide_resume(st, run, task, a, note, elem(rule, 1))
 
       match?({:resume, _}, rule) ->
         blocked_resume(st, run, task, a, note, elem(rule, 1))
@@ -5755,6 +5760,24 @@ defmodule Lagrange.Loop.Runner do
       a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
       attempt(st, run, task, Map.put(a, :ask_refused, true))
     end
+  end
+
+  defp refused_again?({:decide, _}, a), do: a[:decided] == true or a[:ask_refused] == true
+  defp refused_again?(_rule, _a), do: false
+
+  # `coding-loop/FR-10017`: a kind off the escalation list goes back to its session
+  # with the line to decide by best practice; `refused_again?/2` gates the next one.
+  defp decide_resume(st, run, task, a, note, line) do
+    record(st, run, task.change, "block_refused", %{
+      "task" => task.id,
+      "blocked_kind" => Blocked.read(note).kind,
+      "rule" => line
+    })
+
+    fields = Prompt.fields(st.worktree, task, st.config, st.session.model, st.session.peak)
+    prompt = Turn.Blocked.prompt(task, %{fields: fields, rule: line})
+    a = %{a | prompt: prompt, resume: st.session.id, kind: Turn.Blocked}
+    attempt(st, run, task, Map.put(a, :decided, true))
   end
 
   # `coding-loop/FR-780`: a blocked note that is not one goes back to its session

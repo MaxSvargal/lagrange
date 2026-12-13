@@ -16,32 +16,25 @@ defmodule Lagrange.Loop.BlockedKindTest do
     do: "## 1. Work\n\n- [x] 1.1 First\n" <> Enum.map_join(lines, "", &"- [ ] #{&1}\n")
 
   @tag scenario: "coding-loop/FR-778/S1"
-  test "the schema's blocked is an object of four kinds with kind and evidence required" do
+  test "the schema's blocked is an object of the waits and escalations with kind and evidence required" do
     blocked = Prompt.note_schema()["properties"]["blocked"]
 
     assert blocked["type"] == "object"
 
     assert blocked["properties"]["kind"]["enum"] ==
-             ["waits_on_task", "waits_on_change", "needs_person", "missing_machine"]
+             ~w(waits_on_task waits_on_change data_loss money security tenant_isolation irreversible spec_contradiction product_question)
 
     assert blocked["required"] == ["kind", "evidence"]
     assert Blocked.kinds() == blocked["properties"]["kind"]["enum"]
   end
 
   @tag scenario: "coding-loop/FR-778/S2"
-  test "a string blocked from an older session parks as today, kind unclassified", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-
-    {{:ok, :waiting, loop}, _} =
-      run_loop(root, ["c"], [
-        %{note: Map.put(note("waits for change x to land"), "partial", true)}
-      ])
-
-    [run] = runs(loop)
-    assert run.ask == "blocked: task 1.1: waits for change x to land"
-
-    assert [%{data: %{"blocked_kind" => "unclassified"}}] =
-             Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
+  test "a string blocked from an older session reads as kind unclassified, which is refused",
+       %{dir: dir} do
+    b = Blocked.read(note("waits for change x to land"))
+    assert b.kind == "unclassified"
+    assert Blocked.ask("1.1", b) == "blocked: task 1.1: waits for change x to land"
+    assert {:decide, _} = Blocked.check(b, dir, "c")
   end
 
   @tag scenario: "coding-loop/FR-779/S1"
@@ -201,11 +194,11 @@ defmodule Lagrange.Loop.BlockedKindTest do
   end
 
   @tag scenario: "coding-loop/FR-779/S3"
-  test "a person item parks with its kind and evidence", %{dir: dir} do
+  test "an escalation parks with its kind and evidence", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: after_one(["2.1 Second"])}})
 
     person = %{
-      "kind" => "needs_person",
+      "kind" => "security",
       "text" => "sign in to the provider console",
       "evidence" => "provider login: 401"
     }
@@ -215,9 +208,9 @@ defmodule Lagrange.Loop.BlockedKindTest do
     [run] = runs(loop)
 
     assert run.ask ==
-             "blocked: task 2.1: needs_person: sign in to the provider console (evidence: provider login: 401)"
+             "blocked: task 2.1: security: sign in to the provider console (evidence: provider login: 401)"
 
-    assert [%{data: %{"blocked_kind" => "needs_person"}}] =
+    assert [%{data: %{"blocked_kind" => "security"}}] =
              Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
   end
 
@@ -226,14 +219,14 @@ defmodule Lagrange.Loop.BlockedKindTest do
     b =
       Blocked.read(
         note(%{
-          "kind" => "needs_person",
+          "kind" => "security",
           "text" => "waits on task 1.1",
           "evidence" => "login: 401"
         })
       )
 
     assert Blocked.hold(b) == nil
-    assert Blocked.ask("2.1", b) =~ "needs_person: waits on task 1.1"
+    assert Blocked.ask("2.1", b) =~ "security: waits on task 1.1"
   end
 
   @tag scenario: "coding-loop/FR-779/S4"
