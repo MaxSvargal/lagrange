@@ -17,3 +17,10 @@ and the watch, which reads main where the dependency is met
   change its `depends_on` names (by id, or by number as the id starting
   with it): when one differs between `origin/green` and the base, archived
   or ticked on the base since green, the loop starts from the base.
+
+## Impact
+
+- `packages/lagrange_loop/lib/lagrange/loop/git.ex`: `start_point/3` compares the dependencies' change directories.
+- Tests: `packages/lagrange_loop/test/lagrange/loop/green_start_test.exs`, `packages/lagrange_loop/test/lagrange/loop/green_start_dependency_test.exs` (new).
+
+The app touched is `lagrange_loop`.
