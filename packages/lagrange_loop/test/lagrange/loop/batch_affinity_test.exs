@@ -1,8 +1,8 @@
 defmodule Lagrange.Loop.BatchAffinityTest do
-  # protects: under batch_rule :affinity a task joins the open batch when it
-  # overlaps it or when its best Jaccard index over apps and directory
-  # prefixes reaches batch_affinity; :overlap keeps the old join test;
-  # config load refuses a rule or threshold it does not know.
+  # protects: every write set joins the open batch while the budget admits
+  # it; under batch_rule :affinity the overlapping task, then the highest
+  # Jaccard index over apps and directory prefixes, runs next; :overlap keeps
+  # tasks.md order; config load refuses a rule or threshold it does not know.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Batch
@@ -30,18 +30,27 @@ defmodule Lagrange.Loop.BatchAffinityTest do
     assert events(loop, "rotated") == []
   end
 
-  @tag scenario: "coding-loop/FR-347/S2"
-  test "the old rule refuses the same pair", %{dir: dir} do
-    {{:ok, :converged, loop}, script} = two(dir, @batch, @plan, "[batch_rule: :overlap]")
+  defp order(paths, rule) do
+    tasks =
+      for {path, i} <- Enum.with_index(paths, 1),
+          do: %{id: "1.#{i}", change: "c", text: "Edit", paths: [path], apps: []}
 
-    [one, two] = sessions(script)
-    refute one == two
-    [rotated] = events(loop, "rotated")
-    assert rotated.data["reason"] =~ "write set does not overlap"
+    tasks
+    |> Batch.plan(model_of: fn _ -> "opus" end, rule: rule, budget: 220_000)
+    |> Enum.map(fn s -> Enum.map(s.tasks, & &1.id) end)
+  end
+
+  @tag scenario: "coding-loop/FR-347/S2"
+  test "the old rule keeps the same pair in tasks.md order in one session" do
+    batch = Batch.new(%{id: "1.1", paths: [@batch], apps: []}, "o", :l)
+    assert {false, _} = Batch.rank(batch, %{paths: [@plan], apps: []})
+    assert Batch.refusal(batch, %{paths: [@plan], apps: []}, "o", :l, nil) == nil
+    assert order([@batch, @run, @plan], :overlap) == [["1.1", "1.2"], ["1.3"]]
+    assert order([@batch, @plan], :overlap) == [["1.1", "1.2"]]
   end
 
   @tag scenario: "coding-loop/FR-347/S3"
-  test "a shared app above the threshold joins, below it rotates", %{dir: dir} do
+  test "a shared app orders the nearer task first whatever the threshold" do
     # 1.1: app, lib, lib/lagrange, lib/lagrange/loop; 1.2: app, lib, lib/mix,
     # lib/mix/tasks; 2 shared keys of 6.
     a = Batch.keys(%{paths: [@batch], apps: []})
@@ -49,19 +58,13 @@ defmodule Lagrange.Loop.BatchAffinityTest do
     assert MapSet.size(MapSet.intersection(a, b)) == 2
     assert MapSet.size(MapSet.union(a, b)) == 6
 
-    {{:ok, :converged, _}, script} =
-      two(Path.join(dir, "low"), @batch, @task, "[batch_rule: :affinity, batch_affinity: 0.2]")
+    assert Batch.rank(Batch.new(%{id: "1.1", paths: [@batch], apps: []}, "o", :l), %{
+             paths: [@task],
+             apps: []
+           }) ==
+             {false, 2 / 6}
 
-    assert [_] = Enum.uniq(sessions(script))
-
-    {{:ok, :converged, loop}, script} =
-      two(Path.join(dir, "high"), @batch, @task, "[batch_rule: :affinity, batch_affinity: 0.5]")
-
-    [one, two] = sessions(script)
-    refute one == two
-    [rotated] = events(loop, "rotated")
-    assert rotated.data["reason"] =~ "affinity 0.33"
-    assert rotated.data["reason"] =~ "batch_affinity 0.5"
+    assert order([@batch, @run, @task], :affinity) == [["1.1", "1.3"], ["1.2"]]
   end
 
   # The rotation the loop store shows most (MEASURED 2026-11-13, 38 of 41
@@ -82,17 +85,18 @@ defmodule Lagrange.Loop.BatchAffinityTest do
   end
 
   @tag scenario: "coding-loop/FR-347/S4"
-  test "no shared app or directory starts a new session", %{dir: dir} do
-    {{:ok, :converged, loop}, script} = two(dir, @batch, @run, "[batch_rule: :affinity]")
+  test "a task with no shared app or directory runs after the nearer ones" do
+    assert Batch.affinity(Batch.new(%{id: "1.1", paths: [@batch], apps: []}, "o", :l), %{
+             paths: [@run],
+             apps: []
+           }) ==
+             0.0
 
-    [one, two] = sessions(script)
-    refute one == two
-    [rotated] = events(loop, "rotated")
-    assert rotated.data["reason"] =~ "affinity 0.0"
+    assert order([@batch, @run, @plan], :affinity) == [["1.1", "1.3"], ["1.2"]]
   end
 
   @tag scenario: "coding-loop/FR-347/S5"
-  test "affinity never joins less than overlap" do
+  test "every write set joins, and an overlapping one ranks above every other" do
     paths =
       for app <- ~w(alpha beta gamma),
           file <- ~w(lib/x/a.ex test/y/b_test.exs),
@@ -101,17 +105,13 @@ defmodule Lagrange.Loop.BatchAffinityTest do
     apps = ~w(alpha beta gamma)
     sets = for ps <- upto_two(paths), as <- upto_two(apps), do: %{id: "t", paths: ps, apps: as}
 
-    joined =
-      for u <- sets, t <- sets do
-        batch = Batch.new(u, "opus", :line)
-        overlap = Batch.refusal(batch, t, "opus", :line, 6, :overlap, 1.0)
-        affinity = Batch.refusal(batch, t, "opus", :line, 6, :affinity, 1.0)
-        if is_nil(overlap), do: assert(is_nil(affinity), inspect({u, t, affinity}))
-        is_nil(overlap)
-      end
-
-    # The universe holds pairs the overlap rule joins and pairs it refuses.
-    assert Enum.any?(joined) and not Enum.all?(joined)
+    for u <- sets do
+      batch = Batch.new(u, "opus", :line)
+      ranks = for t <- sets, do: Batch.rank(batch, t)
+      assert Enum.all?(sets, &is_nil(Batch.refusal(batch, &1, "opus", :line, nil)))
+      {near, far} = Enum.split_with(ranks, &elem(&1, 0))
+      if far != [], do: assert(Enum.min(near, fn -> {true, 1.0} end) > Enum.max(far))
+    end
   end
 
   defp upto_two(list) do

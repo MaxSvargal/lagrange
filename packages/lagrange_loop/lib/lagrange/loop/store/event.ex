@@ -95,6 +95,27 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :sized_closes_in_repo do
+      description(
+        "The last 200 `closed` events of one repository that record a size, newest first (`coding-loop/FR-052`)."
+      )
+
+      argument(:repo_root, :string, allow_nil?: false)
+
+      filter(
+        expr(
+          repo_root == ^arg(:repo_root) and kind == "closed" and
+            fragment(
+              "jsonb_typeof(?->'size') = 'number' and (?->>'size')::numeric > 0",
+              data,
+              data
+            )
+        )
+      )
+
+      prepare(build(sort: [seq: :desc], limit: 200))
+    end
+
     read :in_repo do
       description("The events of one repository, in order.")
       argument(:repo_root, :string, allow_nil?: false)

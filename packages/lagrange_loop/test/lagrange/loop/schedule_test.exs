@@ -17,9 +17,17 @@ defmodule Lagrange.Loop.ScheduleTest do
         do: {id, r.session}
   end
 
-  defp run(dir, lines, config \\ "[batch_rule: :affinity]") do
+  defp run(dir, lines, config \\ "[batch_rule: :affinity]", peaks \\ []) do
     root = repo!(dir, %{"c" => %{tasks: tasks(lines)}}, config: config)
-    steps = for f <- ~w(a b c d), do: %{write: %{"lib/#{f}.ex" => f}}
+
+    steps =
+      for {f, i} <- Enum.with_index(~w(a b c d)),
+          do:
+            Map.merge(
+              %{write: %{"lib/#{f}.ex" => f}},
+              if(p = Enum.at(peaks, i), do: %{calls: [p]}, else: %{})
+            )
+
     {{:ok, :converged, loop}, script} = run_loop(root, ["c"], Enum.take(steps, length(lines)))
     {loop, order(script)}
   end
@@ -30,7 +38,11 @@ defmodule Lagrange.Loop.ScheduleTest do
 
   @tag scenario: "coding-loop/FR-348/S1"
   test "a later task joins ahead of an unrelated one", %{dir: dir} do
-    {loop, order} = run(dir, @s1)
+    {loop, order} =
+      run(dir, Enum.map(@s1, &(&1 <> " {tokens: 100000}")), "[batch_rule: :affinity]", [
+        60_000,
+        130_000
+      ])
 
     assert [{"1.1", s1}, {"1.3", s1}, {"1.2", s2}] = order
     refute s1 == s2
@@ -90,6 +102,6 @@ defmodule Lagrange.Loop.ScheduleTest do
       )
 
     assert Lagrange.Loop.Plan.text(overlap, ["c"], base: "main") =~
-             ~r/session 1 on \S+: c 1\.1\nsession 2 on \S+: c 1\.2\nsession 3 on \S+: c 1\.3\n/
+             ~r/session 1 on \S+: c 1\.1, c 1\.2\nsession 2 on \S+: c 1\.3\n/
   end
 end
