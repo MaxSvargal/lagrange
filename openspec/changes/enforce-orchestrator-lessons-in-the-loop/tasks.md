@@ -25,8 +25,11 @@
 
 ## 4. Brief
 
-- [ ] 4.1 Write `coding-loop/FR-1899/S1` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs` with fixture ledger rows; red. Then add the writers section to `Lagrange.Loop.Orchestrator.brief/2` in `packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex`. Verify the file passes. {tokens: 20000}
+- [x] 4.1 Write `coding-loop/FR-1899/S1` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs` with fixture ledger rows; red. Then add the writers section to `Lagrange.Loop.Orchestrator.brief/2` in `packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex`. Verify the file passes. {tokens: 20000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/orchestrator_handoff_test.exs` green (8 tests), with the other brief and MCP test files (51 tests); S1 red on the base.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- the age is taken from the entry's insert time instead of its last update: a 3-day-old entry updated an hour ago is labelled and a case for it fails
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex -- the writer age read `inserted_at` instead of `updated_at`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_handoff_test.exs -- "an old writer is labelled" went red on the entry made 3 days ago and edited an hour ago
 
 ## 5. Gates
 
