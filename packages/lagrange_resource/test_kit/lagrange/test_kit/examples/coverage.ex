@@ -67,5 +67,51 @@ if Mix.env() == :test do
     def companions do
       for {module, _} <- :code.all_loaded(), Info.companion?(module), do: module
     end
+
+    @doc """
+    Requires each companion file, a `*_examples_test.exs` under `paths`, whose
+    `use Lagrange.Examples, for:` names one of `resources`, so a suite's check
+    finds it whether or not the run selected the file. Answers the files it required.
+    """
+    @spec require_companions([module()], [Path.t()]) :: [Path.t()]
+    def require_companions(resources, paths \\ test_paths()) do
+      for path <- paths,
+          file <- Path.wildcard(Path.join(path, "**/*_examples_test.exs")),
+          subject(file) in resources,
+          Code.require_file(file),
+          do: file
+    end
+
+    defp test_paths, do: (Mix.Project.get() && Mix.Project.config()[:test_paths]) || ["test"]
+
+    defp subject(file) do
+      case Code.string_to_quoted(File.read!(file)) do
+        {:ok, ast} ->
+          ast
+          |> Macro.prewalk(nil, fn
+            {:use, _, [{:__aliases__, _, [:Lagrange, :Examples]}, opts]} = node, nil ->
+              {node, for_subject(opts)}
+
+            node, found ->
+              {node, found}
+          end)
+          |> elem(1)
+
+        {:error, _} ->
+          nil
+      end
+    end
+
+    defp for_subject(opts) when is_list(opts) do
+      case List.keyfind(opts, :for, 0) do
+        {:for, {{:__aliases__, _, names}, _action}} ->
+          if Enum.all?(names, &is_atom/1), do: Module.concat(names)
+
+        _other ->
+          nil
+      end
+    end
+
+    defp for_subject(_opts), do: nil
   end
 end
