@@ -51,7 +51,7 @@ on a hot path or a table that grows.
 - A new filter, sort or identity on a large table without the index it
   needs (`custom_indexes`, an identity's unique index, a migration's
   `create index`) is a finding with the index to add.
-- Loading a relationship or a calculation the caller never reads is a
+- Loading a relationship or a calculation the caller does not read is a
   finding.
 
 ## 3. Code that already exists
