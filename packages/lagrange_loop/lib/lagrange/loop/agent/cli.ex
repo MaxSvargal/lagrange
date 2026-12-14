@@ -126,6 +126,63 @@ defmodule Lagrange.Loop.Agent.Cli do
 
   require Logger
 
+  # model-access/FR-075, FR-076, design D2: the `claude_cli` kind's declaration.
+  @contract %{
+    turn: "claude -p --output-format stream-json --json-schema in the worktree",
+    tools: "--tools with the role's tool list",
+    mcp: "--strict-mcp-config with no --mcp-config: no MCP server starts",
+    guards: "--setting-sources project: the product's hooks run",
+    limits: "rejected rate_limit_event, else the result's limit line (model-access/FR-066)",
+    usage: :per_model,
+    skill: ".claude/skills/<name>/ in the worktree"
+  }
+
+  @usage_classes [
+    input: "inputTokens",
+    output: "outputTokens",
+    cache_read: "cacheReadInputTokens",
+    cache_creation: "cacheCreationInputTokens"
+  ]
+  @result_classes [
+    input: "input_tokens",
+    output: "output_tokens",
+    cache_read: "cache_read_input_tokens",
+    cache_creation: "cache_creation_input_tokens"
+  ]
+
+  @impl true
+  def kind, do: :claude_cli
+
+  @impl true
+  def contract, do: @contract
+
+  @doc """
+  The turn's usage per model (`model-access/FR-076`): the result's
+  `modelUsage`, else its `usage` attributed to the session's model, else
+  `:not_reported`. A class the CLI did not report is left out, never zero.
+  """
+  @impl true
+  def usage(events) do
+    result = Stream.result(events) || %{}
+
+    case result do
+      %{"modelUsage" => %{} = per_model} when map_size(per_model) > 0 ->
+        Map.new(per_model, fn {model, u} -> {model, classes(u, @usage_classes)} end)
+
+      %{"usage" => %{} = u} when map_size(u) > 0 ->
+        model = Enum.find_value(events, &(&1["subtype"] == "init" && &1["model"])) || "unknown"
+        %{model => classes(u, @result_classes)}
+
+      _ ->
+        :not_reported
+    end
+  end
+
+  defp classes(u, keys) when is_map(u),
+    do: for({class, key} <- keys, is_integer(u[key]), into: %{}, do: {class, u[key]})
+
+  defp classes(_u, _keys), do: %{}
+
   @impl true
   def turn(request, opts \\ []) do
     executable = Keyword.get(opts, :executable, "claude")
