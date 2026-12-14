@@ -1,0 +1,27 @@
+# Full reads filtered or counted in Elixir, per lib file (`gates/FR-1991`). A row only falls: move the work into the query and lower it.
+packages/lagrange_app/lib/lagrange_app/probe.ex	1
+packages/lagrange_engine/lib/lagrange/engine/atlas/live.ex	1
+packages/lagrange_engine/lib/lagrange/engine/evals/experiments/figures.ex	1
+packages/lagrange_engine/lib/lagrange/engine/evals/experiments/start.ex	1
+packages/lagrange_engine/lib/lagrange/engine/executor/recording.ex	1
+packages/lagrange_engine/lib/lagrange/engine/invocations.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/beam/placements.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/gateway_adoption.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/mail/release.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/published_hosts.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/reap_storage.ex	1
+packages/lagrange_hosting/lib/lagrange/hosting/reconcile.ex	2
+packages/lagrange_loop/lib/lagrange/loop/failures.ex	1
+packages/lagrange_loop/lib/lagrange/loop/gc.ex	1
+packages/lagrange_loop/lib/lagrange/loop/invariants.ex	1
+packages/lagrange_loop/lib/lagrange/loop/limit_hold.ex	1
+packages/lagrange_loop/lib/lagrange/loop/mcp.ex	1
+packages/lagrange_loop/lib/lagrange/loop/no_output.ex	1
+packages/lagrange_loop/lib/lagrange/loop/orchestrator.ex	2
+packages/lagrange_loop/lib/lagrange/loop/runner.ex	1
+packages/lagrange_loop/lib/lagrange/loop/spend.ex	4
+packages/lagrange_loop/lib/lagrange/loop/staging.ex	1
+packages/lagrange_loop/lib/lagrange/loop/stand/score.ex	1
+packages/lagrange_loop/lib/lagrange/loop/state_reporter.ex	1
+packages/lagrange_loop/lib/lagrange/loop/status.ex	1
+packages/lagrange_loop/lib/lagrange/loop/train.ex	1

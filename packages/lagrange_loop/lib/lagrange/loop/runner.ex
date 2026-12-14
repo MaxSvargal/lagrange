@@ -1197,8 +1197,9 @@ defmodule Lagrange.Loop.Runner do
   # `coding-loop/FR-2157`: a change whose tasks last ran at most at `standard` is reviewed on
   # `standard_reviewer:`; one `deep` or untiered task takes the reviewer entry. A change whose
   # tasks all last ran at `gate` or `mechanical`, not `critical`, is reviewed on
-  # `light_reviewer:` when the loop has one (`coding-loop/FR-2165`).
-  defp review_role(st, change) do
+  # `light_reviewer:` when the loop has one (`coding-loop/FR-2165`) and its diff changes no
+  # library code (`coding-loop/FR-10143`).
+  defp review_role(st, change, library) do
     tiers =
       for task <- Tasks.all(st.worktree, change),
           do: tier_of(st, Map.put(task, :change, change))
@@ -1207,7 +1208,7 @@ defmodule Lagrange.Loop.Runner do
 
     cond do
       tiers == [] -> :reviewer
-      light_review?(st.config, tiers, radius) -> :light_reviewer
+      library == [] and light_review?(st.config, tiers, radius) -> :light_reviewer
       Enum.all?(tiers, &(&1 in ["gate", "mechanical", "standard"])) -> :standard_reviewer
       true -> :reviewer
     end
@@ -1219,6 +1220,9 @@ defmodule Lagrange.Loop.Runner do
         Enum.all?(tiers, &(&1 in ["gate", "mechanical"]))
 
   defp review(st, change, k) do
+    base = since(st, st.worktree)
+    library = Finish.library_files(st.worktree, base)
+
     ctx =
       Map.merge(
         %{
@@ -1230,7 +1234,8 @@ defmodule Lagrange.Loop.Runner do
           pool: Accounts.pool(st.profile, st.config),
           machine: {HostProfile.turns_dir(st.profile), st.config[:lanes]},
           seats: HostProfile.seats_dir(st.profile),
-          role: review_role(st, change)
+          role: review_role(st, change, library),
+          library_files: length(library)
         },
         Map.new(st.review)
       )
@@ -1238,7 +1243,7 @@ defmodule Lagrange.Loop.Runner do
     v =
       Reviewer.review(
         st.worktree,
-        Finish.prompt(st.worktree, change, since(st, st.worktree)),
+        Finish.prompt(st.worktree, change, base),
         ctx
       )
 
@@ -1453,9 +1458,6 @@ defmodule Lagrange.Loop.Runner do
             Enum.join(detail.files, ", "),
           "checkout:#{change}"
         )
-
-      {:error, :hold, detail} ->
-        park_to(st, change, detail, "landing:#{change}", "orchestrator")
 
       {:error, :push, detail} ->
         park(st, change, "the landing pushed nothing: " <> detail, "push:#{change}")
@@ -4356,8 +4358,9 @@ defmodule Lagrange.Loop.Runner do
     overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
+    # `coding-loop/FR-10025`: a turn that edited nothing has gamed nothing.
     cond do
-      check.gaming ->
+      check.gaming and figures.edited ->
         record(st, run, task.change, "verdict", %{
           "task" => task.id,
           "verdict" => "refused",

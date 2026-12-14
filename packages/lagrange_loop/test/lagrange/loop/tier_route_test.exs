@@ -221,7 +221,7 @@ defmodule Lagrange.Loop.TierRouteTest do
     review = ScriptedAgent.start([verdict("pass")])
 
     {{:ok, :converged, loop}, _} =
-      run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok"}}],
+      run_loop(root, ["c"], [%{write: %{"docs/c1.md" => "ok"}}],
         review: review,
         gate_command: &green_gate/2
       )
@@ -237,13 +237,46 @@ defmodule Lagrange.Loop.TierRouteTest do
   @tag scenario: "coding-loop/FR-2165/S1"
   test "a change of one mechanical and one gate task is reviewed on the light reviewer, sonnet at medium; a critical one keeps the standard reviewer",
        %{dir: dir} do
-    lines = ["1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}", @gate_line]
+    lines = ["1.1 Edit `docs/c1.md` {tier: mechanical} {tokens: 1000}", @gate_line]
 
     root = repo!(Path.join(dir, "a"), %{"c" => gated(lines, "coupled")})
     assert reviewed_on(root) == {"sonnet", "medium"}
 
     root = repo!(Path.join(dir, "b"), %{"c" => gated(lines, "critical")})
     assert reviewed_on(root) == {"opus", "high"}
+  end
+
+  @tag scenario: ["coding-loop/FR-10143/S1", "coding-loop/FR-10144/S1"]
+  test "the same tiers on a library file take the standard reviewer, opus at medium, with the diff stat",
+       %{dir: dir} do
+    lines = ["1.1 Edit `lib/c1.ex` {tier: mechanical} {tokens: 1000}", @gate_line]
+    root = repo!(dir, %{"c" => gated(lines, "coupled")})
+    review = ScriptedAgent.start([verdict("pass")])
+
+    {{:ok, :converged, _}, _} =
+      run_loop(root, ["c"], [%{write: %{"lib/c1.ex" => "ok"}}],
+        review: review,
+        gate_command: &green_gate/2
+      )
+
+    assert [%{model: model, prompt: prompt}] = ScriptedAgent.requests(review)
+    assert {model[:model], model[:effort]} == {"opus", "medium"}
+    assert prompt =~ ~r/Files changed:\s+lib\/c1\.ex\s+\| /
+    assert prompt =~ "references/code-quality.md"
+  end
+
+  @tag scenario: "coding-loop/FR-10143/S2"
+  test "a pass on two library files after one read is asked again; a pass after ten reads holds",
+       %{dir: dir} do
+    lines = ["1.1 Edit `lib/c1.ex` {tokens: 1000}", "1.2 Edit `lib/c2.ex` {tokens: 1000}"]
+    root = repo!(dir, %{"c" => change(lines)})
+    shallow = %{verdict("pass") | calls: [{1000, ["Read"]}]}
+    review = ScriptedAgent.start([shallow, verdict("pass")])
+
+    {{:ok, :converged, loop}, _} = run_loop(root, ["c"], edits(2), review: review)
+
+    assert length(ScriptedAgent.requests(review)) == 2
+    assert [%{data: %{"verdict" => "pass"}}] = events(loop, "reviewed")
   end
 
   @tag scenario: "coding-loop/FR-2165/S2"

@@ -350,7 +350,9 @@ defmodule Lagrange.Loop.MainRepair do
   @doc """
   The files of the generated repair change of `request`, by path; its
   `.openspec.yaml` names `request`'s `:schema` (`prepare/2` reads the
-  product's `openspec/config.yaml`), else `lagrange`.
+  product's `openspec/config.yaml`), else `lagrange`. It holds no
+  `contract.yaml`, a path the session's `readonly` guard holds
+  (`coding-loop/FR-10025`).
   """
   @spec files(map()) :: %{String.t() => String.t()}
   def files(request) do
@@ -360,8 +362,6 @@ defmodule Lagrange.Loop.MainRepair do
     %{
       (dir <> "/.openspec.yaml") =>
         "schema: #{request[:schema] || "lagrange"}\nstatus: approved\nlevel: platform\nblast_radius: coupled\nskip_specs: true\n",
-      (dir <> "/contract.yaml") =>
-        "status: approved\nlevel: platform\nversion: 1\nrequires: []\nresources: []\nscenarios: []\n",
       (dir <> "/proposal.md") =>
         "## Why\n\nThe proof of main at `#{sha}` failed (log `#{request.log}`). " <>
           "The loop repairs a red main forward by itself (`coding-loop/FR-2231`)." <>

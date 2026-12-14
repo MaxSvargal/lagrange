@@ -71,7 +71,7 @@ A lane that ran `mix gatehouse.lane.push` is pushed: the report's head is the pu
 Review and route each hand-back with the `lagrange-reviewer` skill: its
 deterministic checks first (committed work, the verdict record,
 protected paths, task records, named apps), then the judgement against the specs, then its
-route table (`lagrange-reviewer`, "3. Route"): back to the same lane,
+route table (`lagrange-reviewer`, "4. Route"): back to the same lane,
 one question to the person for an escalation item, or land.
 
 A hand-back lands only when at least these hold: the lane's work is

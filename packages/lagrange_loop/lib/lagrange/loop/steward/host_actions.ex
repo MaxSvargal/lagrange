@@ -1,8 +1,8 @@
 defmodule Lagrange.Loop.Steward.HostActions do
   @moduledoc """
   The loop host's verbs behind `Lagrange.Loop.Steward.Actions`
-  (`coding-loop/FR-365`): `mix lagrange.land --batch` for a land unless a red
-  main holds landings (`Lagrange.Loop.Land.held/2`), the
+  (`coding-loop/FR-365`): `mix lagrange.land --batch` for a land, a red main
+  refusing none (`coding-loop/FR-10026`), the
   reactor's heavy-run queue for a rerun (`coding-loop/FR-355`),
   `Lagrange.Loop.Staging.from_verdict/3` for a staging deploy
   (`coding-loop/FR-361`), `Gatehouse.OpenSpec.Approve` with the trailer
@@ -17,17 +17,16 @@ defmodule Lagrange.Loop.Steward.HostActions do
 
   @behaviour Lagrange.Loop.Steward.Actions
 
-  alias Lagrange.Loop.{Decide, Inbox, Land, Staging, VerdictReact}
+  alias Lagrange.Loop.{Decide, Inbox, Staging, VerdictReact}
   alias Lagrange.Loop.Steward.{Authorship, Repository}
 
   @no_runner "no model runner for the steward on this host"
 
   @impl true
   def land(trigger, ctx) do
-    case {mix_args(:land, trigger), Land.held(ctx.root, trigger["hotfix"])} do
-      {nil, _} -> {:error, "the row names no branches to land"}
-      {_, {:error, :hold, detail}} -> {:error, detail}
-      {args, :ok} -> mix(ctx.root, args)
+    case mix_args(:land, trigger) do
+      nil -> {:error, "the row names no branches to land"}
+      args -> mix(ctx.root, args)
     end
   end
 

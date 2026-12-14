@@ -117,9 +117,12 @@ defmodule Lagrange.Loop.Stand.Fixture do
     }
   end
 
-  @doc "A reviewer step answering `verdict` with `findings`."
+  @doc "A reviewer step that reads ten files and answers `verdict` with `findings`."
   def verdict(verdict, findings \\ []),
-    do: %{note: %{"verdict" => verdict, "findings" => findings, "summary" => "judged"}}
+    do: %{
+      note: %{"verdict" => verdict, "findings" => findings, "summary" => "judged"},
+      calls: [{1000, List.duplicate("Read", 10)}]
+    }
 
   @doc "The scripted check of the tree at `dir`."
   def check(dir) do
