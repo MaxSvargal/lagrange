@@ -1454,9 +1454,6 @@ defmodule Lagrange.Loop.Runner do
           "checkout:#{change}"
         )
 
-      {:error, :hold, detail} ->
-        park_to(st, change, detail, "landing:#{change}", "orchestrator")
-
       {:error, :push, detail} ->
         park(st, change, "the landing pushed nothing: " <> detail, "push:#{change}")
 
@@ -4356,8 +4353,9 @@ defmodule Lagrange.Loop.Runner do
     overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
+    # `coding-loop/FR-10025`: a turn that edited nothing has gamed nothing.
     cond do
-      check.gaming ->
+      check.gaming and figures.edited ->
         record(st, run, task.change, "verdict", %{
           "task" => task.id,
           "verdict" => "refused",

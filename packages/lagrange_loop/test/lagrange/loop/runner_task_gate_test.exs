@@ -136,6 +136,37 @@ defmodule Lagrange.Loop.RunnerTaskGateTest do
     assert events(loop, "task_gate_started") == []
   end
 
+  @tag scenario: "coding-loop/FR-10025/S2"
+  test "a turn that edited nothing is never refused for gaming", %{dir: dir} do
+    root = root!(dir, ["1.1 One"])
+
+    readonly = fn _dir, _opts ->
+      %{
+        passed: false,
+        gaming: true,
+        failing: ["readonly"],
+        findings: [
+          %{
+            step: "readonly",
+            file: "openspec/changes/c/contract.yaml",
+            line: nil,
+            message: "openspec/changes/c/contract.yaml: added against main",
+            fix: nil,
+            owner: :agent
+          }
+        ],
+        environment: nil,
+        unread: []
+      }
+    end
+
+    {{:ok, outcome, loop}, _} =
+      run_loop(root, ["c"], [%{}], guard: readonly, check: gate(self(), &check/1))
+
+    assert outcome != :refused
+    refute Enum.any?(events(loop, "verdict"), &(&1.data["reason"] == "gaming"))
+  end
+
   test "the hand-off of a change names the task gate still running and never waits for it", %{
     dir: dir
   } do

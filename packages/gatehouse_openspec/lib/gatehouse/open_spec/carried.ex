@@ -4,9 +4,9 @@ defmodule Gatehouse.OpenSpec.Carried do
   `lane/*` branches `origin` still holds whose work `origin/BASE` does not hold
   (`landed?/4`, `coding-loop/FR-613`), with a
   commit outside it naming the change in a `Change:` trailer, and the commits
-  on `origin/BASE` changing a path outside `openspec/` that name a task the
-  base's `tasks.md` leaves open, or name the change with no task while none of
-  it is ticked, unless `tasks.md` names the commit in a `Progress: SHA` line. It reads refs only; a ref that cannot be read is skipped.
+  on `origin/BASE` changing a path outside `openspec/` that name in a `Task:`
+  trailer a task the base's `tasks.md` leaves open (`coding-loop/FR-10024`),
+  unless `tasks.md` names the commit in a `Progress: SHA` line. It reads refs only; a ref that cannot be read is skipped.
   """
 
   alias Gatehouse.OpenSpec.Tasks
@@ -228,15 +228,12 @@ defmodule Gatehouse.OpenSpec.Carried do
             "  #{branch} at #{short(head)} is not on main: land it with `mix lagrange.ship #{branch}`"
 
           %{commit: sha, subject: subject, tasks: tasks} ->
-            "  #{short(sha)} #{inspect(subject)} on main carries #{task_ids(tasks)}, " <>
+            "  #{short(sha)} #{inspect(subject)} on main carries task #{Enum.join(tasks, ", ")}, " <>
               "open in tasks.md: tick it"
         end),
       "\n"
     )
   end
-
-  defp task_ids([]), do: "the change"
-  defp task_ids(tasks), do: "task " <> Enum.join(tasks, ", ")
 
   defp landed(root, change) do
     main = main(root)
@@ -253,7 +250,6 @@ defmodule Gatehouse.OpenSpec.Carried do
            ]) do
       tasks = Tasks.parse(body)
       open = for t <- tasks, t.box != :ticked, t.id, into: MapSet.new(), do: t.id
-      ticked? = Enum.any?(tasks, &(&1.box == :ticked))
       progress = progress(body)
 
       for entry <- String.split(out, "\x1e", trim: true),
@@ -261,9 +257,8 @@ defmodule Gatehouse.OpenSpec.Carried do
           change in trailers(message, "Change"),
           not progress?(progress, sha),
           Enum.any?(String.split(files, "\n", trim: true), &(not openspec?(&1))),
-          ids = trailers(message, "Task"),
-          left = Enum.filter(ids, &MapSet.member?(open, &1)),
-          left != [] or (ids == [] and not ticked?),
+          left = message |> trailers("Task") |> Enum.filter(&MapSet.member?(open, &1)),
+          left != [],
           do: %{commit: sha, subject: subject, tasks: left}
     else
       _ -> []

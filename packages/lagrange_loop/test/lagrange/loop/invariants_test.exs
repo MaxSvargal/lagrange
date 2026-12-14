@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.InvariantsTest do
   # protects: coding-loop/FR-1956 an alert no inbox read returned reaches the
   # person channel once, and a stale collector heartbeat is a person alert;
   # coding-loop/FR-1957 a stuck unit is healed twice then escalated, and an
-  # expired lease frees its locks.
+  # expired lease frees its locks; coding-loop/FR-1959 a red main places no
+  # hold; coding-loop/FR-10027 a hold of a retired kind lifts itself.
   use Lagrange.Loop.Case, async: true
 
   require Ash.Query
@@ -444,23 +445,17 @@ defmodule Lagrange.Loop.InvariantsTest do
     end
 
     @tag scenario: "coding-loop/FR-1959/S2"
-    test "a red main stops landings" do
+    test "a red main places no hold and opens one fix item for the owner" do
       now = DateTime.utc_now()
       red = %{tip: @tip, state: :red, started_at: now, step: "test:lagrange_loop"}
 
       assert [%{key: "main:red:lagrange"}] = Invariants.main(@repo, [tip(now, red)], now)
       assert [_] = Invariants.main(@repo, [tip(now, red)], now)
 
-      assert [hold] =
-               Hold
-               |> Ash.Query.for_read(:active)
-               |> Ash.Query.filter(target == "landing:lagrange")
-               |> Ash.read!()
-
-      assert hold.by == "lane-7"
-      assert hold.until
+      assert Hold |> Ash.Query.for_read(:active) |> Ash.read!() == []
 
       assert [item] = Item |> Ash.Query.filter(kind == "fix") |> Ash.read!()
+      assert item.addressee == "lane-7"
       assert item.reason =~ String.slice(@tip, 0, 10)
       assert item.reason =~ "test:lagrange_loop"
     end
@@ -502,6 +497,27 @@ defmodule Lagrange.Loop.InvariantsTest do
 
       assert finding = Enum.find(pass.findings, &(&1.key == "main:unproven:probe"))
       assert finding.cause =~ String.slice(tip, 0, 10)
+    end
+  end
+
+  describe "coding-loop/FR-10027" do
+    alias Lagrange.Loop.Store.Hold
+
+    @tag scenario: "coding-loop/FR-10027/S1"
+    test "a landing hold nothing places lifts itself; other holds stay" do
+      place = fn target ->
+        Ash.create!(Hold, %{target: target, reason: "r", by: "lane-7"}, action: :place)
+      end
+
+      place.("landing:resher")
+      place.("change:c")
+
+      Lagrange.Loop.HoldLift.lift("/nowhere", "main")
+
+      assert [%{target: "change:c"}] = Hold |> Ash.Query.for_read(:active) |> Ash.read!()
+
+      assert [%{lifted_by: "platform"}] =
+               Hold |> Ash.Query.filter(target == "landing:resher") |> Ash.read!()
     end
   end
 

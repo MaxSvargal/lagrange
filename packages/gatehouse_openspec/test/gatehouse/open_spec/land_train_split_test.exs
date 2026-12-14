@@ -1,5 +1,6 @@
 defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
-  # protects: coding-loop/FR-850 - a red train is split until its culprit is held
+  # protects: coding-loop/FR-850 - a red train is split until its culprit is held;
+  # coding-loop/FR-10026 - a red base holds no train by default
   use ExUnit.Case, async: true
 
   alias Gatehouse.OpenSpec.Land.{Split, Train}
@@ -71,12 +72,27 @@ defmodule Gatehouse.OpenSpec.LandTrainSplitTest do
     queue = [entry("a", 0), entry("b", 1)]
     {log, prove} = host([], "deps.audit", ["deps.audit"])
 
-    result = Train.drain(queue, settings(3), prove: prove, land: fn _ -> :ok end)
+    result =
+      Train.drain(queue, Train.settings(max_lanes: 3, base_red: :rerun),
+        prove: prove,
+        land: fn _ -> :ok end
+      )
 
     assert proofs(log) == [~w(a b), ~w(a b)]
     assert result.landed == []
     assert names(Enum.map(result.held, & &1.entry)) == ~w(a b)
     assert Enum.all?(result.held, &(&1.why["cause"] == "base"))
+  end
+
+  @tag scenario: "coding-loop/FR-10026/S3"
+  test "by default a train red only where its base is red lands" do
+    queue = [entry("a", 0), entry("b", 1)]
+    {_log, prove} = host([], "deps.audit", ["deps.audit"])
+
+    result = Train.drain(queue, settings(3), prove: prove, land: fn _ -> :ok end)
+
+    assert names(result.landed) == ~w(a b)
+    assert result.held == []
   end
 
   test "a refusal at the door ends the drain with the train back in the queue at its place" do
