@@ -46,3 +46,10 @@ only after the play has started.
   fake runner (no ssh in a gate).
 - A `deployment` requirement for each bullet when the change is approved
   and switched to the `lagrange` schema.
+
+## Consumers
+
+- Every host repository that runs `mix host.converge` (a product's check
+  host and loop hosts): a transient ssh or sudo fault no longer needs a
+  rerun by hand, and a pin its source lacks is refused before any host
+  step.

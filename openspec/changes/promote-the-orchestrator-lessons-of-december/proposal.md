@@ -4,7 +4,8 @@ An orchestrator kept its lessons of 2026-11-15 to 2026-12-14 in its own
 notes (about 90 notes, a decision log and an installed copy of this
 skill). The skill's "Keep learning" asks for the notes that meet the bar
 to come here through a change, and for the rest to stay local. This
-change promotes the ones that recurred or cost a run, and points the rules
+change promotes the ones that recurred or cost a run into
+`packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/references/lessons.md`, and points the rules
 code already enforces, or approved changes will enforce, at those changes.
 
 ## Evidence
