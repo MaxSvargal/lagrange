@@ -12,9 +12,9 @@ defmodule Gatehouse.OpenSpec.Land.Train do
   once, and while one is queued a train holds urgent entries only. The check
   policy (`coding-loop/FR-1967`) is `land: [check:, prove:]`: with
   `prove: :after` `drain/3` hands each landed train to its `:after` function,
-  which queues the full prove of the new base. With `base_red: :land`
-  (`coding-loop/FR-1968`) a train red only where the base's record is red
-  lands, each entry marked `"base_red"`.
+  which queues the full prove of the new base. Under `base_red: :land`, the
+  default (`coding-loop/FR-10026`), a train red only where the base's record
+  is red lands, each entry marked `"base_red"` (`coding-loop/FR-1968`).
   """
   @moduledoc tier: :internal
 
@@ -27,7 +27,7 @@ defmodule Gatehouse.OpenSpec.Land.Train do
     train_refs: ["land/", "train/"],
     check: :full,
     prove: :before,
-    base_red: :rerun,
+    base_red: :land,
     keep_flight: true
   }
 

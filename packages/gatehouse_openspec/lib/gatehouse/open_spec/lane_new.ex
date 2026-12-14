@@ -18,7 +18,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
-  alias Gatehouse.OpenSpec.IdClaims
+  alias Gatehouse.OpenSpec.{IdClaims, Warm}
 
   @script "priv/claude_plugin/scripts/session-start.sh"
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
@@ -310,7 +310,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
   Mix project two levels below `dir` that `root` holds too, replacing what
-  `dir` had there.
+  `dir` had there. A cloned Elixir manifest of a project under `root`'s
+  `deps/` names the same project under `dir`'s (`testing/FR-9176`).
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -321,10 +322,46 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       to = Path.join([dir, rel, name])
       File.rm_rf!(to)
       :ok = copy(from, to)
+
+      if name == "_build",
+        do: rebase(to, Path.join([root, rel, "deps"]), Path.join([dir, rel, "deps"]))
     end
 
     :ok
   end
+
+  # testing/FR-9176: only `deps/` moves, as a module keeps the absolute `__DIR__` it was compiled with.
+  defp rebase(build, from, to) do
+    to = Path.join(Warm.physical(Path.dirname(to)), "deps")
+    prefixes = Enum.uniq([from, Path.join(Warm.physical(Path.dirname(from)), "deps")])
+
+    for manifest <-
+          Path.wildcard(Path.join(build, "*/lib/*/.mix/compile.elixir"), match_dot: true),
+        {:ok, %File.Stat{mtime: mtime}} <- [File.stat(manifest, time: :posix)],
+        {:ok, term} <- [read_term(manifest)] do
+      moved = term |> Tuple.to_list() |> Enum.map(&move(&1, prefixes, to)) |> List.to_tuple()
+      File.write!(manifest, :erlang.term_to_binary(moved, [:compressed]))
+      File.touch!(manifest, mtime)
+    end
+  end
+
+  defp read_term(path) do
+    case path |> File.read!() |> :erlang.binary_to_term() do
+      term when is_tuple(term) -> {:ok, term}
+      _ -> :error
+    end
+  rescue
+    ArgumentError -> :error
+  end
+
+  defp move(path, prefixes, to) when is_binary(path) do
+    case Enum.find(prefixes, &String.starts_with?(path, &1 <> "/")) do
+      nil -> path
+      prefix -> to <> String.replace_prefix(path, prefix, "")
+    end
+  end
+
+  defp move(other, _prefixes, _to), do: other
 
   defp packages(root, dir) do
     for mix_exs <- Path.wildcard(Path.join(dir, "*/*/mix.exs")),

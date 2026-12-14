@@ -353,8 +353,7 @@ defmodule Lagrange.Loop.Train do
   {:error, text} end`) when an entry has no live owner and was not returned
   at its head, no live lander holds the lock, and `land: [auto:]` is not
   false. `:started`, `:idle` or `{:error, text}`, each start recorded; a
-  red main's landing hold (`Lagrange.Loop.Land.held/2`) starts nothing and is
-  the error.
+  red main starts it all the same (`coding-loop/FR-10026`).
   """
   @spec lander(Path.t(), keyword(), (-> :ok | {:error, String.t()})) ::
           :started | :idle | {:error, String.t()}
@@ -365,14 +364,7 @@ defmodule Lagrange.Loop.Train do
          not Enum.any?(queue, &unlanded?(&1, outcomes)) do
       :idle
     else
-      with :ok <- held(root), do: started(root, queue, start)
-    end
-  end
-
-  defp held(root) do
-    case Land.held(root) do
-      :ok -> :ok
-      {:error, :hold, detail} -> {:error, detail}
+      started(root, queue, start)
     end
   end
 

@@ -194,13 +194,11 @@ defmodule Lagrange.Loop.PlanRun do
     push? = config[:push] == true and base == "main"
 
     landed =
-      with :ok <- Land.held(root),
-           do:
-             Land.land(root, worktree, branch, base,
-               subject: "#{change}: plan",
-               grade: grade,
-               push: push?
-             )
+      Land.land(root, worktree, branch, base,
+        subject: "#{change}: plan",
+        grade: grade,
+        push: push?
+      )
 
     case landed do
       {:ok, m} ->

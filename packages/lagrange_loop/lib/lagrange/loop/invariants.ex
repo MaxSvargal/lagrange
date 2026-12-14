@@ -454,14 +454,13 @@ defmodule Lagrange.Loop.Invariants do
   end
 
   @prove_s 60 * 60
-  @revert_s 2 * 60 * 60
 
   @doc """
   `coding-loop/FR-1959`: for each repository of `mains`, a map with `repo`,
   `tip`, `landed_at`, `green`, `owner` and `prove` (`nil` or a map with
   `tip`, `state` `:running`, `:red` or `:green`, `started_at` and `step`),
-  raises `main:red` on a red prove of the tip (placing the hold
-  `landing:<repo>` and opening one fix item for the owner), and
+  raises `main:red` on a red prove of the tip and opens one fix item for the
+  owner, placing no hold (`coding-loop/FR-10026`), and
   `main:unproven` when the tip landed over 60 minutes ago, green is not the
   tip and no prove of the tip younger than 60 minutes runs.
   """
@@ -473,28 +472,8 @@ defmodule Lagrange.Loop.Invariants do
         do: finding
   end
 
-  defp main_finding(repo, %{tip: tip} = m, %{tip: tip, state: :red} = prove, now) do
+  defp main_finding(repo, %{tip: tip} = m, %{tip: tip, state: :red} = prove, _now) do
     owner = m[:owner] || "orchestrator"
-    target = "landing:" <> m.repo
-
-    unless Hold
-           |> Ash.Query.for_read(:active)
-           |> Ash.Query.filter(target == ^target)
-           |> Ash.exists?() do
-      Ash.create!(
-        Hold,
-        %{
-          repo_root: repo,
-          repo: m.repo,
-          target: target,
-          reason: "main #{short(tip)} of #{m.repo} is red at #{prove[:step]}",
-          by: owner,
-          lifts: "a green prove of main",
-          until: DateTime.add(now, @revert_s)
-        },
-        action: :place
-      )
-    end
 
     Inbox.open(repo, %{
       kind: "fix",
@@ -510,7 +489,7 @@ defmodule Lagrange.Loop.Invariants do
         key: "main:red:" <> m.repo,
         cause: "the full prove of main #{short(tip)} of #{m.repo} is red at #{prove[:step]}",
         evidence: "the prove of #{tip}",
-        act: "landings on #{m.repo} stop until main is green; #{owner} fixes it forward"
+        act: "#{owner} fixes it forward; landings go on"
       }
     ]
   end

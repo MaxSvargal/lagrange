@@ -269,7 +269,9 @@ defmodule Gatehouse.OpenSpec.Warm do
     Base.encode16(:crypto.hash(:sha256, lock), case: :lower) <> " test"
   end
 
-  defp physical(dir) do
+  @doc false
+  @spec physical(Path.t()) :: Path.t()
+  def physical(dir) do
     case System.cmd("pwd", ["-P"], cd: dir) do
       {out, 0} -> String.trim(out)
       _ -> dir
