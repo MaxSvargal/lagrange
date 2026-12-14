@@ -70,7 +70,7 @@ defmodule Gatehouse.OpenSpec.LandMainRecordTest do
   end
 
   @tag scenario: "coding-loop/FR-1968/S3"
-  test "without the setting a base red reruns once, then holds every entry" do
+  test "with base_red: :rerun a base red reruns once, then holds every entry" do
     {n, next} = counter()
 
     prove = fn _ ->
@@ -79,7 +79,7 @@ defmodule Gatehouse.OpenSpec.LandMainRecordTest do
     end
 
     result =
-      Train.drain([entry("a", 0), entry("b", 1)], Train.settings([]),
+      Train.drain([entry("a", 0), entry("b", 1)], Train.settings(base_red: :rerun),
         prove: prove,
         land: fn _ -> :ok end
       )

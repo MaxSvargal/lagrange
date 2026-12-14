@@ -1,3 +1,5 @@
+**Status:** approved; `verification/FR-1124` withdrawn 2026-12-14 by owner rule (`never-hold-development-on-anything-but-precommit`).
+
 ## Why
 
 Two kinds of leftovers pile up on `main` and around it, and every lane
@@ -33,6 +35,7 @@ pays for them.
   the base prints: the step, a stable key, the owning change and an
   expiry date. A row's owner is an open change, and a row added or
   extended expires at most 60 days after the day it is written.
+- **Withdrawn 2026-12-14 by owner rule** (`never-hold-development-on-anything-but-precommit`, `coding-loop/FR-10026`): only precommit refuses a landing, so `verification/FR-1124` is withdrawn and its tasks 4.1 and 4.2 are not built as refusals: a new warning is a line of the hand-back report and a fix item for its owner, never a returned entry or a failed verdict, and it is folded by the register (`verification/FR-1123`, `FR-1125`, `FR-1126`); the sweep and the stale-lane reports stay.
 - **A landing refuses a new warning (`verification/FR-1124`).** The
   landing's full run on the merged tree compares its warnings with the
   register; a warning with no row returns the entry with the step, the
