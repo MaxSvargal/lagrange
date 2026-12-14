@@ -195,7 +195,7 @@ defmodule Lagrange.Loop.Commands do
       name: "log",
       takes: [:staging, :person, :repo],
       usage: [
-        {"log [LOOP]", "a loop's runs, steps and verdicts"},
+        {"log [LOOP | RUN]", "a loop's runs, steps and verdicts"},
         {"log --person NAME", "what NAME did, with its surface and session"},
         {"log --staging [--repo NAME]", "staging deploys, failures and holds"}
       ]
@@ -455,6 +455,7 @@ defmodule Lagrange.Loop.Commands do
       name: "resume",
       takes: [
         :by,
+        :reason,
         :change,
         :staging,
         :unprioritized,
@@ -466,7 +467,8 @@ defmodule Lagrange.Loop.Commands do
         :draft
       ],
       usage: [
-        {"resume [--by orchestrator]", "lifts the hold"},
+        {"resume [--by orchestrator] [--reason TEXT]",
+         "lifts the hold; every resume form takes --reason, kept on the lift"},
         {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",
          "lifts the holds of that lane, queued entry or draft"},
         {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},

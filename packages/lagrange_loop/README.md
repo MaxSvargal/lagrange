@@ -10,7 +10,7 @@ with a question for a person.
     mix lagrange.loop run CHANGE --dry-run
     mix lagrange.loop run CHANGE [CHANGE ...] [--base REF] [--from LOOP] [--model NAME]
     mix lagrange.loop status
-    mix lagrange.loop log [LOOP]
+    mix lagrange.loop log [LOOP | RUN]
     mix lagrange.loop answer RUN TEXT
 
 The loop keeps its runs, task runs and events in its own Postgres

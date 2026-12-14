@@ -1323,7 +1323,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   # `--for` keeps one addressee's items, and `--critical` the critical ones;
   # `--wait SECONDS` first blocks until a new item opens for it, keeping the
-  # wait marker (`coding-loop/FR-756`).
+  # wait marker (`coding-loop/FR-756`). Each line leads with the id that acts
+  # on it (`coding-loop/FR-2063`).
   defp inbox(opts) do
     root = cwd()
     addressee = opts[:for]
@@ -1346,8 +1347,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
         Lagrange.Loop.Inbox.withdraw_done(root, Gatehouse.Base.ref(root))
 
     for run <- withdrawn do
-      log = "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
-      Mix.shell().info("none\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
+      short = String.slice(run.id, 0, 8)
+      log = "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{short}"
+      Mix.shell().info("#{short}\tnone\twithdrawn\t#{run.change} #{run.task}\t#{run.ask}\t#{log}")
     end
 
     addressees = Lagrange.Loop.Inbox.addressees(root, addressee)
@@ -1363,7 +1365,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
       entries ->
         for e <- entries do
           at = Enum.join(Enum.reject([e.change, e.task], &is_nil/1), " ")
-          Mix.shell().info("#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}")
+
+          Mix.shell().info(
+            "#{e.id}\t#{e.addressee}\t#{e.kind}\t#{at}\t#{e.reason}\t#{e.evidence}"
+          )
         end
     end
 
@@ -1379,7 +1384,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       age = if c.time, do: Lagrange.Loop.HoldLift.age(c.time), else: "?"
 
       Mix.shell().info(
-        "none\tclaim\t#{c.change}\tclaimed by #{c.branch} on #{c.host} for #{age}\t" <>
+        "#{c.branch}\tnone\tclaim\t#{c.change}\tclaimed by #{c.branch} on #{c.host} for #{age}\t" <>
           "mix lagrange.loop release --branch #{c.branch} #{c.change}"
       )
     end
@@ -1562,8 +1567,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Ash.read!()
 
     Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
+    lifted(target, length(holds), opts)
     Mix.shell().info("lifted #{length(holds)} hold(s) of #{target}")
   end
+
+  # `coding-loop/FR-2065`: a resume's `--reason` is kept on the lift.
+  defp lifted(target, n, opts),
+    do: Lagrange.Loop.HoldLift.record(cwd(), target, by(opts), opts[:reason], n)
 
   defp event_hold(opts) do
     case {opts[:until_event], opts[:lift]} do
@@ -1589,6 +1599,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       |> Ash.read!()
 
     Enum.each(holds, &Ash.update!(&1, %{lifted_by: by(opts)}, action: :lift))
+    lifted("all", length(holds), opts)
     Mix.shell().info("lifted #{length(holds)} hold(s)")
   end
 
@@ -1624,6 +1635,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_staging(root, opts) do
     {:ok, n} = Lagrange.Loop.Staging.resume(root, by(opts))
+    lifted("staging", n, opts)
     Mix.shell().info("lifted #{n} staging hold(s)#{of(opts)}")
   end
 
@@ -1638,6 +1650,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_steward(opts) do
     {:ok, n} = Lagrange.Loop.Steward.Pause.resume(steward_of(opts), by(opts))
+    lifted("steward", n, opts)
     Mix.shell().info("lifted #{n} steward hold(s)#{of(opts)}")
   end
 
@@ -1787,11 +1800,13 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_stream(opts) do
     {:ok, n} = Lagrange.Loop.StreamCost.resume(cwd(), opts[:stream], by(opts))
+    lifted("stream:#{opts[:stream]}", n, opts)
     Mix.shell().info("lifted #{n} hold(s) of stream #{opts[:stream]}")
   end
 
   defp resume_change(opts) do
     {:ok, n} = Lagrange.Loop.Spend.resume(cwd(), opts[:change], by(opts))
+    lifted("change:#{opts[:change]}", n, opts)
     Mix.shell().info("lifted #{n} hold(s) of change #{opts[:change]}")
 
     if stays = Lagrange.Loop.FileHold.stays(cwd(), opts[:change]),
@@ -1803,6 +1818,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
 
   defp resume_unprioritized(opts) do
     {:ok, n} = Lagrange.Loop.PriorityHold.resume(cwd(), by(opts))
+    lifted("unprioritized", n, opts)
     Mix.shell().info("lifted #{n} unprioritized hold(s)")
   end
 

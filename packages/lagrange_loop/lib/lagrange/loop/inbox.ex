@@ -427,8 +427,10 @@ defmodule Lagrange.Loop.Inbox do
 
   @doc """
   Every item that waits on a decision in `root`, oldest first, each a map
-  with `:addressee`, `:kind`, `:severity`, `:change`, `:task`, `:reason`
-  and `:evidence`; `rows` are the base's changes as the watch reads them.
+  with `:id` (the short id that acts on it: the run's for an ask, the item's
+  for an item, the change's for a draft; `coding-loop/FR-2063`),
+  `:addressee`, `:kind`, `:severity`, `:change`, `:task`, `:reason` and
+  `:evidence`; `rows` are the base's changes as the watch reads them.
   """
   @spec entries(Path.t(), [map()]) :: [map()]
   def entries(root, rows) do
@@ -449,20 +451,24 @@ defmodule Lagrange.Loop.Inbox do
 
         reason = reason <> raised_note(folds[fold_key(run)])
 
+        run_short = String.slice(run.id, 0, 8)
+
         %{
+          id: run_short,
           addressee: Lagrange.Loop.Decide.addressee(root, run),
           kind: if(scr?(run.ask), do: "change_request", else: "ask"),
           severity: "normal",
           change: run.change,
           task: run.task,
           reason: reason,
-          evidence: "mix lagrange.loop log #{String.slice(run.loop_id, 0, 8)}"
+          evidence: "loop #{String.slice(run.loop_id, 0, 8)}; mix lagrange.loop log #{run_short}"
         }
       end
 
     drafts =
       for r <- rows, r.state == :awaiting_approval do
         %{
+          id: r.id,
           addressee: if(r.person == [], do: "orchestrator", else: "person"),
           kind: "approval",
           severity: "normal",
@@ -482,6 +488,7 @@ defmodule Lagrange.Loop.Inbox do
     own =
       for item <- items, item.kind not in ["digest", "raised"] do
         %{
+          id: String.slice(item.id, 0, 8),
           addressee: item.addressee,
           kind: item.kind,
           severity: item.severity,
