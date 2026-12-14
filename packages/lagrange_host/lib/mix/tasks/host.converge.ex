@@ -26,7 +26,9 @@ defmodule Mix.Tasks.Host.Converge do
   (`deployment/FR-1602`).
 
   Before any host step the source of the pin must hold the pinned commit; one that answers
-  and lacks it stops the converge on one `fail pin-source` row (`deployment/FR-9342`).
+  and lacks it stops the converge on one `fail pin-source` row (`deployment/FR-9342`). A play
+  stopped by a transient host fault (exit 4, a connection reset, a privilege escalation
+  timeout) runs again at most twice, each rerun after a `retry` row (`deployment/FR-9343`).
 
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
@@ -242,29 +244,70 @@ defmodule Mix.Tasks.Host.Converge do
       )
 
     runner = Keyword.get(deps, :runner, &System.cmd/3)
-
-    item =
-      case runner.(exe, cmd_args, [into: Report.stream(opts)] ++ cmd_opts) do
-        {_, 0} ->
-          Report.item("ok", "converge", if(check, do: "checked", else: "converged"))
-
-        {_, status} ->
-          Report.item(
-            "fail",
-            "converge",
-            "ansible-playbook exited #{status}",
-            "mix host.converge --dry-run"
-          )
-      end
+    {retries, item} = play(runner, {exe, cmd_args, cmd_opts}, opts, check, 1, [])
 
     Report.finish(
       "host.converge",
       [LagrangeHost.Source.item(source) | lag] ++
-        preflight ++ CheckReport.items(report) ++ [item],
+        preflight ++ retries ++ CheckReport.items(report) ++ [item],
       opts
     )
 
     if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
+  end
+
+  # The play, rerun at most twice when a transient host fault stopped it (`deployment/FR-9343`):
+  # ansible's unreachable exit 4, or output naming a connection reset or a privilege
+  # escalation timeout. Any other non-zero exit is a task failure and fails at once.
+  @runs 3
+  @faults [
+    {~r/connection reset by peer/i, "connection reset"},
+    {~r/timeout \(\d+s\) waiting for privilege escalation prompt/i,
+     "privilege escalation timeout"}
+  ]
+
+  defp play(runner, {exe, args, cmd_opts} = command, opts, check, run, retries) do
+    {out, status} =
+      runner.(exe, args, [into: LagrangeHost.Tee.new(Report.stream(opts))] ++ cmd_opts)
+
+    case {status, fault(status, LagrangeHost.Tee.text(out))} do
+      {0, _fault} ->
+        {Enum.reverse(retries),
+         Report.item("ok", "converge", if(check, do: "checked", else: "converged"))}
+
+      {_status, nil} ->
+        {Enum.reverse(retries), play_failed("ansible-playbook exited #{status}")}
+
+      {_status, fault} when run < @runs ->
+        row =
+          Report.item(
+            "warn",
+            "retry",
+            "run #{run} of #{@runs}: ansible-playbook exited #{status}: #{fault}; running the play again"
+          )
+
+        play(runner, command, opts, check, run + 1, [row | retries])
+
+      {_status, fault} ->
+        {Enum.reverse(retries),
+         play_failed("ansible-playbook exited #{status} on #{run} runs: #{fault}")}
+    end
+  end
+
+  defp play_failed(detail),
+    do: Report.item("fail", "converge", detail, "mix host.converge --dry-run")
+
+  defp fault(0, _text), do: nil
+
+  defp fault(status, text) do
+    named =
+      Enum.find_value(@faults, fn {pattern, name} -> Regex.match?(pattern, text) && name end)
+
+    cond do
+      named -> named
+      status == 4 -> "a host unreachable"
+      true -> nil
+    end
   end
 
   # The pin preflight: before any host step the source of the `lagrange` pin must hold the

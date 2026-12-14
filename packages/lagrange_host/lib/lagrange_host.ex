@@ -375,7 +375,8 @@ defmodule LagrangeHost do
          Map.get(vars, "LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
-      | check_report(opts[:check_report]) ++ LagrangeHost.Proxy.env(vars)
+      | check_report(opts[:check_report]) ++
+          ssh_patience(vars) ++ LagrangeHost.Proxy.env(vars)
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
@@ -394,6 +395,13 @@ defmodule LagrangeHost do
   @doc false
   @spec ansible_dir() :: Path.t()
   def ansible_dir, do: Path.join(priv(), "ansible")
+
+  # ssh retries and a connect timeout for the play (`deployment/FR-9343`), each unless the
+  # caller's environment sets it.
+  @ssh_patience [{"ANSIBLE_SSH_RETRIES", "3"}, {"ANSIBLE_TIMEOUT", "30"}]
+
+  defp ssh_patience(vars),
+    do: for({name, _value} = pair <- @ssh_patience, vars[name] in [nil, ""], do: pair)
 
   defp check_report(nil), do: []
 
