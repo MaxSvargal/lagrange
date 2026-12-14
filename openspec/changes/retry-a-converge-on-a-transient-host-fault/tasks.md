@@ -1,6 +1,6 @@
 ## 1. Plan
 
-- [ ] 1.1 Switch this change to the `lagrange` schema and write one `deployment` requirement per bullet of What Changes, with ids from `mix gatehouse.openspec.id_next deployment`. Verify `openspec validate retry-a-converge-on-a-transient-host-fault --strict` passes. {tokens: 30000} {tier: mechanical}
+- [x] 1.1 Switch this change to the `lagrange` schema and write one `deployment` requirement per bullet of What Changes, with ids from `mix gatehouse.openspec.id_next deployment`. Verify `openspec validate retry-a-converge-on-a-transient-host-fault --strict` passes. {tokens: 30000} {tier: mechanical}
   {no-behavior: planning only}
 
 ## 2. Build
