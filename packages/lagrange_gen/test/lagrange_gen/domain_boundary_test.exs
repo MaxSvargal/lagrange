@@ -12,6 +12,34 @@ defmodule LagrangeGen.DomainBoundaryTest do
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @moduletag timeout: 180_000
 
+  @tag subject: "verification/FR-1252/S1/do-not-intern-recipe-names"
+  test "a generated boundary exports the resource without interning its names" do
+    suffix = Integer.to_string(System.unique_integer([:positive]))
+    entity = "BoundaryItem" <> suffix
+    query = "list_boundary_items_" <> suffix
+
+    source = """
+    defmodule Shop.Sales do
+      use Ash.Domain, otp_app: :shop
+      resources do
+        resource Shop.Sales.#{entity} do
+          define :#{query}, action: :read
+        end
+      end
+    end
+    """
+
+    for name <- [entity, query],
+        do: assert_raise(ArgumentError, fn -> String.to_existing_atom(name) end)
+
+    declared = Boundaries.declare(source)
+    assert declared =~ "  use Boundary, top_level?: true, exports: [#{entity}]"
+    assert Boundaries.declare(declared) == declared
+
+    for name <- [entity, query],
+        do: assert_raise(ArgumentError, fn -> String.to_existing_atom(name) end)
+  end
+
   @sales """
   defmodule Shop.Sales do
     @moduledoc "Orders."
