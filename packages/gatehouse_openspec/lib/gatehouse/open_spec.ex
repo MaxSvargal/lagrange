@@ -52,8 +52,13 @@ defmodule Gatehouse.OpenSpec do
     metrics_targets: "metrics.tsv",
     chain_ceilings: [],
     scr_statuses: %{},
+    scr: [],
     person_markers: [],
-    id_remote: "server"
+    tiers: [:gate, :mechanical, :standard, :deep],
+    deep_capabilities: [],
+    tenant_fields: ["tenant_id"],
+    id_remote: "server",
+    debt: []
   ]
 
   @impl true
@@ -83,6 +88,12 @@ defmodule Gatehouse.OpenSpec do
 
   @impl Gatehouse.Config.Section
   def handback(merged, root, base), do: Gatehouse.OpenSpec.Renumber.run(merged, root, base)
+
+  @impl Gatehouse.Config.Section
+  def readonly_written(root, fork, paths),
+    do:
+      Gatehouse.OpenSpec.ArchiveMove.written(root, fork, paths) ++
+        Gatehouse.OpenSpec.ApproveReplay.written(root, fork, paths)
 
   @doc """
   The `openspec:` section under `root` with its defaults filled in. Keys:
@@ -162,6 +173,8 @@ defmodule Gatehouse.OpenSpec do
     `Gatehouse.OpenSpec.AshVerify.settings/1`.
   * `id_remote` -- the git remote that holds the id claims, `refs/ids/*`
     (`verification/FR-1158`), `"server"` by default; `nil`, none.
+  * `debt` -- the debt ledger's keys (`testing/FR-1439`, `FR-1441`), listed
+    at `Gatehouse.OpenSpec.Debt.settings/1`; `[]`, the defaults.
   * `metrics_targets` -- the file, relative to the root, holding the
     weekly report's targets (`verification/FR-1134`), `"metrics.tsv"` by
     default.
@@ -172,10 +185,16 @@ defmodule Gatehouse.OpenSpec do
   * `scr_statuses` -- a map from a product's own word on an SCR's
     `Status:` line to `proposed`, `accepted`, `rejected` or `superseded`
     (`verification/FR-1121`); `%{}`, the four words only.
+  * `scr` -- `[task_headers: [...]]`, the header lines besides `Tasks:` whose
+    items name tasks an SCR covers (`verification/FR-9148`); `[]`, none.
   * `person_markers` -- literal texts that mark a task a person does, as
     `["PERSON-COMMIT"]` (`coding-loop/FR-891`): the loop skips such a task
     as attended and `mix gatehouse.needs_person --migrate` rewrites the
     marker to `{person: person/<file>}`; `[]`, none.
+  * `tiers` -- the tier names a task's `{tier: NAME}` may carry
+    (`verification/FR-9144`); `deep_capabilities` and `tenant_fields` -- the
+    capabilities whose scenario ids and the fields whose names put a task on
+    `deep` (`verification/FR-9145`).
   """
   def settings(root \\ Gatehouse.Config.root()) do
     settings = validate(Gatehouse.Config.section(:openspec, root))

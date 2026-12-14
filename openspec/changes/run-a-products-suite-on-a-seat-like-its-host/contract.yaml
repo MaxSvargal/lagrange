@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-551/S1
+    test: test/loop_seat_packages_test.exs
+    app: lagrange_host
+  - id: deployment/FR-552/S1
+    test: test/loop_seat_cgroup_test.exs
+    app: lagrange_host
+  - id: deployment/FR-553/S1
+    test: test/loop_owner_group_test.exs
+    app: lagrange_host

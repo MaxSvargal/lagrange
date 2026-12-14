@@ -3,7 +3,8 @@ defmodule Lagrange.Loop.PlatformCrashTest do
   # the platform's own code ended the run and change otherwise;
   # coding-loop/FR-325 a platform crash starts again on new code or after a
   # doubling backoff; coding-loop/FR-326 past the limit it asks a person
-  # once and status shows the class.
+  # once and status shows the class; coding-loop/FR-2260 past the limit new
+  # code starts it once more.
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.Crashes
@@ -277,8 +278,8 @@ defmodule Lagrange.Loop.PlatformCrashTest do
     loops = for _ <- 1..3, do: crash!(root, &boom/4, "A")
     run = String.slice(List.last(loops).id, 0, 8)
 
-    assert tick(root).start == []
-    assert tick(root).start == []
+    assert tick(root, identity: "A").start == []
+    assert tick(root, identity: "A").start == []
     refute_received {:started, _, _, _}
 
     notices =
@@ -297,5 +298,26 @@ defmodule Lagrange.Loop.PlatformCrashTest do
 
     for loop <- loops,
         do: assert(text =~ "loop #{String.slice(loop.id, 0, 8)} c: failed (platform crash)")
+  end
+
+  @tag scenario: "coding-loop/FR-2260/S1"
+  test "past the limit, new code starts the change once and a crash on it keeps the breaker",
+       %{dir: dir} do
+    root = repo!(dir, @one)
+    for _ <- 1..3, do: crash!(root, &boom/4, "A")
+
+    assert tick(root, identity: "A").start == []
+    assert [_] = Enum.filter(Inbox.items(root), &(&1.kind == "crashed"))
+
+    assert tick(root, identity: "B").start == [["c"]]
+    assert_received {:started, "code", ["c"], opts}
+    assert [] = Enum.filter(Inbox.items(root), &(&1.kind == "crashed"))
+
+    Watch.run_started(root, opts[:loop].id, runner: &boom/4, identity: "B")
+
+    assert tick(root, identity: "B").start == []
+    refute_received {:started, _, _, _}
+    assert [item] = Enum.filter(Inbox.items(root), &(&1.kind == "crashed"))
+    assert item.reason =~ "its last 4 loops ended in a platform crash"
   end
 end

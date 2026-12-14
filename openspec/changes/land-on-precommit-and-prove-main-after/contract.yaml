@@ -1,0 +1,54 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1190/S1
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S2
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S3
+    test: test/pre_push_hook_test.exs
+    app: ops
+  - id: testing/FR-1190/S4
+    test: test/pre_push_claim_refs_test.exs
+    app: ops
+  - id: testing/FR-1190/S5
+    test: test/gatehouse/push_record_test.exs
+    app: gatehouse
+  - id: testing/FR-9158/S1
+    test: test/gatehouse/passed_precommit_test.exs
+    app: gatehouse
+  - id: testing/FR-9158/S2
+    test: test/gatehouse/passed_precommit_test.exs
+    app: gatehouse
+  - id: testing/FR-9158/S3
+    test: test/gatehouse/passed_precommit_test.exs
+    app: gatehouse
+  - id: testing/FR-1191/S1
+    test: test/gatehouse/push_record_test.exs
+    app: gatehouse
+  - id: testing/FR-1191/S2
+    test: test/gatehouse/passed_precommit_test.exs
+    app: gatehouse
+  - id: testing/FR-1286/S1
+    test: test/gatehouse/alias_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1286/S2
+    test: test/gatehouse/alias_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1286/S3
+    test: test/gatehouse/alias_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1286/S4
+    test: test/gatehouse/alias_check_test.exs
+    app: gatehouse
+  - id: testing/FR-1286/S5
+    test: test/gatehouse/alias_check_test.exs
+    app: gatehouse

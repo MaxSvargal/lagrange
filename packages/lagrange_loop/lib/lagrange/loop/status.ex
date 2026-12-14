@@ -49,10 +49,12 @@ defmodule Lagrange.Loop.Status do
         holds(root) <>
         held_runs(root) <>
         backoff(root) <>
+        handbacks(root) <>
         claims(root) <>
         in_progress(root) <>
         answers_waiting(root, profile) <>
         checkout_line(root) <>
+        Lagrange.Loop.PinWatch.lines(root) <>
         approved(root) <> text
 
     case profile do
@@ -688,18 +690,41 @@ defmodule Lagrange.Loop.Status do
     end
   end
 
-  # `coding-loop/FR-395/S2`: the live claims on the remote, with their holders.
+  defp handbacks(root) do
+    case Lagrange.Loop.Handbacks.lines(root) do
+      [] -> ""
+      lines -> Enum.join(lines, "\n") <> "\n\n"
+    end
+  end
+
+  # `coding-loop/FR-395/S2`, `coding-loop/FR-392`: the live claims on the
+  # remote, with their holder's branch, host and age.
   defp claims(root) do
-    case Lagrange.Loop.Claims.read(root) |> Enum.sort() do
+    case Lagrange.Loop.Claims.live(root) do
       [] ->
-        ""
+        "Claims: none\n\n"
 
       claims ->
         Enum.join(
-          ["Claims:" | Enum.map(claims, fn {c, h} -> "  #{c}: claimed by #{h}" end)],
+          ["Claims:" | Enum.map(claims, &"  #{&1.change}: claimed by #{&1.holder}, #{age(&1)}")],
           "\n"
         ) <>
           "\n\n"
+    end
+  end
+
+  defp age(%{time: nil}), do: "age unknown"
+  defp age(%{time: at}), do: Lagrange.Loop.HoldLift.age(at) <> " old"
+
+  defp claims_json(root) do
+    for c <- Lagrange.Loop.Claims.live(root) do
+      %{
+        "change" => c.change,
+        "branch" => c.branch,
+        "host" => c.host,
+        "since" => c.time && DateTime.to_iso8601(c.time),
+        "age_minutes" => c.time && div(DateTime.diff(DateTime.utc_now(), c.time), 60)
+      }
     end
   end
 
@@ -726,7 +751,10 @@ defmodule Lagrange.Loop.Status do
           }
         ),
       "metrics" => metrics(events),
-      "output" => output(root)
+      "output" => output(root),
+      "handbacks" => Lagrange.Loop.Handbacks.json(root),
+      "pins" => Lagrange.Loop.PinWatch.json(root),
+      "claims" => claims_json(root)
     }
   end
 

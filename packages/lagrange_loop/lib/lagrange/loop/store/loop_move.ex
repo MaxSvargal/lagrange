@@ -16,7 +16,7 @@ defmodule Lagrange.Loop.Store.LoopMove do
 
   alias Lagrange.Loop.Store.{Event, Lease, Loop, TaskRun}
 
-  @ends [:converged, :stalled, :refused, :failed, :stopped]
+  @ends [:converged, :stalled, :refused, :failed, :stopped, :abandoned]
   @moves %{
     finish: %{running: [:waiting | @ends], waiting: @ends},
     park: %{running: [:waiting]},
@@ -114,6 +114,34 @@ defmodule Lagrange.Loop.Store.LoopMove do
     |> Ash.Query.filter(repo_root == ^root and outcome == :waiting)
     |> Ash.read!()
     |> Enum.flat_map(&settle_loop/1)
+  end
+
+  @doc """
+  Gives back each key of `root` whose loop ended with an outcome other than
+  `waiting`, recording a `key_given_back` event (`coding-loop/FR-10008`);
+  the changes freed.
+  """
+  @spec give_back_ended(Path.t()) :: [String.t()]
+  def give_back_ended(root) do
+    for lease <- Lease |> Ash.Query.filter(repo_root == ^root) |> Ash.read!(),
+        {:ok, %{outcome: outcome} = loop} <- [Ash.get(Loop, lease.loop_id)],
+        outcome in @ends do
+      Ash.destroy!(lease, action: :give_back)
+
+      Ash.create!(
+        Event,
+        %{
+          loop_id: loop.id,
+          repo_root: root,
+          change: lease.change,
+          kind: "key_given_back",
+          data: %{"loop" => loop.id, "outcome" => to_string(outcome), "holder" => lease.holder}
+        },
+        action: :record
+      )
+
+      lease.change
+    end
   end
 
   @doc """

@@ -15,13 +15,17 @@ defmodule Gatehouse.Tests.Settings do
   item a step's cut makes, its seconds the smallest lane prediction a
   directory's ratio counts (`testing/FR-1303`, `testing/FR-1304`);
   `merge_floor:` (seconds, none) replaces the measured floor of
-  `testing/FR-1331`; `long_pole:` (0.5, 0 off) is the share of a step's
+  `testing/FR-1331`; `fallback_test_ms:` (100) is the time a test of an
+  unrecorded file counts when the store records no test (`testing/FR-1606`);
+  `long_pole:` (0.5, 0 off) is the share of a step's
   predicted wall time from which an item starts first (`testing/FR-1360`);
   `admission_window:` (5) is how many idle readings the
   lane pool averages (`testing/FR-1305`). `fixture_builders:`
   (`[{module, function}]`, none) names the builders a `setup` that ignores
   its context may not call, read by `LagrangeGen.TestHygiene`'s
-  `setup_rebuilds` rule (`testing/FR-1100`). None changes a test's key. `inert_uses:` names the
+  `setup_rebuilds` rule (`testing/FR-1100`). `retired_helpers:`
+  (`[{key, matcher, replacement}]`, none) names the helpers
+  `Gatehouse.Tests.RetiredHelpers` holds to their rows (`testing/FR-1838`). None changes a test's key. `inert_uses:` names the
   modules whose `use` does not drive the module that has it in the node
   reach (`testing/FR-1296`).
 
@@ -74,6 +78,7 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    fallback_test_ms: 100,
     long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
@@ -110,10 +115,12 @@ defmodule Gatehouse.Tests.Settings do
     targets: [],
     item_floor: [files: 4, seconds: 20],
     merge_floor: nil,
+    fallback_test_ms: 100,
     long_pole: 0.5,
     admission_window: 5,
     inert_uses: [],
     fixture_builders: [],
+    retired_helpers: [],
     partitions: :auto,
     scenario_tags: [:scenario],
     scenario_results: nil,
@@ -168,6 +175,7 @@ defmodule Gatehouse.Tests.Settings do
       targets: section[:targets],
       item_floor: Keyword.validate!(section[:item_floor], files: 4, seconds: 20),
       merge_floor: section[:merge_floor],
+      fallback_test_ms: fallback_test_ms!(section[:fallback_test_ms]),
       long_pole: long_pole!(section[:long_pole]),
       admission_window: section[:admission_window],
       inert_uses: section[:inert_uses],
@@ -222,6 +230,13 @@ defmodule Gatehouse.Tests.Settings do
           "tests: [partitions:] must be a positive integer or :auto, got: #{inspect(other)}"
   end
 
+  defp fallback_test_ms!(ms) when is_integer(ms) and ms > 0, do: ms
+
+  defp fallback_test_ms!(other) do
+    raise ArgumentError,
+          "tests: [fallback_test_ms:] must be a positive integer, got: #{inspect(other)}"
+  end
+
   defp long_pole!(share) when is_number(share) and share >= 0, do: share / 1
 
   defp long_pole!(other) do
@@ -236,9 +251,11 @@ defmodule Gatehouse.Tests.Settings do
   @unkeyed [
     :item_floor,
     :merge_floor,
+    :fallback_test_ms,
     :long_pole,
     :admission_window,
     :fixture_builders,
+    :retired_helpers,
     :partitions,
     :scenario_tags,
     :scenario_results

@@ -3,7 +3,7 @@
 defmodule Lagrange.Loop.SessionSpendTest do
   use Lagrange.Loop.Case, async: true
 
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @tag scenario: "coding-loop/FR-285/S1"
   test "a session over its total halts and parks blocked", %{dir: dir} do
@@ -42,7 +42,7 @@ defmodule Lagrange.Loop.SessionSpendTest do
     refute first.halted
     assert events(loop, "overflow") == []
     assert [%{data: turn}] = events(loop, "turn")
-    assert turn["weighted"] == 2_068_400
+    assert turn["weighted"] == 1_171_900
     assert turn["turn_peak"] == 160_002
 
     contexts = Enum.sum(for c <- calls, do: c.input + c.cache_creation + c.cache_read)
@@ -59,17 +59,17 @@ defmodule Lagrange.Loop.SessionSpendTest do
     call = %{input: 2, cache_creation: 400, cache_read: 100_000, output: 100}
 
     {{:ok, :waiting, loop}, script} =
-      run_loop(root, ["c"], [%{calls: List.duplicate(call, 400)}])
+      run_loop(root, ["c"], [%{calls: List.duplicate(call, 700)}])
 
     [first] = ScriptedAgent.requests(script)
     assert first.halted
     assert [%{data: %{"kind" => "total", "outcome" => "blocked"}}] = events(loop, "overflow")
     assert [%{data: turn}] = events(loop, "turn")
-    assert turn["input"] == 360 * 2
+    assert turn["input"] == 576 * 2
     [run] = runs(loop)
     assert run.state == :waiting
-    assert run.ask =~ "3960720"
-    assert run.ask =~ "3960000"
+    assert run.ask =~ "3457152"
+    assert run.ask =~ "3454000"
   end
 
   @tag scenario: "coding-loop/FR-376/S1"

@@ -3,7 +3,8 @@ defmodule LagrangeHost.LoopHostHealthTest do
   # lagrange timers of the system and of each loop account, names a scope it
   # cannot read, names the beams that compile or test on the host
   # (coding-loop/FR-1920), and the loop_host role installs it with the health pass's
-  # service and its two-minute timer.
+  # service and its two-minute timer; deployment/FR-2637 the pass reads only what answers at once, raises a late
+  # probe stamp or a pass that ended other than success, and holds each step and itself to a wall.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -44,12 +45,12 @@ defmodule LagrangeHost.LoopHostHealthTest do
     "ssh" => "#!/bin/sh\necho \"$*\" >> \"$STUB_LOG\"\necho \"3.5 64\"\n"
   }
 
-  defp collect(dir, accounts) do
+  defp collect(dir, accounts, overrides \\ %{}) do
     stub = Path.join(dir, "systemctl")
     File.write!(stub, @systemctl)
     File.chmod!(stub, 0o755)
 
-    for {name, body} <- @stubs do
+    for {name, body} <- Map.merge(@stubs, overrides) do
       File.write!(Path.join(dir, name), body)
       File.chmod!(Path.join(dir, name), 0o755)
     end
@@ -70,21 +71,81 @@ defmodule LagrangeHost.LoopHostHealthTest do
     File.write!(conf, "LAGRANGE_MIX_HOST=gate@ci\nLAGRANGE_MIX_REPOS=lagrange\n")
     out = Path.join(dir, "units")
 
-    {_, status} =
-      System.cmd(@collector, [out | accounts],
-        env: [
-          {"LAGRANGE_SYSTEMCTL", stub},
-          {"LAGRANGE_JOURNALCTL", Path.join(dir, "journalctl")},
-          {"LAGRANGE_ID", Path.join(dir, "id")},
-          {"LAGRANGE_MIX_SSH", Path.join(dir, "ssh")},
-          {"LAGRANGE_MIX_CONF", conf},
-          {"LAGRANGE_PROC", proc},
-          {"STUB_LOG", Path.join(dir, "log")}
-        ],
-        stderr_to_stdout: true
-      )
+    statuses =
+      for mode <- [["--probe"], []] do
+        {_, status} =
+          System.cmd(@collector, mode ++ [out | accounts],
+            env: [
+              {"LAGRANGE_SYSTEMCTL", stub},
+              {"LAGRANGE_JOURNALCTL", Path.join(dir, "journalctl")},
+              {"LAGRANGE_ID", Path.join(dir, "id")},
+              {"LAGRANGE_MIX_SSH", Path.join(dir, "ssh")},
+              {"LAGRANGE_MIX_CONF", conf},
+              {"LAGRANGE_PROC", proc},
+              {"STUB_LOG", Path.join(dir, "log")}
+            ],
+            stderr_to_stdout: true
+          )
 
-    {status, out}
+        status
+      end
+
+    {Enum.max(statuses), out}
+  end
+
+  @refusing_ssh "#!/bin/sh\necho 'gate@130.0.0.1: Permission denied (publickey).' >&2\nexit 255\n"
+
+  defp checkhost_line(out),
+    do: out |> Path.join("checkhost-gate@ci.txt") |> File.read!() |> String.split(" ")
+
+  @tag scenario: "coding-loop/FR-2169/S1"
+  test "the collector counts a check host's consecutive publickey refusals and carries the first failure's time",
+       %{tmp_dir: dir} do
+    refusing = %{"ssh" => @refusing_ssh}
+
+    {0, out} = collect(dir, [], refusing)
+    [t1, "255", "publickey", first, "1", "3\n"] = checkhost_line(out)
+    assert first == t1
+
+    {0, ^out} = collect(dir, [], refusing)
+    [_, "255", "publickey", ^first, "2", "3\n"] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [], refusing)
+    [_, "255", "publickey", ^first, "3", "3\n"] = checkhost_line(out)
+
+    refute File.exists?(Path.join(out, "unread-gate@ci.txt")),
+           "a refusing check host is not a units fault"
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S1"
+  test "the collector tells host-key, timeout, unreachable and other failures apart", %{
+    tmp_dir: dir
+  } do
+    for {body, class} <- [
+          {"echo 'REMOTE HOST IDENTIFICATION HAS CHANGED!' >&2; exit 255", "host-key"},
+          {"echo 'ssh: connect to host x port 22: Connection timed out' >&2; exit 255",
+           "timeout"},
+          {"echo 'ssh: connect to host x port 22: Connection refused' >&2; exit 255",
+           "unreachable"},
+          {"echo 'boom' >&2; exit 1", "other"}
+        ] do
+      File.rm_rf!(Path.join(dir, "units"))
+      {0, out} = collect(dir, [], %{"ssh" => "#!/bin/sh\n" <> body <> "\n"})
+      assert [_, _, ^class, _, "1", _] = checkhost_line(out)
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-2169/S2"
+  test "a successful probe resets the count and names the class ok", %{tmp_dir: dir} do
+    {0, out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    {0, ^out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    assert [_, _, "publickey", _, "2", _] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [])
+    assert [_, "0", "ok", "-", "0", "3\n"] = checkhost_line(out)
+
+    {0, ^out} = collect(dir, [], %{"ssh" => @refusing_ssh})
+    assert [_, _, "publickey", _, "1", _] = checkhost_line(out)
   end
 
   @tag scenario: "deployment/FR-1616/S1"
@@ -93,7 +154,7 @@ defmodule LagrangeHost.LoopHostHealthTest do
     {0, out} = collect(dir, ["dev1"])
 
     assert File.ls!(out) |> Enum.sort() ==
-             ~w(agents-host.txt builds-host.txt checkload-gate@ci.txt failed-dev1.txt failed-system.txt fallback-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt seats-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
+             ~w(.stamp-disk .stamp-probe agents-host.txt bare-dev1.txt builds-host.txt checkhost-gate@ci.txt checkload-gate@ci.txt checkout-dev1.txt failed-dev1.txt failed-system.txt fallback-host.txt forward-host.txt heartbeat.txt killed-host.txt restarts-dev1.txt restarts-system.txt seats-host.txt slow-host.txt timers-dev1.txt timers-system.txt units-dev1.txt)
 
     assert File.read!(Path.join(out, "failed-dev1.txt")) =~ "lagrange-dev1-x.service"
     assert File.read!(Path.join(out, "timers-system.txt")) =~ "Id=lagrange-system.timer"
@@ -212,17 +273,19 @@ defmodule LagrangeHost.LoopHostHealthTest do
     File.write!(conf, "LAGRANGE_MIX_HOST=gate@seat\nLAGRANGE_MIX_REPOS=\"lagrange resher\"\n")
     out = Path.join(dir, "units")
 
-    {_, 0} =
-      System.cmd(@collector, [out],
-        env: [
-          {"LAGRANGE_SYSTEMCTL", stub},
-          {"LAGRANGE_PS", ps},
-          {"LAGRANGE_PROC", proc},
-          {"LAGRANGE_MIX_CONF", conf},
-          {"LAGRANGE_MIX_SSH", ssh}
-        ],
-        stderr_to_stdout: true
-      )
+    for mode <- [["--probe"], []] do
+      {_, 0} =
+        System.cmd(@collector, mode ++ [out],
+          env: [
+            {"LAGRANGE_SYSTEMCTL", stub},
+            {"LAGRANGE_PS", ps},
+            {"LAGRANGE_PROC", proc},
+            {"LAGRANGE_MIX_CONF", conf},
+            {"LAGRANGE_MIX_SSH", ssh}
+          ],
+          stderr_to_stdout: true
+        )
+    end
 
     assert File.read!(Path.join(out, "builds-host.txt")) ==
              "build 101 300 dev1 #{Path.join(dir, "a")}\nfallback 103 200 dev2 #{Path.join(dir, "c")}\n"
@@ -259,14 +322,157 @@ defmodule LagrangeHost.LoopHostHealthTest do
 
     assert File.stat!(script).mode |> Bitwise.band(0o111) != 0
     service = File.read!(Path.join(units, "lagrange-health.service"))
-    assert service =~ "ExecStartPre=+#{script} /run/lagrange-health dev1 dev2\n"
+
+    assert service =~
+             "ExecStartPre=+/usr/bin/timeout 20 #{script} /run/lagrange-health dev1 dev2\n"
+
     access = Path.join(Path.dirname(script), "lagrange-agent-share-access")
     assert File.stat!(access).mode |> Bitwise.band(0o111) != 0
-    assert service =~ "ExecStartPre=+#{access} lagrange-steward /home 180 dev1 dev2\n"
+    refute service =~ access
+    probe = File.read!(Path.join(units, "lagrange-health-probe.service"))
+    assert probe =~ "ExecStartPre=+#{access} lagrange-steward /home 180 dev1 dev2\n"
     assert service =~ "health --units /run/lagrange-health --agent-share --disk"
     assert service =~ "exec mix lagrange.loop health --units /run/lagrange-health"
     assert service =~ "--slo'\n"
     assert service =~ "User=lagrange-steward\n"
     assert File.read!(Path.join(units, "lagrange-health.timer")) =~ "OnUnitActiveSec=2min\n"
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
+  @tag scenario: "coding-loop/FR-1648/S5"
+  test "the health unit reads the mirror of every loop repository", %{tmp_dir: dir} do
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    root = Path.join(dir, "srv/git")
+
+    play(
+      dir,
+      %{
+        "lagrange_steward_create_account" => false,
+        "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_unit_dir" => units,
+        "lagrange_steward_etc" => Path.join(dir, "etc"),
+        "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
+        "lagrange_health_units_script" => Path.join(dir, "bin/lagrange-health-units"),
+        "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
+        "lagrange_loop_mirror_root" => root,
+        "lagrange_loop_repos" => [%{"name" => "demo"}, %{"name" => "other"}]
+      },
+      ["health.yml"],
+      []
+    )
+
+    service = File.read!(Path.join(units, "lagrange-health.service"))
+    assert service =~ " --mirrors #{root}/demo.git:#{root}/other.git --slo"
+  end
+
+  @tag :local_play
+  @tag timeout: 300_000
+  @tag scenario: "deployment/FR-2637/S4"
+  test "the role walls the pass and runs the walks and the network probes beside it", %{
+    tmp_dir: dir
+  } do
+    units = Path.join(dir, "units")
+    File.mkdir_p!(units)
+    script = Path.join(dir, "bin/lagrange-health-units")
+    File.mkdir_p!(Path.dirname(script))
+
+    play(
+      dir,
+      %{
+        "lagrange_steward_create_account" => false,
+        "lagrange_steward_file_owner" => user(),
+        "lagrange_steward_unit_dir" => units,
+        "lagrange_steward_etc" => Path.join(dir, "etc"),
+        "lagrange_steward_checkout" => Path.join(dir, "steward/lagrange"),
+        "lagrange_health_units_script" => script,
+        "lagrange_health_trainq_script" => Path.join(dir, "bin/lagrange-health-trainq"),
+        "lagrange_health_accounts" => ["dev1", "dev2"],
+        "lagrange_agent_share_accounts" => ["dev1", "dev2"]
+      },
+      ["health.yml"],
+      []
+    )
+
+    read = &File.read!(Path.join(units, &1))
+    pass = read.("lagrange-health.service")
+    assert pass =~ "TimeoutStartSec=5min\n"
+    assert pass =~ "Environment=\"LAGRANGE_HEALTH_STEP_SECONDS=5\"\n"
+
+    assert pass =~
+             "ExecStopPost=/bin/sh -c 'echo \"$$SERVICE_RESULT\" > /run/lagrange-health/.pass-result'\n"
+
+    refute pass =~ "--probe"
+
+    probe = read.("lagrange-health-probe.service")
+    assert probe =~ "ExecStart=+#{script} --probe /run/lagrange-health dev1 dev2\n"
+    assert probe =~ "fetch --quiet origin +refs/heads/green:refs/remotes/origin/green\n"
+    assert probe =~ "IOSchedulingClass=idle\n"
+
+    disk = read.("lagrange-health-disk.service")
+    assert disk =~ "ExecStart=#{script} --disk /run/lagrange-health dev1 dev2\n"
+    assert disk =~ "Environment=\"LAGRANGE_SEAT_ROOT=lane-gate\"\n"
+    assert disk =~ "Nice=19\nIOSchedulingClass=idle\n"
+
+    assert read.("lagrange-health-probe.timer") =~ "OnUnitInactiveSec=1min\n"
+    assert read.("lagrange-health-disk.timer") =~ "OnUnitInactiveSec=10min\n"
+  end
+
+  defp pass(dir, out, env) do
+    stub = Path.join(dir, "systemctl")
+    File.write!(stub, @systemctl)
+    File.chmod!(stub, 0o755)
+
+    System.cmd(@collector, [out],
+      env:
+        [
+          {"LAGRANGE_SYSTEMCTL", stub},
+          {"LAGRANGE_MIX_CONF", Path.join(dir, "absent.env")},
+          {"LAGRANGE_PROC", Path.join(dir, "proc")},
+          {"STUB_LOG", Path.join(dir, "log")}
+        ] ++ env,
+      stderr_to_stdout: true
+    )
+  end
+
+  @tag scenario: "deployment/FR-2637/S2"
+  test "a probe stamp past its bound and a pass that timed out are each a slow line", %{
+    tmp_dir: dir
+  } do
+    out = Path.join(dir, "units")
+    {_, 0} = pass(dir, out, [])
+    assert File.read!(Path.join(out, "slow-host.txt")) == "", "a missing stamp counts from now"
+
+    now = System.os_time(:second)
+    File.write!(Path.join(out, ".stamp-probe"), "#{now - 900}\n")
+    File.write!(Path.join(out, ".stamp-disk"), "#{now - 60}\n")
+    File.write!(Path.join(out, ".pass-result"), "timeout\n")
+    {_, 0} = pass(dir, out, [])
+
+    assert [probe, "pass ended timeout"] =
+             out |> Path.join("slow-host.txt") |> File.read!() |> String.split("\n", trim: true)
+
+    assert probe =~ ~r/^probe last finished 9\d\d s ago, over its bound of 600 s$/
+    File.write!(Path.join(out, ".pass-result"), "success\n")
+    {_, 0} = pass(dir, out, [{"LAGRANGE_HEALTH_PROBE_BOUND", "3600"}])
+    assert File.read!(Path.join(out, "slow-host.txt")) == ""
+  end
+
+  @tag scenario: "deployment/FR-2637/S3"
+  test "a step past its wall is its scope's unread file and the pass still ends", %{
+    tmp_dir: dir
+  } do
+    out = Path.join(dir, "units")
+    ps = Path.join(dir, "ps")
+    File.write!(ps, "#!/bin/sh\nexec sleep 30\n")
+    File.chmod!(ps, 0o755)
+    started = System.monotonic_time(:millisecond)
+
+    {_, 0} = pass(dir, out, [{"LAGRANGE_PS", ps}, {"LAGRANGE_HEALTH_STEP_SECONDS", "1"}])
+
+    assert System.monotonic_time(:millisecond) - started < 10_000
+    assert File.read!(Path.join(out, "unread-host.txt")) =~ "builds host: timed out after 1 s"
+    assert File.exists?(Path.join(out, "heartbeat.txt"))
   end
 end

@@ -3,7 +3,9 @@ lagrange_accounts:
   build: {name: "{{ lagrange_product }}-ci", home: "/var/lib/{{ lagrange_product }}-ci"}
   cutover: {name: "{{ lagrange_product }}-deploy", home: "/var/lib/{{ lagrange_product }}-deploy"}
 lagrange_agent_cli_prefix: "/opt/{{ lagrange_product }}/agent-cli"
+lagrange_build_dir: "/opt/{{ lagrange_product }}/build"
 lagrange_db_socket: /var/run/postgresql
+lagrange_deploy_lib: "/usr/local/lib/lagrange/{{ lagrange_product }}"
 lagrange_default_slot_table:
   a: {port_base: 4000, dist_port: 4370}
   b: {port_base: 4100, dist_port: 4470}
@@ -17,7 +19,8 @@ lagrange_host_other_tenants: "{{ lagrange_host_rows | rejectattr('name', 'in', l
 lagrange_host_products: "{{ lagrange_products | default([{'name': lagrange_product}]) }}"
 lagrange_host_rows: "{{ lagrange_host_allocation if lagrange_host_allocation is defined else [{'epmd_port': 4369, 'slots': lagrange_default_slot_table | default({}), 'subid_count': 65536}] | product(lagrange_host_products + lagrange_host_guests) | map('combine') | list }}"
 lagrange_host_tenant: "{{ lagrange_host is defined or lagrange_host_owner is defined }}"
-lagrange_instance_release: "{{ (lagrange_host_rows | selectattr('name', 'equalto', lagrange_product) | first | default({})).release | default('') }}"
+lagrange_instance_row: "{{ lagrange_host_rows | selectattr('name', 'equalto', lagrange_product) | first | default({}) }}"
+lagrange_instance_release: "{{ lagrange_instance_row.release | default('') }}"
 lagrange_memtotal_mb: "{{ ansible_facts['memtotal_mb'] }}"
 lagrange_mise_data: "/opt/{{ lagrange_product }}/mise"
 lagrange_node_version: "{{ lagrange_toolchain_pins.node }}"

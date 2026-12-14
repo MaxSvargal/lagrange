@@ -31,4 +31,5 @@
 
 ## 5. Gates
 
-- [ ] 5.1 Run `mix precommit` and `openspec validate retry-a-stalled-change-when-its-base-moves --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 5.1 Run `mix precommit` and `openspec validate retry-a-stalled-change-when-its-base-moves --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+  Gate record (2026-12-12, lane lgretry-1212): `lagrange-lane-run lagrange precommit --wait 7000` exit 0, "precommit: green on base main at 9fad4ac14, tree f37943dddb87" on head 9e6b2b7c78; `openspec validate retry-a-stalled-change-when-its-base-moves --strict` valid.

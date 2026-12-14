@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-9160/S1
+    test: test/gatehouse/tests/hermetic_git_test.exs
+    app: gatehouse
+  - id: testing/FR-9161/S1
+    test: test/lagrange_gen/test_hygiene_bare_init_test.exs
+    app: lagrange_gen
+  - id: testing/FR-9161/S2
+    test: test/lagrange_gen/test_hygiene_bare_init_test.exs
+    app: lagrange_gen
+  - id: deployment/FR-2625/S1
+    test: test/loop_host_bare_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2625/S2
+    test: test/loop_host_bare_checkout_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2625/S3
+    test: test/lagrange/loop/health_pass/bare_checkout_test.exs
+    app: lagrange_loop

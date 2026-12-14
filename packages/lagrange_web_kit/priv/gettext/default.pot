@@ -73,7 +73,8 @@ msgid "Back to the studio"
 msgstr ""
 
 #: lib/lagrange_web/auth_overrides.ex
-#, elixir-autogen
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
 msgid "Change password"
 msgstr ""
 
@@ -97,6 +98,11 @@ msgstr ""
 msgid "Confirm password"
 msgstr ""
 
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm the new password"
+msgstr ""
+
 #: lib/lagrange_web/front_door_auth_overrides.ex
 #, elixir-autogen
 msgid "Create account"
@@ -105,6 +111,11 @@ msgstr ""
 #: lib/lagrange_web/front_door_auth_overrides.ex
 #, elixir-autogen
 msgid "Creating account ..."
+msgstr ""
+
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "Current password"
 msgstr ""
 
 #: lib/lagrange_web/format.ex
@@ -141,6 +152,11 @@ msgstr ""
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "February"
+msgstr ""
+
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "Forgot your current password? Get a reset link by mail"
 msgstr ""
 
 #: lib/lagrange_web/auth/reset_form.ex
@@ -186,6 +202,11 @@ msgstr ""
 #: lib/lagrange_web/live/passkeys_live.ex
 #, elixir-autogen, elixir-format
 msgid "Name"
+msgstr ""
+
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "New password"
 msgstr ""
 
 #: lib/lagrange_web/plugs/bind_organization.ex
@@ -259,6 +280,7 @@ msgid "Passkeys are not available right now."
 msgstr ""
 
 #: lib/lagrange_web/auth/identity_form.ex
+#: lib/lagrange_web/live/password_live.ex
 #, elixir-autogen, elixir-format
 msgid "Password"
 msgstr ""
@@ -331,6 +353,11 @@ msgstr ""
 #: lib/lagrange_web/format.ex
 #, elixir-autogen, elixir-format
 msgid "September"
+msgstr ""
+
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "Set a new password"
 msgstr ""
 
 #: lib/lagrange_web/auth_overrides.ex
@@ -485,6 +512,11 @@ msgstr ""
 #: lib/lagrange_web/controllers/auth_controller.ex
 #, elixir-autogen
 msgid "Your password has successfully been reset"
+msgstr ""
+
+#: lib/lagrange_web/live/password_live.ex
+#, elixir-autogen, elixir-format
+msgid "Your password was changed."
 msgstr ""
 
 #: lib/lagrange_web/live/passkeys_live.ex

@@ -7,6 +7,9 @@ defmodule Gatehouse.OpenSpec.Chains do
   unmet dependency at depth 1), the longest chain walked back through
   unmet dependencies, the changes with every task ticked that are not
   archived, and the five changes the most changes wait on transitively.
+  A deferred change is left out of every figure and listed apart, with the
+  deferred tasks of the open changes (`verification/FR-9167`,
+  `verification/FR-9168`).
   The roadmap's rule decides what is met; nothing is written but by
   `write/2`, which only lowers the two scalar ceilings of `ceilings/1`.
   """
@@ -88,7 +91,9 @@ defmodule Gatehouse.OpenSpec.Chains do
   @doc "The figures of `roadmap`, built under `rule` (`:met` or `:archived`)."
   @spec figures(Gatehouse.OpenSpec.Roadmap.t(), :met | :archived) :: t()
   def figures(roadmap, rule) do
-    rows = Enum.sort_by(roadmap.changes, & &1.id)
+    {deferred, rows} =
+      roadmap.changes |> Enum.sort_by(& &1.id) |> Enum.split_with(&(&1.state == :deferred))
+
     open = length(rows)
     waiting = for row <- rows, row.unmet_dependencies != [] and row.free == [], do: row.id
     dependents = dependents(rows)
@@ -115,11 +120,14 @@ defmodule Gatehouse.OpenSpec.Chains do
       in_a_cycle: Enum.count(rows, &(&1.wave == nil)),
       longest_chain: longest(rows),
       finished: for(row <- rows, finished?(row), do: row.id),
-      most_waited_on: most_waited_on(rows, dependents)
+      most_waited_on: most_waited_on(rows, dependents),
+      deferred_changes: Enum.map(deferred, & &1.id),
+      deferred_tasks: rows |> Enum.map(& &1.tasks.deferred) |> Enum.sum()
     }
   end
 
-  defp finished?(%{tasks: %{ticked: ticked, total: total}}), do: total > 0 and ticked == total
+  defp finished?(%{tasks: %{ticked: ticked, total: total, deferred: deferred}}),
+    do: total + deferred > 0 and ticked == total
 
   defp share(_part, 0), do: 0
   defp share(part, whole), do: round(part * 100 / whole)
@@ -144,9 +152,9 @@ defmodule Gatehouse.OpenSpec.Chains do
       row.unmet_dependencies
       |> Enum.map(&by_id[&1])
       |> Enum.filter(&(&1 && &1.wave == row.wave - 1))
-      |> Enum.min_by(& &1.id)
+      |> Enum.min_by(& &1.id, fn -> nil end)
 
-    [row.id | walk(next, by_id)]
+    [row.id | if(next, do: walk(next, by_id), else: [])]
   end
 
   defp dependents(rows) do
@@ -212,6 +220,7 @@ defmodule Gatehouse.OpenSpec.Chains do
     depths: #{depths}#{if f.in_a_cycle > 0, do: " (#{f.in_a_cycle} in a cycle)", else: ""}
     longest chain: #{chain}
     every task ticked, not archived: #{length(f.finished)}#{if f.finished != [], do: " (" <> Enum.join(f.finished, ", ") <> ")", else: ""}
+    deferred: #{length(f.deferred_changes)} changes#{if f.deferred_changes != [], do: " (" <> Enum.join(f.deferred_changes, ", ") <> ")", else: ""}, #{f.deferred_tasks} tasks
     most waited on:
     #{top}\
     """

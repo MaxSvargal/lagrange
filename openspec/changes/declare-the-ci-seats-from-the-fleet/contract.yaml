@@ -1,0 +1,15 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-2075/S1
+    test: packages/gatehouse/test/gatehouse/ci_seat_test.exs
+    app: gatehouse
+  - id: testing/FR-2075/S2
+    test: packages/gatehouse/test/gatehouse/ci_seat_test.exs
+    app: gatehouse

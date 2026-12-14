@@ -113,6 +113,20 @@ defmodule Lagrange.Observability.Metrics do
       counter(Names.name(prefix, :count), event_name: prefix, reporter_options: [nav: "funnels"])
     ]
 
+  defp for_entry(%{kind: :experiment, prefix: prefix}, _thresholds),
+    do: [
+      counter(Names.name(prefix ++ [:enrolled], :count),
+        event_name: prefix ++ [:enrolled],
+        tags: [:experiment, :variant],
+        reporter_options: [nav: "experiments"]
+      ),
+      counter(Names.name(prefix ++ [:goal], :count),
+        event_name: prefix ++ [:goal],
+        tags: [:experiment, :variant, :goal],
+        reporter_options: [nav: "experiments"]
+      )
+    ]
+
   defp extra(%{kind: :step, prefix: prefix}, opts) do
     nav = Keyword.fetch!(opts, :reporter_options)
 

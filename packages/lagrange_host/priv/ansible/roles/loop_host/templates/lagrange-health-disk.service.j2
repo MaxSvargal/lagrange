@@ -1,0 +1,12 @@
+# Written by the loop_host role (deployment/FR-2637, coding-loop/FR-2242); a hand edit is restored.
+[Unit]
+Description=The health pass's seat disk walk, one tree at a time, outside the pass
+
+[Service]
+Type=oneshot
+Environment="LAGRANGE_SEAT_ROOT={{ lagrange_loop_lane_gate_dir | regex_replace('^~/', '') }}"
+ExecStart={{ lagrange_health_units_script }} --disk {{ lagrange_health_units_dir }} {{ lagrange_health_accounts | join(' ') }}
+TimeoutStartSec=3h
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle

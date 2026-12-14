@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9146/S1
+    test: test/gatehouse/open_spec/thin_task_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9146/S2
+    test: test/gatehouse/open_spec/thin_task_test.exs
+    app: gatehouse_openspec
+  - id: coding-loop/FR-2164/S1
+    test: test/lagrange/loop/brief_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2164/S2
+    test: test/lagrange/loop/brief_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2164/S3
+    test: test/lagrange/loop/brief_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2164/S4
+    test: test/lagrange/loop/brief_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2165/S1
+    test: test/lagrange/loop/tier_route_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2165/S2
+    test: test/lagrange/loop/tier_route_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2165/S3
+    test: test/lagrange/loop/tier_route_test.exs
+    app: lagrange_loop

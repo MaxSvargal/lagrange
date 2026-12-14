@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-2628/S1
+    test: test/lagrange_serve_units_script_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2628/S2
+    test: test/lagrange_serve_units_script_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2629/S1
+    test: test/loop_host_health_system_restarts_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2629/S2
+    test: test/lagrange/loop/health_pass/restarts_and_idle_test.exs
+    app: lagrange_loop

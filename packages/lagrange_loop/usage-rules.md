@@ -19,3 +19,23 @@
   with `mix lagrange.loop log` and the figures with `mix lagrange.loop status`.
 - Each turn, repair, verdict and outcome is also a `loop_*` event in
   `gatehouse/events.jsonl` under actor `loop`, read by `mix gatehouse.events`.
+- `loop: [budget: [weights:]]` weighs five token classes: `input`,
+  `cache_creation` (five-minute writes), `cache_creation_1h`, `cache_read`
+  and `output`. The defaults are the opus price shares of
+  `Lagrange.Models.shares/0`; a setting with the four older keys stays valid.
+  Writes the stream does not split by TTL weigh as five-minute writes.
+- `loop: [budget: [prices:]]` sets USD per million tokens by model key
+  (`coding-loop/FR-2166`), a key per family (`opus`, `sonnet`, `haiku`) or an
+  exact id, the longest key in the call's model id wins: `[input:, output:,
+  cache_read:, cache_write_5m:, cache_write_1h:]`, with `above: N, beyond:
+  [...]` for a context step. The defaults are the `Lagrange.Models` list
+  prices (published 2026-11-03). Each `turn` event carries `cost` (the sum of
+  its calls, each priced by its own model), `cost_unpriced_tokens` for a model
+  no key matches, and `cost_gap` when `cost` and the CLI's `total_cost_usd`
+  differ by more than 5% (`coding-loop/FR-2167`); a gap never stops a turn. (advisory: a figure for reading, no check can enforce its value)
+- Config load refuses a model entry whose `effort` its `Lagrange.Models` row
+  does not accept, and warns on a model the table does not know. A new model
+  goes into `packages/lagrange_models` first.
+- A model turn is a turn kind: one module under `Lagrange.Loop.Turn`, a
+  product's own under `loop: [turn_kinds:]`, escalating on `loop: [ladder:]`.
+  Details: `usage-rules/turns.md`.

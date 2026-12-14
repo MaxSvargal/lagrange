@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-06
-status: draft
+status: approved
 level: process
 depends_on: [write-each-task-as-a-card, start-work-by-server-load-only]
 blast_radius: coupled

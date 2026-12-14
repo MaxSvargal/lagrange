@@ -180,6 +180,104 @@ defmodule LagrangeHost.Source do
     end
   end
 
+  @doc """
+  The pin preflight of the repository at `root`: whether the source of its `lagrange` pin
+  holds the pinned commit, read before any host step. A local path is asked with
+  `git cat-file`; a URL with `git ls-remote`, and, when no ref names the commit, a shallow
+  fetch of it into a scratch repository under `_build/lagrange/`. `nil` without a git pin;
+  a `fail` row only when the source answers and lacks the commit, a `warn` row when it
+  does not answer. `git` runs a git command as `System.cmd/3` does.
+  """
+  @spec preflight(Path.t(), (String.t(), [String.t()], keyword() -> {term(), integer()})) ::
+          Report.item() | nil
+  def preflight(root, git \\ &System.cmd/3) do
+    case lock_pin(root) do
+      {url, pin} -> held(root, url, pin, git)
+      nil -> nil
+    end
+  end
+
+  defp held(root, url, pin, git) do
+    local = Path.expand(url, root)
+
+    if not String.contains?(url, "://") and File.dir?(local) do
+      local_held(local, url, pin, git)
+    else
+      remote_held(root, url, pin, git)
+    end
+  end
+
+  defp local_held(dir, url, pin, git) do
+    case git_cmd(git, ["-C", dir, "cat-file", "-e", pin <> "^{commit}"]) do
+      {_, 0} -> source_ok(url, pin)
+      {_, _status} -> source_lacks(url, pin)
+    end
+  end
+
+  defp remote_held(root, url, pin, git) do
+    case git_cmd(git, ["ls-remote", url]) do
+      {out, 0} ->
+        if pin in listed_shas(out) or fetched?(root, url, pin, git),
+          do: source_ok(url, pin),
+          else: source_lacks(url, pin)
+
+      {out, status} ->
+        Report.item(
+          "warn",
+          "pin-source",
+          "#{url} did not answer whether it holds the pin #{pin}: git ls-remote exited " <>
+            "#{status}: #{last_line(to_text(out))}"
+        )
+    end
+  end
+
+  defp listed_shas(out) do
+    for line <- String.split(to_text(out), "\n", trim: true),
+        [sha | _] <- [String.split(line)],
+        do: sha
+  end
+
+  defp fetched?(root, url, pin, git) do
+    scratch = Path.join(root, "_build/lagrange/preflight.git")
+
+    with {_, 0} <- scratch_git(scratch, git),
+         {_, 0} <-
+           git_cmd(git, ["--git-dir=" <> scratch, "fetch", "--quiet", "--depth=1", url, pin]) do
+      true
+    else
+      _ -> false
+    end
+  end
+
+  defp scratch_git(scratch, git) do
+    if File.dir?(Path.join(scratch, "objects")) do
+      {"", 0}
+    else
+      File.mkdir_p!(scratch)
+      git_cmd(git, ["init", "--quiet", "--bare", scratch])
+    end
+  end
+
+  defp source_ok(url, pin), do: Report.item("ok", "pin-source", "#{url} holds the pin #{pin}")
+
+  defp source_lacks(url, pin),
+    do:
+      Report.item(
+        "fail",
+        "pin-source",
+        "#{url} does not hold the pin #{pin}; no host step ran",
+        "push #{pin} to #{url}, or pin a commit it holds"
+      )
+
+  defp git_cmd(git, args) do
+    git.("git", args, stderr_to_stdout: true, env: [{"GIT_TERMINAL_PROMPT", "0"}])
+  rescue
+    error in ErlangError -> {Exception.message(error), 1}
+  end
+
+  defp to_text(out) when is_binary(out), do: out
+  defp to_text(_out), do: ""
+
   defp behind(root, url, pin, main) do
     scratch = Path.join(root, "_build/lagrange/main.git")
     range = "#{pin}..#{main}"
@@ -188,16 +286,16 @@ defmodule LagrangeHost.Source do
       with {_, 0} <- scratch_repo(scratch),
            {_, 0} <-
              run_git([
-               "-C",
-               scratch,
+               "--git-dir=" <> scratch,
                "fetch",
                "--quiet",
                "--no-tags",
                url,
                "+refs/heads/main:refs/heads/main"
              ]),
-           {n, 0} <- run_git(["-C", scratch, "rev-list", "--count", range]),
-           {k, 0} <- run_git(["-C", scratch, "rev-list", "--count", range, "--", @deployed]) do
+           {n, 0} <- run_git(["--git-dir=" <> scratch, "rev-list", "--count", range]),
+           {k, 0} <-
+             run_git(["--git-dir=" <> scratch, "rev-list", "--count", range, "--", @deployed]) do
         "#{String.trim(n)} commits behind, #{String.trim(k)} touch #{@deployed} (roles and gate scripts)"
       else
         {out, _status} -> "the commits behind are unknown: #{last_line(out)}"

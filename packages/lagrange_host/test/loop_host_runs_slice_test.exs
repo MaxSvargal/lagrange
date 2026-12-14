@@ -32,7 +32,8 @@ echo "systemctl $*" >> "$STUB_LOG"
         "lagrange_acct" => %{"name" => user()},
         "lagrange_acct_home" => Path.join(dir, "home"),
         "lagrange_acct_uid" => String.trim(uid),
-        "lagrange_acct_gid" => String.trim(gid)
+        "lagrange_acct_gid" => String.trim(gid),
+        "lagrange_loop_slice_units" => Path.join(dir, "system")
       },
       ~w(slices.yml),
       [{"STUB_LOG", Path.join(dir, "log")}]
@@ -44,7 +45,7 @@ echo "systemctl $*" >> "$STUB_LOG"
     String.to_integer(value)
   end
 
-  @tag scenario: "deployment/FR-349/S1"
+  @tag scenario: ["deployment/FR-349/S1", "deployment/FR-9339/S1"]
   test "S1 the runs slice holds both ceilings below app.slice's and settles", %{tmp_dir: dir} do
     {out, 0} = converge(dir)
     assert out =~ ~r/changed=[1-9]/, out

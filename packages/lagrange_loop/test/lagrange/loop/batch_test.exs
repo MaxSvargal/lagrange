@@ -1,7 +1,7 @@
 defmodule Lagrange.Loop.BatchTest do
-  # protects: tasks whose write sets overlap share one coder session in run
-  # order, up to batch_tasks, across a line's changes at a task boundary,
-  # with the repairs inside the batch's session.
+  # protects: the budget bounds a coder session's batch, and batch_tasks when
+  # set; the overlap and affinity tests order the next task; a batch crosses a
+  # line's changes at a task boundary, with the repairs inside its session.
   use Lagrange.Loop.Case, async: true
 
   defp contract(rows) do
@@ -24,12 +24,12 @@ defmodule Lagrange.Loop.BatchTest do
 
     body =
       tasks([
-        "1.1 Do `fixture-x/FR-001/S1`",
-        "1.2 Do `fixture-x/FR-002/S1`",
-        "1.3 Do `fixture-x/FR-003/S1`"
+        "1.1 Do `fixture-x/FR-001/S1` {tokens: 40000}",
+        "1.2 Do `fixture-x/FR-002/S1` {tokens: 40000}",
+        "1.3 Do `fixture-x/FR-003/S1` {tokens: 40000}"
       ])
 
-    root = repo!(dir, %{"c" => %{tasks: body, contract: c}}, config: "[batch_tasks: 6]")
+    root = repo!(dir, %{"c" => %{tasks: body, contract: c}})
 
     steps = for f <- ~w(a b c), do: %{write: %{"lib/#{f}.ex" => f}}
     {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
@@ -48,26 +48,25 @@ defmodule Lagrange.Loop.BatchTest do
   end
 
   @tag scenario: "coding-loop/FR-051/S2"
-  test "a task on another app and path starts a new session", %{dir: dir} do
+  test "a task on another app and path joins while the budget admits it", %{dir: dir} do
     c = contract([{"fixture-x/FR-001/S1", "stock"}, {"fixture-x/FR-002/S1", "ledger"}])
 
     body =
       tasks([
         "1.1 Do `fixture-x/FR-001/S1`",
-        "1.2 Do `fixture-x/FR-002/S1` in `packages/ledger/lib/ledger/entry.ex`"
+        "1.2 Do `fixture-x/FR-002/S1` in `packages/ledger/lib/ledger/entry.ex` {tokens: 60000}"
       ])
 
-    # FR-051 is the overlap rule; under :affinity the shared `test` directory
-    # of the two contract paths reaches 0.2 (coding-loop/FR-347).
     root = repo!(dir, %{"c" => %{tasks: body, contract: c}}, config: "[batch_rule: :overlap]")
 
     {{:ok, :converged, loop}, script} =
-      run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
+      run_loop(root, ["c"], [
+        %{write: %{"lib/a.ex" => "a"}, calls: [40_000, 90_000]},
+        %{write: %{"lib/b.ex" => "b"}}
+      ])
 
-    [one, two] = sessions(script)
-    refute one == two
-    [rotated] = events(loop, "rotated")
-    assert rotated.data["reason"] =~ "write set does not overlap"
+    assert [_] = Enum.uniq(sessions(script))
+    assert events(loop, "rotated") == []
   end
 
   @tag scenario: "coding-loop/FR-051/S3"
@@ -129,5 +128,29 @@ defmodule Lagrange.Loop.BatchTest do
 
     assert [_] = Enum.uniq(sessions(script))
     assert length(sessions(script)) == 3
+  end
+
+  @tag scenario: "coding-loop/FR-051/S6"
+  test "the nearer task runs next and the other starts a new session", %{dir: dir} do
+    body =
+      tasks([
+        "1.1 Edit `lib/shop/orders/place.ex` {tokens: 60000}",
+        "1.2 Edit `lib/billing/invoice.ex` {tokens: 60000}",
+        "1.3 Edit `lib/shop/orders/cancel.ex` {tokens: 60000}"
+      ])
+
+    root = repo!(dir, %{"c" => %{tasks: body}}, config: "[session_tokens: 220_000]")
+
+    {{:ok, :converged, loop}, script} =
+      run_loop(root, ["c"], [
+        %{write: %{"lib/shop/orders/place.ex" => "a"}, calls: [40_000, 100_000]},
+        %{write: %{"lib/shop/orders/cancel.ex" => "c"}, calls: [150_000, 170_000]},
+        %{write: %{"lib/billing/invoice.ex" => "b"}}
+      ])
+
+    [one, two, three] = sessions(script)
+    assert one == two
+    refute three == two
+    assert Enum.map(events(loop, "closed"), & &1.data["task"]) == ["1.1", "1.3", "1.2"]
   end
 end

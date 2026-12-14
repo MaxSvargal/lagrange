@@ -1,0 +1,24 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-9342/S1
+    test: test/host_converge_pin_preflight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9342/S2
+    test: test/host_converge_pin_preflight_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9343/S1
+    test: test/host_converge_retry_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9343/S2
+    test: test/host_converge_retry_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9343/S3
+    test: test/host_converge_retry_test.exs
+    app: lagrange_host

@@ -2,15 +2,17 @@ defmodule Lagrange.Loop.Batch do
   @moduledoc """
   Whether the next task joins the session's batch (`coding-loop/FR-051`)
   and whether the session rotates at a task boundary (`coding-loop/FR-052`).
-  Under `batch_rule: :overlap` a task joins when its write set overlaps the
-  batch's, and the runner takes tasks in `tasks.md` order. Under
-  `batch_rule: :affinity`, the default, a task also joins when its
-  affinity to one task of the batch reaches `batch_affinity`
-  (`coding-loop/FR-347`), and the runner may take a later task of the
-  change first when no dependency holds it back (`coding-loop/FR-348`,
-  `Lagrange.Loop.Schedule`).
+  The budget bounds a batch, and `batch_tasks` when set; the overlap and
+  affinity tests (`coding-loop/FR-347`) only order the tasks that may run
+  next (`rank/2`, `Lagrange.Loop.Schedule`). `plan/2` forms the sessions
+  the runner forms when each task's size is its estimate.
   """
   @moduledoc tier: :internal
+
+  alias Lagrange.Loop.Schedule
+
+  @task_tokens 80_000
+  @prefix_tokens 40_000
 
   @type t :: %{
           tasks: [String.t()],
@@ -46,30 +48,79 @@ defmodule Lagrange.Loop.Batch do
 
   @doc """
   Why `task` cannot join `batch`, or `nil` when it joins: the cap
-  `batch_tasks`, another model entry, another line, or the join test of
-  `rule`. Under `:overlap` the task's write set must overlap the batch's or
-  name only the batch's apps; under `:affinity` it may instead reach an
-  affinity of `threshold` (`coding-loop/FR-347`).
+  `batch_tasks` when it is set, another model entry or another line. The
+  budget test is `over_budget/3`.
   """
-  @spec refusal(t(), map(), String.t(), term(), pos_integer(), :overlap | :affinity, number()) ::
-          String.t() | nil
-  def refusal(batch, task, model, line, cap, rule, threshold) do
+  @spec refusal(t(), map(), String.t(), term(), pos_integer() | nil) :: String.t() | nil
+  def refusal(batch, _task, model, line, cap) do
     cond do
-      length(batch.tasks) >= cap -> "the batch holds batch_tasks: #{cap}"
+      is_integer(cap) and length(batch.tasks) >= cap -> "the batch holds batch_tasks: #{cap}"
       model != batch.model -> "the task runs on #{model}, the batch on #{batch.model}"
       line != batch.line -> "the task's change runs in another line"
-      overlaps?(batch, task) -> nil
-      rule == :overlap -> "the task's write set does not overlap the batch's"
-      true -> below(affinity(batch, task), threshold)
+      true -> nil
     end
   end
 
-  defp below(affinity, threshold) when affinity >= threshold, do: nil
+  @doc """
+  The order key of `task` against `batch`, the larger first: a task whose
+  write set overlaps the batch's or names only the batch's apps, then the
+  highest affinity (`coding-loop/FR-051`, `coding-loop/FR-347`).
+  """
+  @spec rank(t(), map()) :: {boolean(), float()}
+  def rank(batch, task), do: {overlaps?(batch, task), affinity(batch, task)}
 
-  defp below(affinity, threshold),
-    do:
-      "the task's write set does not overlap the batch's and its affinity " <>
-        "#{Float.round(affinity, 2)} is below batch_affinity #{threshold}"
+  @doc """
+  A task's estimate (`coding-loop/FR-052`): its `{tokens: N}`, else the
+  mean size of the session's closed tasks (`sizes`), else the mean of the
+  product's recent closed tasks (`history`), else #{@task_tokens}.
+  """
+  @spec estimate(map(), [non_neg_integer()], [non_neg_integer()]) :: pos_integer()
+  def estimate(task, sizes, history),
+    do: task[:estimate] || mean(sizes) || mean(history) || @task_tokens
+
+  defp mean([]), do: nil
+  defp mean(sizes), do: max(div(Enum.sum(sizes), length(sizes)), 1)
+
+  @doc """
+  The sessions the runner forms from `tasks` (open, in run order) when
+  each task's size is its estimate, as `%{model, tasks, peak}`. A session
+  starts at `:prefix` tokens (its first call's context, default #{@prefix_tokens}) and takes the next
+  task `Lagrange.Loop.Schedule.next/4` picks while `refusal/5` and
+  `over_budget/3` admit it. Options: `:model_of` (task to model), `:rule`,
+  `:cap`, `:budget`, `:prefix` and `:estimate` (task to
+  tokens, default `estimate(task, [], [])`).
+  """
+  @spec plan([map()], keyword()) :: [%{model: String.t(), tasks: [map()], peak: integer()}]
+  def plan(tasks, opts) do
+    estimate = opts[:estimate] || (&estimate(&1, [], []))
+    fold(tasks, nil, [], Map.new(opts) |> Map.put(:estimate, estimate))
+  end
+
+  defp fold([], open, acc, _o),
+    do: (List.wrap(open) ++ acc) |> Enum.reverse() |> Enum.map(&Map.delete(&1, :batch))
+
+  defp fold(tasks, open, acc, o) do
+    batch = open && open.batch
+    fits? = &(open && is_nil(refusal(batch, &1, o.model_of.(&1), :line, o[:cap])))
+    {task, rest, _ahead} = Schedule.next(tasks, batch, o.rule, fits?)
+
+    {open, acc} =
+      if fits?.(task) && is_nil(over_budget(open.peak, o.estimate.(task), o.budget)) do
+        {%{
+           open
+           | batch: add(batch, task),
+             tasks: open.tasks ++ [task],
+             peak: open.peak + o.estimate.(task)
+         }, acc}
+      else
+        acc = if open, do: [open | acc], else: acc
+        model = o.model_of.(task)
+        peak = Map.get(o, :prefix, @prefix_tokens) + o.estimate.(task)
+        {%{batch: new(task, model, :line), model: model, tasks: [task], peak: peak}, acc}
+      end
+
+    fold(rest, open, acc, o)
+  end
 
   defp overlaps?(batch, task) do
     empty? = task.paths == [] and task.apps == []
@@ -127,6 +178,15 @@ defmodule Lagrange.Loop.Batch do
       do: 0.0,
       else: MapSet.size(MapSet.intersection(a, b)) / MapSet.size(MapSet.union(a, b))
   end
+
+  @doc """
+  A closed task's size (`coding-loop/FR-052`): the session's `peak` less
+  its context when the task started, the peak before the task or, for the
+  session's first task, the context of its first call (`start`), so the
+  session's fixed prefix is not counted as the task's.
+  """
+  @spec size(non_neg_integer(), non_neg_integer(), non_neg_integer() | nil) :: non_neg_integer()
+  def size(peak, start_peak, start), do: max(peak - max(start_peak, start || 0), 0)
 
   @doc """
   Why the session rotates before a task estimated at `estimate`, or `nil`:

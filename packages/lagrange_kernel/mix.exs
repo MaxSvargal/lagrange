@@ -9,7 +9,11 @@ defmodule LagrangeKernel.MixProject do
       version: @version,
       elixir: "~> 1.18",
       elixirc_paths: elixirc_paths(Mix.env()),
-      test_ignore_filters: [~r{promoted/(.*/)?support/}, "test/shares.exs"],
+      test_ignore_filters: [
+        ~r{promoted/(.*/)?support/},
+        "test/shares.exs",
+        &String.starts_with?(&1, "test/fixtures/")
+      ],
       start_permanent: false,
       compilers: [:boundary | Mix.compilers()],
       deps: deps(),

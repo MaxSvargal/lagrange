@@ -1,193 +1,22 @@
 defmodule Lagrange.Loop.Reviewer do
   @moduledoc """
-  The reviewer run (`coding-loop/FR-019`, `coding-loop/FR-027`): a fresh
-  session on the `reviewer:` model of the change's radius, read-only
-  tools, a prompt from the change and its diff, and a JSON verdict
-  `pass`, `block` or `unknown` with findings. An `unknown` is asked once
-  more in a new session; a second one stays `unknown`. A turn halts a call
-  at `session_tokens`, takes the machine's turn slot and returns its figures
-  as `:turns`; a turn that fails is not asked again (`coding-loop/FR-284`).
+  The reviewer run (`coding-loop/FR-019`, `coding-loop/FR-027`). The review
+  is a turn kind like any other (`coding-loop/FR-2179`): `Lagrange.Loop.Turn.Review`
+  declares it and runs it; this module keeps the entry points its callers use.
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Accounts, Agent, Config, Prompt, RolePrompt}
-  alias Lagrange.Loop.Agent.Stream
-
-  @tools RolePrompt.tools(:reviewer)
-
-  @system """
-  You are the reviewer of an unattended coding loop. You read; you never edit, run or commit. \
-  Judge whether the work the prompt names does what its change's proposal and specs approved, \
-  and answer with the verdict the output schema asks for: `pass` when nothing blocks, `block` \
-  with the findings that must change, `unknown` when you cannot tell.\
-  """
-
-  @schema %{
-    "type" => "object",
-    "properties" => %{
-      "verdict" => %{"type" => "string", "enum" => ["pass", "block", "unknown"]},
-      "findings" => %{
-        "type" => "array",
-        "items" => %{
-          "type" => "object",
-          "properties" => %{
-            "file" => %{"type" => "string"},
-            "line" => %{"type" => "integer"},
-            "message" => %{"type" => "string"},
-            "fix" => %{"type" => "string"},
-            "blocking" => %{"type" => "boolean"}
-          },
-          "required" => ["message"]
-        }
-      },
-      "summary" => %{"type" => "string"}
-    },
-    "required" => ["verdict", "findings"]
-  }
+  alias Lagrange.Loop.Turn
 
   @doc "The verdict's JSON schema."
   @spec schema() :: map()
-  def schema, do: @schema
+  def schema, do: Turn.Review.schema()
 
   @doc "The read-only tools a reviewer session may call."
   @spec tools() :: String.t()
-  def tools, do: @tools
+  def tools, do: Turn.Review.tools(%{})
 
-  @doc """
-  Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`, and optionally `:pool` (`Lagrange.Loop.Accounts`) and
-  `:machine` (`{turns dir, lanes}`). `%{verdict:, findings:, session:, model:, turns:}`
-  where `verdict` is `:pass`, `:block` or `:unknown` and `turns` the data of each
-  turn's `turn` event.
-  """
+  @doc "Reviews in `worktree` with `prompt`, as `Lagrange.Loop.Turn.Review.review/3`."
   @spec review(Path.t(), String.t(), map()) :: map()
-  def review(worktree, prompt, ctx), do: ask(worktree, prompt, ctx, 2, [])
-
-  defp ask(worktree, prompt, ctx, left, turns) do
-    entry = Config.model(ctx.config, :reviewer, ctx.radius)
-    budget = ctx.config[:session_tokens]
-
-    request = %{
-      prompt: prompt,
-      system: @system,
-      settings: Prompt.settings(),
-      cwd: worktree,
-      model: entry,
-      resume: nil,
-      schema: @schema,
-      tools: @tools,
-      env: [],
-      on_call: fn context, _id -> if context >= budget, do: :halt, else: :cont end
-    }
-
-    result =
-      Accounts.turn(request, &ctx.agent.turn(&1, Agent.opts(ctx.agent_opts, ctx.config)),
-        pool: Map.get_lazy(ctx, :pool, fn -> Accounts.pool(nil, ctx.config) end),
-        machine: Map.get(ctx, :machine),
-        load_reader: Map.get(ctx, :load_reader),
-        waiting: fn -> :ok end,
-        limit_wait: ctx.config[:limit_wait],
-        session_resumes: ctx.config[:session_resumes],
-        kind: "reviewer",
-        launch: %{
-          id: "review:" <> Path.basename(worktree),
-          brief: %{tokens: budget, model: entry[:model], kind: :review}
-        },
-        notify: Map.get(ctx, :limit_notify, fn _ -> :ok end)
-      )
-
-    {verdict, turns} =
-      case result do
-        {:ok, turn} ->
-          v =
-            turn.note
-            |> verdict(turn.session_id, entry[:model])
-            |> Map.put(:denials, denials(turn.events))
-
-          {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
-
-        {:error, reason} ->
-          text =
-            case reason do
-              {:limited, held} -> Lagrange.Loop.Settle.limit_ask(held)
-              text when is_binary(text) -> text
-              other -> inspect(other, limit: 5)
-            end
-
-          error = %{
-            verdict: :unknown,
-            findings: [],
-            session: nil,
-            model: entry[:model],
-            error: text
-          }
-
-          {error, turns}
-      end
-
-    if verdict.verdict == :unknown and left > 1 and not Map.has_key?(verdict, :error),
-      do: ask(worktree, prompt, ctx, left - 1, turns),
-      else: Map.put(verdict, :turns, turns)
-  end
-
-  defp figures(turn, entry, budget, config) do
-    f = Stream.figures(turn.events, Lagrange.Loop.Weights.from(config))
-
-    %{
-      "task" => "review",
-      "role" => "reviewer",
-      "model" => entry[:model],
-      "effort" => entry[:effort],
-      "session" => turn.session_id,
-      "new_session" => true,
-      "input" => f.input,
-      "cache_creation" => f.cache_creation,
-      "cache_write_5m" => f.cache_write_5m,
-      "cache_write_1h" => f.cache_write_1h,
-      "cache_read" => f.cache_read,
-      "output" => f.output,
-      "weighted" => f.weighted,
-      "calls" => f.calls,
-      "first_read" => f.first_read,
-      "first_write" => f.first_write,
-      "readings" => f.readings,
-      "turn_peak" => f.peak,
-      "start_context" => f.start_context,
-      "budget" => budget,
-      "cost_usd" => f.cost_usd,
-      "wall_ms" => turn.wall_ms,
-      "tool_calls" => f.tool_calls,
-      "usage_reported" => f.usage_reported
-    }
-  end
-
-  defp verdict(%{"verdict" => v, "findings" => findings}, session, model)
-       when v in ["pass", "block", "unknown"] and is_list(findings) do
-    %{
-      verdict: String.to_existing_atom(v),
-      findings: Enum.map(findings, &finding/1),
-      session: session,
-      model: model
-    }
-  end
-
-  defp verdict(_note, session, model),
-    do: %{verdict: :unknown, findings: [], session: session, model: model}
-
-  defp denials(events) do
-    for %{"type" => "result"} = e <- events, d <- e["permission_denials"] || [] do
-      %{"tool" => d["tool_name"], "input" => d["tool_input"]}
-    end
-  end
-
-  defp finding(f) do
-    %{
-      step: "review",
-      file: f["file"],
-      line: f["line"],
-      message: f["message"] || "",
-      fix: f["fix"],
-      blocking: Map.get(f, "blocking", true)
-    }
-  end
+  defdelegate review(worktree, prompt, ctx), to: Turn.Review
 end

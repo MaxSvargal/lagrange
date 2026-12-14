@@ -7,17 +7,27 @@
 # It empties the apt cache, prunes the build cache and the dangling images of the system container engine and of
 # every rootless one under /run/user/*/docker.sock (never a volume, a container or a tagged image); a socket no
 # engine answers within 10 s is skipped with "skipped: no engine at SOCK" and is no failure. It removes core
-# dumps older than N days (default 3) and *.log files older than N days (default 14) under each --logs DIR; a path
-# that vanishes while it walks is no failure. Each step prints the MiB it removed, the sum of what it deleted; a step
+# dumps older than N days (default 3) and *.log files older than N days (default 14) at most three levels under
+# each --logs DIR, never inside a git checkout, deps, _build or node_modules; a path that vanishes while it walks is
+# no failure. Each step prints the MiB it removed, the sum of what it deleted; a step
 # that fails is written to the journal at warning level and the pass goes on, then exits 1. The _build and deps of
 # quiet worktrees are the worktree sweep's, /tmp is the tmpfiles rules', the journal is journald's ceiling. With
 # --held it first writes CONF, a tmpfiles.d file
 # with one `x` line for every top entry of /tmp a live process has as its cwd or an open file, so the tmpfiles age
 # rule of /tmp never removes a held entry; /tmp/mix_lock_* (held through a socket, not a file) is kept by the role's
-# own rule. The keeper itself never removes anything under /tmp.
+# own rule.
+#
+# With --floor PCT and P under PCT % free (deployment/FR-9183), it then reclaims under each --home DIR, never in a
+# top dot directory of DIR, never what a live process has as cwd, root or open file, never in /srv: a worktree whose
+# gitdir is gone and that holds no other checkout, quiet --dead-days N (default 7); the _build and deps beside a
+# mix.exs, out of _loop/warm, with nothing in them or in their project's top entries changed for --quiet-days N
+# (default 2); git's aborted tmp_pack_*, tmp_obj_* and tmp_idx_* under objects/, as old; each DIR/.cache/lagrange-mix
+# deps-* as old, under its lock; and /tmp/lagrange-mix.* as quiet. Still under PCT after the pass, it writes
+# `<3>lagrange-disk-keeper: free F% of P, under the floor of PCT%` and exits 1, so the failed unit reaches the health
+# pass.
 set -uo pipefail
 
-path=/ core_days=3 log_days=14 logs=() held=
+path=/ core_days=3 log_days=14 logs=() floor=0 homes=() quiet_days=2 dead_days=7 held=
 while [ $# -gt 0 ]; do
   case "$1" in
     --path) path="${2:?--path needs a path}"; shift 2 ;;
@@ -25,7 +35,11 @@ while [ $# -gt 0 ]; do
     --log-days) log_days="${2:?--log-days needs a number}"; shift 2 ;;
     --logs) logs+=("${2:?--logs needs a directory}"); shift 2 ;;
     --held) held="${2:?--held needs a file}"; shift 2 ;;
-    *) printf 'usage: lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]... [--held CONF]\n' >&2; exit 2 ;;
+    --floor) floor="${2:?--floor needs a percent}"; shift 2 ;;
+    --home) homes+=("${2:?--home needs a directory}"); shift 2 ;;
+    --quiet-days) quiet_days="${2:?--quiet-days needs a number}"; shift 2 ;;
+    --dead-days) dead_days="${2:?--dead-days needs a number}"; shift 2 ;;
+    *) printf 'usage: lagrange-disk-keeper [--path P] [--core-days N] [--log-days N] [--logs DIR]... [--held CONF] [--floor PCT [--home DIR]... [--quiet-days N] [--dead-days N]]\n' >&2; exit 2 ;;
   esac
 done
 
@@ -68,33 +82,164 @@ docker_prune() {
   count_docker <<<"$out"
 }
 
+# old_files DAYS PATTERN [--top] DIR...: with --top only the files directly in each DIR.
 # A path that vanishes during the walk is ENOENT from find, which is no failure; any other error of find is.
 old_files() {
-  local dir="$1" days="$2" pattern="$3" out rc=0 errors
-  [ -d "$dir" ] || return 0
-  out="$(LC_ALL=C find "$dir" -xdev -ignore_readdir_race -type f -name "$pattern" -mtime "+$days" \
-    -delete -printf 'size %s\n' 2>&1)" || rc=1
+  local days="$1" pattern="$2" depth=() dirs=() d out rc=0 errors
+  shift 2
+  [ "${1:-}" = --top ] && depth=(-maxdepth 1) && shift
+  for d; do [ -d "$d" ] && dirs+=("$d"); done
+  [ "${#dirs[@]}" -gt 0 ] || return 0
+  out="$(LC_ALL=C find "${dirs[@]}" -xdev -ignore_readdir_race "${depth[@]}" -type f -name "$pattern" \
+    -mtime "+$days" -delete -printf 'size %s\n' 2>&1)" || rc=1
   count < <(awk '$1 == "size" { print $2 }' <<<"$out")
   errors="$(grep -v -e '^size ' -e ': No such file or directory$' -e '^$' <<<"$out")"
   [ -n "$errors" ] && printf '%s\n' "$errors" >&2 && return 1
   [ "$rc" = 0 ] || grep -q ': No such file or directory$' <<<"$out"
 }
 
+# DIR and the directories at most two levels under it, NUL-separated, leaving out symlinks, git checkouts
+# (a directory holding .git) and every .git, deps, _build and node_modules with what is under them.
+log_dirs() {
+  local level=("$1") next d sub depth
+  shopt -s nullglob dotglob
+  for depth in 0 1 2; do
+    next=()
+    for d in "${level[@]}"; do
+      printf '%s\0' "$d"
+      [ "$depth" -lt 2 ] || continue
+      for sub in "$d"/*/; do
+        sub="${sub%/}"
+        case "${sub##*/}" in .git | deps | _build | node_modules) continue ;; esac
+        [ -L "$sub" ] || [ -e "$sub/.git" ] || next+=("$sub")
+      done
+    done
+    level=("${next[@]}")
+  done
+}
+
+old_logs() {
+  local dirs
+  mapfile -d '' dirs < <(log_dirs "$1")
+  old_files "$log_days" '*.log' --top "${dirs[@]}"
+}
+
 # The top entries of $tmp a live process has as its cwd or an open file, one tmpfiles `x` line each; a name
 # tmpfiles cannot hold on one line is skipped. Written beside CONF, then moved over it.
 held_entries() {
-  local p
   mkdir -p -- "$(dirname -- "$held")" || return 1
+  proc_paths | awk -v t="$tmp/" 'index($0, t) == 1 { split(substr($0, length(t) + 1), a, "/"); if (a[1] != "" && a[1] !~ /[[:space:]%\\]/) print "x " t a[1] }' | sort -u > "$held.new" &&
+    mv -f -- "$held.new" "$held"
+}
+
+# The cwd, root and open files of every live process, one per line.
+proc_paths() {
+  local p
   {
     if [ ! -d /proc/self ]; then lsof -Fn 2>/dev/null | sed -n 's/^n//p'; fi
     for p in /proc/[0-9]*; do
       [ -d "$p" ] || continue
       readlink "$p/cwd"
+      [ "$(readlink "$p/root")" = / ] || readlink "$p/root"
       ls -l "$p/fd" 2>/dev/null | sed -n 's/.* -> //p'
       :
     done
-  } 2>/dev/null | awk -v t="$tmp/" 'index($0, t) == 1 { split(substr($0, length(t) + 1), a, "/"); if (a[1] != "" && a[1] !~ /[[:space:]%\\]/) print "x " t a[1] }' | sort -u > "$held.new" &&
-    mv -f -- "$held.new" "$held"
+  } 2>/dev/null
+}
+
+free_percent() { df -Pk -- "$path" | awk 'NR == 2 && $2 > 0 { printf "%d", $4 * 100 / $2 }'; }
+
+# True when a live process of the pass's snapshot is at or under DIR, or nothing in DIR (and its EXTRA top entries)
+# changed within DAYS.
+held_dir() { grep -qxF -e "$1" <<<"$procs" || grep -qF -e "$1/" <<<"$procs"; }
+quiet() {
+  local d="$1" days="$2" since
+  shift 2
+  since="@$(( $(date +%s) - days * 86400 ))"
+  [ -z "$(find "$d" "$@" -newermt "$since" -print -quit 2>/dev/null)" ]
+}
+
+# Removes DIR whole and adds its size to `freed`.
+drop() {
+  local size
+  size="$(du -sxb -- "$1" 2>/dev/null | cut -f1)"
+  rm -rf --one-file-system -- "$1" || return 1
+  printf 'removed %s\n' "$1"
+  freed=$(( freed + ${size:-0} ))
+}
+
+# One walk of HOME: NUL-terminated "KIND<TAB>PATH" records, KIND cache (_build or deps beside a mix.exs), wt (a .git
+# file) or git (an aborted git write older than the quiet days), never in a top dot directory of HOME.
+home_walk() {
+  local home="$1"
+  find "$home" -xdev -ignore_readdir_race \( -path "$home/.*" -prune \) -o \
+    \( -type d \( -name _build -o -name deps \) -printf 'cache\t%p\0' -prune \) -o \
+    \( -type d -name node_modules -prune \) -o \
+    \( -type f -name .git -printf 'wt\t%p\0' \) -o \
+    \( -type f -path '*/objects/*' \( -name 'tmp_pack_*' -o -name 'tmp_obj_*' -o -name 'tmp_idx_*' \) \
+    -mtime "+$quiet_days" -printf 'git\t%p\0' \) 2>/dev/null
+  return 0
+}
+
+reclaim_home() {
+  local home="$1" kind p d gitdir rc=0
+  while IFS=$'\t' read -r -d '' kind p; do
+    case "$kind" in
+      cache)
+        d="${p%/*}"
+        case "$d/" in */_loop/warm/*) continue ;; esac
+        [ -f "$d/mix.exs" ] && [ ! -L "$p" ] || continue
+        held_dir "$d" && continue
+        quiet "$p" "$quiet_days" && quiet "$d" "$quiet_days" -mindepth 1 -maxdepth 1 ! -name _build ! -name deps || continue
+        drop "$p" || rc=1
+        ;;
+      wt)
+        d="${p%/.git}"
+        gitdir="$(sed -n 's/^gitdir: //p' "$p" 2>/dev/null)"
+        [ -n "$gitdir" ] || continue
+        case "$gitdir" in /*) ;; *) gitdir="$d/$gitdir" ;; esac
+        [ ! -e "$gitdir" ] || continue
+        [ -d "$d" ] && [ -e "$d/.git" ] || continue
+        [ -z "$(find "$d" -mindepth 2 -name .git -print -quit 2>/dev/null)" ] || continue
+        held_dir "$d" && continue
+        quiet "$d" "$dead_days" -maxdepth 1 || continue
+        drop "$d" || rc=1
+        ;;
+      git)
+        held_dir "$p" && continue
+        drop "$p" || rc=1
+        ;;
+    esac
+  done < <(home_walk "$home")
+  return "$rc"
+}
+
+# The lagrange-mix deps caches of HOME quiet for the quiet days, each removed under its lock.
+reclaim_mix_cache() {
+  local d size rc=0
+  for d in "$1"/.cache/lagrange-mix/*/deps-*/; do
+    d="${d%/}"
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    held_dir "$d" && continue
+    quiet "$d" "$quiet_days" || continue
+    size="$(du -sxb -- "$d" 2>/dev/null | cut -f1)"
+    if [ -e "$d.lock" ]; then flock -n -x "$d.lock" rm -rf -- "$d" || continue; else rm -rf -- "$d" || { rc=1; continue; }; fi
+    printf 'removed %s\n' "$d"
+    freed=$(( freed + ${size:-0} ))
+  done
+  return "$rc"
+}
+
+reclaim_tmp() {
+  local d rc=0
+  for d in "$tmp"/lagrange-mix.*/; do
+    d="${d%/}"
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    held_dir "$d" && continue
+    quiet "$d" "$quiet_days" || continue
+    drop "$d" || rc=1
+  done
+  return "$rc"
 }
 
 [ -n "$held" ] && step "held entries of $tmp" held_entries
@@ -113,12 +258,27 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 for dir in $crash; do
-  step "core dumps in $dir" old_files "$dir" "$core_days" '*'
+  step "core dumps in $dir" old_files "$core_days" '*' "$dir"
 done
 
 for dir in "${logs[@]}"; do
-  step "logs in $dir" old_files "$dir" "$log_days" '*.log'
+  step "logs in $dir" old_logs "$dir"
 done
 
+if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
+  procs="$(proc_paths)"
+  for home in "${homes[@]}"; do
+    case "$home" in /srv | /srv/*) printf 'skipped: %s is under /srv\n' "$home"; continue ;; esac
+    [ -d "$home" ] || continue
+    step "reclaim in $home" reclaim_home "$home"
+    step "mix deps caches in $home" reclaim_mix_cache "$home"
+  done
+  step "mix scratch in $tmp" reclaim_tmp
+fi
+
 df -Pm -- "$path" | awk -v p="$path" 'NR == 2 { printf "free %d MiB of %d MiB on %s\n", $4, $2, p }'
+if [ "$floor" -gt 0 ] && [ "$(free_percent)" -lt "$floor" ]; then
+  printf '<3>lagrange-disk-keeper: free %s%% of %s, under the floor of %s%%\n' "$(free_percent)" "$path" "$floor" >&2
+  status=1
+fi
 exit "$status"

@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9156/S1
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9156/S2
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9156/S3
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9156/S4
+    test: packages/gatehouse_openspec/test/gatehouse/open_spec/approve_replay_test.exs
+    app: gatehouse_openspec

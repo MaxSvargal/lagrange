@@ -11,16 +11,16 @@
 [
   caps: [turns_per_day: 40, tokens_per_day: 4_000_000, action_timeout_seconds: 1800],
   allow: [
-    # Land a batch the host proved green.
+    # Land a batch whose precommit is green; the host's check proves main after it.
     [
       id: "land-lagrange",
       action: :land,
       repo: "lagrange",
-      trigger: [row: "verdict", gate: "prepush", status: "green"]
+      trigger: [row: "verdict", gate: "precommit", status: "green"]
     ],
     # Rerun a step the reactor classified as flaky or lost.
     [id: "rerun-lagrange", action: :rerun, repo: "lagrange", trigger: [row: "classified"]],
-    # Deploy a green main to staging; production is never a steward target.
+    # Deploy the main the host's check proved green to staging; production is never a steward target.
     [
       id: "stage-lagrange",
       action: :deploy,
@@ -42,6 +42,29 @@
       repo: "lagrange",
       trigger: [row: "ask", addressee: "orchestrator"],
       limits: [options: ["continue", "split", "rewrite"]]
+    ],
+    # coding-loop/FR-1653: answer a base conflict with the merge to make.
+    [
+      id: "answer-base-conflict",
+      action: :answer,
+      repo: "lagrange",
+      trigger: [row: "ask", addressee: "orchestrator"],
+      limits: [rule: "base_conflict"]
+    ],
+    # coding-loop/FR-2262: close a run_ended or orphaned item a later loop or a landing carries.
+    [
+      id: "close-run-ended",
+      action: :close,
+      repo: "lagrange",
+      trigger: [row: "item", kind: "run_ended"],
+      limits: [rule: "run_ended"]
+    ],
+    [
+      id: "close-orphaned",
+      action: :close,
+      repo: "lagrange",
+      trigger: [row: "item", kind: "orphaned"],
+      limits: [rule: "orphaned"]
     ]
     # coding-loop/FR-594: approve a process draft that passes the fixed rule;
     # any other draft goes to the orchestrator with the test that failed.

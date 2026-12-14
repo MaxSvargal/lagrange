@@ -1,0 +1,10 @@
+# Written by the loop_host role (deployment/FR-2637); a hand edit is restored.
+[Unit]
+Description=The health pass's probe probes, {{ lagrange_health_probe_every }} after the last ended
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec={{ lagrange_health_probe_every }}
+
+[Install]
+WantedBy=timers.target

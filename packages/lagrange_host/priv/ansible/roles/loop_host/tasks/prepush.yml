@@ -74,7 +74,7 @@
   loop: "{{ lagrange_acct_prepush_seat_paths }}"
   when: (lagrange_mirror_refs.results | selectattr('item.name', 'equalto', lagrange_acct_prepush_repo) | first).stdout | default('') | length > 0
 
-- name: Each prepush checkout's server remote points at the mirror, for shared requirement-id claims
+- name: Each prepush checkout's server remote points at the git primary's mirror, its own mirror on the primary or without a fleet, for shared claims and ids (deployment/FR-2303)
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -88,7 +88,7 @@
         [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
       - sh
       - "{{ item }}"
-      - "{{ lagrange_loop_mirror_root }}/{{ lagrange_acct_prepush_repo }}.git"
+      - "{{ ((lagrange_fleet.claim_remotes | default({})) if lagrange_fleet is defined else {}).get(lagrange_acct_prepush_repo, lagrange_loop_mirror_root ~ '/' ~ lagrange_acct_prepush_repo ~ '.git') }}"
   loop: "{{ lagrange_acct_prepush_seat_paths }}"
   register: lagrange_prepush_server
   changed_when: lagrange_prepush_server.stdout | trim != ''

@@ -64,6 +64,53 @@ defmodule Gatehouse.Gates do
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     preload()
+
+    case Gatehouse.Tools.missing(due_with_tools(steps, opts)) do
+      [] -> run_due(steps, opts)
+      missing -> tools_missing(steps, missing, opts)
+    end
+  end
+
+  # testing/FR-1106: the steps that declare tools and will run: neither
+  # passed earlier nor skipped by the diff. Only these need their tools.
+  defp due_with_tools(steps, opts) do
+    passed = passed_fun(Keyword.get(opts, :passed, []))
+    planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
+    changed = Keyword.get(opts, :changed)
+
+    for %Step{tools: [_ | _]} = step <- steps,
+        Gatehouse.Tools.missing([step]) != [],
+        !passed.(step),
+        due?(step, changed, planner),
+        do: step
+  end
+
+  defp due?(step, changed, planner) do
+    scoped? = Gatehouse.Planner.scoped?(step)
+    changed = if changed == :diff and scoped?, do: changed(), else: changed
+    not (scoped? and is_list(changed) and Gatehouse.Planner.plan(step, changed, planner) == :skip)
+  end
+
+  # testing/FR-1106: a missing tool starts no step. Each step needing one ends
+  # `environment`, kind `tool`; every other step is blocked by them.
+  defp tools_missing(steps, missing, opts) do
+    line = Gatehouse.Tools.line(missing, steps, Config.root())
+    Mix.shell().error(line)
+    needing = missing |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
+    on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
+
+    for step <- steps do
+      result =
+        if step.name in needing,
+          do: %Result{step: step, status: :environment, kind: :tool, message: line},
+          else: %Result{step: step, status: :blocked, blocked_by: needing, kind: :environment}
+
+      on_result.(result)
+      result
+    end
+  end
+
+  defp run_due(steps, opts) do
     {waits, tier} = tiered(steps)
     # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
     Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
@@ -90,6 +137,7 @@ defmodule Gatehouse.Gates do
       cwd: File.cwd!(),
       heartbeat_ms: Gatehouse.Heartbeat.interval_ms(opts),
       heartbeat: Keyword.get(opts, :heartbeat, &IO.puts/1),
+      silent_ms: silent_ms(opts),
       out: stamped(),
       started: System.monotonic_time(:millisecond)
     }
@@ -222,8 +270,14 @@ defmodule Gatehouse.Gates do
             land(result, pending, Map.delete(running, ref), done, ctx)
         after
           ctx.heartbeat_ms ->
-            heartbeat(running, ctx)
-            schedule(pending, running, done, ctx)
+            case silent(running, ctx) do
+              nil ->
+                heartbeat(running, ctx)
+                schedule(pending, running, done, ctx)
+
+              {ref, result} ->
+                land(result, pending, Map.delete(running, ref), done, ctx)
+            end
         end
 
       pending == [] ->
@@ -276,6 +330,53 @@ defmodule Gatehouse.Gates do
       ctx.heartbeat.(Gatehouse.Heartbeat.line(ctx.gate, now - ctx.started, waiting))
       stamp(ctx.out)
     end
+  end
+
+  # The silence a running step may keep: `:silent_ms`, else GATEHOUSE_STEP_SILENT_S
+  # (900 s), nil for none.
+  defp silent_ms(opts) do
+    case Keyword.fetch(opts, :silent_ms) do
+      {:ok, ms} ->
+        ms
+
+      :error ->
+        case Integer.parse(Config.env("GATEHOUSE_STEP_SILENT_S") || "900") do
+          {s, ""} when s > 0 -> s * 1000
+          _ -> nil
+        end
+    end
+  end
+
+  # testing/FR-9173: the first running step that printed nothing for its silence, stopped and red with its name.
+  defp silent(_running, %{silent_ms: nil}), do: nil
+
+  defp silent(running, ctx) do
+    now = System.monotonic_time(:millisecond)
+
+    Enum.find_value(running, fn {ref, run} ->
+      quiet = if :atomics.get(run.last, 1) != 0, do: since(run.last, now), else: now - run.started
+
+      if quiet >= ctx.silent_ms do
+        stop(run, ctx)
+        Process.demonitor(ref, [:flush])
+        seconds = div(quiet, 1000)
+
+        message =
+          "#{run.step.name} printed nothing for #{seconds} s, past its silence of " <>
+            "#{div(ctx.silent_ms, 1000)} s (GATEHOUSE_STEP_SILENT_S); stopped"
+
+        Mix.shell().error(message)
+
+        {ref,
+         %Result{
+           step: run.step,
+           status: :failed,
+           seconds: (now - run.started) / 1000,
+           message: message,
+           owner: owner(run.step.fix)
+         }}
+      end
+    end)
   end
 
   defp ready_at(ctx, ready) do
@@ -575,7 +676,11 @@ defmodule Gatehouse.Gates do
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     if step.budget_s, do: over_budget(step.name, step.budget_s, started)
-    kind = if status == :failed and message, do: ctx.classify.(message)
+
+    kind =
+      if status == :failed and message, do: tool_kind(message, step) || ctx.classify.(message)
+
+    message = if kind == :tool, do: tool_message(message, step), else: message
     status = if kind, do: :environment, else: status
     if status in [:failed, :environment] and message, do: Mix.shell().error(message)
 
@@ -590,6 +695,18 @@ defmodule Gatehouse.Gates do
       owner: owner(step.fix),
       argv: argv
     }
+  end
+
+  # testing/FR-1106/S3: a step that could not start an executable not on
+  # `PATH` is the machine's, declared in `tools:` or not.
+  defp tool_kind(message, step),
+    do: if(Gatehouse.Tools.unstarted(message, step) != [], do: :tool)
+
+  defp tool_message(message, step) do
+    names = Gatehouse.Tools.unstarted(message, step)
+
+    Gatehouse.Tools.line(Enum.map(names, &{&1, [step.name]}), [step], Config.root()) <>
+      "\n" <> message
   end
 
   defp with_cpu(run) do
@@ -851,7 +968,7 @@ defmodule Gatehouse.Gates do
     do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
   defp note(%Result{status: :environment, kind: kind, message: message})
-       when kind in [:overload, :load_red, :load_red_again],
+       when kind in [:tool, :overload, :load_red, :load_red_again],
        do: "  " <> first_line(message)
 
   defp note(%Result{status: :environment, kind: kind}),
@@ -1054,7 +1171,7 @@ defmodule Gatehouse.Gates do
   (`Gatehouse.StaleDependents`). A SIGTERM halts it with 143 (`gates/FR-077`).
   """
   def main(gate, config \\ Config.read(), opts \\ []) do
-    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix prepush")
+    if gate == :prepush, do: Gatehouse.PrepushGrant.refuse!("mix check")
 
     {:ok, id} = System.trap_signal(:sigterm, fn -> stopped(gate) end)
 
@@ -1159,7 +1276,7 @@ defmodule Gatehouse.Gates do
           end)
         end)
 
-      close(:prepush, root, results, {started, tree}, on_result)
+      close(:prepush, root, results, {started, tree}, on_result, opts[:publish])
     end
   end
 
@@ -1299,7 +1416,8 @@ defmodule Gatehouse.Gates do
         root,
         results,
         {started, tree},
-        Keyword.get(opts, :on_result, fn _result -> :ok end)
+        Keyword.get(opts, :on_result, fn _result -> :ok end),
+        opts[:publish]
       )
 
     if gate == :precommit, do: record_tree_pass(root, checked)
@@ -1338,7 +1456,7 @@ defmodule Gatehouse.Gates do
 
   # ⚠️ A result the hold turned red lands once more, so a reader of the results as they
   # land sees the verdict last (`gates/FR-035`).
-  defp close(gate, root, results, {started, tree}, on_result) do
+  defp close(gate, root, results, {started, tree}, on_result, publish) do
     Gatehouse.Memory.record(root, results)
     held = held(results, Gatehouse.Memory.accepted(root), &alone/1)
     for {before, now} <- Enum.zip(results, held), before.status != now.status, do: on_result.(now)
@@ -1354,8 +1472,28 @@ defmodule Gatehouse.Gates do
     )
 
     Gatehouse.Lessons.record(root, results)
+    publish_verdict(publish, root, results, tree)
     report(Atom.to_string(gate), results)
     results
+  end
+
+  # testing/FR-2078: the verdict on the tree, red or green, pushed for the seats' clients.
+  defp publish_verdict(nil, _root, _results, _tree), do: :ok
+  defp publish_verdict(_remote, _root, _results, nil), do: :ok
+
+  defp publish_verdict(remote, root, results, tree) do
+    passed? = &(green_result?(&1) and &1.status != :skipped)
+    verdict = Gatehouse.Verdict.build(results, tree, passed?: passed?, commit: clean_head(root))
+
+    case Gatehouse.Verdict.publish(root, remote, verdict) do
+      :ok ->
+        Mix.shell().info(
+          "prepush: verdict #{verdict["status"]} published to #{remote} as #{Gatehouse.Verdict.ref(tree)}"
+        )
+
+      {:error, why} ->
+        Mix.shell().error("prepush: verdict not published to #{remote}: #{why}")
+    end
   end
 
   # A failing step is said and recorded as it ends, not at the summary
@@ -1975,38 +2113,56 @@ defmodule Gatehouse.Gates do
   @doc false
   @spec gate_env(module() | nil, atom()) :: atom() | nil
   def gate_env(project, current) do
-    declared =
-      if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
-        do: project.cli()[:preferred_envs][:precommit]
-
+    declared = declared_env(project)
     if declared not in [nil, current], do: declared
   end
 
+  defp declared_env(project) do
+    if project && Code.ensure_loaded?(project) && function_exported?(project, :cli, 0),
+      do: project.cli()[:preferred_envs][:precommit]
+  end
+
   # `result_line: true` keeps stdout to the rerun's last line, its result; the
-  # rest, the gate environment's compile output included, goes to stderr.
+  # rest, the gate environment's compile output included, goes to stderr. Each rerun
+  # records its environment in `<git common dir>/gatehouse/gate_env`, from which the commit
+  # hook starts its guards with `GATEHOUSE_GATE_ENV_GUESS` set; a guess `cli/0` does not
+  # declare reruns in the environment the task takes by name (`testing/FR-2171`).
   @doc false
   @spec in_gate_env(String.t(), [String.t()], (-> term()), keyword()) :: term()
   def in_gate_env(task, args, run, opts \\ []) do
-    case gate_env(Mix.Project.get(), Mix.env()) do
-      nil ->
-        run.()
+    guessed = Config.env("GATEHOUSE_GATE_ENV_GUESS") not in [nil, ""]
+    System.delete_env("GATEHOUSE_GATE_ENV_GUESS")
+    declared = declared_env(Mix.Project.get())
 
-      env ->
-        env = [{"MIX_ENV", to_string(env)}]
+    if declared == Mix.env() or (declared == nil and not guessed) do
+      run.()
+    else
+      record_gate_env(declared)
+      env = [{"MIX_ENV", declared && to_string(declared)}]
 
-        status =
-          if opts[:result_line],
-            do: rerun_result_line(task, args, env),
-            else: rerun_in(["mix", task | args], env)
+      status =
+        if opts[:result_line],
+          do: rerun_result_line(task, args, env),
+          else: rerun_in(["mix", task | args], env)
 
-        if status != 0, do: exit({:shutdown, status})
+      if status != 0, do: exit({:shutdown, status})
+    end
+  end
+
+  defp record_gate_env(env) do
+    with path when is_binary(path) <- Gatehouse.Verdicts.path(Config.root()),
+         file = Path.join(Path.dirname(path), "gate_env"),
+         false <- File.read(file) == {:ok, "#{env}\n"} do
+      if env,
+        do: File.mkdir_p(Path.dirname(file)) == :ok and File.write(file, "#{env}\n"),
+        else: File.rm(file)
     end
   end
 
   # ⚠️ `command` runs as its argv, never through a shell, so an argument with a space stays
   # one (`testing/FR-1349`).
   @doc false
-  @spec rerun_in([String.t()], [{String.t(), String.t()}]) :: non_neg_integer()
+  @spec rerun_in([String.t()], [{String.t(), String.t() | nil}]) :: non_neg_integer()
   def rerun_in([executable | args], env) do
     path = System.find_executable(executable) || executable
     {_out, status} = System.cmd(path, args, env: env, into: IO.binstream(:stdio, :line))

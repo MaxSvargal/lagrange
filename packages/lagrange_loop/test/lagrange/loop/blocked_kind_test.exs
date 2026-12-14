@@ -16,32 +16,25 @@ defmodule Lagrange.Loop.BlockedKindTest do
     do: "## 1. Work\n\n- [x] 1.1 First\n" <> Enum.map_join(lines, "", &"- [ ] #{&1}\n")
 
   @tag scenario: "coding-loop/FR-778/S1"
-  test "the schema's blocked is an object of four kinds with kind and evidence required" do
+  test "the schema's blocked is an object of the waits and escalations with kind and evidence required" do
     blocked = Prompt.note_schema()["properties"]["blocked"]
 
     assert blocked["type"] == "object"
 
     assert blocked["properties"]["kind"]["enum"] ==
-             ["waits_on_task", "waits_on_change", "needs_person", "missing_machine"]
+             ~w(waits_on_task waits_on_change data_loss money security tenant_isolation irreversible spec_contradiction product_question)
 
     assert blocked["required"] == ["kind", "evidence"]
     assert Blocked.kinds() == blocked["properties"]["kind"]["enum"]
   end
 
   @tag scenario: "coding-loop/FR-778/S2"
-  test "a string blocked from an older session parks as today, kind unclassified", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-
-    {{:ok, :waiting, loop}, _} =
-      run_loop(root, ["c"], [
-        %{note: Map.put(note("waits for change x to land"), "partial", true)}
-      ])
-
-    [run] = runs(loop)
-    assert run.ask == "blocked: task 1.1: waits for change x to land"
-
-    assert [%{data: %{"blocked_kind" => "unclassified"}}] =
-             Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
+  test "a string blocked from an older session reads as kind unclassified, which is refused",
+       %{dir: dir} do
+    b = Blocked.read(note("waits for change x to land"))
+    assert b.kind == "unclassified"
+    assert Blocked.ask("1.1", b) == "blocked: task 1.1: waits for change x to land"
+    assert {:decide, _} = Blocked.check(b, dir, "c")
   end
 
   @tag scenario: "coding-loop/FR-779/S1"
@@ -142,12 +135,70 @@ defmodule Lagrange.Loop.BlockedKindTest do
     refute Blocked.lifted?(root, "main", "c", "change:y")
   end
 
+  @waits [
+    {"waits_on_task", "keep-coding-while-the-train-proves 1.1",
+     "after:keep-coding-while-the-train-proves 1.1"},
+    {"waits_on_task",
+     "2.1 of keep-people-on-the-specs-and-agents-on-the-code, committed as 9d5804f6d7 on branch loop/keep-people-on...",
+     "after:keep-people-on-the-specs-and-agents-on-the-code 2.1"},
+    {"waits_on_change",
+     "keep-one-train-in-flight (task 1.1, coding-loop/FR-848: Gatehouse.OpenSpec.Land.Flight)",
+     "change:keep-one-train-in-flight"},
+    {"waits_on_task", "1.3", "after:1.3"}
+  ]
+
+  defp task!(root, change, id),
+    do:
+      git!(root, [
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "#{change}: task #{id}\n\nChange: #{change}\nTask: #{id}"
+      ])
+
+  @tag scenario: "coding-loop/FR-779/S1"
+  test "a free-text wait holds on the change and task it names" do
+    for {kind, on, hold} <- @waits do
+      b = Blocked.read(note(%{"kind" => kind, "on" => on, "evidence" => "git log: nothing"}))
+      assert Blocked.hold(b) == hold
+    end
+  end
+
+  @tag scenario: "coding-loop/FR-779/S2"
+  test "a hold, new or stored as free text, lifts once what it names is on the base",
+       %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => %{tasks: tasks(["1.3 Three"])},
+        "keep-coding-while-the-train-proves" => %{tasks: tasks(["1.1 One"])},
+        "keep-people-on-the-specs-and-agents-on-the-code" => %{tasks: tasks(["2.1 Two"])},
+        "keep-one-train-in-flight" => %{tasks: tasks(["1.1 One"])}
+      })
+
+    holds =
+      Enum.flat_map(@waits, fn {kind, on, hold} ->
+        stored = if kind == "waits_on_task", do: "after:" <> on, else: "change:" <> on
+        [stored, hold]
+      end)
+
+    task!(root, "c", "1.1")
+    task!(root, "c", "2.1")
+    assert Enum.filter(holds, &Blocked.lifted?(root, "main", "c", &1)) == []
+
+    task!(root, "keep-coding-while-the-train-proves", "1.1")
+    task!(root, "keep-people-on-the-specs-and-agents-on-the-code", "2.1")
+    task!(root, "c", "1.3")
+    archive!(root, "keep-one-train-in-flight")
+    assert Enum.reject(holds, &Blocked.lifted?(root, "main", "c", &1)) == []
+  end
+
   @tag scenario: "coding-loop/FR-779/S3"
-  test "a person item parks with its kind and evidence", %{dir: dir} do
+  test "an escalation parks with its kind and evidence", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: after_one(["2.1 Second"])}})
 
     person = %{
-      "kind" => "needs_person",
+      "kind" => "security",
       "text" => "sign in to the provider console",
       "evidence" => "provider login: 401"
     }
@@ -157,9 +208,9 @@ defmodule Lagrange.Loop.BlockedKindTest do
     [run] = runs(loop)
 
     assert run.ask ==
-             "blocked: task 2.1: needs_person: sign in to the provider console (evidence: provider login: 401)"
+             "blocked: task 2.1: security: sign in to the provider console (evidence: provider login: 401)"
 
-    assert [%{data: %{"blocked_kind" => "needs_person"}}] =
+    assert [%{data: %{"blocked_kind" => "security"}}] =
              Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "waiting"))
   end
 
@@ -168,14 +219,14 @@ defmodule Lagrange.Loop.BlockedKindTest do
     b =
       Blocked.read(
         note(%{
-          "kind" => "needs_person",
+          "kind" => "security",
           "text" => "waits on task 1.1",
           "evidence" => "login: 401"
         })
       )
 
     assert Blocked.hold(b) == nil
-    assert Blocked.ask("2.1", b) =~ "needs_person: waits on task 1.1"
+    assert Blocked.ask("2.1", b) =~ "security: waits on task 1.1"
   end
 
   @tag scenario: "coding-loop/FR-779/S4"

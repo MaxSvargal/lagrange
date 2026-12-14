@@ -27,13 +27,8 @@ defmodule Lagrange.Loop.Agent.Cli do
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
   made again when `mix.lock` differs from the one it was made with, or when
   an earlier copy did not finish, so no build of another lock stays.
-  Before that, each file under `deps/` another account owns becomes this
-  user's own copy, its content, mode and times kept, where its directory
-  lets this user write: Mix copying over a file and setting its mode needs
-  the file's ownership, and slots pass between the accounts of the loop
-  host (`coding-loop/FR-1979`). `_build/` stays as it is: the coder builds
-  in its own root, and a runner's build tree this user took would be
-  removed at the next switch (`deployment/FR-494`).
+  `deps/` is the pool's one tree, read and written in place through the
+  worktree's group: the turn copies none of it (`coding-loop/FR-1979`).
   """
   @moduledoc tier: :internal
 
@@ -44,10 +39,6 @@ defmodule Lagrange.Loop.Agent.Cli do
   cd "$1" || exit 1
   shift
   umask 002
-  find deps -type f ! -user "$(id -u)" -print 2>/dev/null |
-    while IFS= read -r f; do
-      { cp -p "$f" "$f.own-$$" && mv -f "$f.own-$$" "$f"; } 2>/dev/null || rm -f "$f.own-$$" 2>/dev/null
-    done
   DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock
   export DOCKER_HOST
   MIX_BUILD_ROOT="$PWD/_build/as-$(id -un)"
@@ -134,6 +125,63 @@ defmodule Lagrange.Loop.Agent.Cli do
   alias Lagrange.Loop.VmSchedulers
 
   require Logger
+
+  # model-access/FR-075, FR-076, design D2: the `claude_cli` kind's declaration.
+  @contract %{
+    turn: "claude -p --output-format stream-json --json-schema in the worktree",
+    tools: "--tools with the role's tool list",
+    mcp: "--strict-mcp-config with no --mcp-config: no MCP server starts",
+    guards: "--setting-sources project: the product's hooks run",
+    limits: "rejected rate_limit_event, else the result's limit line (model-access/FR-066)",
+    usage: :per_model,
+    skill: ".claude/skills/<name>/ in the worktree"
+  }
+
+  @usage_classes [
+    input: "inputTokens",
+    output: "outputTokens",
+    cache_read: "cacheReadInputTokens",
+    cache_creation: "cacheCreationInputTokens"
+  ]
+  @result_classes [
+    input: "input_tokens",
+    output: "output_tokens",
+    cache_read: "cache_read_input_tokens",
+    cache_creation: "cache_creation_input_tokens"
+  ]
+
+  @impl true
+  def kind, do: :claude_cli
+
+  @impl true
+  def contract, do: @contract
+
+  @doc """
+  The turn's usage per model (`model-access/FR-076`): the result's
+  `modelUsage`, else its `usage` attributed to the session's model, else
+  `:not_reported`. A class the CLI did not report is left out, never zero.
+  """
+  @impl true
+  def usage(events) do
+    result = Stream.result(events) || %{}
+
+    case result do
+      %{"modelUsage" => %{} = per_model} when map_size(per_model) > 0 ->
+        Map.new(per_model, fn {model, u} -> {model, classes(u, @usage_classes)} end)
+
+      %{"usage" => %{} = u} when map_size(u) > 0 ->
+        model = Enum.find_value(events, &(&1["subtype"] == "init" && &1["model"])) || "unknown"
+        %{model => classes(u, @result_classes)}
+
+      _ ->
+        :not_reported
+    end
+  end
+
+  defp classes(u, keys) when is_map(u),
+    do: for({class, key} <- keys, is_integer(u[key]), into: %{}, do: {class, u[key]})
+
+  defp classes(_u, _keys), do: %{}
 
   @impl true
   def turn(request, opts \\ []) do
@@ -374,13 +422,19 @@ defmodule Lagrange.Loop.Agent.Cli do
     model = request.model
 
     ["-p", "--output-format", "stream-json", "--verbose", "--setting-sources", "project"] ++
-      ["--permission-mode", "bypassPermissions", "--strict-mcp-config"] ++
+      [
+        "--permission-mode",
+        "bypassPermissions",
+        "--strict-mcp-config",
+        "--exclude-dynamic-system-prompt-sections"
+      ] ++
       ["--append-system-prompt", request.system, "--settings", request.settings] ++
       ["--json-schema", JSON.encode!(request.schema), "--model", model[:model]] ++
       optional("--effort", model[:effort]) ++
       optional("--max-turns", model[:max_turns]) ++
       optional("--max-budget-usd", model[:max_budget_usd]) ++
       optional("--tools", Map.get(request, :tools)) ++
+      optional("--agents", Map.get(request, :agents)) ++
       if(request.resume, do: ["--resume", session], else: ["--session-id", session])
   end
 

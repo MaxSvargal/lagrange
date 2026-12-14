@@ -76,6 +76,46 @@ defmodule Lagrange.Loop.Store.Event do
       prepare(build(sort: [seq: :asc]))
     end
 
+    read :failed_checks_of_task do
+      description(
+        "The `check_failed` events of one task of one change of one repository, in order (`coding-loop/FR-2157`)."
+      )
+
+      argument(:repo_root, :string, allow_nil?: false)
+      argument(:change, :string, allow_nil?: false)
+      argument(:task, :string, allow_nil?: false)
+
+      filter(
+        expr(
+          repo_root == ^arg(:repo_root) and change == ^arg(:change) and task == ^arg(:task) and
+            kind == "check_failed"
+        )
+      )
+
+      prepare(build(sort: [seq: :asc]))
+    end
+
+    read :sized_closes_in_repo do
+      description(
+        "The last 200 `closed` events of one repository that record a size, newest first (`coding-loop/FR-052`)."
+      )
+
+      argument(:repo_root, :string, allow_nil?: false)
+
+      filter(
+        expr(
+          repo_root == ^arg(:repo_root) and kind == "closed" and
+            fragment(
+              "jsonb_typeof(?->'size') = 'number' and (?->>'size')::numeric > 0",
+              data,
+              data
+            )
+        )
+      )
+
+      prepare(build(sort: [seq: :desc], limit: 200))
+    end
+
     read :in_repo do
       description("The events of one repository, in order.")
       argument(:repo_root, :string, allow_nil?: false)

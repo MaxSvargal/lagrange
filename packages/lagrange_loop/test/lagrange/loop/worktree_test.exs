@@ -83,4 +83,17 @@ defmodule Lagrange.Loop.WorktreeTest do
 
     assert File.read!(Path.join(path, "assets/node_modules/pkg/marker")) == "installed"
   end
+
+  @tag scenario: "coding-loop/FR-2692/S1"
+  test "a fresh run worktree merges with the drivers mix setup registers", %{dir: dir} do
+    root = repo!(dir, @two)
+    path = Path.join(dir, "wt")
+
+    assert :ok = Worktree.create(root, path, "loop/x/1", "main", prepare: false)
+
+    assert git!(path, ["config", "--get", "merge.tasks.driver"]) =~
+             ~r{gatehouse/priv/tasks_merge\.exs %O %A %B %P %L$}
+
+    assert git!(path, ["config", "--get", "merge.po.driver"]) =~ "gatehouse/priv/po_merge.exs"
+  end
 end

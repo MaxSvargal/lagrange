@@ -10,7 +10,7 @@ defmodule Ops.CiFlakeLedgerCacheTest do
   defp prepush do
     gate = read("ci/gate.gitlab-ci.yml")
     jobs = Map.merge(gate, read(".gitlab-ci.yml"))
-    merged(jobs, "prepush")
+    merged(jobs, "check")
   end
 
   defp merged(jobs, name) do

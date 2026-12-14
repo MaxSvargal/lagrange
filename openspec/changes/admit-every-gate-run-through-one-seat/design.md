@@ -333,3 +333,11 @@ peak ledger row per run.
 
 A third machine is one more target. At 10x waiters the per-share scan
 stays linear in waiters and well under a millisecond.
+
+## Evidence
+
+- 2026-12-04, lane lglandprio2-1204 (Lagrange 25253261e4): RESHER landing batches of up to 40 heads waited over
+  1000 s behind lane precommits on the check host 178 (load 58-65 of 64 cores; "heavy run ... has waited 1003 s on the
+  load"). The lane added a gate run class (`--class land|main`) to lagrange-lane-gate and to the heavy queue. The one
+  seat must keep that class on every gate run: a land or main run goes ahead of every lane run for the seat, is not held
+  back by the load or idle floor while lane runs fill the host, and lane runs yield to a waiting landing.

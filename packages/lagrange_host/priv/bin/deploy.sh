@@ -157,6 +157,12 @@ as_build() { \$sw \"\$AS\" -n \"\$LAGRANGE_BUILD_USER\" \"\$@\"; }"
 
 	# shellcheck disable=SC2029
 	git -C "$REPO_ROOT" bundle create - HEAD | ssh "$PUSH_TARGET" "$prelude
+lock=\"\${LAGRANGE_DEPLOY_LOCK:-/var/lib/lagrange/$PRODUCT/deploy/deploy.lock}\"
+if [ -r \"\$lock\" ]; then
+	exec 9<\"\$lock\"
+	flock -n 9 || { read -r holder start <\"\$lock\" || true; echo \"deploy: another deploy is running: \$holder since \$start; the build checkout is left as it is\" >&2; exit 1; }
+	exec 9<&-
+fi
 [ -d $build ] || sudo -n install -d -o \"\$LAGRANGE_BUILD_USER\" -g \"\$LAGRANGE_BUILD_USER\" $build 2>/dev/null ||
 	{ echo \"deploy: $BUILD_DIR is missing; the host admin's converge (--tags accounts_env) creates it\" >&2; exit 1; }
 [ -d $build/.git ] || as_build git -C $build init -q

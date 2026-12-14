@@ -127,7 +127,7 @@ defmodule Ops.LandBatchTest do
     assert git(ctx.origin, ["show", "#{outcome.head}:openspec/changes/y/rehearsal.txt"]) ==
              "tree: stale\n"
 
-    assert [{:enqueue, ["mix", "prepush"]}] =
+    assert [{:enqueue, ["mix", "check"]}] =
              for({:enqueue, _} = call <- Agent.get(ctx.agent, & &1), do: call)
 
     assert checkout(ctx) == before
@@ -198,7 +198,7 @@ defmodule Ops.LandBatchTest do
       {"STUB_WAIT", "3"}
     ]
 
-    assert {:ok, "run-7"} = Queue.enqueue(ctx.root, ["mix", "prepush"], env, ctx.opts[:mix])
+    assert {:ok, "run-7"} = Queue.enqueue(ctx.root, ["mix", "check"], env, ctx.opts[:mix])
 
     assert {{:ok, 3, tail}, _} =
              with_io(fn -> Queue.wait(ctx.root, "run-7", env, ctx.opts[:mix]) end)
@@ -206,7 +206,7 @@ defmodule Ops.LandBatchTest do
     assert tail =~ "prepush is red"
 
     assert File.read!(ctx.log) =~
-             "gatehouse.heavy enqueue -- mix prepush\ngatehouse.heavy wait run-7\n"
+             "gatehouse.heavy enqueue -- mix check\ngatehouse.heavy wait run-7\n"
 
     red = [enqueue: fn _, _, _ -> {:ok, "run-1"} end, wait: fn _, _, _ -> {:ok, 3, "red"} end]
     main = rev(ctx.origin, "main")

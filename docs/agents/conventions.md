@@ -107,7 +107,10 @@ Beside these and `created`, `guards`, `skip_specs`, `version`, `goal`,
 `metric` and `migration`, any top-level key is a check finding naming the nearest known key
 (`verification/FR-1271`); a product adds its own through `openspec:
 [metadata_keys:]`. `mix lagrange.loop hold` and `unhold` write `hold:` and
-`hold_by:`; the orchestrator lifts only its own holds.
+`hold_by:`; the orchestrator lifts only its own holds. A change a lane
+runs takes `mix lagrange.loop claim --branch lane/X CHANGE`, not a
+`hold:`; a `hold:` that says "lane X runs it" stops holding once `lane/X`
+is on the base.
 
 The blast-radius-to-autonomy mapping is in `config.yaml`'s `context:`.
 `mix gatehouse.openspec.roadmap` derives waves, states and milestones from
@@ -133,6 +136,24 @@ person's name only on that person's explicit word. (check: readonly)
 A ticked task carries a `Fault-injection:` and a `Caught-by:` line under
 it, the `tick_requires:` of `.gatehouse.exs`, unless it is marked
 `{no-behavior: ...}`. (check: task_ledger)
+
+An open task carries `{tier: gate|mechanical|standard|deep}`; `loop: [tiers:]`
+maps it to a coder model and `standard_reviewer` reviews a change with no
+deep task (`coding-loop/FR-2157`, the apply-change skill). (check: openspec_check)
+
+A change whose tasks all last ran at `gate` or `mechanical`, not `critical`, is
+reviewed on `loop: [models: [light_reviewer:]]` (sonnet at medium; never the
+`mechanical` model, `coding-loop/FR-2165`).
+(check: packages/lagrange_loop/test/lagrange/loop/tier_route_test.exs)
+
+A task that names no file or no scenario id is thin, a readiness warning
+(`verification/FR-9146`); a thin `{tier: deep}` task gets one `brief` turn on
+the planner entry before its coder, which appends what it concerns and re-tiers
+it `standard` or adds `{briefed: REASON}`, the marker that also keeps a thin
+task `deep` unbriefed; `loop: [brief: false]` turns it off
+(`coding-loop/FR-2164`). (check: packages/lagrange_loop/test/lagrange/loop/brief_turn_test.exs)
+
+A turn's `cost` is its calls' USD at `loop: [budget: [prices:]]`, each call priced by its model (`coding-loop/FR-2166`; defaults from `Lagrange.Models`, list prices of 2026-11-03). `cost_gap` marks a turn whose `cost` and the CLI's `total_cost_usd` differ by more than 5% (`coding-loop/FR-2167`); weighted tokens (`coding-loop/FR-453`) stay the unit of caps.
 
 A new field of the gate step struct, a new read of a `GATEHOUSE_` or
 `LAGRANGE_` environment variable, or a new file under `ops/baselines/`

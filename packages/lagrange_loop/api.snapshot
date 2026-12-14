@@ -1,12 +1,18 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
 callback Lagrange.Loop.Agent.auth_status/1
+callback Lagrange.Loop.Agent.contract/0
+callback Lagrange.Loop.Agent.kind/0
 callback Lagrange.Loop.Agent.turn/2
+callback Lagrange.Loop.Agent.usage/1
 fun Lagrange.Loop.Agent.opts/2
 fun Lagrange.Loop.Config.idle_rounds/1
 fun Lagrange.Loop.Config.load/1
 fun Lagrange.Loop.Config.model/3
 fun Lagrange.Loop.Config.named_model?/2
+fun Lagrange.Loop.Config.scout/1
 fun Lagrange.Loop.Config.silent_stop_after/1
+fun Lagrange.Loop.Config.tier/3
 module Lagrange.Loop
 module Lagrange.Loop.Agent
+module Lagrange.Loop.Agent.Kind
 module Lagrange.Loop.Config

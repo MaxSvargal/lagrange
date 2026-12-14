@@ -83,6 +83,7 @@ exit "$code"
     "systemctl" => ~S"""
     #!/bin/sh
     echo "systemctl $*" >> "$STUB_LOG"
+    [ "$2" = list-units ] && { [ -e "$STUB_UNITS/${6%.service}.gone" ] || echo "$6 loaded"; exit 0; }
     if [ "$1" = --user ] && [ "$2" = stop ] && [ -r "$STUB_UNITS/$3.pid" ]; then
       pid=$(cat "$STUB_UNITS/$3.pid")
       kill -TERM -"$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null
@@ -105,6 +106,7 @@ exit "$code"
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -114,7 +116,6 @@ exit "$code"
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),

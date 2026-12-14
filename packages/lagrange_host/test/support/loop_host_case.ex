@@ -65,9 +65,12 @@ defmodule LagrangeHost.LoopHostCase do
   Flunks before the play when it would write a default under a real host
   path that `vars` leave set (`real_paths/2`). A file given as
   `{file, :imported}` is imported tagged `loop_host`, as the generated loop
-  play does.
+  play does. The watch floor's system drop-ins go under `dir/systemd` unless
+  `vars` name a place.
   """
   def play(dir, vars, files, env, args \\ []) do
+    vars = Map.put_new(vars, "lagrange_loop_watch_units", Path.join(dir, "systemd"))
+
     names =
       Enum.map(files, fn
         {file, :imported} -> file
@@ -388,7 +391,6 @@ done
         "lagrange_loop_lane_gate" => Path.join(bin, "lagrange-lane-gate"),
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_canary" => Path.join(bin, "lagrange-canary"),
@@ -399,7 +401,8 @@ done
         "lagrange_loop_claude_accounts" => opts[:claude] || [],
         "lagrange_loop_retired" => opts[:retired] || [],
         "lagrange_loop_retire_wait" => opts[:wait] || 30
-      },
+      }
+      |> Map.merge(opts[:vars] || %{}),
       opts[:tasks] || ~w(accounts_exist.yml retire.yml mirrors.yml checkouts.yml),
       [
         {"STUB_HOMES", Path.join(dir, "homes")},
@@ -435,6 +438,11 @@ done
     |> File.read!()
     |> String.split("\n", trim: true)
     |> Enum.count(&(&1 =~ "lagrange.loop setup"))
+  end
+
+  def detached?(path) do
+    {_, status} = System.cmd("git", ~w(symbolic-ref -q HEAD), cd: path)
+    status != 0
   end
 
   def home(dir, name), do: Path.join([dir, "homes", name])

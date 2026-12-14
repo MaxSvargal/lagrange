@@ -2,6 +2,7 @@
   ansible.builtin.set_fact:
     lagrange_repo: "{{ lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first }}"
     lagrange_repo_mirror: "{{ lagrange_loop_mirror_root }}/{{ lagrange_repo_name }}.git"
+    lagrange_repo_claims: "{{ ((lagrange_fleet.claim_remotes | default({})) if lagrange_fleet is defined else {}).get(lagrange_repo_name, lagrange_loop_mirror_root ~ '/' ~ lagrange_repo_name ~ '.git') }}"
     lagrange_repo_path: "{{ (lagrange_loop_repos | selectattr('name', 'equalto', lagrange_repo_name) | first).path | default('~/loops/' ~ lagrange_repo_name) | regex_replace('^~', lagrange_acct_home) }}"
     lagrange_repo_stamp: "{{ lagrange_acct_home }}/.local/state/lagrange/loop_setup.{{ lagrange_repo_name }}"
 
@@ -15,7 +16,6 @@
     get_checksum: false
   register: lagrange_repo_git
 
-# The clone holds no branch of its own: a clean checkout is detached at the mirror's row branch and every local branch is left as it is (design D5).
 - name: A missing checkout is cloned from the mirror, as the account
   ansible.builtin.command:
     argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'git', 'clone', '--branch', lagrange_repo.branch, lagrange_repo_mirror, lagrange_repo_path] }}"
@@ -27,6 +27,33 @@
     path: "{{ lagrange_repo_path }}/.git"
     get_checksum: false
   register: lagrange_repo_git
+
+# `deployment/FR-2625`: a path-less `git init --bare` under an inherited GIT_DIR marks a work tree bare, and every
+# commit of the loop then fails with "this operation must be run in a work tree".
+- name: A loop checkout marked bare is a work tree again, as the account
+  ansible.builtin.command:
+    argv:
+      - "{{ lagrange_loop_as }}"
+      - -n
+      - "{{ lagrange_acct.name }}"
+      - sh
+      - -c
+      - |
+        config=$1/.git/config
+        [ "$(git config --file "$config" --get core.bare)" = true ] || exit 0
+        git config --file "$config" core.bare false && echo unbared
+      - sh
+      - "{{ lagrange_repo_path }}"
+  register: lagrange_repo_unbared
+  changed_when: lagrange_repo_unbared.stdout | trim == 'unbared'
+  when: lagrange_repo_git.stat.exists and lagrange_repo_git.stat.isdir
+
+- name: A checkout that was marked bare is named
+  ansible.builtin.debug:
+    msg: >-
+      warning: {{ lagrange_acct.name }}'s checkout {{ lagrange_repo_path }} had core.bare = true, which refuses every
+      commit; set back to false (deployment/FR-2625). A test or script ran a path-less git init --bare under its GIT_DIR.
+  when: lagrange_repo_unbared is changed
 
 - name: The checkout's origin, read as the account
   ansible.builtin.command:
@@ -47,7 +74,7 @@
     - lagrange_repo_origin is not skipped
     - lagrange_repo_origin.stdout | trim != lagrange_repo_mirror
 
-- name: The loop checkout's server remote points at the mirror, for shared requirement-id claims
+- name: The loop checkout's server remote points at the git primary's mirror, its own mirror on the primary or without a fleet, for shared claims and ids (deployment/FR-2303)
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -61,12 +88,13 @@
         [ "$cur" = "$mirror" ] || { git -C "$path" remote set-url server "$mirror" && echo updated; }
       - sh
       - "{{ lagrange_repo_path }}"
-      - "{{ lagrange_repo_mirror }}"
+      - "{{ lagrange_repo_claims }}"
   register: lagrange_repo_server
   changed_when: lagrange_repo_server.stdout | trim != ''
   when: lagrange_repo_git.stat.exists
 
-- name: A clean checkout is fetched and detached at the mirror's row branch, as the account
+# `deployment/FR-253`: a clean checkout is put on the row's branch at the mirror's; a local row branch holding a commit the mirror lacks by patch stays and is named.
+- name: A clean checkout is fetched and put on the row's branch at the mirror's, as the account
   ansible.builtin.command:
     argv:
       - "{{ lagrange_loop_as }}"
@@ -82,18 +110,22 @@
         up=refs/remotes/origin/$branch
         want=$(git rev-parse --quiet --verify "$up^{commit}") || { echo "warn: the mirror holds no branch $branch"; exit 0; }
         was=$(git rev-parse HEAD)
-        if ! git symbolic-ref -q HEAD >/dev/null && [ "$was" = "$want" ]; then exit 0; fi
-        if ! git symbolic-ref -q HEAD >/dev/null && [ -z "$(git for-each-ref --contains HEAD refs/heads refs/remotes refs/tags)" ]; then
+        on=$(git symbolic-ref -q --short HEAD || true)
+        if [ "$on" = "$branch" ] && [ "$was" = "$want" ]; then exit 0; fi
+        if git rev-parse --quiet --verify "refs/heads/$branch" >/dev/null && git cherry "$want" "refs/heads/$branch" | grep -q '^+'; then
+          echo "warn: the checkout's $branch holds commits the mirror's lacks"; exit 0
+        fi
+        if [ -z "$on" ] && [ -z "$(git for-each-ref --contains HEAD refs/heads refs/remotes refs/tags)" ]; then
           kept=$(printf '%.12s' "$was")
           git update-ref "refs/kept/$kept" "$was" && echo "kept: $kept $(git log -1 --format=%s "$was")"
         fi
-        err=$(git checkout --quiet --detach "$want" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
-        if [ "$was" = "$want" ]; then echo detached; else echo moved; fi
+        err=$(git checkout --quiet -B "$branch" --track "$up" 2>&1) || { echo "warn: the checkout did not move onto the mirror's $branch: $(printf '%s' "$err" | tail -n 1)"; exit 0; }
+        if [ "$was" = "$want" ]; then echo attached; else echo moved; fi
       - sh
       - "{{ lagrange_repo_path }}"
       - "{{ lagrange_repo.branch }}"
   register: lagrange_repo_moved
-  changed_when: "lagrange_repo_moved.stdout_lines | select('match', '(moved|detached)$|kept: ') | list | length > 0"
+  changed_when: "lagrange_repo_moved.stdout_lines | select('match', '(moved|attached)$|kept: ') | list | length > 0"
   failed_when: false
   when:
     - lagrange_repo_git.stat.exists
@@ -162,13 +194,17 @@
         # An entry is unshared when it has another group, when it lacks a group bit its owner
         # has (git writes objects 0444, so a read-only entry needs only group read), or when
         # a directory is not set-group-ID. The repair adds exactly those bits; the guard is
-        # their union, so a tree that is already shared is only read.
-        if [ -n "$(find "$shared" -user "$me" ! -type l \( ! -group "$grp" -o \( -perm -0400 ! -perm -0040 \) -o \( -perm -0200 ! -perm -0020 \) -o \( -perm -0100 ! -perm -0010 \) -o \( -type d ! -perm -2000 \) \) -print -quit)" ]; then
-          find "$shared" -user "$me" ! -type l ! -group "$grp" -exec chgrp "$grp" {} +
-          find "$shared" -user "$me" ! -type l -perm -0400 ! -perm -0040 -exec chmod g+r {} +
-          find "$shared" -user "$me" ! -type l -perm -0200 ! -perm -0020 -exec chmod g+w {} +
-          find "$shared" -user "$me" ! -type l -perm -0100 ! -perm -0010 -exec chmod g+x {} +
-          find "$shared" -user "$me" -type d ! -perm -2000 -exec chmod g+s {} +
+        # their union, so a tree that is already shared is only read. A shared directory three
+        # or more levels down is not entered (deployment/FR-2635).
+        walk() {
+          find "$shared" \( -path "$shared/*/*/*" -type d -group "$grp" -perm -2000 ! \( -perm -0400 ! -perm -0040 \) ! \( -perm -0200 ! -perm -0020 \) ! \( -perm -0100 ! -perm -0010 \) -prune \) -o -user "$me" ! -type l "$@"
+        }
+        if [ -n "$(walk \( ! -group "$grp" -o \( -perm -0400 ! -perm -0040 \) -o \( -perm -0200 ! -perm -0020 \) -o \( -perm -0100 ! -perm -0010 \) -o \( -type d ! -perm -2000 \) \) -print -quit)" ]; then
+          walk ! -group "$grp" -exec chgrp "$grp" {} +
+          walk -perm -0400 ! -perm -0040 -exec chmod g+r {} +
+          walk -perm -0200 ! -perm -0020 -exec chmod g+w {} +
+          walk -perm -0100 ! -perm -0010 -exec chmod g+x {} +
+          walk -type d ! -perm -2000 -exec chmod g+s {} +
           echo "changed: $shared is shared with $grp"
         fi
         if [ -e "$repo/.git" ] && [ "$(git -C "$repo" config --get core.sharedRepository)" != group ]; then
@@ -356,6 +392,77 @@
     get_checksum: false
   register: lagrange_repo_unit_file
 
+# deployment/FR-9176: systemd-oomd avoids a watch, and its floor holds while the run slice is reclaimed.
+- name: The watch's drop-in directory, as the account
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when: lagrange_repo.watch | default(false) | bool
+
+- name: The watch is the unit oomd picks last, above its memory floor
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-9176); a hand edit is restored.
+      [Service]
+      ManagedOOMPreference=avoid
+      MemoryMin={{ lagrange_loop_watch_memory_min_pct }}%
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/10-lagrange-oom.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_unit_oom
+  when: lagrange_repo.watch | default(false) | bool
+
+- name: Without watch, the unit keeps no oom drop-in
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/10-lagrange-oom.conf"
+    state: absent
+  when: not (lagrange_repo.watch | default(false) | bool)
+
+# coding-loop/FR-2228: the stand-in drop-in goes once the unit's own mix has `elixir` beside it.
+- name: The drop-in 30-real-mix.conf goes once the unit runs the toolchain's mix
+  ansible.builtin.command:
+    argv:
+      - sh
+      - -c
+      - |
+        d="$1.d/30-real-mix.conf"
+        [ -f "$d" ] || exit 0
+        m=$(sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "$1" | head -n 1)
+        [ -x "$m" ] && [ -x "$(dirname "$m")/elixir" ] || exit 0
+        rm -f "$d" && echo removed
+      - sh
+      - "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}"
+  register: lagrange_repo_unit_dropin
+  changed_when: lagrange_repo_unit_dropin.stdout | trim == 'removed'
+  when: lagrange_repo_unit_file.stat.exists
+
+# deployment/FR-2630: the loop unit, and the build it runs, is first on the CPU; a moved unit restarts below.
+- name: The loop unit's drop-in directory
+  ansible.builtin.file:
+    path: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d"
+    state: directory
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0755"
+  when: lagrange_repo_unit_file.stat.exists
+
+- name: The loop unit runs in loop.slice
+  ansible.builtin.copy:
+    content: |
+      # Written by the loop_host role (deployment/FR-2630); a hand edit is restored.
+      [Service]
+      Slice=loop.slice
+    dest: "{{ lagrange_acct_home }}/.config/systemd/user/{{ lagrange_repo_unit }}.d/10-loop-slice.conf"
+    owner: "{{ lagrange_acct_uid }}"
+    group: "{{ lagrange_acct_gid }}"
+    mode: "0644"
+  register: lagrange_repo_unit_slice
+  when: lagrange_repo_unit_file.stat.exists
+
 - name: Whether the unit is enabled and active, read as the account
   ansible.builtin.command:
     argv:
@@ -430,7 +537,8 @@
       (lagrange_repo_setup is not skipped and lagrange_repo_setup.rc == 0) or
       (lagrange_repo_moved is not skipped and lagrange_repo_moved.stdout | trim == 'moved') or
       (lagrange_repo_env_written is changed) or (lagrange_repo_env_read is changed) or
-      (lagrange_repo_env_removed is changed)
+      (lagrange_repo_env_removed is changed) or (lagrange_repo_unit_dropin is changed) or
+      (lagrange_repo_unit_slice is changed) or (lagrange_repo_unit_oom is changed)
 
 - name: Without watch, the unit is disabled and stopped
   ansible.builtin.command:

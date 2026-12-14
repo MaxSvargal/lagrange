@@ -1,12 +1,18 @@
 ## 1. Same-ask holds lift themselves
 
-- [ ] 1.1 Write `coding-loop/FR-717/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/same_ask_lift_test.exs` over runs and holds built in the store; S1 is red on the base, where only `resume` lifts. Then re-read and lift in `Lagrange.Loop.Spend` from the watch tick. Oracle: a lift that counts runs by state alone keeps the hold of S1 while an answered run reads `waiting`. {tokens: 60000}
+- [x] 1.1 Write `coding-loop/FR-717/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/same_ask_lift_test.exs` over runs and holds built in the store; S1 is red on the base, where only `resume` lifts. Then re-read and lift in `Lagrange.Loop.Spend` from the watch tick. Oracle: a lift that counts runs by state alone keeps the hold of S1 while an answered run reads `waiting`. {tokens: 60000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/same_ask_lift_test.exs test/lagrange/loop/same_ask_test.exs` green, S1 red on the base.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/spend.ex -- `lift_same_ask/2` counts waiting runs by state alone, the decided ask left in.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/same_ask_lift_test.exs -- S1 "a hold whose runs ended lifts at the next tick" (the hold stays).
+  Lane note (2026-12-12, lane lgretry-1212): the hold stores no ask shape, so the lift reads every shape of the change and lifts while none has 3 undecided waiting runs; a run waits undecided while it is `waiting` on an ask and no `ask:RUN` item holds a decision. The lift records one `hold_lifted` event with the count read. Distinct from `lift-a-hold-on-the-event-its-lift-condition-names` (lane lgholds-1212), which lifts the `--lifts` holds.
 
 ## 2. Host failures restart on a healthy host
 
-- [ ] 2.1 After 1.1, write `coding-loop/FR-718/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/host_failure_restart_test.exs`, then add the host check and the restart to `Lagrange.Loop.Steward`. Oracle: a restart on a timer alone restarts the loop of S1 while the agent CLI is still missing. {tokens: 80000}
+- [x] 2.1 After 1.1, write `coding-loop/FR-718/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/host_failure_restart_test.exs`, then add the host check and the restart to `Lagrange.Loop.Steward`. Oracle: a restart on a timer alone restarts the loop of S1 while the agent CLI is still missing. {tokens: 80000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/host_failure_restart_test.exs` green.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/failures.ex -- the host-class clause of `decide/3` removed, so a host failure retries on the time backoff alone.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/host_failure_restart_test.exs -- S1 "a missing agent CLI waits for the CLI" (a start at minute 16 with the CLI missing).
+  Lane note (2026-12-12, lane lgretry-1212): each steward pass records `Lagrange.Loop.HostCheck.read/1` on its `steward_pass` event (agent CLI version, one-minute load per core, check host); the watch tick reads the passes and starts a failed loop of host class `env`, `load` or `harness` at the first pass after the failure that is green with 10 minutes of load under `load_per_core` since the failure or the last hot pass. A root with no recorded pass keeps the time backoff of `coding-loop/FR-570`, so a host with no steward still restarts its transient failures by itself. The check host reads as answering unless a `:check_host` reader is given: this host runs the gate itself.
 
 ## 3. Figures and gates
 

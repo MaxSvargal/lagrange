@@ -8,7 +8,7 @@ defmodule Lagrange.Observability.HostDriftTest do
   alias Lagrange.Observability.Alert
   alias Lagrange.Observability.HostDrift
 
-  @tag subject: "deployment/FR-033/S1"
+  @tag scenario: "deployment/FR-033/S1"
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   test "a hand-edited drop-in fires the alert with its role and task, and a clean pass resolves it",
        %{tmp_dir: dir} do

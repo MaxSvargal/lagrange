@@ -19,7 +19,6 @@ option default_run_kind
 option durable
 option executor
 option expires?
-option forwards
 option hold_at
 option joins_at
 option judges

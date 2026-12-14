@@ -46,11 +46,11 @@ defmodule Lagrange.Accounts.BoundSession.Changes.EndSession do
 
   defp told(%{action: %{name: :end_session}}, session, context) do
     ended_by = context.actor && context.actor.id
-    Telemetry.binding_ended_by(session.user_id, session.tenant_id, ended_by)
+    Telemetry.binding_ended_by(session.user_id, session.tenant_id, ended_by, session.id)
   end
 
   defp told(changeset, session, _context) do
     reason = Ash.Changeset.get_argument(changeset, :reason)
-    Telemetry.binding_ended(session.user_id, session.tenant_id, reason)
+    Telemetry.binding_ended(session.user_id, session.tenant_id, reason, session.id)
   end
 end

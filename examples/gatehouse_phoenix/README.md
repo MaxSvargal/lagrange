@@ -6,7 +6,7 @@ Claude Code plugin enabled and its own CI.
 ```bash
 mix setup       # fetches dependencies, registers the merge driver, links the schemas
 mix precommit   # compile, unused lock entries, format, quarantine
-mix prepush     # those, the affected tests, the OpenSpec checks
+mix check     # those, the affected tests, the OpenSpec checks
 ```
 
 To run it against a checkout instead of Hex, set `GATEHOUSE_PATH` to its

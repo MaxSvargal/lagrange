@@ -6,7 +6,9 @@ defmodule Lagrange.Loop.Stop do
   `stopped`, returns its slot to the pool (`coding-loop/FR-1505`), and
   records the `intervention`. `--hold CHANGE` then places
   the `change:` hold, and `--release` drops the loop host's claim, in that
-  order, so the watch never sees a free, unheld change. Nothing is written
+  order, so the watch never sees a free, unheld change. With `--release`, a
+  loop that ended `waiting` is finished `stopped` the same way, each waiting
+  run ended `abandoned` and its ask closed (`coding-loop/FR-2239`). Nothing is written
   before the unit is confirmed inactive; a unit already gone, whose stop
   `systemctl` refuses, counts as stopped.
   """
@@ -14,7 +16,7 @@ defmodule Lagrange.Loop.Stop do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Claims, Gc, Orchestrator, Slot, Watch}
+  alias Lagrange.Loop.{Claims, Gc, Inbox, Orchestrator, Slot, Watch}
   alias Lagrange.Loop.Store.{Event, Hold, Lease, Loop, TaskRun}
 
   @poll 100
@@ -31,11 +33,44 @@ defmodule Lagrange.Loop.Stop do
     root = Path.expand(root)
     by = if opts[:by] == "orchestrator", do: "orchestrator", else: "person"
 
-    with {:ok, loop} <- live(root, prefix),
-         :ok <- holdable(loop, opts[:hold]),
-         :ok <- stop_owner(loop.owner, opts) do
-      {:ok, record(root, loop, by, opts)}
+    case live(root, prefix) do
+      {:ok, loop} ->
+        with :ok <- holdable(loop, opts[:hold]),
+             :ok <- stop_owner(loop.owner, opts),
+             do: {:ok, record(root, loop, by, opts)}
+
+      {:error, _} = error ->
+        with true <- opts[:release] == true,
+             %Loop{} = loop <- ended_waiting(root, prefix),
+             :ok <- holdable(loop, opts[:hold]) do
+          {:ok, release_waiting(root, loop, by, opts)}
+        else
+          {:error, _} = refused -> refused
+          _ -> error
+        end
     end
+  end
+
+  # `coding-loop/FR-2239`: the one loop `prefix` names, when it ended `waiting`.
+  defp ended_waiting(root, prefix) do
+    case Loop
+         |> Ash.Query.for_read(:in_repo, %{repo_root: root, prefix: prefix})
+         |> Ash.read!() do
+      [%{outcome: :waiting} = loop] -> loop
+      _ -> nil
+    end
+  end
+
+  defp release_waiting(root, loop, by, opts) do
+    reason = "answered by stop by #{by}" <> if(r = opts[:reason], do: ": " <> r, else: "")
+
+    TaskRun
+    |> Ash.Query.for_read(:of_loop, %{loop_id: loop.id})
+    |> Ash.Query.filter(state == :waiting)
+    |> Ash.read!()
+    |> Enum.each(&Inbox.abandon_run(root, &1, reason))
+
+    record(root, loop, by, opts)
   end
 
   @doc """
@@ -58,7 +93,9 @@ defmodule Lagrange.Loop.Stop do
         target: "change:#{change}",
         reason: "paused: " <> (opts[:reason] || "paused"),
         by: by,
-        lifts: opts[:lifts] || "resume --change #{change}"
+        lifts: opts[:lifts] || opts[:event] || "resume --change #{change}",
+        event: opts[:event],
+        act: opts[:act]
       },
       action: :place
     )

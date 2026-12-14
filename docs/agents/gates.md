@@ -11,7 +11,7 @@ The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 | — | on demand | `mix mutate`, fault injection on the logic authored; never in a gate (`testing.md`) |
 | T2 | per change | tenancy + policy matrices, `mix ash.codegen --check`, contract snapshots, browser journeys for the flows it touches |
 | T3 | per change | `mix gatehouse.openspec.ash_verify --strict`; LLM evaluator on prose residue only |
-| T4 | pre-merge | the train's one prepush (`mix lagrange.land`, the loop's train or main verdict): trial merge with the base in a throwaway worktree, re-run T2 (`mix prepush`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host. Lanes and agents never run it |
+| T4 | pre-merge | the train's one prepush (`mix lagrange.land`, the loop's train or main verdict): trial merge with the base in a throwaway worktree, re-run T2 (`mix check`) there; with `handback: [host:]` the fast checks run there and the heavy tiers on the loop host. Lanes and agents never run it |
 | — | nightly | full properties, fuzzing, chaos, soak |
 | — | weekly | fault-injection audit, escape rate, judge calibration |
 
@@ -19,7 +19,7 @@ Compiler warnings fail. An unexpected migration is a spec
 violation.
 
 **Lanes and agents never run a prepush or the full suite** (`gates/FR-1580`,
-`deployment/FR-2023`): `mix prepush`, `mix gatehouse.lanes`, `mix test.lanes`,
+`deployment/FR-2023`): `mix check`, `mix gatehouse.lanes`, `mix test.lanes`,
 `mix gatehouse.handback` and `lagrange-lane-gate REPO prepush` exit 77 for
 `GATEHOUSE_ACTOR=agent` without a grant. A lane runs the tests of the files it
 touched and `mix precommit` once, and hands back with `prepush=skipped`. The
@@ -79,6 +79,13 @@ from them; `mix gates.check` fails on a step with no fix.
   unreadable store runs every step.
   (check: packages/gatehouse/test/gatehouse/step_key_test.exs)
 - `packages/gatehouse/priv/githooks/` has `commit-msg`, `pre-commit` and `pre-push`.
+- **A commit hook's steps end with their commit and wait on a held build
+  lock a bounded time** (`testing/FR-2141`, `testing/FR-2142`): a step
+  runs in its own process group, ended when git is gone or the hook is
+  signalled; after `GATEHOUSE_LOCK_WAIT_S` seconds (default 300) on Mix's
+  lock line the commit is refused with exit 75 and the holder named, with
+  `kill <P>` only for a holder whose parent is gone.
+  (check: packages/gatehouse/test/gatehouse/githooks_pre_commit_test.exs)
 - **The `pre-commit` hook formats the staged files in the formatter
   inputs** (`verification/FR-1101`, `verification/FR-1290`; Gatehouse's
   usage rules): a staged file outside `.formatter.exs` `inputs` is
@@ -120,24 +127,63 @@ from them; `mix gates.check` fails on a step with no fix.
   pass line names that commit. A lost task stays a finding.
   (check: packages/gatehouse_openspec/test/gatehouse/open_spec/task_ledger_person_test.exs)
 
+### Debt
+
+- **A debt marker the work adds carries its annotation**
+  (`testing/FR-1440`): a `TODO`, `FIXME`, `XXX` or `HACK` comment, a
+  `:skip` tag, a `# sobelow_skip`, `# credo:disable-for-` or
+  `@dialyzer {:nowarn` line added to an `.ex` or `.exs` file needs
+  `debt: CLOSING YYYY-MM-DD` in a comment on its line or the line above,
+  CLOSING an open change or a `@handle`, the date after today. The
+  `debt_markers` rule of `source_rules` refuses one without; a line that was
+  there before the work is not judged.
+  (check: packages/gatehouse/test/gatehouse/debt_markers_test.exs)
+- **The debt ledger is computed, never stored** (`testing/FR-1439`):
+  `mix gatehouse.debt` reads quarantine tags, markers, `debt: true` ratchet
+  rows, blocked and measurement tasks of approved changes, open parks, test
+  files over `slow_ms`, pins and the manual TSV at each run, prints the
+  entries by origin with their cost per metric, the budget, the expired
+  entries and the trend, and appends one `debt_total` event a day.
+  (check: packages/gatehouse_openspec/test/gatehouse/open_spec/debt_test.exs)
+- **Due debt becomes one draft** (`testing/FR-1441`): `mix gatehouse.debt
+  due --write` writes `pay-the-debt-due-<date>` at `priority: 0`, a task per
+  expired entry and, over the budget, per costliest entry until the rest
+  fits. Both commands exit 0. Keys under `openspec: [debt:]`: `budget`
+  (none by default), `slow_ms` (10000), `default_days` (30, how long an
+  entry with no end date runs from its first `debt_total`), `ledger` (the
+  manual TSV: what, where, metric, cost, expiry, closing) and `pins`
+  (`[{dep, checkout}]`).
+  (check: packages/gatehouse_openspec/test/mix/tasks/gatehouse_debt_test.exs)
+
 ### Push
 
 - **`mix openspec.check --all` runs once per push**: `pre-push` on every
   branch, `main` included, and `verify`. Without `--all` it
   returns at once on a tree, check build, fork and actor it passed (`testing/FR-1172`).
-  `mix prepush` runs it without `--all`: a check that declares `paths:` and
+  `mix check` runs it without `--all`: a check that declares `paths:` and
   passed on its content key is reported as passed earlier, and a check that
-  reads the whole tree runs; `mix prepush --all` passes `--all` through
+  reads the whole tree runs; `mix check --all` passes `--all` through
   (`testing/FR-1290`).
-  A push to `main` then runs `mix precommit` (`testing/FR-1112`), which
-  returns at once on a tree that already passed (`testing/FR-1113`).
-  `pre-push` reads no `prepush` pass.
-- **A product's `prepush` alias ends with `gatehouse.passed.record
-  prepush`** (`testing/FR-1286`), or a green run leaves no pass and the
-  trunk `pre-push` hook refuses the push. The product preset's
-  `alias_check` step in `precommit` (`mix gatehouse.alias.check`) fails on
-  such an alias before any push, and the hook's refusal names the missing
-  step. RESHER's `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
+- **A push to `main` needs only the landing's green `precommit` on its
+  head** (`testing/FR-1190`, `testing/FR-9158`): the hook runs `mix
+  gatehouse.passed precommit <sha>`, which reads the precommit verdict of the
+  commit's tree (`testing/FR-1113`), and a recorded `prepush` pass counts too.
+  No push waits on a `prepush` pass, but a range that deletes or renames a
+  package reads it, since only its canary step proves no product still names
+  the package (`testing/FR-1043`). The whole `mix check` otherwise proves
+  `main` after the move
+  (`deployment/FR-295`, `prove-main-on-each-move`), and its red files a
+  repair item (`coding-loop/FR-238`, `repair-a-red-main-by-itself`). Owner
+  rule of 2026-12-10.
+  (check: packages/gatehouse/test/gatehouse/passed_precommit_test.exs)
+- **A product's `precommit` and `prepush` aliases end with
+  `gatehouse.passed.record GATE`** (`testing/FR-1286`), or a green run
+  leaves no pass and the trunk `pre-push` hook refuses the push. A
+  `precommit` record is a verdict on the working tree, kept on a dirty tree
+  (`testing/FR-1191`). The product preset's `alias_check` step in
+  `precommit` (`mix gatehouse.alias.check`) fails on such an alias before
+  any push, and the hook's refusal names the missing step. RESHER's
+  `prepush` alias lacked it on 2026-11-14: 1 blocked landing.
   (check: packages/gatehouse/test/gatehouse/alias_check_test.exs)
 - **A served product answers health and runs one-off commands through the
   release kit** (`deployment/FR-390` to `FR-392`):
@@ -197,7 +243,7 @@ from them; `mix gates.check` fails on a step with no fix.
   `deployment/FR-295`): a landing pushes `main` and `green` together, and
   no push starts a proof. The loop host's nightly `lagrange-green-full.timer`
   runs, for each repository marked prepush in turn, `lagrange-prepush <repo>
-  main <tip> --nightly`, which is `mix prepush` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
+  main <tip> --nightly`, which is `mix check` and then `mix test.tiers`. A pass moves `refs/heads/green` to the tip, forward
   only; a failure writes the log path to `lagrange-green-failed` in the
   mirror, which `mix lagrange.loop status` shows as `Red main:`
   (`coding-loop/FR-238`), and holds no landing. Each run records its verdict

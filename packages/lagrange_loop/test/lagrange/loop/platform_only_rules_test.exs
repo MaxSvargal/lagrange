@@ -35,13 +35,13 @@ defmodule Lagrange.Loop.PlatformOnlyRulesTest do
     for {command, rule, instead} <- [
           {"mix lagrange.loop rehearse c", "loop-tool", "closing note"},
           {"cd /wt && MIX_ENV=test mix lagrange.loop status", "loop-tool", "closing note"},
-          {"mix host.converge 130", "converge", "needs_person"},
-          {"ansible-playbook site.yml", "converge", "needs_person"},
+          {"mix host.converge 130", "converge", "closing note's `next`"},
+          {"ansible-playbook site.yml", "converge", "closing note's `next`"},
           {"ssh gate@178.172.172.255 lagrange-lane-gate lagrange precommit", "ssh",
            "mix lagrange.focus"},
-          {"scp a host:/tmp/", "ssh", "missing_machine"},
-          {"cd /wt && mix deps.get", "deps-get", "missing_machine"},
-          {"mix deps.update ash", "deps-get", "missing_machine"}
+          {"scp a host:/tmp/", "ssh", "environment fault"},
+          {"cd /wt && mix deps.get", "deps-get", "runner refetches"},
+          {"mix deps.update ash", "deps-get", "environment fault"}
         ] do
       assert {2, err} = run(dir, command), command
       assert [line] = String.split(err, "\n", trim: true)

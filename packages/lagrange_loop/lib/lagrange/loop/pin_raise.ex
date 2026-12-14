@@ -1,16 +1,21 @@
 defmodule Lagrange.Loop.PinRaise do
   @moduledoc """
   A raise lane (`platform/FR-317`): moves a consumer's pin of one git
-  dependency to its target in the lane `lane/pin-DEP-SHORT` cut from the
-  base, through the steps `raise`, `deps.get`, `precommit` and `hand`. A
-  green lane is committed once with a `Pin-Raise:` trailer and pushed under
-  the intake prefix, else queued in the land queue; a red one is removed
-  and keeps one `pin-raise:DEP` item.
+  dependency to its target on the internal mirror the estate names, the
+  pin's `git:` URL moved to that mirror, in the lane `lane/pin-DEP-SHORT`
+  cut from the base, through the steps `raise`, `deps.get`, `precommit` and
+  `hand`. A green lane is committed once with a `Pin-Raise:` trailer and
+  pushed under the intake prefix, else queued in the land queue; a red one
+  is removed and keeps one `pin-raise:DEP` item. An `after_main` pin is
+  raised to the mirror's `main` through `raise`, `deps.get`, `compile` and
+  `land`, which pushes the commit onto the base branch leased on the commit
+  the lane was cut from (`coding-loop/FR-10014`).
   """
   @moduledoc tier: :internal
 
   alias Gatehouse.OpenSpec.Land, as: Queue
   alias Lagrange.Loop.{Config, Git, Inbox, Land, Pin, Worktree}
+  alias Lagrange.Loop.Store.Event
 
   @tail 20
   @message "tmp/lagrange_upgrade_message.txt"
@@ -23,8 +28,9 @@ defmodule Lagrange.Loop.PinRaise do
           | {:refused, String.t()}
 
   @doc """
-  Raises `root`'s pin of `dep`. Options: `:to` (the target, default the
-  dependency's `green`, else its `main`), `:base` (default the base ref),
+  Raises `root`'s pin of `dep` and records its end as a `pin_raise` event.
+  Options: `:to` (the target, default the head `followed/2` names on the
+  dependency's mirror), `:base` (default the base ref),
   `:worktrees` (where the lane is added), `:prepare` (default true),
   `:env` (more environment for each step's command) and `:upgrade` (`fn
   dir, sha, env -> {output, status} end`, default `mix lagrange.upgrade SHA
@@ -33,17 +39,77 @@ defmodule Lagrange.Loop.PinRaise do
   @spec run(Path.t(), String.t(), keyword()) :: result()
   def run(root, dep, opts \\ []) do
     base = opts[:base] || Gatehouse.Base.ref(root)
+    {mirror, mode} = estate(root, dep)
 
-    with {:ok, pin} <- pin(root, base, dep),
-         {:ok, target} <- target(root, dep, pin, opts[:to]),
-         :ok <- ahead(root, dep, pin, target) do
-      raised(root, base, dep, pin, target, opts)
-    else
-      {:refused, message} -> {:refused, message}
+    try do
+      with {:ok, pin} <- pin(root, base, dep, mirror),
+           {:ok, target} <- target(root, dep, pin, opts[:to], mode),
+           :ok <- ahead(root, dep, pin, target) do
+        raised(root, base, dep, pin, target, Keyword.put(opts, :mode, mode))
+      else
+        {:refused, message} -> {:refused, message}
+      end
+    after
+      record(root, dep, "ended")
     end
   end
 
-  defp pin(root, base, dep) do
+  @doc """
+  The internal mirror URL the estate gives for `dep`, and the raise mode it
+  gives `root`'s pin of `dep`; `nil` for what it does not name.
+  """
+  @spec estate(Path.t(), String.t()) :: {String.t() | nil, atom() | nil}
+  def estate(root, dep) do
+    case Gatehouse.Estate.locate(root) do
+      {:ok, %{estate: estate, repo: repo}} ->
+        {get_in(estate.repos, [dep, :mirror_url]),
+         repo && get_in(estate.repos, [repo, :pins, dep])}
+
+      _ ->
+        {nil, nil}
+    end
+  end
+
+  @doc "Records a `pin_raise` event of `dep` in `state`, `started` or `ended`, with `data`."
+  @spec record(Path.t(), String.t(), String.t(), map()) :: :ok
+  def record(root, dep, state, data \\ %{}) do
+    Ash.create!(
+      Event,
+      %{
+        repo_root: Path.expand(root),
+        kind: "pin_raise",
+        data: Map.merge(data, %{"dep" => dep, "state" => state})
+      },
+      action: :record
+    )
+
+    :ok
+  end
+
+  @doc "The `green` and `main` heads at `url`, read in `dir` by one `git ls-remote`."
+  @spec heads(Path.t(), String.t()) :: {:ok, %{String.t() => String.t()}} | {:error, String.t()}
+  def heads(dir, url) do
+    case Git.run(dir, ["ls-remote", url, "refs/heads/green", "refs/heads/main"]) do
+      {:ok, out} ->
+        heads =
+          for line <- String.split(out, "\n", trim: true),
+              [sha, "refs/heads/" <> head] <- [String.split(line, "\t")],
+              into: %{},
+              do: {head, sha}
+
+        {:ok, heads}
+
+      {:error, {_, out}} ->
+        {:error, String.trim(out)}
+    end
+  end
+
+  @doc "The head a pin of `mode` follows: `main` for `after_main`, else `green` or `main`."
+  @spec followed(map(), atom() | nil) :: String.t()
+  def followed(_heads, :after_main), do: "main"
+  def followed(heads, _mode), do: if(heads["green"], do: "green", else: "main")
+
+  defp pin(root, base, dep, mirror) do
     exs = text(Git.run(root, ["show", base <> ":mix.exs"]))
     lock = text(Git.run(root, ["show", base <> ":mix.lock"]))
 
@@ -73,7 +139,10 @@ defmodule Lagrange.Loop.PinRaise do
             [ref] = ref
             {lock_url, locked} = git || {hd(url), ref}
             sha = if String.starts_with?(locked, ref), do: locked, else: ref
-            {:ok, %{exs: exs, entry: entry, ref: ref, sha: sha, url: lock_url}}
+            from = url && hd(url)
+            moved = if mirror && from && from != mirror, do: from, else: false
+            pin = %{exs: exs, entry: entry, ref: ref, sha: sha, url: mirror || lock_url}
+            {:ok, Map.put(pin, :moved, moved)}
         end
     end
   end
@@ -88,24 +157,20 @@ defmodule Lagrange.Loop.PinRaise do
     end
   end
 
-  defp target(_root, _dep, _pin, to) when is_binary(to), do: {:ok, to}
+  defp target(_root, _dep, _pin, to, _mode) when is_binary(to), do: {:ok, to}
 
-  defp target(root, dep, pin, nil) do
-    case Git.run(root, ["ls-remote", pin.url, "refs/heads/green", "refs/heads/main"]) do
-      {:ok, out} ->
-        heads =
-          for line <- String.split(out, "\n", trim: true),
-              [sha, "refs/heads/" <> head] <- [String.split(line, "\t")],
-              into: %{},
-              do: {head, sha}
+  defp target(root, dep, pin, nil, mode) do
+    case heads(root, pin.url) do
+      {:ok, heads} ->
+        head = followed(heads, mode)
 
-        case heads["green"] || heads["main"] do
-          nil -> {:refused, "#{pin.url} has neither green nor main; #{dep} stays at #{pin.sha}"}
+        case heads[head] do
+          nil -> {:refused, "#{pin.url} has no #{head}; #{dep} stays at #{pin.sha}"}
           sha -> {:ok, sha}
         end
 
-      {:error, {_, out}} ->
-        {:refused, "#{pin.url} could not be read: #{String.trim(out)}"}
+      {:error, out} ->
+        {:refused, "#{pin.url} could not be read: #{out}"}
     end
   end
 
@@ -149,9 +214,15 @@ defmodule Lagrange.Loop.PinRaise do
 
       _created ->
         steps = steps(dir, dep, pin, target, opts)
+        name = "pin-#{dep}-#{short}"
+
+        last =
+          if opts[:mode] == :after_main,
+            do: {"land", fn -> land(root, dir, branch, {base, head}) end},
+            else: {"hand", fn -> deliver(root, dir, branch, intake(root), name) end}
 
         with false <- Enum.any?(steps, &(&1.result == "failed")),
-             {:ok, hand} <- hand(root, dir, branch, dep, pin, target, short) do
+             {:ok, hand} <- hand(dir, dep, pin, target, short, last) do
           handed(root, dep, target, branch, steps ++ [hand])
         else
           true -> failed(root, dir, branch, dep, pin, target, steps)
@@ -163,7 +234,27 @@ defmodule Lagrange.Loop.PinRaise do
   defp worktrees(root, opts),
     do: opts[:worktrees] || Path.join(Path.dirname(root), Path.basename(root) <> ".loop")
 
-  defp steps(dir, "lagrange", _pin, target, opts) do
+  defp steps(dir, dep, pin, target, opts) do
+    cond do
+      opts[:mode] == :after_main -> compiled(dir, dep, pin, target, opts)
+      dep == "lagrange" -> upgraded(dir, pin, target, opts)
+      true -> generic(dir, dep, pin, target, opts)
+    end
+  end
+
+  # coding-loop/FR-10014: compile is the only gate, on the pin, not a LAGRANGE_PATH checkout.
+  defp compiled(dir, dep, pin, target, opts) do
+    env = [{"LAGRANGE_PATH", nil} | env(opts)]
+
+    run_steps([
+      {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
+      {"deps.get", fn -> mix(dir, ["deps.get"], env) end},
+      {"compile", fn -> mix(dir, ["compile"], env) end}
+    ])
+  end
+
+  defp upgraded(dir, pin, target, opts) do
+    File.write!(Path.join(dir, "mix.exs"), moved(pin.exs, pin))
     upgrade = opts[:upgrade] || (&upgrade/3)
     {out, status} = upgrade.(dir, target, env(opts))
     steps = upgrade_steps(out)
@@ -180,36 +271,40 @@ defmodule Lagrange.Loop.PinRaise do
     end
   end
 
-  defp steps(dir, dep, pin, target, opts) do
+  defp generic(dir, dep, pin, target, opts) do
     env = env(opts)
 
-    Enum.reduce_while(
-      [
-        {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
-        {"deps.get", fn -> mix(dir, ["deps.get"], env) end},
-        {"precommit", fn -> mix(dir, ["precommit"], env) end}
-      ],
-      [],
-      fn {name, fun}, done ->
-        case fun.() do
-          {_out, 0} -> {:cont, done ++ [%{step: name, result: "ok"}]}
-          {out, _status} -> {:halt, done ++ [failure(name, out)]}
-        end
+    run_steps([
+      {"raise", fn -> raise_pin(dir, dep, pin, target, env) end},
+      {"deps.get", fn -> mix(dir, ["deps.get"], env) end},
+      {"precommit", fn -> mix(dir, ["precommit"], env) end}
+    ])
+  end
+
+  defp run_steps(steps) do
+    Enum.reduce_while(steps, [], fn {name, fun}, done ->
+      case fun.() do
+        {_out, 0} -> {:cont, done ++ [%{step: name, result: "ok"}]}
+        {out, _status} -> {:halt, done ++ [failure(name, out)]}
       end
-    )
+    end)
   end
 
   defp env(opts), do: Enum.map(@mix_env, &{&1, nil}) ++ Keyword.get(opts, :env, [])
 
   defp raise_pin(dir, dep, pin, target, env) do
     raised = String.replace(pin.entry, ~s("#{pin.ref}"), ~s("#{target}"), global: false)
-
-    File.write!(
-      Path.join(dir, "mix.exs"),
-      String.replace(pin.exs, pin.entry, raised, global: false)
-    )
-
+    exs = String.replace(pin.exs, pin.entry, raised, global: false)
+    File.write!(Path.join(dir, "mix.exs"), moved(exs, %{pin | entry: raised}))
     mix(dir, ["deps.update", dep], env)
+  end
+
+  # platform/FR-317/S7: the pin's `git:` URL moved to the estate's internal mirror.
+  defp moved(exs, %{moved: false}), do: exs
+
+  defp moved(exs, pin) do
+    entry = String.replace(pin.entry, ~s("#{pin.moved}"), ~s("#{pin.url}"), global: false)
+    String.replace(exs, pin.entry, entry, global: false)
   end
 
   defp upgrade(dir, sha, env),
@@ -245,7 +340,7 @@ defmodule Lagrange.Loop.PinRaise do
   defp tail(out),
     do: out |> String.split("\n", trim: true) |> Enum.take(-@tail) |> Enum.join("\n")
 
-  defp hand(root, dir, branch, dep, pin, target, short) do
+  defp hand(dir, dep, pin, target, short, {step, deliver}) do
     message =
       subject(dir, "Raise the #{dep} pin to #{short}") <>
         "\n\nPin-Raise: #{dep} #{pin.sha}..#{target}\n"
@@ -253,9 +348,32 @@ defmodule Lagrange.Loop.PinRaise do
     with {:ok, _} <- Git.run(dir, ["add", "-A"]),
          {:ok, _} <-
            Git.run(dir, ["commit", "-q", "--no-verify", "-m", message], env: Git.runner_env()) do
-      deliver(root, dir, branch, Config.load(root)[:land][:intake], "pin-#{dep}-#{short}")
+      deliver.()
     else
-      {:error, {_, out}} -> {:red, failure("hand", out)}
+      {:error, {_, out}} -> {:red, failure(step, out)}
+    end
+  end
+
+  defp intake(root), do: Config.load(root)[:land][:intake]
+
+  # coding-loop/FR-10014: onto the base branch on `origin`, leased on the commit it was cut from.
+  defp land(root, dir, branch, {base, head}) do
+    to = String.replace_prefix(base, "origin/", "")
+
+    with :ok <- Land.mirror(root),
+         {:ok, _} <-
+           Git.run(root, [
+             "push",
+             "-q",
+             "--force-with-lease=refs/heads/#{to}:#{head}",
+             "origin",
+             "refs/heads/#{branch}:refs/heads/#{to}"
+           ]) do
+      _ = Git.run(root, ["worktree", "remove", "--force", dir])
+      {:ok, %{step: "land", result: "ok", to: to}}
+    else
+      {:error, {_, out}} -> {:red, failure("land", out)}
+      {:error, :push, detail} -> {:red, failure("land", detail)}
     end
   end
 

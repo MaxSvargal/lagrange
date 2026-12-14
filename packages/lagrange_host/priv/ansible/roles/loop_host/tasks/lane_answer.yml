@@ -1,0 +1,20 @@
+# The lane accounts' answer route (deployment/FR-9177): each listed account runs the loop command wrapper through
+# sudo, which lets it record an answer and read status and inbox as the orchestrator, nothing else. No key or password
+# is made: the wrapper runs as the loop owner, whose database role peer authentication admits.
+- name: The lane answerers are neither root nor the loop owner
+  ansible.builtin.assert:
+    that:
+      - "'root' not in lagrange_loop_lane_answerers"
+      - lagrange_loop_owner.name not in lagrange_loop_lane_answerers
+    fail_msg: >-
+      lagrange_loop_lane_answerers names root or the loop owner {{ lagrange_loop_owner.name }};
+      it lists the lane accounts that answer through the wrapper (deployment/FR-9177)
+    quiet: true
+
+- name: Each lane answerer runs the loop command wrapper through sudo, nothing else
+  ansible.builtin.template:
+    src: lane-answer.sudoers.j2
+    dest: "{{ lagrange_loop_lane_answer_sudoers }}"
+    owner: root
+    mode: "0440"
+    validate: visudo -cf %s

@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: first_commit_refusals_on_product_rules lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent

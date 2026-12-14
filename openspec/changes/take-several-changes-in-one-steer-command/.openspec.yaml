@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-10
+status: approved
+metric: orchestrator_steer_calls_per_held_change lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

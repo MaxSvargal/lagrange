@@ -1,0 +1,7 @@
+schema: axonn
+created: 2026-12-10
+status: approved
+level: platform
+depends_on: [refuse-cyrillic-in-commit-messages-on-every-landing-path]
+blast_radius: contained
+metric: mirror_refusals_of_allowing_products lower

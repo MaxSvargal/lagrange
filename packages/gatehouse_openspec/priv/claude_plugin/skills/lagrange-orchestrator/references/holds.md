@@ -10,7 +10,18 @@ for, so check for it yourself.
    sends files"); the watch lifts the first three itself, and you lift a
    `person:` hold with `resume --change NAME` once it is met. A
    condition no reader can test is refused, so a hold without a lift is
-   never placed. (advisory: the loop refuses an untestable lift, placement in the store is the orchestrator's)
+   never placed. A hold may instead wait for an event,
+   `--until-event on-base:REF` (also `archived:CHANGE`, `verdict:`,
+   `lane:`, `item:`), and the watch lifts it with `lifted_by` naming the
+   event. (advisory: the loop refuses an untestable lift, placement in the store is the orchestrator's)
+
+   **A change a lane runs takes a claim, not a hold.** Take
+   `claim --branch lane/X CHANGE` (from any checkout, the loop's detached
+   clone included) and never a free-text hold or `hold:` line saying
+   "lane X runs it": the claim lapses once the lane stops committing and
+   no process works in its checkout, and the lane drops it with
+   `release --branch lane/X CHANGE`. A hold that still says "lane X runs
+   it" is lifted by the watch once `lane/X` is on the base. (advisory: the choice of claim over hold is the orchestrator's)
 2. **Each cycle, read why work waits.** Read the holds in `status` (each
    with its lift, who placed it and its age), the loop's held reasons
    for every waiting change (the watch's log), and the host load. Lift every hold whose condition is met at once. An idle
@@ -31,8 +42,10 @@ for, so check for it yourself.
    before its gate run: ceilings and gates move on the base, and a lane
    proven on an old base fails at landing.
 7. **Server loops are the default.** A local lane is the exception: it
-   takes its change with `claim CHANGE` and gives it back with
-   `release CHANGE` when it hands back.
+   takes its change with `claim CHANGE` (or you take it for the lane with
+   `claim --branch lane/X CHANGE`) and gives it back with `release CHANGE`
+   when it hands back. `status` and `inbox` list every claim with its
+   branch, host and age; `release --holder lane/X` drops all of one lane's.
 8. **Measure before you blame.** When a gate run is slow, read its step
    timings and the host load first. Contention and static steps can cost
    more than the tests.

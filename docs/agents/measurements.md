@@ -445,3 +445,7 @@ MEASURED 2026-12-04 on loop host dev1, lane worktree, real `mix` (not the shim),
 ## From a checkout with no local main (`bring-the-base-by-its-mirror-ref`)
 
 MEASURED 2026-11-22 on dev1, RESHER loop: the checkout `~/loops/resher` had no local `main` branch, only `origin/main`. Run 152 task 2.3 (loop branch `501ac85f`) came back "blocked: 1.1, 1.2, 2.2 missing" although `main` held all three. 8 loop branches were 0 commits ahead of the base and stale; a helper fast-forwarded them by hand. Record: the change's task 3.1.
+
+## From the health pass of a loop host (`bound-the-health-pass-to-seconds`, `deployment/FR-2637`)
+
+MEASURED 2026-12-12 on 178. Before, load 42 to 55: the pass's collector ran 600 s, reached 1.2 GB and was killed in the seat `du`. After, load 70 to 74: the pass mode took 1.6 s (3 runs) at 7 MB. Record: the change's design.md.

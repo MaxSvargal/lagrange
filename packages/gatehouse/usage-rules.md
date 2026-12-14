@@ -15,12 +15,13 @@
   `lefthook.yml`, `.check.exs` (ex_check) or `.pre-commit-config.yaml`.
 - `mix gatehouse.fix` runs each failed step's fix and exits non-zero if one
   failed; a step whose fix is text prints it.
-- The shipped `pre-push` hook runs no suite: a push to `main` needs the pass
-  `mix prepush` records when it passes on a clean tree, which `mix
-  gatehouse.passed prepush <sha>` reads. The train, the loop or a person runs `mix prepush`, then pushes;
-  under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
+- The shipped `pre-push` hook runs no suite and waits on no `prepush` pass: a
+  push to `main` reads the recorded `precommit` pass with `mix gatehouse.passed
+  precommit <sha>` (a range that removes a package reads the `prepush` pass)
+  and runs `mix gatehouse.openspec.tree_check <sha>`; `mix check` is an
+  asynchronous check run after the push, a red one fixed forward. `mix gatehouse.passed prepush <sha>` reads a recorded pass; under `GATEHOUSE_ACTOR=agent` it exits 77 without a `GATEHOUSE_PREPUSH_BY` grant (`gates/FR-1580`). Only `mix gatehouse.run <gate>` records a pass
   (`_build/<gate>.passed`); a product's own `prepush` alias runs the steps and
-  records nothing, so the push hook refuses and the whole suite reruns. Such
+  records nothing, so `gatehouse.passed prepush` finds no pass. Such
   an alias ends with `gatehouse.passed.record prepush`, which records `HEAD`
   and exits 1 on a dirty tree (`testing/FR-1191`). `Gatehouse.GateAlias.wrap/2`
   appends it: the `mix.exs` loads `deps/gatehouse/priv/mix/gate_alias.exs`
@@ -74,7 +75,7 @@
   side left it as the base had it. After a merge, a landing calls
   `Gatehouse.MergeDrivers.regenerate/3` on the merged tree to rewrite each
   `merge=regenerate` file from its writer and commit it into the merge.
-- `mix prepush` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
+- `mix check` and `mix gatehouse.lanes` hold the machine's heavy-run lock, so
   a second one waits and prints who holds it. Wrap another heavy command in
   `mix gatehouse.heavy -- COMMAND`; a test that builds images or starts
   containers takes `Gatehouse.HeavyRun.turn/2`. It answers `:cancelled`, the
@@ -141,6 +142,14 @@
 - A web product lists `Gatehouse.SourceRules.BespokeDate` to keep
   `Calendar.strftime(` out of its `*_web` apps' `lib/`
   (`source_rules: [bespoke_date: [sources:]]` overrides the globs).
+- An Ash and Phoenix product lists `Gatehouse.SourceRules.UiReachability`
+  with `source_rules: [ui_reachability: [routers: [MyAppWeb.Router]]]`:
+  each action is called from a screen or listed, each LiveView route is
+  reachable, each task is listed. A screen derived from an `sdui` UI
+  declaration reaches its actions and route by construction; the rest goes
+  in rows `<target> | <kind> | <proof> | <reason>` under `exemptions:`
+  (`config/ui_reachability/*.txt`). `navigation:`, `release:`, `excluded:`
+  and `app:` set the rest (`verification/FR-9162`).
 - `kit: [paths:]` names the kit modules' globs: `mix gatehouse.kit` prints
   each module's components and purpose, and `{:kit, Gatehouse.Kit}` in
   `gates:` fails a kit module whose `@moduledoc` states none.
@@ -197,8 +206,13 @@
   Verdicts live in `Gatehouse.Verdicts`, one JSON line per verdict keyed
   by the tree hash it judged under the common git directory:
   `Gatehouse.Verdicts.record/2` appends, `Gatehouse.Verdicts.fetch/3`
-  reads a tree's last verdict, `Gatehouse.Verdicts.all/1` every row and
+  reads a tree's last verdict when its `inputs` digest matches the reader's
+  (`gates/FR-1594`), `Gatehouse.Verdicts.all/1` every row and
   `Gatehouse.Verdicts.path/1` the file for a reader outside Elixir.
+- A prepush verdict published by tree (`testing/FR-2078`) is a
+  `Gatehouse.Verdict`: `Gatehouse.Verdict.lookup/3` fetches the one a
+  remote holds for a tree, `Gatehouse.Verdict.failed/1` names its steps
+  that did not pass.
 - A lane's hand-back report is `lagrange/handback.json` under the
   worktree's own git directory, `Gatehouse.LaneReport.path/1`, outside
   every commit (`coding-loop/FR-153`). `Gatehouse.LaneReport.write/2`

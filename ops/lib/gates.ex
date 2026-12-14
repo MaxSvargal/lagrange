@@ -126,6 +126,8 @@ defmodule Ops.Gates do
       "Lagrange is the framework: boundary.packages compiles every package's boundaries",
     "upstream_pins" =>
       "Lagrange is the framework: it is the upstream and overrides no upstream pin",
+    "retired_helpers" =>
+      "Lagrange retires no product's test helpers; SuiteChecks.report/2 runs the :retired check over each package",
     "test_integrity" => "runs as Gatehouse.SourceRules.TestIntegrity under source_rules",
     "test.affected" => "runs as the `affected` step beside the package suites",
     "Gatehouse.OpenSpec.Effect" =>
@@ -137,6 +139,7 @@ defmodule Ops.Gates do
   # verification/FR-1176: the owner and end of each warning, by the verdicts
   # of end-every-gate-warning (design D3).
   @warns %{
+    "bookkeeping.debt" => :report,
     "source_rules" => [change: "end-every-gate-warning", until: ~D[2026-12-07]],
     "prompt_names" => [
       change: "make-the-principles-template-product-neutral",
@@ -185,7 +188,7 @@ defmodule Ops.Gates do
   def tables do
     [
       {:precommit, :steps, "`mix precommit`"},
-      {:prepush, :steps, "`mix prepush`"},
+      {:prepush, :steps, "`mix check`"},
       {:openspec_check, :checks, "`mix openspec.check`"},
       {:live, :steps, "`mix gatehouse.run live`"}
     ]
@@ -262,6 +265,8 @@ defmodule Ops.Gates do
              # the task through `GATEHOUSE_ALL`.
              command: "openspec.check",
              run: task("openspec.check"),
+             # testing/FR-1106: a PATH without the OpenSpec CLI ends the gate before its first step.
+             tools: ["openspec"],
              actor: true,
              needs: [@compile_step],
              load: :steady,
@@ -338,7 +343,7 @@ defmodule Ops.Gates do
       spec_check("change shape", Gatehouse.OpenSpec.ChangeShape,
         fix:
           {:edit,
-           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/"}
+           "each directory printed above: give it a .openspec.yaml or move it out of openspec/changes/; each task printed above: name a tier `openspec: [tiers:]` lists"}
       ),
       spec_check("change files", Gatehouse.OpenSpec.ChangeFiles,
         paths: ["openspec/changes/**"],
@@ -747,6 +752,7 @@ defmodule Ops.Gates do
           "ops/scripts/ansible-lint.sh"
         ],
         run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,
+        tools: ["uvx"],
         after: [],
         fix: {:edit, "each file:line above"}
       ),
@@ -854,6 +860,8 @@ defmodule Ops.Gates do
             ] ++ @package_code
         ],
         run: &Runs.boundary_packages/1,
+        # testing/FR-1106: a PATH without uvx ends the gate before its first step.
+        tools: ["uvx"],
         load: :steady,
         needs: [@compile_step],
         after: [],

@@ -1,0 +1,12 @@
+# Written by the loop_host role (deployment/FR-295); a hand edit is restored.
+[Unit]
+Description=Prove each move of the main of {{ lagrange_acct_prepush_rows | map(attribute='name') | join(', ') }} with mix check
+
+[Path]
+{% for row in lagrange_acct_prepush_rows %}
+PathChanged={{ lagrange_loop_mirror_root }}/{{ row.name }}.git/lagrange-check-request
+{% endfor %}
+Unit=lagrange-check.service
+
+[Install]
+WantedBy=paths.target

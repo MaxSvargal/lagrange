@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `LagrangeWeb.Experiments` splits visitors between declared variants and flips flags (`web-shell/FR-1950`–`FR-1954`): declarations with `use LagrangeWeb.Experiments.Declaration`, `variant/2`, `enabled?/2`, `peek/2`, `goal/3` and `assignments/1`, a sticky signed `_lg_xp` cookie, `ab_<key>`/`ff_<key>` query forcing and `LAGRANGE_EXPERIMENTS` conclusions. The plug joins `endpoint_plugs/0`.
 - `RunFeed.follow_topic/3` joins a topic for the scope's tenant; a topic that does not name it joins nothing, logs a warning and holds nothing (`engine/FR-618`).
 
 - The package ships the `ui-method` skill (`platform/FR-276`): the order of work, rank to treatment, space, colour, shape, actions, states, access and the kit-first ladder, in roles. A product syncs it with `package_skills: [:lagrange_web_kit]` under `usage_rules: [skills:]` and `mix usage_rules.sync --yes`.

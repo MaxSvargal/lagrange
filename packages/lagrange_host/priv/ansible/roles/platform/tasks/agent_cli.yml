@@ -1,9 +1,9 @@
-- name: The agent CLI directory
+- name: The agent CLI directory, the serving account's so npm links the Claude CLI into it
   ansible.builtin.file:
     path: "{{ lagrange_agent_cli_prefix }}/bin"
     state: directory
-    owner: root
-    group: root
+    owner: "{{ lagrange_accounts.serve.name }}"
+    group: "{{ lagrange_accounts.serve.name }}"
     mode: "0755"
 
 - name: Whether the host has a Codex CLI

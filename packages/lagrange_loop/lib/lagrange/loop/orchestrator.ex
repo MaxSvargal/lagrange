@@ -517,7 +517,7 @@ defmodule Lagrange.Loop.Orchestrator do
         "plan #{inspect(config[:plan])}",
         "models #{Enum.join(models, ", ")}",
         "session_tokens #{config[:session_tokens]}",
-        "batch_tasks #{config[:batch_tasks]}",
+        "batch_tasks #{config[:batch_tasks] || "unset"}",
         "lanes #{inspect(config[:lanes])}",
         "staging #{get_in(config, [:staging, :host]) || "none"}"
       ],

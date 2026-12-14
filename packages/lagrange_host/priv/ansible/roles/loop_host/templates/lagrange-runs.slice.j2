@@ -1,7 +1,8 @@
-# Written by the loop_host role (deployment/FR-349); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-349, deployment/FR-9176); a hand edit is restored.
 [Unit]
 Description=The loop's run and gate units, capped below app.slice so memory pressure ends a run, never a watch
 
 [Slice]
 MemoryHigh={{ lagrange_loop_runs_memory_high }}
 MemoryMax={{ lagrange_loop_runs_memory_max }}
+ManagedOOMPreference=prefer

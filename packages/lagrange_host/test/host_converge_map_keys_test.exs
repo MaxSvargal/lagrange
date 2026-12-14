@@ -77,4 +77,12 @@ defmodule LagrangeHost.HostConvergeMapKeysTest do
 
     assert_received {:ran, _}
   end
+
+  test "a key added beside every default key passes", %{tmp_dir: dir} do
+    root = root(dir, ~w(precommit heavy extra))
+
+    converge(root)
+
+    assert_received {:ran, _}
+  end
 end

@@ -184,11 +184,11 @@
   loop_control:
     label: "{{ item.name }}"
 
-- name: An installed forward key is the mirror owner's, readable by the loop group, its content untouched
+- name: An installed forward key, owned by no account that uses it and readable by the loop group, its content untouched (`deployment/FR-2627`)
   ansible.builtin.file:
     path: "{{ item.stat.path }}"
     state: file
-    owner: "{{ lagrange_loop_mirror_owner }}"
+    owner: "{{ lagrange_loop_key_owner }}"
     group: "{{ lagrange_loop_group }}"
     mode: "0640"
   loop: "{{ lagrange_forward_keys.results | selectattr('stat.exists') | list }}"
@@ -202,6 +202,22 @@
          + (lagrange_loop_repos | selectattr('canary', 'defined') | selectattr('canary') | map(attribute='name') | list)
          + (lagrange_loop_repos | selectattr('prepush', 'defined') | selectattr('prepush') | map(attribute='name') | list)
          + (lagrange_loop_check_hosts | map(attribute='repos') | flatten) }}
+
+# deployment/FR-2302: the converge prints each mirror's forward list and names each target its hook held and no longer
+# does. The lists are read from the hooks themselves, before and after rendering, so a target left by an older render
+# or by a row's own forward the fleet replaced is named too.
+- name: The forward targets each mirror's post-receive holds before the converge
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_mirror_forward_read }}", sh, "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"]
+  vars:
+    lagrange_mirror_forward_read: >-
+      [ -f "$1" ] || exit 0; awk '$1 == "forward" { gsub(/\047/, "", $2); print $2 }' "$1"
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mirror_forwards_before
+  changed_when: false
+  check_mode: false
 
 - name: A row with forward, canary, prepush or a check host gets the post-receive hook, any other none
   ansible.builtin.template:
@@ -221,6 +237,34 @@
   loop: "{{ lagrange_loop_repos | rejectattr('name', 'in', lagrange_mirror_hooked) | list }}"
   loop_control:
     label: "{{ item.name }}"
+
+- name: The forward targets each mirror's post-receive holds after the converge
+  ansible.builtin.command:
+    argv: [sh, -c, "{{ lagrange_mirror_forward_read }}", sh, "{{ lagrange_loop_mirror_root }}/{{ item.name }}.git/hooks/post-receive"]
+  vars:
+    lagrange_mirror_forward_read: >-
+      [ -f "$1" ] || exit 0; awk '$1 == "forward" { gsub(/\047/, "", $2); print $2 }' "$1"
+  loop: "{{ lagrange_loop_repos }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: lagrange_mirror_forwards_after
+  changed_when: false
+  check_mode: false
+
+- name: Each mirror's forward list, and each target its hook no longer forwards to
+  ansible.builtin.debug:
+    msg: >-
+      {{ (['mirror ' ~ item.item.name ~ ': forwards to '
+            ~ ((item.stdout_lines | join(' ')) if item.stdout_lines else 'nothing')]
+          + (lagrange_mirror_forwards_before.results[index].stdout_lines | difference(item.stdout_lines)
+             | map('regex_replace', '^', 'mirror ' ~ item.item.name ~ ': forward to ')
+             | map('regex_replace', '$', ' removed, not derived (deployment/FR-2302)')
+             | list)) | join('; ') }}
+  loop: "{{ lagrange_mirror_forwards_after.results }}"
+  loop_control:
+    index_var: index
+    label: "{{ item.item.name }}"
+  when: item.stdout_lines or lagrange_mirror_forwards_before.results[index].stdout_lines
 
 # Every mirror refuses a push whose new commits hold Cyrillic in a message, whatever the product's text settings
 # (`deployment/FR-604`); history the mirror already holds is not judged. Independent of the post-receive hook above.

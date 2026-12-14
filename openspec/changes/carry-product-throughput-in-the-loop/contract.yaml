@@ -1,0 +1,20 @@
+status: draft
+level: platform
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2233/S1
+    test: test/lagrange/loop/withdraw_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-2234/S1
+    test: test/lagrange/loop/loop_health_test.exs
+    app: lagrange_loop
+
+  - id: coding-loop/FR-2235/S1
+    test: test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop

@@ -5,15 +5,19 @@ defmodule Lagrange.Loop.HealthPass do
   each watch's last tick, the runs that wait on an ask, the timers that
   missed their periods, the pool accounts with no sign-in or a spent usage
   limit (`coding-loop/FR-1658`), the paths under their disk floor
-  (`coding-loop/FR-1659`), the launches deferred by an account window
+  (`coding-loop/FR-1659`), the lane-gate seats over their size or garbage bound
+  (`coding-loop/FR-2242`), the launches deferred by an account window
   (`coding-loop/FR-1878`) and the agent-waste findings
   (`coding-loop/FR-1668`), the token alerts and the daily token row
   (`coding-loop/FR-2110`, `coding-loop/FR-2111`), the hourly canary (`coding-loop/FR-1913`), the
   host SLOs (`coding-loop/FR-1914`), the deployed Lagrange commits that
   lag green (`coding-loop/FR-1915`), a green that stays behind main or two
   red nightly proofs in a row (`coding-loop/FR-1648`), a red record of
-  `main` (`coding-loop/FR-1968`) and the agent session share of each
-  workload (`coding-loop/FR-1955`) and a direction open past a vitals window with no answer (`coding-loop/FR-2053`). Each finding is one `alert` item for the orchestrator
+  `main` (`coding-loop/FR-1968`), a red main whose repair is late or failed twice
+  (`coding-loop/FR-2232`) and the agent session share of each
+  workload (`coding-loop/FR-1955`), a direction open past a vitals window with no answer (`coding-loop/FR-2053`),
+  the debts that end within their notice days, each with a direction to pay it (`coding-loop/FR-2240`), a reverted
+  tuning (`coding-loop/FR-2192`) and a missed daily or weekly review (`coding-loop/FR-1906`, `coding-loop/FR-1907`). Each finding is one `alert` item for the orchestrator
   kept under the repository's name, sent through `on_wait` once and closed with
   a `resolved` event when its check passes again (`coding-loop/FR-1617`).
   """
@@ -37,18 +41,25 @@ defmodule Lagrange.Loop.HealthPass do
   }
 
   alias Lagrange.Loop.HealthPass.{
+    BareCheckout,
     Canary,
     Delivery,
+    Endings,
     GateEnv,
     Green,
     Idle,
     LandedDraft,
+    LoopCheckout,
     MainRed,
+    MainRepair,
+    SeatDisk,
+    Reviews,
     Slo,
     Trainq,
     Units
   }
 
+  alias Lagrange.Loop.Stand.Tuning
   alias Lagrange.Loop.Steward.{Audit, Repository}
   alias Lagrange.Loop.Store.{Event, Hold, Item, Loop, Setting, TaskRun}
 
@@ -66,11 +77,14 @@ defmodule Lagrange.Loop.HealthPass do
     trainq_red_minutes: 60,
     trainq_red_hours: 24,
     disk_free_percent: 10,
+    seat_max_gb: 20,
+    seat_garbage_mb: 1024,
     delivery_lag_hours: 2,
     killall_units: 10,
     gate_env_day: 3,
     green_age_hours: 24,
-    green_reds: 2
+    green_reds: 2,
+    checkhost_refusals: 3
   ]
   @tick "watch_tick:"
   @prefix "alert:"
@@ -113,6 +127,7 @@ defmodule Lagrange.Loop.HealthPass do
     new = Enum.filter(findings, &((@prefix <> &1.key) in opened))
     channel = opts[:channel] || Invariants.channel(opts[:units])
     Invariants.route(repo, new, opts[:now] || DateTime.utc_now(), channel)
+    Endings.tasks(root, findings)
     keep = MapSet.new(findings, &(@prefix <> &1.key))
     resolved = for {key, item} <- open, not MapSet.member?(keep, key), do: resolve(repo, item)
     Tokens.daily(repo, opts[:now] || DateTime.utc_now())
@@ -202,7 +217,9 @@ defmodule Lagrange.Loop.HealthPass do
   no share check), `:gate_env` (the gates' environment class stream, `nil`
   for none, `testing/FR-1615`), `:mirrors` (the bare mirrors whose green
   `coding-loop/FR-1648` holds to main), `:verdicts` (the host verdict
-  stream, default `AskStream.path/0`, `nil` for none), `:now` and `:limits`.
+  stream, default `AskStream.path/0`, `nil` for none), `:endings` (the options of
+  `Gatehouse.Endings.near/3` for the `:main` checkout), `:reviews` (the reviews directory whose newest reports
+  `coding-loop/FR-1906` and `coding-loop/FR-1907` hold to their age, `nil` for none), `:now` and `:limits`.
   """
   @spec findings(keyword()) :: [finding()]
   def findings(opts) do
@@ -214,6 +231,9 @@ defmodule Lagrange.Loop.HealthPass do
       steward(log, now, limits) ++
       Units.findings(opts[:units], now, limits) ++
       Trainq.findings(opts[:units], now, limits) ++
+      SeatDisk.findings(opts[:units], limits) ++
+      BareCheckout.findings(opts[:units]) ++
+      LoopCheckout.findings(opts[:units]) ++
       idle(opts[:units], now, limits) ++
       ticks(now, limits) ++
       asks(now, limits) ++
@@ -230,9 +250,18 @@ defmodule Lagrange.Loop.HealthPass do
       Green.behind(opts[:mirrors] || [], now, limits) ++
       Green.proofs(Keyword.get_lazy(opts, :verdicts, &AskStream.path/0), limits) ++
       MainRed.findings(opts[:main]) ++
+      MainRepair.findings(now, opts[:config] || []) ++
       LandedDraft.findings(opts[:main]) ++
+      Endings.findings(opts[:main], now, opts[:endings] || []) ++
       agent_share(opts[:agent_share], opts[:config] || [], now) ++
-      heartbeat(opts[:heartbeat], now)
+      Reviews.findings(opts[:reviews], now) ++
+      heartbeat(opts[:heartbeat], now) ++
+      tunings()
+  end
+
+  defp tunings do
+    Tuning.check()
+    Tuning.findings()
   end
 
   # `coding-loop/FR-1958`: the lift checks a machine hold names.

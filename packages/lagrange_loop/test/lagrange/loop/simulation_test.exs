@@ -6,9 +6,9 @@ defmodule Lagrange.Loop.SimulationTest do
 
   require Ash.Query
 
-  import Lagrange.Loop.Test.World
+  import Lagrange.Loop.Stand.World
 
-  alias Lagrange.Loop.Test.World
+  alias Lagrange.Loop.Stand.World
 
   @one %{"c" => planned("status: approved\n", %{spec: nil})}
 
@@ -17,10 +17,10 @@ defmodule Lagrange.Loop.SimulationTest do
   @tag scenario: "coding-loop/FR-307/S3"
   test "checker: a watch that starts a live change again fails naming the change and both loops",
        %{dir: dir} do
-    w = step(World.new(dir, @one, block: ["c"], watch: :every))
+    w = step(stand_world(dir, @one, block: ["c"], watch: :every))
     assert [_] = Map.keys(w.blocked)
 
-    error = assert_raise ExUnit.AssertionError, fn -> step(w) end
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> step(w) end
     assert [second, first] = loops(w.root)
     assert error.message =~ "after tick 2: change c has 2 live loops"
     assert error.message =~ short(first)
@@ -37,13 +37,13 @@ defmodule Lagrange.Loop.SimulationTest do
 
   @tag scenario: "coding-loop/FR-307/S3"
   test "checker: two live loops of one change fail, of two changes hold", %{dir: dir} do
-    w = World.new(dir, %{})
+    w = stand_world(dir, %{})
     live!(w, "a")
     live!(w, "b")
     assert World.check!(w, %{}) == :ok
 
     World.keyless!(%{repo_root: w.root, changes: ["a"], base: "main", kind: "code"})
-    error = assert_raise ExUnit.AssertionError, fn -> World.check!(w, %{}) end
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> World.check!(w, %{}) end
     assert error.message =~ "change a has 2 live loops"
   end
 
@@ -51,8 +51,8 @@ defmodule Lagrange.Loop.SimulationTest do
   test "checker: the tokens the scripted agents reported over the bound fail the tick", %{
     dir: dir
   } do
-    w = World.new(dir, @one, bound: 1000)
-    error = assert_raise ExUnit.AssertionError, fn -> step(w) end
+    w = stand_world(dir, @one, bound: 1000)
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> step(w) end
 
     assert error.message =~
              ~r/after tick 1: the coder reported \d+ tokens since the scenario began, over its bound 1000/
@@ -67,7 +67,8 @@ defmodule Lagrange.Loop.SimulationTest do
   }
 
   # A scenario's world: park bound 1 unless the scenario states another.
-  defp scenario(dir, changes, opts), do: World.new(dir, changes, Keyword.put_new(opts, :parks, 1))
+  defp scenario(dir, changes, opts),
+    do: stand_world(dir, changes, Keyword.put_new(opts, :parks, 1))
 
   # Change c of three tasks whose folder holds 2000 files of long paths: each
   # coder session's first prompt lists them, more than 224000 tokens.
@@ -103,7 +104,7 @@ defmodule Lagrange.Loop.SimulationTest do
   @tag scenario: "coding-loop/FR-307/S4"
   test "checker: a park storm fails naming the second park of the change", %{dir: dir} do
     w = storm_of_parks(Path.join(dir, "parks"), @parked)
-    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 3) end
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> steps(w, 3) end
 
     assert error.message =~
              ~r/change c parked \d+ times, over its park bound 1: park 2 is task 1\.2 \(waiting\)/
@@ -118,7 +119,7 @@ defmodule Lagrange.Loop.SimulationTest do
         "next" => "the next task"
       })
 
-    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 3) end
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> steps(w, 3) end
 
     assert error.message =~
              ~r/a prompt of (\d+) tokens to change c is over the input cap of 50000 tokens/
@@ -221,7 +222,7 @@ defmodule Lagrange.Loop.SimulationTest do
     assert [{_tick, :move_main}] = a.applied
 
     w = seeded(Path.join(dir, "red"), 8, bound: 1)
-    error = assert_raise ExUnit.AssertionError, fn -> steps(w, 6) end
+    error = assert_raise Lagrange.Loop.Stand.Failure, fn -> steps(w, 6) end
     assert error.message =~ ~r/^seed=8 /
   end
 

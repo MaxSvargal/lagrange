@@ -36,6 +36,7 @@ defmodule Gatehouse.OpenSpec.ForwardReview do
         unchecked =
           for {schema, []} <- required,
               schema != nil,
+              File.exists?(template(root, schema)),
               do:
                 advisory(
                   "not checked: #{schema}",
@@ -65,12 +66,13 @@ defmodule Gatehouse.OpenSpec.ForwardReview do
   defp required(_root, nil), do: []
 
   defp required(root, schema) do
-    path = Path.join([root, "openspec/schemas", schema, "templates/design.md"])
-
-    for {heading, body} <- sections(File.read(path)),
+    for {heading, body} <- sections(File.read(template(root, schema))),
         not (body =~ ~r/\A\s*<!--\s*Optional/),
         do: heading
   end
+
+  defp template(root, schema),
+    do: Path.join([root, "openspec/schemas", schema, "templates/design.md"])
 
   defp judge(root, change, required) do
     design = Path.join([root, change.dir, "design.md"])

@@ -68,6 +68,7 @@ defmodule Gatehouse.Config do
     :stores,
     :ceilings,
     :land,
+    :merge_writers,
     :githooks,
     :extensions
   ]
@@ -101,6 +102,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_FAIL_FAST", :path, nil,
      "The stop file a push gate's heavy work is cancelled by."},
     {"GATEHOUSE_FLAKE_BUDGET", :text, nil, "off turns the flake budget's failures into reports."},
+    {"GATEHOUSE_GATE_ENV_GUESS", :flag, nil,
+     "Set by the commit hook: MIX_ENV is the gate environment recorded last, which the run checks."},
     {"GATEHOUSE_GATE_SLOT", :text, nil, "The gate slot a run holds."},
     {"GATEHOUSE_GATE_SLOTS", :integer, nil,
      "The size of the gate-slot pool; else sized from the machine."},
@@ -149,6 +152,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_PERSON_TASK", :flag, nil,
      "1 marks a person task's own commit, whose Approved-By trailer commit-msg keeps."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PRECOMMIT_FIRST_RED", :flag, nil,
+     "1 makes a precommit's first red start no further step under GATEHOUSE_KEEP_GOING=0."},
     {"GATEHOUSE_PREPUSH_BY", :text, nil,
      "The grant holder of an agent's prepush: loop-train, loop-verdict or orchestrator."},
     {"GATEHOUSE_PROGRESS_DIR", :path, nil, "Where a run names the alone reruns it has pending."},
@@ -158,10 +163,17 @@ defmodule Gatehouse.Config do
      "The remote a push goes to, for the approved-edit check."},
     {"GATEHOUSE_RERUNS_UNTIL", :integer, nil, "The Unix time after which no alone rerun starts."},
     {"GATEHOUSE_RUN_WEIGHT", :integer, nil, "The cores one run weighs against the budget cores."},
+    {"GATEHOUSE_SEAT", :text, nil, "The seat name a published prepush verdict carries."},
     {"GATEHOUSE_SEATS", :integer, nil, "The seats a run's schedulers are split across."},
     {"GATEHOUSE_SEAT_CPUS", :integer, nil, "A CPU count in place of the machine's."},
+    {"GATEHOUSE_SEAT_GARBAGE_HOURS", :integer, "6",
+     "Age in hours past which the seat prune removes aborted-fetch files."},
     {"GATEHOUSE_SEAT_REPORT_MS", :integer, "20000",
      "Milliseconds after which a remote seat call fails."},
+    {"GATEHOUSE_SHARED_PASSES", :text, nil,
+     "A read-only pass store, a path or HOST:PATH, merged before a selection."},
+    {"GATEHOUSE_STEP_SILENT_S", :integer, "900",
+     "Seconds a running step may print nothing before it is stopped red; 0 never."},
     {"GATEHOUSE_TEST_CASES", :integer, nil, "Pins the cases a test run is sized for."},
     {"GATEHOUSE_TEST_LANES", :integer, nil, "Pins the test lanes run at once."},
     {"GATEHOUSE_TEST_PARTITIONS", :integer, nil, "Pins the partitions of a test lane."},
@@ -171,6 +183,8 @@ defmodule Gatehouse.Config do
      "enforce lets the time budget refuse a hand-back."},
     {"GATEHOUSE_VM_CEILING", :integer, nil, "The VM memory ceiling in MB."},
     {"GATEHOUSE_VM_SCHEDULERS", :integer, nil, "The schedulers a run's VM gets."},
+    {"GATEHOUSE_WARNS_AHEAD", :integer, "0",
+     "Days past today a run judges end dates at; the train sets 1."},
     {"GATEHOUSE_YAML_CACHE", :path, nil, "Where parsed contracts are kept; off keeps none."}
   ]
   @knob_names Map.new(@knobs, fn {name, kind, default, doc} ->

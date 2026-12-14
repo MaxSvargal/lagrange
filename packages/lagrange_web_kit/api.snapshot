@@ -1,10 +1,13 @@
 # The API of this package (platform/FR-061): `mix gatehouse.api --write` rewrites it.
+callback LagrangeWeb.Experiments.Declaration.experiment/0
 callback LagrangeWeb.Passkeys.Backend.list/1
 callback LagrangeWeb.Passkeys.Backend.register/3
 callback LagrangeWeb.Passkeys.Backend.registration/2
 callback LagrangeWeb.Passkeys.Backend.remove/2
 callback LagrangeWeb.Passkeys.Backend.rename/3
 callback LagrangeWeb.RunFeed.handle_feed/2
+event [:lagrange, :experiment, :enrolled]
+event [:lagrange, :experiment, :goal]
 event [:lagrange, :web, :interaction, :declined]
 event [:lagrange, :web, :interaction, :painted]
 event [:lagrange, :web, :interaction, :resolved]
@@ -46,6 +49,11 @@ fun LagrangeWeb.AuthController.success/4
 fun LagrangeWeb.ConfirmationController.show/2
 fun LagrangeWeb.ErrorHTML.render/2
 fun LagrangeWeb.ErrorJSON.render/2
+fun LagrangeWeb.Experiments.assignments/1
+fun LagrangeWeb.Experiments.enabled?/2
+fun LagrangeWeb.Experiments.goal/3
+fun LagrangeWeb.Experiments.peek/2
+fun LagrangeWeb.Experiments.variant/2
 fun LagrangeWeb.Format.date/1
 fun LagrangeWeb.Format.moment/1
 fun LagrangeWeb.Hooks.hooks/1
@@ -202,6 +210,8 @@ module LagrangeWeb.AuthOverrides
 module LagrangeWeb.ConfirmationController
 module LagrangeWeb.ErrorHTML
 module LagrangeWeb.ErrorJSON
+module LagrangeWeb.Experiments
+module LagrangeWeb.Experiments.Declaration
 module LagrangeWeb.Extension
 module LagrangeWeb.Format
 module LagrangeWeb.FrontDoorAuthOverrides
@@ -214,6 +224,7 @@ module LagrangeWeb.InternalEndpoint.Guard
 module LagrangeWeb.Layouts
 module LagrangeWeb.Live.PasskeyOffer
 module LagrangeWeb.Live.PasskeysLive
+module LagrangeWeb.Live.PasswordLive
 module LagrangeWeb.Passkeys
 module LagrangeWeb.Passkeys.Backend
 module LagrangeWeb.Plugs.BackgroundAnswer

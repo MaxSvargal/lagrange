@@ -12,13 +12,19 @@ defmodule Gatehouse.Gates.Cheap do
   @threshold 60
   @stop_env "GATEHOUSE_CHEAP_STOP"
 
-  @doc "The names of `steps` in the cheap stage of `gate`, said in one line; none but for a prepush."
+  @doc "The names of `steps` in the cheap stage of `gate`: a prepush's measured cheap steps, said in one line, every step of a precommit under `GATEHOUSE_PRECOMMIT_FIRST_RED=1`, else none."
   @spec stage(atom(), Path.t(), [Step.t()]) :: [String.t()]
   def stage(:prepush, root, steps) do
     measured = Catches.cheap(root, :prepush, threshold())
     names = for %Step{name: name} <- steps, MapSet.member?(measured, Events.key(name)), do: name
     Mix.shell().info("cheap stage: " <> if(names == [], do: "none", else: Enum.join(names, ", ")))
     names
+  end
+
+  def stage(:precommit, _root, steps) do
+    if Config.env("GATEHOUSE_PRECOMMIT_FIRST_RED") == "1",
+      do: Enum.map(steps, & &1.name),
+      else: []
   end
 
   def stage(_gate, _root, _steps), do: []

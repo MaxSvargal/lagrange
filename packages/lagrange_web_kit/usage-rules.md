@@ -59,6 +59,9 @@ security headers.
 - A product's sign-in page reads `LagrangeWeb.AuthController.pending_unconfirmed_key/0`
   from the session to tell a person their address awaits confirmation, and
   offers a fresh link through `LagrangeWeb.Auth.IdentityForm.resend_confirmation/2`.
+- A product's registration page passes the session's `"return_to"` to
+  `LagrangeWeb.Auth.IdentityForm` as `return_to`, so a registration from an
+  invitation link is judged by the inviting organization.
 - Send a person back to the studio with
   `LagrangeWeb.Live.PasskeysLive.studio_path/1`; it keeps a `return_to` only
   when it points under `/workspace/studio`.
@@ -82,3 +85,31 @@ security headers.
 - Before changing anything a person sees, load the `ui-method` skill this
   package ships (`package_skills: [:lagrange_web_kit]`); print dates through
   `LagrangeWeb.Format.date/1` and `moment/1`.
+
+## Experiments and flags
+
+- Declare each experiment or flag in its own module and list it under
+  `config :lagrange_web_kit, LagrangeWeb.Experiments, declarations: [...]`:
+  `use LagrangeWeb.Experiments.Declaration, key: :front, variants: [a: 5000, b: 5000], control: :a, goals: [:brief]`,
+  or `flag: true, rollout: 1000` for a flag (`off`/`on`, `rollout` of 10000
+  on). Weights sum to 10000; the boot check refuses a bad declaration.
+  Bump `version:` to reassign every browser; changing weights keeps them.
+  (advisory: covered by packages/lagrange_web_kit/test/lagrange_web/experiments/declaration_test.exs)
+- `LagrangeWeb.Experiments.Plug` runs from `lagrange_endpoint_plugs`. Read
+  in a controller or mount with `{conn, variant} = LagrangeWeb.Experiments.variant/2`
+  or `{conn, on?} = LagrangeWeb.Experiments.enabled?/2` and keep the returned conn: it
+  carries the signed `_lg_xp` cookie and `cache-control: private`,
+  `vary: cookie`. `LagrangeWeb.Experiments.peek/2` reads without enrolling;
+  `LagrangeWeb.Experiments.assignments/1` (also
+  `conn.assigns.lagrange_experiments`) lists what this request read.
+  (advisory: covered by packages/lagrange_web_kit/test/lagrange_web/experiments/plug_test.exs)
+- Count a declared goal with `LagrangeWeb.Experiments.goal/3`; it counts once per
+  browser, never for a forced browser or a crawler. Enrolments and goals
+  reach `lagrange.experiment.enrolled.count` and
+  `lagrange.experiment.goal.count`, read on the admin's `/experiments/web`.
+  (advisory: covered by packages/lagrange_web_kit/test/lagrange_web/experiments/counts_test.exs)
+- Force a variant in a link with `?ab_front=b` or `?ff_flag=on|off`; an
+  empty value (`?ab_front=`) clears it. Conclude in a deployment with
+  `LAGRANGE_EXPERIMENTS="front=b,flag=on"`: every browser gets that variant
+  and nothing is counted.
+  (advisory: covered by packages/lagrange_web_kit/test/lagrange_web/experiments/config_test.exs)

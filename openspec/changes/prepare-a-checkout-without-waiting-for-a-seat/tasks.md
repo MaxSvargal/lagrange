@@ -8,6 +8,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex:316 -- `seat_built?/1` never matches `lagrange-mix`.
   Caught-by: packages/lagrange_loop/test/lagrange/loop/prepare_on_seat_host_test.exs -- `coding-loop/FR-2128/S1` (the runner called four times).
   Verify: the same file, then `gate_route_compile_test.exs`, `prepared_event_test.exs`, `worktree_prepare_steps_test.exs`, `worktree_ready_test.exs`, `worktree_test.exs`, `slot_test.exs`, `slot_share_test.exs`, `offline_fetch_test.exs`, `prepare_broken_git_dep_test.exs`, `product_build_test.exs` and `platform_crash_test.exs` green.
+- [x] 1.3 Write `coding-loop/FR-2128/S3` as an example table and move `S1`; then let `Lagrange.Loop.Worktree.prepare/2` on a shim host run `deps.get` alone with the toolchain's mix, offline first (`coding-loop/FR-448`), logging a failure without failing the preparation. Red on the base, where a git dependency the seed lacks is never fetched into a slot.
+  Verify: on 178 through `files:` on `prepare_on_seat_host_test.exs` and `offline_fetch_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/worktree.ex -- a shim host runs no `deps.get`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/prepare_on_seat_host_test.exs -- "a shim host fetches a dependency its seed lacks, offline first, and never fails on it"
 
 ## 2. The shim's loop VM (`coding-loop/FR-2130`)
 

@@ -1004,7 +1004,7 @@ cheap_run() {  # $1 ref, $2 scratch worktree, $3 out dir
   for s in "${steps[@]}"; do
     [ -n "$s" ] || continue
     f=$d/$(cheap_slug "$s"); t0=$(date +%s%N)
-    (cd "$w" && bash -lc "unset GATEHOUSE_ACTOR GATEHOUSE_LOOP; MIX_ENV=test ELIXIR_ERL_OPTIONS='+S 2' nice -n 10 mix gatehouse.step '$s' --format json") > "$f.json" 2> "$f.err" < /dev/null
+    (cd "$w" && bash -lc "unset GATEHOUSE_ACTOR GATEHOUSE_LOOP; GATEHOUSE_WARNS_AHEAD=1 MIX_ENV=test ELIXIR_ERL_OPTIONS='+S 2' nice -n 10 mix gatehouse.step '$s' --format json") > "$f.json" 2> "$f.err" < /dev/null
     rc=$?
     # A step that blocks prints its JSON with status blocked; any other failure is the check's, not the tree's.
     if [ $rc -ne 0 ]; then

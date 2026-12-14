@@ -13,7 +13,8 @@ defmodule Lagrange.Loop.Failures do
   retry up to 60, one that ended placing its worktree at once
   (`coding-loop/FR-1599`); a `merits` one once the base moved past the loop's commit
   or `failed_retry_hours:` passed since its last event. Either retries at
-  most `failed_retries:` times in a row. `alert/4` keeps one orchestrator
+  most `failed_retries:` times in a row; past them it is due again once the
+  base moved past the newest loop's commit. `alert/4` keeps one orchestrator
   item per change and class (`failed:<change>:<class>`) for a waiting
   `merits` head and a final `transient` one, and the person item of a final
   `merits` head, and writes the parked item into the wait lines.
@@ -22,11 +23,12 @@ defmodule Lagrange.Loop.Failures do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Crashes, Git, Inbox}
+  alias Lagrange.Loop.{Crashes, Git, HostCheck, Inbox}
   alias Lagrange.Loop.Store.{Event, Loop}
 
   @oom "Failed with result 'oom-kill'"
   @transient_outcomes ["harness", "capped"]
+  @ended [:failed, :stalled]
 
   @typedoc "One failed change's head."
   @type head :: %{
@@ -54,7 +56,7 @@ defmodule Lagrange.Loop.Failures do
           now: DateTime.t(),
           health: keyword()
         }) :: %{String.t() => head()}
-  def held(root, {base, commit}, approved, %{now: now, health: health}) do
+  def held(root, {base, commit}, approved, %{now: now, health: health} = at) do
     {loops, aside} = read(root)
 
     platform = platform(root)
@@ -68,11 +70,13 @@ defmodule Lagrange.Loop.Failures do
           do: {change, Enum.take_while(ls, failed?)}
 
     events = loop_events(root, for({_, ls} <- newest, l <- ls, do: l.id))
-    tick = %{base: base, now: now}
+    limit = at[:load_per_core]
+    tick = %{base: base, now: now, passes: at[:passes] || [], limit: limit}
+    class_of = &if(HostCheck.class(&1, limit), do: "transient", else: class(&1))
 
     Map.new(newest, fn {change, [loop | _] = row} ->
       mine = Map.get(events, loop.id, [])
-      class = class(mine)
+      class = class_of.(mine)
 
       head = %{
         change: change,
@@ -81,7 +85,11 @@ defmodule Lagrange.Loop.Failures do
         class: class,
         error: error(mine),
         placement: Enum.any?(mine, &(&1.kind == "worktree_failed")),
-        count: row |> Enum.take_while(&(class(Map.get(events, &1.id, [])) == class)) |> length(),
+        host: HostCheck.class(mine, limit),
+        count:
+          row
+          |> Enum.take_while(&(class_of.(Map.get(events, &1.id, [])) == class))
+          |> length(),
         of: health[:failed_retries] || 2,
         hours: health[:failed_retry_hours] || 6
       }
@@ -177,13 +185,28 @@ defmodule Lagrange.Loop.Failures do
 
     {kind, text} =
       cond do
+        count > retries and moved? ->
+          {:due, "retries now: #{tick.base} moved past its last try #{of}"}
+
         count > retries and head.class == "transient" ->
-          {:final, "#{count} retries used of #{retries}"}
+          {:final,
+           "#{count} retries used of #{retries}; retries again when #{moves(tick.base, head.loop.commit)}"}
 
         count > retries ->
           {:final,
            "failed #{count} times in a row, #{retries} of #{retries} retries used; " <>
-             "the watch does not start it again until mix lagrange.loop resume --change #{head.change} hands it back"}
+             "retries when #{moves(tick.base, head.loop.commit)} or when mix lagrange.loop resume --change #{head.change} hands it back"}
+
+        head.class == "transient" and head[:host] != nil and tick[:passes] not in [nil, []] ->
+          case HostCheck.green(tick.passes, head.at, tick[:limit], tick.now) do
+            nil ->
+              {:waiting,
+               "retries at the first steward pass that reads the host green (#{head.host}) #{of}"}
+
+            pass ->
+              {:due,
+               "retries now: the steward read the host green at #{iso(pass.inserted_at)} #{of}"}
+          end
 
         head.class == "transient" ->
           until = DateTime.add(head.at, backoff(head, count))
@@ -281,7 +304,8 @@ defmodule Lagrange.Loop.Failures do
       key: "failed:#{change}:#{head.loop.id}",
       reason:
         "its loops failed #{head.count} times in a row, #{head.of} of #{head.of} retries used; " <>
-          "the watch no longer starts it: run it by hand with mix lagrange.loop run #{change} --from #{run}",
+          "the watch starts it again once its base moves past its commit; " <>
+          "run it by hand now with mix lagrange.loop run #{change} --from #{run}",
       evidence: "mix lagrange.loop log #{run}"
     }
   end
@@ -367,6 +391,84 @@ defmodule Lagrange.Loop.Failures do
     end
 
     Enum.map(dates, fn d -> row.(&(&1 == d)) end) ++ [row.(&(&1 in dates))]
+  end
+
+  @doc """
+  The changes of `changes` at the daily ceiling of `coding-loop/FR-570` at
+  `tick.now`: the newest code loop ended `failed` or `stalled`, and
+  `failed_retries:` plus one loops of it that each followed such a loop started in
+  the 24 hours before. `change => %{count, of, loop, until, line,
+  blocker}`, where `until` is when the oldest of those starts leaves the
+  window.
+  """
+  @spec ceiling(Path.t(), [String.t()], %{now: DateTime.t(), health: keyword()}) :: %{
+          String.t() => map()
+        }
+  def ceiling(root, changes, %{now: now, health: health}) do
+    {loops, _aside} = read(root)
+    of = (health[:failed_retries] || 2) + 1
+    since = DateTime.add(now, -86_400)
+
+    for change <- changes,
+        [newest | _] = ls <- [Enum.filter(loops, &(change in &1.changes))],
+        newest.outcome in @ended,
+        starts =
+          for([l, prev] <- Enum.chunk_every(ls, 2, 1, :discard), prev.outcome in @ended, do: l),
+        starts = Enum.filter(starts, &(DateTime.compare(&1.inserted_at, since) == :gt)),
+        length(starts) >= of,
+        into: %{} do
+      until = starts |> List.last() |> Map.fetch!(:inserted_at) |> DateTime.add(86_400)
+      run = String.slice(newest.id, 0, 8)
+
+      text =
+        "loop #{run} ended #{newest.outcome}; it started #{length(starts)} times in 24 hours after a failure, " <>
+          "at the ceiling of #{of}; starts again at #{iso(until)}"
+
+      {change,
+       %{
+         count: length(starts),
+         of: of,
+         loop: newest,
+         until: until,
+         line: "its " <> text,
+         blocker: "whose " <> text
+       }}
+    end
+  end
+
+  @doc """
+  Keeps one orchestrator item `ceiling:<change>` for each change of
+  `parked` (`ceiling/3`'s heads the tick holds), naming the count, the
+  class and the first line of the last error, and closes the other
+  `ceiling:` items (`coding-loop/FR-570`).
+  """
+  @spec park(Path.t(), keyword() | nil, %{String.t() => map()}) :: :ok
+  def park(root, config, parked) do
+    events = loop_events(root, for({_, h} <- parked, do: h.loop.id))
+
+    keys =
+      for {change, head} <- parked do
+        mine = Map.get(events, head.loop.id, [])
+        run = String.slice(head.loop.id, 0, 8)
+        key = "ceiling:#{change}"
+
+        Inbox.alert(root, config, %{
+          kind: "failed",
+          addressee: "orchestrator",
+          change: change,
+          key: key,
+          reason:
+            "#{change}: started #{head.count} times in 24 hours after a failure, at the ceiling of " <>
+              "#{head.of}; failed (#{class(mine)}); the watch starts it again at #{iso(head.until)}. " <>
+              "The last error: #{error(mine)}",
+          evidence: "mix lagrange.loop log #{run}",
+          data: %{"class" => class(mine), "count" => head.count}
+        })
+
+        key
+      end
+
+    Inbox.close(root, "ceiling:", keys)
   end
 
   defp platform(root),

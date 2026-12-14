@@ -6,9 +6,12 @@
 # moving main and green by fast-forward only, a refusal written to forward.state and forward-diverged (`deployment/FR-1935`),
 # logging one line per forward and the refs it changed or was refused, in a forward.log kept under 10 MB beside one old copy (`deployment/FR-2021`),
 # and, for a row marked canary, writes the sha a push moved main to as lagrange-canary-request, by a rename, and returns (`deployment/FR-418`),
-# and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`).
+# and, for a row marked prepush whose landed .gatehouse.exs names `deploy:`, writes that sha as lagrange-deploy-request and returns (`deployment/FR-1496`),
+# and, for a row marked prepush, writes the sha a push moved main to as lagrange-check-request, which lagrange-check.path proves (`deployment/FR-9340`).
 # A fleet forward names this host in the push option lagrange-forward, which a forward target's mirror admits (`deployment/FR-2043`),
 # and sends none to a target that advertises no push options (`deployment/FR-2047`).
+# With a fleet, a row of a product the fleet places here carries the fleet's next holder as its forward and nothing else,
+# so the list below is the derived one (`deployment/FR-2302`, `LagrangeHost.Fleet.forward_rows/2`).
 umask 002
 {% set forwards = [] %}
 {% if item.forward is defined %}
@@ -33,6 +36,9 @@ if [ -n "$landed" ]; then
 fi
 {% endif %}
 {% if item.prepush | default(false) %}
+if [ -n "$landed" ]; then
+  printf '%s\n' "$landed" > lagrange-check-request.$$ && mv lagrange-check-request.$$ lagrange-check-request
+fi
 if [ -n "$landed" ] && git cat-file -p "$landed:.gatehouse.exs" 2>/dev/null | grep -Eq '(^|[^[:alnum:]_])deploy:'; then
   printf '%s\n' "$landed" > lagrange-deploy-request.$$ && mv lagrange-deploy-request.$$ lagrange-deploy-request
 fi
@@ -41,22 +47,19 @@ fi
 if [ -f forward.log ] && [ "$(wc -c <forward.log)" -gt 10485760 ]; then
   tail -c 10485760 forward.log >forward.log.1.$$ && mv forward.log.1.$$ forward.log.1 && : >forward.log
 fi
-main="$(git rev-parse -q --verify refs/heads/main || true)"
-green="$(git rev-parse -q --verify refs/heads/green || true)"
-held=""
-if [ -n "$main" ] && [ -n "$green" ] && [ "$main" != "$green" ]; then
-  held=1
-fi
 state_url={{ (item.forward | default("")) | quote }}
+limit={{ lagrange_forward_timeout_s | int }}
 # forward URL KEY HOLD FROM: HOLD 1 keeps an unproven main back (the row's forward URL, `deployment/FR-443`).
 # The row's own forward URL writes forward.state, one `REF<TAB>SHA<TAB>RESULT<TAB>TIME` line per fast-forward ref, by a rename.
 # Every other head and every tag is forced; main and green never are (`deployment/FR-1935`).
+# One forward per mirror and target runs at a time; a push that finds it running leaves its deletions in
+# forward-pending-ID and the running one pushes again for them. Each git call ends after `limit` s, a refusal. A refused
+# push adds to forward-refused-ID, `COUNT SINCE URL`, and one that lands removes it (`deployment/FR-9178`).
 # lagrange-green sets LAGRANGE_FORWARD_WAIT to wait for the forward, so its unit does not end it.
 forward() {
   url=$1
   key=$2
-  hold=""
-  [ "$3" = 1 ] && hold=$held
+  hold_row=$3
   from=$4
   state=""
   [ "$url" = "$state_url" ] && state=1
@@ -65,74 +68,117 @@ forward() {
     return 0
   fi
   export GIT_SSH_COMMAND="ssh -i '$key' -o IdentitiesOnly=yes -o BatchMode=yes"
-  # A target that advertises no push options takes the push without one (`deployment/FR-2047`).
-  send() {
-    sent="$(git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" "$@" 2>&1)"
-    sent_rc=$?
-    case "$sent" in
-      *"does not support push options"*)
-        sent="$(git push --porcelain "$url" "$@" 2>&1)"
-        sent_rc=$?
-        ;;
-    esac
-    printf '%s\n' "$sent"
-    return "$sent_rc"
-  }
-  # shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
-  push() {
-    now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-    out="$(send '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' '+refs/tags/*:refs/tags/*' $dels)"
-    rc=$?
-    fast=""
-    [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
-    [ -z "$green" ] || fast="$fast refs/heads/green:refs/heads/green"
-    lines=""
-    [ -z "$hold" ] || lines="refs/heads/main	$main	held	$now
+  id="$(printf '%s' "$url" | cksum | cut -d' ' -f1)"
+  mark="forward-pending-$id"
+  streak="forward-refused-$id"
+  # shellcheck disable=SC2086 # one word per deleted ref
+  { [ -z "$dels" ] || printf '%s\n' $dels; } >>"$mark"
+  if [ -n "${LAGRANGE_FORWARD_WAIT:-}" ]; then
+    drain 9>>"forward-lock-$id" </dev/null >>forward.log 2>&1
+  else
+    (drain) 9>>"forward-lock-$id" </dev/null >>forward.log 2>&1 &
+  fi
+}
+drain() {
+  while [ -e "$mark" ] && flock -n 9; do
+    while [ -e "$mark" ]; do
+      mv -f "$mark" "$mark.$$" || break
+      gone=""
+      # shellcheck disable=SC2013 # one deleted ref per word
+      for d in $(sort -u "$mark.$$"); do
+        git show-ref -q --verify "${d#:}" || gone="$gone $d"
+      done
+      rm -f "$mark.$$"
+      push
+    done
+    flock -u 9
+  done
+}
+# A target that advertises no push options takes the push without one (`deployment/FR-2047`).
+send() {
+  sent="$(timeout -k 10 "$limit" git push --porcelain ${from:+"--push-option=lagrange-forward=$from"} "$url" "$@" 2>&1)"
+  sent_rc=$?
+  case "$sent" in
+    *"does not support push options"*)
+      sent="$(timeout -k 10 "$limit" git push --porcelain "$url" "$@" 2>&1)"
+      sent_rc=$?
+      ;;
+  esac
+  case "$sent_rc" in
+    124 | 137) sent_rc=124 sent="$sent
+timed out after $limit s" ;;
+  esac
+  printf '%s\n' "$sent"
+  return "$sent_rc"
+}
+# shellcheck disable=SC2086 # one word per deleted ref and per fast-forward refspec
+push() {
+  main="$(git rev-parse -q --verify refs/heads/main || true)"
+  green="$(git rev-parse -q --verify refs/heads/green || true)"
+  hold=""
+  if [ "$hold_row" = 1 ] && [ -n "$main" ] && [ -n "$green" ] && [ "$main" != "$green" ]; then
+    hold=1
+  fi
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  out="$(send '+refs/heads/*:refs/heads/*' '^refs/heads/main' '^refs/heads/green' '+refs/tags/*:refs/tags/*' $gone)"
+  rc=$?
+  fast=""
+  [ -z "$main" ] || [ -n "$hold" ] || fast="refs/heads/main:refs/heads/main"
+  [ -z "$green" ] || fast="$fast refs/heads/green:refs/heads/green"
+  lines=""
+  [ -z "$hold" ] || lines="refs/heads/main	$main	held	$now
 "
-    fout=""
-    if [ -n "$fast" ]; then
+  fout=""
+  if [ -n "$fast" ]; then
+    frc=124
+    [ "$rc" = 124 ] || {
       fout="$(send $fast)"
       frc=$?
-      [ "$rc" != 0 ] || rc=$frc
-      for spec in $fast; do
-        ref=${spec%%:*}
-        sha="$(git rev-parse -q --verify "$ref")"
-        row="$(printf '%s\n' "$fout" | grep -F "	$spec	" || true)"
-        case "$row" in
-          '!'*'non-fast-forward'* | '!'*'fetch first'*)
-            public="$(git ls-remote "$url" "$ref" 2>/dev/null | cut -f1)"
-            result="refused: public moved"
-            line_sha=$public
-            printf '%s\t%s\n' "$public" "$sha" >forward-diverged.$$ && mv forward-diverged.$$ forward-diverged
-            ;;
-          '!'*) result="failed"; line_sha=$sha ;;
-          '') result="failed"; line_sha=$sha ;;
-          *) result="ok"; line_sha=$sha ;;
-        esac
-        lines="$lines$ref	$line_sha	$result	$now
+    }
+    [ "$rc" != 0 ] || rc=$frc
+    for spec in $fast; do
+      ref=${spec%%:*}
+      sha="$(git rev-parse -q --verify "$ref")"
+      row="$(printf '%s\n' "$fout" | grep -F "	$spec	" || true)"
+      case "$frc:$row" in
+        124:*) result="refused: timeout"; line_sha=$sha ;;
+        *:'!'*'non-fast-forward'* | *:'!'*'fetch first'*)
+          public="$(timeout -k 10 "$limit" git ls-remote "$url" "$ref" 2>/dev/null | cut -f1)"
+          result="refused: public moved"
+          line_sha=$public
+          printf '%s\t%s\n' "$public" "$sha" >forward-diverged.$$ && mv forward-diverged.$$ forward-diverged
+          ;;
+        *:'!'*) result="failed"; line_sha=$sha ;;
+        *:) result="failed"; line_sha=$sha ;;
+        *) result="ok"; line_sha=$sha ;;
+      esac
+      lines="$lines$ref	$line_sha	$result	$now
 "
-      done
-    fi
-    if [ "$state" = 1 ] && [ -n "$lines" ]; then
-      printf '%s' "$lines" >forward.state.$$ && mv forward.state.$$ forward.state
-    fi
-    { printf '%s\n' "$out"; printf '%s\n' "$fout"; } | awk -v at="$now" -v url="$url" -v rc="$rc" \
-      -v held="${hold:+main held at $main: green at $green}" '
-      /^=\t/ || /^To / || /^Done$/ || /^hint:/ || /^Everything up-to-date$/ || NF == 0 { next }
-      /^[ +*-]\t/ { pushed++ }
-      /^!\t/ { rejected++ }
-      { lines[n++] = $0 }
-      END {
-        printf "%s forward to %s pushed=%d rejected=%d exit=%d\n", at, url, pushed, rejected, rc
-        if (held != "") print held
-        for (i = 0; i < n; i++) print lines[i]
-      }'
-  }
-  if [ -n "${LAGRANGE_FORWARD_WAIT:-}" ]; then
-    push </dev/null >>forward.log 2>&1
-  else
-    (push) </dev/null >>forward.log 2>&1 &
+    done
   fi
+  if [ "$state" = 1 ] && [ -n "$lines" ]; then
+    printf '%s' "$lines" >forward.state.$$ && mv forward.state.$$ forward.state
+  fi
+  if [ "$rc" = 0 ]; then
+    rm -f "$streak"
+  else
+    count=0
+    since=""
+    [ ! -f "$streak" ] || read -r count since _ <"$streak"
+    case "$count:$since" in *[!0-9:]* | *: | :*) count=0 since="$(date -u +%s)" ;; esac
+    printf '%s %s %s\n' "$((count + 1))" "$since" "$url" >"$streak.$$" && mv -f "$streak.$$" "$streak"
+  fi
+  { printf '%s\n' "$out"; printf '%s\n' "$fout"; } | awk -v at="$now" -v url="$url" -v rc="$rc" \
+    -v held="${hold:+main held at $main: green at $green}" '
+    /^=\t/ || /^To / || /^Done$/ || /^hint:/ || /^Everything up-to-date$/ || NF == 0 { next }
+    /^[ +*-]\t/ { pushed++ }
+    /^!\t/ { rejected++ }
+    { lines[n++] = $0 }
+    END {
+      printf "%s forward to %s pushed=%d rejected=%d exit=%d\n", at, url, pushed, rejected, rc
+      if (held != "") print held
+      for (i = 0; i < n; i++) print lines[i]
+    }'
 }
 {% for url, key, hold, from in forwards %}
 forward {{ url | quote }} {{ key | quote }} {{ hold }} {{ from | quote }}

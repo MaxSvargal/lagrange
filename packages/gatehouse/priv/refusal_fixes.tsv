@@ -43,3 +43,4 @@ ids.misfiled	move the MODIFIED requirement under the spec that holds its id, or 
 ids.duplicate_heading	give all but one heading the ids `mix gatehouse.openspec.id_next CAPABILITY --count N` prints
 pre_commit.base_branch	switch to a lane: `mix gatehouse.lane.new NAME` (or an intake branch), `git switch` to it, then commit again; the person commits on the base branch
 time_budget.slower	make the test faster: wait with Within.until/2, build shared fixtures with Fixtures.once/2, run async, or open one converged container (docs/agents/testing-tiers.md#speed); or raise its row in time.ceiling with `# change: <id>`
+pre_commit.build_lock	the holder named above is a live run: wait for it to end, or stop it from the session that started it, then commit again; `GATEHOUSE_LOCK_WAIT_S` raises the wait (default 300 s) on a slow host (docs/agents/gates.md#which-gate-runs-what)

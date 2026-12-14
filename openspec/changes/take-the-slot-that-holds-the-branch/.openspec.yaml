@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-08
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: slot_take_delivery_failures_per_day lower

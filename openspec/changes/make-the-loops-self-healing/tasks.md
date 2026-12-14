@@ -95,6 +95,10 @@
   Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- the heal does not wait for the git child
   Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a heal waits for a push to finish"
   Lane note: written in no-check mode, tests not run. The heal polls the unit's cgroup for `git` processes every 5 s, up to 90 s, before the stop, and records `waited_ms`. The permission half (a sudoers or polkit rule in `loop_host` that lets the checker's account stop and start another account's user units) was not written: it is a host and security change for the orchestrator; until it lands, a heal of another account's unit fails at `systemctl` and the alert stays open.
+- [x] 7.5 Never stop a run's or an answer's unit to heal it (`coding-loop/FR-1957/S3`, owner 2026-12-13: loops never stall): a run unit is not quiet-stuck, a rising one is an alert with no heal, and the watch alone ends it (`coding-loop/FR-1963`). Write the example table first in `invariants_test.exs`; red on the base, where a run unit silent for 30 min is stopped mid-task.
+  Verify: on 178 through `files:` on `invariants_test.exs`.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/invariants.ex -- `run_unit?/1` always false
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/invariants_test.exs -- "a run's unit is never stopped, a watch's unit still heals"
 
 ## 8. Gates
 

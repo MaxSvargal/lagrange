@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: deployment/FR-2626/S1
+    test: test/loop_serve_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2626/S2
+    test: test/lagrange_serve_script_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2627/S1
+    test: test/loop_host_key_owner_test.exs
+    app: lagrange_host

@@ -294,9 +294,10 @@ defmodule Lagrange.Loop.Settle do
       true ->
         once(root, run, "unclassified", fn ->
           {:answer,
-           "name the block in your closing note as `blocked` with kind waits_on_task, " <>
-             "waits_on_change, needs_person or missing_machine, `on` and its evidence; if " <>
-             "nothing blocks, go on with task #{run.task} (runner settle unclassified)"}
+           "name the block in your closing note as `blocked` with kind " <>
+             Enum.join(Lagrange.Loop.Blocked.kinds(), ", ") <>
+             ", `on` and its evidence; if it is none of these, decide with the best practice, " <>
+             "record it and go on with task #{run.task} (runner settle unclassified)"}
         end)
     end
   end

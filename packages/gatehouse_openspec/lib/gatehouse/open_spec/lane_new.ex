@@ -7,9 +7,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   is no `node_modules` to clone, then the session hook's once-per-lock
   preparation (`testing/FR-1003`) run on it, which also installs the githooks.
   Refuses an existing branch or directory before touching anything. With a
-  change, claims it for the lane on the claims remote first
-  (`coding-loop/FR-241`) and creates nothing when the claim is taken or the
-  remote does not answer, dropping the claim when the worktree is not added. A
+  change, refuses it after the base's fetch when another branch or a landed
+  commit carries it (`Gatehouse.OpenSpec.Carried`, `coding-loop/FR-10011`), then
+  claims it for the lane on the claims remote (`coding-loop/FR-241`) and
+  creates nothing when the claim is taken or the remote does not answer,
+  dropping the claim when the worktree is not added. A
   base on a remote (`REMOTE/BRANCH`) is fetched first and the lane starts at the
   fetched tip; any other base must be a commit some remote holds, and `local`
   starts the lane at the invoking checkout's HEAD. A kit that is no directory
@@ -56,9 +58,11 @@ defmodule Gatehouse.OpenSpec.LaneNew do
          :ok <- check_name(name),
          :ok <- make_room(root),
          :ok <- check_free(root, branch, dir),
+         {:ok, from} <- base(root, base),
+         :ok <- carried(root, branch, opts[:change]),
          :ok <- claim(root, branch, opts[:change]),
          {:ok, worktree_s} <-
-           timed(fn -> root |> start(branch, dir, base) |> unclaim(root, opts[:change]) end),
+           timed(fn -> root |> add(branch, dir, from) |> unclaim(root, opts[:change]) end),
          warm? = warm?(root, dir),
          {:ok, copy_s} <-
            timed(fn ->
@@ -176,6 +180,15 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
+  defp carried(_root, _branch, nil), do: :ok
+
+  defp carried(root, branch, change) do
+    case Gatehouse.OpenSpec.Carried.of(root, change, except: branch) do
+      [] -> :ok
+      found -> {:error, Gatehouse.OpenSpec.Carried.refusal(change, found) <> "\nnothing created"}
+    end
+  end
+
   defp claim(_root, _branch, nil), do: :ok
 
   defp claim(root, branch, change) do
@@ -216,10 +229,6 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   defp unclaim(error, root, change) do
     if remote = IdClaims.remote(root), do: IdClaims.release(root, remote, change, "refs/claims/")
     error
-  end
-
-  defp start(root, branch, dir, base) do
-    with {:ok, from} <- base(root, base), do: add(root, branch, dir, from)
   end
 
   defp base(_root, "local"), do: {:ok, "HEAD"}
@@ -311,7 +320,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         File.dir?(from) do
       to = Path.join([dir, rel, name])
       File.rm_rf!(to)
-      copy(from, to)
+      :ok = copy(from, to)
     end
 
     :ok
@@ -328,8 +337,9 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @doc """
   Gives the worktree `dir` the `assets/node_modules` its gates need: a
   clone of `root`'s when it has one, else `npm ci` in `assets` when `dir`
-  holds a `package-lock.json`. Never fails: a missing `npm` or a failed
-  install is a note on stderr.
+  holds a `package-lock.json`. Never fails: a missing `npm`, a failed
+  install or a failed clone is a note on stderr. The clone replaces the
+  old directory whole or not at all (`testing/FR-2068`).
   """
   @spec node_modules(Path.t(), Path.t(), [{String.t(), String.t()}]) :: :ok
   def node_modules(root, dir, env \\ []) do
@@ -339,8 +349,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
 
     cond do
       File.dir?(source) and File.dir?(assets) ->
-        File.rm_rf!(target)
-        copy(source, target)
+        replace(source, target)
 
       File.regular?(Path.join(assets, "package-lock.json")) ->
         npm_ci(assets, env)
@@ -358,15 +367,47 @@ defmodule Gatehouse.OpenSpec.LaneNew do
     end
   end
 
-  defp copy(source, target) do
-    case System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true) do
-      {_, 0} ->
-        :ok
+  defp replace(source, target) do
+    id = "#{System.pid()}-#{System.unique_integer([:positive])}"
+    staged = "#{target}.new-#{id}"
+    old = "#{target}.old-#{id}"
 
-      _ ->
-        File.rm_rf!(target)
-        {_, 0} = System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true)
-        :ok
+    with :ok <- copy(source, staged),
+         :ok <- move_aside(target, old) do
+      case File.rename(staged, target) do
+        :ok -> :ok
+        {:error, :eexist} -> :ok
+        {:error, reason} -> note(target, :file.format_error(reason))
+      end
+    else
+      {:error, reason} -> note(target, reason)
+    end
+
+    File.rm_rf(staged)
+    File.rm_rf(old)
+    :ok
+  end
+
+  defp move_aside(target, old) do
+    case File.rename(target, old) do
+      :ok -> :ok
+      {:error, :enoent} -> :ok
+      {:error, reason} -> {:error, :file.format_error(reason)}
+    end
+  end
+
+  defp note(target, reason),
+    do: IO.puts(:stderr, "note: #{target} was not replaced: #{reason}")
+
+  defp copy(source, target) do
+    with {_, status} when status != 0 <-
+           System.cmd("cp", fast_flags() ++ [source, target], stderr_to_stdout: true),
+         _ <- File.rm_rf(target),
+         {out, status} when status != 0 <-
+           System.cmd("cp", ["-p", "-R", "-H", source, target], stderr_to_stdout: true) do
+      {:error, String.trim(out)}
+    else
+      {_, 0} -> :ok
     end
   end
 

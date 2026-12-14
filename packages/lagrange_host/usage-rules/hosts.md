@@ -96,6 +96,22 @@ lanes and the train push to their own host's mirror, so they push to the
 primary only where they run on it; the train runs on the primary alone
 (`deployment/FR-2045`). A row's own `forward:` to a fleet host is refused.
 
+Each fleet product's mirror forwards to the next holder of its chain and to
+no other host: the fleet's forward replaces a row's own `forward:` for that
+product, and the converge prints `mirror NAME: forwards to ...` for each
+mirror and `mirror NAME: forward to URL removed, not derived` for a forward
+its hook no longer sends (`deployment/FR-2302`). A row of a product the fleet
+does not place keeps its own `forward:`.
+
+Claims and ids go to the git primary (`deployment/FR-2303`). On a host
+behind a product's chain head, the converge points every checkout's `server`
+remote (the `id_remote` of Gatehouse.OpenSpec) at the primary's mirror,
+whatever the checkout's `origin` is, so `refs/claims/*` and `refs/ids/*`
+are written in one place; the primary itself keeps its own mirror. An armed
+forward target refuses a push of `refs/claims/*` or `refs/ids/*` without a
+listed forwarder's option, as it does a head or a tag, naming the primary's
+url.
+
 Switch the primary from the host repository that holds the fleet, with every
 fleet host already converged on a Lagrange that has the guard, in any order:
 

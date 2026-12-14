@@ -43,4 +43,4 @@ Contract rows FR-852/S4 and FR-870/S1 to S4 are removed.
 
 By: person (owner, standing permission 13)
 Date: 2026-11-30
-Rationale: accepted as recommended on the owner's order; a train is a gate and starts no real agent turn, so it goes from its approvals to its prepush.
+Rationale: accepted as recommended on the owner's order of 2026-11-30; a train is a gate and starts no real agent turn, so it goes from its approvals straight to its prepush.

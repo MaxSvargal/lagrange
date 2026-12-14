@@ -157,25 +157,17 @@ defmodule LagrangeHost do
       )
 
   @doc """
-  `config` acting on the instance row `name` of the product's `lagrange_tenants`, or `config`
-  itself when `name` is nil (`deployment/FR-2213`). An instance row sets `release:` to the
-  product's release; any other name raises naming the product's instance rows.
+  `config` acting on the instance `name`, or `config` itself when `name` is nil. A host repo's
+  instance is a `lagrange_tenants` row whose `release:` is the product's (`deployment/FR-2213`);
+  a tenant's is a name its `lagrange_instances` lists, whose row the host's ledger holds
+  (`deployment/FR-2304`). Any other name raises naming the product's instances.
   """
   @spec instance!(config(), Path.t(), String.t() | nil) :: config()
   def instance!(config, _root, nil), do: config
 
   def instance!(config, root, name) do
-    tenants =
-      case LagrangeHost.Inventory.get(
-             LagrangeHost.Inventory.load(config, root),
-             "lagrange_tenants"
-           ) do
-        rows when is_list(rows) -> rows
-        _none -> []
-      end
-
-    instances =
-      for %{"name" => row, "release" => release} <- tenants, release == config.release, do: row
+    inventory = LagrangeHost.Inventory.load(config, root)
+    {source, instances} = instances(inventory, config)
 
     if name in instances do
       %{config | instance: name, status: "/usr/local/bin/#{name}-status"}
@@ -183,9 +175,32 @@ defmodule LagrangeHost do
       named = if instances == [], do: "none", else: Enum.join(instances, ", ")
 
       Mix.raise(
-        "--instance #{name} names no instance row of release #{config.release} in " <>
+        "--instance #{name} names no #{source} of release #{config.release} in " <>
           "#{config.inventory}; its instances are #{named}, and production deploys without --instance"
       )
+    end
+  end
+
+  @doc false
+  @spec tenant?(LagrangeHost.Inventory.t(), config()) :: boolean()
+  def tenant?(inventory, config),
+    do: LagrangeHost.Inventory.plays(inventory, config) == {:ok, [:tenant]}
+
+  defp instances(inventory, config) do
+    if tenant?(inventory, config) do
+      names = LagrangeHost.Inventory.get(inventory, "lagrange_instances")
+
+      {"entry of lagrange_instances",
+       for(name <- List.wrap(names), is_binary(name), name != config.release, do: name)}
+    else
+      tenants =
+        case LagrangeHost.Inventory.get(inventory, "lagrange_tenants") do
+          rows when is_list(rows) -> rows
+          _none -> []
+        end
+
+      {"instance row",
+       for(%{"name" => row, "release" => release} <- tenants, release == config.release, do: row)}
     end
   end
 
@@ -360,7 +375,8 @@ defmodule LagrangeHost do
          Map.get(vars, "LAGRANGE_PATH") || Path.join(root, "deps/lagrange"),
          "services.env"
        )}
-      | check_report(opts[:check_report]) ++ LagrangeHost.Proxy.env(vars)
+      | check_report(opts[:check_report]) ++
+          ssh_patience(vars) ++ LagrangeHost.Proxy.env(vars)
     ]
 
     {"uvx", args, [cd: Path.dirname(playbook), env: env, stderr_to_stdout: true]}
@@ -379,6 +395,13 @@ defmodule LagrangeHost do
   @doc false
   @spec ansible_dir() :: Path.t()
   def ansible_dir, do: Path.join(priv(), "ansible")
+
+  # ssh retries and a connect timeout for the play (`deployment/FR-9343`), each unless the
+  # caller's environment sets it.
+  @ssh_patience [{"ANSIBLE_SSH_RETRIES", "3"}, {"ANSIBLE_TIMEOUT", "30"}]
+
+  defp ssh_patience(vars),
+    do: for({name, _value} = pair <- @ssh_patience, vars[name] in [nil, ""], do: pair)
 
   defp check_report(nil), do: []
 

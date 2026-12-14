@@ -27,7 +27,7 @@ defmodule Lagrange.Loop.BlockedCheckTest do
   @tag scenario: "coding-loop/FR-780/S1"
   test "a note with no evidence resumes once, then parks quoting the rule", %{dir: dir} do
     root = repo!(dir, %{"c" => %{tasks: tasks(["1.1 One"])}})
-    machine = note(%{"kind" => "missing_machine", "text" => "no GPU host", "evidence" => ""})
+    machine = note(%{"kind" => "data_loss", "text" => "drops the users table", "evidence" => ""})
 
     {{:ok, :waiting, loop}, script} =
       run_loop(root, ["c"], [%{note: machine}, %{note: machine}, %{write: %{"lib/a.ex" => "a"}}])
@@ -38,7 +38,7 @@ defmodule Lagrange.Loop.BlockedCheckTest do
 
     [run] = runs(loop)
     assert run.state == :waiting
-    assert run.ask =~ "blocked: task 1.1: missing_machine: no GPU host (evidence: none)"
+    assert run.ask =~ "blocked: task 1.1: data_loss: drops the users table (evidence: none)"
     assert run.ask =~ "the runner's rule: a blocked note names its evidence"
     assert [_] = events(loop, "blocked_check")
   end
@@ -102,5 +102,25 @@ defmodule Lagrange.Loop.BlockedCheckTest do
     assert second.prompt =~ "task 1.1 is on this branch at #{short}"
     assert Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "held")) == []
     assert [%{task: "2.1", state: :converged}] = runs(loop)
+  end
+
+  @tag scenario: "coding-loop/FR-780/S4"
+  test "a wait on its own change's task committed only on an unlanded loop branch asks",
+       %{dir: dir} do
+    root = repo!(dir, %{"c" => %{tasks: "## 1. Work\n\n- [x] 1.1 First\n- [ ] 2.1 Second\n"}})
+    git!(root, ["checkout", "-q", "-b", "loop/c/other"])
+    git!(root, ["commit", "-q", "--allow-empty", "-m", "c: task 1.1\n\nChange: c\nTask: 1.1"])
+    git!(root, ["checkout", "-q", "main"])
+
+    wait = note(%{"kind" => "waits_on_task", "on" => "1.1", "evidence" => "no commit of 1.1"})
+
+    {{:ok, :waiting, loop}, script} = run_loop(root, ["c"], [%{note: wait}])
+
+    assert [_] = ScriptedAgent.requests(script)
+    [run] = runs(loop)
+    assert {run.task, run.state} == {"2.1", :waiting}
+    assert run.ask =~ "task 1.1 of c is committed"
+    assert run.ask =~ "only on loop/c/other"
+    assert Enum.filter(events(loop, "verdict"), &(&1.data["verdict"] == "held")) == []
   end
 end

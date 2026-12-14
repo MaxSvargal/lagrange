@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2185/S1
+    test: test/lagrange/loop/finish_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2185/S2
+    test: test/lagrange/loop/finish_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2185/S3
+    test: test/lagrange/loop/finish_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2185/S4
+    test: test/lagrange/loop/finish_steps_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2186/S1
+    test: test/lagrange/loop/runner_names_no_finish_step_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2186/S2
+    test: test/lagrange/loop/finish_events_test.exs
+    app: lagrange_loop

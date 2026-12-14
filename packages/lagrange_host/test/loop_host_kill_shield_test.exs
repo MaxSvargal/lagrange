@@ -226,7 +226,7 @@ defmodule LagrangeHost.LoopHostKillShieldTest do
     out = Path.join(dir, "units")
 
     collect = fn ->
-      System.cmd(Path.join(@files, "lagrange-health-units"), [out],
+      System.cmd(Path.join(@files, "lagrange-health-units"), ["--probe", out],
         env: [
           {"LAGRANGE_SYSTEMCTL", systemctl},
           {"LAGRANGE_PS", ps},

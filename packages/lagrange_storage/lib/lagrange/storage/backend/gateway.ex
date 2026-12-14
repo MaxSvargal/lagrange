@@ -25,7 +25,7 @@ defmodule Lagrange.Storage.Backend.Gateway do
     with {:ok, path} <- transport.socket(ref),
          {:ok, socket} <-
            :gen_tcp.connect({:local, path}, 0, [:binary, packet: 4, active: false], 5_000) do
-      tag = make_ref()
+      tag = System.unique_integer([:positive])
 
       case :gen_tcp.send(socket, :erlang.term_to_binary({tag, request})) do
         :ok ->
@@ -94,7 +94,7 @@ defmodule Lagrange.Storage.Backend.Gateway do
     with {:ok, path} <- transport.socket(ref),
          {:ok, socket} <-
            :gen_tcp.connect({:local, path}, 0, [:binary, packet: 4, active: false], 5_000) do
-      tag = make_ref()
+      tag = System.unique_integer([:positive])
 
       with :ok <- :gen_tcp.send(socket, :erlang.term_to_binary({tag, {:watch, root, :on}})),
            {:answer, :ok} <- receive_answer(socket, tag, nil, @timeout_ms) do
@@ -152,7 +152,7 @@ defmodule Lagrange.Storage.Backend.Gateway do
     with {:ok, path} <- transport.socket(ref),
          {:ok, socket} <-
            :gen_tcp.connect({:local, path}, 0, [:binary, packet: 4, active: false], 5_000) do
-      tag = make_ref()
+      tag = System.unique_integer([:positive])
 
       try do
         with :ok <- :gen_tcp.send(socket, :erlang.term_to_binary({tag, request})) do

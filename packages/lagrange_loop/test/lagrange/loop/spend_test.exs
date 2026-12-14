@@ -95,7 +95,7 @@ defmodule Lagrange.Loop.SpendTest do
     event!(root, "c", "turn", %{
       "input" => 0,
       "cache_creation" => 1_200_000,
-      "cache_read" => 130_000_000,
+      "cache_read" => 260_000_000,
       "output" => 300_000
     })
 
@@ -103,7 +103,7 @@ defmodule Lagrange.Loop.SpendTest do
     assert decision.start == []
     assert {"c", reason} = List.keyfind(decision.waiting, "c", 0)
     assert reason =~ "held: change c spent 16000000 tokens"
-    assert reason =~ "= 15840000"
+    assert reason =~ "= 13838000"
     assert [_] = spend_alerts(root)
   end
 end

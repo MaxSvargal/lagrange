@@ -88,6 +88,74 @@ defmodule Lagrange.Loop.LoopHealthTest do
     assert waits(root)["c"] == "waiting on b, which waits on a, a draft"
   end
 
+  @tag scenario: "coding-loop/FR-2234/S1"
+  test "a line spells each dependency's own wait once", %{dir: dir} do
+    levels = 8
+
+    lattice =
+      for n <- 1..levels, side <- ["x", "y"], into: %{"a" => planned("status: draft\n")} do
+        deps = if n == 1, do: "a", else: "x#{n - 1}, y#{n - 1}"
+        {"#{side}#{n}", planned("status: approved\ndepends_on: [#{deps}]\n")}
+      end
+
+    root = repo!(dir, Map.put(lattice, "z", planned("status: approved\ndepends_on: [x8, y8]\n")))
+
+    tick(root)
+    line = waits(root)["z"]
+
+    for n <- 1..levels, side <- ["x", "y"] do
+      assert line |> String.split("#{side}#{n}, which waits on") |> length() == 2,
+             "#{side}#{n} is spelled once in #{line}"
+    end
+
+    assert line =~ "a, a draft"
+    assert byte_size(line) < 2_000
+  end
+
+  @tag scenario: "coding-loop/FR-271/S2"
+  test "changes that share a reason make one summary line with their count" do
+    reason = "waiting behind resher, first in the host's order"
+    waiting = for id <- ~w(a b c d e), do: {id, reason}
+
+    summary =
+      Lagrange.Loop.Watch.summary(%{
+        commit: "0123456789abcdef",
+        start: [],
+        plan: [],
+        waiting: [{"f", "waiting on a, a draft"} | waiting]
+      })
+
+    assert [_head, shared, own] = String.split(summary, "\n")
+
+    assert shared ==
+             "  5 changes (a, b, c, ...): waiting behind resher, first in the host's order"
+
+    assert own == "  f: waiting on a, a draft"
+  end
+
+  @tag scenario: "coding-loop/FR-271/S2"
+  test "a waiting change keeps its item when its reason changes", %{dir: dir} do
+    root = Path.join(dir, "repo")
+
+    old =
+      Inbox.open(root, %{
+        kind: "wait",
+        addressee: "orchestrator",
+        change: "b",
+        reason: "x",
+        key: "wait:b:1"
+      })
+
+    Inbox.waits(root, [{"b", "waiting on a, a draft"}])
+    [item] = Inbox.rows(root)
+    Inbox.waits(root, [{"b", "waiting on a, whose loop ended stalled"}])
+
+    assert [%{id: id, reason: "waiting on a, whose loop ended stalled"}] = Inbox.rows(root)
+
+    assert id == item.id
+    refute id == old.id
+  end
+
   @tag scenario: "coding-loop/FR-271/S3"
   test "a failed loop's change stays in the waiting list", %{dir: dir} do
     root = repo!(dir, %{"d" => planned()})

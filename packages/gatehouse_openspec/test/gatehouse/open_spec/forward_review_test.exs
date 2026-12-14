@@ -134,6 +134,14 @@ defmodule Gatehouse.OpenSpec.ForwardReviewTest do
     assert {:ok, _} = Gatehouse.Gates.run_check(ForwardReview, root)
   end
 
+  test "a schema with no design template is not reported", %{tmp_dir: root} do
+    put(root, "openspec/schemas/lean/templates/proposal.md", "## Why\n")
+    change(root, "lean-a", %{"design.md" => "x"})
+    put(root, "openspec/changes/lean-a/.openspec.yaml", "schema: lean\ncreated: 2026-11-20\n")
+
+    assert ForwardReview.findings(root, since: ~D[2026-11-12]) == []
+  end
+
   test "a change with tasks and no design fails; a schema with no section passes", %{
     tmp_dir: root
   } do

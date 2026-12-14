@@ -207,4 +207,36 @@ defmodule Lagrange.Loop.SettleMechanicalStopsTest do
     assert [%{shape: "harness cause deps_lock", open: [_, _]}] = causes
     assert [%{data: %{"raised" => 2}}] = Enum.filter(Inbox.items(root), &(&1.kind == "raised"))
   end
+
+  @tag scenario: "coding-loop/FR-1943/S2"
+  test "a machine park ends the run before another task starts a session", %{dir: dir} do
+    root =
+      repo!(dir, %{
+        "c" => %{tasks: tasks(["1.1 Edit `lib/a.ex`"])},
+        "d" => %{tasks: tasks(["1.1 Edit `lib/b.ex`"])}
+      })
+
+    check = fn d, _gate, _base, _opts ->
+      if Enum.any?(~w(lib/a.ex lib/b.ex), &File.exists?(Path.join(d, &1))),
+        do:
+          Map.merge(check(d), %{
+            passed: false,
+            environment: :not_ready,
+            fix: "run mix deps.get in the worktree"
+          }),
+        else: check(d)
+    end
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(
+        root,
+        ["c", "d"],
+        [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}],
+        check: check
+      )
+
+    assert [_one] = ScriptedAgent.requests(script)
+    assert [%{change: "c", state: :waiting}] = runs(loop)
+    assert [%{change: "d"}] = events(loop, "held")
+  end
 end

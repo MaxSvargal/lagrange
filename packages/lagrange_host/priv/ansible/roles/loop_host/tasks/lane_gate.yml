@@ -110,3 +110,27 @@
   when:
     - lagrange_acct_lane_gate_warm is not skipped
     - lagrange_acct_lane_gate_warm.rc != 0
+
+# Every seat clone merges with the drivers `mix setup` registers (`coding-loop/FR-2692`): the first clone's own
+# `mix gatehouse.merge_driver`, its `merge.*` keys then copied to the other seats; a held first seat is left to its run.
+- name: The merge drivers, registered in every lane-gate clone as the account
+  ansible.builtin.command:
+    argv: "{{ [lagrange_loop_as, '-n', lagrange_acct.name, 'sh', '-c', lagrange_lane_gate_drivers_sh, 'sh', lagrange_acct_lane_gate_path, lagrange_loop_mix_real, lagrange_acct_logs ~ '/lane-gate-' ~ lagrange_acct_lane_gate_repo ~ '-1.lock'] + lagrange_acct_lane_gate_seat_paths[1:] }}"
+  vars:
+    lagrange_lane_gate_drivers_sh: |
+      first=$1 mix=$2 held=$3; shift 3
+      [ -d "$held" ] && exit 0
+      [ -n "$(git -C "$first" ls-files | head -n 1)" ] || exit 0
+      (cd "$first" && "$mix" gatehouse.merge_driver > /dev/null) || exit $?
+      git -C "$first" config --get-regexp '^merge\.' > "$first/.git/merge-drivers" || exit 0
+      for clone in "$@"; do
+        [ -d "$clone/.git" ] || continue
+        while read -r key value; do
+          [ "$(git -C "$clone" config --get "$key")" = "$value" ] && continue
+          git -C "$clone" config "$key" "$value" && echo "$clone: $key"
+        done < "$first/.git/merge-drivers"
+      done
+  register: lagrange_acct_lane_gate_drivers
+  changed_when: lagrange_acct_lane_gate_drivers.stdout | length > 0
+  failed_when: false
+  when: lagrange_acct_lane_gate_held | bool

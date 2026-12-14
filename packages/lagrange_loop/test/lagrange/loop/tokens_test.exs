@@ -146,6 +146,17 @@ defmodule Lagrange.Loop.TokensTest do
       assert {weekly["hits"], weekly["held_minutes"]} == {0, 0}
     end
 
+    @tag scenario: "coding-loop/FR-2168/S4"
+    test "a family hold counts under its family window, not the account-wide one or a new account" do
+      r = report(data([], [hold("A@opus", at(10), at(12), "quota")]))
+
+      assert Enum.all?(r["windows"], &(&1["account"] == "A"))
+      by = Map.new(r["windows"], &{&1["window"], {&1["hits"], &1["held_minutes"]}})
+      assert by["seven_day_opus"] == {1, 120}
+      assert by["seven_day"] == {0, 0}
+      assert Enum.any?(Tokens.lines(r), &(&1 =~ "window A seven_day_opus  hits 1  held 120 min"))
+    end
+
     @tag scenario: "coding-loop/FR-2108/S2"
     test "the capacity is learned from a hit and the run-out read with no plan" do
       reading = %{
@@ -241,6 +252,173 @@ defmodule Lagrange.Loop.TokensTest do
                  "first_read" => 8000,
                  "prefix" => 30_000
                }
+    end
+  end
+
+  describe "coding-loop/FR-2159 the tier lines" do
+    @tag scenario: "coding-loop/FR-2159/S1"
+    test "one line per start tier, coder turns only, the escalated task under mechanical" do
+      tier = fn tier, start -> %{tier: tier, start_tier: start} end
+
+      turns = [
+        turn(
+          at(1),
+          "A",
+          Map.merge(tier.("mechanical", "mechanical"), %{task: "1.1", weighted: 100, cost: 0.5})
+        ),
+        turn(
+          at(2),
+          "A",
+          Map.merge(tier.("standard", "mechanical"), %{task: "1.1", weighted: 300, cost: 1.5})
+        ),
+        turn(
+          at(3),
+          "A",
+          Map.merge(tier.("mechanical", "mechanical"), %{task: "1.2", weighted: 50})
+        ),
+        turn(at(4), "A", Map.merge(tier.("standard", "standard"), %{task: "2.1", weighted: 200})),
+        turn(at(5), "A", %{
+          role: "reviewer",
+          task: nil,
+          weighted: 1000,
+          tier: nil,
+          start_tier: nil
+        })
+      ]
+
+      tasks = [
+        %{key: {"r", "c", "1.1"}, at: at(2, 30), failed: 2},
+        %{key: {"r", "c", "1.2"}, at: at(3, 30), failed: 0},
+        %{key: {"r", "c", "2.1"}, at: at(4, 30), failed: 0}
+      ]
+
+      report = report(Map.put(data(turns), :tasks, tasks))
+
+      assert report["tiers"] == [
+               %{
+                 "tier" => "mechanical",
+                 "closed" => 2,
+                 "per_closed" => 225,
+                 "cost_per_closed" => 1.0,
+                 "first_pass" => 0.5,
+                 "escalations" => 1
+               },
+               %{
+                 "tier" => "standard",
+                 "closed" => 1,
+                 "per_closed" => 200,
+                 "cost_per_closed" => nil,
+                 "first_pass" => 1.0,
+                 "escalations" => 0
+               }
+             ]
+
+      assert Enum.any?(report["rows"], &(&1["role"] == "reviewer" and &1["tier"] == nil))
+
+      assert "tier mechanical  closed 2  per closed task 225  cost per closed task 1.0  first pass 50.0%  escalations 1" in Tokens.lines(
+               report
+             )
+    end
+  end
+
+  describe "coding-loop/FR-2164 brief tokens in the tier lines" do
+    test "a briefed task is shown apart under brief, its brief and coder tokens counted, its standard coder no escalation" do
+      turns = [
+        turn(at(1), "A", %{
+          role: "brief",
+          tier: "brief",
+          start_tier: "deep",
+          task: "1.1",
+          weighted: 40
+        }),
+        turn(at(2), "A", %{tier: "standard", start_tier: "standard", task: "1.1", weighted: 60}),
+        turn(at(3), "A", %{tier: "deep", start_tier: "deep", task: "1.2", weighted: 500})
+      ]
+
+      tasks = [
+        %{key: {"r", "c", "1.1"}, at: at(2, 30), failed: 0},
+        %{key: {"r", "c", "1.2"}, at: at(3, 30), failed: 0}
+      ]
+
+      assert [%{"tier" => "brief"} = brief, %{"tier" => "deep", "per_closed" => 500}] =
+               report(Map.put(data(turns), :tasks, tasks))["tiers"]
+
+      assert {brief["closed"], brief["per_closed"], brief["escalations"]} == {1, 100, 0}
+    end
+  end
+
+  describe "coding-loop/FR-2166 cost per closed task, coding-loop/FR-2167 the gap list" do
+    test "the day's cost over its closed tasks, not over all turns" do
+      turns = [
+        turn(at(1), "A", %{cost: 0.6, cost_unpriced: 5}),
+        turn(at(2), "A", %{cost: 0.4, cost_gap: %{"computed" => 0.4, "cli" => 0.5}}),
+        turn(at(3), "A", %{cost: nil})
+      ]
+
+      [day] = report(data(turns, [], [at(2, 30), at(3, 30)]))["days"]
+      assert day["cost"] == 1.0
+      assert day["cost_per_closed"] == 0.5
+      assert day["unpriced_tokens"] == 5
+
+      assert Enum.any?(
+               Tokens.lines(report(data(turns, [], [at(2, 30)]))),
+               &String.contains?(&1, "cost 1.0 (1.0 per closed task")
+             )
+    end
+
+    test "the week's gaps are listed with their share of turns" do
+      turns = [
+        turn(at(1), "A", %{cost: 0.4, cost_gap: %{"computed" => 0.4, "cli" => 0.5}}),
+        turn(at(2), "A", %{cost: 0.4})
+      ]
+
+      report = report(data(turns))
+      assert %{"turns" => [%{"computed" => 0.4, "cli" => 0.5}], "share" => 0.5} = report["gaps"]
+      lines = Tokens.lines(report)
+      assert Enum.any?(lines, &String.contains?(&1, "computed 0.4  cli 0.5"))
+      assert "cost gaps 50.0% of turns" in lines
+    end
+  end
+
+  describe "coding-loop/FR-2161 the scout rows" do
+    test "a turn's scout figures become a row of role scout" do
+      d = %{
+        "scout_calls" => 3,
+        "scout_input" => 6,
+        "scout_cache_creation" => 100,
+        "scout_cache_read" => 200,
+        "scout_output" => 28,
+        "scout_weighted" => 77,
+        "scout_over_100k" => 1
+      }
+
+      turns = [
+        turn(at(1), "A", %{calls: 2, input: 4, weighted: 500}) |> Map.put(:scout, scout_of(d))
+      ]
+
+      rows = report(data(turns))["rows"]
+      assert [coder, scout] = Enum.sort_by(rows, & &1["role"])
+      assert coder["role"] == "coder" and coder["weighted"] == 500
+      assert %{"calls" => 3, "weighted" => 77, "input" => 6, "scout_over_100k" => 1} = scout
+
+      assert Enum.any?(
+               Tokens.lines(report(data(turns))),
+               &String.contains?(&1, "calls over 100K 1")
+             )
+    end
+
+    defp scout_of(d) do
+      %{
+        calls: d["scout_calls"],
+        input: d["scout_input"],
+        cache_creation: d["scout_cache_creation"],
+        cache_write_5m: 0,
+        cache_write_1h: 0,
+        cache_read: d["scout_cache_read"],
+        output: d["scout_output"],
+        weighted: d["scout_weighted"],
+        over_100k: d["scout_over_100k"]
+      }
     end
   end
 end

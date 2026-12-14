@@ -2,7 +2,8 @@ defmodule Lagrange.Loop.Worktree do
   @moduledoc """
   A change's worktree and branch `loop/<change>/<run>` (`coding-loop/FR-001`),
   its task commits, and a parked task's diff kept under a ref of its run
-  (`coding-loop/FR-033`).
+  (`coding-loop/FR-033`). Every worktree or slot it places has the merge
+  drivers of `mix setup` registered (`coding-loop/FR-2692`).
   """
   @moduledoc tier: :internal
 
@@ -11,7 +12,7 @@ defmodule Lagrange.Loop.Worktree do
   alias Gatehouse.OpenSpec.LaneNew
   alias Gatehouse.OpenSpec.TaskCommit
   alias Gatehouse.OpenSpec.WorktreeReady
-  alias Lagrange.Loop.{Git, Prepared, Slot, Warm}
+  alias Lagrange.Loop.{Git, Pin, Prepared, ServiceUnit, Slot, Warm}
 
   @prepare [["deps.get"], ["compile"], ["gatehouse.githooks"]]
 
@@ -30,7 +31,9 @@ defmodule Lagrange.Loop.Worktree do
   With `slots:` (a pool, `Lagrange.Loop.Slot`) the checkout is instead a
   warm slot of that pool taken for `owner:` (`coding-loop/FR-447`), waiting
   while the pool is full, and the result is `{:ok, slot}`; `path` is not
-  used. Files an ended loop left changed or untracked in the taken slot are
+  used. A slot of the pool that has the branch checked out is the one taken,
+  waited for while another loop holds it (`coding-loop/FR-2244`).
+  Files an ended loop left changed or untracked in the taken slot are
   first kept under `refs/loop/salvage/<slot>/<time>`, recorded `salvaged`. A
   slot `Lagrange.Loop.Slot.switch/4` leaves dirty, or whose files cannot be
   kept, is held as broken (`Lagrange.Loop.Slot.broken/2`) and another taken. `:slot_waits` holds options of `Lagrange.Loop.Slot.wait/3`; a wait
@@ -73,6 +76,7 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp placed(repo, path, opts) do
+    drivers(path)
     LaneNew.node_modules(repo, path)
     source = seeded(path, opts[:warm])
 
@@ -83,6 +87,31 @@ defmodule Lagrange.Loop.Worktree do
            do: ready(path, opts)
     else
       :ok
+    end
+  end
+
+  # The drivers name the scripts of the checkout's own gatehouse, at the place
+  # it has in the loop's project, so every worktree of the repository finds them.
+  defp drivers(path) do
+    case gatehouse() do
+      nil ->
+        :ok
+
+      package ->
+        rel = Path.relative_to(package, File.cwd!())
+        Gatehouse.MergeDrivers.register(path, Path.join(rel, "priv/tasks_merge.exs"))
+    end
+  rescue
+    error -> Logger.warning("merge drivers of #{path}: " <> Exception.message(error))
+  end
+
+  defp gatehouse do
+    key = {__MODULE__, :gatehouse, File.cwd!()}
+
+    with :unset <- :persistent_term.get(key, :unset) do
+      package = Mix.Project.deps_paths()[:gatehouse]
+      :persistent_term.put(key, package)
+      package
     end
   end
 
@@ -105,7 +134,9 @@ defmodule Lagrange.Loop.Worktree do
   end
 
   defp slotted(repo, pool, how, from, opts) do
-    waits = Keyword.take(opts, [:waiting, :sleep, :every_ms]) ++ (opts[:slot_waits] || [])
+    waits =
+      Keyword.take(opts, [:waiting, :sleep, :every_ms]) ++
+        (opts[:slot_waits] || []) ++ [branch: {repo, elem(how, 1)}]
 
     case Slot.wait(pool, opts[:owner], waits) do
       {:ok, slot} ->
@@ -197,6 +228,7 @@ defmodule Lagrange.Loop.Worktree do
   """
   @spec warm(Path.t(), Path.t(), keyword()) :: :ok | {:error, term()}
   def warm(repo, dir, opts \\ []) do
+    drivers(dir)
     LaneNew.node_modules(repo, dir)
     key = Warm.key_of_dir(dir)
     file = dir <> ".key"
@@ -279,7 +311,7 @@ defmodule Lagrange.Loop.Worktree do
       Prepared.measure(
         fn ->
           if remote,
-            do: {:ok, nil, %{}},
+            do: shim_deps(path, run, offline, clock, ServiceUnit.mix()),
             else: steps(path, run, offline, opts[:steps] || [], clock)
         end,
         Keyword.take(opts, [:clock, :cpu])
@@ -335,8 +367,32 @@ defmodule Lagrange.Loop.Worktree do
     end
   end
 
-  defp steps(path, run, offline, extra, clock) do
-    Enum.reduce_while(@prepare ++ extra, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
+  # `coding-loop/FR-448`, `coding-loop/FR-2128`: on a shim host `deps.get` alone
+  # runs, with the toolchain's mix, so `deps/` holds every dependency `mix.lock`
+  # locks; the seat builds, so a failed fetch is logged and fails no preparation.
+  defp shim_deps(path, run, offline, clock, {:ok, mix}) do
+    local = fn ["mix" | args], dir, env -> run.([mix | args], dir, env) end
+
+    case run_steps([["deps.get"]], path, local, offline, clock) do
+      {{:error, {:prepare, _, out}}, fetch, walls} ->
+        Logger.warning("prepare #{path}: deps.get failed on a shim host:\n" <> Pin.tail(out))
+        {:ok, fetch, walls}
+
+      done ->
+        done
+    end
+  end
+
+  defp shim_deps(path, _run, _offline, _clock, {:error, why}) do
+    Logger.warning("prepare #{path}: no deps.get on a shim host: #{why}")
+    {:ok, nil, %{}}
+  end
+
+  defp steps(path, run, offline, extra, clock),
+    do: run_steps(@prepare ++ extra, path, run, offline, clock)
+
+  defp run_steps(list, path, run, offline, clock) do
+    Enum.reduce_while(list, {:ok, :online, %{}}, fn args, {:ok, fetch, walls} ->
       t0 = clock.()
       done = step(run, path, args, offline)
       name = Enum.join(args, " ")

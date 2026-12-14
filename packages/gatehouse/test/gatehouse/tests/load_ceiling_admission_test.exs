@@ -107,6 +107,76 @@ defmodule Gatehouse.Tests.LoadCeilingAdmissionTest do
     end
   end
 
+  defp clock do
+    {:ok, clock} = Agent.start_link(fn -> 0 end)
+    clock
+  end
+
+  defp at(clock, ms), do: Agent.update(clock, fn _ -> ms end)
+
+  @tag scenario: "testing/FR-2076/S1"
+  test "a lane held past the bound starts, the next waits again", %{root: root, loadavg: loadavg} do
+    File.write!(loadavg, "25.0 25.0 25.0\n")
+    clock = clock()
+
+    pool =
+      pool(root, units: 4, load_hold: 300_000, clock: fn -> Agent.get(clock, & &1) end)
+
+    first = lane(pool)
+    assert_receive {:admitted, ^first}, 5_000
+
+    second = lane(pool)
+    third = lane(pool)
+    refute_receive {:admitted, _}, 200
+
+    at(clock, 299_999)
+    refute_receive {:admitted, _}, 200
+
+    at(clock, 300_000)
+    assert_receive {:admitted, ^second}, 5_000
+    refute_receive {:admitted, ^third}, 200
+
+    at(clock, 599_999)
+    refute_receive {:admitted, ^third}, 200
+
+    at(clock, 600_000)
+    assert_receive {:admitted, ^third}, 5_000
+  end
+
+  @tag scenario: "testing/FR-2076/S2"
+  test "a fall under the ceiling restarts the count", %{root: root, loadavg: loadavg} do
+    File.write!(loadavg, "25.0 25.0 25.0\n")
+    clock = clock()
+
+    pool =
+      pool(root, units: 4, load_hold: 300_000, clock: fn -> Agent.get(clock, & &1) end)
+
+    first = lane(pool)
+    assert_receive {:admitted, ^first}, 5_000
+
+    second = lane(pool)
+    refute_receive {:admitted, ^second}, 200
+
+    at(clock, 200_000)
+    refute_receive {:admitted, ^second}, 200
+
+    File.write!(loadavg, "10.0 10.0 10.0\n")
+    assert_receive {:admitted, ^second}, 5_000
+
+    File.write!(loadavg, "25.0 25.0 25.0\n")
+    third = lane(pool)
+    refute_receive {:admitted, ^third}, 200
+
+    at(clock, 400_000)
+    refute_receive {:admitted, ^third}, 200
+
+    at(clock, 499_999)
+    refute_receive {:admitted, ^third}, 200
+
+    at(clock, 500_000)
+    assert_receive {:admitted, ^third}, 5_000
+  end
+
   test "an unreadable load holds nothing", %{root: root, loadavg: loadavg} do
     File.write!(loadavg, "")
     pool = pool(root, units: 4)

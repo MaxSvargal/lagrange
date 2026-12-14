@@ -1,6 +1,6 @@
 # protects: `lagrange-lane-gate REPO files:PATH[:LINE],...` runs exactly the named test files in a seat, each in the
 # directory that holds its test/, and prints only their failures and one summary line
-# (deployment/FR-1623, testing/FR-1593)
+# (deployment/FR-1623, testing/FR-1593); its cost is keyed on its kind and recorded (testing/FR-1571/S4)
 defmodule LagrangeHost.LoopHostLaneGateFilesTest do
   use ExUnit.Case, async: true
 
@@ -26,7 +26,13 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     echo "Compiling 3 files (.ex)"
     echo "warning: a compile warning"
     case "$*" in
+      *ok_test.exs) sleep 1 ;;
       *boom_test.exs*) echo "** (CompileError) test/boom_test.exs:1: boom"; exit 1 ;;
+      *dropped_test.exs*) echo "FATAL 3D000 (invalid_catalog_name) database \"lagrange_test_1_ab_x\" does not exist"; exit 0 ;;
+      *none_test.exs*) printf "\nFinished in 0.0 seconds\n0 tests, 0 failures\n"; exit 0 ;;
+      *excluded_test.exs*) printf "\nFinished in 0.0 seconds\n2 tests, 0 failures, 2 excluded\n"; exit 0 ;;
+      *modern_test.exs*) printf "\nFinished in 0.0 seconds\nResult: 3 passed (1 doctest, 2 tests)\n"; exit 0 ;;
+      *modern_empty_test.exs*) printf "\nFinished in 0.0 seconds\nResult: 0 tests, 2 excluded\n"; exit 0 ;;
       *fail_test.exs*)
         printf '..\n\n  1) test it fails (Demo.FailTest)\n     test/fail_test.exs:5\n'
         printf '     Assertion with == failed\n\n     code: assert 1 == 2\n\n'
@@ -65,7 +71,9 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
 
     work = Path.join(dir, "work")
 
-    files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs)
+    files = ~w(packages/a/test/ok_test.exs packages/a/test/fail_test.exs test/boom_test.exs
+                   test/dropped_test.exs test/none_test.exs test/excluded_test.exs
+                   test/modern_test.exs test/modern_empty_test.exs)
 
     for file <- files do
       File.mkdir_p!(Path.dirname(Path.join(work, file)))
@@ -159,6 +167,29 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     assert green =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, green
   end
 
+  @tag scenario: ["deployment/FR-9182/S1", "deployment/FR-9182/S2"]
+  test "a run with no summary or no test run fails though mix exits 0", %{tmp_dir: dir} do
+    {out, 1} = gate(dir, "files:test/dropped_test.exs")
+    assert out =~ "does not exist\nfiles: . printed no test summary\n", out
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 1} = gate(dir, "files:test/none_test.exs")
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 1} = gate(dir, "files:test/excluded_test.exs:9")
+    assert out =~ ~r/\nfiles: 2 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 0} = gate(dir, "files:packages/a/test/ok_test.exs,test/excluded_test.exs")
+    assert out =~ ~r/\nfiles: 5 tests, 0 failures in 2 directories, exit 0\n/, out
+
+    {out, 1} = gate(dir, "files:test/modern_empty_test.exs")
+    assert out =~ ~r/\nfiles: 0 tests, 0 failures in 1 directories, exit 1\n/, out
+
+    {out, 0} = gate(dir, "files:test/modern_test.exs")
+    refute out =~ "printed no test summary", out
+    assert out =~ ~r/\nfiles: 3 tests, 0 failures in 1 directories, exit 0\n/, out
+  end
+
   @tag scenario: ["deployment/FR-1623/S3", "testing/FR-1593/S2"]
   test "a list that names no test file inside the tree is refused before any seat", %{
     tmp_dir: dir
@@ -179,5 +210,59 @@ defmodule LagrangeHost.LoopHostLaneGateFilesTest do
     end
 
     assert File.read!(Path.join(dir, "stub.log")) == ""
+  end
+
+  defp cost_dir(dir), do: Path.join(dir, "logs/lane-gate-demo-cost")
+
+  @tag scenario: "testing/FR-1571/S4"
+  test "a run costs the median of its gate, else of its kind without outliers, else a light 2", %{
+    tmp_dir: dir
+  } do
+    File.mkdir_p!(Path.join(cost_dir(dir), "admitted"))
+    File.write!(Path.join(cost_dir(dir), "admitted/full"), "prepush 1000 #{System.pid()}\n")
+
+    rows = [
+      "precommit-step:precommit 14578.3 1343",
+      "precommit-step:credo 30 10",
+      "precommit-step:format 40 10",
+      "files:test/a_test.exs 15 10",
+      "files:test/b_test.exs 25 10",
+      "files:test/c_test.exs 300 10",
+      "precommit 310 100",
+      "precommit 330 100",
+      "precommit 0 0"
+    ]
+
+    for {history, gate, cost} <- [
+          {rows, "precommit", "3.2"},
+          {rows, "precommit-step:credo", "3"},
+          {rows, "precommit-step:precommit", "3.5"},
+          {rows, "files:test/new_test.exs", "2"},
+          {rows, "files:test/a_test.exs", "1.5"},
+          {rows -- ["files:test/a_test.exs 15 10", "files:test/b_test.exs 25 10"],
+           "files:test/new_test.exs", "30"},
+          {[], "files:test/new_test.exs", "2"},
+          {["precommit 310 100"], "mix:" <> Base.url_encode64("a:test", padding: false), "2"}
+        ] do
+      File.write!(Path.join(cost_dir(dir), "runs"), Enum.map_join(history, &"#{&1}\n"))
+      {out, 75} = gate(dir, gate)
+      assert out =~ "cost #{cost} of #{gate} does not fit", "#{gate}: #{out}"
+    end
+
+    assert File.read!(Path.join(dir, "stub.log")) == ""
+  end
+
+  @tag scenario: "testing/FR-1571/S4"
+  test "a files run records its cost", %{tmp_dir: dir} do
+    {_out, 0} = gate(dir, "files:packages/a/test/ok_test.exs")
+
+    assert [_cpu, wall] =
+             cost_dir(dir)
+             |> Path.join("runs")
+             |> File.read!()
+             |> String.split()
+             |> then(fn ["files:packages/a/test/ok_test.exs" | rest] -> rest end)
+
+    assert String.to_integer(wall) >= 0
   end
 end

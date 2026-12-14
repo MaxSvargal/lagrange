@@ -1,0 +1,22 @@
+# The host's agent session scheduler (coding-loop/FR-1954): one seat store every account's sessions share, its seat
+# count and the loops' reserved share, and the wrapper other workloads call instead of `claude -p`.
+- name: The seat store every account's agent sessions share
+  ansible.builtin.file:
+    path: "{{ lagrange_agent_seats_dir }}"
+    state: directory
+    owner: root
+    mode: "1777"
+
+- name: The seat count and the loops' reserved share
+  ansible.builtin.copy:
+    content: "{{ lagrange_agent_seats | int }} {{ lagrange_agent_loops_reserved | float }}\n"
+    dest: "{{ lagrange_agent_seats_dir }}/limit"
+    owner: root
+    mode: "0644"
+
+- name: The wrapper a workload seats its agent sessions through
+  ansible.builtin.copy:
+    src: lagrange-agent-seat
+    dest: "{{ lagrange_agent_seat_command }}"
+    owner: root
+    mode: "0755"

@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-1750/S1
+    test: test/mix/tasks/gatehouse_remote_test.exs
+    app: gatehouse
+  - id: testing/FR-1750/S2
+    test: test/mix/tasks/gatehouse_remote_test.exs
+    app: gatehouse

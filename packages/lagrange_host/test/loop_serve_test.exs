@@ -448,4 +448,24 @@ defmodule LagrangeHost.LoopServeTest do
       assert grants["when"] == "lagrange_serve_db_made is changed"
     end
   end
+
+  describe "deployment/FR-2626/S1" do
+    @describetag scenario: "deployment/FR-2626/S1"
+    @describetag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+    test "the unit starts only with an installed release and stops after five failed starts in ten minutes",
+         %{tmp_dir: dir} do
+      unit = render(template("serve.service.j2"), dir, row_vars(@serve, %{}))
+      [unit_section, _service] = String.split(unit, "[Service]")
+
+      for line <- [
+            "ConditionFileIsExecutable=/opt/shop/current/bin/shop",
+            "StartLimitIntervalSec=600",
+            "StartLimitBurst=5"
+          ],
+          do: assert(unit_section =~ ~r/^#{Regex.escape(line)}$/m, line)
+
+      assert unit =~ ~r/^Restart=on-failure$/m
+    end
+  end
 end

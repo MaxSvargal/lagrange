@@ -3,9 +3,9 @@ defmodule Lagrange.Loop.DepsDrift do
   The nightly dependency bump (`coding-loop/FR-804`). For each candidate of
   `Gatehouse.DepsDrift` (`testing/FR-1385`) whose branch
   `lane/deps-PACKAGE-VERSION` the server does not hold, it opens that lane
-  from the base tip, applies the bump, commits it, runs `mix precommit` and
-  `mix prepush` in the lane and pushes the branch to the server, green or
-  red. The bump of an advisory or a retired package is its lock's writer
+  from the base tip, applies the bump, commits it, runs `mix precommit` in
+  the lane and pushes the branch to the server, green or red. The bump of
+  an advisory or a retired package is its lock's writer
   (`testing/FR-938`); of a breaking release, the requirement in the
   project's `mix.exs` raised to `~> MAJOR.MINOR` of the release, then
   `mix deps.update PACKAGE`.
@@ -138,12 +138,7 @@ defmodule Lagrange.Loop.DepsDrift do
     with :ok <- step("bump", log, fn -> apply_bump(dir, candidate, run, log.("bump")) end),
          :ok <- step("commit", log, fn -> commit(dir, candidate, run, log.("commit")) end) do
       gates =
-        with :ok <-
-               step("precommit", log, fn ->
-                 status(run.("mix precommit", dir, log.("precommit")))
-               end) do
-          step("prepush", log, fn -> status(run.("mix prepush", dir, log.("prepush"))) end)
-        end
+        step("precommit", log, fn -> status(run.("mix precommit", dir, log.("precommit"))) end)
 
       pushed = step("push", log, fn -> push(dir, name, remote, run, log.("push")) end)
       if gates == :ok, do: pushed, else: gates

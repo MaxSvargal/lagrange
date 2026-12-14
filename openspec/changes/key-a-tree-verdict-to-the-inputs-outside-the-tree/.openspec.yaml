@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+metric: green_verdicts_reused_under_other_inputs lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: gates
+origin: agent

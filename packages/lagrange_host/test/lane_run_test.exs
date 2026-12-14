@@ -1,6 +1,6 @@
 # protects: testing/FR-1554 an agent sends a focused run of its worktree to a lane-gate seat without a build:
 # the bundle holds the tree with its uncommitted files, the worktree's index, branch and refs stay, a busy seat is
-# waited on, and nothing runs here.
+# waited on, and nothing runs here; a spill host that refuses without a seat fails closed (testing/FR-9162/S6).
 defmodule LagrangeHost.LaneRunTest do
   use ExUnit.Case, async: true
 
@@ -32,6 +32,11 @@ defmodule LagrangeHost.LaneRunTest do
     code=${!#}
     [ "$n" -gt $# ] || code=${!n}
     echo "seat output $n"
+    case "${STUB_SEAT:-}:$code" in
+      :75 | :255) ;;
+      :2) echo "lagrange-lane-gate: usage: lagrange-lane-gate REPO GATE" >&2 ;;
+      *) echo "lane-gate: seat 1 of p runs tree T" >&2 ;;
+    esac
     exit "$code"
     """,
     "mix" => "#!/bin/sh\necho \"mix $*\" >> \"$STUB_LOG.local\"\nexit 0\n",
@@ -61,7 +66,7 @@ defmodule LagrangeHost.LaneRunTest do
     git(dir, ["-C", work, "checkout", "-q", "-b", "lane"])
 
     File.write!(Path.join(dir, "lane-run.env"), """
-    LANE_RUN_HOST=seat
+    LANE_RUN_HOST="${TEST_HOSTS:-seat}"
     LANE_RUN_SSH=#{Path.join(bin, "ssh")}
     LANE_RUN_POLL_S=0
     """)
@@ -74,17 +79,23 @@ defmodule LagrangeHost.LaneRunTest do
     String.trim(out)
   end
 
-  defp run(%{tmp_dir: dir, bin: bin, work: work, log: log}, codes, args) do
-    env =
-      @git_env ++
-        [
-          {"PATH", bin <> ":" <> System.get_env("PATH")},
-          {"LAGRANGE_LANE_RUN_CONF", Path.join(dir, "lane-run.env")},
-          {"STUB_LOG", log},
-          {"STUB_CODES", Enum.join(codes, " ")}
-        ]
+  defp run(ctx, codes, args, hosts \\ "seat") do
+    System.cmd("bash", [@script, "p" | args],
+      cd: ctx.work,
+      env: run_env(ctx, codes, hosts),
+      stderr_to_stdout: true
+    )
+  end
 
-    System.cmd("bash", [@script, "p" | args], cd: work, env: env, stderr_to_stdout: true)
+  defp run_env(%{tmp_dir: dir, bin: bin, log: log}, codes, hosts) do
+    @git_env ++
+      [
+        {"PATH", bin <> ":" <> System.get_env("PATH")},
+        {"LAGRANGE_LANE_RUN_CONF", Path.join(dir, "lane-run.env")},
+        {"STUB_LOG", log},
+        {"STUB_CODES", Enum.join(codes, " ")},
+        {"TEST_HOSTS", hosts}
+      ]
   end
 
   defp asks(log) do
@@ -148,5 +159,106 @@ defmodule LagrangeHost.LaneRunTest do
 
     assert code == 2
     assert length(asks(log)) == 1
+  end
+
+  @gate_arg "test:packages/p/test/a_test.exs"
+
+  @tag scenario: "testing/FR-9162/S1"
+  test "a busy first host spills the run to the next with --fallback", %{log: log} = ctx do
+    {out, code} = run(ctx, [75, 3], [@gate_arg], "seat other")
+
+    assert code == 3
+    assert out =~ "every seat of p on seat is busy; the run spills to other"
+    assert out =~ "seat output 2"
+
+    assert asks(log) == [
+             "ask 1 seat lagrange-lane-gate p #{@gate_arg}",
+             "ask 2 other lagrange-lane-gate p #{@gate_arg} --fallback"
+           ]
+
+    refute File.exists?(log <> ".local")
+  end
+
+  @tag scenario: "testing/FR-9162/S2"
+  test "a free first host takes the run and the next is never asked", %{log: log} = ctx do
+    {_out, 0} = run(ctx, [0], [@gate_arg], "seat other")
+    assert asks(log) == ["ask 1 seat lagrange-lane-gate p #{@gate_arg}"]
+  end
+
+  @tag scenario: "testing/FR-9162/S3"
+  test "every host busy: each round asks the first host first", %{log: log} = ctx do
+    {out, code} = run(ctx, [75, 75, 75, 255], [@gate_arg, "--wait", "1"], "seat other")
+
+    assert code == 75
+    assert out =~ "every seat of p on seat is busy and the wait of 1 s is over; nothing ran here"
+    assert hosts_asked(log) == ~w(seat other seat other)
+
+    File.rm!(log <> ".asks")
+    {out, 0} = run(ctx, [255, 75, 0], [@gate_arg, "--wait", "1"], "seat other")
+    assert out =~ "seat does not answer; the run spills to other"
+    assert hosts_asked(log) == ~w(seat other seat)
+  end
+
+  @tag scenario: "testing/FR-9162/S6"
+  test "a next host whose lane-gate does not know --fallback fails closed", %{log: log} = ctx do
+    {out, code} = run(ctx, [75, 2], [@gate_arg, "--wait", "60"], "seat other")
+
+    assert code == 2
+
+    assert [_] =
+             Regex.scan(
+               ~r/^lagrange-lane-run: other refused the spilled run with exit 2 and took no seat: .*--fallback.*converge other or drop it from the check hosts$/m,
+               out
+             ),
+           out
+
+    assert hosts_asked(log) == ~w(seat other)
+  end
+
+  defp hosts_asked(log), do: Enum.map(asks(log), &(&1 |> String.split() |> Enum.at(2)))
+
+  @tag scenario: "testing/FR-9162/S1"
+  test "a run a seat took is its result, even an exit 75, and never spills", %{log: log} = ctx do
+    {_out, code} =
+      System.cmd("bash", [@script, "p", @gate_arg],
+        cd: ctx.work,
+        env: run_env(ctx, [75], "seat other") ++ [{"STUB_SEAT", "1"}],
+        stderr_to_stdout: true
+      )
+
+    assert code == 75
+    assert length(asks(log)) == 1
+  end
+
+  @tag scenario: "testing/FR-9162/S5"
+  test "the role writes every check host into the client's settings", %{tmp_dir: dir} do
+    dest = Path.join(dir, "rendered.env")
+
+    {out, 0} =
+      System.cmd(
+        Path.join(LagrangeHost.priv(), "bin/render.sh"),
+        [
+          Path.join(@role, "templates/lane-run.env.j2"),
+          dest,
+          "@" <> Path.join(@role, "defaults/main.yml"),
+          JSON.encode!(%{
+            "lagrange_loop_check_hosts" => [
+              %{"host" => "gate@178.0.0.1", "repos" => ["lagrange"]},
+              %{"host" => "dev1@130.0.0.1", "repos" => ["lagrange"]}
+            ]
+          })
+        ],
+        env: [{"LAGRANGE_PRODUCT", nil}],
+        stderr_to_stdout: true
+      )
+
+    assert File.read!(dest) =~ "LANE_RUN_HOST=\"gate@178.0.0.1 dev1@130.0.0.1\"\n", out
+    assert File.read!(dest) =~ "LANE_RUN_KEY=/etc/lagrange/check-host.key\n"
+
+    gate_env = File.read!(Path.join(@role, "templates/lane-gate.env.j2"))
+    assert gate_env =~ "LANE_GATE_FALLBACK_CPU_MAX_PCT={{ lagrange_loop_fallback_cpu_max_pct"
+
+    defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
+    assert defaults["lagrange_loop_fallback_cpu_max_pct"] == 85
   end
 end

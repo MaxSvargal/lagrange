@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-10
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: harness_class_gate_hours_reported_as_red_agent lower

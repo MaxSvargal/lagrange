@@ -54,7 +54,7 @@ defmodule Lagrange.Loop.LineTest do
         loop: started[:loop]
       )
 
-    [first | _] = Lagrange.Loop.Test.ScriptedAgent.requests(script)
+    [first | _] = Lagrange.Loop.Stand.ScriptedAgent.requests(script)
     assert first.prompt =~ "lib/c1.ex"
     assert ancestor?(root, branch(loop, "c"), branch(loop, "d"))
     assert [%{change: "d"}] = events(loop, "branch_cut")

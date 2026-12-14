@@ -29,6 +29,9 @@ defmodule Lagrange.Loop.Commands do
     staging: :boolean,
     unprioritized: :boolean,
     steward: :boolean,
+    daily: :boolean,
+    weekly: :boolean,
+    seats: :string,
     policy: :string,
     log: :string,
     stream: :string,
@@ -81,6 +84,8 @@ defmodule Lagrange.Loop.Commands do
     drafts: :string,
     disk: :string,
     disk_floor: :integer,
+    seat_max_gb: :integer,
+    seat_garbage_mb: :integer,
     canary: :string,
     slo: :boolean,
     agent_share: :boolean,
@@ -98,6 +103,11 @@ defmodule Lagrange.Loop.Commands do
     due: :string,
     starts: :string,
     lane: :string,
+    until_event: :string,
+    holder: :string,
+    then: :string,
+    entry: :string,
+    draft: :string,
     bridge: :string,
     all: :boolean,
     owner: :string,
@@ -257,22 +267,26 @@ defmodule Lagrange.Loop.Commands do
       name: "priority",
       takes: [:by, :rev],
       usage: [
-        {"priority CHANGE N|none [--by orchestrator] [--rev R]", "the order of startable changes"}
+        {"priority CHANGE N|none [--by orchestrator] [--rev R]",
+         "the order of startable changes"},
+        {"priority CHANGE=N|none... [--by orchestrator] [--rev R]",
+         "several priorities in one commit; one bad value refuses all"}
       ]
     },
     %{
       name: "hold",
       takes: [:reason, :by],
       usage: [
-        {"hold CHANGE --reason TEXT [--by orchestrator]", "sets `hold:` in the change's file"}
+        {"hold CHANGE... --reason TEXT [--by orchestrator]",
+         "sets `hold:` in each change's file, in one commit; one unknown change refuses all; for a change a lane runs, take claim --branch lane/X CHANGE instead"}
       ]
     },
     %{
       name: "unhold",
       takes: [:by],
       usage: [
-        {"unhold CHANGE [--by orchestrator]",
-         "removes `hold:`; the orchestrator lifts only its own"}
+        {"unhold CHANGE... [--by orchestrator]",
+         "removes `hold:` in one commit; the orchestrator lifts only its own"}
       ]
     },
     %{
@@ -293,10 +307,22 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "health",
-      takes: [:log, :units, :disk, :disk_floor, :canary, :slo, :agent_share, :heartbeat, :mirrors],
+      takes: [
+        :log,
+        :units,
+        :disk,
+        :disk_floor,
+        :seat_max_gb,
+        :seat_garbage_mb,
+        :canary,
+        :slo,
+        :agent_share,
+        :heartbeat,
+        :mirrors
+      ],
       usage: [
-        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
-         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955)"}
+        {"health [--log PATH] [--units DIR] [--disk PATH:PATH] [--disk-floor PERCENT] [--seat-max-gb N] [--seat-garbage-mb N] [--canary CHECKOUT:MIRROR] [--slo] [--agent-share] [--heartbeat PATH:HOST] [--mirrors DIR:DIR]",
+         "one health pass: each finding an `alert` item for the orchestrator; a person finding and an alert unread for 30 min also reach the person channel; --agent-share adds the agent session share of each workload (coding-loop/FR-1955); --seat-max-gb and --seat-garbage-mb bound each lane-gate seat's size and aborted-fetch garbage (coding-loop/FR-2242)"}
       ]
     },
     %{
@@ -368,11 +394,27 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "pause",
-      takes: [:by, :reason, :change, :lifts, :staging, :unprioritized, :steward, :repo],
+      takes: [
+        :by,
+        :reason,
+        :change,
+        :lifts,
+        :staging,
+        :unprioritized,
+        :steward,
+        :repo,
+        :until_event,
+        :then,
+        :lane,
+        :entry,
+        :draft
+      ],
       usage: [
         {"pause [--by orchestrator] [--reason TEXT]", "holds every start"},
         {"pause --change NAME [--lifts COND] [--by orchestrator] [--reason TEXT]",
-         "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it"},
+         "holds one change until COND (landed:, handed_back:, at: or person:), stops the loops that run it; for a change a lane runs, take claim --branch lane/X CHANGE instead"},
+        {"pause --change NAME|--lane NAME|--entry BRANCH|--draft CHANGE|--unprioritized --until-event EVENT [--then ACT] [--by orchestrator] [--reason TEXT]",
+         "holds until EVENT (on-base:REF, verdict:REF:green|red, lane:NAME:done|failed, archived:CHANGE, item:KEY:closed), then ACT (requeue BRANCH, resume TARGET, lane_start PLAN)"},
         {"pause --staging [--repo NAME] [--by orchestrator] [--reason TEXT]",
          "holds staging deploys only; NAME: the steward's checkout of it"},
         {"pause --unprioritized [--by orchestrator] [--reason TEXT]",
@@ -383,9 +425,22 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "resume",
-      takes: [:by, :change, :staging, :unprioritized, :stream, :steward, :repo],
+      takes: [
+        :by,
+        :change,
+        :staging,
+        :unprioritized,
+        :stream,
+        :steward,
+        :repo,
+        :lane,
+        :entry,
+        :draft
+      ],
       usage: [
         {"resume [--by orchestrator]", "lifts the hold"},
+        {"resume --lane NAME|--entry BRANCH|--draft CHANGE [--by orchestrator]",
+         "lifts the holds of that lane, queued entry or draft"},
         {"resume --staging [--repo NAME] [--by orchestrator]", "staging deploys only"},
         {"resume --unprioritized [--by orchestrator]", "starts only changes with a priority"},
         {"resume --steward [--repo NAME] [--by orchestrator]",
@@ -468,23 +523,36 @@ defmodule Lagrange.Loop.Commands do
       ]
     },
     %{
+      name: "review",
+      takes: [:daily, :weekly, :dir, :seats],
+      usage: [
+        {"review --daily|--weekly [--dir DIR] [--seats GLOB:GLOB]",
+         "one reviewer session over the figures of the day or the reports of the week: the report under DIR (default the host's reviews directory), the lane seats of GLOB read for a stale index.lock, at most 2 or 3 drafts on the branch review/KIND-DATE, one inbox item for the orchestrator (coding-loop/FR-1906, coding-loop/FR-1907)"}
+      ]
+    },
+    %{
       name: "claim",
       takes: [:branch, :auto],
       usage: [
-        {"claim CHANGE", "keeps the loop off CHANGE for this branch"},
-        {"claim --branch NAME CHANGE",
+        {"claim CHANGE...",
+         "keeps the loop off each CHANGE for this branch; one refusal takes none"},
+        {"claim --branch NAME CHANGE...",
          "keeps the loop off CHANGE for branch NAME, from any checkout"},
-        {"claim --auto --branch NAME CHANGE",
+        {"claim --auto --branch NAME CHANGE...",
          "after a commit: takes CHANGE when free, refreshes NAME's claim, and reports another holder once without taking"}
       ]
     },
     %{
       name: "release",
-      takes: [:force, :branch],
+      takes: [:force, :branch, :holder],
       usage: [
-        {"release CHANGE", "drops this branch's claim on CHANGE"},
-        {"release --force CHANGE", "drops the claim on CHANGE whoever holds it"},
-        {"release --branch NAME CHANGE", "drops branch NAME's claim on CHANGE, made on any host"}
+        {"release CHANGE...",
+         "drops this branch's claim on each CHANGE; one held by another drops none"},
+        {"release --force CHANGE...",
+         "drops the claim on CHANGE whoever holds it, but a freeze/ holder's"},
+        {"release --holder NAME", "drops every claim held by branch NAME, on any host"},
+        {"release --branch NAME CHANGE...",
+         "drops branch NAME's claim on CHANGE, made on any host"}
       ]
     },
     %{

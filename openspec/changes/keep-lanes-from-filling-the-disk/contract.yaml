@@ -85,3 +85,33 @@ scenarios:
   - id: testing/FR-1061/S2
     test: test/claude_plugin_prune_test.exs
     app: gatehouse_openspec
+  - id: testing/FR-2074/S1
+    test: test/gatehouse/seat_garbage_test.exs
+    app: gatehouse
+  - id: testing/FR-2074/S2
+    test: test/gatehouse/seat_garbage_test.exs
+    app: gatehouse
+  - id: testing/FR-2074/S3
+    test: test/gatehouse/seat_garbage_test.exs
+    app: gatehouse
+  - id: deployment/FR-2301/S1
+    test: test/lagrange_seat_fetch_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2301/S2
+    test: test/lagrange_seat_fetch_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2301/S3
+    test: test/lagrange_seat_fetch_test.exs
+    app: lagrange_host
+  - id: deployment/FR-2301/S4
+    test: test/lagrange_seat_fetch_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-2242/S1
+    test: test/lagrange/loop/health_pass/seat_disk_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2242/S2
+    test: test/lagrange/loop/health_pass/seat_disk_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2242/S3
+    test: test/loop_host_health_seat_disk_test.exs
+    app: lagrange_host

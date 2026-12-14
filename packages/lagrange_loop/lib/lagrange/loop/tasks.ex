@@ -3,7 +3,9 @@ defmodule Lagrange.Loop.Tasks do
   The task picker (`coding-loop/FR-002`): a change's open tasks in
   `tasks.md` order, skipping a task that waits on someone
   (`{operator: ...}`), each with its write set (`coding-loop/FR-051`) and
-  its estimate (`{tokens: N}`, `coding-loop/FR-052`).
+  its estimate (`{tokens: N}`, `coding-loop/FR-052`). A task deferred by
+  `{later: R}` gets no run and no `skipped` event, so it holds nothing
+  (`coding-loop/FR-2635`).
   """
   @moduledoc tier: :internal
 
@@ -28,7 +30,7 @@ defmodule Lagrange.Loop.Tasks do
     |> Enum.map(&enrich(&1, change, contract))
   end
 
-  @doc "The tasks of `change` the loop starts a run for: open, numbered and waiting on no one."
+  @doc "The tasks of `change` the loop starts a run for: open, numbered, not deferred and waiting on no one."
   @spec open(Path.t(), String.t()) :: [map()]
   def open(root, change), do: Enum.filter(all(root, change), &runnable?/1)
 
@@ -46,8 +48,8 @@ defmodule Lagrange.Loop.Tasks do
   `:base` is skipped with every open task after it, one marked `{skip: R}`
   alone (`coding-loop/FR-430`). `:defined` is the checkout's Mix tasks as
   `Gatehouse.OpenSpec.Ready.defined/1` read them; without it the checkout is
-  read (`coding-loop/FR-417`). `:roadmap` is a prebuilt
-  `Gatehouse.OpenSpec.Roadmap.build/1` of `root`; without it one is built.
+  read (`coding-loop/FR-417`). `:roadmap` is `root`'s roadmap, built when
+  absent.
   """
   @spec pick(Path.t(), String.t(), keyword()) :: {[map()], [{map(), String.t()}]}
   def pick(root, change, opts \\ []) do
@@ -57,7 +59,7 @@ defmodule Lagrange.Loop.Tasks do
     unready =
       for %{level: :error, kind: kind} = f <-
             Ready.tasks(root, change, all, Keyword.take(opts, [:defined])),
-          kind in [:mix_task, :waits],
+          kind in [:mix_task, :waits, :scr],
           reduce: %{},
           do: (acc -> Map.put_new(acc, f.task, f.message))
 
@@ -72,6 +74,7 @@ defmodule Lagrange.Loop.Tasks do
 
     unready = Map.merge(held, unready)
     tasks = Enum.filter(all, &runnable?/1)
+    unready = Map.merge(group_holds(tasks, unready), unready)
 
     tasks =
       Enum.reject(tasks, fn t -> Enum.any?(tasks, &String.starts_with?(&1.id, t.id <> ".")) end)
@@ -86,6 +89,21 @@ defmodule Lagrange.Loop.Tasks do
 
     {tasks -- Enum.map(skipped, &elem(&1, 0)), skipped}
   end
+
+  # A task an open SCR names holds the later open tasks of its group (`coding-loop/FR-2173`).
+  defp group_holds(tasks, unready) do
+    scr = for t <- tasks, Map.has_key?(unready, t.id), scr?(unready[t.id]), do: t
+
+    for t <- scr,
+        later <- tasks,
+        later.line > t.line,
+        group(later.id) == group(t.id),
+        into: %{},
+        do: {later.id, "held behind #{t.id}, " <> unready[t.id]}
+  end
+
+  defp scr?(reason), do: String.starts_with?(reason, "an open SCR names it")
+  defp group(id), do: id |> String.split(".") |> hd()
 
   defp held_reason(deps),
     do:
@@ -126,7 +144,9 @@ defmodule Lagrange.Loop.Tasks do
   @doc "Whether the loop starts a run for `task`."
   @spec runnable?(map()) :: boolean()
   def runnable?(task),
-    do: task.box == :open and is_binary(task.id) and not Map.has_key?(task.markers, "operator")
+    do:
+      task.box == :open and is_binary(task.id) and not Map.has_key?(task.markers, "operator") and
+        not Parser.deferred?(task)
 
   @doc "Ticks task `id` in `change`'s `tasks.md` under `root`; ticking a ticked task changes nothing."
   @spec tick(Path.t(), String.t(), String.t()) :: :ok

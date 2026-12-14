@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: cost_usd_per_closed_task lower
+level: process
+depends_on: [weigh-the-session-spend-by-token-price, keep-one-model-table]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

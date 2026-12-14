@@ -32,8 +32,16 @@ defmodule Lagrange.Loop.Priority do
   """
   @spec set(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
           {:ok, String.t() | :unchanged} | {:error, String.t()}
-  def set(root, change, value, opts \\ []) do
-    case prepare(root, change, value, opts) do
+  def set(root, change, value, opts \\ []), do: set_all(root, [{change, value}], opts)
+
+  @doc """
+  Sets the priority of each `{change, value}` of `pairs` as `set/4` does, in
+  one commit (`coding-loop/FR-2254`): `prepare_all/3`, then `publish/1`.
+  """
+  @spec set_all(Path.t(), [{String.t(), non_neg_integer() | :none}], keyword()) ::
+          {:ok, String.t() | :unchanged} | {:error, String.t()}
+  def set_all(root, pairs, opts \\ []) do
+    case prepare_all(root, pairs, opts) do
       {:ok, :unchanged} -> {:ok, :unchanged}
       {:ok, prepared} -> publish(prepared)
       {:error, _} = error -> error
@@ -52,7 +60,17 @@ defmodule Lagrange.Loop.Priority do
   """
   @spec prepare(Path.t(), String.t(), non_neg_integer() | :none, keyword()) ::
           {:ok, prepared() | :unchanged} | {:error, String.t()}
-  def prepare(root, change, value, opts \\ []) do
+  def prepare(root, change, value, opts \\ []),
+    do: prepare_all(root, [{change, value}], opts)
+
+  @doc """
+  The commit of `set_all/3`: as `prepare/4`, one commit for every pair whose
+  file changes, with one `Change:` trailer each. Every change is read before
+  anything is written: a change named twice or not open refuses them all.
+  """
+  @spec prepare_all(Path.t(), [{String.t(), non_neg_integer() | :none}], keyword()) ::
+          {:ok, prepared() | :unchanged} | {:error, String.t()}
+  def prepare_all(root, pairs, opts \\ []) do
     actor =
       Keyword.get_lazy(opts, :actor, fn ->
         Gatehouse.Actor.parse(Lagrange.Env.get("GATEHOUSE_ACTOR"))
@@ -60,22 +78,48 @@ defmodule Lagrange.Loop.Priority do
 
     by = Keyword.get(opts, :by, :person)
     base = Keyword.get_lazy(opts, :base, fn -> Gatehouse.Base.ref(root) end)
-    path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
 
     with :ok <- permitted(actor),
          {:ok, tip} <- tip(root, base, opts[:tip]),
-         {:ok, original} <- read_at(root, tip, path, change) do
-      message = "#{subject(change, value)}\n\nChange: #{change}\nPriority-Set-By: #{by}"
-
-      case write(original, value) do
-        ^original ->
+         {:ok, originals} <- read_all(root, tip, pairs) do
+      case for {change, value, path, original} <- originals,
+               (text = write(original, value)) != original,
+               do: {change, value, path, text} do
+        [] ->
           {:ok, :unchanged}
 
-        text ->
-          with {:ok, commit} <- commit_at(root, tip, path, text, message),
+        edits ->
+          message =
+            "#{subject(edits)}\n\n" <>
+              Enum.map_join(edits, "", fn {change, _, _, _} -> "Change: #{change}\n" end) <>
+              "Priority-Set-By: #{by}"
+
+          files = for {_, _, path, text} <- edits, do: {path, text}
+
+          with {:ok, commit} <- commit_at(root, tip, files, message),
                do: {:ok, %{root: root, base: base, tip: tip, commit: commit}}
       end
     end
+  end
+
+  defp read_all(_root, _tip, []), do: {:error, "no change named"}
+
+  defp read_all(root, tip, pairs) do
+    changes = Enum.map(pairs, &elem(&1, 0))
+
+    read =
+      for {change, value} <- Enum.uniq_by(pairs, &elem(&1, 0)) do
+        path = Path.join(["openspec", "changes", change, ".openspec.yaml"])
+        {change, value, path, read_at(root, tip, path, change)}
+      end
+
+    refusals =
+      Enum.map(Enum.uniq(changes -- Enum.uniq(changes)), &"#{&1} is named twice") ++
+        for {_, _, _, {:error, reason}} <- read, do: reason
+
+    if refusals == [],
+      do: {:ok, for({change, value, path, {:ok, text}} <- read, do: {change, value, path, text})},
+      else: {:error, Enum.join(refusals, "\n")}
   end
 
   @doc """
@@ -141,15 +185,16 @@ defmodule Lagrange.Loop.Priority do
     end
   end
 
-  defp commit_at(root, tip, path, text, message) do
+  defp commit_at(root, tip, files, message) do
     dir = Path.join(System.tmp_dir!(), "lagrange-priority-#{System.unique_integer([:positive])}")
 
     case Git.run(root, ["worktree", "add", "-q", "--detach", dir, tip]) do
       {:ok, _} ->
         try do
-          File.write!(Path.join(dir, path), text)
+          for {path, text} <- files, do: File.write!(Path.join(dir, path), text)
+          paths = Enum.map(files, &elem(&1, 0))
 
-          case Git.run(dir, ["commit", "-q", "-m", message, "--", path]) do
+          case Git.run(dir, ["commit", "-q", "-m", message, "--" | paths]) do
             {:ok, _} -> {:ok, Git.run!(dir, ["rev-parse", "HEAD"])}
             {:error, {_, out}} -> {:error, "the commit was refused: " <> String.trim(out)}
           end
@@ -206,7 +251,9 @@ defmodule Lagrange.Loop.Priority do
     end
   end
 
-  defp subject(change, value) do
+  defp subject([_, _ | _] = edits), do: "Set the priority of #{length(edits)} changes"
+
+  defp subject([{change, value, _, _}]) do
     long = "Set the priority of #{change} to #{value}"
     if String.length(long) <= 72, do: long, else: "Set the priority of a change to #{value}"
   end

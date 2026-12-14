@@ -97,4 +97,9 @@ defmodule Mix.Tasks.Gatehouse.Openspec.TaskTest do
     assert Tasks.paths("`lib/a.ex`, `coding-loop/FR-1/S1`, `lib/a.ex` and `mix.exs`") ==
              ["lib/a.ex", "mix.exs"]
   end
+
+  test "paths skip function references and short scenario ids" do
+    assert Tasks.paths("`open_items/2`, `Mod.fun/1`, `FR-3/S1`, `lib/a/` and `test/b_test.exs`") ==
+             ["lib/a/", "test/b_test.exs"]
+  end
 end

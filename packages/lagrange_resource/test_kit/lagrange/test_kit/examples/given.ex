@@ -40,9 +40,80 @@ if Mix.env() == :test do
     @doc "`built` with each `given` record seeded in its tenant, by name."
     @spec seed_given(keyword(), map(), module() | nil, module() | nil) :: map()
     def seed_given(given, built, default, product \\ nil) do
-      Enum.reduce(given, built, fn {name, entry}, built ->
-        {resource, attributes} = record(entry, default)
-        Map.put(built, name, seed(resource, reference(attributes, built), built.tenant, product))
+      Enum.reduce(given, built, fn
+        {name, {:version, of}}, built ->
+          {row, version} = version!(Map.fetch!(built, of), built.tenant, product)
+          built |> Map.put(of, row) |> Map.put(name, version)
+
+        {name, entry}, built ->
+          {resource, attributes} = record(entry, default)
+
+          Map.put(
+            built,
+            name,
+            seed(resource, reference(attributes, built), built.tenant, product)
+          )
+      end)
+    end
+
+    @doc "The `has_many` of `resource` that keeps its versions, by `version_source_id`, or nil."
+    @spec versions(module()) :: Ash.Resource.Relationships.HasMany.t() | nil
+    def versions(resource) do
+      resource
+      |> Ash.Resource.Info.relationships()
+      |> Enum.find(&(&1.type == :has_many and &1.destination_attribute == :version_source_id))
+    end
+
+    # `verification/FR-9121`: the row updated once, as its member, through an update action that
+    # takes a string, and a version that update wrote.
+    defp version!(%resource{} = row, tenant, product) do
+      relationship = versions(resource)
+      {_actor, scope} = actor(:member, tenant, product)
+
+      {action, attribute} =
+        touch(resource) ||
+          raise ArgumentError,
+                "#{inspect(resource)} has no update action without required arguments that " <>
+                  "accepts a string, so no version can be written for `version_id`"
+
+      updated =
+        row
+        |> Ash.Changeset.for_update(
+          action,
+          %{attribute.name => unique(attribute.name, attribute)},
+          scope: scope,
+          authorize?: false
+        )
+        |> Ash.update!()
+
+      case updated
+           |> Ash.load!(relationship.name, scope: scope, authorize?: false)
+           |> Map.fetch!(relationship.name) do
+        [version | _] ->
+          {updated, version}
+
+        [] ->
+          raise ArgumentError,
+                "updating #{inspect(resource)} through #{inspect(action)} wrote no " <>
+                  "#{inspect(relationship.destination)}"
+      end
+    end
+
+    defp touch(resource) do
+      resource
+      |> Ash.Resource.Info.actions()
+      |> Enum.filter(
+        &(&1.type == :update and Enum.all?(&1.arguments, fn arg -> arg.allow_nil? end))
+      )
+      |> Enum.sort_by(&(not &1.primary?))
+      |> Enum.find_value(fn action ->
+        Enum.find_value(action.accept || [], fn name ->
+          attribute = Ash.Resource.Info.attribute(resource, name)
+
+          if attribute.type in [Ash.Type.String, Ash.Type.CiString] and
+               not Keyword.has_key?(attribute.constraints || [], :match),
+             do: {action.name, attribute}
+        end)
       end)
     end
 
@@ -209,10 +280,15 @@ if Mix.env() == :test do
           do: {attribute, value}
     end
 
+    # A builder keeps a given value as the type stores it: cast, then constrained. A string's
+    # default `trim?` stores "\b\n" as "\b", and that row holds what it was given.
     defp held!(row, own, resource, builder) do
       changed =
         for {attribute, value} <- own,
             {:ok, cast} <- [Ash.Type.cast_input(attribute.type, value, attribute.constraints)],
+            {:ok, cast} <- [
+              Ash.Type.apply_constraints(attribute.type, cast, attribute.constraints)
+            ],
             not Ash.Type.equal?(attribute.type, cast, Map.get(row, attribute.name)),
             do:
               "#{inspect(attribute.name)} #{inspect(Map.get(row, attribute.name))}, given #{inspect(value)}"

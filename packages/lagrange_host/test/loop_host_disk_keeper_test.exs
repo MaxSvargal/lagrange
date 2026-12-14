@@ -5,7 +5,11 @@ defmodule LagrangeHost.LoopHostDiskKeeperTest do
   # ones, prints the MiB each step deleted, takes a path that vanishes mid-walk as
   # no failure, goes on past a failed step, and the loop_host role installs it with an
   # hourly timer; no /tmp sweep removes a mix lock dir or an entry a live process
-  # holds; coding-loop/FR-1908 the health service passes the role's disk floor.
+  # holds; deployment/FR-2300 the log pass stays within three levels and out of
+  # checkouts and build trees; coding-loop/FR-1908 the health service passes the
+  # role's disk floor; deployment/FR-9183 under the floor a pass reclaims dead
+  # worktrees, quiet build caches, aborted git writes and stale mix scratch, and
+  # fails while still under it.
   use ExUnit.Case, async: true
 
   import LagrangeHost.LoopHostCase, only: [play: 4, user: 0]
@@ -185,6 +189,41 @@ echo "/dev/x 1000 900 100 90% /"
     end
   end
 
+  @tag scenario: "deployment/FR-2300/S1"
+  test "the log pass removes old logs near the top and never walks a checkout or a build tree",
+       %{tmp_dir: dir} do
+    lanes = Path.join(dir, "logs")
+    gone = for f <- ["old.log", "tmp/lane/old.log", "x/y/old.log"], do: file!(lanes, f, 20)
+
+    kept =
+      for f <- [
+            "wt/old.log",
+            "wt/a/old.log",
+            "wt/deps/x/old.log",
+            "wt/a/b/c/d/e/old.log",
+            "x/y/z/old.log",
+            "x/y/z/w/old.log",
+            "x/node_modules/old.log",
+            "x/_build/old.log",
+            "x/deps/old.log"
+          ],
+          do: file!(lanes, f, 20)
+
+    new_log = file!(lanes, "new.log", 1)
+    File.write!(Path.join(lanes, "wt/.git"), "gitdir: /elsewhere\n")
+    locked = Path.join(lanes, "wt/locked")
+    File.mkdir_p!(locked)
+    File.chmod!(locked, 0)
+    on_exit(fn -> File.chmod(locked, 0o755) end)
+
+    {out, 0} = keep!(dir)
+
+    refute out =~ "lagrange-disk-keeper:", out
+    refute out =~ "Permission denied", out
+    for f <- gone, do: refute(File.exists?(f), f)
+    for f <- [new_log | kept], do: assert(File.exists?(f), f)
+  end
+
   @tag scenario: "deployment/FR-1682/S6"
   test "a socket no engine answers is skipped, not a failure, and a live engine is still pruned",
        %{tmp_dir: dir} do
@@ -260,6 +299,106 @@ echo "/dev/x 1000 900 100 90% /"
     refute File.exists?(old), out
   end
 
+  # Every file and directory under `path` set `days` old.
+  defp age!(path, days) do
+    stamp = DateTime.utc_now() |> DateTime.add(-days * 86_400) |> Calendar.strftime("%Y%m%d%H%M")
+    {_, 0} = System.cmd("find", [path, "-exec", "touch", "-h", "-t", stamp, "{}", "+"])
+  end
+
+  # A home and a /tmp under the floor's reach: what the reclaim removes and what it keeps.
+  defp reclaim_tree!(dir) do
+    home = Path.join(dir, "home/u")
+    tmp = Path.join(dir, "t")
+
+    gone =
+      for f <- [
+            "proj/_build/dev/x.beam",
+            "proj/deps/d/mix.exs",
+            "lanes/dead/lib/a.ex",
+            "lanes/dead/.git",
+            "repo/.git/objects/pack/tmp_pack_ab",
+            ".cache/lagrange-mix/r/deps-old/d/x"
+          ],
+          do: file!(home, f, 0)
+
+    kept =
+      for f <- [
+            "proj/mix.exs",
+            "proj/lib/a.ex",
+            "fresh/mix.exs",
+            "fresh/_build/x.beam",
+            "held/mix.exs",
+            "held/_build/x.beam",
+            "nomix/_build/x",
+            "loops/_loop/warm/abc/mix.exs",
+            "loops/_loop/warm/abc/deps/x",
+            ".hidden/p/mix.exs",
+            ".hidden/p/_build/x",
+            "lanes/nest/.git",
+            "lanes/nest/sim/.git/HEAD",
+            "lanes/young/.git",
+            "lanes/live/.git",
+            "gitdirs/live/HEAD",
+            "repo/.git/objects/pack/pack-1.pack"
+          ],
+          do: file!(home, f, 0)
+
+    for wt <- ["dead", "nest", "young"],
+        do: File.write!(Path.join(home, "lanes/#{wt}/.git"), "gitdir: #{home}/gone/#{wt}\n")
+
+    File.write!(Path.join(home, "lanes/live/.git"), "gitdir: ../../gitdirs/live\n")
+    File.touch!(Path.join(home, ".cache/lagrange-mix/r/deps-old.lock"))
+    old_tmp = file!(tmp, "lagrange-mix.old/index", 0)
+    new_tmp = file!(tmp, "lagrange-mix.new/index", 0)
+
+    age!(Path.join(dir, "home"), 10)
+    age!(tmp, 5)
+    age!(Path.join(home, "lanes/young"), 3)
+
+    for f <- ["fresh/_build/x.beam", "repo/.git/objects/pack/tmp_pack_new"],
+        do: file!(home, f, 0)
+
+    file!(tmp, "lagrange-mix.new/index", 0)
+    hold!(Path.join(home, "held"))
+
+    gone =
+      Enum.map(gone, fn f ->
+        if String.contains?(f, ["/_build/", "/deps/d/"]),
+          do: Regex.replace(~r{/(_build|deps)/.*}, f, "/\\1"),
+          else: f
+      end)
+
+    {home, tmp, [Path.join(home, "lanes/dead"), old_tmp | gone],
+     [new_tmp, Path.join(home, "repo/.git/objects/pack/tmp_pack_new") | kept]}
+  end
+
+  @tag scenario: "deployment/FR-9183/S1"
+  test "under the floor the keeper reclaims dead worktrees, quiet build caches, aborted git writes and stale mix scratch, then alerts",
+       %{tmp_dir: dir} do
+    {home, tmp, gone, kept} = reclaim_tree!(dir)
+
+    {out, 1} =
+      keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--floor", "25", "--home", home])
+
+    for f <- gone, do: refute(File.exists?(f), "#{f} remains\n#{out}")
+    for f <- kept, do: assert(File.exists?(f), "#{f} is gone\n#{out}")
+    assert out =~ ~r/freed \d+ MiB: reclaim in #{Regex.escape(home)}\n/, out
+    assert out =~ "removed #{home}/lanes/dead\n", out
+    assert out =~ "<3>lagrange-disk-keeper: free 10% of /, under the floor of 25%\n", out
+    refute out =~ "lagrange-disk-keeper: reclaim", out
+  end
+
+  @tag scenario: "deployment/FR-9183/S2"
+  test "at or over the floor the keeper reclaims nothing and exits 0", %{tmp_dir: dir} do
+    {home, tmp, gone, kept} = reclaim_tree!(dir)
+
+    {out, 0} = keep!(dir, [{"LAGRANGE_DISK_KEEPER_TMP", tmp}], ["--floor", "10", "--home", home])
+
+    for f <- gone ++ kept, do: assert(File.exists?(f), "#{f} is gone\n#{out}")
+    refute out =~ "reclaim in", out
+    refute out =~ "<3>", out
+  end
+
   @tag :local_play
   @tag timeout: 300_000
   @tag scenario: "deployment/FR-1682/S3"
@@ -292,14 +431,15 @@ echo "/dev/x 1000 900 100 90% /"
                "--held /run/tmpfiles.d/lagrange-held-tmp.conf " <>
                "--logs /home/dev1/loops/logs --logs /home/dev2/loops/logs " <>
                "--logs /home/dev1/orch --logs /home/dev2/orch " <>
-               "--logs /home/dev1/lanes --logs /home/dev2/lanes\n"
+               "--logs /home/dev1/lanes --logs /home/dev2/lanes " <>
+               "--floor 25 --quiet-days 2 --dead-days 7 --home /home/dev1 --home /home/dev2\n"
 
     timer = File.read!(Path.join(units, "lagrange-disk-keeper.timer"))
     assert timer =~ "OnCalendar=hourly\n"
     assert timer =~ "Persistent=true\n"
 
     health = File.read!(Path.join(@role, "templates/lagrange-health.service.j2"))
-    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --slo"
+    assert health =~ "--disk-floor {{ lagrange_health_disk_floor }} --seat-max-gb"
     assert File.read!(Path.join(@role, "defaults/main.yml")) =~ "lagrange_health_disk_floor: 20\n"
   end
 end

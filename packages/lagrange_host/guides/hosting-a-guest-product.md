@@ -15,7 +15,7 @@ two products' names.
 Land the Lagrange change that carries the guest, and note the commit both
 pins will take.
 
-- Check: the commit is on Lagrange `main`, and `mix prepush` passed on it.
+- Check: the commit is on Lagrange `main`, and `mix check` passed on it.
 
 ## 2. The owner takes the pin, with no guest row
 

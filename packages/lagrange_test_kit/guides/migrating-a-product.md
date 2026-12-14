@@ -326,10 +326,36 @@ A test that needs the tenant schemas themselves tags `:real_schemas`.
 ## 8. Holding the old helpers while they go
 
 A helper that has a kit replacement should not gain calls while the rest of
-the suite moves. Change `ratchet-a-products-retired-test-helpers` (draft)
-proposes `tests: [retired_helpers: [...]]` and a `retired_helpers.ceiling`
-whose rows only fall, refusing a changed test file that adds a call. Until
-it lands, a product records its counts by hand in its change's tasks.
+the suite moves. List each one in `.gatehouse.exs` with the replacement to
+name, and hold its count in `retired_helpers.ceiling` beside `test.ceiling`:
+
+```elixir
+tests: [
+  retired_helpers: [
+    {"with_app_env:navigation_areas", {:call, :with_app_env, first: :navigation_areas},
+     "LagrangeTestKit.Config.with_config/2"},
+    {"tenant_isolation_test", {:call, :tenant_isolation_test}, "assert_isolated/2"},
+    {"sign_in", {:call, MyAppWeb.ConnCase, :sign_in}, "Lagrange.TestKit.SignIn.sign_in/3"}
+  ]
+]
+```
+
+```
+with_app_env:navigation_areas 3
+tenant_isolation_test 24
+# waits: sign_in until the conn case moves
+```
+
+A matcher is `{:call, name}` or `{:call, Alias, name}` (a call written
+`name(...)`, piped, or through the alias), either with `first: atom`,
+`{:defp, name}`, `{:use, Alias}`, or a regex per line. The `retired_helpers`
+step of the product preset, and `Gatehouse.Tests.SuiteChecks`' `:retired`
+check, count the calls in the test files outside `test/support`. A count
+over its row fails; so does a test file the diff adds or changes that holds
+more calls than on the base, even when another file lost one; so does a row
+raised without `# change: <id>`. A row above the count is reported with the
+lower value to write. A commented row is not checked until it is written
+out (`testing/FR-1838`).
 
 ## RESHER's names
 

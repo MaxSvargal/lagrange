@@ -1,0 +1,12 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: testing/FR-1836/S1
+    test: test/gatehouse/heavy_stale_build_test.exs
+    app: gatehouse

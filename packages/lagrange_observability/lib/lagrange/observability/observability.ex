@@ -149,6 +149,10 @@ defmodule Lagrange.Observability do
   def series(metric, source, {from, to}, _opts),
     do: Lagrange.Observability.Series.read(metric, source, {from, to})
 
+  @doc "Each tag set's count of counter `metric` summed across every node between `from` and `to`."
+  @spec totals(String.t(), {DateTime.t(), DateTime.t()}) :: [%{tags: map(), count: integer()}]
+  defdelegate totals(metric, range), to: Lagrange.Observability.Series
+
   @doc "The event records of envelope kinds `kinds` sent between `from` and `to`, oldest first; `envelope: false` slims the envelope, `steps: :per_run` reads one `gate_step` per gate run."
   @spec events([String.t()], {DateTime.t(), DateTime.t()}, keyword()) ::
           [Lagrange.Observability.Records.event()]

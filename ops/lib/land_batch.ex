@@ -199,7 +199,7 @@ defmodule Ops.Land.Batch do
   end
 
   defp prepush(ctx, head) do
-    with {:ok, id} <- ctx.enqueue.(ctx.dir, ["mix", "prepush"], ctx.env) do
+    with {:ok, id} <- ctx.enqueue.(ctx.dir, ["mix", "check"], ctx.env) do
       case ctx.wait.(ctx.dir, id, ctx.env) do
         {:ok, 0, _tail} -> with :ok <- record_pass(ctx, head), do: {:green, head}
         {:ok, status, tail} -> {:red, "heavy run #{id} exited #{status}:\n" <> tail}

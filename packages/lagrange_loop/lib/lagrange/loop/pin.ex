@@ -9,11 +9,14 @@ defmodule Lagrange.Loop.Pin do
   holds the tick and keeps the item. Settings the running code rejects are
   one reason and the same item. A checkout whose `mix.lock` pins other
   Lagrange code than the BEAM runs, whoever moved it, keeps the item, runs
-  `mix deps.get` and exits 75 at the next tick (`coding-loop/FR-1940`).
+  `mix deps.get` and exits 75 at the next tick (`coding-loop/FR-1940`). A
+  checkout off its local base branch is first checked out on it when clean,
+  else the tick holds with the item; a restart onto the same two pins as the
+  last one holds with the item instead of exiting (`coding-loop/FR-2258`).
   """
   @moduledoc tier: :internal
 
-  alias Lagrange.Loop.{Config, Git, Inbox}
+  alias Lagrange.Loop.{Config, Git, Inbox, ServiceUnit}
 
   @doc "The git ref of `dep` the `mix.lock` text `lock` pins; `nil` when it pins none."
   @spec of(String.t() | nil, String.t()) :: String.t() | nil
@@ -68,14 +71,47 @@ defmodule Lagrange.Loop.Pin do
   """
   @spec advance(Path.t(), String.t(), term(), keyword()) :: {:ok, term()} | {:held, tuple()}
   def advance(root, base, pending, opts) do
-    with {:behind, _upstream, up} <- pending,
+    with :ok <- on_base(root, base),
+         {:behind, _upstream, up} <- pending,
          text = lock(Git.run(root, ["show", up <> ":mix.lock"])),
          {kind, reason} <- why(root, base, up, text, running(root, opts)) do
       move(root, base, pending, {up, kind, reason}, opts)
     else
+      {:held, _} = held -> held
       _ -> checkout(root, base, Git.advance(root, base, pending), opts)
     end
   end
+
+  # coding-loop/FR-2258: a checkout off its local base branch goes back on it when clean, else holds.
+  defp on_base(root, base) do
+    with sha when is_binary(sha) <- Git.commit(root, "refs/heads/" <> base),
+         head when head != {:ok, base} <- Git.run(root, ["symbolic-ref", "-q", "--short", "HEAD"]) do
+      at = "the watch checkout #{root} is at #{short(Git.commit(root, "HEAD"))}, off #{base}"
+
+      result =
+        if Git.run(root, ["status", "--porcelain", "--untracked-files=no"]) == {:ok, ""},
+          do: Git.run(root, ["checkout", "-q", base]),
+          else: {:error, {1, "it has uncommitted changes"}}
+
+      case result do
+        {:ok, _} ->
+          :ok
+
+        {:error, {_, out}} ->
+          reason =
+            "#{at}, and is not put back on #{base}: #{tail(out)}; the watch holds until the " <>
+              "checkout is on #{base}"
+
+          item(root, base, reason, config(root))
+          {:held, {"HEAD", reason}}
+      end
+    else
+      _ -> :ok
+    end
+  end
+
+  defp short(nil), do: "none"
+  defp short(sha), do: String.slice(sha, 0, 12)
 
   defp checkout(root, base, result, opts) do
     pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
@@ -92,7 +128,7 @@ defmodule Lagrange.Loop.Pin do
 
       case Keyword.get(opts, :deps_get, &deps_get/1).(root) do
         :ok ->
-          exit({:shutdown, 75})
+          restart(root, base, reason, opts)
 
         {:error, out} ->
           failed = reason <> "; mix deps.get failed, the next tick tries again:\n" <> tail(out)
@@ -128,11 +164,14 @@ defmodule Lagrange.Loop.Pin do
     Git.advance(root, base, pending)
 
     result =
-      if Git.commit(root, "refs/heads/" <> base) == up,
+      if Git.commit(root, "HEAD") == up,
         do: Keyword.get(opts, :deps_get, &deps_get/1).(root),
         else: {:error, "the checkout did not move to #{String.slice(up, 0, 12)}"}
 
     case result do
+      :ok when kind == :pin ->
+        restart(root, base, reason, opts)
+
       :ok ->
         exit({:shutdown, 75})
 
@@ -187,6 +226,25 @@ defmodule Lagrange.Loop.Pin do
     }
   end
 
+  # coding-loop/FR-2258: a restart onto the pins of the last one, still apart, holds instead.
+  defp restart(root, base, reason, opts) do
+    pin = root |> Path.join("mix.lock") |> File.read() |> lock() |> of()
+    restart = %{"restart" => %{"checkout" => pin, "running" => running(root, opts)}}
+
+    if Enum.any?(Inbox.rows(root), &(&1.key == key(base) and &1.data == restart)) do
+      stood =
+        reason <>
+          "; the last restart was onto the same pins and the watch still runs " <>
+          "#{running(root, opts) || "none"}: it holds without restarting until the pins meet"
+
+      Inbox.revise(root, key(base), stood, restart)
+      {:held, {"mix.lock", stood}}
+    else
+      Inbox.revise(root, key(base), reason, restart)
+      exit({:shutdown, 75})
+    end
+  end
+
   defp key(base), do: "pin:" <> base
 
   defp item(root, base, reason, config) do
@@ -207,12 +265,18 @@ defmodule Lagrange.Loop.Pin do
     ArgumentError -> []
   end
 
-  @doc "Runs `mix deps.get` in `root`: `:ok`, or `{:error, output}`."
-  @spec deps_get(Path.t()) :: :ok | {:error, String.t()}
-  def deps_get(root) do
-    case System.cmd("mix", ["deps.get"], cd: root, stderr_to_stdout: true) do
-      {_, 0} -> :ok
-      {out, _} -> {:error, out}
+  @doc """
+  Runs `mix deps.get` in `root` with the watch's mix (`ServiceUnit.mix/1` of
+  `elixir_lib`, `coding-loop/FR-2236`), never a `mix` found on `PATH`: `:ok`,
+  or `{:error, output}`.
+  """
+  @spec deps_get(Path.t(), Path.t()) :: :ok | {:error, String.t()}
+  def deps_get(root, elixir_lib \\ to_string(:code.lib_dir(:elixir))) do
+    with {:ok, mix} <- ServiceUnit.mix(elixir_lib) do
+      case System.cmd(mix, ["deps.get"], cd: root, stderr_to_stdout: true) do
+        {_, 0} -> :ok
+        {out, _} -> {:error, out}
+      end
     end
   rescue
     e in ErlangError -> {:error, Exception.message(e)}

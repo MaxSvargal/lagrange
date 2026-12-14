@@ -13,4 +13,5 @@
 
 ## 3. Gates
 
-- [ ] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate count-every-run-unit-against-the-turns-limit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 2.2} {tokens: 10000}
+- [x] 3.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate count-every-run-unit-against-the-turns-limit --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {after: 2.2} {tokens: 10000}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean, advisories outside this change); `openspec validate count-every-run-unit-against-the-turns-limit --strict` exit 0; `mix precommit` runs on the commit's tree through `task_commit`.

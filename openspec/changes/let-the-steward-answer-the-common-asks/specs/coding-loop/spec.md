@@ -101,3 +101,22 @@ path with less than 10% free, naming its free share and the worktree sweep.
 - **GIVEN** a path with 3% free, one with 50% free and one that cannot be read
 - **WHEN** the health pass runs
 - **THEN** it finds only `disk:` of the first, naming 3.0% free
+
+### Requirement: `coding-loop/FR-10016` - the steward authorises a heavy check on a seat by standing rule
+
+A policy entry with `action: :answer` and `limits: [rule: "heavy_seat"]` SHALL
+answer, with no model and no person, an open orchestrator ask whose blocked
+note is `needs_person` and asks to authorise, approve or allow a heavy check:
+a heavy, prepush, full-suite or compiled run, or a run on a seat, since the
+loop host's seats route heavy work. The answer SHALL say that a heavy check
+runs on a seat through the host's `mix` or `mix lagrange.focus`, that a
+prepush or the full suite is the loop's own run on a seat (`gates/FR-1580`)
+and starts from no turn, and that the run finishes its task. The rule SHALL
+skip an ask whose note names a deploy, a converge, sudo or root, production,
+a credential, secret or token, a sign-in, a contract, a push, merge or
+landing, spending, or a deletion, and every ask of another kind.
+
+#### Scenario: a heavy check on a seat is authorised {#coding-loop/FR-10016/S1}
+- **GIVEN** the `needs_person` asks "authorise a heavy prepush measurement on a seat of the loop host" of task 3.2 and "authorise a compiled test build on a seat" of task 5.1, and `needs_person` asks of a measurement after the deploy, a converge, sudo and a contract approval
+- **WHEN** the `heavy_seat` rule decides each
+- **THEN** it answers the first two by standing rule naming their tasks, skips the others and every other rule's ask, and the policy takes a `heavy_seat` entry

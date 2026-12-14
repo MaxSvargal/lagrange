@@ -1,0 +1,8 @@
+schema: lagrange
+created: 2026-12-14
+status: approved
+level: platform
+blast_radius: local
+autonomy: attended
+origin: agent
+metric: converge_reruns lower

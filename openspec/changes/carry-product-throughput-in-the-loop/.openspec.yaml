@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-07
+status: approved
+metric: loop_watch_tick_seconds lower
+level: platform
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent

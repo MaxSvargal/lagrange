@@ -7,8 +7,11 @@ defmodule Lagrange.Loop.Steward.AskRules do
   when its trigger does not hold.
 
   Answer rules: `base_conflict`, `waits_on_task`, `harness_fixed`,
-  `overflow` and `waits_on_change`, whose answer holds the run until another
-  change lands (`coding-loop/FR-1879`). Close rule: `no_answer`.
+  `overflow`, `waits_on_change`, whose answer holds the run until another
+  change lands (`coding-loop/FR-1879`), and `heavy_seat`, the standing
+  authorisation of a heavy check on a seat (`coding-loop/FR-10016`). Close rules: `no_answer`, and
+  `run_ended` and `orphaned` over the inbox item rows of `items/2`
+  (`coding-loop/FR-2262`).
   """
   @moduledoc tier: :internal
 
@@ -17,11 +20,15 @@ defmodule Lagrange.Loop.Steward.AskRules do
 
   alias Lagrange.Loop.{Git, Verdicts}
   alias Lagrange.Loop.Steward.Repository
-  alias Lagrange.Loop.Store.Event
+  alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
-  @answers ~w(base_conflict waits_on_task harness_fixed overflow waits_on_change)
-  @closes ~w(no_answer)
+  @answers ~w(base_conflict waits_on_task harness_fixed overflow waits_on_change heavy_seat)
+  @closes ~w(no_answer run_ended orphaned)
+  @item_kinds ~w(run_ended orphaned)
   @harness ["the gate failed and named no step, a harness fault", "the machine failed the gate ("]
+  @authorise ~r/\b(authori[sz]\w*|approv\w*|allow\w*|permi\w*|go-ahead|sign-off)\b/i
+  @heavy ~r/\b(heavy|prepush|full suite|compiled|compile|seats?)\b/i
+  @not_heavy ~r/\b(deploy\w*|converge\w*|sudo|root|production|credentials?|secrets?|tokens?|sign(?:ed)?[ -]in|login|contract|push|merge|land\w*|spend|money|billing|delete\w*|drop\w*)\b/i
 
   @type outcome ::
           {:answer, String.t()} | {:hold, String.t(), String.t()} | {:close, String.t()} | nil
@@ -142,6 +149,22 @@ defmodule Lagrange.Loop.Steward.AskRules do
     end
   end
 
+  defp rule("heavy_seat", "blocked: task " <> _ = text, _ask, _rows, _root) do
+    with [_, task, what] <-
+           Regex.run(~r/^blocked: task (\S+): needs_person: (.*?)(?: \(evidence: .*)?$/s, text),
+         true <- what =~ @authorise and what =~ @heavy and not (what =~ @not_heavy) do
+      {:answer,
+       "authorised by standing rule: heavy work runs on a seat of the loop host, never in this " <>
+         "checkout, so it needs no person; run the check in the foreground through the host's " <>
+         "`mix` or `mix lagrange.focus`, which send it to a seat and queue while every seat is " <>
+         "busy; a prepush or the full suite is the loop's own run on a seat after the task " <>
+         "(`gates/FR-1580`): start none, finish task #{task} and end the turn " <>
+         "(steward rule heavy_seat)"}
+    else
+      _ -> nil
+    end
+  end
+
   defp rule("no_answer", _text, ask, _rows, root) do
     change = ask["change"]
     main = Repository.main(root)
@@ -166,7 +189,95 @@ defmodule Lagrange.Loop.Steward.AskRules do
     end
   end
 
+  # `coding-loop/FR-2262`: a `run_ended` item of a loop that parked no ask,
+  # and an `orphaned` item, close once the change landed or a later loop of
+  # it started; a `run_ended` one also once an `orphaned` item carries it.
+  defp rule(name, _text, %{"row" => "item", "kind" => name} = item, _rows, root)
+       when name in @item_kinds do
+    change = item["change"]
+    ended = item["loop"] && Ash.get(Loop, item["loop"])
+
+    cond do
+      not is_binary(change) or not match?({:ok, _}, ended) ->
+        nil
+
+      name == "run_ended" and asked?(item["loop"]) ->
+        nil
+
+      landed?(root, change, item["root"]) ->
+        {:close, "#{change} has landed (steward rule #{name})"}
+
+      later = later_loop(item["root"], change, elem(ended, 1)) ->
+        {:close,
+         "the watch started loop #{String.slice(later.id, 0, 8)} of #{change} after it " <>
+           "(steward rule #{name})"}
+
+      name == "run_ended" and orphaned_item?(item["root"], change) ->
+        {:close, "the orphaned item of #{change} carries it (steward rule run_ended)"}
+
+      true ->
+        nil
+    end
+  end
+
   defp rule(_rule, _text, _ask, _rows, _root), do: nil
+
+  @doc """
+  The open `run_ended` and `orphaned` items of the loop repositories
+  `roots`, each a stream-shaped row of `repo` (`coding-loop/FR-2262`): `row`
+  `item`, `id`, `item`, `kind`, `key`, `change`, `addressee`, `root`, and
+  `loop`, the loop id its key names.
+  """
+  @spec items(String.t(), [Path.t()]) :: [map()]
+  def items(_repo, []), do: []
+
+  def items(repo, roots) do
+    Item
+    |> Ash.Query.filter(
+      repo_root in ^roots and kind in ^@item_kinds and is_nil(closed_at) and is_nil(target)
+    )
+    |> Ash.Query.sort(inserted_at: :asc)
+    |> Ash.read!()
+    |> Enum.map(fn item ->
+      %{
+        "row" => "item",
+        "id" => "item:" <> item.id,
+        "item" => item.id,
+        "kind" => item.kind,
+        "key" => item.key,
+        "change" => item.change,
+        "addressee" => item.addressee,
+        "repo" => repo,
+        "root" => item.repo_root,
+        "loop" => item.key && item.key |> String.split(":") |> List.last()
+      }
+    end)
+  end
+
+  defp asked?(loop_id) do
+    TaskRun
+    |> Ash.Query.filter(loop_id == ^loop_id and state == :waiting and not is_nil(ask))
+    |> Ash.exists?()
+  end
+
+  defp later_loop(repo_root, change, ended) do
+    Loop
+    |> Ash.Query.filter(
+      repo_root == ^repo_root and kind == "code" and ^change in changes and
+        inserted_at > ^ended.inserted_at
+    )
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!()
+  end
+
+  defp orphaned_item?(repo_root, change) do
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^repo_root and kind == "orphaned" and change == ^change and is_nil(closed_at)
+    )
+    |> Ash.exists?()
+  end
 
   @doc """
   Whether `change` has landed (`coding-loop/FR-1879`): archived on the main

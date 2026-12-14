@@ -92,6 +92,14 @@
   project's connection, or recorded only when none is connected. Set the host's
   address with `LAGRANGE_SMS_URL`.
 
+## Wiping tenant work on a host
+
+`Lagrange.Hosting.Wipe.main/1` runs the wipe on the serving node (`bin/<product> rpc
+'Lagrange.Hosting.Wipe.main(yes: false)'` counts, `yes: true` removes) and prints a line
+per kind and per failure (`hosting/FR-1960`). `Lagrange.Hosting.Wipe.run/1` is the same as
+data, `Lagrange.Hosting.Wipe.kinds/0` lists the kinds in removal order and
+`Lagrange.Hosting.Wipe.sweep/5` removes the items of one kind.
+
 ## The hosting kit's functions
 
 The kit ships in the package's `test_kit/` directory, compiled only in `:test`

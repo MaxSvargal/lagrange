@@ -1,6 +1,7 @@
 # protects: deployment/FR-1586/S1 to S4, a lane-gate claim is admitted by CPU pressure `some avg60` and by
 # MemAvailable less the growth still due of the admitted runs against the run's expected peak plus the reserve, and
-# falls back to the idle floor and the load ceiling only when the pressure file cannot be read
+# falls back to the idle floor and the load ceiling only when the pressure file cannot be read; an attached landing
+# with --wait waits out the pressure, bounded, while lane claims yield to it (coding-loop/FR-2229/S1 to S3)
 defmodule LagrangeHost.LoopHostLaneGatePressureTest do
   use ExUnit.Case, async: true
 
@@ -61,6 +62,7 @@ exec "$@"
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -69,7 +71,6 @@ exec "$@"
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
@@ -255,6 +256,75 @@ exec "$@"
            out
 
     refute started?(dir), out
+  end
+
+  defp land_waiting(dir) do
+    LagrangeTestKit.Within.until(
+      fn -> Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) != [] end,
+      timeout: 60_000,
+      label: "a waiting landing"
+    )
+  end
+
+  @land ["precommit", "--class", "land", "--urgent", "--wait"]
+
+  @tag scenario: "coding-loop/FR-2229/S1"
+  test "a landing with --wait waits out the pressure while lane claims yield", %{tmp_dir: dir} do
+    pressure(dir, "5.00", "20.37")
+    meminfo(dir, 30 * 1024)
+    env = [{"LANE_GATE_POLL_S", "1"}]
+
+    land = Task.async(fn -> entry(dir, "5.00 5.00 5.00", env, @land) end)
+    land_waiting(dir)
+
+    {out, 75} = entry(dir, "5.00 5.00 5.00", env, ["precommit"])
+    assert out =~ "a landing check waits for the next free seat and goes first", out
+
+    pressure(dir, "5.00", "12.00")
+    {out, 0} = Task.await(land, 120_000)
+
+    assert out =~
+             "cpu pressure 20.37 at or over the bound 20 (some avg60); the host is busy; " <>
+               "place 1, this landing check waits for the host",
+           out
+
+    assert out =~ "precommit ran", out
+    assert Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) == []
+  end
+
+  @tag scenario: "coding-loop/FR-2229/S2"
+  test "the landing's wait for the host is bounded", %{tmp_dir: dir} do
+    pressure(dir, "5.00", "20.37")
+    meminfo(dir, 30 * 1024)
+    env = [{"LANE_GATE_POLL_S", "1"}, {"LANE_GATE_LOAD_WAIT_S", "2"}]
+
+    {out, 75} = entry(dir, "5.00 5.00 5.00", env, @land)
+
+    assert out =~ "place 1, this landing check waits for the host", out
+
+    assert out =~
+             "waited 2 s for the host; cpu pressure 20.37 at or over the bound 20 (some avg60); the host is busy",
+           out
+
+    refute started?(dir), out
+    assert Path.wildcard(Path.join(logs(dir), "lane-gate-demo-land-wait/*")) == []
+  end
+
+  @tag scenario: "coding-loop/FR-2229/S3"
+  test "a landing without --wait and a lane claim with it are refused at once", %{tmp_dir: dir} do
+    pressure(dir, "5.00", "20.37")
+    meminfo(dir, 30 * 1024)
+
+    for args <- [["precommit", "--class", "land", "--urgent"], ["precommit", "--wait"]] do
+      {out, 75} = entry(dir, "5.00 5.00 5.00", [], args)
+
+      assert out =~ "cpu pressure 20.37 at or over the bound 20 (some avg60); the host is busy",
+             out
+
+      refute out =~ "waits for the host", out
+    end
+
+    refute started?(dir)
   end
 
   @tag scenario: "deployment/FR-1586/S4"

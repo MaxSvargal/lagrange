@@ -1,10 +1,15 @@
 defmodule Lagrange.Loop.Blocked do
   @moduledoc """
   The closing note's `blocked` field: read as a kind (`coding-loop/FR-778`),
+  admitted only for the waits and the escalation list (`coding-loop/FR-10017`),
   routed to a hold or an ask (`coding-loop/FR-779`), checked before the route
   (`coding-loop/FR-780`), an ask for a contract approval refused on a
-  change with no contract (`coding-loop/FR-808`), and the holds it places
-  lifted when what they wait on reaches the base.
+  change with no contract (`coding-loop/FR-808`), a `missing_machine` note
+  on an unreachable public source sent back to build on fixtures
+  (`coding-loop/FR-2636`), and the holds it places lifted when what they
+  wait on reaches the base. An environment fault holds its run on `env:CAUSE`,
+  which lifts on the next pass, and alerts the orchestrator at `env_limit/0`
+  holds of one task (`coding-loop/FR-10018`).
   """
   @moduledoc tier: :internal
 
@@ -13,13 +18,23 @@ defmodule Lagrange.Loop.Blocked do
   alias Lagrange.Loop.{Git, Inbox, Tasks}
   alias Lagrange.Loop.Store.Event
 
-  @kinds ~w(waits_on_task waits_on_change needs_person missing_machine)
-  @gate_words ["gatehouse.heavy", "queued behind", "heavy_run", "waiting for a seat"]
+  @waits ~w(waits_on_task waits_on_change)
+  @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
+  @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
+  @task_id ~r/\d+(?:\.\d+)+/
+  @change_id ~r/(?<![\w\/.-])[a-z0-9]+(?:-[a-z0-9]+)+(?![\w\/-])/
 
   @no_evidence "a blocked note names its evidence: the command and its output line, or the file and line"
   @declared "`test_integrity` accepts a test edit this change declares (`verification/FR-1389`): make the edit and end the turn"
+  @decide "decide with the best practice and record it: KIND is not on the escalation list (#{Enum.join(@escalations, ", ")}); take the choice the specs, the design or best practice give, write it with its source in the closing note, finish the task and end the turn; the runner gates the tree"
   @no_contract "this change has no contract and no resources; there is nothing to approve"
+  @live_source "an unreachable public source is not a missing machine (`coding-loop/FR-2636`): build on fixtures made from its published schemas or documents, mark the live part of the task `{later: live check HOST}` and end the turn"
+  @network ~r/curl: \((?:5|6|7|28|35|52|56|60)\)|could not resolve host|name or service not known|temporary failure in name resolution|nxdomain|connection (?:refused|reset|timed out)|operation timed out|network is unreachable|no route to host|ssl_connect|ssl_error|tls handshake|handshake failure|econnrefused|econnreset|etimedout/i
+  @host ~r/(?<![\w.@-])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?![\w-])/i
+  @ipv4 ~r/(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])/
+  @file_ext ~w(ex exs md yaml yml json js ts sh txt log lock heex sql toml conf env py rb go rs)
+  @gtld ~w(com net org io dev app gov edu info biz cloud ai co me site online tech xyz eu int)
 
   @type t :: %{
           kind: String.t(),
@@ -28,9 +43,9 @@ defmodule Lagrange.Loop.Blocked do
           text: String.t() | nil
         }
 
-  @doc "The four kinds a coder names."
+  @doc "The kinds a coder may name: the two waits and the escalation list."
   @spec kinds() :: [String.t()]
-  def kinds, do: @kinds
+  def kinds, do: @waits ++ @escalations
 
   @doc """
   The note's `blocked` as `%{kind, on, evidence, text}`, or nil when it sets
@@ -46,7 +61,7 @@ defmodule Lagrange.Loop.Blocked do
   end
 
   def read(%{"blocked" => %{} = b}) do
-    kind = if b["kind"] in @kinds, do: b["kind"], else: "unclassified"
+    kind = if is_binary(b["kind"]) and b["kind"] != "", do: b["kind"], else: "unclassified"
 
     read = %{
       kind: kind,
@@ -69,11 +84,37 @@ defmodule Lagrange.Loop.Blocked do
 
   defp field(_v), do: nil
 
-  @doc "The hold a wait places, `after:TASK` or `change:NAME`, or nil when the note asks."
+  @doc """
+  The hold a wait places, or nil when the note asks: `after:TASK`, or
+  `after:CHANGE TASK` when the wait names another change's task, and
+  `change:NAME`, each read out of the coder's free text.
+  """
   @spec hold(t()) :: String.t() | nil
-  def hold(%{kind: "waits_on_task", on: on}) when is_binary(on), do: "after:" <> on
-  def hold(%{kind: "waits_on_change", on: on}) when is_binary(on), do: "change:" <> on
+  def hold(%{kind: "waits_on_task", on: on}) when is_binary(on) do
+    case task_wait(on) do
+      {nil, id} -> "after:" <> id
+      {change, id} -> "after:#{change} #{id}"
+    end
+  end
+
+  def hold(%{kind: "waits_on_change", on: on}) when is_binary(on),
+    do: "change:" <> change_wait(on)
+
   def hold(_b), do: nil
+
+  defp task_wait(on) do
+    case Regex.scan(@task_id, on) do
+      [] -> {nil, on}
+      ids -> {List.first(Regex.run(@change_id, on) || []), ids |> List.last() |> hd()}
+    end
+  end
+
+  defp change_wait(on) do
+    case Regex.run(~r/^[a-z0-9][a-z0-9-]*/, on) do
+      [name] -> name
+      nil -> on
+    end
+  end
 
   @doc "The ask a note that is not a wait parks with."
   @spec ask(String.t(), t()) :: String.t()
@@ -84,28 +125,43 @@ defmodule Lagrange.Loop.Blocked do
       "blocked: task #{task}: #{b.kind}: #{b.text || b.on || "no text"} (evidence: #{b.evidence || "none"})"
 
   @doc """
-  The check of `coding-loop/FR-780` on a note's `blocked`, first match wins:
-  `{:resume, line}` sends the session back with `line`, `:gate` judges the
-  turn as finished, `:route` routes the note. `wt` is the run's worktree on
-  its branch, `change` its change.
+  The check of `coding-loop/FR-780` and `coding-loop/FR-10017` on a note's
+  `blocked`, first match wins: `:gate` judges the turn as finished,
+  `{:decide, line}` refuses a kind off the escalation list and sends the
+  session back with `line`, `{:resume, line}` sends it back with `line`,
+  `{:ask, line}` parks it with an ask quoting `line`, `:route` routes the
+  note. `wt` is the run's worktree on its branch, `change` its change.
   """
-  @spec check(t() | nil, Path.t(), String.t()) :: {:resume, String.t()} | :gate | :route
+  @spec check(t() | nil, Path.t(), String.t()) ::
+          {:resume, String.t()} | {:decide, String.t()} | {:ask, String.t()} | :gate | :route
   def check(nil, _wt, _change), do: :route
-  def check(%{kind: "unclassified"}, _wt, _change), do: :route
-  def check(%{evidence: nil}, _wt, _change), do: {:resume, @no_evidence}
 
   def check(b, wt, change) do
     cond do
-      Enum.any?(@gate_words, &String.contains?(b.evidence, &1)) ->
+      is_binary(b.evidence) and b.evidence =~ @gate ->
         :gate
 
-      b.kind == "needs_person" and declared_edit?(b.evidence, wt, change) ->
-        {:resume, @declared}
+      host = b.kind == "missing_machine" && is_binary(b.evidence) && public_source(b) ->
+        {:resume, String.replace(@live_source, "HOST", host)}
+
+      b.kind == "missing_machine" ->
+        :gate
+
+      not admitted?(b.kind) ->
+        if is_binary(b.evidence) and declared_edit?(b.evidence, wt, change),
+          do: {:decide, @declared},
+          else: {:decide, String.replace(@decide, "KIND", "`#{b.kind}`")}
+
+      is_nil(b.evidence) ->
+        {:resume, @no_evidence}
 
       true ->
         here(b, wt, change)
     end
   end
+
+  # `coding-loop/FR-10017`: a wait or an escalation.
+  defp admitted?(kind), do: kind in @waits or kind in @escalations
 
   @doc """
   The reason a note's `blocked` that asks to approve, reapprove or amend a
@@ -123,14 +179,53 @@ defmodule Lagrange.Loop.Blocked do
        do: @no_contract
   end
 
+  # `coding-loop/FR-2636`: the first public host name a network failure names,
+  # when the note names no address, `localhost` nor an ssh connection.
+  defp public_source(b) do
+    text = Enum.join([b.on, b.text, b.evidence] |> Enum.reject(&is_nil/1), " ")
+    hosts = for [h] <- Regex.scan(@host, text), public?(h), do: String.downcase(h)
+
+    with true <- Regex.match?(@network, b.evidence),
+         false <- Regex.match?(@ipv4, text),
+         false <- text =~ ~r/\blocalhost\b|\bssh\b/i,
+         [host | _] <- hosts do
+      host
+    else
+      _ -> nil
+    end
+  end
+
+  defp public?(name) do
+    tld = name |> String.split(".") |> List.last() |> String.downcase()
+    tld not in @file_ext and (byte_size(tld) == 2 or tld in @gtld)
+  end
+
   defp here(%{kind: "waits_on_task", on: on}, wt, change) when is_binary(on) do
-    case task_commit(wt, "HEAD", change, on) do
+    {named, id} = task_wait(on)
+
+    case task_commit(wt, "HEAD", named || change, id) do
+      nil when named in [nil, change] -> elsewhere(wt, change, id)
       nil -> :route
-      sha -> {:resume, "task #{on} is on this branch at #{String.slice(sha, 0, 7)}"}
+      sha -> {:resume, "task #{id} is on this branch at #{String.slice(sha, 0, 7)}"}
     end
   end
 
   defp here(_b, _wt, _change), do: :route
+
+  defp elsewhere(wt, change, id) do
+    with {:ok, out} <-
+           Git.run(wt, ["for-each-ref", "--format=%(refname:short)", "refs/heads/loop/#{change}/"]),
+         {branch, sha} <-
+           out
+           |> String.split("\n", trim: true)
+           |> Enum.find_value(&if sha = task_commit(wt, &1, change, id), do: {&1, sha}) do
+      {:ask,
+       "task #{id} of #{change} is committed at #{String.slice(sha, 0, 7)} only on #{branch}, " <>
+         "which has not landed; a hold on it would not lift"}
+    else
+      _ -> :route
+    end
+  end
 
   defp declared_tests("tasks.md", text), do: List.flatten(Regex.scan(@test_file, text))
 
@@ -183,16 +278,38 @@ defmodule Lagrange.Loop.Blocked do
 
   @doc "Whether the hold `target` of a run of `change` lifts at `commit` of `root`."
   @spec lifted?(Path.t(), String.t(), String.t(), String.t()) :: boolean()
-  def lifted?(root, commit, change, "after:" <> id),
-    do: task_commit(root, commit, change, id) != nil
+  def lifted?(root, commit, change, "after:" <> on) do
+    {named, id} = task_wait(on)
+    task_commit(root, commit, named || change, id) != nil
+  end
 
-  def lifted?(root, commit, _change, "change:" <> name),
-    do: archived?(root, commit, name) or landed?(root, commit, name)
+  def lifted?(root, commit, _change, "change:" <> on) do
+    name = change_wait(on)
+    archived?(root, commit, name) or landed?(root, commit, name)
+  end
 
   def lifted?(root, _commit, _change, "load:" <> dir),
     do: Lagrange.Loop.LoadAdmission.lifted?(dir, root: root)
 
+  def lifted?(_root, _commit, _change, "env:" <> _cause), do: true
+
   def lifted?(_root, _commit, _change, _target), do: false
+
+  @doc "How many environment holds of one task alert the orchestrator (`coding-loop/FR-10018`)."
+  @spec env_limit() :: pos_integer()
+  def env_limit, do: 3
+
+  @doc "The environment holds task `id` of `change` met in `root`."
+  @spec env_holds(Path.t(), String.t(), String.t()) :: non_neg_integer()
+  def env_holds(root, change, id) do
+    Event
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(
+      kind == "verdict" and change == ^change and task == ^id and
+        fragment("?->>'blocked_kind'", data) == "environment"
+    )
+    |> Ash.count!()
+  end
 
   defp archived?(root, commit, name) do
     case Git.run(root, ["ls-tree", "--name-only", commit, "openspec/changes/archive/"]) do
@@ -206,7 +323,8 @@ defmodule Lagrange.Loop.Blocked do
     end
   end
 
-  # Landed, not yet archived: the base's tasks.md of `name` ticks every task.
+  # Landed, not yet archived: the base's tasks.md of `name` ticks every task
+  # that is not deferred (`coding-loop/FR-2635`).
   defp landed?(root, commit, name) do
     case Git.run(root, ["show", "#{commit}:openspec/changes/#{name}/tasks.md"]) do
       {:ok, text} -> all_ticked?(text)
@@ -216,15 +334,8 @@ defmodule Lagrange.Loop.Blocked do
 
   # `coding-loop/FR-2045`: through the one reader, so an open or in-progress
   # task at any indent keeps the change unlanded.
-  defp all_ticked?(text) do
-    boxes =
-      for line <- String.split(text, "\n"),
-          task = Gatehouse.OpenSpec.Tasks.line(line),
-          task,
-          do: task.box
-
-    boxes != [] and Enum.all?(boxes, &(&1 == :ticked))
-  end
+  defp all_ticked?(text),
+    do: text |> Gatehouse.OpenSpec.Tasks.parse() |> Gatehouse.OpenSpec.DependencyMet.finished?()
 
   @doc "The waiting runs of `root` a blocked note holds, each with its hold's `verdict` event data."
   @spec held(Path.t()) :: [{struct(), map()}]

@@ -58,7 +58,7 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     test "`#{command}` blocks on a failing guard with its report", ctx do
       assert {output, 2} = hook("precommit.sh", bash(unquote(command), ctx.project), ctx, "1")
       assert output =~ "lib/broken.ex: fix: run mix format"
-      assert File.read!(ctx.log) == "gatehouse.step readonly\n"
+      assert File.read!(ctx.log) == "gatehouse.step readonly,test_integrity\n"
     end
   end
 
@@ -73,12 +73,12 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
 
     assert File.read!(ctx.log) ==
-             "gatehouse.step readonly\ngatehouse.step test_integrity\n"
+             "gatehouse.step readonly,test_integrity\n"
   end
 
   test "the guards an agent's commit runs name the agent as their actor", ctx do
     assert {_, 0} = hook("precommit.sh", bash("git commit -m x", ctx.project), ctx)
-    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\nagent\n"
+    assert File.read!(Path.join(ctx.dir, "actor.log")) == "agent\n"
   end
 
   for command <- ["git status", "git commit-tree abc", "ls commit", "git log --grep commit"] do
@@ -266,6 +266,21 @@ defmodule Gatehouse.OpenSpec.ClaudePluginTest do
       for file <- Path.wildcard(Path.join(@orchestrator, "**/*.md")) do
         refute File.read!(file) =~ ~r/\p{Cyrillic}/u, Path.relative_to(file, @package)
       end
+    end
+
+    @tag scenario: "coding-loop/FR-10013/S1"
+    test "it lands before it re-briefs and waits on no heavy check" do
+      text = File.read!(Path.join(@orchestrator, "SKILL.md"))
+      [_, delivery] = String.split(text, "## Delivery and effect\n", parts: 2)
+      [delivery | _] = String.split(delivery, "\n## ", parts: 2)
+
+      [before_lane] = Regex.run(~r/\*\*Before any new fix lane\*\*[^\n]+/, delivery)
+      assert before_lane =~ "unlanded hand-backs"
+      assert before_lane =~ "git log --grep"
+      assert before_lane =~ "instead of re-briefing"
+      assert delivery =~ "`mix lagrange.ship BRANCH...`"
+      assert delivery =~ "No train or landing waits on a heavy check"
+      assert text =~ "## Hotfixes"
     end
   end
 

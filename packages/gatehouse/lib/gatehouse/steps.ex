@@ -4,7 +4,7 @@ defmodule Gatehouse.Steps do
   `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
-  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
+  `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
   `{name, check_module}` for a `Gatehouse.Check`, and an extension's own
   `Gatehouse.Step`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
@@ -428,6 +428,17 @@ defmodule Gatehouse.Steps do
         fix:
           {:edit,
            "the ceiling above: its base value, or a person runs `mix gatehouse.ceiling.raise NAME VALUE --reason TEXT`"}
+    }
+  end
+
+  def step(:retired_helpers) do
+    %{
+      step({:retired_helpers, Gatehouse.Tests.RetiredHelpers})
+      | paths: [".gatehouse.exs", "retired_helpers.ceiling", "test/**/*.{ex,exs}"],
+        actor: false,
+        fix:
+          {:edit,
+           "the test above: call the replacement it names, or write the row value it names in retired_helpers.ceiling (`testing/FR-1838`)"}
     }
   end
 

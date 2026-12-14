@@ -883,8 +883,9 @@ defmodule Lagrange.Loop.Invariants do
       for {id, unit} <- units,
           unit =
             Map.merge(unit, %{
+              run: run_unit?(unit.unit),
               rise: unit.n - (samples[id] |> Enum.map(&List.last/1) |> Enum.min()),
-              quiet: unit.last > 0 and epoch - unit.last >= @quiet_s
+              quiet: not run_unit?(unit.unit) and unit.last > 0 and epoch - unit.last >= @quiet_s
             }),
           unit.rise >= @restart_rise or unit.quiet,
           do: {id, unit}
@@ -895,11 +896,16 @@ defmodule Lagrange.Loop.Invariants do
       Enum.map_reduce(stuck, heals, fn {id, unit}, heals ->
         done = heals[id] || 0
 
-        if done < @heals and Keyword.get(opts, :heal, true) do
-          heal(repo, unit, opts)
-          {stuck_finding(unit, done + 1, false), Map.put(heals, id, done + 1)}
-        else
-          {stuck_finding(unit, done, true), heals}
+        cond do
+          unit.run ->
+            {stuck_finding(unit, done, :run), heals}
+
+          done < @heals and Keyword.get(opts, :heal, true) ->
+            heal(repo, unit, opts)
+            {stuck_finding(unit, done + 1, false), Map.put(heals, id, done + 1)}
+
+          true ->
+            {stuck_finding(unit, done, true), heals}
         end
       end)
 
@@ -988,14 +994,24 @@ defmodule Lagrange.Loop.Invariants do
         "#{unit.unit} of #{unit.scope} #{why}; last error: #{unit.line}; heals run: #{heals} of #{@heals}",
       evidence: unit.file,
       act:
-        if(person?,
-          do: "the heals did not hold: read `journalctl --user -u #{unit.unit}` as #{unit.scope}",
-          else: "none: the checker stopped, rebuilt where a module was missing, and started it"
-        )
+        case person? do
+          :run ->
+            "none: a run's unit holds an open task, so the checker never stops it; " <>
+              "the watch ends it once it is dead or silent with no agent process"
+
+          true ->
+            "the heals did not hold: read `journalctl --user -u #{unit.unit}` as #{unit.scope}"
+
+          false ->
+            "none: the checker stopped, rebuilt where a module was missing, and started it"
+        end
     }
 
-    if person?, do: Map.put(finding, :person, true), else: finding
+    if person? == true, do: Map.put(finding, :person, true), else: finding
   end
+
+  # `coding-loop/FR-1957`: the transient unit of one run or answer, as the watch names it.
+  defp run_unit?(unit), do: unit =~ ~r/^lagrange-(loop-(run-)?[0-9a-f]{8}\.service$|answer-|run-)/
 
   defp systemctl(verb, scope, unit) do
     System.cmd("systemctl", ["--user", "-M", scope <> "@", verb, unit], stderr_to_stdout: true)

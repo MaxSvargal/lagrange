@@ -1,112 +1,217 @@
 #!/usr/bin/env bash
-# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-295, deployment/FR-359, deployment/FR-443,
-# deployment/FR-487, deployment/FR-1495, deployment/FR-2217).
+# Managed by ops/ansible (role loop_host, deployment/FR-258, deployment/FR-9340, deployment/FR-359, deployment/FR-443,
+# deployment/FR-487, deployment/FR-1495, deployment/FR-2217, deployment/FR-9181).
 #
-# Prove the mirror's main whole with every tier and move green forward on a pass:
-#   lagrange-green MIRROR PREPUSH_HELPER [REPO]
+# Prove the mirror's main and move green forward on a pass, one proof of the mirror at a time:
+#   lagrange-green [--all-tiers] MIRROR PREPUSH_HELPER [REPO]
 #
 # REPO names the repository marked prepush whose settings and clones the helper uses (deployment/FR-360);
-# without it the helper takes the first one. Run by the account's nightly lagrange-green-full.service, once per
-# repository marked prepush. A tip MIRROR/lagrange-green-full already
-# names is not proved again. Each proof writes SHA and `passed` or `failed LOG` there; a failure, a
-# refused start or a green that is not an ancestor of SHA leaves green and writes SHA and the log path
-# or reason to MIRROR/lagrange-green-failed. A start refused because every seat is busy waits for a
-# running proof and starts again. A proof the helper refused because main moved past SHA while it waited ("the base
-# is not the mirror's") proves the new tip instead, up to three times. Every other exit before the proof, but a running proof of the mirror, is a
-# failure too: a mirror with no main, or a lock that cannot be taken. When the mirror is not writable the reason
-# goes to $XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed instead.
+# without it the helper takes the first one. lagrange-check.service runs it after each push that moves main
+# (the mirror's post-receive writes MIRROR/lagrange-check-request), lagrange-green-full.service nightly with
+# --all-tiers, and the filler when the host is idle. Without --all-tiers a proof is `lagrange-prepush REPO main SHA`
+# (`mix check`) recorded in MIRROR/lagrange-check, and a tip that lagrange-check or lagrange-green-full already names
+# is not proved; with it, `lagrange-prepush REPO main SHA --nightly` (every tier) recorded in MIRROR/lagrange-green-full,
+# and only a tip lagrange-green-full names is skipped. Each record is SHA and `passed` or `failed LOG`.
+#
+# Coalescing (deployment/FR-9340): a lock per mirror holds one proof at a time; a start that finds a live holder exits
+# 0, since the holder proves the newest tip next. Each round removes the request and proves main's newest tip; the
+# rounds go on while main has moved to a tip not judged, so pushes during a proof cost one more proof, at the newest.
+# The exit is that of the last proof.
+#
+# A pass moves green forward, removes MIRROR/lagrange-green-failed and MIRROR/lagrange-green-culprit, and writes the tip
+# to MIRROR/lagrange-deploy-request when its .gatehouse.exs names `deploy:` (deployment/FR-1496). A failure, a refused
+# start or a green that is not an ancestor of SHA leaves green and writes SHA and the log path or reason to
+# MIRROR/lagrange-green-failed (or $XDG_STATE_HOME/lagrange-green/REPO/lagrange-green-failed when the mirror is not
+# writable). A start refused because every seat is busy waits for a running proof and starts again. A proof the helper
+# refused because main moved past SHA ("the base is not the mirror's") is followed by the next round, up to three times.
+#
+# A red proof bisects its batch (deployment/FR-9181): the red steps (`gatehouse: red STEP:`) and failing test files
+# (`PATH_test.exs:LINE`) of its log, run by lagrange-check-probe ($LAGRANGE_CHECK_PROBE) on the first-parent commits
+# after green, by halves, never on the red tip; the first red commit, or the tip, is the culprit, written with the
+# changes its Change: trailers name to MIRROR/lagrange-green-culprit as `RED<TAB>CULPRIT<TAB>CHANGES`. Nothing reverts.
 #
 # A proof that ends with 124, at a deadline or stopped as hung, is no verdict on main (deployment/FR-2217): the script
-# says "deadline, not a verdict", writes neither marker nor lagrange-green-full, so the tip is proved again, and exits 75.
+# says "deadline, not a verdict", writes neither marker nor record, so the tip is proved again, and exits 75.
 #
-# The proof unit records the `green-full` row of the verdict stream itself (lagrange-prepush, deployment/FR-359);
-# this script adds a row only for what the unit cannot see: a start refused or never made (`green-full`, red) and a
-# green that could not move (`green-move`, red).
-#
+# The proof unit records its verdict row itself (lagrange-prepush, deployment/FR-359); this script adds a row only for
+# what the unit cannot see: a start refused or never made (red) and a green that could not move (`green-move`, red).
 # After green moves, the mirror's post-receive hook forwards again, so a main it held reaches the forward URL
 # (deployment/FR-443); the forward never fails the proof.
 set -uo pipefail
 
-[ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-green MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
+all=""
+[ "${1:-}" = --all-tiers ] && { all=1; shift; }
+[ $# -eq 2 ] || [ $# -eq 3 ] || { printf 'usage: lagrange-green [--all-tiers] MIRROR PREPUSH_HELPER [REPO]\n' >&2; exit 2; }
 mirror="$1" helper="$2" repo="${3:-}"
 marker="$mirror/lagrange-green-failed"
 full="$mirror/lagrange-green-full"
+request="$mirror/lagrange-check-request"
+culprit_file="$mirror/lagrange-green-culprit"
 lock="$mirror/lagrange-green.lock.d"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/lagrange-green/${repo:-$(basename "$mirror" .git)}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
 verdict="${LAGRANGE_VERDICT:-$(command -v lagrange-verdict || true)}"
 stable_tag="${LAGRANGE_STABLE_TAG:-$(command -v lagrange-stable-tag || true)}"
+probe="${LAGRANGE_CHECK_PROBE:-$(command -v lagrange-check-probe || true)}"
+if [ -n "$all" ]; then
+  record="$full" nightly=--nightly gate=green-full
+else
+  record="$mirror/lagrange-check" nightly="" gate=prepush
+fi
 sha=""
 
+say() { printf 'lagrange-green: %s\n' "$*" >&2; }
+g() { git --git-dir="$mirror" "$@"; }
 write() { { printf '%s\t%s\n' "$sha" "$2" > "$1.$$"; } 2>/dev/null && mv "$1.$$" "$1"; }
-fail() {
+# The failure of this round: the marker, and status 1 for the exit.
+failed() {
   write "$marker" "$1" || { mkdir -p "$state" && write "$state/lagrange-green-failed" "$1"; }
-  exit 1
+  status=1
 }
 # A red row of gate $1 for the tip, naming step $2, when the writer is installed.
 red_row() {
   [ -z "$verdict" ] || [ -z "$sha" ] || "$verdict" end "$1" "$sha" "${INVOCATION_ID:-$$}" 1 failed="$2" || true
 }
 oneline() { printf '%s' "$1" | tr '\n\t' '  '; }
+judged() {
+  [ "$(cut -f1 "$record" 2>/dev/null)" = "$1" ] || { [ -z "$all" ] && [ "$(cut -f1 "$full" 2>/dev/null)" = "$1" ]; }
+}
 
-sha="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main 2>/dev/null)" || { sha=""; fail "$mirror has no main"; }
-[ "$(cut -f1 "$full" 2>/dev/null)" = "$sha" ] && exit 0
-short="${sha:0:8}"
+# The changes the Change: trailers of commit $1 name: its own, and for a merge those of what it merged.
+changes_of() {
+  {
+    g log -1 --format='%(trailers:key=Change,valueonly)' "$1"
+    if g rev-parse -q --verify "$1^2" > /dev/null; then
+      g log --format='%(trailers:key=Change,valueonly)' "$1^1..$1^2"
+    fi
+  } | sed '/^[[:space:]]*$/d' | sort -u | paste -sd, - | grep . || printf -- '-\n'
+}
 
-if ! mkdir "$lock" 2>/dev/null; then
-  holder="$(cat "$lock/pid" 2>/dev/null || true)"
-  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
-    printf 'lagrange-green: %s already proves %s\n' "$holder" "$mirror" >&2
-    exit 0
+# deployment/FR-9181: the culprit of the red tip $1 whose log is $2.
+bisect() {
+  local tip="$1" log="$2" steps files old lo hi mid culprit
+  steps="$(sed -n 's/^gatehouse: red \([^: ]*\):.*/\1/p' "$log" 2>/dev/null | sort -u | tr '\n' ' ')"
+  files="$(grep -oE '[^[:space:]]+_test\.exs:[0-9]+' "$log" 2>/dev/null | sed 's/:[0-9]*$//' | sort -u | tr '\n' ' ')"
+  [ -n "${steps// /}${files// /}" ] || return 0
+  old="$(g rev-parse -q --verify refs/heads/green || true)"
+  local -a batch=("$tip")
+  if [ -n "$old" ] && [ "$old" != "$tip" ] && g merge-base --is-ancestor "$old" "$tip"; then
+    mapfile -t batch < <(g rev-list --first-parent --reverse "$old..$tip")
   fi
-  rm -rf "$lock" 2>/dev/null
-  err="$(mkdir "$lock" 2>&1)" || { red_row green-full lock; fail "lock: $(oneline "$err")"; }
-fi
-echo "$$" > "$lock/pid"
-trap 'rm -rf "$lock"' EXIT
+  lo=0 hi=$((${#batch[@]} - 1))
+  if [ "$hi" -gt 0 ] && [ -z "$probe" ]; then
+    say "no lagrange-check-probe, so the batch of ${#batch[@]} commits is not bisected"
+    return 0
+  fi
+  while [ "$lo" -lt "$hi" ]; do
+    mid=$(((lo + hi) / 2))
+    # shellcheck disable=SC2086 # one word per step and per test file
+    if "$probe" "$mirror" "${batch[$mid]}" $steps -- $files > /dev/null 2>&1; then
+      say "probe ${batch[$mid]:0:8}: green on ${steps}-- ${files}"
+      lo=$((mid + 1))
+    else
+      say "probe ${batch[$mid]:0:8}: red on ${steps}-- ${files}"
+      hi=$mid
+    fi
+  done
+  culprit="${batch[$hi]}"
+  { printf '%s\t%s\t%s\n' "$tip" "$culprit" "$(changes_of "$culprit")" > "$culprit_file.$$" && mv "$culprit_file.$$" "$culprit_file"; } 2>/dev/null ||
+    say "the culprit ${culprit:0:8} could not be written to $culprit_file"
+  say "culprit of ${tip:0:8}: ${culprit:0:8}; fix forward, never revert"
+}
 
-moved=0
-while :; do
-  attempts=0
-  until started="$("$helper" ${repo:+"$repo"} main "$sha" --nightly 2>&1)"; do
+# One proof of $sha: 0 passed, 1 failed, 2 refused because main moved, 75 no verdict.
+prove() {
+  local short="${sha:0:8}" attempts=0 started running out code log
+  until started="$("$helper" ${repo:+"$repo"} main "$sha" $nightly 2>&1)"; do
     running="$(printf '%s' "$started" | grep -q 'seats of .* are busy' && printf '%s' "$started" | grep -o 'lagrange-prepush-[0-9a-f]\{8\}' | head -n 1)"
     attempts=$((attempts + 1))
     if [ -z "$running" ] || [ "$attempts" -gt 20 ]; then
-      red_row green-full start
-      fail "start refused: $(oneline "$started")"
+      red_row "$gate" start
+      failed "start refused: $(oneline "$started")"
+      return 1
     fi
     "$helper" --wait "${running#lagrange-prepush-}" > /dev/null 2>&1 || true
   done
 
   out="$("$helper" --wait "$short" 2>&1)"
   code=$?
-  [ "$code" -eq 0 ] && break
+  if [ "$code" -eq 0 ]; then
+    write "$record" passed
+    return 0
+  fi
   log="$(printf '%s\n' "$out" | sed -n 's/^prepush .* failed with .*; log //p' | head -n 1)"
   if [ "$code" -eq 124 ]; then
-    printf 'lagrange-green: deadline, not a verdict: prepush %s ended with 124%s; main is not marked red and the tip is proved again\n' \
-      "$short" "${log:+; log $log}" >&2
-    exit 75
+    say "deadline, not a verdict: prepush $short ended with 124${log:+; log $log}; main is not marked red and the tip is proved again"
+    return 75
   fi
-  tip="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
-  if [ "$moved" -lt 3 ] && [ -n "$tip" ] && [ "$tip" != "$sha" ] && [ -n "$log" ] &&
-    grep -q "the base is not the mirror's" "$log" 2>/dev/null; then
-    moved=$((moved + 1)) sha="$tip" short="${tip:0:8}"
-    continue
+  tip="$(g rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+  if [ -n "$tip" ] && [ "$tip" != "$sha" ] && [ -n "$log" ] && grep -q "the base is not the mirror's" "$log" 2>/dev/null; then
+    return 2
   fi
-  write "$full" "failed ${log:-prepush $short failed with $code}"
-  fail "${log:-prepush $short failed with $code}"
-done
-write "$full" passed
+  write "$record" "failed ${log:-prepush $short failed with $code}"
+  failed "${log:-prepush $short failed with $code}"
+  [ -z "$log" ] || bisect "$sha" "$log"
+  return 1
+}
 
-old="$(git --git-dir="$mirror" rev-parse -q --verify refs/heads/green || true)"
-if [ -n "$old" ] && ! git --git-dir="$mirror" merge-base --is-ancestor "$old" "$sha"; then
-  red_row green-move ancestor
-  fail "green $old is not an ancestor of $sha; green stays"
+# A pass of $sha: green forward, the forward, the deploy request.
+passed() {
+  local old hook
+  old="$(g rev-parse -q --verify refs/heads/green || true)"
+  if [ -n "$old" ] && ! g merge-base --is-ancestor "$old" "$sha"; then
+    red_row green-move ancestor
+    failed "green $old is not an ancestor of $sha; green stays"
+    return
+  fi
+  g update-ref refs/heads/green "$sha" ${old:+"$old"} || { red_row green-move update-ref; failed "green could not move to $sha"; return; }
+  status=0
+  rm -f "$marker" "$state/lagrange-green-failed" "$culprit_file"
+  [ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
+  hook="$mirror/hooks/post-receive"
+  if [ -x "$hook" ]; then
+    (cd "$mirror" && GIT_DIR=. LAGRANGE_FORWARD_WAIT=1 "$hook" < /dev/null) || true
+  fi
+  if g cat-file -p "$sha:.gatehouse.exs" 2> /dev/null | grep -Eq '(^|[^[:alnum:]_])deploy:'; then
+    { printf '%s\n' "$sha" > "$mirror/lagrange-deploy-request.$$" && mv "$mirror/lagrange-deploy-request.$$" "$mirror/lagrange-deploy-request"; } 2> /dev/null || true
+  fi
+}
+
+if ! mkdir "$lock" 2>/dev/null; then
+  holder="$(cat "$lock/pid" 2>/dev/null || true)"
+  if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+    say "$holder already proves $mirror; it proves the newest tip next"
+    exit 0
+  fi
+  rm -rf "$lock" 2>/dev/null
+  err="$(mkdir "$lock" 2>&1)" || {
+    sha="$(g rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
+    red_row "$gate" lock
+    failed "lock: $(oneline "$err")"
+    exit 1
+  }
 fi
-git --git-dir="$mirror" update-ref refs/heads/green "$sha" ${old:+"$old"} || { red_row green-move update-ref; fail "green could not move to $sha"; }
-rm -f "$marker" "$state/lagrange-green-failed"
-[ -z "$stable_tag" ] || "$stable_tag" "$mirror" "$sha" || true
-hook="$mirror/hooks/post-receive"
-if [ -x "$hook" ]; then
-  (cd "$mirror" && GIT_DIR=. LAGRANGE_FORWARD_WAIT=1 "$hook" </dev/null) || true
-fi
+echo "$$" > "$lock/pid"
+trap 'rm -rf "$lock"' EXIT
+
+status=0 moved=0
+while :; do
+  rm -f "$request" 2>/dev/null
+  sha="$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" || { sha=""; failed "$mirror has no main"; exit 1; }
+  judged "$sha" && break
+  say "proves ${sha:0:8}${all:+ with every tier}"
+  prove
+  case $? in
+    0) passed ;;
+    75) exit 75 ;;
+    2)
+      moved=$((moved + 1))
+      [ "$moved" -le 3 ] && continue
+      write "$record" "failed main moved past ${sha:0:8} more than three times"
+      failed "main moved past ${sha:0:8} more than three times"
+      ;;
+  esac
+  [ "$(g rev-parse -q --verify refs/heads/main 2>/dev/null)" != "$sha" ] || break
+done
+exit "$status"

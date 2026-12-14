@@ -9,7 +9,10 @@
 # while other light gates keep LANE_GATE_FLOOR and a heavy gate of class land keeps its ceiling;
 # a landing check (`--class land`) never waits behind lane runs: it takes the LANE_GATE_LAND_SEATS seats a lane claim
 # leaves free, runs below its idle floor while a lane run holds a seat, waits for the next free seat while lane claims
-# yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue
+# yield to it, and marks its heavy run GATEHOUSE_HEAVY_CLASS=land for the heavy queue;
+# testing/FR-1835/S1 and S2, --keep-going reaches the run and a step's --files run it on those paths only;
+# deployment/FR-9171/S1, a claim takes the free seat whose deps were fetched for the bundle's mix.lock first;
+# deployment/FR-9173/S1, a run's VMs get the host's cores over the weight of its gate
 defmodule LagrangeHost.LoopHostLaneGateTest do
   use ExUnit.Case, async: true
 
@@ -32,6 +35,8 @@ exec "$@"
     "mix" => ~S"""
     #!/bin/sh
     echo "mix $* in $(pwd) at $(git rev-parse HEAD 2>/dev/null) local_only=$GATEHOUSE_LOCAL_ONLY" >> "$STUB_LOG"
+    echo "budget ${GATEHOUSE_BUDGET_CORES:-none} over ${GATEHOUSE_RUN_WEIGHT:-none}"
+    [ -z "$GATEHOUSE_KEEP_GOING" ] || echo "keep going $GATEHOUSE_KEEP_GOING"
     if [ "$1" = precommit ]; then
       echo "precommit sees $(cat edit.txt 2>/dev/null || echo nothing)"
       [ -e "$STUB_MIX_FAIL" ] && { echo "** (Mix) precommit failed"; exit 3; }
@@ -63,6 +68,7 @@ exec "$@"
 |,
     "systemctl" => ~S|#!/bin/sh
 echo "systemctl $*" >> "$STUB_LOG"
+[ "$2" = list-units ] && echo "$6 loaded"
 exit 0
 |
   }
@@ -79,6 +85,7 @@ exit 0
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -88,7 +95,6 @@ exit 0
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
@@ -403,6 +409,62 @@ exit 0
     mirror = Path.join(dir, "srv/git/demo.git")
     for n <- 3..count//1, do: git(~w(clone -q #{mirror} #{seat(dir, n)}))
     [{"LAGRANGE_LANE_GATE_CONF", conf}]
+  end
+
+  describe "testing/FR-1835/S2" do
+    @describetag scenario: "testing/FR-1835/S2"
+
+    test "a step with --files runs on those files, not --all", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["step:format", "--files", "lib/a.ex,lib/b.ex"])
+
+      assert out =~
+               "heavy runs gatehouse.heavy -- mix gatehouse.step format --files lib/a.ex,lib/b.ex",
+             out
+
+      refute out =~ "--all", out
+    end
+
+    test "a precommit-step with --files runs light on those files", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {_out, 0} = entry(dir, bundle, [], ["precommit-step:format", "--files", "lib/a.ex"])
+
+      assert Enum.any?(
+               log_lines(dir),
+               &(&1 =~ ~r/^mix gatehouse.step format --files lib\/a.ex in /)
+             ),
+             Enum.join(log_lines(dir), "\n")
+    end
+
+    test "--files outside the tree or on another gate is refused before any run", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      for args <- [
+            ["step:format", "--files", "../etc/passwd"],
+            ["step:format", "--files", "/etc/passwd"],
+            ["step:format", "--files", "lib/a.ex;rm"],
+            ["precommit", "--files", "lib/a.ex"]
+          ] do
+        {out, 2} = entry(dir, bundle, [], args)
+        assert out =~ "lagrange-lane-gate: ", out
+      end
+
+      refute Enum.any?(log_lines(dir), &(&1 =~ ~r/^mix /)), Enum.join(log_lines(dir), "\n")
+    end
+  end
+
+  describe "testing/FR-1835/S1" do
+    @describetag scenario: "testing/FR-1835/S1"
+
+    test "--keep-going reaches the gate's run as GATEHOUSE_KEEP_GOING=1", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+
+      {out, 0} = entry(dir, bundle, [], ["precommit", "--keep-going"])
+
+      assert out =~ "keep going 1", out
+    end
   end
 
   describe "deployment/FR-527/S1" do
@@ -756,6 +818,7 @@ exit 0
       {out, 0} = entry(dir, bundle, env, ["precommit", "--class", "land"])
       assert out =~ "lane-gate: seat 1 of demo runs tree #{tree} in lagrange-runs.slice", out
 
+      File.rm_rf!(Path.join(logs(dir), "lane-gate-demo-green"))
       File.write!(Path.join(dir, "loadavg"), "13.00 12.00 11.00 9/400 4321\n")
       {out, 75} = entry(dir, bundle, env, ["precommit", "--class", "land"])
       assert out =~ "3 idle cores of 16, below the floor of 4 (LANE_GATE_LAND_FLOOR", out
@@ -860,6 +923,35 @@ exit 0
 
       {out, 0} = entry(dir, bundle)
       assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
+
+  describe "deployment/FR-9171/S1" do
+    @describetag scenario: "deployment/FR-9171/S1"
+
+    test "a claim takes the free seat on the base whose deps match the bundle's mix.lock",
+         %{tmp_dir: dir} do
+      %{bundle: bundle, tree: tree, commit: commit} = lane_bundle(dir)
+      pin = git(["rev-parse", "#{commit}:mix.lock"], cd: Path.join(dir, "lane"))
+      File.mkdir_p!(Path.join(seat(dir, 2), "deps"))
+      File.write!(Path.join(seat(dir, 2), "deps/.lock-hash"), pin <> "\n")
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ "lane-gate: seat 2 of demo runs tree #{tree} in lagrange-runs.slice", out
+    end
+  end
+
+  describe "deployment/FR-9173/S1" do
+    @describetag scenario: "deployment/FR-9173/S1"
+
+    test "a precommit's VMs get the host's cores over the light weight", %{tmp_dir: dir} do
+      %{bundle: bundle} = lane_bundle(dir)
+      body = File.read!(settings(dir))
+      assert body =~ "LANE_GATE_LIGHT_WEIGHT=4\n", body
+      assert body =~ "LANE_GATE_HEAVY_WEIGHT=13\n", body
+
+      {out, 0} = entry(dir, bundle)
+      assert out =~ ~r/^budget [1-9][0-9]* over 4$/m, out
     end
   end
 end

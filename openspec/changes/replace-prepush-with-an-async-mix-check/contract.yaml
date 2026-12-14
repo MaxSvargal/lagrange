@@ -1,0 +1,48 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-9340/S1
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9340/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9340/S3
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9340/S4
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9340/S5
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9340/S6
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9181/S1
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9181/S2
+    test: test/loop_host_green_proof_test.exs
+    app: lagrange_host
+  - id: coding-loop/FR-10023/S1
+    test: test/lagrange/loop/main_repair_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S1
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-045/S4
+    test: test/lagrange/loop/staging_test.exs
+    app: lagrange_loop
+  - id: verification/FR-066/S2
+    test: test/lagrange_gen/generated_app_gates_test.exs
+    app: lagrange_gen
+  - id: deployment/FR-9339/S1
+    test: test/loop_host_runs_slice_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9339/S2
+    test: test/lagrange/loop/watch_slice_test.exs
+    app: lagrange_loop

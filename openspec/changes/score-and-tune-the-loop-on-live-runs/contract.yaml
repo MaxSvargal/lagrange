@@ -1,0 +1,24 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-2190/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_live_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2190/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stand_live_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2191/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_score_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2192/S1
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-2192/S2
+    test: packages/lagrange_loop/test/lagrange/loop/stand_tuning_test.exs
+    app: lagrange_loop

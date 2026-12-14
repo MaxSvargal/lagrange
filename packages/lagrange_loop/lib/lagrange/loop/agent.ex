@@ -55,5 +55,25 @@ defmodule Lagrange.Loop.Agent do
 
   @callback turn(request(), opts :: keyword()) :: {:ok, turn()} | {:error, term()}
   @callback auth_status(opts :: keyword()) :: :ok | {:error, String.t()} | :unknown
-  @optional_callbacks auth_status: 1
+
+  @doc """
+  The harness kind this agent is (`model-access/FR-075`): `:claude_cli`,
+  `:codex_cli`, `:cursor_cli` or `:api`.
+  """
+  @callback kind() :: Lagrange.Loop.Agent.Kind.name()
+
+  @doc """
+  The kind's declaration of the adapter contract (`model-access/FR-075`,
+  `model-access/FR-076`): for each item of the contract
+  the mechanism that meets it, or `:none`.
+  """
+  @callback contract() :: Lagrange.Loop.Agent.Kind.contract()
+
+  @doc """
+  A finished turn's token usage per model, or `:not_reported` when the
+  harness gave none (`model-access/FR-076`). Never zeros for usage not read.
+  """
+  @callback usage(events :: [map()]) :: Lagrange.Loop.Agent.Kind.usage()
+
+  @optional_callbacks auth_status: 1, kind: 0, contract: 0, usage: 1
 end

@@ -152,3 +152,6 @@ packages/p/config/config.exs
 packages/p/CHANGELOG.md
 packages/p/test/p_test.exs
 openspec/changes/C/tasks.md
+
+# Renamed to Lagrange.Loop.Stand.ReplayCli by prove-no-run-stalls-on-the-simulation-stand (coding-loop/FR-2188); coder-sessions follows when a change next edits it.
+Lagrange.Loop.ReplayCli

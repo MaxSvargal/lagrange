@@ -12,7 +12,12 @@ defmodule Gatehouse.MergeDrivers do
 
   `regenerate` keeps the base side so the merge goes on; `regenerate/2`
   then rewrites each such file from its writer on the merged tree and
-  commits it in the merge.
+  commits it in the merge. The writer of a package snapshot is built in; any
+  other is the mix task `merge_writers:` in `.gatehouse.exs` names for the
+  file's glob (`coding-loop/FR-2691`).
+
+  `po` merges a gettext catalog by entry (`Gatehouse.MergeDrivers.Po`,
+  `coding-loop/FR-2690`).
   """
   @moduledoc tier: :public
 
@@ -20,15 +25,17 @@ defmodule Gatehouse.MergeDrivers do
 
   @box ~r/\A(?<head>\s*- \[)(?<box>[ xX~])(?<tail>\].*)\z/s
   @writers %{"api.snapshot" => :api, "test_kit.snapshot" => :test_kit}
+  @unset ["MIX_ENV", "MIX_DEPS_PATH", "MIX_BUILD_PATH", "MIX_BUILD_ROOT", "MIX_LOCKFILE"]
 
   @doc """
   The git config of each driver, for a checkout whose `tasks` script is
-  `script`; the `record` script (`Gatehouse.MergeDrivers.Record`,
-  `coding-loop/FR-961`) is its sibling.
+  `script`; the `record` (`Gatehouse.MergeDrivers.Record`,
+  `coding-loop/FR-961`) and `po` scripts are its siblings.
   """
   @spec config(Path.t()) :: [{String.t(), String.t()}]
   def config(script) do
     record = Path.join(Path.dirname(script), "record_merge.exs")
+    po = Path.join(Path.dirname(script), "po_merge.exs")
 
     [
       {"merge.tasks.name", "tasks.md checkboxes, the ticked side"},
@@ -36,14 +43,22 @@ defmodule Gatehouse.MergeDrivers do
       {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
       {"merge.regenerate.driver", "cp %O %A"},
       {"merge.record.name", "generated records, the side that names the merged tree"},
-      {"merge.record.driver", "elixir #{record} %O %A %B %P"}
+      {"merge.record.driver", "elixir #{record} %O %A %B %P"},
+      {"merge.po.name", "gettext catalogs, by msgctxt and msgid"},
+      {"merge.po.driver", "elixir #{po} %O %A %B %P %L"}
     ]
   end
 
-  @doc "Registers the drivers in the checkout at `root`."
+  @doc "Registers the drivers in the checkout at `root`, writing only the keys that differ."
   @spec register(Path.t(), Path.t()) :: :ok
-  def register(root, script) do
-    for {key, value} <- config(script) do
+  def register(root, script), do: set(root, config(script))
+
+  @doc false
+  @spec set(Path.t(), [{String.t(), String.t()}]) :: :ok
+  def set(root, pairs) do
+    for {key, value} <- pairs,
+        System.cmd("git", ["config", "--get", key], cd: root, stderr_to_stdout: true) !=
+          {value <> "\n", 0} do
       {_, 0} = System.cmd("git", ["config", key, value], cd: root, stderr_to_stdout: true)
     end
 
@@ -95,14 +110,56 @@ defmodule Gatehouse.MergeDrivers do
   @doc """
   Rewrites from its writer each file of `dir` with `merge=regenerate` that
   changed since `before`, and commits the result into `HEAD` when it is a
-  merge (else as a commit of its own). Fails naming a file with no writer or
+  merge (else as a commit of its own). A `merge_writers:` task runs once in
+  `dir` for all its files, with `env`. Fails naming a file with no writer or
   a writer that failed.
   """
   @spec regenerate(Path.t(), String.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
   def regenerate(dir, before, env \\ []) do
     with {:ok, paths} <- generated(dir, before),
-         :ok <- write_all(dir, paths) do
+         {built_in, rest} = Enum.split_with(paths, &Map.has_key?(@writers, Path.basename(&1))),
+         :ok <- write_all(dir, built_in),
+         :ok <- run_writers(dir, rest, env) do
       commit(dir, paths, env)
+    end
+  end
+
+  defp run_writers(_dir, [], _env), do: :ok
+
+  defp run_writers(dir, paths, env) do
+    writers = Gatehouse.Config.get(:merge_writers, [], dir)
+
+    owned =
+      Enum.map(paths, fn path ->
+        {path, Enum.find(writers, fn {glob, _args} -> Gatehouse.Glob.match?(glob, path) end)}
+      end)
+
+    case for({path, nil} <- owned, do: path) do
+      [] ->
+        owned
+        |> Enum.map(fn {_path, {_glob, args}} -> args end)
+        |> Enum.uniq()
+        |> Enum.reduce_while(:ok, fn args, :ok -> mix_writer(dir, args, env) end)
+
+      [path | _] ->
+        {:error,
+         "#{path} is declared merge=regenerate and has no writer; " <>
+           "name its mix task under merge_writers: in .gatehouse.exs"}
+    end
+  end
+
+  defp mix_writer(dir, args, env) do
+    env = Enum.map(@unset, &{&1, nil}) ++ env
+
+    case System.cmd("mix", args, cd: dir, env: env, stderr_to_stdout: true) do
+      {_, 0} ->
+        {:cont, :ok}
+
+      {out, status} ->
+        {:halt,
+         {:error,
+          "the writer `mix #{Enum.join(args, " ")}` exited #{status} in #{dir}:\n" <>
+            String.trim(out)}}
     end
   end
 
@@ -127,19 +184,13 @@ defmodule Gatehouse.MergeDrivers do
 
   defp write_all(dir, paths) do
     Enum.reduce_while(paths, :ok, fn path, :ok ->
-      case @writers[Path.basename(path)] do
-        nil ->
-          {:halt, {:error, "#{path} is declared merge=regenerate and has no writer"}}
-
-        listing ->
-          try do
-            package = Path.join(dir, Path.dirname(path))
-            File.write!(Path.join(dir, path), Api.render(package, listing))
-            {:cont, :ok}
-          rescue
-            error ->
-              {:halt, {:error, "the writer of #{path} failed: #{Exception.message(error)}"}}
-          end
+      try do
+        package = Path.join(dir, Path.dirname(path))
+        File.write!(Path.join(dir, path), Api.render(package, @writers[Path.basename(path)]))
+        {:cont, :ok}
+      rescue
+        error ->
+          {:halt, {:error, "the writer of #{path} failed: #{Exception.message(error)}"}}
       end
     end)
   end

@@ -23,7 +23,7 @@ defmodule MyApp.MixProject do
     ]
   end
 
-  def cli, do: [preferred_envs: [precommit: :test, prepush: :test]]
+  def cli, do: [preferred_envs: [precommit: :test, check: :test]]
 
   def application do
     [
@@ -40,7 +40,7 @@ defmodule MyApp.MixProject do
   defp aliases do
     [
       precommit: ["gatehouse.run precommit"],
-      prepush: ["gatehouse.run prepush"],
+      check: ["gatehouse.run prepush"],
       test: "test --no-start"
     ]
   end

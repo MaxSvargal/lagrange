@@ -3,8 +3,8 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
   The delivery check of the health pass (`coding-loop/FR-1915`): each Lagrange
   commit the host runs or pins, the commit of the last converge in the host's
   source record, the checkout the pass runs in and the git `lagrange` pin of each
-  product root a watch ticks in, against that checkout's `origin/green`, fetched
-  first. A commit that green moved past over `delivery_lag_hours` ago, by the
+  product root a watch ticks in, against that checkout's `origin/green`, which
+  lagrange-health-probe.service fetches (`deployment/FR-2637`). A commit that green moved past over `delivery_lag_hours` ago, by the
   reflog of `origin/green`, else by green's committer time, is one
   `delivery:lag:WHAT` finding.
   """
@@ -24,8 +24,6 @@ defmodule Lagrange.Loop.HealthPass.Delivery do
   def findings(nil, _source, _watched, _now, _limits), do: []
 
   def findings(root, source, watched, now, limits) do
-    Git.run(root, ["fetch", "--quiet", "origin", "+refs/heads/green:" <> @green])
-
     case Git.run(root, ["rev-parse", "--verify", "--quiet", @green <> "^{commit}"]) do
       {:ok, green} ->
         for {what, commit, from} <- deployed(root, source, watched),

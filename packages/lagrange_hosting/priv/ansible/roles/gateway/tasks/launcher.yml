@@ -31,13 +31,21 @@
     group: root
     mode: "0755"
 
+- name: The launch key's forced command, which takes connect workspace and passes every other verb to the launcher
+  ansible.builtin.template:
+    src: gateway-command.j2
+    dest: "{{ lagrange_gateway_command }}"
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Each verb the platform calls, run as the launch key runs it
   ansible.builtin.command:
     argv: >-
       {{ ['runuser', '-u', lagrange_gateway_account, '--', 'env',
           'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_gateway_uid, 'SSH_ORIGINAL_COMMAND=' ~ item]
          + lagrange_gateway_userns
-         + [lagrange_gateway_launcher, lagrange_gateway_slice_dir, lagrange_gateway_systemd_run, lagrange_gateway_socket] }}
+         + [lagrange_gateway_command, lagrange_gateway_slice_dir, lagrange_gateway_systemd_run, lagrange_gateway_socket] }}
   loop: [ping, conform]
   register: lagrange_gateway_verbs
   changed_when: false

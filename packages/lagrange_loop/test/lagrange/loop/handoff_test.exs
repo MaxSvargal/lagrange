@@ -8,9 +8,9 @@ defmodule Lagrange.Loop.HandoffTest do
 
   @note %{"done" => "wrote a", "fragile" => "a is thin on errors", "next" => "write b"}
 
-  # Two tasks in `lib/` share a directory, which joins them under
-  # batch_rule: :affinity (coding-loop/FR-347); these tests need the rotation.
-  @overlap "[batch_rule: :overlap]"
+  # These tests need the rotation; the budget alone would join two small tasks
+  # (coding-loop/FR-051).
+  @one_task "[batch_tasks: 1]"
 
   defp apart(ids),
     do: tasks(Enum.map(ids, fn {id, file} -> "#{id} Edit `lib/#{file}.ex`" end))
@@ -18,7 +18,7 @@ defmodule Lagrange.Loop.HandoffTest do
   @tag scenario: "coding-loop/FR-033/S1"
   test "the next session starts in the same worktree from the branch log and the last note",
        %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @overlap)
+    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @one_task)
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [
@@ -87,7 +87,7 @@ defmodule Lagrange.Loop.HandoffTest do
 
   @tag scenario: "coding-loop/FR-033/S4"
   test "two sessions of the coder share one system prompt and settings", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @overlap)
+    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @one_task)
 
     {{:ok, :converged, _}, script} =
       run_loop(root, ["c"], [%{write: %{"lib/a.ex" => "a"}}, %{write: %{"lib/b.ex" => "b"}}])
@@ -130,7 +130,7 @@ defmodule Lagrange.Loop.HandoffTest do
 
   @tag scenario: "coding-loop/FR-033/S6"
   test "no model turn runs between sessions and the note crosses as written", %{dir: dir} do
-    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @overlap)
+    root = repo!(dir, %{"c" => %{tasks: apart([{"1.1", "a"}, {"1.2", "b"}])}}, config: @one_task)
 
     {{:ok, :converged, loop}, script} =
       run_loop(root, ["c"], [

@@ -54,6 +54,7 @@ fun Gatehouse.Catches.record/3
 fun Gatehouse.Catches.record/4
 fun Gatehouse.Catches.step_red/3
 fun Gatehouse.Catches.step_red/4
+fun Gatehouse.ChangedFiles.added_lines/2
 fun Gatehouse.ChangedFiles.list/0
 fun Gatehouse.ChangedFiles.list/1
 fun Gatehouse.ChangedFiles.list/2
@@ -77,6 +78,8 @@ fun Gatehouse.Config.section/1
 fun Gatehouse.Config.section/2
 fun Gatehouse.Config.validate/1
 fun Gatehouse.Config.with_scoped/3
+fun Gatehouse.DebtMarkers.Annotation.at/2
+fun Gatehouse.DebtMarkers.marker/1
 fun Gatehouse.DocLinks.findings/2
 fun Gatehouse.DocLinks.globs/1
 fun Gatehouse.DocLinks.globs/2
@@ -282,6 +285,7 @@ fun Gatehouse.SourceRules.Telemetry.rules/1
 fun Gatehouse.SourceRules.TestHygiene.lower/1
 fun Gatehouse.SourceRules.TestHygiene.lower/2
 fun Gatehouse.SourceRules.TestHygiene.rules/1
+fun Gatehouse.SourceRules.UiReachability.check/1
 fun Gatehouse.SourceRules.ast/1
 fun Gatehouse.SourceRules.code/1
 fun Gatehouse.SourceRules.code_of/1
@@ -379,6 +383,8 @@ fun Gatehouse.Tests.Closure.unpassed/2
 fun Gatehouse.Tests.Closure.unpassed/3
 fun Gatehouse.Tests.Closure.unpassed_in/2
 fun Gatehouse.Tests.Closure.unpassed_in/3
+fun Gatehouse.Tests.GitEnv.isolate/0
+fun Gatehouse.Tests.GitEnv.location/0
 fun Gatehouse.Tests.HostEnvironment.capture/1
 fun Gatehouse.Tests.HostEnvironment.differences/2
 fun Gatehouse.Tests.Lanes.affected/1
@@ -461,6 +467,7 @@ fun Gatehouse.Tests.Store.environment/2
 fun Gatehouse.Tests.Store.failed?/2
 fun Gatehouse.Tests.Store.forget/2
 fun Gatehouse.Tests.Store.load_factor/0
+fun Gatehouse.Tests.Store.merge_shared/2
 fun Gatehouse.Tests.Store.misses/2
 fun Gatehouse.Tests.Store.passed?/2
 fun Gatehouse.Tests.Store.prune/2
@@ -507,10 +514,17 @@ fun Gatehouse.Tests.SuiteChecks.tests/1
 fun Gatehouse.Tests.SuiteChecks.tests/2
 fun Gatehouse.Tests.SuiteChecks.unkeyed/1
 fun Gatehouse.Tests.TmpDir.run/0
+fun Gatehouse.Verdict.build/3
+fun Gatehouse.Verdict.failed/1
+fun Gatehouse.Verdict.lookup/2
+fun Gatehouse.Verdict.lookup/3
+fun Gatehouse.Verdict.publish/3
+fun Gatehouse.Verdict.ref/1
 fun Gatehouse.Verdicts.all/1
 fun Gatehouse.Verdicts.describe/1
 fun Gatehouse.Verdicts.fetch/2
 fun Gatehouse.Verdicts.fetch/3
+fun Gatehouse.Verdicts.inputs/2
 fun Gatehouse.Verdicts.path/1
 fun Gatehouse.Verdicts.record/2
 module Gatehouse.AliasCheck
@@ -523,6 +537,8 @@ module Gatehouse.Catches
 module Gatehouse.ChangedFiles
 module Gatehouse.Check
 module Gatehouse.Config
+module Gatehouse.DebtMarkers
+module Gatehouse.DebtMarkers.Annotation
 module Gatehouse.DocLinks
 module Gatehouse.DocsReads
 module Gatehouse.Estate
@@ -569,12 +585,14 @@ module Gatehouse.SourceRules.Shell
 module Gatehouse.SourceRules.StageKills
 module Gatehouse.SourceRules.Telemetry
 module Gatehouse.SourceRules.TestHygiene
+module Gatehouse.SourceRules.UiReachability
 module Gatehouse.StaleDependents
 module Gatehouse.Step
 module Gatehouse.Steps
 module Gatehouse.Tests.Affected
 module Gatehouse.Tests.ChildEnv
 module Gatehouse.Tests.Closure
+module Gatehouse.Tests.GitEnv
 module Gatehouse.Tests.HostEnvironment
 module Gatehouse.Tests.Lanes
 module Gatehouse.Tests.Lanes.Table
@@ -592,6 +610,7 @@ module Gatehouse.Tests.SuiteChecks
 module Gatehouse.Tests.TmpDir
 module Gatehouse.Text
 module Gatehouse.UpstreamPins
+module Gatehouse.Verdict
 module Gatehouse.Verdicts
 module Mix.Tasks.Lagrange.Maintain
 task lagrange.maintain

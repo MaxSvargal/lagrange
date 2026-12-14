@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: runner_branches_per_turn_kind lower
+level: process
+depends_on: [finish-the-runner-split-and-hold-its-state-in-one-struct, route-each-task-by-its-tier]
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

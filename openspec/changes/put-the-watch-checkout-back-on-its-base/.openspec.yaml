@@ -1,0 +1,11 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: coding-loop
+origin: agent
+priority: 1
+metric: watch_restarts_without_pin_change lower

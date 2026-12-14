@@ -57,7 +57,7 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
   defp green(dir, mirror, code) do
     File.write!(Path.join(dir, "code"), "#{code}\n")
 
-    System.cmd(@green, [mirror, helper(dir), "demo"],
+    System.cmd(@green, ["--all-tiers", mirror, helper(dir), "demo"],
       stderr_to_stdout: true,
       env: [
         {"XDG_STATE_HOME", Path.join(dir, "state")},

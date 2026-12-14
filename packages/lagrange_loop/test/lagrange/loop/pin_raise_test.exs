@@ -1,11 +1,53 @@
 # protects: platform/FR-317 a raise lane moves one pin and hands on only a
 # green lane.
+# protects: coding-loop/FR-10014 an after_main pin follows its dependency's
+# main on every move and lands on compile.
 defmodule Lagrange.Loop.PinRaiseTest do
   use Lagrange.Loop.Case, async: true
 
   alias Lagrange.Loop.{Inbox, PinRaise}
 
   @key "pin-raise:dep"
+  @internal "u@a:/srv/git/"
+
+  # No estate on the machine running the tests reaches a raise.
+  setup %{dir: dir} do
+    Gatehouse.Config.put_scoped(:env, %{
+      "LAGRANGE_ESTATE" => nil,
+      "XDG_CONFIG_HOME" => Path.join(dir, "xdg")
+    })
+
+    Gatehouse.Config.put_scoped(:estate_host_copy, Path.join(dir, "etc/platform.exs"))
+    :ok
+  end
+
+  # An estate whose repository `product` pins `dep` in raise mode `mode`, and
+  # whose host `dev1` mirrors `dep` at `@internal`, which `root` and the
+  # returned environment read from the bare repositories under `under`.
+  defp estate!(dir, root, dep, mode, under) do
+    file = Path.join(dir, "platform.exs")
+
+    File.write!(file, """
+    %{
+      version: 1,
+      hosts: %{"dev1" => [address: "a", user: "u"]},
+      repos: %{
+        "#{dep}" => [role: :library, host: "dev1"],
+        "product" => [role: :product, pins: [#{dep}: [raise: :#{mode}]]]
+      }
+    }
+    """)
+
+    env = Gatehouse.Config.override(:env)
+    Gatehouse.Config.put_scoped(:env, Map.put(env, "LAGRANGE_ESTATE", file))
+    git!(root, ["config", "url.#{under}/.insteadOf", @internal])
+
+    [
+      {"GIT_CONFIG_COUNT", "1"},
+      {"GIT_CONFIG_KEY_0", "url.#{under}/.insteadOf"},
+      {"GIT_CONFIG_VALUE_0", @internal}
+    ]
+  end
 
   # A bare fixture dependency with commits A, G and M on `main`, `green` at
   # G unless `green: false`, and a side commit X that descends from none.
@@ -45,12 +87,17 @@ defmodule Lagrange.Loop.PinRaiseTest do
       use Mix.Project
 
       def project,
-        do: [app: :consumer, version: "0.1.0", deps: deps(), aliases: [precommit: &precommit/1]]
+        do: [
+          app: :consumer,
+          version: "0.1.0",
+          deps: deps(),
+          aliases: [precommit: &stub(&1, "PIN_RAISE_STUB"), compile: &stub(&1, "PIN_RAISE_COMPILE")]
+        ]
 
       defp deps, do: [#{entry}]
 
-      defp precommit(_) do
-        [code | output] = String.split(System.get_env("PIN_RAISE_STUB", "0"), ":", parts: 2)
+      defp stub(_, name) do
+        [code | output] = String.split(System.get_env(name, "0"), ":", parts: 2)
         IO.puts(Enum.join(output))
         if code != "0", do: exit({:shutdown, String.to_integer(code)})
       end
@@ -92,6 +139,8 @@ defmodule Lagrange.Loop.PinRaiseTest do
   end
 
   defp raise!(root, dir, stub, opts \\ []) do
+    {env, opts} = Keyword.pop(opts, :env, [])
+
     PinRaise.run(
       root,
       "dep",
@@ -99,7 +148,7 @@ defmodule Lagrange.Loop.PinRaiseTest do
         base: "main",
         prepare: false,
         worktrees: Path.join(dir, "wt"),
-        env: [{"PIN_RAISE_STUB", stub}]
+        env: [{"PIN_RAISE_STUB", stub} | env]
       ] ++
         opts
     )
@@ -358,5 +407,92 @@ defmodule Lagrange.Loop.PinRaiseTest do
     assert Enum.take(names, -1) == ["hand"]
     assert Enum.find_index(names, &(&1 == "pin")) < Enum.find_index(names, &(&1 == "precommit"))
     refute "raise" in names
+  end
+
+  @tag scenario: "platform/FR-317/S7"
+  test "a pin to a public host is raised from the internal mirror", %{dir: dir} do
+    fw = framework!(dir)
+    internal = Path.join(dir, "internal/lagrange.git")
+    git!(dir, ["clone", "-q", "--bare", fw.url, internal])
+    work = Path.join(dir, "framework")
+
+    write!(work, "packages/lagrange_fixture/lib/m.ex", "defmodule LagrangeFixture.M do\nend\n")
+    git!(work, ["add", "-A"])
+    git!(work, ["commit", "-q", "-m", "m"])
+    git!(work, ["push", "-q", internal, "HEAD:refs/heads/main"])
+
+    public = Path.join(dir, "public.git")
+    git!(dir, ["init", "-q", "--bare", "-b", "main", public])
+    git!(work, ["push", "-q", public, "#{fw.a}:refs/heads/main"])
+    root = product!(dir, %{fw | url: public})
+    env = estate!(dir, root, "lagrange", :after_green_main, Path.join(dir, "internal"))
+    File.rm_rf!(public)
+    url = @internal <> "lagrange.git"
+
+    assert {:handed, %{target: target}} =
+             PinRaise.run(root, "lagrange",
+               base: "main",
+               prepare: false,
+               worktrees: Path.join(dir, "wt"),
+               env: [{"LAGRANGE_PATH", nil} | env],
+               upgrade: upgrade(fw)
+             )
+
+    assert target == fw.g
+    branch = "train/pin-lagrange-" <> short(fw.g)
+    mirror = Path.join(dir, "consumer.git")
+
+    assert git!(mirror, ["show", branch <> ":mix.exs"]) =~
+             ~s|lagrange_source(git: #{inspect(url)}, ref: "#{fw.g}")|
+
+    assert git!(mirror, ["show", branch <> ":mix.lock"]) =~ ~s("#{url}", "#{fw.g}")
+    refute git!(mirror, ["show", branch <> ":mix.lock"]) =~ public
+
+    assert git!(mirror, ["log", "-1", "--format=%B", branch]) =~
+             "Pin-Raise: lagrange #{fw.a}..#{fw.g}"
+  end
+
+  @tag scenario: "coding-loop/FR-10014/S1"
+  test "an after_main raise lands on compile", %{dir: dir} do
+    dep = dependency!(dir)
+    root = consumer!(dir, dep)
+    env = estate!(dir, root, "dep", :after_main, dir)
+    mirror = Path.join(dir, "consumer.git")
+    main = commit(mirror, "main")
+
+    assert {:handed, %{target: target, steps: steps}} =
+             raise!(root, dir, "1:precommit ran", env: [{"PIN_RAISE_COMPILE", "0"} | env])
+
+    assert target == dep.m
+    assert Enum.map(steps, & &1.step) == ~w(raise deps.get compile land)
+    assert git!(mirror, ["rev-list", "--count", main <> "..main"]) == "1"
+    assert git!(mirror, ["rev-parse", "main^"]) == main
+    assert git!(mirror, ["show", "main:mix.exs"]) =~ ~s(ref: "#{dep.m}")
+    assert git!(mirror, ["show", "main:mix.lock"]) =~ dep.m
+
+    assert git!(mirror, ["log", "-1", "--format=%B", "main"]) =~
+             "Pin-Raise: dep #{dep.a}..#{dep.m}"
+
+    assert heads(mirror) == "main"
+    assert items(root) == []
+  end
+
+  @tag scenario: "coding-loop/FR-10014/S2"
+  test "an after_main raise that does not compile keeps the pin", %{dir: dir} do
+    dep = dependency!(dir)
+    root = consumer!(dir, dep)
+    env = estate!(dir, root, "dep", :after_main, dir)
+    mirror = Path.join(dir, "consumer.git")
+    main = commit(mirror, "main")
+
+    assert {:failed, %{step: "compile"}} =
+             raise!(root, dir, "0", env: [{"PIN_RAISE_COMPILE", "1:does not compile"} | env])
+
+    assert commit(mirror, "main") == main
+    assert heads(mirror) == "main"
+    assert [item] = items(root)
+    assert item.reason =~ dep.m
+    assert item.reason =~ "compile"
+    assert item.reason =~ "does not compile"
   end
 end

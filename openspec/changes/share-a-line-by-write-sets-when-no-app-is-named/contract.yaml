@@ -1,0 +1,42 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: coding-loop/FR-051/S1
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S2
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S3
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S4
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S5
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-051/S6
+    test: test/lagrange/loop/batch_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S1
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S2
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S3
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S4
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S5
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-349/S6
+    test: test/lagrange/loop/line_affinity_test.exs
+    app: lagrange_loop

@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-05
-status: draft
+status: approved
 metric: repair_runs_queued_behind_lane_runs lower
 level: platform
 depends_on: []

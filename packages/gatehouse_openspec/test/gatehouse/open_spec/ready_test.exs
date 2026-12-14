@@ -88,7 +88,7 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
 
     assert found(root, "c", :mix_task) == []
 
-    parsed = Gatehouse.OpenSpec.Tasks.parse(tasks(["1.1 Verify `mix nope.nope`."]))
+    parsed = Gatehouse.OpenSpec.Tasks.parse(tasks(["1.1 {tier: gate} Verify `mix nope.nope`."]))
     unreadable = Ready.tasks(Path.join(root, "missing"), "c", parsed)
     assert Enum.map(unreadable, & &1.kind) == [:estimate]
   end
@@ -120,7 +120,15 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
   @tag scenario: "verification/FR-1178/S4"
   test "verification/FR-1178/S4 a task without a token estimate is a warning, a sized one is not",
        %{tmp_dir: root} do
-    repo(root, %{"c" => %{"tasks.md" => tasks(["1.1 Plain", "1.2 Sized {tokens: 20000}"])}})
+    repo(root, %{
+      "c" => %{
+        "tasks.md" =>
+          tasks([
+            "1.1 Plain in `lib/a.ex` proves `verification/FR-1178/S4` {tier: deep}",
+            "1.2 Sized in `lib/a.ex` proves `verification/FR-1178/S4` {tokens: 20000} {tier: deep}"
+          ])
+      }
+    })
 
     assert [%{task: "1.1", level: :warning, kind: :estimate}] = Ready.change(root, "c")
   end
@@ -129,7 +137,7 @@ defmodule Gatehouse.OpenSpec.ReadyTest do
   test "verification/FR-1178/S5 approval carries the findings and still approves", %{
     tmp_dir: root
   } do
-    line = "1.1 Build. Verify `mix gatehouse.flake` passes. {tokens: 1000}"
+    line = "1.1 Build. Verify `mix gatehouse.flake` passes. {no-behavior: build} {tokens: 1000}"
 
     repo(root, %{
       "c" => %{

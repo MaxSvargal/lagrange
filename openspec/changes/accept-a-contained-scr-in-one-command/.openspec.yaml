@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-09
+status: approved
+metric: contained_scr_hand_commits lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: verification
+origin: agent

@@ -12,7 +12,7 @@ stores no prompt, description or text (`verification/FR-1128`).
 
 Two approved changes carry the machinery this draft reuses:
 
-- `pick-the-model-and-effort-by-task-class`: the class table
+- `route-each-task-by-its-tier`: the class table
   `loop: [models: [classes: [NAME: [model:, effort:, radii:]]]]`
   (`coding-loop/FR-165`), its config-load validation, `status` per
   class (`coding-loop/FR-166`).

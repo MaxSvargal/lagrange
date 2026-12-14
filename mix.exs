@@ -24,7 +24,7 @@ defmodule Lagrange.Workspace.MixProject do
     [
       preferred_envs: [
         precommit: :test,
-        prepush: :test,
+        check: :test,
         "gates.check": :test,
         "docs.rules": :test,
         fix: :test,
@@ -66,7 +66,7 @@ defmodule Lagrange.Workspace.MixProject do
       setup: [&install_git_hooks/1, &install_merge_driver/1, "deps.get"],
       "deps.loadpaths": &keep_consolidated/1,
       precommit: [&prepare_deps/1, GateSlot.alias("gatehouse.run precommit")],
-      prepush: [&prepare_deps/1, GateSlot.alias("gatehouse.run prepush", heavy: true)],
+      check: [&prepare_deps/1, GateSlot.alias("gatehouse.run prepush", heavy: true)],
       "gates.check": ["gatehouse.table", "ops.gate_freeze"],
       "docs.rules": ["gatehouse.doc_rules"],
       fix: ["gatehouse.fix"],
@@ -136,7 +136,9 @@ defmodule Lagrange.Workspace.MixProject do
           {"merge.regenerate.name", "generated files, rewritten by their writer after the merge"},
           {"merge.regenerate.driver", "cp %O %A"},
           {"merge.record.name", "generated records, the side that names the merged tree"},
-          {"merge.record.driver", record}
+          {"merge.record.driver", record},
+          {"merge.po.name", "gettext catalogs, by msgctxt and msgid"},
+          {"merge.po.driver", "elixir packages/gatehouse/priv/po_merge.exs %O %A %B %P %L"}
         ] do
       System.cmd("git", ["config", key, value], stderr_to_stdout: true)
     end

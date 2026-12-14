@@ -4,7 +4,6 @@
 # protects: coding-loop/FR-398 the staging deploy builds and installs a release
 # protects: coding-loop/FR-399 a failed build or install holds staging without a rollback
 # protects: coding-loop/FR-400 the release setting refuses what cannot deploy
-# protects: coding-loop/FR-320 the staging gate prepares its scratch worktree and records no verdict for a run that graded nothing
 # protects: coding-loop/FR-1987 a staging release is skipped where the host has no lagrange-serve
 defmodule Lagrange.Loop.StagingTest do
   use Lagrange.Loop.Case, async: false
@@ -37,15 +36,8 @@ defmodule Lagrange.Loop.StagingTest do
     )
   end
 
-  defp green!(root, sha, gate \\ "prepush"),
-    do:
-      :ok =
-        Gatehouse.Verdicts.record(root, %{
-          tree: tree(root, sha),
-          gate: gate,
-          status: "ok",
-          commit: sha
-        })
+  # The green pointer the host's check moved, as the checkout holds it.
+  defp green!(root, sha), do: git!(root, ["update-ref", "refs/remotes/origin/green", sha])
 
   # A scripted host: each command the deploy runs is sent to the test with
   # the directory it ran in; `answers` maps a command's head to its output
@@ -69,22 +61,7 @@ defmodule Lagrange.Loop.StagingTest do
     end
   end
 
-  # One watch tick; when it started the prepush of a head, the grade is
-  # awaited and the verdict read by the tick after it.
   defp staging_tick(root, answers, opts \\ []) do
-    first = watch_tick(root, answers, opts)
-
-    case first.staging do
-      {:waiting, "prepush runs on " <> _} ->
-        graded!(root)
-        watch_tick(root, answers, opts)
-
-      _ ->
-        first
-    end
-  end
-
-  defp watch_tick(root, answers, opts) do
     tick(
       root,
       Keyword.merge(
@@ -92,37 +69,6 @@ defmodule Lagrange.Loop.StagingTest do
         Keyword.take(opts, [:start])
       )
     )
-  end
-
-  defp graders(root),
-    do:
-      for(
-        {Staging, ^root, head} = name <- :global.registered_names(),
-        pid <- [:global.whereis_name(name)],
-        is_pid(pid),
-        do: {head, pid}
-      )
-
-  defp graded!(root) do
-    for {_head, pid} <- graders(root) do
-      ref = Process.monitor(pid)
-      assert_receive {:DOWN, ^ref, :process, ^pid, _}, 60_000
-    end
-
-    :ok
-  end
-
-  # A grade that reports its start and passes once the test releases it.
-  defp held_grade do
-    test = self()
-
-    fn dir ->
-      send(test, {:grading, git!(dir, ["rev-parse", "HEAD"]), self()})
-
-      receive do
-        :release -> %{passed: true, failing: [], findings: []}
-      end
-    end
   end
 
   def count_query(_event, _measurements, _meta, test), do: send(test, :query)
@@ -161,67 +107,6 @@ defmodule Lagrange.Loop.StagingTest do
 
   defp tag(root, name), do: git!(root, ["tag", "-l", "--format=%(contents)", name])
   defp today, do: Calendar.strftime(later(31), "%Y-%m-%d")
-
-  # A grader that reports the commit it ran on and answers `passed`; a red
-  # answer names a failing step, as a gate run that graded the tree does.
-  defp grader(passed) do
-    test = self()
-
-    fn dir ->
-      send(test, {:graded, git!(dir, ["rev-parse", "HEAD"])})
-
-      if passed,
-        do: %{passed: true, failing: [], findings: []},
-        else: %{
-          passed: false,
-          failing: ["format"],
-          findings: [%{step: "format", message: "lib/a.ex is not formatted"}]
-        }
-    end
-  end
-
-  # A `mix gatehouse.run` stand-in: in a checkout without `deps/` it fails
-  # before any step as mix does, else it passes one step.
-  @gate_script """
-  #!/bin/sh
-  if [ ! -d deps ]; then
-    echo 'Unchecked dependencies for environment test:'
-    echo '* jason (Hex package)'
-    echo '  the dependency is not available, run "mix deps.get"'
-    exit 1
-  fi
-  echo '{"name":"format","status":"ok","findings":[]}'
-  """
-
-  defp mix_gate(dir) do
-    path = Path.join(dir, "gate.sh")
-    File.write!(path, @gate_script)
-    File.chmod!(path, 0o755)
-    test = self()
-
-    fn scratch ->
-      send(test, {:graded, git!(scratch, ["rev-parse", "HEAD"])})
-      Lagrange.Loop.Gate.check(scratch, "prepush", "main", command: [path])
-    end
-  end
-
-  # The scripted host, where `mix deps.get` also fills `deps/` as mix does.
-  defp fetching(answers) do
-    run = host(answers)
-
-    fn argv, dir, env ->
-      if argv == ["mix", "deps.get"], do: File.mkdir_p!(Path.join(dir, "deps"))
-      run.(argv, dir, env)
-    end
-  end
-
-  defp prepared(runs, dir),
-    do:
-      for(
-        {["mix" | args], ^dir, env} <- runs,
-        {"MIX_ENV", "test"} in env,
-        do: Enum.join(args, " ")
-      )
 
   describe "a stable base" do
     @tag scenario: "coding-loop/FR-045/S1"
@@ -279,25 +164,10 @@ defmodule Lagrange.Loop.StagingTest do
       h = head(root)
       landed!(root, h)
 
-      # not graded green: the head is graded in a scratch worktree, red here
       assert {:waiting, reason} =
-               Staging.call(root, "orchestrator",
-                 now: later(10),
-                 cmd: host(@deployed),
-                 grade: grader(false)
-               )
+               Staging.call(root, "orchestrator", now: later(10), cmd: host(@deployed))
 
-      assert reason =~ "prepush"
-      graded!(root)
-
-      assert {:waiting, reason} =
-               Staging.call(root, "orchestrator",
-                 now: later(10),
-                 cmd: host(@deployed),
-                 grade: grader(false)
-               )
-
-      assert reason =~ "prepush failed"
+      assert reason =~ "no green pointer"
       assert deploys(ran()) == []
       assert ref(root) == nil
     end
@@ -354,96 +224,35 @@ defmodule Lagrange.Loop.StagingTest do
     end
 
     @tag scenario: "coding-loop/FR-045/S4"
-    test "coding-loop/FR-045/S4 a head not graded on prepush is graded in a scratch worktree first",
+    test "coding-loop/FR-045/S4 a base ahead of green deploys green and grades nothing",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
+      g = head(root)
+      green!(root, g)
+      File.write!(Path.join(root, "pushed.txt"), "a person's push\n")
+      git!(root, ["add", "pushed.txt"])
+      git!(root, ["commit", "-q", "-m", "a person's push"])
       h = head(root)
-      green!(root, h, "precommit")
+      refute h == g
 
-      assert {:waiting, reason} = staging_tick(root, @deployed, grade: grader(false)).staging
+      assert {:deployed, %{commit: ^g}} = staging_tick(root, @deployed).staging
 
-      assert reason =~ "prepush"
-      assert_received {:graded, ^h}
-      assert deploys(ran()) == []
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "failed"
-
-      assert {:waiting, _} = staging_tick(root, @deployed, grade: grader(true)).staging
-      refute_received {:graded, _}
+      assert_received {:worktree, ^g, []}
+      runs = ran()
+      assert [{["--host", "staging", "--json"], _}] = deploys(runs)
+      refute Enum.any?(runs, fn {argv, _, _} -> "gatehouse.run" in argv end)
+      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
+      assert ref(root) == g
     end
 
     @tag scenario: "coding-loop/FR-045/S4"
-    test "coding-loop/FR-045/S4 a green prepush in the scratch worktree deploys and is recorded",
+    test "coding-loop/FR-045/S4 without a green pointer nothing deploys and the wait names it",
          %{dir: dir} do
       root = product!(dir, "[host: :staging]")
-      h = head(root)
 
-      assert {:deployed, _} = staging_tick(root, @deployed, grade: grader(true)).staging
-
-      assert_received {:graded, ^h}
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
-      assert tag(root, "staging-#{today()}-1") =~ "landed: fixture"
-    end
-
-    test "coding-loop/FR-320/S1 a fresh scratch worktree is prepared before prepush grades it",
-         %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      h = head(root)
-      scratch = Path.join(Path.dirname(root), "worktrees/staging")
-      refute File.exists?(scratch)
-
-      assert {:deployed, %{commit: ^h}} =
-               staging_tick(root, [], cmd: fetching(@deployed), grade: mix_gate(dir)).staging
-
-      assert_received {:graded, ^h}
-      assert ["deps.get", "compile", "gatehouse.githooks"] = prepared(ran(), scratch)
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
-    end
-
-    test "coding-loop/FR-320/S2 a failed preparation records no verdict and is retried after a backoff",
-         %{dir: dir} do
-      root = product!(dir, "[host: :staging, quiet_minutes: 0]")
-      h = head(root)
-      now = DateTime.utc_now()
-      unfetchable = [{["mix", "deps.get"], {"** (Mix) could not reach hex.pm\n", 1}}]
-
-      assert {:waiting, reason} =
-               staging_tick(root, unfetchable, now: now, grade: grader(true)).staging
-
-      assert reason =~ "preparing the scratch worktree"
-      assert reason =~ "mix deps.get"
-      assert reason =~ "could not reach hex.pm"
-      refute_received {:graded, _}
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
-      assert length(for {["mix", "deps.get"], _, _} <- ran(), do: 1) == 1
-      assert Staging.held(root) == nil
-      assert staging_items(root) == []
-
-      assert {:waiting, reason} =
-               staging_tick(root, unfetchable, now: DateTime.add(now, 60), grade: grader(true)).staging
-
-      assert reason =~ "next try"
+      assert {:waiting, reason} = staging_tick(root, @deployed).staging
+      assert reason =~ "no green pointer"
       assert ran() == []
-
-      assert {:deployed, %{commit: ^h}} =
-               staging_tick(root, @deployed, now: DateTime.add(now, 6 * 60), grade: grader(true)).staging
-
-      assert_received {:graded, ^h}
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
-    end
-
-    test "coding-loop/FR-320/S3 a gate run that ends before any step records no verdict",
-         %{dir: dir} do
-      root = product!(dir, "[host: :staging, quiet_minutes: 0]")
-      h = head(root)
-      now = DateTime.add(DateTime.utc_now(), 60)
-
-      assert {:waiting, reason} = staging_tick(root, [], now: now, grade: mix_gate(dir)).staging
-
-      assert_received {:graded, ^h}
-      assert reason =~ "before any step"
-      assert reason =~ "the dependency is not available"
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
-      assert deploys(ran()) == []
     end
 
     @tag scenario: "coding-loop/FR-045/S5"
@@ -881,102 +690,7 @@ defmodule Lagrange.Loop.StagingTest do
     )
   end
 
-  defp short_sha(sha), do: String.slice(sha, 0, 12)
-
-  describe "the grade apart from the tick" do
-    test "the tick returns while the prepush runs and the tick after it deploys", %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      h = head(root)
-      grade = held_grade()
-
-      assert {:waiting, reason} = direct(root, h, grade: grade)
-      assert reason == "prepush runs on #{short_sha(h)}"
-      assert_receive {:grading, ^h, pid}, 30_000
-      assert deploys(ran()) == []
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush") == nil
-
-      send(pid, :release)
-      graded!(root)
-
-      assert {:deployed, %{commit: ^h}} = direct(root, h, grade: grade)
-      assert Gatehouse.Verdicts.fetch(root, tree(root, h), "prepush")["status"] == "ok"
-      assert length(deploys(ran())) == 1
-    end
-
-    test "a second tick on one candidate starts no second grade", %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      h = head(root)
-      grade = held_grade()
-
-      assert {:waiting, _} = direct(root, h, grade: grade)
-      assert_receive {:grading, ^h, pid}, 30_000
-
-      assert {:waiting, reason} = direct(root, h, grade: grade)
-      assert reason == "prepush runs on #{short_sha(h)}"
-      refute_receive {:grading, _, _}, 200
-      assert [{^h, _}] = graders(root)
-
-      send(pid, :release)
-      graded!(root)
-    end
-
-    test "a newer stable head stops the older candidate's grade", %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      old = head(root)
-      grade = held_grade()
-
-      assert {:waiting, _} = direct(root, old, grade: grade)
-      assert_receive {:grading, ^old, old_pid}, 30_000
-      ref = Process.monitor(old_pid)
-
-      git!(root, ["commit", "--allow-empty", "-m", "two"])
-      new = head(root)
-
-      assert {:waiting, reason} = direct(root, new, grade: grade)
-      assert reason == "prepush runs on #{short_sha(new)}"
-      assert_receive {:DOWN, ^ref, :process, _, :killed}, 5_000
-      assert_receive {:grading, ^new, new_pid}, 30_000
-      assert Staging.grader(root, old) == nil
-      assert [{^new, _}] = graders(root)
-      assert Gatehouse.Verdicts.fetch(root, tree(root, old), "prepush") == nil
-
-      send(new_pid, :release)
-      graded!(root)
-    end
-
-    test "a profile naming a verify host runs the prepush there", %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      h = head(root)
-      test = self()
-
-      check = fn _dir, gate, _base, opts ->
-        send(test, {:checked, gate, opts[:host], opts[:route]})
-        %{passed: true, failing: [], findings: []}
-      end
-
-      profile = %Lagrange.Loop.HostProfile{verify_host: "gate@check.example"}
-
-      assert {:waiting, _} = direct(root, h, check: check, profile: profile)
-      graded!(root)
-      assert_receive {:checked, "prepush", "gate@check.example", true}
-      assert {:deployed, %{commit: ^h}} = direct(root, h, check: check, profile: profile)
-    end
-
-    test "a profile with no verify host runs the prepush locally", %{dir: dir} do
-      root = product!(dir, "[host: :staging]")
-      h = head(root)
-      test = self()
-
-      check = fn _dir, gate, _base, opts ->
-        send(test, {:checked, gate, Keyword.has_key?(opts, :host)})
-        %{passed: true, failing: [], findings: []}
-      end
-
-      assert {:waiting, _} = direct(root, h, check: check, profile: nil)
-      graded!(root)
-      assert_receive {:checked, "prepush", false}
-    end
-
+  describe "one tick" do
     test "the reads of one tick do not grow with the live loops", %{dir: dir} do
       root = product!(dir, "[host: :staging, quiet_minutes: 30]")
       h = head(root)

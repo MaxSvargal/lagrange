@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-10
+status: approved
+level: platform
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: generated_migrations_refused_by_the_migration_check lower

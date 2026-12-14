@@ -9,7 +9,7 @@ defmodule Lagrange.Loop.FinishTest do
 
   alias Lagrange.Loop.{Land, Runner}
   alias Lagrange.Loop.Store.TaskRun
-  alias Lagrange.Loop.Test.ScriptedAgent
+  alias Lagrange.Loop.Stand.ScriptedAgent
 
   @config "[models: [coder: \"opus\", fallback: \"sonnet\"]]"
   @req "x/FR-#{200 + 1}"

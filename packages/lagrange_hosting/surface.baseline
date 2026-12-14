@@ -8,7 +8,7 @@ dead Lagrange.Hosting.SandboxProbe.run_capabilities/0
 test-only Lagrange.Hosting.Attachments.expire_release_retry/1
 test-only Lagrange.Hosting.Beam.Admission.register/1
 test-only Lagrange.Hosting.Beam.Eviction.evicted_detail/0
-test-only Lagrange.Hosting.Beam.WorkspaceProbe.run/2
+test-only Lagrange.Hosting.Beam.WorkspaceProbe.run/3
 test-only Lagrange.Hosting.Publish.Estimate.fixed/0
 test-only Lagrange.Hosting.PublishedHosts.hostnames/0
 test-only Lagrange.Hosting.PublishedHosts.wake/1

@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.Steward.HostActions do
   (`coding-loop/FR-361`), `Gatehouse.OpenSpec.Approve` with the trailer
   `Acted-By: steward` for an approval, and `Lagrange.Loop.Decide` in the
   ask's own repository (the row's `root`) for an answer, and for a close
-  with the run withdrawn (`coding-loop/FR-1656`). A model choice and a converge are not on the host yet: each
+  with the run withdrawn (`coding-loop/FR-1656`), or of an inbox item row
+  by closing the item (`coding-loop/FR-2262`). A model choice and a converge are not on the host yet: each
   returns an error, which the steward escalates. `command/3` is the text
   each verb runs, which a shadow pass names (`coding-loop/FR-497`).
   """
@@ -93,6 +94,20 @@ defmodule Lagrange.Loop.Steward.HostActions do
   end
 
   @impl true
+  def close(%{"row" => "item"} = trigger, reason, ctx) do
+    case Ash.get(Lagrange.Loop.Store.Item, trigger["item"]) do
+      {:ok, %{closed_at: nil} = item} ->
+        Inbox.close_item(item, reason)
+        {:ok, %{command: command({:close, reason}, trigger, ctx), result: "closed"}}
+
+      {:ok, _closed} ->
+        {:ok, %{command: command({:close, reason}, trigger, ctx), result: "already applied"}}
+
+      {:error, error} ->
+        {:error, Exception.message(error)}
+    end
+  end
+
   def close(trigger, reason, ctx) do
     root = run_root(trigger, ctx)
 
@@ -148,6 +163,9 @@ defmodule Lagrange.Loop.Steward.HostActions do
 
   def command({:answer, text}, trigger, _ctx),
     do: "Lagrange.Loop.Decide.decide #{trigger["run"]} #{inspect(text)}"
+
+  def command({:close, reason}, %{"row" => "item"} = trigger, _ctx),
+    do: "Lagrange.Loop.Inbox.close_item #{trigger["key"]} (#{reason})"
 
   def command({:close, reason}, trigger, _ctx),
     do: "Lagrange.Loop.Decide.decide #{trigger["run"]} (close, withdraw: #{reason})"

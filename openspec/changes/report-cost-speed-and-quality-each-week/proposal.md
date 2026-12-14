@@ -94,7 +94,7 @@ the design:
   landings prints its count and no ratio, and a ratchet never moves on
   it.
 - Risk: the lane-only changes this reads (`land-every-lane-through-one-queue`,
-  `pick-the-model-and-effort-by-task-class`,
+  `route-each-task-by-its-tier`,
   `queue-every-persons-decision-in-one-place`) may land later. Each
   figure that needs one prints `n/a (needs <change>)` until then.
 

@@ -17,7 +17,7 @@ defmodule Lagrange.Loop.Agent.Stream do
   def calls(events) do
     {order, by_key} =
       Enum.reduce(events, {[], %{}}, fn
-        %{"type" => "assistant", "message" => %{"id" => id, "usage" => usage} = message},
+        %{"type" => "assistant", "message" => %{"id" => id, "usage" => usage} = message} = event,
         {order, by_key} ->
           key = key(id, usage)
           order = if Map.has_key?(by_key, key), do: order, else: [key | order]
@@ -25,24 +25,33 @@ defmodule Lagrange.Loop.Agent.Stream do
           tools = previous.tools ++ tool_uses(message)
 
           {order,
-           Map.put(by_key, key, %{id: id, usage: usage, tools: Enum.uniq_by(tools, & &1["id"])})}
+           Map.put(by_key, key, %{
+             id: id,
+             usage: usage,
+             model: message["model"] || previous[:model],
+             parent: event["parent_tool_use_id"] || previous[:parent],
+             tools: Enum.uniq_by(tools, & &1["id"])
+           })}
 
         _event, acc ->
           acc
       end)
 
-    for key <- Enum.reverse(order), %{id: id, usage: usage, tools: tools} = by_key[key] do
+    for key <- Enum.reverse(order),
+        %{id: id, usage: usage, tools: tools, model: model, parent: parent} = by_key[key] do
       input = usage["input_tokens"] || 0
       creation = usage["cache_creation_input_tokens"] || 0
       read = usage["cache_read_input_tokens"] || 0
-      ttl = if is_map(usage["cache_creation"]), do: usage["cache_creation"], else: %{}
+      {write_5m, write_1h} = ttl_split(usage)
 
       %{
         id: id,
+        model: model,
+        parent: parent,
         input: input,
         cache_creation: creation,
-        cache_write_5m: ttl["ephemeral_5m_input_tokens"] || 0,
-        cache_write_1h: ttl["ephemeral_1h_input_tokens"] || 0,
+        cache_write_5m: write_5m,
+        cache_write_1h: write_1h,
         cache_read: read,
         output: usage["output_tokens"] || 0,
         context: input + creation + read,
@@ -63,12 +72,16 @@ defmodule Lagrange.Loop.Agent.Stream do
   @spec call(map()) :: {key(), map()} | nil
   def call(%{"type" => "assistant", "message" => %{"usage" => usage} = message}) do
     {_id, input, creation, read} = key = key(message["id"], usage)
+    {write_5m, write_1h} = ttl_split(usage)
 
     {key,
      %{
        key: key,
+       model: message["model"],
        input: input,
        cache_creation: creation,
+       cache_write_5m: write_5m,
+       cache_write_1h: write_1h,
        cache_read: read,
        output: usage["output_tokens"] || 0,
        context: input + creation + read,
@@ -94,6 +107,15 @@ defmodule Lagrange.Loop.Agent.Stream do
   @type key ::
           {String.t() | nil, non_neg_integer(), non_neg_integer(), non_neg_integer()}
 
+  # A call's cache writes by TTL; what the usage does not split is priced as
+  # one-hour writes, the dearer rate (`coding-loop/FR-2166`).
+  defp ttl_split(usage) do
+    ttl = if is_map(usage["cache_creation"]), do: usage["cache_creation"], else: %{}
+    five = ttl["ephemeral_5m_input_tokens"] || 0
+    hour = ttl["ephemeral_1h_input_tokens"] || 0
+    {five, hour}
+  end
+
   defp key(id, usage),
     do:
       {id, usage["input_tokens"] || 0, usage["cache_creation_input_tokens"] || 0,
@@ -101,12 +123,23 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   @doc "The largest context of one call in `events`, `0` when none reported usage."
   @spec peak([map()]) :: non_neg_integer()
-  def peak(events), do: events |> calls() |> Enum.map(& &1.context) |> Enum.max(fn -> 0 end)
+  def peak(events),
+    do:
+      events
+      |> calls()
+      |> Enum.reject(& &1.parent)
+      |> Enum.map(& &1.context)
+      |> Enum.max(fn -> 0 end)
 
   @doc "The turn's figures: usage summed over its calls with the cache writes by TTL, the first call's cache read and write and the limit readings (`coding-loop/FR-2106`), cost, tool calls and messages, tool wait, refused waits and polls (`coding-loop/FR-484`), ramp-up, the round of the first edit (`coding-loop/FR-2068`) and compaction."
-  @spec figures([map()], Lagrange.Loop.Weights.t()) :: map()
-  def figures(events, weights \\ Lagrange.Loop.Weights.defaults()) do
-    calls = calls(events)
+  @spec figures([map()], Lagrange.Loop.Weights.t(), Lagrange.Loop.Prices.t()) :: map()
+  def figures(
+        events,
+        weights \\ Lagrange.Loop.Weights.defaults(),
+        prices \\ Lagrange.Loop.Prices.defaults()
+      ) do
+    all_calls = calls(events)
+    {scout, calls} = Enum.split_with(all_calls, & &1.parent)
     result = result(events) || %{}
     sum = fn key -> calls |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
     waits = Lagrange.Loop.TurnWaits.counts(events)
@@ -120,17 +153,22 @@ defmodule Lagrange.Loop.Agent.Stream do
     counts = %{
       input: sum.(:input),
       cache_creation: sum.(:cache_creation),
+      cache_write_1h: sum.(:cache_write_1h),
       cache_read: sum.(:cache_read),
       output: output
     }
 
     first = List.first(calls) || %{cache_read: 0, cache_creation: 0}
 
-    Map.merge(counts, %{
+    priced = cost(events, all_calls, calls, output, prices)
+
+    counts
+    |> Map.merge(priced)
+    |> Map.merge(scout_figures(scout, weights))
+    |> Map.merge(%{
       weighted: Lagrange.Loop.Weights.weigh(counts, weights),
       calls: length(calls),
       cache_write_5m: sum.(:cache_write_5m),
-      cache_write_1h: sum.(:cache_write_1h),
       first_read: first.cache_read,
       first_write: first.cache_creation,
       readings: readings(events),
@@ -154,6 +192,126 @@ defmodule Lagrange.Loop.Agent.Stream do
       compacted: Enum.any?(events, &compaction?/1),
       usage_reported: calls != []
     })
+  end
+
+  # Each call priced by its own model (`coding-loop/FR-2166`): a call with no
+  # model by the turn's entry model, `<synthetic>` at 0, an unmatched model
+  # counted in `cost_unpriced_tokens`; the output the result reports beyond the
+  # calls' sum priced at the entry model's output price. Then the check against
+  # the CLI's own figure (`coding-loop/FR-2167`).
+  defp cost(events, all_calls, calls, output, prices) do
+    entry = entry_model(events, calls)
+
+    {usd, unpriced} =
+      Enum.reduce(all_calls, {0.0, 0}, fn call, {usd, unpriced} ->
+        case call.model || entry do
+          "<synthetic>" ->
+            {usd, unpriced}
+
+          model ->
+            case Lagrange.Loop.Prices.price(prices, model, call.context) do
+              nil -> {usd, unpriced + call.context + call.output}
+              p -> {usd + Lagrange.Loop.Prices.cost(p, one_hour(call)), unpriced}
+            end
+        end
+      end)
+
+    {usd, unpriced} =
+      Enum.reduce(shortfalls(events, all_calls, calls, output, entry), {usd, unpriced}, fn
+        {_model, 0}, acc ->
+          acc
+
+        {model, short}, {usd, unpriced} ->
+          case Lagrange.Loop.Prices.price(prices, model, 0) do
+            nil -> {usd, unpriced + short}
+            p -> {usd + short * p.output / 1_000_000, unpriced}
+          end
+      end)
+
+    usd = Float.round(usd, 10)
+    cli = for %{"type" => "result", "total_cost_usd" => n} <- events, is_number(n), do: n
+
+    gap =
+      with true <- unpriced == 0 and cli != [],
+           total = Enum.sum(cli),
+           true <- abs(total - usd) > 0.05 * max(total, usd) do
+        %{"computed" => usd, "cli" => total}
+      else
+        _ -> nil
+      end
+
+    %{cost: usd, cost_unpriced_tokens: unpriced, cost_gap: gap}
+  end
+
+  # Output the stream under-reports, per model. The result's `modelUsage` names
+  # each model's billed output (the scout's too, recorded stream
+  # `scout_call.jsonl`); each model's excess over its calls' sum is priced at its
+  # own output price. Without `modelUsage`, the result's usage output beyond the
+  # coder's calls goes to the entry model.
+  defp shortfalls(events, all_calls, calls, output, entry) do
+    billed =
+      Enum.reduce(events, %{}, fn
+        %{"type" => "result", "modelUsage" => mu}, acc when is_map(mu) ->
+          Enum.reduce(mu, acc, fn {model, u}, acc ->
+            n = if is_map(u) and is_integer(u["outputTokens"]), do: u["outputTokens"], else: 0
+            Map.update(acc, model, n, &(&1 + n))
+          end)
+
+        _, acc ->
+          acc
+      end)
+
+    if billed == %{} do
+      [{entry, max(output - (calls |> Enum.map(& &1.output) |> Enum.sum()), 0)}]
+    else
+      streamed =
+        Enum.reduce(all_calls, %{}, fn c, acc ->
+          Map.update(acc, c.model || entry, c.output, &(&1 + c.output))
+        end)
+
+      for {model, n} <- billed, do: {model, max(n - Map.get(streamed, model, 0), 0)}
+    end
+  end
+
+  # Cache writes the usage does not split by TTL are priced as one-hour writes.
+  defp one_hour(call) do
+    unsplit = max(call.cache_creation - call.cache_write_5m - call.cache_write_1h, 0)
+    %{call | cache_write_1h: call.cache_write_1h + unsplit}
+  end
+
+  # The scout's calls (`coding-loop/FR-2161`): those of events that carry a
+  # parent tool use id, summed apart from the coder's. The result's usage
+  # holds the coder's tokens alone (recorded stream `scout_call.jsonl`, CLI
+  # 2.1.340), so the coder's figures are the main chain's calls as reported.
+  defp scout_figures(scout, weights) do
+    sum = fn key -> scout |> Enum.map(&Map.fetch!(&1, key)) |> Enum.sum() end
+
+    counts = %{
+      input: sum.(:input),
+      cache_creation: sum.(:cache_creation),
+      cache_write_1h: sum.(:cache_write_1h),
+      cache_read: sum.(:cache_read),
+      output: sum.(:output)
+    }
+
+    %{
+      scout_calls: length(scout),
+      scout_input: counts.input,
+      scout_cache_creation: counts.cache_creation,
+      scout_cache_write_5m: sum.(:cache_write_5m),
+      scout_cache_write_1h: counts.cache_write_1h,
+      scout_cache_read: counts.cache_read,
+      scout_output: counts.output,
+      scout_weighted: Lagrange.Loop.Weights.weigh(counts, weights),
+      scout_over_100k: Enum.count(scout, &(&1.context > 100_000))
+    }
+  end
+
+  defp entry_model(events, calls) do
+    Enum.find_value(events, fn
+      %{"type" => "system", "subtype" => "init", "model" => m} when is_binary(m) -> m
+      _ -> nil
+    end) || Enum.find_value(calls, &(&1.model not in [nil, "<synthetic>"] && &1.model))
   end
 
   # The turn's time outside model calls (`coding-loop/FR-482`): the result's
@@ -231,10 +389,12 @@ defmodule Lagrange.Loop.Agent.Stream do
 
   @doc """
   The usage or rate limit that refused the turn `events` end, or `nil`:
-  `%{kind:, resets_at:, source:, text:}` with `kind` `:quota` for the weekly
-  limit and `:rate_limit` for any other, `resets_at` in epoch seconds or
+  `%{kind:, family:, resets_at:, source:, text:}` with `kind` `:quota` for a weekly
+  limit and `:rate_limit` for any other, `family` the model family its
+  rate-limit type names through `Lagrange.Models.limit_family/1` or `nil` for
+  a whole-account limit (`coding-loop/FR-2184`), `resets_at` in epoch seconds or
   `nil`, `source` `:event` for a rejected `rate_limit_event` and `:text` for
-  a result message alone, and the refusal's words.
+  a result message alone, and the refusal's words (`coding-loop/FR-2168`).
   """
   @spec limit([map()]) :: map() | nil
   def limit(events) do
@@ -254,6 +414,7 @@ defmodule Lagrange.Loop.Agent.Stream do
       {%{} = info, _} ->
         %{
           kind: kind(info["rateLimitType"]),
+          family: family(info["rateLimitType"]),
           resets_at: info["resetsAt"],
           source: :event,
           text: text || "rate limit rejected (#{info["rateLimitType"]})"
@@ -261,7 +422,13 @@ defmodule Lagrange.Loop.Agent.Stream do
 
       {nil, %{"is_error" => true}} when is_binary(text) ->
         if Regex.match?(limit_words(), text),
-          do: %{kind: kind(text), resets_at: reset_in(text), source: :text, text: text}
+          do: %{
+            kind: kind(text),
+            family: nil,
+            resets_at: reset_in(text),
+            source: :text,
+            text: text
+          }
 
       _ ->
         nil
@@ -276,6 +443,15 @@ defmodule Lagrange.Loop.Agent.Stream do
     do: if(Regex.match?(~r/seven_day|weekly|7-day/i, text), do: :quota, else: :rate_limit)
 
   defp kind(_), do: :rate_limit
+
+  defp family(type) when is_binary(type) do
+    case Lagrange.Models.limit_family(type) do
+      :unknown -> nil
+      family -> family
+    end
+  end
+
+  defp family(_), do: nil
 
   defp reset_in(text) do
     case Regex.run(~r/\|(\d{10})\b/, text) do

@@ -29,6 +29,15 @@ until a person noticed.
   refused loop started from: once the base moves, the watch starts the
   change again, so a fix of a red base frees it without retrying on every
   tick.
+- **An orphaned run resumes by rule up to the ceiling** (`coding-loop/FR-381`,
+  hotfixed 2026-12-13 from the RESHER runs 0e84c5fd, 4ac5e6ae, 5aba091a and
+  c61ae345, each "orphaned and waits on its ask; the watch answers it once,
+  then a person" with its work kept at `refs/loop/<run>/<task>`). The watch
+  answers a run's orphan ask by `rule:orphaned` each time the run is reaped
+  back to it, while it answered fewer than three times, so a kept tree
+  resumes with no person; the third repeat of the same failure addresses the
+  ask to the person. An ask the coder parked on is never the rule's. The
+  ceiling is the one of the change restart above.
 - A change with any loop that ended for another reason (crashed, stalled,
   parked, failed in its own run) keeps today's rule: never started again
   by the watch.
@@ -51,12 +60,15 @@ None.
 ### Modified Capabilities
 
 - `coding-loop`: `coding-loop/FR-015` gains scenarios S4 to S7.
+- `loop-resources`: `coding-loop/FR-381` answers an orphan ask up to the ceiling
+  and gains S8.
 
 ## Impact
 
 - `lagrange_loop`: `Lagrange.Loop.Watch` (which changes ran, the resume
   branch, the inbox item) and `Lagrange.Loop.Runner` (`:from` also takes
-  the branch to resume by change).
+  the branch to resume by change); `Lagrange.Loop.Reap` (the orphan answers and
+  their ceiling).
 
 ## Consumers
 

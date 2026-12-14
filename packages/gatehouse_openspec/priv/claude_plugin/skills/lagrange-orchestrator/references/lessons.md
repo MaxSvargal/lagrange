@@ -25,7 +25,10 @@ gets here: "Keep learning" at the end.
    symptoms.
    How: after a landing that changes a role, a gate or a host knob, compare
    each host's pin and deployed command with main, and name the expected
-   number with a check time.
+   number with a check time. Move a pin only with its task (the product's
+   upgrade task, `mix host.converge --follow-main` for a host repository),
+   never by editing `mix.exs` or `mix.lock`: a text edit left the lock on
+   the old sha and turned a product's `main` red. Then compare both shas. (advisory: an orchestrator practice, kept by review and not scanned)
 
 3. **Answer the cause, not the symptom.** Three stopgaps on one knob in a
    day mean the cause is upstream: stop tuning and trace the chain.
@@ -105,7 +108,9 @@ gets here: "Keep learning" at the end.
     hands back once.
     Why: stopping the agent after each task for a person commit spent many
     turns and tokens for no extra safety.
-    How: brief "finish all tasks, run the gate once, hand back once".
+    How: brief "finish all tasks, run the gate once, hand back once". Size
+    a lane by the context its session will hold (`session_tokens`), not by
+    a count of tasks; tasks of several changes may share one session.
 
 13. **Never stop a launched lane to make room.** Hold the loop on that
     lane's change instead (`pause --change C --by orchestrator`) and lift it
@@ -119,7 +124,9 @@ gets here: "Keep learning" at the end.
     worktrees and close their holes. Delete only a branch whose content main
     already holds, after a bundle backup.
     Why: a clean-up by hand deleted work that should have been merged.
-    How: merge-tree first; a conflict gets one agent who merges it. (advisory: an orchestrator practice, kept by review and not scanned)
+    How: merge-tree first; a conflict gets one agent who merges it. Before
+    you delete a repository or a folder, list the linked worktrees that
+    point into it (`.git/worktrees`); one delete broke about a hundred. (advisory: an orchestrator practice, kept by review and not scanned)
 
 15. **One lander per repository.** One session lands a repository; others
     hand it their branches.
@@ -173,9 +180,12 @@ gets here: "Keep learning" at the end.
     said it was faster, and fell back to it on any refusal, kept the loop
     host overloaded while the check host idled; the first fix added a host
     knob and a wait, and made it worse.
-    How: before you write a brief, ask for the simplest rule that gives the
-    person's outcome, and delete code rather than add it. A fix is done when
-    its effect shows on the real host (lesson 2).
+    How: before you write a brief, name the established practices that
+    apply (hermetic gates, fail closed, one source of truth, least
+    privilege, remove over toggle) and take the option they point to; a
+    gate never calls a paid or rate-limited service. Ask for the simplest
+    rule that gives the person's outcome, and delete code rather than add it. A fix is done when
+    its effect shows on the real host (lesson 2). (advisory: an orchestrator practice, kept by review and not scanned)
 
 22. **Work belongs to the loop, not to an agent account.** Any signed-in
     account must be able to continue any unfinished session, worktree or
@@ -184,8 +194,10 @@ gets here: "Keep learning" at the end.
     or out of quota, and the orchestrator blamed accounts for limits that
     were configuration.
     How: never park work because its account is unavailable; hand it to
-    another account and fix any place that ties work to one. The platform
-    change is the follow-up of lane lgacctany-1129. (advisory: an orchestrator practice, kept by review and not scanned)
+    another account and fix any place that ties work to one. A lane
+    continued on another account first merges the lane's pushed branch,
+    and every lane pushes its branch every commit or two, so a stop loses
+    at most one commit. (advisory: an orchestrator practice, kept by review and not scanned)
 
 23. **A coder decides itself and never stops on a question.** It hands in
     finished work for verification. Only a needed spec correction (a
@@ -198,6 +210,45 @@ gets here: "Keep learning" at the end.
     it (merge the base, stage and commit, retry the seat) or answers
     "decide yourself and record the choice". Briefs say the same
     (`lagrange-lane-protocol`, "Stop and escalate"). (advisory: an orchestrator practice, kept by review and not scanned)
+
+24. **Cite the specs before you decide.** Search the specs and the open
+    changes of the repository a decision touches, name the requirement ids
+    in the decision row and the brief, and design inside them. Where they
+    are silent or wrong, the answer is a draft, not a mechanism invented in
+    a role, a script or a brief.
+    Why: a lane was briefed with a per-account mechanism the specs had
+    already ruled out; it cost a run and was withdrawn, and the same
+    decisions were made anew in each session.
+    How: `grep -rn` the concept in `openspec/specs` and `openspec/changes`
+    and read the requirement; a brief without requirement ids is not sent.
+
+25. **Your own session is the largest token cost.** Every call of a long
+    session re-reads its whole context.
+    Why: one orchestrator session of thousands of calls at a nearly full
+    context spent an account's weekly limit, while the lanes it watched
+    ran on other accounts.
+    How: open a new window when `handoff --check` says it is due; replace
+    monitors and polling with a scheduled check; make one remote call per
+    cycle that prints only what changed; give large reads to an agent and
+    keep its conclusion; never re-read a file you have read. (advisory: an orchestrator practice, kept by review and not scanned)
+
+26. **Read state from its source, not from a wrapper, a log or a
+    watcher.** An event or a log row is a claim; the live process, the
+    remote ref and the deployed stamp are the state.
+    Why: a shell wrapper's `git log` dropped commits while a gate was
+    debugged, and log rows and watcher events named work as running or
+    stopped when the live process said the opposite.
+    How: before you act on an event, check the pid, `git ls-remote` and
+    the host's pin; run the plain binary (`/usr/bin/git`) when a result
+    looks wrong. (advisory: an orchestrator practice, kept by review and not scanned)
+
+27. **Change the platform skill, never your installed copy.** A rule you
+    learn comes here through a change ("Keep learning").
+    Why: an installed copy edited by hand fell behind the shipped skill by
+    nine reference files and kept rules the platform had replaced.
+    How: at the start of a session run
+    `mix gatehouse.openspec.skills --agents claude --check`
+    (`coding-loop/FR-380`) and reinstall when it names a file. (advisory: an orchestrator practice, kept by review and not scanned)
 
 ## Keep learning
 

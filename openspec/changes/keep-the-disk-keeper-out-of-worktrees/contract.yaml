@@ -1,0 +1,9 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: deployment/FR-2300/S1
+    test: test/loop_host_disk_keeper_test.exs
+    app: lagrange_host

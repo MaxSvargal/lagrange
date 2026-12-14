@@ -119,9 +119,12 @@ defmodule Lagrange.Loop.Prepared do
   `hit_rate` in percent, the count by `source`, the median wall of each
   step over the events that ran it (`steps_median_ms`) and the count of
   preparations that ran no mix command (`remote`, `coding-loop/FR-2129`).
+  A seed build (`source` `seed_build`, `coding-loop/FR-1633`) counts in
+  `seed_builds` and `seed_build_wall_median_ms` only.
   """
   @spec report([map()]) :: map()
-  def report(events) do
+  def report(all) do
+    {builds, events} = Enum.split_with(all, &(&1["source"] == "seed_build"))
     walls = Enum.map(events, &(&1["wall_ms"] || 0))
     cpus = Enum.map(events, &(&1["cpu_ms"] || 0))
     hits = Enum.count(events, &(&1["hit"] == true))
@@ -140,7 +143,9 @@ defmodule Lagrange.Loop.Prepared do
       "wall_p90_ms" => rank(walls, 0.9),
       "cpu_median_ms" => rank(cpus, 0.5),
       "hit_rate" => if(events == [], do: nil, else: round(hits * 100 / length(events))),
-      "sources" => Enum.frequencies_by(events, &(&1["source"] || "cold"))
+      "sources" => Enum.frequencies_by(events, &(&1["source"] || "cold")),
+      "seed_builds" => length(builds),
+      "seed_build_wall_median_ms" => rank(Enum.map(builds, &(&1["wall_ms"] || 0)), 0.5)
     }
   end
 
@@ -164,7 +169,14 @@ defmodule Lagrange.Loop.Prepared do
       "seed hit rate: #{report["hit_rate"]} percent"
     ] ++
       if(steps == "", do: [], else: ["steps: median #{steps}"]) ++
-      ["without a mix command: #{report["remote"] || 0}"]
+      ["without a mix command: #{report["remote"] || 0}"] ++
+      if(report["seed_builds"] in [nil, 0],
+        do: [],
+        else: [
+          "seed builds: #{report["seed_builds"]}, wall median " <>
+            seconds(report["seed_build_wall_median_ms"])
+        ]
+      )
   end
 
   defp seconds(ms), do: "#{Float.round(ms / 1000, 1)} s"

@@ -15,6 +15,10 @@ the read-only `seats` line (`coding-loop/FR-1920`).
   landing falls back to a full precommit that waits for a seat, so credo and Cyrillic reds that the fast tier finds in
   a minute are found an hour later.
 - The owner, 2026-12-04 (translated): "there have to be fast checks".
+- 2026-12-10, orchestrator readings on 178 and 130: Lagrange's `affected` step is mostly queue wait, and a healthy
+  RESHER prepush holds a heavy seat about 3000-3700 s, so a landing queued behind lane prepushes waits up to an hour.
+  `deployment/FR-2308` of `cut-the-prepush-wall-to-a-third` keeps a heavy seat for landings beside this change's
+  light-gate floor.
 
 ## What Changes
 

@@ -128,6 +128,11 @@ defmodule Lagrange.Product.Dsl do
       payments: [
         type: :module,
         doc: "The payment provider module the billing extension charges through."
+      ],
+      cache_read_weight: [
+        type: {:custom, __MODULE__, :weight, []},
+        doc:
+          "What one platform-funded cache-read token counts in credit usage, in `(0, 1]` of an ordinary input token; full weight when unset (`metering/FR-043`)."
       ]
     ]
   }
@@ -474,4 +479,10 @@ defmodule Lagrange.Product.Dsl do
     ],
     transformers: [Transformers.DefaultChannels, Transformers.Check],
     verifiers: [Verifiers.Modules, Verifiers.Extensions, Verifiers.Integrations]
+
+  @doc false
+  def weight(weight) when is_number(weight) and weight > 0 and weight <= 1, do: {:ok, weight}
+
+  def weight(other),
+    do: {:error, "expected a number in (0, 1] for cache_read_weight, got: #{inspect(other)}"}
 end

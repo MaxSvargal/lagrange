@@ -19,15 +19,29 @@
       0 to measure the cores (deployment/FR-539)
     quiet: true
 
-- name: The lane-gate admission reads a CPU pressure bound over 0 and at most 100 (`deployment/FR-1587`)
+- name: The lane-gate admission reads pressure bounds over 0 and at most 100 (`deployment/FR-1587`, `deployment/FR-2638`)
   ansible.builtin.assert:
     that:
-      - lagrange_loop_lane_gate_cpu_pressure | string is match('^[0-9]+(\.[0-9]+)?$')
-      - lagrange_loop_lane_gate_cpu_pressure | float > 0
-      - lagrange_loop_lane_gate_cpu_pressure | float <= 100
+      - lookup('vars', item) | string is match('^[0-9]+(\.[0-9]+)?$')
+      - lookup('vars', item) | float > 0
+      - lookup('vars', item) | float <= 100
     fail_msg: >-
-      lagrange_loop_lane_gate_cpu_pressure is {{ lagrange_loop_lane_gate_cpu_pressure }}; it takes a number over 0 and at
-      most 100, the CPU pressure some avg60 at or over which a lane-gate claim waits (deployment/FR-1587)
+      {{ item }} is {{ lookup('vars', item) }}; it takes a number over 0 and at most 100, the pressure past which a
+      lane-gate claim waits (deployment/FR-1587, deployment/FR-2638)
+    quiet: true
+  loop:
+    - lagrange_loop_lane_gate_cpu_pressure
+    - lagrange_loop_lane_gate_mem_pressure
+
+- name: The lane-gate admission reads a memory pressure bound over 0 and at most 100 (`deployment/FR-9175`)
+  ansible.builtin.assert:
+    that:
+      - lagrange_loop_lane_gate_mem_full_avg10 | string is match('^[0-9]+(\.[0-9]+)?$')
+      - lagrange_loop_lane_gate_mem_full_avg10 | float > 0
+      - lagrange_loop_lane_gate_mem_full_avg10 | float <= 100
+    fail_msg: >-
+      lagrange_loop_lane_gate_mem_full_avg10 is {{ lagrange_loop_lane_gate_mem_full_avg10 }}; it takes a number over 0
+      and at most 100, the memory pressure full avg10 at or over which a lane-gate claim waits (deployment/FR-9175)
     quiet: true
 
 - name: The lane-gate fallback peaks and memory reserve are whole numbers of MB over 0 (`deployment/FR-1587`)
@@ -99,6 +113,14 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: Beside it, the helper every fetch into a seat clone runs through, one at a time per clone (`deployment/FR-2301`)
+  ansible.builtin.copy:
+    src: lagrange-seat-fetch
+    dest: "{{ lagrange_loop_lane_gate | dirname }}/lagrange-seat-fetch"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+  tags: [lane_gate]
+
 - name: Beside it, the shield a run's command starts under, which refuses kill(-1) (`deployment/FR-1690`)
   ansible.builtin.copy:
     src: lagrange-killshield
@@ -131,6 +153,13 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
+- name: The probe that reruns a red check's failing steps and tests on one commit (`deployment/FR-9181`)
+  ansible.builtin.copy:
+    src: lagrange-check-probe
+    dest: "{{ lagrange_loop_check_probe }}"
+    owner: "{{ lagrange_loop_prepush_owner }}"
+    mode: "0755"
+
 - name: The entry that opens a lane for each dependency bump the mirror's main needs (`deployment/FR-431`)
   ansible.builtin.copy:
     src: lagrange-deps-drift
@@ -138,12 +167,10 @@
     owner: "{{ lagrange_loop_prepush_owner }}"
     mode: "0755"
 
-- name: The helper that refreshes the mirror's locks and lands them on green (deployment/FR-1498)
-  ansible.builtin.copy:
-    src: lagrange-deps-refresh
-    dest: "{{ lagrange_loop_deps_refresh }}"
-    owner: "{{ lagrange_loop_prepush_owner }}"
-    mode: "0755"
+- name: The retired lock refresh helper is gone
+  ansible.builtin.file:
+    path: "{{ lagrange_loop_green | dirname }}/lagrange-deps-refresh"
+    state: absent
 
 - name: The helper that cuts the day's stable tag once green and the canary agree (deployment/FR-487)
   ansible.builtin.copy:

@@ -3,8 +3,8 @@ defmodule Ops.Land do
   The orchestrator's landing of branches up to the push
   (`coding-loop/FR-249`): a `land/NAME` worktree from `origin/main` made
   by `Gatehouse.OpenSpec.LaneNew`, each branch merged as the orchestrator,
-  `origin/main` merged in, one whole `mix prepush`, then `origin/main` fetched again: when it
-  moved, it is merged and the prepush reruns once (`coding-loop/FR-251`).
+  `origin/main` merged in, one whole `mix check`, then `origin/main` fetched again: when it
+  moved, it is merged and the check reruns once (`coding-loop/FR-251`).
   After a merge that changed a `mix.lock`, `mix deps.get` runs in that
   lock's directory before the prepush (`coding-loop/FR-255`). It starts no
   real agent turn (`coding-loop/FR-1972`). It returns
@@ -19,9 +19,11 @@ defmodule Ops.Land do
   @ssh "ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200"
 
   @doc """
-  Prunes the finished worktrees of `branches` after they landed on a pushed
-  `main` (`testing/FR-1340`), printing each line. A failure prints one line
-  and changes nothing about the landing. Returns the lines.
+  Moves each of `branches` on `origin` to `refs/archive/BRANCH` when
+  `origin/main` holds its head there (`coding-loop/FR-10016`), then prunes their
+  finished worktrees after they landed on a pushed `main`
+  (`testing/FR-1340`), printing each line. A failure prints one line and
+  changes nothing about the landing. Returns the lines.
   """
   @spec prune(Path.t(), [String.t()]) :: [String.t()]
   def prune(root, branches) do
@@ -31,6 +33,8 @@ defmodule Ops.Land do
       Agent.update(lines, &[line | &1])
       Mix.shell().info(line)
     end
+
+    Enum.each(branches, &archive(root, String.replace_prefix(&1, "origin/", ""), report))
 
     try do
       %{freed: freed} = Gatehouse.Worktrees.Prune.run(root, only: branches, report: report)
@@ -104,7 +108,7 @@ defmodule Ops.Land do
          before = head(dir, env),
          :ok <- main(dir, env),
          :ok <- deps(mix, dir, before, env),
-         :ok <- gate(mix, dir, ["prepush"], env),
+         :ok <- gate(mix, dir, ["check"], env),
          :ok <- git(dir, ["fetch", "--prune", "origin"], env, "fetch origin") do
       case ancestor(dir, env) do
         :moved when rounds > 1 -> gated(mix, dir, env, rounds - 1)
@@ -266,6 +270,39 @@ defmodule Ops.Land do
     case cmd(dir, args, env) do
       {_, 0} -> :ok
       {out, _} -> {:error, "#{step} failed in #{dir}:\n" <> String.trim(out)}
+    end
+  end
+
+  defp archive(root, branch, report) do
+    ref = "refs/heads/" <> branch
+
+    with {out, 0} <- cmd(root, ["ls-remote", "origin", ref], []),
+         [head, ^ref | _] <- String.split(out),
+         {_, 0} <- cmd(root, ["fetch", "-q", "origin", "refs/heads/main", ref], []),
+         {:landed, {_, 0}} <-
+           {:landed, cmd(root, ["merge-base", "--is-ancestor", head, "FETCH_HEAD"], [])} do
+      args = [
+        "push",
+        "--atomic",
+        "--force-with-lease=#{ref}:#{head}",
+        "origin",
+        "#{head}:refs/archive/#{branch}",
+        ":" <> ref
+      ]
+
+      case cmd(root, args, [keepalive()]) do
+        {_, 0} -> report.("archived #{branch} at #{head} as refs/archive/#{branch}")
+        {out, _} -> report.("#{branch} not archived: " <> String.trim(out))
+      end
+    else
+      {:landed, _} ->
+        report.("#{branch} not archived: origin's #{branch} is not on main")
+
+      {out, status} when is_integer(status) ->
+        report.("#{branch} not archived: " <> String.trim(out))
+
+      _ ->
+        :ok
     end
   end
 

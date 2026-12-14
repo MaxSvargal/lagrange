@@ -300,6 +300,47 @@ defmodule Gatehouse.Tests.Store do
   @doc "The failed keys that already have a recorded pass: closure misses."
   def misses(store, failed_keys), do: Enum.filter(failed_keys, &passed?(store, &1))
 
+  @key_name ~r/\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\z/
+
+  @doc """
+  Copies into `store` each pass `source` holds that `store` lacks, reading
+  `source` and never writing it (`testing/FR-2079`). `source` is a directory,
+  or `HOST:PATH` read over ssh. `{:ok, merged}`, or `{:unreachable, why}`
+  when it cannot be listed.
+  """
+  @spec merge_shared(Path.t(), String.t()) ::
+          {:ok, non_neg_integer()} | {:unreachable, String.t()}
+  def merge_shared(store, source) do
+    with {:ok, keys} <- shared_keys(source) do
+      fresh = for key <- keys, key =~ @key_name, not passed?(store, key), do: key
+      Enum.each(fresh, &record(store, &1))
+      {:ok, length(fresh)}
+    end
+  end
+
+  defp shared_keys(source) do
+    case Regex.run(~r{\A([^/~:][^:]*):(.+)\z}, source) do
+      [_, host, path] -> remote_keys(host, path)
+      nil -> local_keys(Path.expand(source))
+    end
+  end
+
+  defp local_keys(dir) do
+    case File.ls(dir) do
+      {:ok, names} -> {:ok, names}
+      {:error, reason} -> {:unreachable, "#{dir}: #{:file.format_error(reason)}"}
+    end
+  end
+
+  defp remote_keys(host, path) do
+    args = ~w(-o BatchMode=yes -o ConnectTimeout=5) ++ [host, "ls", "-1", "--", path]
+
+    case System.cmd("ssh", args, stderr_to_stdout: true) do
+      {out, 0} -> {:ok, String.split(out, "\n", trim: true)}
+      {out, _} -> {:unreachable, "#{host}:#{path}: #{String.trim(out)}"}
+    end
+  end
+
   @doc "Removes keys recorded more than `days` days ago; returns how many."
   def prune(store, days) do
     cutoff = System.os_time(:second) - days * 86_400

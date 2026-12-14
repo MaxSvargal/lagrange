@@ -14,9 +14,12 @@ defmodule Lagrange.Loop.BatchRuleArmsTest do
 
   @s1 ["1.1 Edit `#{@batch}`", "1.2 Edit `#{@run}`", "1.3 Edit `#{@plan}`"]
 
+  # Each task leaves a peak the next task's estimate does not fit beside, so
+  # the budget ends each session (`coding-loop/FR-051`).
   defp run(dir, config) do
-    root = repo!(dir, %{"c" => %{tasks: tasks(@s1)}}, config: config)
-    steps = for f <- ~w(a b c), do: %{write: %{"lib/#{f}.ex" => f}}
+    body = tasks(Enum.map(@s1, &(&1 <> " {tokens: 50000}")))
+    root = repo!(dir, %{"c" => %{tasks: body}}, config: config)
+    steps = for f <- ~w(a b c), do: %{write: %{"lib/#{f}.ex" => f}, calls: [200_000]}
     {{:ok, :converged, loop}, script} = run_loop(root, ["c"], steps)
     {loop, script}
   end

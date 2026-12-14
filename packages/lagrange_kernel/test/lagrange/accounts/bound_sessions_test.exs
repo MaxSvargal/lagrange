@@ -194,9 +194,8 @@ defmodule Lagrange.Accounts.BoundSessionsTest do
     assert row(tenant, token)
   end
 
-  # The isolation kit's cases, without the per-member policy its actor cannot
-  # pass (`Lagrange.Platform.TestSupport.Isolation`): the tenant alone keeps
-  # one organization's sessions from another's.
+  # The isolation kit's cases without policies: the tenant alone keeps one
+  # organization's sessions from another's.
   for {BoundSession, kind} = isolation_case <-
         Lagrange.Resource.Test.Isolation.cases(Lagrange.Accounts) do
     @tag subject: "Lagrange.Accounts.BoundSession/isolation"

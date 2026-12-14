@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: approved
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: agent
+metric: live_run_databases_dropped_per_day lower

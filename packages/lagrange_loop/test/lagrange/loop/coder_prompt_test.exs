@@ -208,6 +208,7 @@ defmodule Lagrange.Loop.CoderPromptTest do
              ~r/Good: mix lagrange\.focus test\/a_test\.exs.*closing note/
 
     assert body["finish_the_turn"] =~ ~r/Bad: mix precommit; sleep/
+    assert body["finish_the_turn"] =~ "mix gatehouse.step source_rules"
     assert body["long_jobs"] =~ ~r/Good: .*with timeout \d+/
     assert body["long_jobs"] =~ ~r/Bad: .*run_in_background.*until .*sleep/
     assert body["long_jobs"] =~ "runner's gate"
@@ -221,11 +222,12 @@ defmodule Lagrange.Loop.CoderPromptTest do
     system = Lagrange.Loop.Prompt.system()
     assert system =~ "set `blocked` to an object with its `kind`"
 
-    for kind <- ~w(waits_on_task waits_on_change needs_person missing_machine),
-        do: assert(system =~ "`#{kind}`", kind)
+    for kind <- Lagrange.Loop.Blocked.kinds(), do: assert(system =~ "`#{kind}`", kind)
 
-    assert system =~
-             "The runner waits by itself on `waits_on_task` and `waits_on_change` and asks a person only for `needs_person` and `missing_machine`"
+    assert system =~ "an escalation, the only kinds that ask a person"
+    assert system =~ "Any other kind is refused: decide with the best practice"
+    refute system =~ "`needs_person`"
+    refute system =~ "`missing_machine`"
 
     assert system =~ "These are never blockers: a gate queued behind another run"
     assert system =~ "an edit to a test file that this change's tasks or contract declare"

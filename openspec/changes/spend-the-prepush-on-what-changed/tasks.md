@@ -69,10 +69,10 @@ Tasks 2.0 and 2.4 moved here from `slim-the-docker-tier` (tasks 12.1 and 11.1) a
 
 ## 5. Test tree
 
-- [ ] 5.1 Split `packages/lagrange_host/test/loop_host_prepush_test.exs` and `loop_host_checkouts_test.exs` by design D5 into modules of whole `describe` blocks, each with its own `# protects:` line, moving shared stubs to `LagrangeHost.LoopHostCase`. Verify the 31 and 22 tests all run and pass under their new files, `mix gatehouse.durations --serial` shows no split part over 40 s, and `mix test` in `packages/lagrange_host` is green. {no-behavior: tests moved between files, none changed} {tokens: 30000}
+- [x] 5.1 Split `packages/lagrange_host/test/loop_host_prepush_test.exs` and `loop_host_checkouts_test.exs` by design D5 into modules of whole `describe` blocks, each with its own `# protects:` line, moving shared stubs to `LagrangeHost.LoopHostCase`. Verify the 31 and 22 tests all run and pass under their new files, `mix gatehouse.durations --serial` shows no split part over 40 s, and `mix test` in `packages/lagrange_host` is green. {no-behavior: tests moved between files, none changed} {tokens: 30000}
 - [x] 5.2 Set the `sync` row of `packages/lagrange_kernel/test.ceiling` to the measured count (62 at `3cefcaf`, or the count the check prints when the task runs) with the tail `# change: spend-the-prepush-on-what-changed`. Verify the package test check prints no `sync` finding for `lagrange_kernel`. {no-behavior: a ceiling row records a measure} {tokens: 3000}
   Verify: `Gatehouse.Tests.SuiteChecks.counts("packages/lagrange_kernel")` gives `sync` 54 on 2026-11-19 (lane/speed-step-keys), the row's new value, so no `sync` overflow
 
 ## 6. Gates
 
-- [ ] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate spend-the-prepush-on-what-changed --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}
+- [x] 6.1 Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate spend-the-prepush-on-what-changed --strict`. Verify each exits 0. {no-behavior: gate runs; no logic} {tokens: 10000}

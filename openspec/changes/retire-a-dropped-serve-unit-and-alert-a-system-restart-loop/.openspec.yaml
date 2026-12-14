@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-11
+status: approved
+level: process
+depends_on: [stop-the-serve-crash-loop-and-the-shared-key-refusal]
+blast_radius: contained
+autonomy: attended
+stream: deployment
+origin: agent
+metric: loop_host_unit_restart_loops_and_refused_keys lower

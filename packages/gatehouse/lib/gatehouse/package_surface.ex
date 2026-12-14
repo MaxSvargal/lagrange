@@ -19,6 +19,8 @@ defmodule Gatehouse.PackageSurface do
   alias Gatehouse.PackageSurface.Callers
 
   @baseline "surface.baseline"
+  # How an unused export's line starts, printed and never counted (`platform/FR-145`).
+  @unused "unused: "
   @ceiling "options.ceiling"
   @package_dirs "{lib,test_kit}"
   @baseline_header "# Surface rows of this package (platform/FR-040, FR-041, FR-042); they only shrink."
@@ -669,8 +671,11 @@ defmodule Gatehouse.PackageSurface do
 
   @doc """
   `:ok`, or `{:warned, count}` printing as reported findings every unused
-  export or option, data form and env read `<package_root>/surface.baseline`
-  does not hold, and an option count over `<package_root>/options.ceiling`.
+  option, data form and env read `<package_root>/surface.baseline` does not
+  hold, and an option count over `<package_root>/options.ceiling`. A public
+  function of a public module no other package or product names is printed
+  once, with its module, and passes (`platform/FR-145`): a module's tier
+  already says whether others may name it.
   """
   def check(package_root, consumer_roots, exempt \\ []),
     do: check_with(package_root, uses(consumer_roots, package_root), exempt)
@@ -679,6 +684,15 @@ defmodule Gatehouse.PackageSurface do
     do: report(package_root, problems(package_root, uses, exempt))
 
   defp report(package_root, problems) do
+    {unused, problems} = Enum.split_with(problems, &String.starts_with?(&1, @unused))
+
+    if unused != [] do
+      Mix.shell().info("""
+      package_surface: #{relative(package_root, File.cwd!())}:
+      #{Enum.map_join(unused, "\n", &"  #{&1}")}
+      """)
+    end
+
     case problems do
       [] ->
         :ok
@@ -783,7 +797,7 @@ defmodule Gatehouse.PackageSurface do
     |> Enum.uniq()
     |> Enum.map(fn
       {module, functions} ->
-        "unused: #{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
+        "#{@unused}#{inspect(module)} #{Enum.map_join(functions, ", ", fn {name, arity} -> "#{name}/#{arity}" end)}: no other package or product names it"
 
       message ->
         message

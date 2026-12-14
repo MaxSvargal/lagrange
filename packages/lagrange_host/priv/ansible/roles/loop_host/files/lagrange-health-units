@@ -2,13 +2,22 @@
 # Managed by ops/ansible (role loop_host, deployment/FR-1616).
 #
 # Write the failed units and the lagrange timers of the system and of each loop account for the health pass:
-#   lagrange-health-units DIR ACCOUNT...
+#   lagrange-health-units [--probe | --disk] DIR ACCOUNT...
+#
+#   Without a mode it is the pass's own step and only reads what answers at once (deployment/FR-2637): failed,
+#   timers, agents, bare, lasterr, builds and fallback, each step under LAGRANGE_HEALTH_STEP_SECONDS (5); a step past
+#   it is its scope's unread file. --probe (lagrange-health-probe.service) writes what crosses the network or reads
+#   the journal: restarts, units, seats, killed, checkload and checkhost. --disk (lagrange-health-disk.service) writes
+#   seatdisk. Each mode stamps DIR/.stamp-probe or DIR/.stamp-disk with the Unix time it finished; the pass writes
+#   DIR/slow-host.txt, one line "KIND DETAIL" for a stamp older than LAGRANGE_HEALTH_PROBE_BOUND (600) or
+#   LAGRANGE_HEALTH_DISK_BOUND (10800) s, and one "pass ended RESULT" when DIR/.pass-result, the last pass's
+#   SERVICE_RESULT, is not success. A missing stamp is written with the pass's time, so its bound counts from then.
 #
 #   DIR/failed-SCOPE.txt holds `systemctl list-units --failed --plain --no-legend`, DIR/timers-SCOPE.txt the
 #   `systemctl show` of the lagrange*.timer units with times in UTC; SCOPE is `system` or the account. Each file is
 #   replaced whole, so the pass never reads half of one. When a scope's systemctl fails, DIR/unread-SCOPE.txt names
 #   the failure instead, and the pass reports it. DIR/restarts-ACCOUNT.txt lists the loop units that restarted in the
-#   last 15 min, DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of the check
+#   last 15 min, DIR/restarts-system.txt the system's lagrange-* and *-serve units that did (deployment/FR-2629), DIR/agents-host.txt the loops' agent sessions, and DIR/checkload-HOST.txt the load of the check
 #   host of /etc/lagrange/mix.env, read through `lagrange-lane-gate REPO load`. Runs as root (the service's
 #   ExecStartPre=+) to reach each account's user manager through `--user -M ACCOUNT@`.
 #
@@ -24,17 +33,30 @@
 #   /proc. With a check host, DIR/killed-host.txt holds its `lagrange-lane-gate REPO killed` lines, "killed EPOCH COUNT"
 #   (deployment/FR-1692); the pass raises killall:178 for a second with over 10.
 #
+#   DIR/forward-host.txt (deployment/FR-9180) names each forward target of a mirror past its refusal or time bound.
+#
+#   DIR/checkhost-HOST.txt (coding-loop/FR-2169) holds the last probe of each check host of /etc/lagrange/mix.env and the
+#   streak of its failures; a check host that cannot be read is never an unread-HOST file.
+#
+#   DIR/seatdisk-ACCOUNT.txt holds the size and the aborted-fetch garbage of each lane-gate seat clone of the account
+#   (coding-loop/FR-2242), each measured at most once an hour (coding-loop/FR-2633). DIR/bare-ACCOUNT.txt names each loop checkout of the account the collector found marked
+#   bare and set back to a work tree (deployment/FR-2625). DIR/checkout-ACCOUNT.txt names each loop checkout of the
+#   account off its row's branch or holding commits its mirror lacks (deployment/FR-2767).
+#
 #   DIR/units-ACCOUNT.txt holds the restart count, the newest journal time and the last error line of each active
 #   loop, run and answer unit (coding-loop/FR-1957). DIR/heartbeat.txt holds the Unix time of the collector's last run (coding-loop/FR-1956); the check host raises a
 #   person alert when it is older than 10 min.
 set -uo pipefail
 
-[ $# -ge 1 ] || { printf 'usage: lagrange-health-units DIR ACCOUNT...\n' >&2; exit 2; }
+mode=pass
+case "${1:-}" in --probe | --disk) mode="${1#--}" && shift ;; esac
+[ $# -ge 1 ] || { printf 'usage: lagrange-health-units [--probe | --disk] DIR ACCOUNT...\n' >&2; exit 2; }
 dir="$1"
 shift
 export TZ=UTC LC_ALL=C
 systemctl="${LAGRANGE_SYSTEMCTL:-systemctl}"
 journalctl="${LAGRANGE_JOURNALCTL:-journalctl}"
+step="${LAGRANGE_HEALTH_STEP_SECONDS:-5}"
 mkdir -p "$dir" || exit 1
 
 timers() {
@@ -60,6 +82,21 @@ restarts() {
     [ "${n:-0}" -gt 0 ] || continue
     line=$("$journalctl" --since=-15min -o cat --no-pager "_UID=$uid" "_SYSTEMD_USER_UNIT=$u" |
       grep -E '\*\* \(|error' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
+    printf '%s %s %s\n' "$u" "$n" "$line"
+  done
+}
+
+# The system's lagrange and serve units that restarted in the last 15 min (deployment/FR-2629): one line each,
+# `UNIT COUNT LINE`, as restarts() writes for an account, LINE the last line naming an error or an exit status. A
+# unit restarting on failure is activating, never failed, so the failed list alone misses it.
+sysrestarts() {
+  local units u n line
+  units=$("$systemctl" list-units --all --plain --no-legend 'lagrange-*.service' '*-serve.service' | awk '{ print $1 }') || return 1
+  for u in $units; do
+    n=$("$journalctl" --since=-15min -o cat --no-pager -u "$u" | grep -c 'Scheduled restart job')
+    [ "${n:-0}" -gt 0 ] || continue
+    line=$("$journalctl" --since=-15min -o cat --no-pager -u "$u" |
+      grep -E '\*\* \(|error|status=[0-9]' | tail -n 1 | tr -s '[:space:]' ' ' | cut -c1-300 | sed 's/ $//')
     printf '%s %s %s\n' "$u" "$n" "$line"
   done
 }
@@ -101,6 +138,7 @@ checkload() {
 }
 
 ps_cmd="${LAGRANGE_PS:-ps}" proc="${LAGRANGE_PROC:-/proc}"
+export dir systemctl journalctl ps_cmd proc
 builds() {
   local pid secs user comm cwd run kind
   "$ps_cmd" -e -o pid=,etimes=,user=,comm= | while read -r pid secs user comm; do
@@ -139,6 +177,84 @@ killed() {
   done
 }
 
+# The lane-gate seat clones of ACCOUNT (coding-loop/FR-2242): one line each under LAGRANGE_SEAT_ROOT (lane-gate) of its
+# home, `seat BYTES GARBAGE_BYTES PATH`, BYTES the clone's disk usage and GARBAGE_BYTES the size-garbage of
+# `git count-objects -v`, or `unread PATH REASON` when either cannot be read. A file that vanishes while du walks a
+# live seat leaves its total standing. A seat line is measured at most once per LAGRANGE_SEATDISK_SECONDS (3600) and
+# reprinted from DIR/.seatdisk-ACCOUNT.cache, "EPOCH<TAB>PATH<TAB>LINE", in between; an unread line is not kept
+# (coding-loop/FR-2633).
+seatdisk() {
+  local home d bytes kib line cache now kept
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  cache="$dir/.seatdisk-$1.cache"
+  now="$(date +%s)"
+  : > "$cache.$$" || return 1
+  for d in "$home/${LAGRANGE_SEAT_ROOT:-lane-gate}"/*/; do
+    d="${d%/}"
+    [ -e "$d/.git" ] || continue
+    kept="$(seat="$d" since="$((now - ${LAGRANGE_SEATDISK_SECONDS:-3600}))" \
+      awk -F '\t' '$2 == ENVIRON["seat"] && $1 > ENVIRON["since"] + 0 && NF == 3 { print; exit }' "$cache" 2>/dev/null)"
+    if [ -n "$kept" ]; then
+      printf '%s\n' "$kept" >> "$cache.$$"
+      printf '%s\n' "${kept##*$'\t'}"
+      continue
+    fi
+    bytes="$(timeout 600 du -sxb -- "$d" 2>/dev/null | awk 'NR == 1 { print $1 }')"
+    kib="$(git -c safe.directory='*' -C "$d" count-objects -v 2>/dev/null | awk '$1 == "size-garbage:" { print $2 }')"
+    if [ -z "$bytes" ]; then
+      printf 'unread %s du gave no total\n' "$d"
+    elif [ -z "$kib" ]; then
+      printf 'unread %s git count-objects failed\n' "$d"
+    else
+      line="$(printf 'seat %s %s %s' "$bytes" "$((kib * 1024))" "$d")"
+      printf '%s\t%s\t%s\n' "$now" "$d" "$line" >> "$cache.$$"
+      printf '%s\n' "$line"
+    fi
+  done
+  mv -f "$cache.$$" "$cache"
+}
+
+# The loop checkouts of ACCOUNT marked bare (deployment/FR-2625): each ~/loops/NAME whose .git/config sets
+# core.bare = true, which refuses every commit of the loop, is set back to false as the account, one line each,
+# `repaired PATH`, or `unrepaired PATH REASON` when the write fails, for the health pass to raise.
+barecheckouts() {
+  local home d err
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  for d in "$home/loops"/*/; do
+    d="${d%/}"
+    [ -f "$d/.git/config" ] || continue
+    [ "$(git config --file "$d/.git/config" --get core.bare 2>/dev/null)" = true ] || continue
+    if err="$(runuser -u "$1" -- git config --file "$d/.git/config" core.bare false 2>&1)"; then
+      printf 'repaired %s\n' "$d"
+    else
+      printf 'unrepaired %s %s\n' "$d" "$(printf '%s' "$err" | tail -n 1 | head -c 200)"
+    fi
+  done
+  return 0
+}
+
+# The loop checkouts of ACCOUNT off their base (deployment/FR-2767): each ~/loops/NAME whose HEAD is not the branch
+# LAGRANGE_LOOP_BRANCHES gives NAME ("NAME=BRANCH ..."), `off PATH HEAD BRANCH`, HEAD `detached` or the branch it is
+# on, and each whose HEAD holds commits no ref of its mirror's remote holds, `ahead PATH COUNT`.
+loopcheckouts() {
+  local home d name want on count
+  home="$(getent passwd "$1" | cut -d : -f 6)"
+  [ -n "$home" ] || return 0
+  for d in "$home/loops"/*/; do
+    d="${d%/}"
+    [ -e "$d/.git" ] || continue
+    name="${d##*/}"
+    want="$(tr ' ' '\n' <<< "${LAGRANGE_LOOP_BRANCHES:-}" | awk -F = -v n="$name" '$1 == n { print $2; exit }')"
+    on="$(git -c safe.directory='*' -C "$d" symbolic-ref -q --short HEAD 2>/dev/null || echo detached)"
+    [ -z "$want" ] || [ "$on" = "$want" ] || printf 'off %s %s %s\n' "$d" "$on" "$want"
+    count="$(git -c safe.directory='*' -C "$d" rev-list --count HEAD --not --remotes=origin 2>/dev/null)"
+    [ -z "$count" ] || [ "$count" = 0 ] || printf 'ahead %s %s\n' "$d" "$count"
+  done
+  return 0
+}
+
 fallbacks() {
   local account home since
   since="$(date -u -d '-1 hour' +%Y-%m-%dT%H:%M:%SZ)"
@@ -154,11 +270,19 @@ write() {
   local scope="$1" kind="$2" tmp
   shift 2
   tmp="$dir/.$kind-$scope.$$"
-  if "$@" >"$tmp" 2>"$tmp.err"; then
-    mv -f "$tmp" "$dir/$kind-$scope.txt"
-    rm -f "$tmp.err"
-    return 0
+  if [ "$mode" = pass ]; then
+    timeout "$step" bash -c '"$@"' _ "$@" >"$tmp" 2>"$tmp.err"
+  else
+    "$@" >"$tmp" 2>"$tmp.err"
   fi
+  case $? in
+    0)
+      mv -f "$tmp" "$dir/$kind-$scope.txt"
+      rm -f "$tmp.err"
+      return 0
+      ;;
+    124) printf 'timed out after %s s\n' "$step" >>"$tmp.err" ;;
+  esac
   { printf '%s %s: ' "$kind" "$scope"; head -c 300 "$tmp.err"; } >"$dir/unread-$scope.txt"
   rm -f "$tmp" "$tmp.err"
   return 1
@@ -169,6 +293,45 @@ scope() {
   shift
   write "$scope" failed failed "$@" && write "$scope" timers timers "$@" && rm -f "$dir/unread-$scope.txt"
   return 0
+}
+
+# One probe of the check host HOST (coding-loop/FR-2169): `ssh true` with the check-host key, written whole as
+# DIR/checkhost-HOST.txt, "TIME EXIT CLASS FIRST COUNT LIMIT": the probe's UTC time, ssh's exit, CLASS (ok, publickey,
+# host-key, timeout, unreachable or other), FIRST the time of the streak's first failure (`-` for ok), COUNT the
+# consecutive failures (0 for ok) and LIMIT the count at which the health pass raises the alert. The streak is carried
+# from the previous file.
+checkhost() {
+  local host="$1" file now err rc class first=- count=0 pclass pfirst pcount
+  file="$dir/checkhost-$host.txt"
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  err="$(timeout 30 "${LAGRANGE_MIX_SSH:-ssh}" -n ${LAGRANGE_MIX_KEY:+-i "$LAGRANGE_MIX_KEY"} -o BatchMode=yes \
+    -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "$host" true 2>&1 > /dev/null)"
+  rc=$?
+  if [ "$rc" = 0 ]; then
+    class=ok
+  elif [ "$rc" = 124 ]; then
+    class=timeout
+  else
+    case "$err" in
+      *"Permission denied"*) class=publickey ;;
+      *"HOST IDENTIFICATION HAS CHANGED"*) class="host-key" ;;
+      *"Host key verification failed"*) class="host-key" ;;
+      *"timed out"*) class=timeout ;;
+      *) if [ "$rc" = 255 ]; then class=unreachable; else class=other; fi ;;
+    esac
+  fi
+  if [ "$class" != ok ]; then
+    pclass="" pfirst="" pcount=""
+    read -r _ _ pclass pfirst pcount _ < "$file" 2> /dev/null || true
+    case "$pcount" in '' | *[!0-9]*) pcount=0 ;; esac
+    if [ "$pclass" != ok ] && [ "$pcount" -gt 0 ] && [ -n "$pfirst" ]; then
+      first="$pfirst" count=$((pcount + 1))
+    else
+      first="$now" count=1
+    fi
+  fi
+  printf '%s %s %s %s %s %s\n' "$now" "$rc" "$class" "$first" "$count" "${LAGRANGE_HEALTH_CHECKHOST_REFUSALS:-3}" > "$file.$$" &&
+    mv -f "$file.$$" "$file"
 }
 
 # UNIT=PATH pairs in LAGRANGE_UNIT_LOGS (deployment/FR-1931): the last line of the log file of each failed system unit,
@@ -185,30 +348,101 @@ lasterr() {
   return 0
 }
 
+# The forward targets of the mirrors under LAGRANGE_MIRROR_ROOT that refused LAGRANGE_HEALTH_FORWARD_REFUSALS (3) forwards
+# in a row, or have refused for over LAGRANGE_HEALTH_FORWARD_BEHIND_S (1800) s (deployment/FR-9180), as
+# DIR/forward-host.txt: one line "REPO COUNT SINCE URL" per forward-refused-ID file the forward writes.
+forwards() {
+  local f repo count since url now
+  now="$(date +%s)"
+  for f in "${LAGRANGE_MIRROR_ROOT:-/srv/git}"/*.git/forward-refused-*; do
+    [ -f "$f" ] || continue
+    read -r count since url <"$f" || continue
+    case "$count:$since" in *[!0-9:]* | *: | :*) continue ;; esac
+    [ "$count" -ge "${LAGRANGE_HEALTH_FORWARD_REFUSALS:-3}" ] ||
+      [ $((now - since)) -gt "${LAGRANGE_HEALTH_FORWARD_BEHIND_S:-1800}" ] || continue
+    repo="${f%/forward-refused-*}"
+    repo="${repo##*/}"
+    printf '%s %s %s %s\n' "${repo%.git}" "$count" "$since" "$url"
+  done
+}
+
+# The slow probes' stamps and the last pass's result (deployment/FR-2637), as DIR/slow-host.txt.
+slow() {
+  local kind bound at now result
+  now="$(date +%s)"
+  for kind in probe disk; do
+    case "$kind" in
+      probe) bound="${LAGRANGE_HEALTH_PROBE_BOUND:-600}" ;;
+      disk) bound="${LAGRANGE_HEALTH_DISK_BOUND:-10800}" ;;
+    esac
+    if ! read -r at <"$dir/.stamp-$kind" 2>/dev/null || [ -z "${at##*[!0-9]*}" ]; then
+      printf '%s\n' "$now" >"$dir/.stamp-$kind"
+      continue
+    fi
+    [ $((now - at)) -le "$bound" ] ||
+      printf '%s last finished %s s ago, over its bound of %s s\n' "$kind" "$((now - at))" "$bound"
+  done
+  read -r result <"$dir/.pass-result" 2>/dev/null || return 0
+  [ -z "$result" ] || [ "$result" = success ] || printf 'pass ended %s\n' "$result"
+}
+
+export -f timers failed agents builds barecheckouts loopcheckouts fallbacks lasterr slow forwards
+
+stamp() { date -u +%s >"$dir/.stamp-$1.$$" && mv -f "$dir/.stamp-$1.$$" "$dir/.stamp-$1"; }
+
+mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
+# shellcheck disable=SC1090
+[ ! -r "$mix_conf" ] || . "$mix_conf"
+# The primary check host, the first of the list (coding-loop/FR-1919); every host of the list is probed (coding-loop/FR-2169).
+check_hosts="${LAGRANGE_MIX_HOST:-}"
+read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
+
+case "$mode" in
+  disk)
+    for account in "$@"; do write "$account" seatdisk seatdisk "$account" || true; done
+    stamp disk
+    exit 0
+    ;;
+  probe)
+    write system restarts sysrestarts || true
+    for account in "$@"; do
+      write "$account" restarts restarts "$account" || true
+      write "$account" units progress "$account" || true
+    done
+    if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
+      write host seats seats || true
+      write host killed killed || rm -f "$dir/killed-host.txt"
+      # A check host that cannot be read is the probe's finding, never a units fault (coding-loop/FR-2169).
+      write "$LAGRANGE_MIX_HOST" checkload checkload
+      rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
+    else
+      rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
+    fi
+    for f in "$dir"/checkhost-*.txt; do
+      [ -e "$f" ] || continue
+      h="${f##*/checkhost-}"
+      case " $check_hosts " in *" ${h%.txt} "*) ;; *) rm -f "$f" ;; esac
+    done
+    for h in $check_hosts; do checkhost "$h"; done
+    stamp probe
+    exit 0
+    ;;
+esac
+
 scope system
 write host agents agents && rm -f "$dir/unread-host.txt"
 for account in "$@"; do
   scope "$account" --user -M "$account@"
-  write "$account" restarts restarts "$account" || true
-  write "$account" units progress "$account" || true
+  write "$account" bare barecheckouts "$account" || true
+  write "$account" checkout loopcheckouts "$account" || true
 done
 if [ -n "${LAGRANGE_UNIT_LOGS:-}" ]; then
   write system lasterr lasterr
 else
   rm -f "$dir/lasterr-system.txt"
 fi
-mix_conf="${LAGRANGE_MIX_CONF:-/etc/lagrange/mix.env}"
-# shellcheck disable=SC1090
-[ ! -r "$mix_conf" ] || . "$mix_conf"
-# The primary check host, the first of the list (coding-loop/FR-1919).
-read -r LAGRANGE_MIX_HOST _ <<< "${LAGRANGE_MIX_HOST:-}"
-if [ -n "${LAGRANGE_MIX_HOST:-}" ]; then
-  write host seats seats || true
-  write host killed killed || rm -f "$dir/killed-host.txt"
-  write "$LAGRANGE_MIX_HOST" checkload checkload && rm -f "$dir/unread-$LAGRANGE_MIX_HOST.txt"
-else
-  rm -f "$dir/seats-host.txt" "$dir/killed-host.txt" "$dir"/checkload-*.txt
-fi
 write host builds builds && write host fallback fallbacks "$@" && rm -f "$dir/unread-host.txt"
+write host slow slow || true
+write host forward forwards || true
 date -u +%s >"$dir/.heartbeat.$$" && mv -f "$dir/.heartbeat.$$" "$dir/heartbeat.txt"
 exit 0

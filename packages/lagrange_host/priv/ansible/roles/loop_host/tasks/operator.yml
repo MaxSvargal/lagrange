@@ -49,26 +49,6 @@
       tags: [loop_host]
   when: lagrange_loop_operator_keys | length > 0
 
-- name: The loop command wrapper's settings, the owner, its checkouts and loop roots
-  ansible.builtin.copy:
-    content: |
-      # Written by the loop_host role (deployment/FR-1521); a hand edit is restored.
-      OWNER="{{ lagrange_loop_owner.name }}"
-      LAGRANGE_AS="{{ lagrange_loop_as }}"
-      WORKTREE_OWNERS="{{ lagrange_loop_worktree_owners }}"
-      REPOS="{% for row in lagrange_loop_checkout_repos %}{{ row.name }}={{ row.path | default('~/loops/' ~ row.name) }} {% endfor %}"
-      ROOTS="{{ lagrange_loop_roots | default([]) | unique | join(' ') }}"
-    dest: "{{ lagrange_loop_operator_conf }}"
-    owner: "{{ lagrange_loop_operator_file_owner }}"
-    mode: "0644"
-
-- name: The loop command wrapper
-  ansible.builtin.copy:
-    src: lagrange-loopops
-    dest: "{{ lagrange_loop_operator_wrapper }}"
-    owner: "{{ lagrange_loop_operator_file_owner }}"
-    mode: "0755"
-
 - name: The loop operator runs lagrange-as as each account it acts as and the wrapper, nothing else
   ansible.builtin.template:
     src: loop-operator.sudoers.j2

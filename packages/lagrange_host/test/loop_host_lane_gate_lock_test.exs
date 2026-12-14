@@ -1,5 +1,6 @@
 # protects: deployment/FR-1619, a lane gate seat fetches once when the checkout's mix.lock is not the one its deps were
 # fetched for, a failed fetch ends the run with exit 75 before any gate step, and an unchanged lock fetches nothing;
+# a git dependency's checkout that lacks its pin fetches its own origin first (deployment/FR-1619);
 # deployment/FR-1620, the first line counts the gl-* run directories at the top of the host's temp directory
 defmodule LagrangeHost.LoopHostLaneGateLockTest do
   use ExUnit.Case, async: true
@@ -29,6 +30,11 @@ exec "$@"
         exit 1
       fi
       mkdir -p deps
+      if [ -e "$STUB_GIT_CHECKOUT" ]; then
+        sed -nE 's/^ *"([^"]+)": \{:git, "[^"]*", "([0-9a-f]+)".*/\1 \2/p' mix.lock | while read -r name sha; do
+          git -C "deps/$name" checkout -q "$sha" || exit 1
+        done || exit 1
+      fi
       if [ -e "$STUB_REPAIR" ]; then
         mkdir -p deps/mdex
         printf '{<<"version">>,<<"0.13.5">>}.\n' > deps/mdex/hex_metadata.config
@@ -36,6 +42,10 @@ exec "$@"
     fi
     exit 0
     """,
+    # The seat-fetch lock is not under test here, and macOS ships no flock.
+    "flock" => ~S|#!/bin/sh
+exit 0
+|,
     "nproc" => ~S|#!/bin/sh
 echo 16
 |,
@@ -63,6 +73,7 @@ exit 0
         "lagrange_loop_group" => group(),
         "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
         "lagrange_loop_mirror_owner" => user(),
+        "lagrange_loop_key_owner" => user(),
         "lagrange_loop_mirror_root_group" => group(),
         "lagrange_loop_as" => Path.join(bin, "lagrange-as"),
         "lagrange_loop_pool_sudoers" => Path.join(dir, "sudoers.d/lagrange-loop-pool"),
@@ -71,7 +82,6 @@ exit 0
         "lagrange_loop_rehearse" => Path.join(bin, "lagrange-rehearse"),
         "lagrange_loop_browser" => Path.join(bin, "lagrange-browser"),
         "lagrange_loop_green" => Path.join(bin, "lagrange-green"),
-        "lagrange_loop_deps_refresh" => Path.join(bin, "lagrange-deps-refresh"),
         "lagrange_loop_deploy" => Path.join(bin, "lagrange-deploy"),
         "lagrange_loop_stable_tag" => Path.join(bin, "lagrange-stable-tag"),
         "lagrange_loop_prepush_owner" => user(),
@@ -115,6 +125,7 @@ exit 0
           {"STUB_LOG", Path.join(dir, "log")},
           {"STUB_FETCH_FAILS", Path.join(dir, "fetch_fails")},
           {"STUB_REPAIR", Path.join(dir, "repair")},
+          {"STUB_GIT_CHECKOUT", Path.join(dir, "git_checkout")},
           {"PATH", Path.join(dir, "bin") <> ":" <> System.get_env("PATH")}
         ] ++ env
     )
@@ -209,6 +220,48 @@ exit 0
 
     assert log(dir) == ["mix deps.get"], out
     assert lock_hash(dir) == {:error, :enoent}
+  end
+
+  # A git dependency's origin and the seat's checkout of it, cloned while the origin held only the first commit;
+  # the origin then takes a second, the pin a raised mix.lock names.
+  defp seed_git_dep(dir) do
+    origin = Path.join(dir, "srv/git/lagrange.git")
+    work = Path.join(dir, "lagrange-work")
+    git(~w(init -q --bare #{origin}))
+    git(~w(init -q -b main #{work}))
+    File.write!(Path.join(work, "a.txt"), "a\n")
+    git(~w(add a.txt), cd: work)
+    git(~w(-c user.name=t -c user.email=t@t commit -q -m a), cd: work)
+    git(~w(push -q #{origin} main), cd: work)
+    seat_dep = Path.join([home(dir), "lane-gate", "demo", "deps", "lagrange"])
+    git(~w(clone -q #{origin} #{seat_dep}))
+    File.write!(Path.join(work, "b.txt"), "b\n")
+    git(~w(add b.txt), cd: work)
+    git(~w(-c user.name=t -c user.email=t@t commit -q -m b), cd: work)
+    git(~w(push -q #{origin} main), cd: work)
+    {seat_dep, git(~w(rev-parse HEAD), cd: work)}
+  end
+
+  test "a git dependency's checkout without the raised pin fetches its origin before the deps fetch",
+       %{
+         tmp_dir: dir
+       } do
+    {seat_dep, pin} = seed_git_dep(dir)
+    assert {_, 128} = System.cmd("git", ["-C", seat_dep, "cat-file", "-e", pin <> "^{commit}"])
+    File.write!(Path.join(dir, "git_checkout"), "")
+
+    lock =
+      "%{\n  \"lagrange\": {:git, \"https://example.invalid/lagrange.git\", \"#{pin}\", []},\n}\n"
+
+    reset_log(dir)
+    assert {out, 0} = entry(dir, bundle(dir, "a", lock))
+
+    assert out =~
+             ~r/lane-gate: seat \d+ of demo fetched deps\/lagrange from its origin for pin #{pin}/,
+           out
+
+    assert git(~w(rev-parse HEAD), cd: seat_dep) == pin
+    assert log(dir) == ["mix deps.get", "mix precommit"], out
   end
 
   @tag scenario: "deployment/FR-1620/S1"

@@ -32,6 +32,9 @@ defmodule Gatehouse.Step do
   or `:sensitive`; `load/1` answers for a step that declares none
   (`testing/FR-1378`).
 
+  `tools` names the executables the step's command runs, looked up on `PATH`
+  before the gate's first step (`testing/FR-1106`); `needs` names steps.
+
   `warns` is `[change: "id", until: ~D[...]]`, the change and date that end
   the step's warning, or `:report` for a step whose requirement makes its
   warning a standing report; `Gatehouse.Warns` judges it (`verification/FR-1176`).
@@ -60,6 +63,7 @@ defmodule Gatehouse.Step do
     budget_s: nil,
     actor: false,
     npm: [],
+    tools: [],
     tier: nil,
     load: nil,
     warns: nil
@@ -93,6 +97,7 @@ defmodule Gatehouse.Step do
           budget_s: number() | nil,
           actor: boolean(),
           npm: [String.t()],
+          tools: [String.t()],
           tier: :cheap | nil,
           load: :sensitive | :steady | nil,
           warns: [change: String.t(), until: Date.t()] | :report | nil

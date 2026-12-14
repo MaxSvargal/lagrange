@@ -1,0 +1,11 @@
+schema: lagrange-minimal
+created: 2026-12-09
+status: approved
+metric: runner_lines lower
+level: structure
+skip_specs: true
+depends_on: [finish-the-runner-split-and-hold-its-state-in-one-struct, declare-the-lane-finish-steps]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent

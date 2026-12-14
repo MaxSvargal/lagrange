@@ -8,7 +8,8 @@ defmodule Lagrange.Loop.Preflight do
   `forbidden_env` matches (named, never its value), the loop's database
   answers, the checkout provides
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
-  has a `finish: [critical:]` command running `mix gatehouse.mutate`. It
+  has a `finish: [critical:]` command running `mix gatehouse.mutate`, and no
+  hand-back branch or landed commit carries a change (`coding-loop/FR-10011`). It
   runs no finish gate and refuses nothing over the state of the base
   (`coding-loop/FR-032`). Each failed check is one reason. The extract in
   the host's temp dir carries the OS process id, so loops on one host
@@ -55,6 +56,7 @@ defmodule Lagrange.Loop.Preflight do
       ),
       for({_, {:error, reasons}} <- machine, do: reasons),
       mutants(start),
+      carried(start),
       signed_out(start[:sign_ins] || []),
       needs_cli(start, sign_in)
     ])
@@ -112,6 +114,14 @@ defmodule Lagrange.Loop.Preflight do
   end
 
   defp needs_cli(_start, _sign_in), do: []
+
+  defp carried(start) do
+    found = Gatehouse.OpenSpec.Carried.each(start.root, start.changes, [])
+
+    for change <- start.changes,
+        Map.has_key?(found, change),
+        do: Gatehouse.OpenSpec.Carried.refusal(change, found[change])
+  end
 
   @doc """
   The sign-in of each account of `pool` (`Lagrange.Loop.Accounts.pool/2`):

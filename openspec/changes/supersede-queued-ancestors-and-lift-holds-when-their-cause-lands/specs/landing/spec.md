@@ -21,7 +21,7 @@ When the lander queues an entry, it SHALL supersede in the same call every queue
 
 ### Requirement: `coding-loop/FR-954` - a hold whose cause is a ref lifts when the cause lands
 
-A hold SHALL record its cause as a branch, a commit or a change, or as text. After each landing, train or express, the lander SHALL lift every hold whose ref cause `main` now contains (a branch or commit an ancestor of `main`, a change archived or approved on `main`), requeue its entry with its first queued time, and record `unheld` with the landing. A hold whose cause is text SHALL stay until it is lifted by hand.
+A hold SHALL record its cause as a branch, a commit or a change, or as text. After each landing, train or express, the lander SHALL lift every hold whose ref cause `main` now contains (a branch or commit an ancestor of `main`, a change archived or approved on `main`), requeue its entry with its first queued time, and record `unheld` with the landing. A hold whose cause is text SHALL stay until it is lifted by hand. A code loop SHALL not hold a task on a waiting run (`coding-loop/FR-363`) that it supersedes itself (`coding-loop/FR-1946`): at its start, before it reads which runs wait, it SHALL withdraw each waiting run whose change has a newer code loop than the run's own, and run the task.
 
 #### Scenario: a hold on a branch lifts when it lands {#coding-loop/FR-954/S1}
 - **GIVEN** an entry held with the cause `lane/fix` and a train that lands `lane/fix`
@@ -32,3 +32,8 @@ A hold SHALL record its cause as a branch, a commit or a change, or as text. Aft
 - **GIVEN** an entry held with the cause text `owner decision pending`
 - **WHEN** any train lands
 - **THEN** the entry stays held
+
+#### Scenario: a loop lifts a hold on a run it supersedes {#coding-loop/FR-954/S3}
+- **GIVEN** change `x` whose loop ended `failed` with its run of task 2.1 waiting on an ask
+- **WHEN** a new code loop of `x` starts
+- **THEN** it records no `held` event, the waiting run is withdrawn as superseded by the new loop, and the new loop runs task 2.1

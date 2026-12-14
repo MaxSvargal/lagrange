@@ -1,0 +1,21 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: verification/FR-9147/S1
+    test: packages/gatehouse_openspec/test/gatehouse_openspec_scr_accept_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9147/S2
+    test: packages/gatehouse_openspec/test/gatehouse_openspec_scr_accept_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9147/S3
+    test: packages/gatehouse_openspec/test/gatehouse_openspec_scr_accept_test.exs
+    app: gatehouse_openspec
+  - id: verification/FR-9147/S4
+    test: packages/gatehouse/test/gatehouse/readonly_approval_commit_test.exs
+    app: gatehouse

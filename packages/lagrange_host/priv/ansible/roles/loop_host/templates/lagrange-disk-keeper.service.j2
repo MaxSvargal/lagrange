@@ -1,10 +1,10 @@
-# Written by the loop_host role (deployment/FR-1682); a hand edit is restored.
+# Written by the loop_host role (deployment/FR-1682, deployment/FR-9183); a hand edit is restored.
 [Unit]
 Description=Remove what the loop host can rebuild and no account's sweep removes
 
 [Service]
 Type=oneshot
-ExecStart={{ lagrange_disk_keeper }} --path {{ lagrange_disk_keeper_path }} --core-days {{ lagrange_disk_keeper_core_days }} --log-days {{ lagrange_disk_keeper_log_days }} --held {{ lagrange_disk_keeper_held }}{% for dir in lagrange_disk_keeper_logs %} --logs {{ dir }}{% endfor %}
+ExecStart={{ lagrange_disk_keeper }} --path {{ lagrange_disk_keeper_path }} --core-days {{ lagrange_disk_keeper_core_days }} --log-days {{ lagrange_disk_keeper_log_days }} --held {{ lagrange_disk_keeper_held }}{% for dir in lagrange_disk_keeper_logs %} --logs {{ dir }}{% endfor %} --floor {{ lagrange_disk_keeper_floor }} --quiet-days {{ lagrange_disk_keeper_quiet_days }} --dead-days {{ lagrange_disk_keeper_dead_days }}{% for home in lagrange_disk_keeper_homes %} --home {{ home }}{% endfor %}
 
 TimeoutStartSec=30min
 Nice=19

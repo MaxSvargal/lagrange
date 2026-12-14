@@ -1,12 +1,17 @@
 ## 1. The empty turn (`coding-loop/FR-2048`)
 
-- [ ] 1.1 Write `coding-loop/FR-2048/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs` with a scripted agent that returns empty calls; S1 and S3 are red on the base, where `judge/8` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2661`) falls to `ladder/8` and records `stalled`. Then add the empty-turn clause before the ladder, the one fresh retry from the handoff, the park on the second empty turn and the alert in `Lagrange.Loop.Health`.
+- [x] 1.1 Write `coding-loop/FR-2048/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs` with a scripted agent that returns empty calls; S1 and S3 are red on the base, where `judge/8` (`packages/lagrange_loop/lib/lagrange/loop/runner.ex:2661`) falls to `ladder/8` and records `stalled`. Then add the empty-turn clause before the ladder, the one fresh retry from the handoff, the park on the second empty turn and the alert in `Lagrange.Loop.Health`.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- test only `output == 0` and not the tool calls; a fixture turn with tool calls and no output text is called empty and a new case in S1 fails.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- retry without a bound; S2 sees a third call and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/empty_turn_test.exs` green on the 178 lane gate. {tokens: 40000}
-- [ ] 1.2 After 1.1, write `coding-loop/FR-2048/S4` first in `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs`; red on the base while empty turns end `stalled`. Then make `Lagrange.Loop.StreamCost` read the class.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- `empty?/1` tests only `output == 0`
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/empty_turn_test.exs -- "a turn that called tools with no output text is not empty"
+  Verified: carried from 8804d95b87 (lane of 2026-12-04) onto this base, ids renumbered to `coding-loop/FR-2048`; 4 tests green.
+- [x] 1.2 After 1.1, write `coding-loop/FR-2048/S4` first in `packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs`; red on the base while empty turns end `stalled`. Then make `Lagrange.Loop.StreamCost` read the class.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex -- keep `harness_fault` events of class `empty_turn` in the window; S4 places the hold and fails.
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/stream_cost_test.exs` green on the 178 lane gate. {tokens: 15000}
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/stream_cost.ex -- `ran/1` dropped, so runs of an `empty_turn` harness fault stay in the window
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/stream_cost_test.exs -- "runs whose only turns were empty leave the stream window" (the fix item of a 0.4 park share)
 
 ## 2. Gates and the probe
 

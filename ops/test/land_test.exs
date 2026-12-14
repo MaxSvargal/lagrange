@@ -1,9 +1,12 @@
 defmodule Ops.LandTest do
   @moduledoc """
   `coding-loop/FR-249`: one command merges branches onto `origin/main` in a
-  prepared `land/` worktree, runs one `mix prepush` there and prints the
+  prepared `land/` worktree, runs one `mix check` there and prints the
   atomic leased push to `main` and `green` without pushing; the first
   failing step stops it with its fix.
+
+  `coding-loop/FR-256`: the ship queue lands each branch alone once it
+  merges and compiles and queues the full check after.
   """
   use ExUnit.Case, async: true
 
@@ -22,10 +25,12 @@ defmodule Ops.LandTest do
     #!/usr/bin/env bash
     printf '%s %s %s\\n' "$(basename "$PWD")" "$GATEHOUSE_ACTOR" "$*" >> "#{dir}/mix.log"
     if [ "$1" = "${STUB_FAIL:-}" ]; then echo "$1 is red"; exit 1; fi
-    if [ "$1" = prepush ] && [ -n "${STUB_MOVE:-}" ]; then
+    if [ "$1" = compile ] && [ -f red.txt ]; then echo "compile is red"; exit 1; fi
+    if { [ "$1" = check ] || { [ "$1" = compile ] && [ "$(basename "$PWD")" = ship ]; }; } &&
+      [ -n "${STUB_MOVE:-}" ]; then
       git --git-dir="#{dir}/origin.git" update-ref refs/heads/main "refs/heads/$STUB_MOVE"
     fi
-    if [ "$1" = prepush ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
+    if [ "$1" = check ] && [ -n "${STUB_KEEP_MOVING:-}" ]; then
       g="git --git-dir=#{dir}/origin.git"
       new=$($g commit-tree -p refs/heads/main -m again 'refs/heads/main^{tree}')
       $g update-ref refs/heads/main "$new"
@@ -99,23 +104,23 @@ defmodule Ops.LandTest do
     assert File.read!(Path.join(ctx.wt, "one.txt")) == "one"
     assert File.read!(Path.join(ctx.wt, "two.txt")) == "two"
 
-    assert File.read!(ctx.log) =~ "land-one orchestrator prepush\n"
-    assert gates(ctx) == ["prepush"]
+    assert File.read!(ctx.log) =~ "land-one orchestrator check\n"
+    assert gates(ctx) == ["check"]
     assert String.trim(rev(ctx.origin, "main")) == before
     assert String.trim(rev(ctx.origin, "green")) == before
   end
 
   @tag scenario: "coding-loop/FR-249/S2"
   test "a red gate stops the landing with its fix and a second run continues", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "check"} | &1])
 
     assert {{:error, message}, _} = land(%{ctx | opts: red}, ["lane/one", "lane/two"])
-    assert message =~ "`mix prepush` failed in #{ctx.wt}"
+    assert message =~ "`mix check` failed in #{ctx.wt}"
     assert message =~ "fix:"
     refute message =~ "push --atomic"
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one", "lane/two"])
-    assert gates(ctx) == ["prepush", "prepush"]
+    assert gates(ctx) == ["check", "check"]
   end
 
   @tag scenario: "coding-loop/FR-249/S3"
@@ -150,7 +155,7 @@ defmodule Ops.LandTest do
     assert {{:error, message}, _} = land(ctx, ["lane/one", "lane/clash"], name: "clash")
     assert message =~ "merging lane/clash failed"
     assert message =~ "commit --no-edit"
-    refute File.exists?(ctx.log) and File.read!(ctx.log) =~ "land-clash orchestrator prepush"
+    refute File.exists?(ctx.log) and File.read!(ctx.log) =~ "land-clash orchestrator check"
   end
 
   @tag scenario: "coding-loop/FR-249/S5"
@@ -161,7 +166,7 @@ defmodule Ops.LandTest do
 
     assert {{:ok, push}, _} = land(ctx, ["lane/one"])
 
-    assert File.read!(ctx.log) =~ "land-one orchestrator prepush\n"
+    assert File.read!(ctx.log) =~ "land-one orchestrator check\n"
     refute File.read!(ctx.log) =~ "--since"
 
     assert push =~
@@ -183,7 +188,7 @@ defmodule Ops.LandTest do
 
   @tag scenario: "coding-loop/FR-251/S1"
   test "a main that moved before the run is in the tree before the gates", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "check"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one", "lane/two"])
     git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
 
@@ -192,7 +197,7 @@ defmodule Ops.LandTest do
     assert push =~ "push --atomic"
     assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
 
-    assert gates(ctx) == ["prepush", "prepush"]
+    assert gates(ctx) == ["check", "check"]
   end
 
   @tag scenario: "coding-loop/FR-251/S2"
@@ -204,12 +209,12 @@ defmodule Ops.LandTest do
     assert push =~ "push --atomic"
     assert File.read!(Path.join(ctx.wt, "side.txt")) == "side"
 
-    assert gates(ctx) == ["prepush", "prepush"]
+    assert gates(ctx) == ["check", "check"]
   end
 
   @tag scenario: "coding-loop/FR-251/S4"
   test "a conflicting main is aborted with its paths before any gate", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "check"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
 
     put(ctx.main, "one.txt", "other")
@@ -233,18 +238,18 @@ defmodule Ops.LandTest do
   test "a branch that moved mix.lock gets deps before the gates", ctx do
     assert {{:ok, _push}, _} = land(ctx, ["lane/lock"], name: "lock")
 
-    assert steps(ctx) == ["deps.get", "prepush"]
+    assert steps(ctx) == ["deps.get", "check"]
   end
 
   @tag scenario: "coding-loop/FR-255/S2"
   test "a main that moved mix.lock before the run gets deps before the gates", ctx do
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
+    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "check"} | &1])
     assert {{:error, _}, _} = land(%{ctx | opts: red}, ["lane/one"])
     git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/locked"])
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
 
-    assert steps(ctx) == ["prepush", "deps.get", "prepush"]
+    assert steps(ctx) == ["check", "deps.get", "check"]
   end
 
   @tag scenario: "coding-loop/FR-255/S3"
@@ -253,7 +258,7 @@ defmodule Ops.LandTest do
 
     assert {{:ok, _push}, _} = land(%{ctx | opts: moved}, ["lane/one"])
 
-    assert steps(ctx) == ["prepush", "deps.get", "prepush"]
+    assert steps(ctx) == ["check", "deps.get", "check"]
   end
 
   @tag scenario: "coding-loop/FR-255/S4"
@@ -262,7 +267,7 @@ defmodule Ops.LandTest do
 
     assert {{:ok, _push}, _} = land(ctx, ["lane/one"])
 
-    assert steps(ctx) == ["prepush"]
+    assert steps(ctx) == ["check"]
   end
 
   @tag scenario: "coding-loop/FR-255/S5"
@@ -289,7 +294,7 @@ defmodule Ops.LandTest do
 
     wt = Path.join(Path.dirname(ctx.wt), "land-loop")
     refute File.read!(ctx.log) =~ "lagrange.loop rehearse"
-    assert steps(ctx) == ["prepush"]
+    assert steps(ctx) == ["check"]
     refute git(wt, ["log", "--format=%s"]) =~ "Rehearse"
     assert File.read!(Path.join(wt, "openspec/changes/old/rehearsal.txt")) == "tree: stale\n"
     refute File.exists?(Path.join(wt, "openspec/changes/fresh/rehearsal.txt"))
@@ -309,60 +314,113 @@ defmodule Ops.LandTest do
     |> File.read!()
     |> String.split("\n", trim: true)
     |> Enum.map(&(&1 |> String.split(" ") |> Enum.at(2)))
-    |> Enum.filter(&(&1 == "prepush"))
+    |> Enum.filter(&(&1 == "check"))
   end
 
   @tag scenario: "coding-loop/FR-256/S1"
-  test "ship: a red land pushes nothing and writes no log row", ctx do
-    before = rev(ctx.origin, "main")
-    red = Keyword.update!(ctx.opts, :env, &[{"STUB_FAIL", "prepush"} | &1])
+  test "ship: a branch that does not compile stays, the next one lands", ctx do
+    branch(ctx, "lane/red", %{"red.txt" => "red"})
     log = Path.join(ctx.tmp_dir, "decisions.tsv")
 
-    assert {{:error, message}, _} = ship(%{ctx | opts: red}, ["lane/one"], log: log)
-    assert message =~ "`mix prepush` failed"
-    assert rev(ctx.origin, "main") == before
-    refute File.exists?(log)
+    assert {{:ok, report}, _} = ship(ctx, ["lane/red", "lane/one"], log: log)
+
+    assert [{"lane/red", why}] = report.red
+    assert why =~ "`mix compile`"
+    assert [{"lane/one", sha}] = report.landed
+    assert String.trim(rev(ctx.origin, "main")) == sha
+    assert git(ctx.origin, ["ls-tree", "--name-only", "main"]) =~ "one.txt"
+    refute git(ctx.origin, ["ls-tree", "--name-only", "main"]) =~ "red.txt"
+    assert [row] = log |> File.read!() |> String.split("\n", trim: true)
+    assert row =~ "land lane/one"
   end
 
   @tag scenario: "coding-loop/FR-256/S2"
-  test "ship: a green land is pushed, confirmed and logged", ctx do
+  test "ship: each branch that compiles is pushed at once and logged", ctx do
     before = String.trim(rev(ctx.origin, "main"))
     log = Path.join(ctx.tmp_dir, "decisions.tsv")
 
-    assert {{:ok, sha}, _} = ship(ctx, ["lane/one", "lane/two"], log: log)
+    assert {{:ok, report}, _} = ship(ctx, ["lane/one", "lane/two"], log: log)
 
-    assert String.trim(rev(ctx.origin, "main")) == sha
-    assert String.trim(rev(ctx.origin, "green")) == sha
-    assert String.trim(git(ctx.wt, ["rev-parse", "HEAD"])) == sha
+    assert [{"lane/one", one}, {"lane/two", two}] = report.landed
+    assert String.trim(rev(ctx.origin, "main")) == two
+    assert git(ctx.origin, ["rev-parse", two <> "^1"]) =~ one
+    assert String.trim(rev(ctx.origin, "green")) == before
+    assert gates(ctx) == []
 
-    assert [row] = log |> File.read!() |> String.split("\n", trim: true)
-    fields = String.split(row, "\t")
-    assert length(fields) == 7
-    assert Enum.at(fields, 3) == "push main " <> sha
-    assert Enum.at(fields, 4) =~ "lane/one lane/two"
-    assert List.last(fields) =~ "git diff --binary #{sha} #{before}"
+    ran =
+      ctx.log
+      |> File.read!()
+      |> String.split("\n", trim: true)
+      |> Enum.map(&Enum.at(String.split(&1, " "), 2))
+
+    assert Enum.count(ran, &(&1 == "compile")) == 2
+    refute Enum.any?(ran, &(&1 in ["gatehouse.affected", "precommit", "check"]))
+
+    assert [first, second] = log |> File.read!() |> String.split("\n", trim: true)
+    assert Enum.at(String.split(first, "\t"), 3) == "push main " <> one
+    assert Enum.at(String.split(second, "\t"), 4) == "land lane/two"
+    assert List.last(String.split(first, "\t")) =~ "git diff --binary #{one} #{before}"
   end
 
   @tag scenario: "coding-loop/FR-256/S3"
-  test "ship: main moving after the land stops before the push", ctx do
+  test "ship: main moving under a branch builds it once more on the new main", ctx do
+    moving = Keyword.update!(ctx.opts, :env, &[{"STUB_MOVE", "side"} | &1])
+
+    assert {{:ok, %{landed: [{"lane/one", sha}], red: []}}, _} =
+             ship(%{ctx | opts: moving}, ["lane/one"], [])
+
+    assert String.trim(rev(ctx.origin, "main")) == sha
     side = String.trim(rev(ctx.origin, "side"))
-    log = Path.join(ctx.tmp_dir, "decisions.tsv")
+    assert {_, 0} = System.cmd("git", ["-C", ctx.main, "merge-base", "--is-ancestor", side, sha])
+  end
 
-    land = fn root, branches, opts ->
-      result = Ops.Land.run(root, branches, opts)
-      git(ctx.origin, ["update-ref", "refs/heads/main", "refs/heads/side"])
-      result
-    end
+  @tag scenario: "coding-loop/FR-256/S4"
+  test "ship: a branch conflicted after the drivers is left for one agent", ctx do
+    branch(ctx, "lane/clash", %{"one.txt" => "clash"})
 
-    assert {{:error, message}, _} = ship(ctx, ["lane/one"], log: log, land: land)
-    assert message =~ "origin/main moved"
-    assert message =~ "fix:"
-    assert String.trim(rev(ctx.origin, "main")) == side
-    refute File.exists?(log)
+    assert {{:ok, report}, _} = ship(ctx, ["lane/one", "lane/clash", "lane/two"], [])
+
+    assert Enum.map(report.landed, &elem(&1, 0)) == ["lane/one", "lane/two"]
+    assert report.conflicted == [{"lane/clash", ["one.txt"]}]
+    text = Ops.Ship.format(report)
+    assert text =~ "conflicted, for one agent"
+    assert text =~ "`mix lagrange.ship lane/clash`"
+    assert text =~ "  lane/clash: one.txt"
+    assert git(ctx.main, ["status", "--porcelain"]) == ""
+  end
+
+  @tag scenario: "coding-loop/FR-256/S5"
+  test "ship: the full check of the last head is queued, not waited on", ctx do
+    assert {{:ok, report}, _} = ship(ctx, ["lane/one", "lane/two"], [])
+
+    [_, {"lane/two", head}] = report.landed
+    assert report.full == "run-7"
+    root = ctx.main
+    assert_received {:enqueued, ^root, ["mix", "check"], flags}
+    assert flags == ["--branch", "main", "--sha", head, "--repo", root]
+    assert Ops.Ship.format(report) =~ "full suite queued as heavy run run-7, not waited on"
+
+    branch(ctx, "lane/red", %{"red.txt" => "red"})
+    assert {{:ok, %{landed: [], full: nil}}, _} = ship(ctx, ["lane/red"], [])
+    refute_received {:enqueued, _, _, _}
   end
 
   defp ship(ctx, branches, opts) do
-    with_io(fn -> Ops.Ship.run(ctx.main, branches, opts ++ ctx.opts) end)
+    test = self()
+
+    enqueue = fn dir, command, _env, flags ->
+      send(test, {:enqueued, dir, command, flags})
+      {:ok, "run-7"}
+    end
+
+    with_io(fn -> Ops.Ship.run(ctx.main, branches, opts ++ [enqueue: enqueue] ++ ctx.opts) end)
+  end
+
+  defp branch(ctx, name, files) do
+    git(ctx.main, ["switch", "-q", "-c", name, "main"])
+    for {path, body} <- files, do: put(ctx.main, path, body)
+    commit(ctx.main, name)
+    git(ctx.main, ["switch", "-q", "main"])
   end
 
   defp land(ctx, branches, opts \\ []) do

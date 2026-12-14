@@ -82,7 +82,7 @@ defmodule Lagrange.Loop.PinBumpTest do
   defp opts(dir, upgrade, grade),
     do: [upgrade: upgrade, grade: grade, prepare: false, worktrees: Path.join(dir, "wt")]
 
-  defp bump(root, opts), do: PinBump.tick(root, "main", [finish_gate: "prepush"], opts)
+  defp bump(root, opts), do: PinBump.tick(root, "main", [finish_gate: "precommit"], opts)
 
   defp bumps(root),
     do:

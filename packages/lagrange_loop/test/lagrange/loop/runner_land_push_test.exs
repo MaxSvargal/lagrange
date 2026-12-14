@@ -87,15 +87,15 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     - **THEN** its level is kept
     """
 
-    @tag scenario: "coding-loop/FR-600/S1"
-    test "coding-loop/FR-600/S1 a prepush landing moves both refs", %{dir: dir} do
+    test "a prepush landing leaves green to the host's check", %{dir: dir} do
       {root, origin} = loop_world(dir, "prepush")
+      green = git!(origin, ["rev-parse", "green"])
 
       m = land_c(root)
 
       assert git!(origin, ["log", "-1", "--format=%s", "main"]) == "c"
       assert git!(origin, ["rev-parse", "main"]) == m
-      assert git!(origin, ["rev-parse", "green"]) == m
+      assert git!(origin, ["rev-parse", "green"]) == green
     end
 
     @tag scenario: "coding-loop/FR-600/S2"

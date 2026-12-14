@@ -306,6 +306,11 @@ defmodule Lagrange.Loop.Steward do
       "outcomes" => Enum.frequencies_by(results, &outcome(elem(&1, 1)))
     }
 
+    data =
+      if opts[:shadow] == true,
+        do: data,
+        else: Map.put(data, "host", Lagrange.Loop.HostCheck.read())
+
     Ash.create(
       Lagrange.Loop.Store.Event,
       %{repo_root: Path.expand(opts[:root]), kind: "steward_pass", data: data},
@@ -361,7 +366,7 @@ defmodule Lagrange.Loop.Steward do
         ctx = Map.merge(ctx, %{policy: policy, rows: rows})
 
         candidates =
-          for trigger <- triggers(ctx, rows) ++ drafts(ctx),
+          for trigger <- triggers(ctx, rows) ++ drafts(ctx) ++ items(ctx, rows),
               entry <- Policy.matching(policy, ctx.repo, trigger),
               do: {entry, trigger}
 
@@ -495,6 +500,21 @@ defmodule Lagrange.Loop.Steward do
     if wanted, do: Drafts.rows(ctx.root, ctx.repo), else: []
   end
 
+  # coding-loop/FR-2262: the open `run_ended` and `orphaned` items of the loop
+  # repositories the repository's ask rows name, read when an entry takes them.
+  defp items(ctx, rows) do
+    if Enum.any?(
+         ctx.policy.entries,
+         &(&1.repo == ctx.repo and "item" in List.wrap(&1.trigger["row"]))
+       ),
+       do:
+         AskRules.items(
+           ctx.repo,
+           for(r <- rows, r["repo"] == ctx.repo, is_binary(r["root"]), uniq: true, do: r["root"])
+         ),
+       else: []
+  end
+
   defp consider({entry, trigger}, {state, results}, ctx) do
     key = entry.id <> "|" <> trigger["id"]
 
@@ -602,8 +622,9 @@ defmodule Lagrange.Loop.Steward do
   # action's context when they hold.
   defp check(%{action: :land}, trigger, ctx) do
     cond do
-      not green_prepush?(trigger) ->
-        {:escalate, "precondition", "land needs a green prepush row; #{trigger["id"]} is not one"}
+      not green?(trigger, ["precommit", "prepush"]) ->
+        {:escalate, "precondition",
+         "land needs a green precommit or prepush row; #{trigger["id"]} is not one"}
 
       Authorship.branches(trigger) == [] ->
         {:escalate, "precondition", "the green row #{trigger["id"]} names no branches to land"}
@@ -635,7 +656,7 @@ defmodule Lagrange.Loop.Steward do
   end
 
   defp check(%{action: :deploy}, trigger, ctx) do
-    if green_prepush?(trigger) and is_binary(trigger["commit"]),
+    if green?(trigger, ["prepush"]) and is_binary(trigger["commit"]),
       do: {:ok, &ctx.actions.deploy(trigger, &1)},
       else:
         {:escalate, "precondition",
@@ -711,8 +732,11 @@ defmodule Lagrange.Loop.Steward do
       not rule?(entry) ->
         nil
 
+      trigger["row"] == "item" and entry.action == :close ->
+        nil
+
       trigger["row"] != "ask" or not is_binary(run) ->
-        {:skip, "a rule takes an ask row of a run"}
+        {:skip, "a rule takes an ask row of a run, or an item row for a close"}
 
       not AskRules.open?(trigger, ctx.rows) ->
         {:skip, "the ask is closed, or a later ask of its run replaced it"}
@@ -771,8 +795,9 @@ defmodule Lagrange.Loop.Steward do
 
   defp skip(_entry, _trigger, _key, _why, acc, _ctx), do: acc
 
+  # coding-loop/FR-2262: an item close counts against no answer cap.
   defp counted(state, entry, trigger, ctx) do
-    if rule?(entry),
+    if rule?(entry) and is_binary(trigger["run"]),
       do:
         state
         |> Budget.spend(ctx.now, %{answers: 1}, ctx.repo)
@@ -1126,8 +1151,8 @@ defmodule Lagrange.Loop.Steward do
 
   defp action_ctx(ctx, entry), do: %{root: ctx.root, repo: ctx.repo, entry: entry, opts: ctx.opts}
 
-  defp green_prepush?(row),
-    do: row["row"] == "verdict" and row["gate"] == "prepush" and Verdicts.passed?(row)
+  defp green?(row, gates),
+    do: row["row"] == "verdict" and row["gate"] in gates and Verdicts.passed?(row)
 
   defp add_usage(a, b),
     do: %{

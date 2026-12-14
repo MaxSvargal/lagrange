@@ -4,6 +4,7 @@ callback Lagrange.Hosting.Product.completion/2
 callback Lagrange.Hosting.Product.delete_project/2
 callback Lagrange.Hosting.Product.mail_sender/1
 callback Lagrange.Hosting.Product.preview/2
+callback Lagrange.Hosting.Product.wipe_tenant_work/1
 callback Lagrange.Hosting.Product.workspace/2
 callback Lagrange.Hosting.Publish.Prover.environment/2
 callback Lagrange.Hosting.Publish.Walker.start/2
@@ -253,9 +254,6 @@ fun Lagrange.Hosting.Provision.template_ref/1
 fun Lagrange.Hosting.Provision.undo_destroy/1
 fun Lagrange.Hosting.Provision.workspace_path/1
 fun Lagrange.Hosting.Provisioner.run/0
-fun Lagrange.Hosting.Publish.MigrationClassifier.analyze/1
-fun Lagrange.Hosting.Publish.MigrationClassifier.classify/1
-fun Lagrange.Hosting.Publish.MigrationClassifier.version_from_path/1
 fun Lagrange.Hosting.Publish.Prover.module!/0
 fun Lagrange.Hosting.Publish.Prover.verify_configured!/0
 fun Lagrange.Hosting.Publish.Steps.bind/2
@@ -458,9 +456,11 @@ fun Lagrange.Hosting.StoreSnapshot.stale_seconds/0
 fun Lagrange.Hosting.StoreSnapshots.capture/1
 fun Lagrange.Hosting.StoreSnapshots.list/1
 fun Lagrange.Hosting.StoreSnapshots.reap/0
+fun Lagrange.Hosting.StoreSnapshots.reap_snapshot/1
 fun Lagrange.Hosting.StoreSnapshots.restore/1
 fun Lagrange.Hosting.StoreSnapshots.restore/2
 fun Lagrange.Hosting.StoreSnapshots.rewind/2
+fun Lagrange.Hosting.StoreSnapshots.unreaped/0
 fun Lagrange.Hosting.StripeConnect.account/1
 fun Lagrange.Hosting.StripeConnect.authorize_url/2
 fun Lagrange.Hosting.StripeConnect.configured?/0
@@ -479,6 +479,11 @@ fun Lagrange.Hosting.Telemetry.preview_reachability_changed/4
 fun Lagrange.Hosting.Telemetry.preview_read/3
 fun Lagrange.Hosting.Telemetry.preview_status_checked/4
 fun Lagrange.Hosting.Telemetry.preview_status_checked/5
+fun Lagrange.Hosting.Wipe.kinds/0
+fun Lagrange.Hosting.Wipe.main/1
+fun Lagrange.Hosting.Wipe.run/0
+fun Lagrange.Hosting.Wipe.run/1
+fun Lagrange.Hosting.Wipe.sweep/5
 fun Lagrange.Hosting.Workers.ApplyEgressWorker.enqueue/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.await/1
 fun Lagrange.Hosting.Workers.AwaitCapacity.cancel/1
@@ -655,7 +660,6 @@ module Lagrange.Hosting.Project
 module Lagrange.Hosting.ProvenVersion
 module Lagrange.Hosting.Provision
 module Lagrange.Hosting.Provisioner
-module Lagrange.Hosting.Publish.MigrationClassifier
 module Lagrange.Hosting.Publish.Prover
 module Lagrange.Hosting.Publish.Steps
 module Lagrange.Hosting.Publish.Walker
@@ -707,6 +711,7 @@ module Lagrange.Hosting.Web.AiGateway
 module Lagrange.Hosting.Web.ColdStart
 module Lagrange.Hosting.Web.Release
 module Lagrange.Hosting.Web.TlsAuthorize
+module Lagrange.Hosting.Wipe
 module Lagrange.Hosting.Workers.ApplyEgressWorker
 module Lagrange.Hosting.Workers.AwaitCapacity
 module Lagrange.Hosting.Workers.CheckApplications

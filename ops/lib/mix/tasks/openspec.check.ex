@@ -4,7 +4,7 @@ defmodule Mix.Tasks.Openspec.Check do
   Runs `Ops.Gates.steps(:openspec_check)`, every check even after one fails,
   and exits non-zero when any failed. A tree, check build, fork commit and
   actor it passed return at once; `--all`, or `GATEHOUSE_ALL` under
-  `mix prepush --all`, runs every check regardless (`testing/FR-1172`).
+  `mix check --all`, runs every check regardless (`testing/FR-1172`).
   Otherwise a check that declares `paths:` is passed earlier when its
   content key holds a pass, and records its key when it passes
   (`testing/FR-1290`, `testing/FR-1186`).
@@ -29,7 +29,7 @@ defmodule Mix.Tasks.Openspec.Check do
 
   @doc false
   def check(steps, root, opts) do
-    # `mix prepush --all` reaches this task through `GATEHOUSE_ALL`.
+    # `mix check --all` reaches this task through `GATEHOUSE_ALL`.
     opts = if Gatehouse.ProjectKey.all?(), do: Keyword.put(opts, :all, true), else: opts
     tree = Gates.tree_hash(root)
     ebins = ebins()

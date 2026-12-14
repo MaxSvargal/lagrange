@@ -15,6 +15,27 @@ defmodule Lagrange.Loop.Health do
   alias Lagrange.Loop.Store.Event
 
   @doc """
+  Opens, once per loop host, the alert of class `empty_turn`
+  (`coding-loop/FR-2048`): a run parked because the agent did not run twice;
+  `said` is its `harness_fault` data. `:new` or `:open`.
+  """
+  @spec empty_turn(Path.t(), keyword() | nil, map()) :: :new | :open
+  def empty_turn(root, config, said) do
+    {:ok, host} = :inet.gethostname()
+
+    Inbox.alert(root, config, %{
+      kind: "alert",
+      addressee: "orchestrator",
+      reason:
+        "host #{host}, class empty_turn: the agent did not run in a resumed and a fresh " <>
+          "session (session #{said["session"] || "none"}, account #{said["account"] || "default"}, " <>
+          "last error: #{said["error"] || "none"})",
+      key: "empty_turn:#{host}",
+      data: said
+    })
+  end
+
+  @doc """
   Opens or closes the `stall` item of `root` after a tick: `tick` holds
   the tick's `:start`, `:plan`, `:waiting` and `:live`, `:now`, and `:red`,
   the red base as `red/3` gives it.
@@ -43,7 +64,8 @@ defmodule Lagrange.Loop.Health do
         do:
           IO.puts(
             :stderr,
-            "warning: the loop is idle with work since #{at}: #{length(waits)} changes wait"
+            "warning: the loop is idle with work since #{at}: #{length(waits)} changes wait" <>
+              reasons(tick.waiting)
           )
 
       Inbox.close(root, "stall:", [key])
@@ -52,6 +74,26 @@ defmodule Lagrange.Loop.Health do
       Inbox.close(root, "stall:")
       :moving
     end
+  end
+
+  @top_reasons 10
+
+  # `coding-loop/FR-10009`: one line per reason, the most frequent first, each
+  # with its count and the first changes it holds.
+  defp reasons(waiting) do
+    groups =
+      waiting
+      |> Enum.group_by(&(elem(&1, 1) || "no reason recorded"), &elem(&1, 0))
+      |> Enum.sort_by(fn {reason, changes} -> {-length(changes), reason} end)
+
+    lines =
+      for {reason, changes} <- Enum.take(groups, @top_reasons) do
+        more = if length(changes) > 3, do: " and #{length(changes) - 3} more", else: ""
+        "\n  #{length(changes)} #{reason}: #{Enum.join(Enum.take(changes, 3), ", ")}#{more}"
+      end
+
+    rest = length(groups) - @top_reasons
+    Enum.join(lines) <> if(rest > 0, do: "\n  and #{rest} more reasons", else: "")
   end
 
   @doc """

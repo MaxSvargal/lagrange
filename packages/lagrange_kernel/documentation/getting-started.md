@@ -20,8 +20,8 @@ the environment, `config/runtime.exs` binds the real model outside tests.
 | --- | --- |
 | `mix.exs` | the project, with the Lagrange packages and the test kit |
 | `.formatter.exs` | the formatter, with the Ash and Ecto rules |
-| `.gatehouse.exs` | the gates `mix precommit` and `mix prepush` run, and the contexts |
-| `connection.ceiling` | the framework keys `config/*.exs` may set, which `mix prepush` holds |
+| `.gatehouse.exs` | the gates `mix precommit` and `mix check` run, and the contexts |
+| `connection.ceiling` | the framework keys `config/*.exs` may set, which `mix check` holds |
 | `README.md` | how to run it and where to go next |
 | `config/config.exs` | the product, its repo and its domains |
 | `config/dev.exs` | the dev database and the engine bound to the fakes |

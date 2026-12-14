@@ -179,6 +179,65 @@ defmodule Lagrange.Loop.InvariantsTest do
     end
   end
 
+  describe "coding-loop/FR-1957/S3" do
+    @describetag scenario: "coding-loop/FR-1957/S3"
+
+    # {unit, restarts 15 min ago, restarts now, seconds since its last journal line, stopped?, finding?}
+    @table [
+      {"lagrange-loop-0652844d.service", 0, 0, 38 * 60, false, false},
+      {"lagrange-answer-c140e505.service", 0, 0, 160 * 60, false, false},
+      {"lagrange-run-1a2b3c4d.service", 0, 0, 45 * 60, false, false},
+      {"lagrange-loop-run-1a2b3c4d.service", 0, 0, 45 * 60, false, false},
+      {"lagrange-loop-0652844d.service", 0, 4, 30, false, true},
+      {"lagrange-loop-resher.service", 0, 0, 31 * 60, true, true},
+      {"lagrange-loop-resher.service", 0, 3, 30, true, true},
+      {"lagrange-loop-resher.service", 0, 1, 30, false, false}
+    ]
+
+    test "a run's unit is never stopped, a watch's unit still heals", %{dir: dir} do
+      me = self()
+      now = ~U[2026-12-13 11:16:12Z]
+      epoch = DateTime.to_unix(now)
+
+      opts = [
+        systemctl: fn verb, scope, unit -> send(me, {:systemctl, verb, scope, unit}) end,
+        build: fn _scope, _unit -> :ok end,
+        git_children: fn _scope, _unit -> [] end
+      ]
+
+      for {{unit, before, after_n, quiet, stopped?, finding?}, i} <- Enum.with_index(@table) do
+        units = Path.join(dir, "units-#{i}")
+        File.mkdir_p!(units)
+        write = &File.write!(Path.join(units, "units-gate.txt"), "#{unit} #{&1} #{&2} \n")
+
+        write.(before, epoch - 15 * 60 - 30)
+        Invariants.findings(@repo, [units: units, now: DateTime.add(now, -15 * 60)] ++ opts)
+        flush_systemctl()
+
+        write.(after_n, epoch - quiet)
+        found = Invariants.findings(@repo, [units: units, now: now] ++ opts)
+        label = inspect({unit, before, after_n, quiet})
+
+        assert Enum.any?(found, &(&1.key == "stuck:gate:#{unit}")) == finding?, label
+        refute Enum.any?(found, &(&1.key == "stuck:gate:#{unit}" and &1[:person])), label
+
+        if stopped?,
+          do: assert_received({:systemctl, "stop", "gate", ^unit}, label),
+          else: refute_received({:systemctl, _, _, _}, label)
+
+        flush_systemctl()
+      end
+    end
+
+    defp flush_systemctl do
+      receive do
+        {:systemctl, _, _, _} -> flush_systemctl()
+      after
+        0 -> :ok
+      end
+    end
+  end
+
   describe "coding-loop/FR-1957/S2" do
     @describetag scenario: "coding-loop/FR-1957/S2"
 

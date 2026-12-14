@@ -28,15 +28,18 @@ defmodule Lagrange.Loop.StagingFromVerdictTest do
   defp green_row(root, sha),
     do: %{"gate" => "prepush", "status" => "ok", "commit" => sha, "tree" => tree(root, sha)}
 
-  defp green!(root, sha),
-    do:
-      :ok =
-        Gatehouse.Verdicts.record(root, %{
-          tree: tree(root, sha),
-          gate: "prepush",
-          status: "ok",
-          commit: sha
-        })
+  # The host's check of `sha`: its green row and the green pointer it moved.
+  defp green!(root, sha) do
+    :ok =
+      Gatehouse.Verdicts.record(root, %{
+        tree: tree(root, sha),
+        gate: "prepush",
+        status: "ok",
+        commit: sha
+      })
+
+    git!(root, ["update-ref", "refs/remotes/origin/green", sha])
+  end
 
   # A scripted host: every command is sent to the test; `answers` maps a command's head to its output and exit.
   defp host(answers) do

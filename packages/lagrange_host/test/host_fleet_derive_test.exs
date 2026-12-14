@@ -1,5 +1,6 @@
 # protects: one fleet file derives each host's forwards, authorized keys, peers and seats, and refuses a malformed row (deployment/FR-478/S1 to S3)
-# protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3)
+# protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3, S5)
+# protects: a fleet row whose checks: names a check host is that host's client, and a routing row with no key or a checks: entry that is no check host is refused (deployment/FR-2307/S1 to S3)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
@@ -67,10 +68,18 @@ defmodule LagrangeHost.HostFleetDeriveTest do
 
     assert check.authorized == ["restrict ssh-ed25519 KEYDEV", "restrict ssh-ed25519 KEYLOOP2"]
     assert loop2.authorized == [@git_shell <> " ssh-ed25519 KEYCHECK"]
-    assert dev.authorized == []
+    # dev heads both chains, so the hosts that hold its products push their claims and ids
+    # to it (deployment/FR-2303) under git-shell, and know it as a peer
+    assert dev.authorized == [
+             @git_shell <> " ssh-ed25519 KEYCHECK",
+             @git_shell <> " ssh-ed25519 KEYLOOP2"
+           ]
 
     assert dev.known_hosts == ["10.0.0.2 ssh-ed25519 HOSTCHECK"]
-    assert check.peers == ["10.0.0.3"]
+    assert check.peers == ["10.0.0.3", "10.0.0.1"]
+    assert "10.0.0.1 ssh-ed25519 HOSTDEV" in check.known_hosts
+    assert loop2.peers == ["10.0.0.2", "10.0.0.1"]
+    assert "10.0.0.1 ssh-ed25519 HOSTDEV" in loop2.known_hosts
   end
 
   @tag scenario: "deployment/FR-478/S2"
@@ -153,11 +162,20 @@ defmodule LagrangeHost.HostFleetDeriveTest do
   end
 
   @tag scenario: "deployment/FR-1529/S3"
-  test "a row with its own forward gets no forward_hold", %{tmp_dir: dir} do
+  test "a row the fleet does not place keeps its own forward and gets no forward_hold", %{
+    tmp_dir: dir
+  } do
     {:ok, dev} = Fleet.derive(fleet(dir), "dev")
-    row = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
+    row = %{"name" => "shop", "branch" => "main", "forward" => "git@github.com:o/s.git"}
 
     assert [^row] = Fleet.forward_rows(dev, [row])
+
+    # SCR-001 of declare-every-forward-of-a-mirror-and-send-claims-to-the-primary: a fleet product's own forward is
+    # replaced by the fleet's next holder (deployment/FR-2302).
+    own = %{"name" => "lagrange", "branch" => "main", "forward" => "git@github.com:o/l.git"}
+
+    assert [%{"forward" => "gate@10.0.0.2:/srv/git/lagrange.git", "forward_hold" => false}] =
+             Fleet.forward_rows(dev, [own])
   end
 
   @tag scenario: "deployment/FR-2042/S1"
@@ -312,6 +330,29 @@ defmodule LagrangeHost.HostFleetDeriveTest do
            }
   end
 
+  @tag scenario: "deployment/FR-2201/S5"
+  test "a loop row's checks keep its routes to the check hosts it names", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    [other, me, far] = @dual
+    hosts = [other, Map.put(me, :checks, ["self"]), Map.put(far, :checks, ["self"])]
+    File.write!(path, inspect(%{primary: "self", hosts: hosts}, limit: :infinity))
+    {:ok, fleet} = Fleet.read(path)
+
+    assert {:ok, self} = Fleet.derive(fleet, "self")
+    assert Enum.map(self.check_hosts, & &1["host"]) == ["gate@10.0.0.5"]
+    assert seats(self.seats) == %{"lagrange" => ["self"], "resher" => ["self"]}
+
+    assert {:ok, far} = Fleet.derive(fleet, "far")
+    assert Enum.map(far.check_hosts, & &1["host"]) == ["gate@10.0.0.5"]
+
+    assert {:ok, other} = Fleet.derive(fleet, "other")
+    assert other.authorized == ["restrict ssh-ed25519 KEYSELF"]
+
+    File.write!(path, inspect(%{hosts: [Map.put(me, :checks, "self")]}))
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("self") and message =~ "checks"
+  end
+
   @tag scenario: "deployment/FR-2201/S3"
   test "a role list outside the two roles is refused, naming the row", %{tmp_dir: dir} do
     path = Path.join(dir, "fleet.exs")
@@ -333,5 +374,73 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     File.write!(path, inspect(%{hosts: [Map.delete(hd(@hosts), :ssh)]}))
     assert {:error, message} = Fleet.read(path)
     assert message =~ "dev" and message =~ "ssh"
+  end
+
+  defp routing(ovf \\ %{}) do
+    [
+      hd(@hosts),
+      Enum.at(@hosts, 1),
+      Map.merge(
+        %{
+          name: "ovf",
+          ssh: "gate@10.0.0.9",
+          role: :check,
+          products: ["lagrange", "resher"],
+          host_key: "ssh-ed25519 HOSTOVF",
+          fleet_key: "ssh-ed25519 KEYOVF",
+          checks: ["check"]
+        },
+        ovf
+      )
+    ]
+  end
+
+  @tag scenario: "deployment/FR-2307/S1"
+  test "a check-only host that routes to the CI host is its client", %{tmp_dir: dir} do
+    fleet = fleet(dir, routing())
+
+    assert {:ok, ci} = Fleet.derive(fleet, "check")
+    assert {:ok, ovf} = Fleet.derive(fleet, "ovf")
+
+    assert ci.authorized == [
+             "restrict ssh-ed25519 KEYDEV",
+             "restrict ssh-ed25519 KEYOVF"
+           ]
+
+    assert [%{"host" => "gate@10.0.0.2", "repos" => ["lagrange", "resher"]}] = ovf.check_hosts
+    assert seats(ovf.seats) == %{"lagrange" => ["check"], "resher" => ["check"]}
+  end
+
+  @tag scenario: "deployment/FR-2307/S2"
+  test "a routing row with no fleet key is refused", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+
+    File.write!(
+      path,
+      inspect(%{hosts: List.update_at(routing(), 2, &Map.delete(&1, :fleet_key))})
+    )
+
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("ovf") and message =~ "mix host.fleet add", message
+  end
+
+  @tag scenario: "deployment/FR-2307/S2"
+  test "a checks entry that is no check host is refused", %{tmp_dir: dir} do
+    path = Path.join(dir, "fleet.exs")
+    File.write!(path, inspect(%{hosts: routing(%{checks: ["dev"]})}))
+
+    assert {:error, message} = Fleet.read(path)
+    assert message =~ ~s("ovf") and message =~ ~s("dev") and message =~ "check host", message
+  end
+
+  @tag scenario: "deployment/FR-2307/S3"
+  test "a check host without checks derives as before", %{tmp_dir: dir} do
+    fleet = fleet(dir, List.update_at(routing(), 2, &Map.delete(&1, :checks)))
+
+    assert {:ok, ci} = Fleet.derive(fleet, "check")
+    assert {:ok, ovf} = Fleet.derive(fleet, "ovf")
+    assert ci.authorized == ["restrict ssh-ed25519 KEYDEV"]
+    assert ovf.check_hosts == []
+    assert ovf.seats == nil
   end
 end

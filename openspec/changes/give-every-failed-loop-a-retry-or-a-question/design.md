@@ -49,7 +49,7 @@ paths; a retry of a loop a person stopped or withdrew.
 Old failed loops are triaged at the first tick after the change lands;
 those older than `failed_max_age_days` (default 7) are parked at once
 with an item rather than retried. Rollback: set `failed_retries: 0`,
-which parks every failed loop with an item.
+which parks every failed loop with an item until its base moves.
 
 ## Open Questions
 
@@ -81,7 +81,7 @@ which parks every failed loop with an item.
 ### Options
 
 Two-way door: a setting and one inbox item kind; `failed_retries: 0`
-returns today's no-retry behaviour with an item added.
+returns a retry only on a moved base, with an item added.
 
 ### Load and time budget
 

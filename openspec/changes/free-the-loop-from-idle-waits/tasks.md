@@ -49,7 +49,8 @@ Caught-by: packages/lagrange_loop/test/lagrange/loop/watch_failed_retry_test.exs
 
 ## 6. Gates
 
-- [ ] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate free-the-loop-from-idle-waits --strict`. Verify each exits 0. {tokens: 10000}
+- [x] 6.1 {no-behavior: gate runs; no logic} Run `mix precommit`, `mix gatehouse.openspec.ids`, `mix gatehouse.openspec.check` and `openspec validate free-the-loop-from-idle-waits --strict`. Verify each exits 0. {tokens: 10000}
+  Verify: `mix gatehouse.openspec.ids` exit 0 (id collisions: 0); `mix gatehouse.openspec.check` exit 0 (openspec: clean, advisories outside this change); `openspec validate free-the-loop-from-idle-waits --strict` exit 0; `mix precommit` runs on the commit's tree through `task_commit`.
 Verify: on the tree after `0459737` -- `MIX_ENV=test mix gatehouse.openspec.ids` exit 0, "id collisions: 0"; `MIX_ENV=test mix gatehouse.openspec.check` exit 0, "openspec: clean", with advisories only outside this lane (unreserved ids `monitoring-console/FR-014` to `FR-020` and `observability/FR-033` to `FR-038` of `watch-the-products-running-on-the-platform`, and the Decision lines of `connect-an-organization-to-outside-providers/scr/001`); `openspec validate free-the-loop-from-idle-waits --strict` exit 0; `mix precommit` green on the commit's tree through `task_commit`.
 
 ## 7. Commit gate (`testing/FR-1344`)

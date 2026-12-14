@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-13
+status: approved
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: orchestrator
+metric: root_disk_free_percent higher
