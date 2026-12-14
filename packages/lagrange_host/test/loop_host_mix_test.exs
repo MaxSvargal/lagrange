@@ -154,6 +154,10 @@ defmodule LagrangeHost.LoopHostMixTest do
     fi
     exec ssh "${args[@]}"
     """,
+    "mute-ssh" => ~S"""
+    #!/bin/bash
+    ssh "$@" > /dev/null
+    """,
     "hung-ssh" => ~S"""
     #!/bin/sh
     : > "$STUB_LOG.hung"
@@ -634,6 +638,32 @@ defmodule LagrangeHost.LoopHostMixTest do
     File.write!(Path.join(dir, "stub.log"), "")
     {_, 0} = mix(dir, ["lagrange.loop", "status"])
     refute log(dir) =~ "seat mix"
+  end
+
+  @tag scenario: "deployment/FR-1677/S1"
+  test "a repeated compile of the same tree and main runs on the seat again and brings its build back",
+       %{
+         tmp_dir: dir
+       } do
+    for _ <- 1..3 do
+      Enum.each(Path.wildcard(Path.join(dir, "cache/demo/build-*-dev")), &File.rm_rf!/1)
+      File.write!(Path.join(dir, "stub.log"), "")
+      {out, 0} = mix(dir, ["lagrange.loop", "status"])
+      assert log(dir) =~ "seat mix compile in clone", out
+      assert [_build] = Path.wildcard(Path.join(dir, "cache/demo/build-*-dev"))
+    end
+  end
+
+  @tag scenario: "deployment/FR-1677/S1"
+  test "a seat whose result tar is empty is said as such, before the build is read", %{
+    tmp_dir: dir
+  } do
+    {out, 1} =
+      mix(dir, ["lagrange.loop", "status"], [{"LAGRANGE_MIX_SSH", Path.join(dir, "bin/mute-ssh")}])
+
+    assert out =~ "lagrange-mix: the seat on gate@seat sent no result: its stdout was empty\n"
+    assert out =~ "lagrange-mix: the seat sent no build\n"
+    refute out =~ "tar (child)"
   end
 
   @tag scenario: "deployment/FR-1676/S4"

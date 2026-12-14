@@ -496,7 +496,11 @@ remote() {
     waited=$((waited + poll))
   done
   mkdir -p "$tmp/out"
-  [ ! -s "$tmp/out.tar" ] || tar -xf "$tmp/out.tar" -C "$tmp/out" || say "the seat's result is not a tar archive"
+  if [ ! -s "$tmp/out.tar" ]; then
+    say "the seat on $where sent no result: its stdout was empty"
+  else
+    tar -xf "$tmp/out.tar" -C "$tmp/out" || say "the seat's result is not a tar archive"
+  fi
   return "$code"
 }
 
@@ -516,7 +520,7 @@ if [ -n "$vm" ]; then
     mkdir -p "$cache/$repo"
     rm -rf "$build.part"
     mkdir -p "$build.part"
-    tar -xzf "$tmp/out/build.tgz" -C "$build.part" || { say "the seat sent no build"; exit 1; }
+    [ -s "$tmp/out/build.tgz" ] && tar -xzf "$tmp/out/build.tgz" -C "$build.part" || { say "the seat sent no build"; exit 1; }
     touch "$build.part/.done"
     rm -rf "$build"
     mv "$build.part" "$build"

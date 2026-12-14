@@ -2172,8 +2172,10 @@ main_moved() {
 superseded_line() { printf 'lane-gate: main moved on from %s; this prove is superseded\n' "$main_prove"; }
 
 # A green run's log is kept for its tree, gate and the main tip it started on; a claim of the same three is answered
-# from it with no run (deployment/FR-1680). Records older than a day go.
-verdicts="$LANE_GATE_LOGS/lane-gate-$repo-green" main_at="$(main_tip)"
+# from it with no run (deployment/FR-1680). Records older than a day go. A mix gate keeps none: its answer is the tar of
+# its own run's result (deployment/FR-1677).
+verdicts="$LANE_GATE_LOGS/lane-gate-$repo-green" main_at=""
+case "$gate" in mix:*) ;; *) main_at="$(main_tip)" ;; esac
 verdict_of() { printf '%s/%s-%s-%s.log' "$verdicts" "$tree" "$main_at" "$(printf %s "$gate${step_files:+ --files $step_files}" | cksum | cut -d ' ' -f 1)"; }
 if [ -n "$main_at" ] && [ -s "$(verdict_of)" ]; then
   printf 'lane-gate: tree %s passed gate %s on main %s; answered from that verdict\n' "$tree" "$gate" "$main_at"
