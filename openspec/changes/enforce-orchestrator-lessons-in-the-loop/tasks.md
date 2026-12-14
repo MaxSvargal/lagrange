@@ -1,8 +1,11 @@
 ## 1. Holds
 
-- [ ] 1.1 Write `coding-loop/FR-1896/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_lift_test.exs` over the loop's test database; S1 and S2 are red with no `--lift` flag. Then add `--lift` to the `pause` options of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the refusal for `--by orchestrator`, the kept text and its `status` line. Verify the file passes. {tokens: 30000}
+- [x] 1.1 Write `coding-loop/FR-1896/S1` to `S3` first in `packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_lift_test.exs` over the loop's test database; S1 and S2 are red with no `--lift` flag. Then add `--lift` to the `pause` options of `packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex`, the refusal for `--by orchestrator`, the kept text and its `status` line. Verify the file passes. {tokens: 30000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/orchestrator_hold_lift_test.exs test/lagrange/loop/pause_change_test.exs test/lagrange/loop/switches_test.exs test/lagrange/loop/mcp_server_test.exs test/lagrange/loop/orchestrator_hold_test.exs test/lagrange/loop/priority_hold_test.exs` green; S1 and S2 red on the base.
   Fault-injection plan: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the refusal checks only `--change` pauses: a loop-wide orchestrator pause with no lift passes and S1's variant over `pause --by orchestrator` fails
   Oracle: S3 stays green when the refusal also catches `--by person`, so a second case asserts a person pause with no flags exits 0.
+  Fault-injection: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the refusal checked only `--change` pauses
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/orchestrator_hold_lift_test.exs -- "an orchestrator pause with no lift condition is refused" went red on `pause --by orchestrator`
 
 ## 2. Settings layer
 

@@ -220,6 +220,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     switches!(List.first(rest), opts, invalid)
     lifts!(opts)
     event!(opts)
+    orchestrator_lift!(rest, opts)
 
     if context[:read_only],
       do: runtime_config(),
@@ -809,6 +810,38 @@ defmodule Mix.Tasks.Lagrange.Loop do
         with {:error, r} <- Lagrange.Loop.HoldLift.parse(opts[:lifts]),
              do: Mix.raise("pause --change #{opts[:change]}: " <> r)
     end
+  end
+
+  # `coding-loop/FR-1896`: an orchestrator's hold on a loop, a change, a
+  # stream or the unprioritized starts names what lifts it: words in
+  # `--lift`, a condition in `--lifts` or an event in `--until-event`.
+  # Staging and steward pauses keep their own resume.
+  defp orchestrator_lift!(["pause" | _], opts) do
+    blank? = fn value -> is_nil(value) or String.trim(value) == "" end
+
+    if opts[:by] == "orchestrator" and not (opts[:staging] == true or opts[:steward] == true) and
+         blank?.(opts[:lift]) and is_nil(opts[:lifts]) and is_nil(opts[:until_event]) do
+      Mix.raise(
+        "pause --by orchestrator: name what lifts the hold with --lift TEXT " <>
+          "(a condition in words) or --until-event EVENT; no hold placed",
+        exit_status: 2
+      )
+    end
+
+    if opts[:lift] && blank?.(opts[:lift]) do
+      Mix.raise("pause: --lift TEXT takes a non-blank condition; no hold placed", exit_status: 2)
+    end
+
+    :ok
+  end
+
+  defp orchestrator_lift!(_rest, _opts), do: :ok
+
+  # The options of a change hold: its reason and its lift, a parsed
+  # `--lifts` condition first, else the words of `--lift`.
+  defp change_lifts(opts) do
+    lifts = opts[:lifts] || (opts[:lift] && String.trim(opts[:lift]))
+    Keyword.take(opts, [:reason]) ++ if(lifts, do: [lifts: lifts], else: [])
   end
 
   # `coding-loop/FR-906`: an event or act that does not parse places no hold.
@@ -1533,16 +1566,18 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp event_hold(opts) do
-    case opts[:until_event] do
-      nil -> %{}
-      event -> Map.new([lifts: event] ++ event_attrs(opts))
+    case {opts[:until_event], opts[:lift]} do
+      {nil, lift} when is_binary(lift) -> %{lifts: String.trim(lift)}
+      {nil, _} -> %{}
+      {event, _} -> Map.new([lifts: event] ++ event_attrs(opts))
     end
   end
 
   defp until(opts, resume) do
-    case opts[:until_event] do
-      nil -> resume
-      event -> event <> if(act = opts[:then], do: ", then #{act}", else: "")
+    case {opts[:until_event], opts[:lift]} do
+      {nil, lift} when is_binary(lift) -> String.trim(lift)
+      {nil, _} -> resume
+      {event, _} -> event <> if(act = opts[:then], do: ", then #{act}", else: "")
     end
   end
 
@@ -1779,7 +1814,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     case Lagrange.Loop.Stop.pause_change(
            cwd(),
            change,
-           [by: by(opts)] ++ Keyword.take(opts, [:reason, :lifts]) ++ event_attrs(opts)
+           [by: by(opts)] ++ change_lifts(opts) ++ event_attrs(opts)
          ) do
       {:ok, stopped} ->
         loops =
@@ -1789,7 +1824,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
               "stopped loop(s) #{Enum.join(stopped, ", ")}, their work kept and claims released"
 
         until =
-          if l = opts[:lifts],
+          if l = opts[:lifts] || (opts[:lift] && String.trim(opts[:lift])),
             do: l,
             else: until(opts, "mix lagrange.loop resume --change #{change}")
 
