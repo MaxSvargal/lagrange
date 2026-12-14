@@ -18,7 +18,7 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   creates nothing; else its path is the lane's `lagrange-path` (`create/3`).
   """
 
-  alias Gatehouse.OpenSpec.IdClaims
+  alias Gatehouse.OpenSpec.{IdClaims, Warm}
 
   @script "priv/claude_plugin/scripts/session-start.sh"
   @name ~r/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/
@@ -310,7 +310,8 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   @doc """
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
   Mix project two levels below `dir` that `root` holds too, replacing what
-  `dir` had there.
+  `dir` had there. Each cloned Elixir manifest names `dir` where it named
+  `root` (`testing/FR-9176`).
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -321,10 +322,47 @@ defmodule Gatehouse.OpenSpec.LaneNew do
       to = Path.join([dir, rel, name])
       File.rm_rf!(to)
       :ok = copy(from, to)
+      if name == "_build", do: rebase(to, root, dir)
     end
 
     :ok
   end
+
+  # testing/FR-9176: Mix compiles a project whole again when its manifest names another cwd.
+  defp rebase(build, root, dir) do
+    to = Warm.physical(dir)
+    froms = Enum.uniq([Path.expand(root), Warm.physical(root)])
+
+    for manifest <-
+          Path.wildcard(Path.join(build, "*/lib/*/.mix/compile.elixir"), match_dot: true),
+        {:ok, %File.Stat{mtime: mtime}} <- [File.stat(manifest, time: :posix)],
+        {:ok, term} <- [read_term(manifest)] do
+      moved = term |> Tuple.to_list() |> Enum.map(&move(&1, froms, to)) |> List.to_tuple()
+      File.write!(manifest, :erlang.term_to_binary(moved, [:compressed]))
+      File.touch!(manifest, mtime)
+    end
+  end
+
+  defp read_term(path) do
+    case :erlang.binary_to_term(File.read!(path)) do
+      term when is_tuple(term) -> {:ok, term}
+      _ -> :error
+    end
+  rescue
+    ArgumentError -> :error
+  end
+
+  defp move(path, froms, to) when is_binary(path) do
+    Enum.find_value(froms, path, fn from ->
+      cond do
+        path == from -> to
+        String.starts_with?(path, from <> "/") -> to <> String.replace_prefix(path, from, "")
+        true -> nil
+      end
+    end)
+  end
+
+  defp move(other, _froms, _to), do: other
 
   defp packages(root, dir) do
     for mix_exs <- Path.wildcard(Path.join(dir, "*/*/mix.exs")),
