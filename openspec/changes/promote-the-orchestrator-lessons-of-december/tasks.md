@@ -5,5 +5,5 @@
 
 ## 2. Gates
 
-- [ ] 2.1 Run `openspec validate promote-the-orchestrator-lessons-of-december --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. {tokens: 10000}
+- [ ] 2.1 Run `openspec validate promote-the-orchestrator-lessons-of-december --strict`, `mix gatehouse.openspec.ids` and `mix openspec.check`. {tokens: 10000} {tier: gate}
   {no-behavior: gate runs; no logic}
