@@ -1,0 +1,2 @@
+check	file	line_text	reason
+Misc.BinToTerm	lib/gatehouse/open_spec/lane_new.ex	case path |> File.read!() |> :erlang.binary_to_term() do	Reads a Mix compile manifest of the build lane.new has just cloned for the same user; no outside input names or fills it, and a corrupt file rescues to leaving the manifest as it was.

@@ -26,8 +26,8 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     put(root, "lib/#{app}.ex", body)
   end
 
-  # A product built in test whose path dependency `hooks` holds the `gatehouse.githooks`
-  # the session hook runs, as a product's gatehouse dependency does.
+  # A product built in test whose dependency `hooks`, a path under `deps/` as a kit's packages
+  # are, holds the `gatehouse.githooks` the session hook runs.
   defp checkout(dir) do
     main = Path.join(dir, "repo")
     config(main, [])
@@ -38,10 +38,13 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
       main,
       :prod,
       "defmodule Prod do\n  def hi, do: Hooks.hi()\nend\n",
-      ~s|[{:hooks, path: "packages/hooks"}]|
+      ~s|[{:hooks, path: "deps/hooks"}]|
     )
 
-    project(Path.join(main, "packages/hooks"), :hooks, """
+    git_init(main)
+    commit(main, "init")
+
+    project(Path.join(main, "deps/hooks"), :hooks, """
     defmodule Hooks do
       def hi, do: :hi
     end
@@ -52,9 +55,6 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     end
     """)
 
-    git_init(main)
-    commit(main, "init")
-    File.mkdir_p!(Path.join(main, "deps"))
     assert {out, 0} = mix(main, ["compile"])
     assert out =~ "Compiling"
     hour_ago = System.os_time(:second) - 3600
@@ -62,22 +62,29 @@ defmodule Gatehouse.OpenSpec.LaneNewReuseBuildTest do
     main
   end
 
-  defp mix(cd, args), do: System.cmd("mix", args, cd: cd, env: @mix_env, stderr_to_stdout: true)
+  defp mix(cd, args) do
+    System.cmd("mix", args,
+      cd: cd,
+      env: Gatehouse.Tests.ChildEnv.env(@mix_env),
+      stderr_to_stdout: true
+    )
+  end
 
-  defp beams(dir) do
-    for path <- Path.wildcard(Path.join(dir, "_build/test/lib/*/ebin/*.beam")),
+  defp beams(dir, app \\ "*") do
+    for path <- Path.wildcard(Path.join(dir, "_build/test/lib/#{app}/ebin/*.beam")),
         into: %{},
         do: {Path.relative_to(path, dir), File.stat!(path).mtime}
   end
 
   @tag scenario: "testing/FR-9176/S1"
-  test "the hook's githooks step and a compile in the new lane compile nothing", %{tmp_dir: dir} do
+  test "the lane reuses the build of deps/ and compiles the checkout's own code", %{tmp_dir: dir} do
     main = checkout(dir)
     wt = Path.join(dir, "wt/one")
 
     assert {:ok, ^wt} = LaneNew.create(main, "one", base: "local", dir: wt, no_ready: true)
     assert beams(wt) == beams(main)
-    assert {out, 0} = mix(wt, ["compile"])
-    refute out =~ "Compiling"
+    assert {_out, 0} = mix(wt, ["compile"])
+    assert beams(wt, "hooks") == beams(main, "hooks")
+    assert beams(wt, "prod") != beams(main, "prod")
   end
 end
