@@ -1,0 +1,8 @@
+schema: lagrange-minimal
+created: 2026-12-14
+status: draft
+level: process
+skip_specs: true
+blast_radius: local
+autonomy: attended
+origin: agent
