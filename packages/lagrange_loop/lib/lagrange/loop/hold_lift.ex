@@ -96,7 +96,10 @@ defmodule Lagrange.Loop.HoldLift do
     Hold
     |> Ash.Query.for_read(:active)
     |> Ash.Query.filter(like(target, "landing:%"))
-    |> Ash.bulk_update!(:lift, %{lifted_by: "platform"}, strategy: [:atomic, :stream])
+    |> Ash.bulk_update!(:lift, %{lifted_by: "platform"},
+      strategy: [:atomic, :stream],
+      return_errors?: true
+    )
   end
 
   defp on_events(hold, events, read) do

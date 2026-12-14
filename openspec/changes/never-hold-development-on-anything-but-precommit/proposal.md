@@ -2,7 +2,7 @@
 
 Owner rule of 2026-12-14 (grant 20), translated from the owner's Russian: "This must in no way stop or block development, it goes on! Problems are fixed only asynchronously! ... We need an approach where such a problem cannot arise at all. Remove every blocker from the development line except the precommit and the shared precommit after merges. Everything else is asynchronous."
 
-Evidence on 178, 2026-12-14: `Lagrange.Loop.Invariants.main_finding/4` placed the hold `landing:resher` on a red prove of main (`packages/lagrange_loop/lib/lagrange/loop/invariants.ex`, about line 476); `Lagrange.Loop.Land.held/2` then refused every landing (`land.ex`, about line 63), and `plan_run.ex` (about line 197) and `runner.ex` (about line 1457) parked each finished run as `landing:CHANGE`. RESHER main 77db0890 went red at 01:14 and every RESHER run that finished coding parked from then on. The watch placed the hold again on each tick while the prove stayed red, so a lift by hand did nothing.
+Evidence on 178, 2026-12-14: `Lagrange.Loop.Invariants.main_finding/4` placed the hold `landing:resher` on a red prove of main (`packages/lagrange_loop/lib/lagrange/loop/invariants.ex:476`); `Lagrange.Loop.Land.held/2` then refused every landing (`packages/lagrange_loop/lib/lagrange/loop/land.ex:63`), and `packages/lagrange_loop/lib/lagrange/loop/plan_run.ex:197` and `packages/lagrange_loop/lib/lagrange/loop/runner.ex:1457` parked each finished run as `landing:CHANGE`. RESHER main 77db0890 went red at 01:14 and every RESHER run that finished coding parked from then on. The watch placed the hold again on each tick while the prove stayed red, so a lift by hand did nothing.
 
 ## What Changes
 

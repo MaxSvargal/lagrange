@@ -190,8 +190,12 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     {:ok, _} = Gatehouse.OpenSpec.Land.enqueue(ctx.wt, "loop/c/x", change: "c")
     test = self()
 
-    assert Lagrange.Loop.Train.lander(ctx.root, [], fn -> send(test, :started) && :ok end) ==
-             :started
+    start = fn ->
+      send(test, :started)
+      :ok
+    end
+
+    assert Lagrange.Loop.Train.lander(ctx.root, [], start) == :started
 
     assert_received :started
   end
