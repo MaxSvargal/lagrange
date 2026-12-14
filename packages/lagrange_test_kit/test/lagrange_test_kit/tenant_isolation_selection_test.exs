@@ -137,6 +137,49 @@ defmodule LagrangeTestKit.TenantIsolationSelectionTest do
     assert {KitTest.LookedUpOrder, ":sealed is forbidden to the run's actor"} in skipped
   end
 
+  @tag scenario: "testing/FR-296/S6"
+  @tag subject: "LagrangeTestKit.TenantIsolation/paired-action-inputs"
+  test "a cutoff can reach the seeded row, and both tenants use the same cutoff" do
+    own = Ash.UUID.generate()
+    other = Ash.UUID.generate()
+    cutoff = ~U[2024-03-01 00:00:00.000000Z]
+
+    proof =
+      TenantIsolation.assert_isolated([KitTest.Deadlines],
+        tenants: {own, other},
+        inputs: hold_inputs(cutoff, cutoff)
+      )
+
+    assert proof.skipped == []
+    assert Enum.sort(proof.checked) == [{KitTest.Hold, :open_until}, {KitTest.Hold, :read}]
+    assert_received {:open_until, ^own, ^cutoff}
+    assert_received {:open_until, ^other, ^cutoff}
+  end
+
+  @tag scenario: "testing/FR-296/S6"
+  @tag subject: "LagrangeTestKit.TenantIsolation/cutoff-before-seed"
+  test "a seeded deadline beyond the cutoff still fails the proof" do
+    cutoff = ~U[2024-02-29 23:59:59.999999Z]
+    deadline = ~U[2024-03-01 00:00:00.000000Z]
+
+    error =
+      failure(fn ->
+        TenantIsolation.assert_isolated([KitTest.Deadlines],
+          inputs: hold_inputs(deadline, cutoff)
+        )
+      end)
+
+    assert error.message =~ "do not return their own tenant's row"
+    assert error.message =~ "KitTest.Hold :open_until"
+  end
+
+  defp hold_inputs(deadline, cutoff) do
+    %{
+      {KitTest.Hold, :hold} => %{hold_until: deadline},
+      {KitTest.Hold, :open_until} => %{now: cutoff}
+    }
+  end
+
   defp failure(fun) do
     {error, _skipped} = with_io(fn -> assert_raise ExUnit.AssertionError, fun end)
     error
