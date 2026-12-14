@@ -159,10 +159,14 @@ defmodule Lagrange.Loop.Prompt do
   denies every agent type but `scout` (`coding-loop/FR-2160`).
   The `env` map also keeps what varies out of the cached prefix and caps a
   Bash output at `bash_output_chars` (`coding-loop/FR-2162`).
+  It sets the print-mode background wait ceiling to `0`, so a session is
+  not stopped while a command or sub-agent it backgrounded still runs,
+  unless `product`, the product's own settings, names the key
+  (`coding-loop/FR-1897`).
   """
-  @spec settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
-  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false),
-    do: JSON.encode!(layer(turn_waits, bash_output_chars, scout))
+  @spec settings(:deny | :allow, pos_integer(), boolean(), map()) :: String.t()
+  def settings(turn_waits \\ :deny, bash_output_chars \\ 15_000, scout \\ false, product \\ %{}),
+    do: JSON.encode!(layer(turn_waits, bash_output_chars, scout, product))
 
   @runner_gates [
     "mix openspec.check",
@@ -172,15 +176,15 @@ defmodule Lagrange.Loop.Prompt do
     "mix gatehouse.quiet"
   ]
 
-  @doc "The coder's settings layer: `settings/3` and a `permissions.deny` of the gates the runner runs after the turn."
-  @spec coder_settings(:deny | :allow, pos_integer(), boolean()) :: String.t()
-  def coder_settings(turn_waits, bash_output_chars, scout) do
-    layer(turn_waits, bash_output_chars, scout)
+  @doc "The coder's settings layer: `settings/4` and a `permissions.deny` of the gates the runner runs after the turn."
+  @spec coder_settings(:deny | :allow, pos_integer(), boolean(), map()) :: String.t()
+  def coder_settings(turn_waits, bash_output_chars, scout, product \\ %{}) do
+    layer(turn_waits, bash_output_chars, scout, product)
     |> Map.put("permissions", %{"deny" => Enum.map(@runner_gates, &"Bash(#{&1}:*)")})
     |> JSON.encode!()
   end
 
-  defp layer(turn_waits, bash_output_chars, scout) do
+  defp layer(turn_waits, bash_output_chars, scout, product) do
     soft = %{
       "matcher" => "*",
       "hooks" => [
@@ -213,15 +217,26 @@ defmodule Lagrange.Loop.Prompt do
       end
 
     %{
-      "env" => %{
-        "BASH_DEFAULT_TIMEOUT_MS" => "600000",
-        "BASH_MAX_TIMEOUT_MS" => "3600000",
-        "BASH_MAX_OUTPUT_LENGTH" => to_string(bash_output_chars),
-        "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
-        "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
-      },
+      "env" =>
+        %{
+          "BASH_DEFAULT_TIMEOUT_MS" => "600000",
+          "BASH_MAX_TIMEOUT_MS" => "3600000",
+          "BASH_MAX_OUTPUT_LENGTH" => to_string(bash_output_chars),
+          "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS" => "1",
+          "CLAUDE_CODE_PROMPT_CACHE_TTL" => "1h"
+        }
+        |> Map.merge(background_ceiling(product)),
       "hooks" => hooks
     }
+  end
+
+  @bg_ceiling "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"
+
+  defp background_ceiling(product) do
+    case get_in(product, ["env", @bg_ceiling]) do
+      nil -> %{@bg_ceiling => "0"}
+      value -> %{@bg_ceiling => to_string(value)}
+    end
   end
 
   @doc "The hook output that delivers the stable-point message, or `message`, to a running turn."

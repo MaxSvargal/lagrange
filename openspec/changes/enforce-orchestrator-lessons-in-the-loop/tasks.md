@@ -9,8 +9,11 @@
 
 ## 2. Settings layer
 
-- [ ] 2.1 Write `coding-loop/FR-1897/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`; S1 is red. Then add the key to the `env` of `Lagrange.Loop.Prompt.settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` with the product override. Verify the file passes. {tokens: 15000}
+- [x] 2.1 Write `coding-loop/FR-1897/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs`; S1 is red. Then add the key to the `env` of `Lagrange.Loop.Prompt.settings/1` in `packages/lagrange_loop/lib/lagrange/loop/prompt.ex` with the product override. Verify the file passes. {tokens: 15000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/settings_layer_test.exs` green (6 tests); S1 red on the base.
   Fault-injection plan: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the key overwrites the product value: S2 fails
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/prompt.ex -- the key ignored the product value and always wrote "0"
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/settings_layer_test.exs -- "a product override of the ceiling wins" went red
 
 ## 3. Plan bridges
 
