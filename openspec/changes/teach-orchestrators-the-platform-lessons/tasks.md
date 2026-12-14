@@ -9,8 +9,11 @@
 
 ## 2. The cycle
 
-- [ ] 2.1 Write `coding-loop/FR-1901/S1` first in the same test file. SKILL.md already holds the section on the branch. Verify the case passes and the `coding-loop/FR-435` case stays green. {tokens: 10000}
+- [x] 2.1 Write `coding-loop/FR-1901/S1` first in the same test file. SKILL.md already holds the section on the branch. Verify the case passes and the `coding-loop/FR-435` case stays green. {tokens: 10000}
+  Verify: `cd packages/gatehouse_openspec && mix test test/gatehouse/open_spec/orchestrator_skill_test.exs` green, with the `coding-loop/FR-435` case.
   Fault-injection plan: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- the landing step drops "delivery check": S1 fails
+  Fault-injection: packages/gatehouse_openspec/priv/claude_plugin/skills/lagrange-orchestrator/SKILL.md -- cycle step 3 dropped "the delivery check"
+  Caught-by: packages/gatehouse_openspec/test/gatehouse/open_spec/orchestrator_skill_test.exs -- "the cycle names the delivery check" went red
 
 ## 3. Gates
 

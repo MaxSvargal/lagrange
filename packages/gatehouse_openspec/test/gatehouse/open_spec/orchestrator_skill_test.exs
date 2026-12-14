@@ -33,7 +33,7 @@ defmodule Gatehouse.OpenSpec.OrchestratorSkillTest do
 
   # guards: coding-loop/FR-1900 the skill ships its lessons, a lane brief and
   # the registers, each lesson keeps its why and how, and no file holds a host
-  # fact.
+  # fact; coding-loop/FR-1901 its cycle checks delivery after a landing.
   @dir Path.dirname(@skill)
   @references ~w(lessons.md lane-brief.md registers.md)
 
@@ -124,5 +124,18 @@ defmodule Gatehouse.OpenSpec.OrchestratorSkillTest do
     )
 
     assert host_facts(tmp) == ["references/lane-brief.md: 203.0.113.7"]
+  end
+
+  @tag scenario: "coding-loop/FR-1901/S1"
+  test "the cycle names the delivery check" do
+    text = File.read!(@skill)
+    delivery = section(text, "Delivery and effect")
+
+    assert delivery =~ "**Pins.**"
+    assert delivery =~ "pin"
+    assert [step] = Enum.filter(steps(text), &(&1 =~ "proactive pass"))
+    assert step =~ "delivery check"
+    assert step =~ "\"Delivery and effect\""
+    assert section(text, "Decide or ask") =~ "Bugs are fixed, never asked about."
   end
 end
