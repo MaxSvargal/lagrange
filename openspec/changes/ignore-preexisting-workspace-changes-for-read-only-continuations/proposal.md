@@ -1,6 +1,6 @@
 ## Why
 
-Two app-change runs returned unreadable planner replies and spent eleven invocations on the same plan. The workspace already had edits. A successful harness status and nonempty workspace status currently count as continuation progress even when the role cannot write files.
+Two app-change runs returned unreadable planner replies and spent eleven invocations on the same plan. The workspace already had edits. A successful harness status and nonempty workspace status currently count as continuation progress even when the role cannot write files. The decision and its tests are listed in the design's `## Evidence`.
 
 ## What Changes
 
