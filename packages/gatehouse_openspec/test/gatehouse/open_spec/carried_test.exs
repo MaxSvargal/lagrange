@@ -121,6 +121,17 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     assert Carried.of(ctx.main, "fix-it") == []
   end
 
+  @tag scenario: "coding-loop/FR-10024/S1"
+  test "a landed commit naming the change with no task carries nothing", ctx do
+    put(ctx.main, "lib/a.ex", "a")
+    commit(ctx.main, "Apply mix format to files that landed unformatted\n\nChange: fix-it")
+    put(ctx.main, "docs/roadmap.md", "roadmap")
+    commit(ctx.main, "Roadmap: goldens move from fix-it\n\nChange: fix-it\nApproved-By: person")
+    git(ctx.main, ~w(push -q origin main))
+
+    assert Carried.of(ctx.main, "fix-it") == []
+  end
+
   defp git_calls(fun) do
     me = self()
     :erlang.trace_pattern({System, :cmd, 3}, true, [:global])

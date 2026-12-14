@@ -124,6 +124,17 @@ defmodule Lagrange.Loop.MainRepairTest do
            ] =~ "culprit"
   end
 
+  @tag scenario: "coding-loop/FR-10025/S1"
+  test "the generated repair change writes no contract, a path an agent's readonly guard holds" do
+    files =
+      MainRepair.files(%{sha: "fee1234567890", log: "/srv/full.log", change: "repair-main-x-1"})
+
+    assert files |> Map.keys() |> Enum.map(&Path.basename/1) |> Enum.sort() ==
+             [".openspec.yaml", "proposal.md", "tasks.md"]
+
+    assert files["openspec/changes/repair-main-x-1/.openspec.yaml"] =~ "skip_specs: true"
+  end
+
   @tag scenario: "coding-loop/FR-2230/S3"
   test "a newer failing sha supersedes the item and keeps the time main turned red", ctx do
     failed!(ctx, "aaa111")

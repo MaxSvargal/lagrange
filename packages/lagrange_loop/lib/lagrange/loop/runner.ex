@@ -4356,8 +4356,9 @@ defmodule Lagrange.Loop.Runner do
     overflow = overflow(turn, figures, note, soft)
     scr = scrs(st.worktree, task.change) -- a.scrs
 
+    # `coding-loop/FR-10025`: a turn that edited nothing has gamed nothing.
     cond do
-      check.gaming ->
+      check.gaming and figures.edited ->
         record(st, run, task.change, "verdict", %{
           "task" => task.id,
           "verdict" => "refused",
