@@ -28,7 +28,7 @@ gets here: "Keep learning" at the end.
    number with a check time. Move a pin only with its task (the product's
    upgrade task, `mix host.converge --follow-main` for a host repository),
    never by editing `mix.exs` or `mix.lock`: a text edit left the lock on
-   the old sha and turned a product's `main` red. Then compare both shas.
+   the old sha and turned a product's `main` red. Then compare both shas. (advisory: an orchestrator practice, kept by review and not scanned)
 
 3. **Answer the cause, not the symptom.** Three stopgaps on one knob in a
    day mean the cause is upstream: stop tuning and trace the chain.
@@ -185,7 +185,7 @@ gets here: "Keep learning" at the end.
     privilege, remove over toggle) and take the option they point to; a
     gate never calls a paid or rate-limited service. Ask for the simplest
     rule that gives the person's outcome, and delete code rather than add it. A fix is done when
-    its effect shows on the real host (lesson 2).
+    its effect shows on the real host (lesson 2). (advisory: an orchestrator practice, kept by review and not scanned)
 
 22. **Work belongs to the loop, not to an agent account.** Any signed-in
     account must be able to continue any unfinished session, worktree or
@@ -248,7 +248,7 @@ gets here: "Keep learning" at the end.
     nine reference files and kept rules the platform had replaced.
     How: at the start of a session run
     `mix gatehouse.openspec.skills --agents claude --check`
-    (`coding-loop/FR-380`) and reinstall when it names a file.
+    (`coding-loop/FR-380`) and reinstall when it names a file. (advisory: an orchestrator practice, kept by review and not scanned)
 
 ## Keep learning
 

@@ -145,6 +145,9 @@ defmodule Gatehouse.Environment do
   def fix(:load_red_again),
     do: "run again once the host's load is under its budget; timeouts alone failed twice"
 
+  def fix(:tool),
+    do: "put the tool on PATH (`mise install` when mise.toml pins it), then run again"
+
   def fix(:deps),
     do: "run `mix deps.get` and `mix compile` where the step ran, then run again"
 

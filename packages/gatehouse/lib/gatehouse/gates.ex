@@ -64,6 +64,53 @@ defmodule Gatehouse.Gates do
   @spec run([Step.t()], keyword()) :: [Result.t()]
   def run(steps, opts \\ []) do
     preload()
+
+    case Gatehouse.Tools.missing(due_with_tools(steps, opts)) do
+      [] -> run_due(steps, opts)
+      missing -> tools_missing(steps, missing, opts)
+    end
+  end
+
+  # testing/FR-1106: the steps that declare tools and will run: neither
+  # passed earlier nor skipped by the diff. Only these need their tools.
+  defp due_with_tools(steps, opts) do
+    passed = passed_fun(Keyword.get(opts, :passed, []))
+    planner = Keyword.get(opts, :planner, &Gatehouse.Planner.Whole.plan/2)
+    changed = Keyword.get(opts, :changed)
+
+    for %Step{tools: [_ | _]} = step <- steps,
+        Gatehouse.Tools.missing([step]) != [],
+        !passed.(step),
+        due?(step, changed, planner),
+        do: step
+  end
+
+  defp due?(step, changed, planner) do
+    scoped? = Gatehouse.Planner.scoped?(step)
+    changed = if changed == :diff and scoped?, do: changed(), else: changed
+    not (scoped? and is_list(changed) and Gatehouse.Planner.plan(step, changed, planner) == :skip)
+  end
+
+  # testing/FR-1106: a missing tool starts no step. Each step needing one ends
+  # `environment`, kind `tool`; every other step is blocked by them.
+  defp tools_missing(steps, missing, opts) do
+    line = Gatehouse.Tools.line(missing, steps, Config.root())
+    Mix.shell().error(line)
+    needing = missing |> Enum.flat_map(&elem(&1, 1)) |> Enum.uniq()
+    on_result = Keyword.get(opts, :on_result, fn _ -> :ok end)
+
+    for step <- steps do
+      result =
+        if step.name in needing,
+          do: %Result{step: step, status: :environment, kind: :tool, message: line},
+          else: %Result{step: step, status: :blocked, blocked_by: needing, kind: :environment}
+
+      on_result.(result)
+      result
+    end
+  end
+
+  defp run_due(steps, opts) do
     {waits, tier} = tiered(steps)
     # testing/FR-1124: a build writer this run leaves out keeps no lane waiting.
     Gatehouse.Tests.BuildRegistry.only(Enum.map(steps, & &1.name))
@@ -629,7 +676,11 @@ defmodule Gatehouse.Gates do
 
     seconds = (System.monotonic_time(:millisecond) - started) / 1000
     if step.budget_s, do: over_budget(step.name, step.budget_s, started)
-    kind = if status == :failed and message, do: ctx.classify.(message)
+
+    kind =
+      if status == :failed and message, do: tool_kind(message, step) || ctx.classify.(message)
+
+    message = if kind == :tool, do: tool_message(message, step), else: message
     status = if kind, do: :environment, else: status
     if status in [:failed, :environment] and message, do: Mix.shell().error(message)
 
@@ -644,6 +695,18 @@ defmodule Gatehouse.Gates do
       owner: owner(step.fix),
       argv: argv
     }
+  end
+
+  # testing/FR-1106/S3: a step that could not start an executable not on
+  # `PATH` is the machine's, declared in `tools:` or not.
+  defp tool_kind(message, step),
+    do: if(Gatehouse.Tools.unstarted(message, step) != [], do: :tool)
+
+  defp tool_message(message, step) do
+    names = Gatehouse.Tools.unstarted(message, step)
+
+    Gatehouse.Tools.line(Enum.map(names, &{&1, [step.name]}), [step], Config.root()) <>
+      "\n" <> message
   end
 
   defp with_cpu(run) do
@@ -905,7 +968,7 @@ defmodule Gatehouse.Gates do
     do: "  " <> skipped_text(stats || %{}) <> fix_text(step.fix)
 
   defp note(%Result{status: :environment, kind: kind, message: message})
-       when kind in [:overload, :load_red, :load_red_again],
+       when kind in [:tool, :overload, :load_red, :load_red_again],
        do: "  " <> first_line(message)
 
   defp note(%Result{status: :environment, kind: kind}),
