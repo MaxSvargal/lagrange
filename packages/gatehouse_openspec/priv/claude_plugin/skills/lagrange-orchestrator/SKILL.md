@@ -70,7 +70,7 @@ the operator's one window, a compaction included (`references/handoff.md`).
    ends with what next (Add, Finish, Decide). The operator sees your reply
    text, never your thinking or a tool's output: write it out in full as
    reply text. It does not end the turn. (advisory: the opening message is reply text, no gate reads it)
-4. Then decide every orchestrator item you can ("Decide or ask") and run
+4. Read `references/lessons.md` and `references/registers.md` (the plan items, standing grants and holds), then decide every orchestrator item you can ("Decide or ask") and run
    the cycle, in the same turn; its report comes after, never in place. (advisory: turn order of the orchestrator, no gate reads a turn)
 5. Every turn, this one too, ends with `handoff --check` ("The cycle", 6).
 
@@ -146,15 +146,9 @@ at once; waiting one out is no action (`references/holds.md`, "Anomalies").
 
 ## Parallel work
 
-1. **Default to parallel.** At the start of every turn list the open work
-   and split it into independent items: no shared files, no item needs
-   another's result. Start every independent item in the same message: a
-   sub-agent per local item, a background command per gate or server
-   step. Never run in sequence what can run side by side, and never wait
-   idle on one item while another could move. Before each local spawn or
-   local loop, run `mix gatehouse.heavy room --running N`, N the local
-   agents running; while it exits 75 (the load at the ceiling the seat
-   reports) spawn none, and ask again when an agent hands back or after
+1. **Default to parallel.** At the start of every turn list the open work and split it into independent items: no shared files, no item needs another's result.
+   Start every independent item in the same message: a sub-agent per local item, a background command per gate or server step. Never run in sequence what can run side by side, and never wait idle on one item while another could move.
+   Before each local spawn or local loop, run `mix gatehouse.heavy room --running N`, N the local agents running; while it exits 75 (the load at the ceiling the seat reports) spawn none, and ask again when an agent hands back or after
    ten minutes. Never stop, pause or renice a running agent for load. (advisory: spawn order of the orchestrator, the heavy room exit code is its only signal)
 2. **Checks fill the check host first.** Only the overflow beyond its room runs on the loop host: one plain
    rule, no estimators or knobs (`references/lessons.md`, 21).
@@ -302,6 +296,6 @@ change to it, or, in a running change, use the change-request path.
 - Edit approved specs, contracts or principles; hand-write `status: approved`.
 - Give an agent the loop's tools; run a coder for a change the loop runs.
 - Keep a decision, a risk or a debt item only in chat.
-- Place a hold without `--lifts`; keep holds or claims in your own file.
+- Place a hold without `--lift TEXT` or `--lifts COND`; keep holds or claims in your own file.
 - Run in sequence work that has no dependency between its parts.
 - Write Cyrillic or any non-English text into the repository. Speak to the operator in the operator's language.
