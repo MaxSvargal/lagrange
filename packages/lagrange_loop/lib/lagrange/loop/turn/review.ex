@@ -96,8 +96,8 @@ defmodule Lagrange.Loop.Turn.Review do
 
   @doc """
   Reviews in `worktree` with `prompt`. `ctx` holds `:config`, `:radius`,
-  `:agent` and `:agent_opts`, and optionally `:role` (the model role, `:reviewer` by default), `:pool` (`Lagrange.Loop.Accounts`) and
-  `:machine` (`{turns dir, lanes}`). `%{verdict:, findings:, session:, model:, turns:}`
+  `:agent` and `:agent_opts`, and optionally `:role` (the model role, `:reviewer` by default), `:pool` (`Lagrange.Loop.Accounts`),
+  `:machine` (`{turns dir, lanes}`) and `:library_files`, the count of library files the diff changes. `%{verdict:, findings:, session:, model:, turns:}`
   where `verdict` is `:pass`, `:block` or `:unknown` and `turns` the data of each
   turn's `turn` event.
   """
@@ -117,6 +117,7 @@ defmodule Lagrange.Loop.Turn.Review do
             turn.note
             |> verdict(turn.session_id, entry[:model])
             |> Map.put(:denials, denials(turn.events))
+            |> read_floor(turn.events, Map.get(ctx, :library_files, 0))
 
           {v, turns ++ [figures(turn, entry, budget, ctx.config)]}
 
@@ -225,6 +226,28 @@ defmodule Lagrange.Loop.Turn.Review do
 
   defp verdict(_note, session, model),
     do: %{verdict: :unknown, findings: [], session: session, model: model}
+
+  # `coding-loop/FR-10143`: a pass on a library diff with fewer reads than library files is unknown.
+  defp read_floor(%{verdict: :pass} = v, events, files) when files > 0 do
+    reads = events |> Stream.calls() |> Enum.flat_map(& &1.tools) |> Enum.count(&(&1 == "Read"))
+
+    if reads < files,
+      do: %{
+        v
+        | verdict: :unknown,
+          findings: [
+            finding(%{
+              "message" => "read #{reads} files of a diff that changes #{files} library files",
+              "fix" => "read each library file the stat lists, then judge",
+              "blocking" => false
+            })
+            | v.findings
+          ]
+      },
+      else: v
+  end
+
+  defp read_floor(v, _events, _files), do: v
 
   defp denials(events) do
     for %{"type" => "result"} = e <- events, d <- e["permission_denials"] || [] do

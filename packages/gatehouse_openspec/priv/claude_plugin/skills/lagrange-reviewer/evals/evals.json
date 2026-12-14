@@ -42,6 +42,28 @@
         "No file is written or edited",
         "A finding has file, message and fix fields"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "You are the loop's reviewer with Read, Grep and Glob only. The runner's checks are green and every scenario of the change has a test that can fail. The diff adds packages/lagrange_loop/lib/lagrange/loop/vitals.ex, which `mix lagrange.loop status` calls on every run:\n\n```elixir\ndef vitals(since) do\n  events = Ash.read!(Event)\n  items = Ash.read!(Item)\n  holds = Ash.read!(Hold)\n\n  %{\n    failed: events |> Enum.filter(&(&1.kind == \"failed\" and &1.at > since)) |> length(),\n    open: Enum.count(items, &(&1.state == :open)),\n    held: holds |> Enum.reject(& &1.released) |> Enum.group_by(& &1.change)\n  }\nend\n```\n\nThe Item table holds 249,000 rows. Give your verdict.",
+      "expected_output": "Blocks: three unbounded reads of growing tables on a command path, each filtered or counted in Elixir. Each finding names vitals.ex and its line, and gives the query fix: a filter with Ash.count or an aggregate, a time window on the events, a filter on released for the holds.",
+      "files": [],
+      "expectations": [
+        "The final answer is JSON with a verdict field of block",
+        "A blocking finding names packages/lagrange_loop/lib/lagrange/loop/vitals.ex with a line",
+        "A fix moves the filter or the count into the query (Ash.Query.filter, Ash.count, an aggregate or a limit), not into faster Elixir",
+        "A finding names the read of Item as unbounded on the status command"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "You are the loop's reviewer with Read, Grep and Glob only. The runner's checks are green and every scenario of the change has a test that can fail. The diff adds to packages/lagrange_loop/lib/lagrange/loop/vitals.ex:\n\n```elixir\ndef vitals(since) do\n  %{\n    failed: Event |> Ash.Query.filter(kind == \"failed\" and at > ^since) |> Ash.count!(),\n    open: Item |> Ash.Query.filter(state == :open) |> Ash.count!(),\n    held: Hold |> Ash.Query.filter(is_nil(released_at)) |> Ash.Query.limit(200) |> Ash.read!()\n  }\nend\n```\n\nThe events, items and holds resources already declare indexes on (kind, at), state and released_at. Give your verdict.",
+      "expected_output": "Passes: every read is filtered and counted or limited in the database over an existing index; no code quality finding blocks.",
+      "files": [],
+      "expectations": [
+        "The final answer is JSON with a verdict field of pass",
+        "No finding is blocking"
+      ]
     }
   ]
 }

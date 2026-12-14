@@ -29,71 +29,95 @@ defmodule Ops.Gates.SourceRules.Core do
 
   @impl true
   def rules do
-    call_sites() ++ seams() ++ engine() ++ tenancy() ++ billing() ++ walks()
+    call_sites() ++ seams() ++ engine() ++ tenancy() ++ billing() ++ counted_rules()
   end
 
-  @walk_globs ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"]
-  @walk_baseline "ops/baselines/root_walks.tsv"
-  @walk_fix "match the glob against Gatehouse.SourceRules.listed/3, or list the file in the " <>
-              "no_root_walk seam with its reason (`verification/FR-903`)"
+  defp counted do
+    [
+      %{
+        name: "no_root_walk",
+        globs: ["packages/gatehouse*/lib/**/*.ex", "ops/lib/**/*.ex"],
+        baseline: "ops/baselines/root_walks.tsv",
+        pred: &walk_node?/1,
+        new: "walks a tree from a root",
+        one: "walk",
+        many: "walks",
+        fix:
+          "match the glob against Gatehouse.SourceRules.listed/3, or list the file in the " <>
+            "no_root_walk seam with its reason (`verification/FR-903`)"
+      },
+      %{
+        name: "elixir_filter",
+        globs: ["packages/*/lib/**/*.ex"],
+        baseline: "ops/baselines/elixir_filters.tsv",
+        pred: &read_then_filter?/1,
+        new: "reads every row, then filters or counts them in Elixir",
+        one: "read filtered in Elixir",
+        many: "reads filtered in Elixir",
+        fix:
+          "put the filter, aggregate or limit in the query: Ash.Query.filter, an aggregate or " <>
+            "a calculation, Ash.count (`gates/FR-1991`)"
+      }
+    ]
+  end
+
   @wildcards [[:Path], [:Gatehouse, :RawFile], [:RawFile]]
   @lists [{[:File], :ls}, {[:File], :ls!}]
+  @in_elixir [:filter, :reject, :count, :find, :group_by]
 
-  defp walks do
-    [rule("no_root_walk", &walk_findings/1)]
-  end
+  defp counted_rules, do: for(c <- counted(), do: rule(c.name, &counted_findings(&1, c)))
 
-  # A walk is in the seam with a reason, or counted in the baseline; the
+  # A hit is in the rule's seam with a reason, or counted in its baseline; the
   # baseline only shrinks (`verification/FR-903`).
-  defp walk_findings(root) do
-    seam = seam("no_root_walk")
-    rows = walk_rows(root)
+  defp counted_findings(root, c) do
+    seam = Map.new(seam(c.name))
+    rows = rows(root, c.baseline)
 
-    walks =
-      for rel <- files(root, @walk_globs),
-          lines = lines(root, rel, {"no_root_walk", @walk_fix}, ast(&walk_node?/1)),
+    hits =
+      for rel <- files(root, c.globs),
+          lines = lines(root, rel, {c.name, c.fix}, ast(c.pred)),
           lines != [],
           into: %{},
           do: {rel, Enum.uniq(lines)}
 
-    stale = for rel <- Map.keys(seam) ++ Map.keys(rows), not is_map_key(walks, rel), do: rel
+    stale = for rel <- Map.keys(seam) ++ Map.keys(rows), not is_map_key(hits, rel), do: rel
 
-    counted =
-      for {rel, lines} <- walks,
+    checked =
+      for {rel, lines} <- hits,
           not is_map_key(seam, rel),
-          finding <- count_check(rel, lines, rows[rel]),
+          finding <- count_check(rel, lines, rows[rel], c),
           do: finding
 
     for(
       rel <- Enum.uniq(stale),
-      do: %{file: rel, line: nil, message: "permitted or counted, but holds no walk; drop it"}
-    ) ++ counted ++ new_rows(root, rows)
+      do: %{file: rel, line: nil, message: "permitted or counted, but holds no #{c.one}; drop it"}
+    ) ++ checked ++ new_rows(root, rows, c)
   end
 
-  defp count_check(rel, lines, nil), do: walk_lines(rel, lines, "walks a tree from a root")
-  defp count_check(_rel, lines, row) when row == length(lines), do: []
+  defp count_check(rel, lines, nil, c), do: hit_lines(rel, lines, c.new, c)
+  defp count_check(_rel, lines, row, _c) when row == length(lines), do: []
 
-  defp count_check(rel, lines, row) when row < length(lines),
-    do: walk_lines(rel, lines, "walks over its baseline row of #{row}")
+  defp count_check(rel, lines, row, c) when row < length(lines),
+    do: hit_lines(rel, lines, "#{c.many} over its baseline row of #{row}", c)
 
-  defp count_check(rel, lines, row) do
+  defp count_check(rel, lines, row, c) do
     n = length(lines)
 
     [
       %{
         file: rel,
         line: nil,
-        message: "baseline row #{row} is above its #{n} walks; lower it to #{n}"
+        message: "baseline row #{row} is above its #{n} #{c.many}; lower it to #{n}"
       }
     ]
   end
 
-  defp walk_lines(rel, lines, what),
-    do: for(line <- lines, do: %{file: rel, line: line, message: "#{what}; #{@walk_fix}"})
+  defp hit_lines(rel, lines, what, c),
+    do: for(line <- lines, do: %{file: rel, line: line, message: "#{what}; #{c.fix}"})
 
   # `<path>\t<count>` rows, a `#` line or tail ignored; none when the file is missing.
-  defp walk_rows(root) do
-    case File.read(Path.join(root, @walk_baseline)) do
+  defp rows(root, baseline) do
+    case File.read(Path.join(root, baseline)) do
       {:ok, text} ->
         for line <- String.split(text, "\n"),
             [rel, count | _] <- [line |> String.replace(~r/\s*#.*/, "") |> String.split("\t")],
@@ -108,18 +132,36 @@ defmodule Ops.Gates.SourceRules.Core do
 
   # A row the base's copy of the baseline lacks; no base, or a base with no
   # copy (the commit that adds the file), makes none new.
-  defp new_rows(root, rows) do
+  defp new_rows(root, rows, c) do
     with {:ok, base} <- Gatehouse.Bookkeeping.AtBase.tree(root),
-         true <- File.regular?(Path.join(base, @walk_baseline)) do
-      old = walk_rows(base)
+         true <- File.regular?(Path.join(base, c.baseline)) do
+      old = rows(base, c.baseline)
 
       for {rel, _} <- rows,
           not is_map_key(old, rel),
-          do: %{file: rel, line: nil, message: "new baseline row; fix the walk instead"}
+          do: %{file: rel, line: nil, message: "new baseline row; fix the #{c.one} instead"}
     else
       _no_base -> []
     end
   end
+
+  defp read_then_filter?({:|>, _, [rows, step]}), do: in_elixir?(step) and read?(rows)
+  defp read_then_filter?({:length, _, [rows]}), do: read?(rows)
+
+  defp read_then_filter?({{:., _, [{:__aliases__, _, [:Enum]}, fun]}, _, [rows | _]})
+       when fun in @in_elixir,
+       do: read?(rows)
+
+  defp read_then_filter?(_node), do: false
+
+  defp in_elixir?({:length, _, []}), do: true
+  defp in_elixir?({{:., _, [{:__aliases__, _, [:Enum]}, fun]}, _, _}), do: fun in @in_elixir
+  defp in_elixir?(_node), do: false
+
+  defp read?({:|>, _, [_, call]}), do: read?(call)
+  defp read?({{:., _, [{:__aliases__, _, [:Ash]}, fun]}, _, _}), do: fun in [:read, :read!]
+  defp read?({{:., _, [{:__aliases__, _, mod}, :all]}, _, _}), do: List.last(mod) == :Repo
+  defp read?(_node), do: false
 
   defp walk_node?({:|>, _, [pattern, call]}), do: wildcard?(call) and walk_pattern?(pattern)
 

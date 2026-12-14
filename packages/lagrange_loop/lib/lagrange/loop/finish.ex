@@ -10,6 +10,7 @@ defmodule Lagrange.Loop.Finish do
   alias Lagrange.Loop.{DesignChecklist, Git}
 
   @diff_bytes 60_000
+  @library ~r{(^|/)lib/.+\.ex$}
 
   @doc """
   Runs the `finish:` commands `config` names for `radius` in `worktree`.
@@ -26,11 +27,21 @@ defmodule Lagrange.Loop.Finish do
     end
   end
 
-  @doc "The reviewer's prompt for `change` in `worktree`, with the diff against `base`."
+  @doc "The library files the diff against `base` adds or changes (`coding-loop/FR-10143`)."
+  @spec library_files(Path.t(), String.t()) :: [String.t()]
+  def library_files(worktree, base) do
+    worktree
+    |> Git.run!(["diff", "--name-only", "--diff-filter=d", base <> "...HEAD"])
+    |> String.split("\n", trim: true)
+    |> Enum.filter(&(&1 =~ @library))
+  end
+
+  @doc "The reviewer's prompt for `change` in `worktree`, with the diff and its stat against `base`."
   @spec prompt(Path.t(), String.t(), String.t()) :: String.t()
   def prompt(worktree, change, base) do
     dir = "openspec/changes/#{change}"
     diff = Git.run!(worktree, ["diff", base <> "...HEAD"])
+    stat = Git.run!(worktree, ["diff", "--stat=200", base <> "...HEAD"])
 
     diff =
       if byte_size(diff) > @diff_bytes,
@@ -40,9 +51,15 @@ defmodule Lagrange.Loop.Finish do
     """
     Review the finished change #{change} in #{worktree}.
     What was approved: #{dir}/proposal.md, #{dir}/design.md, #{dir}/tasks.md, #{dir}/specs/ and the change's contract, if it has one.
-    Block only on what the change gets wrong against them: a scenario not met, behaviour nobody approved, a test that does not test what it names. Skip style; the gates own it.
+    Block on what the change gets wrong against them: a scenario not met, behaviour nobody approved, a test that does not test what it names.
+    Block on code quality too (skill lagrange-reviewer, references/code-quality.md): work the database can do done in Elixir (a read then Enum.filter, count, sum or group_by, a loop of single reads or writes) where a filter, aggregate, calculation, bulk action, upsert or constraint fits; an unbounded read of a growing table on a command or tick path, or a new filter without its index; code an existing module, helper or DSL already gives, a near copy, dead code; a macro where a function fits. Give the smaller fix. Skip formatting; the gates own it.
+    Read in full each library file the stat lists; a pass with fewer reads than library files changed is taken as unknown (`coding-loop/FR-10143`).
     Name each finding with its file and line.
     #{DesignChecklist.prompt(DesignChecklist.subjects(worktree, change, base))}
+
+    Files changed:
+
+    #{stat}
 
     The diff against the base:
 

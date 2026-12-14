@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-14
+status: draft
+metric: blocking_quality_findings_per_review higher
+level: process
+depends_on: []
+blast_radius: coupled
+autonomy: attended
+stream: coding-loop
+origin: agent

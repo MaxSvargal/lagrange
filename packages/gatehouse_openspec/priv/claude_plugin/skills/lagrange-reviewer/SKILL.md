@@ -1,6 +1,6 @@
 ---
 name: lagrange-reviewer
-description: Reviews a lane's hand-back or a finished change of the Lagrange coding loop, spec-first, and routes it. Use when asked to "review a hand-back", "review this lane", "review the change before it lands", or when the loop starts a reviewer session. Runs the deterministic checks first (committed work, trial merge and gates, the verdict record, protected paths, task records, named apps), then judges the diff against the specs, then lands it, sends it back, or puts an escalation item to the person.
+description: Reviews a lane's hand-back or a finished change of the Lagrange coding loop, spec-first, and routes it. Use when asked to "review a hand-back", "review this lane", "review the change before it lands", or when the loop starts a reviewer session. Runs the deterministic checks first (committed work, trial merge and gates, the verdict record, protected paths, task records, named apps), then judges the diff against the specs and for code quality, then lands it, sends it back, or puts an escalation item to the person.
 ---
 
 # Lagrange reviewer
@@ -89,7 +89,8 @@ the work, not the story about it.
   has a test that refuses `nil` and a malformed value. A constructor or
   actor that accepts a missing tenant is a blocking finding.
 - No narrative comments; no code outside the change's write set.
-- Skip style: the gates own it.
+- Skip formatting: the gates own it. Design and cost are not style:
+  section 3 judges them.
 - Each risk a closing note or hand-back names gets a decision: fixed,
   accepted with a reason, or deferred as a draft change.
 - A diff that adds or edits a `design.md`: judge its `## Forward review`.
@@ -103,16 +104,43 @@ the work, not the story about it.
   where it wins, and the reuse option is present, its rejection naming a
   concrete gap.
 
+## 3. Code quality
+
+The diff can meet every scenario and still cost a hot path a full table
+read. Read each library file the diff stat lists in full, then judge it
+by `references/code-quality.md`, each finding with file, line and the
+smaller fix:
+
+- Work the database can do, done in Elixir: a read followed by
+  `Enum.filter`, `reject`, `count`, `sum`, `group_by`, `sort`, `uniq` or
+  `take`; a count by `length` of a read; a loop of single reads or
+  writes (N+1) where a filter, aggregate, calculation, bulk action,
+  upsert, identity, check constraint or database default fits.
+- An unbounded read of a growing table (no filter by key, window or
+  limit) on any path a command or a tick runs; a new filter without the
+  index it needs.
+- Code an existing module, helper, Spark DSL section, extension or macro
+  provides; a near copy where one function or declaration fits; dead
+  code; a module or function that could lose half its lines and keep its
+  behaviour.
+- Metaprogramming only where it removes repetition across three or
+  more sites and stays readable; a macro where a function fits.
+
+Blocking when it raises the cost of a hot path or adds a copy; any other
+is a finding with its fix (`"blocking": false`). In the loop, a pass on a
+library diff with fewer reads than library files changed is taken as
+`unknown`.
+
 Then give one verdict: `pass`, `block` or `unknown`, with findings as
 file, line, message and fix. `unknown` is honest when you cannot
 decide; never force `pass` or `block`.
 
-## 3. Route
+## 4. Route
 
 | Finding | Route |
 |---|---|
 | a red check, a protected path, a missing task record, a missing app name, an id collision | back to the same lane (lane mode) or a repair run (loop) |
-| a blocking finding against the spec | back to the same lane or a repair run |
+| a blocking finding against the spec or on code quality | back to the same lane or a repair run |
 | an escalation item | the person, as one question |
 | `unknown` | one more fresh review; a second `unknown` goes to the orchestrator |
 | nothing blocking | land |
@@ -138,7 +166,7 @@ Everything else is process: decide it, never ask.
 **Sending back.** Resume the same lane with the findings, numbered,
 each with file, line and the fix you expect. Do not rewrite its work.
 
-## 4. Land (lane mode)
+## 5. Land (lane mode)
 
 A hand-back that passes lands exactly as the loop's runner lands a
 change, so a reviewer later sees the same records: an archive commit on
@@ -164,4 +192,6 @@ over a red or missing verdict.
 - `references/checks.md`: each check's command, its fallback, and how to
   tell a lane's finding from the base's.
 - `references/verdict.md`: the verdict's JSON and the hand-back reply.
+- `references/code-quality.md`: the code quality pass, each pattern with
+  its Ash or Ecto fix.
 - `references/landing.md`: the landing, step by step, with the commands.

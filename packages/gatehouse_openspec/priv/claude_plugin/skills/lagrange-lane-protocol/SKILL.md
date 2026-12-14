@@ -142,6 +142,28 @@ You are working in a worktree for one change, for an orchestrator or for the loo
   `mix lagrange.gen.loop_host_task NAME` a role task, units and test;
   `mix lagrange.gen.gate_entry NAME` a lane-gate test and arm.
 
+## Code economy
+
+The reviewer blocks what this section forbids; the detail and each
+pattern's fix are in skill `lagrange-reviewer`, `references/code-quality.md`.
+
+- **Database first.** Filter, count, sum, sort, group and limit in the
+  query: `Ash.Query.filter`, `Ash.count`, aggregates, calculations; write
+  many rows with `Ash.bulk_create/update/destroy` or an upsert; let an
+  identity, a check constraint or a default hold a rule. Never read rows
+  and then filter, count or sum them in Elixir, and never call the
+  database inside a loop. (check: elixir_filter)
+- **Bound growing data.** A read of a table that grows takes a key, a
+  window or a limit; a full pass streams (`Ash.stream!`, keyset pages).
+  A new filter brings its index. (advisory: the reviewer reads the query and its index)
+- **Reuse before writing.** Grep for the helper, read the module you
+  extend and its neighbours, and run `mix gatehouse.tier --points`; use the
+  existing DSL section, extension point or function. (advisory: duplication is judged in review)
+- **The least code that does the job**: no option, layer or branch the
+  task does not need; delete what your change makes dead. (advisory: size is judged in review)
+- **Metaprogramming** only where it removes repetition across three or
+  more sites and stays readable; a function where a function fits. (advisory: judged in review)
+
 ## Budget
 
 - Your prompt gives `session_tokens` and the soft share point. At the
