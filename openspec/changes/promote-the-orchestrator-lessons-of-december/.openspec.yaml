@@ -6,3 +6,4 @@ skip_specs: true
 blast_radius: local
 autonomy: attended
 origin: agent
+metric: orchestrator_session_tokens lower
