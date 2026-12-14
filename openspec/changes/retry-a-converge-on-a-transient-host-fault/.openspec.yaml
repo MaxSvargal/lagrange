@@ -1,6 +1,6 @@
 schema: lagrange-minimal
 created: 2026-12-14
-status: draft
+status: approved
 level: platform
 skip_specs: true
 blast_radius: local
