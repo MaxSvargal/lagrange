@@ -265,6 +265,8 @@ defmodule Ops.Gates do
              # the task through `GATEHOUSE_ALL`.
              command: "openspec.check",
              run: task("openspec.check"),
+             # testing/FR-1106: a PATH without the OpenSpec CLI ends the gate before its first step.
+             tools: ["openspec"],
              actor: true,
              needs: [@compile_step],
              load: :steady,
@@ -750,6 +752,7 @@ defmodule Ops.Gates do
           "ops/scripts/ansible-lint.sh"
         ],
         run: fn _argv -> Gatehouse.Gates.script!("ops/scripts/ansible-lint.sh", [], @root) end,
+        tools: ["uvx"],
         after: [],
         fix: {:edit, "each file:line above"}
       ),
@@ -857,6 +860,8 @@ defmodule Ops.Gates do
             ] ++ @package_code
         ],
         run: &Runs.boundary_packages/1,
+        # testing/FR-1106: a PATH without uvx ends the gate before its first step.
+        tools: ["uvx"],
         load: :steady,
         needs: [@compile_step],
         after: [],
