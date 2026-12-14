@@ -25,6 +25,9 @@ defmodule Mix.Tasks.Host.Converge do
   `mix deps.update lagrange` first and converges from it; the commit is the caller's
   (`deployment/FR-1602`).
 
+  Before any host step the source of the pin must hold the pinned commit; one that answers
+  and lacks it stops the converge on one `fail pin-source` row (`deployment/FR-9342`).
+
   `mix host.converge --check -- --tags release_env` asks about the environment, and its
   read-backs of the secrets and the release still run. The tag is not environment-only.
   Without `--check` it also generates a missing secret, writes the file, boots the release,
@@ -185,6 +188,7 @@ defmodule Mix.Tasks.Host.Converge do
         {:error, message} -> Mix.raise("host.converge: #{message}")
       end
 
+    preflight = pin_preflight(root, opts, deps)
     fleet = fleet_args(inventory, config, root, limit)
     Keyword.get(deps, :tools, &ensure_tools/2).(config, root)
     tags = Keyword.get_values(opts, :tags)
@@ -255,11 +259,23 @@ defmodule Mix.Tasks.Host.Converge do
 
     Report.finish(
       "host.converge",
-      [LagrangeHost.Source.item(source) | lag] ++ CheckReport.items(report) ++ [item],
+      [LagrangeHost.Source.item(source) | lag] ++
+        preflight ++ CheckReport.items(report) ++ [item],
       opts
     )
 
     if config.kind == :loop_host and !check, do: probe_loop(config, root, opts, deps)
+  end
+
+  # The pin preflight: before any host step the source of the `lagrange` pin must hold the
+  # pinned commit, or the converge stops on one `fail` row and runs no play. A source that
+  # does not answer is a `warn` row and never stops the converge.
+  defp pin_preflight(root, opts, deps) do
+    case LagrangeHost.Source.preflight(root, Keyword.get(deps, :git, &System.cmd/3)) do
+      nil -> []
+      %{status: "fail"} = item -> Report.finish("host.converge", [item], opts)
+      item -> [item]
+    end
   end
 
   # A converged loop host ends with the probe of `mix host.probe --loop` in warning mode
