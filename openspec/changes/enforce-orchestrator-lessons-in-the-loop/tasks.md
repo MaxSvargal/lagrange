@@ -17,8 +17,11 @@
 
 ## 3. Plan bridges
 
-- [ ] 3.1 After `keep-the-orchestrators-plan-in-the-loop` lands `plan add`, write `coding-loop/FR-1898/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs`; both red. Then require `--retired-by` for `--bridge` and add the warning to `plan list`. Verify the file passes. {tokens: 20000}
+- [x] 3.1 After `keep-the-orchestrators-plan-in-the-loop` lands `plan add`, write `coding-loop/FR-1898/S1` and `S2` first in `packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs`; both red. Then require `--retired-by` for `--bridge` and add the warning to `plan list`. Verify the file passes. {tokens: 20000}
+  Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/plan_items_test.exs` green (6 tests) with the plan_escalate, plan_visible, plan_due and plan_horizon files; S1 and S2 red on the base.
   Fault-injection plan: packages/lagrange_loop/lib/mix/tasks/lagrange.loop.ex -- the archive check reads the working tree instead of the base: S2 with X archived only on the base fails
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/plan_items.ex -- `archived?/3` listed the working tree archive folder instead of the base ref
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/plan_items_test.exs -- "a bridge outliving its change is flagged" went red
 
 ## 4. Brief
 

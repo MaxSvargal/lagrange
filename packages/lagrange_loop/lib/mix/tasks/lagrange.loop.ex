@@ -1893,7 +1893,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   end
 
   defp plan_add(id, opts) do
-    given = Keyword.take(opts, [:due, :starts, :lane, :bridge, :base]) ++ steer(opts)
+    given =
+      Keyword.take(opts, [:due, :starts, :lane, :bridge, :retired_by, :base]) ++
+        [require_retired_by: true] ++ steer(opts)
 
     case Lagrange.Loop.PlanItems.add(cwd(), id, given) do
       {:ok, entry} -> Mix.shell().info(Lagrange.Loop.Orchestrator.line(entry))
@@ -1915,6 +1917,10 @@ defmodule Mix.Tasks.Lagrange.Loop do
     if items == [],
       do: Mix.shell().info("no open plan item"),
       else: Enum.each(items, &Mix.shell().info(Lagrange.Loop.PlanItems.line(&1)))
+
+    # `coding-loop/FR-1898`: a bridge that outlived its retiring change.
+    for line <- Lagrange.Loop.PlanItems.bridge_warnings(cwd(), items, opts[:base]),
+        do: Mix.shell().info(line)
   end
 
   defp strategy_set(opts) do

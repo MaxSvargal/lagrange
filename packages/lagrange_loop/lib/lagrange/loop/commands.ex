@@ -112,6 +112,7 @@ defmodule Lagrange.Loop.Commands do
     draft: :string,
     bridge: :string,
     lift: :string,
+    retired_by: :string,
     all: :boolean,
     owner: :string,
     done: :string,
@@ -252,11 +253,24 @@ defmodule Lagrange.Loop.Commands do
     },
     %{
       name: "plan",
-      takes: [:base, :model, :agent_cli, :note, :due, :starts, :lane, :bridge, :all, :rev, :by],
+      takes: [
+        :base,
+        :model,
+        :agent_cli,
+        :note,
+        :due,
+        :starts,
+        :lane,
+        :bridge,
+        :retired_by,
+        :all,
+        :rev,
+        :by
+      ],
       usage: [
         {"plan CHANGE [--note TEXT] [--base REF] [--model NAME] [--agent-cli PATH]",
          "runs a plan run of CHANGE now"},
-        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT) [--rev R] [--by orchestrator]",
+        {"plan add ID --due TIME (--starts CHANGE | --lane NAME | --bridge TEXT --retired-by CHANGE) [--rev R] [--by orchestrator]",
          "a plan item: what must start by when; the watch raises it when missed"},
         {"plan done ID", "closes a plan item"},
         {"plan list [--all]", "the open plan items with their state"}
