@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-14
+status: draft
+level: process
+depends_on: [make-the-loops-self-healing, make-the-land-queue-the-one-landing-path]
+blast_radius: coupled
+autonomy: attended
+stream: loop
+origin: orchestrator
+metric: landings_refused_by_anything_but_precommit lower

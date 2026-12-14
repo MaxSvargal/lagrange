@@ -124,6 +124,12 @@ At `due: window`, run `window close --note "<what held the window back>"`, write
 
 ## Holds and waits
 
+**Only precommit refuses** (`coding-loop/FR-10026`): a lane's precommit and
+the merged tree's precommit at landing. A red main, prepush, `mix check`,
+staging run, warning or advisory is a fix-forward lane for its culprit's
+owner, never a hold, a pause or a parked landing. Never place a landing
+hold.
+
 A loop that stands still raises no item, so look for silence yourself.
 Hold with `pause --change NAME --lifts COND` and claim with `claim`; the
 loop store keeps both and the watch lifts a met condition. A change a

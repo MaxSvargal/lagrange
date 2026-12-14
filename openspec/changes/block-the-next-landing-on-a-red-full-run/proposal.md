@@ -1,3 +1,5 @@
+**Status:** approved; `gates/FR-011` withdrawn 2026-12-14 by owner rule (`never-hold-development-on-anything-but-precommit`).
+
 ## Why
 
 The owner asked on 2026-11-07 to make `prepush` faster without losing
@@ -35,6 +37,7 @@ noticing.
   while it runs are one next run, on the newest. A test that fails and
   passes alone is `warned`, not red (`testing/FR-1006`). The result is a note
   on the head, pushed to the remote, so every checkout reads it.
+- **Withdrawn 2026-12-14 by owner rule** (`never-hold-development-on-anything-but-precommit`, `coding-loop/FR-10026`): only precommit refuses a landing, so `gates/FR-011` is withdrawn and its tasks 3.1 and 3.2 are not built. A red full run opens fix-forward work for its range instead (`gates/FR-012`); the full run, its range report and the Molecule backstop (`gates/FR-010`, `FR-012`, `FR-013`, `testing/FR-1131`) stay.
 - **A red result stops the next landing (`gates/FR-011`).** While the
   newest result on `main` is red and no later head is green, the lander
   (`coding-loop/FR-155`) takes no entry except one declared

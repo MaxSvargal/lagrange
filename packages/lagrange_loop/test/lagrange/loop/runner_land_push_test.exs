@@ -1,6 +1,6 @@
 # protects: coding-loop/FR-032 a landed main is pushed to main and green in one atomic leased push
 # protects: coding-loop/FR-600 a landing moves green only on a prepush of the exact tree
-# protects: coding-loop/FR-1959 a red main's landing hold stops every landing path but a hotfix naming it
+# protects: coding-loop/FR-10026 a red main refuses no landing path; only the merged tree's gate does
 defmodule Lagrange.Loop.RunnerLandPushTest do
   use Lagrange.Loop.Case, async: true
 
@@ -139,14 +139,11 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
     git!(root, ["rev-parse", "refs/heads/main"])
   end
 
-  @tag scenario: "coding-loop/FR-1959/S2"
-  test "a red main's landing hold stops a landing", ctx do
-    old = git!(ctx.root, ["rev-parse", "refs/heads/main"])
-
+  defp red_main!(root) do
     Ash.create!(
       Lagrange.Loop.Store.Hold,
       %{
-        repo_root: ctx.root,
+        repo_root: root,
         repo: "origin",
         target: "landing:origin",
         reason: "main abc of origin is red at test:lagrange_loop",
@@ -155,24 +152,48 @@ defmodule Lagrange.Loop.RunnerLandPushTest do
       },
       action: :place
     )
+  end
 
-    assert {:error, :hold, detail} =
-             Land.queued(ctx.root, ctx.wt, "loop/c/x", "main", subject: "c", push: true)
+  @tag scenario: "coding-loop/FR-10026/S1"
+  test "a finished change lands while main is red when its merged tree passes", ctx do
+    red_main!(ctx.root)
+    passed = fn _wt -> %{passed: true, findings: []} end
 
-    assert detail =~ "landing:origin"
-    assert detail =~ "lane-7"
+    assert {:ok, m} =
+             Land.queued(ctx.root, ctx.wt, "loop/c/x", "main",
+               subject: "c",
+               push: true,
+               grade: passed
+             )
+
+    assert git!(ctx.origin, ["rev-parse", "main"]) == m
+    assert git!(ctx.origin, ["rev-parse", "green"]) == m
+    assert git!(ctx.root, ["rev-parse", "refs/heads/main"]) == m
+  end
+
+  @tag scenario: "coding-loop/FR-10026/S1"
+  test "only the merged tree's gate refuses the landing", ctx do
+    red_main!(ctx.root)
+    old = git!(ctx.root, ["rev-parse", "refs/heads/main"])
+    red = fn _wt -> %{passed: false, findings: [%{step: "precommit", file: "c.txt"}]} end
+
+    assert {:error, :gate, _} =
+             Land.queued(ctx.root, ctx.wt, "loop/c/x", "main", subject: "c", grade: red)
+
     assert git!(ctx.root, ["rev-parse", "refs/heads/main"]) == old
     assert git!(ctx.origin, ["rev-parse", "main"]) == old
+  end
 
-    assert {:error, steward} =
-             Lagrange.Loop.Steward.HostActions.land(%{"branches" => ["loop/c/x"]}, %{
-               root: ctx.root
-             })
+  @tag scenario: "coding-loop/FR-10026/S2"
+  test "a red main starts the queue's lander", ctx do
+    red_main!(ctx.root)
+    {:ok, _} = Gatehouse.OpenSpec.Land.enqueue(ctx.wt, "loop/c/x", change: "c")
+    test = self()
 
-    assert steward =~ "landing:origin"
+    assert Lagrange.Loop.Train.lander(ctx.root, [], fn -> send(test, :started) && :ok end) ==
+             :started
 
-    assert Land.held(ctx.root, "landing:origin") == :ok
-    assert Land.held(ctx.root, "landing:resher") == {:error, :hold, detail}
+    assert_received :started
   end
 
   defp git!(dir, args), do: Lagrange.Loop.Case.git!(dir, args, Git.runner_env())

@@ -1454,9 +1454,6 @@ defmodule Lagrange.Loop.Runner do
           "checkout:#{change}"
         )
 
-      {:error, :hold, detail} ->
-        park_to(st, change, detail, "landing:#{change}", "orchestrator")
-
       {:error, :push, detail} ->
         park(st, change, "the landing pushed nothing: " <> detail, "push:#{change}")
 

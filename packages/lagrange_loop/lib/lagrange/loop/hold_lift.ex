@@ -51,6 +51,7 @@ defmodule Lagrange.Loop.HoldLift do
   """
   @spec lift(Path.t(), String.t(), keyword()) :: [struct()]
   def lift(root, base, opts \\ []) do
+    retired()
     now = opts[:now] || DateTime.utc_now()
 
     holds =
@@ -84,6 +85,18 @@ defmodule Lagrange.Loop.HoldLift do
         end
       end)
     end
+  end
+
+  @doc """
+  Lifts with `lifted_by: platform` every active hold of a kind nothing places
+  any more, the landing hold `landing:` (`coding-loop/FR-10027`).
+  """
+  @spec retired() :: Ash.BulkResult.t()
+  def retired do
+    Hold
+    |> Ash.Query.for_read(:active)
+    |> Ash.Query.filter(like(target, "landing:%"))
+    |> Ash.bulk_update!(:lift, %{lifted_by: "platform"}, strategy: [:atomic, :stream])
   end
 
   defp on_events(hold, events, read) do
