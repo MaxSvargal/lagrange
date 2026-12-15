@@ -7,7 +7,7 @@ defmodule LagrangeGen.Boundaries do
   """
   @moduledoc tier: :internal
 
-  @interface [:define, :define_calculation]
+  @interface ["define", "define_calculation"]
 
   @doc """
   `source`, a domain's file, with its boundary: a new line before
@@ -16,14 +16,18 @@ defmodule LagrangeGen.Boundaries do
   """
   @spec declare(String.t()) :: String.t()
   def declare(source) do
-    with {:ok, {:defmodule, _, [{:__aliases__, _, domain}, [do: body]]}} <-
-           Code.string_to_quoted(source),
+    # ⚠️ Names stay strings: they come from a recipe, and an atom is never freed.
+    with {:ok, {"defmodule", _, [{:__aliases__, _, domain}, [do: body]]}} <-
+           Code.string_to_quoted(source, static_atoms_encoder: fn name, _ -> {:ok, name} end),
          statements = statements(body),
          true <-
-           Enum.any?(statements, &match?({:use, _, [{:__aliases__, _, [:Ash, :Domain]} | _]}, &1)) do
+           Enum.any?(
+             statements,
+             &match?({"use", _, [{:__aliases__, _, ["Ash", "Domain"]} | _]}, &1)
+           ) do
       exports = exports(statements, domain)
 
-      if Enum.any?(statements, &match?({:use, _, [{:__aliases__, _, [:Boundary]} | _]}, &1)),
+      if Enum.any?(statements, &match?({"use", _, [{:__aliases__, _, ["Boundary"]} | _]}, &1)),
         do: widen(source, exports),
         else: add(source, exports)
     else
@@ -54,12 +58,12 @@ defmodule LagrangeGen.Boundaries do
   defp statements(statement), do: [statement]
 
   defp exports(statements, domain) do
-    for {:resources, _, [[do: block]]} <- statements,
-        {:resource, _, [{:__aliases__, _, name}, [do: interface]]} <- statements(block),
+    for {"resources", _, [[do: block]]} <- statements,
+        {"resource", _, [{:__aliases__, _, name}, [do: interface]]} <- statements(block),
         Enum.any?(statements(interface), &match?({call, _, _} when call in @interface, &1)),
         List.starts_with?(name, domain),
         uniq: true,
-        do: name |> Enum.drop(length(domain)) |> Enum.map_join(".", &Atom.to_string/1)
+        do: name |> Enum.drop(length(domain)) |> Enum.join(".")
   end
 
   defp add(source, exports) do

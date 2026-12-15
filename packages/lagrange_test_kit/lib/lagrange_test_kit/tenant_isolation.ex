@@ -53,6 +53,11 @@ defmodule LagrangeTestKit.TenantIsolation do
   pairs, `resources:` the resources to prove instead of the domains',
   and `policy:`, `setting:` and `owner_role:` over the configured ones.
 
+  `inputs:` maps `{resource, action}` pairs to field overrides for
+  `Ash.Generator.action_input/3`. Use fixed inputs to pair a seed's deadline
+  with a read's cutoff. Unspecified fields are still generated. The proof
+  supplies the tenant and takes matching read arguments from the seeded row.
+
   A read that does not return its own tenant's row run for that tenant
   fails the run after the leak check, naming the resource and the read
   (`testing/FR-296/S6`): pass `scope:` with an actor the read's policy
@@ -88,13 +93,14 @@ defmodule LagrangeTestKit.TenantIsolation do
       Keyword.get_lazy(opts, :tenants, fn -> {Ash.UUID.generate(), Ash.UUID.generate()} end)
 
     scope = Keyword.get(opts, :scope, &[tenant: &1, context: %{tenant_id: &1}])
-    tenants = %{id: a, own: scope.(a), other: scope.(b)}
+    inputs = Keyword.get(opts, :inputs, %{})
+    tenants = %{id: a, own: scope.(a), other: scope.(b), inputs: inputs}
 
     resources = resources(domains, opts)
 
     {skipped, proofs} =
       resources
-      |> Enum.flat_map(&plan(&1, Keyword.get(opts, :skip, [])))
+      |> Enum.flat_map(&plan(&1, Keyword.get(opts, :skip, []), inputs))
       |> Enum.split_with(&match?({:skipped, _, _}, &1))
 
     tables = resources |> tenant_tables(policy) |> Map.new(&modes(&1, owner_role))
@@ -299,7 +305,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     )
   end
 
-  defp plan(resource, skip) do
+  defp plan(resource, skip, inputs) do
     create = Ash.Resource.Info.primary_action(resource, :create) || first(resource, :create)
 
     cond do
@@ -312,12 +318,12 @@ defmodule LagrangeTestKit.TenantIsolation do
       true ->
         for action <- Ash.Resource.Info.actions(resource),
             action.type in @actions,
-            do: plan(resource, create, action)
+            do: plan(resource, create, action, inputs)
     end
   end
 
-  defp plan(resource, create, action) do
-    case generate(resource, action) do
+  defp plan(resource, create, action, inputs) do
+    case generate(resource, action, inputs) do
       {:ok, input} -> {:proof, resource, create, action, input}
       {:error, reason} -> {:skipped, resource, reason}
     end
@@ -452,7 +458,7 @@ defmodule LagrangeTestKit.TenantIsolation do
     tenant =
       if Ash.Resource.Info.attribute(resource, attribute), do: [{attribute, tenants.id}], else: []
 
-    with {:ok, input} <- generate(resource, create),
+    with {:ok, input} <- generate(resource, create, tenants.inputs),
          {:ok, row} <-
            resource
            |> Ash.Changeset.for_create(create.name, input, tenants.own ++ @platform)
@@ -504,8 +510,9 @@ defmodule LagrangeTestKit.TenantIsolation do
   defp rows(nil), do: []
   defp rows(row), do: [row]
 
-  defp generate(resource, action) do
-    {:ok, resource |> Ash.Generator.action_input(action.name) |> Enum.at(0)}
+  defp generate(resource, action, inputs \\ %{}) do
+    overrides = Map.get(inputs, {resource, action.name}, %{})
+    {:ok, resource |> Ash.Generator.action_input(action.name, overrides) |> Enum.at(0)}
   rescue
     error -> {:error, "cannot generate input for #{inspect(action.name)}: #{message(error)}"}
   end

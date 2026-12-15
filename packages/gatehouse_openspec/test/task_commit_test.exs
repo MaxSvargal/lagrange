@@ -430,7 +430,10 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [])
   end
 
-  for marker <- ["{нет поведения: только документация}", "{no behavior: docs only}"] do
+  for marker <- [
+        "{\u043d\u0435\u0442 \u043f\u043e\u0432\u0435\u0434\u0435\u043d\u0438\u044f: \u0442\u043e\u043b\u044c\u043a\u043e \u0434\u043e\u043a\u0443\u043c\u0435\u043d\u0442\u0430\u0446\u0438\u044f}",
+        "{no behavior: docs only}"
+      ] do
     @tag scenario: "spec-process/FR-006/S1"
     test "a tick marked #{marker} needs no records", %{tmp_dir: root} do
       body =

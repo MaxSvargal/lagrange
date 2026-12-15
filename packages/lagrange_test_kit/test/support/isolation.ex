@@ -541,3 +541,50 @@ defmodule KitTest.Plain do
     defaults([:read, create: [:title]])
   end
 end
+
+defmodule KitTest.Deadlines do
+  @moduledoc false
+  use Ash.Domain, validate_config_inclusion?: false
+
+  resources do
+    resource(KitTest.Hold)
+  end
+end
+
+defmodule KitTest.Hold do
+  @moduledoc false
+  use KitTest.TenantRows, domain: KitTest.Deadlines
+
+  attributes do
+    attribute(:hold_until, :utc_datetime_usec, allow_nil?: false, public?: true)
+  end
+
+  actions do
+    defaults([:read])
+
+    create :hold do
+      accept([:title, :hold_until])
+    end
+
+    read :open_until do
+      argument(:now, :utc_datetime_usec, allow_nil?: false)
+      multitenancy(:allow_global)
+      filter(expr(hold_until <= ^arg(:now)))
+
+      prepare(fn query, _context ->
+        send(self(), {:open_until, query.tenant, Ash.Query.get_argument(query, :now)})
+        query
+      end)
+    end
+  end
+
+  policies do
+    policy action_type(:create) do
+      authorize_if(always())
+    end
+
+    policy action_type(:read) do
+      authorize_if(expr(tenant_id == ^context(:tenant_id)))
+    end
+  end
+end
