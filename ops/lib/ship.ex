@@ -9,7 +9,8 @@ defmodule Ops.Ship do
   and runs `mix compile`; a green head is pushed to `main` alone, leased on the main it
   was built on, confirmed by `ls-remote` and, with a log path, logged. A
   lease that fails because `main` moved builds the branch once more on the
-  new main. A branch still conflicted after the drivers is left for one
+  new main. A branch still conflicted after the drivers and the union of
+  append-only conflicts (`Gatehouse.MergeDrivers.Append`) is left for one
   agent, a red one stays where it is, and the next branch goes on. Once a
   branch landed, the whole prepush of the last head is queued on the
   heavy-run queue and not waited on: a red there is fixed forward or ejects
@@ -19,6 +20,7 @@ defmodule Ops.Ship do
   """
 
   alias Gatehouse.MergeDrivers
+  alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.OpenSpec.LaneNew
   alias Ops.Land
   alias Ops.Land.Queue
@@ -166,12 +168,17 @@ defmodule Ops.Ship do
         :ok
 
       {out, _} ->
-        {paths, _} = cmd(ctx.dir, ["diff", "--name-only", "--diff-filter=U"], ctx.env)
-        cmd(ctx.dir, ["merge", "--abort"], ctx.env)
+        case Append.resolve(ctx.dir, ctx.env) do
+          {:ok, _unions} ->
+            :ok
 
-        case String.split(paths, "\n", trim: true) do
-          [] -> {:red, "merging #{branch} failed:\n" <> String.trim(out)}
-          paths -> {:conflict, paths}
+          {:conflict, []} ->
+            cmd(ctx.dir, ["merge", "--abort"], ctx.env)
+            {:red, "merging #{branch} failed:\n" <> String.trim(out)}
+
+          {:conflict, paths} ->
+            cmd(ctx.dir, ["merge", "--abort"], ctx.env)
+            {:conflict, paths}
         end
     end
   end

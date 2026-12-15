@@ -4529,7 +4529,7 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  # coding-loop/FR-10018: a finding's file the worktree's fork point holds and its base no longer does: the base
+  # coding-loop/FR-10146: a finding's file the worktree's fork point holds and its base no longer does: the base
   # removed it, so the finding is the branch's age, not the turn's work.
   defp removed_on_base?(%{worktree: wt, base: base}, file)
        when is_binary(wt) and is_binary(base) and is_binary(file) do

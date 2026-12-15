@@ -1,0 +1,27 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: landing/FR-004/S1
+    test: packages/gatehouse/test/gatehouse/hotfix_land_gates_module_test.exs
+    app: gatehouse
+  - id: landing/FR-005/S1
+    test: packages/gatehouse/test/gatehouse/merge_drivers/append_test.exs
+    app: gatehouse
+  - id: landing/FR-005/S2
+    test: packages/gatehouse/test/gatehouse/merge_drivers/append_test.exs
+    app: gatehouse
+  - id: landing/FR-006/S1
+    test: packages/gatehouse/test/gatehouse/merge_drivers/append_test.exs
+    app: gatehouse
+  - id: landing/FR-007/S1
+    test: packages/gatehouse/test/gatehouse/worktrees_prune_test.exs
+    app: gatehouse
+  - id: spec-process/FR-006/S1
+    test: packages/gatehouse_openspec/test/task_commit_test.exs
+    app: gatehouse_openspec

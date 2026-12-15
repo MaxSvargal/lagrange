@@ -12,7 +12,7 @@ defmodule Gatehouse.OpenSpec.Debt do
 
   alias Gatehouse.{Bookkeeping, DebtMarkers}
   alias Gatehouse.DebtMarkers.Annotation
-  alias Gatehouse.OpenSpec.{Metadata, Tasks}
+  alias Gatehouse.OpenSpec.{Metadata, Tasks, Tier}
   alias Gatehouse.Tests.{Quarantine, TimeCeiling}
 
   @defaults [budget: nil, slow_ms: 10_000, default_days: 30, ledger: nil, pins: []]
@@ -149,7 +149,8 @@ defmodule Gatehouse.OpenSpec.Debt do
   defp task_origins(text) do
     [
       text =~ ~r/(?:^|\s)Blocked:/ && {"deferred", "blocked_tasks"},
-      text =~ ~r/\{no-behavior:\s*measurement/ && {"measurement", "open_measurements"}
+      String.starts_with?(Tier.no_behavior(text) || "", "measurement") &&
+        {"measurement", "open_measurements"}
     ]
     |> Enum.filter(& &1)
   end

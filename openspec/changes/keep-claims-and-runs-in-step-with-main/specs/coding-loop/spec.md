@@ -120,7 +120,7 @@ count as not landed.
 - **WHEN** the watch reads the mirror each time
 - **THEN** the branch holds C in neither case, though its tip is not reachable from `main`
 
-### Requirement: `coding-loop/FR-10016` - landing a lane archives its branch
+### Requirement: `coding-loop/FR-10145` - landing a lane archives its branch
 
 After a landing pushes `main` (`mix lagrange.ship`, `coding-loop/FR-256`, and
 the landing batch), each landed branch whose head on `origin` is reachable
@@ -131,7 +131,7 @@ in flight. A branch whose head on `origin` `main` does not hold SHALL stay,
 with one line naming it; a failed move SHALL print one line and SHALL NOT
 change the landing.
 
-#### Scenario: a landed branch moves to the archive and one with more work stays {#coding-loop/FR-10016/S1}
+#### Scenario: a landed branch moves to the archive and one with more work stays {#coding-loop/FR-10145/S1}
 - **GIVEN** `lane/x` and `lane/y` on `origin`, both merged into a pushed `main`, and then one more commit pushed to `lane/y`
 - **WHEN** the landing prunes `lane/x` and `origin/lane/y`
 - **THEN** `origin` holds `refs/archive/lane/x` at its head and no `refs/heads/lane/x`, keeps `refs/heads/lane/y`, and one line says `lane/y` is not on main

@@ -5,7 +5,7 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneProtocolTest do
   """
   use ExUnit.Case, async: true
 
-  # protects: testing/FR-2065, coding-loop/FR-10020
+  # protects: testing/FR-2065, coding-loop/FR-10148
 
   @skill Path.expand("../../priv/claude_plugin/skills/lagrange-lane-protocol/SKILL.md", __DIR__)
 
@@ -19,8 +19,8 @@ defmodule Gatehouse.OpenSpec.ClaudePlugin.LaneProtocolTest do
     refute flat =~ "`mix precommit` is an optional dry run"
   end
 
-  @tag scenario: "coding-loop/FR-10020/S1"
-  test "coding-loop/FR-10020/S1 a waiter's pause blocks on an empty pipe, never on /dev/zero" do
+  @tag scenario: "coding-loop/FR-10148/S1"
+  test "coding-loop/FR-10148/S1 a waiter's pause blocks on an empty pipe, never on /dev/zero" do
     flat = @skill |> File.read!() |> String.replace(~r/\s+/, " ")
 
     assert flat =~ "Good: `until grep -q '^exit ' F; do read -t 5 <> <(:); done`"

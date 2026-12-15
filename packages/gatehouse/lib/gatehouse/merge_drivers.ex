@@ -71,7 +71,12 @@ defmodule Gatehouse.MergeDrivers do
   """
   @spec tasks(String.t(), String.t(), String.t(), pos_integer()) ::
           {:ok, String.t()} | {:conflict, String.t()}
-  def tasks(base, ours, theirs, marker \\ 7) do
+  def tasks(base, ours, theirs, marker \\ 7), do: merge_file(base, ours, theirs, marker, &pick/1)
+
+  # `git merge-file --diff3` of three texts, each conflict hunk handed to `pick` as its
+  # `[base, ours, theirs]` lines: `{:ok, lines}` replaces the hunk, `:conflict` leaves it marked.
+  @doc false
+  def merge_file(base, ours, theirs, marker, pick) do
     dir = Path.join(System.tmp_dir!(), "tasks-merge-#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)
 
@@ -84,7 +89,7 @@ defmodule Gatehouse.MergeDrivers do
 
       case System.cmd("git", args) do
         {text, 0} -> {:ok, text}
-        {text, status} when status in 1..127 -> resolve(text, marker)
+        {text, status} when status in 1..127 -> resolve(text, marker, pick)
         {_, status} -> raise "git merge-file exited #{status}"
       end
     after
@@ -219,26 +224,26 @@ defmodule Gatehouse.MergeDrivers do
     end
   end
 
-  defp resolve(text, marker) do
-    {out, conflict?} = walk(String.split(text, "\n"), marker, [], false)
+  defp resolve(text, marker, pick) do
+    {out, conflict?} = walk(String.split(text, "\n"), marker, pick, [], false)
     {if(conflict?, do: :conflict, else: :ok), Enum.join(out, "\n")}
   end
 
-  defp walk([], _marker, acc, conflict?), do: {Enum.reverse(acc), conflict?}
+  defp walk([], _marker, _pick, acc, conflict?), do: {Enum.reverse(acc), conflict?}
 
-  defp walk([line | rest], marker, acc, conflict?) do
+  defp walk([line | rest], marker, pick, acc, conflict?) do
     if marker?(line, "<", marker) do
       {hunk, rest} =
         hunk(rest, marker, %{ours: [], base: [], theirs: [], side: :ours, raw: [line]})
 
       sides = for side <- [:base, :ours, :theirs], do: Enum.reverse(hunk[side])
 
-      case pick(sides) do
-        {:ok, lines} -> walk(rest, marker, Enum.reverse(lines, acc), conflict?)
-        :conflict -> walk(rest, marker, Enum.reverse(Enum.reverse(hunk.raw), acc), true)
+      case pick.(sides) do
+        {:ok, lines} -> walk(rest, marker, pick, Enum.reverse(lines, acc), conflict?)
+        :conflict -> walk(rest, marker, pick, Enum.reverse(Enum.reverse(hunk.raw), acc), true)
       end
     else
-      walk(rest, marker, [line | acc], conflict?)
+      walk(rest, marker, pick, [line | acc], conflict?)
     end
   end
 

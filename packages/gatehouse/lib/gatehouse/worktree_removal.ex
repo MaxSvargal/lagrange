@@ -17,22 +17,33 @@ defmodule Gatehouse.WorktreeRemoval do
 
   @spec remove(Path.t(), Path.t(), keyword()) :: :ok | {:error, [{Path.t(), String.t()}]}
   def remove(root, path, cfg) do
-    foreign = foreign_files(path, cfg)
-    accounts = Keyword.get(cfg, :accounts, [])
-    {mine, stuck} = Enum.split_with(foreign, fn {_, owner} -> owner in accounts end)
-
-    if stuck != [] do
-      {:error, stuck}
-    else
-      failed = for {file, owner} <- mine, not as_owner(owner, file, cfg), do: {file, owner}
-
-      with [] <- failed,
-           :ok <- drop(root, path) do
-        :ok
-      else
-        [_ | _] = failed -> {:error, failed}
+    with :ok <- clear(path, cfg) do
+      case drop(root, path) do
+        :ok -> :ok
         :error -> {:error, [{path, owner_of(path, cfg)}]}
       end
+    end
+  end
+
+  @doc """
+  Removes the files under `path` its own account cannot remove, each as its
+  owner of `accounts:`; when any has another owner, removes none and returns
+  them all with their owners.
+  """
+  @spec clear(Path.t(), keyword()) :: :ok | {:error, [{Path.t(), String.t()}]}
+  def clear(path, cfg) do
+    foreign = foreign_files(path, cfg)
+    accounts = Keyword.get(cfg, :accounts, [])
+
+    case Enum.split_with(foreign, fn {_, owner} -> owner in accounts end) do
+      {mine, []} ->
+        case for {file, owner} <- mine, not as_owner(owner, file, cfg), do: {file, owner} do
+          [] -> :ok
+          failed -> {:error, failed}
+        end
+
+      {_mine, stuck} ->
+        {:error, stuck}
     end
   end
 
