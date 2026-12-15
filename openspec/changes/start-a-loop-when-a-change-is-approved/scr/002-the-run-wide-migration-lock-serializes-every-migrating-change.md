@@ -1,6 +1,6 @@
 # SCR-002: `coding-loop/FR-016` serializes every change that migrates on one run-wide lock, and starts new work before a returned landing
 
-Status: proposed
+Status: accepted
 
 Recommended: accept the proposed text: no run-wide migration lock (`coding-loop/FR-10154`), returned changes first (`coding-loop/FR-10157`); behaviour YES.
 
@@ -65,6 +65,6 @@ Keep the lock at landing only. Rejected: the land queue is already serial. Lock 
 
 ## Decision
 
-By:
-Date:
-Rationale:
+By: person
+Date: 2026-12-15
+Rationale: as recommended

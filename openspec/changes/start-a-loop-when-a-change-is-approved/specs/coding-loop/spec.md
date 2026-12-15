@@ -30,16 +30,11 @@ the commit it was read from.
 
 The watch SHALL hold, for each live loop, the locks its change implies
 (`verification/FR-1025`): an exclusive lock on each resource whose shape
-the change changes, and the repository's one migration lock when its
-contract lists any resource as `added`, `modified` or `removed`. A
-landing whose diff touches a path under `loop: [migration_paths:]`
-(default `priv/repo/migrations` and `priv/resource_snapshots`) SHALL take
-the migration lock before its rebase (`coding-loop/FR-032`), waiting
-while another live loop holds it. It SHALL start no change whose locks
+the change changes, and no run-wide migration lock (`coding-loop/FR-10154`): the serial landing orders migrations. It SHALL start no change whose locks
 conflict with those held, start a change with `exclusive: true` only
 when no loop is live, and start nothing while such a change's loop is
 live. `stream:` SHALL NOT bound starts. Among startable changes it SHALL
-start them in the order of `coding-loop/FR-492`: priority as that
+start first those whose landing was returned (`coding-loop/FR-10157`), and within each group in the order of `coding-loop/FR-492`: priority as that
 requirement reads it, lowest first and unset last, then the number of
 changes waiting on each, most first, then change id. `status` SHALL name the reason each approved change
 waits, naming the lock and the loop that holds it. The watch SHALL start
@@ -66,7 +61,7 @@ names.
 #### Scenario: two changes that both migrate {#coding-loop/FR-016/S7}
 - **GIVEN** approved changes C and D with no open dependency, whose contracts add `App.Stock.Lot` and `App.Ledger.Entry`
 - **WHEN** the watch reads the base
-- **THEN** it starts C, and `status` lists D as waiting on the migration lock held by C's loop
+- **THEN** it starts both C and D, and no waiting reason names a migration lock
 
 #### Scenario: priority before number {#coding-loop/FR-016/S8}
 - **GIVEN** startable changes 12 with `priority: 2` and 30 with `priority: 1`, whose locks conflict
