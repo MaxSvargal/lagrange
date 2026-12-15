@@ -76,4 +76,4 @@ Run the prune for every landed lane from the loop's landing, then retire 178's h
 
 ## Test ceiling
 
- raises its  row from 20 to 22:  compiles a fixture product on the code path, which cannot run async, and no smaller shape tests that a gates module on the project compile path is read. Measured 22 sync tests (standing grant 25).
+`packages/gatehouse/test.ceiling` raises its `sync` row from 20 to 22: `hotfix_land_gates_module_test.exs` compiles a fixture product on the code path, which cannot run async, and no smaller shape tests that a gates module on the project compile path is read. Measured 22 sync tests (standing grant 25).
