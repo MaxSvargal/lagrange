@@ -42,6 +42,7 @@ if Mix.env() == :test do
     defmacro __using__(opts) do
       {subject, opts} = Keyword.pop!(opts, :for)
       {product, case_opts} = Keyword.pop(opts, :product)
+      case_opts = Lagrange.Examples.Coverage.case_options(case_opts)
       subject = expand_subject(subject, __CALLER__)
       product = product && Macro.expand(product, __CALLER__)
       Lagrange.Examples.Product.check!(product)

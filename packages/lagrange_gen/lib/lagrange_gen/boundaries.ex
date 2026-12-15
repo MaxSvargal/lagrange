@@ -18,7 +18,7 @@ defmodule LagrangeGen.Boundaries do
   def declare(source) do
     # ⚠️ Names stay strings: they come from a recipe, and an atom is never freed.
     with {:ok, {"defmodule", _, [{:__aliases__, _, domain}, [do: body]]}} <-
-           Code.string_to_quoted(source, static_atoms_encoder: fn name, _ -> {:ok, name} end),
+           Code.string_to_quoted(source, static_atoms_encoder: &encode_name/2),
          statements = statements(body),
          true <-
            Enum.any?(
@@ -53,6 +53,9 @@ defmodule LagrangeGen.Boundaries do
       end
     end
   end
+
+  defp encode_name("do", _meta), do: {:ok, :do}
+  defp encode_name(name, _meta), do: {:ok, name}
 
   defp statements({:__block__, _, statements}), do: statements
   defp statements(statement), do: [statement]

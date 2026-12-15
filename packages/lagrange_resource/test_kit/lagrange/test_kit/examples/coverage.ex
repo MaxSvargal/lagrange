@@ -7,6 +7,7 @@ if Mix.env() == :test do
     @moduledoc tier: :internal
 
     alias Lagrange.Examples.Info
+    alias Lagrange.Examples.Lint
     alias Lagrange.Resource.Verification
 
     @doc "The subject keys of `resources`' declared outcomes no companion in `companions` covers."
@@ -69,49 +70,38 @@ if Mix.env() == :test do
     end
 
     @doc """
-    Requires each companion file, a `*_examples_test.exs` under `paths`, whose
-    `use Lagrange.Examples, for:` names one of `resources`, so a suite's check
-    finds it whether or not the run selected the file. Answers the files it required.
+    Loads missing companions for the synchronous outcome check, after ExUnit
+    has loaded the run's own files. These modules provide metadata only.
     """
-    @spec require_companions([module()], [Path.t()]) :: [Path.t()]
-    def require_companions(resources, paths \\ test_paths()) do
+    @spec require_companions([{String.t(), term()}], [Path.t()]) :: [Path.t()]
+    def require_companions(missing, paths \\ test_paths()) do
+      keys = MapSet.new(missing, &elem(&1, 0))
+
       for path <- paths,
           file <- Path.wildcard(Path.join(path, "**/*_examples_test.exs")),
-          subject(file) in resources,
-          Code.require_file(file),
+          subjects = Lint.companion_subjects([{file, File.read!(file)}]),
+          Enum.any?(subjects, &MapSet.member?(keys, Info.key(&1))),
+          require_metadata(file),
           do: file
     end
 
     defp test_paths, do: (Mix.Project.get() && Mix.Project.config()[:test_paths]) || ["test"]
 
-    defp subject(file) do
-      case Code.string_to_quoted(File.read!(file)) do
-        {:ok, ast} ->
-          ast
-          |> Macro.prewalk(nil, fn
-            {:use, _, [{:__aliases__, _, [:Lagrange, :Examples]}, opts]} = node, nil ->
-              {node, for_subject(opts)}
+    defp require_metadata(file) do
+      Process.put({__MODULE__, :metadata_only}, true)
 
-            node, found ->
-              {node, found}
-          end)
-          |> elem(1)
-
-        {:error, _} ->
-          nil
+      try do
+        Code.require_file(file)
+      after
+        Process.delete({__MODULE__, :metadata_only})
       end
     end
 
-    defp for_subject(opts) when is_list(opts) do
-      case List.keyfind(opts, :for, 0) do
-        {:for, {{:__aliases__, _, names}, _action}} ->
-          if Enum.all?(names, &is_atom/1), do: Module.concat(names)
-
-        _other ->
-          nil
-      end
+    @doc false
+    def case_options(opts) do
+      if Process.get({__MODULE__, :metadata_only}),
+        do: Keyword.put(opts, :register, false),
+        else: opts
     end
-
-    defp for_subject(_opts), do: nil
   end
 end

@@ -174,26 +174,52 @@ defmodule Lagrange.Examples.UncheckedTest do
   @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
   @tag subject: "Lagrange.Examples.Coverage.require_companions/2/an-unselected-companion-counts"
   test "a companion file the run did not load covers its outcome once required", %{tmp_dir: dir} do
-    for {name, resource} <- [{"DraftFile", "Draft"}, {"NoteFile", "Note"}] do
-      File.write!(Path.join(dir, Macro.underscore(name) <> "_examples_test.exs"), """
-      defmodule #{@fx}.#{name} do
-        use Lagrange.Examples, for: {#{@fx}.#{resource}, :file}, register: false
+    on_exit(fn ->
+      Code.unrequire_files(Path.wildcard(Path.join(dir, "*_examples_test.exs")))
 
-        example :files do
-          input tenant_id: {:given, :tenant, :id}, title: "filed by hand"
-        end
+      for name <- ["DraftFile", "FirstFile", "NoteFile"] do
+        module = fx(name)
+        :code.purge(module)
+        :code.delete(module)
+        :code.purge(module)
       end
-      """)
-    end
+    end)
 
+    draft = Path.join(dir, "draft_file_examples_test.exs")
+    other = Path.join(dir, "note_file_examples_test.exs")
+
+    File.write!(draft, """
+    #{companion("FirstFile", "#{@fx}.Note")}
+    alias #{@fx}.Draft, as: Entry
+    #{companion("DraftFile", "Entry")}
+    """)
+
+    File.write!(other, companion("NoteFile", "#{@fx}.Note"))
     assert %{"outcomes" => {:failed, message}} = run_unchecked("DraftSuite")
-    assert message =~ "  #{Info.key({fx("Draft"), :file})} :ok"
+    key = Info.key({fx("Draft"), :file})
+    assert message =~ "  #{key} :ok"
 
-    assert [required] = Lagrange.Examples.Coverage.require_companions([fx("Draft")], [dir])
-    assert Path.basename(required) == "draft_file_examples_test.exs"
+    assert [^draft] = Lagrange.Examples.Coverage.require_companions([{key, :ok}], [dir])
     refute Code.ensure_loaded?(fx("NoteFile"))
+    assert fx("FirstFile").options() == [register: false]
+    assert fx("DraftFile").options() == [register: false]
+    assert Lagrange.Examples.Coverage.case_options([]) == []
     assert %{"outcomes" => :passed} = run_unchecked("DraftSuite")
-    assert Lagrange.Examples.Coverage.require_companions([fx("Draft")], [dir]) == []
+    assert Lagrange.Examples.Coverage.require_companions([{key, :ok}], [dir]) == []
+  end
+
+  defp companion(name, resource) do
+    """
+    defmodule #{@fx}.#{name} do
+      use Lagrange.Examples, for: {#{resource}, :file}
+      @options Lagrange.Examples.Coverage.case_options([])
+      def options, do: @options
+
+      example :files do
+        input tenant_id: {:given, :tenant, :id}, title: "filed by hand"
+      end
+    end
+    """
   end
 
   @tag subject: "Lagrange.Examples.Domain.plan/3/an-undeclared-outcome-skip-raises"

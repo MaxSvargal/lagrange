@@ -69,7 +69,6 @@ if Mix.env() == :test do
 
       modules = for suite <- suites, do: companion(suite, outer, product, case_opts)
       covered = resources || Ash.Domain.Info.resources(domain)
-      Coverage.require_companions(covered)
       keys = for {_name, _subject, examples} <- suites, meta <- examples, do: meta.key
 
       lock_test =
@@ -321,7 +320,14 @@ if Mix.env() == :test do
     @doc false
     @spec assert_covered!([module()], [term()]) :: :ok
     def assert_covered!(resources, skip_keys) do
-      case Coverage.uncovered_outcomes(resources, skip_keys) do
+      missing = Coverage.uncovered_outcomes(resources, skip_keys)
+
+      remaining =
+        if missing != [] and Coverage.require_companions(missing) != [],
+          do: Coverage.uncovered_outcomes(resources, skip_keys),
+          else: missing
+
+      case remaining do
         [] ->
           :ok
 

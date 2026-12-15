@@ -40,6 +40,25 @@ defmodule LagrangeGen.DomainBoundaryTest do
         do: assert_raise(ArgumentError, fn -> String.to_existing_atom(name) end)
   end
 
+  @tag subject: "verification/FR-1252/S1/keyword-resource-interface"
+  test "keyword and block interfaces export the same resource" do
+    for interface <- [
+          "resource Shop.Stock.Item, do: define(:list_items, action: :read)",
+          "resource Shop.Stock.Item do\n      define :list_items, action: :read\n    end"
+        ] do
+      source = """
+      defmodule Shop.Stock do
+        use Ash.Domain
+        resources do
+          #{interface}
+        end
+      end
+      """
+
+      assert Boundaries.declare(source) =~ "exports: [Item]"
+    end
+  end
+
   @sales """
   defmodule Shop.Sales do
     @moduledoc "Orders."
