@@ -5,7 +5,7 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
   deltas modify, remove or rename; paths conflict on a prefix, added
   requirements are not claimed.
   """
-  # protects: coding-loop/FR-402, coding-loop/FR-2050
+  # protects: coding-loop/FR-402, coding-loop/FR-2050, coding-loop/FR-10153
   use ExUnit.Case, async: true
 
   alias Lagrange.Loop.Locks
@@ -165,5 +165,36 @@ defmodule Lagrange.Loop.ClaimDerivationTest do
              Locks.conflict(Locks.claim(root, e), [{"lane/f", Locks.claim(root, f)}])
 
     assert lock =~ "path:docs/agents"
+  end
+
+  defp root_dirs!(root, dirs), do: for(d <- dirs, do: File.mkdir_p!(Path.join(root, d)))
+
+  @tag scenario: "coding-loop/FR-10153/S1"
+  @tag subject: "coding-loop/FR-10153/S1/change-relative-paths-do-not-collide"
+  test "a path outside the root's entries claims the change's own file", %{tmp_dir: root} do
+    root_dirs!(root, ["lib", "docs"])
+    tasks = "- [ ] 1.1 Write the SCR under `scr/` and cite `notes/legal-sources.md`.\n"
+    a = change(root, "24-a", tasks)
+    b = change(root, "25-b", tasks)
+
+    assert "path:openspec/changes/24-a/scr" in Locks.claim(root, a)
+    assert "path:openspec/changes/24-a/notes/legal-sources.md" in Locks.claim(root, a)
+    refute "path:scr" in Locks.claim(root, a)
+    assert Locks.conflict(Locks.claim(root, a), [{"lane/b", Locks.claim(root, b)}]) == nil
+  end
+
+  @tag scenario: "coding-loop/FR-10153/S2"
+  @tag subject: "coding-loop/FR-10153/S2/a-glob-claims-its-directory"
+  test "a glob claims the directory before its wildcard", %{tmp_dir: root} do
+    root_dirs!(root, ["lib"])
+    a = change(root, "a", "- [ ] 1.1 Edit `lib/resher/purchasing/**`.\n")
+    b = change(root, "b", "- [ ] 1.1 Edit `lib/resher/purchasing/order.ex`.\n")
+
+    assert "path:lib/resher/purchasing" in Locks.claim(root, a)
+
+    assert {lock, "lane/b"} =
+             Locks.conflict(Locks.claim(root, a), [{"lane/b", Locks.claim(root, b)}])
+
+    assert lock =~ "path:lib/resher/purchasing/order.ex"
   end
 end

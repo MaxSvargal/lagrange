@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-016 locks from the contracts, exclusive runs, pause and priority bound what the watch starts
+# protects: coding-loop/FR-016, coding-loop/FR-10154 locks from the contracts, exclusive runs, pause and priority bound what the watch starts
 defmodule Lagrange.Loop.LocksTest do
   use Lagrange.Loop.Case, async: true
 
@@ -88,8 +88,9 @@ defmodule Lagrange.Loop.LocksTest do
     assert tick(root).start == [["c"], ["d"]]
   end
 
-  test "coding-loop/FR-016/S7 two changes that both migrate: D waits on the migration lock",
-       %{dir: dir} do
+  # SCR-002 of start-a-loop-when-a-change-is-approved.
+  @tag scenario: "coding-loop/FR-10154/S1"
+  test "coding-loop/FR-016/S7 two changes that both migrate: both start", %{dir: dir} do
     root =
       repo!(dir, %{
         "c" =>
@@ -100,8 +101,8 @@ defmodule Lagrange.Loop.LocksTest do
 
     decision = tick(root)
 
-    assert decision.start == [["c"]]
-    assert {"d", "waiting on the migration lock held by c's loop"} in decision.waiting
+    assert decision.start == [["c"], ["d"]]
+    refute Enum.any?(decision.waiting, fn {_change, reason} -> reason =~ "migration" end)
   end
 
   test "coding-loop/FR-016/S7 a landing whose diff touches a migration path takes the lock" do
