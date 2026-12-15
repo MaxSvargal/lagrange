@@ -1,4 +1,4 @@
-# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; coding-loop/FR-1979 a turn copies none of the slot's deps tree nor a build file
+# protects: deployment/FR-494 a coder running as another account builds in its own build root of the slot, and the runner's compile never meets a build file another account owns; deployment/FR-9345 a build root of the coder's name holding another account's files is copied again; coding-loop/FR-1979 a turn copies none of the slot's deps tree nor a build file
 defmodule Lagrange.Loop.BuildPerAccountTest do
   @moduledoc """
   On dev1 on 2026-11-21 RESHER run 91 failed to prepare its slot: "could not
@@ -116,6 +116,28 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       turn(dir, work)
       assert File.read!(Path.join(root, manifest)) == "runner's, lock 2"
       refute File.exists?(Path.join(root, ".copy-test"))
+    end
+  end
+
+  describe "deployment/FR-9345/S1" do
+    @describetag scenario: "deployment/FR-9345/S1"
+
+    # rs190b on 178 on 2026-12-15: the lane's `_build/as-dev2bel` was cloned
+    # from the runner's checkout, its files the gate account's, and every
+    # mix call as dev2bel failed "not owner" on a `.app` file.
+    test "a root of this account's name holding another account's files is made again",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      manifest = "test/lib/app/.mix/compile.elixir"
+      root = Path.join(work, "_build/as-#{me()}")
+      put(Path.join(work, "mix.lock"), "%{a: 1}\n")
+      put(Path.join(work, "_build/" <> manifest), "runner's")
+
+      turn(dir, work)
+      put(Path.join(root, manifest), "cloned from another account")
+
+      turn(dir, work, foreign: true)
+      assert File.read!(Path.join(root, manifest)) == "runner's"
     end
   end
 

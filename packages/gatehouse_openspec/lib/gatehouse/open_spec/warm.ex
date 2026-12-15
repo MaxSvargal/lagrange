@@ -103,8 +103,11 @@ defmodule Gatehouse.OpenSpec.Warm do
   Warms the worktree `dir` (`testing/FR-1326`) from the sibling `from:` (default the repository's main
   checkout) when its `mix.lock` equals `dir`'s: the sibling's `deps/` and `_build/` are copied in, the
   links repaired as `testing/FR-1175` does, and the once-per-lock stamp written. Returns what it did.
+  Before the copy, a sibling's test build that Mix would compile again (`outdated/1`) is brought
+  current there once (`testing/FR-9177`).
   `dir` must be a worktree, and the sibling must hold a `_build/`; nothing is changed otherwise.
-  `mix:` names the `mix` executable and `env:` adds to the env of its runs.
+  `mix:` names the `mix` executable, `env:` adds to the env of its runs and `hang_ms:` bounds a
+  run that prints nothing and uses no CPU (`Gatehouse.Child`).
   """
   @spec warm(Path.t(), keyword()) :: {:ok, map()} | {:error, String.t()}
   def warm(dir, opts \\ []) do
@@ -113,11 +116,60 @@ defmodule Gatehouse.OpenSpec.Warm do
     with :ok <- worktree(dir),
          {:ok, from} <- source(dir, opts[:from]) do
       cond do
-        read_lock(from) != read_lock(dir) -> cold(from, dir, opts)
-        warm?(dir) -> {:ok, %{copied: false, compiled: []}}
-        true -> with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
+        read_lock(from) != read_lock(dir) ->
+          cold(from, dir, opts)
+
+        warm?(dir) ->
+          {:ok, %{copied: false, compiled: []}}
+
+        true ->
+          current(from, opts)
+          with {:ok, done} <- copy_from(from, dir), do: build_gaps(dir, done, opts)
       end
     end
+  end
+
+  @doc """
+  The apps of `dir`'s test build that Mix compiles again on its next run: each whose `.mix/`
+  holds no `compile.elixir_scm`, as `Gatehouse.StaleDependents` leaves a stale dependent.
+  """
+  @spec outdated(Path.t()) :: [String.t()]
+  def outdated(dir) do
+    for manifests <- Path.wildcard(Path.join(dir, "_build/test/lib/*/.mix"), match_dot: true),
+        not File.regular?(Path.join(manifests, "compile.elixir_scm")),
+        do: manifests |> Path.dirname() |> Path.basename()
+  end
+
+  # testing/FR-9177: lanes started at once copy one current build instead of each compiling every
+  # dependency the sibling's build left stale. Mix's build lock of the sibling lets one run compile
+  # while the others wait, then find nothing to do. A run that waits on a holder that does not move
+  # ends at the hang bound; the lane is then seeded as it is, and a note names the holder.
+  defp current(from, opts) do
+    with [_ | _] <- outdated(from),
+         mix when is_binary(mix) <- opts[:mix] || System.find_executable("mix"),
+         {out, status} when status != 0 <-
+           Gatehouse.Child.cmd(mix, ["deps.loadpaths"],
+             cd: from,
+             env: mix_env() ++ (opts[:env] || []),
+             hang_ms: opts[:hang_ms],
+             root: from,
+             label: "mix deps.loadpaths"
+           ) do
+      holder =
+        case ~r/held by process (\d+)/ |> Regex.scan(out) |> List.last() do
+          [_, pid] -> "Mix's build lock there is held by process #{pid}; "
+          nil -> ""
+        end
+
+      IO.puts(
+        :stderr,
+        "gatehouse.lane.new: the test build of #{from} was not brought current " <>
+          "(mix deps.loadpaths exited #{status}); #{holder}the lane compiles what is stale itself:\n" <>
+          tail(out)
+      )
+    end
+
+    :ok
   end
 
   defp worktree(dir) do
