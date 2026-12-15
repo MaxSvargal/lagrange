@@ -2862,10 +2862,14 @@ defmodule Lagrange.Loop.Watch do
     end
   end
 
-  @gates ~w(gatehouse.run precommit prepush)
+  # `coding-loop/FR-10149`: the runner's own mix children (format, a gate step,
+  # deps, a compile) count as work too. `mix test` is left out: it stands for
+  # the loop's VM in the watch's tests.
+  @gates ~w(gatehouse.run precommit prepush gatehouse.step gatehouse.remote format deps.get
+            deps.compile compile)
 
-  # A VM that runs `mix gatehouse.run`, `mix precommit` or `mix prepush`: a gate
-  # writes no loop event for as long as it runs.
+  # A VM that runs a gate or a runner's mix child: it writes no loop event for
+  # as long as it runs.
   defp gate?(pid) do
     pid
     |> argv()

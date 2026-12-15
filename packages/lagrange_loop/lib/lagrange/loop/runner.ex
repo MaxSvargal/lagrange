@@ -3669,6 +3669,7 @@ defmodule Lagrange.Loop.Runner do
       Map.merge(said, %{
         "task" => task.id,
         "class" => "empty_turn",
+        "cause" => Health.turn_cause(said["error"]),
         "try" => tries,
         "reason" =>
           "the agent did not run: no output, no tool call and no spend" <>
@@ -3690,7 +3691,7 @@ defmodule Lagrange.Loop.Runner do
 
       ask =
         "the agent did not run: two turns of task #{task.id} reported no output, no tool call " <>
-          "and no spend (session #{said["session"] || "none"}, account " <>
+          "and no spend (cause #{said["cause"]}, session #{said["session"] || "none"}, account " <>
           "#{said["account"] || "default"}; last error: #{said["error"] || "none"}); the next " <>
           "answer starts a new session; fix the agent's seat, then answer with mix lagrange.loop answer"
 
@@ -6511,6 +6512,22 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
+  # `coding-loop/FR-10150`: the base the answer merged may lock other deps than
+  # the branch did when its slot was synced; they meet the merged lock before the
+  # turn, else the run holds on `env:slot-deps` with no turn.
+  defp merged_deps(st, run, task, {:merge, _base}) do
+    case sync_deps(st, run, run.change) do
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        {_st, outcome} = deps_park(st, task, run, reason)
+        {:ok, outcome}
+    end
+  end
+
+  defp merged_deps(_st, _run, _task, _state), do: :ok
+
   defp answered(st, {run, task, asked}, {rewrite, text, file}, kept) do
     root = st.root
     head = Git.run!(st.worktree, ["rev-parse", "HEAD"])
@@ -6525,9 +6542,11 @@ defmodule Lagrange.Loop.Runner do
       :ok ->
         Inbox.withdraw_group(root, run, asked)
 
-        if direct?(st, kept, head),
-          do: commit_answer(st, run, task, text),
-          else: deliver(st, run, task, rewrite, text, file)
+        with :ok <- merged_deps(st, run, task, state) do
+          if direct?(st, kept, head),
+            do: commit_answer(st, run, task, text),
+            else: deliver(st, run, task, rewrite, text, file)
+        end
 
       {:conflict_in_turn, conflict} ->
         Inbox.withdraw_group(root, run, asked)

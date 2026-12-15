@@ -1,0 +1,9 @@
+# Lingering keeps an account's user manager, its `systemd --user` units and its
+# rootless engine's socket alive with no login (`deployment/FR-250`). Every pool
+# user lingers too: a turn as a pool user without it finds no
+# `/run/user/UID/docker.sock` and no test database (`deployment/FR-9344`).
+- name: Each loop account lingers
+  ansible.builtin.command:
+    cmd: loginctl enable-linger {{ item }}
+    creates: /var/lib/systemd/linger/{{ item }}
+  loop: "{{ [lagrange_loop_owner.name] + lagrange_loop_pool_users | default([]) }}"

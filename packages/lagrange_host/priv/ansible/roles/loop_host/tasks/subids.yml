@@ -6,7 +6,7 @@
 - name: The subordinate id ranges each account has or needs, planned once
   ansible.builtin.command:
     argv: >-
-      {{ ['sh', '-c', lagrange_subid_plan, 'sh', lagrange_subid_start, lagrange_subid_count, lagrange_subuid_file, lagrange_subgid_file] + ([lagrange_loop_owner.name]) }}
+      {{ ['sh', '-c', lagrange_subid_plan, 'sh', lagrange_subid_start, lagrange_subid_count, lagrange_subuid_file, lagrange_subgid_file] + [lagrange_loop_owner.name] + lagrange_loop_pool_users | default([]) }}
   vars:
     lagrange_subid_plan: |
       floor=$1; need=$2; shift 2
