@@ -181,7 +181,7 @@ defmodule Lagrange.Storage.Workspace.Session do
   @spec whereis(String.t()) :: pid() | nil
   def whereis(root) do
     case Registry.lookup(@registry, key(root)) do
-      [{pid, _}] -> pid
+      [{pid, _}] -> if Process.alive?(pid), do: pid
       [] -> nil
     end
   end

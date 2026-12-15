@@ -135,10 +135,10 @@ defmodule Gatehouse.OpenSpec.Tier do
   end
 
   # The marker's opening in each form a task line may use (`spec-process/FR-006`):
-  # `{no-behavior: REASON}`, `{no behavior: ...}` or `{нет поведения: ...}`. The
+  # `{no-behavior: REASON}`, `{no behavior: ...}` or the Russian equivalent. The
   # package's other readers call these two, so a marker inside backticks is
   # quoted, not set, for all of them.
-  @no_behavior "\\{(?:no[- ]behavior|нет поведения):"
+  @no_behavior "\\{(?:no[- ]behavior|\u043d\u0435\u0442 \u043f\u043e\u0432\u0435\u0434\u0435\u043d\u0438\u044f):"
 
   # The marker's trimmed reason; `nil` without one.
   @doc false

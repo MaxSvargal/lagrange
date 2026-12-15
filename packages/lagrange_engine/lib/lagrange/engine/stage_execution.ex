@@ -114,8 +114,9 @@ defmodule Lagrange.Engine.StageExecution do
   #
   # ⚠️ `:exhausted` is a third answer, not a `:settle`: a stage out of continuations
   # ends under `:continuations_exhausted`, not as its last invocation's failure.
-  defp continuation_verdict(%Context{stage: stage} = context, %{status: :error}, harness)
-       when is_map(harness) do
+  @doc false
+  def continuation_verdict(%Context{stage: stage} = context, %{status: :error}, harness)
+      when is_map(harness) do
     if out_of_room?(context, harness) do
       case Pipeline.continuation_bound() do
         {:ok, bound} when stage.continuations < bound -> :continue
@@ -130,18 +131,18 @@ defmodule Lagrange.Engine.StageExecution do
 
   # A silent invocation is continued against its session at most
   # `@silence_continuations` times; the next silence settles as `:timeout`.
-  defp continuation_verdict(
-         %Context{stage: stage},
-         %{status: :dispatch_expired, expired: :silence},
-         _harness
-       ) do
+  def continuation_verdict(
+        %Context{stage: stage},
+        %{status: :dispatch_expired, expired: :silence},
+        _harness
+      ) do
     case Pipeline.continuation_bound() do
       {:ok, bound} when stage.continuations < min(bound, @silence_continuations) -> :continue
       _spent_or_unconfigured -> :settle
     end
   end
 
-  defp continuation_verdict(_context, _result, _harness), do: :settle
+  def continuation_verdict(_context, _result, _harness), do: :settle
 
   # `agents/FR-1950`: a continuation against an app the probe reports down has
   # no chance of progress, so the stage settles on its own result instead.
@@ -151,10 +152,14 @@ defmodule Lagrange.Engine.StageExecution do
 
   def held_while_down(_context, verdict), do: verdict
 
+  # `agents/FR-1951`: only a role that writes the workspace can have moved it.
   defp out_of_room?(context, harness) do
     harness["subtype"] == "error_max_turns" or
-      (harness["subtype"] == "success" and workspace_moved?(context))
+      (harness["subtype"] == "success" and writes?(context) and workspace_moved?(context))
   end
+
+  defp writes?(%Context{run: run, stage: stage}),
+    do: Pipelines.capability(run, stage.role, :workspace) == :writes
 
   # Anything git cannot answer reads as "no movement": a failed measurement must
   # not extend a budget, or the loop is unbounded.

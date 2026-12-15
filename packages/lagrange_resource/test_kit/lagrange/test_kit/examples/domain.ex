@@ -5,8 +5,10 @@ if Mix.env() == :test do
     that declares no `outcomes`, a companion test module,
     run side by side with the others, holding its generated base example and
     the examples derived from it (`verification/FR-059`). An action that declares
-    `outcomes` is left to its written companions, and the suite's `Unchecked`
-    module fails on each declared outcome none covers. `resources:` limits
+    `outcomes` is left to its written companions, which the suite loads from
+    the project's `test/**/*_examples_test.exs` whether or not the run selected
+    them, and the suite's `Unchecked` module fails on each declared outcome none
+    covers. `resources:` limits
     the suite to those resources; `product:` names the product module its
     tenants and actors come from (`verification/FR-1233`); `skip:` maps
     `{resource, action}` to why its base is not run, or
@@ -318,7 +320,14 @@ if Mix.env() == :test do
     @doc false
     @spec assert_covered!([module()], [term()]) :: :ok
     def assert_covered!(resources, skip_keys) do
-      case Coverage.uncovered_outcomes(resources, skip_keys) do
+      missing = Coverage.uncovered_outcomes(resources, skip_keys)
+
+      remaining =
+        if missing != [] and Coverage.require_companions(missing) != [],
+          do: Coverage.uncovered_outcomes(resources, skip_keys),
+          else: missing
+
+      case remaining do
         [] ->
           :ok
 
