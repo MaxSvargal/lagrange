@@ -1,6 +1,6 @@
 schema: lagrange
 created: 2026-12-15
-status: draft
+status: approved
 metric: landings_needing_a_person lower
 level: process
 depends_on: []
