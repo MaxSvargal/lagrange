@@ -353,8 +353,12 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       File.rm(path)
       lock = Mix.Dep.Lock.read(at("mix.lock"))
 
+      # platform/FR-105/S8: an undeclared hex entry the product holds above the new ref's stays.
       undeclared =
-        Map.take(Map.drop(framework, RestatedDeps.product_deps(root())), Map.keys(lock))
+        framework
+        |> Map.drop(RestatedDeps.product_deps(root()))
+        |> Map.take(Map.keys(lock))
+        |> Map.reject(fn {dep, theirs} -> ahead?(lock[dep], theirs) end)
 
       Mix.Dep.Lock.write(
         lock |> Map.merge(undeclared) |> Map.merge(newer(lock, framework, root())),
@@ -378,6 +382,10 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
   end
 
   defp hex?(entry), do: is_tuple(entry) and elem(entry, 0) == :hex
+
+  defp ahead?(ours, theirs),
+    do: hex?(ours) and hex?(theirs) and Version.compare(elem(ours, 2), elem(theirs, 2)) == :gt
+
   defp allows?(nil, _version), do: true
   defp allows?(requirement, version), do: Version.match?(version, requirement)
 
