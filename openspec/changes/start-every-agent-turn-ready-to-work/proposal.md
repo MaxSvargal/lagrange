@@ -9,7 +9,8 @@ child still ran, a turn as a pool user found no docker socket for its test
 database, an answered run merged a base whose `mix.lock` its deps missed, the
 per-account build copy kept relative `priv` links that pointed nowhere, and a
 turn had no `LAGRANGE_LOOP_HOST`. An empty turn raised an item with no cause, so
-the same fault came back each day.
+the same fault came back each day. The counts and their sources are in the
+design's `## Evidence`.
 
 ## What changes
 

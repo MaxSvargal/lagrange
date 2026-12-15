@@ -1,6 +1,8 @@
 # Design
 
-## Measurement (MEASURED 2026-12-15)
+## Evidence
+
+MEASURED 2026-12-15.
 
 Source: loop DB `lagrange_loop_gate` on 178, events `turn` with `role = coder`
 and `edited = false`, 2026-12-13 to 15, each classified by its closing note and
@@ -74,3 +76,56 @@ ownership 8, `GATEHOUSE_ACTOR` and `LAGRANGE_LOOP_HOST` unset.
   runner already sets it for the turn.
 - Classes J, E, R, F and G are scheduling and red-base classes, outside a
   turn's start.
+
+## Forward review
+
+### Related changes
+
+- `lgcoderturns-1214` (a lane on coder turns) may take the scheduling classes J and E; this change touches none of them.
+
+### Options
+
+Two-way door: a wider task list in the watch, one more sync call, a link rewrite in the seed script, one more env var, a cause field, and role loops over the pool users. Each reverts alone.
+
+### Load and time budget
+
+The deps sync after a merge costs a `git rev-parse` per git dep when the slot is current. The link rewrite walks the links of one `_build/<env>` once per new lock. Each pool engine adds one rootless docker service per pool user on the loop host.
+
+### Complexity
+
+O(links) for the seed, O(git deps) for the sync, O(pool users) for the role.
+
+### Resource bounds
+
+Each pool engine holds its own image store under the user's home; three pool users on 178 add three stores.
+
+### Recursion and re-entry
+
+The sync is idempotent; a rerun finds nothing to move. The role's linger and subid tasks are guarded by `creates` and the plan's existing ranges.
+
+### Failure and degraded mode
+
+A sync that fails parks the run on `env:slot-deps`, as before a first turn. A link whose original cannot be read is left as copied. A pool user's engine that fails to start fails the converge, named by its account.
+
+### Security and tenancy
+
+No new grant: the turn already runs as the pool user through `lagrange-as`; the env var names a profile path, not a secret. Each pool user's engine is rootless and its own.
+
+### Public interface
+
+`Lagrange.Loop.Health.turn_cause/1` is new. The role reads the existing `lagrange_loop_pool_users`. Compatible.
+
+### Observability
+
+The empty-turn alert key and reason name the cause; `slot_deps_synced` records the move after a merge.
+
+### Second and third step
+
+The scheduling classes (J, E) and the red-base class (G) need their own change on what a turn is given.
+
+### Grounding
+
+`packages/lagrange_loop/lib/lagrange/loop/watch.ex:2868`,
+`packages/lagrange_loop/lib/lagrange/loop/runner.ex:6518-6545`,
+`packages/lagrange_loop/lib/lagrange/loop/agent/cli.ex:60-64`,
+`packages/lagrange_loop/lib/lagrange/loop/health.ex:34-65`.
