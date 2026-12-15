@@ -8,7 +8,8 @@ defmodule Gatehouse.Worktrees.Prune do
 
   Options: `:dry_run` removes nothing; `:only` is a list of branch names that
   narrows which judged entries are reported and removed, never widens them;
-  `:report` is the function that gets each line (default `Mix.shell()`).
+  `:report` is the function that gets each line (default `Mix.shell()`);
+  `:removal` holds the options of `Gatehouse.Worktrees.remove/3`.
   """
   @moduledoc tier: :internal
 
@@ -25,6 +26,7 @@ defmodule Gatehouse.Worktrees.Prune do
     dry? = Keyword.get(opts, :dry_run, false)
     only = Keyword.get(opts, :only)
     report = Keyword.get(opts, :report, fn line -> Mix.shell().info(line) end)
+    removal = Keyword.get(opts, :removal, [])
 
     entries =
       root
@@ -32,7 +34,7 @@ defmodule Gatehouse.Worktrees.Prune do
       |> Enum.filter(&(only == nil or &1.branch in only))
 
     Enum.reduce(entries, %{freed: 0, removed: [], kept: []}, fn entry, acc ->
-      step(root, entry, entry.verdict, dry?, report, acc)
+      step(root, entry, entry.verdict, {dry?, removal}, report, acc)
     end)
   end
 
@@ -41,16 +43,16 @@ defmodule Gatehouse.Worktrees.Prune do
     %{acc | kept: [{entry.path, reason} | acc.kept]}
   end
 
-  defp step(_root, entry, :remove, true, report, acc) do
+  defp step(_root, entry, :remove, {true, _removal}, report, acc) do
     bytes = size(entry.path)
     report.("would remove #{entry.path} (#{Disk.size(bytes)})")
     %{acc | freed: acc.freed + bytes, removed: [entry.path | acc.removed]}
   end
 
-  defp step(root, entry, :remove, false, report, acc) do
+  defp step(root, entry, :remove, {false, removal}, report, acc) do
     bytes = size(entry.path)
 
-    case Worktrees.remove(root, entry) do
+    case Worktrees.remove(root, entry, removal) do
       {:ok, branch} ->
         report.(
           "removed #{entry.path} (#{Disk.size(bytes)})" <>

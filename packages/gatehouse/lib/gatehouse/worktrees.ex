@@ -9,7 +9,7 @@ defmodule Gatehouse.Worktrees do
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config}
+  alias Gatehouse.{Base, Config, WorktreeRemoval}
 
   @type entry :: %{
           path: Path.t(),
@@ -33,13 +33,36 @@ defmodule Gatehouse.Worktrees do
   @spec main(Path.t()) :: Path.t()
   def main(root), do: root |> listing() |> hd() |> Map.fetch!(:path)
 
-  @doc "Removes the worktree and its branch; `{:refused, message}` when git will not."
-  @spec remove(Path.t(), entry()) ::
+  @doc """
+  Removes the worktree and its branch; `{:refused, message}` when git will
+  not. The per-account build copies under it (`_build/as-USER`), which its
+  own account may not delete, go first, each as its account through
+  `Gatehouse.WorktreeRemoval.clear/2` (`landing/FR-007`); `removal` holds
+  that function's options.
+  """
+  @spec remove(Path.t(), entry(), keyword()) ::
           {:ok, :branch_deleted | :branch_kept} | {:refused, String.t()}
-  def remove(root, %{path: path, branch: branch}) do
-    case git(root, ["worktree", "remove", path]) do
-      {_out, 0} -> {:ok, delete_branch(main(root), branch)}
-      {out, _} -> {:refused, String.trim(out)}
+  def remove(root, %{path: path, branch: branch}, removal \\ []) do
+    copies = for "as-" <> user <- build_dirs(path), do: user
+    cfg = Keyword.merge(Application.get_env(:gatehouse, :worktree_removal, []), removal)
+    cfg = Keyword.update(cfg, :accounts, copies, &(&1 ++ copies))
+
+    with :ok <- WorktreeRemoval.clear(path, cfg),
+         {_out, 0} <- git(root, ["worktree", "remove", path]) do
+      {:ok, delete_branch(main(root), branch)}
+    else
+      {:error, files} ->
+        {:refused, "files of other accounts: " <> Enum.map_join(files, ", ", &elem(&1, 0))}
+
+      {out, _} ->
+        {:refused, String.trim(out)}
+    end
+  end
+
+  defp build_dirs(path) do
+    case File.ls(Path.join(path, "_build")) do
+      {:ok, names} -> names
+      {:error, _} -> []
     end
   end
 
