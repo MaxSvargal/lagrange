@@ -2,16 +2,20 @@ defmodule Lagrange.Loop.Locks do
   @moduledoc """
   The locks a change's contract implies (`coding-loop/FR-016`, after
   `verification/FR-1025`): `shape:<Module>` for each resource listed
-  `modified` or `removed`, `migration` when any resource is listed
-  `added`, `modified` or `removed`, and `exclusive` for a change whose
-  metadata reads `exclusive: true`. A lane's claim adds `path:` and `req:`
-  locks derived from the change (`coding-loop/FR-402`). Two lock sets
+  `modified` or `removed`, and `exclusive` for a change whose metadata
+  reads `exclusive: true`. A contract takes no run-wide `migration` lock
+  (`coding-loop/FR-10154`): the serial landing orders migrations. A lane's
+  claim adds `path:` and `req:` locks derived from the change
+  (`coding-loop/FR-402`). Two lock sets
   conflict on a shared lock, two `path:` locks when one path is a prefix
   of the other, and `exclusive` with any live loop.
   """
   @moduledoc tier: :internal
 
   @type lock :: String.t()
+
+  # The parts of a change directory a task names relative to it.
+  @change_parts MapSet.new(~w(scr specs proposed notes contract))
 
   @doc "The locks of a contract's `keys` and the change's `exclusive:` flag."
   @spec of(map() | nil, boolean()) :: [lock()]
@@ -23,13 +27,8 @@ defmodule Lagrange.Loop.Locks do
           op in ["modified", "removed"],
           do: "shape:" <> mod
 
-    migration =
-      if Enum.any?(resources, &(&1["operation"] in ["added", "modified", "removed"])),
-        do: ["migration"],
-        else: []
-
     exclusive = if exclusive?, do: ["exclusive"], else: []
-    Enum.uniq(shapes ++ migration ++ exclusive)
+    Enum.uniq(shapes ++ exclusive)
   end
 
   @doc "The locks of the change at `dir` (relative to `root`), from its contract and metadata."
@@ -97,7 +96,9 @@ defmodule Lagrange.Loop.Locks do
   requirement its spec deltas modify, remove or rename. Added
   requirements are not claimed: `id_next` reserves them. A file whose
   `git check-attr merge` is `union` gets no `path:` lock: two branches
-  that append to it merge without a conflict (`coding-loop/FR-2050`).
+  that append to it merge without a conflict (`coding-loop/FR-2050`). A
+  glob claims its directory, and a path whose first segment is a part of
+  the change's directory and no root entry claims the change's own file (`coding-loop/FR-10153`).
   """
   @spec claim(Path.t(), String.t()) :: [lock()]
   def claim(root, change), do: root |> claims([change]) |> Map.fetch!(change)
@@ -105,7 +106,8 @@ defmodule Lagrange.Loop.Locks do
   @doc "`claim/2` of each of `changes`, with one `git check-attr` call for all of them."
   @spec claims(Path.t(), [String.t()]) :: %{String.t() => [lock()]}
   def claims(root, changes) do
-    named = Map.new(changes, &{&1, named(root, &1)})
+    entries = ls(root)
+    named = Map.new(changes, &{&1, named(root, &1, entries)})
     unioned = named |> Map.values() |> Enum.concat() |> Enum.uniq() |> then(&union(root, &1))
     unioned = MapSet.new(unioned)
     settings = Gatehouse.OpenSpec.settings(root)
@@ -118,11 +120,38 @@ defmodule Lagrange.Loop.Locks do
     end)
   end
 
-  defp named(root, change) do
+  defp named(root, change, entries) do
+    own = MapSet.union(@change_parts, ls(Path.join([root, "openspec", "changes", change])))
+
     for task <- Lagrange.Loop.Tasks.open(root, change),
         path <- if(written(task) == [], do: app_trees(root, task.apps), else: written(task)),
+        resolved = resolve(path, change, entries, own),
+        resolved != "",
         uniq: true,
-        do: String.trim_trailing(path, "/")
+        do: resolved
+  end
+
+  # `coding-loop/FR-10153`: a glob locks the directory before its first
+  # wildcard, and a path whose first segment is no entry of the repository
+  # root but one of the change's own directory (or of `@change_parts`)
+  # names a file of the change (`scr/`, `notes/x.md`).
+  defp resolve(path, change, entries, own) do
+    case path |> Path.split() |> Enum.take_while(&(not String.contains?(&1, ["*", "?", "["]))) do
+      [] ->
+        ""
+
+      [first | _] = parts ->
+        if first in own and first not in entries,
+          do: Path.join(["openspec", "changes", change | parts]),
+          else: Path.join(parts)
+    end
+  end
+
+  defp ls(dir) do
+    case File.ls(dir) do
+      {:ok, names} -> MapSet.new(names)
+      {:error, _} -> MapSet.new()
+    end
   end
 
   # The regular files among `paths` whose `merge` attribute is `union`, read

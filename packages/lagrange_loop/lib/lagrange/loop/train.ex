@@ -236,14 +236,23 @@ defmodule Lagrange.Loop.Train do
     end
   end
 
-  defp waiting(root) do
+  defp waiting(root), do: root |> newest() |> Enum.filter(&(&1.kind == "land_queued"))
+
+  @doc """
+  The changes in `root` whose newest landing event is `land_returned`: a
+  returned hand-off no repair took yet (`coding-loop/FR-10157`).
+  """
+  @spec returned(Path.t()) :: MapSet.t(String.t())
+  def returned(root),
+    do: for(e <- newest(root), e.kind == "land_returned", into: MapSet.new(), do: e.change)
+
+  defp newest(root) do
     Event
     |> Ash.Query.for_read(:in_repo, %{repo_root: root})
     |> Ash.Query.filter(kind in ^@handed and not is_nil(change))
     |> Ash.read!()
     |> Enum.group_by(& &1.change)
     |> Enum.map(fn {_change, events} -> List.last(events) end)
-    |> Enum.filter(&(&1.kind == "land_queued"))
   end
 
   defp loop_landed(root, config, event, merge) do

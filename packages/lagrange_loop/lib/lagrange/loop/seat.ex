@@ -245,26 +245,27 @@ defmodule Lagrange.Loop.Seat do
 
       below ->
         if below["minutes"] >= ((config && config[:alert_after]) || @alert_after),
-          do: open_item(root, config, below, fill(rows, waiting)),
+          do: open_item(root, config, below, fill(rows, waiting), holder(waiting)),
           else: :none
     end
   end
 
-  defp open_item(root, config, below, decision) do
+  defp open_item(root, config, below, decision, holder) do
     key = "seat-idle:#{below["seat"]}"
 
     reason =
       "Seat #{below["seat"]} is #{below["slots"]} below its target of #{below["target"]} " <>
         "for #{below["minutes"]} minutes, mostly #{below["cause"]} " <>
         "(#{below["idle_minutes"][below["cause"]] || 0} idle slot-minutes)" <>
-        decision_text(decision)
+        decision_text(decision) <> holder_text(holder)
 
     data = %{
       "seat" => below["seat"],
       "cause" => below["cause"],
       "minutes" => below["minutes"],
       "slots" => below["slots"],
-      "decision" => decision
+      "decision" => decision,
+      "holder" => holder
     }
 
     Lagrange.Loop.Inbox.alert(root, config, %{
@@ -286,6 +287,41 @@ defmodule Lagrange.Loop.Seat do
 
   defp decision_text(%{"action" => "answer", "change" => c, "starts" => n}),
     do: "; answer the ask of #{c} to start #{changes(n)}"
+
+  @doc """
+  The holder whose locks or claims the most `waiting` lines wait on
+  (`coding-loop/FR-10155` lines, `coding-loop/FR-10156`): `%{"holder",
+  "changes", "locks"}`, the holder named by its change when the line gives
+  one, the first by name on a tie; nil when no line waits on a lock.
+  """
+  @spec holder([{String.t(), String.t()}]) :: map() | nil
+  def holder(waiting) do
+    waiting
+    |> Enum.flat_map(fn {change, reason} ->
+      with "claim" <- cause(reason),
+           [_, lock, by | rest] <-
+             Regex.run(~r/^waiting on (.+) held by (.+?)(?: for change (\S+))?$/, reason) do
+        [{Enum.find(rest, by, &(&1 != "")), change, lock}]
+      else
+        _ -> []
+      end
+    end)
+    |> Enum.group_by(&elem(&1, 0))
+    |> Enum.map(fn {holder, rows} ->
+      %{
+        "holder" => holder,
+        "changes" => rows |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> length(),
+        "locks" => rows |> Enum.map(&elem(&1, 2)) |> Enum.uniq() |> Enum.sort()
+      }
+    end)
+    |> Enum.sort_by(&{-&1["changes"], &1["holder"]})
+    |> List.first()
+  end
+
+  defp holder_text(nil), do: ""
+
+  defp holder_text(%{"holder" => h, "changes" => n, "locks" => locks}),
+    do: "; #{changes(n)} wait on locks held by #{h}: #{Enum.join(Enum.take(locks, 3), ", ")}"
 
   defp changes(1), do: "1 change"
   defp changes(n), do: "#{n} changes"
@@ -329,22 +365,23 @@ defmodule Lagrange.Loop.Seat do
   `no_work` minute leaves an open item as it is. `:open`, `:closed` or
   `:none`.
   """
-  @spec busy_item(Path.t(), DateTime.t(), keyword() | nil) :: :open | :closed | :none
-  def busy_item(root, now, config) do
+  @spec busy_item(Path.t(), DateTime.t(), keyword() | nil, [{String.t(), String.t()}]) ::
+          :open | :closed | :none
+  def busy_item(root, now, config, waiting \\ []) do
     case busy(root, now) do
       %{"under" => false, "seat" => seat} ->
         Lagrange.Loop.Inbox.close(root, "seat-busy:#{seat}")
         :closed
 
       %{"under" => true, "no_work" => false} = busy ->
-        open_busy(root, config, busy)
+        open_busy(root, config, busy, holder(waiting))
 
       _ ->
         :none
     end
   end
 
-  defp open_busy(root, config, busy) do
+  defp open_busy(root, config, busy, holder) do
     key = "seat-busy:#{busy["seat"]}"
 
     idle =
@@ -355,9 +392,9 @@ defmodule Lagrange.Loop.Seat do
     reason =
       "Seat #{busy["seat"]} coded #{busy["share"]}% of its slot-minutes over the last " <>
         "#{div(@busy_s, 60)} minutes while work waited; idle slot-minutes: #{idle}; " <>
-        "mostly #{busy["cause"]}"
+        "mostly #{busy["cause"]}" <> holder_text(holder)
 
-    data = Map.take(busy, ~w(seat share idle_minutes cause))
+    data = busy |> Map.take(~w(seat share idle_minutes cause)) |> Map.put("holder", holder)
 
     Lagrange.Loop.Inbox.alert(root, config, %{
       kind: "notice",
@@ -490,18 +527,26 @@ defmodule Lagrange.Loop.Seat do
     |> Map.reject(fn {_c, n} -> n == 0 end)
   end
 
-  @doc "The idle cause of one wait line of the watch's decision."
+  @doc """
+  The idle cause of one wait line of the watch's decision. A lock or claim
+  line and a dependency line are read by their shape first
+  (`coding-loop/FR-10155`), so a holder's path or a change's name never
+  reads as a gate, a landing or an ask.
+  """
   @spec cause(String.t()) :: String.t()
   def cause(reason) do
     cond do
       reason =~ "narrowed from" ->
         "load"
 
-      reason =~ ~r/claim/ ->
+      reason =~ ~r/^waiting (on (the|an) .+ held by |behind exclusive )|claim/ ->
         "claim"
 
       reason =~ ~r/the seat's target|machine's limit|waiting: share|no free slot|host's order/ ->
         "limit"
+
+      reason =~ ~r/^waiting on (?!the |an |a )/ ->
+        "dependency"
 
       reason =~ ~r/answer|\bask|person|question/ ->
         "ask"

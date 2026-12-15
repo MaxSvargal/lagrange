@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-15
+status: draft
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
+metric: claim_seat_items_without_holder lower

@@ -357,6 +357,7 @@ defmodule Lagrange.Loop.Watch do
       followups: Lagrange.Loop.Followup.open(root, rows),
       followups_max: config[:followups_max],
       ran: ran,
+      returned: Lagrange.Loop.Train.returned(root),
       ended: ended,
       in_progress: in_progress,
       tried: tried(root, commit),
@@ -441,7 +442,7 @@ defmodule Lagrange.Loop.Watch do
       )
 
       Lagrange.Loop.Seat.item(root, crash.now, config, rows, decision.waiting)
-      Lagrange.Loop.Seat.busy_item(root, crash.now, config)
+      Lagrange.Loop.Seat.busy_item(root, crash.now, config, decision.waiting)
     end
 
     decision =
@@ -695,11 +696,13 @@ defmodule Lagrange.Loop.Watch do
     share = share(ctx)
 
     ended = ctx[:ended] || %{}
+    # `coding-loop/FR-10157`: a returned landing takes a slot before new work.
+    returned = ctx[:returned] || MapSet.new()
 
     {ran, approved} =
       rows
       |> Enum.filter(&(startable?(&1, ctx) and &1.planned))
-      |> Enum.sort_by(&order/1)
+      |> Enum.sort_by(&{not MapSet.member?(returned, &1.id), order(&1)})
       |> Enum.split_with(&(MapSet.member?(ctx.ran, &1.id) and not Map.get(&1, :finished, false)))
 
     {held_finished, approved} = Enum.split_with(approved, &finished_wait(&1, ctx))
