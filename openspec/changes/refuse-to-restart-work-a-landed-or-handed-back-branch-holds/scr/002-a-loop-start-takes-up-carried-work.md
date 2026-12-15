@@ -1,6 +1,6 @@
 # SCR-002: coding-loop/FR-10011 refuses loop starts that the loop can take up
 
-Status: proposed
+Status: accepted
 
 Recommended: accept; narrow the loop's part of the text, as `coding-loop/FR-10158` and `coding-loop/FR-10159` of `start-loop-runs-on-carried-work-instead-of-refusing` state.
 
@@ -46,3 +46,9 @@ change whose every hand-back conflicts with `main` from the newest hand-back. `m
 
 contained
 Capabilities affected: coding-loop
+
+## Decision
+
+By: person
+Date: 2026-12-15
+Rationale: as recommended

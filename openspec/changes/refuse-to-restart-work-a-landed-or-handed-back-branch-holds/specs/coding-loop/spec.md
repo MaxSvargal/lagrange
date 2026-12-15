@@ -2,8 +2,10 @@
 
 ### Requirement: `coding-loop/FR-10011` - work a branch already holds is not started again
 
-`mix gatehouse.lane.new NAME --change CHANGE` and `mix lagrange.loop run CHANGE` SHALL, before they create a branch,
-worktree, claim or loop, refuse CHANGE when it is carried: by a hand-back branch, a `lane/*` branch of `origin` whose
+`mix gatehouse.lane.new NAME --change CHANGE` SHALL, before it creates a branch, worktree or claim, refuse CHANGE when it
+is carried, and `mix lagrange.loop run CHANGE` SHALL refuse it only when a hand-back branch carrying it can land
+(`coding-loop/FR-10159`), and SHALL take up a landed commit carrying an open task (`coding-loop/FR-10158`) and a
+hand-back that conflicts with `main` (`coding-loop/FR-10159`) instead of refusing. A change is carried: by a hand-back branch, a `lane/*` branch of `origin` whose
 head `origin/main` does not hold, other than the branch the command would create, with a commit outside
 `origin/main` naming CHANGE in its `Change:` trailer; or by a commit on `origin/main` that changes a path outside
 `openspec/`, names CHANGE in its `Change:` trailer and names in a `Task:` trailer a task of CHANGE that `main`'s `tasks.md` leaves open, or names
