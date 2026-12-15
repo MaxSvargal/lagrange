@@ -73,3 +73,7 @@ The hotfix route's merge line names each file taken by union; the prune report n
 ### Second and third step
 
 Run the prune for every landed lane from the loop's landing, then retire 178's host landing scripts.
+
+## Test ceiling
+
+`packages/gatehouse/test.ceiling` raises its `sync` row from 20 to 22: `hotfix_land_gates_module_test.exs` compiles a fixture product on the code path, which cannot run async, and no smaller shape tests that a gates module on the project compile path is read. Measured 22 sync tests (standing grant 25).
