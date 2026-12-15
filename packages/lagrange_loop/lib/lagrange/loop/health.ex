@@ -22,18 +22,47 @@ defmodule Lagrange.Loop.Health do
   @spec empty_turn(Path.t(), keyword() | nil, map()) :: :new | :open
   def empty_turn(root, config, said) do
     {:ok, host} = :inet.gethostname()
+    cause = said["cause"] || turn_cause(said["error"])
 
     Inbox.alert(root, config, %{
       kind: "alert",
       addressee: "orchestrator",
       reason:
-        "host #{host}, class empty_turn: the agent did not run in a resumed and a fresh " <>
-          "session (session #{said["session"] || "none"}, account #{said["account"] || "default"}, " <>
-          "last error: #{said["error"] || "none"})",
-      key: "empty_turn:#{host}",
-      data: said
+        "host #{host}, class empty_turn, cause #{cause}: the agent did not run in a resumed " <>
+          "and a fresh session (session #{said["session"] || "none"}, account " <>
+          "#{said["account"] || "default"}, last error: #{said["error"] || "none"})",
+      key: "empty_turn:#{host}:#{cause}",
+      data: Map.put(said, "cause", cause)
     })
   end
+
+  # `coding-loop/FR-10152`: the first that matches names why a turn could not start.
+  @causes [
+    {"sudo_refused", ~r/sudo: |a password is required|not allowed to execute|lagrange-as:/i},
+    {"not_signed_in", ~r/not signed in|invalid api key|oauth token|\b401\b/i},
+    {"git_ownership", ~r/dubious ownership|safe\.directory/i},
+    {"disk_full", ~r/no space left|ENOSPC|quota exceeded/i},
+    {"docker", ~r/docker\.sock|docker daemon|docker API/i},
+    {"deps",
+     ~r/errors on dependencies|lock mismatch|dependency is out of date|unchecked dependencies|could not find dependency/i},
+    {"build_lock", ~r/waiting for lock on the build directory/i},
+    {"permission",
+     ~r/permission denied|not owner|EACCES|read-only file system|operation not permitted/i},
+    {"missing_path", ~r/no such file or directory|command not found|ENOENT|not found/i}
+  ]
+
+  @doc """
+  The cause class of an agent turn that did not start, read from its last error
+  line (`coding-loop/FR-10152`): one of `sudo_refused`, `not_signed_in`,
+  `git_ownership`, `disk_full`, `docker`, `deps`, `build_lock`, `permission`,
+  `missing_path`, `no_error` (no line at all) or `unknown`.
+  """
+  @spec turn_cause(String.t() | nil) :: String.t()
+  def turn_cause(error) when is_binary(error) and error != "" do
+    Enum.find_value(@causes, "unknown", fn {cause, pattern} -> error =~ pattern && cause end)
+  end
+
+  def turn_cause(_error), do: "no_error"
 
   @doc """
   Opens or closes the `stall` item of `root` after a tick: `tick` holds

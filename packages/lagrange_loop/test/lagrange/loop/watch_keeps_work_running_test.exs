@@ -218,6 +218,39 @@ defmodule Lagrange.Loop.WatchKeepsWorkRunningTest do
       refute "systemctl --user stop #{unit}" in calls(stub)
       assert Ash.get!(Loop, loop.id).outcome == nil
     end
+
+    # On 178 from 2026-12-13 to 15, 74 of 86 orphans were loops whose own `mix format`,
+    # step or deps child still ran, silent while it waited on the build lock.
+    for task <- ~w(format gatehouse.step deps.get deps.compile compile) do
+      @tag scenario: "coding-loop/FR-10149/S1"
+      test "a silent live loop whose runner child mix #{task} still runs is left alone",
+           %{dir: dir} do
+        root = repo!(dir, @one, config: "[limit_wait: -1]")
+        loop = loop!(root, nil)
+        unit = "lagrange-loop-" <> String.slice(loop.id, 0, 8)
+        stub = systemctl!(dir, [unit])
+        child = vm!(["mix", unquote(task), "lib/a.ex"])
+
+        unit_tick(root, stub, cgroup!(dir, [System.pid(), child]))
+        System.cmd("kill", [to_string(child)])
+
+        refute "systemctl --user stop #{unit}" in calls(stub)
+        assert Ash.get!(Loop, loop.id).outcome == nil
+      end
+    end
+  end
+
+  # A VM whose argv ends in `extra`, as a runner's `mix` child shows it.
+  defp vm!(extra) do
+    port =
+      Port.open({:spawn_executable, System.find_executable("erl")}, [
+        :binary,
+        args: ["-noshell", "-eval", ~s{io:format("up~n"), timer:sleep(30000)}, "-extra" | extra]
+      ])
+
+    {:os_pid, pid} = Port.info(port, :os_pid)
+    assert_receive {^port, {:data, "up" <> _}}, 10_000
+    pid
   end
 
   describe "an ended loop with open tasks" do

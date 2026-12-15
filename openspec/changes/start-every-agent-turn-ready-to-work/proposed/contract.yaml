@@ -1,0 +1,36 @@
+status: draft
+level: process
+version: 1
+
+requires: []
+
+resources: []
+
+scenarios:
+  - id: coding-loop/FR-10149/S1
+    test: test/lagrange/loop/watch_keeps_work_running_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10150/S1
+    test: test/bring_a_slots_git_deps_to_its_lock_before_a_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10151/S1
+    test: test/lagrange/loop/build_per_account_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10151/S2
+    test: test/lagrange/loop/build_per_account_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10152/S1
+    test: test/lagrange/loop/empty_turn_test.exs
+    app: lagrange_loop
+  - id: coding-loop/FR-10152/S2
+    test: test/lagrange/loop/empty_turn_test.exs
+    app: lagrange_loop
+  - id: deployment/FR-9344/S1
+    test: test/loop_host_subids_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9344/S2
+    test: test/loop_host_pool_engines_test.exs
+    app: lagrange_host
+  - id: deployment/FR-9344/S3
+    test: test/loop_host_pool_engines_test.exs
+    app: lagrange_host

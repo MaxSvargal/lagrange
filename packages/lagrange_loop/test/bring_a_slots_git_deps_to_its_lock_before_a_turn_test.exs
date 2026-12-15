@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2241 a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018)
+# protects: coding-loop/FR-2241 and coding-loop/FR-10150 (again after an answer merges the base) a slot's git deps are brought to its mix.lock before a turn, from a local source first, else by the runner's refetch, else the run holds with no ask and the orchestrator is alerted at the third hold (coding-loop/FR-10018)
 defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
   @moduledoc """
   On host 178 on 2026-12-08 slot 3 took a branch whose `mix.lock` pinned
@@ -136,6 +136,50 @@ defmodule BringASlotsGitDepsToItsLockBeforeATurnTest do
     assert [item] = slot_alerts(root)
     assert item.addressee == "orchestrator"
     assert item.reason =~ "held #{Blocked.env_limit()} times"
+  end
+
+  # On 178 from 2026-12-13 to 15, 46 coder turns found a slot whose deps missed the lock
+  # the answer's base merge brought (ash_sdui_daisyui absent, lagrange out of date).
+  @tag scenario: "coding-loop/FR-10150/S1"
+  test "an answer that merges a base with a new lock brings deps to it before the turn",
+       %{dir: dir} do
+    {upstream, old, new} = upstream!(dir)
+    root = product!(dir, old)
+    clone!(upstream, Path.join([root, "deps", "dep"]), new)
+    test = self()
+
+    {{:ok, :waiting, loop}, script} =
+      run_loop(root, ["c"], [
+        %{
+          run: fn r -> clone!(upstream, Path.join([r.cwd, "deps", "dep"]), old) end,
+          write: %{"lib/a.ex" => "wip", "openspec/changes/c/scr/001-why.md" => "e"}
+        }
+      ])
+
+    parked = Enum.find(runs(loop), &(&1.state == :waiting))
+    write!(root, "mix.lock", lock(new))
+    git!(root, ["add", "-A"])
+    git!(root, ["commit", "-q", "-m", "raise dep"])
+
+    seen = %{
+      run: fn r -> send(test, {:dep, head(Path.join([r.cwd, "deps", "dep"]))}) end,
+      write: %{"lib/a.ex" => "done"}
+    }
+
+    Elixir.Agent.update(script, &%{&1 | steps: [seen]})
+
+    Lagrange.Loop.Runner.answer(root, String.slice(parked.id, 0, 8), "go on",
+      agent: ScriptedAgent,
+      agent_opts: [script: script],
+      check: fn d, _, _, _ -> check(d) end
+    )
+
+    assert_received {:dep, ^new}
+
+    assert Enum.any?(
+             events(loop, "slot_deps_synced"),
+             &match?(%{"deps" => [%{"to" => ^new}]}, &1.data)
+           )
   end
 
   defp offline(root, upstream, old) do

@@ -1,6 +1,11 @@
-# One account's rootless engine, as a user unit under lingering.
+# One account's rootless engine, as a user unit under lingering. `lagrange_loop_acct` is the
+# account, a mapping with its `name` (the loop owner) or a pool user's name (`deployment/FR-9344`).
+- name: The account's name
+  ansible.builtin.set_fact:
+    lagrange_acct_name: "{{ lagrange_loop_acct.name if lagrange_loop_acct is mapping else lagrange_loop_acct }}"
+
 - name: The account's passwd entry
-  ansible.builtin.command: getent passwd {{ lagrange_loop_acct.name }}
+  ansible.builtin.command: getent passwd {{ lagrange_acct_name }}
   register: lagrange_acct_passwd
   changed_when: false
   check_mode: false
@@ -21,8 +26,8 @@
     creates: "{{ lagrange_acct_home }}/.config/systemd/user/docker.service"
   vars:
     lagrange_acct_as: >-
-      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
-          'HOME=' ~ lagrange_acct_home, 'USER=' ~ lagrange_loop_acct.name,
+      {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
+          'HOME=' ~ lagrange_acct_home, 'USER=' ~ lagrange_acct_name,
           'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
           'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin'] }}
@@ -33,7 +38,7 @@
       {{ [lagrange_acct_env, ['sh', '-c', 'systemctl --user is-enabled docker.service >/dev/null && systemctl --user is-active docker.service >/dev/null']] | flatten }}
   vars:
     lagrange_acct_env: >-
-      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+      {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
           'HOME=' ~ lagrange_acct_home, 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
           'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin'] }}
@@ -45,7 +50,7 @@
 - name: The user unit is enabled and running, so a reboot brings the engine back
   ansible.builtin.command:
     argv: >-
-      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+      {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
           'HOME=' ~ lagrange_acct_home, 'XDG_RUNTIME_DIR=/run/user/' ~ lagrange_acct_uid,
           'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/' ~ lagrange_acct_uid ~ '/bus',
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin', 'systemctl', '--user', 'enable', '--now', 'docker.service'] }}
@@ -55,7 +60,7 @@
 - name: The engine as the account sees it
   ansible.builtin.command:
     argv: >-
-      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+      {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
           'HOME=' ~ lagrange_acct_home,
           'DOCKER_HOST=unix:///run/user/' ~ lagrange_acct_uid ~ '/docker.sock',
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin',
@@ -69,7 +74,7 @@
   ansible.builtin.assert:
     that: "'name=rootless' in lagrange_acct_docker.stdout"
     fail_msg: >-
-      docker info as {{ lagrange_loop_acct.name }} on unix:///run/user/{{ lagrange_acct_uid }}/docker.sock
+      docker info as {{ lagrange_acct_name }} on unix:///run/user/{{ lagrange_acct_uid }}/docker.sock
       does not report name=rootless ({{ lagrange_acct_docker.stdout | default('') }}{{ lagrange_acct_docker.stderr | default('') }});
       read `systemctl --user status docker` as that account
     quiet: true
@@ -78,7 +83,7 @@
 - name: The account's engine builds with BuildKit
   ansible.builtin.command:
     argv: >-
-      {{ ['runuser', '-u', lagrange_loop_acct.name, '--', 'env', '-i',
+      {{ ['runuser', '-u', lagrange_acct_name, '--', 'env', '-i',
           'HOME=' ~ lagrange_acct_home,
           'DOCKER_HOST=unix:///run/user/' ~ lagrange_acct_uid ~ '/docker.sock',
           'PATH=/usr/bin:/bin:/usr/sbin:/sbin',
@@ -92,7 +97,7 @@
   ansible.builtin.assert:
     that: lagrange_acct_buildx.rc == 0
     fail_msg: >-
-      docker buildx version as {{ lagrange_loop_acct.name }} failed
+      docker buildx version as {{ lagrange_acct_name }} failed
       ({{ lagrange_acct_buildx.stdout | default('') }}{{ lagrange_acct_buildx.stderr | default('') }});
       an image whose Dockerfile uses RUN --mount cannot build without it
     quiet: true

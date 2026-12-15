@@ -26,7 +26,11 @@ defmodule Lagrange.Loop.Agent.Cli do
   worktree's `_build/dev` and `_build/test`: a build tree another account
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
   made again when `mix.lock` differs from the one it was made with, or when
-  an earlier copy did not finish, so no build of another lock stays.
+  an earlier copy did not finish, so no build of another lock stays. Each
+  relative link of the copy is pointed at what the worktree's own link names,
+  so a `priv` link still resolves one directory deeper, and the turn gets the
+  loop's `LAGRANGE_LOOP_HOST` (option `:loop_host`), which sudo drops
+  (`coding-loop/FR-10151`).
   `deps/` is the pool's one tree, read and written in place through the
   worktree's group: the turn copies none of it (`coding-loop/FR-1979`).
   """
@@ -53,6 +57,11 @@ defmodule Lagrange.Loop.Agent.Cli do
         cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
         mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
         rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
+        find "$MIX_BUILD_ROOT/$e" -type l | while read -r l; do
+          o="_build/${l#"$MIX_BUILD_ROOT/"}"
+          t=$(readlink "$o") || continue
+          case $t in /*) ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" ;; esac
+        done &&
         cp mix.lock "$seed"
     } 2>/dev/null
   done
@@ -445,7 +454,10 @@ defmodule Lagrange.Loop.Agent.Cli do
 
       user ->
         vars =
-          Map.new(fixed_env() ++ @trust ++ run_tag(opts) ++ vm_env(opts) ++ turn_env(request))
+          Map.new(
+            fixed_env() ++
+              @trust ++ run_tag(opts) ++ loop_host(opts) ++ vm_env(opts) ++ turn_env(request)
+          )
 
         unset = for {k, false} <- vars, do: ["-u", k]
         set = for {k, v} when is_binary(v) <- vars, do: "#{k}=#{v}"
@@ -460,6 +472,15 @@ defmodule Lagrange.Loop.Agent.Cli do
     case Keyword.get_lazy(opts, :run, fn -> System.get_env("LAGRANGE_LOOP_RUN") end) do
       nil -> []
       run -> [{"LAGRANGE_LOOP_RUN", run}]
+    end
+  end
+
+  # `coding-loop/FR-10151`: sudo resets the environment, so a turn as another
+  # account is handed the loop's host profile path (option `:loop_host`).
+  defp loop_host(opts) do
+    case Keyword.get_lazy(opts, :loop_host, fn -> System.get_env("LAGRANGE_LOOP_HOST") end) do
+      host when is_binary(host) and host != "" -> [{"LAGRANGE_LOOP_HOST", host}]
+      _ -> []
     end
   end
 

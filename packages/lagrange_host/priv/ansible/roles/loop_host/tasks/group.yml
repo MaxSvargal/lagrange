@@ -29,13 +29,8 @@
     append: true
   when: lagrange_loop_mirror_owner != 'root'
 
-- name: Each loop account lingers
-  ansible.builtin.command:
-    cmd: loginctl enable-linger {{ item.name }}
-    creates: /var/lib/systemd/linger/{{ item.name }}
-  loop: "{{ [lagrange_loop_owner] }}"
-  loop_control:
-    label: "{{ item.name }}"
+- name: Each loop account lingers, pool users included
+  ansible.builtin.import_tasks: linger.yml
 
 - name: Each loop account's user manager holds the loop group (`deployment/FR-1495`)
   ansible.builtin.import_tasks: user_manager.yml

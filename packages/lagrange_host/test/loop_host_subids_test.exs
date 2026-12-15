@@ -1,4 +1,4 @@
-# protects: the loop owner gets a subordinate id range of at least 65536 that overlaps no other, an existing range is kept, and a range too small to use is refused instead of widened (deployment/FR-252/S1)
+# protects: the loop owner and each pool user (deployment/FR-9344) get a subordinate id range of at least 65536 that overlaps no other, an existing range is kept, and a range too small to use is refused instead of widened (deployment/FR-252/S1)
 defmodule LagrangeHost.LoopHostSubidsTest do
   use ExUnit.Case, async: true
 
@@ -22,7 +22,7 @@ defmodule LagrangeHost.LoopHostSubidsTest do
   echo "$3:$start:$((end - start + 1))" >> "$file"
   """
 
-  defp converge(dir, owner, subuid, subgid) do
+  defp converge(dir, owner, subuid, subgid, pool \\ []) do
     bin = Path.join(dir, "bin")
     File.mkdir_p!(bin)
     File.write!(Path.join(bin, "usermod"), @usermod)
@@ -33,10 +33,10 @@ defmodule LagrangeHost.LoopHostSubidsTest do
     if subuid, do: File.write!(uid, subuid), else: File.rm(uid)
     if subgid, do: File.write!(gid, subgid), else: File.rm(gid)
     File.write!(Path.join(dir, "usermod.log"), "")
-    run(dir, owner, bin, uid, gid)
+    run(dir, owner, bin, uid, gid, pool)
   end
 
-  defp run(dir, owner, bin, uid, gid) do
+  defp run(dir, owner, bin, uid, gid, pool \\ []) do
     File.write!(
       Path.join(dir, "play.yml"),
       JSON.encode!([
@@ -45,6 +45,7 @@ defmodule LagrangeHost.LoopHostSubidsTest do
           gather_facts: false,
           vars: %{
             "lagrange_loop_owner" => %{"name" => owner},
+            "lagrange_loop_pool_users" => pool,
             "lagrange_subuid_file" => uid,
             "lagrange_subgid_file" => gid
           },
@@ -115,6 +116,24 @@ defmodule LagrangeHost.LoopHostSubidsTest do
       assert status != 0
       assert out =~ "dev1 short 1000", out
       assert calls(dir) == []
+    end
+  end
+
+  describe "deployment/FR-9344/S1" do
+    @describetag scenario: "deployment/FR-9344/S1"
+
+    # On 178 on 2026-12-15 dev1bel, dev2bel and dev3bel had no range, so no rootless engine.
+    test "each pool user gets a range of its own after the loop owner's", %{tmp_dir: dir} do
+      {out, 0} =
+        converge(dir, "gate", "gate:200000:65536\n", "gate:200000:65536\n", ~w(dev1 dev2))
+
+      assert calls(dir) == [
+               "--add-subuids 265536-331071 dev1",
+               "--add-subuids 331072-396607 dev2",
+               "--add-subgids 265536-331071 dev1",
+               "--add-subgids 331072-396607 dev2"
+             ],
+             out
     end
   end
 end

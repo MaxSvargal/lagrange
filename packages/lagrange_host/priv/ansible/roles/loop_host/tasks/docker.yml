@@ -85,6 +85,20 @@
        | intersect([lagrange_loop_owner.name]) }}
   changed_when: true
 
+# `deployment/FR-9344`: a turn as a pool user reaches only its own engine
+# (`coding-loop/FR-240`), so each pool user gets one. They go first, so the loop
+# owner's facts are the ones left set after this file.
+- name: Each pool user's engine
+  ansible.builtin.include_tasks:
+    file: docker_account.yml
+    apply:
+      tags: [loop_host]
+  when: lagrange_kernel_apply | default(true) | bool
+  loop: "{{ lagrange_loop_pool_users | default([]) }}"
+  loop_control:
+    loop_var: lagrange_loop_acct
+    label: "{{ lagrange_loop_acct }}"
+
 - name: The loop owner's engine
   ansible.builtin.include_tasks:
     file: docker_account.yml

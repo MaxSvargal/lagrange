@@ -52,11 +52,15 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
     File.write!(cli, """
     #!/bin/sh
     echo "$MIX_BUILD_ROOT" > "#{seen}"
+    env > "#{seen}.env"
     echo '{"type":"result","session_id":"s1","result":"done","structured_output":{}}'
     """)
 
     for exe <- [sudo, cli], do: File.chmod!(exe, 0o755)
-    assert {:ok, _} = Cli.turn(request(work), executable: cli, sudo: sudo)
+
+    assert {:ok, _} =
+             Cli.turn(request(work), [executable: cli, sudo: sudo] ++ Keyword.get(opts, :cli, []))
+
     seen |> File.read!() |> String.trim()
   end
 
@@ -112,6 +116,43 @@ defmodule Lagrange.Loop.BuildPerAccountTest do
       turn(dir, work)
       assert File.read!(Path.join(root, manifest)) == "runner's, lock 2"
       refute File.exists?(Path.join(root, ".copy-test"))
+    end
+  end
+
+  describe "coding-loop/FR-10151/S1" do
+    @describetag scenario: "coding-loop/FR-10151/S1"
+
+    # Lanes on 178 on 2026-12-14 and 15: `_build/test/lib/x/priv -> ../../../../apps/x/priv`
+    # pointed one directory too high once copied under `_build/as-USER/test`.
+    test "a relative link of the build tree still resolves in the account's copy",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      put(Path.join(work, "apps/app/priv/seed.csv"), "rows")
+      put(Path.join(work, "_build/test/lib/app/ebin/app.app"))
+      File.ln_s!("../../../../apps/app/priv", Path.join(work, "_build/test/lib/app/priv"))
+      File.ln_s!("/abs/elsewhere", Path.join(work, "_build/test/lib/app/abs"))
+
+      root = turn(dir, work)
+
+      assert File.read!(Path.join(root, "test/lib/app/priv/seed.csv")) == "rows"
+      assert File.read_link!(Path.join(root, "test/lib/app/abs")) == "/abs/elsewhere"
+    end
+  end
+
+  describe "coding-loop/FR-10151/S2" do
+    @describetag scenario: "coding-loop/FR-10151/S2"
+
+    test "a turn as another account gets the loop's host profile and the agent actor",
+         %{tmp_dir: dir} do
+      work = Path.join(dir, "work")
+      File.mkdir_p!(work)
+
+      turn(dir, work, cli: [loop_host: "/home/gate/.config/lagrange/loop_host.exs"])
+      env = File.read!(Path.join(dir, "seen.env"))
+
+      assert env =~ "LAGRANGE_LOOP_HOST=/home/gate/.config/lagrange/loop_host.exs\n"
+      assert env =~ "GATEHOUSE_ACTOR=agent\n"
+      assert env =~ "GIT_CONFIG_VALUE_0=*\n"
     end
   end
 

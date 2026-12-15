@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-2048, a turn the agent never ran is a harness fault retried once in a fresh session, never a stall
+# protects: coding-loop/FR-2048, a turn the agent never ran is a harness fault retried once in a fresh session, never a stall; coding-loop/FR-10152, its alert names the cause
 defmodule Lagrange.Loop.EmptyTurnTest do
   use Lagrange.Loop.Case, async: true
 
@@ -138,5 +138,42 @@ defmodule Lagrange.Loop.EmptyTurnTest do
     end
 
     refute "stalled" in verdicts(loop)
+  end
+
+  @tag scenario: "coding-loop/FR-10152/S1"
+  test "a turn that cannot start opens an alert keyed by host and cause", %{dir: dir} do
+    root = root!(dir)
+    {loop, _script, parked} = parked!(root, "c")
+    {:ok, host} = :inet.gethostname()
+
+    assert {:ok, :waiting} =
+             answer(root, parked, agent: ExitingAgent, agent_opts: [test: self()])
+
+    assert Enum.all?(events(loop, "harness_fault"), &(&1.data["cause"] == "deps"))
+    assert [%{key: key, reason: reason, data: data}] = empty_alerts(root)
+    assert key == "empty_turn:#{host}:deps"
+    assert reason =~ "cause deps"
+    assert data["cause"] == "deps"
+    assert [%{ask: ask}] = runs(loop)
+    assert ask =~ "cause deps"
+  end
+
+  @tag scenario: "coding-loop/FR-10152/S2"
+  test "the cause follows the last error line" do
+    for {line, cause} <- [
+          {"sudo: a password is required", "sudo_refused"},
+          {"agent CLI not signed in: export CLAUDE_CODE_OAUTH_TOKEN", "not_signed_in"},
+          {"fatal: detected dubious ownership in repository at '/w'", "git_ownership"},
+          {"cp: write error: No space left on device", "disk_full"},
+          {"failed to connect to the docker API at unix:///run/user/1005/docker.sock", "docker"},
+          {"** (Mix) Can't continue due to errors on dependencies", "deps"},
+          {"Waiting for lock on the build directory (held by process 4242)", "build_lock"},
+          {"could not touch _build/test/lib/x/.mix/compile.elixir: not owner", "permission"},
+          {"sh: 1: exec: claude: not found", "missing_path"},
+          {"something else", "unknown"},
+          {nil, "no_error"}
+        ] do
+      assert Lagrange.Loop.Health.turn_cause(line) == cause, inspect(line)
+    end
   end
 end
