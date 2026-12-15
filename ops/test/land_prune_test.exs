@@ -40,7 +40,7 @@ defmodule Ops.LandPruneTest do
     assert Enum.any?(lines, &(&1 =~ "removed #{landed}"))
   end
 
-  @tag scenario: "coding-loop/FR-10016/S1"
+  @tag scenario: "coding-loop/FR-10145/S1"
   test "a landed branch moves to refs/archive on origin; one with work main lacks stays",
        %{tmp_dir: dir} do
     origin = Path.join(dir, "origin.git")

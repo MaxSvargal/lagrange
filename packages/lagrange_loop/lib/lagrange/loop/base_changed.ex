@@ -93,7 +93,7 @@ defmodule Lagrange.Loop.BaseChanged do
     end
   end
 
-  # coding-loop/FR-10018: the files the run's ask names (`inspect` of a finding's `{file, message}`)
+  # coding-loop/FR-10146: the files the run's ask names (`inspect` of a finding's `{file, message}`)
   # that its branch's fork point holds and the base commit no longer does.
   defp removed(root, run, commit) do
     with ask when is_binary(ask) <- run.ask,

@@ -3,7 +3,7 @@ created: 2026-12-09
 status: approved
 metric: review_missed_design_departures lower
 level: process
-depends_on: [check-access-in-every-review-and-task-record, route-each-task-by-its-tier, check-every-verdict-by-its-subjects]
+depends_on: [check-access-in-every-review-and-task-record, route-each-task-by-its-tier]
 blast_radius: coupled
 autonomy: attended
 stream: coding-loop
