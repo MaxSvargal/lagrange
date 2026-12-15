@@ -9,13 +9,15 @@ and by hand, for four reasons:
   before the project's own ebin is on the code path
   (`packages/gatehouse/lib/gatehouse/hotfix_land.ex:291`, rehearsal; see
   design.md, Evidence).
-- `~/manual/lanes-1214/land.log` holds refusals on conflicts that only
-  appended to one list (`config/config.exs` `ash_domains`) or one gettext
-  catalog; each took a person's merge.
+- `~/manual/lanes-1214/land.log` holds `conflict with main` refusals
+  (rs59, rs76, rs79) that name no file, and `rs79-1214: compile red: error:
+  syntax error before: 'Resher'`, the missing comma a hand union of an
+  appended list item leaves; each took a person's merge.
 - Landed lanes keep their worktrees: of 45 RESHER lane worktrees on 178,
   39 are fully on `origin/main`, most holding one to three `_build/as-*`
   copies of other accounts (650 to 730 MB each), which `git worktree
-  remove` cannot delete. `/` stood at 85% used (715G of 886G).
+  remove` cannot delete. `/` stood at 84% used (713G of 886G), 73G of it
+  under `~/loops/_loop/worktrees`.
 - A task marked `{нет поведения: ...}` was refused by the task commit,
   though Cyrillic is accepted in tasks.
 

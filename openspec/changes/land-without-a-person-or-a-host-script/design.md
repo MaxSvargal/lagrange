@@ -7,8 +7,8 @@ and the lanes they did land kept their disk.
 ## Evidence
 
 - `mix gatehouse.hotfix.land` in RESHER: `** (UndefinedFunctionError) function ResherGates.LoopGates.steps/1 is undefined (module ResherGates.LoopGates is not available)`; reproduced by the FR-004 test with the fix removed.
-- 178, `~/manual/lanes-1214/land.log`: refusals on append-only conflicts in `config/config.exs` and gettext catalogs; `rsdeps-1214: conflict in mix.lock is not an append` stays a refusal by design.
-- 178, read-only: `df -h /` 715G of 886G used; 45 lane worktrees under `~/loops/_loop/worktrees/resher/lanes`, 39 with heads on `origin/main`, each with `_build/as-dev2bel`, `as-dev3bel` or `as-gate` of 650 to 730 MB.
+- 178, `~/manual/lanes-1214/land.log`: `lane/rs59-1215`, `lane/rs76-1215` and `lane/rs79-1214: conflict with main`, naming no file; `rs79-1214: compile red: error: syntax error before: 'Resher'` (a list item appended without its comma); `rsdeps-1214: conflict in mix.lock is not an append` stays a refusal by design. Which of the unnamed conflicts were pure appends the log does not say; the union names its files from now on.
+- 178, read-only: `df -h /` 713G of 886G used (84%), `du -sh ~/loops/_loop/worktrees` 73G; 45 lane worktrees under `~/loops/_loop/worktrees/resher/lanes`, 39 with heads on `origin/main`, each with `_build/as-dev2bel`, `as-dev3bel` or `as-gate` of 650 to 730 MB.
 
 ## Goals / Non-Goals
 
