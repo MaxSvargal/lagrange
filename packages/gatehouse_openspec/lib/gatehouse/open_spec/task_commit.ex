@@ -28,12 +28,11 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   another subject.
   """
 
-  alias Gatehouse.OpenSpec.{CaughtBy, TaskLedger, Tasks}
+  alias Gatehouse.OpenSpec.{CaughtBy, TaskLedger, Tasks, Tier}
 
   @trailers ~w(Test-Rewrite Co-Authored-By)
   @text_limit 50
   @lines ["Fault-injection:", "Caught-by:"]
-  @no_behavior ~r/\{no-behavior:[^}]*\}/
   @marker ~r/\{subject:\s*([^}]*?)\s*\}/
   @dangling ~w(a an the in on at of to for from by with into and or but while than as)
 
@@ -252,7 +251,7 @@ defmodule Gatehouse.OpenSpec.TaskCommit do
   defp evidence(tasks) do
     missing =
       for task <- tasks,
-          not Enum.any?([task.text | task.notes], &Regex.match?(@no_behavior, &1)),
+          not Enum.any?([task.text | task.notes], &Tier.no_behavior/1),
           line <- @lines,
           not Enum.any?(task.notes, &String.starts_with?(&1, line)),
           do: "task #{task.key} has no `#{line}` line"

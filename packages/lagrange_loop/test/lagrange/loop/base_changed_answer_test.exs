@@ -144,7 +144,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
     end
   end
 
-  describe "coding-loop/FR-10018" do
+  describe "coding-loop/FR-10146" do
     @gone ".claude/skills/lagrange-lane-protocol/SKILL.md"
 
     defp parked_on_gone!(dir) do
@@ -159,7 +159,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
       {root, loop, parked_run(loop)}
     end
 
-    @tag scenario: "coding-loop/FR-10018/S1"
+    @tag scenario: "coding-loop/FR-10146/S1"
     test "a base that removed a file the parked red names is answered and merged", %{dir: dir} do
       {root, loop, run} = parked_on_gone!(dir)
       git!(root, ["rm", "-q", @gone])
@@ -172,7 +172,7 @@ defmodule Lagrange.Loop.BaseChangedAnswerTest do
       assert [%{data: %{"commit" => ^removed, "paths" => [@gone]}}] = events(loop, "base_changed")
     end
 
-    @tag scenario: "coding-loop/FR-10018/S2"
+    @tag scenario: "coding-loop/FR-10146/S2"
     test "a red on a file the base still holds answers nothing", %{dir: dir} do
       {root, loop, _run} = parked_on_gone!(dir)
       land!(root, "lib/other.ex", "defmodule Other do\nend\n")

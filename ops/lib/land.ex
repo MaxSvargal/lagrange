@@ -20,7 +20,7 @@ defmodule Ops.Land do
 
   @doc """
   Moves each of `branches` on `origin` to `refs/archive/BRANCH` when
-  `origin/main` holds its head there (`coding-loop/FR-10016`), then prunes their
+  `origin/main` holds its head there (`coding-loop/FR-10145`), then prunes their
   finished worktrees after they landed on a pushed `main`
   (`testing/FR-1340`), printing each line. A failure prints one line and
   changes nothing about the landing. Returns the lines.
