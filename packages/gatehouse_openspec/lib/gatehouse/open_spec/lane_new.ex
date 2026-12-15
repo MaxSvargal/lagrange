@@ -311,7 +311,10 @@ defmodule Gatehouse.OpenSpec.LaneNew do
   Clones `root`'s `deps/` and `_build/` into `dir`, and those of each
   Mix project two levels below `dir` that `root` holds too, replacing what
   `dir` had there. A cloned Elixir manifest of a project under `root`'s
-  `deps/` names the same project under `dir`'s (`testing/FR-9176`).
+  `deps/` names the same project under `dir`'s (`testing/FR-9176`). An
+  account's own build root (`_build/as-USER`) is never cloned: its files
+  belong to that account, and another account that builds there fails on
+  "not owner" (`testing/FR-9178`).
   """
   @spec clone_in(Path.t(), Path.t()) :: :ok
   def clone_in(root, dir) do
@@ -321,13 +324,24 @@ defmodule Gatehouse.OpenSpec.LaneNew do
         File.dir?(from) do
       to = Path.join([dir, rel, name])
       File.rm_rf!(to)
-      :ok = copy(from, to)
+      :ok = if name == "_build", do: copy_build(from, to), else: copy(from, to)
 
       if name == "_build",
         do: rebase(to, Path.join([root, rel, "deps"]), Path.join([dir, rel, "deps"]))
     end
 
     :ok
+  end
+
+  defp copy_build(from, to) do
+    File.mkdir_p!(to)
+
+    from
+    |> File.ls!()
+    |> Enum.reject(&String.starts_with?(&1, "as-"))
+    |> Enum.find_value(:ok, fn name ->
+      with :ok <- copy(Path.join(from, name), Path.join(to, name)), do: nil
+    end)
   end
 
   # testing/FR-9176: only `deps/` moves, as a module keeps the absolute `__DIR__` it was compiled with.

@@ -26,7 +26,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   worktree's `_build/dev` and `_build/test`: a build tree another account
   owns fails a compile with "not owner" (`deployment/FR-494`). The copy is
   made again when `mix.lock` differs from the one it was made with, or when
-  an earlier copy did not finish, so no build of another lock stays. Each
+  an earlier copy did not finish, so no build of another lock stays, and when
+  it holds a path another account owns, as a root cloned from another
+  worktree does; a path the copy cannot replace is named on stderr
+  (`deployment/FR-9345`). Each
   relative link of the copy is pointed at what the worktree's own link names,
   so a `priv` link still resolves one directory deeper, and the turn gets the
   loop's `LAGRANGE_LOOP_HOST` (option `:loop_host`), which sudo drops
@@ -50,7 +53,9 @@ defmodule Lagrange.Loop.Agent.Cli do
   for e in dev test; do
     seed="$MIX_BUILD_ROOT/.seeded-$e"
     [ -d "_build/$e" ] || continue
-    [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } && continue
+    [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } &&
+      [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] &&
+      continue
     {
       rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
         mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
@@ -64,6 +69,9 @@ defmodule Lagrange.Loop.Agent.Cli do
         done &&
         cp mix.lock "$seed"
     } 2>/dev/null
+    f=$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)
+    [ -z "$f" ] ||
+      echo "build root: $f is another account's and could not be replaced; Mix fails on it with \"not owner\"" >&2
   done
   exec 3<&0
   "$@" <&3 3<&- &

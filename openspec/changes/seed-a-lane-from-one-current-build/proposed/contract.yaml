@@ -1,0 +1,18 @@
+status: draft
+level: process
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: testing/FR-9177/S1
+    test: test/gatehouse/open_spec/warm_current_source_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-9177/S2
+    test: test/gatehouse/open_spec/warm_current_source_test.exs
+    app: gatehouse_openspec
+  - id: testing/FR-9178/S1
+    test: test/gatehouse/open_spec/warm_current_source_test.exs
+    app: gatehouse_openspec
+  - id: deployment/FR-9345/S1
+    test: test/lagrange/loop/build_per_account_test.exs
+    app: lagrange_loop
