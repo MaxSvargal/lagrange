@@ -12,7 +12,8 @@ clears by itself:
 - `18-add-stock-ledgers-and-moving-average`: hand-backs `lane/rs18d-1214` (23 h old) and `lane/rsland-1214` (12 h old)
   conflict with `main`, so `mix lagrange.ship` cannot land them, and nobody does. 56 dependent changes wait.
 
-The owner's rule of 2026-12-15: nothing may stop an agent from starting work.
+The owner's rule of 2026-12-15: nothing may stop an agent from starting work. The check is
+`packages/lagrange_loop/lib/lagrange/loop/preflight.ex`; evidence: `design.md`, "Evidence".
 
 ## What Changes
 
