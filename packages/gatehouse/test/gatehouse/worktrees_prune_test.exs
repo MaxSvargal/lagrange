@@ -72,6 +72,33 @@ defmodule Gatehouse.WorktreesPruneTest do
            end)
   end
 
+  @tag scenario: "landing/FR-007/S1"
+  test "a landed lane's build copy of another account goes as that account; an unlanded one stays",
+       %{repo: repo, lanes: lanes, tmp_dir: dir} do
+    landed = lane!(repo, lanes, "landed")
+    open = lane!(repo, lanes, "open")
+    land!(repo, "landed")
+
+    # Another account's copy: a file this account cannot delete, as its parent is not writable.
+    for lane <- [landed, open] do
+      GitFixture.put!(lane, "_build/as-other/lib/x.beam", "x")
+      File.chmod!(Path.join(lane, "_build/as-other/lib"), 0o555)
+    end
+
+    on_exit(fn -> System.cmd("chmod", ["-R", "u+w", lanes]) end)
+
+    helper = Path.join(dir, "lagrange-as")
+    File.write!(helper, ~s|#!/bin/sh\nchmod u+w "$(dirname "$5")"\nshift\nexec "$@"\n|)
+    File.chmod!(helper, 0o755)
+    removal = [helper: helper, sudo: nil, owner_of: fn _path -> "other" end]
+
+    result = quiet(repo, only: ["landed", "open"], removal: removal)
+
+    assert result.removed == [landed]
+    refute File.exists?(landed)
+    assert File.exists?(Path.join(open, "_build/as-other/lib/x.beam"))
+  end
+
   test "a dry run removes nothing and reports the bytes", %{repo: repo, lanes: lanes} do
     one = lane!(repo, lanes, "one")
     land!(repo, "one")

@@ -16,11 +16,10 @@ defmodule Gatehouse.OpenSpec.Lane do
   @moduledoc tier: :public
 
   alias Gatehouse.{Base, LaneReport}
-  alias Gatehouse.OpenSpec.{Ids, TaskLedger}
+  alias Gatehouse.OpenSpec.{Ids, TaskLedger, Tier}
 
   @lines ["Fault-injection:", "Caught-by:"]
   @verify ~r/\bVerify\b[^.]*\./
-  @no_behavior ~r/\{no-behavior:[^}]*\}/
 
   @doc "Writes and returns the report of the worktree at `path`."
   @spec report(Path.t()) :: {:ok, LaneReport.report()} | {:error, String.t()}
@@ -77,7 +76,7 @@ defmodule Gatehouse.OpenSpec.Lane do
     lines = Map.new(@lines, &{&1, note(task.notes, &1)})
 
     missing =
-      if Regex.match?(@no_behavior, task.text),
+      if Tier.no_behavior(task.text),
         do: [],
         else: for(line <- @lines, lines[line] == nil, do: line)
 

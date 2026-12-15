@@ -134,14 +134,28 @@ defmodule Gatehouse.OpenSpec.Tier do
     Enum.any?(Tasks.paths(text), fn p -> Enum.any?(guards, &guarded?(p, &1)) end)
   end
 
+  # The marker's opening in each form a task line may use (`spec-process/FR-006`):
+  # `{no-behavior: REASON}`, `{no behavior: ...}` or `{нет поведения: ...}`. The
+  # package's other readers call these two, so a marker inside backticks is
+  # quoted, not set, for all of them.
+  @no_behavior "\\{(?:no[- ]behavior|нет поведения):"
+
+  # The marker's trimmed reason; `nil` without one.
   @doc false
   @spec no_behavior(String.t()) :: String.t() | nil
   def no_behavior(text) do
-    case Regex.run(~r/\{no-behavior:([^}]*)\}/, Regex.replace(~r/`[^`]*`/, text, "")) do
+    case Regex.run(~r/#{@no_behavior}([^}]*)\}/u, unquoted(text)) do
       [_, reason] -> String.trim(reason)
       nil -> nil
     end
   end
+
+  # Whether the line opens a marker, closed or not.
+  @doc false
+  @spec no_behavior_opened?(String.t()) :: boolean()
+  def no_behavior_opened?(text), do: Regex.match?(~r/#{@no_behavior}/u, unquoted(text))
+
+  defp unquoted(text), do: Regex.replace(~r/`[^`]*`/, text, "")
 
   defp deep_rule(text, ctx) do
     paths = Tasks.paths(text)

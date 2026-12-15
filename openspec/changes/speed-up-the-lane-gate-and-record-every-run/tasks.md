@@ -10,11 +10,11 @@
 - [ ] 2.1 Write `testing/FR-9173/S1`, `S2`, `testing/FR-9174/S1`, `S2` in `packages/gatehouse/test/gatehouse/gates_silent_step_test.exs`, then `silent/2` in `Gatehouse.Gates`, `GATEHOUSE_STEP_SILENT_S` and `GATEHOUSE_PRECOMMIT_FIRST_RED` in `Gatehouse.Config` and the precommit stage in `Gatehouse.Gates.Cheap`. {tier: standard}
   Verify: `cd packages/gatehouse && mix test test/gatehouse/gates_silent_step_test.exs`: 4 passed (2026-12-13).
 
-## 3. The loop (`coding-loop/FR-10018` to `coding-loop/FR-10020`)
+## 3. The loop (`coding-loop/FR-10146` to `coding-loop/FR-10148`)
 
-- [ ] 3.1 Write `coding-loop/FR-10018/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/base_changed_answer_test.exs` and `coding-loop/FR-10019/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/memory_hold_test.exs`, then `removed_on_base?/2` in `Lagrange.Loop.Runner`, `removed/3` in `Lagrange.Loop.BaseChanged`, `memory_hold/1` and `under_memory/3` in `Lagrange.Loop.Limits` and the held limit in `Lagrange.Loop.Watch`. {tier: standard}
+- [ ] 3.1 Write `coding-loop/FR-10146/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/base_changed_answer_test.exs` and `coding-loop/FR-10147/S1`, `S2` in `packages/lagrange_loop/test/lagrange/loop/memory_hold_test.exs`, then `removed_on_base?/2` in `Lagrange.Loop.Runner`, `removed/3` in `Lagrange.Loop.BaseChanged`, `memory_hold/1` and `under_memory/3` in `Lagrange.Loop.Limits` and the held limit in `Lagrange.Loop.Watch`. {tier: standard}
   Verify: `lagrange-lane-run lagrange files:packages/lagrange_loop/test/lagrange/loop/memory_hold_test.exs,packages/lagrange_loop/test/lagrange/loop/base_changed_answer_test.exs`: 13 passed (2026-12-13).
-- [ ] 3.2 Write `coding-loop/FR-10020/S1` in `packages/gatehouse_openspec/test/claude_plugin/lane_protocol_test.exs`, then the waiter rule in the `lagrange-lane-protocol` skill. {tier: standard}
+- [ ] 3.2 Write `coding-loop/FR-10148/S1` in `packages/gatehouse_openspec/test/claude_plugin/lane_protocol_test.exs`, then the waiter rule in the `lagrange-lane-protocol` skill. {tier: standard}
   Verify: `cd packages/gatehouse_openspec && mix test test/claude_plugin/lane_protocol_test.exs`: 2 passed (2026-12-13).
 
 ## 4. Gates and measurement

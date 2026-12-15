@@ -1,4 +1,4 @@
-# protects: coding-loop/FR-10019 no new turn starts while MemAvailable is under the floor, or swap is over its
+# protects: coding-loop/FR-10147 no new turn starts while MemAvailable is under the floor, or swap is over its
 # bound with MemAvailable under twice the floor
 defmodule Lagrange.Loop.MemoryHoldTest do
   use ExUnit.Case, async: true
@@ -32,7 +32,7 @@ defmodule Lagrange.Loop.MemoryHoldTest do
     {9000, 0, 0, false}
   ]
 
-  @tag scenario: "coding-loop/FR-10019/S1"
+  @tag scenario: "coding-loop/FR-10147/S1"
   test "the hold follows the floor and the swap bound", %{tmp_dir: dir} do
     for {available, total, free, held?} <- @table do
       opts = [meminfo: meminfo(dir, available, total, free)]
@@ -43,7 +43,7 @@ defmodule Lagrange.Loop.MemoryHoldTest do
     end
   end
 
-  @tag scenario: "coding-loop/FR-10019/S2"
+  @tag scenario: "coding-loop/FR-10147/S2"
   test "an unreadable meminfo holds nothing", %{tmp_dir: dir} do
     assert Limits.memory_hold(meminfo: Path.join(dir, "none")) == nil
     assert Limits.under_memory(6, 2, meminfo: Path.join(dir, "none")) == 6

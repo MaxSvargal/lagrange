@@ -430,6 +430,22 @@ defmodule Gatehouse.OpenSpec.TaskCommitTest do
     assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [])
   end
 
+  for marker <- ["{нет поведения: только документация}", "{no behavior: docs only}"] do
+    @tag scenario: "spec-process/FR-006/S1"
+    test "a tick marked #{marker} needs no records", %{tmp_dir: root} do
+      body =
+        String.replace(
+          three("x", &(&1 != "2.1")),
+          "  Fault-injection: lib/profile.ex -- return nil\n\n",
+          "  #{unquote(marker)}\n\n"
+        )
+
+      ticked_fixture(root, body)
+
+      assert {:ok, _sha} = TaskCommit.commit_ticked(root, @change, [])
+    end
+  end
+
   @tag scenario: "coding-loop/FR-521/S3"
   test "TASK and --ticked together are refused", %{tmp_dir: root} do
     ticked_fixture(root, three("x"))

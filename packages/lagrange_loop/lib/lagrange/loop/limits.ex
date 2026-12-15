@@ -50,7 +50,7 @@ defmodule Lagrange.Loop.Limits do
   end
 
   @doc """
-  Why the host's memory holds every new turn back (`coding-loop/FR-10019`), or `nil`: MemAvailable
+  Why the host's memory holds every new turn back (`coding-loop/FR-10147`), or `nil`: MemAvailable
   under `:floor_mb` (8192), or swap in use over `:swap_pct` (50) of SwapTotal
   while MemAvailable is under twice the floor. `:meminfo` is the file read;
   one that cannot be read holds nothing.

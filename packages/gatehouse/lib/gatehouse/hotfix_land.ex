@@ -9,6 +9,7 @@ defmodule Gatehouse.HotfixLand do
   @moduledoc tier: :internal
 
   alias Gatehouse.{Base, Config, Gates}
+  alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Store}
 
   @switches [remote: :string, tests: :string, skip_tests: :boolean, dry_run: :boolean]
@@ -244,9 +245,17 @@ defmodule Gatehouse.HotfixLand do
         {:ok, "merge: #{ctx.ref} merged, HEAD at #{short(rev(ctx.root, "HEAD"))}", ctx}
 
       {out, _status} ->
-        {files, _} = git(ctx.root, ["diff", "--name-only", "--diff-filter=U"])
-        git(ctx.root, ["merge", "--abort"])
-        {:error, conflict(String.split(files, "\n", trim: true), ctx.ref), out}
+        case Append.resolve(ctx.root) do
+          {:ok, files} ->
+            head = short(rev(ctx.root, "HEAD"))
+
+            {:ok, "merge: #{ctx.ref} merged, #{Enum.join(files, ", ")} by union, HEAD at #{head}",
+             ctx}
+
+          {:conflict, files} ->
+            git(ctx.root, ["merge", "--abort"])
+            {:error, conflict(files, ctx.ref), out}
+        end
     end
   end
 
@@ -276,7 +285,13 @@ defmodule Gatehouse.HotfixLand do
   end
 
   # The rule is the `loop.rehearsal` gate step's own verdict over the diff from the remote's main.
+  # Mix runs a dependency's task before the project compiles, so the project's own modules (a
+  # product's `gates:` module among them), which the compile step built in a child process, are
+  # put on the code path first.
   defp rehearsal(ctx) do
+    if Mix.Project.get() && Mix.Project.config()[:app],
+      do: Code.prepend_path(Mix.Project.compile_path())
+
     step =
       Mix.Task.get("lagrange.loop") &&
         [:precommit, :prepush]

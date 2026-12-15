@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-15
+status: approved
+metric: landings_needing_a_person lower
+level: process
+depends_on: []
+blast_radius: contained
+autonomy: attended
+stream: runtime
+origin: agent
