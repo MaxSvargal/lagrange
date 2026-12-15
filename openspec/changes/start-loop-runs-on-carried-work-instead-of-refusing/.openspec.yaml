@@ -1,0 +1,10 @@
+schema: lagrange
+created: 2026-12-15
+status: draft
+level: process
+depends_on: [refuse-to-restart-work-a-landed-or-handed-back-branch-holds]
+blast_radius: contained
+autonomy: attended
+stream: loop
+origin: agent
+metric: carried_refusals_per_day lower

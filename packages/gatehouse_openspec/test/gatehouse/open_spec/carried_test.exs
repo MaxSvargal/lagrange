@@ -31,10 +31,11 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     {:ok, main: main, env: env, wt: Path.join(dir, "wt/again")}
   end
 
-  defp handback(main, branch, files, message) do
+  defp handback(main, branch, files, message, env \\ []) do
     git(main, ["checkout", "-q", "-b", branch])
     for {path, body} <- files, do: put(main, path, body)
-    commit(main, message)
+    git(main, ~w(add -A))
+    {_, 0} = System.cmd("git", ["commit", "-q", "--no-verify", "-m", message], cd: main, env: env)
     git(main, ["push", "-q", "origin", branch])
     git(main, ["checkout", "-q", "main"])
     git(main, ["branch", "-q", "-D", branch])
@@ -224,5 +225,65 @@ defmodule Gatehouse.OpenSpec.CarriedTest do
     git(ctx.main, ~w(push -q origin main))
 
     assert Carried.of(ctx.main, "fix-it") == []
+  end
+
+  @tag scenario: "coding-loop/FR-10158/S1"
+  test "a partial commit on main carrying an open task starts the run with a note", ctx do
+    put(ctx.main, "lib/a.ex", "a")
+    commit(ctx.main, "fix-it 1.1: settle the rows (partial)\n\nChange: fix-it\nTask: 1.1")
+    git(ctx.main, ~w(push -q origin main))
+    sha = rev(ctx.main, "HEAD")
+
+    assert %{refusals: [], from: from, notes: [note]} = Carried.loop_start(ctx.main, ["fix-it"])
+    assert from == %{}
+    assert note =~ String.slice(sha, 0, 12)
+    assert note =~ "(partial)"
+    assert note =~ "task 1.1"
+    assert note =~ "finish that task"
+    assert note =~ "tick it with its records"
+  end
+
+  @tag scenario: "coding-loop/FR-10158/S2"
+  test "two landed commits carrying an open gates task each get a note and refuse nothing",
+       ctx do
+    put(ctx.main, "lib/a.ex", "a")
+    commit(ctx.main, "Fix the gate findings\n\nChange: fix-it\nTask: 1.1")
+    first = rev(ctx.main, "HEAD")
+    put(ctx.main, "lib/b.ex", "b")
+    commit(ctx.main, "Fix the rest of the gate findings\n\nChange: fix-it\nTask: 1.1")
+    second = rev(ctx.main, "HEAD")
+    git(ctx.main, ~w(push -q origin main))
+
+    assert %{refusals: [], notes: notes} = Carried.loop_start(ctx.main, ["fix-it"])
+    text = Enum.join(notes, "\n")
+    assert length(notes) == 2
+    assert text =~ String.slice(first, 0, 12)
+    assert text =~ String.slice(second, 0, 12)
+  end
+
+  @tag scenario: "coding-loop/FR-10159/S1"
+  test "a hand-back that conflicts with main is continued, one that can land refuses", ctx do
+    put(ctx.main, "lib/a.ex", "base\n")
+    commit(ctx.main, "Base")
+    git(ctx.main, ~w(push -q origin main))
+
+    old = [{"GIT_COMMITTER_DATE", "@1700000000 +0000"}]
+    handback(ctx.main, "lane/fix-old", %{"lib/a.ex" => "old\n"}, "Old\n\nChange: fix-it", old)
+    newer = handback(ctx.main, "lane/fix-new", %{"lib/a.ex" => "new\n"}, "New\n\nChange: fix-it")
+    put(ctx.main, "lib/a.ex", "main\n")
+    commit(ctx.main, "Main moves on")
+    git(ctx.main, ~w(push -q origin main))
+
+    assert %{refusals: [], from: from, notes: [note]} = Carried.loop_start(ctx.main, ["fix-it"])
+    assert from == %{"fix-it" => "origin/lane/fix-new"}
+    assert note =~ "lane/fix-new at #{String.slice(newer, 0, 12)}"
+    assert note =~ "conflicts with main"
+
+    handback(ctx.main, "lane/fix-clean", %{"lib/c.ex" => "c"}, "Clean\n\nChange: fix-it")
+
+    assert %{refusals: [refusal], from: from} = Carried.loop_start(ctx.main, ["fix-it"])
+    assert from == %{}
+    assert refusal =~ "mix lagrange.ship lane/fix-clean"
+    refute refusal =~ "lane/fix-new"
   end
 end

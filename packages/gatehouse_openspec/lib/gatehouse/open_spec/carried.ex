@@ -235,6 +235,67 @@ defmodule Gatehouse.OpenSpec.Carried do
     )
   end
 
+  @doc """
+  How a loop run starts on `changes` with what carries them (`coding-loop/FR-10158`,
+  `coding-loop/FR-10159`). A landed commit whose task stays open never refuses: it
+  is one of `notes`, for the run's prompt. A hand-back refuses while it merges into
+  `main` with no conflict, so `mix lagrange.ship` can land it; when every hand-back
+  of a change conflicts, the run starts from the newest (`from`, change to ref) and a
+  note names it, so its landing resolves the conflict and the work is kept.
+  """
+  @spec loop_start(Path.t(), [String.t()]) :: %{
+          refusals: [String.t()],
+          notes: [String.t()],
+          from: %{String.t() => String.t()}
+        }
+  def loop_start(root, changes) do
+    found = each(root, changes, [])
+    main = main(root)
+
+    Enum.reduce(changes, %{refusals: [], notes: [], from: %{}}, fn change, acc ->
+      {branches, commits} = Enum.split_with(Map.get(found, change, []), &is_map_key(&1, :branch))
+      {stuck, landable} = Enum.split_with(branches, &conflicts?(root, main, &1.head))
+      acc = %{acc | notes: acc.notes ++ Enum.map(commits, &open_task/1)}
+
+      cond do
+        landable != [] ->
+          %{acc | refusals: acc.refusals ++ [refusal(change, landable)]}
+
+        stuck != [] ->
+          %{branch: branch, head: head} = List.last(stuck)
+
+          %{
+            acc
+            | from: Map.put(acc.from, change, "origin/" <> branch),
+              notes:
+                acc.notes ++
+                  [
+                    "this run continues the hand-back #{branch} at #{short(head)}, which " <>
+                      "conflicts with main and cannot be shipped: keep its work; the landing " <>
+                      "merges main and its conflict is resolved there"
+                  ]
+          }
+
+        true ->
+          acc
+      end
+    end)
+  end
+
+  defp open_task(%{commit: sha, subject: subject, tasks: tasks}) do
+    "#{short(sha)} #{inspect(subject)} on main carries task #{Enum.join(tasks, ", ")}, " <>
+      "still open in tasks.md: finish that task on top of it, or tick it with its records " <>
+      "if its work is complete; do not redo it"
+  end
+
+  # Git's text merge, no merge driver run, exits 1 on a conflict.
+  defp conflicts?(root, main, head) do
+    args = ["-C", root, "--attr-source=" <> @empty_tree, "merge-tree", "--write-tree"]
+    match?({_, 1}, System.cmd("git", args ++ [main, head], stderr_to_stdout: true))
+  rescue
+    _ -> false
+  end
+
   defp landed(root, change) do
     main = main(root)
 

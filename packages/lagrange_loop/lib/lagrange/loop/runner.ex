@@ -131,12 +131,14 @@ defmodule Lagrange.Loop.Runner do
       if opts[:start_at] != base, do: IO.puts("the loop starts from #{opts[:start_at]}")
       unless opts[:loop], do: skipped_backoff(root, changes)
 
-      {reasons, sign_ins} =
+      {reasons, sign_ins, opts} =
         case Keyword.get(opts, :preflight, []) do
           false ->
-            {[], nil}
+            {[], nil, opts}
 
           preflight ->
+            {carry, opts} = carry(root, changes, opts)
+
             sign_ins =
               Preflight.sign_ins(
                 Keyword.get(opts, :agent, Lagrange.Loop.Agent.Cli),
@@ -151,10 +153,11 @@ defmodule Lagrange.Loop.Runner do
                  base: Map.get(opts[:from] || %{}, hd(changes)) || opts[:start_at],
                  config: config,
                  env: opts[:env] || System.get_env(),
-                 sign_ins: sign_ins
+                 sign_ins: sign_ins,
+                 carry: carry
                },
                preflight
-             ), sign_ins}
+             ), sign_ins, opts}
         end
 
       if reasons == [] do
@@ -169,6 +172,21 @@ defmodule Lagrange.Loop.Runner do
       {:refused, reasons} -> refuse(root, changes, opts[:base], reasons, opts)
       restarted -> restarted
     end
+  end
+
+  # `coding-loop/FR-10158`, `coding-loop/FR-10159`: what carries a change is no refusal
+  # but a note of the run's prompt, and a conflicting hand-back is where the change
+  # starts from, unless `--from` names its branch already.
+  defp carry(root, changes, opts) do
+    carry = Gatehouse.OpenSpec.Carried.loop_start(root, changes)
+    from = Map.merge(carry.from, opts[:from] || %{})
+
+    opts =
+      opts
+      |> Keyword.put(:from, if(from == %{}, do: opts[:from], else: from))
+      |> Keyword.put(:notes, List.wrap(opts[:notes]) ++ carry.notes)
+
+    {carry, opts}
   end
 
   # `coding-loop/FR-1504`: the base moves to its upstream before the start point; a new

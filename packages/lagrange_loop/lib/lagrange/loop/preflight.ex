@@ -9,7 +9,9 @@ defmodule Lagrange.Loop.Preflight do
   answers, the checkout provides
   `lagrange-lane-protocol` (`coding-loop/FR-144`), and a `critical` change
   has a `finish: [critical:]` command running `mix gatehouse.mutate`, and no
-  hand-back branch or landed commit carries a change (`coding-loop/FR-10011`). It
+  hand-back branch that can land carries a change (`coding-loop/FR-10011`,
+  `coding-loop/FR-10159`; `start.carry` is `Gatehouse.OpenSpec.Carried.loop_start/2`
+  when the runner read it already). It
   runs no finish gate and refuses nothing over the state of the base
   (`coding-loop/FR-032`). Each failed check is one reason. The extract in
   the host's temp dir carries the OS process id, so loops on one host
@@ -115,13 +117,11 @@ defmodule Lagrange.Loop.Preflight do
 
   defp needs_cli(_start, _sign_in), do: []
 
-  defp carried(start) do
-    found = Gatehouse.OpenSpec.Carried.each(start.root, start.changes, [])
+  # coding-loop/FR-10158, FR-10159: only a hand-back that can land refuses.
+  defp carried(%{carry: %{refusals: refusals}}), do: refusals
 
-    for change <- start.changes,
-        Map.has_key?(found, change),
-        do: Gatehouse.OpenSpec.Carried.refusal(change, found[change])
-  end
+  defp carried(start),
+    do: Gatehouse.OpenSpec.Carried.loop_start(start.root, start.changes).refusals
 
   @doc """
   The sign-in of each account of `pool` (`Lagrange.Loop.Accounts.pool/2`):
