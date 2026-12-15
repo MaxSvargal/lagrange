@@ -389,6 +389,17 @@ defmodule Ops.LandTest do
     assert git(ctx.main, ["status", "--porcelain"]) == ""
   end
 
+  @tag scenario: "landing/FR-005/S1"
+  test "ship: two branches that append to one file both land, as the union", ctx do
+    branch(ctx, "lane/a", %{".gitignore" => "deps/\n_build/\na/\n"})
+    branch(ctx, "lane/b", %{".gitignore" => "deps/\n_build/\nb/\n"})
+
+    assert {{:ok, %{landed: [{"lane/a", _}, {"lane/b", _}], conflicted: []}}, _} =
+             ship(ctx, ["lane/a", "lane/b"], [])
+
+    assert git(ctx.origin, ["show", "main:.gitignore"]) == "deps/\n_build/\na/\nb/\n"
+  end
+
   @tag scenario: "coding-loop/FR-256/S5"
   test "ship: the full check of the last head is queued, not waited on", ctx do
     assert {{:ok, report}, _} = ship(ctx, ["lane/one", "lane/two"], [])

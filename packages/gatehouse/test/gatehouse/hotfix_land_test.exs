@@ -101,6 +101,17 @@ defmodule Gatehouse.HotfixLandTest do
       assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) |> String.trim() == landed
     end
 
+    @tag scenario: "landing/FR-005/S1"
+    test "a conflict that only appends on both sides lands as their union", ctx do
+      fix!(ctx.work, "b.txt", "b\nmine\n")
+      move!(ctx.other, "b.txt", "b\ntheirs\n")
+
+      assert {:ok, lines} = land(ctx.work)
+
+      assert Enum.any?(lines, &(&1 =~ "merge: origin/main merged, b.txt by union"))
+      assert GitFixture.git!(ctx.remote, ["show", "main:b.txt"]) == "b\nmine\ntheirs\n"
+    end
+
     test "a dirty tree or main lands nothing; untracked build dirs do not count", ctx do
       fix!(ctx.work, "a.txt", "a, fixed\n")
       GitFixture.put!(ctx.work, "packages/p/_build/x", "")

@@ -117,7 +117,11 @@ defmodule LagrangeWeb.Auth.IdentityWordsTest do
 
     assert LazyHTML.attribute(button, "disabled") == [""]
     assert submit_text(html) == "Signing in ..."
-    refute identity(:sign_in) |> LazyHTML.from_fragment() |> LazyHTML.query("button[disabled]") |> Enum.any?()
+
+    refute identity(:sign_in)
+           |> LazyHTML.from_fragment()
+           |> LazyHTML.query("button[disabled]")
+           |> Enum.any?()
   end
 
   defp ru(msgid) do

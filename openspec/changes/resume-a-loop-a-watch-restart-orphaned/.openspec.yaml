@@ -2,7 +2,7 @@ schema: lagrange
 created: 2026-11-10
 status: approved
 level: process
-depends_on: [start-a-loop-when-a-change-is-approved, fix-five-loop-gaps-found-on-1120]
+depends_on: [start-a-loop-when-a-change-is-approved]
 blast_radius: contained
 autonomy: attended
 stream: gates

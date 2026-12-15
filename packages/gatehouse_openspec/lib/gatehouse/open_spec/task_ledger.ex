@@ -24,10 +24,9 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
   @moduledoc tier: :public
 
   alias Gatehouse.{Actor, Base, Config}
-  alias Gatehouse.OpenSpec.{Scr, Tasks}
+  alias Gatehouse.OpenSpec.{Scr, Tasks, Tier}
 
   @id ~r/^\d+(?:\.\d+)*(?=\s|$)/
-  @opt_out ~r/\{no-behavior:[^}]*[^}\s][^}]*\}/
   @note ~r/\A`?(?<path>[^\s:`]+)`?(?::\d+)? -- \S/
 
   @doc "The `task_ledger` gate step over the project root."
@@ -216,10 +215,10 @@ defmodule Gatehouse.OpenSpec.TaskLedger do
 
   defp missing(task, requires, root) do
     cond do
-      Regex.match?(@opt_out, task.text) ->
+      Tier.no_behavior(task.text) not in [nil, ""] ->
         []
 
-      String.contains?(task.text, "{no-behavior:") ->
+      Tier.no_behavior_opened?(task.text) ->
         [
           "task #{label(task)} has a `{no-behavior:}` marker with no reason, or one that does not close on its line"
         ]

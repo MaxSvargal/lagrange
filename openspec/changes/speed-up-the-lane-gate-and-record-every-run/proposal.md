@@ -19,10 +19,10 @@ Checked and left: no check is red over 90% of 2 days with one finding on main. `
 - **`deployment/FR-9335`**: the `runs.tsv` row of `testing/FR-1586` (built here) gains `wait_s` and `oom`; `lagrange-lane-gate REPO stats [--since TIME]` prints per gate kind the runs, green share, p50/p95 of run and wait, and OOM kills.
 - **`deployment/FR-9336`** and **`testing/FR-9174`**: a lane run stops at its first red: its unit gets `GATEHOUSE_KEEP_GOING=0` and `GATEHOUSE_PRECOMMIT_FIRST_RED=1`, under which a precommit's first red starts no further step. `--keep-going` and landings go on.
 - **`testing/FR-9173`**: a gate step silent past `GATEHOUSE_STEP_SILENT_S` (900) is stopped and red with its name.
-- **`deployment/FR-9337`** and **`coding-loop/FR-10019`**: no lane gate claim and no new turn starts while `MemAvailable` is under 8 GB, or swap is over 50% with `MemAvailable` under 16 GB.
-- **`coding-loop/FR-10018`**: a red on a file the base removed parks the run, and the base-changed answer merges the base into it.
+- **`deployment/FR-9337`** and **`coding-loop/FR-10147`**: no lane gate claim and no new turn starts while `MemAvailable` is under 8 GB, or swap is over 50% with `MemAvailable` under 16 GB.
+- **`coding-loop/FR-10146`**: a red on a file the base removed parks the run, and the base-changed answer merges the base into it.
 - **`deployment/FR-9338`**: the lane gate stops a seat unit only while the user manager lists it.
-- **`coding-loop/FR-10020`**: the lane protocol names the blocking pause `read -t 5 <> <(:)`.
+- **`coding-loop/FR-10148`**: the lane protocol names the blocking pause `read -t 5 <> <(:)`.
 
 ## Non-Goals
 
@@ -34,6 +34,6 @@ Checked and left: no check is red over 90% of 2 days with one finding on main. `
 
 - `deployment`: adds `deployment/FR-9335` to `deployment/FR-9338`.
 - `testing`: adds `testing/FR-9173` and `testing/FR-9174`.
-- `coding-loop`: adds `coding-loop/FR-10018` to `coding-loop/FR-10020`.
+- `coding-loop`: adds `coding-loop/FR-10146` to `coding-loop/FR-10148`.
 
 Apps: lagrange_host, gatehouse, lagrange_loop, gatehouse_openspec.
