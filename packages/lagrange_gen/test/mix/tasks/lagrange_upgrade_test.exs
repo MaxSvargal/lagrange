@@ -680,6 +680,31 @@ defmodule Mix.Tasks.Lagrange.UpgradeTest do
     assert prebuilt == "1.2.0"
   end
 
+  @tag scenario: "platform/FR-105/S8"
+  test "an undeclared dependency the product holds above the new ref's keeps its version",
+       %{product: product, tmp_dir: tmp} do
+    LagrangeTestKit.Env.with_env(%{"HEX_OFFLINE" => "1"})
+    framework = Path.join(tmp, "framework")
+    write(framework, %{"mix.lock" => ~s|%{\n  "nimble_options": #{@nimble_options},\n}\n|})
+    ref = record(framework, "Lock nimble_options 1.1.1")
+    lock = Path.join(product, "mix.lock")
+
+    File.write!(
+      lock,
+      String.replace(
+        File.read!(lock),
+        "\n}",
+        ~s|\n  "nimble_options": #{@nimble_options_new},\n}|
+      )
+    )
+
+    upgrade(product, [ref, "--json"])
+
+    steps = for step <- JSON.decode!(output())["steps"], do: {step["step"], step["result"]}
+    assert {"deps.get", "ok"} in steps
+    assert elem(Mix.Dep.Lock.read(lock)[:nimble_options], 2) == "1.2.0"
+  end
+
   @tag subject: "Mix.Tasks.Lagrange.Upgrade/reports-a-restated-hex-range"
   test "a restated hex range is reported and the bump goes on", %{product: product, tmp_dir: tmp} do
     framework = Path.join(tmp, "framework")

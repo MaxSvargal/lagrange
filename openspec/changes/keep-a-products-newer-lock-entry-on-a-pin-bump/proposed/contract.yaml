@@ -1,0 +1,9 @@
+status: draft
+level: platform
+version: 1
+requires: []
+resources: []
+scenarios:
+  - id: platform/FR-105/S8
+    test: test/mix/tasks/lagrange_upgrade_test.exs
+    app: lagrange_gen
