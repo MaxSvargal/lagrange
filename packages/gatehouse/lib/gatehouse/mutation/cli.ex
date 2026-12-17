@@ -2,12 +2,13 @@ defmodule Gatehouse.Mutation.CLI do
   @moduledoc """
   `mix gatehouse.mutate` (`verification/FR-020`): parses flags, runs or
   plans, prints survivors and counts, and hands the run to the project's
-  recorder when a recorder flag is given. Exits non-zero only on a usage
-  error; a survivor is not one.
+  recorder when a recorder flag is given. With `--require-score`, an empty plan skips and
+  a nonempty plan needs a fresh report with a numeric score. There is no
+  minimum score.
 
       mix gatehouse.mutate [--base REF] [--module M] [--file PATH] [--function M.f/n]
                            [--timeout MS] [--baseline-timeout MS] [--jobs N]
-                           [--report | --report-to PATH] [--dry-run]
+                           [--report | --report-to PATH] [--require-score | --dry-run]
                            [--record TARGET [--mutant ID]]
                            [--accept TARGET --mutant ID --reason TEXT]
                            [--to-task TARGET]
@@ -24,6 +25,7 @@ defmodule Gatehouse.Mutation.CLI do
     baseline_timeout: :integer,
     jobs: :integer,
     report: :boolean,
+    require_score: :boolean,
     report_to: :string,
     record: :string,
     mutant: :string,
@@ -44,6 +46,9 @@ defmodule Gatehouse.Mutation.CLI do
   end
 
   defp validate!(parsed, root) do
+    if parsed[:require_score] && parsed[:dry_run],
+      do: usage!("--require-score cannot be used with --dry-run")
+
     asked = Keyword.take(parsed, @recorder_flags)
     recorder = if asked != [], do: Gatehouse.Mutation.settings(root)[:recorder]
 
@@ -74,8 +79,13 @@ defmodule Gatehouse.Mutation.CLI do
       info(if mutants == [], do: "nothing in scope", else: "#{length(mutants)} mutants planned")
     else
       mutants = Gatehouse.Mutation.run(root, opts)
-      report(mutants)
-      record(parsed, root, mutants)
+
+      if parsed[:require_score] && mutants == [] do
+        info("skipped: nothing in scope")
+      else
+        report(mutants)
+        record(parsed, root, mutants)
+      end
     end
   end
 
@@ -91,7 +101,7 @@ defmodule Gatehouse.Mutation.CLI do
       end
 
     named ++
-      Keyword.take(parsed, [:base, :timeout, :baseline_timeout, :jobs]) ++ report
+      Keyword.take(parsed, [:base, :timeout, :baseline_timeout, :jobs, :require_score]) ++ report
   end
 
   defp report([]), do: info("nothing in scope")

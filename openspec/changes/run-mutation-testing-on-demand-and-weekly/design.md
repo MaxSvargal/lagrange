@@ -133,3 +133,14 @@ Every behaviour task names an edit that must turn its tests red and the oracle t
 - Q3. Should the diff scope honour `focus:` by default (D7)? Pick: yes; a product without focus is unchanged.
 - Q4. Should the tick check require the `Mutants:` line on behaviour tasks of `coupled` and `critical` changes? Pick: not yet; `metrics` counts the tasks without one, and two weeks of that count decide.
 - Q5. Should the budget's share and cap be settings? Pick: no setting yet; the two numbers live as module attributes beside the budget code, and a change to them cites a measured week (task 8.6).
+
+## Required evidence for an explicit finish command
+
+An operator can opt in to `mix gatehouse.mutate --require-score` at critical
+finish. Plan once. With no applicable mutants skip execution and ignore any
+earlier report. Otherwise write a fresh report (default
+`_build/mutation/report.json`) and verify it matches this run. Missing,
+invalid or inconsistent output, no returned results or no numeric score
+across the report blocks completion. Zero is a score. No minimum applies.
+Reject `--dry-run` with this option. Ordinary invocations, scheduled runs
+and the gate presets retain their existing behaviour.
