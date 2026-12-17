@@ -22,10 +22,11 @@ defmodule Gatehouse.Mutation.Scope do
 
   @doc "The clauses in scope, grouped by file: `[{file, [clause]}]`, sorted."
   def select(root, opts) do
+    explicit? = Enum.any?([:module, :file, :function], &Keyword.has_key?(opts, &1))
     named = named(root, opts)
 
     diffed =
-      if named == [] or Keyword.has_key?(opts, :base),
+      if not explicit? or Keyword.has_key?(opts, :base),
         do: diffed(root, Keyword.get(opts, :base, "main"), source(opts)),
         else: []
 

@@ -28,6 +28,16 @@ defmodule Gatehouse.Mutation.ScopeTest do
     assert Enum.all?(mutants, &(&1.module == Demo.Limits and &1.function == {:label, 1}))
   end
 
+  test "an empty explicit scope never selects unrelated edits", %{root: root} do
+    Fixture.edit!(root, Fixture.limits_path(), "n > 100", "n > 99")
+    File.write!(Path.join(root, "empty.exs"), "# no clauses")
+    assert plan(root, []) != []
+    assert plan(root, module: Demo.Absent) == []
+    assert plan(root, function: "Demo.Limits.absent/1") == []
+    assert plan(root, file: "empty.exs") == []
+    assert plan(root, module: Demo.Absent, base: "HEAD") == plan(root, base: "HEAD")
+  end
+
   @tag subject: "verification/FR-021/a-named-function-module-or-file"
 
   test "a named function, module or file is mutated whatever the diff says", %{root: root} do
