@@ -36,6 +36,7 @@ changes that setting. A hot overrun fails only the diff that touches it.
 Skill description size and comment length give advice. An unreachable
 skill, a malformed setting or an invalid router still requires a fix.
 The context pack cuts optional text to fit its byte allowance.
+(check: packages/gatehouse/test/gatehouse/skill_budget_test.exs)
 
 ## Tiers
 
