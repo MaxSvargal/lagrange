@@ -204,6 +204,20 @@ defmodule Gatehouse.OpenSpec.ProposedContractTest do
     assert finding.message =~ "lib/lagrange/loop/update.ex"
   end
 
+  test "without an app only root test paths qualify", %{tmp_dir: root} do
+    plan(root, "", """
+    scenarios:
+      - id: coding-loop/FR-042/S1
+        test: test/suite/update_test.exs
+      - id: coding-loop/FR-042/S2
+        test: packages/lagrange_loop/test/update_test.exs
+    """)
+
+    assert {["plan"], [finding]} = ProposedContract.diff(root, [@proposed])
+    assert finding.message =~ "coding-loop/FR-042/S2"
+    assert finding.message =~ "packages/lagrange_loop/test/update_test.exs"
+  end
+
   test "a test: path under the entry's own app's packages/<app>/ passes as test/",
        %{tmp_dir: root} do
     plan(
