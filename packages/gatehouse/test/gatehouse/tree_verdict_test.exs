@@ -49,6 +49,36 @@ defmodule Gatehouse.TreeVerdictTest do
     assert %{"status" => "ok", "commit" => ^commit} = Verdicts.fetch(repo, tree, "prepush")
   end
 
+  @tag scenario: "testing/FR-1217/S4"
+  test "an interrupted, blocked or environment run cannot publish a tree verdict" do
+    ok = %Gatehouse.Result{status: :ok}
+    red = %Gatehouse.Result{status: :failed, message: "a test failed"}
+    blocked = %Gatehouse.Result{status: :blocked}
+    environment = %Gatehouse.Result{status: :environment, kind: :disk}
+    assert Gates.graded?([ok])
+    assert Gates.graded?([red, blocked])
+    refute Gates.graded?([])
+    refute Gates.graded?([ok, blocked])
+    refute Gates.graded?([environment])
+    refute Gates.graded?([ok, environment, red])
+  end
+
+  @tag scenario: "testing/FR-1217/S4"
+  test "an ungraded remote end leaves the previous verdict untouched", %{repo: repo, tree: tree} do
+    :ok = Verdicts.record(repo, %{tree: tree, gate: "prepush", status: "ok", run: "prior"})
+    before = Verdicts.all(repo)
+
+    for code <- [75, 124, 130, 137, 143] do
+      line = "lane-gate: run R#{code} of demo, gate prepush, tree #{tree}, exit #{code}"
+      assert :ok = Gatehouse.HeavyRun.Remote.settle(%{name: "seat"}, repo, [line])
+      assert Verdicts.all(repo) == before
+    end
+
+    red = "lane-gate: run R1 of demo, gate prepush, tree #{tree}, exit 1"
+    assert :ok = Gatehouse.HeavyRun.Remote.settle(%{name: "seat"}, repo, [red])
+    assert %{"run" => "R1", "status" => "failed"} = Verdicts.fetch(repo, tree, "prepush")
+  end
+
   defp write(repo, text) do
     path = Gates.ledger(:prepush, repo)
     File.mkdir_p!(Path.dirname(path))

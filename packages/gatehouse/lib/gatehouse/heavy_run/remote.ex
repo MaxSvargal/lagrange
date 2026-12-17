@@ -788,6 +788,9 @@ defmodule Gatehouse.HeavyRun.Remote do
     end
   end
 
+  defp settle(_seat, _root, _run, _gate, _tree, status)
+       when status in [75, 124] or status >= 128, do: :ok
+
   defp settle(seat, root, run, gate, tree, status) do
     unless (Gatehouse.Verdicts.fetch(root, tree, gate) || %{})["run"] == run do
       Gatehouse.Verdicts.record(root, %{
@@ -802,7 +805,7 @@ defmodule Gatehouse.HeavyRun.Remote do
     head = Gatehouse.Gates.clean_head(root)
 
     if status == 0 and gate == "prepush" and head != nil and tree_of(root, head) == tree,
-      do: Gatehouse.Gates.record_commit("prepush", head, root)
+      do: Gatehouse.Gates.record_commit("prepush", head, root, :remote)
 
     if status == 0 and gate == "prepush", do: keep_test_passes(root, tree)
     :ok
@@ -846,7 +849,10 @@ defmodule Gatehouse.HeavyRun.Remote do
        when host_tree == tree and gate in ["precommit", "prepush"] do
     verdict = %{tree: tree, gate: gate, status: "ok", seat: seat.name}
     Gatehouse.Verdicts.record(root, if(run, do: Map.put(verdict, :run, run), else: verdict))
-    if gate == "prepush" and head != nil, do: Gatehouse.Gates.record_commit("prepush", head, root)
+
+    if gate == "prepush" and head != nil,
+      do: Gatehouse.Gates.record_commit("prepush", head, root, :remote)
+
     if gate == "prepush", do: keep_test_passes(root, tree)
     :ok
   end

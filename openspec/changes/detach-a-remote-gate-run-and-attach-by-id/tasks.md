@@ -20,3 +20,5 @@
 - [x] 3.1 Run `openspec validate detach-a-remote-gate-run-and-attach-by-id --strict` and `mix openspec.check`. {tokens: 5000}
   Verify: both green.
   Verified: strict validation, mix openspec.check, 19 remote client tests and all four host scenarios. On macOS the host fixtures used a temporary flock(2) wrapper.
+  Fault-injection: packages/lagrange_host/test/loop_host_lane_gate_detach_test.exs -- requiring the exit line immediately after the last tool line rejected a real seat usage summary.
+  Caught-by: packages/lagrange_host/test/loop_host_lane_gate_detach_test.exs -- deployment/FR-483/S1 failed on the seat peak line and passed with the optional summary.

@@ -267,3 +267,7 @@ acts on a gate wait.
 - Copying a transcript depends on where the CLI keeps it. If it moves, the
   resume fails and the fresh-session path of D5 applies. The task still
   ends, at the cost of the session's context.
+
+## Compatibility review, 2026-12-17
+
+The default `Lagrange.Loop.TaskGate` worker owns the snapshots of task commits while the next turn runs (coding-loop/FR-2026 and FR-2069). Stopping that runner before each commit would prevent the overlap and end its worker. Phase accounting and turn-share metrics work independently. Before implementing D2 to D5, settle which waits can release the runner and who retains the job and session across a restart. A phase of `gate` alone is no proof of a resumable job.

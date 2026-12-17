@@ -1,9 +1,11 @@
 ## 1. A verdict is a fact about a tree (`testing/FR-1217`)
 
 - [x] 1.1 Write `testing/FR-1217/S1`, `S2` and `S3` first in `packages/gatehouse/test/gatehouse/tree_verdict_test.exs` over a fixture repository; red while `passed?/3` matches the commit. Then make `Gatehouse.Gates.passed?/3` resolve the commit's tree and accept a ledger row or a verdict record row of that tree, keep the commit match only for a two-column row, and make `record_commit/3` (so `mix gatehouse.passed.record`) also write the `prepush` verdict record row (design D1). Verify S1 to S3, `gates_tree_pass_test.exs` and `pass_import_test.exs`. Fault-injection: match the commit again in `passed?/3`; S1 fails. Caught-by: `tree_verdict_test.exs`. {tokens: 40000}
-  Fault-injection: the original commit-only lookup failed all three new tests, including a reworded commit and an inconsistent tree column.
-  Caught-by: packages/gatehouse/test/gatehouse/tree_verdict_test.exs (testing/FR-1217/S1 to S3).
-- [ ] 1.2 Write `testing/FR-1217/S4` first in `packages/gatehouse/test/gatehouse/tree_verdict_test.exs` (gate side) and `packages/lagrange_host/test/loop_host_green_proof_test.exs` (exit 130 and 137); red while a killed run writes `failed`. Then write no verdict for an `environment`, timed-out, signalled or cancelled run in `Gatehouse.Gates`, and make `lagrange-green` mark a sha `failed` only on exit 1 (design D2). Verify S4 and the existing green-proof tests. Fault-injection: treat exit 137 as red in `lagrange-green`; S4 fails. Caught-by: `loop_host_green_proof_test.exs`. {tokens: 35000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- the original commit-only lookup failed all three new tests, including a reworded commit and an inconsistent tree column.
+  Caught-by: packages/gatehouse/test/gatehouse/tree_verdict_test.exs -- testing/FR-1217/S1 to S3.
+- [x] 1.2 Write `testing/FR-1217/S4` first in `packages/gatehouse/test/gatehouse/tree_verdict_test.exs` (gate side) and `packages/lagrange_host/test/loop_host_green_proof_test.exs` (exit 130 and 137); red while a killed run writes `failed`. Then write no verdict for an `environment`, timed-out, signalled or cancelled run in `Gatehouse.Gates`, and make `lagrange-green` mark a sha `failed` only on exit 1 (design D2). Verify S4 and the existing green-proof tests. Fault-injection: treat exit 137 as red in `lagrange-green`; S4 fails. Caught-by: `loop_host_green_proof_test.exs`. {tokens: 35000}
+  Fault-injection: packages/lagrange_host/priv/ansible/roles/loop_host/files/lagrange-green -- treating a signalled process as a failed test leaves a failed marker.
+  Caught-by: packages/lagrange_host/test/loop_host_green_deadline_test.exs -- testing/FR-1217/S4 checks exits 75, 130, 137 and 143 before a real failure.
 
 ## 2. One prepush per tree across hosts (`testing/FR-1218`)
 
@@ -14,7 +16,9 @@
 
 ## 3. Order by failure rate (`testing/FR-1219`)
 
-- [ ] 3.1 Write `testing/FR-1219/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_order_test.exs` over fixture `gate_step` events; red while ready steps start in list order. Then order the steps that wait for a slot in `Gatehouse.Gates` by design D4, counting only graded runs. Verify S1 to S3 and `gates_beside_test.exs`. Fault-injection: order by duration alone; S1 fails. Caught-by: `gates_order_test.exs`. {tokens: 50000}
+- [x] 3.1 Write `testing/FR-1219/S1` to `S3` first in `packages/gatehouse/test/gatehouse/gates_order_test.exs` over fixture `gate_step` events; red while ready steps start in list order. Then order the steps that wait for a slot in `Gatehouse.Gates` by design D4, counting only graded runs. Verify S1 to S3 and `gates_beside_test.exs`. Fault-injection: order by duration alone; S1 fails. Caught-by: `gates_order_test.exs`. {tokens: 50000}
+  Fault-injection: packages/gatehouse/lib/gatehouse/gates.ex -- the original list order started the slow step first.
+  Caught-by: packages/gatehouse/test/gatehouse/gates_order_test.exs -- testing/FR-1219/S1.
 - [ ] 3.2 {no-behavior: measurement} Replay the last 50 graded runs of `mix prepush` in list order and in the new order on the loop host; oracle: the mean time to the first failure falls; `MEASURED <date>`. {tokens: 15000}
 
 ## 4. One pack (`testing/FR-1220`)
@@ -29,7 +33,8 @@
 
 ## 6. Platform tests once per platform version (`testing/FR-1222`)
 
-- [ ] 6.1 {no-behavior: a reading; its result edits design.md} Read what `test/hooks/hooks_test.sh`, `approve_flow_test.sh`, `write_gaps_test.sh` and `skill_budget_test.sh` assert in a RESHER checkout and record in design D7 which assert platform behaviour; a person or RESHER's lane does this, since this repository's lane may not read it. Verify D7 names each script with a verdict. {tokens: 10000}
+- [x] 6.1 {no-behavior: a reading; its result edits design.md} Read what `test/hooks/hooks_test.sh`, `approve_flow_test.sh`, `write_gaps_test.sh` and `skill_budget_test.sh` assert in a RESHER checkout and record in design D7 which assert platform behaviour; a person or RESHER's lane does this, since this repository's lane may not read it. Verify D7 names each script with a verdict. {tokens: 10000}
+  Verified: D7 classifies all four scripts against the consumer checkout.
 - [ ] 6.2 Write `testing/FR-1222/S1` to `S4` first in `packages/gatehouse/test/gatehouse/platform_row_test.exs`; red with no row reader. Then add the platform row, written by the platform's gates, and `mix gatehouse.platform.check` (design D7). Verify S1 to S4. Fault-injection: read the latest row whatever the pin; S3 fails. Caught-by: `platform_row_test.exs`. {tokens: 60000}
 - [ ] 6.3 Port the qualifying shell tests of 6.1 into the platform's suite. Verify the platform's gates run them and write the row. {tokens: 40000}
 

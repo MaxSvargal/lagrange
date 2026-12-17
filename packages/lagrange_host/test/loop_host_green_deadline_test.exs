@@ -67,6 +67,21 @@ defmodule LagrangeHost.LoopHostGreenDeadlineTest do
     )
   end
 
+  @tag scenario: "testing/FR-1217/S4"
+  test "a cancelled or killed run leaves the same tip eligible for proof", %{tmp_dir: dir} do
+    {mirror, tip} = seed_mirror(dir)
+
+    for exit <- [75, 130, 137, 143] do
+      {out, code} = green(dir, mirror, exit)
+      assert code == 75, out
+      assert out =~ "ended with #{exit}"
+      refute File.exists?(Path.join(mirror, "lagrange-green-full"))
+    end
+
+    {_, 1} = green(dir, mirror, 1)
+    assert File.read!(Path.join(mirror, "lagrange-green-full")) =~ "#{tip}\tfailed"
+  end
+
   describe "deployment/FR-2217/S1" do
     @describetag scenario: "deployment/FR-2217/S1"
 

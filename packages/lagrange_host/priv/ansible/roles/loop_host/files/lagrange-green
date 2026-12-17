@@ -97,7 +97,9 @@ bisect() {
   old="$(g rev-parse -q --verify refs/heads/green || true)"
   local -a batch=("$tip")
   if [ -n "$old" ] && [ "$old" != "$tip" ] && g merge-base --is-ancestor "$old" "$tip"; then
-    mapfile -t batch < <(g rev-list --first-parent --reverse "$old..$tip")
+    local rev
+    batch=()
+    while IFS= read -r rev; do batch+=("$rev"); done < <(g rev-list --first-parent --reverse "$old..$tip")
   fi
   lo=0 hi=$((${#batch[@]} - 1))
   if [ "$hi" -gt 0 ] && [ -z "$probe" ]; then
@@ -149,6 +151,11 @@ prove() {
   tip="$(g rev-parse -q --verify refs/heads/main 2>/dev/null || true)"
   if [ -n "$tip" ] && [ "$tip" != "$sha" ] && [ -n "$log" ] && grep -q "the base is not the mirror's" "$log" 2>/dev/null; then
     return 2
+  fi
+  if [ "$code" -ne 1 ]; then
+    say "no verdict: prepush $short ended with $code${log:+; log $log}; the tip is proved again"
+    failed "prepush $short ended with $code${log:+; log $log}"
+    return 75
   fi
   write "$record" "failed ${log:-prepush $short failed with $code}"
   failed "${log:-prepush $short failed with $code}"

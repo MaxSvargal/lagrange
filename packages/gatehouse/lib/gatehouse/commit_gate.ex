@@ -103,6 +103,10 @@ defmodule Gatehouse.CommitGate do
         {:ran, @lost, seat} ->
           local(short, ["#{seat.name}: lost the connection after the run started"])
 
+        {:ran, status, seat} when status != 1 ->
+          Mix.shell().error("precommit: no verdict on #{seat.name} (exit #{status})")
+          exit({:shutdown, @tempfail})
+
         {:ran, status, seat} ->
           finding = "red on #{seat.name} (exit #{status}); its output is above"
 
@@ -194,8 +198,9 @@ defmodule Gatehouse.CommitGate do
         %{step: result.step.name, finding: finding(result)}
       end
 
-    failed = if failed == [], do: [%{step: "precommit", finding: "the gate raised"}], else: failed
-    Verdicts.record(root, %{tree: tree, gate: "precommit", status: "failed", failed: failed})
+    if failed != [] and Gates.graded?(results) do
+      Verdicts.record(root, %{tree: tree, gate: "precommit", status: "failed", failed: failed})
+    end
   end
 
   defp finding(%Result{message: message}) do

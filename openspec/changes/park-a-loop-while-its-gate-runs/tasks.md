@@ -2,12 +2,12 @@
 
 - [x] 1.1 Write `coding-loop/FR-724/S5` first in `packages/lagrange_loop/test/lagrange/loop/loop_phase_test.exs`, with a stubbed coder and a stubbed check that record the row's phase when called. It is red on the base, which has no `phase`. Then add `phase`, `phase_at` and the `:phase` action to `Lagrange.Loop.Store.Loop` with its migration (`mix ash.codegen`), and the phase writes of design D1 in `Lagrange.Loop.Runner`. Oracle: a runner that writes `turn` before it takes the turn slot puts `turn` in the coder stub's record while a second loop holds the only turn slot. {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/loop_phase_test.exs` green, and `mix ash.codegen --check` exits 0.
-  Fault-injection: the original runner exposed no phase to the coder or the check.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_phase_test.exs, coding-loop/FR-724/S5.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/runner.ex -- the original runner exposed no phase to the coder or the check.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/loop_phase_test.exs -- coding-loop/FR-724/S5.
 - [x] 1.2 After 1.1, write `coding-loop/FR-724/S1` to `S4` first in `packages/lagrange_loop/test/lagrange/loop/phase_room_test.exs`, with the scripted `systemctl` of `in_flight_units_test.exs` (`coding-loop/FR-552`) and loop rows in each phase. S1 is red on the base, which starts none of the 6. Then add `Limits.gate_waits/1` and the phase counts to `Watch.room/1` by design D1, with the wait reason. Oracle: a room that counts `gate` as a turn starts 0 in S1; one that ignores `gate_waits` starts 1 in S2; one that drops the memory bound starts 1 in S3. {after: 1.1} {tokens: 50000}
   Verify: `cd packages/lagrange_loop && mix test test/lagrange/loop/phase_room_test.exs test/lagrange/loop/limits_memory_test.exs` green.
-  Fault-injection: counting every gate as a turn started no loop in S1 and ignored the independent waiting and memory bounds.
-  Caught-by: packages/lagrange_loop/test/lagrange/loop/phase_room_test.exs, coding-loop/FR-724/S1 to S3.
+  Fault-injection: packages/lagrange_loop/lib/lagrange/loop/watch.ex -- counting every gate as a turn started no loop in S1 and ignored the independent waiting and memory bounds.
+  Caught-by: packages/lagrange_loop/test/lagrange/loop/phase_room_test.exs -- coding-loop/FR-724/S1 to S3.
 
 ## 2. The park
 
