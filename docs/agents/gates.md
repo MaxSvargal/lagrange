@@ -31,8 +31,8 @@ Try values on both sides of the boundary. A size snapshot warrants a
 warning. A new blocking limit needs measured harm or a documented
 capacity limit. Revisit when the model, workload or delivery changes.
 
-The workspace still marks always-loaded docs as hot until an owner
-changes that setting. A hot overrun fails only the diff that touches it.
+The workspace reports document sizes as advice. A product can still
+mark a document as hot. Its overrun fails only the diff that touches it.
 Skill description size and comment length give advice. An unreachable
 skill, a malformed setting or an invalid router still requires a fix.
 The context pack cuts optional text to fit its byte allowance.
