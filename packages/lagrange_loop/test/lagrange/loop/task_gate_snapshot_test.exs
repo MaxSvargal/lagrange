@@ -6,6 +6,35 @@ defmodule Lagrange.Loop.TaskGateSnapshotTest do
 
   @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
 
+  @tag scenario: "testing/FR-9181/S6"
+  test "submitting the same task twice delivers one verdict and still permits a retry" do
+    owner = self()
+    job = %{id: {"alpha", "1.1", "head"}, change: "alpha"}
+    next = %{id: {"beta", "1.2", "head"}, change: "beta"}
+
+    try do
+      TaskGate.submit(job, fn ->
+        send(owner, {:ready, self()})
+
+        receive do
+          :go -> :ok
+        end
+      end)
+
+      assert_receive {:ready, worker}
+      TaskGate.submit(job, fn -> send(owner, :duplicate) end)
+      TaskGate.submit(next, fn -> :next end)
+      send(worker, :go)
+      assert_receive {:task_gate, ^next, :next}, 2_000
+      refute_received :duplicate
+      assert [{:verdict, ^job, :ok}] = TaskGate.arrived()
+      TaskGate.submit(job, fn -> :retry end)
+      assert_receive {:task_gate, ^job, :retry}, 2_000
+    after
+      TaskGate.stop()
+    end
+  end
+
   setup %{tmp_dir: dir} do
     root = Path.join(dir, "wt")
     File.mkdir_p!(root)

@@ -218,18 +218,7 @@ defmodule Gatehouse.CommitGate do
       "precommit: the working tree is not the staged tree; judging the staged tree in the shadow worktree #{dir}"
     )
 
-    deps = Path.join(root, "deps")
-
-    env =
-      [
-        {@shadow_env, "1"},
-        {"MIX_BUILD_PATH", nil},
-        {"MIX_BUILD_ROOT", nil},
-        {"MIX_LOCKFILE", nil},
-        {"MIX_EXS", nil}
-      ] ++
-        Enum.map(@git_env, &{&1, nil}) ++
-        if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: []) ++ kit(root)
+    env = shadow_env(root)
 
     {_, status} =
       System.cmd("mix", ["gatehouse.run", "precommit", "--tree", tree],
@@ -244,6 +233,38 @@ defmodule Gatehouse.CommitGate do
       status == @tempfail -> exit({:shutdown, @tempfail})
       true -> Mix.raise("precommit failed on the staged tree in #{dir}")
     end
+  end
+
+  @doc false
+  def snapshot(root, tree, id) do
+    dir = Path.join(System.tmp_dir!(), "gatehouse-job-" <> id)
+    commit = commit_tree(root, tree)
+    {_, 0} = git(root, ["worktree", "add", "-q", "--detach", dir, commit])
+
+    try do
+      clone_build(root, dir)
+      link_deps(root, dir)
+      relink(root, dir)
+      {resolve(dir), shadow_env(root)}
+    rescue
+      error ->
+        git(root, ["worktree", "remove", "--force", dir])
+        reraise error, __STACKTRACE__
+    end
+  end
+
+  defp shadow_env(root) do
+    deps = Path.join(root, "deps")
+
+    [
+      {@shadow_env, "1"},
+      {"MIX_BUILD_PATH", nil},
+      {"MIX_BUILD_ROOT", nil},
+      {"MIX_LOCKFILE", nil},
+      {"MIX_EXS", nil}
+    ] ++
+      Enum.map(@git_env, &{&1, nil}) ++
+      if(File.dir?(deps), do: [{"MIX_DEPS_PATH", deps}], else: []) ++ kit(root)
   end
 
   # ⚠️ Exits 75 so the hook refuses the commit loudly.

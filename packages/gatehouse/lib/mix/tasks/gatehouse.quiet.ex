@@ -2,29 +2,48 @@ defmodule Mix.Tasks.Gatehouse.Quiet do
   use Boundary, classify_to: Gatehouse
   @shortdoc "Runs compile, test or format printing only problems, or waits on a background job"
   @moduledoc """
-  The quiet tools of a coder slot (`coding-loop/FR-1651`), `Gatehouse.Quiet`.
-  Each run ends with one summary line, `quiet KIND: exit N, ...`, and exits
-  with the run's status.
+  Quiet commands (`coding-loop/FR-1651`, `testing/FR-9181`).
+  Compile and test show problems, format lists changed files.
 
-      mix gatehouse.quiet compile [ARGS]   # errors and warnings, each with FILE:LINE
-      mix gatehouse.quiet test [ARGS]      # failing tests with FILE:LINE, problems, totals
-      mix gatehouse.quiet format [ARGS]    # only the files mix format changed
+      mix gatehouse.quiet compile|test|format [ARGS]
+      mix gatehouse.quiet precommit --detach [--snapshot]
+      mix gatehouse.quiet wait precommit ID [--timeout 3000] [--tail 40]
       mix gatehouse.quiet wait FILE [--pid PID] [--tail 40] [--timeout 3000]
 
-  `wait` blocks until no process of this user holds FILE open (and PID, when
-  given, has ended), then prints its last lines and the exit its own summary
-  line holds, so a job the harness moved to the background is read once.
-  A run that names no problem and fails prints its last 20 lines.
+  Use the printed command to collect a detached precommit. A timeout
+  leaves it running. Exit 75 means no proof. Only snapshot mode lets
+  the caller edit its tree during a run. A pass requires the same inputs.
   """
   use Mix.Task
 
   alias Gatehouse.Quiet
 
-  @usage "usage: mix gatehouse.quiet compile|test|format [ARGS] or mix gatehouse.quiet wait FILE [--pid PID] [--tail N] [--timeout SECONDS]"
+  @usage "usage: mix gatehouse.quiet precommit --detach [--snapshot] | wait precommit ID | compile|test|format [ARGS] or mix gatehouse.quiet wait FILE [--pid PID] [--tail N] [--timeout SECONDS]"
   @formatted ~w(.ex .exs .heex .eex)
   @fallback 20
 
   @impl Mix.Task
+  def run(["precommit", "--detach" | flags]) when flags in [[], ["--snapshot"]] do
+    mode = if flags == [], do: :local, else: :snapshot
+
+    {id, log} =
+      Quiet.Precommit.start(Gatehouse.Config.root(), System.find_executable("mix"), mode)
+
+    Mix.shell().info("precommit #{id}: pending, log #{log}")
+    Mix.shell().info(Quiet.Precommit.command(id))
+  end
+
+  def run(["wait", "precommit", id | argv]) do
+    {opts, rest} = OptionParser.parse!(argv, strict: [timeout: :integer, tail: :integer])
+    if rest != [] or Enum.any?(opts, fn {_, n} -> n < 0 end), do: Mix.raise(@usage)
+
+    {status, lines} =
+      Quiet.Precommit.wait(Gatehouse.Config.root(), id, opts[:timeout] || 3000, opts[:tail] || 40)
+
+    finish("precommit", status, lines, [])
+    :ok
+  end
+
   def run(["compile" | args]) do
     {output, status} = mix(["compile" | args])
     problems = Quiet.problems(output)

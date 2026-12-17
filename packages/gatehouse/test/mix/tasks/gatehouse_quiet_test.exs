@@ -46,6 +46,142 @@ defmodule Mix.Tasks.GatehouseQuietTest do
   12 tests, 1 failure
   """
 
+  describe "detached precommit" do
+    alias Gatehouse.{Gates, Quiet.Precommit, Verdicts}
+
+    setup %{tmp_dir: dir} do
+      git!(dir, ["init", "-q", "-b", "main"])
+      Config.put_scoped(:root, dir)
+      File.write!(Path.join(dir, "input"), "before")
+      {:ok, root: dir, mix: Path.join(dir, ".git/fake mix")}
+    end
+
+    defp executable(path, body) do
+      File.write!(path, "#!/bin/sh\n[ \"$1\" = precommit ] || exit 42\n" <> body)
+      File.chmod!(path, 0o755)
+      path
+    end
+
+    @tag scenario: "testing/FR-9181/S1"
+    test "one live job per worktree, a timeout leaves it running and its exit wins over output",
+         %{root: root, mix: mix} do
+      executable(mix, """
+      while [ ! -f .git/release ]; do sleep 0.05; done
+      echo 'quiet test: exit 0'
+      exit 3
+      """)
+
+      {id, log} = Precommit.start(root, mix)
+
+      try do
+        assert {^id, ^log} = Precommit.start(root, mix)
+
+        assert catch_exit(Task.run(["wait", "precommit", id, "--timeout", "0"])) ==
+                 {:shutdown, 75}
+
+        assert Enum.any?(lines(), &String.contains?(&1, "running"))
+        File.write!(Path.join(root, "input"), "changed")
+        assert_raise Mix.Error, ~r/tree changed/, fn -> Precommit.start(root, mix) end
+      after
+        File.touch!(Path.join(root, ".git/release"))
+      end
+
+      assert catch_exit(Task.run(["wait", "precommit", id])) == {:shutdown, 3}
+      assert List.last(lines()) == "quiet precommit: exit 3"
+    end
+
+    @tag scenario: "testing/FR-9181/S4"
+    test "two worktrees share a frozen job until its inputs change", %{root: root, mix: mix} do
+      git!(root, ["add", "input"])
+
+      git!(root, [
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "-qm",
+        "base"
+      ])
+
+      other = root <> "-peer"
+      git!(root, ["worktree", "add", "-q", "--detach", other, "HEAD"])
+      on_exit(fn -> File.rm_rf(other) end)
+      for dir <- [root, other], do: File.write!(Path.join(dir, "input"), "submitted")
+
+      executable(mix, """
+      until [ -f "$(dirname "$0")/release" ]; do sleep 0.05; done
+      cat input
+      exit 3
+      """)
+
+      {id, log} = Precommit.start(root, mix, :snapshot)
+
+      try do
+        assert {^id, ^log} = Precommit.start(other, mix, :snapshot)
+        File.write!(Path.join(root, "input"), "next task")
+        assert_raise Mix.Error, ~r/tree changed/, fn -> Precommit.start(root, mix, :snapshot) end
+      after
+        File.touch!(Path.join(root, ".git/release"))
+      end
+
+      assert {3, ["submitted"]} = Precommit.wait(other, id, 10, 1)
+      assert File.read!(Path.join(root, "input")) == "next task"
+      assert length(String.split(git!(root, ["worktree", "list"]), "\n", trim: true)) == 2
+    end
+
+    @tag scenario: "testing/FR-9181/S5"
+    test "only the gate can acknowledge a reusable verdict for its job", %{root: root, mix: mix} do
+      tree = Gates.tree_hash(root)
+      Gates.record_pass(root, tree)
+      executable(mix, ~s(printf '%s' "$GATEHOUSE_PRECOMMIT_JOB" >.git/context))
+      {id, _} = Precommit.start(root, mix)
+      assert {75, _} = Precommit.wait(root, id, 5, 1)
+
+      Config.put_scoped(:env, %{
+        "GATEHOUSE_PRECOMMIT_JOB" => File.read!(Path.join(root, ".git/context"))
+      })
+
+      Gates.main(:precommit, gates: [])
+      assert {0, _} = Precommit.wait(root, id, 5, 1)
+    end
+
+    @tag scenario: "testing/FR-9181/S3"
+    test "lost or incomplete worker results give no pass", %{root: root, mix: mix} do
+      executable(mix, "exit 4")
+      {id, log} = Precommit.start(root, mix)
+      assert catch_exit(Task.run(["wait", "precommit", id])) == {:shutdown, 4}
+      File.write!(log <> ".exit", "truncated")
+      assert catch_exit(Task.run(["wait", "precommit", id])) == {:shutdown, 75}
+      assert_raise Mix.Error, fn -> Task.run(["wait", "precommit", "../unknown"]) end
+    end
+
+    @tag scenario: "testing/FR-9181/S2"
+    test "a pass belongs to the submitted tree and this job", %{root: root, mix: mix} do
+      executable(mix, ~s(printf '%s' "$GATEHOUSE_PRECOMMIT_JOB" >.git/context))
+      tree = Gates.tree_hash(root)
+      Gates.record_pass(root, tree)
+      {id, _} = Precommit.start(root, mix)
+      assert catch_exit(Task.run(["wait", "precommit", id])) == {:shutdown, 75}
+      lines()
+
+      Config.put_scoped(:env, %{
+        "GATEHOUSE_PRECOMMIT_JOB" => File.read!(Path.join(root, ".git/context"))
+      })
+
+      Gates.record_pass(root, tree)
+      assert :ok = Task.run(["wait", "precommit", id])
+      assert List.last(lines()) == "quiet precommit: exit 0"
+
+      File.write!(Path.join(root, "input"), "after")
+      other = Gates.tree_hash(root)
+      refute other == tree
+      assert catch_exit(Gates.record_pass(root, other)) == {:shutdown, 75}
+      assert Verdicts.fetch(root, other, "precommit") == nil
+      assert catch_exit(Task.run(["wait", "precommit", id])) == {:shutdown, 75}
+    end
+  end
+
   defp lines do
     receive do
       {:mix_shell, :info, [line]} -> [line | lines()]

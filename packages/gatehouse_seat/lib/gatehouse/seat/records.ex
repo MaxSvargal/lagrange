@@ -62,18 +62,18 @@ defmodule Gatehouse.Seat.Records do
         _ -> []
       end
 
-    for name <- names, waiter = live(Path.join(dir, name)), do: waiter
+    records = for name <- names, path = Path.join(dir, name), do: {path, read(path)}
+    pids = for {_, %{"pid" => pid}} <- records, into: MapSet.new(), do: pid
+    live = MapSet.filter(pids, &alive?/1)
+
+    for {path, record} <- records, waiter = live_record(path, record, live), do: waiter
   end
 
-  defp live(path) do
-    case read(path) do
-      %{"pid" => pid} = waiter ->
-        if alive?(pid), do: Map.put(waiter, "path", path), else: drop(path)
-
-      _ ->
-        drop(path)
-    end
+  defp live_record(path, %{"pid" => pid} = record, live) do
+    if pid in live, do: Map.put(record, "path", path), else: drop(path)
   end
+
+  defp live_record(path, _, _), do: drop(path)
 
   defp drop(path) do
     File.rm(path)
@@ -230,9 +230,10 @@ defmodule Gatehouse.Seat.Records do
   end
 
   defp alive?(pid) do
-    case System.cmd("ps", ["-o", "stat=", "-p", to_string(pid)], stderr_to_stdout: true) do
-      {state, 0} -> not String.starts_with?(String.trim(state), "Z")
-      _ -> false
-    end
+    to_string(pid) == System.pid() or
+      case System.cmd("ps", ["-o", "stat=", "-p", to_string(pid)], stderr_to_stdout: true) do
+        {state, 0} -> not String.starts_with?(String.trim(state), "Z")
+        _ -> false
+      end
   end
 end

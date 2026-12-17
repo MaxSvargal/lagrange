@@ -166,8 +166,14 @@ defmodule Lagrange.Loop.TaskGate do
   """
   @spec submit(map(), (-> map())) :: :ok
   def submit(job, fun) do
-    send(worker(), {:job, job, fun})
-    Process.put(@pending, Map.put(pending(), job.id, job))
+    prior = Process.get(@worker)
+    pid = worker()
+
+    unless prior == pid and Map.has_key?(pending(), job.id) do
+      send(pid, {:job, job, fun})
+      Process.put(@pending, Map.put(pending(), job.id, job))
+    end
+
     :ok
   end
 

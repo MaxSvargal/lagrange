@@ -1299,7 +1299,10 @@ defmodule Gatehouse.Gates do
     tree = if !opts[:all] and !opts[:base], do: tree_hash(Config.root())
 
     case tree && Gatehouse.Verdicts.fetch(Config.root(), tree, "precommit") do
-      %{"status" => "ok"} ->
+      %{"status" => "ok"} = verdict ->
+        if Config.env("GATEHOUSE_PRECOMMIT_JOB"),
+          do: record_pass(Config.root(), tree, verdict["selected"])
+
         Mix.shell().info(
           "precommit: passed on tree #{String.slice(tree, 0, 12)}, nothing to rerun"
         )
@@ -1607,6 +1610,8 @@ defmodule Gatehouse.Gates do
       base: base,
       base_source: Gatehouse.Base.source_label(source)
     }
+
+    record = Gatehouse.Quiet.Precommit.tag(root, record)
 
     Gatehouse.Verdicts.record(
       root,

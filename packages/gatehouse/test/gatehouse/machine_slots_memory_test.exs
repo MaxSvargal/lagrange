@@ -85,10 +85,179 @@ defmodule Gatehouse.MachineSlotsMemoryTest do
   end
 
   describe "the ports" do
-    setup do
+    setup %{tmp_dir: dir} do
+      Config.put_scoped(:env, %{"XDG_STATE_HOME" => dir})
       port = Gatehouse.Ports.heavy_port()
       Config.put_scoped(:heavy_port, port)
       {:ok, port: port}
+    end
+
+    @tag scenario: "testing/FR-9180/S1"
+    test "the next lane cannot retake a port ahead of a slower waiter", %{port: port} do
+      Config.put_scoped(:machine_slots_env, "2")
+      {:ok, higher} = :gen_tcp.listen(port + 3, ip: {127, 0, 0, 1}, active: false)
+      {:ok, held} = :gen_tcp.listen(port + 2, ip: {127, 0, 0, 1}, active: false)
+      parent = self()
+
+      older =
+        Task.async(fn ->
+          HeavyRun.slot("older", fn _ -> send(parent, :older) end, fn
+            true ->
+              send(parent, :queued)
+
+              receive do
+                :resume -> :ok
+              end
+
+            false ->
+              :ok
+          end)
+        end)
+
+      assert_receive :queued, 3_000
+      :gen_tcp.close(held)
+      :gen_tcp.close(higher)
+      second = to_string(port + 3)
+      assert [{"GATEHOUSE_MACHINE_SLOT", ^second}] = HeavyRun.slot("second", & &1)
+      Config.put_scoped(:machine_slots_env, "1")
+
+      newer =
+        Task.async(fn ->
+          HeavyRun.slot("newer", fn _ -> send(parent, :newer) end, fn
+            true -> send(parent, :behind)
+            false -> :ok
+          end)
+        end)
+
+      assert_receive :behind, 3_000
+      refute_received :newer
+      send(older.pid, :resume)
+      assert Task.await(older) == :older
+      assert Task.await(newer) == :newer
+      assert Gatehouse.Seat.waiters(HeavyRun.seat_opts()) == []
+    end
+
+    @tag scenario: "testing/FR-9180/S2"
+    test "a blocked lane can use recovered capacity without changing the plan", %{
+      port: port,
+      tmp_dir: dir
+    } do
+      load = Path.join(dir, "load")
+      File.write!(load, "9999")
+      Config.put_scoped(:loadavg, load)
+      inputs = inputs!(%{@host | cpus: 4, available: 9 * @gb})
+      assert HeavyRun.machine_slots() == 1
+      {:ok, held} = :gen_tcp.listen(port + 2, ip: {127, 0, 0, 1}, active: false)
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          HeavyRun.slot("waiting", fn seat -> send(parent, {:started, seat}) end)
+        end)
+
+      Agent.update(inputs, &%{&1 | available: 12 * @gb})
+      refute_receive {:started, _}, 1_300
+      File.write!(load, "")
+      refute_receive {:started, _}, 1_300
+      File.write!(load, "0")
+      next = to_string(port + 3)
+      assert_receive {:started, [{"GATEHOUSE_MACHINE_SLOT", ^next}]}, 4_000
+      Task.await(task)
+      assert HeavyRun.machine_slots() == 1
+      :gen_tcp.close(held)
+    end
+
+    @tag scenario: "testing/FR-9180/S2"
+    test "a pin holds even after memory and CPU recover", %{port: port} do
+      inputs!(%{@host | cpus: 4})
+      Config.put_scoped(:machine_slots_env, "1")
+      Config.put_scoped(:loadavg, 0)
+      {:ok, held} = :gen_tcp.listen(port + 2, ip: {127, 0, 0, 1}, active: false)
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          HeavyRun.slot(
+            "pinned",
+            fn seat -> send(parent, {:started, seat}) end,
+            &send(parent, {:waiting, &1})
+          )
+        end)
+
+      assert_receive {:waiting, true}, 2_000
+      refute_receive {:started, _}, 1_300
+      :gen_tcp.close(held)
+      assert {:started, [{"GATEHOUSE_MACHINE_SLOT", actual}]} = Task.await(task)
+      assert actual == to_string(port + 2)
+    end
+
+    @tag scenario: "testing/FR-9180/S4"
+    test "a busy higher port still counts below the reserve", %{port: port} do
+      inputs!(%{@host | cpus: 4, available: 5 * @gb})
+      assert HeavyRun.machine_slots() == 1
+      {:ok, other} = :gen_tcp.listen(port + 3, ip: {127, 0, 0, 1}, active: false)
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          HeavyRun.slot("low", fn _ -> send(parent, :entered) end, &send(parent, {:waiting, &1}))
+        end)
+
+      assert_receive {:waiting, true}, 2_000
+      refute_received :entered
+      :gen_tcp.close(other)
+      assert Task.await(task) == :entered
+    end
+
+    @tag scenario: "testing/FR-9180/S5"
+    test "a measured peak limits recovery and the wait is recorded once", %{
+      port: port,
+      tmp_dir: root
+    } do
+      {_, 0} = System.cmd("git", ["init", "-q", "-b", "main"], cd: root)
+      Config.put_scoped(:loadavg, 0)
+      inputs = inputs!(%{@host | cpus: 4, available: 9 * @gb})
+      assert HeavyRun.machine_slots() == 1
+      {:ok, held} = :gen_tcp.listen(port + 2, ip: {127, 0, 0, 1}, active: false)
+      parent = self()
+
+      task =
+        Task.async(fn ->
+          HeavyRun.slot(
+            "measured",
+            fn _ -> send(parent, :started) end,
+            &send(parent, {:waiting, &1}),
+            root: root,
+            lane_cost: 5 * @gb
+          )
+        end)
+
+      assert_receive {:waiting, true}, 2_000
+      Agent.update(inputs, &%{&1 | available: 11 * @gb})
+      refute_receive :started, 1_300
+      Agent.update(inputs, &%{&1 | available: 15 * @gb})
+      assert :started == Task.await(task)
+      :gen_tcp.close(held)
+
+      assert [%{"data" => %{"on" => "machine_slot", "ms" => ms, "port" => claim}}] =
+               Gatehouse.Events.read(root, kind: "wait", with_test: true)
+
+      assert ms > 0 and claim == port + 3
+    end
+
+    @tag scenario: "testing/FR-9180/S3"
+    test "the board counts machine waits separately from running lanes" do
+      pool = Lanes.slot_pool(units: 1, free: fn -> nil end)
+      on_exit(fn -> Process.exit(pool, :kill) end)
+      send(pool, {:take, self()})
+      assert_receive :slot, 2_000
+      send(pool, {:machine_wait, self(), true})
+      assert %{running: 0, waiting: 1} = Lanes.lane_board(pool, [self()])
+      line = Lanes.progress_line(pool, [{"focus", self()}], 60)
+      assert line =~ "running: none; waiting: focus"
+      assert line =~ "machine slots: focus"
+      send(pool, {:machine_wait, self(), false})
+      assert %{running: 1, waiting: 0} = Lanes.lane_board(pool, [self()])
     end
 
     @tag scenario: "testing/FR-1602/S1"

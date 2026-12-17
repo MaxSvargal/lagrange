@@ -152,6 +152,8 @@ defmodule Gatehouse.Config do
     {"GATEHOUSE_PERSON_TASK", :flag, nil,
      "1 marks a person task's own commit, whose Approved-By trailer commit-msg keeps."},
     {"GATEHOUSE_PHASE_LOG", :flag, nil, "1 logs each heavy-run phase with its time."},
+    {"GATEHOUSE_PRECOMMIT_JOB", :text, nil,
+     "The submitting worktree, tree and job id for a detached local precommit."},
     {"GATEHOUSE_PRECOMMIT_FIRST_RED", :flag, nil,
      "1 makes a precommit's first red start no further step under GATEHOUSE_KEEP_GOING=0."},
     {"GATEHOUSE_PREPUSH_BY", :text, nil,

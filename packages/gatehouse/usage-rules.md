@@ -222,6 +222,19 @@
   renders it for a person, and `mix gatehouse.lane.note KIND TEXT [--lane
   PATH]` (`Gatehouse.LaneReport.note/3`, KIND one of
   `Gatehouse.LaneReport.kinds/0`) appends a note at once.
+- For independent work during a local precommit, run
+  `MIX_ENV=test mix gatehouse.quiet precommit --detach` once. Leave this
+  tree unchanged, or add `--snapshot` to work on other files here during
+  the check. Keep dependencies fixed. Run the printed wait command
+  with the same environment. A changed tree needs fresh proof.
+  Submission is pending. Only a matching green result counts. Exit 75
+  gives no proof. A running job keeps its id. Leave hook and loop gates
+  to their owners.
+- `machine slots: NAME waits` means the test child is queued across
+  runners (`testing/FR-9180`). Keep the job, inspect
+  `mix gatehouse.heavy status`, and continue independent work elsewhere
+  until the job finishes. A second run adds contention. Collect the
+  original exit status before claiming a pass.
 - With a `handback: [host:]`, a plain `mix precommit` that waited `tests:
   [offload_wait:]` seconds (60) for a gate slot, or meets a one-minute load
   above the cores, runs on the host's `lagrange-lane-gate` on its exact
