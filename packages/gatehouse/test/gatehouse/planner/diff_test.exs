@@ -10,6 +10,34 @@ defmodule Gatehouse.Planner.DiffTest do
   def read("bin/script"), do: {:ok, "#!/usr/bin/env python3\n"}
   def read(_path), do: {:ok, ""}
 
+  @tag scenario: "testing/FR-1539/S1"
+  test "credo selects existing Elixir files, including priv, outside dependencies and builds" do
+    files =
+      ~w(lib/a.ex test/b_test.exs deps/x/lib/y.ex _build/z.ex README.md lib/d.heex gone.ex priv/seed.exs)
+
+    read = fn
+      "gone.ex" -> {:error, :enoent}
+      _ -> {:ok, ""}
+    end
+
+    assert Diff.plan("credo", files, read) == {:run, ~w(lib/a.ex test/b_test.exs priv/seed.exs)}
+  end
+
+  @tag scenario: "testing/FR-1539/S2"
+  test "credo runs whole for configuration, baseline, lock or uncertain file access" do
+    for path <- ~w(.credo.exs apps/a/.credo.exs .credo-baseline mix.lock) do
+      assert Diff.plan("credo", ["lib/a.ex", path], @read) == {:run, []}
+    end
+
+    assert Diff.plan("credo", ["lib/a.ex"], fn _ -> {:error, :eacces} end) == {:run, []}
+  end
+
+  @tag scenario: "testing/FR-1539/S3"
+  test "credo skips a docs diff and whole mode never narrows" do
+    assert Diff.plan("credo", ~w(README.md assets/app.js), @read) == :skip
+    assert Gatehouse.Planner.Whole.plan("credo", ["lib/a.ex"]) == {:run, []}
+  end
+
   @tag scenario: "testing/FR-1134/S1"
   test "a change to one source file skips shellcheck and formats only that file" do
     changed = ["lib/my_app/notes.ex"]

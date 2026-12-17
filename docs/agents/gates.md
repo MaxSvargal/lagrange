@@ -2,6 +2,15 @@
 
 The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
+## Optional built-in steps
+
+| Step | With `Gatehouse.Planner.Diff` | Whole run |
+| --- | --- | --- |
+| `:credo` | After compile, lint existing changed .ex and .exs files outside deps and _build. Skip an empty set. | Run `mix credo --strict` on a config, baseline or lock change, a read error or a whole plan. |
+
+Choose the step explicitly in the consumer. Keep a whole check before shipping
+to catch interactions between files.
+
 ## Adding a gate
 
 Use the [Gatehouse usage rules](../../packages/gatehouse/usage-rules.md)

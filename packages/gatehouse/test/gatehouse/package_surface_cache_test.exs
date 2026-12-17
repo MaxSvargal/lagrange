@@ -101,6 +101,25 @@ defmodule Gatehouse.PackageSurfaceCacheTest do
     assert {[], ^findings} = run(tmp)
   end
 
+  test "a second tree reuses identical sources and keeps its own consumers", %{tmp_dir: tmp} do
+    fixture(tmp)
+    {first, findings} = run(tmp)
+    assert @api in first
+    other = Path.join(tmp, "copy")
+    File.mkdir_p!(other)
+    File.cp!(Path.join(tmp, ".gatehouse.exs"), Path.join(other, ".gatehouse.exs"))
+    File.cp_r!(Path.join(tmp, "packages"), Path.join(other, "packages"))
+    assert {[], copied} = run(other)
+
+    assert String.replace(inspect(copied), Path.relative_to_cwd(other), Path.relative_to_cwd(tmp)) ==
+             inspect(findings)
+
+    write(other, @user, "defmodule Beta.User do\n  def go, do: :bye\nend\n")
+    assert {[@user], {_, report}} = run(other)
+    assert inspect(report) =~ "unused: Alpha.Api hi/0"
+    assert {[], ^findings} = run(tmp)
+  end
+
   @tag subject: "testing/FR-1052/S2"
   test "an edited consumer is the only file read again, and the export it dropped is reported",
        %{tmp_dir: tmp} do
