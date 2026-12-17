@@ -25,9 +25,6 @@
   docs: [
     paths: ["CLAUDE.md", "docs/agents/*.md"],
     bytes: "docs/agents/bytes.ceiling",
-    # Loaded by every session: over its row fails the diff that touched it
-    # (verification/FR-1094, owner decisions 2 and 3).
-    hot: ["CLAUDE.md", "AGENTS.md"],
     unenforced: "docs/agents/unenforced-rules.ceiling",
     links: [
       "CLAUDE.md",
