@@ -10,8 +10,10 @@
   Caught-by: packages/gatehouse/test/gatehouse/merge_drivers/append_test.exs:21 -- two items appended after the same last item land both, each with its comma
   Fault-injection: packages/gatehouse/lib/gatehouse/merge_drivers/append.ex:81 -- accepted a changed line as an append
   Caught-by: packages/gatehouse/test/gatehouse/merge_drivers/append_test.exs:66 -- a conflict that changes a line refuses, naming its files, and changes nothing
-- [ ] 1.3 Write `landing/FR-007/S1` in `packages/gatehouse/test/gatehouse/worktrees_prune_test.exs`; then `Gatehouse.Worktrees.remove/3` clears the `_build/as-USER` copies as their accounts through `Gatehouse.WorktreeRemoval.clear/2`, and `Gatehouse.Worktrees.Prune` passes its `:removal` option. Fault-injection plan: skip the clear. {tokens: 30000} {tier: standard}
+- [x] 1.3 Write `landing/FR-007/S1` in `packages/gatehouse/test/gatehouse/worktrees_prune_test.exs`; then `Gatehouse.Worktrees.remove/3` clears the `_build/as-USER` copies as their accounts through `Gatehouse.WorktreeRemoval.clear/2`, and `Gatehouse.Worktrees.Prune` passes its `:removal` option. Fault-injection plan: skip the clear. {tokens: 30000} {tier: standard}
   Verify: `mix test test/gatehouse/worktrees_prune_test.exs` green.
+  Fault-injection: packages/gatehouse/lib/gatehouse/worktrees.ex:50 -- skipped the `WorktreeRemoval.clear/2` call
+  Caught-by: packages/gatehouse/test/gatehouse/worktrees_prune_test.exs:76 -- a landed lane's build copy of another account goes as that account; an unlanded one stays
 - [ ] 1.4 Write `spec-process/FR-006/S1` in `packages/gatehouse_openspec/test/task_commit_test.exs`; then one marker pattern in `packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex` read by task_commit, task_ledger, lane and debt. Fault-injection plan: narrow the pattern to `{no-behavior:`. {tokens: 20000} {tier: standard}
   Verify: the task commit, ledger, tier, ready, lane report and debt tests green.
 
