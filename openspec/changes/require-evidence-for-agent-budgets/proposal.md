@@ -1,5 +1,7 @@
 ## Why
 
+See the size finding in `packages/gatehouse/lib/gatehouse/skill_budget.ex:27` and the context builder in `packages/lagrange_loop/lib/lagrange/loop/pack.ex:29`.
+
 A single extra word in an otherwise usable list can stop work. A diagnostic also loses its value if repeated locations crowd out the next fix.
 
 ## What Changes

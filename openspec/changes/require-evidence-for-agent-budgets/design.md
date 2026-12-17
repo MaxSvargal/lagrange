@@ -17,3 +17,49 @@ Use Gatehouse.Finding, Gatehouse.SourceRules, DocRules.Limits, Pack and Prompt. 
 ## Risks / Trade-offs
 
 Advisories may be ignored. Review real regressions and sample the next run before increasing severity. Revert the affected check independently if a consumer loses a diagnostic.
+
+## Forward review
+
+### Related changes
+
+The ratchet headroom change keeps ownership of the ceiling rows. This change decides which findings are advice.
+
+### Options
+
+Raising every limit would move the false refusals and hide useful trends. Keep the counters and their locations.
+
+### Load and time budget
+
+Use the existing source scan and the findings already collected. No extra gate or model turn is required.
+
+### Complexity
+
+Group findings by cause in one pass. Keep the earliest occurrence of each cause ahead of repeated positions.
+
+### Resource bounds
+
+The context pack retains the configured byte limit. The repair prompt keeps its maximum finding count and per-line allowance.
+
+### Recursion and re-entry
+
+Building a prompt reads prior findings once. It never invokes the gate that produced them.
+
+### Failure and degraded mode
+
+A missing router entry still fails. A clipped preview retains a repair hint when available and the full finding remains in the log.
+
+### Security and tenancy
+
+Only existing diagnostic text and paths enter prompts. No additional data source or credential is needed.
+
+### Public interface
+
+Callers receive the existing finding shape. The comment command reports source positions and succeeds on length alone.
+
+### Observability
+
+Compare size-only refusals per run and inspect whether unrelated faults stay visible in the first repair prompt.
+
+### Second and third step
+
+Review the proposed workspace setting separately. Recheck the sample when models or the injected context change.
