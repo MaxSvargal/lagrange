@@ -1,7 +1,7 @@
 defmodule Gatehouse.Steps do
   @moduledoc """
   The built-in steps a keyword `gates:` names: `:compile`, `:"deps.unlock"`,
-  `:format`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
+  `:format`, `:credo`, `:quarantine`, `:graph`, `:"test.affected"`, `:doc_rules`,
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
   `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
@@ -55,6 +55,19 @@ defmodule Gatehouse.Steps do
       run: fn _argv -> subprocess("deps.unlock", ["--check-unused"]) end,
       load: :steady,
       fix: {:run, "mix deps.unlock --unused"}
+    }
+  end
+
+  def step(:credo) do
+    %Step{
+      name: "credo",
+      checks: "Credo in strict mode on the selected sources",
+      command: "credo --strict",
+      scope: "credo",
+      needs: [@compile_step],
+      load: :steady,
+      run: task("credo", ["--strict"]),
+      fix: {:edit, "the findings of mix credo --strict"}
     }
   end
 

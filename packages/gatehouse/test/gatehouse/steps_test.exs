@@ -1,7 +1,32 @@
+defmodule Mix.Tasks.Credo do
+  @moduledoc false
+  use Mix.Task
+  @impl true
+  def run(argv) do
+    if "lib/bad.ex" in argv, do: Mix.raise(Enum.join(argv, " "))
+    argv
+  end
+end
+
 defmodule Gatehouse.StepsTest do
   use ExUnit.Case, async: true
 
   alias Gatehouse.{Finding, Gates, Steps, Table}
+
+  @tag scenario: "testing/FR-1539/S4"
+  test "credo receives strict plus the planned paths and fails on a finding" do
+    step = Steps.step(:credo)
+    assert step.scope == "credo"
+    assert step.run.(["lib/a.ex"]) == ["--strict", "lib/a.ex"]
+    assert_raise Mix.Error, "--strict lib/bad.ex", fn -> step.run.(["lib/bad.ex"]) end
+    assert Gatehouse.Gates.fix_text(step.fix) =~ "mix credo --strict"
+  end
+
+  @tag scenario: "testing/FR-1539/S5"
+  test "credo is opt in" do
+    for gate <- [:precommit, :prepush],
+        do: refute(:credo in Gatehouse.Preset.steps(:product, gate))
+  end
 
   defmodule Found do
     @moduledoc "Every file holds a sleep."

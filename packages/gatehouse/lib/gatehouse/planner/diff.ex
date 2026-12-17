@@ -6,6 +6,7 @@ defmodule Gatehouse.Planner.Diff do
   | step           | runs when a changed path ...                                    | on            |
   |----------------|-----------------------------------------------------------------|---------------|
   | `format`       | is an `.ex`, `.exs` or `.heex` file that still exists, outside `deps/`, `_build/` and a `priv/` other than `priv/repo/`; a changed `.formatter.exs` runs it whole | those files |
+  | `credo` | changed Elixir sources outside builds and dependencies. Config, baseline and lock changes run it whole | those files |
   | `shellcheck`   | is a `.sh`, or an extension-less file with a shell shebang, that still exists; a changed `.shellcheckrc` runs it whole | those files |
   | `test_put_env` | is a `*_test.exs` under a `test/`, or an `.ex` under a `test/support/`; a changed `.gatehouse.exs` or check runs it whole | those files |
   | `ash_codegen`  | is under an `ash_codegen: [projects:]` project's `lib/`, `priv/resource_snapshots/` or `priv/repo/migrations/`; a changed `config/` runs it whole | those projects |
@@ -39,6 +40,33 @@ defmodule Gatehouse.Planner.Diff do
       |> Enum.filter(&(Regex.match?(@source, &1) and not Regex.match?(@outside, &1)))
       |> existing(read)
     )
+  end
+
+  def plan("credo", paths, read) do
+    files = Enum.reject(paths, &Regex.match?(~r{(?:\A|/)(?:deps|_build)/}, &1))
+
+    if Enum.any?(files, &(Path.basename(&1) in ~w(.credo.exs .credo-baseline mix.lock))) do
+      {:run, []}
+    else
+      files
+      |> Enum.filter(&String.ends_with?(&1, [".ex", ".exs"]))
+      |> Enum.reduce_while([], fn path, kept ->
+        case read.(path) do
+          {:ok, _} ->
+            {:cont, [if(String.starts_with?(path, "-"), do: "./" <> path, else: path) | kept]}
+
+          {:error, :enoent} ->
+            {:cont, kept}
+
+          _ ->
+            {:halt, :whole}
+        end
+      end)
+      |> case do
+        :whole -> {:run, []}
+        paths -> Gatehouse.Planner.run_on(Enum.reverse(paths))
+      end
+    end
   end
 
   def plan("shellcheck", paths, read) do

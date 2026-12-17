@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Opt into `:credo` with `Gatehouse.Planner.Diff` to lint changed Elixir files with `--strict` after compile. Changes to .credo.exs, .credo-baseline or mix.lock trigger the full check. Both presets remain unchanged (testing/FR-1539).
+- Package surface discovers consumer directories once per scan and reuses parsed facts for identical content across worktrees. Consumer membership is computed separately in each tree.
+
 - `Gatehouse.SourceRules.UiReachability`, the UI reachability rule of an Ash and Phoenix product (change `check-ui-reachability-on-the-platform`, `verification/FR-9162` to `verification/FR-9165`): listed in `source_rules: [modules:]` with a `source_rules: [ui_reachability: [routers: [...]]]` section, it walks the app's bytecode from the screen entry points and names each action no screen calls, each LiveView route no navigation path or link reaches and each task, unless a row of `config/ui_reachability/*.txt` lists it with a proven kind. A screen derived from an `sdui` UI declaration reaches every action the declaration targets and its route, with no row.
 
 - The trunk `pre-push` reads `mix gatehouse.passed precommit <sha>`, not the `prepush` pass (`testing/FR-1190`, change `land-on-precommit-and-prove-main-after`): a green `precommit` verdict on the pushed tree passes, and a recorded `prepush` pass still does (`testing/FR-9158`). `mix gatehouse.passed.record precommit` records a verdict on the working tree, dirty or not (`testing/FR-1191`), and `mix gatehouse.alias.check` reads `precommit` beside `prepush` (`testing/FR-1286`).
