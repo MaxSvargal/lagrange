@@ -98,3 +98,15 @@ Each scenario has its test in `contract.yaml`. The moved rules keep their tests,
 1. Land the preset with Lagrange's own `ops/` as its first user, so `mix prepush` on Lagrange runs the same steps.
 2. Axonn takes the pin and switches `.gatehouse.exs` to the preset, with skips for any red step. It deletes the forks and burns the skips down in follow-up changes.
 3. Rollback: re-pin. Axonn's forks are restored from git.
+
+## Product Mix tasks in the gate list
+
+For testing/FR-1132 a product can add an existing task directly to a gate.
+The entry `{:catalog, {:mix, ["catalog.check", "--strict"]}, needs: ["compile"]}`
+builds one `Gatehouse.Step`. The first string names a Mix task. The remaining
+strings precede the arguments from the planner. `Gatehouse.Steps.task/2` reruns
+it and handles umbrella tasks. A task failure must also fail the standalone
+`mix gatehouse.step catalog` command with the same diagnostic. A step with no
+`paths:` keeps whole-tree coverage. Set paths only after checking every input.
+The task defines its runner and command. A second check module would send
+standalone execution down a different path and is refused.
