@@ -2202,6 +2202,15 @@ gates/FR-077	fed8ea6c7087
 hosting/FR-007	5565cdc339e4
 	hosting/FR-007/S1	df2608514856
 	hosting/FR-007/S2	6e404ca3c170
+landing/FR-004	198439cd5bcf
+	landing/FR-004/S1	4de85508a887
+landing/FR-005	766fa48aa572
+	landing/FR-005/S1	93e90b2b852c
+	landing/FR-005/S2	ebbae84dcdfb
+landing/FR-006	0f603903e42d
+	landing/FR-006/S1	44f8097beed1
+landing/FR-007	a11cb8b40e03
+	landing/FR-007/S1	016b6de948b3
 metering/FR-001	daca8e3302d6
 	metering/FR-001/S1	aeb1e34522ce
 metering/FR-002	d7e6c1038a6c
@@ -3279,6 +3288,8 @@ sandbox/FR-343	49c8002d4992
 sandbox/FR-346	12c418be079a
 	sandbox/FR-346/S1	5d1ce69d3a7b
 	sandbox/FR-346/S2	78d354325265
+spec-process/FR-006	9017cc22c808
+	spec-process/FR-006/S1	c229829d9824
 tenancy/FR-001	ff7e0a596806
 	tenancy/FR-001/S1	14a65ab17f5a
 	tenancy/FR-001/S2	afc7bb6dc77e
