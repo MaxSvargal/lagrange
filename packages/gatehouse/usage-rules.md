@@ -180,6 +180,10 @@
 - `:usage_rules` belongs in both gates of a project whose `mix.exs` has a
   `usage_rules:` config and the `usage_rules` dependency. It runs
   `mix usage_rules.sync --check` in `dev`, and `mix usage_rules.sync --yes` fixes it.
+- In a keyword `gates:` list, run an existing product Mix task directly, e.g.
+  `{:catalog, {:mix, ["catalog.check", "--strict"]}, needs: ["compile"], paths: ["priv/catalog/**", "lib/mix/tasks/catalog.check.ex"]}`.
+  Each string is one argument. Include all inputs before narrowing `paths:`.
+  Leave it unset for whole-tree checks. Run `mix gatehouse.step catalog` to isolate a failure.
 - `:sobelow` belongs in both gates: it scans the Mix projects under the globs
   of `sobelow: [projects:]` from the root, so `:sobelow` must be in the root's
   dependencies or an umbrella app's. On a diff it scans only the changed

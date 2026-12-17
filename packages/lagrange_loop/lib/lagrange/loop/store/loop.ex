@@ -32,6 +32,8 @@ defmodule Lagrange.Loop.Store.Loop do
       ])
 
       validate(Lagrange.Loop.Store.OutsideRehearsal)
+      change(set_attribute(:phase, :boot))
+      change(set_attribute(:phase_at, &DateTime.utc_now/0))
       change(Lagrange.Loop.Store.LoopMove)
     end
 
@@ -45,6 +47,12 @@ defmodule Lagrange.Loop.Store.Loop do
     destroy :destroy do
       description("Removes a loop a rehearsal left behind (`coding-loop/FR-379`).")
       primary?(true)
+    end
+
+    update :phase do
+      description("Records who is using the loop slot (coding-loop/FR-724).")
+      accept([:phase, :phase_at])
+      require_attributes([:phase, :phase_at])
     end
 
     update :place do
@@ -146,6 +154,8 @@ defmodule Lagrange.Loop.Store.Loop do
     attribute(:code, :string, public?: true)
     attribute(:locks, {:array, :string}, allow_nil?: false, default: [], public?: true)
     attribute(:owner, :string, public?: true)
+    attribute(:phase, :atom, constraints: [one_of: [:boot, :turn, :gate, :wait]], public?: true)
+    attribute(:phase_at, :utc_datetime_usec, public?: true)
     attribute(:finished_at, :utc_datetime_usec, public?: true)
     create_timestamp(:inserted_at)
   end

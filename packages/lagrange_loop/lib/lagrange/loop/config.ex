@@ -134,6 +134,7 @@ defmodule Lagrange.Loop.Config do
     forbidden_env: [],
     tools: [],
     lanes: nil,
+    gate_waits: nil,
     load_per_core: 2.0,
     plan: nil,
     budget: [],
@@ -313,6 +314,7 @@ defmodule Lagrange.Loop.Config do
     |> Keyword.put(:tiers, tiers)
     |> Keyword.put(:ladder, Lagrange.Loop.Turn.Ladder.check!(section[:ladder], tiers))
     |> Keyword.put(:lanes, lanes!(section[:lanes]))
+    |> Keyword.put(:gate_waits, gate_waits!(section[:gate_waits]))
     |> Keyword.put(:load_per_core, load_per_core!(section[:load_per_core]))
     |> Keyword.update!(:budget, &budget_setting!/1)
     |> Keyword.update!(:skills, &Keyword.merge(@skills, &1))
@@ -1162,6 +1164,16 @@ defmodule Lagrange.Loop.Config do
               "the #{role} must run on another model than the role it checks"
     end
   end
+
+  defp gate_waits!(nil), do: nil
+  defp gate_waits!(n) when is_integer(n) and n > 0, do: n
+
+  defp gate_waits!(value),
+    do:
+      raise(
+        ArgumentError,
+        "loop: [gate_waits:] must be a positive integer, got #{inspect(value)}"
+      )
 
   defp lanes!(nil), do: nil
   defp lanes!(n) when is_integer(n) and n > 0, do: n

@@ -287,7 +287,9 @@ defmodule Lagrange.Loop.Status do
     seat = Lagrange.Loop.Seat.days(root, dates, now)
     failed = Lagrange.Loop.Failures.days(root, dates)
 
-    [health_metrics(root, days, now), figures, wakes, blocked, seat, failed]
+    turns = Lagrange.Loop.TurnShare.days(dates, events)
+
+    [health_metrics(root, days, now), figures, wakes, blocked, seat, failed, turns]
     |> Enum.zip_with(fn maps -> Enum.reduce(maps, &Map.merge(&2, &1)) end)
   end
 

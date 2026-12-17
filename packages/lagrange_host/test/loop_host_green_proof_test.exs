@@ -126,6 +126,8 @@ exit 0
           vars:
             %{
               "lagrange_loop_group" => group(),
+              "lagrange_loop_slice_units" => Path.join(dir, "systemd"),
+              "lagrange_loop_watch_units" => Path.join(dir, "systemd"),
               "lagrange_loop_mirror_root" => Path.join(dir, "srv/git"),
               "lagrange_loop_mirror_owner" => user(),
               "lagrange_loop_key_owner" => user(),

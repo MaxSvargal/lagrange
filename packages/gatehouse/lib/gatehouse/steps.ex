@@ -5,7 +5,8 @@ defmodule Gatehouse.Steps do
   `:codemap`, `:complexity`, `:deprecations`, `:"deps.audit"`, `:registries`,
   `:tier`, `:connection`, `:ash_codegen`, `:sobelow`, `:source_rules`, `:text`,
   `:doc_links`, `:prompt_names`, `:rule_checks`, `:doctests`, `:dsl_examples`, `:dsl_rules`, `:readonly`, `:test_integrity`, `:usage_rules`, `:shebang_mode`, `:shellcheck`, `:alias_check`, `:template_lock`, `:domain_boundaries`, `:ceilings`, `:retired_helpers`, `:time_budget`, `:upstream_pins`, `:generated`, `:"generated.heavy"` and `:deps_own`, plus
-  `{name, check_module}` for a `Gatehouse.Check`, and an extension's own
+  `{name, check_module}` for a `Gatehouse.Check`,
+  `{name, {:mix, [task | args]}, options}` for a product task, and an extension's own
   `Gatehouse.Step`. `Gatehouse.Preset` names the
   steps of a preset (`testing/FR-1132`).
   """
@@ -22,12 +23,18 @@ defmodule Gatehouse.Steps do
   def defaults(:prepush), do: defaults(:precommit) ++ [:"test.affected"]
   def defaults(_gate), do: [:compile, :"deps.unlock", :format, :quarantine]
 
+  @type entry ::
+          atom()
+          | {atom() | String.t(), module()}
+          | Step.t()
+          | {atom() | String.t(), {:mix, [String.t(), ...]}, keyword()}
+
   @doc "The steps the entries name, in order."
-  @spec build([atom() | {atom() | String.t(), module()} | Step.t()]) :: [Step.t()]
+  @spec build([entry()]) :: [Step.t()]
   def build(entries), do: Enum.map(entries, &step/1)
 
   @doc "The built-in step an entry names."
-  @spec step(atom() | {atom() | String.t(), module()} | Step.t()) :: Step.t()
+  @spec step(entry()) :: Step.t()
   def step(:compile) do
     %Step{
       name: @compile_step,
@@ -523,6 +530,20 @@ defmodule Gatehouse.Steps do
           {:edit,
            "the override above: drop it to follow the upstream, or name the reason in a comment above it"}
     }
+  end
+
+  def step({name, {:mix, [task_name | args] = argv}, opts})
+      when is_binary(task_name) and task_name != "" and is_list(args) and is_list(opts) do
+    unless Enum.all?(args, &is_binary/1),
+      do: raise(ArgumentError, "gates: #{name} needs string arguments for #{task_name}")
+
+    if Enum.any?([:name, :run, :check, :command], &Keyword.has_key?(opts, &1)),
+      do: raise(ArgumentError, "gates: #{name} cannot override its Mix step identity or runner")
+
+    command = Enum.join(argv, " ")
+    defaults = [actor: true, checks: command, fix: {:edit, "the findings of mix #{task_name}"}]
+    fixed = [name: to_string(name), command: command, run: task(task_name, args)]
+    struct!(Step, Keyword.merge(defaults, opts) |> Keyword.merge(fixed))
   end
 
   def step({name, check}) when is_atom(check) do

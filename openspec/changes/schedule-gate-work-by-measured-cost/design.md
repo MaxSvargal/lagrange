@@ -35,11 +35,37 @@ D3. One record per product per host. The `loop_host` role links `<clone>/.git/ga
 
 D4. Order by failure rate over duration. Among steps that are ready together and wait for a slot (`slot: "step"`, `testing/FR-1115`), start the one with the highest `p/t` first, `p` the share of the last 50 graded runs of this gate in which the step failed, `t` the median seconds of its passing runs, both from `gate_step` events. This minimises the expected time to the first failure when steps run one at a time (swapping neighbours `a`, `b` changes it by `t_a * p_b - t_b * p_a`). Fewer than 20 counted runs keeps list order; `p = 0` goes last in list order; `needs` and `after` win. Alternative: a new step history file. Rejected: `gate_step` events already hold status, seconds and tree.
 
+Replay on 2026-12-17, before enabling the ordering. Read the last 50 complete graded prepush runs per checkout. For each run, score only from its preceding 50 runs. Keep steps with fewer than 20 observations in position. Sum recorded step seconds through the first failure on red runs. This serial estimate ignores parallelism, dependencies and queue delays, so it cannot predict elapsed time on a live host.
+
+| Host and log | Runs | Runs with two ranked steps | Red runs | List order, mean seconds | Ranked, mean seconds |
+|---|---:|---:|---:|---:|---:|
+| dev-server loop, Lagrange | 50 | 18 | 46 | 4486.41 | 4059.59 |
+| dev-server prepush, Lagrange | 50 | 41 | 28 | 4377.32 | 3352.54 |
+| dev-server loop, RESHER | 13 | 0 | 12 | 3627.72 | 3627.72 |
+| dev-server prepush, RESHER | 21 | 0 | 12 | 2629.82 | 2629.82 |
+| check-178 prepush, Lagrange | 21 | 0 | 9 | 226.16 | 226.16 |
+| check-178 prepush, RESHER | 9 | 0 | 4 | 1760.55 | 1760.55 |
+
+The two loop logs on check-178 each held one run. None of the RESHER logs supported reordering. Retain the existing order there until evidence accumulates. The gate shares the events read for the cheap stage. A run with incomplete or ambiguous step grouping contributes no data.
+
 D5. One pack. All selected files are packed longest-first into `N` bins, `N` the host's test slots (`Gatehouse.HeavyRun` lane slots, sized by the admission of `keep-the-loop-host-inside-its-memory`). A file whose recorded time exceeds `total / N` is split by test name using the recorded per-test times when the module has no shared `setup_all`. Unrecorded files take the median. Alternative: work stealing from a shared queue. Kept as a follow-up.
+
+Implementation review, 2026-12-17. `Gatehouse.Tests.Lanes.affected_lanes/4` already shares a queue across directories. It preserves risk rank, held tags and serial partitions (testing/FR-1243, FR-1360 and FR-1508). D5's static bins would discard these constraints. Compare the actual longest worker against that queue before changing it. Splitting by name still needs evidence that the file has no shared setup.
 
 D6. Landing queue batches. The queue takes up to `k` ready heads, merges them in a throwaway worktree on the base, looks up the merge tree (D1), else runs one prepush there and records it; green advances the base to the merge by the existing compare-and-swap (`land.ex:6-9`). Red bisects: the first half, then the second, down to one head; the culprit returns with its findings. A head that does not merge cleanly leaves the batch. `k` in `1..8` maximises `k / (1 + E[extra runs])` under the red rate `p` of the last 50 graded `handback` verdicts (`E` about `k * p * log2(k)` for small `p`): 8 at `p = 0`, 1 above 0.3.
 
 D7. Platform tests once per platform commit. A product gate step qualifies to move when it asserts platform behaviour, depends only on the pinned platform commit, and a platform test can state the same assertion. The platform runs it and writes a row `{platform_commit, test, status}`; the product's thin check `mix gatehouse.platform.check` reads the row for its pin and fails on a missing or red row, plus one smoke assertion of the contract (the hook protocol version and entry points). RESHER candidates, from its aliases only: `test/hooks/hooks_test.sh`, `approve_flow_test.sh`, `write_gaps_test.sh` (each in `precommit` and `prepush`), and `test/skill_budget_test.sh` only if it checks a platform skill. Task 6.1 confirms by reading them in a RESHER checkout. Product rules (`resher.cleanroom.check`, `resher.lint.*`, `deps.audit`, `sobelow`, `mutants.check`, `resher.coverage` and the like) stay.
+
+RESHER review on 2026-12-17. None of the four checks depends on the platform SHA alone.
+
+| Script | Decision and reason |
+|---|---|
+| `test/hooks/hooks_test.sh` | Keep in the product. The input is the product's protected paths and hook entry points. Approval command names occur as test data. |
+| `test/hooks/approve_flow_test.sh` | Keep in the product. The tested parser and approval policy are the product's shell hooks. |
+| `test/hooks/write_gaps_test.sh` | Keep in the product. The fixture exercises local write protection and the rules for published Git refs. |
+| `test/skill_budget_test.sh` | Keep in the product. Both the descriptions and the diagnostic threshold come from the consumer. |
+
+There is no test to port for 6.3 from this set. Avoid adding an empty platform check to the consumer. Revisit if ownership of a hook moves to the platform.
 
 D8. Referenced, not restated: host admission by memory and cores belongs to `keep-the-loop-host-inside-its-memory`; flaky quarantine with an owner and an expiry is `testing/FR-050` and needs nothing here; the alias that records no pass is `record-a-pass-from-a-products-own-prepush`.
 
