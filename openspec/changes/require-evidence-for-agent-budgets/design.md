@@ -26,7 +26,7 @@ The ratchet headroom change keeps ownership of the ceiling rows. This change dec
 
 ### Options
 
-Raising every limit would move the false refusals and hide useful trends. Keep the counters and their locations.
+Two-way door: restore the previous severity independently of the counters. Raising every limit would move the false refusals and hide useful trends. Keep the counters and their locations.
 
 ### Load and time budget
 
