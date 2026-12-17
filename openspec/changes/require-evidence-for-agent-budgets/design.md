@@ -62,4 +62,4 @@ Compare size-only refusals per run and inspect whether unrelated faults stay vis
 
 ### Second and third step
 
-Review the proposed workspace setting separately. Recheck the sample when models or the injected context change.
+The owner enabled advisory workspace sizes on 2026-12-17. Recheck the sample when models or the injected context change.
