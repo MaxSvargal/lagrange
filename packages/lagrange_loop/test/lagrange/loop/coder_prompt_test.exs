@@ -44,8 +44,8 @@ defmodule Lagrange.Loop.CoderPromptTest do
     root = repo!(dir, change(false), config: "[skills: [code: \"openspec-apply-change\"]]")
     {{:ok, :converged, loop}, script} = run_loop(root, ["chg"], [%{write: %{"lib/a.ex" => "a"}}])
     [first] = ScriptedAgent.requests(script)
-    assert first.prompt =~ "Handle the thing"
-    assert first.prompt =~ "{#fixture-x/FR-009/S1}"
+    assert length(:binary.matches(first.prompt, "Handle the thing")) == 1
+    assert length(:binary.matches(first.prompt, "{#fixture-x/FR-009/S1}")) == 1
     assert first.prompt =~ "## Handoff"
     refute first.prompt =~ "/openspec-apply-change"
     {:ok, log} = Log.text(root, String.slice(loop.id, 0, 8))

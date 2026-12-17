@@ -601,12 +601,23 @@ defmodule Lagrange.Loop.Prompt do
   @findings_shown 20
   @finding_chars 300
 
+  defp select_findings(findings) do
+    unique = Enum.uniq(findings)
+
+    if length(unique) <= @findings_shown do
+      {unique, []}
+    else
+      causes = Enum.uniq_by(unique, &{&1[:step], &1[:rule], &1.message, &1[:fix]})
+      Enum.split(Enum.uniq(causes ++ unique), @findings_shown)
+    end
+  end
+
   @doc "How many findings a prompt lists (`coding-loop/FR-279`)."
   @spec findings_shown() :: pos_integer()
   def findings_shown, do: @findings_shown
 
   @doc """
-  A titled list of the first `findings_shown/0` findings, each cut to a
+  A titled list of up to `findings_shown/0` findings, distinct causes first when full, each cut to a
   line, then the count of the rest and the gate log that holds them; the
   empty string when there are none (`coding-loop/FR-279`).
   """
@@ -614,13 +625,15 @@ defmodule Lagrange.Loop.Prompt do
   def findings(_title, []), do: ""
 
   def findings(title, findings) do
-    {shown, rest} = Enum.split(findings, @findings_shown)
+    {shown, rest} = select_findings(findings)
 
     "#{title}:\n" <>
       Enum.map_join(shown, "\n", fn f ->
         place = Enum.join(Enum.reject([f.file, f.line], &is_nil/1), ":")
         fix = if f.fix, do: " (fix: #{f.fix})", else: ""
-        Progress.cut("- #{place} #{f.message}#{fix}", @finding_chars)
+        line = "- #{place} #{f.message}"
+        room = max(div(@finding_chars, 2), @finding_chars - String.length(fix))
+        Progress.cut(Progress.cut(line, room) <> fix, @finding_chars)
       end) <> "\n" <> rest(rest)
   end
 
@@ -633,7 +646,7 @@ defmodule Lagrange.Loop.Prompt do
   """
   @spec red_commit(String.t(), String.t(), [map()]) :: String.t()
   def red_commit(task, sha, findings) do
-    {shown, rest} = Enum.split(findings, @findings_shown)
+    {shown, rest} = select_findings(findings)
 
     "The gate on the commit of task #{task} (#{String.slice(sha, 0, 12)}) is red; fix these findings first:\n" <>
       Enum.map_join(shown, "\n", fn f ->

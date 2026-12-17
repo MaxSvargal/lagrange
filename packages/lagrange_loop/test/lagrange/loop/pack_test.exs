@@ -75,6 +75,19 @@ defmodule Lagrange.Loop.PackTest do
     refute pack =~ "other"
   end
 
+  test "the owner of the requested function precedes unrelated fallback spans", %{tmp_dir: dir} do
+    source =
+      Enum.map_join(1..8, "\n", fn i ->
+        "defmodule Part#{i} do\n  def work#{i}(), do: :ok\nend"
+      end)
+
+    tree(dir, %{"lib/a.ex" => source})
+    pack = Pack.build(dir, task(%{text: "work8/0", paths: ["lib/a.ex"]}))
+    assert pack =~ "`Part8` 22-24"
+    assert pack =~ "`work8/0` at 23"
+    refute pack =~ "`Part1`"
+  end
+
   @tag scenario: "coding-loop/FR-1872/S2"
   test "a path missing from the tree is a new file", %{tmp_dir: dir} do
     pack = dir |> tree() |> Pack.build(task(%{paths: ["lib/new.ex"]}))
@@ -104,6 +117,22 @@ defmodule Lagrange.Loop.PackTest do
     tree(dir, %{"packages/app_x/test/b_test.exs" => "x\n"})
     pack = Pack.build(dir, task(%{paths: ["test/b_test.exs"], apps: ["app_x"]}))
     assert pack =~ "`packages/app_x/test/b_test.exs` 1 lines"
+  end
+
+  test "the previous error fits its byte allowance including the ellipsis", %{tmp_dir: dir} do
+    red = String.duplicate("я", 210)
+    pack = dir |> tree() |> Pack.build(task(), red: red)
+    assert pack =~ "Last red of this task: " <> String.duplicate("я", 198) <> "..."
+    assert String.valid?(pack)
+
+    fixed = Pack.build(dir, task(), red: "a.ex:4 " <> red <> " (fix: retry the check)")
+    assert fixed =~ "a.ex:4 "
+    assert fixed =~ "... (fix: retry the check)"
+    assert String.valid?(fixed)
+
+    exact = "a.ex:4 (fix: " <> String.duplicate("я", 193) <> ")"
+    assert byte_size(exact) == 400
+    assert Pack.build(dir, task(), red: exact) =~ exact
   end
 
   @tag scenario: "coding-loop/FR-1872/S4"
@@ -140,20 +169,37 @@ defmodule Lagrange.Loop.PackTest do
   test "a cut is at a line boundary and counted", %{tmp_dir: dir} do
     paths = for i <- 1..10, do: "lib/f#{i}.ex"
     tree(dir, Map.new(paths, &{&1, "x\ny\n"}))
-    line = "- `lib/f1.ex` 2 lines"
     head = "## Context pack\n\nFiles and tests the task names (path, lines, spans):\n"
-    cap = byte_size(head) + 4 * (byte_size(line) + 1)
+    body = head <> Enum.map_join(1..4, "\n", &"- `lib/f#{&1}.ex` 2 lines")
+    cap = byte_size(body <> "\n(pack cut at 000 bytes, 6 lines left out)")
 
     pack = Pack.build(dir, task(%{paths: paths, text: "none"}), cap: cap)
 
-    assert byte_size(pack) <= cap + 60
+    assert byte_size(pack) == cap
     assert length(Regex.scan(~r/^- `lib\/f\d+\.ex` 2 lines$/m, pack)) == 4
     assert pack =~ ~r/\(pack cut at #{cap} bytes, 6 lines left out\)\z/
+  end
+
+  test "a byte boundary keeps a whole task or omits it, including the cut notice", %{tmp_dir: dir} do
+    tree(dir)
+    one = task(%{text: String.duplicate("я", 50), paths: []})
+    full = Pack.build(dir, one, text: true)
+    size = byte_size(full)
+
+    assert Pack.build(dir, one, text: true, cap: size) == full
+
+    for cap <- 1..(size - 1) do
+      pack = Pack.build(dir, one, text: true, cap: cap)
+      assert byte_size(pack) <= cap
+      assert String.valid?(pack)
+      refute pack =~ "я"
+    end
   end
 
   @tag scenario: "coding-loop/FR-1873/S2"
   test "zero is off", %{tmp_dir: dir} do
     assert dir |> tree() |> Pack.build(task(), cap: 0) == ""
+    assert Pack.build(dir, task(%{paths: []})) == ""
   end
 
   @tag scenario: "coding-loop/FR-1873/S3"

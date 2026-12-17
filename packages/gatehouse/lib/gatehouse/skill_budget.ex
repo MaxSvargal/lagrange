@@ -1,6 +1,6 @@
 defmodule Gatehouse.SkillBudget do
   @moduledoc """
-  Model-invoked skill descriptions stay within a word ceiling, and the router
+  The word count of model-invoked descriptions is advisory. The router
   skill names every user-invoked skill and is user-invoked itself.
 
   The `skill_budget:` section of `.gatehouse.exs`: `ceiling:` (words),
@@ -20,7 +20,7 @@ defmodule Gatehouse.SkillBudget do
   def settings(root \\ Config.root()),
     do: :skill_budget |> Config.section(root) |> Keyword.validate!(@settings)
 
-  @doc "The word ceiling on model-invoked skill descriptions."
+  @doc "The word reference for model-invoked skill descriptions."
   def ceiling(root \\ Config.root()), do: settings(root)[:ceiling]
 
   @impl true
@@ -40,7 +40,10 @@ defmodule Gatehouse.SkillBudget do
         |> Enum.sort_by(& &1.words, :desc)
         |> Enum.map_join(", ", &"#{&1.name} #{&1.words}")
 
-      [finding(nil, "model-invoked descriptions total #{loaded} words, past #{ceiling}: #{top}")]
+      size =
+        finding(nil, "model-invoked descriptions total #{loaded} words, past #{ceiling}: #{top}")
+
+      [%{size | advisory: true}]
     else
       []
     end

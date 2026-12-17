@@ -308,10 +308,10 @@ A product's web app is no shared home: web code two apps share goes to a package
 - Comments: the moduledoc states the job, the contract and the requirement
   id; history is in git. No restating the code, the spec or tasks.md, no
   decision records, no narration; a comment earns its place only for a
-  present trap the code cannot show. Budget: a moduledoc of 40 lines in `lib` and 25 in `test`, a comment block of 12
+  present trap the code cannot show. Advisory sizes are 40 lines for a
+  moduledoc in `lib`, 25 in `test`, a comment block of 12
   lines, and one `⚠️` of at most 3 lines per block, before a present trap
-  only. A block that must stay long (a state table) carries
-  `lint.comments:long`. (check: source_rules)
+  only. A state table can keep its length. Mark it `lint.comments:long` to suppress the advice. (check: source_rules)
 
 ## Web layer
 

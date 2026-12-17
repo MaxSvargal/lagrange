@@ -2834,7 +2834,7 @@ defmodule Lagrange.Loop.Runner do
   defp first_attempt(st, run, task, start_check, {skill, switched, mode}) do
     {st, stall} = stall_for(st, task)
     ctx = Map.put(context(st, task, start_check, skill, switched), :stall, stall)
-    ctx = Map.put(ctx, :pack, pack(st, task, skill, stall))
+    ctx = Map.put(ctx, :pack, pack(st, task, stall))
     ctx = Map.put(ctx, :gate_red, gate_red(st, task))
     kind = if mode == :same, do: Turn.Next, else: Turn.First
 
@@ -3493,10 +3493,9 @@ defmodule Lagrange.Loop.Runner do
     end
   end
 
-  defp pack(st, task, skill, stall) do
+  defp pack(st, task, stall) do
     Pack.build(st.worktree, task,
       cap: st.config[:pack_bytes],
-      text: not is_binary(skill),
       red: stall && stall["finding"]
     )
   end

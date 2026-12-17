@@ -53,6 +53,33 @@ defmodule Lagrange.Loop.PromptBudgetTest do
     refute Prompt.findings("Open findings", Enum.take(found, 3)) =~ "more findings"
   end
 
+  test "duplicate findings leave space for the next distinct repair" do
+    [first, second] = many(2)
+    fixes = List.duplicate(first, Prompt.findings_shown()) ++ [second]
+
+    assert Prompt.findings("Fix", fixes) == Prompt.findings("Fix", [first, second])
+
+    assert Prompt.red_commit("1.1", "a1", fixes) ==
+             Prompt.red_commit("1.1", "a1", [first, second])
+  end
+
+  @tag scenario: "verification/FR-9169/S3"
+  test "repeated locations leave room for another cause and a fix" do
+    [sample | _] = many(1)
+
+    repeated =
+      for i <- 1..Prompt.findings_shown(), do: %{sample | message: "missing header", line: i}
+
+    other = %{sample | line: 99, fix: "use the declared key"}
+    shown = Prompt.findings("Repair", repeated ++ [other])
+    assert shown =~ ":1 missing header"
+    assert shown =~ ":99 task 1"
+    assert shown =~ other.fix
+    assert shown =~ @log
+    assert shown =~ "1 more findings"
+    assert Prompt.red_commit("1.1", "abcd", repeated ++ [other]) =~ ":99 task 1"
+  end
+
   @tag scenario: "coding-loop/FR-279/S2"
   test "a first turn halted over the budget before any tool call parks blocked with the sizes",
        %{dir: dir} do

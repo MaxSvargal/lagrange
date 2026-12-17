@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Ops.CommentBudget do
 
   @moduledoc """
   List every block over the comment budget in the `.ex` and `.exs` files under
-  the paths, touched by the diff or not, and fail when there is one. From the
+  the paths, including untouched files. Overruns are advisory. From the
   repository root:
 
       mix ops.comment_budget PATH...
@@ -26,7 +26,7 @@ defmodule Mix.Tasks.Ops.CommentBudget do
         for %{file: file, line: line, message: message} <- found,
             do: Mix.shell().info("#{file}:#{line}: #{message}")
 
-        Mix.raise("comment_budget: #{length(found)} blocks over the budget")
+        :ok
     end
   end
 end

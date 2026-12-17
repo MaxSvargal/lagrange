@@ -7,6 +7,16 @@
   the merge lines to `.gitattributes` and registers the merge driver. Run
   `mix precommit` before each commit. `mix gatehouse.merge_driver` registers
   the driver in another clone; `mix setup` runs it.
+- Before blocking a change, show a harmful defect the current checks miss.
+  Prefer prevention by construction or extend the existing owner's check.
+  Exercise a failing and a valid example. Scope the step to its inputs,
+  report the location and fix, and weigh delay and false alarms against
+  the harm. Keep subjective guidance advisory. Test shared logic here
+  and only the product-specific wiring in the product.
+- Use evidence in the unit a budget counts. A historical size is a
+  diagnostic reference. Blocking needs measured harm or a documented
+  capacity constraint. Revisit when the workload changes. SkillBudget
+  reports description words as advice and keeps router failures separate.
 - A check that only advises implements `blocking?/0` returning `false`: its
   findings print and the step passes.
 - `mix gatehouse.step NAME [--format json]` runs one step alone for another

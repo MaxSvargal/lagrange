@@ -24,6 +24,7 @@ defmodule Gatehouse.SkillBudgetTest do
       )
     end
 
+    @tag scenario: "verification/FR-9169/S1"
     @tag subject: "Gatehouse.SkillBudget/descriptions-within-ceiling"
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "model-invoked descriptions past the ceiling are named; typed ones are free", %{
@@ -44,10 +45,12 @@ defmodule Gatehouse.SkillBudgetTest do
 
       skill(dir, "one-more", 1, false)
 
-      assert [%{message: "model-invoked descriptions total 561 words" <> _}] =
-               SkillBudget.findings(dir)
+      assert [finding] = SkillBudget.findings(dir)
+      assert finding.message =~ "561 words, past 560"
+      refute Gatehouse.Finding.blocks?(finding, Gatehouse.Check.blocking?(SkillBudget))
     end
 
+    @tag scenario: "verification/FR-9169/S2"
     @tag subject: "Gatehouse.SkillBudget/router-names-typed-skills"
     @tag tmp_dir: Gatehouse.Tests.TmpDir.run()
     test "a typed skill the router does not name, and a model-invoked router, are named", %{
@@ -57,7 +60,12 @@ defmodule Gatehouse.SkillBudgetTest do
       skill(dir, "acme", 3, false)
       skill(dir, "hidden", 3, true)
 
-      assert [unlisted, router] = SkillBudget.findings(dir)
+      skill(dir, "large", 560, false)
+      assert [size, unlisted, router] = SkillBudget.findings(dir)
+      blocks = Gatehouse.Check.blocking?(SkillBudget)
+      refute Gatehouse.Finding.blocks?(size, blocks)
+      assert Gatehouse.Finding.blocks?(unlisted, blocks)
+      assert Gatehouse.Finding.blocks?(router, blocks)
       assert unlisted.file == ".claude/skills/hidden/SKILL.md"
       assert router.file == ".claude/skills/acme/SKILL.md"
     end

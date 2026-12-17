@@ -2,6 +2,41 @@
 
 The steps are the aliases in `mix.exs`; this page is why they sit where they do.
 
+## Adding a gate
+
+Use the [Gatehouse usage rules](../../packages/gatehouse/usage-rules.md)
+when deciding whether a check should block. Put the evidence in the
+existing design or review. No extra form or gate is required.
+
+First try a type, a database constraint or a declaration that prevents
+the defect. If a check already catches it, point to that check. Keep an
+independent oracle when the declaration itself can be wrong, for example
+an incorrect permission or rounding rule. A word in a prompt tells us
+nothing about the resulting behaviour. Review prose and sample outcomes
+instead of matching phrasing.
+
+Prefer a scoped step with a reproducible counterexample, a valid neighbour
+and a concrete fix. Fall back to broader coverage when inputs are unknown.
+Report independent causes together. For uncertain rules start with advice
+and inspect real false positives, developer wait and repair turns before
+making them mandatory. Retire a duplicate only after the retained check
+catches the same fault.
+
+### Evidence for a budget
+
+State what is counted and where it is loaded. Link the measurement,
+workload and version in the existing design. Compare accepted output,
+false refusals, missed defects, wait and total cost including repairs.
+Try values on both sides of the boundary. A size snapshot warrants a
+warning. A new blocking limit needs measured harm or a documented
+capacity limit. Revisit when the model, workload or delivery changes.
+
+The workspace still marks always-loaded docs as hot until an owner
+changes that setting. A hot overrun fails only the diff that touches it.
+Skill description size and comment length give advice. An unreachable
+skill, a malformed setting or an invalid router still requires a fix.
+The context pack cuts optional text to fit its byte allowance.
+
 ## Tiers
 
 | Tier | Runs | What |

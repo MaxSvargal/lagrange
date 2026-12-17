@@ -1,6 +1,6 @@
 defmodule Ops.Gates.SourceRules.CommentBudget do
   @moduledoc """
-  A block over the comment budget the diff adds a line to is refused
+  A block over the comment budget the diff adds a line to is reported
   (`docs/agents/conventions.md`, "Comments"): a moduledoc over 40 lines in
   `lib` or 25 in `test`, a run of `#` lines over 12, a `⚠️` warning (its line
   to the next `⚠️` or the end of its block) over 3 lines, a second `⚠️` in
@@ -30,7 +30,7 @@ defmodule Ops.Gates.SourceRules.CommentBudget do
         file =~ @source,
         %{line: line, to: to} = overrun <- overruns(root, [file]),
         touched == :all or Enum.any?(touched, &(&1 in line..to)),
-        do: %{file: file, line: line, message: overrun.message}
+        do: %{file: file, line: line, message: overrun.message, report: true}
   end
 
   defp of_file(root, file) do
