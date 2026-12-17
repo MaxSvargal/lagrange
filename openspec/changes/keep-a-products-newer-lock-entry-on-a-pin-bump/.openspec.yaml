@@ -2,6 +2,7 @@ schema: lagrange
 created: 2026-12-15
 status: draft
 level: platform
+metric: pin_bumps_stopped_at_deps_update lower
 depends_on: []
 blast_radius: contained
 autonomy: unattended
