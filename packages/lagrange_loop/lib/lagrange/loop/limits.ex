@@ -140,6 +140,28 @@ defmodule Lagrange.Loop.Limits do
     end
   end
 
+  @doc "The wait bound defaults to the resolved turn limit (coding-loop/FR-724)."
+  def gate_waits({config, turns}), do: config[:gate_waits] || turns
+
+  @doc false
+  def waiting_units([]), do: 0
+
+  def waiting_units(owners) do
+    Loop
+    |> Ash.Query.filter(owner in ^owners and is_nil(outcome) and phase in [:gate, :wait])
+    |> Ash.Query.select([:owner])
+    |> Ash.read!()
+    |> MapSet.new(& &1.owner)
+    |> MapSet.size()
+  end
+
+  @doc false
+  def memory_slots(path, cost) do
+    if bytes = slice_memory(path) || total_memory() do
+      max(div(bytes, cost || @run_memory), 1)
+    end
+  end
+
   defp slice_memory(nil), do: nil
 
   defp slice_memory(path) do

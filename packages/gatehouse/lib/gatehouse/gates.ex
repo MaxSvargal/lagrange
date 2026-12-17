@@ -1690,7 +1690,18 @@ defmodule Gatehouse.Gates do
     if start != nil and clean_head(root) == start do
       {tree, 0} = System.cmd("git", ["rev-parse", start <> "^{tree}"], cd: root)
       File.mkdir_p!(Path.dirname(ledger(gate, root)))
-      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{String.trim(tree)}\n", [:append])
+      tree = String.trim(tree)
+      File.write!(ledger(gate, root), "#{gate}\t#{start}\t#{tree}\n", [:append])
+
+      if to_string(gate) == "prepush" do
+        Gatehouse.Verdicts.record(root, %{
+          gate: "prepush",
+          tree: tree,
+          commit: start,
+          status: "ok"
+        })
+      end
+
       :recorded
     else
       {:dirty, start}
@@ -1714,12 +1725,34 @@ defmodule Gatehouse.Gates do
   @spec passed?(atom() | String.t(), String.t(), Path.t()) :: boolean()
   def passed?(gate, commit, root \\ Config.root()) do
     with {sha, 0} <-
-           System.cmd("git", ["rev-parse", "--verify", "-q", commit <> "^{commit}"], cd: root),
-         {:ok, text} <- File.read(ledger(gate, root)) do
-      row = "#{gate}\t#{String.trim(sha)}\t"
-      text |> String.split("\n") |> Enum.any?(&String.starts_with?(&1, row))
+           git(root, ["rev-parse", "--verify", "--end-of-options", commit <> "^{commit}"]),
+         sha = String.trim(sha),
+         {out, 0} <- git(root, ["rev-parse", "--verify", sha <> "^{tree}"]) do
+      tree = String.trim(out)
+      name = to_string(gate)
+
+      match?(%{"status" => "ok"}, Gatehouse.Verdicts.fetch(root, tree, name)) or
+        ledger_pass?(ledger(gate, root), name, sha, tree)
     else
       _ -> false
+    end
+  end
+
+  defp ledger_pass?(path, gate, commit, tree) do
+    case File.read(path) do
+      {:ok, text} ->
+        text
+        |> String.split("\n", trim: true)
+        |> Enum.any?(fn row ->
+          case String.split(row, "\t", parts: 4) do
+            [^gate, ^commit] -> true
+            [^gate, _, ^tree | _] -> true
+            _ -> false
+          end
+        end)
+
+      _ ->
+        false
     end
   end
 

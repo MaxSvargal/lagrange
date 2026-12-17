@@ -260,7 +260,7 @@ defmodule Lagrange.Loop.Watch do
         run_memory: opts[:profile] && opts[:profile].run_memory
       )
 
-    kinds = in_flight(live, host)
+    {kinds, waits} = in_flight(live, host)
     flight = Enum.sum(Map.values(kinds))
     delivering = deliveries(root, max(limit - flight, 0), opts, config)
 
@@ -339,11 +339,8 @@ defmodule Lagrange.Loop.Watch do
       unprioritized: PriorityHold.reason(root),
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
-      limit:
-        if(host,
-          do: Lagrange.Loop.Limits.under_memory(limit, flight + delivering),
-          else: limit
-        ),
+      limit: limit,
+      phase_room: phase_room(host, config, opts[:profile], limit, flight + delivering, waits),
       kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
       in_flight:
         flight + delivering +
@@ -858,6 +855,13 @@ defmodule Lagrange.Loop.Watch do
 
   defp share(_ctx), do: nil
 
+  defp limit_wait(_, started, %{phase_room: %{waits: waits} = p} = ctx) when waits > 0 do
+    count = ctx.in_flight + started
+    memory = if count >= p.memory, do: ", memory bound of #{p.memory}", else: ""
+
+    "the machine's limit of #{ctx.limit} turns: #{count - waits} in boot or turn, #{waits} of #{p.bound} in gate or wait#{memory}"
+  end
+
   defp limit_wait(share, started, ctx) do
     if share && holding(ctx.live) + started < share,
       do: Lagrange.Loop.Limits.share_wait(share, ctx.limit, ctx.others),
@@ -886,6 +890,18 @@ defmodule Lagrange.Loop.Watch do
 
   defp room(ctx), do: ctx |> limit_room() |> under_target(ctx)
 
+  defp phase_room(nil, _, _, _, _, _), do: nil
+
+  defp phase_room(path, config, profile, limit, flight, waits) do
+    bound = Lagrange.Loop.Limits.gate_waits({config, limit})
+    memory = Lagrange.Loop.Limits.memory_slots(path, profile && profile.run_memory) || limit
+    %{bound: bound, waits: waits, memory: Lagrange.Loop.Limits.under_memory(memory, flight)}
+  end
+
+  defp limit_room(%{phase_room: %{} = p, limit: limit, in_flight: flight}) do
+    if p.waits >= p.bound, do: 0, else: max(min(limit - (flight - p.waits), p.memory - flight), 0)
+  end
+
   defp limit_room(%{limit: nil}), do: :infinity
 
   defp limit_room(%{limit: n, live: live} = ctx),
@@ -912,7 +928,7 @@ defmodule Lagrange.Loop.Watch do
   # (`coding-loop/FR-552`) but the deliveries, which the delivery pass counts, and this
   # watch's live loops that run outside one. A loop that waits for a slot holds no
   # worktree and counts for none (`coding-loop/FR-588`).
-  defp in_flight(live, nil), do: %{"loop" => holding(live)}
+  defp in_flight(live, nil), do: {%{"loop" => holding(live)}, 0}
 
   defp in_flight(live, path) do
     waiters = for l <- live, not Map.get(l, :holds, true), do: l.loop.owner
@@ -926,10 +942,10 @@ defmodule Lagrange.Loop.Watch do
     outside =
       Enum.count(live, &(Map.get(&1, :holds, true) and not Map.has_key?(units, &1.loop.owner)))
 
-    units
-    |> Map.values()
-    |> Enum.frequencies()
-    |> Map.update("loop", outside, &(&1 + outside))
+    kinds =
+      units |> Map.values() |> Enum.frequencies() |> Map.update("loop", outside, &(&1 + outside))
+
+    {kinds, Lagrange.Loop.Limits.waiting_units(Map.keys(units))}
   end
 
   defp run_units do

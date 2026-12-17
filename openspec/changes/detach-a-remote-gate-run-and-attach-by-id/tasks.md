@@ -17,5 +17,6 @@
 
 ## 3. Close
 
-- [ ] 3.1 Run `openspec validate detach-a-remote-gate-run-and-attach-by-id --strict` and `mix openspec.check`. {tokens: 5000}
+- [x] 3.1 Run `openspec validate detach-a-remote-gate-run-and-attach-by-id --strict` and `mix openspec.check`. {tokens: 5000}
   Verify: both green.
+  Verified: strict validation, mix openspec.check, 19 remote client tests and all four host scenarios. On macOS the host fixtures used a temporary flock(2) wrapper.

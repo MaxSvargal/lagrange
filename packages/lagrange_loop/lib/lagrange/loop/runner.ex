@@ -548,6 +548,8 @@ defmodule Lagrange.Loop.Runner do
     end
 
     started = fn held ->
+      phase(loop, :wait)
+
       record(st, nil, nil, "slot_waiting", %{
         "pool" => pool.dir,
         "size" => pool.size,
@@ -557,6 +559,7 @@ defmodule Lagrange.Loop.Runner do
     end
 
     taken = fn ms ->
+      phase(loop, :boot)
       record(st, nil, nil, "slot_taken", %{"waited_ms" => ms, "changes" => loop.changes})
     end
 
@@ -3741,26 +3744,37 @@ defmodule Lagrange.Loop.Runner do
   @gate_reds {__MODULE__, :gate_reds}
   @gate_seen {__MODULE__, :gate_seen}
 
+  defp check_turn(st, run, task, a, turn, figures) do
+    phase(st.loop, :gate)
+
+    try do
+      a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
+      preformat(st, run, task)
+      a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
+
+      front? = guarded?(st)
+
+      check =
+        cond do
+          front? ->
+            front_check(st, task, turn)
+
+          check = reused(st, task, Worktree.snapshot_tree(st.worktree)) ->
+            reused!(st, task, check, %{"attempt" => length(a.turns)})
+            check
+
+          true ->
+            ticked_check(st, task, turn, length(a.turns))
+        end
+
+      {a, front?, check}
+    after
+      phase(st.loop, :wait)
+    end
+  end
+
   defp checked(st, run, task, a, turn, figures, before) do
-    a = a |> Map.delete(:answer) |> Map.put(:fresh, nil)
-    preformat(st, run, task)
-    a = %{a | turns: a.turns ++ [Map.put(figures, :wall_ms, turn.wall_ms)]}
-
-    front? = guarded?(st)
-
-    check =
-      cond do
-        front? ->
-          front_check(st, task, turn)
-
-        check = reused(st, task, Worktree.snapshot_tree(st.worktree)) ->
-          reused!(st, task, check, %{"attempt" => length(a.turns)})
-          check
-
-        true ->
-          ticked_check(st, task, turn, length(a.turns))
-      end
-
+    {a, front?, check} = check_turn(st, run, task, a, turn, figures)
     st = %{st | last_check: check}
     if not front?, do: settle_person_reds(st, task.change, check)
 
@@ -4157,16 +4171,32 @@ defmodule Lagrange.Loop.Runner do
 
   defp safe_id?(id), do: is_binary(id) and Regex.match?(~r/\A[A-Za-z0-9_-]+\z/, id)
 
+  defp phase(loop, name) do
+    loop
+    |> Ash.Changeset.for_update(:phase, %{phase_at: DateTime.utc_now(), phase: name})
+    |> Ash.Changeset.force_change_attribute(:phase, name)
+    |> Ash.update!()
+  end
+
   defp account_turn(request, st, lanes, launch) do
     Accounts.turn(
       request,
-      &st.agent.turn(&1, Agent.opts(st.agent_opts, st.config)),
+      fn req ->
+        phase(st.loop, :turn)
+
+        try do
+          st.agent.turn(req, Agent.opts(st.agent_opts, st.config))
+        after
+          phase(st.loop, :wait)
+        end
+      end,
       [
         launch: launch,
         pool: Accounts.pool(st.profile, st.config),
         machine: {HostProfile.turns_dir(st.profile), lanes},
         seats: HostProfile.seats_dir(st.profile),
         waiting: fn ->
+          phase(st.loop, :wait)
           source = if Map.has_key?(st.profile.given, :lanes), do: "profile", else: "loop"
           record(st, nil, st.change, "turn_waiting", %{"lanes" => lanes, "source" => source})
         end,
@@ -4205,9 +4235,11 @@ defmodule Lagrange.Loop.Runner do
         record(st, nil, change, "wait_ran_out", %{"on" => "load", "waited_ms" => ms})
 
       {:load_waiting, reason} ->
+        phase(st.loop, :wait)
         record(st, nil, change, "turn_waiting", %{"source" => "load", "reason" => reason})
 
       {:waiting, at} ->
+        phase(st.loop, :wait)
         record(st, nil, change, "turn_waiting", %{"limit_until" => DateTime.to_iso8601(at)})
 
       {:held, account, kind, until, _text} ->

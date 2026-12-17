@@ -64,12 +64,14 @@ defmodule Gatehouse.PassedPrecommitTest do
   @tag scenario: "testing/FR-9158/S3"
   test "a recorded prepush pass of the commit also passes, and the prepush gate reads only its own",
        ctx do
+    :ok = Verdicts.record(ctx.repo, %{tree: ctx.tree, gate: "precommit", status: "ok"})
+    assert passed(ctx.repo, "prepush", ctx.head) == {:shutdown, 1}
+    File.rm!(Verdicts.path(ctx.repo))
+
     assert Gates.record_commit(:prepush, ctx.head, ctx.repo) == :recorded
     assert passed(ctx.repo, "precommit", ctx.head) == nil
-
-    :ok = Verdicts.record(ctx.repo, %{tree: ctx.tree, gate: "precommit", status: "ok"})
     File.rm!(Gates.ledger(:prepush, ctx.repo))
-    assert passed(ctx.repo, "prepush", ctx.head) == {:shutdown, 1}
+    assert passed(ctx.repo, "prepush", ctx.head) == nil
   end
 
   @tag scenario: "testing/FR-1191/S2"

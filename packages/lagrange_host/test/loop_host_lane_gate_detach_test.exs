@@ -276,7 +276,10 @@ exit "$code"
 
       assert status == 5, out
       line = "lane-gate: run #{id} of demo, gate prepush, tree #{tree}"
-      assert out =~ ~r/\A#{line}, running\n(.*\n)*first\n(.*\n)*last\n#{line}, exit 5\n\z/, out
+
+      assert out =~
+               ~r/\A#{line}, running\n(.*\n)*first\n(.*\n)*last\n(?:lane-gate: seat \d+ of demo prepush exit 5: peak .*\n)?#{line}, exit 5\n\z/,
+             out
     end
   end
 
