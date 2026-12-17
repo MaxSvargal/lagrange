@@ -14,8 +14,10 @@
   Verify: `mix test test/gatehouse/worktrees_prune_test.exs` green.
   Fault-injection: packages/gatehouse/lib/gatehouse/worktrees.ex:50 -- skipped the `WorktreeRemoval.clear/2` call
   Caught-by: packages/gatehouse/test/gatehouse/worktrees_prune_test.exs:76 -- a landed lane's build copy of another account goes as that account; an unlanded one stays
-- [ ] 1.4 Write `spec-process/FR-006/S1` in `packages/gatehouse_openspec/test/task_commit_test.exs`; then one marker pattern in `packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex` read by task_commit, task_ledger, lane and debt. Fault-injection plan: narrow the pattern to `{no-behavior:`. {tokens: 20000} {tier: standard}
+- [x] 1.4 Write `spec-process/FR-006/S1` in `packages/gatehouse_openspec/test/task_commit_test.exs`; then one marker pattern in `packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex` read by task_commit, task_ledger, lane and debt. Fault-injection plan: narrow the pattern to `{no-behavior:`. {tokens: 20000} {tier: standard}
   Verify: the task commit, ledger, tier, ready, lane report and debt tests green.
+  Fault-injection: packages/gatehouse_openspec/lib/gatehouse/open_spec/tier.ex:141 -- narrowed the marker pattern to `{no-behavior:`
+  Caught-by: packages/gatehouse_openspec/test/task_commit_test.exs:435 -- a tick marked with each other form of the marker needs no records
 
 ## 2. Gates
 
