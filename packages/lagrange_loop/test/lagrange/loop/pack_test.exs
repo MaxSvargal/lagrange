@@ -120,9 +120,9 @@ defmodule Lagrange.Loop.PackTest do
   end
 
   test "the previous error fits its byte allowance including the ellipsis", %{tmp_dir: dir} do
-    red = String.duplicate("я", 210)
+    red = String.duplicate("é", 210)
     pack = dir |> tree() |> Pack.build(task(), red: red)
-    assert pack =~ "Last red of this task: " <> String.duplicate("я", 198) <> "..."
+    assert pack =~ "Last red of this task: " <> String.duplicate("é", 198) <> "..."
     assert String.valid?(pack)
 
     fixed = Pack.build(dir, task(), red: "a.ex:4 " <> red <> " (fix: retry the check)")
@@ -130,7 +130,7 @@ defmodule Lagrange.Loop.PackTest do
     assert fixed =~ "... (fix: retry the check)"
     assert String.valid?(fixed)
 
-    exact = "a.ex:4 (fix: " <> String.duplicate("я", 193) <> ")"
+    exact = "a.ex:4 (fix: " <> String.duplicate("é", 193) <> ")"
     assert byte_size(exact) == 400
     assert Pack.build(dir, task(), red: exact) =~ exact
   end
@@ -182,7 +182,7 @@ defmodule Lagrange.Loop.PackTest do
 
   test "a byte boundary keeps a whole task or omits it, including the cut notice", %{tmp_dir: dir} do
     tree(dir)
-    one = task(%{text: String.duplicate("я", 50), paths: []})
+    one = task(%{text: String.duplicate("é", 50), paths: []})
     full = Pack.build(dir, one, text: true)
     size = byte_size(full)
 
@@ -192,7 +192,7 @@ defmodule Lagrange.Loop.PackTest do
       pack = Pack.build(dir, one, text: true, cap: cap)
       assert byte_size(pack) <= cap
       assert String.valid?(pack)
-      refute pack =~ "я"
+      refute pack =~ "é"
     end
   end
 
