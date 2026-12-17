@@ -59,6 +59,60 @@ defmodule Gatehouse.StepRunTest do
     defp step(name, run), do: %Step{name: name, run: run, fix: {:run, "mix fix-#{name}"}}
   end
 
+  defmodule Shared do
+    def steps(_) do
+      caller = self()
+      signal = fn name -> fn _ -> send(caller, {:ran, name}) end end
+
+      [
+        %Step{name: "compile", run: signal.("compile"), fix: nil},
+        %Step{name: "first", run: signal.("first"), needs: ["compile"], fix: nil},
+        %Step{name: "second", run: signal.("second"), needs: ["compile", "first"], fix: nil},
+        %Step{name: "third", run: signal.("third"), needs: ["compile"], fix: nil},
+        %Step{
+          name: "bad",
+          run: fn args ->
+            signal.("bad").(args)
+            Mix.raise("failed")
+          end,
+          fix: nil
+        },
+        %Step{name: "left", run: signal.("left"), needs: ["bad"], fix: nil},
+        %Step{name: "right", run: signal.("right"), needs: ["bad"], fix: nil}
+      ]
+    end
+  end
+
+  test "shared prerequisites run once per invocation, including a named prerequisite", %{
+    tmp_dir: dir
+  } do
+    project(dir, "[gates: #{inspect(Shared)}]")
+
+    for _ <- 1..2 do
+      assert StepRun.main(["first,second,third"], dir) == 0
+      for name <- ~w(compile first second third), do: assert_received({:ran, ^name})
+      refute_received {:ran, _}
+    end
+  end
+
+  test "one failed prerequisite blocks both dependants and still reports each", %{tmp_dir: dir} do
+    project(dir, "[gates: #{inspect(Shared)}]")
+
+    output =
+      ExUnit.CaptureIO.capture_io(fn ->
+        assert StepRun.main(["left,right,third", "--format", "json"], dir) == 1
+      end)
+
+    [left, right, third] = output |> String.split("\n", trim: true) |> Enum.map(&JSON.decode!/1)
+    assert [left["step"], right["step"], third["step"]] == ~w(left right third)
+    for row <- [left, right], do: assert(hd(row["findings"])["message"] =~ "bad failed")
+    assert_received {:ran, "bad"}
+    assert_received {:ran, "third"}
+    refute_received {:ran, "bad"}
+    refute_received {:ran, "left"}
+    refute_received {:ran, "right"}
+  end
+
   defp project(dir, gates), do: File.write!(Path.join(dir, ".gatehouse.exs"), gates)
 
   defp keyword(dir) do

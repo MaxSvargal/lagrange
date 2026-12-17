@@ -34,23 +34,25 @@ defmodule Gatehouse.StepRun do
     config = Config.read(root)
     steps = all_steps(config)
 
-    names
-    |> Enum.map(&run_named(&1, steps, root, format, args, files))
-    |> Enum.max()
+    {statuses, _} =
+      Enum.map_reduce(names, %{}, &run_named(&1, steps, root, format, args, files, &2))
+
+    Enum.max(statuses)
   end
 
-  defp run_named(name, steps, root, format, args, files) do
+  defp run_named(name, steps, root, format, args, files, seen) do
     step = fetch!(steps, name, root)
     step = if args == [], do: step, else: %{step | args: args}
     step = with_files(step, files)
 
-    rows =
+    {rows, seen} =
       if format == "json",
-        do: to_stderr(fn -> rows(step, steps, root) end),
-        else: rows(step, steps, root)
+        do: to_stderr(fn -> rows(step, steps, root, seen) end),
+        else: rows(step, steps, root, seen)
 
     print(format, step, rows)
-    if Enum.any?(rows, & &1.blocks), do: 1, else: 0
+    blocked = Enum.any?(rows, & &1.blocks)
+    {if(blocked, do: 1, else: 0), Map.put(seen, name, blocked)}
   end
 
   # `NAME ARGS...`: what follows the name besides `--format` and `--all` is the
@@ -139,12 +141,23 @@ defmodule Gatehouse.StepRun do
 
   defp guard(_name, _root), do: nil
 
-  defp rows(step, steps, root) do
-    case steps |> prerequisites(step) |> run_all() do
-      [] -> run(step, root)
-      failed -> [skipped(step, failed)]
+  defp rows(step, steps, root, seen) do
+    needs = prerequisites(steps, step)
+    known_failures = Enum.filter(needs, &Map.get(seen, &1.name, false))
+
+    if known_failures == [] do
+      pending = Enum.reject(needs, &Map.has_key?(seen, &1.name))
+      results = if pending == [], do: [], else: Gates.run(pending)
+      seen = Enum.reduce(results, seen, &Map.put(&2, &1.step.name, blocked?(&1)))
+      failed = for result <- results, blocked?(result), do: result.step
+      rows = if failed == [], do: run(step, root), else: [skipped(step, failed)]
+      {rows, seen}
+    else
+      {[skipped(step, known_failures)], seen}
     end
   end
+
+  defp blocked?(result), do: result.status in [:failed, :blocked, :environment]
 
   defp prerequisites(steps, step) do
     names = needed(steps, step.needs, [])
@@ -162,18 +175,17 @@ defmodule Gatehouse.StepRun do
     end
   end
 
-  defp run_all([]), do: []
-  defp run_all(steps), do: steps |> Gates.run() |> Enum.filter(&(&1.status == :failed))
-
   defp skipped(step, failed) do
-    names = Enum.map_join(failed, ", ", & &1.step.name)
+    names = Enum.map_join(failed, ", ", & &1.name)
     failure(step, "skipped: #{names} failed, and this step needs it")
   end
 
   defp run(%Step{check: nil} = step, _root) do
     case Gates.run([step]) do
-      [%{status: :failed, message: message}] -> [failure(step, message)]
-      _passed -> []
+      [result] ->
+        if blocked?(result),
+          do: [failure(step, result.message || "step did not finish")],
+          else: []
     end
   end
 
