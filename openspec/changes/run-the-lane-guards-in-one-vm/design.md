@@ -49,3 +49,11 @@ The hook's output names each blocked guard; the CPU and BEAM counts of `## Evide
 ### Second and third step
 
 The other static steps run once per lane at its end (`testing/FR-2065`); the remaining cost is the product's `compile` check, which is its own to change.
+
+## Shared prerequisites within one invocation
+
+A comma-separated run retains the result of each prerequisite, including
+an earlier requested step, only until the command exits. A failed dependency
+blocks every step that needs it. Independent steps still run and the report
+keeps request order. A new invocation starts empty. The batch accepts no
+step-specific arguments or file selection, so names identify the same inputs.
