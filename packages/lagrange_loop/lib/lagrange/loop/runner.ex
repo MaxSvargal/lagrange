@@ -333,7 +333,27 @@ defmodule Lagrange.Loop.Runner do
 
     record(%{loop: loop, root: root}, nil, nil, "refused_start", %{"reasons" => reasons})
     if opts[:loop], do: Lagrange.Loop.Store.LoopMove.finish(loop, :refused)
+    withdraw_gone(root, Enum.filter(changes, &(Git.tree(root, base || "HEAD", &1) == nil)))
     {:refused, reasons}
+  end
+
+  # `coding-loop/FR-10176`: a change gone from the base ends its waiting runs and its open items.
+  defp withdraw_gone(_root, []), do: :ok
+
+  defp withdraw_gone(root, gone) do
+    why = "its change no longer exists"
+
+    TaskRun
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(state == :waiting and change in ^gone)
+    |> Ash.read!()
+    |> Enum.each(&Inbox.withdraw_run(root, &1, why))
+
+    Lagrange.Loop.Store.Item
+    |> Ash.Query.for_read(:in_repo, %{repo_root: root})
+    |> Ash.Query.filter(change in ^gone)
+    |> Ash.read!()
+    |> Enum.each(&Inbox.close_item(&1, why))
   end
 
   # coding-loop/FR-2135, coding-loop/FR-2136: one open notice per host while it reaches no API.
