@@ -254,7 +254,9 @@ Each public function of the kit, by module, in one line each (`testing/FR-1567`)
   `Database.url_for/2,3`, `Database.roles/1`, `Database.grant/3`, `Database.mix_build/2,3`
   (a `build:` that runs mix), `Database.max_connections/0` and `Database.unavailable/0`;
   tenants whose transactions commit: `Database.committing_tenant/1,2`,
-  `Database.committed/3` and `Database.delete_tenant!/2`; cleanup of dead runs:
+  `Database.committed/3`, `Database.delete_tenant!/2` and `Database.tenant_table/0`
+  (`tenant_table:` of `config :lagrange_test_kit, LagrangeTestKit.Database` names a
+  product's own tenant table, default `"tenants"`); cleanup of dead runs:
   `Database.reap/1`, `Database.dead_run_databases/2`, `Database.stale_templates/3`,
   `Database.remove_server/1` and `Database.server_state/1`. (check: kit_usage_rules)
 - `use LagrangeTestKit.Shares`, the shared units a test claims: `Shares.start_link/1`,
