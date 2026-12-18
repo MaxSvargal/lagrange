@@ -1,0 +1,83 @@
+defmodule Gatehouse.StaticCheck do
+  @moduledoc """
+  The static steps every landing runs on its merged tree and the main watch
+  runs on each new tip (`gates/FR-1992`): every tracked `.ex` and `.exs`
+  file parses (`gates/FR-1993`), then the project's `compile`, `format` and
+  `credo` steps, as its gate defines them, run whole. Seconds, no test.
+  """
+  @moduledoc tier: :public
+
+  alias Gatehouse.Config
+
+  @steps ~w(compile format credo)
+
+  @doc "The static step names among `names`, in their order."
+  @spec steps([String.t()]) :: [String.t()]
+  def steps(names), do: Enum.filter(@steps, &(&1 in names))
+
+  @doc """
+  Each tracked `.ex` and `.exs` file under `root` that does not parse, with
+  the parser's message, read with bounded concurrency and no per-file timeout.
+  """
+  @spec unparsed(Path.t()) :: [{Path.t(), String.t()}]
+  def unparsed(root) do
+    {out, 0} = System.cmd("git", ["ls-files", "-z", "--", "*.ex", "*.exs"], cd: root)
+
+    out
+    |> String.split(<<0>>, trim: true)
+    |> Task.async_stream(&parse(root, &1),
+      max_concurrency: System.schedulers_online(),
+      timeout: :infinity
+    )
+    |> Enum.flat_map(fn {:ok, found} -> found end)
+  end
+
+  defp parse(root, path) do
+    with {:ok, text} <- File.read(Path.join(root, path)),
+         {:error, {meta, message, token}} <- Code.string_to_quoted(text, file: path) do
+      [{path, "line #{line(meta)}: #{message(message)}#{token}"}]
+    else
+      _parsed_or_gone -> []
+    end
+  end
+
+  defp line(meta) when is_list(meta), do: Keyword.get(meta, :line, 0)
+  defp line(line), do: line
+
+  defp message({prefix, suffix}), do: prefix <> suffix
+  defp message(message), do: to_string(message)
+
+  @doc """
+  Raises naming every tracked `.ex` and `.exs` file of `root` that does not
+  parse, tests and fixtures no compile reaches among them (`gates/FR-1993`).
+  """
+  @spec parse!(Path.t()) :: :ok
+  def parse!(root \\ Config.root()) do
+    case unparsed(root) do
+      [] -> :ok
+      found -> Mix.raise("these tracked files do not parse:\n" <> format(found))
+    end
+  end
+
+  @doc "The report of `unparsed/1`'s files, one line each."
+  @spec format([{Path.t(), String.t()}]) :: String.t()
+  def format(found), do: Enum.map_join(found, "\n", fn {path, why} -> "#{path}: #{why}" end)
+
+  @doc """
+  Checks the parse of `root` here, then runs the static steps in a child
+  `mix gatehouse.static`: `:ok`, or `{:error, output}` naming every red.
+  """
+  @spec run(Path.t(), [{String.t(), String.t()}]) :: :ok | {:error, String.t()}
+  def run(root, env \\ []) do
+    mix = Config.override(:mix) || System.find_executable("mix") || "mix"
+
+    with [] <- unparsed(root),
+         {_out, 0} <-
+           System.cmd(mix, ["gatehouse.static"], cd: root, env: env, stderr_to_stdout: true) do
+      :ok
+    else
+      [_ | _] = found -> {:error, "parse: red\n" <> format(found)}
+      {out, _status} -> {:error, out}
+    end
+  end
+end

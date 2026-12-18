@@ -48,12 +48,12 @@ defmodule Gatehouse.HotfixLandTest do
     @tag scenario: "landing/FR-008/S2"
     test "a landing that runs tests runs every step in order, the tree check before the push" do
       assert HotfixLand.plan(%{@defaults | skip_tests: false}) ==
-               ~w(clean fetch merge compile tests rehearse refetch tree_check push)a
+               ~w(clean fetch merge compile static tests rehearse refetch tree_check push)a
     end
 
     test "skipped tests drop the tests step and --dry-run the push" do
       assert HotfixLand.plan(%{@defaults | dry_run: true}) ==
-               ~w(clean fetch merge compile rehearse refetch tree_check)a
+               ~w(clean fetch merge compile static rehearse refetch tree_check)a
     end
   end
 
@@ -145,6 +145,18 @@ defmodule Gatehouse.HotfixLandTest do
 
       assert Enum.any?(lines, &(&1 =~ "fast-forward: HEAD holds origin/main"))
       assert List.last(lines) =~ "would land on origin/main; nothing pushed"
+      assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
+    end
+
+    @tag scenario: "gates/FR-1992/S1"
+    test "a merged tree that does not parse lands nothing, --skip-tests too", ctx do
+      fix!(ctx.work, "test/fixture.exs", "for x <- [1], do: %{}, x\n)\n")
+      before = GitFixture.git!(ctx.remote, ["rev-parse", "main"])
+
+      assert {{:error, 16}, lines} = land(ctx.work)
+
+      assert "static: red on the merged tree" in lines
+      assert Enum.any?(lines, &(&1 =~ "test/fixture.exs: line "))
       assert GitFixture.git!(ctx.remote, ["rev-parse", "main"]) == before
     end
 
