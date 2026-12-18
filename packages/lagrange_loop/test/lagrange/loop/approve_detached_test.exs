@@ -1,5 +1,6 @@
 # protects: coding-loop/FR-730 an approval on a detached HEAD lands on a named, pushed branch
 # protects: coding-loop/FR-732 approve refuses on a detached HEAD it cannot push from
+# protects: coding-loop/FR-10193 approve in a watch's root commits in its own work checkout, pushes and removes it
 defmodule Lagrange.Loop.ApproveDetachedTest do
   use Lagrange.Loop.Case, async: false
 
@@ -174,5 +175,27 @@ defmodule Lagrange.Loop.ApproveDetachedTest do
 
     assert commit(bare, "refs/heads/" <> branch) == commit
     assert out =~ "pushed: #{branch} to server"
+  end
+
+  @tag scenario: "coding-loop/FR-10193/S1"
+  # 178 on 2026-12-18: `approve --by orchestrator` in the watch root refused,
+  # and the orchestrator prepared a work checkout by hand.
+  test "in a watch's root the approval is pushed from a checkout it removes", %{dir: dir} do
+    root = fixture(dir, base: "origin/main")
+    bare = bare!(root, dir, "origin")
+    :ok = Lagrange.Loop.Watch.mark_root(root)
+    was = head(root)
+
+    out = approve(root, ["c1"])
+
+    [_, commit] = Regex.run(~r/approved: c1 in ([0-9a-f]{40})/, out)
+    branch = "approve/" <> String.slice(commit, 0, 8)
+
+    assert commit(bare, "refs/heads/" <> branch) == commit
+    assert git!(bare, ["show", "#{commit}:openspec/changes/c1/.openspec.yaml"]) =~ "approved"
+    assert head(root) == was
+    assert clean?(root)
+    assert [_] = String.split(git!(root, ["worktree", "list", "--porcelain"]), "\n\n", trim: true)
+    assert [%{decision: "approve"}] = decided("c1")
   end
 end
