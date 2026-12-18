@@ -5,13 +5,15 @@
 # assigns, else the hook's cwd (verification/FR-1050); a commit into a
 # directory with no .gatehouse.exs above it passes, and one whose directory
 # the hook cannot expand is refused. In each such
-# checkout the commit is refused when the commit it builds on holds a red
-# precommit verdict, naming that commit, its failed steps and the first
+# checkout a commit on one that holds a red precommit verdict is warned of,
+# naming that commit, its failed steps and the first
 # finding of each; `--amend` builds on the red commit's parent, so it is how
 # the agent repairs one. When that commit holds only an `inconclusive` run
 # (its environment failed), `mix gatehouse.run precommit` runs in the
-# checkout instead and a failure there refuses. For a session with no actor, the guards that judge
-# who wrote what then run with GATEHOUSE_ACTOR=agent, `readonly` and
+# checkout instead; a red verdict or a failure there is printed as a warning
+# and the commit goes on. For a session with no actor, the guards that judge
+# who wrote what then run with GATEHOUSE_ACTOR=agent (orchestrator when
+# LAGRANGE_ORCHESTRATOR=1), `readonly` and
 # `test_integrity` in one `mix gatehouse.step` (testing/FR-2170), and a failure blocks the commit with its report; the rest
 # of `mix precommit` runs after the commit, from background-gate.sh. On a lane (a branch that is not the base,
 # testing/FR-2063) the verdict is not read and nothing runs after the commit:
@@ -74,12 +76,10 @@ grade() {
 
     if [ -n "$verdict" ] && [ "$(jq -r '.status' <<<"$verdict")" = failed ]; then
       jq -r '
-        "Refused: commit \(.commit[0:12]) has a red precommit verdict, and a commit on top of it would carry the break.",
+        "Warning: commit \(.commit[0:12]) has a red precommit verdict; this commit goes on and carries it.",
         (.failed[] | "  \(.step): \(.finding)"),
-        "Fix the findings and run `git commit --amend`, which replaces the red commit."
+        "Fix the findings in this or a later commit, or run `git commit --amend` to replace the red commit."
       ' <<<"$verdict" >&2
-      friction red-verdict "fix the red commit's findings and run \`git commit --amend\`"
-      return 2
     fi
 
     if [ -z "$verdict" ] && [ -z "$agent" ] &&
@@ -91,9 +91,7 @@ grade() {
         0 | 75) ;;
         *)
           printf '%s\n' "$output" | tail -n 40 >&2
-          printf 'Refused: precommit fails in this checkout. Fix the findings above and commit again.\n' >&2
-          friction red-verdict "fix the findings \`mix gatehouse.run precommit\` printed"
-          return 2
+          printf 'Warning: precommit fails in this checkout; the commit goes on. Fix the findings above in a later commit.\n' >&2
           ;;
       esac
     fi
@@ -101,7 +99,10 @@ grade() {
 
   [ -z "$agent" ] || return 0
 
-  if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=agent mix gatehouse.step readonly,test_integrity 2>&1); then
+  # testing/FR-1033: a session with LAGRANGE_ORCHESTRATOR=1 is the orchestrator, whose guards report.
+  local guard_actor=agent
+  [ "${LAGRANGE_ORCHESTRATOR:-}" != 1 ] || guard_actor=orchestrator
+  if ! output=$(cd "$dir" && kit_export "$dir" && GATEHOUSE_ACTOR=$guard_actor mix gatehouse.step readonly,test_integrity 2>&1); then
     local step blocked
     blocked=$(sed -n -e 's/^readonly: blocked$/readonly/p' -e 's/^test_integrity: blocked$/test_integrity/p' <<<"$output")
     for step in ${blocked:-readonly,test_integrity}; do

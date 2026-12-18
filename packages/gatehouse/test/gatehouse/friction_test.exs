@@ -49,20 +49,20 @@ defmodule Gatehouse.FrictionTest do
     hooked_repo!(root)
     head = git!(root, ~w(rev-parse --short HEAD)) |> String.trim()
 
-    {out, status} = commit(root, "WIP zebra quokka")
+    {out, status} = commit(root, "Fix zebra quokka\n\nApproved-By: person")
 
     assert status == 1
-    assert out =~ "subject is a placeholder"
+    assert out =~ "approved_by_by_hand"
 
     assert [[time, "commit-msg", key, "lane", ^head, fix]] = ledger_rows(root)
     assert {:ok, _, _} = DateTime.from_iso8601(time)
-    assert key == "commit-msg:subject_placeholder"
+    assert key == "commit-msg:approved_by_by_hand"
     assert fix != ""
 
     text = File.read!(ledger(root))
     refute text =~ "zebra"
     refute text =~ "quokka"
-    refute text =~ "WIP"
+    refute text =~ "Fix zebra"
 
     assert [%{source: "commit-msg", branch: "lane", head: ^head}] =
              Gatehouse.Friction.rows([text])
@@ -73,7 +73,7 @@ defmodule Gatehouse.FrictionTest do
        %{tmp_dir: root} do
     hooked_repo!(root)
 
-    writable = commit(root, "WIP the first try")
+    writable = commit(root, "Fix the first try\n\nApproved-By: person")
     assert {_, 1} = writable
     assert length(ledger_rows(root)) == 1
 
@@ -86,14 +86,14 @@ defmodule Gatehouse.FrictionTest do
       File.chmod(ledger(root), 0o644)
     end)
 
-    assert commit(root, "WIP the first try") == writable
+    assert commit(root, "Fix the first try\n\nApproved-By: person") == writable
     assert length(ledger_rows(root)) == 1
 
     File.chmod!(dir, 0o755)
     File.rm_rf!(dir)
     File.write!(dir, "a file where the directory was")
 
-    assert commit(root, "WIP the first try") == writable
+    assert commit(root, "Fix the first try\n\nApproved-By: person") == writable
   end
 
   @tag subject: "verification/FR-1106/S3"

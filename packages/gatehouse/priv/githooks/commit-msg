@@ -31,6 +31,8 @@ fail=0
 keys=""
 # say KEY TEXT: a refusal; KEY is its row in gatehouse's priv/refusal_fixes.tsv.
 say() { refused "$1"; printf '  commit-msg  %s\n' "$2" >&2; fail=1; keys="$keys $1"; }
+# warn KEY TEXT (gates/FR-1994): a style finding; it is printed with its fix line and refuses nothing.
+warn() { printf "  commit-msg  warning: %s\n" "$2" >&2; "$githooks/fix-line" "$1" >&2; }
 
 # verification/FR-1102: a refusal ends with the `fix:` line of each key.
 refuse() {
@@ -57,7 +59,7 @@ fi
 
 # Characters, not bytes: a UTF-8 continuation byte is not counted.
 len=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')
-[ "$len" -gt 72 ] && say commit_msg.subject_long "subject is $len characters; the limit is 72, the target 50"
+[ "$len" -gt 72 ] && warn commit_msg.subject_long "subject is $len characters; the limit is 72, the target 50"
 
 # verification/FR-1041: the `text: [cyrillic:]` rule of .gatehouse.exs.
 "$githooks/commit-msg-text" "$body_file" || {
@@ -74,28 +76,28 @@ fi
 case $subject in
   # The repair ends a folded subject in " ..." (verification/FR-1208).
   *\ ...) ;;
-  *.) say commit_msg.subject_period "subject ends in a period; it is a title, not a sentence" ;;
+  *.) warn commit_msg.subject_period "subject ends in a period; it is a title, not a sentence" ;;
 esac
 
 case $subject in
-  [a-z]*) say commit_msg.subject_lowercase "subject starts lowercase; capitalise it" ;;
+  [a-z]*) warn commit_msg.subject_lowercase "subject starts lowercase; capitalise it" ;;
 esac
 
 # Imperative mood: the subject completes "this commit will ...".
 case $subject in
   Added\ *|Adds\ *|Adding\ *|Fixed\ *|Fixes\ *|Fixing\ *|Updated\ *|Updates\ *|Updating\ *|Changed\ *|Changes\ *|Changing\ *|Removed\ *|Removes\ *|Removing\ *|Refactored\ *|Implemented\ *|Created\ *)
-    say commit_msg.subject_past_tense "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
+    warn commit_msg.subject_past_tense "subject opens with \"${subject%% *}\"; use the imperative, so it completes \"this commit will ...\""
     ;;
 esac
 
 case $subject in
-  WIP*|wip*|TODO*|Temp*|temp*) say commit_msg.subject_placeholder "subject is a placeholder; say what the commit does" ;;
+  WIP*|wip*|TODO*|Temp*|temp*) warn commit_msg.subject_placeholder "subject is a placeholder; say what the commit does" ;;
 esac
 
 lines=$(wc -l <"$body_file" | tr -d ' ')
 if [ "$lines" -gt 1 ]; then
   [ -n "$(sed -n '2p' "$body_file")" ] \
-    && say commit_msg.line_two "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
+    && warn commit_msg.line_two "line 2 must be blank; git reads line 1 as the subject and the rest as the body"
 fi
 
 # Body width, less trailers, indented blocks and lines whose overflow is one token (a URL).
@@ -110,7 +112,7 @@ over=$(awk '
   }
 ' "$body_file")
 if [ -n "$over" ]; then
-  say commit_msg.body_wide "body lines past 72 columns (git log indents its output by 4):"
+  warn commit_msg.body_wide "body lines past 72 columns (git log indents its output by 4):"
   printf '%s\n' "$over" | sed 's/^/                /' >&2
 fi
 

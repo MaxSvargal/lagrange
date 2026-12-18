@@ -83,8 +83,9 @@ The `pre-commit` hook runs each step it starts in a process group of its
 own, and ends that group when the commit's git process is gone or the hook
 gets `SIGHUP`, `SIGINT` or `SIGTERM` (`testing/FR-2141`). A step that waits
 on Mix's build lock, printing nothing after `Waiting for lock on the build
-directory (held by process P)`, for `GATEHOUSE_LOCK_WAIT_S` seconds
-(default 300) is ended and the commit is refused with exit 75. The refusal
+directory (held by process P)`, prints a status line naming P each
+`GATEHOUSE_LOCK_WAIT_S` seconds (default 300) and after six of them is
+ended and the commit is refused with exit 75 (`gates/FR-1997`). The refusal
 names P's command line, age, working directory and parent, and gives
 `kill <P>` only when P's parent is gone. The hook never signals P
 (`testing/FR-2142`).

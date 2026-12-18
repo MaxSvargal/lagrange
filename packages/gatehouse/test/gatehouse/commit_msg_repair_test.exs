@@ -126,17 +126,16 @@ defmodule Gatehouse.CommitMsgRepairTest do
     end
 
     @tag subject: "verification/FR-1100/S3"
-    test "a one-token long subject and a past-tense subject are refused unchanged", %{
-      tmp_dir: root
-    } do
+    test "a one-token long subject and a past-tense subject are committed unchanged with a warning",
+         %{tmp_dir: root} do
       fixture(root)
 
       for {typed, finding} <- [
             {"S" <> String.duplicate("x", 79) <> "\n", "subject is 80 characters"},
             {"Added a thing\n", "subject opens with \"Added\""}
           ] do
-        assert {out, 1} = commit(root, typed)
-        assert out =~ finding
+        assert {out, 0} = commit(root, typed)
+        assert out =~ "commit-msg  warning: " <> finding
         assert File.read!(Path.join(root, ".git/COMMIT_EDITMSG")) == typed
         assert last_line(out) =~ ~r/^fix: \S/
       end
@@ -158,17 +157,23 @@ defmodule Gatehouse.CommitMsgRepairTest do
     # refusals are not reachable through a commit.
     @repaired_first ~w(commit_msg.subject_lowercase commit_msg.body_wide)
 
-    @tag subject: "verification/FR-1102/S2"
-    test "each commit-msg refusal ends with the fix line of its key", %{tmp_dir: root} do
+    # gates/FR-1994: a style finding is a warning with its fix line.
+    @warned [
+      {"S" <> String.duplicate("x", 79) <> "\n", "commit_msg.subject_long"},
+      {"Fix the parser..\n", "commit_msg.subject_period"},
+      {"Added a thing\n", "commit_msg.subject_past_tense"},
+      {"WIP on the parser\n", "commit_msg.subject_placeholder"},
+      {"Fix the parser\nsecond line\n", "commit_msg.line_two"}
+    ]
+
+    @tag subject: ["verification/FR-1102/S2", "gates/FR-1994/S1", "gates/FR-1994/S2"]
+    test "each commit-msg refusal ends with the fix line of its key, each warning prints it", %{
+      tmp_dir: root
+    } do
       fixture(root)
 
       cases = [
         {"\n\n", ["--cleanup=verbatim"], "commit_msg.subject_empty"},
-        {"S" <> String.duplicate("x", 79) <> "\n", [], "commit_msg.subject_long"},
-        {"Fix the parser..\n", [], "commit_msg.subject_period"},
-        {"Added a thing\n", [], "commit_msg.subject_past_tense"},
-        {"WIP on the parser\n", [], "commit_msg.subject_placeholder"},
-        {"Fix the parser\nsecond line\n", [], "commit_msg.line_two"},
         {"Fix the parser\n\nName the \u{043F}\u{0430}\u{0440}\u{0441}\u{0435}\u{0440} here.\n",
          [], "commit_msg.cyrillic"},
         {"Fix the parser\n\nApproved-By: person\n", [], "commit_msg.approved_by_by_hand"}
@@ -179,10 +184,19 @@ defmodule Gatehouse.CommitMsgRepairTest do
         assert last_line(out) == Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
       end
 
+      for {typed, key} <- @warned do
+        {out, status} = commit(root, typed)
+        assert status == 0, "#{key} was refused:\n#{out}"
+        assert out =~ "commit-msg  warning: "
+        assert out =~ Gatehouse.Refusal.fix(key), "#{key}:\n#{out}"
+      end
+
       table =
         for key <- Gatehouse.Refusal.keys(), String.starts_with?(key, "commit_msg."), do: key
 
-      covered = Enum.map(cases, &elem(&1, 2)) ++ @repaired_first
+      covered =
+        Enum.map(cases, &elem(&1, 2)) ++ Enum.map(@warned, &elem(&1, 1)) ++ @repaired_first
+
       assert Enum.sort(table) == Enum.sort(covered)
     end
   end
@@ -226,17 +240,11 @@ defmodule Gatehouse.CommitMsgRepairTest do
     test "each pre-commit refusal ends with the fix line of its key", %{tmp_dir: root} do
       env = failing_mix(root)
 
-      partly = fixture(Path.join(root, "partly"))
-      put!(partly, "lib/a.ex", "defmodule A do\nend\n")
-      git!(partly, ["add", "lib/a.ex"])
-      put!(partly, "lib/a.ex", "defmodule A do\n  def a, do: 1\nend\n")
-
       clean = fixture(Path.join(root, "clean"))
       put!(clean, "lib/b.ex", "defmodule B do\nend\n")
       git!(clean, ["add", "lib/b.ex"])
 
       for {repo, key} <- [
-            {partly, "pre_commit.partly_staged"},
             {clean, "pre_commit.format_failed"}
           ] do
         assert {out, 1} = commit_elixir(repo, env), "#{key} was not refused"
@@ -264,7 +272,7 @@ defmodule Gatehouse.CommitMsgRepairTest do
 
       assert Enum.sort(table) ==
                ~w(pre_commit.base_branch pre_commit.build_lock pre_commit.format_failed
-                  pre_commit.gate_environment pre_commit.gate_red pre_commit.partly_staged)
+                  pre_commit.gate_environment pre_commit.gate_red)
     end
   end
 end

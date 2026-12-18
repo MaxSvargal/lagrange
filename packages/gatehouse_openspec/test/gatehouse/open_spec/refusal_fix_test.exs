@@ -215,7 +215,7 @@ defmodule Gatehouse.OpenSpec.RefusalFixTest do
     used = used |> List.flatten() |> Enum.uniq()
 
     assert "approve.in_progress" in used
-    assert "pre_commit.partly_staged" in used
+    assert "pre_commit.format_failed" in used
     assert used -- Refusal.keys() == []
   end
 end
