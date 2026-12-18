@@ -488,6 +488,7 @@ defmodule Lagrange.Loop.Watch do
 
     prompt_adherence(root, tick.now)
     gate_spend(root, tick.now)
+    Lagrange.Loop.Retention.prune(root, tick.now)
     Lagrange.Loop.Health.chains(root, view, settings, config, roadmap)
 
     Lagrange.Loop.Runway.tick(root, rows, config, %{

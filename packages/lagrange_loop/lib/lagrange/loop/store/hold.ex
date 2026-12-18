@@ -13,6 +13,15 @@ defmodule Lagrange.Loop.Store.Hold do
   postgres do
     table("holds")
     repo(Lagrange.Loop.Repo)
+
+    custom_indexes do
+      index([:repo_root, :target],
+        name: "holds_repo_root_target_open_index",
+        where: "lifted_at IS NULL"
+      )
+
+      index([:lifted_at], name: "holds_lifted_at_index", where: "lifted_at IS NOT NULL")
+    end
   end
 
   actions do
@@ -24,6 +33,11 @@ defmodule Lagrange.Loop.Store.Hold do
     create :place do
       description("Places a hold on a target.")
       accept([:repo_root, :repo, :target, :reason, :by, :lifts, :until, :check, :event, :act])
+    end
+
+    destroy :destroy do
+      description("Removes a hold lifted long ago (`coding-loop/FR-10236`).")
+      primary?(true)
     end
 
     update :lift do

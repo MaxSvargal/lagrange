@@ -15,6 +15,16 @@ defmodule Lagrange.Loop.Store.Item do
     table("items")
     repo(Lagrange.Loop.Repo)
     identity_wheres_to_sql(open_target: "closed_at IS NULL")
+
+    custom_indexes do
+      index([:repo_root, :inserted_at],
+        name: "items_repo_root_open_index",
+        where: "closed_at IS NULL"
+      )
+
+      index([:repo_root, :key], name: "items_repo_root_key_index")
+      index([:closed_at], name: "items_closed_at_index", where: "closed_at IS NOT NULL")
+    end
   end
 
   identities do
