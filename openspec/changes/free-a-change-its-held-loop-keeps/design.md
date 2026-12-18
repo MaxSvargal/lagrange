@@ -17,7 +17,19 @@ See proposal.md, Why. A held run (`TaskRun` waiting with no ask, its last verdic
 
 ### Options
 
-Two-way door, reverted by a revert. Giving back the keys without ending the loop was rejected: `LoopMove.adopt/1` takes them again each tick. Letting a parked loop with an ask free its change was rejected: the answer resumes that loop in its worktree beside a new loop of the same change.
+Two-way door: reverted by a revert. Giving back the keys without ending the loop was rejected: `LoopMove.adopt/1` takes them again each tick. Letting a parked loop with an ask free its change was rejected: the answer resumes that loop in its worktree beside a new loop of the same change.
+
+### Security and tenancy
+
+None: the loop store of one repository, no tenant data, no new input.
+
+### Public interface
+
+None: private functions of the watch and the runner; `Inbox.withdraw_superseded/1` keeps its signature.
+
+### Observability
+
+The freed loop records its finish and `key_given_back` through the existing move; the new loop records `held` per held run; the change's wait line names the hold once a newer loop ended.
 
 ### Load and time budget
 
@@ -38,3 +50,7 @@ D2 bounds the restart to one per park.
 ### Failure and degraded mode
 
 A refused finish logs and leaves the loop parked, as today.
+
+### Second and third step
+
+Next, a loop parked on an ask could hand its other tasks to a new loop once the runner resumes an answered run in a loop of its own; measured first on 178 by running loops per hour.
