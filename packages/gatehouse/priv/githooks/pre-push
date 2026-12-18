@@ -23,6 +23,13 @@ done
 # Claim and id refs carry no tree to check.
 [ -n "$tree" ] || exit 0
 
+# A push to GitHub, main included, runs no check (owner grant 31, 2026-12-15; testing/FR-9183).
+case "$2" in *github.com[:/]*)
+  echo "pre-push: $2 is a GitHub remote; no check runs"
+  exit 0
+  ;;
+esac
+
 # Inherited, git's hook variables point every child `git` (tests' repos) at this index.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES

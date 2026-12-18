@@ -1,4 +1,5 @@
 # protects: gates/FR-066 - a non-trunk push checks each pushed tree once and retries a bare failure once.
+# protects: testing/FR-9183 a push to a GitHub remote runs no check.
 defmodule Gatehouse.GithooksPrePushTreeTest do
   use ExUnit.Case, async: true
 
@@ -23,10 +24,14 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
   # A `mix` that records each call in `calls`, answers `gatehouse.passed`
   # with this build's task over a check whose build is `build-1`, and
   # answers `openspec.check` with the next of `checks`, `{exit, output}`.
-  defp hook(%{root: root, repo: repo, head: head}, checks) do
+  defp hook(
+         %{root: root, repo: repo, head: head},
+         checks,
+         {url, ref} \\ {"url", "refs/heads/lane"}
+       ) do
     bin = Path.join(root, "bin")
     calls = Path.join(root, "calls")
-    File.rm(calls)
+    File.write!(calls, "")
     File.rm(Path.join(root, "runs"))
     check = Path.join(root, "check.exs")
 
@@ -64,10 +69,10 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
 
     File.chmod!(Path.join(bin, "mix"), 0o755)
     stdin = Path.join(root, "stdin")
-    File.write!(stdin, "refs/heads/lane #{head} refs/heads/lane #{@zero}\n")
+    File.write!(stdin, "#{ref} #{head} #{ref} #{@zero}\n")
 
     {out, status} =
-      System.cmd("sh", ["-c", "sh #{@hook} origin url < #{stdin}"],
+      System.cmd("sh", ["-c", "sh #{@hook} origin #{url} < #{stdin}"],
         cd: repo,
         env: [{"PATH", bin <> ":" <> System.get_env("PATH")}, {"MIX_ENV", nil}],
         stderr_to_stdout: true
@@ -144,5 +149,15 @@ defmodule Gatehouse.GithooksPrePushTreeTest do
     assert out =~ "openspec/specs/x.md: names no requirement"
     refute out =~ "retrying once"
     assert calls == ["gatehouse.passed openspec.check #{ctx.head}", "openspec.check"]
+  end
+
+  @tag scenario: "testing/FR-9183/S1"
+  test "a push of main to a GitHub remote runs no check", ctx do
+    push = {"git@github.com:org/repo.git", "refs/heads/main"}
+    assert {0, out, []} = hook(ctx, [{1, ""}], push)
+    assert out =~ "is a GitHub remote; no check runs"
+
+    assert {_, _, ["gatehouse.passed precommit " <> _ | _]} =
+             hook(ctx, [{1, ""}], {"/srv/git/repo.git", "refs/heads/main"})
   end
 end
