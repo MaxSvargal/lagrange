@@ -16,7 +16,9 @@ defmodule Mix.Tasks.Gatehouse.Hotfix.Land do
   reaches) or `--tests` (those and the root-relative files it names) asks;
   `--dry-run` stops before the push. A failed step exits with its status: 3
   dirty or on main, 7 fetch, 9 conflict, 10 compile, 11 not a fast-forward,
-  12 tests, 13 rehearsal, 15 tree_check, 14 push.
+  12 tests, 13 rehearsal, 15 tree_check, 14 push, 16 static (the merged tree
+  does not parse, compile, format or pass credo; `--skip-tests` skips tests only),
+  17 ash_sections (the regenerated Ash sections could not be written or committed).
   """
   use Mix.Task
 

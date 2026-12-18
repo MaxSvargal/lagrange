@@ -424,6 +424,18 @@ defmodule Lagrange.Loop.Git do
 
   defp say(line), do: IO.puts(:stderr, "loop: " <> line)
 
+  @doc "The paths the working tree of `dir` changes against `since`, untracked ones included."
+  @spec touched(Path.t(), String.t()) :: [String.t()]
+  def touched(dir, since) do
+    committed =
+      case run(dir, ["diff", "--name-only", since]) do
+        {:ok, out} -> String.split(out, "\n", trim: true)
+        {:error, _} -> []
+      end
+
+    Enum.uniq(committed ++ changed(dir))
+  end
+
   @doc "The paths the working tree of `dir` changes against HEAD, untracked ones included."
   @spec changed(Path.t()) :: [String.t()]
   def changed(dir) do

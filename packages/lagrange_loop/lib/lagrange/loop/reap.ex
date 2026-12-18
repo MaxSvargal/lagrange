@@ -25,7 +25,7 @@ defmodule Lagrange.Loop.Reap do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Git, Worktree}
+  alias Lagrange.Loop.{Git, Inbox, Worktree}
   alias Lagrange.Loop.Store.{Event, Item, Loop, TaskRun}
 
   @rule "rule:orphaned"
@@ -204,6 +204,28 @@ defmodule Lagrange.Loop.Reap do
 
   # `coding-loop/FR-10174`: an answer to a stop the watch made spends no resume.
   defp counted(answers, stops, id), do: Map.get(answers, id, 0) - Map.get(stops, id, 0)
+
+  @doc """
+  Closes each open orphan alert of `root` that `asks`, the result of
+  `orphan_asks/1`, no longer alerts: its run was withdrawn, answered or
+  ended, or its task ticked (`coding-loop/FR-10198`). The closed items.
+  """
+  @spec close_alerts(Path.t(), [{struct(), :resume | :alert}]) :: [struct()]
+  def close_alerts(root, asks) do
+    keep = for {run, :alert} <- asks, do: alert_key(run)
+
+    Item
+    |> Ash.Query.filter(
+      repo_root == ^root and is_nil(closed_at) and like(key, "harness:%:orphaned") and
+        key not in ^keep
+    )
+    |> Ash.read!()
+    |> Enum.map(&Inbox.close_item(&1, "its run no longer waits on its orphan ask"))
+  end
+
+  @doc "The key of the orchestrator alert on `run`'s orphan ask past `limit/0`."
+  @spec alert_key(struct()) :: String.t()
+  def alert_key(run), do: "harness:#{run.change}:#{run.task}:orphaned"
 
   @doc "Who answers an orphan ask: `rule:orphaned`."
   @spec rule() :: String.t()

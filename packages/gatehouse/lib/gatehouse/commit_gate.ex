@@ -331,17 +331,7 @@ defmodule Gatehouse.CommitGate do
   defp clone_build(root, dir) do
     build = Path.join(root, "_build")
 
-    if File.dir?(build) do
-      Enum.find_value(
-        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
-        fn flags ->
-          match?(
-            {_, 0},
-            System.cmd("cp", flags ++ [build, Path.join(dir, "_build")], stderr_to_stdout: true)
-          )
-        end
-      )
-    end
+    if File.dir?(build), do: Gatehouse.Clone.copy(build, Path.join(dir, "_build"))
   end
 
   # Mix links a dependency's priv/, include/ or src/ from _build by a

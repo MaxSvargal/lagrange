@@ -20,13 +20,15 @@ defmodule Lagrange.Loop.TaskGate do
 
   @doc """
   Runs the guard steps in `dir` with `mix gatehouse.step NAME --format json`
-  under `opts[:env]`. A step that blocks fails the check, and a blocked
+  under `opts[:env]` with `MIX_ENV=test`, so every guard reads one build (`testing/FR-9166`).
+  A step that blocks fails the check, and a blocked
   `readonly` or `test_integrity` marks it gaming. A step whose result cannot
   be read (a product without it, a crash) blocks nothing.
   """
   @spec guards(Path.t(), keyword()) :: map()
   def guards(dir, opts) do
-    results = Enum.map(@guards, &{&1, step(dir, &1, opts[:env] || [])})
+    env = List.keystore(opts[:env] || [], "MIX_ENV", 0, {"MIX_ENV", "test"})
+    results = Enum.map(@guards, &{&1, step(dir, &1, env)})
     blocked = for {name, {:blocked, findings}} <- results, do: {name, findings}
     failing = Enum.map(blocked, &elem(&1, 0))
 
@@ -113,12 +115,7 @@ defmodule Lagrange.Loop.TaskGate do
     if File.dir?(from) do
       cp = :os.find_executable(~c"cp", String.to_charlist(Lagrange.Env.get("PATH", ""))) || ~c"cp"
 
-      Enum.find_value(
-        [["-c", "-p", "-R"], ["--reflink=auto", "-p", "-R"], ["-p", "-R"]],
-        fn flags ->
-          match?({_, 0}, System.cmd(to_string(cp), flags ++ [from, to], stderr_to_stdout: true))
-        end
-      )
+      Gatehouse.Clone.copy(from, to, cp: to_string(cp))
     end
   end
 

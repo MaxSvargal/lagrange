@@ -1,7 +1,8 @@
 defmodule Lagrange.Loop.Land do
   @moduledoc """
   Lands a branch on the base one at a time (`coding-loop/FR-032`): rebase
-  on the base head OLD, grade the rebased head with the finish gate, make
+  on the base head OLD, commit its regenerated Ash sections
+  (`gates/FR-2000`), grade the rebased head with the finish gate, make
   one `--no-ff` merge commit M naming the change, and move the base from
   OLD to M in one compare-and-swap, `git update-ref refs/heads/BASE M OLD`
   or `git merge --ff-only M` in a checkout that has the base. A lost swap
@@ -36,7 +37,9 @@ defmodule Lagrange.Loop.Land do
   `:grade` (`fn worktree -> check end`, a map with `:passed` and
   `:findings`; default passes), `:merged` (`fn worktree -> :ok | {:error, :gate,
   findings} end`, run on the rebased head before the grade, `coding-loop/FR-1543`),
-  `:attempts`, `:push`. `{:ok, m}`, or
+  `:attempts`, `:push`, `:static` (default true: the static steps of
+  `Gatehouse.StaticCheck` on the rebased head of a Mix project, `gates/FR-1992`).
+  `{:ok, m}`, or
   `{:error, :conflict | :gate | :checkout | :push | :tree, detail}` with the base
   unchanged and the worktree back on `branch`.
   """
@@ -150,6 +153,8 @@ defmodule Lagrange.Loop.Land do
          :ok <- rebase(worktree, old),
          :ok <- messages(worktree, old),
          :ok <- merged(worktree, opts[:merged]),
+         :ok <- ash_sections(worktree),
+         :ok <- static(worktree, Keyword.get(opts, :static, true)),
          :ok <- graded(worktree, grade),
          {:ok, m} <- merge(worktree, branch, old, opts),
          :ok <- graded_tree(worktree, branch, m, opts[:push]) do
@@ -291,6 +296,29 @@ defmodule Lagrange.Loop.Land do
 
   defp merged(_worktree, nil), do: :ok
   defp merged(worktree, merged), do: merged.(worktree)
+
+  defp ash_sections(worktree) do
+    case Gatehouse.MergeDrivers.ash_sections(worktree, Git.runner_env()) do
+      :ok ->
+        :ok
+
+      {:error, out} ->
+        {:error, :gate,
+         [%{step: "ash_sections", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
+    end
+  end
+
+  defp static(worktree, true) do
+    with true <- File.exists?(Path.join(worktree, "mix.exs")),
+         {:error, out} <- Gatehouse.StaticCheck.run(worktree) do
+      {:error, :gate,
+       [%{step: "static", file: nil, line: nil, message: out, fix: nil, blocking: true}]}
+    else
+      _green_or_no_project -> :ok
+    end
+  end
+
+  defp static(_worktree, false), do: :ok
 
   defp graded(worktree, grade) do
     case grade.(worktree) do

@@ -12,7 +12,12 @@ defmodule Gatehouse.StepAlias do
   JSON object on stdout, so the alias runs that compile with its output on
   stderr, then the task. `mix lagrange.loop mcp` promises protocol frames
   only on stdout (`coding-loop/FR-513`), so its alias does the same.
+
+  A run of commit guards only loads the build in place and compiles nothing
+  (`testing/FR-9166`); with no built Gatehouse it compiles as above and says how much.
   """
+
+  @guards ~w(readonly test_integrity task_ledger)
 
   @doc "The alias rows: each runs the dependency compile on stderr, then its task."
   @spec aliases() :: keyword()
@@ -20,9 +25,38 @@ defmodule Gatehouse.StepAlias do
 
   @doc false
   @spec step([String.t()]) :: term()
-  def step(args) do
+  def step([names | _] = args) when is_binary(names) do
+    guards = String.split(names, ",", trim: true)
+
+    if guards != [] and guards -- @guards == [] do
+      Mix.Task.run("loadpaths", ["--no-deps-check", "--no-compile"])
+      Code.ensure_loaded?(Mix.Tasks.Gatehouse.Step) || compile_before(names)
+      Mix.Task.run("gatehouse.step", args)
+    else
+      step_compiled(args)
+    end
+  end
+
+  def step(args), do: step_compiled(args)
+
+  defp step_compiled(args) do
     on_stderr(fn -> Mix.Task.run("deps.loadpaths") end)
     Mix.Task.run("gatehouse.step", args)
+  end
+
+  defp compile_before(names) do
+    started = System.os_time(:second)
+    on_stderr(fn -> Mix.Task.rerun("deps.loadpaths") end)
+
+    built =
+      Path.join(Mix.Project.build_path(), "lib/*/ebin/*.beam")
+      |> Path.wildcard()
+      |> Enum.count(&(File.stat!(&1, time: :posix).mtime >= started))
+
+    IO.puts(
+      :stderr,
+      "gatehouse.step #{names}: compiled #{built} files in #{System.os_time(:second) - started} s before the guard"
+    )
   end
 
   @doc false

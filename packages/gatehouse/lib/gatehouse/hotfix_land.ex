@@ -2,14 +2,14 @@ defmodule Gatehouse.HotfixLand do
   @moduledoc """
   Lands the checked-out hotfix branch on a remote's `main` without the gates,
   as the owner's standing grant for hotfixes allows: merge the remote's main,
-  compile, run the tests the branch's diff reaches when asked, rehearse the loop
+  compile, commit the regenerated Ash sections (`gates/FR-2000`), run the static steps on the merged tree (`gates/FR-1992`), run the tests the branch's diff reaches when asked, rehearse the loop
   when the `loop.rehearsal` step rejects the tree, check the tree's OpenSpec ids
   and statuses, then push fast-forward (`mix gatehouse.hotfix.land`,
   `landing/FR-008`). Every child `mix` runs in the task's `Mix.env()`.
   """
   @moduledoc tier: :internal
 
-  alias Gatehouse.{Base, Config, Gates}
+  alias Gatehouse.{Base, Config, Gates, StaticCheck}
   alias Gatehouse.MergeDrivers.Append
   alias Gatehouse.Tests.{Affected, Store}
 
@@ -20,12 +20,14 @@ defmodule Gatehouse.HotfixLand do
     skip_tests: :boolean,
     dry_run: :boolean
   ]
-  @steps ~w(clean fetch merge compile tests rehearse refetch tree_check push)a
+  @steps ~w(clean fetch merge compile ash_sections static tests rehearse refetch tree_check push)a
   @codes %{
     clean: 3,
     fetch: 7,
     merge: 9,
     compile: 10,
+    static: 16,
+    ash_sections: 17,
     refetch: 11,
     tests: 12,
     rehearse: 13,
@@ -183,6 +185,22 @@ defmodule Gatehouse.HotfixLand do
     case mix(ctx.root, ["compile", "--warnings-as-errors"]) do
       {_out, 0} -> {:ok, "compile: ok", ctx}
       {out, _status} -> {:error, "compile: red", out}
+    end
+  end
+
+  defp step(:ash_sections, ctx) do
+    env = [{"MIX_ENV", Atom.to_string(Mix.env())}]
+
+    case Gatehouse.MergeDrivers.ash_sections(ctx.root, env) do
+      :ok -> {:ok, "ash_sections: current on the merged tree", ctx}
+      {:error, out} -> {:error, "ash_sections: the regeneration failed", out}
+    end
+  end
+
+  defp step(:static, ctx) do
+    case StaticCheck.run(ctx.root, [{"MIX_ENV", Atom.to_string(Mix.env())}]) do
+      :ok -> {:ok, "static: green on the merged tree", ctx}
+      {:error, out} -> {:error, "static: red on the merged tree", out}
     end
   end
 

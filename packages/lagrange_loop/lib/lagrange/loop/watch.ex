@@ -96,7 +96,8 @@ defmodule Lagrange.Loop.Watch do
   `:deps_get` (the options of `Lagrange.Loop.Pin.advance/4`), `:code_follow`
   (the options of `Lagrange.Loop.CodeFollow.tick/4`), `:deps_refresh` (the
   options of `Lagrange.Loop.DepsRefresh.tick/3`), `:main_repair` (the options of
-  `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:tick_clock` (`fn -> ms end`,
+  `Lagrange.Loop.MainRepair.tick/3`, `coding-loop/FR-2230`), `:main_static` (`[check: fn root, tip -> :ok | {:error, log} end]`,
+  `coding-loop/FR-10188`; default the host check under `start: :unit`), `:tick_clock` (`fn -> ms end`,
   the clock of the phase times, `coding-loop/FR-418`; default the monotonic
   clock), and the runner
   options passed through. Returns the decision with the commit read. A base
@@ -251,9 +252,11 @@ defmodule Lagrange.Loop.Watch do
     # After `orphans/3`, which reads the units it orphans.
     if host, do: Units.collect(root, host)
     Enum.each(asks, &answer_orphan(root, &1, config))
+    Reap.close_alerts(root, asks)
     if config[:base_changed_answer] != false, do: Lagrange.Loop.BaseChanged.answer(root, base)
     # `coding-loop/FR-1511`: a run parked on the heavy seat runs its gate again.
     Lagrange.Loop.SeatWait.answer(root)
+    Lagrange.Loop.MainStatic.answer(root, base)
     HarnessVerdict.sweep(root)
 
     limit =
@@ -527,6 +530,7 @@ defmodule Lagrange.Loop.Watch do
       :deps_refresh,
       Lagrange.Loop.DepsRefresh.tick(root, commit, opts[:deps_refresh] || [])
     )
+    |> Map.put(:main_static, Lagrange.Loop.MainStatic.tick(root, base, main_static(root, opts)))
     |> Map.put(
       :main_repair,
       Lagrange.Loop.MainRepair.watch(
@@ -535,6 +539,13 @@ defmodule Lagrange.Loop.Watch do
         Keyword.merge([now: tick.now, start: repair_start(opts)], opts[:main_repair] || [])
       )
     )
+  end
+
+  # `coding-loop/FR-10188`: the host watch of a Mix project with its deps judges each tip.
+  defp main_static(root, opts) do
+    opts[:main_static][:check] ||
+      (opts[:start] == :unit and File.dir?(Path.join(root, "deps")) and
+         (&Lagrange.Loop.MainStatic.check/2))
   end
 
   # `coding-loop/FR-2231`: a repair session starts in its unit as a loop does.
@@ -3550,7 +3561,7 @@ defmodule Lagrange.Loop.Watch do
       addressee: "orchestrator",
       change: run.change,
       task: run.task,
-      key: "harness:#{run.change}:#{run.task}:orphaned",
+      key: Reap.alert_key(run),
       reason:
         "the process of run #{String.slice(run.id, 0, 8)} (#{run.change} #{run.task}) ended " <>
           "#{Reap.limit()} times after the watch resumed it; its work is kept at #{run.ref}",
