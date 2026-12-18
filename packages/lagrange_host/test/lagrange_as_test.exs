@@ -454,4 +454,36 @@ defmodule LagrangeHost.LagrangeAsTest do
       refute out =~ "HTTPS_PROXY=http://127.0.0.1:7898"
     end
   end
+
+  describe "coding-loop/FR-10192/S1" do
+    @describetag scenario: "coding-loop/FR-10192/S1"
+
+    # 178 on 2026-12-18: a lane account's `git fetch` left FETCH_HEAD 0644 in the
+    # watch's .git/worktrees/NAME, and the orchestrator's fetch there failed.
+    test "both branches run with umask 002 and git trusting every repository", ctx do
+      probe = [
+        "sh",
+        "-c",
+        ~s(umask; echo "$GIT_CONFIG_COUNT $GIT_CONFIG_KEY_0 $GIT_CONFIG_VALUE_0")
+      ]
+
+      for flags <- [[], ["-n"]] do
+        {out, 0} =
+          System.cmd(
+            "sh",
+            ["-c", "umask 022; exec \"$@\"", "sh", ctx.helper | flags ++ [me() | probe]],
+            env: [{"PATH", ctx.bin <> ":" <> System.get_env("PATH")}, {"ACCOUNT_HOME", ctx.home}],
+            stderr_to_stdout: true
+          )
+
+        assert out =~ ~r/^0*2$/m, inspect({flags, out})
+        assert out =~ "1 safe.directory *\n"
+      end
+    end
+  end
+
+  defp me do
+    {user, 0} = System.cmd("id", ["-un"])
+    String.trim(user)
+  end
 end

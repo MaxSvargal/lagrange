@@ -29,9 +29,10 @@ defmodule Lagrange.Loop.Agent.Cli do
   an earlier copy did not finish, so no build of another lock stays, and when
   it holds a path another account owns, as a root cloned from another
   worktree does; a path the copy cannot replace is named on stderr
-  (`deployment/FR-9345`). Each
-  relative link of the copy is pointed at what the worktree's own link names,
-  so a `priv` link still resolves one directory deeper, and the turn gets the
+  (`deployment/FR-9345`). Before each turn every link of the root that
+  resolves to nothing is pointed at what the worktree's own link names, a
+  root kept from an earlier turn or made by another tool included
+  (`coding-loop/FR-10191`), so a `priv` link still resolves one directory deeper, and the turn gets the
   loop's `LAGRANGE_LOOP_HOST` (option `:loop_host`), which sudo drops
   (`coding-loop/FR-10151`).
   `deps/` is the pool's one tree, read and written in place through the
@@ -54,21 +55,20 @@ defmodule Lagrange.Loop.Agent.Cli do
     seed="$MIX_BUILD_ROOT/.seeded-$e"
     [ -d "_build/$e" ] || continue
     [ -d "$MIX_BUILD_ROOT/$e" ] && { [ ! -f mix.lock ] || cmp -s mix.lock "$seed"; } &&
-      [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] &&
-      continue
-    {
+      [ -z "$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)" ] || {
       rm -rf "$MIX_BUILD_ROOT/$e" "$seed" "$MIX_BUILD_ROOT/.copy-$e" &&
         mkdir -p "$MIX_BUILD_ROOT/.copy-$e" &&
         cp -Rp "_build/$e" "$MIX_BUILD_ROOT/.copy-$e/" &&
         mv "$MIX_BUILD_ROOT/.copy-$e/$e" "$MIX_BUILD_ROOT/$e" &&
         rmdir "$MIX_BUILD_ROOT/.copy-$e" &&
-        find "$MIX_BUILD_ROOT/$e" -type l | while read -r l; do
-          o="_build/${l#"$MIX_BUILD_ROOT/"}"
-          t=$(readlink "$o") || continue
-          case $t in /*) ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" ;; esac
-        done &&
         cp mix.lock "$seed"
     } 2>/dev/null
+    find "$MIX_BUILD_ROOT/$e" -type l 2>/dev/null | while read -r l; do
+      [ -e "$l" ] && continue
+      o="_build/${l#"$MIX_BUILD_ROOT/"}"
+      t=$(readlink "$o") || continue
+      case $t in /*) ;; *) ln -sfn "$PWD/${o%/*}/$t" "$l" 2>/dev/null ;; esac
+    done
     f=$(find "$MIX_BUILD_ROOT/$e" ! -user "$(id -u)" -print 2>/dev/null | head -n 1)
     [ -z "$f" ] ||
       echo "build root: $f is another account's and could not be replaced; Mix fails on it with \"not owner\"" >&2
