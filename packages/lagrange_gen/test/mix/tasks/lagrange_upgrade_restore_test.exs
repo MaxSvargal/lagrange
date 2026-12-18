@@ -148,6 +148,25 @@ defmodule Mix.Tasks.Lagrange.UpgradeRestoreTest do
     assert File.read!(Path.join(product, "own.txt")) == "mine\n"
   end
 
+  @tag scenario: "coding-loop/FR-10187/S2"
+  test "a precommit red only in files the run did not touch keeps the raised pin", %{
+    product: product,
+    new: new
+  } do
+    File.write!(Path.join(product, "fail_precommit"), "")
+    File.mkdir_p!(Path.join(product, ".gatehouse"))
+
+    File.write!(
+      Path.join(product, ".gatehouse/reds.jsonl"),
+      ~s({"step":"credo","file":"lib/product.ex","line":1,"failure":"main"}\n)
+    )
+
+    upgrade(product, [new])
+
+    assert File.read!(Path.join(product, "site.yml")) == "rewritten\n"
+    assert refs(product) == ""
+  end
+
   @tag scenario: "platform/FR-349/S3"
   test "a passing upgrade keeps its work", %{product: product, new: new} do
     upgrade(product, [new])
