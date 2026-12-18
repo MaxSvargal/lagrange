@@ -39,6 +39,7 @@ fun LagrangeTestKit.Database.remove_server/1
 fun LagrangeTestKit.Database.roles/1
 fun LagrangeTestKit.Database.server_state/1
 fun LagrangeTestKit.Database.stale_templates/3
+fun LagrangeTestKit.Database.tenant_table/0
 fun LagrangeTestKit.Database.template_name/1
 fun LagrangeTestKit.Database.template_name/2
 fun LagrangeTestKit.Database.template_name/3

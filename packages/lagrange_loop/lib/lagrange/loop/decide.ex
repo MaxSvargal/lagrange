@@ -20,7 +20,7 @@ defmodule Lagrange.Loop.Decide do
 
   require Ash.Query
 
-  alias Lagrange.Loop.{Causes, Inbox, Orchestrator}
+  alias Lagrange.Loop.{Causes, Inbox, Orchestrator, Settle}
   alias Lagrange.Loop.Store.{Event, Item, TaskRun}
 
   @notices ["notice", "digest"]
@@ -311,12 +311,14 @@ defmodule Lagrange.Loop.Decide do
   defp held(item, kind, run), do: %{item: item, kind: kind, run: run}
 
   # An act that would not be allowed to decide the item: the orchestrator
-  # deciding the person's item (`coding-loop/FR-054`), an answer the item
+  # deciding the person's item (`coding-loop/FR-054`) but one whose run waits on
+  # the machine (`coding-loop/FR-10197`), an answer the item
   # does not offer, or an item already closed undecided. It writes nothing.
   defp valid(%{item: %{decision: d}}, _answer, _opts) when not is_nil(d), do: :ok
 
-  defp valid(%{item: item, kind: kind}, answer, opts) do
+  defp valid(%{item: item, kind: kind} = held, answer, opts) do
     options = options(item, kind)
+    machine? = Settle.machine_ask?(held.run && held.run.ask)
 
     cond do
       kind in @notices ->
@@ -325,7 +327,8 @@ defmodule Lagrange.Loop.Decide do
       item.closed_at != nil ->
         {:error, "item #{short(item.id)} is closed"}
 
-      Keyword.get(opts, :by, :person) == :orchestrator and item.addressee == "person" ->
+      Keyword.get(opts, :by, :person) == :orchestrator and item.addressee == "person" and
+          not machine? ->
         {:error,
          "item #{short(item.id)} is addressed to the person, so the orchestrator may not decide it (escalation: #{item.reason})"}
 

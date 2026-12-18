@@ -2,7 +2,7 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
   # protects: coding-loop/FR-523, the host profile the loop_host role writes
   # carries the row's `load_per_core` when it is a positive number, and leaves
   # the key out otherwise, so the loop keeps the repository's bound; and
-  # coding-loop/FR-1918, it carries the row's `order` list when one is set
+  # coding-loop/FR-1918, it carries the row's `order` list when one is set; coding-loop/FR-10194, it records the row's `slots` as a comment status compares
   # guards: loop_host templates/host_profile.exs.j2
   use ExUnit.Case, async: true
 
@@ -68,6 +68,15 @@ defmodule LagrangeHost.LoopHostProfileRenderTest do
       for acct <- [%{}, %{"order" => []}] do
         refute Keyword.has_key?(profile(dir, acct), :order), inspect(acct)
       end
+    end
+  end
+
+  describe "coding-loop/FR-10194/S1" do
+    @describetag scenario: "coding-loop/FR-10194/S1"
+
+    test "the profile records the row's slots beside the value it sets", %{tmp_dir: dir} do
+      assert profile(dir, %{"slots" => 12})[:slots] == 12
+      assert File.read!(Path.join(dir, "loop_host.exs")) =~ ~r/^# inventory slots: 12$/m
     end
   end
 end
