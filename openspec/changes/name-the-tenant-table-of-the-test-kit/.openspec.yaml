@@ -1,0 +1,7 @@
+schema: lagrange
+created: 2026-12-18
+status: draft
+level: process
+blast_radius: contained
+autonomy: unattended
+stream: testing
