@@ -9,6 +9,8 @@ defmodule Gatehouse.StepRun do
 
   alias Gatehouse.{Check, Config, Finding, Gates, Step}
 
+  @guards ~w(readonly test_integrity)
+
   @type row :: %{
           rule: String.t(),
           file: String.t() | nil,
@@ -31,8 +33,7 @@ defmodule Gatehouse.StepRun do
     {name, format, args, files} = parse(argv)
     names = String.split(name, ",", trim: true)
     if names != [name] and (args != [] or files), do: usage()
-    config = Config.read(root)
-    steps = all_steps(config)
+    steps = if names -- @guards == [], do: [], else: all_steps(Config.read(root))
 
     {statuses, _} =
       Enum.map_reduce(names, %{}, &run_named(&1, steps, root, format, args, files, &2))

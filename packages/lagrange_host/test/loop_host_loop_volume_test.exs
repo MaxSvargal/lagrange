@@ -1,6 +1,6 @@
 defmodule LagrangeHost.LoopHostLoopVolumeTest do
   @moduledoc """
-  The loop root's `_loop` on a sparse XFS image with reflink, off by default, and
+  The loop root's `_loop` on a sparse XFS image with reflink, on where a reflink probe at the loop root fails (`auto`), and
   `lagrange-loop-volume`, which moves each directory of `_loop` and each pool under
   `_loop/slots` onto it on its own while no process uses it, bind-mounts it back, and
   mounts the volume at `_loop` once every piece has moved.
@@ -215,9 +215,60 @@ defmodule LagrangeHost.LoopHostLoopVolumeTest do
     refute File.read!(Path.join(dir, "rsync.log")) =~ "#{host.root}/warm/ "
   end
 
-  test "the role mounts a sparse XFS image with reflink beside the loop root, off by default" do
+  @tag scenario: "deployment/FR-9354/S1"
+  test "the probe says full where cp cannot clone at the loop root, reflink where it can, and leaves no file",
+       %{tmp_dir: dir} do
+    host = host(dir)
+    stub(host.bin, "cp", ~S{case "$1" in --reflink=always) exit 1;; esac} <> "\n")
+    missing = %{host | root: Path.join(host.root, "not/yet")}
+
+    for at <- [host, missing] do
+      assert {"full " <> _, 0} = run(at, "probe")
+    end
+
+    stub(host.bin, "cp", "exit 0\n")
+    assert {"reflink\n", 0} = run(host, "probe")
+    refute host.root |> File.ls!() |> Enum.any?(&String.starts_with?(&1, ".loop-volume-probe"))
+  end
+
+  @tag scenario: "deployment/FR-9354/S2"
+  test "auto, the default, gives the volume to a loop host whose probe found full copies" do
     defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
-    assert defaults["lagrange_loop_volume"] == false
+    assert defaults["lagrange_loop_volume"] == "auto"
+
+    main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
+
+    [include] =
+      Enum.filter(
+        main,
+        &(get_in(&1, ["ansible.builtin.include_tasks", "file"]) == "loop_volume.yml")
+      )
+
+    assert include["when"] =~ "lagrange_loop_volume | string | lower != 'false'"
+
+    tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/loop_volume.yml"))
+
+    probe =
+      Enum.find_index(
+        tasks,
+        &(to_string(get_in(&1, ["ansible.builtin.script", "cmd"])) =~ "lagrange-loop-volume probe")
+      )
+
+    on = Enum.find(tasks, &get_in(&1, ["ansible.builtin.set_fact", "lagrange_loop_volume_on"]))
+    assert on["ansible.builtin.set_fact"]["lagrange_loop_volume_on"] =~ "match('full')"
+    assert Enum.at(tasks, probe)["check_mode"] == false
+
+    for task <- tasks,
+        task["ansible.builtin.apt"] || task["ansible.builtin.include_role"] ||
+          to_string(get_in(task, ["ansible.builtin.script", "cmd"])) =~ " move" ||
+          task["ansible.builtin.assert"] do
+      assert task["when"] =~ "lagrange_loop_volume_on | bool", inspect(task)
+      assert Enum.find_index(tasks, &(&1 == task)) > probe
+    end
+  end
+
+  test "the role mounts a sparse XFS image with reflink beside the loop root" do
+    defaults = YamlElixir.read_from_file!(Path.join(@role, "defaults/main.yml"))
     assert defaults["lagrange_loop_volume_gb"] == ""
 
     main = YamlElixir.read_from_file!(Path.join(@role, "tasks/main.yml"))
@@ -230,7 +281,7 @@ defmodule LagrangeHost.LoopHostLoopVolumeTest do
       )
 
     assert at < Enum.find_index(names, &(&1 == "The loop owner's profile, checkouts and setup"))
-    assert main |> Enum.at(at) |> Map.fetch!("when") =~ "lagrange_loop_volume | bool"
+    assert main |> Enum.at(at) |> Map.fetch!("when") =~ "lagrange_loop_volume"
 
     tasks = YamlElixir.read_from_file!(Path.join(@role, "tasks/loop_volume.yml"))
     [image] = Enum.filter(tasks, & &1["ansible.builtin.include_role"])
@@ -246,14 +297,14 @@ defmodule LagrangeHost.LoopHostLoopVolumeTest do
 
     assert img["root"] == "{{ lagrange_loop_volume_dir }}"
 
-    [move] = Enum.filter(tasks, & &1["ansible.builtin.script"])
+    [move] = Enum.filter(tasks, &(&1["register"] == "lagrange_loop_volume_move"))
     assert move["check_mode"] == false
 
     assert move["ansible.builtin.script"]["cmd"] =~
              "lagrange-loop-volume {{ 'plan' if ansible_check_mode else 'move' }}"
 
     assert Enum.find_index(tasks, & &1["ansible.builtin.include_role"]) <
-             Enum.find_index(tasks, & &1["ansible.builtin.script"])
+             Enum.find_index(tasks, &(&1 == move))
   end
 
   test "the storage image formats, mounts and grows by the filesystem it names" do

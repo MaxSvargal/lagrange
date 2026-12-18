@@ -106,7 +106,7 @@
     file: loop_volume.yml
     apply:
       tags: [loop_host, loop_volume]
-  when: lagrange_loop_volume | bool and lagrange_loop_checkout_repos | length > 0
+  when: lagrange_loop_volume | string | lower != 'false' and lagrange_loop_checkout_repos | length > 0
   tags: [loop_volume]
 
 - name: The loop owner's profile, checkouts and setup
