@@ -9,7 +9,10 @@ defmodule Lagrange.Loop.TaskLandTest do
     change =
       planned("status: approved\n", %{
         tasks:
-          tasks(["1.1 Edit `lib/c1.ex` {tokens: 1000}", "1.2 Check the level by hand {person}"])
+          tasks([
+            "1.1 Edit `lib/c1.ex` {tokens: 1000}",
+            "1.2 Check the level by hand {person: machine}"
+          ])
       })
 
     root = repo!(dir, %{"c" => change}, config: @config)
