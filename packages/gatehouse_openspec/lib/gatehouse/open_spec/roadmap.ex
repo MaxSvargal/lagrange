@@ -93,6 +93,7 @@ defmodule Gatehouse.OpenSpec.Roadmap do
         deferred: length(later)
       },
       deferred: deferred_until(change),
+      priority: priority(meta),
       radius: Metadata.text(meta, "blast_radius"),
       stream: Metadata.text(meta, "stream"),
       exclusive: Metadata.text(meta, "exclusive") == "true",
@@ -101,6 +102,13 @@ defmodule Gatehouse.OpenSpec.Roadmap do
       maintenance: maintenance?(root, change, settings),
       proposal: Path.join(change.dir, "proposal.md")
     }
+  end
+
+  defp priority(meta) do
+    case Integer.parse(Metadata.text(meta, "priority") || "") do
+      {n, ""} -> n
+      _ -> nil
+    end
   end
 
   defp deferred(changes) do

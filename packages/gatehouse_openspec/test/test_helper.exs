@@ -8,4 +8,12 @@ Code.require_file("support/skill_checks.exs", __DIR__)
 # fixture at a ref it lacks (`verification/FR-1003`).
 Gatehouse.Config.put_override(:base_env, :unset)
 
+# A test reads the host readings and the waiting room it sets, never the machine's (`testing/FR-9330`).
+System.put_env("GATEHOUSE_PROC", Path.join(System.tmp_dir!(), "gatehouse-test-no-proc"))
+
+System.put_env(
+  "GATEHOUSE_ROOM",
+  Path.join(System.tmp_dir!(), "gatehouse-test-room-#{System.pid()}")
+)
+
 ExUnit.start(timeout: 180_000)

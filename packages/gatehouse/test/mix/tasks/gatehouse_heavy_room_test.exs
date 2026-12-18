@@ -100,4 +100,30 @@ defmodule Mix.Tasks.GatehouseHeavyRoomTest do
       refute out =~ "held", out
     end
   end
+
+  describe "testing/FR-9330/S3" do
+    @describetag scenario: "testing/FR-9330/S3"
+
+    test "room holds a start on IO pressure under the load ceiling", %{tmp_dir: dir} do
+      context = fourteen(dir)
+      load_file(context, "10.00 12.00 11.00 3/900 1234")
+      proc = Path.join(dir, "proc")
+      File.mkdir_p!(Path.join(proc, "pressure"))
+
+      File.write!(
+        Path.join(proc, "pressure/io"),
+        "some avg10=17.40 avg60=21.37 avg300=30.08 total=1\nfull avg10=8.34 avg60=11.76 avg300=18.03 total=1\n"
+      )
+
+      context = %{context | env: context.env ++ [{"GATEHOUSE_PROC", proc}]}
+
+      {out, 75} = heavy(context, ["room", "--kind", "gate"])
+      assert out =~ "held: io pressure 11.76 at or over 10.0 (full avg60)", out
+      refute out =~ "one minute", out
+
+      {out, status} = heavy(context, ["room", "--kind", "nap"])
+      assert status != 0
+      assert out =~ "--kind is one of", out
+    end
+  end
 end

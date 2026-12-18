@@ -1,0 +1,257 @@
+defmodule Gatehouse.HeavyRun.Room do
+  @moduledoc """
+  The one admission decision of a host for every start, a loop turn, a lane,
+  a gate run and a heavy run (`testing/FR-9330`), and the host-wide waiting
+  room its starts queue in by value (`testing/FR-9331`).
+
+  `held/3` reads CPU pressure `some avg60`, the idle cores of the `cpu` line of
+  `stat` between two readings (steal and IO wait busy), IO pressure `full
+  avg60` and `MemAvailable` less the swap in use against the kind's cost.
+  `GATEHOUSE_PROC` (or the `:proc` override) names the directory read in
+  place of `/proc`; a reading that is missing holds nothing.
+  `GATEHOUSE_ROOM` names the waiting room in place of `/tmp/gatehouse-room`.
+  """
+  @moduledoc tier: :internal
+
+  alias Gatehouse.HeavyRun.Seat
+
+  @cpu_bound 20.0
+  @io_bound 10.0
+  @reserve_mb 4096
+  @poll_ms 5_000
+  @costs %{
+    "turn" => %{cores: 1, mb: 1536},
+    "lane" => %{cores: 4, mb: 3072},
+    "gate" => %{cores: 4, mb: 6144},
+    "heavy" => %{cores: 8, mb: 8192}
+  }
+  @stat_key {__MODULE__, :stat}
+
+  @type rank :: {0..3, non_neg_integer()} | nil
+  @type reading :: %{
+          cpu_some: float() | nil,
+          io_full: float() | nil,
+          idle: float() | nil,
+          avail_mb: integer() | nil,
+          swap_mb: integer() | nil
+        }
+
+  @doc "The kinds a start names and their cost in cores and MB."
+  @spec costs() :: %{String.t() => %{cores: pos_integer(), mb: pos_integer()}}
+  def costs, do: @costs
+
+  @doc """
+  Why a start of `kind` does not fit `reading` on `cpus`, else nil.
+  """
+  @spec held(String.t(), reading(), pos_integer()) :: String.t() | nil
+  def held(kind, reading \\ reading(), cpus \\ Seat.cpus()) do
+    %{cores: cores, mb: mb} = Map.fetch!(@costs, kind)
+    idle = reading.idle && Float.round(reading.idle * cpus, 1)
+    free = reading.avail_mb && reading.avail_mb - (reading.swap_mb || 0) - @reserve_mb
+
+    cond do
+      at_or_over(reading.cpu_some, @cpu_bound) ->
+        "cpu pressure #{reading.cpu_some} at or over #{@cpu_bound} (some avg60)"
+
+      idle != nil and idle < cores ->
+        "#{idle} idle cores of #{cpus}, steal and IO wait busy, under the #{cores} of a #{kind}"
+
+      at_or_over(reading.io_full, @io_bound) ->
+        "io pressure #{reading.io_full} at or over #{@io_bound} (full avg60)"
+
+      free != nil and free < mb ->
+        "#{reading.avail_mb} MB available less #{reading.swap_mb} MB of swap in use and " <>
+          "the reserve #{@reserve_mb} MB, under the #{mb} MB of a #{kind}"
+
+      true ->
+        nil
+    end
+  end
+
+  defp at_or_over(value, bound), do: is_number(value) and value >= bound
+
+  @doc """
+  The host's reading; the idle share is taken since this process's previous
+  reading, else over one second.
+  """
+  @spec reading() :: reading()
+  def reading do
+    proc = proc()
+    {avail, swap} = memory(read(proc, "meminfo"))
+
+    %{
+      cpu_some: pressure(read(proc, "pressure/cpu"), "some"),
+      io_full: pressure(read(proc, "pressure/io"), "full"),
+      idle: idle(proc),
+      avail_mb: avail,
+      swap_mb: swap
+    }
+  end
+
+  defp proc,
+    do: Gatehouse.Config.override(:proc) || Gatehouse.Config.env("GATEHOUSE_PROC") || "/proc"
+
+  defp read(proc, name) do
+    case File.read(Path.join(proc, name)) do
+      {:ok, text} -> text
+      _ -> nil
+    end
+  end
+
+  @doc "The `avg60` of the `line` (`some` or `full`) of a pressure file's text, or nil."
+  @spec pressure(String.t() | nil, String.t()) :: float() | nil
+  def pressure(nil, _line), do: nil
+
+  def pressure(text, line) do
+    case Regex.run(~r/^#{line} .*avg60=([\d.]+)/m, text) do
+      [_, value] -> String.to_float(value)
+      _ -> nil
+    end
+  end
+
+  @doc """
+  The share of the `cpu` ticks between the `stat` texts `before` and
+  `later` spent idle; steal and IO wait are busy. Nil without two readings
+  or ticks between them.
+  """
+  @spec idle_share(String.t() | nil, String.t() | nil) :: float() | nil
+  def idle_share(before, later) do
+    with [_, _, _, i1 | _] = t1 <- cpu(later),
+         [_, _, _, i0 | _] = t0 <- cpu(before),
+         total when total > 0 <- Enum.sum(Enum.take(t1, 8)) - Enum.sum(Enum.take(t0, 8)) do
+      (i1 - i0) / total
+    else
+      _ -> nil
+    end
+  end
+
+  defp cpu(nil), do: nil
+
+  defp cpu(text) do
+    case Regex.run(~r/^cpu\s+(.*)$/m, text) do
+      [_, fields] -> fields |> String.split() |> Enum.map(&String.to_integer/1)
+      _ -> nil
+    end
+  end
+
+  defp idle(proc) do
+    with later when is_binary(later) <- read(proc, "stat") do
+      before =
+        Process.get(@stat_key) ||
+          (
+            Process.sleep(1_000)
+            later
+          )
+
+      later = if before == later, do: read(proc, "stat"), else: later
+      Process.put(@stat_key, later)
+      idle_share(before, later)
+    end
+  end
+
+  defp memory(nil), do: {nil, nil}
+
+  defp memory(text) do
+    kb = fn key ->
+      case Regex.run(~r/^#{key}:\s+(\d+) kB/m, text) do
+        [_, n] -> div(String.to_integer(n), 1024)
+        _ -> nil
+      end
+    end
+
+    swap = if kb.("SwapTotal") && kb.("SwapFree"), do: kb.("SwapTotal") - kb.("SwapFree")
+    {kb.("MemAvailable"), swap}
+  end
+
+  @doc """
+  A start's rank in the waiting room: class 0 a landing or a fix of a red
+  main or a broken loop, 1 a change other changes wait on, 2 product work by
+  its roadmap `priority`, 3 the rest; nil, a deferred or held change, takes
+  no place.
+  """
+  @spec rank_line(rank()) :: String.t()
+  def rank_line({class, order}), do: "#{class}-#{String.pad_leading("#{order}", 6, "0")}"
+
+  @doc """
+  Waits in the waiting room until the start of `kind` at `rank` is the
+  best-ranked live waiter, first come first among equals, and `held/3` lets
+  it in; `:ok`, or `{:error, reason}` for a rank of nil. `notify` is called
+  with each new reason it waits on. `:reading` replaces the host's reading,
+  `:sleep` the pause between looks.
+  """
+  @spec wait(String.t(), rank(), keyword()) :: :ok | {:error, String.t()}
+  def wait(kind, rank, opts \\ [])
+  def wait(_kind, nil, _opts), do: {:error, "a deferred or held change takes no place"}
+
+  def wait(kind, rank, opts) do
+    dir = dir()
+    File.mkdir_p!(dir)
+    File.chmod(dir, 0o1777)
+    name = "#{rank_line(rank)}-#{System.os_time(:microsecond)}-#{System.pid()}"
+    path = Path.join(dir, name)
+    File.write!(path, kind)
+
+    try do
+      look(kind, name, opts, nil)
+    after
+      File.rm(path)
+    end
+  end
+
+  defp look(kind, name, opts, said) do
+    reason =
+      case live(dir()) do
+        [^name | _] -> held(kind, Keyword.get_lazy(opts, :reading, &reading/0))
+        [first | _] -> "behind #{first}"
+      end
+
+    if reason do
+      if reason != said,
+        do: Keyword.get(opts, :notify, &IO.puts(:stderr, "waiting: " <> &1)).(reason)
+
+      Keyword.get(opts, :sleep, &Process.sleep/1).(@poll_ms)
+      look(kind, name, opts, reason)
+    else
+      :ok
+    end
+  end
+
+  @doc """
+  Whether a start of `kind` at `rank` that does not wait in the room may
+  start now: nil, or why not; a live waiter of a better rank goes first.
+  """
+  @spec check(String.t(), rank(), keyword()) :: String.t() | nil
+  def check(kind, rank, opts \\ [])
+  def check(_kind, nil, _opts), do: "a deferred or held change takes no place"
+
+  def check(kind, rank, opts) do
+    mine = rank_line(rank)
+
+    case Enum.find(live(dir()), &(binary_part(&1, 0, byte_size(mine)) < mine)) do
+      nil -> held(kind, Keyword.get_lazy(opts, :reading, &reading/0))
+      better -> "behind #{better}"
+    end
+  end
+
+  defp dir,
+    do:
+      Gatehouse.Config.override(:room) || Gatehouse.Config.env("GATEHOUSE_ROOM") ||
+        "/tmp/gatehouse-room"
+
+  defp live(dir) do
+    case File.ls(dir) do
+      {:ok, names} ->
+        {live, dead} = Enum.split_with(names, &alive?/1)
+        Enum.each(dead, &File.rm(Path.join(dir, &1)))
+        Enum.sort(live)
+
+      _ ->
+        []
+    end
+  end
+
+  defp alive?(name) do
+    pid = name |> String.split("-") |> List.last()
+    :os.type() != {:unix, :linux} or File.exists?("/proc/" <> pid)
+  end
+end

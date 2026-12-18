@@ -1,0 +1,107 @@
+defmodule Gatehouse.HeavyRun.RoomTest do
+  use ExUnit.Case, async: true
+
+  # protects: testing/FR-9330 and testing/FR-9331, one admission decision on CPU pressure, idle
+  # cores with steal busy, IO pressure and memory less swap, and a waiting room ranked by value
+
+  alias Gatehouse.HeavyRun.Room
+
+  @moduletag tmp_dir: Gatehouse.Tests.TmpDir.run()
+
+  @quiet %{cpu_some: 2.0, io_full: 0.5, idle: 0.6, avail_mb: 40_000, swap_mb: 100}
+
+  # The 178 reading of 2026-12-19: 64 vCPUs, steal 21.8% and IO wait 8% of 2 s busy.
+  @stat_before "cpu  212541680 61722622 84146913 775032816 89583050 0 4099002 142403848 0 0\n"
+  @stat_later "cpu  212543640 61726183 84148442 775035014 89584116 0 4099051 142406740 0 0\n"
+
+  setup %{tmp_dir: dir} do
+    Gatehouse.Config.put_scoped(:room, dir)
+    :ok
+  end
+
+  describe "testing/FR-9330/S1" do
+    @describetag scenario: "testing/FR-9330/S1"
+
+    test "each pressed resource holds a start and names itself" do
+      assert Room.held("turn", @quiet, 64) == nil
+
+      assert Room.held("turn", %{@quiet | cpu_some: 32.45}, 64) =~
+               "cpu pressure 32.45 at or over 20.0 (some avg60)"
+
+      assert Room.held("gate", %{@quiet | io_full: 11.76}, 64) =~
+               "io pressure 11.76 at or over 10.0 (full avg60)"
+
+      assert Room.held("lane", %{@quiet | avail_mb: 9000, swap_mb: 6400}, 64) =~
+               "9000 MB available less 6400 MB of swap in use"
+    end
+  end
+
+  describe "testing/FR-9330/S2" do
+    @describetag scenario: "testing/FR-9330/S2"
+
+    test "steal and IO wait count as busy cores" do
+      idle = Room.idle_share(@stat_before, @stat_later)
+      assert_in_delta idle, 2198 / 13_255, 0.0001
+
+      assert Room.held("heavy", %{@quiet | idle: idle}, 32) =~
+               "5.3 idle cores of 32, steal and IO wait busy, under the 8 of a heavy"
+
+      assert Room.held("turn", %{@quiet | idle: idle}, 64) == nil
+    end
+
+    test "a missing reading holds nothing" do
+      none = %{cpu_some: nil, io_full: nil, idle: nil, avail_mb: nil, swap_mb: nil}
+      assert Room.held("heavy", none, 4) == nil
+      assert Room.pressure(nil, "some") == nil
+      assert Room.idle_share(nil, @stat_later) == nil
+    end
+  end
+
+  defp waiter(dir, line),
+    do: File.write!(Path.join(dir, "#{line}-1-#{System.pid()}"), "turn")
+
+  describe "testing/FR-9331/S1" do
+    @describetag scenario: "testing/FR-9331/S1"
+
+    test "a better-ranked waiter goes first; a worse one does not hold", %{tmp_dir: dir} do
+      waiter(dir, Room.rank_line({1, 0}))
+
+      assert Room.check("turn", {2, 3}, reading: @quiet) =~ "behind 1-000000-"
+      assert Room.check("turn", {0, 0}, reading: @quiet) == nil
+      assert Room.check("turn", {1, 0}, reading: @quiet) == nil
+    end
+
+    test "a waiter whose process is gone holds nothing", %{tmp_dir: dir} do
+      File.write!(Path.join(dir, "0-000000-1-999999999"), "lane")
+
+      assert Room.check("turn", {3, 0}, reading: @quiet) == nil
+      assert File.ls!(dir) == []
+    end
+  end
+
+  describe "testing/FR-9331/S2" do
+    @describetag scenario: "testing/FR-9331/S2"
+
+    test "a start waits until the better waiter left and the host has room", %{tmp_dir: dir} do
+      waiter(dir, Room.rank_line({0, 0}))
+      test = self()
+
+      sleep = fn _ms ->
+        send(test, :slept)
+        File.rm_rf!(Path.join(dir, "0-*") |> Path.wildcard() |> hd())
+      end
+
+      notify = &send(test, {:waiting, &1})
+
+      assert :ok = Room.wait("lane", {2, 5}, reading: @quiet, sleep: sleep, notify: notify)
+      assert_received {:waiting, "behind 0-000000-" <> _}
+      assert_received :slept
+      assert File.ls!(dir) == []
+    end
+
+    test "a deferred or held change takes no place" do
+      assert {:error, "a deferred or held change takes no place"} = Room.wait("lane", nil)
+      assert Room.check("turn", nil) =~ "takes no place"
+    end
+  end
+end
