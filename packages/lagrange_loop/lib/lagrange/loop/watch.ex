@@ -56,6 +56,7 @@ defmodule Lagrange.Loop.Watch do
           priority: integer() | nil,
           stream: String.t() | nil,
           lane_kind: String.t() | nil,
+          level: String.t() | nil,
           locks: [String.t()],
           claim: [String.t()],
           apps: [String.t()],
@@ -261,9 +262,11 @@ defmodule Lagrange.Loop.Watch do
         run_memory: opts[:profile] && opts[:profile].run_memory
       )
 
-    {kinds, waits} = in_flight(live, host)
+    {kinds, waits, remote} = in_flight(live, host)
     flight = Enum.sum(Map.values(kinds))
-    delivering = deliveries(root, max(limit - flight, 0), opts, config)
+    cost = opts[:profile] && opts[:profile].run_memory
+    slots = min(limit, Lagrange.Loop.Limits.slice_slots(host, flight, cost) || limit)
+    delivering = deliveries(root, max(slots - flight, 0), opts, config)
 
     crash = %{
       commit: commit,
@@ -341,7 +344,8 @@ defmodule Lagrange.Loop.Watch do
       streams: StreamCost.check(root, rows, config),
       changes: Spend.held(root, Enum.map(rows, & &1.id), config),
       limit: limit,
-      phase_room: phase_room(host, config, opts[:profile], limit, flight + delivering, waits),
+      phase_room:
+        phase_room(host, config, opts[:profile], limit, flight + delivering, {waits, remote}),
       kinds: if(host, do: Map.update(kinds, "other", delivering, &(&1 + delivering)), else: %{}),
       in_flight:
         flight + delivering +
@@ -857,10 +861,11 @@ defmodule Lagrange.Loop.Watch do
   defp share(_ctx), do: nil
 
   defp limit_wait(_, started, %{phase_room: %{waits: waits} = p} = ctx) when waits > 0 do
-    count = ctx.in_flight + started
+    count = ctx.in_flight - p.remote + started
     memory = if count >= p.memory, do: ", memory bound of #{p.memory}", else: ""
+    remote = if p.remote > 0, do: ", #{p.remote} gating on a remote seat", else: ""
 
-    "the machine's limit of #{ctx.limit} turns: #{count - waits} in boot or turn, #{waits} of #{p.bound} in gate or wait#{memory}"
+    "the machine's limit of #{ctx.limit} turns: #{count - waits} in boot or turn, #{waits} of #{p.bound} in gate or wait#{memory}#{remote}"
   end
 
   defp limit_wait(share, started, ctx) do
@@ -893,14 +898,25 @@ defmodule Lagrange.Loop.Watch do
 
   defp phase_room(nil, _, _, _, _, _), do: nil
 
-  defp phase_room(path, config, profile, limit, flight, waits) do
+  # coding-loop/FR-10185: a loop whose gate runs on a remote seat holds neither a turn nor memory here.
+  defp phase_room(path, config, profile, limit, flight, {waits, remote}) do
     bound = Lagrange.Loop.Limits.gate_waits({config, limit})
-    memory = Lagrange.Loop.Limits.memory_slots(path, profile && profile.run_memory) || limit
-    %{bound: bound, waits: waits, memory: Lagrange.Loop.Limits.under_memory(memory, flight)}
+    cost = profile && profile.run_memory
+    memory = Lagrange.Loop.Limits.memory_slots(path, cost) || limit
+    memory = min(memory, Lagrange.Loop.Limits.slice_slots(path, flight, cost) || memory)
+    local = flight - remote
+
+    %{
+      bound: bound,
+      waits: waits,
+      remote: remote,
+      memory: Lagrange.Loop.Limits.under_memory(memory, local)
+    }
   end
 
   defp limit_room(%{phase_room: %{} = p, limit: limit, in_flight: flight}) do
-    if p.waits >= p.bound, do: 0, else: max(min(limit - (flight - p.waits), p.memory - flight), 0)
+    local = flight - p.remote
+    if p.waits >= p.bound, do: 0, else: max(min(limit - (local - p.waits), p.memory - local), 0)
   end
 
   defp limit_room(%{limit: nil}), do: :infinity
@@ -929,7 +945,7 @@ defmodule Lagrange.Loop.Watch do
   # (`coding-loop/FR-552`) but the deliveries, which the delivery pass counts, and this
   # watch's live loops that run outside one. A loop that waits for a slot holds no
   # worktree and counts for none (`coding-loop/FR-588`).
-  defp in_flight(live, nil), do: {%{"loop" => holding(live)}, 0}
+  defp in_flight(live, nil), do: {%{"loop" => holding(live)}, 0, 0}
 
   defp in_flight(live, path) do
     waiters = for l <- live, not Map.get(l, :holds, true), do: l.loop.owner
@@ -946,7 +962,8 @@ defmodule Lagrange.Loop.Watch do
     kinds =
       units |> Map.values() |> Enum.frequencies() |> Map.update("loop", outside, &(&1 + outside))
 
-    {kinds, Lagrange.Loop.Limits.waiting_units(Map.keys(units))}
+    owners = Map.keys(units)
+    {kinds, Lagrange.Loop.Limits.waiting_units(owners), Lagrange.Loop.Limits.remote_units(owners)}
   end
 
   defp run_units do
@@ -954,7 +971,7 @@ defmodule Lagrange.Loop.Watch do
       ["lagrange-loop-*"]
   end
 
-  @doc "`rows` in the start order of the rule: rank, priority, most waiting, then id (`coding-loop/FR-934`)."
+  @doc "`rows` in the start order of the rule: rank, priority, product first, most waiting, then id (`coding-loop/FR-934`)."
   @spec start_order([map()]) :: [map()]
   def start_order(rows), do: rows |> rank() |> Enum.sort_by(&order/1)
 
@@ -1067,7 +1084,10 @@ defmodule Lagrange.Loop.Watch do
   defp effective(%{inherited: {p, _}}), do: p
   defp effective(r), do: Map.get(r, :priority)
 
-  defp order(r), do: {effective(r) || :infinity, -Map.get(r, :waiting, 0), r.id}
+  # coding-loop/FR-10186: a product change starts before a tooling or platform one of its priority.
+  defp order(r),
+    do:
+      {effective(r) || :infinity, Map.get(r, :level) != "product", -Map.get(r, :waiting, 0), r.id}
 
   defp finished_wait(%{finished: true} = r, ctx) do
     cond do
@@ -1487,6 +1507,7 @@ defmodule Lagrange.Loop.Watch do
         priority: priority(Metadata.text(change.metadata, "priority")),
         stream: Metadata.text(change.metadata, "stream"),
         lane_kind: Metadata.text(change.metadata, "lane_kind"),
+        level: Metadata.text(change.metadata, "level"),
         locks: Locks.of(keys, row.exclusive),
         claim: claims[row.id],
         apps: with([] <- apps(keys), do: written_keys(all)),
@@ -2748,7 +2769,10 @@ defmodule Lagrange.Loop.Watch do
           kind: "orphaned",
           data:
             data
-            |> Map.merge(%{"owner" => loop.owner, "harness" => lapse != nil})
+            |> Map.merge(%{
+              "owner" => loop.owner,
+              "harness" => lapse != nil or data["class"] == "platform"
+            })
             |> Map.merge(lapse || %{})
         },
         action: :record
@@ -3546,10 +3570,19 @@ defmodule Lagrange.Loop.Watch do
       |> Delivery.recorded()
       |> Enum.reduce({[], [], []}, fn {run, _} = rec, {live, busy, ready} ->
         case delivery(root, rec, opts, config) do
-          {:live, owner} -> {[owner | live], [run.loop_id | busy], ready}
-          :busy -> {live, [run.loop_id | busy], ready}
-          :ready -> {live, busy, [rec | ready]}
-          :none -> {live, busy, ready}
+          {:live, owner} ->
+            {[owner | live], [run.loop_id | busy], ready}
+
+          :busy ->
+            {live, [run.loop_id | busy], ready}
+
+          :ready ->
+            if Delivery.due?(root, rec, opts[:delivery_bounds].now),
+              do: {live, busy, [rec | ready]},
+              else: {live, busy, ready}
+
+          :none ->
+            {live, busy, ready}
         end
       end)
 

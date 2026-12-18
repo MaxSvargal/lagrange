@@ -390,13 +390,18 @@ defmodule Lagrange.Loop.Gate do
         {Map.put(check, :route, %{@here | "reason" => reason}), line <> "\n" <> out, status}
 
       {{:remote, seat}, line} ->
-        {line, send} =
+        sender =
           if over,
-            do: {line <> "; " <> compile_line(seat, over), fn -> bundled(seat, dir, gate) end},
-            else: {line, fn -> on_seat(seat, dir, gate, env, opts) end}
+            do: fn seat -> fn -> bundled(seat, dir, gate) end end,
+            else: fn seat -> fn -> on_seat(seat, dir, gate, env, opts) end end
 
+        line = if over, do: line <> "; " <> compile_line(seat, over), else: line
+        send = sender.(seat)
+        placed(opts, :remote)
         {sent, waited} = waited(again_if_lost(send.(), send), seat, dir, send, opts)
-        line = Enum.join([line | waited], "\n")
+        {seat, sent, spilled} = spill(sent, seat, dir, sender)
+        if not match?({:ran, _, _, _}, sent), do: placed(opts, :gate)
+        line = Enum.join([line | waited ++ spilled], "\n")
 
         case sent do
           {:ran, out, status, host_tree} ->
@@ -441,6 +446,26 @@ defmodule Lagrange.Loop.Gate do
              Enum.join([line, String.trim_trailing(said), here, out], "\n"), status}
         end
     end
+  end
+
+  # testing/FR-9184: a seat's refusal sends the run to a fallback seat once before it stays here.
+  defp spill({:refused, _said, _reason} = sent, seat, dir, sender) do
+    case Route.fallback(dir, seat) do
+      nil ->
+        {seat, sent, []}
+
+      other ->
+        {other, sender.(other).(),
+         ["route: #{seat.name} refused; the run spills to #{other.name}"]}
+    end
+  end
+
+  defp spill(sent, seat, _dir, _sender), do: {seat, sent, []}
+
+  # coding-loop/FR-10185: where the gate runs now, `:remote` or `:gate`, for the turn limit.
+  defp placed(opts, place) do
+    if placed = opts[:placed], do: placed.(place)
+    :ok
   end
 
   # coding-loop/FR-1891: a lost seat is asked once more before the run overflows here.

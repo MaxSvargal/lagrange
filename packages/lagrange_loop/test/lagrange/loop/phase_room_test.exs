@@ -1,5 +1,5 @@
 defmodule Lagrange.Loop.PhaseRoomTest do
-  @moduledoc "The watch keeps separate turn, waiting and memory bounds (coding-loop/FR-724)."
+  @moduledoc "The watch keeps separate turn, waiting and memory bounds (coding-loop/FR-724), counting only local runs (coding-loop/FR-10185)."
   use Lagrange.Loop.Case, async: true
   alias Lagrange.Loop.{Limits, Watch}
   alias Lagrange.Loop.Store.Loop
@@ -55,6 +55,13 @@ defmodule Lagrange.Loop.PhaseRoomTest do
     decision = tick(dir, [:turn, :turn | List.duplicate(:gate, 6)], 12, 8)
     assert decision.start == []
     assert Enum.any?(decision.waiting, fn {_, text} -> text =~ "memory bound of 8" end)
+  end
+
+  @tag scenario: "coding-loop/FR-10185/S1"
+  test "a gate on a remote seat frees its turn and memory share", %{dir: dir} do
+    decision = tick(dir, [:turn, :turn | List.duplicate(:remote, 6)], 12, 8)
+    assert decision.start != []
+    refute Enum.any?(decision.waiting, fn {_, text} -> text =~ "memory bound of 8" end)
   end
 
   @tag scenario: "coding-loop/FR-724/S4"

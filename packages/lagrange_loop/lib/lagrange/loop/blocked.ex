@@ -20,6 +20,14 @@ defmodule Lagrange.Loop.Blocked do
 
   @waits ~w(waits_on_task waits_on_change)
   @escalations ~w(data_loss money security tenant_isolation irreversible spec_contradiction product_question)
+  @harms ~w(data_loss money security tenant_isolation irreversible)
+  @harness [
+    {"slot", ~r/\bslots?\b/i},
+    {"seat", ~r/\bseats?\b/i},
+    {"deps", ~r/\bdeps\b/i},
+    {"template", ~r/\btemplates?\b/i},
+    {"compile", ~r/\bcompil/i}
+  ]
   @gate ~r/gatehouse\.heavy|queued behind|heavy_run|waiting for a seat|no gate seat|seats? (is|are) busy/
   @test_file ~r/[A-Za-z0-9_\/.-]*_test\.exs/
   @task_id ~r/\d+(?:\.\d+)+/
@@ -87,7 +95,8 @@ defmodule Lagrange.Loop.Blocked do
   @doc """
   The hold a wait places, or nil when the note asks: `after:TASK`, or
   `after:CHANGE TASK` when the wait names another change's task, and
-  `change:NAME`, each read out of the coder's free text.
+  `change:NAME`, each read out of the coder's free text; `env:CAUSE` for an
+  escalation `harness_cause/1` names.
   """
   @spec hold(t()) :: String.t() | nil
   def hold(%{kind: "waits_on_task", on: on}) when is_binary(on) do
@@ -100,7 +109,21 @@ defmodule Lagrange.Loop.Blocked do
   def hold(%{kind: "waits_on_change", on: on}) when is_binary(on),
     do: "change:" <> change_wait(on)
 
-  def hold(_b), do: nil
+  def hold(b), do: if(cause = harness_cause(b), do: "env:" <> cause)
+
+  @doc """
+  The harness cause an escalation names that is no harm to a person
+  (`coding-loop/FR-10182`): `slot`, `seat`, `deps`, `template` or `compile`
+  in its text, `on` or evidence, else nil. The run holds on `env:CAUSE`, which
+  the next pass retries, and never asks the person.
+  """
+  @spec harness_cause(t()) :: String.t() | nil
+  def harness_cause(%{kind: kind}) when kind in @waits or kind in @harms, do: nil
+
+  def harness_cause(b) do
+    text = [b.text, b.on, b.evidence] |> Enum.reject(&is_nil/1) |> Enum.join(" ")
+    Enum.find_value(@harness, fn {cause, re} -> if text =~ re, do: cause end)
+  end
 
   defp task_wait(on) do
     case Regex.scan(@task_id, on) do

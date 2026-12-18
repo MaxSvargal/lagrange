@@ -2,6 +2,7 @@
 # protects: a fleet row of both roles routes to its own seats first and admits its routers with restrict (deployment/FR-2201/S1 to S3, S5)
 # protects: a fleet row whose checks: names a check host is that host's client, and a routing row with no key or a checks: entry that is no check host is refused (deployment/FR-2307/S1 to S3)
 # protects: a fleet forward to a check host is never held at green, one to a loop host or a row's own forward is (deployment/FR-1529/S1 to S3)
+# protects: a fallback check row comes last among a loop host's seats and is marked fallback (testing/FR-9184/S4)
 defmodule LagrangeHost.HostFleetDeriveTest do
   use ExUnit.Case, async: true
 
@@ -442,5 +443,27 @@ defmodule LagrangeHost.HostFleetDeriveTest do
     assert ci.authorized == ["restrict ssh-ed25519 KEYDEV"]
     assert ovf.check_hosts == []
     assert ovf.seats == nil
+  end
+
+  @tag scenario: "testing/FR-9184/S4"
+  test "a fallback check row comes last among the seats and is marked", %{tmp_dir: dir} do
+    spare = %{
+      name: "spare",
+      ssh: "gate@10.0.0.9",
+      role: :check,
+      products: ["lagrange"],
+      fallback: true,
+      host_key: "ssh-ed25519 HOSTSPARE",
+      fleet_key: "ssh-ed25519 KEYSPARE"
+    }
+
+    [dev | rest] = @hosts
+    assert {:ok, me} = Fleet.derive(fleet(dir, [dev, spare | rest]), "dev")
+
+    assert seats(me.seats) == %{"lagrange" => ["check", "spare"], "resher" => ["check"]}
+    {seats, _} = Code.eval_string(me.seats)
+    assert [{"check", primary}, {"spare", fallback}] = :proplists.get_value("lagrange", seats)
+    assert fallback[:fallback] == true and primary[:fallback] == nil
+    assert List.last(me.check_hosts)["fallback"] == true
   end
 end

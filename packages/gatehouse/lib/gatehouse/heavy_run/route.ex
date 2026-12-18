@@ -38,23 +38,30 @@ defmodule Gatehouse.HeavyRun.Route do
             do:
               {{:remote, seat}, report, finish(report, kind, all_queued(report), transport || 0)}
 
-    # testing/FR-1616: the first seat with room, by free cores; else overflow here.
+    # testing/FR-1616: the first seat with room, by free cores; a fallback seat only when no other has room
+    # (testing/FR-9184); else overflow here.
     choice =
       case for(
-             {{:remote, _} = where, report, _} <- seats,
+             {{:remote, seat} = where, report, _} <- seats,
              room?(report, kind),
-             do: {where, report}
+             do: {where, report, fallback?(seat)}
            ) do
         [] -> :local
-        room -> room |> Enum.max_by(fn {_where, report} -> free(report) end) |> elem(0)
+        room -> room |> Enum.min_by(fn {_, report, fb} -> {fb, -free(report)} end) |> elem(0)
       end
 
     line = line(kind, seats, remotes, transport, choice)
 
-    if choice == :local and remotes != [],
-      do: {choice, line <> " (overflow: no seat has room)"},
-      else: {choice, line}
+    case choice do
+      :local when remotes != [] -> {choice, line <> " (overflow: no seat has room)"}
+      {:remote, %{fallback: true}} -> {choice, line <> " (fallback: no other seat has room)"}
+      _ -> {choice, line}
+    end
   end
+
+  @doc "Whether `seat` is a fallback seat, taken only when no other seat has room."
+  @spec fallback?(map()) :: boolean()
+  def fallback?(seat), do: Map.get(seat, :fallback) == true
 
   defp room?(report, kind) do
     under?(report) and
