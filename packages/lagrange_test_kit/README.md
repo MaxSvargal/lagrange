@@ -57,6 +57,7 @@ its example under `test/examples/`. Anything not listed is internal.
 | `LagrangeTestKit.Database.committing_tenant/2` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
 | `LagrangeTestKit.Database.committed/3` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
 | `LagrangeTestKit.Database.delete_tenant!/2` | owner-per-test | `sandbox` | `test/examples/committing_tenant_test.exs` |
+| `LagrangeTestKit.Database.tenant_table/0` | owner-per-test | `sandbox` | `test/examples/tenant_table_test.exs` |
 | `LagrangeTestKit.Config.with_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Config.without_config/2` | explicit-collaborators | `put_env` | `test/examples/with_config_test.exs` |
 | `LagrangeTestKit.Load.exunit/1` | wait-on-events | `sleep` | `test/lagrange_test_kit/load_test.exs` |

@@ -131,7 +131,9 @@ defmodule Mix.Tasks.Lagrange.Loop do
   `approve` on a detached `HEAD` puts its commit on `approve/<sha8>`, pushes
   that branch to the base's remote and checks out the earlier commit again
   (`coding-loop/FR-730`); with no such remote it refuses before deciding
-  anything (`coding-loop/FR-732`).
+  anything (`coding-loop/FR-732`). In a watch's repository root it makes that
+  commit in a detached checkout of the remote's fetched base, removed afterwards
+  (`coding-loop/FR-10193`).
 
   `setup` creates and migrates the database and writes the OS service unit of
   the profile's `service` (`coding-loop/FR-141`): a `launchd` user agent, a
@@ -2837,6 +2839,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
       else:
         Mix.shell().info(
           Lagrange.Loop.HealthPass.alerts(root) <>
+            (HostProfile.slots_drift(profile) || "") <>
             revs(root) <> Lagrange.Loop.Mcp.line(root) <> "\n\n" <> Status.report(root, profile)
         )
   end
@@ -3237,12 +3240,53 @@ defmodule Mix.Tasks.Lagrange.Loop do
   defp approve(names, opts) do
     root = cwd()
 
-    with {:error, reason} <- Watch.commit_refusal(root, "the approval commit"),
-         do: Mix.raise(reason)
+    case Watch.commit_refusal(root, "the approval commit") do
+      :ok ->
+        approve(root, root, names, opts)
 
-    head = Git.run!(root, ["rev-parse", "HEAD"])
-    remote = if detached?(root), do: push_remote!(root, head, names)
-    view = Watch.view(root, head, [])
+      {:error, reason} ->
+        if Git.run(root, ["config", "--type=bool", "--get", "lagrange.watchRoot"]) !=
+             {:ok, "true"},
+           do: Mix.raise(reason)
+
+        work_checkout(root, names, reason, &approve(root, &1, names, opts))
+    end
+  end
+
+  # `coding-loop/FR-10193`: in a watch's root the approval is made in a
+  # detached checkout of the base's fetched tip, pushed as `coding-loop/FR-730`
+  # pushes, and the checkout is removed; a base with no remote keeps the refusal.
+  defp work_checkout(root, names, refusal, fun) do
+    remote =
+      try do
+        push_remote!(root, Git.run!(root, ["rev-parse", "HEAD"]), names)
+      rescue
+        Mix.Error -> Mix.raise(refusal)
+      end
+
+    Git.run!(root, ["fetch", "-q", remote])
+
+    work =
+      Path.join(
+        System.tmp_dir!(),
+        "lagrange-approve-#{System.pid()}-#{System.unique_integer([:positive])}"
+      )
+
+    base = Gatehouse.Base.ref(root)
+    tip = if String.starts_with?(base, remote <> "/"), do: base, else: "#{remote}/#{base}"
+    Git.run!(root, ["worktree", "add", "-q", "--detach", work, tip])
+
+    try do
+      File.cd!(work, fn -> fun.(work) end)
+    after
+      Git.run(root, ["worktree", "remove", "--force", work])
+    end
+  end
+
+  defp approve(root, work, names, opts) do
+    head = Git.run!(work, ["rev-parse", "HEAD"])
+    remote = if detached?(work), do: push_remote!(work, head, names)
+    view = Watch.view(work, head, [])
 
     drafts =
       for r <- Watch.read(view, Gatehouse.OpenSpec.settings(view)),
@@ -3253,7 +3297,7 @@ defmodule Mix.Tasks.Lagrange.Loop do
     targets =
       for name <- names, r = drafts[name] do
         version =
-          case Git.run(root, ["rev-parse", "HEAD:openspec/changes/#{name}/proposal.md"]) do
+          case Git.run(work, ["rev-parse", "HEAD:openspec/changes/#{name}/proposal.md"]) do
             {:ok, blob} -> String.trim(blob)
             _ -> head
           end
@@ -3290,8 +3334,8 @@ defmodule Mix.Tasks.Lagrange.Loop do
         reraise error, __STACKTRACE__
     end
 
-    commit = Git.run!(root, ["rev-parse", "HEAD"])
-    if remote && commit != head, do: publish(root, head, commit, remote, names)
+    commit = Git.run!(work, ["rev-parse", "HEAD"])
+    if remote && commit != head, do: publish(work, head, commit, remote, names)
   end
 
   defp detached?(root), do: match?({:error, _}, Git.run(root, ["symbolic-ref", "-q", "HEAD"]))
