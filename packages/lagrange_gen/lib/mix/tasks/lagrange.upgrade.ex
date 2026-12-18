@@ -515,7 +515,7 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
 
     prebuilt = prebuilt(quiet?)
     mise = mise_toml(new)
-    precommit = step("precommit", ["precommit"], quiet?)
+    precommit = main_red(step("precommit", ["precommit"], quiet?))
     message = message(from, new)
     File.mkdir_p!(Path.dirname(at(@message)))
     File.write!(at(@message), message)
@@ -528,6 +528,26 @@ defmodule Mix.Tasks.Lagrange.Upgrade do
       mise ++
       [precommit, %{step: "message", path: @message, result: "ok", message: message}]
   end
+
+  # coding-loop/FR-10187: a precommit red only in files the run left as it found them is
+  # main's, so it neither fails the upgrade nor restores the old pin.
+  defp main_red(%{result: "failed"} = precommit) do
+    {status, _} =
+      System.cmd("git", ["status", "--porcelain", "--untracked-files=all"], cd: root())
+
+    touched = for line <- String.split(status, "\n", trim: true), do: String.slice(line, 3..-1//1)
+
+    files =
+      with {:ok, text} <- File.read(at(".gatehouse/reds.jsonl")) do
+        for line <- String.split(text, "\n", trim: true), do: JSON.decode!(line)["file"]
+      end
+
+    if is_list(files) and files != [] and Enum.all?(files, &(is_binary(&1) and &1 not in touched)),
+      do: Map.merge(precommit, %{result: "red_main", files: Enum.uniq(files)}),
+      else: precommit
+  end
+
+  defp main_red(precommit), do: precommit
 
   defp plan(old, from, new) do
     links(false) ++

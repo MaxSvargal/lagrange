@@ -96,6 +96,11 @@ defmodule Gatehouse.StepRun do
         "gatehouse.step: --files runs a suites step over its files; #{step.name} is not a suites step"
       )
 
+  @doc "The names of every step the gates of `root` define."
+  @spec names(Path.t()) :: [String.t()]
+  def names(root \\ Config.root()),
+    do: root |> Config.read() |> all_steps() |> Enum.map(& &1.name)
+
   defp all_steps(config) do
     config
     |> gates()

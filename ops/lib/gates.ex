@@ -695,7 +695,10 @@ defmodule Ops.Gates do
       step("format", "the formatter would change nothing",
         command: "format --check-formatted",
         scope: "format",
-        run: fn argv -> Mix.Task.run("format", ["--check-formatted" | argv]) end,
+        run: fn argv ->
+          Gatehouse.StaticCheck.parse!()
+          Mix.Task.run("format", ["--check-formatted" | argv])
+        end,
         load: :steady,
         fix: {:run, "mix format"}
       ),

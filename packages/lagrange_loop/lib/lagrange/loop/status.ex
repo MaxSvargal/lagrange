@@ -152,7 +152,7 @@ defmodule Lagrange.Loop.Status do
       Enum.map_join(standing, ", ", fn {k, v} -> "#{k}: #{inspect(v)}" end) <> "\n\n"
   end
 
-  @outcomes ~w(green red_agent red_person harness capped)
+  @outcomes ~w(green red_agent red_main red_person harness capped)
 
   @doc """
   The `coding-loop/FR-527` figures of one day's `gate_run` and `turn`

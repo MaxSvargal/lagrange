@@ -334,6 +334,18 @@ defmodule Ops.LandTest do
     assert row =~ "land lane/one"
   end
 
+  @tag scenario: "gates/FR-1992/S3"
+  test "ship: a branch that leaves a file that does not parse stays, the next one lands", ctx do
+    branch(ctx, "lane/unparsed", %{"test/fixture.exs" => "f(for x <- [1], do: %{}, x)\n"})
+
+    assert {{:ok, report}, _} = ship(ctx, ["lane/unparsed", "lane/one"], [])
+
+    assert [{"lane/unparsed", why}] = report.red
+    assert why =~ "test/fixture.exs: line 1"
+    assert [{"lane/one", _sha}] = report.landed
+    refute git(ctx.origin, ["ls-tree", "-r", "--name-only", "main"]) =~ "fixture.exs"
+  end
+
   @tag scenario: "coding-loop/FR-256/S2"
   test "ship: each branch that compiles is pushed at once and logged", ctx do
     before = String.trim(rev(ctx.origin, "main"))
