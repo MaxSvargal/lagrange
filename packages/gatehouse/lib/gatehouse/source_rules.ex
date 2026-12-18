@@ -255,11 +255,15 @@ defmodule Gatehouse.SourceRules do
     parent = Path.dirname(dir)
 
     cond do
-      File.exists?(Path.join(dir, ".git")) -> dir
+      git_dir?(Path.join(dir, ".git")) -> dir
       parent == dir or parent in ceilings -> nil
       true -> top(parent, ceilings)
     end
   end
+
+  # As git: a `.git` file names a repository elsewhere, a `.git` directory without
+  # `HEAD` is passed over (`gates/FR-1999`).
+  defp git_dir?(path), do: File.regular?(path) or File.regular?(Path.join(path, "HEAD"))
 
   defp shared_files(top, dir) do
     prefix = if dir == top, do: "", else: Path.relative_to(dir, top) <> "/"
